@@ -42,12 +42,35 @@ if [[ $TEMIZ == 1 ]]; then
 fi
 
 adim "Son sürüm"
+if [[ -n "$(git -C .. status --porcelain --untracked-files=no)" ]]; then
+  # Sunucuda elle yapılan değişiklik (ör. compose.yml'de bağlanılan adres) pull'u engeller: silinmez, kenara alınır.
+  # Bağlanılan adres artık .env'de (PROXY_BIND); değişiklik gerekirse: git -C ~/hisar stash show -p
+  echo "  Yerel değişiklikler kenara alınıyor (git stash, silinmez):"
+  git -C .. status --short --untracked-files=no | sed 's/^/    /'
+  git -C .. stash push -m "guncelle-$STAMP"
+fi
 git -C .. pull --ff-only
 git -C .. log --oneline -1
 
 adim ".env: yeni sırlar ve ayarlar"
 python3 env_secrets.py sync
-if [[ $(grep -c '^SANDBOX_ENABLED=' .env) == 0 ]]; then
+uretim_ayarlari
+v() { python3 env_secrets.py value "$1"; }
+if [[ -z "$(v ACME_EMAIL)" ]]; then
+  ask ACME_EMAIL "Let's Encrypt e-postası (sertifika uyarıları)"; show ACME_EMAIL "$ACME_EMAIL"; show ACME_CA staging
+fi
+if [[ "$(v SMTP_HOST)" =~ ^(|localhost|mailpit)$ ]]; then
+  # Mailpit yalnızca yerelde: kurum SMTP'si (Microsoft 365, port 25, STARTTLS, kimlik doğrulamasız)
+  ask SMTP_HOST "SMTP sunucusu" "$SMTP_DEFAULT_HOST"
+  ask SMTP_PORT "SMTP portu (25/587 STARTTLS, 465 SSL)" "$SMTP_DEFAULT_PORT"
+  ask SMTP_USER "SMTP kullanıcısı (kimlik doğrulama yoksa boş)"
+  SMTP_PASSWORD=""; [[ -n "$SMTP_USER" ]] && ask_secret SMTP_PASSWORD "SMTP parolası"
+  ask SMTP_FROM_ADDR "Gönderen adresi (Microsoft 365'te kabul edilen alan)" "noreply@$DOMAIN"
+  ask ALERT_TO "Alarm e-postalarının gideceği adres"
+  smtp_ayarla "$SMTP_HOST" "$SMTP_PORT" "$SMTP_USER" "$SMTP_PASSWORD" "$SMTP_FROM_ADDR" "$ALERT_TO"
+fi
+yedek_parolasi
+if [[ -z "$(v SANDBOX_ENABLED)" ]]; then
   # DP K1 b: sunucuda gVisor k3s'e kaydedilip sandbox-check temiz çıkana kadar kod çalıştırma kapalı (§15.27)
   show SANDBOX_ENABLED false
 fi

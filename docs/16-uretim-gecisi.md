@@ -102,6 +102,13 @@ profillerin hacimleri silinir) → `git pull --ff-only` → `env-sync` → `SAND
 konsol 200), sağlıksız konteyner yok, `make gpu-check` modeller `SAĞLIKLI`. `--temiz`'den sonra operatör hesapları
 yeniden (`make kc-operator`, Adım 5) ve sertifika yeniden alınır (staging ise Adım 3).
 
+**Eksik ayarlar:** sabit üretim ayarları (alan adları, `PROXY_BIND=172.16.225.10`, `LOKI_BIND`, kipler) her
+çalıştırmada yazılır; `compose.yml` elle değiştirilmez — sunucuda yapılmış yerel değişiklik silinmeden `git stash`
+ile kenara alınır. `ACME_EMAIL` yoksa ve SMTP Mailpit'teyse sorulur. Kurum SMTP'si: Microsoft 365
+(`bulutpark-cloud.mail.protection.outlook.com:25`, STARTTLS, kimlik doğrulamasız); gönderen adres kabul edilen alanda
+olmalı, kurum dışı alıcılar (müşteri davetleri) için M365'te uygulama sunucusunun çıkış IP'si (193.3.32.220) için
+bağlayıcı (connector) gerekir — yoksa yalnızca kurum içi adreslere teslim edilir.
+
 **Kod çalıştırma:** sunucuda gVisor k3s'e kaydedilip `make sandbox-check` temiz çıkana kadar `SANDBOX_ENABLED=false`
 (ANAYASA §15.27, DP K1 b): ajan sandbox'a bağlanmaz, sihirbazda anahtar kapalı ve gerekçeli görünür.
 

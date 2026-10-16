@@ -38,6 +38,55 @@ PY
 }
 show() { echo "  $1=$2"; set_env "$1" "$2"; }
 
+SMTP_DEFAULT_HOST=bulutpark-cloud.mail.protection.outlook.com   # kurum Microsoft 365 (DP; kimlik doğrulamasız, STARTTLS)
+SMTP_DEFAULT_PORT=25
+
+uretim_ayarlari() {  # sabit üretim ayarları (ADR-035); yeniden uygulanabilir, sır içermez
+  show HISAR_ENV prod
+  show COMPOSE_PROFILES ""
+  show PROXY_BIND $APP_IP
+  show PROXY_PORT 80
+  show PROXY_TLS_PORT 443
+  show PORTAL_HOST $PORTAL;  show PORTAL_ORIGIN https://$PORTAL
+  show API_HOST $API;        show API_ORIGIN https://$API
+  show OPS_HOST $OPS;        show OPS_ORIGIN https://$OPS
+  show KC_HOST $GIRIS;       show KC_HOSTNAME https://$GIRIS
+  show KC_COMMAND start
+  show TRAEFIK_STATIC traefik.prod.yml
+  show TRAEFIK_ENTRYPOINT websecure
+  show SESSION_COOKIE_SECURE true
+  show GRAFANA_COOKIE_SECURE true
+  show OPS_ALLOWED_IPS "0.0.0.0/0,::/0"
+  show LOKI_BIND $APP_IP
+  show GPU_HOST_IP $GPU_IP
+  for k in MCP_DEV_HOSTS SSO_DEV_HOSTS SSO_DEV_DOMAINS; do show $k ""; done
+}
+
+smtp_ayarla() {  # host port kullanıcı parola gönderen alarm-alıcısı — portal, Keycloak ve alarmlar aynı sunucudan; TLS zorunlu
+  local host=$1 port=$2 user=$3 pass=$4 from=$5 alert_to=$6
+  show SMTP_HOST "$host";  show SMTP_PORT "$port"
+  show KC_SMTP_HOST "$host"; show KC_SMTP_PORT "$port"
+  if [[ "$port" == 465 ]]; then show SMTP_SSL true; show SMTP_STARTTLS false
+  else show SMTP_STARTTLS true; show SMTP_SSL false; fi
+  if [[ -n "$user" ]]; then
+    show SMTP_AUTH true; show SMTP_USER "$user"
+    set_env SMTP_PASSWORD "$pass"; echo "  SMTP_PASSWORD=(yazıldı)"
+  else show SMTP_AUTH false; fi
+  show SMTP_FROM "Hisar <$from>"
+  show KC_SMTP_FROM "$from"
+  show ALERT_SMTP_HOST "$host:$port"
+  show ALERT_SMTP_TLS true
+  show ALERT_EMAIL_FROM "$from"
+  show ALERT_EMAIL_TO "$alert_to"
+}
+
+yedek_parolasi() {  # yedekler onsuz açılmaz: yoksa üretilir, değeri basılmaz
+  if ! grep -qE '^BACKUP_PASSPHRASE=.+' .env; then
+    set_env BACKUP_PASSPHRASE "$(openssl rand -hex 32)"
+    echo "  BACKUP_PASSPHRASE=(üretildi) — PAROLA YÖNETİCİSİNE KAYDET: grep ^BACKUP_PASSPHRASE= $INFRA/.env"
+  fi
+}
+
 dc() { docker compose --env-file .env -f compose.yml "$@"; }
 
 bekle_keycloak() {  # üretim kipinde Keycloak'ın açılışı birkaç dakika sürebilir

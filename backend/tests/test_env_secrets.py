@@ -121,3 +121,19 @@ def test_report_reads_only_and_never_prints_values(tmp_path, monkeypatch, capsys
     out = capsys.readouterr().out
     assert secret not in out and "POSTGRES_PASSWORD" in out and "üretim sorunları" in out
     assert (env.read_bytes(), env.stat().st_mode) == before                       # hiçbir şey yazılmadı
+
+
+def test_value_reads_only_non_secret_keys(tmp_path, monkeypatch, capsys):
+    """DP: betikler gizli olmayan tek anahtarı okur (SMTP_HOST gibi); sır adları ve yer tutuculu anahtarlar reddedilir."""
+    env = tmp_path / ".env"
+    env.write_text("SMTP_HOST=posta.ornek.com   # kurum\nSMTP_FROM='Hisar <noreply@ornek.com>'\n"
+                   "LITELLM_MASTER_KEY=sk-gizli\nPOSTGRES_PASSWORD=gizli\n", encoding="utf-8")
+    (tmp_path / ".env.example").write_text(EXAMPLE, encoding="utf-8")
+    monkeypatch.setattr(env_secrets, "HERE", tmp_path)
+    assert env_secrets.main(["env_secrets.py", "value", "SMTP_HOST"]) == 0
+    assert capsys.readouterr().out.strip() == "posta.ornek.com"                   # yorum düşer
+    assert env_secrets.main(["env_secrets.py", "value", "SMTP_FROM"]) == 0
+    assert capsys.readouterr().out.strip() == "Hisar <noreply@ornek.com>"         # tırnaklı değer bütün
+    for key in ("LITELLM_MASTER_KEY", "POSTGRES_PASSWORD", "SMTP_PASSWORD", "BACKUP_PASSPHRASE"):
+        assert env_secrets.main(["env_secrets.py", "value", key]) == 2
+        assert "gizli" not in capsys.readouterr().out

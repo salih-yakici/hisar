@@ -28,47 +28,13 @@ git -C "$INFRA/.." log --oneline -1
 
 adim ".env yedeği ve üretim ayarları"
 cp .env ".env.yedek-$(date +%Y%m%d-%H%M)"
-show HISAR_ENV prod
-show COMPOSE_PROFILES ""
-show PROXY_BIND $APP_IP
-show PROXY_PORT 80
-show PROXY_TLS_PORT 443
-show PORTAL_HOST $PORTAL;  show PORTAL_ORIGIN https://$PORTAL
-show API_HOST $API;        show API_ORIGIN https://$API
-show OPS_HOST $OPS;        show OPS_ORIGIN https://$OPS
-show KC_HOST $GIRIS;       show KC_HOSTNAME https://$GIRIS
-show KC_COMMAND start
-show TRAEFIK_STATIC traefik.prod.yml
-show TRAEFIK_ENTRYPOINT websecure
+uretim_ayarlari
 show ACME_EMAIL "$ACME_EMAIL"
 show ACME_CA staging
 show TRUSTED_PROXY_IPS "$TRUSTED_PROXY_IPS"
 show TRUSTED_PROXY_MODE "$TRUSTED_PROXY_MODE"
-show SESSION_COOKIE_SECURE true
-show GRAFANA_COOKIE_SECURE true
-show OPS_ALLOWED_IPS "0.0.0.0/0,::/0"
-show LOKI_BIND $APP_IP
-show GPU_HOST_IP $GPU_IP
-for k in MCP_DEV_HOSTS SSO_DEV_HOSTS SSO_DEV_DOMAINS; do show $k ""; done
-# SMTP: portal, Keycloak, alarmlar aynı kurum sunucusundan; TLS zorunlu
-show SMTP_HOST "$SMTP_HOST";  show SMTP_PORT "$SMTP_PORT"
-show KC_SMTP_HOST "$SMTP_HOST"; show KC_SMTP_PORT "$SMTP_PORT"
-if [[ "$SMTP_PORT" == 465 ]]; then show SMTP_SSL true; show SMTP_STARTTLS false
-else show SMTP_STARTTLS true; show SMTP_SSL false; fi
-if [[ -n "$SMTP_USER" ]]; then
-  show SMTP_AUTH true; show SMTP_USER "$SMTP_USER"
-  set_env SMTP_PASSWORD "$SMTP_PASSWORD"; echo "  SMTP_PASSWORD=(yazıldı)"
-else show SMTP_AUTH false; fi
-show SMTP_FROM "Hisar <$SMTP_FROM_ADDR>"
-show KC_SMTP_FROM "$SMTP_FROM_ADDR"
-show ALERT_SMTP_HOST "$SMTP_HOST:$SMTP_PORT"
-show ALERT_SMTP_TLS true
-show ALERT_EMAIL_FROM "$SMTP_FROM_ADDR"
-show ALERT_EMAIL_TO "$ALERT_TO"
-if ! grep -qE '^BACKUP_PASSPHRASE=.+' .env; then
-  set_env BACKUP_PASSPHRASE "$(openssl rand -hex 32)"
-  echo "  BACKUP_PASSPHRASE=(üretildi) — PAROLA YÖNETİCİSİNE KAYDET: grep ^BACKUP_PASSPHRASE= $INFRA/.env"
-fi
+smtp_ayarla "$SMTP_HOST" "$SMTP_PORT" "$SMTP_USER" "$SMTP_PASSWORD" "$SMTP_FROM_ADDR" "$ALERT_TO"
+yedek_parolasi
 
 adim "Üretim denetimi"
 python3 env_secrets.py check

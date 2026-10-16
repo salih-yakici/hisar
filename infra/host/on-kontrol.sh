@@ -10,7 +10,8 @@ ok() { printf '  %-28s %s\n' "$1" "$2"; }
 
 adim "Kod"
 ok "kurulu commit" "$(git -C .. log -1 --format='%h %ad %s' --date=short)"
-ok "yerel değişiklik" "$(git -C .. status --short | wc -l | tr -d ' ') dosya"
+ok "yerel değişiklik" "$(git -C .. status --short --untracked-files=no | wc -l | tr -d ' ') dosya (guncelle.sh kenara alır)"
+git -C .. status --short --untracked-files=no | sed 's/^/    /'
 if git -C .. fetch -q 2>/dev/null; then
   ok "uzaktaki (origin/main)" "$(git -C .. log -1 --format='%h %ad %s' --date=short origin/main)"
   ok "aradaki commit" "$(git -C .. rev-list --count HEAD..origin/main)"
@@ -57,6 +58,13 @@ for u in https://github.com https://ghcr.io/v2/ https://registry-1.docker.io/v2/
          https://files.pythonhosted.org https://cdn.dl.k8s.io; do
   ok "$u" "$(curl -s -o /dev/null -m 8 -w '%{http_code}' "$u" || echo 'ULAŞILAMADI')"
 done
+
+adim "SMTP"
+smtp_host=$(python3 env_secrets.py value SMTP_HOST); smtp_host=${smtp_host:-?}
+[[ "$smtp_host" =~ ^(\?|localhost|mailpit)$ ]] && smtp_host=$SMTP_DEFAULT_HOST
+ok ".env'deki" "$(python3 env_secrets.py value SMTP_HOST):$(python3 env_secrets.py value SMTP_PORT) (mailpit ise guncelle.sh sorar)"
+ok "$smtp_host:$SMTP_DEFAULT_PORT" "$(timeout 5 bash -c "</dev/tcp/$smtp_host/$SMTP_DEFAULT_PORT" 2>/dev/null && echo 'TCP açık' || echo 'ULAŞILAMADI (çıkış 25)')"
+ok "STARTTLS sertifikası" "$(echo QUIT | timeout 10 openssl s_client -starttls smtp -connect "$smtp_host:$SMTP_DEFAULT_PORT" 2>/dev/null | openssl x509 -noout -subject 2>/dev/null || echo 'alınamadı')"
 
 adim "GPU sunucusu ($GPU_IP) ve modeller"
 for port in $(git -C .. show origin/main:infra/models.toml 2>/dev/null | sed -n 's/^port *= *\([0-9]*\).*/\1/p'); do

@@ -44,4 +44,8 @@ tek rapor; sapmada sorulur.
   kullanır), `host/on-kontrol.sh` (salt okunur; `env_secrets.py report` değer basmaz, test), `host/guncelle.sh`
   (`--temiz` ve veri koruyan kip). CI: `bash -n` + `shellcheck -S error`.
 - **Belge:** docs/16 › Sürüm yükseltme.
+- **SMTP ve ağ (TL, 2026-10-16; topoloji belgesi 2026-10-09, erişimler açık kabul):** Microsoft 365, port 25,
+  STARTTLS, kimlik doğrulamasız (`ortak.sh` varsayılanı, eksikse sorulur); Traefik `PROXY_BIND=172.16.225.10`
+  (`.env`; sunucudaki elle `compose.yml` değişikliği stash). Ortak fonksiyonlar: `uretim_ayarlari`, `smtp_ayarla`,
+  `yedek_parolasi`; `env_secrets.py value` (yalnızca gizli olmayan anahtar; test). Geçici kopyada `check-env` geçti.
 - **Sunucu:** ön kontrol ve yükseltme TL tarafından çalıştırılır; çıktılar sonraki adımda.

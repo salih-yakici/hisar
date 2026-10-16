@@ -36,6 +36,9 @@ _LINE = re.compile(r"^([A-Z][A-Z0-9_]*)=(\S*)(.*)$")
 _DSN = re.compile(r"^[a-z][a-z0-9+.\-]*://([^:/@\s]+):" + PLACEHOLDER + "@")
 
 
+_SECRET_NAME = re.compile(r"PASSWORD|SECRET|TOKEN|PASSPHRASE|SALT|_KEY$|_KEYS$|MASTER")
+
+
 def placeholders(text: str) -> list[str]:
     return [m.group(1) for line in text.splitlines() if (m := _LINE.match(line)) and PLACEHOLDER in m.group(2)]
 
@@ -145,6 +148,22 @@ def main(argv: list[str]) -> int:
             env.write_text(text, encoding="utf-8")
             env.chmod(0o600)
         print(f">> .env'e eklenen sırlar: {', '.join(keys) if keys else 'yok'} (değerler rastgele, basılmadı)")
+        return 0
+    if command == "value":
+        # Betikler için tek bir GİZLİ OLMAYAN anahtarın değeri (DP); sır adı reddedilir, değer basılmaz
+        key = argv[2] if len(argv) > 2 else ""
+        if not key or _SECRET_NAME.search(key) or key in missing_secrets(example.read_text(encoding="utf-8"), ""):
+            print(f"HATA: {key or '?'} okunamaz (sır ya da ad yok)", file=sys.stderr)
+            return 2
+        raw = ""
+        for line in env.read_text(encoding="utf-8").splitlines() if env.exists() else []:
+            if line.startswith(f"{key}="):
+                raw = line.split("=", 1)[1]                      # son tanım geçerli (Compose gibi)
+        if raw[:1] in ("'", '"') and raw[1:].find(raw[0]) >= 0:
+            raw = raw[1:1 + raw[1:].find(raw[0])]                # tırnaklı: olduğu gibi
+        else:
+            raw = re.split(r"\s+#", raw, maxsplit=1)[0].strip()  # tırnaksız: satır içi yorum düşer
+        print(raw)
         return 0
     if command == "report":
         # Ön kontrol (DP): yalnızca okur, değer basmaz — eksik sır, yer tutucu, üretim sorunu, eksik ayar anahtarı adları
