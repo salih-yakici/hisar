@@ -1,6 +1,6 @@
 # AK — Anlamsal koruma: GPU'daki koruma modelini ölç, sonra bağla (ADR-025)
 
-**Durum: aşama 1 bitti (karar b'); aşama 2 onay bekliyor. Aşama 1 onaylandı (TL, 2026-10-16: "onaylıyorum"); aşama 2 ölçümden sonra ayrı onay.** Kaynak: TL (2026-10-16), "guardrails modelini de kaldırmak lazım ayağa".
+**Durum: aşama 2 kodlandı, sunucuda devreye alma TL'de.** Aşama 1 onayı (TL, 2026-10-16: "onaylıyorum"); aşama 2 kararları (TL, 2026-10-16): K1 akış sonunda geri çek, K2 geçsin + alarm, K3 şimdilik herkese açık. Kaynak: TL (2026-10-16), "guardrails modelini de kaldırmak lazım ayağa".
 Boyut: aşama 1 S (ölçüm), aşama 2 M (b' dar kapsam).
 
 ## 1. Bulgu
@@ -37,7 +37,7 @@ Güçlü: nefret / tehdit %100, ayrımcılık %89, özel nitelikli %86, sıradan
 hakaret %41, talimat saldırısı %67 (gizli doküman saldırısının üçte biri geçti). b (talimat saldırısında engel)
 ölçümle çürüdü. **TL kararı (2026-10-16): b' — dar kullanım.**
 
-## 4. Aşama 2 — b' bağlama (onay bekliyor)
+## 4. Aşama 2 — b' bağlama
 
 **Kapsam:** dört kategori — nefret, tehdit, ayrımcılık, özel nitelikli veri. Küfür / hakaret ADR-019 kelime
 kuralında kalır; talimat saldırısı bu modele bırakılmaz (ayrı aday araştırması, kapsam dışı).
@@ -70,7 +70,25 @@ kuralında kalır; talimat saldırısı bu modele bırakılmaz (ayrı aday araş
 
 Boyut: M. Yeni bağımlılık yok, göç yok.
 
-## 5. Kapsam dışı
+## 5. Adım kanıtları
+
+- **Mekanizma:** LiteLLM 1.103 kaynağı incelendi — `CustomGuardrail.apply_guardrail` (birleşik akış: `during_call`
+  moderasyon kancası, `post_call`, akışta `streaming_end_of_stream_only`), yönetici dışı istek koruyucuyu kapatamaz
+  (`disable_global_guardrails` yalnızca anahtar / takım üst verisinden). Yama yok, yeni bağımlılık yok, göç yok.
+- **Konteynerde gerçek kütüphaneyle:** LiteLLM'in kayıt yolundan yükleme (`initialize_custom_guardrail`), model adı
+  `models.toml`'dan (`hisar-qwen3guard-8b`), girdide işaret, cevapta engel, özel nitelikli işaret, boş cevapta çağrı
+  yok, model düşünce geçer; engel çerçevesi `Content blocked: GUARD_TEHDIT` + `pattern`.
+- **Yerel geçitte uçtan uca (geçici yapılandırma + sabit cevaplı sahte koruma modeli, sonra geri alındı):** akışsız
+  istek 400; akışlı istekte metin akıyor, sonda engel çerçevesi + `[DONE]`; işaret logları metinsiz. Gerçek modelle
+  yerel deneme yapılamadı: Ollama'nın sohbet ucu Qwen3Guard şablonunu bozuyor (ADR-025'te kayıtlı).
+- **Ajan / portal:** akış sonu engeli etiketiyle `content_blocked` (test); portal hata gelince yarım cevabı
+  kaldırıyor (mevcut davranış), ileti "Asistanın cevabı koruma kuralına takıldı (…) ve gösterilmedi" (yeni).
+- **Alarm:** `GuardModelUnavailable` (Loki); ifade yerel Loki'de çalıştırıldı, işaret satırları aynı sorguyla bulundu.
+- **Sapma (daraltma):** doküman parçaları taranmıyor (planda "kullanıcı mesajı, doküman parçası İŞARET"):
+  kapsamdaki dört kategoride değeri düşük, her aramada ek model çağrısı. İstenirse eklenir.
+- **Canlı (sunucu, TL):** `guncelle.sh` → sohbette deneme → `eval-guard` geçit üzerinden.
+
+## 6. Kapsam dışı
 
 LLM yargıç katmanı (ADR-025 3. katman); Türkçe veriyle ince ayar; kendine zarar yönlendirme metni (kurumun İK
 süreciyle yazılır; yer tutucu metinle başlanır).

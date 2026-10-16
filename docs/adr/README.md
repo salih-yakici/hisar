@@ -848,9 +848,9 @@ ayrı servise taşınır; master key ihtiyacı için yalnızca o servise verilir
 
 ---
 
-## ADR-025 — Anlamsal koruma katmanı: desen + küçük koruma modeli + eylem politikası (TASLAK)
+## ADR-025 — Anlamsal koruma katmanı: desen + küçük koruma modeli + eylem politikası (b' dar kapsamla karar)
 
-**Durum.** Taslak (2026-10-05). Model seçimi ölçümden sonra; uygulama GPU sunucusuyla (1.9).
+**Durum.** Taslak (2026-10-05); **karar (AK, 2026-10-16): b' dar kullanım** — aşağıdaki "Ölçüm, GPU" ve "Uygulama (AK)" ekleri. Taslağın tam kapsamı (talimat saldırısı, küfür, kurum başına kategori ayarı, işaret ekranı) açık kalır.
 
 **Sorun.** ADR-019'un koruması desen ve kelimedir. Biçimi belli kişisel veride (TCKN, IBAN, kart) doğru araç,
 ama küfür, hakaret, nefret, İK kararında ayrımcılık, tehdit, kendine zarar, talimat saldırısı (özellikle
@@ -951,6 +951,15 @@ hakaret %41, talimat saldırısı %67 (`evals/reports/2026-10-16-guard-qwen3guar
 Geri dönüş koşulundaki "talimat saldırısı" kullanımı ölçümle çürüdü (model en zayıf orada). **TL kararı:** dar
 kullanım — dört anlamsal kategori (nefret, tehdit, ayrımcılık, özel nitelikli); kullanıcı tarafında işaret, cevapta
 engel (özel nitelikli işaret). Plan `docs/planlar/AK.md` aşama 2.
+
+**Uygulama (AK aşama 2, 2026-10-16).** LiteLLM `CustomGuardrail` (resmî özel koruyucu yolu, birleşik koruma akışı;
+hazır `llm_as_a_judge` JSON puan istediği için Qwen3Guard çıktısına uymuyor) `infra/litellm/hisar_guard.py`, tek
+ortak koruyucu `hisar-anlamsal` (`default_on`, kurum başına değil: `LITELLM_MAX_CALLBACKS` sınırına girmez; kurum
+kapatamaz — K3). Eylem: kullanıcı mesajında işaret; cevapta "Unsafe" + tehdit / nefret / ayrımcılık ("Unethical
+Acts" ayrılamaz, `nefret_ayrimcilik`) engel, özel nitelikli işaret, "Controversial" işaret. Akışta akış sonunda
+tarama, ihlalde cevap geri çekilir (K1). Model düşerse geçer + `GuardModelUnavailable` (K2). Doküman parçaları
+taranmaz (kapsamdaki kategoride değeri düşük, her aramada ek çağrı). İşaret kaydı metinsiz log satırı; kurum
+ekranı sonraki iş. Ollama'da `guard` rolü yok (sohbet ucu şablonu bozuyor): yalnızca sunucuda açılır.
 
 **Geri dönüş koşulu.** Seçilen model kabul ölçütünü sağlamazsa koruma modeli yalnızca talimat saldırısı ve
 cevap tarafında çalışır, kullanıcı mesajı yalnızca işaret için arka planda sınıflandırılır.

@@ -14,7 +14,7 @@ Model adlarının **tek kaynağı** `infra/models.toml`. Dışarıya görünen a
 | Portal arayüzü | `GET /playground/models` (rol → ad); asistan tanımında rol saklanır |
 | LiteLLM | `litellm/config.<arka uç>.yaml` yalnızca ayarlar; model listesi LiteLLM veritabanında, models.toml + konsoldaki güncel fiyattan eşitlenir (ops-api açılışı, `make models-sync`; ADR-030 eki) |
 | GPU sunucusu | `compose.gpu.models.yml` (üretilir): `--served-model-name` aynı ad |
-| Kurum takımları | Yalnızca `customer = true` modeller (koruma kapalı; yeniden sıralama açık — arama kurumun anahtarıyla yeniden sıralar, RR) |
+| Kurum takımları | Yalnızca `customer = true` modeller (koruma modeli kapalı — geçidin kendi koruyucusu çağırır, AK; yeniden sıralama açık — arama kurumun anahtarıyla yeniden sıralar, RR) |
 
 Ad, önek ya da model değişince: `models.toml` → `make models` → `make up-app` (sunucuda `make gpu-up`) →
 `make models-sync` (LiteLLM modelleri + takım izinleri + indeksleme anahtarı). Liste fiyatı operatör konsolundan
@@ -43,6 +43,22 @@ Kiracı bazında açılabilir olmalı, varsayılan kapalı.
 anlamsız: iki rol aynı sürece gider.
 
 vLLM'in kimlik doğrulaması yoktur; `api_key: dummy` yazılır. Koruma ağ katmanındadır.
+
+## Koruyucular
+
+| Koruyucu | Kapsam | Nerede |
+|---|---|---|
+| Kurum içerik filtresi + sağlama (ADR-019, ADR-025 › 1) | Kurumun seçtiği desen, kelime, TCKN / IBAN sağlaması | Kurum başına `hisar-<kurum>` (+`-sagla`), politika takım adına bağlı; uzlaştırıcı (KR) |
+| Anlamsal koruyucu `hisar-anlamsal` (AK, ADR-025 b') | Nefret, tehdit, ayrımcılık, özel nitelikli veri — kullanıcı mesajında işaret, cevapta engel (özel nitelikli işaret) | Tek ortak, `default_on`, yalnızca sunucuda (`config.vllm.yaml`, `hisar_guard.py`); kurum kapatamaz |
+
+Anlamsal koruyucu `guard` rolünü (`models.toml`, konteynere salt okunur bağlı) geçidin kendi yönlendiricisiyle
+anahtarsız çağırır (platform işi; model `customer = false`, harcama yok). Girdi `during_call` (asıl çağrıyla
+paralel, gecikme eklemez), cevap `post_call`; akışta **akış sonunda** (`streaming_end_of_stream_only`): ihlalde
+akış `Content blocked: GUARD_<KATEGORİ>` hata çerçevesiyle biter, agent-service `content_blocked` (kategori `guard`)
+yazar, portal yarım cevabı kaldırıp engel iletisini gösterir. Model 3 sn'de yanıt vermezse istek geçer (desen
+katmanı sürer), `guard.unavailable` logu ve `GuardModelUnavailable` alarmı. İşaret kaydı metinsiz `guard.flag` log
+satırı (kurum, taraf, kategori, istek kimliği). Küfür / hakaret ve talimat saldırısı bu modelin işi değil
+(ölçüm: `evals/reports/2026-10-16-guard-qwen3guard-8b.md`).
 
 ## Sanal anahtar yönetimi
 
