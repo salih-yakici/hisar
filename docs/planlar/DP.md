@@ -19,8 +19,9 @@ tek rapor; sapmada sorulur.
 **K1 — gVisor engeli.**
 - **a:** önce gVisor-k3s düzeneği (runsc ve containerd shim'i k3s konteynerine, containerd yapılandırma şablonu,
   RuntimeClass, `sandbox-init` güncellemesi); sunucuda `make sandbox-check` gVisor ile; sonra yükseltme.
-- **b (seçildi, TL 2026-10-16):** yükseltme **kod çalıştırma kapalı** yapılır: `.env`'de sandbox kapalı anahtarı, sandbox
-  kümesi kurulmaz, `check-env` bu durumda gVisor istemez (asistanlarda kod çalıştırma görünür ama kullanılamaz,
+- **b (seçildi, TL 2026-10-16):** yükseltme **kod çalıştırma kapalı** yapılır: `.env`'de `SANDBOX_ENABLED=false`; küme
+  kurulu kalır (izleme ve alarmlar bozulmasın) ama ajan sandbox'a bağlanmaz, kümede kod çalışmaz; `check-env` bu durumda
+  gVisor istemez (asistanlarda kod çalıştırma görünür ama kullanılamaz,
   nedeni ekranda). gVisor düzeneği ayrı aşama; bitince sandbox açılır. §15.27 "doğrulanmadan kod çalıştırma
   açılmaz" olarak korunur.
 

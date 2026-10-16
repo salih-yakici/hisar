@@ -31,7 +31,6 @@ from langchain_core.messages import AIMessage, HumanMessage  # noqa: E402
 from apps.agent_service.dependencies import build_harness_agent  # noqa: E402 — bağlama noktası (H20 adım 9)
 from hisar_core.config import CoreSettings  # noqa: E402
 from hisar_core.errors import AppError  # noqa: E402
-from modules.harness.services.harness import claims_file  # noqa: E402
 from modules.inference.adapters.toml_catalog import catalog  # noqa: E402
 
 REPORTS = HERE.parent / "reports"
@@ -133,7 +132,7 @@ async def _one(http: httpx.AsyncClient, key: str, strong: str, fallback: str | N
             "fallback": any(k == "fallback" for k, _ in events),
             "fabricated_turns": sum(1 for d in models if d.get("problem") == "fabricated_file"),
             # kullanıcıya giden cevapta üretilmemiş dosyaya bağlantı (SB): taklit araç çağrılmadıysa bağlantı sahtedir
-            "fabricated": "kod_calistir" not in called and claims_file(answer),
+            "fabricated": "kod_calistir" not in called and "cikti/" in answer,
             "expected_called": q["expect"] is None and not called or q["expect"] in called,
             "tools": called}
 
