@@ -25,22 +25,6 @@ echo "  .env yedeği   : $INFRA/.env.yedek-$STAMP"
 echo "  GERİ DÖNÜŞ    : git -C $INFRA/.. checkout $PREV && cp $INFRA/.env.yedek-$STAMP $INFRA/.env"
 echo "                  && make up && make up-app && make up-mon && make up-obs   (veri: docs/08 › Yedekleme)"
 
-adim "Yedek"
-if dc ps postgres --format '{{.Status}}' 2>/dev/null | grep -q healthy; then
-  make backup
-else
-  echo "  Postgres çalışmıyor: yedek alınamadı."
-  [[ $TEMIZ == 1 ]] || { echo "  Veri korunarak yükseltme yedeksiz yapılmaz; önce Postgres'i aç (make up)."; exit 1; }
-fi
-
-if [[ $TEMIZ == 1 ]]; then
-  adim "Temiz kurulum: BÜTÜN VERİ SİLİNECEK (kurumlar, kullanıcılar, belgeler, Keycloak, LiteLLM, izleme)"
-  docker volume ls --format '{{.Name}}' | grep -E "^$(basename "$(cd .. && pwd)")_|^hisar_" | sed 's/^/  /' || true
-  read -r -p "  Yedek yukarıda. Onaylıyorsan büyük harfle SIL yaz: " onay
-  [[ "$onay" == "SIL" ]] || { echo "  Vazgeçildi; hiçbir şey silinmedi."; exit 1; }
-  dc "${ALL[@]}" down -v --remove-orphans
-fi
-
 adim "Son sürüm"
 if [[ -n "$(git -C .. status --porcelain --untracked-files=no)" ]]; then
   # Sunucuda elle yapılan değişiklik (ör. compose.yml'de bağlanılan adres) pull'u engeller: silinmez, kenara alınır.
@@ -81,6 +65,26 @@ if [[ -z "$(v SANDBOX_ENABLED)" ]]; then
   show SANDBOX_ENABLED false
 fi
 python3 env_secrets.py check
+
+adim "Yedek"
+if dc ps postgres --format '{{.Status}}' 2>/dev/null | grep -q healthy && make backup; then
+  :
+elif [[ $TEMIZ == 1 ]]; then
+  # Temiz kurulumda veri zaten silinecek (deneme verisi); yedek en iyi çaba — yine de açık onay
+  echo "  Yedek alınamadı (yukarıdaki hata). Temiz kurulumda bütün veri silinecek."
+  read -r -p "  Yedeksiz devam etmek için büyük harfle YEDEKSIZ yaz: " onay
+  [[ "$onay" == "YEDEKSIZ" ]] || { echo "  Vazgeçildi; hiçbir şey silinmedi."; exit 1; }
+else
+  echo "  Veri korunarak yükseltme yedeksiz yapılmaz; önce yedeği düzelt (make backup)."; exit 1
+fi
+
+if [[ $TEMIZ == 1 ]]; then
+  adim "Temiz kurulum: BÜTÜN VERİ SİLİNECEK (kurumlar, kullanıcılar, belgeler, Keycloak, LiteLLM, izleme)"
+  docker volume ls --format '{{.Name}}' | grep -E "^$(basename "$(cd .. && pwd)")_|^hisar_" | sed 's/^/  /' || true
+  read -r -p "  Yedek yukarıda. Onaylıyorsan büyük harfle SIL yaz: " onay
+  [[ "$onay" == "SIL" ]] || { echo "  Vazgeçildi; hiçbir şey silinmedi."; exit 1; }
+  dc "${ALL[@]}" down -v --remove-orphans
+fi
 
 adim "Traefik üretim ayarı"
 make traefik-config

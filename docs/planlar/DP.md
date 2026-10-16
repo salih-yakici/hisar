@@ -48,4 +48,7 @@ tek rapor; sapmada sorulur.
   STARTTLS, kimlik doğrulamasız (`ortak.sh` varsayılanı, eksikse sorulur); Traefik `PROXY_BIND=172.16.225.10`
   (`.env`; sunucudaki elle `compose.yml` değişikliği stash). Ortak fonksiyonlar: `uretim_ayarlari`, `smtp_ayarla`,
   `yedek_parolasi`; `env_secrets.py value` (yalnızca gizli olmayan anahtar; test). Geçici kopyada `check-env` geçti.
-- **Sunucu:** ön kontrol ve yükseltme TL tarafından çalıştırılır; çıktılar sonraki adımda.
+- **Sunucu, 1. deneme (2026-10-16):** ön kontrol temiz (GPU 4/4 sağlıklı, SMTP 25 STARTTLS, DNS → 193.3.32.8;
+  `.env` HISAR_ENV=local — ilk kez üretim kipi). Yükseltme yedek adımında durdu: yeni compose eski `.env` ile
+  `OBJECTSTORE_ROOT_USER` zorunlu değişkenini bulamadı; hiçbir şey silinmedi. Düzeltme: `sync` compose'un varsayılansız
+  değişkenlerini de ekler (test), `.env` aşaması yedekten önce, `--temiz`'de yedek düşerse `YEDEKSIZ` onayı.

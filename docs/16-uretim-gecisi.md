@@ -93,8 +93,10 @@ bash ~/hisar/infra/host/guncelle.sh 2>&1 | tee ~/hisar-guncelle.log            #
 bash ~/hisar/infra/host/guncelle.sh --temiz 2>&1 | tee ~/hisar-guncelle.log    # BÜTÜN VERİ SİLİNİR (yalnızca deneme verisi)
 ```
 
-Sıra: `.env` yedeği + önceki commit (geri dönüş komutu ekrana) → `make backup` → (`--temiz`: `SIL` onayı, bütün
-profillerin hacimleri silinir) → `git pull --ff-only` → `env-sync` → `SANDBOX_ENABLED` yoksa `false` → `check-env` →
+Sıra: `.env` yedeği + önceki commit (geri dönüş komutu ekrana) → `git pull --ff-only` → `env-sync` (eksik sırlar ve
+compose'un varsayılansız kullandığı ayarlar) → üretim ayarları, eksikse sorulanlar, `SANDBOX_ENABLED` yoksa `false` →
+`check-env` → `make backup` (`--temiz`'de alınamazsa `YEDEKSIZ` onayı) → (`--temiz`: `SIL` onayı, bütün profillerin
+hacimleri silinir) →
 `traefik-config` → `up` → (`db-service-roles`) → `migrate` → `up-app`, `up-mon`, `up-obs` → `kc-portal`, `kc-smtp`,
 `models-sync`, `guardrails-sync` → `host-firewall` → kontroller.
 

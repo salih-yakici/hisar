@@ -114,14 +114,24 @@ def missing_secrets(example: str, current: str) -> list[str]:
     return [k for k in placeholders(example) if k not in have]
 
 
-def sync(example: str, current: str) -> tuple[str, list[str]]:
-    """Eksik sırlar .env'in sonuna rastgele değerle (bağlantı dizesi değil — onların kaynağı zaten .env'de)."""
+def compose_required(compose: str) -> set[str]:
+    """compose.yml'de varsayılansız (`${KEY}` ya da `${KEY:?…}`) kullanılan değişkenler: .env'de olmazsa boş geçer."""
+    return set(re.findall(r"\$\{([A-Z][A-Z0-9_]*)(?:\}|:\?)", compose))
+
+
+def sync(example: str, current: str, compose: str = "") -> tuple[str, list[str]]:
+    """Eksik sırlar .env'in sonuna rastgele değerle (bağlantı dizesi değil — onların kaynağı zaten .env'de); compose'un
+    varsayılansız kullandığı eksik ayarlar örnekteki değerle (DP: yeni kod eski .env ile yedek alırken düşmesin)."""
     keys = missing_secrets(example, current)
+    have = {m.group(1) for line in current.splitlines() if (m := _LINE.match(line))}
+    settings = sorted(k for k in compose_required(compose) - have - set(keys))
     lines = [line for line in example.splitlines() if (m := _LINE.match(line)) and m.group(1) in keys]
     if any("://" in line for line in lines):
         raise SystemExit("eksik bağlantı dizesi: elle ekle (parola kaynağı .env'de)")
-    added = fill("\n".join(lines) + "\n") if lines else ""
-    return current.rstrip("\n") + "\n" + added if added else current, keys
+    plain = [line for line in example.splitlines() if (m := _LINE.match(line)) and m.group(1) in settings]
+    added = (fill("\n".join(lines) + "\n") if lines else "") + ("\n".join(plain) + "\n" if plain else "")
+    found = keys + [m.group(1) for line in plain if (m := _LINE.match(line))]
+    return (current.rstrip("\n") + "\n" + added if added else current), found
 
 
 def main(argv: list[str]) -> int:
@@ -143,11 +153,13 @@ def main(argv: list[str]) -> int:
         if not env.exists():
             print("HATA: .env yok (make init)", file=sys.stderr)
             return 1
-        text, keys = sync(example.read_text(encoding="utf-8"), env.read_text(encoding="utf-8"))
+        compose = HERE / "compose.yml"
+        text, keys = sync(example.read_text(encoding="utf-8"), env.read_text(encoding="utf-8"),
+                          compose.read_text(encoding="utf-8") if compose.exists() else "")
         if keys:
             env.write_text(text, encoding="utf-8")
             env.chmod(0o600)
-        print(f">> .env'e eklenen sırlar: {', '.join(keys) if keys else 'yok'} (değerler rastgele, basılmadı)")
+        print(f">> .env'e eklenenler: {', '.join(keys) if keys else 'yok'} (sırlar rastgele, değerler basılmadı)")
         return 0
     if command == "value":
         # Betikler için tek bir GİZLİ OLMAYAN anahtarın değeri (DP); sır adı reddedilir, değer basılmaz

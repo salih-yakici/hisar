@@ -137,3 +137,15 @@ def test_value_reads_only_non_secret_keys(tmp_path, monkeypatch, capsys):
     for key in ("LITELLM_MASTER_KEY", "POSTGRES_PASSWORD", "SMTP_PASSWORD", "BACKUP_PASSPHRASE"):
         assert env_secrets.main(["env_secrets.py", "value", key]) == 2
         assert "gizli" not in capsys.readouterr().out
+
+
+def test_sync_adds_settings_compose_needs_without_default():
+    """DP: yeni kod eski .env ile çalışırken compose'un varsayılansız değişkeni boş geçmesin (yedek düştü, 2026-10-16).
+    Sırlar rastgele, ayarlar örnekteki değerle; varsayılanı olan (`${K:-x}`) eklenmez."""
+    example = "OBJECTSTORE_ROOT_USER=objectstore-admin\nOBJECTSTORE_ROOT_PASSWORD=degistir\nSANDBOX_ENABLED=true\n"
+    compose = "a: ${OBJECTSTORE_ROOT_USER:?gerekli}\nb: ${OBJECTSTORE_ROOT_PASSWORD:?x}\nc: ${SANDBOX_ENABLED:-true}\n"
+    text, added = env_secrets.sync(example, "HISAR_ENV=prod\n", compose)
+    assert set(added) == {"OBJECTSTORE_ROOT_USER", "OBJECTSTORE_ROOT_PASSWORD"}
+    assert "OBJECTSTORE_ROOT_USER=objectstore-admin" in text and "SANDBOX_ENABLED" not in text
+    assert "OBJECTSTORE_ROOT_PASSWORD=degistir" not in text                      # sır rastgele
+    assert env_secrets.sync(example, text, compose)[1] == []                       # yeniden çalıştırma: değişiklik yok
