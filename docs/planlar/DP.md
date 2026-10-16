@@ -53,3 +53,8 @@ tek rapor; sapmada sorulur.
   `.env` HISAR_ENV=local — ilk kez üretim kipi). Yükseltme yedek adımında durdu: yeni compose eski `.env` ile
   `OBJECTSTORE_ROOT_USER` zorunlu değişkenini bulamadı; hiçbir şey silinmedi. Düzeltme: `sync` compose'un varsayılansız
   değişkenlerini de ekler (test), `.env` aşaması yedekten önce, `--temiz`'de yedek düşerse `YEDEKSIZ` onayı.
+- **Sunucu, WAF (2026-10-16):** doğru WAF genel IP'si 212.68.32.3 (DNS hâlâ 193.3.32.8; ağ ekibi değiştirecek). WAF
+  isteği 443'e iletiyor ama arka uç SSL'i kapalı: Traefik `websecure`'a şifresiz HTTP geliyor, 404. **TL kararı:**
+  pazartesiye kadar geçici şifresiz — `WAF_BACKEND_TLS=false` → `wafhttp` girişi (yalnızca TRUSTED_PROXY_IPS'e güvenir,
+  güvenlik başlıkları aynı), 443 → 8081; `check-env` yalnızca WAF IP'siyle izin verir; `uretim_ayarlari` kipi korur.
+  WAF SSL'i açınca satır silinir (test: traefik_prod, env_secrets).

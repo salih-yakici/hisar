@@ -55,7 +55,12 @@ uretim_ayarlari() {  # sabit üretim ayarları (ADR-035); yeniden uygulanabilir,
   show KC_HOST $GIRIS;       show KC_HOSTNAME https://$GIRIS
   show KC_COMMAND start
   show TRAEFIK_STATIC traefik.prod.yml
-  show TRAEFIK_ENTRYPOINT websecure
+  # GEÇİCİ kip (WAF arka uç SSL'i kapalı, WAF_BACKEND_TLS=false) korunur; WAF SSL'i açınca o satır silinir
+  if [[ "$(python3 env_secrets.py value WAF_BACKEND_TLS)" == "false" ]]; then
+    show TRAEFIK_ENTRYPOINT wafhttp; show PROXY_TLS_TARGET 8081
+  else
+    show TRAEFIK_ENTRYPOINT websecure; show PROXY_TLS_TARGET 8443
+  fi
   show SESSION_COOKIE_SECURE true
   show GRAFANA_COOKIE_SECURE true
   show OPS_ALLOWED_IPS "0.0.0.0/0,::/0"

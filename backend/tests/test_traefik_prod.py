@@ -47,3 +47,17 @@ def test_trusted_proxies_on_both_entrypoints(mode, key):
 def test_invalid_settings_are_refused(env):
     with pytest.raises(ValueError):
         render_prod.render({"ACME_EMAIL": "bt@bulutpark.com", **env}, TEMPLATE)
+
+
+def test_temporary_plain_http_entry_for_waf_only_when_asked_and_trusted():
+    """DP (2026-10-16, TL): WAF arka uç SSL'i kapalıyken geçici şifresiz giriş; yalnızca WAF_BACKEND_TLS=false ve
+    güvenilen WAF IP'siyle. Normal kipte yok; HTTPS girişi aynı kalır."""
+    assert "wafhttp" not in _render(TRUSTED_PROXY_IPS="172.16.225.201")["entryPoints"]
+    cfg = _render(TRUSTED_PROXY_IPS="172.16.225.201", WAF_BACKEND_TLS="false")
+    waf = cfg["entryPoints"]["wafhttp"]
+    assert waf["address"] == ":8081" and "tls" not in waf.get("http", {})
+    assert waf["http"]["middlewares"] == ["security-headers@file"]
+    assert waf["forwardedHeaders"]["trustedIPs"] == ["172.16.225.201"]
+    assert cfg["entryPoints"]["websecure"]["http"]["tls"] == {"certResolver": "le"}
+    with pytest.raises(ValueError):
+        render_prod.render({"ACME_EMAIL": "bt@bulutpark.com", "WAF_BACKEND_TLS": "false"}, TEMPLATE)

@@ -7,6 +7,9 @@
   TRUSTED_PROXY_IPS   öndeki WAF / yük dengeleyicinin iç adresleri (virgülle IP ya da CIDR); boş = kimseye güvenme
   TRUSTED_PROXY_MODE  headers (WAF TLS'i açıp HTTP(S) iletir: X-Forwarded-For) | proxy (L4 geçiş: PROXY protokolü)
   PROXY_TLS_PORT      dışarı yayınlanan HTTPS portu (üretimde 443): HTTP buraya yönlendirilir
+  WAF_BACKEND_TLS     false: GEÇİCİ — WAF 443'e şifresiz HTTP ile bağlanıyor (arka uç SSL'i kapalı). `wafhttp`
+                      girişi açılır (TLS yok, yalnızca TRUSTED_PROXY_IPS'e güvenir); .env'de TRAEFIK_ENTRYPOINT=wafhttp,
+                      PROXY_TLS_TARGET=8081. WAF SSL'i açınca satır silinir (DP, 2026-10-16)
 
 Yalnızca standart kütüphane: sunucuda backend kurulmadan çalışır.
 """
@@ -46,6 +49,16 @@ def trusted_block(ips: str, mode: str) -> str:
     return f"    {MODES[mode]}:\n      trustedIPs: [{items}]"
 
 
+def waf_http_block(env: dict[str, str], trusted: str) -> str:
+    """WAF arka uç SSL'i kapalıyken (geçici) şifresiz giriş; güvenilen WAF yoksa açılmaz."""
+    if (env.get("WAF_BACKEND_TLS", "true") or "true").lower() != "false":
+        return ""
+    if not trusted:
+        raise ValueError("WAF_BACKEND_TLS=false yalnızca TRUSTED_PROXY_IPS ile (443 yalnızca WAF'a açık kalsın)")
+    return ("  wafhttp:\n    address: \":8081\"          # GEÇİCİ: WAF → 443 şifresiz (arka uç SSL'i kapalı)\n"
+            "    http:\n      middlewares: [security-headers@file]\n" + trusted)
+
+
 def render(env: dict[str, str], template: str) -> str:
     email = env.get("ACME_EMAIL", "")
     if not _EMAIL.match(email):
@@ -57,7 +70,8 @@ def render(env: dict[str, str], template: str) -> str:
     port = env.get("PROXY_TLS_PORT", "443") or "443"
     if not port.isdigit() or not 0 < int(port) < 65536:
         raise ValueError(f"PROXY_TLS_PORT geçerli bir port olmalı (verilen: {port!r})")
-    return Template(template).substitute(acme_email=email, ca_server=CA[ca], trusted=block, https_port=port)
+    return Template(template).substitute(acme_email=email, ca_server=CA[ca], trusted=block, https_port=port,
+                                         waf_http=waf_http_block(env, block))
 
 
 def main() -> int:

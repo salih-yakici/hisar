@@ -149,3 +149,12 @@ def test_sync_adds_settings_compose_needs_without_default():
     assert "OBJECTSTORE_ROOT_USER=objectstore-admin" in text and "SANDBOX_ENABLED" not in text
     assert "OBJECTSTORE_ROOT_PASSWORD=degistir" not in text                      # sır rastgele
     assert env_secrets.sync(example, text, compose)[1] == []                       # yeniden çalıştırma: değişiklik yok
+
+
+def test_temporary_waf_http_passes_check_only_with_trusted_waf():
+    """DP: WAF arka uç SSL'i kapalıyken TRAEFIK_ENTRYPOINT=wafhttp; WAF IP'si yoksa üretim denetimi geçmez."""
+    base = {"HISAR_ENV": "prod", **SECURE, "TRAEFIK_ENTRYPOINT": "wafhttp", "WAF_BACKEND_TLS": "false"}
+    assert any(p.startswith("TRAEFIK_STATIC") for p in env_secrets.production_problems(base))
+    assert env_secrets.production_problems({**base, "TRUSTED_PROXY_IPS": "172.16.225.201"}) == []
+    assert any(p.startswith("TRAEFIK_STATIC") for p in env_secrets.production_problems(
+        {**base, "TRUSTED_PROXY_IPS": "172.16.225.201", "WAF_BACKEND_TLS": "true"}))

@@ -58,7 +58,11 @@ def production_problems(values: dict[str, str]) -> list[str]:
     problems = [k for k in SECURE_IN_PRODUCTION if not on(k)]
     # TLS Traefik'te (ADR-035): dış adresler https, üretim statik ayarı, Keycloak üretim kipi
     problems += [f"{k}=https://…" for k in ORIGINS if not values.get(k, "").startswith("https://")]
-    if values.get("TRAEFIK_STATIC") != "traefik.prod.yml" or values.get("TRAEFIK_ENTRYPOINT") != "websecure":
+    # GEÇİCİ (DP, 2026-10-16): WAF arka uç SSL'i kapalıyken wafhttp — yalnızca güvenilen WAF tanımlıysa
+    waf_http = (values.get("WAF_BACKEND_TLS", "true").lower() == "false" and values.get("TRUSTED_PROXY_IPS")
+                and values.get("TRAEFIK_ENTRYPOINT") == "wafhttp")
+    if values.get("TRAEFIK_STATIC") != "traefik.prod.yml" or not (
+            values.get("TRAEFIK_ENTRYPOINT") == "websecure" or waf_http):
         problems.append("TRAEFIK_STATIC=traefik.prod.yml ve TRAEFIK_ENTRYPOINT=websecure (make traefik-config)")
     if values.get("KC_COMMAND") != "start":
         problems.append("KC_COMMAND=start")

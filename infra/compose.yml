@@ -434,7 +434,7 @@ services:
     # PROXY_BIND: yerelde 127.0.0.1; VLAN'da sunucunun özel adresi (TLS'siz deneme, docs/08). Dışarı açılan TEK port
     ports:
       - "${PROXY_BIND:-127.0.0.1}:${PROXY_PORT:-8088}:8080"            # HTTP (üretimde yalnızca 443'e yönlendirir + ACME)
-      - "${PROXY_BIND:-127.0.0.1}:${PROXY_TLS_PORT:-8443}:8443"        # HTTPS (yalnızca üretim ayarı dinler)
+      - "${PROXY_BIND:-127.0.0.1}:${PROXY_TLS_PORT:-8443}:${PROXY_TLS_TARGET:-8443}"   # HTTPS; GEÇİCİ 8081 = WAF'tan şifresiz (WAF_BACKEND_TLS)
     networks:
       # YALNIZCA edge: default'ta da olsaydı portal-api'ye oradan ulaşır, güvenilen adres tutmazdı
       edge: {ipv4_address: 172.30.240.250}
