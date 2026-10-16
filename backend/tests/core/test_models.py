@@ -83,6 +83,8 @@ def test_previous_prefix_maps_history_to_current_names():
     (lambda r: r["vllm"].update(fallbacks={"strong": "yok"}), "iki rol de tanımlı"),
     (lambda r: r["vllm"].update(fallbacks={"strong": "embedding"}), "sohbet rolü"),
     (lambda r: r["vllm"]["models"]["qwen3-reranker-0.6b"].update(customer=False), "reranker rolü kurum anahtarıyla"),
+    (lambda r: r["vllm"]["models"]["qwen3-reranker-0.6b"].update(rerank_query="yer tutucusuz"), "rerank_query"),
+    (lambda r: r["vllm"]["models"]["bge-m3"].update(rerank_document="{document}"), "yalnızca rerank"),
 ])
 def test_invalid_catalog_is_rejected(mutate, message):
     raw = deepcopy(RAW)

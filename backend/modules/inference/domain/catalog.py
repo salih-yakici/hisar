@@ -51,6 +51,10 @@ def parse(raw: dict, backend: str) -> ModelCatalog:
             raise ModelCatalogError(f"{key}: context (bağlam, token) 512–1048576 tam sayı olmalı")
         if "--max-model-len" in [str(a) for a in spec.get("args", [])]:
             raise ModelCatalogError(f"{key}: --max-model-len args'ta değil, context alanında (tek kaynak)")
+        for field, slot in (("rerank_query", "{query}"), ("rerank_document", "{document}")):
+            value = spec.get(field)
+            if value is not None and (spec["kind"] != "rerank" or not isinstance(value, str) or slot not in value):
+                raise ModelCatalogError(f"{key}: {field} yalnızca rerank modelinde, {slot} yer tutucusuyla")
         models[key] = Model(key, f"{prefix}-{key}", spec["kind"], customer, dict(spec),
                             float(prices[0] or 0), float(prices[1] or 0), context)
     roles: dict[str, Model] = {}

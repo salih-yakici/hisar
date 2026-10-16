@@ -82,6 +82,10 @@ gpu_share = 0.04
 context = 8192
 args = ["--runner", "pooling", "--hf-overrides",
         '{"architectures": ["Qwen3ForSequenceClassification"], "classifier_from_token": ["no", "yes"], "is_original_qwen3_reranker": true}']
+# Model kartının talimat biçimi (RR adım 4): ham sorgu/parçayla sıralama bozuluyor (uzun set MRR 0,66 → 0,26),
+# biçimle iyileşiyor (→ 0,86). {query} / {document} yer tutucuları; kod modele özel metin bilmez.
+rerank_query = "<|im_start|>system\nJudge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\".<|im_end|>\n<|im_start|>user\n<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: {query}\n"
+rerank_document = "<Document>: {document}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
 
 [vllm.models."qwen3guard-8b"]
 kind = "chat"

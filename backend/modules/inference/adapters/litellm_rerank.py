@@ -8,9 +8,12 @@ from modules.inference.contract import RerankUnavailable
 
 
 class LiteLLMRerank:
-    def __init__(self, http: httpx.AsyncClient, key: str, model: str, timeout_s: float) -> None:
-        """`model`: katalogdaki `reranker` rolünün dışarıya görünen adı."""
+    def __init__(self, http: httpx.AsyncClient, key: str, model: str, timeout_s: float,
+                 query_format: str = "{query}", document_format: str = "{document}") -> None:
+        """`model`: katalogdaki `reranker` rolünün dışarıya görünen adı. Biçimler modelin talimat şablonu
+        (`models.toml` rerank_query / rerank_document; yoksa metin olduğu gibi)."""
         self._http, self._key, self._model, self._timeout = http, key, model, timeout_s
+        self._query_format, self._document_format = query_format, document_format
 
     async def rerank(self, query: str, documents: list[str]) -> list[float]:
         if not documents:
@@ -18,8 +21,9 @@ class LiteLLMRerank:
         try:
             response = await self._http.post(
                 "/v1/rerank", headers={"Authorization": f"Bearer {self._key}"}, timeout=self._timeout,
-                json={"model": self._model, "query": query, "documents": documents, "top_n": len(documents),
-                      "return_documents": False},
+                json={"model": self._model, "query": self._query_format.replace("{query}", query),
+                      "documents": [self._document_format.replace("{document}", d) for d in documents],
+                      "top_n": len(documents), "return_documents": False},
             )
         except httpx.HTTPError as exc:
             raise RerankUnavailable(type(exc).__name__) from None

@@ -36,8 +36,10 @@ def build_reranker(settings, http) -> RerankerFor:
         raise RuntimeError(f"RERANKER={settings.reranker!r} tanımsız; seçenekler: {', '.join(RERANKERS)}")
     if settings.reranker == "none":
         return lambda key: NoReranker()
-    model = catalog(settings.models_file, settings.model_backend).name("reranker")
-    return lambda key: GatewayReranker(LiteLLMRerank(http, key, model, settings.rerank_timeout_s))
+    cat = catalog(settings.models_file, settings.model_backend)
+    model, spec = cat.name("reranker"), cat.model("reranker").spec
+    formats = spec.get("rerank_query", "{query}"), spec.get("rerank_document", "{document}")
+    return lambda key: GatewayReranker(LiteLLMRerank(http, key, model, settings.rerank_timeout_s, *formats))
 
 
 CALLER_KEY_HEADER = "x-hisar-caller-key"

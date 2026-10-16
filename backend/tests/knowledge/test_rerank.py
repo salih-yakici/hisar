@@ -35,6 +35,17 @@ async def test_adapter_sends_role_model_with_caller_key_and_maps_scores_by_index
                             "top_n": 2, "return_documents": False}
 
 
+async def test_adapter_applies_model_instruction_format():
+    seen = {}
+
+    def handler(request):
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(200, json={"results": [{"index": 0, "relevance_score": 0.7}]})
+    async with _client(handler) as http:
+        await LiteLLMRerank(http, "k", "m", 5, "<Q>{query}</Q>", "<D>{document}</D>").rerank("izin {x}", ["a"])
+    assert seen["body"]["query"] == "<Q>izin {x}</Q>" and seen["body"]["documents"] == ["<D>a</D>"]
+
+
 async def test_adapter_skips_call_without_documents():
     def handler(request):
         raise AssertionError("çağrılmamalı")
@@ -112,6 +123,13 @@ def test_build_reranker_modes():
     assert made._gateway._key == "sk-kurum" and made._gateway._model == "hisar-qwen3-reranker-0.6b"
     with pytest.raises(RuntimeError, match="tanımsız"):
         build_reranker(_settings("cohere"), None)
+
+
+def test_server_reranker_uses_catalog_instruction_format():
+    """RR adım 4: Qwen3-Reranker talimat biçimi models.toml'dan (ham biçimde sıralama bozuluyordu)."""
+    made = build_reranker(_settings("litellm"), "http")("k")._gateway
+    assert "{query}" in made._query_format and "<Query>" in made._query_format
+    assert made._document_format.startswith("<Document>: {document}")
 
 
 def test_litellm_reranker_without_role_fails_at_startup():
