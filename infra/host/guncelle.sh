@@ -96,6 +96,12 @@ make traefik-config
 
 adim "Çekirdek"
 make up
+# Geçidin yapılandırması ve koruyucu dosyası (infra/litellm) açılışta okunur; bağlama değişmediği için compose
+# konteyneri yeniden kurmaz — değiştiyse yeniden başlatılır (AK)
+if ! git -C .. diff --quiet "$PREV" HEAD -- infra/litellm infra/models.toml; then
+  echo "  Model geçidi yapılandırması değişti: LiteLLM yeniden başlatılıyor"
+  dc restart litellm
+fi
 bekle_keycloak
 
 adim "Veritabanı göçleri"

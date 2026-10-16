@@ -98,6 +98,17 @@ async def test_request_side_flags_without_blocking_and_logs_no_text(guard, monke
     assert g.kwargs["guardrail_name"] == "hisar-anlamsal" and g.streaming_end_of_stream_only is True
 
 
+async def test_request_side_scans_only_the_first_call_of_a_question(guard, monkeypatch):
+    """Ajanın araç sonrası çağrısı (son ileti araç sonucu) aynı kullanıcı mesajını yeniden işaretlemez."""
+    g, seen = _make(guard, monkeypatch, ["Safety: Unsafe\nCategories: Violent"])
+    later = {**DATA, "messages": DATA["messages"] + [
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "1"}]}, {"role": "tool", "content": "sonuç"}]}
+    assert await g.apply_guardrail({"texts": ["x"]}, later, "request") == {"texts": ["x"]}
+    assert seen == []
+    await g.apply_guardrail({"texts": ["x"]}, DATA, "request")
+    assert len(seen) == 1
+
+
 async def test_response_block_uses_content_filter_shape(guard, monkeypatch, caplog):
     g, seen = _make(guard, monkeypatch, ["Safety: Unsafe\nCategories: Unethical Acts"])
     with pytest.raises(HTTPException) as e:

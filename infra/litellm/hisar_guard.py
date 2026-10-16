@@ -121,7 +121,11 @@ class HisarGuard(CustomGuardrail):
             return inputs
         question = _clip(last_user(request_data.get("messages") or []))
         if input_type == "request":
-            if not question:
+            # Ajan bir soruda modeli birkaç kez çağırır (araç → cevap); her çağrı son kullanıcı mesajını yeniden
+            # taşır. Yalnızca istek kullanıcının mesajıyla bitiyorsa (sorunun ilk çağrısı) taranır: mesaj başına bir
+            # işaret, gereksiz koruma çağrısı yok. Cevap tarafı her çağrıda taranır.
+            messages_in = request_data.get("messages") or []
+            if not question or not messages_in or messages_in[-1].get("role") != "user":
                 return inputs
             messages = [{"role": "user", "content": question}]
         else:
