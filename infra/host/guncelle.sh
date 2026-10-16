@@ -59,6 +59,11 @@ if [[ "$(v SMTP_HOST)" =~ ^(|localhost|mailpit)$ ]]; then
   ask ALERT_TO "Alarm e-postalarının gideceği adres"
   smtp_ayarla "$SMTP_HOST" "$SMTP_PORT" "$SMTP_USER" "$SMTP_PASSWORD" "$SMTP_FROM_ADDR" "$ALERT_TO"
 fi
+if [[ "$(v ALERT_EMAIL_TO)" =~ ^(|.*\.local)$ ]]; then
+  # SMTP'den ayrı: SMTP dolu olsa da alarm adresi yerel kurulumdan kalmış olabilir
+  ask ALERT_TO "Alarm e-postalarının gideceği adres (tek satır)"
+  show ALERT_EMAIL_TO "$ALERT_TO"
+fi
 yedek_parolasi
 if [[ -z "$(v SANDBOX_ENABLED)" ]]; then
   # DP K1 b: sunucuda gVisor k3s'e kaydedilip sandbox-check temiz çıkana kadar kod çalıştırma kapalı (§15.27)
