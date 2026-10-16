@@ -44,7 +44,9 @@ SMTP_DEFAULT_PORT=25
 uretim_ayarlari() {  # sabit üretim ayarları (ADR-035); yeniden uygulanabilir, sır içermez
   show HISAR_ENV prod
   show COMPOSE_PROFILES ""
-  show PROXY_BIND $APP_IP
+  # 0.0.0.0 (TL, 2026-10-16): WAF/NAT trafiği 172.16.225.10 dışında bir hedef adresle teslim ediyor; belirli IP'ye
+  # bağlanınca Docker o paketleri iletmiyor. Süzme host-firewall'da (dış arayüz, TRUSTED_PROXY_IPS).
+  show PROXY_BIND 0.0.0.0
   show PROXY_PORT 80
   show PROXY_TLS_PORT 443
   show PORTAL_HOST $PORTAL;  show PORTAL_ORIGIN https://$PORTAL

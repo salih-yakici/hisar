@@ -104,7 +104,7 @@ hacimleri silinir) →
 konsol 200), sağlıksız konteyner yok, `make gpu-check` modeller `SAĞLIKLI`. `--temiz`'den sonra operatör hesapları
 yeniden (`make kc-operator`, Adım 5) ve sertifika yeniden alınır (staging ise Adım 3).
 
-**Eksik ayarlar:** sabit üretim ayarları (alan adları, `PROXY_BIND=172.16.225.10`, `LOKI_BIND`, kipler) her
+**Eksik ayarlar:** sabit üretim ayarları (alan adları, `PROXY_BIND=0.0.0.0` — WAF/NAT trafiği sunucunun VLAN IP'si dışında bir hedef adresle teslim ediyor, belirli IP'ye bağlanınca Docker iletmiyor; süzme `host-firewall`'da — `LOKI_BIND`, kipler) her
 çalıştırmada yazılır; `compose.yml` elle değiştirilmez — sunucuda yapılmış yerel değişiklik silinmeden `git stash`
 ile kenara alınır. `ACME_EMAIL` yoksa ve SMTP Mailpit'teyse sorulur. Kurum SMTP'si: Microsoft 365
 (`bulutpark-cloud.mail.protection.outlook.com:25`, STARTTLS, kimlik doğrulamasız); gönderen adres kabul edilen alanda

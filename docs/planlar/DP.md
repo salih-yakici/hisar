@@ -45,8 +45,9 @@ tek rapor; sapmada sorulur.
   (`--temiz` ve veri koruyan kip). CI: `bash -n` + `shellcheck -S error`.
 - **Belge:** docs/16 › Sürüm yükseltme.
 - **SMTP ve ağ (TL, 2026-10-16; topoloji belgesi 2026-10-09, erişimler açık kabul):** Microsoft 365, port 25,
-  STARTTLS, kimlik doğrulamasız (`ortak.sh` varsayılanı, eksikse sorulur); Traefik `PROXY_BIND=172.16.225.10`
-  (`.env`; sunucudaki elle `compose.yml` değişikliği stash). Ortak fonksiyonlar: `uretim_ayarlari`, `smtp_ayarla`,
+  STARTTLS, kimlik doğrulamasız (`ortak.sh` varsayılanı, eksikse sorulur); Traefik `PROXY_BIND`
+  (`.env`; sunucudaki elle `compose.yml` değişikliği stash). **Düzeltme (2026-10-16):** `172.16.225.10` ile dış istek
+  Traefik'e ulaşmadı (WAF'tan 404, günlükte dış istek yok); TL'nin önceki gözlemiyle `0.0.0.0`. Ortak fonksiyonlar: `uretim_ayarlari`, `smtp_ayarla`,
   `yedek_parolasi`; `env_secrets.py value` (yalnızca gizli olmayan anahtar; test). Geçici kopyada `check-env` geçti.
 - **Sunucu, 1. deneme (2026-10-16):** ön kontrol temiz (GPU 4/4 sağlıklı, SMTP 25 STARTTLS, DNS → 193.3.32.8;
   `.env` HISAR_ENV=local — ilk kez üretim kipi). Yükseltme yedek adımında durdu: yeni compose eski `.env` ile
