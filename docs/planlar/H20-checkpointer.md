@@ -1,6 +1,6 @@
 # H20 ön adımı — Checkpointer: resmî `langgraph-checkpoint-postgres`, kiracı ayrımı üstünde (plan)
 
-**Durum: onaylandı (TL, 2026-10-13: "ölçümü h20 ile yap devam et").** Karar (TL): "resmî paketi alıp kiracı ayrımını onun üstüne kurmak".
+**Durum: tamamlandı (2026-10-13, ADR-064; commit fb8cde9). Plan onayı (TL, 2026-10-13: "ölçümü h20 ile yap devam et").** Karar (TL): "resmî paketi alıp kiracı ayrımını onun üstüne kurmak".
 H20'nin ön koşulu; H18'den önce ayrı adım. ADR-044'ün checkpointer kısmını geçersiz kılar (yeni ADR-064).
 
 ## 1. Bugün

@@ -1,6 +1,6 @@
 # HS — Sözleşme katmanı, genel onay sözleşmesi, FK'lar (ayrıntılı plan)
 
-**Durum: onaylandı (TL, 2026-10-13: "önlemleri plana ekle, uygundur başla"; K1–K4 öneri yönünde).** Yol haritası: `docs/20-donusum-plani.md` sürüm 5 (K2). ADR-060.
+**Durum: HS kapandı (2026-10-13, ADR-060; commit bc0be1c). Plan onayı (TL, 2026-10-13: "önlemleri plana ekle, uygundur başla"; K1–K4 öneri yönünde).** Yol haritası: `docs/20-donusum-plani.md` sürüm 5 (K2). ADR-060.
 
 **Amaç:** Modüller birbirinin tablosuna ve iç koduna değil, `contract.py`'sine dayansın (B1, B2). Böylece H18, H19,
 H20 ve M1–M6 sözleşmenin arkasını taşıyabilir. Dört gözdeki studio ↔ connections döngüsü kırılır. Modüller arası
