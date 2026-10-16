@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Sunucu betiklerinin ortak parçaları (uretim-gecis.sh, guncelle.sh, on-kontrol.sh): `source` edilir, $INFRA'da.
 # Değerler ekrana yalnızca `show` ile ve yalnızca gizli olmayanlar için yazılır.
 APP_IP=172.16.225.10
