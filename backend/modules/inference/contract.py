@@ -13,7 +13,8 @@ from typing import Protocol
 
 ROLES = ("strong", "medium", "judge", "embedding", "reranker", "guard")
 REQUIRED_ROLES = ("strong", "medium", "judge", "embedding")       # reranker / guard isteğe bağlı (yerelde yok)
-TENANT_ROLES = REQUIRED_ROLES       # kurumun anahtarıyla çağrılır → takım izninde olmalı (customer = true)
+# Kurumun anahtarıyla çağrılır → takım izninde olmalı (customer = true); reranker: arama (RR K1)
+TENANT_ROLES = (*REQUIRED_ROLES, "reranker")
 ASSISTANT_ROLES = ("strong", "medium")   # kurumun asistanda seçebileceği roller (bugün; c, §15.10)
 BACKENDS = ("vllm", "ollama")
 CURRENCIES = ("TRY", "USD", "EUR")

@@ -36,7 +36,10 @@ def test_every_name_carries_prefix_and_tenant_roles_are_customer_models(backend)
 
 def test_server_platform_models_are_not_customer_models():
     cat = parse(RAW, "vllm")
-    assert cat.name("guard") not in cat.customer_names() and cat.name("reranker") not in cat.customer_names()
+    assert cat.name("guard") not in cat.customer_names()
+    # Yeniden sıralayıcı kurumun aramasında kurumun anahtarıyla çağrılır (RR K1): takım izninde, fiyatlı
+    assert cat.name("reranker") in cat.customer_names()
+    assert "input_cost_per_token" in _entries(RAW, "vllm")[cat.name("reranker")]["litellm_params"]
     compose = render_gpu_compose(RAW)
     assert all(f"- {m.name}\n" in compose for m in cat.models.values())        # vLLM aynı adla sunar
 
@@ -79,6 +82,7 @@ def test_previous_prefix_maps_history_to_current_names():
     (lambda r: r["vllm"]["models"]["bge-m3"]["args"].extend(["--max-model-len", "512"]), "tek kaynak"),
     (lambda r: r["vllm"].update(fallbacks={"strong": "yok"}), "iki rol de tanımlı"),
     (lambda r: r["vllm"].update(fallbacks={"strong": "embedding"}), "sohbet rolü"),
+    (lambda r: r["vllm"]["models"]["qwen3-reranker-0.6b"].update(customer=False), "reranker rolü kurum anahtarıyla"),
 ])
 def test_invalid_catalog_is_rejected(mutate, message):
     raw = deepcopy(RAW)

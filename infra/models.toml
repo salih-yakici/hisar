@@ -12,8 +12,8 @@
 #                             anahtarları güncellenir
 # Müşteri API'de adı kullandığı için ad değişikliği müşterinin kodunu da değiştirir: önceden duyur.
 #
-# `customer = true` → kurum anahtarları çağırabilir ve portalda görünür. false → yalnızca platform (koruma,
-# yeniden sıralama) kullanır; kurum takımlarına izin verilmez.
+# `customer = true` → kurum anahtarları çağırabilir (takım izni, fiyatlanır). false → yalnızca platform (koruma)
+# kullanır; kurum takımlarına izin verilmez. Yeniden sıralayıcı kurumun aramasında çağrıldığı için kurum modeli (RR).
 
 prefix = "hisar"
 # Önceki önekler: kullanım geçmişinde (LiteLLM harcama kayıtları) eski adlar güncel ada birleşir. Önek değişince eskisi
@@ -72,7 +72,9 @@ args = ["--runner", "pooling"]
 
 [vllm.models."qwen3-reranker-0.6b"]
 kind = "rerank"
-customer = false
+customer = true                  # arama kurumun anahtarıyla yeniden sıralar (RR K1, ADR-009); asistan modeli değil
+price_in = 1.0                   # 1M girdi tokeni (sorgu + aday parçalar)
+price_out = 0.0
 hf = "Qwen/Qwen3-Reranker-0.6B"              # Apache-2.0
 dir = "Qwen3-Reranker-0.6B"
 port = 8004
