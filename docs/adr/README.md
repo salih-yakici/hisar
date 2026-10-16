@@ -637,6 +637,15 @@ etkin kurumun yüklü olmayan koruması yeniden uygulanır, etkin olmayan / olma
 izler; üst projeye bildirilecek. *Uzun vade seçeneği:* kurum başına koruyucu yerine kuralları takım üst verisinden okuyan
 tek ortak koruyucu (sayı kurumdan bağımsız) — ayrı karar.
 
+*Ölçüm (2026-10-16, yerel, sahte model yanıtı, 200 istek):* 2 koruyucu p50 1343 / 1470 ms (iki koşu, gürültü
+~130 ms), 102 → 1625 ms, 502 → 1673 ms: koruyucu başına en çok ~0,5 ms; açılış 7 sn → 8 sn. Geçit içi kod isteği yapanın
+takım adını ve üst verisini (`tenant_id`) görüyor: ortak koruyucu teknik olarak mümkün. **Karar (TL):** şimdi değil;
+ANAYASA §16'da tetikleyiciyle (koruması açık 300 kurum, sunucuda > 100 ms, ya da sızıntı alarmı).
+*Atlatma denemesi:* müşteri (takım) anahtarı korumayı istekle kapatamıyor — `guardrails: []` / `{ad: false}`,
+`disable_global_guardrails` (gövde ve üst veri), `opted_out_global_guardrails`, `litellm_disabled_callbacks`,
+`policies: []`, `x-litellm-disable-callbacks` başlığı ve `mock_response`: on yolun hepsinde iki koruyucu uygulandı,
+TCKN maskelendi (LiteLLM bu alanları gövdeden siliyor; başlık yalnızca ücretli sürüm + yönetici ayarıyla).
+
 ## ADR-020 — Asistanı müşteri uygulamasına gömme: sunucudan kısa ömürlü opak belirteç
 
 **Sorun.** Müşteri asistanı kendi İK/ERP sayfasına koymak istiyor (iframe / SDK). API anahtarı tarayıcıya
