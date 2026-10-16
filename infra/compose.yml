@@ -878,6 +878,7 @@ services:
       context: ../frontend
       args:
         VITE_PUBLIC_API_URL: ${API_ORIGIN:-http://${API_HOST:-api.localhost}:${PROXY_PORT:-8088}}/v1
+        VITE_OPS_HOST: ${OPS_HOST:-ops.localhost}
     image: hisar-portal:local
     networks: [edge]
     healthcheck:

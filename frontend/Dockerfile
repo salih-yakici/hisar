@@ -8,6 +8,9 @@ COPY . .
 # Müşteri uygulamalarının bağlandığı adres (başlangıç kılavuzu); derlemede gömülür
 ARG VITE_PUBLIC_API_URL=http://api.localhost:8088/v1
 ENV VITE_PUBLIC_API_URL=$VITE_PUBLIC_API_URL
+# Operatör konsolunun ana makinesi (ADR-029; üretimde hisarops.<alan adı>): /yonetim yalnızca orada açılır
+ARG VITE_OPS_HOST=ops.localhost
+ENV VITE_OPS_HOST=$VITE_OPS_HOST
 RUN npm run build
 # Gömülü pencere önizlemesi (asistan › Uygulamana göm): portal yalnızca kendi API adresindeki pencereyi
 # çerçeveleyebilir — CSP'ye o kökün `frame-src`'i derlemede yazılır (başka hiçbir yer çerçevelenemez)
