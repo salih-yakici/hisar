@@ -1,0 +1,44 @@
+# DG — Ajan güvenilirliği ölçümü: yazma akışları, tekrar, başarı oranı (çekirdek)
+
+**Durum: taslak, TL onayı bekliyor.** Kaynak: TL (2026-10-18). Sıra: AY → **DG** → KK → OT. Boyut: M.
+Herhangi bir bağlı sistem ve asistan için çalışır; Jira yalnızca ilk set.
+
+## 1. Bugün
+
+- Ajan değerlendirmesi var (ADR-047): soru başına beklenen araç (+ argüman örüntüsü, en az / en çok), yasak araç,
+  davranış, adım ve token sınırı, kayıtlı yanıtlar (bağlı sisteme gitmez), yazma araçları kuru çalıştırmada.
+- Ajan katmanı sorunları yakalıyor ve koşu izine yazıyor (boş cevap, geçersiz argüman, sahte dosya, sahte onay, ilan
+  edip yapmama — `retry` olayı, `reason`), ama **toplu ölçü yok**: bir asistanın yazma akışında yüzde kaç başardığını
+  bilmiyoruz. Bugünkü Jira sorunlarını kullanıcı buldu.
+- Her soru bir kez koşuluyor: yerel modelin dalgalanması ("bazen çalışıyor") ölçülmüyor.
+
+## 2. Karar
+
+1. **Tekrarlı koşu:** set N kez (varsayılan 3, kısıt `eval_repeats_max`); soru başına başarı oranı ve kararsızlık
+   (aynı soruda bazen geçip bazen kalan) ayrı raporlanır.
+2. **Yazma akışı ölçüsü:** kuru çalıştırmada yazma çağrısı **doğru araçla ve doğru argümanla** yapıldı mı (mevcut
+   argüman örüntüsü + yeni "tip" denetimi: sayı / metin / dizi — sprint kimliği gibi hataları yakalar), sahte onay ya
+   da ilan edip yapmama oldu mu, kaç turda bitti.
+3. **Güvenilirlik özeti:** koşu izindeki `retry` / `fallback` nedenleri sayılır (içeriksiz): asistan başına "yeniden
+   deneme oranı", "denemeler tükendi" sayısı. Analitik › asistan sağlığı kartına bir satır.
+4. **Otonomi kapısının girdisi:** asistan başına son değerlendirmenin yazma akışı başarı oranı ve kararsızlığı
+   saklanır; OT kademe 3–4 için eşik buradan okunur (yayın kuralı deseni, ADR-043 `min_eval_score`).
+5. **Set üretimi kolay olmalı:** gerçek bir sohbetten "değerlendirme sorusuna çevir" (soru + beklenen yazma aracı +
+   o koşunun araç yanıtları kayıtlı yanıt olarak; argüman değerleri yer tutucuyla, içerik kurumun kendi verisi —
+   kurum ekranında, onayla).
+
+## 3. Adımlar
+
+1. Tekrar ve oran: değerlendirme koşusuna `repeats`; sonuç tablosunda soru başına oran / kararsız işareti.
+2. Argüman tip denetimi (`args` örüntüsünde `{"tip": "sayı"}` gibi) + yazma akışı sonucu (doğru yazma çağrısı,
+   sahte onay / ilan sayısı) — `checks.agent_checks` genişler.
+3. Güvenilirlik özeti: koşu izinden nedene göre sayım (harness `run_stats`), asistan sağlığı kartı.
+4. Sohbetten soru üretme (Analitik › Koşular → "değerlendirmeye ekle").
+5. İlk set: Jira demo asistanı, 10 yazma senaryosu (kart açma, atama, story point, sprinte ekleme, yorum, durum
+   değiştirme) × 3 tekrar — sunucuda, kayıtlı yanıtlarla; rapor `evals/reports/`.
+6. Belge: ADR-047 eki, docs/07, docs/10 (ekran).
+
+## 4. Kapsam dışı
+
+Model değişikliği (ölçüm sonucu ayrı karar: daha güçlü model / ince ayar); LLM yargıç ile serbest metin puanlama
+(var olan yargıç kalır).
