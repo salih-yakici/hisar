@@ -96,6 +96,8 @@ async def test_daily_limit(svc, limiter, acme):
     with pytest.raises(AppError) as exc:
         await svc.create(_admin(acme), "fazla", None, None, None)
     assert exc.value.code == "key_create_limit" and exc.value.details == [{"field": "limit", "issue": "10"}]
+    # Sınıra takılan deneme sayacı artırmaz (yalnızca oluşturulan anahtar sayılır)
+    assert limiter.counts[f"keycreate:{acme.id}"] == 10
 
 
 async def test_delete_other_tenants_key_is_404(svc, world, gateway, acme):
@@ -127,3 +129,13 @@ async def test_total_key_limit(svc, world, limiter, acme):
     with pytest.raises(AppError) as exc:
         await svc.create(_admin(acme), "fazla", None, None, None)
     assert exc.value.code == "key_limit_reached"
+
+
+async def test_failed_creation_is_not_counted(svc, limiter, gateway, acme, monkeypatch):
+    """Geçitte başarısız olan oluşturma günlük sınırdan düşmez."""
+    async def down(*a, **kw):
+        raise RuntimeError("geçit yok")
+    monkeypatch.setattr(gateway, "create_key", down)
+    with pytest.raises(RuntimeError):
+        await svc.create(_admin(acme), "x", None, None, None)
+    assert limiter.counts.get(f"keycreate:{acme.id}", 0) == 0

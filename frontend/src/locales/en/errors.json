@@ -166,6 +166,6 @@
   "nefret söylemi": "hate speech",
   "nefret ya da ayrımcılık içeriği": "hateful or discriminatory content",
   "Asistanın cevabı koruma kuralına takıldı ({{rule}}) ve gösterilmedi. Soruyu farklı biçimde sor.": "The assistant's answer hit a guardrail ({{rule}}) and was not shown. Try asking differently.",
-  "Bugünkü API anahtarı oluşturma sınırı doldu. Yarın tekrar dene; daha fazlası gerekiyorsa destek ekibinden sınırı artırmasını iste.": "Today's API key creation limit is reached. Try again tomorrow; if you need more, ask support to raise the limit.",
-  "Bugünkü API anahtarı oluşturma sınırı ({{limit}}) doldu. Yarın tekrar dene; daha fazlası gerekiyorsa destek ekibinden sınırı artırmasını iste.": "Today's API key creation limit ({{limit}}) is reached. Try again tomorrow; if you need more, ask support to raise the limit."
+  "Günlük API anahtarı oluşturma sınırını aştın. sayaç, ilk anahtardan 24 saat sonra sıfırlanır; daha fazlası gerekiyorsa destek ekibinden sınırı artırmasını iste.": "You've exceeded the daily API key creation limit. the counter resets 24 hours after the first key; if you need more, ask support to raise the limit.",
+  "Günlük API anahtarı oluşturma sınırını ({{limit}} anahtar) aştın. sayaç, ilk anahtardan 24 saat sonra sıfırlanır; daha fazlası gerekiyorsa destek ekibinden sınırı artırmasını iste.": "You've exceeded the daily API key creation limit ({{limit}} keys). the counter resets 24 hours after the first key; if you need more, ask support to raise the limit."
 }

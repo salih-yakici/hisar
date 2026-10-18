@@ -53,13 +53,16 @@ class ApiKeysService:
         try:
             if len(_customer_keys(await self._gateway.list_keys(team))) >= max_keys:
                 raise AppError("key_limit_reached", 409, f"Anahtar sınırı ({max_keys}) dolu; kullanılmayanı sil")
-            if not await self._limiter.hit(f"keycreate:{actor.tenant_id}", per_day, 86400):
-                raise AppError("key_create_limit", 429, f"Günlük anahtar oluşturma sınırı ({per_day}) doldu",
+            # Yalnızca OLUŞTURULAN anahtar sayılır: sınıra takılan ya da geçitte başarısız olan deneme sayacı
+            # artırmaz (önce sayaç artıyordu; sınır dolunca her deneme bekleme süresini fiilen uzatıyordu)
+            if await self._limiter.used(f"keycreate:{actor.tenant_id}") >= per_day:
+                raise AppError("key_create_limit", 429, f"Günlük anahtar oluşturma sınırı ({per_day}) aşıldı",
                                [{"field": "limit", "issue": str(per_day)}])
             # Bütçe kurumun para biriminde girilir; LiteLLM liste biriminde keser (bütçe / çarpan)
             key, secret = await self._gateway.create_key(team, actor.tenant_id, tenant.slug, name,
                                                          billing.to_list(max_budget), rpm_limit)
             key = _priced(key, billing)
+            await self._limiter.hit(f"keycreate:{actor.tenant_id}", per_day, 86400)
         except Exception:
             await self._release(actor, idempotency_key)
             raise

@@ -104,6 +104,9 @@ class FakeRateLimiter:
         self.counts[bucket] = self.counts.get(bucket, 0) + 1
         return self.counts[bucket] <= limit
 
+    async def used(self, bucket: str) -> int:
+        return self.counts.get(bucket, 0)
+
 
 class FakeWorld:
     """Kiracılar + kullanıcılar + dizin: TenantDirectory ve TenantScope'u birlikte sağlar.

@@ -75,6 +75,10 @@ class RateLimiter(Protocol):
         """Sayacı artırır; sınır içindeyse True."""
         ...
 
+    async def used(self, bucket: str) -> int:
+        """Penceredeki sayaç, artırmadan."""
+        ...
+
 
 class TenantDirectory(Protocol):
     """Kiracılar arası tek değer soruları — RLS dışı, dar fonksiyonlar (ADR-014)."""

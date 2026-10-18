@@ -201,7 +201,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   validation_error: k("Bazı alanlar geçersiz. İşaretli alanları düzeltip tekrar gönder."),
   rate_limited: k("Çok fazla deneme yaptın. Biraz bekleyip tekrar dene."),
   key_create_limit: k(
-    "Bugünkü API anahtarı oluşturma sınırı doldu. Yarın tekrar dene; daha fazlası gerekiyorsa destek ekibinden sınırı artırmasını iste."
+    "Günlük API anahtarı oluşturma sınırını aştın. sayaç, ilk anahtardan 24 saat sonra sıfırlanır; daha fazlası gerekiyorsa destek ekibinden sınırı artırmasını iste."
   ),
   gateway_unavailable: k("Model servisine şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene."),
   // agent-service / API anahtarıyla gelen hatalar (portal göstermez ama kılavuzda geçer)
@@ -290,7 +290,7 @@ export function errorMessage(error: unknown): string {
     const limit = error.details.find((d) => d.field === "limit")?.issue
     if (limit)
       return translate(
-        "Bugünkü API anahtarı oluşturma sınırı ({{limit}}) doldu. Yarın tekrar dene; daha fazlası gerekiyorsa destek ekibinden sınırı artırmasını iste.",
+        "Günlük API anahtarı oluşturma sınırını ({{limit}} anahtar) aştın. sayaç, ilk anahtardan 24 saat sonra sıfırlanır; daha fazlası gerekiyorsa destek ekibinden sınırı artırmasını iste.",
         { limit }
       )
   }

@@ -35,7 +35,7 @@ describe("hata kodu eşlemesi", () => {
     expect(errorMessage(new ApiError(400, "content_blocked", "r"))).toBe(ERROR_MESSAGES.content_blocked)
     // Günlük anahtar oluşturma sınırı: genel "çok fazla deneme" değil, sınır ve ne yapılacağı
     expect(errorMessage(new ApiError(429, "key_create_limit", "r", [{ field: "limit", issue: "10" }]))).toContain(
-      "sınırı (10) doldu"
+      "sınırını (10 anahtar) aştın"
     )
     // Anlamsal koruyucu cevabı engeller (AK): ileti kullanıcının mesajını suçlamaz
     expect(errorMessage(blocked("GUARD_TEHDIT"))).toBe(

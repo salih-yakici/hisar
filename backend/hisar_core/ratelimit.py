@@ -16,3 +16,8 @@ class RedisRateLimiter:
             pipe.expire(key, window_s, nx=True)
             count, _ = await pipe.execute()
         return count <= limit
+
+    async def used(self, bucket: str) -> int:
+        """Penceredeki sayaç (artırmadan): yalnızca başarılı işlemin sayıldığı sınırlar için (`hit` işlemden sonra)."""
+        value = await self._redis.get(f"{self._p}rl:{bucket}")
+        return int(value or 0)
