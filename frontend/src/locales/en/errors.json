@@ -165,5 +165,7 @@
   "tehdit içeriği": "threatening content",
   "nefret söylemi": "hate speech",
   "nefret ya da ayrımcılık içeriği": "hateful or discriminatory content",
-  "Asistanın cevabı koruma kuralına takıldı ({{rule}}) ve gösterilmedi. Soruyu farklı biçimde sor.": "The assistant's answer hit a guardrail ({{rule}}) and was not shown. Try asking differently."
+  "Asistanın cevabı koruma kuralına takıldı ({{rule}}) ve gösterilmedi. Soruyu farklı biçimde sor.": "The assistant's answer hit a guardrail ({{rule}}) and was not shown. Try asking differently.",
+  "Bugünkü API anahtarı oluşturma sınırı doldu. Yarın tekrar dene; daha fazlası gerekiyorsa destek ekibinden sınırı artırmasını iste.": "Today's API key creation limit is reached. Try again tomorrow; if you need more, ask support to raise the limit.",
+  "Bugünkü API anahtarı oluşturma sınırı ({{limit}}) doldu. Yarın tekrar dene; daha fazlası gerekiyorsa destek ekibinden sınırı artırmasını iste.": "Today's API key creation limit ({{limit}}) is reached. Try again tomorrow; if you need more, ask support to raise the limit."
 }

@@ -33,6 +33,10 @@ describe("hata kodu eşlemesi", () => {
     expect(errorMessage(blocked("PROJE_KODU"))).toContain("PROJE_KODU") // kurumun kendi kalıbının adı
     expect(errorMessage(blocked("word"))).toContain("gizli ifade listesi")
     expect(errorMessage(new ApiError(400, "content_blocked", "r"))).toBe(ERROR_MESSAGES.content_blocked)
+    // Günlük anahtar oluşturma sınırı: genel "çok fazla deneme" değil, sınır ve ne yapılacağı
+    expect(errorMessage(new ApiError(429, "key_create_limit", "r", [{ field: "limit", issue: "10" }]))).toContain(
+      "sınırı (10) doldu"
+    )
     // Anlamsal koruyucu cevabı engeller (AK): ileti kullanıcının mesajını suçlamaz
     expect(errorMessage(blocked("GUARD_TEHDIT"))).toBe(
       "Asistanın cevabı koruma kuralına takıldı (tehdit içeriği) ve gösterilmedi. Soruyu farklı biçimde sor."

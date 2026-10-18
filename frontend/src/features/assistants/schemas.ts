@@ -1,6 +1,16 @@
 import { z } from "zod"
 
-import { k } from "@/lib/i18n"
+import { k, translate } from "@/lib/i18n"
+import { formatNumber } from "@/lib/format"
+
+/** Talimat sınırının varsayılanı; kurumun değeri /tenants/me limits.assistant_prompt_max_chars (sunucu da uygular). */
+export const PROMPT_MAX_DEFAULT = 20000
+const promptField = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1, k("Talimat boş olamaz."))
+    .max(max, translate("En fazla {{max}} karakter.", { max: formatNumber(max) }))
 
 /** Backend AssistantCreateIn / AssistantUpdateIn ile hizalı. */
 export const forkSchema = z.object({
@@ -17,7 +27,7 @@ export const editorSchema = z.object({
     .max(500, k("En fazla 500 karakter."))
     .transform((v) => v || null),
   model: z.string().min(1),
-  system_prompt: z.string().trim().min(1, k("Talimat boş olamaz.")).max(8000, k("En fazla 8000 karakter.")),
+  system_prompt: promptField(PROMPT_MAX_DEFAULT),
   tools: z.array(z.string()).max(6, k("En fazla 6 araç.")),
   collection_ids: z.array(z.string()).max(20, k("En fazla 20 koleksiyon.")),
 })
@@ -51,9 +61,12 @@ export const wizardSchema = z.object({
   model: z.string().min(1),
   temperature: z.number().min(0).max(1),
   output_format: z.enum(["markdown", "text"]),
-  system_prompt: z.string().trim().min(1, k("Talimat boş olamaz.")).max(8000, k("En fazla 8000 karakter.")),
+  system_prompt: promptField(PROMPT_MAX_DEFAULT),
 })
 export type WizardValues = z.infer<typeof wizardSchema>
+
+/** Kurumun talimat sınırıyla sihirbaz şeması. */
+export const wizardSchemaFor = (promptMax: number) => wizardSchema.extend({ system_prompt: promptField(promptMax) })
 
 export const WIZARD_STEPS = [
   { id: "temel", label: k("Temel"), fields: ["template_slug", "name", "description"] },

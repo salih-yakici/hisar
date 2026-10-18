@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import type { FormEvent, ReactNode } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -20,7 +20,7 @@ import {
   useUploadAssistantAvatar,
   useUpdateAssistant,
 } from "../hooks/use-assistants"
-import { WIZARD_STEPS, wizardSchema } from "../schemas"
+import { PROMPT_MAX_DEFAULT, WIZARD_STEPS, wizardSchemaFor } from "../schemas"
 import type { WizardValues } from "../schemas"
 import type { Assistant, AssistantDraft, Template } from "../types"
 import { DeleteAssistantButton } from "./delete-assistant-dialog"
@@ -51,6 +51,8 @@ type WizardProps = {
   openEvaluation?: boolean
   /** Kod çalıştırma bu kurulumda açık mı (/auth/me features.code_exec; rota verir — DP) */
   codeExecAvailable?: boolean
+  /** Kurumun talimat sınırı (/tenants/me limits.assistant_prompt_max_chars; rota verir) */
+  promptMax?: number
 }
 export function AssistantWizard(props: WizardProps) {
   // Form varsayılanları ilk çizimde sabitlenir: şablon önden doldurulacaksa katalog önce yüklenmeli
@@ -68,6 +70,7 @@ function WizardBody({
   evaluation,
   openEvaluation,
   codeExecAvailable = true,
+  promptMax = PROMPT_MAX_DEFAULT,
   templates,
   onChangeStart,
 }: WizardProps & { templates: Template[] }) {
@@ -109,8 +112,9 @@ function WizardBody({
         system_prompt: "",
         ...(template ? fromTemplate(template) : BLANK),
       }
+  const resolver = useMemo(() => zodResolver(wizardSchemaFor(promptMax)), [promptMax])
   const form = useForm<WizardValues>({
-    resolver: zodResolver(wizardSchema),
+    resolver,
     defaultValues: defaults,
     mode: "onSubmit",
     reValidateMode: "onChange",

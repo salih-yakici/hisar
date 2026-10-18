@@ -208,5 +208,6 @@
   "memnuniyet {{rate}} · {{count}} geri bildirim_other": "satisfaction {{rate}} · {{count}} ratings",
   "{{up}} beğeni, {{down}} beğenmeme": "{{up}} helpful, {{down}} not helpful",
   "Asistan başına bağlı sistem": "Connected systems per agent",
-  "Çalıştırmada modele verilen araç": "Tools given to the model per run"
+  "Çalıştırmada modele verilen araç": "Tools given to the model per run",
+  "Asistan talimatı (karakter)": "Assistant instructions (characters)"
 }

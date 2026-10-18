@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { editorSchema, forkSchema } from "./schemas"
+import { editorSchema, forkSchema, wizardSchemaFor } from "./schemas"
 
 describe("asistan formları", () => {
   it("ad zorunlu ve kırpılır", () => {
@@ -43,5 +43,13 @@ describe("adım adım form", () => {
     })
     expect(r.success).toBe(false)
     expect(r.error?.issues.map((i) => i.path[0])).toEqual(["name"])
+  })
+})
+
+describe("wizardSchemaFor", () => {
+  it("talimat sınırı kurumun değerinden gelir", () => {
+    const prompt = "x".repeat(9000)
+    expect(wizardSchemaFor(20000).shape.system_prompt.safeParse(prompt).success).toBe(true)
+    expect(wizardSchemaFor(8000).shape.system_prompt.safeParse(prompt).success).toBe(false)
   })
 })

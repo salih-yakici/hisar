@@ -261,6 +261,7 @@ class _FakeUoW:
                 Limit.DOCUMENT_MAX_BYTES: self._w.document_max_bytes, Limit.UPLOAD_PER_HOUR: 20,
                 Limit.SEARCH_PER_MINUTE: 60, Limit.AGENT_CALLS_PER_MINUTE: 30,
                 Limit.ASSISTANTS_PER_TENANT: self._w.assistants_per_tenant, Limit.TOOLS_PER_ASSISTANT: 6,
+                Limit.ASSISTANT_PROMPT_MAX_CHARS: 20000,
                 Limit.GUARDRAIL_RULES_PER_TENANT: self._w.guardrail_rules_per_tenant,
                 Limit.MCP_CONNECTIONS_PER_TENANT: self._w.mcp_connections_per_tenant,
                 Limit.SKILLS_PER_TENANT: self._w.__dict__.get("skills_per_tenant", 30),

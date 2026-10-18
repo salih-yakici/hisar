@@ -13,6 +13,7 @@ import { GuardrailSummary } from "@/features/guardrails/components/guardrail-sum
 import { useAssistant } from "@/features/assistants/hooks/use-assistants"
 import { WIZARD_STEPS } from "@/features/assistants/schemas"
 import { useMe } from "@/features/auth/hooks/use-me"
+import { useTenant } from "@/features/tenant/hooks/use-tenant"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { ApiError } from "@/lib/api-error"
 
@@ -34,6 +35,7 @@ function AssistantPage() {
   const { adim, sekme } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const me = useMe()
+  const tenant = useTenant()
   const assistant = useAssistant(assistantId)
   useDocumentTitle(assistant.data?.name ?? t("Asistan"))
   const canManage = me.role === "owner" || me.role === "admin"
@@ -64,6 +66,7 @@ function AssistantPage() {
       <AssistantWizard
         guard={<GuardrailSummary />}
         codeExecAvailable={me.features?.code_exec ?? true}
+        promptMax={tenant.data?.limits.assistant_prompt_max_chars}
         evaluation={(draft) => (
           <EvalPanel
             assistantId={assistant.data.id}

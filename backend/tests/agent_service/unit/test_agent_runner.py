@@ -80,6 +80,7 @@ class Limits:
                        Limit.REQUEST_OUTPUT_TOKENS: 8000, Limit.REQUEST_INPUT_TOKENS: 100000,
                        Limit.CHAT_HISTORY_TOKENS: 12000,
                        Limit.TOOLS_PER_ASSISTANT: 6, Limit.TOOLS_SELECTED_PER_RUN: 8,
+                       Limit.ASSISTANT_PROMPT_MAX_CHARS: 20000,
                        Limit.TOOL_SELECT_MIN_SCORE: 30,
                        Limit.AGENT_EMPTY_RETRIES: 0, Limit.AGENT_FALLBACK_ENABLED: 0,
                        Limit.DELEGATE_DEPTH_MAX: 2, Limit.DELEGATE_PARALLEL_MAX: 3} | {

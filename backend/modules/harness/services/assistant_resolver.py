@@ -66,7 +66,8 @@ class AssistantResolver:
                 raw = Definition.from_dict(draft["definition"])
                 available = await self.available_skills(tenant, raw.skills)
                 definition = raw.validated(await self._limits.get(tenant, Limit.TOOLS_PER_ASSISTANT),
-                                           frozenset(available), models=self._assistant_models)
+                                           frozenset(available), models=self._assistant_models,
+                                           max_prompt=await self._limits.get(tenant, Limit.ASSISTANT_PROMPT_MAX_CHARS))
             except (TypeError, ValueError):
                 raise AppError("validation_error", 422, "Taslak tanımı geçersiz") from None
             bound = requested_collections({"metadata": {"collection_ids": draft.get("collection_ids") or []}}) or ()

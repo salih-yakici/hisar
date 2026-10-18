@@ -109,7 +109,7 @@ DELETE /api-keys/{id}                        (admin)
   (ölçüldü) ve çakışma mesajı başka kiracının adını sızdırırdı; bu yüzden LiteLLM'de
   `<slug>/<name>` olarak saklanır, portal öneksiz gösterir.
 - `POST /api-keys` kiracı başına günlük `key_create_per_day` sınırına tabidir
-  (`rate_limited`). Kiracı etkin değilse `tenant_not_active`.
+  (429 `key_create_limit`, `details: [{field: "limit", issue: "<sınır>"}]`). Kiracı etkin değilse `tenant_not_active`.
 - `POST /api-keys` `Idempotency-Key` başlığını kabul eder (24 saat). Tekrar
   edilen istek yeni anahtar üretmez; **ilk yanıt gizli anahtar olmadan** döner
   (`key: null, replayed: true`) — anahtar hiçbir yerde saklanmaz. Aynı anahtarla
@@ -975,7 +975,8 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `limit_invalid_value` | 400 | Kısıt değeri negatif olamaz |
 | `queue_unavailable` | 502 | İndeksleme kuyruğu okunamadı (yalnızca sıra bilgisi; liste yine döner). Yüklemede iş doküman satırıyla aynı transaction'da kuyruğa girer (H17) |
 | `validation_error` | 422 | Gövde şemaya uymuyor |
-| `rate_limited` | 429 | `docs/11` hız sınırları (giriş, kayıt, anahtar, davet, yükleme, arama) |
+| `rate_limited` | 429 | `docs/11` hız sınırları (giriş, kayıt, davet, yükleme, arama) |
+| `key_create_limit` | 429 | Günlük API anahtarı oluşturma sınırı (`key_create_per_day`); `details` sınır değerini taşır |
 | `identity_unavailable` | 502 | Keycloak'a ulaşılamıyor |
 | `internal_error` | 500 | Beklenmeyen hata; ayrıntı yalnızca logda, `request_id` ile bulunur (ADR-016) |
 | `gateway_unavailable` | 502 | LiteLLM'e ulaşılamıyor |

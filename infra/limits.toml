@@ -28,6 +28,7 @@ agent_concurrency = 3
 tool_call_timeout_s = 30
 context_chunks = 8
 tools_per_assistant = 6
+assistant_prompt_max_chars = 20000   # asistan talimatı (~6 bin token, her turda modele gider); uzun yöntem → skill
 assistants_per_tenant = 20
 guardrail_rules_per_tenant = 30      # kurumun kendi koruma kuralları (ADR-019)
 mcp_connections_per_tenant = 100     # MCP bağlantıları (ADR-021; ADR-048 ile 10 → 100)

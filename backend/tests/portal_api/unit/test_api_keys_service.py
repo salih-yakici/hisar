@@ -95,7 +95,7 @@ async def test_daily_limit(svc, limiter, acme):
         await svc.create(_admin(acme), f"k{i}", None, None, None)
     with pytest.raises(AppError) as exc:
         await svc.create(_admin(acme), "fazla", None, None, None)
-    assert exc.value.code == "rate_limited"
+    assert exc.value.code == "key_create_limit" and exc.value.details == [{"field": "limit", "issue": "10"}]
 
 
 async def test_delete_other_tenants_key_is_404(svc, world, gateway, acme):

@@ -144,7 +144,7 @@ class ChatCalls:
         limits = await uow.effective_limits()
         return definition.validated(limits[Limit.TOOLS_PER_ASSISTANT], await self._known_skills(uow),
                                     await _approved_mcp(uow), limits[Limit.MCP_PER_ASSISTANT],
-                                    self._roles(actor.tenant_id))
+                                    self._roles(actor.tenant_id), max_prompt=limits[Limit.ASSISTANT_PROMPT_MAX_CHARS])
 
     async def _known_skills(self, uow) -> frozenset[str] | None:
         """Taslakta seçilebilen skill'ler: platform + kurumun yayınlanmış skill'leri (ADR-045)."""

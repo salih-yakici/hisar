@@ -59,6 +59,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `tool_call_timeout_s` | tenant | 30 | agent-service | **1.5 — uygulanıyor** |
 | `context_chunks` | tenant | 8 | rag-service `top_k` tavanı | **1.4 — uygulanıyor** |
 | `tools_per_assistant` | tenant | 6 | portal-api asistan formu | **1.6 — uygulanıyor** |
+| `assistant_prompt_max_chars` | tenant | 20000 | asistan formu, taslak deneme (studio, conversations, harness); portal sihirbazı `/tenants/me`'den okur. Talimat her turda modele gider; uzun yöntem skill'e | **uygulanıyor** (önce kodda sabit 8000) |
 | `assistants_per_tenant` | tenant | 20 | portal-api `POST /assistants` (`assistant_limit_reached`) | **1.6 — uygulanıyor** |
 | `mcp_action_ttl_s` | tenant | 900 | agent-service: onay bekleyen yazma işleminin ömrü; sonra `mcp_action_expired` (ADR-040) | **uygulanıyor** |
 | `mcp_connections_per_tenant` | tenant | 100 | portal-api `POST /mcp/connections` (`mcp_connection_limit_reached`); H8'de 10 → 100 (ADR-048) | **1.10.8 — uygulanıyor** |

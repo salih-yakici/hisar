@@ -71,3 +71,14 @@ def test_code_network_needs_code_exec_and_keeps_old_fingerprints():
     assert on.code_network is True and Definition.from_dict(on.to_dict()) == on
     assert fingerprint(base, []) == fingerprint(Definition.from_dict(base.to_dict()), [])
     assert fingerprint(on, []) != fingerprint(Definition("strong", "Kısa cevap ver.", (), code_exec=True), [])
+
+
+def test_prompt_limit_comes_from_tenant_constraint():
+    """Talimat sınırı kodda sabit değil, kurum kısıtı (`assistant_prompt_max_chars`); aşınca alan ve sınır döner."""
+    from hisar_core.errors import AppError
+    from modules.studio.contract import Definition
+    long = Definition("strong", "x" * 9000, ())
+    assert long.validated(6).system_prompt == "x" * 9000             # tavan 20.000 (şablon / paket)
+    with pytest.raises(AppError) as e:
+        long.validated(6, max_prompt=8000)
+    assert e.value.details == [{"field": "system_prompt", "issue": "max:8000"}]

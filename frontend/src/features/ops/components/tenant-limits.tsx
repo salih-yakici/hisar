@@ -54,6 +54,7 @@ const LABELS: Record<string, [string, "tokens" | "bytes" | "days" | "seconds" | 
   chunks_per_tenant: [k("Toplam parça"), "count"],
   assistants_per_tenant: [k("Asistan"), "count"],
   tools_per_assistant: [k("Asistan başına araç"), "count"],
+  assistant_prompt_max_chars: [k("Asistan talimatı (karakter)"), "count"],
   mcp_connections_per_tenant: [k("MCP bağlantısı"), "count"],
   mcp_per_assistant: [k("Asistan başına bağlı sistem"), "count"],
   tools_selected_per_run: [k("Çalıştırmada modele verilen araç"), "count"],

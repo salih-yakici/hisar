@@ -9,6 +9,7 @@ import { StartChooser, TemplatePicker } from "@/features/assistants/components/t
 import { GuardrailSummary } from "@/features/guardrails/components/guardrail-summary"
 import { WIZARD_STEPS } from "@/features/assistants/schemas"
 import { useMe } from "@/features/auth/hooks/use-me"
+import { useTenant } from "@/features/tenant/hooks/use-tenant"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 
 const STEP_IDS = WIZARD_STEPS.map((s) => s.id) as [string, ...string[]]
@@ -28,6 +29,7 @@ function NewAssistantPage() {
   const { t } = useTranslation()
   useDocumentTitle(t("Yeni asistan"))
   const me = useMe()
+  const tenant = useTenant()
   const canManage = me.role === "owner" || me.role === "admin"
   const { baslangic, sablon, adim } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
@@ -64,6 +66,7 @@ function NewAssistantPage() {
     <AssistantWizard
       guard={<GuardrailSummary />}
       codeExecAvailable={me.features?.code_exec ?? true}
+      promptMax={tenant.data?.limits.assistant_prompt_max_chars}
       initialTemplate={sablon}
       onChangeStart={() => start({ baslangic: sablon ? "sablon" : undefined })}
       step={step}

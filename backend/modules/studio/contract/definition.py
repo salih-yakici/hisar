@@ -17,7 +17,8 @@ BUILTIN_TOOLS = ("search_documents", "list_documents", "get_document", "calculat
 MODELS = ("strong", "medium")                    # takma ad (ANAYASA §7.5)
 OUTPUT_FORMATS = ("markdown", "text")
 SLUG_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$")
-PROMPT_MAX = 8000
+# Kurum bağlamı olmayan doğrulamanın (şablon, paket) tavanı; kurumda `assistant_prompt_max_chars` kısıtı geçerli
+PROMPT_MAX = 20000
 NAME_MAX = 80
 DESCRIPTION_MAX = 500
 MAX_TOOL_CALLS = 8
@@ -87,12 +88,13 @@ class Definition:
 
     def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,
                   known_mcp: frozenset[str] | set[str] | None = None, max_mcp: int = MAX_MCP,
-                  models: frozenset[str] | None = None) -> Definition:
+                  models: frozenset[str] | None = None, max_prompt: int = PROMPT_MAX) -> Definition:
         """Kullanıcı girdisi → temiz tanım; kural dışı → AppError(validation_error / tool_limit_reached).
         `models`: kurumun seçebileceği roller (inference kataloğu, H18); verilmezse yerleşik roller."""
         prompt = unicodedata.normalize("NFC", self.system_prompt).strip()
-        if not prompt or len(prompt) > PROMPT_MAX:
-            raise AppError("validation_error", 422, f"Sistem promptu 1–{PROMPT_MAX} karakter olmalı")
+        if not prompt or len(prompt) > max_prompt:
+            raise AppError("validation_error", 422, f"Sistem promptu 1–{max_prompt} karakter olmalı",
+                           [{"field": "system_prompt", "issue": f"max:{max_prompt}"}])
         allowed = models if models is not None else frozenset(MODELS)
         if self.model not in allowed:
             raise AppError("validation_error", 422, f"Model: {', '.join(sorted(allowed))}")

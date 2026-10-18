@@ -200,6 +200,9 @@ export const ERROR_MESSAGES: Record<string, string> = {
   // genel
   validation_error: k("Bazı alanlar geçersiz. İşaretli alanları düzeltip tekrar gönder."),
   rate_limited: k("Çok fazla deneme yaptın. Biraz bekleyip tekrar dene."),
+  key_create_limit: k(
+    "Bugünkü API anahtarı oluşturma sınırı doldu. Yarın tekrar dene; daha fazlası gerekiyorsa destek ekibinden sınırı artırmasını iste."
+  ),
   gateway_unavailable: k("Model servisine şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene."),
   // agent-service / API anahtarıyla gelen hatalar (portal göstermez ama kılavuzda geçer)
   missing_api_key: k("İstekte API anahtarı yok. Authorization: Bearer <anahtar> başlığını ekle."),
@@ -283,6 +286,14 @@ export function guardRuleLabel(rule: string): string {
 }
 
 export function errorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.code === "key_create_limit") {
+    const limit = error.details.find((d) => d.field === "limit")?.issue
+    if (limit)
+      return translate(
+        "Bugünkü API anahtarı oluşturma sınırı ({{limit}}) doldu. Yarın tekrar dene; daha fazlası gerekiyorsa destek ekibinden sınırı artırmasını iste.",
+        { limit }
+      )
+  }
   if (error instanceof ApiError && error.code === "content_blocked") {
     const rule = error.details.find((d) => d.field === "rule")?.issue
     if (rule?.startsWith("GUARD_")) {

@@ -110,4 +110,5 @@ class AssistantDefinitionsService:
         limits = await uow.effective_limits()
         return definition.validated(limits[Limit.TOOLS_PER_ASSISTANT],
                                     frozenset(await available_skills(uow, self._skills)), await approved_mcp(uow),
-                                    limits[Limit.MCP_PER_ASSISTANT], self._roles(actor.tenant_id))
+                                    limits[Limit.MCP_PER_ASSISTANT], self._roles(actor.tenant_id),
+                                    max_prompt=limits[Limit.ASSISTANT_PROMPT_MAX_CHARS])
