@@ -28,6 +28,7 @@ class Connection:
 class Peer:
     published: bool
     delegates: tuple[str, ...] = ()       # yayındaki sürümün alt asistanları (döngü denetimi)
+    allowed_groups: tuple[str, ...] = ()  # erişim (AY): boş = herkes
 
 
 @dataclass(frozen=True)
@@ -44,7 +45,8 @@ def mock_hash(description: str | None, schema: dict | None) -> str:
 
 
 def definition_issues(own_slug: str, d: Definition, state: TenantState, target: str,
-                      version: int | None = None) -> list[Issue]:
+                      version: int | None = None, own_groups: tuple[str, ...] = ()) -> list[Issue]:
+    """`own_groups`: bu asistanın erişimi (AY) — alt asistan daha dar gruba açıksa uyarı (K3)."""
     out: list[Issue] = []
 
     def add(kind: str, subject: str, message: str, severity: str = WARNING) -> None:
@@ -80,6 +82,11 @@ def definition_issues(own_slug: str, d: Definition, state: TenantState, target: 
             add("delegate_unpublished", delegate.assistant, f"Alt asistan “{delegate.assistant}” yayında değil")
         elif own_slug in peer.delegates:
             add("delegate_cycle", delegate.assistant, f"“{delegate.assistant}” de bu asistana soruyor (iki yönlü bağ)")
+        elif peer.allowed_groups and (not own_groups or not set(own_groups) <= set(peer.allowed_groups)):
+            # AY K3: engel değil; çalışmada kural son kullanıcıya uygulanır, grubu dışındaki kişi alt asistana soramaz
+            add("delegate_narrower_access", delegate.assistant,
+                f"Alt asistan “{delegate.assistant}” yalnızca {', '.join(peer.allowed_groups)} grubuna açık; bu "
+                "asistanı kullanan diğer kişiler ona soramaz")
     return out
 
 

@@ -70,3 +70,16 @@ def test_uses():
     d = _d(mcp=("ik",), skills=("excel",))
     assert uses(d, connection="ik") and uses(d, skill="excel")
     assert not uses(d, connection="jira") and not uses(d, skill="kalkan")
+
+
+def test_delegate_open_to_fewer_people_warns():
+    """AY K3: alt asistan üst asistandan dar gruba açıksa uyarı (engel değil)."""
+    from dataclasses import replace
+
+    state = replace(STATE, assistants={**STATE.assistants, "muhasebe": Peer(True, (), ("finans",))})
+    d = _d(delegates=(Delegate("muhasebe", "x"),))
+    assert _kinds(definition_issues("ana", d, state, "draft")) == [
+        ("delegate_narrower_access", "warning", "muhasebe")]                             # üst herkese açık
+    assert _kinds(definition_issues("ana", d, state, "draft", own_groups=("ik",))) == [
+        ("delegate_narrower_access", "warning", "muhasebe")]                             # farklı grup
+    assert definition_issues("ana", d, state, "draft", own_groups=("finans",)) == []     # aynı kitle

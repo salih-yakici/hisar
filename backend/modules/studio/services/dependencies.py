@@ -26,11 +26,12 @@ class DependenciesService:
             published = (await uow.assistants.version(a.id, a.published_version)
                          if a.published_version is not None else None)
             peers[a.slug] = Peer(published is not None,
-                                 tuple(d.assistant for d in published.definition.delegates) if published else ())
+                                 tuple(d.assistant for d in published.definition.delegates) if published else (),
+                                 a.allowed_groups)
         return TenantState(connections, frozenset(await available_skills(uow, self._skills)), peers)
 
     async def _issues(self, uow, a: Assistant, state: TenantState, with_evals: bool) -> list[Issue]:
-        issues = definition_issues(a.slug, a.definition, state, "draft")
+        issues = definition_issues(a.slug, a.definition, state, "draft", own_groups=a.allowed_groups)
         seen: set[int] = set()
         for target, version in (("production", a.published_version), ("test", a.test_version)):
             if version is None or version in seen:
@@ -38,7 +39,7 @@ class DependenciesService:
             seen.add(version)
             v = await uow.assistants.version(a.id, version)
             if v is not None:
-                issues += definition_issues(a.slug, v.definition, state, target, version)
+                issues += definition_issues(a.slug, v.definition, state, target, version, a.allowed_groups)
         if with_evals:
             issues += eval_issues(a.definition, await uow.evals.cases(a.id), await uow.evals.mock_tools(a.id), state)
         return issues

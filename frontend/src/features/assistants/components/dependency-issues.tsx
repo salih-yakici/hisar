@@ -30,6 +30,7 @@ const STEP: Partial<Record<DependencyIssue["kind"], WizardStepId>> = {
   delegate_missing: "yetenek",
   delegate_unpublished: "yetenek",
   delegate_cycle: "yetenek",
+  delegate_narrower_access: "yetenek",
   eval_tool_missing: "dene",
   eval_schema_changed: "dene",
 }
