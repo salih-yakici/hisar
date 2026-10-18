@@ -208,7 +208,8 @@ onayda duran çalıştırma `requires_action` olur, karar `hisar_action` olarak 
   `hisar_core/patterns.py`), eşleşme yoksa "Kayıtlı yanıt yok" hatası. `hisar_record: true` kayıt kipi: okumalar
   canlı, yanıtlar `metadata.recorded`'da döner (loglanmaz).
 - **Alt asistan**: `delegates` varsa model `asistana_sor(asistan, soru)` alır; alt çalıştırma aynı runner, aynı
-  anahtar ve kanal, yayın sürümü (test ortamında test etiketi). H14 (ADR-054): zincir `delegate_depth_max`'a (≤ 2)
+  anahtar ve kanal (gruba kısıtlı alt asistan son kullanıcının erişimiyle çözülür, AY; kayıtta daha dar kitle
+  uyarısı `delegate_narrower_access`), yayın sürümü (test ortamında test etiketi). H14 (ADR-054): zincir `delegate_depth_max`'a (≤ 2)
   kadar, zincirdeki asistan verilmez; yazma alt asistanın kendi ayarıyla — öneri kökün onay kaydına (`ApprovalScope`:
   kök thread, kök asistan, önekli çağrı), alt çalıştırma `uuid5(thread, çağrı)` thread'inde durur, üst de durur;
   devamda alt thread bulunursa karar ilk `interrupt`'tan gelir. Paralel çağrılar `delegate_parallel_max` semaforu ve

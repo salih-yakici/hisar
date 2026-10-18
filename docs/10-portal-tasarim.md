@@ -178,7 +178,9 @@ Sayfada iki sekme (yalnızca owner/admin; üye yalnızca listeyi görür): **Asi
 asistan kartları.
 
 Liste: ad, kaynak şablon, bağlı koleksiyonlar, son kullanım, rozet
-(**doğrulanmış şablon** / **özel asistan**).
+(**doğrulanmış şablon** / **özel asistan**; gruba kısıtlıysa kilitli "<gruplar> grubuna açık"). Sihirbaz › Temel
+adımında **Kimler kullanabilir** (virgüllü grup; boş = herkes; yayın beklemeden geçerli, AY). Üye yalnızca
+erişebildiği yayındaki asistanları görür.
 
 **Yeni asistan** (`/asistanlar/yeni`): önce **başlangıç seçimi** — "Sıfırdan başla" (`?baslangic=bos`) ve "Şablondan
 başla" (`?baslangic=sablon`) iki büyük kart. Şablon seçimi çok şablon için tasarlandı: arama, kategori çipleri

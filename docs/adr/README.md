@@ -2919,3 +2919,24 @@ ingest-worker sağlıklı; tam E2E 61/61.
 **Kalan.** `ops-api` → portal bileşimi bağı (ertelendi, `docs/planlar/BS.md`).
 
 **Önceki ADR'lere ek.** ADR-059 (harness yapısı modülde), ADR-069 (§15.9 kapanışının düzeltmesi).
+
+---
+
+## ADR-071 — Asistana grup erişimi (AY, 2026-10-18)
+
+**Sorun.** Gruplar yalnızca bilgi tabanında uygulanıyordu; yayındaki her asistanı kurumdaki her üye kullanabiliyordu.
+
+**Karar.** `assistants.allowed_groups` (göç 0060), koleksiyon kuralıyla aynı (`can_use`, studio sözleşmesi): boş =
+herkes, dolu = grubu kesişen üye, owner/admin hepsi. Tanımın parçası değil: yayın gerektirmez, taslağa ve yayına
+birlikte uygulanır, değişiklik denetime (`assistant.access_changed`). Uygulama yerleri: portal liste / ayrıntı (üye
+görmez, 404), sohbet (`assistant_access_removed` 403 — eski sohbet okunur, K2), çalışma zamanında tek nokta
+`AssistantResolver` (portal sohbet anahtarı: yönetici bayrağı `metadata.manager` ya da grup; gömme: oturumun grubu;
+API anahtarı: kapalı ve Agent Protocol listesinde yok — K1 a; alt asistan: son kullanıcının anahtarıyla). Kayıtta
+alt asistan daha dar kitleye açıksa uyarı (K3, engel değil).
+
+**Reddedilen.** Erişimi tanımın içinde tutmak (her değişiklik yayın ister, acil kapatma gecikir); API anahtarına grup
+(K1 b; ihtiyaç olursa anahtar formuna grup alanı).
+
+**Geri dönüş koşulu.** Kurumlar rol bazlı ince yetki isterse (özel roller) erişim kuralı izin matrisine taşınır;
+`allowed_groups` grup tabanlı kural olarak kalır.
+

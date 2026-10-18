@@ -1,6 +1,6 @@
 # AY — Asistanlara gruba göre erişim
 
-**Durum: plan onaylandı (TL, 2026-10-18: "Onaylıyorum"; K1 a — API'de kapalı; K2 — okunur, yazılamaz).** Kaynak: TL (2026-10-18), "öncelik ajanları gruba göre yetkilendirme".
+**Durum: tamamlandı (sunucuda devreye alma TL'de). Plan onaylandı (TL, 2026-10-18: "Onaylıyorum"; K1 a — API'de kapalı; K2 — okunur, yazılamaz).** Kaynak: TL (2026-10-18), "öncelik ajanları gruba göre yetkilendirme".
 Boyut: M. Sıra: **AY → DG → KK → OT** (bu dört plan birlikte okunur; OT'nin kademeleri AY ve KK'ye dayanır).
 Çalışma biçimi (TL, 2026-10-15): adımlar durmadan, adım başı commit, sonunda tek rapor; sapmada sorulur.
 
@@ -39,7 +39,7 @@ dolu = yalnızca grubu kesişen üyeler; owner / admin hepsini görür ve yönet
 
 ## 3. Adımlar
 
-1. **Göç 0060** (studio): `assistants.allowed_groups text[] NOT NULL DEFAULT '{}'` + GIN dizin; RLS değişmez.
+1. **Göç 0060** (studio): `assistants.allowed_groups text[] NOT NULL DEFAULT '{}'`; RLS değişmez (dizin gerekmedi: süzme kiracı içinde, az satır).
    Doğrulama koleksiyonla ortak (`normalize_groups`: ≤ 20, `^[a-z0-9][a-z0-9_-]{0,40}$`). docs/02.
 2. **Kural ve uçlar:** studio `can_use(principal, assistant)`; liste / ayrıntı / sohbet / playground / Sohbet hedefleri
    süzülür; değişiklik denetime `assistant.access_changed` (önceki ve yeni gruplar; grup adı içerik değildir). Yayın kuralları ve dört göz: erişim değişikliği yayın değil, doğrudan uygulanır (K4 gerekirse).
@@ -59,3 +59,16 @@ dolu = yalnızca grubu kesişen üyeler; owner / admin hepsini görür ve yönet
   talebiyle.
 - Asistan başına "düzenleyen grup" (yönetimi gruba devretme).
 - Bağlı sistemde kullanıcının kendi yetkisi: KK planı.
+
+## 5. Adım kanıtları
+
+- **Adım 1–2:** `can_use` (studio sözleşmesi), göç 0060, `PUT /assistants/{id}/access` (denetimli), üye liste /
+  ayrıntı süzgeci; resolver kanal kuralı (`_may_use`), sohbet anahtarında `manager` (önbellek anahtarı rolü de
+  içerir), Agent Protocol listesinde kısıtlı asistan yok, sohbette `assistant_access_removed`. Değerlendirme de
+  yöneticinin portal anahtarıyla geldiği için ayrı muafiyet yok.
+- **Adım 3:** `delegate_narrower_access` uyarısı (K3).
+- **Adım 4:** sihirbaz alanı, liste rozeti; e2e `assistant-access.spec.ts` masaüstü + mobil geçti (davet edilen üye,
+  gerçek Keycloak); `four-eyes` giriş yardımcısı ortak dosyaya taşındı, o da geçti.
+- **Testler:** arka uç 1913 (birim, API, DB / RLS), ön yüz 182.
+- **Kapsam notu:** pazaryerinden kurulu ajanlar (`agent:`) bu adımda gruba kısıtlanamaz (kurulum kaydında alan yok);
+  ihtiyaç olursa aynı kural kurulum kaydına eklenir.

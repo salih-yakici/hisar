@@ -269,6 +269,7 @@ GET /assistants/{id}/insights?start&end   → {assistant_id, slug, name, start, 
                                               topics_computed_at, satisfaction}
 GET /tenants/me/question-insights          → {enabled, changed_by, changed_at, retention_days, min_people}
 PUT /tenants/me/question-insights          {enabled}  (yalnızca owner; kapatınca sorular ve konular silinir)
+PUT    /assistants/{id}/access {allowed_groups}  → Assistant   (owner/admin; AY: boş = herkes; yayın gerektirmez)
 PUT    /assistants/{id}/avatar {preset}          → Assistant   (owner/admin; 40 hazır YZ avatarı, ADR-039)
 POST   /assistants/{id}/avatar/upload multipart → Assistant   (PNG/JPEG/WebP ≤ 1 MB, ≥ 256², kareye yakın)
 DELETE /assistants/{id}/avatar                   → Assistant   (varsayılana dön)
@@ -276,6 +277,12 @@ GET    /assistants/{id}/avatar.webp              → image/webp  (kurumun herkes
 GET /tenants/me/general-assistant          → {enabled, instructions, changed_by, changed_at}   (herkes)
 PUT /tenants/me/general-assistant          {enabled, instructions ≤ 4000}  (owner/admin; ADR-037)
 ```
+
+- **Asistana grup erişimi (AY, ADR-071):** `allowed_groups` koleksiyon kuralıyla aynı: boş = kurumdaki herkes; dolu =
+  yalnızca grubu kesişen üye (owner/admin hepsini görür). Erişemediği asistan üyeye liste ve ayrıntıda yok (404),
+  çalıştırmada `assistant_not_found`; gömmede oturumun grubu kesişmeli; **API anahtarı kısıtlı asistanı çağıramaz ve
+  Agent Protocol listesinde görmez** (K1 a). Erişimi kalkan kullanıcı eski sohbetini okur, yeni ileti
+  `assistant_access_removed` (403). Alt asistan son kullanıcının erişimiyle çözülür.
 
 - Üye `forbidden`. Kalite skoru = geçen / toplam, taslak denemesi sayılmaz, en yeni 5 koşu.
 - Konular kurum açınca gece hesaplanır; yalnızca en az `min_people` farklı kişinin sorduğu konular döner; kimin

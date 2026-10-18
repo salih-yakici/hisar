@@ -244,6 +244,7 @@ CREATE TABLE assistants (                    -- göç 0011
   created_by       uuid,
   created_at       timestamptz NOT NULL DEFAULT now(),
   updated_at       timestamptz NOT NULL DEFAULT now(),
+  allowed_groups   text[] NOT NULL DEFAULT '{}',   -- göç 0060 (AY): boş = herkes; dolu = grubu kesişen üye (+ yönetici)
   UNIQUE (tenant_id, slug), UNIQUE (tenant_id, id)
 );
 
