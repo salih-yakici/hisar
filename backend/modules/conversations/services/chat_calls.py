@@ -29,7 +29,7 @@ from modules.conversations.contract import (
 from modules.conversations.ports import ConversationsScope
 from modules.knowledge.contract import Collection, can_view, is_manager, search_groups
 from modules.platform.contract import CallKeys
-from modules.studio.contract import DRAFT_SLUG, GENERAL_MODEL, Definition, clean_collection_ids
+from modules.studio.contract import DRAFT_SLUG, GENERAL_MODEL, Definition, can_use, clean_collection_ids
 
 
 @dataclass(frozen=True)
@@ -77,6 +77,9 @@ class ChatCalls:
             assistant = await uow.assistants.get(assistant_id)
             if assistant is None:
                 raise AppError("not_found", 404, "Asistan bulunamadı")
+            if not can_use(is_manager(actor), actor.groups, assistant.allowed_groups):
+                # AY K2: erişimi kalkan kullanıcı eski sohbetini okur (konuşma uçları) ama yeni ileti gönderemez
+                raise AppError("assistant_access_removed", 403, "Bu asistana erişimin yok")
             # Yaşam döngüsü (ADR-043): kanallar yayın sürümünü çalıştırır; hiç yayınlanmamış asistanla sohbet yok
             # (değerlendirme ve formdaki deneme taslakla çalışır)
             if draft is None and published_only and assistant.published_version is None:
@@ -168,7 +171,7 @@ class CallSender:
             if exc.code != "invalid_api_key":
                 raise
             # Anahtar LiteLLM'de düşmüş (silinmiş/süresi dolmuş): bir kez yenisiyle dene
-            await self._keys.renew(call.actor.tenant_id, call.actor.subject, call.groups)
+            await self._keys.renew(call.actor.tenant_id, call.actor.subject, call.groups, is_manager(call.actor))
             answer = await self._ask(await self._key(call), call)
         return replace(answer, duration_ms=round((time.monotonic() - started) * 1000))
 
@@ -189,7 +192,7 @@ class CallSender:
         except AppError as exc:
             if exc.code != "invalid_api_key" or emitted:
                 raise
-        await self._keys.renew(call.actor.tenant_id, call.actor.subject, call.groups)
+        await self._keys.renew(call.actor.tenant_id, call.actor.subject, call.groups, is_manager(call.actor))
         async for event in self._stream(await self._key(call), call):
             yield _timed(event, started)
 
@@ -205,7 +208,8 @@ class CallSender:
 
     async def _key(self, call: Call) -> str:
         """(kullanıcı, gruplar) başına kısa ömürlü anahtar; gruplar anahtar metadata'sında."""
-        return await self._keys.key(call.actor.tenant_id, call.team, call.slug, call.actor.subject, call.groups)
+        return await self._keys.key(call.actor.tenant_id, call.team, call.slug, call.actor.subject, call.groups,
+                                    is_manager(call.actor))
 
 
 def with_extras(call: Call, attachments: list[dict] | None = None, action: dict | None = None,

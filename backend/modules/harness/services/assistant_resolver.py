@@ -22,7 +22,7 @@ from modules.harness.domain.policy import Decision, write_mode
 from modules.harness.domain.run_context import RunContext, split_version
 from modules.harness.ports import AssistantCatalog, Library, TenantLimits
 from modules.harness.services.agent_sources import AgentSources
-from modules.studio.contract import DRAFT_SLUG, Definition, Skill
+from modules.studio.contract import DRAFT_SLUG, Definition, Skill, can_use
 
 MAX_DELEGATE_DEPTH = 2               # platform tavanı (ADR-054); kurum kısıtı `delegate_depth_max` bunu aşamaz
 
@@ -80,7 +80,7 @@ class AssistantResolver:
                 await self._sources.resolve(tenant, slug, None)
         else:
             stored = await self._studio(tenant, slug, channel, delegate, environment)
-        if stored is None:
+        if stored is None or not _may_use(caller, stored.allowed_groups):
             raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
         # Yayın sürümü skill'leri kendi kopyasından (ADR-043/045); taslak (ve göçle gelen v1) canlı depodan
         available = self._skills if stored.skills_snapshot is not None else \
@@ -137,3 +137,16 @@ class AssistantResolver:
         """Platform skill'leri + seçilenler arasındaki kurum skill'lerinin yayınlanmış sürümü (ADR-045)."""
         wanted = tuple(s for s in dict.fromkeys(selected) if s not in self._skills)
         return {**self._skills, **(await self._store.tenant_skills(tenant, wanted) if wanted else {})}
+
+
+def _may_use(caller: CallerKey, allowed_groups: tuple[str, ...]) -> bool:
+    """Gruba kısıtlı asistan (AY): portal sohbet anahtarında yönetici ya da grubu kesişen kullanıcı; gömmede kurumun
+    imzaladığı oturumun grubu; API anahtarında kapalı (K1 a: anahtarın kullanıcısı yok). Alt asistan da bu kuralla
+    çağıranın (son kullanıcının) anahtarıyla çözülür; değerlendirme yöneticinin portal anahtarıyla gelir."""
+    if not allowed_groups:
+        return True
+    if caller.is_portal_chat:
+        return can_use(caller.manager, caller.user_groups, allowed_groups)
+    if caller.is_embed:
+        return caller.embed_restricted and can_use(False, caller.user_groups, allowed_groups)
+    return False

@@ -21,6 +21,8 @@ class CallerKey:
     # metadata.user (yalnızca portal sohbet anahtarı, master key yazar): onaylı yazmada işlemi öneren ve
     # onaylayabilecek tek kişi (ADR-040). Yoksa yazma araçları verilmez.
     user: str | None = None
+    # metadata.manager (yalnızca portal sohbet anahtarı): owner/admin — gruba kısıtlı asistanı da kullanır (AY)
+    manager: bool = False
 
     @property
     def is_portal_chat(self) -> bool:

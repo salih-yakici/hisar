@@ -96,11 +96,12 @@ class CallKeys(Protocol):
         """Dakikalık sınır (`agent_calls_per_minute`): doluysa AppError(rate_limited, 429)."""
         ...
 
-    async def key(self, tenant_id: UUID, team: str, slug: str, subject: str, groups: tuple[str, ...]) -> str:
+    async def key(self, tenant_id: UUID, team: str, slug: str, subject: str, groups: tuple[str, ...],
+                  manager: bool = False) -> str:
         """Geçerli anahtar (önbellekten ya da yeni); yenisi üretilince öncekinin LiteLLM kaydı silinir."""
         ...
 
-    async def renew(self, tenant_id: UUID, subject: str, groups: tuple[str, ...]) -> None:
+    async def renew(self, tenant_id: UUID, subject: str, groups: tuple[str, ...], manager: bool = False) -> None:
         """Anahtar LiteLLM'de düşmüş (`invalid_api_key`): önbellek boşalır, sonraki `key` yenisini üretir."""
         ...
 

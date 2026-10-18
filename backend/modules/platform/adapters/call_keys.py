@@ -16,7 +16,7 @@ class KeyIssuer(Protocol):
     """LiteLLM yönetimi (master key; portal-api'nin adaptörü)."""
 
     async def create_chat_key(self, team_id: str, tenant_id: UUID, slug: str, groups: tuple[str, ...],
-                              ttl_s: int, user: str | None = None) -> tuple[str, str]: ...
+                              ttl_s: int, user: str | None = None, manager: bool = False) -> tuple[str, str]: ...
 
     async def delete_key(self, key_id: str) -> None: ...
 
@@ -42,13 +42,15 @@ class PlatformCallKeys:
         if not await self._limiter.hit(f"agent:{tenant_id}", per_minute, 60):
             raise AppError("rate_limited", 429, "Dakikalık asistan sınırı doldu")
 
-    async def key(self, tenant_id: UUID, team: str, slug: str, subject: str, groups: tuple[str, ...]) -> str:
-        cached = await self._cache.get(tenant_id, subject, groups)
+    async def key(self, tenant_id: UUID, team: str, slug: str, subject: str, groups: tuple[str, ...],
+                  manager: bool = False) -> str:
+        variant = _variant(groups, manager)         # rol değişince önbellekteki eski anahtar kullanılmaz
+        cached = await self._cache.get(tenant_id, subject, variant)
         if cached:
             return cached
         key_id, secret = await self._issuer.create_chat_key(team, tenant_id, slug, groups, CALL_KEY_TTL_S,
-                                                            user=subject)
-        previous = await self._cache.put(tenant_id, subject, groups, key_id, secret, CALL_KEY_CACHE_S)
+                                                            user=subject, manager=manager)
+        previous = await self._cache.put(tenant_id, subject, variant, key_id, secret, CALL_KEY_CACHE_S)
         if previous and previous != key_id:
             try:
                 await self._issuer.delete_key(previous)      # süresi dolmuş anahtarlar LiteLLM'de birikmesin
@@ -56,5 +58,10 @@ class PlatformCallKeys:
                 log.warning("chat_key.cleanup_deferred")
         return secret
 
-    async def renew(self, tenant_id: UUID, subject: str, groups: tuple[str, ...]) -> None:
-        await self._cache.drop(tenant_id, subject, groups)
+    async def renew(self, tenant_id: UUID, subject: str, groups: tuple[str, ...], manager: bool = False) -> None:
+        await self._cache.drop(tenant_id, subject, _variant(groups, manager))
+
+
+def _variant(groups: tuple[str, ...], manager: bool) -> tuple[str, ...]:
+    """Önbellek anahtarı: gruplar + rol işareti (grup biçimine uymayan, çakışmaz)."""
+    return (*groups, "@yonetici") if manager else groups

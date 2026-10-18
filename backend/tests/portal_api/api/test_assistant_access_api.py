@@ -38,3 +38,25 @@ async def test_only_managers_change_access_and_groups_are_validated(client, idp,
     await sign_in(client, idp, claims("u-uye", "acme"))
     r = await client.put(f"/assistants/{a['id']}/access", json={"allowed_groups": ["x"]}, headers=CSRF)
     assert r.status_code == 403
+
+
+async def test_member_losing_access_reads_old_chat_but_cannot_send(client, idp, world, assistants):
+    """K2: erişimi kalkan kullanıcı eski sohbetini okur, yeni ileti gönderemez."""
+    from .test_chat_api import _setup as chat_setup
+
+    t = await chat_setup(client, idp, world)
+    a = await _create(client, [])
+    world.add_user(t, "u-fin", role=Role.MEMBER, groups=("finans",))
+    await sign_in(client, idp, claims("u-fin", "acme"))
+    r = await client.post(f"/assistants/{a['id']}/chat", json={"message": "Bütçe?"}, headers=CSRF)
+    assert r.status_code == 200, r.text
+    cid = r.json()["conversation_id"]
+
+    await sign_in(client, idp, claims("u-acme", "acme"))                    # yönetici kısıtlar
+    await client.put(f"/assistants/{a['id']}/access", json={"allowed_groups": ["ik"]}, headers=CSRF)
+
+    await sign_in(client, idp, claims("u-fin", "acme"))
+    assert (await client.get(f"/conversations/{cid}")).status_code == 200    # geçmiş okunur
+    r = await client.post(f"/assistants/{a['id']}/chat", json={"message": "Devam", "conversation_id": cid},
+                          headers=CSRF)
+    assert r.status_code == 403 and r.json()["error"]["code"] == "assistant_access_removed"

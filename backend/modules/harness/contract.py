@@ -79,6 +79,7 @@ class ResolvedAgent:
     sealed: bool = False
     hide_tools: bool = False              # mühürlü ajanda bağlı sistem araç adları da gizli (paketin işareti, MK4)
     canary: str | None = None             # mühürlü talimata gömülü kurulum işareti; cevapta görülürse cevap kesilir
+    allowed_groups: tuple[str, ...] = ()  # erişim (AY): boş = herkes; resolver kanal başına uygular
 
 
 AGENT_SORTS = ("name", "created_at", "updated_at")

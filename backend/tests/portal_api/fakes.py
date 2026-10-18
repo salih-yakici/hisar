@@ -1256,8 +1256,9 @@ class FakeApiKeyGateway:
         self.embed_meta[secret] = (assistant_slug, restricted)
         return key.id, secret
 
-    async def create_chat_key(self, team_id, tenant_id, slug, groups, ttl_s, user=None):
+    async def create_chat_key(self, team_id, tenant_id, slug, groups, ttl_s, user=None, manager=False):
         secret = "sk-chat-" + secrets.token_urlsafe(8)
+        self.__dict__.setdefault("chat_managers", {})[secret] = manager
         key = ApiKey(secrets.token_hex(16), team_id, f"portal-sohbet-{len(self.keys)}", "sk-...chat", None, None,
                      0.0, False, datetime.now(UTC), purpose="portal-chat")
         self.keys[key.id] = key

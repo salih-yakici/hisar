@@ -977,6 +977,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `validation_error` | 422 | Gövde şemaya uymuyor |
 | `rate_limited` | 429 | `docs/11` hız sınırları (giriş, kayıt, davet, yükleme, arama) |
 | `key_create_limit` | 429 | Günlük API anahtarı oluşturma sınırı (`key_create_per_day`); `details` sınır değerini taşır |
+| `assistant_access_removed` | 403 | Asistan gruba kısıtlı ve kullanıcı o gruplarda değil (AY): eski sohbet okunur, yeni ileti gönderilemez |
 | `identity_unavailable` | 502 | Keycloak'a ulaşılamıyor |
 | `internal_error` | 500 | Beklenmeyen hata; ayrıntı yalnızca logda, `request_id` ile bulunur (ADR-016) |
 | `gateway_unavailable` | 502 | LiteLLM'e ulaşılamıyor |

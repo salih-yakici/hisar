@@ -200,6 +200,9 @@ export const ERROR_MESSAGES: Record<string, string> = {
   // genel
   validation_error: k("Bazı alanlar geçersiz. İşaretli alanları düzeltip tekrar gönder."),
   rate_limited: k("Çok fazla deneme yaptın. Biraz bekleyip tekrar dene."),
+  assistant_access_removed: k(
+    "Bu asistana erişimin yok; eski konuşmaları okuyabilirsin ama yeni ileti gönderemezsin. Erişim için kurum yöneticine yaz."
+  ),
   key_create_limit: k(
     "Günlük API anahtarı oluşturma sınırını aştın. Sayaç, ilk anahtardan 24 saat sonra sıfırlanır; daha fazlası gerekiyorsa destek ekibinden sınırı artırmasını iste."
   ),

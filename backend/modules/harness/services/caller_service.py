@@ -24,7 +24,8 @@ class CallerService:
         return CallerKey(key=key, tenant_id=identity.tenant_id, alias=identity.alias, team_id=identity.team_id,
                          user_groups=_groups(meta.get("user_groups")), purpose=purpose,
                          embed_assistant=assistant, embed_restricted=embed.get("restricted") is True,
-                         user=_user(meta.get("user")) if purpose == "portal-chat" else None)
+                         user=_user(meta.get("user")) if purpose == "portal-chat" else None,
+                         manager=purpose == "portal-chat" and meta.get("manager") is True)
 
 
 def _groups(raw: object) -> tuple[str, ...]:
