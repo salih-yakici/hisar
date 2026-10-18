@@ -76,7 +76,9 @@ def environment_text(env: Environment) -> str:
             if c.context:
                 lines.append(f"- {c.name} bağlantı bilgisi: {c.context}")
     if env.write_tools:
-        lines.append(f"- Onaylı yazma araçları: {', '.join(env.write_tools)} (her çağrı kullanıcı onayı ister).")
+        lines.append(f"- Onaylı yazma araçları: {', '.join(env.write_tools)} (her çağrı kullanıcı onayı ister). "
+                     "Değişiklik için aracı çağır; onay kartını sistem gösterir. Onay isteyen cümleyi kendin yazma "
+                     "(\"onayın gerekiyor\", \"karttan onayla\" gibi): araç çağrılmadan kart oluşmaz.")
     if env.write_blocked:
         lines.append("- Bu kanalda bağlı sistemlerde değişiklik (kayıt açma, güncelleme, yorum) yapılamaz; "
                      "değişiklik yalnızca kurum portalının Sohbet ekranında, kullanıcı onayıyla yapılabilir.")

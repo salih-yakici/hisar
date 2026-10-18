@@ -172,3 +172,45 @@ def test_file_link_after_successful_code_step_is_allowed():
     assert response_problem(plain_code, False, produced_file([])) is None          # kod yazdırmak serbest
     external = AIMessage(content="Kaynak: [rapor](https://ornek.com/rapor.pdf)")
     assert response_problem(external, False, produced_file([])) is None            # dış bağlantı serbest
+
+
+async def test_fabricated_approval_is_retried_then_honest_message():
+    """Model aracı çağırmadan sistemin onay cümlesini (geçmişten) yazarsa yeniden istenir; denemeler tükenirse sahte
+    "onay bekliyor" yerine dürüst ileti gider — kart olmadan onay istenmez (sunucu, Jira asistanı, 2026-10-18)."""
+    from modules.harness.services.harness import APPROVAL_NOT_PROPOSED, AWAITING_APPROVAL
+
+    log = RunLog()
+    out = await runner(ScriptedModel(answer(AWAITING_APPROVAL), answer("Öncelikler: 1, 2, 3.")), log).handle(
+        CALLER, body())
+    assert out.body["choices"][0]["message"]["content"] == "Öncelikler: 1, 2, 3."
+    assert any(e.get("reason") == "fabricated_approval" for e in log.records[-1][1].timeline)
+
+    out = await runner(ScriptedModel(*[answer(AWAITING_APPROVAL)] * 4), log, retries=2).handle(CALLER, body())
+    assert out.body["choices"][0]["message"]["content"] == APPROVAL_NOT_PROPOSED
+
+
+@pytest.mark.parametrize("text, flagged", [
+    ("Bu işlem için onayın gerekiyor; aşağıdaki karttan onayla ya da vazgeç.", True),
+    ("Kartı oluşturmak için onayınızı bekliyorum.", True),
+    ("Değişikliği onayınıza sunuyorum.", True),
+    ("Onayınla PROJ-12 kartı oluşturuldu.", False),        # onaydan sonraki cevap
+    ("Kullanıcı işlemi onaylamadı; kart açılmadı.", False),
+    ("Öncelik kimlikleri: 1 (Highest), 2 (High).", False),
+])
+def test_approval_claim_detection(text, flagged):
+    from langchain_core.messages import AIMessage
+
+    from modules.harness.services.harness import response_problem
+
+    assert (response_problem(AIMessage(content=text), False) == "fabricated_approval") is flagged
+
+
+def test_approval_request_is_allowed_when_this_run_proposed_one():
+    """Bu koşuda gerçekten onaya sunulmuş işlem varsa (kart var) onay istemek sahte değildir."""
+    from langchain_core.messages import AIMessage
+
+    from modules.harness.services.harness import AWAITING_APPROVAL, response_problem
+
+    assert response_problem(AIMessage(content=AWAITING_APPROVAL), False, proposed=True) is None
+    tool_call = AIMessage(content="Onayına sunuyorum.", tool_calls=[{"id": "c1", "name": "mcp_x", "args": {}}])
+    assert response_problem(tool_call, False) is None              # metinle birlikte araç çağrısı: gerçek öneri

@@ -49,7 +49,14 @@ from modules.harness.ports import (
 )
 from modules.harness.services.assistant_resolver import AssistantResolver
 from modules.harness.services.gateway_model import GatewayChatModel, to_langchain
-from modules.harness.services.harness import HisarMiddleware, build_agent, context_budget, delegate_tool, hisar_tool
+from modules.harness.services.harness import (
+    AWAITING_APPROVAL,
+    HisarMiddleware,
+    build_agent,
+    context_budget,
+    delegate_tool,
+    hisar_tool,
+)
 from modules.harness.services.harness_tools import DelegateTool, SearchTool
 from modules.harness.services.run_result import finish_answer
 from modules.harness.services.tool_middleware import ApprovalScope, ToolRun, restore_trail, tool_layers
@@ -65,7 +72,6 @@ from modules.harness.services.tool_setup import (
 from modules.harness.services.toolbox import Toolbox
 
 log = logging.getLogger("hisar.agent")
-AWAITING_APPROVAL = "Bu işlem için onayın gerekiyor; aşağıdaki karttan onayla ya da vazgeç."
 ATTACHMENT_TOOL_RESERVE = 4000      # ekli dosya varken doküman araması çıktısına bırakılan pay (token)
 MCP_SCHEMA_SHARE = 0.5              # bağlı sistem araç şemalarına ayrılan en çok pay (girdi bütçesinin)
 TRACE_MAX = 190
@@ -246,7 +252,8 @@ class AgentEngine:
         middleware = HisarMiddleware(allowed=[x["function"]["name"] for x in tool_schemas], max_turns=max_turns,
                                      on_response=on_response,
                                      retries=await self._limits.get(tenant, Limit.AGENT_EMPTY_RETRIES),
-                                     fallback=fallback, on_event=on_event)
+                                     fallback=fallback, on_event=on_event,
+                                     proposed=lambda: result.pending_action is not None)
 
         def execute(name: str, confirmed: bool = False):
             async def call(args: dict) -> str:

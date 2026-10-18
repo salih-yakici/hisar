@@ -72,6 +72,9 @@ _HINTS = {
                     "JSON argümanla yeniden çağır.",
     "empty_final": "Araç kullanma hakkın bitti. Elindeki bilgilerle kullanıcıya Türkçe, kısa bir cevap yaz; bilgi "
                    "yetmiyorsa bunu söyle.",
+    "fabricated_approval": "Önceki cevabında kullanıcıdan onay istedin ama hiçbir yazma aracı çağırmadın; onay kartı "
+                           "yalnızca araç çağrısıyla oluşur. Değişiklik gerekiyorsa uygun yazma aracını gerekli "
+                           "argümanlarla şimdi çağır; gerekmiyorsa onay isteme, kullanıcıya kısa bir cevap yaz.",
     "fabricated_file": "Önceki cevabında dosya bağlantısı verdin ama bu konuşmada hiçbir dosya üretilmedi. Dosya ya da "
                        "hesap gerekiyorsa önce kod_calistir ile işi yap ve dosyayı cikti/ klasörüne yaz; aracın yoksa "
                        "dosya verdiğini söyleme, sonucu metin olarak yaz.",
@@ -84,6 +87,16 @@ _FILE_LINK = re.compile(r"(?<!\w)cikti/"
                         r"|\]\((?!\s*https?://)[^)\s]*\.(?:xlsx|xls|csv|pdf|docx|pptx|png|jpe?g|zip|json|txt|md)\s*\)",
                         re.IGNORECASE)
 _FILE_TOOLS = frozenset({"kod_calistir", "dosya_yaz"})
+# Yazma işlemi onaya alınınca sistemin yazdığı cevap (engine); model geçmişten bunu kopyalayıp aracı çağırmadan
+# "onay bekliyor" deyince kart oluşmuyordu (sunucu, Jira asistanı, 2026-10-18: 22 çıktı token = bu cümle)
+AWAITING_APPROVAL = "Bu işlem için onayın gerekiyor; aşağıdaki karttan onayla ya da vazgeç."
+APPROVAL_NOT_PROPOSED = ("İşlemi onaya sunamadım: yazma adımı oluşmadı, bu yüzden onaylanacak bir kart yok. "
+                         "İsteğini tekrar yazar mısın?")
+_APPROVAL_CLAIM = re.compile(r"aşağıdaki kart|karttan onayla|onay(?:ın|ınız) gerekiyor|onay(?:ını|ınızı) bekl"
+                             r"|onay(?:ına|ınıza) sun", re.IGNORECASE)
+
+
+_HONEST = {"fabricated_file": FILE_NOT_PRODUCED, "fabricated_approval": APPROVAL_NOT_PROPOSED}
 
 
 def claims_file(text: str) -> bool:
@@ -92,12 +105,19 @@ def claims_file(text: str) -> bool:
     return bool(_FILE_LINK.search(text))
 
 
+def claims_approval(text: str) -> bool:
+    """Cevap kullanıcıdan onay istiyor mu (sistemin onay cümlesinin kopyası ya da benzeri). Gerçek öneride model
+    metin yazmaz: koşu araç adımında durur, cümleyi sistem ekler; onaydan sonraki "oluşturuldu" cevabı eşleşmez."""
+    return bool(_APPROVAL_CLAIM.search(text))
+
+
 def produced_file(messages: Sequence[BaseMessage]) -> bool:
     """Bu koşuda dosya üretebilecek başarılı bir adım var mı (kod çalıştırma ya da dosya yazma)."""
     return any(isinstance(m, ToolMessage) and m.name in _FILE_TOOLS and m.status != "error" for m in messages)
 
 
-def response_problem(message: AIMessage | None, limited: bool, file_made: bool = True) -> str | None:
+def response_problem(message: AIMessage | None, limited: bool, file_made: bool = True,
+                     proposed: bool = False) -> str | None:
     """Modelin cevabı kullanılabilir mi: boş (metin yok, araç çağrısı yok), geçersiz araç argümanı ya da üretilmemiş
     dosyaya bağlantı (`file_made`: bu koşuda dosya üreten başarılı adım var mı)."""
     if message is None:
@@ -110,6 +130,8 @@ def response_problem(message: AIMessage | None, limited: bool, file_made: bool =
         return "invalid_args"
     if fabricated:
         return "fabricated_file"
+    if not message.tool_calls and not proposed and claims_approval(text):
+        return "fabricated_approval"
     return None if text.strip() or message.tool_calls else "empty"
 
 
@@ -121,13 +143,16 @@ def _text(message: AIMessage) -> str:
 class HisarMiddleware(AgentMiddleware):
     def __init__(self, *, allowed: Sequence[str], max_turns: int,
                  on_response: Callable[[AIMessage], None], retries: int = 0, fallback: Any = None,
-                 on_event: Callable[[str, dict], None] = lambda kind, data: None) -> None:
+                 on_event: Callable[[str, dict], None] = lambda kind, data: None,
+                 proposed: Callable[[], bool] = lambda: False) -> None:
         """`retries`: kullanılamaz cevapta aynı turun yeniden istenme sayısı; `fallback`: yedek model (yoksa
-        denenmez); `on_event`: koşu izi için içeriksiz olaylar (model turu, yeniden deneme, yedek)."""
+        denenmez); `on_event`: koşu izi için içeriksiz olaylar (model turu, yeniden deneme, yedek); `proposed`: bu
+        koşuda onaya sunulmuş yazma işlemi var mı (varsa onay istemek sahte değil)."""
         super().__init__()
         self._allowed, self._max_turns = set(allowed), max_turns
         self._on_response = on_response
         self._retries, self._fallback, self._on_event = retries, fallback, on_event
+        self._proposed = proposed
         self.fallback_used = False
 
     def allow(self, names: Sequence[str]) -> None:
@@ -161,7 +186,7 @@ class HisarMiddleware(AgentMiddleware):
                 if isinstance(message, AIMessage):
                     self._on_response(message)            # yeniden denemelerin token'ı da sayılır
             usage = (last.usage_metadata or {}) if last is not None else {}
-            problem = response_problem(last, limited, produced_file(request.messages))
+            problem = response_problem(last, limited, produced_file(request.messages), self._proposed())
             self._on_event("model", {"ms": int((time.monotonic() - started) * 1000),
                                      "tokens": int(usage.get("total_tokens") or 0), "fallback": self.fallback_used,
                                      "tools": len(last.tool_calls) if last is not None else 0,
@@ -179,9 +204,9 @@ class HisarMiddleware(AgentMiddleware):
             hint = _HINTS[problem]
         out: list[BaseMessage] = []
         for message in response.result:
-            if isinstance(message, AIMessage) and problem == "fabricated_file" and message is last:
-                # denemeler tükendi: sahte bağlantı kullanıcıya gitmez, dürüst ileti gider
-                message = AIMessage(content=FILE_NOT_PRODUCED, usage_metadata=message.usage_metadata)
+            if isinstance(message, AIMessage) and problem in _HONEST and message is last:
+                # denemeler tükendi: sahte bağlantı / sahte onay isteği kullanıcıya gitmez, dürüst ileti gider
+                message = AIMessage(content=_HONEST[problem], usage_metadata=message.usage_metadata)
             elif isinstance(message, AIMessage) and (limited and message.tool_calls or message.invalid_tool_calls):
                 # sınırda araç istese de cevap sayılır; geçersiz çağrı yürütülmez
                 message = AIMessage(content=message.content, usage_metadata=message.usage_metadata,
