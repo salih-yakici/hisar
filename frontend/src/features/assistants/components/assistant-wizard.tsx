@@ -12,10 +12,12 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Stepper } from "@/components/shared/stepper"
 import { Button } from "@/components/ui/button"
 import { applyServerError } from "@/lib/form-errors"
+import { parseGroups } from "@/lib/groups"
 import {
   useCatalog,
   useCreateAssistant,
   useResetAssistantAvatar,
+  useSetAssistantAccess,
   useSetAssistantAvatar,
   useUploadAssistantAvatar,
   useUpdateAssistant,
@@ -80,6 +82,7 @@ function WizardBody({
   const create = useCreateAssistant()
   const update = useUpdateAssistant()
   const setAvatar = useSetAssistantAvatar()
+  const setAccess = useSetAssistantAccess()
   const uploadAvatar = useUploadAssistantAvatar()
   const resetAvatar = useResetAssistantAvatar()
   // Yeni asistanda avatar seçimi bekler; oluşturulunca uygulanır (ADR-039)
@@ -95,6 +98,7 @@ function WizardBody({
         template_slug: "",
         name: template?.name ?? "",
         description: "",
+        allowed_groups: "",
         collection_ids: [],
         tools: [],
         skills: [],
@@ -146,8 +150,14 @@ function WizardBody({
               collection_ids: v.collection_ids,
             },
           })
+          const groups = parseGroups(v.allowed_groups)
+          // Erişim tanımın parçası değil (AY): değiştiyse ayrı uçla, yayın beklemeden geçerli
+          const final =
+            groups.join(",") !== (saved.allowed_groups ?? []).join(",")
+              ? await setAccess.mutateAsync({ id: saved.id, groups })
+              : saved
           toast.success(t("“{{name}}” taslağı kaydedildi; yayınlayınca kanallara geçer.", { name: saved.name }))
-          form.reset(fromAssistant(saved))
+          form.reset(fromAssistant(final))
         } else {
           const created = await create.mutateAsync({
             template_slug: v.template_slug || null,
@@ -156,6 +166,8 @@ function WizardBody({
             collection_ids: v.collection_ids,
             definition: definitionOf(v),
           })
+          const groups = parseGroups(v.allowed_groups)
+          if (groups.length) await setAccess.mutateAsync({ id: created.id, groups })
           if (pendingAvatar?.preset) await setAvatar.mutateAsync({ id: created.id, preset: pendingAvatar.preset })
           else if (pendingAvatar?.file) await uploadAvatar.mutateAsync({ id: created.id, file: pendingAvatar.file })
           toast.success(t("“{{name}}” taslak olarak oluşturuldu; dene ve yayınla.", { name: created.name }))

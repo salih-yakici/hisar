@@ -356,5 +356,9 @@
   "Bağlam: {{value}} token": "Context: {{value}} tokens",
   "Henüz yayında bir asistanın yok. Katalogdan bir şablonla oluştur; genel asistanla Sohbet'te konuşabilirsin.": "You don't have a published agent yet. Create one from a catalog template; you can talk to the general assistant in Chat.",
   "Kod çalıştırma bu kurulumda henüz kapalı (yalıtım doğrulaması bekleniyor). Ayar saklanır; açılınca asistan kod çalıştırabilir.": "Code execution isn't enabled in this installation yet (isolation check pending). The setting is kept; once enabled, the agent can run code.",
-  "En fazla {{max}} karakter.": "At most {{max}} characters."
+  "En fazla {{max}} karakter.": "At most {{max}} characters.",
+  "Kimler kullanabilir": "Who can use it",
+  "Boş bırakırsan kurumundaki herkes kullanır. Grup yazarsan (örnek: finans, ik) yalnızca o gruplardakiler ve yöneticiler görür ve sohbet eder; gruba açık asistan API'den çağrılamaz. Yayın beklemeden geçerli olur.": "Leave empty and everyone in your organization can use it. Enter groups (e.g. finance, hr) and only those groups and administrators can see and chat with it; a group-restricted assistant can't be called from the API. Takes effect without publishing.",
+  "herkes": "everyone",
+  "{{groups}} grubuna açık": "Open to {{groups}}"
 }

@@ -1,7 +1,7 @@
 import { useModelLabel } from "@/lib/models/hooks"
 import { useState } from "react"
 import { Link } from "@tanstack/react-router"
-import { BarChart3Icon, CheckIcon, TriangleAlertIcon } from "lucide-react"
+import { BarChart3Icon, CheckIcon, LockIcon, TriangleAlertIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { EmptyState } from "@/components/shared/empty-state"
@@ -106,6 +106,12 @@ export function AssistantsList({ canManage }: { canManage: boolean }) {
                           {a.has_unpublished_changes
                             ? t("v{{version}} · değişiklik var", { version: a.published_version })
                             : `v${a.published_version}`}
+                        </GlassBadge>
+                      )}
+                      {a.allowed_groups.length > 0 && (
+                        <GlassBadge>
+                          <LockIcon aria-hidden className="size-3" />{" "}
+                          {t("{{groups}} grubuna açık", { groups: a.allowed_groups.join(", ") })}
                         </GlassBadge>
                       )}
                       {(warnings.get(a.id) ?? 0) > 0 && (

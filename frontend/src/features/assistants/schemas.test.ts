@@ -25,6 +25,7 @@ describe("adım adım form", () => {
       template_slug: "",
       name: " ",
       description: "",
+      allowed_groups: "",
       collection_ids: [],
       tools: [],
       skills: [],
@@ -51,5 +52,14 @@ describe("wizardSchemaFor", () => {
     const prompt = "x".repeat(9000)
     expect(wizardSchemaFor(20000).shape.system_prompt.safeParse(prompt).success).toBe(true)
     expect(wizardSchemaFor(8000).shape.system_prompt.safeParse(prompt).success).toBe(false)
+  })
+})
+
+describe("kimler kullanabilir (AY)", () => {
+  it("virgüllü grupları koleksiyon kuralıyla denetler", () => {
+    const field = wizardSchemaFor(20000).shape.allowed_groups
+    expect(field.safeParse("").success).toBe(true) // boş = herkes
+    expect(field.safeParse("finans, ik").success).toBe(true)
+    expect(field.safeParse("Finans Ekibi").success).toBe(false)
   })
 })

@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
-import type { Page, TestInfo } from "@playwright/test"
+import { expect, type Page, type TestInfo } from "@playwright/test"
 
 const MAILPIT = process.env.MAILPIT_URL ?? "http://localhost:8025"
 export const AUTH_DIR = "e2e/.auth"
@@ -138,4 +138,43 @@ export async function expectNoHorizontalScroll(page: Page) {
     Math.ceil(window.visualViewport?.width ?? window.innerWidth),
   ])
   if (scroll > width) throw new Error(`Yatay kaydırma: ${scroll} > ${width}`)
+}
+
+/** Davet edilen kişinin ilk girişi (Keycloak kurulum e-postası → parola → portal). */
+export async function signInInvited(page: Page, email: string, password: string, link: string) {
+  // Kurulum e-postası (e-posta doğrulama + parola), ardından giriş: Keycloak hangi sayfayı gösterirse o doldurulur
+  // (parola belirleme, ad / soyad, önce e-posta sonra parola). Portal açılınca biter.
+  await page.goto(link)
+  const submit = () => page.locator("input[type=submit], button[type=submit]").first().click()
+  const onApp = page.getByRole("button", { name: "Hesap" })
+  let loggedInFlow = false
+  for (let step = 0; step < 12; step++) {
+    await page.waitForLoadState("domcontentloaded")
+    if (await onApp.isVisible()) return
+    const proceed = page.getByRole("link", { name: /devam|proceed|tıkla/i })
+    if (await page.locator("#password-new").isVisible()) {
+      await page.locator("#password-new").fill(password)
+      await page.locator("#password-confirm").fill(password)
+      await submit()
+    } else if (await page.locator("#firstName").isVisible()) {
+      await page.locator("#firstName").fill("Deneme")
+      await page.locator("#lastName").fill("Kullanıcı")
+      await submit()
+    } else if (await page.locator("#password").isVisible()) {
+      await page.locator("#password").fill(password)
+      await submit()
+    } else if (await page.locator("#username").isVisible()) {
+      await page.locator("#username").fill(email)
+      await submit()
+    } else if (await proceed.count()) {
+      await proceed.first().click()
+    } else if (!loggedInFlow) {
+      loggedInFlow = true
+      await page.goto("/hos-geldin")
+      await page.getByRole("link", { name: "Giriş yap" }).first().click()
+    } else {
+      await page.waitForTimeout(1_000)
+    }
+  }
+  await expect(onApp).toBeVisible({ timeout: 30_000 })
 }

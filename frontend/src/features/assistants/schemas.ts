@@ -2,6 +2,7 @@ import { z } from "zod"
 
 import { k, translate } from "@/lib/i18n"
 import { formatNumber } from "@/lib/format"
+import { GROUP_PATTERN, MAX_GROUPS, parseGroups } from "@/lib/groups"
 
 /** Talimat sınırının varsayılanı; kurumun değeri /tenants/me limits.assistant_prompt_max_chars (sunucu da uygular). */
 export const PROMPT_MAX_DEFAULT = 20000
@@ -39,6 +40,21 @@ export const wizardSchema = z.object({
   template_slug: z.string(), // "" = boş asistan (şablonsuz)
   name: z.string().trim().min(1, k("Asistana bir ad ver.")).max(80, k("En fazla 80 karakter.")),
   description: z.string().trim().max(500, k("En fazla 500 karakter.")),
+  // Kimler kullanabilir (AY): virgüllü metin, kaydederken listeye çevrilir (koleksiyon grup kuralı)
+  allowed_groups: z.string().superRefine((text, ctx) => {
+    const groups = parseGroups(text)
+    const bad = groups.find((g) => !GROUP_PATTERN.test(g))
+    if (bad)
+      ctx.addIssue({
+        code: "custom",
+        message: translate(
+          "“{{bad}}” geçersiz: küçük harf, rakam, - ve _ kullan (Türkçe karakter yok), en fazla 41 karakter.",
+          { bad }
+        ),
+      })
+    else if (groups.length > MAX_GROUPS)
+      ctx.addIssue({ code: "custom", message: translate("En fazla {{n}} grup.", { n: MAX_GROUPS }) })
+  }),
   collection_ids: z.array(z.string()).max(20, k("En fazla 20 koleksiyon.")),
   tools: z.array(z.string()).max(6, k("En fazla 6 araç.")),
   skills: z.array(z.string()).max(6, k("En fazla 6 skill.")),
@@ -69,7 +85,7 @@ export type WizardValues = z.infer<typeof wizardSchema>
 export const wizardSchemaFor = (promptMax: number) => wizardSchema.extend({ system_prompt: promptField(promptMax) })
 
 export const WIZARD_STEPS = [
-  { id: "temel", label: k("Temel"), fields: ["template_slug", "name", "description"] },
+  { id: "temel", label: k("Temel"), fields: ["template_slug", "name", "description", "allowed_groups"] },
   { id: "bilgi", label: k("Bilgi tabanı"), fields: ["collection_ids"] },
   {
     id: "yetenek",

@@ -22,6 +22,7 @@ import {
   resetAssistantAvatar,
   restoreVersion,
   saveEmbed,
+  setAssistantAccess,
   setAssistantAvatar,
   skillsQueryOptions,
   updateAssistant,
@@ -49,6 +50,7 @@ export const useCreateAssistant = () => useInvalidatingMutation(createAssistant)
 export const useUpdateAssistant = () => useInvalidatingMutation(updateAssistant)
 export const useDeleteAssistant = () => useInvalidatingMutation(deleteAssistant)
 export const useSetAssistantAvatar = () => useInvalidatingMutation(setAssistantAvatar)
+export const useSetAssistantAccess = () => useInvalidatingMutation(setAssistantAccess)
 export const useUploadAssistantAvatar = () => useInvalidatingMutation(uploadAssistantAvatar)
 export const useResetAssistantAvatar = () => useInvalidatingMutation(resetAssistantAvatar)
 

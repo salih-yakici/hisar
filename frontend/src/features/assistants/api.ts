@@ -73,6 +73,10 @@ export const updateAssistant = ({ id, body }: { id: string; body: AssistantUpdat
 
 export const deleteAssistant = (id: string) => api.delete<void>(`/assistants/${encodeURIComponent(id)}`)
 
+/** Kimler kullanabilir (AY): boş = kurumdaki herkes; yayın gerektirmez, hemen geçerli. */
+export const setAssistantAccess = ({ id, groups }: { id: string; groups: string[] }) =>
+  api.put<Assistant>(`/assistants/${encodeURIComponent(id)}/access`, { allowed_groups: groups })
+
 /** Avatar (ADR-039): hazır YZ avatarı, kendi görseli (sunucu 256×256 WebP'ye çevirir) ya da varsayılan. */
 export const setAssistantAvatar = ({ id, preset }: { id: string; preset: string }) =>
   api.put<Assistant>(`/assistants/${encodeURIComponent(id)}/avatar`, { preset })

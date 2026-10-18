@@ -1,49 +1,11 @@
 /** H12 kabul ölçütü (ADR-052): dört göz — ikinci yönetici davet edilir (gerçek Keycloak + Mailpit), bayrak açılır,
  * yayın "Onaya gönder" olur, isteyen onaylayamaz, ikinci yönetici Onay istekleri'nden onaylar → asistan yayında.
  * Sonda bayrak kapatılır (o da onayla). */
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test } from "@playwright/test"
 
-import { expectNoHorizontalScroll, snap, waitForMailLink } from "./support.ts"
+import { expectNoHorizontalScroll, signInInvited, snap, waitForMailLink } from "./support.ts"
 
 const CSRF = { "X-Hisar-CSRF": "1" }
-
-async function signInInvited(page: Page, email: string, password: string, link: string) {
-  // Kurulum e-postası (e-posta doğrulama + parola), ardından giriş: Keycloak hangi sayfayı gösterirse o doldurulur
-  // (parola belirleme, ad / soyad, önce e-posta sonra parola). Portal açılınca biter.
-  await page.goto(link)
-  const submit = () => page.locator("input[type=submit], button[type=submit]").first().click()
-  const onApp = page.getByRole("button", { name: "Hesap" })
-  let loggedInFlow = false
-  for (let step = 0; step < 12; step++) {
-    await page.waitForLoadState("domcontentloaded")
-    if (await onApp.isVisible()) return
-    const proceed = page.getByRole("link", { name: /devam|proceed|tıkla/i })
-    if (await page.locator("#password-new").isVisible()) {
-      await page.locator("#password-new").fill(password)
-      await page.locator("#password-confirm").fill(password)
-      await submit()
-    } else if (await page.locator("#firstName").isVisible()) {
-      await page.locator("#firstName").fill("İkinci")
-      await page.locator("#lastName").fill("Yönetici")
-      await submit()
-    } else if (await page.locator("#password").isVisible()) {
-      await page.locator("#password").fill(password)
-      await submit()
-    } else if (await page.locator("#username").isVisible()) {
-      await page.locator("#username").fill(email)
-      await submit()
-    } else if (await proceed.count()) {
-      await proceed.first().click()
-    } else if (!loggedInFlow) {
-      loggedInFlow = true
-      await page.goto("/hos-geldin")
-      await page.getByRole("link", { name: "Giriş yap" }).first().click()
-    } else {
-      await page.waitForTimeout(1_000)
-    }
-  }
-  await expect(onApp).toBeVisible({ timeout: 30_000 })
-}
 
 test("dört göz: bayrak → onaya gönder → kendi onaylayamaz → ikinci yönetici onaylar", async ({
   page,
