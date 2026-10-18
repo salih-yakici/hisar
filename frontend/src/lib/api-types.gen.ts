@@ -176,6 +176,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistants/{assistant_id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Access
+         * @description Kimler kullanabilir (AY, owner/admin): yayın gerektirmez, hemen bütün kanallarda geçerli.
+         */
+        put: operations["set_access_assistants__assistant_id__access_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/assistants/{assistant_id}/avatar": {
         parameters: {
             query?: never;
@@ -2764,6 +2784,14 @@ export interface components {
             /** Text */
             text: string;
         };
+        /**
+         * AssistantAccessIn
+         * @description Kimler kullanabilir (AY): boş liste = kurumdaki herkes. Koleksiyon grup kuralıyla aynı biçim.
+         */
+        AssistantAccessIn: {
+            /** Allowed Groups */
+            allowed_groups?: string[];
+        };
         /** AssistantChatIn */
         AssistantChatIn: {
             action?: components["schemas"]["ChatActionIn"] | null;
@@ -2938,6 +2966,11 @@ export interface components {
         };
         /** AssistantOut */
         AssistantOut: {
+            /**
+             * Allowed Groups
+             * @default []
+             */
+            allowed_groups: string[];
             /** Avatar */
             avatar?: string | null;
             /** Collection Ids */
@@ -6218,6 +6251,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_access_assistants__assistant_id__access_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantAccessIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantOut"];
+                };
             };
             /** @description Validation Error */
             422: {

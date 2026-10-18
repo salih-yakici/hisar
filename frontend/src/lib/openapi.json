@@ -844,6 +844,21 @@
         "title": "ApiTryOut",
         "type": "object"
       },
+      "AssistantAccessIn": {
+        "description": "Kimler kullanabilir (AY): boş liste = kurumdaki herkes. Koleksiyon grup kuralıyla aynı biçim.",
+        "properties": {
+          "allowed_groups": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Allowed Groups",
+            "type": "array"
+          }
+        },
+        "title": "AssistantAccessIn",
+        "type": "object"
+      },
       "AssistantChatIn": {
         "properties": {
           "action": {
@@ -1336,6 +1351,14 @@
       },
       "AssistantOut": {
         "properties": {
+          "allowed_groups": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Groups",
+            "type": "array"
+          },
           "avatar": {
             "anyOf": [
               {
@@ -9698,6 +9721,57 @@
           }
         },
         "summary": "Update"
+      }
+    },
+    "/assistants/{assistant_id}/access": {
+      "put": {
+        "description": "Kimler kullanabilir (AY, owner/admin): yayın gerektirmez, hemen bütün kanallarda geçerli.",
+        "operationId": "set_access_assistants__assistant_id__access_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantAccessIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Access"
       }
     },
     "/assistants/{assistant_id}/avatar": {
