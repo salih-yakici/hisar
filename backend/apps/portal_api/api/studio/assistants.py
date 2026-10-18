@@ -9,6 +9,7 @@ from apps.portal_api.api.conversations.schemas import ChatOut
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.schemas import AssistantInsightsOut
 from apps.portal_api.api.studio.schemas import (
+    AssistantAccessIn,
     AssistantChatIn,
     AssistantCreateIn,
     AssistantOut,
@@ -94,7 +95,7 @@ def _assistant_out(a: Assistant, catalog: dict[str, Template]) -> AssistantOut:
                         created_at=a.created_at, updated_at=a.updated_at, avatar=a.avatar,
                         published_version=a.published_version, published_at=a.published_at,
                         has_unpublished_changes=a.has_unpublished_changes, draft_changed_at=a.draft_changed_at,
-                        test_version=a.test_version)
+                        test_version=a.test_version, allowed_groups=list(a.allowed_groups))
 
 
 @router.get("/catalog/assistants", response_model=list[TemplateOut])
@@ -149,6 +150,13 @@ async def update(assistant_id: UUID, body: AssistantUpdateIn, principal: Princip
     updated = await svc.update(principal, assistant_id, body.name, body.description,
                                _definition_in(body.definition), body.collection_ids)
     return _assistant_out(updated, svc.templates)
+
+
+@router.put("/assistants/{assistant_id}/access", response_model=AssistantOut)
+async def set_access(assistant_id: UUID, body: AssistantAccessIn, principal: Principal = Depends(current_principal),
+                     svc: AssistantDefinitions = Depends(get_assistants_service)):
+    """Kimler kullanabilir (AY, owner/admin): yayın gerektirmez, hemen bütün kanallarda geçerli."""
+    return _assistant_out(await svc.set_access(principal, assistant_id, body.allowed_groups), svc.templates)
 
 
 @router.delete("/assistants/{assistant_id}", status_code=204)

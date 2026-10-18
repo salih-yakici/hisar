@@ -176,6 +176,7 @@ class AssistantOut(BaseModel):
     has_unpublished_changes: bool = False
     draft_changed_at: datetime | None = None
     test_version: int | None = None          # test ortamının sürümü (ADR-047); `assistant:<ad>@test`
+    allowed_groups: list[str] = []           # AY: boş = kurumdaki herkes; dolu = yalnızca bu gruplar (+ yöneticiler)
 
 
 class PublishIn(BaseModel):
@@ -251,6 +252,11 @@ class PublishRulesIn(BaseModel):
 class PublishRulesOut(PublishRulesIn):
     changed_by: str | None
     changed_at: datetime | None
+
+
+class AssistantAccessIn(BaseModel):
+    """Kimler kullanabilir (AY): boş liste = kurumdaki herkes. Koleksiyon grup kuralıyla aynı biçim."""
+    allowed_groups: list[str] = Field(default_factory=list, max_length=20)
 
 
 class AvatarPresetIn(BaseModel):

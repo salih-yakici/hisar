@@ -9,7 +9,16 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
-from modules.studio.contract import Assistant, AssistantDeleted, Definition, Skill, Template, clean_collection_ids
+from modules.platform.contract import normalize_groups
+from modules.studio.contract import (
+    Assistant,
+    AssistantDeleted,
+    Definition,
+    Skill,
+    Template,
+    can_use,
+    clean_collection_ids,
+)
 from modules.studio.domain.assistant import clean_description, clean_name, found, slug_base, unique_slug
 from modules.studio.ports import StudioScope
 from modules.studio.services.checks import approved_mcp, check_auto_tools, check_delegates, require_collections
@@ -35,10 +44,24 @@ class AssistantDefinitionsService:
             found_ = await uow.assistants.list()
         if actor.role in (Role.OWNER, Role.ADMIN):
             return found_
-        return [a for a in found_ if a.published_version is not None]    # üye yalnızca yayındakini görür (ADR-043)
+        # Üye yalnızca yayındakini (ADR-043) ve erişebildiğini (AY) görür
+        return [a for a in found_ if a.published_version is not None and can_use(False, actor.groups, a.allowed_groups)]
 
     async def get(self, actor: Principal, assistant_id: UUID) -> Assistant:
         async with self._scope(actor.tenant_id) as uow:
+            assistant = found(await uow.assistants.get(assistant_id))
+        # Erişemediği asistan üyeye yok gibi görünür (AY; koleksiyon kuralı, varlığı sızmaz)
+        return found(assistant if can_use(_manager(actor), actor.groups, assistant.allowed_groups) else None)
+
+    async def set_access(self, actor: Principal, assistant_id: UUID, groups: list[str]) -> Assistant:
+        """Kimler kullanabilir (AY): boş = herkes. Yayın gerektirmez, hemen geçerli; denetime yazılır."""
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        cleaned = normalize_groups(groups)
+        async with self._scope(actor.tenant_id) as uow:
+            before = found(await uow.assistants.get(assistant_id)).allowed_groups
+            await uow.assistants.set_access(assistant_id, cleaned)
+            await uow.audit.append("assistant.access_changed", resource=str(assistant_id), actor_type="user",
+                                   detail={"by": actor.subject, "before": list(before), "after": list(cleaned)})
             return found(await uow.assistants.get(assistant_id))
 
     async def create(self, actor: Principal, template_slug: str | None, name: str, collection_ids: list[UUID],
@@ -112,3 +135,7 @@ class AssistantDefinitionsService:
                                     frozenset(await available_skills(uow, self._skills)), await approved_mcp(uow),
                                     limits[Limit.MCP_PER_ASSISTANT], self._roles(actor.tenant_id),
                                     max_prompt=limits[Limit.ASSISTANT_PROMPT_MAX_CHARS])
+
+
+def _manager(actor: Principal) -> bool:
+    return actor.role in (Role.OWNER, Role.ADMIN)

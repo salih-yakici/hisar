@@ -41,6 +41,10 @@ class AssistantDefinitions(Protocol):
 
     async def get(self, actor: Principal, assistant_id: UUID) -> Assistant: ...
 
+    async def set_access(self, actor: Principal, assistant_id: UUID, groups: list[str]) -> Assistant:
+        """Kimler kullanabilir (AY): boş = herkes; owner/admin; yayın gerektirmez."""
+        ...
+
     async def create(self, actor: Principal, template_slug: str | None, name: str, collection_ids: list[UUID],
                      description: str | None, user_id: UUID | None, definition: Definition | None = None
                      ) -> Assistant: ...

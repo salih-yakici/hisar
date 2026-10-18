@@ -12,7 +12,7 @@ from modules.studio.contract import Assistant, AssistantVersion, Definition
 
 _SELECT = """
     SELECT a.id, a.slug, a.name, a.description, a.template_slug, a.template_version, a.definition,
-           a.created_at, a.updated_at, a.published_version, a.draft_changed_at, a.test_version,
+           a.created_at, a.updated_at, a.published_version, a.draft_changed_at, a.test_version, a.allowed_groups,
            pv.fingerprint AS published_fingerprint, pv.published_at,
            CASE WHEN a.avatar = 'upload' THEN 'upload:' || left(av.sha256, 12) ELSE a.avatar END AS avatar,
            coalesce(array_agg(ac.collection_id ORDER BY ac.collection_id)
@@ -32,7 +32,7 @@ def _assistant(r) -> Assistant:
     return Assistant(r.id, r.slug, r.name, r.description, r.template_slug, r.template_version,
                      Definition.from_dict(definition), tuple(r.collection_ids), r.created_at, r.updated_at,
                      r.avatar, r.published_version, r.published_fingerprint, r.published_at, r.draft_changed_at,
-                     r.test_version)
+                     r.test_version, tuple(r.allowed_groups or ()))
 
 
 class PgAssistantRepository:
@@ -108,6 +108,11 @@ class PgAssistantRepository:
     async def delete(self, assistant_id: UUID) -> None:
         await self._s.execute(text("DELETE FROM assistants WHERE tenant_id = :t AND id = :id"),
                               {"t": self._t, "id": assistant_id})
+
+    async def set_access(self, assistant_id: UUID, groups: tuple[str, ...]) -> None:
+        await self._s.execute(text(
+            "UPDATE assistants SET allowed_groups = :g, updated_at = now() WHERE tenant_id = :t AND id = :id"),
+            {"t": self._t, "id": assistant_id, "g": list(groups)})
 
     async def set_avatar(self, assistant_id: UUID, avatar: str | None) -> None:
         """`preset:…` | `upload` | None (varsayılan). Hazır avatara ya da varsayılana dönünce görsel silinir."""

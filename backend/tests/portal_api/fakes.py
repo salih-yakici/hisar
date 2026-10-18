@@ -521,6 +521,10 @@ class _FakeAssistants:
         self._w.assistants.pop(assistant_id, None)
         getattr(self._w, "avatars", {}).pop(assistant_id, None)
 
+    async def set_access(self, assistant_id, groups):
+        t, a = self._w.assistants[assistant_id]
+        self._w.assistants[assistant_id] = (t, replace(a, allowed_groups=tuple(groups)))
+
     async def set_avatar(self, assistant_id, avatar):
         images = self._w.__dict__.setdefault("avatars", {})
         if avatar != "upload":

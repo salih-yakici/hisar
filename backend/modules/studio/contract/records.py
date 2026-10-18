@@ -36,6 +36,9 @@ class Assistant:
     published_at: datetime | None = None
     draft_changed_at: datetime | None = None
     test_version: int | None = None     # test ortamının sürümü (ADR-047); published_version = üretim
+    # Erişim (AY, göç 0060): boş = kurumdaki herkes; dolu = yalnızca grubu kesişen üye. Tanımın parçası DEĞİL:
+    # yayın gerektirmez, taslağa ve yayına birlikte uygulanır
+    allowed_groups: tuple[str, ...] = ()
 
     @property
     def draft_fingerprint(self) -> str:
@@ -44,6 +47,12 @@ class Assistant:
     @property
     def has_unpublished_changes(self) -> bool:
         return self.published_fingerprint != self.draft_fingerprint
+
+
+def can_use(manager: bool, groups: tuple[str, ...] | list[str], allowed_groups: tuple[str, ...]) -> bool:
+    """Asistanı kim kullanabilir (AY; koleksiyon kuralıyla aynı): yönetici hepsini; üye grupsuz ya da grubu
+    kesişeni. Bütün kanallar bu kuralı kullanır (portal, gömme, alt asistan; API anahtarında kısıtlı asistan kapalı)."""
+    return manager or not allowed_groups or bool(set(allowed_groups) & set(groups))
 
 
 def is_verified(assistant: Assistant, catalog: dict[str, Template]) -> bool:

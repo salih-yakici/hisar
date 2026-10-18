@@ -65,6 +65,7 @@ from modules.studio.contract.records import (  # noqa: F401
     PublishRules,
     RuleResult,
     SkillUpdate,
+    can_use,
     clean_collection_ids,
     is_verified,
 )
