@@ -7,7 +7,7 @@ from hisar_core.errors import AppError
 from hisar_core.limits import Limit, LimitsService
 
 DEFAULTS = {Limit.REQUEST_OUTPUT_TOKENS: 8000, Limit.ACTIVE_TENANTS: 3, Limit.AGENT_MAX_TURNS: 8,
-            Limit.MARKETPLACE_ENABLED: 0}
+            Limit.MARKETPLACE_ENABLED: 0, Limit.TASK_FAILURES_TO_PAUSE: 3}
 T = uuid.uuid4()
 
 
@@ -119,3 +119,14 @@ async def test_flag_opens_from_zero_but_accepts_only_zero_or_one():
     assert exc.value.code == "limit_invalid_value" and store.saved == []
     assert await svc.change(T, Limit.MARKETPLACE_ENABLED, 1, "salih", "deneme kurumu") == 0
     assert await svc.get(T, Limit.MARKETPLACE_ENABLED) == 1
+
+
+async def test_bounded_limit_stays_in_platform_range():
+    """Görev hata sınırı (TL, 2026-10-19): kurum 1–5 arasında değiştirir; 0 (hiç durma) ve 6+ (sürekli deneme) yok."""
+    svc, _ = _svc()
+    assert await svc.change(T, Limit.TASK_FAILURES_TO_PAUSE, 5, "op", "gürültülü sistem") == 3
+    assert await svc.get(T, Limit.TASK_FAILURES_TO_PAUSE) == 5
+    for bad in (0, 6):
+        with pytest.raises(AppError) as exc:
+            await svc.change(T, Limit.TASK_FAILURES_TO_PAUSE, bad, "op", "deneme")
+        assert exc.value.code == "limit_invalid_value"

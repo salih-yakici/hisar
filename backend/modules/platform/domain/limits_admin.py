@@ -11,6 +11,7 @@ from datetime import datetime
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
+from hisar_core.limits.catalog import BOUNDS
 from hisar_core.limits.service import MAX_INCREASE_FACTOR
 
 # Modele giden bağlamla ilgili kısıtlar: modelin bağlamından büyük değer anlamsız
@@ -29,6 +30,8 @@ GROUPS: dict[str, tuple[Limit, ...]] = {
                 Limit.TOOLS_SELECTED_PER_RUN, Limit.GUARDRAIL_RULES_PER_TENANT,
                 Limit.EVAL_CASES_PER_ASSISTANT),
     "account": (Limit.USERS_PER_TENANT, Limit.INVITES_PER_DAY, Limit.KEYS_PER_TENANT, Limit.KEY_CREATE_PER_DAY),
+    "tasks": (Limit.TASKS_PER_TENANT, Limit.TASKS_PER_USER, Limit.TASK_RUNS_PER_DAY, Limit.TASK_TRIGGERS_PER_HOUR,
+              Limit.TASK_APPROVAL_TTL_S, Limit.TASK_FAILURES_TO_PAUSE),
 }
 HISTORY = 20
 
@@ -60,6 +63,8 @@ def group_of(limit: Limit) -> str | None:
 
 def max_allowed(limit: Limit, effective: int, model_context: int) -> int:
     cap = effective * MAX_INCREASE_FACTOR if effective else 0
+    if limit in BOUNDS:
+        cap = min(cap, BOUNDS[limit][1])
     return min(cap, model_context) if limit in TOKEN_LIMITS else cap
 
 

@@ -3045,7 +3045,7 @@ rapor). TL kararı (2026-10-18): tam otonomi tek bir sisteme özel değil, çeki
 - **Kademe 0:** `task` kanalında yazma kararı yok (`deny`): yazma araçları modele hiç verilmez; kurum kuralları `task`
   kanalında da geçerli. Kod çalıştırma görevde kapalı.
 - **Bütçe ve durdurma:** `tasks_per_tenant` (20; 0 = kurumda kapalı), `task_runs_per_day` (200); koşu başına mevcut ajan
-  sınırları. Durdurma: görev, kurum ("Tümünü durdur"), platform (`tasks_per_tenant=0`). Üst üste 3 başarısız koşu,
+  sınırları. Durdurma: görev, kurum ("Tümünü durdur"), platform (`tasks_per_tenant=0`). Üst üste `task_failures_to_pause` (3; kurum 1–5) başarısız koşu,
   sahibin çıkması, asistanın silinmesi / yayından kalkması ya da erişimin kalkması görevi durdurur ve sahibine bildirir.
 - **Sonuç:** görev geçmişi (koşunun cevabı ve adım sayısı; ayrıntı Analitik › Koşular), sahibine e-posta (hiç / hata /
   her koşu; içeriksiz, göreve bağlantı — runs-worker kuyruğa koyar, platform `notify` gönderir).

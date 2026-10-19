@@ -209,5 +209,12 @@
   "{{up}} beğeni, {{down}} beğenmeme": "{{up}} helpful, {{down}} not helpful",
   "Asistan başına bağlı sistem": "Connected systems per agent",
   "Çalıştırmada modele verilen araç": "Tools given to the model per run",
-  "Asistan talimatı (karakter)": "Assistant instructions (characters)"
+  "Asistan talimatı (karakter)": "Assistant instructions (characters)",
+  "Otonom görevler": "Autonomous tasks",
+  "Görev (0 = kurumda kapalı)": "Tasks (0 = off for the organization)",
+  "Kullanıcı başına görev": "Tasks per user",
+  "Günde görev koşusu": "Task runs per day",
+  "Görev başına saatte olay": "Events per task per hour",
+  "Görev onayının ömrü": "Task approval lifetime",
+  "Kaç hatada görev dursun (1–5)": "Failures before a task stops (1–5)"
 }

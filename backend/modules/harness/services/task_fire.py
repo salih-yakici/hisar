@@ -15,7 +15,7 @@ from hisar_core import metrics
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
-from modules.harness.domain.tasks import FAILURES_TO_PAUSE, AgentTask
+from modules.harness.domain.tasks import AgentTask
 from modules.harness.ports import TaskRunStarter, TaskScheduler, TaskScope
 from modules.platform.contract import Notice, notify_job
 from modules.studio.contract import can_use
@@ -57,9 +57,10 @@ class TaskFire:
             if await uow.tasks.runs_today() >= limits[Limit.TASK_RUNS_PER_DAY]:
                 log.warning("task.daily_limit")
                 return "skipped"                    # yarın yeniden; görev durmaz
-            recent = await uow.tasks.recent_statuses(task_id, FAILURES_TO_PAUSE)
-            if len(recent) == FAILURES_TO_PAUSE and all(s == "error" for s in recent):
-                return await self._pause(uow, task, f"Üst üste {FAILURES_TO_PAUSE} koşu başarısız oldu",
+            failures = limits[Limit.TASK_FAILURES_TO_PAUSE]     # kurum değeri; platform aralığı 1–5
+            recent = await uow.tasks.recent_statuses(task_id, failures)
+            if len(recent) == failures and all(s == "error" for s in recent):
+                return await self._pause(uow, task, f"Üst üste {failures} koşu başarısız oldu",
                                          "failures")
             owner = await uow.users.get_by_subject(task.owner_subject)
             if owner is None:

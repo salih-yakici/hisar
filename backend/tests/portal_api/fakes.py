@@ -436,6 +436,7 @@ class _FakeUoW:
                 Limit.TASKS_PER_TENANT: getattr(self._w, "tasks_per_tenant", 20), Limit.TASK_RUNS_PER_DAY: 200,
                 Limit.TASKS_PER_USER: getattr(self._w, "tasks_per_user", 5), Limit.TASK_APPROVAL_TTL_S: 86400,
                 Limit.TASK_TRIGGERS_PER_HOUR: getattr(self._w, "task_triggers_per_hour", 60),
+                Limit.TASK_FAILURES_TO_PAUSE: getattr(self._w, "task_failures_to_pause", 3),
                 Limit.CONVERSATION_MESSAGES_MAX: self._w.conversation_messages_max,
                 Limit.CONVERSATION_RETENTION_DAYS: 90,
                 Limit.CHAT_ATTACHMENT_MAX_BYTES: 1 << 20, Limit.CHAT_ATTACHMENTS_PER_MESSAGE: 3,

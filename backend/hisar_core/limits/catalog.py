@@ -90,6 +90,7 @@ class Limit(StrEnum):
     TASK_APPROVAL_TTL_S = "task_approval_ttl_s"   # OT O2: görevin onay bekleyen işleminin ömrü (sahibi sonra bakar)
     TASKS_PER_USER = "tasks_per_user"               # OT O2: üyenin kendi görevleri
     TASK_TRIGGERS_PER_HOUR = "task_triggers_per_hour"   # OT O2: görev başına gelen olay
+    TASK_FAILURES_TO_PAUSE = "task_failures_to_pause"   # OT: üst üste bu kadar başarısız koşuda görev durur
     UPLOAD_PER_HOUR = "upload_per_hour"
     SEARCH_PER_MINUTE = "search_per_minute"
     AGENT_CALLS_PER_MINUTE = "agent_calls_per_minute"
@@ -130,6 +131,9 @@ _GLOBAL = {
 
 # Açma / kapama bayrakları: yalnızca 0 ya da 1; iki kat kuralı uygulanmaz (0'ın iki katı 0, docs/11)
 FLAGS = frozenset({Limit.AGENT_FALLBACK_ENABLED, Limit.MARKETPLACE_ENABLED})
+# Platformun izin verdiği aralık (alt, üst): kurum değeri ve varsayılan bunun dışına çıkamaz. Ör. görev hata sınırı:
+# 0 "hiç durma" olurdu, 5'ten büyüğü hatalı görevin sürekli denemesi (TL, 2026-10-19).
+BOUNDS: dict[Limit, tuple[int, int]] = {Limit.TASK_FAILURES_TO_PAUSE: (1, 5)}
 
 KNOWN_KEYS = frozenset(limit.value for limit in Limit)
 

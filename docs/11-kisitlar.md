@@ -122,6 +122,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `tasks_per_user` | tenant | 5 | portal-api `POST /tasks`: üyenin kendi görevleri (yöneticide yok; kurum sınırı yine geçerli) | **OT O2 — uygulanıyor** |
 | `task_triggers_per_hour` | tenant | 60 | görev olay tetiği (`/v1/tasks/…/trigger`), görev başına saatlik; dolunca 429 | **OT O2 — uygulanıyor** |
 | `task_approval_ttl_s` | tenant | 86400 | `task` kanalında onay bekleyen yazma işleminin ömrü (agent-service); dolunca işlem düşer | **OT O2 — uygulanıyor** |
+| `task_failures_to_pause` | tenant | 3 | görev tetiği (portal-api): üst üste bu kadar başarısız koşuda görev durur, sahibine bildirim; **platform aralığı 1–5** (`BOUNDS`: 0 "hiç durma", 5'ten büyüğü sürekli deneme olurdu; kurum değeri ve varsayılan dışına çıkamaz) | **OT — uygulanıyor** (TL, 2026-10-19) |
 | `eval_runs_per_day` | tenant | 10 | portal-api `POST /assistants/{id}/eval/runs`, son 24 saat (`eval_run_limit_reached`); token kiracının bütçesinden | **ADR-024 — uygulanıyor** |
 | `login_per_minute_per_ip` | global | 10 | portal-api ve ops-api `/auth/login` ile `/auth/callback` (ayrı kovalar); IPv6 /64 başına | 1.1 |
 | `signup_per_hour_per_ip` | global | 5 | portal-api `POST /signup` (ADR-014) | 1.1 |

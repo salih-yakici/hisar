@@ -2,7 +2,7 @@ from collections.abc import Mapping
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from hisar_core.limits.catalog import FLAGS, Limit, Scope, scope_of
+from hisar_core.limits.catalog import BOUNDS, FLAGS, Limit, Scope, scope_of
 from hisar_core.limits.ports import LimitStore
 
 MAX_INCREASE_FACTOR = 2  # docs/11: tek seferde iki katından fazla artırılmaz
@@ -38,6 +38,9 @@ class LimitsService:
             raise AppError("limit_invalid_value", 400, "Değer negatif olamaz")
         if limit in FLAGS and value not in (0, 1):
             raise AppError("limit_invalid_value", 400, f"{limit} bayraktır: 0 ya da 1")
+        if limit in BOUNDS and not BOUNDS[limit][0] <= value <= BOUNDS[limit][1]:
+            low, high = BOUNDS[limit]
+            raise AppError("limit_invalid_value", 400, f"{limit}: {low}–{high} arası olmalı (platform sınırı)")
         if not reason.strip():
             raise AppError("limit_reason_required", 400, "Gerekçe (metrik kanıtı) zorunlu")
 

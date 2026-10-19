@@ -47,3 +47,8 @@ def test_key_in_wrong_section_rejected(tmp_path):
     path.write_text(text + "\nactive_tenants = 3\n")   # [tenant] bölümünün sonuna düşer
     with pytest.raises(LimitsConfigError, match=r"active_tenants \[global\]"):
         load_defaults(path)
+
+
+def test_bounded_default_outside_range_fails(tmp_path):
+    with pytest.raises(LimitsConfigError, match="task_failures_to_pause 1–5"):
+        load_defaults(_write(tmp_path, {"task_failures_to_pause": "9"}))

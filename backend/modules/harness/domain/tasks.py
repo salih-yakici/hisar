@@ -16,7 +16,6 @@ TIMEZONE = "Europe/Istanbul"
 NOTIFY = ("none", "failure", "always")
 LEVELS = (0, 1, 2)
 NAME_MIN, NAME_MAX, INSTRUCTIONS_MAX = 2, 80, 4000
-FAILURES_TO_PAUSE = 3          # üst üste başarısız koşu: görev durur, sahibine bildirim
 
 
 @dataclass(frozen=True)

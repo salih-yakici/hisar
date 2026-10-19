@@ -16,12 +16,15 @@ _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 # Tarayıcıdan değil Keycloak'tan gelir; imzalı logout_token ile doğrulanır
 # Çerezsiz uçlar (ADR-020): kimlik Authorization başlığında (API anahtarı / gömme belirteci), çerez okunmaz
 _CSRF_EXEMPT = {"/auth/backchannel-logout", "/v1/embed/sessions", "/embed/v1/chat", "/embed/v1/chat/stream"}
+# Önekle çerezsiz uçlar: görev olay tetiği (OT O2) — kimlik imza ya da gizli adres; önek "/" ile biter (segmentsiz
+# önek atlatması yok)
+_CSRF_EXEMPT_PREFIXES = ("/v1/tasks/",)
 
 
 async def require_csrf(request: Request) -> None:
     """Çapraz kaynak bu başlığı ön kontrolsüz gönderemez; SameSite=Lax ile birlikte yeterli."""
-    if request.url.path in _CSRF_EXEMPT or request.url.path.startswith("/v1/tasks/"):
-        return                                  # görev olay tetiği (OT O2): çerezsiz, imza / gizli adres
+    if request.url.path in _CSRF_EXEMPT or request.url.path.startswith(_CSRF_EXEMPT_PREFIXES):
+        return
     if request.method not in _SAFE_METHODS and request.headers.get(CSRF_HEADER) != "1":
         raise AppError("csrf_required", 403, "İstek doğrulama başlığı eksik")
 

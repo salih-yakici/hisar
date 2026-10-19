@@ -150,6 +150,18 @@ async def test_fire_pauses_and_notifies_when_owner_gone_or_failing(client, idp, 
     assert await fire.fire(t.id, tid) == "paused"
 
 
+
+async def test_failure_threshold_is_the_tenants_limit(client, idp, world, scheduler):
+    """Hata sınırı kurumun kısıtı (varsayılan 3, platform aralığı 1–5): 2'ye indirilmiş kurumda iki hatada durur."""
+    t, _, task = await _task(client, world, idp, scheduler)
+    tid = uuid.UUID(task["id"])
+    world.task_failures_to_pause = 2
+    world.__dict__.setdefault("task_runs", []).extend(
+        {"tenant": t.id, "task": tid, "status": "error", "id": uuid.uuid4(), "at": None} for _ in range(2))
+    assert await TaskFire(world, scheduler, _Keys(), _Runs()).fire(t.id, tid) == "paused"
+    assert "2 koşu" in (await client.get(f"/tasks/{tid}")).json()["paused_reason"]
+
+
 async def test_fire_respects_owner_access_and_missing_task(client, idp, world, scheduler):
     t, assistant, task = await _task(client, world, idp, scheduler)
     tid = uuid.UUID(task["id"])

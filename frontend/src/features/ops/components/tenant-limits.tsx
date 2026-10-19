@@ -29,6 +29,7 @@ const GROUPS: Record<string, string> = {
   rate: k("Hız"),
   content: k("Doküman, asistan, araç"),
   account: k("Hesap"),
+  tasks: k("Otonom görevler"),
 }
 
 /** Kısıtın okunur adı ve birimi (anahtar backend'den; açıklama çeviri anahtarı). */
@@ -64,6 +65,12 @@ const LABELS: Record<string, [string, "tokens" | "bytes" | "days" | "seconds" | 
   invites_per_day: [k("Günde davet"), "count"],
   keys_per_tenant: [k("API anahtarı"), "count"],
   key_create_per_day: [k("Günde anahtar oluşturma"), "count"],
+  tasks_per_tenant: [k("Görev (0 = kurumda kapalı)"), "count"],
+  tasks_per_user: [k("Kullanıcı başına görev"), "count"],
+  task_runs_per_day: [k("Günde görev koşusu"), "count"],
+  task_triggers_per_hour: [k("Görev başına saatte olay"), "count"],
+  task_approval_ttl_s: [k("Görev onayının ömrü"), "seconds"],
+  task_failures_to_pause: [k("Kaç hatada görev dursun (1–5)"), "count"],
 }
 
 function show(key: string, value: number): string {

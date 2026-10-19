@@ -3,7 +3,7 @@ import tomllib
 from collections.abc import Mapping
 from pathlib import Path
 
-from hisar_core.limits.catalog import FLAGS, Limit, Scope, scope_of
+from hisar_core.limits.catalog import BOUNDS, FLAGS, Limit, Scope, scope_of
 
 
 class LimitsConfigError(RuntimeError):
@@ -33,6 +33,8 @@ def load_defaults(path: Path) -> Mapping[Limit, int]:
                 problems.append(f"{name} negatif olmayan tam sayı olmalı")
             elif limit in FLAGS and value not in (0, 1):
                 problems.append(f"{name} bayraktır: 0 ya da 1")
+            elif limit in BOUNDS and not BOUNDS[limit][0] <= value <= BOUNDS[limit][1]:
+                problems.append(f"{name} {BOUNDS[limit][0]}–{BOUNDS[limit][1]} arası olmalı")
             else:
                 values[limit] = value
 
