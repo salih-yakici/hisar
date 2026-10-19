@@ -44,7 +44,16 @@ function withoutKey<T extends { key: string }>(row: T): Omit<T, "key"> {
  * Altın set düzenleyicisi (ADR-024): satır satır ya da Excel/CSV'den. İçe aktarılan satırlar listeye eklenir,
  * "Kaydet"e kadar sunucuya yazılmaz; doğrulama hatası satır numarasıyla gelir.
  */
-export function CaseEditor({ assistantId, cases }: { assistantId: string; cases: EvalCase[] }) {
+export function CaseEditor({
+  assistantId,
+  cases,
+  recordQuestion,
+}: {
+  assistantId: string
+  cases: EvalCase[]
+  /** Sohbet adayından "Senaryo olarak kaydet" (DG): kayıt alanına gelir */
+  recordQuestion?: string
+}) {
   const { t } = useTranslation()
   const [rows, setRows] = useState<Row[]>(() => cases.map(toRow))
   const [dirty, setDirty] = useState(false)
@@ -135,7 +144,9 @@ export function CaseEditor({ assistantId, cases }: { assistantId: string; cases:
       </div>
 
       <RecordPanel
+        key={recordQuestion ?? ""}
         assistantId={assistantId}
+        initialQuestion={recordQuestion}
         onAdd={(c) => {
           setRows((cur) => [...cur, toRow(c, cur.length)])
           setDirty(true)

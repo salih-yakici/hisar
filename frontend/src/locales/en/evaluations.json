@@ -167,5 +167,6 @@
   "{{n}} tekrar": "{{n}} repeats",
   "deneme {{n}}": "attempt {{n}}",
   "kararsız {{passed}}/{{total}}": "unstable {{passed}}/{{total}}",
-  "Ajan katmanının yakaladığı sorunlar: {{list}}": "Issues caught by the agent layer: {{list}}"
+  "Ajan katmanının yakaladığı sorunlar: {{list}}": "Issues caught by the agent layer: {{list}}",
+  "Senaryo olarak kaydet": "Record as a scenario"
 }

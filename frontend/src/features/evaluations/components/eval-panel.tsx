@@ -1,29 +1,22 @@
 import { useState } from "react"
-import { PlayIcon, SquareIcon } from "lucide-react"
+import { PlayIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
-import { Progress } from "@/components/ui/progress"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { errorMessage, messageForCode } from "@/lib/errors"
+import { messageForCode } from "@/lib/errors"
 import { formatDateTime, numberFormat } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { isActive } from "../api"
-import {
-  useCancelEvalRun,
-  useEvalCandidates,
-  useEvalCases,
-  useEvalRun,
-  useEvalRuns,
-  useStartEvalRun,
-} from "../hooks/use-evaluations"
+import { useEvalCandidates, useEvalCases, useEvalRun, useEvalRuns, useStartEvalRun } from "../hooks/use-evaluations"
 import { changes, previousDone, score } from "../report"
 import type { EvalDraft, EvalRun, EvalTarget } from "../types"
 import { CandidateList } from "./candidate-list"
 import { CaseEditor } from "./case-editor"
+import { RunBar } from "./run-bar"
 import { RunResults } from "./run-results"
 
 const STATUS: Record<string, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
@@ -62,6 +55,7 @@ export function EvalPanel({
   const start = useStartEvalRun(assistantId)
   const [target, setTarget] = useState<EvalTarget>("draft")
   const [repeats, setRepeats] = useState(1)
+  const [recordQuestion, setRecordQuestion] = useState<string | undefined>()
 
   async function startRun() {
     try {
@@ -122,7 +116,12 @@ export function EvalPanel({
           {current && <RunReport assistantId={assistantId} run={current} runs={runs.data} />}
         </TabsContent>
         <TabsContent value="set">
-          <CaseEditor key={cases.dataUpdatedAt} assistantId={assistantId} cases={cases.data} />
+          <CaseEditor
+            key={cases.dataUpdatedAt}
+            assistantId={assistantId}
+            cases={cases.data}
+            recordQuestion={recordQuestion}
+          />
         </TabsContent>
         <TabsContent value="adaylar" className="flex flex-col gap-3">
           {accepted > 0 && (
@@ -144,7 +143,14 @@ export function EvalPanel({
               </Button>
             </div>
           )}
-          <CandidateList assistantId={assistantId} onAccepted={() => setAccepted((n) => n + 1)} />
+          <CandidateList
+            assistantId={assistantId}
+            onAccepted={() => setAccepted((n) => n + 1)}
+            onRecord={(question) => {
+              setRecordQuestion(question)
+              setTab("set")
+            }}
+          />
         </TabsContent>
         <TabsContent value="gecmis">
           <RunHistory
@@ -158,126 +164,6 @@ export function EvalPanel({
         </TabsContent>
       </Tabs>
     </section>
-  )
-}
-
-function RunBar({
-  assistantId,
-  draft,
-  caseCount,
-  latest,
-  start,
-  onStart,
-  target,
-  onTarget,
-  repeats,
-  onRepeats,
-  environments,
-}: {
-  assistantId: string
-  draft: EvalDraft | null
-  caseCount: number
-  latest?: EvalRun
-  start: ReturnType<typeof useStartEvalRun>
-  onStart: () => void
-  target: EvalTarget
-  onTarget: (t: EvalTarget) => void
-  repeats: number
-  onRepeats: (n: number) => void
-  environments?: { test: number | null; production: number | null }
-}) {
-  const { t } = useTranslation()
-  const cancel = useCancelEvalRun(assistantId)
-  const active = latest && isActive(latest)
-
-  return (
-    <div className="flex flex-col gap-3 rounded-lg border bg-secondary/40 p-4">
-      {active ? (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span className="font-medium">
-              {latest.status === "queued"
-                ? t("Sırada bekliyor…")
-                : t("{{done}} / {{total}} cevap değerlendirildi", { done: latest.done, total: latest.total })}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={cancel.isPending}
-              onClick={() => cancel.mutate({ assistantId, runId: latest.id })}
-            >
-              <SquareIcon aria-hidden /> {t("Durdur")}
-            </Button>
-          </div>
-          <Progress
-            value={latest.total ? Math.round((latest.done / latest.total) * 100) : 0}
-            aria-label={t("Değerlendirme ilerlemesi")}
-          />
-          <p className="text-xs text-muted-foreground">
-            {t("Arka planda sürüyor; sayfadan ayrılabilirsin. Soru başına yaklaşık bir dakika.")}
-          </p>
-        </>
-      ) : (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="button" onClick={onStart} disabled={start.isPending || caseCount === 0}>
-            <PlayIcon aria-hidden /> {start.isPending ? t("Başlatılıyor…") : t("Değerlendirmeyi başlat")}
-          </Button>
-          {environments && (environments.test != null || environments.production != null) && (
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              {t("Hedef")}
-              <select
-                className="h-8 rounded-md border bg-background px-2 text-sm text-foreground"
-                value={target}
-                onChange={(e) => onTarget(e.target.value as EvalTarget)}
-              >
-                <option value="draft">{t("Taslak")}</option>
-                {environments.test != null && (
-                  <option value="test">{t("Test (v{{v}})", { v: environments.test })}</option>
-                )}
-                {environments.production != null && (
-                  <option value="production">{t("Üretim (v{{v}})", { v: environments.production })}</option>
-                )}
-              </select>
-            </label>
-          )}
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            {t("Tekrar")}
-            <select
-              className="h-8 rounded-md border bg-background px-2 text-sm text-foreground"
-              value={repeats}
-              onChange={(e) => onRepeats(Number(e.target.value))}
-              aria-describedby="tekrar-yardim"
-            >
-              {[1, 2, 3, 5].map((n) => (
-                <option key={n} value={n}>
-                  {n === 1 ? t("1 kez") : t("{{n}} kez", { n })}
-                </option>
-              ))}
-            </select>
-          </label>
-          <span id="tekrar-yardim" className="sr-only">
-            {t(
-              "Aynı soru birkaç kez sorulur; bazen geçip bazen kalan (kararsız) sorular görünür. Token tekrar sayısıyla çarpılır."
-            )}
-          </span>
-          <span className="text-xs text-muted-foreground">
-            {caseCount === 0
-              ? t("Önce soru setine soru ekle ve kaydet.")
-              : target !== "draft"
-                ? t("{{count}} soru · yayın sürümüyle", { count: caseCount })
-                : draft
-                  ? t("{{count}} soru · kaydedilmemiş ayarlarla", { count: caseCount })
-                  : t("{{count}} soru · kayıtlı ayarlarla", { count: caseCount })}
-          </span>
-        </div>
-      )}
-      {(start.isError || cancel.isError) && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(start.error ?? cancel.error)}
-        </p>
-      )}
-    </div>
   )
 }
 

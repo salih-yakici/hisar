@@ -110,13 +110,16 @@ def parse_suggestions(raw: str, passages: list[Passage], existing: list[str]) ->
 
 
 def _arg_patterns(args: dict, limit: int) -> dict[str, str]:
-    """Çağrının argümanlarından örüntü önerisi: kısa metin içerir, sayı / mantıksal eşit; en çok 3 alan."""
+    """Çağrının argümanlarından örüntü önerisi: kısa metin içerir; sayı ve mantıksal TİPİYLE eşit (DG: "2" metni 2
+    sayısını geçmesin); en çok 3 alan."""
     out: dict[str, str] = {}
     for key, value in args.items():
         if len(out) >= 3:
             break
-        if isinstance(value, bool | int | float):
-            out[str(key)[:60]] = f"={str(value).lower() if isinstance(value, bool) else value}"
+        if isinstance(value, bool):
+            out[str(key)[:60]] = f"mantıksal:={str(value).lower()}"
+        elif isinstance(value, int | float):
+            out[str(key)[:60]] = f"sayı:={value}"
         elif isinstance(value, str) and 0 < len(value.strip()) <= min(80, limit):
             out[str(key)[:60]] = " ".join(value.split())
     return out

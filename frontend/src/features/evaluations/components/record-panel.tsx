@@ -14,9 +14,18 @@ import type { EvalCase, EvalRecord } from "../types"
  * Çağrılan araçlar beklenen araç, okunan yanıtlar kayıtlı yanıt olarak düzenleyiciye eklenir (kaydetmeden).
  * Sonraki değerlendirmeler bağlı sisteme gitmez; sonuç tekrarlanabilir.
  */
-export function RecordPanel({ assistantId, onAdd }: { assistantId: string; onAdd: (c: EvalCase) => void }) {
+export function RecordPanel({
+  assistantId,
+  onAdd,
+  initialQuestion = "",
+}: {
+  assistantId: string
+  onAdd: (c: EvalCase) => void
+  /** Sohbet adayından gelen soru (DG): doldurulur, kayıt yöneticinin "Kaydet"iyle başlar */
+  initialQuestion?: string
+}) {
   const { t } = useTranslation()
-  const [question, setQuestion] = useState("")
+  const [question, setQuestion] = useState(initialQuestion)
   const [last, setLast] = useState<EvalRecord | null>(null)
   const record = useRecordEvalCase()
 

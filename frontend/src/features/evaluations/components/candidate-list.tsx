@@ -41,7 +41,16 @@ const REASONS: Record<string, string> = {
  * 👎 düzeltilmesi gereken davranış (yönetici doğru cevabı yazar), 👍 korunması gereken davranış. Sete eklenen soru
  * sonraki değerlendirmede ölçülür.
  */
-export function CandidateList({ assistantId, onAccepted }: { assistantId: string; onAccepted?: () => void }) {
+export function CandidateList({
+  assistantId,
+  onAccepted,
+  onRecord,
+}: {
+  assistantId: string
+  onAccepted?: () => void
+  /** DG: soruyu bağlı sistem senaryosu olarak kaydet (kayıt alanına götürür) */
+  onRecord?: (question: string) => void
+}) {
   const { t } = useTranslation()
   const candidates = useEvalCandidates(assistantId)
   const [editing, setEditing] = useState<EvalCandidate | null>(null)
@@ -62,7 +71,13 @@ export function CandidateList({ assistantId, onAccepted }: { assistantId: string
       </p>
       <ul className="flex flex-col gap-3">
         {candidates.data.map((c) => (
-          <CandidateRow key={c.id} assistantId={assistantId} candidate={c} onAccept={() => setEditing(c)} />
+          <CandidateRow
+            key={c.id}
+            assistantId={assistantId}
+            candidate={c}
+            onAccept={() => setEditing(c)}
+            onRecord={onRecord ? () => onRecord(c.question) : undefined}
+          />
         ))}
       </ul>
       {editing && (
@@ -81,10 +96,12 @@ function CandidateRow({
   assistantId,
   candidate: c,
   onAccept,
+  onRecord,
 }: {
   assistantId: string
   candidate: EvalCandidate
   onAccept: () => void
+  onRecord?: () => void
 }) {
   const { t } = useTranslation()
   const dismiss = useDismissCandidate(assistantId)
@@ -130,6 +147,11 @@ function CandidateRow({
         <Button size="sm" onClick={onAccept}>
           {t("Sete ekle")}
         </Button>
+        {onRecord && (
+          <Button size="sm" variant="outline" onClick={onRecord}>
+            {t("Senaryo olarak kaydet")}
+          </Button>
+        )}
         <Button
           size="sm"
           variant="ghost"

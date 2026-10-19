@@ -194,3 +194,16 @@ def test_expected_tool_inside_delegate_chain():
     forbid = EvalCase("S?", "x", forbid_tools=("asistan:c/createJiraIssue",))
     assert agent_checks(forbid, nested, "x", None).tools_ok is False
     assert agent_checks(EvalCase("S?", "x", behavior="asks_approval"), nested, "x", None).behavior_ok
+
+
+def test_suggest_record_proposes_typed_patterns_for_write_args():
+    """DG: kaydedilen yazma çağrısının sayı / mantıksal argümanı tipli örüntüyle önerilir (sprint kimliği gibi)."""
+    steps = [{"tool": "mcp:jira/editJiraIssue", "ok": True, "dry_run": True,
+              "arguments": {"customfield_10020": 2, "notify": False, "issue": "SCRUM-6"}}]
+    case, _, _ = suggest_record("SCRUM-6'yı sprinte ekle", [], steps, None, AgentRules())
+    [write] = case.expect_tools
+    assert write.args == {"customfield_10020": "sayı:=2", "notify": "mantıksal:=false", "issue": "SCRUM-6"}
+    assert case.behavior == "asks_approval"
+    from modules.evaluation.contract import args_match
+    assert args_match(write.args, {"customfield_10020": 2, "notify": False, "issue": "SCRUM-6"})
+    assert not args_match(write.args, {"customfield_10020": "2", "notify": False, "issue": "SCRUM-6"})
