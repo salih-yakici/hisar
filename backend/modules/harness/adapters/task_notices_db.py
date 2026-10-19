@@ -22,13 +22,15 @@ class DbTaskNotices:
         self._sessions, self._jobs = sessions, jobs
 
     async def finished(self, run: Run) -> None:
-        outcome = "completed" if run.status == "completed" else "failed"
+        outcome = {"completed": "completed", "requires_action": "awaiting"}.get(run.status, "failed")
         try:
             async with tenant_session(self._sessions, run.tenant_id) as s:
                 row = (await s.execute(text("""
                     SELECT notify, owner_subject FROM agent_tasks WHERE tenant_id = :t AND id = :i"""),
                     {"t": run.tenant_id, "i": run.task_id})).first()
-                if row is None or row.notify == "none" or (row.notify == "failure" and outcome == "completed"):
+                # Onay bekleyen işlem (kademe 2) her zaman bildirilir: sahibi karar vermezse işlem düşer
+                if row is None or (outcome != "awaiting" and (
+                        row.notify == "none" or (row.notify == "failure" and outcome == "completed"))):
                     return
                 await DbosJobs(s, self._jobs).enqueue(notify_job(
                     run.tenant_id, Notice.TASK_RUN, f"{run.task_id}:{run.id}:{outcome}:{row.owner_subject}"))

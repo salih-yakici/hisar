@@ -2,12 +2,13 @@
 RLS + açık tenant_id (ANAYASA §7.1). Koşu çıktısından yalnızca cevap metni ve adım sayısı okunur."""
 from __future__ import annotations
 
+import json
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from modules.harness.domain.tasks import TIMEZONE, AgentTask, TaskDraft, TaskRun
+from modules.harness.domain.tasks import TIMEZONE, AgentTask, TaskApproval, TaskDraft, TaskRun
 
 _COLS = ("id, name, assistant_id, instructions, cron, owner_subject, notify, enabled, paused_reason, last_run_id, "
          "last_run_at, created_at, level, CASE WHEN trigger_secret_enc IS NOT NULL THEN 'signed' "
@@ -85,8 +86,45 @@ class PgTaskRepository:
     async def history(self, task_id: UUID, limit: int) -> list[TaskRun]:
         rows = await self._s.execute(text("""
             SELECT id, status, created_at, duration_ms, output ->> 'text' AS answer, error_code,
-                   COALESCE(jsonb_array_length(output -> 'steps'), 0) AS steps
+                   COALESCE(jsonb_array_length(output -> 'steps'), 0) AS steps,
+                   COALESCE(jsonb_path_query_array(output -> 'steps', '$[*] ? (@.dry_run == true)'), '[]')
+                       AS proposed
               FROM runs WHERE tenant_id = :t AND task_id = :i ORDER BY created_at DESC LIMIT :n"""),
             {"t": self._t, "i": task_id, "n": limit})
         return [TaskRun(r.id, _PUBLIC.get(r.status, r.status), r.created_at, r.duration_ms, r.answer, r.error_code,
-                        r.steps) for r in rows]
+                        r.steps, tuple({"tool": p.get("tool"), "arguments": p.get("arguments") or {}}
+                                       for p in (r.proposed or []) if isinstance(p, dict))) for r in rows]
+
+    async def awaiting(self, owner_subject: str | None) -> list[TaskApproval]:
+        """Onay bekleyen görev işlemleri (kademe 2); `owner_subject` verilirse yalnızca onunkiler."""
+        rows = await self._s.execute(text("""
+            SELECT r.id, r.task_id, t.name, r.required_action -> 'action' AS action, r.updated_at
+              FROM runs r JOIN agent_tasks t ON t.tenant_id = r.tenant_id AND t.id = r.task_id
+             WHERE r.tenant_id = :t AND r.status = 'interrupted' AND r.required_action IS NOT NULL
+               AND (CAST(:o AS text) IS NULL OR t.owner_subject = :o)
+             ORDER BY r.updated_at"""), {"t": self._t, "o": owner_subject})
+        return [TaskApproval(r.id, r.task_id, r.name, r.action or {}, r.updated_at) for r in rows]
+
+    async def add_event(self, task_id: UUID, body: dict, idempotency_key: str | None) -> tuple[UUID, bool]:
+        """(olay kimliği, yeni mi). Aynı `Idempotency-Key` ikinci kez gelirse ilk olay döner (tek koşu)."""
+        if idempotency_key:
+            row = (await self._s.execute(text("""
+                SELECT id FROM task_events WHERE tenant_id = :t AND task_id = :i AND idempotency_key = :k"""),
+                {"t": self._t, "i": task_id, "k": idempotency_key})).first()
+            if row:
+                return row.id, False
+        event_id = (await self._s.execute(text("""
+            INSERT INTO task_events (tenant_id, task_id, body, idempotency_key)
+            VALUES (:t, :i, CAST(:b AS jsonb), :k) RETURNING id"""),
+            {"t": self._t, "i": task_id, "b": json.dumps(body, ensure_ascii=False), "k": idempotency_key})).scalar_one()
+        return event_id, True
+
+    async def event(self, event_id: UUID) -> dict | list | None:
+        row = (await self._s.execute(text("SELECT body FROM task_events WHERE tenant_id = :t AND id = :i"),
+                                     {"t": self._t, "i": event_id})).first()
+        return row.body if row else None
+
+    async def count_owned(self, owner_subject: str) -> int:
+        return (await self._s.execute(text(
+            "SELECT count(*) FROM agent_tasks WHERE tenant_id = :t AND owner_subject = :o"),
+            {"t": self._t, "o": owner_subject})).scalar_one()

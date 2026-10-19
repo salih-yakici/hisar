@@ -81,6 +81,13 @@ class DbRunStore:
                 {"t": tenant_id, "id": run_id, "k": key_ref})).first()
         return _run(row) if row else None
 
+    async def get_task_run(self, tenant_id: UUID, run_id: UUID, task_id: UUID) -> Run | None:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            row = (await s.execute(text(f"""
+                SELECT {_COLS} FROM runs WHERE tenant_id = :t AND id = :id AND task_id = :task"""),
+                {"t": tenant_id, "id": run_id, "task": task_id})).first()
+        return _run(row) if row else None
+
     async def update(self, tenant_id: UUID, run_id: UUID, status: str, output: dict | None = None,
                      required_action: dict | None = None, error_code: str | None = None) -> Run:
         async with tenant_session(self._sessions, tenant_id) as s:

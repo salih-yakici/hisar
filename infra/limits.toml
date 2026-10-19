@@ -75,6 +75,8 @@ sandbox_workspace_mb = 100           # konuşmanın kalıcı çalışma alanı, 
 sandbox_workspace_ttl_min = 1440     # çalışma alanı son kullanımdan bu kadar sonra silinir
 sandbox_workspaces_per_tenant = 20   # M1: kurumun aynı anda tuttuğu kalıcı çalışma alanı (kümede disk sayısı kotası)
 mcp_action_ttl_s = 900               # onay bekleyen yazma işlemi bu süre sonra çalıştırılamaz (ADR-040)
+task_approval_ttl_s = 86400          # OT O2: görevin onay bekleyen işlemi (sahibi gün içinde karar verir)
+tasks_per_user = 5                   # OT O2: üyenin kendi adına açabileceği görev
 upload_per_hour = 20
 # Kurumun model geçidi hızı (LiteLLM takımı, Y12): tek GPU'yu bir kurum doldurmasın. 0 = sınırsız.
 # Değişince: make limits-sync (kurum değeri: make limit-set … → otomatik)

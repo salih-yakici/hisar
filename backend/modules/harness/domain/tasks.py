@@ -57,6 +57,17 @@ class TaskRun:
     answer: str | None
     error_code: str | None
     steps: int
+    proposed: tuple[dict, ...] = ()   # kademe 1: kuru çalışan yazma işlemleri (araç, argümanlar) — "önerilen"
+
+
+@dataclass(frozen=True)
+class TaskApproval:
+    """Sahibinin onay kutusunda bekleyen işlem (kademe 2): koşu durdu, karar sahibinin."""
+    run_id: UUID
+    task_id: UUID
+    task_name: str
+    action: dict                      # {id, connection, tool, arguments, expires_at}
+    since: datetime
 
 
 _MINUTE = re.compile(r"^([0-9]|[1-5][0-9])$")

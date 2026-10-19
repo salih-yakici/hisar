@@ -25,3 +25,13 @@ class HttpTaskRuns:
         if r.status_code != 202:
             raise _error(r.status_code, _json(r))
         return UUID(r.json()["id"])
+
+    async def act(self, key: str, run_id: UUID, action_id: UUID, approve: bool) -> None:
+        try:
+            r = await self._http.post(f"/v1/runs/{run_id}/actions/{action_id}", headers=_headers(key),
+                                      json={"decision": "approve" if approve else "reject", "background": True})
+        except httpx.HTTPError as exc:
+            raise AppError("assistant_unavailable", 502, f"Asistan servisine ulaşılamadı: {type(exc).__name__}") \
+                from None
+        if r.status_code not in (200, 202):
+            raise _error(r.status_code, _json(r))

@@ -29,8 +29,9 @@ from modules.evaluation.adapters.pg_evals import PgEvalStore
 from modules.harness.adapters.context_config import PydanticContextValidator
 from modules.harness.adapters.dbos_task_scheduler import DbosTaskScheduler
 from modules.harness.adapters.http_runs import HttpRuns
+from modules.harness.adapters.http_task_runs import HttpTaskRuns
 from modules.harness.adapters.pg_tables import PgHarnessTables
-from modules.harness.ports import TaskScheduler
+from modules.harness.ports import TaskRunStarter, TaskScheduler
 from modules.inference.adapters.toml_catalog import catalog
 from modules.inference.contract import ModelCatalog
 from modules.knowledge.adapters.dbos_ingest_queue import DbosIngestQueue
@@ -209,6 +210,11 @@ def get_call_keys(keys: ApiKeyGateway = Depends(get_api_key_gateway),
                   limiter: RateLimiter = Depends(get_rate_limiter)) -> CallKeys:
     """Kurumun kısa ömürlü çağrı anahtarı ve dakikalık sınır (platform sözleşmesi, H20 adım 9)."""
     return PlatformCallKeys(keys, key_store, limiter)
+
+
+def get_task_runs(request: Request) -> TaskRunStarter:
+    """Görev koşusu ve onay kararı: agent-service'in /v1/runs ucu (OT O1–O2)."""
+    return HttpTaskRuns(request.app.state.agent_http)
 
 
 def get_task_scheduler(request: Request) -> TaskScheduler:

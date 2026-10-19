@@ -294,6 +294,7 @@ class HarnessTables(Protocol):
 
 # --- Otonom görevler (OT O1): zamanlanmış iş akışı portal-api'de (görev anahtarını yalnızca o basar) ---------
 TASK_APP, TASK_QUEUE, TASK_WORKFLOW = "hisar-portal", "tasks", "harness.run_task"
+TASK_ONCE_WORKFLOW = "harness.run_task_once"     # tek seferlik tetik (Uygula, olay; OT O2): argümanlar yalnızca kimlik
 
 
 # (açık transaction, kiracı) → HarnessTables

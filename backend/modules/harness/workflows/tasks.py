@@ -14,8 +14,8 @@ from dbos import DBOS
 
 from hisar_core.errors import AppError
 from hisar_core.log import tenant_id_var
-from modules.harness.contract import TASK_WORKFLOW
-from modules.harness.services.tasks import TaskFire
+from modules.harness.contract import TASK_ONCE_WORKFLOW, TASK_WORKFLOW
+from modules.harness.services.task_fire import TaskFire
 
 log = logging.getLogger("hisar.tasks")
 _fire: TaskFire | None = None
@@ -28,15 +28,22 @@ def bind(fire: TaskFire) -> None:
 
 
 @DBOS.step()
-async def _run(tenant_id: str, task_id: str) -> str:
+async def _run(tenant_id: str, task_id: str, level: str = "", event_id: str = "") -> str:
     if _fire is None:
         raise RuntimeError("görev iş akışı bağlanmadı (apps.portal_api.main)")
     tenant_id_var.set(tenant_id)
     try:
-        return await _fire.fire(UUID(tenant_id), UUID(task_id))
+        return await _fire.fire(UUID(tenant_id), UUID(task_id), int(level) if level.isdigit() else None,
+                                UUID(event_id) if event_id else None)
     except AppError as exc:                     # asistan servisi yok, sınır doldu…: koşu açılmadı
         log.warning("task.fire_failed", extra={"error_code": exc.code})
         return "failed"
+
+
+@DBOS.workflow(name=TASK_ONCE_WORKFLOW)
+async def run_task_once(tenant_id: str, task_id: str, level: str, event_id: str) -> str:
+    """Tek seferlik tetik (OT O2): "Uygula" (kademe 2) ya da gelen olay; zamanlamayla aynı adım."""
+    return await _run(tenant_id, task_id, level, event_id)
 
 
 @DBOS.workflow(name=TASK_WORKFLOW)
@@ -44,4 +51,5 @@ async def run_task(scheduled_at: datetime, context: Any) -> str:
     ctx = context if isinstance(context, dict) else {}
     if not (ctx.get("tenant_id") and ctx.get("task_id")):
         return "invalid"
-    return await _run(str(ctx["tenant_id"]), str(ctx["task_id"]))
+    return await _run(str(ctx["tenant_id"]), str(ctx["task_id"]), str(ctx.get("level") or ""),
+                      str(ctx.get("event_id") or ""))

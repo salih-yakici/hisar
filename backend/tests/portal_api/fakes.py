@@ -277,6 +277,34 @@ class _FakeTasks:
     async def runs_today(self):
         return len(self._runs())
 
+    async def count_owned(self, owner_subject):
+        return sum(1 for t in self._mine().values() if t.owner_subject == owner_subject)
+
+    async def awaiting(self, owner_subject):
+        from modules.harness.domain.tasks import TaskApproval
+        out = []
+        for r in self._runs():
+            task = self._mine().get(r["task"])
+            if task and r["status"] == "interrupted" and r.get("action") and (
+                    owner_subject is None or task.owner_subject == owner_subject):
+                out.append(TaskApproval(r["id"], task.id, task.name, r["action"], r["at"]))
+        return out
+
+    def _events(self):
+        return self._w.__dict__.setdefault("task_events", {})
+
+    async def add_event(self, task_id, body, idempotency_key):
+        for eid, (tid, task, _body, key) in self._events().items():
+            if tid == self._t and task == task_id and key and key == idempotency_key:
+                return eid, False
+        eid = uuid4()
+        self._events()[eid] = (self._t, task_id, body, idempotency_key)
+        return eid, True
+
+    async def event(self, event_id):
+        hit = self._events().get(event_id)
+        return hit[2] if hit and hit[0] == self._t else None
+
     async def history(self, task_id, limit):
         from modules.harness.domain.tasks import TaskRun
         return [TaskRun(r["id"], r["status"], r["at"], None, r.get("answer"), None, 0)
@@ -395,6 +423,7 @@ class _FakeUoW:
                 Limit.EVAL_CASES_PER_ASSISTANT: self._w.eval_cases_per_assistant,
                 Limit.EVAL_RUNS_PER_DAY: self._w.eval_runs_per_day, Limit.EVAL_REPEATS_MAX: 5,
                 Limit.TASKS_PER_TENANT: getattr(self._w, "tasks_per_tenant", 20), Limit.TASK_RUNS_PER_DAY: 200,
+                Limit.TASKS_PER_USER: getattr(self._w, "tasks_per_user", 5), Limit.TASK_APPROVAL_TTL_S: 86400,
                 Limit.CONVERSATION_MESSAGES_MAX: self._w.conversation_messages_max,
                 Limit.CONVERSATION_RETENTION_DAYS: 90,
                 Limit.CHAT_ATTACHMENT_MAX_BYTES: 1 << 20, Limit.CHAT_ATTACHMENTS_PER_MESSAGE: 3,

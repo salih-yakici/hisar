@@ -8400,6 +8400,90 @@
         "title": "SsoServiceProviderOut",
         "type": "object"
       },
+      "TaskApprovalOut": {
+        "description": "Onay kutusu (OT O2): görevin onay bekleyen işlemi; argümanlar sahibinin kendi verisi.",
+        "properties": {
+          "action_id": {
+            "format": "uuid",
+            "title": "Action Id",
+            "type": "string"
+          },
+          "arguments": {
+            "additionalProperties": true,
+            "title": "Arguments",
+            "type": "object"
+          },
+          "connection": {
+            "title": "Connection",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          },
+          "task_name": {
+            "title": "Task Name",
+            "type": "string"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "task_id",
+          "task_name",
+          "action_id",
+          "connection",
+          "tool",
+          "arguments",
+          "expires_at",
+          "since"
+        ],
+        "title": "TaskApprovalOut",
+        "type": "object"
+      },
+      "TaskDecisionIn": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "approve",
+              "reject"
+            ],
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "TaskDecisionIn",
+        "type": "object"
+      },
       "TaskIn": {
         "properties": {
           "assistant_id": {
@@ -8614,6 +8698,15 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "proposed": {
+            "default": [],
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Proposed",
+            "type": "array"
           },
           "status": {
             "title": "Status",
@@ -15627,6 +15720,88 @@
         "summary": "Create"
       }
     },
+    "/tasks/approvals": {
+      "get": {
+        "description": "Onay kutusu (OT O2): kendi görevlerinin onay bekleyen işlemleri.",
+        "operationId": "approvals_tasks_approvals_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TaskApprovalOut"
+                  },
+                  "title": "Response Approvals Tasks Approvals Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Approvals"
+      }
+    },
+    "/tasks/approvals/{run_id}/{action_id}": {
+      "post": {
+        "description": "Karar sahibinin; koşu arka planda kaldığı yerden sürer (ret: işlem yapılmaz).",
+        "operationId": "decide_tasks_approvals__run_id___action_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Action Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskDecisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide"
+      }
+    },
     "/tasks/stop-all": {
       "post": {
         "description": "Kurum düzeyinde durdurma: bütün görevler durur.",
@@ -15763,6 +15938,45 @@
           }
         },
         "summary": "Update"
+      }
+    },
+    "/tasks/{task_id}/apply": {
+      "post": {
+        "description": "Kademe 1 görevin önerilerini bu kez onaylı çalıştır: yazma işlemleri sahibinin onay kutusuna düşer.",
+        "operationId": "apply_tasks__task_id__apply_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply"
       }
     },
     "/tasks/{task_id}/pause": {

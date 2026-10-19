@@ -4,7 +4,14 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
 
-from apps.portal_api.api.harness.schemas import TaskIn, TaskOut, TaskRunOut, TasksStoppedOut
+from apps.portal_api.api.harness.schemas import (
+    TaskApprovalOut,
+    TaskDecisionIn,
+    TaskIn,
+    TaskOut,
+    TaskRunOut,
+    TasksStoppedOut,
+)
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.wiring.tasks import get_task_service
 from hisar_core.identity import Principal
@@ -37,6 +44,31 @@ async def create(body: TaskIn, principal: Principal = Depends(current_principal)
 async def stop_all(principal: Principal = Depends(current_principal), svc: TaskService = Depends(get_task_service)):
     """Kurum düzeyinde durdurma: bütün görevler durur."""
     return TasksStoppedOut(count=await svc.stop_all(principal))
+
+
+@router.get("/approvals", response_model=list[TaskApprovalOut])
+async def approvals(principal: Principal = Depends(current_principal), svc: TaskService = Depends(get_task_service)):
+    """Onay kutusu (OT O2): kendi görevlerinin onay bekleyen işlemleri."""
+    out = []
+    for a in await svc.approvals(principal):
+        action = a.action
+        try:
+            action_id = UUID(str(action.get("id")))
+        except ValueError:
+            continue
+        expires = action.get("expires_at")
+        out.append(TaskApprovalOut(run_id=a.run_id, task_id=a.task_id, task_name=a.task_name, action_id=action_id,
+                                   connection=str(action.get("connection") or ""), tool=str(action.get("tool") or ""),
+                                   arguments=action.get("arguments") or {}, expires_at=expires, since=a.since))
+    return out
+
+
+@router.post("/approvals/{run_id}/{action_id}", status_code=202)
+async def decide(run_id: UUID, action_id: UUID, body: TaskDecisionIn,
+                 principal: Principal = Depends(current_principal), svc: TaskService = Depends(get_task_service)):
+    """Karar sahibinin; koşu arka planda kaldığı yerden sürer (ret: işlem yapılmaz)."""
+    await svc.decide(principal, run_id, action_id, body.decision == "approve")
+    return Response(status_code=202)
 
 
 @router.get("/{task_id}", response_model=TaskOut)
@@ -75,6 +107,14 @@ async def run_now(task_id: UUID, principal: Principal = Depends(current_principa
                   svc: TaskService = Depends(get_task_service)):
     """Şimdi çalıştır: zamanlamanın aynı yolu (aynı denetimler); koşu geçmişte görünür."""
     await svc.run_now(principal, task_id)
+    return Response(status_code=202)
+
+
+@router.post("/{task_id}/apply", status_code=202)
+async def apply(task_id: UUID, principal: Principal = Depends(current_principal),
+                svc: TaskService = Depends(get_task_service)):
+    """Kademe 1 görevin önerilerini bu kez onaylı çalıştır: yazma işlemleri sahibinin onay kutusuna düşer."""
+    await svc.run_now(principal, task_id, apply=True)
     return Response(status_code=202)
 
 

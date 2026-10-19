@@ -83,11 +83,14 @@ class SmtpNotifier:
             "paused": ("otonom görevin durdu", "Otonom görevin durduruldu. Nedeni ve geçmişi portalda:"),
             "completed": ("otonom görevin tamamlandı", "Otonom görevin çalıştı. Sonucu portalda gör:"),
             "failed": ("otonom görevin başarısız oldu", "Otonom görevin bu kez tamamlanamadı. Ayrıntı portalda:"),
+            "awaiting": ("otonom görevin onayını bekliyor",
+                         "Otonom görevin bir işlem yapmak için onayını bekliyor. Görevler sayfasında karar ver:"),
         }.get(kind, ("otonom görev", "Ayrıntı portalda:"))
         msg = EmailMessage()
         msg["From"], msg["To"] = self._sender, to
         msg["Subject"] = f"{tenant_name}: {subject}"
-        msg.set_content(f"{body}\n\n{self._portal_url}/gorevler/{task_id}\n")
+        path = "gorevler" if kind == "awaiting" else f"gorevler/{task_id}"
+        msg.set_content(f"{body}\n\n{self._portal_url}/{path}\n")
         await asyncio.to_thread(self._send, msg)
 
     def _send(self, msg: EmailMessage) -> None:

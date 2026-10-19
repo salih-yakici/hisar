@@ -76,7 +76,25 @@ class TaskRunOut(BaseModel):
     answer: str | None
     error_code: str | None
     steps: int
+    proposed: list[dict] = []        # kademe 1: kuru çalışan yazma işlemleri {tool, arguments}
 
 
 class TasksStoppedOut(BaseModel):
     count: int
+
+
+class TaskApprovalOut(BaseModel):
+    """Onay kutusu (OT O2): görevin onay bekleyen işlemi; argümanlar sahibinin kendi verisi."""
+    run_id: UUID
+    task_id: UUID
+    task_name: str
+    action_id: UUID
+    connection: str
+    tool: str
+    arguments: dict
+    expires_at: datetime | None
+    since: datetime
+
+
+class TaskDecisionIn(BaseModel):
+    decision: Literal["approve", "reject"]

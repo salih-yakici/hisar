@@ -65,7 +65,7 @@ class RunService:
         self._store, self._handle, self._limits, self._files = store, handle, limits, files
         self._box, self._notify, self._authenticate = box, notify, authenticate
         self._idempotency = idempotency
-        self._task_finished = task_finished          # otonom görev koşusu bitti: sahibine bildirim (OT O1)
+        self._task_finished = task_finished          # görev koşusu bitti / onay bekliyor: sahibine bildirim (OT)
 
     # --- başlat ----------------------------------------------------------------------------------------------
     async def start(self, caller: CallerKey, body: object,
@@ -191,7 +191,8 @@ class RunService:
         if self._notify is not None and run.status in ("requires_action", "completed", "failed"):
             hook = run.input.get("webhook_id") if isinstance(run.input, dict) else None
             await self._notify(run.tenant_id, public(run), UUID(hook) if hook else None)
-        if self._task_finished is not None and run.task_id is not None and run.status in ("completed", "failed"):
+        if self._task_finished is not None and run.task_id is not None and \
+                run.status in ("completed", "failed", "requires_action"):
             await self._task_finished(run)
         return run
 
@@ -296,7 +297,10 @@ class RunService:
 
     async def _get(self, caller: CallerKey, run_id: UUID) -> Run:
         _api_only(caller)
-        run = await self._store.get(caller.tenant_id, run_id, key_ref(caller.key))
+        if caller.is_task and caller.task_id:    # OT O2: görevin koşusu, sahibinin (yeni) görev anahtarıyla
+            run = await self._store.get_task_run(caller.tenant_id, run_id, UUID(caller.task_id))
+        else:
+            run = await self._store.get(caller.tenant_id, run_id, key_ref(caller.key))
         if run is None:
             raise AppError("run_not_found", 404, "Çalıştırma bulunamadı")
         if run.status in ACTIVE and not run.durable and run.updated_at < datetime.now(UTC) - RUN_STALE:

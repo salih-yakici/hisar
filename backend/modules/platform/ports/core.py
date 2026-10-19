@@ -303,7 +303,7 @@ class Notifier(Protocol):
         ...
 
     async def task_notice(self, to: str, tenant_name: str, task_id: str, kind: str) -> None:
-        """Otonom görev (OT O1): `paused` | `completed` | `failed`. İçerik yok; portaldaki göreve bağlantı."""
+        """Otonom görev (OT): `paused` | `completed` | `failed` | `awaiting` (onay). İçerik yok; portala bağlantı."""
         ...
 
     async def signup_received(self, to: str, tenant_name: str, slug: str, requester_domain: str) -> None:

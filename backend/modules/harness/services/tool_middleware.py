@@ -269,7 +269,8 @@ class WriteGate(AgentMiddleware):
                 return ("Bu cevapta zaten onay bekleyen bir işlem var. Başka yazma işlemi önerme; kullanıcı önce onu "
                         "onaylasın ya da vazgeçsin.")
             claimed.append(call_id)
-            ttl = await run.limits.get(tenant, Limit.MCP_ACTION_TTL_S)
+            ttl = await run.limits.get(tenant, Limit.TASK_APPROVAL_TTL_S if ctx.channel == "task"
+                                       else Limit.MCP_ACTION_TTL_S)      # görevde sahibi sonra bakar (OT O2)
             # Kayıt kökün thread'i ve asistanıyla (ADR-054): karar kökte verilir, zincir oradan sürer
             saved = await run.pending.propose(tenant, ctx.caller.user, approvals.slug, binding.connection_slug,
                                               binding.tool, args, ttl, thread_id=approvals.thread,

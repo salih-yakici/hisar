@@ -42,6 +42,10 @@ class Store:
         run = self.rows.get(run_id)
         return run if run and run.tenant_id == tenant_id and run.key_ref == key_ref else None
 
+    async def get_task_run(self, tenant_id, run_id, task_id):
+        run = self.rows.get(run_id)
+        return run if run and run.tenant_id == tenant_id and run.task_id == task_id else None
+
     async def update(self, tenant_id, run_id, status, output=None, required_action=None, error_code=None):
         if status not in ACTIVE:
             self.exec.pop(run_id, None)                          # kuyruktan çıkınca yürütme verisi boşalır
@@ -289,8 +293,9 @@ async def test_finished_task_run_notifies_owner_hook_but_api_run_does_not():
     run = store.rows[uuid.UUID(accepted.run["id"])]
     await svc.settle(replace(run, status="completed"))
     await svc.settle(replace(run, status="running"))                   # bitmemiş: bildirim yok
+    await svc.settle(replace(run, status="requires_action"))           # onay bekliyor: bildirim (OT O2)
     await svc.settle(replace(run, status="completed", task_id=None))    # API koşusu: yok
-    assert finished == [(tid, "completed")]
+    assert finished == [(tid, "completed"), (tid, "requires_action")]
 
 
 async def test_queued_run_with_moved_or_revoked_key_fails_and_cancelled_is_skipped():

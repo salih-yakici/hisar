@@ -15,7 +15,7 @@ from modules.harness.contract import GeneratedFiles, WebhookSettings
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.run import Claimed, Run
 from modules.harness.domain.run_record import RunRecord
-from modules.harness.domain.tasks import AgentTask, TaskDraft, TaskRun
+from modules.harness.domain.tasks import AgentTask, TaskApproval, TaskDraft, TaskRun
 from modules.knowledge.contract import DocumentInfo, DocumentText, Library  # noqa: F401
 from modules.platform.contract import (  # noqa: F401 — port sözleşmesi platformun (HS)
     AuditLog,
@@ -181,6 +181,10 @@ class RunStore(Protocol):
 
     async def get(self, tenant_id: UUID, run_id: UUID, key_ref: str) -> Run | None: ...
 
+    async def get_task_run(self, tenant_id: UUID, run_id: UUID, task_id: UUID) -> Run | None:
+        """Görev koşusu (OT O2): anahtarla değil görevle — sahibinin yeni görev anahtarı onay verebilsin."""
+        ...
+
     async def update(self, tenant_id: UUID, run_id: UUID, status: str, output: dict | None = None,
                      required_action: dict | None = None, error_code: str | None = None) -> Run: ...
 
@@ -328,6 +332,14 @@ class TaskRepository(Protocol):
 
     async def history(self, task_id: UUID, limit: int) -> list[TaskRun]: ...
 
+    async def awaiting(self, owner_subject: str | None) -> list[TaskApproval]:
+        """Onay bekleyen görev işlemleri (OT O2, kademe 2)."""
+        ...
+
+    async def count_owned(self, owner_subject: str) -> int: ...
+    async def add_event(self, task_id: UUID, body: dict, idempotency_key: str | None) -> tuple[UUID, bool]: ...
+    async def event(self, event_id: UUID) -> dict | list | None: ...
+
 
 class TaskScheduler(Protocol):
     """DBOS'un kendi zamanlayıcısı (create / pause / resume / delete / trigger_schedule); bağlam yalnızca kimlikler."""
@@ -346,6 +358,10 @@ class TaskScheduler(Protocol):
 class TaskRunStarter(Protocol):
     async def start(self, key: str, assistant_slug: str, instructions: str) -> UUID:
         """Arka plan koşusu (`/v1/runs`, background) görev anahtarıyla; koşu kimliği. Hata → AppError."""
+        ...
+
+    async def act(self, key: str, run_id: UUID, action_id: UUID, approve: bool) -> None:
+        """Onay bekleyen işleme karar (`/v1/runs/{id}/actions/{action}`, arka planda); sahibin görev anahtarıyla."""
         ...
 
 

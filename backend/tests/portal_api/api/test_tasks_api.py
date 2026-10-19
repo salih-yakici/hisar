@@ -73,14 +73,14 @@ async def test_unpublished_assistant_limit_and_member_forbidden(client, idp, wor
     assert r.json()["error"]["code"] == "tasks_disabled"
     world.add_user(t, "u-uye", role=Role.MEMBER)
     await sign_in(client, idp, claims("u-uye", "acme"))
-    assert (await client.get("/tasks")).status_code == 403                     # K2: yalnızca owner/admin
+    assert (await client.get("/tasks")).json() == []                           # O2: üye yalnızca kendi görevleri
 
 
 async def test_pause_resume_update_run_now_stop_all_delete(client, idp, world, scheduler):
     _, assistant, task = await _task(client, world, idp, scheduler)
     tid = uuid.UUID(task["id"])
     r = await client.post(f"/tasks/{tid}/pause", headers=CSRF)
-    assert r.json()["enabled"] is False and r.json()["paused_reason"] == "Yönetici durdurdu"
+    assert r.json()["enabled"] is False and r.json()["paused_reason"] == "Durduruldu"
     assert scheduler.schedules[tid]["status"] == "PAUSED"
     r = await client.post(f"/tasks/{tid}/run", headers=CSRF)
     assert r.status_code == 409 and r.json()["error"]["code"] == "task_paused"
@@ -173,3 +173,67 @@ async def test_task_notices_reach_owner_without_content(client, idp, world, sche
     sent = await deliver_notices(world, notifier)
     assert sent and all(sent)
     assert notifier.tasks == [("u-acme@test", str(tid), "failed")]
+
+
+
+async def test_member_owns_tasks_admin_sees_all_only_owner_edits(client, idp, world, scheduler):
+    """O2 K2: üye kendi adına görev açar (kullanabildiği asistanla, kişi sınırıyla), başkasınınkini görmez; yönetici
+    hepsini görür ve durdurur ama düzenleyemez."""
+    t, assistant, admin_task = await _task(client, world, idp, scheduler)
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    assert (await client.get(f"/tasks/{admin_task['id']}")).status_code == 404
+    r = await client.post("/tasks", json=_body(assistant["id"], name="Benim özetim", level=2), headers=CSRF)
+    assert r.status_code == 201 and r.json()["owner_subject"] == "u-uye" and r.json()["level"] == 2
+    mine = r.json()
+    assert [x["id"] for x in (await client.get("/tasks")).json()] == [mine["id"]]
+    world.tasks_per_user = 1
+    r = await client.post("/tasks", json=_body(assistant["id"], name="İkinci"), headers=CSRF)
+    assert r.json()["error"]["code"] == "task_limit_reached"
+    await sign_in(client, idp, claims("u-acme", "acme"))
+    assert len((await client.get("/tasks")).json()) == 2
+    r = await client.put(f"/tasks/{mine['id']}", json=_body(assistant["id"]), headers=CSRF)
+    assert r.status_code == 403
+    assert (await client.post(f"/tasks/{mine['id']}/pause", headers=CSRF)).json()["enabled"] is False
+
+
+async def test_apply_enqueues_one_off_level_two_run(client, idp, world, scheduler):
+    t, _, task = await _task(client, world, idp, scheduler)
+    world.jobs.clear()
+    assert (await client.post(f"/tasks/{task['id']}/apply", headers=CSRF)).status_code == 202
+    (job,) = [j for j in world.jobs if j.workflow == "harness.run_task_once"]
+    assert tuple(map(str, job.args)) == (str(t.id), task["id"], "2", "")
+    assert scheduler.triggered == []                                          # zamanlama tetiklenmez
+
+
+async def test_approval_inbox_is_owners_and_decision_uses_fresh_task_key(client, idp, world, scheduler, gateway):
+    """O2: kademe 2'de duran koşunun işlemi sahibinin onay kutusunda; karar portaldan, sahibine yeni (kademe 2)
+    görev anahtarıyla /v1/runs onay ucuna."""
+    t, _, task = await _task(client, world, idp, scheduler)
+    world.team_ids[t.id] = "team-acme"
+    tid, run_id, action_id = uuid.UUID(task["id"]), uuid.uuid4(), uuid.uuid4()
+    action = {"id": str(action_id), "connection": "Jira", "tool": "kart_ac", "arguments": {"baslik": "x"},
+              "expires_at": "2026-10-20T10:00:00+00:00"}
+    world.__dict__.setdefault("task_runs", []).append(
+        {"tenant": t.id, "task": tid, "status": "interrupted", "id": run_id, "at": None, "action": action})
+    from datetime import UTC, datetime
+    world.task_runs[-1]["at"] = datetime.now(UTC)
+    acted = []
+
+    class Runs:
+        async def act(self, key, rid, aid, approve):
+            acted.append((key, rid, aid, approve))
+
+    client._transport.app.dependency_overrides[deps.get_task_runs] = lambda: Runs()  # type: ignore[attr-defined]
+    inbox = (await client.get("/tasks/approvals")).json()
+    assert [(x["task_name"], x["tool"], x["arguments"]) for x in inbox] == [("Sabah özeti", "kart_ac", {"baslik": "x"})]
+    r = await client.post(f"/tasks/approvals/{run_id}/{action_id}", json={"decision": "approve"}, headers=CSRF)
+    assert r.status_code == 202
+    (key, rid, aid, approve), = acted
+    assert (rid, aid, approve) == (run_id, action_id, True) and key.startswith("sk-task-")
+    assert gateway.task_keys[key][3] == tid                                   # sahibin görev anahtarı
+    r = await client.post(f"/tasks/approvals/{run_id}/{uuid.uuid4()}", json={"decision": "approve"}, headers=CSRF)
+    assert r.status_code == 404
+    t2 = world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims(t2.subject, "acme"))
+    assert (await client.get("/tasks/approvals")).json() == []                # başkasının onayı görünmez
