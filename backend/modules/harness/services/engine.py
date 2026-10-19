@@ -14,6 +14,7 @@ from collections.abc import Awaitable, Callable
 from datetime import date
 from typing import Any
 
+from langchain.agents.middleware import TodoListMiddleware
 from langchain_core.messages import AIMessage, AIMessageChunk
 from langgraph.types import Command
 
@@ -60,6 +61,7 @@ from modules.harness.services.harness import (
 )
 from modules.harness.services.harness_tools import DelegateTool, SearchTool
 from modules.harness.services.run_result import finish_answer
+from modules.harness.services.task_memory import RECALL, RECALL_SCHEMA, REMEMBER, REMEMBER_SCHEMA, MemoryTools
 from modules.harness.services.tool_layers import tool_layers
 from modules.harness.services.tool_middleware import ApprovalScope, ToolRun, restore_trail
 from modules.harness.services.tool_setup import (
@@ -74,6 +76,7 @@ from modules.harness.services.tool_setup import (
 from modules.harness.services.toolbox import Toolbox
 
 log = logging.getLogger("hisar.agent")
+PLAN_TOOL = "write_todos"            # TodoListMiddleware'in aracı (OT O4: uzun işte plan)
 ATTACHMENT_TOOL_RESERVE = 4000      # ekli dosya varken doküman araması çıktısına bırakılan pay (token)
 MCP_SCHEMA_SHARE = 0.5              # bağlı sistem araç şemalarına ayrılan en çok pay (girdi bütçesinin)
 TRACE_MAX = 190
@@ -86,14 +89,16 @@ class AgentEngine:
                  checkpoints: Callable[[uuid.UUID], Awaitable[Any]] | None, harness: HarnessPrompt | None,
                  today: Callable[[], date], model_name: Callable[[str], str], model_context: Callable[[str], int],
                  model_fallback: Callable[[str], str | None], calculator: Calculator | None,
-                 release: Callable[[uuid.UUID], asyncio.Task], autonomy: TaskAutonomy | None = None) -> None:
-        """`autonomy`: görevin onaysız yazmaları (OT O3; yoksa kademe 3'te de her yazma onaya düşer)."""
+                 release: Callable[[uuid.UUID], asyncio.Task], autonomy: TaskAutonomy | None = None,
+                 stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None) -> None:
+        """`autonomy`: görevin onaysız yazmaları (OT O3; yoksa kademe 3'te de her yazma onaya düşer). `stores`:
+        kiracı → LangGraph store (görev belleği, OT O4; yoksa bellek araçları verilmez)."""
         self._models, self._limits, self._search, self._library = models, limits, search, library
         self._store, self._gate, self._resolver, self._setup = store, gate, resolver, setup
         self._mcp_directory, self._mcp_tools, self._pending = mcp_directory, mcp_tools, pending
         self._checkpoints, self._harness, self._today = checkpoints, harness, today
         self._model_name, self._model_context, self._model_fallback = model_name, model_context, model_fallback
-        self._calculator, self._release, self._autonomy = calculator, release, autonomy
+        self._calculator, self._release, self._autonomy, self._stores = calculator, release, autonomy, stores
 
     async def run(self, ctx: RunContext, assistant: AssistantDefinition, messages: list[dict],
                   collections: tuple[uuid.UUID, ...], max_tokens: int | None, sink=None,
@@ -146,8 +151,12 @@ class AgentEngine:
                                 tuple((k.slug, k.name, k.description) for k in assistant.skills),
                                 sealed=assistant.sealed)
         result.harness_version = self._harness.version if self._harness else None
+        # Otonom görev (OT O4, kademe 3–4, kök çalıştırma): uzun işte plan ve görev belleği asistan ayarıyla
+        autonomous = ctx.channel == "task" and ctx.caller.task_level >= 3 and bool(ctx.caller.task_id) and depth == 0
+        memory_on = autonomous and assistant.task_memory and self._stores is not None
+        plan_on = autonomous and assistant.planning
         tool_schemas = toolbox.schemas() + ([delegate_schema(delegates)] if delegates else []) + (
-            [SEARCH_TOOLS_SCHEMA] if spare else [])
+            [SEARCH_TOOLS_SCHEMA] if spare else []) + ([REMEMBER_SCHEMA, RECALL_SCHEMA] if memory_on else [])
         fixed = message_tokens({"content": system_prompt}) + estimate_tokens(json.dumps(tool_schemas))
         room = budget - fixed
         history_cap = await self._limits.get(tenant, Limit.CHAT_HISTORY_TOKENS)
@@ -234,7 +243,8 @@ class AgentEngine:
         # Araç katmanları (H20 adım 2): kesişen kaygılar ara katman, yürütme ToolNode'da
         tool_run = ToolRun(assistant, write, toolbox, result, timeout_s, self._limits, approvals, thread=thread,
                            pending=self._pending, directory=self._mcp_directory, hint=self._setup.hint,
-                           harness_tools=frozenset({DELEGATE_TOOL, SEARCH_TOOLS}), autonomy=self._autonomy)
+                           harness_tools=frozenset({DELEGATE_TOOL, SEARCH_TOOLS, REMEMBER, RECALL}),
+                           autonomy=self._autonomy)
 
         # Harness (ADR-041): LangChain create_agent döngüsü + Hisar middleware'i
         history = to_langchain(messages)
@@ -252,7 +262,8 @@ class AgentEngine:
         hidden = [{"type": "function", "function": {
             "name": n, "description": f"[{b.connection}] {b.description}"[:1000], "parameters": b.schema}}
             for n, b in spare.items()]
-        middleware = HisarMiddleware(allowed=[x["function"]["name"] for x in tool_schemas], max_turns=max_turns,
+        allowed = [x["function"]["name"] for x in tool_schemas] + ([PLAN_TOOL] if plan_on else [])
+        middleware = HisarMiddleware(allowed=allowed, max_turns=max_turns,
                                      on_response=on_response,
                                      retries=await self._limits.get(tenant, Limit.AGENT_EMPTY_RETRIES),
                                      fallback=fallback, on_event=on_event,
@@ -272,9 +283,15 @@ class AgentEngine:
         if spare:
             tools[SEARCH_TOOLS] = hisar_tool(SEARCH_TOOLS_SCHEMA, SearchTool(ctx, tool_run, self._setup, spare,
                                                                               middleware.allow))
+        if memory_on:
+            memory = MemoryTools(await self._stores(tenant), str(ctx.caller.task_id),
+                                 await self._limits.get(tenant, Limit.TASK_MEMORY_ITEMS), tool_run.add_step)
+            tools[REMEMBER] = hisar_tool(REMEMBER_SCHEMA, memory.remember)
+            tools[RECALL] = hisar_tool(RECALL_SCHEMA, memory.recall)
         layers = tool_layers(tool_run, lambda name: hisar_tool(tools[name].metadata["openai"], execute(name, True)))
+        planning = [TodoListMiddleware()] if plan_on else []       # çerçevenin plan ara katmanı (write_todos)
         agent = build_agent(model, list(tools.values()), system_prompt,
-                            [middleware, context_budget(room, measured), *layers], checkpointer=saver,
+                            [middleware, context_budget(room, measured), *planning, *layers], checkpointer=saver,
                             context_schema=RunContext)
         config: dict = {"recursion_limit": 10 * (max_turns + 2)}
         if saver is not None:                  # kök: kendi thread'i; alt asistan kökünkini iç içe kullanır

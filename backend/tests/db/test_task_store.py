@@ -57,3 +57,21 @@ async def test_closed_to_debug_role(ro_engine, table):
     async with ro_engine.connect() as conn:
         with pytest.raises(DBAPIError, match="permission denied"):
             await conn.execute(text(f"SELECT 1 FROM {table} LIMIT 1"))
+
+
+async def test_portal_lists_and_forgets_task_memory(pools, tenants, app_engine):
+    """Portal görevin belleğini SQL'den okur (paketin `task.<görev>` ad alanı biçimi) ve siler."""
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    from hisar_core.db import tenant_session
+    from modules.harness.adapters.pg_tasks import PgTaskRepository
+    acme = tenants["acme"]["tenant"]
+    task = uuid.uuid4()
+    store = await pools.store(acme)
+    await store.aput(("task", str(task)), "SCRUM-1", {"not": "kapatıldı"})
+    await store.aput(("task", str(uuid.uuid4())), "başka", {"not": "başka görev"})
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    async with tenant_session(sessions, acme) as s:
+        repo = PgTaskRepository(s, acme)
+        assert [(k, n) for k, n, _ in await repo.memory(task)] == [("SCRUM-1", "kapatıldı")]
+        assert await repo.forget(task, "SCRUM-1") == 1 and await repo.memory(task) == []

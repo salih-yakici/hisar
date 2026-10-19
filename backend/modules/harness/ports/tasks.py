@@ -2,6 +2,7 @@
 yazma kaydı, portalın görev işlemi birimi."""
 from collections.abc import Callable, Mapping
 from contextlib import AbstractAsyncContextManager
+from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
@@ -39,6 +40,12 @@ class TaskRepository(Protocol):
     async def update(self, task_id: UUID, draft: TaskDraft) -> AgentTask | None: ...
     async def delete(self, task_id: UUID) -> None: ...
     async def set_enabled(self, task_id: UUID, enabled: bool, reason: str | None) -> None: ...
+    async def memory(self, task_id: UUID) -> list[tuple[str, str, datetime]]:
+        """Görev belleğinin kayıtları (anahtar, not, güncellenme; OT O4)."""
+        ...
+
+    async def forget(self, task_id: UUID, key: str | None = None) -> int: ...
+
     async def reset_thread(self, task_id: UUID) -> None:
         """Görevin thread'inin (OT O3 K5) durumu silinir: asistan değişince."""
         ...

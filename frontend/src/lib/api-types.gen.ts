@@ -2294,6 +2294,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tasks/{task_id}/memory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Task Memory
+         * @description Görev belleği (OT O4): görevin koşular arası kaydettiği notlar.
+         */
+        get: operations["task_memory_tasks__task_id__memory_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{task_id}/memory/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget Memory */
+        delete: operations["forget_memory_tasks__task_id__memory__key__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tasks/{task_id}/pause": {
         parameters: {
             query?: never;
@@ -4035,6 +4072,11 @@ export interface components {
              * @enum {string}
              */
             output_format: "markdown" | "text";
+            /**
+             * Planning
+             * @default false
+             */
+            planning: boolean;
             /** Skills */
             skills?: string[];
             /**
@@ -4044,6 +4086,11 @@ export interface components {
             stream: boolean;
             /** System Prompt */
             system_prompt: string;
+            /**
+             * Task Memory
+             * @default false
+             */
+            task_memory: boolean;
             /**
              * Temperature
              * @default 0.2
@@ -6153,6 +6200,21 @@ export interface components {
              * @enum {string}
              */
             notify: "none" | "failure" | "always";
+        };
+        /**
+         * TaskMemoryOut
+         * @description Görev belleğinin bir kaydı (OT O4): görevin kendi kaydettiği not.
+         */
+        TaskMemoryOut: {
+            /** Key */
+            key: string;
+            /** Note */
+            note: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** TaskOut */
         TaskOut: {
@@ -11338,6 +11400,67 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    task_memory_tasks__task_id__memory_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskMemoryOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forget_memory_tasks__task_id__memory__key__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

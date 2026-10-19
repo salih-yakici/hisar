@@ -11,6 +11,8 @@ const base: Definition = {
   mcp_write: false,
   code_exec: false,
   code_network: false,
+  planning: false,
+  task_memory: false,
   api_write: "off",
   max_tool_calls: 4,
   system_prompt: "Kısa cevap ver.\nKaynak göster.",

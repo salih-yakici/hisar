@@ -144,5 +144,12 @@ class TaskSettingsOut(BaseModel):
     lowered: int = 0                          # kapatınca kademe 3'e inen görev sayısı
 
 
+class TaskMemoryOut(BaseModel):
+    """Görev belleğinin bir kaydı (OT O4): görevin kendi kaydettiği not."""
+    key: str
+    note: str
+    updated_at: datetime
+
+
 class TaskDecisionIn(BaseModel):
     decision: Literal["approve", "reject"]

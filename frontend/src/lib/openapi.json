@@ -2975,6 +2975,11 @@
             "title": "Output Format",
             "type": "string"
           },
+          "planning": {
+            "default": false,
+            "title": "Planning",
+            "type": "boolean"
+          },
           "skills": {
             "items": {
               "type": "string"
@@ -2993,6 +2998,11 @@
             "minLength": 1,
             "title": "System Prompt",
             "type": "string"
+          },
+          "task_memory": {
+            "default": false,
+            "title": "Task Memory",
+            "type": "boolean"
           },
           "temperature": {
             "default": 0.2,
@@ -8656,6 +8666,31 @@
           "cron"
         ],
         "title": "TaskIn",
+        "type": "object"
+      },
+      "TaskMemoryOut": {
+        "description": "Görev belleğinin bir kaydı (OT O4): görevin kendi kaydettiği not.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "note",
+          "updated_at"
+        ],
+        "title": "TaskMemoryOut",
         "type": "object"
       },
       "TaskOut": {
@@ -16388,6 +16423,93 @@
           }
         },
         "summary": "Request Autonomy"
+      }
+    },
+    "/tasks/{task_id}/memory": {
+      "get": {
+        "description": "Görev belleği (OT O4): görevin koşular arası kaydettiği notlar.",
+        "operationId": "task_memory_tasks__task_id__memory_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TaskMemoryOut"
+                  },
+                  "title": "Response Task Memory Tasks  Task Id  Memory Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Task Memory"
+      }
+    },
+    "/tasks/{task_id}/memory/{key}": {
+      "delete": {
+        "operationId": "forget_memory_tasks__task_id__memory__key__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Forget Memory"
       }
     },
     "/tasks/{task_id}/pause": {

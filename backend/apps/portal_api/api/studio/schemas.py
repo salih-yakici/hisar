@@ -50,6 +50,8 @@ class DefinitionIO(BaseModel):
     api_auto_tools: list[str] = Field(default_factory=list)       # auto: onaysız çalışan yazma araçları
     delegates: list["DelegateIO"] = Field(default_factory=list, max_length=5)   # alt asistanlar (ADR-047)
     code_network: bool = False                                    # sandbox'tan izin listesine HTTPS (ADR-053)
+    planning: bool = False                                        # otonom görevde uzun işte plan (OT O4)
+    task_memory: bool = False                                     # otonom görevde görev belleği (OT O4)
 
 
 class DelegateIO(BaseModel):

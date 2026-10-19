@@ -63,13 +63,18 @@ class Definition:
     delegates: tuple[Delegate, ...] = ()  # alt asistanlar (ADR-047): derinlik 1, yazma yok
     # Sandbox ağ çıkışı (ADR-053); kapalıyken sözlükte yok (eski tanımların parmak izi değişmesin)
     code_network: bool = False
+    # Otonom görev (OT O4, kademe 3–4 görevlerinde): uzun işte plan (LangChain TodoListMiddleware) ve görev belleği
+    # (LangGraph store); kapalıyken sözlükte yok (eski tanımların parmak izi değişmesin)
+    planning: bool = False
+    task_memory: bool = False
 
     def to_dict(self) -> dict:
         d = {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp),
              "api_auto_tools": list(self.api_auto_tools),
              "delegates": [{"assistant": d.assistant, "when": d.when} for d in self.delegates]}
-        if not self.code_network:
-            d.pop("code_network")
+        for flag in ("code_network", "planning", "task_memory"):
+            if not getattr(self, flag):
+                d.pop(flag)
         return d
 
     @classmethod
@@ -84,7 +89,8 @@ class Definition:
                    api_auto_tools=tuple(d.get("api_auto_tools") or ()),
                    delegates=tuple(Delegate(str(x.get("assistant", "")), str(x.get("when", "")))
                                    for x in d.get("delegates") or () if isinstance(x, dict)),
-                   code_network=bool(d.get("code_network", False)))
+                   code_network=bool(d.get("code_network", False)), planning=bool(d.get("planning", False)),
+                   task_memory=bool(d.get("task_memory", False)))
 
     def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,
                   known_mcp: frozenset[str] | set[str] | None = None, max_mcp: int = MAX_MCP,
@@ -142,7 +148,8 @@ class Definition:
         return Definition(self.model, prompt, tools, round(self.temperature, 2), self.output_format,
                           self.max_tool_calls, skills, mcp, bool(self.stream), write, bool(self.code_exec),
                           api_write, auto if api_write == "auto" else (), tuple(delegates.values()),
-                          code_network=bool(self.code_network) and bool(self.code_exec))
+                          code_network=bool(self.code_network) and bool(self.code_exec),
+                          planning=bool(self.planning), task_memory=bool(self.task_memory))
 
 
 def fingerprint(definition: Definition, collection_ids: Iterable[UUID | str]) -> str:

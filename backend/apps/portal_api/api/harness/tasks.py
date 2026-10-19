@@ -11,6 +11,7 @@ from apps.portal_api.api.harness.schemas import (
     TaskDecisionIn,
     TaskEventOut,
     TaskIn,
+    TaskMemoryOut,
     TaskOut,
     TaskRunOut,
     TaskSettingsIn,
@@ -197,6 +198,20 @@ async def trigger_by_url(tenant_id: UUID, task_id: UUID, token: str, request: Re
                          triggers: TaskTriggers = Depends(get_task_triggers)):
     """Gizli adresli olay (imza gönderemeyen sistemler; yöneticinin seçimi)."""
     return await _receive(request, tenant_id, task_id, token, triggers)
+
+
+@router.get("/{task_id}/memory", response_model=list[TaskMemoryOut])
+async def task_memory(task_id: UUID, principal: Principal = Depends(current_principal),
+                      svc: TaskService = Depends(get_task_service)):
+    """Görev belleği (OT O4): görevin koşular arası kaydettiği notlar."""
+    return [TaskMemoryOut(key=k, note=n, updated_at=u) for k, n, u in await svc.memory(principal, task_id)]
+
+
+@router.delete("/{task_id}/memory/{key}", status_code=204)
+async def forget_memory(task_id: UUID, key: str, principal: Principal = Depends(current_principal),
+                        svc: TaskService = Depends(get_task_service)):
+    await svc.forget(principal, task_id, key)
+    return Response(status_code=204)
 
 
 @router.get("/{task_id}/runs", response_model=list[TaskRunOut])

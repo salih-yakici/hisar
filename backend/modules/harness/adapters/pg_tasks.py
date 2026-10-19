@@ -58,6 +58,7 @@ class PgTaskRepository:
         await self._s.execute(text("DELETE FROM agent_tasks WHERE tenant_id = :t AND id = :i"),
                               {"t": self._t, "i": task_id})
         await self.reset_thread(task_id)
+        await self.forget(task_id)
 
     async def reset_thread(self, task_id: UUID) -> None:
         """Görevin thread'i (OT O3 K5: thread kimliği görev kimliği) — görev silinince ya da asistanı değişince
@@ -178,6 +179,21 @@ class PgTaskRepository:
                        AND created_at >= now() - make_interval(days => :d)) AS failed"""),
             {"t": self._t, "i": task_id, "d": days})).one()
         return row.since, row.lowerings, row.writes, row.failed
+
+    async def memory(self, task_id: UUID) -> list[tuple[str, str, datetime]]:
+        """Görev belleği (OT O4): LangGraph store'unun bu görevdeki kayıtları (anahtar, not, güncellenme). Ad alanı
+        paketin biçimiyle `task.<görev>`."""
+        rows = await self._s.execute(text("""
+            SELECT key, value ->> 'not' AS note, updated_at FROM store
+             WHERE tenant_id = :t AND prefix = :p ORDER BY updated_at DESC"""),
+            {"t": self._t, "p": f"task.{task_id}"})
+        return [(r.key, r.note or "", r.updated_at) for r in rows]
+
+    async def forget(self, task_id: UUID, key: str | None = None) -> int:
+        """Bellekten bir kayıt (anahtar) ya da hepsi (görev silinince)."""
+        return (await self._s.execute(text("""
+            DELETE FROM store WHERE tenant_id = :t AND prefix = :p AND (CAST(:k AS text) IS NULL OR key = :k)"""),
+            {"t": self._t, "p": f"task.{task_id}", "k": key})).rowcount
 
     async def full_autonomy(self) -> bool:
         """Kurumun "tam otonomiye izin ver" ayarı (OT O4; yalnızca owner, varsayılan kapalı)."""

@@ -95,3 +95,35 @@ async def test_deny_rule_wins_over_auto():
     out, client, pending, autonomy = await _run(rules=(AUTO_RULE, deny))
     assert client.calls == [] and pending.proposed == 0 and autonomy.records == []
     assert out.body["metadata"]["steps"][0]["error"] == "policy_denied"
+
+
+async def test_planning_and_memory_tools_only_in_autonomous_task():
+    """OT O4: asistanda plan ve görev belleği açıksa kademe 3–4 görevde `write_todos`, `hatirla`, `hatirlananlar`
+    modele verilir; bellek görevin ad alanında kalır ve sonraki koşuda okunur. Kademe 2'de ve portalda yok."""
+    from langgraph.store.memory import InMemoryStore
+
+    from modules.studio.contract import Definition
+    store = InMemoryStore()
+
+    async def stores(tenant_id):
+        return store
+    definition = Definition("medium", "Sen not asistanısın.", (), 0.1, planning=True, task_memory=True)
+
+    def build(model):
+        return AgentRunner(model, Limits(mcp_action_ttl_s=900), Search(), Library(), ConcurrencyGate(),
+                           Store(StoredAssistant("jira-asistani", "Jira", definition, ())), {}, Dir(), Client(),
+                           pending=Pending(), checkpoints=checkpoints_of(SAVER), stores=stores)
+    model = ScriptedModel(tool_call("hatirla", {"anahtar": "SCRUM-1", "not": "kapatıldı"}), answer("Tamam."))
+    await build(model).handle(caller(3), ask("Notu kaydet"), run_id=uuid.uuid4(), durable=True)
+    names = [t["function"]["name"] for t in model.calls[0][1]["tools"]]
+    assert {"write_todos", "hatirla", "hatirlananlar"} <= set(names)
+    assert (await store.aget(("task", TASK), "SCRUM-1")).value == {"not": "kapatıldı"}
+
+    model = ScriptedModel(tool_call("hatirlananlar", {}), answer("Biliyorum."))
+    out = await build(model).handle(caller(4), ask("Ne yapmıştın?"), run_id=uuid.uuid4(), durable=True)
+    assert "SCRUM-1: kapatıldı" in model.calls[1][1]["messages"][-1]["content"]
+    assert out.body["metadata"]["steps"][0]["tool"] == "hatirlananlar"
+
+    model = ScriptedModel(answer("Merhaba."))
+    await build(model).handle(caller(2), ask("Merhaba"), run_id=uuid.uuid4(), durable=True)
+    assert not {"write_todos", "hatirla"} & {t["function"]["name"] for t in model.calls[0][1].get("tools") or []}

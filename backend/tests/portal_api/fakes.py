@@ -267,6 +267,15 @@ class _FakeTasks:
     async def set_full_autonomy(self, on, actor):
         self._w.__dict__.setdefault("full_autonomy", {})[self._t] = on
 
+    async def memory(self, task_id):
+        return list(self._w.__dict__.get("task_memory", {}).get(task_id, []))
+
+    async def forget(self, task_id, key=None):
+        rows = self._w.__dict__.setdefault("task_memory", {}).get(task_id, [])
+        keep = [r for r in rows if key is not None and r[0] != key]
+        self._w.task_memory[task_id] = keep
+        return len(rows) - len(keep)
+
     async def reset_thread(self, task_id):
         self._w.__dict__.setdefault("reset_threads", []).append(task_id)
 

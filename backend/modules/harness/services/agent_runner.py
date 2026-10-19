@@ -132,7 +132,8 @@ class AgentRunner:
                  sandbox_domains: SandboxPolicy | None = None,
                  model_fallback: Callable[[str], str | None] = lambda role: None,
                  calculator: Calculator | None = None, sources: AgentSources | None = None,
-                 assistant_models: frozenset[str] | None = None, autonomy: TaskAutonomy | None = None) -> None:
+                 assistant_models: frozenset[str] | None = None, autonomy: TaskAutonomy | None = None,
+                 stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None) -> None:
         """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi)."""
         """`model_name`: asistan tanımındaki rol (strong, medium) → LiteLLM'deki model adı (models.toml, §7.5)."""
         self._models, self._limits, self._search, self._library, self._gate = models, limits, search, library, gate
@@ -161,7 +162,7 @@ class AgentRunner:
             models=models, limits=limits, search=search, library=library, store=store, gate=gate,
             resolver=self._resolver, setup=setup, mcp_directory=mcp_directory, mcp_tools=mcp_tools, pending=pending,
             checkpoints=checkpoints, harness=harness, today=today, model_name=model_name, model_context=model_context,
-            model_fallback=model_fallback, calculator=calculator, autonomy=autonomy,
+            model_fallback=model_fallback, calculator=calculator, autonomy=autonomy, stores=stores,
             release=lambda tenant: GateLease(gate, tenant).release())
 
     async def handle(self, caller: CallerKey, body: dict, *, run_id: uuid.UUID | None = None,

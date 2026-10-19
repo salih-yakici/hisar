@@ -47,6 +47,8 @@ class AssistantDefinition:
     sealed: bool = False            # mühürlü kaynak (pazaryeri): adımda argüman, çıktı, skill adı yok (MP 4b)
     hide_tools: bool = False        # mühürlüde bağlı sistem araç adları da gizli (paketin işareti, MK4)
     canary: str | None = None       # mühürlü talimattaki kurulum işareti (MP adım 5); cevapta görülürse kesilir
+    planning: bool = False          # otonom görevde uzun işte plan (OT O4, TodoListMiddleware)
+    task_memory: bool = False       # otonom görevde görev belleği (OT O4, LangGraph store)
 
     @classmethod
     def from_definition(cls, slug: str, name: str, d: Definition,
@@ -68,7 +70,8 @@ class AssistantDefinition:
                    code_exec=d.code_exec, code_network=d.code_network, api_write=d.api_write,
                    api_auto_tools=d.api_auto_tools, delegates=d.delegates,
                    skills=select(d.skills, skills or {}, skills_snapshot).tasks, sealed=sealed,
-                   hide_tools=sealed and hide_tools, canary=canary if sealed else None)
+                   hide_tools=sealed and hide_tools, canary=canary if sealed else None,
+                   planning=d.planning, task_memory=d.task_memory)
 
 
 NO_COLLECTIONS_ANSWER = (

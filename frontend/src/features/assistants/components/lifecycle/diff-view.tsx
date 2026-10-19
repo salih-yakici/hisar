@@ -30,6 +30,8 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
     mcp_write: t("Onaylı yazma"),
     code_exec: t("Kod çalıştırma"),
     code_network: t("İnternete çıkabilir"),
+    planning: t("Uzun işte plan yap"),
+    task_memory: t("Görev belleği"),
     api_write: t("API'de yazma"),
     max_tool_calls: t("Araç turu sınırı"),
   }

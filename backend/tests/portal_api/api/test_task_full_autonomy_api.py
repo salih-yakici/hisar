@@ -90,3 +90,13 @@ async def test_fire_lowers_one_level_when_full_gate_fails(client, idp, world, mc
     assert await TaskFire(world, scheduler, keys, _Runs()).fire(t.id, uuid.UUID(task["id"])) == "started"
     got = (await client.get(f"/tasks/{task['id']}")).json()
     assert keys.levels == [3] and got["level"] == 3 and got["lowered_reason"].startswith("Kurum izni kapalı")
+
+
+async def test_memory_list_and_forget(client, idp, world, mcp_gw, resolver, scheduler):  # noqa: F811
+    t, assistant, task = await _setup(client, idp, world, mcp_gw, resolver)
+    tid = uuid.UUID(task["id"])
+    world.task_memory = {tid: [("SCRUM-1", "kapatıldı", datetime.now(UTC))]}
+    assert [m["key"] for m in (await client.get(f"/tasks/{tid}/memory")).json()] == ["SCRUM-1"]
+    assert (await client.delete(f"/tasks/{tid}/memory/SCRUM-1", headers=CSRF)).status_code == 204
+    assert (await client.get(f"/tasks/{tid}/memory")).json() == []
+    assert (await client.delete(f"/tasks/{tid}/memory/yok", headers=CSRF)).status_code == 404

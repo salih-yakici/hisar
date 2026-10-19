@@ -128,7 +128,8 @@ def build_runner(state) -> AgentRunner:
                        files=getattr(state, "file_store", None), sandbox_domains=PgSandboxPolicy(state.sessions),
                        sources=agent_sources(state, store),
                        assistant_models=assistant_roles(s),
-                       autonomy=DbTaskAutonomy(state.sessions, PgAuditLog, getattr(state, "jobs_client", None)))
+                       autonomy=DbTaskAutonomy(state.sessions, PgAuditLog, getattr(state, "jobs_client", None)),
+                       stores=getattr(state.checkpointers, "store", None))   # görev belleği (OT O4)
 
 
 def build_harness_agent(http: httpx.AsyncClient, key: str, model_name: str, tools: list[dict], run_tool,

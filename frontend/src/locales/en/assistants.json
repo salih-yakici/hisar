@@ -388,5 +388,7 @@
   "“{{name}}” arşivlendi. İstediğinde arşivden çıkarabilirsin.": "“{{name}}” archived. You can unarchive it anytime.",
   "“{{name}}” arşivlensin mi?": "Archive “{{name}}”?",
   "“{{name}}” kalıcı olarak silindi.": "“{{name}}” deleted permanently.",
-  "“{{name}}” kalıcı olarak silinsin mi?": "Delete “{{name}}” permanently?"
+  "“{{name}}” kalıcı olarak silinsin mi?": "Delete “{{name}}” permanently?",
+  "Uzun işte plan yap": "Plan long tasks",
+  "Görev belleği": "Task memory"
 }

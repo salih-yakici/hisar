@@ -145,6 +145,20 @@ class TaskService:
             visible(actor, await uow.tasks.get(task_id))
             return await uow.tasks.history(task_id, min(max(limit, 1), HISTORY_MAX))
 
+    async def memory(self, actor: Principal, task_id: UUID) -> list[tuple[str, str, object]]:
+        """Görev belleği (OT O4): görevin gördüğü herkes okur (sahibi, yönetici)."""
+        async with self._scope(actor.tenant_id) as uow:
+            visible(actor, await uow.tasks.get(task_id))
+            return await uow.tasks.memory(task_id)
+
+    async def forget(self, actor: Principal, task_id: UUID, key: str) -> None:
+        async with self._scope(actor.tenant_id) as uow:
+            visible(actor, await uow.tasks.get(task_id))
+            if not await uow.tasks.forget(task_id, key):
+                raise AppError("not_found", 404, "Kayıt bulunamadı")
+            await uow.audit.append("task.memory_forgotten", resource=str(task_id), actor_type="user",
+                                   detail={"by": actor.subject})
+
     async def approvals(self, actor: Principal) -> list[TaskApproval]:
         """Onay kutusu: kendi görevlerinin onay bekleyen işlemleri (karar yalnızca sahibin)."""
         async with self._scope(actor.tenant_id) as uow:

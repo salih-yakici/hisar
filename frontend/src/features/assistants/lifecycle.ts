@@ -15,6 +15,8 @@ export type SettingChange = {
     | "mcp_write"
     | "code_exec"
     | "code_network"
+    | "planning"
+    | "task_memory"
     | "api_write"
     | "max_tool_calls"
   from: string
@@ -46,6 +48,8 @@ const SETTINGS: SettingChange["field"][] = [
   "mcp_write",
   "code_exec",
   "code_network",
+  "planning",
+  "task_memory",
   "api_write",
   "max_tool_calls",
 ]
@@ -59,7 +63,7 @@ export function diffDefinitions(
   const prompt = a.system_prompt === b.system_prompt ? null : lineDiff(a.system_prompt, b.system_prompt)
   const settings = SETTINGS.flatMap((field) => {
     // Sonradan eklenen bayrak eski tanımda yok: yok = kapalı (ADR-053)
-    const fallback = field === "code_network" ? false : ""
+    const fallback = ["code_network", "planning", "task_memory"].includes(field) ? false : ""
     const from = String(a[field] ?? fallback)
     const to = String(b[field] ?? fallback)
     return from === to ? [] : [{ field, from, to }]
