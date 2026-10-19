@@ -736,6 +736,19 @@ GET /assistants/dependency-impact?connection=|skill=  → bunu kullanan asistanl
 GET    /tenants/me/webhooks                      (owner/admin) → [{id, url, events, status, failures, last_status, last_error, last_at, created_at}]
 POST   /tenants/me/webhooks {url, events[]}      → 201 {…, secret}   imza sırrı yalnızca burada
 DELETE /tenants/me/webhooks/{id}                 → 204
+```
+
+### Otonom görevler (OT O1, ADR-073; owner/admin)
+
+```
+GET    /tasks                          → [{id, name, assistant_id, instructions, cron, owner_subject, notify, enabled,
+                                           paused_reason, last_run_id, last_run_at, created_at}]
+POST   /tasks {name, assistant_id, instructions, cron, notify}  → 201 (zamanlama DBOS'ta; kurulamazsa satır yazılmaz)
+GET    /tasks/{id} · PUT /tasks/{id} · DELETE /tasks/{id} → 204
+POST   /tasks/{id}/pause · /tasks/{id}/resume → görev
+POST   /tasks/{id}/run                 → 202 (DBOS zamanlamasını hemen tetikler; aynı denetimler)
+POST   /tasks/stop-all                 → {count}
+GET    /tasks/{id}/runs?limit=20       → [{id, status, created_at, duration_ms, answer, error_code, steps}]
 POST   /tenants/me/webhooks/{id}/rotate          → {secret}
 POST   /tenants/me/webhooks/{id}/activate        → askıdan çıkar (hata sayacı sıfırlanır)
 POST   /tenants/me/webhooks/{id}/test            → 202 teslim kaydı (deneme `run.completed`, `data.test: true`)

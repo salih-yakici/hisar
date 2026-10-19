@@ -1004,3 +1004,15 @@ CREATE TABLE mcp_user_links (                        -- RLS + FORCE, hisar_ro ka
 
 Kullanıcının belirteci Hisar veritabanında tutulmaz: LiteLLM saklar, yeniler ve iptal eder. `mcp_user_links` yalnızca
 "kim, ne zaman bağladı" (yönetici sayısı, kurum genelinde kaldırma, Bağlı hesaplarım). İki tablo da connections'ın.
+
+## Otonom görevler (göç 0064, ADR-073)
+
+```sql
+CREATE TABLE agent_tasks (                          -- harness; RLS + FORCE, hisar_ro kapalı
+  tenant_id, id, name (2–80), assistant_id (studio'ya FK yok; tetikte denetlenir), instructions (≤ 4000),
+  cron (5 alan; zamanlama DBOS'ta `task-<id>`), owner_subject, notify (none | failure | always), enabled,
+  paused_reason, last_run_id, last_run_at, PRIMARY KEY (tenant_id, id)
+);
+ALTER TABLE runs ADD task_id uuid;                  -- görevin koşuları (görev geçmişi), kanal 'task'
+-- runs.channel ve tool_rules.channels kısıtlarına 'task' eklendi
+```

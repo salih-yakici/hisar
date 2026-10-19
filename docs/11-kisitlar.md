@@ -117,6 +117,8 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `users_per_tenant` | tenant | 50 | portal-api `POST /users` (security Y5) | 1.2 |
 | `eval_cases_per_assistant` | tenant | 100 | portal-api `PUT /assistants/{id}/eval/cases` (`eval_case_limit_reached`); yerelde soru başına ~1 dk | **ADR-024 — uygulanıyor** |
 | `eval_repeats_max` | tenant | 5 | portal-api `POST /assistants/{id}/eval/runs` `repeats` üst sınırı (platform tavanı 10); token tekrar sayısıyla çarpılır | **DG — uygulanıyor** |
+| `tasks_per_tenant` | tenant | 20 | portal-api `POST /tasks`; 0 = kurumda otonom görevler kapalı (tetikte de görev durur) | **OT O1 — uygulanıyor** |
+| `task_runs_per_day` | tenant | 200 | görev tetiği (portal-api): kurumun bugünkü (Europe/Istanbul) görev koşusu; dolunca tetik atlanır, görev durmaz | **OT O1 — uygulanıyor** |
 | `eval_runs_per_day` | tenant | 10 | portal-api `POST /assistants/{id}/eval/runs`, son 24 saat (`eval_run_limit_reached`); token kiracının bütçesinden | **ADR-024 — uygulanıyor** |
 | `login_per_minute_per_ip` | global | 10 | portal-api ve ops-api `/auth/login` ile `/auth/callback` (ayrı kovalar); IPv6 /64 başına | 1.1 |
 | `signup_per_hour_per_ip` | global | 5 | portal-api `POST /signup` (ADR-014) | 1.1 |

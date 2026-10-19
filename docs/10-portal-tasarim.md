@@ -428,3 +428,12 @@ Gruplar koleksiyon erişimini belirler; ilişki ekranda açıklanmalı.
 - **Sohbet:** `auth_required` adımında "<Sistem> hesabını bağla" kartı; dönüşte bildirim ("Hesabın bağlandı…").
 - **Bağlı hesaplarım** (`/hesaplarim`, kullanıcı menüsünden, her rol): bağlantı, durum (Bağlı / Bağlı değil, tarih),
   Bağla / Kaldır. Belirteç ve süresi görünmez.
+
+## Görevler (ADR-073, OT O1; owner/admin)
+
+- **Liste** (`/gorevler`): ad, asistan, zamanlama (okunur: "Hafta içi 08:30"), durum (Etkin / Durdu + neden), son
+  çalışma; satırda "Şimdi çalıştır", "Durdur" / "Başlat"; üstte "Görev ekle", "Tümünü durdur" (onay penceresi).
+- **Form:** ad, yayındaki asistan, talimat, "Ne zaman çalışsın" (hafta içi / her gün / haftada bir / birkaç saatte bir /
+  özel cron), e-posta bildirimi. Açıklama: görev oluşturanın hesabıyla çalışır, yalnızca okur.
+- **Ayrıntı** (`/gorevler/<id>`, e-postadaki bağlantı): bilgi, düzenle / sil, geçmiş (durum, süre, adım sayısı, "Cevabı
+  göster", koşu ayrıntısına bağlantı). Boş geçmişte ve süren koşuda 5 sn'de bir yenilenir.

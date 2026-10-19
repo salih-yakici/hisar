@@ -301,3 +301,9 @@ sunucuda aracı oturumda listelenmeden tanımadığı için `LiteLLMMcpClient` �
 döner → `mcp_user_auth_required` → adım `auth_required` (+ `link`), modele "kullanıcı hesabını bağlamadı; bağla
 düğmesini söyle, işlemi yapmış gibi davranma" yönergesi. API ve gömmede kullanıcı kimliği olmadığından bu araçlar
 aynı adımla düşer.
+
+## Otonom görev kanalı (ADR-073, OT O1)
+
+Görev anahtarı (`purpose=task`, `task_id`, sahibin `user`, grupları ve rolü) portal anahtarı gibi kullanıcıyı temsil
+eder (`acts_as_user`: koleksiyon grupları, AY erişimi), kanal `task`. Yazma kararı bu kanalda yok (`deny`): kademe 0,
+yazma araçları modele verilmez; kod çalıştırma kapalı. Koşu `/v1/runs` arka plan yolundan (`runs.task_id`).

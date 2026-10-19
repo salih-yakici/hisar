@@ -1,6 +1,6 @@
 # OT — Otonom ajanlar: çekirdek özellik (tetikleyici, kademe, bütçe, durdurma, ölçüm kapısı)
 
-**Durum: O1 onaylandı (TL, 2026-10-19: "başla onaylıyorum"; K1 zaman + elle, K2 yalnızca owner/admin), uygulamada.** Kaynak: TL (2026-10-18), "tam otonomi Jira özelinde olmamalı,
+**Durum: O1 tamamlandı (2026-10-19; TL onayı "başla onaylıyorum", K1 zaman + elle, K2 owner/admin). O2 planı sonra.** Kaynak: TL (2026-10-18), "tam otonomi Jira özelinde olmamalı,
 çekirdek özellik olmalı". Sıra: AY → DG → KK → **OT**. Boyut: XL (dört aşama). ANAYASA §16 "Otonom iş akışları"
 satırı (genişleme noktası: iş akışı grafiği, tetikleyiciler, otonomi kademesi) — tarih öne çekilir (TL kararı).
 
@@ -81,6 +81,12 @@ webhook). Yeni bir ajan yolu açılmaz.
    - görev ayrıntısında koşu geçmişi (cevap + adımlar, Analitik › Koşular'a bağlantı);
    - kurum ayarında "Otonom görevler" anahtarı.
 8. **Belge:** ADR-073, docs/02, 03, 07, 10, 11.
+
+**Kanıt (2026-10-19):** göç 0064; harness `TaskService` / `TaskFire`, DBOS zamanlayıcısı (`DbosTaskScheduler`),
+`/v1/runs` başlatıcı, `task` kanalı (yazma `deny`), sahibine bildirim (runs-worker → platform `notify`); portal
+`/gorevler`. Arka uç 1999 test, ön yüz 189; e2e `tasks.spec.ts` iki boyutta (form → şimdi çalıştır → geçmişte
+tamamlanan cevap → durdur). Sapma: asistan silinince görev olayla değil tetikte durur (aynı sonuç, tüketici
+gerekmedi); kurum düzeyi durdurma ayar anahtarı yerine "Tümünü durdur".
 
 **Test:** kalıp → cron çevirisi, zamanlama oluştur / duraklat / sil (DBOS), çift tetik yok, sahibi çıkmış / erişimi
 kalkmış görev durur, yazma aracı verilmez, bütçe aşımı, API + DB (RLS). Canlı: dakikalık görev → koşu → geçmiş.

@@ -3027,3 +3027,29 @@ OAuth akışı, KK3 Bağlı hesaplarım, KK4 OBO).
   (`revoke-all`), kullanıcı kurumdan çıkınca `platform.user_removed` olayıyla connections bütün belirteçlerini siler.
 - **Kanıt:** arka uç 1975 test; e2e `mcp-oauth.spec.ts` (yerel Keycloak deneme alanı + `scripts.dev_oauth_mcp`):
   bağla → araçlar ve asistan çağrısı kullanıcı adına → kaldır → `auth_required`. OBO (KK4) ayrı plan.
+
+## ADR-073 — Otonom görevler, salt okunur (OT O1, 2026-10-19)
+
+**Bağlam.** Kurumlar asistanlara sohbet açmadan, zamanlanmış iş vermek istiyor (her sabah açık kartların özeti, haftalık
+rapor). TL kararı (2026-10-18): tam otonomi tek bir sisteme özel değil, çekirdek özellik; aşama aşama (O1–O4).
+
+**Karar (O1; TL 2026-10-19, K1 zaman + elle, K2 owner/admin).**
+- **Görev** (`agent_tasks`, harness, göç 0064): asistan + talimat + cron + sahibi + bildirim tercihi. Owner/admin yönetir.
+- **Zamanlama DBOS'un kendi zamanlayıcısıyla** (§6, yığının yeteneği): görev başına `task-<kimlik>`, cron,
+  `Europe/Istanbul`, kalıcı ve tek tetiklemeli; durdur / sürdür / şimdi çalıştır DBOS'un. Kendi zamanlama kodu yok.
+  Kural: en sık saatte bir (dakika tek sayı). Portalda hazır kalıplar cron'a çevrilir.
+- **Tek kod yolu:** tetik (portal-api, `tasks` kuyruğu; ana anahtar yalnızca orada) sahibini (kurumda mı), asistanı
+  (yayında mı, sahibine açık mı — AY) denetler, sahibine görev anahtarı basar (`purpose=task`, `user_id` = sahibi — KK
+  belirteci onun, grupları ve rolü) ve agent-service'in `/v1/runs` ucunu arka planda çağırır. Koşu `task` kanalında,
+  `runs.task_id` ile; kuyruk, işçi, kurtarma, koşu izi ve webhook aynen. `RUNS_KEY_SECRET` portal-api'ye taşınmadı.
+- **Kademe 0:** `task` kanalında yazma kararı yok (`deny`): yazma araçları modele hiç verilmez; kurum kuralları `task`
+  kanalında da geçerli. Kod çalıştırma görevde kapalı.
+- **Bütçe ve durdurma:** `tasks_per_tenant` (20; 0 = kurumda kapalı), `task_runs_per_day` (200); koşu başına mevcut ajan
+  sınırları. Durdurma: görev, kurum ("Tümünü durdur"), platform (`tasks_per_tenant=0`). Üst üste 3 başarısız koşu,
+  sahibin çıkması, asistanın silinmesi / yayından kalkması ya da erişimin kalkması görevi durdurur ve sahibine bildirir.
+- **Sonuç:** görev geçmişi (koşunun cevabı ve adım sayısı; ayrıntı Analitik › Koşular), sahibine e-posta (hiç / hata /
+  her koşu; içeriksiz, göreve bağlantı — runs-worker kuyruğa koyar, platform `notify` gönderir).
+
+**Sonuç.** O1 kabul ölçütü canlıda: form → DBOS zamanlaması → şimdi çalıştır → sahibin anahtarıyla `/v1/runs` →
+geçmişte tamamlanan cevap (e2e `tasks.spec.ts`, iki boyut). O2: olay tetikleyicisi (imzalı gelen webhook), kademe 1–2
+(taslak / onay kuyruğu), üye görevleri.
