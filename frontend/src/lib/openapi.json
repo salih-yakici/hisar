@@ -1139,6 +1139,14 @@
             "title": "Recent Errors",
             "type": "array"
           },
+          "reliability": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReliabilityOut"
+            },
+            "title": "Reliability",
+            "type": "array"
+          },
           "retention_days": {
             "title": "Retention Days",
             "type": "integer"
@@ -1240,6 +1248,14 @@
               "$ref": "#/components/schemas/RecentErrorOut"
             },
             "title": "Recent Errors",
+            "type": "array"
+          },
+          "reliability": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReliabilityOut"
+            },
+            "title": "Reliability",
             "type": "array"
           },
           "retention_days": {
@@ -6484,6 +6500,24 @@
           "request_id"
         ],
         "title": "RecentErrorOut",
+        "type": "object"
+      },
+      "ReliabilityOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "count"
+        ],
+        "title": "ReliabilityOut",
         "type": "object"
       },
       "RestoreIn": {

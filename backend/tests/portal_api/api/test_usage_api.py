@@ -68,6 +68,7 @@ async def test_assistant_health_is_contentless_named_and_admin_only(client, idp,
         "categories": [{"assistant_slug": "ik-asistani", "error_category": "guard", "n": 1},
                        {"assistant_slug": "ik-asistani", "error_category": "limit", "n": 1}],
         "guards": [{"rule": "TCKN", "n": 1}],
+        "reliability": [{"reason": "announced_action", "n": 3}],
         "connections": [{"connection": "İK Sistemi", "calls": 4, "failed": 1, "unreachable": 1, "tool_error": 0,
                          "timeout": 0}],
         "recent": [{"started_at": datetime(2026, 10, 6, 9, tzinfo=UTC), "assistant_slug": "ik-asistani",
@@ -81,6 +82,7 @@ async def test_assistant_health_is_contentless_named_and_admin_only(client, idp,
     assert (ik["name"], ik["not_found"], ik["p95_ms"]) == ("İK Asistanı", 2, 7400)
     assert ik["errors_by_category"] == {"guard": 1, "limit": 1} and doc["name"] == "Doküman asistanı"
     assert body["guard_blocks"] == [{"rule": "TCKN", "count": 1}]
+    assert body["reliability"] == [{"reason": "announced_action", "count": 3}]       # DG
     assert body["connections"][0]["failures_by_reason"] == {"unreachable": 1}
     assert body["recent_errors"][0]["request_id"] == "ab" * 16 and body["retention_days"] == 90
 

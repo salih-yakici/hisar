@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router"
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from "lucide-react"
 import { cn } from "cn"
 import { useTranslation } from "react-i18next"
+import { problemLabel } from "@/lib/problems"
 
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -81,6 +82,28 @@ export function AssistantHealthPanel({ report, overview }: { report: AssistantHe
                   <span className="truncate">{guardRuleLabel(g.rule)}</span>
                   <span className="shrink-0 text-muted-foreground tabular-nums">
                     {t("{{count}} kez", { count: g.count })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <section className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs">
+          <div className="flex flex-col gap-0.5">
+            <h3 className="text-base font-semibold">{t("Güvenilirlik")}</h3>
+            <p className="text-[13px] text-muted-foreground">
+              {t("Ajan katmanının yakalayıp yeniden denediği model hataları; çoğu kullanıcıya yansımadan düzeldi.")}
+            </p>
+          </div>
+          {(report.reliability ?? []).length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t("Bu dönemde yeniden denenen model hatası yok.")}</p>
+          ) : (
+            <ul className="flex flex-col gap-2 text-sm">
+              {(report.reliability ?? []).map((r) => (
+                <li key={r.reason} className="flex items-baseline justify-between gap-3">
+                  <span className="truncate">{problemLabel(r.reason)}</span>
+                  <span className="shrink-0 text-muted-foreground tabular-nums">
+                    {t("{{count}} kez", { count: r.count })}
                   </span>
                 </li>
               ))}

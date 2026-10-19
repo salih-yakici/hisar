@@ -596,6 +596,11 @@ export interface components {
             pending_candidates: number;
             /** Recent Errors */
             recent_errors: components["schemas"]["RecentErrorOut"][];
+            /**
+             * Reliability
+             * @default []
+             */
+            reliability: components["schemas"]["ReliabilityOut"][];
             /** Retention Days */
             retention_days: number;
             /**
@@ -1006,6 +1011,13 @@ export interface components {
              * Format: date-time
              */
             started_at: string;
+        };
+        /** ReliabilityOut */
+        ReliabilityOut: {
+            /** Count */
+            count: number;
+            /** Reason */
+            reason: string;
         };
         /** SsoConfigOut */
         SsoConfigOut: {

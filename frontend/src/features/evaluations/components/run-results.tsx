@@ -7,6 +7,7 @@ import { StepItems } from "@/components/shared/chat/steps"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Switch } from "@/components/ui/switch"
 import { k } from "@/lib/i18n"
+import { problemLabel } from "@/lib/problems"
 import type { Change } from "../report"
 import type { EvalResult } from "../types"
 
@@ -22,6 +23,12 @@ export function RunResults({ results, changes }: { results: EvalResult[]; change
   const { t } = useTranslation()
   const [onlyFailing, setOnlyFailing] = useState(false)
   const shown = onlyFailing ? results.filter((r) => !r.passed) : results
+  // DG: tekrarlı koşuda soru başına geçen / toplam deneme (kararsız: bazen geçip bazen kalan)
+  const rates = new Map<number, { passed: number; total: number }>()
+  for (const r of results) {
+    const cur = rates.get(r.position) ?? { passed: 0, total: 0 }
+    rates.set(r.position, { passed: cur.passed + (r.passed ? 1 : 0), total: cur.total + 1 })
+  }
   return (
     <div className="flex flex-col gap-3">
       <label className="flex items-center gap-2 self-end text-sm text-muted-foreground">
@@ -33,7 +40,12 @@ export function RunResults({ results, changes }: { results: EvalResult[]; change
       ) : (
         <ol className="flex flex-col divide-y rounded-lg border bg-card" aria-label={t("Sonuçlar")}>
           {shown.map((r) => (
-            <ResultRow key={r.position} result={r} change={changes.get(r.position)} />
+            <ResultRow
+              key={`${r.position}-${r.attempt ?? 0}`}
+              result={r}
+              change={(r.attempt ?? 0) === 0 ? changes.get(r.position) : undefined}
+              rate={rates.get(r.position)}
+            />
           ))}
         </ol>
       )}
@@ -41,7 +53,15 @@ export function RunResults({ results, changes }: { results: EvalResult[]; change
   )
 }
 
-function ResultRow({ result: r, change }: { result: EvalResult; change?: Change }) {
+function ResultRow({
+  result: r,
+  change,
+  rate,
+}: {
+  result: EvalResult
+  change?: Change
+  rate?: { passed: number; total: number }
+}) {
   const { t } = useTranslation()
   const verdict = VERDICT[r.verdict] ?? VERDICT.error
   const checks = [
@@ -62,6 +82,18 @@ function ResultRow({ result: r, change }: { result: EvalResult; change?: Change 
             {r.passed ? t("Geçti") : t(verdict.label)}
           </StatusBadge>
           <span className="min-w-0 flex-1 truncate text-sm">{r.question}</span>
+          {rate && rate.total > 1 && (
+            <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+              {t("deneme {{n}}", { n: (r.attempt ?? 0) + 1 })}
+              {(r.attempt ?? 0) === 0 && (
+                <StatusBadge tone={rate.passed === rate.total ? "success" : rate.passed === 0 ? "danger" : "warning"}>
+                  {rate.passed > 0 && rate.passed < rate.total
+                    ? t("kararsız {{passed}}/{{total}}", rate)
+                    : `${rate.passed}/${rate.total}`}
+                </StatusBadge>
+              )}
+            </span>
+          )}
           {change === "improved" && (
             <span className="flex items-center gap-0.5 text-xs text-success">
               <ArrowUpIcon aria-hidden className="size-3.5" />
@@ -111,6 +143,13 @@ function ResultRow({ result: r, change }: { result: EvalResult; change?: Change 
                 </li>
               ))}
             </ul>
+          )}
+          {(r.problems ?? []).length > 0 && (
+            <p className="text-[13px] text-muted-foreground">
+              {t("Ajan katmanının yakaladığı sorunlar: {{list}}", {
+                list: (r.problems ?? []).map((p) => problemLabel(p)).join(", "),
+              })}
+            </p>
           )}
           {steps.length > 0 && (
             <div className="flex flex-col gap-1 text-[13px] text-muted-foreground">

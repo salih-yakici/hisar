@@ -53,11 +53,18 @@ export const startRun = ({
   assistantId,
   draft,
   target = "draft",
+  repeats = 1,
 }: {
   assistantId: string
   draft: EvalDraft | null
   target?: EvalTarget
-}) => api.post<EvalRun>(`${base(assistantId)}/runs`, target !== "draft" ? { target } : draft ? { draft } : {})
+  /** DG: set kaç kez koşsun (kararsız soruları görmek için) */
+  repeats?: number
+}) =>
+  api.post<EvalRun>(`${base(assistantId)}/runs`, {
+    ...(target !== "draft" ? { target } : draft ? { draft } : {}),
+    ...(repeats > 1 ? { repeats } : {}),
+  })
 
 /** Kayıt (ADR-047): soru kayıtlı taslakla bir kez çalışır (okumalar canlı, yazma kuru); senaryo önerir, KAYDETMEZ. */
 export const recordCase = ({ assistantId, question }: { assistantId: string; question: string }) =>

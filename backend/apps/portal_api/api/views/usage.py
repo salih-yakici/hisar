@@ -17,6 +17,7 @@ from apps.portal_api.api.schemas import (
     QuestionTopicOut,
     RatingDayOut,
     RecentErrorOut,
+    ReliabilityOut,
     SatisfactionOut,
     UsageDayOut,
 )
@@ -108,6 +109,7 @@ def health_report_out(r) -> AssistantHealthReportOut:
         daily=[HealthDayOut(slug=d["assistant_slug"], day=d["day"], runs=int(d["runs"]), errors=int(d["errors"]),
                             not_found=int(d["not_found"]), p95_ms=int(d.get("p95_ms") or 0)) for d in r.daily],
         pending_candidates=r.pending_candidates,
+        reliability=[ReliabilityOut(**x.__dict__) for x in r.reliability],
     )
 
 
@@ -121,6 +123,7 @@ def insights_out(r) -> AssistantInsightsOut:
         connections=[ConnectionHealthOut(**c.__dict__) for c in r.connections],
         recent_errors=[RecentErrorOut(**e.__dict__) for e in r.recent_errors],
         evals=[EvalScoreOut(**e.__dict__, score=round(e.score, 4)) for e in r.evals],
+        reliability=[ReliabilityOut(**x.__dict__) for x in r.reliability],
         retention_days=get_portal_settings().assistant_run_retention_days, topics_enabled=r.topics_enabled,
         topics=[QuestionTopicOut(**t.__dict__) for t in r.topics],
         topics_computed_at=r.topics_computed_at,

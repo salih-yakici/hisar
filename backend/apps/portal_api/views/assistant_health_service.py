@@ -11,6 +11,7 @@ from apps.portal_api.views.assistant_health import (
     GuardBlocks,
     HealthReport,
     RecentError,
+    Reliability,
     name_of,
 )
 from apps.portal_api.views.ports import ViewScope
@@ -38,6 +39,7 @@ class AssistantHealthService:
             rows = await uow.runs.per_assistant(start, end, slug)
             categories = await uow.runs.errors_by_category(start, end, slug)
             guards = await uow.runs.guard_blocks(start, end, slug)
+            reliability = await uow.runs.reliability(start, end, slug)
             connections = await uow.runs.connections(start, end, slug)
             recent = await uow.runs.recent_errors(start, end, RECENT_ERRORS, slug)
             daily = await uow.runs.daily(start, end, slug)
@@ -64,4 +66,5 @@ class AssistantHealthService:
                          e["error_category"] or "internal", e["guard_rule"], e["request_id"], e.get("id"))
              for e in recent],
             self._retention, daily, pending,
+            [Reliability(str(r["reason"]), int(r["n"])) for r in reliability],
         )

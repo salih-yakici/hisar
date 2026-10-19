@@ -67,7 +67,6 @@
   "{{count}} soru_other": "{{count}} questions",
   "{{count}} soruda düzeltilecek alan var._one": "{{count}} question has fields to fix.",
   "{{count}} soruda düzeltilecek alan var._other": "{{count}} questions have fields to fix.",
-  "{{done}} / {{total}} soru değerlendirildi": "{{done}} / {{total}} questions evaluated",
   "{{n}}. soruyu sil": "Delete question {{n}}",
   "Önce soru setine soru ekle ve kaydet.": "Add questions to the set and save first.",
   "önceki koşuya göre {{delta}}": "{{delta}} vs. previous run",
@@ -158,5 +157,15 @@
   "Beklenen araçlar": "Expected tools",
   "Adım / token sınırı": "Step / token limit",
   "Adımlar ({{count}})": "Steps ({{count}})",
-  "Beklenen cevap, olmazsa olmaz ifade ya da ajan beklentisi gerekli.": "An expected answer, required phrases or an agent expectation is needed."
+  "Beklenen cevap, olmazsa olmaz ifade ya da ajan beklentisi gerekli.": "An expected answer, required phrases or an agent expectation is needed.",
+  "Tekrar": "Repeat",
+  "1 kez": "once",
+  "{{n}} kez": "{{n}} times",
+  "Aynı soru birkaç kez sorulur; bazen geçip bazen kalan (kararsız) sorular görünür. Token tekrar sayısıyla çarpılır.": "Each question is asked several times; questions that sometimes pass and sometimes fail (unstable) become visible. Tokens are multiplied by the repeat count.",
+  "{{done}} / {{total}} cevap değerlendirildi": "{{done}} / {{total}} answers evaluated",
+  "Kararsız soru": "Unstable questions",
+  "{{n}} tekrar": "{{n}} repeats",
+  "deneme {{n}}": "attempt {{n}}",
+  "kararsız {{passed}}/{{total}}": "unstable {{passed}}/{{total}}",
+  "Ajan katmanının yakaladığı sorunlar: {{list}}": "Issues caught by the agent layer: {{list}}"
 }

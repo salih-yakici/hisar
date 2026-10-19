@@ -78,6 +78,11 @@ class AssistantHealthOut(BaseModel):
     disliked: int = 0
 
 
+class ReliabilityOut(BaseModel):
+    reason: str                       # DG: ajan katmanının yakaladığı sorun (empty, fabricated_approval, …)
+    count: int                        # bu nedenle yeniden denenen model turu
+
+
 class GuardBlocksOut(BaseModel):
     rule: str                         # TCKN, IBAN… ya da "word" (kelime listesi; kelime asla)
     count: int
@@ -120,6 +125,7 @@ class AssistantHealthReportOut(BaseModel):
     recent_errors: list[RecentErrorOut]
     daily: list[HealthDayOut] = []    # asistan × gün (Analitik ısı haritası)
     pending_candidates: int = 0       # kurumda bekleyen değerlendirme adayı
+    reliability: list[ReliabilityOut] = []   # DG: yakalanıp yeniden denenen sorunlar (neden başına)
 
 
 class RatingDayOut(BaseModel):
@@ -141,6 +147,7 @@ class AssistantInsightsOut(BaseModel):
     connections: list[ConnectionHealthOut]
     recent_errors: list[RecentErrorOut]
     evals: list[EvalScoreOut]                 # son değerlendirmeler, en yeni önce
+    reliability: list[ReliabilityOut] = []    # DG: yakalanıp yeniden denenen sorunlar (neden başına)
     retention_days: int                       # koşu özeti saklama (sağlık bölümünün en çok geriye bakışı)
     topics_enabled: bool
     topics: list[QuestionTopicOut]

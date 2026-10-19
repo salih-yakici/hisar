@@ -215,3 +215,20 @@ async def test_end_user_is_recorded_and_broken_down_per_tenant(app_engine, tenan
     assert (rows[a]["runs"], rows[a]["prompt_tokens"], rows[a]["completion_tokens"], rows[a]["errors"]) == (
         2, 200, 20, 1)
     assert rows[b]["runs"] == 1                                       # globex'in aynı kimlikli kullanıcısı karışmaz
+
+
+async def test_reliability_counts_retry_reasons_without_eval(app_engine, tenants):
+    """DG: koşu izindeki yeniden deneme nedenleri sayılır; değerlendirme ve önizleme koşuları ölçüye girmez."""
+    from dataclasses import replace
+
+    tenant = tenants["globex"]["tenant"]
+    log = DbRunLog(async_sessionmaker(app_engine, expire_on_commit=False))
+    trail = ({"k": "model", "problem": "announced_action"}, {"k": "retry", "reason": "announced_action"},
+             {"k": "model"}, {"k": "retry", "reason": "fabricated_approval"})
+    await log.record(tenant, replace(_run(slug="jira"), timeline=trail))
+    await log.record(tenant, replace(_run(slug="jira"), timeline=({"k": "retry", "reason": "announced_action"},)))
+    await log.record(tenant, replace(_run(slug="jira", channel="eval"),
+                                     timeline=({"k": "retry", "reason": "empty"},)))
+    async with tenant_session(async_sessionmaker(app_engine), tenant) as s:
+        rows = await PgAssistantRunRepository(s, tenant).reliability(TODAY - timedelta(days=1), TODAY, "jira")
+    assert [(r["reason"], r["n"]) for r in rows] == [("announced_action", 2), ("fabricated_approval", 1)]

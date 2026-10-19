@@ -67,6 +67,14 @@ class PgAssistantRunRepository:
              WHERE {_RANGE} AND error_category = 'guard' GROUP BY 1 ORDER BY n DESC"""), self._p(start, end, slug))
         return [dict(r._mapping) for r in rows]
 
+    async def reliability(self, start: date, end: date, slug: str | None = None) -> list[dict]:
+        """DG: ajan katmanının yakalayıp yeniden denediği sorunlar (koşu izindeki `retry` olayları, neden başına)."""
+        rows = await self._s.execute(text(f"""
+            SELECT e->>'reason' AS reason, count(*) AS n FROM runs, jsonb_array_elements(timeline) e
+             WHERE {_RANGE} AND e->>'k' = 'retry' AND e ? 'reason' GROUP BY 1 ORDER BY n DESC"""),
+            self._p(start, end, slug))
+        return [dict(r._mapping) for r in rows]
+
     async def connections(self, start: date, end: date, slug: str | None = None) -> list[dict]:
         """MCP adımları: bağlantı adı = 'mcp:' ile '/' arası (araç adı ayrılır)."""
         rows = await self._s.execute(text(f"""

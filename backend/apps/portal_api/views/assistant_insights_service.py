@@ -65,4 +65,5 @@ class AssistantInsightsService:
             report.recent_errors,
             [EvalScore(r.id, r.finished_at, r.total, r.passed, r.partial, r.failed) for r in runs],
             enabled, [QuestionTopic(t["label"], t["questions"], t["people"], t["not_found"]) for t in topics[0]],
-            topics[1], satisfaction, builtin=assistant is None, ratings_daily=ratings, health_daily=health_daily)
+            topics[1], satisfaction, builtin=assistant is None, ratings_daily=ratings, health_daily=health_daily,
+            reliability=report.reliability)

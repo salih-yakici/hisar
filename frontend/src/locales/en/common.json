@@ -129,5 +129,11 @@
   "{{count}} kayıt": "{{count}} records",
   "Bağlı sistem boş sonuç döndü: {{names}}. Sorguyu görmek için adımları aç.": "A connected system returned an empty result: {{names}}. Open the steps to see the query.",
   "KURU": "DRY RUN",
-  "Kuru çalıştırdı (gerçek sisteme gitmedi): {{name}}": "Dry run (not sent to the real system): {{name}}"
+  "Kuru çalıştırdı (gerçek sisteme gitmedi): {{name}}": "Dry run (not sent to the real system): {{name}}",
+  "Güvenilirlik": "Reliability",
+  "Ajan katmanının yakalayıp yeniden denediği model hataları; çoğu kullanıcıya yansımadan düzeldi.": "Model mistakes the agent layer caught and retried; most were fixed before reaching the user.",
+  "Bu dönemde yeniden denenen model hatası yok.": "No retried model mistakes in this period.",
+  "üretilmemiş dosyaya bağlantı": "link to a file that wasn't produced",
+  "araç çağırmadan onay isteme": "asked for approval without calling a tool",
+  "yapacağını söyleyip yapmama": "announced an action but didn't take it"
 }

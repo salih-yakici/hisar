@@ -205,6 +205,7 @@ export function AssistantView({
           recent_errors: d.recent_errors,
           daily: d.health_daily,
           pending_candidates: d.satisfaction.pending_candidates,
+          reliability: d.reliability,
         }}
       />
     </>

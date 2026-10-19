@@ -10,7 +10,13 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from uuid import UUID
 
-from apps.portal_api.views.assistant_health import AssistantHealth, ConnectionHealth, GuardBlocks, RecentError
+from apps.portal_api.views.assistant_health import (
+    AssistantHealth,
+    ConnectionHealth,
+    GuardBlocks,
+    RecentError,
+    Reliability,
+)
 from modules.conversations.contract import Satisfaction
 from modules.platform.contract import DayUsage, Metrics
 
@@ -60,3 +66,4 @@ class AssistantInsights:
     builtin: bool = False
     ratings_daily: list[tuple[date, int, int]] = field(default_factory=list)   # gün, 👍, 👎
     health_daily: list[dict] = field(default_factory=list)                     # gün: çağrı, hata, bulamadım, p95
+    reliability: list[Reliability] = field(default_factory=list)   # DG: yakalanıp yeniden denenen sorunlar

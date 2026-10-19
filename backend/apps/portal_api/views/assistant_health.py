@@ -38,6 +38,12 @@ class GuardBlocks:
 
 
 @dataclass(frozen=True)
+class Reliability:
+    reason: str               # empty, invalid_args, fabricated_file, fabricated_approval, announced_action…
+    count: int                # ajan katmanının bu nedenle yeniden denediği model turu
+
+
+@dataclass(frozen=True)
 class ConnectionHealth:
     connection: str           # bağlı sistemin görünen adı (mcp:<ad>/<araç>)
     calls: int
@@ -68,6 +74,7 @@ class HealthReport:
     retention_days: int
     daily: list[dict] = field(default_factory=list)      # asistan × gün (ısı haritası)
     pending_candidates: int = 0                          # kurumda bekleyen değerlendirme adayı (Panel özeti)
+    reliability: list[Reliability] = field(default_factory=list)   # DG: yakalanıp yeniden denenen sorunlar
 
 
 def name_of(slug: str, names: dict[str, str]) -> str:

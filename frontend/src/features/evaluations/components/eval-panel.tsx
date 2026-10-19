@@ -61,10 +61,11 @@ export function EvalPanel({
   const [accepted, setAccepted] = useState(0)
   const start = useStartEvalRun(assistantId)
   const [target, setTarget] = useState<EvalTarget>("draft")
+  const [repeats, setRepeats] = useState(1)
 
   async function startRun() {
     try {
-      const run = await start.mutateAsync({ assistantId, draft, target })
+      const run = await start.mutateAsync({ assistantId, draft, target, repeats })
       setSelected(run.id)
       setTab("sonuclar")
       setAccepted(0)
@@ -100,6 +101,8 @@ export function EvalPanel({
         onStart={() => void startRun()}
         target={target}
         onTarget={setTarget}
+        repeats={repeats}
+        onRepeats={setRepeats}
         environments={environments}
       />
       <Tabs value={activeTab} onValueChange={setTab} className="gap-4">
@@ -167,6 +170,8 @@ function RunBar({
   onStart,
   target,
   onTarget,
+  repeats,
+  onRepeats,
   environments,
 }: {
   assistantId: string
@@ -177,6 +182,8 @@ function RunBar({
   onStart: () => void
   target: EvalTarget
   onTarget: (t: EvalTarget) => void
+  repeats: number
+  onRepeats: (n: number) => void
   environments?: { test: number | null; production: number | null }
 }) {
   const { t } = useTranslation()
@@ -191,7 +198,7 @@ function RunBar({
             <span className="font-medium">
               {latest.status === "queued"
                 ? t("Sırada bekliyor…")
-                : t("{{done}} / {{total}} soru değerlendirildi", { done: latest.done, total: latest.total })}
+                : t("{{done}} / {{total}} cevap değerlendirildi", { done: latest.done, total: latest.total })}
             </span>
             <Button
               type="button"
@@ -234,6 +241,26 @@ function RunBar({
               </select>
             </label>
           )}
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            {t("Tekrar")}
+            <select
+              className="h-8 rounded-md border bg-background px-2 text-sm text-foreground"
+              value={repeats}
+              onChange={(e) => onRepeats(Number(e.target.value))}
+              aria-describedby="tekrar-yardim"
+            >
+              {[1, 2, 3, 5].map((n) => (
+                <option key={n} value={n}>
+                  {n === 1 ? t("1 kez") : t("{{n}} kez", { n })}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span id="tekrar-yardim" className="sr-only">
+            {t(
+              "Aynı soru birkaç kez sorulur; bazen geçip bazen kalan (kararsız) sorular görünür. Token tekrar sayısıyla çarpılır."
+            )}
+          </span>
           <span className="text-xs text-muted-foreground">
             {caseCount === 0
               ? t("Önce soru setine soru ekle ve kaydet.")
@@ -277,10 +304,12 @@ function RunReport({ assistantId, run, runs }: { assistantId: string; run: EvalR
           <Stat label={k("Kısmen")} value={d.run.partial} />
           <Stat label={k("Geçmedi")} value={d.run.failed} />
           <Stat label={k("Toplam")} value={d.run.total} />
+          {d.run.repeats > 1 && <Stat label={k("Kararsız soru")} value={d.run.unstable} />}
         </dl>
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge tone={status.tone}>{t(status.label)}</StatusBadge>
           {d.run.draft && <StatusBadge tone="neutral">{t("Kaydedilmemiş ayarlar")}</StatusBadge>}
+          {d.run.repeats > 1 && <StatusBadge tone="neutral">{t("{{n}} tekrar", { n: d.run.repeats })}</StatusBadge>}
           {d.run.target !== "draft" && d.run.version != null && (
             <StatusBadge tone="neutral">
               {d.run.target === "test"

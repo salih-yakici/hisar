@@ -758,6 +758,9 @@ class _FakeRuns:
     async def guard_blocks(self, start, end, slug=None):
         return self._rows.get("guards", [])
 
+    async def reliability(self, start, end, slug=None):
+        return self._rows.get("reliability", [])
+
     async def connections(self, start, end, slug=None):
         return self._rows.get("connections", [])
 
