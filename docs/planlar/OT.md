@@ -1,6 +1,6 @@
 # OT — Otonom ajanlar: çekirdek özellik (tetikleyici, kademe, bütçe, durdurma, ölçüm kapısı)
 
-**Durum: taslak, TL onayı bekliyor; aşama aşama.** Kaynak: TL (2026-10-18), "tam otonomi Jira özelinde olmamalı,
+**Durum: genel plan taslak; O1 ayrıntısı (§6) TL onayı bekliyor.** Kaynak: TL (2026-10-18), "tam otonomi Jira özelinde olmamalı,
 çekirdek özellik olmalı". Sıra: AY → DG → KK → **OT**. Boyut: XL (dört aşama). ANAYASA §16 "Otonom iş akışları"
 satırı (genişleme noktası: iş akışı grafiği, tetikleyiciler, otonomi kademesi) — tarih öne çekilir (TL kararı).
 
@@ -43,6 +43,51 @@ kararıdır (kurum yöneticisi + dört göz + ölçüm kapısı), denetime yazı
 
 AY (koşu sahibinin erişimi), DG (ölçüm kapısı), KK (kademe 3–4'te yazma kullanıcının kimliğiyle — kurum kimliğiyle
 otonom yazma açılmaz, K1 TL kararı), bugünkü güvenilirlik denetimleri (sahte onay, ilan edip yapmama, boş cevap).
+
+## 6. O1 ayrıntılı plan — görev ve tetikleyici, salt okunur (kademe 0)
+
+Amaç: "her sabah 08:30 açık Jira kartlarını özetle" gibi bir işi, kullanıcı sohbet açmadan, görev sahibinin kimliği ve
+yetkisiyle çalıştırmak. Yazma yok (kademe 0): koşuda yazma araçları modele hiç verilmez.
+
+**Tek kod yolu:** tetiklenen görev, mevcut arka plan koşusudur (`/v1/runs`, `runs-worker`, DBOS kurtarma, koşu izi,
+webhook). Yeni bir ajan yolu açılmaz.
+
+**Adımlar:**
+1. **Veri (harness, göç 0064):** `agent_tasks` — ad, asistan (kimlik; studio'ya FK yok, asistan silinince olayla
+   görev kapanır), talimat (≤ 4000), zamanlama, sahip (kullanıcı kimliği), etkin, `next_run_at`, son koşu ve durum,
+   durdurma nedeni. `runs.task_id` (hangi görevin koşusu). RLS + FORCE.
+2. **Zamanlama (saf, bağımlılık yok):** `günlük HH:MM` · `haftalık gün(ler) HH:MM` · `her N saatte` (1–24), saat
+   dilimi Europe/Istanbul; sonraki zaman domain'de hesaplanır. Cron ifadesi yok (kütüphane gerekmez, yanlış yazılamaz).
+3. **Tetikleme (portal-api, dakikalık zamanlanmış iş):** vadesi gelen görevler `SKIP LOCKED` ile alınır, `next_run_at`
+   ilerletilir (çift tetik yok). Her görev için:
+   - sahibi hâlâ kurumda mı, asistana erişimi var mı (AY), asistan yayında mı;
+   - sahibe kısa ömürlü anahtar (`user_id` = sahibi, KK'de kullanıcı belirteci onun), amaç `task`;
+   - arka plan koşusu `/v1/runs`, girdi = talimat, `metadata.task_id`.
+   Koşul tutmuyorsa görev durur, sahibine e-posta gider. "Şimdi çalıştır" aynı yoldan.
+4. **Politika:** kanal `task`; yazma araçları verilmez (kademe 0), kurum araç kuralları `task` kanalında da geçerli.
+5. **Bütçe ve durdurma:**
+   - kısıtlar: `tasks_per_tenant` (20), `task_runs_per_day` (kurum, 200), görev başına en kısa aralık 1 saat;
+   - koşu başına mevcut ajan sınırları (tur, süre, token);
+   - durdurma üç düzeyde: görev (etkin / kapalı), kurum ("Otonom görevler" anahtarı), platform (`tasks_per_tenant=0`);
+   - üst üste 3 başarısız koşu görevi durdurur ve sahibine bildirir.
+6. **Sonuç:** koşu kaydında (mevcut); görev geçmişi ekranında cevap ve adımlar; sahibine e-posta (isteğe bağlı:
+   her koşuda / yalnızca hatada); mevcut `run.*` webhook'ları da tetiklenir.
+7. **Portal:** "Görevler" sayfası (owner/admin):
+   - liste: ad, asistan, zamanlama, son durum, sonraki çalışma;
+   - oluştur / düzenle formu: asistan, talimat, zamanlama, bildirim;
+   - "Şimdi çalıştır", durdur / başlat;
+   - görev ayrıntısında koşu geçmişi (cevap + adımlar, Analitik › Koşular'a bağlantı);
+   - kurum ayarında "Otonom görevler" anahtarı.
+8. **Belge:** ADR-073, docs/02, 03, 07, 10, 11.
+
+**Test:** zamanlama hesabı (gün ve ay sınırları, saat dilimi), çift tetik yok (iki işçi), sahibi çıkmış / erişimi
+kalkmış görev durur, yazma aracı verilmez, bütçe aşımı, API + DB (RLS). Canlı: dakikalık görev → koşu → geçmiş.
+E2E yalnızca görev oluştur + şimdi çalıştır + geçmiş.
+
+**Kararlar (TL):**
+- K1 — Olay tetikleyicisi (imzalı gelen webhook, `/v1/tasks/{id}/trigger`) O1'de mi, O2'ye mi? Öneri: O2'ye
+  (O1 zaman + elle; olay tetikleyicisi dış uç ve imza yönetimi getirir).
+- K2 — Görevi kim oluşturur? Öneri: O1'de yalnızca owner/admin; üye görevleri O2'de onay kuyruğuyla birlikte.
 
 ## 5. Kapsam dışı
 
