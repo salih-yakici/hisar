@@ -2948,3 +2948,37 @@ alt asistan daha dar kitleye açıksa uyarı (K3, engel değil).
 **Geri dönüş koşulu.** Kurumlar rol bazlı ince yetki isterse (özel roller) erişim kuralı izin matrisine taşınır;
 `allowed_groups` grup tabanlı kural olarak kalır.
 
+---
+
+## ADR-072 — Bağlı sistemlerde kullanıcı başına kimlik (KK; TASLAK, TL kararı bekliyor)
+
+**Sorun.** MCP / REST bağlantıları kurum düzeyinde tek kimlikle çalışıyor: üye bir yazma işlemini onaylasa bile işlem
+kurumun hesabıyla yapılıyor, kullanıcının o sistemdeki kendi yetkisi denetlenmiyor. Her sistemden çok sayıda MCP
+bağlanacak; yetkiyi sistem sistem, kişi kişi yönetmek ölçeklenmez (TL, 2026-10-19).
+
+**Ölçüm.** `docs/planlar/KK.md` § 4b — LiteLLM 1.103'ün hazır akışları yerelde 12 / 12 geçti: kullanıcı başına OAuth
+(kayıt, ayrım, yenileme, iptal) ve IdP belirteç değişimi (OBO, RFC 8693). Belirteçler LiteLLM veritabanında şifreli;
+ajana hiç gelmez.
+
+**Karar önerisi.**
+1. **Bağlantı başına kimlik kipi (K2, TL):** `kurum` (bugün) · `kullanıcı` · `karma` (okuma kurum, yazma kullanıcı).
+2. **Kullanıcı kipinde yol, sistemin desteklediği en iyisi** (§6: LiteLLM'in kipleri, kendi akışımız yok):
+   - *IdP güveniyorsa* — OBO (`oauth2_token_exchange`): tek giriş, ek onay yok. agent-service kullanıcının giriş
+     belirtecini geçide yalnızca sunucu tarafında geçirir (B3: kimlik belirteçten gelir).
+   - *Değilse* — kullanıcı başına OAuth (`oauth2` + `authorization_code`): kullanıcı her sistem için bir kez
+     "Hesabını bağla". Akışı **portal** yürütür (PKCE, geri dönüş portal alanında; LiteLLM dışarı açılmaz) ve belirteci
+     kullanıcının anahtarıyla geçide kaydeder; yenileme ve saklama geçidin.
+   - *ID-JAG* (kurum yönetimli yetki): standart ve IdP desteği olgunlaşınca; LiteLLM'de kip var, ölçülmedi.
+3. **Ön koşul:** her portal kullanıcısına LiteLLM kullanıcısı (idempotent), sohbet / otonom anahtarı o `user_id` ile;
+   harcama yine kurum takımına (ADR-009 değişmez).
+4. **Yaşam döngüsü:** portalda "Bağlı hesaplarım" (bağlı sistemler, süre, kaldır); kullanıcı kurumdan çıkınca bütün
+   belirteçleri silinir; yönetici bağlantıyı kurum genelinde kapatabilir, kişilerin belirtecini görmez. Otonom koşu
+   (OT) sahibinin belirteciyle; düşerse koşu durur, sahibe bildirilir. Her yazma "kim, kimin kimliğiyle" denetime.
+
+**Riskler.** LiteLLM'in MCP kimlik paketi `_experimental` adında; sürüm sabit, yükseltme bu ölçümle tekrar edilir.
+Doğrudan belirteç kaydı ucu, sunucuda kimlik bağlama `enforce` iken kapalıdır — o kipte akış geçitten yürütülür.
+
+**Açık kararlar (TL).** K1: kullanıcı kipinin ilk yolu (öneri: portal güdümlü kullanıcı başına OAuth, ardından OBO
+destekleyen kurumlar için OBO). Uygulama aşamaları ADR onayından sonra ayrı planda (KK1 ön koşul, KK2 kimlik kipi +
+OAuth akışı, KK3 Bağlı hesaplarım, KK4 OBO).
+
