@@ -335,6 +335,50 @@ tests:
         alertname: TaskFailureRateHigh
         exp_alerts: []
 
+  # --- TaskAutoWriteFailureRateHigh: dakikada 1 onaysız yazma, %40'ı başarısız → alarm; %10 → yok
+  - interval: 1m
+    input_series:
+      - series: 'hisar_task_auto_writes_total{outcome="failed"}'
+        values: "0+0.4x100"
+      - series: 'hisar_task_auto_writes_total{outcome="ok"}'
+        values: "0+0.6x100"
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: TaskAutoWriteFailureRateHigh
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "Onaysız görev yazmalarının 40% başarısız"
+              description: "Son 1 saatte görevlerin kurala uyan onaysız yazmalarının %20'sinden fazlası bağlı sistemde başarısız oldu. Kurum kurallarını (Görevde kendisi yapsın) ve bağlı sistemin durumunu incele; inen görevler: hisar_task_level_lowered_total."
+              runbook: docs/08-dagitim.md#izleme-adr-016
+  - interval: 1m
+    input_series:
+      - series: 'hisar_task_auto_writes_total{outcome="failed"}'
+        values: "0+0.1x100"
+      - series: 'hisar_task_auto_writes_total{outcome="ok"}'
+        values: "0+0.9x100"
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: TaskAutoWriteFailureRateHigh
+        exp_alerts: []
+
+  # --- TaskAutoBudgetExceeded: denemelerin %50'si bütçeye takılıyor → alarm
+  - interval: 1m
+    input_series:
+      - series: 'hisar_task_auto_writes_total{outcome="over_run"}'
+        values: "0+0.5x100"
+      - series: 'hisar_task_auto_writes_total{outcome="ok"}'
+        values: "0+0.5x100"
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: TaskAutoBudgetExceeded
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "Onaysız görev yazmalarının 50% bütçeye takıldı"
+              description: "Son 1 saatte görevlerin onaysız yazma denemelerinin %30'undan fazlası koşu ya da gün bütçesine takılıp onaya düştü. Görev talimatını ve modelin aynı işlemi tekrarlayıp tekrarlamadığını incele (task_auto_writes_per_run / per_day)."
+              runbook: docs/08-dagitim.md#izleme-adr-016
+
   # --- JobsWaitingTooLong: 40 dk bekleyen iş → alarm; 5 dk → yok
   - interval: 1m
     input_series:

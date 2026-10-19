@@ -99,6 +99,37 @@ groups:
           description: "Son 1 saatte otonom görev koşularının yarısından çoğu başarısız oldu. Model sunucusunu ve bağlı sistemleri incele; kendiliğinden duran görevler: hisar_task_auto_paused_total, koşu ayrıntısı: Analitik › Koşular (kanal: görev)."
           runbook: docs/08-dagitim.md#izleme-adr-016
 
+      # OT O3: görevin kurala uyan onaysız yazmaları bağlı sistemde başarısız oluyor (görev kendi kendine 3 hatada
+      # kademe 2'ye iner; bu alarm kurum geneli sorunu gösterir: kural geniş, sistem değişti ya da kimlik düştü).
+      - alert: TaskAutoWriteFailureRateHigh
+        expr: |
+          (
+            sum(increase(hisar_task_auto_writes_total{outcome="failed"}[1h]))
+            / sum(increase(hisar_task_auto_writes_total{outcome=~"ok|failed"}[1h]))
+          ) > 0.2
+          and sum(increase(hisar_task_auto_writes_total{outcome=~"ok|failed"}[1h])) >= 5
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "Onaysız görev yazmalarının {{ $value | humanizePercentage }} başarısız"
+          description: "Son 1 saatte görevlerin kurala uyan onaysız yazmalarının %20'sinden fazlası bağlı sistemde başarısız oldu. Kurum kurallarını (Görevde kendisi yapsın) ve bağlı sistemin durumunu incele; inen görevler: hisar_task_level_lowered_total."
+          runbook: docs/08-dagitim.md#izleme-adr-016
+
+      # OT O3: onaysız yazma bütçesi sık doluyor (koşu / gün sınırı) — görev beklenenden çok yazmaya çalışıyor.
+      - alert: TaskAutoBudgetExceeded
+        expr: |
+          (
+            sum(increase(hisar_task_auto_writes_total{outcome=~"over_run|over_day"}[1h]))
+            / sum(increase(hisar_task_auto_writes_total[1h]))
+          ) > 0.3
+          and sum(increase(hisar_task_auto_writes_total[1h])) >= 5
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "Onaysız görev yazmalarının {{ $value | humanizePercentage }} bütçeye takıldı"
+          description: "Son 1 saatte görevlerin onaysız yazma denemelerinin %30'undan fazlası koşu ya da gün bütçesine takılıp onaya düştü. Görev talimatını ve modelin aynı işlemi tekrarlayıp tekrarlamadığını incele (task_auto_writes_per_run / per_day)."
+          runbook: docs/08-dagitim.md#izleme-adr-016
+
 
       # H17: DBOS kuyrukları (portal-api kazınır). Bekleyen işlerin p95 yaşı 30 dakikayı aşıyorsa işçi durmuş ya da
       # kuyruk taşıyor (indeksleme tek eşzamanlı; toplu yüklemede birkaç dakika olağan).
