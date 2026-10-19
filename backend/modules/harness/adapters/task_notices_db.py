@@ -9,6 +9,7 @@ from dbos import DBOSClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from hisar_core import metrics
 from hisar_core.db import tenant_session
 from hisar_core.durable import DbosJobs
 from modules.harness.domain.run import Run
@@ -23,6 +24,7 @@ class DbTaskNotices:
 
     async def finished(self, run: Run) -> None:
         outcome = {"completed": "completed", "requires_action": "awaiting"}.get(run.status, "failed")
+        metrics.observe_task_run(outcome)
         try:
             async with tenant_session(self._sessions, run.tenant_id) as s:
                 row = (await s.execute(text("""

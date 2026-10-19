@@ -4,6 +4,7 @@ kimliği ve gruplarıyla, görev kimlikli anahtarla başlar."""
 import uuid
 
 import pytest
+from prometheus_client import REGISTRY
 
 from apps.portal_api import dependencies as deps
 from hisar_core.errors import AppError
@@ -135,7 +136,9 @@ async def test_fire_pauses_and_notifies_when_owner_gone_or_failing(client, idp, 
     world.__dict__.setdefault("task_runs", []).extend(
         {"tenant": t.id, "task": tid, "status": "error", "id": uuid.uuid4(), "at": None} for _ in range(3))
     fire = TaskFire(world, scheduler, _Keys(), _Runs())
+    paused = REGISTRY.get_sample_value("hisar_task_auto_paused_total", {"reason": "failures"}) or 0
     assert await fire.fire(t.id, tid) == "paused"
+    assert REGISTRY.get_sample_value("hisar_task_auto_paused_total", {"reason": "failures"}) == paused + 1
     got = (await client.get(f"/tasks/{tid}")).json()
     assert got["enabled"] is False and "3 koşu" in got["paused_reason"]
     assert scheduler.schedules[tid]["status"] == "PAUSED"

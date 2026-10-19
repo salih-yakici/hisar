@@ -11,6 +11,7 @@ import logging
 from collections.abc import Awaitable, Callable
 from uuid import UUID
 
+from hisar_core import metrics
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
@@ -52,23 +53,26 @@ class TaskFire:
                 return "skipped"
             limits = await uow.effective_limits()
             if limits[Limit.TASKS_PER_TENANT] == 0:
-                return await self._pause(uow, task, "Otonom görevler bu kurumda kapalı")
+                return await self._pause(uow, task, "Otonom görevler bu kurumda kapalı", "disabled")
             if await uow.tasks.runs_today() >= limits[Limit.TASK_RUNS_PER_DAY]:
                 log.warning("task.daily_limit")
                 return "skipped"                    # yarın yeniden; görev durmaz
             recent = await uow.tasks.recent_statuses(task_id, FAILURES_TO_PAUSE)
             if len(recent) == FAILURES_TO_PAUSE and all(s == "error" for s in recent):
-                return await self._pause(uow, task, f"Üst üste {FAILURES_TO_PAUSE} koşu başarısız oldu")
+                return await self._pause(uow, task, f"Üst üste {FAILURES_TO_PAUSE} koşu başarısız oldu",
+                                         "failures")
             owner = await uow.users.get_by_subject(task.owner_subject)
             if owner is None:
-                return await self._pause(uow, task, "Görevin sahibi artık kurumda değil")
+                return await self._pause(uow, task, "Görevin sahibi artık kurumda değil", "owner_left")
             assistant = await uow.assistants.get(task.assistant_id)
             if assistant is None or assistant.published_version is None:
-                return await self._pause(uow, task, "Asistan silinmiş ya da yayında değil")
+                return await self._pause(uow, task, "Asistan silinmiş ya da yayında değil",
+                                         "assistant_unpublished")
             if assistant.archived_at is not None:
-                return await self._pause(uow, task, "Asistan arşivde")
+                return await self._pause(uow, task, "Asistan arşivde", "assistant_archived")
             if not can_use(owner.role in (Role.OWNER, Role.ADMIN), owner.groups, assistant.allowed_groups):
-                return await self._pause(uow, task, "Görevin sahibi bu asistanı artık kullanamıyor")
+                return await self._pause(uow, task, "Görevin sahibi bu asistanı artık kullanamıyor",
+                                         "access_lost")
             instructions = task.instructions
             if event_id is not None:
                 body = await uow.tasks.event(event_id)
@@ -84,8 +88,9 @@ class TaskFire:
         log.info("task.started")
         return "started"
 
-    async def _pause(self, uow, task: AgentTask, reason: str) -> str:
-        """Görev durur, sahibine bildirim gider (iş yalnızca kimlik taşır; neden portalda görünür)."""
+    async def _pause(self, uow, task: AgentTask, reason: str, code: str) -> str:
+        """Görev durur, sahibine bildirim gider (iş yalnızca kimlik taşır; neden portalda görünür). `code`: metrik
+        etiketi (düşük kardinalite)."""
         await uow.tasks.set_enabled(task.id, False, reason)
         await uow.audit.append("task.auto_paused", resource=str(task.id), actor_type="system",
                                detail={"reason": reason})
@@ -93,7 +98,8 @@ class TaskFire:
         if owner is not None:
             await uow.jobs.enqueue(notify_job(owner.tenant_id, Notice.TASK_PAUSED, str(task.id), owner.id))
         await self._scheduler.pause(task.id)
-        log.warning("task.auto_paused")
+        metrics.observe_task_paused(code)
+        log.warning("task.auto_paused", extra={"reason_code": code})
         return "paused"
 
 

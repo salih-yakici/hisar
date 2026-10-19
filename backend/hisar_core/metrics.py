@@ -58,6 +58,20 @@ def observe_empty_answer() -> None:
     ASSISTANT_EMPTY.inc()
 
 
+# Otonom görevler (OT O2): koşu sonucu (completed | failed | awaiting = onay bekliyor) ve kendiliğinden durma nedeni
+# (kod: disabled | failures | owner_left | assistant_unpublished | assistant_archived | access_lost). Görev / kurum yok.
+TASK_RUNS = Counter("hisar_task_runs_total", "Biten görev koşuları (sonuca göre)", ["outcome"])
+TASK_AUTO_PAUSED = Counter("hisar_task_auto_paused_total", "Kendiliğinden duran görevler (nedene göre)", ["reason"])
+
+
+def observe_task_run(outcome: str) -> None:
+    TASK_RUNS.labels(outcome).inc()
+
+
+def observe_task_paused(reason: str) -> None:
+    TASK_AUTO_PAUSED.labels(reason).inc()
+
+
 # FK'sız bütünlük (HS, ANAYASA K2): başka modüldeki silinmiş kayda işaret eden bağ sayısı; beklenen 0. Etiket bağın
 # türü (ör. conversations.assistant); kiracı yok.
 MODEL_RECONCILED = Counter("hisar_models_reconciled_total",

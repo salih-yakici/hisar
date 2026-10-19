@@ -296,6 +296,45 @@ tests:
               runbook: docs/08-dagitim.md#izleme-adr-016
 
 
+  # --- TaskFailureRateHigh: dakikada 1 koşu, %60'ı başarısız → alarm
+  - interval: 1m
+    input_series:
+      - series: 'hisar_task_runs_total{outcome="failed"}'
+        values: "0+0.6x100"
+      - series: 'hisar_task_runs_total{outcome="completed"}'
+        values: "0+0.4x100"
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: TaskFailureRateHigh
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "Görev koşularının 60% başarısız"
+              description: "Son 1 saatte otonom görev koşularının yarısından çoğu başarısız oldu. Model sunucusunu ve bağlı sistemleri incele; kendiliğinden duran görevler: hisar_task_auto_paused_total, koşu ayrıntısı: Analitik › Koşular (kanal: görev)."
+              runbook: docs/08-dagitim.md#izleme-adr-016
+
+  # --- TaskFailureRateHigh: %20 başarısız ya da çok az koşu → alarm yok
+  - interval: 1m
+    input_series:
+      - series: 'hisar_task_runs_total{outcome="failed"}'
+        values: "0+0.2x100"
+      - series: 'hisar_task_runs_total{outcome="completed"}'
+        values: "0+0.8x100"
+      - series: 'hisar_task_runs_total{outcome="awaiting"}'
+        values: "0x100"
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: TaskFailureRateHigh
+        exp_alerts: []
+  - interval: 1h
+    input_series:
+      - series: 'hisar_task_runs_total{outcome="failed"}'
+        values: "0+3x3"
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: TaskFailureRateHigh
+        exp_alerts: []
+
   # --- JobsWaitingTooLong: 40 dk bekleyen iş → alarm; 5 dk → yok
   - interval: 1m
     input_series:

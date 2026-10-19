@@ -83,6 +83,22 @@ groups:
           description: "Son 10 dakikada asistan cevaplarının en yavaş %5'i 30 saniyeyi aşıyor (GPU kuyruğu, uzun bağlam ya da yavaş bağlı sistem). Hangi asistan: operatör konsolu › Asistan sağlığı; GPU: Grafana vLLM panosu."
           runbook: docs/08-dagitim.md#izleme-adr-016
 
+      # OT O2: otonom görev koşularının yarısından çoğu başarısız (görev sayısı az: oran 1 saatlik, en az 4 koşu).
+      # Görev üst üste 3 hatada kendiliğinden durur; bu alarm kurum geneli sorunu (model, bağlı sistem) gösterir.
+      - alert: TaskFailureRateHigh
+        expr: |
+          (
+            sum(increase(hisar_task_runs_total{outcome="failed"}[1h]))
+            / sum(increase(hisar_task_runs_total[1h]))
+          ) > 0.5
+          and sum(increase(hisar_task_runs_total[1h])) >= 4
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "Görev koşularının {{ $value | humanizePercentage }} başarısız"
+          description: "Son 1 saatte otonom görev koşularının yarısından çoğu başarısız oldu. Model sunucusunu ve bağlı sistemleri incele; kendiliğinden duran görevler: hisar_task_auto_paused_total, koşu ayrıntısı: Analitik › Koşular (kanal: görev)."
+          runbook: docs/08-dagitim.md#izleme-adr-016
+
 
       # H17: DBOS kuyrukları (portal-api kazınır). Bekleyen işlerin p95 yaşı 30 dakikayı aşıyorsa işçi durmuş ya da
       # kuyruk taşıyor (indeksleme tek eşzamanlı; toplu yüklemede birkaç dakika olağan).
