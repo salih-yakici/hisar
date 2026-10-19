@@ -5856,6 +5856,12 @@ export interface components {
             cron: string;
             /** Instructions */
             instructions: string;
+            /**
+             * Level
+             * @default 0
+             * @enum {integer}
+             */
+            level: 0 | 1 | 2;
             /** Name */
             name: string;
             /**
@@ -5892,6 +5898,11 @@ export interface components {
             last_run_at: string | null;
             /** Last Run Id */
             last_run_id: string | null;
+            /**
+             * Level
+             * @default 0
+             */
+            level: number;
             /** Name */
             name: string;
             /**
@@ -5903,6 +5914,12 @@ export interface components {
             owner_subject: string;
             /** Paused Reason */
             paused_reason: string | null;
+            /**
+             * Trigger
+             * @default none
+             * @enum {string}
+             */
+            trigger: "none" | "signed" | "secret_url";
         };
         /** TaskRunOut */
         TaskRunOut: {

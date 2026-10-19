@@ -100,3 +100,36 @@ async def test_archived_assistant_runs_in_no_channel():
         with pytest.raises(AppError) as exc:
             await runner(ScriptedModel(answer("x")), store=store).handle(caller, _body())
         assert exc.value.code == "assistant_archived"
+
+
+@pytest.mark.parametrize("level, assistant_write, approvals, expected", [
+    (0, True, True, "deny"),        # salt okunur
+    (1, True, True, "dry_run"),     # taslak: yazma dış sisteme gitmez
+    (2, True, True, "approve"),     # sahibinin onayıyla
+    (2, True, False, "deny"),       # onay deposu yoksa yazma yok
+    (2, False, True, "deny"),       # asistanda onaylı yazma kapalı
+    (7, True, True, "deny"),        # bilinmeyen kademe
+])
+def test_task_level_decides_writes(level, assistant_write, approvals, expected):
+    """OT O2: görev kanalında yazma kararı kademeden; araçların kurumca açılmış olması ayrıca gerekir."""
+    from modules.harness.domain.policy import write_mode
+    assert write_mode("task", assistant_write, True, approvals, task_level=level) == expected
+
+
+def test_task_level_only_from_task_key():
+    import asyncio
+
+    from modules.harness.services.caller_service import CallerService
+
+    class Keys:
+        def __init__(self, meta):
+            self.meta = meta
+
+        async def authenticate(self, key):
+            from types import SimpleNamespace
+            return SimpleNamespace(tenant_id=TENANT, alias="a", team_id="t", metadata=self.meta)
+
+    task = asyncio.run(CallerService(Keys({"purpose": "task", "task_level": 2})).authenticate("k"))
+    api = asyncio.run(CallerService(Keys({"task_level": 2})).authenticate("k"))
+    bad = asyncio.run(CallerService(Keys({"purpose": "task", "task_level": True})).authenticate("k"))
+    assert (task.task_level, api.task_level, bad.task_level) == (2, 0, 0)

@@ -33,6 +33,7 @@ class PolicyInput:
     approvals_available: bool    # onay deposu ve checkpointer bağlı mı
     api_write: str = "off"       # API kanalında asistanın kipi: off | approve | auto (ADR-046)
     embed_write: bool = False    # gömülü pencerede kurum yazmaya izin verdi mi
+    task_level: int = 0          # otonom görevin kademesi (OT O2): 0 yok · 1 kuru · 2 sahibinin onayıyla
 
 
 def decide(request: PolicyInput) -> Decision:
@@ -40,7 +41,10 @@ def decide(request: PolicyInput) -> Decision:
         return "allow"
     if not request.assistant_write:
         return "deny"
-    decision = _WRITE_BY_CHANNEL.get(request.channel, "deny")
+    if request.channel == "task":            # OT: kademe 0 yazmasız, 1 taslak (kuru), 2 sahibinin onayıyla
+        decision = {1: "dry_run", 2: "approve"}.get(request.task_level, "deny")
+    else:
+        decision = _WRITE_BY_CHANNEL.get(request.channel, "deny")
     if request.channel == "api" and request.api_write not in ("approve", "auto"):
         return "deny"
     if request.channel == "embed" and not request.embed_write:
@@ -51,9 +55,10 @@ def decide(request: PolicyInput) -> Decision:
 
 
 def write_mode(channel: str, assistant_write: bool, has_user: bool, approvals_available: bool,
-               api_write: str = "off", embed_write: bool = False) -> Decision:
+               api_write: str = "off", embed_write: bool = False, task_level: int = 0) -> Decision:
     """Bu çalıştırmada yazma araçlarının kaderi: `deny` ise modele hiç verilmez."""
-    return decide(PolicyInput("write", channel, assistant_write, has_user, approvals_available, api_write, embed_write))
+    return decide(PolicyInput("write", channel, assistant_write, has_user, approvals_available, api_write, embed_write,
+                              task_level))
 
 
 def auto_approved(channel: str, api_write: str, auto_tools: tuple[str, ...], tool: str) -> bool:

@@ -102,8 +102,8 @@ class CallKeys(Protocol):
         ...
 
     async def task_key(self, tenant_id: UUID, team: str, slug: str, subject: str, groups: tuple[str, ...],
-                       manager: bool, task_id: UUID) -> str:
-        """Otonom görev anahtarı (OT O1): sahibinin kimliğiyle, görev kimlikli, önbelleksiz."""
+                       manager: bool, task_id: UUID, level: int = 0) -> str:
+        """Otonom görev anahtarı (OT O1): sahibinin kimliğiyle, görev kimlikli ve kademeli, önbelleksiz."""
         ...
 
     async def renew(self, tenant_id: UUID, subject: str, groups: tuple[str, ...], manager: bool = False) -> None:

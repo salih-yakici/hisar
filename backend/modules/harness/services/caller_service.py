@@ -27,7 +27,8 @@ class CallerService:
                          embed_assistant=assistant, embed_restricted=embed.get("restricted") is True,
                          user=_user(meta.get("user")) if purpose in ("portal-chat", "task") else None,
                          manager=purpose in ("portal-chat", "task") and meta.get("manager") is True,
-                         task_id=_task(meta.get("task_id")) if purpose == "task" else None)
+                         task_id=_task(meta.get("task_id")) if purpose == "task" else None,
+                         task_level=_level(meta.get("task_level")) if purpose == "task" else 0)
 
 
 def _groups(raw: object) -> tuple[str, ...]:
@@ -43,6 +44,10 @@ def _user(raw: object) -> str | None:
 
 def _purpose(raw: object) -> str | None:
     return raw if raw in ("portal-chat", "embed", "task") else None
+
+
+def _level(raw: object) -> int:
+    return raw if isinstance(raw, int) and not isinstance(raw, bool) and 0 <= raw <= 2 else 0
 
 
 def _task(raw: object) -> str | None:

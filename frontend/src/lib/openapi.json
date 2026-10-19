@@ -8420,6 +8420,16 @@
             "title": "Instructions",
             "type": "string"
           },
+          "level": {
+            "default": 0,
+            "enum": [
+              0,
+              1,
+              2
+            ],
+            "title": "Level",
+            "type": "integer"
+          },
           "name": {
             "maxLength": 80,
             "minLength": 2,
@@ -8499,6 +8509,11 @@
             ],
             "title": "Last Run Id"
           },
+          "level": {
+            "default": 0,
+            "title": "Level",
+            "type": "integer"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -8526,6 +8541,16 @@
               }
             ],
             "title": "Paused Reason"
+          },
+          "trigger": {
+            "default": "none",
+            "enum": [
+              "none",
+              "signed",
+              "secret_url"
+            ],
+            "title": "Trigger",
+            "type": "string"
           }
         },
         "required": [

@@ -101,7 +101,7 @@ class _Keys:
     def __init__(self):
         self.minted = []
 
-    async def __call__(self, tenant_id, team, slug, subject, groups, manager, task_id):
+    async def __call__(self, tenant_id, team, slug, subject, groups, manager, task_id, level=0):
         self.minted.append((subject, groups, manager, task_id))
         return "sk-task"
 

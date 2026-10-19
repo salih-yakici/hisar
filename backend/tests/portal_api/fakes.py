@@ -238,7 +238,7 @@ class _FakeTasks:
     async def create(self, draft, owner_subject):
         from modules.harness.domain.tasks import AgentTask
         task = AgentTask(uuid4(), draft.name, draft.assistant_id, draft.instructions, draft.cron, owner_subject,
-                         draft.notify, True, None, None, None, _now())
+                         draft.notify, True, None, None, None, _now(), draft.level)
         self._all()[task.id] = (self._t, task)
         return task
 
@@ -247,7 +247,7 @@ class _FakeTasks:
         if task_id not in self._mine():
             return None
         task = replace(self._mine()[task_id], name=draft.name, assistant_id=draft.assistant_id,
-                       instructions=draft.instructions, cron=draft.cron, notify=draft.notify)
+                       instructions=draft.instructions, cron=draft.cron, notify=draft.notify, level=draft.level)
         self._all()[task_id] = (self._t, task)
         return task
 
@@ -1451,7 +1451,7 @@ class FakeApiKeyGateway:
         return key.id, secret
 
     async def create_chat_key(self, team_id, tenant_id, slug, groups, ttl_s, user=None, manager=False,
-                              task_id=None):
+                              task_id=None, task_level=0):
         secret = ("sk-task-" if task_id else "sk-chat-") + secrets.token_urlsafe(8)
         self.__dict__.setdefault("chat_managers", {})[secret] = manager
         if task_id:                                            # OT O1: görev anahtarı (kim, hangi görev)

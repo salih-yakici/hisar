@@ -186,7 +186,7 @@ class LiteLLMAdmin:
 
     async def create_chat_key(self, team_id: str, tenant_id: UUID, slug: str, groups: tuple[str, ...],
                               ttl_s: int, user: str | None = None, manager: bool = False,
-                              task_id: UUID | None = None) -> tuple[str, str]:
+                              task_id: UUID | None = None, task_level: int = 0) -> tuple[str, str]:
         """Portal "Asistana sor" anahtarı: kiracı takımında (harcama kiracıya, ADR-009), kısa ömürlü,
         kullanıcının grupları ve kimliği metadata'da (agent-service yalnızca bunu güvenilir kaynak sayar;
         kimlik onaylı yazmada işlemi öneren kişiyi bağlar, ADR-040). `user_id` aynı kimlik: geçit kullanıcı başına
@@ -195,6 +195,7 @@ class LiteLLMAdmin:
                 "user_groups": list(groups)}
         if task_id:                     # OT O1: görev anahtarı — harness yazma araçlarını vermez (kanal task)
             meta["task_id"] = str(task_id)
+            meta["task_level"] = task_level         # OT O2: 0 yazmasız · 1 kuru · 2 sahibinin onayıyla
         if user:
             meta["user"] = user
         if manager:                     # AY: gruba kısıtlı asistan yöneticiye açık

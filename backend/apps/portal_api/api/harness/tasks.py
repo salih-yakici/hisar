@@ -19,7 +19,7 @@ def _out(t: AgentTask) -> TaskOut:
 
 
 def _draft(body: TaskIn) -> TaskDraft:
-    return TaskDraft(body.name, body.assistant_id, body.instructions, body.cron, body.notify)
+    return TaskDraft(body.name, body.assistant_id, body.instructions, body.cron, body.notify, body.level)
 
 
 @router.get("", response_model=list[TaskOut])

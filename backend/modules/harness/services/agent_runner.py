@@ -191,7 +191,7 @@ class AgentRunner:
         # değerlendirme) ya da yok (API, gömme, taslak, kimliksiz anahtar)
         write = write_mode(channel, assistant.mcp_write and assistant.slug != DRAFT_SLUG, caller.user is not None,
                            self._pending is not None and self._checkpoints is not None,
-                           api_write=assistant.api_write, embed_write=ctx.embed_write)
+                           api_write=assistant.api_write, embed_write=ctx.embed_write, task_level=caller.task_level)
         decision = action(body)
         # Alt asistanın yazma önerisi (ADR-054) üst çalıştırmanın kartıdır: kendi yazması olmayan asistan da karar alır
         if decision is not None and write != "approve" and not (assistant.delegates and ctx.approvals_ready):

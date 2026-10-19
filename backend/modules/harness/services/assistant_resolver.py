@@ -132,7 +132,8 @@ class AssistantResolver:
         """Alt asistanın yazma kipi (ADR-054): kanal ve onaylayan özne üstten; açıp açmamak alt asistanın kendi
         ayarı (onaylı yazma, API kipi). Onay için üst çalıştırma durdurulabilir olmalı (`approvals`)."""
         decision = write_mode(ctx.channel, sub.mcp_write, ctx.approvals_ready, ctx.approvals_ready,
-                              api_write=sub.api_write, embed_write=ctx.embed_write)
+                              api_write=sub.api_write, embed_write=ctx.embed_write,
+                              task_level=ctx.caller.task_level)
         return "deny" if decision == "approve" and not approvals else decision
 
     async def available_skills(self, tenant: uuid.UUID, selected: tuple[str, ...]) -> dict[str, Skill]:

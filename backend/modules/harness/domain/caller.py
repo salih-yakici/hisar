@@ -25,6 +25,8 @@ class CallerKey:
     manager: bool = False
     # metadata.task_id (OT O1): otonom görev anahtarı — görev sahibinin kimliği ve gruplarıyla, yazmasız (kademe 0)
     task_id: str | None = None
+    # metadata.task_level (OT O2): 0 salt okunur · 1 taslak (yazma kuru) · 2 onaylı (sahibinin onayıyla)
+    task_level: int = 0
 
     @property
     def is_portal_chat(self) -> bool:

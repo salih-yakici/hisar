@@ -21,7 +21,7 @@ from modules.studio.contract import can_use
 
 log = logging.getLogger("hisar.tasks")
 HISTORY_MAX = 50
-TaskKey = Callable[[UUID, str, str, str, tuple[str, ...], bool, UUID], Awaitable[str]]
+TaskKey = Callable[[UUID, str, str, str, tuple[str, ...], bool, UUID, int], Awaitable[str]]
 
 
 class TaskService:
@@ -158,7 +158,8 @@ class TaskFire:
             team, tenant = await uow.tenants.litellm_team(), await uow.tenants.get()
         if team is None or tenant is None:
             return "skipped"                        # kurum etkin değil
-        key = await self._task_key(tenant_id, team, tenant.slug, owner.subject, owner.groups, manager, task_id)
+        key = await self._task_key(tenant_id, team, tenant.slug, owner.subject, owner.groups, manager, task_id,
+                                   task.level)
         run_id = await self._runs.start(key, assistant.slug, task.instructions)
         async with self._scope(tenant_id) as uow:
             await uow.tasks.record_fire(task_id, run_id)

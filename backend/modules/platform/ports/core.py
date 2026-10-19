@@ -268,7 +268,7 @@ class ApiKeyGateway(Protocol):
 
     async def create_chat_key(self, team_id: str, tenant_id: UUID, slug: str, groups: tuple[str, ...],
                               ttl_s: int, user: str | None = None, manager: bool = False,
-                              task_id: UUID | None = None) -> tuple[str, str]:
+                              task_id: UUID | None = None, task_level: int = 0) -> tuple[str, str]:
         """(anahtar kimliği, ham anahtar). metadata.purpose = portal-chat; `task_id` verilirse task (OT O1)."""
         ...
 

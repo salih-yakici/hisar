@@ -48,6 +48,7 @@ class TaskIn(BaseModel):
     instructions: str = Field(min_length=1, max_length=4000)
     cron: str = Field(min_length=9, max_length=100, description="5 alanlı cron, Europe/Istanbul; en sık saatte bir")
     notify: Literal["none", "failure", "always"] = "failure"
+    level: Literal[0, 1, 2] = 0     # 0 salt okunur · 1 taslak (yazma kuru) · 2 onaylı (sahibinin onayıyla)
 
 
 class TaskOut(BaseModel):
@@ -63,6 +64,8 @@ class TaskOut(BaseModel):
     last_run_id: UUID | None
     last_run_at: datetime | None
     created_at: datetime
+    level: int = 0
+    trigger: Literal["none", "signed", "secret_url"] = "none"
 
 
 class TaskRunOut(BaseModel):

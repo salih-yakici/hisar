@@ -10,14 +10,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from modules.harness.domain.tasks import TIMEZONE, AgentTask, TaskDraft, TaskRun
 
 _COLS = ("id, name, assistant_id, instructions, cron, owner_subject, notify, enabled, paused_reason, last_run_id, "
-         "last_run_at, created_at")
+         "last_run_at, created_at, level, CASE WHEN trigger_secret_enc IS NOT NULL THEN 'signed' "
+         "WHEN trigger_url_hash IS NOT NULL THEN 'secret_url' ELSE 'none' END AS trigger")
 _PUBLIC = {"pending": "queued", "running": "running", "interrupted": "requires_action", "success": "completed",
            "error": "failed"}
 
 
 def _task(r) -> AgentTask:
     return AgentTask(r.id, r.name, r.assistant_id, r.instructions, r.cron, r.owner_subject, r.notify, r.enabled,
-                     r.paused_reason, r.last_run_id, r.last_run_at, r.created_at)
+                     r.paused_reason, r.last_run_id, r.last_run_at, r.created_at, r.level, r.trigger)
 
 
 class PgTaskRepository:
@@ -36,18 +37,18 @@ class PgTaskRepository:
 
     async def create(self, draft: TaskDraft, owner_subject: str) -> AgentTask:
         r = (await self._s.execute(text(f"""
-            INSERT INTO agent_tasks (tenant_id, name, assistant_id, instructions, cron, owner_subject, notify)
-            VALUES (:t, :n, :a, :i, :c, :o, :no) RETURNING {_COLS}"""),
+            INSERT INTO agent_tasks (tenant_id, name, assistant_id, instructions, cron, owner_subject, notify, level)
+            VALUES (:t, :n, :a, :i, :c, :o, :no, :lv) RETURNING {_COLS}"""),
             {"t": self._t, "n": draft.name, "a": draft.assistant_id, "i": draft.instructions, "c": draft.cron,
-             "o": owner_subject, "no": draft.notify})).one()
+             "o": owner_subject, "no": draft.notify, "lv": draft.level})).one()
         return _task(r)
 
     async def update(self, task_id: UUID, draft: TaskDraft) -> AgentTask | None:
         r = (await self._s.execute(text(f"""
             UPDATE agent_tasks SET name = :n, assistant_id = :a, instructions = :i, cron = :c, notify = :no,
-                   updated_at = now() WHERE tenant_id = :t AND id = :id RETURNING {_COLS}"""),
+                   level = :lv, updated_at = now() WHERE tenant_id = :t AND id = :id RETURNING {_COLS}"""),
             {"t": self._t, "id": task_id, "n": draft.name, "a": draft.assistant_id, "i": draft.instructions,
-             "c": draft.cron, "no": draft.notify})).first()
+             "c": draft.cron, "no": draft.notify, "lv": draft.level})).first()
         return _task(r) if r else None
 
     async def delete(self, task_id: UUID) -> None:
