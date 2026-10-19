@@ -10,6 +10,7 @@ from uuid import UUID
 from hisar_core.identity import Role
 
 PORTAL_CHAT_PURPOSE = "portal-chat"
+TASK_PURPOSE = "task"                 # otonom görev anahtarı (OT O1): sahibinin kimliğiyle, yazmasız
 
 
 EMBED_PURPOSE = "embed"                 # gömme oturumunun kısa ömürlü anahtarı (ADR-020); listede görünmez

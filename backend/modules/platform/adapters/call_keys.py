@@ -16,7 +16,8 @@ class KeyIssuer(Protocol):
     """LiteLLM yönetimi (master key; portal-api'nin adaptörü)."""
 
     async def create_chat_key(self, team_id: str, tenant_id: UUID, slug: str, groups: tuple[str, ...],
-                              ttl_s: int, user: str | None = None, manager: bool = False) -> tuple[str, str]: ...
+                              ttl_s: int, user: str | None = None, manager: bool = False,
+                              task_id: UUID | None = None) -> tuple[str, str]: ...
 
     async def delete_key(self, key_id: str) -> None: ...
 
@@ -56,6 +57,15 @@ class PlatformCallKeys:
                 await self._issuer.delete_key(previous)      # süresi dolmuş anahtarlar LiteLLM'de birikmesin
             except AppError:
                 log.warning("chat_key.cleanup_deferred")
+        return secret
+
+    async def task_key(self, tenant_id: UUID, team: str, slug: str, subject: str, groups: tuple[str, ...],
+                       manager: bool, task_id: UUID) -> str:
+        """Otonom görev koşusu (OT O1): sahibinin kimliği ve gruplarıyla, görev kimlikli, önbelleğe girmeyen yeni
+        anahtar (koşu kuyrukta beklerken geçerli kalsın diye çağrı anahtarı ömrü). Kaydı süresi dolunca LiteLLM'de
+        geçersizleşir."""
+        _, secret = await self._issuer.create_chat_key(team, tenant_id, slug, groups, CALL_KEY_TTL_S, user=subject,
+                                                       manager=manager, task_id=task_id)
         return secret
 
     async def renew(self, tenant_id: UUID, subject: str, groups: tuple[str, ...], manager: bool = False) -> None:

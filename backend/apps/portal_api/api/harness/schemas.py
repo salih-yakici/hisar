@@ -39,3 +39,41 @@ class WebhookDeliveryOut(BaseModel):
     last_error: str | None
     created_at: datetime
     delivered_at: datetime | None
+
+
+# --- Otonom görevler (OT O1, ADR-073) ---------------------------------------------------------------------------
+class TaskIn(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    assistant_id: UUID
+    instructions: str = Field(min_length=1, max_length=4000)
+    cron: str = Field(min_length=9, max_length=100, description="5 alanlı cron, Europe/Istanbul; en sık saatte bir")
+    notify: Literal["none", "failure", "always"] = "failure"
+
+
+class TaskOut(BaseModel):
+    id: UUID
+    name: str
+    assistant_id: UUID
+    instructions: str
+    cron: str
+    owner_subject: str
+    notify: Literal["none", "failure", "always"]
+    enabled: bool
+    paused_reason: str | None
+    last_run_id: UUID | None
+    last_run_at: datetime | None
+    created_at: datetime
+
+
+class TaskRunOut(BaseModel):
+    id: UUID
+    status: str
+    created_at: datetime
+    duration_ms: int | None
+    answer: str | None
+    error_code: str | None
+    steps: int
+
+
+class TasksStoppedOut(BaseModel):
+    count: int

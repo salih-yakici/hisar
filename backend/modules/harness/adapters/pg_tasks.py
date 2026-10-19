@@ -1,0 +1,91 @@
+"""TaskRepository'nin Postgres uygulaması (OT O1, göç 0064): `agent_tasks` ve görevin koşuları (`runs.task_id`).
+RLS + açık tenant_id (ANAYASA §7.1). Koşu çıktısından yalnızca cevap metni ve adım sayısı okunur."""
+from __future__ import annotations
+
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from modules.harness.domain.tasks import TIMEZONE, AgentTask, TaskDraft, TaskRun
+
+_COLS = ("id, name, assistant_id, instructions, cron, owner_subject, notify, enabled, paused_reason, last_run_id, "
+         "last_run_at, created_at")
+_PUBLIC = {"pending": "queued", "running": "running", "interrupted": "requires_action", "success": "completed",
+           "error": "failed"}
+
+
+def _task(r) -> AgentTask:
+    return AgentTask(r.id, r.name, r.assistant_id, r.instructions, r.cron, r.owner_subject, r.notify, r.enabled,
+                     r.paused_reason, r.last_run_id, r.last_run_at, r.created_at)
+
+
+class PgTaskRepository:
+    def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:
+        self._s, self._t = session, tenant_id
+
+    async def all(self) -> list[AgentTask]:
+        rows = await self._s.execute(text(f"SELECT {_COLS} FROM agent_tasks WHERE tenant_id = :t ORDER BY created_at"),
+                                     {"t": self._t})
+        return [_task(r) for r in rows]
+
+    async def get(self, task_id: UUID) -> AgentTask | None:
+        r = (await self._s.execute(text(f"SELECT {_COLS} FROM agent_tasks WHERE tenant_id = :t AND id = :i"),
+                                   {"t": self._t, "i": task_id})).first()
+        return _task(r) if r else None
+
+    async def create(self, draft: TaskDraft, owner_subject: str) -> AgentTask:
+        r = (await self._s.execute(text(f"""
+            INSERT INTO agent_tasks (tenant_id, name, assistant_id, instructions, cron, owner_subject, notify)
+            VALUES (:t, :n, :a, :i, :c, :o, :no) RETURNING {_COLS}"""),
+            {"t": self._t, "n": draft.name, "a": draft.assistant_id, "i": draft.instructions, "c": draft.cron,
+             "o": owner_subject, "no": draft.notify})).one()
+        return _task(r)
+
+    async def update(self, task_id: UUID, draft: TaskDraft) -> AgentTask | None:
+        r = (await self._s.execute(text(f"""
+            UPDATE agent_tasks SET name = :n, assistant_id = :a, instructions = :i, cron = :c, notify = :no,
+                   updated_at = now() WHERE tenant_id = :t AND id = :id RETURNING {_COLS}"""),
+            {"t": self._t, "id": task_id, "n": draft.name, "a": draft.assistant_id, "i": draft.instructions,
+             "c": draft.cron, "no": draft.notify})).first()
+        return _task(r) if r else None
+
+    async def delete(self, task_id: UUID) -> None:
+        await self._s.execute(text("DELETE FROM agent_tasks WHERE tenant_id = :t AND id = :i"),
+                              {"t": self._t, "i": task_id})
+
+    async def set_enabled(self, task_id: UUID, enabled: bool, reason: str | None) -> None:
+        await self._s.execute(text("""
+            UPDATE agent_tasks SET enabled = :e, paused_reason = :r, updated_at = now()
+             WHERE tenant_id = :t AND id = :i"""),
+            {"t": self._t, "i": task_id, "e": enabled, "r": None if enabled else (reason or "")[:300] or None})
+
+    async def record_fire(self, task_id: UUID, run_id: UUID) -> None:
+        await self._s.execute(text("""
+            UPDATE agent_tasks SET last_run_id = :r, last_run_at = now() WHERE tenant_id = :t AND id = :i"""),
+            {"t": self._t, "i": task_id, "r": run_id})
+
+    async def count(self) -> int:
+        return (await self._s.execute(text("SELECT count(*) FROM agent_tasks WHERE tenant_id = :t"),
+                                      {"t": self._t})).scalar_one()
+
+    async def recent_statuses(self, task_id: UUID, n: int) -> list[str]:
+        rows = await self._s.execute(text("""
+            SELECT status FROM runs WHERE tenant_id = :t AND task_id = :i ORDER BY created_at DESC LIMIT :n"""),
+            {"t": self._t, "i": task_id, "n": n})
+        return [r.status for r in rows]
+
+    async def runs_today(self) -> int:
+        return (await self._s.execute(text("""
+            SELECT count(*) FROM runs WHERE tenant_id = :t AND channel = 'task'
+               AND created_at >= date_trunc('day', now() AT TIME ZONE :tz) AT TIME ZONE :tz"""),
+            {"t": self._t, "tz": TIMEZONE})).scalar_one()
+
+    async def history(self, task_id: UUID, limit: int) -> list[TaskRun]:
+        rows = await self._s.execute(text("""
+            SELECT id, status, created_at, duration_ms, output ->> 'text' AS answer, error_code,
+                   COALESCE(jsonb_array_length(output -> 'steps'), 0) AS steps
+              FROM runs WHERE tenant_id = :t AND task_id = :i ORDER BY created_at DESC LIMIT :n"""),
+            {"t": self._t, "i": task_id, "n": limit})
+        return [TaskRun(r.id, _PUBLIC.get(r.status, r.status), r.created_at, r.duration_ms, r.answer, r.error_code,
+                        r.steps) for r in rows]

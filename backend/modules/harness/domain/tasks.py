@@ -1,0 +1,80 @@
+"""Otonom görev (OT O1, ADR-073): saf kurallar. Zamanlama DBOS'un kendi zamanlayıcısında (cron, saat dilimi, kalıcı,
+tek tetik); burada yalnızca görev kaydı ve kurum kuralı: en sık saatte bir (dakika alanı tek sayı).
+
+Görev, sahibinin kimliği ve erişimiyle çalışır (AY grup erişimi, KK kullanıcı belirteci onun); kademe 0: yazma yok.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import datetime
+from uuid import UUID
+
+from hisar_core.errors import AppError
+
+TIMEZONE = "Europe/Istanbul"
+NOTIFY = ("none", "failure", "always")
+NAME_MIN, NAME_MAX, INSTRUCTIONS_MAX = 2, 80, 4000
+FAILURES_TO_PAUSE = 3          # üst üste başarısız koşu: görev durur, sahibine bildirim
+
+
+@dataclass(frozen=True)
+class AgentTask:
+    id: UUID
+    name: str
+    assistant_id: UUID
+    instructions: str
+    cron: str
+    owner_subject: str
+    notify: str
+    enabled: bool
+    paused_reason: str | None
+    last_run_id: UUID | None
+    last_run_at: datetime | None
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class TaskDraft:
+    name: str
+    assistant_id: UUID
+    instructions: str
+    cron: str
+    notify: str = "failure"
+
+
+@dataclass(frozen=True)
+class TaskRun:
+    """Görevin bir koşusu (görev geçmişi): durum, cevap metni (sahibinin ve kurum yöneticisinin gördüğü)."""
+    id: UUID
+    status: str                # queued | running | completed | failed | requires_action | cancelled
+    created_at: datetime
+    duration_ms: int | None
+    answer: str | None
+    error_code: str | None
+    steps: int
+
+
+_MINUTE = re.compile(r"^([0-9]|[1-5][0-9])$")
+
+
+def schedule_name(task_id: UUID) -> str:
+    """DBOS zamanlamasının adı (kurum kimliği gerekmez: görev kimliği tekil)."""
+    return f"task-{task_id}"
+
+
+def clean(draft: TaskDraft) -> TaskDraft:
+    name = " ".join(draft.name.split())
+    if not NAME_MIN <= len(name) <= NAME_MAX:
+        raise AppError("validation_error", 422, f"Ad {NAME_MIN}–{NAME_MAX} karakter olmalı")
+    text = draft.instructions.strip()
+    if not text or len(text) > INSTRUCTIONS_MAX:
+        raise AppError("validation_error", 422, f"Talimat 1–{INSTRUCTIONS_MAX} karakter olmalı")
+    fields = draft.cron.split()
+    # 5 alan (saniye yok) ve dakika tek sayı: en sık saatte bir. Alanların geri kalanını DBOS doğrular.
+    if len(fields) != 5 or not _MINUTE.fullmatch(fields[0]):
+        raise AppError("task_schedule_invalid", 422,
+                       "Zamanlama en sık saatte bir olabilir (dakika tek sayı, ör. “30 8 * * 1-5”)")
+    if draft.notify not in NOTIFY:
+        raise AppError("validation_error", 422, "Bildirim: none, failure ya da always")
+    return TaskDraft(name, draft.assistant_id, text, " ".join(fields), draft.notify)

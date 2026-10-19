@@ -77,6 +77,19 @@ class SmtpNotifier:
         )
         await asyncio.to_thread(self._send, msg)
 
+    async def task_notice(self, to: str, tenant_name: str, task_id: str, kind: str) -> None:
+        """OT O1: görev durdu ya da koşusu bitti. Cevap metni e-postaya girmez (içerik portalda)."""
+        subject, body = {
+            "paused": ("otonom görevin durdu", "Otonom görevin durduruldu. Nedeni ve geçmişi portalda:"),
+            "completed": ("otonom görevin tamamlandı", "Otonom görevin çalıştı. Sonucu portalda gör:"),
+            "failed": ("otonom görevin başarısız oldu", "Otonom görevin bu kez tamamlanamadı. Ayrıntı portalda:"),
+        }.get(kind, ("otonom görev", "Ayrıntı portalda:"))
+        msg = EmailMessage()
+        msg["From"], msg["To"] = self._sender, to
+        msg["Subject"] = f"{tenant_name}: {subject}"
+        msg.set_content(f"{body}\n\n{self._portal_url}/gorevler/{task_id}\n")
+        await asyncio.to_thread(self._send, msg)
+
     def _send(self, msg: EmailMessage) -> None:
         sec, context = self._security, ssl.create_default_context()      # sertifika ve ana makine adı doğrulanır
         if sec.ssl:

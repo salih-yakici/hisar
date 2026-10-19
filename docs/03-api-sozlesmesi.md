@@ -937,6 +937,11 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `mcp_oauth_exchange_failed` | 502 | Bağlı sistem girişi tamamlamadı (kod değişimi reddedildi); yeniden dene |
 | `mcp_oauth_state_invalid` | 400 | Hesap bağlama isteğinin süresi doldu, başka kullanıcıya ait ya da zaten kullanıldı; yeniden bağla |
 | `mcp_oauth_denied` | 400 | Kullanıcı bağlı sistemde girişi onaylamadı |
+| `task_schedule_invalid` | 422 | Görev zamanlaması geçersiz ya da saatte birden sık (OT O1; 5 alanlı cron, dakika tek sayı) |
+| `task_limit_reached` | 409 | Kurumun görev sınırı (`tasks_per_tenant`) dolu |
+| `tasks_disabled` | 409 | Otonom görevler bu kurumda kapalı (`tasks_per_tenant` = 0) |
+| `task_paused` | 409 | Görev durdurulmuş; "Şimdi çalıştır" için önce başlatılmalı |
+| `task_assistant_unpublished` | 409 | Görev yalnızca yayındaki asistanla çalışır |
 | `mcp_destructive_tool_blocked` | 422 | Yıkıcı (destructiveHint) araç onaylı yazmada açılmak istendi |
 | `mcp_action_not_found` | 404 | Onay bekleyen işlem yok ya da başka kullanıcının / asistanın (ADR-040) |
 | `mcp_action_expired` | 410 | Onay süresi (`mcp_action_ttl_s`) doldu |

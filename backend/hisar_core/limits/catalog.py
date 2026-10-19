@@ -59,6 +59,8 @@ class Limit(StrEnum):
     API_RUN_FILE_MAX_BYTES = "api_run_file_max_bytes"
     # Ajan değerlendirmesi, alt asistan (ADR-047)
     EVAL_REPEATS_MAX = "eval_repeats_max"                 # DG: değerlendirmede setin en çok tekrarı
+    TASKS_PER_TENANT = "tasks_per_tenant"                 # OT O1: kurumun otonom görevi (0 = görevler kapalı)
+    TASK_RUNS_PER_DAY = "task_runs_per_day"               # OT O1: kurumun günlük görev koşusu
     EVAL_MOCKS_PER_CASE = "eval_mocks_per_case"
     EVAL_MOCK_BYTES_PER_CASE = "eval_mock_bytes_per_case"
     EVAL_PATTERN_MAX_CHARS = "eval_pattern_max_chars"

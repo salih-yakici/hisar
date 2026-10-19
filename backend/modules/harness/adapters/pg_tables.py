@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from modules.harness.adapters.pg_generated_files import PgGeneratedFileRepository
 from modules.harness.adapters.pg_run_stats import PgAssistantRunRepository
+from modules.harness.adapters.pg_tasks import PgTaskRepository
 from modules.harness.adapters.pg_webhook_settings import PgWebhookRepository
 
 
@@ -15,3 +16,4 @@ class PgHarnessTables:
         self.runs = PgAssistantRunRepository(session, tenant_id)
         self.generated_files = PgGeneratedFileRepository(session, tenant_id)
         self.webhooks = PgWebhookRepository(session, tenant_id)
+        self.tasks = PgTaskRepository(session, tenant_id)       # otonom görevler (OT O1)

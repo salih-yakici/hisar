@@ -27,8 +27,10 @@ from modules.conversations.adapters.pg_tables import PgConversationsTables
 from modules.conversations.contract import AssistantGateway, ModelGateway
 from modules.evaluation.adapters.pg_evals import PgEvalStore
 from modules.harness.adapters.context_config import PydanticContextValidator
+from modules.harness.adapters.dbos_task_scheduler import DbosTaskScheduler
 from modules.harness.adapters.http_runs import HttpRuns
 from modules.harness.adapters.pg_tables import PgHarnessTables
+from modules.harness.ports import TaskScheduler
 from modules.inference.adapters.toml_catalog import catalog
 from modules.inference.contract import ModelCatalog
 from modules.knowledge.adapters.dbos_ingest_queue import DbosIngestQueue
@@ -207,6 +209,11 @@ def get_call_keys(keys: ApiKeyGateway = Depends(get_api_key_gateway),
                   limiter: RateLimiter = Depends(get_rate_limiter)) -> CallKeys:
     """Kurumun kısa ömürlü çağrı anahtarı ve dakikalık sınır (platform sözleşmesi, H20 adım 9)."""
     return PlatformCallKeys(keys, key_store, limiter)
+
+
+def get_task_scheduler(request: Request) -> TaskScheduler:
+    """Otonom görev zamanlaması (OT O1): DBOS'un kendi zamanlayıcısı, portalın DBOS istemcisiyle."""
+    return DbosTaskScheduler(request.app.state.jobs_client)
 
 
 def get_marketplace(request: Request) -> Marketplace:

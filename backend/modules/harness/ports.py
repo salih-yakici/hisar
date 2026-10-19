@@ -15,14 +15,17 @@ from modules.harness.contract import GeneratedFiles, WebhookSettings
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.run import Claimed, Run
 from modules.harness.domain.run_record import RunRecord
+from modules.harness.domain.tasks import AgentTask, TaskDraft, TaskRun
 from modules.knowledge.contract import DocumentInfo, DocumentText, Library  # noqa: F401
 from modules.platform.contract import (  # noqa: F401 — port sözleşmesi platformun (HS)
     AuditLog,
+    Members,
+    TenantAccount,
     TenantGuard,
     TenantLimits,
 )
 from modules.sandbox.contract import SandboxPolicy  # noqa: F401
-from modules.studio.contract import AssistantCatalog, StoredAssistant  # noqa: F401
+from modules.studio.contract import AssistantCatalog, AssistantLookup, StoredAssistant  # noqa: F401
 
 
 class ModelGateway(Protocol):
@@ -302,3 +305,60 @@ class PortalHarnessUnit(Protocol):
 
 
 HarnessScope = Callable[[UUID], AbstractAsyncContextManager[PortalHarnessUnit]]
+
+
+# --- Otonom görevler (OT O1, ADR-073): portalın kiracı işlemi ve DBOS zamanlayıcısı ----------------------------
+class TaskRepository(Protocol):
+    async def all(self) -> list[AgentTask]: ...
+    async def get(self, task_id: UUID) -> AgentTask | None: ...
+    async def create(self, draft: TaskDraft, owner_subject: str) -> AgentTask: ...
+    async def update(self, task_id: UUID, draft: TaskDraft) -> AgentTask | None: ...
+    async def delete(self, task_id: UUID) -> None: ...
+    async def set_enabled(self, task_id: UUID, enabled: bool, reason: str | None) -> None: ...
+    async def record_fire(self, task_id: UUID, run_id: UUID) -> None: ...
+    async def count(self) -> int: ...
+
+    async def recent_statuses(self, task_id: UUID, n: int) -> list[str]:
+        """Son `n` koşunun durumu (yeniden eskiye; pending | running | interrupted | success | error)."""
+        ...
+
+    async def runs_today(self) -> int:
+        """Kurumun bugün (Europe/Istanbul) başlayan görev koşuları (`task_runs_per_day`)."""
+        ...
+
+    async def history(self, task_id: UUID, limit: int) -> list[TaskRun]: ...
+
+
+class TaskScheduler(Protocol):
+    """DBOS'un kendi zamanlayıcısı (create / pause / resume / delete / trigger_schedule); bağlam yalnızca kimlikler."""
+
+    async def create(self, tenant_id: UUID, task_id: UUID, cron: str) -> None:
+        """Geçersiz cron → AppError(task_schedule_invalid)."""
+        ...
+
+    async def replace(self, tenant_id: UUID, task_id: UUID, cron: str, enabled: bool) -> None: ...
+    async def pause(self, task_id: UUID) -> None: ...
+    async def resume(self, task_id: UUID) -> None: ...
+    async def delete(self, task_id: UUID) -> None: ...
+    async def trigger(self, task_id: UUID) -> None: ...
+
+
+class TaskRunStarter(Protocol):
+    async def start(self, key: str, assistant_slug: str, instructions: str) -> UUID:
+        """Arka plan koşusu (`/v1/runs`, background) görev anahtarıyla; koşu kimliği. Hata → AppError."""
+        ...
+
+
+class TaskUnit(Protocol):
+    """Portalın kiracı işlemi: görevler + sahibinin kaydı (platform) + asistan (studio) + kurum takımı + denetim."""
+    tasks: TaskRepository
+    users: Members
+    assistants: AssistantLookup
+    tenants: TenantAccount
+    audit: AuditLog
+    jobs: Jobs
+
+    async def effective_limits(self) -> Mapping[Limit, int]: ...
+
+
+TaskScope = Callable[[UUID], AbstractAsyncContextManager[TaskUnit]]

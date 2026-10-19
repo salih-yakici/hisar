@@ -11,7 +11,7 @@ from apps.portal_api.api import health
 from apps.portal_api.api.connections import mcp
 from apps.portal_api.api.conversations import conversations, general_chat, playground, question_insights
 from apps.portal_api.api.evaluation import evaluations
-from apps.portal_api.api.harness import files, webhooks
+from apps.portal_api.api.harness import files, tasks, webhooks
 from apps.portal_api.api.inference import models
 from apps.portal_api.api.knowledge import collections, documents
 from apps.portal_api.api.marketplace import marketplace
@@ -26,6 +26,7 @@ from apps.portal_api.wiring.evaluation import build_eval_runner
 from apps.portal_api.wiring.events import EVENTS_QUEUE, PORTAL_APP
 from apps.portal_api.wiring.jobs import build_schedules
 from apps.portal_api.wiring.platform import build_notifications
+from apps.portal_api.wiring.tasks import build_task_fire
 from hisar_core import durable, errors, metrics
 from hisar_core.body_limit import BodyLimitMiddleware
 from hisar_core.config import docs_urls
@@ -41,7 +42,8 @@ from modules.conversations.workflows import events as _conversation_events  # no
 from modules.evaluation.contract import EVAL_QUEUE
 from modules.evaluation.workflows import eval as eval_workflow
 from modules.evaluation.workflows import events as _evaluation_events  # noqa: F401 — tüketici kaydı
-from modules.harness.contract import WEBHOOK_QUEUE
+from modules.harness.contract import TASK_QUEUE, WEBHOOK_QUEUE
+from modules.harness.workflows import tasks as task_workflow
 from modules.knowledge.contract import INGEST_QUEUE
 from modules.platform.adapters.guardrail_pack import load_pack
 from modules.platform.contract import NOTIFY_QUEUE, PendingApproval
@@ -52,7 +54,7 @@ from modules.studio.workflows import events as _studio_events  # noqa: F401 — 
 NOTIFY_JOBS = 4          # aynı anda gönderilen e-posta (SMTP bağlantısı başına bir)
 EVENT_JOBS = 4           # aynı anda koşan olay tüketicisi (kısa DB transaction'ları)
 # Göstergesi izlenen kuyruklar (bütün süreçlerinki; ad sözleşmedir)
-JOB_QUEUES = (INGEST_QUEUE, EVAL_QUEUE, NOTIFY_QUEUE, EVENTS_QUEUE, WEBHOOK_QUEUE, TEAM_SYNC_QUEUE)
+JOB_QUEUES = (INGEST_QUEUE, EVAL_QUEUE, NOTIFY_QUEUE, EVENTS_QUEUE, WEBHOOK_QUEUE, TEAM_SYNC_QUEUE, TASK_QUEUE)
 
 
 def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
@@ -98,6 +100,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
                         eval_workflow.bind(build_eval_runner(app.state))
                         notify_workflow.bind(build_notifications(app.state))
                         team_workflow.bind(build_team_sync(app.state))
+                        task_workflow.bind(build_task_fire(app.state))      # otonom görevler (OT O1)
                         # Bütün kuyrukların göstergeleri tek yerden (portal-api kazınıyor)
                         collector = durable.JobsCollector(app.state.jobs_client, JOB_QUEUES)
                         REGISTRY.register(collector)
@@ -108,7 +111,9 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
                                               Queue(EVENTS_QUEUE, worker_concurrency=EVENT_JOBS),
                                               # takım izni: kurum başına sıralı (M3 adım 5)
                                               Queue(TEAM_SYNC_QUEUE, worker_concurrency=EVENT_JOBS,
-                                                    partition_concurrency=1)],
+                                                    partition_concurrency=1),
+                                              # otonom görev tetikleri (OT O1): kısa adım, koşu agent-service'te
+                                              Queue(TASK_QUEUE, worker_concurrency=EVENT_JOBS)],
                                              build_schedules(app.state))
                         try:
                             yield
@@ -160,6 +165,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     app.include_router(embed.router)
     app.include_router(mcp.router)
     app.include_router(webhooks.router)
+    app.include_router(tasks.router)               # otonom görevler (OT O1)
     app.include_router(sandbox_domains.router)
     app.include_router(change_requests.router)
     app.include_router(marketplace.router)

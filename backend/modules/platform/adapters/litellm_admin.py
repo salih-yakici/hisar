@@ -10,7 +10,7 @@ import httpx
 
 from hisar_core.errors import AppError
 from modules.inference.contract import ModelCatalog
-from modules.platform.contract import EMBED_PURPOSE, PORTAL_CHAT_PURPOSE
+from modules.platform.contract import EMBED_PURPOSE, PORTAL_CHAT_PURPOSE, TASK_PURPOSE
 from modules.platform.domain.api_key import ApiKey, VerifiedKey
 from modules.platform.domain.billing import BUDGET_DURATION
 
@@ -185,18 +185,23 @@ class LiteLLMAdmin:
         return _key(body), body["key"]
 
     async def create_chat_key(self, team_id: str, tenant_id: UUID, slug: str, groups: tuple[str, ...],
-                              ttl_s: int, user: str | None = None, manager: bool = False) -> tuple[str, str]:
+                              ttl_s: int, user: str | None = None, manager: bool = False,
+                              task_id: UUID | None = None) -> tuple[str, str]:
         """Portal "Asistana sor" anahtarı: kiracı takımında (harcama kiracıya, ADR-009), kısa ömürlü,
         kullanıcının grupları ve kimliği metadata'da (agent-service yalnızca bunu güvenilir kaynak sayar;
         kimlik onaylı yazmada işlemi öneren kişiyi bağlar, ADR-040). `user_id` aynı kimlik: geçit kullanıcı başına
         MCP belirtecini buna bağlar (ADR-072; takım üyeliği ve LiteLLM kullanıcı kaydı gerekmez, KK0)."""
-        meta = {"tenant_id": str(tenant_id), "purpose": PORTAL_CHAT_PURPOSE, "user_groups": list(groups)}
+        meta = {"tenant_id": str(tenant_id), "purpose": TASK_PURPOSE if task_id else PORTAL_CHAT_PURPOSE,
+                "user_groups": list(groups)}
+        if task_id:                     # OT O1: görev anahtarı — harness yazma araçlarını vermez (kanal task)
+            meta["task_id"] = str(task_id)
         if user:
             meta["user"] = user
         if manager:                     # AY: gruba kısıtlı asistan yöneticiye açık
             meta["manager"] = True
         body = {"team_id": team_id, "duration": f"{ttl_s}s",
-                "key_alias": f"{slug}/portal-sohbet-{secrets.token_hex(4)}", "metadata": meta}
+                "key_alias": f"{slug}/{'gorev' if task_id else 'portal-sohbet'}-{secrets.token_hex(4)}",
+                "metadata": meta}
         if user:
             body["user_id"] = user
         r = await self._request("POST", "/key/generate", json=body)

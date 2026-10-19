@@ -1,0 +1,162 @@
+"""HTTP sözleşmesi + tetikleme: otonom görevler (OT O1, ADR-073). Yönetim owner/admin (K2); zamanlama DBOS'ta ve
+satırla tutarlı; tetikte sahibi / asistan / erişim / üst üste hata / günlük sınır denetlenir; koşu sahibinin
+kimliği ve gruplarıyla, görev kimlikli anahtarla başlar."""
+import uuid
+
+import pytest
+
+from apps.portal_api import dependencies as deps
+from hisar_core.errors import AppError
+from hisar_core.identity import Role
+from modules.harness.services.tasks import TaskFire
+from modules.platform.contract import Notice
+
+from ..fakes import FakeTaskScheduler, claims
+from .conftest import CSRF, sign_in
+from .test_assistants_api import _create, _setup
+
+
+@pytest.fixture
+def scheduler(client):
+    fake = FakeTaskScheduler()
+    client._transport.app.dependency_overrides[deps.get_task_scheduler] = lambda: fake  # type: ignore[attr-defined]
+    return fake
+
+
+def _body(assistant_id, **kw):
+    return {"name": "Sabah özeti", "assistant_id": assistant_id, "instructions": "Açık kartları özetle.",
+            "cron": "30 8 * * 1-5", **kw}
+
+
+async def _task(client, world, idp, scheduler):
+    t = await _setup(client, idp, world)
+    assistant = await _create(client, [])
+    r = await client.post("/tasks", json=_body(assistant["id"]), headers=CSRF)
+    assert r.status_code == 201, r.text
+    return t, assistant, r.json()
+
+
+async def test_create_schedules_and_audits(client, idp, world, scheduler):
+    t, _, task = await _task(client, world, idp, scheduler)
+    tid = uuid.UUID(task["id"])
+    assert task["enabled"] and task["owner_subject"] == "u-acme" and task["notify"] == "failure"
+    assert scheduler.schedules[tid] == {"tenant": t.id, "cron": "30 8 * * 1-5", "status": "ACTIVE"}
+    assert any(a == "task.created" for tid_, a, _, _ in world.audit if tid_ == t.id)
+
+
+@pytest.mark.parametrize("cron", ["*/10 * * * *", "* * * * *", "0 0 8 * * *", "0-30 8 * * *", "5,35 8 * * *"])
+async def test_more_often_than_hourly_or_bad_cron_rejected(client, idp, world, scheduler, cron):
+    await _setup(client, idp, world)
+    assistant = await _create(client, [])
+    r = await client.post("/tasks", json=_body(assistant["id"], cron=cron), headers=CSRF)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "task_schedule_invalid"
+    assert scheduler.schedules == {}
+
+
+async def test_schedule_failure_rolls_back_row(client, idp, world, scheduler):
+    await _setup(client, idp, world)
+    assistant = await _create(client, [])
+    scheduler.broken = True
+    r = await client.post("/tasks", json=_body(assistant["id"]), headers=CSRF)
+    assert r.status_code == 422
+    assert (await client.get("/tasks")).json() == []
+
+
+async def test_unpublished_assistant_limit_and_member_forbidden(client, idp, world, scheduler):
+    t = await _setup(client, idp, world)
+    draft = await _create(client, [], name="Taslak", publish=False)
+    r = await client.post("/tasks", json=_body(draft["id"]), headers=CSRF)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "task_assistant_unpublished"
+    world.tasks_per_tenant = 0
+    published = await _create(client, [], name="Yayında")
+    r = await client.post("/tasks", json=_body(published["id"]), headers=CSRF)
+    assert r.json()["error"]["code"] == "tasks_disabled"
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    assert (await client.get("/tasks")).status_code == 403                     # K2: yalnızca owner/admin
+
+
+async def test_pause_resume_update_run_now_stop_all_delete(client, idp, world, scheduler):
+    _, assistant, task = await _task(client, world, idp, scheduler)
+    tid = uuid.UUID(task["id"])
+    r = await client.post(f"/tasks/{tid}/pause", headers=CSRF)
+    assert r.json()["enabled"] is False and r.json()["paused_reason"] == "Yönetici durdurdu"
+    assert scheduler.schedules[tid]["status"] == "PAUSED"
+    r = await client.post(f"/tasks/{tid}/run", headers=CSRF)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "task_paused"
+    r = await client.post(f"/tasks/{tid}/resume", headers=CSRF)
+    assert r.json()["enabled"] is True and r.json()["paused_reason"] is None
+    assert (await client.post(f"/tasks/{tid}/run", headers=CSRF)).status_code == 202
+    assert scheduler.triggered == [tid]
+    r = await client.put(f"/tasks/{tid}", json=_body(assistant["id"], cron="0 */2 * * *", notify="always"),
+                         headers=CSRF)
+    assert r.json()["cron"] == "0 */2 * * *" and scheduler.schedules[tid]["cron"] == "0 */2 * * *"
+    r = await client.post("/tasks/stop-all", headers=CSRF)
+    assert r.json() == {"count": 1} and scheduler.schedules[tid]["status"] == "PAUSED"
+    assert (await client.delete(f"/tasks/{tid}", headers=CSRF)).status_code == 204
+    assert tid not in scheduler.schedules and (await client.get(f"/tasks/{tid}")).status_code == 404
+
+
+class _Keys:
+    def __init__(self):
+        self.minted = []
+
+    async def __call__(self, tenant_id, team, slug, subject, groups, manager, task_id):
+        self.minted.append((subject, groups, manager, task_id))
+        return "sk-task"
+
+
+class _Runs:
+    def __init__(self, fail=False):
+        self.started, self.fail = [], fail
+
+    async def start(self, key, slug, instructions):
+        if self.fail:
+            raise AppError("assistant_unavailable", 502, "x")
+        self.started.append((key, slug, instructions))
+        return uuid.uuid4()
+
+
+async def test_fire_starts_run_as_owner_with_task_key(client, idp, world, scheduler):
+    t, assistant, task = await _task(client, world, idp, scheduler)
+    world.team_ids[t.id] = "team-acme"
+    keys, runs = _Keys(), _Runs()
+    tid = uuid.UUID(task["id"])
+    assert await TaskFire(world, scheduler, keys, runs).fire(t.id, tid) == "started"
+    (subject, groups, manager, task_id), = keys.minted
+    assert (subject, manager, task_id) == ("u-acme", True, tid)
+    assert runs.started == [("sk-task", assistant["slug"], "Açık kartları özetle.")]
+    assert (await client.get(f"/tasks/{tid}")).json()["last_run_id"] is not None
+
+
+async def test_fire_pauses_and_notifies_when_owner_gone_or_failing(client, idp, world, scheduler):
+    t, _, task = await _task(client, world, idp, scheduler)
+    tid = uuid.UUID(task["id"])
+    world.__dict__.setdefault("task_runs", []).extend(
+        {"tenant": t.id, "task": tid, "status": "error", "id": uuid.uuid4(), "at": None} for _ in range(3))
+    fire = TaskFire(world, scheduler, _Keys(), _Runs())
+    assert await fire.fire(t.id, tid) == "paused"
+    got = (await client.get(f"/tasks/{tid}")).json()
+    assert got["enabled"] is False and "3 koşu" in got["paused_reason"]
+    assert scheduler.schedules[tid]["status"] == "PAUSED"
+    assert any(j.workflow == "platform.notify" and Notice.TASK_PAUSED in j.job_id for j in world.jobs)
+    assert await fire.fire(t.id, tid) == "skipped"                         # durmuş görev koşmaz
+    world.task_runs.clear()
+    await client.post(f"/tasks/{tid}/resume", headers=CSRF)
+    del world.users[t.id]["u-acme"]                                          # sahibi kurumdan çıktı
+    assert await fire.fire(t.id, tid) == "paused"
+
+
+async def test_fire_respects_owner_access_and_missing_task(client, idp, world, scheduler):
+    t, assistant, task = await _task(client, world, idp, scheduler)
+    tid = uuid.UUID(task["id"])
+    from dataclasses import replace
+    aid = uuid.UUID(assistant["id"])
+    tenant_id, stored = world.assistants[aid]
+    world.assistants[aid] = (tenant_id, replace(stored, allowed_groups=("finans",)))
+    world.users[t.id]["u-acme"] = replace(world.users[t.id]["u-acme"], role=Role.MEMBER)
+    fire = TaskFire(world, scheduler, _Keys(), _Runs())
+    assert await fire.fire(t.id, tid) == "paused"                            # sahibi bu asistanı kullanamıyor
+    ghost = uuid.uuid4()
+    scheduler.schedules[ghost] = {"tenant": t.id, "cron": "0 8 * * *", "status": "ACTIVE"}
+    assert await fire.fire(t.id, ghost) == "missing" and ghost not in scheduler.schedules

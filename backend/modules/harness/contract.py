@@ -287,6 +287,11 @@ class HarnessTables(Protocol):
     runs: RunStats
     generated_files: GeneratedFiles
     webhooks: WebhookSettings
+    tasks: Any                     # TaskRepository (harness.ports; OT O1) — portalın kiracı işleminde
+
+
+# --- Otonom görevler (OT O1): zamanlanmış iş akışı portal-api'de (görev anahtarını yalnızca o basar) ---------
+TASK_APP, TASK_QUEUE, TASK_WORKFLOW = "hisar-portal", "tasks", "harness.run_task"
 
 
 # (açık transaction, kiracı) → HarnessTables

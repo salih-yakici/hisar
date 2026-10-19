@@ -46,6 +46,10 @@ class NotificationService:
                 assistant = await uow.assistants.get(UUID(assistant_id))
                 send = (lambda: self._notifier.restore_notice(user.email, name, assistant.name, int(version))) \
                     if user and assistant else None
+            elif kind in (Notice.TASK_PAUSED, Notice.TASK_RUN):
+                parts = ref.split(":")                # görev[:koşu:completed|failed]
+                what = "paused" if kind == Notice.TASK_PAUSED else parts[-1]
+                send = (lambda: self._notifier.task_notice(user.email, name, parts[0], what)) if user else None
             else:
                 raise ValueError(f"bilinmeyen bildirim türü: {kind}")
         if send is None:

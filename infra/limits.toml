@@ -89,6 +89,8 @@ users_per_tenant = 50                # security Y5
 eval_cases_per_assistant = 100       # altın set (ADR-024): yerelde soru başına ~40 sn → 100 soru ~1 saat
 eval_runs_per_day = 10               # kiracı başına günlük değerlendirme koşusu (token kiracının bütçesinden)
 eval_repeats_max = 5                 # DG: setin tekrarı (kararsızlık ölçümü); token tekrar sayısıyla çarpılır
+tasks_per_tenant = 20                # OT O1: otonom görev sayısı; 0 = kurumda görevler kapalı (platform durdurması)
+task_runs_per_day = 200              # OT O1: kurumun günlük görev koşusu (Europe/Istanbul günü)
 conversation_retention_days = 90     # ADR-032: portal konuşma geçmişi; son ileti bundan eskiyse silinir
 conversation_messages_max = 100      # ADR-032: bir konuşmada en çok ileti (soru + cevap); dolunca yeni sohbet
 threads_per_key = 1000              # API anahtarı başına açık thread (Agent Protocol; saklama conversation_retention_days)

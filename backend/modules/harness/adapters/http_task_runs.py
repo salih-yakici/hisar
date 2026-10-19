@@ -1,0 +1,28 @@
+"""TaskRunStarter'ın HTTP uygulaması (OT O1): görev, agent-service'in çalıştırma API'sinin (`/v1/runs`, arka plan)
+sıradan bir çağıranıdır — tek kod yolu (kuyruk, işçi, kurtarma, koşu izi, webhook). Kimlik görev anahtarı."""
+from __future__ import annotations
+
+from uuid import UUID
+
+import httpx
+
+from hisar_core.errors import AppError
+from modules.harness.adapters.http_runs import _error, _headers, _json
+
+
+class HttpTaskRuns:
+    def __init__(self, http: httpx.AsyncClient) -> None:
+        """`http`: taban adresi agent-service olan istemci."""
+        self._http = http
+
+    async def start(self, key: str, assistant_slug: str, instructions: str) -> UUID:
+        try:
+            r = await self._http.post("/v1/runs", headers=_headers(key), json={
+                "model": f"assistant:{assistant_slug}", "background": True,
+                "messages": [{"role": "user", "content": instructions}]})
+        except httpx.HTTPError as exc:
+            raise AppError("assistant_unavailable", 502, f"Asistan servisine ulaşılamadı: {type(exc).__name__}") \
+                from None
+        if r.status_code != 202:
+            raise _error(r.status_code, _json(r))
+        return UUID(r.json()["id"])

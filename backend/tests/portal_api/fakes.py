@@ -205,14 +205,111 @@ class FakeWorld:
                     dict(self.eval_cases), dict(self.eval_runs), dict(self.eval_results),
                     {k: {**v, "messages": list(v["messages"])} for k, v in self.conversations.items()},
                     dict(self.sso), list(self.jobs))
+        tasks = dict(self.__dict__.setdefault("agent_tasks", {}))
         try:
             yield _FakeUoW(self, tenant_id)
         except BaseException:
+            self.agent_tasks = tasks
             (self.tenants, self.users, self.requested_by, self.audit, self.org_ids, self.team_ids,
              self.idempotency, self.collections, self.documents, self.chunk_acl, self.assistants,
              self.guardrails, self.embeds, self.mcp, self.eval_cases, self.eval_runs, self.eval_results,
              self.conversations, self.sso, self.jobs) = snapshot
             raise
+
+
+class _FakeTasks:
+    """TaskRepository (OT O1): görevler `agent_tasks`, koşuları `task_runs` (görev, durum, zaman, koşu kimliği)."""
+
+    def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
+        self._w, self._t = world, tenant_id
+
+    def _all(self):
+        return self._w.__dict__.setdefault("agent_tasks", {})
+
+    def _mine(self):
+        return {i: t for i, (tid, t) in self._all().items() if tid == self._t}
+
+    async def all(self):
+        return sorted(self._mine().values(), key=lambda t: t.created_at)
+
+    async def get(self, task_id):
+        return self._mine().get(task_id)
+
+    async def create(self, draft, owner_subject):
+        from modules.harness.domain.tasks import AgentTask
+        task = AgentTask(uuid4(), draft.name, draft.assistant_id, draft.instructions, draft.cron, owner_subject,
+                         draft.notify, True, None, None, None, _now())
+        self._all()[task.id] = (self._t, task)
+        return task
+
+    async def update(self, task_id, draft):
+        from dataclasses import replace
+        if task_id not in self._mine():
+            return None
+        task = replace(self._mine()[task_id], name=draft.name, assistant_id=draft.assistant_id,
+                       instructions=draft.instructions, cron=draft.cron, notify=draft.notify)
+        self._all()[task_id] = (self._t, task)
+        return task
+
+    async def delete(self, task_id):
+        if task_id in self._mine():
+            del self._all()[task_id]
+
+    async def set_enabled(self, task_id, enabled, reason):
+        from dataclasses import replace
+        self._all()[task_id] = (self._t, replace(self._mine()[task_id], enabled=enabled,
+                                                 paused_reason=None if enabled else reason))
+
+    async def record_fire(self, task_id, run_id):
+        from dataclasses import replace
+        self._all()[task_id] = (self._t, replace(self._mine()[task_id], last_run_id=run_id, last_run_at=_now()))
+
+    async def count(self):
+        return len(self._mine())
+
+    def _runs(self, task_id=None):
+        return [r for r in self._w.__dict__.setdefault("task_runs", [])
+                if r["tenant"] == self._t and (task_id is None or r["task"] == task_id)]
+
+    async def recent_statuses(self, task_id, n):
+        return [r["status"] for r in reversed(self._runs(task_id))][:n]
+
+    async def runs_today(self):
+        return len(self._runs())
+
+    async def history(self, task_id, limit):
+        from modules.harness.domain.tasks import TaskRun
+        return [TaskRun(r["id"], r["status"], r["at"], None, r.get("answer"), None, 0)
+                for r in reversed(self._runs(task_id))][:limit]
+
+
+class FakeTaskScheduler:
+    """DBOS zamanlayıcısı yerine: görev → (cron, durum); tetiklenenler."""
+
+    def __init__(self) -> None:
+        self.schedules: dict = {}
+        self.triggered: list = []
+        self.broken = False
+
+    async def create(self, tenant_id, task_id, cron):
+        if self.broken:
+            raise AppError("task_schedule_invalid", 422, "x")
+        self.schedules[task_id] = {"tenant": tenant_id, "cron": cron, "status": "ACTIVE"}
+
+    async def replace(self, tenant_id, task_id, cron, enabled):
+        self.schedules[task_id] = {"tenant": tenant_id, "cron": cron, "status": "ACTIVE" if enabled else "PAUSED"}
+
+    async def pause(self, task_id):
+        self.schedules[task_id]["status"] = "PAUSED"
+
+    async def resume(self, task_id):
+        self.schedules[task_id]["status"] = "ACTIVE"
+
+    async def delete(self, task_id):
+        self.schedules.pop(task_id, None)
+
+    async def trigger(self, task_id):
+        self.triggered.append(task_id)
 
 
 class _FakeUoW:
@@ -248,6 +345,7 @@ class _FakeUoW:
         self.generated_files = _FakeGeneratedFiles(world, tenant_id)
         self.attachments = _FakeAttachments(world, tenant_id)
         self.webhooks = _FakeWebhooks(world, tenant_id)
+        self.tasks = _FakeTasks(world, tenant_id)          # otonom görevler (OT O1)
         self.sandbox_domains = _FakeSandboxDomains(world, tenant_id)
         self.tool_rules = _FakeToolRules(world, tenant_id)
         self.api_connections = _FakeApiConnections(world, tenant_id)
@@ -272,6 +370,7 @@ class _FakeUoW:
                 Limit.CHAT_ATTACHMENT_RAW_TTL_H: 24,
                 Limit.EVAL_CASES_PER_ASSISTANT: self._w.eval_cases_per_assistant,
                 Limit.EVAL_RUNS_PER_DAY: self._w.eval_runs_per_day, Limit.EVAL_REPEATS_MAX: 5,
+                Limit.TASKS_PER_TENANT: getattr(self._w, "tasks_per_tenant", 20), Limit.TASK_RUNS_PER_DAY: 200,
                 Limit.CONVERSATION_MESSAGES_MAX: self._w.conversation_messages_max,
                 Limit.CONVERSATION_RETENTION_DAYS: 90,
                 Limit.CHAT_ATTACHMENT_MAX_BYTES: 1 << 20, Limit.CHAT_ATTACHMENTS_PER_MESSAGE: 3,
@@ -1195,6 +1294,9 @@ class FakeNotifier:
     async def restore_notice(self, to, tenant_name, assistant_name, version):
         self.__dict__.setdefault("changes", []).append(("restore", to, assistant_name, version))
 
+    async def task_notice(self, to, tenant_name, task_id, kind):
+        self.__dict__.setdefault("tasks", []).append((to, task_id, kind))
+
     async def signup_received(self, to: str, tenant_name: str, slug: str, requester_domain: str) -> None:
         if self.broken:
             raise OSError("SMTP yok")
@@ -1315,9 +1417,12 @@ class FakeApiKeyGateway:
         self.embed_meta[secret] = (assistant_slug, restricted)
         return key.id, secret
 
-    async def create_chat_key(self, team_id, tenant_id, slug, groups, ttl_s, user=None, manager=False):
-        secret = "sk-chat-" + secrets.token_urlsafe(8)
+    async def create_chat_key(self, team_id, tenant_id, slug, groups, ttl_s, user=None, manager=False,
+                              task_id=None):
+        secret = ("sk-task-" if task_id else "sk-chat-") + secrets.token_urlsafe(8)
         self.__dict__.setdefault("chat_managers", {})[secret] = manager
+        if task_id:                                            # OT O1: görev anahtarı (kim, hangi görev)
+            self.__dict__.setdefault("task_keys", {})[secret] = (user, tuple(groups), manager, task_id)
         key = ApiKey(secrets.token_hex(16), team_id, f"portal-sohbet-{len(self.keys)}", "sk-...chat", None, None,
                      0.0, False, datetime.now(UTC), purpose="portal-chat")
         self.keys[key.id] = key

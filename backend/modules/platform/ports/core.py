@@ -267,8 +267,9 @@ class ApiKeyGateway(Protocol):
     async def delete_key(self, key_id: str) -> None: ...
 
     async def create_chat_key(self, team_id: str, tenant_id: UUID, slug: str, groups: tuple[str, ...],
-                              ttl_s: int, user: str | None = None) -> tuple[str, str]:
-        """(anahtar kimliği, ham anahtar). metadata.purpose = portal-chat."""
+                              ttl_s: int, user: str | None = None, manager: bool = False,
+                              task_id: UUID | None = None) -> tuple[str, str]:
+        """(anahtar kimliği, ham anahtar). metadata.purpose = portal-chat; `task_id` verilirse task (OT O1)."""
         ...
 
     async def verify_secret(self, secret: str) -> VerifiedKey | None:
@@ -299,6 +300,10 @@ class Notifier(Protocol):
 
     async def restore_notice(self, to: str, tenant_name: str, assistant_name: str, version: int) -> None:
         """Dört göz açıkken acil geri dönüş (onaysız) bildirimi."""
+        ...
+
+    async def task_notice(self, to: str, tenant_name: str, task_id: str, kind: str) -> None:
+        """Otonom görev (OT O1): `paused` | `completed` | `failed`. İçerik yok; portaldaki göreve bağlantı."""
         ...
 
     async def signup_received(self, to: str, tenant_name: str, slug: str, requester_domain: str) -> None:

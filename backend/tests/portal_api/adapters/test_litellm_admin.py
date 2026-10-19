@@ -68,6 +68,23 @@ async def test_chat_key_carries_user_id_for_per_user_mcp_tokens(user):
     assert body.get("user_id") == user and body["metadata"].get("user") == user
 
 
+async def test_task_key_is_task_purpose_with_task_id():
+    """OT O1: görev anahtarı amaç `task`, görev kimliği ve sahibinin kimliğiyle (harness yazmayı vermez)."""
+    sent: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"key": "sk-x", "token": "h1"})
+
+    task = uuid.uuid4()
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        await LiteLLMAdmin(http, base_url="http://llm", master_key="m").create_chat_key(
+            "team-a", uuid.uuid4(), "acme", ("ik",), 600, user="kc-1", manager=True, task_id=task)
+    meta = sent[0]["metadata"]
+    assert meta["purpose"] == "task" and meta["task_id"] == str(task) and meta["manager"] is True
+    assert sent[0]["user_id"] == "kc-1" and "/gorev-" in sent[0]["key_alias"]
+
+
 async def test_team_gets_only_customer_models_and_sync_updates_teams_and_ingest_key():
     from hisar_core.config import INFRA_DIR
     from modules.inference.adapters.toml_catalog import load
