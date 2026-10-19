@@ -5,6 +5,7 @@ import { useApprovals } from "@/features/approvals/hooks"
 import { UserMenu } from "@/features/auth/components/user-menu"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { requireSession } from "@/features/auth/guard"
+import { useAccountLinkResult } from "@/lib/account-link/hooks"
 import { CurrencyProvider } from "@/lib/currency"
 
 /** Panel: oturum + etkin kiracı şart; değilse /baslangic (docs/10 › Kayıt ve başvuru). */
@@ -22,6 +23,7 @@ function AppLayout() {
   // Dört göz (ADR-052): başkalarının onayımı bekleyen istekleri
   const approvals = useApprovals(true, canManage)
   const waiting = (approvals.data ?? []).filter((r) => !r.mine).length
+  useAccountLinkResult() // ADR-072: bağlı sistemden dönüşte sonuç bildirimi
   return (
     <AppShell
       headerEnd={<UserMenu />}

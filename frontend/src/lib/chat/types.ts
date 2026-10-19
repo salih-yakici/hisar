@@ -14,7 +14,7 @@ export interface ChatStepRef {
   tool: string
   arguments: Record<string, unknown>
   ok: boolean
-  /** Başarısızsa nedeni (ADR-031): unreachable | tool_error | timeout | failed | rejected — içerik yok */
+  /** Başarısızsa nedeni (ADR-031): unreachable | tool_error | timeout | failed | rejected | auth_required */
   error?: string | null
   /** Yazma aracı önerildi, kullanıcı onayı bekliyor (ADR-040) */
   pending?: boolean
@@ -30,6 +30,8 @@ export interface ChatStepRef {
   output?: string | null
   /** Alt asistanın adımları (ADR-047; `asistan:<ad>` adımında) */
   steps?: ChatStepRef[]
+  /** `auth_required`: kullanıcının kendi hesabını bağlaması gereken bağlantının kısa adı (ADR-072) */
+  link?: string | null
 }
 
 /** Sandbox'ın teslim ettiği dosya (ADR-042): indirme /api/files/{id} */

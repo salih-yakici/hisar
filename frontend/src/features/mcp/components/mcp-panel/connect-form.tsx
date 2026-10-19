@@ -12,6 +12,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { errorMessage } from "@/lib/errors"
 import { useConnect } from "../../hooks/use-mcp"
 import type { McpCard } from "../../types"
+import { EMPTY_CLIENT, IdentityModeField, OAuthClientFields, clientBody } from "./identity-fields"
+import type { IdentityMode, OAuthClientDraft } from "./identity-fields"
 
 export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDone: () => void }) {
   const card = target === "ozel" ? null : target
@@ -24,6 +26,10 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
   const [user, setUser] = useState("") // basic: kullanıcı adı (Atlassian'da e-posta)
   const [context, setContext] = useState("")
   const [accepted, setAccepted] = useState(false)
+  const [mode, setMode] = useState<IdentityMode>("tenant")
+  const [client, setClient] = useState<OAuthClientDraft>(EMPTY_CLIENT)
+  const shared = mode !== "user" // kurum kimliği var mı (kurum / karma kip)
+  const sentAuth = shared ? auth : "none"
   const connect = useConnect()
   const { t } = useTranslation()
   const needsAck = card?.data_leaves ?? false
@@ -36,18 +42,22 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
         name,
         catalog_slug: card?.slug ?? null,
         url: card?.url ? null : url,
-        auth,
-        secret: auth === "none" ? null : auth === "basic" ? `${user.trim()}:${secret.trim()}` : secret.trim(),
+        auth: sentAuth,
+        secret:
+          sentAuth === "none" ? null : sentAuth === "basic" ? `${user.trim()}:${secret.trim()}` : secret.trim(),
         context: context.trim() || null,
-        identity_mode: "tenant",
+        identity_mode: mode,
+        oauth_client: mode === "tenant" ? null : clientBody(client),
       })
     } catch {
       return
     }
     toast.success(
-      created.status === "approved"
-        ? t("Bağlandı. Şimdi asistanın kullanacağı araçları seçebilirsin.")
-        : t("Başvuru alındı. Operatör onayından sonra araçları seçebilirsin.")
+      mode === "user"
+        ? t("Bağlantı oluşturuldu. Araçları okumak için listede “Hesabımı bağla”ya bas.")
+        : created.status === "approved"
+          ? t("Bağlandı. Şimdi asistanın kullanacağı araçları seçebilirsin.")
+          : t("Başvuru alındı. Operatör onayından sonra araçları seçebilirsin.")
     )
     onDone()
   }
@@ -57,7 +67,9 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
       <DialogHeader>
         <DialogTitle>{card ? t("{{name}} bağla", { name: card.name }) : t("Özel MCP sunucusu")}</DialogTitle>
         <DialogDescription>
-          {t("Belirteç yalnızca model geçidinde şifreli saklanır; portal ve asistanlar görmez.")}
+          {mode === "user"
+            ? t("Her kullanıcının belirteci model geçidinde şifreli saklanır; portal ve asistanlar görmez.")
+            : t("Belirteç yalnızca model geçidinde şifreli saklanır; portal ve asistanlar görmez.")}
         </DialogDescription>
       </DialogHeader>
       <FormField id="mcp-ad" label={t("Bağlantı adı")} help={t("Asistan formunda ve cevaplarda bu adla görünür.")}>
@@ -91,8 +103,9 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
           )}
         </FormField>
       )}
-      {!card && (
-        <FormField id="mcp-kimlik" label={t("Kimlik doğrulama")}>
+      <IdentityModeField value={mode} onChange={setMode} />
+      {shared && !card && (
+        <FormField id="mcp-kimlik" label={mode === "mixed" ? t("Kurum hesabının kimlik doğrulaması") : t("Kimlik doğrulama")}>
           {(aria) => (
             <NativeSelect
               id="mcp-kimlik"
@@ -107,7 +120,7 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
           )}
         </FormField>
       )}
-      {auth === "basic" && (
+      {shared && auth === "basic" && (
         <FormField
           id="mcp-kullanici"
           label={t("E-posta (kullanıcı adı)")}
@@ -127,7 +140,7 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
           )}
         </FormField>
       )}
-      {auth !== "none" && (
+      {shared && auth !== "none" && (
         <FormField id="mcp-belirtec" label={auth === "api_key" || auth === "basic" ? t("API anahtarı") : t("Belirteç")}>
           {(aria) => (
             <Input
@@ -141,6 +154,7 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
           )}
         </FormField>
       )}
+      {mode !== "tenant" && <OAuthClientFields value={client} onChange={setClient} />}
       <ContextField card={card} value={context} onChange={setContext} />
       {needsAck && card && (
         <label className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/5 p-3 text-[13px]">
@@ -170,8 +184,8 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
           connect.isPending ||
           name.trim().length < 3 ||
           (!card?.url && !url.trim()) ||
-          (auth !== "none" && !secret) ||
-          (auth === "basic" && !/^[^:\s]+$/.test(user.trim())) ||
+          (sentAuth !== "none" && !secret) ||
+          (sentAuth === "basic" && !/^[^:\s]+$/.test(user.trim())) ||
           (!!card?.context_required && !context.trim()) ||
           (needsAck && !accepted)
         }

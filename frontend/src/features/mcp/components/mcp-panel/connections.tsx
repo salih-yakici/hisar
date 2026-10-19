@@ -1,6 +1,6 @@
 /** Kurumun bağlantıları: liste, durum, araçlar, kimlik bilgisi, silme. */
 import { useState } from "react"
-import { FlaskConicalIcon, KeyRoundIcon, PlusIcon, WrenchIcon } from "lucide-react"
+import { FlaskConicalIcon, KeyRoundIcon, LinkIcon, PlusIcon, WrenchIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { EmptyState } from "@/components/shared/empty-state"
@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
+import { startAccountLink } from "@/lib/account-link/api"
 import { errorMessage } from "@/lib/errors"
 import { formatDate } from "@/lib/format"
 import { useConnectionImpact, useDeleteConnection, useMcpConnections } from "../../hooks/use-mcp"
@@ -62,6 +63,8 @@ export function Connections({ onAdd }: { onAdd: () => void }) {
                 <StatusBadge tone={STATUS[c.status].tone}>{t(STATUS[c.status].label)}</StatusBadge>
                 {c.hosting === "bulut" && <StatusBadge tone="warning">{t("Bulut")}</StatusBadge>}
                 {c.kind === "api" && <StatusBadge tone="neutral">{t("REST API")}</StatusBadge>}
+                {c.identity_mode === "user" && <StatusBadge tone="neutral">{t("Kişisel hesap")}</StatusBadge>}
+                {c.identity_mode === "mixed" && <StatusBadge tone="neutral">{t("Karma hesap")}</StatusBadge>}
               </span>
               <span className="truncate font-mono text-xs text-muted-foreground" translate="no">
                 {c.url}
@@ -109,7 +112,8 @@ export function Connections({ onAdd }: { onAdd: () => void }) {
                   <FlaskConicalIcon aria-hidden /> {t("Dene")}
                 </Button>
               )}
-              {c.status !== "rejected" && (
+              {c.identity_mode !== "tenant" && c.status !== "rejected" && <LinkButton connection={c} />}
+              {c.status !== "rejected" && c.identity_mode !== "user" && (
                 <Button
                   size="sm"
                   variant="ghost"
@@ -153,6 +157,31 @@ export function Connections({ onAdd }: { onAdd: () => void }) {
         </DialogContent>
       </Dialog>
     </>
+  )
+}
+/** Kullanıcı / karma kip (ADR-072): yönetici de kendi hesabını bağlar (kullanıcı kipinde araç listesi onunla). */
+function LinkButton({ connection }: { connection: McpConnection }) {
+  const [busy, setBusy] = useState(false)
+  const { t } = useTranslation()
+  const go = async () => {
+    setBusy(true)
+    try {
+      await startAccountLink({ connection_id: connection.id })
+    } catch (e) {
+      toast.error(errorMessage(e))
+      setBusy(false)
+    }
+  }
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      onClick={() => void go()}
+      disabled={busy}
+      aria-label={t("{{name}} için hesabımı bağla", { name: connection.name })}
+    >
+      <LinkIcon aria-hidden /> {busy ? t("Yönlendiriliyor…") : t("Hesabımı bağla")}
+    </Button>
   )
 }
 function DeleteButton({ connection }: { connection: McpConnection }) {

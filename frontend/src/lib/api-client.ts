@@ -123,6 +123,7 @@ export type StreamEvent =
       count?: number | null
       empty?: boolean
       dry_run?: boolean
+      link?: string | null
     }
   | ({ type: "done" } & Record<string, unknown>)
   | { type: "error"; code: string; message: string; details?: { field: string; issue: string }[] }

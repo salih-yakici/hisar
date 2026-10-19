@@ -1,7 +1,12 @@
 /** Çalıştırma adımları: araç adımları, başarısız ve boş dönen bağlı sistemler (ADR-031). */
-import { Fragment } from "react"
+import { Fragment, useState } from "react"
+import { LinkIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
+import { Button } from "@/components/ui/button"
+import { startAccountLink } from "@/lib/account-link/api"
 import type { ChatStepRef } from "@/lib/chat/types"
+import { errorMessage } from "@/lib/errors"
 import { translate } from "@/lib/i18n"
 
 /** Doküman kimliği → dosya adı (cevabın kaynaklarından): okunan dokümanın adı adımda görünsün. */
@@ -83,6 +88,8 @@ function failureLabel(error: string | null | undefined): string {
       return translate("kullanıcı vazgeçti")
     case "policy_denied":
       return translate("kurum kuralı engelledi")
+    case "auth_required":
+      return translate("hesabın bağlı değil")
     default:
       return translate("başarısız")
   }
@@ -90,17 +97,22 @@ function failureLabel(error: string | null | undefined): string {
 /** Bağlı sisteme (MCP) ulaşılamadıysa adımlar kapalıyken de görünsün: cevap o sistem olmadan verildi. */
 export function FailedSystems({ steps }: { steps: ChatStepRef[] }) {
   const { t } = useTranslation()
-  const failed = new Map<string, { error: string | null | undefined; message: string | null | undefined }>()
+  const failed = new Map<
+    string,
+    { error: string | null | undefined; message: string | null | undefined; link?: string | null }
+  >()
   for (const s of steps) {
     if (s.tool.startsWith("mcp:") && !s.ok && s.error !== "rejected")
-      failed.set(s.tool.slice(4).split("/")[0], { error: s.error, message: s.message })
+      failed.set(s.tool.slice(4).split("/")[0], { error: s.error, message: s.message, link: s.link })
   }
   if (failed.size === 0) return null
   return (
     <ul className="flex flex-col gap-1 rounded-md bg-warning/10 px-3 py-2 text-[13px]">
-      {[...failed].map(([name, { error, message }]) => (
+      {[...failed].map(([name, { error, message, link }]) => (
         <li key={name} className="break-words">
-          {error === "policy_denied"
+          {error === "auth_required" && link ? (
+            <LinkAccount name={name} slug={link} />
+          ) : error === "policy_denied"
             ? t("{{name}}: kurum kuralı bu işlemi engelledi.", { name })
             : t("{{name}}: {{reason}}. Cevap bu sistemin verisi olmadan verildi.", {
                 name,
@@ -118,6 +130,28 @@ export function FailedSystems({ steps }: { steps: ChatStepRef[] }) {
         </li>
       ))}
     </ul>
+  )
+}
+/** Kullanıcı kipindeki bağlantı (ADR-072): kullanıcı kendi hesabını bağlamadan araç çalışmaz. */
+function LinkAccount({ name, slug }: { name: string; slug: string }) {
+  const { t } = useTranslation()
+  const [busy, setBusy] = useState(false)
+  const go = async () => {
+    setBusy(true)
+    try {
+      await startAccountLink({ connection_slug: slug })
+    } catch (e) {
+      toast.error(errorMessage(e))
+      setBusy(false)
+    }
+  }
+  return (
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <span>{t("{{name}} işlemleri senin hesabınla yapılır; önce hesabını bağla, sonra isteğini yinele.", { name })}</span>
+      <Button size="sm" variant="outline" onClick={() => void go()} disabled={busy}>
+        <LinkIcon aria-hidden /> {busy ? t("Yönlendiriliyor…") : t("{{name}} hesabını bağla", { name })}
+      </Button>
+    </span>
   )
 }
 /** Bağlı sistem boş sonuç döndüyse adımlar kapalıyken de görünsün: kullanıcı sorgunun boş döndüğünü bilir. */

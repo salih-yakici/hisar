@@ -29,5 +29,10 @@
   "Asistan çalışıyor…": "Agent is working…",
   "Kaynaklar ({{count}})": "Sources ({{count}})",
   "“{{name}}” dokümanını okudu": "Read the document “{{name}}”",
-  " (s. {{from}}–{{to}})": " (p. {{from}}–{{to}})"
+  " (s. {{from}}–{{to}})": " (p. {{from}}–{{to}})",
+  "hesabın bağlı değil": "your account isn't connected",
+  "{{name}} işlemleri senin hesabınla yapılır; önce hesabını bağla, sonra isteğini yinele.": "{{name}} actions run with your own account; connect your account first, then repeat your request.",
+  "Yönlendiriliyor…": "Redirecting…",
+  "{{name}} hesabını bağla": "Connect {{name}} account",
+  "Hesabın bağlandı. İsteğini yineleyebilirsin.": "Your account is connected. You can repeat your request."
 }
