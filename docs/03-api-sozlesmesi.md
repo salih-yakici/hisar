@@ -918,6 +918,10 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `mcp_connection_limit_reached` | 409 | Kurumun MCP bağlantı sınırı dolu |
 | `mcp_write_tool_blocked` | 422 | Salt okunur olmayan araç okuma listesinde açılmak istendi (ANAYASA §7.8) |
 | `mcp_auth_failed` | 502 | Bağlı sistem kimlik bilgisini reddetti (401/403); kimlik bilgisini güncelle |
+| `mcp_user_auth_required` | 409 | Kullanıcı kipindeki bağlantı (ADR-072): kullanıcı kendi hesabını henüz bağlamadı ya da bağlantısı iptal edildi |
+| `mcp_oauth_unsupported` | 422 | Bağlı sistem kullanıcı başına girişi (OAuth) duyurmuyor; istemci bilgisini elle gir ya da kurum hesabıyla bağla |
+| `mcp_oauth_registration_failed` | 422 | Sistem otomatik istemci kaydını (DCR) kabul etmedi; OAuth istemci kimliğini ve sırrını elle gir |
+| `mcp_oauth_exchange_failed` | 502 | Bağlı sistem girişi tamamlamadı (kod değişimi reddedildi); yeniden dene |
 | `mcp_destructive_tool_blocked` | 422 | Yıkıcı (destructiveHint) araç onaylı yazmada açılmak istendi |
 | `mcp_action_not_found` | 404 | Onay bekleyen işlem yok ya da başka kullanıcının / asistanın (ADR-040) |
 | `mcp_action_expired` | 410 | Onay süresi (`mcp_action_ttl_s`) doldu |

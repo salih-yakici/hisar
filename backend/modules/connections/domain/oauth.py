@@ -40,6 +40,19 @@ class AuthServer:
     token_endpoint: str
     registration_endpoint: str | None
     scopes: tuple[str, ...] = ()
+    resource: str | None = None      # RFC 9728 korunan kaynak (varsa yetki isteğinde `resource`, RFC 8707)
+
+
+@dataclass(frozen=True, repr=False)
+class Tokens:
+    """Kod değişiminin sonucu; yalnızca bellekte, hemen geçide gider (loglanmaz, `repr` belirteç göstermez)."""
+    access_token: str
+    refresh_token: str | None
+    expires_in: int | None
+    scopes: tuple[str, ...] = ()
+
+    def __repr__(self) -> str:
+        return f"Tokens(refresh={'var' if self.refresh_token else 'yok'}, expires_in={self.expires_in})"
 
 
 @dataclass(frozen=True)

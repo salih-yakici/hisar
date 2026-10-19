@@ -12,7 +12,7 @@ from hisar_core.jobs import Jobs
 from hisar_core.limits import Limit
 from modules.connections.contract import McpConnection, McpTool
 from modules.connections.domain.api_tools import Operation, Request
-from modules.connections.domain.oauth import OAuthClient
+from modules.connections.domain.oauth import AuthServer, OAuthClient, Tokens
 from modules.platform.contract import Approvals, AuditLog, TenantAccount
 from modules.studio.contract import AssistantSlugs
 
@@ -115,6 +115,18 @@ class McpGateway(Protocol):
                                  description: str) -> None: ...
     async def delete_server(self, server_id: str) -> None: ...
 
+    async def create_oauth_server(self, server_name: str, url: str, client: OAuthClient, secret: str | None,
+                                  description: str) -> str:
+        """Kullanıcı başına OAuth sunucusu (ADR-072); belirteci geçit saklar ve yeniler."""
+        ...
+
+    async def store_user_token(self, server_id: str, subject: str, tokens: Tokens) -> None: ...
+    async def delete_user_token(self, server_id: str, subject: str) -> None: ...
+
+    async def list_tools_as(self, server_name: str, server_id: str, subject: str) -> list[McpTool]:
+        """Kullanıcının kendi belirteciyle araçlar; bağlı değilse AppError(mcp_user_auth_required)."""
+        ...
+
     async def list_tools(self, server_name: str) -> list[McpTool]:
         """Sunucunun araçları (MCP protokol ucu: readOnlyHint korunur). Ulaşılamazsa AppError(mcp_unreachable)."""
         ...
@@ -122,6 +134,23 @@ class McpGateway(Protocol):
     async def set_team_permissions(self, team_id: str, permissions: dict[str, list[str]]) -> None:
         """Takımın görebileceği sunucular ve her birinde çağırabileceği araçlar (tam liste, üzerine yazar)."""
         ...
+
+
+class OAuthServer(Protocol):
+    """Bağlı sistemin yetki sunucusu (ADR-072): keşif, istemci kaydı (DCR), kod değişimi. Dış istekler çıkış
+    vekilinden; belirteç dönüşü yalnızca bellekte."""
+
+    async def discover(self, mcp_url: str) -> AuthServer:
+        """MCP adresinden yetki sunucusu. Bulunamazsa AppError(mcp_oauth_unsupported)."""
+        ...
+
+    async def register(self, server: AuthServer, redirect_uri: str, client_name: str,
+                       scopes: tuple[str, ...]) -> tuple[str, str | None]:
+        """(istemci kimliği, sır ya da None). DCR yoksa / reddedilirse AppError(mcp_oauth_registration_failed)."""
+        ...
+
+    async def exchange(self, client: OAuthClient, secret: str | None, code: str, verifier: str,
+                       redirect_uri: str, resource: str | None) -> Tokens: ...
 
 
 class HostResolver(Protocol):

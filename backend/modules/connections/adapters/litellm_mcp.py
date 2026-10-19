@@ -8,6 +8,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
+import secrets
+from contextlib import asynccontextmanager
 from typing import Any
 
 import httpx
@@ -15,11 +18,15 @@ from langchain_mcp_adapters.sessions import StreamableHttpConnection, create_ses
 
 from hisar_core.errors import AppError
 from modules.connections.contract import McpTool
+from modules.connections.domain.oauth import OAuthClient, Tokens
+
+log = logging.getLogger("hisar.mcp")
 
 _UNAVAILABLE = ("gateway_unavailable", 502, "Model geçidine ulaşılamıyor")
 _UNREACHABLE = ("mcp_unreachable", 502, "MCP sunucusuna ulaşılamadı ya da araçları okunamadı")
 _AUTH_FAILED = ("mcp_auth_failed", 502,
                 "Bağlı sistem kimlik bilgisini reddetti; kullanıcı adı / anahtarı kontrol edip güncelle")
+_USER_AUTH = ("mcp_user_auth_required", 409, "Bu bağlantı için önce kendi hesabını bağla")
 _AUTH = {"none": "none", "bearer": "bearer_token", "api_key": "api_key", "basic": "basic"}
 
 
@@ -54,14 +61,76 @@ class LiteLLMMcp:
         if r.status_code not in (200, 201, 202):                    # LiteLLM güncellemede 202 döner (ölçüldü)
             raise AppError(*_UNAVAILABLE)
 
+    async def create_oauth_server(self, server_name: str, url: str, client: OAuthClient, secret: str | None,
+                                  description: str) -> str:
+        """Kullanıcı başına OAuth sunucusu (ADR-072): belirteci geçit kullanıcının `user_id`'sine bağlı saklar ve
+        süresi dolunca bu istemciyle yeniler (KK0 ölçümü). Sunucu yine hiçbir anahtara açık değil."""
+        credentials: dict = {"client_id": client.client_id, "scopes": list(client.scopes)}
+        if secret:
+            credentials["client_secret"] = secret
+        r = await self._call("POST", "/v1/mcp/server", json={
+            "server_name": server_name, "alias": server_name, "description": description[:200], "transport": "http",
+            "url": url, "auth_type": "oauth2", "oauth2_flow": "authorization_code",
+            "authorization_url": client.authorization_endpoint, "token_url": client.token_endpoint,
+            "credentials": credentials, "allow_all_keys": False, "timeout": 30})
+        if r.status_code not in (200, 201):
+            raise AppError(*_UNAVAILABLE)
+        return str(r.json()["server_id"])
+
+    async def store_user_token(self, server_id: str, subject: str, tokens: Tokens) -> None:
+        """Belirteç kullanıcının adına geçide (uç yalnızca çağıranın kendi kimliğine yazar: kısa ömürlü anahtar)."""
+        async with self._user_key(subject, server_id) as key:
+            body: dict = {"access_token": tokens.access_token, "refresh_token": tokens.refresh_token,
+                          "expires_in": tokens.expires_in}
+            if tokens.scopes:
+                body["scopes"] = list(tokens.scopes)
+            r = await self._call("POST", f"/v1/mcp/server/{server_id}/oauth-user-credential",
+                                 json={k: v for k, v in body.items() if v is not None},
+                                 headers={"Authorization": f"Bearer {key}"})
+        if r.status_code != 200:
+            raise AppError(*_UNAVAILABLE)
+
+    async def delete_user_token(self, server_id: str, subject: str) -> None:
+        r = await self._call("DELETE", f"/v1/mcp/server/{server_id}/oauth-user-credential",
+                             params={"user_id": subject})
+        if r.status_code not in (200, 204, 404):
+            raise AppError(*_UNAVAILABLE)
+
+    async def list_tools_as(self, server_name: str, server_id: str, subject: str) -> list[McpTool]:
+        """Kullanıcı kipindeki bağlantının araçları: kurum kimliği yok, bağlayan yöneticinin kendi belirteciyle."""
+        async with self._user_key(subject, server_id) as key:
+            return await self._list(server_name, {"Authorization": f"Bearer {key}"}, user=True)
+
+    @asynccontextmanager
+    async def _user_key(self, subject: str, server_id: str):
+        """Yalnızca bu sunucuya izinli, 2 dk ömürlü, kullanıcı kimlikli anahtar; iş bitince silinir."""
+        r = await self._call("POST", "/key/generate", json={
+            "user_id": subject, "duration": "120s", "key_alias": f"hisar-mcp-oauth-{secrets.token_hex(4)}",
+            "object_permission": {"mcp_servers": [server_id]}, "metadata": {"purpose": "mcp-oauth"}})
+        if r.status_code != 200:
+            raise AppError(*_UNAVAILABLE)
+        body = r.json()
+        try:
+            yield body["key"]
+        finally:
+            ref = body.get("token") or body.get("token_id")
+            if ref:
+                try:
+                    await self._call("POST", "/key/delete", json={"keys": [ref]})
+                except AppError:
+                    log.warning("mcp.oauth_key_cleanup_deferred")      # 2 dk sonra zaten geçersiz
+
     async def delete_server(self, server_id: str) -> None:
         r = await self._call("DELETE", f"/v1/mcp/server/{server_id}")
         if r.status_code not in (200, 202, 204, 404):
             raise AppError(*_UNAVAILABLE)
 
     async def list_tools(self, server_name: str) -> list[McpTool]:
+        return await self._list(server_name, dict(self._headers))
+
+    async def _list(self, server_name: str, headers: dict, user: bool = False) -> list[McpTool]:
         connection: StreamableHttpConnection = {
-            "transport": "streamable_http", "url": f"{self._base}/{server_name}/mcp", "headers": dict(self._headers),
+            "transport": "streamable_http", "url": f"{self._base}/{server_name}/mcp", "headers": headers,
             "timeout": 40}
         if self._factory is not None:
             connection["httpx_client_factory"] = self._factory
@@ -72,6 +141,8 @@ class LiteLLMMcp:
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 — taşıma, oturum, protokol hatası: sunucuya ulaşılamadı
+            if user and _status(exc) == 401:       # kullanıcı belirteci yok / iptal edilmiş (KK2 ölçümü)
+                raise AppError(*_USER_AUTH) from exc
             raise AppError(*_UNREACHABLE) from exc
         prefix = f"{server_name}-"
         # LiteLLM sunucu hatasını boş araç listesiyle bildirir (_meta.server_outcomes): 401 ayrı ve anlaşılır hata
@@ -105,6 +176,13 @@ class LiteLLMMcp:
             return await self._client.request(method, f"{self._base}{path}", timeout=40, **kwargs)
         except httpx.HTTPError:
             raise AppError(*_UNREACHABLE) from None
+
+
+def _status(exc: BaseException) -> int | None:
+    """İstisna ağacındaki (anyio görev grubu iç içe sarar) ilk HTTP durumu."""
+    if isinstance(exc, BaseExceptionGroup):
+        return next((s for e in exc.exceptions if (s := _status(e)) is not None), None)
+    return getattr(getattr(exc, "response", None), "status_code", None)
 
 
 def _tokens(tool: dict) -> int:
