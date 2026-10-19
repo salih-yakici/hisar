@@ -19,6 +19,7 @@ import {
   UsersIcon,
   WrenchIcon,
   type LucideIcon,
+  AlarmClockIcon,
 } from "lucide-react"
 
 import { k } from "@/lib/i18n"
@@ -35,6 +36,7 @@ export interface NavItem {
     | "/asistanlar/katalog"
     | "/skiller"
     | "/playground"
+    | "/gorevler"
     | "/anahtarlar"
     | "/mcp"
     | "/koruma"
@@ -78,6 +80,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/asistanlar/katalog", label: k("Katalog"), icon: BookOpenIcon, exact: true },
       { to: "/skiller", label: k("Skill'ler"), icon: SparklesIcon, managerOnly: true },
       { to: "/playground", label: k("Playground"), icon: FlaskConicalIcon, managerOnly: true },
+      { to: "/gorevler", label: k("Görevler"), icon: AlarmClockIcon, managerOnly: true },
     ],
   },
   {

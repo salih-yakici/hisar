@@ -30,6 +30,7 @@ export const CHANNELS: Record<RuleChannel, string> = {
   embed: k("Gömülü pencere"),
   preview: k("Önizleme"),
   eval: k("Değerlendirme"),
+  task: k("Otonom görev"),
 }
 export const ALL = "*"
 export const valueText = (v: ToolRuleCondition["value"]) => (Array.isArray(v) ? v.join(", ") : (v ?? ""))

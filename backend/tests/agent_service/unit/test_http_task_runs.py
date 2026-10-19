@@ -1,0 +1,35 @@
+"""OT O1: görev koşusu agent-service'in /v1/runs sözleşmesine uygun gövdeyle (parse_request) ve görev anahtarıyla."""
+import json
+import uuid
+
+import httpx
+import pytest
+
+from hisar_core.errors import AppError
+from modules.harness.adapters.http_task_runs import HttpTaskRuns
+from modules.harness.domain.run import parse_request
+
+
+async def test_body_matches_runs_contract_and_returns_run_id():
+    seen = {}
+    rid = uuid.uuid4()
+
+    def handler(r):
+        seen.update(body=json.loads(r.content), auth=r.headers["authorization"], path=r.url.path)
+        return httpx.Response(202, json={"id": str(rid), "status": "queued"})
+
+    async with httpx.AsyncClient(base_url="http://agent", transport=httpx.MockTransport(handler)) as http:
+        assert await HttpTaskRuns(http).start("sk-task", "gunaydin", "Özetle.") == rid
+    assert seen["path"] == "/v1/runs" and seen["auth"] == "Bearer sk-task"
+    req = parse_request(seen["body"], 1, 1)                       # agent-service'in kendi ayrıştırıcısı kabul eder
+    assert req.background and req.model == "assistant:gunaydin" and req.messages[-1]["content"] == "Özetle."
+
+
+async def test_error_body_becomes_app_error():
+    def handler(r):
+        return httpx.Response(429, json={"error": {"code": "background_run_limit", "message": "dolu"}})
+
+    async with httpx.AsyncClient(base_url="http://agent", transport=httpx.MockTransport(handler)) as http:
+        with pytest.raises(AppError) as exc:
+            await HttpTaskRuns(http).start("k", "a", "x")
+    assert exc.value.code == "background_run_limit"

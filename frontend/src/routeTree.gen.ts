@@ -16,6 +16,7 @@ import { Route as YonetimRouteImport } from './routes/yonetim'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAnahtarlarRouteImport } from './routes/_app/anahtarlar'
 import { Route as AppAnalitikRouteImport } from './routes/_app/analitik'
+import { Route as AppGorevlerRouteImport } from './routes/_app/gorevler'
 import { Route as AppHesaplarimRouteImport } from './routes/_app/hesaplarim'
 import { Route as AppKorumaRouteImport } from './routes/_app/koruma'
 import { Route as AppKullanicilarRouteImport } from './routes/_app/kullanicilar'
@@ -36,6 +37,7 @@ import { Route as AppAsistanlarIndexRouteImport } from './routes/_app/asistanlar
 import { Route as AppAsistanlarAssistantIdRouteImport } from './routes/_app/asistanlar/$assistantId'
 import { Route as AppAsistanlarKatalogRouteImport } from './routes/_app/asistanlar/katalog'
 import { Route as AppAsistanlarYeniRouteImport } from './routes/_app/asistanlar/yeni'
+import { Route as AppGorevlerTaskIdRouteImport } from './routes/_app/gorevler_.$taskId'
 import { Route as AppKoleksiyonlarIndexRouteImport } from './routes/_app/koleksiyonlar/index'
 import { Route as AppKoleksiyonlarCollectionIdRouteImport } from './routes/_app/koleksiyonlar/$collectionId'
 import { Route as AppSkillerIndexRouteImport } from './routes/_app/skiller/index'
@@ -79,6 +81,11 @@ const AppAnahtarlarRoute = AppAnahtarlarRouteImport.update({
 const AppAnalitikRoute = AppAnalitikRouteImport.update({
   id: '/analitik',
   path: '/analitik',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppGorevlerRoute = AppGorevlerRouteImport.update({
+  id: '/gorevler',
+  path: '/gorevler',
   getParentRoute: () => AppRoute,
 } as any)
 const AppHesaplarimRoute = AppHesaplarimRouteImport.update({
@@ -182,6 +189,11 @@ const AppAsistanlarYeniRoute = AppAsistanlarYeniRouteImport.update({
   path: '/asistanlar/yeni',
   getParentRoute: () => AppRoute,
 } as any)
+const AppGorevlerTaskIdRoute = AppGorevlerTaskIdRouteImport.update({
+  id: '/gorevler_/$taskId',
+  path: '/gorevler/$taskId',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppKoleksiyonlarIndexRoute = AppKoleksiyonlarIndexRouteImport.update({
   id: '/koleksiyonlar/',
   path: '/koleksiyonlar/',
@@ -242,6 +254,7 @@ export interface FileRoutesByFullPath {
   '/yonetim': typeof YonetimRouteWithChildren
   '/anahtarlar': typeof AppAnahtarlarRoute
   '/analitik': typeof AppAnalitikRoute
+  '/gorevler': typeof AppGorevlerRoute
   '/hesaplarim': typeof AppHesaplarimRoute
   '/koruma': typeof AppKorumaRoute
   '/kullanicilar': typeof AppKullanicilarRoute
@@ -261,6 +274,7 @@ export interface FileRoutesByFullPath {
   '/asistanlar/$assistantId': typeof AppAsistanlarAssistantIdRoute
   '/asistanlar/katalog': typeof AppAsistanlarKatalogRoute
   '/asistanlar/yeni': typeof AppAsistanlarYeniRoute
+  '/gorevler/$taskId': typeof AppGorevlerTaskIdRoute
   '/koleksiyonlar/$collectionId': typeof AppKoleksiyonlarCollectionIdRoute
   '/skiller/$slug': typeof AppSkillerSlugRoute
   '/skiller/yeni': typeof AppSkillerYeniRoute
@@ -278,6 +292,7 @@ export interface FileRoutesByTo {
   '/hos-geldin': typeof HosGeldinRoute
   '/anahtarlar': typeof AppAnahtarlarRoute
   '/analitik': typeof AppAnalitikRoute
+  '/gorevler': typeof AppGorevlerRoute
   '/hesaplarim': typeof AppHesaplarimRoute
   '/koruma': typeof AppKorumaRoute
   '/kullanicilar': typeof AppKullanicilarRoute
@@ -298,6 +313,7 @@ export interface FileRoutesByTo {
   '/asistanlar/$assistantId': typeof AppAsistanlarAssistantIdRoute
   '/asistanlar/katalog': typeof AppAsistanlarKatalogRoute
   '/asistanlar/yeni': typeof AppAsistanlarYeniRoute
+  '/gorevler/$taskId': typeof AppGorevlerTaskIdRoute
   '/koleksiyonlar/$collectionId': typeof AppKoleksiyonlarCollectionIdRoute
   '/skiller/$slug': typeof AppSkillerSlugRoute
   '/skiller/yeni': typeof AppSkillerYeniRoute
@@ -318,6 +334,7 @@ export interface FileRoutesById {
   '/yonetim': typeof YonetimRouteWithChildren
   '/_app/anahtarlar': typeof AppAnahtarlarRoute
   '/_app/analitik': typeof AppAnalitikRoute
+  '/_app/gorevler': typeof AppGorevlerRoute
   '/_app/hesaplarim': typeof AppHesaplarimRoute
   '/_app/koruma': typeof AppKorumaRoute
   '/_app/kullanicilar': typeof AppKullanicilarRoute
@@ -338,6 +355,7 @@ export interface FileRoutesById {
   '/_app/asistanlar/$assistantId': typeof AppAsistanlarAssistantIdRoute
   '/_app/asistanlar/katalog': typeof AppAsistanlarKatalogRoute
   '/_app/asistanlar/yeni': typeof AppAsistanlarYeniRoute
+  '/_app/gorevler_/$taskId': typeof AppGorevlerTaskIdRoute
   '/_app/koleksiyonlar/$collectionId': typeof AppKoleksiyonlarCollectionIdRoute
   '/_app/skiller/$slug': typeof AppSkillerSlugRoute
   '/_app/skiller/yeni': typeof AppSkillerYeniRoute
@@ -359,6 +377,7 @@ export interface FileRouteTypes {
     | '/yonetim'
     | '/anahtarlar'
     | '/analitik'
+    | '/gorevler'
     | '/hesaplarim'
     | '/koruma'
     | '/kullanicilar'
@@ -378,6 +397,7 @@ export interface FileRouteTypes {
     | '/asistanlar/$assistantId'
     | '/asistanlar/katalog'
     | '/asistanlar/yeni'
+    | '/gorevler/$taskId'
     | '/koleksiyonlar/$collectionId'
     | '/skiller/$slug'
     | '/skiller/yeni'
@@ -395,6 +415,7 @@ export interface FileRouteTypes {
     | '/hos-geldin'
     | '/anahtarlar'
     | '/analitik'
+    | '/gorevler'
     | '/hesaplarim'
     | '/koruma'
     | '/kullanicilar'
@@ -415,6 +436,7 @@ export interface FileRouteTypes {
     | '/asistanlar/$assistantId'
     | '/asistanlar/katalog'
     | '/asistanlar/yeni'
+    | '/gorevler/$taskId'
     | '/koleksiyonlar/$collectionId'
     | '/skiller/$slug'
     | '/skiller/yeni'
@@ -434,6 +456,7 @@ export interface FileRouteTypes {
     | '/yonetim'
     | '/_app/anahtarlar'
     | '/_app/analitik'
+    | '/_app/gorevler'
     | '/_app/hesaplarim'
     | '/_app/koruma'
     | '/_app/kullanicilar'
@@ -454,6 +477,7 @@ export interface FileRouteTypes {
     | '/_app/asistanlar/$assistantId'
     | '/_app/asistanlar/katalog'
     | '/_app/asistanlar/yeni'
+    | '/_app/gorevler_/$taskId'
     | '/_app/koleksiyonlar/$collectionId'
     | '/_app/skiller/$slug'
     | '/_app/skiller/yeni'
@@ -524,6 +548,13 @@ declare module '@tanstack/react-router' {
       path: '/analitik'
       fullPath: '/analitik'
       preLoaderRoute: typeof AppAnalitikRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/gorevler': {
+      id: '/_app/gorevler'
+      path: '/gorevler'
+      fullPath: '/gorevler'
+      preLoaderRoute: typeof AppGorevlerRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/hesaplarim': {
@@ -666,6 +697,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAsistanlarYeniRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/gorevler_/$taskId': {
+      id: '/_app/gorevler_/$taskId'
+      path: '/gorevler/$taskId'
+      fullPath: '/gorevler/$taskId'
+      preLoaderRoute: typeof AppGorevlerTaskIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/koleksiyonlar/': {
       id: '/_app/koleksiyonlar/'
       path: '/koleksiyonlar'
@@ -742,6 +780,7 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppAnahtarlarRoute: typeof AppAnahtarlarRoute
   AppAnalitikRoute: typeof AppAnalitikRoute
+  AppGorevlerRoute: typeof AppGorevlerRoute
   AppHesaplarimRoute: typeof AppHesaplarimRoute
   AppKorumaRoute: typeof AppKorumaRoute
   AppKullanicilarRoute: typeof AppKullanicilarRoute
@@ -754,6 +793,7 @@ interface AppRouteChildren {
   AppAsistanlarAssistantIdRoute: typeof AppAsistanlarAssistantIdRoute
   AppAsistanlarKatalogRoute: typeof AppAsistanlarKatalogRoute
   AppAsistanlarYeniRoute: typeof AppAsistanlarYeniRoute
+  AppGorevlerTaskIdRoute: typeof AppGorevlerTaskIdRoute
   AppKoleksiyonlarCollectionIdRoute: typeof AppKoleksiyonlarCollectionIdRoute
   AppSkillerSlugRoute: typeof AppSkillerSlugRoute
   AppSkillerYeniRoute: typeof AppSkillerYeniRoute
@@ -768,6 +808,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppAnahtarlarRoute: AppAnahtarlarRoute,
   AppAnalitikRoute: AppAnalitikRoute,
+  AppGorevlerRoute: AppGorevlerRoute,
   AppHesaplarimRoute: AppHesaplarimRoute,
   AppKorumaRoute: AppKorumaRoute,
   AppKullanicilarRoute: AppKullanicilarRoute,
@@ -780,6 +821,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAsistanlarAssistantIdRoute: AppAsistanlarAssistantIdRoute,
   AppAsistanlarKatalogRoute: AppAsistanlarKatalogRoute,
   AppAsistanlarYeniRoute: AppAsistanlarYeniRoute,
+  AppGorevlerTaskIdRoute: AppGorevlerTaskIdRoute,
   AppKoleksiyonlarCollectionIdRoute: AppKoleksiyonlarCollectionIdRoute,
   AppSkillerSlugRoute: AppSkillerSlugRoute,
   AppSkillerYeniRoute: AppSkillerYeniRoute,

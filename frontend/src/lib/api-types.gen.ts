@@ -5978,7 +5978,7 @@ export interface components {
             /** Assistants */
             assistants?: string[];
             /** Channels */
-            channels?: ("portal" | "api" | "embed" | "preview" | "eval")[];
+            channels?: ("portal" | "api" | "embed" | "preview" | "eval" | "task")[];
             /** Conditions */
             conditions?: components["schemas"]["ToolRuleConditionIO"][];
             /** Connection */
@@ -6011,7 +6011,7 @@ export interface components {
             /** Assistants */
             assistants?: string[];
             /** Channels */
-            channels?: ("portal" | "api" | "embed" | "preview" | "eval")[];
+            channels?: ("portal" | "api" | "embed" | "preview" | "eval" | "task")[];
             /** Conditions */
             conditions?: components["schemas"]["ToolRuleConditionIO"][];
             /** Connection */
@@ -6064,7 +6064,7 @@ export interface components {
              * @default portal
              * @enum {string}
              */
-            channel: "portal" | "api" | "embed" | "preview" | "eval";
+            channel: "portal" | "api" | "embed" | "preview" | "eval" | "task";
             /** Connection */
             connection: string;
             draft?: components["schemas"]["ToolRuleIn"] | null;

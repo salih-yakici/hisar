@@ -1,0 +1,45 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+
+import {
+  createTask,
+  deleteTask,
+  pauseTask,
+  resumeTask,
+  runTask,
+  stopAllTasks,
+  taskAssistantsQueryOptions,
+  taskKeys,
+  taskQueryOptions,
+  taskRunsQueryOptions,
+  tasksQueryOptions,
+  updateTask,
+} from "./api"
+
+export const useTasks = () => useQuery(tasksQueryOptions)
+export const useTask = (id: string) => useQuery(taskQueryOptions(id))
+/** Geçmiş: henüz koşu yokken (tetik birkaç saniye sürer) ve koşu bitene kadar 5 sn'de bir yenilenir. */
+export const useTaskRuns = (id: string) =>
+  useQuery({
+    ...taskRunsQueryOptions(id),
+    refetchInterval: (q) => {
+      const runs = q.state.data
+      return !runs?.length || runs.some((r) => r.status === "queued" || r.status === "running") ? 5000 : false
+    },
+  })
+export const useTaskAssistants = () => useQuery(taskAssistantsQueryOptions)
+
+function useTaskMutation<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: taskKeys.all }),
+  })
+}
+
+export const useCreateTask = () => useTaskMutation(createTask)
+export const useUpdateTask = () => useTaskMutation(updateTask)
+export const useDeleteTask = () => useTaskMutation(deleteTask)
+export const usePauseTask = () => useTaskMutation(pauseTask)
+export const useResumeTask = () => useTaskMutation(resumeTask)
+export const useRunTask = () => useTaskMutation(runTask)
+export const useStopAllTasks = () => useTaskMutation(stopAllTasks)

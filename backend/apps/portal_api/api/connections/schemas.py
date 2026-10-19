@@ -24,7 +24,7 @@ class ToolRuleIn(BaseModel):
     effect: Literal["allow", "approve", "deny"]
     message: str = Field(default="", max_length=300)
     assistants: list[str] = Field(default_factory=list, max_length=100)
-    channels: list[Literal["portal", "api", "embed", "preview", "eval"]] = Field(default_factory=list)
+    channels: list[Literal["portal", "api", "embed", "preview", "eval", "task"]] = Field(default_factory=list)
     enabled: bool = True
 
 
@@ -43,7 +43,7 @@ class ToolRuleTestIn(BaseModel):
     tool: str = Field(min_length=1, max_length=200)
     arguments: dict = Field(default_factory=dict)
     assistant: str = ""
-    channel: Literal["portal", "api", "embed", "preview", "eval"] = "portal"
+    channel: Literal["portal", "api", "embed", "preview", "eval", "task"] = "portal"
     draft: ToolRuleIn | None = None         # düzenlenen (kaydedilmemiş) kural da hesaba katılır
     draft_id: UUID | None = None
 

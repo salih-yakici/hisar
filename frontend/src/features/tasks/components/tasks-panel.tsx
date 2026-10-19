@@ -1,0 +1,145 @@
+/** Otonom görevler listesi (OT O1, owner/admin): görev ekle, şimdi çalıştır, durdur / başlat, tümünü durdur. */
+import { useState } from "react"
+import { Link } from "@tanstack/react-router"
+import { PlusIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
+import { EmptyState } from "@/components/shared/empty-state"
+import { ErrorState } from "@/components/shared/error-state"
+import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent } from "@/components/ui/dialog"
+import { errorMessage } from "@/lib/errors"
+import { formatDateTime } from "@/lib/format"
+import { useStopAllTasks, useTaskAssistants, useTasks } from "../hooks"
+import { TaskForm } from "./task-form"
+import { TaskActions, TaskStatus, useScheduleText } from "./task-parts"
+
+export function TasksPanel() {
+  const { t } = useTranslation()
+  const tasks = useTasks()
+  const assistants = useTaskAssistants()
+  const scheduleText = useScheduleText()
+  const [adding, setAdding] = useState(false)
+  const names = new Map((assistants.data ?? []).map((a) => [a.id, a.name]))
+  const addButton = (
+    <Button onClick={() => setAdding(true)}>
+      <PlusIcon aria-hidden /> {t("Görev ekle")}
+    </Button>
+  )
+  let body
+  if (tasks.isPending) body = <LoadingSkeleton rows={3} />
+  else if (tasks.isError) body = <ErrorState error={tasks.error} onRetry={() => tasks.refetch()} />
+  else if (tasks.data.length === 0)
+    body = (
+      <EmptyState
+        description={t(
+          "Henüz görev yok. Bir asistana zamanlanmış bir iş ver: örneğin her sabah açık kartların özeti, her pazartesi haftalık rapor."
+        )}
+        action={addButton}
+      />
+    )
+  else
+    body = (
+      <ul className="flex flex-col divide-y rounded-xl border bg-card shadow-xs" aria-label={t("Görevler")}>
+        {tasks.data.map((task) => (
+          <li key={task.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
+            <div className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
+              <span className="flex flex-wrap items-center gap-2">
+                <Link
+                  to="/gorevler/$taskId"
+                  params={{ taskId: task.id }}
+                  className="font-medium underline-offset-4 hover:underline"
+                >
+                  {task.name}
+                </Link>
+                <TaskStatus task={task} />
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {[names.get(task.assistant_id) ?? t("Asistan bulunamadı"), scheduleText(task.cron)].join(" · ")}
+              </span>
+              <span className="text-xs break-words text-muted-foreground">
+                {!task.enabled && task.paused_reason
+                  ? t("Durma nedeni: {{reason}}", { reason: task.paused_reason })
+                  : task.last_run_at
+                    ? t("Son çalışma: {{date}}", { date: formatDateTime(task.last_run_at) })
+                    : t("Henüz çalışmadı")}
+              </span>
+            </div>
+            <TaskActions task={task} />
+          </li>
+        ))}
+      </ul>
+    )
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {tasks.data && tasks.data.some((x) => x.enabled) ? <StopAll /> : <span />}
+        {(tasks.data?.length ?? 0) > 0 && addButton}
+      </div>
+      {body}
+      <Dialog open={adding} onOpenChange={setAdding}>
+        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
+          {adding && <TaskForm onDone={() => setAdding(false)} />}
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
+
+/** Kurum düzeyinde durdurma: bütün görevler anında durur. */
+function StopAll() {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const stop = useStopAllTasks()
+  const confirm = async () => {
+    let done
+    try {
+      done = await stop.mutateAsync()
+    } catch {
+      return
+    }
+    toast.success(t("{{count}} görev durduruldu.", { count: done.count }))
+    setOpen(false)
+  }
+  return (
+    <AlertDialog open={open} onOpenChange={(next) => !stop.isPending && setOpen(next)}>
+      <AlertDialogTrigger asChild>
+        <Button variant="ghost" className="text-destructive hover:text-destructive">
+          {t("Tümünü durdur")}
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t("Bütün görevler durdurulsun mu?")}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {t(
+              "Zamanlanmış hiçbir görev çalışmaz; her birini sonra ayrı ayrı başlatabilirsin. Süren koşu kendi sınırlarıyla biter."
+            )}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {stop.isError && (
+          <p role="alert" className="text-sm text-destructive">
+            {errorMessage(stop.error)}
+          </p>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={stop.isPending}>{t("Vazgeç")}</AlertDialogCancel>
+          <Button variant="destructive" onClick={() => void confirm()} disabled={stop.isPending}>
+            {stop.isPending ? t("Durduruluyor…") : t("Hepsini durdur")}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}

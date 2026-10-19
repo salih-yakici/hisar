@@ -35,7 +35,7 @@ async def _run(tenant_id: str, task_id: str) -> str:
     try:
         return await _fire.fire(UUID(tenant_id), UUID(task_id))
     except AppError as exc:                     # asistan servisi yok, sınır doldu…: koşu açılmadı
-        log.warning("task.fire_failed", extra={"code": exc.code})
+        log.warning("task.fire_failed", extra={"error_code": exc.code})
         return "failed"
 
 

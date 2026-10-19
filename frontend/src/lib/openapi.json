@@ -8890,7 +8890,8 @@
                 "api",
                 "embed",
                 "preview",
-                "eval"
+                "eval",
+                "task"
               ],
               "type": "string"
             },
@@ -8970,7 +8971,8 @@
                 "api",
                 "embed",
                 "preview",
-                "eval"
+                "eval",
+                "task"
               ],
               "type": "string"
             },
@@ -9070,7 +9072,8 @@
               "api",
               "embed",
               "preview",
-              "eval"
+              "eval",
+              "task"
             ],
             "title": "Channel",
             "type": "string"

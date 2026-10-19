@@ -18,8 +18,7 @@ class HttpTaskRuns:
     async def start(self, key: str, assistant_slug: str, instructions: str) -> UUID:
         try:
             r = await self._http.post("/v1/runs", headers=_headers(key), json={
-                "model": f"assistant:{assistant_slug}", "background": True,
-                "messages": [{"role": "user", "content": instructions}]})
+                "model": f"assistant:{assistant_slug}", "background": True, "input": instructions})
         except httpx.HTTPError as exc:
             raise AppError("assistant_unavailable", 502, f"Asistan servisine ulaşılamadı: {type(exc).__name__}") \
                 from None
