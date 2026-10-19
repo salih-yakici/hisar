@@ -13,6 +13,8 @@ from apps.portal_api.api.harness.schemas import (
     TaskIn,
     TaskOut,
     TaskRunOut,
+    TaskSettingsIn,
+    TaskSettingsOut,
     TasksStoppedOut,
     TaskTriggerIn,
     TaskTriggerOut,
@@ -54,6 +56,30 @@ async def create(body: TaskIn, principal: Principal = Depends(current_principal)
 async def stop_all(principal: Principal = Depends(current_principal), svc: TaskService = Depends(get_task_service)):
     """Kurum düzeyinde durdurma: bütün görevler durur."""
     return TasksStoppedOut(count=await svc.stop_all(principal))
+
+
+@router.get("/settings", response_model=TaskSettingsOut)
+async def task_settings(principal: Principal = Depends(current_principal),
+                        svc: TaskAutonomyService = Depends(get_task_autonomy)):
+    """Kurumun görev ayarı (OT O4): tam otonomi izni."""
+    on, allowed = await svc.settings(principal)
+    return TaskSettingsOut(full_autonomy=on, platform_allows=allowed)
+
+
+@router.put("/settings", response_model=TaskSettingsOut)
+async def save_task_settings(body: TaskSettingsIn, principal: Principal = Depends(current_principal),
+                             svc: TaskAutonomyService = Depends(get_task_autonomy)):
+    """Yalnızca owner; kapatınca kademe 4 görevler 3'e iner."""
+    lowered = await svc.set_full_autonomy(principal, body.full_autonomy)
+    on, allowed = await svc.settings(principal)
+    return TaskSettingsOut(full_autonomy=on, platform_allows=allowed, lowered=lowered)
+
+
+@router.post("/full-autonomy/stop", response_model=TasksStoppedOut)
+async def stop_full_autonomy(principal: Principal = Depends(current_principal),
+                             svc: TaskAutonomyService = Depends(get_task_autonomy)):
+    """Kurumdan tek tık (owner / admin): kademe 4 görevlerin hepsi kademe 3'e iner."""
+    return TasksStoppedOut(count=await svc.stop_full(principal))
 
 
 @router.get("/approvals", response_model=list[TaskApprovalOut])
@@ -132,15 +158,16 @@ async def apply(task_id: UUID, principal: Principal = Depends(current_principal)
 async def autonomy_gate(task_id: UUID, principal: Principal = Depends(current_principal),
                         svc: TaskAutonomyService = Depends(get_task_autonomy)):
     """Kademe 3'ün kapısı (OT O3): kural, ölçüm, araç sorusu, kimlik."""
-    checks, pending = await svc.gate(principal, task_id)
-    return TaskAutonomyOut(checks=[asdict(c) for c in checks], passed=passed(checks), pending_request_id=pending)
+    target, checks, pending = await svc.gate(principal, task_id)
+    return TaskAutonomyOut(target_level=target, checks=[asdict(c) for c in checks], passed=passed(checks),
+                           pending_request_id=pending)
 
 
 @router.post("/{task_id}/autonomy", status_code=202)
 async def request_autonomy(task_id: UUID, body: TaskAutonomyIn, principal: Principal = Depends(current_principal),
                            svc: TaskAutonomyService = Depends(get_task_autonomy)):
     """Kademe 3 isteği (dört göz): yanıt 202 + değişiklik isteği; başka bir yönetici onaylayınca görev kademe 3."""
-    await svc.request(principal, task_id, body.note)
+    await svc.request(principal, task_id, body.note, body.level)
 
 
 @router.post("/{task_id}/trigger", response_model=TaskTriggerOut)

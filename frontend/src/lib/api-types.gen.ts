@@ -2167,6 +2167,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tasks/full-autonomy/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Full Autonomy
+         * @description Kurumdan tek tık (owner / admin): kademe 4 görevlerin hepsi kademe 3'e iner.
+         */
+        post: operations["stop_full_autonomy_tasks_full_autonomy_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Task Settings
+         * @description Kurumun görev ayarı (OT O4): tam otonomi izni.
+         */
+        get: operations["task_settings_tasks_settings_get"];
+        /**
+         * Save Task Settings
+         * @description Yalnızca owner; kapatınca kademe 4 görevler 3'e iner.
+         */
+        put: operations["save_task_settings_tasks_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tasks/stop-all": {
         parameters: {
             query?: never;
@@ -6026,6 +6070,12 @@ export interface components {
         };
         /** TaskAutonomyIn */
         TaskAutonomyIn: {
+            /**
+             * Level
+             * @default 3
+             * @enum {integer}
+             */
+            level: 3 | 4;
             /** Note */
             note?: string | null;
         };
@@ -6040,6 +6090,12 @@ export interface components {
             passed: boolean;
             /** Pending Request Id */
             pending_request_id?: string | null;
+            /**
+             * Target Level
+             * @default 3
+             * @enum {integer}
+             */
+            target_level: 3 | 4;
         };
         /** TaskDecisionIn */
         TaskDecisionIn: {
@@ -6065,7 +6121,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "rules" | "eval" | "cases" | "identity";
+            key: "rules" | "eval" | "cases" | "identity" | "history" | "org";
             /** Ok */
             ok: boolean;
         };
@@ -6190,6 +6246,26 @@ export interface components {
             status: string;
             /** Steps */
             steps: number;
+        };
+        /** TaskSettingsIn */
+        TaskSettingsIn: {
+            /** Full Autonomy */
+            full_autonomy: boolean;
+        };
+        /**
+         * TaskSettingsOut
+         * @description Kurumun görev ayarı (OT O4): tam otonomi izni (yalnızca owner değiştirir) ve platformun izni.
+         */
+        TaskSettingsOut: {
+            /** Full Autonomy */
+            full_autonomy: boolean;
+            /**
+             * Lowered
+             * @default 0
+             */
+            lowered: number;
+            /** Platform Allows */
+            platform_allows: boolean;
         };
         /** TaskTriggerIn */
         TaskTriggerIn: {
@@ -10976,6 +11052,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_full_autonomy_tasks_full_autonomy_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TasksStoppedOut"];
+                };
+            };
+        };
+    };
+    task_settings_tasks_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSettingsOut"];
+                };
+            };
+        };
+    };
+    save_task_settings_tasks_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskSettingsOut"];
                 };
             };
             /** @description Validation Error */

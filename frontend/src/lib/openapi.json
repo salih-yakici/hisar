@@ -8470,6 +8470,15 @@
       },
       "TaskAutonomyIn": {
         "properties": {
+          "level": {
+            "default": 3,
+            "enum": [
+              3,
+              4
+            ],
+            "title": "Level",
+            "type": "integer"
+          },
           "note": {
             "anyOf": [
               {
@@ -8511,6 +8520,15 @@
               }
             ],
             "title": "Pending Request Id"
+          },
+          "target_level": {
+            "default": 3,
+            "enum": [
+              3,
+              4
+            ],
+            "title": "Target Level",
+            "type": "integer"
           }
         },
         "required": [
@@ -8562,7 +8580,9 @@
               "rules",
               "eval",
               "cases",
-              "identity"
+              "identity",
+              "history",
+              "org"
             ],
             "title": "Key",
             "type": "string"
@@ -8856,6 +8876,43 @@
           "steps"
         ],
         "title": "TaskRunOut",
+        "type": "object"
+      },
+      "TaskSettingsIn": {
+        "properties": {
+          "full_autonomy": {
+            "title": "Full Autonomy",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "full_autonomy"
+        ],
+        "title": "TaskSettingsIn",
+        "type": "object"
+      },
+      "TaskSettingsOut": {
+        "description": "Kurumun görev ayarı (OT O4): tam otonomi izni (yalnızca owner değiştirir) ve platformun izni.",
+        "properties": {
+          "full_autonomy": {
+            "title": "Full Autonomy",
+            "type": "boolean"
+          },
+          "lowered": {
+            "default": 0,
+            "title": "Lowered",
+            "type": "integer"
+          },
+          "platform_allows": {
+            "title": "Platform Allows",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "full_autonomy",
+          "platform_allows"
+        ],
+        "title": "TaskSettingsOut",
         "type": "object"
       },
       "TaskTriggerIn": {
@@ -15991,6 +16048,81 @@
           }
         },
         "summary": "Decide"
+      }
+    },
+    "/tasks/full-autonomy/stop": {
+      "post": {
+        "description": "Kurumdan tek tık (owner / admin): kademe 4 görevlerin hepsi kademe 3'e iner.",
+        "operationId": "stop_full_autonomy_tasks_full_autonomy_stop_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TasksStoppedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Stop Full Autonomy"
+      }
+    },
+    "/tasks/settings": {
+      "get": {
+        "description": "Kurumun görev ayarı (OT O4): tam otonomi izni.",
+        "operationId": "task_settings_tasks_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Task Settings"
+      },
+      "put": {
+        "description": "Yalnızca owner; kapatınca kademe 4 görevler 3'e iner.",
+        "operationId": "save_task_settings_tasks_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Task Settings"
       }
     },
     "/tasks/stop-all": {

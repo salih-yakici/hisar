@@ -81,11 +81,8 @@ class TaskFire:
                 log.info("task.awaiting")            # görevin thread'i onayda: karar gelmeden yeni koşu yok (K5)
                 return "skipped"
             run_level = task.level if level is None else level
-            if task.level == AUTONOMOUS and level is None:
-                checks, _ = await gate_checks(uow, task)
-                if not passed(checks):             # kapı tutmuyor: kademe 2'ye iner, koşu yine yapılır
-                    await self._lower(uow, tenant_id, task, first_failure(checks) or "Kapı tutmuyor")
-                    run_level = 2
+            if level is None and task.level >= AUTONOMOUS:
+                run_level = await self._recheck(uow, tenant_id, task)
             instructions = task.instructions
             if event_id is not None:
                 body = await uow.tasks.event(event_id)
@@ -101,11 +98,26 @@ class TaskFire:
         log.info("task.started")
         return "started"
 
-    async def _lower(self, uow, tenant_id: UUID, task: AgentTask, reason: str) -> None:
-        """Kademe 3 → 2 (OT O3): neden portalda, denetim, sahibine bildirim; yeniden kademe 3 yeni istekle."""
-        await uow.tasks.set_level(task.id, 2, reason)
+    async def _recheck(self, uow, tenant_id: UUID, task: AgentTask) -> int:
+        """Kademe 3–4'ün kapısı tetikte yeniden (OT O3–O4): tutmazsa bir alt kademenin kapısına bakılır; kalınan
+        kademe yazılır ve koşu onunla yapılır (koşu düşmez)."""
+        level, reason = task.level, None
+        while level >= AUTONOMOUS:
+            checks, _ = await gate_checks(uow, task, level)
+            if passed(checks):
+                break
+            reason = reason or first_failure(checks) or "Kapı tutmuyor"
+            level -= 1
+        if level != task.level:
+            await self._lower(uow, tenant_id, task, level, reason or "Kapı tutmuyor")
+        return level
+
+    async def _lower(self, uow, tenant_id: UUID, task: AgentTask, level: int, reason: str) -> None:
+        """Kademe iniş (OT O3–O4): neden portalda, kademe geçmişi, denetim, sahibine bildirim; yeniden çıkış yeni
+        istekle."""
+        await uow.tasks.set_level(task.id, level, reason)
         await uow.audit.append("task.level_lowered", resource=str(task.id), actor_type="system",
-                               detail={"reason": "gate"})
+                               detail={"reason": "gate", "from": task.level, "to": level})
         await uow.jobs.enqueue(notify_job(tenant_id, Notice.TASK_RUN,
                                           f"{task.id}:{uuid.uuid4()}:lowered:{task.owner_subject}"))
         metrics.observe_task_lowered("gate")

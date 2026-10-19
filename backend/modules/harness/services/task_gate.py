@@ -8,32 +8,47 @@ from datetime import UTC, datetime
 from hisar_core.limits import Limit
 from modules.connections.contract import AUTO_CHANNELS
 from modules.evaluation.contract import tool_matches
-from modules.harness.domain.autonomy import AutoTool, EvalFacts, GateCheck, Thresholds, check
-from modules.harness.domain.tasks import AgentTask
+from modules.harness.domain.autonomy import (
+    AutoTool,
+    EvalFacts,
+    FullThresholds,
+    GateCheck,
+    History,
+    Thresholds,
+    check,
+    check_full,
+)
+from modules.harness.domain.tasks import AUTONOMOUS, FULL, AgentTask
 
 
-async def gate_checks(uow, task: AgentTask) -> tuple[list[GateCheck], dict]:
-    """Kapının satırları ve dondurulacak hâl (istek parmak izi için). Asistan yoksa / yayında değilse kural yok."""
+async def gate_checks(uow, task: AgentTask, level: int = AUTONOMOUS) -> tuple[list[GateCheck], dict]:
+    """Kapının satırları ve dondurulacak hâl (istek parmak izi için). Asistan yoksa / yayında değilse kural yok.
+    `level` 4 (OT O4): araçlar onaylı yazma listesinden, ölçüm eşiği daha sıkı, kademe 3 geçmişi ve kurum izni."""
+    full = level == FULL
     assistant = await uow.assistants.get(task.assistant_id)
     limits = await uow.effective_limits()
-    thresholds = Thresholds(limits[Limit.TASK_AUTONOMY_MIN_SCORE], limits[Limit.TASK_AUTONOMY_MAX_UNSTABLE_PCT],
+    score = limits[Limit.TASK_FULL_MIN_SCORE] if full else limits[Limit.TASK_AUTONOMY_MIN_SCORE]
+    thresholds = Thresholds(score, limits[Limit.TASK_AUTONOMY_MAX_UNSTABLE_PCT],
                             limits[Limit.TASK_AUTONOMY_MIN_REPEATS], limits[Limit.TASK_AUTONOMY_EVAL_MAX_AGE_DAYS],
                             limits[Limit.TASK_AUTONOMY_CASES_PER_TOOL])
+    now = datetime.now(UTC)
+    extra = await _full_checks(uow, task, limits, now) if full else []
     if assistant is None or assistant.published_fingerprint is None:
-        return check([], None, thresholds, datetime.now(UTC)), {}
+        return check([], None, thresholds, now, full) + extra, {}
     published = await uow.assistants.version(assistant.id, assistant.published_version) \
         if assistant.published_version is not None else None
     if published is None:
-        return check([], None, thresholds, datetime.now(UTC)), {}
+        return check([], None, thresholds, now, full) + extra, {}
     bound = set(published.definition.mcp)      # yayındaki sürümün bağlantıları (taslakta eklenen sayılmaz)
     connections = {c.slug: c for c in await uow.mcp.list() if c.slug in bound}
     rules = [r for r in await uow.tool_rules.list()
              if r.effect == "auto" and r.enabled and r.connection in connections
              and (not r.assistants or assistant.slug in r.assistants)
              and (not r.channels or set(r.channels) & set(AUTO_CHANNELS))]
-    tools = sorted({AutoTool(r.connection, connections[r.connection].name, r.tool,
-                             connections[r.connection].identity_mode in ("user", "mixed")) for r in rules},
-                   key=lambda t: (t.connection, t.tool))
+    pairs = ({(c.slug, tool) for c in connections.values() for tool in c.write_tools} if full
+             else {(r.connection, r.tool) for r in rules})
+    tools = sorted({AutoTool(slug, connections[slug].name, tool, connections[slug].identity_mode in ("user", "mixed"))
+                    for slug, tool in pairs}, key=lambda t: (t.connection, t.tool))
     run = await uow.evals.latest_done_matching(assistant.id, assistant.published_fingerprint)
     facts = None
     if run is not None:
@@ -45,5 +60,15 @@ async def gate_checks(uow, task: AgentTask) -> tuple[list[GateCheck], dict]:
                               tool_matches(e.tool, f"mcp:{t.connection_name}/{t.tool}") for e in c.expect_tools))
                            for t in tools})
     frozen = {"assistant": str(assistant.id), "version": assistant.published_fingerprint,
-              "rules": sorted(f"{r.id}:{r.position}" for r in rules), "instructions": task.instructions}
-    return check(tools, facts, thresholds, datetime.now(UTC)), frozen
+              "rules": sorted(f"{r.id}:{r.position}" for r in rules), "instructions": task.instructions,
+              **({"level": FULL, "tools": sorted(f"{t.connection}/{t.tool}" for t in tools)} if full else {})}
+    return check(tools, facts, thresholds, now, full) + extra, frozen
+
+
+async def _full_checks(uow, task: AgentTask, limits, now: datetime) -> list[GateCheck]:
+    window = max(1, limits[Limit.TASK_FULL_MIN_DAYS])
+    since, lowerings, writes, failed = await uow.tasks.autonomy_history(task.id, window)
+    return check_full(History(task.level, since, lowerings, writes, failed),
+                      FullThresholds(limits[Limit.TASK_FULL_MIN_DAYS], limits[Limit.TASK_FULL_MIN_AUTO_WRITES],
+                                     limits[Limit.TASK_FULL_MAX_FAILURE_PCT], limits[Limit.TASK_FULL_MAX_LOWERINGS]),
+                      await uow.tasks.full_autonomy(), bool(limits[Limit.TASK_FULL_AUTONOMY_ALLOWED]), now)

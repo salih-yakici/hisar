@@ -255,6 +255,18 @@ class _FakeTasks:
         if task_id in self._mine():
             del self._all()[task_id]
 
+    async def autonomy_history(self, task_id, days):
+        """(kademe 3'e çıkış, iniş, onaysız yazma, başarısız): testler `world.autonomy_history` ile verir."""
+        from datetime import timedelta
+        default = (_now() - timedelta(days=60), 0, 50, 0)
+        return self._w.__dict__.get("autonomy_history", {}).get(task_id, default)
+
+    async def full_autonomy(self):
+        return self._w.__dict__.get("full_autonomy", {}).get(self._t, False)
+
+    async def set_full_autonomy(self, on, actor):
+        self._w.__dict__.setdefault("full_autonomy", {})[self._t] = on
+
     async def reset_thread(self, task_id):
         self._w.__dict__.setdefault("reset_threads", []).append(task_id)
 

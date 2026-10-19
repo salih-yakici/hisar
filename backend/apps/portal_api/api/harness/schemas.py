@@ -115,13 +115,14 @@ class TaskEventOut(BaseModel):
 
 
 class TaskGateCheckOut(BaseModel):
-    key: Literal["rules", "eval", "cases", "identity"]
+    key: Literal["rules", "eval", "cases", "identity", "history", "org"]
     ok: bool
     detail: str
 
 
 class TaskAutonomyOut(BaseModel):
     """Kademe 3'ün kapısı (OT O3): satırlar; hepsi tutarsa sahibi dört göz isteği açabilir."""
+    target_level: Literal[3, 4] = 3          # kapının hedefi: görev < 3 ise 3, 3–4 ise 4
     checks: list[TaskGateCheckOut]
     passed: bool
     pending_request_id: UUID | None = None   # bekleyen kademe 3 isteği (geri çekme: /change-requests/{id}/withdraw)
@@ -129,6 +130,18 @@ class TaskAutonomyOut(BaseModel):
 
 class TaskAutonomyIn(BaseModel):
     note: str | None = Field(default=None, max_length=300)
+    level: Literal[3, 4] = 3
+
+
+class TaskSettingsIn(BaseModel):
+    full_autonomy: bool
+
+
+class TaskSettingsOut(BaseModel):
+    """Kurumun görev ayarı (OT O4): tam otonomi izni (yalnızca owner değiştirir) ve platformun izni."""
+    full_autonomy: bool
+    platform_allows: bool
+    lowered: int = 0                          # kapatınca kademe 3'e inen görev sayısı
 
 
 class TaskDecisionIn(BaseModel):
