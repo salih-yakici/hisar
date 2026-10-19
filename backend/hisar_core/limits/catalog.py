@@ -91,6 +91,16 @@ class Limit(StrEnum):
     TASKS_PER_USER = "tasks_per_user"               # OT O2: üyenin kendi görevleri
     TASK_TRIGGERS_PER_HOUR = "task_triggers_per_hour"   # OT O2: görev başına gelen olay
     TASK_FAILURES_TO_PAUSE = "task_failures_to_pause"   # OT: üst üste bu kadar başarısız koşuda görev durur
+    # OT O3 (ADR-075): kademe 3 — otomatik yazma bütçesi, tekrar koruması, ölçüm kapısı eşikleri
+    TASK_AUTO_WRITES_PER_RUN = "task_auto_writes_per_run"
+    TASK_AUTO_WRITES_PER_DAY = "task_auto_writes_per_day"
+    TASK_AUTO_DEDUPE_H = "task_auto_dedupe_h"
+    TASK_AUTO_FAILURES_TO_LOWER = "task_auto_failures_to_lower"
+    TASK_AUTONOMY_MIN_SCORE = "task_autonomy_min_score"
+    TASK_AUTONOMY_MAX_UNSTABLE_PCT = "task_autonomy_max_unstable_pct"
+    TASK_AUTONOMY_MIN_REPEATS = "task_autonomy_min_repeats"
+    TASK_AUTONOMY_EVAL_MAX_AGE_DAYS = "task_autonomy_eval_max_age_days"
+    TASK_AUTONOMY_CASES_PER_TOOL = "task_autonomy_cases_per_tool"
     UPLOAD_PER_HOUR = "upload_per_hour"
     SEARCH_PER_MINUTE = "search_per_minute"
     AGENT_CALLS_PER_MINUTE = "agent_calls_per_minute"
@@ -133,7 +143,16 @@ _GLOBAL = {
 FLAGS = frozenset({Limit.AGENT_FALLBACK_ENABLED, Limit.MARKETPLACE_ENABLED})
 # Platformun izin verdiği aralık (alt, üst): kurum değeri ve varsayılan bunun dışına çıkamaz. Ör. görev hata sınırı:
 # 0 "hiç durma" olurdu, 5'ten büyüğü hatalı görevin sürekli denemesi (TL, 2026-10-19).
-BOUNDS: dict[Limit, tuple[int, int]] = {Limit.TASK_FAILURES_TO_PAUSE: (1, 5)}
+# Kademe 3'ün koruyucu eşikleri: kurum yalnızca sıkılaştırır (TL, O3 K3) — alt sınır varsayılan (puan, tekrar, soru,
+# tekrar koruması) ya da üst sınır varsayılan (kararsızlık, ölçüm yaşı).
+BOUNDS: dict[Limit, tuple[int, int]] = {
+    Limit.TASK_FAILURES_TO_PAUSE: (1, 5),
+    Limit.TASK_AUTO_WRITES_PER_RUN: (1, 20), Limit.TASK_AUTO_WRITES_PER_DAY: (1, 500),
+    Limit.TASK_AUTO_DEDUPE_H: (24, 168), Limit.TASK_AUTO_FAILURES_TO_LOWER: (1, 5),
+    Limit.TASK_AUTONOMY_MIN_SCORE: (95, 100), Limit.TASK_AUTONOMY_MAX_UNSTABLE_PCT: (0, 5),
+    Limit.TASK_AUTONOMY_MIN_REPEATS: (3, 10), Limit.TASK_AUTONOMY_EVAL_MAX_AGE_DAYS: (1, 30),
+    Limit.TASK_AUTONOMY_CASES_PER_TOOL: (3, 20),
+}
 
 KNOWN_KEYS = frozenset(limit.value for limit in Limit)
 

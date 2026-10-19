@@ -255,6 +255,10 @@ class _FakeTasks:
         if task_id in self._mine():
             del self._all()[task_id]
 
+    async def set_level(self, task_id, level, lowered_reason=None):
+        from dataclasses import replace
+        self._all()[task_id] = (self._t, replace(self._mine()[task_id], level=level, lowered_reason=lowered_reason))
+
     async def set_enabled(self, task_id, enabled, reason):
         from dataclasses import replace
         self._all()[task_id] = (self._t, replace(self._mine()[task_id], enabled=enabled,
@@ -437,6 +441,10 @@ class _FakeUoW:
                 Limit.TASKS_PER_USER: getattr(self._w, "tasks_per_user", 5), Limit.TASK_APPROVAL_TTL_S: 86400,
                 Limit.TASK_TRIGGERS_PER_HOUR: getattr(self._w, "task_triggers_per_hour", 60),
                 Limit.TASK_FAILURES_TO_PAUSE: getattr(self._w, "task_failures_to_pause", 3),
+                Limit.TASK_AUTO_WRITES_PER_RUN: 5, Limit.TASK_AUTO_WRITES_PER_DAY: 50, Limit.TASK_AUTO_DEDUPE_H: 24,
+                Limit.TASK_AUTO_FAILURES_TO_LOWER: 3, Limit.TASK_AUTONOMY_MIN_SCORE: 95,
+                Limit.TASK_AUTONOMY_MAX_UNSTABLE_PCT: 5, Limit.TASK_AUTONOMY_MIN_REPEATS: 3,
+                Limit.TASK_AUTONOMY_EVAL_MAX_AGE_DAYS: 30, Limit.TASK_AUTONOMY_CASES_PER_TOOL: 3,
                 Limit.CONVERSATION_MESSAGES_MAX: self._w.conversation_messages_max,
                 Limit.CONVERSATION_RETENTION_DAYS: 90,
                 Limit.CHAT_ATTACHMENT_MAX_BYTES: 1 << 20, Limit.CHAT_ATTACHMENTS_PER_MESSAGE: 3,

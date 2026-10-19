@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from modules.harness.domain.tasks import TIMEZONE, AgentTask, TaskApproval, TaskDraft, TaskRun
 
 _COLS = ("id, name, assistant_id, instructions, cron, owner_subject, notify, enabled, paused_reason, last_run_id, "
-         "last_run_at, created_at, level, CASE WHEN trigger_secret_enc IS NOT NULL THEN 'signed' "
+         "last_run_at, created_at, level, lowered_reason, CASE WHEN trigger_secret_enc IS NOT NULL THEN 'signed' "
          "WHEN trigger_url_hash IS NOT NULL THEN 'secret_url' ELSE 'none' END AS trigger")
 _PUBLIC = {"pending": "queued", "running": "running", "interrupted": "requires_action", "success": "completed",
            "error": "failed"}
@@ -19,7 +19,8 @@ _PUBLIC = {"pending": "queued", "running": "running", "interrupted": "requires_a
 
 def _task(r) -> AgentTask:
     return AgentTask(r.id, r.name, r.assistant_id, r.instructions, r.cron, r.owner_subject, r.notify, r.enabled,
-                     r.paused_reason, r.last_run_id, r.last_run_at, r.created_at, r.level, r.trigger)
+                     r.paused_reason, r.last_run_id, r.last_run_at, r.created_at, r.level, r.trigger,
+                     r.lowered_reason)
 
 
 class PgTaskRepository:
@@ -135,6 +136,14 @@ class PgTaskRepository:
             SELECT trigger_secret_enc, trigger_url_hash FROM agent_tasks WHERE tenant_id = :t AND id = :i"""),
             {"t": self._t, "i": task_id})).first()
         return (row.trigger_secret_enc, row.trigger_url_hash) if row else (None, None)
+
+    async def set_level(self, task_id: UUID, level: int, lowered_reason: str | None = None) -> None:
+        """Kademe 3'e çıkış (onaylı istek) ya da kendiliğinden iniş (neden ve zaman)."""
+        await self._s.execute(text("""
+            UPDATE agent_tasks SET level = :lv, lowered_reason = :r,
+                   lowered_at = CASE WHEN CAST(:r AS text) IS NULL THEN NULL ELSE now() END, updated_at = now()
+             WHERE tenant_id = :t AND id = :i"""),
+            {"t": self._t, "i": task_id, "lv": level, "r": (lowered_reason or "")[:300] or None})
 
     async def count_owned(self, owner_subject: str) -> int:
         return (await self._s.execute(text(

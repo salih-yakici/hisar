@@ -47,7 +47,7 @@ def _purpose(raw: object) -> str | None:
 
 
 def _level(raw: object) -> int:
-    return raw if isinstance(raw, int) and not isinstance(raw, bool) and 0 <= raw <= 2 else 0
+    return raw if isinstance(raw, int) and not isinstance(raw, bool) and 0 <= raw <= 3 else 0
 
 
 def _task(raw: object) -> str | None:

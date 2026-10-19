@@ -33,7 +33,7 @@ class PolicyInput:
     approvals_available: bool    # onay deposu ve checkpointer bağlı mı
     api_write: str = "off"       # API kanalında asistanın kipi: off | approve | auto (ADR-046)
     embed_write: bool = False    # gömülü pencerede kurum yazmaya izin verdi mi
-    task_level: int = 0          # otonom görevin kademesi (OT O2): 0 yok · 1 kuru · 2 sahibinin onayıyla
+    task_level: int = 0          # otonom görev kademesi: 0 yok · 1 kuru · 2 sahibinin onayıyla · 3 kurala uyan onaysız
 
 
 def decide(request: PolicyInput) -> Decision:
@@ -41,8 +41,8 @@ def decide(request: PolicyInput) -> Decision:
         return "allow"
     if not request.assistant_write:
         return "deny"
-    if request.channel == "task":            # OT: kademe 0 yazmasız, 1 taslak (kuru), 2 sahibinin onayıyla
-        decision = {1: "dry_run", 2: "approve"}.get(request.task_level, "deny")
+    if request.channel == "task":            # OT: 0 yazmasız, 1 taslak (kuru), 2–3 onay (3'te `auto` kuralı kaldırır)
+        decision = {1: "dry_run", 2: "approve", 3: "approve"}.get(request.task_level, "deny")
     else:
         decision = _WRITE_BY_CHANNEL.get(request.channel, "deny")
     if request.channel == "api" and request.api_write not in ("approve", "auto"):
@@ -59,6 +59,12 @@ def write_mode(channel: str, assistant_write: bool, has_user: bool, approvals_av
     """Bu çalıştırmada yazma araçlarının kaderi: `deny` ise modele hiç verilmez."""
     return decide(PolicyInput("write", channel, assistant_write, has_user, approvals_available, api_write, embed_write,
                               task_level))
+
+
+def task_auto(channel: str, task_level: int, rule_auto: bool, per_user: bool) -> bool:
+    """OT O3 (ADR-075): kademe 3 görevde `auto` kuralına uyan yazma onaysız — yalnızca kullanıcı kimlikli bağlantıda
+    (sahibinin belirteciyle; ADR-072 K1). Bütçe ve tekrar koruması çağıranda; tutmazsa onay."""
+    return channel == "task" and task_level == 3 and rule_auto and per_user
 
 
 def auto_approved(channel: str, api_write: str, auto_tools: tuple[str, ...], tool: str) -> bool:

@@ -89,6 +89,7 @@ def tool_text(connection: str, title: str, description: str, context: str | None
 # --- Kurum kuralları (ADR-049): biçim ve değerlendirme `rules.py`'de (saf), buradan dışa açık ------------------
 from modules.connections.contract.rules import (  # noqa: E402, F401
     ALL_TOOLS,
+    AUTO_CHANNELS,
     CHANNELS,
     CONDITIONS_MAX,
     EFFECTS,

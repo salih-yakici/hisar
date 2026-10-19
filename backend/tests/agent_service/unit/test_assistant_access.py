@@ -108,6 +108,8 @@ async def test_archived_assistant_runs_in_no_channel():
     (2, True, True, "approve"),     # sahibinin onayıyla
     (2, True, False, "deny"),       # onay deposu yoksa yazma yok
     (2, False, True, "deny"),       # asistanda onaylı yazma kapalı
+    (3, True, True, "approve"),     # kademe 3: onay; `auto` kuralı eşleşen çağrıda kaldırır (OT O3)
+    (3, True, False, "deny"),
     (7, True, True, "deny"),        # bilinmeyen kademe
 ])
 def test_task_level_decides_writes(level, assistant_write, approvals, expected):
@@ -132,4 +134,16 @@ def test_task_level_only_from_task_key():
     task = asyncio.run(CallerService(Keys({"purpose": "task", "task_level": 2})).authenticate("k"))
     api = asyncio.run(CallerService(Keys({"task_level": 2})).authenticate("k"))
     bad = asyncio.run(CallerService(Keys({"purpose": "task", "task_level": True})).authenticate("k"))
-    assert (task.task_level, api.task_level, bad.task_level) == (2, 0, 0)
+    auto = asyncio.run(CallerService(Keys({"purpose": "task", "task_level": 3})).authenticate("k"))
+    over = asyncio.run(CallerService(Keys({"purpose": "task", "task_level": 4})).authenticate("k"))
+    assert (task.task_level, api.task_level, bad.task_level, auto.task_level, over.task_level) == (2, 0, 0, 3, 0)
+
+
+def test_task_auto_needs_level_rule_and_user_identity():
+    """OT O3: onaysız yazma yalnızca kademe 3 + `auto` kuralı + kullanıcı kimlikli bağlantı (ADR-072 K1)."""
+    from modules.harness.domain.policy import task_auto
+    assert task_auto("task", 3, True, True)
+    assert not task_auto("task", 2, True, True)
+    assert not task_auto("task", 3, False, True)
+    assert not task_auto("task", 3, True, False)       # kurum kimliğiyle otonom yazma yok
+    assert not task_auto("api", 3, True, True)

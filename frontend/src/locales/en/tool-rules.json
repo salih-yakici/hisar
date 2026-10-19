@@ -98,5 +98,6 @@
   "Hiçbir kural eşleşmedi; araç olağan izinleriyle çalışır.": "No rule matched; the tool runs with its normal permissions.",
   "“{{name}}” kuralı eşleşti.": "Rule “{{name}}” matched.",
   "Kural geçersiz: aracın bağlantıda olduğunu, sayı koşullarına sayı girdiğini ve “Onay iste”yi yalnızca yazma aracında kullandığını kontrol et.": "Invalid rule: check that the tool exists on the connection, numeric conditions have numbers, and “Require approval” is used only on write tools.",
-  "Kural sınırına ulaştın. Kullanılmayan bir kuralı silip tekrar dene.": "You've reached the rule limit. Delete an unused rule and try again."
+  "Kural sınırına ulaştın. Kullanılmayan bir kuralı silip tekrar dene.": "You've reached the rule limit. Delete an unused rule and try again.",
+  "Görevde kendisi yapsın": "Do it automatically in tasks"
 }

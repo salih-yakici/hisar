@@ -6035,7 +6035,7 @@ export interface components {
              * @default 0
              * @enum {integer}
              */
-            level: 0 | 1 | 2;
+            level: 0 | 1 | 2 | 3;
             /** Name */
             name: string;
             /**
@@ -6077,7 +6077,9 @@ export interface components {
              * @default 0
              * @enum {integer}
              */
-            level: 0 | 1 | 2;
+            level: 0 | 1 | 2 | 3;
+            /** Lowered Reason */
+            lowered_reason?: string | null;
             /**
              * Mine
              * @default false
@@ -6297,7 +6299,7 @@ export interface components {
              * Effect
              * @enum {string}
              */
-            effect: "allow" | "approve" | "deny";
+            effect: "allow" | "approve" | "deny" | "auto";
             /**
              * Enabled
              * @default true
@@ -6330,7 +6332,7 @@ export interface components {
              * Effect
              * @enum {string}
              */
-            effect: "allow" | "approve" | "deny";
+            effect: "allow" | "approve" | "deny" | "auto";
             /**
              * Enabled
              * @default true
@@ -6386,7 +6388,7 @@ export interface components {
         /** ToolRuleTestOut */
         ToolRuleTestOut: {
             /** Effect */
-            effect: ("allow" | "approve" | "deny") | null;
+            effect: ("allow" | "approve" | "deny" | "auto") | null;
             /** Message */
             message: string | null;
             /** Rule Id */

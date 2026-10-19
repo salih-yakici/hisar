@@ -10,11 +10,13 @@ from modules.evaluation.contract import pattern_matches, pattern_text  # argüma
 
 # Kural = araç (ya da bağlantının bütün araçları) + koşullar (hepsi sağlanmalı) + sonuç. Sıraya göre ilk eşleşen karar
 # verir: `allow` istisnadır, `approve` onay ister (yalnızca yazma aracında), `deny` engeller. Kurallar izin katmanının
-# kararını yalnızca daraltır.
+# kararını yalnızca daraltır — tek istisna `auto` (ADR-049 eki, ADR-075): otonom görevde (kanal `task`, kademe 3,
+# kapıyı geçmiş görev) eşleşen yazma onaysız çalışır. `auto` her zaman `deny` / `approve`'dan sonra değerlendirilir.
 
 OPS = ("eq", "neq", "contains", "not_contains", "starts_with", "in", "not_in", "lte", "gte", "exists", "missing",
        "matches")
-EFFECTS = ("allow", "approve", "deny")
+EFFECTS = ("allow", "approve", "deny", "auto")
+AUTO_CHANNELS = ("task",)          # `auto` yalnızca otonom görevde
 CHANNELS = ("portal", "api", "embed", "preview", "eval", "task")
 ALL_TOOLS = "*"
 CONDITIONS_MAX = 10
@@ -120,14 +122,25 @@ def applies(rule: ToolRule, connection: str, tool: str, assistant: str, channel:
 
 def evaluate(rules: list[ToolRule] | tuple[ToolRule, ...], connection: str, tool: str, arguments: dict,
              assistant: str, channel: str, write: bool) -> Verdict:
-    """Sıraya göre ilk eşleşen kural. Okuma aracında `approve` (onay akışı yok) `deny` sayılmaz, atlanır."""
-    for rule in sorted(rules, key=lambda r: r.position):
-        if not applies(rule, connection, tool, assistant, channel):
+    """Sıraya göre ilk eşleşen kural. Okuma aracında `approve` (onay akışı yok) `deny` sayılmaz, atlanır. `auto`
+    ikinci turda: daraltan bir kural (`deny` / `approve`) eşleştiyse o geçerlidir; yalnızca yazma aracında ve
+    `task` kanalında."""
+    ordered = sorted(rules, key=lambda r: r.position)
+    first = Verdict(None, None)
+    for rule in ordered:
+        if rule.effect == "auto" or not applies(rule, connection, tool, assistant, channel):
             continue
         if rule.effect == "approve" and not write:
             continue
         if all(condition_holds(c, arguments) for c in rule.conditions):
-            return Verdict(rule, rule.effect)
-    return Verdict(None, None)
+            first = Verdict(rule, rule.effect)
+            break
+    if first.effect in ("deny", "approve") or not write or channel not in AUTO_CHANNELS:
+        return first
+    for rule in ordered:
+        if rule.effect == "auto" and applies(rule, connection, tool, assistant, channel) \
+                and all(condition_holds(c, arguments) for c in rule.conditions):
+            return Verdict(rule, "auto")
+    return first
 
 

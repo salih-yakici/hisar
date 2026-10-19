@@ -21,7 +21,7 @@ class ToolRuleIn(BaseModel):
     connection: str = Field(min_length=3, max_length=40)
     tool: str = Field(default="*", min_length=1, max_length=200)
     conditions: list[ToolRuleConditionIO] = Field(default_factory=list, max_length=10)
-    effect: Literal["allow", "approve", "deny"]
+    effect: Literal["allow", "approve", "deny", "auto"]
     message: str = Field(default="", max_length=300)
     assistants: list[str] = Field(default_factory=list, max_length=100)
     channels: list[Literal["portal", "api", "embed", "preview", "eval", "task"]] = Field(default_factory=list)
@@ -49,7 +49,7 @@ class ToolRuleTestIn(BaseModel):
 
 
 class ToolRuleTestOut(BaseModel):
-    effect: Literal["allow", "approve", "deny"] | None    # None: hiçbir kural eşleşmedi (karar değişmez)
+    effect: Literal["allow", "approve", "deny", "auto"] | None    # None: hiçbir kural eşleşmedi (karar değişmez)
     rule_id: UUID | None
     rule_name: str | None
     message: str | None

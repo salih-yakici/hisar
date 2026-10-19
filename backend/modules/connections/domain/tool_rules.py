@@ -6,6 +6,7 @@ import unicodedata
 from hisar_core.errors import AppError
 from modules.connections.contract import (
     ALL_TOOLS,
+    AUTO_CHANNELS,
     CHANNELS,
     CONDITIONS_MAX,
     EFFECTS,
@@ -76,6 +77,14 @@ def clean_rule(rule: ToolRule, write_tools: frozenset[str], known_tools: frozens
     channels = tuple(dict.fromkeys(c for c in rule.channels if c))
     if any(c not in CHANNELS for c in channels):
         raise AppError("tool_rule_invalid", 422, f"Kanal: {', '.join(CHANNELS)}")
+    if rule.effect == "auto":
+        # ADR-049 eki: onayı kaldıran tek sonuç — tek araç (bütün araçlar değil), onaylı yazma aracı, yalnızca görev
+        if tool == ALL_TOOLS or tool not in write_tools:
+            raise AppError("tool_rule_invalid", 422,
+                           "“Görevde kendisi yapsın” yalnızca tek bir onaylı yazma aracında kullanılabilir")
+        if channels and channels != AUTO_CHANNELS:
+            raise AppError("tool_rule_invalid", 422, "“Görevde kendisi yapsın” yalnızca görev kanalında geçerli")
+        channels = AUTO_CHANNELS
     return ToolRule(rule.id, name, rule.connection, tool, tuple(clean_condition(c) for c in rule.conditions),
                     rule.effect, _text(rule.message, MESSAGE_MAX, "Mesaj"), tuple(dict.fromkeys(rule.assistants)),
                     channels, bool(rule.enabled), rule.position)

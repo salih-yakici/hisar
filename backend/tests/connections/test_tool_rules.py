@@ -77,3 +77,30 @@ def test_schema_warnings():
     schema = {"type": "object", "properties": {"fields": {"type": "object", "properties": {"project": {}}}}}
     rule = _rule("r", "deny", [Condition("fields.project", "exists"), Condition("fields.yok", "exists")])
     assert schema_warnings(rule, schema) == ("“fields.yok” aracın girdi şemasında yok",)
+
+
+def test_auto_only_in_task_channel_after_narrowing_rules():
+    """ADR-049 eki: `auto` onayı kaldıran tek sonuç — yalnızca görev kanalında ve yazma aracında; `deny` / `approve`
+    sıradan bağımsız önce gelir."""
+    auto = _rule("SCRUM kendisi", "auto", [Condition("projectKey", "eq", "SCRUM")], pos=0, channels=("task",))
+    deny = _rule("OPS yasak", "deny", [Condition("projectKey", "eq", "OPS")], pos=1)
+    approve = _rule("çok gün", "approve", [Condition("gun", "gte", "5")], pos=2)
+    rules = [auto, deny, approve]
+    assert evaluate(rules, "jira", "createJiraIssue", ARGS, "a", "task", True).effect == "auto"
+    assert evaluate(rules, "jira", "createJiraIssue", {**ARGS, "projectKey": "OPS"}, "a", "task", True).effect \
+        == "deny"
+    assert evaluate(rules, "jira", "createJiraIssue", {**ARGS, "gun": 9}, "a", "task", True).effect == "approve"
+    assert evaluate(rules, "jira", "createJiraIssue", ARGS, "a", "portal", True).effect is None   # başka kanal
+    assert evaluate(rules, "jira", "createJiraIssue", ARGS, "a", "task", False).effect is None    # okuma aracı
+    assert evaluate(rules, "jira", "createJiraIssue", {**ARGS, "projectKey": "X"}, "a", "task", True).effect is None
+
+
+def test_clean_auto_rule_single_write_tool_task_channel():
+    write = frozenset({"createJiraIssue"})
+    cleaned = clean_rule(_rule("kendisi", "auto"), write, None)
+    assert cleaned.channels == ("task",)                                     # kanal görevle sınırlanır
+    for bad in (_rule("hepsi", "auto", tool="*"), _rule("okuma", "auto", tool="getIssue"),
+                _rule("portal", "auto", channels=("portal",))):
+        with pytest.raises(AppError) as exc:
+            clean_rule(bad, write, None)
+        assert exc.value.code == "tool_rule_invalid"

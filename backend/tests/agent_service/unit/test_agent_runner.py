@@ -83,7 +83,9 @@ class Limits:
                        Limit.ASSISTANT_PROMPT_MAX_CHARS: 20000,
                        Limit.TOOL_SELECT_MIN_SCORE: 30,
                        Limit.AGENT_EMPTY_RETRIES: 0, Limit.AGENT_FALLBACK_ENABLED: 0,
-                       Limit.DELEGATE_DEPTH_MAX: 2, Limit.DELEGATE_PARALLEL_MAX: 3, Limit.TASK_APPROVAL_TTL_S: 86400} | {
+                       Limit.DELEGATE_DEPTH_MAX: 2, Limit.DELEGATE_PARALLEL_MAX: 3, Limit.TASK_APPROVAL_TTL_S: 86400,
+                       Limit.TASK_AUTO_WRITES_PER_RUN: 5, Limit.TASK_AUTO_WRITES_PER_DAY: 50, Limit.TASK_AUTO_DEDUPE_H: 24,
+                       Limit.TASK_AUTO_FAILURES_TO_LOWER: 3} | {
             Limit(k): v for k, v in over.items()}
 
     async def get(self, tenant_id, limit):

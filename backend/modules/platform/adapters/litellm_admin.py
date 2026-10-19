@@ -195,7 +195,7 @@ class LiteLLMAdmin:
                 "user_groups": list(groups)}
         if task_id:                     # OT O1: görev anahtarı — harness yazma araçlarını vermez (kanal task)
             meta["task_id"] = str(task_id)
-            meta["task_level"] = task_level         # OT O2: 0 yazmasız · 1 kuru · 2 sahibinin onayıyla
+            meta["task_level"] = task_level         # OT: 0 yazmasız · 1 kuru · 2 sahibinin onayıyla · 3 kurala uyan
         if user:
             meta["user"] = user
         if manager:                     # AY: gruba kısıtlı asistan yöneticiye açık

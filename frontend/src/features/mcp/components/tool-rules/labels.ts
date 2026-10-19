@@ -8,6 +8,7 @@ export const EFFECTS: Record<Effect, { label: string; tone: "success" | "warning
   deny: { label: k("Engelle"), tone: "danger" },
   approve: { label: k("Onay iste"), tone: "warning" },
   allow: { label: k("İzin ver (istisna)"), tone: "success" },
+  auto: { label: k("Görevde kendisi yapsın"), tone: "success" },
 }
 export const OPS: Record<Op, string> = {
   eq: k("eşittir"),

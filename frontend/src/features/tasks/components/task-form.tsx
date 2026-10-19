@@ -21,6 +21,7 @@ const LEVEL_HELP = {
   0: k("Görev bağlı sistemlere hiç yazmaz."),
   1: k("Yazma işlemleri yapılmaz, öneri olarak geçmişe düşer; “Uygula” ile onaylı çalıştırabilirsin."),
   2: k("Her yazma işlemi senin onay kutuna düşer; onaylamazsan hiçbir şey yazılmaz."),
+  3: k("Kurumun “Görevde kendisi yapsın” kuralına uyan yazmaları onaysız yapar; uymayanlar onay kutuna düşer."),
 } as const
 
 export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) {

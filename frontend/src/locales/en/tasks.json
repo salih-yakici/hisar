@@ -112,5 +112,8 @@
   "Gizli adres oluştur": "Create secret URL",
   "Tetiği kapat": "Disable trigger",
   "Başka bir kullanıcının": "Another user's",
-  "Asistanlara zamanlanmış ya da olayla tetiklenen iş ver: her sabah özet, kart kapanınca not. Görev, oluşturanın hesabı ve yetkisiyle çalışır; yazma işlemleri yalnızca onun onayıyla yapılır.": "Give assistants scheduled or event-triggered work: a morning summary, a note when a card closes. A task runs with its creator's account and permissions; write actions happen only with their approval."
+  "Asistanlara zamanlanmış ya da olayla tetiklenen iş ver: her sabah özet, kart kapanınca not. Görev, oluşturanın hesabı ve yetkisiyle çalışır; yazma işlemleri yalnızca onun onayıyla yapılır.": "Give assistants scheduled or event-triggered work: a morning summary, a note when a card closes. A task runs with its creator's account and permissions; write actions happen only with their approval.",
+  "Bu kademe yalnızca onay isteğiyle açılır. Görev ayrıntısından “Onaya gönder”i kullan.": "This level can only be enabled with an approval request. Use “Send for approval” on the task page.",
+  "Kurallara uyanları kendisi yapar": "Does rule-compliant writes itself",
+  "Kurumun “Görevde kendisi yapsın” kuralına uyan yazmaları onaysız yapar; uymayanlar onay kutuna düşer.": "Performs writes that match the organization's “Do it automatically in tasks” rules without approval; others land in your approval inbox."
 }

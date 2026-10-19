@@ -8523,7 +8523,8 @@
             "enum": [
               0,
               1,
-              2
+              2,
+              3
             ],
             "title": "Level",
             "type": "integer"
@@ -8612,10 +8613,22 @@
             "enum": [
               0,
               1,
-              2
+              2,
+              3
             ],
             "title": "Level",
             "type": "integer"
+          },
+          "lowered_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lowered Reason"
           },
           "mine": {
             "default": false,
@@ -9177,7 +9190,8 @@
             "enum": [
               "allow",
               "approve",
-              "deny"
+              "deny",
+              "auto"
             ],
             "title": "Effect",
             "type": "string"
@@ -9258,7 +9272,8 @@
             "enum": [
               "allow",
               "approve",
-              "deny"
+              "deny",
+              "auto"
             ],
             "title": "Effect",
             "type": "string"
@@ -9389,7 +9404,8 @@
                 "enum": [
                   "allow",
                   "approve",
-                  "deny"
+                  "deny",
+                  "auto"
                 ],
                 "type": "string"
               },

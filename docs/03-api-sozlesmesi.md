@@ -996,6 +996,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `tasks_disabled` | 409 | Otonom görevler bu kurumda kapalı (`tasks_per_tenant` = 0) |
 | `task_paused` | 409 | Görev durdurulmuş; "Şimdi çalıştır" için önce başlatılmalı |
 | `task_assistant_unpublished` | 409 | Görev yalnızca yayındaki asistanla çalışır |
+| `task_autonomy_request` | 409 | Kademe 3 (kurala uyan yazma onaysız) formdan seçilmez; yalnızca dört gözlü istekle açılır (OT O3) |
 | `task_trigger_rejected` | 401 | Görev olay tetiği reddedildi (imza yok / geçersiz / eski, gizli adres yanlış ya da tetik kapalı; ayrım dışarı söylenmez, OT O2) |
 | `assistant_archived` | 409 | Asistan arşivde (AR): hiçbir kanalda çalışmaz; konuşmaları okunur |
 | `assistant_busy` | 409 | Asistanın kuyrukta / süren / onay bekleyen koşusu var; bitmesini bekle ya da `cancel_runs` ile arşivle |

@@ -14,7 +14,8 @@ from hisar_core.errors import AppError
 
 TIMEZONE = "Europe/Istanbul"
 NOTIFY = ("none", "failure", "always")
-LEVELS = (0, 1, 2)
+LEVELS = (0, 1, 2)          # formdan seçilen; kademe 3 yalnızca dört gözle (OT O3, `task_autonomy` isteği)
+AUTONOMOUS = 3
 NAME_MIN, NAME_MAX, INSTRUCTIONS_MAX = 2, 80, 4000
 
 
@@ -32,8 +33,9 @@ class AgentTask:
     last_run_id: UUID | None
     last_run_at: datetime | None
     created_at: datetime
-    level: int = 0                  # 0 salt okunur · 1 taslak (yazma kuru) · 2 onaylı (OT O2)
+    level: int = 0                  # 0 salt okunur · 1 taslak (yazma kuru) · 2 onaylı (OT O2) · 3 kurala uyan onaysız
     trigger: str = "none"           # none | signed | secret_url (olay tetikleyicisi, OT O2)
+    lowered_reason: str | None = None   # kademe 3'ten kendiliğinden inişin nedeni (OT O3)
 
 
 @dataclass(frozen=True)
@@ -91,6 +93,6 @@ def clean(draft: TaskDraft) -> TaskDraft:
                        "Zamanlama en sık saatte bir olabilir (dakika tek sayı, ör. “30 8 * * 1-5”)")
     if draft.notify not in NOTIFY:
         raise AppError("validation_error", 422, "Bildirim: none, failure ya da always")
-    if draft.level not in LEVELS:
-        raise AppError("validation_error", 422, "Kademe: 0 (salt okunur), 1 (taslak) ya da 2 (onaylı)")
+    if draft.level not in (*LEVELS, AUTONOMOUS):
+        raise AppError("validation_error", 422, "Kademe: 0 (salt okunur), 1 (taslak), 2 (onaylı) ya da 3")
     return TaskDraft(name, draft.assistant_id, text, " ".join(fields), draft.notify, draft.level)
