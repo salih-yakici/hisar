@@ -95,6 +95,66 @@ E2E yalnızca görev oluştur + şimdi çalıştır + geçmiş.
 **Kararlar (TL, 2026-10-19):** K1 — O1'de zaman + elle; olay tetikleyicisi O2'de. K2 — O1'de görevi yalnızca
 owner/admin oluşturur.
 
+## 7. O2 ayrıntılı plan — olay tetikleyicisi, taslak ve onaylı yazma (kademe 1–2), üye görevleri
+
+**Durum: taslak, TL onayı bekliyor.** Önceki aşama O1 (§6). Hazır çözüm kontrolü (§6): imza doğrulaması projede var
+(`webhook_delivery.verify`: zaman damgalı HMAC-SHA256, 5 dk tolerans — giden webhook'la aynı biçim); onayda durup sürme
+LangGraph `interrupt` + checkpointer + bekleyen işlemler (ADR-040/044); arka plan koşusunun onay ucu `/v1/runs/{id}/
+actions` (ADR-046). Yeni kütüphane yok.
+
+**1. Olay tetikleyicisi (O1'de ertelenen K1):**
+- Görev başına imzalı gelen uç `POST /v1/tasks/{id}/trigger` (API ana makinesi). Görevin kendi sırrı var: bir kez
+  gösterilir, döndürülebilir; başlık `X-Hisar-Signature: t=…,v1=…` (giden webhook'la aynı biçim, aynı kod).
+- Gövde (JSON, ≤ 16 KB) olay verisi olarak talimatın sonuna eklenir ("Olay verisi:" bloğu, modele veri olarak).
+- DBOS'a içerik girmez (§2): gövde `task_events` tablosunda (harness, kısa ömürlü), iş yalnızca olay kimliğini taşır.
+  Tetik aynı yoldan (sahibi / erişim / sınır denetimi, görev anahtarı, `/v1/runs`).
+- Kısıt `task_triggers_per_hour` (görev başına, 60). Aynı olay iki kez gelirse (`Idempotency-Key`) tek koşu.
+- Bağlı sistemin kendi webhook'u (Jira "kart açıldı") imzalı gövdeyi doğrudan gönderemiyorsa: kısa ömürlü gizli adres
+  (`/v1/tasks/{id}/trigger/<belirteç>`) seçeneği; belirteç adreste olduğu için yalnızca bu tür sistemler için,
+  yöneticinin açık seçimiyle.
+
+**2. Kademe (görev başına `level`):**
+- **0 — salt okunur** (O1; varsayılan).
+- **1 — taslak:** yazma araçları **kuru** çalışır (dış sisteme gitmez; bugünkü önizleme / değerlendirme davranışı).
+  Geçmişte "önerilen işlemler" listesi (araç + argüman). Sahibi beğenirse "Uygula" yeni bir koşu başlatır (kademe 2
+  gibi onaylı).
+- **2 — onaylı:** yazma aracı çağrılınca koşu durur (`requires_action`); işlem sahibinin **onay kutusuna** düşer.
+  Onay → koşu kaldığı yerden sürer (checkpointer); ret → koşu "işlem yapılmadı" diye biter; süre (`task_approval_ttl_h`,
+  24) dolunca işlem düşer, koşu iptal.
+- Yazma araçlarının kendisi bugünkü gibi bağlantıda "onaylı yazma" listesinde açılmış olmalı; kurum kuralları
+  (`task` kanalı) geçerli. Kademe 1–2 görev başına seçilir; kademe 2'yi yalnızca owner/admin açar.
+
+**3. Onay kutusu (sahibinin):**
+- Portal "Onaylar" ekranına "Görev işlemleri" sekmesi: görev, asistan, araç, argümanlar (tam), istenme zamanı, kalan
+  süre; tek tek ya da toplu onay / ret. Üst çubuktaki bekleyen sayacına eklenir.
+- Karar portaldan, görev sahibi adına: koşunun anahtarı ile değil, sahibin oturumuyla. `/v1/runs` onay ucu bugün
+  yalnızca başlatan anahtara açık; görev koşusunda "aynı görev, sahibinin yeni görev anahtarı" da kabul edilir
+  (koşu `task_id` eşleşmesi).
+- Sahibine e-posta: "onayını bekleyen işlem var" (içeriksiz, bağlantı).
+
+**4. Üye görevleri (O1 K2'nin devamı):**
+- Üye kendi adına görev açar: yalnızca kullanabildiği asistan (AY), kendi kimliği ve belirteci (KK), kademe 0–2
+  (kademe 2'de onay yine kendisinde). Kısıt `tasks_per_user` (5).
+- Owner/admin kurumdaki bütün görevleri görür, durdurur ve siler; üyenin görevini düzenleyemez (sahibinin kimliğiyle
+  çalışır).
+
+**5. Gözlem:** göstergeler `hisar_task_runs_total{outcome}`, `hisar_task_auto_paused_total{reason}`,
+`hisar_task_approvals_pending`; alarm `TaskFailureRateHigh` (kurum genelinde görev koşularının %30'u 1 saatte başarısız).
+
+**6. Belge:** ADR-073 eki, docs/02, 03, 07, 10, 11, 17 (gelen uç).
+
+**Test:** imza (doğru / yanlış / eski zaman damgası / tekrar), olay gövdesi DBOS'a girmez, kademe 1 kuru çalışır ve
+önerilenler görünür, kademe 2 onayda durur → onay → sürer / ret / süre dolar, üye başkasının görevini göremez, owner
+durdurur. Canlı: dış istekle tetik → koşu; kademe 2 demo MCP yazma aracıyla onay → işlem. E2E: olay tetiği + onay kutusu.
+
+**Kararlar (TL):**
+- K1 — Gizli adresli (imzasız) tetik seçeneği olsun mu? Öneri: evet, yalnızca yöneticinin açık seçimiyle (imza
+  gönderemeyen sistemler için); sır gibi gösterilir, döndürülebilir.
+- K2 — Kademe 2'yi üye kendi görevinde açabilir mi? Öneri: evet; onay yine kendisinde, yazma araçları zaten yönetici
+  tarafından açılmış olmalı.
+- K3 — Kademe 2'de kurum kimliğiyle (kullanıcı kipinde olmayan bağlantıda) yazma? Öneri: evet, çünkü her işlem insan
+  onayından geçiyor; kademe 3–4'te (O3) yalnızca kullanıcı kimliğiyle (ADR-072 kararı korunur).
+
 ## 5. Kapsam dışı
 
 Ajanlar arası dış protokol (A2A; §16 ayrı satır), çok ajanlı serbest sohbet (ajanlar kendi aralarında uzun
