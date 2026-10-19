@@ -308,6 +308,12 @@ Görev anahtarı (`purpose=task`, `task_id`, sahibin `user`, grupları ve rolü)
 eder (`acts_as_user`: koleksiyon grupları, AY erişimi), kanal `task`. Yazma kararı bu kanalda yok (`deny`): kademe 0,
 yazma araçları modele verilmez; kod çalıştırma kapalı. Koşu `/v1/runs` arka plan yolundan (`runs.task_id`).
 
+**Kademe 3 (OT O3, ADR-075):** `task` + 3 → `approve`; kurum kuralı `auto` eşleşen çağrıda (`deny` / `approve` önce),
+bağlantı kullanıcı kimlikliyse (`McpBinding.per_user`) ve bütçe / tekrar koruması tutuyorsa (`TaskAutonomy.blocked`)
+yazma onaysız çalışır (`write_gate.py`), `task_auto_writes`'a ve denetime yazılır, adım `auto`. Başarısız onaysız
+yazmalar 24 saatte sınıra ulaşınca görev kademe 2'ye iner. Görev koşusu görevin kendi thread'inde (thread = görev
+kimliği; `RunService.enqueue`): önceki koşular bağlamda, sırayla; onayda duran görev yeni koşu başlatmaz (`TaskFire`).
+
 **Kademe (OT O2):** görev anahtarı `task_level` taşır; yazma kararı kademeden gelir: 0 → `deny`, 1 → `dry_run` (araç
 dış sisteme gitmez; adım `dry_run: true`, görev geçmişinde "önerilen"), 2 → `approve` (koşu `requires_action`'da durur;
 onay süresi `task_approval_ttl_s`). Karar portaldan sahibine basılan **yeni** görev anahtarıyla gelir: `RunService._get`

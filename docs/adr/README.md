@@ -1906,6 +1906,12 @@ kodları `tool_rule_invalid`, `tool_rule_limit_reached`; yeni adım hatası `pol
 `/assistants/{id}/dependencies`, `/assistants/dependency-issues`, `/assistants/dependency-impact`. Kural sürümleme
 yok (değişiklik denetim kaydında); bağımlılık uyarısı e-postayla gitmez.
 
+**Ek — `auto` sonucu (OT O3, ADR-075; TL 2026-10-19).** "Kurallar yalnızca daraltır" ilkesinin tek istisnası:
+"Görevde kendisi yapsın" (`auto`). Yalnızca tek bir onaylı yazma aracında (bütün araçlar değil) ve yalnızca `task`
+kanalında kaydedilir; değerlendirmede iki tur — önce `allow` / `approve` / `deny` (sırayla, ilk eşleşen), `deny` ya da
+`approve` eşleştiyse o geçerlidir; ancak sonra `auto`. Yani bir `auto` kuralı, sırası ne olursa olsun, bir `deny` ya da
+`approve` kuralını aşamaz. Onayı kaldırması ayrıca kademe 3 görevini (dört göz + ölçüm + kullanıcı kimliği) ister.
+
 ## ADR-050 — Güvenilirlik ve gözlem: boş cevap koruması, yedek model, içeriksiz koşu izi
 
 **Sorun.** Yerel küçük modelde ajan ara sıra **adımsız boş cevap** döndürüyordu; çalıştırma yine `answered` /
@@ -2035,6 +2041,12 @@ istekleri kuyrukta otomatik uygulamak (onay bir insan kararıdır).
 approve, reject, withdraw), dört gözlü işlemlerde 202; yeni hata kodları `four_eyes_needs_two_admins`,
 `four_eyes_self`, `change_request_exists`, `change_request_stale`, `change_request_closed`; Notifier'a
 `change_requested`, `change_decided`, `restore_notice`.
+
+**Ek — `task_autonomy` (OT O3, ADR-075).** Görevin kademe 3'e geçişi her zaman değişiklik isteğidir (kurum bayrağından
+bağımsız). İsteyen görevin sahibidir (üye de olabilir); onaylayan ondan farklı bir owner/admin; kurumda başka yönetici
+yoksa istek açılmaz. İstek kapı anındaki hâli dondurur (yayındaki sürümün parmak izi, kuralların kimliği ve sırası,
+görev talimatı); onayda hâl değiştiyse ya da kapı artık tutmuyorsa `change_request_stale` (göç 0067'de tür kısıtına
+eklendi).
 
 ## ADR-053 — Sandbox: kurumun izin listesiyle ağ, kalıcı çalışma alanı
 
@@ -3092,3 +3104,45 @@ denetlenmiyordu (TL: "işi bitmeden silinememeli").
 
 **Sapma.** Planda "dört göz açıksa kalıcı silme istekle" vardı; uygulanmadı (kalıcı silme zaten owner'a ve arşive
 bağlı). İstenirse dört göz türü olarak eklenir.
+
+## ADR-075 — Otonom görevler, kademe 3: kurala uyan yazma onaysız (OT O3, 2026-10-19)
+
+**Bağlam.** O2'de görevin her yazması sahibinin onay kutusuna düşüyordu. Tekrar eden, sınırları belli işler (ör. "SCRUM
+projesinde kapanan kartın notunu ekle") için her seferinde onay iş yükü; ama yazmayı onaysız açmak §7.8'in istisnasıdır.
+TL kararı (2026-10-19, "uygundur çerçeveye göre ilerle"; K1 kurum kuralı, K2 `api_auto_tools` taşınmaz, K3 eşikler,
+K4 sahibi ister / başka yönetici onaylar, K5 görevin kendi thread'i).
+
+**Karar.**
+- **İzin kaynağı kurum kuralı** (ADR-049 eki): `auto` sonucu, tek onaylı yazma aracı, yalnızca `task` kanalı; `deny` /
+  `approve` her zaman önce. Çerçeve karşılığı `HumanInTheLoopMiddleware`'in `InterruptOnConfig.when` koşuludur; ara
+  katmanın kendisi ADR-059 K2 gerekçesiyle kullanılmaz, karar araç katmanımızda (`write_gate.py`, `api_auto_tools`
+  dalının yanında, ikinci yol yok).
+- **Kapı** (`domain/autonomy.py` saf, `services/task_gate.py` toplar): kural var; yayındaki sürümün parmak iziyle biten
+  son değerlendirme kurumun eşiklerini geçer (`task_autonomy_min_score` 95, `_max_unstable_pct` 5,
+  `_min_repeats` 3, `_eval_max_age_days` 30); her `auto` aracı için koşunun anlık soru setinde en az
+  `_cases_per_tool` (3) soru beklenen araçla; bağlantı kullanıcı kimlikli (ADR-072 K1: kurum kimliğiyle otonom yazma
+  yok). Eşikler kısıttır ve platform aralığıyla yalnızca sıkılaşır (`BOUNDS`).
+- **Dört göz** (ADR-052 eki `task_autonomy`): kapı tutunca sahibi ister, başka yönetici onaylar.
+- **Çalışma anı:** görev anahtarında `task_level=3`; izin katmanında `task` + 3 → `approve`, `auto` eşleşen çağrıda
+  `task_auto` (kademe 3 + kural + kullanıcı kimliği) onayı kaldırır. Bütçe (`task_auto_writes_per_run` 5,
+  `_per_day` 50) ve tekrar koruması (aynı araç + argüman `task_auto_dedupe_h` 24 saatte ikinci kez) tutmazsa yazma
+  onaya düşer. Her onaysız yazma `task_auto_writes`'a (argüman yok, SHA-256 özeti; göç 0067) ve denetime
+  (`task.auto_write`) yazılır, adım "auto" işaretli (geçmişte "Kendisi yaptı").
+- **Kendiliğinden iniş:** tetikte kapı yeniden denetlenir; tutmazsa görev kademe 2'ye iner (neden portalda, denetim
+  `task.level_lowered`, sahibine e-posta) ve koşu kademe 2'yle yine yapılır. 24 saatte `task_auto_failures_to_lower`
+  (3) başarısız onaysız yazma da indirir. Yeniden kademe 3 yeni istekle.
+- **Görev belleği (K5, LangGraph'ın zamanlanmış koşu modeli):** görev koşusu görevin kendi thread'inde (thread kimliği
+  = görev kimliği): önceki koşular checkpointer'dan bağlamda, koşular sırayla (DBOS bölümü); onayda duran görev yeni
+  koşu başlatmaz; asistan değişince ya da görev silinince thread sıfırlanır. `BaseStore` O4'te değerlendirilir.
+- **Gözlem:** `hisar_task_auto_writes_total{outcome}`, `hisar_task_level_lowered_total{reason}`; alarmlar
+  `TaskAutoWriteFailureRateHigh`, `TaskAutoBudgetExceeded`.
+
+**Reddedilenler.** `ToolCallLimitMiddleware` ile bütçe (aşımda engeller ya da bitirir; bizde onaya düşmeli ve yalnızca
+otomatik yazmalar sayılır); görev başına ayrı araç listesi (argüman koşulu yeniden yazılırdı, K1); `api_auto_tools`'u
+şimdi kurallara taşımak (API davranışı değişirdi, K2); kurum kimlikli bağlantıda onaysız yazma (ADR-072 K1).
+
+**Sonuç.** Göç 0067; uçlar `GET/POST /tasks/{id}/autonomy`; hata kodları `task_autonomy_gate`,
+`task_autonomy_request`; e2e `tasks-autonomy.spec.ts` (kullanıcı kimlikli bağlantı, kural, 3 tekrarlı ölçüm, dört göz,
+imzalı olay → kendisi yaptı). O3 dışında kalan çerçeve boşlukları: onayda `edit` / `respond` kararı, Agent Protocol'de
+zamanlanmış koşu ucu, uzun işte plan aracı (O4).
+

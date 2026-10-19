@@ -711,8 +711,11 @@ PUT    /mcp/rules/{id}                           → {…, warnings[]}   sıra k
 DELETE /mcp/rules/{id}                           → 204
 PUT    /mcp/rules/order {ids[]}                  → sıralı liste (bütün kurallar bir kez)
 POST   /mcp/rules/test {connection, tool, arguments, assistant?, channel?, draft?, draft_id?}
-                                                 → {effect: allow|approve|deny|null, rule_id, rule_name, message}
+                                                 → {effect: allow|approve|deny|auto|null, rule_id, rule_name, message}
 ```
+
+`effect: auto` ("Görevde kendisi yapsın", OT O3, ADR-049 eki): yalnızca tek bir onaylı yazma aracında; kanal
+kendiliğinden `task` olur (başka kanal `tool_rule_invalid`). Değerlendirmede `deny` / `approve` her zaman önce.
 
 - `tool`: katalogdaki araç ya da `*`. `effect: approve` yalnızca onaylı yazma için açılmış araçta. `op`: `eq`, `neq`,
   `contains`, `not_contains`, `starts_with`, `in` / `not_in` (liste ya da virgülle), `lte` / `gte` (sayı), `exists`,
@@ -786,6 +789,20 @@ GET    /tasks/approvals                → [{run_id, task_id, task_name, action_
 POST   /tasks/approvals/{run_id}/{action_id} {decision: approve | reject} → 202
                                          (portal sahibine yeni görev anahtarı basar; koşu `/v1/runs/{id}/actions` ile arka planda sürer)
 ```
+
+**OT O3 (ADR-075):** kademe 3 — kurala uyan yazma onaysız.
+
+```
+TaskOut += level 0–3, lowered_reason (kademe 3'ten kendiliğinden inişin nedeni)
+TaskRunOut += auto: [adım]                     (görevin kendisi yaptığı yazmalar)
+GET    /tasks/{id}/autonomy            → {checks: [{key: rules|eval|cases|identity, ok, detail}], passed}
+POST   /tasks/{id}/autonomy {note?}    → 202 {change_request} (yalnızca sahibi; kapı tutmalı; kurumda başka yönetici)
+                                         onay: /change-requests/{id}/approve (başka yönetici) → görev kademe 3
+```
+
+Formdan (`POST` / `PUT /tasks`) kademe 3 seçilemez (`task_autonomy_request`); kademe 3'teki görevde düzenleme kademeyi
+korur. Kapı tutmuyorsa istek `task_autonomy_gate`; tek yöneticide `four_eyes_needs_two_admins`; onayda hâl değiştiyse
+`change_request_stale`.
 
 Dış sistemin tetiği (API ana makinesi, oturumsuz, CSRF dışı):
 

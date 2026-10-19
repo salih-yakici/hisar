@@ -1028,6 +1028,20 @@ CREATE TABLE task_events (                          -- harness; RLS + FORCE, his
 );
 ```
 
+**OT O3 (göç 0067, ADR-075):** `agent_tasks.level` 0–3 (3: kurala uyan yazma onaysız; yalnızca dört gözle),
+`lowered_reason` / `lowered_at` (kendiliğinden kademe inişi); `tool_rules.effect` += `auto`; `change_requests.kind` +=
+`task_autonomy`. Onaysız yazma kaydı (bütçe, tekrar, hata; argüman yok):
+
+```sql
+CREATE TABLE task_auto_writes (                     -- harness; RLS + FORCE, hisar_ro kapalı; 8 gün (retention)
+  tenant_id, id, task_id (agent_tasks'a FK, ON DELETE CASCADE), run_id, connection, tool,
+  args_hash (araç + argümanların SHA-256 özeti), ok (NULL: sürüyor), created_at, PRIMARY KEY (tenant_id, id)
+);
+```
+
+Görevin thread'i (K5): thread kimliği görev kimliğidir; checkpoint tablolarında `hisar_thread` işaretli, görev
+silinince ya da asistanı değişince silinir.
+
 ## Asistan arşivi (göç 0065, ADR-074)
 
 ```sql

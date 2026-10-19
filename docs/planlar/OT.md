@@ -1,6 +1,6 @@
 # OT — Otonom ajanlar: çekirdek özellik (tetikleyici, kademe, bütçe, durdurma, ölçüm kapısı)
 
-**Durum: O1 tamamlandı (2026-10-19; TL onayı "başla onaylıyorum", K1 zaman + elle, K2 owner/admin). O2 tamamlandı (2026-10-19; "uygundur devam et").** Kaynak: TL (2026-10-18), "tam otonomi Jira özelinde olmamalı,
+**Durum: O1 tamamlandı (2026-10-19; TL onayı "başla onaylıyorum", K1 zaman + elle, K2 owner/admin). O2 tamamlandı (2026-10-19; "uygundur devam et"). O3 tamamlandı (2026-10-19; "uygundur çerçeveye göre ilerle").** Kaynak: TL (2026-10-18), "tam otonomi Jira özelinde olmamalı,
 çekirdek özellik olmalı". Sıra: AY → DG → KK → **OT**. Boyut: XL (dört aşama). ANAYASA §16 "Otonom iş akışları"
 satırı (genişleme noktası: iş akışı grafiği, tetikleyiciler, otonomi kademesi) — tarih öne çekilir (TL kararı).
 
@@ -166,7 +166,7 @@ sayacı, alarm eşiği %50 + en az 4 koşu/saat; kademe 2'yi üye de açar (K2).
 
 ## 8. O3 ayrıntılı plan — kurallara uyan yazma kendiliğinden (kademe 3)
 
-**Durum: TL onayı bekliyor (2026-10-19 güncellemesi: ADR-049 notu, çerçeve karşılaştırması, görev belleği K5).**
+**Durum: onaylandı (TL, 2026-10-19: "uygundur çerçeveye göre ilerle"; K1–K5 öneriler), tamamlandı.**
 Önceki aşama O2 (§7). Hazır çözüm kontrolü (§6): yeni kütüphane yok, yeni servis yok.
 Kullanılacaklar:
 - kurum araç kuralları (ADR-049: araç + argüman koşulları, `task` kanalı zaten var);
@@ -319,6 +319,17 @@ kuralı tutmayan argüman → onay kutusu. E2E: kademe 3 isteği → onay → ol
 - K5 — Koşular arası görev belleği (§8.6)? Öneri: **(a) görevin kendi thread'i**. LangGraph'ın zamanlanmış koşu
   modeli bu; checkpointer ve bağlam kırpma zaten var, yeni bileşen gelmiyor. (b) `BaseStore` O4'te (uzun ömürlü,
   çok koşulu görevler) yeniden değerlendirilir.
+
+**Kanıt (2026-10-19):** göç 0067 (kademe 3, iniş nedeni, `auto` kuralı, `task_autonomy` isteği, `task_auto_writes`);
+kapı `domain/autonomy` + `task_gate`, dört göz `TaskAutonomyService` (istek, onay, geçersizlik), araç katmanında onaysız
+yol (`write_gate.py`: kural + kademe + kullanıcı kimliği + bütçe + tekrar), tetikte yeniden denetim ve iniş, görevin
+kendi thread'i (K5); portal: "Kendisi yapsın" bölümü, "Kendisi yaptı" rozeti, kural düzenleyicide yeni sonuç.
+Arka uç 2043 test, ön yüz 189, promtool `TaskAutoWriteFailureRateHigh` / `TaskAutoBudgetExceeded`; e2e
+`tasks-autonomy.spec.ts` (kullanıcı kimlikli bağlantı + kural + 3 tekrarlı ölçüm + dört göz + imzalı olay → kendisi
+yaptı). Canlıda bulunan iki hata: `change_requests.kind` kısıtında yeni tür yoktu (CHECK ihlali
+`change_request_exists` olarak dönüyordu; göçe eklendi, gerçek SQL testi) ve OAuth deneme sunucusu e2e sonunda açık
+kalıyordu (süreç grubuyla kapanır). Sapma: kapı, asistanın taslak tanımındaki bağlantılara bakar (yayındaki sürümün
+parmak izi ölçümde ayrıca denetlenir).
 
 ## 5. Kapsam dışı
 

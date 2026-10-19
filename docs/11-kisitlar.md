@@ -123,6 +123,15 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `task_triggers_per_hour` | tenant | 60 | görev olay tetiği (`/v1/tasks/…/trigger`), görev başına saatlik; dolunca 429 | **OT O2 — uygulanıyor** |
 | `task_approval_ttl_s` | tenant | 86400 | `task` kanalında onay bekleyen yazma işleminin ömrü (agent-service); dolunca işlem düşer | **OT O2 — uygulanıyor** |
 | `task_failures_to_pause` | tenant | 3 | görev tetiği (portal-api): üst üste bu kadar başarısız koşuda görev durur, sahibine bildirim; **platform aralığı 1–5** (`BOUNDS`: 0 "hiç durma", 5'ten büyüğü sürekli deneme olurdu; kurum değeri ve varsayılan dışına çıkamaz) | **OT — uygulanıyor** (TL, 2026-10-19) |
+| `task_auto_writes_per_run` | tenant | 5 | kademe 3: koşu başına onaysız yazma; aşan yazma onaya düşer (aralık 1–20) | **OT O3 — uygulanıyor** |
+| `task_auto_writes_per_day` | tenant | 50 | kademe 3: görev başına günde onaysız yazma; aşan onaya düşer (1–500) | **OT O3 — uygulanıyor** |
+| `task_auto_dedupe_h` | tenant | 24 | kademe 3: aynı araç + argüman bu sürede ikinci kez gelirse onaya düşer (yalnızca uzar: 24–168) | **OT O3 — uygulanıyor** |
+| `task_auto_failures_to_lower` | tenant | 3 | kademe 3: 24 saatte bu kadar başarısız onaysız yazma → görev kademe 2 (1–5) | **OT O3 — uygulanıyor** |
+| `task_autonomy_min_score` | tenant | 95 | kademe 3 kapısı: yayındaki sürümün değerlendirmesinde geçme % (yalnızca sıkılaşır: 95–100) | **OT O3 — uygulanıyor** |
+| `task_autonomy_max_unstable_pct` | tenant | 5 | kapı: kararsız soru % en çok (0–5) | **OT O3 — uygulanıyor** |
+| `task_autonomy_min_repeats` | tenant | 3 | kapı: değerlendirme tekrarı en az (3–10) | **OT O3 — uygulanıyor** |
+| `task_autonomy_eval_max_age_days` | tenant | 30 | kapı: değerlendirmenin yaşı en çok, gün (1–30) | **OT O3 — uygulanıyor** |
+| `task_autonomy_cases_per_tool` | tenant | 3 | kapı: onaysız araç başına beklenen araçlı soru en az (3–20) | **OT O3 — uygulanıyor** |
 | `eval_runs_per_day` | tenant | 10 | portal-api `POST /assistants/{id}/eval/runs`, son 24 saat (`eval_run_limit_reached`); token kiracının bütçesinden | **ADR-024 — uygulanıyor** |
 | `login_per_minute_per_ip` | global | 10 | portal-api ve ops-api `/auth/login` ile `/auth/callback` (ayrı kovalar); IPv6 /64 başına | 1.1 |
 | `signup_per_hour_per_ip` | global | 5 | portal-api `POST /signup` (ADR-014) | 1.1 |

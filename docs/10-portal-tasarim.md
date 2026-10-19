@@ -444,6 +444,11 @@ Gruplar koleksiyon erişimini belirler; ilişki ekranda açıklanmalı.
   araç, argümanlar, kalan süre (90 dk'dan uzunsa saat), Onayla / Vazgeç. 15 sn'de bir yenilenir.
 - **Olayla tetikle** (ayrıntıda, sahibi ya da yönetici): "İmzalı tetiği aç" / "İmza sırrını yenile", yönetici için "Gizli
   adres oluştur", "Tetiği kapat". Adres ve sır yalnızca bir kez, kopyala düğmesiyle; imza biçimi altında.
+- **Kendisi yapsın** (OT O3, ayrıntıda, sahibi ya da yönetici; kademe ≥ 2): kapının dört şartı (Kural, Ölçüm, Araç
+  başına soru, Kullanıcı kimliği) ✓ / ✗ ve ayrıntısıyla; hepsi tutarsa sahibine not alanı + **Onaya gönder** (indiyse
+  **Yeniden iste** ve iniş nedeni). Açıkken "Açık" rozeti ve açıklama. Geçmişte **Kendisi yaptı** rozeti ve araç adları.
+  Kural düzenleyicide **Görevde kendisi yapsın** sonucu (yalnızca tek onaylı yazma aracında; kanal "Otonom görev"e
+  kilitli). Onay istekleri'nde tür "Görev kendisi yapsın (kademe 3)".
 - **Öneriler** (kademe 1): geçmiş satırında "n önerilen yazma işlemi (yapılmadı)" ve araç adları; sahibine **Uygula**
   (görevi bu kez onaylı çalıştırır, işlemler onay kutusuna düşer).
 
