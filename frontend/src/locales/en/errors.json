@@ -174,5 +174,9 @@
   "Sistem otomatik istemci kaydını kabul etmedi. OAuth istemci kimliğini ve sırrını elle gir.": "The system didn't accept automatic client registration. Enter the OAuth client ID and secret manually.",
   "Bağlı sistem girişi tamamlamadı. Yeniden dene.": "The connected system didn't complete sign-in. Try again.",
   "Hesap bağlama isteğinin süresi doldu. Yeniden bağla.": "The account connection request expired. Connect again.",
-  "Bağlı sistemde giriş onaylanmadı. Hesabı bağlamak için yeniden dene.": "Sign-in wasn't approved in the connected system. Try again to connect the account."
+  "Bağlı sistemde giriş onaylanmadı. Hesabı bağlamak için yeniden dene.": "Sign-in wasn't approved in the connected system. Try again to connect the account.",
+  "Asistan hâlâ kullanılıyor. Görevlerini ve onu alt asistan olarak kullananları kaldır.": "The assistant is still in use. Remove its tasks and the assistants that use it as a sub-assistant.",
+  "Asistanın süren işi var. Bitmesini bekle ya da koşuları iptal edip arşivle.": "The assistant has work in progress. Wait for it to finish or cancel the runs and archive.",
+  "Bu asistan arşivde. Konuşmayı okuyabilirsin; yeni soru için asistan arşivden çıkarılmalı.": "This assistant is archived. You can read the conversation; it must be unarchived for new questions.",
+  "Kalıcı silme yalnızca arşivdeki asistanda. Önce arşivle.": "Permanent deletion only works on archived assistants. Archive it first."
 }

@@ -3,7 +3,7 @@
  * görev geçmişinde tamamlanmış cevapla görünür; durdur / başlat; görev ve asistan sonda silinir. */
 import { expect, test } from "@playwright/test"
 
-import { expectNoHorizontalScroll, snap } from "./support.ts"
+import { expectNoHorizontalScroll, removeAssistant, snap } from "./support.ts"
 
 const CSRF = { "X-Hisar-CSRF": "1" }
 
@@ -58,6 +58,6 @@ test("görev: oluştur → şimdi çalıştır → geçmiş → durdur", async (
     const tasks = (await (await page.request.get("/api/tasks")).json()) as { id: string; name: string }[]
     for (const t of tasks.filter((x) => x.name === name))
       await page.request.delete(`/api/tasks/${t.id}`, { headers: CSRF })
-    await page.request.delete(`/api/assistants/${assistant.id}`, { headers: CSRF })
+    await removeAssistant(page, assistant.id)
   }
 })

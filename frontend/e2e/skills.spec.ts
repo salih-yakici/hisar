@@ -2,7 +2,7 @@
  * penceresinde "v1 → v2". Platform deposu okunur. */
 import { expect, test } from "@playwright/test"
 
-import { expectNoHorizontalScroll, snap } from "./support.ts"
+import { expectNoHorizontalScroll, removeAssistant, snap } from "./support.ts"
 
 const CSRF = { "X-Hisar-CSRF": "1" }
 
@@ -89,5 +89,5 @@ test("skill: yaz → yayınla → asistanda seç → skill v2 asistan yayınınd
   await page.getByRole("button", { name: "Sil", exact: true }).click()
   await page.getByRole("alertdialog").getByRole("button", { name: "Skill'i sil" }).click()
   await expect(page).toHaveURL(/\/skiller$/)
-  await page.request.delete(`/api/assistants/${assistant.id}`, { headers: CSRF })
+  await removeAssistant(page, assistant.id)
 })

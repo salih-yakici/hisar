@@ -65,6 +65,7 @@ function AssistantPage() {
       )}
       <AssistantWizard
         guard={<GuardrailSummary />}
+        isOwner={me.role === "owner"}
         codeExecAvailable={me.features?.code_exec ?? true}
         promptMax={tenant.data?.limits.assistant_prompt_max_chars}
         evaluation={(draft) => (

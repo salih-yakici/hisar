@@ -3,7 +3,7 @@
  * sunucusu gerekir (MCP_DEV_HOSTS=mcp-demo, compose profili dev). */
 import { expect, test } from "@playwright/test"
 
-import { expectNoHorizontalScroll, snap } from "./support.ts"
+import { expectNoHorizontalScroll, removeAssistant, snap } from "./support.ts"
 
 const CSRF = { "X-Hisar-CSRF": "1" }
 
@@ -42,7 +42,7 @@ test("ajan değerlendirmesi: alt asistan, test ortamı, kayıttan senaryo", asyn
       })
       expect(r.status()).toBe(201)
       const a = (await r.json()) as { id: string; slug: string }
-      cleanup.unshift(() => page.request.delete(`/api/assistants/${a.id}`, { headers: CSRF }))
+      cleanup.unshift(() => removeAssistant(page, a.id))
       await page.request.post(`/api/assistants/${a.id}/publish`, { data: { note: "İlk" }, headers: CSRF })
       return a
     }

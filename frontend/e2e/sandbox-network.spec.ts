@@ -2,7 +2,7 @@
  * sandbox izinli alana HTTPS ile çıkar; çalışma alanı konuşma boyunca korunur (ikinci turda önceki dosya okunur). */
 import { expect, test } from "@playwright/test"
 
-import { expectNoHorizontalScroll, snap } from "./support.ts"
+import { expectNoHorizontalScroll, removeAssistant, snap } from "./support.ts"
 
 const CSRF = { "X-Hisar-CSRF": "1" }
 
@@ -86,7 +86,7 @@ test("sandbox ağı: izin listesi → internete çıkabilir → izinli alana HTT
     await expect(page.getByLabel("Çıktı").last()).toContainText(`okunan ${value}`)
     await snap(page, info, "97-sandbox-ag-sohbet")
   } finally {
-    await page.request.delete(`/api/assistants/${assistant.id}`, { headers: CSRF })
+    await removeAssistant(page, assistant.id)
     // 4. Listeden kaldır (arayüzden)
     await page.goto("/koruma")
     const row = page

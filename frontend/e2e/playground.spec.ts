@@ -2,7 +2,7 @@
  * Düz model kipi UX1'de kalktı: eski `?mod=model` bağlantısı asistan kipini açar. */
 import { expect, test } from "@playwright/test"
 
-import { expectNoHorizontalScroll, snap } from "./support.ts"
+import { expectNoHorizontalScroll, removeAssistant, snap } from "./support.ts"
 
 const CSRF = { "X-Hisar-CSRF": "1" }
 
@@ -74,6 +74,6 @@ test("playground: asistanla sohbet → süre/token → kod örneği", async ({ p
       timeout: 150_000,
     })
   } finally {
-    await page.request.delete(`/api/assistants/${assistant.id}`, { headers: CSRF })
+    await removeAssistant(page, assistant.id)
   }
 })

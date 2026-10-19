@@ -36,6 +36,7 @@ export function AssistantsList({ canManage }: { canManage: boolean }) {
   const collections = useCollectionChoices()
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState<SortKey>("updated")
+  const [archived, setArchived] = useState(false) // AR: arşiv ayrı görünüm
   if (assistants.isPending) return <LoadingSkeleton rows={3} />
   if (assistants.isError) return <ErrorState error={assistants.error} onRetry={() => assistants.refetch()} />
   if (assistants.data.length === 0) {
@@ -60,7 +61,9 @@ export function AssistantsList({ canManage }: { canManage: boolean }) {
   }
   const names = new Map((collections.data ?? []).map((c) => [c.id, c.name]))
   const warnings = new Map((issues.data ?? []).map((x) => [x.assistant_id, x.warnings]))
+  const archivedCount = assistants.data.filter((a) => a.archived_at).length
   const shown = assistants.data
+    .filter((a) => Boolean(a.archived_at) === archived)
     .filter((a) => matches(query, a.name, a.description, a.slug, a.template_name))
     .sort(SORTERS[sort])
   return (
@@ -75,8 +78,21 @@ export function AssistantsList({ canManage }: { canManage: boolean }) {
         sorts={SORTS}
         searchLabel={t("Asistanlarda ara…")}
       />
+      {canManage && (archivedCount > 0 || archived) && (
+        <label className="flex w-fit items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="size-4 accent-[var(--primary)]"
+            checked={archived}
+            onChange={(e) => setArchived(e.target.checked)}
+          />
+          {t("Arşivdekileri göster ({{count}})", { count: archivedCount })}
+        </label>
+      )}
       {shown.length === 0 ? (
-        <EmptyState description={t("“{{query}}” ile eşleşen asistan yok.", { query })} />
+        <EmptyState
+          description={archived ? t("Arşivde asistan yok.") : t("“{{query}}” ile eşleşen asistan yok.", { query })}
+        />
       ) : (
         <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {shown.map((a) => {
@@ -108,6 +124,7 @@ export function AssistantsList({ canManage }: { canManage: boolean }) {
                             : `v${a.published_version}`}
                         </GlassBadge>
                       )}
+                      {a.archived_at && <GlassBadge tone="warning">{t("Arşivde")}</GlassBadge>}
                       {a.allowed_groups.length > 0 && (
                         <GlassBadge>
                           <LockIcon aria-hidden className="size-3" />{" "}

@@ -3,7 +3,7 @@
  * bulamaz; herkese açık asistanı görür. Sonda asistanlar ve davetli silinir. */
 import { expect, test } from "@playwright/test"
 
-import { expectNoHorizontalScroll, signInInvited, snap, waitForMailLink } from "./support.ts"
+import { expectNoHorizontalScroll, removeAssistant, signInInvited, snap, waitForMailLink } from "./support.ts"
 
 const CSRF = { "X-Hisar-CSRF": "1" }
 
@@ -74,7 +74,7 @@ test("asistan erişimi: gruba kısıtlı asistanı grubu dışındaki üye görm
     expect(direct.status()).toBe(404)
   } finally {
     await other.close()
-    for (const id of created) await page.request.delete(`/api/assistants/${id}`, { headers: CSRF })
+    for (const id of created) await removeAssistant(page, id)
     await page.request.delete(`/api/users/${((await invited.json()) as { id: string }).id}`, { headers: CSRF })
   }
 })

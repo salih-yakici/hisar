@@ -3,7 +3,7 @@
  * (MCP_DEV_HOSTS=mcp-demo, compose profili dev). */
 import { expect, test } from "@playwright/test"
 
-import { expectNoHorizontalScroll, snap } from "./support.ts"
+import { expectNoHorizontalScroll, removeAssistant, snap } from "./support.ts"
 
 const CSRF = { "X-Hisar-CSRF": "1" }
 
@@ -43,7 +43,7 @@ test("alt asistan: yazma önerisi üstte onay kartı → onay → zincir sürer"
       const r = await page.request.post("/api/assistants", { data: { name, definition }, headers: CSRF })
       expect(r.status()).toBe(201)
       const a = (await r.json()) as { id: string; model_name: string }
-      cleanup.unshift(() => page.request.delete(`/api/assistants/${a.id}`, { headers: CSRF }))
+      cleanup.unshift(() => removeAssistant(page, a.id))
       const pub = await page.request.post(`/api/assistants/${a.id}/publish`, { data: { note: "İlk" }, headers: CSRF })
       expect(pub.status()).toBe(200)
       return { ...a, slug: a.model_name.replace(/^assistant:/, "") }

@@ -28,6 +28,9 @@ import {
   updateAssistant,
   uploadAssistantAvatar,
   versionQueryOptions,
+  archiveAssistant,
+  archiveImpactQueryOptions,
+  unarchiveAssistant,
   versionsQueryOptions,
 } from "../api"
 
@@ -49,6 +52,10 @@ function useInvalidatingMutation<TVars, TData>(fn: (vars: TVars) => Promise<TDat
 export const useCreateAssistant = () => useInvalidatingMutation(createAssistant)
 export const useUpdateAssistant = () => useInvalidatingMutation(updateAssistant)
 export const useDeleteAssistant = () => useInvalidatingMutation(deleteAssistant)
+export const useArchiveAssistant = () => useInvalidatingMutation(archiveAssistant)
+export const useUnarchiveAssistant = () => useInvalidatingMutation(unarchiveAssistant)
+export const useArchiveImpact = (id: string, enabled: boolean) =>
+  useQuery({ ...archiveImpactQueryOptions(id), enabled })
 export const useSetAssistantAvatar = () => useInvalidatingMutation(setAssistantAvatar)
 export const useSetAssistantAccess = () => useInvalidatingMutation(setAssistantAccess)
 export const useUploadAssistantAvatar = () => useInvalidatingMutation(uploadAssistantAvatar)

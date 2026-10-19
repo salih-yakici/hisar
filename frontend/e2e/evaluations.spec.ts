@@ -54,7 +54,9 @@ test("değerlendirme: set içe aktar → kaydet → koş → rapor", async ({ pa
   // Geçmiş + temizlik
   await page.getByRole("tab", { name: "Geçmiş" }).click()
   await expect(page.getByRole("list", { name: "Geçmiş" }).getByRole("listitem")).toHaveCount(1)
-  await page.getByRole("button", { name: "Sil", exact: true }).click()
-  await page.getByRole("alertdialog").getByRole("button", { name: "Asistanı sil" }).click()
+  await page.getByRole("button", { name: "Arşivle" }).click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "Arşivle" }).click()
+  await page.getByRole("button", { name: "Kalıcı sil" }).click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "Kalıcı olarak sil" }).click()
   await expect(page).toHaveURL(/\/asistanlar$/)
 })

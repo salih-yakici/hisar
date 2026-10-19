@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net"
 
 import { expect, test } from "@playwright/test"
 
-import { snap } from "./support.ts"
+import { removeAssistant, snap } from "./support.ts"
 
 const API = process.env.E2E_API_URL ?? "http://api.localhost:8088"
 const CSRF = { "X-Hisar-CSRF": "1" }
@@ -84,7 +84,7 @@ test("gömme: yazmaya izin → ziyaretçi kimliğiyle oturum → pencerede onay 
     })
     expect(created.status()).toBe(201)
     const assistant = (await created.json()) as { id: string; model_name: string }
-    cleanup.unshift(() => page.request.delete(`/api/assistants/${assistant.id}`, { headers: CSRF }))
+    cleanup.unshift(() => removeAssistant(page, assistant.id))
     expect(
       (
         await page.request.post(`/api/assistants/${assistant.id}/publish`, {

@@ -3,7 +3,7 @@
  * (compose profili dev, MCP_DEV_HOSTS=mcp-demo). */
 import { expect, test } from "@playwright/test"
 
-import { approveMcp, expectNoHorizontalScroll, snap } from "./support.ts"
+import { approveMcp, expectNoHorizontalScroll, removeAssistant, snap } from "./support.ts"
 
 const CSRF = { "X-Hisar-CSRF": "1" }
 
@@ -68,7 +68,7 @@ test("REST API: OpenAPI → bağla → onay → dene → asistan kullanır", asy
       headers: CSRF,
     })
     const assistant = (await created.json()) as { id: string }
-    cleanup.unshift(() => page.request.delete(`/api/assistants/${assistant.id}`, { headers: CSRF }))
+    cleanup.unshift(() => removeAssistant(page, assistant.id))
     await page.request.post(`/api/assistants/${assistant.id}/publish`, { data: { note: "İlk" }, headers: CSRF })
     let steps: { tool: string; ok: boolean }[] = []
     for (let i = 0; i < 3 && !steps.some((s) => s.tool.endsWith("/izinBakiyesi") && s.ok); i++) {

@@ -9,7 +9,7 @@
 import { type ChildProcess, execFileSync, spawn } from "node:child_process"
 import { expect, test } from "@playwright/test"
 
-import { expectNoHorizontalScroll, snap } from "./support.ts"
+import { expectNoHorizontalScroll, removeAssistant, snap } from "./support.ts"
 
 const CSRF = { "X-Hisar-CSRF": "1" }
 test.use({ launchOptions: { args: ["--host-resolver-rules=MAP host.docker.internal 127.0.0.1"] } })
@@ -157,7 +157,7 @@ test("kullanıcı başına OAuth: kendi hesabını bağla → araçlar ve çağr
       headers: CSRF,
     })
     const assistant = (await created.json()) as { id: string }
-    cleanup.unshift(() => page.request.delete(`/api/assistants/${assistant.id}`, { headers: CSRF }))
+    cleanup.unshift(() => removeAssistant(page, assistant.id))
     await page.request.post(`/api/assistants/${assistant.id}/publish`, { data: { note: "İlk" }, headers: CSRF })
     type Step = { tool: string; ok: boolean; error?: string | null; link?: string | null }
     const ask = async (ok: (s: Step[]) => boolean) => {

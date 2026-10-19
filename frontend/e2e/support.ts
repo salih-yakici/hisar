@@ -178,3 +178,11 @@ export async function signInInvited(page: Page, email: string, password: string,
   }
   await expect(onApp).toBeVisible({ timeout: 30_000 })
 }
+
+/** Asistanı kaldır (AR, ADR-074): kalıcı silme yalnızca arşivden — süren koşuları iptal edip arşivle, sonra sil.
+ * Koşunun hesabı kurum sahibi (journey); sahip değilse arşivde kalır (kiracı zaten askıya alınır). */
+export async function removeAssistant(page: Page, id: string) {
+  const headers = { "X-Hisar-CSRF": "1" }
+  await page.request.post(`/api/assistants/${id}/archive`, { data: { cancel_runs: true }, headers })
+  return page.request.delete(`/api/assistants/${id}`, { headers })
+}

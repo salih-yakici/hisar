@@ -72,6 +72,16 @@ export const updateAssistant = ({ id, body }: { id: string; body: AssistantUpdat
   api.put<Assistant>(`/assistants/${encodeURIComponent(id)}`, body)
 
 export const deleteAssistant = (id: string) => api.delete<void>(`/assistants/${encodeURIComponent(id)}`)
+// Arşiv (AR, ADR-074): kalıcı silme yalnızca arşivden
+export type ArchiveImpact = components["schemas"]["ArchiveImpactOut"]
+export const archiveImpactQueryOptions = (id: string) =>
+  queryOptions({
+    queryKey: [...assistantKeys.one(id), "archive-impact"] as const,
+    queryFn: ({ signal }) => api.get<ArchiveImpact>(`/assistants/${encodeURIComponent(id)}/archive-impact`, { signal }),
+  })
+export const archiveAssistant = ({ id, cancel_runs }: { id: string; cancel_runs: boolean }) =>
+  api.post<void>(`/assistants/${encodeURIComponent(id)}/archive`, { cancel_runs })
+export const unarchiveAssistant = (id: string) => api.post<void>(`/assistants/${encodeURIComponent(id)}/unarchive`)
 
 /** Kimler kullanabilir (AY): boş = kurumdaki herkes; yayın gerektirmez, hemen geçerli. */
 export const setAssistantAccess = ({ id, groups }: { id: string; groups: string[] }) =>

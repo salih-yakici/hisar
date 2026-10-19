@@ -25,7 +25,7 @@ import {
 import { PROMPT_MAX_DEFAULT, WIZARD_STEPS, wizardSchemaFor } from "../schemas"
 import type { WizardValues } from "../schemas"
 import type { Assistant, AssistantDraft, Template } from "../types"
-import { DeleteAssistantButton } from "./delete-assistant-dialog"
+import { ArchiveControls } from "./archive-controls"
 import { LifecycleStrip } from "./lifecycle"
 import { StepBasics, StepKnowledge } from "./wizard/step-basics"
 import { StepBehavior, StepGuard } from "./wizard/step-behavior"
@@ -43,6 +43,8 @@ type WizardProps = {
   step: number
   onStep: (index: number) => void
   canManage: boolean
+  /** Kalıcı silme yalnızca kurum sahibinde (AR K1) */
+  isOwner?: boolean
   /** "Koruma" adımının içeriği (koruma kuralları özeti); rota katmanı verir — özellikler birbirini import etmez */
   guard?: ReactNode
   /** "Dene ve yayınla" adımındaki değerlendirme sekmesi (rota katmanı verir); taslak: kaydedilmemiş ayarlar */
@@ -68,6 +70,7 @@ function WizardBody({
   step,
   onStep,
   canManage,
+  isOwner = false,
   guard,
   evaluation,
   openEvaluation,
@@ -212,9 +215,18 @@ function WizardBody({
             </p>
           </div>
           {editing && canManage && (
-            <DeleteAssistantButton assistant={assistant} onDeleted={() => navigate({ to: "/asistanlar" })} />
+            <ArchiveControls
+              assistant={assistant}
+              isOwner={isOwner}
+              onDeleted={() => navigate({ to: "/asistanlar" })}
+            />
           )}
         </div>
+        {editing && assistant.archived_at && (
+          <p role="status" className="rounded-lg border border-warning/30 bg-warning/5 px-3 py-2 text-sm">
+            {t("Bu asistan arşivde: sohbette, API'de, gömülü pencerede ve görevlerde çalışmaz. Konuşmaları okunur.")}
+          </p>
+        )}
         {editing && <LifecycleStrip assistant={assistant} canManage={canManage} formDirty={isDirty} />}
       </div>
 

@@ -3,7 +3,7 @@
  * Sonda bayrak kapatılır (o da onayla). */
 import { expect, test } from "@playwright/test"
 
-import { expectNoHorizontalScroll, signInInvited, snap, waitForMailLink } from "./support.ts"
+import { expectNoHorizontalScroll, removeAssistant, signInInvited, snap, waitForMailLink } from "./support.ts"
 
 const CSRF = { "X-Hisar-CSRF": "1" }
 
@@ -87,7 +87,7 @@ test("dört göz: bayrak → onaya gönder → kendi onaylayamaz → ikinci yön
           ).published_version
       )
       .toBe(1)
-    await page.request.delete(`/api/assistants/${assistant.id}`, { headers: CSRF })
+    await removeAssistant(page, assistant.id)
   } finally {
     // Bayrağı kapat (açıkken bu da onaya gider): sahip ister, ikinci yönetici onaylar
     const off = await page.request.put("/api/tenants/me/publish-rules", {

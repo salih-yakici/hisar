@@ -3,7 +3,7 @@
  * asistanlar. Demo MCP sunucusu gerekir (MCP_DEV_HOSTS=mcp-demo, compose profili dev). */
 import { expect, test } from "@playwright/test"
 
-import { expectNoHorizontalScroll, snap } from "./support.ts"
+import { expectNoHorizontalScroll, removeAssistant, snap } from "./support.ts"
 
 const CSRF = { "X-Hisar-CSRF": "1" }
 
@@ -38,7 +38,7 @@ test("kurum kuralı: ekle → dene → kapat → sil; bağımlılık uyarısı",
     })
     expect(created.status()).toBe(201)
     const assistant = (await created.json()) as { id: string; name: string }
-    cleanup.unshift(() => page.request.delete(`/api/assistants/${assistant.id}`, { headers: CSRF }))
+    cleanup.unshift(() => removeAssistant(page, assistant.id))
 
     // Kural ekle: izin talebinde 5 günden uzun izin engellenir
     const name = `Uzun izin ${tag}`

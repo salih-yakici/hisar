@@ -2,7 +2,7 @@
  * gerçek sandbox'ta kod adımı; indirme ucu yetkisiz / bilinmeyen dosyaya 404. */
 import { expect, test } from "@playwright/test"
 
-import { expectNoHorizontalScroll, snap } from "./support.ts"
+import { expectNoHorizontalScroll, removeAssistant, snap } from "./support.ts"
 
 const CSRF = { "X-Hisar-CSRF": "1" }
 
@@ -68,7 +68,7 @@ test("sandbox: kod çalıştırma anahtarı → sohbette kod adımı; ham ek kı
   // İndirme: bilinmeyen dosya 404 (varlığı da söylenmez)
   const missing = await page.request.get("/api/files/00000000-0000-0000-0000-000000000001")
   expect(missing.status()).toBe(404)
-  await page.request.delete(`/api/assistants/${assistant.id}`, { headers: CSRF })
+  await removeAssistant(page, assistant.id)
 })
 
 // SB: doğal dilli istek (TL'nin denemesi, 2026-10-16): asistan ya gerçekten kod çalıştırıp dosya teslim eder ya da
@@ -114,6 +114,6 @@ test("sandbox: doğal dille Excel isteği → gerçek dosya ya da dürüst ileti
     await expect(chat.locator('a[href*="cikti/"]')).toHaveCount(0) // sahte bağlantı yok
     await snap(page, info, "99b-sohbet-excel")
   } finally {
-    await page.request.delete(`/api/assistants/${assistant.id}`, { headers: CSRF })
+    await removeAssistant(page, assistant.id)
   }
 })
