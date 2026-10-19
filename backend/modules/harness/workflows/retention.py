@@ -26,6 +26,7 @@ from modules.platform.contract import TenantDirectory
 
 log = logging.getLogger("hisar.harness")
 AGENT_CHECKPOINT_TTL = timedelta(hours=24)
+TASK_EVENT_TTL = timedelta(days=7)
 _CHECKPOINT_TABLES = ("checkpoint_writes", "checkpoint_blobs", "checkpoints")     # göç 0051, ADR-064
 
 
@@ -55,6 +56,12 @@ class PgHarnessRetention:
     async def purge_webhook_deliveries(self, older_than: timedelta) -> int:
         return await self._delete(
             "DELETE FROM webhook_deliveries WHERE tenant_id = :t AND created_at < now() - CAST(:ttl AS interval)",
+            ttl=older_than)
+
+    async def purge_task_events(self, older_than: timedelta = TASK_EVENT_TTL) -> int:
+        """Gelen olay gövdeleri (OT O2): koşu başladıktan sonra gerekmez; kısa ömürlü."""
+        return await self._delete(
+            "DELETE FROM task_events WHERE tenant_id = :t AND created_at < now() - CAST(:ttl AS interval)",
             ttl=older_than)
 
     async def purge_agent_checkpoints(self, older_than: timedelta = AGENT_CHECKPOINT_TTL) -> int:
@@ -98,6 +105,7 @@ class HarnessRetention:
                     purged += await store.purge_api_runs(api_runs)
                     purged += await store.purge_generated_files()
                     purged += await store.purge_webhook_deliveries(webhooks)
+                    purged += await store.purge_task_events()
                     purged += await store.purge_agent_checkpoints()
             except Exception:  # noqa: BLE001 — bir kiracının hatası diğerlerini durdurmaz
                 log.warning("harness.retention_failed", extra={"tenant_id": str(tenant_id)}, exc_info=True)

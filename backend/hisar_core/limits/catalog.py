@@ -89,6 +89,7 @@ class Limit(StrEnum):
     MCP_ACTION_TTL_S = "mcp_action_ttl_s"   # ADR-040: onay bekleyen yazma işleminin ömrü
     TASK_APPROVAL_TTL_S = "task_approval_ttl_s"   # OT O2: görevin onay bekleyen işleminin ömrü (sahibi sonra bakar)
     TASKS_PER_USER = "tasks_per_user"               # OT O2: üyenin kendi görevleri
+    TASK_TRIGGERS_PER_HOUR = "task_triggers_per_hour"   # OT O2: görev başına gelen olay
     UPLOAD_PER_HOUR = "upload_per_hour"
     SEARCH_PER_MINUTE = "search_per_minute"
     AGENT_CALLS_PER_MINUTE = "agent_calls_per_minute"

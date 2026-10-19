@@ -124,6 +124,18 @@ class PgTaskRepository:
                                      {"t": self._t, "i": event_id})).first()
         return row.body if row else None
 
+    async def set_trigger(self, task_id: UUID, secret_enc: str | None, url_hash: str | None) -> None:
+        await self._s.execute(text("""
+            UPDATE agent_tasks SET trigger_secret_enc = :s, trigger_url_hash = :h, updated_at = now()
+             WHERE tenant_id = :t AND id = :i"""), {"t": self._t, "i": task_id, "s": secret_enc, "h": url_hash})
+
+    async def trigger_credentials(self, task_id: UUID) -> tuple[str | None, str | None]:
+        """(şifreli imza sırrı, gizli adres özeti)."""
+        row = (await self._s.execute(text("""
+            SELECT trigger_secret_enc, trigger_url_hash FROM agent_tasks WHERE tenant_id = :t AND id = :i"""),
+            {"t": self._t, "i": task_id})).first()
+        return (row.trigger_secret_enc, row.trigger_url_hash) if row else (None, None)
+
     async def count_owned(self, owner_subject: str) -> int:
         return (await self._s.execute(text(
             "SELECT count(*) FROM agent_tasks WHERE tenant_id = :t AND owner_subject = :o"),

@@ -20,8 +20,8 @@ _CSRF_EXEMPT = {"/auth/backchannel-logout", "/v1/embed/sessions", "/embed/v1/cha
 
 async def require_csrf(request: Request) -> None:
     """Çapraz kaynak bu başlığı ön kontrolsüz gönderemez; SameSite=Lax ile birlikte yeterli."""
-    if request.url.path in _CSRF_EXEMPT:
-        return
+    if request.url.path in _CSRF_EXEMPT or request.url.path.startswith("/v1/tasks/"):
+        return                                  # görev olay tetiği (OT O2): çerezsiz, imza / gizli adres
     if request.method not in _SAFE_METHODS and request.headers.get(CSRF_HEADER) != "1":
         raise AppError("csrf_required", 403, "İstek doğrulama başlığı eksik")
 

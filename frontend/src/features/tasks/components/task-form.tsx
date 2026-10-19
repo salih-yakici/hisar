@@ -42,7 +42,14 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    const body: TaskInput = { name, assistant_id: assistantId, instructions, cron: toCron(schedule), notify }
+    const body: TaskInput = {
+      name,
+      assistant_id: assistantId,
+      instructions,
+      cron: toCron(schedule),
+      notify,
+      level: task?.level ?? 0,
+    }
     try {
       if (task) await update.mutateAsync({ id: task.id, ...body })
       else await create.mutateAsync(body)

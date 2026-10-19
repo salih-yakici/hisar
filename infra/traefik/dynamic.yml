@@ -159,7 +159,7 @@ http:
     portal-embed:
       rule: >-
         Host(`{{ env "API_HOST" }}`) && (
-        Path(`/v1/embed/sessions`) || PathPrefix(`/embed/v1/`)
+        Path(`/v1/embed/sessions`) || PathPrefix(`/embed/v1/`) || PathPrefix(`/v1/tasks/`)
         )
       entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       # buffering yok: pencere sohbeti akışlı (ADR-022); gövde sınırı portal-api'de (hisar_core.body_limit)

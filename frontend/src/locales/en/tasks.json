@@ -83,5 +83,6 @@
   "Özel (cron)": "Custom (cron)",
   "Özel: {{cron}}": "Custom: {{cron}}",
   "Şimdi çalıştır": "Run now",
-  "“{{name}}” görevi silindi.": "Task “{{name}}” deleted."
+  "“{{name}}” görevi silindi.": "Task “{{name}}” deleted.",
+  "Görev tetiği reddedildi. İmzayı ya da adresi görev ayarlarından yenile.": "The task trigger was rejected. Renew the signature or address in the task settings."
 }

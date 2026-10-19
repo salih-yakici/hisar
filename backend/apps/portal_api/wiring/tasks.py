@@ -5,8 +5,10 @@ from fastapi import Depends
 
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import (
+    get_api_secret_box,
     get_call_keys,
     get_model_catalog,
+    get_rate_limiter,
     get_scope,
     get_task_runs,
     get_task_scheduler,
@@ -14,15 +16,18 @@ from apps.portal_api.dependencies import (
 )
 from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core.ratelimit import RedisRateLimiter
+from hisar_core.secretbox import SecretBox
 from modules.harness.adapters.dbos_task_scheduler import DbosTaskScheduler
 from modules.harness.adapters.http_task_runs import HttpTaskRuns
 from modules.harness.ports import TaskRunStarter, TaskScheduler
 from modules.harness.services.task_fire import TaskFire
+from modules.harness.services.task_triggers import TaskTriggers
 from modules.harness.services.tasks import TaskService
 from modules.platform.adapters.call_keys import PlatformCallKeys
 from modules.platform.adapters.litellm_admin import LiteLLMAdmin
 from modules.platform.adapters.redis_call_keys import RedisChatKeyStore
 from modules.platform.contract import CallKeys
+from modules.platform.ports import RateLimiter
 
 
 def get_task_service(scope: PgTenantScope = Depends(get_scope),
@@ -30,6 +35,12 @@ def get_task_service(scope: PgTenantScope = Depends(get_scope),
                      keys: CallKeys = Depends(get_call_keys),
                      runs: TaskRunStarter = Depends(get_task_runs)) -> TaskService:
     return TaskService(scope, scheduler, keys.task_key, runs)
+
+
+def get_task_triggers(scope: PgTenantScope = Depends(get_scope), limiter: RateLimiter = Depends(get_rate_limiter),
+                      box: SecretBox = Depends(get_api_secret_box)) -> TaskTriggers:
+    """Görev olay tetikleyicisi (OT O2): sır API_SECRETS_KEY ile şifreli; adres API ana makinesinde."""
+    return TaskTriggers(scope, box, limiter, get_portal_settings().public_api_url)
 
 
 def build_task_fire(state) -> TaskFire:

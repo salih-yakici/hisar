@@ -2297,6 +2297,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tasks/{task_id}/trigger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Configure Trigger
+         * @description Olay tetikleyicisi: imzalı (sır bir kez gösterilir), gizli adres (yalnızca yönetici) ya da kapalı.
+         */
+        post: operations["configure_trigger_tasks__task_id__trigger_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/me": {
         parameters: {
             query?: never;
@@ -2827,6 +2847,46 @@ export interface paths {
          * @description Müşteri arka ucu çağırır (API anahtarı tarayıcıya inmesin). Belirteç tek asistan, kısa ömürlü.
          */
         post: operations["create_session_v1_embed_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tasks/{tenant_id}/{task_id}/trigger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trigger
+         * @description İmzalı olay (`X-Hisar-Signature: t=…,v1=…`, giden webhook'la aynı biçim); gövde JSON ≤ 16 KB.
+         */
+        post: operations["trigger_v1_tasks__tenant_id___task_id__trigger_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tasks/{tenant_id}/{task_id}/trigger/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trigger By Url
+         * @description Gizli adresli olay (imza gönderemeyen sistemler; yöneticinin seçimi).
+         */
+        post: operations["trigger_by_url_v1_tasks__tenant_id___task_id__trigger__token__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5948,6 +6008,14 @@ export interface components {
              */
             decision: "approve" | "reject";
         };
+        /** TaskEventOut */
+        TaskEventOut: {
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+        };
         /** TaskIn */
         TaskIn: {
             /**
@@ -6007,8 +6075,9 @@ export interface components {
             /**
              * Level
              * @default 0
+             * @enum {integer}
              */
-            level: number;
+            level: 0 | 1 | 2;
             /** Name */
             name: string;
             /**
@@ -6056,6 +6125,29 @@ export interface components {
             status: string;
             /** Steps */
             steps: number;
+        };
+        /** TaskTriggerIn */
+        TaskTriggerIn: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "signed" | "secret_url" | "none";
+        };
+        /**
+         * TaskTriggerOut
+         * @description İmza sırrı ya da gizli adres yalnızca bu yanıtta (OT O2).
+         */
+        TaskTriggerOut: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "signed" | "secret_url" | "none";
+            /** Secret */
+            secret?: string | null;
+            /** Url */
+            url?: string | null;
         };
         /** TasksStoppedOut */
         TasksStoppedOut: {
@@ -11104,6 +11196,41 @@ export interface operations {
             };
         };
     };
+    configure_trigger_tasks__task_id__trigger_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskTriggerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskTriggerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     me_tenants_me_get: {
         parameters: {
             query?: never;
@@ -12137,6 +12264,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmbedSessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trigger_v1_tasks__tenant_id___task_id__trigger_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskEventOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trigger_by_url_v1_tasks__tenant_id___task_id__trigger__token__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+                task_id: string;
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskEventOut"];
                 };
             };
             /** @description Validation Error */

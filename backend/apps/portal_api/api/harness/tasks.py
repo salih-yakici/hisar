@@ -2,23 +2,29 @@
 from dataclasses import asdict
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 
 from apps.portal_api.api.harness.schemas import (
     TaskApprovalOut,
     TaskDecisionIn,
+    TaskEventOut,
     TaskIn,
     TaskOut,
     TaskRunOut,
     TasksStoppedOut,
+    TaskTriggerIn,
+    TaskTriggerOut,
 )
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.wiring.tasks import get_task_service
+from apps.portal_api.wiring.tasks import get_task_service, get_task_triggers
 from hisar_core.identity import Principal
 from modules.harness.domain.tasks import AgentTask, TaskDraft
+from modules.harness.services.task_triggers import TaskTriggers
 from modules.harness.services.tasks import TaskService
 
 router = APIRouter(prefix="/tasks")
+# Dış sistemin tetiği (OT O2): API ana makinesinde, oturumsuz; kimlik imza ya da gizli adres
+public = APIRouter(prefix="/v1/tasks")
 
 
 def _out(t: AgentTask) -> TaskOut:
@@ -116,6 +122,35 @@ async def apply(task_id: UUID, principal: Principal = Depends(current_principal)
     """Kademe 1 görevin önerilerini bu kez onaylı çalıştır: yazma işlemleri sahibinin onay kutusuna düşer."""
     await svc.run_now(principal, task_id, apply=True)
     return Response(status_code=202)
+
+
+@router.post("/{task_id}/trigger", response_model=TaskTriggerOut)
+async def configure_trigger(task_id: UUID, body: TaskTriggerIn, principal: Principal = Depends(current_principal),
+                            triggers: TaskTriggers = Depends(get_task_triggers)):
+    """Olay tetikleyicisi: imzalı (sır bir kez gösterilir), gizli adres (yalnızca yönetici) ya da kapalı."""
+    return TaskTriggerOut(**await triggers.configure(principal, task_id, body.mode))
+
+
+async def _receive(request: Request, tenant_id: UUID, task_id: UUID, token: str | None,
+                   triggers: TaskTriggers) -> TaskEventOut:
+    raw = await request.body()
+    return TaskEventOut(event_id=await triggers.receive(
+        tenant_id, task_id, raw, request.headers.get("x-hisar-signature"), token,
+        request.headers.get("idempotency-key")))
+
+
+@public.post("/{tenant_id}/{task_id}/trigger", response_model=TaskEventOut, status_code=202)
+async def trigger(tenant_id: UUID, task_id: UUID, request: Request,
+                  triggers: TaskTriggers = Depends(get_task_triggers)):
+    """İmzalı olay (`X-Hisar-Signature: t=…,v1=…`, giden webhook'la aynı biçim); gövde JSON ≤ 16 KB."""
+    return await _receive(request, tenant_id, task_id, None, triggers)
+
+
+@public.post("/{tenant_id}/{task_id}/trigger/{token}", response_model=TaskEventOut, status_code=202)
+async def trigger_by_url(tenant_id: UUID, task_id: UUID, token: str, request: Request,
+                         triggers: TaskTriggers = Depends(get_task_triggers)):
+    """Gizli adresli olay (imza gönderemeyen sistemler; yöneticinin seçimi)."""
+    return await _receive(request, tenant_id, task_id, token, triggers)
 
 
 @router.get("/{task_id}/runs", response_model=list[TaskRunOut])

@@ -10,6 +10,7 @@ from pathlib import Path
 from apps.portal_api.main import create_app
 
 DYNAMIC = Path(__file__).resolve().parents[2] / "infra" / "traefik" / "dynamic.yml"
+API_FACE = ("/v1/embed/", "/embed/v1/", "/v1/tasks/")   # çerezsiz, kendi kimliğiyle (gömme oturumu, imza)
 MUST_STAY_CLOSED = ["/api/metrics", "/api/docs", "/api/redoc", "/api/openapi.json", "/api/auth/backchannel-logout"]
 
 
@@ -20,7 +21,7 @@ def _allow_rules() -> tuple[set[str], set[str]]:
 
 
 def _embed_rules() -> tuple[set[str], set[str]]:
-    """api.* üzerindeki portal-api yüzü (ADR-020): yalnızca gömme uçları, /api öneki yok."""
+    """api.* üzerindeki portal-api yüzü (ADR-020): gömme uçları ve görev olay tetiği (ADR-073), /api öneki yok."""
     text = DYNAMIC.read_text()
     block = text[text.index("    portal-embed:\n"): text.index("    litellm-public:")]
     return set(re.findall(r"\bPath\(`([^`]+)`\)", block)), set(re.findall(r"\bPathPrefix\(`([^`]+)`\)", block))
@@ -37,7 +38,7 @@ def test_every_public_endpoint_is_routed():
     embed_exact, embed_prefixes = _embed_rules()
     for path in schema_paths:
         concrete = re.sub(r"\{[^}]+\}", "x", path)
-        if path.startswith(("/v1/embed/", "/embed/v1/")):
+        if path.startswith(API_FACE):
             if not _allowed(concrete, embed_exact, embed_prefixes):
                 missing.append(path)
         elif not _allowed("/api" + concrete, exact, prefixes):
@@ -52,9 +53,9 @@ def test_internal_paths_are_not_allowed():
 
 
 def test_embed_face_exposes_only_embed_paths():
-    """api.* yüzünden yalnızca gömme uçları geçer; oturum çerezli uçlar (ör. /assistants) geçmez."""
+    """api.* yüzünden yalnızca gömme ve görev tetiği uçları geçer; oturum çerezli uçlar (ör. /assistants) geçmez."""
     exact, prefixes = _embed_rules()
-    assert all(p.startswith(("/v1/embed/", "/embed/v1/")) for p in exact | prefixes), (exact, prefixes)
+    assert all(p.startswith(API_FACE) for p in exact | prefixes), (exact, prefixes)
     assert all(p.endswith("/") for p in prefixes)
     text = DYNAMIC.read_text()
     block = text[text.index("    portal-embed:\n"): text.index("    litellm-public:")]

@@ -166,6 +166,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     app.include_router(mcp.router)
     app.include_router(webhooks.router)
     app.include_router(tasks.router)               # otonom görevler (OT O1)
+    app.include_router(tasks.public)               # görev olay tetiği (OT O2; API ana makinesi)
     app.include_router(sandbox_domains.router)
     app.include_router(change_requests.router)
     app.include_router(marketplace.router)

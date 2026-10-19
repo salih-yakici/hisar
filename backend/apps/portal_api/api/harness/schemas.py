@@ -64,7 +64,7 @@ class TaskOut(BaseModel):
     last_run_id: UUID | None
     last_run_at: datetime | None
     created_at: datetime
-    level: int = 0
+    level: Literal[0, 1, 2] = 0
     trigger: Literal["none", "signed", "secret_url"] = "none"
 
 
@@ -94,6 +94,21 @@ class TaskApprovalOut(BaseModel):
     arguments: dict
     expires_at: datetime | None
     since: datetime
+
+
+class TaskTriggerIn(BaseModel):
+    mode: Literal["signed", "secret_url", "none"]
+
+
+class TaskTriggerOut(BaseModel):
+    """İmza sırrı ya da gizli adres yalnızca bu yanıtta (OT O2)."""
+    mode: Literal["signed", "secret_url", "none"]
+    url: str | None = None
+    secret: str | None = None
+
+
+class TaskEventOut(BaseModel):
+    event_id: UUID
 
 
 class TaskDecisionIn(BaseModel):

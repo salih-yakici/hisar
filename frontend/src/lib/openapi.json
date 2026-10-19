@@ -8484,6 +8484,20 @@
         "title": "TaskDecisionIn",
         "type": "object"
       },
+      "TaskEventOut": {
+        "properties": {
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id"
+        ],
+        "title": "TaskEventOut",
+        "type": "object"
+      },
       "TaskIn": {
         "properties": {
           "assistant_id": {
@@ -8595,6 +8609,11 @@
           },
           "level": {
             "default": 0,
+            "enum": [
+              0,
+              1,
+              2
+            ],
             "title": "Level",
             "type": "integer"
           },
@@ -8727,6 +8746,65 @@
           "steps"
         ],
         "title": "TaskRunOut",
+        "type": "object"
+      },
+      "TaskTriggerIn": {
+        "properties": {
+          "mode": {
+            "enum": [
+              "signed",
+              "secret_url",
+              "none"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "TaskTriggerIn",
+        "type": "object"
+      },
+      "TaskTriggerOut": {
+        "description": "İmza sırrı ya da gizli adres yalnızca bu yanıtta (OT O2).",
+        "properties": {
+          "mode": {
+            "enum": [
+              "signed",
+              "secret_url",
+              "none"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "secret": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "TaskTriggerOut",
         "type": "object"
       },
       "TasksStoppedOut": {
@@ -16152,6 +16230,57 @@
         "summary": "History"
       }
     },
+    "/tasks/{task_id}/trigger": {
+      "post": {
+        "description": "Olay tetikleyicisi: imzalı (sır bir kez gösterilir), gizli adres (yalnızca yönetici) ya da kapalı.",
+        "operationId": "configure_trigger_tasks__task_id__trigger_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskTriggerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskTriggerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Configure Trigger"
+      }
+    },
     "/tenants/me": {
       "get": {
         "operationId": "me_tenants_me_get",
@@ -17564,6 +17693,117 @@
           }
         },
         "summary": "Create Session"
+      }
+    },
+    "/v1/tasks/{tenant_id}/{task_id}/trigger": {
+      "post": {
+        "description": "İmzalı olay (`X-Hisar-Signature: t=…,v1=…`, giden webhook'la aynı biçim); gövde JSON ≤ 16 KB.",
+        "operationId": "trigger_v1_tasks__tenant_id___task_id__trigger_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskEventOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Trigger"
+      }
+    },
+    "/v1/tasks/{tenant_id}/{task_id}/trigger/{token}": {
+      "post": {
+        "description": "Gizli adresli olay (imza gönderemeyen sistemler; yöneticinin seçimi).",
+        "operationId": "trigger_by_url_v1_tasks__tenant_id___task_id__trigger__token__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskEventOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Trigger By Url"
       }
     }
   }

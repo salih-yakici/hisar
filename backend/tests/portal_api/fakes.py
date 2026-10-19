@@ -277,6 +277,17 @@ class _FakeTasks:
     async def runs_today(self):
         return len(self._runs())
 
+    async def set_trigger(self, task_id, secret_enc, url_hash):
+        from dataclasses import replace
+        trigger = "signed" if secret_enc else "secret_url" if url_hash else "none"
+        self._w.__dict__.setdefault("task_triggers", {})[task_id] = (secret_enc, url_hash)
+        self._all()[task_id] = (self._t, replace(self._mine()[task_id], trigger=trigger))
+
+    async def trigger_credentials(self, task_id):
+        if task_id not in self._mine():
+            return None, None
+        return self._w.__dict__.get("task_triggers", {}).get(task_id, (None, None))
+
     async def count_owned(self, owner_subject):
         return sum(1 for t in self._mine().values() if t.owner_subject == owner_subject)
 
@@ -424,6 +435,7 @@ class _FakeUoW:
                 Limit.EVAL_RUNS_PER_DAY: self._w.eval_runs_per_day, Limit.EVAL_REPEATS_MAX: 5,
                 Limit.TASKS_PER_TENANT: getattr(self._w, "tasks_per_tenant", 20), Limit.TASK_RUNS_PER_DAY: 200,
                 Limit.TASKS_PER_USER: getattr(self._w, "tasks_per_user", 5), Limit.TASK_APPROVAL_TTL_S: 86400,
+                Limit.TASK_TRIGGERS_PER_HOUR: getattr(self._w, "task_triggers_per_hour", 60),
                 Limit.CONVERSATION_MESSAGES_MAX: self._w.conversation_messages_max,
                 Limit.CONVERSATION_RETENTION_DAYS: 90,
                 Limit.CHAT_ATTACHMENT_MAX_BYTES: 1 << 20, Limit.CHAT_ATTACHMENTS_PER_MESSAGE: 3,
