@@ -149,7 +149,9 @@ class RunService:
         run = await self._store.enqueue(t, run_id, key_ref(caller.key), caller.alias, model, input,
                                         self._sealer().seal(caller.key, str(run_id)), files,
                                         limit=await self._limits.get(t, Limit.BACKGROUND_RUNS_PER_TENANT),
-                                        thread_id=thread_id, command=command)
+                                        thread_id=thread_id, command=command,
+                                        channel="task" if caller.is_task else "api",
+                                        task_id=UUID(caller.task_id) if caller.task_id else None)
         if run is None:
             raise AppError("background_run_limit", 429, "Kurumun arka plan koşusu sınırı dolu; biri bitince dene")
         return run

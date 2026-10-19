@@ -25,7 +25,7 @@ TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audi
                  "tenant_skills", "tenant_skill_versions", "generated_files", "api_runs",
                  "assistant_mock_tools", "mcp_tools", "tenant_webhooks", "webhook_deliveries",
                  "tool_rules", "api_connections", "api_operations", "change_requests", "tenant_approval_rules",
-                 "tenant_sandbox_domains", "mcp_oauth_clients", "mcp_user_links"]
+                 "tenant_sandbox_domains", "mcp_oauth_clients", "mcp_user_links", "agent_tasks"]
 
 PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops", "monitor")}
 
@@ -192,6 +192,9 @@ async def _seed_tenant(sessions, slug: str) -> dict:
                              "token_endpoint, registration, client_id) SELECT :t, id, 'https://as.example.com/a', "
                              "'https://as.example.com/t', 'dcr', 'c1' FROM mcp_connections "
                              "WHERE tenant_id = :t AND slug = 'ik-sistemi'"), {"t": ids["tenant"]})
+        await s.execute(text("INSERT INTO agent_tasks (tenant_id, name, assistant_id, instructions, cron, owner_subject) "
+                             "VALUES (:t, 'Sabah özeti', gen_random_uuid(), 'Özetle', '30 8 * * *', 'kc-sub')"),
+                        {"t": ids["tenant"]})
         await s.execute(text("INSERT INTO mcp_user_links (tenant_id, connection_id, subject) SELECT :t, id, 'kc-sub' "
                              "FROM mcp_connections WHERE tenant_id = :t AND slug = 'ik-sistemi'"), {"t": ids["tenant"]})
         await s.execute(text("INSERT INTO change_requests (tenant_id, kind, target, target_label, payload, "

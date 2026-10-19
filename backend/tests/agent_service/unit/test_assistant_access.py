@@ -23,6 +23,8 @@ def _body():
     (replace(BASE, purpose="portal-chat", user="u1", user_groups=(), manager=True), True),     # yönetici
     (replace(BASE, purpose="embed", embed_assistant="muhasebe", embed_restricted=True, user_groups=("finans",)), True),
     (replace(BASE, purpose="embed", embed_assistant="muhasebe"), False),       # grupsuz gömme oturumu
+    (replace(BASE, purpose="task", user="u1", user_groups=("finans",), task_id="t1"), True),   # görev (OT O1)
+    (replace(BASE, purpose="task", user="u1", user_groups=("ik",), task_id="t1"), False),      # sahibinin grubu
     (BASE, False),                                                             # API anahtarı (K1 a)
     (replace(BASE, user_groups=("finans",)), False),                           # anahtar metadata'sı da açmaz
 ])
@@ -61,3 +63,31 @@ def test_manager_flag_only_from_portal_chat_key():
     assert portal.manager is True and api.manager is False
 
 
+
+
+def test_task_key_carries_owner_identity_and_task():
+    """OT O1: görev anahtarı (portal basar) sahibinin kimliği, grupları ve rolüyle; görev kimliği yalnızca bu amaçta."""
+    import asyncio
+    import uuid
+
+    from modules.harness.domain.policy import write_mode
+    from modules.harness.domain.run_context import channel_of
+    from modules.harness.services.caller_service import CallerService
+
+    class Keys:
+        def __init__(self, meta):
+            self.meta = meta
+
+        async def authenticate(self, key):
+            from types import SimpleNamespace
+            return SimpleNamespace(tenant_id=TENANT, alias="a", team_id="t", metadata=self.meta)
+
+    tid = str(uuid.uuid4())
+    task = asyncio.run(CallerService(Keys({"purpose": "task", "user": "kc-1", "manager": True, "task_id": tid,
+                                           "user_groups": ["ik"]})).authenticate("k"))
+    assert (task.is_task, task.user, task.manager, task.task_id, task.user_groups) == (True, "kc-1", True, tid, ("ik",))
+    assert task.narrows_by_groups and channel_of(task, {}) == "task"
+    forged = asyncio.run(CallerService(Keys({"task_id": tid, "user": "kc-1"})).authenticate("k"))
+    assert forged.task_id is None and forged.user is None and channel_of(forged, {}) == "api"
+    # Kademe 0: görev kanalında yazma araçları modele hiç verilmez (asistanda onaylı yazma açık olsa da)
+    assert write_mode("task", True, True, True) == "deny"

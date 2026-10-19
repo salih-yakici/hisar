@@ -145,7 +145,7 @@ def _may_use(caller: CallerKey, allowed_groups: tuple[str, ...]) -> bool:
     çağıranın (son kullanıcının) anahtarıyla çözülür; değerlendirme yöneticinin portal anahtarıyla gelir."""
     if not allowed_groups:
         return True
-    if caller.is_portal_chat:
+    if caller.acts_as_user:                  # portal sohbeti ve kullanıcının görevi (OT O1)
         return can_use(caller.manager, caller.user_groups, allowed_groups)
     if caller.is_embed:
         return caller.embed_restricted and can_use(False, caller.user_groups, allowed_groups)

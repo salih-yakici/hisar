@@ -1,6 +1,6 @@
 # OT — Otonom ajanlar: çekirdek özellik (tetikleyici, kademe, bütçe, durdurma, ölçüm kapısı)
 
-**Durum: genel plan taslak; O1 ayrıntısı (§6) TL onayı bekliyor.** Kaynak: TL (2026-10-18), "tam otonomi Jira özelinde olmamalı,
+**Durum: O1 onaylandı (TL, 2026-10-19: "başla onaylıyorum"; K1 zaman + elle, K2 yalnızca owner/admin), uygulamada.** Kaynak: TL (2026-10-18), "tam otonomi Jira özelinde olmamalı,
 çekirdek özellik olmalı". Sıra: AY → DG → KK → **OT**. Boyut: XL (dört aşama). ANAYASA §16 "Otonom iş akışları"
 satırı (genişleme noktası: iş akışı grafiği, tetikleyiciler, otonomi kademesi) — tarih öne çekilir (TL kararı).
 
@@ -86,10 +86,8 @@ webhook). Yeni bir ajan yolu açılmaz.
 kalkmış görev durur, yazma aracı verilmez, bütçe aşımı, API + DB (RLS). Canlı: dakikalık görev → koşu → geçmiş.
 E2E yalnızca görev oluştur + şimdi çalıştır + geçmiş.
 
-**Kararlar (TL):**
-- K1 — Olay tetikleyicisi (imzalı gelen webhook, `/v1/tasks/{id}/trigger`) O1'de mi, O2'ye mi? Öneri: O2'ye
-  (O1 zaman + elle; olay tetikleyicisi dış uç ve imza yönetimi getirir).
-- K2 — Görevi kim oluşturur? Öneri: O1'de yalnızca owner/admin; üye görevleri O2'de onay kuyruğuyla birlikte.
+**Kararlar (TL, 2026-10-19):** K1 — O1'de zaman + elle; olay tetikleyicisi O2'de. K2 — O1'de görevi yalnızca
+owner/admin oluşturur.
 
 ## 5. Kapsam dışı
 

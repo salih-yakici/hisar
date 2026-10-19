@@ -23,6 +23,8 @@ class CallerKey:
     user: str | None = None
     # metadata.manager (yalnızca portal sohbet anahtarı): owner/admin — gruba kısıtlı asistanı da kullanır (AY)
     manager: bool = False
+    # metadata.task_id (OT O1): otonom görev anahtarı — görev sahibinin kimliği ve gruplarıyla, yazmasız (kademe 0)
+    task_id: str | None = None
 
     @property
     def is_portal_chat(self) -> bool:
@@ -33,9 +35,19 @@ class CallerKey:
         return self.purpose == "embed"
 
     @property
+    def is_task(self) -> bool:
+        """Otonom görev (OT O1): portalın, görev sahibi adına bastığı kısa ömürlü anahtar."""
+        return self.purpose == "task"
+
+    @property
+    def acts_as_user(self) -> bool:
+        """Anahtar bir portal kullanıcısını temsil eder (sohbet ya da onun görevi): grupları ve rolü geçerli."""
+        return self.is_portal_chat or self.is_task
+
+    @property
     def narrows_by_groups(self) -> bool:
-        """Bağlı koleksiyonlar çağıranın gruplarıyla kesişir: portal kullanıcısı ve grup verilmiş gömme."""
-        return self.is_portal_chat or (self.is_embed and self.embed_restricted)
+        """Bağlı koleksiyonlar çağıranın gruplarıyla kesişir: portal kullanıcısı (ve görevi), grup verilmiş gömme."""
+        return self.acts_as_user or (self.is_embed and self.embed_restricted)
 
     def __repr__(self) -> str:  # anahtar loglara/izlere sızmasın
         return f"CallerKey(tenant_id={self.tenant_id}, team_id={self.team_id}, alias={self.alias!r})"

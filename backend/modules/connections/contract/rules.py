@@ -15,7 +15,7 @@ from modules.evaluation.contract import pattern_matches, pattern_text  # argüma
 OPS = ("eq", "neq", "contains", "not_contains", "starts_with", "in", "not_in", "lte", "gte", "exists", "missing",
        "matches")
 EFFECTS = ("allow", "approve", "deny")
-CHANNELS = ("portal", "api", "embed", "preview", "eval")
+CHANNELS = ("portal", "api", "embed", "preview", "eval", "task")
 ALL_TOOLS = "*"
 CONDITIONS_MAX = 10
 NAME_MAX, MESSAGE_MAX, FIELD_MAX, VALUE_MAX, LIST_MAX = 80, 300, 120, 200, 50

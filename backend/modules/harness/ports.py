@@ -187,9 +187,10 @@ class RunStore(Protocol):
 
     async def enqueue(self, tenant_id: UUID, run_id: UUID, key_ref: str, key_alias: str | None, model: str,
                       input: dict, key_sealed: str, files: dict[str, str], *, limit: int,
-                      thread_id: UUID | None = None, command: dict | None = None) -> Run | None:
+                      thread_id: UUID | None = None, command: dict | None = None, channel: str = "api",
+                      task_id: UUID | None = None) -> Run | None:
         """Arka plan koşusu (pending) ve DBOS işi aynı transaction'da (`run_job`, bölüm = thread). Kiracının
-        kuyruktaki + süren arka plan koşusu `limit`'e ulaştıysa None."""
+        kuyruktaki + süren arka plan koşusu `limit`'e ulaştıysa None. `task_id`: otonom görevin koşusu (OT O1)."""
         ...
 
     async def start_thread_run(self, tenant_id: UUID, run_id: UUID, thread_id: UUID, key_ref: str,

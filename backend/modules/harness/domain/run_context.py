@@ -138,5 +138,6 @@ def channel_of(caller: CallerKey, body: dict) -> str:
         # yazma kuru çalışır, sağlık ölçülerine girmez
         channel = "preview"
     else:
-        channel = "portal" if caller.is_portal_chat else "embed" if caller.is_embed else "api"
+        channel = "portal" if caller.is_portal_chat else "embed" if caller.is_embed else \
+            "task" if caller.is_task else "api"
     return channel if channel in CHANNELS else "api"

@@ -53,7 +53,8 @@ class Store:
         return run
 
     async def enqueue(self, tenant_id, run_id, key_ref, key_alias, model, input, key_sealed, files, *, limit,
-                      thread_id=None, command=None):
+                      thread_id=None, command=None, channel="api", task_id=None):
+        self.enqueued = getattr(self, "enqueued", []) + [(run_id, channel, task_id)]
         if sum(1 for r in self.rows.values() if r.durable and r.status in ACTIVE) >= limit:
             return None
         now = datetime.now(UTC)
@@ -256,6 +257,20 @@ async def test_background_run_is_queued_with_sealed_key_and_one_worker_executes(
     assert rid not in store.exec and not store.rows[rid].durable                          # anahtar ve dosya silindi
     assert await svc.execute_queued(API.tenant_id, rid) == "skipped"                      # ikinci kez yürümez
     assert notified == ["completed"]
+
+
+async def test_task_run_is_queued_in_task_channel_with_task_id():
+    """OT O1: görev anahtarıyla arka plan koşusu `task` kanalında, görev kimliğiyle (görev geçmişi)."""
+    store = Store()
+
+    async def handle(caller, body, **kw):
+        return await runner(ScriptedModel(answer("Özet."))).handle(caller, body, **kw)
+    tid = uuid.uuid4()
+    task = replace(PORTAL, purpose="task", task_id=str(tid))
+    accepted = await service(handle, store).start(task, {"model": "assistant:jira-asistani", "input": "Özetle",
+                                                         "background": True})
+    rid = uuid.UUID(accepted.run["id"])
+    assert store.enqueued == [(rid, "task", tid)]
 
 
 async def test_queued_run_with_moved_or_revoked_key_fails_and_cancelled_is_skipped():

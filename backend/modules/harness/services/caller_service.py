@@ -1,6 +1,7 @@
 """Anahtar → doğrulanmış çağıran (docs/03). Doğrulama platformun `ApiKeys` sözleşmesi (LiteLLM'de geçerli + takımı
 iddia ettiği kiracının takımı, Z9 + kiracı etkin); burada yalnızca meta verinin harness için yorumu."""
 import re
+import uuid
 
 from hisar_core.errors import AppError
 from modules.harness.domain.caller import CallerKey
@@ -24,8 +25,9 @@ class CallerService:
         return CallerKey(key=key, tenant_id=identity.tenant_id, alias=identity.alias, team_id=identity.team_id,
                          user_groups=_groups(meta.get("user_groups")), purpose=purpose,
                          embed_assistant=assistant, embed_restricted=embed.get("restricted") is True,
-                         user=_user(meta.get("user")) if purpose == "portal-chat" else None,
-                         manager=purpose == "portal-chat" and meta.get("manager") is True)
+                         user=_user(meta.get("user")) if purpose in ("portal-chat", "task") else None,
+                         manager=purpose in ("portal-chat", "task") and meta.get("manager") is True,
+                         task_id=_task(meta.get("task_id")) if purpose == "task" else None)
 
 
 def _groups(raw: object) -> tuple[str, ...]:
@@ -40,4 +42,11 @@ def _user(raw: object) -> str | None:
 
 
 def _purpose(raw: object) -> str | None:
-    return raw if raw in ("portal-chat", "embed") else None
+    return raw if raw in ("portal-chat", "embed", "task") else None
+
+
+def _task(raw: object) -> str | None:
+    try:
+        return str(uuid.UUID(str(raw))) if raw else None
+    except ValueError:
+        return None

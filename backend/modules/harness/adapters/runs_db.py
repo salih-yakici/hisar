@@ -95,21 +95,22 @@ class DbRunStore:
 
     async def enqueue(self, tenant_id: UUID, run_id: UUID, key_ref: str, key_alias: str | None, model: str,
                       input: dict, key_sealed: str, files: dict[str, str], *, limit: int,
-                      thread_id: UUID | None = None, command: dict | None = None) -> Run | None:
+                      thread_id: UUID | None = None, command: dict | None = None, channel: str = "api",
+                      task_id: UUID | None = None) -> Run | None:
         async with tenant_session(self._sessions, tenant_id) as s:
             # Kiracı başına sınır (background_runs_per_tenant): eşzamanlı iki istek sınırı bir aşabilir; kabul
             row = (await s.execute(text(f"""
                 INSERT INTO runs (tenant_id, id, thread_id, key_ref, key_alias, model, status, input, channel,
-                                  assistant_slug, key_sealed, input_files, command)
-                SELECT :t, :id, :th, :k, :a, :m, 'pending', CAST(:i AS jsonb), 'api', :slug, :ks, CAST(:f AS jsonb),
-                       CAST(:c AS jsonb)
+                                  assistant_slug, key_sealed, input_files, command, task_id)
+                SELECT :t, :id, :th, :k, :a, :m, 'pending', CAST(:i AS jsonb), :ch, :slug, :ks, CAST(:f AS jsonb),
+                       CAST(:c AS jsonb), :task
                  WHERE (SELECT count(*) FROM runs WHERE tenant_id = :t AND key_sealed IS NOT NULL
                           AND status IN ('pending', 'running')) < :lim
                 RETURNING {_COLS}"""),
                 {"t": tenant_id, "id": run_id, "th": thread_id, "k": key_ref, "a": key_alias, "m": model,
                  "slug": _slug(model), "i": json.dumps(input, ensure_ascii=False), "ks": key_sealed,
                  "f": json.dumps(files) if files else None, "c": json.dumps(command) if command else None,
-                 "lim": limit})).first()
+                 "lim": limit, "ch": channel, "task": task_id})).first()
             if row is None:
                 return None
             await DbosJobs(s, self._client()).enqueue(run_job(tenant_id, run_id, thread_id=thread_id))
