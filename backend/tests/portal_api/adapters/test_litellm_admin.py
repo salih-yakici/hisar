@@ -1,5 +1,6 @@
 """LiteLLMAdmin: sayfalama ve askıya alma — sahte LiteLLM'e karşı (security Y2, Z8)."""
 import json
+import uuid
 
 import httpx
 import pytest
@@ -49,6 +50,24 @@ async def test_suspend_blocks_every_key_beyond_first_page():
     assert n == 230 and len(fake.blocked) == 230 and fake.team_blocked
 
 
+@pytest.mark.parametrize("user", ["kc-sub-1", None])
+async def test_chat_key_carries_user_id_for_per_user_mcp_tokens(user):
+    """ADR-072 / KK1: sohbet anahtarı kullanıcının kalıcı kimliğini `user_id` olarak taşır (kiracı takımında kalır);
+    kimliksiz anahtar `user_id` almaz."""
+    sent: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"key": "sk-x", "token": "h1"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        await LiteLLMAdmin(http, base_url="http://llm", master_key="m").create_chat_key(
+            "team-a", uuid.uuid4(), "acme", ("ik",), 600, user=user)
+    body = sent[0]
+    assert body["team_id"] == "team-a"
+    assert body.get("user_id") == user and body["metadata"].get("user") == user
+
+
 async def test_team_gets_only_customer_models_and_sync_updates_teams_and_ingest_key():
     from hisar_core.config import INFRA_DIR
     from modules.inference.adapters.toml_catalog import load
@@ -73,6 +92,6 @@ async def test_team_gets_only_customer_models_and_sync_updates_teams_and_ingest_
         assert writes == [("/team/update", {"team_id": "t1", "models": cat.customer_names()}),
                           ("/key/update", {"key": "h-ingest", "models": [cat.name("embedding")]})]
         writes.clear()
-        await admin.ensure_team(__import__("uuid").uuid4(), "acme")
+        await admin.ensure_team(uuid.uuid4(), "acme")
     assert writes[0][0] == "/team/new" and writes[0][1]["models"] == cat.customer_names()
     assert cat.name("guard") not in writes[0][1]["models"]

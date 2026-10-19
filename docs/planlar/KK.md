@@ -1,6 +1,6 @@
 # KK — Bağlı sistemlerde kullanıcı başına kimlik
 
-**Durum: ADR-072 karar (TL, 2026-10-19); uygulama planı (§6) onaylandı (TL, 2026-10-19: "Onaylıyorum"), KK0 bitti (20/20), KK1'de.** K2 (TL, 2026-10-19): kurum / kullanıcı / karma. Kaynak: TL (2026-10-18). Sıra: AY → DG → **KK** → OT.
+**Durum: ADR-072 karar (TL, 2026-10-19); uygulama planı (§6) onaylandı (TL, 2026-10-19: "Onaylıyorum"), KK0 (20/20) ve KK1 bitti, KK2'de.** K2 (TL, 2026-10-19): kurum / kullanıcı / karma. Kaynak: TL (2026-10-18). Sıra: AY → DG → **KK** → OT.
 Boyut: L.
 
 ## 1. Bugün
@@ -124,6 +124,10 @@ istekli akışı (başlat / geri dönüş) ve ürün ekranları.
   kaydı ve takım üyeliği gerekmez). Kullanıcı kurumdan çıkınca saklanan bütün belirteçleri silinir (olay tüketicisi,
   yönetici silme ucu).
 - Davranış değişmez: kurum kipindeki bağlantılar bugünkü gibi; testler + mevcut e2e.
+- *Kanıt (2026-10-19):* `create_chat_key` `user_id` taşır (sohbet, arama, değerlendirme hepsi bu yoldan); canlı:
+  `user_id`'li takım anahtarıyla model çağrısı 200, harcama kaydı takımda (`user` alanı kimlik), LiteLLM kullanıcı
+  kaydı açılmadı; arka uç 1931 test, e2e `sohbet.spec.ts` (masaüstü) geçti. Çıkan kullanıcının belirteç silimi KK2'de:
+  `user.removed` bugün yalnızca denetim kaydı, outbox olayı yok — KK2'de olay + connections tüketicisi.
 
 **KK2 — kimlik kipi ve OAuth akışı (connections + portal):**
 - Göç: `mcp_connections.identity_mode` (`tenant` | `user` | `mixed`) + bağlantının OAuth istemci bilgisi (yetki sunucusu

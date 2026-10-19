@@ -188,17 +188,18 @@ class LiteLLMAdmin:
                               ttl_s: int, user: str | None = None, manager: bool = False) -> tuple[str, str]:
         """Portal "Asistana sor" anahtarı: kiracı takımında (harcama kiracıya, ADR-009), kısa ömürlü,
         kullanıcının grupları ve kimliği metadata'da (agent-service yalnızca bunu güvenilir kaynak sayar;
-        kimlik onaylı yazmada işlemi öneren kişiyi bağlar, ADR-040)."""
+        kimlik onaylı yazmada işlemi öneren kişiyi bağlar, ADR-040). `user_id` aynı kimlik: geçit kullanıcı başına
+        MCP belirtecini buna bağlar (ADR-072; takım üyeliği ve LiteLLM kullanıcı kaydı gerekmez, KK0)."""
         meta = {"tenant_id": str(tenant_id), "purpose": PORTAL_CHAT_PURPOSE, "user_groups": list(groups)}
         if user:
             meta["user"] = user
         if manager:                     # AY: gruba kısıtlı asistan yöneticiye açık
             meta["manager"] = True
-        r = await self._request("POST", "/key/generate", json={
-            "team_id": team_id, "duration": f"{ttl_s}s",
-            "key_alias": f"{slug}/portal-sohbet-{secrets.token_hex(4)}",
-            "metadata": meta,
-        })
+        body = {"team_id": team_id, "duration": f"{ttl_s}s",
+                "key_alias": f"{slug}/portal-sohbet-{secrets.token_hex(4)}", "metadata": meta}
+        if user:
+            body["user_id"] = user
+        r = await self._request("POST", "/key/generate", json=body)
         await self._ok(r)
         body = r.json()
         return body.get("token") or body.get("token_id") or "", body["key"]
