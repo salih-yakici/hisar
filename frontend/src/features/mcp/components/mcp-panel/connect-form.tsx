@@ -39,6 +39,7 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
         auth,
         secret: auth === "none" ? null : auth === "basic" ? `${user.trim()}:${secret.trim()}` : secret.trim(),
         context: context.trim() || null,
+        identity_mode: "tenant",
       })
     } catch {
       return

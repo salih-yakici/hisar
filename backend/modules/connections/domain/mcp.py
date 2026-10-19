@@ -68,8 +68,16 @@ def team_permissions(connections: list[McpConnection]) -> dict[str, list[str]]:
     LiteLLM'de "hepsi" anlamına gelebilir; bu yüzden aracı açık olmayan sunucu hiç verilmez. Yazma araçları da
     izinde (ajan çalıştırabilsin); onaysız çalışmamaları agent-service'in kapısında (ADR-040) — LiteLLM'in /mcp
     ucu dışarı açık değil, düz model geçişi MCP araç türünü reddeder."""
-    return {c.server_id: [*c.enabled_tools, *c.write_tools] for c in connections
-            if c.status == "approved" and c.server_id and (c.enabled_tools or c.write_tools)}
+    out: dict[str, list[str]] = {}
+    for c in connections:
+        if c.status != "approved" or not c.server_id:
+            continue
+        if c.identity_mode == "mixed" and c.user_server_id:      # ADR-072: okuma kurum, yazma kullanıcı kimliği
+            grants = [(c.server_id, list(c.enabled_tools)), (c.user_server_id, list(c.write_tools))]
+        else:
+            grants = [(c.server_id, [*c.enabled_tools, *c.write_tools])]
+        out.update((server, tools) for server, tools in grants if tools)
+    return out
 
 
 def auto_approvable(card: CatalogServer | None) -> bool:

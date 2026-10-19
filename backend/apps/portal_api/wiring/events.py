@@ -3,11 +3,13 @@ içi işçisinde. İş tanımları (H17): servis `uow.jobs.enqueue(...)` ile ver
 from __future__ import annotations
 
 from hisar_core.jobs import Subscription
+from modules.connections.contract import ON_USER_REMOVED as CONNECTIONS_ON_USER_REMOVED
 from modules.conversations.contract import ON_ASSISTANT_DELETED as CONVERSATIONS_ON_ASSISTANT_DELETED
 from modules.conversations.contract import ON_COLLECTION_DELETED as CONVERSATIONS_ON_COLLECTION_DELETED
 from modules.evaluation.contract import ON_ASSISTANT_DELETED as EVALUATION_ON_ASSISTANT_DELETED
 from modules.knowledge.contract import CollectionDeleted
 from modules.marketplace.contract import InstallationRemoved
+from modules.platform.contract import UserRemoved
 from modules.studio.contract import ON_COLLECTION_DELETED as STUDIO_ON_COLLECTION_DELETED
 from modules.studio.contract import AssistantDeleted
 
@@ -18,6 +20,7 @@ EVENT_SUBSCRIPTIONS = (
     Subscription(CollectionDeleted.NAME, PORTAL_APP, EVENTS_QUEUE, CONVERSATIONS_ON_COLLECTION_DELETED),
     Subscription(AssistantDeleted.NAME, PORTAL_APP, EVENTS_QUEUE, CONVERSATIONS_ON_ASSISTANT_DELETED),
     Subscription(AssistantDeleted.NAME, PORTAL_APP, EVENTS_QUEUE, EVALUATION_ON_ASSISTANT_DELETED),
+    Subscription(UserRemoved.NAME, PORTAL_APP, EVENTS_QUEUE, CONNECTIONS_ON_USER_REMOVED),     # ADR-072
     # Kurulum kaldırma (MP adım 4b): tüketici harness, runs-worker'da (modules.harness.ports ile aynı adlar)
     Subscription(InstallationRemoved.NAME, "hisar-runs", "harness-events", "harness.on_installation_removed"),
 )

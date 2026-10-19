@@ -17,9 +17,11 @@ from hisar_core.ratelimit import RedisRateLimiter
 from hisar_core.secretbox import SecretBox
 from modules.connections.adapters.bridge_client import HttpApiBridge
 from modules.connections.adapters.litellm_mcp import LiteLLMMcp
+from modules.connections.adapters.oauth_http import HttpOAuthServer
 from modules.connections.adapters.pg_tables import PgConnectionsTables
 from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
-from modules.connections.ports import ApiBridge, McpGateway
+from modules.connections.adapters.redis_oauth_flows import RedisOAuthFlows
+from modules.connections.ports import ApiBridge, McpGateway, OAuthFlows, OAuthServer
 from modules.conversations.adapters.agent_client import AgentServiceClient, ModelChatClient
 from modules.conversations.adapters.pg_tables import PgConversationsTables
 from modules.conversations.contract import AssistantGateway, ModelGateway
@@ -269,6 +271,24 @@ def get_api_secret_box() -> SecretBox:
     if not key:
         raise AppError("api_bridge_unavailable", 503, "REST API bağlantısı bu kurulumda kapalı (API_SECRETS_KEY)")
     return SecretBox(key)
+
+
+def get_mcp_oauth_server(request: Request) -> OAuthServer | None:
+    """Kullanıcı başına OAuth (ADR-072): çıkış vekili yoksa kapalı (None). Geliştirme ana makineleri doğrudan."""
+    egress = getattr(request.app.state, "egress_http", None)
+    if egress is None:
+        return None
+    return HttpOAuthServer(egress, request.app.state.http, get_portal_settings().mcp_dev_host_set)
+
+
+def get_mcp_oauth_flows(request: Request) -> OAuthFlows:
+    return RedisOAuthFlows(request.app.state.redis)
+
+
+def get_oauth_secret_box() -> SecretBox | None:
+    """OAuth istemci sırrı aynı anahtarla (API_SECRETS_KEY) şifrelenir; yoksa kullanıcı / karma kip kapalı."""
+    key = get_portal_settings().api_secrets_key
+    return SecretBox(key) if key else None
 
 
 def get_guardrail_gateway(request: Request) -> GuardrailGateway:

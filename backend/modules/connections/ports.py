@@ -12,7 +12,7 @@ from hisar_core.jobs import Jobs
 from hisar_core.limits import Limit
 from modules.connections.contract import McpConnection, McpTool
 from modules.connections.domain.api_tools import Operation, Request
-from modules.connections.domain.oauth import AuthServer, OAuthClient, Tokens
+from modules.connections.domain.oauth import AuthServer, FlowState, OAuthClient, Tokens
 from modules.platform.contract import Approvals, AuditLog, TenantAccount
 from modules.studio.contract import AssistantSlugs
 
@@ -151,6 +151,16 @@ class OAuthServer(Protocol):
 
     async def exchange(self, client: OAuthClient, secret: str | None, code: str, verifier: str,
                        redirect_uri: str, resource: str | None) -> Tokens: ...
+
+
+class OAuthFlows(Protocol):
+    """Başlat → geri dönüş arası akış durumu (Redis, kısa ömürlü, tek kullanımlık)."""
+
+    async def put(self, state: str, flow: FlowState, ttl_s: int) -> None: ...
+
+    async def pop(self, state: str) -> FlowState | None:
+        """Okur ve siler: aynı `state` ikinci kez kullanılamaz."""
+        ...
 
 
 class HostResolver(Protocol):

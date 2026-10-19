@@ -23,12 +23,16 @@ def bind(service: McpService) -> None:
     _service = service
 
 
+def bound() -> McpService:
+    if _service is None:
+        raise RuntimeError("connections iş akışı bağlanmadı (apps.portal_api.main)")
+    return _service
+
+
 @DBOS.step(retries_allowed=True, max_attempts=6, interval_seconds=10, backoff_rate=2,
            should_retry=lambda exc: isinstance(exc, AppError))
 async def _sync(tenant_id: str) -> bool:
-    if _service is None:
-        raise RuntimeError("takım izni iş akışı bağlanmadı (apps.portal_api.main)")
-    return await _service.sync_team(UUID(tenant_id))
+    return await bound().sync_team(UUID(tenant_id))
 
 
 @DBOS.workflow(name=TEAM_SYNC_WORKFLOW)

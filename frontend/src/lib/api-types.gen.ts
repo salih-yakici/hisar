@@ -1657,6 +1657,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mcp/connections/{connection_id}/oauth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Oauth Unlink */
+        delete: operations["oauth_unlink_mcp_connections__connection_id__oauth_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mcp/connections/{connection_id}/tools": {
         parameters: {
             query?: never;
@@ -1669,6 +1686,26 @@ export interface paths {
         /** Set Tools */
         put: operations["set_tools_mcp_connections__connection_id__tools_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcp/oauth/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Oauth Start
+         * @description Kullanıcı kendi hesabını bağlar: tarayıcı dönen adrese gider (her rol, kendi adına).
+         */
+        post: operations["oauth_start_mcp_oauth_start_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4482,8 +4519,15 @@ export interface components {
             catalog_slug?: string | null;
             /** Context */
             context?: string | null;
+            /**
+             * Identity Mode
+             * @default tenant
+             * @enum {string}
+             */
+            identity_mode: "tenant" | "user" | "mixed";
             /** Name */
             name: string;
+            oauth_client?: components["schemas"]["McpOAuthClientIn"] | null;
             /** Secret */
             secret?: string | null;
             /** Url */
@@ -4512,6 +4556,12 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Identity Mode
+             * @default tenant
+             * @enum {string}
+             */
+            identity_mode: "tenant" | "user" | "mixed";
             /**
              * Kind
              * @default mcp
@@ -4547,6 +4597,36 @@ export interface components {
             auth?: ("none" | "bearer" | "api_key" | "basic") | null;
             /** Secret */
             secret?: string | null;
+        };
+        /**
+         * McpOAuthClientIn
+         * @description Yöneticinin girdiği OAuth istemcisi; adresler boşsa keşiften.
+         */
+        McpOAuthClientIn: {
+            /** Authorization Endpoint */
+            authorization_endpoint?: string | null;
+            /** Client Id */
+            client_id: string;
+            /** Client Secret */
+            client_secret?: string | null;
+            /** Scopes */
+            scopes?: string[];
+            /** Token Endpoint */
+            token_endpoint?: string | null;
+        };
+        /** McpOAuthStartIn */
+        McpOAuthStartIn: {
+            /** Connection Id */
+            connection_id?: string | null;
+            /** Connection Slug */
+            connection_slug?: string | null;
+            /** Return To */
+            return_to?: string | null;
+        };
+        /** McpOAuthStartOut */
+        McpOAuthStartOut: {
+            /** Authorize Url */
+            authorize_url: string;
         };
         /** McpToolOut */
         McpToolOut: {
@@ -9229,6 +9309,35 @@ export interface operations {
             };
         };
     };
+    oauth_unlink_mcp_connections__connection_id__oauth_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     tools_mcp_connections__connection_id__tools_get: {
         parameters: {
             query?: never;
@@ -9282,6 +9391,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["McpConnectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    oauth_start_mcp_oauth_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpOAuthStartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpOAuthStartOut"];
                 };
             };
             /** @description Validation Error */

@@ -73,6 +73,7 @@ from modules.platform.contract.records import (  # noqa: F401
     TenantAccount,
     TenantStatus,
     User,
+    UserRemoved,
 )
 from modules.platform.contract.usage import (  # noqa: F401
     EMBED_LABEL,

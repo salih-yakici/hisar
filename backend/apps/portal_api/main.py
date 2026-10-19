@@ -35,6 +35,7 @@ from hisar_core.limits import Limit, load_defaults
 from hisar_core.log import configure_logging
 from modules.connections.adapters.mcp_catalog import load_mcp_catalog
 from modules.connections.contract import TEAM_SYNC_QUEUE
+from modules.connections.workflows import events as _connection_events  # noqa: F401 — tüketici kaydı
 from modules.connections.workflows import team as team_workflow
 from modules.conversations.workflows import events as _conversation_events  # noqa: F401 — tüketici kaydı
 from modules.evaluation.contract import EVAL_QUEUE
@@ -86,6 +87,9 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
                                       transport=http_transport) as agent_http:
                 app.state.http = client
                 app.state.agent_http = agent_http      # asistan koşusu: Agent Protocol istemcisi (HS 4c)
+                # Kullanıcı başına OAuth (ADR-072): dış istekler yalnızca çıkış vekilinden; ortama güvenilmez
+                app.state.egress_http = httpx.AsyncClient(proxy=settings.egress_proxy, trust_env=False, timeout=15.0) \
+                    if settings.egress_proxy else None
                 app.state.oidc = None          # ilk istekte kurulur (dependencies.get_identity_provider)
                 with metrics.serve(settings.metrics_port):
                     if settings.eval_worker_enabled:
@@ -114,6 +118,8 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
                     else:
                         yield
         finally:
+            if getattr(app.state, "egress_http", None) is not None:
+                await app.state.egress_http.aclose()
             for bucket in (app.state.documents_bucket, app.state.sandbox_bucket):
                 if bucket is not None:
                     await bucket.aclose()

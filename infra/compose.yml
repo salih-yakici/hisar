@@ -99,6 +99,7 @@ services:
         --user health on nopass -@all +ping
         --user admin on ">$${REDIS_ADMIN_PASSWORD}" "~*" "&*" +@all
         --user portal on ">$${REDIS_PORTAL_PASSWORD}" "~sess:*" "~login:*" "~rl:*" "~chatkey:*" "~embedsess:*"
+        "~oauth:*"
         -@all +get +set +getdel +incr +incrby +expire +del +sadd +smembers +multi +exec +discard
         +ping +hello +auth "+client|setinfo"
         --user agent on ">$${REDIS_AGENT_PASSWORD}" "~gate:*"
@@ -500,6 +501,8 @@ services:
       CATALOG_DIR: /etc/hisar/catalog                   # asistan şablonları (1.6)
       PUBLIC_API_URL: ${API_ORIGIN:-http://${API_HOST:-api.localhost}:${PROXY_PORT:-8088}}   # gömme: iframe ve widget adresi (ADR-020)
       MCP_DEV_HOSTS: ${MCP_DEV_HOSTS:-}                  # yalnızca geliştirme: demo MCP sunucusu (ADR-021)
+      # Kullanıcı başına OAuth (ADR-072): yetki sunucusu çağrıları yalnızca bu vekilden (iç / özel adres yok)
+      EGRESS_PROXY: http://mcp-egress:3128
       SSO_DEV_HOSTS: ${SSO_DEV_HOSTS:-}                  # yalnızca geliştirme: deneme kimlik sağlayıcısı (ADR-034)
       SSO_DEV_DOMAINS: ${SSO_DEV_DOMAINS:-}              # yalnızca geliştirme: DNS kanıtı aranmayan deneme alanı
       CHAT_STREAMING: ${CHAT_STREAMING:-true}            # cevaplar yazıldıkça aksın (asistan başına ayrıca)
@@ -510,7 +513,7 @@ services:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog:/etc/hisar/catalog:ro
-    networks: [default, edge, metrics]
+    networks: [default, edge, metrics, egress]
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}

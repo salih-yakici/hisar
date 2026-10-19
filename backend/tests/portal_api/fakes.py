@@ -335,14 +335,26 @@ class _FakeMcp:
         return self._mine().get(connection_id)
 
     async def create(self, slug, name, catalog_slug, url, hosting, server_name, server_id, created_by, context=None,
-                     kind="mcp"):
+                     kind="mcp", identity_mode="tenant", user_server=None):
         from modules.connections.contract import McpConnection
         if any(c.slug == slug for c in self._mine().values()):
             raise AppError("mcp_connection_exists", 409, "x")
         c = McpConnection(uuid4(), slug, name, catalog_slug, url, hosting, "pending", None, server_id, server_name,
-                          (), _now(), None, (), context, kind)
+                          (), _now(), None, (), context, kind, identity_mode,
+                          user_server[1] if user_server else None, user_server[0] if user_server else None)
         self._w.mcp[c.id] = (self._t, c)
         return c.id
+
+    async def set_catalog_subject(self, connection_id, subject):
+        from dataclasses import replace
+        t, c = self._w.mcp[connection_id]
+        self._w.mcp[connection_id] = (t, replace(c, catalog_subject=subject))
+
+    async def save_oauth_client(self, connection_id, client):
+        self._w.__dict__.setdefault("mcp_oauth", {})[connection_id] = client
+
+    async def oauth_client(self, connection_id):
+        return self._w.__dict__.get("mcp_oauth", {}).get(connection_id) if connection_id in self._mine() else None
 
     async def set_status(self, connection_id, status, note):
         from dataclasses import replace
@@ -419,6 +431,24 @@ class FakeMcpGateway:
 
     async def set_team_permissions(self, team_id, permissions):
         self.team_permissions[team_id] = dict(permissions)
+
+    # ADR-072: kullanıcı başına OAuth sunucusu ve belirteçler (server_id, kimlik) → belirteç
+    async def create_oauth_server(self, server_name, url, client, secret, description):
+        sid = f"srv-{len(self.servers) + 1}"
+        self.servers[sid] = {"name": server_name, "url": url, "auth": "oauth2", "client": client, "secret": secret}
+        return sid
+
+    async def store_user_token(self, server_id, subject, tokens):
+        self.__dict__.setdefault("user_tokens", {})[(server_id, subject)] = tokens
+
+    async def delete_user_token(self, server_id, subject):
+        self.__dict__.setdefault("user_tokens", {}).pop((server_id, subject), None)
+        self.__dict__.setdefault("revoked", []).append((server_id, subject))
+
+    async def list_tools_as(self, server_name, server_id, subject):
+        if (server_id, subject) not in self.__dict__.get("user_tokens", {}):
+            raise AppError("mcp_user_auth_required", 409, "x")
+        return await self.list_tools(server_name)
 
 
 class FakeResolver:

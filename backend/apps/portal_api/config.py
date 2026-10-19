@@ -79,6 +79,13 @@ class PortalSettings(CoreSettings):
     api_bridge_url: str = "http://api-bridge:8500"
     api_bridge_secret: str | None = None
     api_secrets_key: str | None = None
+    # Kullanıcı başına OAuth (ADR-072): yetki sunucusu çağrıları (keşif, DCR, kod değişimi) bu vekilden (mcp-egress);
+    # yoksa kullanıcı / karma kip kapalı
+    egress_proxy: str | None = None
+
+    @property
+    def mcp_oauth_redirect_uri(self) -> str:
+        return f"{self.portal_url.rstrip('/')}/api/mcp/oauth/callback"
 
     @property
     def mcp_dev_host_set(self) -> frozenset[str]:

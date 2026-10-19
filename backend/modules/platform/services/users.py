@@ -5,7 +5,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
-from modules.platform.contract import User, normalize_groups
+from modules.platform.contract import User, UserRemoved, normalize_groups
 from modules.platform.domain.users import ensure_not_last_owner, require_can_assign
 from modules.platform.ports import IdentityUsers, PlatformScope, RateLimiter
 
@@ -53,6 +53,8 @@ class UsersService:
             require_can_assign(actor, user.role, user.role)
             ensure_not_last_owner(await uow.users.lock_owners(), user.role, None)
             await uow.users.delete(user_id)
+            # Bağlı sistemlerde kullanıcı adına saklanan belirteçler (connections, ADR-072) olayla, aynı işlemde
+            await uow.events.publish(UserRemoved(actor.tenant_id, user.subject))
             await uow.audit.append("user.removed", resource=str(user_id), actor_type="user",
                                    detail={"by": actor.subject})
 

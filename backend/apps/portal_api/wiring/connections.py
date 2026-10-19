@@ -10,15 +10,20 @@ from apps.portal_api.dependencies import (
     get_api_secret_box,
     get_host_resolver,
     get_mcp_gateway,
+    get_mcp_oauth_flows,
+    get_mcp_oauth_server,
+    get_oauth_secret_box,
     get_scope,
     tenant_scope,
 )
 from apps.portal_api.wiring.transaction import PgTenantScope
+from hisar_core.errors import AppError
 from hisar_core.secretbox import SecretBox
 from modules.connections.adapters.litellm_mcp import LiteLLMMcp
-from modules.connections.ports import ApiBridge, McpGateway
+from modules.connections.ports import ApiBridge, McpGateway, OAuthFlows, OAuthServer
 from modules.connections.services.api_connections_service import ApiConnectionsService
 from modules.connections.services.mcp_service import McpService
+from modules.connections.services.oauth_flow import McpOAuthFlow
 from modules.connections.services.tool_rules_service import ToolRulesService
 from modules.platform.adapters.dns_resolver import SystemResolver
 from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
@@ -73,6 +78,21 @@ def get_api_connections_service(request: Request, scope: PgTenantScope = Depends
 
 def get_mcp_service(request: Request, scope: PgTenantScope = Depends(get_scope),
                     gateway: McpGateway = Depends(get_mcp_gateway),
-                    resolver: HostResolver = Depends(get_host_resolver)) -> McpService:
-    return McpService(scope, gateway, resolver, request.app.state.mcp_catalog,
-                      get_portal_settings().mcp_dev_host_set)
+                    resolver: HostResolver = Depends(get_host_resolver),
+                    oauth: OAuthServer | None = Depends(get_mcp_oauth_server),
+                    box: SecretBox | None = Depends(get_oauth_secret_box)) -> McpService:
+    s = get_portal_settings()
+    return McpService(scope, gateway, resolver, request.app.state.mcp_catalog, s.mcp_dev_host_set,
+                      oauth, box, s.mcp_oauth_redirect_uri)
+
+
+def get_mcp_oauth(service: McpService = Depends(get_mcp_service), scope: PgTenantScope = Depends(get_scope),
+                  gateway: McpGateway = Depends(get_mcp_gateway),
+                  oauth: OAuthServer | None = Depends(get_mcp_oauth_server),
+                  flows: OAuthFlows = Depends(get_mcp_oauth_flows),
+                  box: SecretBox | None = Depends(get_oauth_secret_box)) -> McpOAuthFlow:
+    """Kullanıcı başına OAuth akışı (ADR-072); vekil ya da sır anahtarı yoksa kapalı."""
+    if oauth is None or box is None:
+        raise AppError("mcp_oauth_unsupported", 422, "Kullanıcı başına giriş bu kurulumda kapalı")
+    return McpOAuthFlow(scope, gateway, oauth, flows, box, get_portal_settings().mcp_oauth_redirect_uri,
+                        service.after_link)

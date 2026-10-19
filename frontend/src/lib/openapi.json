@@ -5401,11 +5401,31 @@
             ],
             "title": "Context"
           },
+          "identity_mode": {
+            "default": "tenant",
+            "enum": [
+              "tenant",
+              "user",
+              "mixed"
+            ],
+            "title": "Identity Mode",
+            "type": "string"
+          },
           "name": {
             "maxLength": 60,
             "minLength": 2,
             "title": "Name",
             "type": "string"
+          },
+          "oauth_client": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/McpOAuthClientIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "secret": {
             "anyOf": [
@@ -5485,6 +5505,16 @@
           "id": {
             "format": "uuid",
             "title": "Id",
+            "type": "string"
+          },
+          "identity_mode": {
+            "default": "tenant",
+            "enum": [
+              "tenant",
+              "user",
+              "mixed"
+            ],
+            "title": "Identity Mode",
             "type": "string"
           },
           "kind": {
@@ -5615,6 +5645,121 @@
           }
         },
         "title": "McpCredentialsIn",
+        "type": "object"
+      },
+      "McpOAuthClientIn": {
+        "description": "Yöneticinin girdiği OAuth istemcisi; adresler boşsa keşiften.",
+        "properties": {
+          "authorization_endpoint": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Authorization Endpoint"
+          },
+          "client_id": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_secret": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Secret"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Scopes",
+            "type": "array"
+          },
+          "token_endpoint": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Endpoint"
+          }
+        },
+        "required": [
+          "client_id"
+        ],
+        "title": "McpOAuthClientIn",
+        "type": "object"
+      },
+      "McpOAuthStartIn": {
+        "properties": {
+          "connection_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Id"
+          },
+          "connection_slug": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Slug"
+          },
+          "return_to": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return To"
+          }
+        },
+        "title": "McpOAuthStartIn",
+        "type": "object"
+      },
+      "McpOAuthStartOut": {
+        "properties": {
+          "authorize_url": {
+            "title": "Authorize Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorize_url"
+        ],
+        "title": "McpOAuthStartOut",
         "type": "object"
       },
       "McpToolOut": {
@@ -13851,6 +13996,39 @@
         "summary": "Update Credentials"
       }
     },
+    "/mcp/connections/{connection_id}/oauth": {
+      "delete": {
+        "operationId": "oauth_unlink_mcp_connections__connection_id__oauth_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Oauth Unlink"
+      }
+    },
     "/mcp/connections/{connection_id}/tools": {
       "get": {
         "operationId": "tools_mcp_connections__connection_id__tools_get",
@@ -13937,6 +14115,45 @@
           }
         },
         "summary": "Set Tools"
+      }
+    },
+    "/mcp/oauth/start": {
+      "post": {
+        "description": "Kullanıcı kendi hesabını bağlar: tarayıcı dönen adrese gider (her rol, kendi adına).",
+        "operationId": "oauth_start_mcp_oauth_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpOAuthStartIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpOAuthStartOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Oauth Start"
       }
     },
     "/mcp/rules": {

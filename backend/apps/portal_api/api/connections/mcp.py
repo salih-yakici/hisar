@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
+from fastapi.responses import RedirectResponse
 
 from apps.portal_api.api.connections.schemas import (
     ApiConnectIn,
@@ -16,6 +17,8 @@ from apps.portal_api.api.connections.schemas import (
     McpConnectionOut,
     McpContextIn,
     McpCredentialsIn,
+    McpOAuthStartIn,
+    McpOAuthStartOut,
     McpToolOut,
     McpToolsIn,
     McpToolsOut,
@@ -27,7 +30,13 @@ from apps.portal_api.api.connections.schemas import (
     ToolRuleTestOut,
 )
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.wiring.connections import get_api_connections_service, get_mcp_service, get_tool_rules_service
+from apps.portal_api.wiring.connections import (
+    get_api_connections_service,
+    get_mcp_oauth,
+    get_mcp_service,
+    get_tool_rules_service,
+)
+from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from modules.connections.contract import (
     ApiConnections,
@@ -35,6 +44,7 @@ from modules.connections.contract import (
     Condition,
     McpConnection,
     McpConnections,
+    McpOAuthLinks,
     ToolRule,
     ToolRules,
 )
@@ -47,7 +57,7 @@ def _out(c: McpConnection) -> McpConnectionOut:
                             hosting=c.hosting, status=c.status, review_note=c.review_note,
                             enabled_tools=list(c.enabled_tools), write_tools=list(c.write_tools),
                             context=c.context, created_at=c.created_at, reviewed_at=c.reviewed_at,
-                            kind=c.kind)  # type: ignore[arg-type]
+                            kind=c.kind, identity_mode=c.identity_mode)  # type: ignore[arg-type]
 
 
 @router.get("/catalog", response_model=list[McpCatalogOut])
@@ -69,7 +79,38 @@ async def connections(principal: Principal = Depends(current_principal),
 async def connect(body: McpConnectIn, principal: Principal = Depends(current_principal),
                   svc: McpConnections = Depends(get_mcp_service)):
     return _out(await svc.connect(principal, name=body.name, catalog_slug=body.catalog_slug, url=body.url,
-                                  auth=body.auth, secret=body.secret, user_id=None, context=body.context))
+                                  auth=body.auth, secret=body.secret, user_id=None, context=body.context,
+                                  identity_mode=body.identity_mode,
+                                  oauth_client=body.oauth_client.model_dump() if body.oauth_client else None))
+
+
+# --- kullanıcı başına OAuth (ADR-072) -------------------------------------------------------------------------
+@router.post("/oauth/start", response_model=McpOAuthStartOut)
+async def oauth_start(body: McpOAuthStartIn, principal: Principal = Depends(current_principal),
+                      flow: McpOAuthLinks = Depends(get_mcp_oauth)):
+    """Kullanıcı kendi hesabını bağlar: tarayıcı dönen adrese gider (her rol, kendi adına)."""
+    if body.connection_id is None and not body.connection_slug:
+        raise AppError("validation_error", 422, "Bağlantı gerekli")
+    return McpOAuthStartOut(authorize_url=await flow.start(principal, body.connection_id, body.return_to,
+                                                           slug=body.connection_slug))
+
+
+@router.get("/oauth/callback", include_in_schema=False)
+async def oauth_callback(state: str = "", code: str | None = None, error: str | None = None,
+                         principal: Principal = Depends(current_principal),
+                         flow: McpOAuthLinks = Depends(get_mcp_oauth)):
+    """Sağlayıcının geri dönüşü (tarayıcı): portala döner, sonuç sorguda (`hesap=baglandi` | `hesap=hata&kod=`)."""
+    path, failed = await flow.callback(principal, state, code, error)
+    sep = "&" if "?" in path else "?"
+    return RedirectResponse(f"{path}{sep}" + (f"hesap=hata&kod={failed}" if failed else "hesap=baglandi"),
+                            status_code=303)
+
+
+@router.delete("/connections/{connection_id}/oauth", status_code=204)
+async def oauth_unlink(connection_id: UUID, principal: Principal = Depends(current_principal),
+                       flow: McpOAuthLinks = Depends(get_mcp_oauth)):
+    await flow.unlink(principal, connection_id)
+    return Response(status_code=204)
 
 
 @router.get("/connections/{connection_id}/tools", response_model=McpToolsOut)

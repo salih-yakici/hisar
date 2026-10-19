@@ -71,6 +71,15 @@ class McpCatalogOut(BaseModel):
     context_required: bool = False
 
 
+class McpOAuthClientIn(BaseModel):
+    """Yöneticinin girdiği OAuth istemcisi; adresler boşsa keşiften."""
+    client_id: str = Field(min_length=1, max_length=300)
+    client_secret: str | None = Field(default=None, max_length=2000)
+    authorization_endpoint: str | None = Field(default=None, max_length=500)
+    token_endpoint: str | None = Field(default=None, max_length=500)
+    scopes: list[str] = Field(default_factory=list, max_length=30)
+
+
 class McpConnectIn(BaseModel):
     name: str = Field(min_length=2, max_length=60)
     catalog_slug: str | None = Field(default=None, max_length=60)
@@ -78,6 +87,18 @@ class McpConnectIn(BaseModel):
     auth: Literal["none", "bearer", "api_key", "basic"] = "bearer"
     secret: str | None = Field(default=None, max_length=4000)   # basic: "kullanıcı:anahtar"
     context: str | None = Field(default=None, max_length=1000)  # asistanlara verilen bağlantı bilgisi
+    identity_mode: Literal["tenant", "user", "mixed"] = "tenant"  # ADR-072
+    oauth_client: McpOAuthClientIn | None = None                # DCR desteklemeyen sistem (K4)
+
+
+class McpOAuthStartIn(BaseModel):
+    connection_id: UUID | None = None
+    connection_slug: str | None = Field(default=None, max_length=40)   # sohbetteki "hesabını bağla" kartı
+    return_to: str | None = Field(default=None, max_length=300)
+
+
+class McpOAuthStartOut(BaseModel):
+    authorize_url: str
 
 
 class McpConnectionOut(BaseModel):
@@ -95,6 +116,7 @@ class McpConnectionOut(BaseModel):
     created_at: datetime
     reviewed_at: datetime | None
     kind: Literal["mcp", "api"] = "mcp"                    # api: REST API, köprü üzerinden (ADR-051)
+    identity_mode: Literal["tenant", "user", "mixed"] = "tenant"   # ADR-072
 
 
 class ApiParamIn(BaseModel):

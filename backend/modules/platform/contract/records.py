@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Protocol
+from typing import ClassVar, Protocol
 from uuid import UUID
 
 from hisar_core.identity import Role
@@ -51,6 +51,22 @@ class User:
     email: str
     role: Role
     groups: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class UserRemoved:
+    """Kullanıcı kurumdan çıkarıldı. Tüketici: connections (geçitte kullanıcı adına saklanan MCP belirteçleri,
+    ADR-072). Yalnızca kimlik taşır."""
+    NAME: ClassVar[str] = "platform.user_removed"
+    tenant_id: UUID
+    subject: str
+
+    @property
+    def key(self) -> str:
+        return f"{self.tenant_id}:{self.subject}"
+
+    def args(self) -> tuple[str, ...]:
+        return (str(self.tenant_id), self.subject)
 
 
 class Members(Protocol):
