@@ -24,6 +24,7 @@ from modules.harness.adapters.rag_search import RagSearch
 from modules.harness.adapters.redis_gate import RedisGate
 from modules.harness.adapters.run_log_db import DbRunLog
 from modules.harness.adapters.runs_db import DbRunStore
+from modules.harness.adapters.task_autonomy_db import DbTaskAutonomy
 from modules.harness.adapters.task_notices_db import DbTaskNotices
 from modules.harness.adapters.webhook_http import HttpWebhookSender
 from modules.harness.adapters.webhooks_db import DbWebhooks
@@ -126,7 +127,8 @@ def build_runner(state) -> AgentRunner:
                        harness=state.harness, mcp_hints=state.mcp_hints, sandbox=getattr(state, "sandbox", None),
                        files=getattr(state, "file_store", None), sandbox_domains=PgSandboxPolicy(state.sessions),
                        sources=agent_sources(state, store),
-                       assistant_models=assistant_roles(s))
+                       assistant_models=assistant_roles(s),
+                       autonomy=DbTaskAutonomy(state.sessions, PgAuditLog, getattr(state, "jobs_client", None)))
 
 
 def build_harness_agent(http: httpx.AsyncClient, key: str, model_name: str, tools: list[dict], run_tool,

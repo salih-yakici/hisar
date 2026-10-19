@@ -40,6 +40,7 @@ def step_out(s: Step) -> dict:
     """Alt asistanın adımı (ADR-047): yalnızca özet alanlar; zincirde (ADR-054) kendi alt adımlarıyla."""
     return {"tool": s.tool, "arguments": s.arguments, "ok": s.ok, **({"error": s.error} if s.error else {}),
             **({"pending": True} if s.pending else {}), **({"dry_run": True} if s.dry_run else {}),
+            **({"auto": True} if s.auto else {}),
             **({"count": s.count} if s.count is not None else {}), **({"empty": True} if s.empty else {}),
             **({"message": s.message} if s.message else {}), **({"link": s.link} if s.link else {}),
             **({"steps": [step_out(c) for c in s.children]} if s.children else {})}
@@ -60,7 +61,8 @@ def completion(model: str, result: AgentResult) -> dict:
             "steps": [{"tool": s.tool, "arguments": s.arguments, "ok": s.ok, **({"error": s.error} if s.error else {}),
                        **({"pending": True} if s.pending else {}), **({"message": s.message} if s.message else {}),
                        **({"count": s.count} if s.count is not None else {}), **({"empty": True} if s.empty else {}),
-                       **({"dry_run": True} if s.dry_run else {}), **({"output": s.output} if s.output else {}),
+                       **({"dry_run": True} if s.dry_run else {}), **({"auto": True} if s.auto else {}),
+                       **({"output": s.output} if s.output else {}),
                        **({"link": s.link} if s.link else {}),
                        **({"steps": [step_out(c) for c in s.children]} if s.children else {})}
                       for s in result.steps],

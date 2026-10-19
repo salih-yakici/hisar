@@ -4,7 +4,8 @@ yürütmeyi ToolNode'a (`handler`) bırakır. Sıra (dıştan içe): iz → kuru
 - **iz** (ADR-050): adımın adı, süresi, sonucu, kayıt sayısı; girdi / çıktı yok (§7.7). Adımın birikimleri
   (adım, kaynak, iz) araç iletisinin `artifact`'ında checkpoint'e girer: kurtarılan koşu onlardan sürer (7b).
 - **kurum kuralı** (ADR-049): bağlı sistem çağrısından önce, yalnızca daraltır; `deny` → araç çalışmaz.
-- **yazma kipi** (ADR-040, ADR-044, ADR-046): kuru çalıştırma, API'de otomatik onay, onay için durma (`interrupt`).
+- **yazma kipi** (ADR-040, ADR-044, ADR-046, ADR-075): kuru çalıştırma, API'de otomatik onay, görevde kurala uyan
+  onaysız yazma (kademe 3: bütçe, tekrar koruması, kullanıcı kimliği), onay için durma (`interrupt`).
   Yazma aracı ToolNode'a yalnızca onaydan sonra, onaylanmış araç nesnesiyle gider (`request.override(tool=…)`).
 - **adım**: süre sınırı, hata türü, kayıt kipi (ADR-047), `Step` ve akış olayı (`get_stream_writer`, Ç7), araç
   sonucu sözleşmesi (etiket + ipucu).
@@ -18,28 +19,24 @@ import asyncio
 import json
 import logging
 import time
-import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware, ToolCallRequest
 from langchain_core.messages import ToolMessage
-from langchain_core.tools import BaseTool
 from langgraph.config import get_stream_writer
-from langgraph.types import interrupt
 
 from hisar_core.errors import AppError
-from hisar_core.limits import Limit
 from modules.connections.contract import evaluate as evaluate_rules
 from modules.harness.domain import recorded as recorded_mod
 from modules.harness.domain import run_trail, tool_result
-from modules.harness.domain.agent import ActionDecision, AgentResult, ProposedAction, Step
+from modules.harness.domain.agent import AgentResult, Step
 from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.caller import CallerKey
-from modules.harness.domain.policy import Decision, auto_approved
+from modules.harness.domain.policy import Decision
 from modules.harness.domain.run_context import RunContext
-from modules.harness.ports import PendingActions, ToolCatalog
+from modules.harness.ports import PendingActions, TaskAutonomy, ToolCatalog
 from modules.harness.services.toolbox import McpBinding, Toolbox, ToolError
 from modules.platform.contract import TenantLimits
 
@@ -78,6 +75,8 @@ class ToolRun:
     directory: ToolCatalog | None = None
     hint: Callable[[McpBinding | None, str, str], str | None] = lambda binding, name, status: None
     harness_tools: frozenset[str] = frozenset()     # adımını kendisi yazan araçlar (alt asistan, arac_ara)
+    autonomy: TaskAutonomy | None = None             # görevin onaysız yazmaları (OT O3)
+    auto_calls: set[str] = field(default_factory=set)   # bu koşuda onaysız çalışan çağrılar (adımda "kendisi yaptı")
     _rules: list = field(default_factory=list)
 
     async def rules(self, ctx: RunContext) -> list:
@@ -181,6 +180,7 @@ class ToolRules(AgentMiddleware):
         super().__init__()
         self._run = run
         self.forced: set[str] = set()                # kuralın onayı zorunlu kıldığı çağrılar (çağrı kimliği)
+        self.auto: set[str] = set()                  # `auto` kuralına uyan çağrılar (ADR-049 eki; karar yazmada)
 
     async def awrap_tool_call(self, request: ToolCallRequest, handler: Handler) -> Any:
         run, binding = self._run, self._run.binding(request)
@@ -191,6 +191,8 @@ class ToolRules(AgentMiddleware):
                                       run.assistant.slug, ctx.channel, binding.write)
         if verdict.effect == "approve":
             self.forced.add(str(request.tool_call.get("id") or ""))
+        elif verdict.effect == "auto":
+            self.auto.add(str(request.tool_call.get("id") or ""))
         if verdict.effect != "deny":
             return await handler(request)
         rule = verdict.rule
@@ -204,92 +206,6 @@ class ToolRules(AgentMiddleware):
         return _message(request, f"Araç başarısız: kurum kuralı bu çağrıyı engelledi ({note}). İşlemi bu girdilerle "
                                  "yapma; uygunsa girdiyi kurala uygun hâle getir, değilse kullanıcıya yapılamadığını "
                                  "ve nedenini söyle.")
-
-
-class WriteGate(AgentMiddleware):
-    """Yazma araçlarının bu kanaldaki kaderi (ADR-040/044/046): kuru, otomatik ya da onay için durma."""
-
-    def __init__(self, run: ToolRun, rules: ToolRules, confirmed: Callable[[str], BaseTool]) -> None:
-        """`confirmed`: araç adı → onaylanmış yürütmeyle aynı araç (ToolNode yalnızca onu çalıştırır)."""
-        super().__init__()
-        self._run, self._rules, self._confirmed = run, rules, confirmed
-
-    async def awrap_tool_call(self, request: ToolCallRequest, handler: Handler) -> Any:
-        run, binding = self._run, self._run.binding(request)
-        if binding is None or not binding.write:
-            return await handler(request)
-        args, call_id, ctx = _args(request), str(request.tool_call.get("id") or ""), _ctx(request)
-        if run.write == "dry_run":
-            return await self._dry_run(request, binding, args, ctx)
-        forced = call_id in self._rules.forced
-        action_id: uuid.UUID | None = None
-        if not forced and auto_approved(ctx.channel, run.assistant.api_write, run.assistant.api_auto_tools,
-                                        binding.tool):
-            # API'de yöneticinin seçtiği araç: onaysız çalışır, denetime yazılır (ADR-046)
-            if run.pending is not None:
-                await run.pending.record_auto(ctx.caller.tenant_id, ctx.caller.user or "api", run.assistant.slug,
-                                              binding.connection_slug, binding.tool)
-            log.info("agent.tool", extra={"tool": "mcp", "ok": True, "decision": "auto"})
-        else:
-            approval = await self._await_approval(binding, args, call_id, ctx)
-            if isinstance(approval, str):
-                return _message(request, approval)
-            action_id = approval
-        response = await handler(request.override(tool=self._confirmed(request.tool_call["name"])))
-        if action_id is not None:
-            ok = not (isinstance(response, ToolMessage) and response.status == "error")
-            run.result.decision = ActionDecision(action_id, "approved" if ok else "failed")
-            if not ok and run.pending is not None:
-                await run.pending.failed(ctx.caller.tenant_id, action_id)
-        return response
-
-    async def _dry_run(self, request: ToolCallRequest, binding: McpBinding, args: dict,
-                       ctx: RunContext) -> ToolMessage:
-        """Kuru çalıştırma (önizleme, değerlendirme): dış sisteme gitmez; açıkça işaretli."""
-        run = self._run
-        shown = step_args(binding.step, args, ctx.caller)
-        await run.add_step(Step(binding.step, shown, True, None, dry_run=True))
-        log.info("agent.tool", extra={"tool": "mcp", "ok": True, "dry_run": True})
-        return _message(request, "[kuru çalıştırma]\nİşlem yapılmadı (kuru çalıştırma). Gerçek kanalda kullanıcı "
-                                 f"onayıyla şu çağrı yapılırdı: {binding.tool}("
-                                 f"{json.dumps(args, ensure_ascii=False)[:500]}). Değişikliğin yapıldığını söyleme.")
-
-    async def _await_approval(self, binding: McpBinding, args: dict, call_id: str,
-                              ctx: RunContext) -> uuid.UUID | str:
-        """Onay için dur (ADR-044): işlem yazılır, çalıştırma `interrupt` ile durur; karar gelince aynı
-        çalıştırma buradan sürer. Devamda düğüm baştan çalışır — öneri (thread, çağrı) ile tekildir."""
-        run = self._run
-        assert run.pending is not None and ctx.caller.user is not None and run.thread is not None
-        approvals, tenant = run.approvals, ctx.caller.tenant_id
-        call_id = f"{approvals.prefix}{call_id}" if call_id else call_id     # alt asistanda zincirle önekli
-        existing = await run.pending.find(tenant, approvals.thread, call_id) if call_id else None
-        if existing is None:
-            claimed = approvals.claimed
-            if claimed and claimed[0] != call_id:          # await'ten önce: paralel çağrıda yarış yok
-                return ("Bu cevapta zaten onay bekleyen bir işlem var. Başka yazma işlemi önerme; kullanıcı önce onu "
-                        "onaylasın ya da vazgeçsin.")
-            claimed.append(call_id)
-            ttl = await run.limits.get(tenant, Limit.TASK_APPROVAL_TTL_S if ctx.channel == "task"
-                                       else Limit.MCP_ACTION_TTL_S)      # görevde sahibi sonra bakar (OT O2)
-            # Kayıt kökün thread'i ve asistanıyla (ADR-054): karar kökte verilir, zincir oradan sürer
-            saved = await run.pending.propose(tenant, ctx.caller.user, approvals.slug, binding.connection_slug,
-                                              binding.tool, args, ttl, thread_id=approvals.thread,
-                                              tool_call_id=call_id)
-            run.result.pending_action = ProposedAction(saved.id, binding.connection, binding.tool, args,
-                                                       saved.expires_at.isoformat())
-            shown = step_args(binding.step, args, ctx.caller)
-            await run.add_step(Step(binding.step, shown, True, None, pending=True))
-            log.info("agent.tool", extra={"tool": "mcp", "ok": True, "pending": True})
-            action_id = saved.id
-        else:
-            action_id = existing.id
-        decision = interrupt({"action_id": str(action_id)})      # ilk geçişte burada durur
-        if decision == "approve":
-            return action_id
-        run.result.decision = ActionDecision(action_id, "rejected")
-        await run.add_step(Step(binding.step, {}, False, "rejected"))
-        log.info("agent.tool", extra={"tool": "mcp", "ok": False, "decision": "rejected"})
-        return "Kullanıcı bu işlemi onaylamadı; işlem YAPILMADI. Bunu kısaca belirt."
 
 
 class ToolSteps(AgentMiddleware):
@@ -346,7 +262,8 @@ class ToolSteps(AgentMiddleware):
         # loglanmaz
         code_out = output[:CODE_STEP_OUTPUT] if step == "kod_calistir" and caller.is_portal_chat else None
         await run.add_step(Step(step, shown, ok, error, message=message, count=outcome.count,
-                                empty=outcome.status == "empty", output=code_out, link=link))
+                                empty=outcome.status == "empty", output=code_out, link=link,
+                                auto=str(request.tool_call.get("id") or "") in run.auto_calls))
         kind = "mcp" if step.startswith("mcp:") else "skill" if step.startswith("skill:") else step
         log.info("agent.tool", extra={"tool": kind, "ok": ok, "outcome": outcome.status,
                                       **({"decision": "approved"} if binding is not None and binding.write else {})})
@@ -371,9 +288,3 @@ class RecordedAnswers(AgentMiddleware):
         if failed:
             raise ToolError(text[:300] or "bağlı sistem hata döndü")
         return _message(request, text or "Sonuç boş.")
-
-
-def tool_layers(run: ToolRun, confirmed: Callable[[str], BaseTool]) -> list[AgentMiddleware]:
-    """Araç katmanları, dıştan içe."""
-    rules = ToolRules(run)
-    return [ToolTrace(run), rules, WriteGate(run, rules, confirmed), ToolSteps(run), RecordedAnswers(run)]

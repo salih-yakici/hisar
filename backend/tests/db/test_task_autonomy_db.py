@@ -1,0 +1,49 @@
+"""OT O3 gerçek SQL: onaysız yazma kaydı — koşu / gün bütçesi, aynı işlemin tekrarı, üst üste hatada kademe 2'ye
+iniş (neden, denetim); argüman saklanmaz, yalnızca özet; kiracı ayrımı (RLS)."""
+import uuid
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from hisar_core.db import tenant_session
+from modules.harness.adapters.pg_tasks import PgTaskRepository
+from modules.harness.adapters.task_autonomy_db import DbTaskAutonomy
+from modules.harness.domain.tasks import TaskDraft, write_digest
+from modules.platform.adapters.pg_audit import PgAuditLog
+
+
+async def test_budget_dedupe_and_lowering(app_engine, tenants):
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    async with tenant_session(sessions, acme) as s:
+        task = await PgTaskRepository(s, acme).create(
+            TaskDraft("Kapat", uuid.uuid4(), "Kartı kapat", "0 8 * * *", "none", 2), "kc-1")
+        await PgTaskRepository(s, acme).set_level(task.id, 3)
+    store, run = DbTaskAutonomy(sessions, PgAuditLog, None), uuid.uuid4()
+    a = write_digest("jira", "transition", {"issue": "SCRUM-1", "to": "Done"})
+    b = write_digest("jira", "transition", {"to": "Done", "issue": "SCRUM-2"})
+    assert a == write_digest("jira", "transition", {"to": "Done", "issue": "SCRUM-1"})      # anahtar sırası önemsiz
+    assert await store.blocked(acme, task.id, run, a, 2, 50, 24) is None
+    first = await store.record(acme, task.id, run, "jira", "transition", a, "kc-1", "jira-asistani")
+    assert await store.blocked(acme, task.id, run, a, 2, 50, 24) == "duplicate"          # aynı işlem 24 saatte
+    await store.record(acme, task.id, run, "jira", "transition", b, "kc-1", "jira-asistani")
+    assert await store.blocked(acme, task.id, run, write_digest("j", "t", {}), 2, 50, 24) == "over_run"
+    assert await store.blocked(acme, task.id, uuid.uuid4(), write_digest("j", "t", {}), 5, 2, 24) == "over_day"
+    async with tenant_session(sessions, globex) as s:                                      # RLS
+        assert (await s.execute(text("SELECT count(*) FROM task_auto_writes WHERE task_id = :i"),
+                                {"i": task.id})).scalar_one() == 0
+
+    assert await store.finish(acme, task.id, first, False, 2) is False                    # tek hata: inmez
+    assert await store.blocked(acme, task.id, uuid.uuid4(), a, 5, 50, 24) is None           # başarısız tekrar sayılmaz
+    third = await store.record(acme, task.id, uuid.uuid4(), "jira", "transition", a, "kc-1", "jira-asistani")
+    assert await store.finish(acme, task.id, third, False, 2) is True                     # ikinci hata: kademe 2
+    async with tenant_session(sessions, acme) as s:
+        lowered = await PgTaskRepository(s, acme).get(task.id)
+        audit = (await s.execute(text("SELECT action FROM audit_log WHERE tenant_id = :t AND resource = :r"),
+                                 {"t": acme, "r": str(task.id)})).scalars().all()
+        stored = (await s.execute(text("SELECT args_hash FROM task_auto_writes WHERE task_id = :i"),
+                                  {"i": task.id})).scalars().all()
+    assert lowered.level == 2 and lowered.lowered_reason
+    assert audit.count("task.auto_write") == 3 and "task.level_lowered" in audit
+    assert all(len(h) == 64 for h in stored)                                              # argüman yok, özet
+    assert await store.finish(acme, task.id, third, False, 2) is False                    # zaten inmiş

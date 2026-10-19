@@ -6,7 +6,8 @@ Zamanlanmış iş (runs-worker), kiracı kiracı ve her biri kendi RLS bağlamı
 - karar verilmemiş kesintili çalıştırmaların checkpoint'leri: 24 saat (onay süresi çoktan geçmiş olur); Agent
   Protocol thread'lerininki (`hisar_thread` işaretli) kalır, thread silinince olayla gider (H20 adım 8c);
 - süresi dolan üretilen dosya kayıtları (nesneyi ingest-worker'ın sandbox süpürmesi siler);
-- webhook teslim kayıtları: kurumun `webhook_retention_days` kısıtı.
+- webhook teslim kayıtları: kurumun `webhook_retention_days` kısıtı;
+- görev olay gövdeleri (7 gün) ve onaysız yazma kayıtları (8 gün; OT O2–O3).
 """
 from __future__ import annotations
 
@@ -27,6 +28,7 @@ from modules.platform.contract import TenantDirectory
 log = logging.getLogger("hisar.harness")
 AGENT_CHECKPOINT_TTL = timedelta(hours=24)
 TASK_EVENT_TTL = timedelta(days=7)
+TASK_AUTO_WRITE_TTL = timedelta(days=8)     # tekrar korumasının en uzun penceresi 168 saat (task_auto_dedupe_h)
 _CHECKPOINT_TABLES = ("checkpoint_writes", "checkpoint_blobs", "checkpoints")     # göç 0051, ADR-064
 
 
@@ -62,6 +64,12 @@ class PgHarnessRetention:
         """Gelen olay gövdeleri (OT O2): koşu başladıktan sonra gerekmez; kısa ömürlü."""
         return await self._delete(
             "DELETE FROM task_events WHERE tenant_id = :t AND created_at < now() - CAST(:ttl AS interval)",
+            ttl=older_than)
+
+    async def purge_task_auto_writes(self, older_than: timedelta = TASK_AUTO_WRITE_TTL) -> int:
+        """Görevin onaysız yazma kayıtları (OT O3): bütçe ve tekrar koruması için; denetim kaydı ayrıca kalır."""
+        return await self._delete(
+            "DELETE FROM task_auto_writes WHERE tenant_id = :t AND created_at < now() - CAST(:ttl AS interval)",
             ttl=older_than)
 
     async def purge_agent_checkpoints(self, older_than: timedelta = AGENT_CHECKPOINT_TTL) -> int:
@@ -106,6 +114,7 @@ class HarnessRetention:
                     purged += await store.purge_generated_files()
                     purged += await store.purge_webhook_deliveries(webhooks)
                     purged += await store.purge_task_events()
+                    purged += await store.purge_task_auto_writes()
                     purged += await store.purge_agent_checkpoints()
             except Exception:  # noqa: BLE001 — bir kiracının hatası diğerlerini durdurmaz
                 log.warning("harness.retention_failed", extra={"tenant_id": str(tenant_id)}, exc_info=True)

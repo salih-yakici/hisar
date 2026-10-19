@@ -60,7 +60,7 @@ def step_event(step: Step) -> dict:
     for name in ("error", "message", "count", "output", "link"):
         if getattr(step, name) is not None:
             out[name] = getattr(step, name)
-    for name in ("pending", "dry_run", "empty"):
+    for name in ("pending", "dry_run", "empty", "auto"):
         if getattr(step, name):
             out[name] = True
     return out

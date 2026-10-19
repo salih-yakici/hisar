@@ -72,6 +72,21 @@ def observe_task_paused(reason: str) -> None:
     TASK_AUTO_PAUSED.labels(reason).inc()
 
 
+# OT O3: görevin onaysız yazmaları (ok | failed | onaya düştü: over_run | over_day | duplicate) ve kademe inişi
+TASK_AUTO_WRITES = Counter("hisar_task_auto_writes_total", "Görevin kurala uyan onaysız yazmaları (sonuca göre)",
+                           ["outcome"])
+TASK_LOWERED = Counter("hisar_task_level_lowered_total", "Kademe 3'ten kendiliğinden inen görevler (nedene göre)",
+                       ["reason"])
+
+
+def observe_task_auto_write(outcome: str) -> None:
+    TASK_AUTO_WRITES.labels(outcome).inc()
+
+
+def observe_task_lowered(reason: str) -> None:
+    TASK_LOWERED.labels(reason).inc()
+
+
 # FK'sız bütünlük (HS, ANAYASA K2): başka modüldeki silinmiş kayda işaret eden bağ sayısı; beklenen 0. Etiket bağın
 # türü (ör. conversations.assistant); kiracı yok.
 MODEL_RECONCILED = Counter("hisar_models_reconciled_total",

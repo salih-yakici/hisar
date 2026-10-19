@@ -44,6 +44,7 @@ from modules.harness.ports import (
     McpTools,
     ModelGateway,
     PendingActions,
+    TaskAutonomy,
     TenantLimits,
     ToolCatalog,
 )
@@ -59,7 +60,8 @@ from modules.harness.services.harness import (
 )
 from modules.harness.services.harness_tools import DelegateTool, SearchTool
 from modules.harness.services.run_result import finish_answer
-from modules.harness.services.tool_middleware import ApprovalScope, ToolRun, restore_trail, tool_layers
+from modules.harness.services.tool_layers import tool_layers
+from modules.harness.services.tool_middleware import ApprovalScope, ToolRun, restore_trail
 from modules.harness.services.tool_setup import (
     CODE_ENVIRONMENT,
     DELEGATE_TOOL,
@@ -84,13 +86,14 @@ class AgentEngine:
                  checkpoints: Callable[[uuid.UUID], Awaitable[Any]] | None, harness: HarnessPrompt | None,
                  today: Callable[[], date], model_name: Callable[[str], str], model_context: Callable[[str], int],
                  model_fallback: Callable[[str], str | None], calculator: Calculator | None,
-                 release: Callable[[uuid.UUID], asyncio.Task]) -> None:
+                 release: Callable[[uuid.UUID], asyncio.Task], autonomy: TaskAutonomy | None = None) -> None:
+        """`autonomy`: görevin onaysız yazmaları (OT O3; yoksa kademe 3'te de her yazma onaya düşer)."""
         self._models, self._limits, self._search, self._library = models, limits, search, library
         self._store, self._gate, self._resolver, self._setup = store, gate, resolver, setup
         self._mcp_directory, self._mcp_tools, self._pending = mcp_directory, mcp_tools, pending
         self._checkpoints, self._harness, self._today = checkpoints, harness, today
         self._model_name, self._model_context, self._model_fallback = model_name, model_context, model_fallback
-        self._calculator, self._release = calculator, release
+        self._calculator, self._release, self._autonomy = calculator, release, autonomy
 
     async def run(self, ctx: RunContext, assistant: AssistantDefinition, messages: list[dict],
                   collections: tuple[uuid.UUID, ...], max_tokens: int | None, sink=None,
@@ -231,7 +234,7 @@ class AgentEngine:
         # Araç katmanları (H20 adım 2): kesişen kaygılar ara katman, yürütme ToolNode'da
         tool_run = ToolRun(assistant, write, toolbox, result, timeout_s, self._limits, approvals, thread=thread,
                            pending=self._pending, directory=self._mcp_directory, hint=self._setup.hint,
-                           harness_tools=frozenset({DELEGATE_TOOL, SEARCH_TOOLS}))
+                           harness_tools=frozenset({DELEGATE_TOOL, SEARCH_TOOLS}), autonomy=self._autonomy)
 
         # Harness (ADR-041): LangChain create_agent döngüsü + Hisar middleware'i
         history = to_langchain(messages)

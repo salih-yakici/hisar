@@ -5,6 +5,8 @@ Görev, sahibinin kimliği ve erişimiyle çalışır (AY grup erişimi, KK kull
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from dataclasses import dataclass
 from datetime import datetime
@@ -96,3 +98,10 @@ def clean(draft: TaskDraft) -> TaskDraft:
     if draft.level not in (*LEVELS, AUTONOMOUS):
         raise AppError("validation_error", 422, "Kademe: 0 (salt okunur), 1 (taslak), 2 (onaylı) ya da 3")
     return TaskDraft(name, draft.assistant_id, text, " ".join(fields), draft.notify, draft.level)
+
+
+def write_digest(connection: str, tool: str, arguments: dict) -> str:
+    """Onaysız yazmanın tekrar koruması (OT O3): aynı araç + aynı argüman → aynı SHA-256 özeti (anahtar sırası
+    önemsiz). Argümanın kendisi saklanmaz (§7.7)."""
+    raw = json.dumps([connection, tool, arguments], sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(raw.encode()).hexdigest()

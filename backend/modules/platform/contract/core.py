@@ -248,7 +248,7 @@ class Notice:
     CHANGE_DECIDED = "change_decided"          # ref: değişiklik isteği, alıcı: isteyen
     RESTORE_NOTICE = "restore_notice"          # ref: asistan:sürüm, user: diğer yönetici
     TASK_PAUSED = "task_paused"                # ref: görev, user: görevin sahibi (OT O1)
-    TASK_RUN = "task_run"                      # ref: görev:koşu:ok|failed, user: görevin sahibi (OT O1)
+    TASK_RUN = "task_run"                      # ref: görev:koşu:completed|failed|awaiting|lowered:sahibi (OT O1–O3)
 
 
 def notify_job(tenant_id: UUID, kind: str, ref: str, user_id: UUID | None = None) -> Job:

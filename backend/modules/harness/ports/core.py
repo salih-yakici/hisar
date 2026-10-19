@@ -1,6 +1,5 @@
-"""harness modülünün dış bağımlılıkları (ANAYASA §4; M7: süreçten modüle): model geçidi, eşzamanlılık kapısı, arama,
-bekleyen işlemler, MCP araçları, koşu kaydı ve deposu, dosya deposu, webhook; portalın kiracı işlemi birimi.
-Servisler yalnızca bunları bilir."""
+"""harness modülünün çekirdek portları (ANAYASA §4; M7: süreçten modüle): model geçidi, eşzamanlılık kapısı, arama,
+bekleyen işlemler, MCP araçları, koşu kaydı ve deposu, dosya deposu, webhook; portalın kiracı işlemi birimi."""
 from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
@@ -15,7 +14,6 @@ from modules.harness.contract import GeneratedFiles, WebhookSettings
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.run import Claimed, Run
 from modules.harness.domain.run_record import RunRecord
-from modules.harness.domain.tasks import AgentTask, TaskApproval, TaskDraft, TaskRun
 from modules.knowledge.contract import DocumentInfo, DocumentText, Library  # noqa: F401
 from modules.platform.contract import (  # noqa: F401 — port sözleşmesi platformun (HS)
     AuditLog,
@@ -313,74 +311,3 @@ HarnessScope = Callable[[UUID], AbstractAsyncContextManager[PortalHarnessUnit]]
 
 
 # --- Otonom görevler (OT O1, ADR-073): portalın kiracı işlemi ve DBOS zamanlayıcısı ----------------------------
-class TaskRepository(Protocol):
-    async def all(self) -> list[AgentTask]: ...
-    async def get(self, task_id: UUID) -> AgentTask | None: ...
-    async def create(self, draft: TaskDraft, owner_subject: str) -> AgentTask: ...
-    async def update(self, task_id: UUID, draft: TaskDraft) -> AgentTask | None: ...
-    async def delete(self, task_id: UUID) -> None: ...
-    async def set_enabled(self, task_id: UUID, enabled: bool, reason: str | None) -> None: ...
-    async def set_level(self, task_id: UUID, level: int, lowered_reason: str | None = None) -> None:
-        """Kademe 3'e çıkış (onaylı istek) ya da kendiliğinden iniş (neden yazılır, OT O3)."""
-        ...
-    async def record_fire(self, task_id: UUID, run_id: UUID) -> None: ...
-    async def count(self) -> int: ...
-
-    async def recent_statuses(self, task_id: UUID, n: int) -> list[str]:
-        """Son `n` koşunun durumu (yeniden eskiye; pending | running | interrupted | success | error)."""
-        ...
-
-    async def runs_today(self) -> int:
-        """Kurumun bugün (Europe/Istanbul) başlayan görev koşuları (`task_runs_per_day`)."""
-        ...
-
-    async def history(self, task_id: UUID, limit: int) -> list[TaskRun]: ...
-
-    async def awaiting(self, owner_subject: str | None) -> list[TaskApproval]:
-        """Onay bekleyen görev işlemleri (OT O2, kademe 2)."""
-        ...
-
-    async def count_owned(self, owner_subject: str) -> int: ...
-    async def add_event(self, task_id: UUID, body: dict, idempotency_key: str | None) -> tuple[UUID, bool]: ...
-    async def set_trigger(self, task_id: UUID, secret_enc: str | None, url_hash: str | None) -> None: ...
-    async def trigger_credentials(self, task_id: UUID) -> tuple[str | None, str | None]: ...
-    async def event(self, event_id: UUID) -> dict | list | None: ...
-
-
-class TaskScheduler(Protocol):
-    """DBOS'un kendi zamanlayıcısı (create / pause / resume / delete / trigger_schedule); bağlam yalnızca kimlikler."""
-
-    async def create(self, tenant_id: UUID, task_id: UUID, cron: str) -> None:
-        """Geçersiz cron → AppError(task_schedule_invalid)."""
-        ...
-
-    async def replace(self, tenant_id: UUID, task_id: UUID, cron: str, enabled: bool) -> None: ...
-    async def pause(self, task_id: UUID) -> None: ...
-    async def resume(self, task_id: UUID) -> None: ...
-    async def delete(self, task_id: UUID) -> None: ...
-    async def trigger(self, task_id: UUID) -> None: ...
-
-
-class TaskRunStarter(Protocol):
-    async def start(self, key: str, assistant_slug: str, instructions: str) -> UUID:
-        """Arka plan koşusu (`/v1/runs`, background) görev anahtarıyla; koşu kimliği. Hata → AppError."""
-        ...
-
-    async def act(self, key: str, run_id: UUID, action_id: UUID, approve: bool) -> None:
-        """Onay bekleyen işleme karar (`/v1/runs/{id}/actions/{action}`, arka planda); sahibin görev anahtarıyla."""
-        ...
-
-
-class TaskUnit(Protocol):
-    """Portalın kiracı işlemi: görevler + sahibinin kaydı (platform) + asistan (studio) + kurum takımı + denetim."""
-    tasks: TaskRepository
-    users: Members
-    assistants: AssistantLookup
-    tenants: TenantAccount
-    audit: AuditLog
-    jobs: Jobs
-
-    async def effective_limits(self) -> Mapping[Limit, int]: ...
-
-
-TaskScope = Callable[[UUID], AbstractAsyncContextManager[TaskUnit]]
