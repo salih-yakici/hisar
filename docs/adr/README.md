@@ -2950,7 +2950,7 @@ alt asistan daha dar kitleye açıksa uyarı (K3, engel değil).
 
 ---
 
-## ADR-072 — Bağlı sistemlerde kullanıcı başına kimlik (KK; TASLAK, TL kararı bekliyor)
+## ADR-072 — Bağlı sistemlerde kullanıcı başına kimlik (KK; karar 2026-10-19)
 
 **Sorun.** MCP / REST bağlantıları kurum düzeyinde tek kimlikle çalışıyor: üye bir yazma işlemini onaylasa bile işlem
 kurumun hesabıyla yapılıyor, kullanıcının o sistemdeki kendi yetkisi denetlenmiyor. Her sistemden çok sayıda MCP
@@ -3001,7 +3001,7 @@ kullanıcının **zaten sahip olduğu** yetkiyi Hisar'a ödünç verir. Bir işl
 **Riskler.** LiteLLM'in MCP kimlik paketi `_experimental` adında; sürüm sabit, yükseltme bu ölçümle tekrar edilir.
 Doğrudan belirteç kaydı ucu, sunucuda kimlik bağlama `enforce` iken kapalıdır — o kipte akış geçitten yürütülür.
 
-**Açık kararlar (TL).** K1: kullanıcı kipinin ilk yolu (öneri: portal güdümlü kullanıcı başına OAuth, ardından OBO
-destekleyen kurumlar için OBO). Uygulama aşamaları ADR onayından sonra ayrı planda (KK1 ön koşul, KK2 kimlik kipi +
+**Karar (TL, 2026-10-19: "onaylıyorum").** K1: kullanıcı kipinin ilk yolu portal güdümlü kullanıcı başına OAuth;
+ardından IdP'si destekleyen kurumlar için OBO. K2: kurum / kullanıcı / karma. Uygulama aşamaları ADR onayından sonra ayrı planda (KK1 ön koşul, KK2 kimlik kipi +
 OAuth akışı, KK3 Bağlı hesaplarım, KK4 OBO).
 

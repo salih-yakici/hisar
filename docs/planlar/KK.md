@@ -1,6 +1,6 @@
 # KK — Bağlı sistemlerde kullanıcı başına kimlik
 
-**Durum: araştırma ve ölçüm bitti; ADR-072 taslağı TL kararını bekliyor.** K2 (TL, 2026-10-19): kurum / kullanıcı / karma. Kaynak: TL (2026-10-18). Sıra: AY → DG → **KK** → OT.
+**Durum: ADR-072 karar (TL, 2026-10-19); uygulama planı (§6) onay bekliyor.** K2 (TL, 2026-10-19): kurum / kullanıcı / karma. Kaynak: TL (2026-10-18). Sıra: AY → DG → **KK** → OT.
 Boyut: L.
 
 ## 1. Bugün
@@ -86,6 +86,53 @@ anahtarın kullanıcısıyla eşleşme denetlenmez → giriş belirteci yalnızc
 geçirilmeli; (4) OBO, hedef kitleyi IdP'de eşlemeyi ister (kurumun IdP yöneticisinin adımı; ölçümde eksikti,
 eklenince geçti); (5) 60 sn'lik belirteçte geçit neredeyse her çağrıda yeniledi (süre payı) — gerçek ömürlerde sorun
 değil, izlenecek. ID-JAG ölçülmedi (yerelde IdP desteği yok).
+
+## 6. Uygulama planı (ADR-072 kararı, TL 2026-10-19: "onaylıyorum") — onay bekliyor
+
+Sıra: **KK0 ölçüm → KK1 ön koşul → KK2 kimlik kipi + OAuth akışı → KK3 Bağlı hesaplarım → KK4 OBO (ayrı plan)**.
+Hazır parçalar: LiteLLM kullanıcı başına kimlik (saklama, yenileme, iptal — ölçüldü), `mcp` SDK'nın OAuth yardımcıları
+(yetki sunucusu keşfi RFC 9728 / 8414, istemci kaydı DCR, istemci meta veri adresi). Kendi kodumuz: portalın iki
+istekli akışı (başlat / geri dönüş) ve ürün ekranları.
+
+**KK0 — ölçüm (kod yok, yerel + herkese açık meta veri):**
+- LiteLLM'de kurum takımına ait anahtar `user_id` ile üretilebiliyor mu, kullanıcının takım üyesi olması gerekiyor mu
+  (harcama ve hız sınırı yine takımda mı).
+- Atlassian Rovo MCP'nin (`mcp.atlassian.com`) MCP yetki akışını destekleyip desteklemediği: korunan kaynak meta
+  verisi, yetki sunucusu, DCR uç noktası (yalnızca herkese açık `/.well-known` okunur; hesap açılmaz).
+- DCR ile alınan istemciyle LiteLLM `authorization_code` sunucusunun yenileme yapabildiği (yerel deneme alanında).
+
+**KK1 — ön koşul (platform):**
+- Her portal kullanıcısına LiteLLM kullanıcısı (`user_id` = kalıcı kimlik), ilk sohbet anahtarında idempotent açılır;
+  sohbet / değerlendirme / otonom anahtarları o `user_id` ile (KK0 sonucuna göre takım üyeliği). Kullanıcı kurumdan
+  çıkınca LiteLLM kullanıcısı ve saklanan bütün belirteçleri silinir (olay tüketicisi).
+- Davranış değişmez: kurum kipindeki bağlantılar bugünkü gibi; testler + mevcut e2e.
+
+**KK2 — kimlik kipi ve OAuth akışı (connections + portal):**
+- Göç: `mcp_connections.identity_mode` (`tenant` | `user` | `mixed`) + bağlantının OAuth istemci bilgisi (yetki sunucusu
+  meta verisi, istemci kimliği, sır `secretbox` ile şifreli, kapsamlar). RLS + FORCE.
+- Bağlarken: keşif + DCR (`mcp` SDK yardımcıları); DCR yoksa yönetici istemci kimliği / sırrını girer. LiteLLM kaydı:
+  `user` → `oauth2` + `authorization_code` (yenileme için yetki sunucusunun belirteç adresi); `mixed` → iki sunucu
+  (okuma araçları kurum kimliğiyle, yazma araçları kullanıcı kimliğiyle; araç sınıflandırması mevcut).
+- Portal akışı: `POST /connections/{id}/oauth/start` → yetki adresi (PKCE + `state`, Redis'te kısa ömürlü; portal
+  Redis ACL'sine yeni önek) → sağlayıcı → `GET /connections/oauth/callback` → kod değişimi → belirteç kullanıcının
+  anahtarıyla geçide kaydedilir → kullanıcı geldiği ekrana döner. Dışa çağrılar `mcp-egress` vekilinden.
+- Katalog: kullanıcı kipindeki bağlantının araç listesi bağlayan yöneticinin kendi bağlantısıyla alınır ve yenilenir.
+- Ajan: kullanıcı bağlı değilse araç 401 → adımda "hesap bağlantısı gerekli" → sohbette **"<Sistem> hesabını bağla"**
+  kartı (başlat bağlantısı); yazma kartı da aynı. Denetim kaydına "kimin kimliğiyle".
+- Portal: bağlantı formunda kimlik kipi; kurum kipi bugünkü gibi.
+
+**KK3 — Bağlı hesaplarım:** kullanıcının bağlı sistemleri, durum, süre, kaldır; yönetici görünümünde bağlantı başına
+bağlı kişi sayısı (belirteç görünmez) ve "kurum genelinde kapat" (bütün kullanıcı belirteçlerini siler).
+
+**KK4 — OBO:** kurumsal IdP (Keycloak aracılı Entra / Okta) üzerinden belirteç değişimi; ayrı araştırma ve plan.
+
+**Test:** birim (akış durumu, PKCE, `state`, kip yönlendirmesi), API (başlat / geri dönüş, yetkisiz, süresi dolmuş
+state), DB (RLS, sır şifreli), canlı (yerel Keycloak deneme alanı + deneme MCP ucu: bağla → kullanıcı adına çağrı →
+kaldır), e2e yalnızca bağla akışı. **Belge:** ADR-072 eki, docs/02, 03, 07, 08 (egress, Redis ACL), 10, 18 (sırlar).
+
+**Kararlar (TL):** K3 — `mixed` kipi KK2'de mi, sonra mı (öneri: KK2'de; yazmanın kullanıcı kimliğiyle olması asıl
+kazanç, okuma herkese açık kalabilir). K4 — DCR desteklemeyen sistemlerde yönetici istemci bilgisi girişi KK2'de mi
+(öneri: evet, aksi hâlde birçok sistem bağlanamaz).
 
 ## 5. Kapsam dışı
 
