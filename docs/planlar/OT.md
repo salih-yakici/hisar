@@ -335,7 +335,8 @@ hatası gizlenmez.
 
 ## 9. O4 ayrıntılı plan — tam otonomi (kademe 4)
 
-**Durum: TL onayı bekliyor.** Önceki aşama O3 (§8). §3'teki koşul: "O3 bir süre ölçüldükten sonra; yalnızca kapıyı
+**Durum: onaylandı (TL, 2026-10-19: "plan uygundur"; K1–K5 öneriler; ek: pilot olduğu için §9.2'nin geçmiş ve ölçüm
+eşikleri kurum bazında **her iki yöne** ayarlanabilir).** Önceki aşama O3 (§8). §3'teki koşul: "O3 bir süre ölçüldükten sonra; yalnızca kapıyı
 geçen asistan × görev". O3 henüz sunucuda değil; bu yüzden kapı, kademe 3'teki gerçek geçmişi şart koşar (aşağıda
 §9.2). Kod şimdi yazılabilir; hiçbir görev O3'te yeterince çalışmadan kademe 4'e çıkamaz.
 
@@ -369,6 +370,10 @@ langgraph-checkpoint-postgres 3.1.2, LiteLLM imajı):**
   - kendiliğinden kademe inişi olmamış.
 - **Ölçüm** O3'tekinden sıkı: geçme ≥ `task_full_min_score` (%98) ve asistanın yazma listesindeki her araç için soru
   (yalnızca `auto` kuralı olanlar değil).
+- **Eşikler yapılandırmadan, kurum bazında (TL, pilot):** `task_full_min_days` (30), `task_full_min_auto_writes` (20),
+  `task_full_max_failure_pct` (2), `task_full_max_lowerings` (0: inişe izin yok), `task_full_min_score` (98). O3'teki
+  eşiklerden farklı olarak bunlar kurum için **gevşetilebilir** de (platform aralığı geniş: gün 0–90, yazma 0–200,
+  hata 0–20, iniş 0–10, ölçüm 50–100); operatör konsolunun "Otonom görevler" grubunda, gerekçe ve denetimle.
 - **Kurum izni:** kurum ayarında "Tam otonomiye izin ver" (`tenant_full_autonomy`, varsayılan kapalı). Yalnızca
   owner açar; açma ve kapama denetime yazılır (§7.8 istisnası kurum kararıdır).
 - **Dört göz:** `task_autonomy` isteği (ADR-052 eki) yeni hedef seviyesiyle (`level: 4`); isteyen sahibi, onaylayan
