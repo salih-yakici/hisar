@@ -102,8 +102,10 @@ class _Keys:
     def __init__(self):
         self.minted, self.levels = [], []
 
-    async def __call__(self, tenant_id, team, slug, subject, groups, manager, task_id, level=0):
+    async def __call__(self, tenant_id, team, slug, subject, groups, manager, task_id, level=0, tpm=0,
+                       max_spend_cents=0):
         self.minted.append((subject, groups, manager, task_id))
+        self.budget = (tpm, max_spend_cents)
         self.levels.append(level)
         return "sk-task"
 
@@ -127,6 +129,7 @@ async def test_fire_starts_run_as_owner_with_task_key(client, idp, world, schedu
     assert await TaskFire(world, scheduler, keys, runs).fire(t.id, tid) == "started"
     (subject, groups, manager, task_id), = keys.minted
     assert (subject, manager, task_id) == ("u-acme", True, tid)
+    assert keys.budget == (20000, 0)                          # OT O4: kurumun görev bütçesi anahtara gider
     assert runs.started == [("sk-task", assistant["slug"], "Açık kartları özetle.")]
     assert (await client.get(f"/tasks/{tid}")).json()["last_run_id"] is not None
 

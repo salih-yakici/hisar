@@ -77,3 +77,32 @@ async def test_task_autonomy_change_request_is_stored(app_engine, tenants):
         async with tenant_session(sessions, acme) as s:
             await PgApprovals(s, acme, Jobs(), PgAuditLog(s, acme)).propose(
                 "kc-1", Proposal("bilinmeyen_tur", str(uuid.uuid4()), "X", {}, "f" * 32))
+
+
+async def test_budget_and_awaiting_always_notify_owner(app_engine, owner_engine, tenants, urls):
+    """OT O4: bütçeye takılan görev koşusu (LiteLLM `budget_exceeded`) bildirim tercihi "hiç" olsa da sahibine gider;
+    sıradan başarısızlık "hiç"te gitmez. İş yalnızca kimlik taşır."""
+    from dataclasses import replace as dc_replace
+    from datetime import UTC, datetime
+
+    from hisar_core.durable import make_client
+    from modules.harness.adapters.task_notices_db import DbTaskNotices
+    from modules.harness.domain.run import Run
+
+    acme = tenants["acme"]["tenant"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    async with tenant_session(sessions, acme) as s:
+        task = await PgTaskRepository(s, acme).create(
+            TaskDraft("Bütçe", uuid.uuid4(), "Özetle", "0 8 * * *", "none"), "kc-butce")
+    client = make_client(urls["app"])
+    now = datetime.now(UTC)
+    run = Run(uuid.uuid4(), acme, "k", "a", "assistant:x", "failed", {}, None, None, "budget_exceeded", now, now,
+              True, None, task.id)
+    notices = DbTaskNotices(sessions, client)
+    await notices.finished(run)
+    await notices.finished(dc_replace(run, id=uuid.uuid4(), error_code="tool_error"))
+    client.destroy()
+    async with owner_engine.connect() as conn:
+        ids = (await conn.execute(text("SELECT workflow_uuid FROM dbos.workflow_status WHERE workflow_uuid LIKE :p"),
+                                  {"p": f"notify:task_run:{task.id}:%"})).scalars().all()
+    assert len(ids) == 1 and ":budget:kc-butce" in ids[0]

@@ -83,6 +83,23 @@ async def test_task_key_is_task_purpose_with_task_id():
     meta = sent[0]["metadata"]
     assert meta["purpose"] == "task" and meta["task_id"] == str(task) and meta["manager"] is True
     assert sent[0]["user_id"] == "kc-1" and "/gorev-" in sent[0]["key_alias"]
+    assert "tpm_limit" not in sent[0] and "max_budget" not in sent[0]       # sınır verilmediyse alan yok
+
+
+async def test_task_key_budget_uses_litellm_key_limits():
+    """OT O4: görev bütçesi LiteLLM'in kendi anahtar alanlarıyla (aşımda istek LiteLLM'de reddedilir)."""
+    sent: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"key": "sk-x", "token": "h1"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        await LiteLLMAdmin(http, base_url="http://llm", master_key="m").create_chat_key(
+            "team-a", uuid.uuid4(), "acme", (), 600, user="kc-1", task_id=uuid.uuid4(), task_level=4,
+            tpm_limit=20000, max_budget=1.5)
+    assert sent[0]["tpm_limit"] == 20000 and sent[0]["max_budget"] == 1.5
+    assert sent[0]["metadata"]["task_level"] == 4
 
 
 async def test_team_gets_only_customer_models_and_sync_updates_teams_and_ingest_key():

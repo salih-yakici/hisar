@@ -102,8 +102,9 @@ class CallKeys(Protocol):
         ...
 
     async def task_key(self, tenant_id: UUID, team: str, slug: str, subject: str, groups: tuple[str, ...],
-                       manager: bool, task_id: UUID, level: int = 0) -> str:
-        """Otonom görev anahtarı (OT O1): sahibinin kimliğiyle, görev kimlikli ve kademeli, önbelleksiz."""
+                       manager: bool, task_id: UUID, level: int = 0, tpm: int = 0, max_spend_cents: int = 0) -> str:
+        """Otonom görev anahtarı (OT O1): sahibinin kimliğiyle, görev kimlikli ve kademeli, önbelleksiz. `tpm` /
+        `max_spend_cents` (OT O4): LiteLLM'in anahtar sınırları (`tpm_limit`, `max_budget`); 0 = yok."""
         ...
 
     async def renew(self, tenant_id: UUID, subject: str, groups: tuple[str, ...], manager: bool = False) -> None:

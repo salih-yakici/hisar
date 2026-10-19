@@ -1521,7 +1521,8 @@ class FakeApiKeyGateway:
         return key.id, secret
 
     async def create_chat_key(self, team_id, tenant_id, slug, groups, ttl_s, user=None, manager=False,
-                              task_id=None, task_level=0):
+                              task_id=None, task_level=0, tpm_limit=0, max_budget=None):
+        self.__dict__.setdefault("key_budgets", []).append((tpm_limit, max_budget))
         secret = ("sk-task-" if task_id else "sk-chat-") + secrets.token_urlsafe(8)
         self.__dict__.setdefault("chat_managers", {})[secret] = manager
         if task_id:                                            # OT O1: görev anahtarı (kim, hangi görev)

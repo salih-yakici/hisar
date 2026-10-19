@@ -87,6 +87,14 @@ def observe_task_lowered(reason: str) -> None:
     TASK_LOWERED.labels(reason).inc()
 
 
+# OT O4: görev koşusu LiteLLM anahtar bütçesine takıldı (tpm_limit / max_budget)
+TASK_BUDGET_EXCEEDED = Counter("hisar_task_budget_exceeded_total", "Bütçesine takılan görev koşuları")
+
+
+def observe_task_budget_exceeded() -> None:
+    TASK_BUDGET_EXCEEDED.inc()
+
+
 # FK'sız bütünlük (HS, ANAYASA K2): başka modüldeki silinmiş kayda işaret eden bağ sayısı; beklenen 0. Etiket bağın
 # türü (ör. conversations.assistant); kiracı yok.
 MODEL_RECONCILED = Counter("hisar_models_reconciled_total",

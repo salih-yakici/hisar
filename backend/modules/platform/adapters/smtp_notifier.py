@@ -85,6 +85,8 @@ class SmtpNotifier:
             "failed": ("otonom görevin başarısız oldu", "Otonom görevin bu kez tamamlanamadı. Ayrıntı portalda:"),
             "awaiting": ("otonom görevin onayını bekliyor",
                          "Otonom görevin bir işlem yapmak için onayını bekliyor. Görevler sayfasında karar ver:"),
+            "budget": ("otonom görevin bütçesine takıldı",
+                       "Otonom görevin bu koşuda kurumun görev bütçesine takıldı ve durdu. Ayrıntı portalda:"),
             "lowered": ("otonom görevin onaylı kademeye indi",
                         "Otonom görevin artık yazmaları kendisi yapmıyor; her yazma onayına düşecek. Nedeni portalda:"),
         }.get(kind, ("otonom görev", "Ayrıntı portalda:"))

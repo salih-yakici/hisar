@@ -16,6 +16,7 @@ from modules.harness.domain.run import Run
 from modules.platform.contract import Notice, notify_job
 
 log = logging.getLogger("hisar.tasks")
+BUDGET_CODES = ("budget_exceeded", "quota_exceeded")
 
 
 class DbTaskNotices:
@@ -24,14 +25,17 @@ class DbTaskNotices:
 
     async def finished(self, run: Run) -> None:
         outcome = {"completed": "completed", "requires_action": "awaiting"}.get(run.status, "failed")
+        if outcome == "failed" and run.error_code in BUDGET_CODES:       # OT O4: LiteLLM anahtar bütçesi doldu
+            outcome = "budget"
+            metrics.observe_task_budget_exceeded()
         metrics.observe_task_run(outcome)
         try:
             async with tenant_session(self._sessions, run.tenant_id) as s:
                 row = (await s.execute(text("""
                     SELECT notify, owner_subject FROM agent_tasks WHERE tenant_id = :t AND id = :i"""),
                     {"t": run.tenant_id, "i": run.task_id})).first()
-                # Onay bekleyen işlem (kademe 2) her zaman bildirilir: sahibi karar vermezse işlem düşer
-                if row is None or (outcome != "awaiting" and (
+                # Onay bekleyen işlem ve bütçe aşımı her zaman bildirilir (sahibinin bir şey yapması gerekir)
+                if row is None or (outcome not in ("awaiting", "budget") and (
                         row.notify == "none" or (row.notify == "failure" and outcome == "completed"))):
                     return
                 await DbosJobs(s, self._jobs).enqueue(notify_job(
