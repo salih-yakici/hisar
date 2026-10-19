@@ -12,6 +12,7 @@ from hisar_core.jobs import Jobs
 from hisar_core.limits import Limit
 from modules.connections.contract import McpConnection, McpTool
 from modules.connections.domain.api_tools import Operation, Request
+from modules.connections.domain.oauth import OAuthClient
 from modules.platform.contract import Approvals, AuditLog, TenantAccount
 from modules.studio.contract import AssistantSlugs
 
@@ -21,9 +22,15 @@ class McpRepository(Protocol):
     async def get(self, connection_id: UUID) -> McpConnection | None: ...
 
     async def create(self, slug: str, name: str, catalog_slug: str | None, url: str, hosting: str,
-                     server_name: str, server_id: str, created_by: UUID | None, context: str | None = None) -> UUID:
+                     server_name: str, server_id: str, created_by: UUID | None, context: str | None = None,
+                     kind: str = "mcp", identity_mode: str = "tenant",
+                     user_server: tuple[str, str] | None = None) -> UUID:
         """Aynı kısa ad → AppError(mcp_connection_exists)."""
         ...
+
+    async def set_catalog_subject(self, connection_id: UUID, subject: str) -> None: ...
+    async def save_oauth_client(self, connection_id: UUID, client: OAuthClient) -> None: ...
+    async def oauth_client(self, connection_id: UUID) -> OAuthClient | None: ...
 
     async def set_status(self, connection_id: UUID, status: str, note: str | None) -> None: ...
     async def set_tools(self, connection_id: UUID, tools: tuple[str, ...],

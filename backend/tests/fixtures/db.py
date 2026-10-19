@@ -25,7 +25,7 @@ TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audi
                  "tenant_skills", "tenant_skill_versions", "generated_files", "api_runs",
                  "assistant_mock_tools", "mcp_tools", "tenant_webhooks", "webhook_deliveries",
                  "tool_rules", "api_connections", "api_operations", "change_requests", "tenant_approval_rules",
-                 "tenant_sandbox_domains"]
+                 "tenant_sandbox_domains", "mcp_oauth_clients"]
 
 PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops", "monitor")}
 
@@ -188,6 +188,10 @@ async def _seed_tenant(sessions, slug: str) -> dict:
         await s.execute(text("INSERT INTO api_operations (tenant_id, connection_id, name, method, path, description, "
                              "kind) VALUES (:t, :c, 'stok', 'get', '/stok', 'Stok miktarını getirir', 'read')"),
                         {"t": ids["tenant"], "c": api_conn})
+        await s.execute(text("INSERT INTO mcp_oauth_clients (tenant_id, connection_id, authorization_endpoint, "
+                             "token_endpoint, registration, client_id) SELECT :t, id, 'https://as.example.com/a', "
+                             "'https://as.example.com/t', 'dcr', 'c1' FROM mcp_connections "
+                             "WHERE tenant_id = :t AND slug = 'ik-sistemi'"), {"t": ids["tenant"]})
         await s.execute(text("INSERT INTO change_requests (tenant_id, kind, target, target_label, payload, "
                              "fingerprint, requested_by, expires_at) VALUES (:t, 'publish_rules', 'publish_rules', "
                              "'Yayın kuralları', '{}'::jsonb, 'x', 'u', now() + interval '7 days')"),

@@ -9,15 +9,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from hisar_core.errors import AppError
 from modules.connections.contract import McpConnection, McpTool
+from modules.connections.domain.oauth import OAuthClient
 
 _COLS = ("id, slug, name, catalog_slug, url, hosting, status, review_note, server_id, server_name, enabled_tools, "
-         "created_at, reviewed_at, write_tools, context, kind")
+         "created_at, reviewed_at, write_tools, context, kind, identity_mode, user_server_id, user_server_name, "
+         "catalog_subject")
 
 
 def _row(r) -> McpConnection:
     return McpConnection(r.id, r.slug, r.name, r.catalog_slug, r.url, r.hosting, r.status, r.review_note,
                          r.server_id, r.server_name, tuple(r.enabled_tools), r.created_at, r.reviewed_at,
-                         tuple(r.write_tools), r.context, r.kind)
+                         tuple(r.write_tools), r.context, r.kind, r.identity_mode, r.user_server_id,
+                         r.user_server_name, r.catalog_subject)
 
 
 class PgMcpRepository:
@@ -38,15 +41,20 @@ class PgMcpRepository:
 
     async def create(self, slug: str, name: str, catalog_slug: str | None, url: str, hosting: str,
                      server_name: str, server_id: str | None, created_by: UUID | None, context: str | None = None,
-                     kind: str = "mcp") -> UUID:
+                     kind: str = "mcp", identity_mode: str = "tenant", user_server: tuple[str, str] | None = None,
+                     ) -> UUID:
+        """`user_server`: karma kipte kullanıcı kimlikli ikinci sunucu (ad, LiteLLM kimliği)."""
         try:
             async with self._s.begin_nested():
                 return (await self._s.execute(text("""
                     INSERT INTO mcp_connections (tenant_id, slug, name, catalog_slug, url, hosting, server_name,
-                                                 server_id, created_by, context, kind)
-                    VALUES (:t, :slug, :n, :c, :u, :h, :sn, :sid, :by, :ctx, :k) RETURNING id"""),
+                                                 server_id, created_by, context, kind, identity_mode,
+                                                 user_server_name, user_server_id)
+                    VALUES (:t, :slug, :n, :c, :u, :h, :sn, :sid, :by, :ctx, :k, :im, :usn, :usid) RETURNING id"""),
                     {"t": self._t, "slug": slug, "n": name, "c": catalog_slug, "u": url, "h": hosting,
-                     "sn": server_name, "sid": server_id, "by": created_by, "ctx": context, "k": kind})).scalar_one()
+                     "sn": server_name, "sid": server_id, "by": created_by, "ctx": context, "k": kind,
+                     "im": identity_mode, "usn": user_server[0] if user_server else None,
+                     "usid": user_server[1] if user_server else None})).scalar_one()
         except IntegrityError:
             raise AppError("mcp_connection_exists", 409, "Bu adla bir bağlantı zaten var") from None
 
@@ -65,6 +73,33 @@ class PgMcpRepository:
         await self._s.execute(text("""
             UPDATE mcp_connections SET server_id = :sid, updated_at = now() WHERE tenant_id = :t AND id = :i"""),
             {"t": self._t, "i": connection_id, "sid": server_id})
+
+    async def set_catalog_subject(self, connection_id: UUID, subject: str) -> None:
+        await self._s.execute(text("""
+            UPDATE mcp_connections SET catalog_subject = :s, updated_at = now() WHERE tenant_id = :t AND id = :i"""),
+            {"t": self._t, "i": connection_id, "s": subject})
+
+    async def save_oauth_client(self, connection_id: UUID, client: OAuthClient) -> None:
+        await self._s.execute(text("""
+            INSERT INTO mcp_oauth_clients (tenant_id, connection_id, issuer, authorization_endpoint, token_endpoint,
+                                           registration, client_id, client_secret_enc, scopes)
+            VALUES (:t, :c, :iss, :a, :tok, :reg, :cid, :sec, :sc)
+            ON CONFLICT (tenant_id, connection_id) DO UPDATE
+               SET issuer = EXCLUDED.issuer, authorization_endpoint = EXCLUDED.authorization_endpoint,
+                   token_endpoint = EXCLUDED.token_endpoint, registration = EXCLUDED.registration,
+                   client_id = EXCLUDED.client_id, client_secret_enc = EXCLUDED.client_secret_enc,
+                   scopes = EXCLUDED.scopes, updated_at = now()"""),
+            {"t": self._t, "c": connection_id, "iss": client.issuer, "a": client.authorization_endpoint,
+             "tok": client.token_endpoint, "reg": client.registration, "cid": client.client_id,
+             "sec": client.client_secret_enc, "sc": list(client.scopes)})
+
+    async def oauth_client(self, connection_id: UUID) -> OAuthClient | None:
+        r = (await self._s.execute(text("""
+            SELECT issuer, authorization_endpoint, token_endpoint, registration, client_id, client_secret_enc, scopes
+              FROM mcp_oauth_clients WHERE tenant_id = :t AND connection_id = :c"""),
+            {"t": self._t, "c": connection_id})).first()
+        return OAuthClient(r.issuer, r.authorization_endpoint, r.token_endpoint, r.registration, r.client_id,
+                           r.client_secret_enc, tuple(r.scopes)) if r else None
 
     async def set_note(self, connection_id: UUID, note: str | None) -> None:
         await self._s.execute(text("""

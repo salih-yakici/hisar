@@ -36,6 +36,17 @@ class McpServer:
     write_tools: tuple[str, ...] = ()     # kurumun onaylı yazma için açtığı araçlar (ADR-040)
     context: str | None = None            # kurumun bağlantı bilgisi (site, varsayılan proje…), talimata eklenir
     catalog_slug: str | None = None       # katalog kartı: araç sonucu ipuçları
+    identity_mode: str = "tenant"         # tenant | user | mixed (ADR-072)
+    user_server_name: str | None = None   # karma kipte yazma araçlarının sunucusu (kullanıcı kimliği)
+
+    def server_for(self, write: bool) -> str:
+        """Aracın çağrıldığı LiteLLM sunucusu: karma kipte yazma kullanıcı kimliğiyle ikinci sunucudan."""
+        return self.user_server_name if write and self.user_server_name else self.server_name
+
+    def per_user(self, write: bool) -> bool:
+        """Çağrı kullanıcının kendi belirteciyle mi (bağlı değilse "hesabını bağla")."""
+        return self.identity_mode == "user" or (self.identity_mode == "mixed" and write)
+
 
 @dataclass(frozen=True)
 class CatalogTool:
@@ -247,6 +258,10 @@ class McpConnection:
     write_tools: tuple[str, ...] = ()      # onaylı yazma (ADR-040)
     context: str | None = None             # asistanlara verilen bağlantı bilgisi (site, proje…)
     kind: str = "mcp"                      # mcp | api (REST API, köprü üzerinden; ADR-051)
+    identity_mode: str = "tenant"          # tenant | user | mixed (ADR-072)
+    user_server_id: str | None = None      # karma kipte kullanıcı kimlikli ikinci sunucu
+    user_server_name: str | None = None
+    catalog_subject: str | None = None     # araç listesini kendi hesabıyla okuyan yönetici (kullanıcı / karma kip)
 
 
 @dataclass(frozen=True)
