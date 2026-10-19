@@ -166,13 +166,32 @@ sayacı, alarm eşiği %50 + en az 4 koşu/saat; kademe 2'yi üye de açar (K2).
 
 ## 8. O3 ayrıntılı plan — kurallara uyan yazma kendiliğinden (kademe 3)
 
-**Durum: TL onayı bekliyor.** Önceki aşama O2 (§7). Hazır çözüm kontrolü (§6): yeni kütüphane yok, yeni servis yok.
+**Durum: TL onayı bekliyor (2026-10-19 güncellemesi: ADR-049 notu, çerçeve karşılaştırması, görev belleği K5).**
+Önceki aşama O2 (§7). Hazır çözüm kontrolü (§6): yeni kütüphane yok, yeni servis yok.
 Kullanılacaklar:
 - kurum araç kuralları (ADR-049: araç + argüman koşulları, `task` kanalı zaten var);
 - izin katmanının tek karar noktası (`policy.decide`) ve otomatik yazma kaydı (`record_auto`, ADR-046);
 - DG ölçümü (tekrar, kararsızlık, beklenen araç örüntüsü; ADR-047);
 - dört göz (`uow.approvals.propose`, ADR-052);
 - kullanıcı kimlikli bağlantı (`identity_mode`, ADR-072).
+
+**Çerçeve karşılaştırması (LangChain 1.4.4 / LangGraph 1.2.12 kaynak kodu, kurulu paketler):**
+- **Koşullu onay:** `HumanInTheLoopMiddleware` (`langchain/agents/middleware/human_in_the_loop.py`) araç başına
+  `InterruptOnConfig.when: Callable[[ToolCallRequest], bool]` alır: koşul tutmazsa çağrı onaysız çalışır. Bu, `auto`
+  kuralının çerçevedeki karşılığıdır, yani yaklaşım çerçeveyle aynı anlamda. Ara katmanın kendisini kullanmıyoruz;
+  gerekçe ADR-059 K2 (H20 §8 adım 4) ve değişmedi: bir cevabın bütün yazmalarını tek interrupt'ta topluyor, kurum
+  kuralının `deny`'ından önce çalışıyor, bekleyen işlem kaydı ve süre ek katman istiyor. `auto` bugünkü araç
+  katmanımızda, `api_auto_tools`'un durduğu yerde (`tool_middleware.py`) karar olur; ikinci yol açılmaz.
+- **Bütçe:** `ToolCallLimitMiddleware(tool_name, run_limit, exit_behavior)` koşu başına çağrıyı sayar; aşımda çağrıyı
+  engeller ya da koşuyu bitirir. İstediğimiz davranış farklı: aşımda yazma **onaya düşmeli**, sayaç yalnızca
+  otomatik yazmaları saymalı ve gün başına görev sayacı da olmalı. Bu yüzden kullanılmaz; sayaç `auto` kararıyla aynı
+  yerde tutulur. Yama değildir, çünkü çerçevenin özelliği kapatılıp yerine paraleli yazılmıyor; o özellik bu davranışı
+  hiç sunmuyor.
+- **Koşular arası bellek — boşluk (§8.6):** LangGraph'ta zamanlanmış koşu bir thread'e bağlanır
+  (`langgraph_sdk` `crons.create_for_thread`) ve önceki koşuların durumu checkpointer'dan gelir. Uzun süreli bellek
+  için `BaseStore` (`langgraph/store/postgres`) vardır. Bizde her görev koşusu yeni bir thread'de başlıyor; görev "dün
+  neyi yaptım" bilmiyor. Kademe 0–2'de insan arada olduğu için sorun küçük. Kademe 3'te aynı işlemi iki kez yapma
+  riski doğuyor (ör. aynı kartı ikinci kez kapatmak).
 
 **Hedef:** görev, kurumun açıkça izin verdiği yazma işlemlerini (araç + argüman kuralı) onay beklemeden yapar. Kurala
 uymayan her yazma O2'deki gibi sahibinin onay kutusuna düşer. Kademe 3 kendiliğinden açılmaz, kendiliğinden kapanabilir.
@@ -182,8 +201,14 @@ uymayan her yazma O2'deki gibi sahibinin onay kutusuna düşer. Kademe 3 kendili
   kanalında geçerli; başka kanalda kayıt reddedilir (`tool_rule_invalid`).
 - Koşullar bugünkü gibi (eşit, içinde, ≤, örüntü…). Örnek: `jira.transitionIssue`, `fields.project.key in [SCRUM]` ve
   `transition.name eq Done`.
-- Sıra ve daraltma kuralı korunur: önce `deny` / `approve` kuralları; `auto` yalnızca kademe 3 görevde ve yalnızca
-  eşleşen çağrıda onayı kaldırır. Eşleşmeyen çağrı onaya, `deny` eşleşirse engel.
+- Sıra: önce `deny` / `approve` kuralları; `auto` yalnızca kademe 3 görevde ve yalnızca eşleşen çağrıda onayı
+  kaldırır. Eşleşmeyen çağrı onaya, `deny` eşleşirse engel.
+- **Anayasa / ADR notu:** ADR-049'a göre kurum kuralları izin katmanının kararını **yalnızca daraltır**. `auto`
+  sonucu kararı **genişletiyor** (onay → onaysız). Bu yüzden O3, ADR-049'un değiştirilmesi demektir; ADR-075 ile
+  birlikte ADR-049 eki yazılır: "kurallar daraltır; tek istisna `task` kanalında, kademe 3 görevde, kapıyı geçmiş
+  görev için `auto`". Genişletme yalnızca dört göz ve ölçüm kapısıyla mümkün ve her otomatik yazma denetime
+  yazılır; §7.8'deki "yazma varsayılan kapalı ve onaylı" kuralı bu açık istisna kararıyla korunur (§2'deki kural).
+  `deny` ve `approve` her zaman `auto`'dan önce gelir; `auto`, çalıştırılmış bir `deny`'ı aşamaz.
 - `auto` kuralını yalnızca owner/admin yazar. Kurum dört göz bayrağı "kurum kuralları" açıksa bugünkü gibi onaya düşer.
 
 **2. Kademe 3'ün kapısı (görev başına, üç şartın hepsi):**
@@ -232,7 +257,18 @@ uymayan her yazma O2'deki gibi sahibinin onay kutusuna düşer. Kademe 3 kendili
   - `TaskAutoWriteFailureRateHigh`: 1 saatte en az 5 otomatik yazma ve %20'den fazlası başarısız;
   - `TaskAutoBudgetExceeded`: bütçe aşımı oranı.
 
-**6. Belge:** ADR-075 (kademe 3, kapı, `auto` kuralı), ADR-049 eki (yeni sonuç), ADR-052 eki (`task_autonomy` isteği),
+**6. Koşular arası görev belleği (çerçeve boşluğu, K5):** iki seçenek var, ikisi de çerçevenin kendi mekanizması:
+- (a) **Görevin kendi thread'i:** LangGraph'ın zamanlanmış koşu modeli. Her görev koşusu görevin kalıcı thread'inde
+  sürer; önceki koşuların mesajları ve araç sonuçları checkpointer'dan gelir. Bağlamın büyümesini bugünkü
+  `ContextEditingMiddleware` sınırlar. Kod az: `runs` zaten thread kimliği taşıyor (Agent Protocol, H20 adım 8).
+  Bedeli: thread uzadıkça token artar, eski koşu içeriği bağlamda tutulur.
+- (b) **`BaseStore` (`AsyncPostgresStore`):** görev başına ad alanı (`("task", task_id)`), modele "yaptıklarım"
+  aracı. Bağlam küçük kalır, ama yeni bir çerçeve bileşeni gelir (şema bizim göçümüzle, kiracı RLS'i) ve modelin
+  aracı doğru kullanması gerekir.
+- Her iki seçenekte de otomatik yazmanın kendisi idempotent tutulur: aynı araç ve aynı argüman aynı görevde
+  `task_auto_dedupe_h` (24) saat içinde ikinci kez gelirse onaya düşer. Bu, belleğe güvenmeyen bir son korumadır.
+
+**7. Belge:** ADR-075 (kademe 3, kapı, `auto` kuralı, görev belleği), ADR-049 eki (yeni sonuç), ADR-052 eki (`task_autonomy` isteği),
 docs/02, 03, 07, 10, 11.
 
 **Test:**
@@ -252,11 +288,20 @@ docs/02, 03, 07, 10, 11.
   - tetikte kapı tutmazsa kademe 2 ve bildirim;
   - bütçe aşımı onaya düşer;
   - üst üste hata kademe indirir;
-  - denetim kaydında argüman yok.
+  - denetim kaydında argüman yok;
+  - aynı araç + argüman 24 saat içinde ikinci kez onaya düşer;
+  - görev koşuları görevin thread'inde, önceki koşu bağlamda (K5 a).
 - API + DB (RLS).
 
 Canlı: demo MCP yazma aracıyla `auto` kuralı, ölçüm, dört göz (iki yöneticili e2e kiracısı), olay → kendisi yaptı;
 kuralı tutmayan argüman → onay kutusu. E2E: kademe 3 isteği → onay → olay → "Kendisi yaptı".
+
+**Çerçeveyle kıyasta O3 dışında kalan boşluklar (ileride):**
+- Onay kararında `edit` ve `respond` (HITL karar türleri): sahibi argümanı düzeltip onaylasın ya da modele not
+  düşsün. Bugün yalnızca onay ve ret var. Onay kutusu için değerli; ayrı küçük iş.
+- Agent Protocol'de zamanlanmış koşu ucu (`/runs/crons`, `langgraph_sdk` `crons`): API müşterisi görevi SDK'yla
+  kursun. Bugün görevler yalnızca portaldan. İstek gelince (§16).
+- Uzun, çok adımlı otonom işte plan aracı (`TodoListMiddleware`, `write_todos`): O4'te değerlendirilir.
 
 **Kararlar (TL):**
 - K1 — İzin kaynağı ne olsun? Öneri: kurum kuralına yeni `auto` sonucu (argüman koşulu zaten orada, tek yerde
@@ -271,6 +316,9 @@ kuralı tutmayan argüman → onay kutusu. E2E: kademe 3 isteği → onay → ol
   Eşikler kısıt olarak tanımlanır (`task_autonomy_min_score` vb.); kurum yükseltebilir, düşüremez.
 - K4 — Kademe 3'ü kim isteyebilir? Öneri: görevin sahibi (üye de), onay ondan farklı bir owner/admin'den. Alternatif:
   yalnızca owner/admin ister.
+- K5 — Koşular arası görev belleği (§8.6)? Öneri: **(a) görevin kendi thread'i**. LangGraph'ın zamanlanmış koşu
+  modeli bu; checkpointer ve bağlam kırpma zaten var, yeni bileşen gelmiyor. (b) `BaseStore` O4'te (uzun ömürlü,
+  çok koşulu görevler) yeniden değerlendirilir.
 
 ## 5. Kapsam dışı
 
