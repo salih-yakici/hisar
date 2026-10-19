@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { errorMessage } from "@/lib/errors"
 import { k } from "@/lib/i18n"
 import type { Task } from "../api"
-import { useRequestAutonomy, useTaskAutonomy } from "../hooks"
+import { useRequestAutonomy, useTaskAutonomy, useWithdrawAutonomy } from "../hooks"
 
 const LABELS: Record<string, string> = {
   rules: k("Kural"),
@@ -27,6 +27,18 @@ export function TaskAutonomySection({ task }: { task: Task }) {
   const active = task.level === 3
   const gate = useTaskAutonomy(task.id, !active)
   const request = useRequestAutonomy()
+  const withdraw = useWithdrawAutonomy()
+  const pending = gate.data?.pending_request_id ?? null
+  const cancel = async () => {
+    if (!pending) return
+    try {
+      await withdraw.mutateAsync(pending)
+    } catch (e) {
+      toast.error(errorMessage(e))
+      return
+    }
+    toast.success(t("İstek geri çekildi."))
+  }
   const [note, setNote] = useState("")
   const send = async () => {
     try {
@@ -91,7 +103,20 @@ export function TaskAutonomySection({ task }: { task: Task }) {
                 </Link>
               </p>
             )}
-            {task.mine && gate.data.passed && (
+            {pending && (
+              <div role="status" className="flex flex-wrap items-center gap-2 text-sm">
+                <StatusBadge tone="warning">{t("Onay bekliyor")}</StatusBadge>
+                <span className="text-muted-foreground">
+                  {t("Başka bir yönetici Onay istekleri'nden karar verecek.")}
+                </span>
+                {task.mine && (
+                  <Button size="sm" variant="ghost" disabled={withdraw.isPending} onClick={() => void cancel()}>
+                    {t("İsteği geri çek")}
+                  </Button>
+                )}
+              </div>
+            )}
+            {task.mine && gate.data.passed && !pending && (
               <div className="flex flex-col gap-2">
                 <label htmlFor="kademe3-not" className="text-sm font-medium">
                   {t("Onaylayana not (isteğe bağlı)")}

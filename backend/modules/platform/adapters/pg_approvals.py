@@ -83,7 +83,10 @@ class PgApprovals:
                      "p": json.dumps(proposal.payload, ensure_ascii=False, default=str), "f": proposal.fingerprint,
                      "s": json.dumps(proposal.summary, ensure_ascii=False), "n": proposal.note, "by": actor,
                      "em": email, "ex": datetime.now(UTC) + timedelta(days=TTL_DAYS)})).one()
-        except IntegrityError:
+        except IntegrityError as exc:
+            # Yalnızca "aynı hedefte bekleyen istek" (tekil dizin); başka bütünlük hatası (ör. tür kısıtı) gizlenmez
+            if getattr(getattr(exc.orig, "diag", None), "constraint_name", None) != "change_requests_one_pending":
+                raise
             raise AppError("change_request_exists", 409,
                            "Bu hedef için bekleyen bir onay isteği zaten var; önce o sonuçlansın") from None
         request = _row(row)

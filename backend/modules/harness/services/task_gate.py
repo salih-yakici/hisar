@@ -21,7 +21,11 @@ async def gate_checks(uow, task: AgentTask) -> tuple[list[GateCheck], dict]:
                             limits[Limit.TASK_AUTONOMY_CASES_PER_TOOL])
     if assistant is None or assistant.published_fingerprint is None:
         return check([], None, thresholds, datetime.now(UTC)), {}
-    bound = set(assistant.definition.mcp)
+    published = await uow.assistants.version(assistant.id, assistant.published_version) \
+        if assistant.published_version is not None else None
+    if published is None:
+        return check([], None, thresholds, datetime.now(UTC)), {}
+    bound = set(published.definition.mcp)      # yayındaki sürümün bağlantıları (taslakta eklenen sayılmaz)
     connections = {c.slug: c for c in await uow.mcp.list() if c.slug in bound}
     rules = [r for r in await uow.tool_rules.list()
              if r.effect == "auto" and r.enabled and r.connection in connections

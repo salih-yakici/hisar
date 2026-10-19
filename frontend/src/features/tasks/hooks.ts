@@ -10,6 +10,7 @@ import {
   resumeTask,
   runTask,
   requestAutonomy,
+  withdrawAutonomy,
   stopAllTasks,
   taskApprovalsQueryOptions,
   taskAutonomyQueryOptions,
@@ -56,3 +57,4 @@ export const useApplyTask = () => useTaskMutation(applyTask)
 export const useConfigureTrigger = () => useTaskMutation(configureTrigger)
 export const useDecideTaskAction = () => useTaskMutation(decideTaskAction)
 export const useRequestAutonomy = () => useTaskMutation(requestAutonomy)
+export const useWithdrawAutonomy = () => useTaskMutation(withdrawAutonomy)

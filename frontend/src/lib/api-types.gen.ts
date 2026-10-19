@@ -6038,6 +6038,8 @@ export interface components {
             checks: components["schemas"]["TaskGateCheckOut"][];
             /** Passed */
             passed: boolean;
+            /** Pending Request Id */
+            pending_request_id?: string | null;
         };
         /** TaskDecisionIn */
         TaskDecisionIn: {

@@ -795,7 +795,8 @@ POST   /tasks/approvals/{run_id}/{action_id} {decision: approve | reject} → 20
 ```
 TaskOut += level 0–3, lowered_reason (kademe 3'ten kendiliğinden inişin nedeni)
 TaskRunOut += auto: [adım]                     (görevin kendisi yaptığı yazmalar)
-GET    /tasks/{id}/autonomy            → {checks: [{key: rules|eval|cases|identity, ok, detail}], passed}
+GET    /tasks/{id}/autonomy            → {checks: [{key: rules|eval|cases|identity, ok, detail}], passed,
+                                          pending_request_id}   (bekleyen istek: isteyen /change-requests/{id}/withdraw)
 POST   /tasks/{id}/autonomy {note?}    → 202 {change_request} (yalnızca sahibi; kapı tutmalı; kurumda başka yönetici)
                                          onay: /change-requests/{id}/approve (başka yönetici) → görev kademe 3
 ```

@@ -124,6 +124,7 @@ class TaskAutonomyOut(BaseModel):
     """Kademe 3'ün kapısı (OT O3): satırlar; hepsi tutarsa sahibi dört göz isteği açabilir."""
     checks: list[TaskGateCheckOut]
     passed: bool
+    pending_request_id: UUID | None = None   # bekleyen kademe 3 isteği (geri çekme: /change-requests/{id}/withdraw)
 
 
 class TaskAutonomyIn(BaseModel):

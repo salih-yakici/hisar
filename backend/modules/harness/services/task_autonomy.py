@@ -25,10 +25,14 @@ class TaskAutonomyService:
     def __init__(self, scope: TaskScope) -> None:
         self._scope = scope
 
-    async def gate(self, actor: Principal, task_id: UUID) -> list[GateCheck]:
+    async def gate(self, actor: Principal, task_id: UUID) -> tuple[list[GateCheck], UUID | None]:
+        """Kapının satırları ve görevin bekleyen kademe 3 isteği (varsa; sahibi geri çekebilir)."""
         async with self._scope(actor.tenant_id) as uow:
             task = visible(actor, await uow.tasks.get(task_id))
-            return (await gate_checks(uow, task))[0]
+            checks = (await gate_checks(uow, task))[0]
+            pending = next((r.id for r in await uow.approvals.list(True)
+                            if r.kind == KIND and r.target == str(task.id)), None)
+        return checks, pending
 
     async def request(self, actor: Principal, task_id: UUID, note: str | None) -> None:
         """Kapı tutuyorsa dört göz isteği (202, `PendingApproval`); görev kademe 3 olmaz, onay bekler."""

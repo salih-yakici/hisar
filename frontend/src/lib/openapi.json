@@ -8499,6 +8499,18 @@
           "passed": {
             "title": "Passed",
             "type": "boolean"
+          },
+          "pending_request_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Request Id"
           }
         },
         "required": [

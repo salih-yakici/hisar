@@ -131,3 +131,36 @@ async def test_fire_skips_while_task_awaits_approval(client, idp, world, mcp_gw,
          "action": {"id": str(uuid.uuid4()), "tool": TOOL}})
     runs = _Runs()
     assert await TaskFire(world, scheduler, _Keys(), runs).fire(t.id, tid) == "skipped" and runs.started == []
+
+
+async def test_gate_uses_published_connections_not_draft(client, idp, world, mcp_gw, resolver, scheduler):  # noqa: F811
+    """Taslakta bağlantı çıkarılsa da yayındaki sürüm bağlıysa kural sayılır (kanal yayındaki sürümü çalıştırır)."""
+    t, assistant, task = await _setup(client, idp, world, mcp_gw, resolver)
+    _eval(world, t, assistant)
+    draft = {"name": "İzin görevlisi", "definition": {"model": "strong", "system_prompt": "İzin talebi aç.",
+                                                       "tools": [], "mcp": [], "mcp_write": False}}
+    assert (await client.put(f"/assistants/{assistant['id']}", json=draft, headers=CSRF)).status_code == 200
+    assert (await _gate(client, task))["passed"] is True
+
+
+async def test_member_requests_and_withdraws_own_request(client, idp, world, mcp_gw, resolver, scheduler):  # noqa: F811
+    """Üye kendi görevi için kademe 3 ister ve kendi isteğini geri çeker; başka üyenin isteğini göremez (404)."""
+    t, assistant, _ = await _setup(client, idp, world, mcp_gw, resolver)
+    _eval(world, t, assistant)
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    world.add_user(t, "u-diger", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    task = (await client.post("/tasks", json=_body(assistant["id"], name="Üyenin görevi", level=2),
+                              headers=CSRF)).json()
+    r = await client.post(f"/tasks/{task['id']}/autonomy", json={}, headers=CSRF)
+    assert r.status_code == 202, r.text
+    cr = r.json()["change_request"]["id"]
+    assert (await _gate(client, task))["pending_request_id"] == cr
+    await sign_in(client, idp, claims("u-diger", "acme"))
+    assert (await client.post(f"/change-requests/{cr}/withdraw", headers=CSRF)).status_code == 404
+    await sign_in(client, idp, claims("u-acme", "acme"))
+    assert (await client.post(f"/change-requests/{cr}/withdraw", headers=CSRF)).status_code == 403   # yönetici
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    r = await client.post(f"/change-requests/{cr}/withdraw", headers=CSRF)
+    assert r.status_code == 200 and r.json()["status"] == "withdrawn"
+    assert (await _gate(client, task))["pending_request_id"] is None

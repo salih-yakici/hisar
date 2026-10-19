@@ -70,3 +70,6 @@ export const decideTaskAction = ({ approval, approve }: { approval: TaskApproval
 /** Kademe 3 isteği (dört göz): 202 + değişiklik isteği; başka bir yönetici onaylayınca görev kademe 3 olur. */
 export const requestAutonomy = ({ id, note }: { id: string; note?: string }) =>
   api.post<unknown>(`${one(id)}/autonomy`, { note: note || null })
+/** Bekleyen kademe 3 isteğini geri çek (yalnızca isteyen; üye de olabilir). */
+export const withdrawAutonomy = (requestId: string) =>
+  api.post<unknown>(`/change-requests/${encodeURIComponent(requestId)}/withdraw`)

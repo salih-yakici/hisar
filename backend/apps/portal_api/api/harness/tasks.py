@@ -132,8 +132,8 @@ async def apply(task_id: UUID, principal: Principal = Depends(current_principal)
 async def autonomy_gate(task_id: UUID, principal: Principal = Depends(current_principal),
                         svc: TaskAutonomyService = Depends(get_task_autonomy)):
     """Kademe 3'ün kapısı (OT O3): kural, ölçüm, araç sorusu, kimlik."""
-    checks = await svc.gate(principal, task_id)
-    return TaskAutonomyOut(checks=[asdict(c) for c in checks], passed=passed(checks))
+    checks, pending = await svc.gate(principal, task_id)
+    return TaskAutonomyOut(checks=[asdict(c) for c in checks], passed=passed(checks), pending_request_id=pending)
 
 
 @router.post("/{task_id}/autonomy", status_code=202)

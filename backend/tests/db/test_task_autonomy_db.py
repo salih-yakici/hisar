@@ -2,10 +2,13 @@
 iniş (neden, denetim); argüman saklanmaz, yalnızca özet; kiracı ayrımı (RLS)."""
 import uuid
 
+import pytest
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
+from hisar_core.errors import AppError
 from modules.harness.adapters.pg_tasks import PgTaskRepository
 from modules.harness.adapters.task_autonomy_db import DbTaskAutonomy
 from modules.harness.domain.tasks import TaskDraft, write_digest
@@ -64,3 +67,13 @@ async def test_task_autonomy_change_request_is_stored(app_engine, tenants):
         pending = await PgApprovals(s, acme, Jobs(), PgAuditLog(s, acme)).propose(
             "kc-1", Proposal("task_autonomy", str(uuid.uuid4()), "Görev", {"task_id": "x"}, "f" * 32))
     assert pending.request.kind == "task_autonomy" and pending.request.status == "pending"
+    target = pending.request.target
+    async with tenant_session(sessions, acme) as s:                       # aynı hedefte bekleyen: tekil dizin
+        approvals = PgApprovals(s, acme, Jobs(), PgAuditLog(s, acme))
+        with pytest.raises(AppError) as exc:
+            await approvals.propose("kc-1", Proposal("task_autonomy", target, "Görev", {}, "f" * 32))
+        assert exc.value.code == "change_request_exists"
+    with pytest.raises(IntegrityError):                                    # başka bütünlük hatası gizlenmez
+        async with tenant_session(sessions, acme) as s:
+            await PgApprovals(s, acme, Jobs(), PgAuditLog(s, acme)).propose(
+                "kc-1", Proposal("bilinmeyen_tur", str(uuid.uuid4()), "X", {}, "f" * 32))

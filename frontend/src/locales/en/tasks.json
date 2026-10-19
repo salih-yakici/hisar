@@ -135,5 +135,8 @@
   "Yeniden iste": "Request again",
   "Kendisi yaptı": "Done automatically",
   "{{count}} yazma işlemi_one": "{{count}} write action",
-  "{{count}} yazma işlemi_other": "{{count}} write actions"
+  "{{count}} yazma işlemi_other": "{{count}} write actions",
+  "İstek geri çekildi.": "Request withdrawn.",
+  "Başka bir yönetici Onay istekleri'nden karar verecek.": "Another admin will decide in Approval requests.",
+  "İsteği geri çek": "Withdraw request"
 }

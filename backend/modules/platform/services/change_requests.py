@@ -58,13 +58,20 @@ class ChangeRequestsService:
         return await self._decide(actor, request, "rejected", clean_decision_note(note, required=True))
 
     async def withdraw(self, actor: Principal, request_id: UUID) -> ChangeRequest:
-        request = await self._pending(actor, request_id)
+        """İsteyen geri çeker — rolü ne olursa olsun (üye de istek açabilir: görev kademe 3, OT O3). Üye başkasının
+        isteğini göremez (404); yönetici görür ama geri çekemez (403)."""
+        request = await self._open(actor, request_id)
         if request.requested_by != actor.subject:
+            if actor.role not in (Role.OWNER, Role.ADMIN):
+                raise AppError("not_found", 404, "İstek bulunamadı")
             raise AppError("forbidden", 403, "Yalnızca isteyen geri çekebilir")
         return await self._decide(actor, request, "withdrawn", None)
 
     async def _pending(self, actor: Principal, request_id: UUID) -> ChangeRequest:
         actor.require_role(Role.OWNER, Role.ADMIN)
+        return await self._open(actor, request_id)
+
+    async def _open(self, actor: Principal, request_id: UUID) -> ChangeRequest:
         async with self._scope(actor.tenant_id) as uow:
             request = _found(await uow.approvals.get(request_id))
         if request.status != "pending":

@@ -328,8 +328,10 @@ Arka uç 2043 test, ön yüz 189, promtool `TaskAutoWriteFailureRateHigh` / `Tas
 `tasks-autonomy.spec.ts` (kullanıcı kimlikli bağlantı + kural + 3 tekrarlı ölçüm + dört göz + imzalı olay → kendisi
 yaptı). Canlıda bulunan iki hata: `change_requests.kind` kısıtında yeni tür yoktu (CHECK ihlali
 `change_request_exists` olarak dönüyordu; göçe eklendi, gerçek SQL testi) ve OAuth deneme sunucusu e2e sonunda açık
-kalıyordu (süreç grubuyla kapanır). Sapma: kapı, asistanın taslak tanımındaki bağlantılara bakar (yayındaki sürümün
-parmak izi ölçümde ayrıca denetlenir).
+kalıyordu (süreç grubuyla kapanır). Teslim sonrası düzeltmeler (TL, 2026-10-19 "başla"): kapı bağlantıları yayındaki
+sürümün tanımından okur (taslakta eklenen sayılmaz); isteyen kendi isteğini rolü ne olursa olsun geri çeker (üye
+başkasınınkini göremez); onay deposu yalnızca tekil dizin ihlalini `change_request_exists`'e çevirir, başka bütünlük
+hatası gizlenmez.
 
 ## 5. Kapsam dışı
 

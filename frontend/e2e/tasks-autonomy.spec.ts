@@ -179,6 +179,9 @@ test("kademe 3: şartlar → onaya gönder → ikinci yönetici onaylar → olay
     await snap(page, info, "o2-kademe3-sartlar")
     await section.getByRole("button", { name: "Onaya gönder" }).click()
     await expect(page.getByText("Onay isteği gönderildi", { exact: false })).toBeVisible()
+    await expect(section.getByRole("status")).toContainText("Onay bekliyor") // bekleyen istek, sahibi geri çekebilir
+    await expect(section.getByRole("button", { name: "İsteği geri çek" })).toBeVisible()
+    await snap(page, info, "o2b-kademe3-bekliyor")
 
     // İkinci yönetici onaylar
     const otherPage = await other.newPage()

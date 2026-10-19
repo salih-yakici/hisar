@@ -8,7 +8,7 @@ from typing import ClassVar, Protocol
 from uuid import UUID
 
 from modules.studio.contract.definition import Definition
-from modules.studio.contract.records import Assistant, GeneralAssistantSettings
+from modules.studio.contract.records import Assistant, AssistantVersion, GeneralAssistantSettings
 from modules.studio.contract.skills import Skill
 
 
@@ -33,6 +33,10 @@ class AssistantLookup(Protocol):
     async def get(self, assistant_id: UUID) -> Assistant | None: ...
 
     async def list(self) -> list[Assistant]: ...
+
+    async def version(self, assistant_id: UUID, version: int) -> AssistantVersion | None:
+        """Yayınlanmış bir sürüm (tanım donmuş): harness (OT O3 kapısı yayındaki sürümün bağlantılarına bakar)."""
+        ...
 
 
 class GeneralAssistantLookup(Protocol):
