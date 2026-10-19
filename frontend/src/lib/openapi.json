@@ -3969,6 +3969,11 @@
             "title": "Answer",
             "type": "string"
           },
+          "attempt": {
+            "default": 0,
+            "title": "Attempt",
+            "type": "integer"
+          },
           "behavior_ok": {
             "anyOf": [
               {
@@ -4043,6 +4048,13 @@
           "position": {
             "title": "Position",
             "type": "integer"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
           },
           "question": {
             "title": "Question",
@@ -4181,6 +4193,13 @@
               }
             ]
           },
+          "repeats": {
+            "default": 1,
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Repeats",
+            "type": "integer"
+          },
           "target": {
             "default": "draft",
             "enum": [
@@ -4250,6 +4269,11 @@
             "title": "Passed",
             "type": "integer"
           },
+          "repeats": {
+            "default": 1,
+            "title": "Repeats",
+            "type": "integer"
+          },
           "started_at": {
             "anyOf": [
               {
@@ -4273,6 +4297,11 @@
           },
           "total": {
             "title": "Total",
+            "type": "integer"
+          },
+          "unstable": {
+            "default": 0,
+            "title": "Unstable",
             "type": "integer"
           },
           "version": {

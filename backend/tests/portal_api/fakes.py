@@ -271,7 +271,7 @@ class _FakeUoW:
                 Limit.SKILL_BODY_MAX_CHARS: 20000, Limit.SKILL_FILES_MAX: 10, Limit.SKILL_TOTAL_MAX_BYTES: 262144,
                 Limit.CHAT_ATTACHMENT_RAW_TTL_H: 24,
                 Limit.EVAL_CASES_PER_ASSISTANT: self._w.eval_cases_per_assistant,
-                Limit.EVAL_RUNS_PER_DAY: self._w.eval_runs_per_day,
+                Limit.EVAL_RUNS_PER_DAY: self._w.eval_runs_per_day, Limit.EVAL_REPEATS_MAX: 5,
                 Limit.CONVERSATION_MESSAGES_MAX: self._w.conversation_messages_max,
                 Limit.CONVERSATION_RETENTION_DAYS: 90,
                 Limit.CHAT_ATTACHMENT_MAX_BYTES: 1 << 20, Limit.CHAT_ATTACHMENTS_PER_MESSAGE: 3,

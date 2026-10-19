@@ -13,6 +13,16 @@ from modules.evaluation.contract import args_match, pattern_check, pattern_match
     ("re:project\\s*=\\s*SCRUM", "project=SCRUM", True),
     ("re:^SCRUM-\\d+$", "SCRUM-12", True),
     ("=3", 3, True),
+    # DG: argüman tipi — sprint kimliği "2" (metin) ile 2 (sayı) ayrılır
+    ("sayı:=2", 2, True),
+    ("sayı:=2", "2", False),
+    ("sayı:", 7.5, True),
+    ("sayı:", True, False),
+    ("metin:", "2", True),
+    ("metin:SCRUM", "SCRUM-1", True),
+    ("dizi:", [1, 2], True),
+    ("nesne:", {"id": 2}, True),
+    ("mantıksal:", False, True),
     ("gun", {"gun": 3}, True),
 ])
 def test_matches(pattern, value, ok):
@@ -40,3 +50,10 @@ def test_args_match_requires_every_field():
     assert not args_match({"jql": "SCRUM", "limit": "=10"}, {"jql": "project = SCRUM", "limit": 5})
     assert not args_match({"x": "a"}, {})
     assert args_match(None, {"anything": 1})
+
+
+def test_typed_pattern_validates_its_rest():
+    assert pattern_check("sayı:") == "sayı:"
+    assert pattern_check("sayı:=2") == "sayı:=2"
+    with pytest.raises(AppError):
+        pattern_check("metin:re:(a+)+")                       # tip önekinden sonrası da güvenlik denetiminden geçer

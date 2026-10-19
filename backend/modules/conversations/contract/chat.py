@@ -99,6 +99,7 @@ class ChatAnswer:
     action: ActionResult | None = None                # bu turda uygulanan karar
     files: tuple[ChatFile, ...] = ()                  # kod çalıştırmasının teslim ettiği dosyalar (ADR-042)
     recorded: tuple[dict, ...] = ()                   # kayıt kipi: okunan bağlı sistem yanıtları (ADR-047)
+    problems: tuple[str, ...] = ()                    # DG: ajan katmanının yakaladığı sorunlar (neden adı, içeriksiz)
 
 
 @dataclass(frozen=True)

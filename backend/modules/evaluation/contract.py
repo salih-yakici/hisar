@@ -118,6 +118,8 @@ class EvalRun:
     finished_at: datetime | None = None
     target: str = "draft"             # taslak | test | production (ADR-047)
     version: int | None = None        # test / üretimde çalışan sürüm
+    repeats: int = 1                  # DG: set kaç kez koştu (soru başına oran ve kararsızlık)
+    unstable: int = 0                 # denemelerinde hem geçen hem kalan soru sayısı
 
 
 @dataclass(frozen=True)
@@ -143,6 +145,8 @@ class CaseResult:
     budget_ok: bool | None = None
     step_count: int | None = None
     notes: tuple[str, ...] = ()
+    attempt: int = 0                      # DG: kaçıncı tekrar (0'dan)
+    problems: tuple[str, ...] = ()        # ajan katmanının yakaladığı sorunlar (neden adı, içerik değil)
 
 
 @dataclass(frozen=True)
@@ -226,6 +230,7 @@ class ProbeReply:
     steps: tuple[dict, ...] = ()
     tokens: int | None = None
     recorded: tuple[dict, ...] = ()
+    problems: tuple[str, ...] = ()        # DG: ajan katmanının bu cevapta yakaladığı sorunlar
 
 
 class AssistantProbe(Protocol):
@@ -261,7 +266,8 @@ class Evaluations(Protocol):
         ...
 
     async def start(self, actor: Principal, assistant_id: UUID,
-                    draft: tuple[Definition, list[UUID]] | None = None, target: str = "draft") -> EvalRun: ...
+                    draft: tuple[Definition, list[UUID]] | None = None, target: str = "draft",
+                    repeats: int = 1) -> EvalRun: ...
 
     async def record(self, actor: Principal, assistant_id: UUID, question: str) -> Recording: ...
 
@@ -296,11 +302,32 @@ def pattern_text(value: object) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True)[:PATTERN_VALUE_MAX]
 
 
+# DG: argüman tipi — "sayı:" herhangi bir sayı, "sayı:=2" sayı ve 2; sprint kimliği gibi "2" (metin) ↔ 2 (sayı)
+# farkını yakalar. Önek kaldırıldıktan sonra kalan, olağan örüntü olarak uygulanır.
+TYPE_PREFIXES: dict[str, Callable[[object], bool]] = {
+    "sayı:": lambda v: isinstance(v, int | float) and not isinstance(v, bool),
+    "metin:": lambda v: isinstance(v, str),
+    "dizi:": lambda v: isinstance(v, list),
+    "nesne:": lambda v: isinstance(v, dict),
+    "mantıksal:": lambda v: isinstance(v, bool),
+}
+
+
+def _type_prefix(pattern: str) -> tuple[Callable[[object], bool] | None, str]:
+    for prefix, check in TYPE_PREFIXES.items():
+        if pattern.startswith(prefix):
+            return check, pattern[len(prefix):].strip()
+    return None, pattern
+
+
 def pattern_check(pattern: str, limit: int = PATTERN_MAX) -> str:
     """Kayıttan önce: biçim ve güvenlik denetimi; temiz örüntü döner."""
     p = str(pattern or "").strip()
     if not p or len(p) > limit:
         raise AppError("validation_error", 422, f"Örüntü 1–{limit} karakter olmalı")
+    check, rest = _type_prefix(p)
+    if check is not None:
+        return p if not rest else p[: len(p) - len(rest)] + pattern_check(rest, limit)
     if p.startswith("re:"):
         body = p[3:]
         if _NESTED.search(body):
@@ -313,6 +340,9 @@ def pattern_check(pattern: str, limit: int = PATTERN_MAX) -> str:
 
 
 def pattern_matches(pattern: str, value: object) -> bool:
+    check, rest = _type_prefix(pattern)
+    if check is not None:
+        return check(value) and (not rest or pattern_matches(rest, value))
     text = pattern_text(value)
     if pattern.startswith("re:"):
         try:

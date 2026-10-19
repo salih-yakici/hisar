@@ -57,6 +57,7 @@ class EvalSuggestIn(BaseModel):
 class EvalRunIn(BaseModel):
     draft: AssistantDraftIn | None = None   # kaydedilmemiş form ayarlarıyla değerlendir
     target: Literal["draft", "test", "production"] = "draft"   # ADR-047: test / üretim sürümü
+    repeats: int = Field(default=1, ge=1, le=10)        # DG: set kaç kez koşsun (kurumun üst sınırı eval_repeats_max)
 
 
 class EvalRecordIn(BaseModel):
@@ -92,6 +93,8 @@ class EvalRunOut(BaseModel):
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
+    repeats: int = 1                       # DG: set kaç kez koştu
+    unstable: int = 0                      # denemelerinde hem geçen hem kalan soru sayısı
 
 
 class EvalSourceOut(BaseModel):
@@ -124,6 +127,8 @@ class EvalResultOut(BaseModel):
     budget_ok: bool | None = None
     step_count: int | None = None
     notes: list[str] = Field(default_factory=list)
+    attempt: int = 0                       # DG: kaçıncı tekrar (0'dan)
+    problems: list[str] = Field(default_factory=list)   # ajan katmanının yakaladığı sorunlar (neden adı)
 
 
 class EvalRunDetailOut(BaseModel):

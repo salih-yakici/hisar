@@ -58,7 +58,7 @@ def run_out(r: EvalRun) -> EvalRunOut:
     return EvalRunOut(id=r.id, status=r.status.value, draft=r.draft is not None, target=r.target, version=r.version,
                       total=r.total, done=r.done,
                       passed=r.passed, partial=r.partial, failed=r.failed, error=r.error, created_at=r.created_at,
-                      started_at=r.started_at, finished_at=r.finished_at)
+                      started_at=r.started_at, finished_at=r.finished_at, repeats=r.repeats, unstable=r.unstable)
 
 
 def result_out(r: CaseResult) -> EvalResultOut:
@@ -68,7 +68,7 @@ def result_out(r: CaseResult) -> EvalResultOut:
                          passed=r.passed, sources=[EvalSourceOut(**s) for s in r.sources], duration_ms=r.duration_ms,
                          tokens=r.tokens, steps=[step_out(_step(s)) for s in r.steps], tools_ok=r.tools_ok,
                          behavior_ok=r.behavior_ok, budget_ok=r.budget_ok, step_count=r.step_count,
-                         notes=list(r.notes))
+                         notes=list(r.notes), attempt=r.attempt, problems=list(r.problems))
 
 
 def _step(d: dict) -> ChatStep:
@@ -121,7 +121,7 @@ async def runs(assistant_id: UUID, principal: Principal = Depends(current_princi
 async def start(assistant_id: UUID, body: EvalRunIn, principal: Principal = Depends(current_principal),
                 svc: Evaluations = Depends(get_evaluation_service)):
     draft = (_definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
-    run = await svc.start(principal, assistant_id, draft, body.target)
+    run = await svc.start(principal, assistant_id, draft, body.target, body.repeats)
     return JSONResponse(run_out(run).model_dump(mode="json"), status_code=202)
 
 

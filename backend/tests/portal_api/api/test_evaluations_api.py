@@ -226,3 +226,21 @@ async def test_versioned_eval_runs_that_version_through_runs(client, idp, world,
     assert await runner.execute(t.id, UUID(run["id"])) is RunStatus.DONE
     asked = [c for c in assistants.calls if c["assistant"] != "judge"]
     assert asked and all(c["assistant"].endswith("@v2") and c["metadata"]["hisar_channel"] == "eval" for c in asked)
+
+
+async def test_repeated_run_scores_every_attempt_and_limits_repeats(client, idp, world, gateway, assistants,
+                                                                    chat_keys, limiter, eval_queue):
+    """DG: set N kez koşar; her deneme ayrı sonuç satırı (soru × deneme), toplam N × soru; üst sınır kurumun kısıtı."""
+    t, a = await _ready(client, idp, world)
+    base = f"/assistants/{a['id']}/eval/runs"
+    too_many = await client.post(base, json={"repeats": 6}, headers=CSRF)                # eval_repeats_max = 5
+    assert too_many.status_code == 422
+    run = (await client.post(base, json={"repeats": 2}, headers=CSRF)).json()
+    assert run["repeats"] == 2 and run["total"] == 6
+    assistants.judge_replies = ['{"karar": "dogru", "gerekce": "Doğru."}'] * 10
+    runner, _ = _runner(world, gateway, assistants, chat_keys, limiter)
+    assert await runner.execute(t.id, UUID(run["id"])) is RunStatus.DONE
+    detail = (await client.get(f"{base}/{run['id']}")).json()
+    assert detail["run"]["done"] == 6
+    assert [(r["position"], r["attempt"]) for r in detail["results"]] == [(0, 0), (0, 1), (1, 0), (1, 1), (2, 0), (2, 1)]
+    assert all(r["problems"] == [] for r in detail["results"])

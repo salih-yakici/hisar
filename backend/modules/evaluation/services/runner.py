@@ -8,6 +8,7 @@ import asyncio
 import logging
 import time
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -41,7 +42,7 @@ class EvalRunner:
                 return run.status if run else RunStatus.FAILED
             await unit.evals.set_status(run_id, RunStatus.RUNNING)
             cases = await unit.evals.run_cases(run_id)
-            done = {r.position for r in await unit.evals.results(run_id)}
+            done = {(r.position, r.attempt) for r in await unit.evals.results(run_id)}
             tools = [{k: t[k] for k in ("connection", "tool", "description", "input_schema")}
                      for t in await unit.evals.mock_tools(run.assistant_id)]
         actor = Principal(tenant_id, Actor.USER, run.actor.subject, Role(run.actor.role) if run.actor.role else None,
@@ -50,14 +51,16 @@ class EvalRunner:
         if run.draft:
             draft = (Definition.from_dict(run.draft["definition"]), [UUID(c) for c in run.draft["collection_ids"]])
         try:
-            for position, case in enumerate(cases):
-                if position in done:
-                    continue
-                if await self._status(tenant_id, run_id) is RunStatus.CANCELLED:
-                    return RunStatus.CANCELLED
-                result = await self._evaluate(actor, run.assistant_id, draft, position, case, run.version, tools)
-                async with self._scope(tenant_id) as unit:
-                    await unit.evals.add_result(run_id, result)
+            # DG: set `repeats` kez; tekrarlar dalgalanmayı (bazen geçen, bazen kalan soru) görünür kılar
+            for attempt in range(run.repeats):
+                for position, case in enumerate(cases):
+                    if (position, attempt) in done:
+                        continue
+                    if await self._status(tenant_id, run_id) is RunStatus.CANCELLED:
+                        return RunStatus.CANCELLED
+                    result = await self._evaluate(actor, run.assistant_id, draft, position, case, run.version, tools)
+                    async with self._scope(tenant_id) as unit:
+                        await unit.evals.add_result(run_id, replace(result, attempt=attempt))
         except AppError as exc:
             log.warning("eval.run_failed", extra={"run_id": str(run_id), "code": exc.code})
             await self._finish(tenant_id, run_id, RunStatus.FAILED, exc.code)
@@ -96,7 +99,7 @@ class EvalRunner:
                           tuple(sources), duration, reply.tokens, tuple(steps),
                           agent.tools_ok if agent else None, agent.behavior_ok if agent else None,
                           agent.budget_ok if agent else None, agent.step_count if agent else len(steps),
-                          tuple(notes))
+                          tuple(notes), problems=reply.problems)
 
     async def _judge(self, actor: Principal, case: EvalCase, answer: str) -> tuple[Verdict, str]:
         for _ in range(2):                     # okunamayan yargıç cevabı bir kez yeniden sorulur

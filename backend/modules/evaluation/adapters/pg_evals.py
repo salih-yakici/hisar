@@ -24,7 +24,12 @@ from modules.evaluation.contract import (
 from modules.evaluation.domain.cases import clean_cases, norm
 
 _RUN_COLUMNS = """id, assistant_id, status, draft, actor, total, done, passed, partial, failed, error,
-                  created_at, started_at, finished_at, target, version"""
+                  created_at, started_at, finished_at, target, version, repeats"""
+# DG: denemelerinde hem geçen hem kalan soru (kilitli okumada sorgulanmaz: toplama FOR UPDATE ile kullanılamaz)
+_UNSTABLE = """, (SELECT count(*) FROM (SELECT 1 FROM eval_results er
+                                       WHERE er.tenant_id = eval_runs.tenant_id AND er.run_id = eval_runs.id
+                                       GROUP BY er.position HAVING bool_or(er.passed) AND NOT bool_and(er.passed)) u
+                 ) AS unstable"""
 _CASE_COLUMNS = """id, question, expected, must_include, source, refuse, tag, expect_tools, forbid_tools, behavior,
                    max_steps, max_tokens, mocks"""
 
@@ -53,7 +58,8 @@ def _run(r) -> EvalRun:
     actor = RunActor(a["subject"], a["role"], tuple(a.get("groups", ())),
                      UUID(a["user_id"]) if a.get("user_id") else None)
     return EvalRun(r.id, r.assistant_id, RunStatus(r.status), r.draft, actor, r.total, r.done, r.passed, r.partial,
-                   r.failed, r.error, r.created_at, r.started_at, r.finished_at, r.target, r.version)
+                   r.failed, r.error, r.created_at, r.started_at, r.finished_at, r.target, r.version, r.repeats,
+                   getattr(r, "unstable", 0) or 0)
 
 
 class PgEvalStore:
@@ -117,7 +123,7 @@ class PgEvalStore:
     # --- koşular ---
     async def create_run(self, assistant_id: UUID, actor: RunActor, cases: list[EvalCase],
                          draft: dict | None, fingerprint: str | None = None, target: str = "draft",
-                         version: int | None = None) -> UUID:
+                         version: int | None = None, repeats: int = 1) -> UUID:
         actor_json = {"subject": actor.subject, "role": actor.role, "groups": list(actor.groups),
                       "user_id": str(actor.user_id) if actor.user_id else None}
         snapshot = [{"id": str(c.id) if c.id else None, "question": c.question, "expected": c.expected,
@@ -125,10 +131,11 @@ class PgEvalStore:
                      **agent_json(c)}
                     for c in cases]
         row = await self._s.execute(text("""
-            INSERT INTO eval_runs (tenant_id, assistant_id, actor, total, cases, draft, fingerprint, target, version)
-            VALUES (:t, :a, CAST(:actor AS jsonb), :n, CAST(:cases AS jsonb), CAST(:draft AS jsonb), :f, :tg, :v)
+            INSERT INTO eval_runs (tenant_id, assistant_id, actor, total, cases, draft, fingerprint, target, version,
+                                   repeats)
+            VALUES (:t, :a, CAST(:actor AS jsonb), :n, CAST(:cases AS jsonb), CAST(:draft AS jsonb), :f, :tg, :v, :rp)
             RETURNING id"""),
-            {"t": self._t, "a": assistant_id, "actor": json.dumps(actor_json), "n": len(cases),
+            {"t": self._t, "a": assistant_id, "actor": json.dumps(actor_json), "n": len(cases) * repeats, "rp": repeats,
              "cases": json.dumps(snapshot, ensure_ascii=False),
              "draft": json.dumps(draft) if draft is not None else None, "f": fingerprint, "tg": target,
              "v": version})
@@ -142,14 +149,14 @@ class PgEvalStore:
 
     async def run(self, run_id: UUID, *, lock: bool = False) -> EvalRun | None:
         row = (await self._s.execute(text(
-            f"SELECT {_RUN_COLUMNS} FROM eval_runs WHERE tenant_id = :t AND id = :id"
+            f"SELECT {_RUN_COLUMNS}{'' if lock else _UNSTABLE} FROM eval_runs WHERE tenant_id = :t AND id = :id"
             + (" FOR UPDATE" if lock else "")),
             {"t": self._t, "id": run_id})).first()
         return _run(row) if row else None
 
     async def runs(self, assistant_id: UUID, limit: int) -> list[EvalRun]:
         rows = await self._s.execute(text(f"""
-            SELECT {_RUN_COLUMNS} FROM eval_runs WHERE tenant_id = :t AND assistant_id = :a
+            SELECT {_RUN_COLUMNS}{_UNSTABLE} FROM eval_runs WHERE tenant_id = :t AND assistant_id = :a
              ORDER BY created_at DESC LIMIT :n"""), {"t": self._t, "a": assistant_id, "n": limit})
         return [_run(r) for r in rows]
 
@@ -177,13 +184,13 @@ class PgEvalStore:
         rows = await self._s.execute(text("""
             SELECT position, case_id, question, expected, refuse, answer, verdict, reason, must_include_ok,
                    source_ok, refuse_ok, passed, sources, duration_ms, tokens, steps, tools_ok, behavior_ok,
-                   budget_ok, step_count, notes
-              FROM eval_results WHERE tenant_id = :t AND run_id = :r ORDER BY position"""),
+                   budget_ok, step_count, notes, attempt, problems
+              FROM eval_results WHERE tenant_id = :t AND run_id = :r ORDER BY position, attempt"""),
             {"t": self._t, "r": run_id})
         return [CaseResult(r.position, r.case_id, r.question, r.expected, r.refuse, r.answer, Verdict(r.verdict),
                            r.reason, r.must_include_ok, r.source_ok, r.refuse_ok, r.passed, tuple(r.sources),
                            r.duration_ms, r.tokens, tuple(r.steps or ()), r.tools_ok, r.behavior_ok, r.budget_ok,
-                           r.step_count, tuple(r.notes or ())) for r in rows]
+                           r.step_count, tuple(r.notes or ()), r.attempt, tuple(r.problems or ())) for r in rows]
 
     async def add_result(self, run_id: UUID, r: CaseResult) -> None:
         """Sonuç + koşu sayaçları aynı işlemde; aynı soru ikinci kez yazılmaz (işçi yeniden başlarsa)."""
@@ -191,15 +198,16 @@ class PgEvalStore:
             INSERT INTO eval_results (tenant_id, run_id, position, case_id, question, expected, refuse, answer,
                                       verdict, reason, must_include_ok, source_ok, refuse_ok, passed, sources,
                                       duration_ms, tokens, steps, tools_ok, behavior_ok, budget_ok, step_count,
-                                      notes)
+                                      notes, attempt, problems)
             VALUES (:t, :r, :p, :c, :q, :e, :rf, :ans, :v, :why, :mi, :so, :ro, :ok, CAST(:src AS jsonb), :ms, :tok,
-                    CAST(:st AS jsonb), :tl, :bh, :bg, :sc, :nt)
+                    CAST(:st AS jsonb), :tl, :bh, :bg, :sc, :nt, :at, :pr)
             ON CONFLICT DO NOTHING"""),
             {"t": self._t, "r": run_id, "p": r.position, "c": r.case_id, "q": r.question, "e": r.expected,
              "rf": r.refuse, "ans": r.answer, "v": r.verdict.value, "why": r.reason, "mi": r.must_include_ok,
              "so": r.source_ok, "ro": r.refuse_ok, "ok": r.passed, "src": json.dumps(list(r.sources)),
              "ms": r.duration_ms, "tok": r.tokens, "st": json.dumps(list(r.steps), ensure_ascii=False),
-             "tl": r.tools_ok, "bh": r.behavior_ok, "bg": r.budget_ok, "sc": r.step_count, "nt": list(r.notes)})
+             "tl": r.tools_ok, "bh": r.behavior_ok, "bg": r.budget_ok, "sc": r.step_count, "nt": list(r.notes),
+             "at": r.attempt, "pr": list(r.problems)})
         if not inserted.rowcount:
             return
         await self._s.execute(text("""

@@ -1,6 +1,6 @@
 # DG — Ajan güvenilirliği ölçümü: yazma akışları, tekrar, başarı oranı (çekirdek)
 
-**Durum: taslak (hazır çözüm ölçümüyle güncellendi), TL onayı bekliyor.** Kaynak: TL (2026-10-18). Sıra: AY → **DG** → KK → OT. Boyut: M.
+**Durum: plan onaylandı (TL, 2026-10-19: "onaylıyorum başla").** Kaynak: TL (2026-10-18). Sıra: AY → **DG** → KK → OT. Boyut: M.
 Herhangi bir bağlı sistem ve asistan için çalışır; Jira yalnızca ilk set.
 
 ## 1. Bugün

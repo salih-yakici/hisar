@@ -46,9 +46,10 @@ class FakeEvalStore:
         ids |= {a for (t, a), tools in self._w.__dict__.get("mock_tools", {}).items() if t == self._t and tools}
         return ids
 
-    async def create_run(self, assistant_id, actor, cases, draft, fingerprint=None, target="draft", version=None):
-        run = EvalRun(uuid4(), assistant_id, RunStatus.QUEUED, draft, actor, len(cases),
-                      created_at=datetime.now(UTC), target=target, version=version)
+    async def create_run(self, assistant_id, actor, cases, draft, fingerprint=None, target="draft", version=None,
+                         repeats=1):
+        run = EvalRun(uuid4(), assistant_id, RunStatus.QUEUED, draft, actor, len(cases) * repeats,
+                      created_at=datetime.now(UTC), target=target, version=version, repeats=repeats)
         self._w.eval_runs[run.id] = (self._t, run, list(cases))
         self._w.__dict__.setdefault("eval_fingerprints", {})[run.id] = fingerprint
         return run.id
@@ -94,12 +95,13 @@ class FakeEvalStore:
             self._w.eval_runs[run_id] = (entry[0], run, entry[2])
 
     async def results(self, run_id):
-        return list(self._w.eval_results.get(run_id, [])) if self._get(run_id) else []
+        rows = list(self._w.eval_results.get(run_id, [])) if self._get(run_id) else []
+        return sorted(rows, key=lambda r: (r.position, r.attempt))                 # PgEvalStore: ORDER BY
 
     async def add_result(self, run_id, result):
         entry = self._get(run_id)
         current = self._w.eval_results.get(run_id, [])
-        if not entry or any(r.position == result.position for r in current):
+        if not entry or any((r.position, r.attempt) == (result.position, result.attempt) for r in current):
             return
         self._w.eval_results[run_id] = current + [result]
         run = entry[1]

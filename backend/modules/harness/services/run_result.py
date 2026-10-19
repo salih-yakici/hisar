@@ -71,7 +71,11 @@ def completion(model: str, result: AgentResult) -> dict:
                if result.not_found else {}),
             "context": {"history_dropped": result.history_dropped, "estimated_tokens": result.context_tokens,
                         **({"harness": result.harness_version} if result.harness_version else {}),
-                        **({"mcp_tools_dropped": result.mcp_tools_dropped} if result.mcp_tools_dropped else {})},
+                        **({"mcp_tools_dropped": result.mcp_tools_dropped} if result.mcp_tools_dropped else {}),
+                        # DG: ajan katmanının bu koşuda yakaladığı sorunlar (model turu başına neden adı, içeriksiz)
+                        **({"problems": problems} if (problems := [e["problem"] for e in result.trace
+                                                                   if e.get("k") == "model" and e.get("problem")])
+                           else {})},
             **({"attachments": {"truncated": True}} if result.attachments_truncated else {}),
             **({"pending_action": {"id": str(a.id), "connection": a.connection, "tool": a.tool,
                                    "arguments": a.arguments, "expires_at": a.expires_at,

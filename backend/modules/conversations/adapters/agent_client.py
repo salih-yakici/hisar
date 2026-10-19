@@ -99,7 +99,14 @@ def _answer(values: dict) -> ChatAnswer:
         action=_action(meta),
         files=_files(meta),
         recorded=tuple(r for r in meta.get("recorded") or () if isinstance(r, dict)),
+        problems=_problems(meta),
     )
+
+
+def _problems(meta: dict) -> tuple[str, ...]:
+    context = meta.get("context") if isinstance(meta.get("context"), dict) else {}
+    raw = context.get("problems") if isinstance(context.get("problems"), list) else []
+    return tuple(str(p)[:40] for p in raw[:50] if isinstance(p, str))
 
 
 def _portal_error(exc: AppError) -> AppError:

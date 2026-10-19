@@ -109,7 +109,8 @@ class EvaluationService:
         raise AppError("eval_suggestion_failed", 502, "Öneri üretilemedi; tekrar dene")
 
     async def start(self, actor: Principal, assistant_id: UUID,
-                    draft: tuple[Definition, list[UUID]] | None = None, target: str = "draft") -> EvalRun:
+                    draft: tuple[Definition, list[UUID]] | None = None, target: str = "draft",
+                    repeats: int = 1) -> EvalRun:
         """Kaydedilmiş asistanı ya da formdaki kaydedilmemiş ayarları (taslak) değerlendirir; `target` test /
         production o ortamın sürümünü (ADR-047)."""
         actor.require_role(Role.OWNER, Role.ADMIN)
@@ -129,8 +130,12 @@ class EvaluationService:
                 raise AppError("eval_set_empty", 422, "Önce değerlendirme setine soru ekle")
             if await unit.evals.active_run(assistant_id):
                 raise AppError("eval_run_active", 409, "Bu asistan için bir değerlendirme zaten sürüyor")
-            if await unit.evals.runs_since(24) >= (await unit.limits())[Limit.EVAL_RUNS_PER_DAY]:
+            limits = await unit.limits()
+            if await unit.evals.runs_since(24) >= limits[Limit.EVAL_RUNS_PER_DAY]:
                 raise AppError("eval_run_limit_reached", 429, "Günlük değerlendirme sınırı doldu")
+            if not 1 <= repeats <= min(10, limits[Limit.EVAL_REPEATS_MAX]):
+                raise AppError("validation_error", 422,
+                               f"Tekrar 1–{min(10, limits[Limit.EVAL_REPEATS_MAX])} arası olmalı")
             snapshot = None if draft is None else {"definition": draft[0].to_dict(),
                                                    "collection_ids": [str(c) for c in draft[1]]}
             run_actor = RunActor(actor.subject, actor.role.value if actor.role else "", actor.groups)
@@ -138,10 +143,11 @@ class EvaluationService:
             print_ = fingerprint(draft[0], draft[1]) if draft is not None else assistant.draft_fingerprint
             if version is not None:               # ortam sürümüyle koştu: kurallar o sürümle karşılaştırır
                 print_ = await unit.assistants.version_fingerprint(assistant_id, version) or print_
-            run_id = await unit.evals.create_run(assistant_id, run_actor, cases, snapshot, print_, target, version)
+            run_id = await unit.evals.create_run(assistant_id, run_actor, cases, snapshot, print_, target, version,
+                                                 repeats)
             await unit.audit.append("assistant.eval_started", resource=str(assistant_id), actor_type="user",
                                     detail={"by": actor.subject, "run_id": str(run_id), "cases": len(cases),
-                                            "draft": draft is not None, "target": target})
+                                            "draft": draft is not None, "target": target, "repeats": repeats})
             await unit.jobs.enqueue(eval_job(self._job_app, actor.tenant_id, run_id))   # aynı transaction (H17)
             run = await unit.evals.run(run_id)
         assert run is not None

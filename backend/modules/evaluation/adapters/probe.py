@@ -54,7 +54,8 @@ class RunsAssistantProbe:
         tokens = (reply.usage.prompt_tokens + reply.usage.completion_tokens) if reply.usage else None
         sources = tuple({"n": s.n, "filename": s.filename, "heading_path": list(s.heading_path),
                          "page_from": s.page_from} for s in reply.sources)
-        return ProbeReply(reply.answer, sources, tuple(step_json(s) for s in reply.steps), tokens, reply.recorded)
+        return ProbeReply(reply.answer, sources, tuple(step_json(s) for s in reply.steps), tokens, reply.recorded,
+                          reply.problems)
 
     async def judge(self, actor: Principal, system: str, prompt: str) -> str:
         """Yargıç (ADR-024): `judge` takma adı, sıcaklık 0."""

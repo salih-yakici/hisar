@@ -101,3 +101,25 @@ async def test_agent_fields_results_and_mock_tools_roundtrip(app_sessions, tenan
         assert [(t["tool"], t["description"]) for t in tools] == [("search", "yeni")]
     async with tenant_session(app_sessions, globex["tenant"]) as s:
         assert await PgEvalStore(s, globex["tenant"]).mock_tools(acme["assistant"]) == []
+
+
+async def test_repeats_attempts_and_unstable_count(app_sessions, tenants):
+    """DG (göç 0061): soru × deneme satırı; denemelerinde hem geçen hem kalan soru kararsız sayılır."""
+    from dataclasses import replace
+
+    acme = tenants["acme"]
+    async with tenant_session(app_sessions, acme["tenant"]) as s:
+        repo = PgEvalStore(s, acme["tenant"])
+        run_id = await repo.create_run(acme["assistant"], ACTOR, [EvalCase("A?"), EvalCase("B?")], None, repeats=2)
+        assert (await repo.run(run_id)).total == 4 and (await repo.run(run_id)).repeats == 2
+        await repo.add_result(run_id, _result(0, True))
+        await repo.add_result(run_id, replace(_result(0, False), attempt=1, problems=("announced_action",)))
+        await repo.add_result(run_id, _result(1, True))
+        await repo.add_result(run_id, replace(_result(1, True), attempt=1))
+        await repo.add_result(run_id, replace(_result(1, True), attempt=1))                # aynı deneme ikinci kez yok
+        run = await repo.run(run_id)
+        assert (run.done, run.passed, run.unstable) == (4, 3, 1)                           # A kararsız, B kararlı
+        results = await repo.results(run_id)
+        assert [(r.position, r.attempt) for r in results] == [(0, 0), (0, 1), (1, 0), (1, 1)]
+        assert results[1].problems == ("announced_action",)
+        assert (await repo.run(run_id, lock=True)).unstable == 0                           # kilitli okumada sayılmaz

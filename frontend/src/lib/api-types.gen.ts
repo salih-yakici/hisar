@@ -3949,6 +3949,11 @@ export interface components {
         EvalResultOut: {
             /** Answer */
             answer: string;
+            /**
+             * Attempt
+             * @default 0
+             */
+            attempt: number;
             /** Behavior Ok */
             behavior_ok?: boolean | null;
             /** Budget Ok */
@@ -3967,6 +3972,8 @@ export interface components {
             passed: boolean;
             /** Position */
             position: number;
+            /** Problems */
+            problems?: string[];
             /** Question */
             question: string;
             /** Reason */
@@ -4000,6 +4007,11 @@ export interface components {
         EvalRunIn: {
             draft?: components["schemas"]["AssistantDraftIn"] | null;
             /**
+             * Repeats
+             * @default 1
+             */
+            repeats: number;
+            /**
              * Target
              * @default draft
              * @enum {string}
@@ -4032,6 +4044,11 @@ export interface components {
             partial: number;
             /** Passed */
             passed: number;
+            /**
+             * Repeats
+             * @default 1
+             */
+            repeats: number;
             /** Started At */
             started_at: string | null;
             /** Status */
@@ -4043,6 +4060,11 @@ export interface components {
             target: string;
             /** Total */
             total: number;
+            /**
+             * Unstable
+             * @default 0
+             */
+            unstable: number;
             /** Version */
             version?: number | null;
         };

@@ -253,3 +253,20 @@ async def test_announced_action_is_retried_and_kept_when_exhausted():
         CALLER, body())
     assert out.body["choices"][0]["message"]["content"] == "Sprint alanı boş."
     assert any(e.get("reason") == "announced_action" for e in log.records[-1][1].timeline)
+
+
+async def test_problems_reach_metadata_without_content():
+    """DG: ajan katmanının yakaladığı sorunlar cevabın tanı bloğunda (neden adı, içerik yok); değerlendirme okur."""
+    log = RunLog()
+    out = await runner(ScriptedModel(answer("Kontrol edeyim."), answer("Sprint alanı boş.")), log).handle(
+        CALLER, body())
+    assert out.body["metadata"]["context"]["problems"] == ["announced_action"]
+    clean = await runner(ScriptedModel(answer("Sprint alanı boş.")), RunLog()).handle(CALLER, body())
+    assert "problems" not in clean.body["metadata"]["context"]
+
+
+def test_agent_client_reads_problems():
+    from modules.conversations.adapters.agent_client import _answer
+
+    reply = _answer({"messages": [{"content": "x"}], "hisar": {"context": {"problems": ["fabricated_approval", 3]}}})
+    assert reply.problems == ("fabricated_approval",)

@@ -58,6 +58,7 @@ class Limit(StrEnum):
     API_RUN_FILES_MAX = "api_run_files_max"               # /v1/runs girdi dosyası (sandbox girdi/)
     API_RUN_FILE_MAX_BYTES = "api_run_file_max_bytes"
     # Ajan değerlendirmesi, alt asistan (ADR-047)
+    EVAL_REPEATS_MAX = "eval_repeats_max"                 # DG: değerlendirmede setin en çok tekrarı
     EVAL_MOCKS_PER_CASE = "eval_mocks_per_case"
     EVAL_MOCK_BYTES_PER_CASE = "eval_mock_bytes_per_case"
     EVAL_PATTERN_MAX_CHARS = "eval_pattern_max_chars"
