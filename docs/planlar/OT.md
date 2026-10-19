@@ -333,6 +333,114 @@ sürümün tanımından okur (taslakta eklenen sayılmaz); isteyen kendi isteği
 başkasınınkini göremez); onay deposu yalnızca tekil dizin ihlalini `change_request_exists`'e çevirir, başka bütünlük
 hatası gizlenmez.
 
+## 9. O4 ayrıntılı plan — tam otonomi (kademe 4)
+
+**Durum: TL onayı bekliyor.** Önceki aşama O3 (§8). §3'teki koşul: "O3 bir süre ölçüldükten sonra; yalnızca kapıyı
+geçen asistan × görev". O3 henüz sunucuda değil; bu yüzden kapı, kademe 3'teki gerçek geçmişi şart koşar (aşağıda
+§9.2). Kod şimdi yazılabilir; hiçbir görev O3'te yeterince çalışmadan kademe 4'e çıkamaz.
+
+**Hazır çözüm kontrolü (§6; kurulu paketlerin kaynağı: LangChain 1.4.4, LangGraph 1.2.12,
+langgraph-checkpoint-postgres 3.1.2, LiteLLM imajı):**
+- **Yazma kararı:** bugünkü araç katmanı (`write_gate.py`, ADR-075). Kademe 4 "bütün onaylı yazma araçları onaysız"
+  demek; çerçevede karşılığı `HumanInTheLoopMiddleware`'i hiç takmamak. Yeni kod yok, karar tablosuna bir satır.
+- **Uzun, çok adımlı iş:** `TodoListMiddleware` (`langchain/agents/middleware/todo.py`; `write_todos` aracı + talimat)
+  çerçevenin planlama ara katmanı. Kendi plan aracımız yazılmaz.
+- **Koşular arası uzun süreli bellek:** `AsyncPostgresStore` (`langgraph/store/postgres/aio.py`, zaten kurulu
+  bağımlılık). O3'te ertelendi (K5 b). Kiracı ayrımı checkpointer'daki gibi (ADR-064): şema bizim göçümüzle
+  (`setup()` çağrılmaz), `tenant_id` + RLS.
+- **Bütçe:** LiteLLM anahtarının kendi `max_budget` / `tpm_limit` alanları (görev anahtarı zaten LiteLLM'den basılıyor);
+  tur ve araç sınırı mevcut ajan sınırları. Kendi sayaç yazılmaz. Yerel modelde maliyet 0 olduğundan token sınırı
+  `tpm_limit` ve mevcut koşu sınırlarıyla.
+- **Onayda düzenle / not düş:** `HumanInTheLoopMiddleware`'in karar türleri `edit` ve `respond`. Ara katmanı ADR-059
+  K2 gerekçesiyle kullanmıyoruz; karar biçimini (`{type, args?, message?}`) aynen alıyoruz.
+
+**1. Kademe 4 (görev başına `level = 4`):**
+- Asistanın onaylı yazma listesindeki bütün araçlar onaysız çalışır; `auto` kuralı gerekmez.
+- Kurum kurallarının `deny` ve `approve` sonuçları geçerli kalır: tam otonomide de belirli bir işlem onaya
+  zorlanabilir ya da engellenebilir.
+- Yıkıcı araçlar zaten açılamaz (H5 kuralı). Yalnızca kullanıcı kimliğiyle (ADR-072 K1), O3 ile aynı.
+- Bütçe, tekrar koruması ve hatada kademe inişi O3'teki gibi (kısıtlar ortak). Ayrıca LiteLLM anahtar bütçesi
+  (§9.4) devrede.
+
+**2. Kapı (O3'ün dört şartı + gerçek geçmiş):**
+- **Geçmiş:** görev en az `task_full_min_days` (30) gündür kademe 3'te ve bu sürede:
+  - en az `task_full_min_auto_writes` (20) onaysız yazma yapmış;
+  - başarısız onaysız yazma oranı ≤ `task_full_max_failure_pct` (%2);
+  - kendiliğinden kademe inişi olmamış.
+- **Ölçüm** O3'tekinden sıkı: geçme ≥ `task_full_min_score` (%98) ve asistanın yazma listesindeki her araç için soru
+  (yalnızca `auto` kuralı olanlar değil).
+- **Kurum izni:** kurum ayarında "Tam otonomiye izin ver" (`tenant_full_autonomy`, varsayılan kapalı). Yalnızca
+  owner açar; açma ve kapama denetime yazılır (§7.8 istisnası kurum kararıdır).
+- **Dört göz:** `task_autonomy` isteği (ADR-052 eki) yeni hedef seviyesiyle (`level: 4`); isteyen sahibi, onaylayan
+  başka bir **owner** (kademe 3'te admin yeterliydi).
+
+**3. Durdurma ve iniş:**
+- **Kurumdan tek tık:** "Tam otonomiyi durdur", kurumdaki kademe 4 görevlerin hepsini 3'e indirir. Ayar kapatılınca
+  da aynısı olur.
+- **Platform:** `tenant_full_autonomy` operatör konsolundan da kapatılabilir.
+- **Tetikte:** kapı yeniden denetlenir; geçmiş şartı da dahil, tutmazsa görev **kademe 3'e** iner. Kademe 3'ün kapısı
+  da tutmuyorsa 2'ye iner.
+- **Hatada:** 24 saatte `task_auto_failures_to_lower` başarısızlık kademe 4'ten 3'e indirir.
+
+**4. Bütçe (LiteLLM anahtarının kendi alanları):**
+- Görev anahtarı basılırken `tpm_limit` (`task_tpm`) ve, fiyatlı modelde, `max_budget` (`task_run_max_spend`) verilir.
+- Aşımda LiteLLM isteği reddeder; koşu `budget_exceeded` ile biter ve sahibine bildirim gider.
+- Kademe 3 ve 4'te zorunlu, 0–2'de isteğe bağlı (kurum kısıtı).
+
+**5. Planlama ve bellek (kademe 3–4 görevlerinde, asistan ayarıyla):**
+- **Plan:** `TodoListMiddleware`, asistanda "Uzun işte plan yap" anahtarıyla eklenir. Plan adımları koşu izinde görünür
+  (araç adımı olarak), içerik loglanmaz.
+- **Bellek (K3):** görev başına `AsyncPostgresStore` ad alanı `(task, <görev>)`. Modele iki araç verilir: `hatirla`
+  (yaz) ve `hatirlananlar` (oku). Neyin saklandığı görev ayrıntısında listelenir ve silinebilir. Sınır
+  `task_memory_items` (100). Kiracı RLS; göç 0068.
+
+**6. Onay kararında düzenle / not düş (bütün kanallar):**
+- Onay kartında **Düzenle**: argümanlar şemaya göre düzenlenir ve düzenlenen hâl çalışır. Kurum kuralları
+  düzenlenmiş argümanla yeniden değerlendirilir; `deny` olursa çalışmaz.
+- **Not düş:** işlem yapılmaz, not modele araç sonucu olarak döner (HITL `respond` anlamı).
+- Denetimde düzenlendiği işaretlenir; argümanın kendisi yazılmaz.
+
+**7. Şeffaflık:**
+- **Haftalık özet:** sahibine e-posta. Görev başına onaysız yazma sayısı, hata, inen görev; içerik yok, portala
+  bağlantı.
+- **Portal:** Görevler sayfasında "Bu hafta kendisi yaptı: n işlem" satırı.
+
+**8. Gözlem:**
+- Göstergeler: `hisar_task_auto_writes_total{level}` (etiket eklenir), `hisar_task_budget_exceeded_total`.
+- Alarmlar: `TaskFullAutonomyFailures` (kademe 4'te %5) ve kurumda tam otonomi açıldığında bilgi alarmı.
+
+**9. Belge:** ADR-076 (kademe 4, kurum izni, bütçe, plan ve bellek), ADR-075 eki, ADR-052 eki (owner şartı),
+ADR-064 eki (store), docs/02, 03, 07, 10, 11; ANAYASA §2 tablo sahipliği (store tabloları harness'ın).
+
+**Test:**
+- Kapı:
+  - geçmiş yok / kısa / hatalı / inişli;
+  - kurum izni kapalı;
+  - admin onaylayamaz, owner onaylar.
+- Çalışma anı:
+  - kademe 4'te `auto` kuralı olmadan yazma onaysız;
+  - `deny` ve `approve` kuralları geçerli;
+  - bütçe aşımı (LiteLLM reddi) → `budget_exceeded`.
+- Durdurma: kurum tek tık ve ayar kapanınca hepsi 3'e iner.
+- Plan ve bellek:
+  - plan adımları izde;
+  - bellek RLS, sınır ve silme;
+  - düzenle ve not düş karar yolları (`interrupt` → `Command(resume)`).
+- Canlı: e2e'de geçmiş şartı için kademe 3 kaydı test verisiyle hazırlanır; olay → kademe 4 yazma → özet.
+
+**Kararlar (TL):**
+- **K1 — Ne zaman?** Öneri: kodu şimdi yaz. Kapı, kademe 3'te 30 günlük gerçek geçmiş istediği için hiçbir görev erken
+  açılamaz; sunucuya O3 ile birlikte çıkar. Alternatif: O3 sunucuda 30 gün ölçülene kadar bekle.
+- **K2 — Kapı eşikleri:** Öneri: 30 gün, ≥ 20 onaysız yazma, hata ≤ %2, iniş yok, ölçüm ≥ %98, onaylayan owner.
+  Hepsi kısıt; platform aralığıyla yalnızca sıkılaşır.
+- **K3 — Uzun süreli bellek (`AsyncPostgresStore`) bu aşamada mı?** Öneri: evet, kademe 3–4 görevlerinde, asistan
+  ayarıyla. O3'teki thread belleği bağlamı büyütüyor; store küçük ve açık. Alternatif: thread belleği yeterli, store
+  ertelenir.
+- **K4 — Düzenle / not düş (§9.6) O4'te mi?** Öneri: evet; onay kutusu ve sohbet için de değerli ve küçük. Alternatif:
+  ayrı küçük iş.
+- **K5 — Bütçe:** Öneri: LiteLLM anahtarının `tpm_limit` / `max_budget` alanları (kendi sayaç yok). Yerel modelde
+  maliyet 0 olduğundan asıl sınır `tpm_limit`.
+
 ## 5. Kapsam dışı
 
 Ajanlar arası dış protokol (A2A; §16 ayrı satır), çok ajanlı serbest sohbet (ajanlar kendi aralarında uzun
