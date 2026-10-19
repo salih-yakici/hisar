@@ -736,7 +736,15 @@ GET /assistants/dependency-impact?connection=|skill=  → bunu kullanan asistanl
 GET    /tenants/me/webhooks                      (owner/admin) → [{id, url, events, status, failures, last_status, last_error, last_at, created_at}]
 POST   /tenants/me/webhooks {url, events[]}      → 201 {…, secret}   imza sırrı yalnızca burada
 DELETE /tenants/me/webhooks/{id}                 → 204
+POST   /tenants/me/webhooks/{id}/rotate          → {secret}
+POST   /tenants/me/webhooks/{id}/activate        → askıdan çıkar (hata sayacı sıfırlanır)
+POST   /tenants/me/webhooks/{id}/test            → 202 teslim kaydı (deneme `run.completed`, `data.test: true`)
+GET    /tenants/me/webhooks/{id}/deliveries      → son 20 teslim [{id, event, status, attempts, last_error, created_at, delivered_at}]
 ```
+
+- Adres https ve genel ad (iç / özel IP, `.local` vb. reddedilir; asıl koruma çıkış vekilinde). Geliştirme ana
+  makinesi (`MCP_DEV_HOSTS`) http olabilir. Sınır `webhooks_per_tenant` (`webhook_limit_reached`); askıdaki adrese
+  deneme `webhook_suspended`.
 
 ### Otonom görevler (OT O1, ADR-073; owner/admin)
 
@@ -749,15 +757,7 @@ POST   /tasks/{id}/pause · /tasks/{id}/resume → görev
 POST   /tasks/{id}/run                 → 202 (DBOS zamanlamasını hemen tetikler; aynı denetimler)
 POST   /tasks/stop-all                 → {count}
 GET    /tasks/{id}/runs?limit=20       → [{id, status, created_at, duration_ms, answer, error_code, steps}]
-POST   /tenants/me/webhooks/{id}/rotate          → {secret}
-POST   /tenants/me/webhooks/{id}/activate        → askıdan çıkar (hata sayacı sıfırlanır)
-POST   /tenants/me/webhooks/{id}/test            → 202 teslim kaydı (deneme `run.completed`, `data.test: true`)
-GET    /tenants/me/webhooks/{id}/deliveries      → son 20 teslim [{id, event, status, attempts, last_error, created_at, delivered_at}]
 ```
-
-- Adres https ve genel ad (iç / özel IP, `.local` vb. reddedilir; asıl koruma çıkış vekilinde). Geliştirme ana
-  makinesi (`MCP_DEV_HOSTS`) http olabilir. Sınır `webhooks_per_tenant` (`webhook_limit_reached`); askıdaki adrese
-  deneme `webhook_suspended`.
 
 ### Sandbox ağ izin listesi (ADR-053)
 
