@@ -54,16 +54,18 @@ webhook). Yeni bir ajan yolu açılmaz.
 
 **Adımlar:**
 1. **Veri (harness, göç 0064):** `agent_tasks` — ad, asistan (kimlik; studio'ya FK yok, asistan silinince olayla
-   görev kapanır), talimat (≤ 4000), zamanlama, sahip (kullanıcı kimliği), etkin, `next_run_at`, son koşu ve durum,
-   durdurma nedeni. `runs.task_id` (hangi görevin koşusu). RLS + FORCE.
-2. **Zamanlama (saf, bağımlılık yok):** `günlük HH:MM` · `haftalık gün(ler) HH:MM` · `her N saatte` (1–24), saat
-   dilimi Europe/Istanbul; sonraki zaman domain'de hesaplanır. Cron ifadesi yok (kütüphane gerekmez, yanlış yazılamaz).
-3. **Tetikleme (portal-api, dakikalık zamanlanmış iş):** vadesi gelen görevler `SKIP LOCKED` ile alınır, `next_run_at`
-   ilerletilir (çift tetik yok). Her görev için:
+   görev kapanır), talimat (≤ 4000), cron ifadesi, sahip (kullanıcı kimliği), etkin, son koşu ve durum, durdurma
+   nedeni. `runs.task_id` (hangi görevin koşusu). RLS + FORCE.
+2. **Zamanlama — DBOS'un kendi zamanlayıcısı (§6, yığının yeteneği; kendi kodumuz yok):** görev başına
+   `DBOS.create_schedule` (cron, `cron_timezone=Europe/Istanbul`, bağlam yalnızca kimlikler); durdurma
+   `pause_schedule` / `resume_schedule`, silme `delete_schedule`, "Şimdi çalıştır" `trigger_schedule`. Kalıcı ve tek
+   tetiklemeli (iki işçide çift çalışmaz). Cron doğrulaması DBOS'un. Portalda hazır kalıplar (her gün / hafta içi /
+   haftalık / her N saat) cron'a çevrilir; ileri kullanıcı cron'u doğrudan yazabilir. En kısa aralık 1 saat.
+3. **Tetikleme (portal-api; ana anahtar yalnızca orada):** zamanlanmış iş akışı görevi okur ve denetler:
    - sahibi hâlâ kurumda mı, asistana erişimi var mı (AY), asistan yayında mı;
    - sahibe kısa ömürlü anahtar (`user_id` = sahibi, KK'de kullanıcı belirteci onun), amaç `task`;
    - arka plan koşusu `/v1/runs`, girdi = talimat, `metadata.task_id`.
-   Koşul tutmuyorsa görev durur, sahibine e-posta gider. "Şimdi çalıştır" aynı yoldan.
+   Koşul tutmuyorsa görev duraklatılır, sahibine e-posta gider.
 4. **Politika:** kanal `task`; yazma araçları verilmez (kademe 0), kurum araç kuralları `task` kanalında da geçerli.
 5. **Bütçe ve durdurma:**
    - kısıtlar: `tasks_per_tenant` (20), `task_runs_per_day` (kurum, 200), görev başına en kısa aralık 1 saat;
@@ -80,7 +82,7 @@ webhook). Yeni bir ajan yolu açılmaz.
    - kurum ayarında "Otonom görevler" anahtarı.
 8. **Belge:** ADR-073, docs/02, 03, 07, 10, 11.
 
-**Test:** zamanlama hesabı (gün ve ay sınırları, saat dilimi), çift tetik yok (iki işçi), sahibi çıkmış / erişimi
+**Test:** kalıp → cron çevirisi, zamanlama oluştur / duraklat / sil (DBOS), çift tetik yok, sahibi çıkmış / erişimi
 kalkmış görev durur, yazma aracı verilmez, bütçe aşımı, API + DB (RLS). Canlı: dakikalık görev → koşu → geçmiş.
 E2E yalnızca görev oluştur + şimdi çalıştır + geçmiş.
 
