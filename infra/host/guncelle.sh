@@ -15,26 +15,32 @@ case "${1:-}" in
   "") ;;
   *) echo "kullanım: guncelle.sh [--temiz]" >&2; exit 2 ;;
 esac
-STAMP=$(date +%Y%m%d-%H%M)
-PREV=$(git -C .. rev-parse --short HEAD)
+# Kod çekildikten sonra betik yeni sürümüyle baştan çalışır (ortak.sh ve bu dosya eski hâliyle kalmasın)
+if [[ -z "${GUNCELLE_PREV:-}" ]]; then
+  STAMP=$(date +%Y%m%d-%H%M)
+  PREV=$(git -C .. rev-parse --short HEAD)
 
-adim "Başlangıç"
-cp .env ".env.yedek-$STAMP"
-echo "  önceki commit : $PREV"
-echo "  .env yedeği   : $INFRA/.env.yedek-$STAMP"
-echo "  GERİ DÖNÜŞ    : git -C $INFRA/.. checkout $PREV && cp $INFRA/.env.yedek-$STAMP $INFRA/.env"
-echo "                  && make up && make up-app && make up-mon && make up-obs   (veri: docs/08 › Yedekleme)"
+  adim "Başlangıç"
+  cp .env ".env.yedek-$STAMP"
+  echo "  önceki commit : $PREV"
+  echo "  .env yedeği   : $INFRA/.env.yedek-$STAMP"
+  echo "  GERİ DÖNÜŞ    : git -C $INFRA/.. checkout $PREV && cp $INFRA/.env.yedek-$STAMP $INFRA/.env"
+  echo "                  && make up && make up-app && make up-mon && make up-obs   (veri: docs/08 › Yedekleme)"
 
-adim "Son sürüm"
-if [[ -n "$(git -C .. status --porcelain --untracked-files=no)" ]]; then
-  # Sunucuda elle yapılan değişiklik (ör. compose.yml'de bağlanılan adres) pull'u engeller: silinmez, kenara alınır.
-  # Bağlanılan adres artık .env'de (PROXY_BIND); değişiklik gerekirse: git -C ~/hisar stash show -p
-  echo "  Yerel değişiklikler kenara alınıyor (git stash, silinmez):"
-  git -C .. status --short --untracked-files=no | sed 's/^/    /'
-  git -C .. stash push -m "guncelle-$STAMP"
+  adim "Son sürüm"
+  if [[ -n "$(git -C .. status --porcelain --untracked-files=no)" ]]; then
+    # Sunucuda elle yapılan değişiklik (ör. compose.yml'de bağlanılan adres) pull'u engeller: silinmez, kenara alınır.
+    # Bağlanılan adres artık .env'de (PROXY_BIND); değişiklik gerekirse: git -C ~/hisar stash show -p
+    echo "  Yerel değişiklikler kenara alınıyor (git stash, silinmez):"
+    git -C .. status --short --untracked-files=no | sed 's/^/    /'
+    git -C .. stash push -m "guncelle-$STAMP"
+  fi
+  git -C .. pull --ff-only
+  git -C .. log --oneline -1
+  exec env GUNCELLE_PREV="$PREV" GUNCELLE_STAMP="$STAMP" bash "$INFRA/host/guncelle.sh" "$@"
 fi
-git -C .. pull --ff-only
-git -C .. log --oneline -1
+PREV=$GUNCELLE_PREV
+STAMP=$GUNCELLE_STAMP
 
 adim ".env: yeni sırlar ve ayarlar"
 python3 env_secrets.py sync
