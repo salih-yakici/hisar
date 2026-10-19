@@ -1,6 +1,6 @@
 # OT — Otonom ajanlar: çekirdek özellik (tetikleyici, kademe, bütçe, durdurma, ölçüm kapısı)
 
-**Durum: O1 tamamlandı (2026-10-19; TL onayı "başla onaylıyorum", K1 zaman + elle, K2 owner/admin). O2 planı sonra.** Kaynak: TL (2026-10-18), "tam otonomi Jira özelinde olmamalı,
+**Durum: O1 tamamlandı (2026-10-19; TL onayı "başla onaylıyorum", K1 zaman + elle, K2 owner/admin). O2 tamamlandı (2026-10-19; "uygundur devam et").** Kaynak: TL (2026-10-18), "tam otonomi Jira özelinde olmamalı,
 çekirdek özellik olmalı". Sıra: AY → DG → KK → **OT**. Boyut: XL (dört aşama). ANAYASA §16 "Otonom iş akışları"
 satırı (genişleme noktası: iş akışı grafiği, tetikleyiciler, otonomi kademesi) — tarih öne çekilir (TL kararı).
 
@@ -154,6 +154,15 @@ durdurur. Canlı: dış istekle tetik → koşu; kademe 2 demo MCP yazma aracıy
   tarafından açılmış olmalı.
 - K3 — Kademe 2'de kurum kimliğiyle (kullanıcı kipinde olmayan bağlantıda) yazma? Öneri: evet, çünkü her işlem insan
   onayından geçiyor; kademe 3–4'te (O3) yalnızca kullanıcı kimliğiyle (ADR-072 kararı korunur).
+
+**Kanıt (2026-10-19):** göç 0066 (`level`, tetik sırları, `task_events`); `TaskTriggers` (imza = giden webhook kodu),
+`run_task_once` iş akışı (olay / Uygula, yalnızca kimlikler), onay kutusu ve karar (`/tasks/approvals`), üye görevleri;
+portal Görevler: kademe seçimi, onay kutusu, olayla tetikle, öneriler + Uygula. Arka uç 2022 test, ön yüz 189, promtool
+`TaskFailureRateHigh`; e2e `tasks.spec.ts` + `tasks-approval.spec.ts` iki boyutta (imzalı olay → onay kutusu → onay →
+tamamlandı). Canlıda bulunan hata: kararın yeni görev anahtarıyla arka plan devamı işçide `internal_error` oluyordu
+(anahtar bağı) — `requeue` artık `key_ref`'i günceller, birim testiyle. Sapmalar (ADR-073 eki): onay kutusu Görevler
+sayfasında (Onaylar ekranı ve üst çubuk sayacı yok), toplu onay yok, bekleyen onay göstergesi yerine `awaiting`
+sayacı, alarm eşiği %50 + en az 4 koşu/saat; kademe 2'yi üye de açar (K2).
 
 ## 5. Kapsam dışı
 

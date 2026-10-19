@@ -307,3 +307,11 @@ aynı adımla düşer.
 Görev anahtarı (`purpose=task`, `task_id`, sahibin `user`, grupları ve rolü) portal anahtarı gibi kullanıcıyı temsil
 eder (`acts_as_user`: koleksiyon grupları, AY erişimi), kanal `task`. Yazma kararı bu kanalda yok (`deny`): kademe 0,
 yazma araçları modele verilmez; kod çalıştırma kapalı. Koşu `/v1/runs` arka plan yolundan (`runs.task_id`).
+
+**Kademe (OT O2):** görev anahtarı `task_level` taşır; yazma kararı kademeden gelir: 0 → `deny`, 1 → `dry_run` (araç
+dış sisteme gitmez; adım `dry_run: true`, görev geçmişinde "önerilen"), 2 → `approve` (koşu `requires_action`'da durur;
+onay süresi `task_approval_ttl_s`). Karar portaldan sahibine basılan **yeni** görev anahtarıyla gelir: `RunService._get`
+görev anahtarına aynı `task_id`'li koşuyu açar, arka plan devamı (`requeue`) koşunun `key_ref`'ini kararı verenin
+anahtarına çevirir (işçi anahtar bağını ona göre doğrular). Kademe 2'de kurum kimliğiyle (kullanıcı kipinde olmayan
+bağlantı) yazma serbest — her işlem insan onayından geçer (O2 K3). Olay tetiğinde gövde `task_events`'ten okunup
+talimatın sonuna veri bloğu olarak eklenir.

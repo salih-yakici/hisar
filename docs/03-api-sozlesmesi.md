@@ -771,6 +771,35 @@ POST   /tasks/stop-all                 → {count}
 GET    /tasks/{id}/runs?limit=20       → [{id, status, created_at, duration_ms, answer, error_code, steps}]
 ```
 
+**OT O2 (ADR-073 eki):** herkes kendi adına görev açar (`tasks_per_user`); üye yalnızca kendi görevlerini görür
+(başkasınınki 404), owner/admin hepsini görür, durdurur ve siler; görevi yalnızca sahibi düzenler (403).
+
+```
+TaskIn  += level: 0 | 1 | 2              (0 salt okunur · 1 öneri, yazma kuru · 2 her yazma sahibinin onayıyla)
+TaskOut += level, trigger: none | signed | secret_url, mine (isteyenin kendi görevi)
+TaskRunOut += proposed: [{tool, arguments}]   (kademe 1: kuru çalışan yazma işlemleri)
+POST   /tasks/{id}/apply               → 202 (kademe 1 önerilerini bu kez onaylı — kademe 2 — çalıştır; yalnızca görünür görev)
+POST   /tasks/{id}/trigger {mode: signed | secret_url | none} → {mode, url?, secret?}
+                                         (sahibi ya da yönetici; secret_url yalnızca owner/admin; sır / adres yalnızca bu yanıtta)
+GET    /tasks/approvals                → [{run_id, task_id, task_name, action_id, connection, tool, arguments, expires_at, since}]
+                                         (isteyenin kendi görevlerinin onay bekleyen işlemleri)
+POST   /tasks/approvals/{run_id}/{action_id} {decision: approve | reject} → 202
+                                         (portal sahibine yeni görev anahtarı basar; koşu `/v1/runs/{id}/actions` ile arka planda sürer)
+```
+
+Dış sistemin tetiği (API ana makinesi, oturumsuz, CSRF dışı):
+
+```
+POST /v1/tasks/{tenant_id}/{task_id}/trigger           X-Hisar-Signature: t=<unix>,v1=<HMAC-SHA256(t + "." + gövde)>
+POST /v1/tasks/{tenant_id}/{task_id}/trigger/{token}   (gizli adres; imza yok)
+     Idempotency-Key: <isteğe bağlı>   gövde: JSON ≤ 16 KB   → 202 {event_id}
+```
+
+İmza giden webhook'la aynı biçim (5 dk tolerans). Doğrulanamayan her istek aynı 401 `task_trigger_rejected` (görevin
+varlığı / tetik türü sızmaz); durmuş görev 409 `task_paused`; saatlik sınır 429 (`task_triggers_per_hour`); büyük
+gövde 413; JSON değil 422. Aynı `Idempotency-Key` ilk olayı döner, ikinci koşu açılmaz. Gövde talimatın sonuna
+"Olay verisi" bloğu olarak (veri, talimat değil) eklenir.
+
 ### Sandbox ağ izin listesi (ADR-053)
 
 ```

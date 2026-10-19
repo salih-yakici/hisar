@@ -1017,6 +1017,17 @@ ALTER TABLE runs ADD task_id uuid;                  -- görevin koşuları (gör
 -- runs.channel ve tool_rules.channels kısıtlarına 'task' eklendi
 ```
 
+**OT O2 (göç 0066):** `agent_tasks.level` (0 salt okunur · 1 öneri · 2 sahibinin onayıyla), `trigger_secret_enc`
+(imza sırrı, `API_SECRETS_KEY` ile şifreli, aad `task-trigger:<id>`), `trigger_url_hash` (gizli adres belirtecinin
+SHA-256 özeti, tekil). Olay gövdesi DBOS'a girmez:
+
+```sql
+CREATE TABLE task_events (                          -- harness; RLS + FORCE, hisar_ro kapalı; 7 gün (retention)
+  tenant_id, id, task_id (agent_tasks'a FK, ON DELETE CASCADE), body jsonb (≤ 16384 bayt),
+  idempotency_key (görev başına tekil), created_at, PRIMARY KEY (tenant_id, id)
+);
+```
+
 ## Asistan arşivi (göç 0065, ADR-074)
 
 ```sql

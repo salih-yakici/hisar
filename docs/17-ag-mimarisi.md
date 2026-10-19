@@ -29,7 +29,7 @@ Konteynerlerin kendi iç ağları (172.17–172.30.x) yalnızca sunucu içindedi
 | Ad | Ne | Kim kullanır |
 |---|---|---|
 | `hisarportal.bulutpark.cloud` | Web portalı | Kurum çalışanları (tarayıcı) |
-| `hisarapi.bulutpark.cloud` | OpenAI uyumlu API (`/v1/…`), Agent Protocol (`/agent/threads…`, H20) + web sitelerine gömülen asistan penceresi | Kurumların uygulamaları ve web siteleri |
+| `hisarapi.bulutpark.cloud` | OpenAI uyumlu API (`/v1/…`), Agent Protocol (`/agent/threads…`, H20) + web sitelerine gömülen asistan penceresi + görev olay tetiği (`/v1/tasks/…/trigger`, OT O2; imzalı ya da gizli adresli, portal-api'ye) | Kurumların uygulamaları, web siteleri ve dış sistemlerin webhook'ları (Jira vb.) |
 | `hisargiris.bulutpark.cloud` | Giriş sayfaları (Keycloak) | Portal ve konsol kullanıcıları, giriş sırasında |
 | `hisarops.bulutpark.cloud` | Operatör konsolu (VPN'siz; parola + doğrulama kodu zorunlu) | Platform operatörleri |
 

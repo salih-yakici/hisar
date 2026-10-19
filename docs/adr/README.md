@@ -3054,6 +3054,24 @@ rapor). TL kararı (2026-10-18): tam otonomi tek bir sisteme özel değil, çeki
 geçmişte tamamlanan cevap (e2e `tasks.spec.ts`, iki boyut). O2: olay tetikleyicisi (imzalı gelen webhook), kademe 1–2
 (taslak / onay kuyruğu), üye görevleri.
 
+**Ek — O2 (TL 2026-10-19, "uygundur devam et"; K1 gizli adres yalnızca yönetici, K2 üye kademe 2'yi kendi görevinde
+açar, K3 kademe 2'de kurum kimliğiyle yazma).**
+- **Kademe** (`agent_tasks.level`, göç 0066; görev anahtarında `task_level`): 0 `deny`, 1 `dry_run` (öneri; "Uygula"
+  görevi bir kez kademe 2'yle çalıştırır), 2 `approve` (sahibinin onay kutusu; ömür `task_approval_ttl_s`).
+- **Onay:** portal sahibine yeni görev anahtarı basar, `/v1/runs/{id}/actions` arka plan yoluyla sürer; görev anahtarı
+  aynı `task_id`'li koşuya erişir, devam koşunun `key_ref`'ini kararı verenin anahtarına çevirir.
+- **Olay tetikleyicisi:** `/v1/tasks/{kurum}/{görev}/trigger` (API ana makinesi) — imza giden webhook'un kodu ve biçimi
+  (`webhook_delivery.verify`); sır görev başına, şifreli, bir kez gösterilir. Gizli adres (yalnızca yönetici) belirtecin
+  yalnızca özetini saklar. Gövde `task_events`'te (7 gün), iş yalnızca olay kimliğini taşır (§2); `Idempotency-Key`
+  tek koşu; doğrulanamayan her istek aynı 401.
+- **Üye görevleri:** herkes kendi adına (`tasks_per_user`); yönetici hepsini görür, durdurur, siler; düzenleme sahibin.
+- **Gözlem:** `hisar_task_runs_total{outcome}`, `hisar_task_auto_paused_total{reason}`, alarm `TaskFailureRateHigh`.
+
+**Sonuç (O2).** e2e `tasks-approval.spec.ts` (iki boyut): imzalı olay → onay kutusu → onay → koşu tamamlandı. Plandan
+sapmalar: onay kutusu "Onaylar" ekranı yerine Görevler sayfasının başında (üst çubuk sayacı yok); toplu onay yok;
+`hisar_task_approvals_pending` göstergesi yerine `outcome="awaiting"` sayacı; alarm eşiği %50 + en az 4 koşu/saat
+(görev hacmi düşük, %30 tek hatada çalardı).
+
 ## ADR-074 — Asistan arşivi: silme yerine pasife alma (AR, 2026-10-19)
 
 **Bağlam.** Silme tek adımdı ve onunla açılan bütün konuşmaları, geri bildirimleri, sürümleri, gömme ayarlarını ve

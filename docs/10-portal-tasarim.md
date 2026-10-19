@@ -429,7 +429,7 @@ Gruplar koleksiyon erişimini belirler; ilişki ekranda açıklanmalı.
 - **Bağlı hesaplarım** (`/hesaplarim`, kullanıcı menüsünden, her rol): bağlantı, durum (Bağlı / Bağlı değil, tarih),
   Bağla / Kaldır. Belirteç ve süresi görünmez.
 
-## Görevler (ADR-073, OT O1; owner/admin)
+## Görevler (ADR-073, OT O1–O2; herkes kendi görevleri, yönetici hepsi)
 
 - **Liste** (`/gorevler`): ad, asistan, zamanlama (okunur: "Hafta içi 08:30"), durum (Etkin / Durdu + neden), son
   çalışma; satırda "Şimdi çalıştır", "Durdur" / "Başlat"; üstte "Görev ekle", "Tümünü durdur" (onay penceresi).
@@ -437,6 +437,15 @@ Gruplar koleksiyon erişimini belirler; ilişki ekranda açıklanmalı.
   özel cron), e-posta bildirimi. Açıklama: görev oluşturanın hesabıyla çalışır, yalnızca okur.
 - **Ayrıntı** (`/gorevler/<id>`, e-postadaki bağlantı): bilgi, düzenle / sil, geçmiş (durum, süre, adım sayısı, "Cevabı
   göster", koşu ayrıntısına bağlantı). Boş geçmişte ve süren koşuda 5 sn'de bir yenilenir.
+- **O2:** menü herkese açık; üye kendi görevlerini görür, yönetici hepsini ("Başka bir kullanıcının" etiketi; düzenle
+  yalnızca sahibine, "Tümünü durdur" yalnızca yöneticiye). Formda **Yazma** seçimi: "Yalnızca okur" / "Önerir, yazmaz" /
+  "Benim onayımla yazar" (yardım metni kademeyi anlatır).
+- **Onayını bekleyenler** (sayfanın başında, sayaçlı; yoksa görünmez): sohbetteki onay kartıyla aynı bileşen — bağlantı ›
+  araç, argümanlar, kalan süre (90 dk'dan uzunsa saat), Onayla / Vazgeç. 15 sn'de bir yenilenir.
+- **Olayla tetikle** (ayrıntıda, sahibi ya da yönetici): "İmzalı tetiği aç" / "İmza sırrını yenile", yönetici için "Gizli
+  adres oluştur", "Tetiği kapat". Adres ve sır yalnızca bir kez, kopyala düğmesiyle; imza biçimi altında.
+- **Öneriler** (kademe 1): geçmiş satırında "n önerilen yazma işlemi (yapılmadı)" ve araç adları; sahibine **Uygula**
+  (görevi bu kez onaylı çalıştırır, işlemler onay kutusuna düşer).
 
 ## Asistan arşivi (ADR-074)
 
