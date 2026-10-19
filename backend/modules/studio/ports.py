@@ -66,6 +66,11 @@ class AssistantRepository(Protocol):
     async def delete(self, assistant_id: UUID) -> None: ...
 
     async def set_access(self, assistant_id: UUID, groups: tuple[str, ...]) -> None: ...
+    async def set_archived(self, assistant_id: UUID, by: str | None) -> None: ...
+
+    async def delegated_by(self, slug: str) -> list[str]:
+        """Bu asistanı alt asistan olarak kullanan, arşivde olmayan asistanların adları (AR)."""
+        ...
 
     async def set_avatar(self, assistant_id: UUID, avatar: str | None) -> None: ...
 
@@ -122,6 +127,18 @@ class GeneralAssistantRepository(Protocol):
     async def save(self, enabled: bool, instructions: str, actor: str) -> None: ...
 
 
+class AssistantWorkload(Protocol):
+    """Asistanın süren işi ve kullanımı (AR): harness'in tablolarından dar okuma (koşular, görevler)."""
+
+    async def busy_runs(self, slug: str) -> int:
+        """Kuyrukta, süren ya da onay bekleyen koşu sayısı."""
+        ...
+
+    async def cancel_runs(self, slug: str) -> int: ...
+    async def tasks_for(self, assistant_id: UUID) -> int: ...
+    async def api_calls(self, slug: str, days: int) -> int: ...
+
+
 class StudioUnit(Protocol):
     """Kiracı bağlamlı tek transaction: studio tabloları + denetim / onay / iş kuyruğu / olaylar (platform) + kısıtlar.
     Bileşimin kiracı işlemi sağlar (M6 K3: aynı transaction, modül yalnızca bunu görür). Diğer modüllerin verisi
@@ -141,6 +158,7 @@ class StudioUnit(Protocol):
     mcp: McpLookup
     evals: EvalRecords
     users: Members
+    workload: AssistantWorkload
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 

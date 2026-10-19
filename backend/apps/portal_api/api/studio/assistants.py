@@ -9,6 +9,8 @@ from apps.portal_api.api.conversations.schemas import ChatOut
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.schemas import AssistantInsightsOut
 from apps.portal_api.api.studio.schemas import (
+    ArchiveImpactOut,
+    ArchiveIn,
     AssistantAccessIn,
     AssistantChatIn,
     AssistantCreateIn,
@@ -36,6 +38,7 @@ from apps.portal_api.views.assistant_insights_service import AssistantInsightsSe
 from apps.portal_api.wiring.conversations import get_chat_service, get_conversation_service
 from apps.portal_api.wiring.studio import (
     get_appearance_service,
+    get_archive_service,
     get_assistant_templates,
     get_assistants_service,
     get_publishing_service,
@@ -47,6 +50,7 @@ from modules.studio.contract import (
     MAX_UPLOAD_BYTES,
     Assistant,
     AssistantAppearance,
+    AssistantArchiving,
     AssistantDefinitions,
     AssistantPublishing,
     Definition,
@@ -95,7 +99,8 @@ def _assistant_out(a: Assistant, catalog: dict[str, Template]) -> AssistantOut:
                         created_at=a.created_at, updated_at=a.updated_at, avatar=a.avatar,
                         published_version=a.published_version, published_at=a.published_at,
                         has_unpublished_changes=a.has_unpublished_changes, draft_changed_at=a.draft_changed_at,
-                        test_version=a.test_version, allowed_groups=list(a.allowed_groups))
+                        test_version=a.test_version, allowed_groups=list(a.allowed_groups),
+                        archived_at=a.archived_at)
 
 
 @router.get("/catalog/assistants", response_model=list[TemplateOut])
@@ -159,9 +164,34 @@ async def set_access(assistant_id: UUID, body: AssistantAccessIn, principal: Pri
     return _assistant_out(await svc.set_access(principal, assistant_id, body.allowed_groups), svc.templates)
 
 
+# --- arşiv (AR, ADR-074) ---------------------------------------------------------------------------------
+@router.get("/assistants/{assistant_id}/archive-impact", response_model=ArchiveImpactOut)
+async def archive_impact(assistant_id: UUID, principal: Principal = Depends(current_principal),
+                         svc: AssistantArchiving = Depends(get_archive_service)):
+    impact = await svc.impact(principal, assistant_id)
+    return ArchiveImpactOut(busy_runs=impact.busy_runs, tasks=impact.tasks, delegated_by=list(impact.delegated_by),
+                            embed_enabled=impact.embed_enabled, api_calls_30d=impact.api_calls_30d)
+
+
+@router.post("/assistants/{assistant_id}/archive", status_code=204)
+async def archive(assistant_id: UUID, body: ArchiveIn, principal: Principal = Depends(current_principal),
+                  svc: AssistantArchiving = Depends(get_archive_service)):
+    """Arşivle (owner/admin): hiçbir kanalda çalışmaz; süren koşu varsa 409 `assistant_busy` (ya da iptal et)."""
+    await svc.archive(principal, assistant_id, body.cancel_runs)
+    return Response(status_code=204)
+
+
+@router.post("/assistants/{assistant_id}/unarchive", status_code=204)
+async def unarchive(assistant_id: UUID, principal: Principal = Depends(current_principal),
+                    svc: AssistantArchiving = Depends(get_archive_service)):
+    await svc.unarchive(principal, assistant_id)
+    return Response(status_code=204)
+
+
 @router.delete("/assistants/{assistant_id}", status_code=204)
 async def delete(assistant_id: UUID, principal: Principal = Depends(current_principal),
-                 svc: AssistantDefinitions = Depends(get_assistants_service)):
+                 svc: AssistantArchiving = Depends(get_archive_service)):
+    """Kalıcı silme (owner): yalnızca arşivdeki ve kullanılmayan asistan."""
     await svc.delete(principal, assistant_id)
     return Response(status_code=204)
 

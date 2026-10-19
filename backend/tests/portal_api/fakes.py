@@ -283,6 +283,29 @@ class _FakeTasks:
                 for r in reversed(self._runs(task_id))][:limit]
 
 
+class _FakeWorkload:
+    """AssistantWorkload (AR): süren koşular `busy_runs` (kiracı, kısa ad) → sayı; görevler sahte görev deposundan."""
+
+    def __init__(self, world, tenant_id) -> None:
+        self._w, self._t = world, tenant_id
+
+    def _busy(self):
+        return self._w.__dict__.setdefault("busy_runs", {})
+
+    async def busy_runs(self, slug):
+        return self._busy().get((self._t, slug), 0)
+
+    async def cancel_runs(self, slug):
+        return self._busy().pop((self._t, slug), 0)
+
+    async def tasks_for(self, assistant_id):
+        return sum(1 for tid, t in self._w.__dict__.get("agent_tasks", {}).values()
+                   if tid == self._t and t.assistant_id == assistant_id)
+
+    async def api_calls(self, slug, days):
+        return self._w.__dict__.get("api_calls", {}).get((self._t, slug), 0)
+
+
 class FakeTaskScheduler:
     """DBOS zamanlayıcısı yerine: görev → (cron, durum); tetiklenenler."""
 
@@ -346,6 +369,7 @@ class _FakeUoW:
         self.attachments = _FakeAttachments(world, tenant_id)
         self.webhooks = _FakeWebhooks(world, tenant_id)
         self.tasks = _FakeTasks(world, tenant_id)          # otonom görevler (OT O1)
+        self.workload = _FakeWorkload(world, tenant_id)    # asistanın süren işi (AR)
         self.sandbox_domains = _FakeSandboxDomains(world, tenant_id)
         self.tool_rules = _FakeToolRules(world, tenant_id)
         self.api_connections = _FakeApiConnections(world, tenant_id)
@@ -679,6 +703,15 @@ class _FakeAssistants:
     async def set_access(self, assistant_id, groups):
         t, a = self._w.assistants[assistant_id]
         self._w.assistants[assistant_id] = (t, replace(a, allowed_groups=tuple(groups)))
+
+    async def set_archived(self, assistant_id, by):
+        t, a = self._w.assistants[assistant_id]
+        self._w.assistants[assistant_id] = (t, replace(a, archived_at=_now() if by else None))
+
+    async def delegated_by(self, slug):
+        return sorted(a.name for a in self._mine().values()
+                      if a.archived_at is None and a.slug != slug
+                      and any(d.assistant == slug for d in a.definition.delegates))
 
     async def set_avatar(self, assistant_id, avatar):
         images = self._w.__dict__.setdefault("avatars", {})

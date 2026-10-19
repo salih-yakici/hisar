@@ -11,7 +11,7 @@ from hisar_core.db import tenant_session
 from modules.studio.contract import AssistantSummary, Definition, Skill, StoredAssistant
 
 _GET = text("""
-    SELECT a.slug, a.name, a.definition, a.allowed_groups,
+    SELECT a.slug, a.name, a.definition, a.allowed_groups, a.archived_at IS NOT NULL AS archived,
            coalesce(array_agg(ac.collection_id) FILTER (WHERE ac.collection_id IS NOT NULL), '{}') AS collection_ids
       FROM assistants a
       LEFT JOIN assistant_collections ac ON ac.tenant_id = a.tenant_id AND ac.assistant_id = a.id
@@ -21,14 +21,16 @@ _GET = text("""
 
 
 _PUBLISHED = text("""
-    SELECT a.slug, a.name, a.allowed_groups, v.definition, v.collection_ids, v.skills_snapshot
+    SELECT a.slug, a.name, a.allowed_groups, v.definition, v.collection_ids, v.skills_snapshot,
+           a.archived_at IS NOT NULL AS archived
       FROM assistants a
       JOIN assistant_versions v ON v.tenant_id = a.tenant_id AND v.assistant_id = a.id
      WHERE a.tenant_id = :t AND a.slug = :slug AND v.version = coalesce(CAST(:v AS int), a.published_version)
 """)
 # Test ortamı (ADR-047): `assistant:<ad>@test` test etiketindeki sürüm
 _TEST = text("""
-    SELECT a.slug, a.name, a.allowed_groups, v.definition, v.collection_ids, v.skills_snapshot
+    SELECT a.slug, a.name, a.allowed_groups, v.definition, v.collection_ids, v.skills_snapshot,
+           a.archived_at IS NOT NULL AS archived
       FROM assistants a
       JOIN assistant_versions v ON v.tenant_id = a.tenant_id AND v.assistant_id = a.id
      WHERE a.tenant_id = :t AND a.slug = :slug AND v.version = a.test_version
@@ -39,6 +41,7 @@ _TEST = text("""
 # karşılığı; strpos: joker karakter kaçışı gerekmez)
 _PUBLISHED_FILTER = """
      WHERE a.tenant_id = :t AND a.published_version IS NOT NULL AND cardinality(a.allowed_groups) = 0
+       AND a.archived_at IS NULL
        AND (CAST(:slug AS text) IS NULL OR a.slug = :slug)
        AND (CAST(:name AS text) IS NULL
             OR strpos(translate(lower(a.name), 'ı', 'i'), translate(lower(:name), 'ı', 'i')) > 0)
@@ -76,7 +79,7 @@ class PgAssistantCatalog:
         if isinstance(snapshot, str):
             snapshot = json.loads(snapshot)
         return StoredAssistant(row.slug, row.name, Definition.from_dict(definition), tuple(row.collection_ids),
-                               snapshot, tuple(row.allowed_groups or ()))
+                               snapshot, tuple(row.allowed_groups or ()), bool(row.archived))
 
     async def published(self, tenant_id: UUID, *, name: str | None = None, slug: str | None = None,
                         sort: str = "name", descending: bool = False, limit: int = 10,

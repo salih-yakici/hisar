@@ -12,7 +12,6 @@ from hisar_core.limits import Limit
 from modules.platform.contract import normalize_groups
 from modules.studio.contract import (
     Assistant,
-    AssistantDeleted,
     Definition,
     Skill,
     Template,
@@ -45,7 +44,8 @@ class AssistantDefinitionsService:
         if actor.role in (Role.OWNER, Role.ADMIN):
             return found_
         # Üye yalnızca yayındakini (ADR-043) ve erişebildiğini (AY) görür
-        return [a for a in found_ if a.published_version is not None and can_use(False, actor.groups, a.allowed_groups)]
+        return [a for a in found_ if a.published_version is not None and a.archived_at is None
+                and can_use(False, actor.groups, a.allowed_groups)]
 
     async def get(self, actor: Principal, assistant_id: UUID) -> Assistant:
         async with self._scope(actor.tenant_id) as uow:
@@ -118,16 +118,6 @@ class AssistantDefinitionsService:
                                            "tools": list(definition.tools), "collections": len(ids)})
             updated = await uow.assistants.get(assistant_id)
         return found(updated)
-
-    async def delete(self, actor: Principal, assistant_id: UUID) -> None:
-        actor.require_role(Role.OWNER, Role.ADMIN)
-        async with self._scope(actor.tenant_id) as uow:
-            current = found(await uow.assistants.get(assistant_id))
-            await uow.assistants.delete(assistant_id)
-            # Konuşmalar ve geri bildirimler (conversations) olayla, aynı transaction'da (FK yerine, HS)
-            await uow.events.publish(AssistantDeleted(actor.tenant_id, assistant_id))
-            await uow.audit.append("assistant.deleted", resource=str(assistant_id), actor_type="user",
-                                   detail={"by": actor.subject, "slug": current.slug})
 
     async def _validated(self, uow, actor: Principal, definition: Definition) -> Definition:
         limits = await uow.effective_limits()

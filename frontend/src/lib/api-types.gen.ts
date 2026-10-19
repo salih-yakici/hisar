@@ -169,7 +169,10 @@ export interface paths {
         /** Update */
         put: operations["update_assistants__assistant_id__put"];
         post?: never;
-        /** Delete */
+        /**
+         * Delete
+         * @description Kalıcı silme (owner): yalnızca arşivdeki ve kullanılmayan asistan.
+         */
         delete: operations["delete_assistants__assistant_id__delete"];
         options?: never;
         head?: never;
@@ -189,6 +192,43 @@ export interface paths {
          * @description Kimler kullanabilir (AY, owner/admin): yayın gerektirmez, hemen bütün kanallarda geçerli.
          */
         put: operations["set_access_assistants__assistant_id__access_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistants/{assistant_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive
+         * @description Arşivle (owner/admin): hiçbir kanalda çalışmaz; süren koşu varsa 409 `assistant_busy` (ya da iptal et).
+         */
+        post: operations["archive_assistants__assistant_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistants/{assistant_id}/archive-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Archive Impact */
+        get: operations["archive_impact_assistants__assistant_id__archive_impact_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -661,6 +701,23 @@ export interface paths {
         get: operations["publish_check_assistants__assistant_id__publish_check_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistants/{assistant_id}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unarchive */
+        post: operations["unarchive_assistants__assistant_id__unarchive_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2990,6 +3047,30 @@ export interface components {
             text: string;
         };
         /**
+         * ArchiveImpactOut
+         * @description Arşivlemeden / silmeden önce (AR): yalnızca `busy_runs` arşivi engeller; diğerleri uyarı.
+         */
+        ArchiveImpactOut: {
+            /** Api Calls 30D */
+            api_calls_30d: number;
+            /** Busy Runs */
+            busy_runs: number;
+            /** Delegated By */
+            delegated_by: string[];
+            /** Embed Enabled */
+            embed_enabled: boolean;
+            /** Tasks */
+            tasks: number;
+        };
+        /** ArchiveIn */
+        ArchiveIn: {
+            /**
+             * Cancel Runs
+             * @default false
+             */
+            cancel_runs: boolean;
+        };
+        /**
          * AssistantAccessIn
          * @description Kimler kullanabilir (AY): boş liste = kurumdaki herkes. Koleksiyon grup kuralıyla aynı biçim.
          */
@@ -3186,6 +3267,8 @@ export interface components {
              * @default []
              */
             allowed_groups: string[];
+            /** Archived At */
+            archived_at?: string | null;
             /** Avatar */
             avatar?: string | null;
             /** Collection Ids */
@@ -6706,6 +6789,70 @@ export interface operations {
             };
         };
     };
+    archive_assistants__assistant_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchiveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_impact_assistants__assistant_id__archive_impact_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveImpactOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_avatar_assistants__assistant_id__avatar_put: {
         parameters: {
             query?: never;
@@ -7621,6 +7768,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PublishCheckOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unarchive_assistants__assistant_id__unarchive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

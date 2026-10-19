@@ -955,6 +955,10 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `tasks_disabled` | 409 | Otonom görevler bu kurumda kapalı (`tasks_per_tenant` = 0) |
 | `task_paused` | 409 | Görev durdurulmuş; "Şimdi çalıştır" için önce başlatılmalı |
 | `task_assistant_unpublished` | 409 | Görev yalnızca yayındaki asistanla çalışır |
+| `assistant_archived` | 409 | Asistan arşivde (AR): hiçbir kanalda çalışmaz; konuşmaları okunur |
+| `assistant_busy` | 409 | Asistanın kuyrukta / süren / onay bekleyen koşusu var; bitmesini bekle ya da `cancel_runs` ile arşivle |
+| `assistant_not_archived` | 409 | Kalıcı silme yalnızca arşivdeki asistanda |
+| `assistant_delete_blocked` | 409 | Asistan hâlâ kullanılıyor (süren koşu, görev ya da onu alt asistan olarak kullanan asistan; `details`) |
 | `mcp_destructive_tool_blocked` | 422 | Yıkıcı (destructiveHint) araç onaylı yazmada açılmak istendi |
 | `mcp_action_not_found` | 404 | Onay bekleyen işlem yok ya da başka kullanıcının / asistanın (ADR-040) |
 | `mcp_action_expired` | 410 | Onay süresi (`mcp_action_ttl_s`) doldu |

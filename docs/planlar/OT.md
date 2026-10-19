@@ -97,7 +97,7 @@ owner/admin oluşturur.
 
 ## 7. O2 ayrıntılı plan — olay tetikleyicisi, taslak ve onaylı yazma (kademe 1–2), üye görevleri
 
-**Durum: taslak, TL onayı bekliyor.** Önceki aşama O1 (§6). Hazır çözüm kontrolü (§6): imza doğrulaması projede var
+**Durum: onaylandı (TL, 2026-10-19: "uygundur devam et"; K1–K3 öneriler), AR'den sonra.** Önceki aşama O1 (§6). Hazır çözüm kontrolü (§6): imza doğrulaması projede var
 (`webhook_delivery.verify`: zaman damgalı HMAC-SHA256, 5 dk tolerans — giden webhook'la aynı biçim); onayda durup sürme
 LangGraph `interrupt` + checkpointer + bekleyen işlemler (ADR-040/044); arka plan koşusunun onay ucu `/v1/runs/{id}/
 actions` (ADR-046). Yeni kütüphane yok.

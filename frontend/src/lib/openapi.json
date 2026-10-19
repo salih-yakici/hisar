@@ -844,6 +844,54 @@
         "title": "ApiTryOut",
         "type": "object"
       },
+      "ArchiveImpactOut": {
+        "description": "Arşivlemeden / silmeden önce (AR): yalnızca `busy_runs` arşivi engeller; diğerleri uyarı.",
+        "properties": {
+          "api_calls_30d": {
+            "title": "Api Calls 30D",
+            "type": "integer"
+          },
+          "busy_runs": {
+            "title": "Busy Runs",
+            "type": "integer"
+          },
+          "delegated_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Delegated By",
+            "type": "array"
+          },
+          "embed_enabled": {
+            "title": "Embed Enabled",
+            "type": "boolean"
+          },
+          "tasks": {
+            "title": "Tasks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "busy_runs",
+          "tasks",
+          "delegated_by",
+          "embed_enabled",
+          "api_calls_30d"
+        ],
+        "title": "ArchiveImpactOut",
+        "type": "object"
+      },
+      "ArchiveIn": {
+        "properties": {
+          "cancel_runs": {
+            "default": false,
+            "title": "Cancel Runs",
+            "type": "boolean"
+          }
+        },
+        "title": "ArchiveIn",
+        "type": "object"
+      },
       "AssistantAccessIn": {
         "description": "Kimler kullanabilir (AY): boş liste = kurumdaki herkes. Koleksiyon grup kuralıyla aynı biçim.",
         "properties": {
@@ -1374,6 +1422,18 @@
             },
             "title": "Allowed Groups",
             "type": "array"
+          },
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
           },
           "avatar": {
             "anyOf": [
@@ -10123,6 +10183,7 @@
     },
     "/assistants/{assistant_id}": {
       "delete": {
+        "description": "Kalıcı silme (owner): yalnızca arşivdeki ve kullanılmayan asistan.",
         "operationId": "delete_assistants__assistant_id__delete",
         "parameters": [
           {
@@ -10289,6 +10350,90 @@
           }
         },
         "summary": "Set Access"
+      }
+    },
+    "/assistants/{assistant_id}/archive": {
+      "post": {
+        "description": "Arşivle (owner/admin): hiçbir kanalda çalışmaz; süren koşu varsa 409 `assistant_busy` (ya da iptal et).",
+        "operationId": "archive_assistants__assistant_id__archive_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive"
+      }
+    },
+    "/assistants/{assistant_id}/archive-impact": {
+      "get": {
+        "operationId": "archive_impact_assistants__assistant_id__archive_impact_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchiveImpactOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Impact"
       }
     },
     "/assistants/{assistant_id}/avatar": {
@@ -11652,6 +11797,39 @@
           }
         },
         "summary": "Publish Check"
+      }
+    },
+    "/assistants/{assistant_id}/unarchive": {
+      "post": {
+        "operationId": "unarchive_assistants__assistant_id__unarchive_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unarchive"
       }
     },
     "/assistants/{assistant_id}/versions": {

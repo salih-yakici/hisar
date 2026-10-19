@@ -59,6 +59,7 @@ class StoredAssistant:
     collection_ids: tuple[UUID, ...]
     skills_snapshot: dict | None = None   # yayın anındaki skill içerikleri (ADR-043/045); None = canlı depo
     allowed_groups: tuple[str, ...] = ()  # erişim (AY): sürümden bağımsız, asistanın güncel değeri
+    archived: bool = False                # arşivde (AR): hiçbir kanalda çalışmaz
 
 ASSISTANT_SORTS = ("name", "created_at", "updated_at")
 

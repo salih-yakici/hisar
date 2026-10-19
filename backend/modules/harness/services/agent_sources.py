@@ -87,7 +87,8 @@ class StudioAgentSource:
         if stored is None:
             return None
         return ResolvedAgent(f"{self.prefix}:{stored.slug}", stored.name, version, stored.definition,
-                             stored.collection_ids, stored.skills_snapshot, allowed_groups=stored.allowed_groups)
+                             stored.collection_ids, stored.skills_snapshot, allowed_groups=stored.allowed_groups,
+                             archived=stored.archived)
 
     async def search(self, tenant_id: UUID, *, name: str | None, sort: str, descending: bool, limit: int,
                      offset: int) -> list[AgentInfo]:

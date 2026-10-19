@@ -82,6 +82,8 @@ class AssistantResolver:
             stored = await self._studio(tenant, slug, channel, delegate, environment)
         if stored is None or not _may_use(caller, stored.allowed_groups):
             raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
+        if stored.archived:                      # AR: arşivdeki asistan hiçbir kanalda (alt asistan dahil) çalışmaz
+            raise AppError("assistant_archived", 409, "Bu asistan arşivde")
         # Yayın sürümü skill'leri kendi kopyasından (ADR-043/045); taslak (ve göçle gelen v1) canlı depodan
         available = self._skills if stored.skills_snapshot is not None else \
             await self.available_skills(tenant, stored.definition.skills)

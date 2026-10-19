@@ -91,3 +91,12 @@ def test_task_key_carries_owner_identity_and_task():
     assert forged.task_id is None and forged.user is None and channel_of(forged, {}) == "api"
     # Kademe 0: görev kanalında yazma araçları modele hiç verilmez (asistanda onaylı yazma açık olsa da)
     assert write_mode("task", True, True, True) == "deny"
+
+
+async def test_archived_assistant_runs_in_no_channel():
+    """AR: arşivdeki asistan hiçbir kanalda çalışmaz (API, portal, gömme, alt asistan aynı çözücüden)."""
+    store = Store(replace(FINANCE, allowed_groups=(), archived=True))
+    for caller in (BASE, replace(BASE, purpose="portal-chat", user="u1", manager=True)):
+        with pytest.raises(AppError) as exc:
+            await runner(ScriptedModel(answer("x")), store=store).handle(caller, _body())
+        assert exc.value.code == "assistant_archived"

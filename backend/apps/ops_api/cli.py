@@ -52,6 +52,7 @@ from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
 from modules.platform.contract import TenantStatus
 from modules.platform.services.api_keys import ApiKeysService
 from modules.studio.adapters.catalog_files import load_catalog, load_skills
+from modules.studio.services.archive import AssistantArchive
 from modules.studio.services.definitions import AssistantDefinitionsService
 from modules.studio.services.publishing import AssistantPublishingService
 
@@ -121,7 +122,7 @@ async def _eval_setup(args: argparse.Namespace) -> int:
                 AssistantDefinitionsService(scope, load_catalog(s.catalog_dir, defaults[Limit.TOOLS_PER_ASSISTANT]),
                                             skills, assistant_models=assistant_roles(get_model_catalog())),
                 AssistantPublishingService(scope, skills),
-                ApiKeysService(scope, admin, limiter))
+                ApiKeysService(scope, admin, limiter), AssistantArchive(scope))
             actor = Principal(entry.tenant_id, Actor.USER, operator_identity(), Role.OWNER, ())
             if args.remove:
                 print(f"{await svc.remove(actor, args.template)} kayıt silindi")

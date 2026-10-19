@@ -177,6 +177,7 @@ class AssistantOut(BaseModel):
     draft_changed_at: datetime | None = None
     test_version: int | None = None          # test ortamının sürümü (ADR-047); `assistant:<ad>@test`
     allowed_groups: list[str] = []           # AY: boş = kurumdaki herkes; dolu = yalnızca bu gruplar (+ yöneticiler)
+    archived_at: datetime | None = None      # AR: arşivde (hiçbir kanalda çalışmaz, konuşmaları okunur)
 
 
 class PublishIn(BaseModel):
@@ -337,3 +338,16 @@ class AssistantChatIn(PortalChatIn):
 
 class AssistantPreviewChatIn(ChatIn):
     draft: AssistantDraftIn
+
+
+class ArchiveIn(BaseModel):
+    cancel_runs: bool = False                # süren koşuları iptal edip arşivle
+
+
+class ArchiveImpactOut(BaseModel):
+    """Arşivlemeden / silmeden önce (AR): yalnızca `busy_runs` arşivi engeller; diğerleri uyarı."""
+    busy_runs: int
+    tasks: int
+    delegated_by: list[str]
+    embed_enabled: bool
+    api_calls_30d: int

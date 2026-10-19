@@ -72,6 +72,7 @@ from modules.studio.contract.records import (  # noqa: F401
 from modules.studio.contract.services import (  # noqa: F401
     AgentInstructions,
     AssistantAppearance,
+    AssistantArchiving,
     AssistantDefinitions,
     AssistantDependencies,
     AssistantPublishing,

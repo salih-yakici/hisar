@@ -150,6 +150,8 @@ class TaskFire:
             assistant = await uow.assistants.get(task.assistant_id)
             if assistant is None or assistant.published_version is None:
                 return await self._pause(uow, task, "Asistan silinmiş ya da yayında değil")
+            if assistant.archived_at is not None:
+                return await self._pause(uow, task, "Asistan arşivde")
             manager = owner.role in (Role.OWNER, Role.ADMIN)
             if not can_use(manager, owner.groups, assistant.allowed_groups):
                 return await self._pause(uow, task, "Görevin sahibi bu asistanı artık kullanamıyor")
@@ -180,7 +182,7 @@ async def _published(uow, assistant_id: UUID) -> None:
     assistant = await uow.assistants.get(assistant_id)
     if assistant is None:
         raise AppError("not_found", 404, "Asistan bulunamadı")
-    if assistant.published_version is None:
+    if assistant.published_version is None or assistant.archived_at is not None:
         raise AppError("task_assistant_unpublished", 409, "Görev yalnızca yayındaki asistanla çalışır")
 
 

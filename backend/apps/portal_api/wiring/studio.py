@@ -7,6 +7,7 @@ from apps.portal_api.wiring.transaction import PgTenantScope
 from modules.studio.adapters.avatar_image import normalize_avatar
 from modules.studio.contract import Template
 from modules.studio.services.appearance import AssistantAppearanceService
+from modules.studio.services.archive import AssistantArchive
 from modules.studio.services.definitions import AssistantDefinitionsService
 from modules.studio.services.dependencies import DependenciesService
 from modules.studio.services.publishing import AssistantPublishingService
@@ -30,6 +31,11 @@ def get_assistants_service(request: Request, scope: PgTenantScope = Depends(get_
     """studio (M4): asistan tanımı; yayın ve görünüm ayrı servisler."""
     return AssistantDefinitionsService(scope, request.app.state.catalog, request.app.state.skills,
                                        assistant_models=assistant_roles(get_model_catalog()))
+
+
+def get_archive_service(scope: PgTenantScope = Depends(get_scope)) -> AssistantArchive:
+    """Asistan arşivi (AR, ADR-074)."""
+    return AssistantArchive(scope)
 
 
 def get_publishing_service(request: Request, scope: PgTenantScope = Depends(get_scope)) -> AssistantPublishingService:

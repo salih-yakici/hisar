@@ -1,6 +1,6 @@
 # AR — Asistanı arşivleme (pasife alma); kalıcı silme yalnızca arşivden ve engeller yokken
 
-**Durum: taslak, TL onayı bekliyor.** Kaynak: TL (2026-10-19): "asistan işi bitmeden silinememeli; pasife alma gibi
+**Durum: onaylandı (TL, 2026-10-19: "uygundur devam et"; K1 kalıcı silme yalnızca arşivden, K2 konuşmalar silinir), uygulamada.** Kaynak: TL (2026-10-19): "asistan işi bitmeden silinememeli; pasife alma gibi
 bir seçenek mi eklesek? Silmek bir sürü şeyi bozabilir, loglama vs." Boyut: S–M.
 
 ## 1. Bugün (ölçüldü, kod)

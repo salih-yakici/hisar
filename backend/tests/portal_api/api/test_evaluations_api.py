@@ -159,7 +159,12 @@ async def test_fatal_error_fails_run_and_empty_set_and_cross_tenant(client, idp,
     assert all(r["verdict"] == "error" for r in (await client.get(f"{base}/{run['id']}")).json()["results"])
     assistants.down = False
     second = (await client.post(base, json={}, headers=CSRF)).json()
-    await client.delete(f"/assistants/{a['id']}", headers=CSRF)  # asistan silindi → koşu düşer
+    await client.post(f"/assistants/{a['id']}/archive", json={"cancel_runs": True}, headers=CSRF)
+    from dataclasses import replace as _replace
+    owner = next(iter(world.users[t.id].values()))
+    world.users[t.id][owner.subject] = _replace(owner, role=Role.OWNER)    # AR K1: kalıcı silme sahibin
+    r = await client.delete(f"/assistants/{a['id']}", headers=CSRF)  # asistan silindi → koşu düşer
+    assert r.status_code == 204, r.text
     assert await runner.execute(t.id, UUID(second["id"])) in (RunStatus.FAILED, RunStatus.CANCELLED)
 
     b = await _create(client, [], name="Boş")

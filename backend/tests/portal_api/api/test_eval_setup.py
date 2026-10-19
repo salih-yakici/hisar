@@ -12,6 +12,7 @@ from modules.knowledge.services.collections_service import CollectionsService
 from modules.knowledge.services.documents_service import DocumentsService
 from modules.platform.services.api_keys import ApiKeysService
 from modules.studio.adapters.catalog_files import load_catalog, load_skills
+from modules.studio.services.archive import AssistantArchive
 from modules.studio.services.definitions import AssistantDefinitionsService
 from modules.studio.services.publishing import AssistantPublishingService
 
@@ -40,7 +41,8 @@ def _service(world, store, queue, limiter, gateway) -> EvalSetupService:
     return EvalSetupService(CollectionsService(world, store), _Indexed(world, store, queue, limiter),
                             AssistantDefinitionsService(world, load_catalog(s.catalog_dir, 25), skills,
                                                         assistant_models=assistant_roles(get_model_catalog())),
-                            AssistantPublishingService(world, skills), ApiKeysService(world, gateway, limiter))
+                            AssistantPublishingService(world, skills), ApiKeysService(world, gateway, limiter),
+                            AssistantArchive(world))
 
 
 async def test_setup_is_idempotent_shows_key_once_and_removes(client, idp, world, store, queue, limiter, gateway,

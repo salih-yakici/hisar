@@ -83,6 +83,7 @@ class PgTenantUnitOfWork:
         self.attachments = conversation_tables.attachments
         self.webhooks = tables.webhooks
         self.tasks = tables.tasks                       # otonom görevler (OT O1)
+        self.workload = tables.workload                 # asistanın süren işi ve görevleri (AR)
         self.tool_rules, self.api_connections = connections_tables.tool_rules, connections_tables.api_connections
         self._limits = LimitsService(defaults, PgLimitStore(session))
         self.limits = self._limits                      # kurum istisnası: değiştir / varsayılana dön (operatör)

@@ -15,7 +15,7 @@ from typing import Any, Protocol
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from modules.knowledge.contract import Collections, Documents
-from modules.studio.contract import AssistantDefinitions, AssistantPublishing
+from modules.studio.contract import AssistantArchiving, AssistantDefinitions, AssistantPublishing
 
 READY_TIMEOUT_S = 900.0
 POLL_S = 3.0
@@ -46,9 +46,9 @@ def eval_name(template: str) -> str:
 
 class EvalSetupService:
     def __init__(self, collections: Collections, documents: Documents, assistants: AssistantDefinitions,
-                 publishing: AssistantPublishing, keys: _Keys) -> None:
+                 publishing: AssistantPublishing, keys: _Keys, archive: AssistantArchiving) -> None:
         self._collections, self._documents, self._keys = collections, documents, keys
-        self._assistants, self._publishing = assistants, publishing
+        self._assistants, self._publishing, self._archive = assistants, publishing, archive
 
     async def setup(self, actor: Principal, template: str, files: list[tuple[str, bytes]],
                     new_key: bool = False) -> EvalSetup:
@@ -83,7 +83,8 @@ class EvalSetupService:
                 removed += 1
         for a in await self._assistants.list(actor):
             if a.name == name:
-                await self._assistants.delete(actor, a.id)
+                await self._archive.archive(actor, a.id, cancel_runs=True)    # AR: kalıcı silme arşivden
+                await self._archive.delete(actor, a.id)
                 removed += 1
         for c in await self._collections.list(actor):
             if c.name == name:

@@ -13,6 +13,7 @@ from modules.studio.contract import Assistant, AssistantVersion, Definition
 _SELECT = """
     SELECT a.id, a.slug, a.name, a.description, a.template_slug, a.template_version, a.definition,
            a.created_at, a.updated_at, a.published_version, a.draft_changed_at, a.test_version, a.allowed_groups,
+           a.archived_at,
            pv.fingerprint AS published_fingerprint, pv.published_at,
            CASE WHEN a.avatar = 'upload' THEN 'upload:' || left(av.sha256, 12) ELSE a.avatar END AS avatar,
            coalesce(array_agg(ac.collection_id ORDER BY ac.collection_id)
@@ -32,7 +33,7 @@ def _assistant(r) -> Assistant:
     return Assistant(r.id, r.slug, r.name, r.description, r.template_slug, r.template_version,
                      Definition.from_dict(definition), tuple(r.collection_ids), r.created_at, r.updated_at,
                      r.avatar, r.published_version, r.published_fingerprint, r.published_at, r.draft_changed_at,
-                     r.test_version, tuple(r.allowed_groups or ()))
+                     r.test_version, tuple(r.allowed_groups or ()), r.archived_at)
 
 
 class PgAssistantRepository:
@@ -108,6 +109,26 @@ class PgAssistantRepository:
     async def delete(self, assistant_id: UUID) -> None:
         await self._s.execute(text("DELETE FROM assistants WHERE tenant_id = :t AND id = :id"),
                               {"t": self._t, "id": assistant_id})
+
+    async def set_archived(self, assistant_id: UUID, by: str | None) -> None:
+        """`by` verilirse arşivler, None ise arşivden çıkarır (AR)."""
+        await self._s.execute(text("""
+            UPDATE assistants SET archived_at = CASE WHEN CAST(:by AS text) IS NULL THEN NULL ELSE now() END,
+                   archived_by = :by, updated_at = now() WHERE tenant_id = :t AND id = :id"""),
+            {"t": self._t, "id": assistant_id, "by": by})
+
+    async def delegated_by(self, slug: str) -> list[str]:
+        """Bu asistanı alt asistan olarak kullanan, arşivde olmayan asistanların adları (taslak ya da yayın sürümü)."""
+        needle = json.dumps([{"assistant": slug}])
+        rows = await self._s.execute(text("""
+            SELECT DISTINCT a.name FROM assistants a
+              LEFT JOIN assistant_versions v ON v.tenant_id = a.tenant_id AND v.assistant_id = a.id
+                                            AND v.version = a.published_version
+             WHERE a.tenant_id = :t AND a.archived_at IS NULL AND a.slug <> :slug
+               AND (a.definition -> 'delegates' @> CAST(:n AS jsonb)
+                    OR v.definition -> 'delegates' @> CAST(:n AS jsonb))
+             ORDER BY a.name"""), {"t": self._t, "slug": slug, "n": needle})
+        return [r.name for r in rows]
 
     async def set_access(self, assistant_id: UUID, groups: tuple[str, ...]) -> None:
         await self._s.execute(text(

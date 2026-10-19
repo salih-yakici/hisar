@@ -39,6 +39,8 @@ class Assistant:
     # Erişim (AY, göç 0060): boş = kurumdaki herkes; dolu = yalnızca grubu kesişen üye. Tanımın parçası DEĞİL:
     # yayın gerektirmez, taslağa ve yayına birlikte uygulanır
     allowed_groups: tuple[str, ...] = ()
+    # Arşiv (AR, göç 0065): hiçbir kanalda çalışmaz, konuşmaları okunur; kalıcı silme yalnızca arşivden
+    archived_at: datetime | None = None
 
     @property
     def draft_fingerprint(self) -> str:

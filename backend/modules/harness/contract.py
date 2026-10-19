@@ -80,6 +80,7 @@ class ResolvedAgent:
     hide_tools: bool = False              # mühürlü ajanda bağlı sistem araç adları da gizli (paketin işareti, MK4)
     canary: str | None = None             # mühürlü talimata gömülü kurulum işareti; cevapta görülürse cevap kesilir
     allowed_groups: tuple[str, ...] = ()  # erişim (AY): boş = herkes; resolver kanal başına uygular
+    archived: bool = False                # arşivde (AR): resolver hiçbir kanalda çalıştırmaz
 
 
 AGENT_SORTS = ("name", "created_at", "updated_at")
@@ -288,6 +289,7 @@ class HarnessTables(Protocol):
     generated_files: GeneratedFiles
     webhooks: WebhookSettings
     tasks: Any                     # TaskRepository (harness.ports; OT O1) — portalın kiracı işleminde
+    workload: Any                  # studio'nun AssistantWorkload'u (AR)
 
 
 # --- Otonom görevler (OT O1): zamanlanmış iş akışı portal-api'de (görev anahtarını yalnızca o basar) ---------
