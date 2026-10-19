@@ -22,6 +22,7 @@ const LEVEL_HELP = {
   1: k("Yazma işlemleri yapılmaz, öneri olarak geçmişe düşer; “Uygula” ile onaylı çalıştırabilirsin."),
   2: k("Her yazma işlemi senin onay kutuna düşer; onaylamazsan hiçbir şey yazılmaz."),
   3: k("Kurumun “Görevde kendisi yapsın” kuralına uyan yazmaları onaysız yapar; uymayanlar onay kutuna düşer."),
+  4: k("Onaylı yazma listesindeki bütün işlemleri onaysız yapar; kurumun Engelle ve Onay iste kuralları geçerli."),
 } as const
 
 export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) {
@@ -216,13 +217,16 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
             id="gorev-kademe"
             {...aria}
             value={String(level)}
-            onChange={(e) => setLevel(Number(e.target.value) as 0 | 1 | 2 | 3)}
+            onChange={(e) => setLevel(Number(e.target.value) as 0 | 1 | 2 | 3 | 4)}
           >
             <NativeSelectOption value="0">{t("Yalnızca okur")}</NativeSelectOption>
             <NativeSelectOption value="1">{t("Önerir, yazmaz")}</NativeSelectOption>
             <NativeSelectOption value="2">{t("Benim onayımla yazar")}</NativeSelectOption>
             {task?.level === 3 && (
               <NativeSelectOption value="3">{t("Kurallara uyanları kendisi yapar")}</NativeSelectOption>
+            )}
+            {task?.level === 4 && (
+              <NativeSelectOption value="4">{t("Bütün yazmaları kendisi yapar")}</NativeSelectOption>
             )}
           </NativeSelect>
         )}

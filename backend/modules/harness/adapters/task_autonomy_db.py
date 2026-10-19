@@ -55,8 +55,8 @@ class DbTaskAutonomy:
         return write_id
 
     async def finish(self, tenant_id: UUID, task_id: UUID, write_id: UUID, ok: bool, failures_to_lower: int) -> bool:
-        """Sonuç yazılır; başarısızsa son 24 saatteki başarısız otomatik yazma sınıra ulaştıysa görev kademe 2'ye
-        iner (neden + denetim + sahibine bildirim). İndiyse True."""
+        """Sonuç yazılır; başarısızsa son 24 saatteki başarısız otomatik yazma sınıra ulaştıysa görev bir kademe iner
+        (4 → 3, 3 → 2; neden + kademe geçmişi + denetim + sahibine bildirim). İndiyse True."""
         metrics.observe_task_auto_write("ok" if ok else "failed")
         async with tenant_session(self._sessions, tenant_id) as s:
             await s.execute(text("UPDATE task_auto_writes SET ok = :ok WHERE tenant_id = :t AND id = :w"),
@@ -68,12 +68,20 @@ class DbTaskAutonomy:
                    AND created_at >= now() - interval '1 day'"""), {"t": tenant_id, "i": task_id})).scalar_one()
             if failed < failures_to_lower:
                 return False
-            owner = (await s.execute(text("""
-                UPDATE agent_tasks SET level = 2, lowered_reason = :r, lowered_at = now(), updated_at = now()
-                 WHERE tenant_id = :t AND id = :i AND level = 3 RETURNING owner_subject"""),
-                {"t": tenant_id, "i": task_id, "r": LOWERED})).scalar_one_or_none()
-            if owner is None:                       # zaten inmiş
+            row = (await s.execute(text("""
+                SELECT level, owner_subject FROM agent_tasks WHERE tenant_id = :t AND id = :i FOR UPDATE"""),
+                {"t": tenant_id, "i": task_id})).first()
+            if row is None or row.level < 3:       # zaten inmiş
                 return False
+            owner = row.owner_subject
+            await s.execute(text("""
+                UPDATE agent_tasks SET level = :lv, lowered_reason = :r, lowered_at = now(), updated_at = now()
+                 WHERE tenant_id = :t AND id = :i"""),
+                {"t": tenant_id, "i": task_id, "lv": row.level - 1, "r": LOWERED})
+            await s.execute(text("""
+                INSERT INTO task_level_changes (tenant_id, task_id, from_level, to_level, reason)
+                VALUES (:t, :i, :f, :lv, :r)"""),
+                {"t": tenant_id, "i": task_id, "f": row.level, "lv": row.level - 1, "r": LOWERED})
             await self._audit(s, tenant_id).append("task.level_lowered", str(task_id),
                                                    {"reason": "auto_failures", "failed": failed}, "system")
             if self._jobs is not None:

@@ -89,6 +89,16 @@ task_autonomy_max_unstable_pct = 5   # ölçüm kapısı: kararsız soru oranı 
 task_autonomy_min_repeats = 3        # ölçüm kapısı: değerlendirme en az bu kadar tekrarla
 task_autonomy_eval_max_age_days = 30 # ölçüm kapısı: değerlendirme en çok bu kadar gün önce bitmiş
 task_autonomy_cases_per_tool = 3     # ölçüm kapısı: otomatik araç başına en az soru (beklenen araç örüntüsüyle)
+# OT O4 (ADR-076): kademe 4 — kapı eşikleri pilot için kurum bazında iki yönde ayarlanır (operatör konsolu)
+task_full_min_days = 30              # görev en az bu kadar gündür kademe 3'te
+task_full_min_auto_writes = 20       # bu sürede en az onaysız yazma
+task_full_max_failure_pct = 2        # bu sürede başarısız onaysız yazma oranı en çok (%)
+task_full_max_lowerings = 0          # bu sürede kademe inişi en çok
+task_full_min_score = 98             # yayındaki sürümün değerlendirmesinde geçme (%)
+task_full_autonomy_allowed = 1       # bayrak: 0 → kurumda kademe 4 kapalı (operatörün durdurması)
+task_tpm = 20000                     # görev anahtarının dakikada token sınırı (LiteLLM tpm_limit); 0 = sınırsız
+task_run_max_spend_cents = 0         # görev anahtarının harcama sınırı (kuruş, LiteLLM max_budget); 0 = yok
+task_memory_items = 100              # görev belleğinde (store) en çok kayıt
 upload_per_hour = 20
 # Kurumun model geçidi hızı (LiteLLM takımı, Y12): tek GPU'yu bir kurum doldurmasın. 0 = sınırsız.
 # Değişince: make limits-sync (kurum değeri: make limit-set … → otomatik)

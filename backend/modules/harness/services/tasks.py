@@ -58,8 +58,8 @@ class TaskService:
 
     async def create(self, actor: Principal, draft: TaskDraft) -> AgentTask:
         draft = clean(draft)
-        if draft.level == AUTONOMOUS:
-            raise AppError("task_autonomy_request", 409, "Kademe 3 yalnızca onay isteğiyle açılır (dört göz)")
+        if draft.level >= AUTONOMOUS:
+            raise AppError("task_autonomy_request", 409, "Kademe 3–4 yalnızca onay isteğiyle açılır (dört göz)")
         async with self._scope(actor.tenant_id) as uow:
             limits = await uow.effective_limits()
             limit = limits[Limit.TASKS_PER_TENANT]
@@ -83,8 +83,8 @@ class TaskService:
             current = visible(actor, await uow.tasks.get(task_id))
             if current.owner_subject != actor.subject:
                 raise AppError("forbidden", 403, "Görevi yalnızca sahibi düzenler (görev onun kimliğiyle çalışır)")
-            if draft.level == AUTONOMOUS and current.level != AUTONOMOUS:
-                raise AppError("task_autonomy_request", 409, "Kademe 3 yalnızca onay isteğiyle açılır (dört göz)")
+            if draft.level >= AUTONOMOUS and draft.level != current.level:
+                raise AppError("task_autonomy_request", 409, "Kademe 3–4 yalnızca onay isteğiyle açılır (dört göz)")
             await _usable(uow, actor, draft.assistant_id)
             task = require_found(await uow.tasks.update(task_id, draft))
             await uow.audit.append("task.updated", resource=str(task_id), actor_type="user",

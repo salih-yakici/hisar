@@ -42,7 +42,7 @@ def decide(request: PolicyInput) -> Decision:
     if not request.assistant_write:
         return "deny"
     if request.channel == "task":            # OT: 0 yazmasız, 1 taslak (kuru), 2–3 onay (3'te `auto` kuralı kaldırır)
-        decision = {1: "dry_run", 2: "approve", 3: "approve"}.get(request.task_level, "deny")
+        decision = {1: "dry_run", 2: "approve", 3: "approve", 4: "approve"}.get(request.task_level, "deny")
     else:
         decision = _WRITE_BY_CHANNEL.get(request.channel, "deny")
     if request.channel == "api" and request.api_write not in ("approve", "auto"):
@@ -62,9 +62,12 @@ def write_mode(channel: str, assistant_write: bool, has_user: bool, approvals_av
 
 
 def task_auto(channel: str, task_level: int, rule_auto: bool, per_user: bool) -> bool:
-    """OT O3 (ADR-075): kademe 3 görevde `auto` kuralına uyan yazma onaysız — yalnızca kullanıcı kimlikli bağlantıda
-    (sahibinin belirteciyle; ADR-072 K1). Bütçe ve tekrar koruması çağıranda; tutmazsa onay."""
-    return channel == "task" and task_level == 3 and rule_auto and per_user
+    """OT O3–O4 (ADR-075/076): görevde onaysız yazma — kademe 3'te `auto` kuralına uyan, kademe 4'te onaylı yazma
+    listesindeki her araç; ikisinde de yalnızca kullanıcı kimlikli bağlantıda (sahibinin belirteci; ADR-072 K1).
+    `deny` / `approve` kuralı eşleştiyse buraya gelinmez (çağıran). Bütçe ve tekrar koruması çağıranda."""
+    if channel != "task" or not per_user:
+        return False
+    return task_level == 4 or (task_level == 3 and rule_auto)
 
 
 def auto_approved(channel: str, api_write: str, auto_tools: tuple[str, ...], tool: str) -> bool:

@@ -16,6 +16,7 @@ export const LEVELS = {
   1: k("Önerir, yazmaz"),
   2: k("Sahibinin onayıyla yazar"),
   3: k("Kurallara uyanları kendisi yapar"),
+  4: k("Bütün yazmaları kendisi yapar"),
 } as const
 
 export function useScheduleText() {

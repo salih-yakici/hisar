@@ -8606,7 +8606,8 @@
               0,
               1,
               2,
-              3
+              3,
+              4
             ],
             "title": "Level",
             "type": "integer"
@@ -8696,7 +8697,8 @@
               0,
               1,
               2,
-              3
+              3,
+              4
             ],
             "title": "Level",
             "type": "integer"

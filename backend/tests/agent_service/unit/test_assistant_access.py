@@ -135,7 +135,7 @@ def test_task_level_only_from_task_key():
     api = asyncio.run(CallerService(Keys({"task_level": 2})).authenticate("k"))
     bad = asyncio.run(CallerService(Keys({"purpose": "task", "task_level": True})).authenticate("k"))
     auto = asyncio.run(CallerService(Keys({"purpose": "task", "task_level": 3})).authenticate("k"))
-    over = asyncio.run(CallerService(Keys({"purpose": "task", "task_level": 4})).authenticate("k"))
+    over = asyncio.run(CallerService(Keys({"purpose": "task", "task_level": 5})).authenticate("k"))
     assert (task.task_level, api.task_level, bad.task_level, auto.task_level, over.task_level) == (2, 0, 0, 3, 0)
 
 
@@ -147,3 +147,5 @@ def test_task_auto_needs_level_rule_and_user_identity():
     assert not task_auto("task", 3, False, True)
     assert not task_auto("task", 3, True, False)       # kurum kimliğiyle otonom yazma yok
     assert not task_auto("api", 3, True, True)
+    assert task_auto("task", 4, False, True)           # kademe 4: kural gerekmez (OT O4)
+    assert not task_auto("task", 4, False, False)      # ama kullanıcı kimliği şart

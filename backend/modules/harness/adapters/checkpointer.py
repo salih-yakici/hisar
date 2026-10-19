@@ -1,5 +1,5 @@
-"""LangGraph checkpointer'ı: resmî `langgraph-checkpoint-postgres` (`AsyncPostgresSaver`), kiracı ayrımı üstünde
-(göç 0051, ADR-064).
+"""LangGraph checkpointer'ı ve store'u: resmî `langgraph-checkpoint-postgres` (`AsyncPostgresSaver`,
+`AsyncPostgresStore`), kiracı ayrımı üstünde (göç 0051, 0068; ADR-064, ADR-076).
 
 Kiracı başına küçük bir bağlantı havuzu: her bağlantı açılırken kiracı bağlamı (`app.tenant_id`) bir kez kurulur
 (havuzun `configure` geri çağrısı), bağlantı ömrü boyunca değişmez. Paketin sorguları bu bağlantılarla RLS altında
@@ -13,6 +13,7 @@ from functools import partial
 from uuid import UUID
 
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from langgraph.store.postgres.aio import AsyncPostgresStore
 from psycopg import AsyncConnection
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
@@ -38,6 +39,13 @@ class TenantCheckpointers:
         self._lock = asyncio.Lock()
 
     async def __call__(self, tenant_id: UUID) -> AsyncPostgresSaver:
+        return AsyncPostgresSaver(await self._pool(tenant_id))
+
+    async def store(self, tenant_id: UUID) -> AsyncPostgresStore:
+        """Uzun süreli bellek (OT O4 görev belleği): aynı kiracı havuzu; paketin `setup()`'ı çağrılmaz (göç 0068)."""
+        return AsyncPostgresStore(await self._pool(tenant_id))
+
+    async def _pool(self, tenant_id: UUID) -> AsyncConnectionPool:
         pool = self._pools.get(tenant_id)
         if pool is None:
             async with self._lock:
@@ -49,7 +57,7 @@ class TenantCheckpointers:
                         kwargs={"autocommit": True, "row_factory": dict_row, "prepare_threshold": 0})
                     await pool.open()
                     self._pools[tenant_id] = pool
-        return AsyncPostgresSaver(pool)
+        return pool
 
     async def close(self) -> None:
         pools, self._pools = list(self._pools.values()), {}

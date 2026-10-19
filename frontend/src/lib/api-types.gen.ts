@@ -6088,7 +6088,7 @@ export interface components {
              * @default 0
              * @enum {integer}
              */
-            level: 0 | 1 | 2 | 3;
+            level: 0 | 1 | 2 | 3 | 4;
             /** Name */
             name: string;
             /**
@@ -6130,7 +6130,7 @@ export interface components {
              * @default 0
              * @enum {integer}
              */
-            level: 0 | 1 | 2 | 3;
+            level: 0 | 1 | 2 | 3 | 4;
             /** Lowered Reason */
             lowered_reason?: string | null;
             /**

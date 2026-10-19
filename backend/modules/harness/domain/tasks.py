@@ -17,7 +17,8 @@ from hisar_core.errors import AppError
 TIMEZONE = "Europe/Istanbul"
 NOTIFY = ("none", "failure", "always")
 LEVELS = (0, 1, 2)          # formdan seçilen; kademe 3 yalnızca dört gözle (OT O3, `task_autonomy` isteği)
-AUTONOMOUS = 3
+AUTONOMOUS = 3              # kurala uyan yazma onaysız (OT O3)
+FULL = 4                    # onaylı yazma listesindeki bütün araçlar onaysız (OT O4; kurum izni + dört göz)
 NAME_MIN, NAME_MAX, INSTRUCTIONS_MAX = 2, 80, 4000
 
 
@@ -96,8 +97,8 @@ def clean(draft: TaskDraft) -> TaskDraft:
                        "Zamanlama en sık saatte bir olabilir (dakika tek sayı, ör. “30 8 * * 1-5”)")
     if draft.notify not in NOTIFY:
         raise AppError("validation_error", 422, "Bildirim: none, failure ya da always")
-    if draft.level not in (*LEVELS, AUTONOMOUS):
-        raise AppError("validation_error", 422, "Kademe: 0 (salt okunur), 1 (taslak), 2 (onaylı) ya da 3")
+    if draft.level not in (*LEVELS, AUTONOMOUS, FULL):
+        raise AppError("validation_error", 422, "Kademe: 0 (salt okunur), 1 (taslak), 2 (onaylı), 3 ya da 4")
     return TaskDraft(name, draft.assistant_id, text, " ".join(fields), draft.notify, draft.level)
 
 

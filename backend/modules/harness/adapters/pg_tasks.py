@@ -3,6 +3,7 @@ RLS + açık tenant_id (ANAYASA §7.1). Koşu çıktısından yalnızca cevap me
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import text
@@ -149,12 +150,45 @@ class PgTaskRepository:
         return (row.trigger_secret_enc, row.trigger_url_hash) if row else (None, None)
 
     async def set_level(self, task_id: UUID, level: int, lowered_reason: str | None = None) -> None:
-        """Kademe 3'e çıkış (onaylı istek) ya da kendiliğinden iniş (neden ve zaman)."""
+        """Kademe 3–4'e çıkış (onaylı istek) ya da kendiliğinden iniş (neden ve zaman); kademe geçmişine yazılır."""
+        await self._s.execute(text("""
+            INSERT INTO task_level_changes (tenant_id, task_id, from_level, to_level, reason)
+            SELECT tenant_id, id, level, :lv, :r FROM agent_tasks
+             WHERE tenant_id = :t AND id = :i AND level <> :lv"""),
+            {"t": self._t, "i": task_id, "lv": level, "r": (lowered_reason or "")[:300] or None})
         await self._s.execute(text("""
             UPDATE agent_tasks SET level = :lv, lowered_reason = :r,
                    lowered_at = CASE WHEN CAST(:r AS text) IS NULL THEN NULL ELSE now() END, updated_at = now()
              WHERE tenant_id = :t AND id = :i"""),
             {"t": self._t, "i": task_id, "lv": level, "r": (lowered_reason or "")[:300] or None})
+
+    async def autonomy_history(self, task_id: UUID, days: int) -> tuple[datetime | None, int, int, int]:
+        """Kademe 4 kapısı (OT O4): (kademe 3'e son çıkış, son `days` günde iniş sayısı, onaysız yazma, başarısız)."""
+        row = (await self._s.execute(text("""
+            SELECT (SELECT max(created_at) FROM task_level_changes
+                     WHERE tenant_id = :t AND task_id = :i AND to_level = 3 AND from_level < 3) AS since,
+                   (SELECT count(*) FROM task_level_changes
+                     WHERE tenant_id = :t AND task_id = :i AND to_level < from_level
+                       AND created_at >= now() - make_interval(days => :d)) AS lowerings,
+                   (SELECT count(*) FROM task_auto_writes
+                     WHERE tenant_id = :t AND task_id = :i
+                       AND created_at >= now() - make_interval(days => :d)) AS writes,
+                   (SELECT count(*) FROM task_auto_writes
+                     WHERE tenant_id = :t AND task_id = :i AND ok IS FALSE
+                       AND created_at >= now() - make_interval(days => :d)) AS failed"""),
+            {"t": self._t, "i": task_id, "d": days})).one()
+        return row.since, row.lowerings, row.writes, row.failed
+
+    async def full_autonomy(self) -> bool:
+        """Kurumun "tam otonomiye izin ver" ayarı (OT O4; yalnızca owner, varsayılan kapalı)."""
+        return bool((await self._s.execute(text("SELECT full_autonomy FROM task_settings WHERE tenant_id = :t"),
+                                           {"t": self._t})).scalar_one_or_none())
+
+    async def set_full_autonomy(self, on: bool, actor: str) -> None:
+        await self._s.execute(text("""
+            INSERT INTO task_settings (tenant_id, full_autonomy, changed_by) VALUES (:t, :on, :by)
+            ON CONFLICT (tenant_id) DO UPDATE SET full_autonomy = :on, changed_by = :by, changed_at = now()"""),
+            {"t": self._t, "on": on, "by": actor[:200]})
 
     async def count_owned(self, owner_subject: str) -> int:
         return (await self._s.execute(text(

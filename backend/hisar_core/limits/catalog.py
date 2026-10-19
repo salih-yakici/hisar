@@ -101,6 +101,16 @@ class Limit(StrEnum):
     TASK_AUTONOMY_MIN_REPEATS = "task_autonomy_min_repeats"
     TASK_AUTONOMY_EVAL_MAX_AGE_DAYS = "task_autonomy_eval_max_age_days"
     TASK_AUTONOMY_CASES_PER_TOOL = "task_autonomy_cases_per_tool"
+    # OT O4 (ADR-076): kademe 4 — kapı eşikleri (pilot: kurum bazında iki yönde), platform anahtarı, bütçe, bellek
+    TASK_FULL_MIN_DAYS = "task_full_min_days"
+    TASK_FULL_MIN_AUTO_WRITES = "task_full_min_auto_writes"
+    TASK_FULL_MAX_FAILURE_PCT = "task_full_max_failure_pct"
+    TASK_FULL_MAX_LOWERINGS = "task_full_max_lowerings"
+    TASK_FULL_MIN_SCORE = "task_full_min_score"
+    TASK_FULL_AUTONOMY_ALLOWED = "task_full_autonomy_allowed"     # 0 → kurumda kademe 4 kapalı (operatör)
+    TASK_TPM = "task_tpm"                                           # görev anahtarının dakikada token sınırı (LiteLLM)
+    TASK_RUN_MAX_SPEND_CENTS = "task_run_max_spend_cents"           # görev anahtarı harcama sınırı (kuruş); 0 = yok
+    TASK_MEMORY_ITEMS = "task_memory_items"                         # görev belleğinde en çok kayıt
     UPLOAD_PER_HOUR = "upload_per_hour"
     SEARCH_PER_MINUTE = "search_per_minute"
     AGENT_CALLS_PER_MINUTE = "agent_calls_per_minute"
@@ -140,7 +150,7 @@ _GLOBAL = {
 
 
 # Açma / kapama bayrakları: yalnızca 0 ya da 1; iki kat kuralı uygulanmaz (0'ın iki katı 0, docs/11)
-FLAGS = frozenset({Limit.AGENT_FALLBACK_ENABLED, Limit.MARKETPLACE_ENABLED})
+FLAGS = frozenset({Limit.AGENT_FALLBACK_ENABLED, Limit.MARKETPLACE_ENABLED, Limit.TASK_FULL_AUTONOMY_ALLOWED})
 # Platformun izin verdiği aralık (alt, üst): kurum değeri ve varsayılan bunun dışına çıkamaz. Ör. görev hata sınırı:
 # 0 "hiç durma" olurdu, 5'ten büyüğü hatalı görevin sürekli denemesi (TL, 2026-10-19).
 # Kademe 3'ün koruyucu eşikleri: kurum yalnızca sıkılaştırır (TL, O3 K3) — alt sınır varsayılan (puan, tekrar, soru,
@@ -152,6 +162,10 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     Limit.TASK_AUTONOMY_MIN_SCORE: (95, 100), Limit.TASK_AUTONOMY_MAX_UNSTABLE_PCT: (0, 5),
     Limit.TASK_AUTONOMY_MIN_REPEATS: (3, 10), Limit.TASK_AUTONOMY_EVAL_MAX_AGE_DAYS: (1, 30),
     Limit.TASK_AUTONOMY_CASES_PER_TOOL: (3, 20),
+    # Kademe 4 kapısı: pilot için kurum bazında iki yönde (TL, 2026-10-19) — aralık geniş
+    Limit.TASK_FULL_MIN_DAYS: (0, 90), Limit.TASK_FULL_MIN_AUTO_WRITES: (0, 200),
+    Limit.TASK_FULL_MAX_FAILURE_PCT: (0, 20), Limit.TASK_FULL_MAX_LOWERINGS: (0, 10),
+    Limit.TASK_FULL_MIN_SCORE: (50, 100), Limit.TASK_MEMORY_ITEMS: (0, 1000),
 }
 
 KNOWN_KEYS = frozenset(limit.value for limit in Limit)
