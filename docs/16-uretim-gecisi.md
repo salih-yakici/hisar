@@ -7,12 +7,12 @@ Her adım betik ya da tek komut; `.env`'i elle düzenlemek gerekmez.
 |---|---|
 | Uygulama sunucusu | 172.16.225.10 — `~/hisar` |
 | GPU sunucusu | 172.16.225.20 — `~/hisar` |
-| Alanlar | `hisarportal` · `hisarapi` · `hisargiris` · `hisarops` (`.bulutpark.com`) |
+| Alanlar | `hisarportal` · `hisarapi` · `hisargiris` · `hisarops` (`.bulutpark.cloud`) |
 | Sertifika | Let's Encrypt HTTP-01, önce staging |
 
 ## Önkoşullar (geçmeden önce hepsi ✓)
 
-- [ ] DNS: dört ad WAF/LB'nin genel IP'sine çözülüyor — `dig +short hisarportal.bulutpark.com`
+- [ ] DNS: dört ad WAF/LB'nin genel IP'sine çözülüyor — `dig +short hisarportal.bulutpark.cloud`
 - [ ] WAF/LB → `172.16.225.10:80` ve `:443`; 80'de `/.well-known/acme-challenge/` Traefik'e geçiyor
 - [ ] WAF modu (L7 `headers` / L4 `proxy`) ve WAF'ın iç IP'leri ağ ekibinden alındı
 - [ ] Kurum SMTP sunucusu: adres, port (587/465), kullanıcı, parola, gönderen adresi
@@ -42,9 +42,9 @@ master 403, konsol 200; sertifika yayımcısı `(STAGING)` içerir; sağlıksız
 
 ## Adım 2 — Dışarıdan kontrol (sunucu dışı bir ağdan, ör. telefon)
 
-- `https://hisarportal.bulutpark.com` açılıyor (staging sertifikası: tarayıcı uyarır — beklenen)
+- `https://hisarportal.bulutpark.cloud` açılıyor (staging sertifikası: tarayıcı uyarır — beklenen)
 - `http://…` → `https://…`'e gidiyor
-- Girişte `hisargiris.bulutpark.com` sayfası geliyor
+- Girişte `hisargiris.bulutpark.cloud` sayfası geliyor
 
 ## Adım 3 — Gerçek sertifika (Let's Encrypt production)
 
@@ -52,7 +52,7 @@ master 403, konsol 200; sertifika yayımcısı `(STAGING)` içerir; sağlıksız
 cd ~/hisar/infra && sed -i 's/^ACME_CA=.*/ACME_CA=production/' .env && make traefik-config && make traefik-acme-reset
 ```
 
-Bir dakika sonra: `echo | openssl s_client -connect 172.16.225.10:443 -servername hisarportal.bulutpark.com 2>/dev/null | openssl x509 -noout -issuer -dates`
+Bir dakika sonra: `echo | openssl s_client -connect 172.16.225.10:443 -servername hisarportal.bulutpark.cloud 2>/dev/null | openssl x509 -noout -issuer -dates`
 → yayımcıda `Let's Encrypt` (STAGING yok). Tarayıcı uyarısı kalkar.
 
 ## Adım 4 — GPU sunucusu: loglar + güvenlik duvarı
@@ -70,7 +70,7 @@ cd ~/hisar && git pull && cd infra && sed -i -e 's#^LOKI_PUSH_URL=.*#LOKI_PUSH_U
 cd ~/hisar/infra && make kc-operator email=<operatörün e-postası>
 ```
 
-Geçici parola bir kez gösterilir. `https://hisarops.bulutpark.com` → parola + doğrulama uygulaması (TOTP) kurulumu. İki operatör açılır (her birine ayrı komut); kayıp ve ayrılış akışı: docs/18 › 7.4, 7.6.
+Geçici parola bir kez gösterilir. `https://hisarops.bulutpark.cloud` → parola + doğrulama uygulaması (TOTP) kurulumu. İki operatör açılır (her birine ayrı komut); kayıp ve ayrılış akışı: docs/18 › 7.4, 7.6.
 
 ## Sürüm yükseltme (DP)
 

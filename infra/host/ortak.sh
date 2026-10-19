@@ -3,7 +3,7 @@
 # Değerler ekrana yalnızca `show` ile ve yalnızca gizli olmayanlar için yazılır.
 APP_IP=172.16.225.10
 GPU_IP=172.16.225.20
-DOMAIN=bulutpark.com
+DOMAIN=bulutpark.cloud   # FQDN (ağ ekibi, 2026-10-19); e-posta alanı ayrı: bulutpark.com
 PORTAL=hisarportal.$DOMAIN
 API=hisarapi.$DOMAIN
 OPS=hisarops.$DOMAIN

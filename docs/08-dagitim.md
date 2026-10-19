@@ -375,10 +375,10 @@ süzmez: koruma bağlanılan adrestir (özel IP), dış erişim ağ geçidinde k
 ```
 İnternet ── WAF / yük dengeleyici (genel IP) ── 80, 443 ──▶ Uygulama sunucusu 172.16.225.10
                                                               Traefik :80 → 443, :443 TLS (Let's Encrypt)
-                                                              ├─ hisarportal.bulutpark.com → portal + /api (portal-api)
-                                                              ├─ hisarapi.bulutpark.com    → /v1 (agent-service, LiteLLM), gömme
-                                                              ├─ hisargiris.bulutpark.com  → Keycloak hisar / hisar-ops (admin kapalı)
-                                                              └─ hisarops.bulutpark.com    → operatör konsolu (parola + TOTP)
+                                                              ├─ hisarportal.bulutpark.cloud → portal + /api (portal-api)
+                                                              ├─ hisarapi.bulutpark.cloud    → /v1 (agent-service, LiteLLM), gömme
+                                                              ├─ hisargiris.bulutpark.cloud  → Keycloak hisar / hisar-ops (admin kapalı)
+                                                              └─ hisarops.bulutpark.cloud    → operatör konsolu (parola + TOTP)
                                                               127.0.0.1: Grafana, Prometheus, Langfuse, LiteLLM UI, Keycloak yönetimi
                                                        ┌──── 8001, 8003–8005 (vLLM), 9100, 9400 (izleme) ────┐
                                                        ▼                                                      │
@@ -400,7 +400,7 @@ kısıtlar `make host-firewall` (uygulama) ve `make gpu-firewall` (GPU) ile `DOC
 (`infra/host/docker-firewall.sh`, açılışta systemd). SSH (22) bu zincirde değildir; kilitlenme riski yok.
 
 **Ağ ekibinden istenecekler.**
-1. DNS A kayıtları: `hisarportal`, `hisarapi`, `hisargiris`, `hisarops` (`.bulutpark.com`) → WAF/LB genel IP'si.
+1. DNS A kayıtları: `hisarportal`, `hisarapi`, `hisargiris`, `hisarops` (`.bulutpark.cloud`) → WAF/LB genel IP'si.
 2. WAF/LB → `172.16.225.10:80` ve `:443`; başka gelen port yok.
 3. WAF modu: TLS'i WAF mı sonlandırıyor (L7, `TRUSTED_PROXY_MODE=headers`) yoksa geçiş mi (L4, `proxy`)?
    WAF'ın uygulama sunucusuna bağlandığı iç IP'ler → `TRUSTED_PROXY_IPS`.

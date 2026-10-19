@@ -4,10 +4,10 @@ import { isOpsHost } from "./ops-host"
 
 describe("operatör ana makinesi", () => {
   it("üretimde .env'deki OPS_HOST adı (ops. öneki olmadan da)", () => {
-    expect(isOpsHost("hisarops.bulutpark.com", "hisarops.bulutpark.com")).toBe(true)
-    expect(isOpsHost("HisarOps.Bulutpark.com", "hisarops.bulutpark.com")).toBe(true)
-    expect(isOpsHost("hisarportal.bulutpark.com", "hisarops.bulutpark.com")).toBe(false)
-    expect(isOpsHost("ops.bulutpark.com", "hisarops.bulutpark.com")).toBe(false) // yalnızca tanımlı ad
+    expect(isOpsHost("hisarops.bulutpark.cloud", "hisarops.bulutpark.cloud")).toBe(true)
+    expect(isOpsHost("HisarOps.Bulutpark.cloud", "hisarops.bulutpark.cloud")).toBe(true)
+    expect(isOpsHost("hisarportal.bulutpark.cloud", "hisarops.bulutpark.cloud")).toBe(false)
+    expect(isOpsHost("ops.bulutpark.cloud", "hisarops.bulutpark.cloud")).toBe(false) // yalnızca tanımlı ad
   })
 
   it("ad verilmezse yerel kural: ops. öneki", () => {

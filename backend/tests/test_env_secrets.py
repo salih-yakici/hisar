@@ -54,9 +54,9 @@ def test_unknown_dsn_user_is_an_error_not_a_silent_mismatch():
 
 # Üretim ayarlarının tamamı (ADR-035): bunlarla sorun listesi boş olmalı
 SECURE = {"SESSION_COOKIE_SECURE": "TRUE", "GRAFANA_COOKIE_SECURE": "true", "SMTP_STARTTLS": "true",
-          "ALERT_SMTP_TLS": "true", "PORTAL_ORIGIN": "https://hisarportal.bulutpark.com",
-          "API_ORIGIN": "https://hisarapi.bulutpark.com", "OPS_ORIGIN": "https://hisarops.bulutpark.com",
-          "KC_HOSTNAME": "https://hisargiris.bulutpark.com", "TRAEFIK_STATIC": "traefik.prod.yml",
+          "ALERT_SMTP_TLS": "true", "PORTAL_ORIGIN": "https://hisarportal.bulutpark.cloud",
+          "API_ORIGIN": "https://hisarapi.bulutpark.cloud", "OPS_ORIGIN": "https://hisarops.bulutpark.cloud",
+          "KC_HOSTNAME": "https://hisargiris.bulutpark.cloud", "TRAEFIK_STATIC": "traefik.prod.yml",
           "TRAEFIK_ENTRYPOINT": "websecure", "KC_COMMAND": "start", "ACME_EMAIL": "bt@bulutpark.com",
           "COMPOSE_PROFILES": "", "BACKUP_PASSPHRASE": "x" * 32, "SANDBOX_RUNTIME_CLASS": "gvisor"}
 
@@ -75,7 +75,7 @@ def test_production_requires_secure_cookies():
 def test_production_requires_tls_and_no_dev_escape_hatches():
     """ADR-035: dış adresler https, Traefik üretim ayarı, Keycloak start, geliştirme servisleri ve kaçışlar kapalı."""
     problems = env_secrets.production_problems({
-        "HISAR_ENV": "prod", **SECURE, "PORTAL_ORIGIN": "http://hisarportal.bulutpark.com", "KC_COMMAND": "start-dev",
+        "HISAR_ENV": "prod", **SECURE, "PORTAL_ORIGIN": "http://hisarportal.bulutpark.cloud", "KC_COMMAND": "start-dev",
         "TRAEFIK_ENTRYPOINT": "web", "COMPOSE_PROFILES": "dev,monitoring", "SSO_DEV_DOMAINS": "x.test",
         "BACKUP_PASSPHRASE": "", "ACME_EMAIL": "", "SANDBOX_RUNTIME_CLASS": ""})
     assert "PORTAL_ORIGIN=https://…" in problems and "KC_COMMAND=start" in problems

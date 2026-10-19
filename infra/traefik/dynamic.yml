@@ -26,7 +26,7 @@ http:
     # asistan penceresi müşteri sitesinde iframe'de açılır (api.*); portalın kendi başlıkları nginx'te.
     security-headers:
       headers:
-        stsSeconds: 31536000             # 1 yıl; alt alan adlarına yayılmaz (bulutpark.com'un başka alanları)
+        stsSeconds: 31536000             # 1 yıl; alt alan adlarına yayılmaz (bulutpark.cloud'un başka alanları)
         contentTypeNosniff: true
         referrerPolicy: strict-origin-when-cross-origin
     ops-ip-allow:
