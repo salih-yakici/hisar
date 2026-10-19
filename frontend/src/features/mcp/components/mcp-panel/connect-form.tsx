@@ -43,8 +43,7 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
         catalog_slug: card?.slug ?? null,
         url: card?.url ? null : url,
         auth: sentAuth,
-        secret:
-          sentAuth === "none" ? null : sentAuth === "basic" ? `${user.trim()}:${secret.trim()}` : secret.trim(),
+        secret: sentAuth === "none" ? null : sentAuth === "basic" ? `${user.trim()}:${secret.trim()}` : secret.trim(),
         context: context.trim() || null,
         identity_mode: mode,
         oauth_client: mode === "tenant" ? null : clientBody(client),
@@ -105,7 +104,10 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
       )}
       <IdentityModeField value={mode} onChange={setMode} />
       {shared && !card && (
-        <FormField id="mcp-kimlik" label={mode === "mixed" ? t("Kurum hesabının kimlik doğrulaması") : t("Kimlik doğrulama")}>
+        <FormField
+          id="mcp-kimlik"
+          label={mode === "mixed" ? t("Kurum hesabının kimlik doğrulaması") : t("Kimlik doğrulama")}
+        >
           {(aria) => (
             <NativeSelect
               id="mcp-kimlik"

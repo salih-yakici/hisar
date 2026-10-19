@@ -8,6 +8,7 @@ import pytest
 
 from apps.portal_api import dependencies as deps
 from hisar_core.identity import Role
+from hisar_core.secretbox import SecretBox
 from modules.connections.domain.oauth import AuthServer, Tokens
 from modules.connections.services.mcp_service import McpService
 
@@ -58,7 +59,8 @@ class FakeFlows:
 def oauth(client):
     server, flows = FakeOAuthServer(), FakeFlows()
     client._transport.app.dependency_overrides.update({  # type: ignore[attr-defined]
-        deps.get_mcp_oauth_server: lambda: server, deps.get_mcp_oauth_flows: lambda: flows})
+        deps.get_mcp_oauth_server: lambda: server, deps.get_mcp_oauth_flows: lambda: flows,
+        deps.get_oauth_secret_box: lambda: SecretBox("t" * 40)})          # ortamdan bağımsız (CI'da anahtar yok)
     return server, flows
 
 
@@ -198,7 +200,8 @@ async def test_manual_client_skips_registration(client, idp, world, mcp_gw, oaut
 
 async def test_user_mode_closed_without_egress(client, idp, world, mcp_gw):
     await _setup(client, idp, world)
-    client._transport.app.dependency_overrides[deps.get_mcp_oauth_server] = lambda: None  # type: ignore[attr-defined]
+    client._transport.app.dependency_overrides.update({  # type: ignore[attr-defined]
+        deps.get_mcp_oauth_server: lambda: None, deps.get_oauth_secret_box: lambda: SecretBox("t" * 40)})
     r = await client.post("/mcp/connections", json=USER_MODE, headers=CSRF)
     assert r.status_code == 422 and r.json()["error"]["code"] == "mcp_oauth_unsupported"
     assert mcp_gw.servers == {}
@@ -210,5 +213,44 @@ async def test_removed_user_tokens_are_forgotten(client, idp, world, mcp_gw, res
     await _link(client, body["id"])
     sid = next(iter(mcp_gw.servers))
     catalog = client._transport.app.state.mcp_catalog  # type: ignore[attr-defined]
+    assert world.mcp_links                                                        # kayıt (belirteç yok)
     assert await McpService(world, mcp_gw, resolver, catalog).forget_user(t.id, "u-acme") == 1
-    assert (sid, "u-acme") not in mcp_gw.user_tokens
+    assert (sid, "u-acme") not in mcp_gw.user_tokens and world.mcp_links == {}
+
+
+async def test_my_links_counts_and_revoke_all(client, idp, world, mcp_gw, resolver, oauth):
+    """KK3: Bağlı hesaplarım (her rol, belirteç yok), yönetici listesinde bağlı kişi sayısı, kurum genelinde kapat
+    (bütün kullanıcı belirteçleri geçitten silinir; denetimde yalnızca sayı), üye kapatamaz."""
+    t = await _setup(client, idp, world)
+    body = await _connect(client, USER_MODE)
+    await _link(client, body["id"])
+    catalog = client._transport.app.state.mcp_catalog  # type: ignore[attr-defined]
+    await McpService(world, mcp_gw, resolver, catalog).review(t.id, UUID(body["id"]), True, "operator:test")
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    mine = (await client.get("/mcp/my-links")).json()
+    assert [(m["slug"], m["linked_at"]) for m in mine] == [(body["slug"], None)]
+    await _link(client, body["id"], code="uye")
+    mine = (await client.get("/mcp/my-links")).json()
+    assert mine[0]["linked_at"] and "token" not in str(mine)
+    r = await client.post(f"/mcp/connections/{body['id']}/oauth/revoke-all", headers=CSRF)
+    assert r.status_code == 403
+    await sign_in(client, idp, claims("u-acme", "acme"))
+    listed = {c["id"]: c for c in (await client.get("/mcp/connections")).json()}
+    assert listed[body["id"]]["linked_users"] == 2
+    r = await client.post(f"/mcp/connections/{body['id']}/oauth/revoke-all", headers=CSRF)
+    assert r.status_code == 200 and r.json() == {"count": 2}
+    assert mcp_gw.__dict__.get("user_tokens") == {}
+    listed = {c["id"]: c for c in (await client.get("/mcp/connections")).json()}
+    assert listed[body["id"]]["linked_users"] == 0
+    revoked = [d for _, a, _, d in world.audit if a == "mcp.user_links_revoked"]
+    assert revoked == [{"by": "u-acme", "count": 2}]
+
+
+async def test_tenant_connection_has_no_link_count(client, idp, world, mcp_gw):
+    await _setup(client, idp, world)
+    r = await client.post("/mcp/connections", json={"name": "İK", "url": "https://mcp.firma.com.tr/mcp",
+                                                     "auth": "bearer", "secret": "x"}, headers=CSRF)
+    assert r.status_code == 201
+    (listed,) = (await client.get("/mcp/connections")).json()
+    assert listed["linked_users"] is None and listed["identity_mode"] == "tenant"

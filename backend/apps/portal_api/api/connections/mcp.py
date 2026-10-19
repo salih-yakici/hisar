@@ -17,8 +17,10 @@ from apps.portal_api.api.connections.schemas import (
     McpConnectionOut,
     McpContextIn,
     McpCredentialsIn,
+    McpMyLinkOut,
     McpOAuthStartIn,
     McpOAuthStartOut,
+    McpRevokedOut,
     McpToolOut,
     McpToolsIn,
     McpToolsOut,
@@ -32,6 +34,7 @@ from apps.portal_api.api.connections.schemas import (
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.wiring.connections import (
     get_api_connections_service,
+    get_mcp_links,
     get_mcp_oauth,
     get_mcp_service,
     get_tool_rules_service,
@@ -45,6 +48,7 @@ from modules.connections.contract import (
     McpConnection,
     McpConnections,
     McpOAuthLinks,
+    McpUserLinks,
     ToolRule,
     ToolRules,
 )
@@ -52,12 +56,13 @@ from modules.connections.contract import (
 router = APIRouter(prefix="/mcp")
 
 
-def _out(c: McpConnection) -> McpConnectionOut:
+def _out(c: McpConnection, linked: int | None = None) -> McpConnectionOut:
     return McpConnectionOut(id=c.id, slug=c.slug, name=c.name, catalog_slug=c.catalog_slug, url=c.url,
                             hosting=c.hosting, status=c.status, review_note=c.review_note,
                             enabled_tools=list(c.enabled_tools), write_tools=list(c.write_tools),
                             context=c.context, created_at=c.created_at, reviewed_at=c.reviewed_at,
-                            kind=c.kind, identity_mode=c.identity_mode)  # type: ignore[arg-type]
+                            kind=c.kind, identity_mode=c.identity_mode,  # type: ignore[arg-type]
+                            linked_users=linked if c.identity_mode != "tenant" else None)
 
 
 @router.get("/catalog", response_model=list[McpCatalogOut])
@@ -71,8 +76,10 @@ async def catalog(principal: Principal = Depends(current_principal), svc: McpCon
 
 @router.get("/connections", response_model=list[McpConnectionOut])
 async def connections(principal: Principal = Depends(current_principal),
-                      svc: McpConnections = Depends(get_mcp_service)):
-    return [_out(c) for c in await svc.list(principal)]
+                      svc: McpConnections = Depends(get_mcp_service), links: McpUserLinks = Depends(get_mcp_links)):
+    listed = await svc.list(principal)
+    counts = await links.counts(principal)
+    return [_out(c, counts.get(c.id, 0)) for c in listed]
 
 
 @router.post("/connections", response_model=McpConnectionOut, status_code=201)
@@ -104,6 +111,20 @@ async def oauth_callback(state: str = "", code: str | None = None, error: str | 
     sep = "&" if "?" in path else "?"
     return RedirectResponse(f"{path}{sep}" + (f"hesap=hata&kod={failed}" if failed else "hesap=baglandi"),
                             status_code=303)
+
+
+@router.get("/my-links", response_model=list[McpMyLinkOut])
+async def my_links(principal: Principal = Depends(current_principal), links: McpUserLinks = Depends(get_mcp_links)):
+    """Bağlı hesaplarım (KK3, her rol): belirteç ve süresi görünmez."""
+    return [McpMyLinkOut(connection_id=c.id, slug=c.slug, name=c.name, identity_mode=c.identity_mode,  # type: ignore[arg-type]
+                         linked_at=at) for c, at in await links.mine(principal)]
+
+
+@router.post("/connections/{connection_id}/oauth/revoke-all", response_model=McpRevokedOut)
+async def oauth_revoke_all(connection_id: UUID, principal: Principal = Depends(current_principal),
+                           links: McpUserLinks = Depends(get_mcp_links)):
+    """Kurum genelinde kapat (KK3, owner/admin): bütün kullanıcı belirteçleri silinir, herkes yeniden bağlar."""
+    return McpRevokedOut(count=await links.revoke_all(principal, connection_id))
 
 
 @router.delete("/connections/{connection_id}/oauth", status_code=204)

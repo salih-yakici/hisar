@@ -25,6 +25,7 @@ from modules.connections.services.api_connections_service import ApiConnectionsS
 from modules.connections.services.mcp_service import McpService
 from modules.connections.services.oauth_flow import McpOAuthFlow
 from modules.connections.services.tool_rules_service import ToolRulesService
+from modules.connections.services.user_links import McpLinks
 from modules.platform.adapters.dns_resolver import SystemResolver
 from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
 from modules.platform.ports import (
@@ -84,6 +85,11 @@ def get_mcp_service(request: Request, scope: PgTenantScope = Depends(get_scope),
     s = get_portal_settings()
     return McpService(scope, gateway, resolver, request.app.state.mcp_catalog, s.mcp_dev_host_set,
                       oauth, box, s.mcp_oauth_redirect_uri)
+
+
+def get_mcp_links(scope: PgTenantScope = Depends(get_scope),
+                  gateway: McpGateway = Depends(get_mcp_gateway)) -> McpLinks:
+    return McpLinks(scope, gateway)
 
 
 def get_mcp_oauth(service: McpService = Depends(get_mcp_service), scope: PgTenantScope = Depends(get_scope),

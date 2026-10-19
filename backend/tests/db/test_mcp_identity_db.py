@@ -45,6 +45,34 @@ async def test_identity_mode_oauth_client_and_isolation(app_engine, tenants):
         assert left == 0                                                              # CASCADE
 
 
+async def test_user_links_registry(app_engine, tenants):
+    """Göç 0063: bağlı hesap kaydı (belirteç yok) — sayım, kullanıcının bağlantıları, kiracı ayrımı, bağlantıyla silinir."""
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    async with tenant_session(sessions, acme) as s:
+        repo = PgMcpRepository(s, acme)
+        cid = await repo.create("kisisel", "Kişisel", None, "https://mcp.example.com/mcp", "bulut", "hacme_kisisel",
+                                "s9", None, None, identity_mode="user")
+        await repo.link_user(cid, "ayse")
+        await repo.link_user(cid, "ali")
+        await repo.link_user(cid, "ayse")                                 # yeniden bağlama: tek satır
+        assert await repo.linked_users(cid) == ["ali", "ayse"] and (await repo.link_counts())[cid] == 2
+        assert set(await repo.links_of("ayse")) == {cid}
+        await repo.unlink_user(cid, "ali")
+        assert await repo.linked_users(cid) == ["ayse"]
+    async with tenant_session(sessions, globex) as s:
+        assert cid not in await PgMcpRepository(s, globex).link_counts()      # RLS
+        assert await PgMcpRepository(s, globex).links_of("ayse") == {}
+    async with tenant_session(sessions, acme) as s:
+        await PgMcpRepository(s, acme).unlink_everywhere("ayse")
+        assert await PgMcpRepository(s, acme).links_of("ayse") == {}
+        await PgMcpRepository(s, acme).link_user(cid, "veli")
+        await PgMcpRepository(s, acme).delete(cid)
+        left = (await s.execute(text("SELECT count(*) FROM mcp_user_links WHERE connection_id = :c"),
+                                {"c": cid})).scalar_one()
+        assert left == 0                                                        # CASCADE
+
+
 async def test_mixed_mode_requires_second_server(app_engine, tenants):
     acme = tenants["acme"]["tenant"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)

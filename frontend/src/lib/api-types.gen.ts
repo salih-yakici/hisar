@@ -1674,6 +1674,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mcp/connections/{connection_id}/oauth/revoke-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Oauth Revoke All
+         * @description Kurum genelinde kapat (KK3, owner/admin): bütün kullanıcı belirteçleri silinir, herkes yeniden bağlar.
+         */
+        post: operations["oauth_revoke_all_mcp_connections__connection_id__oauth_revoke_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mcp/connections/{connection_id}/tools": {
         parameters: {
             query?: never;
@@ -1685,6 +1705,26 @@ export interface paths {
         get: operations["tools_mcp_connections__connection_id__tools_get"];
         /** Set Tools */
         put: operations["set_tools_mcp_connections__connection_id__tools_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcp/my-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Links
+         * @description Bağlı hesaplarım (KK3, her rol): belirteç ve süresi görünmez.
+         */
+        get: operations["my_links_mcp_my_links_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -4570,6 +4610,8 @@ export interface components {
              * @enum {string}
              */
             kind: "mcp" | "api";
+            /** Linked Users */
+            linked_users?: number | null;
             /** Name */
             name: string;
             /** Review Note */
@@ -4601,6 +4643,28 @@ export interface components {
             secret?: string | null;
         };
         /**
+         * McpMyLinkOut
+         * @description Bağlı hesaplarım (KK3): kullanıcı / karma kip bağlantı ve kullanıcının bağlanma zamanı (bağlı değilse boş).
+         */
+        McpMyLinkOut: {
+            /**
+             * Connection Id
+             * Format: uuid
+             */
+            connection_id: string;
+            /**
+             * Identity Mode
+             * @enum {string}
+             */
+            identity_mode: "user" | "mixed";
+            /** Linked At */
+            linked_at: string | null;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+        };
+        /**
          * McpOAuthClientIn
          * @description Yöneticinin girdiği OAuth istemcisi; adresler boşsa keşiften.
          */
@@ -4629,6 +4693,11 @@ export interface components {
         McpOAuthStartOut: {
             /** Authorize Url */
             authorize_url: string;
+        };
+        /** McpRevokedOut */
+        McpRevokedOut: {
+            /** Count */
+            count: number;
         };
         /** McpToolOut */
         McpToolOut: {
@@ -9340,6 +9409,37 @@ export interface operations {
             };
         };
     };
+    oauth_revoke_all_mcp_connections__connection_id__oauth_revoke_all_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpRevokedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     tools_mcp_connections__connection_id__tools_get: {
         parameters: {
             query?: never;
@@ -9402,6 +9502,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_links_mcp_my_links_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpMyLinkOut"][];
                 };
             };
         };

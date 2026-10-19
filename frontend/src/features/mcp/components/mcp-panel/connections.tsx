@@ -22,7 +22,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog"
 import { startAccountLink } from "@/lib/account-link/api"
 import { errorMessage } from "@/lib/errors"
 import { formatDate } from "@/lib/format"
-import { useConnectionImpact, useDeleteConnection, useMcpConnections } from "../../hooks/use-mcp"
+import { useConnectionImpact, useDeleteConnection, useMcpConnections, useRevokeAllLinks } from "../../hooks/use-mcp"
 import type { McpConnection } from "../../types"
 import { AffectedAssistants } from "../affected-assistants"
 import { ApiCredentialsForm, ApiTryForm } from "../api-connection/credentials"
@@ -69,6 +69,11 @@ export function Connections({ onAdd }: { onAdd: () => void }) {
               <span className="truncate font-mono text-xs text-muted-foreground" translate="no">
                 {c.url}
               </span>
+              {c.linked_users != null && (
+                <span className="text-xs text-muted-foreground">
+                  {t("{{count}} kişi kendi hesabını bağladı", { count: c.linked_users })}
+                </span>
+              )}
               {c.context && (
                 <span className="text-xs break-words whitespace-pre-line text-muted-foreground">
                   {t("Bağlam: {{context}}", { context: c.context })}
@@ -113,6 +118,7 @@ export function Connections({ onAdd }: { onAdd: () => void }) {
                 </Button>
               )}
               {c.identity_mode !== "tenant" && c.status !== "rejected" && <LinkButton connection={c} />}
+              {!!c.linked_users && <RevokeAllButton connection={c} />}
               {c.status !== "rejected" && c.identity_mode !== "user" && (
                 <Button
                   size="sm"
@@ -182,6 +188,59 @@ function LinkButton({ connection }: { connection: McpConnection }) {
     >
       <LinkIcon aria-hidden /> {busy ? t("Yönlendiriliyor…") : t("Hesabımı bağla")}
     </Button>
+  )
+}
+/** Kurum genelinde kapat (KK3): bütün kullanıcıların bağlı hesapları kaldırılır, herkes yeniden bağlar. */
+function RevokeAllButton({ connection }: { connection: McpConnection }) {
+  const [open, setOpen] = useState(false)
+  const revoke = useRevokeAllLinks()
+  const { t } = useTranslation()
+  const confirm = async () => {
+    let done
+    try {
+      done = await revoke.mutateAsync(connection.id)
+    } catch {
+      return
+    }
+    toast.success(t("{{count}} kişinin bağlı hesabı kaldırıldı.", { count: done.count }))
+    setOpen(false)
+  }
+  return (
+    <AlertDialog open={open} onOpenChange={(next) => !revoke.isPending && setOpen(next)}>
+      <AlertDialogTrigger asChild>
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-label={t("{{name}} için herkesin hesabını kaldır", { name: connection.name })}
+        >
+          {t("Herkesin hesabını kaldır")}
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle className="break-words">
+            {t("“{{name}}” için bütün bağlı hesaplar kaldırılsın mı?", { name: connection.name })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {t(
+              "{{count}} kişinin belirteci model geçidinden silinir. Bu sistemi kullanmak için herkes hesabını yeniden bağlar. Bağlantı ve araçları kalır.",
+              { count: connection.linked_users ?? 0 }
+            )}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {revoke.isError && (
+          <p role="alert" className="text-sm text-destructive">
+            {errorMessage(revoke.error)}
+          </p>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={revoke.isPending}>{t("Vazgeç")}</AlertDialogCancel>
+          <Button variant="destructive" onClick={() => void confirm()} disabled={revoke.isPending}>
+            {revoke.isPending ? t("Kaldırılıyor…") : t("Hepsini kaldır")}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }
 function DeleteButton({ connection }: { connection: McpConnection }) {

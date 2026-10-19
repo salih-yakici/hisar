@@ -12,6 +12,7 @@ import type {
   McpCard,
   McpConnectInput,
   McpConnection,
+  McpMyLink,
   McpTools,
   ToolRule,
   ToolRuleInput,
@@ -27,7 +28,17 @@ export const mcpKeys = {
   impact: (connection: string) => ["assistants", "dependency-impact", connection] as const,
   assistants: ["assistants"] as const,
   api: (id: string) => ["mcp", "connections", id, "api"] as const,
+  myLinks: ["mcp", "my-links"] as const,
 }
+
+// --- kullanıcının kendi hesapları (ADR-072) ---
+export const myLinksQueryOptions = queryOptions({
+  queryKey: mcpKeys.myLinks,
+  queryFn: ({ signal }) => api.get<McpMyLink[]>("/mcp/my-links", { signal }),
+})
+export const unlinkAccount = (id: string) => api.delete<void>(`/mcp/connections/${encodeURIComponent(id)}/oauth`)
+export const revokeAllLinks = (id: string) =>
+  api.post<{ count: number }>(`/mcp/connections/${encodeURIComponent(id)}/oauth/revoke-all`, {})
 
 // --- REST API bağlantısı (ADR-051) ---
 export const previewApi = (body: ApiSourceInput) => api.post<ApiPreview>("/mcp/api/preview", body)

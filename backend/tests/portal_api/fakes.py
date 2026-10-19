@@ -356,6 +356,32 @@ class _FakeMcp:
     async def oauth_client(self, connection_id):
         return self._w.__dict__.get("mcp_oauth", {}).get(connection_id) if connection_id in self._mine() else None
 
+    def _links(self):
+        return self._w.__dict__.setdefault("mcp_links", {})        # (kiracı, bağlantı, kimlik) → zaman
+
+    async def link_user(self, connection_id, subject):
+        self._links()[(self._t, connection_id, subject)] = _now()
+
+    async def unlink_user(self, connection_id, subject):
+        self._links().pop((self._t, connection_id, subject), None)
+
+    async def linked_users(self, connection_id):
+        return [s for (t, c, s) in self._links() if t == self._t and c == connection_id]
+
+    async def link_counts(self):
+        out: dict = {}
+        for t, c, _ in self._links():
+            if t == self._t:
+                out[c] = out.get(c, 0) + 1
+        return out
+
+    async def links_of(self, subject):
+        return {c: at for (t, c, s), at in self._links().items() if t == self._t and s == subject}
+
+    async def unlink_everywhere(self, subject):
+        for key in [k for k in self._links() if k[0] == self._t and k[2] == subject]:
+            del self._links()[key]
+
     async def set_status(self, connection_id, status, note):
         from dataclasses import replace
         t, c = self._w.mcp[connection_id]

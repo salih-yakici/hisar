@@ -5537,6 +5537,17 @@
             "title": "Kind",
             "type": "string"
           },
+          "linked_users": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Users"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -5658,6 +5669,53 @@
         "title": "McpCredentialsIn",
         "type": "object"
       },
+      "McpMyLinkOut": {
+        "description": "Bağlı hesaplarım (KK3): kullanıcı / karma kip bağlantı ve kullanıcının bağlanma zamanı (bağlı değilse boş).",
+        "properties": {
+          "connection_id": {
+            "format": "uuid",
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "identity_mode": {
+            "enum": [
+              "user",
+              "mixed"
+            ],
+            "title": "Identity Mode",
+            "type": "string"
+          },
+          "linked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection_id",
+          "slug",
+          "name",
+          "identity_mode",
+          "linked_at"
+        ],
+        "title": "McpMyLinkOut",
+        "type": "object"
+      },
       "McpOAuthClientIn": {
         "description": "Yöneticinin girdiği OAuth istemcisi; adresler boşsa keşiften.",
         "properties": {
@@ -5771,6 +5829,19 @@
           "authorize_url"
         ],
         "title": "McpOAuthStartOut",
+        "type": "object"
+      },
+      "McpRevokedOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "title": "McpRevokedOut",
         "type": "object"
       },
       "McpToolOut": {
@@ -14040,6 +14111,47 @@
         "summary": "Oauth Unlink"
       }
     },
+    "/mcp/connections/{connection_id}/oauth/revoke-all": {
+      "post": {
+        "description": "Kurum genelinde kapat (KK3, owner/admin): bütün kullanıcı belirteçleri silinir, herkes yeniden bağlar.",
+        "operationId": "oauth_revoke_all_mcp_connections__connection_id__oauth_revoke_all_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpRevokedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Oauth Revoke All"
+      }
+    },
     "/mcp/connections/{connection_id}/tools": {
       "get": {
         "operationId": "tools_mcp_connections__connection_id__tools_get",
@@ -14126,6 +14238,29 @@
           }
         },
         "summary": "Set Tools"
+      }
+    },
+    "/mcp/my-links": {
+      "get": {
+        "description": "Bağlı hesaplarım (KK3, her rol): belirteç ve süresi görünmez.",
+        "operationId": "my_links_mcp_my_links_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/McpMyLinkOut"
+                  },
+                  "title": "Response My Links Mcp My Links Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Links"
       }
     },
     "/mcp/oauth/start": {

@@ -51,8 +51,22 @@ function createRealm(password: string): string {
 }
 
 async function startMcp(): Promise<ChildProcess> {
-  const child = spawn("uv", ["--directory", "../backend", "run", "python", "-m", "scripts.dev_oauth_mcp",
-                             "--realm", REALM, "--port", String(PORT)], { stdio: "ignore" })
+  const child = spawn(
+    "uv",
+    [
+      "--directory",
+      "../backend",
+      "run",
+      "python",
+      "-m",
+      "scripts.dev_oauth_mcp",
+      "--realm",
+      REALM,
+      "--port",
+      String(PORT),
+    ],
+    { stdio: "ignore" }
+  )
   for (let i = 0; i < 60; i++) {
     try {
       if ((await fetch(`http://localhost:${PORT}/mcp`, { method: "POST" })).status === 401) return child
@@ -103,8 +117,9 @@ test("kullanıcı başına OAuth: kendi hesabını bağla → araçlar ve çağr
     const row = page.getByRole("list", { name: "Bağlantılar" }).locator("li").filter({ hasText: name })
     await expect(row).toContainText("Kişisel hesap")
     await expect(row.getByRole("button", { name: `${name} kimlik bilgisini güncelle` })).toHaveCount(0)
-    const connection = ((await (await page.request.get("/api/mcp/connections")).json()) as
-      { id: string; name: string; slug: string }[]).find((c) => c.name === name)!
+    const connection = (
+      (await (await page.request.get("/api/mcp/connections")).json()) as { id: string; name: string; slug: string }[]
+    ).find((c) => c.name === name)!
     cleanup.unshift(() => page.request.delete(`/api/mcp/connections/${connection.id}`, { headers: CSRF }))
 
     // 2. Hesabımı bağla → bağlı sistemin girişi → portala dönüş
@@ -125,6 +140,7 @@ test("kullanıcı başına OAuth: kendi hesabını bağla → araçlar ve çağr
     await snap(page, info, "k2-kisisel-hesap-araclar")
     await tools.getByRole("button", { name: "Araçları kaydet" }).click()
     await expect(page.getByText("Araçlar güncellendi.")).toBeVisible()
+    await expect(row).toContainText("1 kişi kendi hesabını bağladı") // KK3: yönetici görünümü (belirteç yok)
 
     // 3. Asistan çağrısı kullanıcının kendi hesabıyla
     const created = await page.request.post("/api/assistants", {
@@ -159,9 +175,18 @@ test("kullanıcı başına OAuth: kendi hesabını bağla → araçlar ve çağr
     const linked = await ask((s) => s.some((x) => x.tool.endsWith("/kim_ben") && x.ok))
     expect(linked.some((x) => x.tool.endsWith("/kim_ben") && x.ok)).toBe(true)
 
-    // 4. Hesabı kaldır → çağrı "hesabını bağla"ya düşer (bağlantının kısa adıyla)
-    expect((await page.request.delete(`/api/mcp/connections/${connection.id}/oauth`, { headers: CSRF })).status())
-      .toBe(204)
+    // 4. Bağlı hesaplarım (KK3): kullanıcı menüsünden; kaldırınca çağrı "hesabını bağla"ya düşer (kısa adıyla)
+    await page.getByRole("button", { name: "Hesap" }).click()
+    await page.getByRole("menuitem", { name: "Bağlı hesaplarım" }).click()
+    await expect(page.getByRole("heading", { name: "Bağlı hesaplarım", level: 1 })).toBeVisible()
+    const mine = page.getByRole("list", { name: "Bağlı hesaplarım" }).locator("li").filter({ hasText: name })
+    await expect(mine).toContainText("Bağlı")
+    await expectNoHorizontalScroll(page)
+    await snap(page, info, "k3-bagli-hesaplarim")
+    await mine.getByRole("button", { name: `${name} hesabımı kaldır` }).click()
+    await expect(page.getByText(`“${name}” hesabın kaldırıldı.`)).toBeVisible()
+    await expect(mine).toContainText("Bağlı değil")
+    await expect(mine.getByRole("button", { name: "Hesabımı bağla" })).toBeVisible()
     const unlinked = await ask((s) => s.some((x) => x.error === "auth_required"))
     expect(unlinked.find((x) => x.error === "auth_required")?.link).toBe(connection.slug)
   } finally {

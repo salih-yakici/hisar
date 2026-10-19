@@ -15,7 +15,10 @@ import {
   deleteRule,
   impactQueryOptions,
   mcpKeys,
+  myLinksQueryOptions,
   reorderRules,
+  revokeAllLinks,
+  unlinkAccount,
   rulesQueryOptions,
   testRules,
   updateRule,
@@ -38,6 +41,16 @@ function useInvalidating<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
 }
 
 export const useConnect = () => useInvalidating(connect)
+// Kullanıcının kendi hesapları (ADR-072)
+export const useMyLinks = () => useQuery(myLinksQueryOptions)
+export function useUnlinkAccount() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: unlinkAccount,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: mcpKeys.myLinks }),
+  })
+}
+export const useRevokeAllLinks = () => useInvalidating(revokeAllLinks)
 // REST API bağlantısı (ADR-051)
 export const usePreviewApi = () => useMutation({ mutationFn: previewApi })
 export const useConnectApi = () => useInvalidating(connectApi)

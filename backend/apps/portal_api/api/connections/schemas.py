@@ -101,6 +101,19 @@ class McpOAuthStartOut(BaseModel):
     authorize_url: str
 
 
+class McpMyLinkOut(BaseModel):
+    """Bağlı hesaplarım (KK3): kullanıcı / karma kip bağlantı ve kullanıcının bağlanma zamanı (bağlı değilse boş)."""
+    connection_id: UUID
+    slug: str
+    name: str
+    identity_mode: Literal["user", "mixed"]
+    linked_at: datetime | None
+
+
+class McpRevokedOut(BaseModel):
+    count: int
+
+
 class McpConnectionOut(BaseModel):
     id: UUID
     slug: str
@@ -117,6 +130,7 @@ class McpConnectionOut(BaseModel):
     reviewed_at: datetime | None
     kind: Literal["mcp", "api"] = "mcp"                    # api: REST API, köprü üzerinden (ADR-051)
     identity_mode: Literal["tenant", "user", "mixed"] = "tenant"   # ADR-072
+    linked_users: int | None = None                                # kullanıcı / karma kipte bağlı kişi sayısı
 
 
 class ApiParamIn(BaseModel):

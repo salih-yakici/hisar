@@ -79,9 +79,10 @@ class McpOAuthFlow:
         secret = self._box.open(client.client_secret_enc, f"oauth:{connection_id}") if client.client_secret_enc \
             else None
         tokens = await self._oauth.exchange(client, secret, code, flow.verifier, self._redirect_uri, connection.url)
-        server_id = _user_server(connection)
+        server_id = user_server(connection)
         await self._gateway.store_user_token(server_id, actor.subject, tokens)
         async with self._scope(actor.tenant_id) as uow:
+            await uow.mcp.link_user(connection_id, actor.subject)
             await uow.audit.append("mcp.user_linked", resource=str(connection_id), actor_type="user",
                                    detail={"by": actor.subject})
         log.info("mcp.user_linked", extra={"connection": connection.slug})
@@ -96,13 +97,14 @@ class McpOAuthFlow:
             connection = await uow.mcp.get(connection_id)
         if connection is None or connection.identity_mode == "tenant":
             raise AppError("not_found", 404, "Bağlantı bulunamadı")
-        await self._gateway.delete_user_token(_user_server(connection), actor.subject)
+        await self._gateway.delete_user_token(user_server(connection), actor.subject)
         async with self._scope(actor.tenant_id) as uow:
+            await uow.mcp.unlink_user(connection_id, actor.subject)
             await uow.audit.append("mcp.user_unlinked", resource=str(connection_id), actor_type="user",
                                    detail={"by": actor.subject})
 
 
-def _user_server(connection: McpConnection) -> str:
+def user_server(connection: McpConnection) -> str:
     server = connection.user_server_id if connection.identity_mode == "mixed" else connection.server_id
     if not server:
         raise AppError("mcp_not_approved", 409, "Bağlantı reddedilmiş; yeniden bağla")

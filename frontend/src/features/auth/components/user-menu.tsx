@@ -1,4 +1,5 @@
-import { LogOutIcon, UserIcon } from "lucide-react"
+import { Link } from "@tanstack/react-router"
+import { LinkIcon, LogOutIcon, UserIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
@@ -40,6 +41,13 @@ export function UserMenu() {
           )}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {me.tenant && (
+          <DropdownMenuItem asChild>
+            <Link to="/hesaplarim">
+              <LinkIcon aria-hidden /> {t("Bağlı hesaplarım")}
+            </Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem disabled={logout.isPending} onSelect={() => logout.mutate()}>
           <LogOutIcon aria-hidden /> {t("Çıkış yap")}
         </DropdownMenuItem>

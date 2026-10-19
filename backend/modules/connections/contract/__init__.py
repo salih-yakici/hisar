@@ -260,6 +260,18 @@ class McpOAuthLinks(Protocol):
     async def unlink(self, actor: Any, connection_id: UUID) -> None: ...
 
 
+class McpUserLinks(Protocol):
+    """Kullanıcıların bağlı hesapları (ADR-072, KK3): belirteç görünmez, yalnızca kayıt."""
+
+    async def mine(self, actor: Any) -> list[tuple[McpConnection, datetime | None]]:
+        """Bağlı hesaplarım: onaylı kullanıcı / karma kip bağlantılar ve bağlanma zamanı."""
+        ...
+
+    async def counts(self, actor: Any) -> dict[UUID, int]: ...
+
+    async def revoke_all(self, actor: Any, connection_id: UUID) -> int: ...
+
+
 class ApiConnections(Protocol):
     """REST API bağlantıları (ADR-051): önizleme, bağlama, ayrıntı, kimlik, işlem deneme."""
 

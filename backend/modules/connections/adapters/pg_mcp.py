@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import text
@@ -100,6 +101,40 @@ class PgMcpRepository:
             {"t": self._t, "c": connection_id})).first()
         return OAuthClient(r.issuer, r.authorization_endpoint, r.token_endpoint, r.registration, r.client_id,
                            r.client_secret_enc, tuple(r.scopes)) if r else None
+
+    # --- kullanıcıların bağlı hesapları (göç 0063): yalnızca kayıt, belirteç LiteLLM'de ---
+    async def link_user(self, connection_id: UUID, subject: str) -> None:
+        await self._s.execute(text("""
+            INSERT INTO mcp_user_links (tenant_id, connection_id, subject) VALUES (:t, :c, :s)
+            ON CONFLICT (tenant_id, connection_id, subject) DO UPDATE SET linked_at = now()"""),
+            {"t": self._t, "c": connection_id, "s": subject})
+
+    async def unlink_user(self, connection_id: UUID, subject: str) -> None:
+        await self._s.execute(text("""
+            DELETE FROM mcp_user_links WHERE tenant_id = :t AND connection_id = :c AND subject = :s"""),
+            {"t": self._t, "c": connection_id, "s": subject})
+
+    async def linked_users(self, connection_id: UUID) -> list[str]:
+        rows = await self._s.execute(text("""
+            SELECT subject FROM mcp_user_links WHERE tenant_id = :t AND connection_id = :c ORDER BY linked_at"""),
+            {"t": self._t, "c": connection_id})
+        return [r.subject for r in rows]
+
+    async def link_counts(self) -> dict[UUID, int]:
+        rows = await self._s.execute(text("""
+            SELECT connection_id, count(*) AS n FROM mcp_user_links WHERE tenant_id = :t GROUP BY connection_id"""),
+            {"t": self._t})
+        return {r.connection_id: r.n for r in rows}
+
+    async def links_of(self, subject: str) -> dict[UUID, datetime]:
+        rows = await self._s.execute(text("""
+            SELECT connection_id, linked_at FROM mcp_user_links WHERE tenant_id = :t AND subject = :s"""),
+            {"t": self._t, "s": subject})
+        return {r.connection_id: r.linked_at for r in rows}
+
+    async def unlink_everywhere(self, subject: str) -> None:
+        await self._s.execute(text("DELETE FROM mcp_user_links WHERE tenant_id = :t AND subject = :s"),
+                              {"t": self._t, "s": subject})
 
     async def set_note(self, connection_id: UUID, note: str | None) -> None:
         await self._s.execute(text("""

@@ -44,12 +44,7 @@ export function IdentityModeField({ value, onChange }: { value: IdentityMode; on
   return (
     <FormField id="mcp-kip" label={t("Kimin hesabıyla çalışsın")} help={help[value]}>
       {(aria) => (
-        <NativeSelect
-          id="mcp-kip"
-          {...aria}
-          value={value}
-          onChange={(e) => onChange(e.target.value as IdentityMode)}
-        >
+        <NativeSelect id="mcp-kip" {...aria} value={value} onChange={(e) => onChange(e.target.value as IdentityMode)}>
           <NativeSelectOption value="tenant">{t("Kurum hesabı")}</NativeSelectOption>
           <NativeSelectOption value="user">{t("Her kullanıcı kendi hesabı")}</NativeSelectOption>
           <NativeSelectOption value="mixed">{t("Karma: okuma kurum, yazma kullanıcı")}</NativeSelectOption>
@@ -134,7 +129,11 @@ export function OAuthClientFields({
             />
           )}
         </FormField>
-        <FormField id="mcp-kapsam" label={t("Kapsamlar (isteğe bağlı)")} help={t("Boşlukla ayır (ör. read:jira-work).")}>
+        <FormField
+          id="mcp-kapsam"
+          label={t("Kapsamlar (isteğe bağlı)")}
+          help={t("Boşlukla ayır (ör. read:jira-work).")}
+        >
           {(aria) => (
             <Input
               id="mcp-kapsam"

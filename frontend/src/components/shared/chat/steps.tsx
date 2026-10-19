@@ -112,12 +112,14 @@ export function FailedSystems({ steps }: { steps: ChatStepRef[] }) {
         <li key={name} className="break-words">
           {error === "auth_required" && link ? (
             <LinkAccount name={name} slug={link} />
-          ) : error === "policy_denied"
-            ? t("{{name}}: kurum kuralı bu işlemi engelledi.", { name })
-            : t("{{name}}: {{reason}}. Cevap bu sistemin verisi olmadan verildi.", {
-                name,
-                reason: failureLabel(error),
-              })}
+          ) : error === "policy_denied" ? (
+            t("{{name}}: kurum kuralı bu işlemi engelledi.", { name })
+          ) : (
+            t("{{name}}: {{reason}}. Cevap bu sistemin verisi olmadan verildi.", {
+              name,
+              reason: failureLabel(error),
+            })
+          )}
           {message && error === "policy_denied" ? (
             <span className="mt-0.5 block text-xs text-muted-foreground">{t("Kural: {{message}}", { message })}</span>
           ) : (
@@ -147,7 +149,9 @@ function LinkAccount({ name, slug }: { name: string; slug: string }) {
   }
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-      <span>{t("{{name}} işlemleri senin hesabınla yapılır; önce hesabını bağla, sonra isteğini yinele.", { name })}</span>
+      <span>
+        {t("{{name}} işlemleri senin hesabınla yapılır; önce hesabını bağla, sonra isteğini yinele.", { name })}
+      </span>
       <Button size="sm" variant="outline" onClick={() => void go()} disabled={busy}>
         <LinkIcon aria-hidden /> {busy ? t("Yönlendiriliyor…") : t("{{name}} hesabını bağla", { name })}
       </Button>

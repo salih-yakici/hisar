@@ -357,10 +357,12 @@ class McpService:
         katalog okunan bağlantıda bu bağ kalkar (sonraki yenileme başka bir yöneticinin bağlamasını bekler)."""
         async with self._scope(tenant_id) as uow:
             connections = [c for c in await uow.mcp.list() if c.identity_mode != "tenant"]
-        for c in connections:
+        for c in connections:                     # kayıt dışı kalmış belirteç de gitsin: bütün kullanıcı kipleri
             server_id = c.user_server_id if c.identity_mode == "mixed" else c.server_id
             if server_id:
                 await self._gateway.delete_user_token(server_id, subject)
+        async with self._scope(tenant_id) as uow:
+            await uow.mcp.unlink_everywhere(subject)
         return len(connections)
 
     async def sync_team(self, tenant_id: UUID) -> bool:

@@ -167,8 +167,12 @@ export const ERROR_MESSAGES: Record<string, string> = {
   mcp_write_tool_blocked: k("Yazma yapan araçlar okuma listesinde açılamaz; onaylı yazma olarak aç."),
   mcp_auth_failed: k("Bağlı sistem kimlik bilgisini reddetti. Bağlantıda “Kimlik bilgisi”ni güncelle."),
   mcp_user_auth_required: k("Bu bağlantı için önce kendi hesabını bağla."),
-  mcp_oauth_unsupported: k("Bu sistem kullanıcı başına girişi desteklemiyor. OAuth istemci bilgisini elle gir ya da kurum hesabıyla bağla."),
-  mcp_oauth_registration_failed: k("Sistem otomatik istemci kaydını kabul etmedi. OAuth istemci kimliğini ve sırrını elle gir."),
+  mcp_oauth_unsupported: k(
+    "Bu sistem kullanıcı başına girişi desteklemiyor. OAuth istemci bilgisini elle gir ya da kurum hesabıyla bağla."
+  ),
+  mcp_oauth_registration_failed: k(
+    "Sistem otomatik istemci kaydını kabul etmedi. OAuth istemci kimliğini ve sırrını elle gir."
+  ),
   mcp_oauth_exchange_failed: k("Bağlı sistem girişi tamamlamadı. Yeniden dene."),
   mcp_oauth_state_invalid: k("Hesap bağlama isteğinin süresi doldu. Yeniden bağla."),
   mcp_oauth_denied: k("Bağlı sistemde giriş onaylanmadı. Hesabı bağlamak için yeniden dene."),
