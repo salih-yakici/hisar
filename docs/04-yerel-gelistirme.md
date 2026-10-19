@@ -201,3 +201,9 @@ gelmez; göç dosyasında kontrol et, yoksa `simple` ile başla.
 görünür. Bağla → `make mcp-pending` → `make mcp-approve id=<id>` → MCP ekranında okuma aracını aç → asistanın
 ③ adımında bağlı sistemi seç. Sunucuda `MCP_DEV_HOSTS` boş bırakılır (vekil `mcp-demo` adını yine de tanır ama
 o adla konteyner yoktur).
+
+## Kullanıcı başına OAuth denemesi (ADR-072)
+
+`e2e/mcp-oauth.spec.ts` yerel Keycloak'ta geçici `kk-e2e` alanı açar (frontendUrl `host.docker.internal:8180`;
+tarayıcıda `host.docker.internal → 127.0.0.1` eşlemesi) ve `uv run python -m scripts.dev_oauth_mcp` deneme ucunu
+başlatır. `.env`: `MCP_DEV_HOSTS=mcp-demo,host.docker.internal` (localhost ekleme: birim testleri bozulur).

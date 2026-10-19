@@ -574,3 +574,8 @@ Depo RustFS'tir; MinIO hiçbir biçimde kullanılmaz (ANAYASA §8). Python istem
 (`hisar_core/objectstore.py`), kurulum ve yedek `rc` (RustFS CLI, `rustfs/rc`, özetle sabit). 2026-10-05'teki
 MinIO → RustFS veri taşıması (her nesnenin SHA-256 özeti karşılaştırıldı, fark 0) ve H15'te eski MinIO servisi,
 volume'u ve araçları kaldırıldı (ADR-028 eki).
+
+**Kullanıcı başına OAuth (ADR-072).** portal-api `egress` ağına da bağlıdır ve yetki sunucusu çağrılarını (keşif,
+DCR, kod değişimi) yalnızca `EGRESS_PROXY` (mcp-egress) üzerinden yapar; ortamdaki vekile güvenilmez. Redis'te
+`portal` kullanıcısına `oauth:*` öneki eklendi (akış durumu, 10 dk, GETDEL). Yeni sır yok: OAuth istemci sırrı
+`API_SECRETS_KEY` ile şifrelenir.

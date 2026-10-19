@@ -1,6 +1,6 @@
 # KK — Bağlı sistemlerde kullanıcı başına kimlik
 
-**Durum: ADR-072 karar (TL, 2026-10-19); uygulama planı (§6) onaylandı (TL, 2026-10-19: "Onaylıyorum"), KK0 (20/20) ve KK1 bitti, KK2'de.** K2 (TL, 2026-10-19): kurum / kullanıcı / karma. Kaynak: TL (2026-10-18). Sıra: AY → DG → **KK** → OT.
+**Durum: ADR-072 karar (TL, 2026-10-19); uygulama planı (§6) onaylandı (TL, 2026-10-19: "Onaylıyorum"), KK0–KK3 bitti (2026-10-19); KK4 (OBO) ayrı plan.** K2 (TL, 2026-10-19): kurum / kullanıcı / karma. Kaynak: TL (2026-10-18). Sıra: AY → DG → **KK** → OT.
 Boyut: L.
 
 ## 1. Bugün
@@ -143,8 +143,16 @@ istekli akışı (başlat / geri dönüş) ve ürün ekranları.
   kartı (başlat bağlantısı); yazma kartı da aynı. Denetim kaydına "kimin kimliğiyle".
 - Portal: bağlantı formunda kimlik kipi; kurum kipi bugünkü gibi.
 
+**KK2 kanıtı:** göç 0062; keşif + DCR (`mcp` SDK, mcp-egress), elle istemci (K4), karma kip (K3; takım izni ikiye),
+başlat / geri dönüş (PKCE, `state` kullanıcıya bağlı, tek kullanımlık), harness `auth_required` + "hesabını bağla"
+kartı, `platform.user_removed` → belirteç silme. Canlı: portal-api vekiliyle Atlassian keşfi (DCR var), özel adres
+reddi; e2e `mcp-oauth.spec.ts` iki boyutta (Keycloak deneme alanı + deneme MCP ucu: bağla → araçlar ve asistan
+çağrısı kullanıcı adına → kaldır → `auth_required`).
+
 **KK3 — Bağlı hesaplarım:** kullanıcının bağlı sistemleri, durum, süre, kaldır; yönetici görünümünde bağlantı başına
 bağlı kişi sayısı (belirteç görünmez) ve "kurum genelinde kapat" (bütün kullanıcı belirteçlerini siler).
+*Kanıt:* göç 0063 `mcp_user_links` (yalnızca kayıt; geçidin bütün kullanıcıları listeleyen ucu olmadığı için
+gerekti), `/hesaplarim`, `revoke-all`; arka uç 1975 test, e2e genişletildi.
 
 **KK4 — OBO:** kurumsal IdP (Keycloak aracılı Entra / Okta) üzerinden belirteç değişimi; ayrı araştırma ve plan.
 

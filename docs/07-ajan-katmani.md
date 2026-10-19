@@ -292,3 +292,12 @@ Kod `modules/evaluation/` (H19, ADR-058): sözleşme `Evaluations` / `EvalRecord
 portal-api süreç içi DBOS. Bağlı sistem yanıtları kayıttan (ADR-047); `LLMToolEmulator` kullanılmaz (rastgele
 yanıt yayın kapısını oynak yapar; §16'da isteğe bağlı kip). Bizim şablon setlerimizden farkı: müşterinin
 dokümanı ve müşterinin doğru cevabı — model ya da talimat değişince kendi işinde neyin bozulduğunu görür.
+
+## Kullanıcı başına kimlikli bağlantı (ADR-072, KK2)
+
+Bağlantı `user` ya da `mixed` kipindeyse ilgili araç (karma kipte yalnızca yazma) kullanıcının kendi belirteciyle,
+`<sunucu>_k` / kullanıcı kimlikli LiteLLM sunucusundan çağrılır; çağıran anahtarın `user_id`'si kimliktir. Geçit bu
+sunucuda aracı oturumda listelenmeden tanımadığı için `LiteLLMMcpClient` önce listeler. Belirteç yoksa oturum 401
+döner → `mcp_user_auth_required` → adım `auth_required` (+ `link`), modele "kullanıcı hesabını bağlamadı; bağla
+düğmesini söyle, işlemi yapmış gibi davranma" yönergesi. API ve gömmede kullanıcı kimliği olmadığından bu araçlar
+aynı adımla düşer.

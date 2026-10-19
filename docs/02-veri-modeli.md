@@ -982,3 +982,25 @@ asistan kısa adı studio / knowledge tablolarına JOIN'le değil, çağıranın
 Tablolar değişmedi. Platform tablolarının SQL'i `modules/platform/adapters/pg_*.py`'de. Portalın kiracı işlemi
 `apps/portal_api/wiring/transaction.py`: tek oturumda bütün modüllerin tabloları; her modül yalnızca kendi `*Unit`
 protokolünü görür. Operatörün MCP onay kuyruğu sorgusu (connections) `tenant_directory`'ye JOIN yapmaz.
+
+## Bağlı sistemlerde kullanıcı başına kimlik (göç 0062–0063, ADR-072)
+
+```sql
+ALTER TABLE mcp_connections
+  ADD identity_mode text NOT NULL DEFAULT 'tenant' CHECK (identity_mode IN ('tenant', 'user', 'mixed')),
+  ADD user_server_id text, ADD user_server_name text UNIQUE,   -- karma kipte yazma sunucusu (kullanıcı kimliği)
+  ADD catalog_subject text,                                     -- kullanıcı kipinde araç listesini okuyan yönetici
+  CHECK ((identity_mode = 'mixed') = (user_server_name IS NOT NULL));
+CREATE TABLE mcp_oauth_clients (                     -- RLS + FORCE, hisar_ro kapalı; bağlantıya 1-1
+  tenant_id, connection_id (FK mcp_connections ON DELETE CASCADE), issuer, authorization_endpoint, token_endpoint,
+  registration (dcr | manual), client_id, client_secret_enc (AES-GCM, API_SECRETS_KEY; bağlam oauth:<bağlantı>),
+  scopes text[], PRIMARY KEY (tenant_id, connection_id)
+);
+CREATE TABLE mcp_user_links (                        -- RLS + FORCE, hisar_ro kapalı; belirteç YOK (LiteLLM'de)
+  tenant_id, connection_id (FK mcp_connections ON DELETE CASCADE), subject, linked_at,
+  PRIMARY KEY (tenant_id, connection_id, subject)
+);
+```
+
+Kullanıcının belirteci Hisar veritabanında tutulmaz: LiteLLM saklar, yeniler ve iptal eder. `mcp_user_links` yalnızca
+"kim, ne zaman bağladı" (yönetici sayısı, kurum genelinde kaldırma, Bağlı hesaplarım). İki tablo da connections'ın.

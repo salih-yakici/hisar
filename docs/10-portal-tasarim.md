@@ -417,3 +417,14 @@ Gruplar koleksiyon erişimini belirler; ilişki ekranda açıklanmalı.
 - LiteLLM admin arayüzünü müşteriye açmak
 - Portalda kendi anahtar tablosu tutmak (tek kaynak LiteLLM)
 - Görsel ajan akış tasarımcısı
+
+## Kullanıcı başına hesap (ADR-072, KK2–KK3)
+
+- **Bağlantı formu:** "Kimin hesabıyla çalışsın" (Kurum hesabı / Her kullanıcı kendi hesabı / Karma). Kullanıcı
+  kipinde belirteç alanı yok; "OAuth istemci bilgisi (isteğe bağlı)" açılır bölümü (sistem otomatik kaydı
+  desteklemiyorsa).
+- **Bağlantı listesi:** "Kişisel hesap" / "Karma hesap" rozeti, "N kişi kendi hesabını bağladı", "Hesabımı bağla",
+  "Herkesin hesabını kaldır" (onay penceresi). Kullanıcı kipinde "Kimlik bilgisi" yok.
+- **Sohbet:** `auth_required` adımında "<Sistem> hesabını bağla" kartı; dönüşte bildirim ("Hesabın bağlandı…").
+- **Bağlı hesaplarım** (`/hesaplarim`, kullanıcı menüsünden, her rol): bağlantı, durum (Bağlı / Bağlı değil, tarih),
+  Bağla / Kaldır. Belirteç ve süresi görünmez.

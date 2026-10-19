@@ -650,7 +650,9 @@ POST /mcp/api/connections/{id}/try {name, arguments}  → {text, is_error}   yal
 ```
 GET    /mcp/catalog                       → [{slug, name, vendor, category, hosting, data_leaves, connectable, auth, description, url}]
 GET    /mcp/connections                   → [{id, slug, name, catalog_slug, url, hosting, status, review_note, enabled_tools, ...}]
-POST   /mcp/connections {name, catalog_slug?, url?, auth: none|bearer|api_key|basic, secret?, context?}  → 201
+POST   /mcp/connections {name, catalog_slug?, url?, auth: none|bearer|api_key|basic, secret?, context?,
+                         identity_mode?: tenant|user|mixed, oauth_client?: {client_id, client_secret?,
+                         authorization_endpoint?, token_endpoint?, scopes[]}}  → 201 (ADR-072)
 GET    /mcp/connections/{id}/tools        → {connection, tools: [{name, title, description, read_only, enabled}]}
 PUT    /mcp/connections/{id}/tools {tools[], write_tools[]?}   → tools: yalnızca read_only (`mcp_write_tool_blocked`);
        write_tools (ADR-040): salt okunur olmayan, yıkıcı olmayan (`mcp_destructive_tool_blocked`); yoksa değişmez
@@ -658,7 +660,18 @@ PUT    /mcp/connections/{id}/credentials {auth?, secret}  → kimlik bilgisini y
        kartta karttan). Belirteç kırpılır; yanıtta ve denetim kaydında yok (mcp.credentials_updated)
 PATCH  /mcp/connections/{id} {context}    → bağlantı bilgisi (≤ 1000; kartta context_required ise boş olamaz)
 DELETE /mcp/connections/{id}              → 204 (LiteLLM sunucusu hemen; takım izni iş akışıyla, M3)
+POST   /mcp/oauth/start {connection_id? | connection_slug?, return_to?}  → {authorize_url}   (her rol, kendi adına)
+GET    /mcp/oauth/callback?state&code|error → 303 return_to?hesap=baglandi | hesap=hata&kod=<hata kodu>
+DELETE /mcp/connections/{id}/oauth        → 204 kendi bağlı hesabını kaldır (her rol)
+GET    /mcp/my-links                      → [{connection_id, slug, name, identity_mode, linked_at|null}] (her rol)
+POST   /mcp/connections/{id}/oauth/revoke-all → {count} herkesin bağlı hesabını kaldır (owner/admin)
 ```
+
+- **Kullanıcı başına kimlik (ADR-072):** `identity_mode=user` kurum kimliği almaz (auth/secret yok sayılır); `mixed`
+  kurum kimliğiyle okur, kullanıcı kimliğiyle yazar. OAuth istemcisi keşif + DCR'den ya da `oauth_client`'tan;
+  vekil / sır anahtarı yoksa `mcp_oauth_unsupported`. Kullanıcı kipindeki bağlantı yöneticinin hesabını bağlamasını
+  bekler (araç listesi onun hesabıyla). `GET /mcp/connections` kullanıcı / karma kipte `linked_users` (sayı) döner.
+  Sohbet adımında `error: auth_required` + `link` (bağlantının kısa adı): kullanıcı hesabını bağlamadı.
 
 - Hepsi owner/admin. Adres https ve genel olmalı (`mcp_url_not_public`, `mcp_url_unresolvable`); karttaki
   sabit adres ve kimlik türü kullanılır. Belirteç yanıtta ve denetim kaydında yok.

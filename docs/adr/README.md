@@ -3005,3 +3005,25 @@ Doğrudan belirteç kaydı ucu, sunucuda kimlik bağlama `enforce` iken kapalıd
 ardından IdP'si destekleyen kurumlar için OBO. K2: kurum / kullanıcı / karma. Uygulama aşamaları ADR onayından sonra ayrı planda (KK1 ön koşul, KK2 kimlik kipi +
 OAuth akışı, KK3 Bağlı hesaplarım, KK4 OBO).
 
+**Uygulama eki (KK0–KK3, 2026-10-19).**
+- **Anahtar:** sohbet / arama / değerlendirme anahtarı kullanıcının kalıcı kimliğini `user_id` olarak taşır (takımda
+  kalır; LiteLLM kullanıcı kaydı ve takım üyeliği gerekmez — KK0 ölçümü).
+- **Kip:** `mcp_connections.identity_mode` (`tenant` | `user` | `mixed`, göç 0062). Kullanıcı kipinde tek LiteLLM
+  sunucusu `oauth2` + `authorization_code`; karma kipte kurum kimlikli sunucu okuma, `<ad>_k` sunucusu yazma araçlarını
+  taşır (takım izni ikiye bölünür).
+- **İstemci:** keşif (RFC 9728 → RFC 8414 / OIDC; yoksa kök `oauth-authorization-server`) ve DCR resmî `mcp` SDK'nın
+  yardımcılarıyla; DCR yoksa yönetici istemci bilgisini girer (K4). Sır `API_SECRETS_KEY` ile şifreli (`mcp_oauth_clients`).
+  Dış istekler portal-api'den **mcp-egress** vekiliyle (portal-api `egress` ağına eklendi).
+- **Akış:** `POST /mcp/oauth/start` (PKCE S256, `state` Redis'te `oauth:` öneki, 10 dk, tek kullanımlık, başlatan
+  kullanıcıya bağlı) → sağlayıcı → `GET /mcp/oauth/callback` → kod değişimi → belirteç kullanıcının kimliğiyle geçide
+  (2 dk ömürlü, yalnızca o sunucuya izinli geçici anahtarla; geçit yeniler). Hisar veritabanına belirteç yazılmaz;
+  yalnızca kayıt (`mcp_user_links`, göç 0063: kim, ne zaman).
+- **Katalog:** kullanıcı kipinde kurum kimliği olmadığından araç listesi bağlayan yöneticinin hesabıyla
+  (`catalog_subject`); katalogdaki kurum içi kartta bu an onay.
+- **Ajan:** kullanıcı kimlikli sunucuda araç önce listelenir (geçit listelenmemiş aracı tanımaz); belirteç yoksa geçit
+  oturumu 401 → adım `auth_required` + bağlantının kısa adı → sohbette "<Sistem> hesabını bağla" kartı; model işlemi
+  yapmış gibi davranmaz.
+- **Yaşam döngüsü:** kullanıcı kendi hesabını kaldırır (Bağlı hesaplarım), yönetici bağlantıda herkesinkini kaldırır
+  (`revoke-all`), kullanıcı kurumdan çıkınca `platform.user_removed` olayıyla connections bütün belirteçlerini siler.
+- **Kanıt:** arka uç 1975 test; e2e `mcp-oauth.spec.ts` (yerel Keycloak deneme alanı + `scripts.dev_oauth_mcp`):
+  bağla → araçlar ve asistan çağrısı kullanıcı adına → kaldır → `auth_required`. OBO (KK4) ayrı plan.
