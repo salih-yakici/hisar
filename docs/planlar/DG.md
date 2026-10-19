@@ -1,6 +1,6 @@
 # DG — Ajan güvenilirliği ölçümü: yazma akışları, tekrar, başarı oranı (çekirdek)
 
-**Durum: taslak, TL onayı bekliyor.** Kaynak: TL (2026-10-18). Sıra: AY → **DG** → KK → OT. Boyut: M.
+**Durum: taslak (hazır çözüm ölçümüyle güncellendi), TL onayı bekliyor.** Kaynak: TL (2026-10-18). Sıra: AY → **DG** → KK → OT. Boyut: M.
 Herhangi bir bağlı sistem ve asistan için çalışır; Jira yalnızca ilk set.
 
 ## 1. Bugün
@@ -12,10 +12,21 @@ Herhangi bir bağlı sistem ve asistan için çalışır; Jira yalnızca ilk set
   bilmiyoruz. Bugünkü Jira sorunlarını kullanıcı buldu.
 - Her soru bir kez koşuluyor: yerel modelin dalgalanması ("bazen çalışıyor") ölçülmüyor.
 
+## 1b. Hazır çözüm ölçümü (§6, TL 2026-10-19: "tamam yap")
+
+`agentevals` 0.0.9 (LangChain, MIT; son sürüm 2025-07; bağımlılığı `openevals` → `langchain-openai`, OpenAI istemcisi,
+`rich`) projeye eklenmeden ayrı klasörde denendi; aynı 6 vakada bizim `agent_checks` ile karşılaştırıldı (superset iz,
+argüman superset): **uyum 2/6.** agentevals argüman tipini yakalıyor (sayı ↔ metin; bizim örüntü denetimi metin
+karşılaştırdığı için kaçırıyor); bizim denetim en çok çağrı sayısını, yasak aracı, alt asistan içindeki çağrıyı ve
+davranışları (onay istedi mi, reddetti mi, soru sordu mu, bütçe) yakalıyor — agentevals'te karşılığı yok. LangSmith
+(tekrar, karşılaştırma) bulut / kurumsal lisans: kapalı (ADR-016). **Karar önerisi:** agentevals eklenmez; tekrar ve
+oran Langfuse deneyleriyle (yığında, H19), iz denetimi kendi modülümüzde + argüman tipi.
+
 ## 2. Karar
 
 1. **Tekrarlı koşu:** set N kez (varsayılan 3, kısıt `eval_repeats_max`); soru başına başarı oranı ve kararsızlık
-   (aynı soruda bazen geçip bazen kalan) ayrı raporlanır.
+   (aynı soruda bazen geçip bazen kalan) ayrı raporlanır. Ölçüm betiklerinde (`evals/`) Langfuse deneyi olarak
+   (`run_experiment`, koşular arası karşılaştırma Langfuse'ta); portal değerlendirmesinde aynı veri modeliyle.
 2. **Yazma akışı ölçüsü:** kuru çalıştırmada yazma çağrısı **doğru araçla ve doğru argümanla** yapıldı mı (mevcut
    argüman örüntüsü + yeni "tip" denetimi: sayı / metin / dizi — sprint kimliği gibi hataları yakalar), sahte onay ya
    da ilan edip yapmama oldu mu, kaç turda bitti.
