@@ -52,6 +52,10 @@ class NotificationService:
                 if user is None and kind == Notice.TASK_RUN:
                     user = await uow.users.get_by_subject(parts[3])
                 send = (lambda: self._notifier.task_notice(user.email, name, parts[0], what)) if user else None
+            elif kind == Notice.TASK_DIGEST:
+                _, writes, failed, lowered = ref.split(":")       # hafta:yazma:başarısız:iniş (yalnızca sayılar)
+                send = (lambda: self._notifier.task_digest(user.email, name, int(writes), int(failed), int(lowered))) \
+                    if user else None
             else:
                 raise ValueError(f"bilinmeyen bildirim türü: {kind}")
         if send is None:

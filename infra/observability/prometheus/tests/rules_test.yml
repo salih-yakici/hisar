@@ -379,6 +379,43 @@ tests:
               description: "Son 1 saatte görevlerin onaysız yazma denemelerinin %30'undan fazlası koşu ya da gün bütçesine takılıp onaya düştü. Görev talimatını ve modelin aynı işlemi tekrarlayıp tekrarlamadığını incele (task_auto_writes_per_run / per_day)."
               runbook: docs/08-dagitim.md#izleme-adr-016
 
+  # --- TaskFullAutonomyFailures: kademe 4'te %10 başarısız → alarm; kademe 3'teki hatalar sayılmaz
+  - interval: 1m
+    input_series:
+      - series: 'hisar_task_auto_writes_total{outcome="failed", level="4"}'
+        values: "0+0.1x100"
+      - series: 'hisar_task_auto_writes_total{outcome="ok", level="4"}'
+        values: "0+0.9x100"
+      - series: 'hisar_task_auto_writes_total{outcome="failed", level="3"}'
+        values: "0+5x100"
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: TaskFullAutonomyFailures
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "Tam otonomideki görevlerin yazmalarının 10% başarısız"
+              description: "Son 1 saatte kademe 4 görevlerin onaysız yazmalarının %5'inden fazlası başarısız oldu. Kurumda Görevler › Tam otonomiyi durdur ile hepsi kademe 3'e iner; bağlı sistemin durumunu ve görev talimatlarını incele."
+              runbook: docs/08-dagitim.md#izleme-adr-016
+
+  # --- TaskFullAutonomyEnabled: açılış sayacı arttı → alarm; artmadıysa yok
+  - interval: 1m
+    input_series:
+      - series: 'hisar_task_full_autonomy_enabled_total'
+        values: "0 0 0 1 1 1"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: TaskFullAutonomyEnabled
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "Bir kurum tam otonomiye izin verdi"
+              description: "Son 15 dakikada bir kurum sahibi \"Tam otonomiye izin ver\" ayarını açtı. Hangi kurum: denetim kaydı (task.full_autonomy_enabled). Platformca kapatmak: kurumun task_full_autonomy_allowed kısıtı 0."
+              runbook: docs/08-dagitim.md#izleme-adr-016
+      - eval_time: 1m
+        alertname: TaskFullAutonomyEnabled
+        exp_alerts: []
+
   # --- JobsWaitingTooLong: 40 dk bekleyen iş → alarm; 5 dk → yok
   - interval: 1m
     input_series:

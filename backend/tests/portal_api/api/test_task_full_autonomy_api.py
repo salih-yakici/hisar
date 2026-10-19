@@ -100,3 +100,20 @@ async def test_memory_list_and_forget(client, idp, world, mcp_gw, resolver, sche
     assert (await client.delete(f"/tasks/{tid}/memory/SCRUM-1", headers=CSRF)).status_code == 204
     assert (await client.get(f"/tasks/{tid}/memory")).json() == []
     assert (await client.delete(f"/tasks/{tid}/memory/yok", headers=CSRF)).status_code == 404
+
+
+async def test_weekly_digest_numbers_only_and_summary(client, idp, world, mcp_gw, resolver, scheduler,  # noqa: F811
+                                                      notifier):
+    """Haftalık özet (OT O4): sahibine yalnızca sayılar; işi olmayan sahibe gitmez; portal özeti rolüne göre."""
+    from modules.harness.services.task_digest import TaskDigest
+
+    from ..fakes import deliver_notices
+    t, _, _ = await _setup(client, idp, world, mcp_gw, resolver)
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    world.task_weekly = {t.id: [("u-acme", 12, 1, 0), ("u-uye", 0, 0, 0)]}
+    assert await TaskDigest(world, world).run() == 1
+    assert all(await deliver_notices(world, notifier))
+    assert notifier.digests == [("u-acme@test", 12, 1, 0)]
+    assert (await client.get("/tasks/weekly")).json() == {"auto_writes": 12, "failed": 1, "lowered": 0}
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    assert (await client.get("/tasks/weekly")).json() == {"auto_writes": 0, "failed": 0, "lowered": 0}

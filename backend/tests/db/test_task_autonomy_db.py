@@ -106,3 +106,19 @@ async def test_budget_and_awaiting_always_notify_owner(app_engine, owner_engine,
         ids = (await conn.execute(text("SELECT workflow_uuid FROM dbos.workflow_status WHERE workflow_uuid LIKE :p"),
                                   {"p": f"notify:task_run:{task.id}:%"})).scalars().all()
     assert len(ids) == 1 and ":budget:kc-butce" in ids[0]
+
+
+async def test_weekly_counts_per_owner(app_engine, tenants):
+    acme = tenants["acme"]["tenant"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    async with tenant_session(sessions, acme) as s:
+        repo = PgTaskRepository(s, acme)
+        task = await repo.create(TaskDraft("Hafta", uuid.uuid4(), "x", "0 8 * * *", "none", 2), "kc-hafta")
+        await repo.set_level(task.id, 3)
+        await repo.set_level(task.id, 2, "iniş")
+    store, run = DbTaskAutonomy(sessions, PgAuditLog, None), uuid.uuid4()
+    first = await store.record(acme, task.id, run, "jira", "t", "a" * 64, "kc-hafta", "x")
+    await store.finish(acme, task.id, first, False, 5)
+    await store.record(acme, task.id, run, "jira", "t", "b" * 64, "kc-hafta", "x")
+    async with tenant_session(sessions, acme) as s:
+        assert await PgTaskRepository(s, acme).weekly("kc-hafta") == [("kc-hafta", 2, 1, 1)]

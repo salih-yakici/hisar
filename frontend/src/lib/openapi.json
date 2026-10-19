@@ -9061,6 +9061,30 @@
         "title": "TaskTriggerOut",
         "type": "object"
       },
+      "TaskWeeklyOut": {
+        "description": "Son 7 gün (OT O4): görevlerin kendisi yaptığı işlem, başarısız, kademe inişi.",
+        "properties": {
+          "auto_writes": {
+            "title": "Auto Writes",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "lowered": {
+            "title": "Lowered",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "auto_writes",
+          "failed",
+          "lowered"
+        ],
+        "title": "TaskWeeklyOut",
+        "type": "object"
+      },
       "TasksStoppedOut": {
         "properties": {
           "count": {
@@ -16229,6 +16253,25 @@
           }
         },
         "summary": "Stop All"
+      }
+    },
+    "/tasks/weekly": {
+      "get": {
+        "description": "Son 7 gün özeti (OT O4): yönetici kurumun, üye kendi görevlerinin.",
+        "operationId": "weekly_tasks_weekly_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskWeeklyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Weekly"
       }
     },
     "/tasks/{task_id}": {

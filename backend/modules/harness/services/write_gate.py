@@ -79,6 +79,7 @@ class WriteGate(AgentMiddleware):
         if auto_write is not None and run.autonomy is not None:
             ok = not (isinstance(response, ToolMessage) and response.status == "error")
             limit = await run.limits.get(ctx.caller.tenant_id, Limit.TASK_AUTO_FAILURES_TO_LOWER)
+            metrics.observe_task_auto_write("ok" if ok else "failed", ctx.caller.task_level)
             await run.autonomy.finish(ctx.caller.tenant_id, uuid.UUID(ctx.caller.task_id), auto_write, ok, limit)
         if action_id is not None:
             ok = not (isinstance(response, ToolMessage) and response.status == "error")
@@ -101,7 +102,7 @@ class WriteGate(AgentMiddleware):
             await run.limits.get(tenant, Limit.TASK_AUTO_WRITES_PER_DAY),
             await run.limits.get(tenant, Limit.TASK_AUTO_DEDUPE_H))
         if blocked is not None:
-            metrics.observe_task_auto_write(blocked)
+            metrics.observe_task_auto_write(blocked, caller.task_level)
             log.info("agent.tool", extra={"tool": "mcp", "decision": "task_auto_blocked", "reason_code": blocked})
             return None
         run.auto_calls.add(call_id)

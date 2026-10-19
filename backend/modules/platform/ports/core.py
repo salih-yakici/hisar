@@ -308,6 +308,10 @@ class Notifier(Protocol):
         """Otonom görev (OT): `paused` | `completed` | `failed` | `awaiting` (onay). İçerik yok; portala bağlantı."""
         ...
 
+    async def task_digest(self, to: str, tenant_name: str, writes: int, failed: int, lowered: int) -> None:
+        """Haftalık otonom görev özeti (OT O4): yalnızca sayılar; portala bağlantı."""
+        ...
+
     async def signup_received(self, to: str, tenant_name: str, slug: str, requester_domain: str) -> None:
         """Operatöre yeni başvuru bildirimi (yalnızca alan adı; tam adres konsolda)."""
         ...

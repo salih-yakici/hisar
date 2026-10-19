@@ -73,14 +73,15 @@ def observe_task_paused(reason: str) -> None:
 
 
 # OT O3: görevin onaysız yazmaları (ok | failed | onaya düştü: over_run | over_day | duplicate) ve kademe inişi
-TASK_AUTO_WRITES = Counter("hisar_task_auto_writes_total", "Görevin kurala uyan onaysız yazmaları (sonuca göre)",
-                           ["outcome"])
+TASK_AUTO_WRITES = Counter("hisar_task_auto_writes_total",
+                           "Görevin onaysız yazmaları (sonuca ve kademeye göre: 3 kurala uyan, 4 tam otonomi)",
+                           ["outcome", "level"])
 TASK_LOWERED = Counter("hisar_task_level_lowered_total", "Kademe 3'ten kendiliğinden inen görevler (nedene göre)",
                        ["reason"])
 
 
-def observe_task_auto_write(outcome: str) -> None:
-    TASK_AUTO_WRITES.labels(outcome).inc()
+def observe_task_auto_write(outcome: str, level: int) -> None:
+    TASK_AUTO_WRITES.labels(outcome, str(level)).inc()
 
 
 def observe_task_lowered(reason: str) -> None:
@@ -93,6 +94,15 @@ TASK_BUDGET_EXCEEDED = Counter("hisar_task_budget_exceeded_total", "Bütçesine 
 
 def observe_task_budget_exceeded() -> None:
     TASK_BUDGET_EXCEEDED.inc()
+
+
+# OT O4: kurum tam otonomiye izin verdi (bilgi alarmı; §7.8 istisnasının kurum kararı)
+TASK_FULL_AUTONOMY_ENABLED = Counter("hisar_task_full_autonomy_enabled_total",
+                                     "Kurumun tam otonomi iznini açması")
+
+
+def observe_full_autonomy_enabled() -> None:
+    TASK_FULL_AUTONOMY_ENABLED.inc()
 
 
 # FK'sız bütünlük (HS, ANAYASA K2): başka modüldeki silinmiş kayda işaret eden bağ sayısı; beklenen 0. Etiket bağın

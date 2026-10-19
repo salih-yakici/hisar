@@ -195,6 +195,24 @@ class PgTaskRepository:
             DELETE FROM store WHERE tenant_id = :t AND prefix = :p AND (CAST(:k AS text) IS NULL OR key = :k)"""),
             {"t": self._t, "p": f"task.{task_id}", "k": key})).rowcount
 
+    async def weekly(self, owner_subject: str | None) -> list[tuple[str, int, int, int]]:
+        """Son 7 gün, sahibine göre (OT O4 özeti): (sahibi, onaysız yazma, başarısız, kademe inişi). `owner_subject`
+        verilirse yalnızca onunki."""
+        rows = await self._s.execute(text("""
+            SELECT t.owner_subject,
+                   count(w.id) FILTER (WHERE w.id IS NOT NULL) AS writes,
+                   count(w.id) FILTER (WHERE w.ok IS FALSE) AS failed,
+                   (SELECT count(*) FROM task_level_changes c JOIN agent_tasks t2
+                        ON t2.tenant_id = c.tenant_id AND t2.id = c.task_id
+                     WHERE c.tenant_id = :t AND t2.owner_subject = t.owner_subject AND c.to_level < c.from_level
+                       AND c.created_at >= now() - interval '7 days') AS lowered
+              FROM agent_tasks t
+              LEFT JOIN task_auto_writes w ON w.tenant_id = t.tenant_id AND w.task_id = t.id
+                                          AND w.created_at >= now() - interval '7 days'
+             WHERE t.tenant_id = :t AND (CAST(:o AS text) IS NULL OR t.owner_subject = :o)
+             GROUP BY t.owner_subject"""), {"t": self._t, "o": owner_subject})
+        return [(r.owner_subject, r.writes, r.failed, r.lowered) for r in rows]
+
     async def full_autonomy(self) -> bool:
         """Kurumun "tam otonomiye izin ver" ayarı (OT O4; yalnızca owner, varsayılan kapalı)."""
         return bool((await self._s.execute(text("SELECT full_autonomy FROM task_settings WHERE tenant_id = :t"),

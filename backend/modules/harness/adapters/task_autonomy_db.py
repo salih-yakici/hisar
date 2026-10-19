@@ -57,7 +57,6 @@ class DbTaskAutonomy:
     async def finish(self, tenant_id: UUID, task_id: UUID, write_id: UUID, ok: bool, failures_to_lower: int) -> bool:
         """Sonuç yazılır; başarısızsa son 24 saatteki başarısız otomatik yazma sınıra ulaştıysa görev bir kademe iner
         (4 → 3, 3 → 2; neden + kademe geçmişi + denetim + sahibine bildirim). İndiyse True."""
-        metrics.observe_task_auto_write("ok" if ok else "failed")
         async with tenant_session(self._sessions, tenant_id) as s:
             await s.execute(text("UPDATE task_auto_writes SET ok = :ok WHERE tenant_id = :t AND id = :w"),
                             {"t": tenant_id, "w": write_id, "ok": ok})

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
+from hisar_core import metrics
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
@@ -99,6 +100,8 @@ class TaskAutonomyService:
             await uow.audit.append("task.full_autonomy_" + ("enabled" if on else "disabled"), actor_type="user",
                                    detail={"by": actor.subject})
             lowered = 0 if on else await self._lower_all(uow, actor, "Kurum tam otonomiyi kapattı")
+        if on:
+            metrics.observe_full_autonomy_enabled()
         return lowered
 
     async def stop_full(self, actor: Principal) -> int:

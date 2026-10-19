@@ -130,6 +130,30 @@ groups:
           description: "Son 1 saatte görevlerin onaysız yazma denemelerinin %30'undan fazlası koşu ya da gün bütçesine takılıp onaya düştü. Görev talimatını ve modelin aynı işlemi tekrarlayıp tekrarlamadığını incele (task_auto_writes_per_run / per_day)."
           runbook: docs/08-dagitim.md#izleme-adr-016
 
+      # OT O4: tam otonomideki (kademe 4) görevlerin onaysız yazmaları başarısız oluyor — eşik kademe 3'ten sıkı.
+      - alert: TaskFullAutonomyFailures
+        expr: |
+          (
+            sum(increase(hisar_task_auto_writes_total{level="4", outcome="failed"}[1h]))
+            / sum(increase(hisar_task_auto_writes_total{level="4", outcome=~"ok|failed"}[1h]))
+          ) > 0.05
+          and sum(increase(hisar_task_auto_writes_total{level="4", outcome=~"ok|failed"}[1h])) >= 5
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "Tam otonomideki görevlerin yazmalarının {{ $value | humanizePercentage }} başarısız"
+          description: "Son 1 saatte kademe 4 görevlerin onaysız yazmalarının %5'inden fazlası başarısız oldu. Kurumda Görevler › Tam otonomiyi durdur ile hepsi kademe 3'e iner; bağlı sistemin durumunu ve görev talimatlarını incele."
+          runbook: docs/08-dagitim.md#izleme-adr-016
+
+      # OT O4: bir kurum tam otonomiye izin verdi (§7.8 istisnasının kurum kararı) — operatörün bilgisi için.
+      - alert: TaskFullAutonomyEnabled
+        expr: sum(increase(hisar_task_full_autonomy_enabled_total[15m])) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "Bir kurum tam otonomiye izin verdi"
+          description: "Son 15 dakikada bir kurum sahibi \"Tam otonomiye izin ver\" ayarını açtı. Hangi kurum: denetim kaydı (task.full_autonomy_enabled). Platformca kapatmak: kurumun task_full_autonomy_allowed kısıtı 0."
+          runbook: docs/08-dagitim.md#izleme-adr-016
+
 
       # H17: DBOS kuyrukları (portal-api kazınır). Bekleyen işlerin p95 yaşı 30 dakikayı aşıyorsa işçi durmuş ya da
       # kuyruk taşıyor (indeksleme tek eşzamanlı; toplu yüklemede birkaç dakika olağan).

@@ -144,6 +144,13 @@ class TaskSettingsOut(BaseModel):
     lowered: int = 0                          # kapatınca kademe 3'e inen görev sayısı
 
 
+class TaskWeeklyOut(BaseModel):
+    """Son 7 gün (OT O4): görevlerin kendisi yaptığı işlem, başarısız, kademe inişi."""
+    auto_writes: int
+    failed: int
+    lowered: int
+
+
 class TaskMemoryOut(BaseModel):
     """Görev belleğinin bir kaydı (OT O4): görevin kendi kaydettiği not."""
     key: str

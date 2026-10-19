@@ -159,6 +159,12 @@ class TaskService:
             await uow.audit.append("task.memory_forgotten", resource=str(task_id), actor_type="user",
                                    detail={"by": actor.subject})
 
+    async def weekly(self, actor: Principal) -> tuple[int, int, int]:
+        """Son 7 gün (OT O4): görünen görevlerin onaysız yazma, başarısız, iniş toplamı (yönetici kurum, üye kendi)."""
+        async with self._scope(actor.tenant_id) as uow:
+            rows = await uow.tasks.weekly(None if _manager(actor) else actor.subject)
+        return sum(r[1] for r in rows), sum(r[2] for r in rows), sum(r[3] for r in rows)
+
     async def approvals(self, actor: Principal) -> list[TaskApproval]:
         """Onay kutusu: kendi görevlerinin onay bekleyen işlemleri (karar yalnızca sahibin)."""
         async with self._scope(actor.tenant_id) as uow:

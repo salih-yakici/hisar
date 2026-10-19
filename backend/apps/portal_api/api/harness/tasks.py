@@ -19,6 +19,7 @@ from apps.portal_api.api.harness.schemas import (
     TasksStoppedOut,
     TaskTriggerIn,
     TaskTriggerOut,
+    TaskWeeklyOut,
 )
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.wiring.tasks import get_task_autonomy, get_task_service, get_task_triggers
@@ -57,6 +58,13 @@ async def create(body: TaskIn, principal: Principal = Depends(current_principal)
 async def stop_all(principal: Principal = Depends(current_principal), svc: TaskService = Depends(get_task_service)):
     """Kurum düzeyinde durdurma: bütün görevler durur."""
     return TasksStoppedOut(count=await svc.stop_all(principal))
+
+
+@router.get("/weekly", response_model=TaskWeeklyOut)
+async def weekly(principal: Principal = Depends(current_principal), svc: TaskService = Depends(get_task_service)):
+    """Son 7 gün özeti (OT O4): yönetici kurumun, üye kendi görevlerinin."""
+    writes, failed, lowered = await svc.weekly(principal)
+    return TaskWeeklyOut(auto_writes=writes, failed=failed, lowered=lowered)
 
 
 @router.get("/settings", response_model=TaskSettingsOut)

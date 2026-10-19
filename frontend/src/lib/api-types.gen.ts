@@ -2231,6 +2231,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tasks/weekly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Weekly
+         * @description Son 7 gün özeti (OT O4): yönetici kurumun, üye kendi görevlerinin.
+         */
+        get: operations["weekly_tasks_weekly_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tasks/{task_id}": {
         parameters: {
             query?: never;
@@ -6363,6 +6383,18 @@ export interface components {
             secret?: string | null;
             /** Url */
             url?: string | null;
+        };
+        /**
+         * TaskWeeklyOut
+         * @description Son 7 gün (OT O4): görevlerin kendisi yaptığı işlem, başarısız, kademe inişi.
+         */
+        TaskWeeklyOut: {
+            /** Auto Writes */
+            auto_writes: number;
+            /** Failed */
+            failed: number;
+            /** Lowered */
+            lowered: number;
         };
         /** TasksStoppedOut */
         TasksStoppedOut: {
@@ -11228,6 +11260,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TasksStoppedOut"];
+                };
+            };
+        };
+    };
+    weekly_tasks_weekly_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskWeeklyOut"];
                 };
             };
         };

@@ -8,6 +8,7 @@ from hisar_core import metrics
 from hisar_core.durable import DbosRetention
 from hisar_core.jobs import Schedule
 from hisar_core.limits import Limit
+from modules.harness.services.task_digest import TaskDigest
 from modules.inference.adapters.litellm_models import LiteLLMModels
 from modules.inference.adapters.pg_model_prices import PgModelPriceLog
 from modules.inference.adapters.pg_reconcile_log import PgReconcileLog
@@ -29,6 +30,7 @@ def build_schedules(state) -> list[Schedule]:
             Schedule("platform.dangling_references", "*/15 * * * *", DanglingReferences(directory, scope).run),
             Schedule("connections.refresh_tools", "23 * * * *", _catalog_refresher(state)),
             Schedule("inference.reconcile_models", "*/5 * * * *", build_model_reconciler(state.http, state.engine).run),
+            Schedule("harness.task_digest", "0 6 * * 1", TaskDigest(directory, scope).run),   # OT O4: pazartesi
             Schedule("platform.reconcile_guardrails", "*/10 * * * *",
                      build_guardrail_reconciler(state.http, state.sessions, scope, state.guardrail_pack).sync)]
 

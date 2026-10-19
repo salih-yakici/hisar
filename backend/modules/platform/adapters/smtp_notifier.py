@@ -97,6 +97,19 @@ class SmtpNotifier:
         msg.set_content(f"{body}\n\n{self._portal_url}/{path}\n")
         await asyncio.to_thread(self._send, msg)
 
+    async def task_digest(self, to: str, tenant_name: str, writes: int, failed: int, lowered: int) -> None:
+        """OT O4: haftalık özet — yalnızca sayılar (içerik portalda)."""
+        msg = EmailMessage()
+        msg["From"], msg["To"] = self._sender, to
+        msg["Subject"] = f"{tenant_name}: otonom görevlerinin haftalık özeti"
+        lines = [f"Son 7 günde görevlerin {writes} işlemi kendisi yaptı."]
+        if failed:
+            lines.append(f"{failed} işlem bağlı sistemde başarısız oldu.")
+        if lowered:
+            lines.append(f"{lowered} kez bir görev kendiliğinden daha onaylı bir kademeye indi.")
+        msg.set_content("\n".join(lines) + f"\n\nAyrıntı ve görev geçmişi:\n{self._portal_url}/gorevler\n")
+        await asyncio.to_thread(self._send, msg)
+
     def _send(self, msg: EmailMessage) -> None:
         sec, context = self._security, ssl.create_default_context()      # sertifika ve ana makine adı doğrulanır
         if sec.ssl:

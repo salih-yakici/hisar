@@ -276,6 +276,10 @@ class _FakeTasks:
         self._w.task_memory[task_id] = keep
         return len(rows) - len(keep)
 
+    async def weekly(self, owner_subject):
+        rows = self._w.__dict__.get("task_weekly", {}).get(self._t, [])
+        return [r for r in rows if owner_subject is None or r[0] == owner_subject]
+
     async def reset_thread(self, task_id):
         self._w.__dict__.setdefault("reset_threads", []).append(task_id)
 
@@ -1408,6 +1412,9 @@ class FakeNotifier:
 
     async def task_notice(self, to, tenant_name, task_id, kind):
         self.__dict__.setdefault("tasks", []).append((to, task_id, kind))
+
+    async def task_digest(self, to, tenant_name, writes, failed, lowered):
+        self.__dict__.setdefault("digests", []).append((to, writes, failed, lowered))
 
     async def signup_received(self, to: str, tenant_name: str, slug: str, requester_domain: str) -> None:
         if self.broken:

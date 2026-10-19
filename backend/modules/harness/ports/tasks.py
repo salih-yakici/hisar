@@ -46,6 +46,10 @@ class TaskRepository(Protocol):
 
     async def forget(self, task_id: UUID, key: str | None = None) -> int: ...
 
+    async def weekly(self, owner_subject: str | None) -> list[tuple[str, int, int, int]]:
+        """Son 7 gün sahibine göre (sahibi, onaysız yazma, başarısız, iniş; OT O4)."""
+        ...
+
     async def reset_thread(self, task_id: UUID) -> None:
         """Görevin thread'inin (OT O3 K5) durumu silinir: asistan değişince."""
         ...
