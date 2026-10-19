@@ -8,6 +8,7 @@ export type TaskInput = components["schemas"]["TaskIn"]
 export type TaskRun = components["schemas"]["TaskRunOut"]
 export type TaskApproval = components["schemas"]["TaskApprovalOut"]
 export type TaskTrigger = components["schemas"]["TaskTriggerOut"]
+export type TaskAutonomy = components["schemas"]["TaskAutonomyOut"]
 export type TaskAssistant = Pick<components["schemas"]["AssistantOut"], "id" | "slug" | "name" | "published_version">
 
 const one = (id: string) => `/tasks/${encodeURIComponent(id)}`
@@ -18,6 +19,7 @@ export const taskKeys = {
   runs: (id: string) => ["tasks", id, "runs"] as const,
   assistants: ["tasks", "assistants"] as const,
   approvals: ["tasks", "approvals"] as const,
+  autonomy: (id: string) => ["tasks", id, "autonomy"] as const,
 }
 
 export const tasksQueryOptions = queryOptions({
@@ -44,6 +46,13 @@ export const taskApprovalsQueryOptions = queryOptions({
   queryFn: ({ signal }) => api.get<TaskApproval[]>("/tasks/approvals", { signal }),
 })
 
+/** Kademe 3'ün kapısı (OT O3): kural, ölçüm, araç sorusu, kimlik. */
+export const taskAutonomyQueryOptions = (id: string) =>
+  queryOptions({
+    queryKey: taskKeys.autonomy(id),
+    queryFn: ({ signal }) => api.get<TaskAutonomy>(`${one(id)}/autonomy`, { signal }),
+  })
+
 export const createTask = (body: TaskInput) => api.post<Task>("/tasks", body)
 export const updateTask = ({ id, ...body }: TaskInput & { id: string }) => api.put<Task>(one(id), body)
 export const deleteTask = (id: string) => api.delete<void>(one(id))
@@ -58,3 +67,6 @@ export const decideTaskAction = ({ approval, approve }: { approval: TaskApproval
   api.post<void>(`/tasks/approvals/${encodeURIComponent(approval.run_id)}/${encodeURIComponent(approval.action_id)}`, {
     decision: approve ? "approve" : "reject",
   })
+/** Kademe 3 isteği (dört göz): 202 + değişiklik isteği; başka bir yönetici onaylayınca görev kademe 3 olur. */
+export const requestAutonomy = ({ id, note }: { id: string; note?: string }) =>
+  api.post<unknown>(`${one(id)}/autonomy`, { note: note || null })

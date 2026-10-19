@@ -47,3 +47,20 @@ async def test_budget_dedupe_and_lowering(app_engine, tenants):
     assert audit.count("task.auto_write") == 3 and "task.level_lowered" in audit
     assert all(len(h) == 64 for h in stored)                                              # argüman yok, özet
     assert await store.finish(acme, task.id, third, False, 2) is False                    # zaten inmiş
+
+
+async def test_task_autonomy_change_request_is_stored(app_engine, tenants):
+    """Dört göz isteğinin türü veritabanı kısıtında (göç 0067): sahte depo kısıtı görmez, burada gerçek SQL."""
+    from modules.platform.adapters.pg_approvals import PgApprovals
+    from modules.platform.contract import Proposal
+
+    class Jobs:
+        async def enqueue(self, job):
+            pass
+
+    acme = tenants["acme"]["tenant"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    async with tenant_session(sessions, acme) as s:
+        pending = await PgApprovals(s, acme, Jobs(), PgAuditLog(s, acme)).propose(
+            "kc-1", Proposal("task_autonomy", str(uuid.uuid4()), "Görev", {"task_id": "x"}, "f" * 32))
+    assert pending.request.kind == "task_autonomy" and pending.request.status == "pending"

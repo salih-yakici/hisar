@@ -6,85 +6,22 @@
  * Geliştirme ortamı gerekir: MCP_DEV_HOSTS=mcp-demo,host.docker.internal (docs/04), deneme MCP ucu
  * `scripts.dev_oauth_mcp` (bu test başlatır). Yetki sunucusu her yerden aynı adla görünsün diye tarayıcıda
  * host.docker.internal → 127.0.0.1. Deneme alanı ve bağlantı sonda silinir. */
-import { type ChildProcess, execFileSync, spawn } from "node:child_process"
 import { expect, test } from "@playwright/test"
 
+import { createRealm, dropRealm, startMcp } from "./oauth-support.ts"
 import { expectNoHorizontalScroll, removeAssistant, snap } from "./support.ts"
 
 const CSRF = { "X-Hisar-CSRF": "1" }
 test.use({ launchOptions: { args: ["--host-resolver-rules=MAP host.docker.internal 127.0.0.1"] } })
 const REALM = "kk-e2e"
 const PORT = 8771
-const PORTAL = process.env.E2E_BASE_URL ?? "http://localhost:5173"
-
-/** Keycloak deneme alanı: yönetim kimliği konteyner ortamından okunur, ana makinenin komut satırına düşmez. */
-function keycloak(script: string, env: Record<string, string> = {}): string {
-  const flags = Object.keys(env).flatMap((k) => ["-e", k])
-  return execFileSync(
-    "docker",
-    ["compose", "--project-directory", "../infra", "exec", "-T", ...flags, "keycloak", "bash", "-c", script],
-    { stdio: "pipe", timeout: 60_000, env: { ...process.env, ...env } }
-  )
-    .toString()
-    .trim()
-}
-
-const LOGIN =
-  'K=/opt/keycloak/bin/kcadm.sh; C="--config /tmp/kk-e2e.config"; ' +
-  '$K config credentials $C --server http://localhost:8080 --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME" ' +
-  '--password "$KC_BOOTSTRAP_ADMIN_PASSWORD" >/dev/null; '
-
-function createRealm(password: string): string {
-  keycloak(LOGIN + `$K delete realms/${REALM} $C >/dev/null 2>&1; true`)
-  return keycloak(
-    LOGIN +
-      `$K create realms $C -s realm=${REALM} -s enabled=true -s sslRequired=none ` +
-      `-s attributes.frontendUrl=http://host.docker.internal:8180 >/dev/null; ` +
-      `$K create users $C -r ${REALM} -s username=ayse -s enabled=true -s emailVerified=true ` +
-      `-s email=ayse@kk-e2e.test -s firstName=Ayşe -s lastName=Deneme >/dev/null; ` +
-      `$K set-password $C -r ${REALM} --username ayse --new-password "$E2E_PW"; ` +
-      `ID=$($K create clients $C -r ${REALM} -s clientId=hisar-e2e -s publicClient=false ` +
-      `-s standardFlowEnabled=true -s "redirectUris=[\\"$E2E_REDIRECT\\"]" -i); ` +
-      `$K get clients/$ID/client-secret $C -r ${REALM} --fields value --format csv --noquotes`,
-    { E2E_PW: password, E2E_REDIRECT: `${PORTAL}/api/mcp/oauth/callback` }
-  )
-}
-
-async function startMcp(): Promise<ChildProcess> {
-  const child = spawn(
-    "uv",
-    [
-      "--directory",
-      "../backend",
-      "run",
-      "python",
-      "-m",
-      "scripts.dev_oauth_mcp",
-      "--realm",
-      REALM,
-      "--port",
-      String(PORT),
-    ],
-    { stdio: "ignore" }
-  )
-  for (let i = 0; i < 60; i++) {
-    try {
-      if ((await fetch(`http://localhost:${PORT}/mcp`, { method: "POST" })).status === 401) return child
-    } catch {
-      // henüz açılmadı
-    }
-    await new Promise((r) => setTimeout(r, 500))
-  }
-  child.kill()
-  throw new Error("deneme MCP ucu açılmadı")
-}
 
 test("kullanıcı başına OAuth: kendi hesabını bağla → araçlar ve çağrı onun adına → kaldır", async ({ page }, info) => {
   test.setTimeout(420_000)
   const name = `Kişisel deneme ${info.project.name}`
   const password = `Ayse-${Date.now().toString(36)}-A1!`
-  const secret = createRealm(password)
-  const mcp = await startMcp()
+  const secret = createRealm(REALM, password)
+  const mcp = await startMcp(REALM, PORT)
   const cleanup: (() => Promise<unknown>)[] = []
   try {
     const stale = (await (await page.request.get("/api/mcp/connections")).json()) as { id: string; name: string }[]
@@ -192,6 +129,6 @@ test("kullanıcı başına OAuth: kendi hesabını bağla → araçlar ve çağr
   } finally {
     for (const step of cleanup) await step()
     mcp.kill()
-    keycloak(LOGIN + `$K delete realms/${REALM} $C >/dev/null 2>&1; true`)
+    dropRealm(REALM)
   }
 })

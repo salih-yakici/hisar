@@ -61,6 +61,7 @@ class TaskRun:
     error_code: str | None
     steps: int
     proposed: tuple[dict, ...] = ()   # kademe 1: kuru çalışan yazma işlemleri (araç, argümanlar) — "önerilen"
+    auto: tuple[str, ...] = ()        # kademe 3: görevin kendisi yaptığı yazmalar (araç adımı) — "kendisi yaptı"
 
 
 @dataclass(frozen=True)

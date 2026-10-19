@@ -6,6 +6,7 @@ Revises: 0066
 agent_tasks.level: 3 — kurallara uyan yazmayı onaysız yapar (kapı: ölçüm, kullanıcı kimliği, dört göz).
 agent_tasks.lowered_reason / lowered_at: kapı tutmadığında görev kademe 2'ye kendiliğinden iner; neden portalda.
 tool_rules.effect: `auto` — yalnızca `task` kanalında ve onaylı yazma aracında (ADR-049 eki).
+change_requests.kind: `task_autonomy` — kademe 3'e geçiş dört gözle (ADR-052 eki).
 task_auto_writes: görevin onaysız yaptığı yazmalar — bütçe (koşu / gün), aynı işlemin tekrarı (argümanların SHA-256
   özeti; argümanın kendisi saklanmaz, §7.7) ve üst üste hata. RLS + FORCE, hisar_ro kapalı; saklama süpürücüsü.
 """
@@ -17,6 +18,8 @@ branch_labels = None
 depends_on = None
 
 _CURRENT_TENANT = "NULLIF(current_setting('app.tenant_id', true), '')::uuid"
+_KINDS = ("'assistant_publish', 'assistant_promote', 'mcp_write_tools', 'skill_publish', 'tool_rules', "
+          "'publish_rules'")
 
 
 def upgrade() -> None:
@@ -30,6 +33,9 @@ def upgrade() -> None:
     op.execute("ALTER TABLE tool_rules DROP CONSTRAINT tool_rules_effect_check")
     op.execute("ALTER TABLE tool_rules ADD CONSTRAINT tool_rules_effect_check "
                "CHECK (effect IN ('allow', 'approve', 'deny', 'auto'))")
+    op.execute("ALTER TABLE change_requests DROP CONSTRAINT change_requests_kind_check")
+    op.execute(f"ALTER TABLE change_requests ADD CONSTRAINT change_requests_kind_check CHECK (kind IN ({_KINDS}, "
+               "'task_autonomy'))")
     op.execute("""
     CREATE TABLE task_auto_writes (
       tenant_id    uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
@@ -55,6 +61,9 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.execute("DROP TABLE task_auto_writes")
+    op.execute("DELETE FROM change_requests WHERE kind = 'task_autonomy'")
+    op.execute("ALTER TABLE change_requests DROP CONSTRAINT change_requests_kind_check")
+    op.execute(f"ALTER TABLE change_requests ADD CONSTRAINT change_requests_kind_check CHECK (kind IN ({_KINDS}))")
     op.execute("DELETE FROM tool_rules WHERE effect = 'auto'")
     op.execute("ALTER TABLE tool_rules DROP CONSTRAINT tool_rules_effect_check")
     op.execute("ALTER TABLE tool_rules ADD CONSTRAINT tool_rules_effect_check "

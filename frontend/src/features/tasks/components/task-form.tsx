@@ -216,11 +216,14 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
             id="gorev-kademe"
             {...aria}
             value={String(level)}
-            onChange={(e) => setLevel(Number(e.target.value) as 0 | 1 | 2)}
+            onChange={(e) => setLevel(Number(e.target.value) as 0 | 1 | 2 | 3)}
           >
             <NativeSelectOption value="0">{t("Yalnızca okur")}</NativeSelectOption>
             <NativeSelectOption value="1">{t("Önerir, yazmaz")}</NativeSelectOption>
             <NativeSelectOption value="2">{t("Benim onayımla yazar")}</NativeSelectOption>
+            {task?.level === 3 && (
+              <NativeSelectOption value="3">{t("Kurallara uyanları kendisi yapar")}</NativeSelectOption>
+            )}
           </NativeSelect>
         )}
       </FormField>

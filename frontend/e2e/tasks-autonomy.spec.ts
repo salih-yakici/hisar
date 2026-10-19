@@ -1,0 +1,238 @@
+/** OT O3 kabul ölçütü (ADR-075): kademe 3 — kurum kuralı "Görevde kendisi yapsın" + kullanıcı kimlikli bağlantı +
+ * yayındaki sürümün değerlendirmesi (3 tekrar) → görev ayrıntısında şartlar tutar → "Onaya gönder" → ikinci yönetici
+ * Onay istekleri'nden onaylar → imzalı olay → yazma onaysız yapılır, geçmişte "Kendisi yaptı".
+ *
+ * Gerekenler: mcp-oauth.spec ile aynı (MCP_DEV_HOSTS=mcp-demo,host.docker.internal, deneme MCP ucu bu testte), Mailpit. */
+import { createHmac } from "node:crypto"
+import { expect, test } from "@playwright/test"
+
+import { createRealm, dropRealm, startMcp } from "./oauth-support.ts"
+import { expectNoHorizontalScroll, removeAssistant, signInInvited, snap, waitForMailLink } from "./support.ts"
+
+const CSRF = { "X-Hisar-CSRF": "1" }
+test.use({ launchOptions: { args: ["--host-resolver-rules=MAP host.docker.internal 127.0.0.1"] } })
+const REALM = "ot3-e2e"
+const PORT = 8772
+type Run = { id: string; status: string; auto: string[] }
+
+test("kademe 3: şartlar → onaya gönder → ikinci yönetici onaylar → olay → kendisi yaptı", async ({
+  page,
+  browser,
+}, info) => {
+  test.setTimeout(900_000)
+  const tag = `${info.project.name}-${Date.now().toString(36)}`
+  const name = `Notlar ${tag}`
+  const password = `Ayse-${tag}-A1!`
+  const secret = createRealm(REALM, password)
+  const mcp = await startMcp(REALM, PORT)
+  const cleanup: (() => Promise<unknown>)[] = []
+  const other = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+  try {
+    // İkinci yönetici (dört göz)
+    const second = `e2e-ot3-${tag}@portal.test`
+    expect(
+      (await page.request.post("/api/users", { data: { email: second, role: "admin" }, headers: CSRF })).status()
+    ).toBe(201)
+    const invite = await waitForMailLink(
+      second,
+      /http:\/\/localhost:8180\/realms\/hisar\/login-actions\/action-token\S+/
+    )
+
+    // Kullanıcı kimlikli bağlantı + hesabı bağla + yazma aracı
+    const created = await page.request.post("/api/mcp/connections", {
+      data: {
+        name,
+        catalog_slug: "kurum-api", // "Kendi MCP sunucun" kartı (kurum içi: hesap bağlanınca onaylı)
+        url: `http://host.docker.internal:${PORT}/mcp`,
+        auth: "none", // kişisel hesap: kurum kimliği yok (portal formuyla aynı)
+        identity_mode: "user",
+        oauth_client: {
+          client_id: "hisar-e2e",
+          client_secret: secret,
+          authorization_endpoint: `http://host.docker.internal:8180/realms/${REALM}/protocol/openid-connect/auth`,
+          token_endpoint: `http://host.docker.internal:8180/realms/${REALM}/protocol/openid-connect/token`,
+          scopes: ["openid"],
+        },
+      },
+      headers: CSRF,
+    })
+    expect(created.status(), await created.text()).toBe(201)
+    const connection = (await created.json()) as { id: string; slug: string }
+    cleanup.unshift(() => page.request.delete(`/api/mcp/connections/${connection.id}`, { headers: CSRF }))
+    await page.goto("/mcp")
+    const row = page.getByRole("list", { name: "Bağlantılar" }).locator("li").filter({ hasText: name })
+    await row.getByRole("button", { name: `${name} için hesabımı bağla` }).click()
+    await page.getByRole("textbox", { name: "Username or email" }).fill("ayse")
+    await page.getByRole("textbox", { name: "Password", exact: true }).fill(password)
+    await page.getByRole("button", { name: "Sign In" }).click()
+    await expect(page.getByText("Hesabın bağlandı.", { exact: false })).toBeVisible()
+    await expect(row).toContainText("Onaylandı")
+    await expect
+      .poll(
+        async () => {
+          const r = await page.request.get(`/api/mcp/connections/${connection.id}/tools`) // yöneticinin hesabıyla okunur
+          return r.ok()
+            ? ((await r.json()) as { tools: { name: string }[] }).tools.map((x) => x.name).sort()
+            : [r.status()]
+        },
+        { timeout: 60_000 }
+      )
+      .toEqual(["kim_ben", "not_ekle"])
+    const tools = await page.request.put(`/api/mcp/connections/${connection.id}/tools`, {
+      data: { tools: ["kim_ben"], write_tools: ["not_ekle"] },
+      headers: CSRF,
+    })
+    expect(tools.status(), await tools.text()).toBe(200)
+
+    // Kurum kuralı: "Görevde kendisi yapsın" (portal formundan)
+    await page.goto("/mcp?sekme=kurallar")
+    await page
+      .getByRole("button", { name: /Kural ekle|İlk kuralı ekle/ })
+      .first()
+      .click()
+    const ruleDialog = page.getByRole("dialog")
+    await ruleDialog.getByLabel("Kural adı").fill(`E2E notları ${tag}`)
+    await ruleDialog.getByLabel("Bağlantı").selectOption({ label: name })
+    await ruleDialog.getByLabel("Araç", { exact: true }).selectOption("not_ekle")
+    await ruleDialog.getByRole("button", { name: "Koşul ekle" }).click()
+    await ruleDialog.getByLabel("1. koşulun alanı").fill("metin")
+    await ruleDialog.getByLabel("1. koşulun işlemi").selectOption("starts_with")
+    await ruleDialog.getByLabel("1. koşulun değeri").fill("E2E")
+    await ruleDialog.getByRole("radio", { name: "Görevde kendisi yapsın" }).check()
+    await expect(ruleDialog.getByRole("checkbox", { name: "Otonom görev" })).toBeChecked()
+    await snap(page, info, "o1-kural-kendisi-yapsin")
+    await ruleDialog.getByRole("button", { name: "Kuralı ekle" }).click()
+    await expect(page.getByText("Kural eklendi.")).toBeVisible()
+
+    // Asistan + değerlendirme (yayındaki sürüm, 3 tekrar, her soruda not_ekle beklenir)
+    const a = await page.request.post("/api/assistants", {
+      data: {
+        name: `Not görevlisi ${tag}`,
+        definition: {
+          model: "strong",
+          tools: [],
+          temperature: 0,
+          max_tool_calls: 3,
+          system_prompt:
+            "Sen not asistanısın. İstenen notu soru sormadan HEMEN not_ekle aracıyla ekle (metin alanına notu aynen yaz). Kısa cevap ver.",
+          mcp: [connection.slug],
+          mcp_write: true,
+        },
+      },
+      headers: CSRF,
+    })
+    const assistant = (await a.json()) as { id: string }
+    cleanup.unshift(() => removeAssistant(page, assistant.id))
+    await page.request.post(`/api/assistants/${assistant.id}/publish`, { data: { note: "İlk" }, headers: CSRF })
+    const cases = [1, 2, 3].map((i) => ({
+      question: `Şu notu ekle: E2E deneme ${i}`,
+      expect_tools: [{ tool: "not_ekle", args: {}, min: 1 }],
+    }))
+    await page.request.put(`/api/assistants/${assistant.id}/eval/cases`, { data: { cases }, headers: CSRF })
+    let gate = { passed: false }
+    for (let attempt = 0; attempt < 2 && !gate.passed; attempt++) {
+      const run = await page.request.post(`/api/assistants/${assistant.id}/eval/runs`, {
+        data: { target: "production", repeats: 3 },
+        headers: CSRF,
+      })
+      const runId = ((await run.json()) as { id: string }).id
+      await expect
+        .poll(
+          async () =>
+            (
+              (await (await page.request.get(`/api/assistants/${assistant.id}/eval/runs/${runId}`)).json()) as {
+                run: { status: string }
+              }
+            ).run.status,
+          { timeout: 400_000, intervals: [5000] }
+        )
+        .toBe("done")
+      const t0 = await page.request.post("/api/tasks", {
+        data: { name: `geçici ${tag}`, assistant_id: assistant.id, instructions: "x", cron: "0 3 1 1 *", level: 2 },
+        headers: CSRF,
+      })
+      const probe = (await t0.json()) as { id: string }
+      gate = (await (await page.request.get(`/api/tasks/${probe.id}/autonomy`)).json()) as { passed: boolean }
+      await page.request.delete(`/api/tasks/${probe.id}`, { headers: CSRF })
+    }
+    expect(gate.passed).toBe(true)
+
+    // Görev (kademe 2) → ayrıntıda şartlar → Onaya gönder
+    const t = await page.request.post("/api/tasks", {
+      data: {
+        name: `Not görevi ${tag}`,
+        assistant_id: assistant.id,
+        instructions: "Olay verisindeki notu not_ekle aracıyla ekle.",
+        cron: "0 3 1 1 *",
+        notify: "none",
+        level: 2,
+      },
+      headers: CSRF,
+    })
+    const task = (await t.json()) as { id: string }
+    cleanup.unshift(() => page.request.delete(`/api/tasks/${task.id}`, { headers: CSRF }))
+    await page.goto(`/gorevler/${task.id}`)
+    const section = page.getByRole("region", { name: /Kendisi yapsın/ })
+    await expect(section.getByRole("list", { name: "Şartlar" }).locator("li")).toHaveCount(4)
+    await expect(section).not.toContainText("(tutmuyor)")
+    await expectNoHorizontalScroll(page)
+    await snap(page, info, "o2-kademe3-sartlar")
+    await section.getByRole("button", { name: "Onaya gönder" }).click()
+    await expect(page.getByText("Onay isteği gönderildi", { exact: false })).toBeVisible()
+
+    // İkinci yönetici onaylar
+    const otherPage = await other.newPage()
+    await signInInvited(otherPage, second, `Onay-${tag}-A1!`, invite)
+    await otherPage.goto("/onaylar")
+    const item = otherPage
+      .getByRole("list", { name: "Bekleyen istekler" })
+      .getByRole("listitem")
+      .filter({ hasText: `Not görevi ${tag}` })
+    await expect(item).toContainText("Görev kendisi yapsın (kademe 3)")
+    await item.getByRole("button", { name: `Not görevi ${tag} isteğini onayla` }).click()
+    await expect(otherPage.getByText(/onaylandı/i).first()).toBeVisible()
+    await page.reload()
+    await expect(section.getByText("Açık")).toBeVisible()
+
+    // İmzalı olay → kendisi yaptı
+    await page.getByRole("button", { name: "İmzalı tetiği aç" }).click()
+    const shown = page.getByRole("status").filter({ hasText: "Yalnızca şimdi görünür" })
+    await expect(shown).toBeVisible()
+    const [url, signing] = await shown.locator("code").allInnerTexts()
+    const fire = async (note: string) => {
+      const raw = JSON.stringify({ not: note })
+      const ts = Math.floor(Date.now() / 1000)
+      const v1 = createHmac("sha256", signing).update(`${ts}.${raw}`).digest("hex")
+      const sent = await page.request.post(url, {
+        data: raw,
+        headers: { "Content-Type": "application/json", "X-Hisar-Signature": `t=${ts},v1=${v1}` },
+      })
+      expect(sent.status()).toBe(202)
+    }
+    let done: Run | undefined
+    for (let attempt = 0; attempt < 3 && !done?.auto.length; attempt++) {
+      await fire(`E2E otomatik ${attempt}`)
+      await expect
+        .poll(
+          async () => {
+            const runs = (await (await page.request.get(`/api/tasks/${task.id}/runs`)).json()) as Run[]
+            done = runs.length > attempt && !["queued", "running"].includes(runs[0].status) ? runs[0] : undefined
+            return done?.status ?? "wait"
+          },
+          { timeout: 200_000, intervals: [3000] }
+        )
+        .not.toBe("wait")
+    }
+    expect(done?.auto.length).toBeGreaterThan(0)
+    await page.reload()
+    const history = page.getByRole("list", { name: "Görev geçmişi" })
+    await expect(history.getByText("Kendisi yaptı").first()).toBeVisible()
+    await expectNoHorizontalScroll(page)
+    await snap(page, info, "o3-kendisi-yapti")
+  } finally {
+    for (const step of cleanup) await step()
+    await other.close()
+    mcp.kill()
+    dropRealm(REALM)
+  }
+})

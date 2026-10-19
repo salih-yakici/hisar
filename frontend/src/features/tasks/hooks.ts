@@ -9,8 +9,10 @@ import {
   pauseTask,
   resumeTask,
   runTask,
+  requestAutonomy,
   stopAllTasks,
   taskApprovalsQueryOptions,
+  taskAutonomyQueryOptions,
   taskAssistantsQueryOptions,
   taskKeys,
   taskQueryOptions,
@@ -31,6 +33,7 @@ export const useTaskRuns = (id: string) =>
     },
   })
 export const useTaskAssistants = () => useQuery(taskAssistantsQueryOptions)
+export const useTaskAutonomy = (id: string, enabled: boolean) => useQuery({ ...taskAutonomyQueryOptions(id), enabled })
 /** Onay kutusu 15 sn'de bir yenilenir (görev arka planda durup onay isteyebilir). */
 export const useTaskApprovals = () => useQuery({ ...taskApprovalsQueryOptions, refetchInterval: 15_000 })
 
@@ -52,3 +55,4 @@ export const useStopAllTasks = () => useTaskMutation(stopAllTasks)
 export const useApplyTask = () => useTaskMutation(applyTask)
 export const useConfigureTrigger = () => useTaskMutation(configureTrigger)
 export const useDecideTaskAction = () => useTaskMutation(decideTaskAction)
+export const useRequestAutonomy = () => useTaskMutation(requestAutonomy)

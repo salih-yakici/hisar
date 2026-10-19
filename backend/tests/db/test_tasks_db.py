@@ -15,7 +15,8 @@ async def test_task_history_and_counts(app_engine, tenants):
     async with tenant_session(sessions, acme) as s:
         repo = PgTaskRepository(s, acme)
         task = await repo.create(TaskDraft("Özet", uuid.uuid4(), "Özetle", "0 8 * * *", "always"), "kc-1")
-        for status, out in (("error", None), ("success", '{"text": "3 açık kart", "steps": [{"tool": "x"}]}')):
+        for status, out in (("error", None), ("success", '{"text": "3 açık kart", "steps": [{"tool": "x"}, '
+                                                    '{"tool": "mcp:Jira/transition", "auto": true}]}')):
             await s.execute(text("""INSERT INTO runs (tenant_id, status, channel, model, task_id, output)
                                     VALUES (:t, :st, 'task', 'assistant:x', :task, CAST(:o AS jsonb))"""),
                             {"t": acme, "st": status, "task": task.id, "o": out})
@@ -23,7 +24,8 @@ async def test_task_history_and_counts(app_engine, tenants):
         assert await repo.runs_today() == 2
         history = await repo.history(task.id, 10)
         done = next(r for r in history if r.status == "completed")
-        assert done.answer == "3 açık kart" and done.steps == 1
+        assert done.answer == "3 açık kart" and done.steps == 2
+        assert done.auto == ("mcp:Jira/transition",)                      # OT O3: "kendisi yaptı"
         assert {r.status for r in history} == {"completed", "failed"}
         await repo.set_enabled(task.id, False, "Durdu")
         assert (await repo.get(task.id)).paused_reason == "Durdu"

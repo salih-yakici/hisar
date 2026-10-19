@@ -8774,6 +8774,14 @@
             ],
             "title": "Answer"
           },
+          "auto": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Auto",
+            "type": "array"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",

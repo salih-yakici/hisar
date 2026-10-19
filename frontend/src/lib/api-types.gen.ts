@@ -6159,6 +6159,11 @@ export interface components {
             /** Answer */
             answer: string | null;
             /**
+             * Auto
+             * @default []
+             */
+            auto: string[];
+            /**
              * Created At
              * Format: date-time
              */

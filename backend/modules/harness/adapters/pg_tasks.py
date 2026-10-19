@@ -98,12 +98,14 @@ class PgTaskRepository:
             SELECT id, status, created_at, duration_ms, output ->> 'text' AS answer, error_code,
                    COALESCE(jsonb_array_length(output -> 'steps'), 0) AS steps,
                    COALESCE(jsonb_path_query_array(output -> 'steps', '$[*] ? (@.dry_run == true)'), '[]')
-                       AS proposed
+                       AS proposed,
+                   COALESCE(jsonb_path_query_array(output -> 'steps', '$[*] ? (@.auto == true).tool'), '[]') AS auto
               FROM runs WHERE tenant_id = :t AND task_id = :i ORDER BY created_at DESC LIMIT :n"""),
             {"t": self._t, "i": task_id, "n": limit})
         return [TaskRun(r.id, _PUBLIC.get(r.status, r.status), r.created_at, r.duration_ms, r.answer, r.error_code,
                         r.steps, tuple({"tool": p.get("tool"), "arguments": p.get("arguments") or {}}
-                                       for p in (r.proposed or []) if isinstance(p, dict))) for r in rows]
+                                       for p in (r.proposed or []) if isinstance(p, dict)),
+                        tuple(str(a) for a in (r.auto or []))) for r in rows]
 
     async def awaiting(self, owner_subject: str | None) -> list[TaskApproval]:
         """Onay bekleyen görev işlemleri (kademe 2); `owner_subject` verilirse yalnızca onunkiler."""

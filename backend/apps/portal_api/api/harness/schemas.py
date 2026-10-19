@@ -79,6 +79,7 @@ class TaskRunOut(BaseModel):
     error_code: str | None
     steps: int
     proposed: list[dict] = []        # kademe 1: kuru çalışan yazma işlemleri {tool, arguments}
+    auto: list[str] = []             # kademe 3: görevin kendisi yaptığı yazmalar (adım adı)
 
 
 class TasksStoppedOut(BaseModel):

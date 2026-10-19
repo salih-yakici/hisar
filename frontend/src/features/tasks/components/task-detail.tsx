@@ -28,6 +28,7 @@ import type { Task, TaskRun } from "../api"
 import { useApplyTask, useDeleteTask, useTask, useTaskAssistants, useTaskRuns } from "../hooks"
 import { TaskForm } from "./task-form"
 import { LEVELS, TaskActions, TaskStatus, useScheduleText } from "./task-parts"
+import { TaskAutonomySection } from "./task-autonomy"
 import { TaskTriggerSection } from "./task-trigger"
 
 const RUN: Record<string, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
@@ -85,6 +86,7 @@ function Loaded({ task, manager }: { task: Task; manager: boolean }) {
         </div>
       </section>
       {(task.mine || manager) && <TaskTriggerSection task={task} canSecretUrl={manager} />}
+      {(task.mine || manager) && task.level >= 2 && <TaskAutonomySection task={task} />}
       <section aria-labelledby="gorev-gecmis" className="flex flex-col gap-3">
         <h2 id="gorev-gecmis" className="text-base font-semibold">
           {t("Geçmiş")}
@@ -146,6 +148,21 @@ function RunRow({ run, task }: { run: TaskRun; task: Task }) {
           {t("Koşu ayrıntısı")}
         </Link>
       </span>
+      {run.auto.length > 0 && (
+        <div className="flex flex-col gap-1 text-sm">
+          <span className="flex items-center gap-2">
+            <StatusBadge tone="success">{t("Kendisi yaptı")}</StatusBadge>
+            <span className="text-muted-foreground">{t("{{count}} yazma işlemi", { count: run.auto.length })}</span>
+          </span>
+          <ul className="flex flex-col gap-0.5 text-[13px] text-muted-foreground">
+            {run.auto.map((step, i) => (
+              <li key={i} className="font-mono break-all" translate="no">
+                {step}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {run.proposed.length > 0 && (
         <div className="flex flex-col gap-2 rounded-lg border border-dashed p-3 text-sm">
           <span className="font-medium">

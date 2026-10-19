@@ -57,6 +57,8 @@ export function RuleEditor({
   const selected = tools.data?.tools.find((x) => x.name === tool) ?? null
   const fields = useMemo(() => schemaFields(selected?.input_schema), [selected])
   const writable = tool === ALL || !!selected?.write_enabled
+  // "Görevde kendisi yapsın" (ADR-049 eki): tek onaylı yazma aracı, yalnızca görev kanalı
+  const autoable = tool !== ALL && !!selected?.write_enabled
   const save = rule ? update : create
 
   const body = (): ToolRuleInput => ({
@@ -67,7 +69,7 @@ export function RuleEditor({
     effect,
     message: message.trim(),
     assistants: scope,
-    channels,
+    channels: effect === "auto" ? ["task"] : channels,
     enabled: rule?.enabled ?? true,
   })
   const invalid =
@@ -79,7 +81,8 @@ export function RuleEditor({
         (!NO_VALUE.includes(c.op) && !String(c.value ?? "").trim()) ||
         ((c.op === "lte" || c.op === "gte") && Number.isNaN(Number(String(c.value).replace(",", "."))))
     ) ||
-    (effect === "approve" && !writable)
+    (effect === "approve" && !writable) ||
+    (effect === "auto" && !autoable)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -243,7 +246,7 @@ export function RuleEditor({
         <legend className="mb-1 text-sm font-medium">{t("Sonuç")}</legend>
         <div className="flex flex-wrap gap-2" role="radiogroup">
           {(Object.keys(EFFECTS) as Effect[]).map((value) => {
-            const disabled = value === "approve" && !writable
+            const disabled = (value === "approve" && !writable) || (value === "auto" && !autoable)
             return (
               <label
                 key={value}
@@ -267,7 +270,11 @@ export function RuleEditor({
             ? t("Araç çalışmaz; asistan kullanıcıya kuralın mesajını söyler.")
             : effect === "approve"
               ? t("Yazma aracı onaysız çalışacak olsa bile (API'de otomatik yazma) önce kullanıcının onayı istenir.")
-              : t("Eşleşen çağrı için aşağıdaki kurallara bakılmaz. Olağan izinler (onaylı yazma) değişmez.")}
+              : effect === "auto"
+                ? t(
+                    "Yalnızca otonom görevlerde ve kademe 3'e onaylanmış görevde: koşula uyan yazma onay beklemeden yapılır. Engelle ve Onay iste kuralları her zaman önce gelir."
+                  )
+                : t("Eşleşen çağrı için aşağıdaki kurallara bakılmaz. Olağan izinler (onaylı yazma) değişmez.")}
           {!writable && " " + t("Onay iste yalnızca onaylı yazma için açılmış araçlarda kullanılabilir.")}
         </p>
       </fieldset>
@@ -315,7 +322,8 @@ export function RuleEditor({
               <input
                 type="checkbox"
                 className="size-4 accent-[var(--primary)]"
-                checked={channels.includes(c)}
+                checked={effect === "auto" ? c === "task" : channels.includes(c)}
+                disabled={effect === "auto"}
                 onChange={(e) => toggle(setChannels, c, e.target.checked)}
               />
               {t(CHANNELS[c])}

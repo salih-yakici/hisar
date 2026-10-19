@@ -1,7 +1,8 @@
 """Yalnızca geliştirme ve e2e (ADR-072, KK2): kullanıcı başına OAuth'u deneyen MCP ucu.
 
 Belirteci yerel Keycloak'taki deneme alanına (`--realm`, JWKS) karşı doğrular; belirteçsiz / geçersiz istek 401.
-Araç `kim_ben` (salt okunur): çağrının hangi kullanıcı adına geldiğini döner. Belirteç ve içerik loglanmaz.
+Araçlar: `kim_ben` (salt okunur) çağrının hangi kullanıcı adına geldiğini döner; `not_ekle` (yazma, OT O3 e2e) notu
+kullanıcı adına "kaydeder" (yalnızca bellekte, süreç kapanınca gider). Belirteç ve içerik loglanmaz.
 
     uv run python -m scripts.dev_oauth_mcp --realm kk-e2e --port 8771
 """
@@ -29,6 +30,14 @@ def build(realm: str, port: int, keycloak: str):
     def kim_ben() -> str:
         """Bu çağrının bağlı sistemde hangi kullanıcı hesabıyla yapıldığını döner (kullanıcı adı)."""
         return json.dumps({"kullanici": (caller.get() or {}).get("preferred_username")})
+
+    notes: list[tuple[str, str]] = []
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, title="Not ekle"))
+    def not_ekle(metin: str) -> str:
+        """Kullanıcının hesabına kısa bir not ekler (deneme sistemi)."""
+        notes.append(((caller.get() or {}).get("preferred_username") or "", metin[:200]))
+        return json.dumps({"eklendi": True, "kullanici": notes[-1][0], "toplam": len(notes)})
 
     class Bearer(BaseHTTPMiddleware):
         async def dispatch(self, request, call_next):
