@@ -140,5 +140,6 @@
   "Başka bir yönetici Onay istekleri'nden karar verecek.": "Another admin will decide in Approval requests.",
   "İsteği geri çek": "Withdraw request",
   "Bütün yazmaları kendisi yapar": "Does all writes itself",
-  "Onaylı yazma listesindeki bütün işlemleri onaysız yapar; kurumun Engelle ve Onay iste kuralları geçerli.": "Performs every action on the approved write list without approval; the organization's Block and Require approval rules still apply."
+  "Onaylı yazma listesindeki bütün işlemleri onaysız yapar; kurumun Engelle ve Onay iste kuralları geçerli.": "Performs every action on the approved write list without approval; the organization's Block and Require approval rules still apply.",
+  "Not asistana iletildi; işlem yapılmadı.": "Note sent to the assistant; no action was taken."
 }

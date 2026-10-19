@@ -205,7 +205,7 @@ async def download(file_id: UUID, authorization: str | None = Header(default=Non
 
 
 def _action(body: ChatIn) -> dict | None:
-    return {"id": str(body.action.id), "decision": body.action.decision} if body.action else None
+    return body.action.model_dump(mode="json", exclude_none=True) if body.action else None
 
 
 @router.get("/embed/v1/{asset}", include_in_schema=False)

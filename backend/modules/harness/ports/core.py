@@ -109,7 +109,7 @@ class PendingActions(Protocol):
         ...
 
     async def decide(self, tenant_id: UUID, action_id: UUID, user: str, assistant_slug: str,
-                     approve: bool, again: bool = False) -> PendingAction:
+                     approve: bool, again: bool = False, edited: bool = False) -> PendingAction:
         """Bekleyen ve süresi geçmemiş, aynı kullanıcı + asistanın işlemi. Argümanlar silinir, dönen nesnede
         kalır. Yoksa AppError(mcp_action_not_found 404 / mcp_action_expired 410 / mcp_action_decided 409).
         `again`: düşen arka plan koşusu kurtarılıyor — aynı karar zaten yazılmışsa yeniden yazılmaz, işlem döner."""

@@ -60,7 +60,8 @@ class DbPendingActions:
                              row.thread_id)
 
     async def decide(self, tenant_id: UUID, action_id: UUID, user: str, assistant_slug: str,
-                     approve: bool, again: bool = False) -> PendingAction:
+                     approve: bool, again: bool = False, edited: bool = False) -> PendingAction:
+        """`edited` (OT O4): kullanıcı argümanı düzenleyip onayladı — denetimde işaretli (argüman yine yazılmaz)."""
         async with tenant_session(self._sessions, tenant_id) as s:
             row = (await s.execute(_LOCK, {"t": tenant_id, "i": action_id})).first()
             if row is None or row.user_subject != user or row.assistant_slug != assistant_slug:
@@ -75,7 +76,8 @@ class DbPendingActions:
             await s.execute(_DECIDE, {"t": tenant_id, "i": action_id, "s": "approved" if approve else "rejected"})
             await self._audit(s, tenant_id).append("mcp.action_approved" if approve else "mcp.action_rejected",
                                                    str(action_id),
-                                                   _detail(user, assistant_slug, row.connection_slug, row.tool), "user")
+                                                   {**_detail(user, assistant_slug, row.connection_slug, row.tool),
+                                                    **({"edited": True} if edited else {})}, "user")
         return PendingAction(row.id, row.connection_slug, row.tool, dict(row.arguments or {}), row.expires_at,
                              row.thread_id)
 

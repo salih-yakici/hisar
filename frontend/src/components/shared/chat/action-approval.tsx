@@ -1,9 +1,19 @@
 import { useEffect, useId, useState } from "react"
-import { CheckIcon, CircleSlashIcon, ClockIcon, PencilLineIcon, TriangleAlertIcon, XIcon } from "lucide-react"
+import {
+  CheckIcon,
+  CircleSlashIcon,
+  ClockIcon,
+  MessageSquareTextIcon,
+  PencilIcon,
+  PencilLineIcon,
+  TriangleAlertIcon,
+  XIcon,
+} from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
-import type { ChatActionResult, ChatPendingAction } from "@/lib/chat/types"
+import type { ChatActionResult, ChatDecision, ChatPendingAction } from "@/lib/chat/types"
+import { ActionEdit, ActionNote } from "./action-edit"
 
 const LONG = 280 // bundan uzun alan değeri katlanır
 
@@ -22,7 +32,7 @@ export function ActionApproval({
   decided?: ChatActionResult["status"] | "deciding-approve" | "deciding-reject"
   disabled?: boolean
   /** Verilmezse kart yalnızca okunur (ör. onay yetkisi olmayan görünüm) */
-  onDecide?: (decision: "approve" | "reject") => void
+  onDecide?: (decision: ChatDecision["decision"], extra?: { args?: Record<string, unknown>; message?: string }) => void
 }) {
   const { t } = useTranslation()
   const titleId = useId()
@@ -32,6 +42,7 @@ export function ActionApproval({
   const minutes = Math.ceil(left / 60_000)
   const entries = Object.entries(action.arguments)
   const open = !decided && !expired && onDecide
+  const [mode, setMode] = useState<"card" | "edit" | "note">("card")
   return (
     <div
       role="group"
@@ -64,14 +75,37 @@ export function ActionApproval({
           ))}
         </dl>
       )}
+      {open && mode === "edit" && (
+        <ActionEdit
+          args={action.arguments}
+          disabled={disabled}
+          onSubmit={(args) => onDecide("edit", { args })}
+          onCancel={() => setMode("card")}
+        />
+      )}
+      {open && mode === "note" && (
+        <ActionNote
+          disabled={disabled}
+          onSubmit={(message) => onDecide("respond", { message })}
+          onCancel={() => setMode("card")}
+        />
+      )}
       <div className="flex flex-wrap items-center gap-2" aria-live="polite">
-        {open ? (
+        {open && mode !== "card" ? null : open ? (
           <>
             <Button size="sm" disabled={disabled} onClick={() => onDecide("approve")}>
               <CheckIcon aria-hidden /> {t("Onayla")}
             </Button>
             <Button size="sm" variant="outline" disabled={disabled} onClick={() => onDecide("reject")}>
               <XIcon aria-hidden /> {t("Vazgeç")}
+            </Button>
+            {entries.length > 0 && (
+              <Button size="sm" variant="ghost" disabled={disabled} onClick={() => setMode("edit")}>
+                <PencilIcon aria-hidden /> {t("Düzenle")}
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" disabled={disabled} onClick={() => setMode("note")}>
+              <MessageSquareTextIcon aria-hidden /> {t("Not düş")}
             </Button>
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
               <ClockIcon aria-hidden className="size-3.5" />

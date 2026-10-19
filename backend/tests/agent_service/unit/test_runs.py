@@ -338,6 +338,23 @@ async def test_decision_in_background_resumes_on_worker():
     assert await svc.execute_queued(API.tenant_id, rid) == "completed" and len(client.calls) == 1
 
 
+async def test_edit_decision_in_background_carries_arguments_to_worker():
+    """OT O4: `/v1/runs` onay ucu düzenle kararını argümanlarıyla taşır; işçi düzenlenen hâli çalıştırır."""
+    model = ScriptedModel(tool_call("jira__createJiraIssue", ARGS), answer("Açıldı."))
+    client, pending, store = Client(), Pending(), Store()
+    svc = service(lambda caller, body, **kw: runner(model, APPROVE_DEF, client, pending).handle(caller, body, **kw),
+                  store)
+    done = await svc.start(API, {"model": "assistant:jira-asistani", "input": "SCRUM'a kayıt aç"})
+    rid, aid = uuid.UUID(done.run["id"]), uuid.UUID(done.run["required_action"]["action"]["id"])
+    edited = {**ARGS, "summary": "Düzeltilmiş"}
+    with pytest.raises(AppError):
+        await svc.act(API, rid, aid, {"decision": "edit", "background": True})          # argümansız düzenle yok
+    await svc.act(API, rid, aid, {"decision": "edit", "args": edited, "background": True})
+    assert store.exec[rid]["command"]["action"] == {"id": str(aid), "decision": "edit", "args": edited}
+    assert await svc.execute_queued(API.tenant_id, rid) == "completed"
+    assert [c[2] for c in client.calls] == [edited]
+
+
 async def test_task_decision_with_fresh_task_key_resumes_on_worker():
     """OT O2: görevde karar sahibine basılan yeni görev anahtarıyla gelir; koşu o anahtarla sürer (işçi anahtar
     bağını yeni anahtara göre doğrular — eski anahtar kısa ömürlü, çoktan düşmüş olabilir)."""

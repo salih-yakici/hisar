@@ -164,7 +164,7 @@ class TaskService:
         async with self._scope(actor.tenant_id) as uow:
             return await uow.tasks.awaiting(actor.subject)
 
-    async def decide(self, actor: Principal, run_id: UUID, action_id: UUID, approve: bool) -> None:
+    async def decide(self, actor: Principal, run_id: UUID, action_id: UUID, decision: dict) -> None:
         """Karar sahibinin: portal ona yeni görev anahtarı basar, koşu `/v1/runs` onay ucuyla arka planda sürer."""
         if self._task_key is None or self._runs is None:
             raise RuntimeError("görev onayı bağlanmadı (task_key, runs)")
@@ -177,10 +177,10 @@ class TaskService:
             key = await owner_key(uow, task, self._task_key, 2)
             await uow.audit.append("task.action_decided", resource=str(task.id), actor_type="user",
                                    detail={"by": actor.subject, "run": str(run_id),
-                                           "decision": "approve" if approve else "reject"})
+                                           "decision": decision.get("decision")})
         if key is None:
             raise AppError("tenant_not_active", 403, "Kurum hesabı etkin değil")
-        await self._runs.act(key, run_id, action_id, approve)
+        await self._runs.act(key, run_id, action_id, decision)
 
 
 async def _usable(uow, actor: Principal, assistant_id: UUID) -> None:

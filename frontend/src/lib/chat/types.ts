@@ -62,7 +62,10 @@ export interface ChatActionResult {
 /** Kullanıcının onay kartındaki kararı (sonraki sohbet turuyla gider). */
 export interface ChatDecision {
   id: string
-  decision: "approve" | "reject"
+  /** OT O4: `edit` argümanı değiştirip onaylar, `respond` işlem yapmadan asistana not düşer */
+  decision: "approve" | "reject" | "edit" | "respond"
+  args?: Record<string, unknown>
+  message?: string
 }
 
 /** Dayanak bulunamadı: aranan koleksiyonlar (kullanıcının zaten erişebildikleri). */

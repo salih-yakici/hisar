@@ -125,5 +125,6 @@ def chat_body(payload: object, stream: bool) -> dict:
     if resume is not None:
         if not isinstance(resume, dict):
             raise AppError("validation_error", 422, "Karar: {action_id, decision}")
-        metadata["hisar_action"] = {"id": resume.get("action_id"), "decision": resume.get("decision")}
+        metadata["hisar_action"] = {"id": resume.get("action_id"), "decision": resume.get("decision"),
+                                    **{k: resume[k] for k in ("args", "message") if k in resume}}
     return {"model": assistant, "messages": inp.get("messages"), "metadata": metadata, "stream": stream}

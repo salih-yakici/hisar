@@ -73,6 +73,11 @@ def _definition_out(d: Definition) -> DefinitionIO:
                         code_network=d.code_network, planning=d.planning, task_memory=d.task_memory)
 
 
+def _action(body: AssistantChatIn) -> dict | None:
+    """Onay kartındaki karar (ADR-040; OT O4 düzenle / not düş): olduğu gibi, boş alanlar olmadan."""
+    return body.action.model_dump(mode="json", exclude_none=True) if body.action else None
+
+
 def _definition_in(d: DefinitionIO) -> Definition:
     return Definition(d.model, d.system_prompt, tuple(d.tools), d.temperature, d.output_format, d.max_tool_calls,
                       tuple(d.skills), tuple(d.mcp), d.stream, d.mcp_write, d.code_exec,
@@ -251,8 +256,7 @@ async def chat(assistant_id: UUID, body: AssistantChatIn, principal: Principal =
     """`message` (+ `conversation_id`): konuşma geçmişiyle, sunucuda saklanır (ADR-032); `messages`: durumsuz."""
     if body.message is not None:
         return chat_out(await conversations.ask(principal, Target("assistant", assistant_id), body.conversation_id,
-                                                body.message, body.attachment_ids,
-                                                body.action.model_dump(mode="json") if body.action else None))
+                                                body.message, body.attachment_ids, _action(body)))
     draft = (_definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
     attachments = await conversations.draft_attachments(principal, body.attachment_ids) if draft else None
     result = await svc.ask_assistant(principal, assistant_id,
@@ -270,7 +274,7 @@ async def chat_stream(assistant_id: UUID, body: AssistantChatIn, principal: Prin
     if body.message is not None:
         return await sse_response(await conversations.stream(
             principal, Target("assistant", assistant_id), body.conversation_id, body.message, body.attachment_ids,
-            body.action.model_dump(mode="json") if body.action else None))
+            _action(body)))
     draft = (_definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
     messages = [ChatMessage(m.role, m.content) for m in body.messages]
     # Taslak denemesinde ekler (SB): gönderilmemiş ekler modele gider, konuşmaya bağlanmaz

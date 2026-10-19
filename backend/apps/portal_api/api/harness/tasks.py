@@ -104,7 +104,7 @@ async def approvals(principal: Principal = Depends(current_principal), svc: Task
 async def decide(run_id: UUID, action_id: UUID, body: TaskDecisionIn,
                  principal: Principal = Depends(current_principal), svc: TaskService = Depends(get_task_service)):
     """Karar sahibinin; koşu arka planda kaldığı yerden sürer (ret: işlem yapılmaz)."""
-    await svc.decide(principal, run_id, action_id, body.decision == "approve")
+    await svc.decide(principal, run_id, action_id, body.model_dump(exclude_none=True))
     return Response(status_code=202)
 
 

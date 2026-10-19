@@ -56,7 +56,9 @@ class PortalChatIn(BaseModel):
 
 class ChatActionIn(BaseModel):
     id: UUID
-    decision: Literal["approve", "reject"]
+    decision: Literal["approve", "reject", "edit", "respond"]
+    args: dict | None = None                                  # edit (OT O4)
+    message: str | None = Field(default=None, max_length=500)  # respond (OT O4)
 
 
 class ChatSourceOut(BaseModel):

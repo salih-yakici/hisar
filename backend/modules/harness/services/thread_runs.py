@@ -104,7 +104,7 @@ class ThreadRunService:
         if req.decision is not None:
             if not waiting:
                 raise AppError("thread_not_interrupted", 409, "Thread onay beklemiyor")
-            command = {"action": {"id": last.required_action["action"]["id"], "decision": req.decision}}
+            command = {"action": {"id": last.required_action["action"]["id"], **req.decision}}
             messages = last.input.get("messages") or []          # araç seçimi aynı kalsın (devam aynı turda)
         else:
             if waiting:

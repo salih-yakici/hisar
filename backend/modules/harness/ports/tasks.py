@@ -96,8 +96,9 @@ class TaskRunStarter(Protocol):
         """Arka plan koşusu (`/v1/runs`, background) görev anahtarıyla; koşu kimliği. Hata → AppError."""
         ...
 
-    async def act(self, key: str, run_id: UUID, action_id: UUID, approve: bool) -> None:
-        """Onay bekleyen işleme karar (`/v1/runs/{id}/actions/{action}`, arka planda); sahibin görev anahtarıyla."""
+    async def act(self, key: str, run_id: UUID, action_id: UUID, decision: dict) -> None:
+        """Onay bekleyen işleme karar (`/v1/runs/{id}/actions/{action}`, arka planda); sahibin görev anahtarıyla.
+        `decision`: {decision: approve | reject | edit | respond, args?, message?} (OT O4)."""
         ...
 
 

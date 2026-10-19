@@ -14,6 +14,8 @@ from dataclasses import dataclass, field, replace
 from hisar_core.errors import AppError
 from modules.harness.domain import recorded as recorded_mod
 from modules.harness.domain.caller import CallerKey
+from modules.harness.domain.decision import Decision
+from modules.harness.domain.decision import parse as parse_decision
 from modules.harness.domain.run import end_user_if_valid
 from modules.harness.domain.run_record import CHANNELS
 
@@ -112,19 +114,12 @@ def workspace(caller: CallerKey, body: dict) -> uuid.UUID | None:
         return None
 
 
-def action(body: dict) -> tuple[uuid.UUID, bool] | None:
-    """metadata.hisar_action = {id, decision: approve | reject}. Karar yalnızca işlemi öneren özneden kabul edilir
-    (onay deposu denetler); yazma bu kanalda onaylıysa okunur."""
+def action(body: dict) -> Decision | None:
+    """metadata.hisar_action = {id, decision: approve | reject | edit | respond, args?, message?}. Karar yalnızca
+    işlemi öneren özneden kabul edilir (onay deposu denetler); yazma bu kanalda onaylıysa okunur."""
     meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
     raw = meta.get("hisar_action")
-    if not isinstance(raw, dict):
-        return None
-    if raw.get("decision") not in ("approve", "reject"):
-        raise AppError("validation_error", 422, "Karar: approve ya da reject")
-    try:
-        return uuid.UUID(str(raw.get("id"))), raw["decision"] == "approve"
-    except ValueError:
-        raise AppError("validation_error", 422, "İşlem kimliği geçersiz") from None
+    return parse_decision(raw) if isinstance(raw, dict) else None
 
 
 def channel_of(caller: CallerKey, body: dict) -> str:

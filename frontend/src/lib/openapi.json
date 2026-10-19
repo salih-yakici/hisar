@@ -2040,10 +2040,24 @@
       },
       "ChatActionIn": {
         "properties": {
+          "args": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Args"
+          },
           "decision": {
             "enum": [
               "approve",
-              "reject"
+              "reject",
+              "edit",
+              "respond"
             ],
             "title": "Decision",
             "type": "string"
@@ -2052,6 +2066,18 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
           }
         },
         "required": [
@@ -8550,13 +8576,39 @@
       },
       "TaskDecisionIn": {
         "properties": {
+          "args": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Args"
+          },
           "decision": {
             "enum": [
               "approve",
-              "reject"
+              "reject",
+              "edit",
+              "respond"
             ],
             "title": "Decision",
             "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
           }
         },
         "required": [

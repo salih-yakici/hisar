@@ -63,10 +63,12 @@ export const stopAllTasks = () => api.post<{ count: number }>("/tasks/stop-all")
 export const applyTask = (id: string) => api.post<void>(`${one(id)}/apply`)
 export const configureTrigger = ({ id, mode }: { id: string; mode: TaskTrigger["mode"] }) =>
   api.post<TaskTrigger>(`${one(id)}/trigger`, { mode })
-export const decideTaskAction = ({ approval, approve }: { approval: TaskApproval; approve: boolean }) =>
-  api.post<void>(`/tasks/approvals/${encodeURIComponent(approval.run_id)}/${encodeURIComponent(approval.action_id)}`, {
-    decision: approve ? "approve" : "reject",
-  })
+export type TaskDecision = components["schemas"]["TaskDecisionIn"]
+export const decideTaskAction = ({ approval, decision }: { approval: TaskApproval; decision: TaskDecision }) =>
+  api.post<void>(
+    `/tasks/approvals/${encodeURIComponent(approval.run_id)}/${encodeURIComponent(approval.action_id)}`,
+    decision
+  )
 /** Kademe 3 isteği (dört göz): 202 + değişiklik isteği; başka bir yönetici onaylayınca görev kademe 3 olur. */
 export const requestAutonomy = ({ id, note }: { id: string; note?: string }) =>
   api.post<unknown>(`${one(id)}/autonomy`, { note: note || null })

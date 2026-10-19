@@ -27,6 +27,7 @@ from modules.harness.domain.assistant import ASSISTANT_PREFIX, AssistantDefiniti
 from modules.harness.domain.attachments import Attachment, read_attachments
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import ChatOutcome, Completion, Stream
+from modules.harness.domain.decision import Decision as ApprovalDecision
 from modules.harness.domain.policy import Decision, write_mode
 from modules.harness.domain.prompt import HarnessPrompt
 from modules.harness.domain.run_context import RunContext, action, run_context
@@ -269,7 +270,7 @@ class AgentRunner:
                              collections: tuple[uuid.UUID, ...], max_tokens: int | None,
                              started: float | None = None,
                              attachments: list[Attachment] | None = None, write: Decision = "deny",
-                             action: tuple[uuid.UUID, bool] | None = None,
+                             action: ApprovalDecision | None = None,
                              lease: GateLease | None = None, encoder: Encoder | None = None) -> AsyncIterator[bytes]:
         """Akış: metin parçaları, araç adımları, sonda **yetkili cevap** (atıf onarımı / kaynak koruması sonrası)
         ve kaynaklar. Tel biçimi `encoder`'da (domain/run_stream.py)."""

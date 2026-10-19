@@ -88,6 +88,17 @@ async def test_approval_stops_thread_and_resume_continues_once():
     assert [r["status"] for r in await runs.list(API, tid, 10, 0, None)] == ["success", "interrupted"]
 
 
+async def test_thread_resume_with_respond_note_does_not_run():
+    """OT O4: Agent Protocol `command.resume = {decision: respond, message}` — işlem yapılmaz, not modele döner."""
+    world = World(ScriptedModel(tool_call("jira__createJiraIssue", ARGS), answer("Notu aldım.")), APPROVE_DEF)
+    runs, _ = world.service()
+    tid = await world.thread()
+    await runs.wait(API, tid, ask("SCRUM'a kayıt aç"))
+    done = await runs.wait(API, tid, {"assistant_id": ASSISTANT, "command": {
+        "resume": {"decision": "respond", "message": "Önce özeti kısalt"}}})
+    assert world.client.calls == [] and done["messages"][-1]["content"] == "Notu aldım."
+
+
 async def test_busy_thread_rejects_or_enqueues_behind_the_running_one():
     gate = asyncio.Event()
     world = World(ScriptedModel(answer("Bir."), answer("İki.")))

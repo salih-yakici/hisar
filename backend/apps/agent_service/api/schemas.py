@@ -45,7 +45,9 @@ class RunCreate(BaseModel):
 
 
 class RunAction(BaseModel):
-    decision: Literal["approve", "reject"]
+    decision: Literal["approve", "reject", "edit", "respond"]
+    args: dict | None = None             # edit: çalışacak argümanlar (kurum kuralı yeniden değerlendirilir)
+    message: str | None = Field(default=None, max_length=500)   # respond: modele dönen not
     stream: bool = False
     background: bool = False
 

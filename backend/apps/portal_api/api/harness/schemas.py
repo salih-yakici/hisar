@@ -152,4 +152,6 @@ class TaskMemoryOut(BaseModel):
 
 
 class TaskDecisionIn(BaseModel):
-    decision: Literal["approve", "reject"]
+    decision: Literal["approve", "reject", "edit", "respond"]
+    args: dict | None = None
+    message: str | None = Field(default=None, max_length=500)

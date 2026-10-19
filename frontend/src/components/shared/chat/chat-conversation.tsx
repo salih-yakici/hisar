@@ -132,13 +132,20 @@ export function ChatConversation({
   }
 
   /** Onay kartındaki karar (ADR-040): kullanıcının cevabı olarak yeni tur; işlem agent-service'te çalışır. */
-  function decide(id: string, decision: ChatDecision["decision"]) {
+  function decide(
+    id: string,
+    decision: ChatDecision["decision"],
+    extra?: { args?: Record<string, unknown>; message?: string }
+  ) {
     if (pending) return
-    const action = { id, decision }
-    const history: Turn[] = [
-      ...turns,
-      { role: "user", content: decision === "approve" ? t("Onaylıyorum.") : t("Vazgeçtim, yapma.") },
-    ]
+    const action: ChatDecision = { id, decision, ...extra }
+    const said = {
+      approve: t("Onaylıyorum."),
+      reject: t("Vazgeçtim, yapma."),
+      edit: t("Düzenleyip onaylıyorum."),
+      respond: extra?.message ?? "",
+    }[decision]
+    const history: Turn[] = [...turns, { role: "user", content: said }]
     setTurns(history)
     setDeciding(action)
     void run(history, action)
@@ -248,10 +255,18 @@ export function ChatConversation({
                     action={turn.result.pending_action}
                     decided={
                       decisions.get(turn.result.pending_action.id) ??
-                      (deciding?.id === turn.result.pending_action.id ? `deciding-${deciding.decision}` : undefined)
+                      (deciding?.id === turn.result.pending_action.id
+                        ? deciding.decision === "approve" || deciding.decision === "edit"
+                          ? "deciding-approve"
+                          : "deciding-reject"
+                        : undefined)
                     }
                     disabled={pending}
-                    onDecide={approvals ? (decision) => decide(turn.result.pending_action!.id, decision) : undefined}
+                    onDecide={
+                      approvals
+                        ? (decision, extra) => decide(turn.result.pending_action!.id, decision, extra)
+                        : undefined
+                    }
                   />
                 )}
                 {feedback && turn.result.message_seq != null && (

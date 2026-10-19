@@ -7,7 +7,7 @@ import { ActionApproval } from "@/components/shared/chat/action-approval"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
-import type { TaskApproval } from "../api"
+import type { TaskApproval, TaskDecision } from "../api"
 import { useDecideTaskAction, useTaskApprovals } from "../hooks"
 
 export function TaskApprovals() {
@@ -36,16 +36,26 @@ function ApprovalItem({ approval: a }: { approval: TaskApproval }) {
   const { t } = useTranslation()
   const decide = useDecideTaskAction()
   const [decided, setDecided] = useState<"deciding-approve" | "deciding-reject">()
-  const onDecide = async (decision: "approve" | "reject") => {
-    setDecided(decision === "approve" ? "deciding-approve" : "deciding-reject")
+  const onDecide = async (
+    decision: TaskDecision["decision"],
+    extra?: { args?: Record<string, unknown>; message?: string }
+  ) => {
+    const approved = decision === "approve" || decision === "edit"
+    setDecided(approved ? "deciding-approve" : "deciding-reject")
     try {
-      await decide.mutateAsync({ approval: a, approve: decision === "approve" })
+      await decide.mutateAsync({ approval: a, decision: { decision, ...extra } })
     } catch (e) {
       setDecided(undefined)
       toast.error(errorMessage(e))
       return
     }
-    toast.success(decision === "approve" ? t("Onaylandı; görev sürüyor.") : t("Vazgeçildi; hiçbir şey yazılmadı."))
+    toast.success(
+      approved
+        ? t("Onaylandı; görev sürüyor.")
+        : decision === "respond"
+          ? t("Not asistana iletildi; işlem yapılmadı.")
+          : t("Vazgeçildi; hiçbir şey yazılmadı.")
+    )
   }
   return (
     <li className="flex flex-col gap-1.5">
@@ -62,7 +72,7 @@ function ApprovalItem({ approval: a }: { approval: TaskApproval }) {
         }}
         decided={decided}
         disabled={decide.isPending}
-        onDecide={(d) => void onDecide(d)}
+        onDecide={(d, extra) => void onDecide(d, extra)}
       />
     </li>
   )

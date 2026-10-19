@@ -25,6 +25,27 @@ describe("ActionApproval (ADR-040)", () => {
     expect(onDecide.mock.calls).toEqual([["approve"], ["reject"]])
   })
 
+  it("düzenle: alanlar değiştirilip onaylanır; not düş: işlem yapılmadan not gider (OT O4)", async () => {
+    const onDecide = vi.fn()
+    render(<ActionApproval action={{ ...action, arguments: { ...action.arguments, gun: 3 } }} onDecide={onDecide} />)
+    await userEvent.click(screen.getByRole("button", { name: "Düzenle" }))
+    const summary = screen.getByLabelText("summary")
+    await userEvent.clear(summary)
+    await userEvent.type(summary, "Düzeltilmiş")
+    const gun = screen.getByLabelText("gun")
+    await userEvent.clear(gun)
+    await userEvent.type(gun, "5")
+    await userEvent.click(screen.getByRole("button", { name: "Düzenleyip onayla" }))
+    expect(onDecide).toHaveBeenLastCalledWith("edit", {
+      args: { projectKey: "SCRUM", summary: "Düzeltilmiş", gun: 5 },
+    })
+    await userEvent.click(screen.getByRole("button", { name: "Geri" }))
+    await userEvent.click(screen.getByRole("button", { name: "Not düş" }))
+    await userEvent.type(screen.getByLabelText("Asistana not (işlem yapılmaz)"), "Önce tarih ekle")
+    await userEvent.click(screen.getByRole("button", { name: "Notu gönder" }))
+    expect(onDecide).toHaveBeenLastCalledWith("respond", { message: "Önce tarih ekle" })
+  })
+
   it("karar verilmiş ya da süresi dolmuş kart kilitlidir", () => {
     const { rerender } = render(<ActionApproval action={action} decided="approved" onDecide={vi.fn()} />)
     expect(screen.queryByRole("button", { name: "Onayla" })).not.toBeInTheDocument()

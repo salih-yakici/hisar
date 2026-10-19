@@ -3717,16 +3717,22 @@ export interface components {
         };
         /** ChatActionIn */
         ChatActionIn: {
+            /** Args */
+            args?: {
+                [key: string]: unknown;
+            } | null;
             /**
              * Decision
              * @enum {string}
              */
-            decision: "approve" | "reject";
+            decision: "approve" | "reject" | "edit" | "respond";
             /**
              * Id
              * Format: uuid
              */
             id: string;
+            /** Message */
+            message?: string | null;
         };
         /** ChatActionOut */
         ChatActionOut: {
@@ -6146,11 +6152,17 @@ export interface components {
         };
         /** TaskDecisionIn */
         TaskDecisionIn: {
+            /** Args */
+            args?: {
+                [key: string]: unknown;
+            } | null;
             /**
              * Decision
              * @enum {string}
              */
-            decision: "approve" | "reject";
+            decision: "approve" | "reject" | "edit" | "respond";
+            /** Message */
+            message?: string | null;
         };
         /** TaskEventOut */
         TaskEventOut: {

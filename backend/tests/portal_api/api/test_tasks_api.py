@@ -241,16 +241,18 @@ async def test_approval_inbox_is_owners_and_decision_uses_fresh_task_key(client,
     acted = []
 
     class Runs:
-        async def act(self, key, rid, aid, approve):
-            acted.append((key, rid, aid, approve))
+        async def act(self, key, rid, aid, decision):
+            acted.append((key, rid, aid, decision))
 
     client._transport.app.dependency_overrides[deps.get_task_runs] = lambda: Runs()  # type: ignore[attr-defined]
     inbox = (await client.get("/tasks/approvals")).json()
     assert [(x["task_name"], x["tool"], x["arguments"]) for x in inbox] == [("Sabah özeti", "kart_ac", {"baslik": "x"})]
-    r = await client.post(f"/tasks/approvals/{run_id}/{action_id}", json={"decision": "approve"}, headers=CSRF)
+    r = await client.post(f"/tasks/approvals/{run_id}/{action_id}",
+                          json={"decision": "edit", "args": {"baslik": "Düzeltilmiş"}}, headers=CSRF)
     assert r.status_code == 202
-    (key, rid, aid, approve), = acted
-    assert (rid, aid, approve) == (run_id, action_id, True) and key.startswith("sk-task-")
+    (key, rid, aid, decision), = acted
+    assert (rid, aid) == (run_id, action_id) and key.startswith("sk-task-")
+    assert decision == {"decision": "edit", "args": {"baslik": "Düzeltilmiş"}}       # OT O4: düzenle taşınır
     assert gateway.task_keys[key][3] == tid                                   # sahibin görev anahtarı
     r = await client.post(f"/tasks/approvals/{run_id}/{uuid.uuid4()}", json={"decision": "approve"}, headers=CSRF)
     assert r.status_code == 404

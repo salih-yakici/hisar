@@ -7,11 +7,13 @@ kullanıcı ölçümü (8d).
 """
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass, field
-from typing import Literal
 
 from hisar_core.errors import AppError
 from modules.harness.domain.assistant import AGENT_ID_PREFIXES
+from modules.harness.domain.decision import parse as parse_decision
+from modules.harness.domain.decision import wire
 from modules.harness.domain.run import CONTENT_MAX, MESSAGES_MAX, Run, end_user_of
 
 STRATEGIES = ("reject", "enqueue")
@@ -28,7 +30,7 @@ AP_STATUS = {"queued": "pending", "running": "running", "requires_action": "inte
 class ThreadRunRequest:
     assistant: str                                       # assistant:<kısa ad>[@vN]
     messages: list[dict]                                 # bu koşunun girdisi (devamda boş)
-    decision: Literal["approve", "reject"] | None = None
+    decision: dict | None = None                         # {decision, args?, message?} (karar türleri: decision.py)
     metadata: dict = field(default_factory=dict)
     context: dict = field(default_factory=dict)          # koşu bağlamı (ör. collection_ids), stateless koşudaki gibi
     strategy: str = "reject"
@@ -74,13 +76,16 @@ def run_out(run: Run) -> dict:
             "multitask_strategy": run.input.get("multitask_strategy") or "reject", "kwargs": {}}
 
 
-def _decision(command: object) -> Literal["approve", "reject"]:
+def _decision(command: object) -> dict:
+    """`command.resume`: düz karar (`approve` | `reject`) ya da `{decision, args?, message?}` (OT O4: `edit`,
+    `respond`). İşlem kimliği thread'in bekleyen işleminden gelir."""
     resume = command.get("resume") if isinstance(command, dict) else None
-    if isinstance(resume, dict):
-        resume = resume.get("decision")
-    if resume not in ("approve", "reject") or set(command) - {"resume"}:
-        raise AppError("validation_error", 422, "command: {resume: approve | reject}")
-    return resume
+    if isinstance(resume, str):
+        resume = {"decision": resume}
+    if not isinstance(resume, dict) or set(command) - {"resume"}:
+        raise AppError("validation_error", 422, "command: {resume: approve | reject | {decision, args?, message?}}")
+    parsed = parse_decision(resume, action_id=uuid.UUID(int=0))    # biçim denetimi; kimlik devamda bekleyenden
+    return {k: v for k, v in wire(parsed).items() if k != "id"}
 
 
 def _messages(raw: object) -> list[dict]:

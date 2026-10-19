@@ -32,6 +32,7 @@ from modules.harness.domain.context import (
     message_tokens,
     total_tokens,
 )
+from modules.harness.domain.decision import Decision as ApprovalDecision
 from modules.harness.domain.policy import Decision
 from modules.harness.domain.prompt import Connection, Environment, HarnessPrompt, compose
 from modules.harness.domain.run_context import RunContext
@@ -103,7 +104,7 @@ class AgentEngine:
     async def run(self, ctx: RunContext, assistant: AssistantDefinition, messages: list[dict],
                   collections: tuple[uuid.UUID, ...], max_tokens: int | None, sink=None,
                   attachments: list[Attachment] | None = None, write: Decision = "deny",
-                  action: tuple[uuid.UUID, bool] | None = None, depth: int = 0, chain: tuple[str, ...] = (),
+                  action: ApprovalDecision | None = None, depth: int = 0, chain: tuple[str, ...] = (),
                   deadline: float | None = None, scope: ApprovalScope | None = None,
                   result: AgentResult | None = None, resuming: bool = False) -> AgentResult:
         """Alt asistan çalıştırması (ADR-047, ADR-054; H20 adım 5): `depth` zincirdeki yeri, `chain` üstteki
@@ -223,7 +224,7 @@ class AgentEngine:
         resume: Command | None = None
         if action is not None:
             thread = await self._resume_thread(ctx, assistant, action, saver)
-            resume = Command(resume="approve" if action[1] else "reject")
+            resume = Command(resume=action.resume())
             approvals.thread = thread                  # kök: öneriler devam edilen thread'e bağlı
         # Kurtarma (DBOS): thread'in son checkpoint'i bu koşununsa grafik oradan sürer; değilse (koşu grafiğe hiç
         # dokunmadan düştü ya da thread'deki önceki koşunun durumu) koşu baştan başlar
@@ -352,14 +353,14 @@ class AgentEngine:
         return result
 
     async def _resume_thread(self, ctx: RunContext, assistant: AssistantDefinition,
-                             action: tuple[uuid.UUID, bool], saver: Any) -> str:
+                             action: ApprovalDecision, saver: Any) -> str:
         """Kullanıcının kararı (ADR-044): işlem kilitlenip karar yazılır; aynı çalıştırmanın thread'i döner.
         Durum yoksa (süre doldu, süpürüldü, eski kayıt) işlem başarısız sayılır ve süresi doldu denir."""
-        action_id, approve = action
+        action_id = action.id
         caller = ctx.caller
         assert self._pending is not None and caller.user is not None
-        pending = await self._pending.decide(caller.tenant_id, action_id, caller.user, assistant.slug, approve,
-                                             again=ctx.recovering)
+        pending = await self._pending.decide(caller.tenant_id, action_id, caller.user, assistant.slug,
+                                             action.approved, again=ctx.recovering, edited=action.kind == "edit")
         state = await saver.aget_tuple({"configurable": {"thread_id": pending.thread_id}}) \
             if saver is not None and pending.thread_id else None
         if state is None:

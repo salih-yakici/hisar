@@ -76,7 +76,8 @@ def _context(metadata: dict) -> tuple[RunContext, dict | None]:
     """Portalın kurduğu bağlam; onay kartındaki karar LangGraph'ın devam komutu olur."""
     context = dict(metadata)
     action = context.pop("hisar_action", None)
-    command = {"resume": {"action_id": action.get("id"), "decision": action.get("decision")}} \
+    command = {"resume": {"action_id": action.get("id"), "decision": action.get("decision"),
+                          **{k: action[k] for k in ("args", "message") if k in action}}} \
         if isinstance(action, dict) else None
     return context, command      # type: ignore[return-value]
 

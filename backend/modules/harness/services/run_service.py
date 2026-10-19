@@ -28,6 +28,8 @@ from hisar_core.limits import Limit
 from hisar_core.secretbox import SecretBox, SecretBoxError
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import ChatOutcome, Completion, Stream
+from modules.harness.domain.decision import parse as parse_decision
+from modules.harness.domain.decision import wire
 from modules.harness.domain.run import ACTIVE, Run, key_ref, outcome_of, parse_request, public
 from modules.harness.ports import FileStore, RunIdempotency, RunStore, TenantLimits
 
@@ -115,13 +117,12 @@ class RunService:
         """Onay / ret: aynı anahtar, bekleyen işlem bu çalıştırmanın."""
         _api_only(caller)
         b = body if isinstance(body, dict) else {}
-        if b.get("decision") not in ("approve", "reject"):
-            raise AppError("validation_error", 422, "decision: approve ya da reject")
+        decision = parse_decision(b, action_id=action_id)          # approve | reject | edit | respond (OT O4)
         run = await self._get(caller, run_id)
         waiting = (run.required_action or {}).get("action") or {}
         if run.status != "requires_action" or str(waiting.get("id")) != str(action_id):
             raise AppError("run_not_waiting", 409, "Çalıştırma bu işlem için onay beklemiyor")
-        command = {"action": {"id": str(action_id), "decision": b["decision"]}}
+        command = {"action": wire(decision)}
         if b.get("background") is True:
             queued = await self._store.requeue(run.tenant_id, run.id, action_id, key_ref(caller.key),
                                                self._sealer().seal(caller.key, str(run.id)), command)
