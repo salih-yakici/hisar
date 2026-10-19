@@ -790,6 +790,22 @@ POST   /tasks/approvals/{run_id}/{action_id} {decision: approve | reject} → 20
                                          (portal sahibine yeni görev anahtarı basar; koşu `/v1/runs/{id}/actions` ile arka planda sürer)
 ```
 
+**OT O4 (ADR-076):** kademe 4 — onaylı yazma listesinin tamamı onaysız.
+
+```
+POST   /tasks/{id}/autonomy {note?, level: 3|4}   kademe 4 yalnızca kademe 3'ten; onaylayan başka bir owner
+GET    /tasks/{id}/autonomy → {target_level: 3|4, checks: [... , history, org], passed, pending_request_id}
+GET    /tasks/settings → {full_autonomy, platform_allows, lowered}   PUT {full_autonomy} (yalnızca owner; kapatınca 4 → 3)
+POST   /tasks/full-autonomy/stop → {count}         (owner / admin; kademe 4 görevler 3'e iner)
+GET    /tasks/weekly → {auto_writes, failed, lowered}   (son 7 gün; yönetici kurum, üye kendi)
+GET    /tasks/{id}/memory → [{key, note, updated_at}]    DELETE /tasks/{id}/memory/{key} → 204
+TaskApproval kararı: POST /tasks/approvals/{run}/{action} {decision: approve|reject|edit|respond, args?, message?}
+Sohbet / gömme onay kartı: action {id, decision: approve|reject|edit|respond, args?, message?}
+```
+
+Karar türleri (bütün kanallar, `domain/decision.py`): `edit` argümanları değiştirip onaylar (nesne, ≤ 16 KB; kurum kuralı
+yeniden değerlendirilir), `respond` işlem yapmadan modele not düşer (1–500 karakter); biçim dışı `validation_error`.
+
 **OT O3 (ADR-075):** kademe 3 — kurala uyan yazma onaysız.
 
 ```
@@ -1367,7 +1383,7 @@ GET    /threads/{id}/runs/{run_id}/stream  → text/event-stream, yeniden bağla
                                        saklanmaz, tekrar gönderilmez; cevap son durumda
 DELETE /threads/{id}/runs/{run_id}     → 204 (süren koşu `run_active`)
   RunCreate = {assistant_id: "assistant:<kısa ad>[@vN]", input?: {messages: [{role|type, content}]},
-               command?: {resume: approve | reject | {decision}}, metadata?: {user_id?, ...},
+               command?: {resume: approve | reject | {decision, args?, message?}}, metadata?: {user_id?, ...},
                context?: {collection_ids?}, multitask_strategy?: reject | enqueue, webhook?, stream_mode?}
   Run       = {run_id, thread_id, assistant_id, created_at, updated_at,
                status: pending | running | interrupted | success | error, metadata, multitask_strategy, kwargs: {}}
@@ -1402,7 +1418,7 @@ POST /v1/runs   {model: "assistant:<kısa ad>[@vN]", input: "metin" | [{role: us
                   run.requires_action | run.completed | run.failed  (her biri Run ya da parçası)
      background → 202 Run {status: queued}; sonra GET ile yoklanır
 GET  /v1/runs/{id}                              → Run
-POST /v1/runs/{id}/actions/{action_id}  {decision: approve|reject, stream?, background?}
+POST /v1/runs/{id}/actions/{action_id}  {decision: approve|reject|edit|respond, args?, message?, stream?, background?}
      → çalıştırma aynı thread'den sürer (ADR-044); yanıt biçimi POST /v1/runs ile aynı
 POST /v1/runs/{id}/cancel                       → Run {status: cancelled}
 GET  /v1/runs/{id}/files/{file_id}              → üretilen dosya (Content-Disposition: attachment)

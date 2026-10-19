@@ -1,6 +1,6 @@
 # OT — Otonom ajanlar: çekirdek özellik (tetikleyici, kademe, bütçe, durdurma, ölçüm kapısı)
 
-**Durum: O1 tamamlandı (2026-10-19; TL onayı "başla onaylıyorum", K1 zaman + elle, K2 owner/admin). O2 tamamlandı (2026-10-19; "uygundur devam et"). O3 tamamlandı (2026-10-19; "uygundur çerçeveye göre ilerle").** Kaynak: TL (2026-10-18), "tam otonomi Jira özelinde olmamalı,
+**Durum: O1 tamamlandı (2026-10-19; TL onayı "başla onaylıyorum", K1 zaman + elle, K2 owner/admin). O2 tamamlandı (2026-10-19; "uygundur devam et"). O3 tamamlandı (2026-10-19; "uygundur çerçeveye göre ilerle"). O4 tamamlandı (2026-10-20; "plan uygundur").** Kaynak: TL (2026-10-18), "tam otonomi Jira özelinde olmamalı,
 çekirdek özellik olmalı". Sıra: AY → DG → KK → **OT**. Boyut: XL (dört aşama). ANAYASA §16 "Otonom iş akışları"
 satırı (genişleme noktası: iş akışı grafiği, tetikleyiciler, otonomi kademesi) — tarih öne çekilir (TL kararı).
 
@@ -445,6 +445,13 @@ ADR-064 eki (store), docs/02, 03, 07, 10, 11; ANAYASA §2 tablo sahipliği (stor
   ayrı küçük iş.
 - **K5 — Bütçe:** Öneri: LiteLLM anahtarının `tpm_limit` / `max_budget` alanları (kendi sayaç yok). Yerel modelde
   maliyet 0 olduğundan asıl sınır `tpm_limit`.
+
+**O4 kanıt (2026-10-20):** göç 0068 (`level` 0–4, `task_level_changes`, `task_settings`, LangGraph store); kademe 4
+kapısı (kademe 3 geçmişi pilot eşikleriyle, kurum + platform izni), owner onayı, kurumdan durdurma, tetikte bir kademe
+iniş; LiteLLM anahtar bütçesi; `TodoListMiddleware` ile plan, store ile görev belleği; bütün kanallarda düzenle / not
+düş; haftalık özet ve gözlem. Arka uç 2079 test, ön yüz 190, promtool `TaskFullAutonomyFailures` /
+`TaskFullAutonomyEnabled`; e2e `tasks-autonomy.spec.ts` kademe 3 → kademe 4 iki boyutta. Bulunan: iki boyut aynı
+kurumda koştuğu için tam otonomi anahtarı testte "kapalıysa aç" oldu (ürün hatası değil).
 
 ## 5. Kapsam dışı
 

@@ -132,6 +132,15 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `task_autonomy_min_repeats` | tenant | 3 | kapı: değerlendirme tekrarı en az (3–10) | **OT O3 — uygulanıyor** |
 | `task_autonomy_eval_max_age_days` | tenant | 30 | kapı: değerlendirmenin yaşı en çok, gün (1–30) | **OT O3 — uygulanıyor** |
 | `task_autonomy_cases_per_tool` | tenant | 3 | kapı: onaysız araç başına beklenen araçlı soru en az (3–20) | **OT O3 — uygulanıyor** |
+| `task_full_min_days` | tenant | 30 | kademe 4 kapısı: kademe 3'te en az gün (pilot: kurum bazında 0–90) | **OT O4 — uygulanıyor** |
+| `task_full_min_auto_writes` | tenant | 20 | kademe 4: bu sürede en az onaysız yazma (0–200) | **OT O4 — uygulanıyor** |
+| `task_full_max_failure_pct` | tenant | 2 | kademe 4: bu sürede başarısız onaysız yazma en çok % (0–20) | **OT O4 — uygulanıyor** |
+| `task_full_max_lowerings` | tenant | 0 | kademe 4: bu sürede kademe inişi en çok (0–10) | **OT O4 — uygulanıyor** |
+| `task_full_min_score` | tenant | 98 | kademe 4: yayındaki sürümün değerlendirmesinde geçme % (50–100) | **OT O4 — uygulanıyor** |
+| `task_full_autonomy_allowed` | tenant | 1 | bayrak: 0 → kurumda kademe 4 kapalı (operatörün durdurması) | **OT O4 — uygulanıyor** |
+| `task_tpm` | tenant | 20000 | görev anahtarının LiteLLM `tpm_limit`'i; 0 = sınırsız | **OT O4 — uygulanıyor** |
+| `task_run_max_spend_cents` | tenant | 0 | görev anahtarının LiteLLM `max_budget`'ı (kuruş); 0 = yok | **OT O4 — uygulanıyor** |
+| `task_memory_items` | tenant | 100 | görev belleğinde en çok kayıt (0–1000) | **OT O4 — uygulanıyor** |
 | `eval_runs_per_day` | tenant | 10 | portal-api `POST /assistants/{id}/eval/runs`, son 24 saat (`eval_run_limit_reached`); token kiracının bütçesinden | **ADR-024 — uygulanıyor** |
 | `login_per_minute_per_ip` | global | 10 | portal-api ve ops-api `/auth/login` ile `/auth/callback` (ayrı kovalar); IPv6 /64 başına | 1.1 |
 | `signup_per_hour_per_ip` | global | 5 | portal-api `POST /signup` (ADR-014) | 1.1 |

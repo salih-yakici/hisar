@@ -1042,6 +1042,19 @@ CREATE TABLE task_auto_writes (                     -- harness; RLS + FORCE, his
 Görevin thread'i (K5): thread kimliği görev kimliğidir; checkpoint tablolarında `hisar_thread` işaretli, görev
 silinince ya da asistanı değişince silinir.
 
+**OT O4 (göç 0068, ADR-076):** `agent_tasks.level` 0–4 (4: onaylı yazma listesinin tamamı onaysız). Kademe geçmişi,
+kurum ayarı ve görev belleği:
+
+```sql
+CREATE TABLE task_level_changes (tenant_id, id, task_id (FK, CASCADE), from_level, to_level, reason, created_at);
+CREATE TABLE task_settings (tenant_id PK, full_autonomy bool DEFAULT false, changed_by, changed_at);   -- yalnızca owner
+CREATE TABLE store (prefix, key, value jsonb, created_at, updated_at, expires_at, ttl_minutes,          -- LangGraph
+                    tenant_id DEFAULT app.tenant_id, PRIMARY KEY (prefix, key));                       -- store 3.1.2
+CREATE TABLE store_migrations (v);                                    -- paketin sürümü; uygulama yalnızca okur
+```
+
+Hepsi RLS + FORCE, hisar_ro kapalı. Görev belleğinin ad alanı `task.<görev kimliği>`; görev silinince gider.
+
 ## Asistan arşivi (göç 0065, ADR-074)
 
 ```sql

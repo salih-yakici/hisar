@@ -444,6 +444,10 @@ Gruplar koleksiyon erişimini belirler; ilişki ekranda açıklanmalı.
   araç, argümanlar, kalan süre (90 dk'dan uzunsa saat), Onayla / Vazgeç. 15 sn'de bir yenilenir.
 - **Olayla tetikle** (ayrıntıda, sahibi ya da yönetici): "İmzalı tetiği aç" / "İmza sırrını yenile", yönetici için "Gizli
   adres oluştur", "Tetiği kapat". Adres ve sır yalnızca bir kez, kopyala düğmesiyle; imza biçimi altında.
+- **OT O4:** Görevler sayfasında kurum satırı — son 7 günde kendisi yaptığı işlem, **Tam otonomiye izin ver**
+  (yalnızca owner), **Tam otonomiyi durdur (n görev)** (yönetici). Görev ayrıntısında hedef kademe (3 ya da 4) şartları,
+  kademe 4'te "Kademe 4'te kalma şartları"; **Görev belleği** listesi (sil). Onay kartında **Düzenle** (alanlar
+  türüne göre) ve **Not düş**. Asistan sihirbazı › Yetenekler'de **Otonom görevde** (uzun işte plan, görev belleği).
 - **Kendisi yapsın** (OT O3, ayrıntıda, sahibi ya da yönetici; kademe ≥ 2): kapının dört şartı (Kural, Ölçüm, Araç
   başına soru, Kullanıcı kimliği) ✓ / ✗ ve ayrıntısıyla; hepsi tutarsa sahibine not alanı + **Onaya gönder** (indiyse
   **Yeniden iste** ve iniş nedeni). Açıkken "Açık" rozeti ve açıklama. Geçmişte **Kendisi yaptı** rozeti ve araç adları.

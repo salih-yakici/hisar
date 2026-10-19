@@ -308,6 +308,13 @@ Görev anahtarı (`purpose=task`, `task_id`, sahibin `user`, grupları ve rolü)
 eder (`acts_as_user`: koleksiyon grupları, AY erişimi), kanal `task`. Yazma kararı bu kanalda yok (`deny`): kademe 0,
 yazma araçları modele verilmez; kod çalıştırma kapalı. Koşu `/v1/runs` arka plan yolundan (`runs.task_id`).
 
+**Kademe 4 (OT O4, ADR-076):** `task` + 4 → `approve`; `task_auto` kademe 4'te kural istemez (kullanıcı kimliği ve
+bütçe / tekrar koruması yine şart; `deny` / `approve` kuralı önce). Görev anahtarında LiteLLM `tpm_limit` / `max_budget`.
+Kademe 3–4 görevin kök çalıştırmasında asistan ayarıyla `TodoListMiddleware` (plan) ve görev belleği araçları
+(`hatirla`, `hatirlananlar`; `AsyncPostgresStore`, `task_memory.py`). Onay kararı `{type: approve|reject|edit|respond}`
+olarak `interrupt`'tan döner (`write_gate.py`): `edit` düzenlenen argümanla çalışır (kural yeniden), `respond` notu
+araç sonucu yapar.
+
 **Kademe 3 (OT O3, ADR-075):** `task` + 3 → `approve`; kurum kuralı `auto` eşleşen çağrıda (`deny` / `approve` önce),
 bağlantı kullanıcı kimlikliyse (`McpBinding.per_user`) ve bütçe / tekrar koruması tutuyorsa (`TaskAutonomy.blocked`)
 yazma onaysız çalışır (`write_gate.py`), `task_auto_writes`'a ve denetime yazılır, adım `auto`. Başarısız onaysız

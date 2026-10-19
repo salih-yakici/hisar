@@ -2046,7 +2046,7 @@ approve, reject, withdraw), dört gözlü işlemlerde 202; yeni hata kodları `f
 bağımsız). İsteyen görevin sahibidir (üye de olabilir); onaylayan ondan farklı bir owner/admin; kurumda başka yönetici
 yoksa istek açılmaz. İstek kapı anındaki hâli dondurur (yayındaki sürümün parmak izi, kuralların kimliği ve sırası,
 görev talimatı); onayda hâl değiştiyse ya da kapı artık tutmuyorsa `change_request_stale` (göç 0067'de tür kısıtına
-eklendi).
+eklendi). Kademe 4 isteği (`payload.level = 4`, O4): yalnızca kademe 3'teki görevden, onaylayan başka bir **owner**.
 
 ## ADR-053 — Sandbox: kurumun izin listesiyle ağ, kalıcı çalışma alanı
 
@@ -2486,6 +2486,11 @@ onay bu checkpointer'a dayanacak.
 
 **Geri dönüş koşulu.** Kiracı başına havuz bağlantı sayısında sorun çıkarırsa (çok sayıda eşzamanlı kiracı) havuz
 üst sınırı ve boşta kapanma süresi; gerekirse bağlantı başına `SET` ile tek havuz (paketin açık API'si izin verirse).
+
+**Ek — store (OT O4, ADR-076).** Aynı paketin `AsyncPostgresStore`'u aynı kiracı havuzuyla (`TenantCheckpointers.store`):
+şema göç 0068'de paketin store `MIGRATIONS` listesiyle birebir (0–3, vektör yok; `setup()` çağrılmaz,
+`tests/db/test_task_store.py` denetler), `tenant_id` varsayılanı + RLS. Ad alanı görevin kimliği (UUID) olduğu için
+kiracılar arası anahtar çakışması yok.
 
 ---
 
@@ -3141,8 +3146,52 @@ K4 sahibi ister / başka yönetici onaylar, K5 görevin kendi thread'i).
 otomatik yazmalar sayılır); görev başına ayrı araç listesi (argüman koşulu yeniden yazılırdı, K1); `api_auto_tools`'u
 şimdi kurallara taşımak (API davranışı değişirdi, K2); kurum kimlikli bağlantıda onaysız yazma (ADR-072 K1).
 
+**Ek (O4, ADR-076).** Kademe 4 aynı kapının üstüne kurulur; tetikte kapı tutmazsa iniş bir kademedir (4 → 3 → 2);
+kademe değişimleri `task_level_changes`'te.
+
 **Sonuç.** Göç 0067; uçlar `GET/POST /tasks/{id}/autonomy`; hata kodları `task_autonomy_gate`,
 `task_autonomy_request`; e2e `tasks-autonomy.spec.ts` (kullanıcı kimlikli bağlantı, kural, 3 tekrarlı ölçüm, dört göz,
 imzalı olay → kendisi yaptı). O3 dışında kalan çerçeve boşlukları: onayda `edit` / `respond` kararı, Agent Protocol'de
 zamanlanmış koşu ucu, uzun işte plan aracı (O4).
+
+## ADR-076 — Otonom görevler, kademe 4: tam otonomi (OT O4, 2026-10-19)
+
+**Bağlam.** O3'te görev yalnızca kurum kuralına uyan yazmaları onaysız yapıyordu. Sınırları belli, kademe 3'te sorunsuz
+çalışmış görevler için her işleme kural yazmak yük; ama onaylı yazma listesinin tamamını açmak §7.8'in en geniş
+istisnasıdır. TL kararı (2026-10-19, "plan uygundur"; K1–K5 öneriler; ek: pilot olduğu için kademe 3 geçmişi ve ölçüm
+eşikleri kurum bazında iki yönde ayarlanabilir).
+
+**Karar.**
+- **Kademe 4:** asistanın onaylı yazma listesindeki bütün araçlar onaysız; kurum kurallarının `deny` / `approve`
+  sonuçları geçerli; yalnızca kullanıcı kimlikli bağlantı (ADR-072 K1). Bütçe, tekrar koruması ve hatada iniş O3 ile
+  ortak (iniş bir kademe: 4 → 3).
+- **Kapı:** O3'ün dört şartı (araçlar onaylı yazma listesinden, her biri için soru, ölçüm eşiği `task_full_min_score`)
+  + **kademe 3 geçmişi** (`task_level_changes`: kademe 3'te en az `task_full_min_days` gün, en az
+  `task_full_min_auto_writes` onaysız yazma, hata en çok `task_full_max_failure_pct`, iniş en çok
+  `task_full_max_lowerings`) + **kurum izni** (`task_settings.full_autonomy`, yalnızca owner; platform bayrağı
+  `task_full_autonomy_allowed`). Eşikler pilot için kurum bazında iki yönde (`BOUNDS` geniş aralık; operatör konsolu).
+- **Dört göz** (ADR-052 eki): `task_autonomy` isteği `level: 4` ile; yalnızca kademe 3'teki görevden; onaylayan başka bir
+  **owner**.
+- **Durdurma:** kurumdan tek tık (`POST /tasks/full-autonomy/stop`) ve kurum ayarı kapanınca kademe 4 görevler 3'e
+  iner; tetikte kapı tutmazsa bir alt kademenin kapısına bakılır, kalınan kademe yazılır ve koşu yine yapılır.
+- **Bütçe (K5):** LiteLLM anahtarının kendi alanları — görev anahtarına `tpm_limit` (`task_tpm`) ve `max_budget`
+  (`task_run_max_spend_cents`); aşımda koşu `budget_exceeded` / `quota_exceeded`, sahibine her zaman bildirim.
+- **Plan ve bellek (K3):** asistan ayarı `planning` → LangChain `TodoListMiddleware` (`write_todos`); `task_memory` →
+  LangGraph `AsyncPostgresStore` üzerinde `hatirla` / `hatirlananlar` (ad alanı `task.<görev>`, `task_memory_items`);
+  yalnızca kademe 3–4 görevin kök çalıştırmasında. Bellek portalda listelenir ve silinir; görev silinince gider.
+- **Onayda düzenle / not düş (K4):** karar türleri `approve | reject | edit | respond` (HITL biçimi; ara katman ADR-059
+  K2 gerekçesiyle kullanılmaz) bütün kanallarda — portal sohbeti, gömme, `/v1/runs`, Agent Protocol `command.resume`,
+  görev onay kutusu. Düzenlenen argümanla araç bir kez çalışır ve kurum kuralı yeniden değerlendirilir; not düşülünce
+  işlem yapılmaz, not modele araç sonucu olarak döner. Denetimde "edited" işareti; argüman yazılmaz.
+- **Şeffaflık:** haftalık özet (pazartesi; yalnızca sayılar), `GET /tasks/weekly`; metrikler
+  `hisar_task_auto_writes_total{outcome, level}`, `hisar_task_budget_exceeded_total`,
+  `hisar_task_full_autonomy_enabled_total`; alarmlar `TaskFullAutonomyFailures`, `TaskFullAutonomyEnabled`.
+
+**Reddedilenler.** Kendi bütçe sayacı (LiteLLM anahtar alanları var); kendi plan aracı (`TodoListMiddleware` var);
+bellek için yalnızca thread geçmişi (bağlam büyür; store küçük ve açık); kurum kimlikli bağlantıda tam otonomi.
+
+**Sonuç.** Göç 0068 (`level` 0–4, `task_level_changes`, `task_settings`, `store`); uçlar `GET/PUT /tasks/settings`,
+`POST /tasks/full-autonomy/stop`, `GET /tasks/weekly`, `GET /tasks/{id}/memory`, `DELETE /tasks/{id}/memory/{key}`,
+`POST /tasks/{id}/autonomy {level: 3|4}`; e2e `tasks-autonomy.spec.ts` kademe 4 devamı (pilot eşikleri kurum bazında
+gevşetilir, owner onayı, kurala uymayan olay da onaysız) iki boyutta.
 
