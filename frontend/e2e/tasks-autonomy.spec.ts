@@ -3,6 +3,7 @@
  * Onay istekleri'nden onaylar → imzalı olay → yazma onaysız yapılır, geçmişte "Kendisi yaptı".
  *
  * Gerekenler: mcp-oauth.spec ile aynı (MCP_DEV_HOSTS=mcp-demo,host.docker.internal, deneme MCP ucu bu testte), Mailpit. */
+import { execFileSync } from "node:child_process"
 import { createHmac } from "node:crypto"
 import { expect, test } from "@playwright/test"
 
@@ -31,7 +32,7 @@ test("kademe 3: şartlar → onaya gönder → ikinci yönetici onaylar → olay
     // İkinci yönetici (dört göz)
     const second = `e2e-ot3-${tag}@portal.test`
     expect(
-      (await page.request.post("/api/users", { data: { email: second, role: "admin" }, headers: CSRF })).status()
+      (await page.request.post("/api/users", { data: { email: second, role: "owner" }, headers: CSRF })).status()
     ).toBe(201)
     const invite = await waitForMailLink(
       second,
@@ -191,11 +192,11 @@ test("kademe 3: şartlar → onaya gönder → ikinci yönetici onaylar → olay
       .getByRole("list", { name: "Bekleyen istekler" })
       .getByRole("listitem")
       .filter({ hasText: `Not görevi ${tag}` })
-    await expect(item).toContainText("Görev kendisi yapsın (kademe 3)")
+    await expect(item).toContainText("Görev kendisi yapsın (kademe 3–4)")
     await item.getByRole("button", { name: `Not görevi ${tag} isteğini onayla` }).click()
     await expect(otherPage.getByText(/onaylandı/i).first()).toBeVisible()
     await page.reload()
-    await expect(section.getByText("Açık")).toBeVisible()
+    await expect(section.getByText("Kurallara uyanlar")).toBeVisible()
 
     // İmzalı olay → kendisi yaptı
     await page.getByRole("button", { name: "İmzalı tetiği aç" }).click()
@@ -232,6 +233,78 @@ test("kademe 3: şartlar → onaya gönder → ikinci yönetici onaylar → olay
     await expect(history.getByText("Kendisi yaptı").first()).toBeVisible()
     await expectNoHorizontalScroll(page)
     await snap(page, info, "o3-kendisi-yapti")
+
+    // OT O4 — kademe 4: kurum sahibi tam otonomiyi açar, pilot eşikleri kurum bazında gevşetilir (operatör aracı),
+    // ikinci kurum sahibi onaylar; kurala uymayan olay da onaysız yapılır
+    const me = (await (await page.request.get("/api/auth/me")).json()) as { tenant: { id: string } }
+    for (const [key, value] of [
+      ["task_full_min_days", "0"],
+      ["task_full_min_auto_writes", "1"],
+      ["task_full_min_score", "90"],
+    ])
+      execFileSync(
+        "uv",
+        [
+          "--directory",
+          "../backend",
+          "run",
+          "python",
+          "-m",
+          "scripts.limits",
+          "set",
+          me.tenant.id,
+          key,
+          value,
+          "--reason",
+          "e2e pilot",
+        ],
+        { stdio: "pipe", timeout: 90_000 }
+      )
+    await page.goto("/gorevler")
+    const allow = page.getByRole("switch", { name: "Tam otonomiye izin ver" })
+    await expect(allow).toBeVisible()
+    if ((await allow.getAttribute("aria-checked")) !== "true") {
+      // iki boyut aynı kurumda koşar: öbürü açmış olabilir
+      await allow.click()
+      await expect(page.getByText("Tam otonomiye izin verildi.")).toBeVisible()
+    }
+    await expect(allow).toHaveAttribute("aria-checked", "true")
+    await expectNoHorizontalScroll(page)
+    await snap(page, info, "o4-gorevler-tam-otonomi")
+    await page.goto(`/gorevler/${task.id}`)
+    await expect(
+      section.getByRole("heading", { name: "Bütün yazmaları kendisi yapması için (kademe 4)" })
+    ).toBeVisible()
+    await expect(section).not.toContainText("(tutmuyor)")
+    await section.getByRole("button", { name: "Onaya gönder" }).click()
+    await expect(page.getByText("Başka bir kurum sahibi onaylayınca", { exact: false })).toBeVisible()
+    await otherPage.goto("/onaylar")
+    await item.getByRole("button", { name: `Not görevi ${tag} isteğini onayla` }).click()
+    await expect(otherPage.getByText(/onaylandı/i).first()).toBeVisible()
+    await page.reload()
+    await expect(section.getByText("Bütün yazmalar")).toBeVisible()
+    const before = ((await (await page.request.get(`/api/tasks/${task.id}/runs`)).json()) as Run[]).length
+    let full: Run | undefined
+    for (let attempt = 0; attempt < 3 && !full?.auto.length; attempt++) {
+      await fire(`Pilot notu ${attempt}`) // "E2E" ile başlamıyor: kademe 3 kuralı tutmaz, kademe 4'te yine onaysız
+      await expect
+        .poll(
+          async () => {
+            const runs = (await (await page.request.get(`/api/tasks/${task.id}/runs`)).json()) as Run[]
+            full =
+              runs.length > before + attempt && !["queued", "running"].includes(runs[0].status) ? runs[0] : undefined
+            return full?.status ?? "wait"
+          },
+          { timeout: 200_000, intervals: [3000] }
+        )
+        .not.toBe("wait")
+    }
+    expect(full?.auto.length).toBeGreaterThan(0)
+    await page.reload()
+    await expect(section.getByText("Bütün yazmalar")).toBeVisible()
+    await expect(history.getByText("Kendisi yaptı").nth(1)).toBeVisible() // kademe 3 ve kademe 4 koşuları
+    await expectNoHorizontalScroll(page)
+    await snap(page, info, "o4-kademe4-kendisi-yapti")
   } finally {
     for (const step of cleanup) await step()
     await other.close()

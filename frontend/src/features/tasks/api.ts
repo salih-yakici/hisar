@@ -70,8 +70,29 @@ export const decideTaskAction = ({ approval, decision }: { approval: TaskApprova
     decision
   )
 /** Kademe 3 isteği (dört göz): 202 + değişiklik isteği; başka bir yönetici onaylayınca görev kademe 3 olur. */
-export const requestAutonomy = ({ id, note }: { id: string; note?: string }) =>
-  api.post<unknown>(`${one(id)}/autonomy`, { note: note || null })
+export const requestAutonomy = ({ id, note, level = 3 }: { id: string; note?: string; level?: 3 | 4 }) =>
+  api.post<unknown>(`${one(id)}/autonomy`, { note: note || null, level })
+export type TaskSettings = components["schemas"]["TaskSettingsOut"]
+export type TaskWeekly = components["schemas"]["TaskWeeklyOut"]
+export type TaskMemory = components["schemas"]["TaskMemoryOut"]
+export const taskSettingsQueryOptions = queryOptions({
+  queryKey: ["tasks", "settings"] as const,
+  queryFn: ({ signal }) => api.get<TaskSettings>("/tasks/settings", { signal }),
+})
+export const taskWeeklyQueryOptions = queryOptions({
+  queryKey: ["tasks", "weekly"] as const,
+  queryFn: ({ signal }) => api.get<TaskWeekly>("/tasks/weekly", { signal }),
+})
+export const taskMemoryQueryOptions = (id: string) =>
+  queryOptions({
+    queryKey: ["tasks", id, "memory"] as const,
+    queryFn: ({ signal }) => api.get<TaskMemory[]>(`${one(id)}/memory`, { signal }),
+  })
+export const saveTaskSettings = (fullAutonomy: boolean) =>
+  api.put<TaskSettings>("/tasks/settings", { full_autonomy: fullAutonomy })
+export const stopFullAutonomy = () => api.post<{ count: number }>("/tasks/full-autonomy/stop")
+export const forgetMemory = ({ id, key }: { id: string; key: string }) =>
+  api.delete<void>(`${one(id)}/memory/${encodeURIComponent(key)}`)
 /** Bekleyen kademe 3 isteğini geri çek (yalnızca isteyen; üye de olabilir). */
 export const withdrawAutonomy = (requestId: string) =>
   api.post<unknown>(`/change-requests/${encodeURIComponent(requestId)}/withdraw`)

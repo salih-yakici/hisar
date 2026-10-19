@@ -9,7 +9,13 @@ import {
   pauseTask,
   resumeTask,
   runTask,
+  forgetMemory,
   requestAutonomy,
+  saveTaskSettings,
+  stopFullAutonomy,
+  taskMemoryQueryOptions,
+  taskSettingsQueryOptions,
+  taskWeeklyQueryOptions,
   withdrawAutonomy,
   stopAllTasks,
   taskApprovalsQueryOptions,
@@ -58,3 +64,9 @@ export const useConfigureTrigger = () => useTaskMutation(configureTrigger)
 export const useDecideTaskAction = () => useTaskMutation(decideTaskAction)
 export const useRequestAutonomy = () => useTaskMutation(requestAutonomy)
 export const useWithdrawAutonomy = () => useTaskMutation(withdrawAutonomy)
+export const useTaskSettings = () => useQuery(taskSettingsQueryOptions)
+export const useTaskWeekly = () => useQuery(taskWeeklyQueryOptions)
+export const useTaskMemory = (id: string) => useQuery(taskMemoryQueryOptions(id))
+export const useSaveTaskSettings = () => useTaskMutation(saveTaskSettings)
+export const useStopFullAutonomy = () => useTaskMutation(stopFullAutonomy)
+export const useForgetMemory = () => useTaskMutation(forgetMemory)

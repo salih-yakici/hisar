@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { useMcpConnections, useSkills } from "../../hooks/use-assistants"
 import { TOOLS } from "../../tools"
 import { CodeExecCard } from "./code-exec"
+import { TaskOptionsCard } from "./task-options"
 import { McpPicker } from "./connections"
 import { DelegatesCard } from "./delegates"
 import { CapabilitySection, StepHead, ToggleCard } from "./parts"
@@ -159,6 +160,7 @@ export function StepCapabilities({
       </CapabilitySection>
       <McpPicker form={form} />
       <CodeExecCard form={form} available={codeExecAvailable} />
+      <TaskOptionsCard form={form} />
       <DelegatesCard form={form} self={self} />
     </>
   )

@@ -20,7 +20,7 @@ log = logging.getLogger("hisar.change_requests")
 KIND_LABELS = {
     "assistant_publish": "Asistan yayını", "assistant_promote": "Üretime alma",
     "mcp_write_tools": "Onaylı yazma aracı", "skill_publish": "Skill yayını", "tool_rules": "Kurum kuralı",
-    "publish_rules": "Yayın kuralları", "task_autonomy": "Görev kendisi yapsın (kademe 3)",
+    "publish_rules": "Yayın kuralları", "task_autonomy": "Görev kendisi yapsın (kademe 3–4)",
 }
 Applier = Callable[[Principal, ChangeRequest], Awaitable[object]]
 

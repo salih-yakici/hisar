@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { PageHeader } from "@/components/shared/page-header"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { TaskApprovals } from "@/features/tasks/components/task-approvals"
+import { TaskOrg } from "@/features/tasks/components/task-org"
 import { TasksPanel } from "@/features/tasks/components/tasks-panel"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 
@@ -24,6 +25,7 @@ function TasksPage() {
         )}
       />
       <TaskApprovals />
+      <TaskOrg owner={me.role === "owner"} manager={me.role === "owner" || me.role === "admin"} />
       <TasksPanel manager={me.role === "owner" || me.role === "admin"} />
     </div>
   )

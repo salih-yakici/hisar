@@ -29,6 +29,7 @@ import { useApplyTask, useDeleteTask, useTask, useTaskAssistants, useTaskRuns } 
 import { TaskForm } from "./task-form"
 import { LEVELS, TaskActions, TaskStatus, useScheduleText } from "./task-parts"
 import { TaskAutonomySection } from "./task-autonomy"
+import { TaskMemorySection } from "./task-memory"
 import { TaskTriggerSection } from "./task-trigger"
 
 const RUN: Record<string, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
@@ -87,6 +88,7 @@ function Loaded({ task, manager }: { task: Task; manager: boolean }) {
       </section>
       {(task.mine || manager) && <TaskTriggerSection task={task} canSecretUrl={manager} />}
       {(task.mine || manager) && task.level >= 2 && <TaskAutonomySection task={task} />}
+      <TaskMemorySection taskId={task.id} />
       <section aria-labelledby="gorev-gecmis" className="flex flex-col gap-3">
         <h2 id="gorev-gecmis" className="text-base font-semibold">
           {t("Geçmiş")}

@@ -390,5 +390,9 @@
   "“{{name}}” kalıcı olarak silindi.": "“{{name}}” deleted permanently.",
   "“{{name}}” kalıcı olarak silinsin mi?": "Delete “{{name}}” permanently?",
   "Uzun işte plan yap": "Plan long tasks",
-  "Görev belleği": "Task memory"
+  "Görev belleği": "Task memory",
+  "Çok adımlı görevde asistan önce yapılacakları listeler ve ilerledikçe işaretler (koşu izinde görünür).": "In multi-step tasks the assistant first lists what to do and checks items off as it goes (visible in the run trace).",
+  "Asistan görevin önceki çalışmalarında yaptıklarını kısa notlarla hatırlar (ör. işlediği kayıtlar); notlar görev ayrıntısında görünür ve silinebilir.": "The assistant remembers what it did in earlier runs of the task with short notes (e.g. records it processed); notes are shown on the task page and can be deleted.",
+  "Otonom görevde": "In autonomous tasks",
+  "Yalnızca kendisi yapan (kademe 3–4) görevlerde çalışır; sohbette ve API'de etkisizdir.": "Only applies to tasks that act on their own (levels 3–4); no effect in chat or the API."
 }
