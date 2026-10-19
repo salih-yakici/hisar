@@ -2975,6 +2975,29 @@ ajana hiç gelmez.
    belirteçleri silinir; yönetici bağlantıyı kurum genelinde kapatabilir, kişilerin belirtecini görmez. Otonom koşu
    (OT) sahibinin belirteciyle; düşerse koşu durur, sahibe bildirilir. Her yazma "kim, kimin kimliğiyle" denetime.
 
+**Yetki katmanları (kurumsal federasyon).** Kimlik doğrulama (kim) ile yetki (ne yapabilir) ayrıdır. Federasyon
+(Entra / Okta) kimliği ve grupları merkezde tutar; yetkiyi her sistem kendisi uygular. OAuth yeni yetki yaratmaz,
+kullanıcının **zaten sahip olduğu** yetkiyi Hisar'a ödünç verir. Bir işlemin geçerli yetkisi dört katmanın
+**kesişimidir**; Hisar yalnızca daraltır, hiçbir zaman genişletmez:
+
+| Katman | Yöneten | Belirlediği |
+|---|---|---|
+| 1. Kurumsal IdP | Kurumun IAM ekibi | Grup üyeliği, uygulama ataması, giriş koşulları (koşullu erişim) |
+| 2. Hisar | Kurum yöneticisi (portal) | Asistan erişimi (AY, ADR-071), asistanın bağlantıları, araç kuralları (ADR-049), onay kartı (ADR-040) |
+| 3. OAuth kapsamı | IdP yöneticisi (uygulama onayı) + kullanıcı (izin) | Hisar uygulamasının o sistemde isteyebileceği en geniş yetki |
+| 4. Hedef sistem | Sistemin kendi yetki modeli (çoğunlukla IdP gruplarından, SCIM) | Kullanıcının gerçek yetkisi; kaynakta uygulanır |
+
+- *Ayrılma:* IdP'de kapatılan kişinin Hisar girişi düşer; Hisar kullanıcıyı kurumdan çıkarınca saklanan bütün
+  belirteçlerini siler; IdP'ye bağlı sistemlerde bağlı hesap zaten geçersizleşir.
+- *Merkezi uygulama yönetimi:* IdP yöneticisi Hisar uygulamasını kurum için onaylar, kapsamını sınırlar, isterse
+  kurum adına ön onay verir (izin ekranı çıkmaz) ve erişimi tek yerden keser.
+- *Tam federasyon (OBO, ileride ID-JAG):* hedef sistemin belirteci her çağrıda IdP'nin kurallarıyla üretilir; Hisar
+  uzun ömürlü belirteç saklamaz, yetki tamamen IAM'dedir — büyük kurumlarda hedef.
+- *Tek grup kaynağı:* IdP grupları Hisar'a eşlenir (kurumsal giriş); aynı grup doküman erişimini (koleksiyon),
+  asistan erişimini (AY) ve hedef sistemdeki rolü belirler.
+- *Denetim:* her yazma hem Hisar denetiminde (kim, hangi asistan, kimin kimliğiyle) hem hedef sistemde kullanıcının
+  kendi adıyla görünür.
+
 **Riskler.** LiteLLM'in MCP kimlik paketi `_experimental` adında; sürüm sabit, yükseltme bu ölçümle tekrar edilir.
 Doğrudan belirteç kaydı ucu, sunucuda kimlik bağlama `enforce` iken kapalıdır — o kipte akış geçitten yürütülür.
 
