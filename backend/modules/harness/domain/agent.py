@@ -25,7 +25,8 @@ class Step:
     tool: str
     arguments: dict
     ok: bool
-    error: str | None = None      # başarısızsa: unreachable | tool_error | timeout | failed | rejected (içerik yok)
+    # başarısızsa: unreachable | tool_error | timeout | failed | rejected | auth_required (içerik yok)
+    error: str | None = None
     pending: bool = False         # yazma aracı: çalışmadı, kullanıcı onayı bekliyor (ADR-040)
     # Bağlı sistemin döndürdüğü hata metni (kısa): yalnızca portal sohbetinde (kurumun kendi kullanıcısı);
     # gömülü pencere ve API'de yok (iç ayrıntı dış kullanıcıya gitmez, ADR-031). Loglanmaz, koşu özetine yazılmaz
@@ -35,6 +36,7 @@ class Step:
     dry_run: bool = False         # kuru çalıştırma: yazma aracı dış sisteme gitmedi (önizleme, değerlendirme)
     output: str | None = None     # kod çalıştırma çıktısı (kısaltılmış): yalnızca portal sohbetinde, loglanmaz
     children: tuple[Step, ...] = ()   # alt asistanın adımları (ADR-047; `asistan:<ad>` adımında)
+    link: str | None = None       # `auth_required`: kullanıcının kendi hesabını bağlaması gereken bağlantı (ADR-072)
 
 
 @dataclass(frozen=True)

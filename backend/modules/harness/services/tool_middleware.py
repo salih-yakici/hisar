@@ -307,6 +307,7 @@ class ToolSteps(AgentMiddleware):
         run.toolbox.last_exec = None
         error: str | None = None
         message: str | None = None
+        link: str | None = None
         ctx = _ctx(request)
         caller = ctx.caller
         if request.tool is None:                     # model listede olmayan bir araç uydurdu
@@ -325,6 +326,11 @@ class ToolSteps(AgentMiddleware):
                 output, ok = f"Araç başarısız: {exc.message}", False
                 error = "unreachable" if exc.code == "mcp_unreachable" else "failed"
                 message = short(exc.message) if caller.is_portal_chat else None
+                if exc.code == "mcp_user_auth_required" and binding is not None:     # ADR-072
+                    error, link = "auth_required", binding.connection_slug
+                    output = (f"Araç çalışmadı: kullanıcı {binding.connection} hesabını henüz bağlamadı. Kullanıcıya "
+                              f"sohbetteki “{binding.connection} hesabını bağla” düğmesiyle bağlamasını, sonra "
+                              "isteği yinelemesini söyle. İşlemi yapmış gibi davranma.")
         if ctx.record_mode and binding is not None and not binding.write:
             # Kayıt kipi (ADR-047): okunan yanıt senaryoya kaydedilmek üzere döner (loglanmaz)
             run.result.recorded.append({
@@ -339,7 +345,7 @@ class ToolSteps(AgentMiddleware):
         # loglanmaz
         code_out = output[:CODE_STEP_OUTPUT] if step == "kod_calistir" and caller.is_portal_chat else None
         await run.add_step(Step(step, shown, ok, error, message=message, count=outcome.count,
-                                empty=outcome.status == "empty", output=code_out))
+                                empty=outcome.status == "empty", output=code_out, link=link))
         kind = "mcp" if step.startswith("mcp:") else "skill" if step.startswith("skill:") else step
         log.info("agent.tool", extra={"tool": kind, "ok": ok, "outcome": outcome.status,
                                       **({"decision": "approved"} if binding is not None and binding.write else {})})

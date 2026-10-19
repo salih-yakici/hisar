@@ -259,13 +259,14 @@ def _step(d: dict, tool: str) -> ChatStep:
     error = d.get("error")
     return ChatStep(tool, d.get("arguments") or {}, bool(d.get("ok")),
                     error if error in ("unreachable", "tool_error", "timeout", "failed", "rejected",
-                                       "policy_denied") else None,
+                                       "policy_denied", "auth_required") else None,
                     d.get("pending") is True,
                     " ".join(d["message"].split())[:300] if isinstance(d.get("message"), str) else None,
                     d["count"] if isinstance(d.get("count"), int) and not isinstance(d.get("count"), bool) else None,
                     d.get("empty") is True, d.get("dry_run") is True,
                     d["output"][:4000] if isinstance(d.get("output"), str) else None,
-                    tuple(_step(c, str(c.get("tool", ""))) for c in d.get("steps") or () if isinstance(c, dict)))
+                    tuple(_step(c, str(c.get("tool", ""))) for c in d.get("steps") or () if isinstance(c, dict)),
+                    d["link"][:40] if isinstance(d.get("link"), str) else None)
 
 
 def _files(meta: dict) -> tuple[ChatFile, ...]:

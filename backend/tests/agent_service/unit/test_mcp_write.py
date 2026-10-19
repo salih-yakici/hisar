@@ -57,7 +57,7 @@ class Client:
     def __init__(self):
         self.calls = []
 
-    async def call(self, caller, name, arguments):
+    async def call(self, caller, name, arguments, per_user=False):
         self.calls.append((caller.key, name, arguments))
         return "SCRUM-12 oluşturuldu", False
 

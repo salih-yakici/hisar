@@ -489,7 +489,7 @@ class McpClient:
     def __init__(self, down=False):
         self.down, self.calls = down, []
 
-    async def call(self, caller, name, arguments):
+    async def call(self, caller, name, arguments, per_user=False):
         if self.down:
             raise AppError("mcp_unreachable", 502, "x")
         self.calls.append((caller.key, name, arguments))
@@ -662,7 +662,7 @@ async def test_mcp_failures_carry_reason_not_content():
             super().__init__()
             self.mode = mode
 
-        async def call(self, caller, name, arguments):
+        async def call(self, caller, name, arguments, per_user=False):
             if self.mode == "down":
                 raise AppError("mcp_unreachable", 502, "x")
             return "HTTP 401 iç ayrıntı", True
@@ -808,7 +808,7 @@ async def test_mcp_step_shows_inputs_and_count_except_in_embed():
     jql = {"cloudId": "x.atlassian.net", "jql": "project = SCRUM AND status = Open"}
 
     class Empty(McpClient):
-        async def call(self, caller, name, arguments):
+        async def call(self, caller, name, arguments, per_user=False):
             return json.dumps({"data": {"issues": []}}), False
 
     server = McpServer("ik-sistemi", "İK sistemi", "hx_ik_sistemi", (), None, "atlassian-cloud")
@@ -822,6 +822,36 @@ async def test_mcp_step_shows_inputs_and_count_except_in_embed():
         assert step["arguments"] == shown and step["empty"] is True
         reply = model.calls[1][1]["messages"][-1]["content"]
         assert reply.startswith("[sonuç: boş]") and reply.endswith("İpucu: statusCategory")
+
+
+async def test_user_mode_connection_without_link_asks_user_to_connect():
+    """ADR-072: kullanıcı kipindeki bağlantıda çağrı kullanıcının kendi belirteciyle; bağlı değilse adım
+    `auth_required` + bağlantının kısa adı (sohbette "hesabını bağla" kartı), model işlemi yapmış gibi davranmaz."""
+    class NotLinked(McpClient):
+        async def call(self, caller, name, arguments, per_user=False):
+            self.calls.append((name, per_user))
+            raise AppError("mcp_user_auth_required", 409, "x")
+
+    server = McpServer("ik-sistemi", "İK sistemi", "hx_ik_sistemi", identity_mode="user")
+    model = ScriptedModel(tool_call("ik-sistemi__izin_bakiyesi", {"personel_no": "1"}), answer("Önce bağla."))
+    client = NotLinked()
+    out = await mcp_runner(model, directory=McpDir(servers=(server,)), client=client).handle(
+        replace(CALLER, purpose="portal-chat"), body(model="assistant:ik"))
+    assert client.calls == [("hx_ik_sistemi-izin_bakiyesi", True)]
+    step = out.body["metadata"]["steps"][0]
+    assert step["ok"] is False and step["error"] == "auth_required" and step["link"] == "ik-sistemi"
+    reply = model.calls[1][1]["messages"][-1]["content"]
+    assert "İK sistemi hesabını bağla" in reply and "yapmış gibi davranma" in reply
+
+
+def test_mixed_mode_routes_writes_to_user_server():
+    server = McpServer("jira", "Jira", "hx_jira", ("kart_ac",), identity_mode="mixed", user_server_name="hx_jira_k")
+    assert (server.server_for(False), server.per_user(False)) == ("hx_jira", False)
+    assert (server.server_for(True), server.per_user(True)) == ("hx_jira_k", True)
+    tenant = McpServer("jira", "Jira", "hx_jira", ("kart_ac",))
+    assert tenant.server_for(True) == "hx_jira" and not tenant.per_user(True)
+    user = McpServer("jira", "Jira", "hx_jira", identity_mode="user")
+    assert user.server_for(True) == "hx_jira" and user.per_user(False)
 
 
 async def test_tenant_instructions_layer_is_between_platform_and_assistant():

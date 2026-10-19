@@ -43,6 +43,7 @@ class ChatStep:
     dry_run: bool = False             # kuru çalıştırma: yazma dış sisteme gitmedi (önizleme, değerlendirme)
     output: str | None = None         # kod çalıştırma çıktısı (kısaltılmış; yalnızca kullanıcının kendi cevabında)
     children: tuple[ChatStep, ...] = ()   # alt asistanın adımları (ADR-047)
+    link: str | None = None           # auth_required: kullanıcının bağlaması gereken bağlantının kısa adı (ADR-072)
 
 
 @dataclass(frozen=True)

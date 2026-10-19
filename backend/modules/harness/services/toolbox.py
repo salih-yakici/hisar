@@ -80,6 +80,7 @@ class McpBinding:
     write: bool = False       # onaylı yazma aracı (ADR-040): yalnızca kullanıcı onayından sonra çalışır
     context: str | None = None  # kurumun bağlantı bilgisi (site, varsayılan proje…)
     catalog_slug: str | None = None  # katalog kartı (ipuçları buradan)
+    per_user: bool = False    # kullanıcının kendi hesabıyla (ADR-072): bağlı değilse "hesabını bağla"
 
     @property
     def step(self) -> str:
@@ -129,7 +130,9 @@ class Toolbox:
         if name in self._mcp and self._mcp[name].write and not confirmed:
             raise ToolError("yazma aracı yalnızca kullanıcı onayıyla çalışır")     # emniyet: ajan önce önerir
         if name in self._mcp and self._mcp_client is not None:
-            text, failed = await self._mcp_client.call(self._caller, self._mcp[name].litellm_name, args)
+            binding = self._mcp[name]
+            text, failed = await self._mcp_client.call(self._caller, binding.litellm_name, args,
+                                                       per_user=binding.per_user)
             if failed:
                 raise ToolError(text[:300] or "bağlı sistem hata döndü")
             return text or "Sonuç boş."

@@ -130,8 +130,9 @@ class McpTools(Protocol):
     """LiteLLM MCP geçidi, MÜŞTERİNİN anahtarıyla (ADR-009/021): takım izni yalnızca kurumun açtığı araçları
     çağırtır. Araç listesi canlı alınmaz, katalogdan (ADR-048). Araç girdisi ve çıktısı loglanmaz (ANAYASA §7.7)."""
 
-    async def call(self, caller: CallerKey, name: str, arguments: dict) -> tuple[str, bool]:
-        """(metin, hata mı). Ulaşılamazsa AppError(mcp_unreachable)."""
+    async def call(self, caller: CallerKey, name: str, arguments: dict, per_user: bool = False) -> tuple[str, bool]:
+        """(metin, hata mı). Ulaşılamazsa AppError(mcp_unreachable). `per_user` (ADR-072): çağrı kullanıcının kendi
+        belirteciyle; bağlı değilse AppError(mcp_user_auth_required)."""
         ...
 
 

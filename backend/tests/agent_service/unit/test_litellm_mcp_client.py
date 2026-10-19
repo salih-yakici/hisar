@@ -61,3 +61,19 @@ async def test_json_response_tool_error_and_unreachable():
     with pytest.raises(AppError) as e:
         await _client(lambda r: httpx.Response(500)).call(CALLER, "hx_a-oku", {})
     assert e.value.code == "mcp_unreachable"
+
+
+async def test_per_user_lists_before_call_and_401_means_link_needed():
+    """ADR-072: kullanıcı kimlikli sunucuda geçit aracı oturumda listelenmeden tanımaz → önce liste; belirteç yoksa
+    oturum 401 → `mcp_user_auth_required` (ulaşılamadı değil)."""
+    seen = []
+    result = {"content": [{"type": "text", "text": "ok"}], "isError": False}
+    assert await _client(_server(result, seen)).call(CALLER, "hx_a-oku", {}, per_user=True) == ("ok", False)
+    methods = [m for _, _, m, _ in seen]
+    assert methods.index("tools/list") < methods.index("tools/call")
+    with pytest.raises(AppError) as e:
+        await _client(lambda r: httpx.Response(401)).call(CALLER, "hx_a-oku", {}, per_user=True)
+    assert e.value.code == "mcp_user_auth_required"
+    with pytest.raises(AppError) as e:                                   # kurum kipinde 401 yine ulaşılamadı
+        await _client(lambda r: httpx.Response(401)).call(CALLER, "hx_a-oku", {})
+    assert e.value.code == "mcp_unreachable"

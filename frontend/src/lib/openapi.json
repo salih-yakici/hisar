@@ -2358,6 +2358,17 @@
             ],
             "title": "Error"
           },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
           "message": {
             "anyOf": [
               {

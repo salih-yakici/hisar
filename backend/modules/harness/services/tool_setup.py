@@ -154,9 +154,10 @@ class ToolSetup:
             if write and not allow_write:
                 continue
             short = re.sub(r"[^A-Za-z0-9_-]", "_", f"{server.slug}__{t.name}")[:64]
-            bindings[short] = McpBinding(f"{server.server_name}-{t.name}", server.name, t.name, t.description,
-                                         t.input_schema or {"type": "object"}, server.slug, write, server.context,
-                                         server.catalog_slug)
+            # Karma kipte yazma aracı kullanıcı kimlikli ikinci sunucudan (ADR-072)
+            bindings[short] = McpBinding(f"{server.server_for(write)}-{t.name}", server.name, t.name,
+                                         t.description, t.input_schema or {"type": "object"}, server.slug, write,
+                                         server.context, server.catalog_slug, server.per_user(write))
             if t.embedded:
                 embedded.add(short)
         cap = await self._limits.get(tenant, Limit.TOOLS_SELECTED_PER_RUN)

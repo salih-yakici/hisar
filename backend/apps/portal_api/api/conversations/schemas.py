@@ -79,6 +79,7 @@ class ChatStepOut(BaseModel):
     dry_run: bool = False             # kuru çalıştırma (önizleme, değerlendirme): dış sisteme gitmedi
     output: str | None = None         # kod çalıştırma çıktısı (kısaltılmış; ADR-042)
     steps: list["ChatStepOut"] = Field(default_factory=list)   # alt asistanın adımları (ADR-047)
+    link: str | None = None           # auth_required: kullanıcının bağlaması gereken bağlantı (ADR-072)
 
 
 class ChatFileOut(BaseModel):

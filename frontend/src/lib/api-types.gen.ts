@@ -3391,6 +3391,8 @@ export interface components {
             empty: boolean;
             /** Error */
             error?: string | null;
+            /** Link */
+            link?: string | null;
             /** Message */
             message?: string | null;
             /** Ok */
