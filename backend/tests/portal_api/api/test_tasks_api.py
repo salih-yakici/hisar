@@ -160,3 +160,16 @@ async def test_fire_respects_owner_access_and_missing_task(client, idp, world, s
     ghost = uuid.uuid4()
     scheduler.schedules[ghost] = {"tenant": t.id, "cron": "0 8 * * *", "status": "ACTIVE"}
     assert await fire.fire(t.id, ghost) == "missing" and ghost not in scheduler.schedules
+
+
+async def test_task_notices_reach_owner_without_content(client, idp, world, scheduler, notifier):
+    """Koşu bitti bildirimi (runs-worker kuyruğa koyar, sahibinin kimliğiyle) sahibine gider; içerik yok."""
+    from modules.platform.contract import notify_job
+
+    from ..fakes import deliver_notices
+    t, _, task = await _task(client, world, idp, scheduler)
+    tid = uuid.UUID(task["id"])
+    world.jobs.append(notify_job(t.id, Notice.TASK_RUN, f"{tid}:{uuid.uuid4()}:failed:u-acme"))
+    sent = await deliver_notices(world, notifier)
+    assert sent and all(sent)
+    assert notifier.tasks == [("u-acme@test", str(tid), "failed")]

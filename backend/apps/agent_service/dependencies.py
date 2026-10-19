@@ -24,6 +24,7 @@ from modules.harness.adapters.rag_search import RagSearch
 from modules.harness.adapters.redis_gate import RedisGate
 from modules.harness.adapters.run_log_db import DbRunLog
 from modules.harness.adapters.runs_db import DbRunStore
+from modules.harness.adapters.task_notices_db import DbTaskNotices
 from modules.harness.adapters.webhook_http import HttpWebhookSender
 from modules.harness.adapters.webhooks_db import DbWebhooks
 from modules.harness.domain.assistant import AGENT_PREFIX, ASSISTANT_PREFIX
@@ -151,9 +152,10 @@ def build_run_service(state, handle) -> RunService:
     jobs = getattr(state, "jobs_client", None)
     notify = WebhookNotifier(DbWebhooks(state.sessions, PgAuditLog, jobs)).run_changed if jobs is not None else None
     callers = CallerService(LiteLLMApiKeys(state.http, PgTenantGuard(state.sessions)))
+    tasks = DbTaskNotices(state.sessions, jobs).finished if jobs is not None else None    # OT O1
     return RunService(DbRunStore(state.sessions, jobs), handle, PgTenantLimits(state.sessions, state.limit_defaults),
                       getattr(state, "file_store", None), getattr(state, "secret_box", None), notify,
-                      callers.authenticate, DbRunIdempotency(state.sessions, PgIdempotency))
+                      callers.authenticate, DbRunIdempotency(state.sessions, PgIdempotency), tasks)
 
 
 def get_agent_runner(

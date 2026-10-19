@@ -24,7 +24,7 @@ from modules.harness.domain.run import Claimed, Run
 from modules.harness.ports import run_job
 
 _FIELDS = ("id", "tenant_id", "key_ref", "key_alias", "model", "status", "input", "output", "required_action",
-           "error_code", "created_at", "updated_at", "thread_id")
+           "error_code", "created_at", "updated_at", "thread_id", "task_id")
 _COLS = ", ".join(_FIELDS) + ", key_sealed IS NOT NULL AS durable"
 # Koşu kuyruktan çıkınca (pending / running dışı) yürütme verisi boşalır
 _CLEAR = ("key_sealed = CASE WHEN :st IN ('pending', 'running') THEN key_sealed END, "
@@ -54,7 +54,8 @@ def _slug(model: str) -> str | None:
 def _run(r) -> Run:
     required = _json(r.required_action)
     return Run(r.id, r.tenant_id, r.key_ref, r.key_alias, r.model, api_status(r.status, required), _json(r.input),
-               _json(r.output), required, r.error_code, r.created_at, r.updated_at, bool(r.durable), r.thread_id)
+               _json(r.output), required, r.error_code, r.created_at, r.updated_at, bool(r.durable), r.thread_id,
+               r.task_id)
 
 
 class DbRunStore:

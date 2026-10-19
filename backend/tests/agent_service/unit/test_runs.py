@@ -59,7 +59,7 @@ class Store:
             return None
         now = datetime.now(UTC)
         run = Run(run_id, tenant_id, key_ref, key_alias, model, "queued", input, None, None, None, now, now, True,
-                  thread_id)
+                  thread_id, task_id)
         self.rows[run_id], self.exec[run_id] = run, {"key": key_sealed, "files": files, "command": command}
         self.jobs.append(run_job(tenant_id, run_id, thread_id=thread_id))
         return run
@@ -271,6 +271,26 @@ async def test_task_run_is_queued_in_task_channel_with_task_id():
                                                          "background": True})
     rid = uuid.UUID(accepted.run["id"])
     assert store.enqueued == [(rid, "task", tid)]
+
+
+async def test_finished_task_run_notifies_owner_hook_but_api_run_does_not():
+    """OT O1: görev koşusu bitince bildirim kancası koşuyla çağrılır (tercih ve alıcı kancada); API koşusunda yok."""
+    store, finished = Store(), []
+
+    async def handle(caller, body, **kw):
+        return await runner(ScriptedModel(answer("Özet."))).handle(caller, body, **kw)
+
+    async def task_finished(run):
+        finished.append((run.task_id, run.status))
+    tid = uuid.uuid4()
+    task = replace(PORTAL, purpose="task", task_id=str(tid))
+    svc = RunService(store, handle, Limits(), None, BOX, None, None, None, task_finished)
+    accepted = await svc.start(task, {"model": "assistant:jira-asistani", "input": "Özetle", "background": True})
+    run = store.rows[uuid.UUID(accepted.run["id"])]
+    await svc.settle(replace(run, status="completed"))
+    await svc.settle(replace(run, status="running"))                   # bitmemiş: bildirim yok
+    await svc.settle(replace(run, status="completed", task_id=None))    # API koşusu: yok
+    assert finished == [(tid, "completed")]
 
 
 async def test_queued_run_with_moved_or_revoked_key_fails_and_cancelled_is_skipped():

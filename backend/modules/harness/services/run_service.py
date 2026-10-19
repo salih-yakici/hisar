@@ -58,12 +58,14 @@ class RunService:
     def __init__(self, store: RunStore, handle: Handler, limits: TenantLimits, files: FileStore | None,
                  box: SecretBox | None = None,
                  notify: Callable[[UUID, dict, UUID | None], Awaitable[None]] | None = None,
-                 authenticate: Authenticate | None = None, idempotency: RunIdempotency | None = None) -> None:
+                 authenticate: Authenticate | None = None, idempotency: RunIdempotency | None = None,
+                 task_finished: Callable[[Run], Awaitable[None]] | None = None) -> None:
         """`box`: arka plan için şart (yoksa arka plan istenemez). `authenticate`: işçide anahtarı doğrular.
         `idempotency`: `Idempotency-Key` kaydı (yoksa başlık kabul edilmez)."""
         self._store, self._handle, self._limits, self._files = store, handle, limits, files
         self._box, self._notify, self._authenticate = box, notify, authenticate
         self._idempotency = idempotency
+        self._task_finished = task_finished          # otonom görev koşusu bitti: sahibine bildirim (OT O1)
 
     # --- başlat ----------------------------------------------------------------------------------------------
     async def start(self, caller: CallerKey, body: object,
@@ -189,6 +191,8 @@ class RunService:
         if self._notify is not None and run.status in ("requires_action", "completed", "failed"):
             hook = run.input.get("webhook_id") if isinstance(run.input, dict) else None
             await self._notify(run.tenant_id, public(run), UUID(hook) if hook else None)
+        if self._task_finished is not None and run.task_id is not None and run.status in ("completed", "failed"):
+            await self._task_finished(run)
         return run
 
     async def execute(self, caller: CallerKey, run: Run, chat: dict, files: dict[str, bytes],
