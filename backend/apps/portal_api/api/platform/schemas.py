@@ -101,7 +101,7 @@ class ChangeRequestOut(BaseModel):
     """Dört göz isteği (ADR-052). Dondurulmuş içerik (payload) dönmez; özet döner."""
     id: UUID
     kind: Literal["assistant_publish", "assistant_promote", "mcp_write_tools", "skill_publish", "tool_rules",
-                  "publish_rules"]
+                  "publish_rules", "task_autonomy"]
     target: str
     target_label: str
     summary: list[ChangeItemOut]

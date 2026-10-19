@@ -44,5 +44,6 @@
   "Hedef istekten sonra değişti; istek geçersiz oldu. Güncel hâliyle yeniden gönder.": "The target changed after the request; the request is stale. Send it again with the current version.",
   "Bu istek zaten sonuçlanmış. Listeyi yenile.": "This request has already been decided. Refresh the list.",
   "Dört göz açıkken yayın, onaylı yazma, skill ve kural değişiklikleri başka bir yöneticinin onayıyla yürürlüğe girer. Onay istekteki hâli uygular; hedef bu arada değiştiyse istek geçersiz olur.": "With four-eyes on, publishes, approved writes, skills and rule changes take effect after another admin approves. Approval applies the requested version; if the target changed meanwhile, the request becomes stale.",
-  "Onay isteklerini kurum yöneticileri görür.": "Approval requests are visible to organization admins."
+  "Onay isteklerini kurum yöneticileri görür.": "Approval requests are visible to organization admins.",
+  "Görev kendisi yapsın (kademe 3)": "Task acts on its own (level 3)"
 }

@@ -28,7 +28,7 @@ def _manager(actor: Principal) -> bool:
     return actor.role in (Role.OWNER, Role.ADMIN)
 
 
-def _visible(actor: Principal, task: AgentTask | None) -> AgentTask:
+def visible(actor: Principal, task: AgentTask | None) -> AgentTask:
     """Yönetici her görevi, üye yalnızca kendi görevini görür (başkasınınki 404: varlığı sızmaz)."""
     if task is None or not (_manager(actor) or task.owner_subject == actor.subject):
         raise AppError("not_found", 404, "Görev bulunamadı")
@@ -54,7 +54,7 @@ class TaskService:
 
     async def get(self, actor: Principal, task_id: UUID) -> AgentTask:
         async with self._scope(actor.tenant_id) as uow:
-            return _visible(actor, await uow.tasks.get(task_id))
+            return visible(actor, await uow.tasks.get(task_id))
 
     async def create(self, actor: Principal, draft: TaskDraft) -> AgentTask:
         draft = clean(draft)
@@ -80,7 +80,7 @@ class TaskService:
     async def update(self, actor: Principal, task_id: UUID, draft: TaskDraft) -> AgentTask:
         draft = clean(draft)
         async with self._scope(actor.tenant_id) as uow:
-            current = _visible(actor, await uow.tasks.get(task_id))
+            current = visible(actor, await uow.tasks.get(task_id))
             if current.owner_subject != actor.subject:
                 raise AppError("forbidden", 403, "Görevi yalnızca sahibi düzenler (görev onun kimliğiyle çalışır)")
             if draft.level == AUTONOMOUS and current.level != AUTONOMOUS:
@@ -89,13 +89,15 @@ class TaskService:
             task = require_found(await uow.tasks.update(task_id, draft))
             await uow.audit.append("task.updated", resource=str(task_id), actor_type="user",
                                    detail={"by": actor.subject, "cron": task.cron, "level": task.level})
+            if task.assistant_id != current.assistant_id:
+                await uow.tasks.reset_thread(task_id)      # başka asistan: önceki koşuların bağlamı taşınmaz (K5)
             if task.cron != current.cron:
                 await self._scheduler.replace(actor.tenant_id, task_id, task.cron, task.enabled)
         return task
 
     async def delete(self, actor: Principal, task_id: UUID) -> None:
         async with self._scope(actor.tenant_id) as uow:
-            _visible(actor, await uow.tasks.get(task_id))
+            visible(actor, await uow.tasks.get(task_id))
             await uow.tasks.delete(task_id)
             await uow.audit.append("task.deleted", resource=str(task_id), actor_type="user",
                                    detail={"by": actor.subject})
@@ -104,7 +106,7 @@ class TaskService:
     async def set_enabled(self, actor: Principal, task_id: UUID, enabled: bool) -> AgentTask:
         """Durdur / başlat (görev düzeyinde anında; çalışan koşu kendi sınırlarıyla biter)."""
         async with self._scope(actor.tenant_id) as uow:
-            _visible(actor, await uow.tasks.get(task_id))
+            visible(actor, await uow.tasks.get(task_id))
             await uow.tasks.set_enabled(task_id, enabled, None if enabled else "Durduruldu")
             await uow.audit.append("task.resumed" if enabled else "task.paused", resource=str(task_id),
                                    actor_type="user", detail={"by": actor.subject})
@@ -128,7 +130,7 @@ class TaskService:
         """Elle tetikleme: zamanlamanın aynı yolu (aynı denetimler). `apply`: kademe 1 görevin önerilerini bu kez
         onaylı (kademe 2) çalıştır — yazma işlemleri sahibinin onay kutusuna düşer."""
         async with self._scope(actor.tenant_id) as uow:
-            task = _visible(actor, await uow.tasks.get(task_id))
+            task = visible(actor, await uow.tasks.get(task_id))
             if not task.enabled:
                 raise AppError("task_paused", 409, "Görev durdurulmuş; önce başlat")
             await uow.audit.append("task.run_requested", resource=str(task_id), actor_type="user",
@@ -140,7 +142,7 @@ class TaskService:
 
     async def history(self, actor: Principal, task_id: UUID, limit: int = 20) -> list[TaskRun]:
         async with self._scope(actor.tenant_id) as uow:
-            _visible(actor, await uow.tasks.get(task_id))
+            visible(actor, await uow.tasks.get(task_id))
             return await uow.tasks.history(task_id, min(max(limit, 1), HISTORY_MAX))
 
     async def approvals(self, actor: Principal) -> list[TaskApproval]:

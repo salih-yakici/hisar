@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import uuid
 from collections.abc import Awaitable, Callable
 from uuid import UUID
 
@@ -15,8 +16,10 @@ from hisar_core import metrics
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
-from modules.harness.domain.tasks import AgentTask
+from modules.harness.domain.autonomy import first_failure, passed
+from modules.harness.domain.tasks import AUTONOMOUS, AgentTask
 from modules.harness.ports import TaskRunStarter, TaskScheduler, TaskScope
+from modules.harness.services.task_gate import gate_checks
 from modules.platform.contract import Notice, notify_job
 from modules.studio.contract import can_use
 
@@ -74,13 +77,22 @@ class TaskFire:
             if not can_use(owner.role in (Role.OWNER, Role.ADMIN), owner.groups, assistant.allowed_groups):
                 return await self._pause(uow, task, "Görevin sahibi bu asistanı artık kullanamıyor",
                                          "access_lost")
+            if [a for a in await uow.tasks.awaiting(task.owner_subject) if a.task_id == task.id]:
+                log.info("task.awaiting")            # görevin thread'i onayda: karar gelmeden yeni koşu yok (K5)
+                return "skipped"
+            run_level = task.level if level is None else level
+            if task.level == AUTONOMOUS and level is None:
+                checks, _ = await gate_checks(uow, task)
+                if not passed(checks):             # kapı tutmuyor: kademe 2'ye iner, koşu yine yapılır
+                    await self._lower(uow, tenant_id, task, first_failure(checks) or "Kapı tutmuyor")
+                    run_level = 2
             instructions = task.instructions
             if event_id is not None:
                 body = await uow.tasks.event(event_id)
                 if body is None:
                     return "skipped"
                 instructions += EVENT_HEADER + json.dumps(body, ensure_ascii=False)[:16000]
-            key = await owner_key(uow, task, self._task_key, task.level if level is None else level)
+            key = await owner_key(uow, task, self._task_key, run_level)
         if key is None:
             return "skipped"                        # kurum etkin değil
         run_id = await self._runs.start(key, assistant.slug, instructions)
@@ -88,6 +100,16 @@ class TaskFire:
             await uow.tasks.record_fire(task_id, run_id)
         log.info("task.started")
         return "started"
+
+    async def _lower(self, uow, tenant_id: UUID, task: AgentTask, reason: str) -> None:
+        """Kademe 3 → 2 (OT O3): neden portalda, denetim, sahibine bildirim; yeniden kademe 3 yeni istekle."""
+        await uow.tasks.set_level(task.id, 2, reason)
+        await uow.audit.append("task.level_lowered", resource=str(task.id), actor_type="system",
+                               detail={"reason": "gate"})
+        await uow.jobs.enqueue(notify_job(tenant_id, Notice.TASK_RUN,
+                                          f"{task.id}:{uuid.uuid4()}:lowered:{task.owner_subject}"))
+        metrics.observe_task_lowered("gate")
+        log.warning("task.level_lowered")
 
     async def _pause(self, uow, task: AgentTask, reason: str, code: str) -> str:
         """Görev durur, sahibine bildirim gider (iş yalnızca kimlik taşır; neden portalda görünür). `code`: metrik

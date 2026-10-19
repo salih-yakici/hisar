@@ -7,8 +7,10 @@ from uuid import UUID
 
 from hisar_core.jobs import Jobs
 from hisar_core.limits import Limit
+from modules.connections.contract import McpLookup, ToolRuleLookup
+from modules.evaluation.contract import EvalRecords
 from modules.harness.domain.tasks import AgentTask, TaskApproval, TaskDraft, TaskRun
-from modules.platform.contract import AuditLog, Members, TenantAccount
+from modules.platform.contract import Approvals, AuditLog, Members, TenantAccount
 from modules.studio.contract import AssistantLookup
 
 
@@ -37,6 +39,10 @@ class TaskRepository(Protocol):
     async def update(self, task_id: UUID, draft: TaskDraft) -> AgentTask | None: ...
     async def delete(self, task_id: UUID) -> None: ...
     async def set_enabled(self, task_id: UUID, enabled: bool, reason: str | None) -> None: ...
+    async def reset_thread(self, task_id: UUID) -> None:
+        """Görevin thread'inin (OT O3 K5) durumu silinir: asistan değişince."""
+        ...
+
     async def set_level(self, task_id: UUID, level: int, lowered_reason: str | None = None) -> None:
         """Kademe 3'e çıkış (onaylı istek) ya da kendiliğinden iniş (neden yazılır, OT O3)."""
         ...
@@ -96,6 +102,11 @@ class TaskUnit(Protocol):
     tenants: TenantAccount
     audit: AuditLog
     jobs: Jobs
+    # Kademe 3'ün kapısı (OT O3): ölçüm (evaluation), kurum kuralları ve bağlantı kimliği (connections), dört göz
+    evals: EvalRecords
+    tool_rules: ToolRuleLookup
+    mcp: McpLookup
+    approvals: Approvals
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 

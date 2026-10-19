@@ -1954,7 +1954,8 @@
               "mcp_write_tools",
               "skill_publish",
               "tool_rules",
-              "publish_rules"
+              "publish_rules",
+              "task_autonomy"
             ],
             "title": "Kind",
             "type": "string"
@@ -8467,6 +8468,46 @@
         "title": "TaskApprovalOut",
         "type": "object"
       },
+      "TaskAutonomyIn": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "TaskAutonomyIn",
+        "type": "object"
+      },
+      "TaskAutonomyOut": {
+        "description": "Kademe 3'ün kapısı (OT O3): satırlar; hepsi tutarsa sahibi dört göz isteği açabilir.",
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskGateCheckOut"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "checks",
+          "passed"
+        ],
+        "title": "TaskAutonomyOut",
+        "type": "object"
+      },
       "TaskDecisionIn": {
         "properties": {
           "decision": {
@@ -8496,6 +8537,35 @@
           "event_id"
         ],
         "title": "TaskEventOut",
+        "type": "object"
+      },
+      "TaskGateCheckOut": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "key": {
+            "enum": [
+              "rules",
+              "eval",
+              "cases",
+              "identity"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "ok",
+          "detail"
+        ],
+        "title": "TaskGateCheckOut",
         "type": "object"
       },
       "TaskIn": {
@@ -16076,6 +16146,94 @@
           }
         },
         "summary": "Apply"
+      }
+    },
+    "/tasks/{task_id}/autonomy": {
+      "get": {
+        "description": "Kademe 3'ün kapısı (OT O3): kural, ölçüm, araç sorusu, kimlik.",
+        "operationId": "autonomy_gate_tasks__task_id__autonomy_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskAutonomyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Autonomy Gate"
+      },
+      "post": {
+        "description": "Kademe 3 isteği (dört göz): yanıt 202 + değişiklik isteği; başka bir yönetici onaylayınca görev kademe 3.",
+        "operationId": "request_autonomy_tasks__task_id__autonomy_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskAutonomyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Autonomy"
       }
     },
     "/tasks/{task_id}/pause": {

@@ -275,6 +275,7 @@ async def test_task_run_is_queued_in_task_channel_with_task_id():
                                                          "background": True})
     rid = uuid.UUID(accepted.run["id"])
     assert store.enqueued == [(rid, "task", tid)]
+    assert store.rows[rid].thread_id == tid             # OT O3 K5: görevin kendi thread'i (önceki koşular bağlamda)
 
 
 async def test_finished_task_run_notifies_owner_hook_but_api_run_does_not():

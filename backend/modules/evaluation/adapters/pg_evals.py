@@ -217,6 +217,14 @@ class PgEvalStore:
                    failed = failed + CASE WHEN NOT :ok AND :v <> 'partial' THEN 1 ELSE 0 END
              WHERE tenant_id = :t AND id = :r"""), {"t": self._t, "r": run_id, "ok": r.passed, "v": r.verdict.value})
 
+    async def latest_done_matching(self, assistant_id: UUID, fingerprint: str) -> EvalRun | None:
+        row = (await self._s.execute(text(f"""
+            SELECT {_RUN_COLUMNS}{_UNSTABLE} FROM eval_runs
+             WHERE tenant_id = :t AND assistant_id = :a AND status = 'done' AND fingerprint = :f
+             ORDER BY finished_at DESC NULLS LAST LIMIT 1"""),
+            {"t": self._t, "a": assistant_id, "f": fingerprint})).first()
+        return _run(row) if row else None
+
     async def latest_done(self, assistant_id: UUID) -> LastEval | None:
         """Son biten değerlendirme: skor (geçen / toplam) ve hangi taslakla koştuğu (yayın kuralları, ADR-043)."""
         row = (await self._s.execute(text("""

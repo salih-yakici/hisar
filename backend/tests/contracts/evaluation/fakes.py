@@ -71,6 +71,12 @@ class FakeEvalStore:
         entry = self._get(run_id)
         return entry[1] if entry else None
 
+    async def latest_done_matching(self, assistant_id, fingerprint):
+        prints = self._w.__dict__.get("eval_fingerprints", {})
+        done = [r for t, r, _ in self._w.eval_runs.values() if t == self._t and r.assistant_id == assistant_id
+                and r.status == RunStatus.DONE and prints.get(r.id) == fingerprint]
+        return max(done, key=lambda r: r.finished_at or r.created_at) if done else None
+
     async def run_cases(self, run_id):
         entry = self._get(run_id)
         return list(entry[2]) if entry else []

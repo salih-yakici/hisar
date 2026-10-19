@@ -113,5 +113,21 @@ class TaskEventOut(BaseModel):
     event_id: UUID
 
 
+class TaskGateCheckOut(BaseModel):
+    key: Literal["rules", "eval", "cases", "identity"]
+    ok: bool
+    detail: str
+
+
+class TaskAutonomyOut(BaseModel):
+    """Kademe 3'ün kapısı (OT O3): satırlar; hepsi tutarsa sahibi dört göz isteği açabilir."""
+    checks: list[TaskGateCheckOut]
+    passed: bool
+
+
+class TaskAutonomyIn(BaseModel):
+    note: str | None = Field(default=None, max_length=300)
+
+
 class TaskDecisionIn(BaseModel):
     decision: Literal["approve", "reject"]

@@ -255,6 +255,9 @@ class _FakeTasks:
         if task_id in self._mine():
             del self._all()[task_id]
 
+    async def reset_thread(self, task_id):
+        self._w.__dict__.setdefault("reset_threads", []).append(task_id)
+
     async def set_level(self, task_id, level, lowered_reason=None):
         from dataclasses import replace
         self._all()[task_id] = (self._t, replace(self._mine()[task_id], level=level, lowered_reason=lowered_reason))

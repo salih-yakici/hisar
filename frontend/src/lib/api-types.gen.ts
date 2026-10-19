@@ -2226,6 +2226,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tasks/{task_id}/autonomy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Autonomy Gate
+         * @description Kademe 3'ün kapısı (OT O3): kural, ölçüm, araç sorusu, kimlik.
+         */
+        get: operations["autonomy_gate_tasks__task_id__autonomy_get"];
+        put?: never;
+        /**
+         * Request Autonomy
+         * @description Kademe 3 isteği (dört göz): yanıt 202 + değişiklik isteği; başka bir yönetici onaylayınca görev kademe 3.
+         */
+        post: operations["request_autonomy_tasks__task_id__autonomy_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tasks/{task_id}/pause": {
         parameters: {
             query?: never;
@@ -3586,7 +3610,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "assistant_publish" | "assistant_promote" | "mcp_write_tools" | "skill_publish" | "tool_rules" | "publish_rules";
+            kind: "assistant_publish" | "assistant_promote" | "mcp_write_tools" | "skill_publish" | "tool_rules" | "publish_rules" | "task_autonomy";
             /**
              * Mine
              * @default false
@@ -6000,6 +6024,21 @@ export interface components {
             /** Tool */
             tool: string;
         };
+        /** TaskAutonomyIn */
+        TaskAutonomyIn: {
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * TaskAutonomyOut
+         * @description Kademe 3'ün kapısı (OT O3): satırlar; hepsi tutarsa sahibi dört göz isteği açabilir.
+         */
+        TaskAutonomyOut: {
+            /** Checks */
+            checks: components["schemas"]["TaskGateCheckOut"][];
+            /** Passed */
+            passed: boolean;
+        };
         /** TaskDecisionIn */
         TaskDecisionIn: {
             /**
@@ -6015,6 +6054,18 @@ export interface components {
              * Format: uuid
              */
             event_id: string;
+        };
+        /** TaskGateCheckOut */
+        TaskGateCheckOut: {
+            /** Detail */
+            detail: string;
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "rules" | "eval" | "cases" | "identity";
+            /** Ok */
+            ok: boolean;
         };
         /** TaskIn */
         TaskIn: {
@@ -11056,6 +11107,72 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    autonomy_gate_tasks__task_id__autonomy_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskAutonomyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_autonomy_tasks__task_id__autonomy_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskAutonomyIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             202: {

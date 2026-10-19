@@ -146,8 +146,11 @@ class RunService:
     async def enqueue(self, caller: CallerKey, run_id: UUID, model: str, input: dict, files: dict[str, str], *,
                       thread_id: UUID | None = None, command: dict | None = None) -> Run:
         """Arka plan koşusu: anahtar şifreli satırda, iş DBOS'ta (bölüm = thread). Kurumun sınırı
-        (`background_runs_per_tenant`) doluysa 429."""
+        (`background_runs_per_tenant`) doluysa 429. Görev koşusu görevin kendi thread'inde (OT O3 K5, LangGraph'ın
+        zamanlanmış koşu modeli): önceki koşular checkpointer'dan gelir, koşular sırayla yürür."""
         t = caller.tenant_id
+        if thread_id is None and caller.is_task and caller.task_id:
+            thread_id = UUID(caller.task_id)
         run = await self._store.enqueue(t, run_id, key_ref(caller.key), caller.alias, model, input,
                                         self._sealer().seal(caller.key, str(run_id)), files,
                                         limit=await self._limits.get(t, Limit.BACKGROUND_RUNS_PER_TENANT),

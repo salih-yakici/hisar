@@ -100,10 +100,11 @@ async def test_pause_resume_update_run_now_stop_all_delete(client, idp, world, s
 
 class _Keys:
     def __init__(self):
-        self.minted = []
+        self.minted, self.levels = [], []
 
     async def __call__(self, tenant_id, team, slug, subject, groups, manager, task_id, level=0):
         self.minted.append((subject, groups, manager, task_id))
+        self.levels.append(level)
         return "sk-task"
 
 

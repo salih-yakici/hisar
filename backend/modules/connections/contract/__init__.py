@@ -309,6 +309,12 @@ class ToolRules(Protocol):
                    channel: str = "portal", draft: ToolRule | None = None) -> Verdict: ...
 
 
+class ToolRuleLookup(Protocol):
+    """Aynı işlemde kurum kuralları (ADR-049): harness (görevin `auto` kuralları, OT O3 kapısı)."""
+
+    async def list(self) -> list[ToolRule]: ...
+
+
 class McpLookup(Protocol):
     """Aynı işlemde kurumun MCP bağlantıları ve katalogları (M6 K3): studio (onaylı bağlantı, yazma araçları, bağımlılık
     uyarısı), conversations (çağrı planı)."""

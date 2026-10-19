@@ -20,6 +20,7 @@ from hisar_core.secretbox import SecretBox
 from modules.harness.adapters.dbos_task_scheduler import DbosTaskScheduler
 from modules.harness.adapters.http_task_runs import HttpTaskRuns
 from modules.harness.ports import TaskRunStarter, TaskScheduler
+from modules.harness.services.task_autonomy import TaskAutonomyService
 from modules.harness.services.task_fire import TaskFire
 from modules.harness.services.task_triggers import TaskTriggers
 from modules.harness.services.tasks import TaskService
@@ -35,6 +36,11 @@ def get_task_service(scope: PgTenantScope = Depends(get_scope),
                      keys: CallKeys = Depends(get_call_keys),
                      runs: TaskRunStarter = Depends(get_task_runs)) -> TaskService:
     return TaskService(scope, scheduler, keys.task_key, runs)
+
+
+def get_task_autonomy(scope: PgTenantScope = Depends(get_scope)) -> TaskAutonomyService:
+    """Kademe 3 (OT O3): kapı, dört göz isteği, onaylanınca uygulama."""
+    return TaskAutonomyService(scope)
 
 
 def get_task_triggers(scope: PgTenantScope = Depends(get_scope), limiter: RateLimiter = Depends(get_rate_limiter),

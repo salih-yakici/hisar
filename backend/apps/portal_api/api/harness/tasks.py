@@ -6,6 +6,8 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from apps.portal_api.api.harness.schemas import (
     TaskApprovalOut,
+    TaskAutonomyIn,
+    TaskAutonomyOut,
     TaskDecisionIn,
     TaskEventOut,
     TaskIn,
@@ -16,9 +18,11 @@ from apps.portal_api.api.harness.schemas import (
     TaskTriggerOut,
 )
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.wiring.tasks import get_task_service, get_task_triggers
+from apps.portal_api.wiring.tasks import get_task_autonomy, get_task_service, get_task_triggers
 from hisar_core.identity import Principal
+from modules.harness.domain.autonomy import passed
 from modules.harness.domain.tasks import AgentTask, TaskDraft
+from modules.harness.services.task_autonomy import TaskAutonomyService
 from modules.harness.services.task_triggers import TaskTriggers
 from modules.harness.services.tasks import TaskService
 
@@ -122,6 +126,21 @@ async def apply(task_id: UUID, principal: Principal = Depends(current_principal)
     """Kademe 1 görevin önerilerini bu kez onaylı çalıştır: yazma işlemleri sahibinin onay kutusuna düşer."""
     await svc.run_now(principal, task_id, apply=True)
     return Response(status_code=202)
+
+
+@router.get("/{task_id}/autonomy", response_model=TaskAutonomyOut)
+async def autonomy_gate(task_id: UUID, principal: Principal = Depends(current_principal),
+                        svc: TaskAutonomyService = Depends(get_task_autonomy)):
+    """Kademe 3'ün kapısı (OT O3): kural, ölçüm, araç sorusu, kimlik."""
+    checks = await svc.gate(principal, task_id)
+    return TaskAutonomyOut(checks=[asdict(c) for c in checks], passed=passed(checks))
+
+
+@router.post("/{task_id}/autonomy", status_code=202)
+async def request_autonomy(task_id: UUID, body: TaskAutonomyIn, principal: Principal = Depends(current_principal),
+                           svc: TaskAutonomyService = Depends(get_task_autonomy)):
+    """Kademe 3 isteği (dört göz): yanıt 202 + değişiklik isteği; başka bir yönetici onaylayınca görev kademe 3."""
+    await svc.request(principal, task_id, body.note)
 
 
 @router.post("/{task_id}/trigger", response_model=TaskTriggerOut)

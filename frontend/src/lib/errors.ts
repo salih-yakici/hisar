@@ -181,6 +181,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   tasks_disabled: k("Otonom görevler bu kurumda kapalı."),
   task_paused: k("Görev durdurulmuş. Önce başlat, sonra çalıştır."),
   task_assistant_unpublished: k("Görev yalnızca yayındaki asistanla çalışır. Asistanı önce yayınla."),
+  task_autonomy_gate: k("Kademe 3'ün şartları henüz tutmuyor. Görev ayrıntısındaki listeye bak."),
   task_autonomy_request: k("Bu kademe yalnızca onay isteğiyle açılır. Görev ayrıntısından “Onaya gönder”i kullan."),
   task_trigger_rejected: k("Görev tetiği reddedildi. İmzayı ya da adresi görev ayarlarından yenile."),
   assistant_archived: k("Bu asistan arşivde. Konuşmayı okuyabilirsin; yeni soru için asistan arşivden çıkarılmalı."),
