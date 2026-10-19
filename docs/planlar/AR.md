@@ -1,6 +1,6 @@
 # AR — Asistanı arşivleme (pasife alma); kalıcı silme yalnızca arşivden ve engeller yokken
 
-**Durum: onaylandı (TL, 2026-10-19: "uygundur devam et"; K1 kalıcı silme yalnızca arşivden, K2 konuşmalar silinir), uygulamada.** Kaynak: TL (2026-10-19): "asistan işi bitmeden silinememeli; pasife alma gibi
+**Durum: onaylandı (TL, 2026-10-19: "uygundur devam et"; K1 kalıcı silme yalnızca arşivden, K2 konuşmalar silinir), tamamlandı.** Kaynak: TL (2026-10-19): "asistan işi bitmeden silinememeli; pasife alma gibi
 bir seçenek mi eklesek? Silmek bir sürü şeyi bozabilir, loglama vs." Boyut: S–M.
 
 ## 1. Bugün (ölçüldü, kod)
@@ -40,6 +40,14 @@ Silme (`DELETE /assistants/{id}`) tek adımda ve geri alınamaz:
 3. Portal: "Sil" → "Arşivle" (bağımlılık listesiyle onay penceresi); "Arşiv" süzgeci; arşivdeki kartta "Arşivden
    çıkar" ve "Kalıcı sil"; sohbette arşivdeki asistanın konuşması okunur ve bilgi satırı.
 4. Belge: ADR-074, docs/02, 03, 10. Test: birim + API + DB; e2e arşivle → sohbet okunur → arşivden çıkar.
+
+## 3b. Kanıt (2026-10-19)
+
+Göç 0065; studio `AssistantArchive` (arşivle / çıkar / etki / kalıcı sil), harness `PgAssistantWorkload`, çözücü ve
+portal sohbetinde `assistant_archived`, görev tetiğinde duraklatma; portal arşiv kontrolleri. Arka uç 2004 test (API,
+DB: alt asistan sorgusu, süren iş sayımı ve iptali; çözücü), ön yüz 189; e2e `assistants.spec` (arşivle → liste →
+arşivdekileri göster → kalıcı sil) iki boyutta, `evaluations.spec`, `tasks.spec`. Ops `eval-setup --remove` ve e2e
+temizliği arşivden siler. Sapma: kalıcı silmede dört göz uygulanmadı (ADR-074).
 
 ## 4. Kararlar (TL)
 

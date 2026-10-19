@@ -746,6 +746,18 @@ GET    /tenants/me/webhooks/{id}/deliveries      → son 20 teslim [{id, event, 
   makinesi (`MCP_DEV_HOSTS`) http olabilir. Sınır `webhooks_per_tenant` (`webhook_limit_reached`); askıdaki adrese
   deneme `webhook_suspended`.
 
+### Asistan arşivi (AR, ADR-074)
+
+```
+GET    /assistants/{id}/archive-impact  (owner/admin) → {busy_runs, tasks, delegated_by[], embed_enabled, api_calls_30d}
+POST   /assistants/{id}/archive {cancel_runs?} → 204   süren iş varsa 409 assistant_busy (cancel_runs ile iptal edilir)
+POST   /assistants/{id}/unarchive       → 204
+DELETE /assistants/{id}                 (owner) → 204  yalnızca arşivden (assistant_not_archived); kullanılıyorsa
+                                                       409 assistant_delete_blocked {details: [{field, issue}]}
+```
+
+`AssistantOut.archived_at`. Arşivdeki asistanla sohbet / API / gömme / alt asistan / görev: 409 `assistant_archived`.
+
 ### Otonom görevler (OT O1, ADR-073; owner/admin)
 
 ```

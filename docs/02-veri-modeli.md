@@ -1016,3 +1016,9 @@ CREATE TABLE agent_tasks (                          -- harness; RLS + FORCE, his
 ALTER TABLE runs ADD task_id uuid;                  -- görevin koşuları (görev geçmişi), kanal 'task'
 -- runs.channel ve tool_rules.channels kısıtlarına 'task' eklendi
 ```
+
+## Asistan arşivi (göç 0065, ADR-074)
+
+```sql
+ALTER TABLE assistants ADD archived_at timestamptz, ADD archived_by text;   -- arşivde: hiçbir kanalda çalışmaz
+```

@@ -3053,3 +3053,24 @@ rapor). TL kararı (2026-10-18): tam otonomi tek bir sisteme özel değil, çeki
 **Sonuç.** O1 kabul ölçütü canlıda: form → DBOS zamanlaması → şimdi çalıştır → sahibin anahtarıyla `/v1/runs` →
 geçmişte tamamlanan cevap (e2e `tasks.spec.ts`, iki boyut). O2: olay tetikleyicisi (imzalı gelen webhook), kademe 1–2
 (taslak / onay kuyruğu), üye görevleri.
+
+## ADR-074 — Asistan arşivi: silme yerine pasife alma (AR, 2026-10-19)
+
+**Bağlam.** Silme tek adımdı ve onunla açılan bütün konuşmaları, geri bildirimleri, sürümleri, gömme ayarlarını ve
+değerlendirme setlerini götürüyordu; süren / onay bekleyen koşu, bağlı görev ve onu alt asistan olarak kullanan asistan
+denetlenmiyordu (TL: "işi bitmeden silinememeli").
+
+**Karar (TL 2026-10-19; K1 kalıcı silme yalnızca arşivden, K2 kalıcı silmede konuşmalar silinir).**
+- **Arşiv** (`assistants.archived_at`, göç 0065): varsayılan eylem. Arşivdeki asistan hiçbir kanalda çalışmaz —
+  katalog okuması bayrağı taşır, harness çözücüsü (portal, API, gömme, alt asistan, değerlendirme) ve portal sohbeti
+  `assistant_archived` (409) döner; Agent Protocol listesinde yok; üye listesinde yok; görevler tetikte durur. Konuşmaları
+  okunur kalır, analitik ve denetim kaydı adıyla durur. "Arşivden çıkar" geri getirir.
+- **Süren iş:** kuyrukta / çalışan / onay bekleyen koşu varken arşivlenmez (`assistant_busy`); `cancel_runs` ile koşular
+  iptal edilip arşivlenir (iptal `/v1/runs` iptaliyle aynı anlam). Arşivlemeden önce etki listesi: görevler, onu alt
+  asistan olarak kullananlar (taslak ya da yayın sürümü), gömme, son 30 günde API çağrısı.
+- **Kalıcı silme:** yalnızca owner, yalnızca arşivden (`assistant_not_archived`); süren koşu, görev ya da onu alt asistan
+  olarak kullanan (arşivde olmayan) asistan varsa `assistant_delete_blocked` (ayrıntıyla). Giden veri değişmedi.
+- Studio süren işi ve görevleri harness tablolarından dar bir okuma portuyla (`AssistantWorkload`) görür.
+
+**Sapma.** Planda "dört göz açıksa kalıcı silme istekle" vardı; uygulanmadı (kalıcı silme zaten owner'a ve arşive
+bağlı). İstenirse dört göz türü olarak eklenir.

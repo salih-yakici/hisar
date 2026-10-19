@@ -437,3 +437,11 @@ Gruplar koleksiyon erişimini belirler; ilişki ekranda açıklanmalı.
   özel cron), e-posta bildirimi. Açıklama: görev oluşturanın hesabıyla çalışır, yalnızca okur.
 - **Ayrıntı** (`/gorevler/<id>`, e-postadaki bağlantı): bilgi, düzenle / sil, geçmiş (durum, süre, adım sayısı, "Cevabı
   göster", koşu ayrıntısına bağlantı). Boş geçmişte ve süren koşuda 5 sn'de bir yenilenir.
+
+## Asistan arşivi (ADR-074)
+
+- Asistan ayrıntısında "Sil" yerine **"Arşivle"**: onay penceresi etkileri listeler (görevler, alt asistan olarak
+  kullananlar, gömme, API çağrıları); süren iş varsa "İptal edip arşivle" kutusu işaretlenmeden düğme kapalı.
+- Arşivdeki asistanda uyarı satırı, **"Arşivden çıkar"** ve (yalnızca kurum sahibi) **"Kalıcı sil"**; engeller
+  pencerede listelenir.
+- Listede arşivdekiler gizli; **"Arşivdekileri göster (n)"** ile görünür, kartta "Arşivde" rozeti.
