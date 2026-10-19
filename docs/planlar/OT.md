@@ -164,6 +164,114 @@ tamamlandı). Canlıda bulunan hata: kararın yeni görev anahtarıyla arka plan
 sayfasında (Onaylar ekranı ve üst çubuk sayacı yok), toplu onay yok, bekleyen onay göstergesi yerine `awaiting`
 sayacı, alarm eşiği %50 + en az 4 koşu/saat; kademe 2'yi üye de açar (K2).
 
+## 8. O3 ayrıntılı plan — kurallara uyan yazma kendiliğinden (kademe 3)
+
+**Durum: TL onayı bekliyor.** Önceki aşama O2 (§7). Hazır çözüm kontrolü (§6): yeni kütüphane yok, yeni servis yok.
+Kullanılacaklar:
+- kurum araç kuralları (ADR-049: araç + argüman koşulları, `task` kanalı zaten var);
+- izin katmanının tek karar noktası (`policy.decide`) ve otomatik yazma kaydı (`record_auto`, ADR-046);
+- DG ölçümü (tekrar, kararsızlık, beklenen araç örüntüsü; ADR-047);
+- dört göz (`uow.approvals.propose`, ADR-052);
+- kullanıcı kimlikli bağlantı (`identity_mode`, ADR-072).
+
+**Hedef:** görev, kurumun açıkça izin verdiği yazma işlemlerini (araç + argüman kuralı) onay beklemeden yapar. Kurala
+uymayan her yazma O2'deki gibi sahibinin onay kutusuna düşer. Kademe 3 kendiliğinden açılmaz, kendiliğinden kapanabilir.
+
+**1. Otomatik izin kuralı (kurum kuralı, yeni sonuç `auto`):**
+- Kurum kurallarına dördüncü sonuç: **"Görevde kendisi yapsın"** (`auto`). Yalnızca yazma aracında ve yalnızca `task`
+  kanalında geçerli; başka kanalda kayıt reddedilir (`tool_rule_invalid`).
+- Koşullar bugünkü gibi (eşit, içinde, ≤, örüntü…). Örnek: `jira.transitionIssue`, `fields.project.key in [SCRUM]` ve
+  `transition.name eq Done`.
+- Sıra ve daraltma kuralı korunur: önce `deny` / `approve` kuralları; `auto` yalnızca kademe 3 görevde ve yalnızca
+  eşleşen çağrıda onayı kaldırır. Eşleşmeyen çağrı onaya, `deny` eşleşirse engel.
+- `auto` kuralını yalnızca owner/admin yazar. Kurum dört göz bayrağı "kurum kuralları" açıksa bugünkü gibi onaya düşer.
+
+**2. Kademe 3'ün kapısı (görev başına, üç şartın hepsi):**
+- **Ölçüm (DG):** asistanın yayındaki sürümünde son 30 gün içinde biten bir değerlendirme olmalı.
+  - Geçme oranı ≥ %95, kararsız soru ≤ %5, en az 3 tekrar.
+  - Görevin `auto` kuralına giren her araç için en az 3 soru, beklenen araç örüntüsüyle.
+  - Değerlendirmede yazma kuru çalışır; doğru araç ve argümanla çağrılması ölçülür.
+- **Kimlik:** otomatik yazma yalnızca kullanıcı kimlikli bağlantıda (`user` ya da `mixed`), sahibinin belirteciyle
+  (ADR-072 K1 korunur). Kurum kimlikli bağlantıda eşleşen çağrı da onaya düşer.
+- **Dört göz:** kademe 3'e geçiş her zaman değişiklik isteğidir, kurum bayrağına bağlı değildir. İstek türü
+  `task_autonomy`; istekte görev, asistan sürümü, kural listesi ve ölçüm özeti dondurulur. İsteyen görevin sahibi
+  (üye olabilir), onaylayan ondan farklı bir owner/admin olur. Tek yöneticili kurumda açılamaz ve nedeni söylenir.
+
+**3. Çalışma anı (tek yol):**
+- Tetikte `TaskFire` kapıyı yeniden denetler. Tutmazsa görev **kademe 2'ye iner** ve koşu yine yapılır, kademe 2'yle.
+  İndirme nedenleri:
+  - yeni sürüm yayınlandı ve ölçümü yok;
+  - ölçüm 30 günden eski ya da eşiğin altında;
+  - kural silindi;
+  - bağlantı kurum kimliğine döndü.
+
+  Her indirmede denetim kaydı (`task.level_lowered`, neden kodu) ve sahibine bildirim yazılır.
+- Görev anahtarında `task_level=3`. İzin katmanında `task` + 3 → `approve`. Kural değerlendirmesinde `auto` eşleşirse
+  çağrı onaysız çalışır (bugünkü `api_auto_tools` dalının görev karşılığı) ve `record_auto` ile denetime yazılır
+  (görev, araç, bağlantı; argüman yok).
+- **Bütçe:**
+  - `task_auto_writes_per_run` (5) ve `task_auto_writes_per_day` (görev başına, 50) var. Aşılınca sonraki yazmalar
+    onaya düşer, sahibine bildirim gider.
+  - Token, süre ve adım sınırları mevcut koşu sınırlarıdır.
+- **Hata:** otomatik yazma bağlı sistemde başarısız olursa koşu sürer (model hatayı görür). Aynı görevde 24 saatte
+  `task_auto_failures_to_lower` (3) başarısız otomatik yazma olursa görev kademe 2'ye iner.
+
+**4. Portal:**
+- Görev formunda dördüncü seçenek **"Kurallara uyanları kendisi yapar"**. Seçilince kapı listesi görünür: ölçüm ✓/✗
+  (son değerlendirme, oran, eksik araç sorusu), kimlik ✓/✗, uygun kural sayısı. Hepsi tutunca kaydetme "Onaya gönder"
+  olur; istek Kurum › Onay istekleri'ne düşer.
+- Kurum kurallarında sonuç seçeneği "Görevde kendisi yapsın". Bu sonuç seçilince kanal `task`'a kilitlenir.
+- Görev geçmişinde otomatik yapılan işlemler "Kendisi yaptı" rozetiyle ve araç adıyla görünür. Kademe indiyse görev
+  ayrıntısında neden yazar ve "Yeniden iste" düğmesi çıkar.
+
+**5. Gözlem:**
+- Göstergeler:
+  - `hisar_task_auto_writes_total{outcome: ok | failed | over_budget}`;
+  - `hisar_task_level_lowered_total{reason}`.
+- Alarmlar:
+  - `TaskAutoWriteFailureRateHigh`: 1 saatte en az 5 otomatik yazma ve %20'den fazlası başarısız;
+  - `TaskAutoBudgetExceeded`: bütçe aşımı oranı.
+
+**6. Belge:** ADR-075 (kademe 3, kapı, `auto` kuralı), ADR-049 eki (yeni sonuç), ADR-052 eki (`task_autonomy` isteği),
+docs/02, 03, 07, 10, 11.
+
+**Test:**
+- Kural:
+  - `auto` yalnızca `task` kanalında ve yazma aracında;
+  - sıra (`deny` önce gelir);
+  - eşleşen çağrı onaysız, eşleşmeyen onaya.
+- Kapı:
+  - eşik altı, eski ve sürümü tutmayan ölçüm;
+  - eksik araç sorusu;
+  - kurum kimlikli bağlantı.
+- Dört göz:
+  - isteyen kendisi onaylayamaz;
+  - tek yöneticili kurumda kapalı;
+  - hedef değişince istek geçersiz.
+- Çalışma anı:
+  - tetikte kapı tutmazsa kademe 2 ve bildirim;
+  - bütçe aşımı onaya düşer;
+  - üst üste hata kademe indirir;
+  - denetim kaydında argüman yok.
+- API + DB (RLS).
+
+Canlı: demo MCP yazma aracıyla `auto` kuralı, ölçüm, dört göz (iki yöneticili e2e kiracısı), olay → kendisi yaptı;
+kuralı tutmayan argüman → onay kutusu. E2E: kademe 3 isteği → onay → olay → "Kendisi yaptı".
+
+**Kararlar (TL):**
+- K1 — İzin kaynağı ne olsun? Öneri: kurum kuralına yeni `auto` sonucu (argüman koşulu zaten orada, tek yerde
+  yönetilir). Alternatif: görevde araç listesi; argüman koşulu yeniden yazılmak zorunda kalır.
+- K2 — `api_auto_tools` bu aşamada kurallara taşınsın mı (§3'teki "her kanal")? Öneri: hayır. API'nin bugünkü davranışı
+  değişmez; taşıma, geçişi olan ayrı bir iş olarak ele alınır.
+- K3 — Ölçüm eşikleri ne olsun? Öneri:
+  - %95 geçme, kararsızlık ≤ %5, ≥ 3 tekrar;
+  - son 30 gün;
+  - otomatik araç başına ≥ 3 soru.
+
+  Eşikler kısıt olarak tanımlanır (`task_autonomy_min_score` vb.); kurum yükseltebilir, düşüremez.
+- K4 — Kademe 3'ü kim isteyebilir? Öneri: görevin sahibi (üye de), onay ondan farklı bir owner/admin'den. Alternatif:
+  yalnızca owner/admin ister.
+
 ## 5. Kapsam dışı
 
 Ajanlar arası dış protokol (A2A; §16 ayrı satır), çok ajanlı serbest sohbet (ajanlar kendi aralarında uzun
