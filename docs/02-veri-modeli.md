@@ -345,10 +345,12 @@ CREATE TABLE eval_runs (
   cases jsonb NOT NULL,                         -- başlatıldığı andaki setin kopyası
   actor jsonb NOT NULL,                         -- başlatanın subject/rol/grupları: işçi aynı yetkiyle çağırır
   total, done, passed, partial, failed int, error text, created_at, started_at, finished_at,
+  repeats int NOT NULL DEFAULT 1 CHECK (1–10),  -- göç 0061 (DG): set kaç kez koştu; total = soru × repeats
   FOREIGN KEY (tenant_id, assistant_id) REFERENCES assistants (tenant_id, id) ON DELETE CASCADE
 );
-CREATE TABLE eval_results (                     -- soru başına; soru/beklenen anlık görüntü
-  tenant_id, run_id, position, PRIMARY KEY (tenant_id, run_id, position),
+CREATE TABLE eval_results (                     -- soru × deneme; soru/beklenen anlık görüntü
+  tenant_id, run_id, position, attempt int NOT NULL DEFAULT 0,   -- göç 0061: PRIMARY KEY (…, position, attempt)
+  problems text[] NOT NULL DEFAULT '{}',        -- ajan katmanının o denemede yakaladığı sorunlar (neden adı)
   case_id uuid, question, expected, refuse, answer text,
   verdict text CHECK (verdict IN ('correct', 'partial', 'incorrect', 'error')), reason text,
   must_include_ok, source_ok, refuse_ok boolean, passed boolean, sources jsonb, duration_ms, tokens int,

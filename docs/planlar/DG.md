@@ -1,6 +1,6 @@
 # DG — Ajan güvenilirliği ölçümü: yazma akışları, tekrar, başarı oranı (çekirdek)
 
-**Durum: plan onaylandı (TL, 2026-10-19: "onaylıyorum başla").** Kaynak: TL (2026-10-18). Sıra: AY → **DG** → KK → OT. Boyut: M.
+**Durum: kod tamamlandı; ilk set (adım 5) sunucuda TL'de. Plan onaylandı (TL, 2026-10-19: "onaylıyorum başla").** Kaynak: TL (2026-10-18). Sıra: AY → **DG** → KK → OT. Boyut: M.
 Herhangi bir bağlı sistem ve asistan için çalışır; Jira yalnızca ilk set.
 
 ## 1. Bugün
@@ -53,3 +53,19 @@ oran Langfuse deneyleriyle (yığında, H19), iz denetimi kendi modülümüzde +
 
 Model değişikliği (ölçüm sonucu ayrı karar: daha güçlü model / ince ayar); LLM yargıç ile serbest metin puanlama
 (var olan yargıç kalır).
+
+## 5. Adım kanıtları
+
+- **Adım 1:** `repeats` (göç 0061, `eval_repeats_max`), koşucu soru × deneme yazar ve kaldığı denemeden sürer;
+  `unstable` SQL'de (kilitli okumada sayılmaz). Langfuse deneyi ölçüm betiklerinde zaten var (H19); portal
+  değerlendirmesi kendi tablosunda.
+- **Adım 2:** tip önekleri (`TYPE_PREFIXES`), kayıt önerisi tipli; `context.problems` (harness) → `ChatAnswer` →
+  `ProbeReply` → `eval_results.problems`.
+- **Adım 3:** `reliability` (koşu izindeki `retry` nedenleri; değerlendirme / önizleme hariç), sağlık kartı ve asistan
+  analitiği; değerlendirme ekranında tekrar, oran / kararsız, sorunlar.
+- **Adım 4:** sohbet adayından "Senaryo olarak kaydet" (mevcut kayıt özelliğine köprü; masraflı kayıt yöneticinin
+  onayıyla başlar).
+- **Otonomi kapısı girdisi:** ayrı saklama gerekmedi — son koşunun `passed/total` ve `unstable` değeri.
+- **Testler:** arka uç 1929+ (birim, API, DB), ön yüz 183; e2e `agent-eval.spec.ts` (masaüstü) geçti, ekran görüntüsü
+  kontrol edildi.
+- **Adım 5 (sunucu):** Jira asistanında "Bağlı sistemden kaydet" ile 10 yazma senaryosu, `Tekrar: 3`.

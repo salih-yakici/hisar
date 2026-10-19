@@ -1798,6 +1798,14 @@ iki çalıştırma arasında taşımak); ortam başına ayrı API anahtarı (ana
 **Ek (H14, ADR-054).** Alt asistanda onaylı yazma (öneri üst sohbetin kartı), derinlik 2 ve aynı turda paralel alt
 asistan geldi; "derinlik 1, yazma yok" sınırı kalktı.
 
+**Ek (DG, 2026-10-19): tekrar ve güvenilirlik.** Set N kez koşar (`repeats`, kurum sınırı `eval_repeats_max`, göç
+0061: sonuç soru × deneme); soru başına oran ve kararsız soru sayısı. Argüman örüntüsünde tip önekleri (`sayı:=2` —
+metin "2" geçmez); kayıt önerisi sayı / mantıksal argümanı tipli önerir. Ajan katmanının bir cevapta yakaladığı
+sorunlar (`context.problems`, neden adı) sonuca yazılır; gerçek kullanımdaki yeniden denemeler asistan sağlığında
+(koşu izi, `retry` olayları). Hazır çözüm ölçüldü: `agentevals` 0.0.9 bizim denetimin alt kümesi (uyum 2/6; sayı
+sınırı, yasak araç, alt asistan içi çağrı ve davranışlar yok), OpenAI istemcisi bağımlılığı → eklenmedi; tekrar ve
+oran ölçüm betiklerinde Langfuse deneyiyle (H19). OT kademe kapısı son koşunun başarı ve kararsızlık oranını okur.
+
 ## ADR-048 — Ölçek: araç kataloğu, anlamsal araç seçimi, çok kopyalı yürütücü, webhook
 
 **Sorun.** Kurum yüzlerce sistem bağlayabilir. agent-service her çalıştırmada LiteLLM `/mcp` ucundan kurumun bütün

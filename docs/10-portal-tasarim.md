@@ -324,7 +324,11 @@ ver" anahtarı (yalnızca asistanda onaylı yazma açıkken; ziyaretçi kimliği
 **Ajan değerlendirmesi, alt asistan, ortamlar (H7, ADR-047):** Değerlendirme › Soru seti'nde her sorunun altında
 açılır "Ajan beklentileri" (beklenen araçlar + girdi örüntüsü, yasak araçlar, davranış, adım / token sınırı, kayıtlı
 yanıtlar); üstte "Bağlı sistemden kaydet" (soru bir kez çalışır, önerilen senaryo düzenleyiciye eklenir). Sonuç
-ayrıntısında ajan kontrolleri rozet olarak ve adım listesi. Koşu çubuğunda hedef (Taslak / Test vN / Üretim vN).
+ayrıntısında ajan kontrolleri rozet olarak ve adım listesi. Koşu çubuğunda hedef (Taslak / Test vN / Üretim vN)
+ve **Tekrar** (1 / 2 / 3 / 5 kez, DG): sonuçta soru başına "2/3" ve "kararsız" rozeti, deneme numarası, ajan
+katmanının yakaladığı sorunlar; özet satırında "Kararsız soru". Adaylar'da **Senaryo olarak kaydet** (soru "Bağlı
+sistemden kaydet" alanına gelir). Asistan sağlığında **Güvenilirlik** kartı (yeniden denenen model hataları,
+nedene göre). Argüman örüntüsünde tip önekleri: `sayı:` `metin:` `dizi:` `nesne:` `mantıksal:` (ör. `sayı:=2`).
 ③ Yetenekler'de "Diğer asistanlar" (yayınlanmış asistanlar, seçilince "Ne zaman sorulsun?"). Yaşam döngüsü
 şeridinde "Teste yayınla", test sürümü üretimden farklıysa "Testte: vN" rozeti ve "Üretime al" (kurallar ve
 üretime göre fark); Sürümler'de "Testte" rozeti; gömme panelinde ortam seçimi; API sekmesinde `@test` notu. Sohbet

@@ -510,15 +510,19 @@ PUT    /assistants/{id}/eval/cases            {cases: [...]} → set bütünüyl
 POST   /assistants/{id}/eval/cases/import     multipart `file` (.xlsx | .csv, ≤ 2 MB) → okunmuş satırlar; KAYDETMEZ
 POST   /assistants/{id}/eval/suggestions      {existing?: [soru]} → aday sorular (bağlı dokümanlardan); KAYDETMEZ
 GET    /assistants/{id}/eval/runs             → son 20 koşu [{id, status, draft, total, done, passed, partial,
-                                                 failed, error, created_at, started_at, finished_at}]
-POST   /assistants/{id}/eval/runs             {draft?: {definition, collection_ids}, target?: draft|test|production}
-                                               → 202 koşu (kuyrukta); test / üretim o ortamın sürümünü koşar
+                                                 failed, error, created_at, started_at, finished_at, repeats,
+                                                 unstable}]
+POST   /assistants/{id}/eval/runs             {draft?: {definition, collection_ids}, target?: draft|test|production,
+                                                repeats?: 1–10 (≤ eval_repeats_max)}
+                                               → 202 koşu (kuyrukta); test / üretim o ortamın sürümünü koşar;
+                                               DG: `repeats` set kaç kez (total = soru × repeats; `unstable` hem
+                                               geçen hem kalan soru)
 POST   /assistants/{id}/eval/record           {question} → {case (önerilen senaryo, KAYDEDİLMEDİ), answer, steps[],
                                                  truncated}; bağlı sistem okumaları canlı, yazma kuru (ADR-047)
 GET    /assistants/{id}/eval/mock-tools       → [{connection, tool, recorded_at}] (kayıtlı araç şemaları)
 GET    /assistants/{id}/eval/runs/{run}       → {run, results: [{position, question, expected, refuse, answer,
                                                  verdict, reason, must_include_ok, source_ok, refuse_ok, passed,
-                                                 sources[], duration_ms}]}
+                                                 sources[], duration_ms, attempt, problems[]}]} (soru, deneme sırasıyla)
 POST   /assistants/{id}/eval/runs/{run}/cancel → koşu (kuyruktaki/çalışan iptal olur)
 ```
 
