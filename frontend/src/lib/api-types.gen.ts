@@ -6078,6 +6078,11 @@ export interface components {
              * @enum {integer}
              */
             level: 0 | 1 | 2;
+            /**
+             * Mine
+             * @default false
+             */
+            mine: boolean;
             /** Name */
             name: string;
             /**

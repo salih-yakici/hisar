@@ -5,9 +5,17 @@ import { toast } from "sonner"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { errorMessage } from "@/lib/errors"
+import { k } from "@/lib/i18n"
 import type { Task } from "../api"
 import { usePauseTask, useResumeTask, useRunTask } from "../hooks"
 import { fromCron } from "../schedule"
+
+/** Kademe (OT O2): 0 salt okunur · 1 öneri (yazma kuru) · 2 sahibinin onayıyla. */
+export const LEVELS = {
+  0: k("Yalnızca okur"),
+  1: k("Önerir, yazmaz"),
+  2: k("Sahibinin onayıyla yazar"),
+} as const
 
 export function useScheduleText() {
   const { t } = useTranslation()

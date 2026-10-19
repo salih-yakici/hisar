@@ -1,4 +1,4 @@
-/** Görev formu (OT O1): ad, yayındaki asistan, talimat, zamanlama kalıbı, bildirim. Görev yalnızca okur (kademe 0). */
+/** Görev formu (OT O1–O2): ad, yayındaki asistan, talimat, zamanlama kalıbı, kademe (yazma), bildirim. */
 import { useState } from "react"
 import type { FormEvent } from "react"
 import { useTranslation } from "react-i18next"
@@ -10,12 +10,18 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import { errorMessage } from "@/lib/errors"
+import { k } from "@/lib/i18n"
 import type { Task, TaskInput } from "../api"
 import { useCreateTask, useTaskAssistants, useUpdateTask } from "../hooks"
 import { DEFAULT_SCHEDULE, fromCron, toCron } from "../schedule"
 import type { Preset, Schedule } from "../schedule"
 
 const WEEKDAYS = ["1", "2", "3", "4", "5", "6", "7"] as const
+const LEVEL_HELP = {
+  0: k("Görev bağlı sistemlere hiç yazmaz."),
+  1: k("Yazma işlemleri yapılmaz, öneri olarak geçmişe düşer; “Uygula” ile onaylı çalıştırabilirsin."),
+  2: k("Her yazma işlemi senin onay kutuna düşer; onaylamazsan hiçbir şey yazılmaz."),
+} as const
 
 export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) {
   const { t } = useTranslation()
@@ -27,6 +33,7 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
   const [instructions, setInstructions] = useState(task?.instructions ?? "")
   const [schedule, setSchedule] = useState<Schedule>(task ? fromCron(task.cron) : DEFAULT_SCHEDULE)
   const [notify, setNotify] = useState<TaskInput["notify"]>(task?.notify ?? "failure")
+  const [level, setLevel] = useState<NonNullable<TaskInput["level"]>>(task?.level ?? 0)
   const saving = create.isPending || update.isPending
   const error = create.error ?? update.error
   const set = (patch: Partial<Schedule>) => setSchedule((s) => ({ ...s, ...patch }))
@@ -48,7 +55,7 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
       instructions,
       cron: toCron(schedule),
       notify,
-      level: task?.level ?? 0,
+      level,
     }
     try {
       if (task) await update.mutateAsync({ id: task.id, ...body })
@@ -70,7 +77,7 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
         <DialogTitle>{task ? t("Görevi düzenle") : t("Yeni görev")}</DialogTitle>
         <DialogDescription>
           {t(
-            "Asistan bu talimatı zamanında senin hesabın ve yetkinle çalıştırır. Görevler yalnızca okur; bağlı sistemlere yazmaz."
+            "Asistan bu talimatı zamanında senin hesabın ve yetkinle çalıştırır. Bağlı sistemlere yazıp yazmayacağını kademe belirler."
           )}
         </DialogDescription>
       </DialogHeader>
@@ -202,6 +209,20 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
           )}
         </FormField>
       )}
+      <FormField id="gorev-kademe" label={t("Yazma")} help={t(LEVEL_HELP[level])}>
+        {(aria) => (
+          <NativeSelect
+            id="gorev-kademe"
+            {...aria}
+            value={String(level)}
+            onChange={(e) => setLevel(Number(e.target.value) as 0 | 1 | 2)}
+          >
+            <NativeSelectOption value="0">{t("Yalnızca okur")}</NativeSelectOption>
+            <NativeSelectOption value="1">{t("Önerir, yazmaz")}</NativeSelectOption>
+            <NativeSelectOption value="2">{t("Benim onayımla yazar")}</NativeSelectOption>
+          </NativeSelect>
+        )}
+      </FormField>
       <FormField id="gorev-bildirim" label={t("E-posta bildirimi")}>
         {(aria) => (
           <NativeSelect

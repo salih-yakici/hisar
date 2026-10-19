@@ -39,7 +39,7 @@ async def _task(client, world, idp, scheduler):
 async def test_create_schedules_and_audits(client, idp, world, scheduler):
     t, _, task = await _task(client, world, idp, scheduler)
     tid = uuid.UUID(task["id"])
-    assert task["enabled"] and task["owner_subject"] == "u-acme" and task["notify"] == "failure"
+    assert task["enabled"] and task["owner_subject"] == "u-acme" and task["notify"] == "failure" and task["mine"]
     assert scheduler.schedules[tid] == {"tenant": t.id, "cron": "30 8 * * 1-5", "status": "ACTIVE"}
     assert any(a == "task.created" for tid_, a, _, _ in world.audit if tid_ == t.id)
 
@@ -191,7 +191,8 @@ async def test_member_owns_tasks_admin_sees_all_only_owner_edits(client, idp, wo
     r = await client.post("/tasks", json=_body(assistant["id"], name="İkinci"), headers=CSRF)
     assert r.json()["error"]["code"] == "task_limit_reached"
     await sign_in(client, idp, claims("u-acme", "acme"))
-    assert len((await client.get("/tasks")).json()) == 2
+    assert {x["id"]: x["mine"] for x in (await client.get("/tasks")).json()} == {admin_task["id"]: True,
+                                                                                 mine["id"]: False}
     r = await client.put(f"/tasks/{mine['id']}", json=_body(assistant["id"]), headers=CSRF)
     assert r.status_code == 403
     assert (await client.post(f"/tasks/{mine['id']}/pause", headers=CSRF)).json()["enabled"] is False

@@ -1,4 +1,4 @@
-/** Otonom görevler listesi (OT O1, owner/admin): görev ekle, şimdi çalıştır, durdur / başlat, tümünü durdur. */
+/** Otonom görevler listesi (OT O1–O2): görev ekle, şimdi çalıştır, durdur / başlat; tümünü durdur yöneticinin. */
 import { useState } from "react"
 import { Link } from "@tanstack/react-router"
 import { PlusIcon } from "lucide-react"
@@ -23,9 +23,9 @@ import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import { useStopAllTasks, useTaskAssistants, useTasks } from "../hooks"
 import { TaskForm } from "./task-form"
-import { TaskActions, TaskStatus, useScheduleText } from "./task-parts"
+import { LEVELS, TaskActions, TaskStatus, useScheduleText } from "./task-parts"
 
-export function TasksPanel() {
+export function TasksPanel({ manager }: { manager: boolean }) {
   const { t } = useTranslation()
   const tasks = useTasks()
   const assistants = useTaskAssistants()
@@ -66,7 +66,12 @@ export function TasksPanel() {
                 <TaskStatus task={task} />
               </span>
               <span className="text-xs text-muted-foreground">
-                {[names.get(task.assistant_id) ?? t("Asistan bulunamadı"), scheduleText(task.cron)].join(" · ")}
+                {[
+                  names.get(task.assistant_id) ?? t("Asistan bulunamadı"),
+                  scheduleText(task.cron),
+                  t(LEVELS[task.level ?? 0]),
+                  ...(task.mine ? [] : [t("Başka bir kullanıcının")]),
+                ].join(" · ")}
               </span>
               <span className="text-xs break-words text-muted-foreground">
                 {!task.enabled && task.paused_reason
@@ -84,7 +89,7 @@ export function TasksPanel() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        {tasks.data && tasks.data.some((x) => x.enabled) ? <StopAll /> : <span />}
+        {manager && tasks.data?.some((x) => x.enabled) ? <StopAll /> : <span />}
         {(tasks.data?.length ?? 0) > 0 && addButton}
       </div>
       {body}

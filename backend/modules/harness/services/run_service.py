@@ -123,7 +123,7 @@ class RunService:
             raise AppError("run_not_waiting", 409, "Çalıştırma bu işlem için onay beklemiyor")
         command = {"action": {"id": str(action_id), "decision": b["decision"]}}
         if b.get("background") is True:
-            queued = await self._store.requeue(run.tenant_id, run.id, action_id,
+            queued = await self._store.requeue(run.tenant_id, run.id, action_id, key_ref(caller.key),
                                                self._sealer().seal(caller.key, str(run.id)), command)
             if queued is None:                       # arada başka karar geldi
                 raise AppError("run_not_waiting", 409, "Çalıştırma bu işlem için onay beklemiyor")

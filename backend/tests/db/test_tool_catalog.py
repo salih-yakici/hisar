@@ -114,9 +114,10 @@ async def test_background_run_is_queued_with_row_and_cleared_when_done(app_sessi
     assert again.recovered and again.key_sealed == "v1.gizli"                             # düşen işin kurtarılması
     await store.update(acme, rid, "requires_action", {"text": "onay"}, {"action": {"id": str(aid)}})
     assert await store.claim(acme, rid) is None                                            # beklerken alınmaz
-    assert await store.requeue(acme, rid, uuid.uuid4(), "v1.yeni", {"action": {}}) is None   # başka işlem
-    queued = await store.requeue(acme, rid, aid, "v1.yeni", {"action": {"id": str(aid), "decision": "approve"}})
-    assert queued.status == "queued" and (await store.claim(acme, rid)).command["action"]["decision"] == "approve"
+    assert await store.requeue(acme, rid, uuid.uuid4(), "e" * 24, "v1.yeni", {"action": {}}) is None   # başka işlem
+    queued = await store.requeue(acme, rid, aid, "e" * 24, "v1.yeni",
+                                 {"action": {"id": str(aid), "decision": "approve"}})
+    assert queued.status == "queued" and queued.key_ref == "e" * 24 and (await store.claim(acme, rid)).command["action"]["decision"] == "approve"
     await store.update(acme, rid, "completed", {"text": "tamam"})
     client.destroy()
     async with owner_engine.connect() as conn:

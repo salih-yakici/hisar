@@ -192,14 +192,14 @@ class DbRunStore:
                             {"t": tenant_id, "id": run_id})
         return True
 
-    async def requeue(self, tenant_id: UUID, run_id: UUID, action_id: UUID, key_sealed: str,
+    async def requeue(self, tenant_id: UUID, run_id: UUID, action_id: UUID, key_ref: str, key_sealed: str,
                       command: dict) -> Run | None:
         async with tenant_session(self._sessions, tenant_id) as s:
             row = (await s.execute(text(f"""
-                UPDATE runs SET status = 'pending', key_sealed = :ks, command = CAST(:c AS jsonb)
+                UPDATE runs SET status = 'pending', key_ref = :kr, key_sealed = :ks, command = CAST(:c AS jsonb)
                  WHERE tenant_id = :t AND id = :id AND status = 'interrupted'
                    AND required_action -> 'action' ->> 'id' = :aid RETURNING {_COLS}"""),
-                {"t": tenant_id, "id": run_id, "aid": str(action_id), "ks": key_sealed,
+                {"t": tenant_id, "id": run_id, "aid": str(action_id), "kr": key_ref, "ks": key_sealed,
                  "c": json.dumps(command)})).first()
             if row is None:
                 return None

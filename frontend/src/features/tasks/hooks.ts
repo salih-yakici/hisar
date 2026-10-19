@@ -1,12 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import {
+  applyTask,
+  configureTrigger,
   createTask,
+  decideTaskAction,
   deleteTask,
   pauseTask,
   resumeTask,
   runTask,
   stopAllTasks,
+  taskApprovalsQueryOptions,
   taskAssistantsQueryOptions,
   taskKeys,
   taskQueryOptions,
@@ -27,6 +31,8 @@ export const useTaskRuns = (id: string) =>
     },
   })
 export const useTaskAssistants = () => useQuery(taskAssistantsQueryOptions)
+/** Onay kutusu 15 sn'de bir yenilenir (görev arka planda durup onay isteyebilir). */
+export const useTaskApprovals = () => useQuery({ ...taskApprovalsQueryOptions, refetchInterval: 15_000 })
 
 function useTaskMutation<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
   const queryClient = useQueryClient()
@@ -43,3 +49,6 @@ export const usePauseTask = () => useTaskMutation(pauseTask)
 export const useResumeTask = () => useTaskMutation(resumeTask)
 export const useRunTask = () => useTaskMutation(runTask)
 export const useStopAllTasks = () => useTaskMutation(stopAllTasks)
+export const useApplyTask = () => useTaskMutation(applyTask)
+export const useConfigureTrigger = () => useTaskMutation(configureTrigger)
+export const useDecideTaskAction = () => useTaskMutation(decideTaskAction)

@@ -68,12 +68,12 @@ class Store:
         self.jobs.append(run_job(tenant_id, run_id, thread_id=thread_id))
         return run
 
-    async def requeue(self, tenant_id, run_id, action_id, key_sealed, command):
+    async def requeue(self, tenant_id, run_id, action_id, key_ref, key_sealed, command):
         run = self.rows[run_id]
         if run.status != "requires_action" or run.required_action["action"]["id"] != str(action_id):
             return None
         self.exec[run_id] = {"key": key_sealed, "files": {}, "command": command}
-        self.rows[run_id] = run = replace(run, status="queued", durable=True)
+        self.rows[run_id] = run = replace(run, status="queued", durable=True, key_ref=key_ref)
         self.jobs.append(run_job(tenant_id, run_id, str(action_id)))
         return run
 
@@ -334,6 +334,29 @@ async def test_decision_in_background_resumes_on_worker():
     with pytest.raises(AppError) as again:                                   # karar bir kez
         await svc.act(API, rid, aid, {"decision": "approve", "background": True})
     assert again.value.code == "run_not_waiting"
+    assert await svc.execute_queued(API.tenant_id, rid) == "completed" and len(client.calls) == 1
+
+
+async def test_task_decision_with_fresh_task_key_resumes_on_worker():
+    """OT O2: görevde karar sahibine basılan yeni görev anahtarıyla gelir; koşu o anahtarla sürer (işçi anahtar
+    bağını yeni anahtara göre doğrular — eski anahtar kısa ömürlü, çoktan düşmüş olabilir)."""
+    model = ScriptedModel(tool_call("jira__createJiraIssue", ARGS), answer("SCRUM-12 açıldı."))
+    client, pending, store, tid = Client(), Pending(), Store(), str(uuid.uuid4())
+    first = replace(API, key="sk-task-ilk", purpose="task", task_id=tid, task_level=2,
+                    user="u-ayse")
+    fresh = replace(first, key="sk-task-karar")
+
+    async def auth(key):
+        if key != fresh.key:
+            raise AppError("invalid_api_key", 401, "x")
+        return fresh
+    svc = RunService(store, lambda caller, body, **kw: runner(model, APPROVE_DEF, client, pending).handle(
+        caller, body, **kw), Limits(), Files(), BOX, None, auth)
+    done = await svc.start(first, {"model": "assistant:jira-asistani", "input": "SCRUM'a kayıt aç"})
+    rid, aid = uuid.UUID(done.run["id"]), uuid.UUID(done.run["required_action"]["action"]["id"])
+    store.rows[rid] = replace(store.rows[rid], task_id=uuid.UUID(tid))
+    queued = await svc.act(fresh, rid, aid, {"decision": "approve", "background": True})
+    assert isinstance(queued, Accepted)
     assert await svc.execute_queued(API.tenant_id, rid) == "completed" and len(client.calls) == 1
 
 

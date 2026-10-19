@@ -1,29 +1,30 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
-import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { useMe } from "@/features/auth/hooks/use-me"
+import { TaskApprovals } from "@/features/tasks/components/task-approvals"
 import { TasksPanel } from "@/features/tasks/components/tasks-panel"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 
 export const Route = createFileRoute("/_app/gorevler")({ component: TasksPage })
 
-/** Otonom görevler (OT O1): zamanlanmış, salt okunur asistan işleri — owner/admin. */
+/** Otonom görevler (OT O1–O2): herkes kendi adına görev açar; yönetici kurumdakilerin hepsini görür ve durdurur.
+ * Onay bekleyen yazma işlemleri (kademe 2) sayfanın başında, sahibinin onay kutusunda. */
 function TasksPage() {
   const { t } = useTranslation()
   const me = useMe()
   useDocumentTitle(t("Görevler"))
-  const canManage = me.role === "owner" || me.role === "admin"
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title={t("Görevler")}
         description={t(
-          "Asistanlara zamanlanmış iş ver: her sabah özet, her hafta rapor. Görev, oluşturanın hesabı ve yetkisiyle çalışır ve yalnızca okur; bağlı sistemlere yazmaz."
+          "Asistanlara zamanlanmış ya da olayla tetiklenen iş ver: her sabah özet, kart kapanınca not. Görev, oluşturanın hesabı ve yetkisiyle çalışır; yazma işlemleri yalnızca onun onayıyla yapılır."
         )}
       />
-      {canManage ? <TasksPanel /> : <EmptyState description={t("Görevleri kurum yöneticileri yönetir.")} />}
+      <TaskApprovals />
+      <TasksPanel manager={me.role === "owner" || me.role === "admin"} />
     </div>
   )
 }

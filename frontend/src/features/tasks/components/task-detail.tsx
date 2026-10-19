@@ -1,7 +1,8 @@
-/** Görev ayrıntısı (OT O1): bilgi, düzenle / sil, koşu geçmişi (cevap metni; adımlar Analitik › Koşular'da). */
+/** Görev ayrıntısı (OT O1–O2): bilgi, düzenle (yalnızca sahibi) / sil, olay tetiği, koşu geçmişi (cevap metni ve
+ * kademe 1 önerileri — "Uygula" ile onaylı çalıştırılır; adımlar Analitik › Koşular'da). */
 import { useState } from "react"
 import { Link, useNavigate } from "@tanstack/react-router"
-import { PencilIcon } from "lucide-react"
+import { CheckCheckIcon, PencilIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { EmptyState } from "@/components/shared/empty-state"
@@ -24,9 +25,10 @@ import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import type { Task, TaskRun } from "../api"
-import { useDeleteTask, useTask, useTaskAssistants, useTaskRuns } from "../hooks"
+import { useApplyTask, useDeleteTask, useTask, useTaskAssistants, useTaskRuns } from "../hooks"
 import { TaskForm } from "./task-form"
-import { TaskActions, TaskStatus, useScheduleText } from "./task-parts"
+import { LEVELS, TaskActions, TaskStatus, useScheduleText } from "./task-parts"
+import { TaskTriggerSection } from "./task-trigger"
 
 const RUN: Record<string, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
   queued: { label: k("Sırada"), tone: "neutral" },
@@ -36,14 +38,14 @@ const RUN: Record<string, { label: string; tone: "success" | "warning" | "danger
   requires_action: { label: k("Onay bekliyor"), tone: "warning" },
 }
 
-export function TaskDetail({ taskId }: { taskId: string }) {
+export function TaskDetail({ taskId, manager }: { taskId: string; manager: boolean }) {
   const task = useTask(taskId)
   if (task.isPending) return <LoadingSkeleton rows={4} />
   if (task.isError) return <ErrorState error={task.error} onRetry={() => task.refetch()} />
-  return <Loaded task={task.data} />
+  return <Loaded task={task.data} manager={manager} />
 }
 
-function Loaded({ task }: { task: Task }) {
+function Loaded({ task, manager }: { task: Task; manager: boolean }) {
   const { t } = useTranslation()
   const assistants = useTaskAssistants()
   const scheduleText = useScheduleText()
@@ -61,6 +63,8 @@ function Loaded({ task }: { task: Task }) {
           <dd>{assistant?.name ?? t("Asistan bulunamadı")}</dd>
           <dt className="text-muted-foreground">{t("Zamanlama")}</dt>
           <dd>{scheduleText(task.cron)}</dd>
+          <dt className="text-muted-foreground">{t("Yazma")}</dt>
+          <dd>{t(LEVELS[task.level ?? 0])}</dd>
           <dt className="text-muted-foreground">{t("Talimat")}</dt>
           <dd className="break-words whitespace-pre-line">{task.instructions}</dd>
           {!task.enabled && task.paused_reason && (
@@ -72,17 +76,20 @@ function Loaded({ task }: { task: Task }) {
         </dl>
         <div className="flex flex-wrap items-center gap-2">
           <TaskActions task={task} />
-          <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
-            <PencilIcon aria-hidden /> {t("Düzenle")}
-          </Button>
+          {task.mine && (
+            <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
+              <PencilIcon aria-hidden /> {t("Düzenle")}
+            </Button>
+          )}
           <DeleteTask task={task} />
         </div>
       </section>
+      {(task.mine || manager) && <TaskTriggerSection task={task} canSecretUrl={manager} />}
       <section aria-labelledby="gorev-gecmis" className="flex flex-col gap-3">
         <h2 id="gorev-gecmis" className="text-base font-semibold">
           {t("Geçmiş")}
         </h2>
-        <History taskId={task.id} />
+        <History task={task} />
       </section>
       <Dialog open={editing} onOpenChange={setEditing}>
         <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
@@ -93,9 +100,9 @@ function Loaded({ task }: { task: Task }) {
   )
 }
 
-function History({ taskId }: { taskId: string }) {
+function History({ task }: { task: Task }) {
   const { t } = useTranslation()
-  const runs = useTaskRuns(taskId)
+  const runs = useTaskRuns(task.id)
   if (runs.isPending) return <LoadingSkeleton rows={3} />
   if (runs.isError) return <ErrorState error={runs.error} onRetry={() => runs.refetch()} />
   if (runs.data.length === 0)
@@ -103,14 +110,24 @@ function History({ taskId }: { taskId: string }) {
   return (
     <ul className="flex flex-col divide-y rounded-xl border bg-card shadow-xs" aria-label={t("Görev geçmişi")}>
       {runs.data.map((r) => (
-        <RunRow key={r.id} run={r} />
+        <RunRow key={r.id} run={r} task={task} />
       ))}
     </ul>
   )
 }
 
-function RunRow({ run }: { run: TaskRun }) {
+function RunRow({ run, task }: { run: TaskRun; task: Task }) {
   const { t } = useTranslation()
+  const apply = useApplyTask()
+  const doApply = async () => {
+    try {
+      await apply.mutateAsync(task.id)
+    } catch (e) {
+      toast.error(errorMessage(e))
+      return
+    }
+    toast.success(t("Görev onaylı çalıştırılıyor; her yazma işlemi onay kutuna düşecek."))
+  }
   const s = RUN[run.status] ?? { label: run.status, tone: "neutral" as const }
   return (
     <li className="flex flex-col gap-2 p-4">
@@ -129,6 +146,31 @@ function RunRow({ run }: { run: TaskRun }) {
           {t("Koşu ayrıntısı")}
         </Link>
       </span>
+      {run.proposed.length > 0 && (
+        <div className="flex flex-col gap-2 rounded-lg border border-dashed p-3 text-sm">
+          <span className="font-medium">
+            {t("{{count}} önerilen yazma işlemi (yapılmadı)", { count: run.proposed.length })}
+          </span>
+          <ul className="flex flex-col gap-1 text-[13px] text-muted-foreground">
+            {run.proposed.map((p, i) => (
+              <li key={i} className="font-mono break-all" translate="no">
+                {String(p.tool)}
+              </li>
+            ))}
+          </ul>
+          {task.mine && task.enabled && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="self-start"
+              disabled={apply.isPending}
+              onClick={() => void doApply()}
+            >
+              <CheckCheckIcon aria-hidden /> {t("Uygula")}
+            </Button>
+          )}
+        </div>
+      )}
       {run.answer ? (
         <details className="text-sm">
           <summary className="cursor-pointer text-muted-foreground select-none hover:text-foreground">

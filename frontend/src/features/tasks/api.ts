@@ -6,6 +6,8 @@ import type { components } from "@/lib/api-types.gen"
 export type Task = components["schemas"]["TaskOut"]
 export type TaskInput = components["schemas"]["TaskIn"]
 export type TaskRun = components["schemas"]["TaskRunOut"]
+export type TaskApproval = components["schemas"]["TaskApprovalOut"]
+export type TaskTrigger = components["schemas"]["TaskTriggerOut"]
 export type TaskAssistant = Pick<components["schemas"]["AssistantOut"], "id" | "slug" | "name" | "published_version">
 
 const one = (id: string) => `/tasks/${encodeURIComponent(id)}`
@@ -15,6 +17,7 @@ export const taskKeys = {
   one: (id: string) => ["tasks", id] as const,
   runs: (id: string) => ["tasks", id, "runs"] as const,
   assistants: ["tasks", "assistants"] as const,
+  approvals: ["tasks", "approvals"] as const,
 }
 
 export const tasksQueryOptions = queryOptions({
@@ -35,6 +38,12 @@ export const taskAssistantsQueryOptions = queryOptions({
   select: (list) => list.filter((a) => a.published_version != null),
 })
 
+/** Onay kutusu (OT O2): kendi görevlerinin onay bekleyen işlemleri. */
+export const taskApprovalsQueryOptions = queryOptions({
+  queryKey: taskKeys.approvals,
+  queryFn: ({ signal }) => api.get<TaskApproval[]>("/tasks/approvals", { signal }),
+})
+
 export const createTask = (body: TaskInput) => api.post<Task>("/tasks", body)
 export const updateTask = ({ id, ...body }: TaskInput & { id: string }) => api.put<Task>(one(id), body)
 export const deleteTask = (id: string) => api.delete<void>(one(id))
@@ -42,3 +51,10 @@ export const pauseTask = (id: string) => api.post<Task>(`${one(id)}/pause`)
 export const resumeTask = (id: string) => api.post<Task>(`${one(id)}/resume`)
 export const runTask = (id: string) => api.post<void>(`${one(id)}/run`)
 export const stopAllTasks = () => api.post<{ count: number }>("/tasks/stop-all")
+export const applyTask = (id: string) => api.post<void>(`${one(id)}/apply`)
+export const configureTrigger = ({ id, mode }: { id: string; mode: TaskTrigger["mode"] }) =>
+  api.post<TaskTrigger>(`${one(id)}/trigger`, { mode })
+export const decideTaskAction = ({ approval, approve }: { approval: TaskApproval; approve: boolean }) =>
+  api.post<void>(`/tasks/approvals/${encodeURIComponent(approval.run_id)}/${encodeURIComponent(approval.action_id)}`, {
+    decision: approve ? "approve" : "reject",
+  })

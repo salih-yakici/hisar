@@ -221,10 +221,11 @@ class RunStore(Protocol):
         """Bitmiş koşuyu siler; koşu yoksa None, sürüyorsa False."""
         ...
 
-    async def requeue(self, tenant_id: UUID, run_id: UUID, action_id: UUID, key_sealed: str,
+    async def requeue(self, tenant_id: UUID, run_id: UUID, action_id: UUID, key_ref: str, key_sealed: str,
                       command: dict) -> Run | None:
         """Onayda duran koşu kararla arka planda sürer: interrupted → pending + iş, aynı transaction'da. Koşu bu
-        işlem için beklemiyorsa (başka karar önce geldi) None."""
+        işlem için beklemiyorsa (başka karar önce geldi) None. Koşu kararı verenin anahtarıyla sürer (`key_ref`):
+        API'de aynı anahtar, görevde sahibine kararda basılan yeni görev anahtarı (OT O2)."""
         ...
 
     async def claim(self, tenant_id: UUID, run_id: UUID) -> Claimed | Literal["busy"] | None:

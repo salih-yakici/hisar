@@ -52,7 +52,7 @@ test("görev: oluştur → şimdi çalıştır → geçmiş → durdur", async (
 
     await page.getByRole("button", { name: `${name} görevini durdur` }).click()
     await expect(page.getByText("Görev durduruldu.")).toBeVisible()
-    await expect(page.getByText("Yönetici durdurdu")).toBeVisible()
+    await expect(page.getByText("Durduruldu", { exact: true })).toBeVisible()
     await expect(page.getByRole("button", { name: `${name} görevini şimdi çalıştır` })).toBeDisabled()
   } finally {
     const tasks = (await (await page.request.get("/api/tasks")).json()) as { id: string; name: string }[]

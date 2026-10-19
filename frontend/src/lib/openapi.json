@@ -8617,6 +8617,11 @@
             "title": "Level",
             "type": "integer"
           },
+          "mine": {
+            "default": false,
+            "title": "Mine",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"

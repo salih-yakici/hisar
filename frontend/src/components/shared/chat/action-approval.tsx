@@ -75,7 +75,9 @@ export function ActionApproval({
             </Button>
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
               <ClockIcon aria-hidden className="size-3.5" />
-              {t("{{count}} dk içinde onaylanmazsa geçersiz olur", { count: minutes })}
+              {minutes > 90
+                ? t("{{count}} saat içinde onaylanmazsa geçersiz olur", { count: Math.round(minutes / 60) })
+                : t("{{count}} dk içinde onaylanmazsa geçersiz olur", { count: minutes })}
             </span>
           </>
         ) : (

@@ -80,7 +80,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/asistanlar/katalog", label: k("Katalog"), icon: BookOpenIcon, exact: true },
       { to: "/skiller", label: k("Skill'ler"), icon: SparklesIcon, managerOnly: true },
       { to: "/playground", label: k("Playground"), icon: FlaskConicalIcon, managerOnly: true },
-      { to: "/gorevler", label: k("Görevler"), icon: AlarmClockIcon, managerOnly: true },
+      { to: "/gorevler", label: k("Görevler"), icon: AlarmClockIcon },
     ],
   },
   {

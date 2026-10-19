@@ -66,6 +66,7 @@ class TaskOut(BaseModel):
     created_at: datetime
     level: Literal[0, 1, 2] = 0
     trigger: Literal["none", "signed", "secret_url"] = "none"
+    mine: bool = False               # isteyenin kendi görevi (yalnızca sahibi düzenler, onaylar)
 
 
 class TaskRunOut(BaseModel):

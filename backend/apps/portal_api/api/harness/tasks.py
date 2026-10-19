@@ -27,8 +27,8 @@ router = APIRouter(prefix="/tasks")
 public = APIRouter(prefix="/v1/tasks")
 
 
-def _out(t: AgentTask) -> TaskOut:
-    return TaskOut(**asdict(t))
+def _out(t: AgentTask, actor: Principal) -> TaskOut:
+    return TaskOut(**asdict(t), mine=t.owner_subject == actor.subject)
 
 
 def _draft(body: TaskIn) -> TaskDraft:
@@ -37,13 +37,13 @@ def _draft(body: TaskIn) -> TaskDraft:
 
 @router.get("", response_model=list[TaskOut])
 async def list_tasks(principal: Principal = Depends(current_principal), svc: TaskService = Depends(get_task_service)):
-    return [_out(t) for t in await svc.list(principal)]
+    return [_out(t, principal) for t in await svc.list(principal)]
 
 
 @router.post("", response_model=TaskOut, status_code=201)
 async def create(body: TaskIn, principal: Principal = Depends(current_principal),
                  svc: TaskService = Depends(get_task_service)):
-    return _out(await svc.create(principal, _draft(body)))
+    return _out(await svc.create(principal, _draft(body)), principal)
 
 
 @router.post("/stop-all", response_model=TasksStoppedOut)
@@ -80,13 +80,13 @@ async def decide(run_id: UUID, action_id: UUID, body: TaskDecisionIn,
 @router.get("/{task_id}", response_model=TaskOut)
 async def get(task_id: UUID, principal: Principal = Depends(current_principal),
               svc: TaskService = Depends(get_task_service)):
-    return _out(await svc.get(principal, task_id))
+    return _out(await svc.get(principal, task_id), principal)
 
 
 @router.put("/{task_id}", response_model=TaskOut)
 async def update(task_id: UUID, body: TaskIn, principal: Principal = Depends(current_principal),
                  svc: TaskService = Depends(get_task_service)):
-    return _out(await svc.update(principal, task_id, _draft(body)))
+    return _out(await svc.update(principal, task_id, _draft(body)), principal)
 
 
 @router.delete("/{task_id}", status_code=204)
@@ -99,13 +99,13 @@ async def delete(task_id: UUID, principal: Principal = Depends(current_principal
 @router.post("/{task_id}/pause", response_model=TaskOut)
 async def pause(task_id: UUID, principal: Principal = Depends(current_principal),
                 svc: TaskService = Depends(get_task_service)):
-    return _out(await svc.set_enabled(principal, task_id, False))
+    return _out(await svc.set_enabled(principal, task_id, False), principal)
 
 
 @router.post("/{task_id}/resume", response_model=TaskOut)
 async def resume(task_id: UUID, principal: Principal = Depends(current_principal),
                  svc: TaskService = Depends(get_task_service)):
-    return _out(await svc.set_enabled(principal, task_id, True))
+    return _out(await svc.set_enabled(principal, task_id, True), principal)
 
 
 @router.post("/{task_id}/run", status_code=202)

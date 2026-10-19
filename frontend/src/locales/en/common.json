@@ -135,5 +135,7 @@
   "Bu dönemde yeniden denenen model hatası yok.": "No retried model mistakes in this period.",
   "üretilmemiş dosyaya bağlantı": "link to a file that wasn't produced",
   "araç çağırmadan onay isteme": "asked for approval without calling a tool",
-  "yapacağını söyleyip yapmama": "announced an action but didn't take it"
+  "yapacağını söyleyip yapmama": "announced an action but didn't take it",
+  "{{count}} saat içinde onaylanmazsa geçersiz olur_one": "Expires if not approved within {{count}} hour",
+  "{{count}} saat içinde onaylanmazsa geçersiz olur_other": "Expires if not approved within {{count}} hours"
 }
