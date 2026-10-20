@@ -26,7 +26,7 @@ test("landing: hero, burç, servisler, SSS, koyu tema", async ({ page }, info) =
   await faq.focus()
   await page.keyboard.press("Enter")
   await expect(page.locator("#sss details").first()).toHaveAttribute("open", "")
-  await expect(page.getByText("Türkiye'deki Bulutpark veri merkezinde", { exact: false })).toBeVisible()
+  await expect(page.locator("#sss").getByText("Türkiye'deki Bulutpark veri merkezinde", { exact: false })).toBeVisible()
 
   await figure.getByRole("button", { name: "RAGaaS" }).click()
   await expect(figure.getByRole("button", { name: "RAGaaS" })).toHaveAttribute("aria-pressed", "true")
