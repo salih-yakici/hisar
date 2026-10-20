@@ -218,9 +218,12 @@
   "Aylar değil, günler içinde devrede": "Live in days, not months",
   "Pilot başvurun onaylanınca ilk asistanın aynı gün hazır.": "Once your pilot application is approved, your first assistant is ready the same day.",
   "Yapay zekâ, kendi sınırlarınızın içinde": "AI, within your own borders",
-  "Silikondan agent'a, hepsi sınırlarınızın içinde": "From silicon to agents, all within your borders",
-  "Veri": "Data",
-  "Kaynaklı cevap": "Cited answer",
-  "Hisar'ın kapısı: altı katman iç içe altı kemer (içten dışa silikon, Model Hub, Inference, RAGaaS, çerçeve ve agent'lar), en içte kurumun verisi. Soru kapıdan girip bütün katmanlardan geçerek veriye ulaşır, cevap kaynak numarasıyla döner; veri kapının dışına çıkmaz.": "Hisar's gate: six layers as six nested arches (from the inside out: silicon, Model Hub, Inference, RAGaaS, framework and agents), with the organization's data at the center. A question enters through the gate and passes every layer to reach the data; the answer returns with source numbers; data never leaves the gate.",
-  "Powered by": "Powered by"
+  "Powered by": "Powered by",
+  "harness · şablon · MCP": "harness · templates · MCP",
+  "kimlik · kota · KVKK": "identity · quota · KVKK",
+  "doküman · kaynaklı cevap": "documents · cited answers",
+  "Qwen · embedding": "Qwen · embedding",
+  "H200 · GPU havuzu": "H200 · GPU pool",
+  "Bulutpark veri merkezi · Türkiye": "Bulutpark data center · Türkiye",
+  "Hisar burcu: platformun altı katmanı eşit genişlikte üst üste; temelde silikon, sonra Model Hub, Inference, RAGaaS, çerçeve ve kuleyi taçlandıran agent'lar. Hepsi Türkiye'deki Bulutpark veri merkezinde.": "Hisar tower: the platform's six layers stacked at equal width; silicon at the foundation, then Model Hub, Inference, RAGaaS, framework, and agents crowning the tower. All in the Bulutpark data center in Türkiye."
 }

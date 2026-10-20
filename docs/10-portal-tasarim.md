@@ -91,13 +91,12 @@ Kendi üst çubuğu (Platform, Servisler, Agent'lar, Fiyatlandırma, Güvenlik, 
 Başvur) ve alt bilgisi.
 
 - **Hero:** "Yapay zekâ, kendi sınırlarınızın içinde." (700 ağırlık), alt metin, Hesap oluştur / Giriş yap, üç öne
-  çıkan; sağda **Hisar'ın kapısı** (`gate-arches.tsx`): iş planının altı katmanı önden çizilmiş iç içe altı sivri
-  kemer (içten dışa Silikon → Model Hub → Inference → RAGaaS → Çerçeve → Agent'lar), her katmanın adı kemerinin
-  tepesinde kitabe levhasında; en içte veri. Soru zeminden kapıya girip bütün kemerlerin altından geçerek veriye
-  ulaşır, kaynak numaralı cevap öbür yandan çıkar (offset-path, 6 sn). Kemerler sırayla yanar; alttaki katman
-  düğmeleri (klavye) ya da kemerin üstüne gelmek seçer ve açıklamayı gösterir. Azaltılmış harekette durağan; anlamı
-  `figcaption` ve düğmeler taşır. Örnek görsellerin izometrik katman yığını bilerek kullanılmadı (TL, 2026-10-20:
-  özgün olsun). Güvenlik bandının başlığı yalnızca
+  çıkan; sağda **Hisar burcu** (`tower.tsx`): önden, düz çizilmiş bir kulenin eşit genişlikte altı bandı (her katman
+  eşit değerde; daralan kule üst katmanı küçük gösterirdi): temelde Silikon, sonra Model Hub, Inference, RAGaaS, Çerçeve
+  ve kuleyi taçlandıran Agent'lar, üstte mazgallar; sağda `0n` ve kısa ayrıntı. Bantlar sırayla yanar; alttaki
+  katman düğmeleri (klavye) ya da bandın üstüne gelmek seçer ve açıklamayı gösterir. Akan nokta yok; azaltılmış
+  harekette durağan. Örneklerdeki izometrik yığın bilerek kullanılmadı (TL, 2026-10-20: sade ve özgün). Güvenlik
+  bandının başlığı yalnızca
   "Güvenlik ve KVKK" (TL, 2026-10-20: slogan cümlesi kaldırıldı).
 - **Bölümler:** vizyon ve üç söz → "Parça değil, platform" karşılaştırması ve altı katmanlı yığın → 12 servis kartı →
   Model Hub (kullanım şekilleri, model rafı) → Agent'lar (tasarım, sistem bağlantısı, otonom görevler; departman
