@@ -221,5 +221,6 @@
   "Silikondan agent'a, hepsi sınırlarınızın içinde": "From silicon to agents, all within your borders",
   "Veri": "Data",
   "Kaynaklı cevap": "Cited answer",
-  "Hisar'ın kapısı: altı katman iç içe altı kemer (içten dışa silikon, Model Hub, Inference, RAGaaS, çerçeve ve agent'lar), en içte kurumun verisi. Soru kapıdan girip bütün katmanlardan geçerek veriye ulaşır, cevap kaynak numarasıyla döner; veri kapının dışına çıkmaz.": "Hisar's gate: six layers as six nested arches (from the inside out: silicon, Model Hub, Inference, RAGaaS, framework and agents), with the organization's data at the center. A question enters through the gate and passes every layer to reach the data; the answer returns with source numbers; data never leaves the gate."
+  "Hisar'ın kapısı: altı katman iç içe altı kemer (içten dışa silikon, Model Hub, Inference, RAGaaS, çerçeve ve agent'lar), en içte kurumun verisi. Soru kapıdan girip bütün katmanlardan geçerek veriye ulaşır, cevap kaynak numarasıyla döner; veri kapının dışına çıkmaz.": "Hisar's gate: six layers as six nested arches (from the inside out: silicon, Model Hub, Inference, RAGaaS, framework and agents), with the organization's data at the center. A question enters through the gate and passes every layer to reach the data; the answer returns with source numbers; data never leaves the gate.",
+  "Powered by": "Powered by"
 }

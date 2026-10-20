@@ -1,5 +1,6 @@
 import { CastleIcon, CheckIcon, LockIcon, ShieldCheckIcon } from "lucide-react"
 import { Trans, useTranslation } from "react-i18next"
+import { BulutparkLogo } from "@/components/shared/bulutpark-logo"
 import { CodeBlock } from "@/components/shared/code-block"
 import { LanguageSwitcher } from "@/components/shared/language-switcher"
 import { ThemeToggle } from "@/components/shared/theme-toggle"
@@ -222,6 +223,10 @@ reply = client.chat.completions.create(
           </span>
           <span className="flex items-center gap-1.5">
             <ShieldCheckIcon aria-hidden className="size-4 text-success" /> {t("Verin bu veri merkezinden çıkmaz")}
+          </span>
+          <span className="flex items-center gap-2">
+            {t("Powered by")}
+            <BulutparkLogo className="h-3 w-auto text-foreground/80" />
           </span>
         </div>
       </footer>
