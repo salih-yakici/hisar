@@ -49,12 +49,12 @@ reply = client.chat.completions.create(
             href="#icerik"
             className="flex shrink-0 items-center gap-2 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:gap-2.5"
           >
+            <BulutparkLogo className="h-2.5 w-auto text-foreground/75 sm:h-3" />
+            <span aria-hidden className="h-4 w-px bg-border" />
             <span className="flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-md">
               <CastleIcon aria-hidden className="size-4.5" />
             </span>
             <span className="text-[15px] font-semibold">Hisar</span>
-            <span aria-hidden className="h-4 w-px bg-border" />
-            <BulutparkLogo className="h-2.5 w-auto text-foreground/75 sm:h-3" />
           </a>
           <nav aria-label={t("Sayfa bölümleri")} className="hidden items-center gap-1 md:flex">
             {NAV.map((n) => (
