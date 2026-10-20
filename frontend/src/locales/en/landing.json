@@ -219,11 +219,11 @@
   "Pilot başvurun onaylanınca ilk asistanın aynı gün hazır.": "Once your pilot application is approved, your first assistant is ready the same day.",
   "Yapay zekâ, kendi sınırlarınızın içinde": "AI, within your own borders",
   "Powered by": "Powered by",
-  "harness · şablon · MCP": "harness · templates · MCP",
-  "kimlik · kota · KVKK": "identity · quota · KVKK",
-  "doküman · kaynaklı cevap": "documents · cited answers",
-  "Qwen · embedding": "Qwen · embedding",
-  "H200 · GPU havuzu": "H200 · GPU pool",
-  "Bulutpark veri merkezi · Türkiye": "Bulutpark data center · Türkiye",
-  "Hisar burcu: platformun altı katmanı eşit genişlikte üst üste; temelde silikon, sonra Model Hub, Inference, RAGaaS, çerçeve ve kuleyi taçlandıran agent'lar. Hepsi Türkiye'deki Bulutpark veri merkezinde.": "Hisar tower: the platform's six layers stacked at equal width; silicon at the foundation, then Model Hub, Inference, RAGaaS, framework, and agents crowning the tower. All in the Bulutpark data center in Türkiye."
+  "Otonomi": "Autonomy",
+  "Kontrol": "Control",
+  "Zekâ": "Intelligence",
+  "İşlem gücü": "Compute",
+  "Kurumun sınırı": "Your boundary",
+  "Silikondan agent'a, hepsi sınırlarınızın içinde": "From silicon to agents, all within your borders",
+  "Hisar'ın altı katmanı dönen bir sarmalın basamakları: silikon, Model Hub, Inference, RAGaaS, çerçeve ve agent'lar; hepsi kurumun sınırını gösteren bir çerçevenin içinde. Soru yukarıdan girip katmanlardan geçerek veriye iner, cevap kaynak numarasıyla döner; hiçbir şey sınırın dışına çıkmaz.": "Hisar's six layers as the rungs of a turning helix: silicon, Model Hub, Inference, RAGaaS, framework and agents, all inside a frame marking the organization's boundary. A question enters from the top and passes through the layers to the data; the answer returns with source numbers; nothing crosses the boundary."
 }

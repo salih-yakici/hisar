@@ -1,4 +1,4 @@
-/** 1.10.9 kabul ölçütü (iş planıyla yenilendi): herkese açık karşılama — başlık, burç ve düğmeleri,
+/** 1.10.9 kabul ölçütü (iş planıyla yenilendi): herkese açık karşılama — başlık, katman sarmalı ve düğmeleri,
  * yol haritasındakiler "Yakında", bölüm bağlantıları, SSS klavyeyle, yatay taşma yok, açık ve koyu tema. Oturumsuz. */
 import { expect, test } from "@playwright/test"
 
@@ -6,11 +6,11 @@ import { expectNoHorizontalScroll, snap } from "./support.ts"
 
 test.use({ storageState: { cookies: [], origins: [] } })
 
-test("landing: hero, burç, servisler, SSS, koyu tema", async ({ page }, info) => {
+test("landing: hero, katman sarmalı, servisler, SSS, koyu tema", async ({ page }, info) => {
   await page.goto("/hos-geldin")
   await expect(page.getByRole("heading", { level: 1 })).toContainText("kendi sınırlarınızın içinde")
   const figure = page.getByRole("figure")
-  await expect(figure).toContainText("Hisar burcu") // görsel açıklaması
+  await expect(figure).toContainText("dönen bir sarmalın basamakları") // görsel açıklaması
   const services = page.locator("#servisler li")
   await expect(services.filter({ hasText: "GraphRAG" })).toContainText("Yakında")
   await expect(services.filter({ hasText: "Inference API" })).not.toContainText("Yakında")
