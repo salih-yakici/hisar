@@ -2,6 +2,8 @@
 import { CheckIcon, MinusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
+import { BulutparkLogo } from "@/components/shared/bulutpark-logo"
+
 import { LAYERS, MARKET, PROMISES, VALUES } from "./content"
 import { SectionHead } from "./section-head"
 
@@ -103,8 +105,13 @@ export function PlatformSection() {
                 </span>
               </li>
             ))}
-            <li className="rounded-lg border border-dashed px-4 py-2.5 text-center text-xs text-muted-foreground">
-              {t("Temel: Bulutpark veri merkezi")}
+            <li className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-foreground px-4 py-3.5 text-background shadow-md">
+              <span className="font-mono text-[11px] tracking-widest text-background/60 uppercase">
+                {t("Temel katman")}
+              </span>
+              <BulutparkLogo className="h-3.5 w-auto" />
+              <span className="text-sm font-semibold">{t("veri merkezi")}</span>
+              <span className="text-xs text-background/70 sm:ml-auto">{t("Türkiye · GPU, depolama, ağ")}</span>
             </li>
           </ol>
         </div>

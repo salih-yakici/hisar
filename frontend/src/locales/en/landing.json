@@ -198,7 +198,6 @@
   "Hisar: GPU'dan agent'a hepsi hazır, hepsi bir arada": "Hisar: everything from GPU to agent, ready and together",
   "Tuğla tuğla: silikonun üstüne kurulan platform": "Brick by brick: a platform built on silicon",
   "Her katman bir öncekinin üstüne oturur. Kurum en üstten API, sohbet ya da agent'larla bağlanır; veri platformun içinde kalır.": "Each layer sits on the one below. Organizations connect at the top through the API, chat or agents; data stays inside the platform.",
-  "Temel: Bulutpark veri merkezi": "Foundation: the Bulutpark data center",
   "Yapı taşları": "Building blocks",
   "İhtiyacınız olan servisi seçin, hemen kullanın": "Pick the service you need, use it right away",
   "Her yapı taşı tek başına çalışır, birlikte daha güçlüdür: tek anahtar, tek adres, tek fatura.": "Each building block works alone and is stronger together: one key, one endpoint, one invoice.",
@@ -225,5 +224,8 @@
   "İşlem gücü": "Compute",
   "Kurumun sınırı": "Your boundary",
   "Silikondan agent'a, hepsi sınırlarınızın içinde": "From silicon to agents, all within your borders",
-  "Hisar'ın altı katmanı dönen bir sarmalın basamakları: silikon, Model Hub, Inference, RAGaaS, çerçeve ve agent'lar; hepsi kurumun sınırını gösteren bir çerçevenin içinde. Soru yukarıdan girip katmanlardan geçerek veriye iner, cevap kaynak numarasıyla döner; hiçbir şey sınırın dışına çıkmaz.": "Hisar's six layers as the rungs of a turning helix: silicon, Model Hub, Inference, RAGaaS, framework and agents, all inside a frame marking the organization's boundary. A question enters from the top and passes through the layers to the data; the answer returns with source numbers; nothing crosses the boundary."
+  "Hisar'ın altı katmanı dönen bir sarmalın basamakları: silikon, Model Hub, Inference, RAGaaS, çerçeve ve agent'lar; hepsi kurumun sınırını gösteren bir çerçevenin içinde. Soru yukarıdan girip katmanlardan geçerek veriye iner, cevap kaynak numarasıyla döner; hiçbir şey sınırın dışına çıkmaz.": "Hisar's six layers as the rungs of a turning helix: silicon, Model Hub, Inference, RAGaaS, framework and agents, all inside a frame marking the organization's boundary. A question enters from the top and passes through the layers to the data; the answer returns with source numbers; nothing crosses the boundary.",
+  "veri merkezi": "data center",
+  "Türkiye · GPU, depolama, ağ": "Türkiye · GPU, storage, network",
+  "Temel katman": "Foundation layer"
 }

@@ -50,6 +50,8 @@ reply = client.chat.completions.create(
               <CastleIcon aria-hidden className="size-4.5" />
             </span>
             <span className="text-[15px] font-semibold">Hisar</span>
+            <span aria-hidden className="h-4 w-px bg-border" />
+            <BulutparkLogo className="h-2.5 w-auto text-foreground/75 sm:h-3" />
           </a>
           <nav aria-label={t("Sayfa bölümleri")} className="hidden items-center gap-1 md:flex">
             {NAV.map((n) => (
