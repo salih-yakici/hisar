@@ -37,9 +37,10 @@ import {
 export const useCatalog = () => useQuery(catalogQueryOptions)
 export const useAssistants = () => useQuery(assistantsQueryOptions)
 export const useAssistant = (id: string) => useQuery(assistantQueryOptions(id))
-export const useCollectionChoices = () => useQuery(collectionChoicesQueryOptions)
+// Sihirbazdaki "yeni sekmede oluştur" bağlantılarından dönünce liste tazelensin (genel ayar: odakta tazeleme kapalı)
+export const useCollectionChoices = () => useQuery({ ...collectionChoicesQueryOptions, refetchOnWindowFocus: true })
 export const useSkills = () => useQuery(skillsQueryOptions)
-export const useMcpConnections = () => useQuery(mcpConnectionsQueryOptions)
+export const useMcpConnections = () => useQuery({ ...mcpConnectionsQueryOptions, refetchOnWindowFocus: true })
 
 function useInvalidatingMutation<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
   const queryClient = useQueryClient()

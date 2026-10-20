@@ -50,7 +50,6 @@
   "Gömmeye izin ver": "Allow embedding",
   "Hangi dokümanların olduğunu söyleyebilir.": "Can tell which documents exist.",
   "Henüz asistan yok. Katalogdan bir şablon seç, koleksiyonuna bağla; üç adımda çalışan bir asistanın olur.": "No agents yet. Pick a template from the catalog and connect it to your collection; you'll have a working agent in three steps.",
-  "Henüz koleksiyon yok. <link>Koleksiyon oluştur</link> ve dokümanlarını yükle; sonra buradan bağla.": "No collections yet. <link>Create a collection</link> and upload your documents; then connect it here.",
   "Her satıra bir adres: https://ik.firma.com ya da https://*.firma.com. En fazla 10.": "One address per line: https://hr.company.com or https://*.company.com. At most 10.",
   "Herkes": "Everyone",
   "Hesapla": "Calculate",
@@ -77,7 +76,6 @@
   "Model": "Model",
   "Model, yaratıcılık ve talimat. Talimat asistanın temel kurallarıdır.": "Model, creativity and instructions. The instructions are the agent's core rules.",
   "Oluşturuluyor…": "Creating…",
-  "Onaylı bir MCP bağlantın yok. <link>MCP ekranından</link> İK, ERP gibi sistemlerini bağla; asistan canlı veriyle cevap versin.": "You don't have an approved MCP connection. Connect systems like HR or ERP <link>from the MCP screen</link> so the agent can answer with live data.",
   "OpenAI uyumlu API'de model adı olarak yaz; anahtar API anahtarları sayfasından.": "Use it as the model name in the OpenAI-compatible API; get a key from the API keys page.",
   "OpenAI uyumlu API; anahtarını <link>API anahtarları</link> sayfasından oluştur ve <code>HISAR_API_KEY</code> ortam değişkenine koy.": "OpenAI-compatible API; create your key on the <link>API keys</link> page and put it in the <code>HISAR_API_KEY</code> environment variable.",
   "Playground'da aç": "Open in Playground",
@@ -394,5 +392,7 @@
   "Çok adımlı görevde asistan önce yapılacakları listeler ve ilerledikçe işaretler (koşu izinde görünür).": "In multi-step tasks the assistant first lists what to do and checks items off as it goes (visible in the run trace).",
   "Asistan görevin önceki çalışmalarında yaptıklarını kısa notlarla hatırlar (ör. işlediği kayıtlar); notlar görev ayrıntısında görünür ve silinebilir.": "The assistant remembers what it did in earlier runs of the task with short notes (e.g. records it processed); notes are shown on the task page and can be deleted.",
   "Otonom görevde": "In autonomous tasks",
-  "Yalnızca kendisi yapan (kademe 3–4) görevlerde çalışır; sohbette ve API'de etkisizdir.": "Only applies to tasks that act on their own (levels 3–4); no effect in chat or the API."
+  "Yalnızca kendisi yapan (kademe 3–4) görevlerde çalışır; sohbette ve API'de etkisizdir.": "Only applies to tasks that act on their own (levels 3–4); no effect in chat or the API.",
+  "Onaylı bir MCP bağlantın yok. <link>MCP ekranından</link> (yeni sekmede açılır) İK, ERP gibi sistemlerini bağla; buraya dönünce listede görünür.": "You don't have an approved MCP connection. Connect systems like HR or ERP <link>from the MCP screen</link> (opens in a new tab); they appear here when you come back.",
+  "Henüz koleksiyon yok. <link>Koleksiyon oluştur</link> (yeni sekmede açılır) ve dokümanlarını yükle; buraya dönünce listede görünür.": "No collections yet. <link>Create a collection</link> (opens in a new tab) and upload your documents; it appears here when you come back."
 }

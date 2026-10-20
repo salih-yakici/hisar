@@ -49,8 +49,17 @@ export function McpPicker({ form }: { form: Form }) {
       ) : usable.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           <Trans
-            i18nKey="Onaylı bir MCP bağlantın yok. <link>MCP ekranından</link> İK, ERP gibi sistemlerini bağla; asistan canlı veriyle cevap versin."
-            components={{ link: <Link to="/mcp" className="text-primary underline-offset-2 hover:underline" /> }}
+            i18nKey="Onaylı bir MCP bağlantın yok. <link>MCP ekranından</link> (yeni sekmede açılır) İK, ERP gibi sistemlerini bağla; buraya dönünce listede görünür."
+            components={{
+              link: (
+                <Link
+                  to="/mcp"
+                  target="_blank"
+                  rel="noopener"
+                  className="text-primary underline-offset-2 hover:underline"
+                />
+              ),
+            }}
           />
         </p>
       ) : (

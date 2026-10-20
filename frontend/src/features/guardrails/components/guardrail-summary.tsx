@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router"
+import { useState } from "react"
 import { ShieldCheckIcon, ShieldOffIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -6,11 +6,15 @@ import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { useGuardrails } from "../hooks/use-guardrails"
+import { GuardrailsPanel } from "./guardrails-panel"
 
-/** Asistan formunun "Koruma" adımı: kurum kuralları tüm asistanlarda geçerli, burada özet + bağlantı. */
-export function GuardrailSummary() {
+/** Asistan formunun "Koruma" adımı: kurum kuralları tüm asistanlarda geçerli, burada özet. "Yönet" sağdan panel açar:
+ * sayfadan çıkılmaz, sihirbazdaki yazılanlar kaybolmaz. */
+export function GuardrailSummary({ canManage = false }: { canManage?: boolean }) {
   const q = useGuardrails()
+  const [open, setOpen] = useState(false)
   const { t } = useTranslation()
   if (q.isPending) return <LoadingSkeleton rows={2} />
   if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />
@@ -51,9 +55,24 @@ export function GuardrailSummary() {
           )}
         </div>
       </div>
-      <Button asChild variant="outline" className="self-start">
-        <Link to="/koruma">{t("Koruma kurallarını yönet")}</Link>
+      <Button type="button" variant="outline" className="self-start" onClick={() => setOpen(true)}>
+        {canManage ? t("Koruma kurallarını yönet") : t("Koruma kurallarını gör")}
       </Button>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-3xl">
+          <SheetHeader className="border-b pr-12">
+            <SheetTitle>{t("Koruma kuralları")}</SheetTitle>
+            <SheetDescription>
+              {t(
+                "Kurallar kurum genelinde, tüm asistanlarda ve API'de geçerli. Asistandaki değişikliklerin yerinde kalır."
+              )}
+            </SheetDescription>
+          </SheetHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+            {open && <GuardrailsPanel canManage={canManage} compact onSaved={() => setOpen(false)} />}
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }

@@ -64,7 +64,7 @@ function NewAssistantPage() {
   )
   return (
     <AssistantWizard
-      guard={<GuardrailSummary />}
+      guard={<GuardrailSummary canManage={canManage} />}
       codeExecAvailable={me.features?.code_exec ?? true}
       promptMax={tenant.data?.limits.assistant_prompt_max_chars}
       initialTemplate={sablon}

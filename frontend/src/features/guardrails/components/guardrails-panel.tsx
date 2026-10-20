@@ -20,15 +20,42 @@ import { PreviewPanel } from "./guardrails-panel/preview"
 export const SAMPLE = k(
   "Merhaba, ben Ayşe Yılmaz. TC kimlik numaram 10000000146, telefonum 0532 123 45 67. Maaşımın yattığı IBAN: TR33 0006 1005 1978 6457 8413 26. E-posta: ayse@ornek.com.tr"
 )
-/** Koruma kuralları (docs/10, ADR-019): KVKK paketi + kurumun kuralları + metni dene. */
-export function GuardrailsPanel({ canManage }: { canManage: boolean }) {
+/** Koruma kuralları (docs/10, ADR-019): KVKK paketi + kurumun kuralları + metni dene. `compact`: dar kapta (sihirbazın
+ * yan paneli) önizleme alta iner; `onSaved`: kayıttan sonra (yan panel kapanır). */
+export function GuardrailsPanel({
+  canManage,
+  compact = false,
+  onSaved,
+}: {
+  canManage: boolean
+  compact?: boolean
+  onSaved?: () => void
+}) {
   const q = useGuardrails()
   if (q.isPending) return <LoadingSkeleton rows={6} />
   if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />
   // Kayıt sonrası sunucu yanıtı yeni taban olur: form ona göre sıfırlanır
-  return <GuardrailsForm key={q.data.applied_at ?? "ilk"} data={q.data} canManage={canManage} />
+  return (
+    <GuardrailsForm
+      key={q.data.applied_at ?? "ilk"}
+      data={q.data}
+      canManage={canManage}
+      compact={compact}
+      onSaved={onSaved}
+    />
+  )
 }
-function GuardrailsForm({ data, canManage }: { data: Guardrails; canManage: boolean }) {
+function GuardrailsForm({
+  data,
+  canManage,
+  compact,
+  onSaved,
+}: {
+  data: Guardrails
+  canManage: boolean
+  compact: boolean
+  onSaved?: () => void
+}) {
   const saved = toInput(data)
   const [input, setInput] = useState<GuardrailsInput>(saved)
   const save = useSaveGuardrails()
@@ -43,13 +70,14 @@ function GuardrailsForm({ data, canManage }: { data: Guardrails; canManage: bool
     try {
       await save.mutateAsync(input)
       toast.success(input.enabled ? t("Koruma kuralları uygulandı.") : t("Koruma kuralları kapatıldı."))
+      onSaved?.()
     } catch {
       // hata aşağıda gösterilir
     }
   }
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+    <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-6", !compact && "xl:grid-cols-[minmax(0,1fr)_380px]")}>
       <div className="flex min-w-0 flex-col gap-6">
         <section
           aria-labelledby="koruma-durum"

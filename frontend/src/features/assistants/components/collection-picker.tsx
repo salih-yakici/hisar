@@ -26,12 +26,14 @@ export function CollectionPicker({
     return (
       <p className="text-[13px] text-muted-foreground">
         <Trans
-          i18nKey="Henüz koleksiyon yok. <link>Koleksiyon oluştur</link> ve dokümanlarını yükle; sonra buradan bağla."
+          i18nKey="Henüz koleksiyon yok. <link>Koleksiyon oluştur</link> (yeni sekmede açılır) ve dokümanlarını yükle; buraya dönünce listede görünür."
           components={{
             link: (
               <Link
                 to="/koleksiyonlar"
                 search={{ olustur: true }}
+                target="_blank"
+                rel="noopener"
                 className="text-primary underline-offset-4 hover:underline"
               />
             ),

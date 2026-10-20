@@ -64,7 +64,7 @@ function AssistantPage() {
         <DependencyStrip assistantId={assistant.data.id} onStep={(id) => navigate({ search: { adim: id } })} />
       )}
       <AssistantWizard
-        guard={<GuardrailSummary />}
+        guard={<GuardrailSummary canManage={canManage} />}
         isOwner={me.role === "owner"}
         codeExecAvailable={me.features?.code_exec ?? true}
         promptMax={tenant.data?.limits.assistant_prompt_max_chars}
