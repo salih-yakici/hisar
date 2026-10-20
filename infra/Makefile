@@ -1,5 +1,7 @@
 SHELL := /bin/bash
-COMPOSE := docker compose --env-file .env -f compose.yml
+# Sunucuda gVisor (ANAYASA §15.27): .env'de SANDBOX_RUNTIME_CLASS=gvisor iken compose.gvisor.yml eklenir (k3s'e runsc)
+SANDBOX_RUNTIME_CLASS ?= $(shell sed -n 's/^SANDBOX_RUNTIME_CLASS=\([^ \#]*\).*/\1/p' .env 2>/dev/null)
+COMPOSE := docker compose --env-file .env -f compose.yml$(if $(filter gvisor,$(SANDBOX_RUNTIME_CLASS)), -f compose.gvisor.yml,)
 
 .PHONY: help lint init check-env sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
 
@@ -62,6 +64,8 @@ sandbox-image: ## Sandbox imajı (ADR-042): python + kilitli paketler; kümeye s
 	$(COMPOSE) --profile build build sandbox-image
 
 sandbox-cluster-up: check-env ## Sandbox kümesi (M1): k3s + agent-sandbox + temel nesneler; imajlar yüklenir
+	@if [ "$(SANDBOX_RUNTIME_CLASS)" = gvisor ] && [ ! -x "$${GVISOR_DIR:-/opt/hisar/gvisor}/runsc" ]; then \
+		echo "SANDBOX_RUNTIME_CLASS=gvisor ama $${GVISOR_DIR:-/opt/hisar/gvisor}/runsc yok: önce make sandbox-init"; exit 1; fi
 	$(COMPOSE) --profile app up -d --wait sandbox-k8s
 	$(MAKE) --no-print-directory sandbox-cluster-images
 	@# Yayın manifestinde istek yok (BestEffort): öncelik + istek (bellek baskısında sandbox'lardan önce ölmesin);
@@ -91,9 +95,8 @@ sandbox-cluster-service: check-env ## M1: sandbox-service + çıkış vekili kü
 		$(COMPOSE) exec -T sandbox-k8s kubectl -n hisar-sandbox create secret generic sandbox-service \
 		--from-literal=token="$$token" --from-literal=egress="$$egress" --dry-run=client -o yaml | \
 		$(COMPOSE) exec -T sandbox-k8s kubectl apply -f - >/dev/null; \
-		runtime=$$(sed -n 's/^SANDBOX_RUNTIME_CLASS=\([^ #]*\).*/\1/p' .env); \
 		$(COMPOSE) exec -T sandbox-k8s kubectl -n hisar-sandbox create configmap sandbox-service \
-		--from-literal=runtime_class="$$runtime" --dry-run=client -o yaml | \
+		--from-literal=runtime_class="$(SANDBOX_RUNTIME_CLASS)" --dry-run=client -o yaml | \
 		$(COMPOSE) exec -T sandbox-k8s kubectl apply -f - >/dev/null; \
 		$(COMPOSE) exec -T sandbox-k8s kubectl -n sandbox-egress create secret generic sandbox-egress \
 		--from-literal=secret="$$egress" --dry-run=client -o yaml | $(COMPOSE) exec -T sandbox-k8s kubectl apply -f - >/dev/null
@@ -121,7 +124,7 @@ sandbox-check: ## Sandbox kaçış, ağ ve kalıcı alan denemeleri (ADR-042, M1
 	  { echo "tamam  claim silinince disk (PVC) silindi"; exit 0; }; sleep 2; done; \
 	echo "SAPMA  claim silindi ama disk (PVC) duruyor"; exit 1
 
-sandbox-init: ## SUNUCU: gVisor (runsc) kur + Docker'a çalışma zamanı olarak kaydet (root ister; docs/08 › Sandbox)
+sandbox-init: ## SUNUCU: gVisor (runsc, sabit sürüm) /opt/hisar/gvisor'a; k3s'e compose.gvisor.yml bağlar (root; Docker'a dokunmaz)
 	@test "$$(uname -s)" = Linux || { echo "sandbox-init yalnızca Linux sunucuda (yerelde runc, yalıtım zayıf)"; exit 1; }
 	sudo sh scripts/sandbox-init.sh
 

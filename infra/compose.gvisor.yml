@@ -1,0 +1,11 @@
+# Sunucuda gVisor (ANAYASA §15.27, docs/08 › Sandbox). Makefile, .env'de SANDBOX_RUNTIME_CLASS=gvisor iken bu dosyayı
+# compose.yml'e ekler; yerelde (macOS, runc-dev) eklenmez. gVisor sürümü tek klasörde (runsc, containerd-shim-runsc-v1,
+# gvisor-bin/ — runsc yardımcıları yanında arar): make sandbox-init GVISOR_DIR'e kurar.
+services:
+  sandbox-k8s:
+    environment:
+      # k3s imajının PATH'i + başta gVisor: containerd shim'i, shim de runsc'yi PATH'ten bulur
+      PATH: /opt/gvisor:/var/lib/rancher/k3s/data/cni:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/bin/aux
+    volumes:
+      - ${GVISOR_DIR:-/opt/hisar/gvisor}:/opt/gvisor:ro
+      - ./sandbox/k8s/gvisor/runtimeclass.yaml:/var/lib/rancher/k3s/server/manifests/gvisor.yaml:ro

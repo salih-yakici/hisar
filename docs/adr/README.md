@@ -2761,6 +2761,17 @@ paylaşması (bir sır iki serviste); süreç içi hız sayacı (çok kopyada ya
 **Önceki ADR'lere ek.** ADR-009 (sistem anahtarı istisnası yalnızca alma hattı, soru konuları, araç kataloğu; "Arama
 dene" çıktı), ADR-028 (rag-docs kullanıcısı), ADR-019 / ADR-020 (anahtar doğrulama platformda).
 
+**Ek — sunucuda gVisor (SG, 2026-10-20).** gVisor 2026-07'den beri çok dosyalı yayınlanır (`runsc`,
+`containerd-shim-runsc-v1`, runsc'nin yanında aradığı `gvisor-bin/`); `make sandbox-init` resmî paketin sabit sürümünü
+(`20261012.0`, özet betikte sabit) `/opt/hisar/gvisor`'a açar, Docker'a kaydetmez ve Docker'ı yeniden başlatmaz.
+`.env`'de `SANDBOX_RUNTIME_CLASS=gvisor` iken Makefile `compose.gvisor.yml`'i ekler: klasör k3s'e `/opt/gvisor`
+(PATH'in başında) ve `RuntimeClass gvisor` (handler `runsc`). containerd şablonu (`config-v3.toml.tmpl`, `runsc`
+girdisi) her ortamda bağlıdır: yalnızca açıkken bağlansaydı kapatınca k3s'in kalıcı alanında boş şablon kalıp
+containerd'yi bozuyordu (yerel provada görüldü). Yerel prova (Docker Desktop, arm64, k3s içinde gVisor): pod gVisor
+çekirdeğiyle açıldı, `make sandbox-check` 52/52 temiz, havuzdan açılış 2,2–3,6 sn, sağlık `isolation: gvisor`.
+Geçişte eski (runc) havuz pod'ları kurumun ilk kullanımında silinir (şablon adı çalışma zamanını içerir); kod
+çalıştırmaz. Sunucuda doğrulama ve `SANDBOX_ENABLED=true` TL'nin sunucu bilgisiyle (ANAYASA §15.27).
+
 ## ADR-066 — connections modülü; api-bridge'de resmî MCP sunucusu; takım izni DBOS'ta (M3, 2026-10-15)
 
 **Sorun.** Bağlantı kodu dağınıktı (`hisar_core/api_tools`, `tool_rules`, `patterns` — §15.5; portal; ingest-worker;

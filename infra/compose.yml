@@ -829,6 +829,9 @@ services:
     volumes:
       - sandboxk8s:/var/lib/rancher/k3s
       - ./sandbox/k8s/kubelet.conf:/var/lib/rancher/k3s/agent/etc/kubelet.conf.d/10-hisar.conf:ro
+      # containerd'ye runsc girdisi her zaman (ikili yalnızca sunucuda, compose.gvisor.yml); kullanılmadıkça zararsız ve
+      # açıp kapatırken kalıcı alanda boş şablon kalıp containerd'yi bozmaz
+      - ./sandbox/k8s/gvisor/containerd-config-v3.toml.tmpl:/var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.tmpl:ro
       - ./sandbox/k8s/agent-sandbox-v1.0.6.yaml:/var/lib/rancher/k3s/server/manifests/agent-sandbox.yaml:ro
       - ./sandbox/k8s/hisar-base.yaml:/var/lib/rancher/k3s/server/manifests/hisar-base.yaml:ro
       - sandboxk8sscrape:/var/lib/hisar-scrape            # Prometheus'un salt okunur belirteci (make sandbox-cluster-up)

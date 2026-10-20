@@ -113,6 +113,9 @@ bağlayıcı (connector) gerekir — yoksa yalnızca kurum içi adreslere teslim
 
 **Kod çalıştırma:** sunucuda gVisor k3s'e kaydedilip `make sandbox-check` temiz çıkana kadar `SANDBOX_ENABLED=false`
 (ANAYASA §15.27, DP K1 b): ajan sandbox'a bağlanmaz, sihirbazda anahtar kapalı ve gerekçeli görünür.
+Açma sırası (docs/08 › Sandbox): `sudo make sandbox-init` → `.env`'de `SANDBOX_RUNTIME_CLASS=gvisor` →
+`make up-app` → `make sandbox-check` (hepsi `tamam`, sağlık `isolation: gvisor`) → `.env`'de `SANDBOX_ENABLED=true` →
+`make up-app`.
 
 **Geri dönüş:** betiğin başında yazdığı komut (önceki commit + `.env` yedeği); veri için `make backup`'ın aldığı yedek
 (docs/08 › Yedekleme). `--temiz` geri alınamaz.

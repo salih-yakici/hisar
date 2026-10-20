@@ -1,0 +1,7 @@
+{{ template "base" . }}
+
+# gVisor (ANAYASA §15.27, docs/08 › Sandbox): k3s'in containerd'sine runsc çalışma zamanı. Her ortamda bağlanır;
+# shim ve runsc yalnızca sunucuda /opt/gvisor'da (compose.gvisor.yml, PATH'te). RuntimeClass "gvisor" (handler: runsc)
+# da yalnızca orada; yerelde girdi kullanılmaz.
+[plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runsc]
+  runtime_type = "io.containerd.runsc.v1"

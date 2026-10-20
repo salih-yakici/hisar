@@ -218,9 +218,12 @@ Compose'da. Docker yolu (süzgeçli Docker vekili, Compose'daki sandbox-service 
   CA `sandboxk8sscrape` volume'unda (Prometheus'a salt okunur). Kümede `ServiceDown` aynı kuralla.
 - **Yerel**: macOS'ta gVisor yok → `RuntimeClass` boş, runc + aynı kısıtlar; sağlık ucunda `isolation: runc-dev`,
   logda `sandbox.weak_isolation`. Tam yığın + küme için Docker Desktop'a en az 12 GB (M1 §7).
-- **Sunucuda gVisor**: `runsc` k3s'in containerd'sine çalışma zamanı olarak kaydedilir ve `RuntimeClass gvisor`
-  tanımlanır (ANAYASA §15 madde 27); `.env`'de `SANDBOX_RUNTIME_CLASS=gvisor` (`make check-env` sunucuda zorunlu tutar;
-  `make sandbox-cluster-service` ConfigMap'e yazar). Doğrulanmadan üretim yok.
+- **Sunucuda gVisor** (ANAYASA §15 madde 27, ADR-065 eki): `sudo make sandbox-init` gVisor'ın sabit sürümünü (çok
+  dosyalı: `runsc`, shim, `gvisor-bin/`; özet betikte) `/opt/hisar/gvisor`'a kurar — Docker'a dokunmaz. `.env`'de
+  `SANDBOX_RUNTIME_CLASS=gvisor` iken Makefile `compose.gvisor.yml`'i ekler (klasör k3s'te `/opt/gvisor`, PATH'te;
+  `RuntimeClass gvisor`); containerd şablonundaki `runsc` girdisi her ortamda vardır. Klasör yoksa
+  `sandbox-cluster-up` durur. `make check-env` sunucuda kod çalıştırma açıkken `gvisor` ister; `make
+  sandbox-cluster-service` ConfigMap'e yazar. Sağlık ucu `isolation: gvisor`. Doğrulanmadan üretim yok.
 
 ### REST API köprüsü: api-bridge (ADR-051)
 
