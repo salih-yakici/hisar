@@ -199,78 +199,88 @@
   }
 }
 
-/* Landing › Hisar surları (DNA › Hareket: 6 sn döngü). İstek soldan çekirdeğe, cevap sağdan dışarı;
-   surlar geçilirken yanar. Azaltılmış harekette aşağıdaki genel kural hepsini durdurur. */
-@keyframes fortress-request {
+/* Karşılama yıldız kalesi (citadel.tsx; DNA › Hareket, 6 sn döngü): yol üstünde hareket (offset-path), GPU halkası,
+   çekirdek nefesi. Azaltılmış harekette aşağıdaki genel kural hepsini durdurur; hareketli noktalar gizli kalır. */
+@keyframes citadel-travel {
   0% {
-    transform: translateX(0);
+    offset-distance: 0%;
     opacity: 0;
   }
   6% {
     opacity: 1;
   }
-  44% {
-    transform: translateX(var(--fortress-in));
+  42% {
+    offset-distance: 100%;
     opacity: 1;
   }
-  50%,
+  48%,
   100% {
-    transform: translateX(var(--fortress-in));
+    offset-distance: 100%;
     opacity: 0;
   }
 }
-@keyframes fortress-answer {
-  0%,
-  50% {
-    transform: translateX(0);
+@keyframes citadel-leak {
+  0% {
+    offset-distance: 0%;
     opacity: 0;
   }
-  56% {
+  8% {
     opacity: 1;
   }
-  94% {
-    transform: translateX(var(--fortress-out));
+  30% {
+    offset-distance: 100%;
     opacity: 1;
   }
-  100% {
-    transform: translateX(var(--fortress-out));
-    opacity: 0;
-  }
-}
-@keyframes fortress-wall {
-  0%,
-  100% {
-    stroke-opacity: 0.35;
-  }
-  4% {
-    stroke-opacity: 1;
-  }
-  12% {
-    stroke-opacity: 0.35;
-  }
-}
-@keyframes fortress-core {
-  0%,
   40%,
-  62%,
   100% {
-    opacity: 0.18;
+    offset-distance: 70%;
+    opacity: 0;
+  }
+}
+@keyframes citadel-block {
+  0%,
+  28% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  32% {
+    opacity: 1;
+  }
+  48%,
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+@keyframes citadel-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes citadel-breathe {
+  0%,
+  100% {
+    opacity: 0.35;
   }
   50% {
-    opacity: 0.55;
+    opacity: 0.75;
   }
 }
-.fortress-request {
-  animation: fortress-request 6s ease-in-out infinite;
+.citadel-moving {
+  offset-rotate: 0deg;
+  opacity: 0;
 }
-.fortress-answer {
-  animation: fortress-answer 6s ease-in-out infinite;
+.citadel-block {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: citadel-block 6s ease-out 1s infinite;
+  opacity: 0;
 }
-.fortress-wall {
-  animation: fortress-wall 6s linear infinite;
+.citadel-spin {
+  animation: citadel-spin 60s linear infinite;
 }
-.fortress-core {
-  animation: fortress-core 6s ease-in-out infinite;
+.citadel-breathe {
+  animation: citadel-breathe 3s ease-in-out infinite;
 }
 
 /* DNA › Hareket: azaltılmış hareket tercihine saygı */

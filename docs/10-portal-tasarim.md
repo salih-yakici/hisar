@@ -84,15 +84,25 @@ istendi; yedek modele geçildi — her satırda süre çubuğu). Soru / cevap / 
   - günlük sağlık şeridi;
   - memnuniyet nedenleri, eksik bilgi, soru konuları (kurum asistanında), sağlık ayrıntısı.
 
-### Landing (1.10.9)
-`/hos-geldin` (oturumsuz; oturumu olan panele yönlenir). Kendi üst çubuğu (Özellikler, Nasıl çalışır,
-Güvenlik, SSS çapaları; tema; Oturum aç; Başvur) ve alt bilgisi. **Hero:** üst etiket, 700 ağırlıklı başlık
-("…verin binadan çıkmadan."), alt metin, Hesap oluştur / Giriş yap, üç öne çıkan; sağda **Hisar surları**:
-iç içe surlar (Geçit · KVKK koruması → Asistanlar · MCP → Arama → Modeller → çekirdekte Verin), soru soldaki
-kapıdan girip çekirdeğe ulaşır, kaynak numaralı cevap sağdan çıkar, geçilen sur yanar (6 sn döngü,
-azaltılmış harekette durur, `figcaption` ile metin karşılığı). Ardından 8 özellik kartı, OpenAI uyumlu kod
-örneği, dört adım, güvenlik bandı (koyu temada çerçeveli yüzey), SSS (`details`, klavyeyle), son çağrı.
-Örnek görselin katmanlı izometrik yığını kullanılmadı; mimari bizim surlarımızla anlatılır.
+### Landing (1.10.9; iş planıyla yenilendi 2026-10-20)
+`/hos-geldin` (oturumsuz; oturumu olan panele yönlenir). İçerik "Hisar – Ürün Manifestosu ve İş Planı"
+(Ekim 2026) sunumundan; iç konular (gölge kâr-zarar, kapılar, riskler, şirketleşme, gelir payı oranı) sayfada yok.
+Kendi üst çubuğu (Platform, Servisler, Agent'lar, Fiyatlandırma, Güvenlik, SSS çapaları; dil; tema; Oturum aç;
+Başvur) ve alt bilgisi.
+
+- **Hero:** "Yapay zekâ, kendi sınırlarınızın içinde." (700 ağırlık), alt metin, Hesap oluştur / Giriş yap, üç öne
+  çıkan; sağda **yıldız kale** (`citadel.tsx`): yukarıdan bakılan altı burçlu kale, her burç platformun bir katmanı
+  (Silikon, Model Hub, Inference, RAGaaS, Çerçeve, Agent'lar), avluda veri ve dönen GPU halkası. İstek sol kapıdan
+  girer, kaynak numaralı cevap sağ kapıdan çıkar, dışarı sızmaya çalışan veri surda durur (offset-path, 6 sn döngü).
+  Burçlar sırayla yanar; alttaki katman düğmeleri (klavye) ya da burcun üstüne gelmek seçer ve açıklamayı gösterir.
+  Azaltılmış harekette durağan; anlamı `figcaption` ve düğmeler taşır.
+- **Bölümler:** vizyon ve üç söz → "Parça değil, platform" karşılaştırması ve altı katmanlı yığın → 12 servis kartı →
+  Model Hub (kullanım şekilleri, model rafı) → Agent'lar (tasarım, sistem bağlantısı, otonom görevler; departman
+  şablonları; kaldıraç adımları) → araç kataloğu → OpenAI uyumlu kod örneği → fiyatlandırma (kullandıkça öde, paketler,
+  ayrılmış kapasite; rakamsız) → partner programı → güvenlik bandı → SSS → son çağrı.
+- **Yol haritası rozeti:** henüz olmayan yapı taşı, model, şablon ve paket **"Yakında"** (mavi pill, kart kesik
+  kenarlı); kurum içi işletim **"Talep üzerine"**. Bayrak `content.ts`'te (`soon`, `onRequest`); servis çıkınca
+  yalnızca bayrak kalkar.
 
 ### Kayıt ve başvuru (ADR-014)
 

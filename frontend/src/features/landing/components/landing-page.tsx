@@ -6,11 +6,15 @@ import { ThemeToggle } from "@/components/shared/theme-toggle"
 import { Button } from "@/components/ui/button"
 import { loginUrl } from "@/lib/auth-urls"
 import { PUBLIC_API_URL } from "@/lib/config"
-import { FortressDiagram } from "./fortress-diagram"
-import { NAV, FEATURES, HIGHLIGHTS, STEPS, SECURITY, FAQ } from "./landing-page/content"
+import { Citadel } from "./citadel"
+import { PartnerSection, PricingSection } from "./landing-page/business-sections"
+import { FAQ, HIGHLIGHTS, NAV, SECURITY } from "./landing-page/content"
+import { PlatformSection, PromisesSection } from "./landing-page/platform-sections"
+import { AgentsSection, CatalogSection, ModelHubSection, ServicesSection } from "./landing-page/product-sections"
 import { SectionHead } from "./landing-page/section-head"
 
-/** Herkese açık karşılama (docs/10 › Landing, 1.10.9): ne olduğu, nasıl çalıştığı, güvenlik, başlangıç. */
+/** Herkese açık karşılama (docs/10 › Landing; Ürün Manifestosu ve İş Planı, Ekim 2026): vizyon ve üç söz, platform,
+ * servisler (yol haritasındakiler "Yakında"), Model Hub, agent'lar, araç kataloğu, kod, fiyat, partner, güvenlik, SSS. */
 export function LandingPage({ next }: { next: string }) {
   const { t } = useTranslation()
   const signup = loginUrl(next, true)
@@ -80,20 +84,20 @@ reply = client.chat.completions.create(
           <div className="relative mx-auto grid max-w-6xl gap-10 px-4 pt-14 pb-16 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center lg:pt-20 lg:pb-24">
             <div className="flex flex-col gap-6">
               <span className="w-fit rounded-full border bg-card/70 px-3 py-1 font-mono text-[11px] font-medium tracking-widest text-muted-foreground uppercase">
-                {t("KVKK · Türkiye'de barındırılır")}
+                {t("Bulutpark · Türkiye'de barındırılır")}
               </span>
               <h1
                 id="hero-baslik"
                 className="text-[40px] leading-[1.08] font-bold tracking-tight text-balance sm:text-5xl lg:text-[58px]"
               >
                 <Trans
-                  i18nKey="Yapay zekâ asistanların, <hl>verin binadan çıkmadan.</hl>"
+                  i18nKey="Yapay zekâ, <hl>kendi sınırlarınızın içinde.</hl>"
                   components={{ hl: <span className="text-primary" /> }}
                 />
               </h1>
               <p className="max-w-xl text-[17px] leading-relaxed text-muted-foreground">
                 {t(
-                  "Hisar; modelleri, dokümanlarını ve asistanlarını kendi veri merkezimizde çalıştırır. Dokümanını yükle, asistanını kur, İK ya da ERP uygulamana göm — OpenAI uyumlu API ile."
+                  "AI native platform: model, veri ve agent tek yerde. Uçtan uca, Türkiye'de; aylar değil, günler içinde devrede."
                 )}
               </p>
               <div className="flex flex-col gap-3 sm:flex-row">
@@ -116,35 +120,17 @@ reply = client.chat.completions.create(
               </ul>
             </div>
             <div className="rounded-2xl border bg-card/60 p-3 shadow-lg backdrop-blur-sm sm:p-5">
-              <FortressDiagram />
+              <Citadel />
             </div>
           </div>
         </section>
 
-        {/* Özellikler */}
-        <section id="ozellikler" aria-labelledby="ozellikler-baslik" className="scroll-mt-20 border-t bg-secondary/30">
-          <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-16 sm:px-6 lg:py-20">
-            <SectionHead
-              eyebrow={t("Platform")}
-              id="ozellikler-baslik"
-              title={t("Model, veri ve ajan aynı surların içinde")}
-              body={t(
-                "Kurumsal yapay zekâ için gereken her katman tek yerde ve birbirine bağlı: tek anahtar, tek adres, tek fatura."
-              )}
-            />
-            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {FEATURES.map((f) => (
-                <li key={f.title} className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs">
-                  <span className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <f.icon aria-hidden className="size-5" />
-                  </span>
-                  <h3 className="text-[15px] font-semibold">{t(f.title)}</h3>
-                  <p className="text-sm text-muted-foreground">{t(f.body)}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
+        <PromisesSection />
+        <PlatformSection />
+        <ServicesSection />
+        <ModelHubSection />
+        <AgentsSection />
+        <CatalogSection />
 
         {/* Kod */}
         <section aria-labelledby="kod-baslik" className="border-t">
@@ -163,23 +149,8 @@ reply = client.chat.completions.create(
           </div>
         </section>
 
-        {/* Nasıl çalışır */}
-        <section id="nasil" aria-labelledby="nasil-baslik" className="scroll-mt-20 border-t bg-secondary/30">
-          <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-16 sm:px-6 lg:py-20">
-            <SectionHead eyebrow={t("Başlangıç")} id="nasil-baslik" title={t("Dört adımda çalışan asistan")} />
-            <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {STEPS.map((s, i) => (
-                <li key={s.title} className="relative flex flex-col gap-2 rounded-xl border bg-card p-5 shadow-xs">
-                  <span className="flex size-8 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground tabular-nums">
-                    {i + 1}
-                  </span>
-                  <h3 className="mt-1 text-[15px] font-semibold">{t(s.title)}</h3>
-                  <p className="text-sm text-muted-foreground">{t(s.body)}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
+        <PricingSection signup={signup} />
+        <PartnerSection />
 
         {/* Güvenlik */}
         <section id="guvenlik" aria-labelledby="guvenlik-baslik" className="scroll-mt-20 border-t">
@@ -190,7 +161,7 @@ reply = client.chat.completions.create(
                   <LockIcon aria-hidden className="size-3.5" /> {t("Güvenlik ve KVKK")}
                 </span>
                 <h2 id="guvenlik-baslik" className="max-w-2xl text-2xl font-semibold text-balance sm:text-3xl">
-                  {t("Satılan şey ucuz token değil; verinin binadan çıkmaması.")}
+                  {t("Satılan şey ucuz token değil; verinin Türkiye'den, kurumun sınırlarından çıkmaması.")}
                 </h2>
               </div>
               <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -234,11 +205,9 @@ reply = client.chat.completions.create(
           <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 py-16 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:py-20">
             <div className="flex flex-col gap-2">
               <h2 id="son-baslik" className="text-2xl font-semibold sm:text-3xl">
-                {t("İlk asistanını bugün kur")}
+                {t("Aylar değil, günler içinde devrede")}
               </h2>
-              <p className="text-muted-foreground">
-                {t("Başvurun onaylanınca dakikalar içinde ilk koleksiyonun hazır.")}
-              </p>
+              <p className="text-muted-foreground">{t("Pilot başvurun onaylanınca ilk asistanın aynı gün hazır.")}</p>
             </div>
             <Button asChild size="lg" className="h-11 px-6 text-[15px]">
               <a href={signup}>{t("Kurumunu başvur")}</a>
@@ -251,7 +220,7 @@ reply = client.chat.completions.create(
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-[13px] text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <span className="flex items-center gap-2">
             <CastleIcon aria-hidden className="size-4 text-primary" /> Hisar ·{" "}
-            {t("Model, veri ve ajan aynı surların içinde")}
+            {t("Yapay zekâ, kendi sınırlarınızın içinde")}
           </span>
           <span className="flex items-center gap-1.5">
             <ShieldCheckIcon aria-hidden className="size-4 text-success" /> {t("Verin bu veri merkezinden çıkmaz")}

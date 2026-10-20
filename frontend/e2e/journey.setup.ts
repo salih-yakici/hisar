@@ -25,7 +25,7 @@ setup("kayıt → doğrulama → başvuru → onay → giriş", async ({ page },
   // 1. Portal oturumsuz → karşılama sayfası → "Hesap oluştur" doğrudan Keycloak kayıt formu (Türkçe)
   await page.goto("/")
   await expect(page).toHaveURL(/\/hos-geldin$/)
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("verin binadan çıkmadan")
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("kendi sınırlarınızın içinde")
   await expectNoHorizontalScroll(page)
   await snap(page, info, "00-hos-geldin")
   await page.getByRole("link", { name: "Hesap oluştur" }).click()
