@@ -4,6 +4,7 @@ import { CastleIcon, ShieldCheckIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { NAV_GROUPS, activeItem, type NavGroup } from "@/app/navigation"
+import { BulutparkLogo } from "@/components/shared/bulutpark-logo"
 import { LanguageSwitcher } from "@/components/shared/language-switcher"
 import { ThemeToggle } from "@/components/shared/theme-toggle"
 import {
@@ -117,6 +118,10 @@ export function AppShell({
             <ShieldCheckIcon aria-hidden className="size-4 shrink-0 text-success" />
             <span>{footer ?? t("Verin bu veri merkezinden çıkmaz")}</span>
           </div>
+          <span className="flex items-center justify-center gap-1.5 pt-1 text-[11px] text-muted-foreground">
+            {t("Powered by")}
+            <BulutparkLogo className="h-2.5 w-auto text-foreground/70" />
+          </span>
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>
