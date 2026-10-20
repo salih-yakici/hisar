@@ -112,7 +112,8 @@ olmalı, kurum dışı alıcılar (müşteri davetleri) için M365'te uygulama s
 bağlayıcı (connector) gerekir — yoksa yalnızca kurum içi adreslere teslim edilir.
 
 **Kod çalıştırma:** sunucuda gVisor k3s'e kaydedilip `make sandbox-check` temiz çıkana kadar `SANDBOX_ENABLED=false`
-(ANAYASA §15.27, DP K1 b): ajan sandbox'a bağlanmaz, sihirbazda anahtar kapalı ve gerekçeli görünür.
+(ANAYASA §15.27, DP K1 b): ajan sandbox'a bağlanmaz, sihirbazda anahtar kapalı ve gerekçeli görünür. Uygulama
+sunucusunda 2026-10-20'de doğrulandı ve açıldı (SG).
 Açma sırası (docs/08 › Sandbox): `sudo make sandbox-init` → `.env`'de `SANDBOX_RUNTIME_CLASS=gvisor` →
 `make up-app` → `make sandbox-check` (hepsi `tamam`, sağlık `isolation: gvisor`) → `.env`'de `SANDBOX_ENABLED=true` →
 `make up-app`.

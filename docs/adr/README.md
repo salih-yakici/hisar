@@ -2770,7 +2770,10 @@ girdisi) her ortamda bağlıdır: yalnızca açıkken bağlansaydı kapatınca k
 containerd'yi bozuyordu (yerel provada görüldü). Yerel prova (Docker Desktop, arm64, k3s içinde gVisor): pod gVisor
 çekirdeğiyle açıldı, `make sandbox-check` 52/52 temiz, havuzdan açılış 2,2–3,6 sn, sağlık `isolation: gvisor`.
 Geçişte eski (runc) havuz pod'ları kurumun ilk kullanımında silinir (şablon adı çalışma zamanını içerir); kod
-çalıştırmaz. Sunucuda doğrulama ve `SANDBOX_ENABLED=true` TL'nin sunucu bilgisiyle (ANAYASA §15.27).
+çalıştırmaz. Sunucuda (Ubuntu 24.04, kernel 6.8, x86_64; 2026-10-20): `make sandbox-check` kaçış 30/30, ağ 13/13, kalıcı alan
+8/8 + disk silme, sağlık `isolation: gvisor`, havuzdan açılış 2,9 sn → `SANDBOX_ENABLED=true` (ANAYASA §15.27 kapandı).
+İlk gerçek denemede bulunan: teslim klasörü `cikti/` oturum açılışında yoktu (yalnızca kalıcı alanda taşıma
+yapılıyor, yeniden açılmıyordu) — her açılışta hazırlanır (`code_tools`).
 
 ## ADR-066 — connections modülü; api-bridge'de resmî MCP sunucusu; takım izni DBOS'ta (M3, 2026-10-15)
 

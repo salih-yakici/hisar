@@ -791,9 +791,10 @@ yine kırılır.
 26. **Pazaryeri kapalı altyapı** (MP, ADR-062): `marketplace_enabled` hiçbir kurumda açık değil; uçlar portal-api'de,
     ekran yok. Kurulu ajan gömmede, portal sohbetinde ve değerlendirmede çağrılamaz. Açılış öncesi kontrol listesi
     docs/20 › MP açılışı; tetikleyici §16.
-27. **Sunucuda gVisor doğrulaması** (M1, ADR-065): `runsc`'nin k3s'in containerd'sine kaydı ve `RuntimeClass gvisor`,
-    gVisor ile `make sandbox-check` ve açılış süresi ölçümü — GPU / uygulama sunucusu hazır olunca. Doğrulanmadan
-    üretim yok; `make check-env` sunucuda `SANDBOX_RUNTIME_CLASS=gvisor` ister.
+27. **Sunucuda gVisor doğrulaması** (M1, ADR-065) — **kapandı (2026-10-20, SG):** `runsc` (20261012.0) k3s'in
+    containerd'sinde, `RuntimeClass gvisor`; uygulama sunucusunda `make sandbox-check` kaçış 30/30, ağ 13/13, kalıcı
+    alan 8/8 + disk silme, sağlık `isolation: gvisor`, havuzdan açılış 2,9 sn; `SANDBOX_ENABLED=true`. Kural sürer:
+    `make check-env` sunucuda kod çalıştırma açıkken `SANDBOX_RUNTIME_CLASS=gvisor` ister.
 
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
 madde 5).

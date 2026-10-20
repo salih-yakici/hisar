@@ -70,7 +70,9 @@ class CodeToolError(Exception):
 NETWORK_HINT = (" Ağ: yalnızca kurumun izin verdiği alanlara HTTPS (urllib.request ile; vekil ortamda hazır): {}. "
                 "Başka adres ve düz HTTP kapalı.")
 WORKSPACE_HINT = (" Çalışma alanı bu konuşma boyunca korunur; önceki turların çıktıları onceki/ altında.")
-ROTATE_SCRIPT = "if [ -d cikti ]; then mkdir -p onceki && cp -r cikti/. onceki/ && rm -rf cikti; fi"
+# Teslim klasörü her açılışta hazır (araç açıklaması "cikti/'ye yaz" der; yoksa ilk kayıt düşer ve tur harcanır)
+ROTATE_SCRIPT = "if [ -d cikti ]; then mkdir -p onceki && cp -r cikti/. onceki/ && rm -rf cikti; fi; mkdir -p cikti"
+PREPARE_ARGV = ["mkdir", "-p", "cikti"]
 TIDY_ARGV = ["rm", "-rf", "/workspace/.hisar", "/workspace/skills", "/workspace/girdi"]
 
 
@@ -105,7 +107,7 @@ class CodeTools:
             files = await self._inputs()
             if files:
                 await self._sandbox.put_files(self._t, self._session, files)
-            restored = await self._rotate(self._session) if self._persistent else False
+            restored = await self._rotate(self._session) if self._persistent else await self._prepare(self._session)
             log.info("agent.sandbox_opened", extra={"isolation": self.isolation, "inputs": len(files),
                                                     "network": self.network, "restored": restored})
         return self._session
@@ -171,6 +173,14 @@ class CodeTools:
         except Exception:  # noqa: BLE001
             log.warning("agent.workspace_restore_failed", exc_info=True)
             return False
+
+    async def _prepare(self, session: str) -> bool:
+        """Geçici oturum: teslim klasörü cikti/ açılır. Hata cevabı bozmaz (model klasörü kendisi de açabilir)."""
+        try:
+            await self._sandbox.exec(self._t, session, PREPARE_ARGV, 15)
+        except Exception:  # noqa: BLE001
+            log.warning("agent.workspace_prepare_failed", exc_info=True)
+        return False
 
     async def _persist(self, session: str) -> None:
         """Kalıcı alan sandbox'ta kalır; teslim edilmeyecek girdiler silinir. Alan sayısı doluysa oturum geçicidir

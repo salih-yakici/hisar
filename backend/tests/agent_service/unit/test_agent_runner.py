@@ -1061,7 +1061,8 @@ async def test_code_tools_run_in_sandbox_and_outputs_are_delivered():
     assert sandbox.files["skills/excel-raporu/scripts/rapor.py"] == b"print(1)"     # skill betiği girdi
     assert sandbox.files["girdi/veri.csv"] == b"bolge,tutar\n"                       # ham ek girdi
     assert "girdi/baska.csv" not in sandbox.files                                    # başka kiracının öneki yok
-    argv, timeout = sandbox.execs[0]
+    assert sandbox.execs[0][0] == ["mkdir", "-p", "cikti"]                           # teslim klasörü hazır
+    argv, timeout = sandbox.execs[1]
     assert argv[0] == "python" and argv[1].startswith(".hisar/run_") and timeout == 30
     assert sandbox.files[argv[1]] == b"print(42)"
     step = out.body["metadata"]["steps"][0]
@@ -1101,7 +1102,8 @@ async def test_workspace_lives_in_the_sandbox_only_in_portal_chat():
     spec = sandbox.workspace
     assert (spec.id, spec.max_mb, spec.ttl_s, spec.max_count) == (conv, 1, 3600, 20)
     scripts = [a[0] for a in sandbox.execs]
-    assert any(a[:2] == ["bash", "-c"] and "onceki" in a[2] for a in scripts) and tidy in scripts
+    assert any(a[:2] == ["bash", "-c"] and "onceki" in a[2] and a[2].endswith("mkdir -p cikti") for a in scripts)
+    assert tidy in scripts
     for caller, persistent in ((CALLER, False), (PORTAL_USER, False)):
         sandbox = FakeSandbox()
         sandbox.persistent = persistent
