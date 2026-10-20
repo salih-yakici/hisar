@@ -28,7 +28,8 @@ echo "$SHA512  $TMP/gvisor.tar.bz2" | sha512sum -c - >/dev/null || { echo "gViso
 mkdir -p "$TMP/x" && tar -xjf "$TMP/gvisor.tar.bz2" -C "$TMP/x"
 test -x "$TMP/x/runsc" -a -x "$TMP/x/containerd-shim-runsc-v1" -a -d "$TMP/x/gvisor-bin" \
   || { echo "paket beklenen dosyaları içermiyor (runsc, shim, gvisor-bin/)"; exit 1; }
-# Yerinde değiştir: önce yan klasöre, sonra adıyla (yarım kurulum kalmasın)
+# Yerinde değiştir: önce yan klasöre, sonra adıyla (yarım kurulum kalmasın); üst klasör ilk kurulumda yok
+mkdir -p "$(dirname "$GVISOR_DIR")"
 rm -rf "$GVISOR_DIR.yeni" && mv "$TMP/x" "$GVISOR_DIR.yeni"
 chown -R root:root "$GVISOR_DIR.yeni" && chmod -R a+rX,go-w "$GVISOR_DIR.yeni"
 rm -rf "$GVISOR_DIR.eski" && { [ ! -e "$GVISOR_DIR" ] || mv "$GVISOR_DIR" "$GVISOR_DIR.eski"; }
