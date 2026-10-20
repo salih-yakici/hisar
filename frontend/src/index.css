@@ -199,7 +199,7 @@
   }
 }
 
-/* Karşılama katman yığını (layer-stack.tsx; DNA › Hareket, 6 sn döngü): yol üstünde hareket (offset-path), ışık
+/* Karşılama kapı kemerleri (gate-arches.tsx; DNA › Hareket, 6 sn döngü): yol üstünde hareket (offset-path), ışık
    nefesi. Azaltılmış harekette aşağıdaki genel kural hepsini durdurur; hareketli noktalar gizli kalır. */
 @keyframes stack-travel {
   0% {

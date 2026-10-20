@@ -6,7 +6,7 @@ import { ThemeToggle } from "@/components/shared/theme-toggle"
 import { Button } from "@/components/ui/button"
 import { loginUrl } from "@/lib/auth-urls"
 import { PUBLIC_API_URL } from "@/lib/config"
-import { LayerStack } from "./layer-stack"
+import { GateArches } from "./gate-arches"
 import { PartnerSection, PricingSection } from "./landing-page/business-sections"
 import { FAQ, HIGHLIGHTS, NAV, SECURITY } from "./landing-page/content"
 import { PlatformSection, PromisesSection } from "./landing-page/platform-sections"
@@ -120,7 +120,7 @@ reply = client.chat.completions.create(
               </ul>
             </div>
             <div className="rounded-2xl border bg-card/60 p-3 shadow-lg backdrop-blur-sm sm:p-5">
-              <LayerStack />
+              <GateArches />
             </div>
           </div>
         </section>

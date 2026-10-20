@@ -91,11 +91,13 @@ Kendi üst çubuğu (Platform, Servisler, Agent'lar, Fiyatlandırma, Güvenlik, 
 Başvur) ve alt bilgisi.
 
 - **Hero:** "Yapay zekâ, kendi sınırlarınızın içinde." (700 ağırlık), alt metin, Hesap oluştur / Giriş yap, üç öne
-  çıkan; sağda **katman yığını** (`layer-stack.tsx`): iş planının altı katmanı (Silikon → Model Hub → Inference →
-  RAGaaS → Çerçeve → Agent'lar) kalınlığı olan izometrik levhalar, sağda `0n / etiket`; yığın kesik çizgili saydam bir
-  "sur kutusu"nun (kurumun sınırı) içinde. Soru yukarıdan iner, kaynak numaralı cevap geri çıkar (offset-path, 6 sn).
-  Levhalar sırayla yükselir; alttaki katman düğmeleri (klavye) ya da levhanın üstüne gelmek seçer ve açıklamayı
-  gösterir. Azaltılmış harekette durağan; anlamı `figcaption` ve düğmeler taşır. Güvenlik bandının başlığı yalnızca
+  çıkan; sağda **Hisar'ın kapısı** (`gate-arches.tsx`): iş planının altı katmanı önden çizilmiş iç içe altı sivri
+  kemer (içten dışa Silikon → Model Hub → Inference → RAGaaS → Çerçeve → Agent'lar), her katmanın adı kemerinin
+  tepesinde kitabe levhasında; en içte veri. Soru zeminden kapıya girip bütün kemerlerin altından geçerek veriye
+  ulaşır, kaynak numaralı cevap öbür yandan çıkar (offset-path, 6 sn). Kemerler sırayla yanar; alttaki katman
+  düğmeleri (klavye) ya da kemerin üstüne gelmek seçer ve açıklamayı gösterir. Azaltılmış harekette durağan; anlamı
+  `figcaption` ve düğmeler taşır. Örnek görsellerin izometrik katman yığını bilerek kullanılmadı (TL, 2026-10-20:
+  özgün olsun). Güvenlik bandının başlığı yalnızca
   "Güvenlik ve KVKK" (TL, 2026-10-20: slogan cümlesi kaldırıldı).
 - **Bölümler:** vizyon ve üç söz → "Parça değil, platform" karşılaştırması ve altı katmanlı yığın → 12 servis kartı →
   Model Hub (kullanım şekilleri, model rafı) → Agent'lar (tasarım, sistem bağlantısı, otonom görevler; departman

@@ -218,11 +218,8 @@
   "Aylar değil, günler içinde devrede": "Live in days, not months",
   "Pilot başvurun onaylanınca ilk asistanın aynı gün hazır.": "Once your pilot application is approved, your first assistant is ready the same day.",
   "Yapay zekâ, kendi sınırlarınızın içinde": "AI, within your own borders",
-  "Otonomi": "Autonomy",
-  "Kontrol": "Control",
-  "Zekâ": "Intelligence",
-  "İşlem gücü": "Compute",
-  "Kurumun sınırı": "Your boundary",
   "Silikondan agent'a, hepsi sınırlarınızın içinde": "From silicon to agents, all within your borders",
-  "Hisar'ın altı katmanı üst üste: silikon, Model Hub, Inference, RAGaaS, çerçeve ve agent'lar; hepsi kurumun sınırını gösteren bir kutunun içinde. Soru yukarıdan girip katmanlardan geçerek veriye iner, cevap kaynak numarasıyla döner; hiçbir şey sınırın dışına çıkmaz.": "Hisar's six layers stacked: silicon, Model Hub, Inference, RAGaaS, framework and agents, all inside a box marking the organization's boundary. A question enters from the top and passes through the layers to the data; the answer returns with source numbers; nothing crosses the boundary."
+  "Veri": "Data",
+  "Kaynaklı cevap": "Cited answer",
+  "Hisar'ın kapısı: altı katman iç içe altı kemer (içten dışa silikon, Model Hub, Inference, RAGaaS, çerçeve ve agent'lar), en içte kurumun verisi. Soru kapıdan girip bütün katmanlardan geçerek veriye ulaşır, cevap kaynak numarasıyla döner; veri kapının dışına çıkmaz.": "Hisar's gate: six layers as six nested arches (from the inside out: silicon, Model Hub, Inference, RAGaaS, framework and agents), with the organization's data at the center. A question enters through the gate and passes every layer to reach the data; the answer returns with source numbers; data never leaves the gate."
 }

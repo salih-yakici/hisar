@@ -1,4 +1,4 @@
-/** 1.10.9 kabul ölçütü (iş planıyla yenilendi): herkese açık karşılama — başlık, katman yığını ve düğmeleri,
+/** 1.10.9 kabul ölçütü (iş planıyla yenilendi): herkese açık karşılama — başlık, kapı kemerleri ve düğmeleri,
  * yol haritasındakiler "Yakında", bölüm bağlantıları, SSS klavyeyle, yatay taşma yok, açık ve koyu tema. Oturumsuz. */
 import { expect, test } from "@playwright/test"
 
@@ -6,11 +6,11 @@ import { expectNoHorizontalScroll, snap } from "./support.ts"
 
 test.use({ storageState: { cookies: [], origins: [] } })
 
-test("landing: hero, katman yığını, servisler, SSS, koyu tema", async ({ page }, info) => {
+test("landing: hero, kapı kemerleri, servisler, SSS, koyu tema", async ({ page }, info) => {
   await page.goto("/hos-geldin")
   await expect(page.getByRole("heading", { level: 1 })).toContainText("kendi sınırlarınızın içinde")
   const figure = page.getByRole("figure")
-  await expect(figure).toContainText("Hisar'ın altı katmanı üst üste") // görsel açıklaması
+  await expect(figure).toContainText("Hisar'ın kapısı") // görsel açıklaması
   const services = page.locator("#servisler li")
   await expect(services.filter({ hasText: "GraphRAG" })).toContainText("Yakında")
   await expect(services.filter({ hasText: "Inference API" })).not.toContainText("Yakında")
