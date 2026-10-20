@@ -91,11 +91,12 @@ Kendi üst çubuğu (Platform, Servisler, Agent'lar, Fiyatlandırma, Güvenlik, 
 Başvur) ve alt bilgisi.
 
 - **Hero:** "Yapay zekâ, kendi sınırlarınızın içinde." (700 ağırlık), alt metin, Hesap oluştur / Giriş yap, üç öne
-  çıkan; sağda **yıldız kale** (`citadel.tsx`): yukarıdan bakılan altı burçlu kale, her burç platformun bir katmanı
-  (Silikon, Model Hub, Inference, RAGaaS, Çerçeve, Agent'lar), avluda veri ve dönen GPU halkası. İstek sol kapıdan
-  girer, kaynak numaralı cevap sağ kapıdan çıkar, dışarı sızmaya çalışan veri surda durur (offset-path, 6 sn döngü).
-  Burçlar sırayla yanar; alttaki katman düğmeleri (klavye) ya da burcun üstüne gelmek seçer ve açıklamayı gösterir.
-  Azaltılmış harekette durağan; anlamı `figcaption` ve düğmeler taşır.
+  çıkan; sağda **katman yığını** (`layer-stack.tsx`): iş planının altı katmanı (Silikon → Model Hub → Inference →
+  RAGaaS → Çerçeve → Agent'lar) kalınlığı olan izometrik levhalar, sağda `0n / etiket`; yığın kesik çizgili saydam bir
+  "sur kutusu"nun (kurumun sınırı) içinde. Soru yukarıdan iner, kaynak numaralı cevap geri çıkar (offset-path, 6 sn).
+  Levhalar sırayla yükselir; alttaki katman düğmeleri (klavye) ya da levhanın üstüne gelmek seçer ve açıklamayı
+  gösterir. Azaltılmış harekette durağan; anlamı `figcaption` ve düğmeler taşır. Güvenlik bandının başlığı yalnızca
+  "Güvenlik ve KVKK" (TL, 2026-10-20: slogan cümlesi kaldırıldı).
 - **Bölümler:** vizyon ve üç söz → "Parça değil, platform" karşılaştırması ve altı katmanlı yığın → 12 servis kartı →
   Model Hub (kullanım şekilleri, model rafı) → Agent'lar (tasarım, sistem bağlantısı, otonom görevler; departman
   şablonları; kaldıraç adımları) → araç kataloğu → OpenAI uyumlu kod örneği → fiyatlandırma (kullandıkça öde, paketler,

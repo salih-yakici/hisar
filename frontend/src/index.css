@@ -199,9 +199,9 @@
   }
 }
 
-/* Karşılama yıldız kalesi (citadel.tsx; DNA › Hareket, 6 sn döngü): yol üstünde hareket (offset-path), GPU halkası,
-   çekirdek nefesi. Azaltılmış harekette aşağıdaki genel kural hepsini durdurur; hareketli noktalar gizli kalır. */
-@keyframes citadel-travel {
+/* Karşılama katman yığını (layer-stack.tsx; DNA › Hareket, 6 sn döngü): yol üstünde hareket (offset-path), ışık
+   nefesi. Azaltılmış harekette aşağıdaki genel kural hepsini durdurur; hareketli noktalar gizli kalır. */
+@keyframes stack-travel {
   0% {
     offset-distance: 0%;
     opacity: 0;
@@ -219,45 +219,7 @@
     opacity: 0;
   }
 }
-@keyframes citadel-leak {
-  0% {
-    offset-distance: 0%;
-    opacity: 0;
-  }
-  8% {
-    opacity: 1;
-  }
-  30% {
-    offset-distance: 100%;
-    opacity: 1;
-  }
-  40%,
-  100% {
-    offset-distance: 70%;
-    opacity: 0;
-  }
-}
-@keyframes citadel-block {
-  0%,
-  28% {
-    opacity: 0;
-    transform: scale(0.4);
-  }
-  32% {
-    opacity: 1;
-  }
-  48%,
-  100% {
-    opacity: 0;
-    transform: scale(1.6);
-  }
-}
-@keyframes citadel-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes citadel-breathe {
+@keyframes stack-breathe {
   0%,
   100% {
     opacity: 0.35;
@@ -266,21 +228,12 @@
     opacity: 0.75;
   }
 }
-.citadel-moving {
+.stack-moving {
   offset-rotate: 0deg;
   opacity: 0;
 }
-.citadel-block {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: citadel-block 6s ease-out 1s infinite;
-  opacity: 0;
-}
-.citadel-spin {
-  animation: citadel-spin 60s linear infinite;
-}
-.citadel-breathe {
-  animation: citadel-breathe 3s ease-in-out infinite;
+.stack-breathe {
+  animation: stack-breathe 3s ease-in-out infinite;
 }
 
 /* DNA › Hareket: azaltılmış hareket tercihine saygı */

@@ -6,7 +6,7 @@ import { ThemeToggle } from "@/components/shared/theme-toggle"
 import { Button } from "@/components/ui/button"
 import { loginUrl } from "@/lib/auth-urls"
 import { PUBLIC_API_URL } from "@/lib/config"
-import { Citadel } from "./citadel"
+import { LayerStack } from "./layer-stack"
 import { PartnerSection, PricingSection } from "./landing-page/business-sections"
 import { FAQ, HIGHLIGHTS, NAV, SECURITY } from "./landing-page/content"
 import { PlatformSection, PromisesSection } from "./landing-page/platform-sections"
@@ -120,7 +120,7 @@ reply = client.chat.completions.create(
               </ul>
             </div>
             <div className="rounded-2xl border bg-card/60 p-3 shadow-lg backdrop-blur-sm sm:p-5">
-              <Citadel />
+              <LayerStack />
             </div>
           </div>
         </section>
@@ -156,14 +156,12 @@ reply = client.chat.completions.create(
         <section id="guvenlik" aria-labelledby="guvenlik-baslik" className="scroll-mt-20 border-t">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-20">
             <div className="flex flex-col gap-10 rounded-2xl bg-foreground p-6 text-background sm:p-10 dark:border dark:border-primary/30 dark:bg-primary/10 dark:text-foreground">
-              <div className="flex flex-col gap-3">
-                <span className="flex items-center gap-2 font-mono text-[11px] font-medium tracking-widest text-background/70 uppercase dark:text-primary">
-                  <LockIcon aria-hidden className="size-3.5" /> {t("Güvenlik ve KVKK")}
-                </span>
-                <h2 id="guvenlik-baslik" className="max-w-2xl text-2xl font-semibold text-balance sm:text-3xl">
-                  {t("Satılan şey ucuz token değil; verinin Türkiye'den, kurumun sınırlarından çıkmaması.")}
-                </h2>
-              </div>
+              <h2
+                id="guvenlik-baslik"
+                className="flex items-center gap-2 font-mono text-[11px] font-medium tracking-widest text-background/70 uppercase dark:text-primary"
+              >
+                <LockIcon aria-hidden className="size-3.5" /> {t("Güvenlik ve KVKK")}
+              </h2>
               <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
                 {SECURITY.map((s) => (
                   <li key={s.title} className="flex flex-col gap-2">
