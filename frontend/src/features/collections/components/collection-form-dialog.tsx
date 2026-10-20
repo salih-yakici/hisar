@@ -4,16 +4,10 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
+import { SidePanel } from "@/components/shared/side-panel"
 import { FormField } from "@/components/shared/form-field"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
@@ -38,11 +32,9 @@ export function CollectionFormDialog({
   onSaved?: (c: Collection) => void
 }) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <CollectionForm collection={collection} onDone={(c) => (onOpenChange(false), onSaved?.(c))} />
-      </DialogContent>
-    </Dialog>
+    <SidePanel open={open} onOpenChange={onOpenChange}>
+      <CollectionForm collection={collection} onDone={(c) => (onOpenChange(false), onSaved?.(c))} />
+    </SidePanel>
   )
 }
 

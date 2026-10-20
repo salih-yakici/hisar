@@ -11,11 +11,12 @@ import {
 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { cn } from "cn"
+import { SidePanel } from "@/components/shared/side-panel"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { useMcpCatalog } from "../../hooks/use-mcp"
 import type { McpCard } from "../../types"
@@ -48,8 +49,9 @@ export function AddConnectionDialog({
     </button>
   )
   return (
-    <Dialog
+    <SidePanel
       open={open}
+      wide={step === "api"}
       onOpenChange={(o) => {
         if (!o) {
           onClose()
@@ -57,100 +59,93 @@ export function AddConnectionDialog({
         }
       }}
     >
-      <DialogContent className={cn("max-h-[90svh] overflow-y-auto", step === "api" ? "sm:max-w-2xl" : "sm:max-w-xl")}>
-        {step === "tur" ? (
-          <div className="flex flex-col gap-4">
-            <DialogHeader>
-              <DialogTitle>{t("Bağlantı ekle")}</DialogTitle>
-              <DialogDescription>
-                {t("Asistanlarının kullanacağı sistemi nasıl bağlamak istiyorsun?")}
-              </DialogDescription>
-            </DialogHeader>
-            <ul className="flex flex-col gap-2" aria-label={t("Kaynak türü")}>
-              {(
+      {step === "tur" ? (
+        <div className="flex flex-col gap-4">
+          <DialogHeader>
+            <DialogTitle>{t("Bağlantı ekle")}</DialogTitle>
+            <DialogDescription>{t("Asistanlarının kullanacağı sistemi nasıl bağlamak istiyorsun?")}</DialogDescription>
+          </DialogHeader>
+          <ul className="flex flex-col gap-2" aria-label={t("Kaynak türü")}>
+            {(
+              [
                 [
-                  [
-                    "katalog",
-                    LayoutGridIcon,
-                    t("Hazır sistemler"),
-                    t(
-                      "Jira, Confluence, GitLab, GitHub… Adres ve ayarlar hazır gelir; çoğunda yalnızca belirteci girersin."
-                    ),
-                  ],
-                  [
-                    { card: own ?? "ozel" },
-                    ServerIcon,
-                    t("Kendi MCP sunucun"),
-                    t("HTTPS üzerinden çalışan herhangi bir MCP sunucusu: adresini ve belirtecini gir."),
-                  ],
-                  [
-                    "api",
-                    BracesIcon,
-                    t("REST API"),
-                    t("MCP sunucun yoksa: OpenAPI (Swagger) belgesini ver ya da uçlarını elle tanımla."),
-                  ],
-                ] as const
-              ).map(([to, Icon, title, body]) => (
-                <li key={title}>
-                  <button
-                    type="button"
-                    onClick={() => setStep(to)}
-                    className="flex w-full items-start gap-3 rounded-xl border bg-card p-4 text-left transition-[border-color,background-color] duration-150 outline-none hover:border-primary/50 hover:bg-primary/5 focus-visible:ring-3 focus-visible:ring-ring/50"
-                  >
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                      <Icon aria-hidden className="size-5" />
-                    </span>
-                    <span className="flex min-w-0 flex-col gap-0.5">
-                      <span className="font-medium">{title}</span>
-                      <span className="text-[13px] text-muted-foreground">{body}</span>
-                    </span>
-                    <ChevronRightIcon
-                      aria-hidden
-                      className="ml-auto size-4 shrink-0 self-center text-muted-foreground"
-                    />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : step === "katalog" ? (
-          <div className="flex flex-col gap-4">
-            {back("tur", t("Kaynak türü"))}
-            <DialogHeader>
-              <DialogTitle>{t("Hazır sistemler")}</DialogTitle>
-              <DialogDescription>
-                {t("Kurum içi sistemlerde veri binadan çıkmaz; bulut servislerinde soru ve sonuç o hizmete gider.")}
-              </DialogDescription>
-            </DialogHeader>
-            <CatalogList
-              catalog={catalog}
-              onPick={(card) => setStep({ card })}
-              onOwn={() => setStep({ card: own ?? "ozel" })}
-              onApi={() => setStep("api")}
-            />
-          </div>
-        ) : step === "api" ? (
-          <div className="flex flex-col gap-4">
-            {back("tur", t("Kaynak türü"))}
-            <ApiConnectForm onDone={onDone} />
-          </div>
-        ) : (
-          <div className="flex flex-col gap-4">
-            {step.card !== "ozel" && step.card.slug !== OWN_SERVER
-              ? back("katalog", t("Hazır sistemler"))
-              : back("tur", t("Kaynak türü"))}
-            <ConnectForm
-              key={step.card === "ozel" ? "ozel" : step.card.slug}
-              target={step.card}
-              onDone={() => {
-                onDone()
-                setStep("tur")
-              }}
-            />
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
+                  "katalog",
+                  LayoutGridIcon,
+                  t("Hazır sistemler"),
+                  t(
+                    "Jira, Confluence, GitLab, GitHub… Adres ve ayarlar hazır gelir; çoğunda yalnızca belirteci girersin."
+                  ),
+                ],
+                [
+                  { card: own ?? "ozel" },
+                  ServerIcon,
+                  t("Kendi MCP sunucun"),
+                  t("HTTPS üzerinden çalışan herhangi bir MCP sunucusu: adresini ve belirtecini gir."),
+                ],
+                [
+                  "api",
+                  BracesIcon,
+                  t("REST API"),
+                  t("MCP sunucun yoksa: OpenAPI (Swagger) belgesini ver ya da uçlarını elle tanımla."),
+                ],
+              ] as const
+            ).map(([to, Icon, title, body]) => (
+              <li key={title}>
+                <button
+                  type="button"
+                  onClick={() => setStep(to)}
+                  className="flex w-full items-start gap-3 rounded-xl border bg-card p-4 text-left transition-[border-color,background-color] duration-150 outline-none hover:border-primary/50 hover:bg-primary/5 focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <Icon aria-hidden className="size-5" />
+                  </span>
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="font-medium">{title}</span>
+                    <span className="text-[13px] text-muted-foreground">{body}</span>
+                  </span>
+                  <ChevronRightIcon aria-hidden className="ml-auto size-4 shrink-0 self-center text-muted-foreground" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : step === "katalog" ? (
+        <div className="flex flex-col gap-4">
+          {back("tur", t("Kaynak türü"))}
+          <DialogHeader>
+            <DialogTitle>{t("Hazır sistemler")}</DialogTitle>
+            <DialogDescription>
+              {t("Kurum içi sistemlerde veri binadan çıkmaz; bulut servislerinde soru ve sonuç o hizmete gider.")}
+            </DialogDescription>
+          </DialogHeader>
+          <CatalogList
+            catalog={catalog}
+            onPick={(card) => setStep({ card })}
+            onOwn={() => setStep({ card: own ?? "ozel" })}
+            onApi={() => setStep("api")}
+          />
+        </div>
+      ) : step === "api" ? (
+        <div className="flex flex-col gap-4">
+          {back("tur", t("Kaynak türü"))}
+          <ApiConnectForm onDone={onDone} />
+        </div>
+      ) : (
+        <div className="flex flex-col gap-4">
+          {step.card !== "ozel" && step.card.slug !== OWN_SERVER
+            ? back("katalog", t("Hazır sistemler"))
+            : back("tur", t("Kaynak türü"))}
+          <ConnectForm
+            key={step.card === "ozel" ? "ozel" : step.card.slug}
+            target={step.card}
+            onDone={() => {
+              onDone()
+              setStep("tur")
+            }}
+          />
+        </div>
+      )}
+    </SidePanel>
   )
 }
 type HostingFilter = "hepsi" | "kurum-ici" | "bulut"

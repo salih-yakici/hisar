@@ -2,11 +2,11 @@ import { useState } from "react"
 import { PlusIcon, ScaleIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
+import { SidePanel } from "@/components/shared/side-panel"
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent } from "@/components/ui/dialog"
 import { isPendingApproval, pendingApprovalMessage } from "@/lib/change-request"
 import { errorMessage } from "@/lib/errors"
 import { useMcpConnections, useReorderRules, useToolRules } from "../hooks/use-mcp"
@@ -79,18 +79,16 @@ export function ToolRulesPanel() {
         </ol>
       )}
 
-      <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
-        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl">
-          {editing && (
-            <RuleEditor
-              key={editing === "new" ? "new" : editing.id}
-              rule={editing === "new" ? null : editing}
-              connections={approved}
-              onDone={() => setEditing(null)}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+      <SidePanel wide open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
+        {editing && (
+          <RuleEditor
+            key={editing === "new" ? "new" : editing.id}
+            rule={editing === "new" ? null : editing}
+            connections={approved}
+            onDone={() => setEditing(null)}
+          />
+        )}
+      </SidePanel>
     </div>
   )
 }

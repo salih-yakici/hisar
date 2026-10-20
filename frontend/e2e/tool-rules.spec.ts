@@ -72,6 +72,7 @@ test("kurum kuralı: ekle → dene → kapat → sil; bağımlılık uyarısı",
     await snap(page, info, "90-kural-dene")
     await dialog.getByRole("button", { name: "Kuralı ekle" }).click()
     await expect(page.getByText("Kural eklendi.")).toBeVisible()
+    await page.mouse.move(0, 0) // panelin alt çubuğu bildirimin yerinde: fare üstünde kalırsa bildirim beklemede kalır
     await expect(page.getByText("Kural eklendi.")).toBeHidden({ timeout: 15_000 }) // mobilde satırı örter
 
     const list = page.getByRole("list", { name: "Kurallar" })

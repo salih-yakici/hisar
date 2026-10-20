@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router"
 import { PlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
+import { SidePanel } from "@/components/shared/side-panel"
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
@@ -18,7 +19,6 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent } from "@/components/ui/dialog"
 import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import { useStopAllTasks, useTaskAssistants, useTasks } from "../hooks"
@@ -93,11 +93,9 @@ export function TasksPanel({ manager }: { manager: boolean }) {
         {(tasks.data?.length ?? 0) > 0 && addButton}
       </div>
       {body}
-      <Dialog open={adding} onOpenChange={setAdding}>
-        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
-          {adding && <TaskForm onDone={() => setAdding(false)} />}
-        </DialogContent>
-      </Dialog>
+      <SidePanel open={adding} onOpenChange={setAdding}>
+        {adding && <TaskForm onDone={() => setAdding(false)} />}
+      </SidePanel>
     </div>
   )
 }

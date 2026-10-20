@@ -5,6 +5,7 @@ import { Link, useNavigate } from "@tanstack/react-router"
 import { CheckCheckIcon, PencilIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
+import { SidePanel } from "@/components/shared/side-panel"
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
@@ -20,7 +21,6 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent } from "@/components/ui/dialog"
 import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import { k } from "@/lib/i18n"
@@ -95,11 +95,9 @@ function Loaded({ task, manager }: { task: Task; manager: boolean }) {
         </h2>
         <History task={task} />
       </section>
-      <Dialog open={editing} onOpenChange={setEditing}>
-        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
-          {editing && <TaskForm task={task} onDone={() => setEditing(false)} />}
-        </DialogContent>
-      </Dialog>
+      <SidePanel open={editing} onOpenChange={setEditing}>
+        {editing && <TaskForm task={task} onDone={() => setEditing(false)} />}
+      </SidePanel>
     </div>
   )
 }
