@@ -453,6 +453,69 @@ düş; haftalık özet ve gözlem. Arka uç 2079 test, ön yüz 190, promtool `T
 `TaskFullAutonomyEnabled`; e2e `tasks-autonomy.spec.ts` kademe 3 → kademe 4 iki boyutta. Bulunan: iki boyut aynı
 kurumda koştuğu için tam otonomi anahtarı testte "kapalıysa aç" oldu (ürün hatası değil).
 
+## 10. O4 açık noktaları — kurumun görev ayarları ve bütçe kapsamı
+
+**Durum: TL onayı bekliyor.** Kaynak: O4 raporu (2026-10-20), sapma 1–3. Hazır çözüm kontrolü (§6): yeni bileşen yok.
+Mevcut kısıt mekanizması kullanılır: kurum değeri `limits` tablosu, `LimitsService`, `BOUNDS` aralıkları ve denetim
+kaydı (`limit_history`). Yalnızca kurumun kendi yöneticisine açılan bir uç ve ekran eklenir. İkinci bir ayar deposu
+yok; operatörün koyduğu değerle kurumun koyduğu değer aynı satırdır.
+
+**1. Kurum sahibi görev ayarlarını portaldan değiştirir (sapma 1):**
+- **Kurumun ayarlayabildikleri (K1).** Hepsinin platform aralığı (`BOUNDS`) var; kurum bu aralığın dışına çıkamaz.
+  - Kademe 3 eşikleri: `task_autonomy_*`. Yalnızca sıkılaşır (alt / üst sınır varsayılan).
+  - Kademe 4 eşikleri: `task_full_*`, platform bayrağı hariç. Pilot için iki yönde ayarlanır.
+  - Koruma: `task_failures_to_pause`, `task_auto_writes_per_run`, `task_auto_writes_per_day`, `task_auto_dedupe_h`,
+    `task_auto_failures_to_lower`, `task_memory_items`.
+- **Yalnızca operatörün** (kurumun göremediği değil, değiştiremediği):
+  - kapasite: `tasks_per_tenant`, `tasks_per_user`, `task_runs_per_day`, `task_triggers_per_hour`;
+  - onay süresi: `task_approval_ttl_s`;
+  - platform kararları: `task_full_autonomy_allowed`, `task_tpm`, `task_run_max_spend_cents` (paylaşılan GPU ve
+    maliyet).
+- **Uçlar:**
+  - `GET /tasks/limits`: her anahtar için etkin değer, varsayılan, aralık, kimin koyduğu (kurum / operatör /
+    varsayılan) ve değiştirilebilir mi.
+  - `PUT /tasks/limits/{key} {value}` ve `POST /tasks/limits/{key}/reset`.
+  - Yalnızca owner; admin ve üye okur.
+- **Kurallar:**
+  - Kurum değişikliğinde operatörün "tek seferde en çok iki katı" kuralı uygulanmaz; sınır `BOUNDS`.
+  - Gerekçe isteğe bağlı (K2). Her değişiklik `limit_history`'ye ve denetime "kurum" işaretiyle yazılır.
+  - Operatör bir anahtarı sonradan değiştirirse son yazılan geçerli olur; ekranda kimin koyduğu görünür.
+- **Etki:** Sıkılaşan eşik bir sonraki tetikte kapıyı yeniden denetletir (O3–O4 yolu); tutmayan görev
+  kendiliğinden iner. Ekran değişiklikten önce "Şu an kademe 3–4'te n görev var; eşik sıkılaşırsa tetikte inebilir"
+  diye uyarır.
+- **Portal:** Görevler sayfasında "Görev ayarları" (owner düzenler, yönetici okur). Üç grup: Kademe 3, Kademe 4,
+  Koruma. Her satırda değer, aralık, varsayılan ve "varsayılana dön". Operatörün değerleri ayrı bir "Platform" grubunda,
+  salt okunur.
+
+**2. Bütçe kapsamı (sapma 2, K3):**
+- Bugün LiteLLM anahtar bütçesi (`task_tpm`, `task_run_max_spend_cents`) her görev koşusuna uygulanıyor. Önerim
+  bunu korumak: paylaşılan GPU'yu her kademede korur ve kod değişmez. Planın "0–2'de isteğe bağlı" maddesi belgede bu
+  karara çevrilir.
+- **Boşluk:** görev başına **günlük** token bütçesi yok. Görev anahtarı koşu başına basılıyor; LiteLLM'in
+  `budget_duration`'ı bu yüzden işlemez. Bu aşamada eklenmez. Gerekirse görev başına kalıcı anahtar ya da LiteLLM
+  etiket bütçesi ayrı plan.
+
+**3. Bilgi alarmı (sapma 3, K4):** `TaskFullAutonomyEnabled` `warning` kalır (kurallarda `info` düzeyi ve Alertmanager
+yolu yok). Ayrı bir `info` yolu eklemek bu iş için gereksiz.
+
+**4. Belge:** ADR-076 eki, docs/03 (uçlar), 10 (ekran), 11 (anahtarların "kurum değiştirir" sütunu).
+
+**Test:**
+- Owner değiştirir; admin ve üye değiştiremez (403).
+- Aralık dışı `limit_invalid_value`; operatör anahtarı kurumca değiştirilemez (403).
+- Varsayılana dön; değişiklik geçmişinde "kurum".
+- Sıkılaşan eşikte tetikte iniş (var olan yol).
+- API + DB (`limit_history`).
+- E2E: Görevler › Görev ayarları'nda bir kademe 4 eşiği değişir; görev ayrıntısında şart satırı yeni eşikle görünür.
+
+**Kararlar (TL):**
+- **K1 — Kuruma açılacak anahtarlar:** Öneri yukarıdaki liste (kademe 3–4 eşikleri ve koruma), kapasite / bütçe /
+  platform bayrağı operatörde. Alternatif: bütçe (`task_tpm`) de kuruma açılsın, operatörün koyduğu tavanın altında.
+- **K2 — Gerekçe:** Öneri isteğe bağlı, ama denetimde kim / ne zaman / eski → yeni her zaman. Alternatif: operatör gibi
+  zorunlu.
+- **K3 — Bütçe kapsamı:** Öneri bütün görev koşularında (bugünkü hâl), günlük bütçe yok. Alternatif: yalnızca kademe 3–4.
+- **K4 — Bilgi alarmı:** Öneri `warning` kalır.
+
 ## 5. Kapsam dışı
 
 Ajanlar arası dış protokol (A2A; §16 ayrı satır), çok ajanlı serbest sohbet (ajanlar kendi aralarında uzun
