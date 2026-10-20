@@ -10,6 +10,9 @@ import {
   resumeTask,
   runTask,
   forgetMemory,
+  resetTaskLimit,
+  saveTaskLimit,
+  taskLimitsQueryOptions,
   requestAutonomy,
   saveTaskSettings,
   stopFullAutonomy,
@@ -70,3 +73,6 @@ export const useTaskMemory = (id: string) => useQuery(taskMemoryQueryOptions(id)
 export const useSaveTaskSettings = () => useTaskMutation(saveTaskSettings)
 export const useStopFullAutonomy = () => useTaskMutation(stopFullAutonomy)
 export const useForgetMemory = () => useTaskMutation(forgetMemory)
+export const useTaskLimits = () => useQuery(taskLimitsQueryOptions)
+export const useSaveTaskLimit = () => useTaskMutation(saveTaskLimit)
+export const useResetTaskLimit = () => useTaskMutation(resetTaskLimit)

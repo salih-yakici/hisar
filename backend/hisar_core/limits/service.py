@@ -14,6 +14,10 @@ class LimitsService:
     def __init__(self, defaults: Mapping[Limit, int], store: LimitStore) -> None:
         self._defaults, self._store = defaults, store
 
+    def default(self, limit: Limit) -> int:
+        """Platform varsayılanı (limits.toml)."""
+        return self._defaults[limit]
+
     async def get(self, tenant_id: UUID, limit: Limit) -> int:
         if scope_of(limit) is Scope.GLOBAL:
             return self._defaults[limit]
@@ -30,8 +34,10 @@ class LimitsService:
             for limit, default in self._defaults.items()
         }
 
-    async def change(self, tenant_id: UUID, limit: Limit, value: int, actor: str, reason: str) -> int:
-        """Kiracı değerini değiştirir; eski değeri döner. Gevşetme süreci kuralları burada."""
+    async def change(self, tenant_id: UUID, limit: Limit, value: int, actor: str, reason: str,
+                     within_bounds: bool = False) -> int:
+        """Kiracı değerini değiştirir; eski değeri döner. Gevşetme süreci kuralları burada. `within_bounds`: kurumun
+        kendi değişikliği (OT O4 §10) — yalnızca platform aralığı (`BOUNDS`) geçerli, iki kat kuralı yok."""
         if scope_of(limit) is Scope.GLOBAL:
             raise AppError("limit_not_tenant_scoped", 400, f"{limit} yalnızca platform varsayılanıdır")
         if value < 0:
@@ -45,7 +51,9 @@ class LimitsService:
             raise AppError("limit_reason_required", 400, "Gerekçe (metrik kanıtı) zorunlu")
 
         current = await self.get(tenant_id, limit)
-        if limit not in FLAGS and value > current * MAX_INCREASE_FACTOR:
+        if within_bounds and limit not in BOUNDS:
+            raise AppError("limit_not_tenant_scoped", 400, f"{limit}: kurumca değiştirilemez (platform aralığı yok)")
+        if not within_bounds and limit not in FLAGS and value > current * MAX_INCREASE_FACTOR:
             raise AppError(
                 "limit_increase_too_large", 400,
                 f"{limit}: {current} → {value} iki katını aşıyor; en fazla {current * MAX_INCREASE_FACTOR}",

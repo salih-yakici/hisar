@@ -145,6 +145,13 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `login_per_minute_per_ip` | global | 10 | portal-api ve ops-api `/auth/login` ile `/auth/callback` (ayrı kovalar); IPv6 /64 başına | 1.1 |
 | `signup_per_hour_per_ip` | global | 5 | portal-api `POST /signup` (ADR-014) | 1.1 |
 
+**Kurum değiştirir (OT O4 §10, ADR-076 eki):** kademe 3 (`task_autonomy_*`), kademe 4 (`task_full_*`, bayrak hariç) ve
+koruma (`task_failures_to_pause`, `task_auto_writes_per_run`, `task_auto_writes_per_day`, `task_auto_dedupe_h`,
+`task_auto_failures_to_lower`, `task_memory_items`) anahtarlarını kurum sahibi portaldan (`PUT /tasks/limits/{key}`)
+yukarıdaki aralıkta değiştirir; iki kat kuralı uygulanmaz, geçmişte `by = kurum:<kullanıcı>`. Kapasite
+(`tasks_per_tenant`, `tasks_per_user`, `task_runs_per_day`, `task_triggers_per_hour`), `task_approval_ttl_s`,
+`task_full_autonomy_allowed`, `task_tpm` ve `task_run_max_spend_cents` yalnızca operatörün.
+
 Araç yetkisi (kaynak `builtin`, yazma kapalı) sayısal kısıt değildir; ADR-007
 otonomi kademesine tabidir, bu tabloda yer almaz.
 

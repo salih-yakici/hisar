@@ -7,7 +7,8 @@ from hisar_core.errors import AppError
 from hisar_core.limits import Limit, LimitsService
 
 DEFAULTS = {Limit.REQUEST_OUTPUT_TOKENS: 8000, Limit.ACTIVE_TENANTS: 3, Limit.AGENT_MAX_TURNS: 8,
-            Limit.MARKETPLACE_ENABLED: 0, Limit.TASK_FAILURES_TO_PAUSE: 3}
+            Limit.MARKETPLACE_ENABLED: 0, Limit.TASK_FAILURES_TO_PAUSE: 3,
+            Limit.TASK_FULL_MIN_DAYS: 30, Limit.TASK_TPM: 20000}
 T = uuid.uuid4()
 
 
@@ -130,3 +131,17 @@ async def test_bounded_limit_stays_in_platform_range():
         with pytest.raises(AppError) as exc:
             await svc.change(T, Limit.TASK_FAILURES_TO_PAUSE, bad, "op", "deneme")
         assert exc.value.code == "limit_invalid_value"
+
+
+async def test_within_bounds_skips_double_rule_but_needs_platform_range():
+    """OT O4 §10: kurumun kendi değişikliği — aralık içinde iki kat kuralı yok; aralığı olmayan anahtar kurumca değişmez."""
+    svc, _ = _svc()
+    assert await svc.change(T, Limit.TASK_FULL_MIN_DAYS, 5, "kurum:u", "pilot", within_bounds=True) == 30
+    assert await svc.change(T, Limit.TASK_FULL_MIN_DAYS, 90, "kurum:u", "pilot", within_bounds=True) == 5
+    with pytest.raises(AppError) as exc:
+        await svc.change(T, Limit.TASK_FULL_MIN_DAYS, 91, "kurum:u", "pilot", within_bounds=True)
+    assert exc.value.code == "limit_invalid_value"
+    with pytest.raises(AppError) as exc:
+        await svc.change(T, Limit.TASK_TPM, 1, "kurum:u", "pilot", within_bounds=True)
+    assert exc.value.code == "limit_not_tenant_scoped"
+    assert svc.default(Limit.TASK_FULL_MIN_DAYS) == 30

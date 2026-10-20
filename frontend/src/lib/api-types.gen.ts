@@ -2187,6 +2187,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tasks/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Task Limits
+         * @description Kurumun görev ayarları (OT O4 §10): kademe 3–4 eşikleri, korumalar (owner değiştirir), platform (operatörün).
+         */
+        get: operations["task_limits_tasks_limits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/limits/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Task Limit
+         * @description Yalnızca owner; platform aralığı içinde; gerekçe isteğe bağlı, değişiklik denetimde.
+         */
+        put: operations["set_task_limit_tasks_limits__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/limits/{key}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset Task Limit */
+        post: operations["reset_task_limit_tasks_limits__key__reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tasks/settings": {
         parameters: {
             query?: never;
@@ -6232,6 +6289,50 @@ export interface components {
              * @enum {string}
              */
             notify: "none" | "failure" | "always";
+        };
+        /** TaskLimitIn */
+        TaskLimitIn: {
+            /** Reason */
+            reason?: string | null;
+            /** Value */
+            value: number;
+        };
+        /**
+         * TaskLimitOut
+         * @description Kurumun görev ayarı (OT O4 §10): değer, varsayılan, platform aralığı, kurum değiştirebilir mi, kimin koyduğu.
+         */
+        TaskLimitOut: {
+            /** Default */
+            default: number;
+            /** Editable */
+            editable: boolean;
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "level3" | "level4" | "guard" | "platform";
+            /** Key */
+            key: string;
+            /** Max */
+            max: number | null;
+            /** Min */
+            min: number | null;
+            /** Set By */
+            set_by: ("tenant" | "operator") | null;
+            /** Value */
+            value: number;
+        };
+        /** TaskLimitResetIn */
+        TaskLimitResetIn: {
+            /** Reason */
+            reason?: string | null;
+        };
+        /** TaskLimitsOut */
+        TaskLimitsOut: {
+            /** Autonomous Tasks */
+            autonomous_tasks: number;
+            /** Limits */
+            limits: components["schemas"]["TaskLimitOut"][];
         };
         /**
          * TaskMemoryOut
@@ -11187,6 +11288,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TasksStoppedOut"];
+                };
+            };
+        };
+    };
+    task_limits_tasks_limits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskLimitsOut"];
+                };
+            };
+        };
+    };
+    set_task_limit_tasks_limits__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskLimitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_task_limit_tasks_limits__key__reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskLimitResetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

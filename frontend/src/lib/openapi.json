@@ -8720,6 +8720,151 @@
         "title": "TaskIn",
         "type": "object"
       },
+      "TaskLimitIn": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "value": {
+            "minimum": 0.0,
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "TaskLimitIn",
+        "type": "object"
+      },
+      "TaskLimitOut": {
+        "description": "Kurumun görev ayarı (OT O4 §10): değer, varsayılan, platform aralığı, kurum değiştirebilir mi, kimin koyduğu.",
+        "properties": {
+          "default": {
+            "title": "Default",
+            "type": "integer"
+          },
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "group": {
+            "enum": [
+              "level3",
+              "level4",
+              "guard",
+              "platform"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "set_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tenant",
+                  "operator"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set By"
+          },
+          "value": {
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "group",
+          "value",
+          "default",
+          "min",
+          "max",
+          "editable",
+          "set_by"
+        ],
+        "title": "TaskLimitOut",
+        "type": "object"
+      },
+      "TaskLimitResetIn": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "TaskLimitResetIn",
+        "type": "object"
+      },
+      "TaskLimitsOut": {
+        "properties": {
+          "autonomous_tasks": {
+            "title": "Autonomous Tasks",
+            "type": "integer"
+          },
+          "limits": {
+            "items": {
+              "$ref": "#/components/schemas/TaskLimitOut"
+            },
+            "title": "Limits",
+            "type": "array"
+          }
+        },
+        "required": [
+          "limits",
+          "autonomous_tasks"
+        ],
+        "title": "TaskLimitsOut",
+        "type": "object"
+      },
       "TaskMemoryOut": {
         "description": "Görev belleğinin bir kaydı (OT O4): görevin kendi kaydettiği not.",
         "properties": {
@@ -16178,6 +16323,110 @@
           }
         },
         "summary": "Stop Full Autonomy"
+      }
+    },
+    "/tasks/limits": {
+      "get": {
+        "description": "Kurumun görev ayarları (OT O4 §10): kademe 3–4 eşikleri, korumalar (owner değiştirir), platform (operatörün).",
+        "operationId": "task_limits_tasks_limits_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskLimitsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Task Limits"
+      }
+    },
+    "/tasks/limits/{key}": {
+      "put": {
+        "description": "Yalnızca owner; platform aralığı içinde; gerekçe isteğe bağlı, değişiklik denetimde.",
+        "operationId": "set_task_limit_tasks_limits__key__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskLimitIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Task Limit"
+      }
+    },
+    "/tasks/limits/{key}/reset": {
+      "post": {
+        "operationId": "reset_task_limit_tasks_limits__key__reset_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskLimitResetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset Task Limit"
       }
     },
     "/tasks/settings": {

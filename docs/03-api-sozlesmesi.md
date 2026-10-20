@@ -798,6 +798,11 @@ GET    /tasks/{id}/autonomy → {target_level: 3|4, checks: [... , history, org]
 GET    /tasks/settings → {full_autonomy, platform_allows, lowered}   PUT {full_autonomy} (yalnızca owner; kapatınca 4 → 3)
 POST   /tasks/full-autonomy/stop → {count}         (owner / admin; kademe 4 görevler 3'e iner)
 GET    /tasks/weekly → {auto_writes, failed, lowered}   (son 7 gün; yönetici kurum, üye kendi)
+GET    /tasks/limits → {limits: [{key, group: level3|level4|guard|platform, value, default, min, max, editable,
+                                   set_by: tenant|operator|null}], autonomous_tasks}   (herkes okur)
+PUT    /tasks/limits/{key} {value, reason?} → 204     POST /tasks/limits/{key}/reset {reason?} → 204
+       (yalnızca owner; platform aralığı dışı limit_invalid_value; operatör anahtarı ya da operatörün koyduğu değerin
+        sıfırlanması 403; bilinmeyen anahtar 404)
 GET    /tasks/{id}/memory → [{key, note, updated_at}]    DELETE /tasks/{id}/memory/{key} → 204
 TaskApproval kararı: POST /tasks/approvals/{run}/{action} {decision: approve|reject|edit|respond, args?, message?}
 Sohbet / gömme onay kartı: action {id, decision: approve|reject|edit|respond, args?, message?}

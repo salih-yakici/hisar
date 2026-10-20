@@ -455,7 +455,8 @@ kurumda koştuğu için tam otonomi anahtarı testte "kapalıysa aç" oldu (ür�
 
 ## 10. O4 açık noktaları — kurumun görev ayarları ve bütçe kapsamı
 
-**Durum: TL onayı bekliyor.** Kaynak: O4 raporu (2026-10-20), sapma 1–3. Hazır çözüm kontrolü (§6): yeni bileşen yok.
+**Durum: uygulandı** (TL onayı 2026-10-20, "uygundur devam et", K1–K4 öneriler). Kaynak: O4 raporu (2026-10-20), sapma 1–3.
+Hazır çözüm kontrolü (§6): yeni bileşen yok.
 Mevcut kısıt mekanizması kullanılır: kurum değeri `limits` tablosu, `LimitsService`, `BOUNDS` aralıkları ve denetim
 kaydı (`limit_history`). Yalnızca kurumun kendi yöneticisine açılan bir uç ve ekran eklenir. İkinci bir ayar deposu
 yok; operatörün koyduğu değerle kurumun koyduğu değer aynı satırdır.
@@ -515,6 +516,16 @@ yolu yok). Ayrı bir `info` yolu eklemek bu iş için gereksiz.
   zorunlu.
 - **K3 — Bütçe kapsamı:** Öneri bütün görev koşularında (bugünkü hâl), günlük bütçe yok. Alternatif: yalnızca kademe 3–4.
 - **K4 — Bilgi alarmı:** Öneri `warning` kalır.
+
+**Kanıt:**
+- Çekirdek: `LimitsService.change(within_bounds=True)` — `tests/core/test_limits_service.py` (aralık, iki kat yok,
+  aralıksız anahtar `limit_not_tenant_scoped`).
+- API: `tests/portal_api/api/test_task_limits_api.py` (owner değiştirir, admin 403, üye okur, aralık dışı
+  `limit_invalid_value`, kademe 3 yalnızca sıkılaşır, platform anahtarı 403, bilinmeyen 404, operatör değeri sıfırlanamaz,
+  varsayılana dön, denetimde `kurum:`).
+- Portal: Görevler › Görev ayarları; e2e `tasks-limits.spec.ts` (kademe 4 eşiği değişir, "Kurum değiştirdi",
+  varsayılana dön) masaüstü ve mobil. Görev ayrıntısında yeni eşik ayrı e2e ile değil, kapının var olan yolundan
+  (eşik `LimitsService`'ten okunur; `tasks-autonomy.spec.ts`).
 
 ## 5. Kapsam dışı
 

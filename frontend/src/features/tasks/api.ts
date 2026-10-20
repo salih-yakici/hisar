@@ -93,6 +93,15 @@ export const saveTaskSettings = (fullAutonomy: boolean) =>
 export const stopFullAutonomy = () => api.post<{ count: number }>("/tasks/full-autonomy/stop")
 export const forgetMemory = ({ id, key }: { id: string; key: string }) =>
   api.delete<void>(`${one(id)}/memory/${encodeURIComponent(key)}`)
+export type TaskLimits = components["schemas"]["TaskLimitsOut"]
+export type TaskLimit = components["schemas"]["TaskLimitOut"]
+export const taskLimitsQueryOptions = queryOptions({
+  queryKey: ["tasks", "limits"] as const,
+  queryFn: ({ signal }) => api.get<TaskLimits>("/tasks/limits", { signal }),
+})
+const limit = (key: string) => `/tasks/limits/${encodeURIComponent(key)}`
+export const saveTaskLimit = ({ key, value }: { key: string; value: number }) => api.put<void>(limit(key), { value })
+export const resetTaskLimit = (key: string) => api.post<void>(`${limit(key)}/reset`, {})
 /** Bekleyen kademe 3 isteğini geri çek (yalnızca isteyen; üye de olabilir). */
 export const withdrawAutonomy = (requestId: string) =>
   api.post<unknown>(`/change-requests/${encodeURIComponent(requestId)}/withdraw`)

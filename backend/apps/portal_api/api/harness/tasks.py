@@ -11,6 +11,9 @@ from apps.portal_api.api.harness.schemas import (
     TaskDecisionIn,
     TaskEventOut,
     TaskIn,
+    TaskLimitIn,
+    TaskLimitResetIn,
+    TaskLimitsOut,
     TaskMemoryOut,
     TaskOut,
     TaskRunOut,
@@ -22,11 +25,12 @@ from apps.portal_api.api.harness.schemas import (
     TaskWeeklyOut,
 )
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.wiring.tasks import get_task_autonomy, get_task_service, get_task_triggers
+from apps.portal_api.wiring.tasks import get_task_autonomy, get_task_limits, get_task_service, get_task_triggers
 from hisar_core.identity import Principal
 from modules.harness.domain.autonomy import passed
 from modules.harness.domain.tasks import AgentTask, TaskDraft
 from modules.harness.services.task_autonomy import TaskAutonomyService
+from modules.harness.services.task_limits import TaskLimitsService
 from modules.harness.services.task_triggers import TaskTriggers
 from modules.harness.services.tasks import TaskService
 
@@ -58,6 +62,29 @@ async def create(body: TaskIn, principal: Principal = Depends(current_principal)
 async def stop_all(principal: Principal = Depends(current_principal), svc: TaskService = Depends(get_task_service)):
     """Kurum düzeyinde durdurma: bütün görevler durur."""
     return TasksStoppedOut(count=await svc.stop_all(principal))
+
+
+@router.get("/limits", response_model=TaskLimitsOut)
+async def task_limits(principal: Principal = Depends(current_principal),
+                      svc: TaskLimitsService = Depends(get_task_limits)):
+    """Kurumun görev ayarları (OT O4 §10): kademe 3–4 eşikleri, korumalar (owner değiştirir), platform (operatörün)."""
+    rows, autonomous = await svc.view(principal)
+    return TaskLimitsOut(limits=[asdict(r) for r in rows], autonomous_tasks=autonomous)
+
+
+@router.put("/limits/{key}", status_code=204)
+async def set_task_limit(key: str, body: TaskLimitIn, principal: Principal = Depends(current_principal),
+                         svc: TaskLimitsService = Depends(get_task_limits)):
+    """Yalnızca owner; platform aralığı içinde; gerekçe isteğe bağlı, değişiklik denetimde."""
+    await svc.change(principal, key, body.value, body.reason)
+    return Response(status_code=204)
+
+
+@router.post("/limits/{key}/reset", status_code=204)
+async def reset_task_limit(key: str, body: TaskLimitResetIn, principal: Principal = Depends(current_principal),
+                           svc: TaskLimitsService = Depends(get_task_limits)):
+    await svc.reset(principal, key, body.reason)
+    return Response(status_code=204)
 
 
 @router.get("/weekly", response_model=TaskWeeklyOut)

@@ -22,6 +22,7 @@ from modules.harness.adapters.http_task_runs import HttpTaskRuns
 from modules.harness.ports import TaskRunStarter, TaskScheduler
 from modules.harness.services.task_autonomy import TaskAutonomyService
 from modules.harness.services.task_fire import TaskFire
+from modules.harness.services.task_limits import TaskLimitsService
 from modules.harness.services.task_triggers import TaskTriggers
 from modules.harness.services.tasks import TaskService
 from modules.platform.adapters.call_keys import PlatformCallKeys
@@ -41,6 +42,11 @@ def get_task_service(scope: PgTenantScope = Depends(get_scope),
 def get_task_autonomy(scope: PgTenantScope = Depends(get_scope)) -> TaskAutonomyService:
     """Kademe 3 (OT O3): kapı, dört göz isteği, onaylanınca uygulama."""
     return TaskAutonomyService(scope)
+
+
+def get_task_limits(scope: PgTenantScope = Depends(get_scope)) -> TaskLimitsService:
+    """Kurumun görev ayarları (OT O4 §10)."""
+    return TaskLimitsService(scope)
 
 
 def get_task_triggers(scope: PgTenantScope = Depends(get_scope), limiter: RateLimiter = Depends(get_rate_limiter),

@@ -7,7 +7,7 @@ from typing import Protocol
 from uuid import UUID
 
 from hisar_core.jobs import Jobs
-from hisar_core.limits import Limit
+from hisar_core.limits import Limit, LimitsService
 from modules.connections.contract import McpLookup, ToolRuleLookup
 from modules.evaluation.contract import EvalRecords
 from modules.harness.domain.tasks import AgentTask, TaskApproval, TaskDraft, TaskRun
@@ -106,6 +106,12 @@ class TaskRunStarter(Protocol):
         ...
 
 
+class LimitChanges(Protocol):
+    """Kurum kısıt değişikliklerinin geçmişi (platformun `limit.changed` denetim kaydı): kim, ne zaman."""
+
+    async def recent(self, limit: int) -> list[dict]: ...
+
+
 class TaskUnit(Protocol):
     """Portalın kiracı işlemi: görevler + sahibinin kaydı (platform) + asistan (studio) + kurum takımı + denetim."""
     tasks: TaskRepository
@@ -119,6 +125,9 @@ class TaskUnit(Protocol):
     tool_rules: ToolRuleLookup
     mcp: McpLookup
     approvals: Approvals
+    # Kurumun görev ayarları (OT O4 §10): platformun kısıt mekanizması
+    limits: LimitsService
+    limit_history: LimitChanges
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 

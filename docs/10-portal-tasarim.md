@@ -448,6 +448,10 @@ Gruplar koleksiyon erişimini belirler; ilişki ekranda açıklanmalı.
   (yalnızca owner), **Tam otonomiyi durdur (n görev)** (yönetici). Görev ayrıntısında hedef kademe (3 ya da 4) şartları,
   kademe 4'te "Kademe 4'te kalma şartları"; **Görev belleği** listesi (sil). Onay kartında **Düzenle** (alanlar
   türüne göre) ve **Not düş**. Asistan sihirbazı › Yetenekler'de **Otonom görevde** (uzun işte plan, görev belleği).
+- **Görev ayarları** (OT O4 §10, Görevler sayfasında açılır bölüm): Kademe 3 şartları, Kademe 4 şartları, Koruma
+  sınırları ve salt okunur Platform (operatör). Her satırda değer, aralık, varsayılan; owner sayı alanı + **Kaydet**
+  (aralık dışında kapalı), kurumun koyduğu değerde **Kurum değiştirdi** rozeti ve **Varsayılana dön**; operatörün
+  koyduğunda **Operatör ayarladı**. Kademe 3–4'te görev varsa sıkılaşan şartın tetikte indireceği uyarısı.
 - **Kendisi yapsın** (OT O3, ayrıntıda, sahibi ya da yönetici; kademe ≥ 2): kapının dört şartı (Kural, Ölçüm, Araç
   başına soru, Kullanıcı kimliği) ✓ / ✗ ve ayrıntısıyla; hepsi tutarsa sahibine not alanı + **Onaya gönder** (indiyse
   **Yeniden iste** ve iniş nedeni). Açıkken "Açık" rozeti ve açıklama. Geçmişte **Kendisi yaptı** rozeti ve araç adları.

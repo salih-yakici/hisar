@@ -144,6 +144,32 @@ class TaskSettingsOut(BaseModel):
     lowered: int = 0                          # kapatınca kademe 3'e inen görev sayısı
 
 
+class TaskLimitOut(BaseModel):
+    """Kurumun görev ayarı (OT O4 §10): değer, varsayılan, platform aralığı, kurum değiştirebilir mi, kimin koyduğu."""
+    key: str
+    group: Literal["level3", "level4", "guard", "platform"]
+    value: int
+    default: int
+    min: int | None
+    max: int | None
+    editable: bool
+    set_by: Literal["tenant", "operator"] | None
+
+
+class TaskLimitsOut(BaseModel):
+    limits: list[TaskLimitOut]
+    autonomous_tasks: int                    # kademe 3–4'teki görev: eşik sıkılaşınca tetikte inebilir
+
+
+class TaskLimitIn(BaseModel):
+    value: int = Field(ge=0)
+    reason: str | None = Field(default=None, max_length=300)
+
+
+class TaskLimitResetIn(BaseModel):
+    reason: str | None = Field(default=None, max_length=300)
+
+
 class TaskWeeklyOut(BaseModel):
     """Son 7 gün (OT O4): görevlerin kendisi yaptığı işlem, başarısız, kademe inişi."""
     auto_writes: int

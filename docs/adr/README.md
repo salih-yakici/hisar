@@ -3195,3 +3195,12 @@ bellek için yalnızca thread geçmişi (bağlam büyür; store küçük ve aç�
 `POST /tasks/{id}/autonomy {level: 3|4}`; e2e `tasks-autonomy.spec.ts` kademe 4 devamı (pilot eşikleri kurum bazında
 gevşetilir, owner onayı, kurala uymayan olay da onaysız) iki boyutta.
 
+
+**Ek — kurumun görev ayarları (OT O4 §10, 2026-10-20).** Kurum sahibi kademe 3–4 eşiklerini ve koruma sınırlarını
+portaldan değiştirir (TL K1); kapasite, onay süresi, bütçe ve platform bayrağı operatörde kalır. İkinci bir ayar deposu
+yok: aynı `limits` satırı, `LimitsService.change(within_bounds=True)` (yalnızca `BOUNDS` aralığı, iki kat kuralı yok),
+aynı `limit.changed` denetimi; kurumun yazdığı `by = kurum:<kullanıcı>`, gerekçe isteğe bağlı (K2, varsayılan "kurum
+ayarı"). "Varsayılana dön" yalnızca kurumun koyduğu değerde; operatörün koyduğunu operatör kaldırır. Bütçe bütün görev
+koşularında kalır, günlük bütçe yok (K3); `TaskFullAutonomyEnabled` `warning` (K4). Ürün kararı
+`harness/domain/task_limits.py`'de, servis `TaskLimitsService`; uçlar `GET /tasks/limits`, `PUT /tasks/limits/{key}`,
+`POST /tasks/limits/{key}/reset`; portal Görevler › Görev ayarları; e2e `tasks-limits.spec.ts` iki boyutta.
