@@ -360,7 +360,7 @@ async def test_tenant_limits_from_console_same_rules_as_cli(client, parts):
         f"/ops/tenants/acme/limits/{key}", json={"value": value, "reason": reason}, headers=CSRF)
     assert (await put("chat_history_tokens", 16000)).status_code == 204
     assert (await put("chat_history_tokens", 20000)).json()["error"]["code"] == "limit_above_model_context"
-    assert (await put("agent_max_turns", 40)).json()["error"]["code"] == "limit_increase_too_large"
+    assert (await put("agent_max_turns", 200)).json()["error"]["code"] == "limit_increase_too_large"   # 64 → 200
     assert (await put("agent_max_turns", 10, reason="x")).status_code == 422
     assert (await put("active_tenants", 5)).json()["error"]["code"] == "limit_not_tenant_scoped"   # platform geneli
     assert (await put("team_rpm", 500)).status_code == 204

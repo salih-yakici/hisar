@@ -113,7 +113,9 @@ class AgentEngine:
         sürüyor. Alt asistan üstün aracının içinde iç içe grafik olarak koşar: checkpoint'i ve interrupt'ı kökün
         thread'inde, LangGraph ad alanlarıyla; kendi thread'i ve checkpointer'ı yoktur. `sink`: akış olayları."""
         caller, channel, tenant = ctx.caller, ctx.channel, ctx.caller.tenant_id
-        max_turns = min(assistant.max_tool_calls, await self._limits.get(tenant, Limit.AGENT_MAX_TURNS))
+        # Tur sınırı yalnızca kurum kısıtından (TL 2026-10-20): asistandaki max_tool_calls'un arayüzde alanı yok,
+        # kayıtlı eski varsayılan (8) kod çalıştıran işleri yarıda kesiyordu. Alan arayüze gelince alt sınır olur.
+        max_turns = await self._limits.get(tenant, Limit.AGENT_MAX_TURNS)
         timeout_s = await self._limits.get(tenant, Limit.TOOL_CALL_TIMEOUT_S)
         result = result if result is not None else AgentResult(answer="")
         nested = depth > 0
