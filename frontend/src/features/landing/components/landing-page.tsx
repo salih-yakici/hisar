@@ -8,14 +8,17 @@ import { Button } from "@/components/ui/button"
 import { loginUrl } from "@/lib/auth-urls"
 import { PUBLIC_API_URL } from "@/lib/config"
 import { LayerHelix } from "./layer-helix"
-import { PartnerSection, PricingSection } from "./landing-page/business-sections"
 import { FAQ, HIGHLIGHTS, NAV, SECURITY } from "./landing-page/content"
 import { PlatformSection, PromisesSection } from "./landing-page/platform-sections"
+import { SolutionsSection } from "./landing-page/solutions-section"
 import { AgentsSection, CatalogSection, ModelHubSection, ServicesSection } from "./landing-page/product-sections"
 import { SectionHead } from "./landing-page/section-head"
 
+/** Örnekteki API adresi: yerel kurulumda localhost yerine üretim adresi gösterilir. */
+const API_URL = /localhost/.test(PUBLIC_API_URL) ? "https://hisarapi.bulutpark.cloud/v1" : PUBLIC_API_URL
+
 /** Herkese açık karşılama (docs/10 › Landing; Ürün Manifestosu ve İş Planı, Ekim 2026): vizyon ve üç söz, platform,
- * servisler (yol haritasındakiler "Yakında"), Model Hub, agent'lar, araç kataloğu, kod, fiyat, partner, güvenlik, SSS. */
+ * servisler (yol haritasındakiler "Yakında"), Model Hub, agent'lar, araç kataloğu, kod, hazır çözümler, güvenlik, SSS. */
 export function LandingPage({ next }: { next: string }) {
   const { t } = useTranslation()
   const signup = loginUrl(next, true)
@@ -24,7 +27,7 @@ export function LandingPage({ next }: { next: string }) {
 
 from openai import OpenAI
 
-client = OpenAI(base_url="${PUBLIC_API_URL}", api_key=os.environ["HISAR_API_KEY"])
+client = OpenAI(base_url="${API_URL}", api_key=os.environ["HISAR_API_KEY"])
 
 reply = client.chat.completions.create(
     model="assistant:ik-asistani",
@@ -41,10 +44,10 @@ reply = client.chat.completions.create(
         {t("İçeriğe atla")}
       </a>
       <header className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:gap-6 sm:px-6">
           <a
             href="#icerik"
-            className="flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="flex shrink-0 items-center gap-2 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:gap-2.5"
           >
             <span className="flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-md">
               <CastleIcon aria-hidden className="size-4.5" />
@@ -152,8 +155,7 @@ reply = client.chat.completions.create(
           </div>
         </section>
 
-        <PricingSection signup={signup} />
-        <PartnerSection />
+        <SolutionsSection />
 
         {/* Güvenlik */}
         <section id="guvenlik" aria-labelledby="guvenlik-baslik" className="scroll-mt-20 border-t">

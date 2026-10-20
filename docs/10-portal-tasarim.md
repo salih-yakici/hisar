@@ -87,8 +87,8 @@ istendi; yedek modele geçildi — her satırda süre çubuğu). Soru / cevap / 
 ### Landing (1.10.9; iş planıyla yenilendi 2026-10-20)
 `/hos-geldin` (oturumsuz; oturumu olan panele yönlenir). İçerik "Hisar – Ürün Manifestosu ve İş Planı"
 (Ekim 2026) sunumundan; iç konular (gölge kâr-zarar, kapılar, riskler, şirketleşme, gelir payı oranı) sayfada yok.
-Kendi üst çubuğu (Platform, Servisler, Agent'lar, Fiyatlandırma, Güvenlik, SSS çapaları; dil; tema; Oturum aç;
-Başvur) ve alt bilgisi.
+Kendi üst çubuğu (Hisar + Bulutpark logosu; Platform, Servisler, Agent'lar, Çözümler, Güvenlik, SSS çapaları; dil;
+tema; Oturum aç; Başvur) ve alt bilgisi (Powered by Bulutpark).
 
 - **Hero:** "Yapay zekâ, kendi sınırlarınızın içinde." (700 ağırlık), alt metin, Hesap oluştur / Giriş yap, üç öne
   çıkan; sağda **katman sarmalı** (`layer-helix.tsx`): iş planının altı katmanı dönen bir DNA sarmalının altı
@@ -99,10 +99,12 @@ Başvur) ve alt bilgisi.
   ve düğmeler taşır. Örneklerdeki izometrik levha yığını bilerek kullanılmadı (TL, 2026-10-20). Güvenlik bandının
   başlığı yalnızca
   "Güvenlik ve KVKK" (TL, 2026-10-20: slogan cümlesi kaldırıldı).
-- **Bölümler:** vizyon ve üç söz → "Parça değil, platform" karşılaştırması ve altı katmanlı yığın → 12 servis kartı →
-  Model Hub (kullanım şekilleri, model rafı) → Agent'lar (tasarım, sistem bağlantısı, otonom görevler; departman
-  şablonları; kaldıraç adımları) → araç kataloğu → OpenAI uyumlu kod örneği → fiyatlandırma (kullandıkça öde, paketler,
-  ayrılmış kapasite; rakamsız) → partner programı → güvenlik bandı → SSS → son çağrı.
+- **Bölümler:** vizyon ve üç söz → "Parça değil, platform" karşılaştırması ve altı katmanlı yığın (temel: koyu
+  Bulutpark veri merkezi bandı) → 12 servis kartı → Model Hub (kullanım şekilleri, model rafı) → Agent'lar (tasarım,
+  sistem bağlantısı, otonom görevler; departman şablonları; kaldıraç adımları) → araç kataloğu → OpenAI uyumlu kod
+  örneği (yerelde de üretim adresi `hisarapi.bulutpark.cloud` gösterilir) → hazır çözümler (marketplace: sektöre özel
+  hazır agent'lar, yalnızca amaç; "Yakında") → güvenlik bandı → SSS → son çağrı. Fiyatlandırma ve partner gelir
+  modeli sayfada yok (TL, 2026-10-20).
 - **Yol haritası rozeti:** henüz olmayan yapı taşı, model, şablon ve paket **"Yakında"** (mavi pill, kart kesik
   kenarlı); kurum içi işletim **"Talep üzerine"**. Bayrak `content.ts`'te (`soon`, `onRequest`); servis çıkınca
   yalnızca bayrak kalkar.

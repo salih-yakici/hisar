@@ -1,5 +1,5 @@
 /** Karşılama sayfasının içeriği (Ürün Manifestosu ve İş Planı, Ekim 2026): gezinme, sözler, platform katmanları,
- * servisler, Model Hub, agent'lar, araç kataloğu, fiyat, partner programı, güvenlik, SSS. `soon`: yol haritasında
+ * servisler, Model Hub, agent'lar, araç kataloğu, hazır çözümler (marketplace), güvenlik, SSS. `soon`: yol haritasında
  * ("Yakında" rozeti); `onRequest`: talep üzerine. */
 import {
   AudioLinesIcon,
@@ -29,7 +29,7 @@ export const NAV = [
   { href: "#platform", label: k("Platform") },
   { href: "#servisler", label: k("Servisler") },
   { href: "#agentlar", label: k("Agent'lar") },
-  { href: "#fiyat", label: k("Fiyatlandırma") },
+  { href: "#cozumler", label: k("Çözümler") },
   { href: "#guvenlik", label: k("Güvenlik") },
   { href: "#sss", label: k("SSS") },
 ] as const
@@ -170,52 +170,19 @@ export const CATALOG: { tier: string; note: string; groups: { title: string; too
   },
 ]
 
-export const PRICING: (Availability & { n: string; title: string; body: string; unit: string })[] = [
-  {
-    n: "1",
-    title: k("Kullandıkça öde"),
-    body: k("Taahhüt yok; token, embedding ve depolama tüketime göre."),
-    unit: k("Tüketim başına"),
-  },
-  {
-    n: "2",
-    title: k("Hisar paketleri"),
-    body: k("Sabit bütçe, dahil kota, indirimli fiyat; aşımda kullandıkça öde."),
-    unit: k("Aylık ya da yıllık sabit"),
-  },
-  {
-    n: "3",
-    title: k("Ayrılmış kapasite"),
-    body: k("Kuruma ayrılmış model; öngörülebilir kapasite ve gecikme."),
-    unit: k("Aylık sabit bedel"),
-    soon: true,
-  },
+/** Marketplace: sektöre göre hazır çözümler (yol haritasında). */
+export const SOLUTIONS: { sector: string; name: string }[] = [
+  { sector: k("Bankacılık"), name: k("Kredi başvurusu ön inceleme") },
+  { sector: k("Sigorta"), name: k("Hasar dosyası özeti") },
+  { sector: k("Kamu"), name: k("Mevzuat ve resmî yazışma") },
+  { sector: k("Üretim"), name: k("Bakım ve arıza bilgisi") },
+  { sector: k("Perakende"), name: k("Müşteri talebi yönlendirme") },
+  { sector: k("Enerji"), name: k("Saha raporu ve iş emri") },
 ]
-export const PRICING_EXTRAS: (Availability & { title: string })[] = [
-  { title: k("Kuruma özel agent: proje + aylık işletim") },
-  { title: k("Kurum içi işletim: kurum GPU'yu alır, biz işletiriz"), onRequest: true },
-]
-
-export const PARTNER_STEPS = [
-  { title: k("Partner"), body: k("Bulutpark'ın iş ortakları") },
-  { title: k("Geliştirir"), body: k("Hisar'ın Agent Harness'ında") },
-  { title: k("Hisar onaylar"), body: k("Güvenlik, KVKK, verimlilik") },
-  { title: k("Marketplace"), body: k("Onaylı ajanlar vitrinde") },
-  { title: k("Kurum kullanır"), body: k("Günler içinde devrede") },
-]
-export const PARTNER_WINS = [
-  {
-    who: k("Partner kazanır"),
-    items: [k("Yeni gelir kaynağı"), k("Hazır altyapı, sıfır GPU yatırımı"), k("Hisar müşterilerine erişim")],
-  },
-  {
-    who: k("Kurum kazanır"),
-    items: [k("Sektörüne özel hazır ajanlar"), k("Onaylı, güvenli, Türkiye'de"), k("Geliştirme maliyeti yok")],
-  },
-  {
-    who: k("Emek korunur"),
-    items: [k("Ajan çalıştırılır, içeriği görünmez"), k("Dosya değil, hizmet"), k("Gelir kullanıma bağlı")],
-  },
+export const SOLUTION_POINTS = [
+  { title: k("Onaylı"), body: k("Her çözüm güvenlik ve KVKK incelemesinden geçer.") },
+  { title: k("Hazır"), body: k("Birkaç tıkla kurumunuza eklenir, günler içinde devrede.") },
+  { title: k("Sizin verinizle"), body: k("Kurumunuzun verisiyle, Türkiye'de çalışır.") },
 ]
 
 export const SECURITY: { icon: LucideIcon; title: string; body: string }[] = [
@@ -278,12 +245,6 @@ export const FAQ = [
     q: k("Kendi sistemlerimize bağlanabilir mi?"),
     a: k(
       "MCP ya da REST API ile İK, ERP, Jira gibi sistemlerine bağlanır. Okuma araçları serbest; yazma işlemleri onaya ve kurum kurallarına tabidir, her adım kayda geçer."
-    ),
-  },
-  {
-    q: k("Fiyatlandırma nasıl?"),
-    a: k(
-      "Kullandıkça öde ile taahhütsüz başlarsın; büyüdükçe dahil kotalı Hisar paketlerine ya da ayrılmış kapasiteye geçersin. Pilot fiyatları için başvur."
     ),
   },
   {
