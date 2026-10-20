@@ -454,6 +454,24 @@ denetler), içerik `turn_off_message_logging` ile gizli. Okuma API'si v4'te Obse
 | Makine | Disk, bellek, CPU (node-exporter) | — | Her sunucu |
 | Ollama (yalnızca yerel) | — | `~/.ollama/logs/server.log` | Geliştirici makinesi |
 
+**GPU hedefleri:** Prometheus GPU sunucusunu `targets/gpu*.yml`'den kazır. `make gpu-targets` (`make up-mon` de
+çağırır) `.env`'deki `GPU_HOST_IP` ve `models.toml`'daki vLLM portlarından `gpu.local.yml`'i üretir (git'te
+izlenmez; GPU yoksa boş liste). GPU sunucusunun güvenlik duvarı bu portları yalnızca uygulama sunucusuna açar.
+
+### Panolar (Grafana, kod olarak)
+
+`infra/observability/grafana/tools/build_dashboards.py` (+ `product_dashboards.py`) üretir; JSON elle düzenlenmez.
+Grafana açılışta **Genel durum**'u gösterir. Erişim SSH tüneliyle (`ssh -N -L 3001:127.0.0.1:3001 …`).
+
+| Pano | İçerik |
+|---|---|
+| Genel durum | Her servis ayakta mı (metrik ucu olanlar `up`, olmayanlar — LiteLLM, Keycloak, runs-worker, nesne deposu — konteyner çalışıyor mu), vLLM model başına, GPU, izleme; son 1 saatin 5xx, p95, asistan hatası, hata logu, yeniden başlayan konteyner; etkin alarmlar |
+| Sistem | İstek, 5xx, gecikme, en yavaş rotalar, konteyner bellek/CPU, Postgres, Redis |
+| Ürün | Asistan koşuları (kanal, sonuç, hata kategorisi, p95, yeniden deneme / yedek / boş cevap), otonom görevler (koşu, onaysız yazma, iniş, duraklama, bütçe), DBOS kuyrukları, arama ve koruma, dış API (/v1) |
+| Sandbox | sandbox-service, denetleyici, açık sandbox, OOM, açılış süresi p95, hazır havuz, kod çalıştırma olayları, kurum pod'larının bellek/CPU'su |
+| Loglar | Servis, seviye, request_id ile arama; olaya göre hata/uyarı; Keycloak olayları |
+| GPU / vLLM | Model durumu, kuyruk, KV cache, TTFT, üretim hızı, GPU kullanım/sıcaklık/bellek, makine |
+
 ### Alarmlar
 
 Kurallar dosyada (`infra/observability/prometheus/rules/`, `loki/rules/`). Metrik

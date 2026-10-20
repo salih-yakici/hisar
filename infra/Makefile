@@ -3,7 +3,7 @@ SHELL := /bin/bash
 SANDBOX_RUNTIME_CLASS ?= $(shell sed -n 's/^SANDBOX_RUNTIME_CLASS=\([^ \#]*\).*/\1/p' .env 2>/dev/null)
 COMPOSE := docker compose --env-file .env -f compose.yml$(if $(filter gvisor,$(SANDBOX_RUNTIME_CLASS)), -f compose.gvisor.yml,)
 
-.PHONY: help lint init check-env sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help lint init check-env gpu-targets sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate seed clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -24,8 +24,11 @@ up: check-env ## Çekirdek servisler (postgres, redis, nesne deposu, litellm)
 up-obs: check-env ## Çekirdek + Langfuse (ClickHouse, worker): yapay zekâ izleri
 	$(COMPOSE) --profile observability up -d clickhouse langfuse langfuse-worker
 
-up-mon: check-env ## Çekirdek + izleme: Prometheus, Loki, Alloy, Alertmanager, Grafana (ADR-016)
+up-mon: check-env gpu-targets ## Çekirdek + izleme: Prometheus, Loki, Alloy, Alertmanager, Grafana (ADR-016)
 	$(COMPOSE) --profile monitoring up -d
+
+gpu-targets: ## Prometheus'un GPU hedefleri (.env GPU_HOST_IP + models.toml) → observability/prometheus/targets/gpu.local.yml
+	@python3 observability/prometheus/gpu_targets.py
 
 kc-ops-cleanup: ## Müşteri realm'inden eski operatör rolü ve Grafana istemcisini kaldır (Y2; operatörler hisar-ops'ta)
 	$(COMPOSE) exec -T keycloak bash /opt/keycloak/data/import/ensure-ops.sh cleanup

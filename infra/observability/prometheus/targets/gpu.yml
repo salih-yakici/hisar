@@ -1,4 +1,5 @@
-# GPU sunucusu hedefleri (1.9). Örnek:
+# GPU sunucusu hedefleri (1.9): sunucuda make gpu-targets → gpu.local.yml (.env GPU_HOST_IP + models.toml).
+# Bu dosya boş kalır; biçim örneği:
 # - targets: ["10.0.10.21:8001"]   # vLLM strong (/metrics aynı portta)
 #   labels: {service: vllm}
 # - targets: ["10.0.10.21:8003"]   # vLLM embedding

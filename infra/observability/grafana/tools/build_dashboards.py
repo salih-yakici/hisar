@@ -60,12 +60,14 @@ def timeseries(title, exprs, unit="short", desc="", ds=PROM):
             "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}}}
 
 
-def stat(title, expr, unit="short", thresholds=None, desc="", mappings=None):
+def stat(title, expr, unit="short", thresholds=None, desc="", mappings=None, legend="", ds=PROM, no_value=None):
     steps = thresholds or [{"color": "green", "value": None}]
-    return {"type": "stat", "title": title, "description": desc, "datasource": PROM,
-            "targets": [target(expr, instant=True)],
-            "fieldConfig": {"defaults": {"unit": unit, "thresholds": {"mode": "absolute", "steps": steps},
-                                         "mappings": mappings or []}, "overrides": []},
+    defaults = {"unit": unit, "thresholds": {"mode": "absolute", "steps": steps}, "mappings": mappings or []}
+    if no_value:
+        defaults["noValue"] = no_value
+    return {"type": "stat", "title": title, "description": desc, "datasource": ds,
+            "targets": [target(expr, legend, ds, instant=True)],
+            "fieldConfig": {"defaults": defaults, "overrides": []},
             "options": {"colorMode": "background", "graphMode": "none", "reduceOptions": {"calcs": ["lastNotNull"]}}}
 
 
@@ -78,6 +80,19 @@ def dashboard(uid, title, panels, variables=(), desc="", refresh="30s"):
 
 RED_IF_DOWN = [{"color": "red", "value": None}, {"color": "green", "value": 1}]
 UP_MAP = [{"type": "value", "options": {"0": {"text": "KAPALI"}, "1": {"text": "AYAKTA"}}}]
+
+
+def up_stat(title, svc):
+    """Metrik ucu olan servis: Prometheus kazıyabiliyor mu (up). Hedef hiç yoksa YOK."""
+    return stat(title, f'max(up{{service="{svc}"}})', thresholds=RED_IF_DOWN, mappings=UP_MAP, no_value="YOK")
+
+
+def vllm_stats(L):
+    """GPU sunucusu durumu: model başına vLLM, dcgm, makine (hedefler make gpu-targets)."""
+    L.add(stat("vLLM modelleri", 'max by (model) (up{service="vllm"})', thresholds=RED_IF_DOWN, mappings=UP_MAP,
+               legend="{{model}}", no_value="hedef yok (make gpu-targets)"), 12, 3)
+    L.add(up_stat("GPU (dcgm)", "dcgm"), 6, 3)
+    L.add(up_stat("GPU makinesi", "node"), 6, 3)
 
 
 def system():
@@ -160,6 +175,8 @@ def logs():
 
 def gpu():
     L = Layout()
+    L.row("Durum")
+    vllm_stats(L)
     L.row("vLLM")
     L.add(timeseries("Bekleyen / çalışan istek (alarm: bekleyen > 50)",
                      [("sum by (model_name) (vllm:num_requests_waiting)", "bekleyen {{model_name}}"),
@@ -191,11 +208,15 @@ def gpu():
                       ("1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes", "bellek {{instance}}")],
                      "percentunit"), 12, 8)
     return dashboard("hisar-gpu", "Hisar — GPU / vLLM", L.panels,
-                     desc="GPU sunucusu (1.9'da veri gelir): kuyruk, KV cache, TTFT, GPU sağlığı.")
+                     desc="GPU sunucusu (hedefler: make gpu-targets): model durumu, kuyruk, KV cache, TTFT, "
+                          "GPU sağlığı.")
 
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
-    for name, build in [("system", system), ("logs", logs), ("gpu", gpu)]:
+    from product_dashboards import overview, product, sandbox  # aynı klasör; ortak yardımcıları buradan alır
+
+    for name, build in [("overview", overview), ("system", system), ("product", product), ("sandbox", sandbox),
+                        ("logs", logs), ("gpu", gpu)]:
         (OUT / f"{name}.json").write_text(json.dumps(build(), ensure_ascii=False, indent=2) + "\n")
         print("yazıldı:", OUT / f"{name}.json")

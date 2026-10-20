@@ -75,4 +75,4 @@ scrape_configs:
 
   # GPU sunucusu (1.9): vLLM, dcgm-exporter, node-exporter. Yerelde dosya boş.
   - job_name: gpu
-    file_sd_configs: [{files: ["/etc/prometheus/targets/gpu.yml"]}]
+    file_sd_configs: [{files: ["/etc/prometheus/targets/gpu*.yml"]}]   # gpu.local.yml: make gpu-targets

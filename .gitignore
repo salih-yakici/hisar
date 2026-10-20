@@ -11,3 +11,4 @@ dist/
 
 # Üretilen (make traefik-config, ADR-035): ACME e-postası ve öndeki cihazın IP'leri
 infra/traefik/traefik.prod.yml
+infra/observability/prometheus/targets/gpu.local.yml

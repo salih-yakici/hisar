@@ -1,0 +1,147 @@
+"""Genel durum, Ürün ve Sandbox panoları (ADR-016: panolar kod olarak). build_dashboards.py çağırır; yardımcılar
+oradan. İçerik yok: yalnızca sayılar, durumlar, olay adları (ANAYASA §4.3)."""
+from build_dashboards import LOKI, RED_IF_DOWN, UP_MAP, Layout, dashboard, stat, timeseries, up_stat, vllm_stats
+
+OK, WARN, BAD = "green", "orange", "red"
+ALERTS = {"type": "alertlist", "title": "Etkin alarmlar",
+          "options": {"viewMode": "list", "groupMode": "default", "maxItems": 30, "sortOrder": 1,
+                      "stateFilter": {"firing": True, "pending": True, "normal": False},
+                      "alertInstanceLabelFilter": "", "datasource": "", "showInstances": True}}
+
+
+def steps(*pairs):
+    """[(renk, eşik), ...] → Grafana eşik adımları; ilk eşik None."""
+    return [{"color": c, "value": v} for c, v in pairs]
+
+
+def container_stat(title, svc):
+    """Metrik ucu olmayan servis: konteyner çalışıyor mu (docker-api vekilinin docker_container_info serisi)."""
+    expr = f'clamp_max(count(docker_container_info{{name=~".+-{svc}-[0-9]+"}}), 1) or vector(0)'
+    return stat(title, expr, thresholds=RED_IF_DOWN, mappings=UP_MAP)
+
+
+def overview():
+    L = Layout()
+    L.row("Uygulama servisleri")
+    for svc in ["portal-api", "ops-api", "agent-service", "rag-service", "ingest-worker", "webhook-worker",
+                "api-bridge", "traefik"]:
+        L.add(up_stat(svc, svc), 3, 3)
+    L.row("Model geçidi, kimlik, veri ve sandbox")
+    for title, svc in [("LiteLLM", "litellm"), ("Keycloak", "keycloak"), ("runs-worker", "runs-worker"),
+                       ("Nesne deposu", "objectstore")]:
+        L.add(container_stat(title, svc), 3, 3)
+    for title, svc in [("Postgres", "postgres"), ("Redis", "redis"), ("sandbox-service", "sandbox-service"),
+                       ("Sandbox denetleyicisi", "agent-sandbox-controller")]:
+        L.add(up_stat(title, svc), 3, 3)
+    L.row("GPU sunucusu")
+    vllm_stats(L)
+    L.row("İzleme")
+    for svc in ["prometheus", "loki", "alloy", "alertmanager", "grafana"]:
+        L.add(up_stat(svc, svc), 3, 3)
+    L.row("Son 1 saat")
+    L.add(stat("5xx oranı", 'sum(rate(hisar_http_request_duration_seconds_count{status=~"5.."}[1h])) '
+               '/ sum(rate(hisar_http_request_duration_seconds_count[1h]))', "percentunit",
+               steps((OK, None), (WARN, 0.005), (BAD, 0.01)), no_value="0"), 4, 4)
+    L.add(stat("p95 gecikme (model hariç)", "histogram_quantile(0.95, sum by (le) (rate("
+               'hisar_http_request_duration_seconds_bucket{route!~"/v1/chat/.*"}[1h])))', "s",
+               steps((OK, None), (WARN, 0.5), (BAD, 1))), 4, 4)
+    L.add(stat("Asistan koşusu", "sum(increase(hisar_assistant_runs_total[1h]))", no_value="0"), 4, 4)
+    L.add(stat("Başarısız asistan koşusu", 'sum(increase(hisar_assistant_runs_total{outcome="error"}[1h]))',
+               thresholds=steps((OK, None), (BAD, 1)), no_value="0"), 4, 4)
+    L.add(stat("Hata logu", 'sum(count_over_time({level="error"} [1h]))', ds=LOKI,
+               thresholds=steps((OK, None), (WARN, 1), (BAD, 50)), no_value="0"), 4, 4)
+    L.add(stat("Yeniden başlayan konteyner", "count(changes(container_start_time_seconds[1h]) > 0) or vector(0)",
+               thresholds=steps((OK, None), (WARN, 1))), 4, 4)
+    L.add(dict(ALERTS), 16, 9)
+    L.add(stat("En dolu disk", 'max(1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"} '
+               '/ node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"})', "percentunit",
+               steps((OK, None), (WARN, 0.75), (BAD, 0.85)), no_value="node-exporter yok"), 8, 9)
+    return dashboard("hisar-genel", "Hisar — Genel durum", L.panels,
+                     desc="Tek bakışta: servisler ayakta mı, GPU, son bir saatin hata ve gecikmesi, etkin alarmlar.")
+
+
+def product():
+    L = Layout()
+    L.row("Asistanlar")
+    L.add(timeseries("Koşu / dk (kanala göre)",
+                     [("sum by (channel) (rate(hisar_assistant_runs_total[5m])) * 60", "{{channel}}")]), 8, 8)
+    L.add(timeseries("Sonuç (koşu / dk)",
+                     [("sum by (outcome) (rate(hisar_assistant_runs_total[5m])) * 60", "{{outcome}}")]), 8, 8)
+    L.add(timeseries("Hata kategorisi (koşu / dk)",
+                     [('sum by (category) (rate(hisar_assistant_runs_total{outcome="error"}[5m])) * 60',
+                       "{{category}}")]), 8, 8)
+    L.add(timeseries("Süre p95 (kanala göre)",
+                     [("histogram_quantile(0.95, sum by (channel, le) (rate(hisar_assistant_run_seconds_bucket[15m])))",
+                       "{{channel}}")], "s"), 12, 8)
+    L.add(timeseries("Güvenilirlik: yeniden deneme, yedek model, boş cevap (/ saat)",
+                     [("sum(rate(hisar_assistant_retries_total[15m])) * 3600", "yeniden deneme"),
+                      ("sum(rate(hisar_assistant_fallback_total[15m])) * 3600", "yedek model"),
+                      ("sum(rate(hisar_assistant_empty_answers_total[15m])) * 3600", "boş cevap")]), 12, 8)
+    L.row("Otonom görevler")
+    L.add(timeseries("Görev koşuları (/ saat, sonuca göre)",
+                     [("sum by (outcome) (rate(hisar_task_runs_total[15m])) * 3600", "{{outcome}}")]), 8, 8)
+    L.add(timeseries("Onaysız yazmalar (/ saat)",
+                     [("sum by (level, outcome) (rate(hisar_task_auto_writes_total[15m])) * 3600",
+                       "kademe {{level}} {{outcome}}")]), 8, 8)
+    L.add(timeseries("Kademe inişi, duraklama, bütçe (son 24 sa)",
+                     [("sum by (reason) (increase(hisar_task_level_lowered_total[24h]))", "iniş {{reason}}"),
+                      ("sum by (reason) (increase(hisar_task_auto_paused_total[24h]))", "duraklama {{reason}}"),
+                      ("sum(increase(hisar_task_budget_exceeded_total[24h]))", "bütçe aşımı"),
+                      ("sum(increase(hisar_task_full_autonomy_enabled_total[24h]))", "tam otonomi açıldı")]), 8, 8)
+    L.row("İş kuyruğu (DBOS)")
+    L.add(timeseries("Bekleyen iş (kuyruğa göre)", [("max by (queue) (hisar_jobs_queued)", "{{queue}}")]), 8, 8)
+    L.add(timeseries("Bekleme süresi p95 (alarm: 30 dk)",
+                     [("max by (queue) (hisar_jobs_wait_p95_seconds)", "{{queue}}")], "s"), 8, 8)
+    L.add(timeseries("Son 1 saatte başarısız iş (alarm: > 3)",
+                     [("max by (workflow) (hisar_jobs_failed_recent)", "{{workflow}}")]), 8, 8)
+    L.row("Arama, koruma ve platform")
+    L.add(timeseries("Yeniden sıralama hatası (/ saat)",
+                     [("sum(rate(hisar_search_rerank_failures_total[15m])) * 3600", "rerank hatası")]), 6, 7)
+    L.add(stat("Koruma kuralları", "max(hisar_guardrails_not_loaded)", thresholds=steps((OK, None), (BAD, 1)),
+               mappings=[{"type": "value", "options": {"0": {"text": "YÜKLÜ"}, "1": {"text": "YÜKLENEMEDİ"}}}],
+               no_value="YÜKLÜ"), 6, 7)
+    L.add(timeseries("Kopuk referans", [("max by (reference) (hisar_dangling_references)", "{{reference}}")]), 6, 7)
+    L.add(timeseries("Model kataloğu uzlaştırma (son 24 sa)",
+                     [("sum by (action) (increase(hisar_models_reconciled_total[24h]))", "{{action}}")]), 6, 7)
+    L.add(timeseries("Dış API (/v1): istek ve hata (istek / sn)",
+                     [('sum by (route) (rate(hisar_http_request_duration_seconds_count{route=~"/v1/.*"}[5m]))',
+                       "{{route}}"),
+                      ('sum by (route) (rate(hisar_http_request_duration_seconds_count{route=~"/v1/.*",'
+                       'status=~"[45].."}[5m]))', "hata {{route}}")], "reqps"), 24, 8)
+    return dashboard("hisar-urun", "Hisar — Ürün", L.panels,
+                     desc="Asistan koşuları, otonom görevler, iş kuyruğu, arama ve koruma "
+                          "(içerik yok, yalnızca sayılar).")
+
+
+def sandbox():
+    L = Layout()
+    kurum = 'namespace=~"kurum-.*"'
+    L.row("Durum")
+    L.add(up_stat("sandbox-service", "sandbox-service"), 4, 4)
+    L.add(up_stat("Sandbox denetleyicisi", "agent-sandbox-controller"), 4, 4)
+    L.add(up_stat("Kubelet (kazıma)", "sandbox-kubelet"), 4, 4)
+    L.add(stat("Açık sandbox", f'sum(agent_sandboxes{{{kurum},ready_condition="true"}}) or vector(0)'), 4, 4)
+    L.add(stat("Bellekten ölen (24 sa)", f"sum(increase(container_oom_events_total{{{kurum}}}[24h])) or vector(0)",
+               thresholds=steps((OK, None), (WARN, 1))), 4, 4)
+    L.add(stat("Denetleyici hatası (1 sa)", "sum(increase(controller_runtime_reconcile_errors_total[1h])) or vector(0)",
+               thresholds=steps((OK, None), (WARN, 1))), 4, 4)
+    L.row("Oturumlar")
+    L.add(timeseries("Sandbox açılış süresi p95 (sıcak havuz / soğuk)",
+                     [("histogram_quantile(0.95, sum by (launch_type, le) "
+                       "(rate(agent_sandbox_claim_controller_startup_latency_ms_bucket[15m])))", "{{launch_type}}")],
+                     "ms"), 12, 8)
+    L.add(timeseries("Hazır havuz (duruma göre)",
+                     [(f"sum by (sandbox_status) (agent_sandbox_warmpool_size{{{kurum}}})", "{{sandbox_status}}")]),
+          12, 8)
+    L.add(timeseries("Kod çalıştırma olayları (agent-service logu)",
+                     [('sum by (event) (count_over_time({service="agent-service"} | json '
+                       '| event=~"agent.sandbox_.*|agent.workspace_.*" [$__auto]))', "{{event}}")], ds=LOKI), 24, 7)
+    L.row("Kaynak (kurum pod'ları)")
+    L.add(timeseries("Bellek (kuruma göre)",
+                     [(f'sum by (namespace) (container_memory_working_set_bytes{{{kurum},container!=""}})',
+                       "{{namespace}}")], "bytes"), 12, 8)
+    L.add(timeseries("CPU (kuruma göre, çekirdek)",
+                     [(f'sum by (namespace) (rate(container_cpu_usage_seconds_total{{{kurum},container!=""}}[5m]))',
+                       "{{namespace}}")]), 12, 8)
+    return dashboard("hisar-sandbox", "Hisar — Sandbox", L.panels,
+                     desc="Kod çalıştırma (gVisor): servis, açılış süresi, havuz, kurum pod'larının kaynak ve OOM'u.")

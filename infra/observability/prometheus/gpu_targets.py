@@ -1,0 +1,43 @@
+"""GPU sunucusunun Prometheus hedefleri (ADR-016): .env'deki GPU_HOST_IP + models.toml'daki vLLM portları, dcgm-exporter
+(9400) ve node-exporter (9100). Çıktı targets/gpu.local.yml (git'te izlenmez; sunucuya özgü). GPU yoksa
+(MODEL_BACKEND≠vllm ya da adres yok) boş liste yazılır. Prometheus dosyayı kendiliğinden yeniden okur.
+
+Çalıştır: make gpu-targets (make up-mon da çağırır). Değer basılmaz; yalnızca hedef sayısı.
+"""
+import sys
+import tomllib
+from pathlib import Path
+
+INFRA = Path(__file__).resolve().parents[2]
+OUT = Path(__file__).resolve().parent / "targets" / "gpu.local.yml"
+
+
+def env(name: str) -> str:
+    path = INFRA / ".env"
+    if not path.exists():
+        return ""
+    for line in path.read_text().splitlines():
+        if line.startswith(f"{name}="):
+            return line.split("=", 1)[1].split("#", 1)[0].strip()
+    return ""
+
+
+def main() -> int:
+    host = env("GPU_HOST_IP")
+    if env("MODEL_BACKEND") != "vllm" or not host or host.startswith("127."):
+        OUT.write_text("# GPU yok (MODEL_BACKEND≠vllm ya da GPU_HOST_IP yok): make gpu-targets\n[]\n")
+        print("gpu-targets: GPU yok, boş liste")
+        return 0
+    models = tomllib.loads((INFRA / "models.toml").read_text())["vllm"]["models"]
+    lines = ["# make gpu-targets üretir (gpu_targets.py); elle düzenleme. Kaynak: .env GPU_HOST_IP + models.toml"]
+    for key, model in models.items():
+        lines += [f'- targets: ["{host}:{model["port"]}"]', f'  labels: {{service: vllm, model: "{key}"}}']
+    lines += [f'- targets: ["{host}:9400"]', "  labels: {service: dcgm}",
+              f'- targets: ["{host}:9100"]', "  labels: {service: node, host: gpu-1}"]
+    OUT.write_text("\n".join(lines) + "\n")
+    print(f"gpu-targets: {len(models)} vLLM + dcgm + node → {OUT.name}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
