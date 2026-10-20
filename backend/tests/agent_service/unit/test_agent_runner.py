@@ -1057,6 +1057,8 @@ async def test_code_tools_run_in_sandbox_and_outputs_are_delivered():
     names = [t["function"]["name"] for t in first["tools"]]
     assert {"kod_calistir", "dosya_yaz", "dosya_oku", "dosyalari_listele"} <= set(names)
     assert "Kod çalıştırabilirsin" in first["messages"][0]["content"]
+    run_desc = next(t for t in first["tools"] if t["function"]["name"] == "kod_calistir")["function"]["description"]
+    assert "DejaVuSans.ttf" in run_desc and "Helvetica" in run_desc                 # Türkçe PDF ipucu
     assert sandbox.opened[0][1]["memory_mb"] == 512 and sandbox.opened[0][2] == 2
     assert sandbox.files["skills/excel-raporu/scripts/rapor.py"] == b"print(1)"     # skill betiği girdi
     assert sandbox.files["girdi/veri.csv"] == b"bolge,tutar\n"                       # ham ek girdi
