@@ -265,3 +265,31 @@ def test_schema_hash_changes_with_description_or_schema():
     assert a.schema_hash == McpTool("t", "başlık", "açıklama", True, input_schema={"type": "object"}).schema_hash
     assert a.schema_hash != McpTool("t", None, "başka", True, input_schema={"type": "object"}).schema_hash
     assert a.schema_hash != McpTool("t", None, "açıklama", True, input_schema={"type": "string"}).schema_hash
+
+
+def test_catalog_logo_is_a_file_name_only(tmp_path):
+    """DS: kart logosu portalın kendi klasöründen (CSP img-src 'self'); yol ya da dış adres kart açılışta reddedilir."""
+    import pytest
+
+    from modules.connections.adapters.mcp_catalog import load_mcp_catalog
+    card = ("servers:\n- {slug: x, name: X, vendor: V, category: C, hosting: kurum-ici, data_leaves: false,\n"
+            "   connectable: true, auth: bearer, description: d, logo: %s}\n")
+    ok = tmp_path / "ok.yaml"
+    ok.write_text(card % "x-logo.svg")
+    assert load_mcp_catalog(ok)["x"].logo == "x-logo.svg"
+    for bad in ("../x.svg", "https://cdn.example.com/x.svg", "x.gif"):
+        f = tmp_path / "bad.yaml"
+        f.write_text(card % f'"{bad}"')
+        with pytest.raises(ValueError, match="logo"):
+            load_mcp_catalog(f)
+
+
+def test_every_catalog_logo_file_exists():
+    """DS: kataloğa yazılan logo portalda yoksa kart kırık görsel gösterir; dosya frontend/public/mcp-logos'ta olmalı."""
+    from pathlib import Path
+
+    from modules.connections.adapters.mcp_catalog import load_mcp_catalog
+    root = Path(__file__).resolve().parents[4]
+    cards = load_mcp_catalog(root / "catalog/mcp/catalog.yaml").values()
+    missing = [c.logo for c in cards if c.logo and not (root / "frontend/public/mcp-logos" / c.logo).is_file()]
+    assert missing == [] and any(c.logo for c in cards)

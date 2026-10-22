@@ -133,6 +133,7 @@ class CatalogServer:
     context_placeholder: str | None = None
     context_required: bool = False
     skills: tuple[str, ...] = ()          # önerilen platform skill'leri (ADR-045)
+    logo: str | None = None               # frontend/public/mcp-logos altındaki dosya (CSP: yalnızca kendi adresimiz)
 
 
 @dataclass(frozen=True)

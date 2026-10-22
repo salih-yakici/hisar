@@ -70,7 +70,8 @@ async def catalog(principal: Principal = Depends(current_principal), svc: McpCon
     return [McpCatalogOut(slug=c.slug, name=c.name, vendor=c.vendor, category=c.category, hosting=c.hosting,
                           data_leaves=c.data_leaves, connectable=c.connectable, auth=c.auth,
                           description=c.description, url=c.url, context_label=c.context_label,
-                          context_placeholder=c.context_placeholder, context_required=c.context_required)
+                          context_placeholder=c.context_placeholder, context_required=c.context_required,
+                          logo=c.logo)
             for c in svc.catalog()]
 
 

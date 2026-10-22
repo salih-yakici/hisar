@@ -69,6 +69,7 @@ class McpCatalogOut(BaseModel):
     context_label: str | None = None          # bağlantı bağlamı alanının etiketi (ör. Atlassian site adresi)
     context_placeholder: str | None = None
     context_required: bool = False
+    logo: str | None = None                   # /mcp-logos/<dosya> (portalın kendi adresinden)
 
 
 class McpOAuthClientIn(BaseModel):

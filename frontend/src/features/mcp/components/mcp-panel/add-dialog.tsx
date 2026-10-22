@@ -239,9 +239,7 @@ function CatalogList({
                 aria-label={c.connectable ? t("{{name}} bağla", { name: c.name }) : undefined}
                 className="flex w-full items-start gap-3 p-3 text-left transition-[background-color] duration-150 outline-none hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent"
               >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-secondary font-semibold">
-                  {c.vendor.slice(0, 1)}
-                </span>
+                <VendorMark card={c} />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="text-sm font-medium">{c.name}</span>
                   <span className="text-xs text-muted-foreground">
@@ -269,5 +267,28 @@ function CatalogList({
         </ul>
       )}
     </div>
+  )
+}
+
+/** Kart logosu (portalın kendi /mcp-logos klasöründen; CSP img-src 'self'). Logo yoksa sağlayıcının baş harfi.
+ * Koyu logolar (GitHub, Notion) koyu temada kaybolmasın diye beyaz zemin. */
+function VendorMark({ card }: { card: { vendor: string; logo?: string | null } }) {
+  if (!card.logo)
+    return (
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-secondary font-semibold">
+        {card.vendor.slice(0, 1)}
+      </span>
+    )
+  return (
+    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white p-1.5 ring-1 ring-border">
+      <img
+        src={`/mcp-logos/${card.logo}`}
+        alt=""
+        width={24}
+        height={24}
+        className="size-6 object-contain"
+        loading="lazy"
+      />
+    </span>
   )
 }

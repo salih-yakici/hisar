@@ -5,6 +5,7 @@
 # auth:    none | bearer | api_key (X-API-Key başlığı). oauth henüz yok → connectable: false ("yakında").
 # url:     sabitse kartta; boşsa kurum kendi adresini girer (https, genel adres).
 # skills:  bu bağlantıyla önerilen platform skill'leri (catalog/skills, ADR-045).
+# logo:    frontend/public/mcp-logos altındaki dosya adı (Simple Icons, CC0; markalar sahiplerinindir). Yoksa baş harf.
 # Araçlar bağlantı anında sunucudan okunur; yalnızca readOnlyHint: true olanlar açılabilir (ANAYASA §7.8).
 version: 1
 servers:
@@ -23,6 +24,7 @@ servers:
     name: Jira Data Center
     vendor: Atlassian
     category: Proje yönetimi
+    logo: jira.svg
     hosting: kurum-ici
     data_leaves: false
     connectable: true
@@ -34,6 +36,7 @@ servers:
     name: Confluence Data Center
     vendor: Atlassian
     category: Bilgi tabanı
+    logo: confluence.svg
     hosting: kurum-ici
     data_leaves: false
     connectable: true
@@ -45,6 +48,7 @@ servers:
     name: GitLab (kendi sunucun)
     vendor: GitLab
     category: Yazılım
+    logo: gitlab.svg
     hosting: kurum-ici
     data_leaves: false
     connectable: true
@@ -65,6 +69,7 @@ servers:
     name: GitHub
     vendor: GitHub
     category: Yazılım
+    logo: github.svg
     hosting: bulut
     data_leaves: true
     connectable: true
@@ -76,6 +81,7 @@ servers:
     name: Atlassian Cloud
     vendor: Atlassian
     category: Proje yönetimi
+    logo: atlassian.svg
     hosting: bulut
     data_leaves: true
     connectable: true
@@ -100,6 +106,7 @@ servers:
     name: Notion
     vendor: Notion
     category: Bilgi tabanı
+    logo: notion.svg
     hosting: bulut
     data_leaves: true
     connectable: false

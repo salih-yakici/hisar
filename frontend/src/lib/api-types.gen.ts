@@ -5069,6 +5069,8 @@ export interface components {
              * @enum {string}
              */
             hosting: "kurum-ici" | "bulut";
+            /** Logo */
+            logo?: string | null;
             /** Name */
             name: string;
             /** Slug */
