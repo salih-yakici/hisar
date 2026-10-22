@@ -2,7 +2,8 @@
 #
 # hosting: kurum-ici → sunucu kurumun kendi veri merkezinde (veri binadan çıkmaz; erişim genel HTTPS adresinden)
 #          bulut     → üçüncü taraf hizmet; araç çağrısında soru ve sonuç o hizmete GİDER (data_leaves: true)
-# auth:    none | bearer | api_key (X-API-Key başlığı). oauth henüz yok → connectable: false ("yakında").
+# auth:    none | bearer | api_key (X-API-Key başlığı) | basic. oauth: yalnızca "Kişisel hesap" kipiyle (ADR-072;
+#          sağlayıcı istemci kaydını (DCR) destekliyorsa kendiliğinden, desteklemiyorsa yönetici OAuth istemcisini girer).
 # url:     sabitse kartta; boşsa kurum kendi adresini girer (https, genel adres).
 # skills:  bu bağlantıyla önerilen platform skill'leri (catalog/skills, ADR-045).
 # logo:    frontend/public/mcp-logos altındaki dosya adı (Simple Icons, CC0; markalar sahiplerinindir). Yoksa baş harf.
@@ -109,9 +110,142 @@ servers:
     logo: notion.svg
     hosting: bulut
     data_leaves: true
+    connectable: true
+    auth: oauth
+    url: https://mcp.notion.com/mcp
+    description: >-
+      Notion sayfa ve veritabanları (Notion'ın barındırdığı MCP sunucusu). "Kişisel hesap" kipiyle bağlan; her
+      kullanıcı kendi Notion hesabıyla giriş yapar, istemci kaydı kendiliğinden.
+  - slug: gmail
+    name: Gmail
+    vendor: Google
+    category: E-posta ve takvim
+    logo: gmail.svg
+    hosting: bulut
+    data_leaves: true
+    connectable: true
+    auth: oauth
+    url: https://gmailmcp.googleapis.com/mcp/v1
+    description: >-
+      Google'ın barındırdığı Gmail MCP sunucusu: e-posta arama, okuma, taslak ve etiket. "Kişisel hesap" kipiyle;
+      Google Workspace Developer Preview üyeliği ve Google Cloud'da web uygulaması OAuth istemcisi gerekir (dönüş
+      adresi: portalın /api/mcp/oauth/callback'i). Taslak yazma yalnızca kullanıcı onayıyla.
+  - slug: google-calendar
+    name: Google Takvim
+    vendor: Google
+    category: E-posta ve takvim
+    logo: googlecalendar.svg
+    hosting: bulut
+    data_leaves: true
+    connectable: true
+    auth: oauth
+    url: https://calendarmcp.googleapis.com/mcp/v1
+    description: >-
+      Google'ın barındırdığı Takvim MCP sunucusu: etkinlikler ve uygun zaman. Gmail kartıyla aynı OAuth istemcisi
+      ve Developer Preview şartı; "Kişisel hesap" kipiyle.
+  - slug: google-drive
+    name: Google Drive
+    vendor: Google
+    category: Bilgi tabanı
+    logo: googledrive.svg
+    hosting: bulut
+    data_leaves: true
+    connectable: true
+    auth: oauth
+    url: https://drivemcp.googleapis.com/mcp/v1
+    description: >-
+      Google'ın barındırdığı Drive MCP sunucusu: dosya arama ve okuma. Gmail kartıyla aynı OAuth istemcisi ve
+      Developer Preview şartı; "Kişisel hesap" kipiyle.
+  - slug: microsoft-365
+    name: Microsoft 365 (Outlook, Takvim, OneDrive)
+    vendor: Microsoft
+    category: E-posta ve takvim
+    hosting: bulut
+    data_leaves: true
     connectable: false
     auth: oauth
-    description: Notion sayfa ve veritabanları. OAuth ile bağlanır; yakında.
+    description: >-
+      Microsoft'un resmî uzak MCP sunucusu henüz yok; yakında. O zamana kadar Outlook e-postasına Zapier kartıyla
+      erişilebilir.
+  - slug: zapier
+    name: Zapier (Gmail, Outlook ve 8.000+ uygulama)
+    vendor: Zapier
+    category: Otomasyon
+    logo: zapier.svg
+    hosting: bulut
+    data_leaves: true
+    connectable: true
+    auth: bearer
+    url: https://mcp.zapier.com/api/mcp/mcp
+    description: >-
+      Zapier MCP: Zapier'de seçtiğin eylemler (ör. Gmail ya da Outlook'ta e-posta bul, taslak oluştur, Slack'e
+      yaz) asistanın aracı olur. Zapier MCP sayfasındaki API anahtarıyla. Veri Zapier üzerinden ilgili hizmete
+      gider; yazma eylemleri yalnızca kullanıcı onayıyla.
+  - slug: stripe
+    name: Stripe
+    vendor: Stripe
+    category: Finans
+    logo: stripe.svg
+    hosting: bulut
+    data_leaves: true
+    connectable: true
+    auth: bearer
+    url: https://mcp.stripe.com/
+    description: >-
+      Stripe'ın barındırdığı MCP sunucusu: müşteri, fatura, ödeme ve abonelik. Yalnızca okuma izinli kısıtlı
+      anahtarla (rk_...) bağlanman önerilir; iade ve ödeme bağlantısı gibi yazma araçları yalnızca kullanıcı onayıyla.
+  - slug: hubspot
+    name: HubSpot
+    vendor: HubSpot
+    category: CRM
+    logo: hubspot.svg
+    hosting: bulut
+    data_leaves: true
+    connectable: true
+    auth: oauth
+    url: https://mcp.hubspot.com/
+    description: >-
+      HubSpot'un barındırdığı MCP sunucusu: kişi, şirket, fırsat ve aktivite. "Kişisel hesap" kipiyle; HubSpot
+      geliştirici hesabında kullanıcı düzeyi MCP uygulaması oluşturup istemci kimliğini girmen gerekir.
+  - slug: linear
+    name: Linear
+    vendor: Linear
+    category: Proje yönetimi
+    logo: linear.svg
+    hosting: bulut
+    data_leaves: true
+    connectable: true
+    auth: oauth
+    url: https://mcp.linear.app/mcp
+    description: >-
+      Linear'ın barındırdığı MCP sunucusu: kayıt, proje ve döngü. "Kişisel hesap" kipiyle; istemci kaydı
+      kendiliğinden. Kayıt açma ve güncelleme yalnızca kullanıcı onayıyla.
+  - slug: asana
+    name: Asana
+    vendor: Asana
+    category: Proje yönetimi
+    logo: asana.svg
+    hosting: bulut
+    data_leaves: true
+    connectable: true
+    auth: oauth
+    url: https://mcp.asana.com/v2/mcp
+    description: >-
+      Asana'nın barındırdığı MCP sunucusu: görev, proje ve portföy. "Kişisel hesap" kipiyle; Asana geliştirici
+      konsolunda OAuth uygulaması oluşturup istemci kimliğini girmen gerekir.
+  - slug: sentry
+    name: Sentry
+    vendor: Sentry
+    category: Yazılım
+    logo: sentry.svg
+    hosting: bulut
+    data_leaves: true
+    connectable: true
+    auth: oauth
+    url: https://mcp.sentry.dev/mcp
+    description: >-
+      Sentry'nin barındırdığı MCP sunucusu: hata ve olay kayıtları, sürümler. "Kişisel hesap" kipiyle; istemci
+      kaydı kendiliğinden. IT ve yazılım ekiplerinin olay özetleri için.
   - slug: kurum-ik-demo
     name: Kurum İK sistemi (demo)
     vendor: Hisar

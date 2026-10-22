@@ -39,7 +39,7 @@ async def test_catalog_lists_cards_and_hides_dev_only(client, idp, world, mcp_gw
     await _setup(client, idp, world)
     cards = {c["slug"]: c for c in (await client.get("/mcp/catalog")).json()}
     assert cards["github"]["hosting"] == "bulut" and cards["github"]["data_leaves"] is True
-    assert cards["kurum-api"]["data_leaves"] is False and cards["notion"]["connectable"] is False
+    assert cards["kurum-api"]["data_leaves"] is False and cards["microsoft-365"]["connectable"] is False
     catalog = client._transport.app.state.mcp_catalog  # type: ignore[attr-defined]
     # Geliştirme kartı yalnızca demo ana makinesi tanımlıysa (sunucuda MCP_DEV_HOSTS boş)
     assert "kurum-ik-demo" not in {c.slug for c in McpService(world, mcp_gw, resolver, catalog).catalog()}
@@ -67,7 +67,7 @@ async def test_connect_validations(client, idp, world, resolver, mcp_gw):
         ({**CUSTOM, "url": "https://keycloak:8080/"}, (422, "mcp_url_not_public")),
         ({**CUSTOM, "url": "https://10.0.0.5/"}, (422, "mcp_url_not_public")),
         ({**CUSTOM, "secret": ""}, (422, "validation_error")),
-        ({"name": "GitHub", "catalog_slug": "notion", "auth": "none"}, (409, "mcp_not_connectable")),
+        ({"name": "GitHub", "catalog_slug": "microsoft-365", "auth": "none"}, (409, "mcp_not_connectable")),
         ({"name": "Xyz", "catalog_slug": "yok", "auth": "none"}, (404, "not_found")),
     ]
     for body, expected in cases:
