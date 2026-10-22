@@ -30,7 +30,7 @@ servers:
     data_leaves: false
     connectable: true
     auth: bearer
-    skills: [jql-yazimi, jira-kayit-yonetimi]
+    skills: [jql-yazimi, jira-kayit-yonetimi, is-ozeti]
     description: >-
       Kendi sunucunda çalışan Jira için MCP sunucusu (kurumun kurar). Kayıt arama ve okuma araçları.
   - slug: confluence-dc
@@ -88,7 +88,7 @@ servers:
     connectable: true
     auth: basic
     url: https://mcp.atlassian.com/v2/mcp
-    skills: [jql-yazimi, jira-kayit-yonetimi]    # asistan formunda "Önerilen" (ADR-045)
+    skills: [jql-yazimi, jira-kayit-yonetimi, is-ozeti, it-talep-triyaj]    # asistan formunda "Önerilen" (ADR-045)
     context_label: Site adresi ve varsayılan proje
     context_placeholder: "Site: firma.atlassian.net · Varsayılan proje: SCRUM"
     context_required: true
@@ -126,6 +126,7 @@ servers:
     connectable: true
     auth: oauth
     url: https://gmailmcp.googleapis.com/mcp/v1
+    skills: [e-posta-ozeti]
     description: >-
       Google'ın barındırdığı Gmail MCP sunucusu: e-posta arama, okuma, taslak ve etiket. "Kişisel hesap" kipiyle;
       Google Workspace Developer Preview üyeliği ve Google Cloud'da web uygulaması OAuth istemcisi gerekir (dönüş
@@ -177,6 +178,7 @@ servers:
     connectable: true
     auth: bearer
     url: https://mcp.zapier.com/api/mcp/mcp
+    skills: [e-posta-ozeti]
     description: >-
       Zapier MCP: Zapier'de seçtiğin eylemler (ör. Gmail ya da Outlook'ta e-posta bul, taslak oluştur, Slack'e
       yaz) asistanın aracı olur. Zapier MCP sayfasındaki API anahtarıyla. Veri Zapier üzerinden ilgili hizmete
@@ -191,6 +193,7 @@ servers:
     connectable: true
     auth: bearer
     url: https://mcp.stripe.com/
+    skills: [finans-raporu]
     description: >-
       Stripe'ın barındırdığı MCP sunucusu: müşteri, fatura, ödeme ve abonelik. Yalnızca okuma izinli kısıtlı
       anahtarla (rk_...) bağlanman önerilir; iade ve ödeme bağlantısı gibi yazma araçları yalnızca kullanıcı onayıyla.
@@ -204,6 +207,7 @@ servers:
     connectable: true
     auth: oauth
     url: https://mcp.hubspot.com/
+    skills: [finans-raporu]
     description: >-
       HubSpot'un barındırdığı MCP sunucusu: kişi, şirket, fırsat ve aktivite. "Kişisel hesap" kipiyle; HubSpot
       geliştirici hesabında kullanıcı düzeyi MCP uygulaması oluşturup istemci kimliğini girmen gerekir.
@@ -217,6 +221,7 @@ servers:
     connectable: true
     auth: oauth
     url: https://mcp.linear.app/mcp
+    skills: [is-ozeti]
     description: >-
       Linear'ın barındırdığı MCP sunucusu: kayıt, proje ve döngü. "Kişisel hesap" kipiyle; istemci kaydı
       kendiliğinden. Kayıt açma ve güncelleme yalnızca kullanıcı onayıyla.
@@ -230,6 +235,7 @@ servers:
     connectable: true
     auth: oauth
     url: https://mcp.asana.com/v2/mcp
+    skills: [is-ozeti]
     description: >-
       Asana'nın barındırdığı MCP sunucusu: görev, proje ve portföy. "Kişisel hesap" kipiyle; Asana geliştirici
       konsolunda OAuth uygulaması oluşturup istemci kimliğini girmen gerekir.
@@ -243,6 +249,7 @@ servers:
     connectable: true
     auth: oauth
     url: https://mcp.sentry.dev/mcp
+    skills: [it-talep-triyaj]
     description: >-
       Sentry'nin barındırdığı MCP sunucusu: hata ve olay kayıtları, sürümler. "Kişisel hesap" kipiyle; istemci
       kaydı kendiliğinden. IT ve yazılım ekiplerinin olay özetleri için.

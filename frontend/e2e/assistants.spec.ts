@@ -16,10 +16,10 @@ test("asistan: adım adım oluştur (skill + model) → yayınla → düzenle �
     await expect(dialog).toBeHidden()
   }
 
-  // Katalog: şablon tarayıcısı — üç şablon listede, seçilenin önizlemesi rozetiyle
+  // Katalog: şablon tarayıcısı — yedi şablon listede (DS: e-posta, iş takip, IT, finans eklendi), seçilenin önizlemesi
   await page.goto("/asistanlar/katalog")
   await expect(page.getByRole("heading", { name: "Katalog" })).toBeVisible()
-  await expect(page.getByRole("list", { name: "Şablonlar" }).getByRole("button")).toHaveCount(3)
+  await expect(page.getByRole("list", { name: "Şablonlar" }).getByRole("button")).toHaveCount(7)
   await page
     .getByRole("list", { name: "Şablonlar" })
     .getByRole("button", { name: /Doküman asistanı/ })
@@ -147,7 +147,7 @@ test("yeni asistan: başlangıç seçimi → şablon listesi (arama, kategori, �
   await page.getByRole("button", { name: /Şablondan başla/ }).click()
   await expect(page).toHaveURL(/baslangic=sablon/)
   const list = page.getByRole("list", { name: "Şablonlar" })
-  await expect(list.getByRole("button")).toHaveCount(3)
+  await expect(list.getByRole("button")).toHaveCount(7)
   await page.getByRole("radio", { name: "Hukuk" }).click()
   await expect(list.getByRole("button")).toHaveCount(1)
   await page.getByRole("radio", { name: "Tümü" }).click()
