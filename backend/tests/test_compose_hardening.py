@@ -124,7 +124,7 @@ def test_bucket_listing_policies_allow_bucket_location():
 
 # ANAYASA §13 Altyapı: uzun ömürlü her servis healthcheck taşır. İstisnalar gerekçesiyle (büyümemeli).
 GPU_MODELS = yaml.safe_load((INFRA_DIR / "compose.gpu.models.yml").read_text(encoding="utf-8"))["services"]
-ONE_SHOT = {"objectstore-init", "backup-objectstore", "restore-test-db", "sandbox-image", "sandboxd-image", "gpu-test",
+ONE_SHOT = {"objectstore-init", "backup-objectstore", "restore-test-db", "sandbox-image", "sandbox-browser-image", "sandboxd-image", "gpu-test",
             "model-tools"}                       # tek seferlik / derleme / araç: çalışıp çıkar
 NO_SHELL_SCRAPED = {"loki", "redis-exporter", "alloy", "dcgm-exporter"}   # kabuk ve HTTP aracı yok; Prometheus `up`
                                                                           # + ServiceDown alarmı izler (P0 T3)

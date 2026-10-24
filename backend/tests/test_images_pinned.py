@@ -13,6 +13,8 @@ EXEMPT = {
     "hisar-backend:local": "kendi derlememiz (backend/Dockerfile)",
     "hisar-portal:local": "kendi derlememiz (frontend/Dockerfile)",
     "${SANDBOX_IMAGE:-hisar-sandbox:2}": "kendi derlememiz (infra/sandbox; taban imaj özetle sabit, ADR-042)",
+    "${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:1}": "kendi derlememiz (infra/sandbox/browser; taban Playwright MCP "
+                                                         "özetle sabit, ADR-078)",
     "hisar-sandboxd:v1.0.6": "agent-sandbox kaynağından derleme, commit'e sabit (M1 K9; sürümlü resmî imaj yok)",
     "nvcr.io/nvidia/k8s/dcgm-exporter:${DCGM_EXPORTER_TAG}": "sürüm GPU sürücüsüne göre kurulumda seçilir (.env.gpu)",
 }
@@ -44,7 +46,8 @@ def test_floating_pattern_catches_channel_suffixes():
     assert not FLOATING.search("x/y:1.2.3@sha256:" + "0" * 64)
 
 
-@pytest.mark.parametrize("dockerfile", ["backend/Dockerfile", "frontend/Dockerfile", "infra/sandbox/Dockerfile"])
+@pytest.mark.parametrize("dockerfile", ["backend/Dockerfile", "frontend/Dockerfile", "infra/sandbox/Dockerfile",
+                                        "infra/sandbox/browser/Dockerfile"])
 def test_dockerfile_bases_use_exact_version_and_digest(dockerfile):
     """ANAYASA §7.14: Dockerfile taban imajı da sürüm + özet."""
     text = (INFRA_DIR.parent / dockerfile).read_text(encoding="utf-8")

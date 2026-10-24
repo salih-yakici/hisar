@@ -3255,3 +3255,35 @@ anayasa / rol dosyası değişikliğinin yürürlük anı (11). Dönüşüm dön
 
 **Geri dönüş koşulu.** Onay satırı denetimi gerçek işi engelliyorsa (ör. üçüncü taraf otomatik commit'leri) muaf
 yazar listesi TL onayıyla eklenir; denetim kaldırılmaz.
+
+
+## ADR-078 — Tarayıcı ajanı: Playwright MCP sandbox pod'unda (TA, 2026-10-25)
+
+**Bağlam.** Ajan web sayfasını açıp okuyamıyor, form dolduramıyordu; platformda tarayıcı yoktu (Playwright yalnızca
+ön yüz e2e'sinde). TL (2026-10-24): "bunu yapalım"; kararlar: kurumun izin listesi, yazan işlemler onaylı, sitelere
+giriş ilk sürümde yok.
+
+**Karar.**
+- **Bileşen (§6, önce hazır çözüm):** Playwright MCP (Microsoft, Apache-2.0) — tarayıcı denetim kodu yazılmaz.
+  Sayfayı erişilebilirlik ağacıyla verir (`[ref=eN]`), görsel model gerekmez. Taban `mcr.microsoft.com/playwright/mcp`
+  0.0.83 (2026-09-28, en az iki haftalık), özetle sabit; kendi imajımız `hisar-sandbox-browser:N` (uid 10001,
+  başlatıcı `start.mjs`).
+- **Yalıtım:** kod çalıştırmayla aynı (ADR-065): agent-sandbox şablonu, kurum namespace'i, Pod Security
+  `restricted`, gVisor; tarayıcı, sandboxd'li pod'da ikinci konteyner. Ağ yalnızca çıkış vekilinden ve kurumun alan
+  adı listesinden (yalnızca HTTPS CONNECT 443, özel adresler kapalı); Chromium kimlikli vekili Playwright'ın
+  `launchOptions.proxy` alanıyla alır. Sayfanın kendi araçları (WebMCP), görsel, pdf, devtools kapalı.
+- **Bağlanma:** harness mevcut MCP istemcisiyle, sandbox-service'in geçidi üzerinden. Okuma araçları (açma, geri,
+  sayfa ağacı, bekleme, sekmeler) serbest; yazan araçlar (tıklama, yazma, form, seçim, tuş, iletişim kutusu) MCP yazma
+  aracı gibi `WriteGate`'ten geçer (onay kartı, görev kademeleri). Keyfi kod (`browser_evaluate`,
+  `browser_run_code_unsafe`), dosya yükleme, sürükleme, ekran görüntüsü dışarıda.
+
+**Reddedilenler.** LangChain `PlayWrightBrowserToolkit` (form / yazma aracı yok); browser-use, Stagehand (kendileri ajan
+döngüsü: onay ve denetim bizim katmanımızdan geçmez, güçlü / görsel model ister); Chrome DevTools MCP (hata ayıklama
+odaklı); kendi Playwright sarmalayıcımız (§6).
+
+**Kanıt (yerel, 2026-10-25).** İmaj salt okunur kökle, 10001 olarak çalıştı; gerçek çıkış vekilimizle izinli alan adı
+açıldı, izinsiz alan adı ve düz HTTP vekilde reddedildi (`egress.denied`); araç listesi ve okuma / yazma ipuçları
+sunucudan okundu.
+
+**Geri dönüş koşulu.** Tarayıcı kaynak tüketimi sandbox düğümünü zorlarsa ya da gVisor altında Chromium kararsızsa
+özellik platform bayrağıyla kapanır; ayrı tarayıcı düğümü (Sandbox ölçeği, §16) değerlendirilir.

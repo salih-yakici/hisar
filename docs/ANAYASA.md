@@ -457,6 +457,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Yerel MCP deneme sunucusu (yalnız `dev`) | `mcp-demo` (kendi kodumuz, test aracı) | yürürlükte | — |
 | | Çıkış vekilleri | squid (`mcp-egress`, `webhook-egress`); `sandbox-egress` kendi kodumuz (kümede; M1 K2: squid'in hazır yardımcıları imzalı, durumsuz belirteci desteklemiyor) | yürürlükte (ADR-065) | — |
 | | Sandbox yalıtımı | agent-sandbox şablonu (Pod Security `restricted`, ağ politikası) + gVisor (`RuntimeClass gvisor`; sunucuda zorunlu, `make check-env`) | yürürlükte; sunucuda gVisor doğrulaması §15 madde 27 | — |
+| | Sandbox tarayıcısı | Playwright MCP (Microsoft, Apache-2.0; `mcr.microsoft.com/playwright/mcp` 0.0.83, özetle sabit; Chromium) — tarayıcılı sandbox pod'unda sandboxd'nin yanında, kendi imajımız `hisar-sandbox-browser` | yürürlükte (TA, ADR-078) | harness'ın MCP istemcisi (`langchain-mcp-adapters`) |
 | | Dağıtım / orkestrasyon | Docker Compose | yürürlükte | Kubernetes ikinci sunucuyla (yol haritası tetikleyicisi) |
 | | Sürekli tümleştirme (CI) | GitHub Actions (`.github/workflows/`) | yürürlükte | — |
 | **Test ve kalite** | Arka uç | pytest, pytest-asyncio, testcontainers, ruff | yürürlükte | — |

@@ -793,6 +793,13 @@ services:
     image: ${SANDBOX_IMAGE:-hisar-sandbox:2}
     build: ./sandbox
 
+  # Sandbox tarayıcısı (yalnızca derleme, TA / ADR-078): Playwright MCP + Chromium; tarayıcılı sandbox pod'unda
+  # sandboxd'nin yanındaki konteyner. make sandbox-image ikisini de kurar.
+  sandbox-browser-image:
+    profiles: [build]
+    image: ${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:1}
+    build: ./sandbox/browser
+
   # agent-sandbox'ın sandbox içi daemon'ı (M1 K9): komut + dosya (gRPC / REST). Sürümlü resmî imaj yok (yalnızca
   # staging `latest-main`); v1.0.6 etiketinin commit'inden projenin kendi Dockerfile'ıyla derlenir. Kümeye make
   # sandbox-cluster-images yükler; sandbox pod'una initContainer ile ikili olarak girer.
