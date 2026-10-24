@@ -45,7 +45,11 @@ async def test_create_returns_secret_once_and_audits(svc, world, gateway, acme):
     c = await svc.create(_admin(acme), "prod", 50.0, 30, None)
     assert c.secret.startswith("sk-") and not c.replayed and c.key.team_id == "team-acme"
     assert world.audit[-1][1] == "api_key.created"
-    assert [k.name for k in await svc.list(_admin(acme, Role.MEMBER))] == ["prod"]
+    assert world.audit_users[len(world.audit) - 1] is None          # kurumda üye kaydı olmayan yapan: user_id yok
+    me = world.add_user(acme, "kc-acme", role=Role.ADMIN)
+    await svc.create(_admin(acme), "test", 50.0, 30, None)
+    assert world.audit_users[len(world.audit) - 1] == me.id         # Y11: yapanın user_id'si
+    assert [k.name for k in await svc.list(_admin(acme, Role.MEMBER))] == ["prod", "test"]
 
 
 async def test_member_cannot_create_or_delete(svc, acme):

@@ -50,17 +50,19 @@ class RedisSessionStore:
     async def delete(self, session_id: str) -> None:
         await self._redis.delete(f"{self._p}sess:{_digest(session_id)}")
 
-    async def revoke(self, *, idp_session_id: str | None = None, subject: str | None = None) -> int:
+    async def revoke(self, *, idp_session_id: str | None = None, subject: str | None = None) -> list[SessionData]:
         indexes = [i for i in (f"{self._p}sess:sid:{idp_session_id}" if idp_session_id else None,
                                f"{self._p}sess:sub:{subject}" if subject else None) if i]
         digests: set[str] = set()
         for index in indexes:
             digests |= await self._redis.smembers(index)
-        if digests:
-            await self._redis.delete(*(f"{self._p}sess:{d}" for d in digests))
+        revoked = []
+        for d in digests:       # GETDEL: silinen oturumun kurumu denetim kaydına (Y11); süresi dolmuşsa None
+            if raw := await self._redis.getdel(f"{self._p}sess:{d}"):
+                revoked.append(SessionData.from_dict(json.loads(raw)))
         if indexes:
             await self._redis.delete(*indexes)
-        return len(digests)
+        return revoked
 
     def _indexes(self, data: SessionData) -> list[str]:
         out = [f"{self._p}sess:sub:{data.subject}"]

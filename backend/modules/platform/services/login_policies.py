@@ -37,13 +37,14 @@ class TenantMembership:
         return SessionData(claims.subject, claims.email, claims.email_verified, tenant_id,
                            idp_session_id=claims.idp_session_id, id_token=claims.id_token)
 
-    async def on_logout(self, session: SessionData) -> None:
+    async def on_logout(self, session: SessionData, *, backchannel: bool = False) -> None:
         if not session.tenant_id:
             return
         async with self._scope(session.tenant_id) as uow:
             user = await uow.users.get_by_subject(session.subject)
             if user:
-                await uow.audit.append("auth.logout", resource=str(user.id), actor_type="user", user_id=user.id)
+                await uow.audit.append("auth.logout", resource=str(user.id), actor_type="user", user_id=user.id,
+                                       detail={"via": "backchannel"} if backchannel else None)
 
     async def _resolve_tenant(self, claims: IdentityClaims) -> UUID | None:
         """Üyelik users tablosundan (ADR-015); token'daki organizasyon talebi üyelik vermez.
@@ -98,5 +99,5 @@ class OperatorOnly:
         require_operator(claims)
         return SessionData(claims.subject, claims.email, True, None, claims.idp_session_id, claims.id_token)
 
-    async def on_logout(self, session: SessionData) -> None:
+    async def on_logout(self, session: SessionData, *, backchannel: bool = False) -> None:
         return None

@@ -57,8 +57,8 @@ class SessionStore(Protocol):
 
     async def delete(self, session_id: str) -> None: ...
 
-    async def revoke(self, *, idp_session_id: str | None = None, subject: str | None = None) -> int:
-        """Keycloak oturumuna veya kullanıcıya bağlı tüm portal oturumlarını siler (Z2)."""
+    async def revoke(self, *, idp_session_id: str | None = None, subject: str | None = None) -> list[SessionData]:
+        """Keycloak oturumuna veya kullanıcıya bağlı tüm portal oturumlarını siler (Z2); silinenleri döner (Y11)."""
         ...
 
 

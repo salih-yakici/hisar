@@ -544,9 +544,9 @@ Yazılan olaylar (security Z12):
 | `tenant.approved` / `tenant.rejected` / `tenant.activated` | Operatör onayı | — (`detail.by` operatör) |
 | `tenant.provisioning_failed` | Kurulum yarıda kaldı (`detail.error`) | — |
 | `tenant.suspended` / `tenant.reactivated` | Askıya alma | — |
-| `auth.login` / `auth.logout` | Kiracıya giriş/çıkış (`detail.ip`) | kullanıcı |
-| `user.invited` / `user.updated` / `user.removed` | Kullanıcı yönetimi | — (`detail.by`) |
-| `api_key.created` / `api_key.deleted` | Anahtar yönetimi | — (`detail.by`) |
+| `auth.login` / `auth.logout` | Kiracıya giriş/çıkış (`detail.ip`); Keycloak arka kanal çıkışı `detail.via = backchannel` (Y11) | kullanıcı |
+| `user.invited` / `user.updated` / `user.removed` | Kullanıcı yönetimi; `user.updated` eski rolü `detail.from_role` (Y11) | işlemi yapan (`detail.by` da) |
+| `api_key.created` / `api_key.deleted` | Anahtar yönetimi | işlemi yapan (`detail.by` da) |
 | `assistant.eval_set_saved` / `assistant.eval_started` | Değerlendirme seti kaydı (soru sayısı) / koşu (`run_id`, taslak mı) — içerik yazılmaz | — (`detail.by`) |
 | `assistant.published` / `assistant.restored` | Taslak yeni sürüm olarak yayınlandı / eski sürüm yeni sürüm olarak geri yüklendi (`version`, `from`) — not yazılmaz | — (`detail.by`) |
 | `tenant.publish_rules_changed` | Kurumun yayın kuralları değişti (`min_eval_score`, `require_eval`) | — (`detail.by`) |

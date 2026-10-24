@@ -39,6 +39,7 @@ async def test_invite_new_account_sends_setup_email(svc, world, ids, acme):
     assert u.email == "yeni@acme.test" and u.groups == ("hukuk",)
     assert ids.emails_sent == [u.subject]
     assert world.audit[-1][1] == "user.invited"
+    assert world.audit_users[len(world.audit) - 1] == world.users[acme.id]["kc-admin"].id     # yapan (Y11)
 
 
 async def test_invite_existing_account_no_email(svc, ids, acme):
@@ -100,10 +101,20 @@ async def test_update_groups_only_keeps_role(svc, world, acme):
     assert u.role is Role.MEMBER and u.groups == ("ik",)
 
 
+async def test_role_change_audit_keeps_old_role_and_actor(svc, world, acme):
+    """Y11: user.updated eski rolü ve işlemi yapanın user_id'sini taşır."""
+    member = world.users[acme.id]["kc-member"]
+    await svc.update(_as(acme, "kc-admin", Role.ADMIN), member.id, Role.ADMIN, None)
+    _, action, _, detail = world.audit[-1]
+    assert (action, detail["role"], detail["from_role"]) == ("user.updated", "admin", "member")
+    assert world.audit_users[len(world.audit) - 1] == world.users[acme.id]["kc-admin"].id
+
+
 async def test_remove_member(svc, world, acme):
     member = world.users[acme.id]["kc-member"]
     await svc.remove(_as(acme, "kc-admin", Role.ADMIN), member.id)
     assert "kc-member" not in world.users[acme.id] and world.audit[-1][1] == "user.removed"
+    assert world.audit_users[len(world.audit) - 1] == world.users[acme.id]["kc-admin"].id
 
 
 async def test_other_tenants_user_is_not_found(svc, world, acme):

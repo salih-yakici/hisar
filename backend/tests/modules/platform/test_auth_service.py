@@ -142,6 +142,17 @@ async def test_backchannel_logout_by_keycloak_session(auth, idp, sessions):
     assert a1 not in sessions.data and {a2, b} <= set(sessions.data)
 
 
+async def test_backchannel_logout_is_audited_in_the_tenant(auth, idp, world):
+    """Y11: arka kanal iptali kurumun denetim kaydında (auth.logout, via backchannel, user_id ile)."""
+    acme = world.add_tenant("acme")
+    u = world.add_user(acme, "u1")
+    await _login(auth, idp, claims("u1", sid="kc-bc"))
+    assert await auth.backchannel_logout("sid:kc-bc") == 1
+    i, (t, action, resource, detail) = len(world.audit) - 1, world.audit[-1]
+    assert (t, action, resource, detail) == (acme.id, "auth.logout", str(u.id), {"via": "backchannel"})
+    assert world.audit_users[i] == u.id
+
+
 async def test_backchannel_logout_by_subject(auth, idp, sessions):
     s1, _ = await _login(auth, idp, claims("u1", sid="x1"))
     s2, _ = await _login(auth, idp, claims("u1", sid="x2"))

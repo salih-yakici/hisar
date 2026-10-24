@@ -32,7 +32,7 @@ class LoginPolicy(Protocol):
         """Doğrulanmış kimlikten oturum; kabul edilmeyen kimlikte AppError."""
         ...
 
-    async def on_logout(self, session: SessionData) -> None: ...
+    async def on_logout(self, session: SessionData, *, backchannel: bool = False) -> None: ...
 
 
 class LoginService:
@@ -87,8 +87,12 @@ class LoginService:
         (Z2). Silinen oturum sayısı."""
         claims = await self._idp.verify_logout_token(logout_token)
         if claims.idp_session_id:
-            return await self._sessions.revoke(idp_session_id=claims.idp_session_id)
-        return await self._sessions.revoke(subject=claims.subject)
+            revoked = await self._sessions.revoke(idp_session_id=claims.idp_session_id)
+        else:
+            revoked = await self._sessions.revoke(subject=claims.subject)
+        for session in revoked:     # iptal kurumun denetim kaydında (Y11)
+            await self._policy.on_logout(session, backchannel=True)
+        return len(revoked)
 
     async def _throttle(self, kind: str, client_ip: str) -> None:
         """Giriş başlatma ve geri dönüş ayrı kovalar (Ö6): biri doldu diye diğeri kilitlenmez; IPv6 /64 (Ö6)."""

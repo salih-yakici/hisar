@@ -77,12 +77,10 @@ class FakeSessionStore:
     async def delete(self, session_id: str) -> None:
         self.data.pop(session_id, None)
 
-    async def revoke(self, *, idp_session_id: str | None = None, subject: str | None = None) -> int:
+    async def revoke(self, *, idp_session_id: str | None = None, subject: str | None = None) -> list[SessionData]:
         doomed = [sid for sid, d in self.data.items()
                   if (idp_session_id and d.idp_session_id == idp_session_id) or (subject and d.subject == subject)]
-        for sid in doomed:
-            del self.data[sid]
-        return len(doomed)
+        return [self.data.pop(sid) for sid in doomed]
 
 
 class FakeLoginStateStore:
@@ -121,6 +119,7 @@ class FakeWorld:
         self.conversation_messages_max = 100
         self.requested_by: dict[UUID, str] = {}
         self.audit: list[tuple[UUID, str, str | None, dict]] = []
+        self.audit_users: dict[int, UUID | None] = {}       # audit sırası → user_id (Y11)
         self.idempotency: dict[tuple[UUID, str, str], tuple[str, dict | None]] = {}
         self.keys_per_tenant = 50
         self.users_per_tenant = 50
@@ -1337,6 +1336,7 @@ class _FakeAudit:
     async def append(self, action, resource=None, detail=None, actor_type="system", user_id=None) -> None:
         assert actor_type in ("user", "assistant", "system"), f"audit_log CHECK (göç 0001): {actor_type}"
         self._w.audit.append((self._t, action, resource, detail or {}))
+        self._w.audit_users[len(self._w.audit) - 1] = user_id
 
     async def recent(self, limit, exclude_prefixes=()):
         mine = [a for t, a, _, _ in self._w.audit if t == self._t and not a.startswith(tuple(exclude_prefixes))]

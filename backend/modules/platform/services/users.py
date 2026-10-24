@@ -10,6 +10,11 @@ from modules.platform.domain.users import ensure_not_last_owner, require_can_ass
 from modules.platform.ports import IdentityUsers, PlatformScope, RateLimiter
 
 
+async def actor_user_id(uow, actor: Principal) -> UUID | None:
+    """Denetim kaydının `user_id`'si: işlemi yapan kullanıcı (security Y11); kurumda değilse (operatör) None."""
+    me = await uow.users.get_by_subject(actor.subject)
+    return me.id if me else None
+
 class UsersService:
     """Kiracı üyeleri (ADR-015): üyelik yalnızca davetle, doğruluk kaynağı users tablosu."""
 
@@ -29,6 +34,7 @@ class UsersService:
         async with self._scope(actor.tenant_id) as uow:
             user = await uow.users.create(keycloak_id, email, role, groups_)
             await uow.audit.append("user.invited", resource=str(user.id), actor_type="user",
+                                   user_id=await actor_user_id(uow, actor),
                                    detail={"by": actor.subject, "role": role.value, "setup_email": needs_setup})
         if needs_setup:   # yeni ya da sıfırlanmış hesap; doğrulanmış var olan hesaba yalnızca üyelik eklenir
             await self._identities.send_setup_email(keycloak_id)
@@ -44,7 +50,9 @@ class UsersService:
                 user_id, new_role, normalize_groups(groups) if groups is not None else user.groups
             )
             await uow.audit.append("user.updated", resource=str(user_id), actor_type="user",
-                                   detail={"by": actor.subject, "role": new_role.value, "groups": list(updated.groups)})
+                                   user_id=await actor_user_id(uow, actor),
+                                   detail={"by": actor.subject, "role": new_role.value, "from_role": user.role.value,
+                                           "groups": list(updated.groups)})
         return updated
 
     async def remove(self, actor: Principal, user_id: UUID) -> None:
@@ -52,10 +60,11 @@ class UsersService:
             user = await self._get(uow, user_id)
             require_can_assign(actor, user.role, user.role)
             ensure_not_last_owner(await uow.users.lock_owners(), user.role, None)
+            by = await actor_user_id(uow, actor)        # kendini çıkaran da kayıtta kalır: silmeden önce
             await uow.users.delete(user_id)
             # Bağlı sistemlerde kullanıcı adına saklanan belirteçler (connections, ADR-072) olayla, aynı işlemde
             await uow.events.publish(UserRemoved(actor.tenant_id, user.subject))
-            await uow.audit.append("user.removed", resource=str(user_id), actor_type="user",
+            await uow.audit.append("user.removed", resource=str(user_id), actor_type="user", user_id=by,
                                    detail={"by": actor.subject})
 
     async def _check_invite_limits(self, actor: Principal) -> None:

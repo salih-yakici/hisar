@@ -10,6 +10,7 @@ from modules.platform.contract import INTERNAL_PURPOSES
 from modules.platform.domain.api_key import ApiKey, request_fingerprint
 from modules.platform.domain.billing import Billing
 from modules.platform.ports import ApiKeyGateway, PlatformScope, RateLimiter
+from modules.platform.services.users import actor_user_id
 
 IDEMPOTENCY_SCOPE = "api_keys.create"
 
@@ -71,7 +72,7 @@ class ApiKeysService:
             if idempotency_key:
                 await uow.idempotency.complete(IDEMPOTENCY_SCOPE, idempotency_key, asdict(key))  # sırsız
             await uow.audit.append("api_key.created", resource=key.id, actor_type="user",
-                                   detail={"by": actor.subject, "name": name})
+                                   user_id=await actor_user_id(uow, actor), detail={"by": actor.subject, "name": name})
         return CreatedKey(key, secret, replayed=False)
 
     async def delete(self, actor: Principal, key_id: str) -> None:
@@ -83,6 +84,7 @@ class ApiKeysService:
         await self._gateway.delete_key(key_id)
         async with self._scope(actor.tenant_id) as uow:
             await uow.audit.append("api_key.deleted", resource=key_id, actor_type="user",
+                                   user_id=await actor_user_id(uow, actor),
                                    detail={"by": actor.subject, "name": key.name})
 
     async def _billing(self, actor: Principal) -> Billing:
