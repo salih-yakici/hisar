@@ -97,15 +97,18 @@ class ProvisioningService:
         async with self._scope(tenant_id) as uow:
             tenant = await uow.tenants.get()
             owners = await uow.users.with_role(Role.OWNER)
+            known_org = await uow.tenants.idp_org()
 
-        org_id = await self._orgs.ensure_org(tenant.slug, tenant.name)
+        org_id = await self._orgs.ensure_org(tenant.slug, tenant.name, tenant_id, known_org)
+        if org_id != known_org:     # kimlik hemen kayda: yarıda kalırsa resume aynı organizasyonu tanır
+            async with self._scope(tenant_id) as uow:
+                await uow.tenants.set_idp_org(org_id)
         for owner in owners:
             await self._orgs.ensure_member(org_id, owner.subject)
         team_id = await self._teams.ensure_team(tenant_id, tenant.slug)
         await self._sync_rate(tenant_id, team_id)
 
         async with self._scope(tenant_id) as uow:
-            await uow.tenants.set_idp_org(org_id)
             await uow.tenants.set_litellm_team(team_id)
             if not await uow.tenants.transition({TenantStatus.PROVISIONING}, TenantStatus.ACTIVE):
                 raise AppError("invalid_tenant_status", 409, "Kurulum sırasında kiracı durumu değişti")

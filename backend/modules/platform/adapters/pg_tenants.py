@@ -64,6 +64,11 @@ class PgTenantRepository:
         await self._s.execute(text("UPDATE tenants SET litellm_team_id = :m WHERE id = :t"),
                               {"t": self._tenant_id, "m": team_id})
 
+    async def idp_org(self) -> str | None:
+        return (await self._s.execute(
+            text("SELECT idp_org_id FROM tenants WHERE id = :t"), {"t": self._tenant_id}
+        )).scalar_one_or_none()
+
     async def litellm_team(self) -> str | None:
         return (await self._s.execute(
             text("SELECT litellm_team_id FROM tenants WHERE id = :t"), {"t": self._tenant_id}

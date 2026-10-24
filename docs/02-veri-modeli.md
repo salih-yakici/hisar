@@ -145,7 +145,9 @@ Aşağıdaki organizasyon notu SSO içindir; üyeliği belirlemez.
 
 Keycloak'ın `organization` talebi organizasyon **kısa adlarının** listesidir
 (`["acme"]`). Organizasyon kısa adı = kiracı `slug`'ı; ikisi de değiştirilemez.
-`idp_org_id` yönetim API'si çağrıları için saklanır.
+`idp_org_id` yönetim API'si çağrıları için saklanır; kurulumda organizasyon açılır açılmaz yazılır. Organizasyon
+Keycloak'ta `hisar_tenant_id` özniteliği taşır; aynı kısa adlı ama bu kuruma ait olmayan organizasyon benimsenmez
+(`identity_conflict`, Ö2).
 
 Operatör aracı (`make tenant-*`) dizini **`hisar_ops`** rolüyle okur
 (`OPS_DATABASE_URL`): bu rol yalnızca `tenant_directory`'yi görür, kiracı

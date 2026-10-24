@@ -929,6 +929,9 @@ class _FakeTenants:
     async def set_litellm_team(self, team_id: str) -> None:
         self._w.team_ids[self._t] = team_id
 
+    async def idp_org(self) -> str | None:
+        return self._w.org_ids.get(self._t)
+
     async def litellm_team(self) -> str | None:
         return self._w.team_ids.get(self._t)
 
@@ -1345,14 +1348,18 @@ class FakeOrgs:
 
     def __init__(self) -> None:
         self.orgs: dict[str, str] = {}
+        self.owner: dict[str, UUID | None] = {}     # organizasyonun kurum özniteliği (None: elle açılmış)
         self.members: dict[str, set[str]] = {}
         self.create_calls = 0
 
-    async def ensure_org(self, alias: str, name: str) -> str:
-        if alias not in self.orgs:
-            self.create_calls += 1
-            self.orgs[alias] = f"org-{alias}"
-            self.members[self.orgs[alias]] = set()
+    async def ensure_org(self, alias: str, name: str, tenant_id: UUID, known: str | None) -> str:
+        if alias in self.orgs:
+            if self.orgs[alias] != known and self.owner[alias] != tenant_id:
+                raise AppError("identity_conflict", 409, f"Organizasyon başka bir kayda ait: {alias}")
+            return self.orgs[alias]
+        self.create_calls += 1
+        self.orgs[alias], self.owner[alias] = f"org-{alias}", tenant_id
+        self.members[self.orgs[alias]] = set()
         return self.orgs[alias]
 
     async def ensure_member(self, org_id: str, user_id: str) -> None:

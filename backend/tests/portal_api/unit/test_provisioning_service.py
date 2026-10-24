@@ -62,11 +62,24 @@ async def test_failure_midway_then_resume_without_duplicates(svc, world, parts):
     with pytest.raises(AppError):
         await svc.approve("kurum", "op")
     assert world.tenants[t.id].status is TenantStatus.PROVISIONING   # yarıda kaldı, işaretli
+    assert world.org_ids[t.id] == "org-kurum"                         # organizasyon kimliği hemen kayıtta (Ö2)
 
     assert [a[1] for a in world.audit if a[1].startswith("tenant.")][-1] == "tenant.provisioning_failed"  # Z12
     result = await svc.resume("kurum", "op")
     assert result.status is TenantStatus.ACTIVE
     assert (orgs.create_calls, teams.create_calls) == (1, 1)          # kopya kaynak yok
+
+
+async def test_foreign_org_with_same_alias_is_not_adopted(svc, world, parts):
+    """Ö2: aynı kısa adlı, başka kayda ait ya da elle açılmış organizasyon körce benimsenmez."""
+    orgs, _, _ = parts
+    orgs.orgs["kurum"], orgs.owner["kurum"], orgs.members["org-yabanci"] = "org-yabanci", None, set()
+    t = _applicant(world)
+    with pytest.raises(AppError) as exc:
+        await svc.approve("kurum", "op")
+    assert exc.value.code == "identity_conflict"
+    assert world.tenants[t.id].status is TenantStatus.PROVISIONING
+    assert t.id not in world.org_ids and orgs.members["org-yabanci"] == set()   # üye eklenmedi
 
 
 async def test_approve_on_provisioning_also_resumes(svc, world, parts):

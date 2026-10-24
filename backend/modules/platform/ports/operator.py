@@ -16,8 +16,9 @@ from modules.platform.domain.billing import Billing
 class OrganizationAdmin(Protocol):
     """Keycloak Organizations — hepsi idempotent (saga adımları, ANAYASA §5)."""
 
-    async def ensure_org(self, alias: str, name: str) -> str:
-        """Kısa adla bulur, yoksa oluşturur; organizasyon id'sini döner."""
+    async def ensure_org(self, alias: str, name: str, tenant_id: UUID, known: str | None) -> str:
+        """Kısa adla bulur, yoksa kuruma bağlı oluşturur; organizasyon id'sini döner. Var olan organizasyon yalnızca
+        bu kurumunsa (kayıttaki `known` ya da organizasyondaki kurum kimliği) benimsenir, değilse identity_conflict."""
         ...
 
     async def ensure_member(self, org_id: str, user_id: str) -> None: ...

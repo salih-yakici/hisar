@@ -1,11 +1,13 @@
 """Keycloak yönetim API'si adaptörleri: organizasyonlar (operatör) ve kullanıcılar (web)."""
 import time
+from uuid import UUID
 
 import httpx
 
 from hisar_core.errors import AppError
 
 _UNAVAILABLE = ("identity_unavailable", 502, "Kimlik sağlayıcıya ulaşılamıyor")
+_TENANT_ATTR = "hisar_tenant_id"   # organizasyonun hangi kuruma ait olduğu (Ö2)
 
 
 class _ServiceAccount:
@@ -47,18 +49,22 @@ class _ServiceAccount:
 class KeycloakAdmin(_ServiceAccount):
     """OrganizationAdmin — hisar-admin (manage-realm). YALNIZCA operatör aracı (ADR-015)."""
 
-    async def ensure_org(self, alias: str, name: str) -> str:
-        existing = await self._find_org(alias)
+    async def ensure_org(self, alias: str, name: str, tenant_id: UUID, known: str | None) -> str:
+        existing = await self._find_org_rep(alias)
         if existing:
-            return existing
+            mine = existing.get("attributes", {}).get(_TENANT_ATTR) == [str(tenant_id)]
+            if existing["id"] != known and not mine:     # başka kurumun ya da elle açılmış organizasyon (Ö2)
+                raise AppError("identity_conflict", 409, f"Organizasyon başka bir kayda ait: {alias}")
+            return existing["id"]
         # Keycloak organizasyon adını da benzersiz tutar; aynı adlı iki kurum çakışmasın
-        r = await self._call("POST", "/organizations", json={"name": f"{name} ({alias})", "alias": alias})
+        r = await self._call("POST", "/organizations", json={"name": f"{name} ({alias})", "alias": alias,
+                                                              "attributes": {_TENANT_ATTR: [str(tenant_id)]}})
         if r.status_code not in (201, 409):
             raise AppError(*_UNAVAILABLE)
-        org_id = await self._find_org(alias)
-        if org_id is None:
+        created = await self._find_org_rep(alias)
+        if created is None or created.get("attributes", {}).get(_TENANT_ATTR) != [str(tenant_id)]:
             raise AppError("identity_conflict", 409, f"Organizasyon oluşturulamadı: {alias}")
-        return org_id
+        return created["id"]
 
     async def ensure_member(self, org_id: str, user_id: str) -> None:
         r = await self._call("POST", f"/organizations/{org_id}/members", json=user_id)
@@ -149,12 +155,17 @@ class KeycloakAdmin(_ServiceAccount):
             raise AppError(*_UNAVAILABLE)
 
     async def _find_org(self, alias: str) -> str | None:
+        rep = await self._find_org_rep(alias)
+        return rep["id"] if rep else None
+
+    async def _find_org_rep(self, alias: str) -> dict | None:
         # search ada göre çalışır (exact=true ad eşleşmesi ister); ad "<kurum> (<alias>)"
         # biçiminde olduğu için alt dizeyle aranır, kısa ad istemcide birebir süzülür.
-        r = await self._call("GET", "/organizations", params={"search": alias, "max": 100})
+        r = await self._call("GET", "/organizations",
+                             params={"search": alias, "max": 100, "briefRepresentation": "false"})
         if r.status_code != 200:
             raise AppError(*_UNAVAILABLE)
-        return next((o["id"] for o in r.json() if o.get("alias") == alias), None)
+        return next((o for o in r.json() if o.get("alias") == alias), None)
 
 
 class KeycloakUserAdmin(_ServiceAccount):
