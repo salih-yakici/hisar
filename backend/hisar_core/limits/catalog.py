@@ -81,6 +81,8 @@ class Limit(StrEnum):
     API_RESPONSE_MAX_BYTES = "api_response_max_bytes"     # ADR-051: köprünün okuduğu yanıt
     API_CALL_TIMEOUT_S = "api_call_timeout_s"             # ADR-051: tek REST çağrısı
     SANDBOX_DOMAINS_PER_TENANT = "sandbox_domains_per_tenant"   # ADR-053: sandbox ağ izin listesi
+    BROWSER_RESULT_CHARS = "browser_result_chars"               # TA: tarayıcı aracı sonucu (sayfa ağacı) modele
+    BROWSER_STEPS_PER_RUN = "browser_steps_per_run"             # TA: bir koşuda en çok tarayıcı aracı çağrısı
     SANDBOX_WORKSPACE_MB = "sandbox_workspace_mb"         # ADR-053: konuşmanın kalıcı çalışma alanı (sıkıştırılmış)
     SANDBOX_WORKSPACE_TTL_MIN = "sandbox_workspace_ttl_min"   # ADR-053: son kullanımdan sonra saklama
     SANDBOX_WORKSPACES_PER_TENANT = "sandbox_workspaces_per_tenant"   # M1: kurumun aynı anda tuttuğu kalıcı alan

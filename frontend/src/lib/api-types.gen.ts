@@ -4124,6 +4124,11 @@ export interface components {
              */
             api_write: "off" | "approve" | "auto";
             /**
+             * Browser
+             * @default false
+             */
+            browser: boolean;
+            /**
              * Code Exec
              * @default false
              */
@@ -4753,6 +4758,11 @@ export interface components {
         /** FeaturesOut */
         FeaturesOut: {
             /**
+             * Browser
+             * @default false
+             */
+            browser: boolean;
+            /**
              * Chat Streaming
              * @default true
              */
@@ -5288,6 +5298,7 @@ export interface components {
             email_verified: boolean;
             /**
              * @default {
+             *       "browser": false,
              *       "chat_streaming": true,
              *       "code_exec": true,
              *       "semantic_guard": false

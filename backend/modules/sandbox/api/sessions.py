@@ -41,6 +41,8 @@ class OpenIn(BaseModel):
     workspace: WorkspaceIn | None = None
     # Tarayıcılı oturum (TA, ADR-078): ağlı olmalı (domains); MCP ucu /sessions/{id}/mcp
     browser: bool = False
+    # Konuşmaya bağlı tarayıcı: aynı anahtarla açılan oturum, açıksa sürer (onay beklerken sayfa kalır)
+    key: str | None = Field(default=None, pattern=r"^[0-9a-f]{24}$")
 
 
 class OpenOut(BaseModel):
@@ -49,6 +51,7 @@ class OpenOut(BaseModel):
     network: bool = False      # oturum vekil üzerinden ağa çıkabiliyor mu
     persistent: bool = False   # çalışma alanı sandbox'ta kalıcı (agent-sandbox); değilse çağıran saklar
     browser: bool = False      # tarayıcılı oturum: MCP ucu /v1/sessions/{id}/mcp
+    resumed: bool = False      # konuşmaya bağlı tarayıcı açık bulundu (sayfa durumu sürüyor)
 
 
 class ExecIn(BaseModel):
@@ -99,9 +102,9 @@ async def open_session(body: OpenIn, svc: Sessions = Depends(get_sessions)):
     ws = body.workspace
     workspace = WorkspaceSpec(ws.id, ws.max_mb, ws.ttl_s, ws.max_count) if ws else None
     session = await svc.open(body.tenant_id, Limits(**body.limits.model_dump()), body.concurrency, domains,
-                             workspace, browser=body.browser)
+                             workspace, browser=body.browser, key=body.key if body.browser else None)
     return OpenOut(id=session.id, isolation=_isolation(svc), network=session.network,
-                   persistent=session.persistent, browser=body.browser)
+                   persistent=session.persistent, browser=body.browser, resumed=session.resumed)
 
 
 MCP_BODY_MAX = 1_048_576       # tek MCP isteği (araç argümanı); sayfa içeriği yanıtta, sınırı istemcide
@@ -115,8 +118,14 @@ async def browser_mcp(session_id: str, tenant_id: UUID, request: Request, svc: S
     if len(body) > MCP_BODY_MAX:
         raise AppError("validation_error", 413, "İstek çok büyük")
     url = await svc.browser_url(tenant_id, session_id)
-    status, headers, stream = await relay.forward(request.method, url, {k.lower(): v for k, v in
-                                                                         request.headers.items()}, body)
+    given = {k.lower(): v for k, v in request.headers.items()}
+    stored = None if "mcp-session-id" in given else await svc.browser_session(tenant_id, session_id)
+    if stored:                       # başlatılmış oturuma dönüş: kimlik claim'den (bağlantılar arası sayfa kalır)
+        given["mcp-session-id"] = stored
+    status, headers, stream = await relay.forward(request.method, url, given, body)
+    if "mcp-session-id" in headers and headers["mcp-session-id"] != stored and "mcp-session-id" not in \
+            {k.lower() for k in request.headers}:
+        await svc.remember_browser_session(tenant_id, session_id, headers["mcp-session-id"])
     return StreamingResponse(stream, status_code=status, headers=headers)
 
 

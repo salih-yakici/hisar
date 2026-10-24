@@ -11,6 +11,7 @@ from modules.harness.ports.core import (  # noqa: F401
     AssistantCatalog,
     AssistantLookup,
     AuditLog,
+    BrowserMcp,
     Calculator,
     CallerKey,
     CatalogTool,

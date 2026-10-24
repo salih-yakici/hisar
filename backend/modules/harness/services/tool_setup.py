@@ -17,9 +17,10 @@ from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.attachments import Attachment
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.context import estimate_tokens
-from modules.harness.domain.policy import code_tools_allowed
+from modules.harness.domain.policy import browser_tools_allowed, code_tools_allowed
 from modules.harness.domain.run_context import RunContext
 from modules.harness.ports import (
+    BrowserMcp,
     CatalogTool,
     FileStore,
     McpTools,
@@ -29,6 +30,7 @@ from modules.harness.ports import (
     TenantLimits,
     ToolCatalog,
 )
+from modules.harness.services.browser_tools import BrowserTools
 from modules.harness.services.code_tools import CodeTools
 from modules.harness.services.tool_middleware import public_args
 from modules.harness.services.toolbox import McpBinding, Toolbox, ToolError
@@ -58,10 +60,12 @@ BUILTIN_HINTS: dict[str, dict[str, str]] = {
 class ToolSetup:
     def __init__(self, models: ModelGateway, limits: TenantLimits, model_name, mcp_directory: ToolCatalog | None,
                  mcp_tools: McpTools | None, mcp_hints: dict[str, dict[str, str]], sandbox: Sandbox | None,
-                 files: FileStore | None, sandbox_domains: SandboxPolicy | None) -> None:
+                 files: FileStore | None, sandbox_domains: SandboxPolicy | None,
+                 browser: BrowserMcp | None = None) -> None:
         self._models, self._limits, self._model_name = models, limits, model_name
         self._mcp_directory, self._mcp_tools, self._mcp_hints = mcp_directory, mcp_tools, mcp_hints
         self._sandbox, self._files, self._sandbox_domains = sandbox, files, sandbox_domains
+        self._browser = browser
 
     async def code_tools(self, ctx: RunContext, assistant: AssistantDefinition,
                          attachments: list[Attachment], depth: int = 0) -> CodeTools | None:
@@ -105,6 +109,27 @@ class ToolSetup:
                                       await get(tenant, Limit.SANDBOX_WORKSPACES_PER_TENANT))
         return CodeTools(self._sandbox, tenant, limits, await get(tenant, Limit.SANDBOX_CONCURRENCY), inputs,
                          limits["exec_timeout_s"], domains, workspace)
+
+    async def browser_tools(self, ctx: RunContext, assistant: AssistantDefinition,
+                            write: bool) -> BrowserTools | None:
+        """Web tarayıcısı (TA, ADR-078): asistanda açık, kanal izinli, sandbox ve MCP istemcisi bağlı ve kurumun izin
+        listesi boş değilse (tarayıcı ağsız açılmaz). Oturum ilk tarayıcı aracında açılır."""
+        if self._sandbox is None or self._browser is None or self._sandbox_domains is None \
+                or not browser_tools_allowed(ctx.channel, assistant.browser):
+            return None
+        tenant, get = ctx.caller.tenant_id, self._limits.get
+        domains = (await self._sandbox_domains.list(tenant))[:await get(tenant, Limit.SANDBOX_DOMAINS_PER_TENANT)]
+        if not domains:
+            log.info("agent.browser_no_domains")
+            return None
+        limits = {"cpu_millis": await get(tenant, Limit.SANDBOX_CPU_MILLIS),
+                  "memory_mb": await get(tenant, Limit.SANDBOX_MEMORY_MB),
+                  "pids": await get(tenant, Limit.SANDBOX_PIDS), "disk_mb": await get(tenant, Limit.SANDBOX_DISK_MB),
+                  "exec_timeout_s": await get(tenant, Limit.SANDBOX_EXEC_TIMEOUT_S),
+                  "ttl_s": await get(tenant, Limit.SANDBOX_SESSION_TTL_S)}
+        return BrowserTools(self._sandbox, self._browser, tenant, limits, await get(tenant, Limit.SANDBOX_CONCURRENCY),
+                            tuple(domains), await get(tenant, Limit.BROWSER_RESULT_CHARS),
+                            await get(tenant, Limit.BROWSER_STEPS_PER_RUN), write=write)
 
     def saver(self, ctx: RunContext, assistant: AssistantDefinition):
         """Çıktı teslimi: sahibi bilinen çağrıya (portal kullanıcısı, API anahtarı, gömme ziyaretçisi / oturumu);

@@ -507,6 +507,7 @@ services:
       SSO_DEV_DOMAINS: ${SSO_DEV_DOMAINS:-}              # yalnızca geliştirme: DNS kanıtı aranmayan deneme alanı
       CHAT_STREAMING: ${CHAT_STREAMING:-true}            # cevaplar yazıldıkça aksın (asistan başına ayrıca)
       SANDBOX_ENABLED: ${SANDBOX_ENABLED:-true}          # kod çalıştırma (DP K1 b: sunucuda gVisor doğrulanana kadar false)
+      BROWSER_ENABLED: ${BROWSER_ENABLED:-false}         # web tarayıcısı (TA, ADR-078): sunucuda gVisor altında denenince
       EVAL_WORKER_ENABLED: "true"                        # DBOS işçisi bu süreçte: değerlendirme, bildirim (H17)
       DBOS__VMID: portal-api-1                           # DBOS executor kimliği: kopya başına benzersiz ve kalıcı
     volumes:
@@ -590,6 +591,7 @@ services:
     environment:
       CHAT_STREAMING: ${CHAT_STREAMING:-true}            # platform anahtarı; portal-api ile aynı değer
       SANDBOX_ENABLED: ${SANDBOX_ENABLED:-true}          # kod çalıştırma (DP K1 b: sunucuda gVisor doğrulanana kadar false)
+      BROWSER_ENABLED: ${BROWSER_ENABLED:-false}         # web tarayıcısı (TA, ADR-078): sunucuda gVisor altında denenince
       DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
       LITELLM_BASE_URL: http://litellm:4000             # master key YOK: müşteri anahtarı geçer (ADR-009)
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)
@@ -639,6 +641,7 @@ services:
     environment:
       CHAT_STREAMING: ${CHAT_STREAMING:-true}
       SANDBOX_ENABLED: ${SANDBOX_ENABLED:-true}          # kod çalıştırma (DP K1 b: sunucuda gVisor doğrulanana kadar false)
+      BROWSER_ENABLED: ${BROWSER_ENABLED:-false}         # web tarayıcısı (TA, ADR-078): sunucuda gVisor altında denenince
       DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
       LITELLM_BASE_URL: http://litellm:4000             # master key YOK: kuyruktaki müşteri anahtarı (ADR-009)
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}

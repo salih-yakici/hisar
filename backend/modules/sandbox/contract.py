@@ -76,6 +76,7 @@ class SandboxSession:
     id: str
     isolation: str               # gvisor | runc-dev
     persistent: bool = False     # alan sandbox'ta kalıcı (agent-sandbox); değilse çağıran kendisi saklar (Docker yolu)
+    resumed: bool = False        # konuşmaya bağlı tarayıcı açık bulundu: sayfa durumu sürüyor (TA)
 
 
 class Sandboxes(Protocol):
@@ -83,10 +84,16 @@ class Sandboxes(Protocol):
     M1 sonunda agent-sandbox claim'i); kurumun izni ve sınırlarıyla."""
 
     async def open(self, tenant_id: UUID, limits: dict[str, int], concurrency: int,
-                   domains: tuple[str, ...] = (), workspace: WorkspaceSpec | None = None) -> SandboxSession:
+                   domains: tuple[str, ...] = (), workspace: WorkspaceSpec | None = None,
+                   browser: bool = False, key: str | None = None) -> SandboxSession:
         """`domains`: ağ izin listesi (ADR-053); boş = ağsız. `workspace`: konuşmanın kalıcı alanı; destekleniyorsa
         oturum o alanda açılır (`persistent`), kapanınca askıya alınır. Konuşmanın alanı başka çalıştırmada açıksa
-        `sandbox_busy`."""
+        `sandbox_busy`. `browser` (TA, ADR-078): tarayıcılı oturum — izin listesi şart (`browser_unavailable`);
+        `key` verilirse konuşmaya bağlı: aynı anahtarla açık oturum sürer (`resumed`), onay beklerken sayfa kalır."""
+        ...
+
+    def browser_endpoint(self, tenant_id: UUID, session_id: str) -> tuple[str, dict[str, str]]:
+        """Tarayıcılı oturumun MCP ucu ve isteğe eklenecek başlıklar (servis belirteci; geçit pod'a aktarır)."""
         ...
 
     async def exec(self, tenant_id: UUID, session_id: str, argv: list[str],

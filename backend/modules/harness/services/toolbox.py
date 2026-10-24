@@ -8,11 +8,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from uuid import UUID
 
+from modules.harness.domain import browser as web
 from modules.harness.domain.agent import Source
 from modules.harness.domain.calculator import HELP, CalculationError
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.prompt import SKILL_TOOL
 from modules.harness.ports import Calculator, DocumentSearch, Library, McpTools
+from modules.harness.services.browser_tools import BrowserToolError, BrowserTools
 from modules.harness.services.code_tools import CODE_TOOLS, CodeToolError, CodeTools
 from modules.studio.contract import Skill
 
@@ -92,10 +94,14 @@ class Toolbox:
                  search: DocumentSearch, library: Library,
                  mcp: dict[str, McpBinding] | None = None, mcp_client: McpTools | None = None,
                  skills: tuple[Skill, ...] = (), code: CodeTools | None = None,
-                 calculator: Calculator | None = None) -> None:
+                 calculator: Calculator | None = None, browser: BrowserTools | None = None) -> None:
         self._caller, self._names, self._collections = caller, tools, collection_ids
         self._calculator = calculator
         self._code = code
+        self._browser = browser
+        # Tarayıcı araçları (TA): yazanlar WriteGate'e yazma bağlaması olarak görünür (onay kartı, görev kademesi)
+        self._web = {n: McpBinding("", web.CONNECTION, n, s["description"], s["parameters"], web.CONNECTION_SLUG,
+                                   write=n in web.WRITE) for n, s in browser.tools().items()} if browser else {}
         self.last_exec = None             # son kod çalıştırmasının sonucu (adım çıktısı, yalnızca portal)
         self._skills = {k.slug: k for k in skills}
         self._search, self._library = search, library
@@ -109,6 +115,8 @@ class Toolbox:
             builtin.append(skill_schema(tuple(self._skills.values())))
         if self._code is not None:
             builtin.extend(self._code.schemas())
+        if self._browser is not None:
+            builtin.extend(self._browser.schemas())
         return builtin + [{"type": "function", "function": {
             "name": n, "description": f"[{b.connection}] {b.description}"[:1000], "parameters": b.schema}}
             for n, b in self._mcp.items()]
@@ -117,10 +125,11 @@ class Toolbox:
         if name == SKILL_TOOL:
             skill = self._skills.get(str((args or {}).get("ad", "")))
             return f"skill:{skill.name}" if skill else SKILL_TOOL
-        return self._mcp[name].step if name in self._mcp else name
+        binding = self.binding(name)
+        return binding.step if binding is not None else name
 
     def binding(self, name: str) -> McpBinding | None:
-        return self._mcp.get(name)
+        return self._mcp.get(name) or self._web.get(name)
 
     def add_mcp(self, bindings: dict[str, McpBinding]) -> None:
         """`arac_ara` ile açılan araçlar (ADR-048): bu çalıştırmada çağrılabilir."""
@@ -136,6 +145,13 @@ class Toolbox:
             if failed:
                 raise ToolError(text[:300] or "bağlı sistem hata döndü")
             return text or "Sonuç boş."
+        if name in self._web and self._browser is not None:
+            if self._web[name].write and not confirmed:
+                raise ToolError("yazma aracı yalnızca kullanıcı onayıyla çalışır")
+            try:
+                return await self._browser.run(name, args)
+            except BrowserToolError as exc:
+                raise ToolError(str(exc)) from None
         if name == SKILL_TOOL and self._skills:
             return self._read_skill(args)
         if name in CODE_TOOLS and self._code is not None:

@@ -69,6 +69,7 @@ class PortalSettings(CoreSettings):
     chat_streaming: bool = True
     # Kod çalıştırma kurulumda açık mı (DP K1 b; agent-service ile aynı SANDBOX_ENABLED): arayüz anahtarı kapatır
     sandbox_enabled: bool = True
+    browser_enabled: bool = False             # web tarayıcısı (TA, ADR-078); portalda sihirbaz anahtarı
     # Akışlı uçlarda istek gövdesi üst sınırı (Traefik buffering yanıtı da tamponladığı için uygulamada)
     stream_max_body_bytes: int = 10_485_760
 

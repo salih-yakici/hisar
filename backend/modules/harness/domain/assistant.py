@@ -49,6 +49,7 @@ class AssistantDefinition:
     canary: str | None = None       # mühürlü talimattaki kurulum işareti (MP adım 5); cevapta görülürse kesilir
     planning: bool = False          # otonom görevde uzun işte plan (OT O4, TodoListMiddleware)
     task_memory: bool = False       # otonom görevde görev belleği (OT O4, LangGraph store)
+    browser: bool = False           # web tarayıcısı (TA, ADR-078)
 
     @classmethod
     def from_definition(cls, slug: str, name: str, d: Definition,
@@ -71,7 +72,7 @@ class AssistantDefinition:
                    api_auto_tools=d.api_auto_tools, delegates=d.delegates,
                    skills=select(d.skills, skills or {}, skills_snapshot).tasks, sealed=sealed,
                    hide_tools=sealed and hide_tools, canary=canary if sealed else None,
-                   planning=d.planning, task_memory=d.task_memory)
+                   planning=d.planning, task_memory=d.task_memory, browser=d.browser)
 
 
 NO_COLLECTIONS_ANSWER = (

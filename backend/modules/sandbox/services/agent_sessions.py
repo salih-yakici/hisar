@@ -34,6 +34,8 @@ LIST_SCRIPT = ["find", "{path}", "-maxdepth", "4", "-type", "f", "-not", "-path"
 
 
 WORKSPACE_PREFIX = "w-"                                   # konuşmanın kalıcı alanı: w-<konuşma kimliği>
+BROWSER_PREFIX = "b-"                                     # konuşmaya bağlı tarayıcı: b-<24 onaltılık anahtar> (TA)
+MCP_SESSION = "hisar.io/mcp-session"                      # claim üst verisi: tarayıcının MCP oturumu (TA)
 WORKSPACE_MB_LABEL = "hisar.io/workspace-mb"             # claim etiketi: kapanışta ölçülecek sınır
 WORKSPACE_TTL_LABEL = "hisar.io/workspace-ttl"            # claim etiketi: askıda kalma süresi (saniye)
 
@@ -53,6 +55,7 @@ class Opened:
     id: str
     network: bool = False
     persistent: bool = False
+    resumed: bool = False         # konuşmaya bağlı tarayıcı açık bulundu: sayfa durumu sürüyor (TA)
 
 
 @dataclass(frozen=True)
@@ -86,7 +89,7 @@ class AgentSandboxSessions:
 
     async def open(self, tenant_id: UUID, limits: Limits, concurrency: int,
                    domains: list[str] | None = None, workspace: WorkspaceSpec | None = None,
-                   browser: bool = False) -> Opened:
+                   browser: bool = False, key: str | None = None) -> Opened:
         clamped, tenant = limits.clamped(self._caps), str(tenant_id)
         namespace, concurrency = k8s.namespace_of(tenant), max(1, concurrency)
         await self._space(tenant, clamped, concurrency, workspace)
@@ -103,6 +106,13 @@ class AgentSandboxSessions:
         env = self._proxy_env(tenant_id, domains, clamped.ttl_s) if network else None
         opened = await self._workspace(namespace, tenant, clamped, network, env, workspace) \
             if workspace and not browser else None
+        if browser and key:                 # konuşmaya bağlı tarayıcı (TA): onay beklerken açık kalan pod sürer
+            opened = await self._resume_browser(namespace, BROWSER_PREFIX + key, network, clamped.ttl_s)
+        if opened is None and browser and key:
+            name = BROWSER_PREFIX + key
+            await self._cluster.claim(namespace, k8s.template_name(clamped, self._images, network, browser=browser),
+                                      name, clamped.ttl_s, {k8s.TENANT_LABEL: tenant}, env)
+            opened = Opened(name, network)
         if opened is None:
             name = "s-" + secrets.token_hex(12)
             await self._cluster.claim(namespace, k8s.template_name(clamped, self._images, network, browser=browser),
@@ -112,6 +122,23 @@ class AgentSandboxSessions:
                                           "domains": len(domains or []), "backend": "agent-sandbox",
                                           "persistent": opened.persistent, "browser": browser})
         return opened
+
+    async def _resume_browser(self, namespace: str, name: str, network: bool, ttl_s: int) -> Opened | None:
+        state = await self._cluster.state(namespace, name)
+        if state is None:
+            return None
+        if state[0] != "Running":            # askıda / hazır değil: tarayıcı durumu yok, yeniden açılır
+            await self._cluster.release(namespace, name)
+            return None
+        await self._cluster.renew(namespace, name, ttl_s)
+        return Opened(name, network, resumed=True)
+
+    async def browser_session(self, tenant_id: UUID, session_id: str) -> str | None:
+        """Pod'daki MCP oturumunun kimliği (geçit her isteğe ekler; harness'ın bağlantısı koşu boyunca açık değil)."""
+        return (await self._cluster.annotations(self._ns(tenant_id, session_id), session_id)).get(MCP_SESSION)
+
+    async def remember_browser_session(self, tenant_id: UUID, session_id: str, mcp_session: str) -> None:
+        await self._cluster.annotate(self._ns(tenant_id, session_id), session_id, {MCP_SESSION: mcp_session})
 
     async def browser_url(self, tenant_id: UUID, session_id: str) -> str:
         """Tarayıcılı oturumun MCP ucu (pod adresi; ağ politikası yalnızca bu servise açar)."""
@@ -241,7 +268,7 @@ class AgentSandboxSessions:
 
     @staticmethod
     def _ns(tenant_id: UUID, session_id: str) -> str:
-        transient = session_id.startswith("s-") and len(session_id) == 26
+        transient = session_id.startswith(("s-", BROWSER_PREFIX)) and len(session_id) == 26
         persistent = session_id.startswith(WORKSPACE_PREFIX) and len(session_id) == 34
         if not (transient or persistent) or not session_id[2:].isalnum():
             raise AppError("sandbox_session_not_found", 404, "Sandbox oturumu yok ya da süresi doldu")

@@ -23,6 +23,8 @@ from hisar_core.limits import Limit
 from modules.harness.domain.agent import AgentResult
 from modules.harness.domain.assistant import GROUNDED_WITHOUT_SOURCES, AssistantDefinition, agent_id
 from modules.harness.domain.attachments import Attachment, attachment_message
+from modules.harness.domain.browser import HINT as BROWSER_HINT
+from modules.harness.domain.browser import WRITE as WEB_WRITE
 from modules.harness.domain.context import (
     CHARS_PER_TOKEN,
     CONTEXT_TOO_LONG,
@@ -126,14 +128,18 @@ class AgentEngine:
         # Bağlı sistemlerin araç şemaları büyük olabilir (Atlassian: araç başına 1–6 bin karakter): bütçenin
         # en çok yarısı; sığmayan araç bu koşuda verilmez, istek düşmez
         # Araç kataloğu ve anlamsal seçim (ADR-048): soruya en yakın araçlar verilir, kalanlar `arac_ara` ile açılır
-        chosen, spare = await self._setup.mcp_bindings(ctx, assistant, write != "deny", messages[-1]["content"])
+        chosen, spare = await self._setup.mcp_bindings(ctx, assistant, write != "deny" and assistant.mcp_write,
+                                                       messages[-1]["content"])
         mcp, result.mcp_tools_dropped = fit_tool_schemas(chosen, int(budget * MCP_SCHEMA_SHARE))
         spare = {**spare, **{k: v for k, v in chosen.items() if k not in mcp}}
         if result.mcp_tools_dropped:
             log.info("agent.mcp_tools_trimmed", extra={"dropped": result.mcp_tools_dropped, "kept": len(mcp)})
         code = await self._setup.code_tools(ctx, assistant, attachments or [], depth)
+        # Tarayıcı (TA): yalnızca kök çalıştırmada; yazma kapalıysa (kanal / kademe) yazan araçlar verilmez
+        browser = await self._setup.browser_tools(ctx, assistant, write != "deny") if depth == 0 else None
         toolbox = Toolbox(caller, assistant.tools, collections, self._search, self._library, mcp,
-                          self._mcp_tools, assistant.skills, code, calculator=self._calculator)
+                          self._mcp_tools, assistant.skills, code, calculator=self._calculator, browser=browser)
+        web_write = browser is not None and any(n in WEB_WRITE for n in browser.tools())
         delegates = await self._resolver.delegates(tenant, assistant, depth, chain)
         # Katmanlı talimat (docs/19 §3.1): platform kuralları > kurum talimatı > asistanın görevi > ortam
         env = Environment(
@@ -144,8 +150,8 @@ class AgentEngine:
             write_blocked=assistant.mcp_write and bool(mcp) and write == "deny",
             extra=(("Bu çalıştırma kuru: yazma araçları çağrılabilir ama gerçek sisteme gitmez; sonucu "
                     "\"[kuru çalıştırma]\" etiketiyle gelir. Değişikliğin yapıldığını söyleme.",)
-                   if write == "dry_run" and any(b.write for b in mcp.values()) else ()) + (
-                (CODE_ENVIRONMENT,) if code is not None else ()),
+                   if write == "dry_run" and (any(b.write for b in mcp.values()) or web_write) else ()) + (
+                (CODE_ENVIRONMENT,) if code is not None else ()) + ((BROWSER_HINT,) if browser is not None else ()),
             # Bağlı sisteme ulaşılamadı: dokümansız asistanda kaynak koruması yok, uydurmasın diye açıkça söylenir
             unreachable=bool(assistant.mcp) and not mcp)
         system_prompt = compose(self._harness, await self._store.tenant_instructions(tenant),
@@ -208,7 +214,7 @@ class AgentEngine:
         # Kesintili çalıştırma (ADR-044): onay gereken yazma aracı varsa durum checkpointer'da tutulur
         # Alt asistanlar yazma önerebilir (ADR-054): onay mümkünse bu çalıştırma da durdurulabilir olmalı
         # Arka plan koşusu (DBOS, H20 adım 7b) her zaman checkpointer'lı: işçi düşerse grafik kaldığı yerden sürer
-        pausable = (write == "approve" and any(b.write for b in mcp.values())) or (
+        pausable = (write == "approve" and (any(b.write for b in mcp.values()) or web_write)) or (
             bool(delegates) and ctx.approvals_ready and channel in ("portal", "api", "embed")) or ctx.durable \
             or ctx.thread is not None
         # Alt asistan kökün checkpointer'ını iç içe grafik olarak kullanır (LangGraph ad alanı): kendi saver'ı yok
@@ -227,6 +233,8 @@ class AgentEngine:
             thread = await self._resume_thread(ctx, assistant, action, saver)
             resume = Command(resume=action.resume())
             approvals.thread = thread                  # kök: öneriler devam edilen thread'e bağlı
+        if browser is not None:
+            browser.bind(thread)            # onayla duran koşu sürünce aynı tarayıcı (aynı sayfa) bulunur
         # Kurtarma (DBOS): thread'in son checkpoint'i bu koşununsa grafik oradan sürer; değilse (koşu grafiğe hiç
         # dokunmadan düştü ya da thread'deki önceki koşunun durumu) koşu baştan başlar
         recovered = False
@@ -333,6 +341,8 @@ class AgentEngine:
                             and not assistant.canary and grounded():
                         await sink({"type": "delta", "text": chunk.content})
         finally:
+            if browser is not None:         # koşu bitince kapanır; onayda durduysa karar gelene kadar açık kalır
+                await browser.finish(keep=result.pending_action is not None)
             if code is not None:            # oturum her durumda kapanır; çıktılar teslim edilir
                 result.files = await code.finish(self._setup.saver(ctx, assistant),
                                                  await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_FILES_MAX),

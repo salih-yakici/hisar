@@ -35,6 +35,7 @@ from modules.harness.domain.run_record import RunRecord, ToolCall, classify
 from modules.harness.domain.run_stream import AgentProtocolParts, Encoder, OpenAIChunks, single_parts
 from modules.harness.ports import (
     AssistantCatalog,
+    BrowserMcp,
     Calculator,
     DocumentSearch,
     FileStore,
@@ -134,7 +135,8 @@ class AgentRunner:
                  model_fallback: Callable[[str], str | None] = lambda role: None,
                  calculator: Calculator | None = None, sources: AgentSources | None = None,
                  assistant_models: frozenset[str] | None = None, autonomy: TaskAutonomy | None = None,
-                 stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None) -> None:
+                 stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None,
+                 browser: BrowserMcp | None = None) -> None:
         """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi)."""
         """`model_name`: asistan tanımındaki rol (strong, medium) → LiteLLM'deki model adı (models.toml, §7.5)."""
         self._models, self._limits, self._search, self._library, self._gate = models, limits, search, library, gate
@@ -158,7 +160,7 @@ class AgentRunner:
         self._assistant_models = assistant_models   # taslakta izinli roller (inference kataloğu, H18)
         self._resolver = AssistantResolver(store, library, limits, self._skills, self._sources, assistant_models)
         setup = ToolSetup(models, limits, model_name, mcp_directory, mcp_tools, self._mcp_hints, sandbox, files,
-                          sandbox_domains)
+                          sandbox_domains, browser)     # tarayıcı (TA): sandbox + MCP istemcisi varsa
         self._engine = AgentEngine(
             models=models, limits=limits, search=search, library=library, store=store, gate=gate,
             resolver=self._resolver, setup=setup, mcp_directory=mcp_directory, mcp_tools=mcp_tools, pending=pending,
@@ -192,7 +194,9 @@ class AgentRunner:
         attachments = read_attachments(body) if caller.is_portal_chat else []
         # İzin katmanı (ADR-044): yazma araçlarının bu kanaldaki kaderi — onay (portal), kuru (önizleme,
         # değerlendirme) ya da yok (API, gömme, taslak, kimliksiz anahtar)
-        write = write_mode(channel, assistant.mcp_write and assistant.slug != DRAFT_SLUG, caller.user is not None,
+        # Tarayıcının yazan araçları (TA) da aynı izin katmanından; MCP yazma araçları ayrıca asistanın bayrağıyla
+        write = write_mode(channel, (assistant.mcp_write or assistant.browser) and assistant.slug != DRAFT_SLUG,
+                           caller.user is not None,
                            self._pending is not None and self._checkpoints is not None,
                            api_write=assistant.api_write, embed_write=ctx.embed_write, task_level=caller.task_level)
         decision = action(body)

@@ -32,14 +32,18 @@ class HttpSandboxes:
         return r
 
     async def open(self, tenant_id: UUID, limits: dict[str, int], concurrency: int,
-                   domains: tuple[str, ...] = (), workspace: WorkspaceSpec | None = None) -> SandboxSession:
+                   domains: tuple[str, ...] = (), workspace: WorkspaceSpec | None = None,
+                   browser: bool = False, key: str | None = None) -> SandboxSession:
         payload: dict = {"tenant_id": str(tenant_id), "limits": limits, "concurrency": concurrency,
-                         "domains": list(domains)}
+                         "domains": list(domains), "browser": browser, "key": key}
         if workspace is not None:
             payload["workspace"] = {"id": str(workspace.id), "max_mb": workspace.max_mb, "ttl_s": workspace.ttl_s,
                                     "max_count": workspace.max_count}
         body = (await self._call("POST", "/v1/sessions", wait_s=180.0, json=payload)).json()
-        return SandboxSession(body["id"], body["isolation"], bool(body.get("persistent")))
+        return SandboxSession(body["id"], body["isolation"], bool(body.get("persistent")), bool(body.get("resumed")))
+
+    def browser_endpoint(self, tenant_id: UUID, session_id: str) -> tuple[str, dict[str, str]]:
+        return f"{self._base}/v1/sessions/{session_id}/mcp?tenant_id={tenant_id}", dict(self._h)
 
     async def exec(self, tenant_id: UUID, session_id: str, argv: list[str],
                    timeout_s: int | None = None) -> ExecOutcome:

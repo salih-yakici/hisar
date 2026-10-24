@@ -52,6 +52,7 @@ class DefinitionIO(BaseModel):
     code_network: bool = False                                    # sandbox'tan izin listesine HTTPS (ADR-053)
     planning: bool = False                                        # otonom görevde uzun işte plan (OT O4)
     task_memory: bool = False                                     # otonom görevde görev belleği (OT O4)
+    browser: bool = False                                         # web tarayıcısı (TA, ADR-078)
 
 
 class DelegateIO(BaseModel):

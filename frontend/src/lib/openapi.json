@@ -2948,6 +2948,11 @@
             "title": "Api Write",
             "type": "string"
           },
+          "browser": {
+            "default": false,
+            "title": "Browser",
+            "type": "boolean"
+          },
           "code_exec": {
             "default": false,
             "title": "Code Exec",
@@ -4629,6 +4634,11 @@
       },
       "FeaturesOut": {
         "properties": {
+          "browser": {
+            "default": false,
+            "title": "Browser",
+            "type": "boolean"
+          },
           "chat_streaming": {
             "default": true,
             "title": "Chat Streaming",
@@ -6086,6 +6096,7 @@
           "features": {
             "$ref": "#/components/schemas/FeaturesOut",
             "default": {
+              "browser": false,
               "chat_streaming": true,
               "code_exec": true,
               "semantic_guard": false

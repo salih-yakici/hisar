@@ -26,6 +26,7 @@ class AgentSettings(CoreSettings):
     # DP K1 b: sunucuda gVisor doğrulanana kadar kapalı (ANAYASA §15.27); kapalıyken küme olsa da bağlanmaz
     sandbox_enabled: bool = True
     sandbox_service_url: str | None = None
+    browser_enabled: bool = False             # web tarayıcısı (TA, ADR-078): sunucuda gVisor doğrulanınca açılır
     sandbox_service_token: str | None = None
     # Sandbox dosyaları: agent-files kullanıcısı (ham eki oku, üretilen dosyayı yaz; başka yetki yok)
     objectstore_endpoint: str = "localhost:9000"

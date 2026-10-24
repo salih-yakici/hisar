@@ -13,6 +13,7 @@ from hisar_core.secretbox import SecretBox
 from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
 from modules.conversations.adapters.pg_threads import PgThreads
 from modules.conversations.contract import Threads
+from modules.harness.adapters.browser_mcp import HttpBrowserMcp
 from modules.harness.adapters.context_config import json_schema as context_json_schema
 from modules.harness.adapters.expression import SimpleEvalCalculator
 from modules.harness.adapters.file_store import S3FileStore
@@ -129,7 +130,8 @@ def build_runner(state) -> AgentRunner:
                        sources=agent_sources(state, store),
                        assistant_models=assistant_roles(s),
                        autonomy=DbTaskAutonomy(state.sessions, PgAuditLog, getattr(state, "jobs_client", None)),
-                       stores=getattr(state.checkpointers, "store", None))   # görev belleği (OT O4)
+                       stores=getattr(state.checkpointers, "store", None),   # görev belleği (OT O4)
+                       browser=build_browser(s, getattr(state, "sandbox", None)))
 
 
 def build_harness_agent(http: httpx.AsyncClient, key: str, model_name: str, tools: list[dict], run_tool,
@@ -184,7 +186,8 @@ def get_agent_runner(
                        files=getattr(request.app.state, "file_store", None),
                        sandbox_domains=PgSandboxPolicy(request.app.state.sessions),
                        sources=agent_sources(request.app.state, store),
-                       assistant_models=assistant_roles(s))
+                       assistant_models=assistant_roles(s),
+                       browser=build_browser(s, getattr(request.app.state, "sandbox", None)))
 
 
 def get_run_service(request: Request, limits: TenantLimits = Depends(get_tenant_limits),
@@ -217,6 +220,11 @@ def build_sandbox(settings, client: httpx.AsyncClient):
     if not settings.sandbox_enabled or not settings.sandbox_service_url or not settings.sandbox_service_token:
         return None
     return HttpSandboxes(client, settings.sandbox_service_url, settings.sandbox_service_token)
+
+
+def build_browser(settings, sandbox) -> HttpBrowserMcp | None:
+    """Web tarayıcısı (TA, ADR-078): platform anahtarı açık ve sandbox bağlıysa; yoksa tarayıcı araçları verilmez."""
+    return HttpBrowserMcp() if settings.browser_enabled and sandbox is not None else None
 
 
 def build_file_store(settings, sessions):

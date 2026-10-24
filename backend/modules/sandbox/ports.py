@@ -66,6 +66,16 @@ class SandboxCluster(Protocol):
 
     async def release(self, namespace: str, name: str) -> None: ...
 
+    async def annotations(self, namespace: str, name: str) -> dict[str, str]:
+        """Claim'in üst verisi (tarayıcının MCP oturumu, TA); claim yoksa boş."""
+        ...
+
+    async def annotate(self, namespace: str, name: str, values: dict[str, str]) -> None: ...
+
+    async def renew(self, namespace: str, name: str, ttl_s: int) -> None:
+        """Claim'in ömrü şimdiden `ttl_s` (sürdürülen tarayıcı oturumu)."""
+        ...
+
     async def pod_ip(self, namespace: str, name: str) -> str:
         """Oturumun pod adresi (tarayıcılı oturumun MCP ucu, TA). Oturum yoksa `sandbox_session_not_found`."""
         ...

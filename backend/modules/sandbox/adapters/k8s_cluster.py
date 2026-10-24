@@ -133,6 +133,24 @@ class K8sSandboxCluster:
                 return None
             raise AppError(*_UNAVAILABLE) from None
 
+    async def annotations(self, namespace: str, name: str) -> dict[str, str]:
+        found = await self._claim_and_box(namespace, name)
+        return dict(found[0]["metadata"].get("annotations") or {}) if found else {}
+
+    async def annotate(self, namespace: str, name: str, values: dict[str, str]) -> None:
+        try:
+            await self._custom.patch_namespaced_custom_object(GROUP, VERSION, namespace, "sandboxclaims", name,
+                                                              {"metadata": {"annotations": values}},
+                                                              _content_type=_MERGE)
+        except ApiException:
+            raise AppError(*_UNAVAILABLE) from None
+
+    async def renew(self, namespace: str, name: str, ttl_s: int) -> None:
+        try:
+            await self._renew(namespace, name, ttl_s)
+        except ApiException:
+            raise AppError(*_UNAVAILABLE) from None
+
     async def pod_ip(self, namespace: str, name: str) -> str:
         handle = await self._handle(namespace, name)
         ip = await handle.get_pod_ip()

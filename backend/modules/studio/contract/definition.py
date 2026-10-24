@@ -68,12 +68,15 @@ class Definition:
     # (LangGraph store); kapalıyken sözlükte yok (eski tanımların parmak izi değişmesin)
     planning: bool = False
     task_memory: bool = False
+    # Web tarayıcısı (TA, ADR-078): kurumun izin listesindeki sitelerde gezinme, okuma, onaylı form doldurma;
+    # kapalıyken sözlükte yok
+    browser: bool = False
 
     def to_dict(self) -> dict:
         d = {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp),
              "api_auto_tools": list(self.api_auto_tools),
              "delegates": [{"assistant": d.assistant, "when": d.when} for d in self.delegates]}
-        for flag in ("code_network", "planning", "task_memory"):
+        for flag in ("code_network", "planning", "task_memory", "browser"):
             if not getattr(self, flag):
                 d.pop(flag)
         return d
@@ -91,7 +94,7 @@ class Definition:
                    delegates=tuple(Delegate(str(x.get("assistant", "")), str(x.get("when", "")))
                                    for x in d.get("delegates") or () if isinstance(x, dict)),
                    code_network=bool(d.get("code_network", False)), planning=bool(d.get("planning", False)),
-                   task_memory=bool(d.get("task_memory", False)))
+                   task_memory=bool(d.get("task_memory", False)), browser=bool(d.get("browser", False)))
 
     def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,
                   known_mcp: frozenset[str] | set[str] | None = None, max_mcp: int = MAX_MCP,
@@ -150,7 +153,8 @@ class Definition:
                           self.max_tool_calls, skills, mcp, bool(self.stream), write, bool(self.code_exec),
                           api_write, auto if api_write == "auto" else (), tuple(delegates.values()),
                           code_network=bool(self.code_network) and bool(self.code_exec),
-                          planning=bool(self.planning), task_memory=bool(self.task_memory))
+                          planning=bool(self.planning), task_memory=bool(self.task_memory),
+                          browser=bool(self.browser))
 
 
 def fingerprint(definition: Definition, collection_ids: Iterable[UUID | str]) -> str:

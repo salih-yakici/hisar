@@ -139,6 +139,20 @@ class McpTools(Protocol):
 
 
 
+class BrowserMcp(Protocol):
+    """Tarayıcılı sandbox oturumunun MCP istemcisi (TA, ADR-078). Tarayıcı durumu (açık sayfa) MCP oturumuna
+    bağlıdır: `start` oturumu başlatır, `call` aynı oturuma her çağrıda yeni bağlantıyla döner (bağlantı koşu
+    boyunca açık tutulmaz; oturum kimliğini sandbox-service saklar). Araç girdisi ve çıktısı loglanmaz (§7.7)."""
+
+    async def start(self, url: str, headers: dict[str, str]) -> None:
+        """Yeni tarayıcıda MCP oturumunu başlatır. Ulaşılamazsa AppError(browser_unavailable)."""
+        ...
+
+    async def call(self, url: str, headers: dict[str, str], tool: str, arguments: dict) -> tuple[str, bool]:
+        """(metin, hata mı)."""
+        ...
+
+
 class RunLog(Protocol):
     """Asistan koşu özeti (ADR-031): içeriksiz; yazılamazsa cevap etkilenmez."""
 
