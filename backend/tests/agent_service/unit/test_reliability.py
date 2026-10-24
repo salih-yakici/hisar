@@ -270,3 +270,24 @@ def test_agent_client_reads_problems():
 
     reply = _answer({"messages": [{"content": "x"}], "hisar": {"context": {"problems": ["fabricated_approval", 3]}}})
     assert reply.problems == ("fabricated_approval",)
+
+
+@pytest.mark.parametrize("text, flagged", [
+    ("Bu verileri bir Excel dosyasına koydum. İşte Excel dosyası:", True),     # e2e, 2026-10-20
+    ("Raporu PDF olarak hazırladım.", True),
+    ("Tabloyu Excel'e aktardım, aşağıdan indirebilirsin.", True),
+    ("Ekte rapor dosyası var.", True),
+    ("Here is the Excel file you asked for.", True),
+    ("I've created a PDF report with the charts.", True),
+    ("Bu verileri Excel'e koyabilirsin.", False),                              # öneri
+    ("Yüklediğin Excel dosyasında üç sayfa var: Teklif, Özet, Notlar.", False),  # girdiyi anlatmak
+    ("Ekteki dosyayı inceledim; toplam 48.500 USD.", False),
+    ("PDF raporu istersen kod çalıştırma açık bir asistanda hazırlayabilirim.", False),
+])
+def test_pathless_delivery_claim(text, flagged):
+    from langchain_core.messages import AIMessage
+
+    from modules.harness.services.harness import response_problem
+
+    assert (response_problem(AIMessage(content=text), False, file_made=False) == "fabricated_file") is flagged
+    assert response_problem(AIMessage(content=text), False, file_made=True) != "fabricated_file"   # dosya varsa

@@ -89,6 +89,18 @@ FILE_NOT_PRODUCED = ("Dosyayı üretemedim: kod çalıştırma adımı tamamlanm
 _FILE_LINK = re.compile(r"(?<!\w)cikti/"
                         r"|\]\((?!\s*https?://)[^)\s]*\.(?:xlsx|xls|csv|pdf|docx|pptx|png|jpe?g|zip|json|txt|md)\s*\)",
                         re.IGNORECASE)
+# Yolsuz teslim iddiası (TB1, e2e 2026-10-20: "Bu verileri bir Excel dosyasına koydum. İşte Excel dosyası:" — yol
+# yok, dosya yok). Birinci tekil geçmiş zamanla teslim ya da "işte / ekte … dosya"; öneri ("Excel'e koyabilirsin") ve
+# yüklenen dosyayı anlatmak ("Excel dosyasında üç sayfa var") eşleşmez.
+_DELIVERY = re.compile(
+    r"\b(?:işte|ekte)\s+[^.\n]{0,30}\b(?:excel|pdf|word|csv|xlsx|docx|pptx|rapor|tablo|dosya)"
+    r"|\b(?:excel|pdf|word|csv|xlsx|docx|pptx|rapor|tablo|dosya)\w*\s+(?:\w+\s+){0,3}?"
+    r"(?:koydum|aktardım|kaydettim|hazırladım|oluşturdum|ürettim|yazdım|ekledim)\b"
+    r"|\b(?:indirebilir(?:sin|siniz)|indirmek için)\b"
+    r"|\bhere(?:'s| is) (?:the|your) [^.\n]{0,20}\b(?:file|report|spreadsheet|excel|pdf)\b"
+    r"|\bi(?:'ve| have) (?:created|prepared|generated|saved|exported) [^.\n]{0,30}"
+    r"\b(?:file|report|spreadsheet|excel|pdf)\b",
+    re.IGNORECASE)
 _FILE_TOOLS = frozenset({"kod_calistir", "dosya_yaz"})
 # Yazma işlemi onaya alınınca sistemin yazdığı cevap (engine); model geçmişten bunu kopyalayıp aracı çağırmadan
 # "onay bekliyor" deyince kart oluşmuyordu (sunucu, Jira asistanı, 2026-10-18: 22 çıktı token = bu cümle)
@@ -127,8 +139,9 @@ _HONEST = {"fabricated_file": FILE_NOT_PRODUCED, "fabricated_approval": APPROVAL
 
 def claims_file(text: str) -> bool:
     """Cevap bir dosya teslimi iddia ediyor mu: teslim klasörü `cikti/` (bağlantıda, kodda ya da metinde — aracı
-    çağırmadan kodu cevaba yazmak da görüldü, 2026-10-16) ya da göreli, dosya uzantılı markdown bağlantısı."""
-    return bool(_FILE_LINK.search(text))
+    çağırmadan kodu cevaba yazmak da görüldü, 2026-10-16), göreli dosya uzantılı markdown bağlantısı ya da yolsuz
+    teslim cümlesi ("İşte Excel dosyası:", "PDF'i hazırladım", "indirebilirsin")."""
+    return bool(_FILE_LINK.search(text) or _DELIVERY.search(text))
 
 
 def claims_approval(text: str) -> bool:
