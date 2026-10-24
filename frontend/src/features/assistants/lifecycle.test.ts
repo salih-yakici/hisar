@@ -13,6 +13,7 @@ const base: Definition = {
   code_network: false,
   planning: false,
   task_memory: false,
+  browser: false,
   api_write: "off",
   max_tool_calls: 4,
   system_prompt: "Kısa cevap ver.\nKaynak göster.",

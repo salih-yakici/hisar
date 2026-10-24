@@ -243,12 +243,15 @@ export function Summary({
             {values.code_exec && values.code_network && (
               <StatusBadge tone="neutral">{t("İnternete çıkabilir")}</StatusBadge>
             )}
+            {values.browser && <StatusBadge tone="neutral">{t("Web tarayıcısı")}</StatusBadge>}
             {values.delegates.length > 0 && (
               <StatusBadge tone="neutral">{t("{{count}} alt asistan", { count: values.delegates.length })}</StatusBadge>
             )}
-            {!values.tools.length && !values.skills.length && !values.mcp.length && !values.code_exec && (
-              <span className="text-xs text-muted-foreground">{t("Seçilmedi")}</span>
-            )}
+            {!values.tools.length &&
+              !values.skills.length &&
+              !values.mcp.length &&
+              !values.code_exec &&
+              !values.browser && <span className="text-xs text-muted-foreground">{t("Seçilmedi")}</span>}
           </div>
         </div>
       </div>

@@ -13,6 +13,7 @@ import { GuardrailSummary } from "@/features/guardrails/components/guardrail-sum
 import { useAssistant } from "@/features/assistants/hooks/use-assistants"
 import { WIZARD_STEPS } from "@/features/assistants/schemas"
 import { useMe } from "@/features/auth/hooks/use-me"
+import { useSandboxDomains } from "@/features/sandbox/hooks"
 import { useTenant } from "@/features/tenant/hooks/use-tenant"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { ApiError } from "@/lib/api-error"
@@ -39,6 +40,8 @@ function AssistantPage() {
   const assistant = useAssistant(assistantId)
   useDocumentTitle(assistant.data?.name ?? t("Asistan"))
   const canManage = me.role === "owner" || me.role === "admin"
+  // Tarayıcı izin listesi (TA): yalnızca yönetici okur; boşsa sihirbaz uyarır
+  const domains = useSandboxDomains(canManage && (me.features?.browser ?? false))
   if (assistant.isPending) return <LoadingSkeleton rows={5} />
   if (assistant.isError) {
     if (assistant.error instanceof ApiError && assistant.error.status === 404) {
@@ -67,6 +70,8 @@ function AssistantPage() {
         guard={<GuardrailSummary canManage={canManage} />}
         isOwner={me.role === "owner"}
         codeExecAvailable={me.features?.code_exec ?? true}
+        browserAvailable={me.features?.browser ?? false}
+        browserNoDomains={domains.isSuccess && domains.data.length === 0}
         promptMax={tenant.data?.limits.assistant_prompt_max_chars}
         evaluation={(draft) => (
           <EvalPanel

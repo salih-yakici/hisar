@@ -7,6 +7,7 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { useMcpConnections, useSkills } from "../../hooks/use-assistants"
 import { TOOLS } from "../../tools"
+import { BrowserCard } from "./browser"
 import { CodeExecCard } from "./code-exec"
 import { TaskOptionsCard } from "./task-options"
 import { McpPicker } from "./connections"
@@ -18,10 +19,14 @@ export function StepCapabilities({
   form,
   self,
   codeExecAvailable = true,
+  browserAvailable = false,
+  browserNoDomains = false,
 }: {
   form: Form
   self?: string
   codeExecAvailable?: boolean
+  browserAvailable?: boolean
+  browserNoDomains?: boolean
 }) {
   const skills = useSkills()
   const { errors } = form.formState
@@ -160,6 +165,7 @@ export function StepCapabilities({
       </CapabilitySection>
       <McpPicker form={form} />
       <CodeExecCard form={form} available={codeExecAvailable} />
+      <BrowserCard form={form} available={browserAvailable} noDomains={browserNoDomains} />
       <TaskOptionsCard form={form} />
       <DelegatesCard form={form} self={self} />
     </>

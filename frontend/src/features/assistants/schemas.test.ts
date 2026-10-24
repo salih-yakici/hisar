@@ -40,6 +40,7 @@ describe("adım adım form", () => {
       code_network: false,
       planning: false,
       task_memory: false,
+      browser: false,
       api_write: "off",
       api_auto_tools: [],
       delegates: [],

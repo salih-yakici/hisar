@@ -55,6 +55,10 @@ type WizardProps = {
   openEvaluation?: boolean
   /** Kod çalıştırma bu kurulumda açık mı (/auth/me features.code_exec; rota verir — DP) */
   codeExecAvailable?: boolean
+  /** Web tarayıcısı bu kurulumda açık mı (/auth/me features.browser; TA) */
+  browserAvailable?: boolean
+  /** Kurumun tarayıcı izin listesi boş (rota okur; yalnızca yönetici görür) */
+  browserNoDomains?: boolean
   /** Kurumun talimat sınırı (/tenants/me limits.assistant_prompt_max_chars; rota verir) */
   promptMax?: number
 }
@@ -75,6 +79,8 @@ function WizardBody({
   evaluation,
   openEvaluation,
   codeExecAvailable = true,
+  browserAvailable = false,
+  browserNoDomains = false,
   promptMax = PROMPT_MAX_DEFAULT,
   templates,
   onChangeStart,
@@ -111,6 +117,7 @@ function WizardBody({
         code_network: false,
         planning: false,
         task_memory: false,
+        browser: false,
         api_write: "off",
         api_auto_tools: [],
         delegates: [],
@@ -303,7 +310,15 @@ function WizardBody({
             />
           )}
           {step === 1 && <StepKnowledge form={form} />}
-          {step === 2 && <StepCapabilities form={form} self={assistant?.slug} codeExecAvailable={codeExecAvailable} />}
+          {step === 2 && (
+            <StepCapabilities
+              form={form}
+              self={assistant?.slug}
+              codeExecAvailable={codeExecAvailable}
+              browserAvailable={browserAvailable}
+              browserNoDomains={browserNoDomains}
+            />
+          )}
           {step === 3 && <StepBehavior form={form} templates={templates} />}
           {step === 4 && <StepGuard guard={guard} />}
           {step === 5 && (

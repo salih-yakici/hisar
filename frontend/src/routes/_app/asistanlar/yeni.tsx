@@ -9,6 +9,7 @@ import { StartChooser, TemplatePicker } from "@/features/assistants/components/t
 import { GuardrailSummary } from "@/features/guardrails/components/guardrail-summary"
 import { WIZARD_STEPS } from "@/features/assistants/schemas"
 import { useMe } from "@/features/auth/hooks/use-me"
+import { useSandboxDomains } from "@/features/sandbox/hooks"
 import { useTenant } from "@/features/tenant/hooks/use-tenant"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 
@@ -31,6 +32,8 @@ function NewAssistantPage() {
   const me = useMe()
   const tenant = useTenant()
   const canManage = me.role === "owner" || me.role === "admin"
+  // Tarayıcı izin listesi (TA): yalnızca yönetici okur; boşsa sihirbaz uyarır
+  const domains = useSandboxDomains(canManage && (me.features?.browser ?? false))
   const { baslangic, sablon, adim } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   if (!canManage) return <EmptyState description={t("Asistanı kurum yöneticisi oluşturur.")} />
@@ -66,6 +69,8 @@ function NewAssistantPage() {
     <AssistantWizard
       guard={<GuardrailSummary canManage={canManage} />}
       codeExecAvailable={me.features?.code_exec ?? true}
+      browserAvailable={me.features?.browser ?? false}
+      browserNoDomains={domains.isSuccess && domains.data.length === 0}
       promptMax={tenant.data?.limits.assistant_prompt_max_chars}
       initialTemplate={sablon}
       onChangeStart={() => start({ baslangic: sablon ? "sablon" : undefined })}

@@ -178,5 +178,6 @@
   "Asistan hâlâ kullanılıyor. Görevlerini ve onu alt asistan olarak kullananları kaldır.": "The assistant is still in use. Remove its tasks and the assistants that use it as a sub-assistant.",
   "Asistanın süren işi var. Bitmesini bekle ya da koşuları iptal edip arşivle.": "The assistant has work in progress. Wait for it to finish or cancel the runs and archive.",
   "Bu asistan arşivde. Konuşmayı okuyabilirsin; yeni soru için asistan arşivden çıkarılmalı.": "This assistant is archived. You can read the conversation; it must be unarchived for new questions.",
-  "Kalıcı silme yalnızca arşivdeki asistanda. Önce arşivle.": "Permanent deletion only works on archived assistants. Archive it first."
+  "Kalıcı silme yalnızca arşivdeki asistanda. Önce arşivle.": "Permanent deletion only works on archived assistants. Archive it first.",
+  "Tarayıcı açılamadı. Kurumun izin verdiği alan adı yoksa Koruma › internet erişimi listesine ekle; varsa biraz bekleyip tekrar dene.": "The browser could not be opened. If your organization has no allowed domains, add one under Guardrails › internet access; otherwise wait a moment and try again."
 }
