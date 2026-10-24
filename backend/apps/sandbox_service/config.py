@@ -9,6 +9,7 @@ class SandboxSettings(CoreSettings):
     sandbox_image: str = "hisar-sandbox:2"
     sandboxd_image: str = "hisar-sandboxd:v1.0.6"
     sandbox_runtime_class: str | None = None   # gvisor (sunucu); boş = runc (yalnızca yerel geliştirme)
+    sandbox_browser_image: str | None = None   # tarayıcı (TA, ADR-078); boş = tarayıcılı oturum yok
     sandbox_warm_pool: int = 1                 # kurum başına hazır bekleyen sandbox
     sandbox_service_token: str | None = None
     # Platform tavanları: kiracı kısıtı (limits.toml) bunları aşamaz

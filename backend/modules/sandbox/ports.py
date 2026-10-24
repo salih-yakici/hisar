@@ -1,6 +1,7 @@
 """sandbox modülünün dış bağımlılıkları (ANAYASA §4)."""
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from datetime import timedelta
 from typing import Protocol
 from uuid import UUID
@@ -30,6 +31,13 @@ class SandboxObjects(Protocol):
     async def delete(self, keys: list[str]) -> None: ...
 
 
+class McpRelay(Protocol):
+    """Tarayıcılı oturumun MCP isteğini pod'a aktarır (TA): (durum, yanıt başlıkları, gövde akışı)."""
+
+    async def forward(self, method: str, url: str, headers: dict[str, str],
+                      body: bytes) -> tuple[int, dict[str, str], AsyncIterator[bytes]]: ...
+
+
 class SandboxCluster(Protocol):
     """Kubernetes'teki sandbox'lar (M1 adım 3): kurum alanının nesneleri ve agent-sandbox claim'leri. `namespace`
     kurumun alanıdır (`domain/k8s.namespace_of`); claim adı oturum kimliğidir."""
@@ -57,6 +65,10 @@ class SandboxCluster(Protocol):
     async def read(self, namespace: str, name: str, path: str) -> bytes | None: ...
 
     async def release(self, namespace: str, name: str) -> None: ...
+
+    async def pod_ip(self, namespace: str, name: str) -> str:
+        """Oturumun pod adresi (tarayıcılı oturumun MCP ucu, TA). Oturum yoksa `sandbox_session_not_found`."""
+        ...
 
     # --- kalıcı alan (M1 adım 5): agent-sandbox askıya alma / sürdürme (operatingMode) -----------------------
     async def state(self, namespace: str, name: str) -> tuple[str, dict[str, str]] | None:

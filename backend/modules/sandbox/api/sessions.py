@@ -2,13 +2,15 @@
 import base64
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from hisar_core.errors import AppError
-from modules.sandbox.api.deps import Sessions, get_sessions, require_service
+from modules.sandbox.api.deps import Sessions, get_relay, get_sessions, require_service
 from modules.sandbox.contract import DomainError, WorkspaceSpec, clean_domain
 from modules.sandbox.domain.spec import Limits
+from modules.sandbox.ports import McpRelay
 
 router = APIRouter(prefix="/v1", dependencies=[Depends(require_service)])
 
@@ -37,6 +39,8 @@ class OpenIn(BaseModel):
     domains: list[str] = Field(default_factory=list, max_length=200)
     # Konuşmanın kalıcı alanı (M1 adım 5); destekleyen yolda oturum o alanda açılır
     workspace: WorkspaceIn | None = None
+    # Tarayıcılı oturum (TA, ADR-078): ağlı olmalı (domains); MCP ucu /sessions/{id}/mcp
+    browser: bool = False
 
 
 class OpenOut(BaseModel):
@@ -44,6 +48,7 @@ class OpenOut(BaseModel):
     isolation: str             # gvisor | runc-dev
     network: bool = False      # oturum vekil üzerinden ağa çıkabiliyor mu
     persistent: bool = False   # çalışma alanı sandbox'ta kalıcı (agent-sandbox); değilse çağıran saklar
+    browser: bool = False      # tarayıcılı oturum: MCP ucu /v1/sessions/{id}/mcp
 
 
 class ExecIn(BaseModel):
@@ -94,9 +99,25 @@ async def open_session(body: OpenIn, svc: Sessions = Depends(get_sessions)):
     ws = body.workspace
     workspace = WorkspaceSpec(ws.id, ws.max_mb, ws.ttl_s, ws.max_count) if ws else None
     session = await svc.open(body.tenant_id, Limits(**body.limits.model_dump()), body.concurrency, domains,
-                             workspace)
+                             workspace, browser=body.browser)
     return OpenOut(id=session.id, isolation=_isolation(svc), network=session.network,
-                   persistent=session.persistent)
+                   persistent=session.persistent, browser=body.browser)
+
+
+MCP_BODY_MAX = 1_048_576       # tek MCP isteği (araç argümanı); sayfa içeriği yanıtta, sınırı istemcide
+
+
+@router.api_route("/sessions/{session_id}/mcp", methods=["GET", "POST", "DELETE"], include_in_schema=False)
+async def browser_mcp(session_id: str, tenant_id: UUID, request: Request, svc: Sessions = Depends(get_sessions),
+                      relay: McpRelay = Depends(get_relay)):
+    """Tarayıcılı oturumun MCP ucu (TA): istek kurumun alanındaki pod'a aktarılır (başka kurumun oturumu bulunmaz)."""
+    body = await request.body()
+    if len(body) > MCP_BODY_MAX:
+        raise AppError("validation_error", 413, "İstek çok büyük")
+    url = await svc.browser_url(tenant_id, session_id)
+    status, headers, stream = await relay.forward(request.method, url, {k.lower(): v for k, v in
+                                                                         request.headers.items()}, body)
+    return StreamingResponse(stream, status_code=status, headers=headers)
 
 
 @router.post("/sessions/{session_id}/exec", response_model=ExecOut)

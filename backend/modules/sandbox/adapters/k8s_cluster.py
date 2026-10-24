@@ -133,6 +133,13 @@ class K8sSandboxCluster:
                 return None
             raise AppError(*_UNAVAILABLE) from None
 
+    async def pod_ip(self, namespace: str, name: str) -> str:
+        handle = await self._handle(namespace, name)
+        ip = await handle.get_pod_ip()
+        if not ip:
+            raise AppError(*_UNAVAILABLE)
+        return ip
+
     async def release(self, namespace: str, name: str) -> None:
         await self._sdk.delete_sandbox(name, namespace)                    # SDK hata yutar ve loglar
 

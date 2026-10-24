@@ -1147,6 +1147,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `installation_exists` | 409 | Pazaryeri (MP): bu kısa adla kurulu bir ajan var |
 | `installation_limit_reached` | 429 | Pazaryeri (MP): kurumun kurulu ajan sınırı (`installations_per_tenant`) |
 | `sandbox_busy` | 429 | Eşzamanlı sandbox sınırı dolu |
+| `browser_unavailable` | 409 / 502 | Tarayıcı açılamadı: kurumun izin verdiği alan adı yok, tarayıcı kurulumda kapalı, kurumun sandbox sınırı tarayıcıya küçük (en az 500 mCPU, 768 MiB) ya da tarayıcıya ulaşılamadı (TA, ADR-078) |
 | `sandbox_domain_exists` | 409 | Alan adı izin listesinde zaten var |
 | `sandbox_domain_invalid` | 422 | Alan adı biçimi geçersiz (ADR-053) |
 | `sandbox_domain_limit_reached` | 409 | İzin listesi sınırı (`sandbox_domains_per_tenant`) |

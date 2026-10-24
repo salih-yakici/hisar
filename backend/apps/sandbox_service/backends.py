@@ -23,7 +23,8 @@ async def agent_sandbox(settings, caps: Limits) -> AsyncIterator[AgentSandboxSes
     async with k8s_client.ApiClient() as api:
         sandboxes = AsyncSandboxClient(SandboxdInClusterConnectionConfig(mode="in-cluster-pod-ip"), cleanup=False,
                                        api_client=api)
-        images = Images(settings.sandbox_image, settings.sandboxd_image, settings.sandbox_runtime_class or None)
+        images = Images(settings.sandbox_image, settings.sandboxd_image, settings.sandbox_runtime_class or None,
+                        browser=settings.sandbox_browser_image or None)
         # Ağ çıkışı (ADR-053, M1 adım 4): kümedeki vekil; ikisi de tanımlı değilse oturum ağsız
         egress = Egress(settings.sandbox_egress_addr, settings.sandbox_egress_secret) \
             if settings.sandbox_egress_addr and settings.sandbox_egress_secret else None

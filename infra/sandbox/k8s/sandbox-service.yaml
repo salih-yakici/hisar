@@ -25,6 +25,7 @@ spec:
           env:
             - {name: SANDBOX_IMAGE, value: "hisar-sandbox:2"}
             - {name: SANDBOXD_IMAGE, value: "hisar-sandboxd:v1.0.6"}
+            - {name: SANDBOX_BROWSER_IMAGE, value: "hisar-sandbox-browser:1"}   # tarayıcılı oturum (TA, ADR-078)
             # .env'den (make sandbox-cluster-service): yerelde boş = runc; sunucuda gvisor (make check-env zorunlu tutar)
             - {name: SANDBOX_RUNTIME_CLASS, valueFrom: {configMapKeyRef: {name: sandbox-service, key: runtime_class}}}
             - {name: METRICS_PORT, value: "9464"}

@@ -3,6 +3,7 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import FastAPI
 
 from apps.sandbox_service.backends import agent_sandbox
@@ -10,6 +11,7 @@ from apps.sandbox_service.config import get_sandbox_settings
 from hisar_core import errors, metrics
 from hisar_core.config import docs_urls
 from hisar_core.log import configure_logging
+from modules.sandbox.adapters.mcp_relay import HttpMcpRelay
 from modules.sandbox.api import health, sessions
 from modules.sandbox.domain.spec import Limits
 
@@ -26,12 +28,16 @@ def create_app() -> FastAPI:
         caps = Limits(settings.max_cpu_millis, settings.max_memory_mb, settings.max_pids, settings.max_disk_mb,
                       settings.max_exec_timeout_s, settings.max_session_ttl_s)
         app.state.service_token = settings.sandbox_service_token
-        async with agent_sandbox(settings, caps) as svc:
+        # Tarayıcı MCP geçidi (TA): bağlantı kısa, okuma tarayıcı işleminin süresi kadar (gezinme 30 sn + pay)
+        async with agent_sandbox(settings, caps) as svc, httpx.AsyncClient(
+                timeout=httpx.Timeout(120, connect=5)) as relay_client:
             app.state.sessions = svc
+            app.state.relay = HttpMcpRelay(relay_client)
             if svc.runtime == "runc":
                 log.warning("sandbox.weak_isolation")      # yalnızca yerel geliştirme (ADR-042)
             await svc.probe()                             # küme erişilemiyorsa servis başlamaz
-            log.info("sandbox.ready", extra={"runtime": svc.runtime, "egress": svc.egress_available})
+            log.info("sandbox.ready", extra={"runtime": svc.runtime, "egress": svc.egress_available,
+                                             "browser": svc.browser_available})
             with metrics.serve(settings.metrics_port):
                 yield
 

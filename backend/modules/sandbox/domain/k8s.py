@@ -23,6 +23,9 @@ EGRESS_POD = {"app": "sandbox-egress"}
 EGRESS_PORT = 3128
 WORKLOAD_PRIORITY = "hisar-sandbox-workload"                # infra/sandbox/k8s/hisar-base.yaml
 SANDBOXD_PORTS = (8080, 9090)                                # REST (dosya) + gRPC (komut)
+BROWSER_PORT = 8931                                          # tarayıcılı pod: Playwright MCP (TA, ADR-078)
+BROWSER_SANDBOXD = (200, 128)                                # tarayıcılı pod'da sandboxd'nin payı (mCPU, MiB)
+BROWSER_MIN = (500, 768)                                     # tarayıcılı oturumun en az CPU / belleği (Chromium)
 BIN = "/hisar-bin"
 _SECURE = {"allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True, "capabilities": {"drop": ["ALL"]}}
 _UID = int(USER.split(":")[0])
@@ -33,6 +36,7 @@ class Images:
     sandbox: str
     sandboxd: str
     runtime_class: str | None = None          # gvisor (sunucu); None = runc (yalnızca yerel geliştirme)
+    browser: str | None = None                # Playwright MCP imajı (TA); None = tarayıcılı şablon kurulmaz
     pull_policy: str = "Never"                # imajlar kümenin containerd'sine yüklenir (make sandbox-cluster-images)
 
 
@@ -47,14 +51,17 @@ def namespace(tenant_id: str) -> dict:
                          "labels": {TENANT_LABEL: tenant_id, "pod-security.kubernetes.io/enforce": "restricted"}}}
 
 
-def template_name(limits: Limits, images: Images, network: bool = False, workspace_mb: int | None = None) -> str:
+def template_name(limits: Limits, images: Images, network: bool = False, workspace_mb: int | None = None,
+                  browser: bool = False) -> str:
     """Sınırlar ve imajlar değişince yeni şablon (ve havuz): eski havuzdaki hazır sandbox'lar yeni sınırla açılmaz.
     Ağlı (`-net`): çıkışı yalnızca vekile, belirteç claim'in ortamında (M1 adım 4, K5). Kalıcı alanlı (`-ws`):
-    /workspace konuşmanın kalıcı diski (M1 adım 5)."""
-    key = json.dumps([limits.cpu_millis, limits.memory_mb, limits.disk_mb, images.sandbox, images.sandboxd,
-                      images.runtime_class, workspace_mb])
+    /workspace konuşmanın kalıcı diski (M1 adım 5). Tarayıcılı (`-br`, her zaman ağlı): sandboxd'nin yanında Playwright
+    MCP (TA)."""
+    parts = [limits.cpu_millis, limits.memory_mb, limits.disk_mb, images.sandbox, images.sandboxd,
+             images.runtime_class, workspace_mb] + ([images.browser] if browser else [])
+    key = json.dumps(parts)
     return ("py-" + hashlib.sha256(key.encode()).hexdigest()[:10] + ("-net" if network else "")
-            + ("-ws" if workspace_mb else ""))
+            + ("-ws" if workspace_mb else "") + ("-br" if browser else ""))
 
 
 def quota(tenant_id: str, limits: Limits, concurrency: int, pool: int, workspaces: int = 0) -> dict:
@@ -69,7 +76,13 @@ def quota(tenant_id: str, limits: Limits, concurrency: int, pool: int, workspace
 
 
 def template(tenant_id: str, limits: Limits, images: Images, network: bool = False,
-             workspace_mb: int | None = None) -> dict:
+             workspace_mb: int | None = None, browser: bool = False) -> dict:
+    """`browser`: ağlı şablonun tarayıcılı eşi (TA) — sandboxd'nin payı küçük, kalan CPU ve bellek tarayıcı
+    konteynerinin; ağ politikası tarayıcı portunu da yalnızca sandbox-service'e açar."""
+    if browser and not (network and images.browser):
+        raise ValueError("tarayıcılı şablon ağlı olmalı ve tarayıcı imajı tanımlı olmalı")
+    if browser and not browser_fits(limits):
+        raise ValueError("tarayıcı için sandbox sınırı küçük")
     workspace = max(1, limits.disk_mb - min(64, limits.disk_mb // 4))       # spec.py ile aynı bölüşüm
     tmp = max(1, limits.disk_mb - workspace)
     pod: dict = {
@@ -96,6 +109,8 @@ def template(tenant_id: str, limits: Limits, images: Images, network: bool = Fal
         "volumes": [{"name": "tmp", "emptyDir": {"medium": "Memory", "sizeLimit": f"{tmp}Mi"}},
                     {"name": "bin", "emptyDir": {"sizeLimit": "64Mi"}}],
     }
+    if browser:
+        _add_browser(pod, limits, images)
     if not workspace_mb:                     # kalıcı alanlıda /workspace, şablonun disk talebinden (aşağıda)
         pod["volumes"].insert(0, {"name": "workspace",
                                   "emptyDir": {"medium": "Memory", "sizeLimit": f"{workspace}Mi"}})
@@ -109,7 +124,8 @@ def template(tenant_id: str, limits: Limits, images: Images, network: bool = Fal
         "networkPolicy": {
             "ingress": [{"from": [{"namespaceSelector": {"matchLabels": SERVICE_ROLE},
                                    "podSelector": {"matchLabels": SERVICE_POD}}],
-                         "ports": [{"port": p, "protocol": "TCP"} for p in SANDBOXD_PORTS]}],
+                         "ports": [{"port": p, "protocol": "TCP"}
+                                   for p in (*SANDBOXD_PORTS, *((BROWSER_PORT,) if browser else ()))]}],
             "egress": egress},
         "podTemplate": {"spec": pod}}
     if network:
@@ -121,9 +137,31 @@ def template(tenant_id: str, limits: Limits, images: Images, network: bool = Fal
                                          "spec": {"accessModes": ["ReadWriteOnce"],
                                                   "resources": {"requests": {"storage": f"{workspace_mb}Mi"}}}}]
     return {"apiVersion": EXT, "kind": "SandboxTemplate",
-            "metadata": {"name": template_name(limits, images, network, workspace_mb),
+            "metadata": {"name": template_name(limits, images, network, workspace_mb, browser),
                          "namespace": namespace_of(tenant_id)},
             "spec": spec}
+
+
+def browser_fits(limits: Limits) -> bool:
+    return limits.cpu_millis >= BROWSER_MIN[0] and limits.memory_mb >= BROWSER_MIN[1]
+
+
+def _add_browser(pod: dict, limits: Limits, images: Images) -> None:
+    """Playwright MCP konteyneri: aynı güvenlik bağlamı (kök değil, salt okunur kök, yetkisiz); yazılabilir yalnızca
+    kendi /tmp'si ve /dev/shm (Chromium), ikisi de bellekte ve konteynerin bellek sınırına sayılır."""
+    cpu_box, mem_box = BROWSER_SANDBOXD
+    pod["containers"][-1]["resources"]["limits"] = {"cpu": f"{cpu_box}m", "memory": f"{mem_box}Mi"}
+    memory = limits.memory_mb - mem_box               # pod toplamı kurumun sandbox sınırı (kota pod başına sayar)
+    # İlk konteyner: claim'in ortamı (vekil belirteci) konteyner adı verilmeden ilk konteynere yazılır (agent-sandbox)
+    pod["containers"].insert(0, {
+        "name": "browser", "image": images.browser, "imagePullPolicy": images.pull_policy,
+        "env": [{"name": "HOME", "value": "/tmp"}], "securityContext": _SECURE,
+        "ports": [{"containerPort": BROWSER_PORT, "protocol": "TCP"}],
+        "resources": {"limits": {"cpu": f"{limits.cpu_millis - cpu_box}m", "memory": f"{memory}Mi"},
+                      "requests": {"cpu": "100m", "memory": "256Mi"}},
+        "volumeMounts": [{"name": "browser-tmp", "mountPath": "/tmp"}, {"name": "shm", "mountPath": "/dev/shm"}]})
+    pod["volumes"] += [{"name": "browser-tmp", "emptyDir": {"medium": "Memory", "sizeLimit": f"{memory // 4}Mi"}},
+                       {"name": "shm", "emptyDir": {"medium": "Memory", "sizeLimit": "256Mi"}}]
 
 
 def variants(network_enabled: bool, workspace_mb: int | None) -> list[tuple[bool, int | None]]:
@@ -133,9 +171,9 @@ def variants(network_enabled: bool, workspace_mb: int | None) -> list[tuple[bool
 
 
 def warm_pool(tenant_id: str, limits: Limits, images: Images, replicas: int, network: bool = False,
-              workspace_mb: int | None = None) -> dict:
+              workspace_mb: int | None = None, browser: bool = False) -> dict:
     """Yalnızca ağsız geçici şablonun havuzu dolu; ağlı (claim ortamı, K5) ve kalıcı alanlı (konuşmaya bağlı) boş."""
-    name = template_name(limits, images, network, workspace_mb)
+    name = template_name(limits, images, network, workspace_mb, browser)
     return {"apiVersion": EXT, "kind": "SandboxWarmPool",
             "metadata": {"name": name, "namespace": namespace_of(tenant_id)},
             "spec": {"replicas": replicas, "sandboxTemplateRef": {"name": name}}}

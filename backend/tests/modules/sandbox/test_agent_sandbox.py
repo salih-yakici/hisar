@@ -325,3 +325,67 @@ async def test_adapter_suspend_and_resume_patch_the_sandbox_and_renew_the_claim(
     assert bodies[0][0] == "sandboxclaims"
     env = bodies[1][1]["spec"]["podTemplate"]["spec"]["containers"][0]["env"]
     assert bodies[1][1]["spec"]["operatingMode"] == "Running" and env == [{"name": "HTTPS_PROXY", "value": "yeni"}]
+
+
+BIG = Limits(1000, 1024, 64, 64, 8, 300)
+BROWSER_IMAGES = k8s.Images("hisar-sandbox:2", "hisar-sandboxd:v1.0.6", browser="hisar-sandbox-browser:1")
+
+
+def test_browser_template_adds_isolated_playwright_container_within_the_tenant_limit():
+    """TA: sandboxd'nin yanında tarayıcı; aynı güvenlik bağlamı, pod toplamı kurumun sınırı, port yalnızca
+    sandbox-service'e, çıkış yalnızca vekile; ağsız ya da küçük sınırla kurulmaz."""
+    t = k8s.template(T, BIG, BROWSER_IMAGES, network=True, browser=True)
+    browser, box = t["spec"]["podTemplate"]["spec"]["containers"]          # vekil ortamı ilk konteynere
+    assert browser["image"] == "hisar-sandbox-browser:1" and browser["securityContext"] == box["securityContext"]
+    assert browser["securityContext"]["readOnlyRootFilesystem"] and browser["securityContext"]["capabilities"] == {
+        "drop": ["ALL"]}
+    mem = int(box["resources"]["limits"]["memory"][:-2]) + int(browser["resources"]["limits"]["memory"][:-2])
+    cpu = int(box["resources"]["limits"]["cpu"][:-1]) + int(browser["resources"]["limits"]["cpu"][:-1])
+    assert (mem, cpu) == (BIG.memory_mb, BIG.cpu_millis)
+    (ingress,) = t["spec"]["networkPolicy"]["ingress"]
+    assert {"port": k8s.BROWSER_PORT, "protocol": "TCP"} in ingress["ports"]
+    assert ingress["from"][0]["podSelector"]["matchLabels"] == k8s.SERVICE_POD
+    (egress,) = t["spec"]["networkPolicy"]["egress"]
+    assert egress["ports"] == [{"port": k8s.EGRESS_PORT, "protocol": "TCP"}]
+    assert t["metadata"]["name"].endswith("-net-br") and "automountServiceAccountToken" in t["spec"]["podTemplate"][
+        "spec"]
+    with pytest.raises(ValueError):
+        k8s.template(T, BIG, BROWSER_IMAGES, network=False, browser=True)
+    with pytest.raises(ValueError):
+        k8s.template(T, LIM, BROWSER_IMAGES, network=True, browser=True)          # 256 MiB: Chromium sığmaz
+
+
+async def test_browser_session_needs_allowlist_proxy_and_image():
+    from modules.sandbox.services.agent_sessions import Egress
+    tenant = uuid.UUID(T)
+    cluster = Cluster()
+    svc = AgentSandboxSessions(cluster, BROWSER_IMAGES, CAPS, 100, 1000, egress=Egress("10.43.200.53:3128", "s" * 40))
+    opened = await svc.open(tenant, BIG, 2, ["form.firma.com.tr"], browser=True)
+    assert opened.network and cluster.claims[opened.id][1] == k8s.template_name(BIG, BROWSER_IMAGES, True,
+                                                                                  browser=True)
+    assert cluster.env["HTTPS_PROXY"].startswith("http://hisar:")
+    assert cluster.ensured[0][1].count("SandboxTemplate") == 3                  # ağsız, ağlı, tarayıcılı
+    for domains, images, egress in ((None, BROWSER_IMAGES, True), (["a.com"], IMAGES, True),
+                                    (["a.com"], BROWSER_IMAGES, False)):
+        other = AgentSandboxSessions(Cluster(), images, CAPS, 100, 1000,
+                                     egress=Egress("10.43.200.53:3128", "s" * 40) if egress else None)
+        with pytest.raises(AppError) as exc:
+            await other.open(tenant, BIG, 2, domains, browser=True)
+        assert exc.value.code == "browser_unavailable"
+    with pytest.raises(AppError):
+        await svc.open(tenant, LIM, 2, ["a.com"], browser=True)               # sınır küçük
+
+
+async def test_browser_url_resolves_the_tenants_pod_only():
+    from modules.sandbox.services.agent_sessions import Egress
+    cluster = Cluster()
+
+    async def pod_ip(namespace, name):
+        cluster._check(namespace, name)
+        return "10.42.0.7"
+    cluster.pod_ip = pod_ip
+    svc = AgentSandboxSessions(cluster, BROWSER_IMAGES, CAPS, 100, 1000, egress=Egress("10.43.200.53:3128", "s" * 40))
+    opened = await svc.open(uuid.UUID(T), BIG, 2, ["a.com"], browser=True)
+    assert await svc.browser_url(uuid.UUID(T), opened.id) == "http://10.42.0.7:8931/mcp"
+    with pytest.raises(AppError):
+        await svc.browser_url(uuid.uuid4(), opened.id)                          # başka kurum: bulunmaz
