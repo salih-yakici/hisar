@@ -152,14 +152,14 @@ def notifier():
 @pytest.fixture
 def market():
     """MP adım 3: bellek içi katalog deposu + kısıtlar (pazaryeri kurumda açık); servis gerçek."""
-    from tests.marketplace.test_catalog import Limits, Store
+    from tests.modules.marketplace.test_catalog import Limits, Store
     return Store([]), Limits()
 
 
 @pytest.fixture
 def marketplace(market):
     from modules.marketplace.services.catalog import MarketplaceService
-    from tests.marketplace.test_catalog import Contexts
+    from tests.modules.marketplace.test_catalog import Contexts
     return MarketplaceService(*market, Contexts())
 
 

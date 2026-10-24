@@ -9,8 +9,8 @@ from apps.agent_service.dependencies import get_run_service
 from hisar_core.errors import AppError
 from modules.harness.domain.chat import Completion
 from modules.harness.services.run_service import RunService
+from tests.modules.harness.test_runs import BOX, Files, Limits, Store
 
-from ..unit.test_runs import BOX, Files, Limits, Store
 from .test_chat_api import ACME, FakeLiteLLM, _app
 
 AUTH = {"Authorization": "Bearer sk-acme"}

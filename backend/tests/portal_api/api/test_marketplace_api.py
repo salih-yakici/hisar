@@ -2,7 +2,7 @@
 yanıtta mühürlü içerik yok (yalnızca kart, şema, kurumun değerleri); hata kodları."""
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
-from tests.marketplace.test_catalog import Store, _row
+from tests.modules.marketplace.test_catalog import Store, _row
 
 from ..fakes import claims
 from .conftest import CSRF, sign_in

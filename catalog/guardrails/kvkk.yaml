@@ -3,7 +3,7 @@
 # Desenler LiteLLM içerik filtresinde Python `re` ile, büyük/küçük harf duyarsız derlenir; maskeleme
 # etiketi `[{label}_REDACTED]` (LiteLLM varsayılanı). `checksum` alanı olan desen içerik filtresinde değil, sağlama
 # yapan ayrı bir `custom_code` koruyucusunda çalışır (ADR-025 › 1): sağlaması tutmayan sayı maskelenmez. Her desenin `examples.match` ve `examples.no_match` örnekleri testte koşar
-# (tests/portal_api/unit/test_guardrails_domain.py) — örnekler gerçek kişiye ait değildir.
+# (tests/modules/platform/test_guardrails_domain.py) — örnekler gerçek kişiye ait değildir.
 version: 1
 name: KVKK kişisel veri paketi
 description: >-

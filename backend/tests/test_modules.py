@@ -50,6 +50,12 @@ CORE_INFRA = {"__init__.py", "archive.py", "body_limit.py", "config.py", "db.py"
               "sealedbox.py",                                     # MP MK2: secretbox'ın asimetrik eşi (altyapı)
               "__pycache__"}
 MAX_LINES = 400
+# Test düzeni (§9, §15.20): modül testleri tests/modules/<modül>/, sözleşme testleri tests/contracts/<modül>/; süreç
+# dizinleri (portal_api, agent_service) süreci sınar (api/ HTTP, unit/ apps.*); core hisar_core'u; db, live, conformance
+# katman testleri
+TESTS_DIR = BACKEND / "tests"
+TEST_DIRS = {"modules", "contracts", "portal_api", "agent_service", "core", "db", "live", "conformance", "fixtures"}
+PROCESS_TEST_DIRS = {"portal_api", "agent_service", "core"}
 
 SQL = re.compile(r"\b(?:FROM|JOIN|INTO|UPDATE)\s+([a-z_]+)")
 DYNAMIC = re.compile(r"\b(?:FROM|JOIN|INTO|UPDATE)\s+\{")
@@ -174,6 +180,18 @@ def test_files_stay_under_size_limit():
     new, shrunk = large - BASELINE_LARGE_FILES, BASELINE_LARGE_FILES - large
     assert not new, f"{MAX_LINES} satırı aşan yeni dosya (§4): {sorted(new)}"
     assert not shrunk, f"Küçülen dosya taban listesinden silinmeli: {sorted(shrunk)}"
+
+
+def test_tests_are_laid_out_per_module():
+    """§15.20: her modülün tests/modules/<modül>/ dizini var; süreç dizininde modül içini doğrudan sınayan test yok."""
+    modules = {p.name for p in MODULES_DIR.iterdir() if p.is_dir() and not p.name.startswith("_")}
+    assert {p.name for p in (TESTS_DIR / "modules").iterdir() if p.is_dir() and p.name != "__pycache__"} == modules
+    tops = {p.name for p in TESTS_DIR.iterdir() if p.is_dir() and p.name != "__pycache__"}
+    assert tops <= TEST_DIRS, f"Tanımsız test dizini (tests/modules/<modül>/ ya da katman): {sorted(tops - TEST_DIRS)}"
+    stray = [_rel(f) for d in PROCESS_TEST_DIRS for f in (TESTS_DIR / d).rglob("test_*.py")
+             if "api" not in f.relative_to(TESTS_DIR).parts       # api/: HTTP testleri, süreç conftest'in istemcisiyle
+             and IMPORT_MODULE.search(text := f.read_text(encoding="utf-8")) and not re.search(r"^from apps\.", text, re.M)]
+    assert not stray, f"Modül testi süreç dizininde; tests/modules/<modül>/'e taşı: {stray}"
 
 
 def test_shared_core_has_no_new_business_concepts():

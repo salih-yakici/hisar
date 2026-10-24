@@ -508,7 +508,8 @@ paketi (§7.14); Celery; RabbitMQ (§16 tetikleyicisi oluşana kadar); mikroserv
 Sahteler port'u uygular; iç fonksiyonlar mock'lanmaz. Yeni modül sözleşmesi, sözleşme testiyle gelir.
 
 **Test kapsamı: değişen kısım test edilir** (§1 hedef 5). Testler modül başına düzenlenir (`tests/modules/<modül>/`,
-sözleşme testleri `tests/contracts/<modül>/`) ve ayrı ayrı çalıştırılabilir.
+sözleşme testleri `tests/contracts/<modül>/`) ve ayrı ayrı çalıştırılabilir; süreç testleri `tests/<süreç>/`,
+katman testleri `tests/db`, `tests/live`, `tests/conformance`. Düzeni mimari test denetler.
 
 | Değişen | Koşan testler |
 |---|---|
@@ -784,9 +785,9 @@ yine kırılır.
     import edilerek denetlenir (`tests/test_evals_import.py`).
 19. **Kapandı (M1 adım 3):** sandbox çıkış vekilinin girişi `apps/sandbox_egress/main.py`, vekil
     `modules/sandbox/adapters/egress_proxy.py`; M1 adım 4'te kümeye taşındı (K2: kendi vekilimiz, ADR-065).
-20. **Testler modül başına düzenli değil** (§9 test kapsamı) → HS'de sözleşme testleriyle başlar (`tests/contracts/`),
-    modüller taşındıkça (M1–M6) `tests/modules/<modül>/` tamamlanır. O zamana kadar değişiklik doğrulamasında tam
-    takım koşar.
+20. **Kapandı (TB5.2):** testler modül başına — `tests/modules/<modül>/` (on modülün hepsi), sözleşme testleri
+    `tests/contracts/<modül>/`; süreç dizinlerinde (`tests/portal_api`, `tests/agent_service`) yalnızca süreç testleri
+    (HTTP `api/`, `apps.*` birimleri). Mimari test düzeni zorunlu kılar (`test_tests_are_laid_out_per_module`).
 21. **Kapandı (M6):** onay sözleşmesinin kalıntıları — `four_eyes_*` sütunları (AP, göç 0049) ve onay iş akışı servisi
     (`modules/platform/services/change_requests.py`); router'ı bileşimde (`apps/portal_api/api/platform/`).
 22. **Kapandı (H19, göç 0054):** eski checkpoint tabloları (`agent_checkpoints`, `agent_checkpoint_writes`,

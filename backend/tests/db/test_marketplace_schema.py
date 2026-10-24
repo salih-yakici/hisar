@@ -88,7 +88,7 @@ async def test_catalog_writer_publishes_versions_and_audience(ops_engine, app_en
     from hisar_core.sealedbox import SealedBox, SealedBoxOpener, public_key_of
     from modules.marketplace.adapters.pg_catalog_writer import PgCatalogWriter
     from modules.marketplace.services.publishing import PackagePublisher
-    from tests.marketplace.test_packages import META, _build
+    from tests.modules.marketplace.test_packages import META, _build
     acme, globex = tenants["acme"], tenants["globex"]
     slug = f"deneme-{uuid.uuid4().hex[:8]}"
     async with ops_engine.connect() as conn:

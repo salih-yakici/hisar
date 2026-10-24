@@ -16,9 +16,9 @@ from hisar_core.limits import Limit
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.run import key_ref
 from tests.agent_service.fakes import FakeTenantLimits
-from tests.agent_service.unit.test_agent_runner import ScriptedModel, answer, tool_call
-from tests.agent_service.unit.test_mcp_write import ARGS
-from tests.agent_service.unit.test_thread_runs import APPROVE_DEF, World
+from tests.modules.harness.test_agent_runner import ScriptedModel, answer, tool_call
+from tests.modules.harness.test_mcp_write import ARGS
+from tests.modules.harness.test_thread_runs import APPROVE_DEF, World
 
 T = uuid.uuid4()
 CALLERS = {
