@@ -3218,3 +3218,24 @@ ayarı"). "Varsayılana dön" yalnızca kurumun koyduğu değerde; operatörün 
 koşularında kalır, günlük bütçe yok (K3); `TaskFullAutonomyEnabled` `warning` (K4). Ürün kararı
 `harness/domain/task_limits.py`'de, servis `TaskLimitsService`; uçlar `GET /tasks/limits`, `PUT /tasks/limits/{key}`,
 `POST /tasks/limits/{key}/reset`; portal Görevler › Görev ayarları; e2e `tasks-limits.spec.ts` iki boyutta.
+
+
+## ADR-077 — Süreç boşlukları: otomatik kapı denetimi, acil durum, anayasa değişikliğinin yürürlüğü (TB5.5, 2026-10-24)
+
+**Bağlam.** ANAYASA §17'de üç süreç boşluğu açıktı: kapı kaydının CI'da denetimi (6), üretim kesintisinde sıra (7),
+anayasa / rol dosyası değişikliğinin yürürlük anı (11). Dönüşüm döneminde (§10 notu) denetmen pasif, tek onaycı TL.
+
+**Karar (TL, K-S, 2026-10-24: "önerilenler").**
+- **6:** CI'da `Kapı kaydı` işi itilen her commit'in (birleştirmeler hariç) iletisinde `TL onayı: <tarih> — "<söz>"`
+  satırını arar; yoksa kırılır. Yalnızca standart kütüphaneli betik (`.github/scripts/tl_onayi.py`), yeni bağımlılık
+  yok. Yazım muafiyeti `Kapı muafı: yazım` satırıyla, yalnızca `docs/` Markdown'ında (anayasa ve planlar hariç).
+- **7:** acil = üretim kesintisi; TL'nin yazılı onayıyla önce en küçük düzeltme (`Acil: <neden>` satırı), plan ve
+  kapılar 24 saat içinde.
+- **11:** anayasa ve rol dosyası değişikliği TL onaylı commit'le yürürlüğe girer; denetmen sonradan UYGUN DEĞİL derse
+  TL karar verir, gerekirse TL onaylı geri alma commit'i.
+
+**Reddedilenler.** Denetmen kaydı ve plan SHA'sı denetimi şimdi: denetmen pasifken kayıt üretilmiyor, iş hep kırılırdı
+(denetmen kapısı açılınca eklenir). Git kancası (yerelde atlanabilir; CI bağlayıcı). Acilde kapısız kalıcı değişiklik.
+
+**Geri dönüş koşulu.** Onay satırı denetimi gerçek işi engelliyorsa (ör. üçüncü taraf otomatik commit'leri) muaf
+yazar listesi TL onayıyla eklenir; denetim kaldırılmaz.

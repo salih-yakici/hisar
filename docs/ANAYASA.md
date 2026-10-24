@@ -565,8 +565,19 @@ Sıra değişmez:
 - **Uygulamada plan dışına çıkmak gerekirse durulur** (yeni bulgu, yeni bağımlılık, plana sığmayan değişiklik) ve 2.
   adıma dönülür. "Küçük olduğu için" kapı atlanmaz.
 - **"Başla", "devam et", "düzelt" gibi talimatlar kapıları atlatmaz;** uygulayan ajan bunları "kapılardan geçirerek
-  başla" diye okur. Kapı atlatma yetkisi kimsede yoktur. Acil durum için kısa yol henüz
-  tanımlı değildir (§17); tanımlanana kadar acil durumda da tam sıra geçerlidir.
+  başla" diye okur. Kapı atlatma yetkisi kimsede yoktur; tek kısa yol aşağıdaki acil
+  durumdur.
+- **Acil durum = üretim kesintisi** (müşteri hizmeti çalışmıyor ya da veri riski var). TL'nin yazılı onayıyla önce en
+  küçük düzeltme yapılır; commit iletisinde TL onay satırı ve `Acil: <neden>` satırı bulunur. Plan ve kapılar 24
+  saat içinde sonradan tamamlanır; düzeltme o planın kapsamına girer, plan başka çözüm seçerse düzeltme geri alınır.
+  Kesinti dışındaki "acele" işler acil değildir, tam sıra geçerlidir (ADR-077).
+- **Otomatik denetim (CI › Kapı kaydı):** itilen her commit'in iletisinde `TL onayı:` satırı aranır
+  (`.github/scripts/tl_onayi.py`); yoksa CI kırılır. Yazım muafiyeti `Kapı muafı: yazım` satırıyla ve yalnızca
+  `docs/` altındaki Markdown düzeltmesinde geçer (anayasa ve planlar hariç). Denetmen kaydına atıf ve plan SHA'sı
+  denetimi, denetmen kapısı yeniden açıldığında (dönüşüm sonrası) bu işe eklenir.
+- **Anayasa ve rol dosyası değişikliğinin yürürlüğü:** TL onaylı commit'le yürürlüğe girer. Denetmen sonradan UYGUN
+  DEĞİL derse TL karar verir; değişiklik kalkacaksa TL onaylı geri alma commit'i yapılır ve karar `docs/denetim/`'e
+  yazılır. Aradaki sürede yazılan kod, geri alınan kurala göre yeniden denetlenir.
 - **Kayıt:** her denetmen kararı `docs/denetim/` altına bir dosya olarak yazılır (adlandırma `docs/denetim/README.md`): plan sürümü (commit SHA'sı),
   karar, bulgular, şartların durumu. Denetmen dosya yazmadığı için kaydı uygulayan ajan, denetmen çıktısını
   **değiştirmeden** yazar. Uygulama commit'i bu kayda atıf verir. Teslim kapısı kaydın varlığını ve
@@ -858,10 +869,10 @@ sorar. Karar verilen madde ilgili bölüme taşınır ve buradan silinir.
 | 3 | Kapandı (P0): §7.6, §15.16 | — |
 | 4 | Kapandı (P0): §4.1 madde 8 | — |
 | 5 | Kapandı (P0): §7.10 | — |
-| 6 | §10 kapı kaydının otomatik denetimi: commit'in `docs/denetim/` kaydına ve TL onay satırına atfı, plan SHA'sının değişmediği CI'da | süreç |
-| 7 | Acil durum (üretim kesintisi): TL onaylı plan da gerekir mi; acilden sonra tam kapı ne zaman | süreç |
+| 6 | Kapandı (TB5.5): §10 › otomatik kapı denetimi (ADR-077) | — |
+| 7 | Kapandı (TB5.5): §10 › acil durum (ADR-077) | — |
 | 8 | Kapandı (P0): §10 | — |
 | 9 | Kapandı (H17): uygulama sürücüsü psycopg 3 | — |
 | 10 | DBOS çoklu işçide kurtarma (Conductor yok). Kapandı (H17): executor kimliği kopya başına `DBOS__VMID`; sürüm politikası (sabit ad + patching); §5 kira yalnızca canlı sohbet kapısında. Açık: geri gelmeyen işçinin işlerinin devri (DBOS 3.2'de yönetim sunucusu yok) | çoklu kopya |
-| 11 | Anayasa ve rol dosyası değişikliğinin yürürlük anı: TL onaylı commit mi, denetmen UYGUN mu; sonradan UYGUN DEĞİL çıkarsa geri alma | süreç |
+| 11 | Kapandı (TB5.5): §10 › anayasa değişikliğinin yürürlüğü (ADR-077) | — |
 
