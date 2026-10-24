@@ -4,7 +4,7 @@
   python3 env_secrets.py init    # .env yoksa .env.example'dan kurar, her yer tutucuya rastgele değer
   python3 env_secrets.py sync    # var olan .env'e örnekte olup .env'de olmayan sırları rastgele değerle ekler
                                  # (yeni servis sırrı; var olan değerlere dokunmaz, değer yazılmaz)
-  python3 env_secrets.py check   # .env'de yer tutucu kaldıysa ya da örnekteki bir sır eksikse ANAHTAR ADLARINI yazar,
+X
                                  # çıkış 1 (değer yazılmaz);
                                  # HISAR_ENV staging/prod ise üretim ayarlarını da zorlar (ADR-035);
                                  # local ve test (VLAN'da TLS'siz deneme) serbest
@@ -126,6 +126,14 @@ def compose_required(compose: str) -> set[str]:
     return set(re.findall(r"\$\{([A-Z][A-Z0-9_]*)(?:\}|:\?)", compose))
 
 
+def missing_names(example: str, current: str, compose: str) -> list[str]:
+    """`check`: eksik sırlar ve compose'un varsayılansız kullandığı, örnekte tanımlı ama .env'de olmayan ayarlar —
+    ikisini de `sync` ekler (docs/18 › Bilinen eksikler 2)."""
+    have = {m.group(1) for line in current.splitlines() if (m := _LINE.match(line))}
+    defined = {m.group(1) for line in example.splitlines() if (m := _LINE.match(line))}
+    return missing_secrets(example, current) + sorted((compose_required(compose) & defined) - have)
+
+
 def sync(example: str, current: str, compose: str = "") -> tuple[str, list[str]]:
     """Eksik sırlar .env'in sonuna rastgele değerle (bağlantı dizesi değil — onların kaynağı zaten .env'de); compose'un
     varsayılansız kullandığı eksik ayarlar örnekteki değerle (DP: yeni kod eski .env ile yedek alırken düşmesin)."""
@@ -203,9 +211,11 @@ def main(argv: list[str]) -> int:
         if not env.exists():
             print("HATA: .env yok (make init)", file=sys.stderr)
             return 1
-        absent = missing_secrets(example.read_text(encoding="utf-8"), env.read_text(encoding="utf-8"))
+        compose = HERE / "compose.yml"
+        absent = missing_names(example.read_text(encoding="utf-8"), env.read_text(encoding="utf-8"),
+                               compose.read_text(encoding="utf-8") if compose.exists() else "")
         if absent:
-            print(f"HATA: .env'de yeni sır eksik: {', '.join(absent)} — 'make env-sync' ekler", file=sys.stderr)
+            print(f"HATA: .env'de yeni anahtar eksik: {', '.join(absent)} — 'make env-sync' ekler", file=sys.stderr)
             return 1
         left = placeholders(env.read_text(encoding="utf-8"))
         if left:

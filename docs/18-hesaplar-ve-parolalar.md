@@ -252,14 +252,20 @@ Bu doküman yazılırken bulunanlar; ayrı işlerle kapatılacak.
 
 1. ~~`make seed` çalışmıyor~~ **Kapandı (TB, 2026-10-24):** hedef kaldırıldı; yerel demo kurumu docs/04'teki
    akışla (kayıt → `make tenant-approve` → `make eval-setup`).
-2. **Yerel `.env` eskimiş olabilir:** `make init` var olan `.env`'e yeni değişken eklemez, `check-env` de eksik
-   adı yakalamaz. `.env.example` ile karşılaştırmak gerekir.
-3. **`realm-hisar.json` hâlâ `hisar-grafana` istemcisini ve `platform-operator` rolünü içeriyor.** Temiz kurulumda
-   `make kc-ops-cleanup` ile kaldırılmalı (operatör yalnızca `hisar-ops`'ta olmalı, ADR-029).
-4. **Yerel yedekler şifresiz** (`BACKUP_PASSPHRASE` boş); içlerinde rol parola özetleri var.
-5. **`owui_user` / `owui_demo`** eski demo artığı; yalnızca yerel veritabanında.
+2. ~~Yerel `.env` eskimiş olabilir~~ **Kapandı (TB5.6):** `make env-sync` eksik sırları (rastgele) ve compose'un
+   varsayılansız kullandığı ayarları (örnekteki değerle) ekler; `check-env` (her `make up*` öncesi) ikisinin de
+   eksik adını yazıp durur. Sunucuda `guncelle.sh` önce `sync`, sonra `check` çalıştırır.
+3. ~~`realm-hisar.json` `hisar-grafana` istemcisini ve `platform-operator` rolünü içeriyor~~ **Kapandı (TB5.6):**
+   ikisi de realm dosyasından kaldırıldı; temiz kurulumda müşteri realm'inde operatör izi yok. Var olan kurulumda
+   bir kez `make kc-ops-cleanup` (idempotent).
+4. **Yerel yedekler şifresiz — kabul (TB5.6):** `BACKUP_PASSPHRASE` yalnızca `HISAR_ENV=staging/prod`'da zorunlu
+   (`check-env` durur); yerel yığında müşteri verisi yok, yedek geliştirici makinesinde kalır. Yerel yedeği makineden
+   çıkaracaksan önce `.env`'e `BACKUP_PASSPHRASE` yaz.
+5. **`owui_user` / `owui_demo`** — Open WebUI kurulmaz (ADR-008); hiçbir betik bunları oluşturmaz. Eski yerel
+   veritabanında kaldıysa elle silinir (veri gider, yalnızca o demo):
+   `docker compose exec postgres psql -U hisar -c 'DROP DATABASE IF EXISTS owui_demo' -c 'DROP ROLE IF EXISTS owui_user'`.
 6. **Dönüşüm komutu olmayan sırlar** (bölüm 5'te "elle" yazanlar).
-7. `compose.yml` içinde anılan `make objectstore-migrate` hedefi yok.
+7. ~~`compose.yml` içinde anılan `make objectstore-migrate` hedefi yok~~ **Kapandı:** anış kaldırılmış.
 
 ---
 
@@ -364,9 +370,8 @@ Kasadan `.env` ve `BACKUP_PASSPHRASE` alınır → yeni sunucu kurulur → yedek
 - [ ] BT'ye sor: kurumsal parola yöneticisi var mı? Varsa KeePassXC'den taşın.
 - [ ] Dönüşüm komutları: `hisar_app` / `hisar_owner` / `hisar_ro`, `LITELLM_MASTER_KEY`, nesne deposu kullanıcıları,
   `RAG_SERVICE_TOKEN` (bugün elle).
-- [ ] `check-env`: `.env.example`'da olup `.env`'de olmayan değişkeni yakalasın (bölüm 6 › 2).
-- [ ] `realm-hisar.json`'dan `hisar-grafana` istemcisi ve `platform-operator` rolü kaldırılsın; temiz üretim
-  kurulumunda müşteri realm'inde operatör izi kalmasın (bölüm 6 › 3).
+- [x] `check-env`: eksik sır ve compose ayarı (bölüm 6 › 2, TB5.6).
+- [x] `realm-hisar.json`'da operatör izi yok (bölüm 6 › 3, TB5.6).
 - [ ] Keycloak `master` realm'indeki yöneticiye TOTP; önce `make kc-*` betikleriyle çakışmadığı denenir.
 
 ### Webhook imza sırları (ADR-048)

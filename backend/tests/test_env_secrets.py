@@ -161,6 +161,17 @@ def test_sync_adds_settings_compose_needs_without_default():
     assert env_secrets.sync(example, text, compose)[1] == []                       # yeniden çalıştırma: değişiklik yok
 
 
+def test_check_names_what_sync_would_add():
+    """docs/18 › Bilinen eksikler 2: check, eksik sırla birlikte compose'un varsayılansız ayarını da yakalar; örnekte
+    tanımsız (sync'in ekleyemeyeceği) ad ve varsayılanlı ad sayılmaz."""
+    example = "OBJECTSTORE_ROOT_USER=objectstore-admin\nOBJECTSTORE_ROOT_PASSWORD=degistir\nSANDBOX_ENABLED=true\n"
+    compose = "a: ${OBJECTSTORE_ROOT_USER:?gerekli}\nb: ${SANDBOX_ENABLED:-true}\nc: ${HOSTNAME}\n"
+    assert env_secrets.missing_names(example, "HISAR_ENV=prod\n", compose) == [
+        "OBJECTSTORE_ROOT_PASSWORD", "OBJECTSTORE_ROOT_USER"]
+    text, _ = env_secrets.sync(example, "HISAR_ENV=prod\n", compose)
+    assert env_secrets.missing_names(example, text, compose) == []
+
+
 def test_temporary_waf_http_passes_check_only_with_trusted_waf():
     """DP: WAF arka uç SSL'i kapalıyken TRAEFIK_ENTRYPOINT=wafhttp; WAF IP'si yoksa üretim denetimi geçmez."""
     base = {"HISAR_ENV": "prod", **SECURE, "TRAEFIK_ENTRYPOINT": "wafhttp", "WAF_BACKEND_TLS": "false"}

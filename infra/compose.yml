@@ -296,11 +296,11 @@ services:
       KC_SPI_EVENTS_LISTENER__JBOSS_LOGGING__ERROR_LEVEL: warn
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD}
-      # realm-hisar.json yer tutucuları
+      # realm-hisar.json ve realm-hisar-ops.json yer tutucuları
       KC_PORTAL_CLIENT_SECRET: ${KC_PORTAL_CLIENT_SECRET}
       KC_ADMIN_CLIENT_SECRET: ${KC_ADMIN_CLIENT_SECRET}
       KC_USERS_CLIENT_SECRET: ${KC_USERS_CLIENT_SECRET}
-      KC_GRAFANA_CLIENT_SECRET: ${KC_GRAFANA_CLIENT_SECRET}      # ADR-016
+      KC_GRAFANA_CLIENT_SECRET: ${KC_GRAFANA_CLIENT_SECRET}      # hisar-ops realm'i, Grafana istemcisi (ADR-016)
       KC_OPS_CLIENT_SECRET: ${KC_OPS_CLIENT_SECRET}              # hisar-ops realm'i, konsol istemcisi (ADR-029)
       KC_OPS_CONTAINER_URL: ${OPS_ORIGIN:-http://${OPS_HOST:-ops.localhost}:${PROXY_PORT:-8088}}
       GRAFANA_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:3001}
