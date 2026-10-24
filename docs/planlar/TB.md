@@ -39,6 +39,15 @@ kullanıcı kendi Microsoft hesabıyla, Entra uygulaması — Bulutpark M365 yö
 `kurum-ici` değil `bulut` (veri Microsoft'a gider), çıkış vekilinden. ADR (yeni) + §8 yığın tablosu satırı.
 Mail.Send istenmez: yalnızca okuma ve taslak.
 
+**Durum (TL, 2026-10-24): beklemede.** İndirme izni yok ("şimdilik bekle"). Kayıt altında:
+- Sunucu: `@softeria/ms-365-mcp-server` (MIT), HTTP kipi (`--http`, uç `/mcp`), OAuth yetkilendirme kodu akışı
+  (`/auth/*`, DCR açık) — bizim kişisel hesap kipimizle (ADR-072) uyumlu. Araçlar `--preset mail,calendar` +
+  `--enabled-tools` ile gönderme hariç; sürüm en az 2 haftalık, sabit.
+- Açık karar: dış adres — kullanıcının tarayıcısı Microsoft girişinden sonra sunucunun `/auth/*` adresine döner
+  (seçenekler: `hisarapi.bulutpark.cloud/m365/…` yolu ya da yeni alt alan adı). TL: "şimdilik kayıt altına alalım".
+- Entra uygulamasını Bulutpark M365 yöneticisi açar (Mail.Read, Mail.ReadWrite (taslak), Calendars.Read; Mail.Send
+  yok); kurulum notu TB4 açılınca yazılır.
+
 ## TB5 — Teknik borç
 1. **Eski koşu tabloları** (`assistant_runs`, `api_runs`; §15.25): göçle silinir, RLS/izin tanımları ve belgeler.
 2. **Testler modül başına** (§15.20): `tests/modules/<modül>/` düzeni tamamlanır (harness, platform, conversations;
