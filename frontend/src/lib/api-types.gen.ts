@@ -6275,6 +6275,11 @@ export interface components {
              * @description 5 alanlı cron, Europe/Istanbul; en sık saatte bir
              */
             cron: string;
+            /**
+             * Email Result
+             * @default false
+             */
+            email_result: boolean;
             /** Instructions */
             instructions: string;
             /**
@@ -6312,7 +6317,7 @@ export interface components {
              * Group
              * @enum {string}
              */
-            group: "level3" | "level4" | "guard" | "platform";
+            group: "level3" | "level4" | "guard" | "email" | "platform";
             /** Key */
             key: string;
             /** Max */
@@ -6365,6 +6370,11 @@ export interface components {
             created_at: string;
             /** Cron */
             cron: string;
+            /**
+             * Email Result
+             * @default false
+             */
+            email_result: boolean;
             /** Enabled */
             enabled: boolean;
             /**

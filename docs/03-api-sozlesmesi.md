@@ -823,6 +823,12 @@ POST   /tasks/{id}/autonomy {note?}    → 202 {change_request} (yalnızca sahib
                                          onay: /change-requests/{id}/approve (başka yönetici) → görev kademe 3
 ```
 
+**Sonucu e-postayla gönder (TB3):** `TaskIn` / `TaskOut` `email_result` (varsayılan `false`). Kurumda
+`task_result_email` = 0 iken açılamaz (`task_result_email_disabled`). Açıksa tamamlanan koşunun cevabı, kurumun koruma
+kurallarıyla (desen paketi + kurum kuralları, MASKE kipi) maskelenmiş olarak sahibine gider — "tamamlandı" bildiriminin
+yerine; ek yok, görev sayfasına bağlantı var; 8000 karakterden uzunsa kısaltılır. Kurum ya da görev sonradan
+kapatırsa ya da desen paketi yoksa metin gitmez (görevin bildirim tercihi "her zaman"sa yalnızca bağlantı).
+
 Formdan (`POST` / `PUT /tasks`) kademe 3 seçilemez (`task_autonomy_request`); kademe 3'teki görevde düzenleme kademeyi
 korur. Kapı tutmuyorsa istek `task_autonomy_gate`; tek yöneticide `four_eyes_needs_two_admins`; onayda hâl değiştiyse
 `change_request_stale`.
@@ -1038,6 +1044,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `task_paused` | 409 | Görev durdurulmuş; "Şimdi çalıştır" için önce başlatılmalı |
 | `task_assistant_unpublished` | 409 | Görev yalnızca yayındaki asistanla çalışır |
 | `task_autonomy_gate` | 409 | Kademe 3 isteği: kapının bir şartı tutmuyor (kural, ölçüm, araç sorusu ya da kullanıcı kimliği; ayrıntı mesajda) |
+| `task_result_email_disabled` | 409 | Görev sonucunu e-postayla gönderme kurumda kapalı (`task_result_email` = 0; Görev ayarları, kurum sahibi açar; TB3) |
 | `task_autonomy_request` | 409 | Kademe 3 (kurala uyan yazma onaysız) formdan seçilmez; yalnızca dört gözlü istekle açılır (OT O3) |
 | `task_trigger_rejected` | 401 | Görev olay tetiği reddedildi (imza yok / geçersiz / eski, gizli adres yanlış ya da tetik kapalı; ayrım dışarı söylenmez, OT O2) |
 | `assistant_archived` | 409 | Asistan arşivde (AR): hiçbir kanalda çalışmaz; konuşmaları okunur |

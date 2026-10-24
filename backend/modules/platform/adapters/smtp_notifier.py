@@ -97,6 +97,17 @@ class SmtpNotifier:
         msg.set_content(f"{body}\n\n{self._portal_url}/{path}\n")
         await asyncio.to_thread(self._send, msg)
 
+    async def task_result(self, to: str, tenant_name: str, task_id: str, task_name: str, text: str,
+                          truncated: bool) -> None:
+        """TB3 (K-E): cevap metni kurumun koruma kurallarıyla maskelenmiş gelir; dosya eklenmez, portala bağlantı."""
+        msg = EmailMessage()
+        msg["From"], msg["To"] = self._sender, to
+        msg["Subject"] = f"{tenant_name}: {task_name} — görev sonucu"
+        more = "\n\n(Metin kısaltıldı; tamamı portalda.)" if truncated else ""
+        msg.set_content(f"{text}{more}\n\n---\nKişisel veriler kurumunun koruma kurallarıyla maskelendi. "
+                        f"Dosyalar ve görev geçmişi:\n{self._portal_url}/gorevler/{task_id}\n")
+        await asyncio.to_thread(self._send, msg)
+
     async def task_digest(self, to: str, tenant_name: str, writes: int, failed: int, lowered: int) -> None:
         """OT O4: haftalık özet — yalnızca sayılar (içerik portalda)."""
         msg = EmailMessage()

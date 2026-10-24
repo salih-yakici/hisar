@@ -39,6 +39,7 @@ class AgentTask:
     level: int = 0                  # 0 salt okunur · 1 taslak (yazma kuru) · 2 onaylı (OT O2) · 3 kurala uyan onaysız
     trigger: str = "none"           # none | signed | secret_url (olay tetikleyicisi, OT O2)
     lowered_reason: str | None = None   # kademe 3'ten kendiliğinden inişin nedeni (OT O3)
+    email_result: bool = False      # TB3: tamamlanan koşunun cevabı (maskeli) sahibine e-postayla
 
 
 @dataclass(frozen=True)
@@ -49,6 +50,7 @@ class TaskDraft:
     cron: str
     notify: str = "failure"
     level: int = 0
+    email_result: bool = False
 
 
 @dataclass(frozen=True)
@@ -99,7 +101,8 @@ def clean(draft: TaskDraft) -> TaskDraft:
         raise AppError("validation_error", 422, "Bildirim: none, failure ya da always")
     if draft.level not in (*LEVELS, AUTONOMOUS, FULL):
         raise AppError("validation_error", 422, "Kademe: 0 (salt okunur), 1 (taslak), 2 (onaylı), 3 ya da 4")
-    return TaskDraft(name, draft.assistant_id, text, " ".join(fields), draft.notify, draft.level)
+    return TaskDraft(name, draft.assistant_id, text, " ".join(fields), draft.notify, draft.level,
+                     bool(draft.email_result))
 
 
 def write_digest(connection: str, tool: str, arguments: dict) -> str:

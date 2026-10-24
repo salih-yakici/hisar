@@ -10,11 +10,13 @@ import logging
 from uuid import UUID
 
 from hisar_core.identity import Role
+from hisar_core.limits import Limit
 from modules.platform.contract import Notice
-from modules.platform.ports import Notifier, PlatformScope
+from modules.platform.ports import Notifier, PlatformScope, TextMasker
 from modules.platform.services.change_requests import KIND_LABELS
 
 log = logging.getLogger("hisar.notify")
+RESULT_CHARS = 8000     # görev sonucu e-postasında en çok karakter (TB3); fazlası portalda
 
 
 class NoticeUndelivered(Exception):  # noqa: N818 — içeriksiz: DBOS adımın hatasını saklar
@@ -23,11 +25,14 @@ class NoticeUndelivered(Exception):  # noqa: N818 — içeriksiz: DBOS adımın 
 
 
 class NotificationService:
-    def __init__(self, scope: PlatformScope, notifier: Notifier, ops_email: str | None) -> None:
-        self._scope, self._notifier, self._ops_email = scope, notifier, ops_email
+    def __init__(self, scope: PlatformScope, notifier: Notifier, ops_email: str | None,
+                 masker: TextMasker | None = None) -> None:
+        """`masker` yoksa (desen paketi yüklenmedi) görev sonucu metni gönderilmez, yalnızca bağlantı (TB3)."""
+        self._scope, self._notifier, self._ops_email, self._masker = scope, notifier, ops_email, masker
 
     async def send(self, tenant_id: UUID, kind: str, ref: str, user_id: UUID | None) -> bool:
         """Gönderir; gönderilecek bir şey kalmadıysa (kayıt silinmiş, alıcı yok) False."""
+        emailed = None
         async with self._scope(tenant_id) as uow:
             tenant = await uow.tenants.get()
             user = await uow.users.get(user_id) if user_id else None
@@ -52,6 +57,8 @@ class NotificationService:
                 if user is None and kind == Notice.TASK_RUN:
                     user = await uow.users.get_by_subject(parts[3])
                 send = (lambda: self._notifier.task_notice(user.email, name, parts[0], what)) if user else None
+            elif kind == Notice.TASK_RESULT:
+                send, emailed = await self._task_result(uow, ref, name)
             elif kind == Notice.TASK_DIGEST:
                 _, writes, failed, lowered = ref.split(":")       # hafta:yazma:başarısız:iniş (yalnızca sayılar)
                 send = (lambda: self._notifier.task_digest(user.email, name, int(writes), int(failed), int(lowered))) \
@@ -69,7 +76,29 @@ class NotificationService:
         if kind == Notice.SIGNUP_RECEIVED:
             async with self._scope(tenant_id) as uow:
                 await uow.audit.append("tenant.signup_notified", resource=tenant.slug, detail={"channel": "email"})
+        if emailed:     # TB3: kullanıcının kendi sonucu gitti — kayıtta metin yok, yalnızca koşu ve uzunluk
+            async with self._scope(tenant_id) as uow:
+                await uow.audit.append("task.result_emailed", resource=emailed[0],
+                                       detail={"run_id": emailed[1], "chars": emailed[2]})
         return True
+
+    async def _task_result(self, uow, ref: str, tenant_name: str):
+        """TB3 (K-E): tamamlanan koşunun cevabı, kurumun koruma kurallarıyla maskeli. Kurum ya da görev seçeneği
+        sonradan kapandıysa ya da desen paketi yoksa metin gitmez: görev "her zaman bildir"deyse yalnızca bağlantı."""
+        task_id, run_id, owner = ref.split(":")
+        user = await uow.users.get_by_subject(owner)
+        task = await uow.tasks.get(UUID(task_id))
+        if user is None or task is None:
+            return None, None
+        allowed = task.email_result and (await uow.effective_limits())[Limit.TASK_RESULT_EMAIL]
+        answer = await uow.tasks.run_answer(task.id, UUID(run_id)) if allowed and self._masker else None
+        if not answer:
+            link = allowed or task.notify == "always"
+            return ((lambda: self._notifier.task_notice(user.email, tenant_name, task_id, "completed"))
+                    if link else None), None
+        text = (await self._masker.for_tenant(uow))(answer, RESULT_CHARS)
+        return (lambda: self._notifier.task_result(user.email, tenant_name, task_id, task.name, text,
+                                                   len(answer) > RESULT_CHARS)), (task_id, run_id, len(text))
 
     async def _change(self, uow, kind: str, request_id: UUID, user, tenant_name: str):
         request = await uow.approvals.get(request_id)

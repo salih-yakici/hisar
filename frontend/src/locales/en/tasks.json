@@ -209,5 +209,10 @@
   "Kurum değiştirdi": "Changed by organization",
   "Operatör ayarladı": "Set by operator",
   "Kaydet": "Save",
-  "Varsayılana dön": "Reset to default"
+  "Varsayılana dön": "Reset to default",
+  "Sonucu e-postayla gönder": "Email me the result",
+  "Tamamlanan çalışmanın cevabı sana e-postayla gelir; kişisel veriler kurumun koruma kurallarıyla maskelenir. Dosyalar portalda kalır.": "The answer of each completed run is emailed to you; personal data is masked by your organization's guardrails. Files stay in the portal.",
+  "Kurumunda kapalı. Kurum sahibi Görev ayarları › E-posta'dan açabilir.": "Turned off in your organization. The owner can enable it under Task settings › Email.",
+  "Görev sonucu maskeli e-postayla gönderilebilir (1/0)": "Task results may be emailed, masked (1/0)",
+  "Görev sonucunu e-postayla gönderme kurumunda kapalı. Kurum sahibi Görev ayarları › E-posta'dan açabilir.": "Emailing task results is turned off in your organization. The owner can enable it under Task settings › Email."
 }

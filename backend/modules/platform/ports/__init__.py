@@ -19,6 +19,7 @@ from modules.platform.ports.core import (  # noqa: F401
     SsoRepository,
     TenantDirectory,
     TenantRepository,
+    TextMasker,
     TxtResolver,
     UsageSource,
     UserRepository,

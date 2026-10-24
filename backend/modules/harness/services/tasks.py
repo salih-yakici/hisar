@@ -41,6 +41,13 @@ def task_job(tenant_id: UUID, task_id: UUID, level: int | None = None, event_id:
                (tenant_id, task_id, "" if level is None else str(level), str(event_id or "")))
 
 
+
+def _result_email_allowed(draft: TaskDraft, limits) -> None:
+    """TB3 (K-E): sonucu e-postayla gönderme kurumda açık değilse seçilemez (gönderimde de yeniden bakılır)."""
+    if draft.email_result and not limits[Limit.TASK_RESULT_EMAIL]:
+        raise AppError("task_result_email_disabled", 409,
+                       "Görev sonucunu e-postayla gönderme bu kurumda kapalı (Görev ayarları, kurum sahibi açar)")
+
 class TaskService:
     def __init__(self, scope: TaskScope, scheduler: TaskScheduler, task_key: TaskKey | None = None,
                  runs: TaskRunStarter | None = None) -> None:
@@ -70,6 +77,7 @@ class TaskService:
             per_user = limits[Limit.TASKS_PER_USER]
             if not _manager(actor) and await uow.tasks.count_owned(actor.subject) >= per_user:
                 raise AppError("task_limit_reached", 409, f"Kişi başına en fazla {per_user} görev")
+            _result_email_allowed(draft, limits)
             await _usable(uow, actor, draft.assistant_id)
             task = await uow.tasks.create(draft, actor.subject)
             await uow.audit.append("task.created", resource=str(task.id), actor_type="user",
@@ -85,6 +93,8 @@ class TaskService:
                 raise AppError("forbidden", 403, "Görevi yalnızca sahibi düzenler (görev onun kimliğiyle çalışır)")
             if draft.level >= AUTONOMOUS and draft.level != current.level:
                 raise AppError("task_autonomy_request", 409, "Kademe 3–4 yalnızca onay isteğiyle açılır (dört göz)")
+            if draft.email_result and not current.email_result:
+                _result_email_allowed(draft, await uow.effective_limits())
             await _usable(uow, actor, draft.assistant_id)
             task = require_found(await uow.tasks.update(task_id, draft))
             await uow.audit.append("task.updated", resource=str(task_id), actor_type="user",

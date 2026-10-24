@@ -111,6 +111,7 @@ class Limit(StrEnum):
     TASK_TPM = "task_tpm"                                           # görev anahtarının dakikada token sınırı (LiteLLM)
     TASK_RUN_MAX_SPEND_CENTS = "task_run_max_spend_cents"           # görev anahtarı harcama sınırı (kuruş); 0 = yok
     TASK_MEMORY_ITEMS = "task_memory_items"                         # görev belleğinde en çok kayıt
+    TASK_RESULT_EMAIL = "task_result_email"                         # TB3: 1 → görev sonucu maskeli e-postayla (kurum)
     UPLOAD_PER_HOUR = "upload_per_hour"
     SEARCH_PER_MINUTE = "search_per_minute"
     AGENT_CALLS_PER_MINUTE = "agent_calls_per_minute"
@@ -150,7 +151,8 @@ _GLOBAL = {
 
 
 # Açma / kapama bayrakları: yalnızca 0 ya da 1; iki kat kuralı uygulanmaz (0'ın iki katı 0, docs/11)
-FLAGS = frozenset({Limit.AGENT_FALLBACK_ENABLED, Limit.MARKETPLACE_ENABLED, Limit.TASK_FULL_AUTONOMY_ALLOWED})
+FLAGS = frozenset({Limit.AGENT_FALLBACK_ENABLED, Limit.MARKETPLACE_ENABLED, Limit.TASK_FULL_AUTONOMY_ALLOWED,
+                   Limit.TASK_RESULT_EMAIL})
 # Platformun izin verdiği aralık (alt, üst): kurum değeri ve varsayılan bunun dışına çıkamaz. Ör. görev hata sınırı:
 # 0 "hiç durma" olurdu, 5'ten büyüğü hatalı görevin sürekli denemesi (TL, 2026-10-19).
 # Kademe 3'ün koruyucu eşikleri: kurum yalnızca sıkılaştırır (TL, O3 K3) — alt sınır varsayılan (puan, tekrar, soru,
@@ -166,6 +168,7 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     Limit.TASK_FULL_MIN_DAYS: (0, 90), Limit.TASK_FULL_MIN_AUTO_WRITES: (0, 200),
     Limit.TASK_FULL_MAX_FAILURE_PCT: (0, 20), Limit.TASK_FULL_MAX_LOWERINGS: (0, 10),
     Limit.TASK_FULL_MIN_SCORE: (50, 100), Limit.TASK_MEMORY_ITEMS: (0, 1000),
+    Limit.TASK_RESULT_EMAIL: (0, 1),        # TB3: kurum sahibi açar (K-E, varsayılan kapalı)
 }
 
 KNOWN_KEYS = frozenset(limit.value for limit in Limit)

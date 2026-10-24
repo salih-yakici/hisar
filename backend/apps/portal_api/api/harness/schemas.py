@@ -49,6 +49,7 @@ class TaskIn(BaseModel):
     cron: str = Field(min_length=9, max_length=100, description="5 alanlı cron, Europe/Istanbul; en sık saatte bir")
     notify: Literal["none", "failure", "always"] = "failure"
     level: Literal[0, 1, 2, 3, 4] = 0  # 0 salt okunur · 1 taslak · 2 onaylı · 3–4 yalnızca mevcut kademeyi korumak için
+    email_result: bool = False         # TB3: tamamlanan koşunun cevabı (maskeli) sahibine e-postayla; kurum açmalı
 
 
 class TaskOut(BaseModel):
@@ -67,6 +68,7 @@ class TaskOut(BaseModel):
     level: Literal[0, 1, 2, 3, 4] = 0
     trigger: Literal["none", "signed", "secret_url"] = "none"
     lowered_reason: str | None = None   # kademe 3'ten kendiliğinden inişin nedeni (OT O3)
+    email_result: bool = False
     mine: bool = False               # isteyenin kendi görevi (yalnızca sahibi düzenler, onaylar)
 
 
@@ -147,7 +149,7 @@ class TaskSettingsOut(BaseModel):
 class TaskLimitOut(BaseModel):
     """Kurumun görev ayarı (OT O4 §10): değer, varsayılan, platform aralığı, kurum değiştirebilir mi, kimin koyduğu."""
     key: str
-    group: Literal["level3", "level4", "guard", "platform"]
+    group: Literal["level3", "level4", "guard", "email", "platform"]
     value: int
     default: int
     min: int | None

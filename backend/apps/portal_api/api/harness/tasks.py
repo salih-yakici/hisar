@@ -44,7 +44,8 @@ def _out(t: AgentTask, actor: Principal) -> TaskOut:
 
 
 def _draft(body: TaskIn) -> TaskDraft:
-    return TaskDraft(body.name, body.assistant_id, body.instructions, body.cron, body.notify, body.level)
+    return TaskDraft(body.name, body.assistant_id, body.instructions, body.cron, body.notify, body.level,
+                     body.email_result)
 
 
 @router.get("", response_model=list[TaskOut])

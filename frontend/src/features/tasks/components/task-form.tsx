@@ -1,4 +1,5 @@
-/** Görev formu (OT O1–O2): ad, yayındaki asistan, talimat, zamanlama kalıbı, kademe (yazma), bildirim. */
+/** Görev formu (OT O1–O2): ad, yayındaki asistan, talimat, zamanlama kalıbı, kademe (yazma), bildirim, sonuç
+ * e-postası (TB3: kurum açtıysa). */
 import { useState } from "react"
 import type { FormEvent } from "react"
 import { useTranslation } from "react-i18next"
@@ -8,11 +9,12 @@ import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { errorMessage } from "@/lib/errors"
 import { k } from "@/lib/i18n"
 import type { Task, TaskInput } from "../api"
-import { useCreateTask, useTaskAssistants, useUpdateTask } from "../hooks"
+import { useCreateTask, useTaskAssistants, useTaskLimits, useUpdateTask } from "../hooks"
 import { DEFAULT_SCHEDULE, fromCron, toCron } from "../schedule"
 import type { Preset, Schedule } from "../schedule"
 
@@ -36,6 +38,9 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
   const [schedule, setSchedule] = useState<Schedule>(task ? fromCron(task.cron) : DEFAULT_SCHEDULE)
   const [notify, setNotify] = useState<TaskInput["notify"]>(task?.notify ?? "failure")
   const [level, setLevel] = useState<NonNullable<TaskInput["level"]>>(task?.level ?? 0)
+  const [emailResult, setEmailResult] = useState(task?.email_result ?? false)
+  const limits = useTaskLimits()
+  const resultEmailAllowed = limits.data?.limits.find((r) => r.key === "task_result_email")?.value === 1
   const saving = create.isPending || update.isPending
   const error = create.error ?? update.error
   const set = (patch: Partial<Schedule>) => setSchedule((s) => ({ ...s, ...patch }))
@@ -58,6 +63,7 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
       cron: toCron(schedule),
       notify,
       level,
+      email_result: emailResult && resultEmailAllowed,
     }
     try {
       if (task) await update.mutateAsync({ id: task.id, ...body })
@@ -245,6 +251,27 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
           </NativeSelect>
         )}
       </FormField>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <label htmlFor="gorev-sonuc-eposta" className="text-sm font-medium">
+            {t("Sonucu e-postayla gönder")}
+          </label>
+          <p id="gorev-sonuc-eposta-aciklama" className="text-[13px] text-muted-foreground">
+            {resultEmailAllowed
+              ? t(
+                  "Tamamlanan çalışmanın cevabı sana e-postayla gelir; kişisel veriler kurumun koruma kurallarıyla maskelenir. Dosyalar portalda kalır."
+                )
+              : t("Kurumunda kapalı. Kurum sahibi Görev ayarları › E-posta'dan açabilir.")}
+          </p>
+        </div>
+        <Switch
+          id="gorev-sonuc-eposta"
+          aria-describedby="gorev-sonuc-eposta-aciklama"
+          checked={emailResult && resultEmailAllowed}
+          disabled={!resultEmailAllowed}
+          onCheckedChange={setEmailResult}
+        />
+      </div>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {errorMessage(error)}

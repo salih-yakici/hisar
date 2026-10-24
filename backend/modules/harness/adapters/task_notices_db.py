@@ -32,13 +32,19 @@ class DbTaskNotices:
         try:
             async with tenant_session(self._sessions, run.tenant_id) as s:
                 row = (await s.execute(text("""
-                    SELECT notify, owner_subject FROM agent_tasks WHERE tenant_id = :t AND id = :i"""),
+                    SELECT notify, owner_subject, email_result FROM agent_tasks WHERE tenant_id = :t AND id = :i"""),
                     {"t": run.tenant_id, "i": run.task_id})).first()
+                jobs = DbosJobs(s, self._jobs)
+                if row is not None and outcome == "completed" and row.email_result:
+                    # TB3: cevap e-postası tamamlanma bildiriminin yerine; metin gönderimde okunur ve maskelenir
+                    await jobs.enqueue(notify_job(run.tenant_id, Notice.TASK_RESULT,
+                                                  f"{run.task_id}:{run.id}:{row.owner_subject}"))
+                    return
                 # Onay bekleyen işlem ve bütçe aşımı her zaman bildirilir (sahibinin bir şey yapması gerekir)
                 if row is None or (outcome not in ("awaiting", "budget") and (
                         row.notify == "none" or (row.notify == "failure" and outcome == "completed"))):
                     return
-                await DbosJobs(s, self._jobs).enqueue(notify_job(
+                await jobs.enqueue(notify_job(
                     run.tenant_id, Notice.TASK_RUN, f"{run.task_id}:{run.id}:{outcome}:{row.owner_subject}"))
         except Exception:  # noqa: BLE001 — bildirim koşuyu bozmaz; ayrıntı logda
             log.warning("task.notify_enqueue_failed", exc_info=True)

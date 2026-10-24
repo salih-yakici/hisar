@@ -290,6 +290,13 @@ class ApiKeyGateway(Protocol):
         ...
 
 
+class TextMasker(Protocol):
+    """Kurumun koruma kuralları + desen paketi, MASKE kipinde (`GuardrailStorageMasker`): görev sonucu e-postası (TB3)
+    gibi platformdan çıkan metin için. (metin, en çok karakter) → maskeli metin."""
+
+    async def for_tenant(self, uow: Any) -> Callable[[str, int], str]: ...
+
+
 class Notifier(Protocol):
     async def tenant_approved(self, email: str, tenant_name: str) -> None: ...
 
@@ -311,6 +318,11 @@ class Notifier(Protocol):
 
     async def task_digest(self, to: str, tenant_name: str, writes: int, failed: int, lowered: int) -> None:
         """Haftalık otonom görev özeti (OT O4): yalnızca sayılar; portala bağlantı."""
+        ...
+
+    async def task_result(self, to: str, tenant_name: str, task_id: str, task_name: str, text: str,
+                          truncated: bool) -> None:
+        """TB3: tamamlanan görev koşusunun cevabı — kurumun koruma kurallarıyla MASKELİ metin; ek yok, bağlantı var."""
         ...
 
     async def signup_received(self, to: str, tenant_name: str, slug: str, requester_domain: str) -> None:

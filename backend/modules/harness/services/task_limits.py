@@ -21,7 +21,7 @@ DEFAULT_REASON = "kurum ayarı"
 @dataclass(frozen=True)
 class TaskLimitRow:
     key: str
-    group: str                 # level3 | level4 | guard | platform
+    group: str                 # level3 | level4 | guard | email | platform
     value: int
     default: int
     min: int | None

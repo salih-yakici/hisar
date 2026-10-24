@@ -86,8 +86,8 @@ def get_tenant_service(scope: PgTenantScope = Depends(get_scope)) -> TenantServi
 
 
 def build_notifications(state) -> NotificationService:
-    return NotificationService(tenant_scope(state), get_notifier(),
-                               get_portal_settings().ops_notify_email)
+    return NotificationService(tenant_scope(state), get_notifier(), get_portal_settings().ops_notify_email,
+                               storage_masker(getattr(state, "guardrail_pack", None)))
 
 
 def get_signup_service(

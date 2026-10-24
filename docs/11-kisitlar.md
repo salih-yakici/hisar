@@ -141,13 +141,15 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `task_tpm` | tenant | 20000 | görev anahtarının LiteLLM `tpm_limit`'i; 0 = sınırsız | **OT O4 — uygulanıyor** |
 | `task_run_max_spend_cents` | tenant | 0 | görev anahtarının LiteLLM `max_budget`'ı (kuruş); 0 = yok | **OT O4 — uygulanıyor** |
 | `task_memory_items` | tenant | 100 | görev belleğinde en çok kayıt (0–1000) | **OT O4 — uygulanıyor** |
+| `task_result_email` | tenant | 0 | bayrak: 1 → görevde "Sonucu e-postayla gönder" seçilebilir; cevap kurumun koruma kurallarıyla maskeli gider (`task_result_email_disabled`) | **TB3 — uygulanıyor** |
 | `eval_runs_per_day` | tenant | 10 | portal-api `POST /assistants/{id}/eval/runs`, son 24 saat (`eval_run_limit_reached`); token kiracının bütçesinden | **ADR-024 — uygulanıyor** |
 | `login_per_minute_per_ip` | global | 10 | portal-api ve ops-api `/auth/login` ile `/auth/callback` (ayrı kovalar); IPv6 /64 başına | 1.1 |
 | `signup_per_hour_per_ip` | global | 5 | portal-api `POST /signup` (ADR-014) | 1.1 |
 
 **Kurum değiştirir (OT O4 §10, ADR-076 eki):** kademe 3 (`task_autonomy_*`), kademe 4 (`task_full_*`, bayrak hariç) ve
 koruma (`task_failures_to_pause`, `task_auto_writes_per_run`, `task_auto_writes_per_day`, `task_auto_dedupe_h`,
-`task_auto_failures_to_lower`, `task_memory_items`) anahtarlarını kurum sahibi portaldan (`PUT /tasks/limits/{key}`)
+`task_auto_failures_to_lower`, `task_memory_items`) ve görev sonucu e-postası (`task_result_email`, TB3) anahtarlarını
+kurum sahibi portaldan (`PUT /tasks/limits/{key}`)
 yukarıdaki aralıkta değiştirir; iki kat kuralı uygulanmaz, geçmişte `by = kurum:<kullanıcı>`. Kapasite
 (`tasks_per_tenant`, `tasks_per_user`, `task_runs_per_day`, `task_triggers_per_hour`), `task_approval_ttl_s`,
 `task_full_autonomy_allowed`, `task_tpm` ve `task_run_max_spend_cents` yalnızca operatörün.

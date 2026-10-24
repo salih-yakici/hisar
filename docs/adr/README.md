@@ -3106,6 +3106,19 @@ sapmalar: onay kutusu "Onaylar" ekranı yerine Görevler sayfasının başında 
 `hisar_task_approvals_pending` göstergesi yerine `outcome="awaiting"` sayacı; alarm eşiği %50 + en az 4 koşu/saat
 (görev hacmi düşük, %30 tek hatada çalardı).
 
+**Ek — görev sonucunu e-postayla göndermek (TB3, TL K-E 2026-10-24: maskeli metin, varsayılan kapalı).** Bugüne kadar
+e-posta yalnızca bağlantı taşıyordu ("içerik portalda"). Yeni: görevde `email_result` (göç 0070) ve kurum bayrağı
+`task_result_email` (varsayılan 0; kurum sahibi Görev ayarları'ndan açar). Tamamlanan koşuda runs-worker yalnızca kimlik
+taşıyan `task_result` bildirim işini kuyruğa koyar (§2); portal-api'deki gönderici cevabı `runs`'tan (harness sözleşmesi,
+aynı kiracı işlemi) okur, kurumun koruma kurallarıyla — desen paketinin bütün desenleri ve kurumun kendi kuralları MASKE
+kipinde, kurumun "cevabı da tara" ayarından bağımsız (paylaşılan geri bildirimle aynı `GuardrailStorageMasker`,
+ADR-036) — maskeler ve kurum SMTP'siyle sahibine yollar. Ek gitmez, bağlantı gider; en çok 8000 karakter. Denetim
+`task.result_emailed` (koşu, karakter sayısı). "İçerik loglanmaz" değişmez: log ve denetimde metin yok; e-posta
+kullanıcının kendi sonucudur. Gönderimde bayrak ve seçenek yeniden okunur; desen paketi yoksa maskesiz metin gitmez.
+**Reddedilenler:** ham metin (KVKK); ek dosyalar (boyut, sızıntı yüzeyi); ajanın bağlı e-posta aracıyla göndermesi
+(K-E alternatifi; onaylı yazma olarak zaten mümkün). **Geri dönüş koşulu:** maskeleme kaçağı bulunursa bayrak platformca
+0'a çekilir (`make limit-set`), özellik kurum bazında kapanır.
+
 ## ADR-074 — Asistan arşivi: silme yerine pasife alma (AR, 2026-10-19)
 
 **Bağlam.** Silme tek adımdı ve onunla açılan bütün konuşmaları, geri bildirimleri, sürümleri, gömme ayarlarını ve

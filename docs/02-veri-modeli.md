@@ -547,6 +547,7 @@ Yazılan olaylar (security Z12):
 | `auth.login` / `auth.logout` | Kiracıya giriş/çıkış (`detail.ip`); Keycloak arka kanal çıkışı `detail.via = backchannel` (Y11) | kullanıcı |
 | `user.invited` / `user.updated` / `user.removed` | Kullanıcı yönetimi; `user.updated` eski rolü `detail.from_role` (Y11) | işlemi yapan (`detail.by` da) |
 | `api_key.created` / `api_key.deleted` | Anahtar yönetimi | işlemi yapan (`detail.by` da) |
+| `task.result_emailed` | Görev sonucu sahibine e-postayla gitti (`run_id`, `chars`; metin yok, TB3) | — |
 | `assistant.eval_set_saved` / `assistant.eval_started` | Değerlendirme seti kaydı (soru sayısı) / koşu (`run_id`, taslak mı) — içerik yazılmaz | — (`detail.by`) |
 | `assistant.published` / `assistant.restored` | Taslak yeni sürüm olarak yayınlandı / eski sürüm yeni sürüm olarak geri yüklendi (`version`, `from`) — not yazılmaz | — (`detail.by`) |
 | `tenant.publish_rules_changed` | Kurumun yayın kuralları değişti (`min_eval_score`, `require_eval`) | — (`detail.by`) |
@@ -1057,6 +1058,11 @@ CREATE TABLE store_migrations (v);                                    -- paketin
 ```
 
 Hepsi RLS + FORCE, hisar_ro kapalı. Görev belleğinin ad alanı `task.<görev kimliği>`; görev silinince gider.
+
+**Göç 0070 (TB3, ADR-073 eki):** `agent_tasks.email_result boolean NOT NULL DEFAULT false` — tamamlanan koşunun
+cevabı sahibine e-postayla (kurum `task_result_email` ile açar). Metin `runs.output` → gönderimde okunur, kurumun
+koruma kurallarıyla maskelenir; iş yalnızca görev, koşu, sahip kimliği taşır. Denetimde `task.result_emailed`
+(koşu, karakter sayısı; metin yok).
 
 **Göç 0069 (TB5.1, ANAYASA §15.25):** `assistant_runs` ve `api_runs` silindi (göç 0055'ten beri okunmuyordu; koşu
 izi `runs`'ta). Bağlı görünüm ya da yabancı anahtar yoktu; veri taşınmadı.

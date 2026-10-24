@@ -237,7 +237,8 @@ class _FakeTasks:
     async def create(self, draft, owner_subject):
         from modules.harness.domain.tasks import AgentTask
         task = AgentTask(uuid4(), draft.name, draft.assistant_id, draft.instructions, draft.cron, owner_subject,
-                         draft.notify, True, None, None, None, _now(), draft.level)
+                         draft.notify, True, None, None, None, _now(), draft.level,
+                         email_result=draft.email_result)
         self._all()[task.id] = (self._t, task)
         return task
 
@@ -246,7 +247,8 @@ class _FakeTasks:
         if task_id not in self._mine():
             return None
         task = replace(self._mine()[task_id], name=draft.name, assistant_id=draft.assistant_id,
-                       instructions=draft.instructions, cron=draft.cron, notify=draft.notify, level=draft.level)
+                       instructions=draft.instructions, cron=draft.cron, notify=draft.notify, level=draft.level,
+                       email_result=draft.email_result)
         self._all()[task_id] = (self._t, task)
         return task
 
@@ -346,6 +348,10 @@ class _FakeTasks:
     async def event(self, event_id):
         hit = self._events().get(event_id)
         return hit[2] if hit and hit[0] == self._t else None
+
+    async def run_answer(self, task_id, run_id):
+        return next((r.get("answer") for r in self._runs(task_id) if r["id"] == run_id and r["status"] == "success"),
+                    None)
 
     async def history(self, task_id, limit):
         from modules.harness.domain.tasks import TaskRun
@@ -477,6 +483,7 @@ class _FakeUoW:
                 Limit.TASK_FULL_MAX_FAILURE_PCT: 2, Limit.TASK_FULL_MAX_LOWERINGS: 0, Limit.TASK_FULL_MIN_SCORE: 98,
                 Limit.TASK_FULL_AUTONOMY_ALLOWED: getattr(self._w, "task_full_autonomy_allowed", 1),
                 Limit.TASK_TPM: 20000, Limit.TASK_RUN_MAX_SPEND_CENTS: 0, Limit.TASK_MEMORY_ITEMS: 100,
+                Limit.TASK_RESULT_EMAIL: 0,
                 Limit.CONVERSATION_MESSAGES_MAX: self._w.conversation_messages_max,
                 Limit.CONVERSATION_RETENTION_DAYS: 90,
                 Limit.CHAT_ATTACHMENT_MAX_BYTES: 1 << 20, Limit.CHAT_ATTACHMENTS_PER_MESSAGE: 3,
@@ -1423,6 +1430,9 @@ class FakeNotifier:
     async def task_digest(self, to, tenant_name, writes, failed, lowered):
         self.__dict__.setdefault("digests", []).append((to, writes, failed, lowered))
 
+    async def task_result(self, to, tenant_name, task_id, task_name, text, truncated):
+        self.__dict__.setdefault("results", []).append((to, task_id, text, truncated))
+
     async def signup_received(self, to: str, tenant_name: str, slug: str, requester_domain: str) -> None:
         if self.broken:
             raise OSError("SMTP yok")
@@ -1866,10 +1876,10 @@ def notices(world: FakeWorld) -> list[tuple[str, str, str]]:
     return [tuple(j.args[1:]) for j in world.jobs if j.workflow == "platform.notify"]
 
 
-async def deliver_notices(world: FakeWorld, notifier, ops_email: str = "") -> list[bool]:
+async def deliver_notices(world: FakeWorld, notifier, ops_email: str = "", masker=None) -> list[bool]:
     """Bildirim işçisi gibi: kuyruktaki bildirim işlerini sırayla gönderir ve kuyruktan düşer."""
     from modules.platform.services.notification import NotificationService
-    service, sent = NotificationService(world, notifier, ops_email), []
+    service, sent = NotificationService(world, notifier, ops_email, masker), []
     for job in [j for j in world.jobs if j.workflow == "platform.notify"]:
         tenant, kind, ref, user = job.args
         sent.append(await service.send(UUID(tenant), kind, ref, UUID(user) if user else None))

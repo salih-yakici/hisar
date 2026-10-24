@@ -8687,6 +8687,11 @@
             "title": "Cron",
             "type": "string"
           },
+          "email_result": {
+            "default": false,
+            "title": "Email Result",
+            "type": "boolean"
+          },
           "instructions": {
             "maxLength": 4000,
             "minLength": 1,
@@ -8773,6 +8778,7 @@
               "level3",
               "level4",
               "guard",
+              "email",
               "platform"
             ],
             "title": "Group",
@@ -8916,6 +8922,11 @@
           "cron": {
             "title": "Cron",
             "type": "string"
+          },
+          "email_result": {
+            "default": false,
+            "title": "Email Result",
+            "type": "boolean"
           },
           "enabled": {
             "title": "Enabled",

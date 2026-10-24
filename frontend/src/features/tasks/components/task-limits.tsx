@@ -18,6 +18,7 @@ const GROUPS: { key: TaskLimit["group"]; title: string }[] = [
   { key: "level3", title: k("Kademe 3 şartları") },
   { key: "level4", title: k("Kademe 4 şartları") },
   { key: "guard", title: k("Koruma sınırları") },
+  { key: "email", title: k("E-posta") },
   { key: "platform", title: k("Platform (operatör)") },
 ]
 
@@ -38,6 +39,7 @@ const LABELS: Record<string, string> = {
   task_auto_dedupe_h: k("Aynı işlemi tekrar onaya düşür (saat)"),
   task_auto_failures_to_lower: k("24 saatte başarısız yazmada indir"),
   task_memory_items: k("Görev belleğinde en çok kayıt"),
+  task_result_email: k("Görev sonucu maskeli e-postayla gönderilebilir (1/0)"),
   tasks_per_tenant: k("Kurumda en çok görev"),
   tasks_per_user: k("Kişi başına en çok görev"),
   task_runs_per_day: k("Günde görev koşusu"),
