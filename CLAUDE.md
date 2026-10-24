@@ -50,7 +50,7 @@ Ollama + Qwen 2.5 14B; `infra/models.toml` yerelde `strong` rolünü `hisar-qwen
 yalnızca `.env` içindeki `MODEL_BACKEND` değişir. Kurulum: `docs/04-yerel-gelistirme.md`.
 
 ```bash
-cd infra && make init && make up && make migrate && make seed
+cd infra && make init && make up && make migrate   # demo kurumu: docs/04 › Yerel demo kurumu
 make up-app          # uygulama konteynerleri (yeni kısıt anahtarında hepsi yeniden kurulur)
 ```
 

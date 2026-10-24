@@ -55,7 +55,7 @@ make init                  # .env oluşturur (sırlar rastgele, izin 600), imajl
 # alan adı, SMTP, GPU değerlerini gözden geçir; 'degistir' kalırsa make up durur (check-env)
 make up
 make migrate
-make seed
+# demo kurumu: docs/04 › Yerel demo kurumu (kayıt → make tenant-approve → make eval-setup)
 ```
 
 Modeller konteyner dışında, host'ta Ollama ile:

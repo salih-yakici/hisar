@@ -19,9 +19,8 @@ Kural: her aşama ayrı commit(ler), adım başı test; aşama sonunda rapor. Ye
    kayıtlı 8 kalır; göçle değil, demo asistanında elle 16+ yapılır (sürüm notuyla). docs/11.
 4. **`tasks-autonomy` e2e'si**: pilot eşikleri operatör aracı yerine Görev ayarları panelinden; görev ayrıntısında
    kademe 4 şart satırı yeni eşikle (hafıza notu kapanır).
-5. **`make seed`**: `scripts/seed.py` yok. Yerel geliştirme tohumu yazılır: iki kurum (ops CLI'nin kiracı
-   oluşturma yolu, idempotent), her birine örnek koleksiyon (`evals/search/corpus`), İK şablonundan asistan, API
-   anahtarı (değer basılmaz, `.env`'e değil). Sunucuda çalışmaz (`HISAR_ENV=prod` ise durur).
+5. **`make seed`** — TL kararı (2026-10-24): hedef kaldırılır, gerçek yerel akış belgelenir (docs/04 › Yerel demo
+   kurumu: kayıt → `make tenant-approve` → `make eval-setup`); CLAUDE.md ve kurulum skill'i güncellenir.
 
 ## TB2 — Grafana: değişiklik yok (TL, 2026-10-24: "şimdiki gibi erişelim")
 Tünelle erişim sürer. Yalnızca docs/08'e çerez notu: Grafana `Secure` çerezle çalışır; tünelde Chrome / Firefox ve
@@ -50,7 +49,11 @@ Mail.Send istenmez: yalnızca okuma ve taslak.
    eşleşmiyorsa hata; kurum kalıcı silinince organizasyon da silinir (AR silme yoluna eklenir).
 5. **Süreç boşlukları** (§17.6, 7, 11) — karar K-S; §10'a taşınır, §17'den silinir. 6 için CI denetimi: commit
    mesajında `TL onayı:` satırı ve değişen dosyalar kapı kapsamındaysa zorunlu.
-6. **Kapanış:** §15.20, 25 kapanır; §15.26 (pazaryeri) borç değil, §16 tetikleyicisine taşınır; M1 K6 (`noexec`)
+6. **docs/18 bilinen eksikler:** `.env` eskime (yeni değişkeni `make env-sync` ekler; `check-env` eksik adı da
+   yakalar), `realm-hisar.json`'daki eski `hisar-grafana` istemcisi ve `platform-operator` rolü (realm dosyasından
+   kaldırılır), yerel yedek şifresi (`BACKUP_PASSPHRASE` yerelde de zorunlu ya da belgede kabul), `owui_*` artıkları
+   (yerel temizlik notu).
+7. **Kapanış:** §15.20, 25 kapanır; §15.26 (pazaryeri) borç değil, §16 tetikleyicisine taşınır; M1 K6 (`noexec`)
    gVisor altında kabul edilen risk olarak ADR-065'e yazılır; docs/09 açık güvenlik tablosu boşalır.
 
 ## TB6 — AK aşama 2 sunucuda (kod yok)

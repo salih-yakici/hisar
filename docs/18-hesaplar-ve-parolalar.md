@@ -250,8 +250,8 @@ Sır bir log'a ya da yanlış yere sızarsa: docs/08 › "Loga sır sızarsa".
 
 Bu doküman yazılırken bulunanlar; ayrı işlerle kapatılacak.
 
-1. **`make seed` çalışmıyor:** `backend/scripts/seed.py` yok. Yerelde test kullanıcısı tohumla gelmez; kurum
-   kayıt akışıyla (bölüm 3) açılır.
+1. ~~`make seed` çalışmıyor~~ **Kapandı (TB, 2026-10-24):** hedef kaldırıldı; yerel demo kurumu docs/04'teki
+   akışla (kayıt → `make tenant-approve` → `make eval-setup`).
 2. **Yerel `.env` eskimiş olabilir:** `make init` var olan `.env`'e yeni değişken eklemez, `check-env` de eksik
    adı yakalamaz. `.env.example` ile karşılaştırmak gerekir.
 3. **`realm-hisar.json` hâlâ `hisar-grafana` istemcisini ve `platform-operator` rolünü içeriyor.** Temiz kurulumda

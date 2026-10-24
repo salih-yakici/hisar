@@ -71,18 +71,24 @@ realm'e konteyner adresleri `make kc-portal` ile eklenir (idempotent).
 | Keycloak | http://localhost:8180 — yönetici: `.env` `KC_BOOTSTRAP_ADMIN_*` (master realm), uygulama realm'i `hisar` |
 | Mailpit (yalnızca yerel) | http://localhost:8025 — doğrulama ve davet e-postaları |
 
-## Tohum verisi
+## Yerel demo kurumu
 
-> **Not:** `scripts/seed.py` henüz yok; komut çalışmaz. Test kurumu kayıt + onay akışıyla açılır
-> (docs/18 › İnsan hesapları, Bilinen eksikler).
+Tohum betiği yok (TB, 2026-10-24: kaldırıldı); kurum gerçek akışla açılır, böylece kayıt, onay ve izolasyon da
+denenmiş olur. Çok kiracı izolasyonunu görmek için iki kurum aç.
 
-```bash
-uv run python -m scripts.seed
-```
+1. http://portal.localhost:8088 › **Hesap oluştur**; doğrulama e-postası Mailpit'te (http://localhost:8025).
+2. Kurum başvurusunu gönder, sonra onayla:
+   ```bash
+   cd infra && make tenant-pending && make tenant-approve s=<kısa-ad>
+   ```
+3. Örnek koleksiyon (İK yönetmelikleri), şablondan asistan ve API anahtarı:
+   ```bash
+   make eval-setup s=<kısa-ad> t=ik-politika
+   ```
+4. Diğer şablonlar portalın Katalog sayfasından (e-posta, iş takip, IT, finans asistanları; docs/demo/senaryo.md).
 
-Oluşturur: iki kiracı (`acme`, `globex`), her birinde bir admin kullanıcı, birer
-koleksiyon, ve üç katalog şablonu. Çok kiracı izolasyonunu test etmek için iki
-kiracı şart — tek kiracıyla sızıntı hataları görünmez.
+Otomatik yol: `npx playwright test e2e/journey.setup.ts` her koşuda yeni bir test kurumu açar (koşu sonunda askıya
+alınır).
 
 ## Doğrulama
 
