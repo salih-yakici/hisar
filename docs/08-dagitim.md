@@ -509,6 +509,13 @@ email=…`; geçici parola bir kez gösterilir, ilk girişte parola değişimi +
 realm'inden eski rol ve Grafana istemcisi `make kc-ops-cleanup` ile kalkar (ADR-029). Rol ve istemci değişikliği
 de `KeycloakAdminEventOutsideFlow` alarmı üretir — bilinçli.
 
+**Sunucudaki Grafana'ya erişim (TL kararı 2026-10-24: tünelle sürer).** Grafana dışarı açılmaz; SSH tüneliyle
+`http://localhost:3001`. Sunucuda `GF_SECURITY_COOKIE_SECURE=true`: Chrome ve Firefox `localhost`'u güvenli bağlam
+sayar, `Secure` çerezi http'de de kabul eder (Safari etmez — Chrome / Firefox kullan). "missing saved state" /
+"login.OAuthLogin(missing state cookie)" ile giriş döngüsü olursa neden genellikle aynı adresteki yerel Grafana'nın
+eski çerezidir: tarayıcıda `localhost` site verisini sil, yeniden gir. Tünel açıkken yerel yığının `localhost`
+portları (3000, 3001, 4000, 8180, 9090, 9093) sunucuya gider; yerelde çalışırken `127.0.0.1` kullan ya da tüneli kapat.
+
 **Loga sır sızarsa.** Maskeleme üç katmanda (uygulama, Alloy, Traefik sorgu dizesi için
 Alloy) ama yeni bir biçim kaçabilir. Bulununca: (1) maskeleme kuralını düzelt ve testini
 ekle, (2) Loki silme isteği — `POST /loki/api/v1/delete?query=<seçici>&start=&end=`
