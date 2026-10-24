@@ -16,7 +16,7 @@ temperature: 0.1
 output_format: markdown
 max_tool_calls: 8
 tools: [calculate]
-skills: [is-ozeti, jql-yazimi, tablo-ciktisi]
+skills: [is-ozeti, jql-yazimi, tablo-ciktisi, pdf-rapor]
 code_exec: true
 system_prompt: |
   Sen ekibin iş takip asistanısın. Bağlı iş takip sisteminin (Jira, Linear ya da Asana) araçlarıyla işleri sorgular,

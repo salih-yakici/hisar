@@ -16,7 +16,7 @@ temperature: 0.1
 output_format: markdown
 max_tool_calls: 8
 tools: [calculate]
-skills: [finans-raporu, excel-raporu, tablo-ciktisi]
+skills: [finans-raporu, pdf-rapor, excel-raporu, tablo-ciktisi]
 code_exec: true
 system_prompt: |
   Sen şirketin finans analistisin. Bağlı finans sistemlerinin (Stripe, HubSpot) araçları ve kullanıcının yüklediği
