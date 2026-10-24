@@ -818,7 +818,8 @@ TRIGGER runs_finished_immutable   -- success / error satırı değiştirilemez (
 GRANT SELECT (özet sütunları) ON runs TO hisar_ro   -- input / output / required_action kapalı
 ```
 Veri taşındı (`api_runs` → üst satırlar, `assistant_runs` → satırlar, `api_run_id` → `parent_id`);
-`assistant_ops_health` yeni tablodan. Eski iki tablo okunmaz, yazılmaz; sonraki aşamanın göçünde silinir.
+`assistant_ops_health` yeni tablodan. Eski iki tablo okunmaz, yazılmaz; **göç 0069 (TB5.1) ile silindi** (yukarıdaki
+`assistant_runs` ve `api_runs` tanımları tarihçe içindir).
 
 **Göç 0056 (H20 adım 7b):** arka plan koşusunun yürütme verisi satırda (DBOS'ta yalnızca koşu kimliği):
 ```sql
@@ -1054,6 +1055,9 @@ CREATE TABLE store_migrations (v);                                    -- paketin
 ```
 
 Hepsi RLS + FORCE, hisar_ro kapalı. Görev belleğinin ad alanı `task.<görev kimliği>`; görev silinince gider.
+
+**Göç 0069 (TB5.1, ANAYASA §15.25):** `assistant_runs` ve `api_runs` silindi (göç 0055'ten beri okunmuyordu; koşu
+izi `runs`'ta). Bağlı görünüm ya da yabancı anahtar yoktu; veri taşınmadı.
 
 ## Asistan arşivi (göç 0065, ADR-074)
 

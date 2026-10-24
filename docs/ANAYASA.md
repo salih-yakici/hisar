@@ -786,8 +786,7 @@ yine kırılır.
     (`modules/conversations/services/chat_calls.py`, M5). Değerlendirmeyi ayrı sürece almak §16'daki koşula bağlı.
 24. **Kapandı (M4 adım 3, ADR-067):** evaluation'ın `AssistantFacts`'i studio'da
     (`modules/studio/adapters/assistant_facts.py`); portal `eval_scope` uygulamayı bağlamadan alır.
-25. **Eski koşu tabloları** (`assistant_runs`, `api_runs`): H20 adım 7'den (göç 0055, `runs`) beri okunmaz,
-    yazılmaz → sonraki aşamanın göçünde silinir (§7.9).
+25. **Kapandı (TB5.1, göç 0069):** eski koşu tabloları (`assistant_runs`, `api_runs`) silindi.
 26. **Pazaryeri kapalı altyapı** (MP, ADR-062): `marketplace_enabled` hiçbir kurumda açık değil; uçlar portal-api'de,
     ekran yok. Kurulu ajan gömmede, portal sohbetinde ve değerlendirmede çağrılamaz. Açılış öncesi kontrol listesi
     docs/20 › MP açılışı; tetikleyici §16.

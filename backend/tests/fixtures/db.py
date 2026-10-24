@@ -22,7 +22,7 @@ INIT_DIR = BACKEND.parent / "infra" / "postgres" / "init"
 TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audit_log", "assistants",
                  "assistant_collections", "tenant_guardrails", "assistant_embeds", "mcp_connections",
                  "mcp_pending_actions", "tenant_agent_settings", "assistant_versions", "tenant_publish_rules",
-                 "tenant_skills", "tenant_skill_versions", "generated_files", "api_runs",
+                 "tenant_skills", "tenant_skill_versions", "generated_files",
                  "assistant_mock_tools", "mcp_tools", "tenant_webhooks", "webhook_deliveries",
                  "tool_rules", "api_connections", "api_operations", "change_requests", "tenant_approval_rules",
                  "tenant_sandbox_domains", "mcp_oauth_clients", "mcp_user_links", "agent_tasks", "task_events",
@@ -226,9 +226,6 @@ async def _seed_tenant(sessions, slug: str) -> dict:
         await s.execute(text("INSERT INTO assistant_mock_tools (tenant_id, assistant_id, connection, tool, "
                              "input_schema) VALUES (:t, :a, 'ik-sistemi', 'izin_bakiyesi', '{}'::jsonb)"),
                         {"t": ids["tenant"], "a": ids["assistant"]})
-        await s.execute(text("INSERT INTO api_runs (tenant_id, key_ref, model, status, input) "
-                             "VALUES (:t, :k, 'assistant:x', 'completed', '{}'::jsonb)"),
-                        {"t": ids["tenant"], "k": "c" * 24})
         await s.execute(text("INSERT INTO generated_files (tenant_id, user_subject, assistant_slug, name, size, "
                              "content_type, object_key, expires_at) VALUES (:t, 'u', 'a', 'r.xlsx', 4, "
                              "'application/octet-stream', :k, now() + interval '7 days')"),
