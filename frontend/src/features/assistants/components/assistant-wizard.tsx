@@ -117,6 +117,7 @@ function WizardBody({
         stream: true,
         model: "strong",
         temperature: 0.2,
+        max_tool_calls: 8,
         output_format: "markdown",
         system_prompt: "",
         ...(template ? fromTemplate(template) : BLANK),
@@ -151,7 +152,7 @@ function WizardBody({
             body: {
               name: v.name,
               description: v.description || null,
-              definition: definitionOf(v, assistant.definition),
+              definition: definitionOf(v),
               collection_ids: v.collection_ids,
             },
           })

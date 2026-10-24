@@ -12,6 +12,7 @@ export const BLANK: Partial<WizardValues> = {
   stream: true,
   model: "strong",
   temperature: 0.2,
+  max_tool_calls: 8,
   output_format: "markdown",
   system_prompt:
     "Sen kurumun asistanısın. Sorulara kısa, doğru ve Türkçe cevap ver. Bilmediğin ya da araçlardan gelmeyen bilgiyi uydurma.",
@@ -27,6 +28,7 @@ export function fromTemplate(t: Template): Partial<WizardValues> {
     stream: d.stream ?? true,
     model: d.model,
     temperature: d.temperature ?? 0.2,
+    max_tool_calls: d.max_tool_calls ?? 8,
     output_format: d.output_format ?? "markdown",
     system_prompt: d.system_prompt,
   }
@@ -53,13 +55,14 @@ export function fromAssistant(a: Assistant): WizardValues {
     stream: d.stream ?? true,
     model: d.model,
     temperature: d.temperature ?? 0.2,
+    max_tool_calls: d.max_tool_calls ?? 8,
     output_format: d.output_format ?? "markdown",
     system_prompt: d.system_prompt,
   }
 }
-export function definitionOf(v: WizardValues, base?: Definition): Definition {
+export function definitionOf(v: WizardValues): Definition {
   return {
-    max_tool_calls: base?.max_tool_calls ?? 8,
+    max_tool_calls: v.max_tool_calls,
     model: v.model,
     system_prompt: v.system_prompt.trim(),
     tools: v.tools,

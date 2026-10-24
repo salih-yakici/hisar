@@ -78,6 +78,11 @@ export const wizardSchema = z.object({
   stream: z.boolean(),
   model: z.string().min(1),
   temperature: z.number().min(0).max(1),
+  max_tool_calls: z
+    .number({ message: k("1 ile 64 arasında bir sayı yaz.") })
+    .int(k("1 ile 64 arasında bir sayı yaz."))
+    .min(1, k("1 ile 64 arasında bir sayı yaz."))
+    .max(64, k("1 ile 64 arasında bir sayı yaz.")),
   output_format: z.enum(["markdown", "text"]),
   system_prompt: promptField(PROMPT_MAX_DEFAULT),
 })
@@ -109,7 +114,7 @@ export const WIZARD_STEPS = [
   {
     id: "davranis",
     label: k("Davranış"),
-    fields: ["model", "temperature", "output_format", "system_prompt", "stream"],
+    fields: ["model", "temperature", "max_tool_calls", "output_format", "system_prompt", "stream"],
   },
   { id: "koruma", label: k("Koruma"), fields: [] },
   { id: "dene", label: k("Dene ve yayınla"), fields: [] },

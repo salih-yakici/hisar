@@ -4,6 +4,7 @@ import { Controller, useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { FormField } from "@/components/shared/form-field"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import { distinctModels } from "@/lib/models/distinct"
@@ -17,6 +18,8 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
   const { errors } = form.formState
   const model = useWatch({ control: form.control, name: "model" })
   const temperature = useWatch({ control: form.control, name: "temperature" })
+  const turns = useWatch({ control: form.control, name: "max_tool_calls" })
+  const codeExec = useWatch({ control: form.control, name: "code_exec" })
   const slug = useWatch({ control: form.control, name: "template_slug" })
   const template = templates.find((x) => x.slug === slug)
   const { t } = useTranslation()
@@ -81,6 +84,29 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
           <span>{t("Tutarlı — doküman sorularında önerilen")}</span>
           <span>{t("Yaratıcı")}</span>
         </div>
+        <FormField
+          id="wz-turns"
+          label={t("Araç turu sınırı")}
+          error={errors.max_tool_calls?.message}
+          help={
+            codeExec && turns < 16
+              ? t("Kod çalıştıran asistanda en az 16 önerilir (dosya okuma, hesap, grafik, rapor ayrı turlar).")
+              : t("Bir cevapta en çok kaç araç adımı (arama, kod, bağlı sistem). Kurumun sınırını aşamaz.")
+          }
+        >
+          {(aria) => (
+            <Input
+              id="wz-turns"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={64}
+              className="w-28 tabular-nums"
+              {...aria}
+              {...form.register("max_tool_calls", { valueAsNumber: true })}
+            />
+          )}
+        </FormField>
         <Controller
           control={form.control}
           name="stream"

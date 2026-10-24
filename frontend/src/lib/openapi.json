@@ -2968,7 +2968,7 @@
           },
           "max_tool_calls": {
             "default": 8,
-            "maximum": 8.0,
+            "maximum": 64.0,
             "minimum": 1.0,
             "title": "Max Tool Calls",
             "type": "integer"

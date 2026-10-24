@@ -54,7 +54,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `chat_attachment_chars` | tenant | 60 000 | portal-api: bir dosyanın metni bunda kırpılır; konuşmanın eklerinin toplamı aşarsa `attachment_budget_full`. agent-service ayrıca model bağlamına sığacak kadar kırpar | **ADR-038 — uygulanıyor** |
 | `chat_attachments_per_hour` | tenant | 30 | portal-api: kişi başına saatlik ek yükleme (`rate_limited`) | **ADR-038 — uygulanıyor** |
 | `request_output_tokens` | tenant | 8 000 | agent-service | **0.4 — uygulanıyor** |
-| `agent_max_turns` | tenant | 64 | agent-service: koşu başına araç turu; tek sınır bu (asistanın `max_tool_calls`'u arayüze alan gelene kadar kullanılmaz, TL 2026-10-20); kaçak döngüye karşı bağlam bütçesi, sandbox oturum süresi | **1.5 — uygulanıyor** |
+| `agent_max_turns` | tenant | 64 | agent-service: koşu başına araç turu tavanı; asistanın kendi sınırı (sihirbaz › Davranış › Araç turu sınırı, 1–64, varsayılan 8) bunun altında kalır (TB1.3); kaçak döngüye karşı bağlam bütçesi, sandbox oturum süresi | **1.5 — uygulanıyor** |
 | `agent_concurrency` | tenant | 3 | agent-service semaforu (süreç içi) | **1.5 — uygulanıyor** |
 | `tool_call_timeout_s` | tenant | 30 | agent-service | **1.5 — uygulanıyor** |
 | `context_chunks` | tenant | 8 | rag-service `top_k` tavanı | **1.4 — uygulanıyor** |

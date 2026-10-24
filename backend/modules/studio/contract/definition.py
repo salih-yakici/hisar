@@ -21,7 +21,8 @@ SLUG_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$")
 PROMPT_MAX = 20000
 NAME_MAX = 80
 DESCRIPTION_MAX = 500
-MAX_TOOL_CALLS = 8
+MAX_TOOL_CALLS = 64                # tavan; koşuda kurumun agent_max_turns kısıtı da ayrıca keser (TB1.3)
+DEFAULT_TOOL_CALLS = 8             # kayıtlı tanımların varsayılanı (parmak izi değişmesin)
 MAX_SKILLS = 6
 INSTALLED_AGENT = re.compile(r"agent:[a-z0-9][a-z0-9-]{1,62}")   # pazaryerinden kurulu ajan (MP adım 4)
 RESERVED_SLUGS = frozenset({"dokuman-asistani", "genel-asistan", "taslak"})   # yerleşik asistan + taslak (docs/03)
@@ -49,7 +50,7 @@ class Definition:
     tools: tuple[str, ...]
     temperature: float = 0.2
     output_format: str = "markdown"
-    max_tool_calls: int = MAX_TOOL_CALLS
+    max_tool_calls: int = DEFAULT_TOOL_CALLS
     skills: tuple[str, ...] = ()          # skill deposu (ADR-045): platform ya da kurumun yayınlanmış skill'leri
     mcp: tuple[str, ...] = ()             # kiracının onaylı MCP bağlantılarının kısa adları (ADR-021)
     stream: bool = True                   # cevap yazıldıkça akar (platform CHAT_STREAMING kapalıysa etkisiz)
@@ -82,7 +83,7 @@ class Definition:
         return cls(model=str(d.get("model", "strong")), system_prompt=str(d.get("system_prompt", "")),
                    tools=tuple(d.get("tools") or ()), temperature=float(d.get("temperature", 0.2)),
                    output_format=str(d.get("output_format", "markdown")),
-                   max_tool_calls=int(d.get("max_tool_calls", MAX_TOOL_CALLS)),
+                   max_tool_calls=int(d.get("max_tool_calls", DEFAULT_TOOL_CALLS)),
                    skills=tuple(d.get("skills") or ()), mcp=tuple(d.get("mcp") or ()),
                    stream=bool(d.get("stream", True)), mcp_write=bool(d.get("mcp_write", False)),
                    code_exec=bool(d.get("code_exec", False)), api_write=str(d.get("api_write") or "off"),

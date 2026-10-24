@@ -212,7 +212,7 @@
   "Kuru çalıştırma: önizlemede yazma işlemleri (kayıt açma, güncelleme) gerçek sisteme gitmez; asistan ne yapacağını gösterir. Gerçek işlem Sohbet ekranında, kullanıcı onayıyla yapılır.": "Dry run: in the preview, write actions (creating, updating records) are not sent to the real system; the agent shows what it would do. Real actions happen in Chat, with user approval.",
   "+ {{name}}": "+ {{name}}",
   "Akış": "Streaming",
-  "Araç turu sınırı": "Tool round limit",
+  "Araç turu sınırı": "Tool step limit",
   "Asgari değerlendirme skoru": "Minimum evaluation score",
   "Asistan yayınlanana kadar bu ad API'de çalışmaz.": "This name does not work in the API until the agent is published.",
   "Asistanı taslak olarak oluştur; sonra burada önizler ve yayınlarsın.": "Create the agent as a draft; then preview and publish it here.",
@@ -394,5 +394,8 @@
   "Otonom görevde": "In autonomous tasks",
   "Yalnızca kendisi yapan (kademe 3–4) görevlerde çalışır; sohbette ve API'de etkisizdir.": "Only applies to tasks that act on their own (levels 3–4); no effect in chat or the API.",
   "Onaylı bir MCP bağlantın yok. <link>MCP ekranından</link> (yeni sekmede açılır) İK, ERP gibi sistemlerini bağla; buraya dönünce listede görünür.": "You don't have an approved MCP connection. Connect systems like HR or ERP <link>from the MCP screen</link> (opens in a new tab); they appear here when you come back.",
-  "Henüz koleksiyon yok. <link>Koleksiyon oluştur</link> (yeni sekmede açılır) ve dokümanlarını yükle; buraya dönünce listede görünür.": "No collections yet. <link>Create a collection</link> (opens in a new tab) and upload your documents; it appears here when you come back."
+  "Henüz koleksiyon yok. <link>Koleksiyon oluştur</link> (yeni sekmede açılır) ve dokümanlarını yükle; buraya dönünce listede görünür.": "No collections yet. <link>Create a collection</link> (opens in a new tab) and upload your documents; it appears here when you come back.",
+  "1 ile 64 arasında bir sayı yaz.": "Enter a number between 1 and 64.",
+  "Kod çalıştıran asistanda en az 16 önerilir (dosya okuma, hesap, grafik, rapor ayrı turlar).": "At least 16 is recommended for assistants that run code (reading files, calculating, charting and reporting are separate steps).",
+  "Bir cevapta en çok kaç araç adımı (arama, kod, bağlı sistem). Kurumun sınırını aşamaz.": "How many tool steps (search, code, connected systems) one answer may take at most. It cannot exceed your organization's limit."
 }

@@ -31,6 +31,7 @@ describe("adım adım form", () => {
       skills: [],
       model: "strong",
       temperature: 0.2,
+      max_tool_calls: 8,
       output_format: "markdown",
       system_prompt: "x",
       mcp: [],

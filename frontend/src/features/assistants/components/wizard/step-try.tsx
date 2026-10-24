@@ -38,7 +38,7 @@ export function StepTry({
 }) {
   const { t } = useTranslation()
   const draft: AssistantDraft = {
-    definition: definitionOf(values, assistant?.definition),
+    definition: definitionOf(values),
     collection_ids: values.collection_ids,
   }
   if (!assistant) {

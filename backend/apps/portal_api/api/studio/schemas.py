@@ -40,7 +40,7 @@ class DefinitionIO(BaseModel):
     tools: list[str] = Field(max_length=10)
     temperature: float = Field(default=0.2, ge=0, le=1)
     output_format: Literal["markdown", "text"] = "markdown"
-    max_tool_calls: int = Field(default=8, ge=1, le=8)
+    max_tool_calls: int = Field(default=8, ge=1, le=64)
     skills: list[str] = Field(default_factory=list, max_length=6)
     mcp: list[str] = Field(default_factory=list, max_length=100)   # bağlantı kısa adları; sınır mcp_per_assistant
     stream: bool = True                                           # cevap yazıldıkça aksın
