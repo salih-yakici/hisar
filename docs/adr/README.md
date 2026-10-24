@@ -2701,7 +2701,10 @@ claim 49–103 ms, havuzsuz ~1 sn, kurumun ilk oturumu 2–2,7 sn (Docker yolu 1
 büyük imajla beklenir, §15 madde 27).
 
 **Kalan riskler.**
-- **K6:** `/workspace` ve `/tmp`'de `noexec` yok (`emptyDir` / `local-path` desteklemez); gVisor altında kabul.
+- **K6 — kabul edilen risk (TB5.7, 2026-10-24):** `/workspace` ve `/tmp`'de `noexec` yok (`emptyDir` / `local-path`
+  desteklemez). Kod çalıştırmak sandbox'ın amacı olduğundan `noexec` yalnızca derinlik katmanıydı; yazılan ikili gVisor
+  çekirdeğinde (runsc, sunucuda doğrulandı SG 2026-10-20), ağsız ya da çıkış vekiliyle, Pod Security `restricted` ve
+  kaynak sınırlarıyla çalışır. Yeniden açılma koşulu: `noexec` destekli CSI geçici disk (M1 K6 b) ya da gVisor'suz kurulum.
 - **`sandboxd` kimliksiz** (gRPC / REST, düz metin): koruma ağ politikası (giriş yalnızca sandbox-service pod'larından)
   + Pod Security + gVisor; proje kimlik doğrulama eklerse açılır.
 - **`sandboxd`'nin sürümlü imajı yok (K9):** v1.0.6 commit'inden projenin Dockerfile'ıyla derlenir; resmî imaj çıkınca geçilir.
