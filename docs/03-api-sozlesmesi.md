@@ -21,7 +21,8 @@ Operatör konsolu `apps/ops_api`.
 ### Oturum ve CSRF
 
 - Oturum Redis'te; tarayıcıda yalnızca opak kimlik: `hisar_session` çerezi
-  (HttpOnly, SameSite=Lax, üretimde Secure). Token tarayıcıya verilmez.
+  (HttpOnly, SameSite=Lax, Path=/). Üretimde Secure ve `__Host-` önekli (`__Host-hisar_session`, Domain yok): alt
+  alan adı çerezi ezemez (docs/09 Y7). Yerel http'de önek geçersiz olduğundan düz ad. Token tarayıcıya verilmez.
 - Oturum içeriği: `subject`, `email`, `email_verified`, `tenant_id | null`. Rol ve
   gruplar her istekte `users` tablosundan okunur (anında geri alınabilsin).
 - GET dışındaki her istek `X-Hisar-CSRF: 1` başlığı ister; yoksa `csrf_required`
@@ -56,8 +57,8 @@ için parola sorulmaz, yeni token organizasyonu taşır); kiracı var → panel.
 `next` yalnızca göreli yol kabul eder (açık yönlendirme yok).
 
 **Giriş CSRF'i.** `/auth/login` ve `/auth/register`, `state`'i kısa ömürlü
-`hisar_login` çerezine de yazar (HttpOnly, SameSite=Lax, `Path=/auth/callback`,
-10 dk). Callback çerez ile `state` sabit zamanlı eşleşmezse `invalid_login_state`
+`hisar_login` çerezine de yazar (HttpOnly, SameSite=Lax, `Path=/` — `__Host-` öneki kök yol ister; üretimde
+`__Host-hisar_login`, 10 dk). Callback çerez ile `state` sabit zamanlı eşleşmezse `invalid_login_state`
 döner: başka bir tarayıcıda başlatılmış girişin geri dönüşü oturum açamaz.
 Yeniden girişte önceki oturum silinir.
 
@@ -945,7 +946,8 @@ GET /activity                                 (owner/admin) → [{action, at}]  
 
 ### Operatör konsolu — ops-api (ADR-029)
 
-Ayrı süreç ve ana makine (`OPS_HOST`); `/api` öneki Traefik'te kalkar. Oturum `hisar_ops_session` (SameSite=Strict),
+Ayrı süreç ve ana makine (`OPS_HOST`); `/api` öneki Traefik'te kalkar. Oturum `hisar_ops_session` (SameSite=Strict; üretimde
+`__Host-` önekli, giriş çerezi de),
 değişiklikler `X-Hisar-CSRF` ister. Müşteri portal-api'sinde bu yollar yoktur.
 
 ```

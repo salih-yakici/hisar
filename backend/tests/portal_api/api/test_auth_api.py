@@ -3,7 +3,6 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from apps.portal_api.api.platform.security import SESSION_COOKIE
 from apps.portal_api.config import get_ops_settings as get_settings
 from hisar_core.identity import Role
 from modules.platform.contract import TenantStatus
@@ -11,6 +10,8 @@ from modules.platform.contract import TenantStatus
 from ..fakes import claims
 from .conftest import CSRF
 from .conftest import sign_in as _sign_in
+
+SESSION_COOKIE = "hisar_session"     # yerel (http): düz ad; Secure'da __Host- öneki
 
 
 async def test_callback_sets_hardened_cookie_and_redirects_to_portal(client, idp, world):
@@ -22,10 +23,10 @@ async def test_callback_sets_hardened_cookie_and_redirects_to_portal(client, idp
     assert f"{SESSION_COOKIE}=" in cookie and "httponly" in cookie and "samesite=lax" in cookie and "path=/" in cookie
 
 
-async def test_login_sets_binding_cookie_scoped_to_callback(client):
+async def test_login_sets_binding_cookie(client):
     r = await client.get("/auth/login")
     cookie = next(h for h in r.headers.get_list("set-cookie") if h.startswith("hisar_login=")).lower()
-    assert "httponly" in cookie and "path=/auth/callback" in cookie and "samesite=lax" in cookie
+    assert "httponly" in cookie and "path=/" in cookie and "samesite=lax" in cookie
 
 
 async def test_login_passes_chosen_language_to_idp(client, idp):
@@ -36,22 +37,24 @@ async def test_login_passes_chosen_language_to_idp(client, idp):
     assert (await client.get("/auth/login", params={"lang": "de"})).status_code == 422
 
 
-@pytest.mark.parametrize(
-    ("api_url", "path"),
-    [("http://localhost:8100", "/auth/callback"), ("http://portal.localhost:8088/api", "/api/auth/callback"),
-     ("https://portal.hisar.test/api/", "/api/auth/callback")],
-)
-async def test_binding_cookie_path_follows_proxy_prefix(client, monkeypatch, api_url, path):
-    """1.2c: ters proxy portal-api'yi /api önekiyle sunar. Çerez yolu /auth/callback kalırsa tarayıcı
-    /api/auth/callback'e göndermez → her giriş invalid_login_state (E2E konteyner koşusunda bulundu)."""
+async def test_secure_cookies_use_host_prefix(client, world, idp, monkeypatch):
+    """docs/09 Y7: Secure'da çerezler `__Host-` önekli — Path=/, Domain yok; alt alan adı çerezi ezemez."""
     from apps.portal_api.config import get_portal_settings
 
-    monkeypatch.setenv("PORTAL_API_URL", api_url)
+    monkeypatch.setenv("SESSION_COOKIE_SECURE", "true")
     get_portal_settings.cache_clear()
     try:
         r = await client.get("/auth/login")
-        cookie = next(h for h in r.headers.get_list("set-cookie") if h.startswith("hisar_login=")).lower()
-        assert f"path={path};" in cookie or cookie.endswith(f"path={path}")
+        login = next(h for h in r.headers.get_list("set-cookie") if h.startswith("__Host-hisar_login=")).lower()
+        assert "secure" in login and "path=/" in login and "domain=" not in login
+        world.add_tenant("acme")
+        client.cookies.set("__Host-hisar_login", r.cookies["__Host-hisar_login"])   # http istemci Secure göndermez
+        state = parse_qs(urlparse(r.headers["location"]).query)["state"][0]
+        login_req, _ = idp.authorized[-1]
+        r = await client.get("/auth/callback", params={"code": idp.issue(claims("u1", "acme"), login_req.nonce),
+                                                       "state": state})
+        session = next(h for h in r.headers.get_list("set-cookie") if h.startswith("__Host-hisar_session="))
+        assert "secure" in session.lower() and "domain=" not in session.lower()
     finally:
         get_portal_settings.cache_clear()
 

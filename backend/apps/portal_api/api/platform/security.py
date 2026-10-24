@@ -1,6 +1,7 @@
 """İstek düzeyi kimlik: çerez → oturum → Principal; CSRF başlığı (docs/03 › Oturum ve CSRF)."""
 from fastapi import Depends, Request
 
+from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import get_session_store
 from apps.portal_api.wiring.platform import get_access_service
 from hisar_core.errors import AppError, bind_tenant
@@ -9,8 +10,8 @@ from modules.platform.domain.session import SessionData
 from modules.platform.ports import SessionStore
 from modules.platform.services.access import AccessService
 
-SESSION_COOKIE = "hisar_session"
-LOGIN_COOKIE = "hisar_login"      # girişi başlatan tarayıcıya bağlar (security Z1)
+_SESSION = "hisar_session"
+_LOGIN = "hisar_login"      # girişi başlatan tarayıcıya bağlar (security Z1)
 CSRF_HEADER = "x-hisar-csrf"
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 # Tarayıcıdan değil Keycloak'tan gelir; imzalı logout_token ile doğrulanır
@@ -19,6 +20,20 @@ _CSRF_EXEMPT = {"/auth/backchannel-logout", "/v1/embed/sessions", "/embed/v1/cha
 # Önekle çerezsiz uçlar: görev olay tetiği (OT O2) — kimlik imza ya da gizli adres; önek "/" ile biter (segmentsiz
 # önek atlatması yok)
 _CSRF_EXEMPT_PREFIXES = ("/v1/tasks/",)
+
+
+def cookie_name(base: str, secure: bool) -> str:
+    """`__Host-` öneki (docs/09 Y7): tarayıcı yalnızca Secure, Path=/ ve Domain'siz çerezi kabul eder; alt alan adı
+    çerezi ezemez. Yerelde (http, Secure yok) önek geçersiz olduğundan düz ad."""
+    return f"__Host-{base}" if secure else base
+
+
+def session_cookie() -> str:
+    return cookie_name(_SESSION, get_portal_settings().session_cookie_secure)
+
+
+def login_cookie() -> str:
+    return cookie_name(_LOGIN, get_portal_settings().session_cookie_secure)
 
 
 async def require_csrf(request: Request) -> None:
@@ -30,7 +45,7 @@ async def require_csrf(request: Request) -> None:
 
 
 def session_id(request: Request) -> str | None:
-    return request.cookies.get(SESSION_COOKIE)
+    return request.cookies.get(session_cookie())
 
 
 async def current_session(request: Request, store: SessionStore = Depends(get_session_store)) -> SessionData:

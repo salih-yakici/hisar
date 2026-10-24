@@ -5,7 +5,13 @@ from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from apps.portal_api.api.platform.schemas import FeaturesOut, MeOut, SignupOut, TenantOut
-from apps.portal_api.api.platform.security import LOGIN_COOKIE, SESSION_COOKIE, client_ip, current_session, session_id
+from apps.portal_api.api.platform.security import (
+    client_ip,
+    current_session,
+    login_cookie,
+    session_cookie,
+    session_id,
+)
 from apps.portal_api.api.schemas import LogoutOut
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import get_features, get_model_catalog
@@ -20,12 +26,12 @@ _BACKCHANNEL_MAX_BODY = 16_384
 
 
 def _to_idp(start: LoginStart) -> RedirectResponse:
-    """Keycloak'a yönlendir ve girişi bu tarayıcıya bağla (yalnızca callback yoluna gönderilir)."""
+    """Keycloak'a yönlendir ve girişi bu tarayıcıya bağla (`__Host-` öneki Path=/ ister, Y7)."""
     s = get_portal_settings()
     response = RedirectResponse(start.authorize_url, 302)
     response.set_cookie(
-        LOGIN_COOKIE, start.browser_binding, max_age=s.login_state_ttl_s, httponly=True,
-        samesite="lax", secure=s.session_cookie_secure, path=s.callback_cookie_path,
+        login_cookie(), start.browser_binding, max_age=s.login_state_ttl_s, httponly=True,
+        samesite="lax", secure=s.session_cookie_secure, path="/",
     )
     return response
 
@@ -52,22 +58,23 @@ async def callback(
     if not code or not state:   # Keycloak ?error=... ile döndüğünde de buraya düşer
         raise AppError("invalid_login_state", 400, "Giriş tamamlanamadı; yeniden dene")
     sid, next_path = await auth.complete_login(
-        code, state, request.cookies.get(LOGIN_COOKIE), client_ip(request), previous_session=session_id(request),
+        code, state, request.cookies.get(login_cookie()), client_ip(request), previous_session=session_id(request),
     )
     s = get_portal_settings()
     response = RedirectResponse(f"{s.portal_url}{next_path}", 302)
     response.set_cookie(
-        SESSION_COOKIE, sid, max_age=s.session_max_s, httponly=True,
+        session_cookie(), sid, max_age=s.session_max_s, httponly=True,
         samesite="lax", secure=s.session_cookie_secure, path="/",
     )
-    response.delete_cookie(LOGIN_COOKIE, path=s.callback_cookie_path)
+    response.delete_cookie(login_cookie(), path="/", secure=s.session_cookie_secure, httponly=True)
     return response
 
 
 @router.post("/logout", response_model=LogoutOut)
 async def logout(request: Request, auth: LoginService = Depends(get_auth_service)):
     response = JSONResponse(LogoutOut(logout_url=await auth.logout(session_id(request))).model_dump())
-    response.delete_cookie(SESSION_COOKIE, path="/")
+    response.delete_cookie(session_cookie(), path="/", secure=get_portal_settings().session_cookie_secure,
+                           httponly=True)
     return response
 
 

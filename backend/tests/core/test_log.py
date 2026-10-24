@@ -17,6 +17,7 @@ from hisar_core.log import JsonFormatter, job_id_var, redact, request_id_var, te
         ("/auth/callback?code=abc123&state=xyz", "abc123"),
         ("client_secret=s3cr3t-deger", "s3cr3t-deger"),
         ("cookie: hisar_session=oturum-degeri", "oturum-degeri"),
+        ("cookie: __Host-hisar_session=oturum-degeri", "oturum-degeri"),
     ],
 )
 def test_redact_hides_secret_values(raw, leak):

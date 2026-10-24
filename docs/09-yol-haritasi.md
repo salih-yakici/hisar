@@ -62,7 +62,7 @@ Bu aşama bittiğinde platform **tam**; sadece vanaları kısık.
 
 | Madde | Ne | Hedef |
 |---|---|---|
-| 2. tur Y7 | Oturum çerezlerine `__Host-` öneki (alt alan adından çerez enjeksiyonu) | Müşteri içeriği sunan yeni bir alt alan adı eklenirse, ondan önce |
+| 2. tur Y7 | ~~Oturum çerezlerine `__Host-` öneki (alt alan adından çerez enjeksiyonu)~~ **✅ 2026-10-24 (TB5.3)** — portal ve ops oturum / giriş çerezleri Secure'da `__Host-` önekli, Path=/, Domain yok; geçişte herkes bir kez yeniden giriş yapar | — |
 | ~~2. tur Y5~~ | `invites_per_day`, `users_per_tenant` kısıtları; `user_in_other_tenant` sızıntısının docs/03'te kabulü | **✅ 1.2.5b** — Keycloak'tan önce denetlenir, canlı doğrulandı (hesap/e-posta oluşmadı) |
 | 2. tur Y11 | `user.updated` eski rolü, `user.*`/`api_key.*` yapanın `user_id`'si, backchannel iptal kaydı; ~~`idempotency_keys` süpürücü~~ (**✅ 1.3**, ingest-worker süpürücüsü) | 1.3 sonu |
 | 1. tur Ö2 | ~~`ensure_org` var olan organizasyonu körce benimsiyor~~ **✅ 2026-10-24 (TB5.4)** — organizasyon `hisar_tenant_id` özniteliğiyle açılır, kimliği hemen kayda yazılır; aynı kısa adlı başka organizasyon `identity_conflict`. Kalıcı kurum silme yolu henüz yok; geldiğinde organizasyonu da siler | Kiracı silme |

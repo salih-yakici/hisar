@@ -42,7 +42,7 @@ from apps.ops_api.dependencies import (
     get_pricing,
 )
 from apps.ops_api.views.health import PERIODS, OpsHealthService
-from apps.portal_api.api.platform.security import client_ip
+from apps.portal_api.api.platform.security import client_ip, cookie_name
 from apps.portal_api.api.platform.sso import config_out
 from apps.portal_api.api.schemas import AssistantHealthReportOut, LogoutOut, NamedUsageOut, UsageDayOut
 from apps.portal_api.api.views.usage import health_report_out, metrics_out
@@ -58,15 +58,20 @@ from modules.platform.services.ops_console import OpsConsoleService
 from modules.platform.services.ops_limits import OpsLimitsService
 from modules.platform.services.ops_sso import OpsSsoService
 
-OPS_SESSION_COOKIE = "hisar_ops_session"
-OPS_LOGIN_COOKIE = "hisar_ops_login"
+
+def _session_cookie() -> str:
+    return cookie_name("hisar_ops_session", get_ops_settings().session_cookie_secure)
+
+
+def _login_cookie() -> str:
+    return cookie_name("hisar_ops_login", get_ops_settings().session_cookie_secure)
 
 auth_router = APIRouter(prefix="/auth")
 router = APIRouter(prefix="/ops")
 
 
 async def current_operator(request: Request, auth: LoginService = Depends(get_ops_auth_service)) -> SessionData:
-    return await auth.session(request.cookies.get(OPS_SESSION_COOKIE))
+    return await auth.session(request.cookies.get(_session_cookie()))
 
 
 def _actor(op: SessionData) -> str:
@@ -80,8 +85,8 @@ async def login(request: Request, next: str | None = None, auth: LoginService = 
     s = get_ops_settings()
     start = await auth.begin_login(next or "/yonetim", client_ip(request))
     response = RedirectResponse(start.authorize_url, 302)
-    response.set_cookie(OPS_LOGIN_COOKIE, start.browser_binding, max_age=s.login_state_ttl_s, httponly=True,
-                        samesite="lax", secure=s.session_cookie_secure, path="/api/auth/callback")
+    response.set_cookie(_login_cookie(), start.browser_binding, max_age=s.login_state_ttl_s, httponly=True,
+                        samesite="lax", secure=s.session_cookie_secure, path="/")      # __Host- Path=/ ister (Y7)
     return response
 
 
@@ -92,25 +97,26 @@ async def callback(request: Request, code: str | None = None, state: str | None 
     try:
         if not code or not state:
             raise AppError("invalid_login_state", 400, "Giriş tamamlanamadı; yeniden dene")
-        sid, next_path = await auth.complete_login(code, state, request.cookies.get(OPS_LOGIN_COOKIE),
+        sid, next_path = await auth.complete_login(code, state, request.cookies.get(_login_cookie()),
                                                    client_ip(request))
     except AppError as exc:
         # Tarayıcı Keycloak'tan buraya döner: ham JSON yerine konsolun giriş sayfası, nedeniyle (rol yok, OTP yok)
         response = RedirectResponse(f"{s.ops_url}/yonetim/giris?{urlencode({'hata': exc.code})}", 302)
-        response.delete_cookie(OPS_LOGIN_COOKIE, path="/api/auth/callback")
+        response.delete_cookie(_login_cookie(), path="/", secure=s.session_cookie_secure, httponly=True)
         return response
     response = RedirectResponse(f"{s.ops_url}{next_path}", 302)
-    response.set_cookie(OPS_SESSION_COOKIE, sid, max_age=s.ops_session_max_s, httponly=True,
+    response.set_cookie(_session_cookie(), sid, max_age=s.ops_session_max_s, httponly=True,
                         samesite="strict", secure=s.session_cookie_secure, path="/")
-    response.delete_cookie(OPS_LOGIN_COOKIE, path="/api/auth/callback")
+    response.delete_cookie(_login_cookie(), path="/", secure=s.session_cookie_secure, httponly=True)
     return response
 
 
 @auth_router.post("/logout", response_model=LogoutOut)
 async def logout(request: Request, auth: LoginService = Depends(get_ops_auth_service)):
-    response = JSONResponse(LogoutOut(logout_url=await auth.logout(request.cookies.get(OPS_SESSION_COOKIE)))
+    response = JSONResponse(LogoutOut(logout_url=await auth.logout(request.cookies.get(_session_cookie())))
                             .model_dump())
-    response.delete_cookie(OPS_SESSION_COOKIE, path="/")
+    response.delete_cookie(_session_cookie(), path="/", secure=get_ops_settings().session_cookie_secure,
+                           httponly=True)
     return response
 
 

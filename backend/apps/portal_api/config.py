@@ -1,6 +1,5 @@
 from functools import lru_cache
 from pathlib import Path
-from urllib.parse import urlparse
 
 from pydantic import Field
 
@@ -124,12 +123,6 @@ class PortalSettings(CoreSettings):
     session_max_s: int = 86400
     login_state_ttl_s: int = 600
     session_cookie_secure: bool = False   # sunucuda true (TLS arkasında)
-
-    @property
-    def callback_cookie_path(self) -> str:
-        """Giriş bağlama çerezinin yolu. Ters proxy portal-api'yi önekle sunar (/api): tarayıcı
-        callback'i /api/auth/callback olarak görür; yol bunu izlemezse çerez gitmez (1.2c)."""
-        return urlparse(self.portal_api_url).path.rstrip("/") + "/auth/callback"
 
     @property
     def keycloak_backchannel_url(self) -> str:
