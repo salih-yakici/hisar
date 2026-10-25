@@ -34,3 +34,10 @@ kendi işlemidir ve denetim kaydına yazılır.
   `load_catalog`'dan geçtiği gidiş-dönüş testi, yetki (üye 403, başka kurum 404), denetim kaydı.
 - Ön yüz: vitest (düğme yalnızca owner / admin), tsc, eslint, prettier; tarayıcıda ekran görüntüsü.
 - E2E yalnızca TL isterse.
+
+## Ek (TL, 2026-10-25): düğmenin yeri ve operatör komutu
+- Düğme asistan sayfasının başlığında, "Arşivle"nin yanında (yayındaki sürüm, yoksa taslak); sürüm başına düğme yok.
+- **Operatör komutu (kurumun izniyle):** `make assistant-export s=<kurum> [a=<asistan>] r="<gerekçe>" [v=<sürüm>]` —
+  asistan verilmezse kurumun asistanları listelenir; dosya `catalog/gelen/<asistan>.yaml` (gitignore'da), aynı dönüşüm
+  ve YAML. Okuma kurumun kendi kapsamında (RLS); kurumun denetim kaydına operatör kimliği ve gerekçe yazılır. "Operatör
+  müşteri verisine erişmez" kararının istisnası: yalnızca kurumun açık izniyle, gerekçe zorunlu (TL: "arkadaşım zaten").

@@ -27,7 +27,7 @@ export function ExportTemplateButton({ id, slug, version }: { id: string; slug: 
   }
 
   return (
-    <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => void onExport()}>
+    <Button type="button" variant="outline" disabled={busy} onClick={() => void onExport()}>
       <FileDownIcon aria-hidden /> {busy ? t("Hazırlanıyor…") : t("Şablon olarak dışa aktar")}
     </Button>
   )

@@ -26,6 +26,7 @@ import { PROMPT_MAX_DEFAULT, WIZARD_STEPS, wizardSchemaFor } from "../schemas"
 import type { WizardValues } from "../schemas"
 import type { Assistant, AssistantDraft, Template } from "../types"
 import { ArchiveControls } from "./archive-controls"
+import { ExportTemplateButton } from "./lifecycle/export-template"
 import { LifecycleStrip } from "./lifecycle"
 import { StepBasics, StepKnowledge } from "./wizard/step-basics"
 import { StepBehavior, StepGuard } from "./wizard/step-behavior"
@@ -225,11 +226,14 @@ function WizardBody({
             </p>
           </div>
           {editing && canManage && (
-            <ArchiveControls
-              assistant={assistant}
-              isOwner={isOwner}
-              onDeleted={() => navigate({ to: "/asistanlar" })}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              {!assistant.archived_at && <ExportTemplateButton id={assistant.id} slug={assistant.slug} />}
+              <ArchiveControls
+                assistant={assistant}
+                isOwner={isOwner}
+                onDeleted={() => navigate({ to: "/asistanlar" })}
+              />
+            </div>
           )}
         </div>
         {editing && assistant.archived_at && (

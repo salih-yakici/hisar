@@ -21,6 +21,7 @@ import socket
 import sys
 import tarfile
 import uuid
+from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
@@ -28,6 +29,7 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from apps.ops_api.dependencies import build_guardrail_sync, build_mcp, build_package_publisher, build_provisioning
+from apps.portal_api.api.studio.template_export import render
 from apps.portal_api.config import get_ops_settings, get_portal_settings
 from apps.portal_api.dependencies import assistant_roles, get_model_catalog, tenant_scope
 from apps.portal_api.views.eval_setup_service import EvalSetupService
@@ -52,6 +54,7 @@ from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
 from modules.platform.contract import TenantStatus
 from modules.platform.services.api_keys import ApiKeysService
 from modules.studio.adapters.catalog_files import load_catalog, load_skills
+from modules.studio.domain.template_export import export_template
 from modules.studio.services.archive import AssistantArchive
 from modules.studio.services.definitions import AssistantDefinitionsService
 from modules.studio.services.publishing import AssistantPublishingService
@@ -169,7 +172,57 @@ async def _package_publish(args: argparse.Namespace) -> int:
         await ops_engine.dispose()
 
 
+# --- kurum asistanını şablon olarak dışa aktarma (SD eki, TL 2026-10-25): kurumun izniyle, gerekçe zorunlu ----------
+# Portaldaki dışa aktarmayla aynı dönüşüm ve YAML; okuma kurumun kendi kapsamında (RLS), denetim kaydı kurumun kaydına
+# operatör kimliği ve gerekçeyle. Asistan verilmezse kurumun asistanları listelenir.
+async def assistant_export(tenant_slug: str, assistant_slug: str | None, reason: str, version: int | None,
+                           out_dir: Path, operator: str) -> int:
+    s = get_portal_settings()
+    engine = make_engine()
+    try:
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+        entry = await PgTenantDirectory(sessions).by_org_alias(tenant_slug)
+        if entry is None:
+            print(f"HATA: kurum bulunamadı: {tenant_slug}")
+            return 1
+        defaults = load_defaults(s.limits_file)
+        scope = tenant_scope(SimpleNamespace(sessions=sessions, limit_defaults=defaults, jobs_client=None))
+        async with scope(entry.tenant_id) as uow:
+            assistants = [a for a in await uow.assistants.list() if not getattr(a, "archived_at", None)]
+            connections = await uow.mcp.list()
+        if assistant_slug is None:
+            for a in assistants:
+                print(f"{a.slug:40} v{a.published_version or '-':<4} {a.name}")
+            return 0
+        found = next((a for a in assistants if a.slug == assistant_slug), None)
+        if found is None:
+            print(f"HATA: asistan bulunamadı: {assistant_slug}")
+            return 1
+        skills = frozenset(load_skills(s.catalog_dir / "skills"))
+        actor = Principal(entry.tenant_id, Actor.USER, operator, Role.OWNER, ())
+        assistant, definition, chosen = await AssistantPublishingService(scope, {}).export_source(
+            actor, found.id, version, reason)
+        cards = tuple(c.catalog_slug for c in connections if c.slug in definition.mcp and c.catalog_slug)
+        out = export_template(assistant.slug, assistant.name, assistant.description, definition,
+                              catalog_skills=skills, cards=cards, collections=len(assistant.collection_ids),
+                              groups=len(assistant.allowed_groups), max_tools=defaults[Limit.TOOLS_PER_ASSISTANT])
+        path = out_dir / f"{assistant.slug}.yaml"
+        await asyncio.to_thread(_write, path, render(out))
+        print(f">> {path} (sürüm {chosen or 'taslak'}); kurumun denetim kaydına yazıldı")
+        return 0
+    finally:
+        await engine.dispose()
+
+
+def _write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
 async def _run(args: argparse.Namespace) -> int:
+    if args.command == "assistant-export":
+        return await assistant_export(args.slug, args.assistant, args.reason, args.version,
+                                      Path(args.out), operator_identity())
     if args.command == "eval-setup":
         return await _eval_setup(args)
     if args.command == "package-publish":
@@ -280,6 +333,12 @@ def main() -> int:
     mode = ev.add_mutually_exclusive_group()
     mode.add_argument("--new-key", action="store_true", help="anahtarı yeniden üret")
     mode.add_argument("--remove", action="store_true", help="kurulumu sil")
+    exp = sub.add_parser("assistant-export", help="kurum asistanını katalog şablonu olarak (SD; kurumun izniyle)")
+    exp.add_argument("slug")
+    exp.add_argument("assistant", nargs="?", help="verilmezse kurumun asistanları listelenir")
+    exp.add_argument("--reason", required=True, help="kurumun izni / gerekçe (kurumun denetim kaydına yazılır)")
+    exp.add_argument("--version", type=int)
+    exp.add_argument("--out", default="../catalog/gelen", help="çıktı dizini (gitignore'da)")
     sub.add_parser("package-publish", help="ajan paketini yayımla (MP): catalog/marketplace/<paket>").add_argument(
         "package")
     rej = sub.add_parser("reject")

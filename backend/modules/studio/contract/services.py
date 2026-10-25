@@ -88,8 +88,8 @@ class AssistantPublishing(Protocol):
                                  flags: dict[str, bool] | None = None, approved: ChangeRequest | None = None
                                  ) -> tuple[PublishRules, ApprovalRules]: ...
 
-    async def export_source(self, actor: Principal, assistant_id: UUID,
-                            version: int | None) -> tuple[Assistant, Definition, int | None]:
+    async def export_source(self, actor: Principal, assistant_id: UUID, version: int | None,
+                            reason: str | None = None) -> tuple[Assistant, Definition, int | None]:
         """Şablon dışa aktarmanın kaynağı (SD): verilen sürüm, yoksa yayındaki, yoksa taslak; owner / admin; denetim."""
         ...
 

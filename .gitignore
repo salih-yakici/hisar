@@ -15,3 +15,6 @@ infra/observability/prometheus/targets/gpu.local.yml
 
 # Güvenlik taraması ham çıktıları (GT): sır bulgusu içerebilir, commit edilmez; özet docs/guvenlik/
 evals/reports/guvenlik/
+
+# Kurumdan alınan şablon taslakları (SD): gözden geçirilip catalog/<ad>.yaml olarak eklenir
+catalog/gelen/

@@ -16,7 +16,9 @@ değişiklikleri var olan asistanları değiştirmez — `version` hangi sürüm
 Kurum yöneticisi asistan sayfasında **Dene ve yayınla › Sürümler › Şablon olarak dışa aktar** ile `<kısa ad>.yaml`
 indirir ve bize gönderir. Bağlantılar, koleksiyonlar, alt asistanlar, gruplar ve kurumun kendi skill'leri dosyada
 yoktur; başındaki yorum neyin çıkarıldığını (tür + sayı) ve katalog kartından kurulmuş bağlantıların adını söyler.
-Kataloğa eklemeden önce:
+Kurumun izniyle operatör de alabilir (sunucuda, `infra/`): `make assistant-export s=<kurum>` asistanları listeler,
+`make assistant-export s=<kurum> a=<asistan> r="<izin / gerekçe>"` dosyayı `catalog/gelen/`'e yazar (gerekçe kurumun
+denetim kaydına girer). Kataloğa eklemeden önce:
 
 1. **Kurum izi:** talimatta ve açıklamada kurum adı, kişi adı, iç adres, proje kodu, gizli bilgi kalmasın.
 2. **Ad ve kısa ad:** genel bir ad ve dosya adıyla aynı `slug` (çakışmasın); `version: 1`.

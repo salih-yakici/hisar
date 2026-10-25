@@ -190,10 +190,11 @@ class AssistantPublishingService:
             raise AppError("not_found", 404, "Sürüm bulunamadı")
         return result
 
-    async def export_source(self, actor: Principal, assistant_id: UUID,
-                            version: int | None) -> tuple[Assistant, Definition, int | None]:
+    async def export_source(self, actor: Principal, assistant_id: UUID, version: int | None,
+                            reason: str | None = None) -> tuple[Assistant, Definition, int | None]:
         """Şablon dışa aktarmanın kaynağı (SD): verilen sürüm, yoksa yayındaki, o da yoksa taslak. Kurumun kendi işlemi
-        (owner / admin); denetim kaydında yalnızca asistan ve sürüm."""
+        (owner / admin); denetim kaydında yalnızca asistan ve sürüm. `reason`: operatör komutunun gerekçesi (kurumun
+        izni; SD eki) — kurumun kendi kaydında görünür."""
         actor.require_role(Role.OWNER, Role.ADMIN)
         async with self._scope(actor.tenant_id) as uow:
             assistant = found(await uow.assistants.get(assistant_id))
@@ -205,7 +206,8 @@ class AssistantPublishingService:
                     raise AppError("not_found", 404, "Sürüm bulunamadı")
                 definition = found_version.definition
             await uow.audit.append("assistant.template_exported", resource=str(assistant_id), actor_type="user",
-                                   detail={"by": actor.subject, "version": chosen})
+                                   detail={"by": actor.subject, "version": chosen,
+                                           **({"reason": reason} if reason else {})})
         return assistant, definition, chosen
 
     async def restore(self, actor: Principal, assistant_id: UUID, version: int, note: str | None) -> Assistant:

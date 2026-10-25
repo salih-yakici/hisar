@@ -238,6 +238,9 @@ marketplace-keys: ## Pazaryeri mühür anahtarları (MP): gizli anahtar yoksa ü
 package-publish: ## Ajan paketini yayımla (make package-publish p=<paket>; catalog/marketplace/<paket>)
 	cd ../backend && uv run python -m apps.ops_api.cli package-publish $(p)
 
+assistant-export: ## Kurum asistanını katalog şablonu olarak al (SD; kurumun izniyle): make assistant-export s=<kurum> [a=<asistan>] r="<gerekçe>" [v=<sürüm>]
+	cd ../backend && uv run python -m apps.ops_api.cli assistant-export $(s) $(a) --reason "$(r)" $(if $(v),--version $(v),)
+
 tenant-pending: ## Onay bekleyen başvurular
 	cd ../backend && uv run python -m apps.ops_api.cli pending
 
