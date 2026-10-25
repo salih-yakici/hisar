@@ -3287,3 +3287,22 @@ sunucudan okundu.
 
 **Geri dönüş koşulu.** Tarayıcı kaynak tüketimi sandbox düğümünü zorlarsa ya da gVisor altında Chromium kararsızsa
 özellik platform bayrağıyla kapanır; ayrı tarayıcı düğümü (Sandbox ölçeği, §16) değerlendirilir.
+
+
+## ADR-079 — Güvenlik tarama araçları (GT, 2026-10-25)
+
+**Bağlam.** TL (2026-10-25): "sistemde full bir security scan yapalım"; araçlar test aracı olarak eklenir, önce rapor.
+Yığında güvenlik taraması yoktu (ruff'ın `S` kuralları bilerek kapalı; bağımlılık ve imaj zafiyeti hiç taranmıyordu).
+
+**Karar.** Yalnızca geliştirme ve CI'da, üretimde çalışmayan araçlar; sürümler en az iki haftalık, imajlar özetle sabit:
+pip-audit (uv.lock → OSV), npm audit (npm'in kendisi), Trivy (depo: bağımlılık + IaC + sır; bütün imajlar), Semgrep CE
+(yalnızca açık kural paketleri, `--metrics=off`), ruff `S` (tek seferlik, ayar değişmez), OWASP ZAP baseline (yalnızca
+yerel yığın). Giriş `make security-scan` (`infra/security/scan.sh`); ham çıktılar commit edilmez
+(`evals/reports/guvenlik/`, sır bulgusu içerebilir), özet `docs/guvenlik/`. Kaynak kodu dışarı gönderilmez; `.env`
+taranmaz.
+
+**Reddedilenler.** Snyk, Semgrep Cloud, GitHub Advanced Security gibi kodu ya da bağımlılık listesini dış servise
+gönderen araçlar (§7.11); Bandit (ruff'ın `S` kuralları aynı denetimi yapıyor, yeni araç gerekmez); gitleaks (Trivy'nin
+sır taraması yeterli).
+
+**Geri dönüş koşulu.** Bir araç gürültüsü (yanlış pozitif) yararından büyükse kaldırılır; CI'a bağlamak ayrı karar.

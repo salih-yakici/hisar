@@ -463,6 +463,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | **Test ve kalite** | Arka uç | pytest, pytest-asyncio, testcontainers, ruff | yürürlükte | — |
 | | Ölçüm (`evals/`) | Langfuse Python SDK 4.15 (yalnızca geliştirme grubu; veri seti + `run_experiment`, H19) | yürürlükte | — |
 | | Ön yüz | vitest, Testing Library, eslint, tsc, Prettier; E2E Playwright | yürürlükte | — |
+| | Güvenlik taraması | pip-audit 2.10.1 (PyPA, Apache-2.0; geliştirme grubu), npm audit, Trivy 0.75.0 (Apache-2.0), Semgrep CE 1.180.0 (LGPL-2.1, yalnızca açık kurallar, telemetri kapalı), OWASP ZAP 2.17.0 (Apache-2.0; yalnızca yerel yığın) — imajlar özetle sabit, yalnızca geliştirme / CI | yürürlükte (GT, ADR-079) | `make security-scan` |
 | **Kuruma açılan araçlar** (yol haritası) | Katalog | Qdrant, Neo4j, JupyterLab, Langflow … | yok | kurum başına ayrı kurulum; çekirdeğe bağımlılık değil |
 
 **Kullanılmayacaklar** (geri almak ADR ister): MinIO (sunucu ve istemci); Langfuse Cloud, DBOS Conductor / DBOS Cloud,

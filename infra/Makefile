@@ -115,6 +115,9 @@ sandbox-browser-check: ## Tarayıcılı sandbox denemeleri (TA, ADR-078): izinli
 	trap '$(COMPOSE) exec -T sandbox-k8s kubectl delete namespace kurum-$$(echo $$N | tr -d -) --wait=false --ignore-not-found >/dev/null' EXIT; \
 	$(COMPOSE) exec -T agent-service python - $$N < sandbox/k8s_browser_check.py
 
+security-scan: ## Güvenlik taraması (GT, ADR-079): pip-audit, npm audit, Trivy (depo + imajlar), Semgrep, ruff S → evals/reports/guvenlik/
+	bash security/scan.sh
+
 sandbox-cluster-down: ## Sandbox kümesini durdurur (durum korunur); silmek için: docker volume rm <proje>_sandboxk8s
 	$(COMPOSE) --profile app stop sandbox-k8s
 
