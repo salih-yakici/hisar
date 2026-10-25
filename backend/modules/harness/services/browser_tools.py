@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -15,6 +16,10 @@ from modules.harness.domain.browser import CONNECTION, SCHEMAS, WRITE
 from modules.harness.ports import BrowserMcp, Sandbox
 
 log = logging.getLogger("hisar.agent")
+# İşlem sonrası sayfa ağacını Playwright MCP dosyaya yazıp bağlantı verir (yalnızca açık browser_snapshot satır içi);
+# dosya modelin erişemediği bir yerde, adı ref sanılıyor (yerel modelle e2e'de görüldü): yerine yönerge
+_SNAPSHOT_FILE = re.compile(r"^- \[Snapshot\]\([^)]*\)$", re.M)
+SNAPSHOT_NEXT = "(Öğeleri ve ref'lerini görmek için şimdi browser_snapshot çağır; dosya adı ref değildir.)"
 
 
 class BrowserToolError(Exception):
@@ -56,6 +61,7 @@ class BrowserTools:
             raise BrowserToolError(exc.message) from None
         if failed:
             raise BrowserToolError(text[:500] or "Tarayıcı işlemi başarısız")
+        text = _SNAPSHOT_FILE.sub(SNAPSHOT_NEXT, text)
         if len(text) > self._chars:
             text = text[:self._chars] + "\n(kısaltıldı: sayfa uzun; browser_snapshot'a target vererek bir bölümü iste)"
         return text or "Sonuç boş."

@@ -153,3 +153,13 @@ async def test_step_limit_truncation_and_read_only_mode():
     with pytest.raises(BrowserToolError):
         await tools.run("browser_click", {"target": "e1"})                      # verilmeyen araç
     assert Limit.BROWSER_STEPS_PER_RUN.value == "browser_steps_per_run"
+
+
+async def test_snapshot_file_link_becomes_an_instruction():
+    """İşlem sonrası ağaç dosyada (Playwright MCP): bağlantı modelin ref sanmaması için yönergeye çevrilir."""
+    class Linked(Mcp):
+        async def call(self, url, headers, tool, arguments):
+            return "### Page\n- Page Title: Form\n### Snapshot\n- [Snapshot](../../tmp/mcp/page-2026.yml)", False
+    tools = BrowserTools(Sandbox(), Linked(), uuid.uuid4(), {}, 1, ("a.com",), 12000, 5)
+    text = await tools.run("browser_navigate", {"url": "https://a.com"})
+    assert "page-2026.yml" not in text and "browser_snapshot çağır" in text and "Page Title: Form" in text
