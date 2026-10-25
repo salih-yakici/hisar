@@ -273,7 +273,7 @@ services:
   # Kimlik (ADR-013). Yerelde start-dev; sunucuda `start --optimized` + ters proxy (08-dagitim)
   keycloak:
     <<: *restart
-    image: quay.io/keycloak/keycloak:26.4.7@sha256:9409c59bdfb65dbffa20b11e6f18b8abb9281d480c7ca402f51ed3d5977e6007
+    image: quay.io/keycloak/keycloak:26.7.5@sha256:37dbaf6f0722c9ec246335f36e1ef8b2e6cb960f7c27e0d8c615121a3d475a85
     # Yerelde start-dev; üretimde start (KC_COMMAND, ADR-035). TLS Traefik'te biter: Keycloak düz HTTP dinler
     command: ["${KC_COMMAND:-start-dev}", "--import-realm"]
     depends_on:
@@ -285,6 +285,7 @@ services:
       KC_DB_PASSWORD: ${KC_DB_PASSWORD}
       KC_HOSTNAME: ${KC_HOSTNAME}
       KC_HTTP_ENABLED: "true"                 # start kipinde HTTP varsayılan kapalı; TLS Traefik'te
+      KC_HTTP_HOST: 0.0.0.0                   # 26.6'dan beri start-dev yalnızca localhost'u dinler (yerel)
       # Traefik arkasında istemcinin gerçek adresi (sslRequired=external özel ağı buna göre ayırır); başlığa
       # yalnızca Traefik'in sabit adresinden güvenilir — doğrudan 127.0.0.1:8180'e gelen istekte yok sayılır
       KC_PROXY_HEADERS: xforwarded

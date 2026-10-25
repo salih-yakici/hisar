@@ -57,6 +57,8 @@ if ! grep -qx idp_groups <<<"$MAPPERS"; then
     -s 'config."user.attribute"=idp_groups' -s 'config."claim.name"=idp_groups' -s 'config.multivalued=true' \
     -s 'config."jsonType.label"=String' -s 'config."id.token.claim"=true' -s 'config."access.token.claim"=false'
 fi
+# manage-users: Keycloak 26.7'den beri organizasyona üye eklemek kullanıcı yönetimi de ister (kurulum sagası,
+# ADR-015 eki 2026-10-25); hisar-admin yalnızca operatör süreçlerinde (ops-api, CLI)
 "$K" add-roles "${C[@]}" -r hisar --uusername service-account-hisar-admin --cclientid realm-management \
-  --rolename manage-identity-providers --rolename view-identity-providers
-echo "kurum SSO'su: portal token talepleri (identity_provider, idp_groups) + hisar-admin kimlik sağlayıcı yetkisi"
+  --rolename manage-identity-providers --rolename view-identity-providers --rolename manage-users
+echo "kurum SSO'su: portal token talepleri (identity_provider, idp_groups) + hisar-admin kimlik sağlayıcı ve üyelik yetkisi"

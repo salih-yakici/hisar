@@ -31,16 +31,18 @@ async def _callback(client: httpx.AsyncClient, result) -> None:
 
 
 async def _register(client: httpx.AsyncClient, browser: Browser, email: str, password: str) -> None:
-    """Kayıt formu → doğrulama e-postası → bağlantı → portal oturumu."""
+    """Kayıt formu → doğrulama e-postası → bağlantı → parola (Keycloak 26.7: e-posta kanıtlandıktan sonra) → portal
+    oturumu."""
     authorize = (await client.get("/auth/register")).headers["location"]
     page = await browser.open(authorize)
-    page = await browser.submit(page, "kc-register-form", {
-        "email": email, "firstName": "Canlı", "lastName": "Kayıt",
-        "password": password, "password-confirm": password,
-    })
+    assert 'id="password"' not in page.text, "kayıt formunda parola alanı olmamalı (26.7 akışı)"
+    page = await browser.submit(page, "kc-register-form", {"email": email, "firstName": "Canlı", "lastName": "Kayıt"})
     assert not isinstance(page, dict) and "kc-register-form" not in page.text, "kayıt formu reddedildi"
 
     result = await browser.open(await mailpit_link(email, "action-token"))
+    if not isinstance(result, dict) and 'id="password-new"' in result.text:      # parola belirleme
+        result = await browser.submit(result, "kc-passwd-update-form",
+                                      {"password-new": password, "password-confirm": password})
     if not isinstance(result, dict):   # "devam etmek için tıkla" ara sayfası
         proceed = re.search(r'href="([^"]*login-actions[^"]*)"', result.text)
         assert proceed, "doğrulama sonrası devam bağlantısı yok"

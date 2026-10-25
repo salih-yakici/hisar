@@ -108,6 +108,12 @@ ingest-worker, litellm, keycloak, postgres, redis, objectstore (RustFS), langfus
 izleme (ADR-016): prometheus, loki, alloy, alertmanager, grafana, postgres-exporter, redis-exporter.
 GPU sunucusunda ayrıca alloy (logları sanal sunucudaki Loki'ye iter), dcgm-exporter, node-exporter.
 
+**Keycloak sürümü (GT K1, 2026-10-25):** 26.7.5 — 26.4.7'deki kimlik doğrulamasız hesap ele geçirme açığı
+(CVE-2026-18963) için; topluluk 26.4 hattı 26.4.7'de bittiğinden küçük sürüm geçişi. İlk açılışta Keycloak veritabanını
+göç ettirir (geri alınamaz): sunucuda **önce `make backup`**. 26.7 farkları: kayıt formunda parola yok, kullanıcı
+e-postasını doğruladıktan sonra parolasını belirler; `start-dev` yalnızca localhost'u dinler (`KC_HTTP_HOST=0.0.0.0`);
+organizasyona üye eklemek `manage-users` ister (`make kc-portal` verir, ADR-015 eki); dış istekler yönlendirme izlemez.
+
 **Keycloak sunucuda:** `start --optimized` (yerelde `start-dev`), `KC_HOSTNAME`
 dış adres (`auth.` alt alan adı, ters proxy arkasında TLS), `COMPOSE_PROFILES`
 boş (Mailpit yok), `KC_SMTP_*` kurumun SMTP'si. Realm `infra/keycloak/realm-hisar.json`

@@ -136,7 +136,8 @@
         "realm-management": [
           "manage-realm",
           "manage-identity-providers",
-          "view-identity-providers"
+          "view-identity-providers",
+          "manage-users"
         ]
       }
     },

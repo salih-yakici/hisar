@@ -442,6 +442,12 @@ için, organizasyona bağlı IdP'den gelen kullanıcıların ilk girişte üye
 yapılması kiracı bazında açık bir ayarla (varsayılan kapalı) değerlendirilir.
 
 
+**Ek — `hisar-admin`'e `manage-users` (GT K1, TL 2026-10-25).** Keycloak 26.7'den beri organizasyona üye eklemek
+kullanıcı üzerinde yönetim yetkisi de istiyor (yalnızca `manage-realm` ile 403, yerelde ölçüldü). Kurum açma sagası
+(`ensure_member`) operatörün hesabıyla sürdüğü için rol `hisar-admin`'e verildi (realm dosyası + `make kc-portal`).
+`hisar-admin` yalnızca operatör süreçlerinde (ops-api, CLI); portalın web süreci hâlâ yalnızca `hisar-users`'ı taşır.
+Reddedilen: üyeliği `hisar-users`'a yaptırmak (ops-api'ye portalın hesabı da girerdi, ayrım bulanıklaşırdı).
+
 ---
 
 ## ADR-016 — Gözlemlenebilirlik: Prometheus + Loki + Grafana, kendi sunucumuzda

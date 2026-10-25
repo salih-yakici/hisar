@@ -32,17 +32,20 @@ setup("kayıt → doğrulama → başvuru → onay → giriş", async ({ page },
   await expect(page).toHaveURL(/localhost:8180\/realms\/hisar/)
   await expect(page.locator("html")).toHaveAttribute("lang", "tr")
 
-  // 2. Kayıt formu (e-posta kullanıcı adıdır)
+  // 2. Kayıt formu (e-posta kullanıcı adıdır). Keycloak 26.7: parola formda değil, e-posta doğrulandıktan sonra
   await page.locator("#email").fill(id.email)
   await page.locator("#firstName").fill("Uçtan")
   await page.locator("#lastName").fill("Uca")
-  await page.locator("#password").fill(id.password)
-  await page.locator("#password-confirm").fill(id.password)
+  await expect(page.locator("#password")).toHaveCount(0)
   await page.locator("#kc-form-buttons input[type=submit], #kc-form-buttons button[type=submit]").first().click()
 
-  // 3. E-posta doğrulama: bağlantı Mailpit'ten, aynı tarayıcı oturumunda açılır
+  // 3. E-posta doğrulama: bağlantı Mailpit'ten, aynı tarayıcı oturumunda açılır; ardından parola belirlenir
   const link = await waitForMailLink(id.email, /http:\/\/localhost:8180\/realms\/hisar\/login-actions\/action-token\S+/)
   await page.goto(link)
+  await page.locator("#password-new").fill(id.password)
+  await page.locator("#password-confirm").fill(id.password)
+  await snap(page, info, "00b-parola-belirle")
+  await page.locator("#kc-submit").click()
 
   // 4. Kurum başvurusu (kısa ad kurum adından önerilir)
   await expect(page.getByRole("heading", { name: "Kurumunu kaydet" })).toBeVisible()
