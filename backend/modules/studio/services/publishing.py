@@ -190,6 +190,24 @@ class AssistantPublishingService:
             raise AppError("not_found", 404, "Sürüm bulunamadı")
         return result
 
+    async def export_source(self, actor: Principal, assistant_id: UUID,
+                            version: int | None) -> tuple[Assistant, Definition, int | None]:
+        """Şablon dışa aktarmanın kaynağı (SD): verilen sürüm, yoksa yayındaki, o da yoksa taslak. Kurumun kendi işlemi
+        (owner / admin); denetim kaydında yalnızca asistan ve sürüm."""
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        async with self._scope(actor.tenant_id) as uow:
+            assistant = found(await uow.assistants.get(assistant_id))
+            chosen = version if version is not None else assistant.published_version
+            definition = assistant.definition
+            if chosen is not None:
+                found_version = await uow.assistants.version(assistant_id, chosen)
+                if found_version is None:
+                    raise AppError("not_found", 404, "Sürüm bulunamadı")
+                definition = found_version.definition
+            await uow.audit.append("assistant.template_exported", resource=str(assistant_id), actor_type="user",
+                                   detail={"by": actor.subject, "version": chosen})
+        return assistant, definition, chosen
+
     async def restore(self, actor: Principal, assistant_id: UUID, version: int, note: str | None) -> Assistant:
         """Eski sürüme dönüş: o sürümün içeriği YENİ sürüm olarak yayınlanır (geçmiş doğrusal) ve taslak da ona
         eşitlenir. Acil geri dönüş olduğu için yayın kuralları uygulanmaz (içerik zaten bir kez yayınlanmıştı)."""

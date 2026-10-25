@@ -18,7 +18,7 @@ from apps.portal_api.api.marketplace import marketplace
 from apps.portal_api.api.platform import api_keys, auth, change_requests, guardrails, signup, sso, tenants, users
 from apps.portal_api.api.platform.security import require_csrf
 from apps.portal_api.api.sandbox import sandbox_domains
-from apps.portal_api.api.studio import assistant_dependencies, assistants, skills, tenant_settings
+from apps.portal_api.api.studio import assistant_dependencies, assistants, skills, template_export, tenant_settings
 from apps.portal_api.api.views import embed, overview, usage
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.wiring.connections import build_team_sync
@@ -154,6 +154,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     app.include_router(files.router)
     app.include_router(assistant_dependencies.router)     # /assistants/{id} kalıbından önce
     app.include_router(assistants.router)
+    app.include_router(template_export.router)
     app.include_router(conversations.router)
     app.include_router(general_chat.router)
     app.include_router(evaluations.router)

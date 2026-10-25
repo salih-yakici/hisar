@@ -12454,6 +12454,58 @@
         "summary": "Publish Check"
       }
     },
+    "/assistants/{assistant_id}/template-export": {
+      "get": {
+        "operationId": "template_export_assistants__assistant_id__template_export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/yaml": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Template Export"
+      }
+    },
     "/assistants/{assistant_id}/unarchive": {
       "post": {
         "operationId": "unarchive_assistants__assistant_id__unarchive_post",

@@ -455,6 +455,10 @@ GET  /assistants/{id}/promote-check                      (owner/admin) → {has_
 POST /assistants/{id}/promote                            (owner/admin) → AssistantOut   (test sürümü → üretim)
 GET  /assistants/{id}/versions                           (owner/admin) → [{version, note, published_by, published_at, fingerprint, active}]
 GET  /assistants/{id}/versions/{v}                       (owner/admin) → {…, definition, collection_ids}
+GET  /assistants/{id}/template-export?version=           (owner/admin) → text/yaml, katalog şablonu (SD): sürüm
+                                                          yoksa yayındaki, o da yoksa taslak; koleksiyon, bağlantı,
+                                                          alt asistan, grup, kurumun skill'leri çıkarılır (başta yorum:
+                                                          tür + sayı, katalog kartı adları); denetim template_exported
 POST /assistants/{id}/versions/{v}/restore {note?}       (owner/admin) → AssistantOut
 GET  /tenants/me/publish-rules                           (owner/admin) → {min_eval_score, require_eval, four_eyes_publish,
                                                            four_eyes_write, four_eyes_skills, four_eyes_rules, changed_by, changed_at}
@@ -1104,6 +1108,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `eval_suggestion_failed` | 502 | Soru önerisi: model okunabilir öneri üretmedi (iki deneme) |
 | `unsupported_eval_file` | 415 | Değerlendirme seti dosyası Excel (.xlsx) ya da CSV değil / okunamadı |
 | `template_not_found` | 404 | Katalogda olmayan şablon |
+| `template_export_invalid` | 422 | Asistan katalog şablonu kurallarından geçmiyor (kısa ad biçimi, tanım; SD) |
 | `collection_not_found` | 404 | Asistana bağlanacak koleksiyon kiracıda yok |
 | `document_limit_reached` | 409 | Koleksiyonda `documents_per_collection` dolu |
 | `document_too_large` | 413 | Dosya `document_max_bytes`'ı aşıyor |

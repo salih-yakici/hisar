@@ -1,0 +1,56 @@
+"""Asistanı katalog şablonu olarak dışa aktarma (SD): tanım → `catalog/<ad>.yaml` sözlüğü. Saf; IO yok.
+
+Kurumun kendi işlemi (owner / admin): kuruma özgü parçalar çıkarılır — koleksiyonlar, bağlantılar (MCP / REST) ve
+yazma ayarları, alt asistanlar, erişim grupları, kurumun kendi skill'leri. Katalog kartından kurulmuş bağlantıların
+yalnızca kart adı önerilir (adres, belirteç, bağlantı adı yok). Kurum adı yazılmaz. Sonuç katalog yükleyicisinin
+kurallarından geçmeli (`catalog_files.load_catalog`): slug, ad / açıklama, tanım doğrulaması.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from hisar_core.errors import AppError
+from modules.studio.contract import SLUG_PATTERN, Definition
+
+DESCRIPTION_TODO = "Açıklama yazılacak (dışa aktarılan asistanın açıklaması boştu)."
+
+
+@dataclass(frozen=True)
+class TemplateExport:
+    document: dict                                   # catalog/<slug>.yaml içeriği (anahtar sırası katalogdaki gibi)
+    dropped: dict[str, int] = field(default_factory=dict)   # tür → sayı (ad yok)
+    cards: tuple[str, ...] = ()                     # önerilen bağlantılar: yalnızca katalog kartı adları
+
+
+def export_template(slug: str, name: str, description: str | None, definition: Definition, *,
+                    catalog_skills: frozenset[str], cards: tuple[str, ...], collections: int, groups: int,
+                    max_tools: int) -> TemplateExport:
+    if not SLUG_PATTERN.match(slug):
+        raise AppError("template_export_invalid", 422, "Asistanın kısa adı şablon adı olarak kullanılamıyor")
+    d = definition
+    skills = tuple(s for s in d.skills if s in catalog_skills)
+    dropped = {k: v for k, v in {
+        "koleksiyon": collections, "bağlantı": len(d.mcp), "alt asistan": len(d.delegates),
+        "erişim grubu": groups, "kurumun skill'i": len(d.skills) - len(skills),
+        "yazma ayarı": int(d.mcp_write or d.api_write != "off"),
+    }.items() if v}
+    clean = Definition(d.model, d.system_prompt, d.tools, d.temperature, d.output_format, d.max_tool_calls, skills,
+                       code_exec=d.code_exec, code_network=d.code_network, planning=d.planning,
+                       task_memory=d.task_memory, browser=d.browser)
+    try:
+        clean = clean.validated(max_tools, catalog_skills)     # katalog yükleyicisiyle aynı denetim
+    except AppError as exc:
+        raise AppError("template_export_invalid", 422, f"Şablon geçerli değil: {exc.message}") from None
+    doc: dict = {
+        "slug": slug, "version": 1, "name": name.strip(),
+        "description": (description or "").strip() or DESCRIPTION_TODO,
+        "category": "Genel", "document_types": [], "example_questions": [], "verified": False,
+        "model": clean.model, "temperature": clean.temperature, "output_format": clean.output_format,
+        "max_tool_calls": clean.max_tool_calls, "tools": list(clean.tools), "skills": list(clean.skills),
+        "code_exec": clean.code_exec,
+    }
+    for flag in ("code_network", "browser", "planning", "task_memory"):
+        if getattr(clean, flag):
+            doc[flag] = True
+    doc["system_prompt"] = clean.system_prompt
+    return TemplateExport(doc, dropped, tuple(dict.fromkeys(c for c in cards if c)))
