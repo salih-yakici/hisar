@@ -11,6 +11,21 @@ değişiklikleri var olan asistanları değiştirmez — `version` hangi sürüm
 - `category`: şablon seçim ekranındaki süzgeç (ör. İnsan kaynakları, Hukuk, Finans, Genel); yoksa "Genel".
 - portal-api açılışta okur ve doğrular; hatalı şablon servisi başlatmaz.
 
+## Kurumdan gelen şablon (SD)
+
+Kurum yöneticisi asistan sayfasında **Dene ve yayınla › Sürümler › Şablon olarak dışa aktar** ile `<kısa ad>.yaml`
+indirir ve bize gönderir. Bağlantılar, koleksiyonlar, alt asistanlar, gruplar ve kurumun kendi skill'leri dosyada
+yoktur; başındaki yorum neyin çıkarıldığını (tür + sayı) ve katalog kartından kurulmuş bağlantıların adını söyler.
+Kataloğa eklemeden önce:
+
+1. **Kurum izi:** talimatta ve açıklamada kurum adı, kişi adı, iç adres, proje kodu, gizli bilgi kalmasın.
+2. **Ad ve kısa ad:** genel bir ad ve dosya adıyla aynı `slug` (çakışmasın); `version: 1`.
+3. **Açıklama, kategori, belge türleri, örnek sorular:** doldur (boş gelir); kategori Katalog süzgecinde görünür.
+4. **Bağlantı gerektiren talimat:** "önerilen bağlantılar" yorumu varsa talimatta bağlantı yokken ne yapacağını yaz.
+5. **Doğrulama:** `verified: false` kalır; doğrulanmış sayılmak için en az 40 senaryoluk değerlendirme gerekir.
+6. **Yükleme denemesi:** dosyayı `catalog/`'a koy, `cd backend && uv run pytest -q tests/modules/studio` (yükleyici
+   kuralları), commit; sunucuda `guncelle.sh`.
+
 ## Skill'ler (`skills/<slug>/`, ADR-045)
 
 Her skill bir klasör: `SKILL.md` + isteğe bağlı ek metin dosyaları (`references/`, `templates/`, `examples/`).

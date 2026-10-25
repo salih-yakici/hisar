@@ -14,6 +14,7 @@ import { useRestoreVersion, useVersion, useVersions } from "../../hooks/use-assi
 import { diffDefinitions } from "../../lifecycle"
 import type { Assistant } from "../../types"
 import { DiffView } from "./diff-view"
+import { ExportTemplateButton } from "./export-template"
 
 /** Sürümler (Dene ve yayınla sekmesi): liste, seçilen sürümün taslakla farkı, "Bu sürüme dön". */
 export function VersionsPanel({ assistant }: { assistant: Assistant }) {
@@ -24,11 +25,14 @@ export function VersionsPanel({ assistant }: { assistant: Assistant }) {
   if (versions.isError) return <ErrorState error={versions.error} onRetry={() => void versions.refetch()} />
   if (versions.data.length === 0) {
     return (
-      <p className="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">
-        {t(
-          "Henüz yayın yok. Taslağı yayınlayınca her yayın burada bir sürüm olarak kalır; istediğinde eskisine dönersin."
-        )}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed p-5">
+        <p className="text-sm text-muted-foreground">
+          {t(
+            "Henüz yayın yok. Taslağı yayınlayınca her yayın burada bir sürüm olarak kalır; istediğinde eskisine dönersin."
+          )}
+        </p>
+        <ExportTemplateButton id={assistant.id} slug={assistant.slug} />
+      </div>
     )
   }
   const current = selected ?? versions.data.find((v) => !v.active)?.version ?? versions.data[0].version
@@ -92,28 +96,31 @@ function VersionDetail({ assistant, version }: { assistant: Assistant; version: 
           <HistoryIcon aria-hidden className="size-4 text-muted-foreground" />
           {t("v{{version}} → şimdiki taslak", { version })}
         </h3>
-        {!detail.data.active || assistant.has_unpublished_changes ? (
-          confirming ? (
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                disabled={restore.isPending}
-                onClick={() => setConfirming(false)}
-              >
-                {t("Vazgeç")}
+        <div className="flex flex-wrap items-center gap-2">
+          <ExportTemplateButton id={assistant.id} slug={assistant.slug} version={version} />
+          {!detail.data.active || assistant.has_unpublished_changes ? (
+            confirming ? (
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={restore.isPending}
+                  onClick={() => setConfirming(false)}
+                >
+                  {t("Vazgeç")}
+                </Button>
+                <Button type="button" size="sm" disabled={restore.isPending} onClick={() => void onRestore()}>
+                  {restore.isPending ? t("Geri yükleniyor…") : t("Evet, geri yükle")}
+                </Button>
+              </div>
+            ) : (
+              <Button type="button" size="sm" variant="outline" onClick={() => setConfirming(true)}>
+                <RotateCcwIcon aria-hidden /> {t("Bu sürüme dön")}
               </Button>
-              <Button type="button" size="sm" disabled={restore.isPending} onClick={() => void onRestore()}>
-                {restore.isPending ? t("Geri yükleniyor…") : t("Evet, geri yükle")}
-              </Button>
-            </div>
-          ) : (
-            <Button type="button" size="sm" variant="outline" onClick={() => setConfirming(true)}>
-              <RotateCcwIcon aria-hidden /> {t("Bu sürüme dön")}
-            </Button>
-          )
-        ) : null}
+            )
+          ) : null}
+        </div>
       </div>
       {confirming && (
         <p className="text-[13px] text-muted-foreground">

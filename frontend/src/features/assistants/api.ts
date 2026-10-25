@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query"
 
-import { api, apiUpload } from "@/lib/api-client"
+import { api, apiText, apiUpload } from "@/lib/api-client"
 import type { components } from "@/lib/api-types.gen"
 import type { ChatMessageIn, ChatProgress, ChatReply } from "@/lib/chat/types"
 import { streamChat } from "@/lib/chat/api"
@@ -70,6 +70,10 @@ export const createAssistant = (body: AssistantCreateIn) => api.post<Assistant>(
 
 export const updateAssistant = ({ id, body }: { id: string; body: AssistantUpdateIn }) =>
   api.put<Assistant>(`/assistants/${encodeURIComponent(id)}`, body)
+
+/** Katalog şablonu olarak dışa aktarma (SD): YAML metni; sürüm yoksa yayındaki, o da yoksa taslak. */
+export const exportTemplate = (id: string, version?: number) =>
+  apiText(`/assistants/${encodeURIComponent(id)}/template-export${version ? `?version=${version}` : ""}`)
 
 export const deleteAssistant = (id: string) => api.delete<void>(`/assistants/${encodeURIComponent(id)}`)
 // Arşiv (AR, ADR-074): kalıcı silme yalnızca arşivden

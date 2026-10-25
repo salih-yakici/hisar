@@ -182,6 +182,9 @@ export const ERROR_MESSAGES: Record<string, string> = {
   task_paused: k("Görev durdurulmuş. Önce başlat, sonra çalıştır."),
   task_assistant_unpublished: k("Görev yalnızca yayındaki asistanla çalışır. Asistanı önce yayınla."),
   task_autonomy_gate: k("Kademe 3'ün şartları henüz tutmuyor. Görev ayrıntısındaki listeye bak."),
+  template_export_invalid: k(
+    "Bu asistan şablon olarak dışa aktarılamıyor (kısa adı ya da tanımı katalog kurallarına uymuyor). Kısa adı ve ayarları kontrol et."
+  ),
   task_result_email_disabled: k(
     "Görev sonucunu e-postayla gönderme kurumunda kapalı. Kurum sahibi Görev ayarları › E-posta'dan açabilir."
   ),

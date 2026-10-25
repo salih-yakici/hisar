@@ -54,6 +54,24 @@ export async function apiRequest<T>(method: Method, path: string, options: Reque
   return payload as T
 }
 
+/** Metin dönen GET (ör. YAML indirme): başarıda gövde metni; hata apiRequest ile aynı biçimde ApiError. */
+export async function apiText(path: string): Promise<string> {
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE}${path}`, { credentials: "same-origin" })
+  } catch {
+    throw new ApiError(0, "network_error", null)
+  }
+  if (response.ok) return response.text()
+  const body = (await response.json().catch(() => null)) as Partial<ApiErrorBody> | null
+  throw new ApiError(
+    response.status,
+    body?.error?.code ?? "unexpected_error",
+    body?.error?.request_id ?? response.headers.get("x-request-id"),
+    body?.error?.details ?? []
+  )
+}
+
 export const api = {
   get: <T>(path: string, o?: RequestOptions) => apiRequest<T>("GET", path, o),
   post: <T>(path: string, body?: unknown, o?: RequestOptions) => apiRequest<T>("POST", path, { ...o, body }),
