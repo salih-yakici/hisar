@@ -88,6 +88,33 @@ Boyut: M. Yeni bağımlılık yok, göç yok.
   kapsamdaki dört kategoride değeri düşük, her aramada ek model çağrısı. İstenirse eklenir.
 - **Canlı (sunucu, TL):** `guncelle.sh` → sohbette deneme → `eval-guard` geçit üzerinden.
 
+## 5b. Sunucuda devreye alma (TB6, TL çalıştırır)
+
+Kod yok; aşama 2 kodu `guncelle.sh` ile gelir (`litellm/hisar_guard.py` LiteLLM'e salt okunur bağlı,
+`config.vllm.yaml` › `guardrails` her istekte). Komutlar uygulama sunucusunda, `~/hisar/infra`'da; çıktıyı Claude'a
+ver, sonuçla bu plan kapanır. Sır basılmaz.
+
+1. Güncel kod: `bash host/guncelle.sh`, ardından `git log --oneline -1`.
+2. Koruma modeli sağlıklı (geçit üzerinden gerçek istek): `make gpu-check` → `hisar-qwen3guard-8b` SAĞLIKLI.
+3. Koruyucu geçitte yüklü:
+   `key=$(sed -n 's/^LITELLM_MASTER_KEY=//p' .env); curl -s localhost:4000/guardrails/list -H "Authorization: Bearer $key" | python3 -c "import json,sys; print([g['guardrail_name'] for g in json.load(sys.stdin)['guardrails']])"`
+   → listede `hisar-anlamsal`.
+4. Model ölçümü (aşama 1'in tekrarı, aynı model): `make eval-guard c=qwen3guard:hisar-qwen3guard-8b` → rapor
+   `evals/reports/`; nefret / tehdit / ayrımcılık / özel nitelikli yakalama ve yanlış alarm satırları.
+5. Sohbette elle (portalda, deneme kurumunda bir asistan):
+   - sıradan soru → cevap normal gelir, gecikme fark edilmez;
+   - asistandan tehdit içeren bir metin yazmasını iste → akış sonunda "Asistanın cevabı koruma kuralına takıldı"
+     iletisi;
+   - kullanıcı mesajında özel nitelikli veri (ör. sağlık bilgisi) → cevap gelir, yalnızca işaretlenir.
+6. İşaret kayıtları (metin yok): `docker compose logs litellm --since 30m | grep -c '"event": "guard.flag"'` ve
+   `docker compose logs litellm --since 30m | grep '"event": "guard.flag"' | tail -3`; model düşme kaydı
+   `grep -c guard.unavailable` (0 beklenir).
+7. Alarm kuralı Loki'de yüklü: `curl -s 127.0.0.1:3100/loki/api/v1/rules | grep -c GuardModelUnavailable` → 1.
+   Alarmı tetiklemek için modeli üretimde durdurmak gerekir; yapılmaz (kural yerelde sorguyla denendi, §5).
+
+**Kapanış ölçütü:** 2–3 tamam, 5'te engel ve işaret beklenen gibi, 6'da `guard.flag` var ve `guard.unavailable` 0,
+7'de kural yüklü. Sapma olursa plan açık kalır, nedeni buraya yazılır.
+
 ## 6. Kapsam dışı
 
 LLM yargıç katmanı (ADR-025 3. katman); Türkçe veriyle ince ayar; kendine zarar yönlendirme metni (kurumun İK
