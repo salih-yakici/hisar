@@ -190,6 +190,21 @@ listeyle açılır; `kod_calistir` açıklaması izinli alanları söyler (vekil
 Portal sohbetinde `metadata.hisar_workspace` (konuşma kimliği) varsa açılışta önceki arşiv geri yüklenir (önceki
 `cikti/` → `onceki/`), kapanışta `/workspace` saklanır; açıklamaya "çalışma alanı bu konuşma boyunca korunur" eklenir.
 
+## Web tarayıcısı (TA, ADR-078)
+
+`browser` açık asistan (portal, önizleme, değerlendirme, API, görev; gömülü pencerede ve alt asistanda yok) Playwright
+MCP'nin 11 aracını alır (`domain/browser.py`, şemalar sabit sürümden). Okuma serbest: `browser_navigate`,
+`browser_navigate_back`, `browser_snapshot`, `browser_wait_for`, `browser_tabs`. **Yazan araçlar onaylı**:
+`browser_click`, `browser_type`, `browser_fill_form`, `browser_select_option`, `browser_press_key`,
+`browser_handle_dialog` — Toolbox bunları yazma bağlaması olarak bildirir, `WriteGate` onay kartı açar (önizlemede
+kuru, görevde kademe kuralları); yazma kapalı kanalda verilmez. Keyfi kod, dosya yükleme, sürükleme, ekran görüntüsü
+yok. Tarayıcı kurumun alanındaki tarayıcılı sandbox pod'unda (`services/browser_tools.py`), ilk tarayıcı aracında
+açılır; ağ yalnızca kurumun izin listesi (liste boşsa araç verilmez), yalnızca HTTPS. Onayda duran koşuda tarayıcı
+açık kalır (claim `b-<thread anahtarı>`, MCP oturumu claim üst verisinde): karar gelince aynı sayfa, doldurulmuş form
+sürer; koşu bitince pod silinir. Sınırlar `browser_steps_per_run`, `browser_result_chars`. Sayfa içeriği güvenilmez
+veridir: talimat ipucu (`HINT`) modele sayfanın isteklerine uymamasını söyler; asıl koruma yazmanın onaylı olması.
+Sayfa içeriği loglanmaz; adımda yalnızca araç adı ve argümanlar (portal kullanıcısına).
+
 ## Kanal başına yazma ve çalıştırma API'si (H6, ADR-046)
 
 İzin katmanı (`domain/policy.py`) yazma aracına kanala göre karar verir: portal → onaylı (kullanıcı); API →

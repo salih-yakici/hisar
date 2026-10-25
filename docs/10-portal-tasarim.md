@@ -330,6 +330,11 @@ kapalıysa uyarı. Özet panelinde "Kod çalıştırma" rozeti. Sohbette adım "
 çıktı; cevabın altında **dosya kartları** (ad, boyut, indir). Kod çalıştırması açık asistana eklenen dosyada not
 "dosyanın kendisi 24 saat saklanır".
 
+**Web tarayıcısı (TA, ADR-078):** ③ Yetenekler'de Kod çalıştırma kartının altında "Web tarayıcısı" kartı (anahtar +
+ne yaptığı, yazanların onaylı olduğu, giriş gerektiren sitelerin olmadığı). Platform kapalıyken (`features.browser`)
+devre dışı ve açıklamalı; açık ve kurumun izin listesi boşsa uyarı + Koruma › internet erişimi bağlantısı. Özet
+panelinde "Web tarayıcısı" rozeti. Sohbette adım "mcp:Web tarayıcısı/browser_…"; tıklama ve form onay kartında.
+
 **API ve gömülü pencerede yazma (H6, ADR-046):** onaylı yazma açıkken ③ Yetenekler › Bağlı sistemler'de "API'de
 yazma" seçimi — Kapalı (varsayılan) / Onaylı / Listede otomatik (yazma araçlarından çoklu seçim + uyarı); sürüm
 farkında görünür. ⑥ › API ile kullan: `/v1/runs` örneği (senkron, onay döngüsü). ⑥ › Sitene göm: "Yazmaya izin

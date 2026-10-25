@@ -858,6 +858,9 @@ DELETE /tenants/me/sandbox-domains/{id}          → 204
   (422). Aynısı `sandbox_domain_exists` (409); sınır `sandbox_domains_per_tenant` (`sandbox_domain_limit_reached`).
 - Asistan tanımında `code_network` (yalnızca `code_exec` açıkken saklanır). İkisi birden: kod çalıştırma yalnızca bu
   alanlara HTTPS ile çıkar. Değişiklik sonraki çalıştırmadan geçerli. Ekleme / silme denetime yazılır.
+- Asistan tanımında `browser` (TA, ADR-078; kapalıyken sözlükte yok): web tarayıcısı aynı listeyle; liste boşsa
+  tarayıcı araçları verilmez. Platform açıklığı `/auth/me` › `features.browser` (`BROWSER_ENABLED` ve sandbox).
+  Tarayıcının yazan araçları (tıklama, yazma, form) onay kartında `connection: "browser"`, `tool: browser_…`.
 - Asistan sohbetinde portal-api `metadata.hisar_workspace = <konuşma kimliği>` gönderir (kalıcı çalışma alanı; yalnızca
   portal sohbet anahtarından kabul edilir).
 

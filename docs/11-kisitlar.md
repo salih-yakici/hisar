@@ -101,6 +101,8 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `api_response_max_bytes` | tenant | 262144 | api-bridge'in okuduğu yanıt; modele 8000 karakter gider | **H11 — uygulanıyor** |
 | `api_call_timeout_s` | tenant | 20 | Tek REST çağrısı | **H11 — uygulanıyor** |
 | `sandbox_domains_per_tenant` | tenant | 50 | Sandbox ağ izin listesindeki alan adı (`sandbox_domain_limit_reached`; ADR-053) | **H13 — uygulanıyor** |
+| `browser_result_chars` | tenant | 12000 | Tarayıcı aracının modele dönen metni (sayfa ağacı kısaltılır; ADR-078) | **TA — uygulanıyor** |
+| `browser_steps_per_run` | tenant | 30 | Bir koşuda en çok tarayıcı aracı çağrısı (aşan çağrı modele hata) | **TA — uygulanıyor** |
 | `sandbox_workspace_mb` | tenant | 100 | Konuşmanın kalıcı çalışma alanı (kümede claim'in diski, çalıştırma sonunda ölçülür); üstü saklanmaz | **H13 — uygulanıyor** |
 | `sandbox_workspace_ttl_min` | tenant | 1 440 | Çalışma alanı son kullanımdan sonra saklama; claim'in `shutdownTime`'ı (her kullanımda yenilenir), denetleyici disk dahil siler | **H13 — uygulanıyor** |
 | `sandbox_workspaces_per_tenant` | tenant | 20 | Kurumun aynı anda tuttuğu kalıcı çalışma alanı (kümede kalıcı disk kotası); doluysa oturum geçici açılır, alan saklanmaz | **M1 — kümede** |

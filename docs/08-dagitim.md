@@ -196,6 +196,10 @@ Compose'da. Docker yolu (süzgeçli Docker vekili, Compose'daki sandbox-service 
 - **Ağ çıkışı** (ADR-053, kendi vekilimiz): `sandbox-egress` (`apps.sandbox_egress`, sabit küme IP'si
   `10.43.200.53:3128`; sandbox'ta DNS yok). İzin listesi olan oturum ağlı şablondan, havuzsuz açılır (imzalı
   belirteç claim'in ortamında); şablonun NetworkPolicy'si çıkışı yalnızca vekile açar. Anahtar `SANDBOX_EGRESS_SECRET`.
+- **Tarayıcı** (TA, ADR-078): `hisar-sandbox-browser:1` (Playwright MCP 0.0.83 + Chromium, `infra/sandbox/browser`;
+  `make sandbox-image` kurar, `sandbox-cluster-images` kümeye yükler). Kurumun alanında ağlı şablonun tarayıcılı eşi
+  (`-net-br`, havuzsuz, en az 500 mCPU / 768 MiB). Platform anahtarı `BROWSER_ENABLED` (varsayılan `false`); sunucuda
+  gVisor altında `make sandbox-browser-check` temiz çıkınca açılır, sonra `make up-app`.
 - **Kalıcı çalışma alanı** (ADR-053, M1 adım 5): konuşmanın claim'i `w-<konuşma>`, `/workspace` `local-path` diski.
   Çalıştırma bitince sınırın altındaysa askıya alınır (pod yok, disk kalır), sonraki çalıştırmada sürdürülür; süre
   (`sandbox_workspace_ttl_min`) dolunca denetleyici disk dahil siler. Kurum başına disk sayısı
