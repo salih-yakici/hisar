@@ -183,6 +183,12 @@ export const ERROR_MESSAGES: Record<string, string> = {
   task_paused: k("Görev durdurulmuş. Önce başlat, sonra çalıştır."),
   task_assistant_unpublished: k("Görev yalnızca yayındaki asistanla çalışır. Asistanı önce yayınla."),
   task_autonomy_gate: k("Kademe 3'ün şartları henüz tutmuyor. Görev ayrıntısındaki listeye bak."),
+  template_slug_taken: k("Bu kısa ad yerleşik katalogda var. YAML'da başka bir kısa ad (slug) seç."),
+  template_unchanged: k("Taslak yayındaki sürümle aynı. Önce taslağı değiştir, sonra yayımla."),
+  template_not_published: k("Bu işlem yalnızca yayındaki şablonda yapılır. Önce şablonu yayımla."),
+  template_audience_invalid: k(
+    "Hedef geçersiz. Seçili kurumlara yayımda en az bir var olan kurum seç; herkese yayımda kurum seçme."
+  ),
   template_invalid: k(
     "Şablon katalog kurallarına uymuyor (kısa ad, talimat, araçlar ya da skill'ler). Ayrıntıya göre düzeltip yeniden yükle."
   ),

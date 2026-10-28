@@ -967,7 +967,7 @@ değişiklikler `X-Hisar-CSRF` ister. Müşteri portal-api'sinde bu yollar yoktu
 GET  /auth/login?next=/yonetim/…        → 302 hisar-ops realm'i (prompt=login: parola + OTP)
 GET  /auth/callback                      → 302 konsol; hata → /yonetim/giris?hata=<kod>
 POST /auth/logout                        → {logout_url}
-GET  /ops/me                             → {email}
+GET  /ops/me                             → {email, currency, roles[]}   (platform-operator | catalog-editor)
 GET  /ops/applications                   → [kurum] (pending_approval + yarıda kalan provisioning)
 POST /ops/applications/{slug}/approve    → kurum (provisioning ise kurulumu sürdürür)
 POST /ops/applications/{slug}/reject     {reason} → 204
@@ -985,7 +985,24 @@ GET  /ops/sso                            → [{tenant_slug, tenant_name, protoco
 GET  /ops/tenants/{slug}/sso             → {status, config|null, dns_name, dns_value}   (sır yok)
 POST /ops/tenants/{slug}/sso/approve     {note?} → 204 (Keycloak'ta sağlayıcı + organizasyon alanı; sır silinir)
 POST /ops/tenants/{slug}/sso/reject      {reason} → 204   POST …/sso/remove {reason} → 204 (Keycloak'tan kaldırır)
+GET  /ops/templates                      → [{slug, name, category, source: builtin|console, status, latest_version,
+                                             audience, audience_tenants, tenants, assistants, updated_at}]
+GET  /ops/templates/{slug}               → şablon (aşağıda)
+POST /ops/templates/draft                {yaml} → şablon   (katalog biçimi; kısa ad YAML'dan, yoksa oluşur)
+POST /ops/templates/{slug}/publish       {audience: all|selected, tenants: [kısa ad]} → şablon   (yeni sürüm)
+PUT  /ops/templates/{slug}/audience      {audience, tenants} → şablon   (sürüm açılmaz)
+POST /ops/templates/{slug}/withdraw      {reason (3–500)} → şablon
 ```
+
+Bu bölümde yalnızca `/ops/me` ve `/ops/templates*` katalog editörüne (`catalog-editor`) açıktır; geri kalanı
+`platform-operator` ister (`operator_role_required`). Şablon (SK, ADR-080) = `{slug, status, audience,
+audience_tenants: [kısa ad], latest_version, created_by, updated_at, draft_yaml, card: katalog kartı | null, problem,
+unpublished_changes, versions: [{version, published_by, published_at}], events: [{action, actor, at, version,
+audience, tenants (sayı), reason}]}`. Taslak ve yayım yerleşik şablonlarla aynı kurallardan geçer (`template_invalid`);
+`verified` ve `evaluation` yalnızca dosya kataloğunda. Yerleşik kısa ad alınamaz (`template_slug_taken`); değişmeyen
+taslak yeniden yayımlanmaz (`template_unchanged`); hedef ve geri çekme yalnızca yayındakinde
+(`template_not_published`); seçili hedefte en az bir, var olan kurum (`template_audience_invalid`). Kullanım
+(`tenants`, `assistants`) yalnızca sayı.
 
 Fiyat yalnızca kurum modellerinde (`customer = true`; takma ad ayrı fiyatlanmaz → 404). PUT önce geçmişe ekler, sonra
 LiteLLM'e yazar; geçide yazılamazsa `gateway_unavailable` (kayıt durur, sonraki eşitleme uygular).
@@ -1110,6 +1127,10 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `unsupported_eval_file` | 415 | Değerlendirme seti dosyası Excel (.xlsx) ya da CSV değil / okunamadı |
 | `template_not_found` | 404 | Katalogda olmayan şablon |
 | `template_export_invalid` | 422 | Asistan katalog şablonu kurallarından geçmiyor (kısa ad biçimi, tanım; SD) |
+| `template_slug_taken` | 409 | Kısa ad yerleşik (dosya) katalogda var (SK) |
+| `template_unchanged` | 409 | Taslak yayındaki sürümle aynı (SK) |
+| `template_not_published` | 409 | Hedef / geri çekme yalnızca yayındaki şablonda (SK) |
+| `template_audience_invalid` | 422 | Hedef geçersiz: seçili hedefte kurum yok ya da bilinmeyen kurum, herkese yayımda kurum listesi (SK) |
 | `template_invalid` | 422 | Şablon katalog kurallarından geçmiyor (kısa ad, tanım, skill, araç tavanı, doğrulanmış için değerlendirme; SK) |
 | `collection_not_found` | 404 | Asistana bağlanacak koleksiyon kiracıda yok |
 | `document_limit_reached` | 409 | Koleksiyonda `documents_per_collection` dolu |

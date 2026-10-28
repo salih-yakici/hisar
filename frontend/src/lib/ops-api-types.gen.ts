@@ -268,6 +268,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ops/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Templates
+         * @description Yerleşik (dosya, salt okunur) + konsol şablonları; kullanım yalnızca sayı.
+         */
+        get: operations["list_templates_ops_templates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops/templates/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save Draft
+         * @description Taslağı kaydet (yoksa oluşur): katalog biçiminde YAML; SD'nin dışa aktardığı dosya olduğu gibi yüklenir.
+         */
+        post: operations["save_draft_ops_templates_draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops/templates/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Template */
+        get: operations["get_template_ops_templates__slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops/templates/{slug}/audience": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Audience */
+        put: operations["set_audience_ops_templates__slug__audience_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops/templates/{slug}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish
+         * @description Taslak yeni sürüm olarak yayımlanır (değişmez); hedef herkes ya da seçili kurumlar (kısa adla).
+         */
+        post: operations["publish_ops_templates__slug__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops/templates/{slug}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw
+         * @description Yeni kurulum kapanır; şablondan kurulmuş asistanlar çalışmaya devam eder.
+         */
+        post: operations["withdraw_ops_templates__slug__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ops/tenants": {
         parameters: {
             query?: never;
@@ -622,6 +736,99 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /** DefinitionIO */
+        DefinitionIO: {
+            /** Api Auto Tools */
+            api_auto_tools?: string[];
+            /**
+             * Api Write
+             * @default off
+             * @enum {string}
+             */
+            api_write: "off" | "approve" | "auto";
+            /**
+             * Browser
+             * @default false
+             */
+            browser: boolean;
+            /**
+             * Code Exec
+             * @default false
+             */
+            code_exec: boolean;
+            /**
+             * Code Network
+             * @default false
+             */
+            code_network: boolean;
+            /** Delegates */
+            delegates?: components["schemas"]["DelegateIO"][];
+            /**
+             * Max Tool Calls
+             * @default 8
+             */
+            max_tool_calls: number;
+            /** Mcp */
+            mcp?: string[];
+            /**
+             * Mcp Write
+             * @default false
+             */
+            mcp_write: boolean;
+            /** Model */
+            model: string;
+            /**
+             * Output Format
+             * @default markdown
+             * @enum {string}
+             */
+            output_format: "markdown" | "text";
+            /**
+             * Planning
+             * @default false
+             */
+            planning: boolean;
+            /** Skills */
+            skills?: string[];
+            /**
+             * Stream
+             * @default true
+             */
+            stream: boolean;
+            /** System Prompt */
+            system_prompt: string;
+            /**
+             * Task Memory
+             * @default false
+             */
+            task_memory: boolean;
+            /**
+             * Temperature
+             * @default 0.2
+             */
+            temperature: number;
+            /** Tools */
+            tools: string[];
+        };
+        /**
+         * DelegateIO
+         * @description Alt asistan: kurumun yayınlanmış başka bir asistanı; `when` modele ne zaman soracağını söyler.
+         */
+        DelegateIO: {
+            /** Assistant */
+            assistant: string;
+            /** When */
+            when: string;
+        };
+        /** EvaluationOut */
+        EvaluationOut: {
+            /** Date */
+            date: string;
+            /** Passed */
+            passed: number;
+            /** Total */
+            total: number;
+        };
         /** GuardBlocksOut */
         GuardBlocksOut: {
             /** Count */
@@ -936,6 +1143,138 @@ export interface components {
             /** Keys Changed */
             keys_changed: number;
         };
+        /** OpsTemplateAudienceIn */
+        OpsTemplateAudienceIn: {
+            /**
+             * Audience
+             * @enum {string}
+             */
+            audience: "all" | "selected";
+            /**
+             * Tenants
+             * @default []
+             */
+            tenants: string[];
+        };
+        /** OpsTemplateDetailOut */
+        OpsTemplateDetailOut: {
+            /**
+             * Audience
+             * @enum {string}
+             */
+            audience: "all" | "selected";
+            /** Audience Tenants */
+            audience_tenants: string[];
+            card: components["schemas"]["TemplateOut"] | null;
+            /** Created By */
+            created_by: string;
+            /** Draft Yaml */
+            draft_yaml: string;
+            /** Events */
+            events: components["schemas"]["OpsTemplateEventOut"][];
+            /** Latest Version */
+            latest_version: number | null;
+            /** Problem */
+            problem?: string | null;
+            /** Slug */
+            slug: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "published" | "withdrawn";
+            /** Unpublished Changes */
+            unpublished_changes: boolean;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Versions */
+            versions: components["schemas"]["OpsTemplateVersionOut"][];
+        };
+        /** OpsTemplateDraftIn */
+        OpsTemplateDraftIn: {
+            /** Yaml */
+            yaml: string;
+        };
+        /** OpsTemplateEventOut */
+        OpsTemplateEventOut: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "draft_saved" | "published" | "audience_changed" | "withdrawn";
+            /** Actor */
+            actor: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Audience */
+            audience?: ("all" | "selected") | null;
+            /** Reason */
+            reason?: string | null;
+            /** Tenants */
+            tenants?: number | null;
+            /** Version */
+            version?: number | null;
+        };
+        /** OpsTemplateRowOut */
+        OpsTemplateRowOut: {
+            /**
+             * Assistants
+             * @default 0
+             */
+            assistants: number;
+            /** Audience */
+            audience?: ("all" | "selected") | null;
+            /**
+             * Audience Tenants
+             * @default 0
+             */
+            audience_tenants: number;
+            /** Category */
+            category: string;
+            /** Latest Version */
+            latest_version?: number | null;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "builtin" | "console";
+            /** Status */
+            status?: ("draft" | "published" | "withdrawn") | null;
+            /**
+             * Tenants
+             * @default 0
+             */
+            tenants: number;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /** OpsTemplateVersionOut */
+        OpsTemplateVersionOut: {
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /** Published By */
+            published_by: string;
+            /** Version */
+            version: number;
+        };
+        /** OpsTemplateWithdrawIn */
+        OpsTemplateWithdrawIn: {
+            /** Reason */
+            reason: string;
+        };
         /** OpsTenantDetailOut */
         OpsTenantDetailOut: {
             /** By Model */
@@ -1062,6 +1401,32 @@ export interface components {
             submitted_at: string | null;
             /** Submitted By */
             submitted_by: string | null;
+        };
+        /** TemplateOut */
+        TemplateOut: {
+            /**
+             * Category
+             * @default Genel
+             */
+            category: string;
+            definition: components["schemas"]["DefinitionIO"];
+            /** Description */
+            description: string;
+            /** Document Types */
+            document_types: string[];
+            evaluation: components["schemas"]["EvaluationOut"] | null;
+            /** Example Questions */
+            example_questions: string[];
+            /** Name */
+            name: string;
+            /** Published At */
+            published_at?: string | null;
+            /** Slug */
+            slug: string;
+            /** Verified */
+            verified: boolean;
+            /** Version */
+            version: number;
         };
         /** UsageDayOut */
         UsageDayOut: {
@@ -1500,6 +1865,195 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpsSsoRowOut"][];
+                };
+            };
+        };
+    };
+    list_templates_ops_templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsTemplateRowOut"][];
+                };
+            };
+        };
+    };
+    save_draft_ops_templates_draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsTemplateDraftIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsTemplateDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_template_ops_templates__slug__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsTemplateDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_audience_ops_templates__slug__audience_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsTemplateAudienceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsTemplateDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_ops_templates__slug__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsTemplateAudienceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsTemplateDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_ops_templates__slug__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsTemplateWithdrawIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsTemplateDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

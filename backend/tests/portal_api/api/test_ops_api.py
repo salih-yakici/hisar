@@ -147,6 +147,11 @@ async def client(parts, monkeypatch):
     app.dependency_overrides.update({deps.get_ops_auth_service: lambda: auth, deps.get_ops_console: lambda: console,
                                      deps.get_pricing: lambda: pricing, deps.get_ops_health: lambda: health,
                                      deps.get_ops_limits: lambda: limits})
+    from modules.studio.services.template_catalog import TemplateCatalogService
+    from tests.modules.studio.test_template_catalog import BUILTIN, Store
+    app.state.test_catalog_store = catalog_store = Store()
+    app.dependency_overrides[deps.get_template_catalog] = \
+        lambda: TemplateCatalogService(catalog_store, BUILTIN, frozenset(), 6, catalog_store.tenant_map)
     async with app.router.lifespan_context(app), \
             httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://ops.test") as c:
         yield c
@@ -196,6 +201,34 @@ async def test_catalog_editor_enters_console_but_not_tenant_limit_or_price_route
     await _login(client, idp, _operator(roles=("platform-operator", "offline_access")))
     assert (await client.get("/ops/me")).json()["roles"] == ["platform-operator"]       # realm'in öteki rolleri girmez
     assert (await client.get("/ops/tenants")).status_code == 200
+
+
+async def test_catalog_editor_uploads_yaml_publishes_and_withdraws(client, parts):
+    """SK adım 3: katalog editörü YAML taslağı yükler, seçili kuruma yayımlar, geri çeker; işlem kaydında kişisel
+    kimlik; müşteri hesabı ve CSRF'siz istek giremez."""
+    _, _, idp, _ = parts
+    assert (await client.get("/ops/templates")).status_code == 401
+    await _login(client, idp, _operator(roles=("catalog-editor",)))
+    yaml_text = ("slug: satin-alma\nname: Satın alma\ndescription: Teklifler\nmodel: strong\n"
+                 "tools: [search_documents]\nsystem_prompt: Kısa cevap ver.\nexample_questions: ['Teklif ne?']\n")
+    assert (await client.post("/ops/templates/draft", json={"yaml": yaml_text})).status_code == 403    # CSRF
+    r = await client.post("/ops/templates/draft", json={"yaml": "slug: [kırık"}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "template_invalid")
+    r = await client.post("/ops/templates/draft", json={"yaml": yaml_text}, headers=CSRF)
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["status"] == "draft" and d["card"]["name"] == "Satın alma" and "slug: satin-alma" in d["draft_yaml"]
+    r = await client.post("/ops/templates/satin-alma/publish", json={"audience": "selected", "tenants": ["acme"]},
+                          headers=CSRF)
+    assert r.status_code == 200, r.text
+    assert (r.json()["latest_version"], r.json()["audience_tenants"]) == (1, ["acme"])
+    rows = {x["slug"]: x for x in (await client.get("/ops/templates")).json()}
+    assert rows["satin-alma"]["status"] == "published" and rows["genel-dokuman"]["source"] == "builtin"
+    r = await client.post("/ops/templates/satin-alma/withdraw", json={"reason": "Kategori yanlış"}, headers=CSRF)
+    assert r.json()["status"] == "withdrawn"
+    events = r.json()["events"]
+    assert [e["action"] for e in events] == ["withdrawn", "published", "draft_saved"]
+    assert {e["actor"] for e in events} == {"ops:nobetci@hisar.test"}
 
 
 async def test_approve_reject_suspend_through_provisioning_with_personal_audit(client, parts):

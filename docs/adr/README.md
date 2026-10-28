@@ -3335,6 +3335,8 @@ kalır. Kurumun kataloğu = yerleşik + hedefi kurumu tutan yayındaki son sür�
 (`studio/domain/template_rules.parse_template`: kısa ad, `Definition.validated`, katalog skill'leri, platform araç
 tavanı, `verified` için ≥ 40 senaryo). Yerleşikle çakışan ya da kurala uymayan veritabanı şablonu atlanır (log, içerik
 yok); yayımda da reddedilir (adım 3). Asistan şablonu bugünkü gibi kopyalar (`template_slug`, `template_version`).
+Operatör işlemleri kiracısız olduğundan kurumun `audit_log`'una değil, studio'nun yalnızca eklenen
+`catalog_template_events` tablosuna (göç 0072) yazılır.
 
 **Reddedilenler.** Pazaryeri paketi (ADR-062): mühürlü / kurulan ajan içindir, şablon açık ve kopyalanıp düzenlenir;
 şablonları kurum tablolarına kopyalamak (her yayında N kurum yazımı, hedef değişince temizlik); dosya kataloğunu

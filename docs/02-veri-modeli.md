@@ -1081,6 +1081,12 @@ Kiracısız katalog: yazan `hisar_ops` (ops-api), `hisar_app` okur, `hisar_ro` g
 biçim (`catalog/*.yaml` sözlüğü); portal her okumada aynı kurallardan geçirir. Kurum yalnızca yayındaki son sürümü ve
 hedefi kendisini tutanı görür; geri çekilen şablondan yeni asistan kurulmaz, kurulmuş asistan çalışır.
 
+**Göç 0072 (SK adım 3):** `catalog_template_events (id, slug, action: draft_saved | published | audience_changed |
+withdrawn, version, audience, tenants (sayı), actor, reason, at)` — kiracısız operatör işlemlerinin denetim kaydı;
+yalnızca eklenir (`hisar_ops` SELECT + INSERT), şablon içeriği yok, `hisar_app` / `hisar_ro` görmez.
+`catalog_template_usage()` (SECURITY DEFINER, yalnızca `hisar_ops`): kurum başına şablondan kurulmuş, arşivde olmayan
+asistan sayısı (`assistant_ops_health` deseni).
+
 ## Asistan arşivi (göç 0065, ADR-074)
 
 ```sql

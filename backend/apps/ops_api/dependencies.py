@@ -58,7 +58,9 @@ from modules.platform.services.ops_console import OpsConsoleService
 from modules.platform.services.ops_limits import OpsLimitsService
 from modules.platform.services.ops_sso import OpsSsoService
 from modules.platform.services.provisioning import ProvisioningService
+from modules.studio.adapters.pg_catalog_store import PgTemplateCatalogStore
 from modules.studio.adapters.pg_tables import PgStudioTables
+from modules.studio.services.template_catalog import TemplateCatalogService
 
 OPS_KEY_PREFIX = "ops:"          # Redis ACL kullanıcısı `ops` yalnızca bu anahtar alanına erişir
 
@@ -206,3 +208,14 @@ def get_ops_sso(request: Request) -> OpsSsoService:
 
 def get_pricing(request: Request) -> Pricing:
     return build_pricing(request.app.state.http, request.app.state.ops_engine)
+
+
+def get_template_catalog(request: Request) -> TemplateCatalogService:
+    """Şablon kataloğu (SK): yerleşik şablonlar ve skill'ler açılışta dosyadan, yazma `hisar_ops` ile."""
+    state = request.app.state
+    directory = PgOpsDirectory(state.ops_engine)
+
+    async def tenants() -> dict[str, UUID]:
+        return {r["slug"]: r["tenant_id"] for r in await directory.list()}
+    return TemplateCatalogService(PgTemplateCatalogStore(state.ops_engine), state.catalog, frozenset(state.skills),
+                                  state.limit_defaults[Limit.TOOLS_PER_ASSISTANT], tenants)

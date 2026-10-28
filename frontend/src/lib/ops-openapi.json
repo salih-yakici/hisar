@@ -186,6 +186,182 @@
         "title": "ConnectionHealthOut",
         "type": "object"
       },
+      "DefinitionIO": {
+        "properties": {
+          "api_auto_tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Api Auto Tools",
+            "type": "array"
+          },
+          "api_write": {
+            "default": "off",
+            "enum": [
+              "off",
+              "approve",
+              "auto"
+            ],
+            "title": "Api Write",
+            "type": "string"
+          },
+          "browser": {
+            "default": false,
+            "title": "Browser",
+            "type": "boolean"
+          },
+          "code_exec": {
+            "default": false,
+            "title": "Code Exec",
+            "type": "boolean"
+          },
+          "code_network": {
+            "default": false,
+            "title": "Code Network",
+            "type": "boolean"
+          },
+          "delegates": {
+            "items": {
+              "$ref": "#/components/schemas/DelegateIO"
+            },
+            "maxItems": 5,
+            "title": "Delegates",
+            "type": "array"
+          },
+          "max_tool_calls": {
+            "default": 8,
+            "maximum": 64.0,
+            "minimum": 1.0,
+            "title": "Max Tool Calls",
+            "type": "integer"
+          },
+          "mcp": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Mcp",
+            "type": "array"
+          },
+          "mcp_write": {
+            "default": false,
+            "title": "Mcp Write",
+            "type": "boolean"
+          },
+          "model": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "output_format": {
+            "default": "markdown",
+            "enum": [
+              "markdown",
+              "text"
+            ],
+            "title": "Output Format",
+            "type": "string"
+          },
+          "planning": {
+            "default": false,
+            "title": "Planning",
+            "type": "boolean"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 6,
+            "title": "Skills",
+            "type": "array"
+          },
+          "stream": {
+            "default": true,
+            "title": "Stream",
+            "type": "boolean"
+          },
+          "system_prompt": {
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "System Prompt",
+            "type": "string"
+          },
+          "task_memory": {
+            "default": false,
+            "title": "Task Memory",
+            "type": "boolean"
+          },
+          "temperature": {
+            "default": 0.2,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Temperature",
+            "type": "number"
+          },
+          "tools": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "model",
+          "system_prompt",
+          "tools"
+        ],
+        "title": "DefinitionIO",
+        "type": "object"
+      },
+      "DelegateIO": {
+        "description": "Alt asistan: kurumun yayınlanmış başka bir asistanı; `when` modele ne zaman soracağını söyler.",
+        "properties": {
+          "assistant": {
+            "maxLength": 50,
+            "minLength": 3,
+            "title": "Assistant",
+            "type": "string"
+          },
+          "when": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "When",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assistant",
+          "when"
+        ],
+        "title": "DelegateIO",
+        "type": "object"
+      },
+      "EvaluationOut": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "passed",
+          "total",
+          "date"
+        ],
+        "title": "EvaluationOut",
+        "type": "object"
+      },
       "GuardBlocksOut": {
         "properties": {
           "count": {
@@ -1089,6 +1265,374 @@
         "title": "OpsSuspendOut",
         "type": "object"
       },
+      "OpsTemplateAudienceIn": {
+        "properties": {
+          "audience": {
+            "enum": [
+              "all",
+              "selected"
+            ],
+            "title": "Audience",
+            "type": "string"
+          },
+          "tenants": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Tenants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "audience"
+        ],
+        "title": "OpsTemplateAudienceIn",
+        "type": "object"
+      },
+      "OpsTemplateDetailOut": {
+        "properties": {
+          "audience": {
+            "enum": [
+              "all",
+              "selected"
+            ],
+            "title": "Audience",
+            "type": "string"
+          },
+          "audience_tenants": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Audience Tenants",
+            "type": "array"
+          },
+          "card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TemplateOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "draft_yaml": {
+            "title": "Draft Yaml",
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/OpsTemplateEventOut"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "latest_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Version"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "published",
+              "withdrawn"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "unpublished_changes": {
+            "title": "Unpublished Changes",
+            "type": "boolean"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/OpsTemplateVersionOut"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "slug",
+          "status",
+          "audience",
+          "audience_tenants",
+          "latest_version",
+          "created_by",
+          "updated_at",
+          "draft_yaml",
+          "card",
+          "unpublished_changes",
+          "versions",
+          "events"
+        ],
+        "title": "OpsTemplateDetailOut",
+        "type": "object"
+      },
+      "OpsTemplateDraftIn": {
+        "properties": {
+          "yaml": {
+            "minLength": 1,
+            "title": "Yaml",
+            "type": "string"
+          }
+        },
+        "required": [
+          "yaml"
+        ],
+        "title": "OpsTemplateDraftIn",
+        "type": "object"
+      },
+      "OpsTemplateEventOut": {
+        "properties": {
+          "action": {
+            "enum": [
+              "draft_saved",
+              "published",
+              "audience_changed",
+              "withdrawn"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "actor": {
+            "title": "Actor",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "audience": {
+            "anyOf": [
+              {
+                "enum": [
+                  "all",
+                  "selected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "tenants": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tenants"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "action",
+          "actor",
+          "at"
+        ],
+        "title": "OpsTemplateEventOut",
+        "type": "object"
+      },
+      "OpsTemplateRowOut": {
+        "properties": {
+          "assistants": {
+            "default": 0,
+            "title": "Assistants",
+            "type": "integer"
+          },
+          "audience": {
+            "anyOf": [
+              {
+                "enum": [
+                  "all",
+                  "selected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience"
+          },
+          "audience_tenants": {
+            "default": 0,
+            "title": "Audience Tenants",
+            "type": "integer"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "latest_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Version"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "builtin",
+              "console"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "draft",
+                  "published",
+                  "withdrawn"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "tenants": {
+            "default": 0,
+            "title": "Tenants",
+            "type": "integer"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "category",
+          "source"
+        ],
+        "title": "OpsTemplateRowOut",
+        "type": "object"
+      },
+      "OpsTemplateVersionOut": {
+        "properties": {
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "published_by": {
+            "title": "Published By",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "published_by",
+          "published_at"
+        ],
+        "title": "OpsTemplateVersionOut",
+        "type": "object"
+      },
+      "OpsTemplateWithdrawIn": {
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "OpsTemplateWithdrawIn",
+        "type": "object"
+      },
       "OpsTenantDetailOut": {
         "properties": {
           "by_model": {
@@ -1471,6 +2015,87 @@
           "review_note"
         ],
         "title": "SsoConfigOut",
+        "type": "object"
+      },
+      "TemplateOut": {
+        "properties": {
+          "category": {
+            "default": "Genel",
+            "title": "Category",
+            "type": "string"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/DefinitionIO"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "document_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Document Types",
+            "type": "array"
+          },
+          "evaluation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "example_questions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Example Questions",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slug",
+          "version",
+          "name",
+          "description",
+          "document_types",
+          "example_questions",
+          "verified",
+          "evaluation",
+          "definition"
+        ],
+        "title": "TemplateOut",
         "type": "object"
       },
       "UsageDayOut": {
@@ -2056,6 +2681,256 @@
           }
         },
         "summary": "Sso Queue"
+      }
+    },
+    "/ops/templates": {
+      "get": {
+        "description": "Yerleşik (dosya, salt okunur) + konsol şablonları; kullanım yalnızca sayı.",
+        "operationId": "list_templates_ops_templates_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OpsTemplateRowOut"
+                  },
+                  "title": "Response List Templates Ops Templates Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Templates"
+      }
+    },
+    "/ops/templates/draft": {
+      "post": {
+        "description": "Taslağı kaydet (yoksa oluşur): katalog biçiminde YAML; SD'nin dışa aktardığı dosya olduğu gibi yüklenir.",
+        "operationId": "save_draft_ops_templates_draft_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsTemplateDraftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsTemplateDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Draft"
+      }
+    },
+    "/ops/templates/{slug}": {
+      "get": {
+        "operationId": "get_template_ops_templates__slug__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsTemplateDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Template"
+      }
+    },
+    "/ops/templates/{slug}/audience": {
+      "put": {
+        "operationId": "set_audience_ops_templates__slug__audience_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsTemplateAudienceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsTemplateDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Audience"
+      }
+    },
+    "/ops/templates/{slug}/publish": {
+      "post": {
+        "description": "Taslak yeni sürüm olarak yayımlanır (değişmez); hedef herkes ya da seçili kurumlar (kısa adla).",
+        "operationId": "publish_ops_templates__slug__publish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsTemplateAudienceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsTemplateDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish"
+      }
+    },
+    "/ops/templates/{slug}/withdraw": {
+      "post": {
+        "description": "Yeni kurulum kapanır; şablondan kurulmuş asistanlar çalışmaya devam eder.",
+        "operationId": "withdraw_ops_templates__slug__withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsTemplateWithdrawIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsTemplateDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw"
       }
     },
     "/ops/tenants": {

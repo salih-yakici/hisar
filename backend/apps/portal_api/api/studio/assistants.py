@@ -88,7 +88,7 @@ def _definition_in(d: DefinitionIO) -> Definition:
 
 
 
-def _template_out(t: Template) -> TemplateOut:
+def template_out(t: Template) -> TemplateOut:
     return TemplateOut(slug=t.slug, version=t.version, name=t.name, description=t.description,
                        document_types=list(t.document_types), example_questions=list(t.example_questions),
                        verified=t.verified, definition=_definition_out(t.definition), category=t.category,
@@ -119,7 +119,7 @@ async def _templates(principal: Principal = Depends(current_principal),
 @router.get("/catalog/assistants", response_model=list[TemplateOut])
 async def catalog(principal: Principal = Depends(current_principal),
                   svc: AssistantDefinitions = Depends(get_assistants_service)):
-    return [_template_out(t) for t in await svc.catalog(principal)]
+    return [template_out(t) for t in await svc.catalog(principal)]
 
 
 

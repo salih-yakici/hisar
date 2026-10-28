@@ -99,6 +99,14 @@ from modules.studio.contract.skills import (  # noqa: F401
     select,
     skill_from_md,
 )
+from modules.studio.contract.template_catalog import (  # noqa: F401
+    CatalogDetail,
+    CatalogEntry,
+    CatalogEvent,
+    CatalogRow,
+    CatalogVersion,
+    TemplateCatalogAdmin,
+)
 from modules.studio.contract.templates import Evaluation, Template  # noqa: F401
 from modules.studio.contract.tenant_skills import (  # noqa: F401
     ScanWarning,

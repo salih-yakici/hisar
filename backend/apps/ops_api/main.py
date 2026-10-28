@@ -11,7 +11,7 @@ import httpx
 from fastapi import Depends, FastAPI
 from redis.asyncio import Redis
 
-from apps.ops_api.api import ops
+from apps.ops_api.api import ops, templates
 from apps.ops_api.dependencies import build_pricing
 from apps.portal_api.api import health
 from apps.portal_api.api.platform.security import require_csrf
@@ -19,8 +19,9 @@ from apps.portal_api.config import get_ops_settings
 from hisar_core import errors, metrics
 from hisar_core.config import docs_urls
 from hisar_core.db import make_engine
-from hisar_core.limits import load_defaults
+from hisar_core.limits import Limit, load_defaults
 from hisar_core.log import configure_logging
+from modules.studio.adapters.catalog_files import load_catalog, load_skills
 
 log = logging.getLogger("hisar.ops")
 
@@ -50,6 +51,9 @@ def create_ops_app(http_transport: httpx.AsyncBaseTransport | None = None, sync_
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.limit_defaults = load_defaults(settings.limits_file)
+        # Şablon kataloğu (SK): yerleşik şablonlar ve skill'ler; hatalı dosya açılışı durdurur (portal-api ile aynı)
+        app.state.catalog = load_catalog(settings.catalog_dir, app.state.limit_defaults[Limit.TOOLS_PER_ASSISTANT])
+        app.state.skills = load_skills(settings.catalog_dir / "skills")
         app.state.app_engine = make_engine()                          # hisar_app: sağlama (kurum bağlamında)
         app.state.ops_engine = make_engine(settings.ops_database_url)  # hisar_ops: dizin + sayılar
         app.state.redis = Redis.from_url(settings.ops_redis_url, decode_responses=True)
@@ -72,6 +76,7 @@ def create_ops_app(http_transport: httpx.AsyncBaseTransport | None = None, sync_
     app.include_router(health.router)
     app.include_router(ops.auth_router)
     app.include_router(ops.router)
+    app.include_router(templates.router)
     return app
 
 

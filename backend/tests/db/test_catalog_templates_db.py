@@ -1,6 +1,7 @@
 """Şablon kataloğu şeması (göç 0071, SK adım 1): yalnızca operatör yazar, uygulama rolü okur, hata ayıklama rolü
 görmez; yayımlanan sürüm değişmez; kurum yalnızca hedefi kendisini tutan seçili şablonu görür (RLS + okuyucu)."""
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import text
@@ -76,3 +77,47 @@ async def test_reader_filters_by_audience_and_status(ops_engine, app_engine, own
                                     {"s": selected})).scalar() == 0
     finally:
         await _cleanup(owner_engine, everyone, selected, withdrawn)
+
+
+async def test_store_round_trip_events_and_usage_counts(ops_engine, app_engine, owner_engine, tenants):
+    """SK adım 3, gerçek SQL: taslak → yayım (sürüm + hedef + kayıt tek transaction) → hedef → geri çekme; kullanım
+    sayısı kurum bağlamı döngüsüyle (içerik yok); kayıt yalnızca eklenir."""
+    from modules.studio.adapters.pg_assistants import PgAssistantRepository
+    from modules.studio.adapters.pg_catalog_store import PgTemplateCatalogStore
+    from modules.studio.contract import CatalogEvent, Definition
+    acme = tenants["acme"]["tenant"]
+    slug = f"sk-depo-{uuid.uuid4().hex[:8]}"
+    store = PgTemplateCatalogStore(ops_engine)
+    now = datetime.now(UTC)
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    aid = None
+    try:
+        await store.save_draft(slug, {"slug": slug, "name": "Depo"}, CatalogEvent("draft_saved", "ops:a", now))
+        await store.publish(slug, 1, {"slug": slug, "name": "Depo", "version": 1}, "selected", [acme],
+                            CatalogEvent("published", "ops:a", now, 1, "selected", 1))
+        e = await store.get(slug)
+        assert (e.status, e.latest_version, e.audience_tenants, e.latest_document["version"]) == \
+            ("published", 1, (acme,), 1)
+        await store.set_audience(slug, "all", [], CatalogEvent("audience_changed", "ops:b", now, 1, "all", 0))
+        await store.withdraw(slug, CatalogEvent("withdrawn", "ops:b", now, 1, reason="deneme"))
+        e = await store.get(slug)
+        assert e.status == "withdrawn" and e.audience_tenants == () and [v.version for v in e.versions] == [1]
+        assert [x.action for x in e.events] == ["withdrawn", "audience_changed", "published", "draft_saved"]
+        assert slug in {x.slug for x in await store.entries()}
+        async with tenant_session(sessions, acme) as s:
+            aid = await PgAssistantRepository(s, acme).create(f"{slug}-a", "Depo", None, slug, 1,
+                                                              Definition("strong", "Talimat", ()), None)
+        assert (await store.usage())[slug] == (1, 1)
+        for sql in ("UPDATE catalog_template_events SET actor = 'x'", "DELETE FROM catalog_template_events"):
+            with pytest.raises(DBAPIError, match="permission denied"):            # kayıt yalnızca eklenir
+                async with ops_engine.begin() as conn:
+                    await conn.execute(text(sql))
+        for sql in ("SELECT 1 FROM catalog_template_events LIMIT 1", "SELECT * FROM catalog_template_usage()"):
+            with pytest.raises(DBAPIError, match="permission denied"):            # uygulama rolü görmez
+                async with app_engine.connect() as conn:
+                    await conn.execute(text(sql))
+    finally:
+        if aid is not None:
+            async with tenant_session(sessions, acme) as s:
+                await s.execute(text("DELETE FROM assistants WHERE id = :i"), {"i": aid})
+        await _cleanup(owner_engine, slug)

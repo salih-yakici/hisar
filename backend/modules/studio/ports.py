@@ -18,6 +18,8 @@ from modules.studio.contract import (
     AgentSettings,
     Assistant,
     AssistantVersion,
+    CatalogEntry,
+    CatalogEvent,
     Definition,
     EmbedSettings,
     GeneralAssistantSettings,
@@ -132,6 +134,27 @@ class CatalogTemplateReader(Protocol):
     """Kurumun gördüğü operatör şablonları (SK): yayındaki son sürümün belgesi, sürümü ve yayım zamanı."""
 
     async def published(self) -> list[tuple[dict, int, datetime]]: ...
+
+
+class TemplateCatalogStore(Protocol):
+    """Operatörün şablon kataloğu (SK, `hisar_ops`): her yazma tek transaction'da, işlem kaydıyla birlikte."""
+
+    async def entries(self) -> list[CatalogEntry]: ...
+
+    async def get(self, slug: str) -> CatalogEntry | None: ...
+
+    async def usage(self) -> dict[str, tuple[int, int]]:
+        """kısa ad → (kurum sayısı, asistan sayısı)."""
+        ...
+
+    async def save_draft(self, slug: str, draft: dict, event: CatalogEvent) -> None: ...
+
+    async def publish(self, slug: str, version: int, document: dict, audience: str, tenants: list[UUID],
+                      event: CatalogEvent) -> None: ...
+
+    async def set_audience(self, slug: str, audience: str, tenants: list[UUID], event: CatalogEvent) -> None: ...
+
+    async def withdraw(self, slug: str, event: CatalogEvent) -> None: ...
 
 
 class AssistantWorkload(Protocol):

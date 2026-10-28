@@ -181,5 +181,9 @@
   "Kalıcı silme yalnızca arşivdeki asistanda. Önce arşivle.": "Permanent deletion only works on archived assistants. Archive it first.",
   "Tarayıcı açılamadı. Kurumun izin verdiği alan adı yoksa Koruma › internet erişimi listesine ekle; varsa biraz bekleyip tekrar dene.": "The browser could not be opened. If your organization has no allowed domains, add one under Guardrails › internet access; otherwise wait a moment and try again.",
   "Bu asistan şablon olarak dışa aktarılamıyor (kısa adı ya da tanımı katalog kurallarına uymuyor). Kısa adı ve ayarları kontrol et.": "This assistant can't be exported as a template (its short name or definition doesn't meet catalog rules). Check the short name and settings.",
-  "Şablon katalog kurallarına uymuyor (kısa ad, talimat, araçlar ya da skill'ler). Ayrıntıya göre düzeltip yeniden yükle.": "The template does not meet the catalog rules (short name, instructions, tools or skills). Fix it as described and upload again."
+  "Şablon katalog kurallarına uymuyor (kısa ad, talimat, araçlar ya da skill'ler). Ayrıntıya göre düzeltip yeniden yükle.": "The template does not meet the catalog rules (short name, instructions, tools or skills). Fix it as described and upload again.",
+  "Bu kısa ad yerleşik katalogda var. YAML'da başka bir kısa ad (slug) seç.": "This short name exists in the built-in catalog. Choose another slug in the YAML.",
+  "Taslak yayındaki sürümle aynı. Önce taslağı değiştir, sonra yayımla.": "The draft matches the published version. Change the draft first, then publish.",
+  "Bu işlem yalnızca yayındaki şablonda yapılır. Önce şablonu yayımla.": "This action applies only to a published template. Publish the template first.",
+  "Hedef geçersiz. Seçili kurumlara yayımda en az bir var olan kurum seç; herkese yayımda kurum seçme.": "Invalid audience. For selected tenants pick at least one existing tenant; for everyone pick none."
 }

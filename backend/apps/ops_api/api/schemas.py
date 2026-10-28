@@ -1,10 +1,12 @@
 """ops router'larının şemaları (M6 adım 6; ortak olanlar `apps/portal_api/api/schemas.py`)."""
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
 
 from apps.portal_api.api.schemas import MetricsOut, NamedUsageOut, SsoConfigOut, UsageDayOut
+from apps.portal_api.api.studio.schemas import TemplateOut
 
 
 class OpsMeOut(BaseModel):
@@ -188,3 +190,64 @@ class OpsSsoDetailOut(BaseModel):
 
 class OpsSsoNoteIn(BaseModel):
     note: str | None = Field(default=None, max_length=300)
+
+
+# --- şablon kataloğu (SK, ADR-080) ---------------------------------------------------------------------------
+
+class OpsTemplateRowOut(BaseModel):
+    slug: str
+    name: str
+    category: str
+    source: Literal["builtin", "console"]
+    status: Literal["draft", "published", "withdrawn"] | None = None
+    latest_version: int | None = None
+    audience: Literal["all", "selected"] | None = None
+    audience_tenants: int = 0
+    tenants: int = 0                # şablondan kurulmuş asistanı olan kurum sayısı (yalnızca sayı)
+    assistants: int = 0
+    updated_at: datetime | None = None
+
+
+class OpsTemplateVersionOut(BaseModel):
+    version: int
+    published_by: str
+    published_at: datetime
+
+
+class OpsTemplateEventOut(BaseModel):
+    action: Literal["draft_saved", "published", "audience_changed", "withdrawn"]
+    actor: str
+    at: datetime
+    version: int | None = None
+    audience: Literal["all", "selected"] | None = None
+    tenants: int | None = None
+    reason: str | None = None
+
+
+class OpsTemplateDetailOut(BaseModel):
+    slug: str
+    status: Literal["draft", "published", "withdrawn"]
+    audience: Literal["all", "selected"]
+    audience_tenants: list[str]     # kurum kısa adları
+    latest_version: int | None
+    created_by: str
+    updated_at: datetime
+    draft_yaml: str
+    card: TemplateOut | None        # taslağın katalog kartı önizlemesi; kurala uymuyorsa yok
+    problem: str | None = None
+    unpublished_changes: bool
+    versions: list[OpsTemplateVersionOut]
+    events: list[OpsTemplateEventOut]
+
+
+class OpsTemplateDraftIn(BaseModel):
+    yaml: str = Field(min_length=1)
+
+
+class OpsTemplateAudienceIn(BaseModel):
+    audience: Literal["all", "selected"]
+    tenants: list[str] = []
+
+
+class OpsTemplateWithdrawIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=500)
