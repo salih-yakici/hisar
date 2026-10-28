@@ -127,3 +127,45 @@ async def test_list_must_fit_the_session_token(app_engine, tenants):
             await call
         assert e.value.code == "sandbox_domain_limit_reached" and e.value.details == [{"field": "reason",
                                                                                        "issue": "size"}]
+
+
+
+async def test_block_list_and_mode(domains):
+    """IE: engel listesi ayrı tür (aynı ad iki listede olabilir, sınır tür başına); kip değişir, geçersiz kip ve tür
+    reddedilir, öteki kurum etkilenmez."""
+    svc, a, b = domains
+    s: SandboxDomains = svc
+    tag = uuid4().hex[:6]
+    allow = await s.add(a, f"ikisi-{tag}.com", None, "test")
+    block = await s.add(a, f"ikisi-{tag}.com", None, "test", "block")
+    assert (allow.kind, block.kind) == ("allow", "block")
+    with pytest.raises(AppError) as e:
+        await s.add(a, f"ikisi-{tag}.com", None, "test", "block")
+    assert e.value.code == "sandbox_domain_exists"
+    done = await s.add_many(a, [f"b1-{tag}.com", f"b2-{tag}.com"], None, "test", "block")   # sınır tür başına
+    assert {d.kind for d in done.added} == {"block"}
+    for bad in (s.add(a, "x.com", None, "test", "deny"), s.set_mode(a, "kapali", "test")):
+        with pytest.raises(AppError) as e:
+            await bad
+        assert e.value.code == "validation_error"
+    assert await s.mode(a) == "allowlist"
+    assert await s.set_mode(a, "open", "test") == "open"
+    assert (await s.mode(a), await s.mode(b)) == ("open", "allowlist")
+    await s.set_mode(a, "allowlist", "test")
+    for d in [allow, block, *done.added]:
+        await s.delete(a, d.id, "test")
+
+
+
+async def test_postgres_mode_change_is_audited_once(app_engine, tenants):
+    a = tenants["acme"]["tenant"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    svc = SandboxDomainsService(PgDomainStore(sessions, PgAuditLog), Limits())
+    for mode in ("open", "open", "allowlist"):                          # aynı kipe ikinci kez: kayıt yok
+        await svc.set_mode(a, mode, "test")
+    async with app_engine.connect() as conn:
+        await conn.execute(text("SELECT set_config('app.tenant_id', :t, false)"), {"t": str(a)})
+        rows = (await conn.execute(text("""SELECT detail FROM audit_log WHERE tenant_id = :t
+                                           AND action = 'sandbox.internet_mode_changed' ORDER BY created_at DESC
+                                           LIMIT 2"""), {"t": a})).scalars().all()
+    assert [(r["from"], r["to"]) for r in rows] == [("open", "allowlist"), ("allowlist", "open")]

@@ -7434,12 +7434,21 @@
         "type": "object"
       },
       "SandboxDomainIn": {
-        "description": "Sandbox ağ izin listesi (ADR-053): alan adı (`api.firma.com.tr`) ya da alt alan jokeri (`*.firma.com.tr`).",
+        "description": "Sandbox ağ izin listesi (ADR-053): alan adı (`api.firma.com.tr`) ya da alt alan jokeri (`*.firma.com.tr`).\n`kind` (IE): `allow` izin listesi, `block` açık kipteki engel listesi.",
         "properties": {
           "domain": {
             "maxLength": 260,
             "minLength": 3,
             "title": "Domain",
+            "type": "string"
+          },
+          "kind": {
+            "default": "allow",
+            "enum": [
+              "allow",
+              "block"
+            ],
+            "title": "Kind",
             "type": "string"
           },
           "note": {
@@ -7488,6 +7497,14 @@
             "title": "Id",
             "type": "string"
           },
+          "kind": {
+            "enum": [
+              "allow",
+              "block"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "note": {
             "anyOf": [
               {
@@ -7505,7 +7522,8 @@
           "domain",
           "note",
           "created_by",
-          "created_at"
+          "created_at",
+          "kind"
         ],
         "title": "SandboxDomainOut",
         "type": "object"
@@ -7521,6 +7539,15 @@
             "minItems": 1,
             "title": "Domains",
             "type": "array"
+          },
+          "kind": {
+            "default": "allow",
+            "enum": [
+              "allow",
+              "block"
+            ],
+            "title": "Kind",
+            "type": "string"
           },
           "note": {
             "anyOf": [
@@ -7563,6 +7590,24 @@
           "skipped"
         ],
         "title": "SandboxDomainsBulkOut",
+        "type": "object"
+      },
+      "SandboxInternetIO": {
+        "description": "Kurumun internet kipi (IE, ADR-081): `allowlist` yalnızca izin listesi, `open` engel listesi dışında bütün genel\ninternet (yalnızca HTTPS, iç adresler her kipte kapalı).",
+        "properties": {
+          "mode": {
+            "enum": [
+              "allowlist",
+              "open"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "SandboxInternetIO",
         "type": "object"
       },
       "SatisfactionOut": {
@@ -17826,6 +17871,61 @@
           }
         },
         "summary": "Delete"
+      }
+    },
+    "/tenants/me/sandbox-internet": {
+      "get": {
+        "operationId": "get_mode_tenants_me_sandbox_internet_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxInternetIO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Mode"
+      },
+      "put": {
+        "description": "Kip değişikliği denetime yazılır; bir sonraki çalıştırmadan geçerli (açık oturumun izni kendi belirtecinde).",
+        "operationId": "set_mode_tenants_me_sandbox_internet_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SandboxInternetIO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxInternetIO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Mode"
       }
     },
     "/tenants/me/sso": {

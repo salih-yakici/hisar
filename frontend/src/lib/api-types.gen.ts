@@ -2723,6 +2723,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/me/sandbox-internet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Mode */
+        get: operations["get_mode_tenants_me_sandbox_internet_get"];
+        /**
+         * Set Mode
+         * @description Kip değişikliği denetime yazılır; bir sonraki çalıştırmadan geçerli (açık oturumun izni kendi belirtecinde).
+         */
+        put: operations["set_mode_tenants_me_sandbox_internet_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/me/sso": {
         parameters: {
             query?: never;
@@ -5861,10 +5882,17 @@ export interface components {
         /**
          * SandboxDomainIn
          * @description Sandbox ağ izin listesi (ADR-053): alan adı (`api.firma.com.tr`) ya da alt alan jokeri (`*.firma.com.tr`).
+         *     `kind` (IE): `allow` izin listesi, `block` açık kipteki engel listesi.
          */
         SandboxDomainIn: {
             /** Domain */
             domain: string;
+            /**
+             * Kind
+             * @default allow
+             * @enum {string}
+             */
+            kind: "allow" | "block";
             /** Note */
             note?: string | null;
         };
@@ -5884,6 +5912,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "allow" | "block";
             /** Note */
             note: string | null;
         };
@@ -5894,6 +5927,12 @@ export interface components {
         SandboxDomainsBulkIn: {
             /** Domains */
             domains: string[];
+            /**
+             * Kind
+             * @default allow
+             * @enum {string}
+             */
+            kind: "allow" | "block";
             /** Note */
             note?: string | null;
         };
@@ -5903,6 +5942,18 @@ export interface components {
             added: components["schemas"]["SandboxDomainOut"][];
             /** Skipped */
             skipped: components["schemas"]["SkippedDomainOut"][];
+        };
+        /**
+         * SandboxInternetIO
+         * @description Kurumun internet kipi (IE, ADR-081): `allowlist` yalnızca izin listesi, `open` engel listesi dışında bütün genel
+         *     internet (yalnızca HTTPS, iç adresler her kipte kapalı).
+         */
+        SandboxInternetIO: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "allowlist" | "open";
         };
         /** SatisfactionOut */
         SatisfactionOut: {
@@ -12503,6 +12554,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_mode_tenants_me_sandbox_internet_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxInternetIO"];
+                };
+            };
+        };
+    };
+    set_mode_tenants_me_sandbox_internet_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxInternetIO"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxInternetIO"];
+                };
             };
             /** @description Validation Error */
             422: {

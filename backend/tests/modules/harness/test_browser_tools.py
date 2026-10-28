@@ -123,6 +123,15 @@ async def test_reject_never_touches_the_page():
     assert mcp.calls == []
 
 
+async def test_open_internet_mode_passes_star_and_blocks_to_the_session():
+    """IE: açık kipte politika `*` + `!` engeller döner; tarayıcı açılır ve desenler olduğu gibi oturuma gider."""
+    model = ScriptedModel(tool_call("browser_navigate", {"url": "https://haber.example"}), answer("Açık."))
+    sandbox, mcp = Sandbox(), Mcp()
+    await runner(model, sandbox, mcp, Domains(("*", "!reklam.com"))).handle(PORTAL, form_ask())
+    ((browser, domains, _),) = sandbox.opened
+    assert browser and domains == ("*", "!reklam.com")
+
+
 @pytest.mark.parametrize("case", ["no_domains", "flag_off", "platform_off", "embed"])
 async def test_no_browser_without_allowlist_flag_platform_or_in_embed(case):
     model = ScriptedModel(answer("Merhaba"))

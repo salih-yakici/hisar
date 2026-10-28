@@ -13,11 +13,11 @@ from hisar_core.errors import AppError
 from modules.platform.contract import AuditLogFor
 from modules.sandbox.contract import SandboxDomain
 
-_COLS = "id, domain, note, created_by, created_at"
+_COLS = "id, domain, note, created_by, created_at, kind"
 
 
 def _row(r) -> SandboxDomain:
-    return SandboxDomain(r.id, r.domain, r.note, r.created_by, r.created_at)
+    return SandboxDomain(r.id, r.domain, r.note, r.created_by, r.created_at, r.kind)
 
 
 class PgDomainStore:
@@ -27,35 +27,39 @@ class PgDomainStore:
     async def list(self, tenant_id: UUID) -> list[SandboxDomain]:
         async with tenant_session(self._sessions, tenant_id) as s:
             rows = await s.execute(text(f"SELECT {_COLS} FROM tenant_sandbox_domains WHERE tenant_id = :t "
-                                        "ORDER BY domain"), {"t": tenant_id})
+                                        "ORDER BY kind, domain"), {"t": tenant_id})
             return [_row(r) for r in rows]
 
-    async def add(self, tenant_id: UUID, domain: str, note: str | None, actor: str) -> SandboxDomain:
+    async def add(self, tenant_id: UUID, domain: str, note: str | None, actor: str,
+                  kind: str = "allow") -> SandboxDomain:
         try:
             async with tenant_session(self._sessions, tenant_id) as s:
                 row = (await s.execute(text(f"""
-                    INSERT INTO tenant_sandbox_domains (tenant_id, domain, note, created_by)
-                    VALUES (:t, :d, :n, :by) RETURNING {_COLS}"""),
-                    {"t": tenant_id, "d": domain, "n": note, "by": actor})).one()
+                    INSERT INTO tenant_sandbox_domains (tenant_id, domain, note, created_by, kind)
+                    VALUES (:t, :d, :n, :by, :k) RETURNING {_COLS}"""),
+                    {"t": tenant_id, "d": domain, "n": note, "by": actor, "k": kind})).one()
                 await self._audit(s, tenant_id).append("sandbox_domain.added", resource=str(row.id),
-                                                       actor_type="user", detail={"by": actor, "domain": domain})
+                                                       actor_type="user",
+                                                       detail={"by": actor, "domain": domain, "kind": kind})
         except IntegrityError:
             raise AppError("sandbox_domain_exists", 409, "Bu alan adı listede zaten var") from None
         return _row(row)
 
-    async def add_many(self, tenant_id: UUID, domains: list[str], note: str | None,
-                       actor: str) -> list[SandboxDomain]:
+    async def add_many(self, tenant_id: UUID, domains: list[str], note: str | None, actor: str,
+                       kind: str = "allow") -> list[SandboxDomain]:
         added: list[SandboxDomain] = []
         async with tenant_session(self._sessions, tenant_id) as s:
             for domain in domains:
                 row = (await s.execute(text(f"""
-                    INSERT INTO tenant_sandbox_domains (tenant_id, domain, note, created_by)
-                    VALUES (:t, :d, :n, :by) ON CONFLICT (tenant_id, domain) DO NOTHING RETURNING {_COLS}"""),
-                    {"t": tenant_id, "d": domain, "n": note, "by": actor})).one_or_none()
+                    INSERT INTO tenant_sandbox_domains (tenant_id, domain, note, created_by, kind)
+                    VALUES (:t, :d, :n, :by, :k) ON CONFLICT (tenant_id, kind, domain) DO NOTHING
+                    RETURNING {_COLS}"""),
+                    {"t": tenant_id, "d": domain, "n": note, "by": actor, "k": kind})).one_or_none()
                 if row is None:
                     continue
                 await self._audit(s, tenant_id).append("sandbox_domain.added", resource=str(row.id),
-                                                       actor_type="user", detail={"by": actor, "domain": domain})
+                                                       actor_type="user",
+                                                       detail={"by": actor, "domain": domain, "kind": kind})
                 added.append(_row(row))
         return added
 
@@ -68,3 +72,23 @@ class PgDomainStore:
                 await self._audit(s, tenant_id).append("sandbox_domain.removed", resource=str(domain_id),
                                                        actor_type="user", detail={"by": actor, "domain": removed})
         return removed
+
+    async def mode(self, tenant_id: UUID) -> str:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            mode = (await s.execute(text("SELECT mode FROM tenant_sandbox_internet WHERE tenant_id = :t"),
+                                    {"t": tenant_id})).scalar_one_or_none()
+        return mode or "allowlist"
+
+    async def set_mode(self, tenant_id: UUID, mode: str, actor: str) -> str:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            before = (await s.execute(text("SELECT mode FROM tenant_sandbox_internet WHERE tenant_id = :t FOR UPDATE"),
+                                      {"t": tenant_id})).scalar_one_or_none() or "allowlist"
+            await s.execute(text("""
+                INSERT INTO tenant_sandbox_internet (tenant_id, mode, updated_by) VALUES (:t, :m, :by)
+                ON CONFLICT (tenant_id) DO UPDATE SET mode = :m, updated_by = :by, updated_at = now()"""),
+                {"t": tenant_id, "m": mode, "by": actor})
+            if before != mode:
+                await self._audit(s, tenant_id).append("sandbox.internet_mode_changed", resource=str(tenant_id),
+                                                       actor_type="user",
+                                                       detail={"by": actor, "from": before, "to": mode})
+        return before

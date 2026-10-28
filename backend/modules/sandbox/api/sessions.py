@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from hisar_core.errors import AppError
 from modules.sandbox.api.deps import Sessions, get_relay, get_sessions, require_service
-from modules.sandbox.contract import DomainError, WorkspaceSpec, clean_domain
+from modules.sandbox.contract import DomainError, WorkspaceSpec, clean_pattern
 from modules.sandbox.domain.spec import Limits
 from modules.sandbox.ports import McpRelay
 
@@ -35,8 +35,8 @@ class OpenIn(BaseModel):
     tenant_id: UUID
     limits: LimitsIn
     concurrency: int = Field(ge=1, le=50)
-    # Ağ çıkışı (ADR-053): kurumun izin listesi; boş = ağsız
-    domains: list[str] = Field(default_factory=list, max_length=200)
+    # Ağ çıkışı (ADR-053): kurumun desenleri (izin listesi ya da IE açık kipte `*` + `!` engeller); boş = ağsız
+    domains: list[str] = Field(default_factory=list, max_length=1024)   # boyutu belirteç bütçesi sınırlar
     # Konuşmanın kalıcı alanı (M1 adım 5); destekleyen yolda oturum o alanda açılır
     workspace: WorkspaceIn | None = None
     # Tarayıcılı oturum (TA, ADR-078): ağlı olmalı (domains); MCP ucu /sessions/{id}/mcp
@@ -96,7 +96,7 @@ def _isolation(svc: Sessions) -> str:
 @router.post("/sessions", response_model=OpenOut, status_code=201)
 async def open_session(body: OpenIn, svc: Sessions = Depends(get_sessions)):
     try:
-        domains = [clean_domain(d) for d in body.domains]
+        domains = [clean_pattern(d) for d in body.domains]
     except DomainError as exc:
         raise AppError("validation_error", 422, str(exc)) from None
     ws = body.workspace

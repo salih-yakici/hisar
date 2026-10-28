@@ -766,9 +766,17 @@ CREATE INDEX assistant_runs_slug ON assistant_runs (tenant_id, assistant_slug, s
 ```sql
 CREATE TABLE tenant_sandbox_domains (                  -- RLS + FORCE, hisar_ro kapalı
   tenant_id, id, domain (api.firma.com.tr | *.firma.com.tr; hisar_core/sandbox_net.clean_domain), note,
-  created_by, created_at, UNIQUE (tenant_id, domain)
+  created_by, created_at,
+  kind (allow | block; göç 0074, IE), UNIQUE (tenant_id, kind, domain)
+);
+CREATE TABLE tenant_sandbox_internet (                 -- göç 0074 (IE, ADR-081); RLS + FORCE, hisar_ro kapalı
+  tenant_id PRIMARY KEY, mode (allowlist | open; satır yoksa allowlist), updated_by, updated_at
 );
 ```
+
+Kurumun internet kipi (IE, ADR-081): `allowlist` kipinde `allow` satırları, `open` kipinde `*` ve `block` satırları
+(`!` önekiyle) oturum belirtecine gider. Kip değişince öteki türün satırları saklanır. Kip değişikliği denetimde
+`sandbox.internet_mode_changed` (eski → yeni).
 
 Konuşmanın kalıcı sandbox çalışma alanı tabloda değil, sandbox kümesinde (M1 adım 5): claim `w-<konuşma>`'nın diski,
 `sandbox_workspace_ttl_min` sonra denetleyici siler. `conversations.id` artık portal-api'de önceden seçilebilir.

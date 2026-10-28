@@ -10,17 +10,20 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
-import type { SandboxDomain } from "../api"
-import { useAddSandboxDomain, useDeleteSandboxDomain, useSandboxDomains } from "../hooks"
+import type { DomainKind, SandboxDomain } from "../api"
+import { useAddSandboxDomain, useDeleteSandboxDomain, useSandboxDomains, useSandboxInternet } from "../hooks"
 import { BulkDomainsDialog } from "./bulk-domains-dialog"
+import { InternetModeChooser } from "./internet-mode"
 
 /**
- * Sandbox ağ izin listesi (ADR-053): kod çalıştırma ve web tarayıcısı (TA) yalnızca buradaki alanlara HTTPS ile çıkar. Liste boşsa ağ
- * kapalıdır; asistanda "İnternete çıkabilir" ayrıca açık olmalı. Ad vekilde çözülür, iç adreslere hiç gidilmez.
+ * İnternet erişimi (ADR-053, IE): kod çalıştırma ve web tarayıcısı (TA) aynı kuralla çıkar. İzin listesi kipinde
+ * yalnızca listedeki alanlara (liste boşsa ağ kapalı); açık kipte engel listesi dışında her genel siteye. Ad vekilde
+ * çözülür, iç adreslere hiç gidilmez. Kip değişince öteki listenin satırları saklanır.
  */
 export function SandboxDomainsPanel() {
   const { t } = useTranslation()
   const domains = useSandboxDomains()
+  const internet = useSandboxInternet()
   return (
     <section
       id="internet-erisimi"
@@ -37,36 +40,78 @@ export function SandboxDomainsPanel() {
           </h2>
           <p className="text-sm text-muted-foreground">
             {t(
-              'Kod çalıştırma ve web tarayıcısı varsayılan olarak ağsızdır. İkisi de yalnızca buradaki alan adlarına HTTPS ile çıkar; başka adres, düz HTTP ve iç ağ kapalıdır. Asistanda "İnternete çıkabilir" ya da "Web tarayıcısı" ayrıca açık olmalı. Değişiklik bir sonraki çalıştırmadan geçerlidir.'
+              'Kod çalıştırma ve web tarayıcısı internete yalnızca HTTPS ile ve aşağıdaki kurala göre çıkar; düz HTTP, iç ağ ve özel adresler her durumda kapalıdır. Asistanda "İnternete çıkabilir" ya da "Web tarayıcısı" ayrıca açık olmalı. Değişiklik bir sonraki çalıştırmadan geçerlidir.'
             )}
           </p>
         </div>
       </div>
-      {domains.isPending ? (
+      {domains.isPending || internet.isPending ? (
         <LoadingSkeleton rows={2} />
-      ) : domains.isError ? (
-        <ErrorState error={domains.error} onRetry={() => void domains.refetch()} />
+      ) : domains.isError || internet.isError ? (
+        <ErrorState
+          error={domains.error ?? internet.error}
+          onRetry={() => void Promise.all([domains.refetch(), internet.refetch()])}
+        />
       ) : (
-        <>
-          {domains.data.length > 0 ? (
-            <ul className="flex flex-col divide-y rounded-lg border" aria-label={t("İzinli alan adları")}>
-              {domains.data.map((d) => (
-                <DomainRow key={d.id} domain={d} />
-              ))}
-            </ul>
-          ) : (
-            <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
-              {t("Liste boş: kod çalıştırma ve web tarayıcısı hiçbir yere bağlanamaz.")}
-            </p>
-          )}
-          <AddDomain />
-        </>
+        <DomainLists
+          mode={internet.data.mode}
+          kind={internet.data.mode === "open" ? "block" : "allow"}
+          domains={domains.data}
+        />
       )}
     </section>
   )
 }
 
-function AddDomain() {
+function DomainLists({
+  mode,
+  kind,
+  domains,
+}: {
+  mode: "allowlist" | "open"
+  kind: DomainKind
+  domains: SandboxDomain[]
+}) {
+  const { t } = useTranslation()
+  const shown = domains.filter((d) => d.kind === kind)
+  const kept = domains.length - shown.length
+  return (
+    <>
+      <InternetModeChooser mode={mode} />
+      <h3 className="text-sm font-medium">
+        {kind === "allow" ? t("İzinli alan adları") : t("Engellenen alan adları")}
+      </h3>
+      {shown.length > 0 ? (
+        <ul
+          className="flex flex-col divide-y rounded-lg border"
+          aria-label={kind === "allow" ? t("İzinli alan adları") : t("Engellenen alan adları")}
+        >
+          {shown.map((d) => (
+            <DomainRow key={d.id} domain={d} />
+          ))}
+        </ul>
+      ) : (
+        <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+          {kind === "allow"
+            ? t("Liste boş: kod çalıştırma ve web tarayıcısı hiçbir yere bağlanamaz.")
+            : t("Engel yok: kod çalıştırma ve web tarayıcısı her genel siteye HTTPS ile çıkabilir.")}
+        </p>
+      )}
+      {kept > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {kind === "allow"
+            ? t("Engel listesinde {{count}} alan adı saklanıyor; Bütün internet kipinde geçerli.", { count: kept })
+            : t("İzin listesinde {{count}} alan adı saklanıyor; İzin listesi kipine dönünce geçerli.", {
+                count: kept,
+              })}
+        </p>
+      )}
+      <AddDomain kind={kind} />
+    </>
+  )
+}
+
+function AddDomain({ kind }: { kind: DomainKind }) {
   const { t } = useTranslation()
   const add = useAddSandboxDomain()
   const [domain, setDomain] = useState("")
@@ -76,7 +121,7 @@ function AddDomain() {
 
   async function onSubmit() {
     try {
-      const created = await add.mutateAsync({ domain: domain.trim(), note: note.trim() || undefined })
+      const created = await add.mutateAsync({ domain: domain.trim(), note: note.trim() || undefined, kind })
       setDomain("")
       setNote("")
       toast.success(t("{{domain}} eklendi.", { domain: created.domain }))
@@ -133,7 +178,7 @@ function AddDomain() {
         <Button type="submit" disabled={!domain.trim() || add.isPending}>
           <PlusIcon aria-hidden /> {add.isPending ? t("Ekleniyor…") : t("Alan adı ekle")}
         </Button>
-        <BulkDomainsDialog />
+        <BulkDomainsDialog kind={kind} />
       </div>
     </form>
   )

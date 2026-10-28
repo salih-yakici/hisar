@@ -72,3 +72,25 @@ async def test_bulk_add_reports_skipped_and_audits_each(client, idp, world, sand
     await sign_in(client, idp, claims("u-uye", "acme"))
     r = await client.post(f"{URL}/bulk", json={"domains": ["d.com"]}, headers=CSRF)
     assert r.json()["error"]["code"] == "forbidden"
+
+
+async def test_internet_mode_and_block_list(client, idp, world, sandbox_store):
+    """IE: kip varsayılan izin listesi; açık kipe geçiş denetime yazılır; engel listesi ayrı tür; yalnızca yönetici."""
+    t = await _setup(client, idp, world)
+    mode = "/tenants/me/sandbox-internet"
+    assert (await client.get(mode)).json() == {"mode": "allowlist"}
+    assert (await client.put(mode, json={"mode": "kapali"}, headers=CSRF)).status_code == 422
+    assert (await client.put(mode, json={"mode": "open"}, headers=CSRF)).json() == {"mode": "open"}
+    assert (await client.get(mode)).json() == {"mode": "open"}
+    r = await client.post(URL, json={"domain": "reklam.com", "kind": "block"}, headers=CSRF)
+    assert r.status_code == 201 and r.json()["kind"] == "block"
+    r = await client.post(f"{URL}/bulk", json={"domains": ["*.izci.net"], "kind": "block"}, headers=CSRF)
+    assert [d["kind"] for d in r.json()["added"]] == ["block"]
+    assert (await client.post(URL, json={"domain": "reklam.com"}, headers=CSRF)).json()["kind"] == "allow"
+    assert sorted((d["kind"], d["domain"]) for d in (await client.get(URL)).json()) == [
+        ("allow", "reklam.com"), ("block", "*.izci.net"), ("block", "reklam.com")]
+    assert (t.id, "sandbox.internet_mode_changed", "allowlist->open") in sandbox_store.audit
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    assert (await client.get(mode)).json()["error"]["code"] == "forbidden"
+    assert (await client.put(mode, json={"mode": "allowlist"}, headers=CSRF)).json()["error"]["code"] == "forbidden"

@@ -1,7 +1,7 @@
 """Sandbox ağ izin listesi (ADR-053): alan adı biçimi ve eşleşme."""
 import pytest
 
-from modules.sandbox.contract import DomainError, clean_domain, host_allowed
+from modules.sandbox.contract import DomainError, clean_domain, clean_pattern, host_allowed
 
 
 @pytest.mark.parametrize("raw, clean", [
@@ -30,3 +30,26 @@ def test_host_allowed_exact_and_subdomain_wildcard_only():
     assert not host_allowed("files.pypi.org", allow)               # tam ad alt alanı kapsamaz
     assert not host_allowed("evilfirma.com.tr", allow) and not host_allowed("pypi.org.evil.com", allow)
     assert not host_allowed("", allow) and not host_allowed("pypi.org", [])
+
+
+
+def test_open_mode_star_with_blocks_first():
+    """IE: açık kipte `*` bütün adlar, `!` önekli engel her şeyden önce (joker kuralı aynı)."""
+    open_ = ["*", "!reklam.com", "!*.izci.net"]
+    assert host_allowed("pypi.org", open_) and host_allowed("izci.net", open_)      # joker kendisini kapsamaz
+    assert not host_allowed("reklam.com", open_) and not host_allowed("a.izci.net", open_)
+    assert host_allowed("www.reklam.com", open_)                                   # tam ad alt alanı kapsamaz
+    assert not host_allowed("pypi.org", ["!pypi.org", "pypi.org"])               # engel izinden önce
+    assert not host_allowed("pypi.org", ["!x.com"])                              # engel tek başına izin değil
+
+
+@pytest.mark.parametrize("raw, clean", [("*", "*"), ("!Reklam.com", "!reklam.com"), ("!*.izci.net", "!*.izci.net"),
+                                        ("pypi.org", "pypi.org")])
+def test_clean_pattern(raw, clean):
+    assert clean_pattern(raw) == clean
+
+
+@pytest.mark.parametrize("raw", ["!", "!*", "**", "!localhost", "*.*", "!10.0.0.1"])
+def test_clean_pattern_rejects(raw):
+    with pytest.raises(DomainError):
+        clean_pattern(raw)

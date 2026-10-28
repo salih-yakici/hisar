@@ -6,6 +6,9 @@
 - Joker yalnızca en solda ve alt alan için: `*.firma.com.tr` → `api.firma.com.tr`, `a.b.firma.com.tr`; kendisi
   (`firma.com.tr`) DEĞİL — ayrıca eklenir.
 - İç adlar reddedilir: tek etiket, `localhost`, `.local`, `.internal`, `.localhost`, `.lan`, `.home.arpa`, `.arpa`.
+- Kurumun kipi (IE, ADR-081): `allowlist` (izin listesi) ya da `open` (bütün genel internet, engel listesi dışında).
+  Oturuma giden desenler: izin listesinde alan adları; açık kipte `*` ve engellenenler `!` önekiyle (`!x.com`,
+  `!*.x.com`). Engel önce gelir. Kipten bağımsız: yalnızca HTTPS, iç / özel adrese çözülen ad reddedilir (vekil).
 """
 from __future__ import annotations
 
@@ -16,9 +19,13 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
+MODES = ("allowlist", "open")
+KINDS = ("allow", "block")
+
 
 class SandboxPolicy(Protocol):
-    """Kurumun sandbox ağ izin listesi (göç 0046, RLS): tekil, kararlı sırayla; kayıt yoksa boş (ağ kapalı)."""
+    """Kurumun sandbox ağ politikası, oturuma giden desenler olarak (göç 0046, 0074; RLS): izin listesinde alan adları
+    (kayıt yoksa boş: ağ kapalı); açık kipte `*` ve `!` önekli engellenenler. Tekil, kararlı sırayla."""
 
     async def list(self, tenant_id: UUID) -> tuple[str, ...]: ...
 
@@ -31,6 +38,7 @@ class SandboxDomain:
     note: str | None
     created_by: str | None
     created_at: datetime
+    kind: str = "allow"                    # IE: `allow` (izin listesi) | `block` (açık kipte engel listesi)
 
 
 @dataclass(frozen=True)
@@ -52,19 +60,33 @@ class SandboxDomains(Protocol):
     normalleştirilir (küçük harf, IDNA, şema / yol atılır); IP, port, yol, iç adlar `sandbox_domain_invalid`.
     Değişiklik denetime yazılır, bir sonraki çalıştırmadan geçerlidir."""
 
-    async def list(self, tenant_id: UUID) -> list[SandboxDomain]: ...
-
-    async def add(self, tenant_id: UUID, domain: str, note: str | None, actor: str) -> SandboxDomain:
-        """Aynısı `sandbox_domain_exists` (409); sınır `sandbox_domains_per_tenant` (`sandbox_domain_limit_reached`)."""
+    async def list(self, tenant_id: UUID) -> list[SandboxDomain]:
+        """İki türün satırları (`kind`); ekran kipe göre birini gösterir."""
         ...
 
-    async def add_many(self, tenant_id: UUID, domains: list[str], note: str | None, actor: str) -> BulkAdded:
+    async def add(self, tenant_id: UUID, domain: str, note: str | None, actor: str,
+                  kind: str = "allow") -> SandboxDomain:
+        """Aynısı (aynı türde) `sandbox_domain_exists` (409); sınır tür başına `sandbox_domains_per_tenant`
+        (`sandbox_domain_limit_reached`)."""
+        ...
+
+    async def add_many(self, tenant_id: UUID, domains: list[str], note: str | None, actor: str,
+                       kind: str = "allow") -> BulkAdded:
         """Toplu ekleme (IE): geçersiz, var olan ve yinelenen girdiler atlanır (nedeniyle); geri kalanlar tek
         transaction'da eklenir. Eklenecekler sınırı aşarsa hiçbiri eklenmez (`sandbox_domain_limit_reached`)."""
         ...
 
     async def delete(self, tenant_id: UUID, domain_id: UUID, actor: str) -> None:
         """Yoksa `not_found` (404)."""
+        ...
+
+    async def mode(self, tenant_id: UUID) -> str:
+        """Kurumun kipi (IE); seçilmemişse `allowlist`."""
+        ...
+
+    async def set_mode(self, tenant_id: UUID, mode: str, actor: str) -> str:
+        """Kip değişir, denetime yazılır (`sandbox.internet_mode_changed`, eski → yeni); geçersiz kip
+        `validation_error`. Bir sonraki çalıştırmadan geçerli."""
         ...
 
 
@@ -172,8 +194,25 @@ def clean_domain(raw: str) -> str:
     return ("*." if wildcard else "") + host
 
 
+def clean_pattern(raw: str) -> str:
+    """Oturuma giden desen (IE): `*` (açık kip), `!<alan adı>` (engel) ya da alan adı; alan adı kuralı aynı."""
+    value = (raw or "").strip()
+    if value == "*":
+        return value
+    if value.startswith("!"):
+        return "!" + clean_domain(value[1:])
+    return clean_domain(value)
+
+
+def _matches(name: str, pattern: str) -> bool:
+    if pattern.startswith("*."):
+        return name.endswith(pattern[1:]) and len(name) > len(pattern) - 1
+    return name == pattern
+
+
 def host_allowed(host: str, patterns: list[str] | tuple[str, ...]) -> bool:
-    """CONNECT hedefindeki ad izin listesinde mi (büyük / küçük harf ve sondaki nokta önemsiz)."""
+    """CONNECT hedefindeki ad izinli mi (büyük / küçük harf ve sondaki nokta önemsiz): `!` önekli engel her şeyden
+    önce, `*` bütün adlar (açık kip, IE), yoksa izin listesi."""
     name = (host or "").strip().lower().rstrip(".")
     if not name:
         return False
@@ -181,13 +220,9 @@ def host_allowed(host: str, patterns: list[str] | tuple[str, ...]) -> bool:
         name = name.encode("idna").decode("ascii")
     except UnicodeError:
         return False
-    for pattern in patterns:
-        if pattern.startswith("*."):
-            if name.endswith(pattern[1:]) and len(name) > len(pattern) - 1:
-                return True
-        elif name == pattern:
-            return True
-    return False
+    if any(_matches(name, p[1:]) for p in patterns if p.startswith("!")):
+        return False
+    return any(p == "*" or _matches(name, p) for p in patterns if not p.startswith("!"))
 
 
 class SandboxFiles(Protocol):

@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { errorMessage } from "@/lib/errors"
 import { k } from "@/lib/i18n"
-import type { BulkAdded } from "../api"
+import type { BulkAdded, DomainKind } from "../api"
 import { useAddSandboxDomains } from "../hooks"
 import { BULK_MAX, parseDomainList } from "../parse"
 
@@ -30,7 +30,7 @@ const REASONS: Record<BulkAdded["skipped"][number]["reason"], string> = {
 
 /** Toplu ekleme (IE): yapıştırma ya da .txt / .csv dosyası (dosya tarayıcıda okunur, sunucuya yalnızca liste gider).
  * Sonuçta eklenenler ve atlananlar nedeniyle; sınırı aşan istekte hiçbiri eklenmez. */
-export function BulkDomainsDialog() {
+export function BulkDomainsDialog({ kind }: { kind: DomainKind }) {
   const { t } = useTranslation()
   const add = useAddSandboxDomains()
   const [open, setOpen] = useState(false)
@@ -52,7 +52,7 @@ export function BulkDomainsDialog() {
 
   async function onSubmit() {
     try {
-      const done = await add.mutateAsync({ domains, note: note.trim() || undefined })
+      const done = await add.mutateAsync({ domains, note: note.trim() || undefined, kind })
       setResult(done)
       if (done.added.length > 0) toast.success(t("{{count}} alan adı eklendi.", { count: done.added.length }))
     } catch {
@@ -76,7 +76,9 @@ export function BulkDomainsDialog() {
       </DialogTrigger>
       <DialogContent className="max-h-[85svh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{t("Alan adlarını toplu ekle")}</DialogTitle>
+          <DialogTitle>
+            {kind === "allow" ? t("Alan adlarını toplu ekle") : t("Engellenecek alan adlarını toplu ekle")}
+          </DialogTitle>
           <DialogDescription>
             {t(
               "Her satıra ya da virgülle ayırarak bir alan adı yaz, ya da .txt / .csv dosyası seç. # ile başlayan satırlar atlanır. Geçersiz ve listede olanlar eklenmez, nedeniyle gösterilir."

@@ -102,6 +102,13 @@ async def test_proxy_tunnels_only_allowed_domains_to_public_addresses():
         assert b"method" in await _ask(port, "GET http://pypi.org/ HTTP/1.1", auth)
         assert b"address" in await _ask(port, "CONNECT ic.firma.com.tr:443 HTTP/1.1", auth)
         assert b"address" in await _ask(port, "CONNECT karisik.firma.com.tr:443 HTTP/1.1", auth)
+        # IE açık kip: `*` her genel ada, `!` engel önce; iç adrese çözülen ad yine reddedilir
+        wide = base64.b64encode(f"hisar:{sign(SECRET, ['*', '!pypi.org'], 10**10, 'abcd')}".encode()).decode()
+        resolved["github.com"] = ["140.82.121.4"]
+        assert (await _ask(port, "CONNECT github.com:443 HTTP/1.1", wide, b"x")).startswith(b"HTTP/1.1 200")
+        assert b"domain" in await _ask(port, "CONNECT pypi.org:443 HTTP/1.1", wide)
+        assert b"address" in await _ask(port, "CONNECT ic.firma.com.tr:443 HTTP/1.1", wide)
+        assert b"method" in await _ask(port, "CONNECT github.com:80 HTTP/1.1", wide)
         expired = base64.b64encode(f"hisar:{sign(SECRET, ['pypi.org'], 1, 'abcd')}".encode()).decode()
         assert (await _ask(port, "CONNECT pypi.org:443 HTTP/1.1", expired)).startswith(b"HTTP/1.1 407")
     finally:

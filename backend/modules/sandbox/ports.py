@@ -10,19 +10,28 @@ from modules.sandbox.contract import SandboxDomain
 
 
 class DomainStore(Protocol):
-    """İzin listesi tablosu (göç 0046); ekleme ve silme denetim kaydıyla aynı transaction'da."""
+    """İzin / engel listesi ve kip (göç 0046, 0074); her yazma denetim kaydıyla aynı transaction'da."""
 
     async def list(self, tenant_id: UUID) -> list[SandboxDomain]: ...
 
-    async def add(self, tenant_id: UUID, domain: str, note: str | None, actor: str) -> SandboxDomain: ...
+    async def add(self, tenant_id: UUID, domain: str, note: str | None, actor: str,
+                  kind: str = "allow") -> SandboxDomain: ...
 
-    async def add_many(self, tenant_id: UUID, domains: list[str], note: str | None,
-                       actor: str) -> list[SandboxDomain]:
+    async def add_many(self, tenant_id: UUID, domains: list[str], note: str | None, actor: str,
+                       kind: str = "allow") -> list[SandboxDomain]:
         """Tek transaction; listede zaten olanlar (yarış) sessizce atlanır, dönen yalnızca eklenenler."""
         ...
 
     async def delete(self, tenant_id: UUID, domain_id: UUID, actor: str) -> str | None:
         """Silinen alan adı; yoksa None."""
+        ...
+
+    async def mode(self, tenant_id: UUID) -> str:
+        """Satır yoksa `allowlist`."""
+        ...
+
+    async def set_mode(self, tenant_id: UUID, mode: str, actor: str) -> str:
+        """Önceki kip (denetime eski → yeni)."""
         ...
 
 

@@ -50,3 +50,28 @@ async def test_tenant_list_unique_and_stable(seeded):
 async def test_unknown_tenant_is_empty(seeded):
     policy, *_ = seeded
     assert await policy.list(uuid4()) == ()
+
+
+@pytest.fixture(params=["sahte", "postgres"])
+async def open_mode(request, app_engine, tenants):
+    """IE: acme açık kipte, bir engel; izin listesi satırları yerinde (etkisiz)."""
+    a, b = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    if request.param == "sahte":
+        policy = FakeSandboxPolicy()
+        policy.domains = {a: {"api.acme.example.com"}, b: {"api.globex.example.com"}}
+        policy.blocked, policy.open = {a: {"*.reklam.com"}}, {a}
+        yield policy, a
+        return
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    store = PgDomainStore(sessions, PgAuditLog)
+    blocked = await store.add(a, "*.reklam.com", None, "test", "block")
+    await store.set_mode(a, "open", "test")
+    yield PgSandboxPolicy(sessions), a
+    await store.set_mode(a, "allowlist", "test")
+    await store.delete(a, blocked.id, "test")
+
+
+async def test_open_mode_sends_star_and_blocks(open_mode, tenants):
+    policy, a = open_mode
+    assert await policy.list(a) == ("*", "!*.reklam.com")
+    assert await policy.list(tenants["globex"]["tenant"]) == ("api.globex.example.com",)   # öteki kurum etkilenmez

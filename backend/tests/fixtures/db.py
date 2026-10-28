@@ -25,7 +25,7 @@ TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audi
                  "tenant_skills", "tenant_skill_versions", "generated_files",
                  "assistant_mock_tools", "mcp_tools", "tenant_webhooks", "webhook_deliveries",
                  "tool_rules", "api_connections", "api_operations", "change_requests", "tenant_approval_rules",
-                 "tenant_sandbox_domains", "mcp_oauth_clients", "mcp_user_links", "agent_tasks", "task_events",
+                 "tenant_sandbox_domains", "tenant_sandbox_internet", "mcp_oauth_clients", "mcp_user_links", "agent_tasks", "task_events",
                  "task_auto_writes", "task_level_changes", "task_settings", "store"]
 
 PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops", "monitor")}

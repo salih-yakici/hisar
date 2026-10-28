@@ -860,11 +860,18 @@ gövde 413; JSON değil 422. Aynı `Idempotency-Key` ilk olayı döner, ikinci k
 ### Sandbox ağ izin listesi (ADR-053)
 
 ```
-GET    /tenants/me/sandbox-domains               (owner/admin) → [{id, domain, note, created_by, created_at}]
-POST   /tenants/me/sandbox-domains {domain, note?} → 201  (biçim normalleştirilir: küçük harf, IDNA, şema / yol atılır)
-POST   /tenants/me/sandbox-domains/bulk {domains: [...], note?} → 200 {added: [...], skipped: [{domain, reason}]}  (IE)
+GET    /tenants/me/sandbox-domains               (owner/admin) → [{id, domain, note, created_by, created_at, kind}]
+POST   /tenants/me/sandbox-domains {domain, note?, kind?} → 201  (biçim normalleştirilir: küçük harf, IDNA, şema / yol atılır)
+POST   /tenants/me/sandbox-domains/bulk {domains: [...], note?, kind?} → 200 {added: [...], skipped: [{domain, reason}]}  (IE)
 DELETE /tenants/me/sandbox-domains/{id}          → 204
+GET    /tenants/me/sandbox-internet              (owner/admin) → {mode: allowlist | open}  (IE, ADR-081)
+PUT    /tenants/me/sandbox-internet {mode}       → {mode}
 ```
+
+- Kip (IE, ADR-081): `allowlist` (varsayılan) yalnızca `kind: allow` alan adlarına; `open` `kind: block` olanlar
+  dışında her genel siteye. Her kipte yalnızca HTTPS, iç / özel adrese çözülen ad reddedilir. `kind` varsayılan
+  `allow`; aynı ad iki listede olabilir, tekillik ve sınır tür başına. Kip değişikliği denetime yazılır, bir sonraki
+  çalıştırmadan geçerli; geçersiz kip ya da tür `validation_error` (422).
 
 - Alan adı ya da alt alan jokeri (`*.firma.com.tr`, kendisini kapsamaz); IP, port, yol, iç adlar `sandbox_domain_invalid`
   (422). Aynısı `sandbox_domain_exists` (409); sınır `sandbox_domains_per_tenant` (`sandbox_domain_limit_reached`).
