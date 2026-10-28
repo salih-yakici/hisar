@@ -104,3 +104,26 @@ async def test_add_many_skips_with_reason_and_respects_limit(domains):
     assert all(d.note == "toplu" for d in done.added)
     assert f"yeni-{tag}.com" not in [d.domain for d in await s.list(b)]
     await s.delete(a, first.id, "test")
+
+
+
+async def test_list_must_fit_the_session_token(app_engine, tenants):
+    """IE: sayı sınırının yanında toplam uzunluk — belirtece sığmayan liste reddedilir (details.reason = size)."""
+    from modules.sandbox.domain.egress import HEADER_BUDGET, header_size
+
+    class Many:
+        async def get(self, tenant_id, limit):
+            return 10_000
+    svc = SandboxDomainsService(FakeDomainStore(), Many())
+    t = tenants["acme"]["tenant"]
+    long = lambda i: f"{i:04d}" + "a" * 59 + "." + "b" * 63 + "." + "c" * 63 + ".com"          # noqa: E731
+    names = []
+    while header_size([*names, long(len(names))]) <= HEADER_BUDGET:
+        names.append(long(len(names)))
+    done = await svc.add_many(t, names, None, "test")
+    assert len(done.added) == len(names)
+    for call in (svc.add(t, long(len(names)), None, "test"), svc.add_many(t, [long(len(names))], None, "test")):
+        with pytest.raises(AppError) as e:
+            await call
+        assert e.value.code == "sandbox_domain_limit_reached" and e.value.details == [{"field": "reason",
+                                                                                       "issue": "size"}]

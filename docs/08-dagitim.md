@@ -202,6 +202,8 @@ Compose'da. Docker yolu (süzgeçli Docker vekili, Compose'daki sandbox-service 
 - **Ağ çıkışı** (ADR-053, kendi vekilimiz): `sandbox-egress` (`apps.sandbox_egress`, sabit küme IP'si
   `10.43.200.53:3128`; sandbox'ta DNS yok). İzin listesi olan oturum ağlı şablondan, havuzsuz açılır (imzalı
   belirteç claim'in ortamında); şablonun NetworkPolicy'si çıkışı yalnızca vekile açar. Anahtar `SANDBOX_EGRESS_SECRET`.
+  Liste belirteçte, belirteç `Proxy-Authorization` başlığında: vekilin başlık sınırı 32 KiB, listenin bütçesi 24 KiB
+  (IE; kaydederken denetlenir, 200 tipik alan adı ≈ 12 KiB).
 - **Tarayıcı** (TA, ADR-078): `hisar-sandbox-browser:1` (Playwright MCP 0.0.83 + Chromium, `infra/sandbox/browser`;
   `make sandbox-image` kurar, `sandbox-cluster-images` kümeye yükler). Kurumun alanında ağlı şablonun tarayıcılı eşi
   (`-net-br`, havuzsuz, en az 500 mCPU / 768 MiB). Tarayıcı konteyneri 8931'i yoklayan hazır olma denetimiyle (TH): pod

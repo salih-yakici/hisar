@@ -189,5 +189,6 @@
   "{{message}} Neden: {{reason}}": "{{message}} Reason: {{reason}}",
   "Şablonun yeni sürümü yok ya da bildirim kapatıldı. Sayfayı yenile.": "There is no new template version or the notice was dismissed. Refresh the page.",
   "Şablonun daha yeni bir sürümü yayımlandı. Farkı yeniden aç ve tekrar dene.": "A newer template version was published. Reopen the changes and try again.",
-  "İzin listesi sınırı {{limit}} alan adı; listede {{current}} var, {{adding}} yeni alan adı eklenmek istendi. Hiçbiri eklenmedi: listeyi kısalt ya da kullanılmayanları kaldır.": "The allow list limit is {{limit}} domains; {{current}} are on the list and {{adding}} new ones were requested. None were added: shorten the list or remove domains you no longer need."
+  "İzin listesi sınırı {{limit}} alan adı; listede {{current}} var, {{adding}} yeni alan adı eklenmek istendi. Hiçbiri eklenmedi: listeyi kısalt ya da kullanılmayanları kaldır.": "The allow list limit is {{limit}} domains; {{current}} are on the list and {{adding}} new ones were requested. None were added: shorten the list or remove domains you no longer need.",
+  "İzin listesi çok uzun: alan adlarının toplam uzunluğu sınırı aşıyor. Uzun adlar yerine joker kullan (*.firma.com.tr) ya da kullanılmayanları kaldır.": "The allow list is too long: the total length of the domains exceeds the limit. Use a wildcard instead of long names (*.company.com) or remove domains you no longer need."
 }

@@ -19,7 +19,7 @@ from modules.sandbox.domain.egress import HTTPS_PORT, connect_target, proxy_toke
 
 log = logging.getLogger("hisar.sandbox.egress")
 
-HEAD_MAX = 8192
+HEAD_MAX = 32 * 1024     # IE: izin listesi belirteçte, Proxy-Authorization başlığında (bütçe egress.HEADER_BUDGET)
 CONNECT_TIMEOUT_S = 10.0
 IDLE_TIMEOUT_S = 120.0
 TUNNEL_MAX_S = 900.0

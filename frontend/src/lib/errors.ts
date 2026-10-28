@@ -356,9 +356,13 @@ export function errorMessage(error: unknown): string {
       })
     }
   }
-  // Toplu ekleme (IE): sınır, listedeki ve eklenmek istenen sayıyla
+  // İzin listesi sınırı (IE): toplam uzunluk ya da sayı (listedeki ve eklenmek istenen)
   if (error instanceof ApiError && error.code === "sandbox_domain_limit_reached") {
     const get = (field: string) => error.details.find((d) => d.field === field)?.issue
+    if (get("reason") === "size")
+      return translate(
+        "İzin listesi çok uzun: alan adlarının toplam uzunluğu sınırı aşıyor. Uzun adlar yerine joker kullan (*.firma.com.tr) ya da kullanılmayanları kaldır."
+      )
     const [limit, current, adding] = [get("limit"), get("current"), get("adding")]
     if (limit && current && adding)
       return translate(

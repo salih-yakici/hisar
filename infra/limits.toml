@@ -70,7 +70,7 @@ agent_fallback_enabled = 1           # 1: denemeler tükenince ya da model geçi
 api_operations_per_connection = 200  # REST API bağlantısında araç olan işlem (ADR-051)
 api_response_max_bytes = 262144      # köprünün okuduğu yanıt (modele 8000 karakter gider)
 api_call_timeout_s = 20              # tek REST çağrısı
-sandbox_domains_per_tenant = 50      # sandbox'ın çıkabileceği alan adı (ADR-053; varsayılan liste boş = ağ kapalı)
+sandbox_domains_per_tenant = 200     # sandbox'ın çıkabileceği alan adı (ADR-053; varsayılan liste boş = ağ kapalı; IE: belirteç boyutu ayrıca)
 browser_result_chars = 12000         # TA (ADR-078): tarayıcı aracının modele dönen metni (sayfa ağacı kısaltılır)
 browser_steps_per_run = 30           # TA: bir koşuda en çok tarayıcı aracı çağrısı (aşan çağrı modele hata)
 sandbox_workspace_mb = 100           # konuşmanın kalıcı çalışma alanı, sıkıştırılmış (yalnızca portal sohbeti)

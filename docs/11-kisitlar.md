@@ -100,7 +100,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `api_operations_per_connection` | tenant | 200 | REST API bağlantısında araç olan işlem (`api_operation_limit_reached`, ADR-051) | **H11 — uygulanıyor** |
 | `api_response_max_bytes` | tenant | 262144 | api-bridge'in okuduğu yanıt; modele 8000 karakter gider | **H11 — uygulanıyor** |
 | `api_call_timeout_s` | tenant | 20 | Tek REST çağrısı | **H11 — uygulanıyor** |
-| `sandbox_domains_per_tenant` | tenant | 50 | Sandbox ağ izin listesindeki alan adı (`sandbox_domain_limit_reached`; ADR-053) | **H13 — uygulanıyor** |
+| `sandbox_domains_per_tenant` | tenant | 200 | Sandbox ağ izin listesindeki alan adı (`sandbox_domain_limit_reached`; ADR-053). IE: liste oturum belirtecinde taşındığı için toplam uzunluk da sınırlı (vekil başlığı 24 KiB; aşarsa aynı hata, `details.reason = size`) | **H13 — uygulanıyor** |
 | `browser_result_chars` | tenant | 12000 | Tarayıcı aracının modele dönen metni (sayfa ağacı kısaltılır; ADR-078) | **TA — uygulanıyor** |
 | `browser_steps_per_run` | tenant | 30 | Bir koşuda en çok tarayıcı aracı çağrısı (aşan çağrı modele hata) | **TA — uygulanıyor** |
 | `sandbox_workspace_mb` | tenant | 100 | Konuşmanın kalıcı çalışma alanı (kümede claim'in diski, çalıştırma sonunda ölçülür); üstü saklanmaz | **H13 — uygulanıyor** |

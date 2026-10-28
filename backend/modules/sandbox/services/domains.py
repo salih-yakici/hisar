@@ -11,6 +11,7 @@ from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from modules.platform.contract import TenantLimits
 from modules.sandbox.contract import BulkAdded, DomainError, SandboxDomain, SkippedDomain, clean_domain
+from modules.sandbox.domain.egress import HEADER_BUDGET, header_size
 from modules.sandbox.ports import DomainStore
 
 NOTE_MAX = 200
@@ -29,9 +30,10 @@ class SandboxDomainsService:
         except DomainError as exc:
             raise AppError("sandbox_domain_invalid", 422, str(exc)) from None
         note = " ".join((note or "").split())[:NOTE_MAX] or None
-        if len(await self._store.list(tenant_id)) >= await self._limits.get(tenant_id,
-                                                                            Limit.SANDBOX_DOMAINS_PER_TENANT):
+        current = [d.domain for d in await self._store.list(tenant_id)]
+        if len(current) >= await self._limits.get(tenant_id, Limit.SANDBOX_DOMAINS_PER_TENANT):
             raise AppError("sandbox_domain_limit_reached", 409, "İzin listesi sınırı doldu")
+        _fits(current + [clean])
         return await self._store.add(tenant_id, clean, note, actor)
 
     async def add_many(self, tenant_id: UUID, domains: list[str], note: str | None, actor: str) -> BulkAdded:
@@ -60,6 +62,7 @@ class SandboxDomainsService:
                            details=[{"field": "limit", "issue": str(limit)},
                                     {"field": "current", "issue": str(len(current))},
                                     {"field": "adding", "issue": str(len(fresh))}])
+        _fits([*current, *fresh])
         added = await self._store.add_many(tenant_id, fresh, note, actor) if fresh else []
         got = {d.domain for d in added}
         skipped += [SkippedDomain(d, "exists") for d in fresh if d not in got]   # arada başkası ekledi
@@ -68,3 +71,10 @@ class SandboxDomainsService:
     async def delete(self, tenant_id: UUID, domain_id: UUID, actor: str) -> None:
         if await self._store.delete(tenant_id, domain_id, actor) is None:
             raise AppError("not_found", 404, "Alan adı bulunamadı")
+
+
+def _fits(domains: list[str]) -> None:
+    """Liste oturum belirtecine sığmalı (IE): sayı sınırının yanında toplam uzunluk (uzun adlar yerine joker)."""
+    if header_size(domains) > HEADER_BUDGET:
+        raise AppError("sandbox_domain_limit_reached", 409, "İzin listesi belirtece sığmıyor (toplam uzunluk)",
+                       details=[{"field": "reason", "issue": "size"}])

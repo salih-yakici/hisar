@@ -17,6 +17,7 @@ from dataclasses import dataclass
 
 PROXY_USER = "hisar"
 HTTPS_PORT = 443
+HEADER_BUDGET = 24 * 1024     # IE: belirteçli Proxy-Authorization başlığının üst sınırı (vekilin HEAD_MAX'ı 32 KiB)
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,13 @@ def sign(secret: str, domains: list[str] | tuple[str, ...], expires: int, tenant
                            separators=(",", ":")).encode())
     mac = hmac.new(secret.encode(), body.encode(), hashlib.sha256).digest()
     return f"{body}.{_b64(mac)}"
+
+
+def header_size(domains: list[str] | tuple[str, ...]) -> int:
+    """İzin listesinin vekile giden `Proxy-Authorization` başlığındaki boyutu (bayt). İmza, süre ve kiracı izi sabit
+    uzunlukta; liste kaydedilmeden önce bütçeyle (HEADER_BUDGET) karşılaştırılır."""
+    token = sign("-", domains, 10**10, "0" * 8)
+    return len("Proxy-Authorization: Basic \r\n") + len(base64.b64encode(f"{PROXY_USER}:{token}".encode()))
 
 
 def verify(secret: str, token: str, now: float) -> Grant | None:

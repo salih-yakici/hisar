@@ -4,8 +4,16 @@ import base64
 
 import pytest
 
-from modules.sandbox.adapters.egress_proxy import EgressProxy
-from modules.sandbox.domain.egress import connect_target, proxy_token, public_address, sign, verify
+from modules.sandbox.adapters.egress_proxy import HEAD_MAX, EgressProxy
+from modules.sandbox.domain.egress import (
+    HEADER_BUDGET,
+    connect_target,
+    header_size,
+    proxy_token,
+    public_address,
+    sign,
+    verify,
+)
 
 SECRET = "s" * 32
 
@@ -100,3 +108,31 @@ async def test_proxy_tunnels_only_allowed_domains_to_public_addresses():
         asyncio.open_connection = real_open
         server.close()
         echo.close()
+
+
+
+def _filled(budget: int) -> list[str]:
+    """Bütçeyi dolduran en uzun liste (253 karakterlik adlar): en kötü durum."""
+    names: list[str] = []
+    while header_size([*names, f"{len(names):03d}" + "a" * 60 + "." + ("b" * 63 + ".") * 2 + "c" * 61 + ".com"]) \
+            <= budget:
+        names.append(f"{len(names):03d}" + "a" * 60 + "." + ("b" * 63 + ".") * 2 + "c" * 61 + ".com")
+    return names
+
+
+async def test_token_at_budget_passes_the_proxy_head_limit():
+    """IE: bütçeye kadar dolu liste vekilin başlık sınırına (HEAD_MAX, start_server limit) sığar ve doğrulanır."""
+    names = _filled(HEADER_BUDGET)
+    assert len(names) > 50 and header_size(names) <= HEADER_BUDGET < HEAD_MAX
+
+    async def resolve(host):
+        return ["127.0.0.1"]                                  # iç adres: tünel açılmaz, belirteç kabul edildi demek
+    proxy = EgressProxy(SECRET, resolve=resolve)
+    server = await asyncio.start_server(proxy.handle, "127.0.0.1", 0, limit=HEAD_MAX)
+    port = server.sockets[0].getsockname()[1]
+    try:
+        auth = base64.b64encode(f"hisar:{sign(SECRET, names, 10**10, 'abcd1234')}".encode()).decode()
+        assert b"address" in await _ask(port, f"CONNECT {names[-1]}:443 HTTP/1.1", auth)
+        assert b"domain" in await _ask(port, "CONNECT github.com:443 HTTP/1.1", auth)
+    finally:
+        server.close()
