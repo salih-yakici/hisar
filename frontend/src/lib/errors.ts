@@ -233,7 +233,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   embedding_unavailable: k("Arama şu an yapılamıyor. Birkaç dakika sonra tekrar dene."),
   sandbox_busy: k("Kod çalıştırma şu an meşgul. Biraz bekleyip tekrar dene."),
   browser_unavailable: k(
-    "Tarayıcı açılamadı. Kurumun izin verdiği alan adı yoksa Koruma › İnternet erişimi listesine ekle; varsa biraz bekleyip tekrar dene."
+    "Tarayıcı açılamadı. Kurumun izin verdiği alan adı yoksa Ayarlar › Güvenlik › İnternet erişimi listesine ekle; varsa biraz bekleyip tekrar dene."
   ),
   sandbox_file_not_found: k("Dosya bulunamadı. Kodu yeniden çalıştırıp dosyayı tekrar üret."),
   sandbox_file_too_large: k("Dosya izin verilen boyutu aşıyor. Daha küçük bir dosyayla tekrar dene."),

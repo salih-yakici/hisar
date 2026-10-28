@@ -11,7 +11,7 @@
   "{{domain}} kaldırıldı.": "{{domain}} removed.",
   "{{domain}} alan adını kaldır": "Remove domain {{domain}}",
   "İnternete çıkabilir": "Can access the internet",
-  "Kod yalnızca kurumunun izin verdiği alan adlarına HTTPS ile bağlanabilir (Koruma › İnternet erişimi). Liste boşsa bu ayar etkisizdir.": "Code can connect only to the domains your organization allows, over HTTPS (Guardrails › Internet access). If the list is empty this setting has no effect.",
+  "Kod yalnızca kurumunun izin verdiği alan adlarına HTTPS ile bağlanabilir (Ayarlar › Güvenlik › İnternet erişimi). Liste boşsa bu ayar etkisizdir.": "Code can connect only to the domains your organization allows, over HTTPS (Settings › Security › Internet access). If the list is empty this setting has no effect.",
   "Alan adı geçersiz. Yalnızca alan adı yaz (ör. api.firma.com.tr ya da *.firma.com.tr); IP, port, yol ve iç ağ adları eklenemez.": "Invalid domain. Enter just a domain (e.g. api.company.com or *.company.com); IPs, ports, paths and internal names are not allowed.",
   "Bu alan adı listede zaten var.": "This domain is already on the list.",
   "İzin listesi sınırı doldu. Kullanılmayan bir alan adını kaldır.": "The allow list is full. Remove a domain you no longer need.",

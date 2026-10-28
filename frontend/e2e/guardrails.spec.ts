@@ -8,7 +8,7 @@ test("koruma: KVKK paketi + kurum kuralı → önizleme → kaydet → canlı ma
   test.setTimeout(180_000)
 
   await page.goto("/koruma")
-  await expect(page.getByRole("heading", { name: "Koruma kuralları", level: 1 })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Koruma kuralları", level: 2 })).toBeVisible() // Ayarlar › Güvenlik (MA)
   await expect(page.getByRole("heading", { name: "Koruma kapalı" })).toBeVisible()
   await expect(page.getByRole("switch", { name: "T.C. kimlik numarası" })).toBeChecked()
   await expect(page.getByRole("switch", { name: "Araç plakası" })).not.toBeChecked()

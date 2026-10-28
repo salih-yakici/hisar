@@ -28,7 +28,7 @@ export function SandboxDomainsPanel() {
     <section
       id="internet-erisimi"
       aria-labelledby="sandbox-ag-baslik"
-      className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs"
+      className="flex scroll-mt-20 flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs"
     >
       <div className="flex items-start gap-4">
         <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">

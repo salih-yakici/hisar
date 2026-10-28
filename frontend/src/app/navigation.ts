@@ -15,7 +15,7 @@ import {
   MessageSquareIcon,
   PlugIcon,
   TagIcon,
-  ShieldCheckIcon,
+  SettingsIcon,
   SparklesIcon,
   UsersIcon,
   WrenchIcon,
@@ -40,10 +40,9 @@ export interface NavItem {
     | "/gorevler"
     | "/anahtarlar"
     | "/mcp"
-    | "/koruma"
     | "/kullanicilar"
-    | "/kurumsal-giris"
     | "/onaylar"
+    | "/ayarlar"
     | "/yonetim/sso"
     | "/yonetim/basvurular"
     | "/yonetim/kurumlar"
@@ -94,13 +93,13 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/anahtarlar", label: k("API anahtarları"), icon: KeyRoundIcon },
     ],
   },
-  { label: k("Güvenlik"), items: [{ to: "/koruma", label: k("Koruma kuralları"), icon: ShieldCheckIcon }] },
   {
     label: k("Kurum"),
     items: [
       { to: "/kullanicilar", label: k("Kullanıcılar"), icon: UsersIcon },
-      { to: "/kurumsal-giris", label: k("Kurumsal giriş"), icon: LogInIcon, managerOnly: true },
       { to: "/onaylar", label: k("Onay istekleri"), icon: CheckCheckIcon, managerOnly: true },
+      // MA: kurumun ayarları tek sayfada (koruma, internet erişimi, kurumsal giriş, asistan ve görev ayarları)
+      { to: "/ayarlar", label: k("Ayarlar"), icon: SettingsIcon },
     ],
   },
 ]

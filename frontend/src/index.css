@@ -236,6 +236,13 @@
   animation: helix-breathe 3s ease-in-out infinite;
 }
 
+/* Ayarlar (MA): arama sonucundan gelinen ayar kısa süre vurgulanır (ayarlar.tsx, data-vurgu) */
+[data-vurgu] {
+  border-radius: 0.75rem;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 40%, transparent);
+  transition: box-shadow 300ms;
+}
+
 /* DNA › Hareket: azaltılmış hareket tercihine saygı */
 @media (prefers-reduced-motion: reduce) {
   *,

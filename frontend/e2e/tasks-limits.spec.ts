@@ -1,4 +1,4 @@
-/** OT O4 §10 (ADR-076 eki): kurum sahibi Görevler › Görev ayarları'ndan kademe 4 eşiğini platform aralığında
+/** OT O4 §10 (ADR-076 eki): kurum sahibi Ayarlar › Görevler › Görev ayarları'ndan kademe 4 eşiğini platform aralığında
  * değiştirir (pilotta gevşetir), satırda "Kurum değiştirdi" görünür, "Varsayılana dön" geri alır; platform satırları
  * yalnızca okunur. İki boyut aynı kurumda koşar: her biri ayrı anahtarı kullanır. */
 import { expect, test } from "@playwright/test"
@@ -19,7 +19,7 @@ test("görev ayarları: kademe 4 eşiği → kurum değiştirdi → varsayılana
     await page.request.post(`/api/tasks/limits/${key}/reset`, { data: {}, headers: CSRF }) // önceki koşudan kalan
   const initial = await row()
   try {
-    await page.goto("/gorevler")
+    await page.goto("/ayarlar?bolum=gorevler")
     await page.locator("summary", { hasText: "Görev ayarları" }).click()
     const input = page.getByLabel(label)
     await expect(input).toHaveValue(String(initial.value))

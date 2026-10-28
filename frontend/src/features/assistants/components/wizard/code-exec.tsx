@@ -80,7 +80,7 @@ function NetworkSwitch({ form }: { form: Form }) {
             </label>
             <p id="wz-kod-ag-aciklama" className="text-[13px] break-words text-muted-foreground">
               {t(
-                "Kod yalnızca kurumunun izin verdiği alan adlarına HTTPS ile bağlanabilir (Koruma › İnternet erişimi). Liste boşsa bu ayar etkisizdir."
+                "Kod yalnızca kurumunun izin verdiği alan adlarına HTTPS ile bağlanabilir (Ayarlar › Güvenlik › İnternet erişimi). Liste boşsa bu ayar etkisizdir."
               )}
             </p>
           </div>

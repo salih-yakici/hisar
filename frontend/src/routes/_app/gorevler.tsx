@@ -1,10 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { Link, createFileRoute } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
 import { PageHeader } from "@/components/shared/page-header"
+import { Button } from "@/components/ui/button"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { TaskApprovals } from "@/features/tasks/components/task-approvals"
-import { TaskLimits } from "@/features/tasks/components/task-limits"
 import { TaskOrg } from "@/features/tasks/components/task-org"
 import { TasksPanel } from "@/features/tasks/components/tasks-panel"
 import { useDocumentTitle } from "@/hooks/use-document-title"
@@ -24,10 +24,16 @@ function TasksPage() {
         description={t(
           "Asistanlara zamanlanmış ya da olayla tetiklenen iş ver: her sabah özet, kart kapanınca not. Görev, oluşturanın hesabı ve yetkisiyle çalışır; yazma işlemleri yalnızca onun onayıyla yapılır."
         )}
+        actions={
+          <Button asChild variant="ghost">
+            <Link to="/ayarlar" search={{ bolum: "gorevler" }} hash="gorev-sinirlari">
+              {t("Görev ayarları")}
+            </Link>
+          </Button>
+        }
       />
       <TaskApprovals />
       <TaskOrg owner={me.role === "owner"} manager={me.role === "owner" || me.role === "admin"} />
-      <TaskLimits />
       <TasksPanel manager={me.role === "owner" || me.role === "admin"} />
     </div>
   )

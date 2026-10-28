@@ -16,6 +16,7 @@ import { Route as YonetimRouteImport } from './routes/yonetim'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAnahtarlarRouteImport } from './routes/_app/anahtarlar'
 import { Route as AppAnalitikRouteImport } from './routes/_app/analitik'
+import { Route as AppAyarlarRouteImport } from './routes/_app/ayarlar'
 import { Route as AppGorevlerRouteImport } from './routes/_app/gorevler'
 import { Route as AppHesaplarimRouteImport } from './routes/_app/hesaplarim'
 import { Route as AppKorumaRouteImport } from './routes/_app/koruma'
@@ -84,6 +85,11 @@ const AppAnahtarlarRoute = AppAnahtarlarRouteImport.update({
 const AppAnalitikRoute = AppAnalitikRouteImport.update({
   id: '/analitik',
   path: '/analitik',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAyarlarRoute = AppAyarlarRouteImport.update({
+  id: '/ayarlar',
+  path: '/ayarlar',
   getParentRoute: () => AppRoute,
 } as any)
 const AppGorevlerRoute = AppGorevlerRouteImport.update({
@@ -272,6 +278,7 @@ export interface FileRoutesByFullPath {
   '/yonetim': typeof YonetimRouteWithChildren
   '/anahtarlar': typeof AppAnahtarlarRoute
   '/analitik': typeof AppAnalitikRoute
+  '/ayarlar': typeof AppAyarlarRoute
   '/gorevler': typeof AppGorevlerRoute
   '/hesaplarim': typeof AppHesaplarimRoute
   '/koruma': typeof AppKorumaRoute
@@ -313,6 +320,7 @@ export interface FileRoutesByTo {
   '/hos-geldin': typeof HosGeldinRoute
   '/anahtarlar': typeof AppAnahtarlarRoute
   '/analitik': typeof AppAnalitikRoute
+  '/ayarlar': typeof AppAyarlarRoute
   '/gorevler': typeof AppGorevlerRoute
   '/hesaplarim': typeof AppHesaplarimRoute
   '/koruma': typeof AppKorumaRoute
@@ -358,6 +366,7 @@ export interface FileRoutesById {
   '/yonetim': typeof YonetimRouteWithChildren
   '/_app/anahtarlar': typeof AppAnahtarlarRoute
   '/_app/analitik': typeof AppAnalitikRoute
+  '/_app/ayarlar': typeof AppAyarlarRoute
   '/_app/gorevler': typeof AppGorevlerRoute
   '/_app/hesaplarim': typeof AppHesaplarimRoute
   '/_app/koruma': typeof AppKorumaRoute
@@ -404,6 +413,7 @@ export interface FileRouteTypes {
     | '/yonetim'
     | '/anahtarlar'
     | '/analitik'
+    | '/ayarlar'
     | '/gorevler'
     | '/hesaplarim'
     | '/koruma'
@@ -445,6 +455,7 @@ export interface FileRouteTypes {
     | '/hos-geldin'
     | '/anahtarlar'
     | '/analitik'
+    | '/ayarlar'
     | '/gorevler'
     | '/hesaplarim'
     | '/koruma'
@@ -489,6 +500,7 @@ export interface FileRouteTypes {
     | '/yonetim'
     | '/_app/anahtarlar'
     | '/_app/analitik'
+    | '/_app/ayarlar'
     | '/_app/gorevler'
     | '/_app/hesaplarim'
     | '/_app/koruma'
@@ -584,6 +596,13 @@ declare module '@tanstack/react-router' {
       path: '/analitik'
       fullPath: '/analitik'
       preLoaderRoute: typeof AppAnalitikRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/ayarlar': {
+      id: '/_app/ayarlar'
+      path: '/ayarlar'
+      fullPath: '/ayarlar'
+      preLoaderRoute: typeof AppAyarlarRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/gorevler': {
@@ -837,6 +856,7 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppAnahtarlarRoute: typeof AppAnahtarlarRoute
   AppAnalitikRoute: typeof AppAnalitikRoute
+  AppAyarlarRoute: typeof AppAyarlarRoute
   AppGorevlerRoute: typeof AppGorevlerRoute
   AppHesaplarimRoute: typeof AppHesaplarimRoute
   AppKorumaRoute: typeof AppKorumaRoute
@@ -865,6 +885,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppAnahtarlarRoute: AppAnahtarlarRoute,
   AppAnalitikRoute: AppAnalitikRoute,
+  AppAyarlarRoute: AppAyarlarRoute,
   AppGorevlerRoute: AppGorevlerRoute,
   AppHesaplarimRoute: AppHesaplarimRoute,
   AppKorumaRoute: AppKorumaRoute,
