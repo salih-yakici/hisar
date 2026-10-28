@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from contextlib import AbstractAsyncContextManager
+from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
@@ -127,6 +128,12 @@ class GeneralAssistantRepository(Protocol):
     async def save(self, enabled: bool, instructions: str, actor: str) -> None: ...
 
 
+class CatalogTemplateReader(Protocol):
+    """Kurumun gördüğü operatör şablonları (SK): yayındaki son sürümün belgesi, sürümü ve yayım zamanı."""
+
+    async def published(self) -> list[tuple[dict, int, datetime]]: ...
+
+
 class AssistantWorkload(Protocol):
     """Asistanın süren işi ve kullanımı (AR): harness'in tablolarından dar okuma (koşular, görevler)."""
 
@@ -150,6 +157,7 @@ class StudioUnit(Protocol):
     general_assistant: GeneralAssistantRepository
     agent_settings: AgentSettingsRepository
     embeds: EmbedRepository
+    catalog_templates: CatalogTemplateReader
     audit: AuditLog
     approvals: Approvals
     jobs: Jobs

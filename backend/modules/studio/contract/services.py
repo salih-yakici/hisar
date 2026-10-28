@@ -32,10 +32,10 @@ StudioTablesFor = Callable[[Any, UUID], Any]
 class AssistantDefinitions(Protocol):
     """Katalog ve kiracının asistanları: herkes listeler (üye yalnızca yayındakini); yazma owner/admin."""
 
-    def catalog(self) -> list[Template]: ...
+    async def catalog(self, actor: Principal) -> list[Template]: ...
 
-    @property
-    def templates(self) -> dict[str, Template]: ...
+    async def templates(self, actor: Principal) -> dict[str, Template]:
+        """Kurumun kataloğu: yerleşik + operatörün kuruma yayımladığı şablonlar (SK)."""
 
     async def list(self, actor: Principal) -> list[Assistant]: ...
 

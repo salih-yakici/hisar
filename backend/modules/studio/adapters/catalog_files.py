@@ -7,7 +7,8 @@ from pathlib import Path
 import yaml
 
 from hisar_core.errors import AppError
-from modules.studio.contract import SLUG_PATTERN, Definition, Evaluation, Skill, Template, skill_from_md
+from modules.studio.contract import Skill, Template, skill_from_md
+from modules.studio.domain.template_rules import parse_template
 
 
 def load_skills(directory: Path) -> dict[str, Skill]:
@@ -32,30 +33,12 @@ def load_catalog(directory: Path, max_tools: int) -> dict[str, Template]:
     templates: dict[str, Template] = {}
     for path in sorted(directory.glob("*.yaml")):
         raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-        slug = str(raw.get("slug", ""))
-        if not SLUG_PATTERN.match(slug) or path.stem != slug:
+        if str(raw.get("slug", "")) != path.stem:
             raise RuntimeError(f"{path.name}: slug dosya adıyla aynı ve biçime uygun olmalı")
-        if slug in templates:
+        if path.stem in templates:
             raise RuntimeError(f"{path.name}: yinelenen slug")
         try:
-            definition = Definition.from_dict(raw).validated(max_tools, known_skills)
+            templates[path.stem] = parse_template(raw, max_tools=max_tools, known_skills=known_skills)
         except AppError as exc:
             raise RuntimeError(f"{path.name}: {exc.message}") from None
-        name, description = str(raw.get("name", "")).strip(), str(raw.get("description", "")).strip()
-        if not name or not description:
-            raise RuntimeError(f"{path.name}: name ve description zorunlu")
-        evaluation = None
-        if raw.get("evaluation"):
-            e = raw["evaluation"]
-            evaluation = Evaluation(int(e["passed"]), int(e["total"]), str(e["date"]), str(e["report"]))
-        if raw.get("verified") and (evaluation is None or evaluation.total < 40):
-            # docs/07: değerlendirme seti (en az 40 senaryo) olmadan şablon doğrulanmış sayılmaz
-            raise RuntimeError(f"{path.name}: verified için en az 40 senaryoluk evaluation gerekli")
-        templates[slug] = Template(
-            slug=slug, version=int(raw.get("version", 1)), name=name, description=description,
-            definition=definition, document_types=tuple(map(str, raw.get("document_types") or ())),
-            example_questions=tuple(map(str, raw.get("example_questions") or ())),
-            verified=bool(raw.get("verified", False)), evaluation=evaluation,
-            category=str(raw.get("category") or "Genel").strip()[:40] or "Genel",
-        )
     return templates

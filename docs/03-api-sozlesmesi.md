@@ -1109,6 +1109,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `unsupported_eval_file` | 415 | Değerlendirme seti dosyası Excel (.xlsx) ya da CSV değil / okunamadı |
 | `template_not_found` | 404 | Katalogda olmayan şablon |
 | `template_export_invalid` | 422 | Asistan katalog şablonu kurallarından geçmiyor (kısa ad biçimi, tanım; SD) |
+| `template_invalid` | 422 | Şablon katalog kurallarından geçmiyor (kısa ad, tanım, skill, araç tavanı, doğrulanmış için değerlendirme; SK) |
 | `collection_not_found` | 404 | Asistana bağlanacak koleksiyon kiracıda yok |
 | `document_limit_reached` | 409 | Koleksiyonda `documents_per_collection` dolu |
 | `document_too_large` | 413 | Dosya `document_max_bytes`'ı aşıyor |

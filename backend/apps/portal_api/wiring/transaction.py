@@ -62,6 +62,7 @@ class PgTenantUnitOfWork:
         # studio tabloları studio sözleşmesinden (M4): asistan, sürüm, skill, yayın kuralı, kurum ayarları, gömme
         studio_tables = studio(session, tenant_id)
         self.assistants, self.embeds = studio_tables.assistants, studio_tables.embeds
+        self.catalog_templates = studio_tables.catalog_templates        # operatör şablonları (SK)
         self.guardrails = PgGuardrailRepository(session, tenant_id)
         # bağlantı tabloları connections sözleşmesinden (M3): MCP, REST API, kurum kuralları
         connections_tables = connections(session, tenant_id)

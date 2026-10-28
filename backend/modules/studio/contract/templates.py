@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 
 from modules.studio.contract.definition import Definition
 
@@ -28,3 +29,4 @@ class Template:
     verified: bool = False
     evaluation: Evaluation | None = None
     category: str = "Genel"         # şablon seçiminde süzgeç (İK, Hukuk, Finans, …)
+    published_at: datetime | None = None    # operatörün yayımladığı şablon (SK); yerleşik (dosya) şablonda yok

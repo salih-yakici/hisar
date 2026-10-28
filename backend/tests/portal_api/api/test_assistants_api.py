@@ -191,3 +191,29 @@ async def test_preview_chat_without_saved_assistant(client, idp, world, assistan
     r = await client.post("/assistants/preview/chat", json={"messages": [{"role": "user", "content": "x"}],
                                                              "draft": draft}, headers=CSRF)
     assert r.json()["error"]["code"] == "forbidden"
+
+
+async def test_catalog_merges_operator_templates_for_audience(client, idp, world):
+    """SK: operatörün yayımladığı şablon hedef kurumun kataloğuna girer (aynı kurallar); başka kuruma hedeflenen,
+    yerleşikle çakışan ya da kurala uymayan görünmez; şablondan asistan kurulur ve sürümü taşınır."""
+    from datetime import UTC, datetime
+    from uuid import uuid4
+    t = await _setup(client, idp, world)
+    doc = {"slug": "satin-alma", "name": "Satın alma", "description": "Tedarikçi teklifleri", "model": "strong",
+           "tools": ["search_documents"], "system_prompt": "Kısa cevap ver.", "category": "Finans"}
+    at = datetime(2026, 10, 28, tzinfo=UTC)
+    world.catalog_templates += [
+        (doc, 3, at, frozenset({t.id})),
+        ({**doc, "slug": "baska-kurum"}, 1, at, frozenset({uuid4()})),
+        ({**doc, "slug": "ik-politika", "name": "Gölge"}, 1, at, None),          # yerleşikle çakışır
+        ({**doc, "slug": "bozuk", "tools": ["rm"]}, 1, at, None),               # kurala uymaz
+    ]
+    slugs = {x["slug"]: x for x in (await client.get("/catalog/assistants")).json()}
+    assert slugs["satin-alma"]["version"] == 3 and slugs["satin-alma"]["published_at"].startswith("2026-10-28")
+    assert slugs["ik-politika"]["name"] != "Gölge" and slugs["ik-politika"]["published_at"] is None
+    assert not {"baska-kurum", "bozuk"} & set(slugs)
+    a = await _create(client, [], "Satın alma", template="satin-alma", publish=False)
+    assert (a["template_slug"], a["template_name"]) == ("satin-alma", "Satın alma")
+    r = await client.post("/assistants", json={"template_slug": "baska-kurum", "name": "X", "collection_ids": []},
+                          headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (404, "template_not_found")

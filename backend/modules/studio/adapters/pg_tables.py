@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from modules.studio.adapters.pg_agent_settings import PgAgentSettingsRepository
 from modules.studio.adapters.pg_assistants import PgAssistantRepository
+from modules.studio.adapters.pg_catalog_templates import PgCatalogTemplateReader
 from modules.studio.adapters.pg_embeds import PgEmbedRepository
 from modules.studio.adapters.pg_general_assistant import PgGeneralAssistantRepository
 from modules.studio.adapters.pg_publish_rules import PgPublishRulesRepository
@@ -21,3 +22,4 @@ class PgStudioTables:
         self.general_assistant = PgGeneralAssistantRepository(session, tenant_id)
         self.agent_settings = PgAgentSettingsRepository(session, tenant_id)
         self.embeds = PgEmbedRepository(session, tenant_id)
+        self.catalog_templates = PgCatalogTemplateReader(session, tenant_id)   # operatör şablonları (SK)

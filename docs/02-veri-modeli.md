@@ -1068,6 +1068,19 @@ koruma kurallarıyla maskelenir; iş yalnızca görev, koşu, sahip kimliği ta�
 **Göç 0069 (TB5.1, ANAYASA §15.25):** `assistant_runs` ve `api_runs` silindi (göç 0055'ten beri okunmuyordu; koşu
 izi `runs`'ta). Bağlı görünüm ya da yabancı anahtar yoktu; veri taşınmadı.
 
+## Şablon kataloğu (göç 0071, SK, ADR-080)
+
+```sql
+catalog_templates          (slug PK, status: draft | published | withdrawn, audience: all | selected, draft jsonb,
+                            latest_version, created_by, created_at, updated_at, published_at)   -- taslakta sürüm yok
+catalog_template_versions  (slug, version, document jsonb, published_by, published_at)          -- değişmez
+catalog_template_audience  (slug, tenant_id)          -- audience = selected; RLS + FORCE, operatöre ayrı politika
+```
+
+Kiracısız katalog: yazan `hisar_ops` (ops-api), `hisar_app` okur, `hisar_ro` görmez. `document` dosya şablonuyla aynı
+biçim (`catalog/*.yaml` sözlüğü); portal her okumada aynı kurallardan geçirir. Kurum yalnızca yayındaki son sürümü ve
+hedefi kendisini tutanı görür; geri çekilen şablondan yeni asistan kurulmaz, kurulmuş asistan çalışır.
+
 ## Asistan arşivi (göç 0065, ADR-074)
 
 ```sql

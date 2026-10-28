@@ -4,8 +4,8 @@ from fastapi import Depends, Request
 
 from apps.portal_api.dependencies import assistant_roles, get_model_catalog, get_scope
 from apps.portal_api.wiring.transaction import PgTenantScope
+from hisar_core.limits import Limit
 from modules.studio.adapters.avatar_image import normalize_avatar
-from modules.studio.contract import Template
 from modules.studio.services.appearance import AssistantAppearanceService
 from modules.studio.services.archive import AssistantArchive
 from modules.studio.services.definitions import AssistantDefinitionsService
@@ -23,14 +23,11 @@ def get_skills_service(request: Request, scope: PgTenantScope = Depends(get_scop
     return SkillsService(scope, request.app.state.skills)
 
 
-def get_assistant_templates(request: Request) -> dict[str, Template]:
-    return request.app.state.catalog
-
-
 def get_assistants_service(request: Request, scope: PgTenantScope = Depends(get_scope)) -> AssistantDefinitionsService:
     """studio (M4): asistan tanımı; yayın ve görünüm ayrı servisler."""
     return AssistantDefinitionsService(scope, request.app.state.catalog, request.app.state.skills,
-                                       assistant_models=assistant_roles(get_model_catalog()))
+                                       assistant_models=assistant_roles(get_model_catalog()),
+                                       template_max_tools=request.app.state.limit_defaults[Limit.TOOLS_PER_ASSISTANT])
 
 
 def get_archive_service(scope: PgTenantScope = Depends(get_scope)) -> AssistantArchive:

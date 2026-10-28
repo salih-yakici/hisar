@@ -139,6 +139,8 @@ class FakeWorld:
         self.guardrails: dict[UUID, tuple] = {}            # tenant_id → (ayarlar, applied_at)
         self.guardrail_rules_per_tenant = 30
         self.embeds: dict[tuple[UUID, UUID], object] = {}     # (tenant_id, asistan) → EmbedSettings
+        # operatör şablonları (SK): (belge, sürüm, yayım zamanı, hedef kurumlar; None = herkes)
+        self.catalog_templates: list[tuple[dict, int, object, frozenset | None]] = []
         self.mcp: dict[UUID, tuple[UUID, object]] = {}          # bağlantı → (tenant_id, McpConnection)
         self.mcp_connections_per_tenant = 10
         self.eval_cases: dict[tuple[UUID, UUID], list] = {}       # (tenant, asistan) → [EvalCase]
@@ -425,6 +427,7 @@ class _FakeUoW:
         self.assistants = _FakeAssistants(world, tenant_id)
         self.guardrails = _FakeGuardrails(world, tenant_id)
         self.embeds = _FakeEmbeds(world, tenant_id)
+        self.catalog_templates = _FakeCatalogTemplates(world, tenant_id)
         self.mcp = _FakeMcp(world, tenant_id)
         self.evals = FakeEvalStore(world, tenant_id)
         self.billing = _FakeBilling(world, tenant_id)
@@ -513,6 +516,14 @@ class _FakeGuardrails:
         applied = _now()
         self._w.guardrails[self._t] = (settings, applied)
         return applied
+
+
+class _FakeCatalogTemplates:
+    def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
+        self._w, self._t = world, tenant_id
+
+    async def published(self):
+        return [(d, v, at) for d, v, at, audience in self._w.catalog_templates if audience is None or self._t in audience]
 
 
 class _FakeEmbeds:

@@ -39,7 +39,6 @@ from apps.portal_api.wiring.conversations import get_chat_service, get_conversat
 from apps.portal_api.wiring.studio import (
     get_appearance_service,
     get_archive_service,
-    get_assistant_templates,
     get_assistants_service,
     get_publishing_service,
 )
@@ -94,7 +93,8 @@ def _template_out(t: Template) -> TemplateOut:
                        document_types=list(t.document_types), example_questions=list(t.example_questions),
                        verified=t.verified, definition=_definition_out(t.definition), category=t.category,
                        evaluation=EvaluationOut(passed=t.evaluation.passed, total=t.evaluation.total,
-                                                date=t.evaluation.date) if t.evaluation else None)
+                                                date=t.evaluation.date) if t.evaluation else None,
+                       published_at=t.published_at)
 
 
 def _assistant_out(a: Assistant, catalog: dict[str, Template]) -> AssistantOut:
@@ -110,10 +110,16 @@ def _assistant_out(a: Assistant, catalog: dict[str, Template]) -> AssistantOut:
                         archived_at=a.archived_at)
 
 
+async def _templates(principal: Principal = Depends(current_principal),
+                     svc: AssistantDefinitions = Depends(get_assistants_service)) -> dict[str, Template]:
+    """Kurumun kataloğu (yerleşik + operatör şablonları, SK): şablon adı ve "doğrulanmış" rozeti için."""
+    return await svc.templates(principal)
+
+
 @router.get("/catalog/assistants", response_model=list[TemplateOut])
 async def catalog(principal: Principal = Depends(current_principal),
                   svc: AssistantDefinitions = Depends(get_assistants_service)):
-    return [_template_out(t) for t in svc.catalog()]
+    return [_template_out(t) for t in await svc.catalog(principal)]
 
 
 
@@ -139,7 +145,8 @@ async def preview_chat_stream(body: AssistantPreviewChatIn, principal: Principal
 @router.get("/assistants", response_model=list[AssistantOut])
 async def list_assistants(principal: Principal = Depends(current_principal),
                           svc: AssistantDefinitions = Depends(get_assistants_service)):
-    return [_assistant_out(a, svc.templates) for a in await svc.list(principal)]
+    templates = await svc.templates(principal)
+    return [_assistant_out(a, templates) for a in await svc.list(principal)]
 
 
 @router.post("/assistants", response_model=AssistantOut, status_code=201)
@@ -147,13 +154,13 @@ async def create(body: AssistantCreateIn, principal: Principal = Depends(current
                  svc: AssistantDefinitions = Depends(get_assistants_service)):
     created = await svc.create(principal, body.template_slug, body.name, body.collection_ids, body.description, None,
                                _definition_in(body.definition) if body.definition else None)
-    return _assistant_out(created, svc.templates)
+    return _assistant_out(created, await svc.templates(principal))
 
 
 @router.get("/assistants/{assistant_id}", response_model=AssistantOut)
 async def get(assistant_id: UUID, principal: Principal = Depends(current_principal),
               svc: AssistantDefinitions = Depends(get_assistants_service)):
-    return _assistant_out(await svc.get(principal, assistant_id), svc.templates)
+    return _assistant_out(await svc.get(principal, assistant_id), await svc.templates(principal))
 
 
 @router.put("/assistants/{assistant_id}", response_model=AssistantOut)
@@ -161,14 +168,15 @@ async def update(assistant_id: UUID, body: AssistantUpdateIn, principal: Princip
                  svc: AssistantDefinitions = Depends(get_assistants_service)):
     updated = await svc.update(principal, assistant_id, body.name, body.description,
                                _definition_in(body.definition), body.collection_ids)
-    return _assistant_out(updated, svc.templates)
+    return _assistant_out(updated, await svc.templates(principal))
 
 
 @router.put("/assistants/{assistant_id}/access", response_model=AssistantOut)
 async def set_access(assistant_id: UUID, body: AssistantAccessIn, principal: Principal = Depends(current_principal),
                      svc: AssistantDefinitions = Depends(get_assistants_service)):
     """Kimler kullanabilir (AY, owner/admin): yayın gerektirmez, hemen bütün kanallarda geçerli."""
-    return _assistant_out(await svc.set_access(principal, assistant_id, body.allowed_groups), svc.templates)
+    updated = await svc.set_access(principal, assistant_id, body.allowed_groups)
+    return _assistant_out(updated, await svc.templates(principal))
 
 
 # --- arşiv (AR, ADR-074) ---------------------------------------------------------------------------------
@@ -209,7 +217,7 @@ async def delete(assistant_id: UUID, principal: Principal = Depends(current_prin
 @router.put("/assistants/{assistant_id}/avatar", response_model=AssistantOut)
 async def set_avatar(assistant_id: UUID, body: AvatarPresetIn, principal: Principal = Depends(current_principal),
                      svc: AssistantAppearance = Depends(get_appearance_service),
-                  catalog: dict[str, Template] = Depends(get_assistant_templates)):
+                  catalog: dict[str, Template] = Depends(_templates)):
     """Hazır YZ avatarı seç (owner/admin)."""
     return _assistant_out(await svc.set_avatar_preset(principal, assistant_id, body.preset), catalog)
 
@@ -221,7 +229,7 @@ async def set_avatar(assistant_id: UUID, body: AvatarPresetIn, principal: Princi
 )
 async def upload_avatar(assistant_id: UUID, request: Request, principal: Principal = Depends(current_principal),
                         svc: AssistantAppearance = Depends(get_appearance_service),
-                  catalog: dict[str, Template] = Depends(get_assistant_templates)):
+                  catalog: dict[str, Template] = Depends(_templates)):
     """Kendi avatarını yükle (owner/admin): PNG / JPEG / WebP, ≤ 1 MB, en az 256×256, kareye yakın. Sunucu kare
     kırpar ve 256×256 WebP'ye çevirir (meta veri silinir). Gövde boyutu okunmadan denetlenir."""
     async with single_file(request, MAX_UPLOAD_BYTES, ("avatar_too_large", "Görsel en fazla 1 MB olabilir")) as file:
@@ -232,7 +240,7 @@ async def upload_avatar(assistant_id: UUID, request: Request, principal: Princip
 @router.delete("/assistants/{assistant_id}/avatar", response_model=AssistantOut)
 async def reset_avatar(assistant_id: UUID, principal: Principal = Depends(current_principal),
                        svc: AssistantAppearance = Depends(get_appearance_service),
-                  catalog: dict[str, Template] = Depends(get_assistant_templates)):
+                  catalog: dict[str, Template] = Depends(_templates)):
     """Varsayılan (addan türetilen hazır) avatara dön; yüklenmiş görsel silinir."""
     return _assistant_out(await svc.reset_avatar(principal, assistant_id), catalog)
 
@@ -312,7 +320,7 @@ async def publish_check(assistant_id: UUID, principal: Principal = Depends(curre
 @router.post("/assistants/{assistant_id}/publish", response_model=AssistantOut)
 async def publish(assistant_id: UUID, body: PublishIn, principal: Principal = Depends(current_principal),
                   svc: AssistantPublishing = Depends(get_publishing_service),
-                  catalog: dict[str, Template] = Depends(get_assistant_templates)):
+                  catalog: dict[str, Template] = Depends(_templates)):
     """Taslağı yeni sürüm olarak yayınla: `all` → Sohbet, API ve gömülü pencere bu sürümü çalıştırır; `test` →
     yalnızca test ortamı (`assistant:<ad>@test`, testteki gömme)."""
     return _assistant_out(await svc.publish(principal, assistant_id, body.note, body.target), catalog)
@@ -334,7 +342,7 @@ async def promote_check(assistant_id: UUID, principal: Principal = Depends(curre
 @router.post("/assistants/{assistant_id}/promote", response_model=AssistantOut)
 async def promote(assistant_id: UUID, principal: Principal = Depends(current_principal),
                   svc: AssistantPublishing = Depends(get_publishing_service),
-                  catalog: dict[str, Template] = Depends(get_assistant_templates)):
+                  catalog: dict[str, Template] = Depends(_templates)):
     """Test sürümünü üretime al (yeni sürüm açılmaz)."""
     return _assistant_out(await svc.promote(principal, assistant_id), catalog)
 
@@ -360,7 +368,7 @@ async def version(assistant_id: UUID, version: int, principal: Principal = Depen
 @router.post("/assistants/{assistant_id}/versions/{version}/restore", response_model=AssistantOut)
 async def restore(assistant_id: UUID, version: int, body: RestoreIn, principal: Principal = Depends(current_principal),
                   svc: AssistantPublishing = Depends(get_publishing_service),
-                  catalog: dict[str, Template] = Depends(get_assistant_templates)):
+                  catalog: dict[str, Template] = Depends(_templates)):
     """Eski sürüme dön: içeriği yeni sürüm olarak yayınlanır, taslak da ona eşitlenir."""
     return _assistant_out(await svc.restore(principal, assistant_id, version, body.note), catalog)
 

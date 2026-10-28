@@ -6559,6 +6559,8 @@ export interface components {
             example_questions: string[];
             /** Name */
             name: string;
+            /** Published At */
+            published_at?: string | null;
             /** Slug */
             slug: string;
             /** Verified */

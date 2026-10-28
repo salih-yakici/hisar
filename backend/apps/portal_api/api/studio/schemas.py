@@ -157,6 +157,7 @@ class TemplateOut(BaseModel):
     evaluation: EvaluationOut | None
     definition: DefinitionIO
     category: str = "Genel"         # şablon seçiminde süzgeç
+    published_at: datetime | None = None    # operatörün yayımladığı şablon (SK): "yeni" rozeti
 
 
 class AssistantOut(BaseModel):

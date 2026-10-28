@@ -3312,3 +3312,25 @@ gönderen araçlar (§7.11); Bandit (ruff'ın `S` kuralları aynı denetimi yap�
 sır taraması yeterli).
 
 **Geri dönüş koşulu.** Bir araç gürültüsü (yanlış pozitif) yararından büyükse kaldırılır; CI'a bağlamak ayrı karar.
+
+
+## ADR-080 — Şablon kataloğu: operatörden kurumlara dağıtım (SK, 2026-10-28)
+
+**Bağlam.** TL (2026-10-28): "Tüm kurumlar için sonradan oluşturacağımız şablonları distribute edebilmeliyiz … ayrı bir
+rol … ve mekanizma". Şablonlar yalnızca `catalog/*.yaml` idi: yeni şablon commit + `guncelle.sh` ister, her kurumda
+aynı görünür, şablon değişince kuruma haber gitmez.
+
+**Karar.** Studio'da kiracısız katalog (pazaryeri kataloğuyla aynı desen, göç 0071): `catalog_templates` (taslak, durum
+taslak / yayında / geri çekildi, hedef herkes / seçili), `catalog_template_versions` (yayımlanan belge, değişmez:
+`UPDATE` yetkisi yok), `catalog_template_audience` (seçili kurumlar; kiracının satırı, RLS + FORCE, operatöre ayrı
+politika). Yazan yalnızca `hisar_ops` (ops-api), `hisar_app` okur, `hisar_ro` görmez. Dosya şablonları "yerleşik"
+kalır. Kurumun kataloğu = yerleşik + hedefi kurumu tutan yayındaki son sürümler; ikisi aynı kurallardan geçer
+(`studio/domain/template_rules.parse_template`: kısa ad, `Definition.validated`, katalog skill'leri, platform araç
+tavanı, `verified` için ≥ 40 senaryo). Yerleşikle çakışan ya da kurala uymayan veritabanı şablonu atlanır (log, içerik
+yok); yayımda da reddedilir (adım 3). Asistan şablonu bugünkü gibi kopyalar (`template_slug`, `template_version`).
+
+**Reddedilenler.** Pazaryeri paketi (ADR-062): mühürlü / kurulan ajan içindir, şablon açık ve kopyalanıp düzenlenir;
+şablonları kurum tablolarına kopyalamak (her yayında N kurum yazımı, hedef değişince temizlik); dosya kataloğunu
+çalışırken yeniden okumak (dağıtım yine commit ister, hedef yok).
+
+**Geri dönüş koşulu.** Operatör şablonu hiç kullanılmazsa tablolar boş kalır, davranış dosya kataloğuyla aynıdır.

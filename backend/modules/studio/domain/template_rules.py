@@ -1,0 +1,43 @@
+"""Şablon kuralları (docs/07, SK): ham şablon sözlüğü → doğrulanmış `Template`. Dosya şablonları (`catalog_files`) ve
+operatörün yayımladığı şablonlar (ADR-080) aynı kurallardan geçer. Saf; IO yok."""
+from __future__ import annotations
+
+from hisar_core.errors import AppError
+from modules.studio.contract import SLUG_PATTERN, Definition, Evaluation, Template
+
+VERIFIED_MIN_CASES = 40      # docs/07: değerlendirme seti en az 40 senaryo olmadan şablon doğrulanmış sayılmaz
+
+
+def parse_template(raw: dict, *, max_tools: int, known_skills: frozenset[str] | set[str]) -> Template:
+    """Kural dışı → AppError(template_invalid, 422); yükleyici dosya adıyla, konsol olduğu gibi gösterir."""
+    slug = str(raw.get("slug", ""))
+    if not SLUG_PATTERN.match(slug):
+        raise AppError("template_invalid", 422, "slug biçime uygun olmalı (küçük harf, rakam, tire; 3–50 karakter)")
+    try:
+        definition = Definition.from_dict(raw).validated(max_tools, known_skills)
+    except AppError as exc:
+        raise AppError("template_invalid", 422, exc.message) from None
+    name, description = str(raw.get("name", "")).strip(), str(raw.get("description", "")).strip()
+    if not name or not description:
+        raise AppError("template_invalid", 422, "name ve description zorunlu")
+    evaluation = None
+    if raw.get("evaluation"):
+        e = raw["evaluation"]
+        try:
+            evaluation = Evaluation(int(e["passed"]), int(e["total"]), str(e["date"]), str(e["report"]))
+        except (KeyError, TypeError, ValueError):
+            raise AppError("template_invalid", 422, "evaluation: passed, total, date, report gerekli") from None
+    if raw.get("verified") and (evaluation is None or evaluation.total < VERIFIED_MIN_CASES):
+        raise AppError("template_invalid", 422,
+                       f"verified için en az {VERIFIED_MIN_CASES} senaryoluk evaluation gerekli")
+    try:
+        version = int(raw.get("version", 1))
+    except (TypeError, ValueError):
+        raise AppError("template_invalid", 422, "version tam sayı olmalı") from None
+    return Template(
+        slug=slug, version=version, name=name, description=description, definition=definition,
+        document_types=tuple(map(str, raw.get("document_types") or ())),
+        example_questions=tuple(map(str, raw.get("example_questions") or ())),
+        verified=bool(raw.get("verified", False)), evaluation=evaluation,
+        category=str(raw.get("category") or "Genel").strip()[:40] or "Genel",
+    )

@@ -3,6 +3,8 @@ sohbet eder; oluşturma, düzenleme, silme owner/admin. Şablon kopyalanır: şa
 Yayın ve sürümler `publishing`, avatar ve gömme ayarı `appearance` (M4: `assistants_service` üçe bölündü)."""
 from __future__ import annotations
 
+import dataclasses
+import logging
 from collections.abc import Callable
 from uuid import UUID
 
@@ -19,24 +21,53 @@ from modules.studio.contract import (
     clean_collection_ids,
 )
 from modules.studio.domain.assistant import clean_description, clean_name, found, slug_base, unique_slug
+from modules.studio.domain.template_rules import parse_template
 from modules.studio.ports import StudioScope
 from modules.studio.services.checks import approved_mcp, check_auto_tools, check_delegates, require_collections
 from modules.studio.services.skills import available_skills
 
+log = logging.getLogger("hisar.studio")
+
 
 class AssistantDefinitionsService:
     def __init__(self, scope: StudioScope, catalog: dict[str, Template], skills: dict[str, Skill] | None = None,
-                 assistant_models: Callable[[UUID], frozenset[str] | None] | None = None) -> None:
-        """`assistant_models`: kiracı → seçebileceği roller (inference `available_models`, H18)."""
+                 assistant_models: Callable[[UUID], frozenset[str] | None] | None = None,
+                 template_max_tools: int | None = None) -> None:
+        """`catalog`: yerleşik (dosya) şablonlar. `assistant_models`: kiracı → seçebileceği roller (inference
+        `available_models`, H18). `template_max_tools`: operatör şablonlarının doğrulandığı platform araç tavanı
+        (dosya şablonlarıyla aynı); verilmezse kurumun sınırı."""
         self._scope, self._catalog, self._skills = scope, catalog, skills or {}
         self._roles = assistant_models or (lambda tenant_id: None)
+        self._max_tools = template_max_tools
 
-    def catalog(self) -> list[Template]:
-        return list(self._catalog.values())
+    async def catalog(self, actor: Principal) -> list[Template]:
+        return list((await self.templates(actor)).values())
 
-    @property
-    def templates(self) -> dict[str, Template]:
-        return self._catalog
+    async def templates(self, actor: Principal) -> dict[str, Template]:
+        """Kurumun kataloğu (SK, ADR-080): yerleşik şablonlar + hedefi bu kurumu tutan, operatörün yayımladığı son
+        sürümler. İkisi de aynı kurallardan geçer; geçmeyen ya da yerleşikle çakışan atlanır (log, içerik yok)."""
+        async with self._scope(actor.tenant_id) as uow:
+            return await self._templates(uow)
+
+    async def _templates(self, uow) -> dict[str, Template]:
+        rows = await uow.catalog_templates.published()
+        if not rows:
+            return self._catalog
+        max_tools = self._max_tools or (await uow.effective_limits())[Limit.TOOLS_PER_ASSISTANT]
+        merged = dict(self._catalog)
+        for document, version, published_at in rows:
+            slug = str(document.get("slug", ""))
+            if slug in merged:
+                log.warning("catalog_template.skipped", extra={"template": slug, "reason": "slug_taken"})
+                continue
+            try:
+                template = parse_template({**document, "version": version}, max_tools=max_tools,
+                                          known_skills=frozenset(self._skills))
+            except AppError as exc:
+                log.warning("catalog_template.skipped", extra={"template": slug, "reason": exc.code})
+                continue
+            merged[slug] = dataclasses.replace(template, published_at=published_at)
+        return merged
 
     async def list(self, actor: Principal) -> list[Assistant]:
         async with self._scope(actor.tenant_id) as uow:
@@ -69,14 +100,14 @@ class AssistantDefinitionsService:
         """Hızlı oluşturma (şablon olduğu gibi) ya da adım adım form (özelleştirilmiş tanım). Şablonsuz
         (boş asistan) yalnızca tanımla."""
         actor.require_role(Role.OWNER, Role.ADMIN)
-        template = self._catalog.get(template_slug) if template_slug is not None else None
-        if template_slug is not None and template is None:
-            raise AppError("template_not_found", 404, "Şablon bulunamadı")
-        if template is None and definition is None:
+        if template_slug is None and definition is None:
             raise AppError("validation_error", 422, "Şablonsuz asistan için tanım (model, talimat) gerekli")
         name, description = clean_name(name), clean_description(description)
         ids = clean_collection_ids(collection_ids)
         async with self._scope(actor.tenant_id) as uow:
+            template = (await self._templates(uow)).get(template_slug) if template_slug is not None else None
+            if template_slug is not None and template is None:
+                raise AppError("template_not_found", 404, "Şablon bulunamadı")
             limits = await uow.effective_limits()
             if await uow.assistants.count() >= limits[Limit.ASSISTANTS_PER_TENANT]:
                 raise AppError("assistant_limit_reached", 409,
