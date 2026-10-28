@@ -317,7 +317,7 @@ vurgulu, bulunanlar rozetle; engelde kırmızı uyarı. Kirli formda yapışkan 
 Üye salt okunur görür, önizleme yok. Asistan formunun ⑤ Koruma adımı kurum kurallarının özetini gösterir
 (rota katmanı `guard` yuvasıyla verir) ve ekrana bağlar.
 
-Altında (yalnızca owner/admin) **Kod çalıştırmada internet erişimi** (ADR-053): açıklama (varsayılan ağsız, yalnızca
+Altında (yalnızca owner/admin) **İnternet erişimi** (ADR-053; kod çalıştırma ve web tarayıcısı aynı liste): açıklama (varsayılan ağsız, yalnızca
 HTTPS, asistanda ayrıca açılmalı, sonraki çalıştırmadan geçerli), izinli alan adları listesi (alan adı, not, tarih;
 satırda Kaldır → onay), boşsa "Liste boş: hiçbir yere bağlanamaz"; ekleme formu (Alan adı + jokere dair ipucu, Not).
 Asistan formunun Yetenekler adımında Kod çalıştırma kartı açıkken altında **İnternete çıkabilir** anahtarı; gözden

@@ -2108,7 +2108,7 @@ kalıcı diskinde (askıya alma / sürdürme); `sandbox/workspaces/` öneki, kay
 **Sonuç.** Göç 0046; `/tenants/me/sandbox-domains` (GET, POST, DELETE), hata kodları `sandbox_domain_invalid`,
 `sandbox_domain_exists`, `sandbox_domain_limit_reached`; tanımda `code_network`; kısıtlar `sandbox_domains_per_tenant`,
 `sandbox_workspace_mb`, `sandbox_workspace_ttl_min`; yeni servis `sandbox-egress`, yeni ağ `sandboxnet`, yeni sır
-`SANDBOX_EGRESS_SECRET`; portalda Koruma › Kod çalıştırmada internet erişimi ve Yetenekler › İnternete çıkabilir.
+`SANDBOX_EGRESS_SECRET`; portalda Koruma › Kod çalıştırmada internet erişimi (IE sonrası: Koruma › İnternet erişimi) ve Yetenekler › İnternete çıkabilir.
 
 ## ADR-054 — Alt asistan: onaylı yazma, derinlik 2, paralel
 

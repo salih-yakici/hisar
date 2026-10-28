@@ -69,7 +69,7 @@ Aşağıdaki çıkışların hepsi olaya bağlıdır (biri giriş yaptığında,
 | Ç6 | İki sunucu | Kurum DNS, NTP | 53/UDP+TCP, 123/UDP | Ad çözümleme, saat | Sürekli | Ölçüldü (NTP eşitli) |
 | Ç7 | 172.16.225.10 | Yedek hedefi (karar bekliyor) | — | Şifreli yedeğin sunucu dışına kopyası | Günlük | Karar bekliyor |
 | Ç8 | 172.16.225.10 | Kurumların webhook adresleri | 443/TCP | Çalıştırma API'si bildirimleri (ADR-048); yalnızca sunucu içindeki ayrı vekil (webhook-egress, squid) üzerinden, iç / özel adresler reddedilir | Çalıştırma durumu değiştikçe | Koddan |
-| Ç9 | 172.16.225.10 | Kurumların sandbox izin listesindeki alan adları | 443/TCP | Kod çalıştırmada internet erişimi (ADR-053); yalnızca sunucu içindeki ayrı vekil (sandbox-egress) üzerinden, iç / özel adresler reddedilir | Kod çalıştıkça | Koddan |
+| Ç9 | 172.16.225.10 | Kurumların sandbox izin listesindeki alan adları | 443/TCP | Kod çalıştırma ve web tarayıcısında internet erişimi (ADR-053, ADR-078); yalnızca sunucu içindeki ayrı vekil (sandbox-egress) üzerinden, iç / özel adresler reddedilir | Kod çalıştıkça | Koddan |
 
 Telemetri / dışarıya kullanım bildirimi kapalı: Langfuse, Grafana, Traefik, vLLM.
 

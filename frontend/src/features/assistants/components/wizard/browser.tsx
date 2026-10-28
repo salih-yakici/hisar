@@ -56,8 +56,8 @@ export function BrowserCard({
           {available && enabled && noDomains && (
             <p role="alert" className="text-[13px] text-warning">
               {t("İzin verilen alan adı yok; tarayıcı hiçbir siteyi açamaz.")}{" "}
-              <Link to="/koruma" className="underline underline-offset-2">
-                {t("Koruma › internet erişimi listesine alan adı ekle")}
+              <Link to="/koruma" hash="internet-erisimi" className="underline underline-offset-2">
+                {t("Koruma › İnternet erişimi listesine alan adı ekle")}
               </Link>
             </p>
           )}

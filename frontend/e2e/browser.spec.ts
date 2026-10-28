@@ -15,7 +15,7 @@ test("web tarayıcısı: izin listesi → anahtar → sayfa açılır, forma yaz
   test.skip(!features?.browser, "Bu kurulumda BROWSER_ENABLED kapalı")
 
   await page.goto("/koruma")
-  const panel = page.getByRole("region", { name: "Kod çalıştırmada internet erişimi" })
+  const panel = page.getByRole("region", { name: "İnternet erişimi" })
   await panel.getByLabel("Alan adı").fill(DOMAIN)
   await panel.getByRole("button", { name: "Alan adı ekle" }).click()
   await expect(panel.getByRole("list", { name: "İzinli alan adları" })).toContainText(DOMAIN)
@@ -72,10 +72,7 @@ test("web tarayıcısı: izin listesi → anahtar → sayfa açılır, forma yaz
   } finally {
     await removeAssistant(page, assistant.id)
     await page.goto("/koruma")
-    const row = page
-      .getByRole("region", { name: "Kod çalıştırmada internet erişimi" })
-      .getByRole("listitem")
-      .filter({ hasText: DOMAIN })
+    const row = page.getByRole("region", { name: "İnternet erişimi" }).getByRole("listitem").filter({ hasText: DOMAIN })
     await row.getByRole("button", { name: `${DOMAIN} alan adını kaldır` }).click()
     await row.getByRole("button", { name: "Kaldır", exact: true }).click()
     await expect(row).toHaveCount(0)

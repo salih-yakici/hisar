@@ -14,7 +14,7 @@ import type { SandboxDomain } from "../api"
 import { useAddSandboxDomain, useDeleteSandboxDomain, useSandboxDomains } from "../hooks"
 
 /**
- * Sandbox ağ izin listesi (ADR-053): kod çalıştırma yalnızca buradaki alanlara HTTPS ile çıkabilir. Liste boşsa ağ
+ * Sandbox ağ izin listesi (ADR-053): kod çalıştırma ve web tarayıcısı (TA) yalnızca buradaki alanlara HTTPS ile çıkar. Liste boşsa ağ
  * kapalıdır; asistanda "İnternete çıkabilir" ayrıca açık olmalı. Ad vekilde çözülür, iç adreslere hiç gidilmez.
  */
 export function SandboxDomainsPanel() {
@@ -22,6 +22,7 @@ export function SandboxDomainsPanel() {
   const domains = useSandboxDomains()
   return (
     <section
+      id="internet-erisimi"
       aria-labelledby="sandbox-ag-baslik"
       className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs"
     >
@@ -31,11 +32,11 @@ export function SandboxDomainsPanel() {
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <h2 id="sandbox-ag-baslik" className="text-base font-semibold">
-            {t("Kod çalıştırmada internet erişimi")}
+            {t("İnternet erişimi")}
           </h2>
           <p className="text-sm text-muted-foreground">
             {t(
-              'Kod çalıştırma varsayılan olarak ağsızdır. Buraya eklediğin alan adlarına yalnızca HTTPS ile çıkabilir; başka adres, düz HTTP ve iç ağ kapalıdır. Asistanda "İnternete çıkabilir" ayrıca açık olmalı. Değişiklik bir sonraki çalıştırmadan geçerlidir.'
+              'Kod çalıştırma ve web tarayıcısı varsayılan olarak ağsızdır. İkisi de yalnızca buradaki alan adlarına HTTPS ile çıkar; başka adres, düz HTTP ve iç ağ kapalıdır. Asistanda "İnternete çıkabilir" ya da "Web tarayıcısı" ayrıca açık olmalı. Değişiklik bir sonraki çalıştırmadan geçerlidir.'
             )}
           </p>
         </div>
@@ -54,7 +55,7 @@ export function SandboxDomainsPanel() {
             </ul>
           ) : (
             <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
-              {t("Liste boş: kod çalıştırma hiçbir yere bağlanamaz.")}
+              {t("Liste boş: kod çalıştırma ve web tarayıcısı hiçbir yere bağlanamaz.")}
             </p>
           )}
           <AddDomain />
@@ -106,7 +107,9 @@ function AddDomain() {
             onChange={(e) => setDomain(e.target.value)}
           />
           <p id={`${domainId}-ipucu`} className="text-xs text-muted-foreground">
-            {t("Alt alanların hepsi için *.firma.com.tr yaz (firma.com.tr'nin kendisini ayrıca ekle).")}
+            {t(
+              "Joker: *.firma.com.tr, firma.com.tr'nin bütün alt alanlarını kapsar (ör. api.firma.com.tr, www.firma.com.tr); firma.com.tr'nin kendisini ayrıca ekle."
+            )}
           </p>
         </div>
         <div className="flex flex-col gap-1.5">

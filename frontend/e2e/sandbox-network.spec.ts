@@ -13,9 +13,9 @@ test("sandbox ağı: izin listesi → internete çıkabilir → izinli alana HTT
   // Projeler paralel koşar: her biri kendi alanıyla (liste kurum geneli)
   const domain = info.project.name === "mobile" ? "example.org" : "example.com"
 
-  // 1. Koruma › Kod çalıştırmada internet erişimi
+  // 1. Koruma › İnternet erişimi
   await page.goto("/koruma")
-  const panel = page.getByRole("region", { name: "Kod çalıştırmada internet erişimi" })
+  const panel = page.getByRole("region", { name: "İnternet erişimi" })
   await panel.getByLabel("Alan adı").fill("10.0.0.5")
   await panel.getByRole("button", { name: "Alan adı ekle" }).click()
   await expect(panel.getByRole("alert")).toContainText("Alan adı geçersiz")
@@ -89,10 +89,7 @@ test("sandbox ağı: izin listesi → internete çıkabilir → izinli alana HTT
     await removeAssistant(page, assistant.id)
     // 4. Listeden kaldır (arayüzden)
     await page.goto("/koruma")
-    const row = page
-      .getByRole("region", { name: "Kod çalıştırmada internet erişimi" })
-      .getByRole("listitem")
-      .filter({ hasText: domain })
+    const row = page.getByRole("region", { name: "İnternet erişimi" }).getByRole("listitem").filter({ hasText: domain })
     await row.getByRole("button", { name: `${domain} alan adını kaldır` }).click()
     await row.getByRole("button", { name: "Kaldır", exact: true }).click()
     await expect(row).toHaveCount(0)
