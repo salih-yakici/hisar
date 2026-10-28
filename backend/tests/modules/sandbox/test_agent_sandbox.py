@@ -342,6 +342,7 @@ def test_browser_template_adds_isolated_playwright_container_within_the_tenant_l
     mem = int(box["resources"]["limits"]["memory"][:-2]) + int(browser["resources"]["limits"]["memory"][:-2])
     cpu = int(box["resources"]["limits"]["cpu"][:-1]) + int(browser["resources"]["limits"]["cpu"][:-1])
     assert (mem, cpu) == (BIG.memory_mb, BIG.cpu_millis)
+    assert browser["readinessProbe"]["tcpSocket"] == {"port": k8s.BROWSER_PORT}     # TH: MCP dinleyince hazır
     (ingress,) = t["spec"]["networkPolicy"]["ingress"]
     assert {"port": k8s.BROWSER_PORT, "protocol": "TCP"} in ingress["ports"]
     assert ingress["from"][0]["podSelector"]["matchLabels"] == k8s.SERVICE_POD

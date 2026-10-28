@@ -157,6 +157,8 @@ def _add_browser(pod: dict, limits: Limits, images: Images) -> None:
         "name": "browser", "image": images.browser, "imagePullPolicy": images.pull_policy,
         "env": [{"name": "HOME", "value": "/tmp"}], "securityContext": _SECURE,
         "ports": [{"containerPort": BROWSER_PORT, "protocol": "TCP"}],
+        # TH: Playwright MCP dinleyene kadar pod hazır sayılmaz (claim hazırlığı pod'dan; gVisor'da açılış yavaş)
+        "readinessProbe": {"tcpSocket": {"port": BROWSER_PORT}, "periodSeconds": 1},
         "resources": {"limits": {"cpu": f"{limits.cpu_millis - cpu_box}m", "memory": f"{memory}Mi"},
                       "requests": {"cpu": "100m", "memory": "256Mi"}},
         "volumeMounts": [{"name": "browser-tmp", "mountPath": "/tmp"}, {"name": "shm", "mountPath": "/dev/shm"}]})
