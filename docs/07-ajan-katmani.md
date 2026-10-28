@@ -204,10 +204,14 @@ MCP'nin 11 aracını alır (`domain/browser.py`, şemalar sabit sürümden). Oku
 `browser_handle_dialog` — Toolbox bunları yazma bağlaması olarak bildirir, `WriteGate` onay kartı açar (önizlemede
 kuru, görevde kademe kuralları); yazma kapalı kanalda verilmez. Keyfi kod, dosya yükleme, sürükleme, ekran görüntüsü
 yok. Tarayıcı kurumun alanındaki tarayıcılı sandbox pod'unda (`services/browser_tools.py`), ilk tarayıcı aracında
-açılır; ağ yalnızca kurumun izin listesi (liste boşsa araç verilmez), yalnızca HTTPS. Onayda duran koşuda tarayıcı
+açılır; ağ kurumun kuralıyla (IE, ADR-081): izin listesi kipinde yalnızca listedeki alanlar (liste boşsa araç
+verilmez), Bütün internet kipinde engel listesi dışında her genel site; her kipte yalnızca HTTPS, iç ağ kapalı. Onayda duran koşuda tarayıcı
 açık kalır (claim `b-<thread anahtarı>`, MCP oturumu claim üst verisinde): karar gelince aynı sayfa, doldurulmuş form
 sürer; koşu bitince pod silinir. Sınırlar `browser_steps_per_run`, `browser_result_chars`. Sayfa içeriği güvenilmez
 veridir: talimat ipucu (`HINT`) modele sayfanın isteklerine uymamasını söyler; asıl koruma yazmanın onaylı olması.
+Bütün internet kipinde okuma da dışarıya istek demektir: sayfadaki gizli talimat ajanı başka bir siteyi açmaya
+yönlendirirse adres satırıyla veri taşınabilir. Bu kurumun kabul ettiği risktir (portal geçişte açıkça yazar); izin
+listesi kipinde ajan yalnızca kurumun seçtiği alanlara gidebildiği için yol kapalıdır.
 Sayfa içeriği loglanmaz; adımda yalnızca araç adı ve argümanlar (portal kullanıcısına).
 
 ## Kanal başına yazma ve çalıştırma API'si (H6, ADR-046)

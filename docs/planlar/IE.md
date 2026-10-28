@@ -54,3 +54,11 @@ engellenen reddedilir, özel adres reddedilir). ruff, tam pytest, tsc -b, eslint
 
 ## Sunucu (TL çalıştırır)
 `guncelle.sh` (göç 0074, vekil yeniden kurulur).
+
+## Uygulama notları
+- Adım 3: bütçe ölçümü `egress.header_size` (gerçek imzalı belirteçle), vekilde `HEAD_MAX` 32 KiB.
+- Adım 4: belirtece ayrı engel alanı yerine aynı desen listesi (`*`, `!alan`): harness → sandbox-service → vekil zinciri
+  değişmedi. Tekillik ve sınır tür başına (aynı ad iki listede olabilir). Yeni yol Traefik izin listesine eklendi
+  (`infra/traefik/dynamic.yml`). Tablo adı planda `sandbox_internet_policy`, uygulamada `tenant_sandbox_internet`
+  (öteki sandbox tablosuyla aynı ad deseni).
+- Adım 1'in ekran görüntüsü adım 2'yle birlikte alındı.

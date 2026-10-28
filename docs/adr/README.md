@@ -3343,3 +3343,29 @@ Operatör işlemleri kiracısız olduğundan kurumun `audit_log`'una değil, stu
 çalışırken yeniden okumak (dağıtım yine commit ister, hedef yok).
 
 **Geri dönüş koşulu.** Operatör şablonu hiç kullanılmazsa tablolar boş kalır, davranış dosya kataloğuyla aynıdır.
+
+## ADR-081 — Sandbox internet erişiminde kurumun seçtiği kip (IE, 2026-10-28)
+
+**Bağlam.** ADR-053 kod çalıştırmayı (ve ADR-078 ile web tarayıcısını) kurumun alan adı izin listesine bağladı. TL
+(2026-10-28): "biz 1000 tane siteyi tek tek mi ekleyeceğiz" / "insiyatifi müşteriye bırak … müşteri kendi karar
+versin". İzin listesi toplu eklemeyle ve 200 kayda kadar büyüdü (IE adım 2–3), ama geniş gezinme isteyen kurum için
+yine yetmez.
+
+**Karar.** Kurum başına kip (göç 0074, `tenant_sandbox_internet`): `allowlist` (varsayılan, ADR-053 davranışı) ya da
+`open` (engel listesi dışında HTTPS ile her genel site). Engel listesi aynı tabloda `kind = block`. Vekil yine durum
+tutmaz: oturum belirteci desen taşır — izin listesinde alan adları, açık kipte `*` ve `!` önekli engellenenler
+(`host_allowed`: engel önce). Kipten bağımsız kalanlar: yalnızca HTTPS (CONNECT 443), iç / özel adrese çözülen ad
+reddedilir, asistanda "İnternete çıkabilir" / "Web tarayıcısı" ayrıca açılmalı, tarayıcının yazan işlemleri onaylı,
+her bağlantının alan adı `egress.allowed` / `egress.denied` loguna yazılır. Kipi yalnızca owner / admin değiştirir;
+değişiklik denetimde (`sandbox.internet_mode_changed`). Açık kipe geçişte portal riski açıkça yazar.
+
+**Bilinen risk (kurumun kabulü).** Açık kipte sayfa açmak ve okumak onaysızdır: sayfaya gizlenmiş bir talimat ajanı
+başka bir siteyi açmaya yönlendirebilir, adres satırıyla veri o siteye taşınabilir (docs/07 › talimat saldırısı).
+Platform bunu engellemez, görünür kılar (onay penceresi, log); karar kurumun.
+
+**Reddedilenler.** Platform genelinde açık internet (kurumun kararı olmaktan çıkar); açık kipte de gezinmeyi onaya
+bağlamak (her sayfa için onay kartı: kullanılmaz); belirtece ayrı engel alanı (aynı desen listesi harness →
+sandbox-service → vekil zincirini değiştirmeden taşır); vekilin sandbox-service'e sorması (ADR-053'ün durumsuz vekil
+kararı bozulur).
+
+**Geri dönüş koşulu.** Kip `allowlist`'e alınınca izin listesi aynen geçerli olur (satırlar saklanır).

@@ -317,9 +317,14 @@ vurgulu, bulunanlar rozetle; engelde kırmızı uyarı. Kirli formda yapışkan 
 Üye salt okunur görür, önizleme yok. Asistan formunun ⑤ Koruma adımı kurum kurallarının özetini gösterir
 (rota katmanı `guard` yuvasıyla verir) ve ekrana bağlar.
 
-Altında (yalnızca owner/admin) **İnternet erişimi** (ADR-053; kod çalıştırma ve web tarayıcısı aynı liste): açıklama (varsayılan ağsız, yalnızca
-HTTPS, asistanda ayrıca açılmalı, sonraki çalıştırmadan geçerli), izinli alan adları listesi (alan adı, not, tarih;
-satırda Kaldır → onay), boşsa "Liste boş: hiçbir yere bağlanamaz"; ekleme formu (Alan adı + jokere dair ipucu, Not).
+Altında (yalnızca owner/admin) **İnternet erişimi** (ADR-053, ADR-081; kod çalıştırma ve web tarayıcısı aynı kural):
+açıklama (yalnızca HTTPS, iç ağ her durumda kapalı, asistanda ayrıca açılmalı, sonraki çalıştırmadan geçerli); **Kural**
+seçimi: İzin listesi (varsayılan, "Önerilen") ya da Bütün internet — açık kipe geçişte riski yazan onay penceresi
+(okuma onaysız, adres satırıyla veri taşınabilir; yazanlar onaylı; iç ağ kapalı; kayıt), geri dönüş onaysız. Kipe göre
+izinli ya da engellenen alan adları listesi (alan adı, not, tarih; satırda Kaldır → onay); boşsa izin listesinde
+"Liste boş: hiçbir yere bağlanamaz", açık kipte "Engel yok"; öteki listede saklananların sayısı. Ekleme formu (Alan adı
++ joker örneği, Not) ve **Toplu ekle** penceresi (yapıştırma ya da .txt / .csv, sayaç, sonuçta eklenen ve atlananlar
+nedeniyle; IE).
 Asistan formunun Yetenekler adımında Kod çalıştırma kartı açıkken altında **İnternete çıkabilir** anahtarı; gözden
 geçirmede rozet; sürüm farkında ayar olarak görünür.
 
