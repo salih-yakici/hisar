@@ -19,6 +19,7 @@ olanların sürümü. İndirmeler (paketler, LiteLLM imajı, sandbox imajının 
 | D2 zod (tarayıcıda) | 4.6.5 | 4.6.7 | 10-12 | ✓ |
 | D2 vite (yalnızca geliştirme) | 8.3.2 | 8.3.4 | 10-08 | ✓ |
 | yeni: ip-address (shadcn CLI altında, geliştirme) | 10.7.3 | 10.7.4 | 10-11 | ✓ |
+| yeni (adım 1 sonrası pip-audit): dnspython, DNS ad açma ile işlemci tüketimi (CVE-2026-114605) | 2.8.0 (doğrudan; SSO alan adı kanıtı TXT sorgusu) | 2.9.0 | 10-09 | ✓ |
 | **Y1 Pillow: 37 açık, 5 kritik** | 12.3.0 (backend + sandbox imajı) | 13.0.0 | 10-16 | **10-30** |
 | D1 certifi: iptal edilen kök | 2026.7.22 | 2026.10.19 | 10-20 | 11-03 |
 | D2 fast-uri (tarayıcıda, ajv altında) | 3.1.8 | 3.1.9 | 10-19 | 11-02 |
@@ -36,6 +37,8 @@ olanların sürümü. İndirmeler (paketler, LiteLLM imajı, sandbox imajının 
    agent spend, API anahtarı; yalnızca bunlar). aiohttp açığı "açık kalan" olarak rapora.
 3. **npm (A):** zod 4.6.7, vite 8.3.4 (package.json sabit), ip-address 10.7.4 (`overrides`). vitest, tsc -b, eslint,
    prettier, vite build; portalda bir ekran görüntüsü (giriş + katalog). E2E yok.
+3a. **dnspython (A, TL 2026-10-28: "evet ekle"):** 2.9.0, pyproject alt sınırı `>=2.9,<3`, yalnızca bu paket
+   (`uv lock --upgrade-package`). Kullanım `modules/platform/adapters/dns_txt.py` (TXT çözümü); tam pytest, pip-audit.
 4. **İkinci aşama (B, 2026-10-29 ile 11-10 arası, olgunlaştıkça tek commit ya da ikiye bölünmüş):**
    - certifi 2026.10.19, fast-uri 3.1.9 (override), undici 7.30.1 (override), body-parser 2.4.0 / qs 6.16.2
      (override).
