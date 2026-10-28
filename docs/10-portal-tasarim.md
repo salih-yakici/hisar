@@ -204,9 +204,9 @@ kurumlar), **Hedefi değiştir**, **Geri çek** (gerekçeyle), geçmiş (kim, ne
 iletiye neden eklenir ("Neden: Bilinmeyen araç: rm").
 
 ### Asistanlar
-Sayfada iki sekme (yalnızca owner/admin; üye yalnızca listeyi görür): **Asistanlar** (liste) ve **Asistan ayarları**
-(`?sekme=ayarlar`): kurumdaki bütün asistanlar için geçerli Kurum talimatı, Yayın kuralları (dört göz dahil) ve Genel
-asistan kartları.
+Liste ekranı; başlıkta (owner/admin) **Asistan ayarları** bağlantısı → Ayarlar › Asistanlar (MA): kurumdaki bütün
+asistanlar için geçerli Kurum talimatı, Yayın kuralları (dört göz dahil) ve Genel asistan kartları. Eski adres
+`?sekme=ayarlar` oraya yönlenir.
 
 Liste: ad, kaynak şablon, bağlı koleksiyonlar, son kullanım, rozet
 (**doğrulanmış şablon** / **özel asistan**; gruba kısıtlıysa kilitli "<gruplar> grubuna açık"). Sihirbaz › Temel
@@ -260,7 +260,7 @@ son değerlendirme (bu taslakla mı, skor), kurumun kuralları (geçti / geçmed
 (araç / skill / bağlantı / koleksiyon rozetleri, ayar değişiklikleri, talimat satır farkı), zorunlu sürüm notu. ⑥'da
 **Sürümler** sekmesi: solda sürüm listesi (not, kim, ne zaman, "Yayında" rozeti), sağda seçilen sürüm → şimdiki
 taslak farkı ve "Bu sürüme dön" (satır içi onay). Asistan kartlarında "v3" / "v3 · değişiklik var" / "Yayınlanmadı";
-Sohbet ve Playground hedef seçicisi yalnızca yayındakileri listeler. Asistan ayarları sekmesinde Kurum talimatı kartının
+Sohbet ve Playground hedef seçicisi yalnızca yayındakileri listeler. Ayarlar › Asistanlar'da Kurum talimatı kartının
 yanında **Yayın kuralları** (değerlendirme zorunlu, asgari skor eşiği; ikisi de isteğe bağlı) ve **Dört göz**
 bölümü (H12, ADR-052: yayın / üretime alma, onaylı yazmayı açma, kurum skill'i, kurum kuralları anahtarları; açıklama:
 en az iki yönetici, açıkken bu ayar da onaya gider, acil geri dönüş muaf). Bayrak açıkken yayın ve üretime alma
@@ -308,8 +308,20 @@ LiteLLM "Test Key" düzeni: solda ayarlar, sağda sohbet.
 - Giriş noktaları: kenar çubuğu (Asistanlar › Playground), panelde hızlı erişim, asistan formunun son
   adımında "Playground'da aç".
 
+### Ayarlar (MA)
+`/ayarlar` (kenar çubuğunda Kurum › **Ayarlar**; herkes açar, bölümler role göre): kurumun ayarları tek sayfada.
+Bölümler **Asistanlar** (owner/admin: Kurum talimatı, Yayın ve dört göz kuralları, Genel asistan), **Görevler** (Tam
+otonomi, Görev ayarları; üye salt okunur), **Güvenlik** (Koruma kuralları — üye salt okunur; İnternet erişimi —
+owner/admin), **Kurum** (Kurumsal giriş — owner/admin; Kullanıcılar ve Onay istekleri bağlantı kartı), **Entegrasyon**
+(MCP, API anahtarları ve webhook'lar bağlantı kartı). Geniş ekranda solda bölüm listesi (yapışkan), dar ekranda üstte
+seçici; bölüm URL'de (`?bolum=`). Üstte **arama** (`/` ile odak; `?q=`): ayar dizini `app/settings-index.ts` (ad,
+açıklama, anahtar sözcükler; iki dilde, Türkçe harf ve aksan duyarsız); asistana ve göreve özgü ayarlar (Web tarayıcısı,
+Kod çalıştırma, Soru içgörüleri) da çıkar, bağlantıyla. Sonuca tıklayınca bölüm açılır, ayara kayar ve kısa süre
+vurgulanır (`#kimlik`); sonuç yoksa önerilen sözcükler. Eski adresler yönlenir: `/koruma` → Güvenlik, `/kurumsal-giris`
+→ Kurum, `/asistanlar?sekme=ayarlar` → Asistanlar. Görevler sayfasının başlığında "Görev ayarları" bağlantısı.
+
 ### Koruma kuralları (1.10.6)
-`/koruma` (Güvenlik › Koruma kuralları). Üstte durum kartı (açık/kapalı anahtarı, kural sayısı, son uygulama);
+Ayarlar › Güvenlik (MA; eski `/koruma` adresi oraya yönlenir, `#internet-erisimi` korunur). Üstte durum kartı (açık/kapalı anahtarı, kural sayısı, son uygulama);
 KVKK paketi kartları (aç/kapa + Maskele/Engelle, gerçek etiket `[TCKN_REDACTED]`); "Kurumunun kuralları"
 (kelime / kalıp; `#` rakam, `?` harf, canlı örnek); Kapsam (doküman parçaları, model cevapları). Sağda
 (mobilde altta) **Metni dene**: formdaki kaydedilmemiş ayarlarla 400 ms gecikmeli önizleme, etiketler
@@ -356,7 +368,7 @@ yayındaki sürümü (yoksa taslağı) katalog YAML'ı olarak indirir; bildirim 
 
 **Web tarayıcısı (TA, ADR-078):** ③ Yetenekler'de Kod çalıştırma kartının altında "Web tarayıcısı" kartı (anahtar +
 ne yaptığı, yazanların onaylı olduğu, giriş gerektiren sitelerin olmadığı). Platform kapalıyken (`features.browser`)
-devre dışı ve açıklamalı; açık ve kurumun izin listesi boşsa uyarı + Koruma › internet erişimi bağlantısı. Özet
+devre dışı ve açıklamalı; açık ve ağ kapalıysa (izin listesi kipinde liste boş) uyarı + Ayarlar › Güvenlik › İnternet erişimi bağlantısı. Özet
 panelinde "Web tarayıcısı" rozeti. Sohbette adım "mcp:Web tarayıcısı/browser_…"; tıklama ve form onay kartında.
 
 **API ve gömülü pencerede yazma (H6, ADR-046):** onaylı yazma açıkken ③ Yetenekler › Bağlı sistemler'de "API'de
@@ -418,7 +430,7 @@ Sil. Asistan formu ③ Yetenekler › Skill'ler **Görev** ve **Biçim** gruplar
 seçili bağlantının önerdiğinde "Önerilen" rozeti; silinmiş skill seçiliyse uyarı + "Seçimden çıkar". Yayın
 penceresi skill güncellemelerini listeler ("Skill güncellendi: X v1 → v2"); sohbet adımında "Skill yüklendi: X".
 
-**Kurum talimatı (H1):** Asistanlar › Asistan ayarları sekmesinde, Genel asistan kartının yanında "Kurum talimatı" kartı (owner/admin):
+**Kurum talimatı (H1):** Ayarlar › Asistanlar'da, Genel asistan kartının yanında "Kurum talimatı" kartı (owner/admin):
 kurumun bütün asistanlarına uygulanan dil / hitap / üslup kuralları. Genel asistanın kendi talimat alanı
 "Genel asistana talimat" adını alır. **Adımlar:** bağlı sistem adımında girdiler (ör. JQL) tanım listesi olarak,
 sonuç özeti ("4 kayıt" / "sonuç boş"); boş sonuç adımlar kapalıyken de küçük notla görünür.

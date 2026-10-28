@@ -48,3 +48,13 @@ Yeni ekran yok, yeni backend yok, yeni bağımlılık yok: var olan ayar bileşe
 vitest (dizin araması, yönlendirmeler, gezinme), tsc -b, eslint, prettier, vite build; tarayıcıda masaüstü + mobil
 ekran görüntüsü, arama ve klavyeyle gezinme, konsol hatası yok. E2E yalnızca TL isterse (taşınan rotalar için e2e
 seçicileri güncellenir).
+
+## Uygulama notları
+- Ayarlar herkese açık, bölümler role göre (plan: yalnızca owner/admin). Neden: üye bugün Koruma kurallarını ve görev
+  sınırlarını salt okunur görüyordu; Koruma kenar çubuğundan kalkınca bu erişim kaybolmasın.
+- Görevler sayfasında görev satırı (Tam otonomi, son 7 gün, durdur) kalır, Ayarlar › Görevler'de de görünür; görev
+  sınırları yalnızca Ayarlar'da.
+- Adım 1 ve 2 tek commit'te (arama sayfanın içinde, ayırmak yapay olurdu).
+- Bölüm listesi geniş ekranda (xl); daha darda seçici (koruma kartları sıkışmasın).
+- URL durumu projedeki desenle `validateSearch` (zod), nuqs değil.
+
