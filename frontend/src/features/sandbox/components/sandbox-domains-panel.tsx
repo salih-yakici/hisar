@@ -12,6 +12,7 @@ import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import type { SandboxDomain } from "../api"
 import { useAddSandboxDomain, useDeleteSandboxDomain, useSandboxDomains } from "../hooks"
+import { BulkDomainsDialog } from "./bulk-domains-dialog"
 
 /**
  * Sandbox ağ izin listesi (ADR-053): kod çalıştırma ve web tarayıcısı (TA) yalnızca buradaki alanlara HTTPS ile çıkar. Liste boşsa ağ
@@ -128,9 +129,12 @@ function AddDomain() {
           {errorMessage(add.error)}
         </p>
       )}
-      <Button type="submit" className="self-start" disabled={!domain.trim() || add.isPending}>
-        <PlusIcon aria-hidden /> {add.isPending ? t("Ekleniyor…") : t("Alan adı ekle")}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" disabled={!domain.trim() || add.isPending}>
+          <PlusIcon aria-hidden /> {add.isPending ? t("Ekleniyor…") : t("Alan adı ekle")}
+        </Button>
+        <BulkDomainsDialog />
+      </div>
     </form>
   )
 }

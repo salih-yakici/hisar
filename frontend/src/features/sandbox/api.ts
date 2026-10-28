@@ -16,3 +16,7 @@ export const sandboxDomainsQueryOptions = queryOptions({
 
 export const addSandboxDomain = (body: { domain: string; note?: string }) => api.post<SandboxDomain>(base, body)
 export const deleteSandboxDomain = (id: string) => api.delete<void>(`${base}/${encodeURIComponent(id)}`)
+
+export type BulkAdded = components["schemas"]["SandboxDomainsBulkOut"]
+export const addSandboxDomains = (body: { domains: string[]; note?: string }) =>
+  api.post<BulkAdded>(`${base}/bulk`, body)

@@ -36,6 +36,15 @@ class FakeDomainStore:
         self.audit.append((tenant_id, "sandbox_domain.added", domain))
         return row
 
+    async def add_many(self, tenant_id, domains, note, actor):
+        added = []
+        for domain in domains:
+            try:
+                added.append(await self.add(tenant_id, domain, note, actor))
+            except AppError:
+                continue
+        return added
+
     async def delete(self, tenant_id, domain_id, actor):
         entry = self.rows.get(domain_id)
         if entry is None or entry[0] != tenant_id:

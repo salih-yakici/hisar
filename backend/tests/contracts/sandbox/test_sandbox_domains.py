@@ -82,3 +82,25 @@ async def test_postgres_writes_audit_in_same_transaction(app_engine, tenants):
         actions = (await conn.execute(text("""SELECT action FROM audit_log WHERE tenant_id = :t AND resource = :r
                                               ORDER BY created_at"""), {"t": a, "r": str(added.id)})).scalars().all()
     assert actions == ["sandbox_domain.added", "sandbox_domain.removed"]
+
+
+async def test_add_many_skips_with_reason_and_respects_limit(domains):
+    """IE: toplu eklemede geçersiz / var olan / yinelenen atlanır; sınırı aşan istekte hiçbiri eklenmez."""
+    svc, a, b = domains
+    s: SandboxDomains = svc
+    tag = uuid4().hex[:6]
+    first = await s.add(a, f"var-{tag}.com", None, "test")
+    with pytest.raises(AppError) as e:                                    # sınır 3: tohum + var + 3 yeni aşar
+        await s.add_many(a, [f"x{i}-{tag}.com" for i in range(3)], None, "test")
+    assert e.value.code == "sandbox_domain_limit_reached"
+    assert e.value.details[0] == {"field": "limit", "issue": "3"}
+    assert [d.domain for d in await s.list(a)].count(f"x0-{tag}.com") == 0
+    room = 3 - len(await s.list(a))
+    done = await s.add_many(a, [f"https://Yeni-{tag}.com/", "10.0.0.5", "", f"var-{tag}.com", f"yeni-{tag}.com",
+                                *[f"z{i}-{tag}.com" for i in range(room - 1)]], " toplu ", "test")
+    assert [d.domain for d in done.added][0] == f"yeni-{tag}.com" and len(done.added) == room
+    assert {(x.domain, x.reason) for x in done.skipped} == {("10.0.0.5", "invalid"), (f"var-{tag}.com", "exists"),
+                                                             (f"yeni-{tag}.com", "duplicate")}
+    assert all(d.note == "toplu" for d in done.added)
+    assert f"yeni-{tag}.com" not in [d.domain for d in await s.list(b)]
+    await s.delete(a, first.id, "test")

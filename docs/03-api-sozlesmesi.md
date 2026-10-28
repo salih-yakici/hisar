@@ -862,11 +862,15 @@ gövde 413; JSON değil 422. Aynı `Idempotency-Key` ilk olayı döner, ikinci k
 ```
 GET    /tenants/me/sandbox-domains               (owner/admin) → [{id, domain, note, created_by, created_at}]
 POST   /tenants/me/sandbox-domains {domain, note?} → 201  (biçim normalleştirilir: küçük harf, IDNA, şema / yol atılır)
+POST   /tenants/me/sandbox-domains/bulk {domains: [...], note?} → 200 {added: [...], skipped: [{domain, reason}]}  (IE)
 DELETE /tenants/me/sandbox-domains/{id}          → 204
 ```
 
 - Alan adı ya da alt alan jokeri (`*.firma.com.tr`, kendisini kapsamaz); IP, port, yol, iç adlar `sandbox_domain_invalid`
   (422). Aynısı `sandbox_domain_exists` (409); sınır `sandbox_domains_per_tenant` (`sandbox_domain_limit_reached`).
+- Toplu ekleme (IE): en çok 500 girdi; `reason` `invalid` (biçim) | `exists` (listede var) | `duplicate` (girdide
+  yinelenen). Eklenecekler sınırı aşarsa hiçbiri eklenmez: `sandbox_domain_limit_reached`, `details` `limit`, `current`,
+  `adding`. Her eklenen tek tek denetime yazılır.
 - Asistan tanımında `code_network` (yalnızca `code_exec` açıkken saklanır). İkisi birden: kod çalıştırma yalnızca bu
   alanlara HTTPS ile çıkar. Değişiklik sonraki çalıştırmadan geçerli. Ekleme / silme denetime yazılır.
 - Asistan tanımında `browser` (TA, ADR-078; kapalıyken sözlükte yok): web tarayıcısı aynı listeyle; liste boşsa

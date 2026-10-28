@@ -33,6 +33,20 @@ class SandboxDomain:
     created_at: datetime
 
 
+@dataclass(frozen=True)
+class SkippedDomain:
+    """Toplu eklemede eklenmeyen girdi (IE): `invalid` (biçim), `exists` (listede var), `duplicate` (girdide
+    yinelenen)."""
+    domain: str
+    reason: str
+
+
+@dataclass(frozen=True)
+class BulkAdded:
+    added: list[SandboxDomain]
+    skipped: list[SkippedDomain]
+
+
 class SandboxDomains(Protocol):
     """İzin listesinin yönetimi (M1 adım 2; yetki — owner / admin — çağıranda). Biçim tek yerde: alan adı
     normalleştirilir (küçük harf, IDNA, şema / yol atılır); IP, port, yol, iç adlar `sandbox_domain_invalid`.
@@ -42,6 +56,11 @@ class SandboxDomains(Protocol):
 
     async def add(self, tenant_id: UUID, domain: str, note: str | None, actor: str) -> SandboxDomain:
         """Aynısı `sandbox_domain_exists` (409); sınır `sandbox_domains_per_tenant` (`sandbox_domain_limit_reached`)."""
+        ...
+
+    async def add_many(self, tenant_id: UUID, domains: list[str], note: str | None, actor: str) -> BulkAdded:
+        """Toplu ekleme (IE): geçersiz, var olan ve yinelenen girdiler atlanır (nedeniyle); geri kalanlar tek
+        transaction'da eklenir. Eklenecekler sınırı aşarsa hiçbiri eklenmez (`sandbox_domain_limit_reached`)."""
         ...
 
     async def delete(self, tenant_id: UUID, domain_id: UUID, actor: str) -> None:

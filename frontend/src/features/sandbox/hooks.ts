@@ -1,6 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
-import { addSandboxDomain, deleteSandboxDomain, sandboxDomainKeys, sandboxDomainsQueryOptions } from "./api"
+import {
+  addSandboxDomain,
+  addSandboxDomains,
+  deleteSandboxDomain,
+  sandboxDomainKeys,
+  sandboxDomainsQueryOptions,
+} from "./api"
 
 export const useSandboxDomains = (enabled = true) => useQuery({ ...sandboxDomainsQueryOptions, enabled })
 
@@ -13,4 +19,5 @@ function useDomainMutation<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
 }
 
 export const useAddSandboxDomain = () => useDomainMutation(addSandboxDomain)
+export const useAddSandboxDomains = () => useDomainMutation(addSandboxDomains)
 export const useDeleteSandboxDomain = () => useDomainMutation(deleteSandboxDomain)

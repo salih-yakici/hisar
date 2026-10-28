@@ -356,6 +356,16 @@ export function errorMessage(error: unknown): string {
       })
     }
   }
+  // Toplu ekleme (IE): sınır, listedeki ve eklenmek istenen sayıyla
+  if (error instanceof ApiError && error.code === "sandbox_domain_limit_reached") {
+    const get = (field: string) => error.details.find((d) => d.field === field)?.issue
+    const [limit, current, adding] = [get("limit"), get("current"), get("adding")]
+    if (limit && current && adding)
+      return translate(
+        "İzin listesi sınırı {{limit}} alan adı; listede {{current}} var, {{adding}} yeni alan adı eklenmek istendi. Hiçbiri eklenmedi: listeyi kısalt ya da kullanılmayanları kaldır.",
+        { limit, current, adding }
+      )
+  }
   // Şablon kataloğu (SK, operatör konsolu): kuralın nedeni operatörün kendi girdisine dair, iletiye eklenir
   if (error instanceof ApiError && (error.code === "template_invalid" || error.code === "template_audience_invalid")) {
     const reason = error.details.find((d) => d.field === "reason")?.issue

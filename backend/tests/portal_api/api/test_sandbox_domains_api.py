@@ -47,3 +47,28 @@ async def test_member_and_other_tenant_cannot_see(client, idp, world):
     await _setup(client, idp, world, slug="globex")
     assert (await client.get(URL)).json() == []
     assert (await client.delete(f"{URL}/{domain_id}", headers=CSRF)).status_code == 404
+
+
+async def test_bulk_add_reports_skipped_and_audits_each(client, idp, world, sandbox_store):
+    """IE: toplu ekleme — eklenenler denetime tek tek, atlananlar nedeniyle; sınırı aşarsa hiçbiri; yalnızca yönetici."""
+    t = await _setup(client, idp, world)
+    assert (await client.post(URL, json={"domain": "pypi.org"}, headers=CSRF)).status_code == 201
+    r = await client.post(f"{URL}/bulk", json={"domains": ["*.firma.com.tr", "pypi.org", "localhost", "a.com",
+                                                           "A.com"], "note": "toplu"}, headers=CSRF)
+    assert r.status_code == 200
+    assert [d["domain"] for d in r.json()["added"]] == ["*.firma.com.tr", "a.com"]
+    assert r.json()["skipped"] == [{"domain": "pypi.org", "reason": "exists"}, {"domain": "localhost",
+                                   "reason": "invalid"}, {"domain": "a.com", "reason": "duplicate"}]
+    added = [domain for tid, act, domain in sandbox_store.audit if tid == t.id and act == "sandbox_domain.added"]
+    assert added == ["pypi.org", "*.firma.com.tr", "a.com"]
+    world.sandbox_domains_max = 4
+    r = await client.post(f"{URL}/bulk", json={"domains": ["b.com", "c.com"]}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "sandbox_domain_limit_reached")
+    assert {d["field"]: d["issue"] for d in r.json()["error"]["details"]} == {"limit": "4", "current": "3",
+                                                                               "adding": "2"}
+    assert len((await client.get(URL)).json()) == 3
+    assert (await client.post(f"{URL}/bulk", json={"domains": []}, headers=CSRF)).status_code == 422
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    r = await client.post(f"{URL}/bulk", json={"domains": ["d.com"]}, headers=CSRF)
+    assert r.json()["error"]["code"] == "forbidden"

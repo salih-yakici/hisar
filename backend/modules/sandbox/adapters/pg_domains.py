@@ -43,6 +43,22 @@ class PgDomainStore:
             raise AppError("sandbox_domain_exists", 409, "Bu alan adı listede zaten var") from None
         return _row(row)
 
+    async def add_many(self, tenant_id: UUID, domains: list[str], note: str | None,
+                       actor: str) -> list[SandboxDomain]:
+        added: list[SandboxDomain] = []
+        async with tenant_session(self._sessions, tenant_id) as s:
+            for domain in domains:
+                row = (await s.execute(text(f"""
+                    INSERT INTO tenant_sandbox_domains (tenant_id, domain, note, created_by)
+                    VALUES (:t, :d, :n, :by) ON CONFLICT (tenant_id, domain) DO NOTHING RETURNING {_COLS}"""),
+                    {"t": tenant_id, "d": domain, "n": note, "by": actor})).one_or_none()
+                if row is None:
+                    continue
+                await self._audit(s, tenant_id).append("sandbox_domain.added", resource=str(row.id),
+                                                       actor_type="user", detail={"by": actor, "domain": domain})
+                added.append(_row(row))
+        return added
+
     async def delete(self, tenant_id: UUID, domain_id: UUID, actor: str) -> str | None:
         async with tenant_session(self._sessions, tenant_id) as s:
             removed = (await s.execute(text("""

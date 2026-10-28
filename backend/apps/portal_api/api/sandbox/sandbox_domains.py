@@ -5,7 +5,13 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Response
 
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.api.sandbox.schemas import SandboxDomainIn, SandboxDomainOut
+from apps.portal_api.api.sandbox.schemas import (
+    SandboxDomainIn,
+    SandboxDomainOut,
+    SandboxDomainsBulkIn,
+    SandboxDomainsBulkOut,
+    SkippedDomainOut,
+)
 from apps.portal_api.dependencies import get_sandbox_domains
 from hisar_core.identity import Principal, Role
 from modules.sandbox.contract import SandboxDomain, SandboxDomains
@@ -32,6 +38,17 @@ async def list_domains(principal: Principal = Depends(current_principal),
 async def add(body: SandboxDomainIn, principal: Principal = Depends(current_principal),
               domains: SandboxDomains = Depends(get_sandbox_domains)):
     return _out(await domains.add(_admin(principal).tenant_id, body.domain, body.note, principal.subject))
+
+
+@router.post("/bulk", response_model=SandboxDomainsBulkOut)
+async def add_many(body: SandboxDomainsBulkIn, principal: Principal = Depends(current_principal),
+                   domains: SandboxDomains = Depends(get_sandbox_domains)):
+    """Toplu ekleme (IE): eklenenler ve atlananlar (nedeniyle); sınır aşılırsa hiçbiri eklenmez."""
+    done = await domains.add_many(_admin(principal).tenant_id, [d[:260] for d in body.domains], body.note,
+                                  principal.subject)
+    return SandboxDomainsBulkOut(added=[_out(d) for d in done.added],
+                                 skipped=[SkippedDomainOut(domain=s.domain[:260], reason=s.reason)
+                                          for s in done.skipped])
 
 
 @router.delete("/{domain_id}", status_code=204)

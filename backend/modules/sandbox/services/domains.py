@@ -10,7 +10,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from modules.platform.contract import TenantLimits
-from modules.sandbox.contract import DomainError, SandboxDomain, clean_domain
+from modules.sandbox.contract import BulkAdded, DomainError, SandboxDomain, SkippedDomain, clean_domain
 from modules.sandbox.ports import DomainStore
 
 NOTE_MAX = 200
@@ -33,6 +33,37 @@ class SandboxDomainsService:
                                                                             Limit.SANDBOX_DOMAINS_PER_TENANT):
             raise AppError("sandbox_domain_limit_reached", 409, "İzin listesi sınırı doldu")
         return await self._store.add(tenant_id, clean, note, actor)
+
+    async def add_many(self, tenant_id: UUID, domains: list[str], note: str | None, actor: str) -> BulkAdded:
+        note = " ".join((note or "").split())[:NOTE_MAX] or None
+        current = {d.domain for d in await self._store.list(tenant_id)}
+        fresh: list[str] = []
+        skipped: list[SkippedDomain] = []
+        for raw in domains:
+            if not raw.strip():
+                continue
+            try:
+                clean = clean_domain(raw)
+            except DomainError:
+                skipped.append(SkippedDomain(raw.strip(), "invalid"))
+                continue
+            if clean in current:
+                skipped.append(SkippedDomain(clean, "exists"))
+            elif clean in fresh:
+                skipped.append(SkippedDomain(clean, "duplicate"))
+            else:
+                fresh.append(clean)
+        limit = await self._limits.get(tenant_id, Limit.SANDBOX_DOMAINS_PER_TENANT)
+        if len(current) + len(fresh) > limit:
+            raise AppError("sandbox_domain_limit_reached", 409,
+                           f"İzin listesi sınırı: {limit}; listede {len(current)}, eklenecek {len(fresh)}",
+                           details=[{"field": "limit", "issue": str(limit)},
+                                    {"field": "current", "issue": str(len(current))},
+                                    {"field": "adding", "issue": str(len(fresh))}])
+        added = await self._store.add_many(tenant_id, fresh, note, actor) if fresh else []
+        got = {d.domain for d in added}
+        skipped += [SkippedDomain(d, "exists") for d in fresh if d not in got]   # arada başkası ekledi
+        return BulkAdded(added, skipped)
 
     async def delete(self, tenant_id: UUID, domain_id: UUID, actor: str) -> None:
         if await self._store.delete(tenant_id, domain_id, actor) is None:

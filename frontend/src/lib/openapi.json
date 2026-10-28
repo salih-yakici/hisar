@@ -7510,6 +7510,61 @@
         "title": "SandboxDomainOut",
         "type": "object"
       },
+      "SandboxDomainsBulkIn": {
+        "description": "Toplu ekleme (IE): satır satır yapıştırılan ya da dosyadan okunan alan adları; biçim tek tek denetlenir.",
+        "properties": {
+          "domains": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Domains",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "domains"
+        ],
+        "title": "SandboxDomainsBulkIn",
+        "type": "object"
+      },
+      "SandboxDomainsBulkOut": {
+        "properties": {
+          "added": {
+            "items": {
+              "$ref": "#/components/schemas/SandboxDomainOut"
+            },
+            "title": "Added",
+            "type": "array"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedDomainOut"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "added",
+          "skipped"
+        ],
+        "title": "SandboxDomainsBulkOut",
+        "type": "object"
+      },
       "SatisfactionOut": {
         "properties": {
           "down": {
@@ -8135,6 +8190,29 @@
           "active"
         ],
         "title": "SkillVersionOut",
+        "type": "object"
+      },
+      "SkippedDomainOut": {
+        "properties": {
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "invalid",
+              "exists",
+              "duplicate"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain",
+          "reason"
+        ],
+        "title": "SkippedDomainOut",
         "type": "object"
       },
       "SsoConfigOut": {
@@ -17676,6 +17754,45 @@
           }
         },
         "summary": "Add"
+      }
+    },
+    "/tenants/me/sandbox-domains/bulk": {
+      "post": {
+        "description": "Toplu ekleme (IE): eklenenler ve atlananlar (nedeniyle); sınır aşılırsa hiçbiri eklenmez.",
+        "operationId": "add_many_tenants_me_sandbox_domains_bulk_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SandboxDomainsBulkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxDomainsBulkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Many"
       }
     },
     "/tenants/me/sandbox-domains/{domain_id}": {

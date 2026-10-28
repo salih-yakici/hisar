@@ -16,6 +16,11 @@ class DomainStore(Protocol):
 
     async def add(self, tenant_id: UUID, domain: str, note: str | None, actor: str) -> SandboxDomain: ...
 
+    async def add_many(self, tenant_id: UUID, domains: list[str], note: str | None,
+                       actor: str) -> list[SandboxDomain]:
+        """Tek transaction; listede zaten olanlar (yarış) sessizce atlanır, dönen yalnızca eklenenler."""
+        ...
+
     async def delete(self, tenant_id: UUID, domain_id: UUID, actor: str) -> str | None:
         """Silinen alan adı; yoksa None."""
         ...

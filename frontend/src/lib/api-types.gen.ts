@@ -2686,6 +2686,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/me/sandbox-domains/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Many
+         * @description Toplu ekleme (IE): eklenenler ve atlananlar (nedeniyle); sınır aşılırsa hiçbiri eklenmez.
+         */
+        post: operations["add_many_tenants_me_sandbox_domains_bulk_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/me/sandbox-domains/{domain_id}": {
         parameters: {
             query?: never;
@@ -5867,6 +5887,23 @@ export interface components {
             /** Note */
             note: string | null;
         };
+        /**
+         * SandboxDomainsBulkIn
+         * @description Toplu ekleme (IE): satır satır yapıştırılan ya da dosyadan okunan alan adları; biçim tek tek denetlenir.
+         */
+        SandboxDomainsBulkIn: {
+            /** Domains */
+            domains: string[];
+            /** Note */
+            note?: string | null;
+        };
+        /** SandboxDomainsBulkOut */
+        SandboxDomainsBulkOut: {
+            /** Added */
+            added: components["schemas"]["SandboxDomainOut"][];
+            /** Skipped */
+            skipped: components["schemas"]["SkippedDomainOut"][];
+        };
         /** SatisfactionOut */
         SatisfactionOut: {
             /** Down */
@@ -6128,6 +6165,16 @@ export interface components {
             version: number;
             /** Warnings */
             warnings: number;
+        };
+        /** SkippedDomainOut */
+        SkippedDomainOut: {
+            /** Domain */
+            domain: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "invalid" | "exists" | "duplicate";
         };
         /** SsoConfigOut */
         SsoConfigOut: {
@@ -12393,6 +12440,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SandboxDomainOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_many_tenants_me_sandbox_domains_bulk_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxDomainsBulkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxDomainsBulkOut"];
                 };
             };
             /** @description Validation Error */
