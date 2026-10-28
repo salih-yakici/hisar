@@ -208,7 +208,9 @@ Compose'da. Docker yolu (süzgeçli Docker vekili, Compose'daki sandbox-service 
   `make sandbox-image` kurar, `sandbox-cluster-images` kümeye yükler). Kurumun alanında ağlı şablonun tarayıcılı eşi
   (`-net-br`, havuzsuz, en az 500 mCPU / 768 MiB). Tarayıcı konteyneri 8931'i yoklayan hazır olma denetimiyle (TH): pod
   Playwright MCP dinleyince hazır sayılır (gVisor'da açılış yavaş; denetimsiz ilk araç 502 alıyordu). Platform anahtarı `BROWSER_ENABLED` (varsayılan `false`); sunucuda
-  gVisor altında `make sandbox-browser-check` temiz çıkınca açılır, sonra `make up-app`.
+  gVisor altında `make sandbox-browser-check` temiz çıkınca açılır, sonra `make up-app`. Açıldıktan sonra her
+  `guncelle.sh` denetimi kendiliğinden koşar (GD; kod çalıştırma açıksa `make sandbox-check` de); geçmezse uyarı verir,
+  `.env`'ye dokunmaz.
 - **Kalıcı çalışma alanı** (ADR-053, M1 adım 5): konuşmanın claim'i `w-<konuşma>`, `/workspace` `local-path` diski.
   Çalıştırma bitince sınırın altındaysa askıya alınır (pod yok, disk kalır), sonraki çalıştırmada sürdürülür; süre
   (`sandbox_workspace_ttl_min`) dolunca denetleyici disk dahil siler. Kurum başına disk sayısı

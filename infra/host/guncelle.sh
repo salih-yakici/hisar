@@ -130,7 +130,33 @@ make host-firewall
 
 kontroller
 
+adim "Sandbox denetimleri (kod çalıştırma, web tarayıcısı)"
+# GD: imaj, gVisor ve sandbox-service her güncellemede değişebilir; açık olan yetenek kendiliğinden denenir. Geçmezse
+# güncelleme durmaz, .env'ye dokunulmaz: kapatmak TL'nin kararı (Sıradaki'deki uyarı)
+SANDBOX_UYARI=()
+denetle() {  # ad, make hedefi, kapatma anahtarı
+  local log="/tmp/hisar-$2-$STAMP.log"
+  if make "$2" </dev/null >"$log" 2>&1; then
+    echo "  $1: tamam ($(grep -c '^tamam' "$log" || true) deneme)"
+  else
+    echo "  UYARI: $1 denetimi geçmedi; çıktı: $log"
+    { grep -E '^SAPMA' "$log" || tail -5 "$log"; } | head -10 | sed 's/^/    /' || true
+    SANDBOX_UYARI+=("$1 denetimi geçmedi ($log). Kapatmak için .env'de $3=false, sonra make up-app.")
+  fi
+}
+if [[ "$(v SANDBOX_ENABLED)" == false ]]; then
+  echo "  Kod çalıştırma kapalı: denetimler atlandı."
+else
+  denetle "Kod çalıştırma" sandbox-check SANDBOX_ENABLED
+  if [[ "$(v BROWSER_ENABLED)" == true ]]; then
+    denetle "Web tarayıcısı" sandbox-browser-check BROWSER_ENABLED
+  else
+    echo "  Web tarayıcısı kapalı: denetim atlandı (açmak: docs/08 › Tarayıcı)."
+  fi
+fi
+
 adim "Sıradaki"
+for u in ${SANDBOX_UYARI[@]+"${SANDBOX_UYARI[@]}"}; do echo "  UYARI: $u"; done
 echo "  1) Dışarıdan https://$PORTAL açılıyor mu; girişte https://$GIRIS geliyor mu."
 echo "  2) Uygulama sunucusunda: make gpu-check (modeller SAĞLIKLI)."
 if [[ $TEMIZ == 1 ]]; then

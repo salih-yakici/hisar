@@ -98,10 +98,12 @@ compose'un varsayılansız kullandığı ayarlar) → üretim ayarları, eksikse
 `check-env` → `make backup` (`--temiz`'de alınamazsa `YEDEKSIZ` onayı) → (`--temiz`: `SIL` onayı, bütün profillerin
 hacimleri silinir) →
 `traefik-config` → `up` → (`db-service-roles`) → `migrate` → `up-app`, `up-mon`, `up-obs` → `kc-portal`, `kc-smtp`,
-`models-sync`, `guardrails-sync` → `host-firewall` → kontroller.
+`models-sync`, `guardrails-sync` → `host-firewall` → kontroller → sandbox denetimleri (GD: kod çalıştırma açıksa
+`make sandbox-check`, tarayıcı da açıksa `make sandbox-browser-check`; birkaç dakika; çıktı `/tmp/hisar-<hedef>-<zaman>.log`).
 
 **Geçti:** kontroller ilk geçişteki gibi (301 → https, portal 200, HSTS, API 401, giriş 200, yönetim 403, master 403,
-konsol 200), sağlıksız konteyner yok, `make gpu-check` modeller `SAĞLIKLI`. `--temiz`'den sonra operatör hesapları
+konsol 200), sağlıksız konteyner yok, sandbox denetimleri "tamam" (geçmeyen varsa güncelleme durmaz; Sıradaki'de
+uyarı ve kapatma yolu: `.env`'de ilgili anahtar `false`, sonra `make up-app`), `make gpu-check` modeller `SAĞLIKLI`. `--temiz`'den sonra operatör hesapları
 yeniden (`make kc-operator`, Adım 5) ve sertifika yeniden alınır (staging ise Adım 3).
 
 **Eksik ayarlar:** sabit üretim ayarları (alan adları, `PROXY_BIND=0.0.0.0` — WAF/NAT trafiği sunucunun VLAN IP'si dışında bir hedef adresle teslim ediyor, belirli IP'ye bağlanınca Docker iletmiyor; süzme `host-firewall`'da — `LOKI_BIND`, kipler) her
