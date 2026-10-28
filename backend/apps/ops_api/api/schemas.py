@@ -10,6 +10,7 @@ from apps.portal_api.api.schemas import MetricsOut, NamedUsageOut, SsoConfigOut,
 class OpsMeOut(BaseModel):
     email: str
     currency: str
+    roles: list[str] = []           # konsol rolleri: platform-operator, catalog-editor (SK)
 
 
 class OpsTenantOut(BaseModel):

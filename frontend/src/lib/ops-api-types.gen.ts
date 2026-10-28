@@ -826,6 +826,11 @@ export interface components {
             currency: string;
             /** Email */
             email: string;
+            /**
+             * Roles
+             * @default []
+             */
+            roles: string[];
         };
         /** OpsModelPriceOut */
         OpsModelPriceOut: {

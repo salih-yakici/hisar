@@ -180,5 +180,6 @@
   "Bu asistan arşivde. Konuşmayı okuyabilirsin; yeni soru için asistan arşivden çıkarılmalı.": "This assistant is archived. You can read the conversation; it must be unarchived for new questions.",
   "Kalıcı silme yalnızca arşivdeki asistanda. Önce arşivle.": "Permanent deletion only works on archived assistants. Archive it first.",
   "Tarayıcı açılamadı. Kurumun izin verdiği alan adı yoksa Koruma › internet erişimi listesine ekle; varsa biraz bekleyip tekrar dene.": "The browser could not be opened. If your organization has no allowed domains, add one under Guardrails › internet access; otherwise wait a moment and try again.",
-  "Bu asistan şablon olarak dışa aktarılamıyor (kısa adı ya da tanımı katalog kurallarına uymuyor). Kısa adı ve ayarları kontrol et.": "This assistant can't be exported as a template (its short name or definition doesn't meet catalog rules). Check the short name and settings."
+  "Bu asistan şablon olarak dışa aktarılamıyor (kısa adı ya da tanımı katalog kurallarına uymuyor). Kısa adı ve ayarları kontrol et.": "This assistant can't be exported as a template (its short name or definition doesn't meet catalog rules). Check the short name and settings.",
+  "Şablon katalog kurallarına uymuyor (kısa ad, talimat, araçlar ya da skill'ler). Ayrıntıya göre düzeltip yeniden yükle.": "The template does not meet the catalog rules (short name, instructions, tools or skills). Fix it as described and upload again."
 }

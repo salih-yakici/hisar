@@ -5,7 +5,8 @@ from uuid import UUID
 
 @dataclass(frozen=True)
 class SessionData:
-    """Redis'teki oturum. Rol/gruplar burada DEĞİL: her istekte users tablosundan (geri alınabilsin).
+    """Redis'teki oturum. Kurum rolü / grupları burada DEĞİL: her istekte users tablosundan (geri alınabilsin).
+    `roles` yalnızca operatör konsolunda: hisar-ops realm rolleri girişte token'dan (kurum tablosu yok, ADR-029 eki).
 
     Süreler Keycloak'la hizalı (security Z2): boşta kalma süresi Redis TTL'i ile, mutlak
     üst sınır `created_at` ile uygulanır — istek atmaya devam etmek oturumu uzatamaz.
@@ -18,6 +19,7 @@ class SessionData:
     idp_session_id: str | None = None
     id_token: str = ""
     created_at: float = field(default_factory=time)
+    roles: tuple[str, ...] = ()
 
     def expired(self, now: float, max_age_s: int) -> bool:
         return now - self.created_at >= max_age_s
@@ -25,6 +27,7 @@ class SessionData:
     def to_dict(self) -> dict:
         d = asdict(self)
         d["tenant_id"] = str(self.tenant_id) if self.tenant_id else None
+        d["roles"] = list(self.roles)
         return d
 
     @classmethod
@@ -37,4 +40,5 @@ class SessionData:
             idp_session_id=d.get("idp_session_id"),
             id_token=d.get("id_token", ""),
             created_at=float(d.get("created_at", 0)),   # alan yoksa: eski oturum → hemen süresi dolmuş
+            roles=tuple(d.get("roles") or ()),          # alan yoksa (eski oturum): rol yok → yeniden giriş
         )

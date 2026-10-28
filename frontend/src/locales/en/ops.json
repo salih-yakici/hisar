@@ -234,5 +234,6 @@
   "Kademe 4 izinli (1/0)": "Level 4 allowed (1/0)",
   "Görev: dakikada token": "Task: tokens per minute",
   "Görev: harcama sınırı (kuruş)": "Task: spend limit (cents)",
-  "Görev belleği: en çok kayıt": "Task memory: maximum items"
+  "Görev belleği: en çok kayıt": "Task memory: maximum items",
+  "Rolün bu bölüme yetmiyor. Kurum ve kısıt işlemleri için platform operatörüne başvur.": "Your role does not cover this section. Ask a platform operator for tenant and limit actions."
 }

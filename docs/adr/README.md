@@ -1154,6 +1154,13 @@ istemci sırrı ve kurum yönetimi sırrı aynı konteynerde — ops ana makines
 şart. Doğrulama: API testleri (rol/OTP, CSRF, kişisel denetim, içerik yok), canlı uçtan uca (yeni operatör → TOTP →
 `mfa_required` → parola + OTP), `make proxy-test`, tarayıcıda onay / ret / askı.
 
+**Ek (2026-10-28, SK): katalog editörü rolü.** `hisar-ops` realm'inde ikinci konsol rolü `catalog-editor`: yalnızca
+şablon kataloğu (ADR-080). Giriş kuralı aynı (rol + ikinci etken); konsol rolleri girişte token'dan oturuma yazılır
+(operatörün kurum tablosu yok), rol değişikliği sonraki girişte geçerli (oturum en çok 8 saat). Uçlar rolle korunur:
+kurum, başvuru, kısıt, fiyat, SSO, bileşen araçları yalnızca `platform-operator` (`operator_role_required`); Grafana
+yalnızca `platform-operator` (değişmedi). Hesap: `make kc-operator email=… rol=catalog-editor` (var olan realm'de rol
+yoksa betik oluşturur).
+
 ## ADR-030 — Fiyat: liste fiyatı (models.toml) × kurum çarpanı; aylık bütçe LiteLLM'de zorlanır
 
 **Bağlam.** Kendi barındırdığımız modellerin (`bp-…`) LiteLLM fiyat tablosunda karşılığı yoktu: 3.257 çağrı / ~780K

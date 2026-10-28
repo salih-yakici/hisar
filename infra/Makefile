@@ -42,9 +42,9 @@ kc-smtp: ## Keycloak realm'lerinin SMTP ayarını .env'den yaz (SMTP_STARTTLS/SS
 kc-password-policy: ## Var olan realm'lere yaygın parola kara listesi (Ö11; yeni kurulum içe aktarmada alır)
 	@$(COMPOSE) exec -T keycloak bash /opt/keycloak/data/import/ensure-ops.sh password-policy
 
-kc-operator: ## Operatör hesabı (hisar-ops realm'i, konsol + Grafana): make kc-operator email=<e-posta>; geçici parola bir kez
+kc-operator: ## Operatör hesabı (hisar-ops realm'i): make kc-operator email=<e-posta> [rol=catalog-editor]; geçici parola bir kez
 	@test -n "$(email)" || (echo "email=<kullanıcı> gerekli" && exit 1)
-	@$(COMPOSE) exec -T keycloak bash /opt/keycloak/data/import/ensure-ops.sh operator "$(email)"
+	@$(COMPOSE) exec -T keycloak bash /opt/keycloak/data/import/ensure-ops.sh operator "$(email)" "$(or $(rol),platform-operator)"
 
 alarm-test: ## Alarm kurallarının promtool birim testleri (metrik kuralları, ADR-016)
 	$(COMPOSE) --profile monitoring run --rm --no-deps --entrypoint promtool prometheus check rules /etc/prometheus/rules/services.yml /etc/prometheus/rules/infrastructure.yml /etc/prometheus/rules/gpu.yml

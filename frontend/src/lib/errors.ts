@@ -15,6 +15,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   email_not_verified: k("Önce e-posta adresini doğrula; gelen kutundaki bağlantıya tıkla."),
   // operatör konsolu (ADR-029)
   operator_required: k("Bu hesap operatör değil. Operatör hesabıyla giriş yap ya da platform yöneticisine başvur."),
+  operator_role_required: k("Rolün bu bölüme yetmiyor. Kurum ve kısıt işlemleri için platform operatörüne başvur."),
   mfa_required: k("İki aşamalı doğrulama gerekli. Yeniden giriş yap; bu kez doğrulama kodun sorulacak."),
   tenant_not_found: k("Kurum bulunamadı. Listeyi yenile; kısa ad değişmiş olabilir."),
   provisioning_in_progress: k("Başka bir onay işlemi sürüyor. Birkaç saniye sonra tekrar dene."),
@@ -182,6 +183,9 @@ export const ERROR_MESSAGES: Record<string, string> = {
   task_paused: k("Görev durdurulmuş. Önce başlat, sonra çalıştır."),
   task_assistant_unpublished: k("Görev yalnızca yayındaki asistanla çalışır. Asistanı önce yayınla."),
   task_autonomy_gate: k("Kademe 3'ün şartları henüz tutmuyor. Görev ayrıntısındaki listeye bak."),
+  template_invalid: k(
+    "Şablon katalog kurallarına uymuyor (kısa ad, talimat, araçlar ya da skill'ler). Ayrıntıya göre düzeltip yeniden yükle."
+  ),
   template_export_invalid: k(
     "Bu asistan şablon olarak dışa aktarılamıyor (kısa adı ya da tanımı katalog kurallarına uymuyor). Kısa adı ve ayarları kontrol et."
   ),

@@ -1,8 +1,10 @@
 #!/bin/bash
 # Operatör realm'i (hisar-ops, Y2 / ADR-029). Realm ilk açılışta realm-hisar-ops.json'dan içe aktarılır; bu betik
 # idempotenttir.
-#   make kc-operator email=<e-posta>   operatör hesabı: platform-operator rolü, geçici parola (bir kez gösterilir),
-#                                      ilk girişte parola değişimi + TOTP kurulumu zorunlu
+#   make kc-operator email=<e-posta> [rol=catalog-editor]
+#                                      operatör hesabı: platform-operator (varsayılan) ya da catalog-editor rolü
+#                                      (yalnızca şablon kataloğu, SK), geçici parola (bir kez gösterilir), ilk
+#                                      girişte parola değişimi + TOTP kurulumu zorunlu
 #   make kc-ops-cleanup                müşteri realm'inden (hisar) eski platform-operator rolü ve hisar-grafana
 #                                      istemcisi kaldırılır: operatör yetkisi müşteri realm'inde atanamaz
 set -euo pipefail
@@ -15,6 +17,12 @@ R=hisar-ops
 case "${1:-}" in
   operator)
     EMAIL="${2:?kullanıcı e-postası gerekli}"
+    ROLE="${3:-platform-operator}"
+    case "$ROLE" in platform-operator|catalog-editor) ;; *) echo "rol: platform-operator | catalog-editor" >&2; exit 2;; esac
+    # Realm içe aktarması var olan realm'i okumaz (IGNORE_EXISTING): katalog editörü rolü sonradan eklendi
+    "$K" get "roles/$ROLE" "${C[@]}" -r "$R" >/dev/null 2>&1 \
+      || "$K" create roles "${C[@]}" -r "$R" -s "name=$ROLE" \
+           -s "description=Katalog editörü: operatör konsolunda yalnızca şablon kataloğu (SK, ADR-080)" >/dev/null
     ID=$("$K" get users "${C[@]}" -r "$R" -q "email=$EMAIL" -q exact=true --fields id --format csv --noquotes)
     if [[ -z "$ID" ]]; then
       "$K" create users "${C[@]}" -r "$R" -s "username=$EMAIL" -s "email=$EMAIL" -s emailVerified=true \
@@ -26,7 +34,8 @@ case "${1:-}" in
     else
       echo "operatör zaten var: $EMAIL"
     fi
-    "$K" add-roles "${C[@]}" -r "$R" --uusername "$EMAIL" --rolename platform-operator
+    "$K" add-roles "${C[@]}" -r "$R" --uusername "$EMAIL" --rolename "$ROLE"
+    echo "rol: $ROLE (oturumdaysa yeniden giriş gerekir)"
     ;;
   cleanup)
     for U in $("$K" get roles/platform-operator/users "${C[@]}" -r hisar --fields username --format csv --noquotes 2>/dev/null); do
@@ -57,7 +66,7 @@ case "${1:-}" in
     echo "parola politikası: hisar 12+, hisar-ops 14+, kara liste hisar-yaygin.txt"
     ;;
   *)
-    echo "kullanım: ensure-ops.sh operator <e-posta> | cleanup | smtp | password-policy" >&2
+    echo "kullanım: ensure-ops.sh operator <e-posta> [platform-operator|catalog-editor] | cleanup | smtp | password-policy" >&2
     exit 2
     ;;
 esac

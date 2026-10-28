@@ -515,7 +515,8 @@ Eşik değiştirmek = kural dosyası + test PR'ı.
 | `KeycloakUserUpdateBurst` | Portal servis hesabıyla 10 dk'da 5'ten fazla kullanıcı güncellemesi (e-posta değiştirip parola sıfırlatma girişimi) | 10 dk | uyarı |
 
 Grafana ve operatör konsolu erişimi: `hisar-ops` realm'inde `platform-operator` rolü (`make kc-operator
-email=…`; geçici parola bir kez gösterilir, ilk girişte parola değişimi + TOTP kurulumu). Var olan kurulumda müşteri
+email=…`; geçici parola bir kez gösterilir, ilk girişte parola değişimi + TOTP kurulumu). Yalnızca şablon kataloğu
+için `make kc-operator email=… rol=catalog-editor` (konsolda kurum, kısıt, fiyat yok; Grafana yok; SK, ADR-029 eki). Var olan kurulumda müşteri
 realm'inden eski rol ve Grafana istemcisi `make kc-ops-cleanup` ile kalkar (ADR-029). Rol ve istemci değişikliği
 de `KeycloakAdminEventOutsideFlow` alarmı üretir — bilinçli.
 

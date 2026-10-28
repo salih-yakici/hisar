@@ -2,7 +2,8 @@
 
 - `TenantMembership` (portal): üyelik `users` tablosundan; kurum SSO'su ile gelen kişi kurumuna bağlanır (ilk
   girişte üye olarak oluşturulur, grupları eşlemeden). Giriş ve çıkış denetim kaydına yazılır.
-- `OperatorOnly` (operatör konsolu): token'da platform-operator rolü ve ikinci etken (amr) şart; kiracısız oturum.
+- `OperatorOnly` (operatör konsolu): token'da konsol rolü (platform-operator ya da catalog-editor) ve ikinci etken
+  (amr) şart; kiracısız oturum, konsol rolleri oturumda.
 """
 from __future__ import annotations
 
@@ -96,8 +97,9 @@ class OperatorOnly:
     unauthenticated = "Operatör girişi gerekiyor"
 
     async def open_session(self, claims: IdentityClaims, client_ip: str) -> SessionData:
-        require_operator(claims)
-        return SessionData(claims.subject, claims.email, True, None, claims.idp_session_id, claims.id_token)
+        roles = require_operator(claims)
+        return SessionData(claims.subject, claims.email, True, None, claims.idp_session_id, claims.id_token,
+                           roles=roles)
 
     async def on_logout(self, session: SessionData, *, backchannel: bool = False) -> None:
         return None

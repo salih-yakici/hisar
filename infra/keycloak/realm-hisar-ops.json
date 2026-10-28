@@ -64,6 +64,10 @@
       {
         "name": "platform-operator",
         "description": "Hisar platform operatörü: konsol (ops-api) ve Grafana. Yalnızca bu realm'de; müşteri realm'inde YOK (Y2)."
+      },
+      {
+        "name": "catalog-editor",
+        "description": "Katalog editörü: operatör konsolunda yalnızca şablon kataloğu (SK, ADR-080). Kurum, kısıt, fiyat ve Grafana yok."
       }
     ]
   },

@@ -996,7 +996,8 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 
 | Kod | HTTP | Ne zaman |
 |---|---|---|
-| `operator_required` | 403 | Token'da `platform-operator` rolü yok (müşteri hesabı) |
+| `operator_required` | 403 | Token'da konsol rolü (`platform-operator` ya da `catalog-editor`) yok (müşteri hesabı) |
+| `operator_role_required` | 403 | Operatörün rolü bu uca yetmiyor (katalog editörü kurum, kısıt, fiyat uçlarına giremez; SK) |
 | `mfa_required` | 403 | Token'da ikinci etken (`amr: otp`) yok — TOTP kurulum girişi ya da SSO çerezi |
 | `tenant_not_found` | 404 | Kısa ad yok |
 | `provisioning_in_progress` | 409 | Başka bir onay sürüyor (tek kilit) |

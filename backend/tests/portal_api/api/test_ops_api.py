@@ -180,6 +180,24 @@ async def test_login_requires_operator_role_and_second_factor(client, parts):
     assert (await client.get("/ops/me")).json()["email"] == "nobetci@hisar.test"
 
 
+async def test_catalog_editor_enters_console_but_not_tenant_limit_or_price_routes(client, parts):
+    """SK: katalog editörü aynı giriş kuralıyla (rol + OTP) konsola girer; kurum, kısıt, fiyat, araç uçları kapalı."""
+    world, _, idp, _ = parts
+    world.add_tenant("acme")
+    r = await _login(client, idp, _operator(roles=("catalog-editor",), amr=("pwd",)))
+    assert r.headers["location"].endswith("hata=mfa_required")
+    await _login(client, idp, _operator(roles=("catalog-editor",)))
+    assert (await client.get("/ops/me")).json()["roles"] == ["catalog-editor"]
+    for path in ("/ops/applications", "/ops/tenants", "/ops/tenants/acme", "/ops/tools"):
+        r = await client.get(path)
+        assert (r.status_code, r.json()["error"]["code"]) == (403, "operator_role_required"), path
+    r = await client.post("/ops/tenants/acme/suspend", json={"reason": "Ödeme gecikti"}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (403, "operator_role_required")
+    await _login(client, idp, _operator(roles=("platform-operator", "offline_access")))
+    assert (await client.get("/ops/me")).json()["roles"] == ["platform-operator"]       # realm'in öteki rolleri girmez
+    assert (await client.get("/ops/tenants")).status_code == 200
+
+
 async def test_approve_reject_suspend_through_provisioning_with_personal_audit(client, parts):
     world, teams, idp, _ = parts
     pending = world.add_tenant("basvuru", status=TenantStatus.PENDING_APPROVAL, requested_by="kc-b")

@@ -50,7 +50,14 @@ from apps.portal_api.config import get_ops_settings
 from hisar_core.errors import AppError
 from modules.inference.contract import ModelPrice, PriceChange, Pricing
 from modules.platform.contract import TenantStatus
-from modules.platform.domain.operator import TenantSummary, operator_actor, ops_tools
+from modules.platform.domain.operator import (
+    CATALOG_EDITOR_ROLE,
+    OPERATOR_ROLE,
+    TenantSummary,
+    operator_actor,
+    ops_tools,
+    require_console_role,
+)
 from modules.platform.domain.session import SessionData
 from modules.platform.domain.sso import status_label
 from modules.platform.services.login import LoginService
@@ -72,6 +79,18 @@ router = APIRouter(prefix="/ops")
 
 async def current_operator(request: Request, auth: LoginService = Depends(get_ops_auth_service)) -> SessionData:
     return await auth.session(request.cookies.get(_session_cookie()))
+
+
+async def platform_operator(op: SessionData = Depends(current_operator)) -> SessionData:
+    """Kurum, kısıt, fiyat, bileşen araçları: yalnızca platform-operator (katalog editörü giremez, SK)."""
+    require_console_role(op.roles, OPERATOR_ROLE)
+    return op
+
+
+async def catalog_operator(op: SessionData = Depends(current_operator)) -> SessionData:
+    """Şablon kataloğu (SK): platform-operator ya da catalog-editor."""
+    require_console_role(op.roles, OPERATOR_ROLE, CATALOG_EDITOR_ROLE)
+    return op
 
 
 def _actor(op: SessionData) -> str:
@@ -122,11 +141,11 @@ async def logout(request: Request, auth: LoginService = Depends(get_ops_auth_ser
 
 @router.get("/me", response_model=OpsMeOut)
 async def me(op: SessionData = Depends(current_operator), pricing: Pricing = Depends(get_pricing)):
-    return OpsMeOut(email=op.email, currency=pricing.currency)
+    return OpsMeOut(email=op.email, currency=pricing.currency, roles=list(op.roles))
 
 
 @router.get("/tools", response_model=list[OpsToolOut])
-async def tools(_: SessionData = Depends(current_operator)):
+async def tools(_: SessionData = Depends(platform_operator)):
     """Ayrıntıya gitmek için bileşen bağlantıları (Grafana, LiteLLM, Langfuse…); yapılandırmadan."""
     s = get_ops_settings()
     urls = {k: getattr(s, f"ops_link_{k}") for k in ("grafana", "litellm", "langfuse", "keycloak", "prometheus",
@@ -142,30 +161,30 @@ def _tenant(t: TenantSummary) -> OpsTenantOut:
 
 
 @router.get("/applications", response_model=list[OpsTenantOut])
-async def applications(_: SessionData = Depends(current_operator), svc: OpsConsoleService = Depends(get_ops_console)):
+async def applications(_: SessionData = Depends(platform_operator), svc: OpsConsoleService = Depends(get_ops_console)):
     return [_tenant(t) for t in await svc.applications()]
 
 
 @router.post("/applications/{slug}/approve", response_model=OpsTenantOut)
-async def approve(slug: str, op: SessionData = Depends(current_operator),
+async def approve(slug: str, op: SessionData = Depends(platform_operator),
                   svc: OpsConsoleService = Depends(get_ops_console)):
     return _tenant(await svc.approve(slug, _actor(op)))
 
 
 @router.post("/applications/{slug}/reject", status_code=204)
-async def reject(slug: str, body: OpsReasonIn, op: SessionData = Depends(current_operator),
+async def reject(slug: str, body: OpsReasonIn, op: SessionData = Depends(platform_operator),
                  svc: OpsConsoleService = Depends(get_ops_console)):
     await svc.reject(slug, _actor(op), body.reason)
 
 
 @router.get("/tenants", response_model=list[OpsTenantOut])
 async def tenants(status: Literal["pending_approval", "provisioning", "active", "suspended", "rejected"] | None = None,
-                  _: SessionData = Depends(current_operator), svc: OpsConsoleService = Depends(get_ops_console)):
+                  _: SessionData = Depends(platform_operator), svc: OpsConsoleService = Depends(get_ops_console)):
     return [_tenant(t) for t in await svc.tenants(TenantStatus(status) if status else None, date.today())]
 
 
 @router.get("/tenants/{slug}", response_model=OpsTenantDetailOut)
-async def tenant(slug: str, _: SessionData = Depends(current_operator),
+async def tenant(slug: str, _: SessionData = Depends(platform_operator),
                  svc: OpsConsoleService = Depends(get_ops_console)):
     d = await svc.tenant(slug, date.today())
     return OpsTenantDetailOut(
@@ -178,20 +197,20 @@ async def tenant(slug: str, _: SessionData = Depends(current_operator),
 
 
 @router.put("/tenants/{slug}/billing", response_model=OpsTenantOut)
-async def set_billing(slug: str, body: OpsBillingIn, op: SessionData = Depends(current_operator),
+async def set_billing(slug: str, body: OpsBillingIn, op: SessionData = Depends(platform_operator),
                       svc: OpsConsoleService = Depends(get_ops_console)):
     """Kurum fiyatı ve aylık bütçe (ADR-030): LiteLLM takım bütçesi liste birimine çevrilerek yazılır."""
     return _tenant(await svc.set_billing(slug, body.price_factor, body.monthly_budget, _actor(op)))
 
 
 @router.post("/tenants/{slug}/suspend", response_model=OpsSuspendOut)
-async def suspend(slug: str, body: OpsReasonIn, op: SessionData = Depends(current_operator),
+async def suspend(slug: str, body: OpsReasonIn, op: SessionData = Depends(platform_operator),
                   svc: OpsConsoleService = Depends(get_ops_console)):
     return OpsSuspendOut(keys_changed=await svc.suspend(slug, _actor(op), body.reason))
 
 
 @router.post("/tenants/{slug}/reactivate", response_model=OpsSuspendOut)
-async def reactivate(slug: str, op: SessionData = Depends(current_operator),
+async def reactivate(slug: str, op: SessionData = Depends(platform_operator),
                      svc: OpsConsoleService = Depends(get_ops_console)):
     return OpsSuspendOut(keys_changed=await svc.reactivate(slug, _actor(op)))
 
@@ -199,12 +218,12 @@ async def reactivate(slug: str, op: SessionData = Depends(current_operator),
 # --- MCP onayı --------------------------------------------------------------------------------------------
 
 @router.get("/mcp", response_model=list[OpsMcpOut])
-async def mcp_pending(_: SessionData = Depends(current_operator), svc: OpsConsoleService = Depends(get_ops_console)):
+async def mcp_pending(_: SessionData = Depends(platform_operator), svc: OpsConsoleService = Depends(get_ops_console)):
     return [OpsMcpOut(**r) for r in await svc.mcp_pending()]
 
 
 @router.post("/mcp/{connection_id}/review", status_code=204)
-async def mcp_review(connection_id: UUID, body: OpsMcpReviewIn, op: SessionData = Depends(current_operator),
+async def mcp_review(connection_id: UUID, body: OpsMcpReviewIn, op: SessionData = Depends(platform_operator),
                      svc: OpsConsoleService = Depends(get_ops_console)):
     await svc.mcp_review(connection_id, body.approve, _actor(op), body.reason)
 
@@ -222,18 +241,18 @@ def _price(p: ModelPrice) -> OpsModelPriceOut:
 
 
 @router.get("/prices", response_model=OpsPricesOut)
-async def prices(_: SessionData = Depends(current_operator), svc: Pricing = Depends(get_pricing)):
+async def prices(_: SessionData = Depends(platform_operator), svc: Pricing = Depends(get_pricing)):
     return OpsPricesOut(currency=svc.currency, models=[_price(p) for p in await svc.prices()])
 
 
 @router.get("/prices/{model}/history", response_model=list[OpsPriceChangeOut])
-async def price_history(model: str, _: SessionData = Depends(current_operator),
+async def price_history(model: str, _: SessionData = Depends(platform_operator),
                         svc: Pricing = Depends(get_pricing)):
     return [_change(c) for c in await svc.history(model)]
 
 
 @router.put("/prices/{model}", response_model=OpsModelPriceOut)
-async def set_price(model: str, body: OpsPriceIn, op: SessionData = Depends(current_operator),
+async def set_price(model: str, body: OpsPriceIn, op: SessionData = Depends(platform_operator),
                     svc: Pricing = Depends(get_pricing)):
     """Yeni liste fiyatı: geçmişe eklenir ve LiteLLM'e hemen yazılır; geçmiş harcama değişmez."""
     return _price(await svc.set_price(model, body.price_in, body.price_out, body.reason, _actor(op)))
@@ -242,7 +261,7 @@ async def set_price(model: str, body: OpsPriceIn, op: SessionData = Depends(curr
 # --- asistan sağlığı (ADR-032) ----------------------------------------------------------------------------
 
 @router.get("/assistant-health", response_model=OpsAssistantHealthListOut)
-async def assistant_health(days: int = 1, _: SessionData = Depends(current_operator),
+async def assistant_health(days: int = 1, _: SessionData = Depends(platform_operator),
                            svc: OpsHealthService = Depends(get_ops_health)):
     """Tüm kurumların asistanları: eşik aşanlar önce (bizim hatamız, yavaşlık, bulamadım). Yalnızca sayılar."""
     rows = await svc.overview(days)
@@ -252,7 +271,7 @@ async def assistant_health(days: int = 1, _: SessionData = Depends(current_opera
 
 
 @router.get("/tenants/{slug}/assistant-health", response_model=AssistantHealthReportOut)
-async def tenant_assistant_health(slug: str, days: int = 7, _: SessionData = Depends(current_operator),
+async def tenant_assistant_health(slug: str, days: int = 7, _: SessionData = Depends(platform_operator),
                                   svc: OpsHealthService = Depends(get_ops_health)):
     """Kurumun asistan sağlığı: kurum yöneticisinin Analitik'te gördüğü raporun aynısı (içerik yok)."""
     if days not in PERIODS:
@@ -263,7 +282,7 @@ async def tenant_assistant_health(slug: str, days: int = 7, _: SessionData = Dep
 # --- kurum kısıtları (ADR-032 › 3b, docs/11) --------------------------------------------------------------
 
 @router.get("/tenants/{slug}/limits", response_model=OpsLimitsOut)
-async def tenant_limits(slug: str, _: SessionData = Depends(current_operator),
+async def tenant_limits(slug: str, _: SessionData = Depends(platform_operator),
                         svc: OpsLimitsService = Depends(get_ops_limits)):
     """Kurumun kısıtları: varsayılan, kuruma özel değer, etkin değer, tek seferde en çok; son değişiklikler."""
     rows, changes = await svc.view(slug)
@@ -272,7 +291,7 @@ async def tenant_limits(slug: str, _: SessionData = Depends(current_operator),
 
 
 @router.put("/tenants/{slug}/limits/{key}", status_code=204)
-async def set_tenant_limit(slug: str, key: str, body: OpsLimitIn, op: SessionData = Depends(current_operator),
+async def set_tenant_limit(slug: str, key: str, body: OpsLimitIn, op: SessionData = Depends(platform_operator),
                            svc: OpsLimitsService = Depends(get_ops_limits)):
     """Kuruma özel değer: tek seferde en çok iki katı, gerekçe zorunlu, denetim kaydı (make limit-set ile aynı)."""
     await svc.change(slug, key, body.value, body.reason, _actor(op))
@@ -280,7 +299,7 @@ async def set_tenant_limit(slug: str, key: str, body: OpsLimitIn, op: SessionDat
 
 
 @router.post("/tenants/{slug}/limits/{key}/reset", status_code=204)
-async def reset_tenant_limit(slug: str, key: str, body: OpsReasonIn, op: SessionData = Depends(current_operator),
+async def reset_tenant_limit(slug: str, key: str, body: OpsReasonIn, op: SessionData = Depends(platform_operator),
                              svc: OpsLimitsService = Depends(get_ops_limits)):
     """Kuruma özel değeri kaldır: platform varsayılanını izler."""
     await svc.reset(slug, key, body.reason, _actor(op))
@@ -290,20 +309,20 @@ async def reset_tenant_limit(slug: str, key: str, body: OpsReasonIn, op: Session
 # --- Kurum SSO'su (ADR-034) --------------------------------------------------------------------------------
 
 @router.get("/sso", response_model=list[OpsSsoRowOut])
-async def sso_queue(_: SessionData = Depends(current_operator), svc: OpsSsoService = Depends(get_ops_sso)):
+async def sso_queue(_: SessionData = Depends(platform_operator), svc: OpsSsoService = Depends(get_ops_sso)):
     """Onay bekleyen SSO istekleri önce, sonra canlı bağlantılar. Sır dönmez."""
     return [OpsSsoRowOut(**r.__dict__) for r in await svc.queue()]
 
 
 @router.get("/tenants/{slug}/sso", response_model=OpsSsoDetailOut)
-async def tenant_sso(slug: str, _: SessionData = Depends(current_operator),
+async def tenant_sso(slug: str, _: SessionData = Depends(platform_operator),
                      svc: OpsSsoService = Depends(get_ops_sso)):
     cfg, name, value = await svc.detail(slug)
     return OpsSsoDetailOut(status=status_label(cfg), config=config_out(cfg), dns_name=name, dns_value=value)
 
 
 @router.post("/tenants/{slug}/sso/approve", status_code=204)
-async def approve_sso(slug: str, body: OpsSsoNoteIn, op: SessionData = Depends(current_operator),
+async def approve_sso(slug: str, body: OpsSsoNoteIn, op: SessionData = Depends(platform_operator),
                       svc: OpsSsoService = Depends(get_ops_sso)):
     """Keycloak'ta kimlik sağlayıcıyı kurar, organizasyona alanıyla bağlar; istemci sırrı veritabanından silinir."""
     await svc.approve(slug, _actor(op), body.note)
@@ -311,14 +330,14 @@ async def approve_sso(slug: str, body: OpsSsoNoteIn, op: SessionData = Depends(c
 
 
 @router.post("/tenants/{slug}/sso/reject", status_code=204)
-async def reject_sso(slug: str, body: OpsReasonIn, op: SessionData = Depends(current_operator),
+async def reject_sso(slug: str, body: OpsReasonIn, op: SessionData = Depends(platform_operator),
                      svc: OpsSsoService = Depends(get_ops_sso)):
     await svc.reject(slug, _actor(op), body.reason)
     return Response(status_code=204)
 
 
 @router.post("/tenants/{slug}/sso/remove", status_code=204)
-async def remove_sso(slug: str, body: OpsReasonIn, op: SessionData = Depends(current_operator),
+async def remove_sso(slug: str, body: OpsReasonIn, op: SessionData = Depends(platform_operator),
                      svc: OpsSsoService = Depends(get_ops_sso)):
     """Keycloak'tan kaldırır: kurumun sağlayıcısıyla giriş biter; parola ve davet girişi sürer."""
     await svc.remove(slug, _actor(op), body.reason)
