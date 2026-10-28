@@ -28,7 +28,10 @@ import {
   updateAssistant,
   uploadAssistantAvatar,
   versionQueryOptions,
+  applyTemplateUpdate,
   archiveAssistant,
+  dismissTemplateUpdate,
+  templateUpdateQueryOptions,
   archiveImpactQueryOptions,
   unarchiveAssistant,
   versionsQueryOptions,
@@ -57,6 +60,10 @@ export const useArchiveAssistant = () => useInvalidatingMutation(archiveAssistan
 export const useUnarchiveAssistant = () => useInvalidatingMutation(unarchiveAssistant)
 export const useArchiveImpact = (id: string, enabled: boolean) =>
   useQuery({ ...archiveImpactQueryOptions(id), enabled })
+export const useTemplateUpdate = (id: string, enabled: boolean) =>
+  useQuery({ ...templateUpdateQueryOptions(id), enabled })
+export const useApplyTemplateUpdate = () => useInvalidatingMutation(applyTemplateUpdate)
+export const useDismissTemplateUpdate = () => useInvalidatingMutation(dismissTemplateUpdate)
 export const useSetAssistantAvatar = () => useInvalidatingMutation(setAssistantAvatar)
 export const useSetAssistantAccess = () => useInvalidatingMutation(setAssistantAccess)
 export const useUploadAssistantAvatar = () => useInvalidatingMutation(uploadAssistantAvatar)

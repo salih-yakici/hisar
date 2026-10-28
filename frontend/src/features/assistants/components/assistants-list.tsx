@@ -125,6 +125,11 @@ export function AssistantsList({ canManage }: { canManage: boolean }) {
                         </GlassBadge>
                       )}
                       {a.archived_at && <GlassBadge tone="warning">{t("Arşivde")}</GlassBadge>}
+                      {a.template_update != null && canManage && (
+                        <GlassBadge tone="warning">
+                          {t("Şablonda v{{version}} var", { version: a.template_update })}
+                        </GlassBadge>
+                      )}
                       {a.allowed_groups.length > 0 && (
                         <GlassBadge>
                           <LockIcon aria-hidden className="size-3" />{" "}

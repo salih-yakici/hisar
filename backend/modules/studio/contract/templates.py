@@ -30,3 +30,15 @@ class Template:
     evaluation: Evaluation | None = None
     category: str = "Genel"         # şablon seçiminde süzgeç (İK, Hukuk, Finans, …)
     published_at: datetime | None = None    # operatörün yayımladığı şablon (SK); yerleşik (dosya) şablonda yok
+
+
+@dataclass(frozen=True)
+class TemplateUpdate:
+    """Asistanın şablonunun yeni sürümü (SK): bugünkü taslak ve uygulanınca olacak tanım (fark ön yüzde)."""
+
+    template_slug: str
+    template_name: str
+    from_version: int | None
+    to_version: int
+    current: Definition
+    proposed: Definition

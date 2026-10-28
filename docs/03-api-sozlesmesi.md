@@ -459,6 +459,13 @@ GET  /assistants/{id}/template-export?version=           (owner/admin) → text/
                                                           yoksa yayındaki, o da yoksa taslak; koleksiyon, bağlantı,
                                                           alt asistan, grup, kurumun skill'leri çıkarılır (başta yorum:
                                                           tür + sayı, katalog kartı adları); denetim template_exported
+GET  /assistants/{id}/template-update                    (owner/admin) → {template_slug, template_name, from_version,
+                                                          to_version, current, proposed} (SK; yoksa template_update_none)
+POST /assistants/{id}/template-update {version}          (owner/admin) → AssistantOut   (taslağa uygula; eski sürüm
+                                                          template_update_stale; yayın kurumun kuralıyla ayrı)
+POST /assistants/{id}/template-update/dismiss {version}  (owner/admin) → 204   ("şimdilik değil": o sürüm için)
+                                                          AssistantOut.template_update: görülmesi gereken yeni sürüm
+                                                          (yoksa null; liste rozeti, asistan sayfasında şerit)
 POST /assistants/{id}/versions/{v}/restore {note?}       (owner/admin) → AssistantOut
 GET  /tenants/me/publish-rules                           (owner/admin) → {min_eval_score, require_eval, four_eyes_publish,
                                                            four_eyes_write, four_eyes_skills, four_eyes_rules, changed_by, changed_at}
@@ -1129,6 +1136,8 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `unsupported_eval_file` | 415 | Değerlendirme seti dosyası Excel (.xlsx) ya da CSV değil / okunamadı |
 | `template_not_found` | 404 | Katalogda olmayan şablon |
 | `template_export_invalid` | 422 | Asistan katalog şablonu kurallarından geçmiyor (kısa ad biçimi, tanım; SD) |
+| `template_update_none` | 404 | Asistanın şablonunun yeni sürümü yok (ya da o sürüm kapatıldı; SK) |
+| `template_update_stale` | 409 | Uygulanmak istenen sürüm güncel değil; şablonun daha yeni sürümü var (SK) |
 | `template_slug_taken` | 409 | Kısa ad yerleşik (dosya) katalogda var (SK) |
 | `template_unchanged` | 409 | Taslak yayındaki sürümle aynı (SK) |
 | `template_not_published` | 409 | Hedef / geri çekme yalnızca yayındaki şablonda (SK) |

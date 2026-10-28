@@ -59,3 +59,24 @@ async def test_audit_recent_hides_detail_and_filters(app_engine, tenants):
     async with scope(acme) as uow:
         rows = await uow.audit.recent(5, exclude_prefixes=("auth.",))
     assert rows[0][0] == "collection.created" and all(not a.startswith("auth.") for a, _ in rows)
+
+
+async def test_apply_and_dismiss_template_version(app_engine, tenants):
+    """SK adım 5: şablon sürümü taslağa uygulanır (tanım + sürüm), kapatılan sürüm saklanır; başka kiracı yazamaz."""
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables, conversations=PgConversationsTables)  # noqa: E501
+    async with scope(acme) as uow:
+        aid = await uow.assistants.create(f"sk-{uuid.uuid4().hex[:6]}", "Şablonlu", None, "satin-alma", 1, DEF, None)
+    try:
+        async with scope(acme) as uow:
+            await uow.assistants.apply_template(aid, 2, Definition("medium", "Yeni", ("calculate",), 0.1))
+            await uow.assistants.dismiss_template(aid, 3)
+        async with scope(globex) as uow:
+            await uow.assistants.dismiss_template(aid, 9)                     # RLS: satır görünmez, değişmez
+        async with scope(acme) as uow:
+            a = await uow.assistants.get(aid)
+            assert (a.template_version, a.template_dismissed_version, a.definition.system_prompt) == (2, 3, "Yeni")
+            assert a.draft_changed_at is not None
+    finally:
+        async with scope(acme) as uow:
+            await uow.assistants.delete(aid)

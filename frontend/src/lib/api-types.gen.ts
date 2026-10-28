@@ -724,6 +724,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistants/{assistant_id}/template-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Template Update */
+        get: operations["template_update_assistants__assistant_id__template_update_get"];
+        put?: never;
+        /**
+         * Apply
+         * @description Taslağa uygula: şablondan gelen alanlar değişir; bağlantılar, alt asistanlar, kurumun skill'leri,
+         *     koleksiyonlar ve erişim grupları korunur.
+         */
+        post: operations["apply_assistants__assistant_id__template_update_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistants/{assistant_id}/template-update/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss */
+        post: operations["dismiss_assistants__assistant_id__template_update_dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/assistants/{assistant_id}/unarchive": {
         parameters: {
             query?: never;
@@ -3626,6 +3665,8 @@ export interface components {
             template_name: string | null;
             /** Template Slug */
             template_slug: string | null;
+            /** Template Update */
+            template_update?: number | null;
             /** Test Version */
             test_version?: number | null;
             /**
@@ -6568,6 +6609,27 @@ export interface components {
             /** Version */
             version: number;
         };
+        /**
+         * TemplateUpdateOut
+         * @description Şablonun yeni sürümü (SK): bugünkü taslak ↔ uygulanınca olacak tanım; fark ön yüzde hesaplanır.
+         */
+        TemplateUpdateOut: {
+            current: components["schemas"]["DefinitionIO"];
+            /** From Version */
+            from_version: number | null;
+            proposed: components["schemas"]["DefinitionIO"];
+            /** Template Name */
+            template_name: string;
+            /** Template Slug */
+            template_slug: string;
+            /** To Version */
+            to_version: number;
+        };
+        /** TemplateVersionIn */
+        TemplateVersionIn: {
+            /** Version */
+            version: number;
+        };
         /** TenantMeOut */
         TenantMeOut: {
             /**
@@ -8413,6 +8475,105 @@ export interface operations {
                 content: {
                     "text/yaml": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    template_update_assistants__assistant_id__template_update_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateUpdateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_assistants__assistant_id__template_update_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateVersionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_assistants__assistant_id__template_update_dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateVersionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

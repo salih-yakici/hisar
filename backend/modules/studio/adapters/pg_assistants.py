@@ -13,7 +13,7 @@ from modules.studio.contract import Assistant, AssistantVersion, Definition
 _SELECT = """
     SELECT a.id, a.slug, a.name, a.description, a.template_slug, a.template_version, a.definition,
            a.created_at, a.updated_at, a.published_version, a.draft_changed_at, a.test_version, a.allowed_groups,
-           a.archived_at,
+           a.archived_at, a.template_dismissed_version,
            pv.fingerprint AS published_fingerprint, pv.published_at,
            CASE WHEN a.avatar = 'upload' THEN 'upload:' || left(av.sha256, 12) ELSE a.avatar END AS avatar,
            coalesce(array_agg(ac.collection_id ORDER BY ac.collection_id)
@@ -33,7 +33,7 @@ def _assistant(r) -> Assistant:
     return Assistant(r.id, r.slug, r.name, r.description, r.template_slug, r.template_version,
                      Definition.from_dict(definition), tuple(r.collection_ids), r.created_at, r.updated_at,
                      r.avatar, r.published_version, r.published_fingerprint, r.published_at, r.draft_changed_at,
-                     r.test_version, tuple(r.allowed_groups or ()), r.archived_at)
+                     r.test_version, tuple(r.allowed_groups or ()), r.archived_at, r.template_dismissed_version)
 
 
 class PgAssistantRepository:
@@ -95,6 +95,20 @@ class PgAssistantRepository:
              WHERE tenant_id = :t AND id = :id"""),
             {"t": self._t, "id": assistant_id, "n": name, "d": description,
              "def": json.dumps(definition.to_dict(), ensure_ascii=False)})
+
+    async def apply_template(self, assistant_id: UUID, version: int, definition: Definition) -> None:
+        """Şablonun yeni sürümü taslağa (SK): tanım ve şablon sürümü birlikte; yayın kurumun kuralıyla ayrı."""
+        await self._s.execute(text("""
+            UPDATE assistants SET definition = CAST(:def AS jsonb), template_version = :v, updated_at = now(),
+                   draft_changed_at = now()
+             WHERE tenant_id = :t AND id = :id"""),
+            {"t": self._t, "id": assistant_id, "v": version,
+             "def": json.dumps(definition.to_dict(), ensure_ascii=False)})
+
+    async def dismiss_template(self, assistant_id: UUID, version: int) -> None:
+        await self._s.execute(text("""UPDATE assistants SET template_dismissed_version = :v
+                                       WHERE tenant_id = :t AND id = :id"""),
+                              {"t": self._t, "id": assistant_id, "v": version})
 
     async def set_collections(self, assistant_id: UUID, collection_ids: tuple[UUID, ...]) -> None:
         """Bilgi tabanı yeniden bağlama tek işlemde (docs/10): eskiler silinir, yeniler eklenir (taslak değişir)."""

@@ -75,6 +75,19 @@ export const updateAssistant = ({ id, body }: { id: string; body: AssistantUpdat
 export const exportTemplate = (id: string, version?: number) =>
   apiText(`/assistants/${encodeURIComponent(id)}/template-export${version ? `?version=${version}` : ""}`)
 
+/** Şablon güncellemesi (SK): yeni sürümün farkı (bugünkü taslak ↔ önerilen), taslağa uygula, şimdilik değil. */
+export type TemplateUpdate = components["schemas"]["TemplateUpdateOut"]
+export const templateUpdateQueryOptions = (id: string) =>
+  queryOptions({
+    queryKey: [...assistantKeys.one(id), "template-update"] as const,
+    queryFn: ({ signal }) =>
+      api.get<TemplateUpdate>(`/assistants/${encodeURIComponent(id)}/template-update`, { signal }),
+  })
+export const applyTemplateUpdate = ({ id, version }: { id: string; version: number }) =>
+  api.post<Assistant>(`/assistants/${encodeURIComponent(id)}/template-update`, { version })
+export const dismissTemplateUpdate = ({ id, version }: { id: string; version: number }) =>
+  api.post<void>(`/assistants/${encodeURIComponent(id)}/template-update/dismiss`, { version })
+
 export const deleteAssistant = (id: string) => api.delete<void>(`/assistants/${encodeURIComponent(id)}`)
 // Arşiv (AR, ADR-074): kalıcı silme yalnızca arşivden
 export type ArchiveImpact = components["schemas"]["ArchiveImpactOut"]

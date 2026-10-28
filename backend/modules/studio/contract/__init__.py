@@ -65,6 +65,7 @@ from modules.studio.contract.records import (  # noqa: F401
     PublishRules,
     RuleResult,
     SkillUpdate,
+    available_update,
     can_use,
     clean_collection_ids,
     is_verified,
@@ -107,7 +108,7 @@ from modules.studio.contract.template_catalog import (  # noqa: F401
     CatalogVersion,
     TemplateCatalogAdmin,
 )
-from modules.studio.contract.templates import Evaluation, Template  # noqa: F401
+from modules.studio.contract.templates import Evaluation, Template, TemplateUpdate  # noqa: F401
 from modules.studio.contract.tenant_skills import (  # noqa: F401
     ScanWarning,
     SkillContent,

@@ -27,6 +27,7 @@ import type { WizardValues } from "../schemas"
 import type { Assistant, AssistantDraft, Template } from "../types"
 import { ArchiveControls } from "./archive-controls"
 import { ExportTemplateButton } from "./lifecycle/export-template"
+import { TemplateUpdateBanner } from "./lifecycle/template-update"
 import { LifecycleStrip } from "./lifecycle"
 import { StepBasics, StepKnowledge } from "./wizard/step-basics"
 import { StepBehavior, StepGuard } from "./wizard/step-behavior"
@@ -240,6 +241,13 @@ function WizardBody({
           <p role="status" className="rounded-lg border border-warning/30 bg-warning/5 px-3 py-2 text-sm">
             {t("Bu asistan arşivde: sohbette, API'de, gömülü pencerede ve görevlerde çalışmaz. Konuşmaları okunur.")}
           </p>
+        )}
+        {editing && canManage && (
+          <TemplateUpdateBanner
+            assistant={assistant}
+            formDirty={isDirty}
+            onApplied={(updated) => form.reset(fromAssistant(updated))}
+          />
         )}
         {editing && <LifecycleStrip assistant={assistant} canManage={canManage} formDirty={isDirty} />}
       </div>

@@ -550,6 +550,8 @@ Yazılan olaylar (security Z12):
 | `task.result_emailed` | Görev sonucu sahibine e-postayla gitti (`run_id`, `chars`; metin yok, TB3) | — |
 | `assistant.eval_set_saved` / `assistant.eval_started` | Değerlendirme seti kaydı (soru sayısı) / koşu (`run_id`, taslak mı) — içerik yazılmaz | — (`detail.by`) |
 | `assistant.template_exported` | Asistan katalog şablonu olarak dışa aktarıldı (`version`; içerik yazılmaz, SD) | — (`detail.by`) |
+| `assistant.template_applied` | Şablonun yeni sürümü taslağa uygulandı (`template`, `from`, `to`; SK) | — (`detail.by`) |
+| `assistant.template_update_dismissed` | Şablon sürümü için "şimdilik değil" (`template`, `version`; SK) | — (`detail.by`) |
 | `assistant.published` / `assistant.restored` | Taslak yeni sürüm olarak yayınlandı / eski sürüm yeni sürüm olarak geri yüklendi (`version`, `from`) — not yazılmaz | — (`detail.by`) |
 | `tenant.publish_rules_changed` | Kurumun yayın kuralları değişti (`min_eval_score`, `require_eval`) | — (`detail.by`) |
 | `skill.created` / `updated` / `published` / `restored` / `deleted` | Kurum skill'i (kısa ad, sürüm, tarama uyarı sayısı; içerik yazılmaz, ADR-045) | — (`detail.by`) |
@@ -1086,6 +1088,11 @@ withdrawn, version, audience, tenants (sayı), actor, reason, at)` — kiracıs�
 yalnızca eklenir (`hisar_ops` SELECT + INSERT), şablon içeriği yok, `hisar_app` / `hisar_ro` görmez.
 `catalog_template_usage()` (SECURITY DEFINER, yalnızca `hisar_ops`): kurum başına şablondan kurulmuş, arşivde olmayan
 asistan sayısı (`assistant_ops_health` deseni).
+
+**Göç 0073 (SK adım 5):** `assistants.template_dismissed_version integer` — kurumun "şimdilik değil" dediği şablon
+sürümü. Bildirim: şablonun (yerleşik ya da konsol) sürümü `template_version`'dan büyük ve kapatılan sürüm değilse.
+"Taslağa uygula" tanımı ve `template_version`'ı birlikte yazar; bağlantılar, yazma ayarları, alt asistanlar, kurumun
+skill'leri, koleksiyonlar ve erişim grupları korunur.
 
 ## Asistan arşivi (göç 0065, ADR-074)
 

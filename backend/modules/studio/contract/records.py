@@ -41,6 +41,8 @@ class Assistant:
     allowed_groups: tuple[str, ...] = ()
     # Arşiv (AR, göç 0065): hiçbir kanalda çalışmaz, konuşmaları okunur; kalıcı silme yalnızca arşivden
     archived_at: datetime | None = None
+    # Şablon güncellemesi (SK, göç 0073): kurumun "şimdilik değil" dediği şablon sürümü
+    template_dismissed_version: int | None = None
 
     @property
     def draft_fingerprint(self) -> str:
@@ -55,6 +57,16 @@ def can_use(manager: bool, groups: tuple[str, ...] | list[str], allowed_groups: 
     """Asistanı kim kullanabilir (AY; koleksiyon kuralıyla aynı): yönetici hepsini; üye grupsuz ya da grubu
     kesişeni. Bütün kanallar bu kuralı kullanır (portal, gömme, alt asistan; API anahtarında kısıtlı asistan kapalı)."""
     return manager or not allowed_groups or bool(set(allowed_groups) & set(groups))
+
+
+def available_update(assistant: Assistant, template: Template | None) -> int | None:
+    """Şablonun yeni sürümü (SK): kurumun görmesi gereken sürüm; yoksa, arşivdeyse ya da o sürüme "şimdilik değil"
+    denmişse None. Liste rozeti ve asistan sayfasındaki şerit bunu kullanır."""
+    if template is None or assistant.template_slug != template.slug or assistant.archived_at is not None:
+        return None
+    if template.version <= (assistant.template_version or 0):
+        return None
+    return None if assistant.template_dismissed_version == template.version else template.version
 
 
 def is_verified(assistant: Assistant, catalog: dict[str, Template]) -> bool:

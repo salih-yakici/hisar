@@ -22,7 +22,7 @@ from modules.studio.contract.records import (
     PublishRules,
 )
 from modules.studio.contract.skills import Skill
-from modules.studio.contract.templates import Template
+from modules.studio.contract.templates import Template, TemplateUpdate
 from modules.studio.contract.tenant_skills import ScanWarning, SkillDraft, SkillUsage, SkillVersion, TenantSkill
 
 # (oturum, kiracı) → assistants, skills, publish_rules, general_assistant, agent_settings, embeds
@@ -36,6 +36,15 @@ class AssistantDefinitions(Protocol):
 
     async def templates(self, actor: Principal) -> dict[str, Template]:
         """Kurumun kataloğu: yerleşik + operatörün kuruma yayımladığı şablonlar (SK)."""
+        ...
+
+    async def template_update(self, actor: Principal, assistant_id: UUID) -> TemplateUpdate:
+        """Şablonun yeni sürümü: bugünkü taslak ↔ önerilen (SK); yoksa template_update_none."""
+        ...
+
+    async def apply_template_update(self, actor: Principal, assistant_id: UUID, version: int) -> Assistant: ...
+
+    async def dismiss_template_update(self, actor: Principal, assistant_id: UUID, version: int) -> None: ...
 
     async def list(self, actor: Principal) -> list[Assistant]: ...
 

@@ -17,11 +17,14 @@ from modules.studio.contract import (
     Definition,
     Skill,
     Template,
+    TemplateUpdate,
+    available_update,
     can_use,
     clean_collection_ids,
 )
 from modules.studio.domain.assistant import clean_description, clean_name, found, slug_base, unique_slug
 from modules.studio.domain.template_rules import parse_template
+from modules.studio.domain.template_update import apply_template
 from modules.studio.ports import StudioScope
 from modules.studio.services.checks import approved_mcp, check_auto_tools, check_delegates, require_collections
 from modules.studio.services.skills import available_skills
@@ -149,6 +152,52 @@ class AssistantDefinitionsService:
                                            "tools": list(definition.tools), "collections": len(ids)})
             updated = await uow.assistants.get(assistant_id)
         return found(updated)
+
+    # --- şablon güncellemesi (SK adım 5) -----------------------------------------------------------------------
+    async def template_update(self, actor: Principal, assistant_id: UUID) -> TemplateUpdate:
+        """Şablonun yeni sürümü (owner/admin): bugünkü taslak ↔ uygulanınca olacak tanım. Yoksa 404."""
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        async with self._scope(actor.tenant_id) as uow:
+            assistant = found(await uow.assistants.get(assistant_id))
+            return self._update_of(assistant, await self._templates(uow))
+
+    async def apply_template_update(self, actor: Principal, assistant_id: UUID, version: int) -> Assistant:
+        """Taslağa uygula: yalnızca şablondan gelen alanlar değişir; yayın kurumun kuralıyla ayrı (ADR-043)."""
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        async with self._scope(actor.tenant_id) as uow:
+            assistant = found(await uow.assistants.get(assistant_id))
+            update = self._update_of(assistant, await self._templates(uow))
+            if update.to_version != version:
+                raise AppError("template_update_stale", 409, "Şablonun daha yeni sürümü var; farkı yeniden aç")
+            definition = await self._validated(uow, actor, update.proposed)
+            await check_auto_tools(uow, definition)
+            await check_delegates(uow, definition, assistant.slug)
+            await uow.assistants.apply_template(assistant_id, version, definition)
+            await uow.audit.append("assistant.template_applied", resource=str(assistant_id), actor_type="user",
+                                   detail={"by": actor.subject, "template": update.template_slug,
+                                           "from": update.from_version, "to": version})
+            return found(await uow.assistants.get(assistant_id))
+
+    async def dismiss_template_update(self, actor: Principal, assistant_id: UUID, version: int) -> None:
+        """"Şimdilik değil": o sürüm için bildirim kapanır; daha yeni sürümde yeniden çıkar."""
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        async with self._scope(actor.tenant_id) as uow:
+            assistant = found(await uow.assistants.get(assistant_id))
+            update = self._update_of(assistant, await self._templates(uow))
+            if update.to_version != version:
+                raise AppError("template_update_stale", 409, "Şablonun daha yeni sürümü var; farkı yeniden aç")
+            await uow.assistants.dismiss_template(assistant_id, version)
+            await uow.audit.append("assistant.template_update_dismissed", resource=str(assistant_id),
+                                   actor_type="user",
+                                   detail={"by": actor.subject, "template": update.template_slug, "version": version})
+
+    def _update_of(self, assistant: Assistant, templates: dict[str, Template]) -> TemplateUpdate:
+        template = templates.get(assistant.template_slug or "")
+        version = available_update(assistant, template)
+        if template is None or version is None:
+            raise AppError("template_update_none", 404, "Şablonun yeni sürümü yok")
+        return TemplateUpdate(template.slug, template.name, assistant.template_version, version, assistant.definition,
+                              apply_template(assistant.definition, template.definition, frozenset(self._skills)))
 
     async def _validated(self, uow, actor: Principal, definition: Definition) -> Definition:
         limits = await uow.effective_limits()

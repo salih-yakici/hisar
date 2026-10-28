@@ -264,7 +264,6 @@
   "Şablon geri çekildi.": "Template withdrawn.",
   "Yayımla": "Publish",
   "v{{n}} yayımlansın mı?": "Publish v{{n}}?",
-  "Taslak yeni sürüm olarak yayımlanır ve değişmez. Hedefteki kurumlar şablonu kataloglarında görür.": "The draft is published as a new, immutable version. Tenants in the audience see the template in their catalog.",
   "v{{n}} yayımlandı.": "v{{n}} published.",
   "Henüz işlem yok.": "No actions yet.",
   "bütün kurumlar": "all tenants",
@@ -295,5 +294,6 @@
   "Kurumların kataloğuna şablon yayımla: bütün kurumlara ya da seçtiklerine. Yerleşik şablonlar depodan gelir, burada yalnızca görünür.": "Publish templates to tenant catalogs: to all tenants or selected ones. Built-in templates come from the repository and are only shown here.",
   "Yeni şablon": "New template",
   "YAML dosyasını yükle ya da formu doldur. Taslak kaydedilir; kurumlar sen yayımlayana kadar görmez.": "Upload a YAML file or fill in the form. The draft is saved; tenants will not see it until you publish.",
-  "Örn. yerine yeni şablon yayımlandı": "E.g. replaced by a new template"
+  "Örn. yerine yeni şablon yayımlandı": "E.g. replaced by a new template",
+  "Taslak yeni sürüm olarak yayımlanır ve değişmez. Hedefteki kurumlar şablonu kataloglarında görür; bu şablondan kurulmuş asistanların sayfasında yeni sürüm bildirimi çıkar.": "The draft is published as a new, immutable version. Tenants in the audience see it in their catalog; assistants created from this template show a new-version notice."
 }

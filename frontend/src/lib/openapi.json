@@ -1552,6 +1552,17 @@
             ],
             "title": "Template Slug"
           },
+          "template_update": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Update"
+          },
           "test_version": {
             "anyOf": [
               {
@@ -9357,6 +9368,64 @@
         "title": "TemplateOut",
         "type": "object"
       },
+      "TemplateUpdateOut": {
+        "description": "Şablonun yeni sürümü (SK): bugünkü taslak ↔ uygulanınca olacak tanım; fark ön yüzde hesaplanır.",
+        "properties": {
+          "current": {
+            "$ref": "#/components/schemas/DefinitionIO"
+          },
+          "from_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Version"
+          },
+          "proposed": {
+            "$ref": "#/components/schemas/DefinitionIO"
+          },
+          "template_name": {
+            "title": "Template Name",
+            "type": "string"
+          },
+          "template_slug": {
+            "title": "Template Slug",
+            "type": "string"
+          },
+          "to_version": {
+            "title": "To Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "template_slug",
+          "template_name",
+          "from_version",
+          "to_version",
+          "current",
+          "proposed"
+        ],
+        "title": "TemplateUpdateOut",
+        "type": "object"
+      },
+      "TemplateVersionIn": {
+        "properties": {
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "TemplateVersionIn",
+        "type": "object"
+      },
       "TenantMeOut": {
         "properties": {
           "general_assistant": {
@@ -12516,6 +12585,138 @@
           }
         },
         "summary": "Template Export"
+      }
+    },
+    "/assistants/{assistant_id}/template-update": {
+      "get": {
+        "operationId": "template_update_assistants__assistant_id__template_update_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateUpdateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Template Update"
+      },
+      "post": {
+        "description": "Taslağa uygula: şablondan gelen alanlar değişir; bağlantılar, alt asistanlar, kurumun skill'leri,\nkoleksiyonlar ve erişim grupları korunur.",
+        "operationId": "apply_assistants__assistant_id__template_update_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateVersionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply"
+      }
+    },
+    "/assistants/{assistant_id}/template-update/dismiss": {
+      "post": {
+        "operationId": "dismiss_assistants__assistant_id__template_update_dismiss_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateVersionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dismiss"
       }
     },
     "/assistants/{assistant_id}/unarchive": {

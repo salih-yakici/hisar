@@ -404,5 +404,20 @@
   "İzin verilen alan adı yok; tarayıcı hiçbir siteyi açamaz.": "No allowed domains; the browser cannot open any site.",
   "Koruma › internet erişimi listesine alan adı ekle": "Add a domain under Guardrails › internet access",
   "Şablon olarak dışa aktar": "Export as template",
-  "Şablon indirildi. Bağlantılar, koleksiyonlar ve kurumun kendi skill'leri dosyaya girmez.": "Template downloaded. Connections, collections and your organization's own skills are not included."
+  "Şablon indirildi. Bağlantılar, koleksiyonlar ve kurumun kendi skill'leri dosyaya girmez.": "Template downloaded. Connections, collections and your organization's own skills are not included.",
+  "Şablonda v{{version}} var": "Template v{{version}} available",
+  "{{name}} şablonunun yeni sürümü var (v{{to}}).": "A new version of the {{name}} template is available (v{{to}}).",
+  "Şablonun yeni sürümü var (v{{to}}).": "A new template version is available (v{{to}}).",
+  "Farkı gör": "View changes",
+  "Şablonun yeni sürümü": "New template version",
+  "Fark hazırlanıyor…": "Preparing changes…",
+  "Fark yüklenemedi.": "Could not load the changes.",
+  "{{name}}: v{{from}} → v{{to}}": "{{name}}: v{{from}} → v{{to}}",
+  "{{name}}: v{{to}}": "{{name}}: v{{to}}",
+  "Taslağa uygularsan yalnızca şablondan gelen alanlar değişir. Bağlantılar, alt asistanlar, kurumun skill'leri, koleksiyonlar ve erişim grupları korunur. Yayımlamak için kurumun yayın kuralı geçerli.": "Applying to the draft changes only the fields that come from the template. Connections, sub-assistants, your organization's skills, collections and access groups are kept. Publishing follows your organization's publish rules.",
+  "Kaydedilmemiş değişikliğin var. Önce kaydet ya da vazgeç, sonra uygula.": "You have unsaved changes. Save or discard them first, then apply.",
+  "Bu sürüm için bildirim kapandı. Daha yeni sürümde yeniden görünür.": "The notice is dismissed for this version. It appears again for a newer version.",
+  "Şimdilik değil": "Not now",
+  "Şablonun yeni sürümü taslağa uygulandı. Deneyip yayımla.": "The new template version was applied to the draft. Try it, then publish.",
+  "Taslağa uygula": "Apply to draft"
 }

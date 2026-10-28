@@ -182,6 +182,7 @@ class AssistantOut(BaseModel):
     test_version: int | None = None          # test ortamının sürümü (ADR-047); `assistant:<ad>@test`
     allowed_groups: list[str] = []           # AY: boş = kurumdaki herkes; dolu = yalnızca bu gruplar (+ yöneticiler)
     archived_at: datetime | None = None      # AR: arşivde (hiçbir kanalda çalışmaz, konuşmaları okunur)
+    template_update: int | None = None      # şablonun kurumun görmesi gereken yeni sürümü (SK)
 
 
 class PublishIn(BaseModel):
@@ -355,3 +356,17 @@ class ArchiveImpactOut(BaseModel):
     delegated_by: list[str]
     embed_enabled: bool
     api_calls_30d: int
+
+
+class TemplateUpdateOut(BaseModel):
+    """Şablonun yeni sürümü (SK): bugünkü taslak ↔ uygulanınca olacak tanım; fark ön yüzde hesaplanır."""
+    template_slug: str
+    template_name: str
+    from_version: int | None
+    to_version: int
+    current: DefinitionIO
+    proposed: DefinitionIO
+
+
+class TemplateVersionIn(BaseModel):
+    version: int = Field(ge=1)

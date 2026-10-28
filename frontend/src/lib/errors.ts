@@ -183,6 +183,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   task_paused: k("Görev durdurulmuş. Önce başlat, sonra çalıştır."),
   task_assistant_unpublished: k("Görev yalnızca yayındaki asistanla çalışır. Asistanı önce yayınla."),
   task_autonomy_gate: k("Kademe 3'ün şartları henüz tutmuyor. Görev ayrıntısındaki listeye bak."),
+  template_update_none: k("Şablonun yeni sürümü yok ya da bildirim kapatıldı. Sayfayı yenile."),
+  template_update_stale: k("Şablonun daha yeni bir sürümü yayımlandı. Farkı yeniden aç ve tekrar dene."),
   template_slug_taken: k("Bu kısa ad yerleşik katalogda var. YAML'da başka bir kısa ad (slug) seç."),
   template_unchanged: k("Taslak yayındaki sürümle aynı. Önce taslağı değiştir, sonra yayımla."),
   template_not_published: k("Bu işlem yalnızca yayındaki şablonda yapılır. Önce şablonu yayımla."),

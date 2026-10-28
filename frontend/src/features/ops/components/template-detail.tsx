@@ -157,7 +157,7 @@ function TemplateActions({ template: d }: { template: OpsTemplateDetail }) {
         trigger={<Button disabled={!canPublish}>{t("Yayımla")}</Button>}
         title={t("v{{n}} yayımlansın mı?", { n: (d.latest_version ?? 0) + 1 })}
         description={t(
-          "Taslak yeni sürüm olarak yayımlanır ve değişmez. Hedefteki kurumlar şablonu kataloglarında görür."
+          "Taslak yeni sürüm olarak yayımlanır ve değişmez. Hedefteki kurumlar şablonu kataloglarında görür; bu şablondan kurulmuş asistanların sayfasında yeni sürüm bildirimi çıkar."
         )}
         confirmLabel={t("Yayımla")}
         initial={initial}

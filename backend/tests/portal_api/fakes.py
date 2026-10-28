@@ -789,6 +789,15 @@ class _FakeAssistants:
         self._w.assistants[assistant_id] = (t, replace(a, name=name, description=description, definition=definition,
                                                        updated_at=_now()))
 
+    async def apply_template(self, assistant_id, version, definition):
+        t, a = self._w.assistants[assistant_id]
+        self._w.assistants[assistant_id] = (t, replace(a, definition=definition, template_version=version,
+                                                       updated_at=_now()))
+
+    async def dismiss_template(self, assistant_id, version):
+        t, a = self._w.assistants[assistant_id]
+        self._w.assistants[assistant_id] = (t, replace(a, template_dismissed_version=version))
+
     async def set_collections(self, assistant_id, collection_ids):
         for cid in collection_ids:
             c = self._w.collections.get(cid)

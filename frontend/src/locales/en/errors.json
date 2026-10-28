@@ -186,5 +186,7 @@
   "Taslak yayındaki sürümle aynı. Önce taslağı değiştir, sonra yayımla.": "The draft matches the published version. Change the draft first, then publish.",
   "Bu işlem yalnızca yayındaki şablonda yapılır. Önce şablonu yayımla.": "This action applies only to a published template. Publish the template first.",
   "Hedef geçersiz. Seçili kurumlara yayımda en az bir var olan kurum seç; herkese yayımda kurum seçme.": "Invalid audience. For selected tenants pick at least one existing tenant; for everyone pick none.",
-  "{{message}} Neden: {{reason}}": "{{message}} Reason: {{reason}}"
+  "{{message}} Neden: {{reason}}": "{{message}} Reason: {{reason}}",
+  "Şablonun yeni sürümü yok ya da bildirim kapatıldı. Sayfayı yenile.": "There is no new template version or the notice was dismissed. Refresh the page.",
+  "Şablonun daha yeni bir sürümü yayımlandı. Farkı yeniden aç ve tekrar dene.": "A newer template version was published. Reopen the changes and try again."
 }

@@ -217,3 +217,42 @@ async def test_catalog_merges_operator_templates_for_audience(client, idp, world
     r = await client.post("/assistants", json={"template_slug": "baska-kurum", "name": "X", "collection_ids": []},
                           headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (404, "template_not_found")
+
+
+async def test_template_update_notice_diff_apply_and_dismiss(client, idp, world):
+    """SK adım 5: şablonun yeni sürümü listede ve asistanda görünür; fark → taslağa uygula (yayın ayrı, kurum
+    kuralıyla); eski sürüme uygulama reddedilir; "şimdilik değil" o sürümü kapatır, daha yenisinde yeniden çıkar."""
+    from datetime import UTC, datetime
+    t = await _setup(client, idp, world)
+    doc = {"slug": "satin-alma", "name": "Satın alma", "description": "Teklifler", "model": "strong",
+           "tools": ["search_documents"], "system_prompt": "Kısa cevap ver."}
+    at = datetime(2026, 10, 28, tzinfo=UTC)
+    world.catalog_templates[:] = [(doc, 1, at, None)]
+    a = await _create(client, [], "Satın alma", template="satin-alma")
+    assert a["template_update"] is None
+    world.catalog_templates[:] = [({**doc, "system_prompt": "Tablo ver.", "tools": ["search_documents", "calculate"]},
+                                   2, at, None)]
+    (row,) = [x for x in (await client.get("/assistants")).json() if x["id"] == a["id"]]
+    assert row["template_update"] == 2
+    d = (await client.get(f"/assistants/{a['id']}/template-update")).json()
+    assert (d["from_version"], d["to_version"], d["current"]["system_prompt"], d["proposed"]["system_prompt"]) == \
+        (1, 2, "Kısa cevap ver.", "Tablo ver.")
+    r = await client.post(f"/assistants/{a['id']}/template-update", json={"version": 1}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "template_update_stale")
+    r = await client.post(f"/assistants/{a['id']}/template-update", json={"version": 2}, headers=CSRF)
+    assert r.status_code == 200, r.text
+    u = r.json()
+    assert u["template_update"] is None and u["has_unpublished_changes"] is True        # yayın kurumun kuralıyla
+    assert u["definition"]["system_prompt"] == "Tablo ver." and "calculate" in u["definition"]["tools"]
+    assert (await client.get(f"/assistants/{a['id']}/template-update")).status_code == 404
+    world.catalog_templates[:] = [({**doc, "system_prompt": "Üçüncü."}, 3, at, None)]
+    assert (await client.post(f"/assistants/{a['id']}/template-update/dismiss", json={"version": 3},
+                              headers=CSRF)).status_code == 204
+    assert (await client.get(f"/assistants/{a['id']}")).json()["template_update"] is None
+    world.catalog_templates[:] = [({**doc, "system_prompt": "Dördüncü."}, 4, at, None)]
+    assert (await client.get(f"/assistants/{a['id']}")).json()["template_update"] == 4
+    actions = [x for _, x, _, _ in world.audit if x.startswith("assistant.template_")]
+    assert actions == ["assistant.template_applied", "assistant.template_update_dismissed"]
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    assert (await client.get(f"/assistants/{a['id']}/template-update")).status_code == 403
