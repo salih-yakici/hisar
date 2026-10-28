@@ -16,3 +16,7 @@ export type OpsLimits = components["schemas"]["OpsLimitsOut"]
 export type OpsLimit = components["schemas"]["OpsLimitOut"]
 export type OpsSsoRow = components["schemas"]["OpsSsoRowOut"]
 export type OpsSsoDetail = components["schemas"]["OpsSsoDetailOut"]
+export type OpsTemplateRow = components["schemas"]["OpsTemplateRowOut"]
+export type OpsTemplateDetail = components["schemas"]["OpsTemplateDetailOut"]
+export type OpsTemplateCard = components["schemas"]["TemplateOut"]
+export type TemplateAudience = "all" | "selected"

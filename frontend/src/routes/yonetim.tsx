@@ -5,7 +5,7 @@ import { OPS_NAV_GROUPS } from "@/app/navigation"
 import { AppShell } from "@/app/app-shell"
 import { opsMeQueryOptions } from "@/features/ops/api"
 import { OpsUserMenu } from "@/features/ops/components/ops-user-menu"
-import { useOpsMe } from "@/features/ops/hooks"
+import { useIsPlatformOperator, useOpsMe } from "@/features/ops/hooks"
 import { ApiError } from "@/lib/api-error"
 import { CurrencyProvider } from "@/lib/currency"
 import { isOpsHost } from "@/lib/ops-host"
@@ -27,10 +27,15 @@ export const Route = createFileRoute("/yonetim")({
 function OpsLayout() {
   const { t } = useTranslation()
   const me = useOpsMe()
+  const operator = useIsPlatformOperator()
+  // Katalog editörü yalnızca Şablonlar'ı görür (SK); yetki backend'de (operator_role_required)
+  const groups = operator
+    ? OPS_NAV_GROUPS
+    : OPS_NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.catalogEditor) }))
   return (
     <AppShell
-      groups={OPS_NAV_GROUPS}
-      homeTo="/yonetim/basvurular"
+      groups={groups}
+      homeTo={operator ? "/yonetim/basvurular" : "/yonetim/sablonlar"}
       tenantName={t("Operatör konsolu")}
       footer={t("Müşteri içeriği burada görünmez")}
       headerEnd={<OpsUserMenu />}

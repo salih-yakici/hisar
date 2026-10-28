@@ -232,6 +232,7 @@ class OpsTemplateDetailOut(BaseModel):
     latest_version: int | None
     created_by: str
     updated_at: datetime
+    draft: dict                     # katalog biçimi (form düzenlemesi)
     draft_yaml: str
     card: TemplateOut | None        # taslağın katalog kartı önizlemesi; kurala uymuyorsa yok
     problem: str | None = None
@@ -241,7 +242,9 @@ class OpsTemplateDetailOut(BaseModel):
 
 
 class OpsTemplateDraftIn(BaseModel):
-    yaml: str = Field(min_length=1)
+    """Taslak: YAML (dosya / yapıştırma) ya da formdan katalog sözlüğü — ikisinden yalnızca biri."""
+    yaml: str | None = Field(default=None, min_length=1)
+    document: dict | None = None
 
 
 class OpsTemplateAudienceIn(BaseModel):

@@ -1321,6 +1321,11 @@
             "title": "Created By",
             "type": "string"
           },
+          "draft": {
+            "additionalProperties": true,
+            "title": "Draft",
+            "type": "object"
+          },
           "draft_yaml": {
             "title": "Draft Yaml",
             "type": "string"
@@ -1392,6 +1397,7 @@
           "latest_version",
           "created_by",
           "updated_at",
+          "draft",
           "draft_yaml",
           "card",
           "unpublished_changes",
@@ -1402,16 +1408,33 @@
         "type": "object"
       },
       "OpsTemplateDraftIn": {
+        "description": "Taslak: YAML (dosya / yapıştırma) ya da formdan katalog sözlüğü — ikisinden yalnızca biri.",
         "properties": {
+          "document": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document"
+          },
           "yaml": {
-            "minLength": 1,
-            "title": "Yaml",
-            "type": "string"
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yaml"
           }
         },
-        "required": [
-          "yaml"
-        ],
         "title": "OpsTemplateDraftIn",
         "type": "object"
       },
@@ -2708,7 +2731,7 @@
     },
     "/ops/templates/draft": {
       "post": {
-        "description": "Taslağı kaydet (yoksa oluşur): katalog biçiminde YAML; SD'nin dışa aktardığı dosya olduğu gibi yüklenir.",
+        "description": "Taslağı kaydet (yoksa oluşur): katalog biçiminde YAML (SD'nin dışa aktardığı dosya olduğu gibi) ya da form.",
         "operationId": "save_draft_ops_templates_draft_post",
         "requestBody": {
           "content": {

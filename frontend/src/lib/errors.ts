@@ -354,6 +354,11 @@ export function errorMessage(error: unknown): string {
       })
     }
   }
+  // Şablon kataloğu (SK, operatör konsolu): kuralın nedeni operatörün kendi girdisine dair, iletiye eklenir
+  if (error instanceof ApiError && (error.code === "template_invalid" || error.code === "template_audience_invalid")) {
+    const reason = error.details.find((d) => d.field === "reason")?.issue
+    if (reason) return translate("{{message}} Neden: {{reason}}", { message: messageForCode(error.code), reason })
+  }
   return messageForCode(error instanceof ApiError ? error.code : "unexpected_error")
 }
 

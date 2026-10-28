@@ -224,10 +224,15 @@ async def test_catalog_editor_uploads_yaml_publishes_and_withdraws(client, parts
     assert (r.json()["latest_version"], r.json()["audience_tenants"]) == (1, ["acme"])
     rows = {x["slug"]: x for x in (await client.get("/ops/templates")).json()}
     assert rows["satin-alma"]["status"] == "published" and rows["genel-dokuman"]["source"] == "builtin"
+    r = await client.post("/ops/templates/draft", json={"yaml": yaml_text, "document": {}}, headers=CSRF)
+    assert r.status_code == 422                                                       # ikisinden yalnızca biri
+    form = {**d["draft"], "name": "Satın alma (form)"}
+    r = await client.post("/ops/templates/draft", json={"document": form}, headers=CSRF)
+    assert (r.json()["card"]["name"], r.json()["unpublished_changes"]) == ("Satın alma (form)", True)
     r = await client.post("/ops/templates/satin-alma/withdraw", json={"reason": "Kategori yanlış"}, headers=CSRF)
     assert r.json()["status"] == "withdrawn"
     events = r.json()["events"]
-    assert [e["action"] for e in events] == ["withdrawn", "published", "draft_saved"]
+    assert [e["action"] for e in events] == ["withdrawn", "draft_saved", "published", "draft_saved"]
     assert {e["actor"] for e in events} == {"ops:nobetci@hisar.test"}
 
 

@@ -27,6 +27,7 @@ export function ReasonDialog({
   error,
   onConfirm,
   onReset,
+  placeholder,
 }: {
   trigger: ReactNode
   title: string
@@ -37,6 +38,7 @@ export function ReasonDialog({
   error: unknown
   onConfirm: (reason: string, close: () => void) => void
   onReset: () => void
+  placeholder?: string
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
@@ -73,7 +75,7 @@ export function ReasonDialog({
             onBlur={() => setTouched(true)}
             aria-invalid={touched && invalid}
             aria-describedby="ops-reason-help"
-            placeholder={t("Örn. kurum doğrulanamadı")}
+            placeholder={placeholder ?? t("Örn. kurum doğrulanamadı")}
           />
           <p
             id="ops-reason-help"

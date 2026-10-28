@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest"
 
-import { billingSchema, discountOf, toBillingBody } from "./schemas"
+import {
+  billingSchema,
+  discountOf,
+  templateFormSchema,
+  templateFormValues,
+  toBillingBody,
+  toTemplateDocument,
+} from "./schemas"
 
 describe("kurum fiyatı formu (ADR-030)", () => {
   it("indirim yüzdesi çarpana, boş bütçe sınırsıza", () => {
@@ -18,5 +25,39 @@ describe("kurum fiyatı formu (ADR-030)", () => {
     expect(billingSchema.safeParse({ discount: "", budget: "" }).success).toBe(false)
     expect(billingSchema.safeParse({ discount: "0", budget: "-1" }).success).toBe(false)
     expect(billingSchema.safeParse({ discount: "0", budget: "" }).success).toBe(true)
+  })
+})
+
+describe("şablon kartı formu (SK)", () => {
+  const draft = { slug: "satin-alma", name: "Eski", model: "medium", tools: ["search_documents"], skills: ["x"] }
+  it("form alanları taslağın öteki alanlarını korur, örnek sorular satırdan", () => {
+    const v = {
+      ...templateFormValues(draft),
+      name: " Satın alma ",
+      example_questions: "Teklif?\n\n Süre? ",
+      system_prompt: "Kısa",
+    }
+    expect(toTemplateDocument(draft, v)).toEqual({
+      ...draft,
+      name: "Satın alma",
+      description: "",
+      category: "Genel",
+      example_questions: ["Teklif?", "Süre?"],
+      system_prompt: "Kısa",
+    })
+  })
+  it("yeni şablon model strong ile başlar; kısa ad biçimi denetlenir", () => {
+    const v = {
+      slug: "yeni-sablon",
+      name: "Yeni",
+      description: "D",
+      category: "",
+      example_questions: "",
+      system_prompt: "T",
+    }
+    expect(toTemplateDocument(undefined, v).model).toBe("strong")
+    expect(templateFormSchema.safeParse(v).success).toBe(true)
+    expect(templateFormSchema.safeParse({ ...v, slug: "Yeni Şablon" }).success).toBe(false)
+    expect(templateFormSchema.safeParse({ ...v, system_prompt: " " }).success).toBe(false)
   })
 })

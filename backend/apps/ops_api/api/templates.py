@@ -43,8 +43,11 @@ async def get_template(slug: str, _: SessionData = Depends(catalog_operator),
 @router.post("/draft", response_model=OpsTemplateDetailOut)
 async def save_draft(body: OpsTemplateDraftIn, op: SessionData = Depends(catalog_operator),
                      svc: TemplateCatalogAdmin = Depends(get_template_catalog)):
-    """Taslağı kaydet (yoksa oluşur): katalog biçiminde YAML; SD'nin dışa aktardığı dosya olduğu gibi yüklenir."""
-    return _detail(await svc.save_draft(_actor(op), _parse_yaml(body.yaml)))
+    """Taslağı kaydet (yoksa oluşur): katalog biçiminde YAML (SD'nin dışa aktardığı dosya olduğu gibi) ya da form."""
+    if (body.yaml is None) == (body.document is None):
+        raise AppError("validation_error", 422, "Taslak için YAML ya da form alanlarından yalnızca biri gönderilir")
+    raw = _parse_yaml(body.yaml) if body.yaml is not None else _jsonable(body.document or {})
+    return _detail(await svc.save_draft(_actor(op), raw))
 
 
 @router.post("/{slug}/publish", response_model=OpsTemplateDetailOut)
@@ -71,9 +74,17 @@ def _parse_yaml(source: str) -> dict:
     try:
         raw = yaml.safe_load(source)
     except yaml.YAMLError:
-        raise AppError("template_invalid", 422, "YAML okunamadı; dosyanın biçimini kontrol et") from None
+        raise _invalid("YAML okunamadı; dosyanın biçimini kontrol et") from None
     if not isinstance(raw, dict):
-        raise AppError("template_invalid", 422, "YAML bir şablon sözlüğü olmalı (slug, name, …)")
+        raise _invalid("YAML bir şablon sözlüğü olmalı (slug, name, …)")
+    return _jsonable(raw)
+
+
+def _invalid(reason: str) -> AppError:
+    return AppError("template_invalid", 422, reason, [{"field": "reason", "issue": reason}])
+
+
+def _jsonable(raw: dict) -> dict:
     return json.loads(json.dumps(raw, ensure_ascii=False, default=str))      # tarih vb. → metin (jsonb)
 
 
@@ -82,7 +93,7 @@ def _detail(d: CatalogDetail) -> OpsTemplateDetailOut:
     return OpsTemplateDetailOut(
         slug=e.slug, status=e.status, audience=e.audience, audience_tenants=list(d.audience_slugs),
         latest_version=e.latest_version, created_by=e.created_by, updated_at=e.updated_at,
-        draft_yaml=yaml.safe_dump(e.draft, allow_unicode=True, sort_keys=False, width=110),
+        draft=e.draft, draft_yaml=yaml.safe_dump(e.draft, allow_unicode=True, sort_keys=False, width=110),
         card=template_out(d.template) if d.template else None, problem=d.problem,
         unpublished_changes=d.unpublished_changes,
         versions=[OpsTemplateVersionOut(**v.__dict__) for v in e.versions],

@@ -48,3 +48,10 @@ describe("hata kodu eşlemesi", () => {
     expect(errorReference(new Error("x"))).toBeNull()
   })
 })
+
+describe("şablon kataloğu nedeni (SK)", () => {
+  it("kuralın nedeni iletiye eklenir", () => {
+    const e = new ApiError(422, "template_invalid", null, [{ field: "reason", issue: "Bilinmeyen araç: rm" }])
+    expect(errorMessage(e)).toMatch(/katalog kurallarına uymuyor.*Neden: Bilinmeyen araç: rm/)
+  })
+})

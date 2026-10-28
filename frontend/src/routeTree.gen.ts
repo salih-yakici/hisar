@@ -45,6 +45,9 @@ import { Route as AppSkillerSlugRouteImport } from './routes/_app/skiller/$slug'
 import { Route as AppSkillerYeniRouteImport } from './routes/_app/skiller/yeni'
 import { Route as YonetimKurumlarIndexRouteImport } from './routes/yonetim/kurumlar/index'
 import { Route as YonetimKurumlarSlugRouteImport } from './routes/yonetim/kurumlar/$slug'
+import { Route as YonetimSablonlarIndexRouteImport } from './routes/yonetim/sablonlar/index'
+import { Route as YonetimSablonlarSlugRouteImport } from './routes/yonetim/sablonlar/$slug'
+import { Route as YonetimSablonlarYeniRouteImport } from './routes/yonetim/sablonlar/yeni'
 import { Route as AppAnalitikKosularIndexRouteImport } from './routes/_app/analitik_.kosular.index'
 import { Route as AppAnalitikKosularRunIdRouteImport } from './routes/_app/analitik_.kosular.$runId'
 import { Route as AppAsistanlarAssistantIdIstatistikRouteImport } from './routes/_app/asistanlar/$assistantId_.istatistik'
@@ -230,6 +233,21 @@ const YonetimKurumlarSlugRoute = YonetimKurumlarSlugRouteImport.update({
   path: '/kurumlar/$slug',
   getParentRoute: () => YonetimRoute,
 } as any)
+const YonetimSablonlarIndexRoute = YonetimSablonlarIndexRouteImport.update({
+  id: '/sablonlar/',
+  path: '/sablonlar/',
+  getParentRoute: () => YonetimRoute,
+} as any)
+const YonetimSablonlarSlugRoute = YonetimSablonlarSlugRouteImport.update({
+  id: '/sablonlar/$slug',
+  path: '/sablonlar/$slug',
+  getParentRoute: () => YonetimRoute,
+} as any)
+const YonetimSablonlarYeniRoute = YonetimSablonlarYeniRouteImport.update({
+  id: '/sablonlar/yeni',
+  path: '/sablonlar/yeni',
+  getParentRoute: () => YonetimRoute,
+} as any)
 const AppAnalitikKosularIndexRoute = AppAnalitikKosularIndexRouteImport.update({
   id: '/analitik_/kosular/',
   path: '/analitik/kosular/',
@@ -279,10 +297,13 @@ export interface FileRoutesByFullPath {
   '/skiller/$slug': typeof AppSkillerSlugRoute
   '/skiller/yeni': typeof AppSkillerYeniRoute
   '/yonetim/kurumlar/$slug': typeof YonetimKurumlarSlugRoute
+  '/yonetim/sablonlar/$slug': typeof YonetimSablonlarSlugRoute
+  '/yonetim/sablonlar/yeni': typeof YonetimSablonlarYeniRoute
   '/asistanlar/': typeof AppAsistanlarIndexRoute
   '/koleksiyonlar/': typeof AppKoleksiyonlarIndexRoute
   '/skiller/': typeof AppSkillerIndexRoute
   '/yonetim/kurumlar/': typeof YonetimKurumlarIndexRoute
+  '/yonetim/sablonlar/': typeof YonetimSablonlarIndexRoute
   '/analitik/kosular/$runId': typeof AppAnalitikKosularRunIdRoute
   '/asistanlar/$assistantId/istatistik': typeof AppAsistanlarAssistantIdIstatistikRoute
   '/analitik/kosular/': typeof AppAnalitikKosularIndexRoute
@@ -318,10 +339,13 @@ export interface FileRoutesByTo {
   '/skiller/$slug': typeof AppSkillerSlugRoute
   '/skiller/yeni': typeof AppSkillerYeniRoute
   '/yonetim/kurumlar/$slug': typeof YonetimKurumlarSlugRoute
+  '/yonetim/sablonlar/$slug': typeof YonetimSablonlarSlugRoute
+  '/yonetim/sablonlar/yeni': typeof YonetimSablonlarYeniRoute
   '/asistanlar': typeof AppAsistanlarIndexRoute
   '/koleksiyonlar': typeof AppKoleksiyonlarIndexRoute
   '/skiller': typeof AppSkillerIndexRoute
   '/yonetim/kurumlar': typeof YonetimKurumlarIndexRoute
+  '/yonetim/sablonlar': typeof YonetimSablonlarIndexRoute
   '/analitik/kosular/$runId': typeof AppAnalitikKosularRunIdRoute
   '/asistanlar/$assistantId/istatistik': typeof AppAsistanlarAssistantIdIstatistikRoute
   '/analitik/kosular': typeof AppAnalitikKosularIndexRoute
@@ -360,10 +384,13 @@ export interface FileRoutesById {
   '/_app/skiller/$slug': typeof AppSkillerSlugRoute
   '/_app/skiller/yeni': typeof AppSkillerYeniRoute
   '/yonetim/kurumlar/$slug': typeof YonetimKurumlarSlugRoute
+  '/yonetim/sablonlar/$slug': typeof YonetimSablonlarSlugRoute
+  '/yonetim/sablonlar/yeni': typeof YonetimSablonlarYeniRoute
   '/_app/asistanlar/': typeof AppAsistanlarIndexRoute
   '/_app/koleksiyonlar/': typeof AppKoleksiyonlarIndexRoute
   '/_app/skiller/': typeof AppSkillerIndexRoute
   '/yonetim/kurumlar/': typeof YonetimKurumlarIndexRoute
+  '/yonetim/sablonlar/': typeof YonetimSablonlarIndexRoute
   '/_app/analitik_/kosular/$runId': typeof AppAnalitikKosularRunIdRoute
   '/_app/asistanlar/$assistantId_/istatistik': typeof AppAsistanlarAssistantIdIstatistikRoute
   '/_app/analitik_/kosular/': typeof AppAnalitikKosularIndexRoute
@@ -402,10 +429,13 @@ export interface FileRouteTypes {
     | '/skiller/$slug'
     | '/skiller/yeni'
     | '/yonetim/kurumlar/$slug'
+    | '/yonetim/sablonlar/$slug'
+    | '/yonetim/sablonlar/yeni'
     | '/asistanlar/'
     | '/koleksiyonlar/'
     | '/skiller/'
     | '/yonetim/kurumlar/'
+    | '/yonetim/sablonlar/'
     | '/analitik/kosular/$runId'
     | '/asistanlar/$assistantId/istatistik'
     | '/analitik/kosular/'
@@ -441,10 +471,13 @@ export interface FileRouteTypes {
     | '/skiller/$slug'
     | '/skiller/yeni'
     | '/yonetim/kurumlar/$slug'
+    | '/yonetim/sablonlar/$slug'
+    | '/yonetim/sablonlar/yeni'
     | '/asistanlar'
     | '/koleksiyonlar'
     | '/skiller'
     | '/yonetim/kurumlar'
+    | '/yonetim/sablonlar'
     | '/analitik/kosular/$runId'
     | '/asistanlar/$assistantId/istatistik'
     | '/analitik/kosular'
@@ -482,10 +515,13 @@ export interface FileRouteTypes {
     | '/_app/skiller/$slug'
     | '/_app/skiller/yeni'
     | '/yonetim/kurumlar/$slug'
+    | '/yonetim/sablonlar/$slug'
+    | '/yonetim/sablonlar/yeni'
     | '/_app/asistanlar/'
     | '/_app/koleksiyonlar/'
     | '/_app/skiller/'
     | '/yonetim/kurumlar/'
+    | '/yonetim/sablonlar/'
     | '/_app/analitik_/kosular/$runId'
     | '/_app/asistanlar/$assistantId_/istatistik'
     | '/_app/analitik_/kosular/'
@@ -753,6 +789,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof YonetimKurumlarSlugRouteImport
       parentRoute: typeof YonetimRoute
     }
+    '/yonetim/sablonlar/': {
+      id: '/yonetim/sablonlar/'
+      path: '/sablonlar'
+      fullPath: '/yonetim/sablonlar/'
+      preLoaderRoute: typeof YonetimSablonlarIndexRouteImport
+      parentRoute: typeof YonetimRoute
+    }
+    '/yonetim/sablonlar/$slug': {
+      id: '/yonetim/sablonlar/$slug'
+      path: '/sablonlar/$slug'
+      fullPath: '/yonetim/sablonlar/$slug'
+      preLoaderRoute: typeof YonetimSablonlarSlugRouteImport
+      parentRoute: typeof YonetimRoute
+    }
+    '/yonetim/sablonlar/yeni': {
+      id: '/yonetim/sablonlar/yeni'
+      path: '/sablonlar/yeni'
+      fullPath: '/yonetim/sablonlar/yeni'
+      preLoaderRoute: typeof YonetimSablonlarYeniRouteImport
+      parentRoute: typeof YonetimRoute
+    }
     '/_app/analitik_/kosular/': {
       id: '/_app/analitik_/kosular/'
       path: '/analitik/kosular'
@@ -845,7 +902,10 @@ interface YonetimRouteChildren {
   YonetimSsoRoute: typeof YonetimSsoRoute
   YonetimIndexRoute: typeof YonetimIndexRoute
   YonetimKurumlarSlugRoute: typeof YonetimKurumlarSlugRoute
+  YonetimSablonlarSlugRoute: typeof YonetimSablonlarSlugRoute
+  YonetimSablonlarYeniRoute: typeof YonetimSablonlarYeniRoute
   YonetimKurumlarIndexRoute: typeof YonetimKurumlarIndexRoute
+  YonetimSablonlarIndexRoute: typeof YonetimSablonlarIndexRoute
 }
 
 const YonetimRouteChildren: YonetimRouteChildren = {
@@ -857,7 +917,10 @@ const YonetimRouteChildren: YonetimRouteChildren = {
   YonetimSsoRoute: YonetimSsoRoute,
   YonetimIndexRoute: YonetimIndexRoute,
   YonetimKurumlarSlugRoute: YonetimKurumlarSlugRoute,
+  YonetimSablonlarSlugRoute: YonetimSablonlarSlugRoute,
+  YonetimSablonlarYeniRoute: YonetimSablonlarYeniRoute,
   YonetimKurumlarIndexRoute: YonetimKurumlarIndexRoute,
+  YonetimSablonlarIndexRoute: YonetimSablonlarIndexRoute,
 }
 
 const YonetimRouteWithChildren =

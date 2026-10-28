@@ -52,3 +52,52 @@ export const toPriceBody = (v: PriceInput) => ({
   price_out: Math.round(number(v.priceOut) * 10_000) / 10_000,
   reason: v.reason.trim(),
 })
+
+/** Şablon kartı formu (SK): katalog biçiminin kart alanları ve talimat; geri kalanı (model, araçlar, skill'ler)
+ * taslakta olduğu gibi kalır, YAML sekmesinden değişir. Kurallar backend'de (`parse_template`); burada yalnızca boşluk
+ * ve biçim. Kısa ad yalnızca yeni şablonda girilir. */
+export const templateFormSchema = z.object({
+  slug: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/, k("Küçük harf, rakam ve tire; 3–50 karakter (ör. satin-alma).")),
+  name: z.string().trim().min(1, k("Şablonun adını yaz.")),
+  description: z.string().trim().min(1, k("Kartta görünecek kısa açıklamayı yaz.")),
+  category: z.string().trim().max(40, k("En fazla 40 karakter.")),
+  example_questions: z.string(),
+  system_prompt: z.string().trim().min(1, k("Asistanın talimatını yaz.")),
+})
+
+export type TemplateFormInput = z.input<typeof templateFormSchema>
+
+export function templateFormValues(draft: Record<string, unknown> | undefined): TemplateFormInput {
+  const text = (key: string) => (typeof draft?.[key] === "string" ? (draft[key] as string) : "")
+  const questions = Array.isArray(draft?.example_questions) ? draft.example_questions.map(String) : []
+  return {
+    slug: text("slug"),
+    name: text("name"),
+    description: text("description"),
+    category: text("category"),
+    example_questions: questions.join("\n"),
+    system_prompt: text("system_prompt"),
+  }
+}
+
+/** Form → katalog sözlüğü: taslağın öteki alanları korunur; yeni şablonda model `strong`. */
+export function toTemplateDocument(
+  draft: Record<string, unknown> | undefined,
+  v: TemplateFormInput
+): Record<string, unknown> {
+  return {
+    ...(draft ?? { model: "strong" }),
+    slug: v.slug.trim(),
+    name: v.name.trim(),
+    description: v.description.trim(),
+    category: v.category.trim() || "Genel",
+    example_questions: v.example_questions
+      .split("\n")
+      .map((q) => q.trim())
+      .filter(Boolean),
+    system_prompt: v.system_prompt.trim(),
+  }
+}

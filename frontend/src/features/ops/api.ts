@@ -13,8 +13,11 @@ import type {
   OpsSsoRow,
   OpsTenant,
   OpsTenantAssistantHealth,
+  OpsTemplateDetail,
+  OpsTemplateRow,
   OpsTenantDetail,
   OpsTool,
+  TemplateAudience,
   TenantStatus,
 } from "./types"
 
@@ -33,6 +36,8 @@ export const opsKeys = {
   priceHistory: (model: string) => ["ops", "prices", model, "history"] as const,
   sso: ["ops", "sso"] as const,
   tenantSso: (slug: string) => ["ops", "tenant", slug, "sso"] as const,
+  templates: ["ops", "templates"] as const,
+  template: (slug: string) => ["ops", "templates", slug] as const,
 }
 
 export const opsMeQueryOptions = queryOptions({
@@ -76,8 +81,36 @@ export const reviewMcp = ({ id, approve, reason }: { id: string; approve: boolea
   api.post<void>(`/ops/mcp/${encodeURIComponent(id)}/review`, { approve, reason: reason ?? null })
 export const opsLogout = () => api.post<{ logout_url: string }>("/auth/logout")
 
+/** Şablon kataloğu (SK, ADR-080): platform-operator ya da catalog-editor. */
+export const templatesQueryOptions = queryOptions({
+  queryKey: opsKeys.templates,
+  queryFn: ({ signal }) => api.get<OpsTemplateRow[]>("/ops/templates", { signal }),
+})
+
+export const templateQueryOptions = (slug: string) =>
+  queryOptions({
+    queryKey: opsKeys.template(slug),
+    queryFn: ({ signal }) => api.get<OpsTemplateDetail>(`/ops/templates/${slugPath(slug)}`, { signal }),
+  })
+
+/** Taslak: YAML (dosya / yapıştırma) ya da form alanlarından katalog sözlüğü — ikisinden biri. */
+export const saveTemplateDraft = (body: { yaml: string } | { document: Record<string, unknown> }) =>
+  api.post<OpsTemplateDetail>("/ops/templates/draft", body)
+export const publishTemplate = ({ slug, ...body }: { slug: string; audience: TemplateAudience; tenants: string[] }) =>
+  api.post<OpsTemplateDetail>(`/ops/templates/${slugPath(slug)}/publish`, body)
+export const setTemplateAudience = ({
+  slug,
+  ...body
+}: {
+  slug: string
+  audience: TemplateAudience
+  tenants: string[]
+}) => api.put<OpsTemplateDetail>(`/ops/templates/${slugPath(slug)}/audience`, body)
+export const withdrawTemplate = ({ slug, reason }: { slug: string; reason: string }) =>
+  api.post<OpsTemplateDetail>(`/ops/templates/${slugPath(slug)}/withdraw`, { reason })
+
 /** Keycloak'a tam sayfa (hisar-ops realm'i, her seferinde parola + doğrulama kodu). */
-export const opsLoginUrl = (next = "/yonetim/basvurular") => `/api/auth/login?next=${encodeURIComponent(next)}`
+export const opsLoginUrl = (next = "/yonetim") => `/api/auth/login?next=${encodeURIComponent(next)}`
 export const setBilling = ({
   slug,
   body,

@@ -988,7 +988,8 @@ POST /ops/tenants/{slug}/sso/reject      {reason} → 204   POST …/sso/remove 
 GET  /ops/templates                      → [{slug, name, category, source: builtin|console, status, latest_version,
                                              audience, audience_tenants, tenants, assistants, updated_at}]
 GET  /ops/templates/{slug}               → şablon (aşağıda)
-POST /ops/templates/draft                {yaml} → şablon   (katalog biçimi; kısa ad YAML'dan, yoksa oluşur)
+POST /ops/templates/draft                {yaml} | {document} → şablon   (katalog biçimi, YAML ya da formdan sözlük; kısa ad
+                                         içinden, yoksa oluşur)
 POST /ops/templates/{slug}/publish       {audience: all|selected, tenants: [kısa ad]} → şablon   (yeni sürüm)
 PUT  /ops/templates/{slug}/audience      {audience, tenants} → şablon   (sürüm açılmaz)
 POST /ops/templates/{slug}/withdraw      {reason (3–500)} → şablon
@@ -996,12 +997,13 @@ POST /ops/templates/{slug}/withdraw      {reason (3–500)} → şablon
 
 Bu bölümde yalnızca `/ops/me` ve `/ops/templates*` katalog editörüne (`catalog-editor`) açıktır; geri kalanı
 `platform-operator` ister (`operator_role_required`). Şablon (SK, ADR-080) = `{slug, status, audience,
-audience_tenants: [kısa ad], latest_version, created_by, updated_at, draft_yaml, card: katalog kartı | null, problem,
+audience_tenants: [kısa ad], latest_version, created_by, updated_at, draft, draft_yaml, card: katalog kartı | null, problem,
 unpublished_changes, versions: [{version, published_by, published_at}], events: [{action, actor, at, version,
 audience, tenants (sayı), reason}]}`. Taslak ve yayım yerleşik şablonlarla aynı kurallardan geçer (`template_invalid`);
 `verified` ve `evaluation` yalnızca dosya kataloğunda. Yerleşik kısa ad alınamaz (`template_slug_taken`); değişmeyen
 taslak yeniden yayımlanmaz (`template_unchanged`); hedef ve geri çekme yalnızca yayındakinde
-(`template_not_published`); seçili hedefte en az bir, var olan kurum (`template_audience_invalid`). Kullanım
+(`template_not_published`); seçili hedefte en az bir, var olan kurum (`template_audience_invalid`). `template_invalid` ve
+`template_audience_invalid` nedeni `details: [{field: "reason", issue}]` ile döner (konsol iletiye ekler). Kullanım
 (`tenants`, `assistants`) yalnızca sayı.
 
 Fiyat yalnızca kurum modellerinde (`customer = true`; takma ad ayrı fiyatlanmaz → 404). PUT önce geçmişe ekler, sonra

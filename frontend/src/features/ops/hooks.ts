@@ -16,6 +16,12 @@ import {
   mcpQueryOptions,
   opsLogout,
   opsMeQueryOptions,
+  publishTemplate,
+  saveTemplateDraft,
+  setTemplateAudience,
+  templateQueryOptions,
+  templatesQueryOptions,
+  withdrawTemplate,
   priceHistoryQueryOptions,
   pricesQueryOptions,
   reactivateTenant,
@@ -31,6 +37,11 @@ import {
 import type { TenantStatus } from "./types"
 
 export const useOpsMe = () => useQuery(opsMeQueryOptions)
+/** Konsol rolü (SK): katalog editörü yalnızca Şablonlar'ı görür; yetki backend'de. */
+export const OPERATOR_ROLE = "platform-operator"
+export const useIsPlatformOperator = () => (useOpsMe().data?.roles ?? []).includes(OPERATOR_ROLE)
+export const useTemplates = () => useQuery(templatesQueryOptions)
+export const useTemplate = (slug: string) => useQuery(templateQueryOptions(slug))
 export const useApplications = () => useQuery(applicationsQueryOptions)
 export const useTenants = (status?: TenantStatus) => useQuery(tenantsQueryOptions(status))
 export const useTenant = (slug: string) => useQuery(tenantQueryOptions(slug))
@@ -68,3 +79,7 @@ export const useResetTenantLimit = () => useOpsMutation(resetTenantLimit)
 export const useApproveSso = () => useOpsMutation(approveSso)
 export const useRejectSso = () => useOpsMutation(rejectSso)
 export const useRemoveSso = () => useOpsMutation(removeSso)
+export const useSaveTemplateDraft = () => useOpsMutation(saveTemplateDraft)
+export const usePublishTemplate = () => useOpsMutation(publishTemplate)
+export const useSetTemplateAudience = () => useOpsMutation(setTemplateAudience)
+export const useWithdrawTemplate = () => useOpsMutation(withdrawTemplate)

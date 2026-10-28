@@ -10,6 +10,7 @@ import {
   KeyRoundIcon,
   LogInIcon,
   LayoutDashboardIcon,
+  LayoutTemplateIcon,
   LibraryIcon,
   MessageSquareIcon,
   PlugIcon,
@@ -50,12 +51,15 @@ export interface NavItem {
     | "/yonetim/fiyatlar"
     | "/yonetim/mcp"
     | "/yonetim/araclar"
+    | "/yonetim/sablonlar"
   label: string
   icon: LucideIcon
   /** Etkinlik eşlemesi: bu önekle başlayan ama daha özel bir öğeye ait olmayan yollar */
   exact?: boolean
   /** Yalnızca owner/admin görür (arayüz kolaylığı; yetki backend'de) */
   managerOnly?: boolean
+  /** Operatör konsolu: katalog editörü (catalog-editor) de görür; öteki öğeler yalnızca platform-operator (SK) */
+  catalogEditor?: boolean
 }
 
 export interface NavGroup {
@@ -114,6 +118,7 @@ export const OPS_NAV_GROUPS: NavGroup[] = [
       { to: "/yonetim/fiyatlar", label: k("Fiyatlar"), icon: TagIcon },
       { to: "/yonetim/mcp", label: k("MCP onayları"), icon: PlugIcon },
       { to: "/yonetim/sso", label: k("SSO onayları"), icon: LogInIcon },
+      { to: "/yonetim/sablonlar", label: k("Şablonlar"), icon: LayoutTemplateIcon, catalogEditor: true },
       { to: "/yonetim/araclar", label: k("Araçlar"), icon: WrenchIcon },
     ],
   },

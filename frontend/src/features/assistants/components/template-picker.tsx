@@ -267,7 +267,8 @@ export function TemplateBrowser({
   )
 }
 
-function TemplatePreview({ template: tpl, actions }: { template: Template; actions: ReactNode }) {
+/** Katalog kartı önizlemesi; operatör konsolu da taslağı bununla gösterir (SK, rotadan). */
+export function TemplatePreview({ template: tpl, actions }: { template: Template; actions?: ReactNode }) {
   const { t } = useTranslation()
   const tools = tpl.definition.tools.map((x) => t(toolLabel(x)))
   return (

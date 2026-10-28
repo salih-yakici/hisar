@@ -104,6 +104,8 @@ async def test_draft_rules(raw, code):
     with pytest.raises(AppError) as exc:
         await _svc().save_draft("ops:a", raw)
     assert exc.value.code == code
+    if code == "template_invalid":                                    # konsol nedeni gösterir
+        assert exc.value.details == [{"field": "reason", "issue": exc.value.message}]
 
 
 @pytest.mark.parametrize("audience,tenants,message", [

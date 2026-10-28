@@ -299,7 +299,7 @@ export interface paths {
         put?: never;
         /**
          * Save Draft
-         * @description Taslağı kaydet (yoksa oluşur): katalog biçiminde YAML; SD'nin dışa aktardığı dosya olduğu gibi yüklenir.
+         * @description Taslağı kaydet (yoksa oluşur): katalog biçiminde YAML (SD'nin dışa aktardığı dosya olduğu gibi) ya da form.
          */
         post: operations["save_draft_ops_templates_draft_post"];
         delete?: never;
@@ -1168,6 +1168,10 @@ export interface components {
             card: components["schemas"]["TemplateOut"] | null;
             /** Created By */
             created_by: string;
+            /** Draft */
+            draft: {
+                [key: string]: unknown;
+            };
             /** Draft Yaml */
             draft_yaml: string;
             /** Events */
@@ -1193,10 +1197,17 @@ export interface components {
             /** Versions */
             versions: components["schemas"]["OpsTemplateVersionOut"][];
         };
-        /** OpsTemplateDraftIn */
+        /**
+         * OpsTemplateDraftIn
+         * @description Taslak: YAML (dosya / yapıştırma) ya da formdan katalog sözlüğü — ikisinden yalnızca biri.
+         */
         OpsTemplateDraftIn: {
+            /** Document */
+            document?: {
+                [key: string]: unknown;
+            } | null;
             /** Yaml */
-            yaml: string;
+            yaml?: string | null;
         };
         /** OpsTemplateEventOut */
         OpsTemplateEventOut: {
