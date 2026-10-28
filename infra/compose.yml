@@ -202,7 +202,7 @@ services:
 
   litellm:
     <<: *restart
-    image: ghcr.io/berriai/litellm:v1.103.2@sha256:f63fb81b831b170ec16851e23c36ac5bf52ef106b271406429524a2ed730bbfd
+    image: ghcr.io/berriai/litellm:v1.103.4@sha256:8a372e5c22acddcd78e86a68e1c054bd97768ae600006a776475d2d8d4e7574b
     depends_on:
       postgres: {condition: service_healthy}
     environment:
