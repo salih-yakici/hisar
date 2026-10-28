@@ -9,7 +9,8 @@ değişiklikleri var olan asistanları değiştirmez — `version` hangi sürüm
 - Model takma adı (`strong` / `medium`), araçlar yerleşik havuzdan (docs/07), en fazla
   `tools_per_assistant`.
 - `category`: şablon seçim ekranındaki süzgeç (ör. İnsan kaynakları, Hukuk, Finans, Genel); yoksa "Genel".
-- portal-api açılışta okur ve doğrular; hatalı şablon servisi başlatmaz.
+- portal-api ve ops-api açılışta okur ve doğrular; hatalı şablon servisi başlatmaz. Konsoldan yayımlanan şablonlar
+  için aşağıda **Konsoldan yayım**.
 
 ## Kurumdan gelen şablon (SD)
 
@@ -27,6 +28,17 @@ denetim kaydına girer). Kataloğa eklemeden önce:
 5. **Doğrulama:** `verified: false` kalır; doğrulanmış sayılmak için en az 40 senaryoluk değerlendirme gerekir.
 6. **Yükleme denemesi:** dosyayı `catalog/`'a koy, `cd backend && uv run pytest -q tests/modules/studio` (yükleyici
    kuralları), commit; sunucuda `guncelle.sh`.
+
+## Konsoldan yayım (SK, ADR-080)
+
+Şablonu bütün kurumlara ya da seçtiklerine commit ve `guncelle.sh` olmadan yaymak için operatör konsolu › **Şablonlar**
+(`platform-operator` ya da yalnızca katalog için `catalog-editor`; hesap: `make kc-operator email=… rol=catalog-editor`).
+YAML'ı (yukarıdaki listeden geçmiş, kurumdan gelen dosya dahil) yükle → taslak → **Yayımla** (hedef: bütün kurumlar ya
+da kısa adla seçili kurumlar). Kurallar bu klasördeki şablonlarla aynı; `verified` ve `evaluation` yalnızca burada
+(değerlendirme seti git'te). Kısa ad buradaki bir dosyayla çakışamaz. Yayımlanan sürüm değişmez; yeni sürüm, o
+şablondan kurulmuş asistanlara portalda bildirim olarak gider (kurum farkı görüp taslağa uygular). **Geri çek** yeni
+kurulumu kapatır, var olan asistanlar çalışır. Bütün kurumlara kalıcı şablon (doğrulanmış olacaksa) yine bu klasöre
+dosya olarak eklenir.
 
 ## Skill'ler (`skills/<slug>/`, ADR-045)
 

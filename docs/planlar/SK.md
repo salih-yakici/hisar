@@ -57,3 +57,13 @@ DB testleri (izinler: `hisar_app` yazamaz, `hisar_ops` kurum tablosu göremez; h
 (yayım değişmezliği, kısa ad çakışması, hedef, geri çekme, taslağa uygulamanın kurum alanlarını koruması), API
 testleri (katalog editörünün yetki sınırı), ön yüz (vitest, tsc, eslint, prettier, ekran görüntüleri iki boyut),
 e2e yalnızca TL isterse.
+
+## Uygulama notları (2026-10-28)
+- Adım 1–5 commit'lendi; adım 6 belge + katalogdaki "Yeni" rozeti (planın Portal maddesi, adım 1'de yalnızca alan
+  eklenmişti).
+- Plandan farklar (anayasa ya da kural gereği): hedef tablosu `catalog_template_audience` kurum kimliği taşıdığı için
+  RLS + FORCE (plan "RLS yok" diyordu; kiracı süzgeci değişmezi). Kiracısız operatör işlemlerinin denetimi kurumun
+  `audit_log`'una değil, studio'nun yalnızca eklenen `catalog_template_events` tablosuna (göç 0072) yazılır; kullanım
+  sayısı `catalog_template_usage()` ile. Kurum kısa adı ↔ kimlik platform dizininden, bağlamada (studio dizin tablosunu
+  okumaz). Taslak ucu form için `{document}` da alır; kural nedeni `details.reason` ile konsolda gösterilir.
+- Kapatılan sürüm asistan satırında (`assistants.template_dismissed_version`, göç 0073).

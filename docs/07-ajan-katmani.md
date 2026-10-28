@@ -143,10 +143,15 @@ Her müşteri için ayrı ayrı, kanıt biriktikten sonra ilerlenir.
 
 ## Şablon ve çatallama
 
-Katalog şablonu `catalog/<slug>.yaml` (1.6 kararı: tabloda değil, sürümlü dosya).
+Katalog şablonu iki kaynaktan (SK, ADR-080): yerleşik `catalog/<slug>.yaml` (sürümlü dosya, her kurumda) ve operatör
+konsolundan yayımlanan şablon (veritabanı; bütün ya da seçili kurumlar, yayımlanan sürüm değişmez). İkisi de aynı
+kurallardan geçer (`studio/domain/template_rules.parse_template`); `verified` yalnızca dosya kataloğunda.
 
 Müşteri çatallar → kiracıya kopya oluşur (`assistants`), `template_slug`/`template_version`
-dolar, müşteri kendi koleksiyonunu bağlar (`assistant_collections`) ve promptu düzenler.
+dolar, müşteri kendi koleksiyonunu bağlar (`assistant_collections`) ve promptu düzenler. Şablonun yeni sürümü var
+olan asistanı değiştirmez; asistan sayfasında bildirim çıkar, kurum farkı görüp **Taslağa uygula** der (yalnızca
+şablondan gelen alanlar değişir, bağlantılar / alt asistanlar / kurumun skill'leri / koleksiyonlar / gruplar
+korunur) ya da **Şimdilik değil**; yayın kurumun kuralıyla.
 
 Arayüzde ayrım görünür olsun:
 - **Doğrulanmış şablon** — değerlendirme seti var, siz garanti ediyorsunuz

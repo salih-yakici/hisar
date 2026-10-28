@@ -187,6 +187,22 @@ Dar ekranda tablo yerine kart listesi. Onboarding 2. adımı: hazır dokümanı 
 
 Üç tıkta çalışan asistan. Prompt düzenleme opsiyonel, varsayılan gizli.
 
+Katalogda yerleşik şablonlar ve operatörün kuruma yayımladıkları (SK) aynı kartla; operatör şablonu ilk 14 gün
+**Yeni** rozetli. Şablonun yeni sürümü yayımlanınca Asistanlar listesinde "Şablonda vN var" rozeti, asistan sayfasında
+şerit (yalnızca owner/admin): **Farkı gör** → sürüm farkı görünümü (talimat satır farkı, araçlar, ayarlar) →
+**Taslağa uygula** (kaydedilmemiş değişiklik varken kapalı; uygulanınca form yeni taslakla yenilenir) ya da
+**Şimdilik değil** (o sürüm için kapanır, daha yenisinde yeniden çıkar).
+
+### Operatör konsolu › Şablonlar (SK, ADR-080)
+`ops.<alan adı>/yonetim/sablonlar`; `platform-operator` ve `catalog-editor` (katalog editörü menüde yalnızca bunu
+görür, konsol girişi onu buraya yönlendirir). Liste: konsol şablonları önce (durum Taslak / Yayında / Geri çekildi,
+son sürüm, hedef, kullanan kurum ve asistan sayısı — yalnızca sayı), yerleşikler salt okunur; mobilde kart. **Yeni
+şablon**: YAML dosyası yükle / yapıştır (kurumun "Şablon olarak dışa aktar" dosyası olduğu gibi) ya da form. Ayrıntı:
+taslak (Form: ad, açıklama, kategori, örnek sorular, talimat; model, araç, skill YAML sekmesinden), kurumun göreceği
+kart önizlemesi (portal kataloğunun bileşeni), **Yayımla** (yeni sürüm; hedef bütün kurumlar ya da kısa adla seçili
+kurumlar), **Hedefi değiştir**, **Geri çek** (gerekçeyle), geçmiş (kim, ne zaman, sürüm, hedef). Kural hatasında
+iletiye neden eklenir ("Neden: Bilinmeyen araç: rm").
+
 ### Asistanlar
 Sayfada iki sekme (yalnızca owner/admin; üye yalnızca listeyi görür): **Asistanlar** (liste) ve **Asistan ayarları**
 (`?sekme=ayarlar`): kurumdaki bütün asistanlar için geçerli Kurum talimatı, Yayın kuralları (dört göz dahil) ve Genel

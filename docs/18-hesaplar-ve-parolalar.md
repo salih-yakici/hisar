@@ -96,6 +96,10 @@ cd infra && make kc-operator email=ad.soyad@firma.com
 
 Komut var olan hesapta parolayı sıfırlamaz ("operatör zaten var" der).
 
+**Katalog editörü (SK):** `make kc-operator email=… rol=catalog-editor` — aynı giriş (parola + TOTP), konsolda
+yalnızca Şablonlar; kurum, kısıt, fiyat ve Grafana yok. Var olan hesaba rol ekler; rol değişikliği sonraki girişte
+geçerli.
+
 ### Kurum (müşteri) açma
 
 1. Portalda **Kayıt ol** → Keycloak kayıt formu (e-posta = kullanıcı adı).

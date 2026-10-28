@@ -15,6 +15,11 @@ import { useCatalog } from "../hooks/use-assistants"
 import { TOOLS } from "../tools"
 import type { Template } from "../types"
 
+/** Operatörün yayımladığı şablon (SK) ilk 14 gün "Yeni" rozetiyle görünür; yerleşik şablonda yayım zamanı yok. */
+const NEW_DAYS = 14
+export const isNewTemplate = (tpl: Pick<Template, "published_at">, now = Date.now()) =>
+  !!tpl.published_at && now - Date.parse(tpl.published_at) < NEW_DAYS * 86_400_000
+
 const toolLabel = (name: string) => TOOLS.find((x) => x.name === name)?.label ?? name
 const ALL = ""
 
@@ -249,6 +254,7 @@ export function TemplateBrowser({
                       <span className="line-clamp-1 text-xs text-muted-foreground">
                         {tpl.category}
                         {tpl.verified && ` · ${t("Doğrulanmış")}`}
+                        {isNewTemplate(tpl) && ` · ${t("Yeni")}`}
                       </span>
                     </span>
                   </button>
@@ -286,6 +292,7 @@ export function TemplatePreview({ template: tpl, actions }: { template: Template
             <StatusBadge tone={tpl.verified ? "success" : "neutral"}>
               {tpl.verified ? t("Doğrulanmış") : t("Önizleme")}
             </StatusBadge>
+            {isNewTemplate(tpl) && <StatusBadge tone="success">{t("Yeni")}</StatusBadge>}
             <StatusBadge tone="neutral">{tpl.category}</StatusBadge>
           </div>
           <p className="text-sm text-muted-foreground">{tpl.description}</p>
