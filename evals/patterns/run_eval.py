@@ -30,12 +30,10 @@ import yaml  # noqa: E402
 from langchain_core.messages import AIMessage, HumanMessage  # noqa: E402
 from langgraph.checkpoint.memory import InMemorySaver  # noqa: E402
 
-from apps.agent_service.dependencies import build_harness_agent  # noqa: E402 — bağlama noktası (H20 adım 9, AM1)
+# bağlama noktası (H20 adım 9, AM1): ürünün ajanı, geçmiş penceresi ve bağlam bütçesi hesabı
+from apps.agent_service.dependencies import build_harness_agent, fit_history, input_budget  # noqa: E402
 from hisar_core.config import CoreSettings  # noqa: E402
 from hisar_core.errors import AppError  # noqa: E402
-from modules.harness.domain.attachments import Attachment, attachment_message  # noqa: E402
-from modules.harness.domain.context import fit_history, input_budget  # noqa: E402
-from modules.harness.services.gateway_model import to_langchain  # noqa: E402
 from modules.inference.adapters.toml_catalog import catalog  # noqa: E402
 
 REPORTS = HERE.parent / "reports"
@@ -149,8 +147,8 @@ class Bench:
                            room=self.room)
         messages = []
         if s.get("attachment"):
-            text, _ = attachment_message([Attachment(s["attachment"]["name"], s["attachment"]["text"])], 60000)
-            messages.append(HumanMessage(text))
+            messages.append(HumanMessage(f"Kullanıcının eklediği dosya:\n\n### {s['attachment']['name']}\n"
+                                         f"{s['attachment']['text']}"))
         messages.append(HumanMessage(s["q"].strip()))
         t0, error = time.perf_counter(), None
         try:
@@ -210,7 +208,8 @@ class Bench:
             history.append({"role": "user", "content": turn})
             window, dropped = fit_history(history, min(HISTORY_CAP, self.room))
             try:
-                answer = _answer(await agent.ainvoke({"messages": to_langchain(window)}, config={
+                answer = _answer(await agent.ainvoke({"messages": [
+                    (HumanMessage if m["role"] == "user" else AIMessage)(m["content"]) for m in window]}, config={
                     "recursion_limit": 10 * (MAX_TURNS + 2)}))
             except AppError as exc:
                 answer, error = "", exc.code
