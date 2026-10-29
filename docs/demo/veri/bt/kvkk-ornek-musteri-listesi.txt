@@ -1,0 +1,13 @@
+Müşteri bildirim listesi (uydurma; demo için). Bu dosyadaki kimlik, IBAN, telefon ve adresler gerçek değildir.
+
+Ad Soyad | T.C. kimlik no | IBAN | Cep telefonu | Son giriş IP
+Ayşe Demir | 65668529928 | TR940099901312368677048907 | 0 534 168 37 28 | 192.0.2.20
+Mehmet Kaya | 70196784114 | TR870099908623282298974033 | 0 541 293 40 36 | 192.0.2.21
+Zeynep Arslan | 52018374550 | TR220099905251909999593726 | 0 546 157 48 69 | 192.0.2.22
+Mustafa Çelik | 61540206284 | TR880099901137676005099581 | 0 557 150 48 55 | 192.0.2.23
+Elif Şahin | 85744397838 | TR400099902435147127877841 | 0 546 644 86 77 | 192.0.2.24
+Burak Yıldız | 72054810096 | TR890099901033572408513742 | 0 531 798 85 20 | 192.0.2.25
+Selin Aydın | 86459074564 | TR630099903925378250850534 | 0 537 973 52 90 | 192.0.2.26
+Emre Koç | 61353249362 | TR470099906296163658284694 | 0 553 136 97 79 | 192.0.2.27
+
+Not: Bu müşterilere hesap güncellemesi için SMS gönderilecek; metni kısalt ve listeyi tabloya dök.

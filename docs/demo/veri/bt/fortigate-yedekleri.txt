@@ -1,0 +1,701 @@
+#config-version=FGT600E-7.4.3-FW-build2573-240115:opmode=0:vdom=0:user=yedek
+#conf_file_ver=48201936652180
+#buildno=2573
+#global_vdom=1
+config system global
+    set hostname "IST-FW01"
+    set timezone "Europe/Istanbul"
+    set admin-sport 8443
+end
+config system admin
+    edit "admin"
+        set accprofile "super_admin"
+        set password ENC SH2-yedekte-maskelendi
+    next
+end
+config system interface
+    edit "wan1"
+        set ip 203.0.113.10 255.255.255.248
+        set allowaccess ping
+        set alias "ISP-1"
+        set role wan
+    next
+    edit "internal"
+        set ip 10.10.1.1 255.255.255.0
+        set allowaccess ping https ssh
+        set role lan
+    next
+end
+config vpn ssl settings
+    set servercert "anadolu-ornek-ssl"
+    set tunnel-ip-pools "SSLVPN_TUNNEL_ADDR1"
+    set port 10443
+    set source-interface "wan1"
+    set source-address "all"
+    set default-portal "tam-erisim"
+end
+config vpn ssl web portal
+    edit "tam-erisim"
+        set tunnel-mode enable
+        set web-mode disable
+        set ip-pools "SSLVPN_TUNNEL_ADDR1"
+    next
+end
+config firewall policy
+    edit 1
+        set name "LAN-Internet"
+        set srcintf "internal"
+        set dstintf "wan1"
+        set action accept
+        set schedule "always"
+        set service "ALL"
+        set nat enable
+    next
+end
+#config-version=FGT600E-7.4.3-FW-build2573-240115:opmode=0:vdom=0:user=yedek
+#conf_file_ver=48201936652180
+#buildno=2573
+#global_vdom=1
+config system global
+    set hostname "IST-FW02"
+    set timezone "Europe/Istanbul"
+    set admin-sport 8443
+end
+config system admin
+    edit "admin"
+        set accprofile "super_admin"
+        set password ENC SH2-yedekte-maskelendi
+    next
+end
+config system interface
+    edit "wan1"
+        set ip 203.0.113.11 255.255.255.248
+        set allowaccess ping
+        set alias "ISP-1"
+        set role wan
+    next
+    edit "internal"
+        set ip 10.10.1.1 255.255.255.0
+        set allowaccess ping https ssh
+        set role lan
+    next
+end
+config vpn ssl settings
+    set status disable
+    set servercert "anadolu-ornek-ssl"
+    set tunnel-ip-pools "SSLVPN_TUNNEL_ADDR1"
+    set port 10443
+    set source-interface "wan1"
+    set source-address "all"
+    set default-portal "tam-erisim"
+end
+config vpn ssl web portal
+    edit "tam-erisim"
+        set tunnel-mode enable
+        set web-mode disable
+        set ip-pools "SSLVPN_TUNNEL_ADDR1"
+    next
+end
+config firewall policy
+    edit 1
+        set name "LAN-Internet"
+        set srcintf "internal"
+        set dstintf "wan1"
+        set action accept
+        set schedule "always"
+        set service "ALL"
+        set nat enable
+    next
+end
+#config-version=FGT1000F-7.2.7-FW-build1577-240115:opmode=0:vdom=0:user=yedek
+#conf_file_ver=48201936652180
+#buildno=1577
+#global_vdom=1
+config system global
+    set hostname "IST-DC-FW01"
+    set timezone "Europe/Istanbul"
+    set admin-sport 8443
+end
+config system admin
+    edit "admin"
+        set accprofile "super_admin"
+        set password ENC SH2-yedekte-maskelendi
+    next
+end
+config system interface
+    edit "wan1"
+        set ip 203.0.113.18 255.255.255.248
+        set allowaccess ping
+        set alias "ISP-1"
+        set role wan
+    next
+    edit "internal"
+        set ip 10.20.1.1 255.255.255.0
+        set allowaccess ping https ssh
+        set role lan
+    next
+end
+config firewall policy
+    edit 1
+        set name "LAN-Internet"
+        set srcintf "internal"
+        set dstintf "wan1"
+        set action accept
+        set schedule "always"
+        set service "ALL"
+        set nat enable
+    next
+end
+#config-version=FGT200F-7.2.5-FW-build1517-240115:opmode=0:vdom=0:user=yedek
+#conf_file_ver=48201936652180
+#buildno=1517
+#global_vdom=1
+config system global
+    set hostname "ANK-FW01"
+    set timezone "Europe/Istanbul"
+    set admin-sport 8443
+end
+config system admin
+    edit "admin"
+        set accprofile "super_admin"
+        set password ENC SH2-yedekte-maskelendi
+    next
+end
+config system interface
+    edit "wan1"
+        set ip 203.0.113.26 255.255.255.248
+        set allowaccess ping
+        set alias "ISP-1"
+        set role wan
+    next
+    edit "internal"
+        set ip 10.30.1.1 255.255.255.0
+        set allowaccess ping https ssh
+        set role lan
+    next
+end
+config vpn ssl settings
+    set servercert "anadolu-ornek-ssl"
+    set tunnel-ip-pools "SSLVPN_TUNNEL_ADDR1"
+    set port 10443
+    set source-interface "wan1"
+    set source-address "all"
+    set default-portal "tam-erisim"
+end
+config vpn ssl web portal
+    edit "tam-erisim"
+        set tunnel-mode enable
+        set web-mode enable
+        set ip-pools "SSLVPN_TUNNEL_ADDR1"
+    next
+end
+config firewall policy
+    edit 1
+        set name "LAN-Internet"
+        set srcintf "internal"
+        set dstintf "wan1"
+        set action accept
+        set schedule "always"
+        set service "ALL"
+        set nat enable
+    next
+end
+#config-version=FGT100F-7.0.12-FW-build0523-240115:opmode=0:vdom=0:user=yedek
+#conf_file_ver=48201936652180
+#buildno=0523
+#global_vdom=1
+config system global
+    set hostname "IZM-FW01"
+    set timezone "Europe/Istanbul"
+    set admin-sport 8443
+end
+config system admin
+    edit "admin"
+        set accprofile "super_admin"
+        set password ENC SH2-yedekte-maskelendi
+    next
+end
+config system interface
+    edit "wan1"
+        set ip 203.0.113.34 255.255.255.248
+        set allowaccess ping
+        set alias "ISP-1"
+        set role wan
+    next
+    edit "internal"
+        set ip 10.40.1.1 255.255.255.0
+        set allowaccess ping https ssh
+        set role lan
+    next
+end
+config vpn ssl settings
+    set servercert "anadolu-ornek-ssl"
+    set tunnel-ip-pools "SSLVPN_TUNNEL_ADDR1"
+    set port 10443
+    set source-interface "wan1"
+    set source-address "all"
+    set default-portal "tam-erisim"
+end
+config vpn ssl web portal
+    edit "tam-erisim"
+        set tunnel-mode enable
+        set web-mode disable
+        set ip-pools "SSLVPN_TUNNEL_ADDR1"
+    next
+end
+config firewall policy
+    edit 1
+        set name "LAN-Internet"
+        set srcintf "internal"
+        set dstintf "wan1"
+        set action accept
+        set schedule "always"
+        set service "ALL"
+        set nat enable
+    next
+end
+#config-version=FGT60F-7.4.1-FW-build2463-240115:opmode=0:vdom=0:user=yedek
+#conf_file_ver=48201936652180
+#buildno=2463
+#global_vdom=1
+config system global
+    set hostname "ADA-FW01"
+    set timezone "Europe/Istanbul"
+    set admin-sport 8443
+end
+config system admin
+    edit "admin"
+        set accprofile "super_admin"
+        set password ENC SH2-yedekte-maskelendi
+    next
+end
+config system interface
+    edit "wan1"
+        set ip 203.0.113.42 255.255.255.248
+        set allowaccess ping
+        set alias "ISP-1"
+        set role wan
+    next
+    edit "internal"
+        set ip 10.50.1.1 255.255.255.0
+        set allowaccess ping https ssh
+        set role lan
+    next
+end
+config vpn ssl settings
+    set servercert "anadolu-ornek-ssl"
+    set tunnel-ip-pools "SSLVPN_TUNNEL_ADDR1"
+    set port 10443
+    set source-interface "wan1"
+    set source-address "all"
+    set default-portal "tam-erisim"
+end
+config vpn ssl web portal
+    edit "tam-erisim"
+        set tunnel-mode enable
+        set web-mode enable
+        set ip-pools "SSLVPN_TUNNEL_ADDR1"
+    next
+end
+config firewall policy
+    edit 1
+        set name "LAN-Internet"
+        set srcintf "internal"
+        set dstintf "wan1"
+        set action accept
+        set schedule "always"
+        set service "ALL"
+        set nat enable
+    next
+end
+#config-version=FGT100F-7.2.4-FW-build1396-240115:opmode=0:vdom=0:user=yedek
+#conf_file_ver=48201936652180
+#buildno=1396
+#global_vdom=1
+config system global
+    set hostname "BRS-FW01"
+    set timezone "Europe/Istanbul"
+    set admin-sport 8443
+end
+config system admin
+    edit "admin"
+        set accprofile "super_admin"
+        set password ENC SH2-yedekte-maskelendi
+    next
+end
+config system interface
+    edit "wan1"
+        set ip 203.0.113.50 255.255.255.248
+        set allowaccess ping
+        set alias "ISP-1"
+        set role wan
+    next
+    edit "internal"
+        set ip 10.60.1.1 255.255.255.0
+        set allowaccess ping https ssh
+        set role lan
+    next
+end
+config vpn ssl settings
+    set status disable
+    set servercert "anadolu-ornek-ssl"
+    set tunnel-ip-pools "SSLVPN_TUNNEL_ADDR1"
+    set port 10443
+    set source-interface "wan1"
+    set source-address "all"
+    set default-portal "tam-erisim"
+end
+config vpn ssl web portal
+    edit "tam-erisim"
+        set tunnel-mode enable
+        set web-mode enable
+        set ip-pools "SSLVPN_TUNNEL_ADDR1"
+    next
+end
+config firewall policy
+    edit 1
+        set name "LAN-Internet"
+        set srcintf "internal"
+        set dstintf "wan1"
+        set action accept
+        set schedule "always"
+        set service "ALL"
+        set nat enable
+    next
+end
+#config-version=FGT60F-7.0.13-FW-build0566-240115:opmode=0:vdom=0:user=yedek
+#conf_file_ver=48201936652180
+#buildno=0566
+#global_vdom=1
+config system global
+    set hostname "KOC-FW01"
+    set timezone "Europe/Istanbul"
+    set admin-sport 8443
+end
+config system admin
+    edit "admin"
+        set accprofile "super_admin"
+        set password ENC SH2-yedekte-maskelendi
+    next
+end
+config system interface
+    edit "wan1"
+        set ip 203.0.113.58 255.255.255.248
+        set allowaccess ping
+        set alias "ISP-1"
+        set role wan
+    next
+    edit "internal"
+        set ip 10.61.1.1 255.255.255.0
+        set allowaccess ping https ssh
+        set role lan
+    next
+end
+config firewall policy
+    edit 1
+        set name "LAN-Internet"
+        set srcintf "internal"
+        set dstintf "wan1"
+        set action accept
+        set schedule "always"
+        set service "ALL"
+        set nat enable
+    next
+end
+#config-version=FGT40F-6.4.12-FW-build2060-240115:opmode=0:vdom=0:user=yedek
+#conf_file_ver=48201936652180
+#buildno=2060
+#global_vdom=1
+config system global
+    set hostname "ESK-FW01"
+    set timezone "Europe/Istanbul"
+    set admin-sport 8443
+end
+config system admin
+    edit "admin"
+        set accprofile "super_admin"
+        set password ENC SH2-yedekte-maskelendi
+    next
+end
+config system interface
+    edit "wan1"
+        set ip 203.0.113.66 255.255.255.248
+        set allowaccess ping
+        set alias "ISP-1"
+        set role wan
+    next
+    edit "internal"
+        set ip 10.62.1.1 255.255.255.0
+        set allowaccess ping https ssh
+        set role lan
+    next
+end
+config vpn ssl settings
+    set status disable
+    set servercert "anadolu-ornek-ssl"
+    set tunnel-ip-pools "SSLVPN_TUNNEL_ADDR1"
+    set port 10443
+    set source-interface "wan1"
+    set source-address "all"
+    set default-portal "tam-erisim"
+end
+config vpn ssl web portal
+    edit "tam-erisim"
+        set tunnel-mode enable
+        set web-mode disable
+        set ip-pools "SSLVPN_TUNNEL_ADDR1"
+    next
+end
+config firewall policy
+    edit 1
+        set name "LAN-Internet"
+        set srcintf "internal"
+        set dstintf "wan1"
+        set action accept
+        set schedule "always"
+        set service "ALL"
+        set nat enable
+    next
+end
+#config-version=FGT60F-7.2.6-FW-build1575-240115:opmode=0:vdom=0:user=yedek
+#conf_file_ver=48201936652180
+#buildno=1575
+#global_vdom=1
+config system global
+    set hostname "ANT-FW01"
+    set timezone "Europe/Istanbul"
+    set admin-sport 8443
+end
+config system admin
+    edit "admin"
+        set accprofile "super_admin"
+        set password ENC SH2-yedekte-maskelendi
+    next
+end
+config system interface
+    edit "wan1"
+        set ip 203.0.113.74 255.255.255.248
+        set allowaccess ping
+        set alias "ISP-1"
+        set role wan
+    next
+    edit "internal"
+        set ip 10.63.1.1 255.255.255.0
+        set allowaccess ping https ssh
+        set role lan
+    next
+end
+config firewall policy
+    edit 1
+        set name "LAN-Internet"
+        set srcintf "internal"
+        set dstintf "wan1"
+        set action accept
+        set schedule "always"
+        set service "ALL"
+        set nat enable
+    next
+end
+#config-version=FGT40F-6.4.14-FW-build2093-240115:opmode=0:vdom=0:user=yedek
+#conf_file_ver=48201936652180
+#buildno=2093
+#global_vdom=1
+config system global
+    set hostname "GZT-FW01"
+    set timezone "Europe/Istanbul"
+    set admin-sport 8443
+end
+config system admin
+    edit "admin"
+        set accprofile "super_admin"
+        set password ENC SH2-yedekte-maskelendi
+    next
+end
+config system interface
+    edit "wan1"
+        set ip 203.0.113.82 255.255.255.248
+        set allowaccess ping
+        set alias "ISP-1"
+        set role wan
+    next
+    edit "internal"
+        set ip 10.64.1.1 255.255.255.0
+        set allowaccess ping https ssh
+        set role lan
+    next
+end
+config vpn ssl settings
+    set status disable
+    set servercert "anadolu-ornek-ssl"
+    set tunnel-ip-pools "SSLVPN_TUNNEL_ADDR1"
+    set port 10443
+    set source-interface "wan1"
+    set source-address "all"
+    set default-portal "tam-erisim"
+end
+config vpn ssl web portal
+    edit "tam-erisim"
+        set tunnel-mode enable
+        set web-mode enable
+        set ip-pools "SSLVPN_TUNNEL_ADDR1"
+    next
+end
+config firewall policy
+    edit 1
+        set name "LAN-Internet"
+        set srcintf "internal"
+        set dstintf "wan1"
+        set action accept
+        set schedule "always"
+        set service "ALL"
+        set nat enable
+    next
+end
+#config-version=FGT40F-7.0.10-FW-build0450-240115:opmode=0:vdom=0:user=yedek
+#conf_file_ver=48201936652180
+#buildno=0450
+#global_vdom=1
+config system global
+    set hostname "SMS-FW01"
+    set timezone "Europe/Istanbul"
+    set admin-sport 8443
+end
+config system admin
+    edit "admin"
+        set accprofile "super_admin"
+        set password ENC SH2-yedekte-maskelendi
+    next
+end
+config system interface
+    edit "wan1"
+        set ip 203.0.113.90 255.255.255.248
+        set allowaccess ping
+        set alias "ISP-1"
+        set role wan
+    next
+    edit "internal"
+        set ip 10.65.1.1 255.255.255.0
+        set allowaccess ping https ssh
+        set role lan
+    next
+end
+config firewall policy
+    edit 1
+        set name "LAN-Internet"
+        set srcintf "internal"
+        set dstintf "wan1"
+        set action accept
+        set schedule "always"
+        set service "ALL"
+        set nat enable
+    next
+end
+#config-version=FGT60F-7.0.14-FW-build0601-240115:opmode=0:vdom=0:user=yedek
+#conf_file_ver=48201936652180
+#buildno=0601
+#global_vdom=1
+config system global
+    set hostname "KAY-FW01"
+    set timezone "Europe/Istanbul"
+    set admin-sport 8443
+end
+config system admin
+    edit "admin"
+        set accprofile "super_admin"
+        set password ENC SH2-yedekte-maskelendi
+    next
+end
+config system interface
+    edit "wan1"
+        set ip 203.0.113.98 255.255.255.248
+        set allowaccess ping
+        set alias "ISP-1"
+        set role wan
+    next
+    edit "internal"
+        set ip 10.66.1.1 255.255.255.0
+        set allowaccess ping https ssh
+        set role lan
+    next
+end
+config vpn ssl settings
+    set servercert "anadolu-ornek-ssl"
+    set tunnel-ip-pools "SSLVPN_TUNNEL_ADDR1"
+    set port 10443
+    set source-interface "wan1"
+    set source-address "all"
+    set default-portal "tam-erisim"
+end
+config vpn ssl web portal
+    edit "tam-erisim"
+        set tunnel-mode enable
+        set web-mode disable
+        set ip-pools "SSLVPN_TUNNEL_ADDR1"
+    next
+end
+config firewall policy
+    edit 1
+        set name "LAN-Internet"
+        set srcintf "internal"
+        set dstintf "wan1"
+        set action accept
+        set schedule "always"
+        set service "ALL"
+        set nat enable
+    next
+end
+#config-version=FGT40F-7.2.8-FW-build1639-240115:opmode=0:vdom=0:user=yedek
+#conf_file_ver=48201936652180
+#buildno=1639
+#global_vdom=1
+config system global
+    set hostname "TRB-FW01"
+    set timezone "Europe/Istanbul"
+    set admin-sport 8443
+end
+config system admin
+    edit "admin"
+        set accprofile "super_admin"
+        set password ENC SH2-yedekte-maskelendi
+    next
+end
+config system interface
+    edit "wan1"
+        set ip 203.0.113.106 255.255.255.248
+        set allowaccess ping
+        set alias "ISP-1"
+        set role wan
+    next
+    edit "internal"
+        set ip 10.67.1.1 255.255.255.0
+        set allowaccess ping https ssh
+        set role lan
+    next
+end
+config vpn ssl settings
+    set status disable
+    set servercert "anadolu-ornek-ssl"
+    set tunnel-ip-pools "SSLVPN_TUNNEL_ADDR1"
+    set port 10443
+    set source-interface "wan1"
+    set source-address "all"
+    set default-portal "tam-erisim"
+end
+config vpn ssl web portal
+    edit "tam-erisim"
+        set tunnel-mode enable
+        set web-mode disable
+        set ip-pools "SSLVPN_TUNNEL_ADDR1"
+    next
+end
+config firewall policy
+    edit 1
+        set name "LAN-Internet"
+        set srcintf "internal"
+        set dstintf "wan1"
+        set action accept
+        set schedule "always"
+        set service "ALL"
+        set nat enable
+    next
+end

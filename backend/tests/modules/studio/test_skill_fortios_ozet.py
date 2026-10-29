@@ -67,3 +67,17 @@ def test_no_backup_is_an_error(tmp_path):
     src.write_text("merhaba", encoding="utf-8")
     r = subprocess.run([sys.executable, str(SCRIPT), str(src)], capture_output=True, text=True)
     assert r.returncode == 1 and "Yedek bulunamadı" in r.stderr
+
+
+def test_demo_pack_gives_documented_result(tmp_path):
+    """docs/demo/veri/bt (SV): README'deki beklenen sonuç veriyle tutarlı kalsın (9 etkilenen / 3 açık / 6 kapalı)."""
+    pack = SCRIPT.parents[4] / "docs" / "demo" / "veri" / "bt" / "fortigate-yedekleri.txt"
+    out = tmp_path / "etki.json"
+    subprocess.run([sys.executable, str(SCRIPT), str(pack), "--etkilenen",
+                    "7.4.0-7.4.2,7.2.0-7.2.6,7.0.0-7.0.13,6.4.0-6.4.14,6.2.0-6.2.15,6.0.*", "--json", str(out)],
+                   capture_output=True, text=True, check=True)
+    rows = json.loads(out.read_text(encoding="utf-8"))
+    risky = sorted(r["cihaz"] for r in rows if r["durum"] == "AÇIK RİSK")
+    assert len(rows) == 14 and risky == ["ADA-FW01", "ANK-FW01", "IZM-FW01"]
+    assert sum(r["durum"] == "ÖZELLİK KAPALI" for r in rows) == 6
+    assert next(r for r in rows if r["cihaz"] == "IZM-FW01")["web_modu"] == "kapalı"

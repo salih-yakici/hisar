@@ -123,3 +123,8 @@ pytest (studio yükleyici, skill), ruff gerekmez (Python yok); asıl doğrulama 
   betik (`scripts/fortios_ozet.py`: sürüm, SSL-VPN, dinlediği arayüz, wan rolü, web modu; `--etkilenen` aralıklarıyla
   sınıflama) verir; betik genel, demoya özgü değil (testi `tests/modules/studio/test_skill_fortios_ozet.py`). Gece
   görevinde ek yok: görev bülteni envanterle karşılaştırır, "yapılandırmayla doğrulanmadı" der.
+- **Adım 2:** bilgi tabanı CSV almadığı için envanter ve şube listesi markdown tablo (`envanter.md` 52 varlık,
+  `subeler.md`). Hikâye "yeni bülten" değil **"iki yıl önceki KEV açığı bizde hâlâ açık mı?"** (bülten 2024, değişiklik
+  kayıtları 2024): gerçek ihlallerin çoğu eski KEV açıklarından, ve İzmir'deki 2024 "web modu kapatıldı" önlemi bültene
+  göre geçerli değil — ajanın yakalaması beklenen tuzak (`degisiklik-kayitlari.md`). Ek: `degisiklik-kayitlari.md`,
+  `bultenler/` (kendi özetimiz, üreticinin metni değil). Beklenen sonuç `README.md`'de; veriyle tutarlılığı test eder.
