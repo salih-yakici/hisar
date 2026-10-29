@@ -405,8 +405,13 @@ kipiyle yapılır; gösterim sohbette zaten sıralı ilerliyor.
    - Ölçütler: doğru sıra, yasak örüntü, doğru sonuç (kurallı), soru sorma, adım, süre, jeton, en büyük model
      çağrısı.
    - Uzun görevde ek olarak koşu başına jeton eğrisi ve `context_too_long`.
-4. **Taban raporu.** Yerel 14B ile koşulur. Sunucudaki 27B tünel açıkken TL ile koşulur; rapor AM2 planının girdisi
-   olur.
+4. **Taban raporu.** Ölçüm yalnızca sunucudaki güçlü modelle (27B) TL tarafından koşulur:
+   `make eval-patterns` (varsayılan `r=2`, uzun görev 10 koşu). Rapor AM2'nin önce / sonra kanıtıdır.
+   - Yerel 14B ölçümü iptal edildi (TL, 2026-10-29). Küçük model güvenilir taban vermiyor ve çok yavaş.
+   - Yerelde yalnızca bir kez, betiğin çalıştığını görmek için deneme koşusu yapıldı (tek tekrar, sayı değil):
+     - kayıt açmada önce arama yapılmadı;
+     - üç siteyi karşılaştırmada sayfa açılmadı;
+     - uzun görevde bağlam her koşuda büyüdü (981 → 2307 jeton, 5 koşu) ve 4. ile 5. koşuda o günün bilgisi kaçtı.
 
 **Kapsam dışı:**
 - LLM-as-judge: kurallı denetim yetmezse eklenir.

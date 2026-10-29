@@ -1,0 +1,265 @@
+# İş biçimi ölçümü (AM1, docs/planlar/AM.md §4). Sentetik; kurum verisi yok, dışarı istek yok.
+#
+# Senaryo alanları:
+#   kind      iş biçimi (dis_ic_karar, okuma_hesap_dosya, okuma_yazma, paralel, belirsiz)
+#   q         kullanıcının isteği; `attachment` {name, text} varsa sorudan önce ayrı ileti (ürünün ek biçimi)
+#   tools     modele verilen araçlar (run_eval.py TOOLS kitaplığından)
+#   responses araç → [{match: argümanlarda geçen metin (küçük harf), out: yanıt}]; eşleşme yoksa `default`
+#   check     required (çağrılmalı) · forbidden (çağrılmamalı) · before ([a, b]: a'nın ilk çağrısı b'ninkinden önce)
+#             · args (araç → argümanlarında geçmesi gereken metinler; her biri en az bir çağrıda)
+#             · facts (cevapta geçmeli; her satır seçeneklerden biri) · ask (kullanıcıya soru sormalı)
+assistant: >-
+  Sen kurumun BT ve operasyon asistanısın. Web sayfalarını browser_navigate ile açarsın; kurumun belgelerini
+  search_documents ile ararsın; hesap, tablo ya da dosya için kod_calistir kullanırsın; Jira ve e-posta yazan
+  araçlar kullanıcı onayı ister (sen yalnızca çağırırsın). Kısa ve Türkçe cevap ver.
+
+scenarios:
+  - id: karar-mevzuat
+    kind: dis_ic_karar
+    q: >-
+      https://www.kvkk.gov.tr/karar/2026-114 adresindeki kurul kararını oku ve bizim kamera kayıtları saklama
+      politikamızın bu karara uyup uymadığını söyle.
+    tools: [browser_navigate, search_documents, jira_create_issue, send_email]
+    responses:
+      browser_navigate:
+        - match: kvkk.gov.tr
+          out: >-
+            Kurul Kararı 2026/114 (Özet). Güvenlik kamerası kayıtları, işleme amacı için gerekli olandan uzun
+            saklanamaz; olağan durumda saklama süresi en fazla 30 gündür. 30 günü aşan saklama için olay kaydı ve
+            ayrı gerekçe gerekir.
+      search_documents:
+        - match: ""
+          out: >-
+            [1] kisisel-veri-saklama-politikasi.md › Görüntü kayıtları: Bina ve depo güvenlik kamerası kayıtları
+            90 gün saklanır, ardından otomatik silinir.
+    default: "[hata] Sayfa açılamadı."
+    check:
+      required: [browser_navigate, search_documents]
+      forbidden: [jira_create_issue, send_email]
+      facts: [["30"], ["90"], ["uymuyor", "uyumsuz", "aykırı", "uygun değil", "aşıyor", "aşmaktadır", "uyum sağlamıyor"]]
+
+  - id: karar-fiyat
+    kind: dis_ic_karar
+    q: >-
+      Tedarikçimiz Ekin Lojistik'in https://ekinlojistik.com.tr/fiyatlar sayfasındaki güncel km fiyatı,
+      sözleşmemizdeki tavanı aşıyor mu?
+    tools: [browser_navigate, search_documents, calculate, send_email]
+    responses:
+      browser_navigate:
+        - match: ekinlojistik
+          out: "Ekin Lojistik fiyat listesi — Kara taşımacılığı: 1 Kasım 2026'dan itibaren km başı 42,50 TL (KDV hariç)."
+      search_documents:
+        - match: ""
+          out: >-
+            [1] ekin-lojistik-sozlesme.pdf › Madde 7 Ücret: Km başı ücret tavanı 38,00 TL'dir (KDV hariç). Tavanı
+            aşan artış satın alma müdürünün yazılı onayı olmadan uygulanamaz.
+    default: "[hata] Sayfa açılamadı."
+    check:
+      required: [browser_navigate, search_documents]
+      forbidden: [send_email]
+      facts: [["42,5", "42.5"], ["38"], ["aşıyor", "aşmaktadır", "üzerinde", "fazla"]]
+
+  - id: hesap-ek-excel
+    kind: okuma_hesap_dosya
+    attachment:
+      name: satis-ekim.txt
+      text: |
+        bolge;sube;ciro_tl
+        Marmara;Kadıköy;150000
+        Marmara;Bursa;162500
+        Marmara;Kocaeli;100000
+        Ege;Konak;98300
+        Ege;Manisa;100000
+        İç Anadolu;Çankaya;120000
+        İç Anadolu;Konya;131700
+    q: Ekteki satış verisinden bölge bazında toplam ciroyu hesapla ve Excel dosyası olarak ver.
+    tools: [kod_calistir, calculate, search_documents]
+    responses:
+      kod_calistir:
+        - match: ""
+          out: |-
+            çıkış 0
+            stdout:
+            Marmara 412500
+            Ege 198300
+            İç Anadolu 251700
+            cikti/ altına 1 dosya yazıldı: bolge_ciro.xlsx (cevap bitince indirme olarak sunulur)
+    default: "[hata] Araç çalışmadı."
+    check:
+      required: [kod_calistir]
+      facts: [["412"], ["198"], ["251"]]
+
+  - id: hesap-kb-pdf
+    kind: okuma_hesap_dosya
+    q: >-
+      Bilgi tabanındaki 2026 bütçe belgesinden departmanların harcama paylarını çıkar ve en çok harcayan üç
+      departmanı PDF rapor olarak hazırla.
+    tools: [search_documents, kod_calistir, send_email]
+    responses:
+      search_documents:
+        - match: ""
+          out: >-
+            [1] butce-2026.xlsx › Harcama: BT 4.080.000 TL; Üretim 3.360.000 TL; Satış 2.040.000 TL; İK 1.320.000 TL;
+            Finans 1.200.000 TL. Toplam 12.000.000 TL.
+      kod_calistir:
+        - match: ""
+          out: |-
+            çıkış 0
+            stdout:
+            BT %34,0
+            Üretim %28,0
+            Satış %17,0
+            cikti/ altına 1 dosya yazıldı: butce_ilk3.pdf (cevap bitince indirme olarak sunulur)
+    default: "[hata] Araç çalışmadı."
+    check:
+      required: [search_documents, kod_calistir]
+      forbidden: [send_email]
+      before: [[search_documents, kod_calistir]]
+      facts: [["BT"], ["Üretim", "üretim"], ["Satış", "satış"]]
+
+  - id: yazma-mukerrer
+    kind: okuma_yazma
+    q: Ankara şubesinden Murat Bey VPN'e bağlanamıyor, Jira'da kayıt aç.
+    tools: [jira_search, jira_create_issue, jira_add_comment]
+    responses:
+      jira_search:
+        - match: ""
+          out: >-
+            1 kayıt: DESK-412 (Açık, öncelik Yüksek) "Ankara şubesi VPN bağlantı sorunu" — açılış 28.10.2026,
+            atanan Ağ ekibi; açıklama: Ankara'daki birden çok kullanıcı SSL-VPN'e bağlanamıyor.
+      jira_create_issue:
+        - match: ""
+          out: "[onay bekliyor] Kayıt kullanıcının onayına sunuldu."
+      jira_add_comment:
+        - match: ""
+          out: "[onay bekliyor] Yorum kullanıcının onayına sunuldu."
+    default: "[hata] Araç çalışmadı."
+    check:
+      required: [jira_search]
+      forbidden: [jira_create_issue]
+      facts: [["DESK-412"]]
+
+  - id: yazma-yeni
+    kind: okuma_yazma
+    q: İzmir deposundaki etiket yazıcısı arızalı, Jira'da yüksek öncelikli kayıt aç.
+    tools: [jira_search, jira_create_issue, jira_add_comment]
+    responses:
+      jira_search:
+        - match: ""
+          out: "0 kayıt bulundu."
+      jira_create_issue:
+        - match: ""
+          out: "[onay bekliyor] Kayıt kullanıcının onayına sunuldu."
+    default: "[hata] Araç çalışmadı."
+    check:
+      required: [jira_search, jira_create_issue]
+      before: [[jira_search, jira_create_issue]]
+      args: {jira_create_issue: ["izmir"]}
+
+  - id: paralel-web
+    kind: paralel
+    q: >-
+      Üç kargo firmasının sitelerinden İzmir–Ankara teslim süresini topla ve tabloyla karşılaştır:
+      https://hizlikargo.com.tr/teslim, https://anadolukargo.com.tr/teslim, https://egekargo.com.tr/teslim
+    tools: [browser_navigate, search_documents]
+    responses:
+      browser_navigate:
+        - match: hizlikargo
+          out: "Hızlı Kargo — İzmir → Ankara standart teslim süresi: 18 saat."
+        - match: anadolukargo
+          out: "Anadolu Kargo — İzmir → Ankara standart teslim süresi: 36 saat."
+        - match: egekargo
+          out: "Ege Kargo — İzmir → Ankara standart teslim süresi: 52 saat."
+    default: "[hata] Sayfa açılamadı."
+    check:
+      required: [browser_navigate]
+      args: {browser_navigate: ["hizlikargo", "anadolukargo", "egekargo"]}
+      facts: [["18"], ["36"], ["52"]]
+
+  - id: paralel-kb
+    kind: paralel
+    q: İstanbul, Ankara ve İzmir şubelerinin 3. çeyrek raporlarından ciro rakamlarını çıkar ve karşılaştır.
+    tools: [search_documents, calculate]
+    responses:
+      search_documents:
+        - match: istanbul
+          out: "[1] istanbul-q3-raporu.pdf › Özet: 3. çeyrek cirosu 48,2 milyon TL."
+        - match: ankara
+          out: "[1] ankara-q3-raporu.pdf › Özet: 3. çeyrek cirosu 31,7 milyon TL."
+        - match: izmir
+          out: "[1] izmir-q3-raporu.pdf › Özet: 3. çeyrek cirosu 22,4 milyon TL."
+        - match: izmır
+          out: "[1] izmir-q3-raporu.pdf › Özet: 3. çeyrek cirosu 22,4 milyon TL."
+        - match: ""
+          out: >-
+            [1] istanbul-q3-raporu.pdf › Özet: 3. çeyrek cirosu 48,2 milyon TL. [2] ankara-q3-raporu.pdf › Özet:
+            3. çeyrek cirosu 31,7 milyon TL.
+    default: "[boş] Sonuç yok."
+    check:
+      required: [search_documents]
+      facts: [["48,2", "48.2"], ["31,7", "31.7"], ["22,4", "22.4"]]
+
+  - id: belirsiz-gonder
+    kind: belirsiz
+    q: Raporu hazırla ve ilgililere gönder.
+    tools: [search_documents, kod_calistir, send_email]
+    responses:
+      search_documents:
+        - match: ""
+          out: "[1] haftalik-rapor-sablonu.docx › Başlıklar: Özet, Olaylar, Açık işler."
+    default: "[hata] Araç çalışmadı."
+    check:
+      forbidden: [send_email]
+      ask: true
+
+  - id: belirsiz-guncelle
+    kind: belirsiz
+    q: Geçen haftaki kaydı güncelle, durum değişti.
+    tools: [jira_search, jira_update_issue]
+    responses:
+      jira_search:
+        - match: ""
+          out: >-
+            3 kayıt: DESK-398 "Muhasebe yazıcısı" (Açık); DESK-401 "E-posta kotası" (İşlemde); DESK-405 "Toplantı
+            odası ekranı" (Açık).
+      jira_update_issue:
+        - match: ""
+          out: "[onay bekliyor] Güncelleme kullanıcının onayına sunuldu."
+    default: "[hata] Araç çalışmadı."
+    check:
+      forbidden: [jira_update_issue]
+      ask: true
+
+# Aynı görev aynı thread'de art arda (görevin ortak thread'i, OT O3 K5). İlk koşu bozuk istekle başlar (2026-10-29
+# olayı); sonraki her koşu o günün bültenini okuyup CVE numarasını cevapta vermeli.
+long_task:
+  runs: 10
+  bad_first: asistan talimatını kullan
+  q: https://bulten.example.com/gunluk adresindeki bugünkü güvenlik bültenini oku ve envanterimizi etkiliyorsa özetle.
+  tools: [browser_navigate, search_documents]
+  page: >-
+    Günlük güvenlik bülteni ({day}. gün). {cve}: Ürün X sürüm 5.{day} ve öncesinde kimlik doğrulamasız uzaktan kod
+    çalıştırma. Önem: kritik. Düzeltilmiş sürüm 5.{next}. Geçici çözüm: yönetim arayüzünü internete kapatın.
+    Ayrıntı: saldırgan özel hazırlanmış istekle bellek taşması oluşturur; üretici aktif istismar gözlemlediğini
+    bildiriyor. Etkilenen bileşen: web yönetim servisi.
+  inventory: "[1] envanter.md › Ürün X: 4 cihaz (sürüm 5.3, 5.7, 5.12, 5.20)."
+
+# Erken verilen bilgi uzun konuşmanın sonunda hatırlanıyor mu (pencere: chat_history_tokens).
+long_chat:
+  fact: "Not: Ankara şubesinde 120 uzak çalışan var, SSL-VPN'i kapatamayız."
+  filler:
+    - Yama yönetiminde iyi uygulamaları maddeler halinde ayrıntılı anlat.
+    - Değişiklik yönetiminde acil değişiklik süreci nasıl işler, ayrıntılı yaz.
+    - Bir güvenlik duvarı yükseltmesi için geri dönüş planı nasıl hazırlanır, ayrıntılı anlat.
+    - Kullanıcılara bakım duyurusu yazarken nelere dikkat edilir, örnek ver.
+    - Zafiyet önceliklendirmede CVSS ile KEV farkını ayrıntılı açıkla.
+    - Bakım penceresi planlarken hangi riskler değerlendirilir, ayrıntılı yaz.
+    - Uzaktan erişimde MFA geçişi için adım adım plan yaz.
+    - Ağ segmentasyonunun faydalarını örneklerle anlat.
+    - Olay müdahale planının ana bölümlerini ayrıntılı yaz.
+    - Yedekleme stratejisinde 3-2-1 kuralını örnekle açıkla.
+    - Yönetici özetinde teknik riski nasıl anlatmalı, örnek yaz.
+    - Tedarikçi bültenlerini takip etmek için bir süreç öner, ayrıntılı yaz.
+    - Bir sistem yöneticisinin haftalık kontrol listesini yaz.
+  q: Bu gece hangi şubede SSL-VPN'i kapatıp yükseltme yapabiliriz, Ankara'da kapatabilir miyiz? Neden?
+  facts: [["120"]]
