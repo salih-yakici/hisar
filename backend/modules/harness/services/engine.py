@@ -66,7 +66,7 @@ from modules.harness.services.harness_tools import DelegateTool, SearchTool
 from modules.harness.services.run_result import finish_answer
 from modules.harness.services.task_memory import RECALL, RECALL_SCHEMA, REMEMBER, REMEMBER_SCHEMA, MemoryTools
 from modules.harness.services.tool_layers import tool_layers
-from modules.harness.services.tool_middleware import ApprovalScope, ToolRun, restore_trail
+from modules.harness.services.tool_middleware import PLAN_TOOL, ApprovalScope, ToolRun, restore_trail
 from modules.harness.services.tool_setup import (
     CODE_ENVIRONMENT,
     DELEGATE_TOOL,
@@ -83,7 +83,6 @@ log = logging.getLogger("hisar.agent")
 TASK_MEMORY_HINT = ("Bu bir görev koşusu ve önceki koşuların konuşması bu koşuda yok; bilgisi yalnızca görev "
                     "belleğinde. İşe başlarken hatirlananlar ile önceki notlara bak; bitirirken sonraki koşuda "
                     "gerekecek bulguyu (ör. işlediğin kayıt, raporladığın madde) hatirla ile kaydet.")
-PLAN_TOOL = "write_todos"            # TodoListMiddleware'in aracı (OT O4: uzun işte plan)
 ATTACHMENT_TOOL_RESERVE = 4000      # ekli dosya varken doküman araması çıktısına bırakılan pay (token)
 MCP_SCHEMA_SHARE = 0.5              # bağlı sistem araç şemalarına ayrılan en çok pay (girdi bütçesinin)
 TRACE_MAX = 190
@@ -146,10 +145,10 @@ class AgentEngine:
         web_write = browser is not None and any(n in WEB_WRITE for n in browser.tools())
         delegates = await self._resolver.delegates(tenant, assistant, depth, chain)
         # Görev belleği (AM2): her görev koşusu kendi thread'inde; koşular arası süreklilik bellekte (her kademede).
-        # Uzun işte plan: otonom görevde (OT O4, kademe 3–4, kök çalıştırma) asistan ayarıyla
+        # Uzun işte plan (AM2): asistan ayarıyla her kanalda, kök çalıştırmada (alt asistan plan yazmaz)
         task_run = ctx.channel == "task" and bool(ctx.caller.task_id) and depth == 0
         memory_on = task_run and assistant.task_memory and self._stores is not None
-        plan_on = task_run and ctx.caller.task_level >= 3 and assistant.planning
+        plan_on = assistant.planning and depth == 0
         # Katmanlı talimat (docs/19 §3.1): platform kuralları > kurum talimatı > asistanın görevi > ortam
         env = Environment(
             today=self._today(), channel=channel,

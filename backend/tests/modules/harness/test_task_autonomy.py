@@ -99,8 +99,8 @@ async def test_deny_rule_wins_over_auto():
 
 async def test_planning_and_memory_tools_only_in_autonomous_task():
     """OT O4: asistanda plan ve görev belleği açıksa kademe 3–4 görevde `write_todos`, `hatirla`, `hatirlananlar`
-    modele verilir; bellek görevin ad alanında kalır ve sonraki koşuda okunur. AM2: görev belleği her kademede
-    (koşular arası süreklilik), plan kademe 2'de yok; portalda ikisi de yok."""
+    modele verilir; bellek görevin ad alanında kalır ve sonraki koşuda okunur. AM2: görev belleği ve plan her
+    kademede (bellek yalnızca görevde; plan her kanalda, ayrı testte)."""
     from langgraph.store.memory import InMemoryStore
 
     from modules.studio.contract import Definition
@@ -128,5 +128,33 @@ async def test_planning_and_memory_tools_only_in_autonomous_task():
     model = ScriptedModel(answer("Merhaba."))
     await build(model).handle(caller(2), ask("Merhaba"), run_id=uuid.uuid4(), durable=True)
     names = {t["function"]["name"] for t in model.calls[0][1].get("tools") or []}
-    assert "write_todos" not in names and {"hatirla", "hatirlananlar"} <= names
+    assert {"write_todos", "hatirla", "hatirlananlar"} <= names
     assert "görev belleğinde" in model.calls[0][1]["messages"][0]["content"]       # ortam talimatı (AM2)
+
+
+async def test_plan_in_portal_chat_is_kept_in_state_and_shown_as_step():
+    """AM2: planlama açık asistanda portal sohbetinde de `write_todos` verilir; çerçevenin aracı durumu günceller
+    (adım katmanı yanıtı metne çevirmez), adım plan maddeleriyle portala gider. Planlama kapalıysa araç yok."""
+    from modules.studio.contract import Definition
+    from tests.modules.harness.test_mcp_write import PORTAL
+    todos = [{"content": "Bülteni oku", "status": "completed"}, {"content": "Envanterle karşılaştır",
+                                                                 "status": "in_progress"}, {"content": "x" * 300}]
+
+    def build(model, planning=True):
+        definition = Definition("medium", "Sen analistsin.", (), 0.1, planning=planning)
+        return AgentRunner(model, Limits(mcp_action_ttl_s=900), Search(), Library(), ConcurrencyGate(),
+                           Store(StoredAssistant("jira-asistani", "Jira", definition, ())), {}, Dir(), Client(),
+                           pending=Pending(), checkpoints=checkpoints_of(SAVER))
+    model = ScriptedModel(tool_call("write_todos", {"todos": todos}), answer("Plan hazır."))
+    out = await build(model).handle(PORTAL, ask("Bülteni incele"))
+    assert "write_todos" in [t["function"]["name"] for t in model.calls[0][1]["tools"]]
+    step = out.body["metadata"]["steps"][0]
+    assert step["tool"] == "write_todos" and step["ok"]
+    assert [t["status"] for t in step["arguments"]["todos"]] == ["completed", "in_progress", "pending"]
+    assert len(step["arguments"]["todos"][2]["content"]) == 200
+    tool_reply = model.calls[1][1]["messages"][-1]
+    assert tool_reply["role"] == "tool" and "Command" not in str(tool_reply["content"])
+
+    model = ScriptedModel(answer("Merhaba."))
+    await build(model, planning=False).handle(PORTAL, ask("Merhaba"))
+    assert "write_todos" not in {t["function"]["name"] for t in model.calls[0][1].get("tools") or []}

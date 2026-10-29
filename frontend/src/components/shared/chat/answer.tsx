@@ -10,7 +10,7 @@ import { API_BASE } from "@/lib/auth-urls"
 import { formatBytes } from "@/lib/format"
 import { translate } from "@/lib/i18n"
 import type { ChatSpeaker } from "./chat-conversation"
-import { Steps, FailedSystems, EmptySystems } from "./steps"
+import { Steps, FailedSystems, EmptySystems, PlanCard, latestPlan } from "./steps"
 
 /** Yazılmakta olan cevap: atıflar bitince bağlanır (kaynak listesi `done` ile gelir). */
 function SpeakerLabel({ speaker, fallback }: { speaker?: ChatSpeaker; fallback: string }) {
@@ -59,9 +59,11 @@ export function AssistantAnswer({
     if (sourcesRef.current) sourcesRef.current.open = true
   }
   const { t } = useTranslation()
+  const plan = latestPlan(result.steps)
   return (
     <div className="flex flex-col gap-2 rounded-lg border bg-card p-4">
       <SpeakerLabel speaker={speaker} fallback={speaker ? speaker.name : t("Asistan")} />
+      {plan && plan.length > 0 && <PlanCard items={plan} />}
       <div className="flex flex-col gap-2 text-sm leading-relaxed break-words">
         {parseAnswer(result.answer).map((block, i) =>
           block.kind === "list" ? (

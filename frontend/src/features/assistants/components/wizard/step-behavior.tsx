@@ -121,6 +121,20 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
             />
           )}
         />
+        <Controller
+          control={form.control}
+          name="planning"
+          render={({ field }) => (
+            <ToggleCard
+              checked={field.value}
+              onChange={field.onChange}
+              title={t("Uzun işte plan yap")}
+              body={t(
+                "Çok adımlı işte önce yapılacaklar listesini yazar ve ilerledikçe işaretler; liste sohbette ve görevde görünür."
+              )}
+            />
+          )}
+        />
       </div>
       <FormField
         id="wz-prompt"

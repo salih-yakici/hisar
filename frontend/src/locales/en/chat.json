@@ -40,5 +40,11 @@
   "Düzenleyip onayla": "Edit and approve",
   "Asistana not (işlem yapılmaz)": "Note to the assistant (no action is taken)",
   "Notu gönder": "Send note",
-  "Düzenleyip onaylıyorum.": "I edited it and approve."
+  "Düzenleyip onaylıyorum.": "I edited it and approve.",
+  "Plan": "Plan",
+  "{{done}}/{{count}} tamam": "{{done}}/{{count}} done",
+  "Tamam: ": "Done: ",
+  "Sürüyor: ": "In progress: ",
+  "Bekliyor: ": "Pending: ",
+  "Planı güncelledi ({{done}}/{{count}} tamam)": "Updated the plan ({{done}}/{{count}} done)"
 }

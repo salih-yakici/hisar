@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea"
 import type { ChatDecision, ChatMessageIn, ChatProgress, ChatReply, ChatStepRef } from "@/lib/chat/types"
 import type { AttachmentRef, ChatTurn, FeedbackInput, MessageFeedback } from "@/lib/chat/api"
 import { StreamingAnswer, AssistantAnswer } from "./answer"
-import { stepLabel } from "./steps"
+import { PlanCard, latestPlan, stepLabel } from "./steps"
 
 const CONTENT_MAX = 4000
 const HISTORY_MAX = 20 // sunucu sınırı: son 20 ileti gönderilir
@@ -282,6 +282,10 @@ export function ChatConversation({
           )}
           {pending && (
             <li className="flex flex-col gap-2">
+              {(() => {
+                const plan = latestPlan(live.steps)
+                return plan && plan.length > 0 ? <PlanCard items={plan} live /> : null
+              })()}
               {live.text ? (
                 <StreamingAnswer text={live.text} speaker={speaker} />
               ) : (

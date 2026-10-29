@@ -1,6 +1,6 @@
 /** Çalıştırma adımları: araç adımları, başarısız ve boş dönen bağlı sistemler (ADR-031). */
 import { Fragment, useState } from "react"
-import { LinkIcon } from "lucide-react"
+import { CircleCheckIcon, CircleDotIcon, CircleIcon, LinkIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -8,6 +8,60 @@ import { startAccountLink } from "@/lib/account-link/api"
 import type { ChatStepRef } from "@/lib/chat/types"
 import { errorMessage } from "@/lib/errors"
 import { translate } from "@/lib/i18n"
+
+/** Plan aracı (TodoListMiddleware, AM2): modelin yapılacaklar listesi; her güncelleme listenin tamamını taşır. */
+export const PLAN_TOOL = "write_todos"
+export type PlanItem = { content: string; status: "pending" | "in_progress" | "completed" }
+
+/** Adımlardaki son plan (yoksa null): plan güncellendikçe aynı kart yenilenir. */
+export function latestPlan(steps: ChatStepRef[]): PlanItem[] | null {
+  for (let i = steps.length - 1; i >= 0; i--) {
+    const todos = steps[i].tool === PLAN_TOOL ? steps[i].arguments.todos : undefined
+    if (Array.isArray(todos)) return todos as PlanItem[]
+  }
+  return null
+}
+
+export function PlanCard({ items, live }: { items: PlanItem[]; live?: boolean }) {
+  const { t } = useTranslation()
+  const done = items.filter((i) => i.status === "completed").length
+  return (
+    <section aria-label={t("Plan")} className="flex flex-col gap-1.5 rounded-md border bg-muted/30 px-3 py-2">
+      <span className="flex items-center justify-between text-[13px] font-medium">
+        {t("Plan")}
+        <span className="font-normal text-muted-foreground tabular-nums">
+          {t("{{done}}/{{count}} tamam", { done, count: items.length })}
+        </span>
+      </span>
+      <ol className="flex flex-col gap-1 text-[13px]">
+        {items.map((item, i) => (
+          <li key={i} className="flex items-start gap-2 break-words">
+            {item.status === "completed" ? (
+              <CircleCheckIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-success" />
+            ) : item.status === "in_progress" ? (
+              <CircleDotIcon
+                aria-hidden
+                className={`mt-0.5 size-3.5 shrink-0 text-primary${live ? "animate-pulse motion-reduce:animate-none" : ""}`}
+              />
+            ) : (
+              <CircleIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+            )}
+            <span className={item.status === "completed" ? "text-muted-foreground line-through" : undefined}>
+              <span className="sr-only">
+                {item.status === "completed"
+                  ? t("Tamam: ")
+                  : item.status === "in_progress"
+                    ? t("Sürüyor: ")
+                    : t("Bekliyor: ")}
+              </span>
+              {item.content}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
 
 /** Doküman kimliği → dosya adı (cevabın kaynaklarından): okunan dokümanın adı adımda görünsün. */
 export type DocumentNames = ReadonlyMap<string, string>
@@ -174,6 +228,13 @@ export function EmptySystems({ steps }: { steps: ChatStepRef[] }) {
 export function stepLabel(s: ChatStepRef, documents?: DocumentNames): string {
   const a = s.arguments
   switch (s.tool) {
+    case PLAN_TOOL: {
+      const items = Array.isArray(a.todos) ? (a.todos as PlanItem[]) : []
+      return translate("Planı güncelledi ({{done}}/{{count}} tamam)", {
+        done: items.filter((i) => i.status === "completed").length,
+        count: items.length,
+      })
+    }
     case "kod_calistir":
       return translate("Kod çalıştırdı ({{lang}})", { lang: String(a.dil ?? "python") })
     case "dosya_yaz":

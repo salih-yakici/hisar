@@ -47,7 +47,7 @@ class AssistantDefinition:
     sealed: bool = False            # mühürlü kaynak (pazaryeri): adımda argüman, çıktı, skill adı yok (MP 4b)
     hide_tools: bool = False        # mühürlüde bağlı sistem araç adları da gizli (paketin işareti, MK4)
     canary: str | None = None       # mühürlü talimattaki kurulum işareti (MP adım 5); cevapta görülürse kesilir
-    planning: bool = False          # otonom görevde uzun işte plan (OT O4, TodoListMiddleware)
+    planning: bool = False          # uzun işte plan (TodoListMiddleware; OT O4, AM2: her kanalda)
     task_memory: bool = False       # otonom görevde görev belleği (OT O4, LangGraph store)
     browser: bool = False           # web tarayıcısı (TA, ADR-078)
 

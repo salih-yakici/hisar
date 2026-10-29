@@ -5,16 +5,10 @@ import { useTranslation } from "react-i18next"
 import { Switch } from "@/components/ui/switch"
 import type { Form } from "./parts"
 
-/** Otonom görevde (OT O4, kademe 3–4 görevler): uzun işte plan ve koşular arası görev belleği. Sohbet ve API'de etkisiz. */
+/** Görevde (AM2): koşular arası görev belleği; her görev koşusu temiz başlar, süreklilik bellekte. Sohbet ve API'de etkisiz. */
 export function TaskOptionsCard({ form }: { form: Form }) {
   const { t } = useTranslation()
   const rows = [
-    {
-      name: "planning" as const,
-      id: "wz-plan",
-      label: t("Uzun işte plan yap"),
-      help: t("Çok adımlı görevde asistan önce yapılacakları listeler ve ilerledikçe işaretler (koşu izinde görünür)."),
-    },
     {
       name: "task_memory" as const,
       id: "wz-bellek",
@@ -31,9 +25,11 @@ export function TaskOptionsCard({ form }: { form: Form }) {
           <AlarmClockIcon aria-hidden className="size-4" />
         </span>
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-sm font-medium">{t("Otonom görevde")}</span>
+          <span className="text-sm font-medium">{t("Görevde")}</span>
           <p className="text-[13px] text-muted-foreground">
-            {t("Yalnızca kendisi yapan (kademe 3–4) görevlerde çalışır; sohbette ve API'de etkisizdir.")}
+            {t(
+              "Her görev koşusu temiz başlar; önceki koşulardan yalnızca görev belleğindeki notlar gelir. Sohbette ve API'de etkisizdir."
+            )}
           </p>
         </div>
       </div>

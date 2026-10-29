@@ -111,6 +111,19 @@ def _args(request: ToolCallRequest) -> dict:
     return dict(request.tool_call.get("args") or {})
 
 
+PLAN_TOOL = "write_todos"            # çerçevenin plan aracı (TodoListMiddleware; OT O4, AM2 her kanalda)
+PLAN_ITEMS_MAX, PLAN_ITEM_CHARS = 20, 200
+PLAN_STATUSES = ("pending", "in_progress", "completed")
+
+
+def plan_items(args: dict) -> list[dict]:
+    """Plan adımında gösterilen maddeler (AM2): kısaltılmış metin ve durum; bilinmeyen durum `pending`."""
+    todos = args.get("todos") if isinstance(args.get("todos"), list) else []
+    return [{"content": str(t.get("content") or "")[:PLAN_ITEM_CHARS],
+             "status": t.get("status") if t.get("status") in PLAN_STATUSES else "pending"}
+            for t in todos[:PLAN_ITEMS_MAX] if isinstance(t, dict)]
+
+
 def step_args(step: str, args: dict, caller: CallerKey) -> dict:
     """Adımda gösterilen girdi. Bağlı sistem çağrısında girdinin tamamı (kısaltılmış) — çağıranın kendi verisi,
     portal ve API'de; gömülü pencerede gösterilmez (dış kullanıcıya iç sorgu gitmez). Loglanmaz (ANAYASA §7.7).
@@ -219,6 +232,12 @@ class ToolSteps(AgentMiddleware):
         run, name = self._run, request.tool_call["name"]
         if name in run.harness_tools:
             return await handler(request)
+        if name == PLAN_TOOL:
+            # Çerçevenin aracı durumu `Command`'la günceller (todos): yanıt olduğu gibi döner; adım portala plan
+            # kartı olarak gider (maddeler ve durumları)
+            response = await handler(request)
+            await run.add_step(Step(PLAN_TOOL, {"todos": plan_items(_args(request))}, True, None))
+            return response
         args = _args(request)
         step, binding = run.toolbox.step_name(name, args), run.binding(request)
         run.toolbox.last_exec = None
