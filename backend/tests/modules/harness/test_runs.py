@@ -274,7 +274,8 @@ async def test_task_run_is_queued_in_task_channel_with_task_id():
                                                          "background": True})
     rid = uuid.UUID(accepted.run["id"])
     assert store.enqueued == [(rid, "task", tid)]
-    assert store.rows[rid].thread_id == tid             # OT O3 K5: görevin kendi thread'i (önceki koşular bağlamda)
+    # AM2: her koşu kendi thread'inde (görevden ve koşudan türer); önceki koşuların bağlamı taşınmaz
+    assert store.rows[rid].thread_id == uuid.uuid5(tid, str(rid)) != tid
 
 
 async def test_finished_task_run_notifies_owner_hook_but_api_run_does_not():
@@ -590,3 +591,23 @@ def test_signature_rejects_tamper_and_old_timestamp():
     assert not webhook.verify("sır", raw + b" ", header, now=1100)
     assert not webhook.verify("sır", raw, header, now=2000)
     assert not webhook.verify("başka", raw, header, now=1100)
+
+
+async def test_task_runs_get_own_threads_but_share_the_task_partition():
+    """AM2: aynı görevin iki koşusu ayrı thread'de (önceki koşunun bağlamı taşınmaz), kuyruk bölümü görev (sırayla
+    yürür); onaydan sonraki devam da aynı bölümde. API koşusunun bölümü bugünkü gibi koşunun kendisi."""
+    from modules.harness.ports import run_job
+    store = Store()
+
+    async def handle(caller, body, **kw):
+        return await runner(ScriptedModel(answer("Özet."))).handle(caller, body, **kw)
+    tid = uuid.uuid4()
+    task = replace(PORTAL, purpose="task", task_id=str(tid))
+    runs = [uuid.UUID((await service(handle, store).start(task, {"model": "assistant:jira-asistani", "input": "Özetle",
+                                                                  "background": True})).run["id"]) for _ in range(2)]
+    threads = {store.rows[r].thread_id for r in runs}
+    assert len(threads) == 2 and tid not in threads
+    t = uuid.uuid4()
+    assert run_job(t, runs[0], thread_id=store.rows[runs[0]].thread_id, task_id=tid).partition == str(tid)
+    assert run_job(t, runs[0], "karar", thread_id=store.rows[runs[0]].thread_id, task_id=tid).partition == str(tid)
+    assert run_job(t, runs[0]).partition == str(runs[0])

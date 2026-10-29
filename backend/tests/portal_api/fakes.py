@@ -283,7 +283,7 @@ class _FakeTasks:
         rows = self._w.__dict__.get("task_weekly", {}).get(self._t, [])
         return [r for r in rows if owner_subject is None or r[0] == owner_subject]
 
-    async def reset_thread(self, task_id):
+    async def reset_thread(self, task_id, runs=False):
         self._w.__dict__.setdefault("reset_threads", []).append(task_id)
 
     async def set_level(self, task_id, level, lowered_reason=None):

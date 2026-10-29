@@ -265,10 +265,12 @@ class RunIdempotency(Protocol):
 RUNS_APP, RUNS_QUEUE, RUN_WORKFLOW = "hisar-runs", "agent-runs", "harness.run_background"
 
 
-def run_job(tenant_id: UUID, run_id: UUID, dispatch: str = "start", thread_id: UUID | None = None) -> Job:
-    """Bölüm = thread (thread'de koşular sırayla, `enqueue`); /v1/runs koşusunun thread'i koşunun kendisi."""
+def run_job(tenant_id: UUID, run_id: UUID, dispatch: str = "start", thread_id: UUID | None = None,
+            task_id: UUID | None = None) -> Job:
+    """Bölüm: görev (aynı görevin koşuları sırayla; her koşu kendi thread'inde, AM2) > thread (thread'de koşular
+    sırayla) > koşunun kendisi (/v1/runs)."""
     return Job(RUNS_APP, RUNS_QUEUE, RUN_WORKFLOW, f"run:{run_id}:{dispatch}", (tenant_id, run_id),
-               partition=str(thread_id or run_id))
+               partition=str(task_id or thread_id or run_id))
 
 
 # Thread silme olayı (H20 adım 8c): harness tüketicisi runs-worker'da. Yayımcılar agent-service (thread silme ucu) ve

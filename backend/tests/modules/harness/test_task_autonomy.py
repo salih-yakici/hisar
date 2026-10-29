@@ -99,7 +99,8 @@ async def test_deny_rule_wins_over_auto():
 
 async def test_planning_and_memory_tools_only_in_autonomous_task():
     """OT O4: asistanda plan ve görev belleği açıksa kademe 3–4 görevde `write_todos`, `hatirla`, `hatirlananlar`
-    modele verilir; bellek görevin ad alanında kalır ve sonraki koşuda okunur. Kademe 2'de ve portalda yok."""
+    modele verilir; bellek görevin ad alanında kalır ve sonraki koşuda okunur. AM2: görev belleği her kademede
+    (koşular arası süreklilik), plan kademe 2'de yok; portalda ikisi de yok."""
     from langgraph.store.memory import InMemoryStore
 
     from modules.studio.contract import Definition
@@ -126,4 +127,6 @@ async def test_planning_and_memory_tools_only_in_autonomous_task():
 
     model = ScriptedModel(answer("Merhaba."))
     await build(model).handle(caller(2), ask("Merhaba"), run_id=uuid.uuid4(), durable=True)
-    assert not {"write_todos", "hatirla"} & {t["function"]["name"] for t in model.calls[0][1].get("tools") or []}
+    names = {t["function"]["name"] for t in model.calls[0][1].get("tools") or []}
+    assert "write_todos" not in names and {"hatirla", "hatirlananlar"} <= names
+    assert "görev belleğinde" in model.calls[0][1]["messages"][0]["content"]       # ortam talimatı (AM2)

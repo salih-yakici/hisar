@@ -100,7 +100,9 @@ class TaskService:
             await uow.audit.append("task.updated", resource=str(task_id), actor_type="user",
                                    detail={"by": actor.subject, "cron": task.cron, "level": task.level})
             if task.assistant_id != current.assistant_id:
-                await uow.tasks.reset_thread(task_id)      # başka asistan: önceki koşuların bağlamı taşınmaz (K5)
+                # başka asistan: önceki koşuların bağlamı taşınmaz (K5); süreklilik görev belleğinde (AM2)
+                await uow.tasks.reset_thread(task_id)
+                await uow.tasks.forget(task_id)
             if task.cron != current.cron:
                 await self._scheduler.replace(actor.tenant_id, task_id, task.cron, task.enabled)
         return task

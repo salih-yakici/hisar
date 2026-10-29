@@ -121,7 +121,8 @@ class DbRunStore:
                  "lim": limit, "ch": channel, "task": task_id})).first()
             if row is None:
                 return None
-            await DbosJobs(s, self._client()).enqueue(run_job(tenant_id, run_id, thread_id=thread_id))
+            await DbosJobs(s, self._client()).enqueue(run_job(tenant_id, run_id, thread_id=thread_id,
+                                                               task_id=task_id))
         return _run(row)
 
     async def start_thread_run(self, tenant_id: UUID, run_id: UUID, thread_id: UUID, key_ref: str,
@@ -203,8 +204,10 @@ class DbRunStore:
                  "c": json.dumps(command)})).first()
             if row is None:
                 return None
-            await DbosJobs(s, self._client()).enqueue(run_job(tenant_id, run_id, str(action_id)))
-        return _run(row)
+            run = _run(row)
+            await DbosJobs(s, self._client()).enqueue(run_job(tenant_id, run_id, str(action_id),
+                                                               thread_id=run.thread_id, task_id=run.task_id))
+        return run
 
     async def claim(self, tenant_id: UUID, run_id: UUID) -> Claimed | Literal["busy"] | None:
         """Tek işçi (DBOS işi tek yürütücüde): pending → running. Zaten running ise düşen işin kurtarılmasıdır.

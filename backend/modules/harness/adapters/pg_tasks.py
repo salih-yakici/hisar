@@ -60,16 +60,20 @@ class PgTaskRepository:
     async def delete(self, task_id: UUID) -> None:
         await self._s.execute(text("DELETE FROM agent_tasks WHERE tenant_id = :t AND id = :i"),
                               {"t": self._t, "i": task_id})
-        await self.reset_thread(task_id)
+        await self.reset_thread(task_id, runs=True)
         await self.forget(task_id)
 
-    async def reset_thread(self, task_id: UUID) -> None:
-        """Görevin thread'i (OT O3 K5: thread kimliği görev kimliği) — görev silinince ya da asistanı değişince
-        önceki koşuların durumu gider."""
-        params = {"t": self._t, "th": str(task_id)}
-        await self._s.execute(text("DELETE FROM checkpoint_writes WHERE tenant_id = :t AND thread_id = :th"), params)
-        await self._s.execute(text("DELETE FROM checkpoint_blobs WHERE tenant_id = :t AND thread_id = :th"), params)
-        await self._s.execute(text("DELETE FROM checkpoints WHERE tenant_id = :t AND thread_id = :th"), params)
+    async def reset_thread(self, task_id: UUID, runs: bool = False) -> None:
+        """Görevin eski ortak thread'i (OT O3 K5: thread kimliği görev kimliği; AM2'den beri yazılmaz) ve `runs` ise
+        koşularının kendi thread'leri (AM2; koşu dökümü) — görev silinince hepsi, asistanı değişince yalnızca eski
+        ortak thread gider."""
+        threads = "thread_id = :th" + (
+            " OR thread_id IN (SELECT thread_id::text FROM runs WHERE tenant_id = :t AND task_id = :task"
+            " AND thread_id IS NOT NULL)" if runs else "")
+        params = {"t": self._t, "th": str(task_id), **({"task": task_id} if runs else {})}
+        await self._s.execute(text(f"DELETE FROM checkpoint_writes WHERE tenant_id = :t AND ({threads})"), params)
+        await self._s.execute(text(f"DELETE FROM checkpoint_blobs WHERE tenant_id = :t AND ({threads})"), params)
+        await self._s.execute(text(f"DELETE FROM checkpoints WHERE tenant_id = :t AND ({threads})"), params)
 
     async def set_enabled(self, task_id: UUID, enabled: bool, reason: str | None) -> None:
         await self._s.execute(text("""

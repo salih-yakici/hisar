@@ -21,7 +21,7 @@ import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from uuid import UUID
+from uuid import UUID, uuid5
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
@@ -54,6 +54,11 @@ class Done:
 @dataclass(frozen=True)
 class Events:
     chunks: AsyncIterator[bytes]
+
+
+def task_run_thread(task_id: UUID, run_id: UUID) -> UUID:
+    """Görev koşusunun thread'i (AM2): görevden ve koşudan türer, her koşu temiz başlar."""
+    return uuid5(task_id, str(run_id))
 
 
 class RunService:
@@ -146,12 +151,13 @@ class RunService:
 
     async def enqueue(self, caller: CallerKey, run_id: UUID, model: str, input: dict, files: dict[str, str], *,
                       thread_id: UUID | None = None, command: dict | None = None) -> Run:
-        """Arka plan koşusu: anahtar şifreli satırda, iş DBOS'ta (bölüm = thread). Kurumun sınırı
-        (`background_runs_per_tenant`) doluysa 429. Görev koşusu görevin kendi thread'inde (OT O3 K5, LangGraph'ın
-        zamanlanmış koşu modeli): önceki koşular checkpointer'dan gelir, koşular sırayla yürür."""
+        """Arka plan koşusu: anahtar şifreli satırda, iş DBOS'ta (bölüm = görev ya da thread). Kurumun sınırı
+        (`background_runs_per_tenant`) doluysa 429. Görev koşusu kendi thread'inde (AM2; OT O3 K5'teki ortak thread
+        kalktı): önceki koşuların bağlamı taşınmaz, süreklilik görev belleğinde; thread saklanır (koşu dökümü),
+        aynı görevin koşuları sırayla yürür (bölüm görev)."""
         t = caller.tenant_id
         if thread_id is None and caller.is_task and caller.task_id:
-            thread_id = UUID(caller.task_id)
+            thread_id = task_run_thread(UUID(caller.task_id), run_id)
         run = await self._store.enqueue(t, run_id, key_ref(caller.key), caller.alias, model, input,
                                         self._sealer().seal(caller.key, str(run_id)), files,
                                         limit=await self._limits.get(t, Limit.BACKGROUND_RUNS_PER_TENANT),

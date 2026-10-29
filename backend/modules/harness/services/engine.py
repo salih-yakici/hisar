@@ -79,6 +79,10 @@ from modules.harness.services.tool_setup import (
 from modules.harness.services.toolbox import Toolbox
 
 log = logging.getLogger("hisar.agent")
+# Görev koşusu temiz thread'de başlar (AM2): önceki koşuların bilgisi yalnızca görev belleğinde
+TASK_MEMORY_HINT = ("Bu bir görev koşusu ve önceki koşuların konuşması bu koşuda yok; bilgisi yalnızca görev "
+                    "belleğinde. İşe başlarken hatirlananlar ile önceki notlara bak; bitirirken sonraki koşuda "
+                    "gerekecek bulguyu (ör. işlediğin kayıt, raporladığın madde) hatirla ile kaydet.")
 PLAN_TOOL = "write_todos"            # TodoListMiddleware'in aracı (OT O4: uzun işte plan)
 ATTACHMENT_TOOL_RESERVE = 4000      # ekli dosya varken doküman araması çıktısına bırakılan pay (token)
 MCP_SCHEMA_SHARE = 0.5              # bağlı sistem araç şemalarına ayrılan en çok pay (girdi bütçesinin)
@@ -141,6 +145,11 @@ class AgentEngine:
                           self._mcp_tools, assistant.skills, code, calculator=self._calculator, browser=browser)
         web_write = browser is not None and any(n in WEB_WRITE for n in browser.tools())
         delegates = await self._resolver.delegates(tenant, assistant, depth, chain)
+        # Görev belleği (AM2): her görev koşusu kendi thread'inde; koşular arası süreklilik bellekte (her kademede).
+        # Uzun işte plan: otonom görevde (OT O4, kademe 3–4, kök çalıştırma) asistan ayarıyla
+        task_run = ctx.channel == "task" and bool(ctx.caller.task_id) and depth == 0
+        memory_on = task_run and assistant.task_memory and self._stores is not None
+        plan_on = task_run and ctx.caller.task_level >= 3 and assistant.planning
         # Katmanlı talimat (docs/19 §3.1): platform kuralları > kurum talimatı > asistanın görevi > ortam
         env = Environment(
             today=self._today(), channel=channel,
@@ -151,7 +160,8 @@ class AgentEngine:
             extra=(("Bu çalıştırma kuru: yazma araçları çağrılabilir ama gerçek sisteme gitmez; sonucu "
                     "\"[kuru çalıştırma]\" etiketiyle gelir. Değişikliğin yapıldığını söyleme.",)
                    if write == "dry_run" and (any(b.write for b in mcp.values()) or web_write) else ()) + (
-                (CODE_ENVIRONMENT,) if code is not None else ()) + ((BROWSER_HINT,) if browser is not None else ()),
+                (CODE_ENVIRONMENT,) if code is not None else ()) + ((BROWSER_HINT,) if browser is not None else ())
+                + ((TASK_MEMORY_HINT,) if memory_on else ()),
             # Bağlı sisteme ulaşılamadı: dokümansız asistanda kaynak koruması yok, uydurmasın diye açıkça söylenir
             unreachable=bool(assistant.mcp) and not mcp)
         system_prompt = compose(self._harness, await self._store.tenant_instructions(tenant),
@@ -159,10 +169,6 @@ class AgentEngine:
                                 tuple((k.slug, k.name, k.description) for k in assistant.skills),
                                 sealed=assistant.sealed)
         result.harness_version = self._harness.version if self._harness else None
-        # Otonom görev (OT O4, kademe 3–4, kök çalıştırma): uzun işte plan ve görev belleği asistan ayarıyla
-        autonomous = ctx.channel == "task" and ctx.caller.task_level >= 3 and bool(ctx.caller.task_id) and depth == 0
-        memory_on = autonomous and assistant.task_memory and self._stores is not None
-        plan_on = autonomous and assistant.planning
         tool_schemas = toolbox.schemas() + ([delegate_schema(delegates)] if delegates else []) + (
             [SEARCH_TOOLS_SCHEMA] if spare else []) + ([REMEMBER_SCHEMA, RECALL_SCHEMA] if memory_on else [])
         fixed = message_tokens({"content": system_prompt}) + estimate_tokens(json.dumps(tool_schemas))

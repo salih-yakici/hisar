@@ -50,8 +50,8 @@ class TaskRepository(Protocol):
         """Son 7 gün sahibine göre (sahibi, onaysız yazma, başarısız, iniş; OT O4)."""
         ...
 
-    async def reset_thread(self, task_id: UUID) -> None:
-        """Görevin thread'inin (OT O3 K5) durumu silinir: asistan değişince."""
+    async def reset_thread(self, task_id: UUID, runs: bool = False) -> None:
+        """Görevin eski ortak thread'i (OT O3 K5) silinir; `runs` ise koşularının thread'leri de (AM2)."""
         ...
 
     async def set_level(self, task_id: UUID, level: int, lowered_reason: str | None = None) -> None:

@@ -66,3 +66,39 @@ async def test_result_email_flag_answer_reader_and_notice(app_engine, owner_engi
         ids = (await conn.execute(text("SELECT workflow_uuid FROM dbos.workflow_status WHERE workflow_uuid LIKE :p"),
                                   {"p": f"notify:task_%:{task.id}:%"})).scalars().all()
     assert ids == [f"notify:task_result:{task.id}:{ok}:kc-son:"]
+
+
+async def test_task_threads_reset_and_delete(app_engine, tenants):
+    """AM2: görevin eski ortak thread'i (thread = görev) asistan değişince gider; koşuların kendi thread'leri (koşu
+    dökümü) kalır, görev silinince onlar da gider. Başka görevin ve başka kurumun thread'ine dokunulmaz."""
+    import uuid
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    other_run_thread = uuid.uuid4()
+    async with tenant_session(sessions, acme) as s:
+        repo = PgTaskRepository(s, acme)
+        task = await repo.create(TaskDraft("Özet", uuid.uuid4(), "Özetle", "0 8 * * *", "always"), "kc-1")
+        run_thread = uuid.uuid5(task.id, "koşu-1")
+        for th, owner in ((run_thread, task.id), (other_run_thread, uuid.uuid4())):
+            await s.execute(text("""INSERT INTO runs (tenant_id, status, channel, model, task_id, thread_id)
+                                    VALUES (:t, 'success', 'task', 'assistant:x', :task, :th)"""),
+                            {"t": acme, "task": owner, "th": th})
+        for th in (task.id, run_thread, other_run_thread):
+            await s.execute(text("""INSERT INTO checkpoints (tenant_id, thread_id, checkpoint_id, checkpoint)
+                                    VALUES (:t, :th, '1', '{}')"""), {"t": acme, "th": str(th)})
+    async with tenant_session(sessions, globex) as s:
+        # birincil anahtarda kiracı yok (paketin şeması): başka kurumun satırı ayrı checkpoint kimliğiyle
+        await s.execute(text("""INSERT INTO checkpoints (tenant_id, thread_id, checkpoint_id, checkpoint)
+                                VALUES (:t, :th, '2', '{}')"""), {"t": globex, "th": str(run_thread)})
+
+    async def left(tenant) -> set[str]:
+        async with tenant_session(sessions, tenant) as s:
+            return set((await s.execute(text("SELECT thread_id FROM checkpoints WHERE tenant_id = :t"),
+                                        {"t": tenant})).scalars())
+    async with tenant_session(sessions, acme) as s:
+        await PgTaskRepository(s, acme).reset_thread(task.id)
+    assert {str(run_thread), str(other_run_thread)} <= await left(acme) and str(task.id) not in await left(acme)
+    async with tenant_session(sessions, acme) as s:
+        await PgTaskRepository(s, acme).delete(task.id)
+    assert str(run_thread) not in await left(acme) and str(other_run_thread) in await left(acme)
+    assert str(run_thread) in await left(globex)
