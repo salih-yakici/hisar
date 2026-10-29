@@ -131,3 +131,20 @@ Kısıt anahtarı değiştiği için bütün uygulama servisleri yeniden kurulur
 1. Adım 1: görev koşularının ortak thread'i kalkar, süreklilik görev belleğiyle (kademe şartsız).
 2. Adım 3b: özetin konuşma kaydında saklanması (göç; `conversations`).
 3. Kısıtların başlangıç değerleri.
+
+## Uygulama notları
+- **Adım 1:** görev silinince eski ortak thread ve koşu thread'leri, asistan değişince eski ortak thread ve görev
+  belleği silinir. Onaydan sonraki devam da görev bölümünde.
+- **Adım 2:** adım katmanı, çerçevenin plan aracının `Command` yanıtını metne çeviriyordu; plan durumu kademe 3–4'te de
+  kayboluyordu. Araç artık olduğu gibi geçer. Görev geçmişinde plan kartı GK'deki koşu dökümüyle gelir; bugünkü
+  satırda yalnızca adım sayısı var.
+- **Adım 3a:** özet iletisi eski araç turlarını tek iletiye katlayınca tur sınırı durumdan eksik sayılıyordu.
+  HisarMiddleware bu koşuda gördüğü turları da sayar. Özet çağrısının metni kullanıcı akışına girmez. Eşik tamsayı
+  yüzde (`context_summary_trigger_pct` 70).
+- **Adım 3b, plandan sapma:** özet `conversations` satırının sütunu değil, ayrı `conversation_summaries` tablosu
+  (göç 0075). `conversations` satırını `hisar_ro` okuyabiliyor; özet içerik sayılır, bu yüzden `conversation_messages`
+  gibi kapalı. Konuşma silinince CASCADE ile gider.
+  - Özet kipinde geçmiş pencereden düşmez; eşik `min(bütçe × %70, chat_history_tokens)`, yani KV payı eskisi gibi
+    sınırlı.
+  - Durumsuz kanallarda (API, gömme) ve önizleme / değerlendirmede bugünkü pencere geçerli.
+  - Anayasa §2 tablo listesine `conversation_summaries` eklendi.

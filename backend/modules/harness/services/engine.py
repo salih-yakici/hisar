@@ -53,13 +53,13 @@ from modules.harness.ports import (
     ToolCatalog,
 )
 from modules.harness.services.assistant_resolver import AssistantResolver
+from modules.harness.services.context_summary import new_summary, summary_layer, with_summary
 from modules.harness.services.gateway_model import GatewayChatModel, to_langchain
 from modules.harness.services.harness import (
     AWAITING_APPROVAL,
     HisarMiddleware,
     build_agent,
     context_budget,
-    context_summary,
     delegate_tool,
     hisar_tool,
 )
@@ -73,6 +73,7 @@ from modules.harness.services.tool_setup import (
     DELEGATE_TOOL,
     SEARCH_TOOLS,
     SEARCH_TOOLS_SCHEMA,
+    TASK_MEMORY_HINT,
     ToolSetup,
     delegate_schema,
     fit_tool_schemas,
@@ -80,10 +81,6 @@ from modules.harness.services.tool_setup import (
 from modules.harness.services.toolbox import Toolbox
 
 log = logging.getLogger("hisar.agent")
-# Görev koşusu temiz thread'de başlar (AM2): önceki koşuların bilgisi yalnızca görev belleğinde
-TASK_MEMORY_HINT = ("Bu bir görev koşusu ve önceki koşuların konuşması bu koşuda yok; bilgisi yalnızca görev "
-                    "belleğinde. İşe başlarken hatirlananlar ile önceki notlara bak; bitirirken sonraki koşuda "
-                    "gerekecek bulguyu (ör. işlediğin kayıt, raporladığın madde) hatirla ile kaydet.")
 ATTACHMENT_TOOL_RESERVE = 4000      # ekli dosya varken doküman araması çıktısına bırakılan pay (token)
 MCP_SCHEMA_SHARE = 0.5              # bağlı sistem araç şemalarına ayrılan en çok pay (girdi bütçesinin)
 TRACE_MAX = 190
@@ -174,7 +171,11 @@ class AgentEngine:
         fixed = message_tokens({"content": system_prompt}) + estimate_tokens(json.dumps(tool_schemas))
         room = budget - fixed
         history_cap = await self._limits.get(tenant, Limit.CHAT_HISTORY_TOKENS)
-        messages, result.history_dropped = fit_history(messages, max(0, min(history_cap, room)))
+        # Portal konuşmasında özet kipi (AM2): eski geçmiş düşmez, özetlenir; durumsuz kanallarda bugünkü pencere
+        summarize_history = ctx.summary is not None and not nested and action is None
+        messages, result.history_dropped = fit_history(
+            messages, max(0, room if summarize_history else min(history_cap, room)))
+        history_count = len(messages) - 1                  # gelen geçmiş (son soru hariç), ekten önce
         if total_tokens(messages) > room:
             raise AppError(*CONTEXT_TOO_LONG)
         if result.history_dropped:
@@ -264,6 +265,8 @@ class AgentEngine:
 
         # Harness (ADR-041): LangChain create_agent döngüsü + Hisar middleware'i
         history = to_langchain(messages)
+        if summarize_history:                  # özet kipi (AM2): gelen geçmiş kimlikli, saklı özet başta
+            history = with_summary(history, history_count, ctx.summary)
         session = str(ctx.run_id or uuid.uuid4())     # Langfuse: izler koşuya göre (ADR-050)
         model = GatewayChatModel(gateway=self._models, caller=caller, model_name=self._model_name(assistant.model),
                                  temperature=assistant.temperature, max_tokens=max_tokens,
@@ -306,10 +309,8 @@ class AgentEngine:
             tools[RECALL] = hisar_tool(RECALL_SCHEMA, memory.recall)
         layers = tool_layers(tool_run, lambda name: hisar_tool(tools[name].metadata["openai"], execute(name, True)))
         planning = [TodoListMiddleware()] if plan_on else []       # çerçevenin plan ara katmanı (write_todos)
-        # Bağlam özeti (AM2): bütçe aşılmadan önce eski kısım özetlenir; bütçe ara katmanı son çare olarak kalır
-        summary = context_summary(model, room, await self._limits.get(tenant, Limit.CONTEXT_SUMMARY_TRIGGER_PCT),
-                                  await self._limits.get(tenant, Limit.CONTEXT_SUMMARY_KEEP),
-                                  await self._limits.get(tenant, Limit.CONTEXT_SUMMARY_TOKENS))
+        # Bağlam özeti (AM2): bütçe aşılmadan önce eski kısım özetlenir (portal konuşmasında geçmiş eşiğiyle)
+        summary = await summary_layer(model, self._limits, tenant, room, history_cap if summarize_history else None)
         agent = build_agent(model, list(tools.values()), system_prompt,
                             [middleware, *([summary] if summary else []), context_budget(room, measured), *planning,
                              *layers], checkpointer=saver, context_schema=RunContext)
@@ -360,6 +361,8 @@ class AgentEngine:
                                                  await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_FILES_MAX),
                                                  await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_MAX_BYTES))
                 result.sandbox = code.isolation
+        if summarize_history:
+            result.summary, result.summary_covered = new_summary(final.get("messages") or [], history_count)
         last = (final.get("messages") or [None])[-1]
         answer = last.content if isinstance(last, AIMessage) and isinstance(last.content, str) else ""
         if saver is not None and thread is not None:

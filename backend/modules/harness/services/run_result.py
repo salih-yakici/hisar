@@ -73,6 +73,9 @@ def completion(model: str, result: AgentResult) -> dict:
             **({"not_found": {"reason": result.not_found, "collections": list(result.searched_collections)}}
                if result.not_found else {}),
             "context": {"history_dropped": result.history_dropped, "estimated_tokens": result.context_tokens,
+                        # AM2: yenilenen konuşma özeti (portal konuşması saklar; içerik, loglanmaz)
+                        **({"summary": {"text": result.summary, "covered": result.summary_covered}}
+                           if result.summary else {}),
                         **({"harness": result.harness_version} if result.harness_version else {}),
                         **({"mcp_tools_dropped": result.mcp_tools_dropped} if result.mcp_tools_dropped else {}),
                         # DG: ajan katmanının bu koşuda yakaladığı sorunlar (model turu başına neden adı, içeriksiz)

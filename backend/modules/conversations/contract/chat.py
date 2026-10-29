@@ -101,6 +101,8 @@ class ChatAnswer:
     files: tuple[ChatFile, ...] = ()                  # kod çalıştırmasının teslim ettiği dosyalar (ADR-042)
     recorded: tuple[dict, ...] = ()                   # kayıt kipi: okunan bağlı sistem yanıtları (ADR-047)
     problems: tuple[str, ...] = ()                    # DG: ajan katmanının yakaladığı sorunlar (neden adı, içeriksiz)
+    summary: str | None = None                        # AM2: yenilenen konuşma özeti (konuşma saklar); içerik
+    summary_covered: int = 0                          # özetin kapsadığı, gönderilen geçmişin baştan ileti sayısı
 
 
 @dataclass(frozen=True)

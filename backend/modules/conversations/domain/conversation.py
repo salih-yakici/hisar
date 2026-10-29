@@ -30,3 +30,8 @@ def history_for_model(history: list[StoredMessage], question: str) -> list[ChatM
     zaten pencereler); kaynaklar modele gitmez."""
     recent = history[-HISTORY_SENT:]
     return [ChatMessage(m.role, m.content[:MAX_CONTENT]) for m in recent] + [ChatMessage("user", question)]
+
+
+def sent_seqs(history: list[StoredMessage]) -> list[int]:
+    """Modele giden geçmişin ileti sıraları (`history_for_model` ile aynı dilim): özetin kapsadığı son ileti (AM2)."""
+    return [m.seq for m in history[-HISTORY_SENT:]]

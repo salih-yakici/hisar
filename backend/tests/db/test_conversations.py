@@ -85,3 +85,27 @@ async def test_cascade_and_retention(app_engine, owner_engine, tenants):
         assert (await s.execute(text("SELECT count(*) FROM conversations WHERE id = :c"),
                                 {"c": doomed.id})).scalar() == 1
         await s.execute(text("DELETE FROM conversations WHERE id = :c"), {"c": doomed.id})
+
+
+async def test_summary_upsert_isolation_debug_role_and_cascade(app_engine, ro_engine, tenants):
+    """AM2 (göç 0075): konuşma başına tek özet; daha eski kapsamlı yazım yenisini ezmez; kurum ayrımı RLS'te;
+    hata ayıklama rolü okuyamaz; konuşma silinince özet gider."""
+    acme, globex = tenants["acme"], tenants["globex"]
+    conv = await _new(app_engine, acme)
+    async with tenant_session(async_sessionmaker(app_engine), acme["tenant"]) as s:
+        repo = PgConversationRepository(s, acme["tenant"])
+        assert await repo.summary(conv.id) is None
+        await repo.set_summary(conv.id, "Ankara: 120 uzak çalışan.", 1)
+        await repo.set_summary(conv.id, "eski", 0)                           # geride kalan yazım ezmez
+        assert await repo.summary(conv.id) == ("Ankara: 120 uzak çalışan.", 1)
+        await repo.set_summary(conv.id, "yeni", 3)
+        assert await repo.summary(conv.id) == ("yeni", 3)
+    async with tenant_session(async_sessionmaker(app_engine), globex["tenant"]) as s:
+        assert await PgConversationRepository(s, globex["tenant"]).summary(conv.id) is None      # RLS
+    with pytest.raises(DBAPIError, match="permission denied"):
+        async with ro_engine.connect() as conn:
+            await conn.execute(text("SELECT summary FROM conversation_summaries"))
+    async with tenant_session(async_sessionmaker(app_engine), acme["tenant"]) as s:
+        repo = PgConversationRepository(s, acme["tenant"])
+        assert await repo.delete(acme["user"], conv.id)
+        assert (await s.execute(text("SELECT count(*) FROM conversation_summaries"))).scalar() == 0

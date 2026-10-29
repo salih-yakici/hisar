@@ -39,6 +39,9 @@ class RunContext:
     recovering: bool = False                    # düşen arka plan koşusu yeniden yürütülüyor: grafik kaldığı yerden
     thread: str | None = None                   # Agent Protocol thread'i (8a): durum checkpoint'te, koşular arası kalır
     end_user: str | None = None                 # son kullanıcı (8d): koşu kaydına ve LiteLLM'e (`user`), yalnızca API
+    # Portal konuşmasının saklı özeti (AM2): None → özet kipi kapalı (geçmiş pencereyle kırpılır); "" → kip açık,
+    # henüz özet yok. Kipte eski geçmiş düşmez, özetlenir; yeni özet cevapla döner, konuşma saklar
+    summary: str | None = None
 
 
 def run_context(caller: CallerKey, body: dict, *, approvals_possible: bool, run_id: uuid.UUID | None = None,
@@ -60,7 +63,22 @@ def run_context(caller: CallerKey, body: dict, *, approvals_possible: bool, run_
         caller.user is not None and approvals_possible, embed_write(caller, body), record_mode, recorded,
         dict(inline_files or {}), isinstance(meta.get("hisar_action"), dict), durable and run_id is not None,
         recovering and durable and run_id is not None, thread,
-        end_user_if_valid(body.get("user")) if channel == "api" else None)
+        end_user_if_valid(body.get("user")) if channel == "api" else None,
+        conversation_summary(caller, body) if channel == "portal" else None)
+
+
+SUMMARY_MAX_CHARS = 12000          # saklı özetin modele giden tavanı (özet tavanı token × karakter, pay ile)
+
+
+def conversation_summary(caller: CallerKey, body: dict) -> str | None:
+    """metadata.hisar_summary = {text}: portal konuşmasının saklı özeti (AM2). Yalnızca portal sohbet anahtarından
+    (gövdeyi portal-api kurar); kip işareti alanın varlığıdır."""
+    meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+    raw = meta.get("hisar_summary")
+    if not caller.is_portal_chat or not isinstance(raw, dict):
+        return None
+    text = raw.get("text")
+    return text[:SUMMARY_MAX_CHARS] if isinstance(text, str) else ""
 
 
 def split_version(slug: str) -> tuple[str, int | str | None]:

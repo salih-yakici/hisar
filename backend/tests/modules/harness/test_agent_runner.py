@@ -1219,3 +1219,37 @@ async def test_turn_limit_holds_when_summary_folds_earlier_rounds():
     assert getattr(model, "summaries", 0) >= 1
     with_tools = [b for b in agent_calls if b.get("tools")]
     assert len(with_tools) == 2 and not agent_calls[-1].get("tools")      # iki tur, sonra araçsız cevap
+
+
+async def test_portal_conversation_summary_mode_folds_history_and_returns_new_summary():
+    """AM2: portal konuşmasında (metadata.hisar_summary) geçmiş pencereden düşmez; `chat_history_tokens` aşılınca
+    saklı özetle birlikte özetlenir. Yeni özet ve kapsadığı ileti sayısı cevapla döner (konuşma saklar)."""
+    class Summarizing(ScriptedModel):
+        async def complete(self, caller, body):
+            if "Özetlenecek iletiler" in json.dumps(body["messages"], ensure_ascii=False):
+                self.summarized = json.dumps(body["messages"], ensure_ascii=False)
+                return {"choices": [{"message": answer("## ÖZET\nAnkara'da 120 uzak çalışan var.")}], "usage": {}}
+            return await super().complete(caller, body)
+    history = [{"role": r, "content": f"eski {i} " + "x" * 300} for i in range(6) for r in ("user", "assistant")]
+    model = Summarizing(answer("Ankara'da kapatamayız."))
+    limits = Limits(chat_history_tokens=400, context_summary_keep=2)
+    out = await runner(model, limits=limits).handle(PORTAL_USER, body(
+        messages=[*history, {"role": "user", "content": "Ankara'da SSL-VPN'i kapatabilir miyiz?"}],
+        metadata={"hisar_summary": {"text": "Kullanıcı BT müdürü."}}))
+    assert "Kullanıcı BT müdürü." in model.summarized and "eski 0" in model.summarized   # eski özet de katılır
+    ctx = out.body["metadata"]["context"]
+    assert ctx["history_dropped"] == 0
+    assert ctx["summary"]["text"].startswith("## ÖZET") and 0 < ctx["summary"]["covered"] <= len(history)
+    sent = model.calls[-1][1]["messages"]
+    assert any("Şimdiye kadarki" in (m.get("content") or "") or "Ankara'da 120" in (m.get("content") or "")
+               for m in sent) and sent[-1]["content"] == "Ankara'da SSL-VPN'i kapatabilir miyiz?"
+
+
+async def test_without_summary_key_history_is_windowed_as_before():
+    """Durumsuz kanal ya da özetsiz istek: bugünkü pencere (eskiler düşer), özet dönmez."""
+    history = [{"role": r, "content": f"eski {i} " + "x" * 300} for i in range(6) for r in ("user", "assistant")]
+    model = ScriptedModel(answer("Tamam."))
+    out = await runner(model, limits=Limits(chat_history_tokens=400)).handle(PORTAL_USER, body(
+        messages=[*history, {"role": "user", "content": "Soru?"}]))
+    ctx = out.body["metadata"]["context"]
+    assert ctx["history_dropped"] > 0 and "summary" not in ctx

@@ -155,3 +155,33 @@ async def test_assistant_conversation_id_is_the_sandbox_workspace(client, idp, w
     assert assistants.calls[-1]["metadata"]["hisar_workspace"] == first["conversation_id"]
     await _ask(client, path, "Devam et", first["conversation_id"])
     assert assistants.calls[-1]["metadata"]["hisar_workspace"] == first["conversation_id"]
+
+
+async def test_conversation_summary_is_sent_stored_and_replaces_covered_history(client, idp, world, assistants):
+    """AM2: konuşma saklı özetiyle (yoksa "") agent-service'e gider; harness özeti yenileyince kapsadığı son iletinin
+    sırasıyla saklanır, sonraki turda o iletiler gitmez, özet gider."""
+    from modules.conversations.contract import ChatAnswer
+    await _setup(client, idp, world)
+    col = await _collection(client, "İK", [])
+    a = await _create(client, [col["id"]])
+    path = f"/assistants/{a['id']}/chat"
+    first = await _ask(client, path, "Ankara'da 120 uzak çalışan var.")
+    cid = first["conversation_id"]
+    assert assistants.calls[-1]["metadata"]["hisar_summary"] == {"text": ""}          # kip açık, özet yok
+    # İkinci turda harness gelen 2 iletiyi (ilk soru + cevap) özetledi
+    assistants.next_answers = [ChatAnswer("Tamam.", (), (), summary="Ankara: 120 uzak çalışan.", summary_covered=2)]
+    await _ask(client, path, "Peki İzmir?", cid)
+    await _ask(client, path, "Ankara'da kapatabilir miyiz?", cid)
+    last = assistants.calls[-1]
+    assert last["metadata"]["hisar_summary"] == {"text": "Ankara: 120 uzak çalışan."}
+    assert [m.content for m in last["messages"]] == ["Peki İzmir?", "Tamam.", "Ankara'da kapatabilir miyiz?"]
+    detail = (await client.get(f"/conversations/{cid}")).json()
+    assert len(detail["messages"]) == 6 and "summary" not in json.dumps(detail)        # kullanıcı geçmişi tam
+
+
+async def test_collection_conversation_is_in_summary_mode_too(client, idp, world, assistants):
+    """Koleksiyon sohbeti de kayıtlı konuşma: özet kipinde (önizleme ve değerlendirme değil)."""
+    await _setup(client, idp, world)
+    col = await _collection(client, "İK", [])
+    await _ask(client, f"/collections/{col['id']}/chat", "Yıllık izin kaç gün?")
+    assert assistants.calls[-1]["metadata"].get("hisar_summary") == {"text": ""}

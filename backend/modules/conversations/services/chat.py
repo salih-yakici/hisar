@@ -35,20 +35,21 @@ class ChatService:
 
     # --- tek seferlik ---------------------------------------------------------------------------------
     async def ask(self, actor: Principal, collection_id: UUID, messages: list[ChatMessage],
-                  attachments: list[dict] | None = None) -> ChatAnswer:
-        """Koleksiyonda yerleşik doküman asistanı (1.5). `attachments`: sohbete eklenen dosyaların metni (ADR-038)."""
+                  attachments: list[dict] | None = None, summary: str | None = None) -> ChatAnswer:
+        """Koleksiyonda yerleşik doküman asistanı (1.5). `attachments`: sohbete eklenen dosyaların metni (ADR-038).
+        `summary`: konuşmanın saklı özeti (AM2; None → özet kipi kapalı)."""
         return await self._sender.send(with_extras(await self._calls.collection(actor, collection_id, messages),
-                                                   attachments))
+                                                   attachments, summary=summary))
 
     async def ask_assistant(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
                             draft: tuple[Definition, list[UUID]] | None = None,
                             attachments: list[dict] | None = None, action: dict | None = None,
-                            workspace: UUID | None = None) -> ChatAnswer:
+                            workspace: UUID | None = None, summary: str | None = None) -> ChatAnswer:
         """Kiracının asistanıyla sohbet (1.6). `draft`: kaydedilmemiş form değerleriyle deneme — yalnızca
         owner/admin; agent-service taslağı yalnızca portal sohbet anahtarından kabul eder. Değerlendirme koşusu
         `chat_calls.ChatCalls.evaluation` ile (evaluation modülünün yoklaması)."""
         call = await self._calls.assistant(actor, assistant_id, messages, draft)
-        return await self._sender.send(with_extras(call, attachments, action, workspace))
+        return await self._sender.send(with_extras(call, attachments, action, workspace, summary))
 
     async def ask_preview(self, actor: Principal, definition: Definition, collection_ids: list[UUID],
                           messages: list[ChatMessage]) -> ChatAnswer:
@@ -56,29 +57,33 @@ class ChatService:
         return await self._sender.send(await self._calls.preview(actor, definition, collection_ids, messages))
 
     async def ask_general(self, actor: Principal, messages: list[ChatMessage],
-                          attachments: list[dict] | None = None) -> ChatAnswer:
+                          attachments: list[dict] | None = None, summary: str | None = None) -> ChatAnswer:
         """Genel asistan (ADR-037): dokümansız yerleşik asistan; kurum kapattıysa 403. Gruplar boş — anahtar
         hiçbir koleksiyonu göremez."""
-        return await self._sender.send(with_extras(await self._calls.general(actor, messages), attachments))
+        return await self._sender.send(with_extras(await self._calls.general(actor, messages), attachments,
+                                                   summary=summary))
 
     # --- akışlı (doğrulama ve dakikalık sınır burada, akış başlamadan) -----------------------------------
     async def stream(self, actor: Principal, collection_id: UUID, messages: list[ChatMessage],
-                     attachments: list[dict] | None = None) -> AsyncIterator[ChatEvent]:
+                     attachments: list[dict] | None = None, summary: str | None = None) -> AsyncIterator[ChatEvent]:
         return await self._sender.open(with_extras(await self._calls.collection(actor, collection_id, messages),
-                                                   attachments))
+                                                   attachments, summary=summary))
 
     async def stream_assistant(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
                                draft: tuple[Definition, list[UUID]] | None = None,
                                attachments: list[dict] | None = None,
                                action: dict | None = None,
-                               workspace: UUID | None = None) -> AsyncIterator[ChatEvent]:
+                               workspace: UUID | None = None,
+                               summary: str | None = None) -> AsyncIterator[ChatEvent]:
         call = await self._calls.assistant(actor, assistant_id, messages, draft)
-        return await self._sender.open(with_extras(call, attachments, action, workspace))
+        return await self._sender.open(with_extras(call, attachments, action, workspace, summary))
 
     async def stream_preview(self, actor: Principal, definition: Definition, collection_ids: list[UUID],
                              messages: list[ChatMessage]) -> AsyncIterator[ChatEvent]:
         return await self._sender.open(await self._calls.preview(actor, definition, collection_ids, messages))
 
     async def stream_general(self, actor: Principal, messages: list[ChatMessage],
-                             attachments: list[dict] | None = None) -> AsyncIterator[ChatEvent]:
-        return await self._sender.open(with_extras(await self._calls.general(actor, messages), attachments))
+                             attachments: list[dict] | None = None,
+                             summary: str | None = None) -> AsyncIterator[ChatEvent]:
+        return await self._sender.open(with_extras(await self._calls.general(actor, messages), attachments,
+                                                   summary=summary))

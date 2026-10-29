@@ -11,6 +11,7 @@ from modules.conversations.contract import Conversation, StoredMessage, Target
 
 _COLUMNS = "id, target_kind, assistant_id, collection_id, title, message_count, created_at, updated_at"
 _TARGET_IDS = {"assistant": "assistant_id", "collection": "collection_id"}
+SUMMARY_MAX_CHARS = 20000          # göç 0075 CHECK ile aynı
 
 
 def _conversation(r) -> Conversation:
@@ -92,6 +93,22 @@ class PgConversationRepository:
         await self._s.execute(text("""
             UPDATE conversations SET message_count = message_count + :n, updated_at = now()
              WHERE tenant_id = :t AND id = :c"""), {"t": self._t, "c": conversation.id, "n": len(messages)})
+
+    async def summary(self, conversation_id: UUID) -> tuple[str, int] | None:
+        """Sahiplik çağıranda (get) doğrulanır (göç 0075, AM2)."""
+        row = (await self._s.execute(text("""
+            SELECT summary, upto_seq FROM conversation_summaries WHERE tenant_id = :t AND conversation_id = :c"""),
+            {"t": self._t, "c": conversation_id})).first()
+        return (row.summary, row.upto_seq) if row else None
+
+    async def set_summary(self, conversation_id: UUID, text_: str, upto_seq: int) -> None:
+        await self._s.execute(text("""
+            INSERT INTO conversation_summaries (tenant_id, conversation_id, summary, upto_seq)
+            VALUES (:t, :c, :s, :u)
+            ON CONFLICT (tenant_id, conversation_id) DO UPDATE
+               SET summary = EXCLUDED.summary, upto_seq = EXCLUDED.upto_seq, updated_at = now()
+             WHERE conversation_summaries.upto_seq <= EXCLUDED.upto_seq"""),
+            {"t": self._t, "c": conversation_id, "s": text_[:SUMMARY_MAX_CHARS], "u": upto_seq})
 
     async def delete(self, user_id: UUID, conversation_id: UUID) -> bool:
         result = await self._s.execute(text(

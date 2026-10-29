@@ -1018,6 +1018,15 @@ class _FakeConversations:
         self._w.conversations[conv.id] = {"tenant": self._t, "user": user_id, "conv": conv, "messages": []}
         return conv
 
+    async def summary(self, conversation_id):
+        e = self._w.conversations.get(conversation_id)
+        return e.get("summary") if e and e["tenant"] == self._t else None
+
+    async def set_summary(self, conversation_id, text, upto_seq):
+        e = self._w.conversations[conversation_id]
+        if e.get("summary") is None or e["summary"][1] <= upto_seq:
+            e["summary"] = (text, upto_seq)
+
     async def append(self, conversation, messages):
         from dataclasses import replace
         from datetime import UTC, datetime

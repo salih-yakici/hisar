@@ -101,7 +101,18 @@ def _answer(values: dict) -> ChatAnswer:
         files=_files(meta),
         recorded=tuple(r for r in meta.get("recorded") or () if isinstance(r, dict)),
         problems=_problems(meta),
+        **_summary(meta),
     )
+
+
+def _summary(meta: dict) -> dict:
+    """AM2: harness'in yenilediği konuşma özeti (metadata.context.summary = {text, covered})."""
+    context = meta.get("context") if isinstance(meta.get("context"), dict) else {}
+    raw = context.get("summary") if isinstance(context.get("summary"), dict) else {}
+    text, covered = raw.get("text"), raw.get("covered")
+    if not isinstance(text, str) or not text.strip() or not isinstance(covered, int) or covered <= 0:
+        return {}
+    return {"summary": text, "summary_covered": covered}
 
 
 def _problems(meta: dict) -> tuple[str, ...]:
