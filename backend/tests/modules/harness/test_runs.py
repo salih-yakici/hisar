@@ -138,7 +138,8 @@ class Store:
 class Limits:
     async def get(self, tenant_id, limit):
         return {"api_run_files_max": 2, "api_run_file_max_bytes": 100, "agent_empty_retries": 0,
-                "agent_fallback_enabled": 0}.get(str(limit), 10)
+                "agent_fallback_enabled": 0, "context_summary_trigger_pct": 70, "context_summary_keep": 8,
+                "context_summary_tokens": 1500}.get(str(limit), 10)
 
 
 class Files:

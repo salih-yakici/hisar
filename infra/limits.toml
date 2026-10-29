@@ -67,6 +67,9 @@ webhook_retention_days = 30          # teslim kaydı saklama
 tool_rules_per_tenant = 100          # bağlı sistem araçları için kurum kuralı (ADR-049)
 agent_empty_retries = 2              # boş cevap / geçersiz araç argümanında aynı turun yeniden istenmesi (ADR-050)
 agent_fallback_enabled = 1           # 1: denemeler tükenince ya da model geçidi düşünce yedek rol bir kez denenir
+context_summary_trigger_pct = 70     # AM2: konuşma bağlam bütçesinin %70'ini aşınca eski kısım özetlenir (0 = kapalı)
+context_summary_keep = 8             # AM2: özetten sonra aynen kalan son ileti
+context_summary_tokens = 1500        # AM2: özetin tavanı (token)
 api_operations_per_connection = 200  # REST API bağlantısında araç olan işlem (ADR-051)
 api_response_max_bytes = 262144      # köprünün okuduğu yanıt (modele 8000 karakter gider)
 api_call_timeout_s = 20              # tek REST çağrısı

@@ -59,6 +59,7 @@ from modules.harness.services.harness import (
     HisarMiddleware,
     build_agent,
     context_budget,
+    context_summary,
     delegate_tool,
     hisar_tool,
 )
@@ -305,9 +306,13 @@ class AgentEngine:
             tools[RECALL] = hisar_tool(RECALL_SCHEMA, memory.recall)
         layers = tool_layers(tool_run, lambda name: hisar_tool(tools[name].metadata["openai"], execute(name, True)))
         planning = [TodoListMiddleware()] if plan_on else []       # çerçevenin plan ara katmanı (write_todos)
+        # Bağlam özeti (AM2): bütçe aşılmadan önce eski kısım özetlenir; bütçe ara katmanı son çare olarak kalır
+        summary = context_summary(model, room, await self._limits.get(tenant, Limit.CONTEXT_SUMMARY_TRIGGER_PCT),
+                                  await self._limits.get(tenant, Limit.CONTEXT_SUMMARY_KEEP),
+                                  await self._limits.get(tenant, Limit.CONTEXT_SUMMARY_TOKENS))
         agent = build_agent(model, list(tools.values()), system_prompt,
-                            [middleware, context_budget(room, measured), *planning, *layers], checkpointer=saver,
-                            context_schema=RunContext)
+                            [middleware, *([summary] if summary else []), context_budget(room, measured), *planning,
+                             *layers], checkpointer=saver, context_schema=RunContext)
         config: dict = {"recursion_limit": 10 * (max_turns + 2)}
         if saver is not None:                  # kök: kendi thread'i; alt asistan kökünkini iç içe kullanır
             config["configurable"] = {"thread_id": thread}
@@ -339,7 +344,9 @@ class AgentEngine:
                     if mode == "custom":                 # araç adımı (tool_middleware, get_stream_writer)
                         await sink(payload)
                         continue
-                    chunk = payload[0]
+                    chunk, meta = payload
+                    if (meta or {}).get("lc_source") == "summarization":    # özet çağrısı kullanıcıya akmaz (AM2)
+                        continue
                     # Kaynak koruması devreye girecekse (dayanak yok) metin akıtılmaz: yerine sabit cevap gelir.
                     # Mühürlü ajanda hiç akıtılmaz: cevap kanarya denetiminden sonra tek parça gider (MP adım 5)
                     if isinstance(chunk, AIMessageChunk) and isinstance(chunk.content, str) and chunk.content \

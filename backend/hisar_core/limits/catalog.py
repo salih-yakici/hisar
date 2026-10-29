@@ -77,6 +77,10 @@ class Limit(StrEnum):
     TOOL_RULES_PER_TENANT = "tool_rules_per_tenant"       # ADR-049: bağlı sistem araç kuralları
     AGENT_EMPTY_RETRIES = "agent_empty_retries"           # ADR-050: boş / geçersiz cevapta yeniden deneme
     AGENT_FALLBACK_ENABLED = "agent_fallback_enabled"     # ADR-050: 1 → yedek model denenir
+    # AM2 (ADR-082): bağlam özeti — konuşma bütçenin bu yüzdesini aşınca eski kısım özetlenir
+    CONTEXT_SUMMARY_TRIGGER_PCT = "context_summary_trigger_pct"
+    CONTEXT_SUMMARY_KEEP = "context_summary_keep"         # özetten sonra aynen kalan son ileti sayısı
+    CONTEXT_SUMMARY_TOKENS = "context_summary_tokens"     # özetin tavanı (çıktı token)
     API_OPERATIONS_PER_CONNECTION = "api_operations_per_connection"   # ADR-051: REST bağlantısında işlem
     API_RESPONSE_MAX_BYTES = "api_response_max_bytes"     # ADR-051: köprünün okuduğu yanıt
     API_CALL_TIMEOUT_S = "api_call_timeout_s"             # ADR-051: tek REST çağrısı

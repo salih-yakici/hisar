@@ -83,6 +83,8 @@ class Limits:
                        Limit.ASSISTANT_PROMPT_MAX_CHARS: 20000,
                        Limit.TOOL_SELECT_MIN_SCORE: 30,
                        Limit.AGENT_EMPTY_RETRIES: 0, Limit.AGENT_FALLBACK_ENABLED: 0,
+                       Limit.CONTEXT_SUMMARY_TRIGGER_PCT: 70, Limit.CONTEXT_SUMMARY_KEEP: 8,
+                       Limit.CONTEXT_SUMMARY_TOKENS: 1500,
                        Limit.DELEGATE_DEPTH_MAX: 2, Limit.DELEGATE_PARALLEL_MAX: 3, Limit.TASK_APPROVAL_TTL_S: 86400,
                        Limit.TASK_AUTO_WRITES_PER_RUN: 5, Limit.TASK_AUTO_WRITES_PER_DAY: 50, Limit.TASK_AUTO_DEDUPE_H: 24,
                        Limit.TASK_AUTO_FAILURES_TO_LOWER: 3, Limit.TASK_MEMORY_ITEMS: 100} | {
@@ -1167,3 +1169,53 @@ def test_sandbox_switch_off_gives_no_code_tools():
                          sandbox_service_token="t")
     assert build_sandbox(on, None) is not None
     assert build_sandbox(SimpleNamespace(**{**vars(on), "sandbox_enabled": False}), None) is None
+
+
+# --- bağlam özeti (AM2) ----------------------------------------------------------------------------------------
+
+async def test_long_context_is_summarized_recent_kept_and_summary_not_streamed():
+    """Konuşma bütçenin eşiğini aşınca eski kısım çerçevenin özet ara katmanıyla (Türkçe istem) özetlenir: model
+    özetle ve son iletilerle devam eder; özet çağrısının metni kullanıcıya akmaz, cevap yalnızca asıl cevaptır."""
+    history = [{"role": r, "content": f"eski {i} " + ("Ankara'da 120 uzak çalışan var. " if i == 0 else "") +
+                "x" * 400} for i in range(6) for r in ("user", "assistant")] + [
+        {"role": "user", "content": "Yıllık izin kaç gün?"}]
+    model = ScriptedModel(answer("## AMAÇ\nİzin sorusu. ## ÖZET\nAnkara'da 120 uzak çalışan var."),
+                          answer("Yıllık izin on dört gündür [1]."))
+    limits = Limits(context_summary_trigger_pct=10, context_summary_keep=2)
+    out = await runner(model, limits=limits).handle(CALLER, body(messages=history, stream=True))
+    events = _events(b"".join([c async for c in out.chunks]))
+    deltas = "".join(e["choices"][0]["delta"].get("content") or "" for e in events if e.get("choices"))
+    assert "ÖZET" not in deltas and deltas.strip() == "Yıllık izin on dört gündür [1]."
+    summary_call = model.calls[0][1]["messages"]
+    assert "Özetlenecek iletiler" in summary_call[-1]["content"] and "eski 0" in summary_call[-1]["content"]
+    sent = [m for m in model.calls[1][1]["messages"] if m["role"] in ("user", "assistant")]
+    assert any("Ankara'da 120 uzak çalışan var" in (m["content"] or "") and "eski 0" not in (m["content"] or "")
+               for m in sent)                                          # eski iletinin yerinde özet
+    assert sent[-1]["content"] == "Yıllık izin kaç gün?" and len(sent) < len(history)
+
+
+async def test_summary_off_when_trigger_is_zero():
+    history = [{"role": r, "content": "x" * 400} for _ in range(6) for r in ("user", "assistant")] + [
+        {"role": "user", "content": "Yıllık izin kaç gün?"}]
+    model = ScriptedModel(answer("On dört gün [1]."))
+    await runner(model, limits=Limits(context_summary_trigger_pct=0)).handle(CALLER, body(messages=history))
+    assert len(model.calls) == 1 and "Özetlenecek" not in json.dumps(model.calls[0][1], ensure_ascii=False)
+
+
+async def test_turn_limit_holds_when_summary_folds_earlier_rounds():
+    """Özet eski araç turlarını tek iletiye katlar; tur sınırı durumdan sayılamayan turları da sayar (AM2)."""
+    class Summarizing(ScriptedModel):
+        async def complete(self, caller, body):
+            if "Özetlenecek iletiler" in json.dumps(body["messages"], ensure_ascii=False):
+                self.summaries = getattr(self, "summaries", 0) + 1
+                return {"choices": [{"message": answer("## ÖZET\nAramalar yapıldı.")}], "usage": {}}
+            return await super().complete(caller, body)
+    model = Summarizing(*[tool_call("search_documents", {"query": f"izin {i}"}) for i in range(2)],
+                        answer("On dört gün [1]."))
+    limits = Limits(agent_max_turns=2, context_summary_trigger_pct=1, context_summary_keep=2)
+    await runner(model, limits=limits).handle(CALLER, body())
+    agent_calls = [b for _, b in model.calls if "Özetlenecek iletiler" not in json.dumps(b["messages"],
+                                                                                      ensure_ascii=False)]
+    assert getattr(model, "summaries", 0) >= 1
+    with_tools = [b for b in agent_calls if b.get("tools")]
+    assert len(with_tools) == 2 and not agent_calls[-1].get("tools")      # iki tur, sonra araçsız cevap
