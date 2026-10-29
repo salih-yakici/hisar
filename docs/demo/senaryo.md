@@ -3,6 +3,8 @@
 Amaç: müşteriye Hisar'ın kendi sistemlerine bağlanıp **gerçek veriyle** çalışan asistanlarını ve otonom
 görevlerini göstermek. Dört gösterim: **e-posta özeti, iş/görev özeti, IT yardım masası, finans**.
 
+BT karar vericilerine tek, derin gösterim (zafiyet etki analizi): `docs/demo/sov-bt.md`.
+
 ## 0. Önkoşul (bir kez)
 
 - Sunucu güncel: `cd ~/hisar/infra && bash host/guncelle.sh` (logolu katalog, şablonlar, skill'ler).
