@@ -503,7 +503,7 @@ Gruplar koleksiyon erişimini belirler; ilişki ekranda açıklanmalı.
 - **OT O4:** Görevler sayfasında kurum satırı — son 7 günde kendisi yaptığı işlem, **Tam otonomiye izin ver**
   (yalnızca owner), **Tam otonomiyi durdur (n görev)** (yönetici). Görev ayrıntısında hedef kademe (3 ya da 4) şartları,
   kademe 4'te "Kademe 4'te kalma şartları"; **Görev belleği** listesi (sil). Onay kartında **Düzenle** (alanlar
-  türüne göre) ve **Not düş**. Asistan sihirbazı › Yetenekler'de **Otonom görevde** (uzun işte plan, görev belleği).
+  türüne göre) ve **Not düş**. Asistan sihirbazı › Davranış'ta **Uzun işte plan yap** (her kanalda; sohbette plan kartı: maddeler, durum, "n/m tamam"), Yetenekler'de **Görevde** › görev belleği (her görev koşusu temiz başlar, AM2).
 - **Görev ayarları** (OT O4 §10, Görevler sayfasında açılır bölüm): Kademe 3 şartları, Kademe 4 şartları, Koruma
   sınırları ve salt okunur Platform (operatör). Her satırda değer, aralık, varsayılan; owner sayı alanı + **Kaydet**
   (aralık dışında kapalı), kurumun koyduğu değerde **Kurum değiştirdi** rozeti ve **Varsayılana dön**; operatörün

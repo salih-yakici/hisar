@@ -82,11 +82,28 @@ bağlam uzunluğu × eşzamanlı istek sayısı. Bu yüzden her çalıştırmada
 (models.toml) − çıktı tavanı − 1024, `request_input_tokens`); sohbet geçmişi `chat_history_tokens` (12K)
 penceresinden — son soru her zaman gider, eskiler düşer (`metadata.context.history_dropped`); döngü sürerken
 eski araç çıktıları kısaltılır (en son çıktı ve kaynak numaraları kalır); yine sığmazsa `context_too_long`.
+**Bağlam özeti (AM2, ADR-082):** bundan önce çerçevenin `SummarizationMiddleware`'i devreye girer. Konuşma bütçenin
+`context_summary_trigger_pct`'sini (70) aşınca son `context_summary_keep` ileti (8) dışındakiler Türkçe özet
+istemiyle özetlenir:
+- araç çağrısı / sonucu çifti bölünmez;
+- thread'de kalıcıdır;
+- özet modeli aynı model ve aynı anahtar, tavan `context_summary_tokens` (1500);
+- özet çağrısının metni kullanıcıya akmaz;
+- tur sınırı özetin katladığı turları da sayar (`services/context_summary.py`).
 Token sayısı tahmindir (~3 karakter/token, Türkçe için temkinli). Düz model çağrısında geçmiş sessizce
 kırpılmaz, sığmıyorsa ret. Koşu özetine modele giden en büyük bağlam yazılır (Asistan sağlığı › Ort. bağlam).
 
 **Konuşma geçmişi (ADR-032).** Portal sohbetleri sunucuda (`conversations`): geçmiş istemciden değil
 veritabanından gelir; API ve gömülü pencere OpenAI gibi durumsuz kalır.
+
+**Konuşma özeti (AM2, ADR-082).** Kayıtlı portal konuşması (asistan, koleksiyon, genel asistan) saklı özetiyle gelir:
+`metadata.hisar_summary = {text}`; yalnızca portal sohbet anahtarından, `""` henüz özet yok demektir.
+- Bu kipte geçmiş pencereden düşmez.
+- Eşik `min(bütçe × %70, chat_history_tokens)`; aşılınca saklı özet ve eski iletiler birlikte yeniden özetlenir.
+- Yeni özet ve kapsadığı ileti sayısı `metadata.context.summary = {text, covered}` ile döner.
+- `conversations` özeti kapsanan son iletinin sırasıyla `conversation_summaries`'e yazar. Sonraki turda yalnızca o
+  sıradan sonraki iletiler tam gider.
+- Önizleme, değerlendirme, API ve gömme özet kipinde değil; bugünkü pencere geçerli.
 
 ## Yerleşik araçlar
 
@@ -334,16 +351,25 @@ yazma araçları modele verilmez; kod çalıştırma kapalı. Koşu `/v1/runs` a
 
 **Kademe 4 (OT O4, ADR-076):** `task` + 4 → `approve`; `task_auto` kademe 4'te kural istemez (kullanıcı kimliği ve
 bütçe / tekrar koruması yine şart; `deny` / `approve` kuralı önce). Görev anahtarında LiteLLM `tpm_limit` / `max_budget`.
-Kademe 3–4 görevin kök çalıştırmasında asistan ayarıyla `TodoListMiddleware` (plan) ve görev belleği araçları
-(`hatirla`, `hatirlananlar`; `AsyncPostgresStore`, `task_memory.py`). Onay kararı `{type: approve|reject|edit|respond}`
+Görev belleği araçları (`hatirla`, `hatirlananlar`; `AsyncPostgresStore`, `task_memory.py`) asistan ayarıyla her
+görev koşusunda verilir (AM2; önceden kademe 3–4). Ortam talimatı: önceki koşuların bilgisi yalnızca bellekte.
+
+Plan (`TodoListMiddleware`, `write_todos`) asistanın "Uzun işte plan yap" ayarıyla her kanalda, kök çalıştırmada
+açılır (AM2). Adım katmanı çerçevenin aracını olduğu gibi geçirir (`Command` ile `todos` durumu); adım, plan
+maddeleriyle portala gider ve sohbette plan kartı olarak çizilir. Onay kararı `{type: approve|reject|edit|respond}`
 olarak `interrupt`'tan döner (`write_gate.py`): `edit` düzenlenen argümanla çalışır (kural yeniden), `respond` notu
 araç sonucu yapar.
 
 **Kademe 3 (OT O3, ADR-075):** `task` + 3 → `approve`; kurum kuralı `auto` eşleşen çağrıda (`deny` / `approve` önce),
 bağlantı kullanıcı kimlikliyse (`McpBinding.per_user`) ve bütçe / tekrar koruması tutuyorsa (`TaskAutonomy.blocked`)
 yazma onaysız çalışır (`write_gate.py`), `task_auto_writes`'a ve denetime yazılır, adım `auto`. Başarısız onaysız
-yazmalar 24 saatte sınıra ulaşınca görev kademe 2'ye iner. Görev koşusu görevin kendi thread'inde (thread = görev
-kimliği; `RunService.enqueue`): önceki koşular bağlamda, sırayla; onayda duran görev yeni koşu başlatmaz (`TaskFire`).
+yazmalar 24 saatte sınıra ulaşınca görev kademe 2'ye iner. **Görev koşusu kendi thread'inde (AM2, ADR-082; OT O3
+K5'in ortak thread'i kalktı):**
+- Thread `uuid5(görev, koşu)` (`task_run_thread`). Önceki koşunun bağlamı taşınmaz; süreklilik görev belleğinde.
+- Thread saklanır (koşu dökümü).
+- Kuyruk bölümü görev kimliği: aynı görevin koşuları ve onaydan sonraki devamı sırayla yürür. Onayda duran görev
+  yeni koşu başlatmaz (`TaskFire`).
+- Görev silinince eski ortak thread ve koşu thread'leri gider; asistan değişince eski ortak thread ve görev belleği.
 
 **Kademe (OT O2):** görev anahtarı `task_level` taşır; yazma kararı kademeden gelir: 0 → `deny`, 1 → `dry_run` (araç
 dış sisteme gitmez; adım `dry_run: true`, görev geçmişinde "önerilen"), 2 → `approve` (koşu `requires_action`'da durur;

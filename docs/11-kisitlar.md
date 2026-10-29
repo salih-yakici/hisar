@@ -107,6 +107,9 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `sandbox_workspace_ttl_min` | tenant | 1 440 | Çalışma alanı son kullanımdan sonra saklama; claim'in `shutdownTime`'ı (her kullanımda yenilenir), denetleyici disk dahil siler | **H13 — uygulanıyor** |
 | `sandbox_workspaces_per_tenant` | tenant | 20 | Kurumun aynı anda tuttuğu kalıcı çalışma alanı (kümede kalıcı disk kotası); doluysa oturum geçici açılır, alan saklanmaz | **M1 — kümede** |
 | `agent_fallback_enabled` | tenant | 1 | 1: denemeler tükenince ya da model geçidi düşünce yedek rol (`models.toml` `fallbacks`) bir kez denenir; kurtarılamazsa `empty_answer` | **H10 — uygulanıyor** |
+| `context_summary_trigger_pct` | tenant | 70 | Konuşma bağlam bütçesinin bu yüzdesini aşınca eski kısım özetlenir (portal konuşmasında en çok `chat_history_tokens`); 0 = kapalı | **AM2 (ADR-082) — uygulanıyor** |
+| `context_summary_keep` | tenant | 8 | Özetten sonra aynen kalan son ileti | **AM2 (ADR-082) — uygulanıyor** |
+| `context_summary_tokens` | tenant | 1500 | Özetin tavanı (çıktı token) | **AM2 (ADR-082) — uygulanıyor** |
 | `guardrail_rules_per_tenant` | tenant | 30 | portal-api `PUT /guardrails` (`guardrail_rule_limit_reached`) | **1.10.6 — uygulanıyor** |
 | `upload_per_hour` | tenant | 20 | portal-api | 1.3 |
 | `team_tpm` | tenant | 200 000 | LiteLLM takımı `tpm_limit` (kurumun tüm anahtarları); onayda ve `make limit-set`/`limits-sync` ile yazılır; 0 = sınırsız | **Y12 — uygulanıyor** |

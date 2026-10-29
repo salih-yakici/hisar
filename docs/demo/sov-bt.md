@@ -37,7 +37,8 @@ iş açar. Güvenlik duvarı yapılandırması ağın haritasıdır; burada bina
 6. **Gece görevi** (kapanışta gösterilir): Görevler › Görev ekle — asistan "Zafiyet etki analizi", her gün 06:30,
    kademe 2 (yazma onaylı). Talimat: "Fortinet, Microsoft ve VMware'in son 24 saatteki kritik bültenlerini ve CISA
    KEV'e eklenenleri envanterimizle karşılaştır; etkilenen varsa öncelik ve önerilen işi yaz, P1 için Jira'da kayıt
-   öner." Demodan önce bir kez **Şimdi çalıştır**.
+   öner." Demodan önce bir kez **Şimdi çalıştır**. Her koşu temiz başlar (AM2): önceki koşularda raporlanan
+   bültenleri görev belleğinden bilir; görev ayrıntısında **Görev belleği** listesinde görünür.
 7. **Yedek sonuç:** provada ana gösterimi baştan sona bir kez koştur; konuşma ve PDF kalsın (B planı).
 
 ## 2. Akış

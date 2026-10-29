@@ -1,6 +1,6 @@
 # Plan: AM2 — Hızlı kazanımlar: görev thread'i, plan her kanalda, bağlam özeti
 
-**Durum: taslak, TL onayı bekliyor.** Üst plan: `docs/planlar/AM.md` (onaylı, 2026-10-29). TL: "daha fazla
+**Durum: tamamlandı (2026-10-29; TL onayı: "onaylıyorum başla"), ölçüm sunucuda TL ile.** Üst plan: `docs/planlar/AM.md` (onaylı, 2026-10-29). TL: "daha fazla
 beklemeyelim düzeltmeye geçelim". Ölçüm sunucuda güçlü modelle, önce ve sonra (`make eval-patterns`, TL koşar).
 
 Yeni bağımlılık yok. Kullanılan çerçeve parçaları:

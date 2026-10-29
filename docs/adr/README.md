@@ -3369,3 +3369,38 @@ sandbox-service → vekil zincirini değiştirmeden taşır); vekilin sandbox-se
 kararı bozulur).
 
 **Geri dönüş koşulu.** Kip `allowlist`'e alınınca izin listesi aynen geçerli olur (satırlar saklanır).
+
+
+## ADR-082 — Görev koşusu kendi thread'inde, plan her kanalda, bağlam özeti (AM2, 2026-10-29)
+
+**Bağlam.** Ajan mimarisi değerlendirmesi (`docs/planlar/AM.md`, TL onayı 2026-10-29). SV provasında bozuk bir görev
+koşusu, görevin ortak thread'i (OT O3 K5) yüzünden sonraki koşulara taşındı. Ayrıca:
+- plan yalnızca kademe 3–4 görevde açıktı;
+- uzun geçmiş özetlenmeden düşüyordu;
+- uzun görev thread'i sonunda `context_too_long` ile bitiyordu.
+
+**Karar.**
+- **Görev koşusu kendi thread'inde:** `uuid5(görev, koşu)`, saklanır; kuyruk bölümü görev.
+  - Süreklilik görev belleğinde; bellek araçları her kademede.
+  - Görev silinince koşu thread'leri gider; asistan değişince görev belleği sıfırlanır.
+- **Plan her kanalda:** `TodoListMiddleware`, asistan ayarıyla, kök çalıştırmada.
+  - Adım katmanı çerçevenin `Command` yanıtını korur (önceden metne çevriliyor, `todos` durumu kayboluyordu).
+  - Portalda plan kartı.
+- **Bağlam özeti:** çerçevenin `SummarizationMiddleware`'i, Türkçe istem, `context_summary_*` kısıtları.
+  - Bütçe ara katmanı (ADR-032) son çare olarak kalır.
+  - Tur sınırı özetin katladığı turları da sayar.
+- **Portal konuşmasının saklı özeti:** `conversation_summaries` (göç 0075; `hisar_ro` kapalı, CASCADE).
+  - Kayıtlı konuşmada geçmiş düşmez, özetlenir.
+  - Eşik `min(bütçe × %70, chat_history_tokens)`: KV payı ADR-032'deki gibi sınırlı.
+
+**Önceki ADR'lere ek.** ADR-075 / OT O3 K5: görevin ortak thread'i kalktı. ADR-076: plan ve görev belleğinin kademe
+şartı kalktı. ADR-032: düşen geçmiş artık özetlenir (portal konuşması).
+
+**Reddedilenler.**
+- Görev thread'ini her istek değişiminde sıfırlamak: bozuk koşu yine bir sonrakine taşınırdı.
+- Özeti `conversations` sütununda tutmak: `hisar_ro` o satırı okuyor.
+- Kendi özet kodumuz: çerçevenin ara katmanı var (§6.1 Ç1).
+
+**Kanıt.**
+- Tam takım; özet, tur sınırı, görev thread'i ve konuşma özeti testleri.
+- `make eval-patterns` (AM1) sunucuda güçlü modelle önce / sonra; TL koşar, rapor `evals/reports/`.

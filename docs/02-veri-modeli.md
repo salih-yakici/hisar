@@ -598,7 +598,7 @@ kayıtlar var:
 | Keycloak `event_entity` | userId, IP, istemci, hata türü (90 gün, `eventsExpiration`); yazılan kullanıcı adı **tutulmaz** (26.4, canlı doğrulandı) | `DELETE FROM event_entity WHERE user_id = '<id>'` (keycloak veritabanı, `kc_user`) |
 | Loki | erişim logu (IP, yol), uygulama logu (`tenant_id`, `user_id`); saklama `OBS_RETENTION` (sunucuda 30 gün) | `make log-forget v=<userId>` ve aynı şekilde IP / e-posta; `make log-forget-status` |
 | `audit_log` | kim ne yaptı (user_id) | yalnızca ekleme; yasal saklama yükümlülüğü gerekçesiyle tutulur, aydınlatma metninde yazılı |
-| `conversations` / `conversation_messages` | kişinin portal sohbetleri: soru ve cevap metni (ADR-032) | kullanıcı kaldırılınca CASCADE; kişi kendisi `DELETE /conversations`; saklama `conversation_retention_days` (90) |
+| `conversations` / `conversation_messages` / `conversation_summaries` | kişinin portal sohbetleri: soru ve cevap metni (ADR-032), uzun konuşmanın özeti (AM2) | kullanıcı kaldırılınca CASCADE; kişi kendisi `DELETE /conversations`; saklama `conversation_retention_days` (90) |
 | `message_feedback` | kişinin cevaplara geri bildirimi; paylaştıysa maskeli soru + cevap (ADR-036) | konuşma / kullanıcı silinince CASCADE; kişi geri çekebilir (`DELETE …/feedback`); saklama konuşmanınki kadar; ayrı süre sınırı şimdilik yok (ADR-036 madde 5, bilinçli karar). Sete eklenen soru `eval_cases`'e yöneticinin düzelttiği metinle geçer |
 | `conversation_attachments` | kişinin sohbete eklediği dosyanın çıkarılmış metni (ADR-038); ham dosya saklanmaz | konuşma / kullanıcı silinince CASCADE (konuşma saklama süresiyle birlikte gider); gönderilmemiş ek 24 saatte silinir; kişi gönderilmemiş eki kaldırabilir |
 | `assistant_questions` / `question_topics` | kurum açtıysa maskeli soru + tuzlu kişi anahtarı; k-anonim konular (ADR-033) | 30 gün sonra kendiliğinden; kurum ayarı kapatınca hepsi; kişi kendi silme talebinde: tuzlu anahtarla `DELETE FROM assistant_questions WHERE person = …` |
@@ -684,6 +684,10 @@ CREATE TABLE tenant_skill_versions (        -- RLS + FORCE, hisar_ro kapalı; DE
 ALTER TABLE conversation_attachments ADD raw_key text, ADD raw_expires_at timestamptz;   -- birlikte dolu ya da boş
 -- yalnızca kod çalıştırması açık asistan için istenince; sandbox/attachments/<tenant>/<id>, chat_attachment_raw_ttl_h
 ALTER TABLE conversation_messages ADD files jsonb;        -- cevapla teslim edilen dosya kartları (içerik değil)
+CREATE TABLE conversation_summaries (                     -- göç 0075 (AM2): RLS + FORCE, hisar_ro kapalı
+  tenant_id, conversation_id (FK conversations, CASCADE), summary (1–20000), upto_seq, updated_at,
+  PRIMARY KEY (tenant_id, conversation_id)                 -- özete giren son ileti; sonrası modele tam gider
+);
 CREATE TABLE generated_files (                            -- RLS + FORCE, hisar_ro kapalı
   tenant_id, id, user_subject, assistant_slug, conversation_id NULL, name (1–255), size, content_type,
   object_key (sandbox/generated/<tenant>/<id>), created_at, expires_at,  PRIMARY KEY (tenant_id, id)
