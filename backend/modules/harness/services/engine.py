@@ -65,6 +65,7 @@ from modules.harness.services.harness import (
 )
 from modules.harness.services.harness_tools import DelegateTool, SearchTool
 from modules.harness.services.run_result import finish_answer
+from modules.harness.services.run_resume import resume_thread, sealed_thread
 from modules.harness.services.task_memory import RECALL, RECALL_SCHEMA, REMEMBER, REMEMBER_SCHEMA, MemoryTools
 from modules.harness.services.tool_layers import tool_layers
 from modules.harness.services.tool_middleware import PLAN_TOOL, ApprovalScope, ToolRun, restore_trail
@@ -237,7 +238,7 @@ class AgentEngine:
 
         resume: Command | None = None
         if action is not None:
-            thread = await self._resume_thread(ctx, assistant, action, saver)
+            thread = await resume_thread(self._pending, ctx, assistant, action, saver)
             resume = Command(resume=action.resume())
             approvals.thread = thread                  # kök: öneriler devam edilen thread'e bağlı
         if browser is not None:
@@ -323,7 +324,7 @@ class AgentEngine:
                 config.setdefault("metadata", {})[THREAD_KEY] = True
             # Mühürlü ajan koştuysa thread'in durumu dışarı içeriksiz (MP D3); işaret thread'de kalır: sonraki
             # mühürsüz koşunun checkpoint'i de öncekilerin araç iletilerini taşır
-            if assistant.sealed or (ctx.thread is not None and await _sealed_thread(saver, thread)):
+            if assistant.sealed or (ctx.thread is not None and await sealed_thread(saver, thread)):
                 config.setdefault("metadata", {})[SEALED_KEY] = True
         graph_input: Any = resume if resume is not None else {"messages": history}
         if recovered:
@@ -377,24 +378,3 @@ class AgentEngine:
             # Thread'in durumu da sızan metni taşımasın: aynı ileti kimliğiyle sabit cevap (LangGraph add_messages)
             await agent.aupdate_state(config, {"messages": [AIMessage(content=result.answer, id=last.id)]})
         return result
-
-    async def _resume_thread(self, ctx: RunContext, assistant: AssistantDefinition,
-                             action: ApprovalDecision, saver: Any) -> str:
-        """Kullanıcının kararı (ADR-044): işlem kilitlenip karar yazılır; aynı çalıştırmanın thread'i döner.
-        Durum yoksa (süre doldu, süpürüldü, eski kayıt) işlem başarısız sayılır ve süresi doldu denir."""
-        action_id = action.id
-        caller = ctx.caller
-        assert self._pending is not None and caller.user is not None
-        pending = await self._pending.decide(caller.tenant_id, action_id, caller.user, assistant.slug,
-                                             action.approved, again=ctx.recovering, edited=action.kind == "edit")
-        state = await saver.aget_tuple({"configurable": {"thread_id": pending.thread_id}}) \
-            if saver is not None and pending.thread_id else None
-        if state is None:
-            await self._pending.failed(caller.tenant_id, action_id)
-            raise AppError("mcp_action_expired", 410, "İşlemin onay süresi doldu; asistandan yeniden iste")
-        return str(pending.thread_id)
-
-
-async def _sealed_thread(saver: Any, thread: str) -> bool:
-    last = await saver.aget_tuple({"configurable": {"thread_id": thread}})
-    return bool(last is not None and (last.metadata or {}).get(SEALED_KEY))
