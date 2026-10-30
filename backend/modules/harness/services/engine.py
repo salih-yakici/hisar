@@ -39,6 +39,8 @@ from modules.harness.domain.policy import Decision
 from modules.harness.domain.prompt import Connection, Environment, HarnessPrompt, compose
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.run_trail import RUN_KEY, SEALED_KEY, THREAD_KEY, seal_step
+from modules.harness.domain.subtask import SUB_TASK_STEP, SUB_TASK_TOOL, SharedSessions
+from modules.harness.domain.subtask import tool_schema as subtask_schema
 from modules.harness.ports import (
     AssistantCatalog,
     Calculator,
@@ -66,6 +68,7 @@ from modules.harness.services.harness import (
 from modules.harness.services.harness_tools import DelegateTool, SearchTool
 from modules.harness.services.run_result import finish_answer
 from modules.harness.services.run_resume import resume_thread, sealed_thread
+from modules.harness.services.subtask_tool import SubTaskTool, scoped_browser
 from modules.harness.services.task_memory import RECALL, RECALL_SCHEMA, REMEMBER, REMEMBER_SCHEMA, MemoryTools
 from modules.harness.services.tool_layers import tool_layers
 from modules.harness.services.tool_middleware import PLAN_TOOL, ApprovalScope, ToolRun, restore_trail
@@ -110,12 +113,14 @@ class AgentEngine:
                   attachments: list[Attachment] | None = None, write: Decision = "deny",
                   action: ApprovalDecision | None = None, depth: int = 0, chain: tuple[str, ...] = (),
                   deadline: float | None = None, scope: ApprovalScope | None = None,
-                  result: AgentResult | None = None, resuming: bool = False) -> AgentResult:
+                  result: AgentResult | None = None, resuming: bool = False,
+                  shared: SharedSessions | None = None, response_format: Any = None) -> AgentResult:
         """Alt asistan çalıştırması (ADR-047, ADR-054; H20 adım 5): `depth` zincirdeki yeri, `chain` üstteki
         asistanlar (döngü), `deadline` zincirin ortak süresi (monotonic), `scope` kökün onay kapsamı (bekleyen işlem
         kaydının anahtarı), `result` biriken sonuç (alt asistan durursa üstü onu okur), `resuming` kök kararla
         sürüyor. Alt asistan üstün aracının içinde iç içe grafik olarak koşar: checkpoint'i ve interrupt'ı kökün
-        thread'inde, LangGraph ad alanlarıyla; kendi thread'i ve checkpointer'ı yoktur. `sink`: akış olayları."""
+        thread'inde, LangGraph ad alanlarıyla; kendi thread'i ve checkpointer'ı yoktur. `sink`: akış olayları.
+        `shared`, `response_format`: alt görev kökün oturumlarını kullanır, tipli sonuç (AM3)."""
         caller, channel, tenant = ctx.caller, ctx.channel, ctx.caller.tenant_id
         # Tur sınırı: asistanın kendi değeri (sihirbaz › Davranış, TB1.3), kurum kısıtı tavan
         max_turns = min(assistant.max_tool_calls, await self._limits.get(tenant, Limit.AGENT_MAX_TURNS))
@@ -130,19 +135,23 @@ class AgentEngine:
         # Bağlı sistemlerin araç şemaları büyük olabilir (Atlassian: araç başına 1–6 bin karakter): bütçenin
         # en çok yarısı; sığmayan araç bu koşuda verilmez, istek düşmez
         # Araç kataloğu ve anlamsal seçim (ADR-048): soruya en yakın araçlar verilir, kalanlar `search_tools` ile açılır
-        chosen, spare = await self._setup.mcp_bindings(ctx, assistant, write != "deny" and assistant.mcp_write,
+        chosen, spare = await self._setup.mcp_bindings(ctx, assistant, write != "deny" and assistant.mcp_write
+                                                       and not assistant.subtasks,
                                                        messages[-1]["content"])
         mcp, result.mcp_tools_dropped = fit_tool_schemas(chosen, int(budget * MCP_SCHEMA_SHARE))
         spare = {**spare, **{k: v for k, v in chosen.items() if k not in mcp}}
         if result.mcp_tools_dropped:
             log.info("agent.mcp_tools_trimmed", extra={"dropped": result.mcp_tools_dropped, "kept": len(mcp)})
-        code = await self._setup.code_tools(ctx, assistant, attachments or [], depth)
+        code = (shared.code if assistant.code_exec else None) if shared else await self._setup.code_tools(
+            ctx, assistant, attachments or [], depth)
         # Tarayıcı (TA): yalnızca kök çalıştırmada; yazma kapalıysa (kanal / kademe) yazan araçlar verilmez
-        browser = await self._setup.browser_tools(ctx, assistant, write != "deny") if depth == 0 else None
+        own_browser = await self._setup.browser_tools(ctx, assistant, write != "deny") if depth == 0 else None
+        browser = scoped_browser(own_browser, shared, assistant, write)
         toolbox = Toolbox(caller, assistant.tools, collections, self._search, self._library, mcp,
                           self._mcp_tools, assistant.skills, code, calculator=self._calculator, browser=browser)
         web_write = browser is not None and any(n in WEB_WRITE for n in browser.tools())
         delegates = await self._resolver.delegates(tenant, assistant, depth, chain)
+        subtasks = assistant.subtasks and depth == 0
         # Görev belleği (AM2): her görev koşusu kendi thread'inde; koşular arası süreklilik bellekte (her kademede).
         # Uzun işte plan (AM2): asistan ayarıyla her kanalda, kök çalıştırmada (alt asistan plan yazmaz)
         task_run = ctx.channel == "task" and bool(ctx.caller.task_id) and depth == 0
@@ -168,6 +177,7 @@ class AgentEngine:
                                 sealed=assistant.sealed)
         result.harness_version = self._harness.version if self._harness else None
         tool_schemas = toolbox.schemas() + ([delegate_schema(delegates)] if delegates else []) + (
+            [subtask_schema(assistant)] if subtasks else []) + (
             [SEARCH_TOOLS_SCHEMA] if spare else []) + ([REMEMBER_SCHEMA, RECALL_SCHEMA] if memory_on else [])
         fixed = message_tokens({"content": system_prompt}) + estimate_tokens(json.dumps(tool_schemas))
         room = budget - fixed
@@ -206,7 +216,8 @@ class AgentEngine:
             # Onay turu (ADR-040) dayanaklıdır: model kararın sonucunu anlatır
             return not assistant.require_sources or attached or bool(toolbox.sources) or (
                 result.decision is not None) or any(
-                step.ok and (step.tool in GROUNDED_WITHOUT_SOURCES or step.tool.startswith(("mcp:", "assistant:")))
+                step.ok and (step.tool in GROUNDED_WITHOUT_SOURCES
+                             or step.tool.startswith(("mcp:", "assistant:", SUB_TASK_STEP)))
                 for step in result.steps)
 
         def on_event(kind: str, data: dict) -> None:
@@ -223,7 +234,9 @@ class AgentEngine:
         # Alt asistanlar yazma önerebilir (ADR-054): onay mümkünse bu çalıştırma da durdurulabilir olmalı
         # Arka plan koşusu (DBOS, H20 adım 7b) her zaman checkpointer'lı: işçi düşerse grafik kaldığı yerden sürer
         pausable = (write == "approve" and (any(b.write for b in mcp.values()) or web_write)) or (
-            bool(delegates) and ctx.approvals_ready and channel in ("portal", "api", "embed")) or ctx.durable \
+            (bool(delegates) or subtasks or assistant.plan_approval) and ctx.approvals_ready
+            and channel in ("portal", "api", "embed")) \
+            or ((subtasks or assistant.plan_approval) and channel == "task") or ctx.durable \
             or ctx.thread is not None
         # Alt asistan kökün checkpointer'ını iç içe grafik olarak kullanır (LangGraph ad alanı): kendi saver'ı yok
         saver = await self._checkpoints(tenant) if pausable and not nested and self._checkpoints is not None \
@@ -241,8 +254,8 @@ class AgentEngine:
             thread = await resume_thread(self._pending, ctx, assistant, action, saver)
             resume = Command(resume=action.resume())
             approvals.thread = thread                  # kök: öneriler devam edilen thread'e bağlı
-        if browser is not None:
-            browser.bind(thread)            # onayla duran koşu sürünce aynı tarayıcı (aynı sayfa) bulunur
+        if own_browser is not None:
+            own_browser.bind(thread)            # onayla duran koşu sürünce aynı tarayıcı (aynı sayfa) bulunur
         # Kurtarma (DBOS): thread'in son checkpoint'i bu koşununsa grafik oradan sürer; değilse (koşu grafiğe hiç
         # dokunmadan düştü ya da thread'deki önceki koşunun durumu) koşu baştan başlar
         recovered = False
@@ -261,7 +274,7 @@ class AgentEngine:
         # Araç katmanları (H20 adım 2): kesişen kaygılar ara katman, yürütme ToolNode'da
         tool_run = ToolRun(assistant, write, toolbox, result, timeout_s, self._limits, approvals, thread=thread,
                            pending=self._pending, directory=self._mcp_directory, hint=self._setup.hint,
-                           harness_tools=frozenset({DELEGATE_TOOL, SEARCH_TOOLS, REMEMBER, RECALL}),
+                           harness_tools=frozenset({DELEGATE_TOOL, SUB_TASK_TOOL, SEARCH_TOOLS, REMEMBER, RECALL}),
                            autonomy=self._autonomy)
 
         # Harness (ADR-041): LangChain create_agent döngüsü + Hisar middleware'i
@@ -300,6 +313,11 @@ class AgentEngine:
                 ctx, tool_run, delegates, self._resolver, self._limits, self._gate, self.run,
                 saver is not None or (nested and thread is not None), depth, chain, deadline, self._release,
                 resuming or action is not None or recovered))
+        if subtasks:
+            tools[SUB_TASK_TOOL] = delegate_tool(tools[SUB_TASK_TOOL].metadata["openai"], SubTaskTool(
+                ctx, tool_run, collections, self._resolver, self._limits, self._gate, self.run,
+                saver is not None, chain, deadline, self._release, resuming or action is not None or recovered,
+                SharedSessions(code, own_browser)), subtask=True)
         if spare:
             tools[SEARCH_TOOLS] = hisar_tool(SEARCH_TOOLS_SCHEMA, SearchTool(ctx, tool_run, self._setup, spare,
                                                                               middleware.allow))
@@ -314,7 +332,7 @@ class AgentEngine:
         summary = await summary_layer(model, self._limits, tenant, room, history_cap if summarize_history else None)
         agent = build_agent(model, list(tools.values()), system_prompt,
                             [middleware, *([summary] if summary else []), context_budget(room, measured), *planning,
-                             *layers], checkpointer=saver, context_schema=RunContext)
+                             *layers], checkpointer=saver, context_schema=RunContext, response_format=response_format)
         config: dict = {"recursion_limit": 10 * (max_turns + 2)}
         if saver is not None:                  # kök: kendi thread'i; alt asistan kökünkini iç içe kullanır
             config["configurable"] = {"thread_id": thread}
@@ -355,9 +373,9 @@ class AgentEngine:
                             and not assistant.canary and grounded():
                         await sink({"type": "delta", "text": chunk.content})
         finally:
-            if browser is not None:         # koşu bitince kapanır; onayda durduysa karar gelene kadar açık kalır
-                await browser.finish(keep=result.pending_action is not None)
-            if code is not None:            # oturum her durumda kapanır; çıktılar teslim edilir
+            if own_browser is not None:     # koşu bitince kapanır; onayda durduysa karar gelene kadar açık kalır
+                await own_browser.finish(keep=result.pending_action is not None)
+            if code is not None and shared is None:   # oturum her durumda kapanır; çıktılar teslim edilir
                 result.files = await code.finish(self._setup.saver(ctx, assistant),
                                                  await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_FILES_MAX),
                                                  await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_MAX_BYTES))
@@ -366,6 +384,8 @@ class AgentEngine:
             result.summary, result.summary_covered = new_summary(final.get("messages") or [], history_count)
         last = (final.get("messages") or [None])[-1]
         answer = last.content if isinstance(last, AIMessage) and isinstance(last.content, str) else ""
+        result.structured = final.get("structured_response")
+        answer = getattr(result.structured, "summary", None) or answer
         if saver is not None and thread is not None:
             if result.pending_action is not None:
                 # Onayda durdu: durum karar ya da süre dolana kadar saklanır (süpürücü siler)

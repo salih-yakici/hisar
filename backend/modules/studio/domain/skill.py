@@ -11,7 +11,7 @@ import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from modules.studio.contract import ScanWarning, SkillContent, check_fields, check_files
+from modules.studio.contract import ScanWarning, SkillContent, check_fields, check_files, check_tool_scope
 
 
 @dataclass(frozen=True)
@@ -22,14 +22,17 @@ class SkillLimits:
 
 
 def clean_content(title: str, description: str, kind: str, category: str, body: str,
-                  files: Mapping[str, str] | None, limits: SkillLimits, slug: str = "x") -> SkillContent:
+                  files: Mapping[str, str] | None, limits: SkillLimits, slug: str = "x",
+                  tool_scope: tuple[str, ...] = ()) -> SkillContent:
     """Kullanıcı girdisi → temiz içerik; kural dışı → AppError (validation_error / skill_too_large)."""
     def norm(v: str) -> str:
         return unicodedata.normalize("NFC", v or "").replace("\r\n", "\n").strip()
     title, description, category, body = norm(title), " ".join(norm(description).split()), norm(category), norm(body)
     check_fields(slug, title, kind, category, description, body, limits.body_max)
+    check_tool_scope(tool_scope)
     return SkillContent(title, description, kind, category, body,
-                        check_files(files or {}, limits.files_max, limits.total_max_bytes, kind))
+                        check_files(files or {}, limits.files_max, limits.total_max_bytes, kind),
+                        tuple(dict.fromkeys(tool_scope)))
 
 
 _RULES: tuple[tuple[str, re.Pattern[str]], ...] = (

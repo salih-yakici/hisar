@@ -51,6 +51,8 @@ class DefinitionIO(BaseModel):
     delegates: list["DelegateIO"] = Field(default_factory=list, max_length=5)   # alt asistanlar (ADR-047)
     code_network: bool = False                                    # sandbox'tan izin listesine HTTPS (ADR-053)
     planning: bool = False                                        # otonom görevde uzun işte plan (OT O4)
+    subtasks: bool = False
+    plan_approval: bool = False
     task_memory: bool = False                                     # otonom görevde görev belleği (OT O4)
     browser: bool = False                                         # web tarayıcısı (TA, ADR-078)
 
@@ -59,6 +61,9 @@ class DelegateIO(BaseModel):
     """Alt asistan: kurumun yayınlanmış başka bir asistanı; `when` modele ne zaman soracağını söyler."""
     assistant: str = Field(min_length=3, max_length=50)
     when: str = Field(min_length=1, max_length=300)
+
+
+ToolScope = Literal["documents", "code", "browser", "browser_write", "connections", "connections_write"]
 
 
 class SkillOut(BaseModel):
@@ -71,6 +76,7 @@ class SkillOut(BaseModel):
     source: Literal["platform", "org"] = "platform"
     version: int = 1
     allowed_tools: list[str] = []
+    tool_scope: list[str] = []                 # alt görevin araç grupları (AM3)
     files: list[str] = []                      # ek dosyaların yolları (içerik ayrı)
     suggested_for: list[str] = []              # önerildiği MCP katalog kartları
 
@@ -87,6 +93,7 @@ class SkillIn(BaseModel):
     category: str = Field(default="", max_length=40)
     body: str = Field(min_length=1, max_length=200_000)
     files: dict[str, str] = {}
+    tool_scope: list[ToolScope] = []
 
 
 class SkillCreateIn(SkillIn):
@@ -101,6 +108,7 @@ class TenantSkillOut(BaseModel):
     category: str
     body: str
     files: dict[str, str]
+    tool_scope: list[str] = []
     published_version: int | None
     has_unpublished_changes: bool
     created_by: str | None
@@ -125,6 +133,7 @@ class SkillVersionDetailOut(SkillVersionOut):
     category: str
     body: str
     files: dict[str, str]
+    tool_scope: list[str] = []
 
 
 class ScanWarningOut(BaseModel):

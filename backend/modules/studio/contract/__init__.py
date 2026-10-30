@@ -96,6 +96,7 @@ from modules.studio.contract.skills import (  # noqa: F401
     SkillIndex,
     check_fields,
     check_files,
+    check_tool_scope,
     from_snapshot,
     select,
     skill_from_md,

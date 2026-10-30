@@ -81,6 +81,10 @@ class Limit(StrEnum):
     CONTEXT_SUMMARY_TRIGGER_PCT = "context_summary_trigger_pct"
     CONTEXT_SUMMARY_KEEP = "context_summary_keep"         # özetten sonra aynen kalan son ileti sayısı
     CONTEXT_SUMMARY_TOKENS = "context_summary_tokens"     # özetin tavanı (çıktı token)
+    # AM3 (ADR-083): alt görev; 0 = sınırsız, kurum Ayarlar'dan koyar
+    SUBTASKS_PER_RUN = "subtasks_per_run"
+    RUN_TOKEN_BUDGET = "run_token_budget"                 # koşu başına toplam jeton; aşılınca yeni alt görev yok
+    SUBTASK_OUTPUT_CHARS = "subtask_output_chars"         # alt görev sonucunun orkestratöre giden kısmı
     API_OPERATIONS_PER_CONNECTION = "api_operations_per_connection"   # ADR-051: REST bağlantısında işlem
     API_RESPONSE_MAX_BYTES = "api_response_max_bytes"     # ADR-051: köprünün okuduğu yanıt
     API_CALL_TIMEOUT_S = "api_call_timeout_s"             # ADR-051: tek REST çağrısı

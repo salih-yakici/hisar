@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 from uuid import UUID
 
 MAX_COLLECTIONS = 20
@@ -73,6 +74,7 @@ class AgentResult:
     guarded: str | None = None               # cevap koruma kuralıyla değişti: "sealed" (kanarya, MP adım 5)
     searched_collections: tuple[str, ...] = ()
     history_dropped: int = 0                 # bağlam bütçesi penceresinden düşen geçmiş ileti (ADR-032)
+    structured: Any = None                   # alt görevin tipli sonucu (AM3, `response_format`)
     summary: str | None = None               # bu koşuda yenilenen konuşma özeti (AM2, portal); içerik, loglanmaz
     summary_covered: int = 0                 # özetin kapsadığı, gelen geçmişin baştan ileti sayısı
     context_tokens: int = 0                  # modele giden en büyük tahmini bağlam (token)

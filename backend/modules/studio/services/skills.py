@@ -171,7 +171,7 @@ class SkillsService:
 def _content(draft: SkillDraft, limits: Any, slug: str) -> SkillContent:
     return clean_content(draft.title, draft.description, draft.kind, draft.category, draft.body, draft.files,
                          SkillLimits(limits[Limit.SKILL_BODY_MAX_CHARS], limits[Limit.SKILL_FILES_MAX],
-                                     limits[Limit.SKILL_TOTAL_MAX_BYTES]), slug)
+                                     limits[Limit.SKILL_TOTAL_MAX_BYTES]), slug, draft.tool_scope)
 
 
 def _found(skill: TenantSkill | None) -> TenantSkill:

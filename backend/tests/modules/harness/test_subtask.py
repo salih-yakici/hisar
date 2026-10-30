@@ -1,0 +1,150 @@
+"""Alt görev (AM3, ADR-083): orkestratör + skill kapsamlı alt ajan: kapsam, yazma yalnızca alt görevde, tek kart,
+tipli sonuç, kurum sınırları; ayar kapalıyken değişiklik yok."""
+import json
+import uuid
+from dataclasses import replace
+
+from modules.harness.domain.assistant import AssistantDefinition
+from modules.harness.domain.subtask import SubTaskResult, narrowed
+from modules.harness.ports import StoredAssistant
+from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
+from modules.harness.services.subtask_tool import output_text
+from modules.studio.contract import Definition, Skill
+from tests.agent_service.fakes import checkpoints_of
+from tests.modules.harness.test_agent_runner import Library, Limits, ScriptedModel, Search, Store, answer, tool_call
+from tests.modules.harness.test_mcp_write import ARGS, PORTAL, SAVER, WRITE_DEF, Client, Dir, Pending, ask
+
+
+def skill(slug="kayit", scope=("connections_write",)):
+    return Skill(slug, slug, "Genel", f"{slug} yöntemi", "YÖNTEM METNİ", kind="task", tool_scope=scope)
+
+
+def base(**over):
+    return replace(AssistantDefinition(
+        slug="is", name="İş", model="medium", system_prompt="Sen analistsin.",
+        tools=("search_documents", "calculate"), mcp=("jira",), mcp_write=True, code_exec=True, browser=True,
+        planning=True, task_memory=True, subtasks=True), **over)
+
+
+def test_scope_only_narrows_and_write_needs_explicit_scope():
+    empty = narrowed(base(), skill(scope=()))
+    assert empty.tools == ("search_documents",) and empty.mcp == ("jira",) and not empty.mcp_write
+    assert not empty.code_exec and empty.browser
+    writes = narrowed(base(), skill())
+    assert writes.tools == () and writes.mcp == ("jira",) and writes.mcp_write and not writes.browser
+    code = narrowed(base(), skill(scope=("code",)))
+    assert code.tools == ("calculate",) and code.code_exec and code.mcp == ()
+    # skill araç vermez: asistanda olmayan yetki kapsamla açılmaz
+    assert not narrowed(base(mcp_write=False, code_exec=False, browser=False),
+                        skill(scope=("code", "connections_write", "browser"))).code_exec
+    assert not narrowed(base(mcp_write=False), skill()).mcp_write
+
+
+def test_narrowed_has_no_plan_memory_or_nested_subtask_and_carries_method():
+    n = narrowed(base(), skill())
+    assert not (n.planning or n.task_memory or n.subtasks or n.delegates)
+    assert "YÖNTEM METNİ" in n.system_prompt and "Alt görev" in n.system_prompt
+
+
+def test_output_is_typed_and_falls_back_to_text():
+    from modules.harness.domain.agent import AgentResult
+    typed = AgentResult(answer="x", structured=SubTaskResult(summary="özet", findings=["120"], status="partial"))
+    assert json.loads(output_text(typed, 500))["findings"] == ["120"]
+    assert json.loads(output_text(AgentResult(answer="düz metin"), 500)) == {
+        "summary": "düz metin", "findings": [], "files": [], "status": "done"}
+
+
+def _runner(model, definition, skills=(), limits=None):
+    return AgentRunner(model, limits or Limits(mcp_action_ttl_s=900), Search(), Library(), ConcurrencyGate(),
+                       Store(StoredAssistant("jira-asistani", "Jira", definition, ())), {k.slug: k for k in skills},
+                       Dir(), Client(), pending=Pending(), checkpoints=checkpoints_of(SAVER))
+
+
+def _names(call):
+    return {t["function"]["name"] for t in call[1].get("tools") or []}
+
+
+ORCH = replace(WRITE_DEF, subtasks=True, skills=("kayit",))
+RESULT = {"summary": "Kayıt önerildi", "findings": ["SCRUM"], "files": [], "status": "done"}
+
+
+async def test_orchestrator_has_no_write_tool_subtask_has_scoped_tools_and_clean_context():
+    model = ScriptedModel(tool_call("sub_task", {"skill": "kayit", "task": "SCRUM'a kayıt aç", "expected_output": "kod"}),
+                          tool_call("SubTaskResult", RESULT), answer("Bitti."))
+    out = await _runner(model, ORCH, (skill(),)).handle(PORTAL, ask(), run_id=uuid.uuid4())
+    root, child = model.calls[0], model.calls[1]
+    assert "sub_task" in _names(root) and "jira__createJiraIssue" not in _names(root)
+    assert "jira__createJiraIssue" in _names(child) and "sub_task" not in _names(child)
+    users = [m for m in child[1]["messages"] if m["role"] == "user"]
+    assert len(users) == 1 and "SCRUM'a kayıt aç" in users[0]["content"]       # temiz bağlam
+    step = out.body["metadata"]["steps"][0]
+    assert step["tool"] == "sub_task:kayit" and step["ok"]
+    tool_reply = [m for m in model.calls[2][1]["messages"] if m["role"] == "tool"][-1]["content"]
+    assert "Kayıt önerildi" in tool_reply and "SCRUM" in tool_reply
+
+
+async def test_read_skill_cannot_write_and_general_gets_read_tools():
+    model = ScriptedModel(tool_call("sub_task", {"skill": "general", "task": "Oku"}),
+                          tool_call("SubTaskResult", RESULT), answer("Bitti."))
+    await _runner(model, ORCH, (skill(),)).handle(PORTAL, ask(), run_id=uuid.uuid4())
+    assert "jira__createJiraIssue" not in _names(model.calls[1])
+
+
+async def test_write_in_subtask_stops_at_root_card_and_approval_resumes():
+    model = ScriptedModel(tool_call("sub_task", {"skill": "kayit", "task": "Aç"}), tool_call("jira__createJiraIssue", ARGS))
+    pending = Pending()
+    runner = AgentRunner(model, Limits(mcp_action_ttl_s=900), Search(), Library(), ConcurrencyGate(),
+                         Store(StoredAssistant("jira-asistani", "Jira", ORCH, ())), {"kayit": skill()}, Dir(), Client(),
+                         pending=pending, checkpoints=checkpoints_of(SAVER))
+    out = await runner.handle(PORTAL, ask(), run_id=uuid.uuid4())
+    action = out.body["metadata"]["pending_action"]
+    assert action["tool"] == "createJiraIssue"
+    assert out.body["metadata"]["steps"][0]["tool"] == "sub_task:kayit"
+
+
+async def test_tenant_limit_refuses_new_subtask_and_zero_means_unlimited():
+    model = ScriptedModel(tool_call("sub_task", {"skill": "general", "task": "Oku"}), tool_call("SubTaskResult", RESULT),
+                          tool_call("sub_task", {"skill": "general", "task": "Yine"}), answer("Bitti."))
+    limits = Limits(mcp_action_ttl_s=900, subtasks_per_run=1)
+    out = await _runner(model, ORCH, (skill(),), limits).handle(PORTAL, ask(), run_id=uuid.uuid4())
+    steps = out.body["metadata"]["steps"]
+    assert [s["ok"] for s in steps if s["tool"] == "sub_task:general"] == [True, False]
+
+
+async def test_setting_off_changes_nothing():
+    plain = Definition("medium", "Sen analistsin.", (), 0.1)
+    assert "subtasks" not in plain.to_dict() and "plan_approval" not in plain.to_dict()
+    model = ScriptedModel(answer("Merhaba."))
+    await _runner(model, plain).handle(PORTAL, ask("Merhaba"))
+    assert "sub_task" not in _names(model.calls[0])
+
+
+async def test_approval_resumes_inside_subtask_and_write_runs_once():
+    client = Client()
+    model = ScriptedModel(tool_call("sub_task", {"skill": "kayit", "task": "Aç"}), tool_call("jira__createJiraIssue", ARGS),
+                          tool_call("SubTaskResult", RESULT), answer("Kayıt açıldı."))
+    runner = AgentRunner(model, Limits(mcp_action_ttl_s=900), Search(), Library(), ConcurrencyGate(),
+                         Store(StoredAssistant("jira-asistani", "Jira", ORCH, ())), {"kayit": skill()}, Dir(), client,
+                         pending=Pending(), checkpoints=checkpoints_of(SAVER))
+    first = await runner.handle(PORTAL, ask(), run_id=uuid.uuid4())
+    action = first.body["metadata"]["pending_action"]["id"]
+    assert client.calls == []
+    second = await runner.handle(PORTAL, ask("Onaylıyorum", hisar_action={"id": action, "decision": "approve"}))
+    assert second.body["metadata"]["action"] == {"id": action, "status": "approved"}
+    assert client.calls == [("sk-chat", "hx_jira-createJiraIssue", ARGS)]             # tam bir kez
+    assert second.body["choices"][0]["message"]["content"] == "Kayıt açıldı."
+
+
+async def test_first_plan_goes_to_approval_card_then_updates_do_not():
+    todos = [{"content": "Oku", "status": "pending"}]
+    definition = Definition("medium", "Sen analistsin.", (), 0.1, planning=True, plan_approval=True)
+    model = ScriptedModel(tool_call("write_todos", {"todos": todos}, cid="p1"),
+                          tool_call("write_todos", {"todos": [{"content": "Oku", "status": "completed"}]}, cid="p2"),
+                          answer("Bitti."))
+    runner = _runner(model, definition)
+    first = await runner.handle(PORTAL, ask("Bülteni incele"))
+    card = first.body["metadata"]["pending_action"]
+    assert (card["connection"], card["tool"]) == ("Plan", "write_todos") and card["arguments"]["todos"] == todos
+    done = await runner.handle(PORTAL, ask("Onay", hisar_action={"id": card["id"], "decision": "approve"}))
+    assert "pending_action" not in done.body["metadata"]                            # güncelleme sorulmaz
+    assert done.body["choices"][0]["message"]["content"] == "Bitti."

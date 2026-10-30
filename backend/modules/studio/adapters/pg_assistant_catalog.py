@@ -51,7 +51,7 @@ _SORT_COLUMNS = {"name": "a.name", "created_at": "a.created_at", "updated_at": "
 _GENERAL = text("SELECT enabled, instructions FROM tenant_general_assistant WHERE tenant_id = :t")
 _TENANT_INSTRUCTIONS = text("SELECT instructions FROM tenant_agent_settings WHERE tenant_id = :t")
 _TENANT_SKILLS = text("""
-    SELECT s.slug, v.version, v.title, v.description, v.kind, v.category, v.body, v.files
+    SELECT s.slug, v.version, v.title, v.description, v.kind, v.category, v.body, v.files, v.tool_scope
       FROM tenant_skills s
       JOIN tenant_skill_versions v ON v.tenant_id = s.tenant_id AND v.slug = s.slug AND v.version = s.published_version
      WHERE s.tenant_id = :t AND s.slug = ANY(:slugs)
@@ -121,5 +121,6 @@ class PgAssistantCatalog:
         for r in rows:
             files = r.files if isinstance(r.files, dict) else json.loads(r.files or "{}")
             out[r.slug] = Skill(r.slug, r.title, r.category, r.description, r.body, kind=r.kind, version=r.version,
-                                files=tuple(sorted((str(k), str(v)) for k, v in files.items())), source="org")
+                                files=tuple(sorted((str(k), str(v)) for k, v in files.items())), source="org",
+                                tool_scope=tuple(r.tool_scope or ()))
         return out

@@ -11,7 +11,7 @@ from collections.abc import Callable
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware, ToolCallRequest
-from langchain_core.messages import ToolMessage
+from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.tools import BaseTool
 from langgraph.types import interrupt
 
@@ -24,6 +24,7 @@ from modules.harness.domain.policy import auto_approved, task_auto
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.tasks import write_digest
 from modules.harness.services.tool_middleware import (
+    PLAN_TOOL,
     Handler,
     ToolRules,
     ToolRun,
@@ -37,6 +38,20 @@ from modules.harness.services.toolbox import McpBinding
 log = logging.getLogger("hisar.agent")
 
 
+PLAN_BINDING = McpBinding("", "Plan", PLAN_TOOL, "Yapılacaklar listesi", {}, "plan", write=True)
+
+
+def needs_plan_approval(request: ToolCallRequest, run: ToolRun) -> bool:
+    """Asistan ayarı açık, bu kanalda onay mümkün ve bu koşunun ilk planı (ilerleme güncellemeleri sorulmaz)."""
+    ctx = _ctx(request)
+    if not run.assistant.plan_approval or not ctx.approvals_ready or run.pending is None or run.thread is None \
+            or (ctx.channel == "task" and ctx.caller.task_level >= 3):
+        return False
+    this = request.tool_call.get("id")
+    return not any(isinstance(m, AIMessage) and any(c["name"] == PLAN_TOOL and c.get("id") != this
+                                                    for c in m.tool_calls) for m in request.state["messages"])
+
+
 class WriteGate(AgentMiddleware):
     """Yazma araçlarının bu kanaldaki kaderi (ADR-040/044/046): kuru, otomatik ya da onay için durma."""
 
@@ -47,6 +62,8 @@ class WriteGate(AgentMiddleware):
 
     async def awrap_tool_call(self, request: ToolCallRequest, handler: Handler) -> Any:
         run, binding = self._run, self._run.binding(request)
+        if request.tool_call["name"] == PLAN_TOOL and needs_plan_approval(request, run):
+            return await self._plan_approval(request, handler)
         if binding is None or not binding.write:
             return await handler(request)
         args, call_id, ctx = _args(request), str(request.tool_call.get("id") or ""), _ctx(request)
@@ -87,6 +104,19 @@ class WriteGate(AgentMiddleware):
             if not ok and run.pending is not None:
                 await run.pending.failed(ctx.caller.tenant_id, action_id)
         return response
+
+    async def _plan_approval(self, request: ToolCallRequest, handler: Handler) -> Any:
+        """İlk plan kullanıcıya sorulur (AM3): kart, düzenle, reddet; onay kodu yazma aracıyla aynı. Reddedilirse plan
+        yazılmaz, model nota göre sürer."""
+        approval = await self._await_approval(PLAN_BINDING, _args(request), str(request.tool_call.get("id") or ""),
+                                              _ctx(request))
+        if isinstance(approval, str):
+            return _message(request, approval)
+        action_id, edited = approval
+        if edited is not None:
+            request = request.override(tool_call={**request.tool_call, "args": edited})
+        self._run.result.decision = ActionDecision(action_id, "approved")
+        return await handler(request)
 
     async def _task_auto(self, binding: McpBinding, args: dict, call_id: str, ctx: RunContext) -> uuid.UUID | None:
         """Kademe 3 görevde kurala uyan yazma (ADR-075): kullanıcı kimlikli bağlantı, bütçe ve tekrar koruması

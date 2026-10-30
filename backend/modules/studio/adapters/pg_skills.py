@@ -12,14 +12,14 @@ from hisar_core.errors import AppError
 from modules.studio.contract import SkillContent, SkillUsage, SkillVersion, TenantSkill
 
 _SELECT = """
-    SELECT s.slug, s.title, s.description, s.kind, s.category, s.body, s.files, s.published_version,
+    SELECT s.slug, s.title, s.description, s.kind, s.category, s.body, s.files, s.tool_scope, s.published_version,
            s.created_by, s.created_at, s.changed_by, s.changed_at, v.content_hash AS published_hash
       FROM tenant_skills s
       LEFT JOIN tenant_skill_versions v ON v.tenant_id = s.tenant_id AND v.slug = s.slug
                                        AND v.version = s.published_version
      WHERE s.tenant_id = :t {where}
 """
-_VERSION_COLS = ("version, title, description, kind, category, body, files, content_hash, note, warnings, "
+_VERSION_COLS = ("version, title, description, kind, category, body, files, tool_scope, content_hash, note, warnings, "
                  "published_by, published_at")
 
 
@@ -29,7 +29,7 @@ def _files(raw) -> tuple[tuple[str, str], ...]:
 
 
 def _content(r) -> SkillContent:
-    return SkillContent(r.title, r.description, r.kind, r.category, r.body, _files(r.files))
+    return SkillContent(r.title, r.description, r.kind, r.category, r.body, _files(r.files), tuple(r.tool_scope or ()))
 
 
 def _skill(r) -> TenantSkill:
@@ -63,8 +63,8 @@ class PgSkillRepository:
             async with self._s.begin_nested():
                 await self._s.execute(text("""
                     INSERT INTO tenant_skills (tenant_id, slug, title, description, kind, category, body, files,
-                                               created_by, changed_by)
-                    VALUES (:t, :slug, :title, :d, :k, :c, :b, CAST(:f AS jsonb), :by, :by)"""),
+                                               tool_scope, created_by, changed_by)
+                    VALUES (:t, :slug, :title, :d, :k, :c, :b, CAST(:f AS jsonb), :ts, :by, :by)"""),
                     {"t": self._t, "slug": slug, **_params(content), "by": actor})
         except IntegrityError:
             raise AppError("skill_slug_taken", 409, "Bu kısa adla bir skill zaten var") from None
@@ -72,7 +72,7 @@ class PgSkillRepository:
     async def update(self, slug: str, content: SkillContent, actor: str) -> None:
         await self._s.execute(text("""
             UPDATE tenant_skills SET title = :title, description = :d, kind = :k, category = :c, body = :b,
-                   files = CAST(:f AS jsonb), changed_by = :by, changed_at = now()
+                   files = CAST(:f AS jsonb), tool_scope = :ts, changed_by = :by, changed_at = now()
              WHERE tenant_id = :t AND slug = :slug"""),
             {"t": self._t, "slug": slug, **_params(content), "by": actor})
 
@@ -90,8 +90,8 @@ class PgSkillRepository:
             {"t": self._t, "slug": slug})).scalar_one()
         await self._s.execute(text("""
             INSERT INTO tenant_skill_versions (tenant_id, slug, version, title, description, kind, category, body,
-                                               files, content_hash, note, warnings, published_by)
-            VALUES (:t, :slug, :v, :title, :d, :k, :c, :b, CAST(:f AS jsonb), :h, :n, :w, :by)"""),
+                                               files, tool_scope, content_hash, note, warnings, published_by)
+            VALUES (:t, :slug, :v, :title, :d, :k, :c, :b, CAST(:f AS jsonb), :ts, :h, :n, :w, :by)"""),
             {"t": self._t, "slug": slug, "v": version, **_params(content), "h": content.content_hash(), "n": note,
              "w": warnings, "by": actor})
         await self._s.execute(text(
@@ -140,4 +140,4 @@ class PgSkillRepository:
 
 def _params(c: SkillContent) -> dict:
     return {"title": c.title, "d": c.description, "k": c.kind, "c": c.category, "b": c.body,
-            "f": json.dumps(dict(c.files), ensure_ascii=False)}
+            "f": json.dumps(dict(c.files), ensure_ascii=False), "ts": list(c.tool_scope)}

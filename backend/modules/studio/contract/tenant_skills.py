@@ -18,10 +18,11 @@ class SkillContent:
     category: str
     body: str
     files: tuple[tuple[str, str], ...] = ()
+    tool_scope: tuple[str, ...] = ()
 
     def as_skill(self, slug: str, version: int) -> Skill:
         return Skill(slug, self.title, self.category, self.description, self.body, kind=self.kind,
-                     version=version, files=self.files, source="org")
+                     version=version, files=self.files, source="org", tool_scope=self.tool_scope)
 
     def content_hash(self) -> str:
         return self.as_skill("x", 1).content_hash()
@@ -63,6 +64,7 @@ class SkillDraft:
     category: str
     body: str
     files: dict[str, str]
+    tool_scope: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

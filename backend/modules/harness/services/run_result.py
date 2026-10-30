@@ -135,7 +135,7 @@ async def finish_answer(result: AgentResult, answer: str, assistant: AssistantDe
         result.answer, result.guarded = SEALED_ANSWER, "sealed"
         log.warning("agent.sealed_leak_blocked")
     if assistant.require_sources and not attached and not result.sources and result.decision is None and not any(
-            step.ok and (step.tool in GROUNDED_WITHOUT_SOURCES or step.tool.startswith("mcp:"))
+            step.ok and (step.tool in GROUNDED_WITHOUT_SOURCES or step.tool.startswith(("mcp:", "sub_task:")))
             for step in result.steps):
         # Dayanak yok: modelin metni (genel bilgiden uydurma olabilir) kullanıcıya gitmez
         result.answer = NOT_FOUND_ANSWER if collections else NO_COLLECTIONS_ANSWER

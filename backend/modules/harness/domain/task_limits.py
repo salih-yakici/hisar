@@ -12,7 +12,8 @@ TENANT_GROUPS: dict[str, tuple[Limit, ...]] = {
     "level4": (Limit.TASK_FULL_MIN_DAYS, Limit.TASK_FULL_MIN_AUTO_WRITES, Limit.TASK_FULL_MAX_FAILURE_PCT,
                Limit.TASK_FULL_MAX_LOWERINGS, Limit.TASK_FULL_MIN_SCORE),
     "guard": (Limit.TASK_FAILURES_TO_PAUSE, Limit.TASK_AUTO_WRITES_PER_RUN, Limit.TASK_AUTO_WRITES_PER_DAY,
-              Limit.TASK_AUTO_DEDUPE_H, Limit.TASK_AUTO_FAILURES_TO_LOWER, Limit.TASK_MEMORY_ITEMS),
+              Limit.TASK_AUTO_DEDUPE_H, Limit.TASK_AUTO_FAILURES_TO_LOWER, Limit.TASK_MEMORY_ITEMS,
+              Limit.SUBTASKS_PER_RUN, Limit.RUN_TOKEN_BUDGET, Limit.SUBTASK_OUTPUT_CHARS),
     "email": (Limit.TASK_RESULT_EMAIL,),        # TB3: görev sonucu e-postası (K-E)
 }
 # Yalnızca operatörün (kapasite, onay süresi, platform kararları): kurum görür, değiştiremez

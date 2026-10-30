@@ -6,6 +6,7 @@ sonucun kısaltılması. Sayfa içeriği modele gider, loga gitmez (§7.7).
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 import re
@@ -26,6 +27,25 @@ class BrowserToolError(Exception):
     """Modele "araç başarısız" olarak döner; döngü sürer."""
 
 
+class ScopedBrowser:
+    """Aynı tarayıcı oturumunun kapsamlı görünümü (AM3). Yazan araçlar `write` ise görünür."""
+
+    def __init__(self, browser: BrowserTools, write: bool) -> None:
+        self._browser, self._write = browser, write
+
+    def tools(self) -> dict[str, dict]:
+        return {n: s for n, s in self._browser.tools().items() if self._write or n not in WRITE}
+
+    def schemas(self) -> list[dict]:
+        names = self.tools()
+        return [s for s in self._browser.schemas() if s["function"]["name"] in names]
+
+    async def run(self, name: str, args: dict) -> str:
+        if name not in self.tools():
+            raise BrowserToolError(f"Bu kapsamda yok: {name}")
+        return await self._browser.run(name, args)
+
+
 class BrowserTools:
     def __init__(self, sandbox: Sandbox, mcp: BrowserMcp, tenant_id: UUID, limits: dict[str, int],
                  concurrency: int, domains: tuple[str, ...], result_chars: int, steps_max: int,
@@ -38,6 +58,7 @@ class BrowserTools:
         self._session: str | None = None
         self._endpoint: tuple[str, dict[str, str]] | None = None
         self.steps = 0
+        self._serial = asyncio.Lock()    # paralel alt görevler tek sayfayı bozmasın (AM3)
         self.key: str | None = None      # konuşmaya bağlı tarayıcı (koşunun thread'i); yoksa koşu başına
 
     def tools(self) -> dict[str, dict]:
@@ -54,17 +75,22 @@ class BrowserTools:
         if self.steps >= self._steps_max:
             raise BrowserToolError(f"Bu koşuda tarayıcı adım sınırı doldu ({self._steps_max}); bulduklarınla cevap ver")
         self.steps += 1
-        url, headers = await self._ensure()
-        try:
-            text, failed = await self._mcp.call(url, headers, name, args)
-        except AppError as exc:
-            raise BrowserToolError(exc.message) from None
+        async with self._serial:
+            url, headers = await self._ensure()
+            try:
+                text, failed = await self._mcp.call(url, headers, name, args)
+            except AppError as exc:
+                raise BrowserToolError(exc.message) from None
         if failed:
             raise BrowserToolError(text[:500] or "Tarayıcı işlemi başarısız")
         text = _SNAPSHOT_FILE.sub(SNAPSHOT_NEXT, text)
         if len(text) > self._chars:
             text = text[:self._chars] + "\n(kısaltıldı: sayfa uzun; browser_snapshot'a target vererek bir bölümü iste)"
         return text or "Sonuç boş."
+
+    def scoped(self, write: bool) -> ScopedBrowser:
+        """Alt görevin ya da orkestratörün görünümü (AM3): aynı oturum, araçlar kapsama göre."""
+        return ScopedBrowser(self, write)
 
     def bind(self, thread: str | None) -> None:
         """Koşunun thread'i: onayla duran koşu sürdüğünde aynı tarayıcıya (aynı sayfa, doldurulmuş form) dönülür."""

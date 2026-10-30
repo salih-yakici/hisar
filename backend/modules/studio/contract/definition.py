@@ -71,12 +71,16 @@ class Definition:
     # Web tarayıcısı (TA, ADR-078): kurumun izin listesindeki sitelerde gezinme, okuma, onaylı form doldurma;
     # kapalıyken sözlükte yok
     browser: bool = False
+    # Alt görev (AM3, ADR-083): orkestratör işi skill kapsamlı alt ajanlara böler, yazma yalnızca alt görevde; plan
+    # onayı: ilk plan kullanıcıya sorulur. Kapalıyken sözlükte yok
+    subtasks: bool = False
+    plan_approval: bool = False
 
     def to_dict(self) -> dict:
         d = {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp),
              "api_auto_tools": list(self.api_auto_tools),
              "delegates": [{"assistant": d.assistant, "when": d.when} for d in self.delegates]}
-        for flag in ("code_network", "planning", "task_memory", "browser"):
+        for flag in ("code_network", "planning", "task_memory", "browser", "subtasks", "plan_approval"):
             if not getattr(self, flag):
                 d.pop(flag)
         return d
@@ -94,7 +98,8 @@ class Definition:
                    delegates=tuple(Delegate(str(x.get("assistant", "")), str(x.get("when", "")))
                                    for x in d.get("delegates") or () if isinstance(x, dict)),
                    code_network=bool(d.get("code_network", False)), planning=bool(d.get("planning", False)),
-                   task_memory=bool(d.get("task_memory", False)), browser=bool(d.get("browser", False)))
+                   task_memory=bool(d.get("task_memory", False)), browser=bool(d.get("browser", False)),
+                   subtasks=bool(d.get("subtasks", False)), plan_approval=bool(d.get("plan_approval", False)))
 
     def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,
                   known_mcp: frozenset[str] | set[str] | None = None, max_mcp: int = MAX_MCP,
@@ -154,7 +159,8 @@ class Definition:
                           api_write, auto if api_write == "auto" else (), tuple(delegates.values()),
                           code_network=bool(self.code_network) and bool(self.code_exec),
                           planning=bool(self.planning), task_memory=bool(self.task_memory),
-                          browser=bool(self.browser))
+                          browser=bool(self.browser), subtasks=bool(self.subtasks),
+                          plan_approval=bool(self.plan_approval))
 
 
 def fingerprint(definition: Definition, collection_ids: Iterable[UUID | str]) -> str:

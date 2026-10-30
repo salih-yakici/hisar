@@ -53,14 +53,23 @@ class _DelegateArgs(BaseModel):
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
-def delegate_tool(schema: dict, run: Callable[[dict, str], Awaitable[str]]) -> BaseTool:
-    """`ask_assistant` (ADR-047): şema aynen modele, çağrı kimliği enjekte (`InjectedToolCallId`)."""
+class _SubTaskArgs(BaseModel):
+    """`sub_task` girdisi (AM3); tür aracın içinde doğrulanır, çağrı kimliği ToolNode'dan."""
+    skill: Any = ""
+    task: Any = ""
+    expected_output: Any = ""
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
+def delegate_tool(schema: dict, run: Callable[[dict, str], Awaitable[str]], subtask: bool = False) -> BaseTool:
+    """`ask_assistant` (ADR-047), `sub_task` (AM3): şema aynen modele, çağrı kimliği enjekte (`InjectedToolCallId`)."""
     fn = schema["function"]
 
     async def _call(tool_call_id: str, **args: Any) -> str:
         return await run(args, tool_call_id)
 
-    return StructuredTool(name=fn["name"], description=fn.get("description") or "", args_schema=_DelegateArgs,
+    return StructuredTool(name=fn["name"], description=fn.get("description") or "",
+                          args_schema=_SubTaskArgs if subtask else _DelegateArgs,
                           coroutine=_call, metadata={"openai": schema})
 
 
@@ -291,13 +300,13 @@ def context_budget(room: int, on_measure: Callable[[int], None]) -> ContextEditi
 
 def build_agent(model: Any, tools: Sequence[BaseTool], system_prompt: str,
                 middleware: AgentMiddleware | Sequence[AgentMiddleware], checkpointer: Any = None,
-                context_schema: type | None = None):
+                context_schema: type | None = None, response_format: Any = None):
     """Ara katmanlar dıştan içe (HisarMiddleware, araç katmanları). `checkpointer` yalnızca kesintili çalıştırmada
     (onaylı yazma, ADR-044); yoksa durum saklanmaz. `context_schema`: çalıştırma bağlamının tipi (`runtime.context`,
     Ç3)."""
     layers = [middleware] if isinstance(middleware, AgentMiddleware) else list(middleware)
     return create_agent(model, list(tools), system_prompt=system_prompt, middleware=layers,
-                        checkpointer=checkpointer, context_schema=context_schema)
+                        checkpointer=checkpointer, context_schema=context_schema, response_format=response_format)
 
 
 def _tool_name(tool: Any) -> str | None:

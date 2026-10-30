@@ -33,7 +33,7 @@ def _suggestions(request: Request) -> dict[str, list[str]]:
 def _skill_out(k: Skill, suggested: dict[str, list[str]]) -> SkillOut:
     return SkillOut(slug=k.slug, name=k.name, category=k.category, description=k.description,
                     kind=k.kind, source=k.source, version=k.version,  # type: ignore[arg-type]
-                    allowed_tools=list(k.allowed_tools), files=[p for p, _ in k.files],
+                    allowed_tools=list(k.allowed_tools), tool_scope=list(k.tool_scope), files=[p for p, _ in k.files],
                     suggested_for=suggested.get(k.slug, []))
 
 
@@ -57,14 +57,15 @@ async def platform(request: Request, principal: Principal = Depends(current_prin
 def _tenant_out(s: TenantSkill) -> TenantSkillOut:
     c = s.content
     return TenantSkillOut(slug=s.slug, title=c.title, description=c.description, kind=c.kind,  # type: ignore[arg-type]
-                          category=c.category, body=c.body, files=dict(c.files),
+                          category=c.category, body=c.body, files=dict(c.files), tool_scope=list(c.tool_scope),
                           published_version=s.published_version, has_unpublished_changes=s.has_unpublished_changes,
                           created_by=s.created_by, created_at=s.created_at, changed_by=s.changed_by,
                           changed_at=s.changed_at)
 
 
 def _draft(body: SkillIn) -> SkillDraft:
-    return SkillDraft(body.title, body.description, body.kind, body.category, body.body, dict(body.files))
+    return SkillDraft(body.title, body.description, body.kind, body.category, body.body, dict(body.files),
+                      tuple(body.tool_scope))
 
 
 def _version_out(v: SkillVersion, active: int | None) -> SkillVersionOut:
@@ -141,7 +142,7 @@ async def version(slug: str, version: int, principal: Principal = Depends(curren
     c = v.content
     return SkillVersionDetailOut(**_version_out(v, None).model_dump(), title=c.title, description=c.description,
                                  kind=c.kind, category=c.category, body=c.body,  # type: ignore[arg-type]
-                                 files=dict(c.files))
+                                 files=dict(c.files), tool_scope=list(c.tool_scope))
 
 
 @router.post("/skills/{slug}/versions/{version}/restore", response_model=TenantSkillOut)

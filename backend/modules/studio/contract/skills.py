@@ -14,6 +14,8 @@ from hisar_core.frontmatter import split_front_matter
 
 # --- Skill (ADR-045; Agent Skills biçimi) ----------------------------------------------------------------------
 KINDS = ("format", "task")
+# Alt görevin araç grupları (AM3): kurumlar arası taşınabilsin diye araç adı değil sabit söz dağarcığı
+TOOL_SCOPES = ("documents", "code", "browser", "browser_write", "connections", "connections_write")
 # Agent Skills kuralları (agentskills.io): ad ≤ 64, küçük harf + rakam + tire; açıklama ≤ 1024
 NAME_PATTERN = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
 SKILL_DESCRIPTION_MAX = 1024
@@ -41,6 +43,7 @@ class Skill:
     files: tuple[tuple[str, str], ...] = ()     # (yol, metin) — references/, templates/, examples/
     allowed_tools: tuple[str, ...] = ()         # bilgi amaçlı: skill araç VERMEZ (docs/19 §3.2)
     source: str = "platform"                    # platform | org
+    tool_scope: tuple[str, ...] = ()            # alt görevin araç grupları (AM3); yalnızca daraltır
 
     @property
     def scripts(self) -> tuple[str, ...]:
@@ -53,7 +56,9 @@ class Skill:
         """Asistan sürümüne kopyalanan tam içerik (ADR-043/045): sonradan değişse de yayın değişmez."""
         return {"source": self.source, "version": self.version, "kind": self.kind, "name": self.name,
                 "category": self.category, "description": self.description, "body": self.instruction,
-                "files": dict(self.files), "allowed_tools": list(self.allowed_tools)}
+                "files": dict(self.files), "allowed_tools": list(self.allowed_tools),
+                # boşken sözlükte yok: eski skill'lerin parmak izi değişmesin
+                **({"tool_scope": list(self.tool_scope)} if self.tool_scope else {})}
 
     def content_hash(self) -> str:
         payload = {k: v for k, v in self.snapshot().items() if k not in ("source", "version")}
@@ -72,7 +77,14 @@ def from_snapshot(slug: str, entry: object) -> Skill | None:
                  kind=str(entry.get("kind") or "format"), version=int(entry.get("version") or 1),
                  files=tuple(sorted((str(p), str(t)) for p, t in files.items())) if isinstance(files, Mapping) else (),
                  allowed_tools=tuple(map(str, entry.get("allowed_tools") or ())),
-                 source=str(entry.get("source") or "platform"))
+                 source=str(entry.get("source") or "platform"),
+                 tool_scope=tuple(map(str, entry.get("tool_scope") or ())))
+
+
+def check_tool_scope(scope: tuple[str, ...]) -> None:
+    unknown = [s for s in scope if s not in TOOL_SCOPES]
+    if unknown:
+        raise AppError("validation_error", 422, f"Bilinmeyen araç kapsamı: {', '.join(unknown)}")
 
 
 def _clean(text: object) -> str:
@@ -133,14 +145,17 @@ def skill_from_md(slug: str, text: str, files: Mapping[str, str] | None = None, 
     description = _clean(front.get("description"))
     raw_tools = front.get("allowed-tools") or front.get("allowed_tools") or ()
     tools = tuple(raw_tools.split() if isinstance(raw_tools, str) else map(str, raw_tools))
+    raw_scope = front.get("tool-scope") or ()
+    tool_scope = tuple(raw_scope.split() if isinstance(raw_scope, str) else map(str, raw_scope))
     try:
         version = int(str(meta.get("version", "1")))
         check_fields(slug, title, kind, category, description, body, body_max)
         checked = check_files(files or {}, max_files, max_bytes, kind)
+        check_tool_scope(tool_scope)
     except (AppError, ValueError) as exc:
         raise ValueError(f"SKILL.md ({slug}): {getattr(exc, 'message', exc)}") from None
     return Skill(slug, title, category, description, body, kind=kind, version=version, files=checked,
-                 allowed_tools=tools, source=source)
+                 allowed_tools=tools, source=source, tool_scope=tool_scope)
 
 
 @dataclass(frozen=True)

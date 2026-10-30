@@ -84,7 +84,8 @@ class Limits:
                        Limit.TOOL_SELECT_MIN_SCORE: 30,
                        Limit.AGENT_EMPTY_RETRIES: 0, Limit.AGENT_FALLBACK_ENABLED: 0,
                        Limit.CONTEXT_SUMMARY_TRIGGER_PCT: 70, Limit.CONTEXT_SUMMARY_KEEP: 8,
-                       Limit.CONTEXT_SUMMARY_TOKENS: 1500,
+                       Limit.CONTEXT_SUMMARY_TOKENS: 1500, Limit.SUBTASKS_PER_RUN: 0, Limit.RUN_TOKEN_BUDGET: 0,
+                       Limit.SUBTASK_OUTPUT_CHARS: 6000, Limit.DELEGATE_TIMEOUT_S: 60,
                        Limit.DELEGATE_DEPTH_MAX: 2, Limit.DELEGATE_PARALLEL_MAX: 3, Limit.TASK_APPROVAL_TTL_S: 86400,
                        Limit.TASK_AUTO_WRITES_PER_RUN: 5, Limit.TASK_AUTO_WRITES_PER_DAY: 50, Limit.TASK_AUTO_DEDUPE_H: 24,
                        Limit.TASK_AUTO_FAILURES_TO_LOWER: 3, Limit.TASK_MEMORY_ITEMS: 100} | {

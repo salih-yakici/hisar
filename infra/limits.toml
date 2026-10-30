@@ -70,6 +70,9 @@ agent_fallback_enabled = 1           # 1: denemeler tükenince ya da model geçi
 context_summary_trigger_pct = 70     # AM2: konuşma bağlam bütçesinin %70'ini aşınca eski kısım özetlenir (0 = kapalı)
 context_summary_keep = 8             # AM2: özetten sonra aynen kalan son ileti
 context_summary_tokens = 1500        # AM2: özetin tavanı (token)
+subtasks_per_run = 0                 # AM3: koşu başına alt görev; 0 = sınırsız (kurum Ayarlar'dan koyar)
+run_token_budget = 0                 # AM3: koşu başına toplam jeton; aşılınca yeni alt görev yok; 0 = sınırsız
+subtask_output_chars = 6000          # AM3: alt görev sonucunun orkestratöre giden kısmı
 api_operations_per_connection = 200  # REST API bağlantısında araç olan işlem (ADR-051)
 api_response_max_bytes = 262144      # köprünün okuduğu yanıt (modele 8000 karakter gider)
 api_call_timeout_s = 20              # tek REST çağrısı
