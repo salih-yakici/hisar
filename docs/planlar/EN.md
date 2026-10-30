@@ -1,0 +1,28 @@
+# Plan: EN — Kodda Türkçe terim kalmasın
+
+**Durum: uygulamada.** TL (2026-10-30): "anayasaya kodlama da türkçe terim olmamasını ekle, ismi türkçe olan her kod
+parçasını da ingilizceye çevir." AM3'ten önce yapılır. Kural: anayasa §4.2.1.
+
+**Türkçe kalır:** yorum, belge (`docs/`), arayüz metni ve çeviri anahtarları, modele giden talimat metni, kullanıcı
+verisi (kurumun asistan adları, kurumun verdiği kısa adlar).
+
+## Adımlar (adım başı commit)
+1. **Çalışma zamanı adları ve kayıtlı veri.** Araçlar: `kod_calistir` → `run_code`, `dosya_yaz` → `write_file`,
+   `dosya_oku` → `read_file`, `dosyalari_listele` → `list_files`, `hatirla` → `remember`, `hatirlananlar` → `recall`,
+   `arac_ara` → `search_tools`, `skill_oku` → `read_skill`, `asistana_sor` → `ask_assistant`. Argümanlar: `kod` →
+   `code`, `dil` → `language`, `yol` → `path`, `icerik` → `content`, `klasor` → `folder`, `sorgu` → `query`, `anahtar`
+   → `key`, `not` → `note`, `ad` → `name`, `dosya` → `file`, `asistan` → `assistant`, `soru` → `question`. Sandbox:
+   `girdi/` → `input/`, `cikti/` → `output/`, `onceki/` → `previous/`. Göç: kayıtlı asistan tanımları, sürümler, kurum
+   skill'leri, değerlendirme senaryoları.
+2. **Katalog.** Şablon ve skill kısa adları, betikler (`rapor.py`, `fortios_ozet.py`). Göç: asistanların
+   `template_slug` ve skill başvuruları.
+3. **Değerlendirme JSON'u ve küçükler.** Modelden beklenen JSON anahtarları (`karar`, `gerekce`, `pasaj`, `soru`,
+   `cevap`, `ifadeler`), sihirbaz kimlikleri, betik değişkenleri, kabuk betikleri, e2e ve test dosyaları,
+   `tl_onayi.py`, `.claude` skill ve rol adları.
+4. **URL yolları.** Portal ve operatör rotaları İngilizce; eski adresler yeni adrese yönlenir (yer imleri, e-postadaki
+   bağlantılar).
+5. **Bekçi.** Yeni Türkçe adı yakalayan otomatik test (tanımlayıcıda Türkçe harf, bilinen Türkçe adlar).
+
+## Bilinçli sınırlar
+Biten koşuların kayıtlı adımları değişmez (`runs` değişmezliği, ADR-059): portal eski araç adlarını da etiketler.
+Çeviri anahtarları Türkçe kalır (ADR-023). CSV içe aktarmadaki Türkçe sütun başlıkları kullanıcı girdisidir, kalır.

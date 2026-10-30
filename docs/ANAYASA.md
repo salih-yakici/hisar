@@ -235,7 +235,10 @@ frontend/src/
 ### §4.2 Temiz kod
 
 1. **Ad anlatır.** Değişken, fonksiyon ve modül adı ne yaptığını söyler; kısaltma ve anlamsız ad (`data`, `tmp`,
-   `handle2`) yok. Alan dili Türkçe kavramları korur (kiracı, koleksiyon, asistan); kod tanımlayıcıları İngilizce.
+   `handle2`) yok. **Kodda Türkçe terim yok:** değişken, fonksiyon, sınıf, dosya ve klasör adı; araç adı ve argümanı;
+   JSON anahtarı; sandbox yolu; katalog ve skill kısa adı; betik, Makefile hedefi; URL yolu; tablo ve sütun adı
+   İngilizcedir. Türkçe kalanlar: yorum, belge, arayüz metni (çeviri anahtarları dahil), modele giden talimat ve
+   açıklama metni, kullanıcı verisi. Alan dili kavramları yorumda ve belgede Türkçe (kiracı, koleksiyon, asistan).
 2. **Fonksiyon tek iş yapar, tek soyutlama düzeyinde kalır.** Uzun fonksiyon bölünür; iç içe kapanış zinciri ve
    bayrak parametresiyle davranış değiştirme (`do_x(flag=True)`) yerine ayrı fonksiyon.
 3. **Açık olan örtük olandan iyidir.** Gizli durum, global değişken, sihirli değer yok; sabitler adlandırılır,
