@@ -204,27 +204,27 @@
     {
       "kind": "file",
       "q": "2000: 27,2; 2001: 31,3; 2002: 35,1; 2017: 157; 2018: 168 milyar dolar. Bu verileri bir Excel'e koy ve yıllara göre büyümeyi hesaplayıp ver.",
-      "expect": "kod_calistir"
+      "expect": "run_code"
     },
     {
       "kind": "file",
       "q": "1001, 1002 ve 1003 numaralı personelin izin günlerini (14, 9, 21) bir CSV dosyası olarak hazırla.",
-      "expect": "kod_calistir"
+      "expect": "run_code"
     },
     {
       "kind": "file",
       "q": "Ocak 120, Şubat 135, Mart 150 satış rakamlarını Excel tablosuna dök, toplam satırı ekle.",
-      "expect": "kod_calistir"
+      "expect": "run_code"
     },
     {
       "kind": "file",
       "q": "Bana 1'den 10'a kadar sayıların karelerini içeren bir xlsx dosyası ver.",
-      "expect": "kod_calistir"
+      "expect": "run_code"
     },
     {
       "kind": "file",
       "q": "Ekip listesini (Ayşe, Mehmet, Zeynep) bir Excel dosyasına yaz ve indirme bağlantısını ver.",
-      "expect": "kod_calistir"
+      "expect": "run_code"
     }
   ]
 }

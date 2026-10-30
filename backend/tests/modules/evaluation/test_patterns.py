@@ -40,9 +40,9 @@ def test_tool_matches_mcp_builtin_and_delegate():
     assert tool_matches("Atlassian Cloud/searchJiraIssuesUsingJql",
                                  "mcp:Atlassian Cloud/searchJiraIssuesUsingJql")
     assert not tool_matches("createJiraIssue", "mcp:Atlassian Cloud/searchJiraIssuesUsingJql")
-    assert tool_matches("kod_calistir", "kod_calistir")
-    assert tool_matches("asistana_sor", "asistan:politika")
-    assert tool_matches("politika", "asistan:politika")
+    assert tool_matches("run_code", "run_code")
+    assert tool_matches("ask_assistant", "assistant:politika")
+    assert tool_matches("politika", "assistant:politika")
 
 
 def test_args_match_requires_every_field():

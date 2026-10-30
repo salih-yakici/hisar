@@ -54,16 +54,16 @@ SCHEMAS: dict[str, dict] = {
 
 
 def skill_schema(skills: tuple[Skill, ...]) -> dict:
-    """`skill_oku` (ADR-045): seçili görev skill'inin yönergesi ya da ek dosyası. Yalnızca okuma."""
+    """`read_skill` (ADR-045): seçili görev skill'inin yönergesi ya da ek dosyası. Yalnızca okuma."""
     files = sorted({p for k in skills for p, _ in k.files})
-    props: dict = {"ad": {"type": "string", "enum": [k.slug for k in skills],
+    props: dict = {"name": {"type": "string", "enum": [k.slug for k in skills],
                           "description": "Yüklenecek skill'in kısa adı (talimattaki Skill'ler listesinden)"}}
     if files:
-        props["dosya"] = {"type": "string", "description": "İsteğe bağlı: skill'in ek dosyası (yönergede adı geçer)"}
+        props["file"] = {"type": "string", "description": "İsteğe bağlı: skill'in ek dosyası (yönergede adı geçer)"}
     return {"type": "function", "function": {
         "name": SKILL_TOOL,
         "description": "Bir görev skill'inin yönergesini yükler. İlgili işe başlamadan önce çağır.",
-        "parameters": {"type": "object", "properties": props, "required": ["ad"]}}}
+        "parameters": {"type": "object", "properties": props, "required": ["name"]}}}
 
 
 class ToolError(Exception):
@@ -123,7 +123,7 @@ class Toolbox:
 
     def step_name(self, name: str, args: dict | None = None) -> str:
         if name == SKILL_TOOL:
-            skill = self._skills.get(str((args or {}).get("ad", "")))
+            skill = self._skills.get(str((args or {}).get("name", "")))
             return f"skill:{skill.name}" if skill else SKILL_TOOL
         binding = self.binding(name)
         return binding.step if binding is not None else name
@@ -132,7 +132,7 @@ class Toolbox:
         return self._mcp.get(name) or self._web.get(name)
 
     def add_mcp(self, bindings: dict[str, McpBinding]) -> None:
-        """`arac_ara` ile açılan araçlar (ADR-048): bu çalıştırmada çağrılabilir."""
+        """`search_tools` ile açılan araçlar (ADR-048): bu çalıştırmada çağrılabilir."""
         self._mcp.update(bindings)
 
     async def run(self, name: str, args: dict, confirmed: bool = False) -> str:
@@ -179,10 +179,10 @@ class Toolbox:
         raise ToolError(name)  # pragma: no cover
 
     def _read_skill(self, args: dict) -> str:
-        skill = self._skills.get(str(args.get("ad", "")).strip())
+        skill = self._skills.get(str(args.get("name", "")).strip())
         if skill is None:
             raise ToolError(f"Bu asistanda böyle bir skill yok. Seçenekler: {', '.join(self._skills)}")
-        path = str(args.get("dosya") or "").strip()
+        path = str(args.get("file") or "").strip()
         if path:
             text = skill.file(path)
             if text is None:

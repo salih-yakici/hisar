@@ -60,7 +60,7 @@ test("alt asistan: yazma önerisi üstte onay kartı → onay → zincir sürer"
     })
     const boss = await make(`İK yöneticisi ${tag}`, {
       model: "strong",
-      system_prompt: `Sen İK yönlendirme asistanısın. İzin talebi işlerini kendin yapamazsın: soru sormadan HEMEN asistana_sor aracıyla "${writer.slug}" asistanına ilet (soru alanına kullanıcının isteğini aynen yaz). Kısa cevap ver.`,
+      system_prompt: `Sen İK yönlendirme asistanısın. İzin talebi işlerini kendin yapamazsın: soru sormadan HEMEN ask_assistant aracıyla "${writer.slug}" asistanına ilet (soru alanına kullanıcının isteğini aynen yaz). Kısa cevap ver.`,
       tools: [],
       temperature: 0,
       max_tool_calls: 4,

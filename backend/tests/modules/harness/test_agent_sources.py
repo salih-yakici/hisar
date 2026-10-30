@@ -63,11 +63,11 @@ async def test_sealed_agent_code_is_not_shown_in_steps():
     sealed = ResolvedAgent("assistant:veri", "Veri", None,
                            Definition("medium", "Veri asistanı.", (), skills=("excel-raporu",), code_exec=True),
                            sealed=True)
-    model = ScriptedModel(tool_call("kod_calistir", {"kod": "print(42)"}), answer("Rapor hazır."))
+    model = ScriptedModel(tool_call("run_code", {"code": "print(42)"}), answer("Rapor hazır."))
     runner = AgentRunner(model, code_limits(), Search(), Library(), ConcurrencyGate(), Store(),
                          {"excel-raporu": skill}, sandbox=FakeSandbox(), files=FakeFiles(),
                          sources=AgentSources((Source("assistant", sealed),)))
     out = await runner.handle(PORTAL_USER, body(model="assistant:veri"))
     step = out.body["metadata"]["steps"][0]
-    assert step["tool"] == "kod_calistir" and step["ok"]
-    assert step["arguments"] == {"dil": "python"} and not step.get("output")
+    assert step["tool"] == "run_code" and step["ok"]
+    assert step["arguments"] == {"language": "python"} and not step.get("output")

@@ -51,7 +51,7 @@ name: jql-yazimi
 description: Ne işe yaradığı ve modelin onu hangi isteklerde yüklemesi gerektiği (≤ 1024).
 metadata:
   title: JQL yazımı          # arayüzdeki ad
-  kind: gorev                # gorev: gerektiğinde skill_oku ile yüklenir · bicim: talimata her zaman eklenir
+  kind: gorev                # gorev: gerektiğinde read_skill ile yüklenir · bicim: talimata her zaman eklenir
   category: Jira
   version: '1'               # içerik değişince artır
 ---

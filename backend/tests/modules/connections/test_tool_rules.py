@@ -5,7 +5,7 @@ from hisar_core.errors import AppError
 from modules.connections.contract import Condition, ToolRule, condition_holds, evaluate
 from modules.connections.domain.tool_rules import clean_rule, schema_warnings
 
-ARGS = {"projectKey": "SCRUM", "gun": 3, "fields": {"project": {"key": "scrum"}, "labels": ["a"]}, "not": ""}
+ARGS = {"projectKey": "SCRUM", "gun": 3, "fields": {"project": {"key": "scrum"}, "labels": ["a"]}, "note": ""}
 
 
 @pytest.mark.parametrize(("field", "op", "value", "ok"), [

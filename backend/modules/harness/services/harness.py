@@ -48,13 +48,13 @@ def hisar_tool(schema: dict, run: Callable[[dict], Awaitable[str]]) -> BaseTool:
 class _DelegateArgs(BaseModel):
     """Alt asistan aracının girdisi; çağrı kimliği ToolNode'dan (alt çalıştırmanın thread'i ondan türetilir)."""
     # Model çıktısı (dış sınır): tür aracın içinde doğrulanır, şema doğrulaması hatayı modele yanlış anlatırdı
-    asistan: Any = ""
-    soru: Any = ""
+    assistant: Any = ""
+    question: Any = ""
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
 def delegate_tool(schema: dict, run: Callable[[dict, str], Awaitable[str]]) -> BaseTool:
-    """`asistana_sor` (ADR-047): şema aynen modele, çağrı kimliği enjekte (`InjectedToolCallId`)."""
+    """`ask_assistant` (ADR-047): şema aynen modele, çağrı kimliği enjekte (`InjectedToolCallId`)."""
     fn = schema["function"]
 
     async def _call(tool_call_id: str, **args: Any) -> str:
@@ -79,14 +79,14 @@ _HINTS = {
                            "yalnızca araç çağrısıyla oluşur. Değişiklik gerekiyorsa uygun yazma aracını gerekli "
                            "argümanlarla şimdi çağır; gerekmiyorsa onay isteme, kullanıcıya kısa bir cevap yaz.",
     "fabricated_file": "Önceki cevabında dosya bağlantısı verdin ama bu konuşmada hiçbir dosya üretilmedi. Dosya ya da "
-                       "hesap gerekiyorsa önce kod_calistir ile işi yap ve dosyayı cikti/ klasörüne yaz; aracın yoksa "
+                       "hesap gerekiyorsa önce run_code ile işi yap ve dosyayı output/ klasörüne yaz; aracın yoksa "
                        "dosya verdiğini söyleme, sonucu metin olarak yaz.",
 }
 # SB: model aracı çağırmadan dosya "teslim ettiğini" yazarsa (yerel modelde görüldü, 2026-10-16) kullanıcıya sahte
 # bağlantı gitmez. Teslim edilen dosyalar cevaptan bağımsız, koşu bitince indirme olarak sunulur (ADR-042).
 FILE_NOT_PRODUCED = ("Dosyayı üretemedim: kod çalıştırma adımı tamamlanmadı, bu yüzden indirilecek bir dosya yok. "
                      "İsteğini tekrar gönderir misin?")
-_FILE_LINK = re.compile(r"(?<!\w)cikti/"
+_FILE_LINK = re.compile(r"(?<!\w)output/"
                         r"|\]\((?!\s*https?://)[^)\s]*\.(?:xlsx|xls|csv|pdf|docx|pptx|png|jpe?g|zip|json|txt|md)\s*\)",
                         re.IGNORECASE)
 # Yolsuz teslim iddiası (TB1, e2e 2026-10-20: "Bu verileri bir Excel dosyasına koydum. İşte Excel dosyası:" — yol
@@ -101,7 +101,7 @@ _DELIVERY = re.compile(
     r"|\bi(?:'ve| have) (?:created|prepared|generated|saved|exported) [^.\n]{0,30}"
     r"\b(?:file|report|spreadsheet|excel|pdf)\b",
     re.IGNORECASE)
-_FILE_TOOLS = frozenset({"kod_calistir", "dosya_yaz"})
+_FILE_TOOLS = frozenset({"run_code", "write_file"})
 # Yazma işlemi onaya alınınca sistemin yazdığı cevap (engine); model geçmişten bunu kopyalayıp aracı çağırmadan
 # "onay bekliyor" deyince kart oluşmuyordu (sunucu, Jira asistanı, 2026-10-18: 22 çıktı token = bu cümle)
 AWAITING_APPROVAL = "Bu işlem için onayın gerekiyor; aşağıdaki karttan onayla ya da vazgeç."
@@ -138,7 +138,7 @@ _HONEST = {"fabricated_file": FILE_NOT_PRODUCED, "fabricated_approval": APPROVAL
 
 
 def claims_file(text: str) -> bool:
-    """Cevap bir dosya teslimi iddia ediyor mu: teslim klasörü `cikti/` (bağlantıda, kodda ya da metinde — aracı
+    """Cevap bir dosya teslimi iddia ediyor mu: teslim klasörü `output/` (bağlantıda, kodda ya da metinde — aracı
     çağırmadan kodu cevaba yazmak da görüldü, 2026-10-16), göreli dosya uzantılı markdown bağlantısı ya da yolsuz
     teslim cümlesi ("İşte Excel dosyası:", "PDF'i hazırladım", "indirebilirsin")."""
     return bool(_FILE_LINK.search(text) or _DELIVERY.search(text))
@@ -200,7 +200,7 @@ class HisarMiddleware(AgentMiddleware):
         self._rounds_seen = 0
 
     def allow(self, names: Sequence[str]) -> None:
-        """Çalıştırma içinde izin listesini genişlet (`arac_ara`, ADR-048): bir sonraki model turunda görünür."""
+        """Çalıştırma içinde izin listesini genişlet (`search_tools`, ADR-048): bir sonraki model turunda görünür."""
         self._allowed.update(names)
 
     async def awrap_model_call(self, request: ModelRequest, handler: Callable[[ModelRequest], Awaitable[ModelResponse]]

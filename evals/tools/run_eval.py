@@ -68,7 +68,7 @@ async def main() -> int:
              *[f"| Recall@{k} | {hits[k] / n:.2f} ({hits[k]}/{n}) |" for k in KS],
              f"| MRR | {rr / n:.2f} |",
              f"| Doğru aracın benzerliği ≥ {THRESHOLD:.2f} (eşik) | {above / n:.2f} |", ""]
-    lines += ["## İlk 8'de olmayanlar (`arac_ara` ile bulunması gerekenler)", "", *(misses or ["- yok"]), ""]
+    lines += ["## İlk 8'de olmayanlar (`search_tools` ile bulunması gerekenler)", "", *(misses or ["- yok"]), ""]
     report = "\n".join(lines)
     print(report)
     out = HERE.parent / "reports" / f"{date.today().isoformat()}-arac-secimi.md"

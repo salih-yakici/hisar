@@ -38,7 +38,7 @@ DELEGATE_WHEN_MAX = 300
 
 @dataclass(frozen=True)
 class Delegate:
-    """Alt asistan (ADR-047): kurumun yayınlanmış başka bir asistanı, `asistana_sor` aracıyla çağrılır."""
+    """Alt asistan (ADR-047): kurumun yayınlanmış başka bir asistanı, `ask_assistant` aracıyla çağrılır."""
     assistant: str            # kısa ad
     when: str                 # ne zaman çağrılacağı (modele araç açıklaması olarak gider)
 
@@ -167,7 +167,7 @@ def fingerprint(definition: Definition, collection_ids: Iterable[UUID | str]) ->
 def compose_system_prompt(definition: Definition, skills: Mapping[str, Skill],
                           snapshot: Mapping[str, object] | None = None) -> str:
     """Asistan talimatı + seçili **biçim** skill'lerinin yönergeleri. Görev skill'leri talimata girmez (yalnızca
-    dizin, `skill_oku` ile yüklenir; ADR-045). Yayın sürümü skill'i kendi anlık görüntüsünden alır (`snapshot`,
+    dizin, `read_skill` ile yüklenir; ADR-045). Yayın sürümü skill'i kendi anlık görüntüsünden alır (`snapshot`,
     ADR-043); yoksa canlı depo. Bilinmeyen skill atlanır."""
     extra = [s.instruction for s in select(definition.skills, skills, snapshot).formats]
     if not extra:

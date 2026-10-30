@@ -189,7 +189,7 @@ describe("ChatConversation (ADR-042 kod çalıştırma)", () => {
         result: {
           answer: "Rapor hazır.",
           sources: [],
-          steps: [{ tool: "kod_calistir", arguments: { dil: "python", kod: "print(42)" }, ok: true, output: "42" }],
+          steps: [{ tool: "run_code", arguments: { language: "python", code: "print(42)" }, ok: true, output: "42" }],
           files: [{ id: "f1", name: "Bölge raporu.xlsx", size: 8395, content_type: "application/vnd.ms-excel" }],
         },
       },

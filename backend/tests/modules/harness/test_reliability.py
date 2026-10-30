@@ -135,7 +135,7 @@ async def test_release_survives_cancellation_of_the_request():
     assert gate.left == 1
 
 
-FAKE_LINK = "Excel dosyasını hazırladım: [İndir](cikti/buyume_orani.xlsx)"
+FAKE_LINK = "Excel dosyasını hazırladım: [İndir](output/buyume_orani.xlsx)"
 
 
 async def test_fabricated_file_link_is_retried_then_honest_message():
@@ -150,7 +150,7 @@ async def test_fabricated_file_link_is_retried_then_honest_message():
 
     out = await runner(ScriptedModel(*[answer(FAKE_LINK)] * 4), log, retries=2).handle(CALLER, body())
     content = out.body["choices"][0]["message"]["content"]
-    assert content == FILE_NOT_PRODUCED and "cikti/" not in content
+    assert content == FILE_NOT_PRODUCED and "output/" not in content
     assert log.records[-1][1].fallback_used                                        # yedek model de denendi
 
 
@@ -160,13 +160,13 @@ def test_file_link_after_successful_code_step_is_allowed():
     from modules.harness.services.harness import produced_file, response_problem
 
     reply = AIMessage(content=FAKE_LINK)
-    ok = ToolMessage(content="tamam", name="kod_calistir", tool_call_id="c1")
-    failed = ToolMessage(content="hata", name="kod_calistir", tool_call_id="c2", status="error")
+    ok = ToolMessage(content="tamam", name="run_code", tool_call_id="c1")
+    failed = ToolMessage(content="hata", name="run_code", tool_call_id="c2", status="error")
     search = ToolMessage(content="x", name="search_documents", tool_call_id="c3")
     assert response_problem(reply, False, produced_file([failed, ok])) is None
     assert response_problem(reply, False, produced_file([failed, search])) == "fabricated_file"
     assert response_problem(reply, True, produced_file([])) == "fabricated_file"   # tur sınırında da
-    code_in_answer = AIMessage(content="```python\ndf.to_excel('cikti/b.xlsx')\n```\nBu kod çalıştırılacak.")
+    code_in_answer = AIMessage(content="```python\ndf.to_excel('output/b.xlsx')\n```\nBu kod çalıştırılacak.")
     assert response_problem(code_in_answer, False, produced_file([])) == "fabricated_file"   # aracı çağırmadan kod
     plain_code = AIMessage(content="```python\nprint(6*7)\n```")
     assert response_problem(plain_code, False, produced_file([])) is None          # kod yazdırmak serbest

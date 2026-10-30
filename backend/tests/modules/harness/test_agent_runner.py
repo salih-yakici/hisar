@@ -541,23 +541,23 @@ async def test_unreachable_server_fails_only_its_step():
     assert step["ok"] is False and step["error"] == "unreachable"
 
 
-async def test_semantic_selection_and_arac_ara_opens_reserve_tool():
-    """ADR-048: araç sayısı sınırı aşınca soruya en yakın araçlar verilir; `arac_ara` yedekteki aracı açar."""
+async def test_semantic_selection_and_search_tools_opens_reserve_tool():
+    """ADR-048: araç sayısı sınırı aşınca soruya en yakın araçlar verilir; `search_tools` yedekteki aracı açar."""
     tools = [CatalogTool("ik-sistemi", f"arac_{i}", f"açıklama {i}", {"type": "object"}) for i in range(5)]
     tools.append(CatalogTool("ik-sistemi", "izin_talebi", "Personel için izin talebi oluşturur", {"type": "object"}))
     directory = McpDir(tools=tools, scores={"arac_3": 0.9, "arac_1": 0.8, "arac_0": 0.1, "izin_talebi": 0.05})
-    model = ScriptedModel(tool_call("arac_ara", {"sorgu": "izin talebi"}),
+    model = ScriptedModel(tool_call("search_tools", {"query": "izin talebi"}),
                           tool_call("ik-sistemi__izin_talebi", {"personel_no": "1"}, cid="c2"), answer("Tamam."))
     client = McpClient()
     out = await mcp_runner(model, directory=directory, client=client,
                            limits=Limits(tools_selected_per_run=2)).handle(CALLER, body(model="assistant:ik"))
     first = [t["function"]["name"] for t in model.calls[0][1]["tools"]]
-    assert first == ["ik-sistemi__arac_3", "ik-sistemi__arac_1", "arac_ara"]   # eşik altı (0.1) verilmedi
+    assert first == ["ik-sistemi__arac_3", "ik-sistemi__arac_1", "search_tools"]   # eşik altı (0.1) verilmedi
     second = [t["function"]["name"] for t in model.calls[1][1]["tools"]]
-    assert "ik-sistemi__izin_talebi" in second                                # arac_ara açtı
+    assert "ik-sistemi__izin_talebi" in second                                # search_tools açtı
     assert client.calls[-1][1] == "hx_ik_sistemi-izin_talebi"
     steps = out.body["metadata"]["steps"]
-    assert steps[0]["tool"] == "arac_ara" and steps[0]["count"] >= 1
+    assert steps[0]["tool"] == "search_tools" and steps[0]["count"] >= 1
     assert model.embedded[0][0] == "sk-acme"                                  # sorgu gömmesi müşterinin anahtarıyla
 
 
@@ -783,7 +783,7 @@ async def test_mcp_schemas_over_budget_are_trimmed_not_failed():
                          Store(MCP_STORED), {}, McpDir(tools=tools), McpClient(), model_context=lambda role: 16384)
     out = await runner.handle(CALLER, body(model="assistant:ik"))
     names = [t["function"]["name"] for t in model.calls[0][1]["tools"]]
-    assert "arac_ara" in names                                  # sığmayanlar yedekte, aranarak açılır
+    assert "search_tools" in names                                  # sığmayanlar yedekte, aranarak açılır
     offered = len(names) - 1
     assert 0 < offered < 12
     assert out.body["metadata"]["context"]["mcp_tools_dropped"] == 12 - offered
@@ -898,7 +898,7 @@ def assistants_skill(instruction):
     return Skill("kisa", "Kısa", "Biçim", "kısa", instruction)
 
 
-# --- skill deposu (ADR-045): görev skill'i talimatta dizin, gövde skill_oku ile ---------------------------------
+# --- skill deposu (ADR-045): görev skill'i talimatta dizin, gövde read_skill ile ---------------------------------
 def task_skill(slug="jql-yazimi", body="JQL KURALLARI", files=()):
     from modules.studio.contract import Skill
     return Skill(slug, "JQL yazımı", "Jira", "Jira araması için JQL kuralları.", body, kind="gorev", files=files)
@@ -907,8 +907,8 @@ def task_skill(slug="jql-yazimi", body="JQL KURALLARI", files=()):
 async def test_task_skill_is_indexed_and_loaded_on_demand():
     skill = task_skill(files=(("references/ornekler.md", "ÖRNEKLER"),))
     stored = StoredAssistant("ik", "İK", Definition("medium", "Temel.", ("calculate",), skills=("jql-yazimi",)), ())
-    model = ScriptedModel(tool_call("skill_oku", {"ad": "jql-yazimi"}),
-                          tool_call("skill_oku", {"ad": "jql-yazimi", "dosya": "references/ornekler.md"}, "c2"),
+    model = ScriptedModel(tool_call("read_skill", {"name": "jql-yazimi"}),
+                          tool_call("read_skill", {"name": "jql-yazimi", "file": "references/ornekler.md"}, "c2"),
                           answer("Tamam."))
     r = AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(stored), {"jql-yazimi": skill})
     out = await r.handle(replace(CALLER, purpose="portal-chat"), body(model="assistant:ik"))
@@ -916,8 +916,8 @@ async def test_task_skill_is_indexed_and_loaded_on_demand():
     system = first["messages"][0]["content"]
     assert "JQL KURALLARI" not in system                                   # gövde talimata girmez
     assert "# Skill'ler" in system and "- jql-yazimi (JQL yazımı): Jira araması için JQL kuralları." in system
-    tool = next(t for t in first["tools"] if t["function"]["name"] == "skill_oku")
-    assert tool["function"]["parameters"]["properties"]["ad"]["enum"] == ["jql-yazimi"]
+    tool = next(t for t in first["tools"] if t["function"]["name"] == "read_skill")
+    assert tool["function"]["parameters"]["properties"]["name"]["enum"] == ["jql-yazimi"]
     results = [m["content"] for m in model.calls[2][1]["messages"] if m["role"] == "tool"]
     assert "JQL KURALLARI" in results[0] and "references/ornekler.md" in results[0]
     assert "ÖRNEKLER" in results[1]
@@ -927,8 +927,8 @@ async def test_task_skill_is_indexed_and_loaded_on_demand():
 
 async def test_unknown_skill_or_file_returns_error_with_hint():
     stored = StoredAssistant("ik", "İK", Definition("medium", "Temel.", (), skills=("jql-yazimi",)), ())
-    model = ScriptedModel(tool_call("skill_oku", {"ad": "baska"}),
-                          tool_call("skill_oku", {"ad": "jql-yazimi", "dosya": "yok.md"}, "c2"), answer("x"))
+    model = ScriptedModel(tool_call("read_skill", {"name": "baska"}),
+                          tool_call("read_skill", {"name": "jql-yazimi", "file": "yok.md"}, "c2"), answer("x"))
     r = AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(stored),
                     {"jql-yazimi": task_skill()})
     await r.handle(replace(CALLER, purpose="portal-chat"), body(model="assistant:ik"))
@@ -945,7 +945,7 @@ async def test_no_skill_tool_without_task_skills():
     await AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(stored), {"kisa": fmt}).handle(
         replace(CALLER, purpose="portal-chat"), body(model="assistant:ik"))
     sent = model.calls[0][1]
-    assert "skill_oku" not in json.dumps(sent.get("tools", [])) and "# Skill'ler" not in sent["messages"][0]["content"]
+    assert "read_skill" not in json.dumps(sent.get("tools", [])) and "# Skill'ler" not in sent["messages"][0]["content"]
 
 
 async def test_tenant_skill_for_draft_comes_from_store_published_from_snapshot():
@@ -955,7 +955,7 @@ async def test_tenant_skill_for_draft_comes_from_store_published_from_snapshot()
     definition = Definition("medium", "Temel.", (), skills=("kurum-jql",))
     store = Store(StoredAssistant("ik", "İK", definition, ()))
     store.tenant_skill_map = {"kurum-jql": live}
-    model = ScriptedModel(tool_call("skill_oku", {"ad": "kurum-jql"}), answer("x"))
+    model = ScriptedModel(tool_call("read_skill", {"name": "kurum-jql"}), answer("x"))
     await AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), store).handle(
         replace(CALLER, purpose="portal-chat"), body(model="assistant:ik"))
     assert store.skill_asks == [("kurum-jql",)]                            # göçle gelen (anlık görüntüsüz): canlı
@@ -965,7 +965,7 @@ async def test_tenant_skill_for_draft_comes_from_store_published_from_snapshot()
                       source="kurum").snapshot()
     store = Store(StoredAssistant("ik", "İK", definition, (), {"kurum-jql": published}))
     store.tenant_skill_map = {"kurum-jql": live}
-    model = ScriptedModel(tool_call("skill_oku", {"ad": "kurum-jql"}), answer("x"))
+    model = ScriptedModel(tool_call("read_skill", {"name": "kurum-jql"}), answer("x"))
     await AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), store).handle(
         replace(CALLER, purpose="portal-chat"), body(model="assistant:ik"))
     assert not getattr(store, "skill_asks", [])                            # yayın: depoya gidilmez
@@ -990,7 +990,7 @@ class FakeSandbox:
         self.execs.append((argv, timeout_s))
         if self.exit_code:
             return ExecOutcome(self.exit_code, "", "Traceback: ZeroDivisionError", 12, False, False)
-        self.files["cikti/rapor.xlsx"] = b"XLSX"
+        self.files["output/rapor.xlsx"] = b"XLSX"
         return ExecOutcome(0, "toplam: 42\n", "", 12, False, False)
 
     async def put_files(self, tenant_id, session_id, files):
@@ -1049,7 +1049,7 @@ PORTAL_USER = replace(CALLER, purpose="portal-chat", user="u-ayse")
 
 
 async def test_code_tools_run_in_sandbox_and_outputs_are_delivered():
-    model = ScriptedModel(tool_call("kod_calistir", {"kod": "print(42)"}), answer("Rapor hazır."))
+    model = ScriptedModel(tool_call("run_code", {"code": "print(42)"}), answer("Rapor hazır."))
     sandbox, files = FakeSandbox(), FakeFiles()
     attachments = [{"name": "veri.csv", "text": "bolge,tutar", "raw_key": f"attachments/{TENANT}/a1"},
                    {"name": "baska.csv", "text": "x", "raw_key": "attachments/baska-kiraci/a2"}]
@@ -1057,20 +1057,20 @@ async def test_code_tools_run_in_sandbox_and_outputs_are_delivered():
         PORTAL_USER, body(model="assistant:veri", metadata={"attachments": attachments}))
     first = model.calls[0][1]
     names = [t["function"]["name"] for t in first["tools"]]
-    assert {"kod_calistir", "dosya_yaz", "dosya_oku", "dosyalari_listele"} <= set(names)
+    assert {"run_code", "write_file", "read_file", "list_files"} <= set(names)
     assert "Kod çalıştırabilirsin" in first["messages"][0]["content"]
-    run_desc = next(t for t in first["tools"] if t["function"]["name"] == "kod_calistir")["function"]["description"]
+    run_desc = next(t for t in first["tools"] if t["function"]["name"] == "run_code")["function"]["description"]
     assert "DejaVuSans.ttf" in run_desc and "Helvetica" in run_desc                 # Türkçe PDF ipucu
     assert sandbox.opened[0][1]["memory_mb"] == 512 and sandbox.opened[0][2] == 2
     assert sandbox.files["skills/excel-raporu/scripts/rapor.py"] == b"print(1)"     # skill betiği girdi
-    assert sandbox.files["girdi/veri.csv"] == b"bolge,tutar\n"                       # ham ek girdi
-    assert "girdi/baska.csv" not in sandbox.files                                    # başka kiracının öneki yok
-    assert sandbox.execs[0][0] == ["mkdir", "-p", "cikti"]                           # teslim klasörü hazır
+    assert sandbox.files["input/veri.csv"] == b"bolge,tutar\n"                       # ham ek girdi
+    assert "input/baska.csv" not in sandbox.files                                    # başka kiracının öneki yok
+    assert sandbox.execs[0][0] == ["mkdir", "-p", "output"]                           # teslim klasörü hazır
     argv, timeout = sandbox.execs[1]
     assert argv[0] == "python" and argv[1].startswith(".hisar/run_") and timeout == 30
     assert sandbox.files[argv[1]] == b"print(42)"
     step = out.body["metadata"]["steps"][0]
-    assert step["tool"] == "kod_calistir" and step["ok"] and step["arguments"]["kod"] == "print(42)"
+    assert step["tool"] == "run_code" and step["ok"] and step["arguments"]["code"] == "print(42)"
     assert "toplam: 42" in step["output"]
     assert out.body["metadata"]["files"][0]["name"] == "rapor.xlsx"
     assert files.saved[0][:3] == ("u-ayse", "veri", "rapor.xlsx") and sandbox.closed == ["s1"]
@@ -1080,45 +1080,45 @@ async def test_code_tools_run_in_sandbox_and_outputs_are_delivered():
 async def test_network_domains_only_when_assistant_allows():
     """ADR-053: asistanda ağ açık + kurum listesi → oturum izin listesiyle açılır, araç açıklaması alanları söyler."""
     sandbox = FakeSandbox()
-    model = ScriptedModel(tool_call("kod_calistir", {"kod": "print(1)"}), answer("Tamam."))
+    model = ScriptedModel(tool_call("run_code", {"code": "print(1)"}), answer("Tamam."))
     await code_runner(model, sandbox, FakeFiles(), network=True, domains=FakeDomains("pypi.org", "*.firma.com.tr")
                       ).handle(PORTAL_USER, body(model="assistant:veri"))
-    run = next(t for t in model.calls[0][1]["tools"] if t["function"]["name"] == "kod_calistir")["function"]
+    run = next(t for t in model.calls[0][1]["tools"] if t["function"]["name"] == "run_code")["function"]
     assert sandbox.domains == ("pypi.org", "*.firma.com.tr")
     assert "pypi.org" in run["description"] and "Ağ yok" not in run["description"]
-    sandbox, model = FakeSandbox(), ScriptedModel(tool_call("kod_calistir", {"kod": "print(1)"}), answer("Tamam."))
+    sandbox, model = FakeSandbox(), ScriptedModel(tool_call("run_code", {"code": "print(1)"}), answer("Tamam."))
     await code_runner(model, sandbox, FakeFiles(), network=False, domains=FakeDomains("pypi.org")).handle(
         PORTAL_USER, body(model="assistant:veri"))
-    run = next(t for t in model.calls[0][1]["tools"] if t["function"]["name"] == "kod_calistir")["function"]
+    run = next(t for t in model.calls[0][1]["tools"] if t["function"]["name"] == "run_code")["function"]
     assert sandbox.domains == () and "Ağ yok" in run["description"]
 
 
 async def test_workspace_lives_in_the_sandbox_only_in_portal_chat():
     """ADR-053, M1 adım 5: portal sohbetinde oturum konuşmanın kalıcı alanında açılır (agent-sandbox diski); önceki
-    çıktılar onceki/ altına alınır, teslim edilmeyecek girdiler kapanışta silinir. API'de alan yok; alan sayısı
+    çıktılar previous/ altına alınır, teslim edilmeyecek girdiler kapanışta silinir. API'de alan yok; alan sayısı
     doluysa (oturum geçici) düzenleme de yok."""
-    conv, tidy = uuid.uuid4(), ["rm", "-rf", "/workspace/.hisar", "/workspace/skills", "/workspace/girdi"]
+    conv, tidy = uuid.uuid4(), ["rm", "-rf", "/workspace/.hisar", "/workspace/skills", "/workspace/input"]
     meta = {"hisar_workspace": str(conv)}
     sandbox = FakeSandbox()
     sandbox.persistent = True
-    model = ScriptedModel(tool_call("kod_calistir", {"kod": "print(1)"}), answer("Tamam."))
+    model = ScriptedModel(tool_call("run_code", {"code": "print(1)"}), answer("Tamam."))
     await code_runner(model, sandbox, FakeFiles()).handle(PORTAL_USER, body(model="assistant:veri", metadata=meta))
     spec = sandbox.workspace
     assert (spec.id, spec.max_mb, spec.ttl_s, spec.max_count) == (conv, 1, 3600, 20)
     scripts = [a[0] for a in sandbox.execs]
-    assert any(a[:2] == ["bash", "-c"] and "onceki" in a[2] and a[2].endswith("mkdir -p cikti") for a in scripts)
+    assert any(a[:2] == ["bash", "-c"] and "previous" in a[2] and a[2].endswith("mkdir -p output") for a in scripts)
     assert tidy in scripts
     for caller, persistent in ((CALLER, False), (PORTAL_USER, False)):
         sandbox = FakeSandbox()
         sandbox.persistent = persistent
-        model = ScriptedModel(tool_call("kod_calistir", {"kod": "print(1)"}), answer("Tamam."))
+        model = ScriptedModel(tool_call("run_code", {"code": "print(1)"}), answer("Tamam."))
         await code_runner(model, sandbox, FakeFiles()).handle(caller, body(model="assistant:veri", metadata=meta))
         assert (sandbox.workspace is None) == (caller is CALLER)
         assert not any(a[0][:2] == ["bash", "-c"] or a[0] == tidy for a in sandbox.execs)
 
 
 async def test_failing_code_reports_error_and_session_still_closes():
-    model = ScriptedModel(tool_call("kod_calistir", {"kod": "1/0"}), answer("Hata oldu."))
+    model = ScriptedModel(tool_call("run_code", {"code": "1/0"}), answer("Hata oldu."))
     sandbox = FakeSandbox(exit_code=1)
     out = await code_runner(model, sandbox, FakeFiles()).handle(PORTAL_USER, body(model="assistant:veri"))
     result = [m["content"] for m in model.calls[1][1]["messages"] if m["role"] == "tool"][0]
@@ -1130,14 +1130,14 @@ async def test_code_tools_on_api_and_session_only_when_used():
     sandbox = FakeSandbox()
     model = ScriptedModel(answer("x"))
     await code_runner(model, sandbox, FakeFiles()).handle(CALLER, body(model="assistant:veri"))     # API (ADR-046)
-    assert "kod_calistir" in json.dumps(model.calls[0][1].get("tools", []))
+    assert "run_code" in json.dumps(model.calls[0][1].get("tools", []))
     model = ScriptedModel(answer("Merhaba."))
     await code_runner(model, sandbox, FakeFiles()).handle(PORTAL_USER, body(model="assistant:veri"))
-    assert "kod_calistir" in json.dumps(model.calls[0][1]["tools"]) and sandbox.opened == []    # gerekmedi: açılmadı
+    assert "run_code" in json.dumps(model.calls[0][1]["tools"]) and sandbox.opened == []    # gerekmedi: açılmadı
 
 
 async def test_api_key_never_sees_code_step_output():
-    model = ScriptedModel(tool_call("kod_calistir", {"kod": "print(42)"}), answer("ok"))
+    model = ScriptedModel(tool_call("run_code", {"code": "print(42)"}), answer("ok"))
     sandbox = FakeSandbox()
     # Değerlendirme kanalı (portal anahtarı, eval işareti): kod çalışır, dosya teslim edilmez
     out = await code_runner(model, sandbox, FakeFiles()).handle(
@@ -1147,7 +1147,7 @@ async def test_api_key_never_sees_code_step_output():
 
 def test_single_line_shell_command_runs_in_bash():
     from modules.harness.services.code_tools import _looks_like_shell
-    assert _looks_like_shell("python skills/excel-raporu/scripts/rapor.py girdi/a.xlsx cikti/b.xlsx --grup bolge")
+    assert _looks_like_shell("python skills/excel-raporu/scripts/rapor.py input/a.xlsx output/b.xlsx --grup bolge")
     assert _looks_like_shell("ls girdi")
     assert not _looks_like_shell("import pandas as pd\nprint(pd.__version__)")
     assert not _looks_like_shell("print('python x')") and not _looks_like_shell("x = 1")

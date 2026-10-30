@@ -78,7 +78,7 @@ class AgentChecks:
 
 def flat_steps(steps: list[dict] | tuple[dict, ...], ancestors: tuple[str, ...] = ()) -> list[dict]:
     """Alt asistanın adımları da sayılır (beklenen araç alt asistanda çağrılmış olabilir); her adım üst asistan
-    yoluyla (`ancestors`, ADR-054: `asistan:<ad>/<araç>` örüntüsü için)."""
+    yoluyla (`ancestors`, ADR-054: `assistant:<ad>/<araç>` örüntüsü için)."""
     out: list[dict] = []
     for s in steps:
         out.append({**s, "ancestors": list(ancestors)} if ancestors else s)

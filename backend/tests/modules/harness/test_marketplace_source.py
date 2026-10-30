@@ -174,14 +174,14 @@ async def test_studio_assistant_delegates_to_installed_agent():
     from modules.studio.contract import Delegate, StoredAssistant
     parent = StoredAssistant("ik", "İK", Definition("medium", "İK asistanı.", (),
                                                     delegates=(Delegate("agent:destek", "Destek soruları"),)), ())
-    model = ScriptedModel(tool_call("asistana_sor", {"asistan": "agent:destek", "soru": "Selam?"}),
+    model = ScriptedModel(tool_call("ask_assistant", {"assistant": "agent:destek", "question": "Selam?"}),
                           answer("Merhaba, Hisar."), answer("Destek ajanı selam söyledi."))
     sources = AgentSources((StudioAgentSource(Store(parent)), _source(_installed({"imza": "Hisar"}))))
     limits = Limits(delegates_per_assistant=3, delegate_timeout_s=60)
     out = await AgentRunner(model, limits, Search(), Library(), ConcurrencyGate(), Store(parent), PLATFORM,
                             sources=sources).handle(CALLER, body(model="assistant:ik"))
     (step,) = out.body["metadata"]["steps"]
-    assert step["tool"] == "asistan:agent:destek" and step["ok"] is True
+    assert step["tool"] == "assistant:agent:destek" and step["ok"] is True
     assert "Ton: resmi. İmza: Hisar" in model.calls[1][1]["messages"][0]["content"]
 
 
@@ -191,17 +191,17 @@ def test_seal_step_strips_content_and_hides_names_when_flagged():
     from modules.harness.domain.agent import Step
     from modules.harness.domain.run_trail import seal_step
     mcp = Step("mcp:jira/createIssue", {"summary": "gizli"}, False, "tool_error", message="Jira: hata")
-    code = Step("kod_calistir", {"dil": "python", "kod": "print(1)"}, True, output="1")
-    skill = Step("skill:selamlama", {"ad": "selamlama"}, True)
+    code = Step("run_code", {"language": "python", "code": "print(1)"}, True, output="1")
+    skill = Step("skill:selamlama", {"name": "selamlama"}, True)
     assert seal_step(mcp, sealed=False) is mcp                                    # mühürsüzde aynısı
     assert seal_step(mcp, sealed=True) == Step("mcp:jira/createIssue", {}, False, "tool_error")
     assert seal_step(mcp, sealed=True, hide_tools=True).tool == "mcp"               # paketin işareti (MK4)
-    assert seal_step(code, sealed=True) == Step("kod_calistir", {"dil": "python"}, True)
+    assert seal_step(code, sealed=True) == Step("run_code", {"language": "python"}, True)
     assert seal_step(skill, sealed=True) == Step("skill", {}, True)
 
 
 async def test_sealed_steps_and_run_record_carry_no_content():
-    model, log = ScriptedModel(tool_call("skill_oku", {"ad": "selamlama"}),
+    model, log = ScriptedModel(tool_call("read_skill", {"name": "selamlama"}),
                                tool_call("calculate", {"expression": "12*7"}, cid="c2"), answer("84.")), RunLog()
     out = await _runner(model, log).handle(CALLER, body(model="agent:destek"))
     steps = out.body["metadata"]["steps"]
@@ -218,8 +218,8 @@ def test_sealed_thread_state_is_conversation_only():
 
     from modules.harness.domain.run_trail import SEALED_KEY
     from modules.harness.services.thread_service import state_out
-    messages = [HumanMessage("Selam"), AIMessage("", tool_calls=[{"id": "c1", "name": "skill_oku",
-                                                                  "args": {"ad": "selamlama"}}]),
+    messages = [HumanMessage("Selam"), AIMessage("", tool_calls=[{"id": "c1", "name": "read_skill",
+                                                                  "args": {"name": "selamlama"}}]),
                 ToolMessage("Gizli selamlama yönergesi.", tool_call_id="c1"), AIMessage("Merhaba!")]
     tup = SimpleNamespace(checkpoint={"channel_values": {"messages": messages}, "ts": None}, pending_writes=[],
                           config={"configurable": {}}, parent_config=None, metadata={SEALED_KEY: True})
@@ -238,7 +238,7 @@ async def test_sealed_flag_sticks_to_the_thread():
     from tests.modules.harness.test_thread_runs import World
 
     from .test_mcp_write import API
-    world = World(ScriptedModel(tool_call("skill_oku", {"ad": "selamlama"}), answer("Merhaba!"),
+    world = World(ScriptedModel(tool_call("read_skill", {"name": "selamlama"}), answer("Merhaba!"),
                                 answer("İkinci cevap.")))
     plain = StoredAssistant("sade", "Sade", Definition("medium", "Sade asistan.", ()), ())
     sources = AgentSources((StudioAgentSource(Store(plain)), _source(replace(_installed({}), slug="destek"))))

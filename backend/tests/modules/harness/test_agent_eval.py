@@ -122,19 +122,19 @@ async def test_delegate_runs_published_assistant_with_same_key_and_no_write():
     client = LiveCounter()
     store = VersionedStore({("ik", None): StoredAssistant("ik", "İK", HR, ()),
                             ("politika", None): StoredAssistant("politika", "Politika", POLICY, (COL,))})
-    model = ScriptedModel(tool_call("asistana_sor", {"asistan": "politika", "soru": "Yıllık izin kaç gün?"}),
+    model = ScriptedModel(tool_call("ask_assistant", {"assistant": "politika", "question": "Yıllık izin kaç gün?"}),
                           tool_call("search_documents", {"query": "yıllık izin"}, cid="s1"),
                           answer("On dört gün [1]."),
                           answer("Politikaya göre 14 gün."))
     out = await runner(model, store, client).handle(API, ask("İzin kaç gün?", model="assistant:ik"))
     assert {c[0] for c in model.calls} == {"sk-app"}                        # alt çağrı da müşterinin anahtarıyla
     parent_tools = tool_names(model, 0)
-    assert "asistana_sor" in parent_tools
+    assert "ask_assistant" in parent_tools
     sub_tools = tool_names(model, 1)
-    assert "asistana_sor" not in sub_tools                                  # derinlik 1
+    assert "ask_assistant" not in sub_tools                                  # derinlik 1
     assert not any(t.endswith("createJiraIssue") for t in sub_tools)        # alt asistanda yazma yok
     (step,) = out.body["metadata"]["steps"]
-    assert step["tool"] == "asistan:politika" and step["ok"] is True
+    assert step["tool"] == "assistant:politika" and step["ok"] is True
     assert step["steps"][0]["tool"] == "search_documents"
     assert ("politika", None) in store.asked                                # üretim sürümü (taslak değil)
     assert out.body["usage"]["total_tokens"] == 4 * 15                      # alt çalıştırmanın kullanımı eklendi
@@ -142,6 +142,6 @@ async def test_delegate_runs_published_assistant_with_same_key_and_no_write():
 
 async def test_delegate_unknown_assistant_is_tool_error():
     store = VersionedStore({("ik", None): StoredAssistant("ik", "İK", HR, ())})
-    model = ScriptedModel(tool_call("asistana_sor", {"asistan": "politika", "soru": "x"}), answer("Bulamadım."))
+    model = ScriptedModel(tool_call("ask_assistant", {"assistant": "politika", "question": "x"}), answer("Bulamadım."))
     out = await runner(model, store).handle(API, ask("x", model="assistant:ik"))
     assert out.body["metadata"]["steps"][0]["ok"] is False

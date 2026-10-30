@@ -21,9 +21,9 @@ Amaç "sürüm eşleşti" demek değil, **gerçekten açık mıyız** sorusunu g
    CVSS. CISA KEV'de (aktif istismar) olup olmadığına bak. Sayfa açılmazsa bilgi tabanında bülten metnini ara.
 2. **Kurumun kuralları** (bilgi tabanı): yama politikası (öncelik ve süre), değişiklik politikası (acil değişiklik,
    bakım pencereleri), şube / cihaz / iş servisi eşlemesi, envanter.
-3. **Yapılandırma** (kod çalıştırma): önce `dosyalari_listele` ile `girdi/`'ye bak. FortiGate yedekleri için:
-   `python skills/zafiyet-etki-analizi/scripts/fortios_ozet.py girdi/<dosya> --etkilenen "<aralıklar>" --json
-   cikti/etki.json` — aralıkları bültenden aynen yaz (`7.2.0-7.2.6,7.0.0-7.0.13,6.0.*`). Sayıları betikten al,
+3. **Yapılandırma** (kod çalıştırma): önce `list_files` ile `input/`'ye bak. FortiGate yedekleri için:
+   `python skills/zafiyet-etki-analizi/scripts/fortios_ozet.py input/<dosya> --etkilenen "<aralıklar>" --json
+   output/etki.json` — aralıkları bültenden aynen yaz (`7.2.0-7.2.6,7.0.0-7.0.13,6.0.*`). Sayıları betikten al,
    elle sayma. Başka ürünlerde aynı alanları kodla çıkar.
 4. **Sınıfla:** AÇIK RİSK (etkilenen sürüm + özellik açık + internete açık) · iç ağda açık · özellik kapalı ·
    etkilenmiyor. Bültende "geçici çözüm değildir" denen ayarı (ör. yalnızca web modunu kapatmak) güvence sayma ve bunu

@@ -198,7 +198,7 @@ class PgTaskRepository:
         """Görev belleği (OT O4): LangGraph store'unun bu görevdeki kayıtları (anahtar, not, güncellenme). Ad alanı
         paketin biçimiyle `task.<görev>`."""
         rows = await self._s.execute(text("""
-            SELECT key, value ->> 'not' AS note, updated_at FROM store
+            SELECT key, value ->> 'note' AS note, updated_at FROM store
              WHERE tenant_id = :t AND prefix = :p ORDER BY updated_at DESC"""),
             {"t": self._t, "p": f"task.{task_id}"})
         return [(r.key, r.note or "", r.updated_at) for r in rows]

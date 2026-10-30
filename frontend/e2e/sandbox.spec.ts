@@ -14,7 +14,7 @@ test("sandbox: kod çalıştırma anahtarı → sohbette kod adımı; ham ek kı
       name,
       definition: {
         model: "strong",
-        system_prompt: "Sen veri asistanısın. Hesapları her zaman kod_calistir aracıyla yap. Kısa cevap ver.",
+        system_prompt: "Sen veri asistanısın. Hesapları her zaman run_code aracıyla yap. Kısa cevap ver.",
         tools: [],
         temperature: 0,
         output_format: "markdown",
@@ -54,7 +54,7 @@ test("sandbox: kod çalıştırma anahtarı → sohbette kod adımı; ham ek kı
   expect((await upload).url()).toContain("raw=true")
   await expect(page.getByRole("list", { name: "Eklenen dosyalar" })).toContainText(/satislar\.txt.*karakter/)
   const input = page.getByRole("textbox", { name: "Mesajın" })
-  await input.fill("kod_calistir aracıyla print(6*7) çalıştır ve sonucu yaz.")
+  await input.fill("run_code aracıyla print(6*7) çalıştır ve sonucu yaz.")
   await input.press("Enter")
   await expect(page.getByRole("button", { name: "Beğendim" })).toBeVisible({ timeout: 200_000 })
   await page
@@ -111,7 +111,7 @@ test("sandbox: doğal dille Excel isteği → gerçek dosya ya da dürüst ileti
     const honest = chat.getByText(/Dosyayı üretemedim/)
     await expect(delivered.or(honest).first()).toBeVisible()
     if (await delivered.count()) await expect(delivered.getByRole("link")).toContainText(/\.xlsx/)
-    await expect(chat.locator('a[href*="cikti/"]')).toHaveCount(0) // sahte bağlantı yok
+    await expect(chat.locator('a[href*="output/"]')).toHaveCount(0) // sahte bağlantı yok
     await snap(page, info, "99b-sohbet-excel")
   } finally {
     await removeAssistant(page, assistant.id)

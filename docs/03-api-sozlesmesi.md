@@ -406,14 +406,14 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
 
 ### Kod çalıştırma ve dosyalar (H5, ADR-042)
 
-- Asistan tanımında `code_exec: bool` (varsayılan false). Açıksa ajan `kod_calistir(kod, dil=python|bash)`,
-  `dosya_yaz`, `dosya_oku`, `dosyalari_listele` araçlarını alır — yalnızca portal sohbetinde, önizlemede ve
+- Asistan tanımında `code_exec: bool` (varsayılan false). Açıksa ajan `run_code(kod, dil=python|bash)`,
+  `write_file`, `read_file`, `list_files` araçlarını alır — yalnızca portal sohbetinde, önizlemede ve
   değerlendirmede; API ve gömülü pencerede yok (H6). Kod yalıtılmış, ağsız sandbox'ta çalışır.
 - `POST /chat/attachments?raw=true`: hedef asistanda kod çalıştırma açıkken ön yüz ister; ham dosya
-  `chat_attachment_raw_ttl_h` (24 sa) saklanır ve yalnızca o kullanıcının sohbetinde sandbox'a `girdi/<ad>` olarak
+  `chat_attachment_raw_ttl_h` (24 sa) saklanır ve yalnızca o kullanıcının sohbetinde sandbox'a `input/<ad>` olarak
   girer. `raw` yoksa davranış ADR-038 ile aynı (yalnızca metin).
-- Cevap: `files: [{id, name, size, content_type}]` (sandbox'ta `cikti/` altına yazılanlar; sayı
-  `sandbox_output_files_max`, boyut `sandbox_output_max_bytes`). Adım `kod_calistir`: `arguments.kod`, `output`
+- Cevap: `files: [{id, name, size, content_type}]` (sandbox'ta `output/` altına yazılanlar; sayı
+  `sandbox_output_files_max`, boyut `sandbox_output_max_bytes`). Adım `run_code`: `arguments.kod`, `output`
   (kısaltılmış) yalnızca portal sohbetinde. Konuşma kaydı dosya kartlarını tutar (`messages[].files`).
 - `GET /files/{id}`: aynı kurum + üreten kullanıcı ya da owner/admin; süresi (`sandbox_output_retention_days`)
   dolmamış. `Content-Disposition: attachment`, `nosniff`, `Cache-Control: private, no-store`; html / svg gibi
@@ -564,7 +564,7 @@ POST   /assistants/{id}/eval/runs/{run}/cancel → koşu (kuyruktaki/çalışan 
   `mocks: [{tool, args?, response, is_error}]` (≤ `eval_mocks_per_case`, toplam ≤ `eval_mock_bytes_per_case`).
   Örüntü: düz metin içerir, `=metin` eşit, `re:ifade` düzenli ifade (≤ `eval_pattern_max_chars`; iç içe tekrar
   reddedilir). Araç adı: `searchJiraIssuesUsingJql` ya da `<bağlantı adı>/<araç>`, yerleşik araçlar adıyla,
-  alt asistan `asistana_sor` ya da kısa adı; alt asistanın içindeki adım `asistan:<ad>/<araç>` (iki seviye:
+  alt asistan `ask_assistant` ya da kısa adı; alt asistanın içindeki adım `asistan:<ad>/<araç>` (iki seviye:
   `asistan:<a>/asistan:<b>/<araç>`, ADR-054). Yalnızca ajan beklentisi olan soru geçerli; yargıç çalışmaz.
   Koşuda bağlı sisteme gidilmez: kayıtlı yanıt, yoksa "kayıtlı yanıt yok". Sonuçta `steps[]`, `tools_ok`,
   `behavior_ok`, `budget_ok`, `step_count`, `notes[]`, `tokens`; koşuda `target`, `version`.
@@ -712,7 +712,7 @@ POST   /mcp/connections/{id}/oauth/revoke-all → {count} herkesin bağlı hesab
 - Araç kataloğu: bağlantı onayı, `PUT /mcp/connections/{id}/tools` ve `GET …/tools` (araç penceresi) kataloğu
   sunucudan yeniler; ayrıca saatte bir süresi dolanlar (`mcp_catalog_refresh_h`). Bağlantı başına en çok 200 araç;
   asistan başına `mcp_per_assistant` bağlantı (`validation_error`). Bağlantı bilgisi değişince araçlar yeniden gömülür.
-- Sohbet adımında `arac_ara` (`arguments: {sorgu}`, `count`: açılan araç sayısı).
+- Sohbet adımında `search_tools` (`arguments: {sorgu}`, `count`: açılan araç sayısı).
 
 **Kurum araç kuralları (ADR-049, owner/admin)**
 
@@ -1510,7 +1510,7 @@ Run = {id, object: "run", model, status: queued|running|requires_action|complete
   (`requires_action`) · `auto` (`api_auto_tools` listesindekiler onaysız çalışır ve `mcp.auto_write` denetim
   kaydı bırakır; diğerleri onaylı). Onaylayan özne `api:<anahtar izi>`.
 - `attachments` (en çok `api_run_files_max`, dosya başına `api_run_file_max_bytes`) kod çalıştırma açık asistanda
-  sandbox'ın `girdi/` klasörüne konur.
+  sandbox'ın `input/` klasörüne konur.
 - Arka plan çalıştırması (ADR-048; H20 adım 7b) DBOS kuyruğunda (`agent-runs`), `runs-worker` yürütür (kopya sayısı
   ölçeklenir, iş tek kopyaya düşer). İşçi düşerse çalıştırma kurtarılır ve kaldığı adımdan sürer. İşçi anahtarı
   yeniden doğrular: anahtar bu arada iptal edildiyse ya da kurum durdurulduysa `failed` (`error.code` doğrulama

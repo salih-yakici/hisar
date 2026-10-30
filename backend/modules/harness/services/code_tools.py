@@ -2,13 +2,13 @@
 
 - Oturum İLK kod aracında açılır (gerekmezse hiç açılmaz); çalıştırma bitince `finish` ile kapanır.
 - Açılışta girdiler kopyalanır: seçili görev skill'lerinin dosyaları (`skills/<slug>/…`) ve kod çalıştırması için
-  saklanmış ham sohbet ekleri (`girdi/<ad>`).
-- `finish`: `cikti/` altındaki dosyalar (sayı ve boyut sınırıyla) kurumun nesne deposuna kaydedilir ve
+  saklanmış ham sohbet ekleri (`input/<ad>`).
+- `finish`: `output/` altındaki dosyalar (sayı ve boyut sınırıyla) kurumun nesne deposuna kaydedilir ve
   kullanıcıya indirme olarak döner. Kod ve çıktı loglanmaz (ANAYASA §7.7).
 - Ağ (ADR-053): kurumun izin listesi verilmişse oturum yalnızca o alanlara HTTPS ile çıkabilir (vekil üzerinden).
 - Kalıcı çalışma alanı (ADR-053, yalnızca portal sohbeti; M1: agent-sandbox kalıcı diski): oturum konuşmanın
-  alanında açılır; açılışta önceki turların `cikti/` dosyaları `onceki/` altına taşınır (yeniden teslim edilmez),
-  kapanışta `girdi/`, `skills/` ve `.hisar/` silinir. Boyutu sandbox-service kapanışta ölçer.
+  alanında açılır; açılışta önceki turların `output/` dosyaları `previous/` altına taşınır (yeniden teslim edilmez),
+  kapanışta `input/`, `skills/` ve `.hisar/` silinir. Boyutu sandbox-service kapanışta ölçer.
 """
 from __future__ import annotations
 
@@ -25,8 +25,8 @@ from modules.sandbox.contract import WorkspaceSpec
 
 log = logging.getLogger("hisar.agent")
 
-CODE_TOOLS = ("kod_calistir", "dosya_yaz", "dosya_oku", "dosyalari_listele")
-OUTPUT_DIR = "cikti"
+CODE_TOOLS = ("run_code", "write_file", "read_file", "list_files")
+OUTPUT_DIR = "output"
 CODE_MAX = 40_000
 READ_TEXT_MAX = 20_000
 WRITE_MAX = 2_000_000
@@ -39,32 +39,32 @@ PDF_FONT_HINT = ("Türkçe metinli PDF: reportlab'in yerleşik Helvetica'sı ğ,
                  "DejaVuSans-Bold.ttf'yi pdfmetrics.registerFont(TTFont(...)) ile kaydet, bütün stillerde onu kullan.")
 
 SCHEMAS: dict[str, dict] = {
-    "kod_calistir": {
+    "run_code": {
         "description": "Yalıtılmış çalışma alanında (/workspace) kod çalıştırır: Python (pandas, numpy, openpyxl, "
                        "xlsxwriter, matplotlib, reportlab, python-docx kurulu) ya da bash. Ağ yok, paket "
-                       "kurulamaz. Kullanıcıya verilecek dosyaları cikti/ klasörüne yaz. Çıktı: stdout, stderr, "
+                       "kurulamaz. Kullanıcıya verilecek dosyaları output/ klasörüne yaz. Çıktı: stdout, stderr, "
                        "çıkış kodu. " + PDF_FONT_HINT,
         "parameters": {"type": "object", "properties": {
-            "kod": {"type": "string", "description": "Çalıştırılacak kod"},
-            "dil": {"type": "string", "enum": ["python", "bash"],
+            "code": {"type": "string", "description": "Çalıştırılacak kod"},
+            "language": {"type": "string", "enum": ["python", "bash"],
                     "description": "python: Python kodu (varsayılan). bash: kabuk komutu, ör. "
-                                   "python skills/<ad>/scripts/x.py girdi/a.xlsx cikti/b.xlsx"},
-        }, "required": ["kod"]},
+                                   "python skills/<ad>/scripts/x.py input/a.xlsx output/b.xlsx"},
+        }, "required": ["code"]},
     },
-    "dosya_yaz": {
-        "description": "Çalışma alanına metin dosyası yazar (yol /workspace'e göre, ör. cikti/rapor.md).",
+    "write_file": {
+        "description": "Çalışma alanına metin dosyası yazar (yol /workspace'e göre, ör. output/rapor.md).",
         "parameters": {"type": "object", "properties": {
-            "yol": {"type": "string"}, "icerik": {"type": "string"},
-        }, "required": ["yol", "icerik"]},
+            "path": {"type": "string"}, "content": {"type": "string"},
+        }, "required": ["path", "content"]},
     },
-    "dosya_oku": {
-        "description": "Çalışma alanındaki bir metin dosyasını okur (ör. girdi/ altındaki ekler, skills/ altındaki "
+    "read_file": {
+        "description": "Çalışma alanındaki bir metin dosyasını okur (ör. input/ altındaki ekler, skills/ altındaki "
                        "skill dosyaları).",
-        "parameters": {"type": "object", "properties": {"yol": {"type": "string"}}, "required": ["yol"]},
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
     },
-    "dosyalari_listele": {
-        "description": "Çalışma alanındaki dosyaları boyutlarıyla listeler (girdi/, skills/, cikti/).",
-        "parameters": {"type": "object", "properties": {"klasor": {"type": "string"}}},
+    "list_files": {
+        "description": "Çalışma alanındaki dosyaları boyutlarıyla listeler (input/, skills/, output/).",
+        "parameters": {"type": "object", "properties": {"folder": {"type": "string"}}},
     },
 }
 
@@ -75,11 +75,12 @@ class CodeToolError(Exception):
 
 NETWORK_HINT = (" Ağ: yalnızca kurumun izin verdiği alanlara HTTPS (urllib.request ile; vekil ortamda hazır): {}. "
                 "Başka adres ve düz HTTP kapalı.")
-WORKSPACE_HINT = (" Çalışma alanı bu konuşma boyunca korunur; önceki turların çıktıları onceki/ altında.")
-# Teslim klasörü her açılışta hazır (araç açıklaması "cikti/'ye yaz" der; yoksa ilk kayıt düşer ve tur harcanır)
-ROTATE_SCRIPT = "if [ -d cikti ]; then mkdir -p onceki && cp -r cikti/. onceki/ && rm -rf cikti; fi; mkdir -p cikti"
-PREPARE_ARGV = ["mkdir", "-p", "cikti"]
-TIDY_ARGV = ["rm", "-rf", "/workspace/.hisar", "/workspace/skills", "/workspace/girdi"]
+WORKSPACE_HINT = (" Çalışma alanı bu konuşma boyunca korunur; önceki turların çıktıları previous/ altında.")
+# Teslim klasörü her açılışta hazır (araç açıklaması "output/ altına yaz" der; yoksa ilk kayıt düşer ve tur harcanır)
+ROTATE_SCRIPT = ("if [ -d output ]; then mkdir -p previous && cp -r output/. previous/ && rm -rf output; fi; "
+                 "mkdir -p output")
+PREPARE_ARGV = ["mkdir", "-p", "output"]
+TIDY_ARGV = ["rm", "-rf", "/workspace/.hisar", "/workspace/skills", "/workspace/input"]
 
 
 class CodeTools:
@@ -97,7 +98,7 @@ class CodeTools:
 
     def schemas(self) -> list[dict]:
         out = [{"type": "function", "function": {"name": n, **SCHEMAS[n]}} for n in CODE_TOOLS]
-        desc = SCHEMAS["kod_calistir"]["description"]
+        desc = SCHEMAS["run_code"]["description"]
         if self._domains:
             desc = desc.replace("Ağ yok, paket", "Paket") + NETWORK_HINT.format(", ".join(self._domains[:20]))
         if self._workspace:
@@ -123,26 +124,26 @@ class CodeTools:
         try:
             session = await self._ensure()
             match name:
-                case "kod_calistir":
+                case "run_code":
                     return await self._exec(session, args)
-                case "dosya_yaz":
-                    path, content = _rel(args.get("yol")), str(args.get("icerik") or "")
+                case "write_file":
+                    path, content = _rel(args.get("path")), str(args.get("content") or "")
                     if len(content) > WRITE_MAX:
                         raise CodeToolError("İçerik çok uzun; dosyayı kodla üret")
                     await self._sandbox.put_files(self._t, session, {path: content.encode()})
                     return f"{path} yazıldı ({len(content.encode())} bayt).", None
-                case "dosya_oku":
-                    path = _rel(args.get("yol"))
+                case "read_file":
+                    path = _rel(args.get("path"))
                     data = await self._sandbox.get_file(self._t, session, path)
                     if data is None:
-                        raise CodeToolError(f"{path} yok. dosyalari_listele ile bak.")
+                        raise CodeToolError(f"{path} yok. list_files ile bak.")
                     text = data[:READ_TEXT_MAX * 4].decode("utf-8", errors="replace")
                     if "\x00" in text[:2000]:
-                        raise CodeToolError(f"{path} ikili dosya; kod_calistir ile işle (ör. pandas)")
+                        raise CodeToolError(f"{path} ikili dosya; run_code ile işle (ör. pandas)")
                     more = "\n…(kısaltıldı; tamamı için kodla işle)" if len(text) > READ_TEXT_MAX else ""
                     return text[:READ_TEXT_MAX] + more, None
-                case "dosyalari_listele":
-                    found = await self._sandbox.list_files(self._t, session, _rel(args.get("klasor") or "."))
+                case "list_files":
+                    found = await self._sandbox.list_files(self._t, session, _rel(args.get("folder") or "."))
                     if not found:
                         return "Sonuç boş.", None
                     return "\n".join(f"- {p} ({_size(s)})" for p, s in found[:200]), None
@@ -151,12 +152,12 @@ class CodeTools:
         raise CodeToolError(f"Bilinmeyen araç: {name}")
 
     async def _exec(self, session: str, args: dict) -> tuple[str, ExecOutcome]:
-        code = str(args.get("kod") or "")
+        code = str(args.get("code") or "")
         if not code.strip():
             raise CodeToolError("kod boş olamaz")
         if len(code) > CODE_MAX:
             raise CodeToolError("Kod çok uzun; parçalara böl")
-        lang = "bash" if args.get("dil") == "bash" or _looks_like_shell(code) else "python"
+        lang = "bash" if args.get("language") == "bash" or _looks_like_shell(code) else "python"
         self._runs += 1
         script = f".hisar/run_{self._runs}.{'sh' if lang == 'bash' else 'py'}"
         await self._sandbox.put_files(self._t, session, {script: code.encode()})
@@ -173,7 +174,7 @@ class CodeTools:
         return text if (r.stdout.strip() or r.stderr.strip()) else text + "\n(çıktı yok)", r
 
     async def _rotate(self, session: str) -> bool:
-        """Kalıcı alan: önceki turun çıktıları onceki/ altına (geri yüklemedeki düzen). Hata cevabı bozmaz."""
+        """Kalıcı alan: önceki turun çıktıları previous/ altına (geri yüklemedeki düzen). Hata cevabı bozmaz."""
         try:
             return (await self._sandbox.exec(self._t, session, ["bash", "-c", ROTATE_SCRIPT], 60)).exit_code == 0
         except Exception:  # noqa: BLE001
@@ -181,7 +182,7 @@ class CodeTools:
             return False
 
     async def _prepare(self, session: str) -> bool:
-        """Geçici oturum: teslim klasörü cikti/ açılır. Hata cevabı bozmaz (model klasörü kendisi de açabilir)."""
+        """Geçici oturum: teslim klasörü output/ açılır. Hata cevabı bozmaz (model klasörü kendisi de açabilir)."""
         try:
             await self._sandbox.exec(self._t, session, PREPARE_ARGV, 15)
         except Exception:  # noqa: BLE001
@@ -200,7 +201,7 @@ class CodeTools:
 
     async def finish(self, save: Callable[[str, bytes, str], Awaitable[GeneratedFile]] | None,
                      files_max: int, file_max_bytes: int) -> list[GeneratedFile]:
-        """cikti/ altındakileri teslim et (save verilmişse) ve oturumu kapat. Hata cevabı bozmaz."""
+        """output/ altındakileri teslim et (save verilmişse) ve oturumu kapat. Hata cevabı bozmaz."""
         if self._session is None:
             return []
         session, self._session = self._session, None
@@ -227,7 +228,7 @@ _SHELL = re.compile(r"^\s*(python3?|bash|sh|ls|cat|head|tail|wc|find|mkdir|cp|mv
 
 
 def _looks_like_shell(code: str) -> bool:
-    """Model kabuk komutunu Python diye gönderirse (ör. `python skills/…/rapor.py girdi/x.xlsx`) kabukta çalışır.
+    """Model kabuk komutunu Python diye gönderirse (ör. `python skills/…/rapor.py input/x.xlsx`) kabukta çalışır.
     Yalnızca tek satır ve bilinen komutla başlıyorsa; gerçek Python kodu (import, atama) etkilenmez."""
     lines = [ln for ln in code.strip().splitlines() if ln.strip()]
     return len(lines) == 1 and bool(_SHELL.match(lines[0])) and "=" not in lines[0].split(" ", 1)[0]

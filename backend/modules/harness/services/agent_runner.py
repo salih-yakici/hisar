@@ -172,7 +172,7 @@ class AgentRunner:
                      inline_files: dict[str, bytes] | None = None, protocol: str = "openai", durable: bool = False,
                      recovering: bool = False, thread: str | None = None) -> ChatOutcome:
         """ChatService'e `assistant:` önekiyle kayıtlı işleyici. `run_id` / `inline_files`: çalıştırma API'si
-        (ADR-046) — üretilen dosya çalıştırmaya bağlanır, API girdisi dosyalar sandbox'a `girdi/` olarak girer.
+        (ADR-046) — üretilen dosya çalıştırmaya bağlanır, API girdisi dosyalar sandbox'a `input/` olarak girer.
         İstek bağlamı `RunContext`'te (Ç3); bu nesnede istek durumu tutulmaz.
         `protocol`: akışın tel biçimi — "openai" (müşteri API'si) ya da "agent" (Agent Protocol, portal; HS 4c).
         `durable` / `recovering`: arka plan koşusu (DBOS işi, H20 adım 7b) ve onun kurtarılması. `thread`: Agent

@@ -38,7 +38,7 @@ SYSTEM = (HERE.parents[1] / "catalog" / "harness" / "system.md").read_text(encod
 TASK = ("\n\n# Asistanın görevi\nSen kurumun İK asistanısın. İzin bakiyesini `izin_bakiyesi` aracıyla bulursun; "
         "izin talebi istenirse `izin_talebi_olustur` aracını personel numarası ve gün sayısıyla çağırırsın (araç "
         "onay ister, sen yalnızca çağır); hesap gerekiyorsa `calculate` kullanırsın. Tablo, Excel ya da dosya "
-        "istenirse `kod_calistir` ile Python çalıştırıp dosyayı cikti/ klasörüne yazarsın; dosya üretmeden bağlantı "
+        "istenirse `run_code` ile Python çalıştırıp dosyayı output/ klasörüne yazarsın; dosya üretmeden bağlantı "
         "yazmazsın. Kısa ve Türkçe cevap ver.")
 BALANCE = {"1001": 14, "1002": 9, "1003": 21, "1004": 3, "1005": 0, "1006": 12}
 MAX_TURNS = 4
@@ -61,7 +61,7 @@ TOOLS = [
     _fn("calculate", "Aritmetik ifadeyi hesaplar (+ - * / ve parantez).",
         {"expression": {"type": "string"}}, ["expression"]),
     # SB: kod çalıştırma taklidi (sandbox'sız ölçüm); dosya iddiası denetimi araç adına bakar
-    _fn("kod_calistir", "Yalıtılmış çalışma alanında Python çalıştırır; kullanıcıya verilecek dosyaları cikti/ "
+    _fn("run_code", "Yalıtılmış çalışma alanında Python çalıştırır; kullanıcıya verilecek dosyaları output/ "
         "klasörüne yaz.", {"kod": {"type": "string"}}, ["kod"]),
 ]
 _OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
@@ -92,7 +92,7 @@ async def run_tool(name: str, args: dict, call_id: str = "") -> str:
         return "[onay bekliyor] Talep kullanıcının onayına sunuldu; onaylanınca oluşturulacak."
     if name == "calculate":
         return _calc(str(args.get("expression", "")))
-    if name == "kod_calistir":
+    if name == "run_code":
         return "çıkış 0\nstdout: tamam\ncikti/ altına 1 dosya yazıldı (cevap bitince indirme olarak sunulur)"
     return "[hata] Bilinmeyen araç"
 
@@ -132,7 +132,7 @@ async def _one(http: httpx.AsyncClient, key: str, strong: str, fallback: str | N
             "fallback": any(k == "fallback" for k, _ in events),
             "fabricated_turns": sum(1 for d in models if d.get("problem") == "fabricated_file"),
             # kullanıcıya giden cevapta üretilmemiş dosyaya bağlantı (SB): taklit araç çağrılmadıysa bağlantı sahtedir
-            "fabricated": "kod_calistir" not in called and "cikti/" in answer,
+            "fabricated": "run_code" not in called and "output/" in answer,
             "expected_called": q["expect"] is None and not called or q["expect"] in called,
             "tools": called}
 

@@ -369,24 +369,25 @@ def args_match(expected: dict[str, str] | None, args: dict) -> bool:
 
 def tool_matches(expected: str, step_tool: str) -> bool:
     """Beklenen araç adı ↔ adım adı. Bağlı sistem adımı `mcp:<bağlantı>/<araç>`: araç adı ya da
-    `<bağlantı adı>/<araç>` yazılabilir; yerleşik araçlar (search_documents, kod_calistir) adıyla; alt asistan
-    adımı `asistan:<kısa ad>` — `asistana_sor` ya da kısa adıyla. Büyük / küçük harf duyarsız."""
+    `<bağlantı adı>/<araç>` yazılabilir; yerleşik araçlar (search_documents, run_code) adıyla; alt asistan
+    adımı `assistant:<kısa ad>` — `ask_assistant` ya da kısa adıyla. Büyük / küçük harf duyarsız."""
     e, s = expected.strip().lower(), step_tool.strip().lower()
     if e == s:
         return True
     if s.startswith("mcp:"):
         tail = s[4:]
         return e == tail.rsplit("/", 1)[-1] or tail.endswith("/" + e) or e == tail
-    if s.startswith("asistan:"):
-        return e in ("asistana_sor", s, s[len("asistan:"):])
+    if s.startswith("assistant:"):
+        return e in ("ask_assistant", s, s[len("assistant:"):])
     return False
 
 
 def step_matches(expected: str, step_tool: str, ancestors: tuple[str, ...] | list[str] = ()) -> bool:
-    """Beklenen araç, alt asistan yoluyla (ADR-054): `asistan:<ad>/<araç>` ya da `asistan:<a>/asistan:<b>/<araç>` —
+    """Beklenen araç, alt asistan yoluyla (ADR-054): `assistant:<ad>/<araç>` ya da
+    `assistant:<a>/assistant:<b>/<araç>` —
     adım o alt asistan(lar)ın içinde olmalı (önekler adımın en yakın üst asistanları). Öneksiz: `tool_matches`."""
     rest, chain = expected.strip(), []
-    while rest.lower().startswith("asistan:") and "/" in rest:
+    while rest.lower().startswith("assistant:") and "/" in rest:
         head, rest = rest.split("/", 1)
         chain.append(head.strip().lower())
     if not chain:

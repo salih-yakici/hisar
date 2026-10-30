@@ -28,7 +28,7 @@ export interface ChatStepRef {
   dry_run?: boolean
   /** Kod çalıştırma çıktısı (kısaltılmış; yalnızca portal, ADR-042) */
   output?: string | null
-  /** Alt asistanın adımları (ADR-047; `asistan:<ad>` adımında) */
+  /** Alt asistanın adımları (ADR-047; `assistant:<ad>` adımında) */
   steps?: ChatStepRef[]
   /** `auth_required`: kullanıcının kendi hesabını bağlaması gereken bağlantının kısa adı (ADR-072) */
   link?: string | null

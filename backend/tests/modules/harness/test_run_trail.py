@@ -8,7 +8,7 @@ from modules.harness.domain.agent import Source, Step
 
 def test_round_trip_is_plain_json_and_keeps_nested_steps():
     child = Step("mcp:jira/createJiraIssue", {"summary": "x"}, True, count=1)
-    steps = [Step("asistan:jira", {"soru": "x"}, True, children=(child,)), Step("search_documents", {}, False,
+    steps = [Step("assistant:jira", {"question": "x"}, True, children=(child,)), Step("search_documents", {}, False,
                                                                                   "timeout", empty=True)]
     sources = [Source(1, uuid.uuid4(), "izin.md", ("Madde 2",), 3)]
     packed = run_trail.pack(steps, sources, [{"k": "tool", "tool": "search_documents", "ok": False, "ms": 12}])

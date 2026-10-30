@@ -13,8 +13,8 @@ from modules.evaluation.contract import tool_matches
 from modules.studio.contract import BUILTIN_TOOLS, INFO, WARNING, Definition, Issue
 
 # Ajanın kendi araçları (bağlı sistem değil): değerlendirme beklentisinde katalogda aranmaz
-AGENT_TOOLS = frozenset({*BUILTIN_TOOLS, "skill_oku", "asistana_sor", "arac_ara", "kod_calistir", "dosya_yaz",
-                         "dosya_oku", "dosyalari_listele"})
+AGENT_TOOLS = frozenset({*BUILTIN_TOOLS, "read_skill", "ask_assistant", "search_tools", "run_code", "write_file",
+                         "read_file", "list_files"})
 
 
 @dataclass(frozen=True)
@@ -92,7 +92,7 @@ def definition_issues(own_slug: str, d: Definition, state: TenantState, target: 
 
 def _known(expected: str, d: Definition, state: TenantState) -> bool:
     name = expected.strip().lower()
-    if name in AGENT_TOOLS or name.startswith("asistan:") or name in {x.assistant for x in d.delegates}:
+    if name in AGENT_TOOLS or name.startswith("assistant:") or name in {x.assistant for x in d.delegates}:
         return True
     return any(tool_matches(expected, f"mcp:{slug}/{tool}")
                for slug in d.mcp for tool in state.connections.get(slug, Connection("", ())).tools)

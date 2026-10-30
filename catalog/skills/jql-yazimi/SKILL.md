@@ -50,4 +50,4 @@ Bağlı Jira sisteminde arama aracına verilecek JQL sorgusunu bu kurallarla kur
 - Kişi adıyla değil hesapla süzülür; kullanıcı "Ayşe'nin kayıtları" derse önce kişiyi bulmak gerekebilir,
   bulamazsan sor.
 
-Daha çok örnek: `references/ornekler.md` (gerekirse `skill_oku` ile dosyayı oku).
+Daha çok örnek: `references/ornekler.md` (gerekirse `read_skill` ile dosyayı oku).

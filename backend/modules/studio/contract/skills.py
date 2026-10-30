@@ -145,7 +145,7 @@ def skill_from_md(slug: str, text: str, files: Mapping[str, str] | None = None, 
 
 @dataclass(frozen=True)
 class SkillIndex:
-    """Bir asistana seçili skill'ler, türüne göre ayrılmış (talimat bileşimi ve `skill_oku` için)."""
+    """Bir asistana seçili skill'ler, türüne göre ayrılmış (talimat bileşimi ve `read_skill` için)."""
 
     formats: tuple[Skill, ...] = ()
     tasks: tuple[Skill, ...] = ()

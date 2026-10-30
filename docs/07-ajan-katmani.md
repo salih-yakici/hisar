@@ -17,7 +17,7 @@
 - `services/agent_runner.py` — giriş noktası: bağlam, asistan çözme, izin katmanı, eşzamanlılık kapısı, akış ve koşu
   özeti. `services/engine.py` — motor: araçlar, katmanlı talimat, bağlam bütçesi, harness (akışta
   `stream_mode=["messages","values","custom"]`), sonuç. Asistan çözme `assistant_resolver.py`, araç kurulumu
-  `tool_setup.py`, alt asistan ve `arac_ara` `harness_tools.py`, araç katmanları `tool_middleware.py`, cevabın son
+  `tool_setup.py`, alt asistan ve `search_tools` `harness_tools.py`, araç katmanları `tool_middleware.py`, cevabın son
   hâli `run_result.py`. Bütün kanallar ve alt asistan aynı motordan geçer (Ç4).
 - **Koşu ve kalıcılık (H20, ADR-059):** tek koşu tablosu `runs`; arka plan koşusu DBOS'ta (`agent-runs`,
   runs-worker), düşerse grafik checkpointer'dan sürer (birikimler `ToolMessage.artifact`'ta). Agent Protocol
@@ -186,7 +186,7 @@ sözleşmesi (`modules/studio/contract/skills.py`; platform skill'lerini diskten
 - **Biçim** (`bicim`): kısa üslup yönergesi (≤ 1500 karakter); tanımdaki sırayla talimatın sonuna "Ek yönergeler"
   olarak eklenir (`compose_system_prompt`). Model çağrısı eklemez.
 - **Görev** (`gorev`): bir işin nasıl yapılacağı (JQL yazımı, Jira kayıt yönetimi, sözleşme inceleme, belge özeti).
-  Talimatta yalnızca dizin (`# Skill'ler` bölümü: kısa ad, ad, açıklama); gövde ve ek dosyalar `skill_oku(ad,
+  Talimatta yalnızca dizin (`# Skill'ler` bölümü: kısa ad, ad, açıklama); gövde ve ek dosyalar `read_skill(ad,
   dosya?)` aracıyla gerektiğinde yüklenir (aşamalı açıklama). Adım "Skill yüklendi: …" olarak görünür; içerik
   adımda yok. `allowed-tools` bilgi amaçlıdır: skill araç vermez.
 
@@ -200,17 +200,17 @@ kendi tanımıyla ölçülür. Arayüzde "Yetenekler" = araçlar + skill'ler (+ 
 
 ## Kod çalıştırma (H5, ADR-042)
 
-`code_exec` açık asistan (portal, önizleme, değerlendirme; H6'dan itibaren API ve gömülü pencere) dört araç alır: `kod_calistir` (Python ya da bash),
-`dosya_yaz`, `dosya_oku`, `dosyalari_listele`. Sandbox oturumu ilk kod aracında açılır (`services/code_tools.py`),
+`code_exec` açık asistan (portal, önizleme, değerlendirme; H6'dan itibaren API ve gömülü pencere) dört araç alır: `run_code` (Python ya da bash),
+`write_file`, `read_file`, `list_files`. Sandbox oturumu ilk kod aracında açılır (`services/code_tools.py`),
 çalıştırma bitince — hata ya da onayda durma dahil — kapanır. Açılışta girdiler kopyalanır: görev skill'lerinin
-dosyaları `skills/<slug>/`, ham sohbet ekleri `girdi/<ad>` (yalnızca kiracının öneki). `cikti/` altındakiler
+dosyaları `skills/<slug>/`, ham sohbet ekleri `input/<ad>` (yalnızca kiracının öneki). `output/` altındakiler
 teslim edilir (nesne deposu + `generated_files`). Tek satırlık `python …` komutu Python kodu olarak gönderilirse
 kabukta çalışır (küçük model hatası). Kod ve çıktı loglanmaz; adımda yalnızca portal kullanıcısına gösterilir.
 
 **Ağ ve kalıcı çalışma alanı (H13, ADR-053).** Asistanda `code_network` açık ve kurumun izin listesi doluysa oturum
-listeyle açılır; `kod_calistir` açıklaması izinli alanları söyler (vekil ortamda hazır, `urllib.request` yeter).
+listeyle açılır; `run_code` açıklaması izinli alanları söyler (vekil ortamda hazır, `urllib.request` yeter).
 Portal sohbetinde `metadata.hisar_workspace` (konuşma kimliği) varsa açılışta önceki arşiv geri yüklenir (önceki
-`cikti/` → `onceki/`), kapanışta `/workspace` saklanır; açıklamaya "çalışma alanı bu konuşma boyunca korunur" eklenir.
+`output/` → `previous/`), kapanışta `/workspace` saklanır; açıklamaya "çalışma alanı bu konuşma boyunca korunur" eklenir.
 
 ## Web tarayıcısı (TA, ADR-078)
 
@@ -239,7 +239,7 @@ asistanın `api_write` kipi (`off` → araç yok, `approve` → onaylı, `auto` 
 oturumda ziyaretçi kimliği varsa onaylı, yoksa araç yok. Onaylayan özne: `user:<sub>` · `api:<anahtar izi>` ·
 `embed:<ziyaretçi>`. `/v1/runs` (`services/run_service.py`) aynı `AgentRunner.handle`'ı `run_id` ile çağırır:
 onayda duran çalıştırma `requires_action` olur, karar `hisar_action` olarak aynı thread'i sürdürür. API ekleri
-(`attachments`) sandbox'ın `girdi/` klasörüne; üretilen dosya `generated_files.run_id` ile çalıştırmaya bağlanır.
+(`attachments`) sandbox'ın `input/` klasörüne; üretilen dosya `generated_files.run_id` ile çalıştırmaya bağlanır.
 
 ## Değerlendirme, alt asistan, ortamlar (H7, ADR-047)
 
@@ -248,14 +248,14 @@ onayda duran çalıştırma `requires_action` olur, karar `hisar_action` olarak 
   kayıtlı şemadan (yoksa canlı şema listesi), çağrı kayıtlı yanıttan (`domain/recorded.py`; örüntü
   `hisar_core/patterns.py`), eşleşme yoksa "Kayıtlı yanıt yok" hatası. `hisar_record: true` kayıt kipi: okumalar
   canlı, yanıtlar `metadata.recorded`'da döner (loglanmaz).
-- **Alt asistan**: `delegates` varsa model `asistana_sor(asistan, soru)` alır; alt çalıştırma aynı runner, aynı
+- **Alt asistan**: `delegates` varsa model `ask_assistant(asistan, soru)` alır; alt çalıştırma aynı runner, aynı
   anahtar ve kanal (gruba kısıtlı alt asistan son kullanıcının erişimiyle çözülür, AY; kayıtta daha dar kitle
   uyarısı `delegate_narrower_access`), yayın sürümü (test ortamında test etiketi). H14 (ADR-054): zincir `delegate_depth_max`'a (≤ 2)
   kadar, zincirdeki asistan verilmez; yazma alt asistanın kendi ayarıyla — öneri kökün onay kaydına (`ApprovalScope`:
   kök thread, kök asistan, önekli çağrı), alt çalıştırma `uuid5(thread, çağrı)` thread'inde durur, üst de durur;
   devamda alt thread bulunursa karar ilk `interrupt`'tan gelir. Paralel çağrılar `delegate_parallel_max` semaforu ve
   kiracı kapısıyla (yer yoksa sırayla); süre `delegate_timeout_s` ile üstün kalan süresinin küçüğü. Cevabın atıf numaraları kaynak adlarına çevrilir; kullanım üste eklenir;
-  adım `asistan:<ad>`, alt adımlar `steps[]`.
+  adım `assistant:<ad>`, alt adımlar `steps[]`.
 - **Ortam**: `assistant:<ad>@test` test etiketini çalıştırır; değerlendirmede `@vN` sürümü sabitler.
 
 ## Cevap denetimi ve koşu izi (H10, ADR-050)
@@ -273,7 +273,7 @@ agent-service bağlı sistem araçlarını **canlı listelemez**: portal-api'nin
 yalnızca onaylı bağlantı ve kurumca açılmış araç). Araç sayısı `tools_selected_per_run`'ı aşarsa son ileti müşterinin
 anahtarıyla gömülür (`ModelGateway.embed`, `embedding` rolü) ve `McpDirectory.rank` (pgvector kosinüs, eşik
 `tool_select_min_score`) en yakınları verir; gömmesi olmayan yeni araçlar kalan yere. Kalanlar çerçeveye kayıtlı ama
-izin listesinde değil; model `arac_ara(sorgu)` ile arar, bulunanlar `HisarMiddleware.allow` ile aynı çalıştırmada
+izin listesinde değil; model `search_tools(sorgu)` ile arar, bulunanlar `HisarMiddleware.allow` ile aynı çalıştırmada
 açılır. Çağrı sunucu başına uçtan (`/<sunucu>/mcp`). Ölçüm: `make eval-tools` (evals/tools, Recall@8 0,97).
 
 ## Kurum araç kuralları (H9, ADR-049)
@@ -292,7 +292,7 @@ anahtarıyla** araçları listeler: LiteLLM takım izni yalnızca kurumun açtı
 Araçlar modele `<bağlantı>__<araç>` adıyla ve `[Bağlantı adı]` önekli açıklamayla verilir; talimata
 "Bağlı sistemler (canlı veri): …" notu eklenir. Çağrı yine LiteLLM üzerinden (sunucuya giden trafik
 mcp-egress vekilinden). Başarılı MCP adımı cevabı dayanaklı sayar (kaynaksız cevap koruması devreye girmez).
-Araçlar katalogdan ve soruya anlamsal yakınlıkla seçilir (`tools_selected_per_run`, ADR-048); kalanlar `arac_ara` ile açılır. Bağlı sisteme ulaşılamazsa o sistemin adımı `unreachable` olur.
+Araçlar katalogdan ve soruya anlamsal yakınlıkla seçilir (`tools_selected_per_run`, ADR-048); kalanlar `search_tools` ile açılır. Bağlı sisteme ulaşılamazsa o sistemin adımı `unreachable` olur.
 
 ## Akış (ADR-022)
 
@@ -351,7 +351,7 @@ yazma araçları modele verilmez; kod çalıştırma kapalı. Koşu `/v1/runs` a
 
 **Kademe 4 (OT O4, ADR-076):** `task` + 4 → `approve`; `task_auto` kademe 4'te kural istemez (kullanıcı kimliği ve
 bütçe / tekrar koruması yine şart; `deny` / `approve` kuralı önce). Görev anahtarında LiteLLM `tpm_limit` / `max_budget`.
-Görev belleği araçları (`hatirla`, `hatirlananlar`; `AsyncPostgresStore`, `task_memory.py`) asistan ayarıyla her
+Görev belleği araçları (`remember`, `recall`; `AsyncPostgresStore`, `task_memory.py`) asistan ayarıyla her
 görev koşusunda verilir (AM2; önceden kademe 3–4). Ortam talimatı: önceki koşuların bilgisi yalnızca bellekte.
 
 Plan (`TodoListMiddleware`, `write_todos`) asistanın "Uzun işte plan yap" ayarıyla her kanalda, kök çalıştırmada

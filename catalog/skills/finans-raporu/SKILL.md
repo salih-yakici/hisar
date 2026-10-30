@@ -14,7 +14,7 @@ metadata:
 # Finans raporu
 
 ## Adımlar
-1. **Veriyi topla.** Bağlı sistemden (ör. Stripe faturaları, ödemeler) ya da `girdi/` altındaki dosyalardan. Dönemi
+1. **Veriyi topla.** Bağlı sistemden (ör. Stripe faturaları, ödemeler) ya da `input/` altındaki dosyalardan. Dönemi
    ve para birimini netleştir; karışık para birimini toplamadan önce ayır.
 2. **Hesabı kodla yap**, elle toplama. Kurallar:
    - **Ödeme periyoduna göre:** aylık kalem × ay sayısı, yıllık kalem × yıl sayısı, peşin kalem bir kez. Sözleşme

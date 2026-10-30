@@ -11,7 +11,7 @@ yürütmeyi ToolNode'a (`handler`) bırakır. Sıra (dıştan içe): iz → kuru
   sonucu sözleşmesi (etiket + ipucu).
 - **kayıtlı yanıt** (ADR-047, değerlendirme): bağlı sisteme gidilmez, yanıt kayıttan.
 
-Harness'in kendi araçları (alt asistan, `arac_ara`) adımlarını kendileri yazar; buradaki katmanlar onlara dokunmaz.
+Harness'in kendi araçları (alt asistan, `search_tools`) adımlarını kendileri yazar; buradaki katmanlar onlara dokunmaz.
 """
 from __future__ import annotations
 
@@ -74,7 +74,7 @@ class ToolRun:
     pending: PendingActions | None = None
     directory: ToolCatalog | None = None
     hint: Callable[[McpBinding | None, str, str], str | None] = lambda binding, name, status: None
-    harness_tools: frozenset[str] = frozenset()     # adımını kendisi yazan araçlar (alt asistan, arac_ara)
+    harness_tools: frozenset[str] = frozenset()     # adımını kendisi yazan araçlar (alt asistan, search_tools)
     autonomy: TaskAutonomy | None = None             # görevin onaysız yazmaları (OT O3)
     auto_calls: set[str] = field(default_factory=set)   # bu koşuda onaysız çalışan çağrılar (adımda "kendisi yaptı")
     _rules: list = field(default_factory=list)
@@ -128,8 +128,9 @@ def step_args(step: str, args: dict, caller: CallerKey) -> dict:
     """Adımda gösterilen girdi. Bağlı sistem çağrısında girdinin tamamı (kısaltılmış) — çağıranın kendi verisi,
     portal ve API'de; gömülü pencerede gösterilmez (dış kullanıcıya iç sorgu gitmez). Loglanmaz (ANAYASA §7.7).
     Mühürlü ajanda `ToolRun.add_step` ayrıca ayıklar (MP K3)."""
-    if step == "kod_calistir" and caller.is_portal_chat:      # kullanıcı kendi adımında kodu görür
-        return {"dil": str(args.get("dil") or "python"), "kod": str(args.get("kod") or "")[:CODE_STEP_OUTPUT]}
+    if step == "run_code" and caller.is_portal_chat:      # kullanıcı kendi adımında kodu görür
+        return {"language": str(args.get("language") or "python"),
+                "code": str(args.get("code") or "")[:CODE_STEP_OUTPUT]}
     if step.startswith("mcp:") and not caller.is_embed:
         return {str(k)[:60]: (v[:200] if isinstance(v, str) else v if isinstance(v, int | float | bool) else
                               json.dumps(v, ensure_ascii=False)[:200])
@@ -139,7 +140,7 @@ def step_args(step: str, args: dict, caller: CallerKey) -> dict:
 
 def public_args(args: dict) -> dict:
     """Yanıttaki adım özeti: kısa, yalnızca bilinen alanlar."""
-    keep = ("query", "document_id", "page_from", "page_to", "expression", "top_k", "dosya", "dil", "yol", "klasor")
+    keep = ("query", "document_id", "page_from", "page_to", "expression", "top_k", "file", "language", "path", "folder")
     return {k: (v[:200] if isinstance(v, str) else v) for k, v in args.items() if k in keep}
 
 
@@ -279,7 +280,7 @@ class ToolSteps(AgentMiddleware):
         shown = step_args(step, args, caller)
         # Kod çıktısı yalnızca kullanıcının kendi adımında (portal); API / gömmede yok (mühürlüde de, add_step),
         # loglanmaz
-        code_out = output[:CODE_STEP_OUTPUT] if step == "kod_calistir" and caller.is_portal_chat else None
+        code_out = output[:CODE_STEP_OUTPUT] if step == "run_code" and caller.is_portal_chat else None
         await run.add_step(Step(step, shown, ok, error, message=message, count=outcome.count,
                                 empty=outcome.status == "empty", output=code_out, link=link,
                                 auto=str(request.tool_call.get("id") or "") in run.auto_calls))

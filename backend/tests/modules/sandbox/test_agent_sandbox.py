@@ -135,10 +135,10 @@ async def test_exec_files_list_and_tenant_isolation():
     assert (await svc.exec(tenant, sid, ["true"], None)).truncated is True
     cluster.result = (137, "", "", False)
     assert "bellek" in (await svc.exec(tenant, sid, ["true"], None)).stderr
-    assert await svc.put_files(tenant, sid, {"girdi/v.csv": b"a,b"}) == ["/workspace/girdi/v.csv"]
-    assert cluster.files == {"girdi/v.csv": b"a,b"}
-    assert await svc.get_file(tenant, sid, "girdi/v.csv") == b"a,b" and await svc.get_file(tenant, sid, "yok") is None
-    assert await svc.list_files(tenant, sid, ".") == [("girdi/v.csv", 3)]
+    assert await svc.put_files(tenant, sid, {"input/v.csv": b"a,b"}) == ["/workspace/input/v.csv"]
+    assert cluster.files == {"input/v.csv": b"a,b"}
+    assert await svc.get_file(tenant, sid, "input/v.csv") == b"a,b" and await svc.get_file(tenant, sid, "yok") is None
+    assert await svc.list_files(tenant, sid, ".") == [("input/v.csv", 3)]
     with pytest.raises(AppError) as e:
         await svc.put_files(tenant, sid, {"b.bin": b"x" * 2000})
     assert e.value.code == "sandbox_file_too_large"

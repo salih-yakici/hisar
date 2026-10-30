@@ -62,8 +62,8 @@ TOOLS = {t["function"]["name"]: t for t in (
     _fn("search_documents", "Kurumun bilgi tabanında arar; kaynak numaralı parçalar döner.",
         {"query": "string"}, ["query"]),
     _fn("calculate", "Aritmetik ifadeyi hesaplar (+ - * / ve parantez).", {"expression": "string"}, ["expression"]),
-    _fn("kod_calistir", "Yalıtılmış çalışma alanında Python çalıştırır; kullanıcıya verilecek dosyaları cikti/ "
-        "klasörüne yaz. Ekler girdi/ klasöründedir.", {"kod": "string"}, ["kod"]),
+    _fn("run_code", "Yalıtılmış çalışma alanında Python çalıştırır; kullanıcıya verilecek dosyaları output/ "
+        "klasörüne yaz. Ekler input/ klasöründedir.", {"kod": "string"}, ["kod"]),
     _fn("jira_search", "[Jira] JQL ya da metinle kayıt arar.", {"jql": "string"}, ["jql"]),
     _fn("jira_create_issue", "[Jira] Yeni kayıt açar (kullanıcı onayı gerekir).",
         {"project": "string", "summary": "string", "description": "string", "priority": "string"},

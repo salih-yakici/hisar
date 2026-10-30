@@ -98,7 +98,7 @@ async def test_deny_rule_wins_over_auto():
 
 
 async def test_planning_and_memory_tools_only_in_autonomous_task():
-    """OT O4: asistanda plan ve görev belleği açıksa kademe 3–4 görevde `write_todos`, `hatirla`, `hatirlananlar`
+    """OT O4: asistanda plan ve görev belleği açıksa kademe 3–4 görevde `write_todos`, `remember`, `recall`
     modele verilir; bellek görevin ad alanında kalır ve sonraki koşuda okunur. AM2: görev belleği ve plan her
     kademede (bellek yalnızca görevde; plan her kanalda, ayrı testte)."""
     from langgraph.store.memory import InMemoryStore
@@ -114,21 +114,21 @@ async def test_planning_and_memory_tools_only_in_autonomous_task():
         return AgentRunner(model, Limits(mcp_action_ttl_s=900), Search(), Library(), ConcurrencyGate(),
                            Store(StoredAssistant("jira-asistani", "Jira", definition, ())), {}, Dir(), Client(),
                            pending=Pending(), checkpoints=checkpoints_of(SAVER), stores=stores)
-    model = ScriptedModel(tool_call("hatirla", {"anahtar": "SCRUM-1", "not": "kapatıldı"}), answer("Tamam."))
+    model = ScriptedModel(tool_call("remember", {"key": "SCRUM-1", "note": "kapatıldı"}), answer("Tamam."))
     await build(model).handle(caller(3), ask("Notu kaydet"), run_id=uuid.uuid4(), durable=True)
     names = [t["function"]["name"] for t in model.calls[0][1]["tools"]]
-    assert {"write_todos", "hatirla", "hatirlananlar"} <= set(names)
-    assert (await store.aget(("task", TASK), "SCRUM-1")).value == {"not": "kapatıldı"}
+    assert {"write_todos", "remember", "recall"} <= set(names)
+    assert (await store.aget(("task", TASK), "SCRUM-1")).value == {"note": "kapatıldı"}
 
-    model = ScriptedModel(tool_call("hatirlananlar", {}), answer("Biliyorum."))
+    model = ScriptedModel(tool_call("recall", {}), answer("Biliyorum."))
     out = await build(model).handle(caller(4), ask("Ne yapmıştın?"), run_id=uuid.uuid4(), durable=True)
     assert "SCRUM-1: kapatıldı" in model.calls[1][1]["messages"][-1]["content"]
-    assert out.body["metadata"]["steps"][0]["tool"] == "hatirlananlar"
+    assert out.body["metadata"]["steps"][0]["tool"] == "recall"
 
     model = ScriptedModel(answer("Merhaba."))
     await build(model).handle(caller(2), ask("Merhaba"), run_id=uuid.uuid4(), durable=True)
     names = {t["function"]["name"] for t in model.calls[0][1].get("tools") or []}
-    assert {"write_todos", "hatirla", "hatirlananlar"} <= names
+    assert {"write_todos", "remember", "recall"} <= names
     assert "görev belleğinde" in model.calls[0][1]["messages"][0]["content"]       # ortam talimatı (AM2)
 
 

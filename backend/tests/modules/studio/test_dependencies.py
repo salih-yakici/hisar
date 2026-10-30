@@ -55,7 +55,7 @@ def test_write_tools_gone_and_published_skill_is_info():
 def test_eval_tool_missing_and_schema_changed():
     d = _d(mcp=("ik",), delegates=(Delegate("yardimci", "x"),))
     cases = [EvalCase("a", expect_tools=(ToolExpectation("izin_bakiyesi"), ToolExpectation("ik/izin_talebi"),
-                                         ToolExpectation("search_documents"), ToolExpectation("asistan:yardimci"))),
+                                         ToolExpectation("search_documents"), ToolExpectation("assistant:yardimci"))),
              EvalCase("b", forbid_tools=("silinen_arac",), mocks=(MockSpec("jira_ara", "{}"),))]
     mocks = [{"connection": "ik", "tool": "izin_bakiyesi", "description": "Kalan", "input_schema": None},
              {"connection": "ik", "tool": "izin_talebi", "description": "Talep (eski)", "input_schema": SCHEMA},

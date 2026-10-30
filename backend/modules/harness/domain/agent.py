@@ -36,7 +36,7 @@ class Step:
     dry_run: bool = False         # kuru çalıştırma: yazma aracı dış sisteme gitmedi (önizleme, değerlendirme)
     auto: bool = False            # görev kendisi yaptı: kurala uyan onaysız yazma (OT O3, kademe 3)
     output: str | None = None     # kod çalıştırma çıktısı (kısaltılmış): yalnızca portal sohbetinde, loglanmaz
-    children: tuple[Step, ...] = ()   # alt asistanın adımları (ADR-047; `asistan:<ad>` adımında)
+    children: tuple[Step, ...] = ()   # alt asistanın adımları (ADR-047; `assistant:<ad>` adımında)
     link: str | None = None       # `auth_required`: kullanıcının kendi hesabını bağlaması gereken bağlantı (ADR-072)
 
 

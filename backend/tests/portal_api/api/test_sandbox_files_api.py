@@ -85,7 +85,7 @@ async def test_generated_files_and_code_output_are_shown_and_kept(client, idp, w
     a = await _create(client, [])
     fid = uuid4()
     assistants.next_answers = [ChatAnswer(
-        "Rapor hazır.", (), (ChatStep("kod_calistir", {"dil": "python", "kod": "print(1)"}, True, output="1"),),
+        "Rapor hazır.", (), (ChatStep("run_code", {"language": "python", "code": "print(1)"}, True, output="1"),),
         ChatUsage(10, 2), files=(ChatFile(fid, "rapor.xlsx", 4, "application/vnd.ms-excel"),))]
     r = await client.post(f"/assistants/{a['id']}/chat", json={"message": "Rapor"}, headers=CSRF)
     body = r.json()

@@ -31,7 +31,7 @@ class RunCreate(BaseModel):
                        examples=["assistant:ik-asistani", "agent:destek"])
     input: str | Annotated[list[Message], Field(min_length=1, max_length=MESSAGES_MAX)] = Field(
         description="Tek kullanıcı iletisi ya da konuşma; son ileti kullanıcının")
-    attachments: list[Attachment] = Field(default_factory=list, description="Kod çalıştırmada `girdi/` klasörüne")
+    attachments: list[Attachment] = Field(default_factory=list, description="Kod çalıştırmada `input/` klasörüne")
     metadata: RunMetadata | None = None
     stream: bool = False
     background: bool = False

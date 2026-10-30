@@ -150,7 +150,7 @@ def test_agent_checks_behaviors():
 
 def test_agent_checks_counts_nested_delegate_steps_and_budget():
     c = EvalCase("x", expect_tools=(ToolExpectation("search_documents"),), max_steps=1, max_tokens=100)
-    steps = [_s("asistan:politika", steps=[_s("search_documents")])]
+    steps = [_s("assistant:politika", steps=[_s("search_documents")])]
     out = agent_checks(c, steps, "", 150)
     assert out.tools_ok and out.budget_ok is False and out.step_count == 2
     assert any("adım" in n for n in out.notes) and any("token" in n for n in out.notes)
@@ -182,16 +182,16 @@ def test_suggest_record_binds_args_only_for_repeated_tool_and_trims():
 
 
 def test_expected_tool_inside_delegate_chain():
-    """ADR-054: `asistan:<ad>/<araç>` adımı o alt asistanın içinde arar; iki seviye zincir; öneksiz her yerde."""
-    nested = [_s("asistan:b", steps=[_s("search_documents"),
-                                     _s("asistan:c", steps=[_s("mcp:Atlassian Cloud/createJiraIssue", pending=True)])])]
+    """ADR-054: `assistant:<ad>/<araç>` adımı o alt asistanın içinde arar; iki seviye zincir; öneksiz her yerde."""
+    nested = [_s("assistant:b", steps=[_s("search_documents"),
+                                     _s("assistant:c", steps=[_s("mcp:Atlassian Cloud/createJiraIssue", pending=True)])])]
     def ok(tool):
         return agent_checks(EvalCase("S?", "x", expect_tools=(ToolExpectation(tool),)), nested, "x", None).tools_ok
-    assert ok("createJiraIssue") and ok("asistan:c/createJiraIssue") and ok("asistan:b/asistan:c/createJiraIssue")
-    assert ok("asistan:b/search_documents") and ok("asistan:c")
-    assert not ok("asistan:b/createJiraIssue")                 # en yakın üst asistan c
-    assert not ok("asistan:c/search_documents")
-    forbid = EvalCase("S?", "x", forbid_tools=("asistan:c/createJiraIssue",))
+    assert ok("createJiraIssue") and ok("assistant:c/createJiraIssue") and ok("assistant:b/assistant:c/createJiraIssue")
+    assert ok("assistant:b/search_documents") and ok("assistant:c")
+    assert not ok("assistant:b/createJiraIssue")                 # en yakın üst asistan c
+    assert not ok("assistant:c/search_documents")
+    forbid = EvalCase("S?", "x", forbid_tools=("assistant:c/createJiraIssue",))
     assert agent_checks(forbid, nested, "x", None).tools_ok is False
     assert agent_checks(EvalCase("S?", "x", behavior="asks_approval"), nested, "x", None).behavior_ok
 

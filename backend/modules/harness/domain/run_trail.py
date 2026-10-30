@@ -50,7 +50,7 @@ def seal_step(step: Step, sealed: bool, hide_tools: bool = False) -> Step:
         return step
     tool = "skill" if step.tool.startswith("skill:") else "mcp" if hide_tools and step.tool.startswith("mcp:") \
         else step.tool
-    shown = {"dil": step.arguments["dil"]} if step.tool == "kod_calistir" and "dil" in step.arguments else {}
+    shown = {"language": step.arguments["language"]} if step.tool == "run_code" and "language" in step.arguments else {}
     return replace(step, tool=tool, arguments=shown, message=None, output=None)
 
 

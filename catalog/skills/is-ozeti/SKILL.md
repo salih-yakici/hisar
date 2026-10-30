@@ -25,8 +25,8 @@ metadata:
    - **Geciken işler** tablosu: anahtar, başlık, sorumlu, son tarih, kaç gün gecikti (gün farkını hesap aracıyla).
    - **Kişi bazında yük**: sorumlu başına açık iş sayısı; en yüklü 3 kişi.
    - **Riskler**: engellenen (blocked) ya da 14 günden uzun süredir güncellenmeyen işler.
-4. **Rapor istenirse** (kod çalıştırma açıksa): tabloyu Excel'e (`cikti/is-ozeti.xlsx`) ya da grafikli PDF'e
-   (`cikti/is-ozeti.pdf`) yaz; PDF için "pdf-rapor" skill'inin betiğini kullan (Türkçe fontu kendisi kaydeder).
+4. **Rapor istenirse** (kod çalıştırma açıksa): tabloyu Excel'e (`output/is-ozeti.xlsx`) ya da grafikli PDF'e
+   (`output/is-ozeti.pdf`) yaz; PDF için "pdf-rapor" skill'inin betiğini kullan (Türkçe fontu kendisi kaydeder).
 
 ## Kurallar
 - Sayıları sorgu sonucundan al; tahmin etme. Liste kesildiyse (sayfalama) bunu söyle ve kalanını da çek.

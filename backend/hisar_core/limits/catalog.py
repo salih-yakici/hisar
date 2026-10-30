@@ -55,7 +55,7 @@ class Limit(StrEnum):
     CHAT_ATTACHMENT_RAW_TTL_H = "chat_attachment_raw_ttl_h"
     # Çalıştırma API'si (ADR-046)
     API_RUN_RETENTION_DAYS = "api_run_retention_days"
-    API_RUN_FILES_MAX = "api_run_files_max"               # /v1/runs girdi dosyası (sandbox girdi/)
+    API_RUN_FILES_MAX = "api_run_files_max"               # /v1/runs girdi dosyası (sandbox input/)
     API_RUN_FILE_MAX_BYTES = "api_run_file_max_bytes"
     # Ajan değerlendirmesi, alt asistan (ADR-047)
     EVAL_REPEATS_MAX = "eval_repeats_max"                 # DG: değerlendirmede setin en çok tekrarı

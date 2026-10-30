@@ -15,8 +15,8 @@ metadata:
 PDF'i sıfırdan yazma; hazır betiği kullan. Betik Türkçe fontu (DejaVu) kendisi kaydeder.
 
 ## Adımlar
-1. **Önce hesapla.** Rakamları kodla (`kod_calistir`, Python) hesapla; elle toplama. Sonuçları bir JSON tanımına yaz
-   (`dosya_yaz` ya da kodla) — örnek `girdi/rapor.json`:
+1. **Önce hesapla.** Rakamları kodla (`run_code`, Python) hesapla; elle toplama. Sonuçları bir JSON tanımına yaz
+   (`write_file` ya da kodla) — örnek `input/rapor.json`:
    ```json
    {"baslik": "Teklif kıyaslaması", "alt_baslik": "60 aylık toplam maliyet",
     "ozet": "En uygun teklif ... çünkü ...",
@@ -27,11 +27,11 @@ PDF'i sıfırdan yazma; hazır betiği kullan. Betik Türkçe fontu (DejaVu) ken
     "varsayimlar": ["Aylık kalemler 60 ayla, yıllık kalemler 5 yılla çarpıldı."]}
    ```
    Grafik türü: `cubuk`, `cizgi` ya da `pasta`.
-2. **PDF'i üret** (`kod_calistir`, `dil: "bash"`):
-   `python skills/pdf-rapor/scripts/rapor.py girdi/rapor.json cikti/<ad>.pdf`
+2. **PDF'i üret** (`run_code`, `dil: "bash"`):
+   `python skills/pdf-rapor/scripts/rapor.py input/rapor.json output/<ad>.pdf`
 3. **Cevapta** ana rakamları ve sonucu metin olarak da yaz; dosya indirme olarak ayrıca görünür.
 
 ## Kurallar
 - Betik hata verirse çıktıdaki mesaja göre JSON'u düzelt ve bir kez tekrar dene.
 - Kişisel veri (TC kimlik, telefon, IBAN) rapora koyma.
-- Dosya adı kısa: `cikti/teklif-kiyaslama.pdf`.
+- Dosya adı kısa: `output/teklif-kiyaslama.pdf`.

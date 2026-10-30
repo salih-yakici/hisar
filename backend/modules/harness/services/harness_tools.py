@@ -1,4 +1,4 @@
-"""Harness'in kendi araçları (H20 adım 3): `arac_ara` (ADR-048) ve alt asistan `asistana_sor` (ADR-047, ADR-054).
+"""Harness'in kendi araçları (H20 adım 3): `search_tools` (ADR-048) ve alt asistan `ask_assistant` (ADR-047, ADR-054).
 İkisi de adımını kendisi yazar (`tool_middleware` onlara dokunmaz)."""
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ log = logging.getLogger("hisar.agent")
 
 @dataclass
 class SearchTool:
-    """`arac_ara`: elde olmayan aracı asistanın bağlantıları içinde arar, bulduklarını bu çalıştırmada kullanılabilir
+    """`search_tools`: elde olmayan aracı asistanın bağlantıları içinde arar, bulduklarını bu çalıştırmada kullanılır
     yapar (bir sonraki turda modele şemasıyla gider)."""
     ctx: RunContext
     run: ToolRun
@@ -38,13 +38,13 @@ class SearchTool:
     allow: Callable[[list[str]], None]          # izin listesini genişlet (HisarMiddleware.allow)
 
     async def __call__(self, args: dict) -> str:
-        query = " ".join(str(args.get("sorgu", "")).split())[:500]
+        query = " ".join(str(args.get("query", "")).split())[:500]
         found = await self.setup.search_reserve(self.ctx.caller, self.run.assistant, self.spare, query) \
             if query else []
         if found:
             self.run.toolbox.add_mcp({k: self.spare.pop(k) for k in found})
             self.allow(found)
-        await self.run.add_step(Step(SEARCH_TOOLS, {"sorgu": query}, True, None, count=len(found), empty=not found))
+        await self.run.add_step(Step(SEARCH_TOOLS, {"query": query}, True, None, count=len(found), empty=not found))
         log.info("agent.tool", extra={"tool": SEARCH_TOOLS, "ok": True, "count": len(found)})
         if not found:
             return "Uygun araç bulunamadı. Elindeki araçlarla devam et ya da yapılamadığını söyle."
@@ -83,9 +83,9 @@ class DelegateTool:
         caller, tenant, assistant = ctx.caller, ctx.caller.tenant_id, run.assistant
         if self._slots is None:
             self._slots = asyncio.Semaphore(max(1, await self.limits.get(tenant, Limit.DELEGATE_PARALLEL_MAX)))
-        slug, question = str(args.get("asistan", "")).strip(), str(args.get("soru", "")).strip()[:4000]
-        step_name = f"asistan:{slug}"
-        shown = {"asistan": slug} if caller.is_embed else {"asistan": slug, "soru": question[:200]}
+        slug, question = str(args.get("assistant", "")).strip(), str(args.get("question", "")).strip()[:4000]
+        step_name = f"assistant:{slug}"
+        shown = {"assistant": slug} if caller.is_embed else {"assistant": slug, "question": question[:200]}
         sub: AgentResult | None = None
         error: str | None = None
         if slug not in self.delegates or not question:

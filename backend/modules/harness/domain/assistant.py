@@ -38,7 +38,7 @@ class AssistantDefinition:
     mcp: tuple[str, ...] = ()       # kiracının onaylı MCP bağlantıları (ADR-021)
     stream: bool = True             # cevap yazıldıkça akar (platform CHAT_STREAMING ile birlikte)
     mcp_write: bool = False         # onaylı yazma araçları (ADR-040)
-    skills: tuple[Skill, ...] = ()  # görev skill'leri (ADR-045): talimatta dizin, gövde `skill_oku` ile
+    skills: tuple[Skill, ...] = ()  # görev skill'leri (ADR-045): talimatta dizin, gövde `read_skill` ile
     code_exec: bool = False         # kod çalıştırma araçları (ADR-042)
     code_network: bool = False      # sandbox'tan kurumun izin listesine HTTPS (ADR-053)
     api_write: str = "off"          # API'de yazma (ADR-046): off | approve | auto

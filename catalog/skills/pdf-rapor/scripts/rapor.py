@@ -1,7 +1,7 @@
 """JSON tanımından grafikli, Türkçe karakterleri doğru PDF rapor (Hisar pdf-rapor skill'i; sandbox'ta, ağ yok).
 
 Kullanım:
-  python rapor.py girdi/rapor.json cikti/rapor.pdf
+  python rapor.py input/rapor.json output/rapor.pdf
 
 JSON alanları (hepsi isteğe bağlı, başlık hariç):
   baslik, alt_baslik, ozet (paragraf), tablolar: [{baslik, sutunlar: [...], satirlar: [[...], ...]}],

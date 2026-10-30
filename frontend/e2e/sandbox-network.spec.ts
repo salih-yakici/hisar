@@ -32,7 +32,7 @@ test("sandbox ağı: izin listesi → internete çıkabilir → izinli alana HTT
       name: `Ağlı veri ${info.project.name} ${Date.now().toString(36)}`,
       definition: {
         model: "strong",
-        system_prompt: "Sen veri asistanısın. İstenen kodu kod_calistir aracıyla aynen çalıştır, sonucu kısaca yaz.",
+        system_prompt: "Sen veri asistanısın. İstenen kodu run_code aracıyla aynen çalıştır, sonucu kısaca yaz.",
         tools: [],
         temperature: 0,
         max_tool_calls: 4,
@@ -59,7 +59,7 @@ test("sandbox ağı: izin listesi → internete çıkabilir → izinli alana HTT
     await page.goto(`/sohbet?ile=${assistant.id}`)
     const input = page.getByRole("textbox", { name: "Mesajın" })
     await input.fill(
-      `kod_calistir aracıyla şu Python kodunu aynen çalıştır: import urllib.request, secrets; v = secrets.token_hex(4); open('kalici.txt', 'w').write(v); print('deger', v, 'durum', urllib.request.urlopen(urllib.request.Request('https://${domain}/', headers={'User-Agent': 'Mozilla/5.0'}), timeout=15).status)`
+      `run_code aracıyla şu Python kodunu aynen çalıştır: import urllib.request, secrets; v = secrets.token_hex(4); open('kalici.txt', 'w').write(v); print('deger', v, 'durum', urllib.request.urlopen(urllib.request.Request('https://${domain}/', headers={'User-Agent': 'Mozilla/5.0'}), timeout=15).status)`
     )
     await input.press("Enter")
     await expect(page.getByRole("button", { name: "Beğendim" })).toBeVisible({ timeout: 200_000 })
@@ -74,7 +74,7 @@ test("sandbox ağı: izin listesi → internete çıkabilir → izinli alana HTT
 
     // Değer rastgele: ancak çalışma alanındaki dosyadan okunabilir
     await input.fill(
-      "Dosyanın içeriğini tahmin etme. kod_calistir aracını mutlaka çağır ve şu Python kodunu aynen çalıştır: print('okunan', open('kalici.txt').read())"
+      "Dosyanın içeriğini tahmin etme. run_code aracını mutlaka çağır ve şu Python kodunu aynen çalıştır: print('okunan', open('kalici.txt').read())"
     )
     await input.press("Enter")
     await expect(page.getByRole("button", { name: "Beğendim" })).toHaveCount(2, { timeout: 200_000 })

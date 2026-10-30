@@ -25,4 +25,6 @@ verisi (kurumun asistan adları, kurumun verdiği kısa adlar).
 
 ## Bilinçli sınırlar
 Biten koşuların kayıtlı adımları değişmez (`runs` değişmezliği, ADR-059): portal eski araç adlarını da etiketler.
+Yayınlı sürümler de değişmez (`assistant_versions`, `tenant_skill_versions` tetikleyicisi): eski adı anan talimat
+yeniden yayınlanınca düzelir, taslak "yayınlanmamış değişiklik" görünür.
 Çeviri anahtarları Türkçe kalır (ADR-023). CSV içe aktarmadaki Türkçe sütun başlıkları kullanıcı girdisidir, kalır.

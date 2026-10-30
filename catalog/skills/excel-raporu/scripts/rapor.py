@@ -2,7 +2,7 @@
 
 Kullanım:
   python rapor.py girdi.csv --sutunlar
-  python rapor.py girdi.xlsx cikti/rapor.xlsx [--grup SÜTUN] [--deger S1,S2] [--islem toplam|ortalama|adet]
+  python rapor.py girdi.xlsx output/rapor.xlsx [--grup SÜTUN] [--deger S1,S2] [--islem toplam|ortalama|adet]
 """
 from __future__ import annotations
 

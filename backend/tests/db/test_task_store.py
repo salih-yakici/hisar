@@ -20,13 +20,13 @@ async def test_put_get_search_delete_and_tenant_isolation(pools, tenants, app_en
     acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
     ns = ("task", str(uuid.uuid4()))
     store = await pools.store(acme)
-    await store.aput(ns, "kart-1", {"not": "SCRUM-1 kapatıldı"})
-    await store.aput(ns, "kart-2", {"not": "SCRUM-2 kapatıldı"})
-    assert (await store.aget(ns, "kart-1")).value == {"not": "SCRUM-1 kapatıldı"}
+    await store.aput(ns, "kart-1", {"note": "SCRUM-1 kapatıldı"})
+    await store.aput(ns, "kart-2", {"note": "SCRUM-2 kapatıldı"})
+    assert (await store.aget(ns, "kart-1")).value == {"note": "SCRUM-1 kapatıldı"}
     assert {i.key for i in await store.asearch(ns, limit=10)} == {"kart-1", "kart-2"}
     other = await pools.store(globex)
     assert await other.aget(ns, "kart-1") is None and await other.asearch(ns, limit=10) == []    # RLS
-    await other.aput(ns, "kart-3", {"not": "başka kurum"})        # aynı ad alanı başka kurumda: ayrı satır değil
+    await other.aput(ns, "kart-3", {"note": "başka kurum"})        # aynı ad alanı başka kurumda: ayrı satır değil
     assert {i.key for i in await store.asearch(ns, limit=10)} == {"kart-1", "kart-2"}
     await store.adelete(ns, "kart-1")
     assert await store.aget(ns, "kart-1") is None
@@ -68,8 +68,8 @@ async def test_portal_lists_and_forgets_task_memory(pools, tenants, app_engine):
     acme = tenants["acme"]["tenant"]
     task = uuid.uuid4()
     store = await pools.store(acme)
-    await store.aput(("task", str(task)), "SCRUM-1", {"not": "kapatıldı"})
-    await store.aput(("task", str(uuid.uuid4())), "başka", {"not": "başka görev"})
+    await store.aput(("task", str(task)), "SCRUM-1", {"note": "kapatıldı"})
+    await store.aput(("task", str(uuid.uuid4())), "başka", {"note": "başka görev"})
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     async with tenant_session(sessions, acme) as s:
         repo = PgTaskRepository(s, acme)

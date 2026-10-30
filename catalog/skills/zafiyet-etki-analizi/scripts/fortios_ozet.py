@@ -1,8 +1,8 @@
 """FortiGate yapılandırma yedeklerinden zafiyet etkisi özeti (Hisar zafiyet-etki-analizi skill'i; sandbox'ta, ağ yok).
 
 Kullanım:
-  python fortios_ozet.py girdi/yedekler.txt [girdi/diger.conf ...] [--etkilenen "7.4.0-7.4.2,7.2.0-7.2.6,6.0.*"]
-                         [--json cikti/ozet.json]
+  python fortios_ozet.py input/yedekler.txt [input/diger.conf ...] [--etkilenen "7.4.0-7.4.2,7.2.0-7.2.6,6.0.*"]
+                         [--json output/ozet.json]
 
 Bir dosyada birden çok yedek olabilir: her yedek `#config-version=` satırıyla başlar. Cihaz başına sürüm, SSL-VPN
 durumu, dinlediği arayüz, arayüzün internete (role wan) açık olup olmadığı ve web modu çıkarılır. `--etkilenen`

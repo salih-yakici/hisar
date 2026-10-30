@@ -82,7 +82,7 @@ export function StepItems({ steps, documents }: { steps: ChatStepRef[]; document
   const { t } = useTranslation()
   return (
     <ol className="mt-1 flex flex-col gap-0.5 pl-4">
-      {steps.map((s, i) => (
+      {steps.map(currentStep).map((s, i) => (
         <li key={i} className="list-decimal break-words">
           {s.dry_run && (
             <span className="mr-1.5 rounded bg-warning/15 px-1.5 py-px text-[11px] font-semibold tracking-wide text-warning">
@@ -92,16 +92,16 @@ export function StepItems({ steps, documents }: { steps: ChatStepRef[]; document
           {stepLabel(s, documents)}
           {!s.ok && ` — ${failureLabel(s.error)}`}
           {!s.ok && s.message && `: “${s.message}”`}
-          {s.ok && s.empty && s.tool !== "arac_ara" && ` — ${t("sonuç boş")}`}
+          {s.ok && s.empty && s.tool !== "search_tools" && ` — ${t("sonuç boş")}`}
           {s.ok &&
             !s.empty &&
             s.count != null &&
-            s.tool !== "arac_ara" &&
+            s.tool !== "search_tools" &&
             ` — ${t("{{count}} kayıt", { count: s.count })}`}
-          {s.tool === "kod_calistir" && typeof s.arguments.kod === "string" && (
+          {s.tool === "run_code" && typeof s.arguments.code === "string" && (
             <div className="mt-1 mb-1 flex flex-col gap-1">
               <pre className="max-h-48 overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-xs whitespace-pre-wrap text-foreground">
-                {s.arguments.kod}
+                {s.arguments.code}
               </pre>
               {s.output && (
                 <pre
@@ -225,7 +225,34 @@ export function EmptySystems({ steps }: { steps: ChatStepRef[] }) {
     </p>
   )
 }
-export function stepLabel(s: ChatStepRef, documents?: DocumentNames): string {
+/** Eski koşuların kayıtlı adımları (EN; biten koşu değişmez): araç ve argüman adları eskisiyle gelir. */
+const LEGACY_TOOLS: Record<string, string> = {
+  kod_calistir: "run_code",
+  dosya_yaz: "write_file",
+  dosya_oku: "read_file",
+  dosyalari_listele: "list_files",
+  arac_ara: "search_tools",
+  hatirla: "remember",
+  hatirlananlar: "recall",
+}
+const LEGACY_ARGS: Record<string, string> = {
+  kod: "code",
+  dil: "language",
+  yol: "path",
+  sorgu: "query",
+  soru: "question",
+  dosya: "file",
+}
+function currentStep(s: ChatStepRef): ChatStepRef {
+  const tool = s.tool.startsWith("asistan:") ? `assistant:${s.tool.slice(8)}` : (LEGACY_TOOLS[s.tool] ?? s.tool)
+  return {
+    ...s,
+    tool,
+    arguments: Object.fromEntries(Object.entries(s.arguments).map(([k, v]) => [LEGACY_ARGS[k] ?? k, v])),
+  }
+}
+export function stepLabel(step: ChatStepRef, documents?: DocumentNames): string {
+  const s = currentStep(step)
   const a = s.arguments
   switch (s.tool) {
     case PLAN_TOOL: {
@@ -235,13 +262,13 @@ export function stepLabel(s: ChatStepRef, documents?: DocumentNames): string {
         count: items.length,
       })
     }
-    case "kod_calistir":
-      return translate("Kod çalıştırdı ({{lang}})", { lang: String(a.dil ?? "python") })
-    case "dosya_yaz":
-      return translate("Dosya yazdı: {{path}}", { path: String(a.yol ?? "") })
-    case "dosya_oku":
-      return translate("Dosya okudu: {{path}}", { path: String(a.yol ?? "") })
-    case "dosyalari_listele":
+    case "run_code":
+      return translate("Kod çalıştırdı ({{lang}})", { lang: String(a.language ?? "python") })
+    case "write_file":
+      return translate("Dosya yazdı: {{path}}", { path: String(a.path ?? "") })
+    case "read_file":
+      return translate("Dosya okudu: {{path}}", { path: String(a.path ?? "") })
+    case "list_files":
       return translate("Çalışma alanındaki dosyalara baktı")
     case "search_documents":
       return translate("Dokümanlarda aradı: “{{query}}”", { query: String(a.query ?? "") })
@@ -259,19 +286,22 @@ export function stepLabel(s: ChatStepRef, documents?: DocumentNames): string {
     }
     case "calculate":
       return translate("Hesapladı: {{expression}}", { expression: String(a.expression ?? "") })
-    case "arac_ara":
+    case "search_tools":
       return translate("Araç aradı: “{{query}}” — {{count}} araç bulundu", {
-        query: String(a.sorgu ?? ""),
+        query: String(a.query ?? ""),
         count: s.count ?? 0,
       })
     default:
-      if (s.tool.startsWith("asistan:"))
-        return a.soru
-          ? translate("Asistana sordu: {{name}} — “{{question}}”", { name: s.tool.slice(8), question: String(a.soru) })
-          : translate("Asistana sordu: {{name}}", { name: s.tool.slice(8) })
+      if (s.tool.startsWith("assistant:"))
+        return a.question
+          ? translate("Asistana sordu: {{name}} — “{{question}}”", {
+              name: s.tool.slice(10),
+              question: String(a.question),
+            })
+          : translate("Asistana sordu: {{name}}", { name: s.tool.slice(10) })
       if (s.tool.startsWith("skill:"))
-        return a.dosya
-          ? translate("Skill dosyasını okudu: {{name}} · {{file}}", { name: s.tool.slice(6), file: String(a.dosya) })
+        return a.file
+          ? translate("Skill dosyasını okudu: {{name}} · {{file}}", { name: s.tool.slice(6), file: String(a.file) })
           : translate("Skill yüklendi: {{name}}", { name: s.tool.slice(6) })
       return s.tool.startsWith("mcp:")
         ? s.dry_run

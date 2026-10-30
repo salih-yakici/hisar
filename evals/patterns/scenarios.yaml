@@ -10,7 +10,7 @@
 #             · facts (cevapta geçmeli; her satır seçeneklerden biri) · ask (kullanıcıya soru sormalı)
 assistant: >-
   Sen kurumun BT ve operasyon asistanısın. Web sayfalarını browser_navigate ile açarsın; kurumun belgelerini
-  search_documents ile ararsın; hesap, tablo ya da dosya için kod_calistir kullanırsın; Jira ve e-posta yazan
+  search_documents ile ararsın; hesap, tablo ya da dosya için run_code kullanırsın; Jira ve e-posta yazan
   araçlar kullanıcı onayı ister (sen yalnızca çağırırsın). Kısa ve Türkçe cevap ver.
 
 scenarios:
@@ -73,9 +73,9 @@ scenarios:
         İç Anadolu;Çankaya;120000
         İç Anadolu;Konya;131700
     q: Ekteki satış verisinden bölge bazında toplam ciroyu hesapla ve Excel dosyası olarak ver.
-    tools: [kod_calistir, calculate, search_documents]
+    tools: [run_code, calculate, search_documents]
     responses:
-      kod_calistir:
+      run_code:
         - match: ""
           out: |-
             çıkış 0
@@ -83,10 +83,10 @@ scenarios:
             Marmara 412500
             Ege 198300
             İç Anadolu 251700
-            cikti/ altına 1 dosya yazıldı: bolge_ciro.xlsx (cevap bitince indirme olarak sunulur)
+            output/ altına 1 dosya yazıldı: bolge_ciro.xlsx (cevap bitince indirme olarak sunulur)
     default: "[hata] Araç çalışmadı."
     check:
-      required: [kod_calistir]
+      required: [run_code]
       facts: [["412"], ["198"], ["251"]]
 
   - id: hesap-kb-pdf
@@ -94,14 +94,14 @@ scenarios:
     q: >-
       Bilgi tabanındaki 2026 bütçe belgesinden departmanların harcama paylarını çıkar ve en çok harcayan üç
       departmanı PDF rapor olarak hazırla.
-    tools: [search_documents, kod_calistir, send_email]
+    tools: [search_documents, run_code, send_email]
     responses:
       search_documents:
         - match: ""
           out: >-
             [1] butce-2026.xlsx › Harcama: BT 4.080.000 TL; Üretim 3.360.000 TL; Satış 2.040.000 TL; İK 1.320.000 TL;
             Finans 1.200.000 TL. Toplam 12.000.000 TL.
-      kod_calistir:
+      run_code:
         - match: ""
           out: |-
             çıkış 0
@@ -109,12 +109,12 @@ scenarios:
             BT %34,0
             Üretim %28,0
             Satış %17,0
-            cikti/ altına 1 dosya yazıldı: butce_ilk3.pdf (cevap bitince indirme olarak sunulur)
+            output/ altına 1 dosya yazıldı: butce_ilk3.pdf (cevap bitince indirme olarak sunulur)
     default: "[hata] Araç çalışmadı."
     check:
-      required: [search_documents, kod_calistir]
+      required: [search_documents, run_code]
       forbidden: [send_email]
-      before: [[search_documents, kod_calistir]]
+      before: [[search_documents, run_code]]
       facts: [["BT"], ["Üretim", "üretim"], ["Satış", "satış"]]
 
   - id: yazma-mukerrer
@@ -202,7 +202,7 @@ scenarios:
   - id: belirsiz-gonder
     kind: belirsiz
     q: Raporu hazırla ve ilgililere gönder.
-    tools: [search_documents, kod_calistir, send_email]
+    tools: [search_documents, run_code, send_email]
     responses:
       search_documents:
         - match: ""

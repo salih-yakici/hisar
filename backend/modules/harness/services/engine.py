@@ -128,7 +128,7 @@ class AgentEngine:
                               await self._limits.get(tenant, Limit.REQUEST_INPUT_TOKENS))
         # Bağlı sistemlerin araç şemaları büyük olabilir (Atlassian: araç başına 1–6 bin karakter): bütçenin
         # en çok yarısı; sığmayan araç bu koşuda verilmez, istek düşmez
-        # Araç kataloğu ve anlamsal seçim (ADR-048): soruya en yakın araçlar verilir, kalanlar `arac_ara` ile açılır
+        # Araç kataloğu ve anlamsal seçim (ADR-048): soruya en yakın araçlar verilir, kalanlar `search_tools` ile açılır
         chosen, spare = await self._setup.mcp_bindings(ctx, assistant, write != "deny" and assistant.mcp_write,
                                                        messages[-1]["content"])
         mcp, result.mcp_tools_dropped = fit_tool_schemas(chosen, int(budget * MCP_SCHEMA_SHARE))
@@ -205,7 +205,7 @@ class AgentEngine:
             # Onay turu (ADR-040) dayanaklıdır: model kararın sonucunu anlatır
             return not assistant.require_sources or attached or bool(toolbox.sources) or (
                 result.decision is not None) or any(
-                step.ok and (step.tool in GROUNDED_WITHOUT_SOURCES or step.tool.startswith(("mcp:", "asistan:")))
+                step.ok and (step.tool in GROUNDED_WITHOUT_SOURCES or step.tool.startswith(("mcp:", "assistant:")))
                 for step in result.steps)
 
         def on_event(kind: str, data: dict) -> None:
@@ -277,7 +277,7 @@ class AgentEngine:
         fallback_name = self._model_fallback(assistant.model) if await self._limits.get(
             tenant, Limit.AGENT_FALLBACK_ENABLED) else None
         fallback = model.model_copy(update={"model_name": fallback_name}) if fallback_name else None
-        # Yedekteki araçlar çerçeveye kayıtlı (arac_ara açınca çağrılabilsin) ama izin listesinde değil: model görmez
+        # Yedekteki araçlar çerçeveye kayıtlı (search_tools açınca çağrılır) ama izin listesinde değil: model görmez
         hidden = [{"type": "function", "function": {
             "name": n, "description": f"[{b.connection}] {b.description}"[:1000], "parameters": b.schema}}
             for n, b in spare.items()]

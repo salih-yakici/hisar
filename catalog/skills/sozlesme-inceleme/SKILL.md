@@ -18,7 +18,7 @@ hukuki değerlendirme için hukuk birimine yönlendir.
 
 ## Adımlar
 1. Sözleşmenin tamamını oku (doküman aracı varsa bölüm bölüm). Taraflar, konu, süre ve bedeli belirle.
-2. `references/kontrol-listesi.md` dosyasını `skill_oku` ile yükle ve her başlığı sözleşmede ara.
+2. `references/kontrol-listesi.md` dosyasını `read_skill` ile yükle ve her başlığı sözleşmede ara.
 3. Her başlık için: **Var** (madde numarası + kaynak), **Eksik**, ya da **Dikkat** (var ama tek taraflı,
    belirsiz ya da olağan dışı).
 4. Raporu şu sırayla ver:

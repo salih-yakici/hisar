@@ -1,4 +1,4 @@
-"""Bir çalıştırmanın araçlarının kurulumu (H20 adım 3): bağlı sistem araçları (katalog, anlamsal seçim, `arac_ara`
+"""Bir çalıştırmanın araçlarının kurulumu (H20 adım 3): bağlı sistem araçları (katalog, anlamsal seçim, `search_tools`
 yedeği; ADR-048), kod çalıştırma (ADR-042), çıktı teslimi, önden arama, ipuçları."""
 from __future__ import annotations
 
@@ -39,22 +39,22 @@ from modules.sandbox.contract import WorkspaceSpec
 log = logging.getLogger("hisar.agent")
 # Görev koşusu temiz thread'de başlar (AM2): önceki koşuların bilgisi yalnızca görev belleğinde
 TASK_MEMORY_HINT = ("Bu bir görev koşusu ve önceki koşuların konuşması bu koşuda yok; bilgisi yalnızca görev "
-                    "belleğinde. İşe başlarken hatirlananlar ile önceki notlara bak; bitirirken sonraki koşuda "
-                    "gerekecek bulguyu (ör. işlediğin kayıt, raporladığın madde) hatirla ile kaydet.")
-CODE_ENVIRONMENT = ("Kod çalıştırabilirsin (kod_calistir; Python ya da bash) — yalıtılmış çalışma alanı /workspace, "
-                    "ağ yok, paket kurulamaz. Kullanıcının eklediği dosyalar girdi/, seçili skill'lerin dosyaları "
-                    "skills/<ad>/ altında. Kullanıcıya verilecek dosyaları (Excel, PDF, grafik) cikti/ klasörüne yaz; "
+                    "belleğinde. İşe başlarken recall ile önceki notlara bak; bitirirken sonraki koşuda "
+                    "gerekecek bulguyu (ör. işlediğin kayıt, raporladığın madde) remember ile kaydet.")
+CODE_ENVIRONMENT = ("Kod çalıştırabilirsin (run_code; Python ya da bash) — yalıtılmış çalışma alanı /workspace, "
+                    "ağ yok, paket kurulamaz. Kullanıcının eklediği dosyalar input/, seçili skill'lerin dosyaları "
+                    "skills/<ad>/ altında. Kullanıcıya verilecek dosyaları (Excel, PDF, grafik) output/ klasörüne yaz; "
                     "cevap bitince indirme olarak sunulur. Hesap ve veri işlemeyi tahminle değil kodla yap: dosya ya "
-                    "da hesap istendiğinde kod_calistir'ı çağırmadan cevap verme; dosyayı üretmeden bağlantı yazma.")
-DELEGATE_TOOL = "asistana_sor"      # alt asistan (ADR-047)
-SEARCH_TOOLS = "arac_ara"           # araç kataloğunda arama (ADR-048)
+                    "da hesap istendiğinde run_code'ı çağırmadan cevap verme; dosyayı üretmeden bağlantı yazma.")
+DELEGATE_TOOL = "ask_assistant"      # alt asistan (ADR-047)
+SEARCH_TOOLS = "search_tools"           # araç kataloğunda arama (ADR-048)
 SEARCH_TOOLS_LIMIT = 5
 SEARCH_TOOLS_SCHEMA = {"type": "function", "function": {
     "name": SEARCH_TOOLS,
     "description": ("Bağlı sistemlerde, elindeki araçlarla yapamadığın iş için araç arar (ör. 'izin talebi oluştur', "
                     "'müşteri sözleşmesi bul'). Bulunan araçlar bir sonraki adımda kullanılabilir olur."),
-    "parameters": {"type": "object", "properties": {"sorgu": {"type": "string", "description": "Yapılacak iş"}},
-                   "required": ["sorgu"]}}}
+    "parameters": {"type": "object", "properties": {"query": {"type": "string", "description": "Yapılacak iş"}},
+                   "required": ["query"]}}}
 BUILTIN_HINTS: dict[str, dict[str, str]] = {
     "search_documents": {"empty": "Farklı anahtar kelimelerle ya da daha genel bir ifadeyle bir kez daha ara."},
     "list_documents": {"empty": "Asistanın erişebildiği hazır doküman yok; bunu kullanıcıya söyle."},
@@ -96,9 +96,9 @@ class ToolSetup:
                 if a.raw_key and files is not None and caller.is_portal_chat:
                     data = await files.read_attachment(tenant, a.raw_key)
                     if data is not None:
-                        out[f"girdi/{safe_name(a.name)}"] = data
+                        out[f"input/{safe_name(a.name)}"] = data
             for name, data in inline.items():           # çalıştırma API'sinin girdi dosyaları (ADR-046)
-                out[f"girdi/{safe_name(name)}"] = data
+                out[f"input/{safe_name(name)}"] = data
             return out
 
         domains: tuple[str, ...] = ()
@@ -152,7 +152,7 @@ class ToolSetup:
     async def mcp_bindings(self, ctx: RunContext, assistant: AssistantDefinition, allow_write: bool = False,
                            question: str = "") -> tuple[dict[str, McpBinding], dict[str, McpBinding]]:
         """Asistanın onaylı bağlantılarında kurumca açılmış araçlar, **katalogdan** (ADR-048; canlı listeleme yok).
-        Yazma araçları (ADR-040) yalnızca `allow_write` iken. Dönüş: (modele verilenler, yedek — `arac_ara` ile
+        Yazma araçları (ADR-040) yalnızca `allow_write` iken. Dönüş: (modele verilenler, yedek — `search_tools` ile
         açılır). Araç sayısı `tools_selected_per_run`'ı aşarsa soruya anlamsal yakınlıkla seçilir."""
         if not assistant.mcp or self._mcp_directory is None or self._mcp_tools is None:
             return {}, {}
@@ -217,7 +217,7 @@ class ToolSetup:
 
     async def search_reserve(self, caller: CallerKey, assistant: AssistantDefinition,
                               reserve: dict[str, McpBinding], query: str) -> list[str]:
-        """`arac_ara`: yedekteki araçlar içinde anlamsal arama; gömme yoksa ad / açıklama eşleşmesi."""
+        """`search_tools`: yedekteki araçlar içinde anlamsal arama; gömme yoksa ad / açıklama eşleşmesi."""
         found = await self.rank(caller, assistant, reserve, query, SEARCH_TOOLS_LIMIT, floor=False)
         if found:
             return found
@@ -276,7 +276,7 @@ def safe_name(name: str) -> str:
 
 
 def delegate_schema(delegates: dict[str, str]) -> dict:
-    """`asistana_sor`: kurumun başka asistanına soru (ADR-047). Açıklama, yöneticinin "ne zaman" metinlerinden."""
+    """`ask_assistant`: kurumun başka asistanına soru (ADR-047). Açıklama, yöneticinin "ne zaman" metinlerinden."""
     when = "; ".join(f"{slug}: {text}" for slug, text in delegates.items())
     return {"type": "function", "function": {
         "name": DELEGATE_TOOL,
@@ -284,6 +284,6 @@ def delegate_schema(delegates: dict[str, str]) -> dict:
                         "asistana aynı anda sorabilirsin. Yazma gerektiren işlemi kullanıcının onayına sunar. "
                         f"Ne zaman: {when}")[:1000],
         "parameters": {"type": "object", "properties": {
-            "asistan": {"type": "string", "enum": list(delegates), "description": "Asistanın kısa adı"},
-            "soru": {"type": "string", "description": "Asistana sorulacak, kendi başına anlaşılır soru"}},
-            "required": ["asistan", "soru"]}}}
+            "assistant": {"type": "string", "enum": list(delegates), "description": "Asistanın kısa adı"},
+            "question": {"type": "string", "description": "Asistana sorulacak, kendi başına anlaşılır soru"}},
+            "required": ["assistant", "question"]}}}
