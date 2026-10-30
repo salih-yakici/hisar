@@ -9,7 +9,7 @@ const TXT =
   "MADDE 7 Yıllık İzin\nÇalışan bir yıllık kıdemden sonra on dört gün izin kullanır.\n\n" +
   "MADDE 8 Fazla Mesai\nHaftalık kırk beş saati aşan çalışma yüzde elli zamlı ödenir.\n"
 
-test("koleksiyon: oluştur → yükle → ready / sebepli failed → yeni sürüm → sil", async ({ page }, info) => {
+test("collection: oluştur → yükle → ready / sebepli failed → yeni sürüm → sil", async ({ page }, info) => {
   test.setTimeout(360_000) // asistan adımı yerel modelde dakikaya yakın sürebilir
   const name = `E2E ${info.project.name} ${Date.now().toString(36)}`
 

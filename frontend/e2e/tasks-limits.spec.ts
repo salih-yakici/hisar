@@ -19,7 +19,7 @@ test("görev ayarları: kademe 4 eşiği → kurum değiştirdi → varsayılana
     await page.request.post(`/api/tasks/limits/${key}/reset`, { data: {}, headers: CSRF }) // önceki koşudan kalan
   const initial = await row()
   try {
-    await page.goto("/settings?section=gorevler")
+    await page.goto("/settings?section=tasks")
     await page.locator("summary", { hasText: "Görev ayarları" }).click()
     const input = page.getByLabel(label)
     await expect(input).toHaveValue(String(initial.value))

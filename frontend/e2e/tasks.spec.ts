@@ -46,7 +46,7 @@ test("görev: oluştur → şimdi çalıştır → geçmiş → durdur", async (
     const history = page.getByRole("list", { name: "Görev geçmişi" })
     await expect(history.locator("li").first()).toContainText("Tamamlandı", { timeout: 180_000 })
     await history.locator("li").first().getByText("Cevabı göster").click()
-    await expect(history.locator("li").first().locator("p")).not.toBeEmpty()
+    await expect(history.locator("li").first().locator("p.whitespace-pre-line").first()).not.toBeEmpty()
     await expectNoHorizontalScroll(page)
     await snap(page, info, "g2-gorev-gecmisi")
 

@@ -51,7 +51,7 @@ test("gömme: ayar → sunucuda belirteç → izinli sayfada sohbet; izinsiz say
   expect(published.status()).toBe(200)
 
   // Portal: son adımda "Sitene göm" sekmesi
-  await page.goto(`/assistants/${assistant.id}?step=dene`)
+  await page.goto(`/assistants/${assistant.id}?step=try`)
   await page.getByRole("tab", { name: "Sitene göm" }).click()
   const panel = page.getByRole("region", { name: "Uygulamana göm" })
   await expect(panel).toBeVisible()

@@ -21,7 +21,7 @@ test("koşu izi: sohbet → Koşular → zaman çizelgesi", async ({ page }, inf
   }
   expect(ok).toBe(true)
 
-  await page.goto("/analytics/runs?assistant=general-assistant&kanal=portal")
+  await page.goto("/analytics/runs?assistant=general-assistant&channel=portal")
   await expect(page).toHaveTitle("Koşular · Hisar")
   const list = page.getByRole("list", { name: "Koşular" })
   const row = list.getByRole("link").first()
@@ -31,7 +31,7 @@ test("koşu izi: sohbet → Koşular → zaman çizelgesi", async ({ page }, inf
   await snap(page, info, "93-kosular")
 
   await row.click()
-  await expect(page).toHaveURL(/\/analitik\/kosular\/[0-9a-f-]{36}$/)
+  await expect(page).toHaveURL(/\/analytics\/runs\/[0-9a-f-]{36}$/)
   const timeline = page.getByRole("region", { name: "Zaman çizelgesi" })
   await expect(timeline.getByText("Model turu").first()).toBeVisible()
   await expect(page.getByText(question)).toHaveCount(0) // içerik yok (ANAYASA §7.7)
@@ -39,5 +39,5 @@ test("koşu izi: sohbet → Koşular → zaman çizelgesi", async ({ page }, inf
   await snap(page, info, "94-kosu-izi")
 
   await page.getByRole("link", { name: "Koşular" }).first().click()
-  await expect(page).toHaveURL(/\/analitik\/runs/)
+  await expect(page).toHaveURL(/\/analytics\/runs/)
 })

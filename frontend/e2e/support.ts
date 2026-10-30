@@ -137,7 +137,17 @@ export async function expectNoHorizontalScroll(page: Page) {
     document.documentElement.scrollWidth,
     Math.ceil(window.visualViewport?.width ?? window.innerWidth),
   ])
-  if (scroll > width) throw new Error(`Yatay kaydırma: ${scroll} > ${width}`)
+  if (scroll > width) {
+    const widest = await page.evaluate(
+      (w) =>
+        [...document.querySelectorAll("body *")]
+          .filter((e) => e.getBoundingClientRect().right > w + 1)
+          .slice(-3)
+          .map((e) => `${e.tagName}.${e.className}`.slice(0, 120)),
+      width
+    )
+    throw new Error(`Yatay kaydırma: ${scroll} > ${width}: ${widest.join(" | ")}`)
+  }
 }
 
 /** Davet edilen kişinin ilk girişi (Keycloak kurulum e-postası → parola → portal). */

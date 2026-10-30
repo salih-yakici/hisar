@@ -35,7 +35,7 @@ test("REST API: OpenAPI → bağla → onay → dene → asistan kullanır", asy
     cleanup.push(() => page.request.delete(`/api/mcp/connections/${conn.id}`, { headers: CSRF }))
     approveMcp(conn.id)
 
-    await page.goto("/mcp?tab=baglantilar")
+    await page.goto("/mcp?tab=connections")
     const row = page.getByRole("list", { name: "Bağlantılar" }).getByRole("listitem").filter({ hasText: name })
     await expect(row).toContainText("REST API")
     await row.getByRole("button", { name: `${name} bağlantısını dene` }).click()

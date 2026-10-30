@@ -42,7 +42,7 @@ test("asistan erişimi: gruba kısıtlı asistanı grubu dışındaki üye görm
     const finance = await make(`Muhasebe ${tag}`)
 
     // 1. Yönetici: sihirbaz › Temel › Kimler kullanabilir
-    await page.goto(`/assistants/${finance.id}?step=temel`)
+    await page.goto(`/assistants/${finance.id}?step=basics`)
     const field = page.getByLabel("Kimler kullanabilir")
     await expect(field).toHaveValue("")
     await field.fill("finans")

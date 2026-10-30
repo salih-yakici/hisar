@@ -30,7 +30,7 @@ test("sandbox: kod çalıştırma anahtarı → sohbette kod adımı; ham ek kı
   const assistant = (await created.json()) as { id: string }
 
   // Form: Yetenekler'de anahtar açık ve açıklamalı
-  await page.goto(`/assistants/${assistant.id}?step=yetenek`)
+  await page.goto(`/assistants/${assistant.id}?step=capabilities`)
   const toggle = page.getByRole("switch", { name: "Kod çalıştırma (sandbox)" })
   await expect(toggle).toBeChecked()
   await expect(page.getByText(/ağsız bir ortamda çalışır; veri binadan çıkmaz/)).toBeVisible()
@@ -43,7 +43,7 @@ test("sandbox: kod çalıştırma anahtarı → sohbette kod adımı; ham ek kı
   ).toBe(200)
 
   // Sohbet: ek ham dosya olarak istenir, not 24 saat der
-  await page.goto(`/chat?ile=${assistant.id}`)
+  await page.goto(`/chat?assistant=${assistant.id}`)
   await expect(page.getByText(/kod çalıştırması için 24 saat saklanır/)).toBeVisible()
   const upload = page.waitForRequest((r) => r.url().includes("/api/chat/attachments") && r.method() === "POST")
   await page.locator("input[type=file]").setInputFiles({
@@ -98,7 +98,7 @@ test("sandbox: doğal dille Excel isteği → gerçek dosya ya da dürüst ileti
       headers: CSRF,
     })
     expect(published.status()).toBe(200)
-    await page.goto(`/chat?ile=${assistant.id}`)
+    await page.goto(`/chat?assistant=${assistant.id}`)
     const input = page.getByRole("textbox", { name: "Mesajın" })
     await input.fill(
       "2000: 27,2 milyar dolar; 2001: 31,3; 2002: 35,1; 2017: 157; 2018: 168; 2020: 169,5; 2021: 213; 2023: 255,8; " +

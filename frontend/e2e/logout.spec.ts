@@ -14,7 +14,7 @@ test("çıkış: portal oturumu silinir, Keycloak çıkışı onay sormaz, korum
   expect(me.status()).toBe(401)
   // Korumalı sayfa karşılamaya, gidilmek istenen yer ?next ile; "Giriş yap" Keycloak'a götürür
   await page.goto("/api-keys")
-  await expect(page).toHaveURL(/\/hos-geldin\?next=%2Fanahtarlar$/)
+  await expect(page).toHaveURL(/\/welcome\?next=%2Fapi-keys$/)
   await page.getByRole("main").getByRole("link", { name: "Giriş yap" }).click()
   await expect(page).toHaveURL(/localhost:8180\/realms\/hisar/)
 })

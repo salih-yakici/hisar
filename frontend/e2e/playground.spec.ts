@@ -30,7 +30,7 @@ test("playground: asistanla sohbet → süre/token → kod örneği", async ({ p
     })
     expect(published.status()).toBe(200)
 
-    await page.goto(`/playground?mod=model&asistan=${assistant.id}`)
+    await page.goto(`/playground?mod=model&assistant=${assistant.id}`)
     await expect(page.getByRole("heading", { name: "Playground", level: 1 })).toBeVisible()
     await expect(page.getByLabel("Asistan", { exact: true })).toHaveValue(assistant.id)
     await expect(page.getByRole("button", { name: "Düz model" })).toHaveCount(0)

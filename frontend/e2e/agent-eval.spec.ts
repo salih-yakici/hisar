@@ -54,7 +54,7 @@ test("ajan değerlendirmesi: alt asistan, test ortamı, kayıttan senaryo", asyn
     })
 
     // ③ Yetenekler › Diğer asistanlar
-    await page.goto(`/assistants/${hr.id}?step=yetenek`)
+    await page.goto(`/assistants/${hr.id}?step=capabilities`)
     await page.getByRole("button", { name: /^Diğer asistanlar/ }).click()
     await page.getByRole("checkbox", { name: `Politika ${tag}` }).check()
     await page.getByLabel("Ne zaman sorulsun?").fill("Politika ve yan haklar soruları")
@@ -80,7 +80,7 @@ test("ajan değerlendirmesi: alt asistan, test ortamı, kayıttan senaryo", asyn
     expect(policy.slug).toBeTruthy()
 
     // Değerlendirme: bağlı sistemden kaydet → senaryo → kaydet → koş
-    await page.goto(`/assistants/${hr.id}?step=dene`)
+    await page.goto(`/assistants/${hr.id}?step=try`)
     await page.getByRole("tab", { name: "Değerlendir" }).click()
     await page.getByRole("tab", { name: /Soru seti/ }).click()
     await page.getByLabel("Kaydedilecek soru").fill("1002 numaralı personelin kalan izni kaç gün?")

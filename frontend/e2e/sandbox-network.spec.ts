@@ -46,7 +46,7 @@ test("sandbox ağı: izin listesi → internete çıkabilir → izinli alana HTT
   const assistant = (await created.json()) as { id: string }
   try {
     // 2. Form: anahtar kod çalıştırmanın altında, açık
-    await page.goto(`/assistants/${assistant.id}?step=yetenek`)
+    await page.goto(`/assistants/${assistant.id}?step=capabilities`)
     await expect(page.getByRole("switch", { name: "İnternete çıkabilir" })).toBeChecked()
     await snap(page, info, "96-internete-cikabilir")
     expect(
@@ -56,7 +56,7 @@ test("sandbox ağı: izin listesi → internete çıkabilir → izinli alana HTT
     ).toBe(200)
 
     // 3. Sohbet: izinli alana HTTPS + dosya yaz; ikinci turda aynı çalışma alanından oku
-    await page.goto(`/chat?ile=${assistant.id}`)
+    await page.goto(`/chat?assistant=${assistant.id}`)
     const input = page.getByRole("textbox", { name: "Mesajın" })
     await input.fill(
       `run_code aracıyla şu Python kodunu aynen çalıştır: import urllib.request, secrets; v = secrets.token_hex(4); open('kalici.txt', 'w').write(v); print('deger', v, 'durum', urllib.request.urlopen(urllib.request.Request('https://${domain}/', headers={'User-Agent': 'Mozilla/5.0'}), timeout=15).status)`

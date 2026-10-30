@@ -23,9 +23,9 @@ test("dört göz: bayrak → onaya gönder → kendi onaylayamaz → ikinci yön
     /http:\/\/localhost:8180\/realms\/hisar\/login-actions\/action-token\S+/
   )
 
-  // 1. Bayrak: Asistanlar › Asistan ayarları › Yayın kuralları › Dört göz
-  await page.goto("/assistants?tab=ayarlar")
-  await expect(page.getByRole("tab", { name: "Asistan ayarları" })).toHaveAttribute("aria-selected", "true")
+  // 1. Bayrak: Ayarlar › Asistanlar › Yayın kuralları › Dört göz
+  await page.goto("/assistants?tab=settings")
+  await expect(page).toHaveURL(/\/settings\?section=assistants/)
   await expectNoHorizontalScroll(page)
   await snap(page, info, "96-asistan-ayarlari")
   await page.getByRole("switch", { name: "Asistan yayını ve üretime alma" }).click()
@@ -41,7 +41,7 @@ test("dört göz: bayrak → onaya gönder → kendi onaylayamaz → ikinci yön
       headers: CSRF,
     })
     const assistant = (await created.json()) as { id: string; name: string }
-    await page.goto(`/assistants/${assistant.id}?step=dene`)
+    await page.goto(`/assistants/${assistant.id}?step=try`)
     await page.getByRole("button", { name: "Yayınla", exact: true }).click()
     const dialog = page.getByRole("dialog")
     await dialog.getByLabel("Sürüm notu").fill("İlk yayın")

@@ -17,13 +17,13 @@ test("sohbet: genel asistan → geçmiş → yeniden aç", async ({ page }, info
   await input.fill("Tek cümleyle: toplantıyı yarına erteleyen kısa bir mesaj yaz.")
   await input.press("Enter")
   // İlk cevapla konuşma açılır: URL'ye yazılır, 👍/👎 görünür
-  await expect(page).toHaveURL(/k=[0-9a-f-]{36}/, { timeout: 120_000 })
+  await expect(page).toHaveURL(/conversation=[0-9a-f-]{36}/, { timeout: 120_000 })
   await expect(page.getByRole("button", { name: "Beğendim" })).toBeVisible({ timeout: 120_000 })
   const url = page.url()
 
   // Yeni sohbet → boş ekran; geçmişten eski konuşma yeniden açılır
   await page.getByRole("button", { name: "Yeni sohbet" }).first().click()
-  await expect(page).not.toHaveURL(/k=/)
+  await expect(page).not.toHaveURL(/conversation=/)
   // Masaüstünde geçmiş kenarda; mobilde "Geçmiş" çekmecesinde (en yeni üstte)
   let history = page.getByRole("complementary", { name: "Sohbet geçmişi" })
   if (info.project.name === "mobile") {
@@ -54,7 +54,7 @@ test("sohbet: dosya ekle → sor → ek çipi geçmişte", async ({ page }, info
   const input = page.getByRole("textbox", { name: "Mesajın" })
   await input.fill("Ekteki nota göre proje hangi gün başlıyor?")
   await input.press("Enter")
-  await expect(page).toHaveURL(/k=[0-9a-f-]{36}/, { timeout: 120_000 })
+  await expect(page).toHaveURL(/conversation=[0-9a-f-]{36}/, { timeout: 120_000 })
   await expect(page.getByRole("button", { name: "Beğendim" })).toBeVisible({ timeout: 120_000 })
   await page.reload()
   await expect(page.getByRole("list", { name: "Ekli dosyalar" })).toContainText("notlar.txt")

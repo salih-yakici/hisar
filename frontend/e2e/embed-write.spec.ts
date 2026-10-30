@@ -95,7 +95,7 @@ test("gömme: yazmaya izin → ziyaretçi kimliğiyle oturum → pencerede onay 
     ).toBe(200)
 
     // Portal: "Sitene göm" › yazmaya izin ver
-    await page.goto(`/assistants/${assistant.id}?step=dene`)
+    await page.goto(`/assistants/${assistant.id}?step=try`)
     await page.getByRole("tab", { name: "Sitene göm" }).click()
     const panel = page.getByRole("region", { name: "Uygulamana göm" })
     await panel.getByRole("switch", { name: "Gömmeye izin ver" }).click()

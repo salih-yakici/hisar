@@ -42,7 +42,7 @@ test("kurum kuralı: ekle → dene → kapat → sil; bağımlılık uyarısı",
 
     // Kural ekle: izin talebinde 5 günden uzun izin engellenir
     const name = `Uzun izin ${tag}`
-    await page.goto("/mcp?tab=kurallar")
+    await page.goto("/mcp?tab=rules")
     await page
       .getByRole("button", { name: /Kural ekle|İlk kuralı ekle/ })
       .first()
@@ -94,13 +94,13 @@ test("kurum kuralı: ekle → dene → kapat → sil; bağımlılık uyarısı",
     await expectNoHorizontalScroll(page)
     await snap(page, info, "92-bagimlilik-seridi")
 
-    await page.goto("/mcp?tab=baglantilar")
+    await page.goto("/mcp?tab=connections")
     await page.getByRole("button", { name: `${connection.name} bağlantısını sil` }).click()
     await expect(page.getByRole("alertdialog")).toContainText(`Etkilenecek asistanlar: ${assistant.name}`)
     await page.getByRole("button", { name: "Vazgeç" }).click()
 
     // Kuralı sil
-    await page.goto("/mcp?tab=kurallar")
+    await page.goto("/mcp?tab=rules")
     await row.getByRole("button", { name: `${name} kuralını sil` }).click()
     await page.getByRole("button", { name: "Kuralı sil" }).click()
     await expect(list.getByText(name)).toHaveCount(0)

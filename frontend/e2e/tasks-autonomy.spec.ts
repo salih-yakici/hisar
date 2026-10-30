@@ -86,7 +86,7 @@ test("kademe 3: şartlar → onaya gönder → ikinci yönetici onaylar → olay
     expect(tools.status(), await tools.text()).toBe(200)
 
     // Kurum kuralı: "Görevde kendisi yapsın" (portal formundan)
-    await page.goto("/mcp?tab=kurallar")
+    await page.goto("/mcp?tab=rules")
     await page
       .getByRole("button", { name: /Kural ekle|İlk kuralı ekle/ })
       .first()

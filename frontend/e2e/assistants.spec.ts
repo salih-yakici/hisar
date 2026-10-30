@@ -16,10 +16,10 @@ test("asistan: adım adım oluştur (skill + model) → yayınla → düzenle �
     await expect(dialog).toBeHidden()
   }
 
-  // Katalog: şablon tarayıcısı — yedi şablon listede (DS: e-posta, iş takip, IT, finans eklendi), seçilenin önizlemesi
+  // Katalog: şablon tarayıcısı — sekiz şablon listede (DS: e-posta, iş takip, IT, finans eklendi), seçilenin önizlemesi
   await page.goto("/assistants/catalog")
   await expect(page.getByRole("heading", { name: "Katalog" })).toBeVisible()
-  await expect(page.getByRole("list", { name: "Şablonlar" }).getByRole("button")).toHaveCount(7)
+  await expect(page.getByRole("list", { name: "Şablonlar" }).getByRole("button")).toHaveCount(8)
   await page
     .getByRole("list", { name: "Şablonlar" })
     .getByRole("button", { name: /Doküman asistanı/ })
@@ -34,11 +34,11 @@ test("asistan: adım adım oluştur (skill + model) → yayınla → düzenle �
   await expect(page.getByText("Doküman asistanı şablonu", { exact: true })).toBeVisible() // başlangıç özeti
   await page.getByLabel("Asistanın adı").fill(name)
   await page.getByLabel("Asistanın adı").press("Enter")
-  await expect(page).toHaveURL(/step=bilgi/)
+  await expect(page).toHaveURL(/step=knowledge/)
 
   // ② Bilgi tabanı boş geçilebilir · ③ Yetenekler: skill ekle
   await next()
-  await expect(page).toHaveURL(/step=yetenek/)
+  await expect(page).toHaveURL(/step=capabilities/)
   // Gruplar kapalı başlar: başlığa tıklayınca seçenekler açılır
   await expect(page.getByRole("checkbox", { name: /Kısa ve doğrudan/ })).toBeHidden()
   await page.getByRole("button", { name: /^Skill'ler/ }).click()
@@ -53,7 +53,7 @@ test("asistan: adım adım oluştur (skill + model) → yayınla → düzenle �
   await expect(page.getByLabel("Talimat (sistem promptu)")).toHaveValue(/Türkçe cevap veren/)
   await next()
   await next()
-  await expect(page).toHaveURL(/step=dene/)
+  await expect(page).toHaveURL(/step=try/)
   await page.getByRole("button", { name: "Taslak olarak oluştur" }).click()
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible()
   await expect(page.getByText(`“${name}” taslak olarak oluşturuldu; dene ve yayınla.`)).toBeVisible()
@@ -147,7 +147,7 @@ test("yeni asistan: başlangıç seçimi → şablon listesi (arama, kategori, �
   await page.getByRole("button", { name: /Şablondan başla/ }).click()
   await expect(page).toHaveURL(/from=template/)
   const list = page.getByRole("list", { name: "Şablonlar" })
-  await expect(list.getByRole("button")).toHaveCount(7)
+  await expect(list.getByRole("button")).toHaveCount(8)
   await page.getByRole("radio", { name: "Hukuk" }).click()
   await expect(list.getByRole("button")).toHaveCount(1)
   await page.getByRole("radio", { name: "Tümü" }).click()

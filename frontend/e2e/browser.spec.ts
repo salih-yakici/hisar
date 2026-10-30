@@ -38,7 +38,7 @@ test("web tarayıcısı: izin listesi → anahtar → sayfa açılır, forma yaz
   expect(created.status()).toBe(201)
   const assistant = (await created.json()) as { id: string }
   try {
-    await page.goto(`/assistants/${assistant.id}?step=yetenek`)
+    await page.goto(`/assistants/${assistant.id}?step=capabilities`)
     await expect(page.getByRole("switch", { name: "Web tarayıcısı" })).toBeChecked()
     await expectNoHorizontalScroll(page)
     await snap(page, info, "98-web-tarayicisi")
@@ -48,7 +48,7 @@ test("web tarayıcısı: izin listesi → anahtar → sayfa açılır, forma yaz
       ).status()
     ).toBe(200)
 
-    await page.goto(`/chat?ile=${assistant.id}`)
+    await page.goto(`/chat?assistant=${assistant.id}`)
     const input = page.getByRole("textbox", { name: "Mesajın" })
     const card = page.getByRole("group", { name: "Onayın gerekiyor" })
     // Yerel model ara sıra aracı çağırmadan cevaplar: kart gelmezse istek yinelenir (en çok 3 kez)

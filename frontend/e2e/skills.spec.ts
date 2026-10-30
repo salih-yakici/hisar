@@ -47,7 +47,7 @@ test("skill: yaz → yayınla → asistanda seç → skill v2 asistan yayınınd
     headers: CSRF,
   })
   const assistant = (await created.json()) as { id: string }
-  await page.goto(`/assistants/${assistant.id}?step=yetenek`)
+  await page.goto(`/assistants/${assistant.id}?step=capabilities`)
   await page.getByRole("button", { name: /^Skill'ler/ }).click()
   const card = page.locator("label").filter({ hasText: title })
   await expect(card).toContainText("Kurum · v1")
@@ -65,7 +65,7 @@ test("skill: yaz → yayınla → asistanda seç → skill v2 asistan yayınınd
   const body = {
     title,
     description: "Kurumun proje kodu sorulduğunda yükle.",
-    kind: "gorev",
+    kind: "task",
     category: "",
     body: "Kurumun proje kodu KAPLAN-7.",
     files: {},

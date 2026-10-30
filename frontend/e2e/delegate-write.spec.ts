@@ -68,11 +68,11 @@ test("alt asistan: yazma önerisi üstte onay kartı → onay → zincir sürer"
     })
 
     // Formda alt asistanın bilgisi: onaylı yazma açık
-    await page.goto(`/assistants/${boss.id}?step=yetenek`)
+    await page.goto(`/assistants/${boss.id}?step=capabilities`)
     await page.getByRole("button", { name: /Diğer asistanlar/ }).click()
     await expect(page.getByText("Onaylı yazma açık: yazma işlemleri onayına gelir").first()).toBeVisible()
 
-    await page.goto(`/chat?ile=${boss.id}`)
+    await page.goto(`/chat?assistant=${boss.id}`)
     const input = page.getByRole("textbox", { name: "Mesajın" })
     const card = page.getByRole("group", { name: "Onayın gerekiyor" })
     // Yerel model ara sıra aracı çağırmadan cevaplar: kart gelmezse istek yinelenir (en çok 3 kez)

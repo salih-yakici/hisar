@@ -11,7 +11,7 @@ test("landing: hero, katman sarmalı, servisler, SSS, koyu tema", async ({ page 
   await expect(page.getByRole("heading", { level: 1 })).toContainText("kendi sınırlarınızın içinde")
   const figure = page.getByRole("figure")
   await expect(figure).toContainText("dönen bir sarmalın basamakları") // görsel açıklaması
-  const services = page.locator("#servisler li")
+  const services = page.locator("#services li")
   await expect(services.filter({ hasText: "GraphRAG" })).toContainText("Yakında")
   await expect(services.filter({ hasText: "Inference API" })).not.toContainText("Yakında")
   await expect(page.getByRole("main").getByRole("link", { name: "Hesap oluştur" })).toHaveAttribute("href", /register/)
@@ -22,10 +22,10 @@ test("landing: hero, katman sarmalı, servisler, SSS, koyu tema", async ({ page 
   await expect(page.getByRole("link", { name: "İçeriğe atla" })).toBeFocused()
 
   // SSS: klavyeyle açılır
-  const faq = page.locator("#sss summary").first()
+  const faq = page.locator("#faq summary").first()
   await faq.focus()
   await page.keyboard.press("Enter")
-  await expect(page.locator("#sss details").first()).toHaveAttribute("open", "")
+  await expect(page.locator("#faq details").first()).toHaveAttribute("open", "")
   await expect(page.locator("#faq").getByText("Türkiye'deki Bulutpark veri merkezinde", { exact: false })).toBeVisible()
 
   await figure.getByRole("button", { name: "RAGaaS" }).click()
@@ -33,7 +33,7 @@ test("landing: hero, katman sarmalı, servisler, SSS, koyu tema", async ({ page 
   await expect(figure).toContainText("her cevap kaynak numarasıyla")
   if (info.project.name !== "mobile") {
     await page.getByRole("navigation", { name: "Sayfa" }).getByRole("link", { name: "Güvenlik" }).click()
-    await expect(page).toHaveURL(/#guvenlik$/)
+    await expect(page).toHaveURL(/#security$/)
   }
   await page.evaluate(() => window.scrollTo(0, 0))
   await snap(page, info, "05-landing")

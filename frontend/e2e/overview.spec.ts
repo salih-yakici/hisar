@@ -45,7 +45,7 @@ test.describe("Panel", () => {
     await page.keyboard.press("Tab")
     await expect(page.getByRole("link", { name: "İçeriğe atla" })).toBeFocused()
     await page.keyboard.press("Enter")
-    await expect(page.locator("main#icerik")).toBeFocused()
+    await expect(page.locator("main#content")).toBeFocused()
   })
 
   test("yükleniyor ve hata durumları; Tekrar dene kurtarır", async ({ page }, info) => {
