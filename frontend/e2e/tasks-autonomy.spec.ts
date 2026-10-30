@@ -31,9 +31,11 @@ test("kademe 3: şartlar → onaya gönder → ikinci yönetici onaylar → olay
   try {
     // İkinci yönetici (dört göz)
     const second = `e2e-ot3-${tag}@portal.test`
-    expect(
-      (await page.request.post("/api/users", { data: { email: second, role: "owner" }, headers: CSRF })).status()
-    ).toBe(201)
+    const invited = await page.request.post("/api/users", { data: { email: second, role: "owner" }, headers: CSRF })
+    expect(invited.status()).toBe(201)
+    // Kalırsa kurumda iki sahip olur: sonraki projede "son sahip" denetimi sahibi düşürür
+    const secondId = ((await invited.json()) as { id: string }).id
+    cleanup.push(() => page.request.delete(`/api/users/${secondId}`, { headers: CSRF }))
     const invite = await waitForMailLink(
       second,
       /http:\/\/localhost:8180\/realms\/hisar\/login-actions\/action-token\S+/
