@@ -4260,6 +4260,11 @@ export interface components {
              */
             output_format: "markdown" | "text";
             /**
+             * Plan Approval
+             * @default false
+             */
+            plan_approval: boolean;
+            /**
              * Planning
              * @default false
              */
@@ -4271,6 +4276,11 @@ export interface components {
              * @default true
              */
             stream: boolean;
+            /**
+             * Subtasks
+             * @default false
+             */
+            subtasks: boolean;
             /** System Prompt */
             system_prompt: string;
             /**
@@ -5524,6 +5534,11 @@ export interface components {
              */
             suggested_for: string[];
             /**
+             * Tool Scope
+             * @default []
+             */
+            tool_scope: string[];
+            /**
              * Version
              * @default 1
              */
@@ -6069,6 +6084,11 @@ export interface components {
             slug: string;
             /** Title */
             title: string;
+            /**
+             * Tool Scope
+             * @default []
+             */
+            tool_scope: ("documents" | "code" | "browser" | "browser_write" | "connections" | "connections_write")[];
         };
         /** SkillIn */
         SkillIn: {
@@ -6095,6 +6115,11 @@ export interface components {
             kind: "format" | "task";
             /** Title */
             title: string;
+            /**
+             * Tool Scope
+             * @default []
+             */
+            tool_scope: ("documents" | "code" | "browser" | "browser_write" | "connections" | "connections_write")[];
         };
         /**
          * SkillOut
@@ -6136,6 +6161,11 @@ export interface components {
              * @default []
              */
             suggested_for: string[];
+            /**
+             * Tool Scope
+             * @default []
+             */
+            tool_scope: string[];
             /**
              * Version
              * @default 1
@@ -6194,6 +6224,11 @@ export interface components {
             published_by: string | null;
             /** Title */
             title: string;
+            /**
+             * Tool Scope
+             * @default []
+             */
+            tool_scope: string[];
             /** Version */
             version: number;
             /** Warnings */
@@ -6807,6 +6842,11 @@ export interface components {
             slug: string;
             /** Title */
             title: string;
+            /**
+             * Tool Scope
+             * @default []
+             */
+            tool_scope: string[];
         };
         /**
          * TenantStatus

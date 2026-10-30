@@ -9,6 +9,7 @@ const base = {
   category: "Jira",
   description: "Jira araması kuralları.",
   body: "Proje anahtarı ACME.",
+  tool_scope: [],
   files: [{ path: "references/ornek.md", text: "x" }],
 }
 

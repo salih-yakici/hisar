@@ -292,6 +292,11 @@ export function stepLabel(step: ChatStepRef, documents?: DocumentNames): string 
         count: s.count ?? 0,
       })
     default:
+      if (s.tool.startsWith("sub_task:"))
+        return translate("Alt görev ({{skill}}): {{task}}", {
+          skill: s.tool.slice(9),
+          task: String(a.task ?? ""),
+        })
       if (s.tool.startsWith("assistant:"))
         return a.question
           ? translate("Asistana sordu: {{name}} — “{{question}}”", {

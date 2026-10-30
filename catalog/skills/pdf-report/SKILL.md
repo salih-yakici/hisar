@@ -3,6 +3,7 @@ name: pdf-report
 description: >-
   Hesaplanmış sonuçlardan başlıklı, tablolu ve grafikli, Türkçe karakterleri doğru bir PDF rapor üretir. Kullanıcı
   PDF, yönetici raporu ya da grafikli rapor istediğinde yükle. Kod çalıştırma açık asistanda çalışır.
+tool-scope: code
 metadata:
   title: PDF rapor
   kind: task

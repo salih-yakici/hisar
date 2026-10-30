@@ -1,5 +1,5 @@
 /** Skill düzenleyici alanları (ADR-045): tür, gövde (SKILL.md), ek dosyalar. */
-import { useFieldArray, useWatch } from "react-hook-form"
+import { Controller, useFieldArray, useWatch } from "react-hook-form"
 import type { UseFormReturn } from "react-hook-form"
 import { CheckIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { FORMAT_BODY_MAX, TASK_BODY_MAX } from "../../schema"
+import { FORMAT_BODY_MAX, TASK_BODY_MAX, TOOL_SCOPES } from "../../schema"
 import type { SkillValues } from "../../schema"
 
 type Form = UseFormReturn<SkillValues>
@@ -93,6 +93,50 @@ export function BodyField({ form }: { form: Form }) {
         />
       )}
     </FormField>
+  )
+}
+export function ToolScopeField({ form }: { form: Form }) {
+  const { t } = useTranslation()
+  const kind = useWatch({ control: form.control, name: "kind" })
+  if (kind === "format") return null
+  const labels: Record<(typeof TOOL_SCOPES)[number], string> = {
+    documents: t("Belgeler"),
+    code: t("Kod çalıştırma"),
+    browser: t("Web tarayıcısı (okuma)"),
+    browser_write: t("Web tarayıcısı (onaylı yazma)"),
+    connections: t("Bağlı sistemler (okuma)"),
+    connections_write: t("Bağlı sistemler (onaylı yazma)"),
+  }
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="text-sm font-medium">{t("Alt görevde görebileceği araçlar")}</legend>
+      <p className="text-[13px] text-muted-foreground">
+        {t(
+          "Asistan bu skill'le alt görev açtığında alt ajan yalnızca seçtiğin araç gruplarını görür; asistanda olmayan araç eklenmez. Hiçbiri seçili değilse okuma araçları."
+        )}
+      </p>
+      <Controller
+        control={form.control}
+        name="tool_scope"
+        render={({ field }) => (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {TOOL_SCOPES.map((scope) => (
+              <label key={scope} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-[var(--primary)]"
+                  checked={field.value.includes(scope)}
+                  onChange={(e) =>
+                    field.onChange(e.target.checked ? [...field.value, scope] : field.value.filter((v) => v !== scope))
+                  }
+                />
+                {labels[scope]}
+              </label>
+            ))}
+          </div>
+        )}
+      />
+    </fieldset>
   )
 }
 export function FilesField({ form }: { form: Form }) {

@@ -3017,6 +3017,11 @@
             "title": "Output Format",
             "type": "string"
           },
+          "plan_approval": {
+            "default": false,
+            "title": "Plan Approval",
+            "type": "boolean"
+          },
           "planning": {
             "default": false,
             "title": "Planning",
@@ -3033,6 +3038,11 @@
           "stream": {
             "default": true,
             "title": "Stream",
+            "type": "boolean"
+          },
+          "subtasks": {
+            "default": false,
+            "title": "Subtasks",
             "type": "boolean"
           },
           "system_prompt": {
@@ -6404,6 +6414,14 @@
             "title": "Suggested For",
             "type": "array"
           },
+          "tool_scope": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Tool Scope",
+            "type": "array"
+          },
           "version": {
             "default": 1,
             "title": "Version",
@@ -7898,6 +7916,22 @@
             "minLength": 1,
             "title": "Title",
             "type": "string"
+          },
+          "tool_scope": {
+            "default": [],
+            "items": {
+              "enum": [
+                "documents",
+                "code",
+                "browser",
+                "browser_write",
+                "connections",
+                "connections_write"
+              ],
+              "type": "string"
+            },
+            "title": "Tool Scope",
+            "type": "array"
           }
         },
         "required": [
@@ -7951,6 +7985,22 @@
             "minLength": 1,
             "title": "Title",
             "type": "string"
+          },
+          "tool_scope": {
+            "default": [],
+            "items": {
+              "enum": [
+                "documents",
+                "code",
+                "browser",
+                "browser_write",
+                "connections",
+                "connections_write"
+              ],
+              "type": "string"
+            },
+            "title": "Tool Scope",
+            "type": "array"
           }
         },
         "required": [
@@ -8021,6 +8071,14 @@
               "type": "string"
             },
             "title": "Suggested For",
+            "type": "array"
+          },
+          "tool_scope": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Tool Scope",
             "type": "array"
           },
           "version": {
@@ -8164,6 +8222,14 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "tool_scope": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Tool Scope",
+            "type": "array"
           },
           "version": {
             "title": "Version",
@@ -9706,6 +9772,14 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "tool_scope": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Tool Scope",
+            "type": "array"
           }
         },
         "required": [

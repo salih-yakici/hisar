@@ -10,6 +10,8 @@ import {
   XIcon,
 } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { PLAN_TOOL, PlanCard } from "./steps"
+import type { PlanItem } from "./steps"
 
 import { Button } from "@/components/ui/button"
 import type { ChatActionResult, ChatDecision, ChatPendingAction } from "@/lib/chat/types"
@@ -41,6 +43,8 @@ export function ActionApproval({
   const expired = left === 0
   const minutes = Math.ceil(left / 60_000)
   const entries = Object.entries(action.arguments)
+  const plan =
+    action.tool === PLAN_TOOL && Array.isArray(action.arguments.todos) ? (action.arguments.todos as PlanItem[]) : null
   const open = !decided && !expired && onDecide
   const [mode, setMode] = useState<"card" | "edit" | "note">("card")
   return (
@@ -68,7 +72,8 @@ export function ActionApproval({
           </span>
         </div>
       </div>
-      {entries.length > 0 && (
+      {plan && <PlanCard items={plan} />}
+      {!plan && entries.length > 0 && (
         <dl className="grid gap-x-4 gap-y-1.5 text-[13px] sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]">
           {entries.map(([key, value]) => (
             <ArgumentRow key={key} name={key} value={value} />

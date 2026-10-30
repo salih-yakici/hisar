@@ -420,5 +420,9 @@
   "Yeni": "New",
   "Çok adımlı işte önce yapılacaklar listesini yazar ve ilerledikçe işaretler; liste sohbette ve görevde görünür.": "In multi-step work it first writes a to-do list and checks items off as it goes; the list shows in chat and in tasks.",
   "Görevde": "In tasks",
-  "Her görev koşusu temiz başlar; önceki koşulardan yalnızca görev belleğindeki notlar gelir. Sohbette ve API'de etkisizdir.": "Every task run starts clean; only the notes in task memory carry over from earlier runs. No effect in chat or the API."
+  "Her görev koşusu temiz başlar; önceki koşulardan yalnızca görev belleğindeki notlar gelir. Sohbette ve API'de etkisizdir.": "Every task run starts clean; only the notes in task memory carry over from earlier runs. No effect in chat or the API.",
+  "İşi alt görevlere böl": "Split work into sub-tasks",
+  "Planı önce bana sor": "Ask me about the plan first",
+  "Asistan ilk planı onaya sunar; onaylamadan işe başlamaz. Otonom görevlerde (kademe 3–4) sorulmaz.": "The assistant submits its first plan for approval and does not start until you approve. Not asked in autonomous tasks (levels 3–4).",
+  "Çok adımlı işte her parçayı ayrı bir alt ajan yapar ve yalnızca skill'inin izin verdiği araçları görür. Kayıt açma gibi yazma işlemleri yalnızca yazma izni olan skill'in alt görevinde yapılır.": "In multi-step work each part is done by a separate sub-agent that sees only the tools its skill allows. Write actions such as creating a ticket happen only in a sub-task whose skill allows writing."
 }

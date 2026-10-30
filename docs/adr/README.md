@@ -3404,3 +3404,17 @@ koşusu, görevin ortak thread'i (OT O3 K5) yüzünden sonraki koşulara taşın
 **Kanıt.**
 - Tam takım; özet, tur sınırı, görev thread'i ve konuşma özeti testleri.
 - `make eval-patterns` (AM1) sunucuda güçlü modelle önce / sonra; TL koşar, rapor `evals/reports/`.
+
+
+## ADR-083 — Alt görev: orkestratör ve skill kapsamlı alt ajan (AM3, 2026-10-30)
+
+**Bağlam.** `docs/planlar/AM.md`. Tek düz döngüde ajan bütün araçları görüyor, alt asistana yalnızca metin gidiyordu.
+
+**Karar.** Sabit graf değil orkestratör deseni (Anthropic, Claude Code). `sub_task` aracı, asistanın daraltılmış kopyasını
+aynı motordan iç içe grafik olarak koşar. Skill'e `tool_scope` (yalnızca daraltır; göç 0079). Kökte yazma aracı yok. Ortak
+çalışma alanı, `response_format` ile tipli sonuç, isteğe bağlı plan onayı. Görev başına sabit sınır yok (TL): sınırlar
+varsayılan kapalı, kurum Ayarlar'dan koyar.
+
+**Reddedilenler.** Her işte sabit plan grafı (yalnızca ölçüm gerektirirse, AM7), ayrı rol kavramı, deepagents.
+
+**Kanıt.** Birim testleri; `make eval-patterns path=orchestrator` sunucuda güçlü modelle (TL). Ölçüm sonrası düzeltmeler ayrı.

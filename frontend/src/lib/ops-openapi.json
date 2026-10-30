@@ -263,6 +263,11 @@
             "title": "Output Format",
             "type": "string"
           },
+          "plan_approval": {
+            "default": false,
+            "title": "Plan Approval",
+            "type": "boolean"
+          },
           "planning": {
             "default": false,
             "title": "Planning",
@@ -279,6 +284,11 @@
           "stream": {
             "default": true,
             "title": "Stream",
+            "type": "boolean"
+          },
+          "subtasks": {
+            "default": false,
+            "title": "Subtasks",
             "type": "boolean"
           },
           "system_prompt": {

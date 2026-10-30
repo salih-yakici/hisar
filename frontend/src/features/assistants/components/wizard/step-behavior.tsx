@@ -135,6 +135,34 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
             />
           )}
         />
+        <Controller
+          control={form.control}
+          name="plan_approval"
+          render={({ field }) => (
+            <ToggleCard
+              checked={field.value}
+              onChange={field.onChange}
+              title={t("Planı önce bana sor")}
+              body={t(
+                "Asistan ilk planı onaya sunar; onaylamadan işe başlamaz. Otonom görevlerde (kademe 3–4) sorulmaz."
+              )}
+            />
+          )}
+        />
+        <Controller
+          control={form.control}
+          name="subtasks"
+          render={({ field }) => (
+            <ToggleCard
+              checked={field.value}
+              onChange={field.onChange}
+              title={t("İşi alt görevlere böl")}
+              body={t(
+                "Çok adımlı işte her parçayı ayrı bir alt ajan yapar ve yalnızca skill'inin izin verdiği araçları görür. Kayıt açma gibi yazma işlemleri yalnızca yazma izni olan skill'in alt görevinde yapılır."
+              )}
+            />
+          )}
+        />
       </div>
       <FormField
         id="wz-prompt"

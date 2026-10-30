@@ -201,7 +201,8 @@ class AgentRunner:
                            api_write=assistant.api_write, embed_write=ctx.embed_write, task_level=caller.task_level)
         decision = action(body)
         # Alt asistanın yazma önerisi (ADR-054) üst çalıştırmanın kartıdır: kendi yazması olmayan asistan da karar alır
-        if decision is not None and write != "approve" and not (assistant.delegates and ctx.approvals_ready):
+        if decision is not None and write != "approve" and not (
+                (assistant.delegates or assistant.subtasks or assistant.plan_approval) and ctx.approvals_ready):
             raise AppError("mcp_action_not_found", 404, "Onay bekleyen işlem bulunamadı")
         if not await self._gate.try_enter(tenant, await self._limits.get(tenant, Limit.AGENT_CONCURRENCY)):
             exc = AppError("agent_busy", 429, "Eşzamanlı asistan sınırı dolu; biraz sonra tekrar dene")

@@ -784,6 +784,11 @@ export interface components {
              */
             output_format: "markdown" | "text";
             /**
+             * Plan Approval
+             * @default false
+             */
+            plan_approval: boolean;
+            /**
              * Planning
              * @default false
              */
@@ -795,6 +800,11 @@ export interface components {
              * @default true
              */
             stream: boolean;
+            /**
+             * Subtasks
+             * @default false
+             */
+            subtasks: boolean;
             /** System Prompt */
             system_prompt: string;
             /**

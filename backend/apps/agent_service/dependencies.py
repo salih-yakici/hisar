@@ -38,6 +38,8 @@ from modules.harness.ports import (
     DocumentSearch,
     Library,
     ModelGateway,
+    PendingAction,  # noqa: F401 — ölçüm bağlama noktası (AM3)
+    StoredAssistant,  # noqa: F401 — ölçüm bağlama noktası (AM3)
     TenantGuard,
     TenantLimits,
 )
@@ -152,6 +154,28 @@ def build_harness_agent(http: httpx.AsyncClient, key: str, model_name: str, tool
     layers = [middleware] + ([context_budget(room, lambda used: None)] if room is not None else [])
     return build_agent(model, [hisar_tool(t, lambda args, n=t["function"]["name"]: run_tool(n, args)) for t in tools],
                        system, layers, checkpointer=checkpointer)
+
+
+def build_eval_runner(http: httpx.AsyncClient, model_name: str, context: int, limits, directory, client, pending,
+                      store, skills: dict, saver) -> AgentRunner:
+    """Motor ölçümü (evals/patterns, AM3): gerçek model + gerçek motor (`AgentRunner`), sahte bağlı sistem ve depo."""
+    async def checkpoints(tenant_id):
+        return saver
+
+    class _NoSearch:
+        async def search(self, caller, collection_ids, query, top_k):
+            return []
+
+    class _NoLibrary:
+        async def visible_collections(self, tenant_id, groups, requested):
+            return ()
+
+        async def collection_grants(self, tenant_id, collection_ids):
+            return (), ()
+
+    return AgentRunner(LiteLLMGateway(http), limits, _NoSearch(), _NoLibrary(), ConcurrencyGate(), store, skills,
+                       directory, client, pending=pending, checkpoints=checkpoints,
+                       model_name=lambda role: model_name, model_context=lambda role: context)
 
 
 def build_run_service(state, handle) -> RunService:

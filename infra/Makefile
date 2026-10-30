@@ -158,8 +158,8 @@ eval-tools: ## Araç seçimi ölçümü (ADR-048): Recall@1/3/8, MRR, eşik → 
 eval-harness: ## Harness güvenilirliği (ADR-050, SB): boş cevap, geçersiz argüman, sahte dosya, yedek model; make eval-harness [r=3] [n=45] [k=file]
 	cd ../backend && uv run python ../evals/harness/run_eval.py $(if $(r),-r $(r),) $(if $(n),-n $(n),) $(if $(k),-k $(k),)
 
-eval-patterns: ## İş biçimi ölçümü (AM1): sıra, yasak araç, bilgi; uzun görev ve uzun sohbet; make eval-patterns [r=2] [k=okuma_yazma|uzun] [runs=10] [long=0]
-	cd ../backend && uv run python ../evals/patterns/run_eval.py $(if $(r),-r $(r),) $(if $(k),-k $(k),) $(if $(runs),--runs $(runs),) $(if $(filter 0,$(long)),--no-long,)
+eval-patterns: ## İş biçimi ölçümü (AM1): sıra, yasak araç, bilgi; uzun görev ve uzun sohbet; make eval-patterns [r=2] [k=okuma_yazma|uzun] [runs=10] [long=0] [path=orchestrator]
+	cd ../backend && uv run python ../evals/patterns/run_eval.py $(if $(r),-r $(r),) $(if $(k),-k $(k),) $(if $(runs),--runs $(runs),) $(if $(filter 0,$(long)),--no-long,) $(if $(path),--path $(path),)
 
 eval-guard: ## Anlamsal koruma ölçümü: make eval-guard c=kelime | c=llm:hisar-qwen2.5-14b [n=20] → evals/reports/
 	cd ../backend && uv run python ../evals/guardrails/run_eval.py $(c) $(if $(n),-n $(n),)

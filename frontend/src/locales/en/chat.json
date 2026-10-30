@@ -46,5 +46,6 @@
   "Tamam: ": "Done: ",
   "Sürüyor: ": "In progress: ",
   "Bekliyor: ": "Pending: ",
-  "Planı güncelledi ({{done}}/{{count}} tamam)": "Updated the plan ({{done}}/{{count}} done)"
+  "Planı güncelledi ({{done}}/{{count}} tamam)": "Updated the plan ({{done}}/{{count}} done)",
+  "Alt görev ({{skill}}): {{task}}": "Sub-task ({{skill}}): {{task}}"
 }

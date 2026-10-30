@@ -214,5 +214,8 @@
   "Tamamlanan çalışmanın cevabı sana e-postayla gelir; kişisel veriler kurumun koruma kurallarıyla maskelenir. Dosyalar portalda kalır.": "The answer of each completed run is emailed to you; personal data is masked by your organization's guardrails. Files stay in the portal.",
   "Kurumunda kapalı. Kurum sahibi Görev ayarları › E-posta'dan açabilir.": "Turned off in your organization. The owner can enable it under Task settings › Email.",
   "Görev sonucu maskeli e-postayla gönderilebilir (1/0)": "Task results may be emailed, masked (1/0)",
-  "Görev sonucunu e-postayla gönderme kurumunda kapalı. Kurum sahibi Görev ayarları › E-posta'dan açabilir.": "Emailing task results is turned off in your organization. The owner can enable it under Task settings › Email."
+  "Görev sonucunu e-postayla gönderme kurumunda kapalı. Kurum sahibi Görev ayarları › E-posta'dan açabilir.": "Emailing task results is turned off in your organization. The owner can enable it under Task settings › Email.",
+  "Koşu başına alt görev (0 = sınırsız)": "Sub-tasks per run (0 = unlimited)",
+  "Koşu başına jeton bütçesi (0 = sınırsız)": "Token budget per run (0 = unlimited)",
+  "Alt görev sonucunun uzunluğu (karakter)": "Sub-task result length (characters)"
 }

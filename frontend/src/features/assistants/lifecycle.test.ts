@@ -12,6 +12,8 @@ const base: Definition = {
   code_exec: false,
   code_network: false,
   planning: false,
+  subtasks: false,
+  plan_approval: false,
   task_memory: false,
   browser: false,
   api_write: "off",

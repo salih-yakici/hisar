@@ -93,5 +93,13 @@
   "Skill'leri kurum yöneticisi yönetir.": "Skills are managed by your organization's admin.",
   "Bu skill bulunamadı: silinmiş olabilir.": "This skill wasn't found: it may have been deleted.",
   "Skill'lere dön": "Back to skills",
-  "Asistanların bir işi nasıl yapacağını anlatan yönergeler. Platformun hazır skill'lerini kullan ya da kurumuna özel skill yaz.": "Instructions that tell agents how to do a job. Use the platform's ready-made skills or write your own."
+  "Asistanların bir işi nasıl yapacağını anlatan yönergeler. Platformun hazır skill'lerini kullan ya da kurumuna özel skill yaz.": "Instructions that tell agents how to do a job. Use the platform's ready-made skills or write your own.",
+  "Alt görevde görebileceği araçlar": "Tools it can see in a sub-task",
+  "Asistan bu skill'le alt görev açtığında alt ajan yalnızca seçtiğin araç gruplarını görür; asistanda olmayan araç eklenmez. Hiçbiri seçili değilse okuma araçları.": "When the assistant opens a sub-task with this skill, the sub-agent sees only the tool groups you select; it never gains tools the assistant lacks. If none is selected: read tools.",
+  "Belgeler": "Documents",
+  "Kod çalıştırma": "Code execution",
+  "Web tarayıcısı (okuma)": "Web browser (read)",
+  "Web tarayıcısı (onaylı yazma)": "Web browser (approved write)",
+  "Bağlı sistemler (okuma)": "Connected systems (read)",
+  "Bağlı sistemler (onaylı yazma)": "Connected systems (approved write)"
 }

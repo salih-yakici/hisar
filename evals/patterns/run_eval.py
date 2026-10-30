@@ -1,6 +1,6 @@
 """İş biçimi ölçümü (AM1, docs/planlar/AM.md §4): gerçek model + gerçek çerçeve (create_agent + HisarMiddleware),
 sahte araçlar ve kayıtlı yanıtlar (`scenarios.yaml`). Bugünkü tek döngünün taban puanı; AM3'te orkestratör yolu aynı
-setle ölçülür.
+setle ölçülür (`--path orchestrator`, gerçek motor: `evals/engine_bench.py`).
 
 Ölçülen: doğru sıra, yasak araç, gerekli argüman, cevapta bilgi, belirsizlikte soru, adım, süre, jeton. Ayrıca uzun
 görev (aynı thread'de art arda koşu, ürünün bağlam bütçesiyle) ve uzun sohbet (geçmiş penceresi). Veritabanı
@@ -24,6 +24,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "backend"))
 sys.path.insert(0, str(HERE.parent))
 
+import engine_bench  # noqa: E402
 import experiments  # noqa: E402
 import httpx  # noqa: E402
 import yaml  # noqa: E402
@@ -168,6 +169,25 @@ class Bench:
                 "seconds": round(time.perf_counter() - t0, 2),
                 "answer": answer[:ANSWER_PREVIEW]}       # sentetik set: puanın elle denetimi için raporda
 
+    async def engine_scenario(self, s: dict, assistant: str, orchestrator: bool, context: int) -> dict:
+        """Gerçek motor (AM3): taban tek döngü ya da orkestratör; aynı senaryo, aynı puan."""
+        async def respond_tool(name: str, args: dict) -> str:
+            return respond(s, name, args)
+        content = s["q"].strip()
+        if s.get("attachment"):
+            content = (f"Kullanıcının eklediği dosya:\n\n### {s['attachment']['name']}\n{s['attachment']['text']}\n\n"
+                       f"{content}")
+        out = await engine_bench.run_scenario(
+            self.http, self.key, self.model, context, HERE.parents[1] / "infra" / "limits.toml",
+            [TOOLS[n] for n in s["tools"]], assistant, content, respond_tool, orchestrator)
+        sc = score(s.get("check") or {}, out["calls"], out["answer"])
+        return {"id": s["id"], "kind": s["kind"], "passed": sc.passed, "order_ok": sc.order_ok,
+                "forbidden": sc.forbidden_hit, "missing_tools": sc.missing_tools, "missing_args": sc.missing_args,
+                "missing_facts": sc.missing_facts, "asked": sc.asked, "error": out["error"],
+                "empty": not out["answer"].strip(), "tools": [n for n, _ in out["calls"]],
+                "steps": len(out["calls"]), "subtasks": out["subtasks"], "tokens": out["tokens"],
+                "retries": 0, "seconds": out["seconds"], "answer": out["answer"][:ANSWER_PREVIEW]}
+
     async def long_task(self, spec: dict, assistant: str, runs: int) -> list[dict]:
         """Görevin ortak thread'i: her koşu aynı thread'e yalnızca kendi isteğini ekler (geçmiş checkpoint'te)."""
         saver, thread, rows = InMemorySaver(), str(uuid.uuid4()), []
@@ -229,9 +249,9 @@ def _rate(rows: list[dict], key: str) -> str:
 
 
 def report(rows: list[dict], tasks: list[list[dict]], chats: list[dict], model: str, room: int, repeats: int,
-           elapsed: float) -> str:
+           elapsed: float, path: str = "base") -> str:
     lines = [f"# İş biçimi ölçümü (AM1) — {date.today().isoformat()}", "",
-             f"Model: `{model}` (strong). Yol: bugünkü tek döngü (taban). Bağlam bütçesi {room} jeton, tur sınırı "
+             f"Model: `{model}` (strong). Yol: {path}. Bağlam bütçesi {room} jeton, tur sınırı "
              f"{MAX_TURNS}, tekrar {repeats}. Süre: {elapsed / 60:.1f} dk.", "",
              "| Biçim | Geçti | Sıra doğru | Yasak araç | Eksik araç | Eksik bilgi | Ort. adım | Ort. jeton "
              "| Ort. süre |",
@@ -292,6 +312,8 @@ async def main() -> int:
     ap.add_argument("-k", default="", help="yalnızca bu biçim (ör. okuma_yazma); 'uzun' yalnızca uzun senaryolar")
     ap.add_argument("--runs", type=int, default=0, help="uzun görev koşu sayısı (varsayılan setteki)")
     ap.add_argument("--no-long", action="store_true", help="uzun görev ve uzun sohbeti atla")
+    ap.add_argument("--path", choices=("base", "orchestrator"), default="base",
+                    help="base: bugünkü tek döngü; orchestrator: gerçek motor + sub_task (AM3)")
     args = ap.parse_args()
     s = EvalSettings()
     if not s.litellm_master_key:
@@ -300,7 +322,8 @@ async def main() -> int:
     data = yaml.safe_load((HERE / "scenarios.yaml").read_text(encoding="utf-8"))
     cat = catalog(s.models_file, s.model_backend)
     model, fallback = cat.name("strong"), cat.fallback("strong")
-    room = input_budget(cat.model("strong").context, OUTPUT_CAP, INPUT_CAP)
+    context = cat.model("strong").context
+    room = input_budget(context, OUTPUT_CAP, INPUT_CAP)
     scenarios = [x for x in data["scenarios"] if not args.k or x["kind"] == args.k] if args.k != "uzun" else []
     long_on = not args.no_long and args.k in ("", "uzun")
     started, rows, tasks, chats = time.perf_counter(), [], [], []
@@ -317,6 +340,8 @@ async def main() -> int:
             for rep in range(args.r):
                 if items:
                     async def task(item: dict) -> dict:
+                        if args.path == "orchestrator":
+                            return await bench.engine_scenario(item["scenario"], data["assistant"], True, context)
                         return await bench.scenario(item["scenario"], data["assistant"])
 
                     def progress(res: experiments.Result, rep=rep) -> None:
@@ -325,7 +350,7 @@ async def main() -> int:
                               f"{' → '.join(o['tools']) or '—'} ({o['seconds']:.0f} sn)", flush=True)
 
                     done, url = await experiments.run("hisar-eval/patterns", "İş biçimleri (sahte araçlar, AM1)",
-                                                 experiments.run_name(f"taban-{rep + 1}"), items, task,
+                                                 experiments.run_name(f"{args.path}-{rep + 1}"), items, task,
                                                  [_evaluate], progress)
                     rows += [d.output for d in done]
                     if url:
@@ -340,8 +365,8 @@ async def main() -> int:
                             json={"keys": [token]})
     elapsed = time.perf_counter() - started
     REPORTS.mkdir(exist_ok=True)
-    out = REPORTS / f"{date.today().isoformat()}-patterns.md"
-    out.write_text(report(rows, tasks, chats, model, room, args.r, elapsed), encoding="utf-8")
+    out = REPORTS / f"{date.today().isoformat()}-patterns-{args.path}.md"
+    out.write_text(report(rows, tasks, chats, model, room, args.r, elapsed, args.path), encoding="utf-8")
     print(out)
     return 0
 

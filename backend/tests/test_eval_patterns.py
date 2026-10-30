@@ -70,3 +70,45 @@ def test_scenario_set_is_consistent():
         assert named <= set(s["tools"]), s["id"]
     assert kinds == dict.fromkeys(("dis_ic_karar", "okuma_hesap_dosya", "okuma_yazma", "paralel", "belirsiz"), 2)
     assert set(SET["long_task"]["tools"]) <= set(patterns.TOOLS)
+
+
+async def test_engine_path_runs_orchestrator_and_counts_proposed_write():
+    """AM3: motor yolu gerçek `AgentRunner` ile; alt görev, kapsam ve yazma önerisi (kart) ölçülür. Model sahte."""
+    import json
+    from pathlib import Path
+
+    import engine_bench
+
+    calls = []
+
+    script = [
+        {"tool_calls": [{"id": "a", "type": "function", "function": {"name": "sub_task", "arguments": json.dumps(
+            {"skill": "record", "task": "Kayıt aç"})}}]},
+        {"tool_calls": [{"id": "b", "type": "function", "function": {"name": "bench__jira_search", "arguments": "{}"}}]},
+        {"tool_calls": [{"id": "c", "type": "function", "function": {"name": "bench__jira_create_issue",
+                                                                     "arguments": "{\"project\": \"X\"}"}}]},
+    ]
+
+    class Gateway:
+        async def complete(self, caller, body):
+            calls.append(body)
+            return {"choices": [{"message": {"role": "assistant", "content": None, **script.pop(0)}}], "usage": {}}
+
+    original = engine_bench.build_eval_runner
+
+    def with_gateway(http, *a, **k):
+        runner = original(http, *a, **k)
+        runner._engine._models = Gateway()
+        return runner
+    engine_bench.build_eval_runner = with_gateway
+    try:
+        async def respond(name, args):
+            return "0 kayıt"
+        tools = [patterns.TOOLS[n] for n in ("jira_search", "jira_create_issue")]
+        out = await engine_bench.run_scenario(None, "k", "m", 32768, Path(EVALS.parent / "infra" / "limits.toml"), tools,
+                                              "Sen asistansın.", "Kayıt aç", respond, True)
+    finally:
+        engine_bench.build_eval_runner = original
+    assert [n for n, _ in out["calls"]] == ["jira_search", "jira_create_issue"] and out["error"] is None
+    root = {t["function"]["name"] for t in calls[0]["tools"]}
+    assert "sub_task" in root and "bench__jira_create_issue" not in root

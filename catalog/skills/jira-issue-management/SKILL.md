@@ -3,6 +3,7 @@ name: jira-issue-management
 description: >-
   Jira'da kayıt oluşturma, güncelleme, durum değiştirme (geçiş) ve yorum ekleme adımları. Kullanıcı bir kaydı
   açmak, değiştirmek, ilerletmek ya da kayda not düşmek istediğinde yükle.
+tool-scope: connections_write
 metadata:
   title: Jira kayıt yönetimi
   kind: task

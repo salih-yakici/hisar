@@ -10,6 +10,15 @@ const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/
 const FILE_PATH = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}(?:\/[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}){0,2}$/
 const FILE_EXT = /\.(md|txt|json|ya?ml|csv|xml|html|sql|py|sh|js|ts)$/i
 
+export const TOOL_SCOPES = [
+  "documents",
+  "code",
+  "browser",
+  "browser_write",
+  "connections",
+  "connections_write",
+] as const
+
 export const skillSchema = z
   .object({
     slug: z.string().regex(SLUG, k("Kısa ad küçük harf, rakam ve tireden oluşmalı (en çok 64).")),
@@ -18,6 +27,7 @@ export const skillSchema = z
     category: z.string().trim().max(40, k("Kategori en çok 40 karakter.")),
     description: z.string().trim().min(1, k("Açıklama gerekli.")).max(1024, k("Açıklama en çok 1024 karakter.")),
     body: z.string().trim().min(1, k("Yönerge gerekli.")),
+    tool_scope: z.array(z.enum(TOOL_SCOPES)),
     files: z
       .array(
         z.object({

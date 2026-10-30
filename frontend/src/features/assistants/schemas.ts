@@ -63,6 +63,8 @@ export const wizardSchema = z.object({
   code_exec: z.boolean(), // kod çalıştırma, sandbox (ADR-042)
   code_network: z.boolean(), // sandbox'tan kurumun izin listesine HTTPS (ADR-053)
   planning: z.boolean(), // otonom görevde uzun işte plan (OT O4)
+  subtasks: z.boolean(), // işi skill kapsamlı alt görevlere böl (AM3)
+  plan_approval: z.boolean(), // ilk plan kullanıcı onayına düşer (AM3)
   task_memory: z.boolean(), // otonom görevde görev belleği (OT O4)
   browser: z.boolean(), // web tarayıcısı (TA, ADR-078)
   api_write: z.enum(["off", "approve", "auto"]), // API'de yazma (ADR-046)
@@ -106,6 +108,8 @@ export const WIZARD_STEPS = [
       "code_exec",
       "code_network",
       "planning",
+      "subtasks",
+      "plan_approval",
       "task_memory",
       "browser",
       "api_write",

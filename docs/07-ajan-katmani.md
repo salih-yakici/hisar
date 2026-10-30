@@ -241,6 +241,25 @@ oturumda ziyaretçi kimliği varsa onaylı, yoksa araç yok. Onaylayan özne: `u
 onayda duran çalıştırma `requires_action` olur, karar `hisar_action` olarak aynı thread'i sürdürür. API ekleri
 (`attachments`) sandbox'ın `input/` klasörüne; üretilen dosya `generated_files.run_id` ile çalıştırmaya bağlanır.
 
+## Alt görev (AM3, ADR-083)
+
+Asistan ayarı `subtasks` açıkken orkestratör (bugünkü döngü) `sub_task(skill, task, expected_output)` aracını alır.
+- **Alt ajan ayrı motor değil:** asistanın daraltılmış kopyası (`domain/subtask.py`) aynı motordan iç içe grafik olarak
+  geçer; temiz bağlam, skill yöntemi talimatta; plan, görev belleği ve iç içe alt görev yok.
+- **Kapsam:** skill'in `tool-scope`'u (`documents`, `code`, `browser`, `browser_write`, `connections`,
+  `connections_write`) ile asistanın araçlarının kesişimi; skill araç vermez. Boşsa okuma araçları. Bağlı sistem araçları
+  iş tanımına göre seçilir.
+- **Yazma:** kökte yazma aracı yok. Yazma yalnızca kapsamı yazma içeren alt görevde; onay kökte tek kart (ADR-054).
+- **Ortak çalışma alanı:** kökün kod ve tarayıcı oturumu; teslim ve kapanış kökte; tarayıcı adımları sırayla.
+- **Sonuç:** `response_format` (`SubTaskResult`: `summary`, `findings`, `files`, `status`); doldurulmazsa metin özet.
+- **Sınırlar:** `subtasks_per_run`, `run_token_budget` varsayılan sınırsız, kurum Ayarlar'dan koyar; paralellik kurum
+  kapısından.
+- **Bilinçli sınırlar:** sıra garantisi yok (plan ve talimat); onaydan sonra `ara/` dosyaları görev ve API'de kalıcı
+  değil.
+
+**Plan onayı:** `plan_approval` açıkken ilk `write_todos` onay kartına düşer (düzenle, reddet); güncellemeler sorulmaz,
+görevde kademe 3–4 sorulmaz.
+
 ## Değerlendirme, alt asistan, ortamlar (H7, ADR-047)
 
 - **Değerlendirme kanalı bağlı sisteme gitmez**: `metadata.hisar_eval = {tools, mocks}` (yalnızca portal sohbet

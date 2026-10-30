@@ -4,6 +4,7 @@ description: >-
   BT değişiklik talebi (acil ya da olağan) hazırlar: gerekçe, etki, uygulama adımları, test, geri dönüş, iletişim;
   cihaz başına komut taslağı ve kullanıcı duyurusu. Değişiklik kaydı, CAB talebi, bakım planı ya da "bunu nasıl
   uygularız" istendiğinde yükle.
+tool-scope: documents
 metadata:
   title: Değişiklik talebi
   kind: task

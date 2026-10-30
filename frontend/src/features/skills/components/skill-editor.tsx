@@ -14,7 +14,7 @@ import type { TenantSkill } from "../api"
 import { useCreateSkill, useUpdateSkill } from "../hooks/use-skills"
 import { skillSchema, slugify } from "../schema"
 import type { SkillValues } from "../schema"
-import { KindPicker, BodyField, FilesField } from "./skill-editor/fields"
+import { KindPicker, BodyField, FilesField, ToolScopeField } from "./skill-editor/fields"
 import { SkillLifecycleStrip } from "./skill-editor/lifecycle"
 import { SkillUsageCard, DeleteSkillButton } from "./skill-editor/usage"
 import { SkillVersions } from "./skill-editor/versions"
@@ -28,10 +28,20 @@ function valuesOf(s: TenantSkill): SkillValues {
     category: s.category,
     description: s.description,
     body: s.body,
+    tool_scope: (s.tool_scope ?? []) as SkillValues["tool_scope"],
     files: Object.entries(s.files).map(([path, text]) => ({ path, text })),
   }
 }
-const EMPTY: SkillValues = { slug: "", title: "", kind: "task", category: "", description: "", body: "", files: [] }
+const EMPTY: SkillValues = {
+  slug: "",
+  title: "",
+  kind: "task",
+  category: "",
+  description: "",
+  body: "",
+  tool_scope: [],
+  files: [],
+}
 /** Kurum skill'i (ADR-045): yaz (taslak) → yayınla (owner/admin) → sürümler; asistanlar yalnızca yayındakini görür. */
 export function SkillEditor({ skill }: { skill?: TenantSkill }) {
   const { t } = useTranslation()
@@ -56,6 +66,7 @@ export function SkillEditor({ skill }: { skill?: TenantSkill }) {
       kind: v.kind,
       category: v.category,
       body: v.body,
+      tool_scope: v.tool_scope,
       files: Object.fromEntries(v.files.map((f) => [f.path.trim(), f.text])),
     }
     try {
@@ -161,6 +172,7 @@ export function SkillEditor({ skill }: { skill?: TenantSkill }) {
             </FormField>
           </div>
           <BodyField form={form} />
+          <ToolScopeField form={form} />
           <FilesField form={form} />
         </fieldset>
         {form.formState.errors.root && (

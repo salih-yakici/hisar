@@ -1,6 +1,6 @@
 # Plan: AM3 — sub_task: orkestratör + skill kapsamlı alt ajan
 
-**Durum: taslak, TL onayı bekliyor.** Üst plan: `docs/planlar/AM.md` §3.1–3.3, §3.6. Yeni bağımlılık yok. Ölçüm
+**Durum: uygulandı (2026-10-30), ölçüm sunucuda TL ile.** Üst plan: `docs/planlar/AM.md` §3.1–3.3, §3.6. Yeni bağımlılık yok. Ölçüm
 uygulama sonunda sunucuda, güçlü modelle (TL).
 
 **Hedef:** çok adımlı işte orkestratör işi bölsün; her parçayı temiz bağlamlı, yalnızca o işin araçlarını gören bir alt
