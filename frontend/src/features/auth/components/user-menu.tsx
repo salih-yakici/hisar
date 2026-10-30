@@ -43,7 +43,7 @@ export function UserMenu() {
         <DropdownMenuSeparator />
         {me.tenant && (
           <DropdownMenuItem asChild>
-            <Link to="/hesaplarim">
+            <Link to="/accounts">
               <LinkIcon aria-hidden /> {t("Bağlı hesaplarım")}
             </Link>
           </DropdownMenuItem>

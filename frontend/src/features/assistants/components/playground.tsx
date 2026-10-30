@@ -52,13 +52,13 @@ export function AssistantMode({
           action={
             canManage ? (
               <Button asChild>
-                <Link to="/asistanlar/katalog">{t("Kataloğa git")}</Link>
+                <Link to="/assistants/catalog">{t("Kataloğa git")}</Link>
               </Button>
             ) : undefined
           }
           secondary={
             <Button asChild variant="outline">
-              <Link to="/sohbet">{t("Sohbete git")}</Link>
+              <Link to="/chat">{t("Sohbete git")}</Link>
             </Button>
           }
         />
@@ -113,7 +113,7 @@ function AssistantPlayground({
   const removeConversation = useDeleteConversation()
   const removeAll = useDeleteAllConversations()
   const trying = canManage && dirty // kaydedilmemiş ayarla deneme: durumsuz, geçmişe yazılmaz (ADR-032)
-  const chatKey = `${conversation.chatKey}-${trying ? "deneme" : "kayit"}`
+  const chatKey = `${conversation.chatKey}-${trying ? "trial" : "kayit"}`
   // Taslak denemesi durumsuz: bu sohbette eklenen dosyalar her turda yeniden gider (SB); sohbet değişince sıfırlanır
   const draftAttachments = useRef<string[]>([])
   useEffect(() => {
@@ -193,9 +193,9 @@ function AssistantPlayground({
                   )}
                   <Button asChild variant="ghost" size="sm">
                     <Link
-                      to="/asistanlar/$assistantId"
+                      to="/assistants/$assistantId"
                       params={{ assistantId: assistant.id }}
-                      search={{ adim: "davranis" }}
+                      search={{ step: "behavior" }}
                     >
                       {t("Asistanı düzenle")}
                     </Link>

@@ -89,8 +89,8 @@ function Loaded({ task, manager }: { task: Task; manager: boolean }) {
       {(task.mine || manager) && <TaskTriggerSection task={task} canSecretUrl={manager} />}
       {(task.mine || manager) && task.level >= 2 && <TaskAutonomySection task={task} />}
       <TaskMemorySection taskId={task.id} />
-      <section aria-labelledby="task-gecmis" className="flex flex-col gap-3">
-        <h2 id="task-gecmis" className="text-base font-semibold">
+      <section aria-labelledby="task-history" className="flex flex-col gap-3">
+        <h2 id="task-history" className="text-base font-semibold">
           {t("Geçmiş")}
         </h2>
         <History task={task} />
@@ -141,7 +141,7 @@ function RunRow({ run, task }: { run: TaskRun; task: Task }) {
         )}
         {run.steps > 0 && <span className="text-muted-foreground">{t("{{count}} adım", { count: run.steps })}</span>}
         <Link
-          to="/analitik/kosular/$runId"
+          to="/analytics/runs/$runId"
           params={{ runId: run.id }}
           className="ml-auto text-xs underline-offset-4 hover:underline"
         >
@@ -216,7 +216,7 @@ function DeleteTask({ task }: { task: Task }) {
       return
     }
     toast.success(t("“{{name}}” görevi silindi.", { name: task.name }))
-    void navigate({ to: "/gorevler" })
+    void navigate({ to: "/tasks" })
   }
   return (
     <AlertDialog open={open} onOpenChange={(next) => !remove.isPending && setOpen(next)}>

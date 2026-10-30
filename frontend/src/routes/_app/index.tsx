@@ -26,7 +26,7 @@ export const Route = createFileRoute("/_app/")({
   // Üyeler girişte Sohbet'e düşer (ADR-037); Panel yöneticinin özeti
   beforeLoad: async ({ context }) => {
     const me = await context.queryClient.ensureQueryData(meQueryOptions)
-    if (me.role !== "owner" && me.role !== "admin") throw redirect({ to: "/sohbet", replace: true })
+    if (me.role !== "owner" && me.role !== "admin") throw redirect({ to: "/chat", replace: true })
   },
   component: OverviewPage,
 })
@@ -40,8 +40,8 @@ function OverviewPage() {
   const keys = useApiKeys()
   const collections = useCollections()
   const assistants = useAssistants()
-  const usage = useUsage("30g", canManage)
-  const health = useAssistantHealth("30g", canManage)
+  const usage = useUsage("30d", canManage)
+  const health = useAssistantHealth("30d", canManage)
   const u = usage.data
   const h = health.data
   const flagged = h ? flaggedAssistants(h.assistants).length : 0
@@ -53,7 +53,7 @@ function OverviewPage() {
       value: u ? formatSpend(u.month_spend) : "—",
       hint: u?.monthly_budget ? t("Bütçe {{budget}}", { budget: formatSpend(u.monthly_budget) }) : undefined,
       tone: u?.monthly_budget && u.month_spend > u.monthly_budget * 0.8 ? "warn" : "neutral",
-      to: "/analitik",
+      to: "/analytics",
       extra:
         u?.monthly_budget != null ? (
           <ProgressMeter
@@ -74,27 +74,27 @@ function OverviewPage() {
       label: t("İstek (30 gün)"),
       value: u ? formatCompact(u.totals.requests) : "—",
       hint: change != null ? t("Önceki 30 güne göre {{change}}", { change: formatChange(change) }) : undefined,
-      to: "/analitik",
+      to: "/analytics",
     },
     {
       label: t("Memnuniyet"),
       value: rate == null ? "—" : numberFormat({ style: "percent", maximumFractionDigits: 0 }).format(rate),
       hint: rate == null ? t("Henüz geri bildirim yok") : undefined,
       tone: rate == null ? "neutral" : rate >= 0.8 ? "good" : rate >= 0.6 ? "warn" : "bad",
-      to: "/analitik",
+      to: "/analytics",
     },
     {
       label: t("Dikkat isteyen asistan"),
       value: String(flagged),
       hint: flagged ? t("Hata ya da bulamadım eşiği aşıldı") : t("Eşik aşan yok"),
       tone: flagged ? "warn" : "good",
-      to: "/analitik",
+      to: "/analytics",
     },
     {
       label: t("Bekleyen değerlendirme adayı"),
       value: String(h?.pending_candidates ?? 0),
       hint: t("Kullanıcıların paylaştığı geri bildirimler"),
-      to: "/asistanlar",
+      to: "/assistants",
     },
   ]
   return (

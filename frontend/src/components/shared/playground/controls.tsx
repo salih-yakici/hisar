@@ -100,7 +100,7 @@ export function CodeDialog({ target, note }: { target: SnippetTarget; note?: str
             <Trans
               i18nKey="OpenAI uyumlu API; anahtarını <link>API anahtarları</link> sayfasından oluştur ve <code>HISAR_API_KEY</code> ortam değişkenine koy."
               components={{
-                link: <Link to="/anahtarlar" className="text-primary underline-offset-2 hover:underline" />,
+                link: <Link to="/api-keys" className="text-primary underline-offset-2 hover:underline" />,
                 code: <span className="font-mono" />,
               }}
             />

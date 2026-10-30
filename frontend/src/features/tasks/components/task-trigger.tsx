@@ -21,8 +21,8 @@ export function TaskTriggerSection({ task, canSecretUrl }: { task: Task; canSecr
     secret_url: t("Gizli adres"),
   }[task.trigger]
   return (
-    <section aria-labelledby="task-tetik" className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs">
-      <h2 id="task-tetik" className="flex flex-wrap items-center gap-2 text-base font-semibold">
+    <section aria-labelledby="task-trigger" className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs">
+      <h2 id="task-trigger" className="flex flex-wrap items-center gap-2 text-base font-semibold">
         {t("Olayla tetikle")}
         <StatusBadge tone={task.trigger === "none" ? "neutral" : "success"}>{label}</StatusBadge>
       </h2>

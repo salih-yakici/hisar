@@ -52,7 +52,8 @@ def _tenant(bind, t) -> None:
                                  WHERE tenant_id = :t AND id = :id"""),
                      {"t": t, "id": r.id, "s": _TEMPLATES.get(r.template_slug, r.template_slug), "a": avatar,
                       "d": json.dumps(definition, ensure_ascii=False)})
-    bind.execute(sa.text("""UPDATE tenant_skills SET kind = CASE WHEN kind IN ('bicim', 'format') THEN 'format' ELSE 'task' END
+    bind.execute(sa.text("""UPDATE tenant_skills
+                               SET kind = CASE WHEN kind IN ('bicim', 'format') THEN 'format' ELSE 'task' END
                              WHERE tenant_id = :t"""), {"t": t})
 
 

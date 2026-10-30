@@ -25,7 +25,7 @@ check open GET  "$P" /api/tenants/me
 check open GET  "$P" /api/users
 check open GET  "$P" /api/api-keys
 check spa  GET  "$P" /
-check spa  GET  "$P" /kullanicilar
+check spa  GET  "$P" /users
 check open GET  "$A" /health/liveliness
 check open GET  "$A" /v1/models
 check open POST "$A" /v1/chat/completions
@@ -34,7 +34,7 @@ O="${OPS_HOST:-ops.localhost}"
 check open GET  "$O" /api/health
 check open GET  "$O" /api/ops/me
 check open GET  "$O" /api/auth/login
-check spa  GET  "$O" /yonetim
+check spa  GET  "$O" /ops
 check deny GET  "$O" /api/auth/me
 check deny GET  "$O" /api/users
 check deny GET  "$O" /api/metrics

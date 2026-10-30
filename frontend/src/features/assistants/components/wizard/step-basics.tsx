@@ -37,7 +37,7 @@ export function StepBasics({
       {!editing && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-secondary/40 p-3">
           <span className="h-9 w-12 shrink-0 overflow-hidden rounded-md">
-            <AssistantArt seed={template ? `sablon-${template.slug}` : "baslangic-bos"} />
+            <AssistantArt seed={template ? `template-${template.slug}` : "baslangic-bos"} />
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-xs text-muted-foreground">{t("Başlangıç")}</span>

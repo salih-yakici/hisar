@@ -103,7 +103,7 @@ async def test_admin_link_stores_token_for_self_and_reads_catalog(client, idp, w
     q, r = await _link(client, body["id"], return_to="/mcp?x=1")
     assert q["code_challenge_method"] == ["S256"] and q["client_id"] == ["dcr-client"]
     assert q["resource"] == ["https://mcp.example.com/v1/mcp"] and q["scope"] == ["read"]
-    assert r.status_code == 303 and r.headers["location"] == "/mcp?x=1&hesap=baglandi"
+    assert r.status_code == 303 and r.headers["location"] == "/mcp?x=1&account=connected"
     client_id, secret, code, verifier, redirect, resource = server.exchanged[0]
     assert (client_id, secret, code) == ("dcr-client", "dcr-secret", "kod-1") and len(verifier) >= 43
     sid = next(iter(mcp_gw.servers))
@@ -127,21 +127,21 @@ async def test_state_is_single_use_and_bound_to_the_user(client, idp, world, mcp
     world.add_user(t, "u-baska", role=Role.ADMIN)
     await sign_in(client, idp, claims("u-baska", "acme"))
     r = await client.get("/mcp/oauth/callback", params={"state": state, "code": "c"})
-    assert r.headers["location"] == "/?hesap=hata&kod=mcp_oauth_state_invalid"      # başkasının akışı
+    assert r.headers["location"] == "/?account=error&code=mcp_oauth_state_invalid"      # başkasının akışı
     assert mcp_gw.__dict__.get("user_tokens", {}) == {}
     r = await client.get("/mcp/oauth/callback", params={"state": "uydurma", "code": "c"})
-    assert r.headers["location"] == "/?hesap=hata&kod=mcp_oauth_state_invalid"
+    assert r.headers["location"] == "/?account=error&code=mcp_oauth_state_invalid"
     assert flows.items == {}
 
 
 async def test_provider_denial_returns_to_origin_with_error(client, idp, world, mcp_gw, oauth):
     await _setup(client, idp, world)
     body = await _connect(client, USER_MODE)
-    r = await client.post("/mcp/oauth/start", json={"connection_id": body["id"], "return_to": "/sohbet"},
+    r = await client.post("/mcp/oauth/start", json={"connection_id": body["id"], "return_to": "/chat"},
                           headers=CSRF)
     state = parse_qs(urlsplit(r.json()["authorize_url"]).query)["state"][0]
     r = await client.get("/mcp/oauth/callback", params={"state": state, "error": "access_denied"})
-    assert r.headers["location"] == "/sohbet?hesap=hata&kod=mcp_oauth_denied"
+    assert r.headers["location"] == "/chat?account=error&code=mcp_oauth_denied"
 
 
 async def test_member_links_only_approved_connection_by_slug(client, idp, world, mcp_gw, resolver, oauth):
@@ -154,11 +154,11 @@ async def test_member_links_only_approved_connection_by_slug(client, idp, world,
     assert r.status_code == 404                                                   # bekleyen: üyeye görünmez
     catalog = client._transport.app.state.mcp_catalog  # type: ignore[attr-defined]
     await McpService(world, mcp_gw, resolver, catalog).review(t.id, UUID(body["id"]), True, "operator:test")
-    r = await client.post("/mcp/oauth/start", json={"connection_slug": body["slug"], "return_to": "/sohbet"},
+    r = await client.post("/mcp/oauth/start", json={"connection_slug": body["slug"], "return_to": "/chat"},
                           headers=CSRF)
     state = parse_qs(urlsplit(r.json()["authorize_url"]).query)["state"][0]
     r = await client.get("/mcp/oauth/callback", params={"state": state, "code": "uye"})
-    assert r.headers["location"] == "/sohbet?hesap=baglandi"
+    assert r.headers["location"] == "/chat?account=connected"
     sid = next(iter(mcp_gw.servers))
     assert mcp_gw.user_tokens[(sid, "u-uye")].access_token == "at-uye"
     assert world.mcp[UUID(body["id"])][1].catalog_subject == "u-acme"             # üye kataloğu değiştirmez

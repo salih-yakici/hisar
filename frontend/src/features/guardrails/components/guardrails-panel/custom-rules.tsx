@@ -39,10 +39,10 @@ export function CustomRules({
   }
 
   return (
-    <section aria-labelledby="koruma-ozel" className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs">
+    <section aria-labelledby="guard-custom" className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h2 id="koruma-ozel" className="text-base font-semibold">
+          <h2 id="guard-custom" className="text-base font-semibold">
             {t("Kurumunun kuralları")}
           </h2>
           <p className="text-sm text-muted-foreground">
@@ -104,10 +104,10 @@ export function CustomRules({
             ))}
           </div>
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] sm:items-start">
-            <FormField id="kural-etiket" label={t("Etiket")}>
+            <FormField id="rule-label" label={t("Etiket")}>
               {(aria) => (
                 <Input
-                  id="kural-etiket"
+                  id="rule-label"
                   {...aria}
                   value={draft.label}
                   maxLength={24}
@@ -117,7 +117,7 @@ export function CustomRules({
               )}
             </FormField>
             <FormField
-              id="kural-deger"
+              id="rule-value"
               label={draft.kind === "kelime" ? t("Kelime ya da ifade") : t("Kalıp")}
               error={error ?? undefined}
               help={
@@ -132,7 +132,7 @@ export function CustomRules({
             >
               {(aria) => (
                 <Input
-                  id="kural-deger"
+                  id="rule-value"
                   {...aria}
                   value={draft.value}
                   maxLength={draft.kind === "kelime" ? 80 : 40}

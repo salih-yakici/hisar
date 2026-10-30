@@ -24,7 +24,7 @@ Her adım betik ya da tek komut; `.env`'i elle düzenlemek gerekmez.
 ## Adım 1 — Geçiş betiği (uygulama sunucusu)
 
 ```bash
-bash ~/hisar/infra/host/uretim-gecis.sh 2>&1 | tee ~/hisar-uretim.log
+bash ~/hisar/infra/host/production-cutover.sh 2>&1 | tee ~/hisar-uretim.log
 ```
 
 Sorulanlar: Let's Encrypt e-postası, WAF IP'leri ve modu, SMTP bilgileri, alarm adresi. Betik sırasıyla:
@@ -79,7 +79,7 @@ Geçici parola bir kez gösterilir. `https://hisarops.bulutpark.cloud` → parol
 **1. Ön kontrol (hiçbir şeyi değiştirmez):**
 
 ```bash
-cd ~/hisar && git pull --ff-only && bash infra/host/on-kontrol.sh 2>&1 | tee ~/hisar-on-kontrol.txt
+cd ~/hisar && git pull --ff-only && bash infra/host/preflight.sh 2>&1 | tee ~/hisar-preflight.txt
 ```
 
 Raporlar: kurulu ve uzaktaki commit, sistem ve araçlar (`uv` dahil), `.env`'de eksik anahtar adları, konteynerler,
@@ -89,8 +89,8 @@ model varsa önce GPU sunucusunda `make gpu-fetch` + `make gpu-up` (docs/15).
 **2. Yükseltme:**
 
 ```bash
-bash ~/hisar/infra/host/guncelle.sh 2>&1 | tee ~/hisar-guncelle.log            # veri korunur
-bash ~/hisar/infra/host/guncelle.sh --temiz 2>&1 | tee ~/hisar-guncelle.log    # BÜTÜN VERİ SİLİNİR (yalnızca deneme verisi)
+bash ~/hisar/infra/host/update.sh 2>&1 | tee ~/hisar-guncelle.log            # veri korunur
+bash ~/hisar/infra/host/update.sh --temiz 2>&1 | tee ~/hisar-guncelle.log    # BÜTÜN VERİ SİLİNİR (yalnızca deneme verisi)
 ```
 
 Sıra: `.env` yedeği + önceki commit (geri dönüş komutu ekrana) → `git pull --ff-only` → `env-sync` (eksik sırlar ve

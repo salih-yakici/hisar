@@ -20,7 +20,7 @@ interface Action {
   title: string
   body: string
   icon: LucideIcon
-  to: "/sohbet" | "/asistanlar/katalog" | "/koleksiyonlar" | "/anahtarlar" | "/analitik" | "/mcp"
+  to: "/chat" | "/assistants/catalog" | "/collections" | "/api-keys" | "/analytics" | "/mcp"
   managerOnly?: boolean
 }
 
@@ -31,44 +31,44 @@ const ACTIONS: Action[] = [
     title: k("Sohbet"),
     body: k("Genel asistanla ya da kurumun asistanlarıyla konuş."),
     icon: MessageSquareIcon,
-    to: "/sohbet",
+    to: "/chat",
   },
   {
-    key: "asistan-olustur",
+    key: "assistant-create",
     title: k("Asistan oluştur"),
     body: k("Katalogdan şablon seç, dokümanlarına bağla."),
     icon: BookOpenIcon,
-    to: "/asistanlar/katalog",
+    to: "/assistants/catalog",
     managerOnly: true,
   },
   {
-    key: "dokuman-yukle",
+    key: "document-upload",
     title: k("Doküman yükle"),
     body: k("PDF, Word, Excel — otomatik işlenir ve aranır."),
     icon: FileUpIcon,
-    to: "/koleksiyonlar",
+    to: "/collections",
   },
   {
-    key: "dokumanlarda-ara",
+    key: "documents-search",
     title: k("Dokümanlarda ara (RAG)"),
     body: k("Koleksiyonda arama dene, kaynakları gör."),
     icon: SearchIcon,
-    to: "/koleksiyonlar",
+    to: "/collections",
   },
   {
     key: "analitik",
     title: k("Analitik"),
     body: k("Kullanım, kalite ve memnuniyet; asistan asistan."),
     icon: BarChart3Icon,
-    to: "/analitik",
+    to: "/analytics",
     managerOnly: true,
   },
   {
-    key: "api-anahtari",
+    key: "api-key",
     title: k("API anahtarı"),
     body: k("OpenAI uyumlu API ile uygulamandan çağır."),
     icon: KeyRoundIcon,
-    to: "/anahtarlar",
+    to: "/api-keys",
   },
   {
     key: "mcp",
@@ -85,8 +85,8 @@ export function QuickActions({ canManage }: { canManage: boolean }) {
   const { t } = useTranslation()
   const items = ACTIONS.filter((a) => canManage || !a.managerOnly)
   return (
-    <section aria-labelledby="hizli-baslik" className="flex flex-col gap-3">
-      <h2 id="hizli-baslik" className="text-base font-semibold">
+    <section aria-labelledby="quick-title" className="flex flex-col gap-3">
+      <h2 id="quick-title" className="text-base font-semibold">
         {t("Hızlı erişim")}
       </h2>
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

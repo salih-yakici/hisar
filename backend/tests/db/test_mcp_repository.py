@@ -11,7 +11,7 @@ async def test_queue_follows_status_and_agent_sees_only_approved(app_sessions, o
     acme = tenants["acme"]["tenant"]
     async with tenant_session(app_sessions, acme) as s:
         repo = PgMcpRepository(s, acme)
-        cid = await repo.create("crm", "CRM", None, "https://mcp.acme.example.com/", "kurum-ici", "hacme_crm",
+        cid = await repo.create("crm", "CRM", None, "https://mcp.acme.example.com/", "on-prem", "hacme_crm",
                                 "srv-1", None)
     directory = PgToolCatalog(app_sessions, PgAuditLog)
     assert await directory.approved(acme, ("crm", "ik-sistemi")) == []                # hepsi bekliyor

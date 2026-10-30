@@ -93,10 +93,10 @@ export type WizardValues = z.infer<typeof wizardSchema>
 export const wizardSchemaFor = (promptMax: number) => wizardSchema.extend({ system_prompt: promptField(promptMax) })
 
 export const WIZARD_STEPS = [
-  { id: "temel", label: k("Temel"), fields: ["template_slug", "name", "description", "allowed_groups"] },
-  { id: "bilgi", label: k("Bilgi tabanı"), fields: ["collection_ids"] },
+  { id: "basics", label: k("Temel"), fields: ["template_slug", "name", "description", "allowed_groups"] },
+  { id: "knowledge", label: k("Bilgi tabanı"), fields: ["collection_ids"] },
   {
-    id: "yetenek",
+    id: "capabilities",
     label: k("Yetenekler"),
     fields: [
       "tools",
@@ -114,12 +114,12 @@ export const WIZARD_STEPS = [
     ],
   },
   {
-    id: "davranis",
+    id: "behavior",
     label: k("Davranış"),
     fields: ["model", "temperature", "max_tool_calls", "output_format", "system_prompt", "stream"],
   },
-  { id: "koruma", label: k("Koruma"), fields: [] },
-  { id: "dene", label: k("Dene ve yayınla"), fields: [] },
+  { id: "guard", label: k("Koruma"), fields: [] },
+  { id: "try", label: k("Dene ve yayınla"), fields: [] },
 ] as const satisfies readonly { id: string; label: string; fields: readonly (keyof WizardValues)[] }[]
 
 export type WizardStepId = (typeof WIZARD_STEPS)[number]["id"]

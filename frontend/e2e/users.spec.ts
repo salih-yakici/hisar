@@ -10,7 +10,7 @@ test("kullanıcı: davet → e-posta gider → grupları düzenle → kurumdan �
   const invitee = `e2e-davet-${info.project.name}-${Date.now().toString(36)}@portal.test`
   const row = () => page.locator("li, tr").filter({ hasText: invitee }).filter({ visible: true }).first()
 
-  await page.goto("/kullanicilar")
+  await page.goto("/users")
   await expect(page.locator("li, tr").filter({ hasText: run.email }).filter({ visible: true }).first()).toContainText(
     "Sen"
   )

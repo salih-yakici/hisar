@@ -10,7 +10,7 @@ export function useMe() {
   return useSuspenseQuery(meQueryOptions).data
 }
 
-/** /baslangic: başvuru beklerken durum 30 sn'de bir yoklanır; onay gelince ekran kendiliğinden değişir. */
+/** /onboarding: başvuru beklerken durum 30 sn'de bir yoklanır; onay gelince ekran kendiliğinden değişir. */
 export function useMeWhileWaiting() {
   return useSuspenseQuery({
     ...meQueryOptions,

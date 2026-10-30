@@ -81,7 +81,7 @@ export function CapabilitySection({
     <section className={cn("rounded-xl border bg-card", error && "border-destructive/50")}>
       <button
         type="button"
-        id={`${id}-baslik`}
+        id={`${id}-title`}
         aria-expanded={expanded}
         aria-controls={id}
         onClick={() => setOpen(!expanded)}

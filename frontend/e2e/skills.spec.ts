@@ -11,7 +11,7 @@ test("skill: yaz → yayınla → asistanda seç → skill v2 asistan yayınınd
   const title = `E2E skill ${info.project.name} ${id}`
 
   // Platform deposu: görev ve biçim skill'leri, yönerge okunur
-  await page.goto("/skiller?sekme=platform")
+  await page.goto("/skills?tab=platform")
   await expect(page.getByRole("heading", { name: "Görev skill'leri" })).toBeVisible()
   const jql = page.locator("li").filter({ hasText: "JQL yazımı" })
   await jql.getByRole("button", { name: "Yönergeyi oku" }).click()
@@ -20,7 +20,7 @@ test("skill: yaz → yayınla → asistanda seç → skill v2 asistan yayınınd
   await snap(page, info, "95-skill-platform")
 
   // Kurum skill'i: ad → kısa ad önerisi, görev türü, ek dosya; taslak olarak oluştur
-  await page.goto("/skiller/yeni")
+  await page.goto("/skills/new")
   await page.getByLabel("Ad", { exact: true }).fill(title)
   await expect(page.getByLabel("Kısa ad")).toHaveValue(`e2e-skill-${info.project.name}-${id}`)
   await page.getByLabel("Açıklama").fill("Kurumun proje kodu sorulduğunda yükle.")
@@ -47,7 +47,7 @@ test("skill: yaz → yayınla → asistanda seç → skill v2 asistan yayınınd
     headers: CSRF,
   })
   const assistant = (await created.json()) as { id: string }
-  await page.goto(`/asistanlar/${assistant.id}?adim=yetenek`)
+  await page.goto(`/assistants/${assistant.id}?step=yetenek`)
   await page.getByRole("button", { name: /^Skill'ler/ }).click()
   const card = page.locator("label").filter({ hasText: title })
   await expect(card).toContainText("Kurum · v1")
@@ -84,10 +84,10 @@ test("skill: yaz → yayınla → asistanda seç → skill v2 asistan yayınınd
   await page.keyboard.press("Escape")
 
   // Kullanım + temizlik
-  await page.goto(`/skiller/${slug}`)
+  await page.goto(`/skills/${slug}`)
   await expect(page.getByRole("region", { name: "Kullanan asistanlar" })).toContainText("Skill asistanı")
   await page.getByRole("button", { name: "Sil", exact: true }).click()
   await page.getByRole("alertdialog").getByRole("button", { name: "Skill'i sil" }).click()
-  await expect(page).toHaveURL(/\/skiller$/)
+  await expect(page).toHaveURL(/\/skills$/)
   await removeAssistant(page, assistant.id)
 })

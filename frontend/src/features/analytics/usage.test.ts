@@ -10,7 +10,7 @@ const day = (d: string, v: number) => ({ day: d, value: v })
 
 describe("kullanım yardımcıları", () => {
   it("aralık bugün dahil N gün", () => {
-    expect(rangeFor("7g", new Date(2026, 9, 4))).toEqual({ start: "2026-09-28", end: "2026-10-04", days: 7 })
+    expect(rangeFor("7d", new Date(2026, 9, 4))).toEqual({ start: "2026-09-28", end: "2026-10-04", days: 7 })
   })
 
   it("değişim yüzdesi ve biçim", () => {

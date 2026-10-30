@@ -115,9 +115,9 @@ export function TenantLimits({ slug }: { slug: string }) {
   if (limits.isError) return <ErrorState error={limits.error} onRetry={() => void limits.refetch()} />
   const { rows, changes, model_context } = limits.data
   return (
-    <section aria-labelledby="kisitlar-baslik" className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
+    <section aria-labelledby="limits-title" className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
       <div className="flex flex-col gap-1">
-        <h2 id="kisitlar-baslik" className="text-base font-semibold">
+        <h2 id="limits-title" className="text-base font-semibold">
           {t("Kısıtlar")}
         </h2>
         <p className="text-[13px] text-muted-foreground">
@@ -260,9 +260,9 @@ function LimitDialog({
           </DialogHeader>
           {!reset && (
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="kisit-deger">{t("Yeni değer")}</Label>
+              <Label htmlFor="limit-value">{t("Yeni değer")}</Label>
               <Input
-                id="kisit-deger"
+                id="limit-value"
                 inputMode="numeric"
                 value={value}
                 onChange={(e) => setValue(e.target.value.replace(/\D/g, ""))}
@@ -276,9 +276,9 @@ function LimitDialog({
             </div>
           )}
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="kisit-gerekce">{t("Gerekçe")}</Label>
+            <Label htmlFor="limit-reason">{t("Gerekçe")}</Label>
             <Textarea
-              id="kisit-gerekce"
+              id="limit-reason"
               rows={2}
               value={reason}
               onChange={(e) => setReason(e.target.value)}

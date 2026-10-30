@@ -80,7 +80,7 @@ function GuardrailsForm({
     <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-6", !compact && "xl:grid-cols-[minmax(0,1fr)_380px]")}>
       <div className="flex min-w-0 flex-col gap-6">
         <section
-          aria-labelledby="koruma-durum"
+          aria-labelledby="guard-status"
           className={cn(
             "flex flex-col gap-4 rounded-xl border p-5 shadow-xs sm:flex-row sm:items-center",
             input.enabled ? "border-success/30 bg-success/5" : "bg-card"
@@ -99,7 +99,7 @@ function GuardrailsForm({
             )}
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <h2 id="koruma-durum" className="text-base font-semibold">
+            <h2 id="guard-status" className="text-base font-semibold">
               {input.enabled ? t("Koruma açık") : t("Koruma kapalı")}
             </h2>
             <p className="text-sm text-muted-foreground">
@@ -130,9 +130,9 @@ function GuardrailsForm({
           <legend className="sr-only">{t("Koruma kuralları")}</legend>
           {!canManage && <p className="text-sm text-muted-foreground">{t("Kuralları kurum yöneticisi değiştirir.")}</p>}
 
-          <section aria-labelledby="koruma-paket" className="flex flex-col gap-3">
+          <section aria-labelledby="guard-package" className="flex flex-col gap-3">
             <div>
-              <h2 id="koruma-paket" className="text-base font-semibold">
+              <h2 id="guard-package" className="text-base font-semibold">
                 {data.pack.name}
               </h2>
               <p className="text-sm text-muted-foreground">{data.pack.description}</p>
@@ -189,10 +189,10 @@ function GuardrailsForm({
           />
 
           <section
-            aria-labelledby="koruma-kapsam"
+            aria-labelledby="guard-scope"
             className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs"
           >
-            <h2 id="koruma-kapsam" className="text-base font-semibold">
+            <h2 id="guard-scope" className="text-base font-semibold">
               {t("Kapsam")}
             </h2>
             <ScopeToggle

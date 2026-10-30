@@ -52,7 +52,7 @@
   "Yargıç": "Judge",
   "Yerel geliştirmede aynı model hem cevaplar hem yargılar; sonuçları önizleme say. Sunucuda yargıç ayrı yapılandırılır.": "In local development the same model both answers and judges; treat results as a preview. On the server the judge is configured separately.",
   "bozuldu": "regressed",
-  "degerlendirme-seti.csv": "evaluation-set.csv",
+  "evaluation-set.csv": "evaluation-set.csv",
   "düzeldi": "improved",
   "evet": "yes",
   "izin": "leave",

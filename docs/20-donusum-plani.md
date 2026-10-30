@@ -482,7 +482,7 @@ Her taşımada ortak kurallar:
 - 400 satırı aşan 12 dosya bölünür.
 - `features/analytics`, `features/conversations` ve `features/models` dizinleri açılır.
 - React Query yalnızca `api.ts` ve `hooks.ts` içinde kullanılır.
-- Her parça `portal-ekrani` akışıyla tarayıcıda doğrulanır.
+- Her parça `portal-screen` akışıyla tarayıcıda doğrulanır.
 
 ---
 

@@ -17,10 +17,10 @@ export function OnboardingCard({ tenantId, data }: { tenantId: string; data: Onb
   if (dismissed || complete) return null
 
   return (
-    <section aria-labelledby="baslarken-baslik" className="flex flex-col gap-4 rounded-lg border bg-card p-5">
+    <section aria-labelledby="getting-started-title" className="flex flex-col gap-4 rounded-lg border bg-card p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id="baslarken-baslik" className="text-[15px] font-medium">
+          <h2 id="getting-started-title" className="text-[15px] font-medium">
             {t("Başlarken")}
           </h2>
           <p className="mt-1 text-muted-foreground">
@@ -64,19 +64,19 @@ function StepRow({ step, index }: { step: OnboardingStep; index: number }) {
         {step.status === "soon" && <StatusBadge tone="neutral">{t("Yakında")}</StatusBadge>}
         {step.status === "todo" && step.id === "collection" && (
           <Button asChild size="sm" variant="outline">
-            <Link to="/koleksiyonlar" search={{ olustur: true }}>
+            <Link to="/collections" search={{ create: true }}>
               {t("Koleksiyon oluştur")}
             </Link>
           </Button>
         )}
         {step.status === "todo" && step.id === "assistant" && (
           <Button asChild size="sm" variant="outline">
-            <Link to="/asistanlar/katalog">{t("Asistan seç")}</Link>
+            <Link to="/assistants/catalog">{t("Asistan seç")}</Link>
           </Button>
         )}
         {step.status === "todo" && step.id === "key" && (
           <Button asChild size="sm">
-            <Link to="/anahtarlar" search={{ olustur: true }}>
+            <Link to="/api-keys" search={{ create: true }}>
               {t("Anahtar oluştur")}
             </Link>
           </Button>

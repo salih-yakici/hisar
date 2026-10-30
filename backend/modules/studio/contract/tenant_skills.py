@@ -21,7 +21,7 @@ class SkillContent:
 
     def as_skill(self, slug: str, version: int) -> Skill:
         return Skill(slug, self.title, self.category, self.description, self.body, kind=self.kind,
-                     version=version, files=self.files, source="kurum")
+                     version=version, files=self.files, source="org")
 
     def content_hash(self) -> str:
         return self.as_skill("x", 1).content_hash()

@@ -5448,8 +5448,8 @@
           },
           "hosting": {
             "enum": [
-              "kurum-ici",
-              "bulut"
+              "on-prem",
+              "cloud"
             ],
             "title": "Hosting",
             "type": "string"
@@ -5636,8 +5636,8 @@
           },
           "hosting": {
             "enum": [
-              "kurum-ici",
-              "bulut"
+              "on-prem",
+              "cloud"
             ],
             "title": "Hosting",
             "type": "string"
@@ -6391,7 +6391,7 @@
             "default": "platform",
             "enum": [
               "platform",
-              "kurum"
+              "org"
             ],
             "title": "Source",
             "type": "string"
@@ -8010,7 +8010,7 @@
             "default": "platform",
             "enum": [
               "platform",
-              "kurum"
+              "org"
             ],
             "title": "Source",
             "type": "string"
@@ -10390,7 +10390,7 @@
           "source": {
             "enum": [
               "platform",
-              "kurum"
+              "org"
             ],
             "title": "Source",
             "type": "string"

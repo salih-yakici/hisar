@@ -12,7 +12,7 @@ export async function requireSession(queryClient: QueryClient, next: string): Pr
     return resolveEntry(me)
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
-      throw redirect({ to: "/hos-geldin", search: next === "/" ? {} : { next } })
+      throw redirect({ to: "/welcome", search: next === "/" ? {} : { next } })
     }
     throw error
   }

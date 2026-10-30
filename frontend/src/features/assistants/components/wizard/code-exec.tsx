@@ -27,10 +27,10 @@ export function CodeExecCard({ form, available = true }: { form: Form; available
                 <TerminalIcon aria-hidden className="size-4" />
               </span>
               <div className="flex min-w-0 flex-col gap-1">
-                <label htmlFor="wz-kod" className="text-sm font-medium">
+                <label htmlFor="wz-code" className="text-sm font-medium">
                   {t("Kod çalıştırma (sandbox)")}
                 </label>
-                <p id="wz-kod-aciklama" className="text-[13px] break-words text-muted-foreground">
+                <p id="wz-code-description" className="text-[13px] break-words text-muted-foreground">
                   {t(
                     "Asistan hesap ve veri işlemeyi kodla yapar; eklenen Excel / CSV dosyalarını işler, Excel, PDF ve grafik üretip indirme olarak verir. Kod yalıtılmış, ağsız bir ortamda çalışır; veri binadan çıkmaz. Portal sohbetinde, önizlemede, API'de ve gömülü pencerede çalışır."
                   )}
@@ -38,8 +38,8 @@ export function CodeExecCard({ form, available = true }: { form: Form; available
               </div>
             </div>
             <Switch
-              id="wz-kod"
-              aria-describedby="wz-kod-aciklama"
+              id="wz-code"
+              aria-describedby="wz-code-description"
               checked={field.value}
               onCheckedChange={field.onChange}
               disabled={!available}
@@ -75,18 +75,18 @@ function NetworkSwitch({ form }: { form: Form }) {
       render={({ field }) => (
         <div className="mt-1 flex items-start justify-between gap-4 border-t pt-3">
           <div className="flex min-w-0 flex-col gap-1">
-            <label htmlFor="wz-kod-ag" className="text-sm font-medium">
+            <label htmlFor="wz-code-network" className="text-sm font-medium">
               {t("İnternete çıkabilir")}
             </label>
-            <p id="wz-kod-ag-aciklama" className="text-[13px] break-words text-muted-foreground">
+            <p id="wz-code-network-description" className="text-[13px] break-words text-muted-foreground">
               {t(
                 "Kod yalnızca kurumunun izin verdiği alan adlarına HTTPS ile bağlanabilir (Ayarlar › Güvenlik › İnternet erişimi). Liste boşsa bu ayar etkisizdir."
               )}
             </p>
           </div>
           <Switch
-            id="wz-kod-ag"
-            aria-describedby="wz-kod-ag-aciklama"
+            id="wz-code-network"
+            aria-describedby="wz-code-network-description"
             checked={field.value}
             onCheckedChange={field.onChange}
           />

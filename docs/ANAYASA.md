@@ -578,7 +578,7 @@ Sıra değişmez:
   saat içinde sonradan tamamlanır; düzeltme o planın kapsamına girer, plan başka çözüm seçerse düzeltme geri alınır.
   Kesinti dışındaki "acele" işler acil değildir, tam sıra geçerlidir (ADR-077).
 - **Otomatik denetim (CI › Kapı kaydı):** itilen her commit'in iletisinde `TL onayı:` satırı aranır
-  (`.github/scripts/tl_onayi.py`); yoksa CI kırılır. Yazım muafiyeti `Kapı muafı: yazım` satırıyla ve yalnızca
+  (`.github/scripts/tl_approval.py`); yoksa CI kırılır. Yazım muafiyeti `Kapı muafı: yazım` satırıyla ve yalnızca
   `docs/` altındaki Markdown düzeltmesinde geçer (anayasa ve planlar hariç). Denetmen kaydına atıf ve plan SHA'sı
   denetimi, denetmen kapısı yeniden açıldığında (dönüşüm sonrası) bu işe eklenir.
 - **Anayasa ve rol dosyası değişikliğinin yürürlüğü:** TL onaylı commit'le yürürlüğe girer. Denetmen sonradan UYGUN
@@ -635,7 +635,7 @@ Sıra değişmez:
 
 ## §12 Denetmen
 
-Bağımsız mimar ve denetçi (`.claude/agents/denetmen.md`). Kod yazmaz; okur, ölçer, birincil kaynakları kontrol eder,
+Bağımsız mimar ve denetçi (`.claude/agents/auditor.md`). Kod yazmaz; okur, ölçer, birincil kaynakları kontrol eder,
 karar verir. Her çağrıda temiz bağlamla başlar; uygulayıcının özetine ve kendi önceki kararlarına dayanmaz.
 **Girdisini kendisi okur:** planı çağrı metninden değil, TL onaylı plan commit'inden (SHA) okur; çağrı metni yalnızca
 nereye bakacağını söyler.

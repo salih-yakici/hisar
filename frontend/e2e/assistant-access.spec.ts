@@ -42,7 +42,7 @@ test("asistan erişimi: gruba kısıtlı asistanı grubu dışındaki üye görm
     const finance = await make(`Muhasebe ${tag}`)
 
     // 1. Yönetici: sihirbaz › Temel › Kimler kullanabilir
-    await page.goto(`/asistanlar/${finance.id}?adim=temel`)
+    await page.goto(`/assistants/${finance.id}?step=temel`)
     const field = page.getByLabel("Kimler kullanabilir")
     await expect(field).toHaveValue("")
     await field.fill("finans")
@@ -57,14 +57,14 @@ test("asistan erişimi: gruba kısıtlı asistanı grubu dışındaki üye görm
     await expect(page.getByText(/“finans ekibi” geçersiz/)).toBeVisible()
 
     // 2. Listede rozet
-    await page.goto("/asistanlar")
+    await page.goto("/assistants")
     const card = page.getByRole("article").filter({ hasText: finance.name }).first()
     await expect(card.getByText("finans grubuna açık")).toBeVisible()
     await snap(page, info, "a2-liste-rozet")
 
     // 3. Grubu dışındaki üye: listede yok, adreste bulunamadı; açık asistan görünür
     await signInInvited(otherPage, member, password, inviteLink)
-    await otherPage.goto("/asistanlar")
+    await otherPage.goto("/assistants")
     const cards = otherPage.getByRole("article")
     await expect(cards.filter({ hasText: open.name })).toHaveCount(1)
     await expect(cards.filter({ hasText: finance.name })).toHaveCount(0)

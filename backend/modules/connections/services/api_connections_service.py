@@ -99,7 +99,7 @@ class ApiConnectionsService:
             if any(c.slug == slug for c in existing):
                 raise AppError("mcp_connection_exists", 409, "Bu adla bir bağlantı zaten var")
             sname = server_name(actor.tenant_id, slug)
-            connection_id = await uow.mcp.create(slug, name, None, clean, "kurum-ici", sname, None, user_id,
+            connection_id = await uow.mcp.create(slug, name, None, clean, "on-prem", sname, None, user_id,
                                                  context, kind="api")
             sealed = self._box.seal(secret, str(connection_id)) if secret else None
             await uow.api_connections.create(connection_id, auth, auth_name, sealed, source.kind, parsed.title,

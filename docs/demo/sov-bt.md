@@ -10,7 +10,7 @@ iş açar. Güvenlik duvarı yapılandırması ağın haritasıdır; burada bina
 > **Durum:** taslak — sunucu provasından (SV adım 3) önce yazıldı; "Prova bulguları" provadan sonra dolar.
 
 ## 0. Önkoşul (sunucu, bir kez)
-- Sunucu güncel (`bash host/guncelle.sh`); **kod çalıştırma ve web tarayıcısı açık** (`SANDBOX_ENABLED=true`,
+- Sunucu güncel (`bash host/update.sh`); **kod çalıştırma ve web tarayıcısı açık** (`SANDBOX_ENABLED=true`,
   `BROWSER_ENABLED=true`; güncellemedeki "Sandbox denetimleri" adımı ikisini de "tamam" demeli).
 - Model sunucu modeli (`strong` → qwen3.8-27b); `make gpu-check` hepsi SAĞLIKLI.
 - Demo Atlassian (Jira) hesabı ve boş bir proje (ör. `CHG`); kişisel hesap değil.

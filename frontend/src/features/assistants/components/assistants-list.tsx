@@ -52,7 +52,7 @@ export function AssistantsList({ canManage }: { canManage: boolean }) {
         action={
           canManage ? (
             <Button asChild>
-              <Link to="/asistanlar/katalog">{t("Kataloğa git")}</Link>
+              <Link to="/assistants/catalog">{t("Kataloğa git")}</Link>
             </Button>
           ) : undefined
         }
@@ -147,7 +147,7 @@ export function AssistantsList({ canManage }: { canManage: boolean }) {
                   code={a.model_name}
                   title={a.name}
                   titleLink={(title) => (
-                    <Link to="/asistanlar/$assistantId" params={{ assistantId: a.id }} className={STRETCHED_LINK}>
+                    <Link to="/assistants/$assistantId" params={{ assistantId: a.id }} className={STRETCHED_LINK}>
                       {title}
                     </Link>
                   )}
@@ -176,8 +176,8 @@ export function AssistantsList({ canManage }: { canManage: boolean }) {
                     <span className="truncate">{a.template_name ?? t("Şablonsuz")}</span>
                     {canManage ? (
                       <Link
-                        to="/analitik"
-                        search={{ asistan: a.slug }}
+                        to="/analytics"
+                        search={{ assistant: a.slug }}
                         className="relative z-10 inline-flex items-center gap-1 rounded-sm font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
                       >
                         <BarChart3Icon aria-hidden className="size-3.5" /> {t("İstatistik")}

@@ -40,7 +40,7 @@ export function CollectionDetail({
 
   const back = (
     <Link
-      to="/koleksiyonlar"
+      to="/collections"
       className="inline-flex w-fit items-center gap-1 text-[13px] text-muted-foreground underline-offset-4 hover:underline"
     >
       <ArrowLeftIcon aria-hidden className="size-3.5" /> {t("Koleksiyonlar")}
@@ -57,7 +57,7 @@ export function CollectionDetail({
           description={t("Bu koleksiyon bulunamadı: silinmiş ya da erişimin yok.")}
           action={
             <Button asChild variant="outline">
-              <Link to="/koleksiyonlar">{t("Koleksiyonlara dön")}</Link>
+              <Link to="/collections">{t("Koleksiyonlara dön")}</Link>
             </Button>
           }
         />
@@ -80,7 +80,7 @@ export function CollectionDetail({
                 <Button variant="outline" onClick={() => setEditing(true)}>
                   {t("Düzenle")}
                 </Button>
-                <DeleteCollectionButton collection={collection} onDeleted={() => navigate({ to: "/koleksiyonlar" })} />
+                <DeleteCollectionButton collection={collection} onDeleted={() => navigate({ to: "/collections" })} />
               </>
             ) : undefined
           }

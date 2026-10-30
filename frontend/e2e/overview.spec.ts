@@ -32,12 +32,12 @@ test.describe("Panel", () => {
     await snap(page, info, "10-panel")
 
     // Analitik: ısı haritası ve dönem seçici
-    await page.goto("/analitik") // mobilde kenar çubuğu menü düğmesinin arkasında
+    await page.goto("/analytics") // mobilde kenar çubuğu menü düğmesinin arkasında
     await expect(page.getByRole("heading", { name: "Trend" })).toBeVisible()
     await page.getByRole("tab", { name: "30 gün" }).click()
     await expect(page.getByRole("tab", { name: "30 gün" })).toHaveAttribute("aria-selected", "true")
     await expectNoHorizontalScroll(page)
-    await snap(page, info, "12-analitik")
+    await snap(page, info, "12-analytics")
     await page.goto("/")
     await expect(page.getByRole("heading", { name: "Özet" })).toBeVisible() // sayfa yerleşsin
 

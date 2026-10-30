@@ -38,19 +38,19 @@ async def _approve(client, world, mcp_gw, resolver, tenant, connection_id):
 async def test_catalog_lists_cards_and_hides_dev_only(client, idp, world, mcp_gw, resolver):
     await _setup(client, idp, world)
     cards = {c["slug"]: c for c in (await client.get("/mcp/catalog")).json()}
-    assert cards["github"]["hosting"] == "bulut" and cards["github"]["data_leaves"] is True
-    assert cards["kurum-api"]["data_leaves"] is False and cards["microsoft-365"]["connectable"] is False
+    assert cards["github"]["hosting"] == "cloud" and cards["github"]["data_leaves"] is True
+    assert cards["org-api"]["data_leaves"] is False and cards["microsoft-365"]["connectable"] is False
     catalog = client._transport.app.state.mcp_catalog  # type: ignore[attr-defined]
     # Geliştirme kartı yalnızca demo ana makinesi tanımlıysa (sunucuda MCP_DEV_HOSTS boş)
-    assert "kurum-ik-demo" not in {c.slug for c in McpService(world, mcp_gw, resolver, catalog).catalog()}
+    assert "org-hr-demo" not in {c.slug for c in McpService(world, mcp_gw, resolver, catalog).catalog()}
     dev = McpService(world, mcp_gw, resolver, catalog, frozenset({"mcp-demo"}))
-    assert "kurum-ik-demo" in {c.slug for c in dev.catalog()}
+    assert "org-hr-demo" in {c.slug for c in dev.catalog()}
 
 
 async def test_connect_creates_inert_server_and_pending_row(client, idp, world, mcp_gw):
     t = await _setup(client, idp, world)
     body = await _connect(client)
-    assert body["status"] == "pending" and body["slug"] == "ik-sistemi" and body["hosting"] == "kurum-ici"
+    assert body["status"] == "pending" and body["slug"] == "ik-sistemi" and body["hosting"] == "on-prem"
     assert "secret" not in body and "server_id" not in body
     (server,) = mcp_gw.servers.values()
     assert server["url"] == CUSTOM["url"] and server["secret"] == "gizli-belirtec" and server["auth"] == "bearer"
@@ -83,7 +83,7 @@ async def test_catalog_card_uses_fixed_url_and_duplicate_name_conflicts(client, 
     await _setup(client, idp, world)
     body = await _connect(client, {"name": "GitHub", "catalog_slug": "github", "url": "https://kotu.com/",
                                    "auth": "none", "secret": "ghp_x"})
-    assert body["url"] == "https://api.githubcopilot.com/mcp/" and body["hosting"] == "bulut"
+    assert body["url"] == "https://api.githubcopilot.com/mcp/" and body["hosting"] == "cloud"
     assert next(iter(mcp_gw.servers.values()))["auth"] == "bearer"            # kartın kimlik türü
     r = await client.post("/mcp/connections", json={**CUSTOM, "name": "GitHub"}, headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (409, "mcp_connection_exists")
@@ -173,12 +173,12 @@ async def test_members_and_other_tenants_cannot_manage(client, idp, world):
 async def test_only_risky_connections_wait_for_operator(client, idp, world, mcp_gw):
     """Katalog + kurum içi ulaşılabilir → onaylı; özel adres, bulut ya da ulaşılamayan → operatör bekler."""
     t = await _setup(client, idp, world)
-    card = {"name": "Kurum API", "catalog_slug": "kurum-api", "url": "https://api.firma.com.tr/mcp", "auth": "bearer",
+    card = {"name": "Kurum API", "catalog_slug": "org-api", "url": "https://api.firma.com.tr/mcp", "auth": "bearer",
             "secret": "gizli"}
     body = await _connect(client, card)
-    assert body["status"] == "approved" and body["hosting"] == "kurum-ici"
+    assert body["status"] == "approved" and body["hosting"] == "on-prem"
     audit = next(d for tid, a, _, d in world.audit if tid == t.id and a == "mcp.auto_approved")
-    assert audit["catalog"] == "kurum-api"
+    assert audit["catalog"] == "org-api"
     assert (await _connect(client))["status"] == "pending"                    # katalog dışı özel adres
     github = await _connect(client, {"name": "GitHub", "catalog_slug": "github", "auth": "none", "secret": "x"})
     assert github["status"] == "pending"                                       # bulut: veri dışarı çıkar
@@ -272,7 +272,7 @@ def test_catalog_logo_is_a_file_name_only(tmp_path):
     import pytest
 
     from modules.connections.adapters.mcp_catalog import load_mcp_catalog
-    card = ("servers:\n- {slug: x, name: X, vendor: V, category: C, hosting: kurum-ici, data_leaves: false,\n"
+    card = ("servers:\n- {slug: x, name: X, vendor: V, category: C, hosting: on-prem, data_leaves: false,\n"
             "   connectable: true, auth: bearer, description: d, logo: %s}\n")
     ok = tmp_path / "ok.yaml"
     ok.write_text(card % "x-logo.svg")

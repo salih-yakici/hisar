@@ -22,7 +22,7 @@ test("görev: oluştur → şimdi çalıştır → geçmiş → durdur", async (
   await page.request.post(`/api/assistants/${assistant.id}/publish`, { data: { note: "İlk" }, headers: CSRF })
   const name = `Sabah notu ${tag}`
   try {
-    await page.goto("/gorevler")
+    await page.goto("/tasks")
     await expect(page.getByRole("heading", { name: "Görevler", level: 1 })).toBeVisible()
     await page.getByRole("button", { name: "Görev ekle" }).first().click()
     const dialog = page.getByRole("dialog")

@@ -183,8 +183,8 @@ function TemplateActions({ template: d }: { template: OpsTemplateDetail }) {
 function History({ template: d }: { template: OpsTemplateDetail }) {
   const { t } = useTranslation()
   return (
-    <section aria-labelledby="gecmis-baslik" className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs">
-      <h2 id="gecmis-baslik" className="text-base font-semibold">
+    <section aria-labelledby="history-title" className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs">
+      <h2 id="history-title" className="text-base font-semibold">
         {t("Geçmiş")}
       </h2>
       {d.events.length === 0 ? (

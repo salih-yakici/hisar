@@ -28,7 +28,7 @@ export function CollectionCard({ collection: c }: { collection: Collection }) {
       code={`KOL-${c.id.slice(0, 4)}`}
       title={c.name}
       titleLink={(title) => (
-        <Link to="/koleksiyonlar/$collectionId" params={{ collectionId: c.id }} className={STRETCHED_LINK}>
+        <Link to="/collections/$collectionId" params={{ collectionId: c.id }} className={STRETCHED_LINK}>
           {title}
         </Link>
       )}

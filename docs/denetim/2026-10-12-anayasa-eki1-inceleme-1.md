@@ -1,4 +1,4 @@
-PLAN SÜRÜMÜ: çalışma ağacı, commit edilmemiş; taban HEAD 4b9ef46. Blob özetleri: docs/ANAYASA.md 281797b, .claude/agents/denetmen.md 5c665ce, docs/adr/README.md 7255dc0, docs/denetim/README.md fc6360f, CLAUDE.md 36a43c8.
+PLAN SÜRÜMÜ: çalışma ağacı, commit edilmemiş; taban HEAD 4b9ef46. Blob özetleri: docs/ANAYASA.md 281797b, .claude/agents/auditor.md 5c665ce, docs/adr/README.md 7255dc0, docs/denetim/README.md fc6360f, CLAUDE.md 36a43c8.
 KARAR: ŞARTLI UYGUN (yeni §10'a göre bu karar commit izni değildir; şartlar işlenip TL'ye gösterildikten sonra yeniden inceleme gerekir).
 
 ÖZET: Yön doğru: kapsam muafiyeti kalktı, kanıt zorunluluğu geldi, ŞARTLI UYGUN artık kod izni değil. Ama açık (1) tam kapanmadı: onaylı ve commit'li `docs/20` hâlâ "Tasarım kapısı: hayır" diyor, "plan sürümü" bir özete bağlanmıyor, TL onayının kanıtı tanımsız, "belge işi" istisnası açık uçlu. Açık (2) için §8'deki DBOS satırı kaynaktan doğrulandı ama iki eksik var (sürücü uyumsuzluğu, yanlış değişim yolu) ve ADR eki "SERIALIZABLE" konusunda gerçeği eksik anlatıyor. Mimari testlerdeki 2 hata (`hisar_core/objectstore.py`, operatör import'u) yarım H15 kodundan, bu değişiklikten değil.

@@ -64,7 +64,7 @@ export function StepCapabilities({
         body={t("Araçlar asistanın yapabildikleri; skill'ler nasıl cevap vereceğini belirleyen hazır yönergeler.")}
       />
       <CapabilitySection
-        id="yetenek-arac"
+        id="capability-tool"
         icon={WrenchIcon}
         title={t("Araçlar")}
         selected={tools.length}
@@ -92,7 +92,7 @@ export function StepCapabilities({
         />
       </CapabilitySection>
       <CapabilitySection
-        id="yetenek-skill"
+        id="capability-skill"
         icon={SparklesIcon}
         title={t("Skill'ler")}
         selected={chosenSkills.length}
@@ -143,7 +143,7 @@ export function StepCapabilities({
                             badges={
                               <>
                                 {suggested(s) && <StatusBadge tone="success">{t("Önerilen")}</StatusBadge>}
-                                {s.source === "kurum" && (
+                                {s.source === "org" && (
                                   <StatusBadge tone="neutral">
                                     {t("Kurum · v{{version}}", { version: s.version })}
                                   </StatusBadge>

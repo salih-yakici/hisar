@@ -14,7 +14,7 @@ test("sandbox ağı: izin listesi → internete çıkabilir → izinli alana HTT
   const domain = info.project.name === "mobile" ? "example.org" : "example.com"
 
   // 1. Koruma › İnternet erişimi
-  await page.goto("/koruma")
+  await page.goto("/guardrails")
   const panel = page.getByRole("region", { name: "İnternet erişimi" })
   await panel.getByLabel("Alan adı").fill("10.0.0.5")
   await panel.getByRole("button", { name: "Alan adı ekle" }).click()
@@ -46,7 +46,7 @@ test("sandbox ağı: izin listesi → internete çıkabilir → izinli alana HTT
   const assistant = (await created.json()) as { id: string }
   try {
     // 2. Form: anahtar kod çalıştırmanın altında, açık
-    await page.goto(`/asistanlar/${assistant.id}?adim=yetenek`)
+    await page.goto(`/assistants/${assistant.id}?step=yetenek`)
     await expect(page.getByRole("switch", { name: "İnternete çıkabilir" })).toBeChecked()
     await snap(page, info, "96-internete-cikabilir")
     expect(
@@ -56,7 +56,7 @@ test("sandbox ağı: izin listesi → internete çıkabilir → izinli alana HTT
     ).toBe(200)
 
     // 3. Sohbet: izinli alana HTTPS + dosya yaz; ikinci turda aynı çalışma alanından oku
-    await page.goto(`/sohbet?ile=${assistant.id}`)
+    await page.goto(`/chat?ile=${assistant.id}`)
     const input = page.getByRole("textbox", { name: "Mesajın" })
     await input.fill(
       `run_code aracıyla şu Python kodunu aynen çalıştır: import urllib.request, secrets; v = secrets.token_hex(4); open('kalici.txt', 'w').write(v); print('deger', v, 'durum', urllib.request.urlopen(urllib.request.Request('https://${domain}/', headers={'User-Agent': 'Mozilla/5.0'}), timeout=15).status)`
@@ -88,7 +88,7 @@ test("sandbox ağı: izin listesi → internete çıkabilir → izinli alana HTT
   } finally {
     await removeAssistant(page, assistant.id)
     // 4. Listeden kaldır (arayüzden)
-    await page.goto("/koruma")
+    await page.goto("/guardrails")
     const row = page.getByRole("region", { name: "İnternet erişimi" }).getByRole("listitem").filter({ hasText: domain })
     await row.getByRole("button", { name: `${domain} alan adını kaldır` }).click()
     await row.getByRole("button", { name: "Kaldır", exact: true }).click()

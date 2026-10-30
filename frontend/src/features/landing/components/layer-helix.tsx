@@ -107,10 +107,10 @@ export function LayerHelix() {
     <figure className="relative mx-auto flex w-full max-w-[640px] flex-col gap-3">
       <svg viewBox="0 0 640 600" className="h-auto w-full overflow-visible" aria-hidden="true" focusable="false">
         <defs>
-          <pattern id="sarmal-izgara" width="24" height="24" patternUnits="userSpaceOnUse">
+          <pattern id="spiral-grid" width="24" height="24" patternUnits="userSpaceOnUse">
             <path d="M 24 0 L 0 0 0 24" className="fill-none stroke-muted-foreground" strokeOpacity="0.1" />
           </pattern>
-          <radialGradient id="sarmal-isik" cx="50%" cy="50%" r="50%">
+          <radialGradient id="spiral-light" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.4" />
             <stop offset="100%" stopColor="var(--primary)" stopOpacity="0" />
           </radialGradient>

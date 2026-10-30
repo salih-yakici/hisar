@@ -30,10 +30,10 @@ export function BrowserCard({
                 <GlobeIcon aria-hidden className="size-4" />
               </span>
               <div className="flex min-w-0 flex-col gap-1">
-                <label htmlFor="wz-tarayici" className="text-sm font-medium">
+                <label htmlFor="wz-browser" className="text-sm font-medium">
                   {t("Web tarayıcısı")}
                 </label>
-                <p id="wz-tarayici-aciklama" className="text-[13px] break-words text-muted-foreground">
+                <p id="wz-browser-description" className="text-[13px] break-words text-muted-foreground">
                   {t(
                     "Asistan kurumunun izin verdiği sitelerde sayfa açar, okur ve form doldurur. Tıklama, yazma ve form gönderme her seferinde onayına düşer. Tarayıcı yalıtılmış ortamda çalışır; giriş gerektiren siteler bu sürümde yok."
                   )}
@@ -41,8 +41,8 @@ export function BrowserCard({
               </div>
             </div>
             <Switch
-              id="wz-tarayici"
-              aria-describedby="wz-tarayici-aciklama"
+              id="wz-browser"
+              aria-describedby="wz-browser-description"
               checked={field.value}
               onCheckedChange={field.onChange}
               disabled={!available}
@@ -57,8 +57,8 @@ export function BrowserCard({
             <p role="alert" className="text-[13px] text-warning">
               {t("İzin verilen alan adı yok; tarayıcı hiçbir siteyi açamaz.")}{" "}
               <Link
-                to="/ayarlar"
-                search={{ bolum: "guvenlik" }}
+                to="/settings"
+                search={{ section: "security" }}
                 hash="internet-erisimi"
                 className="underline underline-offset-2"
               >

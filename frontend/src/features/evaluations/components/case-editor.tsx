@@ -104,7 +104,7 @@ export function CaseEditor({
       ]
     )
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }))
-    Object.assign(document.createElement("a"), { href: url, download: t("degerlendirme-seti.csv") }).click()
+    Object.assign(document.createElement("a"), { href: url, download: t("evaluation-set.csv") }).click()
     URL.revokeObjectURL(url)
   }
 

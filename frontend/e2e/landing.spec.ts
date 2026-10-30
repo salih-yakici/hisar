@@ -7,7 +7,7 @@ import { expectNoHorizontalScroll, snap } from "./support.ts"
 test.use({ storageState: { cookies: [], origins: [] } })
 
 test("landing: hero, katman sarmalı, servisler, SSS, koyu tema", async ({ page }, info) => {
-  await page.goto("/hos-geldin")
+  await page.goto("/welcome")
   await expect(page.getByRole("heading", { level: 1 })).toContainText("kendi sınırlarınızın içinde")
   const figure = page.getByRole("figure")
   await expect(figure).toContainText("dönen bir sarmalın basamakları") // görsel açıklaması
@@ -26,7 +26,7 @@ test("landing: hero, katman sarmalı, servisler, SSS, koyu tema", async ({ page 
   await faq.focus()
   await page.keyboard.press("Enter")
   await expect(page.locator("#sss details").first()).toHaveAttribute("open", "")
-  await expect(page.locator("#sss").getByText("Türkiye'deki Bulutpark veri merkezinde", { exact: false })).toBeVisible()
+  await expect(page.locator("#faq").getByText("Türkiye'deki Bulutpark veri merkezinde", { exact: false })).toBeVisible()
 
   await figure.getByRole("button", { name: "RAGaaS" }).click()
   await expect(figure.getByRole("button", { name: "RAGaaS" })).toHaveAttribute("aria-pressed", "true")
@@ -43,7 +43,7 @@ test("landing: hero, katman sarmalı, servisler, SSS, koyu tema", async ({ page 
 })
 
 test("landing: İngilizceye geçiş, yenilemede kalır, giriş sayfası da İngilizce", async ({ page }) => {
-  await page.goto("/hos-geldin")
+  await page.goto("/welcome")
   await page.getByRole("button", { name: "Dil" }).click()
   await page.getByRole("menuitemradio", { name: "English" }).click()
   await expect(page.locator("html")).toHaveAttribute("lang", "en")

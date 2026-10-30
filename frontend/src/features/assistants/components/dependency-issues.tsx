@@ -22,17 +22,17 @@ function where(issue: DependencyIssue, t: (key: string, o?: Record<string, unkno
 }
 
 const STEP: Partial<Record<DependencyIssue["kind"], WizardStepId>> = {
-  connection_missing: "yetenek",
-  connection_unapproved: "yetenek",
-  write_tools_gone: "yetenek",
-  auto_tool_stale: "yetenek",
-  skill_missing: "yetenek",
-  delegate_missing: "yetenek",
-  delegate_unpublished: "yetenek",
-  delegate_cycle: "yetenek",
-  delegate_narrower_access: "yetenek",
-  eval_tool_missing: "dene",
-  eval_schema_changed: "dene",
+  connection_missing: "capabilities",
+  connection_unapproved: "capabilities",
+  write_tools_gone: "capabilities",
+  auto_tool_stale: "capabilities",
+  skill_missing: "capabilities",
+  delegate_missing: "capabilities",
+  delegate_unpublished: "capabilities",
+  delegate_cycle: "capabilities",
+  delegate_narrower_access: "capabilities",
+  eval_tool_missing: "try",
+  eval_schema_changed: "try",
 }
 
 export function DependencyList({
@@ -64,13 +64,13 @@ export function DependencyList({
                     onClick={() => onStep(step)}
                     className="rounded-sm font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
-                    {step === "dene" ? t("Değerlendirmeye git") : t("Yeteneklere git")}
+                    {step === "try" ? t("Değerlendirmeye git") : t("Yeteneklere git")}
                   </button>
                 )}
                 {issue.kind.startsWith("connection_") && (
                   <Link
                     to="/mcp"
-                    search={{ sekme: "baglantilar" }}
+                    search={{ tab: "connections" }}
                     className="rounded-sm font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
                     {t("Bağlantılara git")}

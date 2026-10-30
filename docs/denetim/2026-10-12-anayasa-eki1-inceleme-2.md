@@ -1,4 +1,4 @@
-PLAN SÜRÜMÜ: cbefeb6 (taban 4b9ef46). docs/ANAYASA.md, .claude/agents/denetmen.md, .claude/README.md, iki skill, CLAUDE.md, docs/adr/README.md (ADR-055 eki 1), docs/denetim/README.md. TL onay satırı var: "TL onayı: 2026-10-12 — 'Anayasayı onaylıyorum'".
+PLAN SÜRÜMÜ: cbefeb6 (taban 4b9ef46). docs/ANAYASA.md, .claude/agents/auditor.md, .claude/README.md, iki skill, CLAUDE.md, docs/adr/README.md (ADR-055 eki 1), docs/denetim/README.md. TL onay satırı var: "TL onayı: 2026-10-12 — 'Anayasayı onaylıyorum'".
 
 KARAR: ŞARTLI UYGUN
 

@@ -12,7 +12,7 @@ export interface SummaryItem {
   /** Kısa açıklama (değişim, eşik) */
   hint?: string
   tone?: "neutral" | "good" | "warn" | "bad"
-  to?: "/analitik" | "/asistanlar" | "/koleksiyonlar"
+  to?: "/analytics" | "/assistants" | "/collections"
   /** Değerin altında küçük görsel (ör. bütçe çubuğu) */
   extra?: ReactNode
 }
@@ -30,8 +30,8 @@ export function SummaryRail({ items, loading }: { items: SummaryItem[]; loading?
   const status = useServiceStatus()
   const allOk = status.data?.every((s) => s.ok)
   return (
-    <aside aria-labelledby="ozet-baslik" className="flex flex-col gap-3">
-      <h2 id="ozet-baslik" className="text-base font-semibold">
+    <aside aria-labelledby="summary-title" className="flex flex-col gap-3">
+      <h2 id="summary-title" className="text-base font-semibold">
         {t("Özet")}
       </h2>
       <div className="flex flex-col divide-y rounded-xl border bg-card shadow-xs">
@@ -87,7 +87,7 @@ export function SummaryRail({ items, loading }: { items: SummaryItem[]; loading?
           </span>
         </div>
         <Link
-          to="/analitik"
+          to="/analytics"
           className="flex items-center justify-between gap-2 p-4 text-sm font-medium text-primary outline-none hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           {t("Analitik'te ayrıntı")}

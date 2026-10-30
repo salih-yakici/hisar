@@ -237,9 +237,9 @@ function AcceptDialog({
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="aday-soru">{t("Soru")}</Label>
+            <Label htmlFor="candidate-question">{t("Soru")}</Label>
             <Textarea
-              id="aday-soru"
+              id="candidate-question"
               rows={2}
               maxLength={2000}
               value={question}
@@ -254,9 +254,9 @@ function AcceptDialog({
             </div>
           )}
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="aday-beklenen">{t("Beklenen cevap")}</Label>
+            <Label htmlFor="candidate-expected">{t("Beklenen cevap")}</Label>
             <Textarea
-              id="aday-beklenen"
+              id="candidate-expected"
               rows={4}
               maxLength={4000}
               value={expected}
@@ -269,17 +269,17 @@ function AcceptDialog({
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="aday-ifadeler">{t("Geçmesi gereken ifadeler")}</Label>
+              <Label htmlFor="candidate-terms">{t("Geçmesi gereken ifadeler")}</Label>
               <Input
-                id="aday-ifadeler"
+                id="candidate-terms"
                 value={terms}
                 onChange={(e) => setTerms(e.target.value)}
                 placeholder={t("virgülle, ör. 20 gün, İK birimi")}
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="aday-etiket">{t("Etiket")}</Label>
-              <Input id="aday-etiket" maxLength={40} value={tag} onChange={(e) => setTag(e.target.value)} />
+              <Label htmlFor="candidate-label">{t("Etiket")}</Label>
+              <Input id="candidate-label" maxLength={40} value={tag} onChange={(e) => setTag(e.target.value)} />
             </div>
           </div>
           {accept.isError && (

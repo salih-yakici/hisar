@@ -26,8 +26,8 @@ export function SandboxDomainsPanel() {
   const internet = useSandboxInternet()
   return (
     <section
-      id="internet-erisimi"
-      aria-labelledby="sandbox-ag-baslik"
+      id="internet-access"
+      aria-labelledby="sandbox-network-title"
       className="flex scroll-mt-20 flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs"
     >
       <div className="flex items-start gap-4">
@@ -35,7 +35,7 @@ export function SandboxDomainsPanel() {
           <GlobeLockIcon aria-hidden className="size-5" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h2 id="sandbox-ag-baslik" className="text-base font-semibold">
+          <h2 id="sandbox-network-title" className="text-base font-semibold">
             {t("İnternet erişimi")}
           </h2>
           <p className="text-sm text-muted-foreground">

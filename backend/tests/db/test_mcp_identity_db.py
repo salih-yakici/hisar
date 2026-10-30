@@ -18,7 +18,7 @@ async def test_identity_mode_oauth_client_and_isolation(app_engine, tenants):
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     async with tenant_session(sessions, acme) as s:
         repo = PgMcpRepository(s, acme)
-        cid = await repo.create("jira", "Jira", None, "https://mcp.example.com/v1/mcp", "bulut", "hacme_jira", "s1",
+        cid = await repo.create("jira", "Jira", None, "https://mcp.example.com/v1/mcp", "cloud", "hacme_jira", "s1",
                                 None, None, identity_mode="mixed", user_server=("hacme_jira_k", "s2"))
         got = await repo.get(cid)
         assert (got.identity_mode, got.user_server_name, got.user_server_id) == ("mixed", "hacme_jira_k", "s2")
@@ -51,7 +51,7 @@ async def test_user_links_registry(app_engine, tenants):
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     async with tenant_session(sessions, acme) as s:
         repo = PgMcpRepository(s, acme)
-        cid = await repo.create("kisisel", "Kişisel", None, "https://mcp.example.com/mcp", "bulut", "hacme_kisisel",
+        cid = await repo.create("kisisel", "Kişisel", None, "https://mcp.example.com/mcp", "cloud", "hacme_kisisel",
                                 "s9", None, None, identity_mode="user")
         await repo.link_user(cid, "ayse")
         await repo.link_user(cid, "ali")
@@ -79,5 +79,5 @@ async def test_mixed_mode_requires_second_server(app_engine, tenants):
     with pytest.raises(IntegrityError):
         async with tenant_session(sessions, acme) as s:
             await s.execute(text("""INSERT INTO mcp_connections (tenant_id, slug, name, url, hosting, server_name,
-                                    identity_mode) VALUES (:t, 'karma', 'Karma', 'https://x.example.com', 'bulut',
+                                    identity_mode) VALUES (:t, 'karma', 'Karma', 'https://x.example.com', 'cloud',
                                     'hacme_karma', 'mixed')"""), {"t": acme})

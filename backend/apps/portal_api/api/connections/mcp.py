@@ -107,10 +107,11 @@ async def oauth_start(body: McpOAuthStartIn, principal: Principal = Depends(curr
 async def oauth_callback(state: str = "", code: str | None = None, error: str | None = None,
                          principal: Principal = Depends(current_principal),
                          flow: McpOAuthLinks = Depends(get_mcp_oauth)):
-    """Sağlayıcının geri dönüşü (tarayıcı): portala döner, sonuç sorguda (`hesap=baglandi` | `hesap=hata&kod=`)."""
+    """Sağlayıcının geri dönüşü (tarayıcı): portala döner, sonuç sorguda (`account=connected` |
+    `account=error&code=`)."""
     path, failed = await flow.callback(principal, state, code, error)
     sep = "&" if "?" in path else "?"
-    return RedirectResponse(f"{path}{sep}" + (f"hesap=hata&kod={failed}" if failed else "hesap=baglandi"),
+    return RedirectResponse(f"{path}{sep}" + (f"account=error&code={failed}" if failed else "account=connected"),
                             status_code=303)
 
 

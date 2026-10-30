@@ -174,12 +174,12 @@ async def test_login_requires_operator_role_and_second_factor(client, parts):
     _, _, idp, _ = parts
     assert (await client.get("/ops/applications")).status_code == 401
     r = await _login(client, idp, _operator(roles=()))                    # müşteri hesabı / rolsüz
-    assert (r.status_code, r.headers["location"]) == (302, "http://ops.test/yonetim/giris?hata=operator_required")
+    assert (r.status_code, r.headers["location"]) == (302, "http://ops.test/ops/login?error=operator_required")
     r = await _login(client, idp, _operator(amr=("pwd",)))               # OTP'siz (SSO çerezi vb.)
-    assert (r.status_code, r.headers["location"]) == (302, "http://ops.test/yonetim/giris?hata=mfa_required")
+    assert (r.status_code, r.headers["location"]) == (302, "http://ops.test/ops/login?error=mfa_required")
     assert "hisar_ops_session" not in r.headers.get("set-cookie", "")
     r = await _login(client, idp, _operator())
-    assert r.status_code == 302 and r.headers["location"] == "http://ops.test/yonetim"
+    assert r.status_code == 302 and r.headers["location"] == "http://ops.test/ops"
     cookie = r.headers["set-cookie"]
     assert "hisar_ops_session=" in cookie and "HttpOnly" in cookie and "SameSite=strict" in cookie
     assert (await client.get("/ops/me")).json()["email"] == "nobetci@hisar.test"
@@ -190,7 +190,7 @@ async def test_catalog_editor_enters_console_but_not_tenant_limit_or_price_route
     world, _, idp, _ = parts
     world.add_tenant("acme")
     r = await _login(client, idp, _operator(roles=("catalog-editor",), amr=("pwd",)))
-    assert r.headers["location"].endswith("hata=mfa_required")
+    assert r.headers["location"].endswith("error=mfa_required")
     await _login(client, idp, _operator(roles=("catalog-editor",)))
     assert (await client.get("/ops/me")).json()["roles"] == ["catalog-editor"]
     for path in ("/ops/applications", "/ops/tenants", "/ops/tenants/acme", "/ops/tools"):

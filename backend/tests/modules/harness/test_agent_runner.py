@@ -951,7 +951,7 @@ async def test_no_skill_tool_without_task_skills():
 async def test_tenant_skill_for_draft_comes_from_store_published_from_snapshot():
     from modules.studio.contract import Skill
     live = Skill("kurum-jql", "Kurum JQL", "Jira", "Kurumun JQL kuralları.", "CANLI v3", kind="task", version=3,
-                 source="kurum")
+                 source="org")
     definition = Definition("medium", "Temel.", (), skills=("kurum-jql",))
     store = Store(StoredAssistant("ik", "İK", definition, ()))
     store.tenant_skill_map = {"kurum-jql": live}
@@ -962,7 +962,7 @@ async def test_tenant_skill_for_draft_comes_from_store_published_from_snapshot()
     assert "CANLI v3" in [m["content"] for m in model.calls[1][1]["messages"] if m["role"] == "tool"][0]
 
     published = Skill("kurum-jql", "Kurum JQL", "Jira", "Kurumun JQL kuralları.", "YAYIN v1", kind="task",
-                      source="kurum").snapshot()
+                      source="org").snapshot()
     store = Store(StoredAssistant("ik", "İK", definition, (), {"kurum-jql": published}))
     store.tenant_skill_map = {"kurum-jql": live}
     model = ScriptedModel(tool_call("read_skill", {"name": "kurum-jql"}), answer("x"))

@@ -27,11 +27,11 @@ type Card = Availability & { icon: LucideIcon; title: string; body: string }
 
 export const NAV = [
   { href: "#platform", label: k("Platform") },
-  { href: "#servisler", label: k("Servisler") },
-  { href: "#agentlar", label: k("Agent'lar") },
-  { href: "#cozumler", label: k("Çözümler") },
-  { href: "#guvenlik", label: k("Güvenlik") },
-  { href: "#sss", label: k("SSS") },
+  { href: "#services", label: k("Servisler") },
+  { href: "#agents", label: k("Agent'lar") },
+  { href: "#solutions", label: k("Çözümler") },
+  { href: "#security", label: k("Güvenlik") },
+  { href: "#faq", label: k("SSS") },
 ] as const
 
 export const HIGHLIGHTS = [k("Modeller Türkiye'de çalışır"), k("Kişisel veri maskeleme"), k("Tek API, tek fatura")]

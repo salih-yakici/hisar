@@ -14,7 +14,7 @@ test("web tarayıcısı: izin listesi → anahtar → sayfa açılır, forma yaz
     .features
   test.skip(!features?.browser, "Bu kurulumda BROWSER_ENABLED kapalı")
 
-  await page.goto("/koruma")
+  await page.goto("/guardrails")
   const panel = page.getByRole("region", { name: "İnternet erişimi" })
   await panel.getByLabel("Alan adı").fill(DOMAIN)
   await panel.getByRole("button", { name: "Alan adı ekle" }).click()
@@ -38,7 +38,7 @@ test("web tarayıcısı: izin listesi → anahtar → sayfa açılır, forma yaz
   expect(created.status()).toBe(201)
   const assistant = (await created.json()) as { id: string }
   try {
-    await page.goto(`/asistanlar/${assistant.id}?adim=yetenek`)
+    await page.goto(`/assistants/${assistant.id}?step=yetenek`)
     await expect(page.getByRole("switch", { name: "Web tarayıcısı" })).toBeChecked()
     await expectNoHorizontalScroll(page)
     await snap(page, info, "98-web-tarayicisi")
@@ -48,7 +48,7 @@ test("web tarayıcısı: izin listesi → anahtar → sayfa açılır, forma yaz
       ).status()
     ).toBe(200)
 
-    await page.goto(`/sohbet?ile=${assistant.id}`)
+    await page.goto(`/chat?ile=${assistant.id}`)
     const input = page.getByRole("textbox", { name: "Mesajın" })
     const card = page.getByRole("group", { name: "Onayın gerekiyor" })
     // Yerel model ara sıra aracı çağırmadan cevaplar: kart gelmezse istek yinelenir (en çok 3 kez)
@@ -71,7 +71,7 @@ test("web tarayıcısı: izin listesi → anahtar → sayfa açılır, forma yaz
     await expect(page.getByText("Onaylandı ve çalıştırıldı.")).toBeVisible({ timeout: 200_000 })
   } finally {
     await removeAssistant(page, assistant.id)
-    await page.goto("/koruma")
+    await page.goto("/guardrails")
     const row = page.getByRole("region", { name: "İnternet erişimi" }).getByRole("listitem").filter({ hasText: DOMAIN })
     await row.getByRole("button", { name: `${DOMAIN} alan adını kaldır` }).click()
     await row.getByRole("button", { name: "Kaldır", exact: true }).click()

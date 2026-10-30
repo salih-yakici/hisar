@@ -60,8 +60,8 @@ export function TaskAutonomySection({ task }: { task: Task }) {
   }
   const badge = level >= 4 ? t("Bütün yazmalar") : level === 3 ? t("Kurallara uyanlar") : t("Kapalı")
   return (
-    <section aria-labelledby="task-kademe3" className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs">
-      <h2 id="task-kademe3" className="flex flex-wrap items-center gap-2 text-base font-semibold">
+    <section aria-labelledby="task-level3" className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs">
+      <h2 id="task-level3" className="flex flex-wrap items-center gap-2 text-base font-semibold">
         {t("Kendisi yapsın")}
         <StatusBadge tone={level >= 3 ? "success" : "neutral"}>{badge}</StatusBadge>
       </h2>
@@ -118,7 +118,7 @@ export function TaskAutonomySection({ task }: { task: Task }) {
           {!gate.data.passed && level < target && (
             <p className="text-[13px] text-muted-foreground">
               {t("Kuralı MCP › Kurallar'dan, ölçümü asistanın Değerlendirme adımından tamamla.")}{" "}
-              <Link to="/asistanlar/$assistantId" params={{ assistantId: task.assistant_id }} className="underline">
+              <Link to="/assistants/$assistantId" params={{ assistantId: task.assistant_id }} className="underline">
                 {t("Asistana git")}
               </Link>
             </p>
@@ -138,11 +138,11 @@ export function TaskAutonomySection({ task }: { task: Task }) {
           )}
           {canRequest && (
             <div className="flex flex-col gap-2">
-              <label htmlFor="kademe3-not" className="text-sm font-medium">
+              <label htmlFor="level3-note" className="text-sm font-medium">
                 {t("Onaylayana not (isteğe bağlı)")}
               </label>
               <Textarea
-                id="kademe3-not"
+                id="level3-note"
                 rows={2}
                 maxLength={300}
                 value={note}

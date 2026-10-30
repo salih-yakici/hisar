@@ -35,7 +35,7 @@ describe("Kırılım gezgini", () => {
         keys={[named("crm", 3)]}
         models={[named("hisar-a", 8)]}
         daily={DAILY}
-        tab="asistanlar"
+        tab="assistants"
         onTab={() => {}}
         onAssistant={onAssistant}
       />
@@ -54,7 +54,7 @@ describe("Kırılım gezgini", () => {
         keys={[named("crm", 3)]}
         models={[]}
         daily={DAILY}
-        tab="anahtarlar"
+        tab="keys"
         onTab={() => {}}
         onAssistant={() => {}}
       />

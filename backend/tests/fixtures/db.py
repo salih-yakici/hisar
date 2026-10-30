@@ -167,7 +167,7 @@ async def _seed_tenant(sessions, slug: str) -> dict:
             {"t": ids["tenant"], "a": ids["assistant"], "o": [f"https://{slug}.test"]})
         await s.execute(
             text("INSERT INTO mcp_connections (tenant_id, slug, name, url, hosting, server_name) "
-                 "VALUES (:t, 'ik-sistemi', 'İK sistemi', :u, 'kurum-ici', :sn)"),
+                 "VALUES (:t, 'ik-sistemi', 'İK sistemi', :u, 'on-prem', :sn)"),
             {"t": ids["tenant"], "u": f"https://mcp.{slug}.example.com/", "sn": f"h{slug}_ik-sistemi"})
         await s.execute(
             text("INSERT INTO assistant_versions (tenant_id, assistant_id, version, definition, collection_ids, "
@@ -182,7 +182,7 @@ async def _seed_tenant(sessions, slug: str) -> dict:
                              "FROM mcp_connections WHERE tenant_id = :t AND slug = 'ik-sistemi'"), {"t": ids["tenant"]})
         api_conn = (await s.execute(text(
             "INSERT INTO mcp_connections (tenant_id, slug, name, url, hosting, server_name, kind) "
-            "VALUES (:t, 'ik-rest', 'İK REST', :u, 'kurum-ici', :sn, 'api') RETURNING id"),
+            "VALUES (:t, 'ik-rest', 'İK REST', :u, 'on-prem', :sn, 'api') RETURNING id"),
             {"t": ids["tenant"], "u": f"https://api.{slug}.example.com/v1", "sn": f"h{slug}_ik_rest"})).scalar_one()
         await s.execute(text("INSERT INTO api_connections (tenant_id, connection_id, auth, source) "
                              "VALUES (:t, :c, 'none', 'manual')"), {"t": ids["tenant"], "c": api_conn})

@@ -31,9 +31,9 @@ export function TemplateDraftEditor({
     onSaved?.(saved)
   }
   return (
-    <section aria-labelledby="taslak-baslik" className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
+    <section aria-labelledby="draft-title" className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
       <div className="flex flex-col gap-1">
-        <h2 id="taslak-baslik" className="text-base font-semibold">
+        <h2 id="draft-title" className="text-base font-semibold">
           {t("Taslak")}
         </h2>
         <p className="text-[13px] text-muted-foreground">
@@ -89,25 +89,25 @@ function YamlEditor({
       }}
     >
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="sablon-dosya">{t("YAML dosyası")}</Label>
+        <Label htmlFor="template-file">{t("YAML dosyası")}</Label>
         <Input
-          id="sablon-dosya"
+          id="template-file"
           type="file"
           accept=".yaml,.yml,text/yaml"
-          aria-describedby="sablon-dosya-yardim"
+          aria-describedby="template-file-help"
           onChange={async (e) => {
             const file = e.target.files?.[0]
             if (file) setText(await file.text())
           }}
         />
-        <p id="sablon-dosya-yardim" className="text-xs text-muted-foreground">
+        <p id="template-file-help" className="text-xs text-muted-foreground">
           {t("Asistan sayfasındaki “Şablon olarak dışa aktar” dosyası olduğu gibi yüklenir.")}
         </p>
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="sablon-yaml">{t("İçerik")}</Label>
+        <Label htmlFor="template-yaml">{t("İçerik")}</Label>
         <Textarea
-          id="sablon-yaml"
+          id="template-yaml"
           value={text}
           onChange={(e) => setText(e.target.value)}
           spellCheck={false}
@@ -148,14 +148,14 @@ function CardForm({
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <FormField
-          id="sablon-kisa-ad"
+          id="template-short-name"
           label={t("Kısa ad")}
           error={errors.slug?.message}
           help={template ? t("Yayımlanan şablonun kısa adı değişmez.") : t("Kurumlar kataloğunda bu adla görür.")}
         >
           {(aria) => (
             <Input
-              id="sablon-kisa-ad"
+              id="template-short-name"
               readOnly={!!template}
               autoComplete="off"
               spellCheck={false}
@@ -165,28 +165,37 @@ function CardForm({
             />
           )}
         </FormField>
-        <FormField id="sablon-kategori" label={t("Kategori")} error={errors.category?.message} help={t("Boş: Genel.")}>
-          {(aria) => <Input id="sablon-kategori" autoComplete="off" {...aria} {...form.register("category")} />}
+        <FormField
+          id="template-category"
+          label={t("Kategori")}
+          error={errors.category?.message}
+          help={t("Boş: Genel.")}
+        >
+          {(aria) => <Input id="template-category" autoComplete="off" {...aria} {...form.register("category")} />}
         </FormField>
       </div>
-      <FormField id="sablon-ad" label={t("Ad")} error={errors.name?.message}>
-        {(aria) => <Input id="sablon-ad" autoComplete="off" {...aria} {...form.register("name")} />}
+      <FormField id="template-name" label={t("Ad")} error={errors.name?.message}>
+        {(aria) => <Input id="template-name" autoComplete="off" {...aria} {...form.register("name")} />}
       </FormField>
-      <FormField id="sablon-aciklama" label={t("Açıklama")} error={errors.description?.message}>
-        {(aria) => <Textarea id="sablon-aciklama" className="min-h-20" {...aria} {...form.register("description")} />}
+      <FormField id="template-description" label={t("Açıklama")} error={errors.description?.message}>
+        {(aria) => (
+          <Textarea id="template-description" className="min-h-20" {...aria} {...form.register("description")} />
+        )}
       </FormField>
       <FormField
-        id="sablon-sorular"
+        id="template-questions"
         label={t("Örnek sorular")}
         error={errors.example_questions?.message}
         help={t("Her satıra bir soru.")}
       >
         {(aria) => (
-          <Textarea id="sablon-sorular" className="min-h-20" {...aria} {...form.register("example_questions")} />
+          <Textarea id="template-questions" className="min-h-20" {...aria} {...form.register("example_questions")} />
         )}
       </FormField>
-      <FormField id="sablon-talimat" label={t("Talimat")} error={errors.system_prompt?.message}>
-        {(aria) => <Textarea id="sablon-talimat" className="min-h-40" {...aria} {...form.register("system_prompt")} />}
+      <FormField id="template-instructions" label={t("Talimat")} error={errors.system_prompt?.message}>
+        {(aria) => (
+          <Textarea id="template-instructions" className="min-h-40" {...aria} {...form.register("system_prompt")} />
+        )}
       </FormField>
       <div>
         <Button type="submit" disabled={pending || !isDirty}>

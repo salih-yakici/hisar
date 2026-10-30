@@ -105,7 +105,7 @@ class SmtpNotifier:
         msg["Subject"] = f"{tenant_name}: {task_name} — görev sonucu"
         more = "\n\n(Metin kısaltıldı; tamamı portalda.)" if truncated else ""
         msg.set_content(f"{text}{more}\n\n---\nKişisel veriler kurumunun koruma kurallarıyla maskelendi. "
-                        f"Dosyalar ve görev geçmişi:\n{self._portal_url}/gorevler/{task_id}\n")
+                        f"Dosyalar ve görev geçmişi:\n{self._portal_url}/tasks/{task_id}\n")
         await asyncio.to_thread(self._send, msg)
 
     async def task_digest(self, to: str, tenant_name: str, writes: int, failed: int, lowered: int) -> None:

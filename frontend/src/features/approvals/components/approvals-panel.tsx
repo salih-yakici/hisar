@@ -193,9 +193,9 @@ function RequestCard({ request: r }: { request: ChangeRequest }) {
           </div>
         ) : rejecting ? (
           <div className="flex flex-col gap-2">
-            <Label htmlFor={`${uid}-not`}>{t("Ret gerekçesi")}</Label>
+            <Label htmlFor={`${uid}-note`}>{t("Ret gerekçesi")}</Label>
             <Textarea
-              id={`${uid}-not`}
+              id={`${uid}-note`}
               rows={2}
               maxLength={500}
               value={note}

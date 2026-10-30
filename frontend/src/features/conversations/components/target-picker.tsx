@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next"
 import { Label } from "@/components/ui/label"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 
-export const GENERAL_VALUE = "genel"
+export const GENERAL_VALUE = "general"
 
 export interface PickerOption {
   value: string

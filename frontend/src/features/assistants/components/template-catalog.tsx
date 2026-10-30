@@ -23,8 +23,8 @@ export function TemplateCatalog({ canManage }: { canManage: boolean }) {
               </Button>
               <Button asChild variant="outline">
                 <Link
-                  to="/asistanlar/yeni"
-                  search={{ sablon: tpl.slug }}
+                  to="/assistants/new"
+                  search={{ template: tpl.slug }}
                   aria-label={t("{{name}} şablonunu özelleştirerek oluştur", { name: tpl.name })}
                 >
                   {t("Özelleştir")}

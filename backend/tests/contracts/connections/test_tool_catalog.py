@@ -56,12 +56,12 @@ async def world(request, app_sessions, tenants):
         return
     async with tenant_session(app_sessions, acme) as s:
         repo = PgMcpRepository(s, acme)
-        cid = await repo.create(slug, "Sözleşme sistemi", None, f"https://mcp.{slug}.example.com/", "kurum-ici",
+        cid = await repo.create(slug, "Sözleşme sistemi", None, f"https://mcp.{slug}.example.com/", "on-prem",
                                 f"h_{slug}", None, None, context=CONTEXT)
         await repo.set_status(cid, "approved", None)
         await repo.save_catalog(cid, [McpTool(n, None, d, n != "yaz", input_schema=SCHEMA) for n, d in TOOLS.items()])
         await repo.set_tools(cid, ("oku_a", "oku_b"), ("yaz",))
-        pid = await repo.create(pending, "Bekleyen", None, f"https://mcp.{pending}.example.com/", "kurum-ici",
+        pid = await repo.create(pending, "Bekleyen", None, f"https://mcp.{pending}.example.com/", "on-prem",
                                 f"h_{pending}", None, None)
         await repo.save_catalog(pid, [McpTool("oku_c", None, "Okur", True, input_schema=SCHEMA)])
         await repo.set_tools(pid, ("oku_c",))

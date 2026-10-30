@@ -13,7 +13,7 @@ test("alt asistan: yazma önerisi üstte onay kartı → onay → zincir sürer"
   const cleanup: (() => Promise<unknown>)[] = []
   try {
     const conn = await page.request.post("/api/mcp/connections", {
-      data: { name: `İK zincir ${tag}`, catalog_slug: "kurum-ik-demo", secret: "demo-anahtar" },
+      data: { name: `İK zincir ${tag}`, catalog_slug: "org-hr-demo", secret: "demo-anahtar" },
       headers: CSRF,
     })
     expect(conn.status()).toBe(201)
@@ -68,11 +68,11 @@ test("alt asistan: yazma önerisi üstte onay kartı → onay → zincir sürer"
     })
 
     // Formda alt asistanın bilgisi: onaylı yazma açık
-    await page.goto(`/asistanlar/${boss.id}?adim=yetenek`)
+    await page.goto(`/assistants/${boss.id}?step=yetenek`)
     await page.getByRole("button", { name: /Diğer asistanlar/ }).click()
     await expect(page.getByText("Onaylı yazma açık: yazma işlemleri onayına gelir").first()).toBeVisible()
 
-    await page.goto(`/sohbet?ile=${boss.id}`)
+    await page.goto(`/chat?ile=${boss.id}`)
     const input = page.getByRole("textbox", { name: "Mesajın" })
     const card = page.getByRole("group", { name: "Onayın gerekiyor" })
     // Yerel model ara sıra aracı çağırmadan cevaplar: kart gelmezse istek yinelenir (en çok 3 kez)

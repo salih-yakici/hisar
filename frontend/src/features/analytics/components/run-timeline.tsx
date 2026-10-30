@@ -61,12 +61,9 @@ export function RunTimeline({ run }: { run: RunDetail }) {
         )}
       </section>
 
-      <section
-        aria-labelledby="zaman-cizelgesi"
-        className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs"
-      >
+      <section aria-labelledby="time-schedule" className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs">
         <div className="flex flex-col gap-1">
-          <h2 id="zaman-cizelgesi" className="text-base font-semibold">
+          <h2 id="time-schedule" className="text-base font-semibold">
             {t("Zaman çizelgesi")}
           </h2>
           <p className="text-[13px] text-muted-foreground">

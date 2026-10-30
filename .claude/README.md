@@ -7,7 +7,7 @@ Rol dosyaları anayasayı tekrar etmez, geçersiz kılamaz; yalnızca role özg�
 
 | Rol | Sahip olduğu | Ne zaman çağrılır |
 |---|---|---|
-| `denetmen` | — (bağımsız, kod yazmaz) | Tasarım kapısı (her kod değişikliğinin TL onaylı planı; UYGUN olmadan kod yok), teslim kapısı (aşama sonu, commit öncesi), anayasa / yığın değişikliği, düzenli sapma denetimi. **UYGUN DEĞİL = durdurur** |
+| `auditor` (denetmen) | — (bağımsız, kod yazmaz) | Tasarım kapısı (her kod değişikliğinin TL onaylı planı; UYGUN olmadan kod yok), teslim kapısı (aşama sonu, commit öncesi), anayasa / yığın değişikliği, düzenli sapma denetimi. **UYGUN DEĞİL = durdurur** |
 | `backend` | platform, inference (portal tarafı), studio, conversations; göçler; `hisar_core` | Kiracı, kullanıcı, anahtar, asistan tanımı/sürüm/yayın, değerlendirme, sohbet uçları |
 | `ai-engineer` | harness, connections, sandbox kodu; `catalog/` şablonları | Ajan çalışma zamanı, araç sağlayıcıları, ara katmanlar, onay, alt asistan, bağlantılar, sandbox |
 | `rag-engineer` | knowledge (`hisar_core/documents` dahil, taşınana kadar) | Alma hattı, parçalama, gömme, vektör indeksi, arama, kaynak senkronu |
@@ -26,9 +26,9 @@ TL onayıyla commit. Kayıt yoksa kod yazılmaz; yama yazılmaz (§1.1).
 
 | Skill | Ne zaman |
 |---|---|
-| `cok-kiracili-sorgu` | Kiracı izolasyonu gereken her sorgu ve tablo |
-| `yeni-endpoint` | API uç noktası eklerken |
-| `portal-ekrani` | Portal ekranı yazarken (DNA → kod → tarayıcı → Vercel) |
-| `parcalama-stratejisi` | Ayrıştırma, parçalama, Türkçe normalizasyon |
-| `degerlendirme-seti` | RAG veya asistan kalitesi ölçerken |
+| `multi-tenant-query` | Kiracı izolasyonu gereken her sorgu ve tablo |
+| `new-endpoint` | API uç noktası eklerken |
+| `portal-screen` | Portal ekranı yazarken (DNA → kod → tarayıcı → Vercel) |
+| `chunking-strategy` | Ayrıştırma, parçalama, Türkçe normalizasyon |
+| `evaluation-set` | RAG veya asistan kalitesi ölçerken |
 | `kurulum` | Altyapı kurulumu, ortam taşıma, servis ekleme |

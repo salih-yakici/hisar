@@ -84,11 +84,11 @@ export function SignupForm() {
           aria-describedby={errors.slug ? "slug-yardim slug-hata" : "slug-yardim"}
           {...form.register("slug", { onChange: () => setSlugTouched(true) })}
         />
-        <p id="slug-yardim" className="text-xs text-muted-foreground">
+        <p id="slug-help" className="text-xs text-muted-foreground">
           {t("Kurumunu sistemde tanımlar; sonradan değiştirilemez. Küçük harf, rakam ve tire.")}
         </p>
         {errors.slug && (
-          <p id="slug-hata" className="text-xs text-destructive">
+          <p id="slug-error" className="text-xs text-destructive">
             {t(errors.slug.message ?? "")}
           </p>
         )}

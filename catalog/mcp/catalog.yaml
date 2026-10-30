@@ -1,6 +1,6 @@
 # MCP marketplace (ADR-021). Platform yönetir; kurum karttan bağlantı başvurusu yapar, operatör onaylar.
 #
-# hosting: kurum-ici → sunucu kurumun kendi veri merkezinde (veri binadan çıkmaz; erişim genel HTTPS adresinden)
+# hosting: on-prem → sunucu kurumun kendi veri merkezinde (veri binadan çıkmaz; erişim genel HTTPS adresinden)
 #          bulut     → üçüncü taraf hizmet; araç çağrısında soru ve sonuç o hizmete GİDER (data_leaves: true)
 # auth:    none | bearer | api_key (X-API-Key başlığı) | basic. oauth: yalnızca "Kişisel hesap" kipiyle (ADR-072;
 #          sağlayıcı istemci kaydını (DCR) destekliyorsa kendiliğinden, desteklemiyorsa yönetici OAuth istemcisini girer).
@@ -10,11 +10,11 @@
 # Araçlar bağlantı anında sunucudan okunur; yalnızca readOnlyHint: true olanlar açılabilir (ANAYASA §7.8).
 version: 1
 servers:
-  - slug: kurum-api
+  - slug: org-api
     name: Kurumunun kendi MCP sunucusu
     vendor: Kurum
     category: Kurum sistemleri
-    hosting: kurum-ici
+    hosting: on-prem
     data_leaves: false
     connectable: true
     auth: bearer
@@ -26,7 +26,7 @@ servers:
     vendor: Atlassian
     category: Proje yönetimi
     logo: jira.svg
-    hosting: kurum-ici
+    hosting: on-prem
     data_leaves: false
     connectable: true
     auth: bearer
@@ -38,7 +38,7 @@ servers:
     vendor: Atlassian
     category: Bilgi tabanı
     logo: confluence.svg
-    hosting: kurum-ici
+    hosting: on-prem
     data_leaves: false
     connectable: true
     auth: bearer
@@ -50,17 +50,17 @@ servers:
     vendor: GitLab
     category: Yazılım
     logo: gitlab.svg
-    hosting: kurum-ici
+    hosting: on-prem
     data_leaves: false
     connectable: true
     auth: bearer
     description: >-
       Kurum içi GitLab'ın MCP uç noktası. Proje, kayıt ve birleştirme isteği okuma.
-  - slug: veritabani
+  - slug: database
     name: Veritabanı (salt okunur)
     vendor: Kurum
     category: Veri
-    hosting: kurum-ici
+    hosting: on-prem
     data_leaves: false
     connectable: true
     auth: api_key
@@ -71,7 +71,7 @@ servers:
     vendor: GitHub
     category: Yazılım
     logo: github.svg
-    hosting: bulut
+    hosting: cloud
     data_leaves: true
     connectable: true
     auth: bearer
@@ -83,7 +83,7 @@ servers:
     vendor: Atlassian
     category: Proje yönetimi
     logo: atlassian.svg
-    hosting: bulut
+    hosting: cloud
     data_leaves: true
     connectable: true
     auth: basic
@@ -108,7 +108,7 @@ servers:
     vendor: Notion
     category: Bilgi tabanı
     logo: notion.svg
-    hosting: bulut
+    hosting: cloud
     data_leaves: true
     connectable: true
     auth: oauth
@@ -121,7 +121,7 @@ servers:
     vendor: Google
     category: E-posta ve takvim
     logo: gmail.svg
-    hosting: bulut
+    hosting: cloud
     data_leaves: true
     connectable: true
     auth: oauth
@@ -136,7 +136,7 @@ servers:
     vendor: Google
     category: E-posta ve takvim
     logo: googlecalendar.svg
-    hosting: bulut
+    hosting: cloud
     data_leaves: true
     connectable: true
     auth: oauth
@@ -149,7 +149,7 @@ servers:
     vendor: Google
     category: Bilgi tabanı
     logo: googledrive.svg
-    hosting: bulut
+    hosting: cloud
     data_leaves: true
     connectable: true
     auth: oauth
@@ -161,7 +161,7 @@ servers:
     name: Microsoft 365 (Outlook, Takvim, OneDrive)
     vendor: Microsoft
     category: E-posta ve takvim
-    hosting: bulut
+    hosting: cloud
     data_leaves: true
     connectable: false
     auth: oauth
@@ -173,7 +173,7 @@ servers:
     vendor: Zapier
     category: Otomasyon
     logo: zapier.svg
-    hosting: bulut
+    hosting: cloud
     data_leaves: true
     connectable: true
     auth: bearer
@@ -188,7 +188,7 @@ servers:
     vendor: Stripe
     category: Finans
     logo: stripe.svg
-    hosting: bulut
+    hosting: cloud
     data_leaves: true
     connectable: true
     auth: bearer
@@ -202,7 +202,7 @@ servers:
     vendor: HubSpot
     category: CRM
     logo: hubspot.svg
-    hosting: bulut
+    hosting: cloud
     data_leaves: true
     connectable: true
     auth: oauth
@@ -216,7 +216,7 @@ servers:
     vendor: Linear
     category: Proje yönetimi
     logo: linear.svg
-    hosting: bulut
+    hosting: cloud
     data_leaves: true
     connectable: true
     auth: oauth
@@ -230,7 +230,7 @@ servers:
     vendor: Asana
     category: Proje yönetimi
     logo: asana.svg
-    hosting: bulut
+    hosting: cloud
     data_leaves: true
     connectable: true
     auth: oauth
@@ -244,7 +244,7 @@ servers:
     vendor: Sentry
     category: Yazılım
     logo: sentry.svg
-    hosting: bulut
+    hosting: cloud
     data_leaves: true
     connectable: true
     auth: oauth
@@ -253,11 +253,11 @@ servers:
     description: >-
       Sentry'nin barındırdığı MCP sunucusu: hata ve olay kayıtları, sürümler. "Kişisel hesap" kipiyle; istemci
       kaydı kendiliğinden. IT ve yazılım ekiplerinin olay özetleri için.
-  - slug: kurum-ik-demo
+  - slug: org-hr-demo
     name: Kurum İK sistemi (demo)
     vendor: Hisar
     category: Kurum sistemleri
-    hosting: kurum-ici
+    hosting: on-prem
     data_leaves: false
     connectable: true
     dev_only: true

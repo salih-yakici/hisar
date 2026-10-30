@@ -47,10 +47,10 @@ export function CredentialsForm({ connection, onDone }: { connection: McpConnect
         </DialogDescription>
       </DialogHeader>
       {!card && (
-        <FormField id="mcp-k-tur" label={t("Kimlik doğrulama")}>
+        <FormField id="mcp-k-type" label={t("Kimlik doğrulama")}>
           {(aria) => (
             <NativeSelect
-              id="mcp-k-tur"
+              id="mcp-k-type"
               {...aria}
               value={auth}
               onChange={(e) => setAuth(e.target.value as typeof auth)}
@@ -63,10 +63,10 @@ export function CredentialsForm({ connection, onDone }: { connection: McpConnect
         </FormField>
       )}
       {kind === "basic" && (
-        <FormField id="mcp-k-kullanici" label={t("E-posta (kullanıcı adı)")}>
+        <FormField id="mcp-k-user" label={t("E-posta (kullanıcı adı)")}>
           {(aria) => (
             <Input
-              id="mcp-k-kullanici"
+              id="mcp-k-user"
               {...aria}
               type="email"
               autoComplete="off"
@@ -79,13 +79,10 @@ export function CredentialsForm({ connection, onDone }: { connection: McpConnect
         </FormField>
       )}
       {kind !== "none" && (
-        <FormField
-          id="mcp-k-belirtec"
-          label={kind === "api_key" || kind === "basic" ? t("API anahtarı") : t("Belirteç")}
-        >
+        <FormField id="mcp-k-token" label={kind === "api_key" || kind === "basic" ? t("API anahtarı") : t("Belirteç")}>
           {(aria) => (
             <Input
-              id="mcp-k-belirtec"
+              id="mcp-k-token"
               {...aria}
               type="password"
               autoComplete="off"

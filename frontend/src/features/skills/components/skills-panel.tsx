@@ -15,7 +15,7 @@ import type { PlatformSkill, TenantSkill } from "../api"
 import { usePlatformSkills, useTenantSkills } from "../hooks/use-skills"
 import { KindBadge } from "./kind-badge"
 
-export type SkillsTab = "kurum" | "platform"
+export type SkillsTab = "org" | "platform"
 
 /** Skill'ler (ADR-045): kurumun kendi skill'leri (taslak → yayın) ve platformun hazır deposu (salt okunur). */
 export function SkillsPanel({ tab, onTab }: { tab: SkillsTab; onTab: (tab: SkillsTab) => void }) {
@@ -23,10 +23,10 @@ export function SkillsPanel({ tab, onTab }: { tab: SkillsTab; onTab: (tab: Skill
   return (
     <Tabs value={tab} onValueChange={(v) => onTab(v as SkillsTab)} className="gap-4">
       <TabsList>
-        <TabsTrigger value="kurum">{t("Kurumun")}</TabsTrigger>
+        <TabsTrigger value="org">{t("Kurumun")}</TabsTrigger>
         <TabsTrigger value="platform">{t("Platform")}</TabsTrigger>
       </TabsList>
-      <TabsContent value="kurum">
+      <TabsContent value="org">
         <TenantSkills />
       </TabsContent>
       <TabsContent value="platform">
@@ -49,7 +49,7 @@ function TenantSkills() {
         )}
         action={
           <Button asChild>
-            <Link to="/skiller/yeni">
+            <Link to="/skills/new">
               <PlusIcon aria-hidden /> {t("İlk skill'ini yaz")}
             </Link>
           </Button>
@@ -72,7 +72,7 @@ function TenantSkillRow({ skill }: { skill: TenantSkill }) {
     <li className="relative flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors hover:bg-muted/40">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <Link
-          to="/skiller/$slug"
+          to="/skills/$slug"
           params={{ slug: skill.slug }}
           className="truncate font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring"
         >

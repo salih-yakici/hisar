@@ -34,9 +34,9 @@ export function BillingForm({ tenant, monthSpend }: { tenant: OpsTenant; monthSp
     )
   )
   return (
-    <section aria-labelledby="fiyat-baslik" className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
+    <section aria-labelledby="price-title" className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="fiyat-baslik" className="text-base font-semibold">
+        <h2 id="price-title" className="text-base font-semibold">
           {t("Fiyat ve bütçe")}
         </h2>
         <span className="text-[13px] text-muted-foreground tabular-nums">
@@ -51,20 +51,20 @@ export function BillingForm({ tenant, monthSpend }: { tenant: OpsTenant; monthSp
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
-            id="ops-indirim"
+            id="ops-discount"
             label={t("Liste fiyatına indirim (%)")}
             error={errors.discount?.message}
             help={t("0: liste fiyatı. Negatif değer liste üstü fiyat demek.")}
           >
-            {(aria) => <Input id="ops-indirim" inputMode="decimal" {...aria} {...form.register("discount")} />}
+            {(aria) => <Input id="ops-discount" inputMode="decimal" {...aria} {...form.register("discount")} />}
           </FormField>
           <FormField
-            id="ops-butce"
+            id="ops-budget"
             label={t("Aylık bütçe ({{currency}})", { currency })}
             error={errors.budget?.message}
             help={t("Boş: sınırsız. Takvim ayı; aşılınca kurumun model çağrıları ay sonuna kadar durur.")}
           >
-            {(aria) => <Input id="ops-butce" inputMode="decimal" {...aria} {...form.register("budget")} />}
+            {(aria) => <Input id="ops-budget" inputMode="decimal" {...aria} {...form.register("budget")} />}
           </FormField>
         </div>
         {save.isError && (

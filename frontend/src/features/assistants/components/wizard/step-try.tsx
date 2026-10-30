@@ -75,7 +75,7 @@ export function StepTry({
           {manage && <TabsTrigger value="degerlendir">{t("Değerlendir")}</TabsTrigger>}
           <TabsTrigger value="api">{t("API ile kullan")}</TabsTrigger>
           {manage && <TabsTrigger value="gom">{t("Sitene göm")}</TabsTrigger>}
-          {manage && <TabsTrigger value="surumler">{t("Sürümler")}</TabsTrigger>}
+          {manage && <TabsTrigger value="versions">{t("Sürümler")}</TabsTrigger>}
         </TabsList>
         {manage && (
           <TabsContent value="onizleme">
@@ -91,13 +91,13 @@ export function StepTry({
               </p>
               {canManage ? (
                 <Button asChild variant="outline" size="sm">
-                  <Link to="/playground" search={{ asistan: assistant.id }}>
+                  <Link to="/playground" search={{ assistant: assistant.id }}>
                     <FlaskConicalIcon aria-hidden /> {t("Playground'da aç")}
                   </Link>
                 </Button>
               ) : (
                 <Button asChild variant="outline" size="sm">
-                  <Link to="/sohbet" search={{ ile: assistant.id }}>
+                  <Link to="/chat" search={{ ile: assistant.id }}>
                     <MessageSquareIcon aria-hidden /> {t("Sohbette aç")}
                   </Link>
                 </Button>
@@ -157,7 +157,7 @@ curl -OJ ${PUBLIC_API_URL}/runs/<run_id>/files/<file_id> -H "Authorization: Bear
           </TabsContent>
         )}
         {manage && (
-          <TabsContent value="surumler">
+          <TabsContent value="versions">
             <VersionsPanel assistant={assistant} />
           </TabsContent>
         )}
@@ -187,7 +187,7 @@ export function Summary({
       className="flex h-fit flex-col overflow-hidden rounded-xl border bg-card shadow-xs lg:sticky lg:top-20"
     >
       <div className="relative h-20">
-        <AssistantArt seed={assistant?.id ?? (values.name || "yeni-asistan")} />
+        <AssistantArt seed={assistant?.id ?? (values.name || "new-assistant")} />
         <AssistantAvatar
           avatar={assistant?.avatar}
           seed={assistant?.slug ?? (values.name || "yeni")}

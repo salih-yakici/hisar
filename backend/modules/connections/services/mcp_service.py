@@ -93,7 +93,7 @@ class McpService:
         slug = connection_slug(name)
         if len(name) < 2 or len(slug) < 3:
             raise AppError("validation_error", 422, "Ad en az 3 harf ya da rakam içermeli")
-        hosting = card.hosting if card else "kurum-ici"
+        hosting = card.hosting if card else "on-prem"
         async with self._scope(actor.tenant_id) as uow:
             existing = await uow.mcp.list()
             limit = (await uow.effective_limits())[Limit.MCP_CONNECTIONS_PER_TENANT]

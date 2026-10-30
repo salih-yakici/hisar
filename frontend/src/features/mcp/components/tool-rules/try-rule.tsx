@@ -77,13 +77,13 @@ export function TryRule({
       </p>
       {!target && <p className="text-[13px] text-warning">{t("Denemek için belirli bir araç seç.")}</p>}
       <FormField
-        id={`${uid}-girdi`}
+        id={`${uid}-input`}
         label={t("Araç girdisi (JSON)")}
         error={parsed ? undefined : t('Geçerli bir JSON nesnesi yaz: {"gun": 3}')}
       >
         {(aria) => (
           <Textarea
-            id={`${uid}-girdi`}
+            id={`${uid}-input`}
             value={args}
             rows={4}
             className="font-mono text-xs"
@@ -112,10 +112,10 @@ export function TryRule({
             </NativeSelect>
           )}
         </FormField>
-        <FormField id={`${uid}-asistan`} label={t("Asistan kısa adı (isteğe bağlı)")}>
+        <FormField id={`${uid}-assistant`} label={t("Asistan kısa adı (isteğe bağlı)")}>
           {(aria) => (
             <Input
-              id={`${uid}-asistan`}
+              id={`${uid}-assistant`}
               value={assistant}
               onChange={(e) => setAssistant(e.target.value)}
               className="font-mono"

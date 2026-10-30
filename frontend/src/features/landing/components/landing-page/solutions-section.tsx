@@ -9,13 +9,13 @@ import { SectionHead } from "./section-head"
 export function SolutionsSection() {
   const { t } = useTranslation()
   return (
-    <section id="cozumler" aria-labelledby="cozumler-baslik" className="scroll-mt-20 border-t bg-secondary/30">
+    <section id="solutions" aria-labelledby="solutions-title" className="scroll-mt-20 border-t bg-secondary/30">
       <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-16 sm:px-6 lg:py-20">
         <div className="flex flex-col gap-3">
           <AvailabilityBadge soon className="self-start" />
           <SectionHead
             eyebrow={t("Marketplace")}
-            id="cozumler-baslik"
+            id="solutions-title"
             title={t("Sektörünüze hazır çözümler")}
             body={t(
               "İş ortaklarımızın geliştirdiği, sektöre özel hazır agent'lar tek vitrinde. Sıfırdan kurmadan seçin, kendi verinizle çalıştırın."

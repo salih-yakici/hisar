@@ -9,21 +9,21 @@ const ids = (q: string, manager = true) => searchSettings(q, manager).map((e) =>
 describe("ayar dizini (MA)", () => {
   it("Türkçe büyük / küçük harf ve aksan duyarsız, sözcüklerin hepsi geçmeli", () => {
     expect(fold("İNTERNET Erişimi")).toBe("internet erisimi")
-    expect(ids("kvkk")).toContain("koruma-kurallari")
-    expect(ids("KİŞİSEL veri")).toEqual(["koruma-kurallari"])
-    expect(ids("kisisel")).toContain("koruma-kurallari")
-    expect(ids("TARAYICI")).toEqual(expect.arrayContaining(["internet-erisimi", "web-tarayicisi"]))
-    expect(ids("browser domain")).toEqual(["internet-erisimi"])
-    expect(ids("sso")).toEqual(["kurumsal-giris"])
+    expect(ids("kvkk")).toContain("guard-rules")
+    expect(ids("KİŞİSEL veri")).toEqual(["guard-rules"])
+    expect(ids("kisisel")).toContain("guard-rules")
+    expect(ids("TARAYICI")).toEqual(expect.arrayContaining(["internet-access", "web-browser"]))
+    expect(ids("browser domain")).toEqual(["internet-access"])
+    expect(ids("sso")).toEqual(["enterprise-login"])
     expect(ids("  ")).toEqual([])
   })
   it("üye yönetici ayarlarını görmez", () => {
     expect(ids("sso", false)).toEqual([])
-    expect(ids("kvkk", false)).toEqual(["koruma-kurallari"])
-    expect(ids("görev", false)).toEqual(expect.arrayContaining(["tam-otonomi", "task-sinirlari"]))
+    expect(ids("kvkk", false)).toEqual(["guard-rules"])
+    expect(ids("görev", false)).toEqual(expect.arrayContaining(["full-autonomy", "task-limits"]))
   })
   it("her girdi gerçek bir bölüme ya da sayfaya gider; kimlikler tekil", () => {
-    const page = readFileSync(join(import.meta.dirname, "../routes/_app/ayarlar.tsx"), "utf8")
+    const page = readFileSync(join(import.meta.dirname, "../routes/_app/settings.tsx"), "utf8")
     const panel = readFileSync(
       join(import.meta.dirname, "../features/sandbox/components/sandbox-domains-panel.tsx"),
       "utf8"

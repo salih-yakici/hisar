@@ -78,7 +78,7 @@ Değeri sohbet, bilet ya da log'a yapıştırmayın.
 | Ekran | Adres | Giriş |
 |---|---|---|
 | Portal | http://portal.localhost:8088 | kurum kullanıcısı |
-| Operatör konsolu | http://ops.localhost:8088/yonetim | operatör (parola + TOTP) |
+| Operatör konsolu | http://ops.localhost:8088/ops | operatör (parola + TOTP) |
 | Keycloak yönetimi | http://localhost:8180/admin | Keycloak yöneticisi |
 | Grafana | http://localhost:3001 | operatör (Keycloak ile) |
 | Langfuse | http://localhost:3000 | Langfuse yöneticisi |
@@ -258,7 +258,7 @@ Bu doküman yazılırken bulunanlar; ayrı işlerle kapatılacak.
    akışla (kayıt → `make tenant-approve` → `make eval-setup`).
 2. ~~Yerel `.env` eskimiş olabilir~~ **Kapandı (TB5.6):** `make env-sync` eksik sırları (rastgele) ve compose'un
    varsayılansız kullandığı ayarları (örnekteki değerle) ekler; `check-env` (her `make up*` öncesi) ikisinin de
-   eksik adını yazıp durur. Sunucuda `guncelle.sh` önce `sync`, sonra `check` çalıştırır.
+   eksik adını yazıp durur. Sunucuda `update.sh` önce `sync`, sonra `check` çalıştırır.
 3. ~~`realm-hisar.json` `hisar-grafana` istemcisini ve `platform-operator` rolünü içeriyor~~ **Kapandı (TB5.6):**
    ikisi de realm dosyasından kaldırıldı; temiz kurulumda müşteri realm'inde operatör izi yok. Var olan kurulumda
    bir kez `make kc-ops-cleanup` (idempotent).

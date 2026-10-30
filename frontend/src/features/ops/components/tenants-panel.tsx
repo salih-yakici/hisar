@@ -41,9 +41,9 @@ export function TenantsPanel({
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <Label htmlFor="ops-ara">{t("Ara")}</Label>
+          <Label htmlFor="ops-search">{t("Ara")}</Label>
           <Input
-            id="ops-ara"
+            id="ops-search"
             type="search"
             value={q}
             onChange={(e) => onChange({ q: e.target.value })}
@@ -52,9 +52,9 @@ export function TenantsPanel({
           />
         </div>
         <div className="flex flex-col gap-1.5 sm:w-56">
-          <Label htmlFor="ops-durum">{t("Durum")}</Label>
+          <Label htmlFor="ops-status">{t("Durum")}</Label>
           <NativeSelect
-            id="ops-durum"
+            id="ops-status"
             value={status}
             onChange={(e) => onChange({ status: e.target.value as TenantStatus | "" })}
           >
@@ -94,7 +94,7 @@ export function TenantsPanel({
 function TenantName({ row }: { row: OpsTenant }) {
   return (
     <Link
-      to="/yonetim/kurumlar/$slug"
+      to="/ops/tenants/$slug"
       params={{ slug: row.slug }}
       className="flex min-w-0 flex-col rounded-sm outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
     >

@@ -136,7 +136,7 @@ export function AssistantHealthOverview({ days }: { days: number }) {
 function RowName({ row }: { row: OpsAssistantHealth }) {
   return (
     <Link
-      to="/yonetim/kurumlar/$slug"
+      to="/ops/tenants/$slug"
       params={{ slug: row.tenant_slug }}
       className="flex min-w-0 flex-col rounded-sm outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
     >

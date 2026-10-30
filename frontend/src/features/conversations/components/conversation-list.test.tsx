@@ -86,7 +86,7 @@ describe("Sohbet geçmişi", () => {
 describe("Kiminle konuşuyorsun", () => {
   it("genel asistan kapalıysa seçenek yok", () => {
     const { rerender } = render(
-      <TargetPicker value="genel" onChange={() => {}} generalEnabled assistants={[{ value: "a1", label: "İK" }]} />
+      <TargetPicker value="general" onChange={() => {}} generalEnabled assistants={[{ value: "a1", label: "İK" }]} />
     )
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Genel asistan", "İK"])
     rerender(

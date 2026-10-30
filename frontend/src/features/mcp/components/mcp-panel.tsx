@@ -8,7 +8,7 @@ import { ToolRulesPanel } from "./tool-rules"
 import { AddConnectionDialog } from "./mcp-panel/add-dialog"
 import { Connections } from "./mcp-panel/connections"
 
-export type McpTab = "baglantilar" | "kurallar"
+export type McpTab = "connections" | "rules"
 /** MCP (docs/10, ADR-021): kurumun bağlantıları ve araçları; "Bağlantı ekle" tek akış (hazır sistem, kendi MCP
  * sunucun, REST API). */
 export function McpPanel({ tab, onTab }: { tab: McpTab; onTab: (t: McpTab) => void }) {
@@ -22,8 +22,8 @@ export function McpPanel({ tab, onTab }: { tab: McpTab; onTab: (t: McpTab) => vo
         <div role="tablist" aria-label="MCP" className="flex gap-1 rounded-lg bg-secondary p-1">
           {(
             [
-              ["baglantilar", `${t("Bağlantılarım")}${connections.data ? ` (${connections.data.length})` : ""}`],
-              ["kurallar", t("Kurallar")],
+              ["connections", `${t("Bağlantılarım")}${connections.data ? ` (${connections.data.length})` : ""}`],
+              ["rules", t("Kurallar")],
             ] as const
           ).map(([value, label]) => (
             <button
@@ -57,14 +57,14 @@ export function McpPanel({ tab, onTab }: { tab: McpTab; onTab: (t: McpTab) => vo
         </p>
       </div>
 
-      {tab === "kurallar" ? <ToolRulesPanel /> : <Connections onAdd={() => setAdding(true)} />}
+      {tab === "rules" ? <ToolRulesPanel /> : <Connections onAdd={() => setAdding(true)} />}
 
       <AddConnectionDialog
         open={adding}
         onClose={() => setAdding(false)}
         onDone={() => {
           setAdding(false)
-          onTab("baglantilar")
+          onTab("connections")
         }}
       />
     </div>

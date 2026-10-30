@@ -66,11 +66,11 @@ app.get("/hisar-token", requireLogin, async (req, res) => {
   res.json({ token: (await r.json()).token })
 })`,
     page: `<!-- ${t("İK / ERP sayfanda")} -->
-<div id="hisar-asistan"></div>
+<div id="hisar-assistant"></div>
 <script src="${widgetUrl}"></script>
 <script>
   Hisar.mount({
-    target: "#hisar-asistan",
+    target: "#hisar-assistant",
     height: 560,
     lang: "${currentLanguage()}", // ${t('pencerenin dili: "tr" ya da "en"')}
     // ${t("Süre dolunca SDK bunu yeniden çağırır; sohbet kesilmez")}

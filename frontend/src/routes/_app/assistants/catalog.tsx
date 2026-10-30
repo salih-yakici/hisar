@@ -1,0 +1,38 @@
+import { Link, createFileRoute } from "@tanstack/react-router"
+import { useTranslation } from "react-i18next"
+import { ArrowLeftIcon } from "lucide-react"
+
+import { PageHeader } from "@/components/shared/page-header"
+import { TemplateCatalog } from "@/features/assistants/components/template-catalog"
+import { useMe } from "@/features/auth/hooks/use-me"
+import { useDocumentTitle } from "@/hooks/use-document-title"
+
+export const Route = createFileRoute("/_app/assistants/catalog")({
+  component: CatalogPage,
+})
+
+function CatalogPage() {
+  const { t } = useTranslation()
+  useDocumentTitle(t("Katalog"))
+  const me = useMe()
+  const canManage = me.role === "owner" || me.role === "admin"
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <Link
+          to="/assistants"
+          className="inline-flex w-fit items-center gap-1 text-[13px] text-muted-foreground underline-offset-4 hover:underline"
+        >
+          <ArrowLeftIcon aria-hidden className="size-3.5" /> {t("Asistanlar")}
+        </Link>
+        <PageHeader
+          title={t("Katalog")}
+          description={t(
+            "Hazır asistan şablonları. Ara ya da kategoriye göre süz; seçtiğin şablonu hemen kullan ya da adım adım özelleştir."
+          )}
+        />
+      </div>
+      <TemplateCatalog canManage={canManage} />
+    </div>
+  )
+}

@@ -12,10 +12,10 @@ export function AttentionCard() {
   if (flagged.length === 0) return null
   return (
     <section
-      aria-labelledby="dikkat-baslik"
+      aria-labelledby="attention-title"
       className="flex flex-col gap-3 rounded-xl border border-warning/30 bg-card p-5 shadow-xs"
     >
-      <h2 id="dikkat-baslik" className="flex items-center gap-2 text-base font-semibold">
+      <h2 id="attention-title" className="flex items-center gap-2 text-base font-semibold">
         <TriangleAlertIcon aria-hidden className="size-4 text-warning" />
         {t("Dikkat isteyen asistanlar")}
       </h2>
@@ -26,7 +26,7 @@ export function AttentionCard() {
         {flagged.map((x) => (
           <li key={x.assistant_id} className="flex items-center gap-3 border-b py-2.5 text-sm last:border-b-0">
             <Link
-              to="/asistanlar/$assistantId"
+              to="/assistants/$assistantId"
               params={{ assistantId: x.assistant_id }}
               className="min-w-0 flex-1 truncate underline-offset-4 hover:underline"
             >

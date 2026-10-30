@@ -38,7 +38,7 @@ reply = client.chat.completions.create(
   return (
     <div className="flex min-h-svh flex-col bg-background">
       <a
-        href="#icerik"
+        href="#content"
         className="sr-only z-50 rounded-md bg-background px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
       >
         {t("İçeriğe atla")}
@@ -46,7 +46,7 @@ reply = client.chat.completions.create(
       <header className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:gap-6 sm:px-6">
           <a
-            href="#icerik"
+            href="#content"
             className="flex shrink-0 items-center gap-2 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:gap-2.5"
           >
             <BulutparkLogo className="h-2.5 w-auto text-foreground/75 sm:h-3" />
@@ -80,9 +80,9 @@ reply = client.chat.completions.create(
         </div>
       </header>
 
-      <main id="icerik" tabIndex={-1} className="flex flex-col outline-none">
+      <main id="content" tabIndex={-1} className="flex flex-col outline-none">
         {/* Hero */}
-        <section aria-labelledby="hero-baslik" className="relative overflow-hidden">
+        <section aria-labelledby="hero-title" className="relative overflow-hidden">
           <div
             aria-hidden
             className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-primary/15 blur-3xl"
@@ -93,7 +93,7 @@ reply = client.chat.completions.create(
                 {t("Bulutpark · Türkiye'de barındırılır")}
               </span>
               <h1
-                id="hero-baslik"
+                id="hero-title"
                 className="text-[40px] leading-[1.08] font-bold tracking-tight text-balance sm:text-5xl lg:text-[58px]"
               >
                 <Trans
@@ -139,11 +139,11 @@ reply = client.chat.completions.create(
         <CatalogSection />
 
         {/* Kod */}
-        <section aria-labelledby="kod-baslik" className="border-t">
+        <section aria-labelledby="code-title" className="border-t">
           <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:items-center lg:py-20">
             <SectionHead
               eyebrow={t("Geliştiriciler için")}
-              id="kod-baslik"
+              id="code-title"
               title={t("Mevcut kodun değişmeden çalışır")}
               body={t(
                 "OpenAI SDK'n olduğu gibi kalır; adresi ve anahtarı değiştir, model adına asistanını yaz. Cevap yazıldıkça akar, son parçada kaynaklar gelir."
@@ -158,11 +158,11 @@ reply = client.chat.completions.create(
         <SolutionsSection />
 
         {/* Güvenlik */}
-        <section id="guvenlik" aria-labelledby="guvenlik-baslik" className="scroll-mt-20 border-t">
+        <section id="security" aria-labelledby="security-title" className="scroll-mt-20 border-t">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-20">
             <div className="flex flex-col gap-10 rounded-2xl bg-foreground p-6 text-background sm:p-10 dark:border dark:border-primary/30 dark:bg-primary/10 dark:text-foreground">
               <h2
-                id="guvenlik-baslik"
+                id="security-title"
                 className="flex items-center gap-2 font-mono text-[11px] font-medium tracking-widest text-background/70 uppercase dark:text-primary"
               >
                 <LockIcon aria-hidden className="size-3.5" /> {t("Güvenlik ve KVKK")}
@@ -181,9 +181,9 @@ reply = client.chat.completions.create(
         </section>
 
         {/* SSS */}
-        <section id="sss" aria-labelledby="sss-baslik" className="scroll-mt-20 border-t bg-secondary/30">
+        <section id="faq" aria-labelledby="faq-title" className="scroll-mt-20 border-t bg-secondary/30">
           <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:py-20">
-            <SectionHead eyebrow={t("SSS")} id="sss-baslik" title={t("Sık sorulanlar")} />
+            <SectionHead eyebrow={t("SSS")} id="faq-title" title={t("Sık sorulanlar")} />
             <div className="flex flex-col divide-y rounded-xl border bg-card shadow-xs">
               {FAQ.map((f) => (
                 <details key={f.q} className="group px-5 py-4">
@@ -204,10 +204,10 @@ reply = client.chat.completions.create(
         </section>
 
         {/* Son çağrı */}
-        <section aria-labelledby="son-baslik" className="border-t">
+        <section aria-labelledby="last-title" className="border-t">
           <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 py-16 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:py-20">
             <div className="flex flex-col gap-2">
-              <h2 id="son-baslik" className="text-2xl font-semibold sm:text-3xl">
+              <h2 id="last-title" className="text-2xl font-semibold sm:text-3xl">
                 {t("Aylar değil, günler içinde devrede")}
               </h2>
               <p className="text-muted-foreground">{t("Pilot başvurun onaylanınca ilk asistanın aynı gün hazır.")}</p>

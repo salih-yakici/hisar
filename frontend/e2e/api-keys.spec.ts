@@ -10,7 +10,7 @@ test("anahtar: oluştur (çift tıklama tek anahtar) → bir kez göster → sil
     if (r.method() === "POST" && r.url().endsWith("/api/api-keys")) posts++
   })
 
-  await page.goto("/anahtarlar")
+  await page.goto("/api-keys")
   await expect(page.getByRole("heading", { name: "Başlangıç kılavuzu" })).toBeVisible()
   await expectNoHorizontalScroll(page)
   await snap(page, info, "20-anahtarlar")

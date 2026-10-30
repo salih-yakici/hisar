@@ -19,8 +19,8 @@ export function TenantSummary({ tenant }: { tenant: TenantMe }) {
   const { t } = useTranslation()
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[1fr_1.4fr]">
-      <section aria-labelledby="kurum-baslik" className="flex flex-col gap-3 rounded-lg border bg-card p-5">
-        <h2 id="kurum-baslik" className="text-[15px] font-medium">
+      <section aria-labelledby="org-title" className="flex flex-col gap-3 rounded-lg border bg-card p-5">
+        <h2 id="org-title" className="text-[15px] font-medium">
           {t("Kurum")}
         </h2>
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
@@ -37,8 +37,8 @@ export function TenantSummary({ tenant }: { tenant: TenantMe }) {
         </dl>
       </section>
 
-      <section aria-labelledby="kisit-baslik" className="flex flex-col gap-3 rounded-lg border bg-card p-5">
-        <h2 id="kisit-baslik" className="text-[15px] font-medium">
+      <section aria-labelledby="limit-title" className="flex flex-col gap-3 rounded-lg border bg-card p-5">
+        <h2 id="limit-title" className="text-[15px] font-medium">
           {t("Kısıtlar")}
         </h2>
         <p className="text-xs text-muted-foreground">

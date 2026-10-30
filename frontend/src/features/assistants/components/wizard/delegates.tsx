@@ -22,7 +22,7 @@ export function DelegatesCard({ form, self }: { form: Form; self?: string }) {
   const message = error?.message ?? (Array.isArray(error) ? error.find(Boolean)?.when?.message : undefined)
   return (
     <CapabilitySection
-      id="wz-alt-asistan"
+      id="wz-sub-assistant"
       icon={UsersIcon}
       title={t("Diğer asistanlar")}
       selected={chosen.length}

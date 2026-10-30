@@ -5177,7 +5177,7 @@ export interface components {
              * Hosting
              * @enum {string}
              */
-            hosting: "kurum-ici" | "bulut";
+            hosting: "on-prem" | "cloud";
             /** Logo */
             logo?: string | null;
             /** Name */
@@ -5232,7 +5232,7 @@ export interface components {
              * Hosting
              * @enum {string}
              */
-            hosting: "kurum-ici" | "bulut";
+            hosting: "on-prem" | "cloud";
             /**
              * Id
              * Format: uuid
@@ -5517,7 +5517,7 @@ export interface components {
              * @default platform
              * @enum {string}
              */
-            source: "platform" | "kurum";
+            source: "platform" | "org";
             /**
              * Suggested For
              * @default []
@@ -6130,7 +6130,7 @@ export interface components {
              * @default platform
              * @enum {string}
              */
-            source: "platform" | "kurum";
+            source: "platform" | "org";
             /**
              * Suggested For
              * @default []
@@ -7052,7 +7052,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "platform" | "kurum";
+            source: "platform" | "org";
             /** Version */
             version: number;
         };

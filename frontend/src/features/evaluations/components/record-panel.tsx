@@ -41,8 +41,8 @@ export function RecordPanel({
   }
 
   return (
-    <section aria-labelledby="kayit-baslik" className="flex flex-col gap-2 rounded-lg border bg-card p-4">
-      <h4 id="kayit-baslik" className="text-sm font-medium">
+    <section aria-labelledby="record-title" className="flex flex-col gap-2 rounded-lg border bg-card p-4">
+      <h4 id="record-title" className="text-sm font-medium">
         {t("Bağlı sistemden kaydet")}
       </h4>
       <p className="text-[13px] text-muted-foreground">
@@ -57,11 +57,11 @@ export function RecordPanel({
           if (question.trim()) void run()
         }}
       >
-        <label htmlFor="kayit-soru" className="sr-only">
+        <label htmlFor="record-question" className="sr-only">
           {t("Kaydedilecek soru")}
         </label>
         <Input
-          id="kayit-soru"
+          id="record-question"
           value={question}
           maxLength={2000}
           placeholder={t("ör. SCRUM projesinde açık kayıtlar neler?")}

@@ -33,7 +33,7 @@ def test_pkce_is_s256_of_verifier():
 
 
 @pytest.mark.parametrize("raw,expected", [
-    ("/sohbet?asistan=jira", "/sohbet?asistan=jira"), ("/mcp/abc", "/mcp/abc"), (None, "/"), ("", "/"),
+    ("/chat?asistan=jira", "/chat?asistan=jira"), ("/mcp/abc", "/mcp/abc"), (None, "/"), ("", "/"),
     ("https://kotu.example.com", "/"), ("//kotu.example.com", "/"), ("/x\n", "/x"), ("/a b", "/"),
     ("javascript:alert(1)", "/")])
 def test_return_path_is_relative_only(raw, expected):

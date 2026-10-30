@@ -139,7 +139,7 @@ Alt alan adları: `api.` → litellm + agent-service + gömme, `portal.` → por
 (`python -m apps.ops_api.cli`, `infra/Makefile` hedefleri).
 
 **Operatör konsolu (ADR-029).** `ops-api` (aynı imaj, `uvicorn apps.ops_api.main:app`) yalnızca `OPS_HOST`
-üzerinden: `/` portal SPA'sı (`/yonetim`), `/api/ops/*` ve giriş uçları ops-api'ye; geri kalan `/api` 403.
+üzerinden: `/` portal SPA'sı (`/ops`), `/api/ops/*` ve giriş uçları ops-api'ye; geri kalan `/api` 403.
 Sunucuda `OPS_HOST=ops.<alan adı>` ve `OPS_ALLOWED_IPS` yalnızca VPN / yönetim ağı (varsayılan özel ağlar
 yalnızca yerel içindir). Yeni başvuru `OPS_NOTIFY_EMAIL`'e bildirilir. Sırlar: `KC_OPS_CLIENT_SECRET`,
 `REDIS_OPS_PASSWORD` (make init üretir).
@@ -209,7 +209,7 @@ Compose'da. Docker yolu (süzgeçli Docker vekili, Compose'daki sandbox-service 
   (`-net-br`, havuzsuz, en az 500 mCPU / 768 MiB). Tarayıcı konteyneri 8931'i yoklayan hazır olma denetimiyle (TH): pod
   Playwright MCP dinleyince hazır sayılır (gVisor'da açılış yavaş; denetimsiz ilk araç 502 alıyordu). Platform anahtarı `BROWSER_ENABLED` (varsayılan `false`); sunucuda
   gVisor altında `make sandbox-browser-check` temiz çıkınca açılır, sonra `make up-app`. Açıldıktan sonra her
-  `guncelle.sh` denetimi kendiliğinden koşar (GD; kod çalıştırma açıksa `make sandbox-check` de); geçmezse uyarı verir,
+  `update.sh` denetimi kendiliğinden koşar (GD; kod çalıştırma açıksa `make sandbox-check` de); geçmezse uyarı verir,
   `.env`'ye dokunmaz.
 - **Kalıcı çalışma alanı** (ADR-053, M1 adım 5): konuşmanın claim'i `w-<konuşma>`, `/workspace` `local-path` diski.
   Çalıştırma bitince sınırın altındaysa askıya alınır (pod yok, disk kalır), sonraki çalıştırmada sürdürülür; süre
@@ -377,7 +377,7 @@ Yalnızca iç ağ / VPN; gerçek müşteri verisi YOK — parola ve API anahtar�
 |---|---|
 | `PROXY_BIND` | sunucunun özel IP'si (ör. `172.16.225.10`) — dışarı açılan tek port Traefik |
 | `PORTAL_HOST` / `API_HOST` / `OPS_HOST` / `KC_HOST` | `portal.hisar.lan` / `api.hisar.lan` / `ops.hisar.lan` / `giris.hisar.lan` |
-| `KC_HOSTNAME` | `http://giris.hisar.lan:<PROXY_PORT>` |
+| `KC_HOSTNAME` | `http://login.hisar.lan:<PROXY_PORT>` |
 
 | `HISAR_ENV` | `test` — üretim denetimi (`staging`/`prod`) TLS ve Secure çerez ister; TLS'siz denemede `test` |
 
@@ -426,7 +426,7 @@ kısıtlar `make host-firewall` (uygulama) ve `make gpu-firewall` (GPU) ile `DOC
 5. Uygulama sunucusundan dışarı: SMTP (587 ya da 465) ve 443.
 6. SSH yalnızca VPN'den.
 
-Geçiş adımları: `docs/16-uretim-gecisi.md` (betik: `infra/host/uretim-gecis.sh`). Ağ ekibi için ölçülmüş
+Geçiş adımları: `docs/16-production-cutoveri.md` (betik: `infra/host/production-cutover.sh`). Ağ ekibi için ölçülmüş
 port ve akış listesi: `docs/17-ag-mimarisi.md`.
 
 ## Sohbet arayüzü

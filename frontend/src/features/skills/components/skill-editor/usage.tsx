@@ -44,7 +44,7 @@ export function SkillUsageCard({ skill }: { skill: TenantSkill }) {
           {usage.data.map((u) => (
             <li key={u.assistant_id} className="flex flex-col gap-0.5">
               <Link
-                to="/asistanlar/$assistantId"
+                to="/assistants/$assistantId"
                 params={{ assistantId: u.assistant_id }}
                 className="font-medium underline-offset-4 hover:underline"
               >

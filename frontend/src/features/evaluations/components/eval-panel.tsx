@@ -61,7 +61,7 @@ export function EvalPanel({
     try {
       const run = await start.mutateAsync({ assistantId, draft, target, repeats })
       setSelected(run.id)
-      setTab("sonuclar")
+      setTab("results")
       setAccepted(0)
     } catch {
       // hata RunBar'da
@@ -73,11 +73,11 @@ export function EvalPanel({
   if (runs.isError) return <ErrorState error={runs.error} onRetry={() => runs.refetch()} />
   const runId = selected ?? runs.data[0]?.id ?? null
   const current = runs.data.find((r) => r.id === runId)
-  const activeTab = tab ?? (runs.data.length ? "sonuclar" : "set")
+  const activeTab = tab ?? (runs.data.length ? "results" : "set")
   return (
-    <section aria-labelledby="degerlendirme-baslik" className="flex flex-col gap-4">
+    <section aria-labelledby="evaluation-title" className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h3 id="degerlendirme-baslik" className="text-base font-semibold">
+        <h3 id="evaluation-title" className="text-base font-semibold">
           {t("Değerlendirme")}
         </h3>
         <p className="text-[13px] text-muted-foreground">
@@ -101,18 +101,18 @@ export function EvalPanel({
       />
       <Tabs value={activeTab} onValueChange={setTab} className="gap-4">
         <TabsList>
-          <TabsTrigger value="sonuclar" disabled={!current}>
+          <TabsTrigger value="results" disabled={!current}>
             {t("Sonuçlar")}
           </TabsTrigger>
           <TabsTrigger value="set">{t("Soru seti ({{count}})", { count: cases.data.length })}</TabsTrigger>
-          <TabsTrigger value="gecmis" disabled={!runs.data.length}>
+          <TabsTrigger value="history" disabled={!runs.data.length}>
             {t("Geçmiş")}
           </TabsTrigger>
-          <TabsTrigger value="adaylar">
+          <TabsTrigger value="candidates">
             {candidates.data?.length ? t("Adaylar ({{count}})", { count: candidates.data.length }) : t("Adaylar")}
           </TabsTrigger>
         </TabsList>
-        <TabsContent value="sonuclar">
+        <TabsContent value="results">
           {current && <RunReport assistantId={assistantId} run={current} runs={runs.data} />}
         </TabsContent>
         <TabsContent value="set">
@@ -123,7 +123,7 @@ export function EvalPanel({
             recordQuestion={recordQuestion}
           />
         </TabsContent>
-        <TabsContent value="adaylar" className="flex flex-col gap-3">
+        <TabsContent value="candidates" className="flex flex-col gap-3">
           {accepted > 0 && (
             <div
               role="status"
@@ -152,13 +152,13 @@ export function EvalPanel({
             }}
           />
         </TabsContent>
-        <TabsContent value="gecmis">
+        <TabsContent value="history">
           <RunHistory
             runs={runs.data}
             selected={runId}
             onSelect={(id) => {
               setSelected(id)
-              setTab("sonuclar")
+              setTab("results")
             }}
           />
         </TabsContent>

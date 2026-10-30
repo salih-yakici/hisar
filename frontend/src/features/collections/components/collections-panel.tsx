@@ -110,7 +110,7 @@ export function CollectionsPanel({
           open={dialog.open}
           onOpenChange={(open) => setDialog((d) => ({ ...d, open }))}
           // Yeni koleksiyonun ilk işi doküman yüklemek: doğrudan detaya
-          onSaved={(c) => navigate({ to: "/koleksiyonlar/$collectionId", params: { collectionId: c.id } })}
+          onSaved={(c) => navigate({ to: "/collections/$collectionId", params: { collectionId: c.id } })}
         />
       )}
     </>

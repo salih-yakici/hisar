@@ -71,9 +71,9 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
             : t("Belirteç yalnızca model geçidinde şifreli saklanır; portal ve asistanlar görmez.")}
         </DialogDescription>
       </DialogHeader>
-      <FormField id="mcp-ad" label={t("Bağlantı adı")} help={t("Asistan formunda ve cevaplarda bu adla görünür.")}>
+      <FormField id="mcp-name" label={t("Bağlantı adı")} help={t("Asistan formunda ve cevaplarda bu adla görünür.")}>
         {(aria) => (
-          <Input id="mcp-ad" {...aria} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+          <Input id="mcp-name" {...aria} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
         )}
       </FormField>
       {card?.url ? (
@@ -85,13 +85,13 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
         </div>
       ) : (
         <FormField
-          id="mcp-adres"
+          id="mcp-address"
           label={t("MCP adresi")}
           help={t("https ile, genel internetten erişilebilir (ör. https://mcp.firma.com.tr/mcp).")}
         >
           {(aria) => (
             <Input
-              id="mcp-adres"
+              id="mcp-address"
               {...aria}
               value={url}
               maxLength={300}
@@ -105,12 +105,12 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
       <IdentityModeField value={mode} onChange={setMode} />
       {shared && !card && (
         <FormField
-          id="mcp-kimlik"
+          id="mcp-identity"
           label={mode === "mixed" ? t("Kurum hesabının kimlik doğrulaması") : t("Kimlik doğrulama")}
         >
           {(aria) => (
             <NativeSelect
-              id="mcp-kimlik"
+              id="mcp-identity"
               {...aria}
               value={auth}
               onChange={(e) => setAuth(e.target.value as typeof auth)}
@@ -124,13 +124,13 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
       )}
       {shared && auth === "basic" && (
         <FormField
-          id="mcp-kullanici"
+          id="mcp-user"
           label={t("E-posta (kullanıcı adı)")}
           help={t("Anahtarı oluşturan hesabın e-postası; araçlar bu hesabın yetkileriyle çalışır.")}
         >
           {(aria) => (
             <Input
-              id="mcp-kullanici"
+              id="mcp-user"
               {...aria}
               type="email"
               autoComplete="off"
@@ -143,10 +143,10 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
         </FormField>
       )}
       {shared && auth !== "none" && (
-        <FormField id="mcp-belirtec" label={auth === "api_key" || auth === "basic" ? t("API anahtarı") : t("Belirteç")}>
+        <FormField id="mcp-token" label={auth === "api_key" || auth === "basic" ? t("API anahtarı") : t("Belirteç")}>
           {(aria) => (
             <Input
-              id="mcp-belirtec"
+              id="mcp-token"
               {...aria}
               type="password"
               autoComplete="off"
@@ -211,7 +211,7 @@ export function ContextField({
   const label = card?.context_label ?? t("Bağlam (isteğe bağlı)")
   return (
     <FormField
-      id="mcp-baglam"
+      id="mcp-context"
       label={label}
       help={t(
         "Bu bağlantıyı kullanan her asistana verilir (ör. site adresi, varsayılan proje). Asistan talimatına ayrıca yazman gerekmez."
@@ -219,7 +219,7 @@ export function ContextField({
     >
       {(aria) => (
         <Textarea
-          id="mcp-baglam"
+          id="mcp-context"
           {...aria}
           rows={2}
           maxLength={1000}

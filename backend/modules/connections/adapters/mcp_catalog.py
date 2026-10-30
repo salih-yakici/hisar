@@ -22,10 +22,10 @@ def load_mcp_catalog(path: Path) -> dict[str, CatalogServer]:
             context_label=s.get("context_label"), context_placeholder=s.get("context_placeholder"),
             context_required=bool(s.get("context_required")), skills=tuple(map(str, s.get("skills") or ())),
             logo=s.get("logo"))
-        if server.hosting not in ("kurum-ici", "bulut") or \
+        if server.hosting not in ("on-prem", "cloud") or \
                 server.auth not in ("none", "bearer", "api_key", "basic", "oauth"):
             raise ValueError(f"mcp kataloğu: geçersiz kart {server.slug}")
-        if server.hosting == "bulut" and not server.data_leaves:
+        if server.hosting == "cloud" and not server.data_leaves:
             raise ValueError(f"mcp kataloğu: bulut kartı veri dışarı çıkar diye işaretli olmalı ({server.slug})")
         if server.logo is not None and not LOGO.fullmatch(server.logo):
             raise ValueError(f"mcp kataloğu: logo yalnızca dosya adı olabilir ({server.slug})")

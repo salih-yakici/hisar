@@ -43,7 +43,7 @@ test("kademe 3: şartlar → onaya gönder → ikinci yönetici onaylar → olay
     const created = await page.request.post("/api/mcp/connections", {
       data: {
         name,
-        catalog_slug: "kurum-api", // "Kendi MCP sunucun" kartı (kurum içi: hesap bağlanınca onaylı)
+        catalog_slug: "org-api", // "Kendi MCP sunucun" kartı (kurum içi: hesap bağlanınca onaylı)
         url: `http://host.docker.internal:${PORT}/mcp`,
         auth: "none", // kişisel hesap: kurum kimliği yok (portal formuyla aynı)
         identity_mode: "user",
@@ -86,7 +86,7 @@ test("kademe 3: şartlar → onaya gönder → ikinci yönetici onaylar → olay
     expect(tools.status(), await tools.text()).toBe(200)
 
     // Kurum kuralı: "Görevde kendisi yapsın" (portal formundan)
-    await page.goto("/mcp?sekme=kurallar")
+    await page.goto("/mcp?tab=kurallar")
     await page
       .getByRole("button", { name: /Kural ekle|İlk kuralı ekle/ })
       .first()
@@ -172,7 +172,7 @@ test("kademe 3: şartlar → onaya gönder → ikinci yönetici onaylar → olay
     })
     const task = (await t.json()) as { id: string }
     cleanup.unshift(() => page.request.delete(`/api/tasks/${task.id}`, { headers: CSRF }))
-    await page.goto(`/gorevler/${task.id}`)
+    await page.goto(`/tasks/${task.id}`)
     const section = page.getByRole("region", { name: /Kendisi yapsın/ })
     await expect(section.getByRole("list", { name: "Şartlar" }).locator("li")).toHaveCount(4)
     await expect(section).not.toContainText("(tutmuyor)")
@@ -187,7 +187,7 @@ test("kademe 3: şartlar → onaya gönder → ikinci yönetici onaylar → olay
     // İkinci yönetici onaylar
     const otherPage = await other.newPage()
     await signInInvited(otherPage, second, `Onay-${tag}-A1!`, invite)
-    await otherPage.goto("/onaylar")
+    await otherPage.goto("/approvals")
     const item = otherPage
       .getByRole("list", { name: "Bekleyen istekler" })
       .getByRole("listitem")
@@ -260,7 +260,7 @@ test("kademe 3: şartlar → onaya gönder → ikinci yönetici onaylar → olay
         ],
         { stdio: "pipe", timeout: 90_000 }
       )
-    await page.goto("/gorevler")
+    await page.goto("/tasks")
     const allow = page.getByRole("switch", { name: "Tam otonomiye izin ver" })
     await expect(allow).toBeVisible()
     if ((await allow.getAttribute("aria-checked")) !== "true") {
@@ -271,14 +271,14 @@ test("kademe 3: şartlar → onaya gönder → ikinci yönetici onaylar → olay
     await expect(allow).toHaveAttribute("aria-checked", "true")
     await expectNoHorizontalScroll(page)
     await snap(page, info, "o4-gorevler-tam-otonomi")
-    await page.goto(`/gorevler/${task.id}`)
+    await page.goto(`/tasks/${task.id}`)
     await expect(
       section.getByRole("heading", { name: "Bütün yazmaları kendisi yapması için (kademe 4)" })
     ).toBeVisible()
     await expect(section).not.toContainText("(tutmuyor)")
     await section.getByRole("button", { name: "Onaya gönder" }).click()
     await expect(page.getByText("Başka bir kurum sahibi onaylayınca", { exact: false })).toBeVisible()
-    await otherPage.goto("/onaylar")
+    await otherPage.goto("/approvals")
     await item.getByRole("button", { name: `Not görevi ${tag} isteğini onayla` }).click()
     await expect(otherPage.getByText(/onaylandı/i).first()).toBeVisible()
     await page.reload()

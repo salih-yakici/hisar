@@ -7,7 +7,7 @@ import { useMe } from "@/features/auth/hooks/use-me"
 import { McpPanel } from "@/features/mcp/components/mcp-panel"
 
 // Eski bağlantılar (?sekme=marketplace) bağlantılarıma düşer: ekleme artık "Bağlantı ekle" akışında
-const searchSchema = z.object({ sekme: z.enum(["baglantilar", "kurallar"]).optional().catch(undefined) })
+const searchSchema = z.object({ tab: z.enum(["connections", "rules"]).optional().catch(undefined) })
 
 export const Route = createFileRoute("/_app/mcp")({
   validateSearch: searchSchema,
@@ -16,7 +16,7 @@ export const Route = createFileRoute("/_app/mcp")({
 
 function McpPage() {
   const { t } = useTranslation()
-  const { sekme = "baglantilar" } = Route.useSearch()
+  const { tab = "connections" } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const me = useMe()
   const canManage = me.role === "owner" || me.role === "admin"
@@ -27,7 +27,7 @@ function McpPage() {
         description={t("İK, ERP, Jira gibi sistemlerini asistanlara bağla; sorulara canlı veriyle cevap versinler.")}
       />
       {canManage ? (
-        <McpPanel tab={sekme} onTab={(t) => navigate({ search: { sekme: t }, replace: true })} />
+        <McpPanel tab={tab} onTab={(t) => navigate({ search: { tab: t }, replace: true })} />
       ) : (
         <p className="text-muted-foreground">{t("MCP bağlantılarını kurum yöneticisi yönetir.")}</p>
       )}

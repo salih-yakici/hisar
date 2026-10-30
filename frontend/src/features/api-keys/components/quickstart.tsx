@@ -22,9 +22,9 @@ export function Quickstart() {
   // Tek GPU'da güçlü ve hızlı aynı model olabilir: aynı ad iki kez yazılmaz
   const unique = rows.filter((r, i) => rows.findIndex((x) => x.name === r.name) === i)
   return (
-    <section aria-labelledby="baslangic-baslik" className="flex flex-col gap-4 rounded-lg border bg-card p-5">
+    <section aria-labelledby="start-title" className="flex flex-col gap-4 rounded-lg border bg-card p-5">
       <div>
-        <h2 id="baslangic-baslik" className="text-[15px] font-medium">
+        <h2 id="start-title" className="text-[15px] font-medium">
           {t("Başlangıç kılavuzu")}
         </h2>
         <p className="mt-1 text-muted-foreground">

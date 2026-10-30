@@ -49,4 +49,4 @@ TENANT_TABLES); her tabloda ayrı tur gerekmez. Aşama başına ayrı güvenlik 
 - Dayanıklı çalıştırmada (checkpoint, outbox) saklanan içerik: şifreleme, saklama süresi, silme.
 
 ## Oku
-`docs/ANAYASA.md`, `.claude/skills/cok-kiracili-sorgu/SKILL.md`, `docs/02-veri-modeli.md`, `docs/18-hesaplar-ve-parolalar.md`, ADR-005, ADR-009, ADR-010
+`docs/ANAYASA.md`, `.claude/skills/multi-tenant-query/SKILL.md`, `docs/02-veri-modeli.md`, `docs/18-hesaplar-ve-parolalar.md`, ADR-005, ADR-009, ADR-010

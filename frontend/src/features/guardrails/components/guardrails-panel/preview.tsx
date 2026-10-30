@@ -40,17 +40,17 @@ export function PreviewPanel({ settings }: { settings: GuardrailsInput }) {
 
   return (
     <aside
-      aria-labelledby="koruma-dene"
+      aria-labelledby="guard-try"
       className="flex min-w-0 flex-col gap-4 self-start rounded-xl border bg-card p-5 shadow-xs xl:sticky xl:top-20"
     >
-      <h2 id="koruma-dene" className="flex items-center gap-2 text-base font-semibold">
+      <h2 id="guard-try" className="flex items-center gap-2 text-base font-semibold">
         <EyeIcon aria-hidden className="size-4 text-muted-foreground" /> {t("Metni dene")}
       </h2>
       <p className="text-xs text-muted-foreground">{t("Kaydetmeden, formdaki ayarlarla. Metin saklanmaz.")}</p>
-      <FormField id="koruma-metin" label={t("Örnek metin")}>
+      <FormField id="guard-text" label={t("Örnek metin")}>
         {(aria) => (
           <Textarea
-            id="koruma-metin"
+            id="guard-text"
             {...aria}
             rows={6}
             maxLength={4000}

@@ -54,10 +54,10 @@ cd infra && make init && make up && make migrate   # demo kurumu: docs/04 › Ye
 make up-app          # uygulama konteynerleri (yeni kısıt anahtarında hepsi yeniden kurulur)
 ```
 
-Kaldırma: `make down` (veri korunur) / `make clean` (veri gider). Altyapı akışı: `.claude/skills/kurulum/SKILL.md`.
+Kaldırma: `make down` (veri korunur) / `make clean` (veri gider). Altyapı akışı: `.claude/skills/setup/SKILL.md`.
 
 ## Arayüz geliştirme
 
 `frontend-design` taban estetik; görsel doğrulama tarayıcıda (ekran görüntüsü); renk, tipografi ve boşluk
 `docs/design-dna.md`; PR öncesi `docs/vendor/vercel-web-interface-guidelines.md`. İkinci bir stil skill'i kurulmaz.
-Portal ekranı yazarken `.claude/skills/portal-ekrani` akışı.
+Portal ekranı yazarken `.claude/skills/portal-screen` akışı.

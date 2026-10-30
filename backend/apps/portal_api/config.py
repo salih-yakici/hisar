@@ -116,7 +116,7 @@ class PortalSettings(CoreSettings):
     smtp_password: str = ""
     # Yeni başvuru bildirimi: operatör posta kutusu (boşsa gönderilmez) ve konsoldaki başvurular sayfası
     ops_notify_email: str = ""
-    ops_console_url: str = "http://ops.localhost:8088/yonetim/basvurular"
+    ops_console_url: str = "http://ops.localhost:8088/ops/applications"
     portal_api_url: str = "http://localhost:8100"
     # Keycloak ile hizalı (realm: ssoSessionIdleTimeout / ssoSessionMaxLifespan 86400) — Z2; 1 gün (karar
     # 2026-10-05: 30 dk boşta düşmesi kullanımı bozuyordu). Değişirse realm de değişir (make kc-portal).

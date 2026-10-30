@@ -35,9 +35,9 @@ export function ActivityHeatmap({ daily }: { daily: UsageDay[] }) {
     return !prev || month.format(new Date(`${prev.day}T00:00:00`)) !== m ? m : ""
   })
   return (
-    <section aria-labelledby="aktivite-baslik" className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
+    <section aria-labelledby="activity-title" className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
       <div>
-        <h2 id="aktivite-baslik" className="text-base font-semibold">
+        <h2 id="activity-title" className="text-base font-semibold">
           {t("Aktivite")}
         </h2>
         <p className="text-[13px] text-muted-foreground tabular-nums">

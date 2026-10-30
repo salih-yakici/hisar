@@ -187,9 +187,9 @@ function WizardBody({
           else if (pendingAvatar?.file) await uploadAvatar.mutateAsync({ id: created.id, file: pendingAvatar.file })
           toast.success(t("“{{name}}” taslak olarak oluşturuldu; dene ve yayınla.", { name: created.name }))
           await navigate({
-            to: "/asistanlar/$assistantId",
+            to: "/assistants/$assistantId",
             params: { assistantId: created.id },
-            search: { adim: "dene" },
+            search: { step: "try" },
           })
         }
       } catch (error) {
@@ -210,7 +210,7 @@ function WizardBody({
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
         <Link
-          to="/asistanlar"
+          to="/assistants"
           className="inline-flex w-fit items-center gap-1 text-[13px] text-muted-foreground underline-offset-4 hover:underline"
         >
           <ArrowLeftIcon aria-hidden className="size-3.5" /> {t("Asistanlar")}
@@ -232,7 +232,7 @@ function WizardBody({
               <ArchiveControls
                 assistant={assistant}
                 isOwner={isOwner}
-                onDeleted={() => navigate({ to: "/asistanlar" })}
+                onDeleted={() => navigate({ to: "/assistants" })}
               />
             </div>
           )}

@@ -24,7 +24,7 @@ import { ApiConnectForm } from "../api-connection"
 import { ConnectForm } from "./connect-form"
 import { OWN_SERVER } from "./status"
 
-type AddStep = "tur" | "katalog" | { card: McpCard | "ozel" } | "api"
+type AddStep = "type" | "catalog" | { card: McpCard | "ozel" } | "api"
 /** Bağlantı ekle: önce kaynak türü, hazır sistemde aranabilir liste, sonra tek ortak form. */
 export function AddConnectionDialog({
   open,
@@ -35,7 +35,7 @@ export function AddConnectionDialog({
   onClose: () => void
   onDone: () => void
 }) {
-  const [step, setStep] = useState<AddStep>("tur")
+  const [step, setStep] = useState<AddStep>("type")
   const catalog = useMcpCatalog()
   const own = catalog.data?.find((c) => c.slug === OWN_SERVER && c.connectable)
   const { t } = useTranslation()
@@ -55,11 +55,11 @@ export function AddConnectionDialog({
       onOpenChange={(o) => {
         if (!o) {
           onClose()
-          setStep("tur")
+          setStep("type")
         }
       }}
     >
-      {step === "tur" ? (
+      {step === "type" ? (
         <div className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>{t("Bağlantı ekle")}</DialogTitle>
@@ -69,7 +69,7 @@ export function AddConnectionDialog({
             {(
               [
                 [
-                  "katalog",
+                  "catalog",
                   LayoutGridIcon,
                   t("Hazır sistemler"),
                   t(
@@ -109,9 +109,9 @@ export function AddConnectionDialog({
             ))}
           </ul>
         </div>
-      ) : step === "katalog" ? (
+      ) : step === "catalog" ? (
         <div className="flex flex-col gap-4">
-          {back("tur", t("Kaynak türü"))}
+          {back("type", t("Kaynak türü"))}
           <DialogHeader>
             <DialogTitle>{t("Hazır sistemler")}</DialogTitle>
             <DialogDescription>
@@ -127,20 +127,20 @@ export function AddConnectionDialog({
         </div>
       ) : step === "api" ? (
         <div className="flex flex-col gap-4">
-          {back("tur", t("Kaynak türü"))}
+          {back("type", t("Kaynak türü"))}
           <ApiConnectForm onDone={onDone} />
         </div>
       ) : (
         <div className="flex flex-col gap-4">
           {step.card !== "ozel" && step.card.slug !== OWN_SERVER
-            ? back("katalog", t("Hazır sistemler"))
-            : back("tur", t("Kaynak türü"))}
+            ? back("catalog", t("Hazır sistemler"))
+            : back("type", t("Kaynak türü"))}
           <ConnectForm
             key={step.card === "ozel" ? "ozel" : step.card.slug}
             target={step.card}
             onDone={() => {
               onDone()
-              setStep("tur")
+              setStep("type")
             }}
           />
         </div>
@@ -148,7 +148,7 @@ export function AddConnectionDialog({
     </SidePanel>
   )
 }
-type HostingFilter = "hepsi" | "kurum-ici" | "bulut"
+type HostingFilter = "all" | "internal" | "cloud"
 /** Hazır sistemler: arama + barındırma süzgeci, kompakt satırlar; bulut satırında veri çıkışı uyarısı. */
 function CatalogList({
   catalog,
@@ -163,13 +163,13 @@ function CatalogList({
 }) {
   const { t } = useTranslation()
   const [query, setQuery] = useState("")
-  const [hosting, setHosting] = useState<HostingFilter>("hepsi")
+  const [hosting, setHosting] = useState<HostingFilter>("all")
   if (catalog.isPending) return <LoadingSkeleton rows={4} />
   if (catalog.isError) return <ErrorState error={catalog.error} onRetry={() => catalog.refetch()} />
   const q = query.trim().toLocaleLowerCase("tr-TR")
   const cards = catalog.data
     .filter((c) => c.slug !== OWN_SERVER)
-    .filter((c) => hosting === "hepsi" || c.hosting === hosting)
+    .filter((c) => hosting === "all" || c.hosting === hosting)
     .filter((c) => !q || `${c.name} ${c.vendor} ${c.category}`.toLocaleLowerCase("tr-TR").includes(q))
   return (
     <div className="flex flex-col gap-3">
@@ -195,9 +195,9 @@ function CatalogList({
         >
           {(
             [
-              ["hepsi", t("Tümü")],
-              ["kurum-ici", t("Kurum içi")],
-              ["bulut", t("Bulut")],
+              ["all", t("Tümü")],
+              ["internal", t("Kurum içi")],
+              ["cloud", t("Bulut")],
             ] as const
           ).map(([value, label]) => (
             <button
@@ -255,8 +255,8 @@ function CatalogList({
                   )}
                 </span>
                 {c.connectable ? (
-                  <StatusBadge tone={c.hosting === "bulut" ? "warning" : "success"}>
-                    {c.hosting === "bulut" ? t("Bulut") : t("Kurum içi")}
+                  <StatusBadge tone={c.hosting === "cloud" ? "warning" : "success"}>
+                    {c.hosting === "cloud" ? t("Bulut") : t("Kurum içi")}
                   </StatusBadge>
                 ) : (
                   <StatusBadge tone="neutral">{t("Yakında")}</StatusBadge>

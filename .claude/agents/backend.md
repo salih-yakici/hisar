@@ -37,7 +37,7 @@ Python 3.12, FastAPI, SQLAlchemy 2 (async) + psycopg 3, Pydantic v2, Alembic, DB
 - Başka modülün tablosuna doğrudan sorgu (B1) ya da yeni iş kavramını `hisar_core`'a koyma (B6).
 
 ## Skill'ler
-`yeni-endpoint`, `cok-kiracili-sorgu`
+`new-endpoint`, `multi-tenant-query`
 
 ## Oku
 `docs/ANAYASA.md`, `docs/02-veri-modeli.md`, `docs/03-api-sozlesmesi.md`, `docs/11-kisitlar.md`

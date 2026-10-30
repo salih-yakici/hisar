@@ -10,11 +10,11 @@ import { SectionHead } from "./section-head"
 export function ServicesSection() {
   const { t } = useTranslation()
   return (
-    <section id="servisler" aria-labelledby="servisler-baslik" className="scroll-mt-20 border-t">
+    <section id="services" aria-labelledby="services-title" className="scroll-mt-20 border-t">
       <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-16 sm:px-6 lg:py-20">
         <SectionHead
           eyebrow={t("Yapı taşları")}
-          id="servisler-baslik"
+          id="services-title"
           title={t("İhtiyacınız olan servisi seçin, hemen kullanın")}
           body={t("Her yapı taşı tek başına çalışır, birlikte daha güçlüdür: tek anahtar, tek adres, tek fatura.")}
         />
@@ -51,12 +51,12 @@ export function ServicesSection() {
 export function ModelHubSection() {
   const { t } = useTranslation()
   return (
-    <section aria-labelledby="model-baslik" className="border-t bg-secondary/30">
+    <section aria-labelledby="model-title" className="border-t bg-secondary/30">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:py-20">
         <div className="flex flex-col gap-8">
           <SectionHead
             eyebrow={t("Model Hub")}
-            id="model-baslik"
+            id="model-title"
             title={t("Bulutpark'ın GPU'su, Hisar'ın hazır modelleri")}
             body={t(
               "Bulutpark GPU altyapısını sağlar; Hisar onu kurumun hemen kullanabileceği modellere ve servislere çevirir."
@@ -104,11 +104,11 @@ export function ModelHubSection() {
 export function AgentsSection() {
   const { t } = useTranslation()
   return (
-    <section id="agentlar" aria-labelledby="agent-baslik" className="scroll-mt-20 border-t">
+    <section id="agents" aria-labelledby="agent-title" className="scroll-mt-20 border-t">
       <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-16 sm:px-6 lg:py-20">
         <SectionHead
           eyebrow={t("Agent Harness")}
-          id="agent-baslik"
+          id="agent-title"
           title={t("Kurum kendi agent'ını tasarlar, Hisar onunla büyür")}
           body={t("Hazır departman şablonuyla başlayın, kendi süreçlerinize göre uyarlayın.")}
         />
@@ -171,13 +171,13 @@ export function AgentsSection() {
 export function CatalogSection() {
   const { t } = useTranslation()
   return (
-    <section aria-labelledby="katalog-baslik" className="border-t bg-secondary/30">
+    <section aria-labelledby="catalog-title" className="border-t bg-secondary/30">
       <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-16 sm:px-6 lg:py-20">
         <div className="flex flex-col gap-3">
           <AvailabilityBadge soon className="self-start" />
           <SectionHead
             eyebrow={t("Araç kataloğu")}
-            id="katalog-baslik"
+            id="catalog-title"
             title={t("Hazır açık kaynak araçlar, Hisar'ın modelleriyle")}
             body={t(
               "Her araç Hisar'ın modellerine, kotasına ve faturasına bağlı gelir; kataloğa lisans onayından geçerek girer."

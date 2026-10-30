@@ -68,7 +68,7 @@ class SkillOut(BaseModel):
     category: str
     description: str
     kind: Literal["format", "task"] = "format"
-    source: Literal["platform", "kurum"] = "platform"
+    source: Literal["platform", "org"] = "platform"
     version: int = 1
     allowed_tools: list[str] = []
     files: list[str] = []                      # ek dosyaların yolları (içerik ayrı)
@@ -208,7 +208,7 @@ class VersionSkillOut(BaseModel):
     slug: str
     name: str
     version: int
-    source: Literal["platform", "kurum"]
+    source: Literal["platform", "org"]
 
 
 class AssistantVersionDetailOut(AssistantVersionOut):

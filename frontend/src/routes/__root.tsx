@@ -13,7 +13,7 @@ export interface RouterContext {
 export const Route = createRootRouteWithContext<RouterContext>()({
   // Operatör ana makinesinde (ADR-029) müşteri ekranları yok: her yol konsola
   beforeLoad: ({ location }) => {
-    if (isOpsHost() && !location.pathname.startsWith("/yonetim")) throw redirect({ to: "/yonetim/basvurular" })
+    if (isOpsHost() && !location.pathname.startsWith("/ops")) throw redirect({ to: "/ops/applications" })
   },
   errorComponent: RouteError,
   notFoundComponent: RouteNotFound,

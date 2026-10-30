@@ -40,7 +40,7 @@ class Skill:
     version: int = 1
     files: tuple[tuple[str, str], ...] = ()     # (yol, metin) — references/, templates/, examples/
     allowed_tools: tuple[str, ...] = ()         # bilgi amaçlı: skill araç VERMEZ (docs/19 §3.2)
-    source: str = "platform"                    # platform | kurum
+    source: str = "platform"                    # platform | org
 
     @property
     def scripts(self) -> tuple[str, ...]:

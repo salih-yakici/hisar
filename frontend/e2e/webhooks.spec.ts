@@ -7,7 +7,7 @@ import { expectNoHorizontalScroll, snap } from "./support.ts"
 test("webhook: ekle → sır bir kez → deneme teslim edilir → sil", async ({ page }, info) => {
   test.setTimeout(120_000)
   const url = `http://mcp-demo:8000/webhook?e2e=${info.project.name}-${Date.now().toString(36)}`
-  await page.goto("/anahtarlar")
+  await page.goto("/api-keys")
   const panel = page.getByRole("region", { name: "Webhook bildirimleri" })
   await panel.getByLabel("Adres").fill(url)
   await panel.getByRole("button", { name: "Webhook ekle" }).click()

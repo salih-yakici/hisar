@@ -41,4 +41,4 @@ Ajanı yazan rol (`ai-engineer`) ve arama hattını yazan rol (`rag-engineer`) k
 - → ilgili rol: başarısız senaryo listesi, kök neden tahminiyle
 
 ## Oku
-`docs/ANAYASA.md`, `.claude/skills/degerlendirme-seti/SKILL.md`, `docs/06-rag-hatti.md`, `docs/07-ajan-katmani.md`
+`docs/ANAYASA.md`, `.claude/skills/evaluation-set/SKILL.md`, `docs/06-rag-hatti.md`, `docs/07-ajan-katmani.md`

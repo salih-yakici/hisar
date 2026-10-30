@@ -102,7 +102,7 @@ def _actor(op: SessionData) -> str:
 @auth_router.get("/login")
 async def login(request: Request, next: str | None = None, auth: LoginService = Depends(get_ops_auth_service)):
     s = get_ops_settings()
-    start = await auth.begin_login(next or "/yonetim", client_ip(request))
+    start = await auth.begin_login(next or "/ops", client_ip(request))
     response = RedirectResponse(start.authorize_url, 302)
     response.set_cookie(_login_cookie(), start.browser_binding, max_age=s.login_state_ttl_s, httponly=True,
                         samesite="lax", secure=s.session_cookie_secure, path="/")      # __Host- Path=/ ister (Y7)
@@ -120,7 +120,7 @@ async def callback(request: Request, code: str | None = None, state: str | None 
                                                    client_ip(request))
     except AppError as exc:
         # Tarayıcı Keycloak'tan buraya döner: ham JSON yerine konsolun giriş sayfası, nedeniyle (rol yok, OTP yok)
-        response = RedirectResponse(f"{s.ops_url}/yonetim/giris?{urlencode({'hata': exc.code})}", 302)
+        response = RedirectResponse(f"{s.ops_url}/ops/login?{urlencode({'error': exc.code})}", 302)
         response.delete_cookie(_login_cookie(), path="/", secure=s.session_cookie_secure, httponly=True)
         return response
     response = RedirectResponse(f"{s.ops_url}{next_path}", 302)

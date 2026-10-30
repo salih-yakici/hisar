@@ -11,7 +11,7 @@ export function TaskOptionsCard({ form }: { form: Form }) {
   const rows = [
     {
       name: "task_memory" as const,
-      id: "wz-bellek",
+      id: "wz-memory",
       label: t("Görev belleği"),
       help: t(
         "Asistan görevin önceki çalışmalarında yaptıklarını kısa notlarla hatırlar (ör. işlediği kayıtlar); notlar görev ayrıntısında görünür ve silinebilir."
@@ -44,13 +44,13 @@ export function TaskOptionsCard({ form }: { form: Form }) {
                 <label htmlFor={r.id} className="text-sm">
                   {r.label}
                 </label>
-                <p id={`${r.id}-aciklama`} className="text-[13px] text-muted-foreground">
+                <p id={`${r.id}-description`} className="text-[13px] text-muted-foreground">
                   {r.help}
                 </p>
               </div>
               <Switch
                 id={r.id}
-                aria-describedby={`${r.id}-aciklama`}
+                aria-describedby={`${r.id}-description`}
                 checked={field.value}
                 onCheckedChange={field.onChange}
               />

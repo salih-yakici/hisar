@@ -30,14 +30,14 @@ export function StartChooser({ onBlank, onTemplates }: { onBlank: () => void; on
   const count = catalog.data?.length
   const options = [
     {
-      key: "bos",
+      key: "blank",
       icon: PlusIcon,
       title: t("Sıfırdan başla"),
       body: t("Boş bir asistan: bilgi tabanını, araçları, bağlı sistemleri ve talimatı adım adım sen seçersin."),
       onClick: onBlank,
     },
     {
-      key: "sablon",
+      key: "template",
       icon: LayoutTemplateIcon,
       title: t("Şablondan başla"),
       body:
@@ -51,8 +51,8 @@ export function StartChooser({ onBlank, onTemplates }: { onBlank: () => void; on
     },
   ]
   return (
-    <section aria-labelledby="baslangic-baslik" className="flex flex-col gap-4">
-      <h2 id="baslangic-baslik" className="text-base font-semibold">
+    <section aria-labelledby="start-title" className="flex flex-col gap-4">
+      <h2 id="start-title" className="text-base font-semibold">
         {t("Nasıl başlamak istersin?")}
       </h2>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -64,7 +64,7 @@ export function StartChooser({ onBlank, onTemplates }: { onBlank: () => void; on
             className="group flex flex-col overflow-hidden rounded-xl border bg-card text-left shadow-xs transition-[border-color,box-shadow,transform] duration-200 ease-out outline-none hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transform-none"
           >
             <span className="h-24">
-              <AssistantArt seed={`baslangic-${o.key}`} />
+              <AssistantArt seed={`start-${o.key}`} />
             </span>
             <span className="flex flex-col gap-2 p-5">
               <span className="flex items-center gap-2 text-[15px] font-semibold">
@@ -98,7 +98,7 @@ export function TemplatePicker({
 }) {
   const { t } = useTranslation()
   return (
-    <section aria-labelledby="sablon-baslik" className="flex flex-col gap-4">
+    <section aria-labelledby="template-title" className="flex flex-col gap-4">
       <button
         type="button"
         onClick={onBack}
@@ -107,7 +107,7 @@ export function TemplatePicker({
         <ArrowLeftIcon aria-hidden className="size-3.5" /> {t("Başlangıç seçimi")}
       </button>
       <div className="flex flex-col gap-1">
-        <h2 id="sablon-baslik" className="text-base font-semibold">
+        <h2 id="template-title" className="text-base font-semibold">
           {t("Şablon seç")}
         </h2>
         <p className="text-[13px] text-muted-foreground">
@@ -184,7 +184,7 @@ export function TemplateBrowser({
           <div role="radiogroup" aria-label={t("Kategori")} className="flex flex-wrap gap-2">
             {[ALL, ...categories].map((c) => (
               <button
-                key={c || "tumu"}
+                key={c || "all"}
                 type="button"
                 role="radio"
                 aria-checked={category === c}
@@ -244,7 +244,7 @@ export function TemplateBrowser({
                     )}
                   >
                     <span className="h-9 w-12 shrink-0 overflow-hidden rounded-md">
-                      <AssistantArt seed={`sablon-${tpl.slug}`} />
+                      <AssistantArt seed={`template-${tpl.slug}`} />
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="flex items-center gap-1.5 text-sm font-medium">
@@ -283,7 +283,7 @@ export function TemplatePreview({ template: tpl, actions }: { template: Template
       className="flex flex-col overflow-hidden rounded-xl border bg-card shadow-xs lg:sticky lg:top-4"
     >
       <span className="h-20">
-        <AssistantArt seed={`sablon-${tpl.slug}`} />
+        <AssistantArt seed={`template-${tpl.slug}`} />
       </span>
       <div className="flex flex-col gap-4 p-5">
         <div className="flex flex-col gap-1.5">

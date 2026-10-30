@@ -57,7 +57,7 @@ function ForkForm({ template, onDone }: { template: Template; onDone: () => void
       const a = await create.mutateAsync({ template_slug: template.slug, ...values })
       toast.success(t("“{{name}}” oluşturuldu.", { name: a.name }))
       onDone()
-      await navigate({ to: "/asistanlar/$assistantId", params: { assistantId: a.id } })
+      await navigate({ to: "/assistants/$assistantId", params: { assistantId: a.id } })
     } catch (error) {
       applyServerError(form, error, { assistant_limit_reached: "name" }, ["name", "collection_ids"])
     }

@@ -24,7 +24,7 @@ setup("kayıt → doğrulama → başvuru → onay → giriş", async ({ page },
 
   // 1. Portal oturumsuz → karşılama sayfası → "Hesap oluştur" doğrudan Keycloak kayıt formu (Türkçe)
   await page.goto("/")
-  await expect(page).toHaveURL(/\/hos-geldin$/)
+  await expect(page).toHaveURL(/\/welcome$/)
   await expect(page.getByRole("heading", { level: 1 })).toContainText("kendi sınırlarınızın içinde")
   await expectNoHorizontalScroll(page)
   await snap(page, info, "00-hos-geldin")
@@ -60,7 +60,7 @@ setup("kayıt → doğrulama → başvuru → onay → giriş", async ({ page },
   await expect(page.getByRole("heading", { name: "Başvurun inceleniyor" })).toBeVisible()
   await snap(page, info, "02-bekleme")
   // Operatöre bildirim: kurum, kısa ad, yalnızca alan adı ve konsol bağlantısı (OPS_NOTIFY_EMAIL)
-  const opsMail = await waitForMailLink("ops@hisar.local", new RegExp(`Kısa ad: ${slug}[\\s\\S]*yonetim/basvurular`))
+  const opsMail = await waitForMailLink("ops@hisar.local", new RegExp(`Kısa ad: ${slug}[\\s\\S]*ops/applications`))
   expect(opsMail).not.toContain(id.email) // tam adres e-postada değil, konsolda
   approveTenant(slug)
 

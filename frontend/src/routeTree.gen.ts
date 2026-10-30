@@ -10,66 +10,66 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
-import { Route as BaslangicRouteImport } from './routes/baslangic'
-import { Route as HosGeldinRouteImport } from './routes/hos-geldin'
-import { Route as YonetimRouteImport } from './routes/yonetim'
+import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as OpsRouteImport } from './routes/ops'
+import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
-import { Route as AppAnahtarlarRouteImport } from './routes/_app/anahtarlar'
-import { Route as AppAnalitikRouteImport } from './routes/_app/analitik'
-import { Route as AppAyarlarRouteImport } from './routes/_app/ayarlar'
-import { Route as AppGorevlerRouteImport } from './routes/_app/gorevler'
-import { Route as AppHesaplarimRouteImport } from './routes/_app/hesaplarim'
-import { Route as AppKorumaRouteImport } from './routes/_app/koruma'
-import { Route as AppKullanicilarRouteImport } from './routes/_app/kullanicilar'
-import { Route as AppKurumsalGirisRouteImport } from './routes/_app/kurumsal-giris'
+import { Route as AppAccountsRouteImport } from './routes/_app/accounts'
+import { Route as AppAnalyticsRouteImport } from './routes/_app/analytics'
+import { Route as AppApiKeysRouteImport } from './routes/_app/api-keys'
+import { Route as AppApprovalsRouteImport } from './routes/_app/approvals'
+import { Route as AppChatRouteImport } from './routes/_app/chat'
+import { Route as AppGuardrailsRouteImport } from './routes/_app/guardrails'
 import { Route as AppMcpRouteImport } from './routes/_app/mcp'
-import { Route as AppOnaylarRouteImport } from './routes/_app/onaylar'
 import { Route as AppPlaygroundRouteImport } from './routes/_app/playground'
-import { Route as AppSohbetRouteImport } from './routes/_app/sohbet'
-import { Route as YonetimIndexRouteImport } from './routes/yonetim/index'
-import { Route as YonetimAraclarRouteImport } from './routes/yonetim/araclar'
-import { Route as YonetimAsistanSagligiRouteImport } from './routes/yonetim/asistan-sagligi'
-import { Route as YonetimBasvurularRouteImport } from './routes/yonetim/basvurular'
-import { Route as YonetimFiyatlarRouteImport } from './routes/yonetim/fiyatlar'
-import { Route as YonetimMcpRouteImport } from './routes/yonetim/mcp'
-import { Route as YonetimSsoRouteImport } from './routes/yonetim/sso'
-import { Route as YonetimGirisRouteImport } from './routes/yonetim_.giris'
-import { Route as AppAsistanlarIndexRouteImport } from './routes/_app/asistanlar/index'
-import { Route as AppAsistanlarAssistantIdRouteImport } from './routes/_app/asistanlar/$assistantId'
-import { Route as AppAsistanlarKatalogRouteImport } from './routes/_app/asistanlar/katalog'
-import { Route as AppAsistanlarYeniRouteImport } from './routes/_app/asistanlar/yeni'
-import { Route as AppGorevlerTaskIdRouteImport } from './routes/_app/gorevler_.$taskId'
-import { Route as AppKoleksiyonlarIndexRouteImport } from './routes/_app/koleksiyonlar/index'
-import { Route as AppKoleksiyonlarCollectionIdRouteImport } from './routes/_app/koleksiyonlar/$collectionId'
-import { Route as AppSkillerIndexRouteImport } from './routes/_app/skiller/index'
-import { Route as AppSkillerSlugRouteImport } from './routes/_app/skiller/$slug'
-import { Route as AppSkillerYeniRouteImport } from './routes/_app/skiller/yeni'
-import { Route as YonetimKurumlarIndexRouteImport } from './routes/yonetim/kurumlar/index'
-import { Route as YonetimKurumlarSlugRouteImport } from './routes/yonetim/kurumlar/$slug'
-import { Route as YonetimSablonlarIndexRouteImport } from './routes/yonetim/sablonlar/index'
-import { Route as YonetimSablonlarSlugRouteImport } from './routes/yonetim/sablonlar/$slug'
-import { Route as YonetimSablonlarYeniRouteImport } from './routes/yonetim/sablonlar/yeni'
-import { Route as AppAnalitikKosularIndexRouteImport } from './routes/_app/analitik_.kosular.index'
-import { Route as AppAnalitikKosularRunIdRouteImport } from './routes/_app/analitik_.kosular.$runId'
-import { Route as AppAsistanlarAssistantIdIstatistikRouteImport } from './routes/_app/asistanlar/$assistantId_.istatistik'
+import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AppSsoRouteImport } from './routes/_app/sso'
+import { Route as AppTasksRouteImport } from './routes/_app/tasks'
+import { Route as AppUsersRouteImport } from './routes/_app/users'
+import { Route as OpsIndexRouteImport } from './routes/ops/index'
+import { Route as OpsApplicationsRouteImport } from './routes/ops/applications'
+import { Route as OpsAssistantHealthRouteImport } from './routes/ops/assistant-health'
+import { Route as OpsMcpRouteImport } from './routes/ops/mcp'
+import { Route as OpsPricesRouteImport } from './routes/ops/prices'
+import { Route as OpsSsoRouteImport } from './routes/ops/sso'
+import { Route as OpsToolsRouteImport } from './routes/ops/tools'
+import { Route as OpsLoginRouteImport } from './routes/ops_.login'
+import { Route as AppAssistantsIndexRouteImport } from './routes/_app/assistants/index'
+import { Route as AppAssistantsAssistantIdRouteImport } from './routes/_app/assistants/$assistantId'
+import { Route as AppAssistantsCatalogRouteImport } from './routes/_app/assistants/catalog'
+import { Route as AppAssistantsNewRouteImport } from './routes/_app/assistants/new'
+import { Route as AppCollectionsIndexRouteImport } from './routes/_app/collections/index'
+import { Route as AppCollectionsCollectionIdRouteImport } from './routes/_app/collections/$collectionId'
+import { Route as AppSkillsIndexRouteImport } from './routes/_app/skills/index'
+import { Route as AppSkillsSlugRouteImport } from './routes/_app/skills/$slug'
+import { Route as AppSkillsNewRouteImport } from './routes/_app/skills/new'
+import { Route as AppTasksTaskIdRouteImport } from './routes/_app/tasks_.$taskId'
+import { Route as OpsTemplatesIndexRouteImport } from './routes/ops/templates/index'
+import { Route as OpsTemplatesSlugRouteImport } from './routes/ops/templates/$slug'
+import { Route as OpsTemplatesNewRouteImport } from './routes/ops/templates/new'
+import { Route as OpsTenantsIndexRouteImport } from './routes/ops/tenants/index'
+import { Route as OpsTenantsSlugRouteImport } from './routes/ops/tenants/$slug'
+import { Route as AppAnalyticsRunsIndexRouteImport } from './routes/_app/analytics_.runs.index'
+import { Route as AppAnalyticsRunsRunIdRouteImport } from './routes/_app/analytics_.runs.$runId'
+import { Route as AppAssistantsAssistantIdStatsRouteImport } from './routes/_app/assistants/$assistantId_.stats'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BaslangicRoute = BaslangicRouteImport.update({
-  id: '/baslangic',
-  path: '/baslangic',
+const OnboardingRoute = OnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
   getParentRoute: () => rootRouteImport,
 } as any)
-const HosGeldinRoute = HosGeldinRouteImport.update({
-  id: '/hos-geldin',
-  path: '/hos-geldin',
+const OpsRoute = OpsRouteImport.update({
+  id: '/ops',
+  path: '/ops',
   getParentRoute: () => rootRouteImport,
 } as any)
-const YonetimRoute = YonetimRouteImport.update({
-  id: '/yonetim',
-  path: '/yonetim',
+const WelcomeRoute = WelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -77,44 +77,34 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
-const AppAnahtarlarRoute = AppAnahtarlarRouteImport.update({
-  id: '/anahtarlar',
-  path: '/anahtarlar',
+const AppAccountsRoute = AppAccountsRouteImport.update({
+  id: '/accounts',
+  path: '/accounts',
   getParentRoute: () => AppRoute,
 } as any)
-const AppAnalitikRoute = AppAnalitikRouteImport.update({
-  id: '/analitik',
-  path: '/analitik',
+const AppAnalyticsRoute = AppAnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
   getParentRoute: () => AppRoute,
 } as any)
-const AppAyarlarRoute = AppAyarlarRouteImport.update({
-  id: '/ayarlar',
-  path: '/ayarlar',
+const AppApiKeysRoute = AppApiKeysRouteImport.update({
+  id: '/api-keys',
+  path: '/api-keys',
   getParentRoute: () => AppRoute,
 } as any)
-const AppGorevlerRoute = AppGorevlerRouteImport.update({
-  id: '/gorevler',
-  path: '/gorevler',
+const AppApprovalsRoute = AppApprovalsRouteImport.update({
+  id: '/approvals',
+  path: '/approvals',
   getParentRoute: () => AppRoute,
 } as any)
-const AppHesaplarimRoute = AppHesaplarimRouteImport.update({
-  id: '/hesaplarim',
-  path: '/hesaplarim',
+const AppChatRoute = AppChatRouteImport.update({
+  id: '/chat',
+  path: '/chat',
   getParentRoute: () => AppRoute,
 } as any)
-const AppKorumaRoute = AppKorumaRouteImport.update({
-  id: '/koruma',
-  path: '/koruma',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppKullanicilarRoute = AppKullanicilarRouteImport.update({
-  id: '/kullanicilar',
-  path: '/kullanicilar',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppKurumsalGirisRoute = AppKurumsalGirisRouteImport.update({
-  id: '/kurumsal-giris',
-  path: '/kurumsal-giris',
+const AppGuardrailsRoute = AppGuardrailsRouteImport.update({
+  id: '/guardrails',
+  path: '/guardrails',
   getParentRoute: () => AppRoute,
 } as any)
 const AppMcpRoute = AppMcpRouteImport.update({
@@ -122,429 +112,439 @@ const AppMcpRoute = AppMcpRouteImport.update({
   path: '/mcp',
   getParentRoute: () => AppRoute,
 } as any)
-const AppOnaylarRoute = AppOnaylarRouteImport.update({
-  id: '/onaylar',
-  path: '/onaylar',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppPlaygroundRoute = AppPlaygroundRouteImport.update({
   id: '/playground',
   path: '/playground',
   getParentRoute: () => AppRoute,
 } as any)
-const AppSohbetRoute = AppSohbetRouteImport.update({
-  id: '/sohbet',
-  path: '/sohbet',
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => AppRoute,
 } as any)
-const YonetimIndexRoute = YonetimIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => YonetimRoute,
-} as any)
-const YonetimAraclarRoute = YonetimAraclarRouteImport.update({
-  id: '/araclar',
-  path: '/araclar',
-  getParentRoute: () => YonetimRoute,
-} as any)
-const YonetimAsistanSagligiRoute = YonetimAsistanSagligiRouteImport.update({
-  id: '/asistan-sagligi',
-  path: '/asistan-sagligi',
-  getParentRoute: () => YonetimRoute,
-} as any)
-const YonetimBasvurularRoute = YonetimBasvurularRouteImport.update({
-  id: '/basvurular',
-  path: '/basvurular',
-  getParentRoute: () => YonetimRoute,
-} as any)
-const YonetimFiyatlarRoute = YonetimFiyatlarRouteImport.update({
-  id: '/fiyatlar',
-  path: '/fiyatlar',
-  getParentRoute: () => YonetimRoute,
-} as any)
-const YonetimMcpRoute = YonetimMcpRouteImport.update({
-  id: '/mcp',
-  path: '/mcp',
-  getParentRoute: () => YonetimRoute,
-} as any)
-const YonetimSsoRoute = YonetimSsoRouteImport.update({
+const AppSsoRoute = AppSsoRouteImport.update({
   id: '/sso',
   path: '/sso',
-  getParentRoute: () => YonetimRoute,
+  getParentRoute: () => AppRoute,
 } as any)
-const YonetimGirisRoute = YonetimGirisRouteImport.update({
-  id: '/yonetim_/giris',
-  path: '/yonetim/giris',
+const AppTasksRoute = AppTasksRouteImport.update({
+  id: '/tasks',
+  path: '/tasks',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppUsersRoute = AppUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AppRoute,
+} as any)
+const OpsIndexRoute = OpsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => OpsRoute,
+} as any)
+const OpsApplicationsRoute = OpsApplicationsRouteImport.update({
+  id: '/applications',
+  path: '/applications',
+  getParentRoute: () => OpsRoute,
+} as any)
+const OpsAssistantHealthRoute = OpsAssistantHealthRouteImport.update({
+  id: '/assistant-health',
+  path: '/assistant-health',
+  getParentRoute: () => OpsRoute,
+} as any)
+const OpsMcpRoute = OpsMcpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
+  getParentRoute: () => OpsRoute,
+} as any)
+const OpsPricesRoute = OpsPricesRouteImport.update({
+  id: '/prices',
+  path: '/prices',
+  getParentRoute: () => OpsRoute,
+} as any)
+const OpsSsoRoute = OpsSsoRouteImport.update({
+  id: '/sso',
+  path: '/sso',
+  getParentRoute: () => OpsRoute,
+} as any)
+const OpsToolsRoute = OpsToolsRouteImport.update({
+  id: '/tools',
+  path: '/tools',
+  getParentRoute: () => OpsRoute,
+} as any)
+const OpsLoginRoute = OpsLoginRouteImport.update({
+  id: '/ops_/login',
+  path: '/ops/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppAsistanlarIndexRoute = AppAsistanlarIndexRouteImport.update({
-  id: '/asistanlar/',
-  path: '/asistanlar/',
+const AppAssistantsIndexRoute = AppAssistantsIndexRouteImport.update({
+  id: '/assistants/',
+  path: '/assistants/',
   getParentRoute: () => AppRoute,
 } as any)
-const AppAsistanlarAssistantIdRoute =
-  AppAsistanlarAssistantIdRouteImport.update({
-    id: '/asistanlar/$assistantId',
-    path: '/asistanlar/$assistantId',
+const AppAssistantsAssistantIdRoute =
+  AppAssistantsAssistantIdRouteImport.update({
+    id: '/assistants/$assistantId',
+    path: '/assistants/$assistantId',
     getParentRoute: () => AppRoute,
   } as any)
-const AppAsistanlarKatalogRoute = AppAsistanlarKatalogRouteImport.update({
-  id: '/asistanlar/katalog',
-  path: '/asistanlar/katalog',
+const AppAssistantsCatalogRoute = AppAssistantsCatalogRouteImport.update({
+  id: '/assistants/catalog',
+  path: '/assistants/catalog',
   getParentRoute: () => AppRoute,
 } as any)
-const AppAsistanlarYeniRoute = AppAsistanlarYeniRouteImport.update({
-  id: '/asistanlar/yeni',
-  path: '/asistanlar/yeni',
+const AppAssistantsNewRoute = AppAssistantsNewRouteImport.update({
+  id: '/assistants/new',
+  path: '/assistants/new',
   getParentRoute: () => AppRoute,
 } as any)
-const AppGorevlerTaskIdRoute = AppGorevlerTaskIdRouteImport.update({
-  id: '/gorevler_/$taskId',
-  path: '/gorevler/$taskId',
+const AppCollectionsIndexRoute = AppCollectionsIndexRouteImport.update({
+  id: '/collections/',
+  path: '/collections/',
   getParentRoute: () => AppRoute,
 } as any)
-const AppKoleksiyonlarIndexRoute = AppKoleksiyonlarIndexRouteImport.update({
-  id: '/koleksiyonlar/',
-  path: '/koleksiyonlar/',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppKoleksiyonlarCollectionIdRoute =
-  AppKoleksiyonlarCollectionIdRouteImport.update({
-    id: '/koleksiyonlar/$collectionId',
-    path: '/koleksiyonlar/$collectionId',
+const AppCollectionsCollectionIdRoute =
+  AppCollectionsCollectionIdRouteImport.update({
+    id: '/collections/$collectionId',
+    path: '/collections/$collectionId',
     getParentRoute: () => AppRoute,
   } as any)
-const AppSkillerIndexRoute = AppSkillerIndexRouteImport.update({
-  id: '/skiller/',
-  path: '/skiller/',
+const AppSkillsIndexRoute = AppSkillsIndexRouteImport.update({
+  id: '/skills/',
+  path: '/skills/',
   getParentRoute: () => AppRoute,
 } as any)
-const AppSkillerSlugRoute = AppSkillerSlugRouteImport.update({
-  id: '/skiller/$slug',
-  path: '/skiller/$slug',
+const AppSkillsSlugRoute = AppSkillsSlugRouteImport.update({
+  id: '/skills/$slug',
+  path: '/skills/$slug',
   getParentRoute: () => AppRoute,
 } as any)
-const AppSkillerYeniRoute = AppSkillerYeniRouteImport.update({
-  id: '/skiller/yeni',
-  path: '/skiller/yeni',
+const AppSkillsNewRoute = AppSkillsNewRouteImport.update({
+  id: '/skills/new',
+  path: '/skills/new',
   getParentRoute: () => AppRoute,
 } as any)
-const YonetimKurumlarIndexRoute = YonetimKurumlarIndexRouteImport.update({
-  id: '/kurumlar/',
-  path: '/kurumlar/',
-  getParentRoute: () => YonetimRoute,
-} as any)
-const YonetimKurumlarSlugRoute = YonetimKurumlarSlugRouteImport.update({
-  id: '/kurumlar/$slug',
-  path: '/kurumlar/$slug',
-  getParentRoute: () => YonetimRoute,
-} as any)
-const YonetimSablonlarIndexRoute = YonetimSablonlarIndexRouteImport.update({
-  id: '/sablonlar/',
-  path: '/sablonlar/',
-  getParentRoute: () => YonetimRoute,
-} as any)
-const YonetimSablonlarSlugRoute = YonetimSablonlarSlugRouteImport.update({
-  id: '/sablonlar/$slug',
-  path: '/sablonlar/$slug',
-  getParentRoute: () => YonetimRoute,
-} as any)
-const YonetimSablonlarYeniRoute = YonetimSablonlarYeniRouteImport.update({
-  id: '/sablonlar/yeni',
-  path: '/sablonlar/yeni',
-  getParentRoute: () => YonetimRoute,
-} as any)
-const AppAnalitikKosularIndexRoute = AppAnalitikKosularIndexRouteImport.update({
-  id: '/analitik_/kosular/',
-  path: '/analitik/kosular/',
+const AppTasksTaskIdRoute = AppTasksTaskIdRouteImport.update({
+  id: '/tasks_/$taskId',
+  path: '/tasks/$taskId',
   getParentRoute: () => AppRoute,
 } as any)
-const AppAnalitikKosularRunIdRoute = AppAnalitikKosularRunIdRouteImport.update({
-  id: '/analitik_/kosular/$runId',
-  path: '/analitik/kosular/$runId',
+const OpsTemplatesIndexRoute = OpsTemplatesIndexRouteImport.update({
+  id: '/templates/',
+  path: '/templates/',
+  getParentRoute: () => OpsRoute,
+} as any)
+const OpsTemplatesSlugRoute = OpsTemplatesSlugRouteImport.update({
+  id: '/templates/$slug',
+  path: '/templates/$slug',
+  getParentRoute: () => OpsRoute,
+} as any)
+const OpsTemplatesNewRoute = OpsTemplatesNewRouteImport.update({
+  id: '/templates/new',
+  path: '/templates/new',
+  getParentRoute: () => OpsRoute,
+} as any)
+const OpsTenantsIndexRoute = OpsTenantsIndexRouteImport.update({
+  id: '/tenants/',
+  path: '/tenants/',
+  getParentRoute: () => OpsRoute,
+} as any)
+const OpsTenantsSlugRoute = OpsTenantsSlugRouteImport.update({
+  id: '/tenants/$slug',
+  path: '/tenants/$slug',
+  getParentRoute: () => OpsRoute,
+} as any)
+const AppAnalyticsRunsIndexRoute = AppAnalyticsRunsIndexRouteImport.update({
+  id: '/analytics_/runs/',
+  path: '/analytics/runs/',
   getParentRoute: () => AppRoute,
 } as any)
-const AppAsistanlarAssistantIdIstatistikRoute =
-  AppAsistanlarAssistantIdIstatistikRouteImport.update({
-    id: '/asistanlar/$assistantId_/istatistik',
-    path: '/asistanlar/$assistantId/istatistik',
+const AppAnalyticsRunsRunIdRoute = AppAnalyticsRunsRunIdRouteImport.update({
+  id: '/analytics_/runs/$runId',
+  path: '/analytics/runs/$runId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAssistantsAssistantIdStatsRoute =
+  AppAssistantsAssistantIdStatsRouteImport.update({
+    id: '/assistants/$assistantId_/stats',
+    path: '/assistants/$assistantId/stats',
     getParentRoute: () => AppRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
-  '/baslangic': typeof BaslangicRoute
-  '/hos-geldin': typeof HosGeldinRoute
-  '/yonetim': typeof YonetimRouteWithChildren
-  '/anahtarlar': typeof AppAnahtarlarRoute
-  '/analitik': typeof AppAnalitikRoute
-  '/ayarlar': typeof AppAyarlarRoute
-  '/gorevler': typeof AppGorevlerRoute
-  '/hesaplarim': typeof AppHesaplarimRoute
-  '/koruma': typeof AppKorumaRoute
-  '/kullanicilar': typeof AppKullanicilarRoute
-  '/kurumsal-giris': typeof AppKurumsalGirisRoute
+  '/onboarding': typeof OnboardingRoute
+  '/ops': typeof OpsRouteWithChildren
+  '/welcome': typeof WelcomeRoute
+  '/accounts': typeof AppAccountsRoute
+  '/analytics': typeof AppAnalyticsRoute
+  '/api-keys': typeof AppApiKeysRoute
+  '/approvals': typeof AppApprovalsRoute
+  '/chat': typeof AppChatRoute
+  '/guardrails': typeof AppGuardrailsRoute
   '/mcp': typeof AppMcpRoute
-  '/onaylar': typeof AppOnaylarRoute
   '/playground': typeof AppPlaygroundRoute
-  '/sohbet': typeof AppSohbetRoute
-  '/yonetim/araclar': typeof YonetimAraclarRoute
-  '/yonetim/asistan-sagligi': typeof YonetimAsistanSagligiRoute
-  '/yonetim/basvurular': typeof YonetimBasvurularRoute
-  '/yonetim/fiyatlar': typeof YonetimFiyatlarRoute
-  '/yonetim/mcp': typeof YonetimMcpRoute
-  '/yonetim/sso': typeof YonetimSsoRoute
-  '/yonetim/giris': typeof YonetimGirisRoute
-  '/yonetim/': typeof YonetimIndexRoute
-  '/asistanlar/$assistantId': typeof AppAsistanlarAssistantIdRoute
-  '/asistanlar/katalog': typeof AppAsistanlarKatalogRoute
-  '/asistanlar/yeni': typeof AppAsistanlarYeniRoute
-  '/gorevler/$taskId': typeof AppGorevlerTaskIdRoute
-  '/koleksiyonlar/$collectionId': typeof AppKoleksiyonlarCollectionIdRoute
-  '/skiller/$slug': typeof AppSkillerSlugRoute
-  '/skiller/yeni': typeof AppSkillerYeniRoute
-  '/yonetim/kurumlar/$slug': typeof YonetimKurumlarSlugRoute
-  '/yonetim/sablonlar/$slug': typeof YonetimSablonlarSlugRoute
-  '/yonetim/sablonlar/yeni': typeof YonetimSablonlarYeniRoute
-  '/asistanlar/': typeof AppAsistanlarIndexRoute
-  '/koleksiyonlar/': typeof AppKoleksiyonlarIndexRoute
-  '/skiller/': typeof AppSkillerIndexRoute
-  '/yonetim/kurumlar/': typeof YonetimKurumlarIndexRoute
-  '/yonetim/sablonlar/': typeof YonetimSablonlarIndexRoute
-  '/analitik/kosular/$runId': typeof AppAnalitikKosularRunIdRoute
-  '/asistanlar/$assistantId/istatistik': typeof AppAsistanlarAssistantIdIstatistikRoute
-  '/analitik/kosular/': typeof AppAnalitikKosularIndexRoute
+  '/settings': typeof AppSettingsRoute
+  '/sso': typeof AppSsoRoute
+  '/tasks': typeof AppTasksRoute
+  '/users': typeof AppUsersRoute
+  '/ops/applications': typeof OpsApplicationsRoute
+  '/ops/assistant-health': typeof OpsAssistantHealthRoute
+  '/ops/mcp': typeof OpsMcpRoute
+  '/ops/prices': typeof OpsPricesRoute
+  '/ops/sso': typeof OpsSsoRoute
+  '/ops/tools': typeof OpsToolsRoute
+  '/ops/login': typeof OpsLoginRoute
+  '/ops/': typeof OpsIndexRoute
+  '/assistants/$assistantId': typeof AppAssistantsAssistantIdRoute
+  '/assistants/catalog': typeof AppAssistantsCatalogRoute
+  '/assistants/new': typeof AppAssistantsNewRoute
+  '/collections/$collectionId': typeof AppCollectionsCollectionIdRoute
+  '/skills/$slug': typeof AppSkillsSlugRoute
+  '/skills/new': typeof AppSkillsNewRoute
+  '/tasks/$taskId': typeof AppTasksTaskIdRoute
+  '/ops/templates/$slug': typeof OpsTemplatesSlugRoute
+  '/ops/templates/new': typeof OpsTemplatesNewRoute
+  '/ops/tenants/$slug': typeof OpsTenantsSlugRoute
+  '/assistants/': typeof AppAssistantsIndexRoute
+  '/collections/': typeof AppCollectionsIndexRoute
+  '/skills/': typeof AppSkillsIndexRoute
+  '/ops/templates/': typeof OpsTemplatesIndexRoute
+  '/ops/tenants/': typeof OpsTenantsIndexRoute
+  '/analytics/runs/$runId': typeof AppAnalyticsRunsRunIdRoute
+  '/assistants/$assistantId/stats': typeof AppAssistantsAssistantIdStatsRoute
+  '/analytics/runs/': typeof AppAnalyticsRunsIndexRoute
 }
 export interface FileRoutesByTo {
-  '/baslangic': typeof BaslangicRoute
-  '/hos-geldin': typeof HosGeldinRoute
-  '/anahtarlar': typeof AppAnahtarlarRoute
-  '/analitik': typeof AppAnalitikRoute
-  '/ayarlar': typeof AppAyarlarRoute
-  '/gorevler': typeof AppGorevlerRoute
-  '/hesaplarim': typeof AppHesaplarimRoute
-  '/koruma': typeof AppKorumaRoute
-  '/kullanicilar': typeof AppKullanicilarRoute
-  '/kurumsal-giris': typeof AppKurumsalGirisRoute
+  '/onboarding': typeof OnboardingRoute
+  '/welcome': typeof WelcomeRoute
+  '/accounts': typeof AppAccountsRoute
+  '/analytics': typeof AppAnalyticsRoute
+  '/api-keys': typeof AppApiKeysRoute
+  '/approvals': typeof AppApprovalsRoute
+  '/chat': typeof AppChatRoute
+  '/guardrails': typeof AppGuardrailsRoute
   '/mcp': typeof AppMcpRoute
-  '/onaylar': typeof AppOnaylarRoute
   '/playground': typeof AppPlaygroundRoute
-  '/sohbet': typeof AppSohbetRoute
-  '/yonetim/araclar': typeof YonetimAraclarRoute
-  '/yonetim/asistan-sagligi': typeof YonetimAsistanSagligiRoute
-  '/yonetim/basvurular': typeof YonetimBasvurularRoute
-  '/yonetim/fiyatlar': typeof YonetimFiyatlarRoute
-  '/yonetim/mcp': typeof YonetimMcpRoute
-  '/yonetim/sso': typeof YonetimSsoRoute
-  '/yonetim/giris': typeof YonetimGirisRoute
+  '/settings': typeof AppSettingsRoute
+  '/sso': typeof AppSsoRoute
+  '/tasks': typeof AppTasksRoute
+  '/users': typeof AppUsersRoute
+  '/ops/applications': typeof OpsApplicationsRoute
+  '/ops/assistant-health': typeof OpsAssistantHealthRoute
+  '/ops/mcp': typeof OpsMcpRoute
+  '/ops/prices': typeof OpsPricesRoute
+  '/ops/sso': typeof OpsSsoRoute
+  '/ops/tools': typeof OpsToolsRoute
+  '/ops/login': typeof OpsLoginRoute
   '/': typeof AppIndexRoute
-  '/yonetim': typeof YonetimIndexRoute
-  '/asistanlar/$assistantId': typeof AppAsistanlarAssistantIdRoute
-  '/asistanlar/katalog': typeof AppAsistanlarKatalogRoute
-  '/asistanlar/yeni': typeof AppAsistanlarYeniRoute
-  '/gorevler/$taskId': typeof AppGorevlerTaskIdRoute
-  '/koleksiyonlar/$collectionId': typeof AppKoleksiyonlarCollectionIdRoute
-  '/skiller/$slug': typeof AppSkillerSlugRoute
-  '/skiller/yeni': typeof AppSkillerYeniRoute
-  '/yonetim/kurumlar/$slug': typeof YonetimKurumlarSlugRoute
-  '/yonetim/sablonlar/$slug': typeof YonetimSablonlarSlugRoute
-  '/yonetim/sablonlar/yeni': typeof YonetimSablonlarYeniRoute
-  '/asistanlar': typeof AppAsistanlarIndexRoute
-  '/koleksiyonlar': typeof AppKoleksiyonlarIndexRoute
-  '/skiller': typeof AppSkillerIndexRoute
-  '/yonetim/kurumlar': typeof YonetimKurumlarIndexRoute
-  '/yonetim/sablonlar': typeof YonetimSablonlarIndexRoute
-  '/analitik/kosular/$runId': typeof AppAnalitikKosularRunIdRoute
-  '/asistanlar/$assistantId/istatistik': typeof AppAsistanlarAssistantIdIstatistikRoute
-  '/analitik/kosular': typeof AppAnalitikKosularIndexRoute
+  '/ops': typeof OpsIndexRoute
+  '/assistants/$assistantId': typeof AppAssistantsAssistantIdRoute
+  '/assistants/catalog': typeof AppAssistantsCatalogRoute
+  '/assistants/new': typeof AppAssistantsNewRoute
+  '/collections/$collectionId': typeof AppCollectionsCollectionIdRoute
+  '/skills/$slug': typeof AppSkillsSlugRoute
+  '/skills/new': typeof AppSkillsNewRoute
+  '/tasks/$taskId': typeof AppTasksTaskIdRoute
+  '/ops/templates/$slug': typeof OpsTemplatesSlugRoute
+  '/ops/templates/new': typeof OpsTemplatesNewRoute
+  '/ops/tenants/$slug': typeof OpsTenantsSlugRoute
+  '/assistants': typeof AppAssistantsIndexRoute
+  '/collections': typeof AppCollectionsIndexRoute
+  '/skills': typeof AppSkillsIndexRoute
+  '/ops/templates': typeof OpsTemplatesIndexRoute
+  '/ops/tenants': typeof OpsTenantsIndexRoute
+  '/analytics/runs/$runId': typeof AppAnalyticsRunsRunIdRoute
+  '/assistants/$assistantId/stats': typeof AppAssistantsAssistantIdStatsRoute
+  '/analytics/runs': typeof AppAnalyticsRunsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
-  '/baslangic': typeof BaslangicRoute
-  '/hos-geldin': typeof HosGeldinRoute
-  '/yonetim': typeof YonetimRouteWithChildren
-  '/_app/anahtarlar': typeof AppAnahtarlarRoute
-  '/_app/analitik': typeof AppAnalitikRoute
-  '/_app/ayarlar': typeof AppAyarlarRoute
-  '/_app/gorevler': typeof AppGorevlerRoute
-  '/_app/hesaplarim': typeof AppHesaplarimRoute
-  '/_app/koruma': typeof AppKorumaRoute
-  '/_app/kullanicilar': typeof AppKullanicilarRoute
-  '/_app/kurumsal-giris': typeof AppKurumsalGirisRoute
+  '/onboarding': typeof OnboardingRoute
+  '/ops': typeof OpsRouteWithChildren
+  '/welcome': typeof WelcomeRoute
+  '/_app/accounts': typeof AppAccountsRoute
+  '/_app/analytics': typeof AppAnalyticsRoute
+  '/_app/api-keys': typeof AppApiKeysRoute
+  '/_app/approvals': typeof AppApprovalsRoute
+  '/_app/chat': typeof AppChatRoute
+  '/_app/guardrails': typeof AppGuardrailsRoute
   '/_app/mcp': typeof AppMcpRoute
-  '/_app/onaylar': typeof AppOnaylarRoute
   '/_app/playground': typeof AppPlaygroundRoute
-  '/_app/sohbet': typeof AppSohbetRoute
-  '/yonetim/araclar': typeof YonetimAraclarRoute
-  '/yonetim/asistan-sagligi': typeof YonetimAsistanSagligiRoute
-  '/yonetim/basvurular': typeof YonetimBasvurularRoute
-  '/yonetim/fiyatlar': typeof YonetimFiyatlarRoute
-  '/yonetim/mcp': typeof YonetimMcpRoute
-  '/yonetim/sso': typeof YonetimSsoRoute
-  '/yonetim_/giris': typeof YonetimGirisRoute
+  '/_app/settings': typeof AppSettingsRoute
+  '/_app/sso': typeof AppSsoRoute
+  '/_app/tasks': typeof AppTasksRoute
+  '/_app/users': typeof AppUsersRoute
+  '/ops/applications': typeof OpsApplicationsRoute
+  '/ops/assistant-health': typeof OpsAssistantHealthRoute
+  '/ops/mcp': typeof OpsMcpRoute
+  '/ops/prices': typeof OpsPricesRoute
+  '/ops/sso': typeof OpsSsoRoute
+  '/ops/tools': typeof OpsToolsRoute
+  '/ops_/login': typeof OpsLoginRoute
   '/_app/': typeof AppIndexRoute
-  '/yonetim/': typeof YonetimIndexRoute
-  '/_app/asistanlar/$assistantId': typeof AppAsistanlarAssistantIdRoute
-  '/_app/asistanlar/katalog': typeof AppAsistanlarKatalogRoute
-  '/_app/asistanlar/yeni': typeof AppAsistanlarYeniRoute
-  '/_app/gorevler_/$taskId': typeof AppGorevlerTaskIdRoute
-  '/_app/koleksiyonlar/$collectionId': typeof AppKoleksiyonlarCollectionIdRoute
-  '/_app/skiller/$slug': typeof AppSkillerSlugRoute
-  '/_app/skiller/yeni': typeof AppSkillerYeniRoute
-  '/yonetim/kurumlar/$slug': typeof YonetimKurumlarSlugRoute
-  '/yonetim/sablonlar/$slug': typeof YonetimSablonlarSlugRoute
-  '/yonetim/sablonlar/yeni': typeof YonetimSablonlarYeniRoute
-  '/_app/asistanlar/': typeof AppAsistanlarIndexRoute
-  '/_app/koleksiyonlar/': typeof AppKoleksiyonlarIndexRoute
-  '/_app/skiller/': typeof AppSkillerIndexRoute
-  '/yonetim/kurumlar/': typeof YonetimKurumlarIndexRoute
-  '/yonetim/sablonlar/': typeof YonetimSablonlarIndexRoute
-  '/_app/analitik_/kosular/$runId': typeof AppAnalitikKosularRunIdRoute
-  '/_app/asistanlar/$assistantId_/istatistik': typeof AppAsistanlarAssistantIdIstatistikRoute
-  '/_app/analitik_/kosular/': typeof AppAnalitikKosularIndexRoute
+  '/ops/': typeof OpsIndexRoute
+  '/_app/assistants/$assistantId': typeof AppAssistantsAssistantIdRoute
+  '/_app/assistants/catalog': typeof AppAssistantsCatalogRoute
+  '/_app/assistants/new': typeof AppAssistantsNewRoute
+  '/_app/collections/$collectionId': typeof AppCollectionsCollectionIdRoute
+  '/_app/skills/$slug': typeof AppSkillsSlugRoute
+  '/_app/skills/new': typeof AppSkillsNewRoute
+  '/_app/tasks_/$taskId': typeof AppTasksTaskIdRoute
+  '/ops/templates/$slug': typeof OpsTemplatesSlugRoute
+  '/ops/templates/new': typeof OpsTemplatesNewRoute
+  '/ops/tenants/$slug': typeof OpsTenantsSlugRoute
+  '/_app/assistants/': typeof AppAssistantsIndexRoute
+  '/_app/collections/': typeof AppCollectionsIndexRoute
+  '/_app/skills/': typeof AppSkillsIndexRoute
+  '/ops/templates/': typeof OpsTemplatesIndexRoute
+  '/ops/tenants/': typeof OpsTenantsIndexRoute
+  '/_app/analytics_/runs/$runId': typeof AppAnalyticsRunsRunIdRoute
+  '/_app/assistants/$assistantId_/stats': typeof AppAssistantsAssistantIdStatsRoute
+  '/_app/analytics_/runs/': typeof AppAnalyticsRunsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/baslangic'
-    | '/hos-geldin'
-    | '/yonetim'
-    | '/anahtarlar'
-    | '/analitik'
-    | '/ayarlar'
-    | '/gorevler'
-    | '/hesaplarim'
-    | '/koruma'
-    | '/kullanicilar'
-    | '/kurumsal-giris'
+    | '/onboarding'
+    | '/ops'
+    | '/welcome'
+    | '/accounts'
+    | '/analytics'
+    | '/api-keys'
+    | '/approvals'
+    | '/chat'
+    | '/guardrails'
     | '/mcp'
-    | '/onaylar'
     | '/playground'
-    | '/sohbet'
-    | '/yonetim/araclar'
-    | '/yonetim/asistan-sagligi'
-    | '/yonetim/basvurular'
-    | '/yonetim/fiyatlar'
-    | '/yonetim/mcp'
-    | '/yonetim/sso'
-    | '/yonetim/giris'
-    | '/yonetim/'
-    | '/asistanlar/$assistantId'
-    | '/asistanlar/katalog'
-    | '/asistanlar/yeni'
-    | '/gorevler/$taskId'
-    | '/koleksiyonlar/$collectionId'
-    | '/skiller/$slug'
-    | '/skiller/yeni'
-    | '/yonetim/kurumlar/$slug'
-    | '/yonetim/sablonlar/$slug'
-    | '/yonetim/sablonlar/yeni'
-    | '/asistanlar/'
-    | '/koleksiyonlar/'
-    | '/skiller/'
-    | '/yonetim/kurumlar/'
-    | '/yonetim/sablonlar/'
-    | '/analitik/kosular/$runId'
-    | '/asistanlar/$assistantId/istatistik'
-    | '/analitik/kosular/'
+    | '/settings'
+    | '/sso'
+    | '/tasks'
+    | '/users'
+    | '/ops/applications'
+    | '/ops/assistant-health'
+    | '/ops/mcp'
+    | '/ops/prices'
+    | '/ops/sso'
+    | '/ops/tools'
+    | '/ops/login'
+    | '/ops/'
+    | '/assistants/$assistantId'
+    | '/assistants/catalog'
+    | '/assistants/new'
+    | '/collections/$collectionId'
+    | '/skills/$slug'
+    | '/skills/new'
+    | '/tasks/$taskId'
+    | '/ops/templates/$slug'
+    | '/ops/templates/new'
+    | '/ops/tenants/$slug'
+    | '/assistants/'
+    | '/collections/'
+    | '/skills/'
+    | '/ops/templates/'
+    | '/ops/tenants/'
+    | '/analytics/runs/$runId'
+    | '/assistants/$assistantId/stats'
+    | '/analytics/runs/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/baslangic'
-    | '/hos-geldin'
-    | '/anahtarlar'
-    | '/analitik'
-    | '/ayarlar'
-    | '/gorevler'
-    | '/hesaplarim'
-    | '/koruma'
-    | '/kullanicilar'
-    | '/kurumsal-giris'
+    | '/onboarding'
+    | '/welcome'
+    | '/accounts'
+    | '/analytics'
+    | '/api-keys'
+    | '/approvals'
+    | '/chat'
+    | '/guardrails'
     | '/mcp'
-    | '/onaylar'
     | '/playground'
-    | '/sohbet'
-    | '/yonetim/araclar'
-    | '/yonetim/asistan-sagligi'
-    | '/yonetim/basvurular'
-    | '/yonetim/fiyatlar'
-    | '/yonetim/mcp'
-    | '/yonetim/sso'
-    | '/yonetim/giris'
+    | '/settings'
+    | '/sso'
+    | '/tasks'
+    | '/users'
+    | '/ops/applications'
+    | '/ops/assistant-health'
+    | '/ops/mcp'
+    | '/ops/prices'
+    | '/ops/sso'
+    | '/ops/tools'
+    | '/ops/login'
     | '/'
-    | '/yonetim'
-    | '/asistanlar/$assistantId'
-    | '/asistanlar/katalog'
-    | '/asistanlar/yeni'
-    | '/gorevler/$taskId'
-    | '/koleksiyonlar/$collectionId'
-    | '/skiller/$slug'
-    | '/skiller/yeni'
-    | '/yonetim/kurumlar/$slug'
-    | '/yonetim/sablonlar/$slug'
-    | '/yonetim/sablonlar/yeni'
-    | '/asistanlar'
-    | '/koleksiyonlar'
-    | '/skiller'
-    | '/yonetim/kurumlar'
-    | '/yonetim/sablonlar'
-    | '/analitik/kosular/$runId'
-    | '/asistanlar/$assistantId/istatistik'
-    | '/analitik/kosular'
+    | '/ops'
+    | '/assistants/$assistantId'
+    | '/assistants/catalog'
+    | '/assistants/new'
+    | '/collections/$collectionId'
+    | '/skills/$slug'
+    | '/skills/new'
+    | '/tasks/$taskId'
+    | '/ops/templates/$slug'
+    | '/ops/templates/new'
+    | '/ops/tenants/$slug'
+    | '/assistants'
+    | '/collections'
+    | '/skills'
+    | '/ops/templates'
+    | '/ops/tenants'
+    | '/analytics/runs/$runId'
+    | '/assistants/$assistantId/stats'
+    | '/analytics/runs'
   id:
     | '__root__'
     | '/_app'
-    | '/baslangic'
-    | '/hos-geldin'
-    | '/yonetim'
-    | '/_app/anahtarlar'
-    | '/_app/analitik'
-    | '/_app/ayarlar'
-    | '/_app/gorevler'
-    | '/_app/hesaplarim'
-    | '/_app/koruma'
-    | '/_app/kullanicilar'
-    | '/_app/kurumsal-giris'
+    | '/onboarding'
+    | '/ops'
+    | '/welcome'
+    | '/_app/accounts'
+    | '/_app/analytics'
+    | '/_app/api-keys'
+    | '/_app/approvals'
+    | '/_app/chat'
+    | '/_app/guardrails'
     | '/_app/mcp'
-    | '/_app/onaylar'
     | '/_app/playground'
-    | '/_app/sohbet'
-    | '/yonetim/araclar'
-    | '/yonetim/asistan-sagligi'
-    | '/yonetim/basvurular'
-    | '/yonetim/fiyatlar'
-    | '/yonetim/mcp'
-    | '/yonetim/sso'
-    | '/yonetim_/giris'
+    | '/_app/settings'
+    | '/_app/sso'
+    | '/_app/tasks'
+    | '/_app/users'
+    | '/ops/applications'
+    | '/ops/assistant-health'
+    | '/ops/mcp'
+    | '/ops/prices'
+    | '/ops/sso'
+    | '/ops/tools'
+    | '/ops_/login'
     | '/_app/'
-    | '/yonetim/'
-    | '/_app/asistanlar/$assistantId'
-    | '/_app/asistanlar/katalog'
-    | '/_app/asistanlar/yeni'
-    | '/_app/gorevler_/$taskId'
-    | '/_app/koleksiyonlar/$collectionId'
-    | '/_app/skiller/$slug'
-    | '/_app/skiller/yeni'
-    | '/yonetim/kurumlar/$slug'
-    | '/yonetim/sablonlar/$slug'
-    | '/yonetim/sablonlar/yeni'
-    | '/_app/asistanlar/'
-    | '/_app/koleksiyonlar/'
-    | '/_app/skiller/'
-    | '/yonetim/kurumlar/'
-    | '/yonetim/sablonlar/'
-    | '/_app/analitik_/kosular/$runId'
-    | '/_app/asistanlar/$assistantId_/istatistik'
-    | '/_app/analitik_/kosular/'
+    | '/ops/'
+    | '/_app/assistants/$assistantId'
+    | '/_app/assistants/catalog'
+    | '/_app/assistants/new'
+    | '/_app/collections/$collectionId'
+    | '/_app/skills/$slug'
+    | '/_app/skills/new'
+    | '/_app/tasks_/$taskId'
+    | '/ops/templates/$slug'
+    | '/ops/templates/new'
+    | '/ops/tenants/$slug'
+    | '/_app/assistants/'
+    | '/_app/collections/'
+    | '/_app/skills/'
+    | '/ops/templates/'
+    | '/ops/tenants/'
+    | '/_app/analytics_/runs/$runId'
+    | '/_app/assistants/$assistantId_/stats'
+    | '/_app/analytics_/runs/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
-  BaslangicRoute: typeof BaslangicRoute
-  HosGeldinRoute: typeof HosGeldinRoute
-  YonetimRoute: typeof YonetimRouteWithChildren
-  YonetimGirisRoute: typeof YonetimGirisRoute
+  OnboardingRoute: typeof OnboardingRoute
+  OpsRoute: typeof OpsRouteWithChildren
+  WelcomeRoute: typeof WelcomeRoute
+  OpsLoginRoute: typeof OpsLoginRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -556,25 +556,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/baslangic': {
-      id: '/baslangic'
-      path: '/baslangic'
-      fullPath: '/baslangic'
-      preLoaderRoute: typeof BaslangicRouteImport
+    '/onboarding': {
+      id: '/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof OnboardingRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/hos-geldin': {
-      id: '/hos-geldin'
-      path: '/hos-geldin'
-      fullPath: '/hos-geldin'
-      preLoaderRoute: typeof HosGeldinRouteImport
+    '/ops': {
+      id: '/ops'
+      path: '/ops'
+      fullPath: '/ops'
+      preLoaderRoute: typeof OpsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/yonetim': {
-      id: '/yonetim'
-      path: '/yonetim'
-      fullPath: '/yonetim'
-      preLoaderRoute: typeof YonetimRouteImport
+    '/welcome': {
+      id: '/welcome'
+      path: '/welcome'
+      fullPath: '/welcome'
+      preLoaderRoute: typeof WelcomeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/': {
@@ -584,60 +584,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/anahtarlar': {
-      id: '/_app/anahtarlar'
-      path: '/anahtarlar'
-      fullPath: '/anahtarlar'
-      preLoaderRoute: typeof AppAnahtarlarRouteImport
+    '/_app/accounts': {
+      id: '/_app/accounts'
+      path: '/accounts'
+      fullPath: '/accounts'
+      preLoaderRoute: typeof AppAccountsRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/analitik': {
-      id: '/_app/analitik'
-      path: '/analitik'
-      fullPath: '/analitik'
-      preLoaderRoute: typeof AppAnalitikRouteImport
+    '/_app/analytics': {
+      id: '/_app/analytics'
+      path: '/analytics'
+      fullPath: '/analytics'
+      preLoaderRoute: typeof AppAnalyticsRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/ayarlar': {
-      id: '/_app/ayarlar'
-      path: '/ayarlar'
-      fullPath: '/ayarlar'
-      preLoaderRoute: typeof AppAyarlarRouteImport
+    '/_app/api-keys': {
+      id: '/_app/api-keys'
+      path: '/api-keys'
+      fullPath: '/api-keys'
+      preLoaderRoute: typeof AppApiKeysRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/gorevler': {
-      id: '/_app/gorevler'
-      path: '/gorevler'
-      fullPath: '/gorevler'
-      preLoaderRoute: typeof AppGorevlerRouteImport
+    '/_app/approvals': {
+      id: '/_app/approvals'
+      path: '/approvals'
+      fullPath: '/approvals'
+      preLoaderRoute: typeof AppApprovalsRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/hesaplarim': {
-      id: '/_app/hesaplarim'
-      path: '/hesaplarim'
-      fullPath: '/hesaplarim'
-      preLoaderRoute: typeof AppHesaplarimRouteImport
+    '/_app/chat': {
+      id: '/_app/chat'
+      path: '/chat'
+      fullPath: '/chat'
+      preLoaderRoute: typeof AppChatRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/koruma': {
-      id: '/_app/koruma'
-      path: '/koruma'
-      fullPath: '/koruma'
-      preLoaderRoute: typeof AppKorumaRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/kullanicilar': {
-      id: '/_app/kullanicilar'
-      path: '/kullanicilar'
-      fullPath: '/kullanicilar'
-      preLoaderRoute: typeof AppKullanicilarRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/kurumsal-giris': {
-      id: '/_app/kurumsal-giris'
-      path: '/kurumsal-giris'
-      fullPath: '/kurumsal-giris'
-      preLoaderRoute: typeof AppKurumsalGirisRouteImport
+    '/_app/guardrails': {
+      id: '/_app/guardrails'
+      path: '/guardrails'
+      fullPath: '/guardrails'
+      preLoaderRoute: typeof AppGuardrailsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/mcp': {
@@ -647,13 +633,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMcpRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/onaylar': {
-      id: '/_app/onaylar'
-      path: '/onaylar'
-      fullPath: '/onaylar'
-      preLoaderRoute: typeof AppOnaylarRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/playground': {
       id: '/_app/playground'
       path: '/playground'
@@ -661,298 +640,317 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPlaygroundRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/sohbet': {
-      id: '/_app/sohbet'
-      path: '/sohbet'
-      fullPath: '/sohbet'
-      preLoaderRoute: typeof AppSohbetRouteImport
+    '/_app/settings': {
+      id: '/_app/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
     }
-    '/yonetim/': {
-      id: '/yonetim/'
-      path: '/'
-      fullPath: '/yonetim/'
-      preLoaderRoute: typeof YonetimIndexRouteImport
-      parentRoute: typeof YonetimRoute
-    }
-    '/yonetim/araclar': {
-      id: '/yonetim/araclar'
-      path: '/araclar'
-      fullPath: '/yonetim/araclar'
-      preLoaderRoute: typeof YonetimAraclarRouteImport
-      parentRoute: typeof YonetimRoute
-    }
-    '/yonetim/asistan-sagligi': {
-      id: '/yonetim/asistan-sagligi'
-      path: '/asistan-sagligi'
-      fullPath: '/yonetim/asistan-sagligi'
-      preLoaderRoute: typeof YonetimAsistanSagligiRouteImport
-      parentRoute: typeof YonetimRoute
-    }
-    '/yonetim/basvurular': {
-      id: '/yonetim/basvurular'
-      path: '/basvurular'
-      fullPath: '/yonetim/basvurular'
-      preLoaderRoute: typeof YonetimBasvurularRouteImport
-      parentRoute: typeof YonetimRoute
-    }
-    '/yonetim/fiyatlar': {
-      id: '/yonetim/fiyatlar'
-      path: '/fiyatlar'
-      fullPath: '/yonetim/fiyatlar'
-      preLoaderRoute: typeof YonetimFiyatlarRouteImport
-      parentRoute: typeof YonetimRoute
-    }
-    '/yonetim/mcp': {
-      id: '/yonetim/mcp'
-      path: '/mcp'
-      fullPath: '/yonetim/mcp'
-      preLoaderRoute: typeof YonetimMcpRouteImport
-      parentRoute: typeof YonetimRoute
-    }
-    '/yonetim/sso': {
-      id: '/yonetim/sso'
+    '/_app/sso': {
+      id: '/_app/sso'
       path: '/sso'
-      fullPath: '/yonetim/sso'
-      preLoaderRoute: typeof YonetimSsoRouteImport
-      parentRoute: typeof YonetimRoute
+      fullPath: '/sso'
+      preLoaderRoute: typeof AppSsoRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/yonetim_/giris': {
-      id: '/yonetim_/giris'
-      path: '/yonetim/giris'
-      fullPath: '/yonetim/giris'
-      preLoaderRoute: typeof YonetimGirisRouteImport
+    '/_app/tasks': {
+      id: '/_app/tasks'
+      path: '/tasks'
+      fullPath: '/tasks'
+      preLoaderRoute: typeof AppTasksRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/users': {
+      id: '/_app/users'
+      path: '/users'
+      fullPath: '/users'
+      preLoaderRoute: typeof AppUsersRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/ops/': {
+      id: '/ops/'
+      path: '/'
+      fullPath: '/ops/'
+      preLoaderRoute: typeof OpsIndexRouteImport
+      parentRoute: typeof OpsRoute
+    }
+    '/ops/applications': {
+      id: '/ops/applications'
+      path: '/applications'
+      fullPath: '/ops/applications'
+      preLoaderRoute: typeof OpsApplicationsRouteImport
+      parentRoute: typeof OpsRoute
+    }
+    '/ops/assistant-health': {
+      id: '/ops/assistant-health'
+      path: '/assistant-health'
+      fullPath: '/ops/assistant-health'
+      preLoaderRoute: typeof OpsAssistantHealthRouteImport
+      parentRoute: typeof OpsRoute
+    }
+    '/ops/mcp': {
+      id: '/ops/mcp'
+      path: '/mcp'
+      fullPath: '/ops/mcp'
+      preLoaderRoute: typeof OpsMcpRouteImport
+      parentRoute: typeof OpsRoute
+    }
+    '/ops/prices': {
+      id: '/ops/prices'
+      path: '/prices'
+      fullPath: '/ops/prices'
+      preLoaderRoute: typeof OpsPricesRouteImport
+      parentRoute: typeof OpsRoute
+    }
+    '/ops/sso': {
+      id: '/ops/sso'
+      path: '/sso'
+      fullPath: '/ops/sso'
+      preLoaderRoute: typeof OpsSsoRouteImport
+      parentRoute: typeof OpsRoute
+    }
+    '/ops/tools': {
+      id: '/ops/tools'
+      path: '/tools'
+      fullPath: '/ops/tools'
+      preLoaderRoute: typeof OpsToolsRouteImport
+      parentRoute: typeof OpsRoute
+    }
+    '/ops_/login': {
+      id: '/ops_/login'
+      path: '/ops/login'
+      fullPath: '/ops/login'
+      preLoaderRoute: typeof OpsLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_app/asistanlar/': {
-      id: '/_app/asistanlar/'
-      path: '/asistanlar'
-      fullPath: '/asistanlar/'
-      preLoaderRoute: typeof AppAsistanlarIndexRouteImport
+    '/_app/assistants/': {
+      id: '/_app/assistants/'
+      path: '/assistants'
+      fullPath: '/assistants/'
+      preLoaderRoute: typeof AppAssistantsIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/asistanlar/$assistantId': {
-      id: '/_app/asistanlar/$assistantId'
-      path: '/asistanlar/$assistantId'
-      fullPath: '/asistanlar/$assistantId'
-      preLoaderRoute: typeof AppAsistanlarAssistantIdRouteImport
+    '/_app/assistants/$assistantId': {
+      id: '/_app/assistants/$assistantId'
+      path: '/assistants/$assistantId'
+      fullPath: '/assistants/$assistantId'
+      preLoaderRoute: typeof AppAssistantsAssistantIdRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/asistanlar/katalog': {
-      id: '/_app/asistanlar/katalog'
-      path: '/asistanlar/katalog'
-      fullPath: '/asistanlar/katalog'
-      preLoaderRoute: typeof AppAsistanlarKatalogRouteImport
+    '/_app/assistants/catalog': {
+      id: '/_app/assistants/catalog'
+      path: '/assistants/catalog'
+      fullPath: '/assistants/catalog'
+      preLoaderRoute: typeof AppAssistantsCatalogRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/asistanlar/yeni': {
-      id: '/_app/asistanlar/yeni'
-      path: '/asistanlar/yeni'
-      fullPath: '/asistanlar/yeni'
-      preLoaderRoute: typeof AppAsistanlarYeniRouteImport
+    '/_app/assistants/new': {
+      id: '/_app/assistants/new'
+      path: '/assistants/new'
+      fullPath: '/assistants/new'
+      preLoaderRoute: typeof AppAssistantsNewRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/gorevler_/$taskId': {
-      id: '/_app/gorevler_/$taskId'
-      path: '/gorevler/$taskId'
-      fullPath: '/gorevler/$taskId'
-      preLoaderRoute: typeof AppGorevlerTaskIdRouteImport
+    '/_app/collections/': {
+      id: '/_app/collections/'
+      path: '/collections'
+      fullPath: '/collections/'
+      preLoaderRoute: typeof AppCollectionsIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/koleksiyonlar/': {
-      id: '/_app/koleksiyonlar/'
-      path: '/koleksiyonlar'
-      fullPath: '/koleksiyonlar/'
-      preLoaderRoute: typeof AppKoleksiyonlarIndexRouteImport
+    '/_app/collections/$collectionId': {
+      id: '/_app/collections/$collectionId'
+      path: '/collections/$collectionId'
+      fullPath: '/collections/$collectionId'
+      preLoaderRoute: typeof AppCollectionsCollectionIdRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/koleksiyonlar/$collectionId': {
-      id: '/_app/koleksiyonlar/$collectionId'
-      path: '/koleksiyonlar/$collectionId'
-      fullPath: '/koleksiyonlar/$collectionId'
-      preLoaderRoute: typeof AppKoleksiyonlarCollectionIdRouteImport
+    '/_app/skills/': {
+      id: '/_app/skills/'
+      path: '/skills'
+      fullPath: '/skills/'
+      preLoaderRoute: typeof AppSkillsIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/skiller/': {
-      id: '/_app/skiller/'
-      path: '/skiller'
-      fullPath: '/skiller/'
-      preLoaderRoute: typeof AppSkillerIndexRouteImport
+    '/_app/skills/$slug': {
+      id: '/_app/skills/$slug'
+      path: '/skills/$slug'
+      fullPath: '/skills/$slug'
+      preLoaderRoute: typeof AppSkillsSlugRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/skiller/$slug': {
-      id: '/_app/skiller/$slug'
-      path: '/skiller/$slug'
-      fullPath: '/skiller/$slug'
-      preLoaderRoute: typeof AppSkillerSlugRouteImport
+    '/_app/skills/new': {
+      id: '/_app/skills/new'
+      path: '/skills/new'
+      fullPath: '/skills/new'
+      preLoaderRoute: typeof AppSkillsNewRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/skiller/yeni': {
-      id: '/_app/skiller/yeni'
-      path: '/skiller/yeni'
-      fullPath: '/skiller/yeni'
-      preLoaderRoute: typeof AppSkillerYeniRouteImport
+    '/_app/tasks_/$taskId': {
+      id: '/_app/tasks_/$taskId'
+      path: '/tasks/$taskId'
+      fullPath: '/tasks/$taskId'
+      preLoaderRoute: typeof AppTasksTaskIdRouteImport
       parentRoute: typeof AppRoute
     }
-    '/yonetim/kurumlar/': {
-      id: '/yonetim/kurumlar/'
-      path: '/kurumlar'
-      fullPath: '/yonetim/kurumlar/'
-      preLoaderRoute: typeof YonetimKurumlarIndexRouteImport
-      parentRoute: typeof YonetimRoute
+    '/ops/templates/': {
+      id: '/ops/templates/'
+      path: '/templates'
+      fullPath: '/ops/templates/'
+      preLoaderRoute: typeof OpsTemplatesIndexRouteImport
+      parentRoute: typeof OpsRoute
     }
-    '/yonetim/kurumlar/$slug': {
-      id: '/yonetim/kurumlar/$slug'
-      path: '/kurumlar/$slug'
-      fullPath: '/yonetim/kurumlar/$slug'
-      preLoaderRoute: typeof YonetimKurumlarSlugRouteImport
-      parentRoute: typeof YonetimRoute
+    '/ops/templates/$slug': {
+      id: '/ops/templates/$slug'
+      path: '/templates/$slug'
+      fullPath: '/ops/templates/$slug'
+      preLoaderRoute: typeof OpsTemplatesSlugRouteImport
+      parentRoute: typeof OpsRoute
     }
-    '/yonetim/sablonlar/': {
-      id: '/yonetim/sablonlar/'
-      path: '/sablonlar'
-      fullPath: '/yonetim/sablonlar/'
-      preLoaderRoute: typeof YonetimSablonlarIndexRouteImport
-      parentRoute: typeof YonetimRoute
+    '/ops/templates/new': {
+      id: '/ops/templates/new'
+      path: '/templates/new'
+      fullPath: '/ops/templates/new'
+      preLoaderRoute: typeof OpsTemplatesNewRouteImport
+      parentRoute: typeof OpsRoute
     }
-    '/yonetim/sablonlar/$slug': {
-      id: '/yonetim/sablonlar/$slug'
-      path: '/sablonlar/$slug'
-      fullPath: '/yonetim/sablonlar/$slug'
-      preLoaderRoute: typeof YonetimSablonlarSlugRouteImport
-      parentRoute: typeof YonetimRoute
+    '/ops/tenants/': {
+      id: '/ops/tenants/'
+      path: '/tenants'
+      fullPath: '/ops/tenants/'
+      preLoaderRoute: typeof OpsTenantsIndexRouteImport
+      parentRoute: typeof OpsRoute
     }
-    '/yonetim/sablonlar/yeni': {
-      id: '/yonetim/sablonlar/yeni'
-      path: '/sablonlar/yeni'
-      fullPath: '/yonetim/sablonlar/yeni'
-      preLoaderRoute: typeof YonetimSablonlarYeniRouteImport
-      parentRoute: typeof YonetimRoute
+    '/ops/tenants/$slug': {
+      id: '/ops/tenants/$slug'
+      path: '/tenants/$slug'
+      fullPath: '/ops/tenants/$slug'
+      preLoaderRoute: typeof OpsTenantsSlugRouteImport
+      parentRoute: typeof OpsRoute
     }
-    '/_app/analitik_/kosular/': {
-      id: '/_app/analitik_/kosular/'
-      path: '/analitik/kosular'
-      fullPath: '/analitik/kosular/'
-      preLoaderRoute: typeof AppAnalitikKosularIndexRouteImport
+    '/_app/analytics_/runs/': {
+      id: '/_app/analytics_/runs/'
+      path: '/analytics/runs'
+      fullPath: '/analytics/runs/'
+      preLoaderRoute: typeof AppAnalyticsRunsIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/analitik_/kosular/$runId': {
-      id: '/_app/analitik_/kosular/$runId'
-      path: '/analitik/kosular/$runId'
-      fullPath: '/analitik/kosular/$runId'
-      preLoaderRoute: typeof AppAnalitikKosularRunIdRouteImport
+    '/_app/analytics_/runs/$runId': {
+      id: '/_app/analytics_/runs/$runId'
+      path: '/analytics/runs/$runId'
+      fullPath: '/analytics/runs/$runId'
+      preLoaderRoute: typeof AppAnalyticsRunsRunIdRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/asistanlar/$assistantId_/istatistik': {
-      id: '/_app/asistanlar/$assistantId_/istatistik'
-      path: '/asistanlar/$assistantId/istatistik'
-      fullPath: '/asistanlar/$assistantId/istatistik'
-      preLoaderRoute: typeof AppAsistanlarAssistantIdIstatistikRouteImport
+    '/_app/assistants/$assistantId_/stats': {
+      id: '/_app/assistants/$assistantId_/stats'
+      path: '/assistants/$assistantId/stats'
+      fullPath: '/assistants/$assistantId/stats'
+      preLoaderRoute: typeof AppAssistantsAssistantIdStatsRouteImport
       parentRoute: typeof AppRoute
     }
   }
 }
 
 interface AppRouteChildren {
-  AppAnahtarlarRoute: typeof AppAnahtarlarRoute
-  AppAnalitikRoute: typeof AppAnalitikRoute
-  AppAyarlarRoute: typeof AppAyarlarRoute
-  AppGorevlerRoute: typeof AppGorevlerRoute
-  AppHesaplarimRoute: typeof AppHesaplarimRoute
-  AppKorumaRoute: typeof AppKorumaRoute
-  AppKullanicilarRoute: typeof AppKullanicilarRoute
-  AppKurumsalGirisRoute: typeof AppKurumsalGirisRoute
+  AppAccountsRoute: typeof AppAccountsRoute
+  AppAnalyticsRoute: typeof AppAnalyticsRoute
+  AppApiKeysRoute: typeof AppApiKeysRoute
+  AppApprovalsRoute: typeof AppApprovalsRoute
+  AppChatRoute: typeof AppChatRoute
+  AppGuardrailsRoute: typeof AppGuardrailsRoute
   AppMcpRoute: typeof AppMcpRoute
-  AppOnaylarRoute: typeof AppOnaylarRoute
   AppPlaygroundRoute: typeof AppPlaygroundRoute
-  AppSohbetRoute: typeof AppSohbetRoute
+  AppSettingsRoute: typeof AppSettingsRoute
+  AppSsoRoute: typeof AppSsoRoute
+  AppTasksRoute: typeof AppTasksRoute
+  AppUsersRoute: typeof AppUsersRoute
   AppIndexRoute: typeof AppIndexRoute
-  AppAsistanlarAssistantIdRoute: typeof AppAsistanlarAssistantIdRoute
-  AppAsistanlarKatalogRoute: typeof AppAsistanlarKatalogRoute
-  AppAsistanlarYeniRoute: typeof AppAsistanlarYeniRoute
-  AppGorevlerTaskIdRoute: typeof AppGorevlerTaskIdRoute
-  AppKoleksiyonlarCollectionIdRoute: typeof AppKoleksiyonlarCollectionIdRoute
-  AppSkillerSlugRoute: typeof AppSkillerSlugRoute
-  AppSkillerYeniRoute: typeof AppSkillerYeniRoute
-  AppAsistanlarIndexRoute: typeof AppAsistanlarIndexRoute
-  AppKoleksiyonlarIndexRoute: typeof AppKoleksiyonlarIndexRoute
-  AppSkillerIndexRoute: typeof AppSkillerIndexRoute
-  AppAnalitikKosularRunIdRoute: typeof AppAnalitikKosularRunIdRoute
-  AppAsistanlarAssistantIdIstatistikRoute: typeof AppAsistanlarAssistantIdIstatistikRoute
-  AppAnalitikKosularIndexRoute: typeof AppAnalitikKosularIndexRoute
+  AppAssistantsAssistantIdRoute: typeof AppAssistantsAssistantIdRoute
+  AppAssistantsCatalogRoute: typeof AppAssistantsCatalogRoute
+  AppAssistantsNewRoute: typeof AppAssistantsNewRoute
+  AppCollectionsCollectionIdRoute: typeof AppCollectionsCollectionIdRoute
+  AppSkillsSlugRoute: typeof AppSkillsSlugRoute
+  AppSkillsNewRoute: typeof AppSkillsNewRoute
+  AppTasksTaskIdRoute: typeof AppTasksTaskIdRoute
+  AppAssistantsIndexRoute: typeof AppAssistantsIndexRoute
+  AppCollectionsIndexRoute: typeof AppCollectionsIndexRoute
+  AppSkillsIndexRoute: typeof AppSkillsIndexRoute
+  AppAnalyticsRunsRunIdRoute: typeof AppAnalyticsRunsRunIdRoute
+  AppAssistantsAssistantIdStatsRoute: typeof AppAssistantsAssistantIdStatsRoute
+  AppAnalyticsRunsIndexRoute: typeof AppAnalyticsRunsIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
-  AppAnahtarlarRoute: AppAnahtarlarRoute,
-  AppAnalitikRoute: AppAnalitikRoute,
-  AppAyarlarRoute: AppAyarlarRoute,
-  AppGorevlerRoute: AppGorevlerRoute,
-  AppHesaplarimRoute: AppHesaplarimRoute,
-  AppKorumaRoute: AppKorumaRoute,
-  AppKullanicilarRoute: AppKullanicilarRoute,
-  AppKurumsalGirisRoute: AppKurumsalGirisRoute,
+  AppAccountsRoute: AppAccountsRoute,
+  AppAnalyticsRoute: AppAnalyticsRoute,
+  AppApiKeysRoute: AppApiKeysRoute,
+  AppApprovalsRoute: AppApprovalsRoute,
+  AppChatRoute: AppChatRoute,
+  AppGuardrailsRoute: AppGuardrailsRoute,
   AppMcpRoute: AppMcpRoute,
-  AppOnaylarRoute: AppOnaylarRoute,
   AppPlaygroundRoute: AppPlaygroundRoute,
-  AppSohbetRoute: AppSohbetRoute,
+  AppSettingsRoute: AppSettingsRoute,
+  AppSsoRoute: AppSsoRoute,
+  AppTasksRoute: AppTasksRoute,
+  AppUsersRoute: AppUsersRoute,
   AppIndexRoute: AppIndexRoute,
-  AppAsistanlarAssistantIdRoute: AppAsistanlarAssistantIdRoute,
-  AppAsistanlarKatalogRoute: AppAsistanlarKatalogRoute,
-  AppAsistanlarYeniRoute: AppAsistanlarYeniRoute,
-  AppGorevlerTaskIdRoute: AppGorevlerTaskIdRoute,
-  AppKoleksiyonlarCollectionIdRoute: AppKoleksiyonlarCollectionIdRoute,
-  AppSkillerSlugRoute: AppSkillerSlugRoute,
-  AppSkillerYeniRoute: AppSkillerYeniRoute,
-  AppAsistanlarIndexRoute: AppAsistanlarIndexRoute,
-  AppKoleksiyonlarIndexRoute: AppKoleksiyonlarIndexRoute,
-  AppSkillerIndexRoute: AppSkillerIndexRoute,
-  AppAnalitikKosularRunIdRoute: AppAnalitikKosularRunIdRoute,
-  AppAsistanlarAssistantIdIstatistikRoute:
-    AppAsistanlarAssistantIdIstatistikRoute,
-  AppAnalitikKosularIndexRoute: AppAnalitikKosularIndexRoute,
+  AppAssistantsAssistantIdRoute: AppAssistantsAssistantIdRoute,
+  AppAssistantsCatalogRoute: AppAssistantsCatalogRoute,
+  AppAssistantsNewRoute: AppAssistantsNewRoute,
+  AppCollectionsCollectionIdRoute: AppCollectionsCollectionIdRoute,
+  AppSkillsSlugRoute: AppSkillsSlugRoute,
+  AppSkillsNewRoute: AppSkillsNewRoute,
+  AppTasksTaskIdRoute: AppTasksTaskIdRoute,
+  AppAssistantsIndexRoute: AppAssistantsIndexRoute,
+  AppCollectionsIndexRoute: AppCollectionsIndexRoute,
+  AppSkillsIndexRoute: AppSkillsIndexRoute,
+  AppAnalyticsRunsRunIdRoute: AppAnalyticsRunsRunIdRoute,
+  AppAssistantsAssistantIdStatsRoute: AppAssistantsAssistantIdStatsRoute,
+  AppAnalyticsRunsIndexRoute: AppAnalyticsRunsIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
-interface YonetimRouteChildren {
-  YonetimAraclarRoute: typeof YonetimAraclarRoute
-  YonetimAsistanSagligiRoute: typeof YonetimAsistanSagligiRoute
-  YonetimBasvurularRoute: typeof YonetimBasvurularRoute
-  YonetimFiyatlarRoute: typeof YonetimFiyatlarRoute
-  YonetimMcpRoute: typeof YonetimMcpRoute
-  YonetimSsoRoute: typeof YonetimSsoRoute
-  YonetimIndexRoute: typeof YonetimIndexRoute
-  YonetimKurumlarSlugRoute: typeof YonetimKurumlarSlugRoute
-  YonetimSablonlarSlugRoute: typeof YonetimSablonlarSlugRoute
-  YonetimSablonlarYeniRoute: typeof YonetimSablonlarYeniRoute
-  YonetimKurumlarIndexRoute: typeof YonetimKurumlarIndexRoute
-  YonetimSablonlarIndexRoute: typeof YonetimSablonlarIndexRoute
+interface OpsRouteChildren {
+  OpsApplicationsRoute: typeof OpsApplicationsRoute
+  OpsAssistantHealthRoute: typeof OpsAssistantHealthRoute
+  OpsMcpRoute: typeof OpsMcpRoute
+  OpsPricesRoute: typeof OpsPricesRoute
+  OpsSsoRoute: typeof OpsSsoRoute
+  OpsToolsRoute: typeof OpsToolsRoute
+  OpsIndexRoute: typeof OpsIndexRoute
+  OpsTemplatesSlugRoute: typeof OpsTemplatesSlugRoute
+  OpsTemplatesNewRoute: typeof OpsTemplatesNewRoute
+  OpsTenantsSlugRoute: typeof OpsTenantsSlugRoute
+  OpsTemplatesIndexRoute: typeof OpsTemplatesIndexRoute
+  OpsTenantsIndexRoute: typeof OpsTenantsIndexRoute
 }
 
-const YonetimRouteChildren: YonetimRouteChildren = {
-  YonetimAraclarRoute: YonetimAraclarRoute,
-  YonetimAsistanSagligiRoute: YonetimAsistanSagligiRoute,
-  YonetimBasvurularRoute: YonetimBasvurularRoute,
-  YonetimFiyatlarRoute: YonetimFiyatlarRoute,
-  YonetimMcpRoute: YonetimMcpRoute,
-  YonetimSsoRoute: YonetimSsoRoute,
-  YonetimIndexRoute: YonetimIndexRoute,
-  YonetimKurumlarSlugRoute: YonetimKurumlarSlugRoute,
-  YonetimSablonlarSlugRoute: YonetimSablonlarSlugRoute,
-  YonetimSablonlarYeniRoute: YonetimSablonlarYeniRoute,
-  YonetimKurumlarIndexRoute: YonetimKurumlarIndexRoute,
-  YonetimSablonlarIndexRoute: YonetimSablonlarIndexRoute,
+const OpsRouteChildren: OpsRouteChildren = {
+  OpsApplicationsRoute: OpsApplicationsRoute,
+  OpsAssistantHealthRoute: OpsAssistantHealthRoute,
+  OpsMcpRoute: OpsMcpRoute,
+  OpsPricesRoute: OpsPricesRoute,
+  OpsSsoRoute: OpsSsoRoute,
+  OpsToolsRoute: OpsToolsRoute,
+  OpsIndexRoute: OpsIndexRoute,
+  OpsTemplatesSlugRoute: OpsTemplatesSlugRoute,
+  OpsTemplatesNewRoute: OpsTemplatesNewRoute,
+  OpsTenantsSlugRoute: OpsTenantsSlugRoute,
+  OpsTemplatesIndexRoute: OpsTemplatesIndexRoute,
+  OpsTenantsIndexRoute: OpsTenantsIndexRoute,
 }
 
-const YonetimRouteWithChildren =
-  YonetimRoute._addFileChildren(YonetimRouteChildren)
+const OpsRouteWithChildren = OpsRoute._addFileChildren(OpsRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
-  BaslangicRoute: BaslangicRoute,
-  HosGeldinRoute: HosGeldinRoute,
-  YonetimRoute: YonetimRouteWithChildren,
-  YonetimGirisRoute: YonetimGirisRoute,
+  OnboardingRoute: OnboardingRoute,
+  OpsRoute: OpsRouteWithChildren,
+  WelcomeRoute: WelcomeRoute,
+  OpsLoginRoute: OpsLoginRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

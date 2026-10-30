@@ -42,9 +42,9 @@ export function IdentityModeField({ value, onChange }: { value: IdentityMode; on
     mixed: t("Okuma kurumun hesabıyla herkese açık; yazma işlemleri kullanıcının kendi hesabıyla yapılır."),
   }
   return (
-    <FormField id="mcp-kip" label={t("Kimin hesabıyla çalışsın")} help={help[value]}>
+    <FormField id="mcp-mode" label={t("Kimin hesabıyla çalışsın")} help={help[value]}>
       {(aria) => (
-        <NativeSelect id="mcp-kip" {...aria} value={value} onChange={(e) => onChange(e.target.value as IdentityMode)}>
+        <NativeSelect id="mcp-mode" {...aria} value={value} onChange={(e) => onChange(e.target.value as IdentityMode)}>
           <NativeSelectOption value="tenant">{t("Kurum hesabı")}</NativeSelectOption>
           <NativeSelectOption value="user">{t("Her kullanıcı kendi hesabı")}</NativeSelectOption>
           <NativeSelectOption value="mixed">{t("Karma: okuma kurum, yazma kullanıcı")}</NativeSelectOption>
@@ -73,10 +73,10 @@ export function OAuthClientFields({
         )}
       </p>
       <div className="mt-3 flex flex-col gap-3">
-        <FormField id="mcp-istemci" label={t("İstemci kimliği (client ID)")}>
+        <FormField id="mcp-client" label={t("İstemci kimliği (client ID)")}>
           {(aria) => (
             <Input
-              id="mcp-istemci"
+              id="mcp-client"
               {...aria}
               autoComplete="off"
               spellCheck={false}
@@ -86,10 +86,10 @@ export function OAuthClientFields({
             />
           )}
         </FormField>
-        <FormField id="mcp-istemci-sir" label={t("İstemci sırrı (client secret)")}>
+        <FormField id="mcp-client-secret" label={t("İstemci sırrı (client secret)")}>
           {(aria) => (
             <Input
-              id="mcp-istemci-sir"
+              id="mcp-client-secret"
               {...aria}
               type="password"
               autoComplete="off"
@@ -100,13 +100,13 @@ export function OAuthClientFields({
           )}
         </FormField>
         <FormField
-          id="mcp-yetki"
+          id="mcp-permission"
           label={t("Yetki adresi (isteğe bağlı)")}
           help={t("Sistem adresleri duyurmuyorsa yetki ve belirteç adreslerini gir.")}
         >
           {(aria) => (
             <Input
-              id="mcp-yetki"
+              id="mcp-permission"
               {...aria}
               className="font-mono text-[13px]"
               placeholder="https://"
@@ -116,10 +116,10 @@ export function OAuthClientFields({
             />
           )}
         </FormField>
-        <FormField id="mcp-belirtec-adresi" label={t("Belirteç adresi (isteğe bağlı)")}>
+        <FormField id="mcp-token-address" label={t("Belirteç adresi (isteğe bağlı)")}>
           {(aria) => (
             <Input
-              id="mcp-belirtec-adresi"
+              id="mcp-token-address"
               {...aria}
               className="font-mono text-[13px]"
               placeholder="https://"
@@ -129,14 +129,10 @@ export function OAuthClientFields({
             />
           )}
         </FormField>
-        <FormField
-          id="mcp-kapsam"
-          label={t("Kapsamlar (isteğe bağlı)")}
-          help={t("Boşlukla ayır (ör. read:jira-work).")}
-        >
+        <FormField id="mcp-scope" label={t("Kapsamlar (isteğe bağlı)")} help={t("Boşlukla ayır (ör. read:jira-work).")}>
           {(aria) => (
             <Input
-              id="mcp-kapsam"
+              id="mcp-scope"
               {...aria}
               className="font-mono text-[13px]"
               spellCheck={false}

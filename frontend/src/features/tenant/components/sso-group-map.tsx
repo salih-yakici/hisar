@@ -45,9 +45,9 @@ export function SsoGroupMap({ sso }: { sso: Sso }) {
     })
   }
   return (
-    <section aria-labelledby="sso-gruplar" className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
+    <section aria-labelledby="sso-groups" className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
       <div className="flex flex-col gap-1">
-        <h2 id="sso-gruplar" className="text-base font-semibold">
+        <h2 id="sso-groups" className="text-base font-semibold">
           {t("Grup eşlemesi")}
         </h2>
         <p className="text-[13px] text-muted-foreground">

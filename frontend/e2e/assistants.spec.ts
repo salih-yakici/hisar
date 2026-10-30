@@ -17,7 +17,7 @@ test("asistan: adım adım oluştur (skill + model) → yayınla → düzenle �
   }
 
   // Katalog: şablon tarayıcısı — yedi şablon listede (DS: e-posta, iş takip, IT, finans eklendi), seçilenin önizlemesi
-  await page.goto("/asistanlar/katalog")
+  await page.goto("/assistants/catalog")
   await expect(page.getByRole("heading", { name: "Katalog" })).toBeVisible()
   await expect(page.getByRole("list", { name: "Şablonlar" }).getByRole("button")).toHaveCount(7)
   await page
@@ -34,11 +34,11 @@ test("asistan: adım adım oluştur (skill + model) → yayınla → düzenle �
   await expect(page.getByText("Doküman asistanı şablonu", { exact: true })).toBeVisible() // başlangıç özeti
   await page.getByLabel("Asistanın adı").fill(name)
   await page.getByLabel("Asistanın adı").press("Enter")
-  await expect(page).toHaveURL(/adim=bilgi/)
+  await expect(page).toHaveURL(/step=bilgi/)
 
   // ② Bilgi tabanı boş geçilebilir · ③ Yetenekler: skill ekle
   await next()
-  await expect(page).toHaveURL(/adim=yetenek/)
+  await expect(page).toHaveURL(/step=yetenek/)
   // Gruplar kapalı başlar: başlığa tıklayınca seçenekler açılır
   await expect(page.getByRole("checkbox", { name: /Kısa ve doğrudan/ })).toBeHidden()
   await page.getByRole("button", { name: /^Skill'ler/ }).click()
@@ -53,7 +53,7 @@ test("asistan: adım adım oluştur (skill + model) → yayınla → düzenle �
   await expect(page.getByLabel("Talimat (sistem promptu)")).toHaveValue(/Türkçe cevap veren/)
   await next()
   await next()
-  await expect(page).toHaveURL(/adim=dene/)
+  await expect(page).toHaveURL(/step=dene/)
   await page.getByRole("button", { name: "Taslak olarak oluştur" }).click()
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible()
   await expect(page.getByText(`“${name}” taslak olarak oluşturuldu; dene ve yayınla.`)).toBeVisible()
@@ -123,7 +123,7 @@ test("asistan: adım adım oluştur (skill + model) → yayınla → düzenle �
   await snap(page, info, "53b-arsivle")
   await archiveDialog.getByRole("button", { name: "Arşivle" }).click()
   await expect(page.getByRole("status").filter({ hasText: "Bu asistan arşivde" })).toBeVisible()
-  await page.goto("/asistanlar")
+  await page.goto("/assistants")
   await expect(page.locator("main ul > li").filter({ hasText: name })).toHaveCount(0)
   await page.getByLabel(/Arşivdekileri göster/).check()
   const archived = page.locator("main ul > li").filter({ hasText: name })
@@ -132,20 +132,20 @@ test("asistan: adım adım oluştur (skill + model) → yayınla → düzenle �
   await archived.getByRole("link", { name }).click()
   await page.getByRole("button", { name: "Kalıcı sil" }).click()
   await page.getByRole("alertdialog").getByRole("button", { name: "Kalıcı olarak sil" }).click()
-  await expect(page).toHaveURL(/\/asistanlar$/)
+  await expect(page).toHaveURL(/\/assistants$/)
   await expect(page.locator("main ul > li").filter({ hasText: name })).toHaveCount(0)
 })
 
 test("yeni asistan: başlangıç seçimi → şablon listesi (arama, kategori, önizleme) → sihirbaz; sıfırdan", async ({
   page,
 }, info) => {
-  await page.goto("/asistanlar/yeni")
+  await page.goto("/assistants/new")
   await expect(page.getByRole("heading", { name: "Nasıl başlamak istersin?" })).toBeVisible()
   await expectNoHorizontalScroll(page)
   await snap(page, info, "48-yeni-baslangic")
 
   await page.getByRole("button", { name: /Şablondan başla/ }).click()
-  await expect(page).toHaveURL(/baslangic=sablon/)
+  await expect(page).toHaveURL(/from=template/)
   const list = page.getByRole("list", { name: "Şablonlar" })
   await expect(list.getByRole("button")).toHaveCount(7)
   await page.getByRole("radio", { name: "Hukuk" }).click()
@@ -163,7 +163,7 @@ test("yeni asistan: başlangıç seçimi → şablon listesi (arama, kategori, �
   await page.getByRole("button", { name: "Süzgeci temizle" }).click()
   await page.getByRole("button", { name: "İK politika asistanı", exact: false }).first().click()
   await page.getByRole("button", { name: "Bu şablonla devam et" }).click()
-  await expect(page).toHaveURL(/sablon=hr-policy/)
+  await expect(page).toHaveURL(/template=hr-policy/)
   await expect(page.getByText("İK politika asistanı şablonu", { exact: true })).toBeVisible()
   await expect(page.getByLabel("Asistanın adı")).toHaveValue("İK politika asistanı")
 
@@ -171,7 +171,7 @@ test("yeni asistan: başlangıç seçimi → şablon listesi (arama, kategori, �
   await page.getByRole("button", { name: "Değiştir" }).click()
   await page.getByRole("button", { name: "Başlangıç seçimi" }).click()
   await page.getByRole("button", { name: /Sıfırdan başla/ }).click()
-  await expect(page).toHaveURL(/baslangic=bos/)
+  await expect(page).toHaveURL(/from=blank/)
   await expect(page.getByText("Sıfırdan (boş asistan)", { exact: true })).toBeVisible()
   await expect(page.getByLabel("Asistanın adı")).toHaveValue("")
 })

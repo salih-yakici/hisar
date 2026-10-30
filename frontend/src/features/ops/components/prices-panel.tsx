@@ -142,20 +142,20 @@ function PriceDialog({ price, onClose }: { price: OpsModelPrice; onClose: () => 
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField id="fiyat-girdi" label={t("Girdi (1M token)")} error={errors.priceIn?.message}>
-              {(aria) => <Input id="fiyat-girdi" inputMode="decimal" {...aria} {...form.register("priceIn")} />}
+            <FormField id="price-input" label={t("Girdi (1M token)")} error={errors.priceIn?.message}>
+              {(aria) => <Input id="price-input" inputMode="decimal" {...aria} {...form.register("priceIn")} />}
             </FormField>
-            <FormField id="fiyat-cikti" label={t("Çıktı (1M token)")} error={errors.priceOut?.message}>
-              {(aria) => <Input id="fiyat-cikti" inputMode="decimal" {...aria} {...form.register("priceOut")} />}
+            <FormField id="price-output" label={t("Çıktı (1M token)")} error={errors.priceOut?.message}>
+              {(aria) => <Input id="price-output" inputMode="decimal" {...aria} {...form.register("priceOut")} />}
             </FormField>
           </div>
           <FormField
-            id="fiyat-gerekce"
+            id="price-reason"
             label={t("Gerekçe")}
             error={errors.reason?.message}
             help={t("Geçmişte görünür, ör. “2027 fiyat listesi”.")}
           >
-            {(aria) => <Textarea id="fiyat-gerekce" rows={2} {...aria} {...form.register("reason")} />}
+            {(aria) => <Textarea id="price-reason" rows={2} {...aria} {...form.register("reason")} />}
           </FormField>
           {save.isError && (
             <p role="alert" className="text-sm text-destructive">

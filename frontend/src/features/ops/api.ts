@@ -110,7 +110,7 @@ export const withdrawTemplate = ({ slug, reason }: { slug: string; reason: strin
   api.post<OpsTemplateDetail>(`/ops/templates/${slugPath(slug)}/withdraw`, { reason })
 
 /** Keycloak'a tam sayfa (hisar-ops realm'i, her seferinde parola + doğrulama kodu). */
-export const opsLoginUrl = (next = "/yonetim") => `/api/auth/login?next=${encodeURIComponent(next)}`
+export const opsLoginUrl = (next = "/ops") => `/api/auth/login?next=${encodeURIComponent(next)}`
 export const setBilling = ({
   slug,
   body,

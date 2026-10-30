@@ -7,7 +7,7 @@ BT karar vericilerine tek, derin gösterim (zafiyet etki analizi): `docs/demo/so
 
 ## 0. Önkoşul (bir kez)
 
-- Sunucu güncel: `cd ~/hisar/infra && bash host/guncelle.sh` (logolu katalog, şablonlar, skill'ler).
+- Sunucu güncel: `cd ~/hisar/infra && bash host/update.sh` (logolu katalog, şablonlar, skill'ler).
 - Demo kurumu (ör. Acme Corp Salih) owner hesabıyla açık; `agent_max_turns` varsayılan 64 (özel değer yok).
 - Kod çalıştırma açık (`SANDBOX_ENABLED=true`, gVisor doğrulandı) — finans ve iş raporu PDF'i için.
 - Operatör konsolu açık (bulut bağlantılar operatör onayı ister): `/ops/mcp`.

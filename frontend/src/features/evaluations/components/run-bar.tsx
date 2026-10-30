@@ -95,7 +95,7 @@ export function RunBar({
               className="h-8 rounded-md border bg-background px-2 text-sm text-foreground"
               value={repeats}
               onChange={(e) => onRepeats(Number(e.target.value))}
-              aria-describedby="tekrar-yardim"
+              aria-describedby="retry-help"
             >
               {[1, 2, 3, 5].map((n) => (
                 <option key={n} value={n}>
@@ -104,7 +104,7 @@ export function RunBar({
               ))}
             </select>
           </label>
-          <span id="tekrar-yardim" className="sr-only">
+          <span id="retry-help" className="sr-only">
             {t(
               "Aynı soru birkaç kez sorulur; bazen geçip bazen kalan (kararsız) sorular görünür. Token tekrar sayısıyla çarpılır."
             )}

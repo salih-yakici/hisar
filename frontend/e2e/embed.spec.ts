@@ -23,9 +23,9 @@ async function hostServer(page: () => string): Promise<{ origin: string; server:
 
 function hostPage(token: string) {
   return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>İK portalı</title></head>
-<body><h1>İK portalı</h1><div id="asistan"></div>
+<body><h1>İK portalı</h1><div id="assistant"></div>
 <script src="${API}/embed/v1/widget.js"></script>
-<script>Hisar.mount({ target: "#asistan", token: ${JSON.stringify(token)}, height: 480 })</script>
+<script>Hisar.mount({ target: "#assistant", token: ${JSON.stringify(token)}, height: 480 })</script>
 </body></html>`
 }
 
@@ -51,7 +51,7 @@ test("gömme: ayar → sunucuda belirteç → izinli sayfada sohbet; izinsiz say
   expect(published.status()).toBe(200)
 
   // Portal: son adımda "Sitene göm" sekmesi
-  await page.goto(`/asistanlar/${assistant.id}?adim=dene`)
+  await page.goto(`/assistants/${assistant.id}?step=dene`)
   await page.getByRole("tab", { name: "Sitene göm" }).click()
   const panel = page.getByRole("region", { name: "Uygulamana göm" })
   await expect(panel).toBeVisible()

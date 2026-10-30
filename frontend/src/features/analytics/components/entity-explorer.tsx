@@ -12,12 +12,12 @@ import { k } from "@/lib/i18n"
 import { formatCompact } from "../metrics"
 import type { NamedUsage, UsageDay } from "../types"
 
-export type ExplorerTab = "asistanlar" | "anahtarlar" | "modeller"
+export type ExplorerTab = "assistants" | "keys" | "models"
 
 const TABS: { value: ExplorerTab; label: string; empty: string }[] = [
-  { value: "asistanlar", label: k("Asistanlar"), empty: k("Bu dönemde asistan çağrısı yok.") },
-  { value: "anahtarlar", label: k("API anahtarları"), empty: k("Bu dönemde anahtar kullanımı yok.") },
-  { value: "modeller", label: k("Modeller"), empty: k("Bu dönemde model çağrısı yok.") },
+  { value: "assistants", label: k("Asistanlar"), empty: k("Bu dönemde asistan çağrısı yok.") },
+  { value: "keys", label: k("API anahtarları"), empty: k("Bu dönemde anahtar kullanımı yok.") },
+  { value: "models", label: k("Modeller"), empty: k("Bu dönemde model çağrısı yok.") },
 ]
 const VISIBLE = 6
 const pct = (v: number) => numberFormat({ style: "percent", maximumFractionDigits: 0 }).format(v)
@@ -45,12 +45,12 @@ export function EntityExplorer({
   onAssistant: (slug: string) => void
 }) {
   const { t } = useTranslation()
-  const lists: Record<ExplorerTab, NamedUsage[]> = { asistanlar: assistants, anahtarlar: keys, modeller: models }
+  const lists: Record<ExplorerTab, NamedUsage[]> = { assistants, keys, models: models }
   return (
-    <section aria-labelledby="kirilim-baslik" className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
+    <section aria-labelledby="breakdown-title" className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
       <Tabs value={tab} onValueChange={(v) => onTab(v as ExplorerTab)} className="gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="kirilim-baslik" className="text-base font-semibold">
+          <h2 id="breakdown-title" className="text-base font-semibold">
             {t("Kırılım")}
           </h2>
           <TabsList>
@@ -106,15 +106,15 @@ function EntityList({
         {shown.map((it) => {
           const name = it.name || t("Diğer (araç çağrısı, başarısız istek)")
           const isSelected = selected === it.name
-          const canOpen = kind !== "asistanlar" || !!it.ref
+          const canOpen = kind !== "assistants" || !!it.ref
           return (
             <li key={`${it.kind}-${it.name}`}>
               <button
                 type="button"
                 disabled={!canOpen}
-                aria-expanded={kind === "asistanlar" ? undefined : isSelected}
+                aria-expanded={kind === "assistants" ? undefined : isSelected}
                 onClick={() =>
-                  kind === "asistanlar" ? it.ref && onAssistant(it.ref) : setSelected(isSelected ? null : it.name)
+                  kind === "assistants" ? it.ref && onAssistant(it.ref) : setSelected(isSelected ? null : it.name)
                 }
                 className={cn(
                   "group flex w-full flex-col gap-1.5 rounded-md px-2 py-2 text-left outline-none hover:bg-accent/60 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default disabled:hover:bg-transparent",
@@ -154,13 +154,13 @@ function EntityList({
           {all ? t("Daha az göster") : t("Tümünü göster ({{count}})", { count: items.length })}
         </Button>
       )}
-      {active && kind !== "asistanlar" && (
+      {active && kind !== "assistants" && (
         <EntityDetail
           item={active}
           share={active.metrics.requests / total}
           series={daily.map((d) => ({
             day: d.day,
-            requests: (kind === "anahtarlar" ? d.by_key?.[active.name] : d.by_model[active.name]) ?? 0,
+            requests: (kind === "keys" ? d.by_key?.[active.name] : d.by_model[active.name]) ?? 0,
           }))}
           onClose={() => setSelected(null)}
         />

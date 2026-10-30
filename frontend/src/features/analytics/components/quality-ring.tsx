@@ -25,8 +25,8 @@ export function QualityRing({ evals, empty }: { evals: Eval[]; empty: ReactNode 
   const score = latest?.score ?? 0
   const when = dateFormat({ day: "numeric", month: "short" })
   return (
-    <section aria-labelledby="kalite-baslik" className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
-      <h2 id="kalite-baslik" className="text-base font-semibold">
+    <section aria-labelledby="quality-title" className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
+      <h2 id="quality-title" className="text-base font-semibold">
         {t("Kalite skoru")}
       </h2>
       <div className="flex flex-wrap items-center gap-6">

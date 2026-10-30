@@ -85,7 +85,7 @@ function PublishRulesForm({ data }: { data: PublishRules }) {
 
   return (
     <section
-      aria-labelledby="yayin-kurallari-baslik"
+      aria-labelledby="publish-rules-title"
       className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs"
     >
       <div className="flex items-start gap-4">
@@ -93,7 +93,7 @@ function PublishRulesForm({ data }: { data: PublishRules }) {
           <ShieldCheckIcon aria-hidden className="size-5" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h2 id="yayin-kurallari-baslik" className="text-base font-semibold">
+          <h2 id="publish-rules-title" className="text-base font-semibold">
             {t("Yayın kuralları")}
           </h2>
           <p className="text-sm text-muted-foreground">

@@ -9,10 +9,10 @@ import { currentPath } from "./api"
 export function useAccountLinkResult() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    const result = params.get("hesap")
+    const result = params.get("account")
     if (!result) return
-    if (result === "baglandi") toast.success(translate("Hesabın bağlandı. İsteğini yineleyebilirsin."))
-    else toast.error(errorMessage(new ApiError(400, params.get("kod") ?? "mcp_oauth_exchange_failed", null)))
+    if (result === "connected") toast.success(translate("Hesabın bağlandı. İsteğini yineleyebilirsin."))
+    else toast.error(errorMessage(new ApiError(400, params.get("code") ?? "mcp_oauth_exchange_failed", null)))
     window.history.replaceState(window.history.state, "", currentPath())
   }, [])
 }

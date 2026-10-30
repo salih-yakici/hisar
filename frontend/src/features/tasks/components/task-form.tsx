@@ -89,19 +89,19 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
           )}
         </DialogDescription>
       </DialogHeader>
-      <FormField id="task-ad" label={t("Görev adı")}>
+      <FormField id="task-name" label={t("Görev adı")}>
         {(aria) => (
-          <Input id="task-ad" {...aria} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+          <Input id="task-name" {...aria} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
         )}
       </FormField>
       <FormField
-        id="task-asistan"
+        id="task-assistant"
         label={t("Asistan")}
         help={assistants.data?.length === 0 ? t("Yayında asistan yok; önce bir asistanı yayınla.") : undefined}
       >
         {(aria) => (
           <NativeSelect
-            id="task-asistan"
+            id="task-assistant"
             {...aria}
             value={assistantId}
             onChange={(e) => setAssistantId(e.target.value)}
@@ -116,7 +116,7 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
         )}
       </FormField>
       <FormField
-        id="task-talimat"
+        id="task-instructions"
         label={t("Talimat")}
         help={t(
           "Asistana her çalışmada sorulacak istek (ör. “SCRUM projesindeki açık kartları önceliğe göre özetle”)."
@@ -124,7 +124,7 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
       >
         {(aria) => (
           <Textarea
-            id="task-talimat"
+            id="task-instructions"
             {...aria}
             rows={4}
             maxLength={4000}
@@ -133,10 +133,10 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
           />
         )}
       </FormField>
-      <FormField id="task-zaman" label={t("Ne zaman çalışsın")} help={t("Saatler Türkiye saatiyle.")}>
+      <FormField id="task-time" label={t("Ne zaman çalışsın")} help={t("Saatler Türkiye saatiyle.")}>
         {(aria) => (
           <NativeSelect
-            id="task-zaman"
+            id="task-time"
             {...aria}
             value={schedule.preset}
             onChange={(e) => set({ preset: e.target.value as Preset, cron: schedule.cron || toCron(schedule) })}
@@ -151,10 +151,10 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
       </FormField>
       <div className="grid gap-4 sm:grid-cols-2">
         {schedule.preset === "weekly" && (
-          <FormField id="task-gun" label={t("Gün")}>
+          <FormField id="task-day" label={t("Gün")}>
             {(aria) => (
               <NativeSelect
-                id="task-gun"
+                id="task-day"
                 {...aria}
                 value={schedule.weekday}
                 onChange={(e) => set({ weekday: e.target.value })}
@@ -169,10 +169,10 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
           </FormField>
         )}
         {(schedule.preset === "daily" || schedule.preset === "weekdays" || schedule.preset === "weekly") && (
-          <FormField id="task-saat" label={t("Saat")}>
+          <FormField id="task-hour" label={t("Saat")}>
             {(aria) => (
               <Input
-                id="task-saat"
+                id="task-hour"
                 {...aria}
                 type="time"
                 value={schedule.time}
@@ -182,10 +182,10 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
           </FormField>
         )}
         {schedule.preset === "hourly" && (
-          <FormField id="task-aralik" label={t("Kaç saatte bir")}>
+          <FormField id="task-interval" label={t("Kaç saatte bir")}>
             {(aria) => (
               <Input
-                id="task-aralik"
+                id="task-interval"
                 {...aria}
                 type="number"
                 min={1}
@@ -217,10 +217,10 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
           )}
         </FormField>
       )}
-      <FormField id="task-kademe" label={t("Yazma")} help={t(LEVEL_HELP[level])}>
+      <FormField id="task-level" label={t("Yazma")} help={t(LEVEL_HELP[level])}>
         {(aria) => (
           <NativeSelect
-            id="task-kademe"
+            id="task-level"
             {...aria}
             value={String(level)}
             onChange={(e) => setLevel(Number(e.target.value) as 0 | 1 | 2 | 3 | 4)}
@@ -237,10 +237,10 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
           </NativeSelect>
         )}
       </FormField>
-      <FormField id="task-bildirim" label={t("E-posta bildirimi")}>
+      <FormField id="task-notification" label={t("E-posta bildirimi")}>
         {(aria) => (
           <NativeSelect
-            id="task-bildirim"
+            id="task-notification"
             {...aria}
             value={notify}
             onChange={(e) => setNotify(e.target.value as TaskInput["notify"])}
@@ -253,10 +253,10 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
       </FormField>
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <label htmlFor="task-sonuc-eposta" className="text-sm font-medium">
+          <label htmlFor="task-result-email" className="text-sm font-medium">
             {t("Sonucu e-postayla gönder")}
           </label>
-          <p id="task-sonuc-eposta-aciklama" className="text-[13px] text-muted-foreground">
+          <p id="task-result-email-description" className="text-[13px] text-muted-foreground">
             {resultEmailAllowed
               ? t(
                   "Tamamlanan çalışmanın cevabı sana e-postayla gelir; kişisel veriler kurumun koruma kurallarıyla maskelenir. Dosyalar portalda kalır."
@@ -265,8 +265,8 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
           </p>
         </div>
         <Switch
-          id="task-sonuc-eposta"
-          aria-describedby="task-sonuc-eposta-aciklama"
+          id="task-result-email"
+          aria-describedby="task-result-email-description"
           checked={emailResult && resultEmailAllowed}
           disabled={!resultEmailAllowed}
           onCheckedChange={setEmailResult}

@@ -49,10 +49,10 @@ export function TaskOrg({ owner, manager }: { owner: boolean; manager: boolean }
       {settings.data && (
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-0.5">
-            <label htmlFor="tam-otonomi" className="text-sm font-medium">
+            <label htmlFor="full-autonomy" className="text-sm font-medium">
               {t("Tam otonomiye izin ver")}
             </label>
-            <p id="tam-otonomi-aciklama" className="text-[13px] text-muted-foreground">
+            <p id="full-autonomy-description" className="text-[13px] text-muted-foreground">
               {settings.data.platform_allows
                 ? t(
                     "Açıkken şartları tutan görevler, başka bir kurum sahibinin onayıyla onaylı yazma listesindeki bütün işlemleri kendisi yapabilir. Yalnızca kurum sahibi değiştirir."
@@ -61,8 +61,8 @@ export function TaskOrg({ owner, manager }: { owner: boolean; manager: boolean }
             </p>
           </div>
           <Switch
-            id="tam-otonomi"
-            aria-describedby="tam-otonomi-aciklama"
+            id="full-autonomy"
+            aria-describedby="full-autonomy-description"
             checked={settings.data.full_autonomy}
             disabled={!owner || save.isPending || !settings.data.platform_allows}
             onCheckedChange={(on) => void toggle(on)}

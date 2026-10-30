@@ -38,7 +38,7 @@ test("mcp: bağla → onay → okuma + onaylı yazma aracı → asistana ver", a
   await dialog.getByRole("button", { name: "Bağlantı başvurusu yap" }).click()
   // Katalogdaki kurum içi kart ulaşılabilirse hemen onaylı (ADR-021 eki): operatör kuyruğuna düşmez
   await expect(page.getByText("Bağlandı.", { exact: false })).toBeVisible()
-  await expect(page).toHaveURL(/sekme=baglantilar/)
+  await expect(page).toHaveURL(/tab=baglantilar/)
   const row = page.getByRole("list", { name: "Bağlantılar" }).locator("li").filter({ hasText: name })
   await expect(row).toContainText("Onaylandı")
 
@@ -62,7 +62,7 @@ test("mcp: bağla → onay → okuma + onaylı yazma aracı → asistana ver", a
     headers: { "X-Hisar-CSRF": "1" },
   })
   const assistant = (await created.json()) as { id: string }
-  await page.goto(`/asistanlar/${assistant.id}?adim=yetenek`)
+  await page.goto(`/assistants/${assistant.id}?step=yetenek`)
   await page.getByRole("button", { name: /^Bağlı sistemler \(MCP\)/ }).click()
   await page.getByRole("checkbox", { name: new RegExp(name) }).check()
   const writeSwitch = page.getByRole("switch", { name: "Onaylı yazma" })
@@ -74,7 +74,7 @@ test("mcp: bağla → onay → okuma + onaylı yazma aracı → asistana ver", a
   await expect(page.getByText("Taslak kayıtlı.")).toBeVisible()
 
   // Temizlik: bağlantı silinir (LiteLLM sunucusu ve takım izni de kalkar)
-  await page.goto("/mcp?sekme=baglantilar")
+  await page.goto("/mcp?tab=baglantilar")
   await page.getByRole("button", { name: `${name} bağlantısını sil` }).click()
   await page.getByRole("alertdialog").getByRole("button", { name: "Bağlantıyı sil" }).click()
   await expect(page.getByText(`“${name}” bağlantısı silindi.`)).toBeVisible()

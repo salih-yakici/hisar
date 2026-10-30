@@ -32,10 +32,10 @@ export function EmbedPreview({ assistant }: { assistant: Assistant }) {
     ? dateFormat({ hour: "2-digit", minute: "2-digit" }).format(new Date(preview.data.expires_at))
     : null
   return (
-    <section aria-labelledby="onizleme-baslik" className="flex flex-col gap-3">
+    <section aria-labelledby="preview-title" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-col">
-          <h4 id="onizleme-baslik" className="text-sm font-semibold">
+          <h4 id="preview-title" className="text-sm font-semibold">
             {t("Önizleme")}
           </h4>
           <p className="text-xs text-muted-foreground">

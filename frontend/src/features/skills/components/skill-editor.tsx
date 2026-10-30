@@ -68,7 +68,7 @@ export function SkillEditor({ skill }: { skill?: TenantSkill }) {
         toast.success(
           t("“{{name}}” taslak olarak oluşturuldu; yayınlayınca asistanlara seçilebilir.", { name: created.title })
         )
-        await navigate({ to: "/skiller/$slug", params: { slug: created.slug } })
+        await navigate({ to: "/skills/$slug", params: { slug: created.slug } })
       }
     } catch (error) {
       applyServerError(form, error, { skill_slug_taken: "slug", skill_too_large: "files" }, FIELDS)
@@ -79,7 +79,7 @@ export function SkillEditor({ skill }: { skill?: TenantSkill }) {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
         <Link
-          to="/skiller"
+          to="/skills"
           className="inline-flex w-fit items-center gap-1 text-[13px] text-muted-foreground underline-offset-4 hover:underline"
         >
           <ArrowLeftIcon aria-hidden className="size-3.5" /> {t("Skill'ler")}
@@ -93,7 +93,7 @@ export function SkillEditor({ skill }: { skill?: TenantSkill }) {
               {t("Asistanların bir işi kurumunun kurallarına göre yapması için yönerge yaz.")}
             </p>
           </div>
-          {skill && <DeleteSkillButton skill={skill} onDeleted={() => navigate({ to: "/skiller" })} />}
+          {skill && <DeleteSkillButton skill={skill} onDeleted={() => navigate({ to: "/skills" })} />}
         </div>
         {skill && <SkillLifecycleStrip skill={skill} formDirty={isDirty} />}
       </div>

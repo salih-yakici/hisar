@@ -57,7 +57,7 @@ export function TasksPanel({ manager }: { manager: boolean }) {
             <div className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
               <span className="flex flex-wrap items-center gap-2">
                 <Link
-                  to="/gorevler/$taskId"
+                  to="/tasks/$taskId"
                   params={{ taskId: task.id }}
                   className="font-medium underline-offset-4 hover:underline"
                 >

@@ -26,13 +26,13 @@ test("gömme: yazmaya izin → ziyaretçi kimliğiyle oturum → pencerede onay 
   let token = ""
   const host = await hostServer(
     () => `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>İK portalı</title></head>
-<body><div id="asistan"></div><script src="${API}/embed/v1/widget.js"></script>
-<script>Hisar.mount({ target: "#asistan", token: ${JSON.stringify(token)}, height: 560 })</script></body></html>`
+<body><div id="assistant"></div><script src="${API}/embed/v1/widget.js"></script>
+<script>Hisar.mount({ target: "#assistant", token: ${JSON.stringify(token)}, height: 560 })</script></body></html>`
   )
 
   // Demo İK bağlantısı: okuma + onaylı yazma aracı
   const conn = await page.request.post("/api/mcp/connections", {
-    data: { name: `İK yazma ${tag}`, catalog_slug: "kurum-ik-demo", secret: "demo-anahtar" },
+    data: { name: `İK yazma ${tag}`, catalog_slug: "org-hr-demo", secret: "demo-anahtar" },
     headers: CSRF,
   })
   expect(conn.status()).toBe(201)
@@ -95,7 +95,7 @@ test("gömme: yazmaya izin → ziyaretçi kimliğiyle oturum → pencerede onay 
     ).toBe(200)
 
     // Portal: "Sitene göm" › yazmaya izin ver
-    await page.goto(`/asistanlar/${assistant.id}?adim=dene`)
+    await page.goto(`/assistants/${assistant.id}?step=dene`)
     await page.getByRole("tab", { name: "Sitene göm" }).click()
     const panel = page.getByRole("region", { name: "Uygulamana göm" })
     await panel.getByRole("switch", { name: "Gömmeye izin ver" }).click()

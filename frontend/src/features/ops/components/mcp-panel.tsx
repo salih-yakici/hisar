@@ -34,7 +34,7 @@ export function McpPanel() {
 function McpRow({ item }: { item: OpsMcp }) {
   const { t } = useTranslation()
   const review = useReviewMcp()
-  const cloud = item.hosting === "bulut"
+  const cloud = item.hosting === "cloud"
   return (
     <li className="flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4 md:flex-row md:items-center md:justify-between">
       <div className="flex min-w-0 flex-col gap-1">

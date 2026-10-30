@@ -93,8 +93,8 @@ function Wizard({ sso, onDone }: { sso: Sso; onDone: () => void }) {
   const reached = reachedOf(sso)
   const [step, setStep] = useState(sso.config ? reached : 0)
   return (
-    <section aria-labelledby="sso-sihirbaz" className="flex flex-col gap-5 rounded-xl border bg-card p-5 shadow-xs">
-      <h2 id="sso-sihirbaz" className="sr-only">
+    <section aria-labelledby="sso-wizard" className="flex flex-col gap-5 rounded-xl border bg-card p-5 shadow-xs">
+      <h2 id="sso-wizard" className="sr-only">
         {t("Kurulum")}
       </h2>
       <Stepper

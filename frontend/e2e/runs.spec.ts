@@ -21,7 +21,7 @@ test("koşu izi: sohbet → Koşular → zaman çizelgesi", async ({ page }, inf
   }
   expect(ok).toBe(true)
 
-  await page.goto("/analitik/kosular?asistan=general-assistant&kanal=portal")
+  await page.goto("/analytics/runs?assistant=general-assistant&kanal=portal")
   await expect(page).toHaveTitle("Koşular · Hisar")
   const list = page.getByRole("list", { name: "Koşular" })
   const row = list.getByRole("link").first()
@@ -39,5 +39,5 @@ test("koşu izi: sohbet → Koşular → zaman çizelgesi", async ({ page }, inf
   await snap(page, info, "94-kosu-izi")
 
   await page.getByRole("link", { name: "Koşular" }).first().click()
-  await expect(page).toHaveURL(/\/analitik\/kosular/)
+  await expect(page).toHaveURL(/\/analitik\/runs/)
 })

@@ -483,7 +483,7 @@ services:
       ASSISTANT_RUN_RETENTION_DAYS: ${ASSISTANT_RUN_RETENTION_DAYS:-90}   # sağlık ekranı aralığı (ADR-031)
       QUESTION_RETENTION_DAYS: ${QUESTION_RETENTION_DAYS:-30}             # soru konuları (ADR-033)
       QUESTION_TOPIC_MIN_PEOPLE: ${QUESTION_TOPIC_MIN_PEOPLE:-5}
-      OPS_CONSOLE_URL: ${OPS_ORIGIN:-http://${OPS_HOST:-ops.localhost}:${PROXY_PORT:-8088}}/yonetim/basvurular
+      OPS_CONSOLE_URL: ${OPS_ORIGIN:-http://${OPS_HOST:-ops.localhost}:${PROXY_PORT:-8088}}/ops/applications
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       # X-Forwarded-For yalnızca traefik'ten güvenilir: yoksa herkes traefik'in IP'si olur ve
       # IP başına hız sınırları (giriş, kayıt) herkes için tek kovaya düşer (Ö6)

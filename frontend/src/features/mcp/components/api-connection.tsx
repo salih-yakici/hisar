@@ -102,9 +102,9 @@ export function ApiConnectForm({ onDone }: { onDone: () => void }) {
         </DialogDescription>
       </DialogHeader>
 
-      <FormField id={`${uid}-ad`} label={t("Bağlantı adı")}>
+      <FormField id={`${uid}-name`} label={t("Bağlantı adı")}>
         {(aria) => (
-          <Input id={`${uid}-ad`} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} {...aria} />
+          <Input id={`${uid}-name`} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} {...aria} />
         )}
       </FormField>
 

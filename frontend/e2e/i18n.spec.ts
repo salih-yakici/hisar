@@ -14,9 +14,9 @@ test("dil: panel İngilizceye geçer, gezinme ve sayfalar çevrilir, Türkçeye 
   await expectNoHorizontalScroll(page)
   await snap(page, info, "90-panel-en")
 
-  await page.goto("/koleksiyonlar")
+  await page.goto("/collections")
   await expect(page.getByRole("heading", { level: 1, name: "Collections" })).toBeVisible()
-  await page.goto("/anahtarlar")
+  await page.goto("/api-keys")
   await expect(page.getByRole("heading", { level: 1, name: "API keys" })).toBeVisible()
   await expect(page.getByRole("heading", { name: "Quick start" })).toBeVisible()
 

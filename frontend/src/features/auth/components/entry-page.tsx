@@ -5,7 +5,7 @@ import { useMeWhileWaiting } from "../hooks/use-me"
 import { PendingNotice, ReloginNotice, RejectedNotice, SuspendedNotice, VerifyEmailNotice } from "./entry-notices"
 import { SignupForm } from "./signup-form"
 
-/** /baslangic: kiracıya bağlı olmayan her durumun tek ekranı (docs/10 › Kayıt ve başvuru). */
+/** /onboarding: kiracıya bağlı olmayan her durumun tek ekranı (docs/10 › Kayıt ve başvuru). */
 export function EntryPage() {
   const me = useMeWhileWaiting()
   const { t } = useTranslation()

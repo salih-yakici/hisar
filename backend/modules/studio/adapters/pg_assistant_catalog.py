@@ -121,5 +121,5 @@ class PgAssistantCatalog:
         for r in rows:
             files = r.files if isinstance(r.files, dict) else json.loads(r.files or "{}")
             out[r.slug] = Skill(r.slug, r.title, r.category, r.description, r.body, kind=r.kind, version=r.version,
-                                files=tuple(sorted((str(k), str(v)) for k, v in files.items())), source="kurum")
+                                files=tuple(sorted((str(k), str(v)) for k, v in files.items())), source="org")
         return out

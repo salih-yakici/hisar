@@ -16,10 +16,10 @@ export function UsageTrendChart({ daily, title }: { daily: UsageDay[]; title?: s
   const data = daily.map((d) => ({ day: d.day, value: metric === "requests" ? d.metrics.requests : d.metrics.tokens }))
   const totalValue = data.reduce((s, d) => s + d.value, 0)
   return (
-    <section aria-labelledby="trend-baslik" className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
+    <section aria-labelledby="trend-title" className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id="trend-baslik" className="text-base font-semibold">
+          <h2 id="trend-title" className="text-base font-semibold">
             {title ?? t("Kullanım")}
           </h2>
           <p className="text-[13px] text-muted-foreground tabular-nums">

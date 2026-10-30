@@ -1,0 +1,55 @@
+import { Link, createFileRoute, redirect } from "@tanstack/react-router"
+import { useTranslation } from "react-i18next"
+import { z } from "zod"
+
+import { PageHeader } from "@/components/shared/page-header"
+import { Button } from "@/components/ui/button"
+import { AssistantsList } from "@/features/assistants/components/assistants-list"
+import { useMe } from "@/features/auth/hooks/use-me"
+import { useDocumentTitle } from "@/hooks/use-document-title"
+
+// Eski "Asistan ayarları" sekmesi (?sekme=ayarlar) artık Ayarlar › Asistanlar'da (MA); bağlantılar çalışsın diye yönlenir
+const searchSchema = z.object({ tab: z.enum(["list", "settings"]).optional().catch(undefined) })
+
+export const Route = createFileRoute("/_app/assistants/")({
+  validateSearch: searchSchema,
+  beforeLoad: ({ search }) => {
+    if (search.tab === "settings") throw redirect({ to: "/settings", search: { section: "assistants" }, replace: true })
+  },
+  component: AssistantsPage,
+})
+
+function AssistantsPage() {
+  const { t } = useTranslation()
+  useDocumentTitle(t("Asistanlar"))
+  const me = useMe()
+  const canManage = me.role === "owner" || me.role === "admin" // arayüz kolaylığı; backend denetler
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title={t("Asistanlar")}
+        description={t(
+          "Dokümanlarına dayanarak cevap veren asistanların. Portaldan dene, uygulamandan API ile kullan."
+        )}
+        actions={
+          canManage ? (
+            <>
+              <Button asChild variant="ghost">
+                <Link to="/settings" search={{ section: "assistants" }}>
+                  {t("Asistan ayarları")}
+                </Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link to="/assistants/catalog">{t("Katalog")}</Link>
+              </Button>
+              <Button asChild>
+                <Link to="/assistants/new">{t("Yeni asistan")}</Link>
+              </Button>
+            </>
+          ) : undefined
+        }
+      />
+      <AssistantsList canManage={canManage} />
+    </div>
+  )
+}

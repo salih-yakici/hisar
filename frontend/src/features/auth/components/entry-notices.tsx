@@ -9,8 +9,8 @@ import { loginUrl } from "@/lib/auth-urls"
 export function PendingNotice({ slug }: { slug: string | null }) {
   const { t } = useTranslation()
   return (
-    <section aria-labelledby="bekleme-baslik" className="flex flex-col gap-3">
-      <h1 id="bekleme-baslik" className="text-2xl font-medium">
+    <section aria-labelledby="pending-title" className="flex flex-col gap-3">
+      <h1 id="pending-title" className="text-2xl font-medium">
         {t("Başvurun inceleniyor")}
       </h1>
       <p className="text-muted-foreground">

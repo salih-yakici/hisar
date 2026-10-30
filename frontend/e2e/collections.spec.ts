@@ -13,7 +13,7 @@ test("koleksiyon: oluştur → yükle → ready / sebepli failed → yeni sürü
   test.setTimeout(360_000) // asistan adımı yerel modelde dakikaya yakın sürebilir
   const name = `E2E ${info.project.name} ${Date.now().toString(36)}`
 
-  await page.goto("/koleksiyonlar")
+  await page.goto("/collections")
   await page
     .getByRole("button", { name: /koleksiyon(unu)? oluştur/i })
     .first()
@@ -103,6 +103,6 @@ test("koleksiyon: oluştur → yükle → ready / sebepli failed → yeni sürü
   await page.getByRole("link", { name: new RegExp(name) }).click()
   await page.getByRole("button", { name: "Sil", exact: true }).click()
   await page.getByRole("alertdialog").getByRole("button", { name: "Koleksiyonu sil" }).click()
-  await expect(page).toHaveURL(/\/koleksiyonlar$/)
+  await expect(page).toHaveURL(/\/collections$/)
   await expect(page.getByRole("link", { name: new RegExp(name) })).toHaveCount(0)
 })

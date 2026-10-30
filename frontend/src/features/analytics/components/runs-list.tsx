@@ -106,7 +106,7 @@ export function RunsList({
               return (
                 <li key={r.id}>
                   <Link
-                    to="/analitik/kosular/$runId"
+                    to="/analytics/runs/$runId"
                     params={{ runId: r.id }}
                     className="flex flex-wrap items-center gap-x-4 gap-y-1.5 p-4 outline-none hover:bg-secondary/40 focus-visible:ring-3 focus-visible:ring-ring/50"
                   >

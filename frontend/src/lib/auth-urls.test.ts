@@ -4,7 +4,7 @@ import { safeNext } from "./auth-urls"
 
 describe("safeNext", () => {
   it("uygulama içi yolu korur", () => {
-    expect(safeNext("/koleksiyonlar?x=1")).toBe("/koleksiyonlar?x=1")
+    expect(safeNext("/collections?x=1")).toBe("/collections?x=1")
   })
 
   it.each([undefined, "", "https://kotu.example", "//kotu.example", "/\\kotu.example", 42])(

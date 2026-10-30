@@ -15,10 +15,10 @@ export function AttentionStrip({ items }: { items: Attention[] }) {
   if (items.length === 0) return null
   return (
     <section
-      aria-labelledby="dikkat-baslik"
+      aria-labelledby="attention-title"
       className="flex flex-col gap-2 rounded-xl border border-warning/30 bg-warning/5 p-4"
     >
-      <h2 id="dikkat-baslik" className="flex items-center gap-2 text-sm font-semibold">
+      <h2 id="attention-title" className="flex items-center gap-2 text-sm font-semibold">
         <TriangleAlertIcon aria-hidden className="size-4 text-warning" />
         {t("Dikkat")}
       </h2>

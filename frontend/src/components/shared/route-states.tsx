@@ -14,7 +14,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
     void router.invalidate()
   }
   return (
-    <main id="icerik" className="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 py-12 sm:px-6">
+    <main id="content" className="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 py-12 sm:px-6">
       <h1 className="text-2xl font-medium">{t("Sayfa yüklenemedi")}</h1>
       <ErrorState error={error} onRetry={retry} />
     </main>
@@ -24,7 +24,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
 export function RouteNotFound() {
   const { t } = useTranslation()
   return (
-    <main id="icerik" className="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 py-12 sm:px-6">
+    <main id="content" className="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 py-12 sm:px-6">
       <h1 className="text-2xl font-medium">{t("Sayfa bulunamadı")}</h1>
       <p className="text-muted-foreground">{t("Aradığın sayfa taşınmış ya da hiç olmamış olabilir.")}</p>
       <div>

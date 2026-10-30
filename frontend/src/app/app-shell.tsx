@@ -44,7 +44,7 @@ export function AppShell({
   badges?: Partial<Record<string, number>>
   /** Operatör konsolu kendi menüsünü verir (ADR-029); varsayılan müşteri portalı */
   groups?: NavGroup[]
-  homeTo?: "/" | "/yonetim/basvurular" | "/yonetim/sablonlar"
+  homeTo?: "/" | "/ops/applications" | "/ops/templates"
   footer?: string
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
@@ -56,7 +56,7 @@ export function AppShell({
   return (
     <SidebarProvider>
       <a
-        href="#icerik"
+        href="#content"
         className="sr-only z-50 rounded-md bg-background px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
       >
         {t("İçeriğe atla")}
@@ -137,7 +137,7 @@ export function AppShell({
             {headerEnd}
           </div>
         </header>
-        <main id="icerik" tabIndex={-1} className="flex flex-1 flex-col gap-8 p-4 outline-none sm:p-6 lg:p-8">
+        <main id="content" tabIndex={-1} className="flex flex-1 flex-col gap-8 p-4 outline-none sm:p-6 lg:p-8">
           {children}
         </main>
       </SidebarInset>

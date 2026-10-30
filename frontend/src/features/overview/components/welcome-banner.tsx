@@ -33,12 +33,12 @@ export function WelcomeBanner({ tenantName, canManage }: { tenantName: string; c
         {canManage && (
           <div className="flex flex-wrap gap-2">
             <Button asChild>
-              <Link to="/asistanlar/katalog">
+              <Link to="/assistants/catalog">
                 <BookOpenIcon aria-hidden /> {t("Asistan oluştur")}
               </Link>
             </Button>
             <Button asChild variant="outline">
-              <Link to="/koleksiyonlar">
+              <Link to="/collections">
                 <FileUpIcon aria-hidden /> {t("Doküman yükle")}
               </Link>
             </Button>

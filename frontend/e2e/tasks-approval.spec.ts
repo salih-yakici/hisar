@@ -17,7 +17,7 @@ test("görev: imzalı olay → onay kutusu → onay → tamamlandı", async ({ p
   const cleanup: (() => Promise<unknown>)[] = []
   try {
     const conn = await page.request.post("/api/mcp/connections", {
-      data: { name: `İK görev ${tag}`, catalog_slug: "kurum-ik-demo", secret: "demo-anahtar" },
+      data: { name: `İK görev ${tag}`, catalog_slug: "org-hr-demo", secret: "demo-anahtar" },
       headers: CSRF,
     })
     expect(conn.status()).toBe(201)
@@ -71,7 +71,7 @@ test("görev: imzalı olay → onay kutusu → onay → tamamlandı", async ({ p
     cleanup.unshift(() => page.request.delete(`/api/tasks/${task.id}`, { headers: CSRF }))
 
     // Tetik portaldan açılır; sır yalnızca bir kez görünür
-    await page.goto(`/gorevler/${task.id}`)
+    await page.goto(`/tasks/${task.id}`)
     await expect(page.getByText("Sahibinin onayıyla yazar")).toBeVisible()
     await page.getByRole("button", { name: "İmzalı tetiği aç" }).click()
     const shown = page.getByRole("status").filter({ hasText: "Yalnızca şimdi görünür" })
@@ -112,7 +112,7 @@ test("görev: imzalı olay → onay kutusu → onay → tamamlandı", async ({ p
     const approvals = (await (await page.request.get("/api/tasks/approvals")).json()) as Approval[]
     const runId = approvals.find((a) => a.task_id === task.id)?.run_id
     expect(runId).toBeTruthy()
-    await page.goto("/gorevler")
+    await page.goto("/tasks")
     await expect(card.first()).toContainText("izin_talebi_olustur")
     await expect(inbox).toContainText(name)
     await expect(page.getByRole("list", { name: "Görevler" })).toContainText(name)
@@ -130,7 +130,7 @@ test("görev: imzalı olay → onay kutusu → onay → tamamlandı", async ({ p
       )
       .toBe("completed")
 
-    await page.goto(`/gorevler/${task.id}`)
+    await page.goto(`/tasks/${task.id}`)
     const history = page.getByRole("list", { name: "Görev geçmişi" })
     await expect(history.getByText("Tamamlandı").first()).toBeVisible()
     await snap(page, info, "g5-gorev-onaylandi")

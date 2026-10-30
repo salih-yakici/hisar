@@ -24,18 +24,18 @@ export function FormField({
   children: (aria: FieldAria) => ReactNode
 }) {
   const { t } = useTranslation()
-  const describedBy = [help && `${id}-yardim`, error && `${id}-hata`].filter(Boolean).join(" ") || undefined
+  const describedBy = [help && `${id}-help`, error && `${id}-error`].filter(Boolean).join(" ") || undefined
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>
       {children({ "aria-invalid": !!error, "aria-describedby": describedBy })}
       {help && !error && (
-        <p id={`${id}-yardim`} className="text-xs text-muted-foreground">
+        <p id={`${id}-help`} className="text-xs text-muted-foreground">
           {help}
         </p>
       )}
       {error && (
-        <p id={`${id}-hata`} className="text-xs text-destructive">
+        <p id={`${id}-error`} className="text-xs text-destructive">
           {t(error)}
         </p>
       )}

@@ -7,7 +7,7 @@ import { expectNoHorizontalScroll, snap } from "./support.ts"
 test("koruma: KVKK paketi + kurum kuralı → önizleme → kaydet → canlı maskeleme ve engel", async ({ page }, info) => {
   test.setTimeout(180_000)
 
-  await page.goto("/koruma")
+  await page.goto("/guardrails")
   await expect(page.getByRole("heading", { name: "Koruma kuralları", level: 2 })).toBeVisible() // Ayarlar › Güvenlik (MA)
   await expect(page.getByRole("heading", { name: "Koruma kapalı" })).toBeVisible()
   await expect(page.getByRole("switch", { name: "T.C. kimlik numarası" })).toBeChecked()
@@ -38,7 +38,7 @@ test("koruma: KVKK paketi + kurum kuralı → önizleme → kaydet → canlı ma
 
   // Canlı: genel asistanın cevabında kimlik numarası görünmez (LiteLLM içerik filtresi, kiracı takımı)
   const ask = async (text: string) => {
-    await page.goto("/sohbet")
+    await page.goto("/chat")
     const input = page.getByRole("textbox", { name: "Mesajın" })
     await input.fill(text)
     await input.press("Enter")
@@ -49,7 +49,7 @@ test("koruma: KVKK paketi + kurum kuralı → önizleme → kaydet → canlı ma
   await expect(answer).not.toContainText("10000000146")
 
   // Engelle: istek modele hiç gitmez
-  await page.goto("/koruma")
+  await page.goto("/guardrails")
   await page.getByRole("combobox", { name: "T.C. kimlik numarası eylemi" }).selectOption("BLOCK")
   await page.getByRole("button", { name: "Kaydet ve uygula" }).click()
   await expect(page.getByText("Koruma kuralları uygulandı.")).toBeVisible()
@@ -59,7 +59,7 @@ test("koruma: KVKK paketi + kurum kuralı → önizleme → kaydet → canlı ma
   })
 
   // Temizlik: başlangıç durumu (masaüstü ve mobil aynı kiracıyı sırayla kullanır); bağ kalkar
-  await page.goto("/koruma")
+  await page.goto("/guardrails")
   await page.getByRole("button", { name: "Gizli proje kuralını sil" }).click()
   await page.getByRole("combobox", { name: "T.C. kimlik numarası eylemi" }).selectOption("MASK")
   await page.getByRole("switch", { name: "Koruma kuralları" }).click()

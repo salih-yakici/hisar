@@ -1,4 +1,4 @@
-PLAN SÜRÜMÜ: 4d27b9b (taban cbefeb6). Değişen dosyalar: docs/ANAYASA.md, .claude/agents/denetmen.md, docs/adr/README.md (ADR-055 eki 1), docs/denetim/2026-10-12-anayasa-eki1-inceleme-1.md ve -inceleme-2.md. TL onay satırı commit iletisinde: `TL onayı: 2026-10-12 — "Tamam ikisini de onaylıyorum, Presidio düzenlemesini de işle"`. Yalnızca belge; kod değişmedi.
+PLAN SÜRÜMÜ: 4d27b9b (taban cbefeb6). Değişen dosyalar: docs/ANAYASA.md, .claude/agents/auditor.md, docs/adr/README.md (ADR-055 eki 1), docs/denetim/2026-10-12-anayasa-eki1-inceleme-1.md ve -inceleme-2.md. TL onay satırı commit iletisinde: `TL onayı: 2026-10-12 — "Tamam ikisini de onaylıyorum, Presidio düzenlemesini de işle"`. Yalnızca belge; kod değişmedi.
 
 KARAR: ŞARTLI UYGUN
 

@@ -8,11 +8,11 @@ import { requireSession } from "@/features/auth/guard"
 import { useAccountLinkResult } from "@/lib/account-link/hooks"
 import { CurrencyProvider } from "@/lib/currency"
 
-/** Panel: oturum + etkin kiracı şart; değilse /baslangic (docs/10 › Kayıt ve başvuru). */
+/** Panel: oturum + etkin kiracı şart; değilse /onboarding (docs/10 › Kayıt ve başvuru). */
 export const Route = createFileRoute("/_app")({
   beforeLoad: async ({ context, location }) => {
     const entry = await requireSession(context.queryClient, location.href)
-    if (entry.kind !== "app") throw redirect({ to: "/baslangic" })
+    if (entry.kind !== "app") throw redirect({ to: "/onboarding" })
   },
   component: AppLayout,
 })
@@ -29,7 +29,7 @@ function AppLayout() {
       headerEnd={<UserMenu />}
       tenantName={me.tenant?.name}
       canManage={canManage}
-      badges={{ "/onaylar": waiting }}
+      badges={{ "/approvals": waiting }}
     >
       <CurrencyProvider currency={me.currency}>
         <Outlet />

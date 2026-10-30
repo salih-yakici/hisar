@@ -25,7 +25,7 @@ export function AuthLayout({
         </div>
       </header>
       <main
-        id="icerik"
+        id="content"
         className={`mx-auto flex w-full flex-1 flex-col gap-6 px-4 py-12 sm:px-6 ${wide ? "max-w-4xl" : "max-w-lg"}`}
       >
         {children}

@@ -83,7 +83,7 @@ export function TemplateAudienceDialog({
             >
               <input
                 type="radio"
-                name="sablon-hedef"
+                name="template-audience"
                 value={value}
                 checked={audience === value}
                 onChange={() => setAudience(value)}
@@ -98,20 +98,20 @@ export function TemplateAudienceDialog({
         </fieldset>
         {audience === "selected" && (
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="sablon-kurumlar">{t("Kurum kısa adları")}</Label>
+            <Label htmlFor="template-orgs">{t("Kurum kısa adları")}</Label>
             <Textarea
-              id="sablon-kurumlar"
+              id="template-orgs"
               value={tenants}
               onChange={(e) => setTenants(e.target.value)}
               spellCheck={false}
               translate="no"
               aria-invalid={invalid}
-              aria-describedby="sablon-kurumlar-yardim"
+              aria-describedby="template-orgs-help"
               placeholder="yazgan, acme"
               className="font-mono text-[13px]"
             />
             <p
-              id="sablon-kurumlar-yardim"
+              id="template-orgs-help"
               className={invalid ? "text-xs text-destructive" : "text-xs text-muted-foreground"}
             >
               {t("Virgülle ya da satırla ayır. En az bir kurum.")}

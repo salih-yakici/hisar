@@ -13,7 +13,7 @@ test("kurum kuralı: ekle → dene → kapat → sil; bağımlılık uyarısı",
   const cleanup: (() => Promise<unknown>)[] = []
   try {
     const conn = await page.request.post("/api/mcp/connections", {
-      data: { name: `İK kural ${tag}`, catalog_slug: "kurum-ik-demo", secret: "demo-anahtar" },
+      data: { name: `İK kural ${tag}`, catalog_slug: "org-hr-demo", secret: "demo-anahtar" },
       headers: CSRF,
     })
     expect(conn.status()).toBe(201)
@@ -42,7 +42,7 @@ test("kurum kuralı: ekle → dene → kapat → sil; bağımlılık uyarısı",
 
     // Kural ekle: izin talebinde 5 günden uzun izin engellenir
     const name = `Uzun izin ${tag}`
-    await page.goto("/mcp?sekme=kurallar")
+    await page.goto("/mcp?tab=kurallar")
     await page
       .getByRole("button", { name: /Kural ekle|İlk kuralı ekle/ })
       .first()
@@ -87,20 +87,20 @@ test("kurum kuralı: ekle → dene → kapat → sil; bağımlılık uyarısı",
       data: { tools: ["izin_bakiyesi"], write_tools: [] },
       headers: CSRF,
     })
-    await page.goto(`/asistanlar/${assistant.id}`)
+    await page.goto(`/assistants/${assistant.id}`)
     const strip = page.getByRole("region", { name: "Bağımlılık uyarıları" })
     await strip.getByRole("button", { expanded: false }).click()
     await expect(strip).toContainText("açık yazma aracı kalmadı")
     await expectNoHorizontalScroll(page)
     await snap(page, info, "92-bagimlilik-seridi")
 
-    await page.goto("/mcp?sekme=baglantilar")
+    await page.goto("/mcp?tab=baglantilar")
     await page.getByRole("button", { name: `${connection.name} bağlantısını sil` }).click()
     await expect(page.getByRole("alertdialog")).toContainText(`Etkilenecek asistanlar: ${assistant.name}`)
     await page.getByRole("button", { name: "Vazgeç" }).click()
 
     // Kuralı sil
-    await page.goto("/mcp?sekme=kurallar")
+    await page.goto("/mcp?tab=kurallar")
     await row.getByRole("button", { name: `${name} kuralını sil` }).click()
     await page.getByRole("button", { name: "Kuralı sil" }).click()
     await expect(list.getByText(name)).toHaveCount(0)

@@ -24,7 +24,7 @@ test("dört göz: bayrak → onaya gönder → kendi onaylayamaz → ikinci yön
   )
 
   // 1. Bayrak: Asistanlar › Asistan ayarları › Yayın kuralları › Dört göz
-  await page.goto("/asistanlar?sekme=ayarlar")
+  await page.goto("/assistants?tab=ayarlar")
   await expect(page.getByRole("tab", { name: "Asistan ayarları" })).toHaveAttribute("aria-selected", "true")
   await expectNoHorizontalScroll(page)
   await snap(page, info, "96-asistan-ayarlari")
@@ -41,7 +41,7 @@ test("dört göz: bayrak → onaya gönder → kendi onaylayamaz → ikinci yön
       headers: CSRF,
     })
     const assistant = (await created.json()) as { id: string; name: string }
-    await page.goto(`/asistanlar/${assistant.id}?adim=dene`)
+    await page.goto(`/assistants/${assistant.id}?step=dene`)
     await page.getByRole("button", { name: "Yayınla", exact: true }).click()
     const dialog = page.getByRole("dialog")
     await dialog.getByLabel("Sürüm notu").fill("İlk yayın")
@@ -56,7 +56,7 @@ test("dört göz: bayrak → onaya gönder → kendi onaylayamaz → ikinci yön
     ).toBeNull()
 
     // 3. İsteyen onaylayamaz
-    await page.goto("/onaylar")
+    await page.goto("/approvals")
     const mine = page
       .getByRole("list", { name: "Bekleyen istekler" })
       .getByRole("listitem")
@@ -68,7 +68,7 @@ test("dört göz: bayrak → onaya gönder → kendi onaylayamaz → ikinci yön
 
     // 4. İkinci yönetici onaylar
     await signInInvited(otherPage, second, password, inviteLink)
-    await otherPage.goto("/onaylar")
+    await otherPage.goto("/approvals")
     const theirs = otherPage
       .getByRole("list", { name: "Bekleyen istekler" })
       .getByRole("listitem")

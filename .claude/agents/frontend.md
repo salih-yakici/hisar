@@ -84,7 +84,7 @@ Anayasa §4.1 (özellik tabanlı düzen ve yedi kural); `src/architecture.test.t
 
 ## Oku
 `docs/ANAYASA.md`,
-`.claude/skills/portal-ekrani/SKILL.md` (ekran yazma akışı),
+`.claude/skills/portal-screen/SKILL.md` (ekran yazma akışı),
 `docs/10-portal-tasarim.md` (ekran ekran tasarım),
 `docs/design-dna.md` (renk, tipografi, boşluk),
 `docs/03-api-sozlesmesi.md`

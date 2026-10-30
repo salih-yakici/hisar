@@ -36,7 +36,7 @@ async def test_catalog_lists_platform_and_published_tenant_skills(client, idp, w
     assert "kurum-jql" not in {s["slug"] for s in (await client.get("/catalog/skills")).json()}   # taslak görünmez
     await _publish(client, "kurum-jql")
     k = next(s for s in (await client.get("/catalog/skills")).json() if s["slug"] == "kurum-jql")
-    assert (k["source"], k["version"], k["kind"]) == ("kurum", 1, "task")
+    assert (k["source"], k["version"], k["kind"]) == ("org", 1, "task")
 
 
 async def test_create_validate_publish_version_restore(client, idp, world):
@@ -101,7 +101,7 @@ async def test_assistant_uses_only_published_skill_and_pins_it(client, idp, worl
     snapshot = world.skill_snapshots[(UUID(a["id"]), 2)]
     assert snapshot["kurum-jql"]["body"] == "Proje anahtarı ACME." and snapshot["kurum-jql"]["version"] == 1
     detail = (await client.get(f"/assistants/{a['id']}/versions/2")).json()
-    assert {"slug": "kurum-jql", "name": "Kurum JQL", "version": 1, "source": "kurum"} in detail["skills"]
+    assert {"slug": "kurum-jql", "name": "Kurum JQL", "version": 1, "source": "org"} in detail["skills"]
 
     # Skill v2: asistan tanımı aynı ama yayına yeni skill içeriği çıkabilir
     await client.put("/skills/kurum-jql", json={k: v for k, v in SKILL.items() if k != "slug"} | {"body": "v2"},

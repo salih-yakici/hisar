@@ -33,7 +33,7 @@ async def test_create_server_is_inert_and_stores_secret_in_litellm():
         seen.update(path=r.url.path, body=json.loads(r.content), auth=r.headers["authorization"])
         return httpx.Response(201, json={"server_id": "srv-9"})
 
-    sid = await _gw(handler).create_server("hx_ik", "https://mcp.firma.com/", "bearer", "gizli", "İK (kurum-ici)")
+    sid = await _gw(handler).create_server("hx_ik", "https://mcp.firma.com/", "bearer", "gizli", "İK (on-prem)")
     assert sid == "srv-9" and seen["path"] == "/v1/mcp/server" and seen["auth"] == "Bearer mk"
     assert seen["body"]["allow_all_keys"] is False and seen["body"]["transport"] == "http"
     assert seen["body"]["auth_type"] == "bearer_token" and seen["body"]["credentials"] == {"auth_value": "gizli"}

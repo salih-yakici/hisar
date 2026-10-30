@@ -10,11 +10,11 @@ import { SectionHead } from "./section-head"
 export function PromisesSection() {
   const { t } = useTranslation()
   return (
-    <section aria-labelledby="soz-baslik" className="border-t">
+    <section aria-labelledby="quote-title" className="border-t">
       <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-16 sm:px-6 lg:py-20">
         <SectionHead
           eyebrow={t("Vizyon")}
-          id="soz-baslik"
+          id="quote-title"
           title={t(
             "Türkiye'deki her kurum, verisini dışarı çıkarmadan kendi yapay zekâsını kurabilsin ve otonom agent'larla işletebilsin."
           )}
@@ -37,11 +37,11 @@ export function PromisesSection() {
 export function PlatformSection() {
   const { t } = useTranslation()
   return (
-    <section id="platform" aria-labelledby="platform-baslik" className="scroll-mt-20 border-t bg-secondary/30">
+    <section id="platform" aria-labelledby="platform-title" className="scroll-mt-20 border-t bg-secondary/30">
       <div className="mx-auto flex max-w-6xl flex-col gap-12 px-4 py-16 sm:px-6 lg:py-20">
         <SectionHead
           eyebrow={t("Ayırt edici değer")}
-          id="platform-baslik"
+          id="platform-title"
           title={t("Parça değil, uçtan uca AI native platform")}
           body={t("Kurum yalnızca ihtiyacı olan servisleri seçer ve günler içinde kullanmaya başlar.")}
         />

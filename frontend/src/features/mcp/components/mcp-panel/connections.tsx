@@ -61,7 +61,7 @@ export function Connections({ onAdd }: { onAdd: () => void }) {
               <span className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{c.name}</span>
                 <StatusBadge tone={STATUS[c.status].tone}>{t(STATUS[c.status].label)}</StatusBadge>
-                {c.hosting === "bulut" && <StatusBadge tone="warning">{t("Bulut")}</StatusBadge>}
+                {c.hosting === "cloud" && <StatusBadge tone="warning">{t("Bulut")}</StatusBadge>}
                 {c.kind === "api" && <StatusBadge tone="neutral">{t("REST API")}</StatusBadge>}
                 {c.identity_mode === "user" && <StatusBadge tone="neutral">{t("Kişisel hesap")}</StatusBadge>}
                 {c.identity_mode === "mixed" && <StatusBadge tone="neutral">{t("Karma hesap")}</StatusBadge>}

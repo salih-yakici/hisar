@@ -54,14 +54,14 @@ ad "<ad> (yapay zekâ asistanı)". Asistan ve şablon kartları: ağ deseni (+ a
 kalır. Gömülü pencerenin başlığında da asistanın avatarı.
 
 ### Analitik
-`/analitik?aralik=7g|30g|90g|1y&asistan=<slug>&sekme=asistanlar|anahtarlar|modeller` — durum URL'de.
+`/analytics?aralik=7g|30g|90g|1y&asistan=<slug>&sekme=asistanlar|anahtarlar|modeller` — durum URL'de.
 "Görünüm" seçici: **Tüm kurum** (kümülatif) ya da tek asistan (yerleşik genel ve doküman asistanı dahil).
-Eski `/asistanlar/$id/istatistik` buraya yönlenir. Başlıkta **Koşular** düğmesi (seçili asistanla).
+Eski `/assistants/$id/stats` buraya yönlenir. Başlıkta **Koşular** düğmesi (seçili asistanla).
 
-**Koşular (H10, ADR-050):** `/analitik/kosular?aralik&asistan&kanal&sonuc` — süzgeçler (asistan, kanal, sonuç:
+**Koşular (H10, ADR-050):** `/analytics/runs?aralik&asistan&kanal&sonuc` — süzgeçler (asistan, kanal, sonuç:
 Cevaplandı / Bulunamadı / Onay bekliyor / Tur sınırı / Boş cevap / Hata) adreste; satır: zaman, asistan, sonuç
 rozeti, yeniden deneme ve yedek model işareti, kanal · tur · araç adımı, süre; 50'lik sayfa, "Daha eski koşular".
-`/analitik/kosular/$runId`: özet (süre, tur, araç adımı, token, yeniden deneme, yedek, hata kodu, referans) ve
+`/analytics/runs/$runId`: özet (süre, tur, araç adımı, token, yeniden deneme, yedek, hata kodu, referans) ve
 **zaman çizelgesi** (model turu: istenen araç sayısı ya da sorun; araç adımı: ad, sonuç, kayıt sayısı; yeniden
 istendi; yedek modele geçildi — her satırda süre çubuğu). Soru / cevap / araç girdisi yok. Sağlıktaki son hatalarda
 "Adımları gör". Boş cevapta sohbette "Asistan şu an cevap üretemedi…" hatası (`empty_answer`).
@@ -85,7 +85,7 @@ istendi; yedek modele geçildi — her satırda süre çubuğu). Soru / cevap / 
   - memnuniyet nedenleri, eksik bilgi, soru konuları (kurum asistanında), sağlık ayrıntısı.
 
 ### Landing (1.10.9; iş planıyla yenilendi 2026-10-20)
-`/hos-geldin` (oturumsuz; oturumu olan panele yönlenir). İçerik "Hisar – Ürün Manifestosu ve İş Planı"
+`/welcome` (oturumsuz; oturumu olan panele yönlenir). İçerik "Hisar – Ürün Manifestosu ve İş Planı"
 (Ekim 2026) sunumundan; iç konular (gölge kâr-zarar, kapılar, riskler, şirketleşme, gelir payı oranı) sayfada yok.
 Kendi üst çubuğu (Hisar + Bulutpark logosu; Platform, Servisler, Agent'lar, Çözümler, Güvenlik, SSS çapaları; dil;
 tema; Oturum aç; Başvur) ve alt bilgisi (Powered by Bulutpark).
@@ -111,7 +111,7 @@ tema; Oturum aç; Başvur) ve alt bilgisi (Powered by Bulutpark).
 
 ### Kayıt ve başvuru (ADR-014)
 
-Oturumu olmayan ziyaretçi önce **karşılama sayfasına** (`/hos-geldin`) gelir: Hisar'ın ne
+Oturumu olmayan ziyaretçi önce **karşılama sayfasına** (`/welcome`) gelir: Hisar'ın ne
 olduğu, üç adımda nasıl başlanacağı (hesap aç → kurum başvurusu, elle onay → anahtar/doküman/
 asistan) ve iki düğme: **Hesap oluştur** (doğrudan Keycloak kayıt formu, `/auth/register`) ve
 **Giriş yap** (`/auth/login`). Korumalı bir sayfadan gelindiyse yol `?next=` ile taşınır; yalnızca
@@ -149,7 +149,7 @@ gelene kadar görünür ama devre dışıdır.
 
 Uygulama (1.2): Genel bakışın üstünde "Başlarken" kartı, yalnızca owner/admin görür.
 Adımlar `features/onboarding/steps.ts` saf fonksiyonundan; 1. adım
-`/anahtarlar?olustur=true` ile oluşturma diyaloğunu açar. "Kılavuzu gizle" tarayıcıya
+`/api-keys?olustur=true` ile oluşturma diyaloğunu açar. "Kılavuzu gizle" tarayıcıya
 özgü bir kolaylıktır (localStorage, kiracı başına), ilerleme değildir.
 
 ### API anahtarları
@@ -170,7 +170,7 @@ Başarısız dokümanda hata sebebi görünür olmalı — "işlenemedi" yetmez.
 
 Erişim grupları buradan yönetilir. Boş liste = kiracıdaki herkes.
 
-Uygulama (1.3): `/koleksiyonlar` kart ızgarası, `/koleksiyonlar/$id` detay. Yükleme
+Uygulama (1.3): `/collections` kart ızgarası, `/collections/$id` detay. Yükleme
 sürükle-bırak + dosya seç, birden çok dosya **sırayla** (ilerleme çubuğu; desteklenmeyen tür
 istemcide reddedilir, sunucu yine denetler). İşlenen doküman varken liste 2 sn'de bir yenilenir;
 `pending` iken sıradaki yer, `failed` iken Türkçe sebep (`lib/errors.ts`, doküman hata kodları).
@@ -194,7 +194,7 @@ Katalogda yerleşik şablonlar ve operatörün kuruma yayımladıkları (SK) ayn
 **Şimdilik değil** (o sürüm için kapanır, daha yenisinde yeniden çıkar).
 
 ### Operatör konsolu › Şablonlar (SK, ADR-080)
-`ops.<alan adı>/yonetim/sablonlar`; `platform-operator` ve `catalog-editor` (katalog editörü menüde yalnızca bunu
+`ops.<alan adı>/ops/templates`; `platform-operator` ve `catalog-editor` (katalog editörü menüde yalnızca bunu
 görür, konsol girişi onu buraya yönlendirir). Liste: konsol şablonları önce (durum Taslak / Yayında / Geri çekildi,
 son sürüm, hedef, kullanan kurum ve asistan sayısı — yalnızca sayı), yerleşikler salt okunur; mobilde kart. **Yeni
 şablon**: YAML dosyası yükle / yapıştır (kurumun "Şablon olarak dışa aktar" dosyası olduğu gibi) ya da form. Ayrıntı:
@@ -213,13 +213,13 @@ Liste: ad, kaynak şablon, bağlı koleksiyonlar, son kullanım, rozet
 adımında **Kimler kullanabilir** (virgüllü grup; boş = herkes; yayın beklemeden geçerli, AY). Üye yalnızca
 erişebildiği yayındaki asistanları görür.
 
-**Yeni asistan** (`/asistanlar/yeni`): önce **başlangıç seçimi** — "Sıfırdan başla" (`?baslangic=bos`) ve "Şablondan
+**Yeni asistan** (`/assistants/new`): önce **başlangıç seçimi** — "Sıfırdan başla" (`?baslangic=bos`) ve "Şablondan
 başla" (`?baslangic=sablon`) iki büyük kart. Şablon seçimi çok şablon için tasarlandı: arama, kategori çipleri
 (şablonun `category` alanı), solda kaydırılabilir kompakt liste, sağda seçilenin önizlemesi (doğrulanmış / önizleme,
 kategori, açıklama, araçlar, uygun dokümanlar, değerlendirme, örnek sorular) ve "Bu şablonla devam et" (`?sablon=`).
 Mobilde önizleme listenin altında; seçince oraya kaydırılır. Eşleşme yoksa "Süzgeci temizle" / "Sıfırdan başla".
 Sihirbazın ilk adımında başlangıç özeti ("<ad> şablonu" / "Sıfırdan") ve "Değiştir".
-**Katalog** (`/asistanlar/katalog`) aynı şablon tarayıcısını kullanır; önizlemede "Kullan" (ad + koleksiyonla hızlı
+**Katalog** (`/assistants/catalog`) aynı şablon tarayıcısını kullanır; önizlemede "Kullan" (ad + koleksiyonla hızlı
 oluştur) ve "Özelleştir" (sihirbaz şablonla açılır); üye yalnızca inceler.
 
 Düzenleme ekranı — **form, akış tasarımcısı değil** (ADR-006):
@@ -236,14 +236,14 @@ Düzenleme ekranı — **form, akış tasarımcısı değil** (ADR-006):
 Sağ panelde canlı test sohbeti. Değişiklik kaydedilmeden denenebilir.
 Yanıtta kaynak referansları gösterilir — hangi dokümanın hangi sayfasından geldiği.
 
-Uygulama (1.6): `/asistanlar` liste, `/asistanlar/katalog` şablon kartları + çatallama diyaloğu,
-`/asistanlar/$id` düzenleme. Formda talimat varsayılan gizli ("Talimatı düzenle"), "Şablondaki
+Uygulama (1.6): `/assistants` liste, `/assistants/catalog` şablon kartları + çatallama diyaloğu,
+`/assistants/$id` düzenleme. Formda talimat varsayılan gizli ("Talimatı düzenle"), "Şablondaki
 talimata dön". Sağda "Dene" paneli: form kirliyse taslakla (owner/admin), değilse kayıtlıyla; altında
 "Uygulamandan kullan" (`assistant:<slug>` + curl). Çıktı formatı seçimi 1.7'ye kaldı (şimdilik
 markdown). Üye listeyi görür ve sohbet eder, düzenleyemez. Onboarding 3. adımı: en az bir asistan.
 
-Adım adım form (1.10.4): oluşturma (`/asistanlar/yeni?sablon=`, katalogda "Özelleştir") ve düzenleme
-(`/asistanlar/$id`) aynı altı adımlı form — ① Temel (başlangıç isteğe bağlı: "Boş asistan" varsayılan, ya da bir şablon; ad, açıklama) ② Bilgi tabanı ③ Yetenekler
+Adım adım form (1.10.4): oluşturma (`/assistants/new?sablon=`, katalogda "Özelleştir") ve düzenleme
+(`/assistants/$id`) aynı altı adımlı form — ① Temel (başlangıç isteğe bağlı: "Boş asistan" varsayılan, ya da bir şablon; ad, açıklama) ② Bilgi tabanı ③ Yetenekler
 (yerleşik araçlar + kategoriye göre skill'ler) ④ Davranış (model, çıktı biçimi, sıcaklık, talimat)
 ⑤ Koruma (KVKK, 1.10.6'da dolar) ⑥ Dene ve yayınla. Adım URL'de (`?adim=`);
 ileri gitmek aradaki adımları doğrular, Enter bir sonraki adıma geçer. 1–5'te sağda canlı özet.
@@ -282,7 +282,7 @@ koleksiyonuna bağlar, yarın İK'yı da ekler, ertesi gün hukuku çıkarır.
 Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
 
 ### Sohbet (ADR-037)
-`/sohbet?ile=genel|<asistanId>|koleksiyon:<id>&k=<konuşmaId>` — herkes için; **üyeler girişte buraya düşer**
+`/chat?ile=genel|<asistanId>|koleksiyon:<id>&k=<konuşmaId>` — herkes için; **üyeler girişte buraya düşer**
 (Panel ve Playground yalnızca yönetici).
 - Solda kişinin **bütün** konuşmaları (Bugün / Dün / Son 7 gün / Daha eski), hedef adıyla; sil, hepsini sil.
   Mobilde "Geçmiş" çekmecesi. Sohbetleri yalnızca kişi görür (ADR-032).
@@ -309,7 +309,7 @@ LiteLLM "Test Key" düzeni: solda ayarlar, sağda sohbet.
   adımında "Playground'da aç".
 
 ### Ayarlar (MA)
-`/ayarlar` (kenar çubuğunda Kurum › **Ayarlar**; herkes açar, bölümler role göre): kurumun ayarları tek sayfada.
+`/settings` (kenar çubuğunda Kurum › **Ayarlar**; herkes açar, bölümler role göre): kurumun ayarları tek sayfada.
 Bölümler **Asistanlar** (owner/admin: Kurum talimatı, Yayın ve dört göz kuralları, Genel asistan), **Görevler** (Tam
 otonomi, Görev ayarları; üye salt okunur), **Güvenlik** (Koruma kuralları — üye salt okunur; İnternet erişimi —
 owner/admin), **Kurum** (Kurumsal giriş — owner/admin; Kullanıcılar ve Onay istekleri bağlantı kartı), **Entegrasyon**
@@ -317,11 +317,11 @@ owner/admin), **Kurum** (Kurumsal giriş — owner/admin; Kullanıcılar ve Onay
 seçici; bölüm URL'de (`?bolum=`). Üstte **arama** (`/` ile odak; `?q=`): ayar dizini `app/settings-index.ts` (ad,
 açıklama, anahtar sözcükler; iki dilde, Türkçe harf ve aksan duyarsız); asistana ve göreve özgü ayarlar (Web tarayıcısı,
 Kod çalıştırma, Soru içgörüleri) da çıkar, bağlantıyla. Sonuca tıklayınca bölüm açılır, ayara kayar ve kısa süre
-vurgulanır (`#kimlik`); sonuç yoksa önerilen sözcükler. Eski adresler yönlenir: `/koruma` → Güvenlik, `/kurumsal-giris`
-→ Kurum, `/asistanlar?sekme=ayarlar` → Asistanlar. Görevler sayfasının başlığında "Görev ayarları" bağlantısı.
+vurgulanır (`#kimlik`); sonuç yoksa önerilen sözcükler. Eski adresler yönlenir: `/guardrails` → Güvenlik, `/sso`
+→ Kurum, `/assistants?sekme=ayarlar` → Asistanlar. Görevler sayfasının başlığında "Görev ayarları" bağlantısı.
 
 ### Koruma kuralları (1.10.6)
-Ayarlar › Güvenlik (MA; eski `/koruma` adresi oraya yönlenir, `#internet-erisimi` korunur). Üstte durum kartı (açık/kapalı anahtarı, kural sayısı, son uygulama);
+Ayarlar › Güvenlik (MA; eski `/guardrails` adresi oraya yönlenir, `#internet-erisimi` korunur). Üstte durum kartı (açık/kapalı anahtarı, kural sayısı, son uygulama);
 KVKK paketi kartları (aç/kapa + Maskele/Engelle, gerçek etiket `[TCKN_REDACTED]`); "Kurumunun kuralları"
 (kelime / kalıp; `#` rakam, `?` harf, canlı örnek); Kapsam (doküman parçaları, model cevapları). Sağda
 (mobilde altta) **Metni dene**: formdaki kaydedilmemiş ayarlarla 400 ms gecikmeli önizleme, etiketler
@@ -420,9 +420,9 @@ penceresinde "Bağımlılık uyarıları" bölümü (engellemez); panelde "Dikka
 görünmez); bağlantı silme, araç kapatma (araç penceresinde bir aracın işareti kalkınca) ve skill silme onayında
 "Etkilenecek asistanlar".
 
-**Skill'ler (H4, ADR-045):** kenar çubuğunda Asistanlar grubunda "Skill'ler" (`/skiller`, owner/admin). İki sekme:
+**Skill'ler (H4, ADR-045):** kenar çubuğunda Asistanlar grubunda "Skill'ler" (`/skills`, owner/admin). İki sekme:
 **Kurumun** (liste: ad, açıklama, tür rozeti, yayın durumu; boş durumda "İlk skill'ini yaz") ve **Platform** (görev
-ve biçim grupları, kart başına "Yönergeyi oku"). Düzenleyici (`/skiller/yeni`, `/skiller/$slug`): ad → kısa ad
+ve biçim grupları, kart başına "Yönergeyi oku"). Düzenleyici (`/skills/new`, `/skills/$slug`): ad → kısa ad
 önerisi, tür seçimi (Görev / Biçim, açıklamalı), açıklama ("model bu metne bakıp ne zaman kullanacağına karar
 verir"), yönerge (karakter sayacı), ek dosyalar (görevde), yaşam döngüsü şeridi + Yayınla penceresi (istem
 enjeksiyonu uyarıları, yayındakine göre fark, sürüm notu), Sürümler (fark + "Bu sürüme dön"), Kullanan asistanlar,
@@ -482,16 +482,16 @@ Gruplar koleksiyon erişimini belirler; ilişki ekranda açıklanmalı.
 - **Bağlantı listesi:** "Kişisel hesap" / "Karma hesap" rozeti, "N kişi kendi hesabını bağladı", "Hesabımı bağla",
   "Herkesin hesabını kaldır" (onay penceresi). Kullanıcı kipinde "Kimlik bilgisi" yok.
 - **Sohbet:** `auth_required` adımında "<Sistem> hesabını bağla" kartı; dönüşte bildirim ("Hesabın bağlandı…").
-- **Bağlı hesaplarım** (`/hesaplarim`, kullanıcı menüsünden, her rol): bağlantı, durum (Bağlı / Bağlı değil, tarih),
+- **Bağlı hesaplarım** (`/accounts`, kullanıcı menüsünden, her rol): bağlantı, durum (Bağlı / Bağlı değil, tarih),
   Bağla / Kaldır. Belirteç ve süresi görünmez.
 
 ## Görevler (ADR-073, OT O1–O2; herkes kendi görevleri, yönetici hepsi)
 
-- **Liste** (`/gorevler`): ad, asistan, zamanlama (okunur: "Hafta içi 08:30"), durum (Etkin / Durdu + neden), son
+- **Liste** (`/tasks`): ad, asistan, zamanlama (okunur: "Hafta içi 08:30"), durum (Etkin / Durdu + neden), son
   çalışma; satırda "Şimdi çalıştır", "Durdur" / "Başlat"; üstte "Görev ekle", "Tümünü durdur" (onay penceresi).
 - **Form:** ad, yayındaki asistan, talimat, "Ne zaman çalışsın" (hafta içi / her gün / haftada bir / birkaç saatte bir /
   özel cron), e-posta bildirimi. Açıklama: görev oluşturanın hesabıyla çalışır, yalnızca okur.
-- **Ayrıntı** (`/gorevler/<id>`, e-postadaki bağlantı): bilgi, düzenle / sil, geçmiş (durum, süre, adım sayısı, "Cevabı
+- **Ayrıntı** (`/tasks/<id>`, e-postadaki bağlantı): bilgi, düzenle / sil, geçmiş (durum, süre, adım sayısı, "Cevabı
   göster", koşu ayrıntısına bağlantı). Boş geçmişte ve süren koşuda 5 sn'de bir yenilenir.
 - **O2:** menü herkese açık; üye kendi görevlerini görür, yönetici hepsini ("Başka bir kullanıcının" etiketi; düzenle
   yalnızca sahibine, "Tümünü durdur" yalnızca yöneticiye). Formda **Yazma** seçimi: "Yalnızca okur" / "Önerir, yazmaz" /

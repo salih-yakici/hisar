@@ -11,8 +11,8 @@ export function RecentActivity() {
   const activity = useActivity(true)
   const { t } = useTranslation()
   return (
-    <section aria-labelledby="etkinlik-baslik" className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
-      <h2 id="etkinlik-baslik" className="flex items-center gap-2 text-base font-semibold">
+    <section aria-labelledby="activity-title" className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
+      <h2 id="activity-title" className="flex items-center gap-2 text-base font-semibold">
         <HistoryIcon aria-hidden className="size-4 text-muted-foreground" />
         {t("Son etkinlikler")}
       </h2>

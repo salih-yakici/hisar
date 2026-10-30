@@ -60,7 +60,7 @@ class McpCatalogOut(BaseModel):
     name: str
     vendor: str
     category: str
-    hosting: Literal["kurum-ici", "bulut"]
+    hosting: Literal["on-prem", "cloud"]
     data_leaves: bool
     connectable: bool
     auth: Literal["none", "bearer", "api_key", "basic", "oauth"]
@@ -121,7 +121,7 @@ class McpConnectionOut(BaseModel):
     name: str
     catalog_slug: str | None
     url: str
-    hosting: Literal["kurum-ici", "bulut"]
+    hosting: Literal["on-prem", "cloud"]
     status: Literal["pending", "approved", "rejected"]
     review_note: str | None
     enabled_tools: list[str]

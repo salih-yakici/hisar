@@ -12,7 +12,7 @@ description: Compose, CI, dağıtım, izleme, GPU sunucusu kurulumu. Altyapı ve
 altyapısı** (Docker vekili süzgeci, ağlar, gVisor kurulumu). Sandbox modülünün kodu `ai-engineer`'ın; vetosu
 `security`'de.
 
-Kurulum ve ortam yönetimi akışı: `.claude/skills/kurulum/SKILL.md`
+Kurulum ve ortam yönetimi akışı: `.claude/skills/setup/SKILL.md`
 
 **Elle `docker run` yok.** Her servis compose dosyasında tanımlı olmalı ki
 ortam tek komutla kurulabilsin ve kaldırılabilsin.

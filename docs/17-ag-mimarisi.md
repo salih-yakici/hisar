@@ -1,7 +1,7 @@
 # Hisar ağ mimarisi ve erişim gereksinimleri
 
 Ağ ekibi için: hangi sunucu ne iş yapar, kim nereye hangi portla erişir, dışarıya ne açılır, ne kapalı kalır.
-Kapsam üretim; yazılım ayrıntısı yok. Sunucu tarafındaki geçiş adımları: `docs/16-uretim-gecisi.md`,
+Kapsam üretim; yazılım ayrıntısı yok. Sunucu tarafındaki geçiş adımları: `docs/16-production-cutoveri.md`,
 genel dağıtım: `docs/08-dagitim.md`.
 
 **Ölçüm:** Bölüm 5'teki portlar ve bölüm 4'teki "gözlenen" sütunu 2026-10-09'da iki sunucuda `ss` ve `tcpdump` ile

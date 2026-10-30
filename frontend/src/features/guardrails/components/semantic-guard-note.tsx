@@ -8,14 +8,14 @@ export function SemanticGuardNote() {
   return (
     <section
       role="note"
-      aria-labelledby="anlamsal-koruma"
+      aria-labelledby="semantic-guard"
       className="mb-6 flex gap-3 rounded-xl border bg-card p-4 shadow-xs"
     >
       <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
         <ScanEyeIcon aria-hidden className="size-4" />
       </span>
       <div className="flex min-w-0 flex-col gap-1">
-        <h2 id="anlamsal-koruma" className="text-sm font-semibold">
+        <h2 id="semantic-guard" className="text-sm font-semibold">
           {t("Anlamsal koruma: platform genelinde açık")}
         </h2>
         <p className="text-sm text-muted-foreground">

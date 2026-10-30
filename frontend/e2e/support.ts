@@ -170,7 +170,7 @@ export async function signInInvited(page: Page, email: string, password: string,
       await proceed.first().click()
     } else if (!loggedInFlow) {
       loggedInFlow = true
-      await page.goto("/hos-geldin")
+      await page.goto("/welcome")
       await page.getByRole("link", { name: "Giriş yap" }).first().click()
     } else {
       await page.waitForTimeout(1_000)

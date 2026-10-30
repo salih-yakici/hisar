@@ -35,7 +35,7 @@ export function TemplatesPanel() {
           )}
           action={
             <Button asChild>
-              <Link to="/yonetim/sablonlar/yeni">{t("İlk şablonu yükle")}</Link>
+              <Link to="/ops/templates/new">{t("İlk şablonu yükle")}</Link>
             </Button>
           }
         />
@@ -64,7 +64,7 @@ function TemplateName({ row }: { row: OpsTemplateRow }) {
   if (row.source === "builtin") return <span className="flex min-w-0 flex-col">{body}</span>
   return (
     <Link
-      to="/yonetim/sablonlar/$slug"
+      to="/ops/templates/$slug"
       params={{ slug: row.slug }}
       className="flex min-w-0 flex-col rounded-sm outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
     >

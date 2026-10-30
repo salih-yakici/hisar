@@ -27,11 +27,11 @@ denetim kaydına girer). Kataloğa eklemeden önce:
 4. **Bağlantı gerektiren talimat:** "önerilen bağlantılar" yorumu varsa talimatta bağlantı yokken ne yapacağını yaz.
 5. **Doğrulama:** `verified: false` kalır; doğrulanmış sayılmak için en az 40 senaryoluk değerlendirme gerekir.
 6. **Yükleme denemesi:** dosyayı `catalog/`'a koy, `cd backend && uv run pytest -q tests/modules/studio` (yükleyici
-   kuralları), commit; sunucuda `guncelle.sh`.
+   kuralları), commit; sunucuda `update.sh`.
 
 ## Konsoldan yayım (SK, ADR-080)
 
-Şablonu bütün kurumlara ya da seçtiklerine commit ve `guncelle.sh` olmadan yaymak için operatör konsolu › **Şablonlar**
+Şablonu bütün kurumlara ya da seçtiklerine commit ve `update.sh` olmadan yaymak için operatör konsolu › **Şablonlar**
 (`platform-operator` ya da yalnızca katalog için `catalog-editor`; hesap: `make kc-operator email=… rol=catalog-editor`).
 YAML'ı (yukarıdaki listeden geçmiş, kurumdan gelen dosya dahil) yükle → taslak → **Yayımla** (hedef: bütün kurumlar ya
 da kısa adla seçili kurumlar). Kurallar bu klasördeki şablonlarla aynı; `verified` ve `evaluation` yalnızca burada

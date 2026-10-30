@@ -25,7 +25,7 @@ async def test_portal_writes_bridge_reads_and_isolation(app_engine, tenants):
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     async with tenant_session(sessions, acme) as s:
         cid = await PgMcpRepository(s, acme).create("izin-api", "İzin API", None, "https://ik.acme.example.com/v1",
-                                                    "kurum-ici", "hacme_izin_api", None, None, None, kind="api")
+                                                    "on-prem", "hacme_izin_api", None, None, None, kind="api")
         repo = PgApiConnectionRepository(s, acme)
         await repo.create(cid, "api_key_header", "X-API-Key", BOX.seal("gizli", str(cid)), "manual", None, None, OPS)
         info = await repo.get(cid)

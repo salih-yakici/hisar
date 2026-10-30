@@ -72,9 +72,9 @@ export function QualityVsFeedbackChart({ insights }: { insights: AssistantInsigh
   const hasQuality = quality != null
   const gap = hasFeedback && hasQuality ? quality - rate : null
   return (
-    <section aria-labelledby="kiyas-baslik" className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
+    <section aria-labelledby="comparison-title" className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
       <div className="flex flex-col gap-1">
-        <h2 id="kiyas-baslik" className="text-base font-semibold">
+        <h2 id="comparison-title" className="text-base font-semibold">
           {t("Ölçülen kalite ve kullanıcı memnuniyeti")}
         </h2>
         <p className="text-[13px] text-muted-foreground" aria-live="polite">

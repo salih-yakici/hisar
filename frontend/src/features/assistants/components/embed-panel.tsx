@@ -23,9 +23,9 @@ export function EmbedPanel({ assistant }: { assistant: Assistant }) {
   const q = useEmbed(assistant.id)
   const { t } = useTranslation()
   return (
-    <section aria-labelledby="gomme-baslik" className="flex flex-col gap-4">
+    <section aria-labelledby="embed-title" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id="gomme-baslik" className="text-base font-semibold">
+        <h3 id="embed-title" className="text-base font-semibold">
           {t("Uygulamana göm")}
         </h3>
         {q.data && (
@@ -103,14 +103,14 @@ function EmbedForm({ assistant, data }: { assistant: Assistant; data: EmbedSetti
           <Switch checked={enabled} onCheckedChange={setEnabled} aria-label={t("Gömmeye izin ver")} />
         </label>
         <FormField
-          id="gomme-adresler"
+          id="embed-addresses"
           label={t("İzinli adresler")}
           help={t("Her satıra bir adres: https://ik.firma.com ya da https://*.firma.com. En fazla 10.")}
           error={save.isError ? errorMessage(save.error) : undefined}
         >
           {(aria) => (
             <Textarea
-              id="gomme-adresler"
+              id="embed-addresses"
               {...aria}
               rows={3}
               className="font-mono text-[13px]"

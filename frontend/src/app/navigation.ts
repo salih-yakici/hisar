@@ -30,27 +30,27 @@ import { k } from "@/lib/i18n"
 export interface NavItem {
   to:
     | "/"
-    | "/sohbet"
-    | "/analitik"
-    | "/koleksiyonlar"
-    | "/asistanlar"
-    | "/asistanlar/katalog"
-    | "/skiller"
+    | "/chat"
+    | "/analytics"
+    | "/collections"
+    | "/assistants"
+    | "/assistants/catalog"
+    | "/skills"
     | "/playground"
-    | "/gorevler"
-    | "/anahtarlar"
+    | "/tasks"
+    | "/api-keys"
     | "/mcp"
-    | "/kullanicilar"
-    | "/onaylar"
-    | "/ayarlar"
-    | "/yonetim/sso"
-    | "/yonetim/basvurular"
-    | "/yonetim/kurumlar"
-    | "/yonetim/asistan-sagligi"
-    | "/yonetim/fiyatlar"
-    | "/yonetim/mcp"
-    | "/yonetim/araclar"
-    | "/yonetim/sablonlar"
+    | "/users"
+    | "/approvals"
+    | "/settings"
+    | "/ops/sso"
+    | "/ops/applications"
+    | "/ops/tenants"
+    | "/ops/assistant-health"
+    | "/ops/prices"
+    | "/ops/mcp"
+    | "/ops/tools"
+    | "/ops/templates"
   label: string
   icon: LucideIcon
   /** Etkinlik eşlemesi: bu önekle başlayan ama daha özel bir öğeye ait olmayan yollar */
@@ -70,36 +70,36 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: k("Genel"),
     items: [
-      { to: "/sohbet", label: k("Sohbet"), icon: MessageSquareIcon },
+      { to: "/chat", label: k("Sohbet"), icon: MessageSquareIcon },
       { to: "/", label: k("Panel"), icon: LayoutDashboardIcon, exact: true, managerOnly: true },
-      { to: "/analitik", label: k("Analitik"), icon: BarChart3Icon, managerOnly: true },
+      { to: "/analytics", label: k("Analitik"), icon: BarChart3Icon, managerOnly: true },
     ],
   },
-  { label: k("Bilgi"), items: [{ to: "/koleksiyonlar", label: k("Koleksiyonlar"), icon: LibraryIcon }] },
+  { label: k("Bilgi"), items: [{ to: "/collections", label: k("Koleksiyonlar"), icon: LibraryIcon }] },
   {
     label: k("Asistanlar"),
     items: [
-      { to: "/asistanlar", label: k("Asistanlar"), icon: BotIcon },
-      { to: "/asistanlar/katalog", label: k("Katalog"), icon: BookOpenIcon, exact: true },
-      { to: "/skiller", label: k("Skill'ler"), icon: SparklesIcon, managerOnly: true },
+      { to: "/assistants", label: k("Asistanlar"), icon: BotIcon },
+      { to: "/assistants/catalog", label: k("Katalog"), icon: BookOpenIcon, exact: true },
+      { to: "/skills", label: k("Skill'ler"), icon: SparklesIcon, managerOnly: true },
       { to: "/playground", label: k("Playground"), icon: FlaskConicalIcon, managerOnly: true },
-      { to: "/gorevler", label: k("Görevler"), icon: AlarmClockIcon },
+      { to: "/tasks", label: k("Görevler"), icon: AlarmClockIcon },
     ],
   },
   {
     label: k("Entegrasyon"),
     items: [
       { to: "/mcp", label: k("MCP"), icon: PlugIcon, managerOnly: true },
-      { to: "/anahtarlar", label: k("API anahtarları"), icon: KeyRoundIcon },
+      { to: "/api-keys", label: k("API anahtarları"), icon: KeyRoundIcon },
     ],
   },
   {
     label: k("Kurum"),
     items: [
-      { to: "/kullanicilar", label: k("Kullanıcılar"), icon: UsersIcon },
-      { to: "/onaylar", label: k("Onay istekleri"), icon: CheckCheckIcon, managerOnly: true },
+      { to: "/users", label: k("Kullanıcılar"), icon: UsersIcon },
+      { to: "/approvals", label: k("Onay istekleri"), icon: CheckCheckIcon, managerOnly: true },
       // MA: kurumun ayarları tek sayfada (koruma, internet erişimi, kurumsal giriş, asistan ve görev ayarları)
-      { to: "/ayarlar", label: k("Ayarlar"), icon: SettingsIcon },
+      { to: "/settings", label: k("Ayarlar"), icon: SettingsIcon },
     ],
   },
 ]
@@ -111,14 +111,14 @@ export const OPS_NAV_GROUPS: NavGroup[] = [
   {
     label: k("Operatör"),
     items: [
-      { to: "/yonetim/basvurular", label: k("Başvurular"), icon: InboxIcon },
-      { to: "/yonetim/kurumlar", label: k("Kurumlar"), icon: Building2Icon },
-      { to: "/yonetim/asistan-sagligi", label: k("Asistan sağlığı"), icon: ActivityIcon },
-      { to: "/yonetim/fiyatlar", label: k("Fiyatlar"), icon: TagIcon },
-      { to: "/yonetim/mcp", label: k("MCP onayları"), icon: PlugIcon },
-      { to: "/yonetim/sso", label: k("SSO onayları"), icon: LogInIcon },
-      { to: "/yonetim/sablonlar", label: k("Şablonlar"), icon: LayoutTemplateIcon, catalogEditor: true },
-      { to: "/yonetim/araclar", label: k("Araçlar"), icon: WrenchIcon },
+      { to: "/ops/applications", label: k("Başvurular"), icon: InboxIcon },
+      { to: "/ops/tenants", label: k("Kurumlar"), icon: Building2Icon },
+      { to: "/ops/assistant-health", label: k("Asistan sağlığı"), icon: ActivityIcon },
+      { to: "/ops/prices", label: k("Fiyatlar"), icon: TagIcon },
+      { to: "/ops/mcp", label: k("MCP onayları"), icon: PlugIcon },
+      { to: "/ops/sso", label: k("SSO onayları"), icon: LogInIcon },
+      { to: "/ops/templates", label: k("Şablonlar"), icon: LayoutTemplateIcon, catalogEditor: true },
+      { to: "/ops/tools", label: k("Araçlar"), icon: WrenchIcon },
     ],
   },
 ]

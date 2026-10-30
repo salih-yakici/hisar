@@ -13,12 +13,12 @@ export function KeysSummary() {
   const { t } = useTranslation()
   const formatSpend = useFormatSpend()
   return (
-    <section aria-labelledby="anahtar-ozet-baslik" className="flex flex-col gap-3 rounded-lg border bg-card p-5">
+    <section aria-labelledby="key-summary-title" className="flex flex-col gap-3 rounded-lg border bg-card p-5">
       <div className="flex items-center justify-between gap-4">
-        <h2 id="anahtar-ozet-baslik" className="text-[15px] font-medium">
+        <h2 id="key-summary-title" className="text-[15px] font-medium">
           {t("API anahtarları")}
         </h2>
-        <Link to="/anahtarlar" className="text-[13px] text-primary underline-offset-4 hover:underline">
+        <Link to="/api-keys" className="text-[13px] text-primary underline-offset-4 hover:underline">
           {t("Anahtarları yönet")}
         </Link>
       </div>

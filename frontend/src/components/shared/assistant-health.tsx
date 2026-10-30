@@ -47,9 +47,9 @@ const seconds = (ms: number) =>
 export function AssistantHealthPanel({ report, overview }: { report: AssistantHealthReport; overview?: ReactNode }) {
   const { t } = useTranslation()
   return (
-    <section aria-labelledby="saglik-baslik" className="flex flex-col gap-4">
+    <section aria-labelledby="health-title" className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 id="saglik-baslik" className="text-lg font-semibold">
+        <h2 id="health-title" className="text-lg font-semibold">
           {t("Asistan sağlığı")}
         </h2>
         <p className="text-sm text-muted-foreground">
@@ -378,7 +378,7 @@ function RecentErrors({ rows }: { rows: RecentError[] }) {
               )}
               {e.run_id && (
                 <Link
-                  to="/analitik/kosular/$runId"
+                  to="/analytics/runs/$runId"
                   params={{ runId: e.run_id }}
                   className="shrink-0 rounded-sm text-xs font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
                 >

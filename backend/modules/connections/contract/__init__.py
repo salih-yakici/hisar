@@ -109,7 +109,7 @@ from modules.connections.contract.rules import (  # noqa: E402, F401
 
 # --- Bağlantılar (ADR-021 MCP, ADR-051 REST API): portal ve ops-api router'larının kullandığı tipler ve servisler ---
 
-Hosting = Literal["kurum-ici", "bulut"]
+Hosting = Literal["on-prem", "cloud"]
 # api_key: X-API-Key başlığı; basic: sır "kullanıcı:anahtar", LiteLLM base64'ler (Atlassian Cloud, ADR-040)
 Auth = Literal["none", "bearer", "api_key", "basic", "oauth"]
 Status = Literal["pending", "approved", "rejected"]

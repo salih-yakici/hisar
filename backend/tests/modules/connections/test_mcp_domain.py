@@ -73,7 +73,7 @@ def test_write_tools_need_approval_list_and_destructive_never():
 
 
 def _conn(status, tools, sid="srv-1"):
-    return McpConnection(uuid.uuid4(), "ik", "İK", None, "https://x.com", "kurum-ici", status, None, sid,
+    return McpConnection(uuid.uuid4(), "ik", "İK", None, "https://x.com", "on-prem", status, None, sid,
                          "hx_ik", tuple(tools), datetime.now(UTC), None)
 
 
@@ -81,7 +81,7 @@ def test_team_permissions_skip_pending_and_toolless():
     perms = team_permissions([_conn("approved", ["oku"]), _conn("approved", [], "srv-2"),
                               _conn("pending", ["oku"], "srv-3"), _conn("rejected", ["oku"], "srv-4")])
     assert perms == {"srv-1": ["oku"]}                          # boş liste LiteLLM'de "hepsi" olabilir: hiç verilmez
-    writer = McpConnection(uuid.uuid4(), "j", "J", None, "https://x.com", "bulut", "approved", None, "srv-5", "hx_j",
+    writer = McpConnection(uuid.uuid4(), "j", "J", None, "https://x.com", "cloud", "approved", None, "srv-5", "hx_j",
                            (), datetime.now(UTC), None, ("yaz",))
     assert team_permissions([writer]) == {"srv-5": ["yaz"]}     # yalnızca yazma aracı açık bağlantı da izinde
 

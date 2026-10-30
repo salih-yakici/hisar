@@ -37,7 +37,7 @@ export function McpPicker({ form }: { form: Form }) {
     .sort((a, b) => Number(chosen.includes(b.slug)) - Number(chosen.includes(a.slug)))
   return (
     <CapabilitySection
-      id="yetenek-mcp"
+      id="capability-mcp"
       icon={PlugIcon}
       title={t("Bağlı sistemler (MCP)")}
       selected={chosen.length}
@@ -119,10 +119,10 @@ export function McpPicker({ form }: { form: Form }) {
           render={({ field }) => (
             <div className="mt-4 flex items-start justify-between gap-4 rounded-lg border border-warning/30 bg-warning/5 p-3">
               <div className="flex min-w-0 flex-col gap-1">
-                <label htmlFor="wz-mcp-yazma" className="text-sm font-medium">
+                <label htmlFor="wz-mcp-write" className="text-sm font-medium">
                   {t("Onaylı yazma")}
                 </label>
-                <p id="wz-mcp-yazma-aciklama" className="text-[13px] break-words text-muted-foreground">
+                <p id="wz-mcp-write-description" className="text-[13px] break-words text-muted-foreground">
                   {t(
                     "Asistan şu araçlarla değişiklik yapabilir: {{tools}}. Her işlemden önce sohbette ne yapacağını gösterir; kullanıcı onaylamazsa hiçbir şey yazılmaz. API'de aşağıdaki seçimle, gömülü pencerede Sitene göm ayarıyla açılır.",
                     { tools: writeTools.join(", ") }
@@ -130,8 +130,8 @@ export function McpPicker({ form }: { form: Form }) {
                 </p>
               </div>
               <Switch
-                id="wz-mcp-yazma"
-                aria-describedby="wz-mcp-yazma-aciklama"
+                id="wz-mcp-write"
+                aria-describedby="wz-mcp-write-description"
                 checked={field.value}
                 onCheckedChange={field.onChange}
               />

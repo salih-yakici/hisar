@@ -45,7 +45,7 @@ export function ApiPanel({ collection, onEdit }: { collection: Collection; onEdi
       ) : (
         <p className="text-[13px] text-muted-foreground">
           {t("API erişimi açık. İsteklerde kurumunun bir API anahtarını kullan;")}{" "}
-          <Link to="/anahtarlar" className="text-foreground underline underline-offset-4">
+          <Link to="/api-keys" className="text-foreground underline underline-offset-4">
             {t("anahtar oluştur")}
           </Link>
           .

@@ -119,12 +119,12 @@ export function RuleEditor({
       </DialogHeader>
 
       <FormField
-        id={`${uid}-ad`}
+        id={`${uid}-name`}
         label={t("Kural adı")}
         error={touched && !name.trim() ? t("Kurala bir ad ver.") : undefined}
       >
         {(aria) => (
-          <Input id={`${uid}-ad`} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} {...aria} />
+          <Input id={`${uid}-name`} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} {...aria} />
         )}
       </FormField>
 
@@ -148,9 +148,9 @@ export function RuleEditor({
             </NativeSelect>
           )}
         </FormField>
-        <FormField id={`${uid}-arac`} label={t("Araç")}>
+        <FormField id={`${uid}-tool`} label={t("Araç")}>
           {(aria) => (
-            <NativeSelect id={`${uid}-arac`} value={tool} onChange={(e) => setTool(e.target.value)} {...aria}>
+            <NativeSelect id={`${uid}-tool`} value={tool} onChange={(e) => setTool(e.target.value)} {...aria}>
               <NativeSelectOption value={ALL}>{t("Bütün araçlar")}</NativeSelectOption>
               {(tools.data?.tools ?? []).map((x) => (
                 <NativeSelectOption key={x.name} value={x.name}>
@@ -254,7 +254,7 @@ export function RuleEditor({
               >
                 <input
                   type="radio"
-                  name={`${uid}-sonuc`}
+                  name={`${uid}-result`}
                   className="size-4 accent-[var(--primary)]"
                   checked={effect === value}
                   disabled={disabled}

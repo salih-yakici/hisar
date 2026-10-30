@@ -30,8 +30,8 @@ export function CollectionPicker({
           components={{
             link: (
               <Link
-                to="/koleksiyonlar"
-                search={{ olustur: true }}
+                to="/collections"
+                search={{ create: true }}
                 target="_blank"
                 rel="noopener"
                 className="text-primary underline-offset-4 hover:underline"
