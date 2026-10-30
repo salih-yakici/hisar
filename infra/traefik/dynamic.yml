@@ -95,6 +95,12 @@ http:
       middlewares: [deny]
       service: portal-api
       priority: 20
+    # Portal sayfası: adı /api ile başlıyor ama API değil (portal-api-closed'ın önüne geçer)
+    portal-page-api-keys:
+      rule: Host(`{{ env "PORTAL_HOST" }}`) && Path(`/api-keys`)
+      entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
+      service: portal
+      priority: 30
     portal:
       rule: Host(`{{ env "PORTAL_HOST" }}`)
       entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']

@@ -24,6 +24,7 @@ check open GET  "$P" /api/auth/login
 check open GET  "$P" /api/tenants/me
 check open GET  "$P" /api/users
 check open GET  "$P" /api/api-keys
+check open GET  "$P" /api-keys
 check spa  GET  "$P" /
 check spa  GET  "$P" /users
 check open GET  "$A" /health/liveliness
