@@ -73,7 +73,7 @@ export function AssistantView({
         <div className="flex gap-2">
           {chatTarget && (
             <Button asChild variant="outline" size="sm">
-              <Link to="/chat" search={{ ile: chatTarget }}>
+              <Link to="/chat" search={{ assistant: chatTarget }}>
                 <MessageSquareIcon aria-hidden /> {t("Sohbette dene")}
               </Link>
             </Button>

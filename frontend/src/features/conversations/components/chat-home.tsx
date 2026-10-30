@@ -25,7 +25,7 @@ import { k } from "@/lib/i18n"
 import { ConversationList } from "./conversation-list"
 import { GENERAL_VALUE, TargetPicker } from "./target-picker"
 
-const COLLECTION_PREFIX = "koleksiyon:"
+const COLLECTION_PREFIX = "collection:"
 
 const GENERAL_EXAMPLES = [
   k("Bu metni daha resmi bir dille yeniden yaz"),
@@ -43,7 +43,7 @@ export interface ChatAssistant {
   code_exec?: boolean
 }
 
-/** URL değeri (`ile`) ↔ konuşma hedefi: genel | <asistan kimliği> | koleksiyon:<kimlik>. */
+/** URL değeri (`assistant`) ↔ konuşma hedefi: genel | <asistan kimliği> | collection:<kimlik>. */
 export function parseTarget(value: string): ConversationTarget {
   if (value === GENERAL_VALUE) return { kind: "general" }
   if (value.startsWith(COLLECTION_PREFIX)) return { kind: "collection", id: value.slice(COLLECTION_PREFIX.length) }
@@ -70,7 +70,7 @@ export function ChatHome({
 }: {
   value: string
   conversationId: string | null
-  onNavigate: (next: { ile: string; k?: string }) => void
+  onNavigate: (next: { assistant: string; conversation?: string }) => void
   generalEnabled: boolean
   assistants: ChatAssistant[]
   /** Soru konuları açıksa çalışana not (ADR-033); genel asistanın soruları saklanmaz, orada gösterilmez */
@@ -85,10 +85,10 @@ export function ChatHome({
   const [historyOpen, setHistoryOpen] = useState(false)
   const target = parseTarget(value)
   const openConversation = (c: Conversation) => {
-    onNavigate({ ile: valueOf(targetOf(c)), k: c.id })
+    onNavigate({ assistant: valueOf(targetOf(c)), conversation: c.id })
     setHistoryOpen(false)
   }
-  const startNew = () => onNavigate({ ile: value })
+  const startNew = () => onNavigate({ assistant: value })
   const current = target.kind === "assistant" ? assistants.find((a) => a.id === target.id) : undefined
   const speakerName =
     target.kind === "general"
@@ -144,7 +144,7 @@ export function ChatHome({
             {speakerAvatar("md")}
             <TargetPicker
               value={value}
-              onChange={(next) => onNavigate({ ile: next })}
+              onChange={(next) => onNavigate({ assistant: next })}
               generalEnabled={generalEnabled}
               assistants={assistants.map((a) => ({ value: a.id, label: a.name }))}
               extra={
@@ -181,7 +181,7 @@ export function ChatHome({
           key={value}
           target={target}
           conversationId={conversationId}
-          onActive={(id) => onNavigate({ ile: value, k: id })}
+          onActive={(id) => onNavigate({ assistant: value, conversation: id })}
           onNew={startNew}
           intro={introOf(t, target, assistants)}
           examples={target.kind === "general" ? GENERAL_EXAMPLES.map((e) => t(e)) : []}

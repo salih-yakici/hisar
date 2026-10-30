@@ -97,7 +97,7 @@ export function StepTry({
                 </Button>
               ) : (
                 <Button asChild variant="outline" size="sm">
-                  <Link to="/chat" search={{ ile: assistant.id }}>
+                  <Link to="/chat" search={{ assistant: assistant.id }}>
                     <MessageSquareIcon aria-hidden /> {t("Sohbette aç")}
                   </Link>
                 </Button>

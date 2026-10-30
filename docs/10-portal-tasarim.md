@@ -282,7 +282,7 @@ koleksiyonuna bağlar, yarın İK'yı da ekler, ertesi gün hukuku çıkarır.
 Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
 
 ### Sohbet (ADR-037)
-`/chat?ile=genel|<asistanId>|koleksiyon:<id>&k=<konuşmaId>` — herkes için; **üyeler girişte buraya düşer**
+`/chat?assistant=genel|<asistanId>|collection:<id>&conversation=<konuşmaId>` — herkes için; **üyeler girişte buraya düşer**
 (Panel ve Playground yalnızca yönetici).
 - Solda kişinin **bütün** konuşmaları (Bugün / Dün / Son 7 gün / Daha eski), hedef adıyla; sil, hepsini sil.
   Mobilde "Geçmiş" çekmecesi. Sohbetleri yalnızca kişi görür (ADR-032).

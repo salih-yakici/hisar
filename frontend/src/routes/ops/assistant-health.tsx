@@ -8,17 +8,17 @@ import { AssistantHealthOverview, HEALTH_PERIODS } from "@/features/ops/componen
 const DAYS = HEALTH_PERIODS.map((p) => p.days) as readonly number[]
 
 export const Route = createFileRoute("/ops/assistant-health")({
-  validateSearch: (s: Record<string, unknown>): { gun?: number } => ({
-    gun: DAYS.includes(Number(s.gun)) ? Number(s.gun) : undefined,
+  validateSearch: (s: Record<string, unknown>): { days?: number } => ({
+    days: DAYS.includes(Number(s.days)) ? Number(s.days) : undefined,
   }),
   component: AssistantHealthPage,
 })
 
 function AssistantHealthPage() {
   const { t } = useTranslation()
-  const { gun } = Route.useSearch()
+  const { days: selected } = Route.useSearch()
   const navigate = Route.useNavigate()
-  const days = gun ?? 1
+  const days = selected ?? 1
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -30,7 +30,7 @@ function AssistantHealthPage() {
           <NativeSelect
             aria-label={t("Dönem")}
             value={String(days)}
-            onChange={(e) => void navigate({ search: { gun: Number(e.target.value) } })}
+            onChange={(e) => void navigate({ search: { days: Number(e.target.value) } })}
           >
             {HEALTH_PERIODS.map((p) => (
               <option key={p.days} value={p.days}>

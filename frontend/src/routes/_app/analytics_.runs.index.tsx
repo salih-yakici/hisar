@@ -19,8 +19,8 @@ const searchSchema = z.object({
     .optional()
     .catch(undefined),
   assistant: z.string().max(80).optional().catch(undefined),
-  kanal: z.string().max(20).optional().catch(undefined),
-  sonuc: z.string().max(20).optional().catch(undefined),
+  channel: z.string().max(20).optional().catch(undefined),
+  outcome: z.string().max(20).optional().catch(undefined),
 })
 
 export const Route = createFileRoute("/_app/analytics_/runs/")({
@@ -81,15 +81,15 @@ function RunsPage() {
     <div className="flex flex-col gap-6">
       {header}
       <RunsList
-        filters={{ start, end, assistant: search.assistant, channel: search.kanal, finish: search.sonuc }}
+        filters={{ start, end, assistant: search.assistant, channel: search.channel, finish: search.outcome }}
         assistants={options}
         onFilters={(next) =>
           void navigate({
             search: (cur) => ({
               ...cur,
               ...("assistant" in next ? { assistant: next.assistant } : {}),
-              ...("channel" in next ? { kanal: next.channel } : {}),
-              ...("finish" in next ? { sonuc: next.finish } : {}),
+              ...("channel" in next ? { channel: next.channel } : {}),
+              ...("finish" in next ? { outcome: next.finish } : {}),
             }),
             replace: true,
           })

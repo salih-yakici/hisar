@@ -14,10 +14,10 @@ import { QUESTION_NOTICE } from "@/features/tenant/question-notice"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 
 const searchSchema = z.object({
-  /** genel | <asistan kimliği> | koleksiyon:<kimlik> */
-  ile: z.string().max(60).optional().catch(undefined),
+  /** genel | <asistan kimliği> | collection:<kimlik> */
+  assistant: z.string().max(60).optional().catch(undefined),
   /** açık konuşma */
-  k: z.string().uuid().optional().catch(undefined),
+  conversation: z.string().uuid().optional().catch(undefined),
 })
 
 export const Route = createFileRoute("/_app/chat")({
@@ -29,7 +29,7 @@ export const Route = createFileRoute("/_app/chat")({
 function ChatPage() {
   const { t } = useTranslation()
   useDocumentTitle(t("Sohbet"))
-  const { ile, k } = Route.useSearch()
+  const { assistant, conversation } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const tenant = useTenant()
   const assistants = useAssistants()
@@ -49,7 +49,7 @@ function ChatPage() {
       code_exec: !!a.definition.code_exec,
     }))
   const fallback = generalEnabled ? GENERAL_VALUE : list[0]?.id
-  if (!fallback && !ile) {
+  if (!fallback && !assistant) {
     return (
       <>
         <PageHeader title={t("Sohbet")} />
@@ -63,15 +63,20 @@ function ChatPage() {
   }
   // Kapatılmış genel asistan ya da silinmiş asistan bağlantısı: varsayılana düş
   const known =
-    ile && (ile === GENERAL_VALUE ? generalEnabled : ile.startsWith("koleksiyon:") || list.some((a) => a.id === ile))
-  const value = known ? ile : (fallback ?? GENERAL_VALUE)
+    assistant &&
+    (assistant === GENERAL_VALUE
+      ? generalEnabled
+      : assistant.startsWith("collection:") || list.some((a) => a.id === assistant))
+  const value = known ? assistant : (fallback ?? GENERAL_VALUE)
   return (
     <div className="flex flex-col gap-4">
       <h1 className="sr-only">{t("Sohbet")}</h1>
       <ChatHome
         value={value}
-        conversationId={k ?? null}
-        onNavigate={(next) => void navigate({ search: next, replace: !next.k || next.k === k })}
+        conversationId={conversation ?? null}
+        onNavigate={(next) =>
+          void navigate({ search: next, replace: !next.conversation || next.conversation === conversation })
+        }
         generalEnabled={generalEnabled}
         assistants={list}
         notice={tenant.data.question_insights ? t(QUESTION_NOTICE) : undefined}
