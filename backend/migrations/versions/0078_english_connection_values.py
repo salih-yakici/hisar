@@ -4,8 +4,8 @@ Revision ID: 0078
 Revises: 0077
 
 `hosting`: `kurum-ici` → `on-prem`, `bulut` → `cloud`; katalog kartları `kurum-api` → `org-api`, `veritabani` →
-`database`, `kurum-ik-demo` → `org-hr-demo`. Kurum kurum (RLS + FORCE); operatör kuyruğu `mcp_review_queue` tetikleyiciyle yalnızca
-ad ve durumu güncellediği için ayrıca çevrilir. Geri dönüşte veri çevrilmez.
+`database`, `kurum-ik-demo` → `org-hr-demo`. Kurum kurum (RLS + FORCE); operatör kuyruğu `mcp_review_queue`
+tetikleyiciyle yalnızca ad ve durumu güncellediği için ayrıca çevrilir. Geri dönüşte veri çevrilmez.
 """
 import sqlalchemy as sa
 from alembic import op
