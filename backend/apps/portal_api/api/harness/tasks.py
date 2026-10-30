@@ -20,6 +20,7 @@ from apps.portal_api.api.harness.schemas import (
     TaskSettingsIn,
     TaskSettingsOut,
     TasksStoppedOut,
+    TaskTranscriptOut,
     TaskTriggerIn,
     TaskTriggerOut,
     TaskWeeklyOut,
@@ -248,6 +249,13 @@ async def forget_memory(task_id: UUID, key: str, principal: Principal = Depends(
                         svc: TaskService = Depends(get_task_service)):
     await svc.forget(principal, task_id, key)
     return Response(status_code=204)
+
+
+@router.get("/{task_id}/runs/{run_id}/transcript", response_model=TaskTranscriptOut)
+async def transcript(task_id: UUID, run_id: UUID, principal: Principal = Depends(current_principal),
+                     svc: TaskService = Depends(get_task_service)):
+    """Koşunun dökümü (GK): plan, adımlar, cevap; yalnızca görevin sahibine. Koşu sürerken yoklanır."""
+    return TaskTranscriptOut(**asdict(await svc.transcript(principal, task_id, run_id)))
 
 
 @router.get("/{task_id}/runs", response_model=list[TaskRunOut])

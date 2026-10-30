@@ -2,6 +2,7 @@
 satırla tutarlı; tetikte sahibi / asistan / erişim / üst üste hata / günlük sınır denetlenir; koşu sahibinin
 kimliği ve gruplarıyla, görev kimlikli anahtarla başlar."""
 import uuid
+from dataclasses import replace
 
 import pytest
 from prometheus_client import REGISTRY
@@ -259,3 +260,19 @@ async def test_approval_inbox_is_owners_and_decision_uses_fresh_task_key(client,
     t2 = world.add_user(t, "u-uye", role=Role.MEMBER)
     await sign_in(client, idp, claims(t2.subject, "acme"))
     assert (await client.get("/tasks/approvals")).json() == []                # başkasının onayı görünmez
+
+
+async def test_transcript_only_for_owner_with_steps_and_answer(client, idp, world, scheduler):
+    """GK: koşu dökümü görevin sahibine; bilinmeyen koşu ve başkasının görevi 404."""
+    from modules.harness.domain.tasks import TaskRunRecord
+    _, _, task = await _task(client, world, idp, scheduler)
+    tid, rid = uuid.UUID(task["id"]), uuid.uuid4()
+    world.task_run_records = {(tid, rid): TaskRunRecord("completed", None, {
+        "text": "Bitti.", "steps": [{"tool": "write_todos", "ok": True, "arguments": {"todos": []}}],
+        "files": []}, None)}
+    r = await client.get(f"/tasks/{tid}/runs/{rid}/transcript")
+    assert r.status_code == 200 and r.json()["answer"] == "Bitti." and r.json()["steps"][0]["tool"] == "write_todos"
+    assert (await client.get(f"/tasks/{tid}/runs/{uuid.uuid4()}/transcript")).status_code == 404
+    tenant, row = world.agent_tasks[tid]
+    world.agent_tasks[tid] = (tenant, replace(row, owner_subject="baskasi"))       # yönetici de olsa başkasının
+    assert (await client.get(f"/tasks/{tid}/runs/{rid}/transcript")).status_code == 404

@@ -9380,6 +9380,59 @@
         "title": "TaskSettingsOut",
         "type": "object"
       },
+      "TaskTranscriptOut": {
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "files": {
+            "default": [],
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "steps": {
+            "default": [],
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "TaskTranscriptOut",
+        "type": "object"
+      },
       "TaskTriggerIn": {
         "properties": {
           "mode": {
@@ -9532,6 +9585,11 @@
           },
           "slug": {
             "title": "Slug",
+            "type": "string"
+          },
+          "task_prompt": {
+            "default": "",
+            "title": "Task Prompt",
             "type": "string"
           },
           "verified": {
@@ -17522,6 +17580,57 @@
           }
         },
         "summary": "History"
+      }
+    },
+    "/tasks/{task_id}/runs/{run_id}/transcript": {
+      "get": {
+        "description": "Koşunun dökümü (GK): plan, adımlar, cevap; yalnızca görevin sahibine. Koşu sürerken yoklanır.",
+        "operationId": "transcript_tasks__task_id__runs__run_id__transcript_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskTranscriptOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Transcript"
       }
     },
     "/tasks/{task_id}/trigger": {

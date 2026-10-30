@@ -148,3 +148,22 @@ async def test_first_plan_goes_to_approval_card_then_updates_do_not():
     done = await runner.handle(PORTAL, ask("Onay", hisar_action={"id": card["id"], "decision": "approve"}))
     assert "pending_action" not in done.body["metadata"]                            # güncelleme sorulmaz
     assert done.body["choices"][0]["message"]["content"] == "Bitti."
+
+
+async def test_live_steps_read_running_subtask_from_real_checkpoints():
+    """GK: alt görev onayda dururken kök ve iç içe grafiğin gerçek checkpoint'inden adımlar okunur."""
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    from modules.harness.services.task_transcript import live_steps
+    saver, pending = InMemorySaver(), Pending()
+    model = ScriptedModel(tool_call("sub_task", {"skill": "kayit", "task": "Aç"}, cid="s1"),
+                          tool_call("jira__searchJiraIssuesUsingJql", {"jql": "x"}, cid="r1"),
+                          tool_call("jira__createJiraIssue", ARGS, cid="w1"))
+    runner = AgentRunner(model, Limits(mcp_action_ttl_s=900), Search(), Library(), ConcurrencyGate(),
+                         Store(StoredAssistant("jira-asistani", "Jira", ORCH, ())), {"kayit": skill()}, Dir(), Client(),
+                         pending=pending, checkpoints=checkpoints_of(saver))
+    await runner.handle(PORTAL, ask())
+    (row,) = pending.rows.values()
+    steps = await live_steps(saver, row[2].thread_id)
+    assert [s["tool"] for s in steps] == ["sub_task:kayit"] and steps[0]["running"] is True
+    assert steps[0]["steps"][0]["tool"] == "mcp:Atlassian Cloud/searchJiraIssuesUsingJql"

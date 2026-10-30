@@ -1,6 +1,7 @@
 /** Görev onay kutusu (OT O2): kendi görevlerinin onay bekleyen yazma işlemleri (kademe 2). Karar yalnızca sahibin;
  * koşu arka planda kaldığı yerden sürer. Bekleyen yoksa bölüm hiç görünmez. */
 import { useState } from "react"
+import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { ActionApproval } from "@/components/shared/chat/action-approval"
@@ -32,7 +33,7 @@ export function TaskApprovals() {
   )
 }
 
-function ApprovalItem({ approval: a }: { approval: TaskApproval }) {
+export function ApprovalItem({ approval: a }: { approval: TaskApproval }) {
   const { t } = useTranslation()
   const decide = useDecideTaskAction()
   const [decided, setDecided] = useState<"deciding-approve" | "deciding-reject">()
@@ -60,7 +61,15 @@ function ApprovalItem({ approval: a }: { approval: TaskApproval }) {
   return (
     <li className="flex flex-col gap-1.5">
       <span className="text-xs text-muted-foreground">
-        {t("{{name}} · {{date}}", { name: a.task_name, date: formatDateTime(a.since) })}
+        {t("{{name}} · {{date}}", { name: a.task_name, date: formatDateTime(a.since) })}{" "}
+        <Link
+          to="/tasks/$taskId"
+          params={{ taskId: a.task_id }}
+          search={{ run: a.run_id }}
+          className="underline-offset-4 hover:underline"
+        >
+          {t("Koşuyu aç")}
+        </Link>
       </span>
       <ActionApproval
         action={{

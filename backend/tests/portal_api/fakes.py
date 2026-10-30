@@ -355,6 +355,9 @@ class _FakeTasks:
         return next((r.get("answer") for r in self._runs(task_id) if r["id"] == run_id and r["status"] == "success"),
                     None)
 
+    async def run_record(self, task_id, run_id):
+        return self._w.__dict__.get("task_run_records", {}).get((task_id, run_id))
+
     async def history(self, task_id, limit):
         from modules.harness.domain.tasks import TaskRun
         return [TaskRun(r["id"], r["status"], r["at"], None, r.get("answer"), None, 0)

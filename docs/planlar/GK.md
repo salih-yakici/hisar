@@ -1,6 +1,6 @@
 # Plan: GK — Görev koşusunu canlı izleme, onay akışın içinde, görev isteği
 
-**Durum: taslak, TL onayı bekliyor.** TL (2026-10-29, SV provası): "Görevin akışını nerden göreceğim, nerde ne
+**Durum: uygulandı (2026-10-30; TL onayı: "onaylıyorum başla").** TL (2026-10-29, SV provası): "Görevin akışını nerden göreceğim, nerde ne
 yapıyor? … jira mcp bağladım, bana onaylı yazmayı nerde soracak? Sanki ekran ve deneyim eksik" → "araç adımlarını
 görmem lazım, görevde neler yapıyor canlı izlemek lazım, ayrıca görev oluştururken talimat yazmak zorunlu …"
 
@@ -62,3 +62,11 @@ prettier. Yerel modelle ölçüm yok; ekran görünümü kısa bir tarayıcı ko
 ## Eski taslaktan çıkanlar
 - "Görev isteği değişince thread sıfırlansın" önerisi: AM2 her koşuyu temiz başlattığı için gereksiz.
 - Koşu kimliğiyle checkpoint dilimleme: koşu başına thread olduğu için gereksiz.
+
+## Uygulama notları
+- Biten koşunun adımları koşu kaydında (`runs.output`) zaten var; yalnızca süren koşu checkpoint'ten okunur. Bu yüzden
+  eski ortak thread'deki koşular da görünür, "saklanmadı" mesajı gerekmedi; `task_transcript_chars` kısıtı da gerekmedi
+  (adım çıktıları yazılırken zaten kısaltılıyor).
+- Süren alt görevin iç adımları iç içe grafiğin ad alanından okunuyor (gerçek checkpointer testiyle doğrulandı). Aynı anda
+  birden çok alt görev sürüyorsa iç adımlar bitince görünür.
+- Portal-api checkpointer havuzu açar (görev koşusu dökümü için).

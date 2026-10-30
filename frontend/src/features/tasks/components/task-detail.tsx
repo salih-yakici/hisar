@@ -25,6 +25,7 @@ import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import type { Task, TaskRun } from "../api"
+import { TaskRunView } from "./task-run-view"
 import { useApplyTask, useDeleteTask, useTask, useTaskAssistants, useTaskRuns } from "../hooks"
 import { TaskForm } from "./task-form"
 import { LEVELS, TaskActions, TaskStatus, useScheduleText } from "./task-parts"
@@ -40,14 +41,14 @@ const RUN: Record<string, { label: string; tone: "success" | "warning" | "danger
   requires_action: { label: k("Onay bekliyor"), tone: "warning" },
 }
 
-export function TaskDetail({ taskId, manager }: { taskId: string; manager: boolean }) {
+export function TaskDetail({ taskId, manager, run }: { taskId: string; manager: boolean; run?: string }) {
   const task = useTask(taskId)
   if (task.isPending) return <LoadingSkeleton rows={4} />
   if (task.isError) return <ErrorState error={task.error} onRetry={() => task.refetch()} />
-  return <Loaded task={task.data} manager={manager} />
+  return <Loaded task={task.data} manager={manager} run={run} />
 }
 
-function Loaded({ task, manager }: { task: Task; manager: boolean }) {
+function Loaded({ task, manager, run }: { task: Task; manager: boolean; run?: string }) {
   const { t } = useTranslation()
   const assistants = useTaskAssistants()
   const scheduleText = useScheduleText()
@@ -93,7 +94,7 @@ function Loaded({ task, manager }: { task: Task; manager: boolean }) {
         <h2 id="task-history" className="text-base font-semibold">
           {t("Geçmiş")}
         </h2>
-        <History task={task} />
+        <History task={task} openRun={run} />
       </section>
       <SidePanel open={editing} onOpenChange={setEditing}>
         {editing && <TaskForm task={task} onDone={() => setEditing(false)} />}
@@ -102,7 +103,7 @@ function Loaded({ task, manager }: { task: Task; manager: boolean }) {
   )
 }
 
-function History({ task }: { task: Task }) {
+function History({ task, openRun }: { task: Task; openRun?: string }) {
   const { t } = useTranslation()
   const runs = useTaskRuns(task.id)
   if (runs.isPending) return <LoadingSkeleton rows={3} />
@@ -112,14 +113,16 @@ function History({ task }: { task: Task }) {
   return (
     <ul className="flex flex-col divide-y rounded-xl border bg-card shadow-xs" aria-label={t("Görev geçmişi")}>
       {runs.data.map((r) => (
-        <RunRow key={r.id} run={r} task={task} />
+        <RunRow key={r.id} run={r} task={task} initiallyOpen={r.id === openRun} />
       ))}
     </ul>
   )
 }
 
-function RunRow({ run, task }: { run: TaskRun; task: Task }) {
+function RunRow({ run, task, initiallyOpen }: { run: TaskRun; task: Task; initiallyOpen: boolean }) {
   const { t } = useTranslation()
+  const active = run.status === "queued" || run.status === "running" || run.status === "requires_action"
+  const [open, setOpen] = useState(initiallyOpen || (active && task.mine))
   const apply = useApplyTask()
   const doApply = async () => {
     try {
@@ -140,14 +143,28 @@ function RunRow({ run, task }: { run: TaskRun; task: Task }) {
           <span className="text-muted-foreground">{t("{{s}} sn", { s: Math.round(run.duration_ms / 1000) })}</span>
         )}
         {run.steps > 0 && <span className="text-muted-foreground">{t("{{count}} adım", { count: run.steps })}</span>}
-        <Link
-          to="/analytics/runs/$runId"
-          params={{ runId: run.id }}
-          className="ml-auto text-xs underline-offset-4 hover:underline"
-        >
-          {t("Koşu ayrıntısı")}
-        </Link>
+        <span className="ml-auto flex items-center gap-3">
+          {task.mine && (
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              className="h-auto px-0 text-xs"
+              onClick={() => setOpen(!open)}
+            >
+              {open ? t("Adımları gizle") : t("Adımları göster")}
+            </Button>
+          )}
+          <Link
+            to="/analytics/runs/$runId"
+            params={{ runId: run.id }}
+            className="text-xs underline-offset-4 hover:underline"
+          >
+            {t("Koşu ayrıntısı")}
+          </Link>
+        </span>
       </span>
+      {open && <TaskRunView taskId={task.id} runId={run.id} />}
       {run.auto.length > 0 && (
         <div className="flex flex-col gap-1 text-sm">
           <span className="flex items-center gap-2">

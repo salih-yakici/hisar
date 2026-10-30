@@ -1444,6 +1444,11 @@ export interface components {
             published_at?: string | null;
             /** Slug */
             slug: string;
+            /**
+             * Task Prompt
+             * @default
+             */
+            task_prompt: string;
             /** Verified */
             verified: boolean;
             /** Version */

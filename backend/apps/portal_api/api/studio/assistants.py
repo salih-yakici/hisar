@@ -94,6 +94,7 @@ def template_out(t: Template) -> TemplateOut:
     return TemplateOut(slug=t.slug, version=t.version, name=t.name, description=t.description,
                        document_types=list(t.document_types), example_questions=list(t.example_questions),
                        verified=t.verified, definition=definition_out(t.definition), category=t.category,
+                       task_prompt=t.task_prompt,
                        evaluation=EvaluationOut(passed=t.evaluation.passed, total=t.evaluation.total,
                                                 date=t.evaluation.date) if t.evaluation else None,
                        published_at=t.published_at)

@@ -782,6 +782,7 @@ POST   /tasks {name, assistant_id, instructions, cron, notify}  → 201 (zamanla
 GET    /tasks/{id} · PUT /tasks/{id} · DELETE /tasks/{id} → 204
 POST   /tasks/{id}/pause · /tasks/{id}/resume → görev
 POST   /tasks/{id}/run                 → 202 (DBOS zamanlamasını hemen tetikler; aynı denetimler)
+GET    /tasks/{id}/runs/{run_id}/transcript → durum, adımlar (iç içe, sürende running), cevap, dosyalar; yalnızca görevin sahibi (GK)
 POST   /tasks/stop-all                 → {count}
 GET    /tasks/{id}/runs?limit=20       → [{id, status, created_at, duration_ms, answer, error_code, steps}]
 ```

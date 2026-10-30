@@ -1,7 +1,6 @@
 {
   "5 alan: dakika saat gün ay haftanın-günü (ör. “30 8 * * 1-5”). En sık saatte bir.": "5 fields: minute hour day month weekday (e.g. “30 8 * * 1-5”). At most hourly.",
   "Asistan bulunamadı": "Assistant not found",
-  "Asistana her çalışmada sorulacak istek (ör. “SCRUM projesindeki açık kartları önceliğe göre özetle”).": "The request sent to the assistant on every run (e.g. “Summarize open issues in the SCRUM project by priority”).",
   "Başlat": "Start",
   "Birkaç saatte bir": "Every few hours",
   "Bütün görevler durdurulsun mu?": "Stop all tasks?",
@@ -217,5 +216,13 @@
   "Görev sonucunu e-postayla gönderme kurumunda kapalı. Kurum sahibi Görev ayarları › E-posta'dan açabilir.": "Emailing task results is turned off in your organization. The owner can enable it under Task settings › Email.",
   "Koşu başına alt görev (0 = sınırsız)": "Sub-tasks per run (0 = unlimited)",
   "Koşu başına jeton bütçesi (0 = sınırsız)": "Token budget per run (0 = unlimited)",
-  "Alt görev sonucunun uzunluğu (karakter)": "Sub-task result length (characters)"
+  "Alt görev sonucunun uzunluğu (karakter)": "Sub-task result length (characters)",
+  "Çalışıyor: {{step}}": "Running: {{step}}",
+  "Çalışıyor…": "Running…",
+  "Bu koşuda araç kullanılmadı.": "No tools were used in this run.",
+  "Koşuyu aç": "Open run",
+  "Adımları gizle": "Hide steps",
+  "Adımları göster": "Show steps",
+  "Görevin işi": "The task's job",
+  "Her çalışmada asistana gönderilir. Asistanın kendi talimatı, skill'leri ve bilgi tabanı zaten uygulanır; burada bu görevde ne yapacağını yaz (ör. “SCRUM projesindeki açık kartları özetle”).": "Sent to the assistant on every run. The assistant's own instructions, skills and knowledge base already apply; write what it should do in this task (e.g. “Summarize open cards in the SCRUM project”)."
 }

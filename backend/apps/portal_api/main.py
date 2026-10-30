@@ -49,6 +49,7 @@ from modules.conversations.workflows import events as _conversation_events  # no
 from modules.evaluation.contract import EVAL_QUEUE
 from modules.evaluation.workflows import eval as eval_workflow
 from modules.evaluation.workflows import events as _evaluation_events  # noqa: F401 — tüketici kaydı
+from modules.harness.adapters.checkpointer import TenantCheckpointers, conninfo
 from modules.harness.contract import TASK_QUEUE, WEBHOOK_QUEUE
 from modules.harness.workflows import tasks as task_workflow
 from modules.knowledge.contract import INGEST_QUEUE
@@ -86,6 +87,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
         app.state.engine = engine
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
         app.state.redis = Redis.from_url(settings.redis_url, decode_responses=True)
+        app.state.checkpointers = TenantCheckpointers(conninfo(settings.database_url))     # görev koşusu dökümü (GK)
         # İş kuyruğu (DBOS, H17): üretici istemci; bağlantıyı ilk kullanımda açar
         app.state.jobs_client = durable.make_client()
         app.state.documents_bucket = None     # nesne deposu: ilk kullanımda kurulur (dependencies.get_object_store)
@@ -136,6 +138,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
                 if bucket is not None:
                     await bucket.aclose()
             await app.state.redis.aclose()
+            await app.state.checkpointers.close()
             app.state.jobs_client.destroy()
             await engine.dispose()
 

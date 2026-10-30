@@ -28,6 +28,7 @@ class Template:
     example_questions: tuple[str, ...] = ()
     verified: bool = False
     evaluation: Evaluation | None = None
+    task_prompt: str = ""           # görev oluşturulurken önerilen istek (GK)
     category: str = "Genel"         # şablon seçiminde süzgeç (İK, Hukuk, Finans, …)
     published_at: datetime | None = None    # operatörün yayımladığı şablon (SK); yerleşik (dosya) şablonda yok
 

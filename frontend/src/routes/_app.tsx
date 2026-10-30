@@ -5,6 +5,7 @@ import { useApprovals } from "@/features/approvals/hooks"
 import { UserMenu } from "@/features/auth/components/user-menu"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { requireSession } from "@/features/auth/guard"
+import { useTaskApprovals } from "@/features/tasks/hooks"
 import { useAccountLinkResult } from "@/lib/account-link/hooks"
 import { CurrencyProvider } from "@/lib/currency"
 
@@ -23,13 +24,14 @@ function AppLayout() {
   // Dört göz (ADR-052): başkalarının onayımı bekleyen istekleri
   const approvals = useApprovals(true, canManage)
   const waiting = (approvals.data ?? []).filter((r) => !r.mine).length
+  const taskApprovals = useTaskApprovals() // GK: onayımı bekleyen görev işlemleri
   useAccountLinkResult() // ADR-072: bağlı sistemden dönüşte sonuç bildirimi
   return (
     <AppShell
       headerEnd={<UserMenu />}
       tenantName={me.tenant?.name}
       canManage={canManage}
-      badges={{ "/approvals": waiting }}
+      badges={{ "/approvals": waiting, "/tasks": taskApprovals.data?.length ?? 0 }}
     >
       <CurrencyProvider currency={me.currency}>
         <Outlet />

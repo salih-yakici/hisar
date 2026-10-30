@@ -2535,6 +2535,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tasks/{task_id}/runs/{run_id}/transcript": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Transcript
+         * @description Koşunun dökümü (GK): plan, adımlar, cevap; yalnızca görevin sahibine. Koşu sürerken yoklanır.
+         */
+        get: operations["transcript_tasks__task_id__runs__run_id__transcript_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tasks/{task_id}/trigger": {
         parameters: {
             query?: never;
@@ -6676,6 +6696,29 @@ export interface components {
             /** Platform Allows */
             platform_allows: boolean;
         };
+        /** TaskTranscriptOut */
+        TaskTranscriptOut: {
+            /** Answer */
+            answer?: string | null;
+            /** Error Code */
+            error_code?: string | null;
+            /**
+             * Files
+             * @default []
+             */
+            files: {
+                [key: string]: unknown;
+            }[];
+            /** Status */
+            status: string;
+            /**
+             * Steps
+             * @default []
+             */
+            steps: {
+                [key: string]: unknown;
+            }[];
+        };
         /** TaskTriggerIn */
         TaskTriggerIn: {
             /**
@@ -6737,6 +6780,11 @@ export interface components {
             published_at?: string | null;
             /** Slug */
             slug: string;
+            /**
+             * Task Prompt
+             * @default
+             */
+            task_prompt: string;
             /** Verified */
             verified: boolean;
             /** Version */
@@ -12211,6 +12259,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskRunOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transcript_tasks__task_id__runs__run_id__transcript_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskTranscriptOut"];
                 };
             };
             /** @description Validation Error */

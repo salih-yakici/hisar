@@ -1,7 +1,9 @@
 """portal-api bağlaması — otonom görevler (OT O1, ADR-073): yönetim servisi (istek) ve zamanlanmış iş akışının
 tetikleyicisi (süreç içi DBOS işçisi). Görev anahtarı platformun `CallKeys`'i (ana anahtar yalnızca burada); koşu
 agent-service'in `/v1/runs` ucuyla."""
-from fastapi import Depends
+from uuid import UUID
+
+from fastapi import Depends, Request
 
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import (
@@ -23,6 +25,7 @@ from modules.harness.ports import TaskRunStarter, TaskScheduler
 from modules.harness.services.task_autonomy import TaskAutonomyService
 from modules.harness.services.task_fire import TaskFire
 from modules.harness.services.task_limits import TaskLimitsService
+from modules.harness.services.task_transcript import live_steps
 from modules.harness.services.task_triggers import TaskTriggers
 from modules.harness.services.tasks import TaskService
 from modules.platform.adapters.call_keys import PlatformCallKeys
@@ -32,11 +35,15 @@ from modules.platform.contract import CallKeys
 from modules.platform.ports import RateLimiter
 
 
-def get_task_service(scope: PgTenantScope = Depends(get_scope),
+def get_task_service(request: Request, scope: PgTenantScope = Depends(get_scope),
                      scheduler: TaskScheduler = Depends(get_task_scheduler),
                      keys: CallKeys = Depends(get_call_keys),
                      runs: TaskRunStarter = Depends(get_task_runs)) -> TaskService:
-    return TaskService(scope, scheduler, keys.task_key, runs)
+    checkpointers = getattr(request.app.state, "checkpointers", None)
+
+    async def steps(tenant_id: UUID, thread: str) -> list[dict]:
+        return await live_steps(await checkpointers(tenant_id), thread)
+    return TaskService(scope, scheduler, keys.task_key, runs, steps if checkpointers is not None else None)
 
 
 def get_task_autonomy(scope: PgTenantScope = Depends(get_scope)) -> TaskAutonomyService:

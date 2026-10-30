@@ -8,6 +8,7 @@ Kademe 2'de işlem sahibinin onay kutusuna düşer; karar portaldan, sahibine ye
 from __future__ import annotations
 
 import uuid
+from collections.abc import Awaitable, Callable
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -15,7 +16,7 @@ from hisar_core.identity import Principal, Role
 from hisar_core.jobs import Job
 from hisar_core.limits import Limit
 from modules.harness.contract import TASK_APP, TASK_ONCE_WORKFLOW, TASK_QUEUE
-from modules.harness.domain.tasks import AUTONOMOUS, AgentTask, TaskApproval, TaskDraft, TaskRun, clean
+from modules.harness.domain.tasks import AUTONOMOUS, AgentTask, TaskApproval, TaskDraft, TaskRun, TaskTranscript, clean
 from modules.harness.ports import TaskRunStarter, TaskScheduler, TaskScope
 from modules.harness.services.task_fire import TaskFire, TaskKey, owner_key, require_found
 from modules.studio.contract import can_use
@@ -50,9 +51,12 @@ def _result_email_allowed(draft: TaskDraft, limits) -> None:
 
 class TaskService:
     def __init__(self, scope: TaskScope, scheduler: TaskScheduler, task_key: TaskKey | None = None,
-                 runs: TaskRunStarter | None = None) -> None:
-        """`task_key`, `runs`: onay kutusundaki karar için (sahibine anahtar, `/v1/runs` onay ucu)."""
+                 runs: TaskRunStarter | None = None,
+                 live_steps: Callable[[UUID, str], Awaitable[list[dict]]] | None = None) -> None:
+        """`task_key`, `runs`: onay kutusundaki karar için (sahibine anahtar, `/v1/runs` onay ucu). `live_steps`:
+        süren koşunun adımları (kiracı, thread; GK)."""
         self._scope, self._scheduler, self._task_key, self._runs = scope, scheduler, task_key, runs
+        self._live_steps = live_steps
 
     async def list(self, actor: Principal) -> list[AgentTask]:
         async with self._scope(actor.tenant_id) as uow:
@@ -156,6 +160,23 @@ class TaskService:
         async with self._scope(actor.tenant_id) as uow:
             visible(actor, await uow.tasks.get(task_id))
             return await uow.tasks.history(task_id, min(max(limit, 1), HISTORY_MAX))
+
+    async def transcript(self, actor: Principal, task_id: UUID, run_id: UUID) -> TaskTranscript:
+        """Koşunun dökümü (GK): içerik görevin sahibinin; yönetici Analitik'te içeriksiz teşhisi görür. Biten koşunun
+        adımları koşu kaydında, sürenin checkpoint'te."""
+        async with self._scope(actor.tenant_id) as uow:
+            task = await uow.tasks.get(task_id)
+            if task is None or task.owner_subject != actor.subject:
+                raise AppError("not_found", 404, "Görev bulunamadı")
+            record = await uow.tasks.run_record(task_id, run_id)
+        if record is None:
+            raise AppError("not_found", 404, "Koşu bulunamadı")
+        output = record.output or {}
+        steps = list(output.get("steps") or [])
+        if record.status in ("queued", "running") and record.thread_id and self._live_steps is not None:
+            steps = await self._live_steps(actor.tenant_id, str(record.thread_id))
+        return TaskTranscript(record.status, tuple(steps), output.get("text"), tuple(output.get("files") or ()),
+                              record.error_code)
 
     async def memory(self, actor: Principal, task_id: UUID) -> list[tuple[str, str, object]]:
         """Görev belleği (OT O4): görevin gördüğü herkes okur (sahibi, yönetici)."""

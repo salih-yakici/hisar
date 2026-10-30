@@ -84,6 +84,14 @@ class TaskRunOut(BaseModel):
     auto: list[str] = []             # kademe 3: görevin kendisi yaptığı yazmalar (adım adı)
 
 
+class TaskTranscriptOut(BaseModel):
+    status: str
+    steps: list[dict] = []           # araç adımları (`arguments`, iç içe `steps`, sürende `running`)
+    answer: str | None = None
+    files: list[dict] = []
+    error_code: str | None = None
+
+
 class TasksStoppedOut(BaseModel):
     count: int
 

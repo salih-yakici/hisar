@@ -28,7 +28,7 @@ test("görev: oluştur → şimdi çalıştır → geçmiş → durdur", async (
     const dialog = page.getByRole("dialog")
     await dialog.getByLabel("Görev adı").fill(name)
     await dialog.getByLabel("Asistan").selectOption({ label: assistant.name })
-    await dialog.getByLabel("Talimat").fill("Bugün için kısa bir motivasyon cümlesi yaz.")
+    await dialog.getByLabel("Görevin işi").fill("Bugün için kısa bir motivasyon cümlesi yaz.")
     await dialog.getByLabel("Ne zaman çalışsın").selectOption("weekly")
     await dialog.getByLabel("Gün").selectOption("1")
     await dialog.getByLabel("Saat").fill("09:15")

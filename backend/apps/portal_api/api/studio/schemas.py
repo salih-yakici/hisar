@@ -166,6 +166,7 @@ class TemplateOut(BaseModel):
     evaluation: EvaluationOut | None
     definition: DefinitionIO
     category: str = "Genel"         # şablon seçiminde süzgeç
+    task_prompt: str = ""           # görev oluşturulurken önerilen istek (GK)
     published_at: datetime | None = None    # operatörün yayımladığı şablon (SK): "yeni" rozeti
 
 

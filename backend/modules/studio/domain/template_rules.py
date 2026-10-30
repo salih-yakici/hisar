@@ -40,4 +40,5 @@ def parse_template(raw: dict, *, max_tools: int, known_skills: frozenset[str] | 
         example_questions=tuple(map(str, raw.get("example_questions") or ())),
         verified=bool(raw.get("verified", False)), evaluation=evaluation,
         category=str(raw.get("category") or "Genel").strip()[:40] or "Genel",
+        task_prompt=str(raw.get("task_prompt") or "").strip()[:4000],
     )

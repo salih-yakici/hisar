@@ -27,6 +27,8 @@ import {
   taskKeys,
   taskQueryOptions,
   taskRunsQueryOptions,
+  taskTemplatesQueryOptions,
+  taskTranscriptQueryOptions,
   tasksQueryOptions,
   updateTask,
 } from "./api"
@@ -42,6 +44,17 @@ export const useTaskRuns = (id: string) =>
       return !runs?.length || runs.some((r) => r.status === "queued" || r.status === "running") ? 5000 : false
     },
   })
+/** Koşu sürerken 3 sn'de bir; onay beklerken 15 sn; bitince durur. */
+export const useTaskTranscript = (id: string, runId: string) =>
+  useQuery({
+    ...taskTranscriptQueryOptions(id, runId),
+    refetchInterval: (q) => {
+      const status = q.state.data?.status
+      if (status === "queued" || status === "running" || !status) return 3000
+      return status === "requires_action" ? 15000 : false
+    },
+  })
+export const useTaskTemplates = (enabled: boolean) => useQuery({ ...taskTemplatesQueryOptions, enabled })
 export const useTaskAssistants = () => useQuery(taskAssistantsQueryOptions)
 export const useTaskAutonomy = (id: string, enabled: boolean) => useQuery({ ...taskAutonomyQueryOptions(id), enabled })
 /** Onay kutusu 15 sn'de bir yenilenir (görev arka planda durup onay isteyebilir). */

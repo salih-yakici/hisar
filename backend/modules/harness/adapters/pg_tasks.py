@@ -9,7 +9,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from modules.harness.domain.tasks import TIMEZONE, AgentTask, TaskApproval, TaskDraft, TaskRun
+from modules.harness.domain.tasks import TIMEZONE, AgentTask, TaskApproval, TaskDraft, TaskRun, TaskRunRecord
 
 _COLS = ("id, name, assistant_id, instructions, cron, owner_subject, notify, enabled, paused_reason, last_run_id, "
          "last_run_at, created_at, level, lowered_reason, email_result, "
@@ -115,6 +115,16 @@ class PgTaskRepository:
                         r.steps, tuple({"tool": p.get("tool"), "arguments": p.get("arguments") or {}}
                                        for p in (r.proposed or []) if isinstance(p, dict)),
                         tuple(str(a) for a in (r.auto or []))) for r in rows]
+
+    async def run_record(self, task_id: UUID, run_id: UUID) -> TaskRunRecord | None:
+        row = (await self._s.execute(text("""
+            SELECT status, thread_id, output, error_code FROM runs
+             WHERE tenant_id = :t AND id = :r AND task_id = :i"""),
+            {"t": self._t, "r": run_id, "i": task_id})).first()
+        if row is None:
+            return None
+        output = row.output if isinstance(row.output, dict) or row.output is None else json.loads(row.output)
+        return TaskRunRecord(_PUBLIC.get(row.status, row.status), row.thread_id, output, row.error_code)
 
     async def run_answer(self, task_id: UUID, run_id: UUID) -> str | None:
         """TB3: görevin tamamlanmış koşusunun cevap metni (e-posta gönderiminde, maskelenmeden önce)."""

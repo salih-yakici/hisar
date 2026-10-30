@@ -58,7 +58,7 @@ iş açar. Güvenlik duvarı yapılandırması ağın haritasıdır; burada bina
 | 7:30 | **Onay kartı:** Jira kaydı + 3 alt görev → Düzenle → Onayla | "Ajan önerir, siz onaylarsınız. Yazan her işlem böyle." |
 | 8 | Salondan soru (ör. "Kayseri?") | Aynı bağlamda cevap: düzeltilmiş sürümde, SSL-VPN açık ama etkilenmiyor |
 
-**Kapanış (30 sn):** Görevler › gece görevi geçmişi: "Aynı ajan her sabah 06:30'da yeni bültenlere bakıyor, yalnızca
+**Kapanış (30 sn):** Görevler › gece görevi › koşuyu aç (adımlar, plan, onay kartı): "Aynı ajan her sabah 06:30'da yeni bültenlere bakıyor, yalnızca
 yenileri raporluyor."
 
 ### Güven kısmı (~4 dk)

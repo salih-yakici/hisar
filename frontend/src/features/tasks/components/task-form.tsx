@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { errorMessage } from "@/lib/errors"
 import { k } from "@/lib/i18n"
 import type { Task, TaskInput } from "../api"
-import { useCreateTask, useTaskAssistants, useTaskLimits, useUpdateTask } from "../hooks"
+import { useCreateTask, useTaskTemplates, useTaskAssistants, useTaskLimits, useUpdateTask } from "../hooks"
 import { DEFAULT_SCHEDULE, fromCron, toCron } from "../schedule"
 import type { Preset, Schedule } from "../schedule"
 
@@ -43,6 +43,19 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
   const resultEmailAllowed = limits.data?.limits.find((r) => r.key === "task_result_email")?.value === 1
   const saving = create.isPending || update.isPending
   const error = create.error ?? update.error
+  const templates = useTaskTemplates(!task)
+  // Şablonun önerdiği görev metni (GK): yalnızca alan boşken ya da önceki öneri duruyorsa
+  const [suggested, setSuggested] = useState("")
+  const pickAssistant = (id: string) => {
+    setAssistantId(id)
+    if (task) return
+    const slug = assistants.data?.find((a) => a.id === id)?.template_slug
+    const prompt = templates.data?.find((x) => x.slug === slug)?.task_prompt ?? ""
+    if (!instructions.trim() || instructions === suggested) {
+      setInstructions(prompt)
+      setSuggested(prompt)
+    }
+  }
   const set = (patch: Partial<Schedule>) => setSchedule((s) => ({ ...s, ...patch }))
   const dayLabel: Record<(typeof WEEKDAYS)[number], string> = {
     "1": t("Pazartesi"),
@@ -104,7 +117,7 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
             id="task-assistant"
             {...aria}
             value={assistantId}
-            onChange={(e) => setAssistantId(e.target.value)}
+            onChange={(e) => pickAssistant(e.target.value)}
           >
             <NativeSelectOption value="">{t("Seç…")}</NativeSelectOption>
             {(assistants.data ?? []).map((a) => (
@@ -117,9 +130,9 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
       </FormField>
       <FormField
         id="task-instructions"
-        label={t("Talimat")}
+        label={t("Görevin işi")}
         help={t(
-          "Asistana her çalışmada sorulacak istek (ör. “SCRUM projesindeki açık kartları önceliğe göre özetle”)."
+          "Her çalışmada asistana gönderilir. Asistanın kendi talimatı, skill'leri ve bilgi tabanı zaten uygulanır; burada bu görevde ne yapacağını yaz (ör. “SCRUM projesindeki açık kartları özetle”)."
         )}
       >
         {(aria) => (

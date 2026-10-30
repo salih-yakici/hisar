@@ -10,7 +10,7 @@ from hisar_core.jobs import Jobs
 from hisar_core.limits import Limit, LimitsService
 from modules.connections.contract import McpLookup, ToolRuleLookup
 from modules.evaluation.contract import EvalRecords
-from modules.harness.domain.tasks import AgentTask, TaskApproval, TaskDraft, TaskRun
+from modules.harness.domain.tasks import AgentTask, TaskApproval, TaskDraft, TaskRun, TaskRunRecord
 from modules.platform.contract import Approvals, AuditLog, Members, TenantAccount
 from modules.studio.contract import AssistantLookup
 
@@ -40,6 +40,8 @@ class TaskRepository(Protocol):
     async def update(self, task_id: UUID, draft: TaskDraft) -> AgentTask | None: ...
     async def delete(self, task_id: UUID) -> None: ...
     async def set_enabled(self, task_id: UUID, enabled: bool, reason: str | None) -> None: ...
+    async def run_record(self, task_id: UUID, run_id: UUID) -> TaskRunRecord | None: ...
+
     async def memory(self, task_id: UUID) -> list[tuple[str, str, datetime]]:
         """Görev belleğinin kayıtları (anahtar, not, güncellenme; OT O4)."""
         ...

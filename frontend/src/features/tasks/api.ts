@@ -9,7 +9,10 @@ export type TaskRun = components["schemas"]["TaskRunOut"]
 export type TaskApproval = components["schemas"]["TaskApprovalOut"]
 export type TaskTrigger = components["schemas"]["TaskTriggerOut"]
 export type TaskAutonomy = components["schemas"]["TaskAutonomyOut"]
-export type TaskAssistant = Pick<components["schemas"]["AssistantOut"], "id" | "slug" | "name" | "published_version">
+export type TaskAssistant = Pick<
+  components["schemas"]["AssistantOut"],
+  "id" | "slug" | "name" | "template_slug" | "published_version"
+>
 
 const one = (id: string) => `/tasks/${encodeURIComponent(id)}`
 
@@ -17,6 +20,7 @@ export const taskKeys = {
   all: ["tasks"] as const,
   one: (id: string) => ["tasks", id] as const,
   runs: (id: string) => ["tasks", id, "runs"] as const,
+  transcript: (id: string, runId: string) => ["tasks", id, "runs", runId, "transcript"] as const,
   assistants: ["tasks", "assistants"] as const,
   approvals: ["tasks", "approvals"] as const,
   autonomy: (id: string) => ["tasks", id, "autonomy"] as const,
@@ -38,6 +42,22 @@ export const taskAssistantsQueryOptions = queryOptions({
   queryKey: taskKeys.assistants,
   queryFn: ({ signal }) => api.get<TaskAssistant[]>("/assistants", { signal }),
   select: (list) => list.filter((a) => a.published_version != null),
+})
+
+export type TaskTranscript = components["schemas"]["TaskTranscriptOut"]
+
+/** Koşunun dökümü (GK): yalnızca görevin sahibine. */
+export const taskTranscriptQueryOptions = (id: string, runId: string) =>
+  queryOptions({
+    queryKey: taskKeys.transcript(id, runId),
+    queryFn: ({ signal }) => api.get<TaskTranscript>(`${one(id)}/runs/${runId}/transcript`, { signal }),
+  })
+
+/** Şablonların önerdiği görev metni (GK): asistan seçilince form dolar. */
+export const taskTemplatesQueryOptions = queryOptions({
+  queryKey: ["tasks", "templates"] as const,
+  queryFn: ({ signal }) => api.get<{ slug: string; task_prompt?: string }[]>("/catalog/assistants", { signal }),
+  staleTime: 5 * 60_000,
 })
 
 /** Onay kutusu (OT O2): kendi görevlerinin onay bekleyen işlemleri. */

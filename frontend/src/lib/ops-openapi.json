@@ -2108,6 +2108,11 @@
             "title": "Slug",
             "type": "string"
           },
+          "task_prompt": {
+            "default": "",
+            "title": "Task Prompt",
+            "type": "string"
+          },
           "verified": {
             "title": "Verified",
             "type": "boolean"

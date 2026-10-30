@@ -68,6 +68,25 @@ class TaskRun:
 
 
 @dataclass(frozen=True)
+class TaskRunRecord:
+    """Koşu satırı (GK dökümü): `thread_id` canlı adımlar için."""
+    status: str
+    thread_id: UUID | None
+    output: dict | None
+    error_code: str | None
+
+
+@dataclass(frozen=True)
+class TaskTranscript:
+    """Koşunun dökümü (GK): adımlar (iç içe), cevap, dosyalar; yalnızca görevin sahibine."""
+    status: str
+    steps: tuple[dict, ...] = ()
+    answer: str | None = None
+    files: tuple[dict, ...] = ()
+    error_code: str | None = None
+
+
+@dataclass(frozen=True)
 class TaskApproval:
     """Sahibinin onay kutusunda bekleyen işlem (kademe 2): koşu durdu, karar sahibinin."""
     run_id: UUID
