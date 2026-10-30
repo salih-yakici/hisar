@@ -83,7 +83,7 @@ denenmiş olur. Çok kiracı izolasyonunu görmek için iki kurum aç.
    ```
 3. Örnek koleksiyon (İK yönetmelikleri), şablondan asistan ve API anahtarı:
    ```bash
-   make eval-setup s=<kısa-ad> t=ik-politika
+   make eval-setup s=<kısa-ad> t=hr-policy
    ```
 4. Diğer şablonlar portalın Katalog sayfasından (e-posta, iş takip, IT, finans asistanları; docs/demo/senaryo.md).
 

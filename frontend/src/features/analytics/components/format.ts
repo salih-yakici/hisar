@@ -2,8 +2,8 @@
 import { numberFormat } from "@/lib/format"
 
 export const BUILTIN = [
-  { slug: "genel-asistan", key: "Genel asistan" },
-  { slug: "dokuman-asistani", key: "Doküman asistanı" },
+  { slug: "general-assistant", key: "Genel asistan" },
+  { slug: "document-assistant", key: "Doküman asistanı" },
 ] as const
 export const pct = (part: number, whole: number) =>
   whole ? numberFormat({ style: "percent", maximumFractionDigits: 1 }).format(part / whole) : "—"

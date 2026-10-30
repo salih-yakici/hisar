@@ -663,7 +663,7 @@ Göç her mevcut asistana `v1` yazdı ("İlk sürüm (göç)", tanım + koleksiy
 
 ```sql
 CREATE TABLE tenant_skills (                -- RLS + FORCE, hisar_ro kapalı (içerik kurumun); taslak
-  tenant_id, slug (Agent Skills adı, kiracıda tekil), title (1–80), description (1–1024), kind bicim|gorev,
+  tenant_id, slug (Agent Skills adı, kiracıda tekil), title (1–80), description (1–1024), kind format|task,
   category (≤ 40), body, files jsonb {yol: metin}, published_version int NULL,
   created_by/at, changed_by/at,  PRIMARY KEY (tenant_id, slug)
 );

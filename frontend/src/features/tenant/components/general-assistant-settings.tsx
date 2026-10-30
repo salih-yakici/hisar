@@ -47,7 +47,7 @@ function GeneralAssistantForm({ data }: { data: GeneralAssistant }) {
 
   return (
     <section
-      aria-labelledby="genel-asistan-baslik"
+      aria-labelledby="general-assistant-baslik"
       className={cn("flex flex-col gap-4 rounded-xl border p-5 shadow-xs", enabled ? "bg-card" : "bg-muted/40")}
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
@@ -55,7 +55,7 @@ function GeneralAssistantForm({ data }: { data: GeneralAssistant }) {
           <MessageSquareIcon aria-hidden className="size-5" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h2 id="genel-asistan-baslik" className="text-base font-semibold">
+          <h2 id="general-assistant-baslik" className="text-base font-semibold">
             {t("Genel asistan")} <span className="text-xs font-normal text-muted-foreground">{t("yerleşik")}</span>
           </h2>
           <p className="text-sm text-muted-foreground">

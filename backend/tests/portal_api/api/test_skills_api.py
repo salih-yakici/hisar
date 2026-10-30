@@ -8,7 +8,7 @@ from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _create, _setup
 
-SKILL = {"slug": "kurum-jql", "title": "Kurum JQL", "description": "Kurumun Jira arama kuralları.", "kind": "gorev",
+SKILL = {"slug": "kurum-jql", "title": "Kurum JQL", "description": "Kurumun Jira arama kuralları.", "kind": "task",
          "category": "Jira", "body": "Proje anahtarı ACME.", "files": {"references/ornek.md": "project = ACME"}}
 
 
@@ -27,16 +27,16 @@ async def _publish(client, slug, note="İlk"):
 async def test_catalog_lists_platform_and_published_tenant_skills(client, idp, world):
     await _setup(client, idp, world)
     listed = {s["slug"]: s for s in (await client.get("/catalog/skills")).json()}
-    assert listed["jql-yazimi"]["kind"] == "gorev" and listed["jql-yazimi"]["source"] == "platform"
-    assert "atlassian-cloud" in listed["jql-yazimi"]["suggested_for"]
-    assert listed["kisa-cevap"]["kind"] == "bicim" and listed["jql-yazimi"]["files"] == ["references/ornekler.md"]
+    assert listed["jql-writing"]["kind"] == "task" and listed["jql-writing"]["source"] == "platform"
+    assert "atlassian-cloud" in listed["jql-writing"]["suggested_for"]
+    assert listed["short-answer"]["kind"] == "format" and listed["jql-writing"]["files"] == ["references/examples.md"]
     platform = {s["slug"]: s for s in (await client.get("/catalog/skills/platform")).json()}
-    assert platform["jql-yazimi"]["body"].startswith("# JQL yazımı")
+    assert platform["jql-writing"]["body"].startswith("# JQL yazımı")
     await _skill(client)
     assert "kurum-jql" not in {s["slug"] for s in (await client.get("/catalog/skills")).json()}   # taslak görünmez
     await _publish(client, "kurum-jql")
     k = next(s for s in (await client.get("/catalog/skills")).json() if s["slug"] == "kurum-jql")
-    assert (k["source"], k["version"], k["kind"]) == ("kurum", 1, "gorev")
+    assert (k["source"], k["version"], k["kind"]) == ("kurum", 1, "task")
 
 
 async def test_create_validate_publish_version_restore(client, idp, world):
@@ -45,9 +45,9 @@ async def test_create_validate_publish_version_restore(client, idp, world):
     assert s["published_version"] is None and s["has_unpublished_changes"] is True
     r = await client.post("/skills", json=SKILL, headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (409, "skill_slug_taken")
-    r = await client.post("/skills", json=SKILL | {"slug": "jql-yazimi"}, headers=CSRF)
+    r = await client.post("/skills", json=SKILL | {"slug": "jql-writing"}, headers=CSRF)
     assert r.json()["error"]["code"] == "skill_slug_taken"                     # platform adıyla çakışamaz
-    for bad in ({"slug": "Büyük Harf"}, {"slug": "x2", "kind": "bicim"},      # biçimde ek dosya yok
+    for bad in ({"slug": "Büyük Harf"}, {"slug": "x2", "kind": "format"},      # biçimde ek dosya yok
                 {"slug": "x3", "files": {"../a.md": "x"}}, {"slug": "x4", "files": {"a.exe": "x"}}):
         r = await client.post("/skills", json=SKILL | bad, headers=CSRF)
         assert r.json()["error"]["code"] == "validation_error", bad
@@ -59,7 +59,7 @@ async def test_create_validate_publish_version_restore(client, idp, world):
                          headers=CSRF)
     assert r.status_code == 200 and r.json()["has_unpublished_changes"]
     r = await client.put("/skills/kurum-jql", json={k: v for k, v in SKILL.items() if k != "slug"} | {
-        "kind": "bicim", "files": {}}, headers=CSRF)
+        "kind": "format", "files": {}}, headers=CSRF)
     assert r.json()["error"]["code"] == "validation_error"                     # yayınlanmış skill'in türü sabit
     await _publish(client, "kurum-jql", "v2")
     versions = (await client.get("/skills/kurum-jql/versions")).json()
@@ -127,7 +127,7 @@ async def test_draft_chat_accepts_published_tenant_skill(client, idp, world, ass
     await _setup(client, idp, world)
     await _skill(client)
     await _publish(client, "kurum-jql")
-    tpl = next(x for x in (await client.get("/catalog/assistants")).json() if x["slug"] == "genel-dokuman")
+    tpl = next(x for x in (await client.get("/catalog/assistants")).json() if x["slug"] == "general-document")
     draft = {"definition": tpl["definition"] | {"skills": ["kurum-jql"]}, "collection_ids": []}
     r = await client.post("/assistants/preview/chat", json={"messages": [{"role": "user", "content": "x"}],
                                                              "draft": draft}, headers=CSRF)

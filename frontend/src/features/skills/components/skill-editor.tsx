@@ -31,7 +31,7 @@ function valuesOf(s: TenantSkill): SkillValues {
     files: Object.entries(s.files).map(([path, text]) => ({ path, text })),
   }
 }
-const EMPTY: SkillValues = { slug: "", title: "", kind: "gorev", category: "", description: "", body: "", files: [] }
+const EMPTY: SkillValues = { slug: "", title: "", kind: "task", category: "", description: "", body: "", files: [] }
 /** Kurum skill'i (ADR-045): yaz (taslak) → yayınla (owner/admin) → sürümler; asistanlar yalnızca yayındakini görür. */
 export function SkillEditor({ skill }: { skill?: TenantSkill }) {
   const { t } = useTranslation()

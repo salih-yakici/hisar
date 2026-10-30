@@ -61,8 +61,8 @@ async def test_general_conversation_feedback_and_named_history(app_engine, tenan
 
 
 async def test_feedback_counts_map_targets_to_run_slugs(app_engine, ops_engine, tenants):
-    """ADR-038: 👍/👎 koşu özetindeki slug'a sayılır — asistan → slug, koleksiyon → dokuman-asistani, genel →
-    genel-asistan; kurum raporu ve operatör fonksiyonu aynı eşlemeyi kullanır."""
+    """ADR-038: 👍/👎 koşu özetindeki slug'a sayılır — asistan → slug, koleksiyon → document-assistant, genel →
+    general-assistant; kurum raporu ve operatör fonksiyonu aynı eşlemeyi kullanır."""
     from datetime import UTC, datetime, timedelta
 
     from modules.harness.adapters.run_log_db import DbRunLog
@@ -72,7 +72,7 @@ async def test_feedback_counts_map_targets_to_run_slugs(app_engine, ops_engine, 
     acme = tenants["acme"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     old = datetime.now(UTC) - timedelta(days=40)          # öteki testlerin günlük penceresine girmesin
-    for slug in ("genel-asistan", "dokuman-asistani", "dokuman"):
+    for slug in ("general-assistant", "document-assistant", "dokuman"):
         await DbRunLog(sessions).record(acme["tenant"], _run(slug=slug, started=old))
     targets = [GENERAL, Target("collection", acme["collection"]), Target("assistant", acme["assistant"])]
     created = []
@@ -92,13 +92,13 @@ async def test_feedback_counts_map_targets_to_run_slugs(app_engine, ops_engine, 
     async with tenant_session(sessions, acme["tenant"]) as s:
         await PgFeedbackRepository(s, acme["tenant"]).delete(acme["user"], created[0].id, 1)
         after = await PgFeedbackRepository(s, acme["tenant"]).counts_by_slug(*window, slugs)
-    assert before["genel-asistan"][0] - after.get("genel-asistan", (0, 0))[0] == 1
-    assert before["dokuman-asistani"][1] >= 1 and before["dokuman"][1] >= 1
+    assert before["general-assistant"][0] - after.get("general-assistant", (0, 0))[0] == 1
+    assert before["document-assistant"][1] >= 1 and before["dokuman"][1] >= 1
     async with ops_engine.connect() as conn:
         rows = (await conn.execute(text("SELECT * FROM assistant_ops_health(:s)"),
                                    {"s": old - timedelta(days=1)})).mappings().all()
     mine = {r["assistant_slug"]: (r["liked"], r["disliked"]) for r in rows if r["tenant_id"] == acme["tenant"]}
-    assert mine["genel-asistan"] == (0, 0) and mine["dokuman-asistani"][1] >= 1   # genel 👍 yukarıda geri çekildi
+    assert mine["general-assistant"] == (0, 0) and mine["document-assistant"][1] >= 1   # genel 👍 yukarıda geri çekildi
     async with tenant_session(sessions, acme["tenant"]) as s:
         repo = PgConversationRepository(s, acme["tenant"])
         for conv in created:
@@ -129,8 +129,8 @@ async def test_daily_health_and_ratings_by_slug(app_engine, tenants):
         await feedback.upsert(acme["user"], conv.id, 1, GENERAL, FeedbackInput(-1, "wrong", None, False),
                               None, None, [])
         window = (datetime.now(UTC) - timedelta(hours=1), datetime.now(UTC) + timedelta(hours=1))
-        days = await feedback.ratings_daily("genel-asistan", *window)
+        days = await feedback.ratings_daily("general-assistant", *window)
         assert days and days[-1][2] >= 1
-        sat = await feedback.satisfaction_by_slug("genel-asistan", *window)
+        sat = await feedback.satisfaction_by_slug("general-assistant", *window)
         assert sat.down >= 1 and sat.reasons.get("wrong", 0) >= 1 and sat.pending_candidates == 0
         assert await repo.delete(acme["user"], conv.id)

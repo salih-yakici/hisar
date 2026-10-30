@@ -3004,7 +3004,7 @@ export interface paths {
         };
         /**
          * Assistant Usage
-         * @description Analitik'in asistan görünümü (owner/admin): yerleşik asistanlar (genel-asistan, dokuman-asistani) dahil;
+         * @description Analitik'in asistan görünümü (owner/admin): yerleşik asistanlar (general-assistant, document-assistant) dahil;
          *     günlük kullanım, sağlık, 👍/👎 (günlük), değerlendirme skorları (kurum asistanında).
          */
         get: operations["assistant_usage_usage_assistants__slug__get"];
@@ -5499,10 +5499,10 @@ export interface components {
             files: string[];
             /**
              * Kind
-             * @default bicim
+             * @default format
              * @enum {string}
              */
-            kind: "bicim" | "gorev";
+            kind: "format" | "task";
             /** Name */
             name: string;
             /**
@@ -6064,7 +6064,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "bicim" | "gorev";
+            kind: "format" | "task";
             /** Slug */
             slug: string;
             /** Title */
@@ -6092,7 +6092,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "bicim" | "gorev";
+            kind: "format" | "task";
             /** Title */
             title: string;
         };
@@ -6117,10 +6117,10 @@ export interface components {
             files: string[];
             /**
              * Kind
-             * @default bicim
+             * @default format
              * @enum {string}
              */
-            kind: "bicim" | "gorev";
+            kind: "format" | "task";
             /** Name */
             name: string;
             /** Slug */
@@ -6182,7 +6182,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "bicim" | "gorev";
+            kind: "format" | "task";
             /** Note */
             note: string;
             /**
@@ -6800,7 +6800,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "bicim" | "gorev";
+            kind: "format" | "task";
             /** Published Version */
             published_version: number | null;
             /** Slug */

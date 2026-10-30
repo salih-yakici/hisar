@@ -324,7 +324,7 @@ make gpu-check                         # LiteLLM → tünel → vLLM, her modele
 | 1 | `make test` | birim + sözleşme testleri | arka uçtan bağımsız; yeşil olmalı |
 | 2 | `make test-live` | canlı akışlar: kayıt, onay, anahtar, harcama, asistan koşu özeti | birkaç dk |
 | 3 | `make eval-search` | gömme kalitesi (Recall@8, MRR) | Ollama'daki sonuçla karşılaştır |
-| 4 | `make eval-assistant t=ik-politika` | asistan cevap kalitesi, yargıç `hisar-judge` | rapor `evals/reports/` |
+| 4 | `make eval-assistant t=hr-policy` | asistan cevap kalitesi, yargıç `hisar-judge` | rapor `evals/reports/` |
 | 5 | `make eval-guard c=kelime` | koruma kelime ölçümü | — |
 | 6 | `cd ../frontend && E2E_BASE_URL=http://portal.localhost:8088 npx playwright test` | portal uçtan uca | tarayıcı kurulu değilse atla |
 

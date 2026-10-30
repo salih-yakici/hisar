@@ -261,8 +261,8 @@ async def test_request_id_from_caller_is_kept_only_in_safe_form(client):
     assert r.headers["x-request-id"] != "bad id; drop" and len(r.headers["x-request-id"]) == 32
 
 
-@pytest.mark.parametrize("model", ["strong", "medium", "assistant:baska", "assistant:dokuman-asistani",
-                                   "assistant:taslak"])
+@pytest.mark.parametrize("model", ["strong", "medium", "assistant:baska", "assistant:document-assistant",
+                                   "assistant:draft"])
 async def test_embed_key_calls_only_its_assistant(client, litellm, model):
     r = await client.post("/v1/chat/completions", **_chat("sk-gomme", model=model))
     assert (r.status_code, r.json()["error"]["code"]) == (403, "model_not_allowed")
@@ -286,7 +286,7 @@ async def test_gateway_down():
 
 
 async def test_unknown_assistant_is_404_and_never_reaches_model(client, litellm):
-    r = await client.post("/v1/chat/completions", **_chat("sk-acme", model="assistant:sozlesme-inceleme"))
+    r = await client.post("/v1/chat/completions", **_chat("sk-acme", model="assistant:contract-review"))
     assert r.status_code == 404
     assert r.json()["error"]["code"] == "assistant_not_found"
     assert litellm.keys_used_for("/v1/chat/completions") == set()

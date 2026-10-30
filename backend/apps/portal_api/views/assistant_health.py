@@ -11,7 +11,7 @@ from datetime import date, datetime
 from uuid import UUID
 
 RECENT_ERRORS = 20
-BUILTIN_NAMES = {"dokuman-asistani": "Doküman asistanı", "genel-asistan": "Genel asistan"}
+BUILTIN_NAMES = {"document-assistant": "Doküman asistanı", "general-assistant": "Genel asistan"}
 
 
 @dataclass(frozen=True)

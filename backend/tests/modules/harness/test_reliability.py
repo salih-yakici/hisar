@@ -28,7 +28,7 @@ def runner(model, log, retries=2, fallback=1, fallback_name=lambda role: "hisar-
 
 @pytest.fixture(autouse=True)
 def builtin(monkeypatch):
-    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", assistants.DOCUMENT_ASSISTANT)
 
 
 async def test_empty_answer_is_retried_and_trace_is_contentless():

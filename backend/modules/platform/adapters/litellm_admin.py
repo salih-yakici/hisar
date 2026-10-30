@@ -202,7 +202,7 @@ class LiteLLMAdmin:
         if manager:                     # AY: gruba kısıtlı asistan yöneticiye açık
             meta["manager"] = True
         body = {"team_id": team_id, "duration": f"{ttl_s}s",
-                "key_alias": f"{slug}/{'gorev' if task_id else 'portal-sohbet'}-{secrets.token_hex(4)}",
+                "key_alias": f"{slug}/{'task' if task_id else 'portal-sohbet'}-{secrets.token_hex(4)}",
                 "metadata": meta}
         if user:
             body["user_id"] = user

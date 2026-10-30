@@ -96,7 +96,7 @@ GROUNDED_WITHOUT_SOURCES = ("list_documents", "calculate")
 
 
 DOCUMENT_ASSISTANT = AssistantDefinition(
-    slug="dokuman-asistani",
+    slug="document-assistant",
     name="Doküman asistanı",
     model="strong",
     tools=("search_documents", "list_documents", "get_document", "calculate"),
@@ -116,7 +116,7 @@ DOCUMENT_ASSISTANT = AssistantDefinition(
 # Genel asistan (ADR-037): dokümansız; Sohbet ekranının varsayılanı. Kaynak koruması kapalı — doküman iddiası
 # yoktur, model genel bilgisiyle cevaplar; kurum açar / kapatır ve talimat ekler (tenant_general_assistant).
 GENERAL_ASSISTANT = AssistantDefinition(
-    slug="genel-asistan",
+    slug="general-assistant",
     name="Genel asistan",
     model="strong",
     tools=("calculate",),

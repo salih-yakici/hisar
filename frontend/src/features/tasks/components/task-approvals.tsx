@@ -15,8 +15,8 @@ export function TaskApprovals() {
   const approvals = useTaskApprovals()
   if (!approvals.data?.length) return null
   return (
-    <section aria-labelledby="gorev-onaylar" className="flex flex-col gap-3">
-      <h2 id="gorev-onaylar" className="flex items-center gap-2 text-base font-semibold">
+    <section aria-labelledby="task-onaylar" className="flex flex-col gap-3">
+      <h2 id="task-onaylar" className="flex items-center gap-2 text-base font-semibold">
         {t("Onayını bekleyenler")}
         <StatusBadge tone="warning">{approvals.data.length}</StatusBadge>
       </h2>

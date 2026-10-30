@@ -57,11 +57,11 @@ def test_refuse_cases():
 
 
 @pytest.mark.parametrize(("raw", "expected"), [
-    ('{"karar": "dogru", "gerekce": "Tamam."}', (Verdict.CORRECT, "Tamam.")),
-    ('Değerlendirme:\n```json\n{"karar": "Kısmen", "gerekce": "Süre eksik."}\n```', (Verdict.PARTIAL, "Süre eksik.")),
-    ('{"karar": "yanlış"}', (Verdict.INCORRECT, "")),
+    ('{"verdict": "correct", "reason": "Tamam."}', (Verdict.CORRECT, "Tamam.")),
+    ('Değerlendirme:\n```json\n{"verdict": "partial", "reason": "Süre eksik."}\n```', (Verdict.PARTIAL, "Süre eksik.")),
+    ('{"verdict": "incorrect"}', (Verdict.INCORRECT, "")),
     ("Doğru bence.", None),
-    ('{"karar": "belki"}', None),
+    ('{"verdict": "belki"}', None),
 ])
 def test_parse_judgement(raw, expected):
     assert parse_judgement(raw) == expected
@@ -105,12 +105,12 @@ def test_parse_suggestions_grounds_terms_and_dedups():
     p1 = Passage(uuid4(), "izin.pdf", ("İzin", "Madde 5 — Mazeret"), "Evlenme halinde üç gün ücretli izin verilir.")
     p2 = Passage(uuid4(), "ucret.pdf", (), "Fazla mesai yüzde elli zamlı ödenir.")
     raw = """Elbette:
-[{"pasaj": 1, "soru": "Evlenince  kaç gün izin var?", "cevap": "Üç gün.", "ifadeler": ["üç gün", "beş gün", "ücretli izin"]},
- {"pasaj": 2, "soru": "Mevcut soru?", "cevap": "x", "ifadeler": []},
- {"pasaj": 9, "soru": "Yok pasaj?", "cevap": "x"},
- {"pasaj": 0, "soru": "Sıfırıncı pasaj?", "cevap": "x"},
- {"pasaj": 2, "soru": "", "cevap": "x"},
- {"pasaj": 2, "soru": "Mesai ücreti?", "cevap": "", "ifadeler": []}]"""
+[{"passage": 1, "question": "Evlenince  kaç gün izin var?", "answer": "Üç gün.", "terms": ["üç gün", "beş gün", "ücretli izin"]},
+ {"passage": 2, "question": "Mevcut soru?", "answer": "x", "terms": []},
+ {"passage": 9, "question": "Yok pasaj?", "answer": "x"},
+ {"passage": 0, "question": "Sıfırıncı pasaj?", "answer": "x"},
+ {"passage": 2, "question": "", "answer": "x"},
+ {"passage": 2, "question": "Mesai ücreti?", "answer": "", "terms": []}]"""
     out = parse_suggestions(raw, [p1, p2], ["mevcut  SORU?"])
     # "beş gün" pasajda yok; "ücretli izin" pasajda var ama cevapta yok → ikisi de atılır
     assert out == [EvalCase("Evlenince kaç gün izin var?", "Üç gün.", ("üç gün",), "Madde 5 — Mazeret")]

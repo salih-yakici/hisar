@@ -164,7 +164,7 @@ class AssistantIssues:
 
 
 # --- genel asistan (ADR-037) ve kurum talimatı (docs/19 §3.1) ---------------------------------------------
-GENERAL_SLUG = "genel-asistan"
+GENERAL_SLUG = "general-assistant"
 GENERAL_NAME = "Genel asistan"
 GENERAL_MODEL = f"assistant:{GENERAL_SLUG}"
 

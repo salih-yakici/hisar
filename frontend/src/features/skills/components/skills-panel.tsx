@@ -104,8 +104,8 @@ function PlatformSkills() {
   const skills = usePlatformSkills()
   if (skills.isPending) return <LoadingSkeleton rows={4} />
   if (skills.isError) return <ErrorState error={skills.error} onRetry={() => void skills.refetch()} />
-  const tasks = skills.data.filter((s) => s.kind === "gorev")
-  const formats = skills.data.filter((s) => s.kind === "bicim")
+  const tasks = skills.data.filter((s) => s.kind === "task")
+  const formats = skills.data.filter((s) => s.kind === "format")
   return (
     <div className="flex flex-col gap-6">
       <PlatformGroup
@@ -147,7 +147,7 @@ function PlatformSkillCard({ skill }: { skill: PlatformSkill }) {
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">{skill.name}</span>
         <KindBadge kind={skill.kind} />
-        {skill.category && skill.category !== (skill.kind === "gorev" ? t("Görev") : t("Biçim")) && (
+        {skill.category && skill.category !== (skill.kind === "task" ? t("Görev") : t("Biçim")) && (
           <StatusBadge tone="neutral">{skill.category}</StatusBadge>
         )}
         <span className="ml-auto text-xs text-muted-foreground">v{skill.version}</span>

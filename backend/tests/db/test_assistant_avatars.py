@@ -13,8 +13,8 @@ async def test_avatar_storage(app_engine, tenants):
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     async with tenant_session(sessions, acme["tenant"]) as s:
         repo = PgAssistantRepository(s, acme["tenant"])
-        await repo.set_avatar(acme["assistant"], "preset:beyin-mor")
-        assert (await repo.get(acme["assistant"])).avatar == "preset:beyin-mor"
+        await repo.set_avatar(acme["assistant"], "preset:brain-purple")
+        assert (await repo.get(acme["assistant"])).avatar == "preset:brain-purple"
         await repo.save_avatar_image(acme["assistant"], b"RIFFxxxxWEBP", "a" * 64)
         await repo.set_avatar(acme["assistant"], "upload")
         assert (await repo.get(acme["assistant"])).avatar == "upload:" + "a" * 12

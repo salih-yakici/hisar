@@ -3,9 +3,9 @@
 Çalışan yığına müşterinin yolundan gider: genel API `POST /v1/chat/completions` (model `assistant:eval-<şablon>`),
 `EVAL_API_KEY` ile. İç koda import yok. Kurumdaki derlem, asistan ve anahtar önce kurulur (operatör aracı):
 
-    cd infra && make eval-setup s=<kurum> t=ik-politika          # anahtarı bir kez gösterir → infra/.env EVAL_API_KEY
-    cd infra && make eval-assistant t=ik-politika [n=5]          # n: ilk n senaryo (hızlı deneme)
-    cd infra && make eval-setup s=<kurum> t=ik-politika rm=1     # kurulumu sil
+    cd infra && make eval-setup s=<kurum> t=hr-policy          # anahtarı bir kez gösterir → infra/.env EVAL_API_KEY
+    cd infra && make eval-assistant t=hr-policy [n=5]          # n: ilk n senaryo (hızlı deneme)
+    cd infra && make eval-setup s=<kurum> t=hr-policy rm=1     # kurulumu sil
 
 Harcama kurumun takımına yazılır (müşterinin gördüğü gibi).
 """

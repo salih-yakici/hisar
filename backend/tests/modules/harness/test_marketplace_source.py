@@ -40,17 +40,17 @@ SCHEMA = ConfigSchema((
     ConfigField("arsiv", "collection", "Arşiv"),
 ))
 PROMPT = "Gizli talimat. Ton: {{&ton}}.{{#imza}} İmza: {{&imza}}{{/imza}}{{^imza}} İmzasız.{{/imza}}"
-SKILL_MD = "---\nname: selamlama\ndescription: Selamlaşma yönergesi\n---\nGizli selamlama yönergesi."
+SKILL_MD = "---\nname: greeting\ndescription: Selamlaşma yönergesi\n---\nGizli greeting yönergesi."
 PLATFORM = {"kisa-yanit": Skill("kisa-yanit", "Kısa yanıt", "", "", "Kısa yaz.")}
 
 
 def _installed(config, kind="sealed", status="active", tools=("calculate",), slug="destek"):
     content = {"definition": Definition("strong", PROMPT, tools, mcp=("jira",),
-                                        skills=("selamlama", "kisa-yanit")).to_dict(),
-               "skills": {"selamlama": {"md": SKILL_MD, "files": {}}}}
-    sealed = SealedBox(public_key_of(SECRET)).seal(json.dumps(content).encode(), "hisar-ornek:2")
+                                        skills=("greeting", "kisa-yanit")).to_dict(),
+               "skills": {"greeting": {"md": SKILL_MD, "files": {}}}}
+    sealed = SealedBox(public_key_of(SECRET)).seal(json.dumps(content).encode(), "hisar-sample:2")
     now = datetime.now(UTC)
-    return InstalledAgent(uuid.uuid5(uuid.NAMESPACE_URL, slug), slug, "Destek ajanı", "Kurulu ajan", "hisar-ornek", 2, kind, False, config, status,
+    return InstalledAgent(uuid.uuid5(uuid.NAMESPACE_URL, slug), slug, "Destek ajanı", "Kurulu ajan", "hisar-sample", 2, kind, False, config, status,
                           SCHEMA, sealed, now, now)
 
 
@@ -83,8 +83,8 @@ async def test_values_fill_placeholders_connection_collection_and_skills():
     assert got.definition.system_prompt == f"Gizli talimat. Ton: resmi. İmza: Hisar & Ortak\n\n[iç işaret: {canary}]"
     assert got.canary == canary
     assert got.definition.mcp == ("jira-acme",) and got.collection_ids == (COL,)
-    assert got.skills_snapshot["selamlama"]["body"] == "Gizli selamlama yönergesi."
-    assert got.skills_snapshot["selamlama"]["source"] == "marketplace:hisar-ornek"
+    assert got.skills_snapshot["greeting"]["body"] == "Gizli greeting yönergesi."
+    assert got.skills_snapshot["greeting"]["source"] == "marketplace:hisar-sample"
     assert got.skills_snapshot["kisa-yanit"]["body"] == "Kısa yaz."
     assert got.context["ton"] == "resmi" and got.config_schema == SCHEMA
 
@@ -192,7 +192,7 @@ def test_seal_step_strips_content_and_hides_names_when_flagged():
     from modules.harness.domain.run_trail import seal_step
     mcp = Step("mcp:jira/createIssue", {"summary": "gizli"}, False, "tool_error", message="Jira: hata")
     code = Step("run_code", {"language": "python", "code": "print(1)"}, True, output="1")
-    skill = Step("skill:selamlama", {"name": "selamlama"}, True)
+    skill = Step("skill:greeting", {"name": "greeting"}, True)
     assert seal_step(mcp, sealed=False) is mcp                                    # mühürsüzde aynısı
     assert seal_step(mcp, sealed=True) == Step("mcp:jira/createIssue", {}, False, "tool_error")
     assert seal_step(mcp, sealed=True, hide_tools=True).tool == "mcp"               # paketin işareti (MK4)
@@ -201,14 +201,14 @@ def test_seal_step_strips_content_and_hides_names_when_flagged():
 
 
 async def test_sealed_steps_and_run_record_carry_no_content():
-    model, log = ScriptedModel(tool_call("read_skill", {"name": "selamlama"}),
+    model, log = ScriptedModel(tool_call("read_skill", {"name": "greeting"}),
                                tool_call("calculate", {"expression": "12*7"}, cid="c2"), answer("84.")), RunLog()
     out = await _runner(model, log).handle(CALLER, body(model="agent:destek"))
     steps = out.body["metadata"]["steps"]
     assert [(s["tool"], s["arguments"]) for s in steps] == [("skill", {}), ("calculate", {})]
-    assert "selamlama" not in json.dumps(out.body["metadata"]) and "12*7" not in json.dumps(out.body["metadata"])
+    assert "greeting" not in json.dumps(out.body["metadata"]) and "12*7" not in json.dumps(out.body["metadata"])
     run = log.records[-1][1]
-    assert [c.tool for c in run.tool_calls] == ["skill", "calculate"] and "selamlama" not in repr(run.timeline)
+    assert [c.tool for c in run.tool_calls] == ["skill", "calculate"] and "greeting" not in repr(run.timeline)
 
 
 def test_sealed_thread_state_is_conversation_only():
@@ -219,8 +219,8 @@ def test_sealed_thread_state_is_conversation_only():
     from modules.harness.domain.run_trail import SEALED_KEY
     from modules.harness.services.thread_service import state_out
     messages = [HumanMessage("Selam"), AIMessage("", tool_calls=[{"id": "c1", "name": "read_skill",
-                                                                  "args": {"name": "selamlama"}}]),
-                ToolMessage("Gizli selamlama yönergesi.", tool_call_id="c1"), AIMessage("Merhaba!")]
+                                                                  "args": {"name": "greeting"}}]),
+                ToolMessage("Gizli greeting yönergesi.", tool_call_id="c1"), AIMessage("Merhaba!")]
     tup = SimpleNamespace(checkpoint={"channel_values": {"messages": messages}, "ts": None}, pending_writes=[],
                           config={"configurable": {}}, parent_config=None, metadata={SEALED_KEY: True})
     shown = state_out(uuid.uuid4(), tup)["values"]["messages"]
@@ -238,7 +238,7 @@ async def test_sealed_flag_sticks_to_the_thread():
     from tests.modules.harness.test_thread_runs import World
 
     from .test_mcp_write import API
-    world = World(ScriptedModel(tool_call("read_skill", {"name": "selamlama"}), answer("Merhaba!"),
+    world = World(ScriptedModel(tool_call("read_skill", {"name": "greeting"}), answer("Merhaba!"),
                                 answer("İkinci cevap.")))
     plain = StoredAssistant("sade", "Sade", Definition("medium", "Sade asistan.", ()), ())
     sources = AgentSources((StudioAgentSource(Store(plain)), _source(replace(_installed({}), slug="destek"))))
@@ -256,7 +256,7 @@ async def test_sealed_flag_sticks_to_the_thread():
                                "input": {"messages": [{"role": "user", "content": "Devam"}]}})
     state = (await threads.state(API, tid))["values"]["messages"]
     assert [m["type"] for m in state] == ["human", "ai", "human", "ai"]
-    assert "Gizli selamlama" not in json.dumps(await threads.history(API, tid, {"limit": 20}))
+    assert "Gizli greeting" not in json.dumps(await threads.history(API, tid, {"limit": 20}))
 
 
 # --- 5: talimat koruması ve kanarya ----------------------------------------------------------------------------

@@ -26,7 +26,7 @@ function TasksPage() {
         )}
         actions={
           <Button asChild variant="ghost">
-            <Link to="/ayarlar" search={{ bolum: "gorevler" }} hash="gorev-sinirlari">
+            <Link to="/ayarlar" search={{ bolum: "gorevler" }} hash="task-sinirlari">
               {t("Görev ayarları")}
             </Link>
           </Button>

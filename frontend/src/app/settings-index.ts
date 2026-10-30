@@ -43,7 +43,7 @@ export const SETTINGS: SettingEntry[] = [
     managerOnly: true,
   },
   {
-    id: "genel-asistan",
+    id: "general-assistant",
     section: "asistanlar",
     title: k("Genel asistan"),
     description: k("Sohbetteki varsayılan asistan."),
@@ -58,7 +58,7 @@ export const SETTINGS: SettingEntry[] = [
     keywords: ["autonomy", "kademe 4", "level", "otonom", "durdur", "stop", "görev", "task"],
   },
   {
-    id: "gorev-sinirlari",
+    id: "task-sinirlari",
     section: "gorevler",
     title: k("Görev ayarları"),
     description: k("Kademe 3–4 eşikleri, onaysız yazma sınırları, e-posta."),

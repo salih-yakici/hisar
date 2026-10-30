@@ -13,7 +13,7 @@ async def _assistant(client, world, mcp_gw, resolver, t):
     await _approve(client, world, mcp_gw, resolver, t, c["id"])
     definition = {"model": "strong", "system_prompt": "İK asistanı.", "tools": ["search_documents"],
                   "mcp": ["ik-sistemi"]}
-    r = await client.post("/assistants", json={"template_slug": "ik-politika", "name": "İK canlı",
+    r = await client.post("/assistants", json={"template_slug": "hr-policy", "name": "İK canlı",
                                                "definition": definition}, headers=CSRF)
     a = r.json()
     assert (await client.post(f"/assistants/{a['id']}/publish", json={"note": "v1"}, headers=CSRF)).status_code == 200

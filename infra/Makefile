@@ -145,11 +145,11 @@ eval-search: ## Arama değerlendirmesi: Recall@8 / MRR (geçici Postgres + gerç
 eval-long: ## Uzun doküman: parça kalitesi + Recall@8 / MRR (kanıtla; make up gerekir)
 	cd ../backend && uv run python ../evals/search/run_long.py
 
-eval-setup: ## Şablon değerlendirmesi kurulumu (H19): make eval-setup s=<kurum> t=ik-politika [new=1 | rm=1]; anahtar → .env EVAL_API_KEY
+eval-setup: ## Şablon değerlendirmesi kurulumu (H19): make eval-setup s=<kurum> t=hr-policy [new=1 | rm=1]; anahtar → .env EVAL_API_KEY
 	cd ../evals/search/corpus && COPYFILE_DISABLE=1 tar -cf - *.md | (cd $(CURDIR) && $(COMPOSE) exec -T portal-api \
 		python -m apps.ops_api.cli eval-setup $(s) $(t) $(if $(new),--new-key,) $(if $(rm),--remove,))
 
-eval-assistant: ## Asistan şablonu değerlendirmesi (genel API; önce make eval-setup): make eval-assistant t=ik-politika [n=5] → evals/reports/
+eval-assistant: ## Asistan şablonu değerlendirmesi (genel API; önce make eval-setup): make eval-assistant t=hr-policy [n=5] → evals/reports/
 	cd ../backend && uv run python ../evals/assistants/run_eval.py $(t) $(if $(n),-n $(n),)
 
 eval-tools: ## Araç seçimi ölçümü (ADR-048): Recall@1/3/8, MRR, eşik → evals/reports/ (make up gerekir)

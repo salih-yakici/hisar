@@ -8,7 +8,7 @@ export const MODEL_USES = {
 } as const
 export const ASSISTANT_USE = k("Doküman asistanı: dokümanlarında arar, kaynak numarasıyla cevap verir")
 
-export const ASSISTANT_MODEL = "assistant:dokuman-asistani"
+export const ASSISTANT_MODEL = "assistant:document-assistant"
 
 /** `model`: güçlü modelin API adı (ör. hisar-qwen3.8-27b); yüklenene kadar yer tutucu. */
 export function quickstartExamples(baseUrl: string, model: string) {

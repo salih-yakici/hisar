@@ -223,7 +223,7 @@ async def test_prefetch_messages_accumulate_with_valid_tool_pairs(monkeypatch):
     from .test_agent_runner import Library, Search
     from .test_agent_runner import Limits as RunnerLimits
     from .test_agent_runner import Store as Assistants
-    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", assistants.DOCUMENT_ASSISTANT)
     world = World(ScriptedModel(answer("On dört gün [1]."), answer("Üç gün [1].")))
     model = world.model
 
@@ -234,7 +234,7 @@ async def test_prefetch_messages_accumulate_with_valid_tool_pairs(monkeypatch):
     runs, threads = world.service()
     tid = await world.thread()
     for q in ("Yıllık izin kaç gün?", "Mazeret izni?"):
-        await runs.wait(API, tid, {"assistant_id": "assistant:dokuman-asistani",
+        await runs.wait(API, tid, {"assistant_id": "assistant:document-assistant",
                                    "input": {"messages": [{"role": "user", "content": q}]}})
     messages = (await threads.state(API, tid))["values"]["messages"]
     assert [m["type"] for m in messages] == ["human", "ai", "tool", "ai"] * 2

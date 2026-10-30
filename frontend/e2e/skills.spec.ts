@@ -43,7 +43,7 @@ test("skill: yaz → yayınla → asistanda seç → skill v2 asistan yayınınd
 
   // Asistan: Yetenekler'de Görev grubunda kurum skill'i, seç → yayınla
   const created = await page.request.post("/api/assistants", {
-    data: { template_slug: "genel-dokuman", name: `Skill asistanı ${info.project.name} ${id}` },
+    data: { template_slug: "general-document", name: `Skill asistanı ${info.project.name} ${id}` },
     headers: CSRF,
   })
   const assistant = (await created.json()) as { id: string }

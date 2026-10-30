@@ -23,8 +23,8 @@ export function TaskMemorySection({ taskId }: { taskId: string }) {
     toast.success(t("Not silindi."))
   }
   return (
-    <section aria-labelledby="gorev-bellek" className="flex flex-col gap-3">
-      <h2 id="gorev-bellek" className="text-base font-semibold">
+    <section aria-labelledby="task-bellek" className="flex flex-col gap-3">
+      <h2 id="task-bellek" className="text-base font-semibold">
         {t("Görev belleği")}
       </h2>
       <ul className="flex flex-col divide-y rounded-xl border bg-card shadow-xs" aria-label={t("Görev belleği")}>

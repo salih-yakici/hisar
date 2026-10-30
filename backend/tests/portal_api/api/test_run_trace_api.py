@@ -30,7 +30,7 @@ async def test_runs_list_filters_and_detail_timeline(client, idp, world):
     t = await _setup(client, idp, world)
     await _create(client, [])
     empty, ok = _run("ik-asistani", "empty", 5), _run("ik-asistani", "answered", 1)
-    world.run_stats = {t.id: {"runs": [ok, empty, _run("dokuman-asistani", "answered", 3, channel="api")]}}
+    world.run_stats = {t.id: {"runs": [ok, empty, _run("document-assistant", "answered", 3, channel="api")]}}
     r = await client.get("/usage/runs", params={"start": "2026-10-01", "end": "2026-10-11"})
     assert r.status_code == 200, r.text
     rows = r.json()

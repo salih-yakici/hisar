@@ -17,7 +17,7 @@ STATE = TenantState(
                                                                   "izin_talebi": mock_hash("Talep", SCHEMA)}),
                  "jira": Connection("pending", ())},
     skills=frozenset({"excel"}),
-    assistants={"yardimci": Peer(True), "taslak": Peer(False), "geri": Peer(True, ("ana",))})
+    assistants={"yardimci": Peer(True), "draft": Peer(False), "geri": Peer(True, ("ana",))})
 
 
 def _d(**kw) -> Definition:
@@ -37,11 +37,11 @@ def test_clean_definition_has_no_issues():
 def test_each_kind():
     d = _d(mcp=("ik", "jira", "silinen"), mcp_write=True, api_write="auto",
            api_auto_tools=("izin_talebi", "eski_arac"), skills=("excel", "kalkan"),
-           delegates=(Delegate("yok", "x"), Delegate("taslak", "x"), Delegate("geri", "x")))
+           delegates=(Delegate("yok", "x"), Delegate("draft", "x"), Delegate("geri", "x")))
     assert _kinds(definition_issues("ana", d, STATE, "draft")) == [
         ("auto_tool_stale", "warning", "eski_arac"), ("connection_missing", "warning", "silinen"),
         ("connection_unapproved", "warning", "jira"), ("delegate_cycle", "warning", "geri"),
-        ("delegate_missing", "warning", "yok"), ("delegate_unpublished", "warning", "taslak"),
+        ("delegate_missing", "warning", "yok"), ("delegate_unpublished", "warning", "draft"),
         ("skill_missing", "warning", "kalkan")]
 
 

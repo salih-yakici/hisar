@@ -52,13 +52,13 @@ async def test_setup_is_idempotent_shows_key_once_and_removes(client, idp, world
     actor = Principal(t.id, Actor.USER, "operator:test", Role.OWNER, ())
     svc = _service(world, store, queue, limiter, gateway)
 
-    first = await svc.setup(actor, "ik-politika", CORPUS)
-    assert (first.assistant, first.documents, first.failed) == ("eval-ik-politika", 2, 0) and first.key
-    again = await svc.setup(actor, "ik-politika", CORPUS)
+    first = await svc.setup(actor, "hr-policy", CORPUS)
+    assert (first.assistant, first.documents, first.failed) == ("eval-hr-policy", 2, 0) and first.key
+    again = await svc.setup(actor, "hr-policy", CORPUS)
     assert again.assistant == first.assistant and again.key is None                # anahtar yeniden gösterilmez
     assert len([d for d in world.documents.values() if d.tenant_id == t.id]) == 2  # aynı içerik yeni sürüm açmaz
-    renewed = await svc.setup(actor, "ik-politika", CORPUS, new_key=True)
+    renewed = await svc.setup(actor, "hr-policy", CORPUS, new_key=True)
     assert renewed.key and renewed.key != first.key
 
-    assert await svc.remove(actor, "ik-politika") == 3                              # anahtar, asistan, koleksiyon
-    assert await svc.remove(actor, "ik-politika") == 0
+    assert await svc.remove(actor, "hr-policy") == 3                              # anahtar, asistan, koleksiyon
+    assert await svc.remove(actor, "hr-policy") == 0

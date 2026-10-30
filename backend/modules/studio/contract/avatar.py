@@ -7,8 +7,8 @@ import re
 
 from hisar_core.errors import AppError
 
-ICONS = ("bot", "bot-mesaj", "kivilcim", "beyin", "islemci", "atom", "yorunge", "mesaj", "ag", "tarama")
-TONES = ("lacivert", "turkuaz", "mor", "grafit")
+ICONS = ("bot", "bot-message", "spark", "brain", "cpu", "atom", "orbit", "message", "network", "scan")
+TONES = ("navy", "teal", "purple", "graphite")
 PRESETS = frozenset(f"{i}-{t}" for i in ICONS for t in TONES)
 UPLOAD = "upload"
 
@@ -32,7 +32,7 @@ def clean_preset(value: str) -> str:
     return f"preset:{name}"
 
 
-BUILTIN = {"genel-asistan": "kivilcim-lacivert", "dokuman-asistani": "tarama-turkuaz"}
+BUILTIN = {"general-assistant": "spark-navy", "document-assistant": "scan-teal"}
 PRESET_ORDER = tuple(f"{i}-{t}" for i in ICONS for t in TONES)
 
 

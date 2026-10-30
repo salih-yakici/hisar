@@ -15,8 +15,8 @@ test("analitik: kümülatif → sekmeler → asistan görünümü", async ({ pag
   await expectNoHorizontalScroll(page)
   await snap(page, info, "80-analitik")
 
-  await page.getByLabel("Görünüm").selectOption("genel-asistan")
-  await expect(page).toHaveURL(/asistan=genel-asistan/)
+  await page.getByLabel("Görünüm").selectOption("general-assistant")
+  await expect(page).toHaveURL(/asistan=general-assistant/)
   await expect(page.getByRole("heading", { name: "Kalite skoru" })).toBeVisible()
   await expect(page.getByRole("heading", { name: "Ölçülen kalite ve kullanıcı memnuniyeti" })).toBeVisible()
   await expect(page.getByText(/Yerleşik asistanın değerlendirme seti yok/)).toBeVisible()

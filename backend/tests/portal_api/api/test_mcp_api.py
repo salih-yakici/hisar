@@ -149,7 +149,7 @@ async def test_assistant_can_use_only_approved_connections(client, idp, world, m
     c = await _connect(client)
     definition = {"model": "strong", "system_prompt": "İK asistanı.", "tools": ["search_documents"],
                   "mcp": ["ik-sistemi"]}
-    body = {"template_slug": "ik-politika", "name": "İK canlı", "definition": definition}
+    body = {"template_slug": "hr-policy", "name": "İK canlı", "definition": definition}
     r = await client.post("/assistants", json=body, headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error")          # henüz onaysız
     await _approve(client, world, mcp_gw, resolver, t, c["id"])

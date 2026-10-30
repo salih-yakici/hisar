@@ -9,18 +9,18 @@ SECRET = "m" * 40
 
 def test_seal_with_public_key_open_with_secret_only():
     box = SealedBox(public_key_of(SECRET))
-    token = box.seal(b"gizli talimat", "hisar-ornek:1")
+    token = box.seal(b"gizli talimat", "hisar-sample:1")
     assert "gizli" not in token and token.startswith("s1.")
     assert box.seal(b"x", "c") != box.seal(b"x", "c")                     # her mühür ayrı geçici anahtarla
-    assert SealedBoxOpener(SECRET).open(token, "hisar-ornek:1") == b"gizli talimat"
-    for opener, context in ((SealedBoxOpener("n" * 40), "hisar-ornek:1"), (SealedBoxOpener(SECRET), "hisar-ornek:2"),
+    assert SealedBoxOpener(SECRET).open(token, "hisar-sample:1") == b"gizli talimat"
+    for opener, context in ((SealedBoxOpener("n" * 40), "hisar-sample:1"), (SealedBoxOpener(SECRET), "hisar-sample:2"),
                             (SealedBoxOpener(SECRET), "baska:1")):
         with pytest.raises(SealedBoxError):
             opener.open(token, context)
     tampered = token[:-4] + ("AAAA" if not token.endswith("AAAA") else "BBBB")
     for bad in (tampered, "v1.x.y", "s1.a.b"):
         with pytest.raises(SealedBoxError):
-            SealedBoxOpener(SECRET).open(bad, "hisar-ornek:1")
+            SealedBoxOpener(SECRET).open(bad, "hisar-sample:1")
 
 
 def test_short_secret_and_bad_public_key_are_rejected():

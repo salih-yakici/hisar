@@ -185,7 +185,7 @@ function Section({
           <Anchor id="yayin-kurallari">
             <PublishRulesSettings />
           </Anchor>
-          <Anchor id="genel-asistan">
+          <Anchor id="general-assistant">
             <GeneralAssistantSettings />
           </Anchor>
         </div>
@@ -197,7 +197,7 @@ function Section({
         <Anchor id="tam-otonomi">
           <TaskOrg owner={owner} manager={manager} />
         </Anchor>
-        <Anchor id="gorev-sinirlari">
+        <Anchor id="task-sinirlari">
           <TaskLimits />
         </Anchor>
       </>

@@ -6363,10 +6363,10 @@
             "type": "array"
           },
           "kind": {
-            "default": "bicim",
+            "default": "format",
             "enum": [
-              "bicim",
-              "gorev"
+              "format",
+              "task"
             ],
             "title": "Kind",
             "type": "string"
@@ -7881,8 +7881,8 @@
           },
           "kind": {
             "enum": [
-              "bicim",
-              "gorev"
+              "format",
+              "task"
             ],
             "title": "Kind",
             "type": "string"
@@ -7940,8 +7940,8 @@
           },
           "kind": {
             "enum": [
-              "bicim",
-              "gorev"
+              "format",
+              "task"
             ],
             "title": "Kind",
             "type": "string"
@@ -7990,10 +7990,10 @@
             "type": "array"
           },
           "kind": {
-            "default": "bicim",
+            "default": "format",
             "enum": [
-              "bicim",
-              "gorev"
+              "format",
+              "task"
             ],
             "title": "Kind",
             "type": "string"
@@ -8135,8 +8135,8 @@
           },
           "kind": {
             "enum": [
-              "bicim",
-              "gorev"
+              "format",
+              "task"
             ],
             "title": "Kind",
             "type": "string"
@@ -9682,8 +9682,8 @@
           },
           "kind": {
             "enum": [
-              "bicim",
-              "gorev"
+              "format",
+              "task"
             ],
             "title": "Kind",
             "type": "string"
@@ -18497,7 +18497,7 @@
     },
     "/usage/assistants/{slug}": {
       "get": {
-        "description": "Analitik'in asistan görünümü (owner/admin): yerleşik asistanlar (genel-asistan, dokuman-asistani) dahil;\ngünlük kullanım, sağlık, 👍/👎 (günlük), değerlendirme skorları (kurum asistanında).",
+        "description": "Analitik'in asistan görünümü (owner/admin): yerleşik asistanlar (general-assistant, document-assistant) dahil;\ngünlük kullanım, sağlık, 👍/👎 (günlük), değerlendirme skorları (kurum asistanında).",
         "operationId": "assistant_usage_usage_assistants__slug__get",
         "parameters": [
           {

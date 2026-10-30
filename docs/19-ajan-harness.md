@@ -60,14 +60,14 @@ parametreleri) uygulamadan önce sürüm sabitlenip doğrulanır.
 - **Biçim**: Agent Skills standardı — klasör, `SKILL.md` (ön bilgi: `name`, `description`, `version`,
   isteğe bağlı `allowed-tools`) + gövde + ek dosyalar (şablon, örnek, referans, **betik**). Betikler yalnızca
   sandbox'ta çalışır (§5).
-- **Platform deposu** (`catalog/skills/`, sürümlü, bizim; başlangıç: `jql-yazimi`, `jira-kayit-yonetimi`,
-  `sozlesme-inceleme`, `excel-raporu`, `resmi-yazisma`, `belge-ozeti`; bugünkü 6 biçim skill'i burada "biçim"
+- **Platform deposu** (`catalog/skills/`, sürümlü, bizim; başlangıç: `jql-writing`, `jira-issue-management`,
+  `contract-review`, `excel-report`, `formal-correspondence`, `document-summary`; bugünkü 6 biçim skill'i burada "biçim"
   türü olarak kalır).
 - **Kurum deposu**: kurum yöneticisi yazar ya da içe aktarır (zip / git adresi). Kurum skill'i taslak → kurum
   yöneticisi onayı → yayınlanmış sürüm. İçerik ve betik kurumundur; denetim kaydı içeriksiz.
 - **Güvenlik**: skill araç izni vermez (yalnızca `allowed-tools` ile daraltır); betik her zaman sandbox'ta;
   içe aktarılan skill'de istem enjeksiyonu riski kullanıcıya gösterilir.
-- **Bağlantı kartları skill önerir**: Atlassian bağlanınca `jql-yazimi` önerilir.
+- **Bağlantı kartları skill önerir**: Atlassian bağlanınca `jql-writing` önerilir.
 
 ### 3.3 Araçlar
 - **Kaynaklar**: yerleşik (doküman ara/oku, hesap, dosya oluştur…), MCP (bağlantılar, LiteLLM üzerinden),
@@ -180,7 +180,7 @@ Asistan bir **ürün**: taslakta değişir, ölçülür, yayınlanır; kanallar 
 | H2 | İzin katmanı + checkpointer **(yapıldı 2026-10-10, ADR-044)** | `domain/policy.py`, kendi `PgCheckpointSaver`'ımız (RLS), interrupt / aynı thread'den devam, önizleme ve değerlendirmede kuru çalıştırma |
 | H3 | Yaşam döngüsü **(yapıldı 2026-10-10, ADR-043)** | Taslak / değişmez sürüm / yayın / geri dönüş (yeni sürüm olarak), kanallar yalnızca yayın, `@vN` sabitleme, skill metni sürüme sabit, kurumun isteğe bağlı yayın kuralları (asgari skor, değerlendirme zorunlu); sonraya: dört göz, onaylı yazmada ek onay (yayın isteği akışı), bağımlılık değişince uyarı |
 | H4 | Skill deposu **(yapıldı 2026-10-11, ADR-045)** | `SKILL.md` (biçim / görev), platform deposu (+ JQL yazımı, Jira kayıt yönetimi, sözleşme inceleme, belge özeti), kurum skill'i portalda yazılır ve yöneticice yayınlanır (sürüm, geri dönüş, tarama uyarısı), görev skill'i `read_skill` ile gerektiğinde yüklenir, asistan sürümüne kopyalanır, bağlantı kartı skill önerir; sonraya: zip / git içe aktarma, dört göz, betik (H5) |
-| H5 | Sandbox **(yapıldı 2026-10-11, ADR-042)** | sandbox-service + süzgeçli Docker vekili (31 yasak durum testli), gVisor (yerelde runc + uyarı), ağsız imaj (pandas, openpyxl, matplotlib…), `run_code` / dosya araçları, ham ek girdi (24 sa), üretilen dosya teslimi ve indirme, `excel-raporu` skill betiği, kaçış denetimi (`make sandbox-check`); sonraya: ağ (çıkış vekili), kalıcı çalışma alanı, API / gömmede dosya (H6), sunucuda runsc doğrulaması |
+| H5 | Sandbox **(yapıldı 2026-10-11, ADR-042)** | sandbox-service + süzgeçli Docker vekili (31 yasak durum testli), gVisor (yerelde runc + uyarı), ağsız imaj (pandas, openpyxl, matplotlib…), `run_code` / dosya araçları, ham ek girdi (24 sa), üretilen dosya teslimi ve indirme, `excel-report` skill betiği, kaçış denetimi (`make sandbox-check`); sonraya: ağ (çıkış vekili), kalıcı çalışma alanı, API / gömmede dosya (H6), sunucuda runsc doğrulaması |
 | H6 | Çalıştırma API'si + gömülü pencerede yazma **(yapıldı 2026-10-11, ADR-046)** | `/v1/runs` (senkron / akış / arka plan), `requires_action` → `actions` ile aynı thread'den devam, API'de yazma kipleri (kapalı / onaylı / listede otomatik + `mcp.auto_write` denetimi), API'de ek dosya ve üretilen dosya indirme, `/v1/chat/completions` `hisar.required_action`; gömülü pencerede onay kartı (ziyaretçi kimliği şart), kod çalıştırma ve dosya indirme; sonraya: webhook, çok kopyalı yürütücü, otomatik yazmada argüman kuralları |
 | H7 | Ajan değerlendirmesi + alt ajan + ortamlar **(yapıldı 2026-10-11, ADR-047)** | Ajan senaryosu (beklenen / yasak araç örüntüleri, davranış, adım / token sınırı), kayıtlı bağlı sistem yanıtları (değerlendirme canlıya gitmez), "Bağlı sistemden kaydet", alt asistan (`ask_assistant`, derinlik 1, yazma yok), test / üretim ortamları (`@test`, Teste yayınla, Üretime al, gömmede ortam, değerlendirme hedefi); sonraya: alt asistanda onaylı yazma, derinlik > 1, şema değişince kayıt uyarısı |
 | H8 | Ölçek: çok araç, çok kopya, webhook **(yapıldı 2026-10-11, ADR-048)** | Araç kataloğu (canlı listeleme yok, sunucu başına çağrı), anlamsal araç seçimi (bge-m3 + pgvector, `tools_selected_per_run`) ve `search_tools`; asistan başına bağlantı kısıttan (25), kurum 100; `/v1/runs` arka plan Redis + Arq (`runs-worker`, anahtar şifreli, atomik alma), Redis eşzamanlılık kapısı; webhook (imzalı, içeriksiz, ayrı çıkış vekili, yeniden deneme, askıya alma); ölçüm `make eval-tools` Recall@8 0,97; sonraya: alt asistanda yazma, Kafka gerekirse ADR |

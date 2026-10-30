@@ -29,8 +29,8 @@ export const Route = createFileRoute("/_app/analitik_/kosular/")({
 })
 
 const BUILTIN = [
-  { slug: "genel-asistan", key: "Genel asistan" },
-  { slug: "dokuman-asistani", key: "Doküman asistanı" },
+  { slug: "general-assistant", key: "Genel asistan" },
+  { slug: "document-assistant", key: "Doküman asistanı" },
 ] as const
 
 /** Koşu izi (ADR-050): asistan koşuları ve süzgeçler; süzgeç adreste (paylaşılabilir). Kurum yöneticisine. */

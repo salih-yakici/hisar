@@ -60,8 +60,8 @@ export function TaskAutonomySection({ task }: { task: Task }) {
   }
   const badge = level >= 4 ? t("Bütün yazmalar") : level === 3 ? t("Kurallara uyanlar") : t("Kapalı")
   return (
-    <section aria-labelledby="gorev-kademe3" className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs">
-      <h2 id="gorev-kademe3" className="flex flex-wrap items-center gap-2 text-base font-semibold">
+    <section aria-labelledby="task-kademe3" className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs">
+      <h2 id="task-kademe3" className="flex flex-wrap items-center gap-2 text-base font-semibold">
         {t("Kendisi yapsın")}
         <StatusBadge tone={level >= 3 ? "success" : "neutral"}>{badge}</StatusBadge>
       </h2>

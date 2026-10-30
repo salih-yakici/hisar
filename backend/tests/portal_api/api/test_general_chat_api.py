@@ -19,7 +19,7 @@ async def test_general_chat_saves_conversation_without_collections(client, idp, 
     cid = r.json()["conversation_id"]
     assert r.json()["message_seq"] == 1
     call = assistants.calls[-1]
-    assert call["assistant"] == "assistant:genel-asistan" and call["groups"] == ()     # koleksiyon göremez
+    assert call["assistant"] == "assistant:general-assistant" and call["groups"] == ()     # koleksiyon göremez
     r = await client.post("/chat", json={"message": "Daha kısa", "conversation_id": cid}, headers=CSRF)
     assert r.json()["conversation_id"] == cid
     listed = (await client.get("/conversations", params={"kind": "general"})).json()
@@ -78,11 +78,11 @@ async def test_tenant_can_disable_and_instruct_general_assistant(client, idp, wo
 
 
 async def test_general_assistant_ratings_reach_health_report(client, idp, world, assistants):
-    """ADR-038: genel asistanın 👍/👎'ı kurum raporunda genel-asistan satırına sayılır (yalnızca sayı)."""
+    """ADR-038: genel asistanın 👍/👎'ı kurum raporunda general-assistant satırına sayılır (yalnızca sayı)."""
     t = await _setup(client, idp, world)
     cid = (await client.post("/chat", json={"message": "Merhaba"}, headers=CSRF)).json()["conversation_id"]
     await client.put(f"/conversations/{cid}/messages/1/feedback", json={"rating": 1}, headers=CSRF)
-    world.run_stats = {t.id: {"per_assistant": [{"assistant_slug": "genel-asistan", "runs": 1, "answered": 1,
+    world.run_stats = {t.id: {"per_assistant": [{"assistant_slug": "general-assistant", "runs": 1, "answered": 1,
                                                  "not_found": 0, "errors": 0, "avg_ms": 900, "p95_ms": 900}]}}
     (row,) = (await client.get("/usage/assistant-health")).json()["assistants"]
     assert (row["name"], row["liked"], row["disliked"]) == ("Genel asistan", 1, 0)
@@ -99,21 +99,21 @@ async def test_analytics_view_for_builtin_assistant(client, idp, world, assistan
                      headers=CSRF)
     today = datetime.now(UTC).date()          # günler UTC (depo ve sahte); yerel tarih 00–03'te kayardı
     world.run_stats = {t.id: {
-        "per_assistant": [{"assistant_slug": "genel-asistan", "runs": 2, "answered": 1, "not_found": 0, "errors": 1,
+        "per_assistant": [{"assistant_slug": "general-assistant", "runs": 2, "answered": 1, "not_found": 0, "errors": 1,
                            "avg_ms": 900, "p95_ms": 1200}],
-        "daily": [{"assistant_slug": "genel-asistan", "day": today, "runs": 2, "errors": 1, "not_found": 0,
+        "daily": [{"assistant_slug": "general-assistant", "day": today, "runs": 2, "errors": 1, "not_found": 0,
                    "p95_ms": 1200}]}}
-    body = (await client.get("/usage/assistants/genel-asistan")).json()
+    body = (await client.get("/usage/assistants/general-assistant")).json()
     assert (body["name"], body["builtin"], body["assistant_id"], body["evals"]) == ("Genel asistan", True, None, [])
     assert body["satisfaction"]["down"] == 1 and body["satisfaction_daily"] == [
         {"day": today.isoformat(), "up": 0, "down": 1}]
     assert body["health_daily"][0]["errors"] == 1
     report = (await client.get("/usage/assistant-health")).json()
-    assert report["daily"][0]["slug"] == "genel-asistan" and report["pending_candidates"] == 0
+    assert report["daily"][0]["slug"] == "general-assistant" and report["pending_candidates"] == 0
     assert (await client.get("/usage/assistants/yok")).status_code == 404
     world.add_user(t, "u-uye", role=Role.MEMBER)
     await sign_in(client, idp, claims("u-uye", "acme"))
-    assert (await client.get("/usage/assistants/genel-asistan")).status_code == 403
+    assert (await client.get("/usage/assistants/general-assistant")).status_code == 403
 
 
 async def test_tenant_agent_instructions_apply_to_all_assistants(client, idp, world, assistants):

@@ -67,7 +67,7 @@ class SkillOut(BaseModel):
     name: str
     category: str
     description: str
-    kind: Literal["bicim", "gorev"] = "bicim"
+    kind: Literal["format", "task"] = "format"
     source: Literal["platform", "kurum"] = "platform"
     version: int = 1
     allowed_tools: list[str] = []
@@ -83,7 +83,7 @@ class PlatformSkillOut(SkillOut):
 class SkillIn(BaseModel):
     title: str = Field(min_length=1, max_length=80)
     description: str = Field(min_length=1, max_length=1024)
-    kind: Literal["bicim", "gorev"]
+    kind: Literal["format", "task"]
     category: str = Field(default="", max_length=40)
     body: str = Field(min_length=1, max_length=200_000)
     files: dict[str, str] = {}
@@ -97,7 +97,7 @@ class TenantSkillOut(BaseModel):
     slug: str
     title: str
     description: str
-    kind: Literal["bicim", "gorev"]
+    kind: Literal["format", "task"]
     category: str
     body: str
     files: dict[str, str]
@@ -121,7 +121,7 @@ class SkillVersionOut(BaseModel):
 class SkillVersionDetailOut(SkillVersionOut):
     title: str
     description: str
-    kind: Literal["bicim", "gorev"]
+    kind: Literal["format", "task"]
     category: str
     body: str
     files: dict[str, str]

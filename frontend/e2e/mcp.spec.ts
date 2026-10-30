@@ -58,7 +58,7 @@ test("mcp: bağla → onay → okuma + onaylı yazma aracı → asistana ver", a
 
   // Asistan formu: bağlı sistem seçilebilir
   const created = await page.request.post("/api/assistants", {
-    data: { template_slug: "genel-dokuman", name: `MCP asistan ${info.project.name}` },
+    data: { template_slug: "general-document", name: `MCP asistan ${info.project.name}` },
     headers: { "X-Hisar-CSRF": "1" },
   })
   const assistant = (await created.json()) as { id: string }

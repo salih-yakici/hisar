@@ -416,7 +416,7 @@ async def test_recovered_run_keeps_prefetched_sources_and_steps(monkeypatch):
     from .test_agent_runner import CALLER, Library, Search, body
     from .test_agent_runner import Limits as RunnerLimits
     from .test_agent_runner import Store as Assistants
-    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", assistants.DOCUMENT_ASSISTANT)
     model, stuck, saver, rid = ScriptedModel(answer("On dört gün [1].")), asyncio.Event(), InMemorySaver(), uuid.uuid4()
     complete = model.complete
 

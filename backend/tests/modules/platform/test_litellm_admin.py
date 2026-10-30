@@ -82,7 +82,7 @@ async def test_task_key_is_task_purpose_with_task_id():
             "team-a", uuid.uuid4(), "acme", ("ik",), 600, user="kc-1", manager=True, task_id=task)
     meta = sent[0]["metadata"]
     assert meta["purpose"] == "task" and meta["task_id"] == str(task) and meta["manager"] is True
-    assert sent[0]["user_id"] == "kc-1" and "/gorev-" in sent[0]["key_alias"]
+    assert sent[0]["user_id"] == "kc-1" and "/task-" in sent[0]["key_alias"]
     assert "tpm_limit" not in sent[0] and "max_budget" not in sent[0]       # sınır verilmediyse alan yok
 
 

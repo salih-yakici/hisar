@@ -58,14 +58,14 @@ async def test_studio_source_is_the_assistant_catalog_unsealed():
 
 async def test_sealed_agent_code_is_not_shown_in_steps():
     """Mühürlü ajanın kodu ortağın içeriğidir: adımda dil görünür, kod ve çıktı görünmez (MP K3)."""
-    skill = Skill("excel-raporu", "Excel raporu", "Veri", "Excel üret", "Betiği çalıştır", kind="gorev",
-                  files=(("scripts/rapor.py", "print(1)"),))
+    skill = Skill("excel-report", "Excel raporu", "Veri", "Excel üret", "Betiği çalıştır", kind="task",
+                  files=(("scripts/report.py", "print(1)"),))
     sealed = ResolvedAgent("assistant:veri", "Veri", None,
-                           Definition("medium", "Veri asistanı.", (), skills=("excel-raporu",), code_exec=True),
+                           Definition("medium", "Veri asistanı.", (), skills=("excel-report",), code_exec=True),
                            sealed=True)
     model = ScriptedModel(tool_call("run_code", {"code": "print(42)"}), answer("Rapor hazır."))
     runner = AgentRunner(model, code_limits(), Search(), Library(), ConcurrencyGate(), Store(),
-                         {"excel-raporu": skill}, sandbox=FakeSandbox(), files=FakeFiles(),
+                         {"excel-report": skill}, sandbox=FakeSandbox(), files=FakeFiles(),
                          sources=AgentSources((Source("assistant", sealed),)))
     out = await runner.handle(PORTAL_USER, body(model="assistant:veri"))
     step = out.body["metadata"]["steps"][0]

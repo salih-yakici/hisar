@@ -64,14 +64,14 @@ ve kaynaksız dayanaklı bir araç (`list_documents`, `calculate`) başarılı o
 yerine sabit "Dokümanlarda bu soruya cevap bulamadım" döner; erişilebilir koleksiyon hiç yoksa
 nedeni söylenir (API anahtarları yalnızca grupsuz koleksiyonları görür).
 
-İlk şablon kodda: `dokuman-asistani` — `strong`, dört araç, kaynak gösterme talimatı.
+İlk şablon kodda: `document-assistant` — `strong`, dört araç, kaynak gösterme talimatı.
 
 **Yerleşik asistanlar** (kodda, `modules/harness/domain/assistant.py`; slug'ları kuruma ayrılmış):
 
 | Slug | Nerede | Araç | Kaynak koruması |
 |---|---|---|---|
-| `dokuman-asistani` | koleksiyon sohbeti | arama, liste, oku, hesap | açık |
-| `genel-asistan` (ADR-037) | Sohbet ekranı | yalnızca `calculate` | **kapalı** — doküman iddiası yok; kurum bilgisini bilmediğini söyler |
+| `document-assistant` | koleksiyon sohbeti | arama, liste, oku, hesap | açık |
+| `general-assistant` (ADR-037) | Sohbet ekranı | yalnızca `calculate` | **kapalı** — doküman iddiası yok; kurum bilgisini bilmediğini söyler |
 
 Genel asistanı kurum kapatabilir ve talimat ekleyebilir (`tenant_general_assistant`); talimat temel
 talimatın ardına eklenir, güvenlik yönergelerinin yerine geçmez. Gömülü pencerede yok.
@@ -183,9 +183,9 @@ Skill Agent Skills biçiminde bir klasördür: `SKILL.md` (ön bilgi `name`, `de
 category, version}`, isteğe bağlı `allowed-tools`) + ek metin dosyaları. Ayrıştırma ve doğrulama tek yerde: studio
 sözleşmesi (`modules/studio/contract/skills.py`; platform skill'lerini diskten okuyan yükleyici
 `modules/studio/adapters/catalog_files.py`, M4). İki tür:
-- **Biçim** (`bicim`): kısa üslup yönergesi (≤ 1500 karakter); tanımdaki sırayla talimatın sonuna "Ek yönergeler"
+- **Biçim** (`format`): kısa üslup yönergesi (≤ 1500 karakter); tanımdaki sırayla talimatın sonuna "Ek yönergeler"
   olarak eklenir (`compose_system_prompt`). Model çağrısı eklemez.
-- **Görev** (`gorev`): bir işin nasıl yapılacağı (JQL yazımı, Jira kayıt yönetimi, sözleşme inceleme, belge özeti).
+- **Görev** (`task`): bir işin nasıl yapılacağı (JQL yazımı, Jira kayıt yönetimi, sözleşme inceleme, belge özeti).
   Talimatta yalnızca dizin (`# Skill'ler` bölümü: kısa ad, ad, açıklama); gövde ve ek dosyalar `read_skill(ad,
   dosya?)` aracıyla gerektiğinde yüklenir (aşamalı açıklama). Adım "Skill yüklendi: …" olarak görünür; içerik
   adımda yok. `allowed-tools` bilgi amaçlıdır: skill araç vermez.

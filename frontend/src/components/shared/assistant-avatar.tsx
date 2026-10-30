@@ -24,7 +24,7 @@ import { API_BASE } from "@/lib/auth-urls"
  */
 const ICONS: Record<string, LucideIcon> = {
   bot: BotIcon,
-  "bot-mesaj": BotMessageSquareIcon,
+  "bot-message": BotMessageSquareIcon,
   kivilcim: SparklesIcon,
   beyin: BrainCircuitIcon,
   islemci: CpuIcon,
@@ -108,6 +108,6 @@ export function AssistantAvatar({
 }
 
 function splitPreset(preset: string): [string, string] {
-  const tone = presets.tones.find((x) => preset.endsWith(`-${x}`)) ?? "lacivert"
+  const tone = presets.tones.find((x) => preset.endsWith(`-${x}`)) ?? "navy"
   return [preset.slice(0, preset.length - tone.length - 1), tone]
 }

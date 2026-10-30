@@ -43,16 +43,16 @@ export function StepCapabilities({
   const all = [...(skills.data ?? [])].sort((a, b) => Number(suggested(b)) - Number(suggested(a)))
   const groups = [
     {
-      kind: "gorev",
+      kind: "task",
       title: t("Görev"),
       help: t("Bir işin nasıl yapılacağı; asistan gerektiğinde yükler."),
-      list: all.filter((s) => s.kind === "gorev"),
+      list: all.filter((s) => s.kind === "task"),
     },
     {
-      kind: "bicim",
+      kind: "format",
       title: t("Biçim"),
       help: t("Üslup yönergesi; talimata her zaman eklenir."),
-      list: all.filter((s) => s.kind === "bicim"),
+      list: all.filter((s) => s.kind === "format"),
     },
   ]
   const known = new Set(all.map((s) => s.slug))

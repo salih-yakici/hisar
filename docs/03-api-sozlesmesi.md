@@ -201,7 +201,7 @@ POST   /collections/{id}/chat {messages}          (1.5) → {answer, sources, st
 
 - **Asistana sor (1.5):** koleksiyonu görebilen herkes. `messages`: 1–20 ileti, `role`
   `user`/`assistant`, içerik ≤ 4000 karakter, son ileti `user`. portal-api agent-service'i
-  `assistant:dokuman-asistani` ve `metadata.collection_ids = [id]` ile çağırır. Anahtar: kiracı
+  `assistant:document-assistant` ve `metadata.collection_ids = [id]` ile çağırır. Anahtar: kiracı
   takımında, portal-api'nin ürettiği **kısa ömürlü portal sohbet anahtarı** (1 saat,
   `metadata.purpose = portal-chat`, `user_groups` = aramadaki gruplar). Harcama kiracıya yazılır
   (ADR-009); anahtar Redis'te saklanır, anahtarlar listesinde görünmez, sayılmaz, kiracı askıya
@@ -385,7 +385,7 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   Tabloda şablon yok: "Kullan" şablonu kiracıya **kopyalar**, sonraki şablon değişikliği asistanı
   değiştirmez (`template_version` hangi sürümden olduğunu gösterir).
 - **Slug** addan üretilir, kiracıda benzersiz (`-2`, `-3`), sonradan değişmez: API'de model adı
-  `assistant:<slug>` (`model_name`). `dokuman-asistani` ve `taslak` ayrılmıştır.
+  `assistant:<slug>` (`model_name`). `document-assistant` ve `taslak` ayrılmıştır.
 - **Rozet** `verified`: şablon doğrulanmış (değerlendirme seti, docs/07) **ve** tanım şablondakiyle
   aynı. Talimat/araç/model değiştiyse "özel asistan".
 - **Tanım** (`definition`): `model` strong|medium, `system_prompt` ≤ 8000, `tools` yerleşik havuzdan
@@ -438,7 +438,7 @@ GET    /skills/{slug}/usage                              (owner/admin) → [{ass
 
 - Kurum skill'i yalnızca portalda yazılır (içe aktarma yok). Kısa ad kiracıda tekil ve platform kısa adlarıyla
   çakışamaz (`skill_slug_taken`); sonradan değişmez. Yayınlanmış skill'in türü değişmez.
-- `kind = bicim`: gövde ≤ 1500, ek dosya yok. `gorev`: gövde ≤ `skill_body_max_chars`; ek metin dosyası ≤
+- `kind = format`: gövde ≤ 1500, ek dosya yok. `task`: gövde ≤ `skill_body_max_chars`; ek metin dosyası ≤
   `skill_files_max`, toplam ≤ `skill_total_max_bytes` (`skill_too_large`); yol düz, `..` yok, en çok iki klasör,
   yalnızca metin uzantıları. Kurum skill'i sayısı `skills_per_tenant` (`skill_limit_reached`).
 - Asistan tanımında yalnızca **yayınlanmış** kurum skill'i seçilebilir. Asistan yayınlanınca seçili skill'lerin
@@ -937,7 +937,7 @@ GET /usage/assistants/{slug}?start&end        (owner/admin) → asistan görün�
                                               not_found, p95_ms}]; yerleşiklerde evals ve soru konuları boş
 GET /usage/assistant-health?start&end         (owner/admin) → {start, end, retention_days, assistants[{slug, name,
                                               runs, answered, not_found, errors, avg_ms, p95_ms, errors_by_category,
-                                              liked, disliked}],   (👍/👎: genel → genel-asistan, koleksiyon → dokuman-asistani)
+                                              liked, disliked}],   (👍/👎: genel → general-assistant, koleksiyon → document-assistant)
                                               guard_blocks[{rule, count}], connections[{connection, calls, failed,
                                               failures_by_reason}], recent_errors[{started_at, assistant_slug,
                                               assistant_name, error_code, error_category, guard_rule, request_id,
@@ -1294,7 +1294,7 @@ OpenAI uyumlu uç nokta sunar; böylece müşteri kodu ve hazır OpenAI istemcil
 ```
 POST /v1/chat/completions
 {
-  "model": "assistant:sozlesme-inceleme",
+  "model": "assistant:contract-review",
   "messages": [...],
   "stream": true
 }
@@ -1335,7 +1335,7 @@ Uygulama kuralları:
 - Düz model adı (`hisar-qwen3.8-27b` gibi, `GET /playground/models`; rol adı değil) LiteLLM'e aynen geçirilir. Kurum
   takımı yalnızca müşteriye açık modelleri çağırabilir (koruma ve yeniden sıralama modelleri kapalı); `stream: true`
   ise SSE akışı aynen aktarılır. İstek/yanıt içeriği loglanmaz.
-- `assistant:<slug>`: ajan çalışır (docs/07). Önce yerleşik `dokuman-asistani` (kodda), sonra
+- `assistant:<slug>`: ajan çalışır (docs/07). Önce yerleşik `document-assistant` (kodda), sonra
   kiracının asistanları (tablo, 1.6); `assistant:taslak` yalnızca portal sohbet anahtarıyla.
   Bilinmeyen slug → `assistant_not_found`. Kiracı asistanında koleksiyonlar bağlı olanlardır
   (`metadata.collection_ids` yalnızca daraltır).
@@ -1587,7 +1587,7 @@ tokeni, 8 tur, kiracı başına 3 eşzamanlı ajan. Aşımda
 ## Asistan tanımı şeması
 
 ```yaml
-slug: sozlesme-inceleme
+slug: contract-review
 name: Sözleşme inceleme asistanı
 description: Yüklenen sözleşmelerde riskli maddeleri ve süreleri çıkarır
 model: strong

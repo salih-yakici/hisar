@@ -47,11 +47,11 @@ Klasör adı = `name`.
 
 ```markdown
 ---
-name: jql-yazimi
+name: jql-writing
 description: Ne işe yaradığı ve modelin onu hangi isteklerde yüklemesi gerektiği (≤ 1024).
 metadata:
   title: JQL yazımı          # arayüzdeki ad
-  kind: gorev                # gorev: gerektiğinde read_skill ile yüklenir · bicim: talimata her zaman eklenir
+  kind: task                # task: gerektiğinde read_skill ile yüklenir · format: talimata her zaman eklenir
   category: Jira
   version: '1'               # içerik değişince artır
 ---
@@ -59,7 +59,7 @@ metadata:
 # Yönerge (markdown)
 ```
 
-- `bicim`: gövde ≤ 1500 karakter, ek dosya yok. `gorev`: gövde ≤ 20 000; ek dosyalar yalnızca metin.
+- `format`: gövde ≤ 1500 karakter, ek dosya yok. `task`: gövde ≤ 20 000; ek dosyalar yalnızca metin.
 - Betik dosyaları sandbox (H5) gelene kadar çalıştırılmaz, yalnızca okunur. Skill araç vermez.
 - Bağlantı kartı skill önerebilir: `mcp/catalog.yaml` › `skills: [...]` (bilinmeyen skill servisi başlatmaz).
 - portal-api ve agent-service açılışta okur ve doğrular; hatalı skill servisi başlatmaz.

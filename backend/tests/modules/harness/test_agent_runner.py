@@ -25,7 +25,7 @@ DOC = uuid.uuid4()
 @pytest.fixture(autouse=True)
 def no_prefetch(monkeypatch):
     """Döngü mekaniği testleri ön aramasız ve kaynak korumasız varyantla; ikisi ayrı testlerde."""
-    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani",
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant",
                         replace(assistants.DOCUMENT_ASSISTANT, prefetch_search=False, require_sources=False))
 
 
@@ -161,7 +161,7 @@ def task(system: str) -> str:
 
 
 def body(**kw):
-    return {"model": "assistant:dokuman-asistani", "messages": [{"role": "user", "content": "Yıllık izin kaç gün?"}]} | kw
+    return {"model": "assistant:document-assistant", "messages": [{"role": "user", "content": "Yıllık izin kaç gün?"}]} | kw
 
 
 async def test_tool_round_trip_sources_steps_usage_and_caller_key():
@@ -272,7 +272,7 @@ async def test_stream_sends_tokens_steps_and_authoritative_answer():
 
 async def test_ungrounded_text_is_not_streamed(monkeypatch):
     """Kaynak koruması devreye girecekse model metni akmaz; yalnızca yetkili sabit cevap gelir."""
-    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani",
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant",
                         replace(assistants.DOCUMENT_ASSISTANT, prefetch_search=False))
     model = ScriptedModel(answer("Genel bilgiden uydurma bir cevap"))
     library = Library()
@@ -292,7 +292,7 @@ async def test_stream_off_by_platform_or_assistant_falls_back_to_single_chunk():
                           streaming=False),
               AgentRunner(ScriptedModel(answer("Merhaba")), Limits(), Search(), Library(), ConcurrencyGate(),
                           Store(StoredAssistant("ik", "İK", replace(DEF, stream=False), ())))):
-        model = "assistant:ik" if r._store.items else "assistant:dokuman-asistani"
+        model = "assistant:ik" if r._store.items else "assistant:document-assistant"
         out = await r.handle(CALLER, body(stream=True, model=model))
         events = _events(b"".join([c async for c in out.chunks]))
         contents = [e["choices"][0]["delta"]["content"] for e in events if e["choices"][0]["delta"].get("content")]
@@ -327,7 +327,7 @@ def test_calculator_dates_and_safety():
 
 async def test_prefetch_search_grounds_model_before_first_call(monkeypatch):
     """Model aramadan cevap uyduramasın: ilk model çağrısı arama sonucunu zaten görür."""
-    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", assistants.DOCUMENT_ASSISTANT)
     model, search = ScriptedModel(answer("On dört gün [1].")), Search()
     out = await runner(model, search=search).handle(CALLER, body())
     first = model.calls[0][1]["messages"]
@@ -346,7 +346,7 @@ class EmptySearch(Search):
 
 async def test_ungrounded_answer_is_replaced(monkeypatch):
     """Arama boş döndü ama model genel bilgiden cevap uydurdu: kullanıcıya sabit "bulunamadı" gider."""
-    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", assistants.DOCUMENT_ASSISTANT)
     model = ScriptedModel(answer("Genellikle 20-30 gündür [1]."))
     out = await runner(model, search=EmptySearch()).handle(CALLER, body())
     assert out.body["choices"][0]["message"]["content"] == assistants.NOT_FOUND_ANSWER
@@ -354,14 +354,14 @@ async def test_ungrounded_answer_is_replaced(monkeypatch):
 
 
 async def test_no_accessible_collection_explains_why(monkeypatch):
-    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", assistants.DOCUMENT_ASSISTANT)
     out = await runner(ScriptedModel(answer("uydurma"))).handle(
         CALLER, body(metadata={"collection_ids": [str(uuid.uuid4())]}))
     assert out.body["choices"][0]["message"]["content"] == assistants.NO_COLLECTIONS_ANSWER
 
 
 async def test_calculate_only_answer_is_kept(monkeypatch):
-    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", assistants.DOCUMENT_ASSISTANT)
     model = ScriptedModel(tool_call("calculate", {"expression": "45*1.5"}), answer("67.5 saat."))
     out = await runner(model, search=EmptySearch()).handle(CALLER, body())
     assert out.body["choices"][0]["message"]["content"] == "67.5 saat."
@@ -410,15 +410,15 @@ async def test_embed_key_open_or_narrowed_by_groups(restricted):
 async def test_draft_only_from_portal_chat_key_and_validated():
     draft = {"draft": {"definition": DEF.to_dict() | {"system_prompt": "Taslak"}, "collection_ids": [str(COL)]}}
     with pytest.raises(AppError) as e:
-        await runner(ScriptedModel()).handle(CALLER, body(model="assistant:taslak", metadata=draft))
+        await runner(ScriptedModel()).handle(CALLER, body(model="assistant:draft", metadata=draft))
     assert e.value.code == "assistant_not_found"                              # müşteri anahtarı taslak çalıştıramaz
     portal = replace(CALLER, purpose="portal-chat")
     model = ScriptedModel(answer("ok [1]"))
-    await runner(model).handle(portal, body(model="assistant:taslak", metadata=draft))
+    await runner(model).handle(portal, body(model="assistant:draft", metadata=draft))
     assert task(model.calls[0][1]["messages"][0]["content"]) == "Taslak"
     bad = {"draft": {"definition": DEF.to_dict() | {"tools": ["rm_rf"]}}}
     with pytest.raises(AppError) as e:
-        await runner(ScriptedModel()).handle(portal, body(model="assistant:taslak", metadata=bad))
+        await runner(ScriptedModel()).handle(portal, body(model="assistant:draft", metadata=bad))
     assert e.value.code == "validation_error"
 
 
@@ -432,16 +432,16 @@ async def test_model_calls_carry_tenant_scoped_assistant_tag():
     model = ScriptedModel(answer("ok"))
     await runner(model).handle(CALLER, body())
     meta = model.calls[0][1]["metadata"]
-    assert meta["tags"] == [f"t:{TENANT}:assistant:dokuman-asistani"]
+    assert meta["tags"] == [f"t:{TENANT}:assistant:document-assistant"]
     assert uuid.UUID(meta["session_id"])                       # ADR-050: Langfuse izleri koşuya göre
 
 
 async def test_skills_are_appended_to_system_prompt():
     from modules.studio.contract import Skill
 
-    skills = {"kisa-cevap": Skill("kisa-cevap", "Kısa", "Üslup", "d", "En fazla üç cümle kullan.")}
+    skills = {"short-answer": Skill("short-answer", "Kısa", "Üslup", "d", "En fazla üç cümle kullan.")}
     stored = StoredAssistant("ik", "İK", Definition("medium", "Temel.", ("search_documents",),
-                                                    skills=("kisa-cevap",)), (COL,))
+                                                    skills=("short-answer",)), (COL,))
     model = ScriptedModel(answer("ok [1]"))
     r = AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(stored), skills)
     portal = replace(CALLER, purpose="portal-chat")
@@ -585,7 +585,7 @@ def logged(model, log, search=None, store=None, **kw):
 
 
 async def test_run_record_is_contentless_and_classifies_outcome(monkeypatch):
-    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", assistants.DOCUMENT_ASSISTANT)
     from hisar_core.log import request_id_var
     request_id_var.set("ab" * 16)
     log = RunLog()
@@ -606,7 +606,7 @@ async def test_run_record_is_contentless_and_classifies_outcome(monkeypatch):
 
 
 async def test_run_record_error_category_guard_rule_and_eval_channel(monkeypatch):
-    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", assistants.DOCUMENT_ASSISTANT)
 
     class Blocked(ScriptedModel):
         async def complete(self, caller, body):
@@ -635,19 +635,19 @@ async def test_run_record_error_category_guard_rule_and_eval_channel(monkeypatch
 
 
 async def test_record_failure_does_not_break_answer_and_draft_is_not_recorded(monkeypatch):
-    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", assistants.DOCUMENT_ASSISTANT)
     out = await logged(ScriptedModel(answer("On dört [1].")), RunLog(broken=True),
                        search=Search()).handle(CALLER, body())
     assert out.body["choices"][0]["message"]["content"]
     log = RunLog()
     portal = replace(CALLER, purpose="portal-chat")
     draft = {"draft": {"definition": DEF.to_dict(), "collection_ids": [str(COL)]}}
-    await logged(ScriptedModel(answer("ok")), log).handle(portal, body(model="assistant:taslak", metadata=draft))
+    await logged(ScriptedModel(answer("ok")), log).handle(portal, body(model="assistant:draft", metadata=draft))
     assert log.records == []
 
 
 async def test_stream_records_run_and_error_chunk_carries_rule(monkeypatch):
-    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", assistants.DOCUMENT_ASSISTANT)
 
     class Blocked(ScriptedModel):
         async def stream_chat(self, caller, body):
@@ -687,7 +687,7 @@ async def test_mcp_failures_carry_reason_not_content():
 # --- bağlam bütçesi (ADR-032) ---------------------------------------------------------------------------
 
 async def test_long_history_is_windowed_and_reported(monkeypatch):
-    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", assistants.DOCUMENT_ASSISTANT)
     history = [{"role": r, "content": f"eski {i} " + "x" * 3000} for i in range(30)
                for r in ("user", "assistant")] + [{"role": "user", "content": "Yıllık izin kaç gün?"}]
     model = ScriptedModel(answer("On dört gün [1]."))
@@ -700,7 +700,7 @@ async def test_long_history_is_windowed_and_reported(monkeypatch):
 
 
 async def test_question_too_long_for_model_is_rejected_before_model(monkeypatch):
-    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", assistants.DOCUMENT_ASSISTANT)
     model = ScriptedModel(answer("x"))
     r = AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(),
                     model_context=lambda role: 9500)                     # 9500 − 8000 − 1024 ≈ 476 token
@@ -713,7 +713,7 @@ async def test_run_metrics_have_no_tenant_labels(monkeypatch):
     """ADR-032 alarm metriği: sonuç/kategori/kanal; kurum ve asistan etiketi yok (kardinalite)."""
     from prometheus_client import REGISTRY
 
-    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "dokuman-asistani", assistants.DOCUMENT_ASSISTANT)
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", assistants.DOCUMENT_ASSISTANT)
     labels = {"outcome": "answered", "category": "", "channel": "api"}
     before = REGISTRY.get_sample_value("hisar_assistant_runs_total", labels) or 0
     await runner(ScriptedModel(answer("On dört [1]."))).handle(CALLER, body())
@@ -729,22 +729,22 @@ async def test_general_assistant_answers_without_sources_with_tenant_instruction
     model = ScriptedModel(answer("Merhaba, size nasıl yardımcı olabilirim?"))
     store = Store(general=(True, "Resmi bir dil kullan."))
     search = Search()
-    out = await runner(model, search=search, store=store).handle(CALLER, body(model="assistant:genel-asistan"))
+    out = await runner(model, search=search, store=store).handle(CALLER, body(model="assistant:general-assistant"))
     assert out.body["choices"][0]["message"]["content"] == "Merhaba, size nasıl yardımcı olabilirim?"
     assert out.body["metadata"]["sources"] == [] and search.calls == []
     system = model.calls[0][1]["messages"][0]["content"]
     assert task(system).startswith(assistants.GENERAL_ASSISTANT.system_prompt)
     assert task(system).endswith("Resmi bir dil kullan.")
     assert {t["function"]["name"] for t in model.calls[0][1]["tools"]} == {"calculate"}
-    assert model.calls[0][1]["metadata"]["tags"] == [f"t:{TENANT}:assistant:genel-asistan"]
+    assert model.calls[0][1]["metadata"]["tags"] == [f"t:{TENANT}:assistant:general-assistant"]
 
     with pytest.raises(AppError) as e:
         await runner(ScriptedModel(), store=Store(general=(False, ""))).handle(
-            CALLER, body(model="assistant:genel-asistan"))
+            CALLER, body(model="assistant:general-assistant"))
     assert (e.value.code, e.value.status) == ("general_assistant_disabled", 403)
     embed = replace(CALLER, purpose="embed")
     with pytest.raises(AppError) as e:
-        await runner(ScriptedModel(), store=store).handle(embed, body(model="assistant:genel-asistan"))
+        await runner(ScriptedModel(), store=store).handle(embed, body(model="assistant:general-assistant"))
     assert e.value.code == "assistant_not_found"
 
 
@@ -899,41 +899,41 @@ def assistants_skill(instruction):
 
 
 # --- skill deposu (ADR-045): görev skill'i talimatta dizin, gövde read_skill ile ---------------------------------
-def task_skill(slug="jql-yazimi", body="JQL KURALLARI", files=()):
+def task_skill(slug="jql-writing", body="JQL KURALLARI", files=()):
     from modules.studio.contract import Skill
-    return Skill(slug, "JQL yazımı", "Jira", "Jira araması için JQL kuralları.", body, kind="gorev", files=files)
+    return Skill(slug, "JQL yazımı", "Jira", "Jira araması için JQL kuralları.", body, kind="task", files=files)
 
 
 async def test_task_skill_is_indexed_and_loaded_on_demand():
-    skill = task_skill(files=(("references/ornekler.md", "ÖRNEKLER"),))
-    stored = StoredAssistant("ik", "İK", Definition("medium", "Temel.", ("calculate",), skills=("jql-yazimi",)), ())
-    model = ScriptedModel(tool_call("read_skill", {"name": "jql-yazimi"}),
-                          tool_call("read_skill", {"name": "jql-yazimi", "file": "references/ornekler.md"}, "c2"),
+    skill = task_skill(files=(("references/examples.md", "ÖRNEKLER"),))
+    stored = StoredAssistant("ik", "İK", Definition("medium", "Temel.", ("calculate",), skills=("jql-writing",)), ())
+    model = ScriptedModel(tool_call("read_skill", {"name": "jql-writing"}),
+                          tool_call("read_skill", {"name": "jql-writing", "file": "references/examples.md"}, "c2"),
                           answer("Tamam."))
-    r = AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(stored), {"jql-yazimi": skill})
+    r = AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(stored), {"jql-writing": skill})
     out = await r.handle(replace(CALLER, purpose="portal-chat"), body(model="assistant:ik"))
     first = model.calls[0][1]
     system = first["messages"][0]["content"]
     assert "JQL KURALLARI" not in system                                   # gövde talimata girmez
-    assert "# Skill'ler" in system and "- jql-yazimi (JQL yazımı): Jira araması için JQL kuralları." in system
+    assert "# Skill'ler" in system and "- jql-writing (JQL yazımı): Jira araması için JQL kuralları." in system
     tool = next(t for t in first["tools"] if t["function"]["name"] == "read_skill")
-    assert tool["function"]["parameters"]["properties"]["name"]["enum"] == ["jql-yazimi"]
+    assert tool["function"]["parameters"]["properties"]["name"]["enum"] == ["jql-writing"]
     results = [m["content"] for m in model.calls[2][1]["messages"] if m["role"] == "tool"]
-    assert "JQL KURALLARI" in results[0] and "references/ornekler.md" in results[0]
+    assert "JQL KURALLARI" in results[0] and "references/examples.md" in results[0]
     assert "ÖRNEKLER" in results[1]
     steps = out.body["metadata"]["steps"]
     assert [s["tool"] for s in steps] == ["skill:JQL yazımı", "skill:JQL yazımı"] and all(s["ok"] for s in steps)
 
 
 async def test_unknown_skill_or_file_returns_error_with_hint():
-    stored = StoredAssistant("ik", "İK", Definition("medium", "Temel.", (), skills=("jql-yazimi",)), ())
+    stored = StoredAssistant("ik", "İK", Definition("medium", "Temel.", (), skills=("jql-writing",)), ())
     model = ScriptedModel(tool_call("read_skill", {"name": "baska"}),
-                          tool_call("read_skill", {"name": "jql-yazimi", "file": "yok.md"}, "c2"), answer("x"))
+                          tool_call("read_skill", {"name": "jql-writing", "file": "yok.md"}, "c2"), answer("x"))
     r = AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(stored),
-                    {"jql-yazimi": task_skill()})
+                    {"jql-writing": task_skill()})
     await r.handle(replace(CALLER, purpose="portal-chat"), body(model="assistant:ik"))
     results = [m["content"] for m in model.calls[2][1]["messages"] if m["role"] == "tool"]
-    assert results[0].startswith("[hata]") and "jql-yazimi" in results[0]
+    assert results[0].startswith("[hata]") and "jql-writing" in results[0]
     assert results[1].startswith("[hata]") and "yok.md" in results[1]
 
 
@@ -950,7 +950,7 @@ async def test_no_skill_tool_without_task_skills():
 
 async def test_tenant_skill_for_draft_comes_from_store_published_from_snapshot():
     from modules.studio.contract import Skill
-    live = Skill("kurum-jql", "Kurum JQL", "Jira", "Kurumun JQL kuralları.", "CANLI v3", kind="gorev", version=3,
+    live = Skill("kurum-jql", "Kurum JQL", "Jira", "Kurumun JQL kuralları.", "CANLI v3", kind="task", version=3,
                  source="kurum")
     definition = Definition("medium", "Temel.", (), skills=("kurum-jql",))
     store = Store(StoredAssistant("ik", "İK", definition, ()))
@@ -961,7 +961,7 @@ async def test_tenant_skill_for_draft_comes_from_store_published_from_snapshot()
     assert store.skill_asks == [("kurum-jql",)]                            # göçle gelen (anlık görüntüsüz): canlı
     assert "CANLI v3" in [m["content"] for m in model.calls[1][1]["messages"] if m["role"] == "tool"][0]
 
-    published = Skill("kurum-jql", "Kurum JQL", "Jira", "Kurumun JQL kuralları.", "YAYIN v1", kind="gorev",
+    published = Skill("kurum-jql", "Kurum JQL", "Jira", "Kurumun JQL kuralları.", "YAYIN v1", kind="task",
                       source="kurum").snapshot()
     store = Store(StoredAssistant("ik", "İK", definition, (), {"kurum-jql": published}))
     store.tenant_skill_map = {"kurum-jql": live}
@@ -1037,12 +1037,12 @@ class FakeDomains:
 
 def code_runner(model, sandbox, files, skills=None, network=False, domains=None):
     from modules.studio.contract import Skill
-    skill = Skill("excel-raporu", "Excel raporu", "Veri", "Excel üret", "Betiği çalıştır", kind="gorev",
-                  files=(("scripts/rapor.py", "print(1)"),))
-    stored = StoredAssistant("veri", "Veri", Definition("medium", "Veri asistanı.", (), skills=("excel-raporu",),
+    skill = Skill("excel-report", "Excel raporu", "Veri", "Excel üret", "Betiği çalıştır", kind="task",
+                  files=(("scripts/report.py", "print(1)"),))
+    stored = StoredAssistant("veri", "Veri", Definition("medium", "Veri asistanı.", (), skills=("excel-report",),
                                                         code_exec=True, code_network=network), ())
     return AgentRunner(model, code_limits(), Search(), Library(), ConcurrencyGate(), Store(stored),
-                       skills or {"excel-raporu": skill}, sandbox=sandbox, files=files, sandbox_domains=domains)
+                       skills or {"excel-report": skill}, sandbox=sandbox, files=files, sandbox_domains=domains)
 
 
 PORTAL_USER = replace(CALLER, purpose="portal-chat", user="u-ayse")
@@ -1062,7 +1062,7 @@ async def test_code_tools_run_in_sandbox_and_outputs_are_delivered():
     run_desc = next(t for t in first["tools"] if t["function"]["name"] == "run_code")["function"]["description"]
     assert "DejaVuSans.ttf" in run_desc and "Helvetica" in run_desc                 # Türkçe PDF ipucu
     assert sandbox.opened[0][1]["memory_mb"] == 512 and sandbox.opened[0][2] == 2
-    assert sandbox.files["skills/excel-raporu/scripts/rapor.py"] == b"print(1)"     # skill betiği girdi
+    assert sandbox.files["skills/excel-report/scripts/report.py"] == b"print(1)"     # skill betiği girdi
     assert sandbox.files["input/veri.csv"] == b"bolge,tutar\n"                       # ham ek girdi
     assert "input/baska.csv" not in sandbox.files                                    # başka kiracının öneki yok
     assert sandbox.execs[0][0] == ["mkdir", "-p", "output"]                           # teslim klasörü hazır
@@ -1147,7 +1147,7 @@ async def test_api_key_never_sees_code_step_output():
 
 def test_single_line_shell_command_runs_in_bash():
     from modules.harness.services.code_tools import _looks_like_shell
-    assert _looks_like_shell("python skills/excel-raporu/scripts/rapor.py input/a.xlsx output/b.xlsx --grup bolge")
+    assert _looks_like_shell("python skills/excel-report/scripts/report.py input/a.xlsx output/b.xlsx --grup bolge")
     assert _looks_like_shell("ls girdi")
     assert not _looks_like_shell("import pandas as pd\nprint(pd.__version__)")
     assert not _looks_like_shell("print('python x')") and not _looks_like_shell("x = 1")

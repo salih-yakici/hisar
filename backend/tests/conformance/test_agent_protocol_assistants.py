@@ -38,7 +38,7 @@ async def client():
         catalog.add(T, slug, name, DEF, versions={1: (DEF, (), None), 2: (DEF, (), None)}, published=2,
                     description=f"{name} açıklaması", created_at=T0 + timedelta(days=i),
                     updated_at=T0 + timedelta(days=10 - i))
-    catalog.add(T, "taslak", "Taslak İK", DEF)                                     # yayımlanmamış
+    catalog.add(T, "draft", "Taslak İK", DEF)                                     # yayımlanmamış
     catalog.add(OTHER, "yabanci", "Yabancı İK", DEF, versions={1: (DEF, (), None)}, published=1)
     app = create_app()
     app.dependency_overrides[get_caller] = _caller
@@ -84,7 +84,7 @@ async def test_get_and_schemas(client):
     schemas = await client.assistants.get_schemas("assistant:beta", **_as("sk-portal"))
     assert schemas["graph_id"] == "assistant" and schemas["input_schema"]["required"] == ["messages"]
     assert schemas["context_schema"]["type"] == "object" and schemas["context_schema"]["properties"] == {}
-    for missing in ("assistant:taslak", "assistant:yabanci", "assistant:yok", "baska:beta"):
+    for missing in ("assistant:draft", "assistant:yabanci", "assistant:yok", "baska:beta"):
         with pytest.raises(httpx.HTTPStatusError) as e:
             await client.assistants.get(missing, **_as("sk-portal"))
         assert e.value.response.status_code == 404

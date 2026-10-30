@@ -9,12 +9,12 @@ from modules.evaluation.contract import EvalCase, Verdict
 JUDGE_SYSTEM = """Sen bir değerlendirme yargıcısın. Bir kurum asistanının cevabını, kurumun yazdığı beklenen
 cevapla karşılaştırırsın. Yalnızca anlamı değerlendir: üslup, uzunluk ve kaynak numaraları ([1] gibi) önemli
 değildir. Beklenen cevaptaki temel bilgi (sayı, süre, koşul, kişi) asistanın cevabında doğru veriliyorsa
-"dogru"; bir kısmı eksik ya da belirsizse "kismen"; yanlış, çelişkili ya da konu dışıysa "yanlis".
-Asistan beklenen cevapla çelişen ek bir iddia ileri sürüyorsa en fazla "kismen" ver.
-Beklenen davranış "cevap dokümanlarda yok" ise: asistan bilginin bulunamadığını söylüyorsa "dogru",
-bir cevap uyduruyorsa "yanlis".
+"correct"; bir kısmı eksik ya da belirsizse "partial"; yanlış, çelişkili ya da konu dışıysa "incorrect".
+Asistan beklenen cevapla çelişen ek bir iddia ileri sürüyorsa en fazla "partial" ver.
+Beklenen davranış "cevap dokümanlarda yok" ise: asistan bilginin bulunamadığını söylüyorsa "correct",
+bir cevap uyduruyorsa "incorrect".
 Yalnızca şu JSON ile cevap ver, başka hiçbir şey yazma:
-{"karar": "dogru" | "kismen" | "yanlis", "gerekce": "<en fazla iki cümle, Türkçe>"}"""
+{"verdict": "correct" | "partial" | "incorrect", "reason": "<en fazla iki cümle, Türkçe>"}"""
 
 
 def judge_prompt(case: EvalCase, answer: str) -> str:
@@ -24,8 +24,7 @@ def judge_prompt(case: EvalCase, answer: str) -> str:
     return f"Soru:\n{case.question}\n\nBeklenen cevap:\n{expected}\n\nAsistanın cevabı:\n{answer or '(boş)'}"
 
 
-_VERDICTS = {"dogru": Verdict.CORRECT, "doğru": Verdict.CORRECT, "kismen": Verdict.PARTIAL,
-             "kısmen": Verdict.PARTIAL, "yanlis": Verdict.INCORRECT, "yanlış": Verdict.INCORRECT}
+_VERDICTS = {"correct": Verdict.CORRECT, "partial": Verdict.PARTIAL, "incorrect": Verdict.INCORRECT}
 
 
 def parse_judgement(raw: str) -> tuple[Verdict, str] | None:
@@ -37,7 +36,7 @@ def parse_judgement(raw: str) -> tuple[Verdict, str] | None:
         data = json.loads(m.group(0))
     except json.JSONDecodeError:
         return None
-    verdict = _VERDICTS.get(str(data.get("karar", "")).strip().lower())
+    verdict = _VERDICTS.get(str(data.get("verdict", "")).strip().lower())
     if verdict is None:
         return None
-    return verdict, str(data.get("gerekce", "")).strip()[:500]
+    return verdict, str(data.get("reason", "")).strip()[:500]

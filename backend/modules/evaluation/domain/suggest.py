@@ -56,12 +56,12 @@ SUGGEST_SYSTEM = """Bir kurum asistanını değerlendirmek için soru seti hazı
 pasajları verilir. Her pasaj için, bir çalışanın günlük dille sorabileceği TEK bir soru yaz:
 - Soru yalnızca o pasajla cevaplanabilmeli; pasajdaki cümleyi kopyalama, kendi kelimelerinle sor.
 - Cevap kısa ve kesin olsun (bir-iki cümle), yalnızca pasajdaki bilgiye dayansın; yorum ekleme.
-- "ifadeler": cevabın olmazsa olmazı olan 1-3 kısa ifade (sayı, süre, oran, ad); her biri pasajda BİREBİR geçmeli.
+- "terms": cevabın olmazsa olmazı olan 1-3 kısa ifade (sayı, süre, oran, ad); her biri pasajda BİREBİR geçmeli.
 - Soru ve cevabı pasajın dilinde yaz.
 Hiçbir pasajı atlama: dizide her pasaj için bir öğe olmalı. Yalnızca şu biçimde JSON dizisiyle cevap ver,
 başka hiçbir şey yazma:
-[{"pasaj": 1, "soru": "...", "cevap": "...", "ifadeler": ["..."]},
- {"pasaj": 2, "soru": "...", "cevap": "...", "ifadeler": ["..."]}]"""
+[{"passage": 1, "question": "...", "answer": "...", "terms": ["..."]},
+ {"passage": 2, "question": "...", "answer": "...", "terms": ["..."]}]"""
 
 
 def suggest_prompt(passages: list[Passage]) -> str:
@@ -90,19 +90,19 @@ def parse_suggestions(raw: str, passages: list[Passage], existing: list[str]) ->
         if not isinstance(item, dict):
             continue
         try:
-            index = int(item.get("pasaj", 0))
+            index = int(item.get("passage", 0))
         except (ValueError, TypeError):
             continue
         if not 1 <= index <= len(passages):
             continue
         passage = passages[index - 1]
-        question = " ".join(str(item.get("soru", "")).split())[:QUESTION_MAX]
-        expected = str(item.get("cevap", "")).strip()[:EXPECTED_MAX]
+        question = " ".join(str(item.get("question", "")).split())[:QUESTION_MAX]
+        expected = str(item.get("answer", "")).strip()[:EXPECTED_MAX]
         if not question or not expected or norm(question) in seen:
             continue
         body, answer = norm(passage.content), norm(expected)
         terms = tuple(dict.fromkeys(
-            t for t in (" ".join(str(x).split())[:TERM_MAX] for x in item.get("ifadeler") or [] if isinstance(x, str))
+            t for t in (" ".join(str(x).split())[:TERM_MAX] for x in item.get("terms") or [] if isinstance(x, str))
             if t and norm(t) in body and norm(t) in answer))[:3]
         seen.add(norm(question))
         out.append(EvalCase(question, expected, terms, passage.source))

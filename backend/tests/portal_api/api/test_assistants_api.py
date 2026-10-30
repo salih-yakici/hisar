@@ -12,7 +12,7 @@ async def _setup(client, idp, world, slug="acme", groups=()):
     return t
 
 
-async def _create(client, col_ids, name="İK Asistanı", template="ik-politika", publish=True):
+async def _create(client, col_ids, name="İK Asistanı", template="hr-policy", publish=True):
     r = await client.post("/assistants", json={"template_slug": template, "name": name, "collection_ids": col_ids},
                           headers=CSRF)
     assert r.status_code == 201, r.text
@@ -28,8 +28,8 @@ async def test_catalog_lists_yaml_templates(client, idp, world):
     r = await client.get("/catalog/assistants")
     assert r.status_code == 200
     slugs = {t["slug"]: t for t in r.json()}
-    assert {"genel-dokuman", "ik-politika", "sozlesme-inceleme"} <= set(slugs)
-    ik = slugs["ik-politika"]
+    assert {"general-document", "hr-policy", "contract-review"} <= set(slugs)
+    ik = slugs["hr-policy"]
     assert ik["verified"] is False and ik["definition"]["model"] == "strong" and ik["example_questions"]
 
 
@@ -38,7 +38,7 @@ async def test_fork_template_with_collections_three_clicks(client, idp, world):
     col = await _collection(client, "İK", ["ik"])
     a = await _create(client, [col["id"]], "İK Asistanı")
     assert a["slug"] == "ik-asistani" and a["model_name"] == "assistant:ik-asistani"
-    assert a["template_slug"] == "ik-politika" and a["template_name"] == "İK politika asistanı"
+    assert a["template_slug"] == "hr-policy" and a["template_name"] == "İK politika asistanı"
     assert a["collection_ids"] == [col["id"]] and a["verified"] is False
     assert "calculate" in a["definition"]["tools"]
     # Aynı ad → benzersiz slug; liste herkese açık
@@ -65,8 +65,8 @@ async def test_blank_assistant_without_template_needs_definition(client, idp, wo
 
 async def test_reserved_slug_is_never_taken(client, idp, world):
     await _setup(client, idp, world)
-    a = await _create(client, [], "Doküman asistanı", "genel-dokuman")
-    assert a["slug"] == "dokuman-asistani-1"
+    a = await _create(client, [], "Document assistant", "general-document")
+    assert a["slug"] == "document-assistant-1"
 
 
 async def test_update_rebinds_collections_and_edits_definition(client, idp, world):
@@ -90,13 +90,13 @@ async def test_limits_and_unknowns(client, idp, world):
     await _setup(client, idp, world)
     r = await client.post("/assistants", json={"template_slug": "yok", "name": "x"}, headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (404, "template_not_found")
-    r = await client.post("/assistants", json={"template_slug": "ik-politika", "name": "x",
+    r = await client.post("/assistants", json={"template_slug": "hr-policy", "name": "x",
                                                "collection_ids": ["00000000-0000-0000-0000-000000000001"]},
                           headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (404, "collection_not_found")
     world.assistants_per_tenant = 1
     await _create(client, [])
-    r = await client.post("/assistants", json={"template_slug": "ik-politika", "name": "ikinci"}, headers=CSRF)
+    r = await client.post("/assistants", json={"template_slug": "hr-policy", "name": "ikinci"}, headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (409, "assistant_limit_reached")
 
 
@@ -126,7 +126,7 @@ async def test_draft_chat_sends_unsaved_definition_and_bound_groups(client, idp,
                                                                  "draft": draft}, headers=CSRF)
     assert r.status_code == 200, r.text
     call = assistants.calls[-1]
-    assert call["assistant"] == "assistant:taslak"
+    assert call["assistant"] == "assistant:draft"
     assert call["metadata"]["draft"]["definition"]["system_prompt"] == "Taslak talimat"
     assert call["metadata"]["draft"]["collection_ids"] == [ik["id"]]
     assert call["groups"] == ("yonetim", "ik")                                # yönetici bağlı koleksiyonu görür
@@ -152,7 +152,7 @@ async def test_rival_collection_cannot_be_bound(client, idp, world):
     await _setup(client, idp, world, "acme")
     acme_col = await _collection(client)
     await _setup(client, idp, world, "rakip")
-    r = await client.post("/assistants", json={"template_slug": "ik-politika", "name": "x",
+    r = await client.post("/assistants", json={"template_slug": "hr-policy", "name": "x",
                                                "collection_ids": [acme_col["id"]]}, headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (404, "collection_not_found")
 
@@ -160,17 +160,17 @@ async def test_rival_collection_cannot_be_bound(client, idp, world):
 async def test_skill_catalog_and_create_with_custom_definition(client, idp, world):
     await _setup(client, idp, world)
     skills = {s["slug"] for s in (await client.get("/catalog/skills")).json()}
-    assert {"resmi-yazisma", "kisa-cevap"} <= skills
+    assert {"formal-correspondence", "short-answer"} <= skills
     col = await _collection(client)
-    tpl = next(t for t in (await client.get("/catalog/assistants")).json() if t["slug"] == "ik-politika")
-    definition = tpl["definition"] | {"model": "medium", "skills": ["kisa-cevap"], "tools": ["search_documents"]}
-    r = await client.post("/assistants", json={"template_slug": "ik-politika", "name": "Özel İK",
+    tpl = next(t for t in (await client.get("/catalog/assistants")).json() if t["slug"] == "hr-policy")
+    definition = tpl["definition"] | {"model": "medium", "skills": ["short-answer"], "tools": ["search_documents"]}
+    r = await client.post("/assistants", json={"template_slug": "hr-policy", "name": "Özel İK",
                                                "collection_ids": [col["id"]], "definition": definition}, headers=CSRF)
     assert r.status_code == 201, r.text
     a = r.json()
-    assert a["definition"]["skills"] == ["kisa-cevap"] and a["definition"]["model"] == "medium"
+    assert a["definition"]["skills"] == ["short-answer"] and a["definition"]["model"] == "medium"
     bad = definition | {"skills": ["olmayan"]}
-    r = await client.post("/assistants", json={"template_slug": "ik-politika", "name": "x", "definition": bad},
+    r = await client.post("/assistants", json={"template_slug": "hr-policy", "name": "x", "definition": bad},
                           headers=CSRF)
     assert r.json()["error"]["code"] == "validation_error"
 
@@ -178,13 +178,13 @@ async def test_skill_catalog_and_create_with_custom_definition(client, idp, worl
 async def test_preview_chat_without_saved_assistant(client, idp, world, assistants):
     t = await _setup(client, idp, world)
     col = await _collection(client, "İK", ["ik"])
-    tpl = next(x for x in (await client.get("/catalog/assistants")).json() if x["slug"] == "genel-dokuman")
-    draft = {"definition": tpl["definition"] | {"skills": ["madde-madde"]}, "collection_ids": [col["id"]]}
+    tpl = next(x for x in (await client.get("/catalog/assistants")).json() if x["slug"] == "general-document")
+    draft = {"definition": tpl["definition"] | {"skills": ["bullet-points"]}, "collection_ids": [col["id"]]}
     r = await client.post("/assistants/preview/chat", json={"messages": [{"role": "user", "content": "x"}],
                                                              "draft": draft}, headers=CSRF)
     assert r.status_code == 200, r.text
     call = assistants.calls[-1]
-    assert call["assistant"] == "assistant:taslak" and call["metadata"]["draft"]["definition"]["skills"] == ["madde-madde"]
+    assert call["assistant"] == "assistant:draft" and call["metadata"]["draft"]["definition"]["skills"] == ["bullet-points"]
     assert call["groups"] == ("ik",)
     world.add_user(t, "u-uye", role=Role.MEMBER)
     await sign_in(client, idp, claims("u-uye", "acme"))
@@ -205,12 +205,12 @@ async def test_catalog_merges_operator_templates_for_audience(client, idp, world
     world.catalog_templates += [
         (doc, 3, at, frozenset({t.id})),
         ({**doc, "slug": "baska-kurum"}, 1, at, frozenset({uuid4()})),
-        ({**doc, "slug": "ik-politika", "name": "Gölge"}, 1, at, None),          # yerleşikle çakışır
+        ({**doc, "slug": "hr-policy", "name": "Gölge"}, 1, at, None),          # yerleşikle çakışır
         ({**doc, "slug": "bozuk", "tools": ["rm"]}, 1, at, None),               # kurala uymaz
     ]
     slugs = {x["slug"]: x for x in (await client.get("/catalog/assistants")).json()}
     assert slugs["satin-alma"]["version"] == 3 and slugs["satin-alma"]["published_at"].startswith("2026-10-28")
-    assert slugs["ik-politika"]["name"] != "Gölge" and slugs["ik-politika"]["published_at"] is None
+    assert slugs["hr-policy"]["name"] != "Gölge" and slugs["hr-policy"]["published_at"] is None
     assert not {"baska-kurum", "bozuk"} & set(slugs)
     a = await _create(client, [], "Satın alma", template="satin-alma", publish=False)
     assert (a["template_slug"], a["template_name"]) == ("satin-alma", "Satın alma")

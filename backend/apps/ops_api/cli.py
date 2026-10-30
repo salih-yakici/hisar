@@ -208,7 +208,7 @@ async def assistant_export(tenant_slug: str, assistant_slug: str | None, reason:
                               groups=len(assistant.allowed_groups), max_tools=defaults[Limit.TOOLS_PER_ASSISTANT])
         path = out_dir / f"{assistant.slug}.yaml"
         await asyncio.to_thread(_write, path, render(out))
-        print(f">> {path} (sürüm {chosen or 'taslak'}); kurumun denetim kaydına yazıldı")
+        print(f">> {path} (sürüm {chosen or 'draft'}); kurumun denetim kaydına yazıldı")
         return 0
     finally:
         await engine.dispose()

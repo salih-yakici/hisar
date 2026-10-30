@@ -13,7 +13,7 @@ from modules.studio.services.template_catalog import TemplateCatalogService
 
 RAW = {"slug": "satin-alma", "name": "Satın alma", "description": "Tedarikçi teklifleri", "model": "strong",
        "tools": ["search_documents"], "system_prompt": "Kısa cevap ver.", "category": "Finans"}
-BUILTIN = {"genel-dokuman": parse_template({**RAW, "slug": "genel-dokuman"}, max_tools=6, known_skills=set())}
+BUILTIN = {"general-document": parse_template({**RAW, "slug": "general-document"}, max_tools=6, known_skills=set())}
 
 
 class Store:
@@ -22,7 +22,7 @@ class Store:
         self.documents: dict[tuple[str, int], dict] = {}
         self.events: list = []
         self.tenants = {"acme": uuid4(), "globex": uuid4()}
-        self.used = {"genel-dokuman": (2, 5)}
+        self.used = {"general-document": (2, 5)}
 
     async def entries(self):
         return list(self.entries_.values())
@@ -95,7 +95,7 @@ async def test_draft_publish_versions_audience_withdraw_with_events():
 
 
 @pytest.mark.parametrize("raw,code", [
-    ({**RAW, "slug": "genel-dokuman"}, "template_slug_taken"),
+    ({**RAW, "slug": "general-document"}, "template_slug_taken"),
     ({**RAW, "verified": True}, "template_invalid"),
     ({**RAW, "tools": ["rm"]}, "template_invalid"),
     ({**RAW, "slug": "X"}, "template_invalid"),
@@ -132,7 +132,7 @@ async def test_withdraw_and_audience_need_published_and_list_counts_only():
     assert exc.value.code == "template_not_found"
     rows = {r.slug: r for r in await svc.list()}
     assert rows["satin-alma"].source == "console" and rows["satin-alma"].status == "draft"
-    assert (rows["genel-dokuman"].source, rows["genel-dokuman"].tenants, rows["genel-dokuman"].assistants) == \
+    assert (rows["general-document"].source, rows["general-document"].tenants, rows["general-document"].assistants) == \
         ("builtin", 2, 5)
 
 

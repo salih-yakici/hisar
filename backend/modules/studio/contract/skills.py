@@ -13,7 +13,7 @@ from hisar_core.errors import AppError
 from hisar_core.frontmatter import split_front_matter
 
 # --- Skill (ADR-045; Agent Skills biçimi) ----------------------------------------------------------------------
-KINDS = ("bicim", "gorev")
+KINDS = ("format", "task")
 # Agent Skills kuralları (agentskills.io): ad ≤ 64, küçük harf + rakam + tire; açıklama ≤ 1024
 NAME_PATTERN = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
 SKILL_DESCRIPTION_MAX = 1024
@@ -36,7 +36,7 @@ class Skill:
     category: str
     description: str               # modelin ne zaman yükleyeceğine karar verdiği metin
     instruction: str
-    kind: str = "bicim"
+    kind: str = "format"
     version: int = 1
     files: tuple[tuple[str, str], ...] = ()     # (yol, metin) — references/, templates/, examples/
     allowed_tools: tuple[str, ...] = ()         # bilgi amaçlı: skill araç VERMEZ (docs/19 §3.2)
@@ -69,7 +69,7 @@ def from_snapshot(slug: str, entry: object) -> Skill | None:
     files = entry.get("files") or {}
     return Skill(slug, str(entry.get("name") or slug), str(entry.get("category") or ""),
                  str(entry.get("description") or ""), str(entry.get("body") or ""),
-                 kind=str(entry.get("kind") or "bicim"), version=int(entry.get("version") or 1),
+                 kind=str(entry.get("kind") or "format"), version=int(entry.get("version") or 1),
                  files=tuple(sorted((str(p), str(t)) for p, t in files.items())) if isinstance(files, Mapping) else (),
                  allowed_tools=tuple(map(str, entry.get("allowed_tools") or ())),
                  source=str(entry.get("source") or "platform"))
@@ -92,14 +92,14 @@ def check_fields(slug: str, title: str, kind: str, category: str, description: s
         raise AppError("validation_error", 422, f"Kategori en çok {CATEGORY_MAX} karakter")
     if not 1 <= len(description) <= SKILL_DESCRIPTION_MAX:
         raise AppError("validation_error", 422, f"Açıklama 1–{SKILL_DESCRIPTION_MAX} karakter olmalı")
-    limit = min(body_max, FORMAT_BODY_MAX) if kind == "bicim" else body_max
+    limit = min(body_max, FORMAT_BODY_MAX) if kind == "format" else body_max
     if not 1 <= len(body) <= limit:
         raise AppError("validation_error", 422, f"Yönerge 1–{limit} karakter olmalı")
 
 
 def check_files(files: Mapping[str, str], max_files: int, max_bytes: int, kind: str) -> tuple[tuple[str, str], ...]:
     """Ek dosyalar: yalnızca metin, düz yol (`..` yok, en çok 3 düzey), sayı ve toplam boyut sınırı."""
-    if files and kind == "bicim":
+    if files and kind == "format":
         raise AppError("validation_error", 422, "Biçim skill'inde ek dosya olmaz")
     if len(files) > max_files:
         raise AppError("skill_too_large", 413, f"En çok {max_files} ek dosya")
@@ -128,7 +128,7 @@ def skill_from_md(slug: str, text: str, files: Mapping[str, str] | None = None, 
     meta = front.get("metadata") or {}
     if not isinstance(meta, dict):
         raise ValueError("SKILL.md: metadata bir eşleme olmalı")
-    kind = str(meta.get("kind", "gorev"))
+    kind = str(meta.get("kind", "task"))
     title, category = _clean(meta.get("title") or slug), _clean(meta.get("category") or "")
     description = _clean(front.get("description"))
     raw_tools = front.get("allowed-tools") or front.get("allowed_tools") or ()
@@ -167,7 +167,7 @@ def select(selected: tuple[str, ...], available: Mapping[str, Skill],
             missing.append(slug)
         else:
             found.append(skill)
-    return SkillIndex(tuple(s for s in found if s.kind == "bicim"), tuple(s for s in found if s.kind == "gorev"),
+    return SkillIndex(tuple(s for s in found if s.kind == "format"), tuple(s for s in found if s.kind == "task"),
                       tuple(missing))
 
 

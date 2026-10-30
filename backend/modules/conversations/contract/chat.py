@@ -12,7 +12,7 @@ from hisar_core.errors import AppError
 
 MAX_MESSAGES = 20
 MAX_CONTENT = 4000
-PORTAL_ASSISTANT = "assistant:dokuman-asistani"
+PORTAL_ASSISTANT = "assistant:document-assistant"
 
 
 @dataclass(frozen=True)

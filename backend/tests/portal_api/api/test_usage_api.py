@@ -15,13 +15,13 @@ async def test_usage_report_for_own_team_and_assistant_tags(client, idp, world, 
     assert r.status_code == 200, r.text
     body = r.json()
     assert usage.team_calls == ["team-acme"]
-    assert usage.tag_calls == [[f"t:{t.id}:assistant:{s}" for s in ("dokuman-asistani", "genel-asistan",
+    assert usage.tag_calls == [[f"t:{t.id}:assistant:{s}" for s in ("document-assistant", "general-assistant",
                                                                     "ik-asistani")]]   # yalnızca kendi etiketleri
     assert len(body["daily"]) == 4 and body["totals"]["requests"] == 4 and body["totals"]["tokens"] == 50
     from apps.portal_api.dependencies import get_model_catalog
     assert body["by_model"][0]["name"] == get_model_catalog().name("strong")   # eski rol adı → güncel hisar- adı
     assert sorted((a["name"], a["ref"]) for a in body["by_assistant"]) == [
-        ("Doküman asistanı", "dokuman-asistani"), ("Genel asistan", "genel-asistan"), ("İK Asistanı", "ik-asistani")]
+        ("Doküman asistanı", "document-assistant"), ("Genel asistan", "general-assistant"), ("İK Asistanı", "ik-asistani")]
 
 
 async def test_member_cannot_see_usage_and_range_validated(client, idp, world):
@@ -63,7 +63,7 @@ async def test_assistant_health_is_contentless_named_and_admin_only(client, idp,
     world.run_stats = {t.id: {
         "per_assistant": [{"assistant_slug": "ik-asistani", "runs": 10, "answered": 6, "not_found": 2, "errors": 2,
                            "avg_ms": 2100, "p95_ms": 7400},
-                          {"assistant_slug": "dokuman-asistani", "runs": 1, "answered": 1, "not_found": 0,
+                          {"assistant_slug": "document-assistant", "runs": 1, "answered": 1, "not_found": 0,
                            "errors": 0, "avg_ms": 900, "p95_ms": 900}],
         "categories": [{"assistant_slug": "ik-asistani", "error_category": "guard", "n": 1},
                        {"assistant_slug": "ik-asistani", "error_category": "limit", "n": 1}],

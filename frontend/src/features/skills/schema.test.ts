@@ -5,7 +5,7 @@ import { FORMAT_BODY_MAX, skillSchema, slugify } from "./schema"
 const base = {
   slug: "kurum-jql",
   title: "Kurum JQL",
-  kind: "gorev" as const,
+  kind: "task" as const,
   category: "Jira",
   description: "Jira araması kuralları.",
   body: "Proje anahtarı ACME.",
@@ -25,7 +25,7 @@ describe("skillSchema", () => {
   })
 
   it("biçim skill'inde ek dosyayı ve uzun yönergeyi reddeder", () => {
-    const r = skillSchema.safeParse({ ...base, kind: "bicim", body: "x".repeat(FORMAT_BODY_MAX + 1) })
+    const r = skillSchema.safeParse({ ...base, kind: "format", body: "x".repeat(FORMAT_BODY_MAX + 1) })
     expect(r.success).toBe(false)
     const paths = r.error!.issues.map((i) => i.path.join("."))
     expect(paths).toEqual(expect.arrayContaining(["body", "files"]))

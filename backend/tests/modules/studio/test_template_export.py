@@ -11,7 +11,7 @@ from modules.studio.domain.template_export import DESCRIPTION_TODO, export_templ
 CATALOG = INFRA_DIR.parent / "catalog"
 SKILLS = frozenset(load_skills(CATALOG / "skills"))
 FULL = Definition("strong", "Sen satın alma asistanısın.", ("search_documents", "calculate"), 0.1, "markdown", 12,
-                  ("excel-raporu", "kurum-ozel-skill"), ("jira", "stripe-baglantim"), mcp_write=True, code_exec=True,
+                  ("excel-report", "kurum-ozel-skill"), ("jira", "stripe-baglantim"), mcp_write=True, code_exec=True,
                   api_write="approve", delegates=(Delegate("hukuk", "sözleşme sorularında"),), code_network=True,
                   browser=True, planning=True)
 
@@ -27,7 +27,7 @@ def test_tenant_specific_parts_are_dropped_and_only_card_names_kept():
     d = out.document
     for key in ("mcp", "mcp_write", "api_write", "api_auto_tools", "delegates", "collection_ids", "allowed_groups"):
         assert key not in d
-    assert d["skills"] == ["excel-raporu"] and d["tools"] == ["search_documents", "calculate"]
+    assert d["skills"] == ["excel-report"] and d["tools"] == ["search_documents", "calculate"]
     assert d["code_exec"] and d["code_network"] and d["browser"] and d["planning"] and "task_memory" not in d
     assert (d["slug"], d["version"], d["verified"], d["category"]) == ("satin-alma", 1, False, "Genel")
     assert out.dropped == {"koleksiyon": 2, "bağlantı": 2, "alt asistan": 1, "erişim grubu": 1,
@@ -42,7 +42,7 @@ def test_round_trip_through_the_catalog_loader(tmp_path):
     (tmp_path / "satin-alma.yaml").write_text(yaml.safe_dump(out.document, allow_unicode=True, sort_keys=False),
                                               encoding="utf-8")
     loaded = load_catalog(tmp_path, 6)["satin-alma"]
-    assert loaded.definition.browser and loaded.definition.skills == ("excel-raporu",)
+    assert loaded.definition.browser and loaded.definition.skills == ("excel-report",)
     assert loaded.definition.mcp == () and loaded.definition.delegates == ()
 
 

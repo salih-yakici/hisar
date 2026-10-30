@@ -26,7 +26,7 @@ async def test_create_rebind_update_delete(app_engine, tenants):
     async with scope(acme) as uow:
         c1 = await uow.collections.create(f"a-{uuid.uuid4().hex[:6]}", None, ())
         c2 = await uow.collections.create(f"b-{uuid.uuid4().hex[:6]}", None, ("ik",))
-        aid = await uow.assistants.create(f"test-{uuid.uuid4().hex[:6]}", "Test", None, "ik-politika", 1, DEF, None)
+        aid = await uow.assistants.create(f"test-{uuid.uuid4().hex[:6]}", "Test", None, "hr-policy", 1, DEF, None)
         await uow.assistants.set_collections(aid, (c1, c2))
     async with scope(acme) as uow:
         a = await uow.assistants.get(aid)

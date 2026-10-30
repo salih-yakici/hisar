@@ -54,7 +54,7 @@ async def test_question_capture_is_opt_in_masked_pseudonymous_and_wiped_on_disab
 
     await client.post(path, json={"message": "TC 10000000146 için izin kaç gün?"}, headers=CSRF)
     (tid, slug, person, question, not_found), = world.captured_questions
-    assert tid == t.id and slug == "dokuman-asistani" and len(person) == 64
+    assert tid == t.id and slug == "document-assistant" and len(person) == 64
     assert "10000000146" not in question and "[TCKN_REDACTED]" in question
     assert "u-sahip" not in person
 

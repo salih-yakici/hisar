@@ -37,8 +37,8 @@ async def test_preset_upload_reset_and_permissions(client, idp, world):
     t = await _setup(client, idp, world)
     a = await _create(client, [])
     assert a["avatar"] is None                                                   # varsayılan: addan türetilir
-    r = await client.put(f"/assistants/{a['id']}/avatar", json={"preset": "beyin-mor"}, headers=CSRF)
-    assert r.status_code == 200 and r.json()["avatar"] == "preset:beyin-mor"
+    r = await client.put(f"/assistants/{a['id']}/avatar", json={"preset": "brain-purple"}, headers=CSRF)
+    assert r.status_code == 200 and r.json()["avatar"] == "preset:brain-purple"
     bad = await client.put(f"/assistants/{a['id']}/avatar", json={"preset": "yok-yok"}, headers=CSRF)
     assert (bad.status_code, bad.json()["error"]["code"]) == (422, "avatar_invalid")
 
@@ -58,7 +58,7 @@ async def test_preset_upload_reset_and_permissions(client, idp, world):
     world.add_user(t, "u-uye", role=Role.MEMBER)
     await sign_in(client, idp, claims("u-uye", "acme"))
     assert (await client.get(f"/assistants/{a['id']}/avatar.webp")).status_code == 200      # üye görür
-    r = await client.put(f"/assistants/{a['id']}/avatar", json={"preset": "bot-mor"}, headers=CSRF)
+    r = await client.put(f"/assistants/{a['id']}/avatar", json={"preset": "bot-purple"}, headers=CSRF)
     assert r.status_code == 403                                                              # değiştiremez
 
     await sign_in(client, idp, claims("u-acme", "acme"))
@@ -89,8 +89,8 @@ def test_default_preset_matches_frontend_hash():
     """Avatar seçilmemiş asistan: ön yüz (`defaultAvatar`) ve sunucu (gömülü pencere) aynı hazır avatarı seçer."""
     from modules.studio.contract.avatar import default_preset
 
-    assert [default_preset(s) for s in ("ik-politika-asistani", "sözleşme-ğüş", "hukuk", "genel-asistan")] == [
-        "kivilcim-mor", "atom-turkuaz", "atom-grafit", "kivilcim-lacivert"]
+    assert [default_preset(s) for s in ("ik-politika-asistani", "sözleşme-ğüş", "hukuk", "general-assistant")] == [
+        "spark-purple", "atom-teal", "atom-graphite", "spark-navy"]
 
 
 async def test_embed_window_gets_avatar(client, idp, world, gateway):
@@ -110,7 +110,7 @@ async def test_embed_window_gets_avatar(client, idp, world, gateway):
     assert svg.startswith("data:image/svg+xml;base64,")
     markup = base64.b64decode(svg.split(",", 1)[1]).decode()
     assert markup.startswith("<svg") and "<script" not in markup
-    await client.put(f"/assistants/{a['id']}/avatar", json={"preset": "atom-mor"}, headers=CSRF)
+    await client.put(f"/assistants/{a['id']}/avatar", json={"preset": "atom-purple"}, headers=CSRF)
     assert "#a855f7" in base64.b64decode((await avatar()).split(",", 1)[1]).decode()     # mor ton
     await client.post(f"/assistants/{a['id']}/avatar/upload", files={"file": ("a.png", _image((300, 300)))},
                       headers=CSRF)

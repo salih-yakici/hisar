@@ -9,7 +9,7 @@ describe("avatar seçici", () => {
     const onPreset = vi.fn()
     render(
       <AvatarPicker
-        value="preset:bot-lacivert"
+        value="preset:bot-navy"
         seed="x"
         name="İK"
         onPreset={onPreset}
@@ -21,10 +21,10 @@ describe("avatar seçici", () => {
     expect(radios).toHaveLength(40)
     expect(radios[0]).toHaveAttribute("aria-checked", "true")
     await userEvent.click(radios[5])
-    expect(onPreset).toHaveBeenLastCalledWith("bot-mesaj-turkuaz")
+    expect(onPreset).toHaveBeenLastCalledWith("bot-message-teal")
     radios[0].focus()
     await userEvent.keyboard("{ArrowRight}")
-    expect(onPreset).toHaveBeenLastCalledWith("bot-turkuaz")
+    expect(onPreset).toHaveBeenLastCalledWith("bot-teal")
   })
 
   it("dosya türü ve boyutu yüklemeden önce denetlenir", async () => {

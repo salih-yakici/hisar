@@ -101,9 +101,9 @@ export function ChatHome({
       avatar={current?.avatar}
       seed={
         target.kind === "general"
-          ? "genel-asistan"
+          ? "general-assistant"
           : target.kind === "collection"
-            ? "dokuman-asistani"
+            ? "document-assistant"
             : (current?.slug ?? value)
       }
       name={speakerName}

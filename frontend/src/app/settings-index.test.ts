@@ -20,7 +20,7 @@ describe("ayar dizini (MA)", () => {
   it("üye yönetici ayarlarını görmez", () => {
     expect(ids("sso", false)).toEqual([])
     expect(ids("kvkk", false)).toEqual(["koruma-kurallari"])
-    expect(ids("görev", false)).toEqual(expect.arrayContaining(["tam-otonomi", "gorev-sinirlari"]))
+    expect(ids("görev", false)).toEqual(expect.arrayContaining(["tam-otonomi", "task-sinirlari"]))
   })
   it("her girdi gerçek bir bölüme ya da sayfaya gider; kimlikler tekil", () => {
     const page = readFileSync(join(import.meta.dirname, "../routes/_app/ayarlar.tsx"), "utf8")

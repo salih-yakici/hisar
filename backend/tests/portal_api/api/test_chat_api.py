@@ -25,7 +25,7 @@ async def test_ask_mints_tenant_chat_key_with_groups_and_reuses_it(client, idp, 
                              "error": None, "pending": False, "message": None,
                              "count": None, "empty": False, "dry_run": False, "output": None, "steps": [], "link": None}]
     call = assistants.calls[0]
-    assert call["assistant"] == "assistant:dokuman-asistani" and [str(c) for c in call["collection_ids"]] == [col["id"]]
+    assert call["assistant"] == "assistant:document-assistant" and [str(c) for c in call["collection_ids"]] == [col["id"]]
     assert call["groups"] == ("yonetim", "ik")                               # aramadaki gruplarla aynı kural
     key_id = gateway.chat_secrets[call["key"]][0]
     assert gateway.keys[key_id].team_id == "team-acme"                       # harcama kiracıya (ADR-009)

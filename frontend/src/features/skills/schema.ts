@@ -14,7 +14,7 @@ export const skillSchema = z
   .object({
     slug: z.string().regex(SLUG, k("Kısa ad küçük harf, rakam ve tireden oluşmalı (en çok 64).")),
     title: z.string().trim().min(1, k("Ad gerekli.")).max(80, k("Ad en çok 80 karakter.")),
-    kind: z.enum(["bicim", "gorev"]),
+    kind: z.enum(["format", "task"]),
     category: z.string().trim().max(40, k("Kategori en çok 40 karakter.")),
     description: z.string().trim().min(1, k("Açıklama gerekli.")).max(1024, k("Açıklama en çok 1024 karakter.")),
     body: z.string().trim().min(1, k("Yönerge gerekli.")),
@@ -32,10 +32,10 @@ export const skillSchema = z
       .max(FILES_MAX, k("En çok 10 ek dosya.")),
   })
   .superRefine((v, ctx) => {
-    const max = v.kind === "bicim" ? FORMAT_BODY_MAX : TASK_BODY_MAX
+    const max = v.kind === "format" ? FORMAT_BODY_MAX : TASK_BODY_MAX
     if (v.body.trim().length > max)
       ctx.addIssue({ code: "custom", path: ["body"], message: k("Yönerge bu tür için çok uzun.") })
-    if (v.kind === "bicim" && v.files.length)
+    if (v.kind === "format" && v.files.length)
       ctx.addIssue({ code: "custom", path: ["files"], message: k("Biçim skill'inde ek dosya olmaz.") })
     const seen = new Set<string>()
     v.files.forEach((f, i) => {

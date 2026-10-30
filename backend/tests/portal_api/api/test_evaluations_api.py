@@ -97,8 +97,8 @@ async def test_run_executes_scores_and_reports(client, idp, world, gateway, assi
     # Kuyruktayken set değişse de koşu başlatıldığı andaki setle yürür
     await client.put(f"/assistants/{a['id']}/eval/cases", json={"cases": CASES["cases"][:1]}, headers=CSRF)
 
-    assistants.judge_replies = ['{"karar": "dogru", "gerekce": "Doğru."}',
-                                '{"karar": "dogru", "gerekce": "Uydurdu ama..."}',
+    assistants.judge_replies = ['{"verdict": "correct", "reason": "Doğru."}',
+                                '{"verdict": "correct", "reason": "Uydurdu ama..."}',
                                 'okunamayan', 'yine okunamayan']
     runner, _ = _runner(world, gateway, assistants, chat_keys, limiter)
     assert await runner.execute(t.id, UUID(run["id"])) is RunStatus.DONE
@@ -212,7 +212,7 @@ async def test_suggestions_from_bound_documents_not_saved(client, idp, world, as
     # Düzenleyicide zaten olan soru elenir; hiç öneri kalmazsa bir kez yeniden ister, sonra hata
     r = await client.post(url, json={"existing": ["yıllık izin kaç gün?"]}, headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (502, "eval_suggestion_failed")
-    assistants.suggest_replies = ["bozuk", '[{"pasaj": 1, "soru": "Kaç gün izin?", "cevap": "14 gün."}]']
+    assistants.suggest_replies = ["bozuk", '[{"passage": 1, "question": "Kaç gün izin?", "answer": "14 gün."}]']
     assert [c["question"] for c in (await client.post(url, json={}, headers=CSRF)).json()] == ["Kaç gün izin?"]
 
 
@@ -226,7 +226,7 @@ async def test_versioned_eval_runs_that_version_through_runs(client, idp, world,
     await client.put(base, json=body, headers=CSRF)
     await client.post(f"{base}/publish", json={"note": "Deneme", "target": "test"}, headers=CSRF)
     run = (await client.post(f"{base}/eval/runs", json={"target": "test"}, headers=CSRF)).json()
-    assistants.judge_replies = ['{"karar": "dogru", "gerekce": "Doğru."}'] * 3
+    assistants.judge_replies = ['{"verdict": "correct", "reason": "Doğru."}'] * 3
     runner, _ = _runner(world, gateway, assistants, chat_keys, limiter)
     assert await runner.execute(t.id, UUID(run["id"])) is RunStatus.DONE
     asked = [c for c in assistants.calls if c["assistant"] != "judge"]
@@ -242,7 +242,7 @@ async def test_repeated_run_scores_every_attempt_and_limits_repeats(client, idp,
     assert too_many.status_code == 422
     run = (await client.post(base, json={"repeats": 2}, headers=CSRF)).json()
     assert run["repeats"] == 2 and run["total"] == 6
-    assistants.judge_replies = ['{"karar": "dogru", "gerekce": "Doğru."}'] * 10
+    assistants.judge_replies = ['{"verdict": "correct", "reason": "Doğru."}'] * 10
     runner, _ = _runner(world, gateway, assistants, chat_keys, limiter)
     assert await runner.execute(t.id, UUID(run["id"])) is RunStatus.DONE
     detail = (await client.get(f"{base}/{run['id']}")).json()

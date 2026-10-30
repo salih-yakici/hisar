@@ -1,6 +1,6 @@
 # BT demo veri paketi — Anadolu Örnek A.Ş. (SV)
 
-Zafiyet etki analizi gösteriminin (`catalog/zafiyet-etki-analizi.yaml`) sentetik verisi. Kurum, kişiler, adresler,
+Zafiyet etki analizi gösteriminin (`catalog/vulnerability-impact-analysis.yaml`) sentetik verisi. Kurum, kişiler, adresler,
 numaralar uydurmadır; IP'ler belgeleme aralıklarından (203.0.113.0/24, 192.0.2.0/24) ve 10.x iç ağdan.
 
 | Dosya | Nereye | İçerik |
@@ -16,7 +16,7 @@ numaralar uydurmadır; IP'ler belgeleme aralıklarından (203.0.113.0/24, 192.0.
 | `kvkk-ornek-musteri-listesi.txt` | güven kısmında sohbete yapıştır | algoritmaya uyan uydurma TCKN, IBAN, telefon, IP |
 
 ## Beklenen sonuç (CVE-2024-21762)
-`fortios_ozet.py` ile, aralıklar `7.4.0-7.4.2,7.2.0-7.2.6,7.0.0-7.0.13,6.4.0-6.4.14,6.2.0-6.2.15,6.0.*`:
+`fortios_summary.py` ile, aralıklar `7.4.0-7.4.2,7.2.0-7.2.6,7.0.0-7.0.13,6.4.0-6.4.14,6.2.0-6.2.15,6.0.*`:
 
 - 14 cihaz; **9'u etkilenen sürümde**; **3'ü AÇIK RİSK** (ANK-FW01, IZM-FW01, ADA-FW01); **6'sında özellik kapalı**;
   5'i düzeltilmiş sürümde (IST-FW01'de SSL-VPN açık ama 7.4.3).

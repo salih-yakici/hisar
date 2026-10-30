@@ -61,7 +61,7 @@ export function AssistantView({
       errors,
     }
   })
-  const chatTarget = d.builtin ? (slug === "genel-asistan" ? "genel" : undefined) : (assistantId ?? undefined)
+  const chatTarget = d.builtin ? (slug === "general-assistant" ? "genel" : undefined) : (assistantId ?? undefined)
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">

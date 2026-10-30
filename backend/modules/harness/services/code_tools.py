@@ -228,7 +228,7 @@ _SHELL = re.compile(r"^\s*(python3?|bash|sh|ls|cat|head|tail|wc|find|mkdir|cp|mv
 
 
 def _looks_like_shell(code: str) -> bool:
-    """Model kabuk komutunu Python diye gönderirse (ör. `python skills/…/rapor.py input/x.xlsx`) kabukta çalışır.
+    """Model kabuk komutunu Python diye gönderirse (ör. `python skills/…/report.py input/x.xlsx`) kabukta çalışır.
     Yalnızca tek satır ve bilinen komutla başlıyorsa; gerçek Python kodu (import, atama) etkilenmez."""
     lines = [ln for ln in code.strip().splitlines() if ln.strip()]
     return len(lines) == 1 and bool(_SHELL.match(lines[0])) and "=" not in lines[0].split(" ", 1)[0]

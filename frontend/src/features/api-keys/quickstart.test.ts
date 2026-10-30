@@ -8,7 +8,7 @@ describe("başlangıç örnekleri", () => {
   it("adres ve sunucunun verdiği model adı her örnekte; anahtar koda gömülmez, ortamdan okunur", () => {
     for (const code of Object.values(ex)) {
       expect(code).toContain("https://api.ornek.test/v1")
-      expect(code).toMatch(/"hisar-qwen3\.8-27b"|"assistant:dokuman-asistani"/)
+      expect(code).toMatch(/"hisar-qwen3\.8-27b"|"assistant:document-assistant"/)
       expect(code).not.toContain('"strong"')
       expect(code).toContain("HISAR_API_KEY")
       expect(code).not.toMatch(/sk-[A-Za-z0-9]/)
@@ -17,7 +17,7 @@ describe("başlangıç örnekleri", () => {
 
   it("asistan örneği aynı adresi ve sohbet ucunu kullanır", () => {
     expect(ex.assistant).toContain("https://api.ornek.test/v1/chat/completions")
-    expect(ex.assistant).toContain('"assistant:dokuman-asistani"')
+    expect(ex.assistant).toContain('"assistant:document-assistant"')
   })
 
   it("Python örneği kendi başına çalışır (os içe aktarılır)", () => {

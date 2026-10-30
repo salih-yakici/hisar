@@ -231,10 +231,10 @@ async def _seed_tenant(sessions, slug: str) -> dict:
                              "'application/octet-stream', :k, now() + interval '7 days')"),
                         {"t": ids["tenant"], "k": f"generated/{ids['tenant']}/x"})
         await s.execute(text("INSERT INTO tenant_skills (tenant_id, slug, title, description, kind, body) "
-                             "VALUES (:t, 'kurum-jql', 'Kurum JQL', 'd', 'gorev', :b)"),
+                             "VALUES (:t, 'kurum-jql', 'Kurum JQL', 'd', 'task', :b)"),
                         {"t": ids["tenant"], "b": f"{slug} gizli skill"})
         await s.execute(text("INSERT INTO tenant_skill_versions (tenant_id, slug, version, title, description, kind, "
-                             "body, content_hash, note) VALUES (:t, 'kurum-jql', 1, 'Kurum JQL', 'd', 'gorev', :b, "
+                             "body, content_hash, note) VALUES (:t, 'kurum-jql', 1, 'Kurum JQL', 'd', 'task', :b, "
                              ":h, 'İlk')"), {"t": ids["tenant"], "b": f"{slug} gizli skill", "h": "b" * 64})
         await s.execute(text("INSERT INTO tenant_agent_settings (tenant_id, instructions) VALUES (:t, :i)"),
                         {"t": ids["tenant"], "i": f"{slug} talimatı"})

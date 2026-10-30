@@ -1,5 +1,5 @@
 {
-  "icons": ["bot", "bot-mesaj", "kivilcim", "beyin", "islemci", "atom", "yorunge", "mesaj", "ag", "tarama"],
-  "tones": ["lacivert", "turkuaz", "mor", "grafit"],
-  "builtin": { "genel-asistan": "kivilcim-lacivert", "dokuman-asistani": "tarama-turkuaz" }
+  "icons": ["bot", "bot-message", "spark", "brain", "cpu", "atom", "orbit", "message", "network", "scan"],
+  "tones": ["navy", "teal", "purple", "graphite"],
+  "builtin": { "general-assistant": "spark-navy", "document-assistant": "scan-teal" }
 }

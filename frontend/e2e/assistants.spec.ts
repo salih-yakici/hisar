@@ -163,7 +163,7 @@ test("yeni asistan: başlangıç seçimi → şablon listesi (arama, kategori, �
   await page.getByRole("button", { name: "Süzgeci temizle" }).click()
   await page.getByRole("button", { name: "İK politika asistanı", exact: false }).first().click()
   await page.getByRole("button", { name: "Bu şablonla devam et" }).click()
-  await expect(page).toHaveURL(/sablon=ik-politika/)
+  await expect(page).toHaveURL(/sablon=hr-policy/)
   await expect(page.getByText("İK politika asistanı şablonu", { exact: true })).toBeVisible()
   await expect(page.getByLabel("Asistanın adı")).toHaveValue("İK politika asistanı")
 

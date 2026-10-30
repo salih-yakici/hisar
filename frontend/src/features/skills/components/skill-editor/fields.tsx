@@ -18,12 +18,12 @@ export function KindPicker({ form, locked }: { form: Form; locked: boolean }) {
   const kind = useWatch({ control: form.control, name: "kind" })
   const options = [
     {
-      value: "gorev" as const,
+      value: "task" as const,
       label: t("Görev"),
       help: t("Bir işin nasıl yapılacağı (kurallar, adımlar, örnekler). Asistan gerektiğinde yükler; uzun olabilir."),
     },
     {
-      value: "bicim" as const,
+      value: "format" as const,
       label: t("Biçim"),
       help: t("Kısa üslup yönergesi. Talimata her zaman eklenir; en çok 1500 karakter, ek dosya yok."),
     },
@@ -63,7 +63,7 @@ export function BodyField({ form }: { form: Form }) {
   const { t } = useTranslation()
   const kind = useWatch({ control: form.control, name: "kind" })
   const body = useWatch({ control: form.control, name: "body" }) ?? ""
-  const max = kind === "bicim" ? FORMAT_BODY_MAX : TASK_BODY_MAX
+  const max = kind === "format" ? FORMAT_BODY_MAX : TASK_BODY_MAX
   return (
     <FormField
       id="sk-body"
@@ -81,12 +81,12 @@ export function BodyField({ form }: { form: Form }) {
       {(aria) => (
         <Textarea
           id="sk-body"
-          rows={kind === "bicim" ? 4 : 14}
+          rows={kind === "format" ? 4 : 14}
           className="font-mono text-[13px]"
           {...aria}
           {...form.register("body")}
           placeholder={
-            kind === "bicim"
+            kind === "format"
               ? t("ör. Cevaplarını resmi bir dille ve “siz” hitabıyla yaz.")
               : t("Ne zaman kullanılır, adımlar, kurallar, örnekler… (Markdown başlıklarıyla)")
           }
@@ -100,7 +100,7 @@ export function FilesField({ form }: { form: Form }) {
   const kind = useWatch({ control: form.control, name: "kind" })
   const files = useFieldArray({ control: form.control, name: "files" })
   const errors = form.formState.errors.files
-  if (kind === "bicim" && files.fields.length === 0) return null
+  if (kind === "format" && files.fields.length === 0) return null
   return (
     <section className="flex flex-col gap-3" aria-labelledby="sk-files">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -118,7 +118,7 @@ export function FilesField({ form }: { form: Form }) {
           type="button"
           variant="outline"
           size="sm"
-          disabled={kind === "bicim" || files.fields.length >= 10}
+          disabled={kind === "format" || files.fields.length >= 10}
           onClick={() => files.append({ path: `references/dosya-${files.fields.length + 1}.md`, text: "" })}
         >
           <PlusIcon aria-hidden /> {t("Dosya ekle")}

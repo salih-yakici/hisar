@@ -1160,7 +1160,7 @@ class _FakeFeedback:
         if target.kind == "assistant":
             entry = self._w.assistants.get(target.id)
             return entry[1].slug if entry else None
-        return "dokuman-asistani" if target.kind == "collection" else "genel-asistan"
+        return "document-assistant" if target.kind == "collection" else "general-assistant"
 
     async def ratings_daily(self, slug, start, end, assistant_id=None):
         days: dict = {}
@@ -1192,7 +1192,7 @@ class _FakeFeedback:
             if t.kind == "assistant":
                 slug = slugs.get(t.id)
             else:
-                slug = "dokuman-asistani" if t.kind == "collection" else "genel-asistan"
+                slug = "document-assistant" if t.kind == "collection" else "general-assistant"
             if slug:
                 up, down = out.get(slug, (0, 0))
                 out[slug] = (up + (v["rating"] == 1), down + (v["rating"] == -1))
@@ -1999,10 +1999,10 @@ class FakeAssistantGateway:
         self.calls: list[dict] = []
         self.down = False
         self.fail_mid_stream = False
-        self.judge_reply = '{"karar": "dogru", "gerekce": "Süre doğru verilmiş."}'
+        self.judge_reply = '{"verdict": "correct", "reason": "Süre doğru verilmiş."}'
         self.judge_replies: list[str] = []         # sırayla tüketilir, bitince judge_reply
-        self.suggest_reply = ('[{"pasaj": 1, "soru": "Yıllık izin kaç gün?", "cevap": "On dört iş günü.", '
-                              '"ifadeler": ["on dört", "uydurma ifade"]}]')
+        self.suggest_reply = ('[{"passage": 1, "question": "Yıllık izin kaç gün?", "answer": "On dört iş günü.", '
+                              '"terms": ["on dört", "uydurma ifade"]}]')
         self.suggest_replies: list[str] = []
 
     async def ask(self, api_key, assistant, messages, metadata, system=None, temperature=None):

@@ -29,13 +29,13 @@ def _build(meta=None, instructions="Talimat.", skills=None):
 
 
 def test_template_package_loads_and_seals_content_only():
-    src = load_package(CATALOG / "marketplace" / "hisar-ornek", PLATFORM_SKILLS)
-    assert (src.slug, src.visibility, src.kind, src.version) == ("hisar-ornek", "internal", "sealed", 3)
+    src = load_package(CATALOG / "marketplace" / "hisar-sample", PLATFORM_SKILLS)
+    assert (src.slug, src.visibility, src.kind, src.version) == ("hisar-sample", "internal", "sealed", 3)
     content = json.loads(src.sealed_bytes)
-    assert content["definition"]["system_prompt"].startswith("Sen Hisar'ın örnek") and "selamlama" in content["skills"]
+    assert content["definition"]["system_prompt"].startswith("Sen Hisar'ın örnek") and "greeting" in content["skills"]
     token = SealedBox(public_key_of(SECRET)).seal(src.sealed_bytes, src.context())
-    assert json.loads(SealedBoxOpener(SECRET).open(token, "hisar-ornek:3")) == content
-    assert src.digest == load_package(CATALOG / "marketplace" / "hisar-ornek", PLATFORM_SKILLS).digest   # kararlı
+    assert json.loads(SealedBoxOpener(SECRET).open(token, "hisar-sample:3")) == content
+    assert src.digest == load_package(CATALOG / "marketplace" / "hisar-sample", PLATFORM_SKILLS).digest   # kararlı
 
 
 @pytest.mark.parametrize("change, message", [

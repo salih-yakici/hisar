@@ -27,8 +27,8 @@ DRAFT = Definition("strong", "Taslak talimat", ())
 V1 = Definition("strong", "Birinci sürüm", ())
 V2 = Definition("medium", "İkinci sürüm (test)", ())
 FP = "a" * 64
-SNAPSHOT = {"belge-ozeti": {"version": "1"}}
-SKILL = SkillContent("Rapor", "Aylık rapor biçimi", "bicim", "Genel", "Başlık + üç madde")
+SNAPSHOT = {"document-summary": {"version": "1"}}
+SKILL = SkillContent("Rapor", "Aylık rapor biçimi", "format", "Genel", "Başlık + üç madde")
 
 
 @pytest.fixture(params=["sahte", "postgres"])

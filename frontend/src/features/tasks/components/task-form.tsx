@@ -89,19 +89,19 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
           )}
         </DialogDescription>
       </DialogHeader>
-      <FormField id="gorev-ad" label={t("Görev adı")}>
+      <FormField id="task-ad" label={t("Görev adı")}>
         {(aria) => (
-          <Input id="gorev-ad" {...aria} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+          <Input id="task-ad" {...aria} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
         )}
       </FormField>
       <FormField
-        id="gorev-asistan"
+        id="task-asistan"
         label={t("Asistan")}
         help={assistants.data?.length === 0 ? t("Yayında asistan yok; önce bir asistanı yayınla.") : undefined}
       >
         {(aria) => (
           <NativeSelect
-            id="gorev-asistan"
+            id="task-asistan"
             {...aria}
             value={assistantId}
             onChange={(e) => setAssistantId(e.target.value)}
@@ -116,7 +116,7 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
         )}
       </FormField>
       <FormField
-        id="gorev-talimat"
+        id="task-talimat"
         label={t("Talimat")}
         help={t(
           "Asistana her çalışmada sorulacak istek (ör. “SCRUM projesindeki açık kartları önceliğe göre özetle”)."
@@ -124,7 +124,7 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
       >
         {(aria) => (
           <Textarea
-            id="gorev-talimat"
+            id="task-talimat"
             {...aria}
             rows={4}
             maxLength={4000}
@@ -133,10 +133,10 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
           />
         )}
       </FormField>
-      <FormField id="gorev-zaman" label={t("Ne zaman çalışsın")} help={t("Saatler Türkiye saatiyle.")}>
+      <FormField id="task-zaman" label={t("Ne zaman çalışsın")} help={t("Saatler Türkiye saatiyle.")}>
         {(aria) => (
           <NativeSelect
-            id="gorev-zaman"
+            id="task-zaman"
             {...aria}
             value={schedule.preset}
             onChange={(e) => set({ preset: e.target.value as Preset, cron: schedule.cron || toCron(schedule) })}
@@ -151,10 +151,10 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
       </FormField>
       <div className="grid gap-4 sm:grid-cols-2">
         {schedule.preset === "weekly" && (
-          <FormField id="gorev-gun" label={t("Gün")}>
+          <FormField id="task-gun" label={t("Gün")}>
             {(aria) => (
               <NativeSelect
-                id="gorev-gun"
+                id="task-gun"
                 {...aria}
                 value={schedule.weekday}
                 onChange={(e) => set({ weekday: e.target.value })}
@@ -169,10 +169,10 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
           </FormField>
         )}
         {(schedule.preset === "daily" || schedule.preset === "weekdays" || schedule.preset === "weekly") && (
-          <FormField id="gorev-saat" label={t("Saat")}>
+          <FormField id="task-saat" label={t("Saat")}>
             {(aria) => (
               <Input
-                id="gorev-saat"
+                id="task-saat"
                 {...aria}
                 type="time"
                 value={schedule.time}
@@ -182,10 +182,10 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
           </FormField>
         )}
         {schedule.preset === "hourly" && (
-          <FormField id="gorev-aralik" label={t("Kaç saatte bir")}>
+          <FormField id="task-aralik" label={t("Kaç saatte bir")}>
             {(aria) => (
               <Input
-                id="gorev-aralik"
+                id="task-aralik"
                 {...aria}
                 type="number"
                 min={1}
@@ -199,13 +199,13 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
       </div>
       {schedule.preset === "custom" && (
         <FormField
-          id="gorev-cron"
+          id="task-cron"
           label={t("Cron ifadesi")}
           help={t("5 alan: dakika saat gün ay haftanın-günü (ör. “30 8 * * 1-5”). En sık saatte bir.")}
         >
           {(aria) => (
             <Input
-              id="gorev-cron"
+              id="task-cron"
               {...aria}
               className="font-mono text-[13px]"
               spellCheck={false}
@@ -217,10 +217,10 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
           )}
         </FormField>
       )}
-      <FormField id="gorev-kademe" label={t("Yazma")} help={t(LEVEL_HELP[level])}>
+      <FormField id="task-kademe" label={t("Yazma")} help={t(LEVEL_HELP[level])}>
         {(aria) => (
           <NativeSelect
-            id="gorev-kademe"
+            id="task-kademe"
             {...aria}
             value={String(level)}
             onChange={(e) => setLevel(Number(e.target.value) as 0 | 1 | 2 | 3 | 4)}
@@ -237,10 +237,10 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
           </NativeSelect>
         )}
       </FormField>
-      <FormField id="gorev-bildirim" label={t("E-posta bildirimi")}>
+      <FormField id="task-bildirim" label={t("E-posta bildirimi")}>
         {(aria) => (
           <NativeSelect
-            id="gorev-bildirim"
+            id="task-bildirim"
             {...aria}
             value={notify}
             onChange={(e) => setNotify(e.target.value as TaskInput["notify"])}
@@ -253,10 +253,10 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
       </FormField>
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <label htmlFor="gorev-sonuc-eposta" className="text-sm font-medium">
+          <label htmlFor="task-sonuc-eposta" className="text-sm font-medium">
             {t("Sonucu e-postayla gönder")}
           </label>
-          <p id="gorev-sonuc-eposta-aciklama" className="text-[13px] text-muted-foreground">
+          <p id="task-sonuc-eposta-aciklama" className="text-[13px] text-muted-foreground">
             {resultEmailAllowed
               ? t(
                   "Tamamlanan çalışmanın cevabı sana e-postayla gelir; kişisel veriler kurumun koruma kurallarıyla maskelenir. Dosyalar portalda kalır."
@@ -265,8 +265,8 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
           </p>
         </div>
         <Switch
-          id="gorev-sonuc-eposta"
-          aria-describedby="gorev-sonuc-eposta-aciklama"
+          id="task-sonuc-eposta"
+          aria-describedby="task-sonuc-eposta-aciklama"
           checked={emailResult && resultEmailAllowed}
           disabled={!resultEmailAllowed}
           onCheckedChange={setEmailResult}

@@ -141,6 +141,6 @@ def insights_out(r) -> AssistantInsightsOut:
 async def assistant_usage(slug: str, start: date | None = None, end: date | None = None,
                           principal: Principal = Depends(current_principal),
                           svc: AssistantInsightsService = Depends(get_assistant_insights_service)):
-    """Analitik'in asistan görünümü (owner/admin): yerleşik asistanlar (genel-asistan, dokuman-asistani) dahil;
+    """Analitik'in asistan görünümü (owner/admin): yerleşik asistanlar (general-assistant, document-assistant) dahil;
     günlük kullanım, sağlık, 👍/👎 (günlük), değerlendirme skorları (kurum asistanında)."""
     return insights_out(await svc.by_slug(principal, slug, start, end, date.today()))

@@ -223,7 +223,7 @@ async def test_catalog_editor_uploads_yaml_publishes_and_withdraws(client, parts
     assert r.status_code == 200, r.text
     assert (r.json()["latest_version"], r.json()["audience_tenants"]) == (1, ["acme"])
     rows = {x["slug"]: x for x in (await client.get("/ops/templates")).json()}
-    assert rows["satin-alma"]["status"] == "published" and rows["genel-dokuman"]["source"] == "builtin"
+    assert rows["satin-alma"]["status"] == "published" and rows["general-document"]["source"] == "builtin"
     r = await client.post("/ops/templates/draft", json={"yaml": yaml_text, "document": {}}, headers=CSRF)
     assert r.status_code == 422                                                       # ikisinden yalnızca biri
     form = {**d["draft"], "name": "Satın alma (form)"}

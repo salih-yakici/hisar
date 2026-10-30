@@ -18,7 +18,7 @@ system_prompt: Kısa cevap ver.
 
 
 def test_repository_catalog_is_valid():
-    assert {"genel-dokuman", "ik-politika", "sozlesme-inceleme"} <= set(load_catalog(CATALOG, 6))
+    assert {"general-document", "hr-policy", "contract-review"} <= set(load_catalog(CATALOG, 6))
 
 
 @pytest.mark.parametrize("extra,message", [
@@ -46,8 +46,8 @@ def test_skills_load_and_compose():
     from modules.studio.contract import Definition, compose_system_prompt
 
     skills = load_skills(CATALOG / "skills")
-    assert {"resmi-yazisma", "madde-madde", "kisa-cevap"} <= set(skills)
-    d = Definition("strong", "Temel talimat.", ("search_documents",), skills=("kisa-cevap", "silinmis"))
+    assert {"formal-correspondence", "bullet-points", "short-answer"} <= set(skills)
+    d = Definition("strong", "Temel talimat.", ("search_documents",), skills=("short-answer", "silinmis"))
     prompt = compose_system_prompt(d, skills)
     assert prompt.startswith("Temel talimat.\n\nEk yönergeler:\n- ") and "üç cümle" in prompt
     assert compose_system_prompt(Definition("strong", "x", ()), skills) == "x"
@@ -58,7 +58,7 @@ def test_unknown_skill_rejected_on_validation():
     from modules.studio.contract import Definition
 
     with pytest.raises(AppError):
-        Definition("strong", "x", (), skills=("yok",)).validated(6, frozenset({"kisa-cevap"}))
+        Definition("strong", "x", (), skills=("yok",)).validated(6, frozenset({"short-answer"}))
 
 
 def test_code_network_needs_code_exec_and_keeps_old_fingerprints():

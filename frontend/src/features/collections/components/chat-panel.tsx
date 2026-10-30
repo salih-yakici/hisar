@@ -65,7 +65,7 @@ function CollectionChat({ collectionId, notice }: { collectionId: string; notice
           initialTurns={chat.initialTurns}
           speaker={{
             name: t("Doküman asistanı"),
-            avatar: <AssistantAvatar seed="dokuman-asistani" name={t("Doküman asistanı")} size="sm" />,
+            avatar: <AssistantAvatar seed="document-assistant" name={t("Doküman asistanı")} size="sm" />,
           }}
           onNewChat={chat.startNew}
           pendingLabel={t("Asistan dokümanlarda arıyor…")}

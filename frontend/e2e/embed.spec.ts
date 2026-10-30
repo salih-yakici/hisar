@@ -38,7 +38,7 @@ test("gömme: ayar → sunucuda belirteç → izinli sayfada sohbet; izinsiz say
   test.info().attach("adresler", { body: `${allowed.origin} ${denied.origin}` })
 
   const created = await page.request.post("/api/assistants", {
-    data: { template_slug: "genel-dokuman", name },
+    data: { template_slug: "general-document", name },
     headers: CSRF,
   })
   expect(created.status()).toBe(201)

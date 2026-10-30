@@ -72,7 +72,7 @@ async def test_skill_repository_round_trip_on_real_postgres(app_sessions, tenant
     from modules.studio.contract import SkillContent
 
     t = tenants["globex"]["tenant"]
-    content = SkillContent("Deneme", "d", "gorev", "Jira", "GÖVDE", (("references/a.md", "A"),))
+    content = SkillContent("Deneme", "d", "task", "Jira", "GÖVDE", (("references/a.md", "A"),))
     async with tenant_session(app_sessions, t) as s:
         repo = PgSkillRepository(s, t)
         await repo.create("deneme-skill", content, "u")

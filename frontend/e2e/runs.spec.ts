@@ -21,7 +21,7 @@ test("koşu izi: sohbet → Koşular → zaman çizelgesi", async ({ page }, inf
   }
   expect(ok).toBe(true)
 
-  await page.goto("/analitik/kosular?asistan=genel-asistan&kanal=portal")
+  await page.goto("/analitik/kosular?asistan=general-assistant&kanal=portal")
   await expect(page).toHaveTitle("Koşular · Hisar")
   const list = page.getByRole("list", { name: "Koşular" })
   const row = list.getByRole("link").first()

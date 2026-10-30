@@ -28,7 +28,7 @@ async def test_assistant_run_is_recorded_with_reference_and_no_content(tenant_ke
         httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent", timeout=120) as agent,
     ):
         r = await agent.post("/v1/chat/completions", headers={"Authorization": f"Bearer {key}", "x-request-id": rid},
-                             json={"model": "assistant:dokuman-asistani",
+                             json={"model": "assistant:document-assistant",
                                    "messages": [{"role": "user", "content": QUESTION}]})
         assert r.status_code == 200, r.text
         assert r.headers["x-request-id"] == rid
@@ -39,7 +39,7 @@ async def test_assistant_run_is_recorded_with_reference_and_no_content(tenant_ke
     assert len(rows) == 1
     row = rows[0]._mapping
     assert (row["assistant_slug"], row["outcome"], row["channel"], row["request_id"]) == (
-        "dokuman-asistani", "not_found", "api", rid)
+        "document-assistant", "not_found", "api", rid)
     assert "gizli-soru-izi" not in json.dumps({k: str(v) for k, v in row.items()})            # içerik yok
 
     engine = make_engine()
