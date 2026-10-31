@@ -187,6 +187,25 @@ class TaskWeeklyOut(BaseModel):
     lowered: int
 
 
+class MemoryOut(BaseModel):
+    """Belleğin bir notu (AM5): kullanıcının kendi notu ya da asistan belleği."""
+    key: str
+    note: str
+    updated_at: datetime
+
+
+class MemoryIn(BaseModel):
+    note: str = Field(min_length=1, max_length=2000)
+
+
+class MemorySettingsIn(BaseModel):
+    off: bool
+
+
+class MemorySettingsOut(BaseModel):
+    off: bool
+
+
 class TaskMemoryOut(BaseModel):
     """Görev belleğinin bir kaydı (OT O4): görevin kendi kaydettiği not."""
     key: str

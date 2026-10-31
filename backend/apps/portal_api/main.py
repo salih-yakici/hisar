@@ -11,7 +11,7 @@ from apps.portal_api.api import health
 from apps.portal_api.api.connections import mcp
 from apps.portal_api.api.conversations import conversations, general_chat, playground, question_insights
 from apps.portal_api.api.evaluation import evaluations
-from apps.portal_api.api.harness import files, tasks, webhooks
+from apps.portal_api.api.harness import files, memory, tasks, webhooks
 from apps.portal_api.api.inference import models
 from apps.portal_api.api.knowledge import collections, documents
 from apps.portal_api.api.marketplace import marketplace
@@ -150,6 +150,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     app.add_middleware(BodyLimitMiddleware, max_bytes=settings.stream_max_body_bytes,
                        applies=lambda path: path.endswith("/stream") or path.startswith(("/embed/v1/", "/v1/embed/")))
     app.include_router(health.router)
+    app.include_router(memory.router)
     app.include_router(auth.router)
     app.include_router(signup.router)
     app.include_router(tenants.router)

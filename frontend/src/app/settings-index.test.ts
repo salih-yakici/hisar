@@ -19,7 +19,7 @@ describe("ayar dizini (MA)", () => {
   })
   it("üye yönetici ayarlarını görmez", () => {
     expect(ids("sso", false)).toEqual([])
-    expect(ids("kvkk", false)).toEqual(["guard-rules"])
+    expect(ids("kvkk", false)).toEqual(["my-memory", "guard-rules"])
     expect(ids("görev", false)).toEqual(expect.arrayContaining(["full-autonomy", "task-limits"]))
   })
   it("her girdi gerçek bir bölüme ya da sayfaya gider; kimlikler tekil", () => {

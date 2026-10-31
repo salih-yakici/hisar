@@ -36,6 +36,7 @@ from apps.portal_api.api.uploads import UPLOAD_BODY, single_file
 from apps.portal_api.api.views.usage import insights_out
 from apps.portal_api.views.assistant_insights_service import AssistantInsightsService
 from apps.portal_api.wiring.conversations import get_chat_service, get_conversation_service
+from apps.portal_api.wiring.harness import get_memory_service
 from apps.portal_api.wiring.studio import (
     get_appearance_service,
     get_archive_service,
@@ -45,6 +46,7 @@ from apps.portal_api.wiring.studio import (
 from apps.portal_api.wiring.views import get_assistant_insights_service
 from hisar_core.identity import Principal
 from modules.conversations.contract import Chat, ChatMessage, Conversations, Target
+from modules.harness.services.memory import MemoryService
 from modules.studio.contract import (
     MAX_UPLOAD_BYTES,
     Assistant,
@@ -210,9 +212,14 @@ async def unarchive(assistant_id: UUID, principal: Principal = Depends(current_p
 
 @router.delete("/assistants/{assistant_id}", status_code=204)
 async def delete(assistant_id: UUID, principal: Principal = Depends(current_principal),
-                 svc: AssistantArchiving = Depends(get_archive_service)):
-    """Kalıcı silme (owner): yalnızca arşivdeki ve kullanılmayan asistan."""
+                 svc: AssistantArchiving = Depends(get_archive_service),
+                 assistants: AssistantDefinitions = Depends(get_assistants_service),
+                 memory: MemoryService = Depends(get_memory_service)):
+    """Kalıcı silme (owner): yalnızca arşivdeki ve kullanılmayan asistan. Asistan belleği de gider (AM5): aynı adla
+    açılan yeni asistan eskisinin notlarını görmesin."""
+    slug = (await assistants.get(principal, assistant_id)).slug
     await svc.delete(principal, assistant_id)
+    await memory.forget_assistant(principal, slug)
     return Response(status_code=204)
 
 

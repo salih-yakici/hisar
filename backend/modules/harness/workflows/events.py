@@ -18,7 +18,8 @@ from dbos import DBOS
 from sqlalchemy import text
 
 from hisar_core.durable import datasource
-from modules.harness.ports import ON_INSTALLATION_REMOVED, ON_THREAD_DELETED
+from modules.harness.ports import ON_INSTALLATION_REMOVED, ON_THREAD_DELETED, ON_USER_REMOVED
+from modules.harness.services.long_memory import settings_namespace, user_namespace
 
 
 @datasource.transaction
@@ -42,6 +43,20 @@ async def _purge_thread(tenant_id: str, thread_id: str) -> int:
 @DBOS.workflow(name=ON_THREAD_DELETED)
 async def on_thread_deleted(tenant_id: str, thread_id: str) -> int:
     return await _purge_thread(tenant_id, thread_id)
+
+
+@datasource.transaction
+async def _forget_user_memory(tenant_id: str, subject: str) -> int:
+    prefixes = [".".join(user_namespace(tenant_id, subject)), ".".join(settings_namespace(tenant_id, subject))]
+    return (await datasource.session().execute(text("""
+        DELETE FROM store WHERE tenant_id = :t AND prefix = ANY(:p)"""),
+        {"t": UUID(tenant_id), "p": prefixes})).rowcount or 0
+
+
+@DBOS.workflow(name=ON_USER_REMOVED)
+async def on_user_removed(tenant_id: str, subject: str) -> int:
+    """Üye silindi (AM5, KVKK): kişisel belleği ve ayarı gider. Yalnızca kimlik taşır."""
+    return await _forget_user_memory(tenant_id, subject)
 
 
 @datasource.transaction

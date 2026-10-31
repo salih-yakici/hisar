@@ -13,6 +13,7 @@ import { GuardrailSummary } from "@/features/guardrails/components/guardrail-sum
 import { useAssistant } from "@/features/assistants/hooks/use-assistants"
 import { WIZARD_STEPS } from "@/features/assistants/schemas"
 import { useMe } from "@/features/auth/hooks/use-me"
+import { AssistantMemory } from "@/features/memory/components/assistant-memory"
 import { useNetworkClosed } from "@/features/sandbox/hooks"
 import { useTenant } from "@/features/tenant/hooks/use-tenant"
 import { useDocumentTitle } from "@/hooks/use-document-title"
@@ -91,6 +92,7 @@ function AssistantPage() {
         onStep={(i) => navigate({ search: { step: WIZARD_STEPS[i].id } })}
         canManage={canManage}
       />
+      {canManage && assistant.data.definition.assistant_memory && <AssistantMemory assistantId={assistant.data.id} />}
     </>
   )
 }

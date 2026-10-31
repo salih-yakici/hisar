@@ -9,6 +9,11 @@ from sqlalchemy.exc import DBAPIError
 from modules.harness.adapters.checkpointer import TenantCheckpointers, conninfo
 
 
+def _engine(urls):
+    from sqlalchemy.ext.asyncio import create_async_engine
+    return create_async_engine(urls["app"])
+
+
 @pytest.fixture
 async def pools(urls):
     p = TenantCheckpointers(conninfo(urls["app"]))
@@ -95,3 +100,42 @@ async def test_portal_lists_and_forgets_task_memory(pools, tenants, app_engine):
         repo = PgTaskRepository(s, acme)
         assert [(k, n) for k, n, _ in await repo.memory(task)] == [("SCRUM-1", "kapatıldı")]
         assert await repo.forget(task, "SCRUM-1") == 1 and await repo.memory(task) == []
+
+
+async def test_portal_memory_lists_edits_forgets_and_keeps_people_apart(pools, tenants, urls):
+    """AM5: portal görünümü paketin ad alanı biçimiyle; düzeltilen not yeniden dizinlenir; başka kullanıcı görmez;
+    üye silinince kişisel bellek ve ayar gider."""
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    from hisar_core.db import tenant_session
+    from modules.harness.adapters.pg_memory import PgMemoryRepository
+    from modules.harness.services.long_memory import LongMemory, memory_index, settings_namespace, user_namespace
+
+    async def embed(text_):
+        return [1.0, *[0.0] * 1023]
+    acme = tenants["acme"]["tenant"]
+    store = await pools.store(acme, memory_index(embed))
+    ayse, mehmet = f"u-{uuid.uuid4().hex}", f"u-{uuid.uuid4().hex}"
+    memory = LongMemory(store, acme, ayse, "a", True, False, False, 10, 500, 5, 0.1, 60.0)
+    assert await memory.remember_user({"note": "Rapor kısa olsun"}) == "Kaydedildi."
+    mine, other = ".".join(user_namespace(acme, ayse)), ".".join(user_namespace(acme, mehmet))
+    engine = _engine(urls)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    async with tenant_session(sessions, acme) as s:
+        repo = PgMemoryRepository(s, acme)
+        key, note, _ = (await repo.notes(mine, 10))[0]
+        assert note == "Rapor kısa olsun" and await repo.notes(other, 10) == []
+        assert await repo.edit(mine, key, "Rapor çok kısa olsun") == 1
+        assert await repo.edit(other, key, "başkası") == 0
+    assert "Rapor çok kısa olsun" in await memory.recalled("rapor")
+    assert (await store.aget(user_namespace(acme, ayse), key)).value == {"note": "Rapor çok kısa olsun"}
+    async with tenant_session(sessions, acme) as s:
+        repo = PgMemoryRepository(s, acme)
+        settings = ".".join(settings_namespace(acme, ayse))
+        await repo.set_off(settings, "settings", True)
+        assert await repo.is_off(settings, "settings")
+        await repo.set_off(settings, "settings", False)
+        assert not await repo.is_off(settings, "settings")
+        assert await repo.forget(mine, key) == 1
+    await engine.dispose()
+

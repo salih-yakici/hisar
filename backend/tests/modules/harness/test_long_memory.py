@@ -4,6 +4,8 @@ import uuid
 from langgraph.store.memory import InMemoryStore
 
 from modules.harness.domain.assistant import AssistantDefinition
+from modules.harness.ports import StoredAssistant
+from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.harness.services.long_memory import (
     LongMemory,
     assistant_namespace,
@@ -12,8 +14,6 @@ from modules.harness.services.long_memory import (
     settings_namespace,
     user_namespace,
 )
-from modules.harness.ports import StoredAssistant
-from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.studio.contract import Definition
 from tests.agent_service.fakes import checkpoints_of
 from tests.modules.harness.test_agent_runner import Library, Limits, ScriptedModel, Search, Store, answer, tool_call

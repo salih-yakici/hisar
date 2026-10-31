@@ -83,6 +83,7 @@ class PgTenantUnitOfWork:
         self.generated_files = tables.generated_files
         self.attachments = conversation_tables.attachments
         self.webhooks = tables.webhooks
+        self.memory = tables.memory                     # kullanıcı ve asistan belleği (AM5)
         self.tasks = tables.tasks                       # otonom görevler (OT O1)
         self.workload = tables.workload                 # asistanın süren işi ve görevleri (AR)
         self.tool_rules, self.api_connections = connections_tables.tool_rules, connections_tables.api_connections

@@ -1616,3 +1616,18 @@ Katalog şablonlarında `knowledge_bases` boştur; müşteri çatallarken doldur
 ```
 
 `request_id` Langfuse iz kimliğiyle aynıdır; destek talebinde bu referans istenir.
+
+## Bellek (AM5, ADR-084)
+
+| Uç | Yetki | Açıklama |
+|---|---|---|
+| `GET /memory` | oturum | Kendi notların (`key`, `note`, `updated_at`) |
+| `PUT /memory/{key}` | oturum | Notu düzelt; sonraki koşuda yeniden dizine girer |
+| `DELETE /memory/{key}`, `DELETE /memory` | oturum | Bir notu ya da hepsini sil |
+| `GET`, `PUT /memory/settings` | oturum | `{off}`: kapalıyken not yazılmaz, var olan kullanılmaz |
+| `GET /assistants/{id}/memory` | owner, admin | Asistan belleği |
+| `PUT`, `DELETE /assistants/{id}/memory/{key}` | owner, admin | Düzelt, sil |
+
+Başkasının notu 404. Asistan belleği sohbette `propose_memory` onay kartıyla eklenir; `metadata.hisar_memory_admin` yalnızca
+portal sohbet anahtarından okunur. Denetim kaydında not metni yoktur.
+

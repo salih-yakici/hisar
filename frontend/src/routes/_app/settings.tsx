@@ -19,6 +19,7 @@ import { NativeSelect } from "@/components/ui/native-select"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { GuardrailsPanel } from "@/features/guardrails/components/guardrails-panel"
 import { SemanticGuardNote } from "@/features/guardrails/components/semantic-guard-note"
+import { MyMemory } from "@/features/memory/components/my-memory"
 import { SandboxDomainsPanel } from "@/features/sandbox/components/sandbox-domains-panel"
 import { TaskLimits } from "@/features/tasks/components/task-limits"
 import { TaskOrg } from "@/features/tasks/components/task-org"
@@ -201,6 +202,12 @@ function Section({
           <TaskLimits />
         </Anchor>
       </>
+    )
+  else if (section === "memory")
+    body = (
+      <Anchor id="my-memory">
+        <MyMemory />
+      </Anchor>
     )
   else if (section === "security")
     body = (

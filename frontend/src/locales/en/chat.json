@@ -47,5 +47,20 @@
   "Sürüyor: ": "In progress: ",
   "Bekliyor: ": "Pending: ",
   "Planı güncelledi ({{done}}/{{count}} tamam)": "Updated the plan ({{done}}/{{count}} done)",
-  "Alt görev ({{skill}}): {{task}}": "Sub-task ({{skill}}): {{task}}"
+  "Alt görev ({{skill}}): {{task}}": "Sub-task ({{skill}}): {{task}}",
+  "Belleğim": "My memory",
+  "Bellek notları": "Memory notes",
+  "Notu düzelt": "Edit note",
+  "Notu sil": "Delete note",
+  "Not güncellendi.": "Note updated.",
+  "Bütün notlar silindi.": "All notes deleted.",
+  "Asistanlar benim için not tutabilir": "Assistants may keep notes for me",
+  "Tümünü sil": "Delete all",
+  "Bütün notlar silinsin mi?": "Delete all notes?",
+  "Bu işlem geri alınamaz. Yedeklerdeki kopyalar yedek süresi dolunca gider.": "This cannot be undone. Copies in backups are removed when the backups expire.",
+  "Bellek açık asistanların sonraki sohbetlerde hatırlamak için senin hakkında kaydettiği notlar. Yalnızca sen görürsün; kapatırsan yeni not yazılmaz, var olanlar da kullanılmaz.": "Notes that memory-enabled assistants save about you for later chats. Only you see them; if you turn this off, no new notes are written and existing ones are not used.",
+  "Bellek açık bir asistana kalıcı bir tercihini söylediğinde burada görünür.": "When you tell a memory-enabled assistant a lasting preference, it appears here.",
+  "Bu asistanı kullanan herkes için geçerli notlar. Yeni not sohbette onay kartıyla eklenir.": "Notes that apply to everyone using this assistant. New notes are added through an approval card in chat.",
+  "Sohbette bu asistana özgü bir bilgi söylediğinde onay kartıyla eklenir.": "When you share information specific to this assistant in chat, it is added through an approval card.",
+  "Asistanların senin için tuttuğu notları gör, düzelt, sil ya da kapat.": "View, correct, delete or turn off the notes assistants keep for you."
 }

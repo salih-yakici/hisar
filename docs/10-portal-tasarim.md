@@ -527,3 +527,10 @@ Gruplar koleksiyon erişimini belirler; ilişki ekranda açıklanmalı.
 - Arşivdeki asistanda uyarı satırı, **"Arşivden çıkar"** ve (yalnızca kurum sahibi) **"Kalıcı sil"**; engeller
   pencerede listelenir.
 - Listede arşivdekiler gizli; **"Arşivdekileri göster (n)"** ile görünür, kartta "Arşivde" rozeti.
+
+## Bellek (AM5)
+
+Ayarlar › **Belleğim**: notlar, düzelt, sil, tümünü sil, "Asistanlar benim için not tutabilir" anahtarı. Asistan sayfasında,
+asistan belleği açıksa ve kullanıcı yöneticiyse **Asistan belleği**. Sihirbaz › Davranış: "Kullanıcı belleği", "Asistan
+belleği" (varsayılan kapalı). Sohbette kaydedilen not adım olarak görünür, geri alma Belleğim'den.
+

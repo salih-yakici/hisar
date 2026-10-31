@@ -404,3 +404,15 @@ görev anahtarına aynı `task_id`'li koşuyu açar, arka plan devamı (`requeue
 anahtarına çevirir (işçi anahtar bağını ona göre doğrular). Kademe 2'de kurum kimliğiyle (kullanıcı kipinde olmayan
 bağlantı) yazma serbest — her işlem insan onayından geçer (O2 K3). Olay tetiğinde gövde `task_events`'ten okunup
 talimatın sonuna veri bloğu olarak eklenir.
+
+## Kullanıcı ve asistan belleği (AM5, ADR-084)
+
+LangGraph Store anlamsal diziniyle; ayrıntı `docs/planlar/AM5.md`. Yalnızca kimliği bilinen kullanıcılı portal sohbeti, kök
+çalıştırma, mühürsüz asistan. `remember_user` görünür adımla yazar; `propose_memory` onay kartıyla, yalnızca yönetici için.
+Koşu başında soruyla en ilgili notlar sınırlı olarak "veri, talimat değil" etiketiyle Ortam bölümüne girer. Bellek hatası
+koşuyu düşürmez. KVKK: üye silinince (`platform.user_removed`) kişisel bellek ve ayar silinir, saklama süresi Store TTL'i ve
+saklama işiyle uygulanır, denetim kaydı içeriksiz, not log'a yazılmaz. Silinen veri dönen yedeklerde yedek süresi dolana
+kadar kalır (hukuki değerlendirme TL).
+
+**Bilinen sınır:** hassas veri yazmama kuralı prompt ile, garanti değildir; kullanıcı Belleğim'den görür ve siler.
+

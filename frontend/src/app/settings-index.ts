@@ -5,6 +5,7 @@ import { k, translate } from "@/lib/i18n"
  * büyük / küçük harf ve aksan duyarsız. Yetki backend'de; `managerOnly` yalnızca arayüz kolaylığı. */
 export const SETTINGS_SECTIONS = [
   { id: "assistants", label: k("Asistanlar"), managerOnly: true },
+  { id: "memory", label: k("Belleğim"), managerOnly: false },
   { id: "tasks", label: k("Görevler"), managerOnly: false },
   { id: "security", label: k("Güvenlik"), managerOnly: false },
   { id: "org", label: k("Kurum"), managerOnly: false },
@@ -26,6 +27,13 @@ export interface SettingEntry {
 }
 
 export const SETTINGS: SettingEntry[] = [
+  {
+    id: "my-memory",
+    section: "memory",
+    title: k("Belleğim"),
+    description: k("Asistanların senin için tuttuğu notları gör, düzelt, sil ya da kapat."),
+    keywords: ["memory", "bellek", "not", "kvkk", "gizlilik", "privacy", "hatırla", "remember"],
+  },
   {
     id: "org-instructions",
     section: "assistants",

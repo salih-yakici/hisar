@@ -73,6 +73,7 @@ http:
         || Path(`/api/guardrails`) || Path(`/api/guardrails/preview`)
         || PathPrefix(`/api/mcp/`) || Path(`/api/change-requests`) || PathPrefix(`/api/change-requests/`)
         || Path(`/api/tasks`) || PathPrefix(`/api/tasks/`)
+        || Path(`/api/memory`) || PathPrefix(`/api/memory/`)
         )
       entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       middlewares: [body-limit, strip-api]

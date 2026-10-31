@@ -50,6 +50,7 @@ from modules.harness.services.caller_service import CallerService
 from modules.harness.services.chat_service import ChatService
 from modules.harness.services.gateway_model import GatewayChatModel
 from modules.harness.services.harness import HisarMiddleware, build_agent, context_budget, hisar_tool
+from modules.harness.services.long_memory import assistant_namespace, user_namespace  # noqa: F401 — evals (AM5)
 from modules.harness.services.run_service import RunService
 from modules.harness.services.thread_runs import ThreadRunService
 from modules.harness.services.thread_service import ThreadService
@@ -157,7 +158,7 @@ def build_harness_agent(http: httpx.AsyncClient, key: str, model_name: str, tool
 
 
 def build_eval_runner(http: httpx.AsyncClient, model_name: str, context: int, limits, directory, client, pending,
-                      store, skills: dict, saver) -> AgentRunner:
+                      store, skills: dict, saver, stores=None) -> AgentRunner:
     """Motor ölçümü (evals/patterns, AM3): gerçek model + gerçek motor (`AgentRunner`), sahte bağlı sistem ve depo."""
     async def checkpoints(tenant_id):
         return saver
@@ -174,7 +175,7 @@ def build_eval_runner(http: httpx.AsyncClient, model_name: str, context: int, li
             return (), ()
 
     return AgentRunner(LiteLLMGateway(http), limits, _NoSearch(), _NoLibrary(), ConcurrencyGate(), store, skills,
-                       directory, client, pending=pending, checkpoints=checkpoints,
+                       directory, client, pending=pending, checkpoints=checkpoints, stores=stores,
                        model_name=lambda role: model_name, model_context=lambda role: context)
 
 

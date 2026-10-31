@@ -161,6 +161,9 @@ eval-harness: ## Harness güvenilirliği (ADR-050, SB): boş cevap, geçersiz ar
 eval-patterns: ## İş biçimi ölçümü (AM1): sıra, yasak araç, bilgi; uzun görev ve uzun sohbet; make eval-patterns [r=2] [k=okuma_yazma|uzun] [runs=10] [long=0] [path=engine|orchestrator]
 	cd ../backend && uv run python ../evals/patterns/run_eval.py $(if $(r),-r $(r),) $(if $(k),-k $(k),) $(if $(runs),--runs $(runs),) $(if $(filter 0,$(long)),--no-long,) $(if $(path),--path $(path),)
 
+eval-memory: ## Bellek ölçümü (AM5): hatırlama, kişi ayrımı, hassas veri, sayfa talimatı, silme; make eval-memory [r=3]
+	cd ../backend && uv run python ../evals/patterns/run_memory.py $(if $(r),-r $(r),)
+
 eval-guard: ## Anlamsal koruma ölçümü: make eval-guard c=kelime | c=llm:hisar-qwen2.5-14b [n=20] → evals/reports/
 	cd ../backend && uv run python ../evals/guardrails/run_eval.py $(c) $(if $(n),-n $(n),)
 

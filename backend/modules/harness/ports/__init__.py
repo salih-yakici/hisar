@@ -4,6 +4,7 @@ from modules.harness.ports.core import (  # noqa: F401
     HARNESS_EVENTS_QUEUE,
     ON_INSTALLATION_REMOVED,
     ON_THREAD_DELETED,
+    ON_USER_REMOVED,
     RUN_WORKFLOW,
     RUNS_APP,
     RUNS_QUEUE,

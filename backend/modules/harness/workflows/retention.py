@@ -52,6 +52,10 @@ class PgHarnessRetention:
             "DELETE FROM runs WHERE tenant_id = :t AND (key_ref IS NOT NULL OR parent_id IS NOT NULL) "
             "AND updated_at < now() - CAST(:ttl AS interval)", ttl=older_than)
 
+    async def purge_expired_memory(self) -> int:
+        """Saklama süresi dolan notlar (AM5; `memory_retention_days` yazılırken konur); görev belleğinde süre yok."""
+        return await self._delete("DELETE FROM store WHERE tenant_id = :t AND expires_at < now()")
+
     async def purge_generated_files(self) -> int:
         return await self._delete("DELETE FROM generated_files WHERE tenant_id = :t AND expires_at < now()")
 
@@ -116,6 +120,7 @@ class HarnessRetention:
                     purged += await store.purge_task_events()
                     purged += await store.purge_task_auto_writes()
                     purged += await store.purge_agent_checkpoints()
+                    purged += await store.purge_expired_memory()
             except Exception:  # noqa: BLE001 — bir kiracının hatası diğerlerini durdurmaz
                 log.warning("harness.retention_failed", extra={"tenant_id": str(tenant_id)}, exc_info=True)
         if purged:

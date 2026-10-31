@@ -97,7 +97,9 @@ class ChatCalls:
             team, slug, per_minute = await _tenant_context(uow)
         groups = _assistant_groups(actor, collections)
         if definition is None:
+            # Asistan belleği önerisi yalnızca düzenleyebilene (AM5): gövdeyi portal kurar
             return Call(actor, team, slug, per_minute, groups, f"assistant:{assistant.slug}", messages,
+                        {"hisar_memory_admin": True} if is_manager(actor) else {},
                         stream=assistant.definition.stream)
         metadata = {"draft": {"definition": definition.to_dict(), "collection_ids": [str(c.id) for c in collections]}}
         return Call(actor, team, slug, per_minute, groups, f"assistant:{DRAFT_SLUG}", messages, metadata,

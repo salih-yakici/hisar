@@ -167,3 +167,38 @@ async def run_chat(http, key: str, model: str, context: int, limits_path: Path, 
         if on_turn:
             on_turn(i, len(turns), summaries)
     return {"answer": answer, "summaries": summaries, "covered": covered, "dropped": dropped, "error": error}
+
+
+class MemoryLimits(Limits):
+    """Bellek ölçümü bellek içi depoyla: saklama süresi kapalı (`InMemoryStore` TTL desteklemez)."""
+
+    async def get(self, tenant_id, limit) -> int:
+        return 0 if str(limit.value) == "memory_retention_days" else await super().get(tenant_id, limit)
+
+
+async def run_memory_turn(http, key: str, model: str, context: int, limits_path: Path, schemas: list[dict],
+                          instructions: str, content: str, respond, store, tenant: uuid.UUID, user: str,
+                          admin: bool = False) -> dict:
+    """Bellek senaryosunun bir sohbeti (AM5): aynı depo, yeni konuşma; `store` sohbetler arasında kalır."""
+    definition = Definition("strong", instructions, (), 0.2, max_tool_calls=12, mcp=(CONNECTION,), mcp_write=True,
+                            stream=False, user_memory=True, assistant_memory=True)
+    client = Client(respond)
+    stored = StoredAssistant("bench", "Bench", definition, ())
+
+    async def stores(tenant_id, index=None):
+        return store
+    runner = build_eval_runner(http, model, context, MemoryLimits(limits_path), Directory(schemas), client,
+                               Pending(client.calls), Store(stored), SKILLS, InMemorySaver(), stores)
+    caller = CallerKey(key=key, tenant_id=tenant, alias="eval-patterns", team_id="t", purpose="portal-chat", user=user)
+    answer, error, steps = "", None, []
+    try:
+        out = await runner.handle(caller, {"model": "assistant:bench", "stream": False,
+                                           "messages": [{"role": "user", "content": content}],
+                                           "metadata": {"hisar_memory_admin": admin}}, run_id=uuid.uuid4())
+        answer = out.body["choices"][0]["message"].get("content") or ""
+        steps = (out.body.get("metadata") or {}).get("steps") or []
+    except AppError as exc:
+        error = exc.code
+    return {"answer": answer, "error": error, "calls": client.calls,
+            "memory_steps": [s for s in steps if s.get("tool") in ("remember_user", "propose_memory")]}
+
