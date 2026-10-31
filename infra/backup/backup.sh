@@ -44,16 +44,22 @@ $COMPOSE --profile ops run --rm --no-deps --user "$(id -u):$(id -g)" backup-obje
    rc bucket list k/ --json | jq -r '.items[].key' > /tmp/kovalar
    while read -r b; do
      mkdir -p /backups/$TS/objectstore/\$b
-     rc mirror --quiet k/\$b /backups/$TS/objectstore/\$b
      rc object list -r k/\$b --json > /tmp/liste
      [ \"\$(jq -r .truncated /tmp/liste)\" = false ] || { echo \"kesik liste: \$b\" >&2; exit 1; }
-     echo \"\$b \$(jq '[.items[] | select(.is_dir | not)] | length' /tmp/liste)\" >> /backups/$TS/objectstore.kaynak
+     jq -r '.items[] | select(.is_dir | not) | .key' /tmp/liste > /backups/$TS/objectstore.liste.\$b
+     echo \$b >> /backups/$TS/objectstore.kaynak
+     rc mirror --quiet k/\$b /backups/$TS/objectstore/\$b
    done < /tmp/kovalar" >/dev/null
-# Kaynaktaki nesne sayısı = kopyalanan dosya sayısı; sayaç yoksa ya da tutmazsa yedek BAŞARISIZ
+# Kopyadan önce listelenen her nesne yedekte olmalı; eksik varsa ya da liste yoksa yedek BAŞARISIZ. Kopya sırasında
+# yazılan nesne (Langfuse canlı yazar) fazladan gelebilir, yedeği bozmaz; manifest yedekteki gerçek sayıyı yazar
 [ -s "$OUT/objectstore.kaynak" ] || { log "HATA: nesne deposu kova listesi alınamadı"; exit 1; }
-while read -r b n; do
-  got=$(find "$OUT/objectstore/$b" -type f | wc -l | tr -d ' ')
-  [ "$got" = "$n" ] || { log "HATA: objectstore/$b kaynakta $n nesne, yedekte $got"; exit 1; }
+: > "$OUT/objectstore.sayim"
+while read -r b; do
+  missing=$(comm -23 <(LC_ALL=C sort "$OUT/objectstore.liste.$b") \
+    <(cd "$OUT/objectstore/$b" && find . -type f | sed 's|^\./||' | LC_ALL=C sort) | wc -l | tr -d ' ')
+  [ "$missing" = 0 ] || { log "HATA: objectstore/$b kaynaktaki $missing nesne yedekte yok"; exit 1; }
+  echo "$b $(find "$OUT/objectstore/$b" -type f | wc -l | tr -d ' ')" >> "$OUT/objectstore.sayim"
+  rm -f "$OUT/objectstore.liste.$b"
 done < "$OUT/objectstore.kaynak"
 
 # Manifest: geri yükleme denemesi bu sayılarla karşılaştırır (süper kullanıcı RLS'e tabi değil: tüm kiracılar)
@@ -66,7 +72,7 @@ done < "$OUT/objectstore.kaynak"
     echo "satir.hisar.$t=$(psql_at -d hisar -c "select count(*) from $t")"
   done
   echo "satir.keycloak.user_entity=$(psql_at -d keycloak -c 'select count(*) from user_entity')"
-  while read -r b n; do echo "nesne.$b=$n"; done < "$OUT/objectstore.kaynak"
+  while read -r b n; do echo "nesne.$b=$n"; done < "$OUT/objectstore.sayim"
 } > "$OUT/manifest.txt"
 
 (cd "$OUT" && find . -type f ! -name SHA256SUMS | sort | while read -r f; do sha "$f"; done > SHA256SUMS)

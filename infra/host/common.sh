@@ -120,6 +120,6 @@ kontroller() {  # sunucunun kendisinden; staging sertifikasında da çalışsın
   echo "  sertifika        : $(echo | openssl s_client -connect $APP_IP:443 -servername $PORTAL 2>/dev/null | openssl x509 -noout -issuer 2>/dev/null)"
   adim "Sağlıksız konteynerler (boşsa hepsi iyi)"
   dc --profile app --profile monitoring --profile observability ps -a --format '{{.Service}} {{.Status}}' \
-    | grep -v -E 'healthy\)|Up [0-9]+ (seconds|minutes|hours)$|Exited \(0\)'
+    | grep -v -E '\(healthy\)$|Up ([0-9]+ [a-z]+|About an? [a-z]+|Less than a second)$|Exited \(0\)'
   set -e
 }

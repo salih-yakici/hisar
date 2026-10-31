@@ -445,3 +445,7 @@ metni cevaba düşerse ölçümde görünür; o zaman vLLM `--exclude-tools-when
 Dördüncü ölçüm: `tool_choice: none` boş cevabı çözmedi, alt görevleri geçitte reddettirdi (`orchestrator` `yazma-yeni` 0/2);
 geri alındı. Yerine `agent_calls_per_tool = 6` (döngüyü tur sınırından önce keser) ve tur sınırında boş cevapta dürüst
 ileti. Sınırda neden boş döndüğü açık. `system.md` v3 kaldı (TL onayı 2026-11-01).
+
+Son ölçüm (2026-10-31, `long=0`, 2 tekrar, sahte araçlar): `engine` 20/20, 7.996 jeton, 7,1 sn; `orchestrator` 20/20, 7.894
+jeton, 7,1 sn; sıra 20/20, `empty_answer` yok, iç uyarı 0. Sonuç: AM7 gerekmiyor; orkestratör asistan ayarı, varsayılan
+kapalı (uzun, çok alanlı işte ölçülmedi). Açık: sınırda boş dönüşün kökü; uzun koşu son düzeltmelerden sonra yenilenmedi.
