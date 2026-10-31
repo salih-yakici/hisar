@@ -1074,6 +1074,15 @@ CREATE TABLE store_migrations (v);                                    -- paketin
 
 Hepsi RLS + FORCE, hisar_ro kapalı. Görev belleğinin ad alanı `task.<görev kimliği>`; görev silinince gider.
 
+**AM5 (göç 0080, ADR-084):** Store'un anlamsal dizini; aynı kiracı ayrımı. Kullanıcı ve asistan belleği ad alanı kiracıyı
+içerir (store anahtarı kiracı içermez).
+
+```sql
+CREATE TABLE store_vectors (prefix, key, field_name, embedding vector(1024), created_at, updated_at,
+                            tenant_id DEFAULT app.tenant_id, PRIMARY KEY (prefix, key, field_name),
+                            FOREIGN KEY (prefix, key) REFERENCES store ON DELETE CASCADE);   -- HNSW, kosinüs
+```
+
 **Göç 0070 (TB3, ADR-073 eki):** `agent_tasks.email_result boolean NOT NULL DEFAULT false` — tamamlanan koşunun
 cevabı sahibine e-postayla (kurum `task_result_email` ile açar). Metin `runs.output` → gönderimde okunur, kurumun
 koruma kurallarıyla maskelenir; iş yalnızca görev, koşu, sahip kimliği taşır. Denetimde `task.result_emailed`

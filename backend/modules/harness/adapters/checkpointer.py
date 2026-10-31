@@ -41,9 +41,9 @@ class TenantCheckpointers:
     async def __call__(self, tenant_id: UUID) -> AsyncPostgresSaver:
         return AsyncPostgresSaver(await self._pool(tenant_id))
 
-    async def store(self, tenant_id: UUID) -> AsyncPostgresStore:
+    async def store(self, tenant_id: UUID, index: dict | None = None) -> AsyncPostgresStore:
         """Uzun süreli bellek (OT O4 görev belleği): aynı kiracı havuzu; paketin `setup()`'ı çağrılmaz (göç 0068)."""
-        return AsyncPostgresStore(await self._pool(tenant_id))
+        return AsyncPostgresStore(await self._pool(tenant_id), index=index)
 
     async def _pool(self, tenant_id: UUID) -> AsyncConnectionPool:
         pool = self._pools.get(tenant_id)

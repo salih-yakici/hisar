@@ -52,11 +52,29 @@ def test_migration_matches_package_schema():
         assert name in source, name
 
 
-@pytest.mark.parametrize("table", ["store", "store_migrations", "task_level_changes", "task_settings"])
+@pytest.mark.parametrize("table", ["store", "store_vectors", "store_migrations", "task_level_changes", "task_settings"])
 async def test_closed_to_debug_role(ro_engine, table):
     async with ro_engine.connect() as conn:
         with pytest.raises(DBAPIError, match="permission denied"):
             await conn.execute(text(f"SELECT 1 FROM {table} LIMIT 1"))
+
+
+async def test_semantic_index_keeps_tenants_apart(pools, tenants):
+    """AM5: anlamsal arama gerçek pgvector şemasında çalışır; RLS vektör tablosunda da kurumları ayırır."""
+    async def embed(texts):
+        return [[1.0 if "vpn" in t.lower() else 0.0, 0.5, *[0.0] * 1022] for t in texts]
+    index = {"dims": 1024, "embed": embed, "fields": ["note"], "distance_type": "cosine"}
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    ns = ("user", str(acme), uuid.uuid4().hex)
+    store = await pools.store(acme, index)
+    await store.aput(ns, "a", {"note": "VPN kapatılamaz"})
+    await store.aput(ns, "b", {"note": "Raporlar kısa olsun"})
+    found = await store.asearch(ns, query="vpn", limit=2)
+    assert [i.key for i in found] == ["a", "b"] and found[0].score > found[1].score
+    other = await pools.store(globex, index)
+    assert await other.asearch(ns, query="vpn", limit=2) == []
+    await store.adelete(ns, "a")
+    assert [i.key for i in await store.asearch(ns, query="vpn", limit=2)] == ["b"]
 
 
 async def test_portal_lists_and_forgets_task_memory(pools, tenants, app_engine):

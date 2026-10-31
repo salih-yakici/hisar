@@ -3418,3 +3418,18 @@ varsayılan kapalı, kurum Ayarlar'dan koyar.
 **Reddedilenler.** Her işte sabit plan grafı (yalnızca ölçüm gerektirirse, AM7), ayrı rol kavramı, deepagents.
 
 **Kanıt.** Birim testleri; `make eval-patterns path=orchestrator` sunucuda güçlü modelle (TL). Ölçüm sonrası düzeltmeler ayrı.
+
+## ADR-084 — Kullanıcı ve asistan belleği: Store anlamsal dizini (AM5, 2026-11-01)
+
+**Bağlam.** `docs/planlar/AM.md` §1.5, `docs/planlar/AM5.md`. Uzun süreli bellek yalnızca görev belleğinde; kullanıcı
+tercihi ve asistana özgü bilgi sohbetler arasında kayboluyor.
+
+**Karar.** LangGraph `AsyncPostgresStore` anlamsal diziniyle (§6.1 "uzun süreli bellek → Store"); şema göçle, `setup()`
+çağrılmaz; gömme `embedding` rolü, müşteri anahtarı. Yazma araçla ve görünür; asistan belleği onay kartıyla, yalnızca
+asistanı düzenleyebilen onaylar. Okuma koşu başında, sınırlı, "veri" etiketiyle. Varsayılan kapalı; kısıtlar kurum başına.
+
+**Reddedilen.** LangMem (arka planda çıkarım): kullanıcı neyin kaydedildiğini görmez, §8'e yeni bağımlılık, ek model
+çağrısı. Yalnızca araçla okuma: model çağırmayı unutabilir. Doğrudan yazılan ortak bellek: kalıcı talimat enjeksiyonu.
+
+**Kanıt.** RLS testi; `make eval-patterns` bellek senaryoları sunucuda güçlü modelle (TL).
+
