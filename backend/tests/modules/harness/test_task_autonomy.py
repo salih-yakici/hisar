@@ -1,5 +1,6 @@
 """Kademe 3 (OT O3, ADR-075): görevde `auto` kuralına uyan yazma onaysız çalışır ve kaydedilir; uymayan, kurum
 kimlikli bağlantıdaki, bütçesi dolan ya da tekrar eden yazma onaya düşer. Kural sırası: `deny` / `approve` önce."""
+import json
 import uuid
 from dataclasses import replace
 
@@ -148,6 +149,8 @@ async def test_plan_in_portal_chat_is_kept_in_state_and_shown_as_step():
     model = ScriptedModel(tool_call("write_todos", {"todos": todos}), answer("Plan hazır."))
     out = await build(model).handle(PORTAL, ask("Bülteni incele"))
     assert "write_todos" in [t["function"]["name"] for t in model.calls[0][1]["tools"]]
+    schema = next(t for t in model.calls[0][1]["tools"] if t["function"]["name"] == "write_todos")
+    assert len(json.dumps(schema, ensure_ascii=False)) < 2000                  # varsayılan metin 4500 karakter (AM)
     step = out.body["metadata"]["steps"][0]
     assert step["tool"] == "write_todos" and step["ok"]
     assert [t["status"] for t in step["arguments"]["todos"]] == ["completed", "in_progress", "pending"]

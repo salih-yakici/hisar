@@ -141,6 +141,7 @@
   "Doküman, asistan, araç": "Documents, agents, tools",
   "Sohbet geçmişi penceresi": "Chat history window",
   "Ajan tur sınırı": "Agent turn limit",
+  "Koşu başına araç çağrısı (0 = sınırsız)": "Tool calls per run (0 = unlimited)",
   "Araç zaman aşımı": "Tool timeout",
   "Aramada en çok parça": "Max chunks per search",
   "Konuşma başına ileti": "Messages per conversation",

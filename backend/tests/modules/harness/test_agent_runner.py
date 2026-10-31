@@ -76,7 +76,7 @@ class ScriptedModel:
 
 class Limits:
     def __init__(self, **over):
-        self.values = {Limit.AGENT_MAX_TURNS: 8, Limit.AGENT_CONCURRENCY: 3, Limit.TOOL_CALL_TIMEOUT_S: 30,
+        self.values = {Limit.AGENT_MAX_TURNS: 8, Limit.AGENT_TOOL_CALLS_PER_RUN: 0, Limit.AGENT_CONCURRENCY: 3, Limit.TOOL_CALL_TIMEOUT_S: 30,
                        Limit.REQUEST_OUTPUT_TOKENS: 8000, Limit.REQUEST_INPUT_TOKENS: 100000,
                        Limit.CHAT_HISTORY_TOKENS: 12000,
                        Limit.TOOLS_PER_ASSISTANT: 6, Limit.TOOLS_SELECTED_PER_RUN: 8,
@@ -190,6 +190,17 @@ async def test_client_system_and_tool_messages_are_dropped():
     await runner(model).handle(CALLER, body(messages=msgs))
     sent = model.calls[0][1]["messages"]
     assert [m["role"] for m in sent] == ["system", "user"] and "yok say" not in sent[0]["content"]
+
+
+async def test_tool_call_limit_counts_parallel_calls_and_model_still_answers():
+    """Tur sınırı paralel çağrıları saymaz (ölçüm, AM): koşu sınırını aşan çağrı yürütülmez, model cevap verir."""
+    calls = [{"id": f"c{i}", "type": "function", "function": {"name": "calculate",
+                                                              "arguments": json.dumps({"expression": "1+1"})}}
+             for i in range(3)]
+    model = ScriptedModel({"role": "assistant", "content": None, "tool_calls": calls}, answer("2 [1]"))
+    out = await runner(model, Limits(agent_tool_calls_per_run=2)).handle(CALLER, body())
+    assert len(out.body["metadata"]["steps"]) == 2 and out.body["choices"][0]["message"]["content"]
+    assert len(model.calls) == 2
 
 
 async def test_turn_limit_forces_answer_without_tools():

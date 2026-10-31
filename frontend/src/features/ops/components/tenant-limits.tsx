@@ -38,6 +38,7 @@ const LABELS: Record<string, [string, "tokens" | "bytes" | "days" | "seconds" | 
   request_input_tokens: [k("İstek başına girdi"), "tokens"],
   request_output_tokens: [k("İstek başına çıktı"), "tokens"],
   agent_max_turns: [k("Ajan tur sınırı"), "count"],
+  agent_tool_calls_per_run: [k("Koşu başına araç çağrısı (0 = sınırsız)"), "count"],
   agent_concurrency: [k("Eşzamanlı asistan"), "count"],
   tool_call_timeout_s: [k("Araç zaman aşımı"), "seconds"],
   context_chunks: [k("Aramada en çok parça"), "count"],

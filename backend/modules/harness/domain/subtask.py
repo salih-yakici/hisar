@@ -77,7 +77,8 @@ def tool_schema(assistant: AssistantDefinition) -> dict:
         "description": ("İşin bir parçasını ayrı, temiz bağlamlı bir alt ajana yaptırır; sonucu tipli döner. Farklı "
                         "araç gerektiren adımlar, bağımsız toplama işleri ve bağlamı şişirecek büyük okumalar için "
                         "kullan. "
-                        "Yazma işlemleri (kayıt açma, form gönderme) yalnızca alt görevde yapılır. "
+                        "Yazma işlemleri (kayıt açma, güncelleme, form gönderme) yalnızca alt görevde yapılır: yazma "
+                        "gerekiyorsa kullanıcıdan metinle onay isteme, işi alt göreve ver; onay kartı oradan çıkar. "
                         f"Skill'ler: {when or 'yok'}."),
         "parameters": {"type": "object", "properties": {
             "skill": {"type": "string", "enum": [*(k.slug for k in assistant.skills), GENERAL],

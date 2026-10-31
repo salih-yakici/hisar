@@ -89,6 +89,15 @@ def environment_text(env: Environment) -> str:
     return "\n".join(lines)
 
 
+# Plan aracı (AM): çerçevenin varsayılanının kısası; kural aynı, uzunluğu çağrı başına jeton demek
+PLAN_PROMPT = """## `write_todos`
+Üç ya da daha çok adımlı işte planı `write_todos` ile yaz; basit işte kullanma. Aynı turda birden çok kez çağırma.
+Bitirdiğin adımı hemen `completed` yap, plan değişirse güncelle. Son cevabı son `write_todos` çağrısından sonraki
+iletide metin olarak ver: kullanıcı sonucu ister, işin bittiği bilgisini değil."""
+PLAN_TOOL_DESCRIPTION = ("Çok adımlı işin yapılacaklar listesini yazar ve günceller. Durumlar: pending, in_progress, "
+                         "completed. Her çağrıda listenin tamamını gönder. Üç adımdan kısa işte kullanma.")
+
+
 def skills_text(skills: tuple[tuple[str, str, str], ...]) -> str:
     """(kısa ad, görünen ad, açıklama) → dizin. Gövde talimata girmez: model gerektiğinde yükler."""
     lines = [f"Aşağıdaki işlerde önce ilgili skill'i `{SKILL_TOOL}` aracıyla yükle ve yönergesine uy; yüklemeden "

@@ -14,7 +14,6 @@ from collections.abc import Awaitable, Callable
 from datetime import date
 from typing import Any
 
-from langchain.agents.middleware import TodoListMiddleware
 from langchain_core.messages import AIMessage, AIMessageChunk
 from langgraph.types import Command
 
@@ -66,6 +65,7 @@ from modules.harness.services.harness import (
     hisar_tool,
 )
 from modules.harness.services.harness_tools import DelegateTool, SearchTool
+from modules.harness.services.run_layers import call_limit_layer, plan_layer
 from modules.harness.services.run_result import finish_answer
 from modules.harness.services.run_resume import resume_thread, sealed_thread
 from modules.harness.services.subtask_tool import SubTaskTool, scoped_browser
@@ -327,12 +327,12 @@ class AgentEngine:
             tools[REMEMBER] = hisar_tool(REMEMBER_SCHEMA, memory.remember)
             tools[RECALL] = hisar_tool(RECALL_SCHEMA, memory.recall)
         layers = tool_layers(tool_run, lambda name: hisar_tool(tools[name].metadata["openai"], execute(name, True)))
-        planning = [TodoListMiddleware()] if plan_on else []       # çerçevenin plan ara katmanı (write_todos)
         # Bağlam özeti (AM2): bütçe aşılmadan önce eski kısım özetlenir (portal konuşmasında geçmiş eşiğiyle)
         summary = await summary_layer(model, self._limits, tenant, room, history_cap if summarize_history else None)
         agent = build_agent(model, list(tools.values()), system_prompt,
-                            [middleware, *([summary] if summary else []), context_budget(room, measured), *planning,
-                             *layers], checkpointer=saver, context_schema=RunContext, response_format=response_format)
+                            [middleware, *([summary] if summary else []), context_budget(room, measured),
+                             *plan_layer(plan_on), *await call_limit_layer(self._limits, tenant), *layers],
+                            checkpointer=saver, context_schema=RunContext, response_format=response_format)
         config: dict = {"recursion_limit": 10 * (max_turns + 2)}
         if saver is not None:                  # kök: kendi thread'i; alt asistan kökünkini iç içe kullanır
             config["configurable"] = {"thread_id": thread}

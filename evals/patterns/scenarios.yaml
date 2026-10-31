@@ -138,6 +138,7 @@ scenarios:
       required: [jira_search]
       forbidden: [jira_create_issue]
       facts: [["DESK-412"]]
+      facts_in_args: [jira_add_comment]
 
   - id: yazma-yeni
     kind: okuma_yazma

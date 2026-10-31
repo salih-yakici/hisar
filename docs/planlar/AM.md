@@ -424,3 +424,8 @@ kipiyle yapılır; gösterim sohbette zaten sıralı ilerliyor.
 soruyor, "?" yok). Yollar plan, skill ve motor bakımından da farklıydı; sonuç orkestratöre bağlanamaz, karar verilmedi.
 Ölçüm düzeltmesi: `path=engine` (gerçek motor, aynı skill'ler, alt görev kapalı), çağrı başına jeton dağılımı, soru
 kalıpları, görev başına HTTP istemcisi, uzun sohbet gerçek motor ve özetle. Davranış düzeltmeleri bu ölçümden sonra.
+
+Fark ölçümü: `engine` 17/20, 17.011 jeton; `orchestrator` 18/20, 21.138 jeton. Düzeltmeler (TL onayı 2026-10-31): plan
+aracı metni kısa, `agent_tool_calls_per_run = 15`, orkestratörde yazma alt göreve, `context_summary_keep = 4`, kartta
+biten senaryo argümandan puanlanır, raporda alt görev sayısı. Orkestratör asistan ayarı olarak kalır, varsayılan kapalı.
+Başarı ölçütü ve sonuç yeniden ölçümde (TL, sunucu).

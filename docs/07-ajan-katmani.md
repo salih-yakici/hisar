@@ -254,6 +254,10 @@ Asistan ayarı `subtasks` açıkken orkestratör (bugünkü döngü) `sub_task(s
 - **Sonuç:** `response_format` (`SubTaskResult`: `summary`, `findings`, `files`, `status`); doldurulmazsa metin özet.
 - **Sınırlar:** `subtasks_per_run`, `run_token_budget` varsayılan sınırsız, kurum Ayarlar'dan koyar; paralellik kurum
   kapısından.
+- **Araç çağrısı sınırı:** `agent_tool_calls_per_run` (çerçevenin `ToolCallLimitMiddleware`'i) kök ve her alt görev için
+  ayrı sayar; tur sınırından farklı olarak paralel çağrıları da sayar.
+- **Seçim:** orkestratör asistan ayarıdır (sihirbaz › Davranış, "İşi alt görevlere böl"), varsayılan kapalı. Ölçüm
+  2026-10-31: kısa işlerde doğruluk aynı, jeton yaklaşık %24 fazla; güçlü modelle ve uzun işte yeniden ölçülür.
 - **Bilinçli sınırlar:** sıra garantisi yok (plan ve talimat); onaydan sonra `ara/` dosyaları görev ve API'de kalıcı
   değil.
 

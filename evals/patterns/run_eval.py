@@ -119,10 +119,13 @@ def score(check: dict, calls: list[tuple[str, dict]], answer: str) -> Score:
     missing_args = [f"{tool}:{needle}" for tool, needles in (check.get("args") or {}).items() for needle in needles
                     if not any(n == tool and fold(needle) in fold(json.dumps(a, ensure_ascii=False))
                                for n, a in calls)]
-    text = fold(answer)
+    # Onay kartında biten senaryoda cevap yerine kart var: bilgi önerilen yazmanın argümanında da sayılır
+    proposed = [a for n, a in calls if n in check.get("facts_in_args", [])]
+    text = fold(answer + json.dumps(proposed, ensure_ascii=False))
     facts = [" | ".join(opts) for opts in check.get("facts", []) if not any(fold(o) in text for o in opts)]
     # Soru her zaman "?" ile bitmez ("belirtir misiniz: 1. ..."): senaryonun soru kalıpları da sayılır
-    asked = ("?" in answer or any(fold(p) in text for p in check.get("ask_phrases", []))) if check.get("ask") else None
+    asked = ("?" in answer or any(fold(p) in fold(answer) for p in check.get("ask_phrases", []))) \
+        if check.get("ask") else None
     passed = bool(answer.strip()) and not missing and not forbidden and order_ok and not missing_args \
         and not facts and asked is not False
     return Score(passed, order_ok, forbidden, missing, missing_args, facts, asked)
@@ -295,11 +298,13 @@ def report(rows: list[dict], tasks: list[list[dict]], chats: list[dict], model: 
                      f"{sum(1 for r in sel if r['missing_facts'])} | {sum(r['steps'] for r in sel) / n:.1f} | "
                      f"{sum(r['tokens'] for r in sel) / n:.0f} | {sum(r['seconds'] for r in sel) / n:.1f} sn |")
     lines += ["", "## Jetonun dağılımı (çağrı başına, tahmini)", "",
-              "| Biçim | Model çağrısı (senaryo başına) | Sistem | Araç şeması | İletiler |", "|---|---|---|---|---|"]
+              "| Biçim | Model çağrısı (senaryo başına) | Alt görev | Sistem | Araç şeması | İletiler |",
+              "|---|---|---|---|---|---|"]
     for kind in [*kinds, "toplam"]:
         sel = rows if kind == "toplam" else [r for r in rows if r["kind"] == kind]
         n = max(1, len(sel))
         lines.append(f"| {kind} | {sum(r['model_calls'] for r in sel) / n:.1f} | "
+                     f"{sum(r.get('subtasks', 0) for r in sel) / n:.1f} | "
                      f"{sum(r['system_tokens'] for r in sel) // n} | {sum(r['tool_tokens'] for r in sel) // n} | "
                      f"{sum(r['message_tokens'] for r in sel) // n} |")
     lines += ["", "## Senaryolar", "", "| Senaryo | Geçti | Araçlar (ilk koşu) | Sorun |", "|---|---|---|---|"]

@@ -71,6 +71,14 @@ def test_each_task_opens_its_own_client():
     assert bench.client() is not bench.client()
 
 
+def test_fact_counts_in_proposed_write_only_for_named_tool():
+    check = {"facts": [["DESK-412"]], "facts_in_args": ["jira_add_comment"]}
+    card = "Bu işlem için onayın gerekiyor."
+    assert patterns.score(check, [("jira_add_comment", {"issue_key": "DESK-412"})], card).passed
+    assert not patterns.score(check, [("jira_add_comment", {"issue_key": "DESK-1"})], card).passed
+    assert not patterns.score(check, [("jira_search", {"jql": "DESK-412"})], card).passed
+
+
 def test_turkish_case_folding():
     assert patterns.score({"facts": [["İzmir"]]}, [], "IZMIR değil, izmir deposu").passed
 
