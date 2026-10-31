@@ -1,4 +1,5 @@
-"""Motor yolu (AM3): aynı senaryolar gerçek `AgentRunner` ile; orkestratör: `sub_task` ve skill kapsamı.
+"""Motor yolu (AM3): aynı senaryolar gerçek `AgentRunner` ile, aynı skill'lerle; tek fark alt görevler (`sub_task` ve
+skill kapsamı) açık ya da kapalı. Uzun sohbet de burada: portal konuşmasının özet kipi (AM2).
 
 Bütün sahte araçlar bir bağlı sistemin araçları olarak verilir (`bench__<araç>`); yazanlar onay kartına düşer, kart
 oluştuysa senaryo orada biter ve çağrı sayılır. Dışarı istek yok, veritabanı yok.
@@ -105,18 +106,26 @@ class Store:
         return ""
 
 
+def _runner(http, model: str, context: int, limits_path: Path, schemas: list[dict], client: Client, definition):
+    stored = StoredAssistant("bench", "Bench", definition, ())
+    return build_eval_runner(http, model, context, Limits(limits_path), Directory(schemas), client,
+                             Pending(client.calls), Store(stored), SKILLS, InMemorySaver())
+
+
+def _caller(key: str) -> CallerKey:
+    return CallerKey(key=key, tenant_id=uuid.uuid4(), alias="eval-patterns", team_id="t", purpose="portal-chat",
+                     user="eval")
+
+
 async def run_scenario(http, key: str, model: str, context: int, limits_path: Path, schemas: list[dict],
                        instructions: str, content: str, respond, orchestrator: bool) -> dict:
     """Bir senaryo koşusu: (araç çağrıları, cevap, alt görev sayısı, jeton, süre, hata)."""
     definition = Definition("strong", instructions, (), 0.2, max_tool_calls=12, mcp=(CONNECTION,), mcp_write=True,
                             stream=False, planning=True, subtasks=orchestrator,
-                            skills=tuple(SKILLS) if orchestrator else ())
+                            skills=tuple(SKILLS))
     client = Client(respond)
-    stored = StoredAssistant("bench", "Bench", definition, ())
-    runner = build_eval_runner(http, model, context, Limits(limits_path), Directory(schemas), client,
-                               Pending(client.calls), Store(stored), SKILLS, InMemorySaver())
-    caller = CallerKey(key=key, tenant_id=uuid.uuid4(), alias="eval-patterns", team_id="t", purpose="portal-chat",
-                       user="eval")
+    runner = _runner(http, model, context, limits_path, schemas, client, definition)
+    caller = _caller(key)
     started, error, answer, meta, usage = time.perf_counter(), None, "", {}, {}
     try:
         out = await runner.handle(caller, {"model": "assistant:bench", "stream": False,
@@ -128,3 +137,32 @@ async def run_scenario(http, key: str, model: str, context: int, limits_path: Pa
     return {"calls": client.calls, "answer": answer, "error": error, "tokens": usage.get("total_tokens", 0),
             "subtasks": sum(1 for s in meta.get("steps") or () if str(s.get("tool", "")).startswith("sub_task:")),
             "seconds": round(time.perf_counter() - started, 2)}
+
+
+async def run_chat(http, key: str, model: str, context: int, limits_path: Path, schemas: list[dict],
+                   instructions: str, turns: list[str], respond, on_turn=None) -> dict:
+    """Portal konuşması (özet kipi, AM2): konuşma servisi gibi saklı özet gövdede gider, özetin kapsadığı iletiler bir
+    sonraki turda gönderilmez. Sonuç: (son cevap, özet sayısı, kapsanan ileti, pencereden düşen ileti, hata)."""
+    definition = Definition("strong", instructions, (), 0.2, max_tool_calls=12, mcp=(CONNECTION,), stream=False,
+                            planning=True)
+    runner = _runner(http, model, context, limits_path, schemas, Client(respond), definition)
+    caller = _caller(key)
+    history, summary, summaries, covered, dropped, answer, error = [], "", 0, 0, 0, "", None
+    for i, turn in enumerate(turns, 1):
+        sent = [*history, {"role": "user", "content": turn}]
+        try:
+            out = await runner.handle(caller, {"model": "assistant:bench", "stream": False, "messages": sent,
+                                               "metadata": {"hisar_summary": {"text": summary}}})
+            answer = out.body["choices"][0]["message"].get("content") or ""
+            state = (out.body.get("metadata") or {}).get("context") or {}
+        except AppError as exc:
+            answer, error, state = "", exc.code, {}
+        dropped += state.get("history_dropped", 0)
+        history = [*sent, {"role": "assistant", "content": answer}]
+        fresh = state.get("summary") or {}
+        if fresh.get("text") and 0 < fresh.get("covered", 0) <= len(sent):
+            summary, summaries, covered = fresh["text"], summaries + 1, covered + fresh["covered"]
+            history = history[fresh["covered"]:]
+        if on_turn:
+            on_turn(i, len(turns), summaries)
+    return {"answer": answer, "summaries": summaries, "covered": covered, "dropped": dropped, "error": error}

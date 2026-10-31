@@ -45,6 +45,32 @@ def test_ambiguous_request_must_ask_and_empty_answer_fails():
     assert not patterns.score({}, [], "  ").passed
 
 
+def test_question_phrases_count_but_a_statement_does_not():
+    check = {"ask": True, "ask_phrases": ["hangisini"]}
+    assert patterns.score(check, [], "Hangisini güncelleyeceğimi söyle.").passed
+    assert not patterns.score(check, [], "Kaydı güncelledim.").passed
+
+
+async def test_meter_splits_prompt_schema_and_messages():
+    import json
+
+    import httpx
+
+    meter = patterns.Meter()
+    body = {"messages": [{"role": "system", "content": "s" * 300}, {"role": "user", "content": "u" * 30}],
+            "tools": [{"name": "t" * 90}]}
+    await meter(httpx.Request("POST", "http://x/v1/chat/completions", content=json.dumps(body)))
+    await meter(httpx.Request("POST", "http://x/key/generate", content="{}"))
+    row = meter.row()
+    assert row["model_calls"] == 1 and row["system_tokens"] > row["tool_tokens"] > row["message_tokens"] > 0
+
+
+def test_each_task_opens_its_own_client():
+    """Langfuse deneyi ayrı olay döngüsünde koşar: bağlantı havuzu görevler arasında paylaşılmaz."""
+    bench = patterns.Bench("http://x", "k", "m", None, 1000)
+    assert bench.client() is not bench.client()
+
+
 def test_turkish_case_folding():
     assert patterns.score({"facts": [["İzmir"]]}, [], "IZMIR değil, izmir deposu").passed
 
@@ -112,3 +138,66 @@ async def test_engine_path_runs_orchestrator_and_counts_proposed_write():
     assert [n for n, _ in out["calls"]] == ["jira_search", "jira_create_issue"] and out["error"] is None
     root = {t["function"]["name"] for t in calls[0]["tools"]}
     assert "sub_task" in root and "bench__jira_create_issue" not in root
+
+
+def _gateway_runner(monkeypatch, engine_bench, gateway):
+    original = engine_bench.build_eval_runner
+
+    def with_gateway(http, *a, **k):
+        runner = original(http, *a, **k)
+        runner._engine._models = gateway
+        return runner
+    monkeypatch.setattr(engine_bench, "build_eval_runner", with_gateway)
+
+
+async def test_engine_path_without_subtasks_keeps_skills_and_offers_no_sub_task(monkeypatch):
+    """`engine` ile `orchestrator` arasındaki tek fark alt görevler: skill'ler ikisinde de var."""
+    from pathlib import Path
+
+    import engine_bench
+
+    bodies = []
+
+    class Gateway:
+        async def complete(self, caller, body):
+            bodies.append(body)
+            return {"choices": [{"message": {"role": "assistant", "content": "Tamam."}}], "usage": {}}
+
+    _gateway_runner(monkeypatch, engine_bench, Gateway())
+
+    async def respond(name, args):
+        return "yok"
+    tools = [patterns.TOOLS["jira_search"]]
+    out = await engine_bench.run_scenario(None, "k", "m", 32768, Path(EVALS.parent / "infra" / "limits.toml"), tools,
+                                          "Sen asistansın.", "Ara", respond, False)
+    names = {t["function"]["name"] for t in bodies[0]["tools"]}
+    assert out["error"] is None and out["answer"] == "Tamam." and "sub_task" not in names
+    assert "research" in bodies[0]["messages"][0]["content"]
+
+
+async def test_long_chat_sends_stored_summary_and_skips_covered_messages(monkeypatch):
+    """Uzun sohbet konuşma servisi gibi: özet saklanır, kapsadığı iletiler sonraki turda gönderilmez."""
+    from pathlib import Path
+
+    import engine_bench
+
+    bodies = []
+
+    class Gateway:
+        async def complete(self, caller, body):
+            bodies.append(body)
+            is_summary = "Özetlenecek iletiler" in str(body["messages"])
+            return {"choices": [{"message": {"role": "assistant",
+                                             "content": "ÖZET: 120 uzak çalışan" if is_summary else "c" * 9000}}],
+                    "usage": {}}
+
+    _gateway_runner(monkeypatch, engine_bench, Gateway())
+
+    async def respond(name, args):
+        return "yok"
+    turns = ["Ankara'da 120 uzak çalışan var.", *[f"soru {i}" for i in range(8)], "Ankara'da kaç kişi?"]
+    out = await engine_bench.run_chat(None, "k", "m", 32768, Path(EVALS.parent / "infra" / "limits.toml"),
+                                      [patterns.TOOLS["search_documents"]], "Sen asistansın.", turns, respond)
+    assert out["error"] is None and out["summaries"] >= 1 and out["covered"] >= 1 and out["dropped"] == 0
+    last = str(bodies[-1]["messages"])
+    assert "ÖZET: 120 uzak çalışan" in last and "Ankara'da 120 uzak çalışan var." not in last

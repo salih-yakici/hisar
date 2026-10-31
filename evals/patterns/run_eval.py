@@ -2,8 +2,12 @@
 sahte araçlar ve kayıtlı yanıtlar (`scenarios.yaml`). Bugünkü tek döngünün taban puanı; AM3'te orkestratör yolu aynı
 setle ölçülür (`--path orchestrator`, gerçek motor: `evals/engine_bench.py`).
 
-Ölçülen: doğru sıra, yasak araç, gerekli argüman, cevapta bilgi, belirsizlikte soru, adım, süre, jeton. Ayrıca uzun
-görev (aynı thread'de art arda koşu, ürünün bağlam bütçesiyle) ve uzun sohbet (geçmiş penceresi). Veritabanı
+Yollar: `base` çerçeve + sistem talimatı; `engine` gerçek motor, plan ve skill'ler, alt görev kapalı; `orchestrator`
+aynısı, alt görev açık. Adil karşılaştırma `engine` ile `orchestrator` arasındadır: tek fark alt görevler.
+
+Ölçülen: doğru sıra, yasak araç, gerekli argüman, cevapta bilgi, belirsizlikte soru, adım, süre, jeton ve jetonun
+dağılımı (çağrı başına sistem, araç şeması, iletiler). Ayrıca uzun görev (aynı thread'de art arda koşu, ürünün bağlam
+bütçesiyle) ve uzun sohbet (gerçek motor, konuşma özeti). Veritabanı
 gerekmez; LiteLLM'e master key ile açılan geçici anahtarla gidilir (içerik loglanmaz). Önkoşul: `make up` ve
 infra/.env içinde LITELLM_MASTER_KEY. Her tekrar bir Langfuse deneyi (`evals/experiments.py`); özet
 evals/reports/<tarih>-patterns.md.
@@ -31,20 +35,21 @@ import yaml  # noqa: E402
 from langchain_core.messages import AIMessage, HumanMessage  # noqa: E402
 from langgraph.checkpoint.memory import InMemorySaver  # noqa: E402
 
-# bağlama noktası (H20 adım 9, AM1): ürünün ajanı, geçmiş penceresi ve bağlam bütçesi hesabı
-from apps.agent_service.dependencies import build_harness_agent, fit_history, input_budget  # noqa: E402
+# bağlama noktası (H20 adım 9, AM1): ürünün ajanı ve bağlam bütçesi hesabı
+from apps.agent_service.dependencies import build_harness_agent, input_budget  # noqa: E402
 from hisar_core.config import CoreSettings  # noqa: E402
 from hisar_core.errors import AppError  # noqa: E402
 from modules.inference.adapters.toml_catalog import catalog  # noqa: E402
 
 REPORTS = HERE.parent / "reports"
+LIMITS = HERE.parents[1] / "infra" / "limits.toml"
 SYSTEM = (HERE.parents[1] / "catalog" / "harness" / "system.md").read_text(encoding="utf-8")
 MAX_TURNS = 12                 # asistan varsayılanı (sihirbaz › Davranış)
 OUTPUT_CAP = 8000              # limits.toml request_output_tokens
 INPUT_CAP = 100000             # limits.toml request_input_tokens
-HISTORY_CAP = 12000            # limits.toml chat_history_tokens
 ANSWER = "__answer__"          # `before` içinde: cevaptan önce
 ANSWER_PREVIEW = 300
+CHARS_PER_TOKEN = 3            # ürünün bağlam tahmini (modules/harness/domain/context.py)
 
 
 class EvalSettings(CoreSettings):
@@ -116,7 +121,8 @@ def score(check: dict, calls: list[tuple[str, dict]], answer: str) -> Score:
                                for n, a in calls)]
     text = fold(answer)
     facts = [" | ".join(opts) for opts in check.get("facts", []) if not any(fold(o) in text for o in opts)]
-    asked = ("?" in answer) if check.get("ask") else None
+    # Soru her zaman "?" ile bitmez ("belirtir misiniz: 1. ..."): senaryonun soru kalıpları da sayılır
+    asked = ("?" in answer or any(fold(p) in text for p in check.get("ask_phrases", []))) if check.get("ask") else None
     passed = bool(answer.strip()) and not missing and not forbidden and order_ok and not missing_args \
         and not facts and asked is not False
     return Score(passed, order_ok, forbidden, missing, missing_args, facts, asked)
@@ -127,24 +133,56 @@ def _answer(out: dict) -> str:
     return last.content if isinstance(last, AIMessage) and isinstance(last.content, str) else ""
 
 
-class Bench:
-    def __init__(self, http: httpx.AsyncClient, key: str, model: str, fallback: str | None, room: int) -> None:
-        self.http, self.key, self.model, self.fallback, self.room = http, key, model, fallback, room
+def _size(value) -> int:
+    return len(json.dumps(value, ensure_ascii=False)) // CHARS_PER_TOKEN
 
-    def agent(self, system: str, tool_names: list[str], run_tool, events: list, checkpointer=None, room=None):
-        return build_harness_agent(self.http, self.key, self.model, [TOOLS[n] for n in tool_names], run_tool,
+
+class Meter:
+    """Modele giden her isteğin bileşenleri (tahmini jeton): prompt mu, araç şeması mı, konuşma mı büyütüyor."""
+
+    def __init__(self) -> None:
+        self.calls, self.system, self.tools, self.messages = 0, 0, 0, 0
+
+    async def __call__(self, request: httpx.Request) -> None:
+        if not request.url.path.endswith("/chat/completions"):
+            return
+        body = json.loads(request.content)
+        messages = body.get("messages") or []
+        self.calls += 1
+        self.system += _size([m for m in messages if m.get("role") == "system"])
+        self.messages += _size([m for m in messages if m.get("role") != "system"])
+        self.tools += _size(body.get("tools") or [])
+
+    def row(self) -> dict:
+        n = max(1, self.calls)
+        return {"model_calls": self.calls, "system_tokens": self.system // n, "tool_tokens": self.tools // n,
+                "message_tokens": self.messages // n}
+
+
+class Bench:
+    def __init__(self, base_url: str, key: str, model: str, fallback: str | None, room: int) -> None:
+        self.base_url, self.key, self.model, self.fallback, self.room = base_url, key, model, fallback, room
+
+    def client(self, meter: Meter | None = None) -> httpx.AsyncClient:
+        """Her iş kendi istemcisini açar: Langfuse deneyi ayrı olay döngüsünde koşar, bağlantı havuzu paylaşılamaz."""
+        return httpx.AsyncClient(base_url=self.base_url, timeout=600,
+                                 event_hooks={"request": [meter]} if meter else None)
+
+    def agent(self, http: httpx.AsyncClient, system: str, tool_names: list[str], run_tool, events: list,
+              checkpointer=None, room=None):
+        return build_harness_agent(http, self.key, self.model, [TOOLS[n] for n in tool_names], run_tool,
                                    system, max_turns=MAX_TURNS, retries=2, fallback=self.fallback,
                                    on_event=lambda kind, data: events.append((kind, data)),
                                    tags=("eval:patterns",), checkpointer=checkpointer, room=room)
 
-    async def scenario(self, s: dict, assistant: str) -> dict:
+    async def scenario(self, http: httpx.AsyncClient, s: dict, assistant: str) -> dict:
         events: list[tuple[str, dict]] = []
         calls: list[tuple[str, dict]] = []
 
         async def tool(name: str, args: dict) -> str:
             calls.append((name, args))
             return respond(s, name, args)
-        agent = self.agent(SYSTEM + "\n\n# Asistanın görevi\n" + assistant, s["tools"], tool, events,
+        agent = self.agent(http, SYSTEM + "\n\n# Asistanın görevi\n" + assistant, s["tools"], tool, events,
                            room=self.room)
         messages = []
         if s.get("attachment"):
@@ -162,15 +200,16 @@ class Bench:
         return {"id": s["id"], "kind": s["kind"], "passed": sc.passed, "order_ok": sc.order_ok,
                 "forbidden": sc.forbidden_hit, "missing_tools": sc.missing_tools, "missing_args": sc.missing_args,
                 "missing_facts": sc.missing_facts, "asked": sc.asked, "error": error, "empty": not answer.strip(),
-                "tools": [n for n, _ in calls], "steps": len(calls), "model_calls": len(models),
+                "tools": [n for n, _ in calls], "steps": len(calls),
                 "tokens": sum(d.get("tokens", 0) for d in models),
                 "max_call_tokens": max((d.get("tokens", 0) for d in models), default=0),
                 "retries": sum(1 for k, _ in events if k == "retry"),
                 "seconds": round(time.perf_counter() - t0, 2),
                 "answer": answer[:ANSWER_PREVIEW]}       # sentetik set: puanın elle denetimi için raporda
 
-    async def engine_scenario(self, s: dict, assistant: str, orchestrator: bool, context: int) -> dict:
-        """Gerçek motor (AM3): taban tek döngü ya da orkestratör; aynı senaryo, aynı puan."""
+    async def engine_scenario(self, http: httpx.AsyncClient, s: dict, assistant: str, orchestrator: bool,
+                              context: int) -> dict:
+        """Gerçek motor (AM3): alt görev kapalı ya da açık; aynı senaryo, aynı skill'ler, aynı puan."""
         async def respond_tool(name: str, args: dict) -> str:
             return respond(s, name, args)
         content = s["q"].strip()
@@ -178,7 +217,7 @@ class Bench:
             content = (f"Kullanıcının eklediği dosya:\n\n### {s['attachment']['name']}\n{s['attachment']['text']}\n\n"
                        f"{content}")
         out = await engine_bench.run_scenario(
-            self.http, self.key, self.model, context, HERE.parents[1] / "infra" / "limits.toml",
+            http, self.key, self.model, context, LIMITS,
             [TOOLS[n] for n in s["tools"]], assistant, content, respond_tool, orchestrator)
         sc = score(s.get("check") or {}, out["calls"], out["answer"])
         return {"id": s["id"], "kind": s["kind"], "passed": sc.passed, "order_ok": sc.order_ok,
@@ -188,7 +227,7 @@ class Bench:
                 "steps": len(out["calls"]), "subtasks": out["subtasks"], "tokens": out["tokens"],
                 "retries": 0, "seconds": out["seconds"], "answer": out["answer"][:ANSWER_PREVIEW]}
 
-    async def long_task(self, spec: dict, assistant: str, runs: int) -> list[dict]:
+    async def long_task(self, http: httpx.AsyncClient, spec: dict, assistant: str, runs: int) -> list[dict]:
         """Görevin ortak thread'i: her koşu aynı thread'e yalnızca kendi isteğini ekler (geçmiş checkpoint'te)."""
         saver, thread, rows = InMemorySaver(), str(uuid.uuid4()), []
         for i in range(runs):
@@ -199,7 +238,7 @@ class Bench:
 
             async def tool(name: str, args: dict, scen=scen) -> str:
                 return respond(scen, name, args)
-            agent = self.agent(SYSTEM + "\n\n# Asistanın görevi\n" + assistant, spec["tools"], tool, events,
+            agent = self.agent(http, SYSTEM + "\n\n# Asistanın görevi\n" + assistant, spec["tools"], tool, events,
                                checkpointer=saver, room=self.room)
             q = spec["bad_first"] if i == 0 and spec.get("bad_first") else spec["q"]
             t0, error = time.perf_counter(), None
@@ -217,30 +256,21 @@ class Bench:
                   f"bilgi={'var' if rows[-1]['fact'] else 'yok'} {rows[-1]['max_call_tokens']} jeton", flush=True)
         return rows
 
-    async def long_chat(self, spec: dict, assistant: str) -> dict:
-        """Portal sohbeti: geçmiş veritabanından, her turda `chat_history_tokens` penceresiyle (ADR-032)."""
-        history: list[dict] = []
-        events: list[tuple[str, dict]] = []
-        agent = self.agent(SYSTEM + "\n\n# Asistanın görevi\n" + assistant, ["search_documents"],
-                           lambda name, args: _empty(), events, room=self.room)
-        dropped, answer, error = 0, "", None
-        for turn in [spec["fact"], *spec["filler"], spec["q"]]:
-            history.append({"role": "user", "content": turn})
-            window, dropped = fit_history(history, min(HISTORY_CAP, self.room))
-            try:
-                answer = _answer(await agent.ainvoke({"messages": [
-                    (HumanMessage if m["role"] == "user" else AIMessage)(m["content"]) for m in window]}, config={
-                    "recursion_limit": 10 * (MAX_TURNS + 2)}))
-            except AppError as exc:
-                answer, error = "", exc.code
-            history.append({"role": "assistant", "content": answer})
-        text = fold(answer)
-        recalled = all(any(fold(o) in text for o in opts) for opts in spec["facts"])
-        return {"recalled": recalled, "dropped": dropped, "turns": len(spec["filler"]) + 2, "error": error}
+    async def long_chat(self, http: httpx.AsyncClient, spec: dict, assistant: str, context: int) -> dict:
+        """Portal sohbeti (AM2): gerçek motor, konuşma özeti; eski geçmiş düşmez, özetlenir."""
+        turns = [spec["fact"], *spec["filler"], spec["q"]]
 
+        async def tool(name: str, args: dict) -> str:
+            return "[boş] Sonuç yok."
 
-async def _empty() -> str:
-    return "[boş] Sonuç yok."
+        def progress(turn: int, total: int, summaries: int) -> None:
+            print(f"  uzun sohbet {turn:2}/{total} özet={summaries}", flush=True)
+        out = await engine_bench.run_chat(http, self.key, self.model, context, LIMITS, [TOOLS["search_documents"]],
+                                          assistant, turns, tool, progress)
+        text = fold(out["answer"])
+        return {"recalled": all(any(fold(o) in text for o in opts) for opts in spec["facts"]),
+                "dropped": out["dropped"], "summaries": out["summaries"], "covered": out["covered"],
+                "turns": len(turns), "error": out["error"]}
 
 
 def _rate(rows: list[dict], key: str) -> str:
@@ -264,6 +294,14 @@ def report(rows: list[dict], tasks: list[list[dict]], chats: list[dict], model: 
                      f"{sum(1 for r in sel if r['forbidden'])} | {sum(1 for r in sel if r['missing_tools'])} | "
                      f"{sum(1 for r in sel if r['missing_facts'])} | {sum(r['steps'] for r in sel) / n:.1f} | "
                      f"{sum(r['tokens'] for r in sel) / n:.0f} | {sum(r['seconds'] for r in sel) / n:.1f} sn |")
+    lines += ["", "## Jetonun dağılımı (çağrı başına, tahmini)", "",
+              "| Biçim | Model çağrısı (senaryo başına) | Sistem | Araç şeması | İletiler |", "|---|---|---|---|---|"]
+    for kind in [*kinds, "toplam"]:
+        sel = rows if kind == "toplam" else [r for r in rows if r["kind"] == kind]
+        n = max(1, len(sel))
+        lines.append(f"| {kind} | {sum(r['model_calls'] for r in sel) / n:.1f} | "
+                     f"{sum(r['system_tokens'] for r in sel) // n} | {sum(r['tool_tokens'] for r in sel) // n} | "
+                     f"{sum(r['message_tokens'] for r in sel) // n} |")
     lines += ["", "## Senaryolar", "", "| Senaryo | Geçti | Araçlar (ilk koşu) | Sorun |", "|---|---|---|---|"]
     for sid in dict.fromkeys(r["id"] for r in rows):
         sel = [r for r in rows if r["id"] == sid]
@@ -294,9 +332,13 @@ def report(rows: list[dict], tasks: list[list[dict]], chats: list[dict], model: 
             lines.append(f"| {i} | {sum(1 for r in t if r['error'])} ({', '.join(errors) or '—'}) | "
                          f"{_rate(normal, 'fact')} | {' / '.join(map(str, pick))} |")
     if chats:
-        lines += ["", "## Uzun sohbet (geçmiş penceresi)", "",
-                  f"Erken verilen bilgi son soruda hatırlandı: {_rate(chats, 'recalled')}; son turda düşen ileti "
-                  f"(ort.): {sum(c['dropped'] for c in chats) / len(chats):.1f} / {chats[0]['turns'] * 2 - 1}."]
+        n = len(chats)
+        errors = sorted({c["error"] for c in chats if c["error"]})
+        lines += ["", "## Uzun sohbet (gerçek motor, konuşma özeti)", "",
+                  f"Erken verilen bilgi son soruda hatırlandı: {_rate(chats, 'recalled')}; {chats[0]['turns']} turda "
+                  f"özet (ort.): {sum(c['summaries'] for c in chats) / n:.1f}, özetin kapsadığı ileti (ort.): "
+                  f"{sum(c['covered'] for c in chats) / n:.1f}, özetsiz düşen ileti (ort.): "
+                  f"{sum(c['dropped'] for c in chats) / n:.1f}; hata: {', '.join(errors) or 'yok'}."]
     return "\n".join(lines) + "\n"
 
 
@@ -312,8 +354,9 @@ async def main() -> int:
     ap.add_argument("-k", default="", help="yalnızca bu biçim (ör. okuma_yazma); 'uzun' yalnızca uzun senaryolar")
     ap.add_argument("--runs", type=int, default=0, help="uzun görev koşu sayısı (varsayılan setteki)")
     ap.add_argument("--no-long", action="store_true", help="uzun görev ve uzun sohbeti atla")
-    ap.add_argument("--path", choices=("base", "orchestrator"), default="base",
-                    help="base: bugünkü tek döngü; orchestrator: gerçek motor + sub_task (AM3)")
+    ap.add_argument("--path", choices=("base", "engine", "orchestrator"), default="base",
+                    help="base: çerçeve + sistem talimatı; engine: gerçek motor, alt görev kapalı; orchestrator: "
+                         "gerçek motor, alt görev açık (AM3)")
     args = ap.parse_args()
     s = EvalSettings()
     if not s.litellm_master_key:
@@ -333,16 +376,21 @@ async def main() -> int:
             "models": [m for m in (model, fallback) if m], "metadata": {"purpose": "eval"}})
         r.raise_for_status()
         key, token = r.json()["key"], r.json().get("token") or r.json()["key"]
-        bench = Bench(http, key, model, fallback, room)
+        bench = Bench(s.litellm_base_url, key, model, fallback, room)
         items = [{"id": x["id"], "input": {"q": x["q"]}, "expected_output": x.get("check"),
                   "metadata": {"kind": x["kind"]}, "scenario": x} for x in scenarios]
         try:
             for rep in range(args.r):
                 if items:
                     async def task(item: dict) -> dict:
-                        if args.path == "orchestrator":
-                            return await bench.engine_scenario(item["scenario"], data["assistant"], True, context)
-                        return await bench.scenario(item["scenario"], data["assistant"])
+                        meter = Meter()
+                        async with bench.client(meter) as client:
+                            if args.path == "base":
+                                row = await bench.scenario(client, item["scenario"], data["assistant"])
+                            else:
+                                row = await bench.engine_scenario(client, item["scenario"], data["assistant"],
+                                                                  args.path == "orchestrator", context)
+                        return {**row, **meter.row()}
 
                     def progress(res: experiments.Result, rep=rep) -> None:
                         o = res.output
@@ -356,9 +404,10 @@ async def main() -> int:
                     if url:
                         print(f"Langfuse: {url}", flush=True)
                 if long_on:
-                    tasks.append(await bench.long_task(data["long_task"], data["assistant"],
-                                                       args.runs or data["long_task"]["runs"]))
-                    chats.append(await bench.long_chat(data["long_chat"], data["assistant"]))
+                    async with bench.client() as client:
+                        tasks.append(await bench.long_task(client, data["long_task"], data["assistant"],
+                                                           args.runs or data["long_task"]["runs"]))
+                        chats.append(await bench.long_chat(client, data["long_chat"], data["assistant"], context))
                     print(f"[{rep + 1}/{args.r}] uzun sohbet: hatırladı={chats[-1]['recalled']}", flush=True)
         finally:
             await http.post("/key/delete", headers={"Authorization": f"Bearer {s.litellm_master_key}"},

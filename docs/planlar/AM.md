@@ -417,3 +417,10 @@ kipiyle yapılır; gösterim sohbette zaten sıralı ilerliyor.
 - LLM-as-judge: kurallı denetim yetmezse eklenir.
 - Gerçek sandbox ve tarayıcı.
 - Orkestratör yolu: AM3'te aynı setle ölçülür.
+
+## Sunucu ölçümü sonrası (2026-10-31)
+
+İlk ölçüm (`hisar-qwen3.8-27b`): `base` 15/20, `orchestrator` 15/20; üç orkestratör kalışı soru puanının hatası (model
+soruyor, "?" yok). Yollar plan, skill ve motor bakımından da farklıydı; sonuç orkestratöre bağlanamaz, karar verilmedi.
+Ölçüm düzeltmesi: `path=engine` (gerçek motor, aynı skill'ler, alt görev kapalı), çağrı başına jeton dağılımı, soru
+kalıpları, görev başına HTTP istemcisi, uzun sohbet gerçek motor ve özetle. Davranış düzeltmeleri bu ölçümden sonra.
