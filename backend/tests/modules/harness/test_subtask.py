@@ -111,6 +111,18 @@ async def test_tenant_limit_refuses_new_subtask_and_zero_means_unlimited():
     assert [s["ok"] for s in steps if s["tool"] == "sub_task:general"] == [True, False]
 
 
+async def test_run_call_budget_is_shared_with_subtasks():
+    """Çağrı sınırı koşunun toplamıdır: alt görev hakkı doldurunca yeni alt görev reddedilir, model cevap verir."""
+    model = ScriptedModel(tool_call("sub_task", {"skill": "general", "task": "Oku"}),
+                          tool_call("jira__searchJiraIssuesUsingJql", {"jql": "x"}), tool_call("SubTaskResult", RESULT),
+                          tool_call("sub_task", {"skill": "general", "task": "Yine"}), answer("Bitti."))
+    limits = Limits(mcp_action_ttl_s=900, agent_tool_calls_per_run=2)
+    out = await _runner(model, ORCH, (skill(),), limits).handle(PORTAL, ask(), run_id=uuid.uuid4())
+    steps = out.body["metadata"]["steps"]
+    assert [s["ok"] for s in steps if s["tool"] == "sub_task:general"] == [True, False]
+    assert out.body["choices"][0]["message"]["content"] == "Bitti."
+
+
 async def test_setting_off_changes_nothing():
     plain = Definition("medium", "Sen analistsin.", (), 0.1)
     assert "subtasks" not in plain.to_dict() and "plan_approval" not in plain.to_dict()

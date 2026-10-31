@@ -331,7 +331,7 @@ class AgentEngine:
         summary = await summary_layer(model, self._limits, tenant, room, history_cap if summarize_history else None)
         agent = build_agent(model, list(tools.values()), system_prompt,
                             [middleware, *([summary] if summary else []), context_budget(room, measured),
-                             *plan_layer(plan_on), *await call_limit_layer(self._limits, tenant), *layers],
+                             *plan_layer(plan_on), *await call_limit_layer(self._limits, tenant, shared), *layers],
                             checkpointer=saver, context_schema=RunContext, response_format=response_format)
         config: dict = {"recursion_limit": 10 * (max_turns + 2)}
         if saver is not None:                  # kök: kendi thread'i; alt asistan kökünkini iç içe kullanır

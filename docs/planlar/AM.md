@@ -429,3 +429,8 @@ Fark ölçümü: `engine` 17/20, 17.011 jeton; `orchestrator` 18/20, 21.138 jeto
 aracı metni kısa, `agent_tool_calls_per_run = 15`, orkestratörde yazma alt göreve, `context_summary_keep = 4`, kartta
 biten senaryo argümandan puanlanır, raporda alt görev sayısı. Orkestratör asistan ayarı olarak kalır, varsayılan kapalı.
 Başarı ölçütü ve sonuç yeniden ölçümde (TL, sunucu).
+
+İkinci ölçüm: `engine` 18/20, 6.883 jeton (-%60); `orchestrator` 19/20, 11.937 jeton. Düzeltmeler (TL onayı 2026-10-31):
+yazmadan önce arama kuralı (`system.md`), belirsiz istekte alt görev açmama, çağrı hakkı koşu toplamı, düzeltme ipucu
+sistem notu, `context_summary_keep` tekrar 8. Özet ayarları operatör konsolunda kurum başına; tablo varsayılanı önerilen
+değer olarak gösterir.

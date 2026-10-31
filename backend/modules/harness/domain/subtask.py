@@ -63,10 +63,12 @@ def browser_write_scope(skill: Skill | None) -> bool:
 @dataclass(frozen=True)
 class SharedSessions:
     """Kökün oturumları (ortak çalışma alanı): alt görev aynı sandbox'ı ve tarayıcıyı kullanır; açılış, teslim ve
-    kapanış kökte. `browser_write`: bu alt görevin kapsamı tarayıcıda yazmaya izin veriyor mu."""
+    kapanış kökte. `browser_write`: bu alt görevin kapsamı tarayıcıda yazmaya izin veriyor mu. `calls_left`: koşunun
+    araç çağrısı hakkından kalan; alt görev bundan fazlasını harcamaz."""
     code: Any = None
     browser: Any = None
     browser_write: bool = False
+    calls_left: int | None = None
 
 
 def tool_schema(assistant: AssistantDefinition) -> dict:
@@ -76,7 +78,8 @@ def tool_schema(assistant: AssistantDefinition) -> dict:
         "name": SUB_TASK_TOOL,
         "description": ("İşin bir parçasını ayrı, temiz bağlamlı bir alt ajana yaptırır; sonucu tipli döner. Farklı "
                         "araç gerektiren adımlar, bağımsız toplama işleri ve bağlamı şişirecek büyük okumalar için "
-                        "kullan. "
+                        "kullan. İstek belirsizse (kapsam, hedef ya da alıcı belli değilse) alt görev açma, önce "
+                        "kullanıcıya sor. "
                         "Yazma işlemleri (kayıt açma, güncelleme, form gönderme) yalnızca alt görevde yapılır: yazma "
                         "gerekiyorsa kullanıcıdan metinle onay isteme, işi alt göreve ver; onay kartı oradan çıkar. "
                         f"Skill'ler: {when or 'yok'}."),

@@ -75,6 +75,8 @@ def delegate_tool(schema: dict, run: Callable[[dict, str], Awaitable[str]], subt
 
 # Model geçidinin geçici hataları: yedek model bir kez denenir (ADR-050)
 TRANSIENT = frozenset({"gateway_unavailable", "model_timeout"})
+# İpucu kullanıcı iletisi biçiminde gider: model onu kullanıcının sözü sanıp özür diliyordu (ölçüm 2026-10-31)
+_HINT_NOTE = "[Sistem notu, kullanıcı yazmadı. Özür dileme, bu nottan söz etme; doğrudan cevap ver.] "
 _HINTS = {
     "empty": "Önceki cevabın boştu. Gerekiyorsa uygun aracı çağır; değilse kullanıcıya Türkçe, kısa bir cevap yaz.",
     "invalid_args": "Önceki araç çağrının argümanı geçerli bir JSON nesnesi değildi. Aracı şemasına uygun, geçerli "
@@ -222,7 +224,7 @@ class HisarMiddleware(AgentMiddleware):
         attempt, hint = 0, None
         while True:
             req = base if hint is None else base.override(
-                messages=[*messages, HumanMessage(content=hint, id=f"{INJECTED_PREFIX}hint-{attempt}")])
+                messages=[*messages, HumanMessage(content=_HINT_NOTE + hint, id=f"{INJECTED_PREFIX}hint-{attempt}")])
             if self.fallback_used:
                 req = req.override(model=self._fallback)
             started = time.monotonic()

@@ -55,7 +55,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `chat_attachments_per_hour` | tenant | 30 | portal-api: kişi başına saatlik ek yükleme (`rate_limited`) | **ADR-038 — uygulanıyor** |
 | `request_output_tokens` | tenant | 8 000 | agent-service | **0.4 — uygulanıyor** |
 | `agent_max_turns` | tenant | 64 | agent-service: koşu başına araç turu tavanı; asistanın kendi sınırı (sihirbaz › Davranış › Araç turu sınırı, 1–64, varsayılan 8) bunun altında kalır (TB1.3); kaçak döngüye karşı bağlam bütçesi, sandbox oturum süresi | **1.5 — uygulanıyor** |
-| `agent_tool_calls_per_run` | tenant | 15 | Koşu başına araç çağrısı (kök ve her alt görev için ayrı); tur sınırı aynı turdaki paralel çağrıları saymaz. Aşan çağrı reddedilir, model elindekiyle cevap verir (çerçevenin `ToolCallLimitMiddleware`'i); 0 = sınırsız | **AM — uygulanıyor** |
+| `agent_tool_calls_per_run` | tenant | 15 | Koşu başına araç çağrısı (kök ve alt görevlerin toplamı; süren paralel alt görevler anlık sayılmaz); tur sınırı aynı turdaki paralel çağrıları saymaz. Aşan çağrı reddedilir, model elindekiyle cevap verir (çerçevenin `ToolCallLimitMiddleware`'i); 0 = sınırsız | **AM — uygulanıyor** |
 | `agent_concurrency` | tenant | 3 | agent-service semaforu (süreç içi) | **1.5 — uygulanıyor** |
 | `tool_call_timeout_s` | tenant | 30 | agent-service | **1.5 — uygulanıyor** |
 | `context_chunks` | tenant | 8 | rag-service `top_k` tavanı | **1.4 — uygulanıyor** |
@@ -109,7 +109,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `sandbox_workspaces_per_tenant` | tenant | 20 | Kurumun aynı anda tuttuğu kalıcı çalışma alanı (kümede kalıcı disk kotası); doluysa oturum geçici açılır, alan saklanmaz | **M1 — kümede** |
 | `agent_fallback_enabled` | tenant | 1 | 1: denemeler tükenince ya da model geçidi düşünce yedek rol (`models.toml` `fallbacks`) bir kez denenir; kurtarılamazsa `empty_answer` | **H10 — uygulanıyor** |
 | `context_summary_trigger_pct` | tenant | 70 | Konuşma bağlam bütçesinin bu yüzdesini aşınca eski kısım özetlenir (portal konuşmasında en çok `chat_history_tokens`); 0 = kapalı | **AM2 (ADR-082) — uygulanıyor** |
-| `context_summary_keep` | tenant | 4 | Özetten sonra aynen kalan son ileti (8 iken uzun cevaplarda neredeyse her turda yeniden özetliyordu, ölçüm 2026-10-31) | **AM2 (ADR-082) — uygulanıyor** |
+| `context_summary_keep` | tenant | 8 | Özetten sonra aynen kalan son ileti; 4 denendi, özet sıklığını değiştirmedi (ölçüm 2026-10-31). Operatör konsolundan kurum başına değişir | **AM2 (ADR-082) — uygulanıyor** |
 | `context_summary_tokens` | tenant | 1500 | Özetin tavanı (çıktı token) | **AM2 (ADR-082) — uygulanıyor** |
 | `subtasks_per_run` | tenant | 0 | Koşu başına alt görev; 0 = sınırsız; kurum Ayarlar › Görev ayarları'ndan koyar | **AM3 (ADR-083) — uygulanıyor** |
 | `run_token_budget` | tenant | 0 | Koşu başına toplam jeton; aşılınca yeni alt görev yok; 0 = sınırsız | **AM3 (ADR-083) — uygulanıyor** |

@@ -83,11 +83,18 @@ class SubTaskTool:
         self._slots: asyncio.Semaphore | None = None
         self._started = 0
 
+    def _calls_used(self) -> int:
+        """Koşunun bugüne kadarki araç çağrıları (kök ve biten alt görevler); süren paralel alt görev sayılmaz."""
+        return sum(1 + len(s.children) for s in self.run.result.steps)
+
     async def _refused(self, tenant: uuid.UUID) -> str | None:
         """Kurumun Ayarlar'dan koyduğu sınırlar (0 = sınırsız)."""
         most = await self.limits.get(tenant, Limit.SUBTASKS_PER_RUN)
         if most and self._started >= most:
             return f"Bu koşuda alt görev sınırı doldu ({most}); elindekilerle cevap ver."
+        calls = await self.limits.get(tenant, Limit.AGENT_TOOL_CALLS_PER_RUN)
+        if calls and self._calls_used() >= calls:
+            return "Bu koşunun araç çağrısı hakkı doldu; elindekilerle cevap ver."
         budget = await self.limits.get(tenant, Limit.RUN_TOKEN_BUDGET)
         if budget and self.run.result.usage["total_tokens"] >= budget:
             return "Bu koşunun jeton bütçesi doldu; elindekilerle cevap ver."
@@ -125,6 +132,8 @@ class SubTaskTool:
                 if self.deadline is not None:
                     limit = max(1.0, min(limit, self.deadline - time.monotonic()))
                 content = task + (f"\n\nBeklenen çıktı: {expected}" if expected else "")
+                calls = await self.limits.get(tenant, Limit.AGENT_TOOL_CALLS_PER_RUN)
+                calls_left = max(1, calls - self._calls_used()) if calls else None
                 async with self._slots:
                     entered = await self.gate.try_enter(tenant, await self.limits.get(tenant, Limit.AGENT_CONCURRENCY))
                     try:
@@ -133,7 +142,7 @@ class SubTaskTool:
                                 ctx, scoped, [{"role": "user", "content": content}], self.collections, None,
                                 write=write, depth=1, chain=(*self.chain, assistant.slug),
                                 deadline=time.monotonic() + limit, scope=scope, result=child, resuming=self.resuming,
-                                shared=replace(self.shared, browser_write=allow_write),
+                                shared=replace(self.shared, browser_write=allow_write, calls_left=calls_left),
                                 response_format=SubTaskResult), timeout=limit)
                     finally:
                         if entered:

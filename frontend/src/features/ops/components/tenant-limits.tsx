@@ -39,6 +39,9 @@ const LABELS: Record<string, [string, "tokens" | "bytes" | "days" | "seconds" | 
   request_output_tokens: [k("İstek başına çıktı"), "tokens"],
   agent_max_turns: [k("Ajan tur sınırı"), "count"],
   agent_tool_calls_per_run: [k("Koşu başına araç çağrısı (0 = sınırsız)"), "count"],
+  context_summary_trigger_pct: [k("Özet eşiği: bağlam bütçesinin yüzdesi (0 = kapalı)"), "count"],
+  context_summary_keep: [k("Özetten sonra kalan son ileti"), "count"],
+  context_summary_tokens: [k("Özetin en çok uzunluğu"), "tokens"],
   agent_concurrency: [k("Eşzamanlı asistan"), "count"],
   tool_call_timeout_s: [k("Araç zaman aşımı"), "seconds"],
   context_chunks: [k("Aramada en çok parça"), "count"],
@@ -139,7 +142,7 @@ export function TenantLimits({ slug }: { slug: string }) {
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("Kısıt")}</TableHead>
-                  <TableHead className="text-right">{t("Varsayılan")}</TableHead>
+                  <TableHead className="text-right">{t("Önerilen varsayılan")}</TableHead>
                   <TableHead className="text-right">{t("Bu kurum")}</TableHead>
                   <TableHead className="sr-only">{t("İşlemler")}</TableHead>
                 </TableRow>
