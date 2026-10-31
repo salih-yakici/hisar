@@ -203,12 +203,13 @@ async def test_tool_call_limit_counts_parallel_calls_and_model_still_answers():
     assert len(model.calls) == 2
 
 
-async def test_turn_limit_forces_answer_without_tools():
+async def test_turn_limit_forces_answer_with_tool_choice_none():
     model = ScriptedModel(tool_call("calculate", {"expression": "1+1"}, "c0"),
                           tool_call("calculate", {"expression": "1+1"}, "c1"), answer("2 [1]"))
     out = await runner(model, Limits(agent_max_turns=2)).handle(CALLER, body())
-    tools_offered = ["tools" in b for _, b in model.calls]
-    assert tools_offered == [True, True, False]                             # 2 tur, sonra araçsız son çağrı
+    # 2 tur, sonra `tool_choice: none`: araç listesi kalır (kaldırılınca güçlü model boş dönüyordu), çağrı yapılamaz
+    assert [b.get("tool_choice") for _, b in model.calls] == [None, None, "none"]
+    assert all("tools" in b for _, b in model.calls)
     assert len(out.body["metadata"]["steps"]) == 2
 
 
@@ -1229,8 +1230,8 @@ async def test_turn_limit_holds_when_summary_folds_earlier_rounds():
     agent_calls = [b for _, b in model.calls if "Özetlenecek iletiler" not in json.dumps(b["messages"],
                                                                                       ensure_ascii=False)]
     assert getattr(model, "summaries", 0) >= 1
-    with_tools = [b for b in agent_calls if b.get("tools")]
-    assert len(with_tools) == 2 and not agent_calls[-1].get("tools")      # iki tur, sonra araçsız cevap
+    callable_tools = [b for b in agent_calls if b.get("tools") and b.get("tool_choice") != "none"]
+    assert len(callable_tools) == 2 and agent_calls[-1]["tool_choice"] == "none"      # iki tur, sonra yalnızca cevap
 
 
 async def test_portal_conversation_summary_mode_folds_history_and_returns_new_summary():

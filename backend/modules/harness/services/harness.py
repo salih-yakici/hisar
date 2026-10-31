@@ -4,7 +4,8 @@ Döngü, durum ve araç yürütme çerçevesi LangChain'in (`create_agent` → L
 `HisarMiddleware`'de:
 - **araç izin listesi**: modele yalnızca bu çalıştırmaya verilen araçlar gider (model uydurduğu bir araç adını
   çağırsa da çerçeveye düşmez),
-- **tur sınırı**: `max_turns` araç turundan sonra model araçsız çağrılır, cevap vermek zorunda kalır,
+- **tur sınırı**: `max_turns` araç turundan sonra model `tool_choice: none` ile çağrılır, cevap vermek zorunda kalır
+  (araç listesi kaldırılınca güçlü model boş dönüyordu, ölçüm 2026-10-31),
 - **bağlam bütçesi** ve **kullanım** (çağıranın kancalarıyla, ADR-032),
 - araç yürütme ToolNode'da; kesişen kaygılar (politika, kurum kuralı, onay, adım, iz) `tool_middleware`'de (H20),
 - **cevap denetimi** (ADR-050): boş cevap ya da geçersiz araç argümanı aynı turda düzeltme ipucuyla yeniden istenir;
@@ -218,9 +219,12 @@ class HisarMiddleware(AgentMiddleware):
                                ) -> ModelResponse:
         rounds = max(_tool_rounds(request.messages), self._rounds_seen)
         limited = rounds >= self._max_turns
-        tools = [] if limited else [t for t in request.tools if _tool_name(t) in self._allowed]
+        # Tipli sonuçlu alt görevde çerçeve kendi aracını zorlar: sınırda liste boşalır, karışmaz
+        tools = [] if limited and request.response_format is not None else [
+            t for t in request.tools if _tool_name(t) in self._allowed]
         messages = list(request.messages)
-        base = request.override(tools=tools, messages=messages)
+        base = request.override(tools=tools, messages=messages, tool_choice="none" if limited and tools else
+                                request.tool_choice)
         attempt, hint = 0, None
         while True:
             req = base if hint is None else base.override(

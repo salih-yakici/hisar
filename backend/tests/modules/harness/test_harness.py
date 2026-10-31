@@ -75,11 +75,11 @@ async def test_framework_tools_never_reach_model_and_body_shape_is_unchanged():
     assert out["messages"][-1].content == "2"
 
 
-async def test_turn_limit_forces_answer_without_tools():
+async def test_turn_limit_forces_answer_with_tool_choice_none():
     endless = [_call({"expression": str(i)}) for i in range(5)]
     gw, ran = Gateway(*endless), []
     out = await _agent(gw, ran, max_turns=2).ainvoke({"messages": [HumanMessage("x")]})
-    assert len(ran) == 2 and "tools" not in gw.bodies[2][1]                     # 3. çağrı araçsız
+    assert len(ran) == 2 and gw.bodies[2][1]["tool_choice"] == "none"           # 3. çağrı araç çağıramaz
     assert not out["messages"][-1].tool_calls
 
 

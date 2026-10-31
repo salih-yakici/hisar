@@ -58,10 +58,11 @@ class GatewayChatModel(BaseChatModel):
 
     def bind_tools(self, tools: Sequence[dict | type | Callable | BaseTool], *, tool_choice: Any = None,
                    **kwargs: Any):
-        return self.bind(tools=[_openai_tool(t) for t in tools], **kwargs)
+        choice = {"tool_choice": tool_choice} if tool_choice else {}
+        return self.bind(tools=[_openai_tool(t) for t in tools], **choice, **kwargs)
 
     # --- gövde ------------------------------------------------------------------------------------------
-    def _body(self, messages: list[BaseMessage], tools: list[dict] | None) -> dict:
+    def _body(self, messages: list[BaseMessage], tools: list[dict] | None, tool_choice: Any = None) -> dict:
         body: dict = {"model": self.model_name, "temperature": self.temperature,
                       "messages": [to_openai(m) for m in messages]}
         if self.max_tokens:
@@ -73,6 +74,8 @@ class GatewayChatModel(BaseChatModel):
             body["user"] = self.end_user
         if tools:
             body["tools"] = tools
+            if tool_choice:
+                body["tool_choice"] = tool_choice
         if self.on_body is not None:
             self.on_body(body)
         return body
@@ -83,7 +86,8 @@ class GatewayChatModel(BaseChatModel):
     async def _agenerate(self, messages: list[BaseMessage], stop: list[str] | None = None,
                          run_manager: AsyncCallbackManagerForLLMRun | None = None, **kwargs: Any) -> ChatResult:
         gateway: ModelGateway = self.gateway
-        response = await gateway.complete(self.caller, self._body(messages, kwargs.get("tools")))
+        response = await gateway.complete(self.caller, self._body(messages, kwargs.get("tools"),
+                                                                 kwargs.get("tool_choice")))
         message = response["choices"][0]["message"]
         ai = from_openai(message)
         ai.usage_metadata = _usage(response.get("usage") or {})
@@ -94,7 +98,8 @@ class GatewayChatModel(BaseChatModel):
                        **kwargs: Any) -> AsyncIterator[ChatGenerationChunk]:
         gateway: ModelGateway = self.gateway
         acc = ChunkAccumulator()
-        async for chunk in await gateway.stream_chat(self.caller, self._body(messages, kwargs.get("tools"))):
+        async for chunk in await gateway.stream_chat(self.caller, self._body(messages, kwargs.get("tools"),
+                                                                                   kwargs.get("tool_choice"))):
             text = acc.feed(chunk)
             if text:
                 piece = ChatGenerationChunk(message=AIMessageChunk(content=text))

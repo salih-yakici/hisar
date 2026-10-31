@@ -437,3 +437,7 @@ değer olarak gösterir.
 
 Üçüncü ölçüm: `engine` 17/20, 6.157 jeton; `orchestrator` 20/20, 8.544 jeton; `paralel-web` `engine`'de `empty_answer`.
 Tahmin: tur sınırında araçsız çağrı boş dönüyor. Önce tanı (rapor içeriksiz yazar), sonra düzeltme (TL onayı 2026-10-31).
+
+Tanı (2026-10-31, `paralel` 4 tekrar): boş cevapların ikisi de 12 araçlı turdan sonra araçsız çağrıda, üç denemede metin
+0, akıl yürütme 0. Düzeltme: sınırda `tool_choice: none`; `system.md` v3 aynı hatayı tekrar denememe kuralı. Risk: araç
+metni cevaba düşerse ölçümde görünür; o zaman vLLM `--exclude-tools-when-tool-choice-none` değerlendirilir.
