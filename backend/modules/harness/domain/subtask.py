@@ -53,7 +53,7 @@ def narrowed(assistant: AssistantDefinition, skill: Skill | None) -> AssistantDe
         code_exec=assistant.code_exec and "code" in scope,
         browser=assistant.browser and (browser_write or "browser" in scope),
         skills=(skill,) if skill is not None and skill.files else (), delegates=(), planning=False, task_memory=False,
-        subtasks=False, plan_approval=False)
+        subtasks=False, plan_approval=False, user_memory=False, assistant_memory=False)
 
 
 def browser_write_scope(skill: Skill | None) -> bool:

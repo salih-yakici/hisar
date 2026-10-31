@@ -23,6 +23,7 @@ from modules.harness.domain.decision import kind_of
 from modules.harness.domain.policy import auto_approved, task_auto
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.tasks import write_digest
+from modules.harness.services.long_memory import PROPOSE_MEMORY
 from modules.harness.services.tool_middleware import (
     PLAN_TOOL,
     Handler,
@@ -39,6 +40,7 @@ log = logging.getLogger("hisar.agent")
 
 
 PLAN_BINDING = McpBinding("", "Plan", PLAN_TOOL, "Yapılacaklar listesi", {}, "plan", write=True)
+MEMORY_BINDING = McpBinding("", "Asistan belleği", PROPOSE_MEMORY, "Asistan belleğine not", {}, "memory", write=True)
 
 
 def needs_plan_approval(request: ToolCallRequest, run: ToolRun) -> bool:
@@ -63,7 +65,9 @@ class WriteGate(AgentMiddleware):
     async def awrap_tool_call(self, request: ToolCallRequest, handler: Handler) -> Any:
         run, binding = self._run, self._run.binding(request)
         if request.tool_call["name"] == PLAN_TOOL and needs_plan_approval(request, run):
-            return await self._plan_approval(request, handler)
+            return await self._card_approval(PLAN_BINDING, request, handler)
+        if request.tool_call["name"] == PROPOSE_MEMORY:
+            return await self._card_approval(MEMORY_BINDING, request, handler)
         if binding is None or not binding.write:
             return await handler(request)
         args, call_id, ctx = _args(request), str(request.tool_call.get("id") or ""), _ctx(request)
@@ -105,10 +109,10 @@ class WriteGate(AgentMiddleware):
                 await run.pending.failed(ctx.caller.tenant_id, action_id)
         return response
 
-    async def _plan_approval(self, request: ToolCallRequest, handler: Handler) -> Any:
-        """İlk plan kullanıcıya sorulur (AM3): kart, düzenle, reddet; onay kodu yazma aracıyla aynı. Reddedilirse plan
-        yazılmaz, model nota göre sürer."""
-        approval = await self._await_approval(PLAN_BINDING, _args(request), str(request.tool_call.get("id") or ""),
+    async def _card_approval(self, binding: McpBinding, request: ToolCallRequest, handler: Handler) -> Any:
+        """İlk plan (AM3) ve asistan belleği (AM5) kullanıcıya sorulur: kart, düzenle, reddet; onay kodu yazma aracıyla
+        aynı. Reddedilirse yazılmaz, model nota göre sürer."""
+        approval = await self._await_approval(binding, _args(request), str(request.tool_call.get("id") or ""),
                                               _ctx(request))
         if isinstance(approval, str):
             return _message(request, approval)

@@ -8,6 +8,7 @@ import re
 import time
 import uuid
 from collections.abc import AsyncIterator
+from typing import Any
 
 from hisar_core import metrics
 from hisar_core.errors import AppError
@@ -152,3 +153,25 @@ async def finish_answer(result: AgentResult, answer: str, assistant: AssistantDe
         log.warning("agent.empty_answer", extra={"retries": result.retries, "fallback": result.fallback_used})
         raise EmptyAnswer(result)
     return result
+
+
+TRACE_MAX = 190
+
+
+def add_usage(result: AgentResult, message: Any) -> None:
+    usage = message.usage_metadata or {}
+    for key, value in (("prompt_tokens", usage.get("input_tokens")), ("completion_tokens", usage.get("output_tokens")),
+                       ("total_tokens", usage.get("total_tokens"))):
+        if isinstance(value, int):
+            result.usage[key] += value
+
+
+def trace_event(result: AgentResult, kind: str, data: dict) -> None:
+    if kind == "retry":
+        result.retries += 1
+    elif kind == "fallback":
+        result.fallback_used = True
+    elif kind == "model" and data.get("problem") == "empty_final":
+        result.turn_limited = True
+    if len(result.trace) < TRACE_MAX:
+        result.trace.append({"k": kind, **data})

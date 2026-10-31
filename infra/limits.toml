@@ -72,6 +72,12 @@ agent_fallback_enabled = 1           # 1: denemeler tükenince ya da model geçi
 context_summary_trigger_pct = 70     # AM2: konuşma bağlam bütçesinin %70'ini aşınca eski kısım özetlenir (0 = kapalı)
 context_summary_keep = 8             # AM2: özetten sonra aynen kalan son ileti
 context_summary_tokens = 1500        # AM2: özetin tavanı (token)
+memory_enabled = 1                   # AM5: kurum belleği kapatabilir; asistan ayarı ayrıca gerekir (varsayılan kapalı)
+memory_items_per_scope = 100         # AM5: kullanıcı başına ya da asistan başına not
+memory_note_chars = 500              # AM5: notun uzunluğu
+memory_recall_top_k = 5              # AM5: koşu başında bağlama giren not (kapsam başına)
+memory_min_score_pct = 30            # AM5: kosinüs benzerliği eşiği; ölçümle netleşir
+memory_retention_days = 365          # AM5: notun saklama süresi; 0 = süresiz
 subtasks_per_run = 0                 # AM3: koşu başına alt görev; 0 = sınırsız (kurum Ayarlar'dan koyar)
 run_token_budget = 0                 # AM3: koşu başına toplam jeton; aşılınca yeni alt görev yok; 0 = sınırsız
 subtask_output_chars = 6000          # AM3: alt görev sonucunun orkestratöre giden kısmı

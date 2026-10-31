@@ -52,6 +52,8 @@ class AssistantDefinition:
     browser: bool = False           # web tarayıcısı (TA, ADR-078)
     subtasks: bool = False          # işi skill kapsamlı alt görevlere böler (AM3, ADR-083)
     plan_approval: bool = False     # ilk plan kullanıcı onayına düşer (AM3)
+    user_memory: bool = False       # kullanıcı belleği (AM5, ADR-084)
+    assistant_memory: bool = False  # asistan belleği, onay kartıyla (AM5)
 
     @classmethod
     def from_definition(cls, slug: str, name: str, d: Definition,
@@ -75,7 +77,8 @@ class AssistantDefinition:
                    skills=select(d.skills, skills or {}, skills_snapshot).tasks, sealed=sealed,
                    hide_tools=sealed and hide_tools, canary=canary if sealed else None,
                    planning=d.planning, task_memory=d.task_memory, browser=d.browser,
-                   subtasks=d.subtasks, plan_approval=d.plan_approval)
+                   subtasks=d.subtasks, plan_approval=d.plan_approval, user_memory=d.user_memory,
+                   assistant_memory=d.assistant_memory)
 
 
 NO_COLLECTIONS_ANSWER = (

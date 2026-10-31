@@ -12,6 +12,7 @@ import logging
 import uuid
 from collections.abc import Awaitable, Callable
 from datetime import date
+from functools import partial
 from typing import Any
 
 from langchain_core.messages import AIMessage, AIMessageChunk
@@ -65,8 +66,16 @@ from modules.harness.services.harness import (
     hisar_tool,
 )
 from modules.harness.services.harness_tools import DelegateTool, SearchTool
+from modules.harness.services.long_memory import (
+    PROPOSE_MEMORY,
+    PROPOSE_MEMORY_SCHEMA,
+    REMEMBER_USER,
+    REMEMBER_USER_SCHEMA,
+    memory_context,
+    open_memory,
+)
 from modules.harness.services.run_layers import limit_layer, plan_layer
-from modules.harness.services.run_result import finish_answer
+from modules.harness.services.run_result import add_usage, finish_answer, trace_event
 from modules.harness.services.run_resume import resume_thread, sealed_thread
 from modules.harness.services.subtask_tool import SubTaskTool, scoped_browser
 from modules.harness.services.task_memory import RECALL, RECALL_SCHEMA, REMEMBER, REMEMBER_SCHEMA, MemoryTools
@@ -87,7 +96,6 @@ from modules.harness.services.toolbox import Toolbox
 log = logging.getLogger("hisar.agent")
 ATTACHMENT_TOOL_RESERVE = 4000      # ekli dosya varken doküman araması çıktısına bırakılan pay (token)
 MCP_SCHEMA_SHARE = 0.5              # bağlı sistem araç şemalarına ayrılan en çok pay (girdi bütçesinin)
-TRACE_MAX = 190
 
 
 class AgentEngine:
@@ -156,6 +164,8 @@ class AgentEngine:
         # Uzun işte plan (AM2): asistan ayarıyla her kanalda, kök çalıştırmada (alt asistan plan yazmaz)
         task_run = ctx.channel == "task" and bool(ctx.caller.task_id) and depth == 0
         memory_on = task_run and assistant.task_memory and self._stores is not None
+        long_memory = await open_memory(ctx, assistant, self._limits, self._stores, lambda text: self._models.embed(
+            caller, self._model_name("embedding"), text)) if depth == 0 else None
         plan_on = assistant.planning and depth == 0
         # Katmanlı talimat (docs/19 §3.1): platform kuralları > kurum talimatı > asistanın görevi > ortam
         env = Environment(
@@ -168,7 +178,7 @@ class AgentEngine:
                     "\"[kuru çalıştırma]\" etiketiyle gelir. Değişikliğin yapıldığını söyleme.",)
                    if write == "dry_run" and (any(b.write for b in mcp.values()) or web_write) else ()) + (
                 (CODE_ENVIRONMENT,) if code is not None else ()) + ((BROWSER_HINT,) if browser is not None else ())
-                + ((TASK_MEMORY_HINT,) if memory_on else ()),
+                + ((TASK_MEMORY_HINT,) if memory_on else ()) + (await memory_context(long_memory, messages)),
             # Bağlı sisteme ulaşılamadı: dokümansız asistanda kaynak koruması yok, uydurmasın diye açıkça söylenir
             unreachable=bool(assistant.mcp) and not mcp)
         system_prompt = compose(self._harness, await self._store.tenant_instructions(tenant),
@@ -178,7 +188,8 @@ class AgentEngine:
         result.harness_version = self._harness.version if self._harness else None
         tool_schemas = toolbox.schemas() + ([delegate_schema(delegates)] if delegates else []) + (
             [subtask_schema(assistant)] if subtasks else []) + (
-            [SEARCH_TOOLS_SCHEMA] if spare else []) + ([REMEMBER_SCHEMA, RECALL_SCHEMA] if memory_on else [])
+            [SEARCH_TOOLS_SCHEMA] if spare else []) + ([REMEMBER_SCHEMA, RECALL_SCHEMA] if memory_on else []) + (
+            long_memory.schemas() if long_memory else [])
         fixed = message_tokens({"content": system_prompt}) + estimate_tokens(json.dumps(tool_schemas))
         room = budget - fixed
         history_cap = await self._limits.get(tenant, Limit.CHAT_HISTORY_TOKENS)
@@ -204,14 +215,6 @@ class AgentEngine:
             """Bağlam bütçesi (ADR-032): modele giden girdinin en büyüğü (konuşma + sabit kısım)."""
             result.context_tokens = max(result.context_tokens, used + fixed)
 
-        def on_response(message: AIMessage) -> None:
-            usage = message.usage_metadata or {}
-            for key, value in (("prompt_tokens", usage.get("input_tokens")),
-                               ("completion_tokens", usage.get("output_tokens")),
-                               ("total_tokens", usage.get("total_tokens"))):
-                if isinstance(value, int):
-                    result.usage[key] += value
-
         def grounded() -> bool:
             # Onay turu (ADR-040) dayanaklıdır: model kararın sonucunu anlatır
             return not assistant.require_sources or attached or bool(toolbox.sources) or (
@@ -220,16 +223,6 @@ class AgentEngine:
                              or step.tool.startswith(("mcp:", "assistant:", SUB_TASK_STEP)))
                 for step in result.steps)
 
-        def on_event(kind: str, data: dict) -> None:
-            if kind == "retry":
-                result.retries += 1
-            elif kind == "fallback":
-                result.fallback_used = True
-            elif kind == "model" and data.get("problem") == "empty_final":
-                result.turn_limited = True
-            if len(result.trace) < TRACE_MAX:
-                result.trace.append({"k": kind, **data})
-
         # Kesintili çalıştırma (ADR-044): onay gereken yazma aracı varsa durum checkpointer'da tutulur
         # Alt asistanlar yazma önerebilir (ADR-054): onay mümkünse bu çalıştırma da durdurulabilir olmalı
         # Arka plan koşusu (DBOS, H20 adım 7b) her zaman checkpointer'lı: işçi düşerse grafik kaldığı yerden sürer
@@ -237,7 +230,7 @@ class AgentEngine:
             (bool(delegates) or subtasks or assistant.plan_approval) and ctx.approvals_ready
             and channel in ("portal", "api", "embed")) \
             or ((subtasks or assistant.plan_approval) and channel == "task") or ctx.durable \
-            or ctx.thread is not None
+            or ctx.thread is not None or bool(long_memory and long_memory.can_propose)
         # Alt asistan kökün checkpointer'ını iç içe grafik olarak kullanır (LangGraph ad alanı): kendi saver'ı yok
         saver = await self._checkpoints(tenant) if pausable and not nested and self._checkpoints is not None \
             else None
@@ -274,7 +267,8 @@ class AgentEngine:
         # Araç katmanları (H20 adım 2): kesişen kaygılar ara katman, yürütme ToolNode'da
         tool_run = ToolRun(assistant, write, toolbox, result, timeout_s, self._limits, approvals, thread=thread,
                            pending=self._pending, directory=self._mcp_directory, hint=self._setup.hint,
-                           harness_tools=frozenset({DELEGATE_TOOL, SUB_TASK_TOOL, SEARCH_TOOLS, REMEMBER, RECALL}),
+                           harness_tools=frozenset({DELEGATE_TOOL, SUB_TASK_TOOL, SEARCH_TOOLS, REMEMBER, RECALL,
+                                                    REMEMBER_USER, PROPOSE_MEMORY}),
                            autonomy=self._autonomy)
 
         # Harness (ADR-041): LangChain create_agent döngüsü + Hisar middleware'i
@@ -297,9 +291,9 @@ class AgentEngine:
             for n, b in spare.items()]
         allowed = [x["function"]["name"] for x in tool_schemas] + ([PLAN_TOOL] if plan_on else [])
         middleware = HisarMiddleware(allowed=allowed, max_turns=max_turns,
-                                     on_response=on_response,
+                                     on_response=partial(add_usage, result),
                                      retries=await self._limits.get(tenant, Limit.AGENT_EMPTY_RETRIES),
-                                     fallback=fallback, on_event=on_event,
+                                     fallback=fallback, on_event=partial(trace_event, result),
                                      proposed=lambda: result.pending_action is not None)
 
         def execute(name: str, confirmed: bool = False):
@@ -326,6 +320,10 @@ class AgentEngine:
                                  await self._limits.get(tenant, Limit.TASK_MEMORY_ITEMS), tool_run.add_step)
             tools[REMEMBER] = hisar_tool(REMEMBER_SCHEMA, memory.remember)
             tools[RECALL] = hisar_tool(RECALL_SCHEMA, memory.recall)
+        if long_memory is not None:
+            long_memory.add_step = tool_run.add_step
+            tools[REMEMBER_USER] = hisar_tool(REMEMBER_USER_SCHEMA, long_memory.remember_user)
+            tools[PROPOSE_MEMORY] = hisar_tool(PROPOSE_MEMORY_SCHEMA, long_memory.propose)
         layers = tool_layers(tool_run, lambda name: hisar_tool(tools[name].metadata["openai"], execute(name, True)))
         # Bağlam özeti (AM2): bütçe aşılmadan önce eski kısım özetlenir (portal konuşmasında geçmiş eşiğiyle)
         summary = await summary_layer(model, self._limits, tenant, room, history_cap if summarize_history else None)

@@ -747,6 +747,11 @@ export interface components {
              */
             api_write: "off" | "approve" | "auto";
             /**
+             * Assistant Memory
+             * @default false
+             */
+            assistant_memory: boolean;
+            /**
              * Browser
              * @default false
              */
@@ -819,6 +824,11 @@ export interface components {
             temperature: number;
             /** Tools */
             tools: string[];
+            /**
+             * User Memory
+             * @default false
+             */
+            user_memory: boolean;
         };
         /**
          * DelegateIO

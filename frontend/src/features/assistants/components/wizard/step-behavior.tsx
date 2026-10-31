@@ -151,6 +151,34 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
         />
         <Controller
           control={form.control}
+          name="user_memory"
+          render={({ field }) => (
+            <ToggleCard
+              checked={field.value}
+              onChange={field.onChange}
+              title={t("Kullanıcı belleği")}
+              body={t(
+                "Kullanıcının kalıcı tercihlerini sonraki sohbetlerde hatırlar. Kullanıcı Belleğim'den görür, düzeltir, siler."
+              )}
+            />
+          )}
+        />
+        <Controller
+          control={form.control}
+          name="assistant_memory"
+          render={({ field }) => (
+            <ToggleCard
+              checked={field.value}
+              onChange={field.onChange}
+              title={t("Asistan belleği")}
+              body={t(
+                "Bu asistana özgü bilgiyi herkes için hatırlar. Yalnızca asistanı düzenleyebilen kişi onay kartıyla ekler."
+              )}
+            />
+          )}
+        />
+        <Controller
+          control={form.control}
           name="subtasks"
           render={({ field }) => (
             <ToggleCard

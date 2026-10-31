@@ -53,6 +53,8 @@ class DefinitionIO(BaseModel):
     planning: bool = False                                        # otonom görevde uzun işte plan (OT O4)
     subtasks: bool = False
     plan_approval: bool = False
+    user_memory: bool = False                                     # kullanıcı belleği (AM5)
+    assistant_memory: bool = False                                # asistan belleği (AM5)
     task_memory: bool = False                                     # otonom görevde görev belleği (OT O4)
     browser: bool = False                                         # web tarayıcısı (TA, ADR-078)
 

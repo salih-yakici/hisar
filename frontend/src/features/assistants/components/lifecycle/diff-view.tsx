@@ -32,6 +32,8 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
     code_network: t("İnternete çıkabilir"),
     planning: t("Uzun işte plan yap"),
     subtasks: t("İşi alt görevlere böl"),
+    user_memory: t("Kullanıcı belleği"),
+    assistant_memory: t("Asistan belleği"),
     plan_approval: t("Planı önce bana sor"),
     task_memory: t("Görev belleği"),
     browser: t("Web tarayıcısı"),

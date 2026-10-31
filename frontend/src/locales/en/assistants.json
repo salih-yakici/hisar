@@ -422,6 +422,10 @@
   "Görevde": "In tasks",
   "Her görev koşusu temiz başlar; önceki koşulardan yalnızca görev belleğindeki notlar gelir. Sohbette ve API'de etkisizdir.": "Every task run starts clean; only the notes in task memory carry over from earlier runs. No effect in chat or the API.",
   "İşi alt görevlere böl": "Split work into sub-tasks",
+  "Kullanıcı belleği": "User memory",
+  "Asistan belleği": "Assistant memory",
+  "Kullanıcının kalıcı tercihlerini sonraki sohbetlerde hatırlar. Kullanıcı Belleğim'den görür, düzeltir, siler.": "Remembers the user's lasting preferences in later chats. Users can view, correct and delete them in My memory.",
+  "Bu asistana özgü bilgiyi herkes için hatırlar. Yalnızca asistanı düzenleyebilen kişi onay kartıyla ekler.": "Remembers information specific to this assistant for everyone. Only people who can edit the assistant add it, through an approval card.",
   "Planı önce bana sor": "Ask me about the plan first",
   "Asistan ilk planı onaya sunar; onaylamadan işe başlamaz. Otonom görevlerde (kademe 3–4) sorulmaz.": "The assistant submits its first plan for approval and does not start until you approve. Not asked in autonomous tasks (levels 3–4).",
   "Çok adımlı işte her parçayı ayrı bir alt ajan yapar ve yalnızca skill'inin izin verdiği araçları görür. Kayıt açma gibi yazma işlemleri yalnızca yazma izni olan skill'in alt görevinde yapılır.": "In multi-step work each part is done by a separate sub-agent that sees only the tools its skill allows. Write actions such as creating a ticket happen only in a sub-task whose skill allows writing."

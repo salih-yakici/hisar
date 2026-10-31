@@ -2959,6 +2959,11 @@
             "title": "Api Write",
             "type": "string"
           },
+          "assistant_memory": {
+            "default": false,
+            "title": "Assistant Memory",
+            "type": "boolean"
+          },
           "browser": {
             "default": false,
             "title": "Browser",
@@ -3070,6 +3075,11 @@
             "maxItems": 10,
             "title": "Tools",
             "type": "array"
+          },
+          "user_memory": {
+            "default": false,
+            "title": "User Memory",
+            "type": "boolean"
           }
         },
         "required": [

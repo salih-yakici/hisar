@@ -37,7 +37,8 @@ def export_template(slug: str, name: str, description: str | None, definition: D
     clean = Definition(d.model, d.system_prompt, d.tools, d.temperature, d.output_format, d.max_tool_calls, skills,
                        code_exec=d.code_exec, code_network=d.code_network, planning=d.planning,
                        task_memory=d.task_memory, browser=d.browser, subtasks=d.subtasks,
-                       plan_approval=d.plan_approval)
+                       plan_approval=d.plan_approval, user_memory=d.user_memory,
+                       assistant_memory=d.assistant_memory)
     try:
         clean = clean.validated(max_tools, catalog_skills)     # katalog yükleyicisiyle aynı denetim
     except AppError as exc:
@@ -50,7 +51,8 @@ def export_template(slug: str, name: str, description: str | None, definition: D
         "max_tool_calls": clean.max_tool_calls, "tools": list(clean.tools), "skills": list(clean.skills),
         "code_exec": clean.code_exec,
     }
-    for flag in ("code_network", "browser", "planning", "task_memory", "subtasks", "plan_approval"):
+    for flag in ("code_network", "browser", "planning", "task_memory", "subtasks", "plan_approval",
+                 "user_memory", "assistant_memory"):
         if getattr(clean, flag):
             doc[flag] = True
     doc["system_prompt"] = clean.system_prompt

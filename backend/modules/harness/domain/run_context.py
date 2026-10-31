@@ -42,6 +42,7 @@ class RunContext:
     # Portal konuşmasının saklı özeti (AM2): None → özet kipi kapalı (geçmiş pencereyle kırpılır); "" → kip açık,
     # henüz özet yok. Kipte eski geçmiş düşmez, özetlenir; yeni özet cevapla döner, konuşma saklar
     summary: str | None = None
+    memory_admin: bool = False                  # asistan belleği önerebilir (AM5; portal düzenleyebilene verir)
 
 
 def run_context(caller: CallerKey, body: dict, *, approvals_possible: bool, run_id: uuid.UUID | None = None,
@@ -64,7 +65,8 @@ def run_context(caller: CallerKey, body: dict, *, approvals_possible: bool, run_
         dict(inline_files or {}), isinstance(meta.get("hisar_action"), dict), durable and run_id is not None,
         recovering and durable and run_id is not None, thread,
         end_user_if_valid(body.get("user")) if channel == "api" else None,
-        conversation_summary(caller, body) if channel == "portal" else None)
+        conversation_summary(caller, body) if channel == "portal" else None,
+        channel == "portal" and caller.is_portal_chat and meta.get("hisar_memory_admin") is True)
 
 
 SUMMARY_MAX_CHARS = 12000          # saklı özetin modele giden tavanı (özet tavanı token × karakter, pay ile)

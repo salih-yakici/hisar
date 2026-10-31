@@ -119,6 +119,8 @@ function WizardBody({
         code_network: false,
         planning: false,
         subtasks: false,
+        user_memory: false,
+        assistant_memory: false,
         plan_approval: false,
         task_memory: false,
         browser: false,

@@ -71,7 +71,8 @@ def definition_out(d: Definition) -> DefinitionIO:
                         api_write=d.api_write, api_auto_tools=list(d.api_auto_tools),  # type: ignore[arg-type]
                         delegates=[DelegateIO(assistant=x.assistant, when=x.when) for x in d.delegates],
                         code_network=d.code_network, planning=d.planning, task_memory=d.task_memory,
-                        browser=d.browser, subtasks=d.subtasks, plan_approval=d.plan_approval)
+                        browser=d.browser, subtasks=d.subtasks, plan_approval=d.plan_approval,
+                        user_memory=d.user_memory, assistant_memory=d.assistant_memory)
 
 
 def _action(body: AssistantChatIn) -> dict | None:
@@ -85,7 +86,8 @@ def _definition_in(d: DefinitionIO) -> Definition:
                       d.api_write, tuple(d.api_auto_tools),
                       tuple(Delegate(x.assistant, x.when) for x in d.delegates), code_network=d.code_network,
                       planning=d.planning, task_memory=d.task_memory, browser=d.browser, subtasks=d.subtasks,
-                      plan_approval=d.plan_approval)
+                      plan_approval=d.plan_approval, user_memory=d.user_memory,
+                      assistant_memory=d.assistant_memory)
 
 
 

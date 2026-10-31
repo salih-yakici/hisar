@@ -148,6 +148,7 @@ class RunContext(TypedDict, total=False):
     hisar_eval: dict                      # değerlendirme: kayıtlı araç yanıtları (sahte araç ortamı, ADR-047)
     hisar_record: bool                    # değerlendirme kayıt kipi: okumalar canlı, yanıtlar döner
     hisar_workspace: str                  # kalıcı çalışma alanı = konuşma kimliği (ADR-053)
+    hisar_memory_admin: bool              # asistan belleği önerebilir (AM5); yalnızca portal sohbet anahtarından
     hisar_summary: dict                   # portal konuşmasının saklı özeti {text} (AM2); varsa geçmiş özetlenir
     hisar_embed_session: str              # gömme ziyaretçi oturumu
     hisar_embed_user: str

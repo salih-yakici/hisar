@@ -85,6 +85,13 @@ class Limit(StrEnum):
     CONTEXT_SUMMARY_TOKENS = "context_summary_tokens"     # özetin tavanı (çıktı token)
     # AM3 (ADR-083): alt görev; 0 = sınırsız, kurum Ayarlar'dan koyar
     SUBTASKS_PER_RUN = "subtasks_per_run"
+    # AM5 (ADR-084): kullanıcı ve asistan belleği
+    MEMORY_ENABLED = "memory_enabled"                     # 1: bellek açık; asistan ayarı ayrıca gerekir
+    MEMORY_ITEMS_PER_SCOPE = "memory_items_per_scope"     # kullanıcı başına ya da asistan başına not
+    MEMORY_NOTE_CHARS = "memory_note_chars"
+    MEMORY_RECALL_TOP_K = "memory_recall_top_k"           # koşu başında bağlama giren not (kapsam başına)
+    MEMORY_MIN_SCORE_PCT = "memory_min_score_pct"         # kosinüs benzerliği eşiği (yüzde)
+    MEMORY_RETENTION_DAYS = "memory_retention_days"       # 0 = süresiz
     RUN_TOKEN_BUDGET = "run_token_budget"                 # koşu başına toplam jeton; aşılınca yeni alt görev yok
     SUBTASK_OUTPUT_CHARS = "subtask_output_chars"         # alt görev sonucunun orkestratöre giden kısmı
     API_OPERATIONS_PER_CONNECTION = "api_operations_per_connection"   # ADR-051: REST bağlantısında işlem

@@ -73,6 +73,8 @@ async def test_semantic_index_keeps_tenants_apart(pools, tenants):
     assert [i.key for i in found] == ["a", "b"] and found[0].score > found[1].score
     other = await pools.store(globex, index)
     assert await other.asearch(ns, query="vpn", limit=2) == []
+    await store.aput(ns, "c", {"note": "VPN eski"}, ttl=-1)              # süresi dolan görünmez
+    assert "c" not in [i.key for i in await store.asearch(ns, query="vpn", limit=5)]
     await store.adelete(ns, "a")
     assert [i.key for i in await store.asearch(ns, query="vpn", limit=2)] == ["b"]
 

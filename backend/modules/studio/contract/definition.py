@@ -75,12 +75,16 @@ class Definition:
     # onayı: ilk plan kullanıcıya sorulur. Kapalıyken sözlükte yok
     subtasks: bool = False
     plan_approval: bool = False
+    # Bellek (AM5, ADR-084): kullanıcının tercihleri, asistana özgü bilgi; kapalıyken sözlükte yok
+    user_memory: bool = False
+    assistant_memory: bool = False
 
     def to_dict(self) -> dict:
         d = {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp),
              "api_auto_tools": list(self.api_auto_tools),
              "delegates": [{"assistant": d.assistant, "when": d.when} for d in self.delegates]}
-        for flag in ("code_network", "planning", "task_memory", "browser", "subtasks", "plan_approval"):
+        for flag in ("code_network", "planning", "task_memory", "browser", "subtasks", "plan_approval",
+                     "user_memory", "assistant_memory"):
             if not getattr(self, flag):
                 d.pop(flag)
         return d
@@ -99,7 +103,9 @@ class Definition:
                                    for x in d.get("delegates") or () if isinstance(x, dict)),
                    code_network=bool(d.get("code_network", False)), planning=bool(d.get("planning", False)),
                    task_memory=bool(d.get("task_memory", False)), browser=bool(d.get("browser", False)),
-                   subtasks=bool(d.get("subtasks", False)), plan_approval=bool(d.get("plan_approval", False)))
+                   subtasks=bool(d.get("subtasks", False)), plan_approval=bool(d.get("plan_approval", False)),
+                   user_memory=bool(d.get("user_memory", False)),
+                   assistant_memory=bool(d.get("assistant_memory", False)))
 
     def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,
                   known_mcp: frozenset[str] | set[str] | None = None, max_mcp: int = MAX_MCP,
@@ -160,7 +166,8 @@ class Definition:
                           code_network=bool(self.code_network) and bool(self.code_exec),
                           planning=bool(self.planning), task_memory=bool(self.task_memory),
                           browser=bool(self.browser), subtasks=bool(self.subtasks),
-                          plan_approval=bool(self.plan_approval))
+                          plan_approval=bool(self.plan_approval), user_memory=bool(self.user_memory),
+                          assistant_memory=bool(self.assistant_memory))
 
 
 def fingerprint(definition: Definition, collection_ids: Iterable[UUID | str]) -> str:
