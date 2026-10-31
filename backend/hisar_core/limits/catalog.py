@@ -30,6 +30,7 @@ class Limit(StrEnum):
     CHAT_HISTORY_TOKENS = "chat_history_tokens"     # ADR-032: modele giden geçmiş penceresi
     AGENT_MAX_TURNS = "agent_max_turns"
     AGENT_TOOL_CALLS_PER_RUN = "agent_tool_calls_per_run"   # AM: koşu başına araç çağrısı; 0 = sınırsız
+    AGENT_CALLS_PER_TOOL = "agent_calls_per_tool"           # AM: koşuda aynı aracın çağrısı (döngü); 0 = sınırsız
     AGENT_CONCURRENCY = "agent_concurrency"
     TOOL_CALL_TIMEOUT_S = "tool_call_timeout_s"
     CONTEXT_CHUNKS = "context_chunks"

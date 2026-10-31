@@ -65,7 +65,7 @@ from modules.harness.services.harness import (
     hisar_tool,
 )
 from modules.harness.services.harness_tools import DelegateTool, SearchTool
-from modules.harness.services.run_layers import call_limit_layer, plan_layer
+from modules.harness.services.run_layers import limit_layer, plan_layer
 from modules.harness.services.run_result import finish_answer
 from modules.harness.services.run_resume import resume_thread, sealed_thread
 from modules.harness.services.subtask_tool import SubTaskTool, scoped_browser
@@ -331,7 +331,7 @@ class AgentEngine:
         summary = await summary_layer(model, self._limits, tenant, room, history_cap if summarize_history else None)
         agent = build_agent(model, list(tools.values()), system_prompt,
                             [middleware, *([summary] if summary else []), context_budget(room, measured),
-                             *plan_layer(plan_on), *await call_limit_layer(self._limits, tenant, shared), *layers],
+                             *plan_layer(plan_on), *await limit_layer(self._limits, tenant, shared, allowed), *layers],
                             checkpointer=saver, context_schema=RunContext, response_format=response_format)
         config: dict = {"recursion_limit": 10 * (max_turns + 2)}
         if saver is not None:                  # kök: kendi thread'i; alt asistan kökünkini iç içe kullanır

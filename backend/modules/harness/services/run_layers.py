@@ -1,12 +1,14 @@
 """Koşunun çerçeve ara katmanları (AM): plan aracı ve koşu başına araç çağrısı sınırı. Mekanizma LangChain'in."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware, TodoListMiddleware, ToolCallLimitMiddleware
 
 from hisar_core.limits import Limit
 from modules.harness.domain.prompt import PLAN_PROMPT, PLAN_TOOL_DESCRIPTION
+from modules.harness.services.tool_middleware import PLAN_TOOL
 
 
 def plan_layer(enabled: bool) -> list[AgentMiddleware]:
@@ -14,9 +16,13 @@ def plan_layer(enabled: bool) -> list[AgentMiddleware]:
     return [TodoListMiddleware(system_prompt=PLAN_PROMPT, tool_description=PLAN_TOOL_DESCRIPTION)] if enabled else []
 
 
-async def call_limit_layer(limits: Any, tenant: Any, shared: Any = None) -> list[AgentMiddleware]:
+async def limit_layer(limits: Any, tenant: Any, shared: Any, tools: Sequence[str]) -> list[AgentMiddleware]:
     """Tur sınırı aynı turdaki paralel çağrıları saymaz; koşu sınırını aşan çağrı reddedilir, model cevap verir.
-    `shared`: alt görevse kökün oturumları; hakkı koşunun kalanıdır."""
+    `shared`: alt görevse kökün oturumları; hakkı koşunun kalanıdır. Araç başına sınır aynı aracın döngüsünü tur
+    sınırından önce keser; plan aracı sayılmaz (her adımda güncellenir)."""
     left = shared.calls_left if shared is not None else None
     most = left if left is not None else await limits.get(tenant, Limit.AGENT_TOOL_CALLS_PER_RUN)
-    return [ToolCallLimitMiddleware(run_limit=most)] if most else []
+    each = await limits.get(tenant, Limit.AGENT_CALLS_PER_TOOL)
+    return [*([ToolCallLimitMiddleware(run_limit=most)] if most else []),
+            *([ToolCallLimitMiddleware(tool_name=name, run_limit=each) for name in tools if name != PLAN_TOOL]
+              if each else [])]

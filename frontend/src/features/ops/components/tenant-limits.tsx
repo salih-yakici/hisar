@@ -39,6 +39,7 @@ const LABELS: Record<string, [string, "tokens" | "bytes" | "days" | "seconds" | 
   request_output_tokens: [k("İstek başına çıktı"), "tokens"],
   agent_max_turns: [k("Ajan tur sınırı"), "count"],
   agent_tool_calls_per_run: [k("Koşu başına araç çağrısı (0 = sınırsız)"), "count"],
+  agent_calls_per_tool: [k("Koşuda aynı aracın çağrısı (0 = sınırsız)"), "count"],
   context_summary_trigger_pct: [k("Özet eşiği: bağlam bütçesinin yüzdesi (0 = kapalı)"), "count"],
   context_summary_keep: [k("Özetten sonra kalan son ileti"), "count"],
   context_summary_tokens: [k("Özetin en çok uzunluğu"), "tokens"],

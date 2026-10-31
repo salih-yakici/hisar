@@ -256,8 +256,9 @@ Asistan ayarı `subtasks` açıkken orkestratör (bugünkü döngü) `sub_task(s
   kapısından.
 - **Araç çağrısı sınırı:** `agent_tool_calls_per_run` (çerçevenin `ToolCallLimitMiddleware`'i) koşu toplamıdır: alt görev
   kalan hakkı alır, hak bitince yeni alt görev reddedilir; tur sınırından farklı olarak paralel çağrıları da sayar.
-- **Tur sınırında cevap:** model `tool_choice: none` ile çağrılır (araç listesi durur); liste kaldırılınca güçlü model
-  boş dönüyordu (ölçüm 2026-10-31). Tipli sonuçlu alt görevde liste boşalır.
+- **Araç başına sınır:** `agent_calls_per_tool` aynı aracın döngüye girmesini tur sınırından önce keser. Tur sınırında
+  model yine boş dönerse kullanıcıya dürüst ileti gider, 502 değil. `tool_choice` model geçidine gönderilmez: çerçevenin
+  tipli sonuç değeri geçitte reddedildi (ölçüm 2026-10-31).
 - **Seçim:** orkestratör asistan ayarıdır (sihirbaz › Davranış, "İşi alt görevlere böl"), varsayılan kapalı. Ölçüm
   2026-10-31: kısa işlerde doğruluk aynı, jeton yaklaşık %24 fazla; güçlü modelle ve uzun işte yeniden ölçülür.
 - **Bilinçli sınırlar:** sıra garantisi yok (plan ve talimat); onaydan sonra `ara/` dosyaları görev ve API'de kalıcı

@@ -441,3 +441,7 @@ Tahmin: tur sınırında araçsız çağrı boş dönüyor. Önce tanı (rapor i
 Tanı (2026-10-31, `paralel` 4 tekrar): boş cevapların ikisi de 12 araçlı turdan sonra araçsız çağrıda, üç denemede metin
 0, akıl yürütme 0. Düzeltme: sınırda `tool_choice: none`; `system.md` v3 aynı hatayı tekrar denememe kuralı. Risk: araç
 metni cevaba düşerse ölçümde görünür; o zaman vLLM `--exclude-tools-when-tool-choice-none` değerlendirilir.
+
+Dördüncü ölçüm: `tool_choice: none` boş cevabı çözmedi, alt görevleri geçitte reddettirdi (`orchestrator` `yazma-yeni` 0/2);
+geri alındı. Yerine `agent_calls_per_tool = 6` (döngüyü tur sınırından önce keser) ve tur sınırında boş cevapta dürüst
+ileti. Sınırda neden boş döndüğü açık. `system.md` v3 kaldı (TL onayı 2026-11-01).

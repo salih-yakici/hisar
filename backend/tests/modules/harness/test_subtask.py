@@ -123,6 +123,14 @@ async def test_run_call_budget_is_shared_with_subtasks():
     assert out.body["choices"][0]["message"]["content"] == "Bitti."
 
 
+async def test_subtask_request_never_carries_tool_choice():
+    """Çerçeve tipli sonuç için `tool_choice` verir; model geçidi reddediyor (ölçüm 2026-10-31): gövdeye gitmez."""
+    model = ScriptedModel(tool_call("sub_task", {"skill": "general", "task": "Oku"}), tool_call("SubTaskResult", RESULT),
+                          answer("Bitti."))
+    await _runner(model, ORCH, (skill(),)).handle(PORTAL, ask(), run_id=uuid.uuid4())
+    assert len(model.calls) == 3 and all("tool_choice" not in b for _, b in model.calls)
+
+
 async def test_setting_off_changes_nothing():
     plain = Definition("medium", "Sen analistsin.", (), 0.1)
     assert "subtasks" not in plain.to_dict() and "plan_approval" not in plain.to_dict()

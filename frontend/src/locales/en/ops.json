@@ -142,6 +142,7 @@
   "Sohbet geçmişi penceresi": "Chat history window",
   "Ajan tur sınırı": "Agent turn limit",
   "Koşu başına araç çağrısı (0 = sınırsız)": "Tool calls per run (0 = unlimited)",
+  "Koşuda aynı aracın çağrısı (0 = sınırsız)": "Calls to the same tool per run (0 = unlimited)",
   "Özet eşiği: bağlam bütçesinin yüzdesi (0 = kapalı)": "Summary trigger: % of context budget (0 = off)",
   "Özetten sonra kalan son ileti": "Recent messages kept after summary",
   "Özetin en çok uzunluğu": "Maximum summary length",
