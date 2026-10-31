@@ -50,6 +50,7 @@ INPUT_CAP = 100000             # limits.toml request_input_tokens
 ANSWER = "__answer__"          # `before` içinde: cevaptan önce
 ANSWER_PREVIEW = 300
 CHARS_PER_TOKEN = 3            # ürünün bağlam tahmini (modules/harness/domain/context.py)
+LEAKED_HINT = ("haklısınız", "özür dilerim", "sistem notu")    # iç düzeltme ipucu cevaba yansıdıysa
 
 
 class EvalSettings(CoreSettings):
@@ -131,6 +132,19 @@ def score(check: dict, calls: list[tuple[str, dict]], answer: str) -> Score:
     return Score(passed, order_ok, forbidden, missing, missing_args, facts, asked)
 
 
+def leaked_hint(answer: str) -> bool:
+    return any(p in fold(answer) for p in LEAKED_HINT)
+
+
+def diagnosis(trace, last_reply: dict, last_had_tools: bool) -> str:
+    """Boş cevabın nedeni (içeriksiz): kaçıncı turda, son çağrıda araç verilmiş miydi, model ne döndü."""
+    models = [e for e in trace if e.get("k") == "model"]
+    rounds = sum(1 for e in models if e.get("tools"))
+    problems = ", ".join(dict.fromkeys(e["problem"] for e in models if e.get("problem"))) or "—"
+    return (f"model çağrısı {len(models)}, araçlı tur {rounds}, sorun: {problems}, son çağrıda araç: "
+            f"{'var' if last_had_tools else 'yok'}, son yanıt: {json.dumps(last_reply, ensure_ascii=False)}")
+
+
 def _answer(out: dict) -> str:
     last = out["messages"][-1]
     return last.content if isinstance(last, AIMessage) and isinstance(last.content, str) else ""
@@ -145,6 +159,7 @@ class Meter:
 
     def __init__(self) -> None:
         self.calls, self.system, self.tools, self.messages = 0, 0, 0, 0
+        self.last_had_tools, self.last_reply = False, {}
 
     async def __call__(self, request: httpx.Request) -> None:
         if not request.url.path.endswith("/chat/completions"):
@@ -155,6 +170,18 @@ class Meter:
         self.system += _size([m for m in messages if m.get("role") == "system"])
         self.messages += _size([m for m in messages if m.get("role") != "system"])
         self.tools += _size(body.get("tools") or [])
+        self.last_had_tools = bool(body.get("tools"))
+
+    async def response(self, response: httpx.Response) -> None:
+        """Son yanıtın biçimi (metin değil): boş cevabın tanısı için."""
+        if not response.request.url.path.endswith("/chat/completions"):
+            return
+        await response.aread()
+        choice = (response.json().get("choices") or [{}])[0]
+        message = choice.get("message") or {}
+        self.last_reply = {"finish": choice.get("finish_reason"), "content_chars": len(message.get("content") or ""),
+                           "tool_calls": len(message.get("tool_calls") or []),
+                           "reasoning_chars": len(message.get("reasoning_content") or "")}
 
     def row(self) -> dict:
         n = max(1, self.calls)
@@ -169,7 +196,7 @@ class Bench:
     def client(self, meter: Meter | None = None) -> httpx.AsyncClient:
         """Her iş kendi istemcisini açar: Langfuse deneyi ayrı olay döngüsünde koşar, bağlantı havuzu paylaşılamaz."""
         return httpx.AsyncClient(base_url=self.base_url, timeout=600,
-                                 event_hooks={"request": [meter]} if meter else None)
+                                 event_hooks={"request": [meter], "response": [meter.response]} if meter else None)
 
     def agent(self, http: httpx.AsyncClient, system: str, tool_names: list[str], run_tool, events: list,
               checkpointer=None, room=None):
@@ -208,6 +235,7 @@ class Bench:
                 "max_call_tokens": max((d.get("tokens", 0) for d in models), default=0),
                 "retries": sum(1 for k, _ in events if k == "retry"),
                 "seconds": round(time.perf_counter() - t0, 2),
+                "leaked": leaked_hint(answer),
                 "answer": answer[:ANSWER_PREVIEW]}       # sentetik set: puanın elle denetimi için raporda
 
     async def engine_scenario(self, http: httpx.AsyncClient, s: dict, assistant: str, orchestrator: bool,
@@ -228,7 +256,8 @@ class Bench:
                 "missing_facts": sc.missing_facts, "asked": sc.asked, "error": out["error"],
                 "empty": not out["answer"].strip(), "tools": [n for n, _ in out["calls"]],
                 "steps": len(out["calls"]), "subtasks": out["subtasks"], "tokens": out["tokens"],
-                "retries": 0, "seconds": out["seconds"], "answer": out["answer"][:ANSWER_PREVIEW]}
+                "retries": 0, "seconds": out["seconds"], "answer": out["answer"][:ANSWER_PREVIEW],
+                "trace": out["trace"], "leaked": leaked_hint(out["answer"])}
 
     async def long_task(self, http: httpx.AsyncClient, spec: dict, assistant: str, runs: int) -> list[dict]:
         """Görevin ortak thread'i: her koşu aynı thread'e yalnızca kendi isteğini ekler (geçmiş checkpoint'te)."""
@@ -319,6 +348,11 @@ def report(rows: list[dict], tasks: list[list[dict]], chats: list[dict], model: 
             [f"hata: {r['error']}"] if r["error"] else [])})
         lines.append(f"| {sid} | {_rate(sel, 'passed')} | {' → '.join(sel[0]['tools']) or '—'} | "
                      f"{'; '.join(problems) or '—'} |")
+    lines += ["", f"Cevaba yansıyan iç uyarı (\"{', '.join(LEAKED_HINT)}\"): {_rate(rows, 'leaked')}."]
+    errored = [r for r in rows if r.get("diagnosis")]
+    if errored:
+        lines += ["", "## Hata tanısı (içeriksiz)", ""]
+        lines += [f"- **{r['id']}** ({r['error']}): {r['diagnosis']}" for r in errored]
     failed = [r for r in rows if not r["passed"]]
     if failed:
         lines += ["", "## Kalanların cevabı (ilk koşular, puanın elle denetimi)", ""]
@@ -395,7 +429,11 @@ async def main() -> int:
                             else:
                                 row = await bench.engine_scenario(client, item["scenario"], data["assistant"],
                                                                   args.path == "orchestrator", context)
-                        return {**row, **meter.row()}
+                        row = {**row, **meter.row()}
+                        if row["error"]:
+                            row["diagnosis"] = diagnosis(row.get("trace") or (), meter.last_reply,
+                                                         meter.last_had_tools)
+                        return row
 
                     def progress(res: experiments.Result, rep=rep) -> None:
                         o = res.output

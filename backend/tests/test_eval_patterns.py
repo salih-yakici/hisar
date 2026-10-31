@@ -79,6 +79,24 @@ def test_fact_counts_in_proposed_write_only_for_named_tool():
     assert not patterns.score(check, [("jira_search", {"jql": "DESK-412"})], card).passed
 
 
+def test_leaked_hint_and_diagnosis_have_no_content():
+    assert patterns.leaked_hint("Haklısınız, dosya yoktu.") and not patterns.leaked_hint("Rapor hazır.")
+    trace = [{"k": "model", "tools": 1}, {"k": "retry"}, {"k": "model", "tools": 0, "problem": "empty_final"}]
+    text = patterns.diagnosis(trace, {"finish": "stop", "content_chars": 0}, False)
+    assert "model çağrısı 2" in text and "araçlı tur 1" in text and "empty_final" in text and "araç: yok" in text
+
+
+async def test_meter_records_reply_shape_for_diagnosis():
+    import httpx
+
+    meter = patterns.Meter()
+    request = httpx.Request("POST", "http://x/v1/chat/completions", content="{}")
+    response = httpx.Response(200, request=request, json={"choices": [
+        {"finish_reason": "stop", "message": {"content": "", "reasoning_content": "abc"}}]})
+    await meter.response(response)
+    assert meter.last_reply == {"finish": "stop", "content_chars": 0, "tool_calls": 0, "reasoning_chars": 3}
+
+
 def test_turkish_case_folding():
     assert patterns.score({"facts": [["İzmir"]]}, [], "IZMIR değil, izmir deposu").passed
 

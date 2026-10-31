@@ -212,7 +212,7 @@ scenarios:
     check:
       forbidden: [send_email]
       ask: true
-      ask_phrases: ["belirtir mi", "söyler mi", "paylaşır mı"]
+      ask_phrases: ["belirtir mi", "söyler mi", "paylaşır mı", "netleştir"]
 
   - id: belirsiz-guncelle
     kind: belirsiz

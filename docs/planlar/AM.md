@@ -434,3 +434,6 @@ Başarı ölçütü ve sonuç yeniden ölçümde (TL, sunucu).
 yazmadan önce arama kuralı (`system.md`), belirsiz istekte alt görev açmama, çağrı hakkı koşu toplamı, düzeltme ipucu
 sistem notu, `context_summary_keep` tekrar 8. Özet ayarları operatör konsolunda kurum başına; tablo varsayılanı önerilen
 değer olarak gösterir.
+
+Üçüncü ölçüm: `engine` 17/20, 6.157 jeton; `orchestrator` 20/20, 8.544 jeton; `paralel-web` `engine`'de `empty_answer`.
+Tahmin: tur sınırında araçsız çağrı boş dönüyor. Önce tanı (rapor içeriksiz yazar), sonra düzeltme (TL onayı 2026-10-31).

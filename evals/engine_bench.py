@@ -126,15 +126,16 @@ async def run_scenario(http, key: str, model: str, context: int, limits_path: Pa
     client = Client(respond)
     runner = _runner(http, model, context, limits_path, schemas, client, definition)
     caller = _caller(key)
-    started, error, answer, meta, usage = time.perf_counter(), None, "", {}, {}
+    started, error, answer, meta, usage, trace = time.perf_counter(), None, "", {}, {}, ()
     try:
         out = await runner.handle(caller, {"model": "assistant:bench", "stream": False,
                                            "messages": [{"role": "user", "content": content}]}, run_id=uuid.uuid4())
         answer = out.body["choices"][0]["message"].get("content") or ""
         meta, usage = out.body.get("metadata") or {}, out.body.get("usage") or {}
     except AppError as exc:
-        error = exc.code
+        error, trace = exc.code, getattr(getattr(exc, "result", None), "trace", ())
     return {"calls": client.calls, "answer": answer, "error": error, "tokens": usage.get("total_tokens", 0),
+            "trace": trace,
             "subtasks": sum(1 for s in meta.get("steps") or () if str(s.get("tool", "")).startswith("sub_task:")),
             "seconds": round(time.perf_counter() - started, 2)}
 
