@@ -77,7 +77,10 @@ function NoteRow({ note, assistantId }: { note: MemoryNote; assistantId: string 
     <li className="flex items-start gap-2 p-3 text-sm">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="break-words">{note.note}</span>
-        <span className="text-xs text-muted-foreground">{formatDateTime(note.updated_at)}</span>
+        <span className="text-xs text-muted-foreground">
+          {note.assistant ? `${note.assistant} · ` : ""}
+          {formatDateTime(note.updated_at)}
+        </span>
       </div>
       <Button size="sm" variant="ghost" onClick={() => setDraft(note.note)} aria-label={t("Notu düzelt")}>
         <PencilIcon aria-hidden />

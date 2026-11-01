@@ -14,25 +14,31 @@ def _seed(world, namespace, **notes):
 async def test_my_notes_are_listed_edited_forgotten_and_only_mine(client, idp, world):
     t = await _setup(client, idp, world)
     me = next(iter(world.users[t.id]))
-    _seed(world, user_namespace(t.id, me), k1="Rapor kısa olsun", k2="Tablo sevmem")
-    _seed(world, user_namespace(t.id, "u-baska"), k9="Başkasının notu")
+    _seed(world, user_namespace(t.id, me, "a"), k1="Rapor kısa olsun", k2="Tablo sevmem")
+    _seed(world, user_namespace(t.id, "u-baska", "a"), k9="Başkasının notu")
     notes = (await client.get("/memory")).json()
     assert {n["note"] for n in notes} == {"Rapor kısa olsun", "Tablo sevmem"}
-    assert (await client.put("/memory/k1", json={"note": "  Çok   kısa "}, headers=CSRF)).status_code == 204
-    assert world.memory_notes[".".join(user_namespace(t.id, me))]["k1"] == "Çok kısa"
-    assert (await client.put("/memory/k9", json={"note": "x"}, headers=CSRF)).status_code == 404
+    ids = {n["note"]: n["key"] for n in notes}
+    k1, k2 = ids["Rapor kısa olsun"], ids["Tablo sevmem"]
+    assert all(n["assistant"] for n in notes)
+    assert (await client.put(f"/memory/{k1}", json={"note": "  Çok   kısa "}, headers=CSRF)).status_code == 204
+    assert world.memory_notes[".".join(user_namespace(t.id, me, "a"))]["k1"] == "Çok kısa"
+    other = user_namespace(t.id, "u-baska", "a")[-1]
+    assert (await client.put(f"/memory/{other}.k9", json={"note": "x"}, headers=CSRF)).status_code == 404
     assert (await client.delete("/memory/k9", headers=CSRF)).status_code == 404
-    assert (await client.delete("/memory/k2", headers=CSRF)).status_code == 204
+    assert (await client.delete(f"/memory/{other}.k9", headers=CSRF)).status_code == 404
+    assert (await client.delete(f"/memory/{k2}", headers=CSRF)).status_code == 204
     assert (await client.delete("/memory", headers=CSRF)).status_code == 204
     assert (await client.get("/memory")).json() == []
-    assert world.memory_notes[".".join(user_namespace(t.id, "u-baska"))] == {"k9": "Başkasının notu"}
+    assert world.memory_notes[".".join(user_namespace(t.id, "u-baska", "a"))] == {"k9": "Başkasının notu"}
 
 
 async def test_audit_has_no_note_text_and_setting_round_trips(client, idp, world):
     t = await _setup(client, idp, world)
     me = next(iter(world.users[t.id]))
-    _seed(world, user_namespace(t.id, me), k1="Gizli tercih")
-    await client.delete("/memory/k1", headers=CSRF)
+    _seed(world, user_namespace(t.id, me, "a"), k1="Gizli tercih")
+    key = (await client.get("/memory")).json()[0]["key"]
+    await client.delete(f"/memory/{key}", headers=CSRF)
     assert any(act == "memory.user_forgotten" for tid, act, _, _ in world.audit if tid == t.id)
     assert "Gizli tercih" not in str(world.audit)
     assert (await client.get("/memory/settings")).json() == {"off": False}

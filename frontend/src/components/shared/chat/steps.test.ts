@@ -15,6 +15,13 @@ describe("stepLabel", () => {
     )
   })
 
+  it("bellek adımları kullanıcıya not metniyle görünür", () => {
+    const step = (tool: string, note?: string) => ({ tool, ok: true, arguments: note ? { note } : {} }) as ChatStepRef
+    expect(stepLabel(step("remember_user", "Rapor kısa"))).toBe("Belleğine not aldı: “Rapor kısa”")
+    expect(stepLabel(step("propose_memory", "VPN açık"))).toBe("Asistan belleğine not aldı: “VPN açık”")
+    expect(stepLabel(step("memory"))).toBe("Belleğe not için onay istedi")
+  })
+
   it("ad bilinmiyorsa eski etikete düşer", () => {
     expect(stepLabel(read({ document_id: "yok" }), names)).toBe("Bir dokümanın tamamını okudu")
     expect(stepLabel(read({ document_id: "d1" }))).toBe("Bir dokümanın tamamını okudu")

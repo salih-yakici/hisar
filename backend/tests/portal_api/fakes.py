@@ -228,6 +228,18 @@ class _FakeMemory:
     async def notes(self, prefix, limit):
         return [(k, v, datetime.now(UTC)) for k, v in self._notes.get(prefix, {}).items()][:limit]
 
+    async def notes_under(self, root, limit):
+        return [(p.removeprefix(f"{root}."), k, v, datetime.now(UTC), "Asistan") for p, notes in self._notes.items()
+                if p.startswith(f"{root}.") for k, v in notes.items()][:limit]
+
+    async def forget_under(self, root):
+        removed = 0
+        for p, notes in self._notes.items():
+            if p.startswith(f"{root}."):
+                removed += len(notes)
+                notes.clear()
+        return removed
+
     async def edit(self, prefix, key, note):
         if key not in self._notes.get(prefix, {}):
             return 0

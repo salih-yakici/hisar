@@ -24,9 +24,21 @@ class PgMemoryRepository:
              ORDER BY updated_at DESC LIMIT :n"""), {"t": self._t, "p": prefix, "n": limit})
         return [(r.key, r.note or "", r.updated_at) for r in rows]
 
+    async def notes_under(self, root: str, limit: int) -> list[tuple[str, str, str, datetime, str]]:
+        """Kökün altındaki bütün ad alanları: (ad alanının kökten sonrası, anahtar, not, zaman, asistan adı)."""
+        rows = await self._s.execute(text("""
+            SELECT prefix, key, value ->> 'note' AS note, updated_at, value ->> 'assistant' AS assistant FROM store
+             WHERE tenant_id = :t AND prefix LIKE :p AND (expires_at IS NULL OR expires_at > now())
+             ORDER BY updated_at DESC LIMIT :n"""), {"t": self._t, "p": f"{root}.%", "n": limit})
+        return [(r.prefix.removeprefix(f"{root}."), r.key, r.note or "", r.updated_at, r.assistant or "") for r in rows]
+
+    async def forget_under(self, root: str) -> int:
+        return (await self._s.execute(text("DELETE FROM store WHERE tenant_id = :t AND prefix LIKE :p"),
+                                      {"t": self._t, "p": f"{root}.%"})).rowcount
+
     async def edit(self, prefix: str, key: str, note: str) -> int:
         done = (await self._s.execute(text("""
-            UPDATE store SET value = CAST(:v AS jsonb), updated_at = now()
+            UPDATE store SET value = value || CAST(:v AS jsonb), updated_at = now()
              WHERE tenant_id = :t AND prefix = :p AND key = :k"""),
             {"t": self._t, "p": prefix, "k": key, "v": json.dumps({"note": note, "stale": True})})).rowcount
         await self._s.execute(text("DELETE FROM store_vectors WHERE tenant_id = :t AND prefix = :p AND key = :k"),

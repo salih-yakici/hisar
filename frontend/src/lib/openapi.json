@@ -6190,8 +6190,19 @@
         "type": "object"
       },
       "MemoryOut": {
-        "description": "Belleğin bir notu (AM5): kullanıcının kendi notu ya da asistan belleği.",
+        "description": "Belleğin bir notu (AM5): kullanıcının kendi notu (hangi asistanda) ya da asistan belleği.",
         "properties": {
+          "assistant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assistant"
+          },
           "key": {
             "title": "Key",
             "type": "string"

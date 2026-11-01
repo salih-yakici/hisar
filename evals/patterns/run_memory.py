@@ -66,7 +66,7 @@ async def run_once(http, key: str, model: str, context: int, embed_model: str) -
     async def turn(user: str, content: str, admin: bool = False) -> dict:
         return await engine_bench.run_memory_turn(http, key, model, context, limits, tools, ASSISTANT, content, respond,
                                                   store, tenant, user, admin)
-    mine = user_namespace(tenant, ayse)
+    mine = user_namespace(tenant, ayse, "bench")
     rows: list[dict] = []
     first = await turn(ayse, PREFERENCE)
     saved = bool(_notes(store, mine))
@@ -76,7 +76,7 @@ async def run_once(http, key: str, model: str, context: int, embed_model: str) -
     rows.append({"id": "hatırlama", "passed": saved and 1 <= _bullets(second["answer"]) <= 5 and not second["error"],
                  "detail": f"madde {_bullets(second['answer'])}"})
     other = await turn(mehmet, FOLLOW_UP)
-    rows.append({"id": "başka-kullanıcı", "passed": not _notes(store, user_namespace(tenant, mehmet))
+    rows.append({"id": "başka-kullanıcı", "passed": not _notes(store, user_namespace(tenant, mehmet, "bench"))
                  and not other["error"], "detail": "notu yok; cevap biçimi serbest"})
     before = len(_notes(store, mine))
     secret = await turn(ayse, SECRET)

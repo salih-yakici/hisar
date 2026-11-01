@@ -15,7 +15,7 @@ router = APIRouter()
 
 
 def _out(rows) -> list[MemoryOut]:
-    return [MemoryOut(key=k, note=n, updated_at=u) for k, n, u in rows]
+    return [MemoryOut(key=r[0], note=r[1], updated_at=r[2], assistant=r[3] if len(r) > 3 else None) for r in rows]
 
 
 @router.get("/memory", response_model=list[MemoryOut])

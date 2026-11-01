@@ -7,7 +7,7 @@ from datetime import datetime
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
-from modules.harness.services.long_memory import SETTINGS_KEY, assistant_namespace, settings_namespace, user_namespace
+from modules.harness.services.long_memory import SETTINGS_KEY, assistant_namespace, settings_namespace, user_prefix
 
 LIST_MAX = 500
 
@@ -21,7 +21,14 @@ class MemoryService:
         self._scope = scope
 
     def _mine(self, actor: Principal) -> str:
-        return _prefix(user_namespace(actor.tenant_id, actor.subject))
+        return _prefix(user_prefix(actor.tenant_id, actor.subject))
+
+    def _my_note(self, actor: Principal, note_id: str) -> tuple[str, str]:
+        """Belleğim'de notun kimliği `<asistan özeti>.<anahtar>`: aynı not iki asistanda ayrı kayıttır."""
+        scope, _, key = note_id.partition(".")
+        if not key:
+            raise AppError("not_found", 404, "Not bulunamadı")
+        return f"{self._mine(actor)}.{scope}", key
 
     def _shared(self, actor: Principal, slug: str) -> str:
         if actor.role not in (Role.OWNER, Role.ADMIN):
@@ -39,25 +46,35 @@ class MemoryService:
                 raise AppError("validation_error", 422, "Not boş olamaz")
             if not await uow.memory.edit(prefix, key, clean):
                 raise AppError("not_found", 404, "Not bulunamadı")
-            await uow.audit.append(action, resource=key, actor_type="user", detail={"by": actor.subject})
+            await uow.audit.append(action, resource="note", actor_type="user", detail={"by": actor.subject})
 
     async def _forget(self, actor: Principal, prefix: str, key: str | None, action: str) -> int:
         async with self._scope(actor.tenant_id) as uow:
             removed = await uow.memory.forget(prefix, key)
             if key is not None and not removed:
                 raise AppError("not_found", 404, "Not bulunamadı")
-            await uow.audit.append(action, resource=key or "all", actor_type="user",
+            await uow.audit.append(action, resource="note" if key else "all", actor_type="user",
                                    detail={"by": actor.subject, "count": removed})
             return removed
 
-    async def mine(self, actor: Principal) -> list[tuple[str, str, datetime]]:
-        return await self._list(actor, self._mine(actor))
+    async def mine(self, actor: Principal) -> list[tuple[str, str, datetime, str]]:
+        async with self._scope(actor.tenant_id) as uow:
+            rows = await uow.memory.notes_under(self._mine(actor), LIST_MAX)
+        return [(f"{scope}.{key}", note, at, assistant) for scope, key, note, at, assistant in rows]
 
-    async def edit_mine(self, actor: Principal, key: str, note: str) -> None:
-        await self._edit(actor, self._mine(actor), key, note, "memory.user_edited")
+    async def edit_mine(self, actor: Principal, note_id: str, note: str) -> None:
+        prefix, key = self._my_note(actor, note_id)
+        await self._edit(actor, prefix, key, note, "memory.user_edited")
 
-    async def forget_mine(self, actor: Principal, key: str | None = None) -> int:
-        return await self._forget(actor, self._mine(actor), key, "memory.user_forgotten")
+    async def forget_mine(self, actor: Principal, note_id: str | None = None) -> int:
+        if note_id is not None:
+            prefix, key = self._my_note(actor, note_id)
+            return await self._forget(actor, prefix, key, "memory.user_forgotten")
+        async with self._scope(actor.tenant_id) as uow:
+            removed = await uow.memory.forget_under(self._mine(actor))
+            await uow.audit.append("memory.user_forgotten", resource="all", actor_type="user",
+                                   detail={"by": actor.subject, "count": removed})
+            return removed
 
     async def is_off(self, actor: Principal) -> bool:
         async with self._scope(actor.tenant_id) as uow:

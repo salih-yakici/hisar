@@ -262,6 +262,12 @@ export function stepLabel(step: ChatStepRef, documents?: DocumentNames): string 
         count: items.length,
       })
     }
+    case "remember_user":
+      return translate("Belleğine not aldı: “{{note}}”", { note: String(a.note ?? "") })
+    case "propose_memory":
+      return translate("Asistan belleğine not aldı: “{{note}}”", { note: String(a.note ?? "") })
+    case "memory":
+      return translate("Belleğe not için onay istedi")
     case "run_code":
       return translate("Kod çalıştırdı ({{lang}})", { lang: String(a.language ?? "python") })
     case "write_file":

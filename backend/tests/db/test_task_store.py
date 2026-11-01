@@ -109,7 +109,13 @@ async def test_portal_memory_lists_edits_forgets_and_keeps_people_apart(pools, t
 
     from hisar_core.db import tenant_session
     from modules.harness.adapters.pg_memory import PgMemoryRepository
-    from modules.harness.services.long_memory import LongMemory, memory_index, settings_namespace, user_namespace
+    from modules.harness.services.long_memory import (
+        LongMemory,
+        memory_index,
+        settings_namespace,
+        user_namespace,
+        user_prefix,
+    )
 
     async def embed(text_):
         return [1.0, *[0.0] * 1023]
@@ -118,17 +124,19 @@ async def test_portal_memory_lists_edits_forgets_and_keeps_people_apart(pools, t
     ayse, mehmet = f"u-{uuid.uuid4().hex}", f"u-{uuid.uuid4().hex}"
     memory = LongMemory(store, acme, ayse, "a", True, False, False, 10, 500, 5, 0.1, 60.0)
     assert await memory.remember_user({"note": "Rapor kısa olsun"}) == "Kaydedildi."
-    mine, other = ".".join(user_namespace(acme, ayse)), ".".join(user_namespace(acme, mehmet))
+    root, other = ".".join(user_prefix(acme, ayse)), ".".join(user_prefix(acme, mehmet))
+    mine = f"{root}.{user_namespace(acme, ayse, 'a')[-1]}"
     engine = _engine(urls)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     async with tenant_session(sessions, acme) as s:
         repo = PgMemoryRepository(s, acme)
         key, note, _ = (await repo.notes(mine, 10))[0]
-        assert note == "Rapor kısa olsun" and await repo.notes(other, 10) == []
+        assert note == "Rapor kısa olsun" and await repo.notes_under(other, 10) == []
+        assert [r[2] for r in await repo.notes_under(root, 10)] == ["Rapor kısa olsun"]
         assert await repo.edit(mine, key, "Rapor çok kısa olsun") == 1
         assert await repo.edit(other, key, "başkası") == 0
     assert "Rapor çok kısa olsun" in await memory.recalled("rapor")
-    assert (await store.aget(user_namespace(acme, ayse), key)).value == {"note": "Rapor çok kısa olsun"}
+    assert (await store.aget(user_namespace(acme, ayse, "a"), key)).value == {"note": "Rapor çok kısa olsun", "assistant": ""}
     async with tenant_session(sessions, acme) as s:
         repo = PgMemoryRepository(s, acme)
         settings = ".".join(settings_namespace(acme, ayse))

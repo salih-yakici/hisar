@@ -188,10 +188,11 @@ class TaskWeeklyOut(BaseModel):
 
 
 class MemoryOut(BaseModel):
-    """Belleğin bir notu (AM5): kullanıcının kendi notu ya da asistan belleği."""
+    """Belleğin bir notu (AM5): kullanıcının kendi notu (hangi asistanda) ya da asistan belleği."""
     key: str
     note: str
     updated_at: datetime
+    assistant: str | None = None
 
 
 class MemoryIn(BaseModel):

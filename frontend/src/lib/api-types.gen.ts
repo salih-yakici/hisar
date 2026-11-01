@@ -5545,9 +5545,11 @@ export interface components {
         };
         /**
          * MemoryOut
-         * @description Belleğin bir notu (AM5): kullanıcının kendi notu ya da asistan belleği.
+         * @description Belleğin bir notu (AM5): kullanıcının kendi notu (hangi asistanda) ya da asistan belleği.
          */
         MemoryOut: {
+            /** Assistant */
+            assistant?: string | null;
             /** Key */
             key: string;
             /** Note */

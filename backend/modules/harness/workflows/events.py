@@ -19,7 +19,7 @@ from sqlalchemy import text
 
 from hisar_core.durable import datasource
 from modules.harness.ports import ON_INSTALLATION_REMOVED, ON_THREAD_DELETED, ON_USER_REMOVED
-from modules.harness.services.long_memory import settings_namespace, user_namespace
+from modules.harness.services.long_memory import settings_namespace, user_prefix
 
 
 @datasource.transaction
@@ -47,10 +47,10 @@ async def on_thread_deleted(tenant_id: str, thread_id: str) -> int:
 
 @datasource.transaction
 async def _forget_user_memory(tenant_id: str, subject: str) -> int:
-    prefixes = [".".join(user_namespace(tenant_id, subject)), ".".join(settings_namespace(tenant_id, subject))]
     return (await datasource.session().execute(text("""
-        DELETE FROM store WHERE tenant_id = :t AND prefix = ANY(:p)"""),
-        {"t": UUID(tenant_id), "p": prefixes})).rowcount or 0
+        DELETE FROM store WHERE tenant_id = :t AND (prefix LIKE :notes OR prefix = :settings)"""),
+        {"t": UUID(tenant_id), "notes": ".".join(user_prefix(tenant_id, subject)) + ".%",
+         "settings": ".".join(settings_namespace(tenant_id, subject))})).rowcount or 0
 
 
 @DBOS.workflow(name=ON_USER_REMOVED)

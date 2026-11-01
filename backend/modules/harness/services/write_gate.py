@@ -11,7 +11,7 @@ from collections.abc import Callable
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware, ToolCallRequest
-from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool
 from langgraph.types import interrupt
 
@@ -19,11 +19,13 @@ from hisar_core import metrics
 from hisar_core.limits import Limit
 from modules.connections.contract import evaluate as evaluate_rules
 from modules.harness.domain.agent import ActionDecision, ProposedAction, Step
+from modules.harness.domain.attachments import HEADER as ATTACHMENT_HEADER
 from modules.harness.domain.decision import kind_of
 from modules.harness.domain.policy import auto_approved, task_auto
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.tasks import write_digest
-from modules.harness.services.long_memory import NOT_ALLOWED, PROPOSE_MEMORY
+from modules.harness.services.context_summary import SUMMARY_SOURCE
+from modules.harness.services.long_memory import NOT_ALLOWED, PROPOSE_MEMORY, REMEMBER_USER
 from modules.harness.services.tool_middleware import (
     PLAN_TOOL,
     Handler,
@@ -41,6 +43,16 @@ log = logging.getLogger("hisar.agent")
 
 PLAN_BINDING = McpBinding("", "Plan", PLAN_TOOL, "Yapılacaklar listesi", {}, "plan", write=True)
 MEMORY_BINDING = McpBinding("", "Asistan belleği", PROPOSE_MEMORY, "Asistan belleğine not", {}, "memory", write=True)
+USER_MEMORY_BINDING = McpBinding("", "Belleğim", REMEMBER_USER, "Belleğine not", {}, "memory", write=True)
+_OWN_TOOLS = frozenset({PLAN_TOOL, REMEMBER_USER, PROPOSE_MEMORY})
+
+
+def untrusted_seen(messages: list[BaseMessage]) -> bool:
+    """Koşuda kullanıcının kendi sözü dışında içerik var mı: araç sonucu, ek, konuşma özeti. Varsa kalıcı not bir
+    sayfanın ya da belgenin talimatı olabilir; kullanıcıya sorulur (araca özel değil, hepsi için)."""
+    return any((isinstance(m, ToolMessage) and m.name not in _OWN_TOOLS) or (isinstance(m, HumanMessage) and (
+        m.additional_kwargs.get("lc_source") == SUMMARY_SOURCE or str(m.content).startswith(ATTACHMENT_HEADER)))
+        for m in messages)
 
 
 def needs_plan_approval(request: ToolCallRequest, run: ToolRun) -> bool:
@@ -70,6 +82,11 @@ class WriteGate(AgentMiddleware):
             if request.tool is None:        # yetkisi yok ya da onaya kadar düştü: kart açılmaz, yazılmaz
                 return _message(request, NOT_ALLOWED)
             return await self._card_approval(MEMORY_BINDING, request, handler)
+        if request.tool_call["name"] == REMEMBER_USER and request.tool is not None \
+                and untrusted_seen(request.state["messages"]):
+            if not _ctx(request).approvals_ready or run.pending is None or run.thread is None:
+                return _message(request, NOT_ALLOWED)
+            return await self._card_approval(USER_MEMORY_BINDING, request, handler)
         if binding is None or not binding.write:
             return await handler(request)
         args, call_id, ctx = _args(request), str(request.tool_call.get("id") or ""), _ctx(request)
