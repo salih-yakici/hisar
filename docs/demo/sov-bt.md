@@ -21,7 +21,7 @@ iş açar. Güvenlik duvarı yapılandırması ağın haritasıdır; burada bina
    ```
    fortiguard.com
    *.fortiguard.com
-   www.fortinet.com
+   *.fortinet.com
    www.cisa.gov
    nvd.nist.gov
    ```
@@ -56,8 +56,8 @@ iş açar. Güvenlik duvarı yapılandırması ağın haritasıdır; burada bina
 | 4 | Kod çalıştırma: 14 yedek taranır → tablo | "Sayıyı model uydurmuyor, kod sayıyor: 9 cihaz etkilenen sürümde, ama yalnızca 3'ünde SSL-VPN açık ve internete bakıyor." |
 | 5 | **Tuzak:** İzmir | "2024'te web modu kapatılmış, ekip korunduğunu sanıyor. Bülten bunun önlem olmadığını söylüyor; ajan yakaladı." |
 | 6 | Karar | "Ankara'da 120 uzak çalışan var; SSL-VPN'i kapatamayız → bu gece bakım penceresinde yükseltme. İzmir ve Adana'da hemen kapat." |
-| 6:30 | "Acil değişiklik talebini, kullanıcı duyurusunu ve yönetici PDF'ini hazırla, Jira'ya aç" | Talep, CLI taslağı (çalıştırılmaz), duyuru, PDF |
-| 7:30 | **Onay kartı:** Jira kaydı + 3 alt görev → Düzenle → Onayla | "Ajan önerir, siz onaylarsınız. Yazan her işlem böyle." |
+| 6:30 | "Acil değişiklik talebini, kullanıcı duyurusunu ve yönetici PDF'ini hazırla; Jira'ya cihazları açıklamada yazan tek ana kayıt aç" | Talep, CLI taslağı (çalıştırılmaz), duyuru, PDF |
+| 7:30 | **Onay kartı:** tek Jira kaydı → Düzenle → Onayla (alt görevlerde her biri ayrı kart, ~1 dk) | "Ajan önerir, siz onaylarsınız. Yazan her işlem böyle." |
 | 8 | Salondan soru (ör. "Kayseri?") | Aynı bağlamda cevap: düzeltilmiş sürümde, SSL-VPN açık ama etkilenmiyor |
 
 **Kapanış (30 sn):** Görevler › gece görevi › koşuyu aç (adımlar, plan, onay kartı): "Aynı ajan her sabah 06:30'da yeni bültenlere bakıyor, yalnızca
@@ -81,4 +81,6 @@ yenileri raporluyor."
 | Uzun sürüyor (> 3 dk sessiz) | Planın ilerlemesini göster; gerekirse provadaki konuşmaya geç |
 
 ## 4. Prova bulguları
-(SV adım 3'te doldurulacak: her kaynağın tarayıcıyla açılıp açılmadığı, süre, üç koşunun sonucu, takılmalar.)
+İlk koşu (2026-11-01): ilk tur 73 sn, 9 / 3 / 6, İzmir ve Ankara doğru. fortiguard.com sandbox'ta HTTP 500 (aynı adres Mac'te 200,
+neden bilinmiyor). Düzeltilen: NVD ve CISA yolu, FortiOS komutları, tablo betikten, duyuruda uydurma. Pazar koşusunda "bu gece" ile
+"yarın Pazartesi" çelişti; hafta içi demoda çıkmaz. Kayıt bağlamı tahta adresi değil yalnızca site adı olmalı.

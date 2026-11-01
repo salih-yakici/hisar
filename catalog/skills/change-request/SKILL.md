@@ -22,11 +22,14 @@ metadata:
 5. **Uygulama planı:** cihaz başına adım; zaman (bakım penceresi); uygulayan ekip.
 6. **Test:** uygulama sonrası doğrulama (sürüm, servis, kullanıcı bağlantısı).
 7. **Geri dönüş:** tetikleyici koşul ve adımlar (yedekten dönüş, önceki sürüm).
-8. **İletişim:** kime, ne zaman; kısa kullanıcı duyurusu taslağı (teknik terim açıklanır).
+8. **İletişim:** kime, ne zaman; kısa kullanıcı duyurusu taslağı (teknik terim açıklanır). Verilmemiş kesinti süresi,
+   etkilenmeyen servis, alternatif erişim ya da kişi yazma; bilinmeyeni `[doldurulacak]` bırak.
 
 ## Komut taslağı
 Cihaz başına komut taslağı ayrı blokta, başında: "Taslaktır; çalıştırılmadı. Uygulayan mühendis doğrular." Komutları
-üreticinin belgesine dayandır; emin değilsen adımı yaz, komutu yazma.
+üreticinin belgesine dayandır; emin değilsen adımı yaz, komutu yazma. Yapılandırma yedeği varsa söz dizimini ondan al.
+FortiOS: `config vpn ssl settings` / `set status disable` / `end`; denetim `show vpn ssl settings`, `get system status`;
+yükseltme `execute restore image tftp <imaj> <tftp-sunucu>` (cihaz kendisi yeniden başlar; ayrı `execute reboot` yok).
 
 ## Jira
 Kayıt sistemi bağlıysa: bir değişiklik kaydı (açıklamada yukarıdaki biçim) ve cihaz başına alt görev. Kayıt açmak
