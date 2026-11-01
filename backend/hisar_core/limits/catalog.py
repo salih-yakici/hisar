@@ -35,6 +35,7 @@ class Limit(StrEnum):
     TOOL_CALL_TIMEOUT_S = "tool_call_timeout_s"
     CONTEXT_CHUNKS = "context_chunks"
     TOOLS_PER_ASSISTANT = "tools_per_assistant"
+    SKILLS_PER_ASSISTANT = "skills_per_assistant"           # KA: kayıtta denetlenir; düşürmek asistanı bozmaz
     ASSISTANT_PROMPT_MAX_CHARS = "assistant_prompt_max_chars"   # asistan talimatı (her turda modele gider)
     ASSISTANTS_PER_TENANT = "assistants_per_tenant"
     GUARDRAIL_RULES_PER_TENANT = "guardrail_rules_per_tenant"

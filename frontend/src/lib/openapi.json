@@ -3036,7 +3036,7 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 6,
+            "maxItems": 100,
             "title": "Skills",
             "type": "array"
           },

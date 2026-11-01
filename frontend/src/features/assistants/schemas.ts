@@ -57,7 +57,7 @@ export const wizardSchema = z.object({
   }),
   collection_ids: z.array(z.string()).max(20, k("En fazla 20 koleksiyon.")),
   tools: z.array(z.string()).max(6, k("En fazla 6 araç.")),
-  skills: z.array(z.string()).max(6, k("En fazla 6 skill.")),
+  skills: z.array(z.string()).max(100, k("En fazla 100 skill.")), // kurumun sınırı sunucuda (skills_per_assistant)
   mcp: z.array(z.string()).max(100, k("En fazla 100 bağlı sistem.")), // kurumun sınırı sunucuda (mcp_per_assistant)
   mcp_write: z.boolean(), // onaylı yazma (ADR-040)
   code_exec: z.boolean(), // kod çalıştırma, sandbox (ADR-042)

@@ -8,9 +8,9 @@ takvimle (2026-11-10).
 sınırı yükseltmeyi öngörüyordu; AM3'te yapılmadı. Katalogda 19 skill var.
 
 1. `limits.toml` `skills_per_assistant` (`tools_per_assistant` deseni; `docs/11`, panel). Sabit kalkar, sınır `validated`'a
-   parametreyle gelir, ön yüz değeri API'den alır. Önerilen varsayılan 20. Yeni anahtar: bütün uygulama servisleri yeniden
+   parametreyle gelir, ön yüzde yalnızca tavan, kurumun sınırı sunucuda (`mcp_per_assistant` deseni; API'den okumak gerekmedi). Önerilen varsayılan 20. Yeni anahtar: bütün uygulama servisleri yeniden
    kurulur. Düşürmek var olan asistanı bozmaz, yalnızca kayıtta denetlenir.
-2. Ölçüm (TL, sunucu): `make eval-patterns` yoluna 20 skill'li asistan; doğru skill seçimi ve çağrı başına jeton.
+2. Ölçüm (TL, sunucu): `make eval-skills`: 20 ve 6 skill'li asistan; doğru skill seçimi ve koşu jetonu.
 3. **Anlamsal skill seçimi yapılmaz**, ölçüm yanlış seçim gösterirse ayrı plan (gömme ve tablo ister).
 
 Doğrulama: studio testleri, tam takım, ruff, `tsc -b`, eslint, prettier, tarayıcıda sihirbaz.

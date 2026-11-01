@@ -30,6 +30,7 @@ agent_concurrency = 3
 tool_call_timeout_s = 30
 context_chunks = 8
 tools_per_assistant = 6
+skills_per_assistant = 20            # KA: asistan formu; ölçümle netleşir
 assistant_prompt_max_chars = 20000   # asistan talimatı (~6 bin token, her turda modele gider); uzun yöntem → skill
 assistants_per_tenant = 20
 guardrail_rules_per_tenant = 30      # kurumun kendi koruma kuralları (ADR-019)

@@ -3,7 +3,9 @@ from pathlib import Path
 
 import pytest
 
+from hisar_core.errors import AppError
 from modules.studio.adapters.catalog_files import load_catalog
+from modules.studio.contract import MAX_SKILLS, Definition
 
 CATALOG = Path(__file__).resolve().parents[4] / "catalog"
 
@@ -82,3 +84,17 @@ def test_prompt_limit_comes_from_tenant_constraint():
     with pytest.raises(AppError) as e:
         long.validated(6, max_prompt=8000)
     assert e.value.details == [{"field": "system_prompt", "issue": "max:8000"}]
+
+
+def test_skill_limit_comes_from_caller_and_never_exceeds_ceiling():
+    """KA: kurumun sınırı `skills_per_assistant`; şablon ve koşu yolunda yalnızca tavan."""
+    skills = tuple(f"s{i}" for i in range(7))
+    definition = Definition("strong", "Talimat", (), 0.2, skills=skills)
+    assert definition.validated(6).skills == skills
+    with pytest.raises(AppError) as low:
+        definition.validated(6, max_skills=6)
+    assert low.value.message == "En fazla 6 skill"
+    many = Definition("strong", "Talimat", (), 0.2, skills=tuple(f"s{i}" for i in range(MAX_SKILLS + 1)))
+    with pytest.raises(AppError) as high:
+        many.validated(6, max_skills=MAX_SKILLS + 50)
+    assert high.value.message == f"En fazla {MAX_SKILLS} skill"

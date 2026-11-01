@@ -31,6 +31,7 @@ GROUPS: dict[str, tuple[Limit, ...]] = {
              Limit.UPLOAD_PER_HOUR, Limit.EVAL_RUNS_PER_DAY),
     "content": (Limit.COLLECTIONS_PER_TENANT, Limit.DOCUMENTS_PER_COLLECTION, Limit.DOCUMENT_MAX_BYTES,
                 Limit.CHUNKS_PER_TENANT, Limit.ASSISTANTS_PER_TENANT, Limit.TOOLS_PER_ASSISTANT,
+                Limit.SKILLS_PER_ASSISTANT,
                 Limit.MCP_CONNECTIONS_PER_TENANT, Limit.MCP_PER_ASSISTANT,
                 Limit.TOOLS_SELECTED_PER_RUN, Limit.GUARDRAIL_RULES_PER_TENANT,
                 Limit.EVAL_CASES_PER_ASSISTANT),

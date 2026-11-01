@@ -170,6 +170,25 @@ async def run_chat(http, key: str, model: str, context: int, limits_path: Path, 
     return {"answer": answer, "summaries": summaries, "covered": covered, "dropped": dropped, "error": error}
 
 
+async def run_skill_turn(http, key: str, model: str, context: int, limits_path: Path, instructions: str, content: str,
+                         skills: dict, selected: tuple[str, ...]) -> dict:
+    """Skill seçimi (KA): verilen skill'lerle tek soru. Sonuç: (adım adları, jeton, hata)."""
+    definition = Definition("strong", instructions, (), 0.2, max_tool_calls=12, stream=False, skills=selected)
+    client = Client(lambda *_: "")
+    stored = StoredAssistant("bench", "Bench", definition, ())
+    runner = build_eval_runner(http, model, context, Limits(limits_path), Directory([]), client, Pending(client.calls),
+                               Store(stored), skills, InMemorySaver())
+    try:
+        out = await runner.handle(_caller(key), {"model": "assistant:bench", "stream": False,
+                                                 "messages": [{"role": "user", "content": content}]},
+                                  run_id=uuid.uuid4())
+    except AppError as exc:
+        return {"steps": [], "tokens": 0, "error": exc.code}
+    meta = out.body.get("metadata") or {}
+    return {"steps": [str(s.get("tool", "")) for s in meta.get("steps") or ()],
+            "tokens": (out.body.get("usage") or {}).get("total_tokens", 0), "error": None}
+
+
 class MemoryLimits(Limits):
     """Bellek ölçümü bellek içi depoyla: saklama süresi kapalı (`InMemoryStore` TTL desteklemez)."""
 

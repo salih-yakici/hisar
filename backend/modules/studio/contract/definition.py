@@ -23,7 +23,7 @@ NAME_MAX = 80
 DESCRIPTION_MAX = 500
 MAX_TOOL_CALLS = 64                # tavan; koşuda kurumun agent_max_turns kısıtı da ayrıca keser (TB1.3)
 DEFAULT_TOOL_CALLS = 8             # kayıtlı tanımların varsayılanı (parmak izi değişmesin)
-MAX_SKILLS = 6
+MAX_SKILLS = 100                   # tavan (şablon, paket, koşu); kurumun sınırı `skills_per_assistant` (KA)
 INSTALLED_AGENT = re.compile(r"agent:[a-z0-9][a-z0-9-]{1,62}")   # pazaryerinden kurulu ajan (MP adım 4)
 RESERVED_SLUGS = frozenset({"document-assistant", "general-assistant", "draft"})   # yerleşik + taslak (docs/03)
 DRAFT_SLUG = "draft"
@@ -109,7 +109,8 @@ class Definition:
 
     def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,
                   known_mcp: frozenset[str] | set[str] | None = None, max_mcp: int = MAX_MCP,
-                  models: frozenset[str] | None = None, max_prompt: int = PROMPT_MAX) -> Definition:
+                  models: frozenset[str] | None = None, max_prompt: int = PROMPT_MAX,
+                  max_skills: int = MAX_SKILLS) -> Definition:
         """Kullanıcı girdisi → temiz tanım; kural dışı → AppError(validation_error / tool_limit_reached).
         `models`: kurumun seçebileceği roller (inference kataloğu, H18); verilmezse yerleşik roller."""
         prompt = unicodedata.normalize("NFC", self.system_prompt).strip()
@@ -132,8 +133,8 @@ class Definition:
         if not 1 <= self.max_tool_calls <= MAX_TOOL_CALLS:
             raise AppError("validation_error", 422, f"Araç turu 1–{MAX_TOOL_CALLS} arası olmalı")
         skills = tuple(dict.fromkeys(self.skills))
-        if len(skills) > MAX_SKILLS:
-            raise AppError("validation_error", 422, f"En fazla {MAX_SKILLS} skill")
+        if len(skills) > min(max_skills, MAX_SKILLS):
+            raise AppError("validation_error", 422, f"En fazla {min(max_skills, MAX_SKILLS)} skill")
         if known_skills is not None and (unknown_skills := [k for k in skills if k not in known_skills]):
             raise AppError("validation_error", 422, f"Bilinmeyen skill: {', '.join(unknown_skills)}")
         mcp = tuple(dict.fromkeys(self.mcp))
