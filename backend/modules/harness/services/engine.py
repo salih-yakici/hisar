@@ -11,7 +11,7 @@ import json
 import logging
 import uuid
 from collections.abc import Awaitable, Callable
-from datetime import date
+from datetime import datetime
 from functools import partial
 from typing import Any
 
@@ -101,7 +101,7 @@ class AgentEngine:
                  store: AssistantCatalog, gate: Gate, resolver: AssistantResolver, setup: ToolSetup,
                  mcp_directory: ToolCatalog | None, mcp_tools: McpTools | None, pending: PendingActions | None,
                  checkpoints: Callable[[uuid.UUID], Awaitable[Any]] | None, harness: HarnessPrompt | None,
-                 today: Callable[[], date], model_name: Callable[[str], str], model_context: Callable[[str], int],
+                 now: Callable[[], datetime], model_name: Callable[[str], str], model_context: Callable[[str], int],
                  model_fallback: Callable[[str], str | None], calculator: Calculator | None,
                  release: Callable[[uuid.UUID], asyncio.Task], autonomy: TaskAutonomy | None = None,
                  stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None, members: Any = None) -> None:
@@ -110,7 +110,7 @@ class AgentEngine:
         self._models, self._limits, self._search, self._library = models, limits, search, library
         self._store, self._gate, self._resolver, self._setup = store, gate, resolver, setup
         self._mcp_directory, self._mcp_tools, self._pending = mcp_directory, mcp_tools, pending
-        self._checkpoints, self._harness, self._today = checkpoints, harness, today
+        self._checkpoints, self._harness, self._now = checkpoints, harness, now
         self._model_name, self._model_context, self._model_fallback = model_name, model_context, model_fallback
         self._calculator, self._release, self._autonomy, self._stores = calculator, release, autonomy, stores
         self._members = members
@@ -168,7 +168,7 @@ class AgentEngine:
         plan_on = assistant.planning and depth == 0
         # Katmanlı talimat (docs/19 §3.1): platform kuralları > kurum talimatı > asistanın görevi > ortam
         env = Environment(
-            today=self._today(), channel=channel,
+            today=self._now().date(), channel=channel,
             connections=tuple(dict.fromkeys(Connection(b.connection, b.context) for b in mcp.values())),
             write_tools=tuple(b.tool for b in mcp.values() if b.write and write == "approve"),
             # Onaylı yazma açık ama bu kanalda yazma aracı yok: model nerede yapılabildiğini söylesin (ADR-040)
@@ -293,7 +293,7 @@ class AgentEngine:
                                      on_response=partial(add_usage, result),
                                      retries=await self._limits.get(tenant, Limit.AGENT_EMPTY_RETRIES),
                                      fallback=fallback, on_event=partial(trace_event, result),
-                                     proposed=lambda: result.pending_action is not None)
+                                     proposed=lambda: result.pending_action is not None, now=self._now)
 
         def execute(name: str, confirmed: bool = False):
             async def call(args: dict) -> str:

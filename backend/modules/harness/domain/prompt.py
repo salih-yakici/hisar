@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime, timedelta
 
 PLATFORM = "Platform kuralları"
 TENANT = "Kurum talimatı"
@@ -25,6 +25,8 @@ CHANNEL_NAMES = {"portal": "kurum portalı sohbeti", "api": "API (kurumun uygula
                  "embed": "gömülü pencere (kurumun sitesindeki ziyaretçi)", "eval": "değerlendirme koşusu"}
 _MONTHS = ("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım",
            "Aralık")
+_DAYS = ("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
+UPCOMING_DAYS = 7
 _FRONT = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 
 
@@ -66,8 +68,28 @@ class Environment:
     extra: tuple[str, ...] = field(default_factory=tuple)
 
 
+def _day_name(day: date) -> str:
+    return f"{day.day} {_MONTHS[day.month - 1]} {_DAYS[day.weekday()]}"
+
+
+def _upcoming(today: date) -> str:
+    """Hafta gününü model hesaplamasın (UY: "2 Kasım Cumartesi" yazdı): takvim koddan."""
+    days = [_day_name(today + timedelta(days=n)) for n in range(1, UPCOMING_DAYS + 1)]
+    days[0] += " (yarın)"
+    return ", ".join(days)
+
+
+def time_note(now: datetime) -> str:
+    """Her model çağrısının sonuna eklenen saat. Sistem talimatında değil: dakikada bir değişip önek önbelleğini
+    bozardı."""
+    return (f"[Sistem notu, kullanıcı yazmadı; bu nottan söz etme.] Şu an: {now.day} {_MONTHS[now.month - 1]} "
+            f"{now.year} {_DAYS[now.weekday()]}, {now:%H:%M}.")
+
+
 def environment_text(env: Environment) -> str:
-    lines = [f"- Bugün: {env.today.day} {_MONTHS[env.today.month - 1]} {env.today.year} ({env.today.isoformat()}).",
+    lines = [f"- Bugün: {env.today.day} {_MONTHS[env.today.month - 1]} {env.today.year}, {_DAYS[env.today.weekday()]} "
+             f"({env.today.isoformat()}). Saat dilimi: Europe/Istanbul.",
+             f"- Önümüzdeki günler: {_upcoming(env.today)}.",
              f"- Kanal: {CHANNEL_NAMES.get(env.channel, env.channel)}."]
     if env.connections:
         lines.append("- Bağlı sistemler (canlı veri): " + ", ".join(dict.fromkeys(c.name for c in env.connections))

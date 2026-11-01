@@ -14,7 +14,7 @@ import uuid
 from collections import defaultdict
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -129,7 +129,7 @@ class AgentRunner:
                  pending: PendingActions | None = None, harness: HarnessPrompt | None = None,
                  checkpoints: Callable[[uuid.UUID], Awaitable[Any]] | None = None,
                  mcp_hints: dict[str, dict[str, str]] | None = None,
-                 today: Callable[[], date] = lambda: datetime.now(ISTANBUL).date(),
+                 now: Callable[[], datetime] = lambda: datetime.now(ISTANBUL),
                  sandbox: Sandbox | None = None, files: FileStore | None = None,
                  sandbox_domains: SandboxPolicy | None = None,
                  model_fallback: Callable[[str], str | None] = lambda role: None,
@@ -150,7 +150,6 @@ class AgentRunner:
         self._harness = harness              # platform kuralları (catalog/harness/system.md, ADR-041)
         self._checkpoints = checkpoints      # kiracı → checkpointer (kesintili çalıştırma, ADR-044 / ADR-064)
         self._mcp_hints = mcp_hints or {}    # katalog kartı → {empty, error} ipucu (araç sonucu sözleşmesi)
-        self._today = today
         self._sandbox, self._files = sandbox, files   # kod çalıştırma (ADR-042); yoksa kod araçları verilmez
         self._sandbox_domains = sandbox_domains       # ağ izin listesi (ADR-053); yoksa sandbox hep ağsız
         self._model_fallback = model_fallback  # rol → yedek modelin adı (models.toml fallbacks, ADR-050) ya da None
@@ -164,7 +163,7 @@ class AgentRunner:
         self._engine = AgentEngine(
             models=models, limits=limits, search=search, library=library, store=store, gate=gate,
             resolver=self._resolver, setup=setup, mcp_directory=mcp_directory, mcp_tools=mcp_tools, pending=pending,
-            checkpoints=checkpoints, harness=harness, today=today, model_name=model_name, model_context=model_context,
+            checkpoints=checkpoints, harness=harness, now=now, model_name=model_name, model_context=model_context,
             model_fallback=model_fallback, calculator=calculator, autonomy=autonomy, stores=stores, members=members,
             release=lambda tenant: GateLease(gate, tenant).release())
 

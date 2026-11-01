@@ -175,3 +175,22 @@ async def test_context_budget_runs_inside_framework_context_editing():
     assert tools == [COMPACTED, "x" * 6000] and out["messages"][-1].content == "bitti"
     assert max(seen) <= 3000
     assert [m.content for m in out["messages"] if m.type == "tool"] == ["x" * 6000] * 2   # durum değişmez
+
+
+async def test_time_note_goes_last_each_call_and_stays_out_of_state():
+    """Saat önek önbelleğini bozmaz: yalnızca son ileti, sonraki çağrıda yerinde kalmaz, duruma yazılmaz."""
+    from datetime import datetime
+
+    gw = Gateway(_call({"expression": "1"}), {"role": "assistant", "content": "bitti"})
+    model = GatewayChatModel(gateway=gw, caller=CALLER, model_name="hisar-x")
+    times = iter([datetime(2026, 11, 1, 14, 5), datetime(2026, 11, 1, 14, 6)])
+    middleware = HisarMiddleware(allowed=["calculate"], max_turns=8, on_response=lambda m: None, now=lambda: next(times))
+
+    async def tool(args):
+        return "1"
+    agent = build_agent(model, [hisar_tool(SCHEMA, tool)], "S", middleware)
+    out = await agent.ainvoke({"messages": [HumanMessage("hesapla")]})
+    first, second = gw.bodies[0][1]["messages"], gw.bodies[1][1]["messages"]
+    assert "14:05" in first[-1]["content"] and "14:06" in second[-1]["content"]
+    assert not any("14:05" in str(m.get("content")) for m in second)
+    assert not any("Sistem notu" in str(m.content) for m in out["messages"])

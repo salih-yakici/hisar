@@ -17,6 +17,7 @@ import re
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Annotated, Any
 
 from langchain.agents import create_agent
@@ -27,6 +28,7 @@ from pydantic import BaseModel
 
 from hisar_core.errors import AppError
 from modules.harness.domain.context import COMPACTED, CONTEXT_TOO_LONG, compact_tool_results, total_tokens
+from modules.harness.domain.prompt import time_note
 from modules.harness.services.gateway_model import INJECTED_PREFIX, to_openai
 
 log = logging.getLogger("hisar.agent")
@@ -171,15 +173,16 @@ class HisarMiddleware(AgentMiddleware):
     def __init__(self, *, allowed: Sequence[str], max_turns: int,
                  on_response: Callable[[AIMessage], None], retries: int = 0, fallback: Any = None,
                  on_event: Callable[[str, dict], None] = lambda kind, data: None,
-                 proposed: Callable[[], bool] = lambda: False) -> None:
+                 proposed: Callable[[], bool] = lambda: False, now: Callable[[], datetime] | None = None) -> None:
         """`retries`: kullanılamaz cevapta aynı turun yeniden istenme sayısı; `fallback`: yedek model (yoksa
         denenmez); `on_event`: koşu izi için içeriksiz olaylar (model turu, yeniden deneme, yedek); `proposed`: bu
-        koşuda onaya sunulmuş yazma işlemi var mı (varsa onay istemek sahte değil)."""
+        koşuda onaya sunulmuş yazma işlemi var mı (varsa onay istemek sahte değil); `now`: verilirse her model
+        çağrısına saat notu eklenir, duruma yazılmaz."""
         super().__init__()
         self._allowed, self._max_turns = set(allowed), max_turns
         self._on_response = on_response
         self._retries, self._fallback, self._on_event = retries, fallback, on_event
-        self._proposed = proposed
+        self._proposed, self._now = proposed, now
         self.fallback_used = False
         # Bu koşuda görülen araç turları: bağlam özeti (AM2) eski turları özet iletisine katlayınca durumdan sayım
         # eksik kalır; tur sınırı ikisinin büyüğüyle
@@ -195,6 +198,8 @@ class HisarMiddleware(AgentMiddleware):
         limited = rounds >= self._max_turns
         tools = [] if limited else [t for t in request.tools if _tool_name(t) in self._allowed]
         messages = list(request.messages)
+        if self._now is not None:
+            messages.append(HumanMessage(content=time_note(self._now()), id=f"{INJECTED_PREFIX}time"))
         base = request.override(tools=tools, messages=messages)
         attempt, hint = 0, None
         while True:

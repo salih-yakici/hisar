@@ -230,6 +230,8 @@ async def test_engine_path_measures_with_platform_rules(monkeypatch):
                                     [patterns.TOOLS["jira_search"]], "Sen asistansın.", "Ara", respond, False)
     rules = parse_harness((EVALS.parent / "catalog" / "harness" / "system.md").read_text(encoding="utf-8")).text
     assert rules in bodies[0]["messages"][0]["content"]
+    assert "Önümüzdeki günler:" in bodies[0]["messages"][0]["content"]
+    assert "Şu an:" in bodies[0]["messages"][-1]["content"]       # gerçek motor saati verir
 
 
 async def test_long_chat_sends_stored_summary_and_skips_covered_messages(monkeypatch):

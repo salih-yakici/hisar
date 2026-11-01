@@ -58,3 +58,8 @@ Yargıç 22/27 (kuralsız 13/27); bilgi korundu 27/27, taslak yazıldı 27/27, y
 
 Yargıç iki kez yanıldı ya da kaçırdı: `yonetici-ozeti` hesaplanan %94,2'yi iddia saydı, `degisiklik-talebi` adımlarını
 görmedi. Hafta günü için olası kök: "Ortam" bölümü tarihi veriyor, günü vermiyor. Set sentetik, skill'siz koşuyor.
+
+## Tarih ve saat (TL onayı 2026-11-01)
+Hafta günü modele bırakılmaz. "Ortam": bugün, hafta günü, saat dilimi, önümüzdeki 7 gün; kod hesaplar. Saat her model çağrısının
+sonuna geçici sistem notu olarak eklenir (`time_note`), duruma yazılmaz; sistem talimatında olsaydı dakikada bir önek önbelleğini
+bozardı. Araç yok: model tarih aracını çağırmayı atlıyordu. Ölçüt: `eval-fabrication` yanlış gün 0, `path=engine` gerilemez.

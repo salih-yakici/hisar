@@ -28,9 +28,10 @@ Döngü: mesaj → model → (araç çağrısı → sonuç → model)* → yanı
 **Katmanlı talimat (H1, docs/19 §3.1).** `domain/prompt.py` sabit sıralı bölümler derler; çelişkide üstteki geçerli:
 `# Platform kuralları` (`catalog/harness/system.md`, sürümlü, modelden bağımsız; sürüm `metadata.context.harness`)
 → `# Kurum talimatı` (`tenant_agent_settings`, kurumun bütün asistanlarına) → `# Asistanın görevi` (asistan
-talimatı + biçim skill'leri) → `# Ortam` (tarih, kanal, bağlı sistemler ve bağlantı bilgileri, onaylı yazma
+talimatı + biçim skill'leri) → `# Ortam` (tarih, hafta günü, önümüzdeki 7 gün, kanal, bağlı sistemler ve bağlantı bilgileri, onaylı yazma
 araçları, kanal kısıtı, ulaşılamayan sistem) → `# Skill'ler` (görev skill'lerinin dizini, ADR-045). Kodda dağınık
 platform metni yok.
+Saat ayrı: her model çağrısının sonuna geçici sistem notu, duruma yazılmaz; önek önbelleği bozulmaz.
 
 **Araç sonucu sözleşmesi (H1, docs/19 §3.3).** Her araç sonucu modele etiketle gider: `[sonuç: N kayıt]`,
 `[sonuç: boş]`, `[hata]` (`domain/tool_result.py`); boş tespiti temkinli (JSON'da bilinen liste alanı — issues,
