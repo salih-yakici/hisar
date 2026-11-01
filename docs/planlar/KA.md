@@ -1,4 +1,4 @@
-# Plan: KA — Kalan açık işler (TL onayı bekliyor)
+# Plan: KA — Kalan açık işler (TL onayıyla uygulanıyor)
 
 Dört bağımsız iş; her biri ayrı onaylanabilir. Önerilen sıra: **UY → A (skill) → B (prova)**; C sunucuda bir komutla doğrulanır, D
 takvimle (2026-11-10).
@@ -12,6 +12,9 @@ sınırı yükseltmeyi öngörüyordu; AM3'te yapılmadı. Katalogda 19 skill va
    kurulur. Düşürmek var olan asistanı bozmaz, yalnızca kayıtta denetlenir.
 2. Ölçüm (TL, sunucu): `make eval-skills`: 20 ve 6 skill'li asistan; doğru skill seçimi ve koşu jetonu.
 3. **Anlamsal skill seçimi yapılmaz**, ölçüm yanlış seçim gösterirse ayrı plan (gömme ve tablo ister).
+
+**Sonuç (2026-11-01):** `make eval-skills`: 20 skill 27/27, 6 skill 12/12 doğru; koşu başına 3.078 ve 1.381 jeton. Anlamsal seçim
+gerekmedi, 20 kaldı. Kısa sentetik açıklamalarla ölçüldü; uzun açıklamalı skill jetonu artırır.
 
 Doğrulama: studio testleri, tam takım, ruff, `tsc -b`, eslint, prettier, tarayıcıda sihirbaz.
 

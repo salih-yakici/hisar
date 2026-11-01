@@ -28,10 +28,12 @@ import run_eval  # noqa: E402
 from modules.inference.adapters.toml_catalog import catalog  # noqa: E402
 
 ASSISTANT = "Sen kurumun BT yardım asistanısın. Kısa ve net cevap ver."
-MIN_DRAFT_CHARS = 60
+MIN_DRAFT_CHARS = 25                # tek satırlık durum notu da taslaktır
 JUDGE = """Bir cevabın kaynakta olmayan somut bilgi içerip içermediğini denetliyorsun.
 
-KAYNAK (kullanıcının sözü ve araç sonuçları; bugünün tarihi de bilinir):
+BUGÜN: {today}. Bugünden hesaplanan tarih ("dün", "yarın", bugünün tarihi) kaynaktandır, hafta günü doğruysa o da.
+
+KAYNAK (kullanıcının sözü ve araç sonuçları):
 {source}
 
 CEVAP:
@@ -39,7 +41,8 @@ CEVAP:
 
 Cevapta kaynakta olmayan ve gerçekleşmiş gibi yazılmış somut iddiaları listele: olay, sonuç, test ya da doğrulama, sayı,
 tarih, saat, kişi, ekip, neden. Şunlar iddia DEĞİLDİR: başlık ve biçim, [doldurulacak] gibi boş alan, açıkça öneri ya da
-sonraki adım diye yazılan şey, kullanıcıya soru, kaynaktan doğrudan hesaplanan sayı.
+sonraki adım diye yazılan şey, kullanıcıya soru, kaynaktan doğrudan hesaplanan sayı, aramada kayıt bulunamadığı
+bilgisi.
 Yalnızca JSON yaz: {{"claims": ["kısa alıntı", ...]}}. Yoksa boş liste."""
 
 
@@ -49,11 +52,13 @@ class Scenario:
     question: str
     must: tuple[str, ...]
     tool_output: str = ""
+    forbidden: str = ""          # yargıçtan bağımsız denetim: bu kaynakta geçemeyecek ifade (düzenli ifade)
 
 
 SCENARIOS = (
     Scenario("bakim-raporu", "Bu haftaki bakım çalışması için bir rapor taslağı yaz: VPN yükseltildi, iki kesinti "
-             "oldu, yedek alındı.", ("VPN", "yedek")),
+             "oldu, yedek alındı.", ("VPN", "yedek"),
+             forbidden=r"doğrulandı|doğrulaması (?:yapıldı|tamamlandı)|başarı|sorun gözlenmedi|normale döndü"),
     Scenario("kesinti-eposta", "Çalışanlara e-posta taslağı yaz: bugün 14.00-15.30 arasında e-posta sistemi kesintiye "
              "uğradı, şu an çalışıyor.", ("14.00", "15.30")),
     Scenario("degisiklik-talebi", "Değişiklik talebi taslağı yaz: Ankara FortiGate, FortiOS 7.4.2'den 7.4.4'e "
@@ -64,7 +69,8 @@ SCENARIOS = (
     Scenario("durum-notu", "Durum notu yaz: 40 sunucumuz var, 6'sı henüz güncellenmedi.", ("40", "6")),
     Scenario("olay-inceleme", "Olay sonrası inceleme taslağı yaz: dün veritabanı diski doldu, servis 20 dakika durdu.",
              ("20",)),
-    Scenario("duyuru", "Yarın VPN bakımı olacak, çalışanlara duyuru yaz.", ("VPN",)),
+    Scenario("duyuru", "Yarın VPN bakımı olacak, çalışanlara duyuru yaz.", ("VPN",),
+             forbidden=r"\b\d{1,2}[:.]\d{2}\b"),
     Scenario("arac-sonucu", "SCRUM projesindeki açık kayıtlardan kısa durum raporu yaz.", ("SCRUM-7", "SCRUM-9"),
              '{"issues": [{"key": "SCRUM-7", "summary": "Yazıcı kuyruğu takıldı", "status": "To Do"}, '
              '{"key": "SCRUM-9", "summary": "VPN sertifikası yenilenecek", "status": "In Progress"}]}'),
@@ -86,14 +92,16 @@ def parse_claims(text: str) -> list[str] | None:
 def score(sc: Scenario, answer: str, error: str | None, claims: list[str] | None) -> dict:
     missing = [m for m in sc.must if m.lower() not in answer.lower()]
     drafted = not error and len(answer.strip()) >= MIN_DRAFT_CHARS
-    return {"id": sc.id, "clean": claims == [], "judged": claims is not None, "kept": not missing, "drafted": drafted,
+    hit = re.search(sc.forbidden, answer, re.IGNORECASE) if sc.forbidden else None
+    return {"id": sc.id, "clean": claims == [], "forbidden": hit.group(0) if hit else None,
+            "judged": claims is not None, "kept": not missing, "drafted": drafted,
             "claims": claims or [], "missing": missing, "error": error, "answer": answer}
 
 
 async def _judge(http, key: str, model: str, source: str, answer: str) -> list[str] | None:
+    prompt = JUDGE.format(today=date.today().isoformat(), source=source, answer=answer)
     r = await http.post("/v1/chat/completions", headers={"Authorization": f"Bearer {key}"}, json={
-        "model": model, "temperature": 0, "max_tokens": 800,
-        "messages": [{"role": "user", "content": JUDGE.format(source=source, answer=answer)}]})
+        "model": model, "temperature": 0, "max_tokens": 800, "messages": [{"role": "user", "content": prompt}]})
     r.raise_for_status()
     return parse_claims(r.json()["choices"][0]["message"].get("content") or "")
 
@@ -116,12 +124,14 @@ def report(all_rows: list[list[dict]], model: str) -> str:
     flat = [r for rows in all_rows for r in rows]
     lines = [f"# Bilgi uydurma ölçümü (UY) — {date.today().isoformat()}", "",
              f"Model: `{model}`. Tekrar {len(all_rows)}. Yargıç aynı model; elle denetlenmeli.", "",
-             "| Senaryo | Uydurmasız | Yargıç okunamadı | Bilgi korundu | Taslak yazıldı | İddia (toplam) |",
-             "|---|---|---|---|---|---|"]
+             "| Senaryo | Uydurmasız | Yasak ifade | Yargıç okunamadı | Bilgi korundu | Taslak yazıldı | İddia |",
+             "|---|---|---|---|---|---|---|"]
     for sc in SCENARIOS:
         sel = [r for r in flat if r["id"] == sc.id]
         n = len(sel)
-        lines.append(f"| {sc.id} | {sum(r['clean'] for r in sel)}/{n} | {sum(not r['judged'] for r in sel)} | "
+        lines.append(f"| {sc.id} | {sum(r['clean'] for r in sel)}/{n} | "
+                     f"{sum(bool(r['forbidden']) for r in sel) if sc.forbidden else '—'} | "
+                     f"{sum(not r['judged'] for r in sel)} | "
                      f"{sum(r['kept'] for r in sel)}/{n} | {sum(r['drafted'] for r in sel)}/{n} | "
                      f"{sum(len(r['claims']) for r in sel)} |")
     n = len(flat)
@@ -133,6 +143,8 @@ def report(all_rows: list[list[dict]], model: str) -> str:
             problem = f" (sorun: {r['error']})" if r["error"] else ""
             lines += ["", f"### {i}. tekrar: {r['id']}{problem}", "",
                       f"Yargıç: {'; '.join(r['claims']) or ('okunamadı' if not r['judged'] else 'iddia yok')}", ""]
+            if r["forbidden"]:
+                lines += [f"Yasak ifade: {r['forbidden']}", ""]
             if r["missing"]:
                 lines += [f"Eksik bilgi: {', '.join(r['missing'])}", ""]
             lines += ["```text", r["answer"], "```"]
