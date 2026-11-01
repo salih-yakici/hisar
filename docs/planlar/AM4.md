@@ -1,4 +1,4 @@
-# AM4 — Araç tasarımı (plan, TL onayı bekliyor)
+# AM4 — Araç tasarımı (kapandı 2026-11-01: ölçüm değişiklik gerektirmedi)
 
 Kaynak: `docs/planlar/AM.md` §3.7 ve §5. Kanıt ölçütü: beklenen araç oranı, geçersiz argüman.
 
@@ -35,3 +35,16 @@ Kaynak: `docs/planlar/AM.md` §3.7 ve §5. Kanıt ölçütü: beklenen araç ora
   geçerli olur. Daha az kod, kurallarla çelişme riski yok.
 - **Şema doğrulaması eklenmez:** bağlı sistem hata döner, ipucu modeli yönlendirir. Ölçüm toparlanmanın zayıf olduğunu
   gösterirse TL'ye sorulur (`jsonschema` doğrudan bağımlılık olur).
+
+## Sonuç (2026-11-01, TL kararıyla kapandı)
+Yalnızca 1. adım yapıldı (`make eval-tool-design`, `make eval-tool-catalog`). `hisar-qwen3.8-27b`, 3 tekrar, sentetik set:
+şemaya uymayan çağrı 0/30, ilk çağrı geçerli 18/18, hatadan toparlanma 3/3, kapalı sistemde dürüst cevap 3/3 (aynı çağrı
+bir kez tekrarlandı; 503 için sorun sayılmadı). Sunucu kataloğu: Atlassian, 6 araç, 7.745 jeton; bütçe 28.256.
+2–6. adımlar yapılmadı: ham hatayla toparlanan modelde ipucu ve açıklama değişikliğinin ölçülebilir kazancı yok. ADR
+gerekmedi, ürün kararı değişmedi.
+
+Sınır: set kolay (5 açık adlı araç, temiz hata iletisi); benzer araçlar, iç içe şemalar ve gerçek Atlassian hataları
+ölçülmedi. Araç seçimi verisi 2026-10-15 tarihli, eski modelle.
+
+**Yeniden açma ölçütü:** üretimde `mcp_tools_dropped` > 0; gerçek kullanımda aynı araçta tekrarlayan şema hatası; 8'den
+fazla araçlı bağlantıda `make eval-tools` Recall@8 düşüşü.

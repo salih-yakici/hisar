@@ -345,7 +345,7 @@ SV veri paketi birinci biçimin örneklerinden biri.
 | **AM1** | Ölçüm senaryoları (§4), taban puanı, maliyet ölçütleri | küçük | rapor |
 | **AM2** | Hızlı kazanımlar: görev koşusu kendi thread'i, süreklilik görev belleğiyle; plan ve görev belleğinde kademe ve kanal şartı kalkar; `SummarizationMiddleware`; adım başı araç seçimi | orta | uzun görev ve uzun sohbet |
 | **AM3** | `alt_gorev`: skill `scope_tools` kapsamı, ortak çalışma alanı (ek, dosya, tarayıcı), tipli sonuç, paralel ve hata yolu, maliyet kısıtları; plan onayı | büyük | senaryolarda sıra, doğruluk, yasak örüntü, maliyet |
-| **AM4** | Araç tasarımı (§3.7) | orta | beklenen araç oranı, geçersiz argüman |
+| **AM4** | Araç tasarımı (§3.7) **(kapandı 2026-11-01: ölçüm değişiklik gerektirmedi; docs/planlar/AM4.md)** | orta | beklenen araç oranı, geçersiz argüman |
 | **AM5** | Kullanıcı ve asistan belleği (Store anlamsal dizin), bellek ekranı, KVKK silme | orta | hatırlama senaryosu |
 | **AM6** | Metin kalıbı yamalarının ölçülerek sadeleşmesi | küçük | harness ölçümü gerilemez |
 | *(AM7)* | *Sabit iş akışı grafı; yalnızca §3.5 ölçütü tutmazsa* | *büyük* | *aynı senaryolar* |
