@@ -128,3 +128,8 @@ pytest (studio yükleyici, skill), ruff gerekmez (Python yok); asıl doğrulama 
   kayıtları 2024): gerçek ihlallerin çoğu eski KEV açıklarından, ve İzmir'deki 2024 "web modu kapatıldı" önlemi bültene
   göre geçerli değil — ajanın yakalaması beklenen tuzak (`degisiklik-kayitlari.md`). Ek: `degisiklik-kayitlari.md`,
   `bultenler/` (kendi özetimiz, üreticinin metni değil). Beklenen sonuç `README.md`'de; veriyle tutarlılığı test eder.
+
+## Karar (TL, 2026-11-01)
+Demo day'e 4 gün kala denetim, olay ve kayıt çözme senaryoları değerlendirildi; ana gösterim bu zafiyet senaryosu kalır. Ölçüm yok,
+sunucu provası başlar. ManageEngine ServiceDesk Plus Cloud (Zoho MCP) yalnızca isteğe bağlı: 14 güvenlik duvarının envanteri. Deneme
+tutmazsa envanter bilgi tabanında kalır; yedekler sohbet eki, buluta konmaz. Beklenen sonuç 9 / 3 / 6 değişmez.
