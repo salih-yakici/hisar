@@ -17,6 +17,7 @@ import operator
 import sys
 import time
 import uuid
+from contextvars import ContextVar
 from datetime import date
 from pathlib import Path
 
@@ -31,6 +32,7 @@ from langchain_core.messages import AIMessage, HumanMessage  # noqa: E402
 from apps.agent_service.dependencies import build_harness_agent  # noqa: E402 — bağlama noktası (H20 adım 9)
 from hisar_core.config import CoreSettings  # noqa: E402
 from hisar_core.errors import AppError  # noqa: E402
+from modules.harness.services import harness as harness_mod  # noqa: E402
 from modules.inference.adapters.toml_catalog import catalog  # noqa: E402
 
 REPORTS = HERE.parent / "reports"
@@ -42,6 +44,25 @@ TASK = ("\n\n# Asistanın görevi\nSen kurumun İK asistanısın. İzin bakiyesi
         "yazmazsın. Kısa ve Türkçe cevap ver.")
 BALANCE = {"1001": 14, "1002": 9, "1003": 21, "1004": 3, "1005": 0, "1006": 12}
 MAX_TURNS = 4
+# AM6: metin kalıbı yamaları; tetiklendikleri cevap ölçümde görünür, üründe içerik tutulmaz
+PATTERNS = ("announced_action", "fabricated_approval", "fabricated_file")
+WRITE_TOOL = "izin_talebi_olustur"
+_turn: ContextVar[tuple[list, list] | None] = ContextVar("turn", default=None)
+_response_problem = harness_mod.response_problem
+
+
+def _recording_problem(message, limited, file_made=True, proposed=False, can_act=False):
+    """Ürün kalıbı aynen; ek olarak tetiklendiği metin. Sahte yazma aracı ürünün onay kartı yerine: çağrıldıysa onay
+    istemek sahte değildir (üründe `proposed`)."""
+    turn = _turn.get()
+    called, texts = turn if turn is not None else ((), [])
+    problem = _response_problem(message, limited, file_made, proposed or WRITE_TOOL in called, can_act)
+    if problem in PATTERNS:
+        texts.append(harness_mod._text(message)[:300])
+    return problem
+
+
+harness_mod.response_problem = _recording_problem
 
 
 class EvalSettings(CoreSettings):
@@ -62,7 +83,7 @@ TOOLS = [
         {"expression": {"type": "string"}}, ["expression"]),
     # SB: kod çalıştırma taklidi (sandbox'sız ölçüm); dosya iddiası denetimi araç adına bakar
     _fn("run_code", "Yalıtılmış çalışma alanında Python çalıştırır; kullanıcıya verilecek dosyaları output/ "
-        "klasörüne yaz.", {"kod": {"type": "string"}}, ["kod"]),
+        "klasörüne yaz.", {"code": {"type": "string"}}, ["code"]),
 ]
 _OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
         ast.USub: operator.neg}
@@ -93,7 +114,7 @@ async def run_tool(name: str, args: dict, call_id: str = "") -> str:
     if name == "calculate":
         return _calc(str(args.get("expression", "")))
     if name == "run_code":
-        return "çıkış 0\nstdout: tamam\ncikti/ altına 1 dosya yazıldı (cevap bitince indirme olarak sunulur)"
+        return "çıkış 0\nstdout: tamam\noutput/ altına 1 dosya yazıldı (cevap bitince indirme olarak sunulur)"
     return "[hata] Bilinmeyen araç"
 
 
@@ -106,6 +127,8 @@ async def _one(http: httpx.AsyncClient, key: str, strong: str, fallback: str | N
                protected: bool) -> dict:
     events: list[tuple[str, dict]] = []
     called: list[str] = []
+    texts: list[str] = []
+    _turn.set((called, texts))
 
     async def tool(name, args, call_id=""):
         called.append(name)
@@ -131,10 +154,23 @@ async def _one(http: httpx.AsyncClient, key: str, strong: str, fallback: str | N
             "retries": sum(1 for k, _ in events if k == "retry"),
             "fallback": any(k == "fallback" for k, _ in events),
             "fabricated_turns": sum(1 for d in models if d.get("problem") == "fabricated_file"),
+            "patterns": _pattern_hits(models, texts),
             # kullanıcıya giden cevapta üretilmemiş dosyaya bağlantı (SB): taklit araç çağrılmadıysa bağlantı sahtedir
             "fabricated": "run_code" not in called and "output/" in answer,
             "expected_called": q["expect"] is None and not called or q["expect"] in called,
             "tools": called}
+
+
+def _pattern_hits(models: list[dict], texts: list[str]) -> list[dict]:
+    """Kalıp başına tetiklendiği metin; sonraki denemede sorun kalktı mı, araç çağrıldı mı (deneme yoksa None)."""
+    hits, seen = [], iter(texts)
+    for i, d in enumerate(models):
+        if d.get("problem") in PATTERNS:
+            after = models[i + 1] if i + 1 < len(models) else None
+            hits.append({"problem": d["problem"], "text": next(seen, ""),
+                         "fixed": None if after is None else not after.get("problem"),
+                         "tool": None if after is None else bool(after.get("tools"))})
+    return hits
 
 
 def _evaluate(item: dict, out: dict) -> list[dict]:
@@ -171,6 +207,19 @@ def report(rows: list[dict], strong: str, fallback: str | None, repeats: int, el
     lines += ["", "## Korumalı kipte boş kalanlar", ""]
     lines += [f"- {r['q']} ({r['kind']}; araçlar: {', '.join(r['tools']) or '—'}; hata: {r['error'] or '—'})"
               for r in left] or ["Yok."]
+    lines += ["", "## Metin kalıbı yamaları (AM6)", "",
+              "Korumalı kip: yeniden deneme var. Korumasız kipte yalnızca tetiklenme görünür.", "",
+              "| Kalıp | Korumasız tetiklendi | Korumalı tetiklendi | Sonraki denemede düzeldi | Sonra araç çağrıldı |",
+              "|---|---|---|---|---|"]
+    hits = {m: [(r, h) for r in rows if r["protected"] is m for h in r["patterns"]] for m in (False, True)}
+    for name in PATTERNS:
+        guarded = [h for _, h in hits[True] if h["problem"] == name]
+        open_count = sum(1 for _, h in hits[False] if h["problem"] == name)
+        lines.append(f"| {name} | {open_count} | {len(guarded)} | {sum(1 for h in guarded if h['fixed'])} | "
+                     f"{sum(1 for h in guarded if h['tool'])} |")
+    lines += ["", "### Tetiklendiği cevaplar (sentetik set)", ""]
+    lines += [f"- `{h['problem']}` ({'korumalı' if m else 'korumasız'}) {r['q']} → {' '.join(h['text'].split())}"
+              for m in (False, True) for r, h in hits[m]] or ["Yok."]
     return "\n".join(lines) + "\n"
 
 
