@@ -1,4 +1,4 @@
-# AM6 — Metin kalıbı yamalarının ölçülerek sadeleşmesi (TL onayıyla uygulandı; son ölçüm sunucuda)
+# AM6 — Metin kalıbı yamalarının ölçülerek sadeleşmesi (kapandı 2026-11-01)
 
 Kaynak: `docs/planlar/AM.md` §1.1, §3.8, §5. Kural: ölçmeden kaldırılmaz. Kanıt: harness ölçümü gerilemez.
 
@@ -41,3 +41,8 @@ maliyetleri yok. Üretim paneli karara girmedi: metin göstermez, sayı yanlış
 **Risk:** kalıp 2026-10-18'de sunucudaki Jira asistanında görülen "Taşıyorum." hatası için eklenmişti; bu sette çok adımlı
 Jira işi yok. Geri dönerse kullanıcı işlem yapılmamış bir cevap görür, yanlış işlem olmaz. Denetim
 `make eval-patterns path=engine`; yazma senaryoları gerilerse kaldırma geri alınır.
+
+## Son denetim (2026-11-01)
+`make eval-patterns path=engine long=0`, 2 tekrar: 19/20 (önceki 20/20), yazma senaryoları 4/4. Tek kalış `paralel-web`:
+sınırda boş dönüş, kullanıcıya `TURN_LIMIT_NOT_FINISHED` gitti. Kaldırılan kalıpla ilgisi yok; `AM.md`'de açık duran
+"sınırda boş dönüşün kökü" sorunu. Model sonucu aldıktan sonra da `search_documents`'ı sınıra (6) kadar çağırıyor.
