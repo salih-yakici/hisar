@@ -68,9 +68,7 @@ from modules.harness.services.harness import (
 from modules.harness.services.harness_tools import DelegateTool, SearchTool
 from modules.harness.services.long_memory import (
     PROPOSE_MEMORY,
-    PROPOSE_MEMORY_SCHEMA,
     REMEMBER_USER,
-    REMEMBER_USER_SCHEMA,
     memory_context,
     open_memory,
 )
@@ -230,7 +228,7 @@ class AgentEngine:
             (bool(delegates) or subtasks or assistant.plan_approval) and ctx.approvals_ready
             and channel in ("portal", "api", "embed")) \
             or ((subtasks or assistant.plan_approval) and channel == "task") or ctx.durable \
-            or ctx.thread is not None or bool(long_memory and long_memory.can_propose)
+            or ctx.thread is not None or (long_memory is not None and ctx.approvals_ready)
         # Alt asistan kökün checkpointer'ını iç içe grafik olarak kullanır (LangGraph ad alanı): kendi saver'ı yok
         saver = await self._checkpoints(tenant) if pausable and not nested and self._checkpoints is not None \
             else None
@@ -322,8 +320,7 @@ class AgentEngine:
             tools[RECALL] = hisar_tool(RECALL_SCHEMA, memory.recall)
         if long_memory is not None:
             long_memory.add_step = tool_run.add_step
-            tools[REMEMBER_USER] = hisar_tool(REMEMBER_USER_SCHEMA, long_memory.remember_user)
-            tools[PROPOSE_MEMORY] = hisar_tool(PROPOSE_MEMORY_SCHEMA, long_memory.propose)
+            tools.update({n: hisar_tool(schema, call) for n, (schema, call) in long_memory.tools().items()})
         layers = tool_layers(tool_run, lambda name: hisar_tool(tools[name].metadata["openai"], execute(name, True)))
         # Bağlam özeti (AM2): bütçe aşılmadan önce eski kısım özetlenir (portal konuşmasında geçmiş eşiğiyle)
         summary = await summary_layer(model, self._limits, tenant, room, history_cap if summarize_history else None)

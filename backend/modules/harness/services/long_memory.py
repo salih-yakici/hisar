@@ -20,6 +20,7 @@ log = logging.getLogger("hisar.agent")
 REMEMBER_USER, PROPOSE_MEMORY = "remember_user", "propose_memory"
 DIMS = 1024                                 # gömme rolü (göç 0080)
 SETTINGS_KEY = "settings"
+NOT_ALLOWED = "Araç başarısız: bu koşuda bu belleğe yazılamaz. İşlem YAPILMADI."
 
 REMEMBER_USER_SCHEMA = {"type": "function", "function": {
     "name": REMEMBER_USER,
@@ -124,10 +125,19 @@ class LongMemory:
         if self.add_step is not None:
             await self.add_step(Step(step, {"note": note}, ok, None if ok else "failed"))
 
+    def tools(self) -> dict[str, tuple[dict, Callable[[dict], Awaitable[str]]]]:
+        """Yalnızca bu koşuda yetkili araçlar kayıtlı olur: şemada olmayan araç çalışmaz."""
+        run = {REMEMBER_USER: self.remember_user, PROPOSE_MEMORY: self.propose}
+        return {s["function"]["name"]: (s, run[s["function"]["name"]]) for s in self.schemas()}
+
     async def remember_user(self, args: dict) -> str:
+        if not self.user_on:
+            return NOT_ALLOWED
         return await self._save(user_namespace(self.tenant, self.user), REMEMBER_USER, args)
 
     async def propose(self, args: dict) -> str:
+        if not (self.assistant_on and self.can_propose):
+            return NOT_ALLOWED
         return await self._save(assistant_namespace(self.tenant, self.slug), PROPOSE_MEMORY, args)
 
 

@@ -139,3 +139,24 @@ async def test_portal_memory_lists_edits_forgets_and_keeps_people_apart(pools, t
         assert await repo.forget(mine, key) == 1
     await engine.dispose()
 
+
+
+async def test_reading_a_note_does_not_extend_its_retention(pools, tenants, app_engine):
+    """AM5: saklama süresi yazmadan sayılır; okuma (hatırlama, arama) uzatmaz."""
+    async def embed(texts):
+        return [[1.0, *[0.0] * 1023] for _ in texts]
+    acme = tenants["acme"]["tenant"]
+    store = await pools.store(acme, {"dims": 1024, "embed": embed, "fields": ["note"], "distance_type": "cosine"})
+    ns = ("user", str(acme), uuid.uuid4().hex)
+    await store.aput(ns, "k", {"note": "Rapor kısa olsun"}, ttl=60.0)
+
+    async def expires():
+        async with app_engine.connect() as conn:
+            await conn.execute(text("SELECT set_config('app.tenant_id', :t, false)"), {"t": str(acme)})
+            return (await conn.execute(text("SELECT expires_at FROM store WHERE prefix = :p AND key = 'k'"),
+                                       {"p": ".".join(ns)})).scalar_one()
+    before = await expires()
+    await store.aget(ns, "k")
+    await store.asearch(ns, query="rapor", limit=1)
+    assert await expires() == before
+    await store.adelete(ns, "k")

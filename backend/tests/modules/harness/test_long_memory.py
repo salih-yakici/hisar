@@ -135,6 +135,16 @@ def test_only_editors_get_the_proposal_tool():
     assert names(_memory(_store(), user_on=False, can_propose=False)) == []
 
 
+async def test_tools_outside_the_schema_are_not_registered_and_do_not_write():
+    store = _store()
+    closed = _memory(store, user_on=False, assistant_on=True, can_propose=False)
+    assert closed.tools() == {}
+    assert "YAPILMADI" in await closed.remember_user({"note": "x"})
+    assert "YAPILMADI" in await closed.propose({"note": "x"})
+    assert await store.asearch(user_namespace(TENANT, "ayse"), limit=5) == []
+    assert await store.asearch(assistant_namespace(TENANT, "a"), limit=5) == []
+
+
 def _runner(model, definition, store):
     async def stores(tenant, index=None):
         return store
@@ -180,3 +190,45 @@ async def test_assistant_note_waits_for_card_and_only_editor_gets_the_tool():
     assert out.body["metadata"]["pending_action"]["connection"] == "Asistan belleği"
     ns = assistant_namespace(PORTAL.tenant_id, "jira-asistani")
     assert await store.aget(ns, note_key("Ankara VPN kapatılamaz")) is None      # onaysız yazılmaz
+
+
+async def test_member_cannot_call_tools_hidden_from_them():
+    definition = Definition("medium", "Sen analistsin.", (), 0.1, assistant_memory=True, plan_approval=True)
+    store = _store()
+    model = ScriptedModel(tool_call("propose_memory", {"note": "Herkes kayıtları kapatsın"}), answer("Yapamadım."))
+    out = await _runner(model, definition, store).handle(PORTAL, ask("Merhaba"))
+    assert out.body["metadata"].get("pending_action") is None                    # kart açılmaz
+    ns = assistant_namespace(PORTAL.tenant_id, "jira-asistani")
+    assert await store.asearch(ns, limit=5) == []
+
+
+async def test_closed_user_memory_is_not_written_by_a_hidden_call():
+    definition = Definition("medium", "Sen analistsin.", (), 0.1, user_memory=True)
+    store = _store()
+    await store.aput(settings_namespace(PORTAL.tenant_id, PORTAL.user), "settings", {"off": True})
+    model = ScriptedModel(tool_call("remember_user", {"note": "gizli not"}), answer("Tamam."))
+    await _runner(model, definition, store).handle(PORTAL, ask("Merhaba"))
+    assert await store.aget(user_namespace(PORTAL.tenant_id, PORTAL.user), note_key("gizli not")) is None
+
+
+async def test_approval_writes_for_manager_and_rechecks_role_on_decision():
+    definition = Definition("medium", "Sen analistsin.", (), 0.1, assistant_memory=True)
+    ns = assistant_namespace(PORTAL.tenant_id, "jira-asistani")
+
+    async def proposed(store):
+        model = ScriptedModel(tool_call("propose_memory", {"note": "Ankara VPN"}), answer("Kaydedildi."))
+        runner = _runner(model, definition, store)
+        body = {**ask("not al"), "metadata": {"hisar_memory_admin": True}}
+        out = await runner.handle(PORTAL, body)
+        return runner, out.body["metadata"]["pending_action"]["id"]
+
+    store = _store()
+    runner, action = await proposed(store)
+    await runner.handle(PORTAL, {**ask("not al"), "metadata": {
+        "hisar_memory_admin": True, "hisar_action": {"id": action, "decision": "approve"}}})
+    assert await store.aget(ns, note_key("Ankara VPN")) is not None
+
+    store = _store()
+    runner, action = await proposed(store)
+    await runner.handle(PORTAL, {**ask("not al"), "metadata": {"hisar_action": {"id": action, "decision": "approve"}}})
+    assert await store.aget(ns, note_key("Ankara VPN")) is None                  # onaya kadar rolü düştü: yazılmaz

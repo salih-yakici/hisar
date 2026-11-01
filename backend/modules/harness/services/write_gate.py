@@ -23,7 +23,7 @@ from modules.harness.domain.decision import kind_of
 from modules.harness.domain.policy import auto_approved, task_auto
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.tasks import write_digest
-from modules.harness.services.long_memory import PROPOSE_MEMORY
+from modules.harness.services.long_memory import NOT_ALLOWED, PROPOSE_MEMORY
 from modules.harness.services.tool_middleware import (
     PLAN_TOOL,
     Handler,
@@ -67,6 +67,8 @@ class WriteGate(AgentMiddleware):
         if request.tool_call["name"] == PLAN_TOOL and needs_plan_approval(request, run):
             return await self._card_approval(PLAN_BINDING, request, handler)
         if request.tool_call["name"] == PROPOSE_MEMORY:
+            if request.tool is None:        # yetkisi yok ya da onaya kadar düştü: kart açılmaz, yazılmaz
+                return _message(request, NOT_ALLOWED)
             return await self._card_approval(MEMORY_BINDING, request, handler)
         if binding is None or not binding.write:
             return await handler(request)
