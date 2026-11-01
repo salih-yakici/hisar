@@ -216,51 +216,12 @@ def test_approval_request_is_allowed_when_this_run_proposed_one():
     assert response_problem(tool_call, False) is None              # metinle birlikte araç çağrısı: gerçek öneri
 
 
-@pytest.mark.parametrize("text, flagged", [
-    ('SCRUM-6\'yı aktif sprint "SCRUM Sprint 0" (ID: 2) içine taşıyorum.', True),
-    ("Sprint alanının doğru formatını bulmak için önce SCRUM-6'nın mevcut sprint alanını kontrol edeyim.", True),
-    ("Sprint alanı şu an boş. Şimdi aktif sprinte eklemek için doğru formatı deniyorum.", True),
-    ("Şimdi kaydı güncelleyeceğim.", True),
-    ("Kontrol ediyorum.", True),
-    ("Anlıyorum.", False),
-    ("Bunun yerine Jira arayüzünden eklemeni öneriyorum.", False),
-    ("Yardımcı olabildiysem ne mutlu, teşekkür ederim.", False),
-    ("Hangi sprinte taşıyayım?", False),                       # soru: kullanıcıya dönmek doğru
-    ("SCRUM-6 sprinte eklendi.", False),
-    ("x " * 300 + "deniyorum.", False),                        # uzun cevap: ilan değil
-])
-def test_announced_action_detection(text, flagged):
-    from langchain_core.messages import AIMessage
-
-    from modules.harness.services.harness import response_problem
-
-    assert (response_problem(AIMessage(content=text), False, can_act=True) == "announced_action") is flagged
-
-
-def test_announcement_without_tools_is_not_retried():
-    """Araç verilmemişse (tur sınırı, araçsız asistan) ilan sorun sayılmaz: yapabileceği bir şey yok."""
-    from langchain_core.messages import AIMessage
-
-    from modules.harness.services.harness import response_problem
-
-    assert response_problem(AIMessage(content="Kontrol edeyim."), False, can_act=False) is None
-
-
-async def test_announced_action_is_retried_and_kept_when_exhausted():
-    """İlan edip aracı çağırmayan cevap yeniden istenir; denemeler tükenirse metin olduğu gibi kalır."""
-    log = RunLog()
-    out = await runner(ScriptedModel(answer("Kontrol edeyim."), answer("Sprint alanı boş.")), log).handle(
-        CALLER, body())
-    assert out.body["choices"][0]["message"]["content"] == "Sprint alanı boş."
-    assert any(e.get("reason") == "announced_action" for e in log.records[-1][1].timeline)
-
-
 async def test_problems_reach_metadata_without_content():
     """DG: ajan katmanının yakaladığı sorunlar cevabın tanı bloğunda (neden adı, içerik yok); değerlendirme okur."""
     log = RunLog()
-    out = await runner(ScriptedModel(answer("Kontrol edeyim."), answer("Sprint alanı boş.")), log).handle(
+    out = await runner(ScriptedModel(answer("Karttan onayla."), answer("Sprint alanı boş.")), log).handle(
         CALLER, body())
-    assert out.body["metadata"]["context"]["problems"] == ["announced_action"]
+    assert out.body["metadata"]["context"]["problems"] == ["fabricated_approval"]
     clean = await runner(ScriptedModel(answer("Sprint alanı boş.")), RunLog()).handle(CALLER, body())
     assert "problems" not in clean.body["metadata"]["context"]
 
@@ -291,3 +252,12 @@ def test_pathless_delivery_claim(text, flagged):
 
     assert (response_problem(AIMessage(content=text), False, file_made=False) == "fabricated_file") is flagged
     assert response_problem(AIMessage(content=text), False, file_made=True) != "fabricated_file"   # dosya varsa
+
+
+async def test_conditional_promise_is_not_retried():
+    """AM6: "paylaşın, kontrol edeyim" meşru cevap; yeniden istenmez (ölçüm 2026-11-01: 12 tetiklenmenin 12'si yanlış)."""
+    log = RunLog()
+    text = "Personel numaranızı paylaşın, hemen kontrol edeyim."
+    out = await runner(ScriptedModel(answer(text)), log).handle(CALLER, body())
+    assert out.body["choices"][0]["message"]["content"] == text
+    assert not any(e.get("k") == "retry" for e in log.records[-1][1].timeline)

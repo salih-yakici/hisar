@@ -28,8 +28,7 @@ import httpx  # noqa: E402
 import jsonschema  # noqa: E402
 import run_eval  # noqa: E402
 
-from apps.agent_service.dependencies import input_budget  # noqa: E402
-from modules.harness.services.engine import MCP_SCHEMA_SHARE  # noqa: E402
+from apps.agent_service.dependencies import MCP_SCHEMA_SHARE, input_budget  # noqa: E402
 from modules.inference.adapters.toml_catalog import catalog  # noqa: E402
 
 ASSISTANT = ("Sen kurumun BT yardım asistanısın. Kısa ve net cevap ver. Jira sitesi: firma.atlassian.net (cloudId "

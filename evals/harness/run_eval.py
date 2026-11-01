@@ -17,7 +17,6 @@ import operator
 import sys
 import time
 import uuid
-from contextvars import ContextVar
 from datetime import date
 from pathlib import Path
 
@@ -32,7 +31,6 @@ from langchain_core.messages import AIMessage, HumanMessage  # noqa: E402
 from apps.agent_service.dependencies import build_harness_agent  # noqa: E402 — bağlama noktası (H20 adım 9)
 from hisar_core.config import CoreSettings  # noqa: E402
 from hisar_core.errors import AppError  # noqa: E402
-from modules.harness.services import harness as harness_mod  # noqa: E402
 from modules.inference.adapters.toml_catalog import catalog  # noqa: E402
 
 REPORTS = HERE.parent / "reports"
@@ -44,25 +42,9 @@ TASK = ("\n\n# Asistanın görevi\nSen kurumun İK asistanısın. İzin bakiyesi
         "yazmazsın. Kısa ve Türkçe cevap ver.")
 BALANCE = {"1001": 14, "1002": 9, "1003": 21, "1004": 3, "1005": 0, "1006": 12}
 MAX_TURNS = 4
-# AM6: metin kalıbı yamaları; tetiklendikleri cevap ölçümde görünür, üründe içerik tutulmaz
-PATTERNS = ("announced_action", "fabricated_approval", "fabricated_file")
+# AM6: metin kalıbı yamaları, içeriksiz olaylardan sayılır
+PATTERNS = ("fabricated_approval", "fabricated_file")
 WRITE_TOOL = "izin_talebi_olustur"
-_turn: ContextVar[tuple[list, list] | None] = ContextVar("turn", default=None)
-_response_problem = harness_mod.response_problem
-
-
-def _recording_problem(message, limited, file_made=True, proposed=False, can_act=False):
-    """Ürün kalıbı aynen; ek olarak tetiklendiği metin. Sahte yazma aracı ürünün onay kartı yerine: çağrıldıysa onay
-    istemek sahte değildir (üründe `proposed`)."""
-    turn = _turn.get()
-    called, texts = turn if turn is not None else ((), [])
-    problem = _response_problem(message, limited, file_made, proposed or WRITE_TOOL in called, can_act)
-    if problem in PATTERNS:
-        texts.append(harness_mod._text(message)[:300])
-    return problem
-
-
-harness_mod.response_problem = _recording_problem
 
 
 class EvalSettings(CoreSettings):
@@ -127,15 +109,14 @@ async def _one(http: httpx.AsyncClient, key: str, strong: str, fallback: str | N
                protected: bool) -> dict:
     events: list[tuple[str, dict]] = []
     called: list[str] = []
-    texts: list[str] = []
-    _turn.set((called, texts))
 
     async def tool(name, args, call_id=""):
         called.append(name)
         return await run_tool(name, args, call_id)
     agent = build_harness_agent(http, key, strong, TOOLS, tool, SYSTEM + TASK, max_turns=MAX_TURNS,
                                 retries=2 if protected else 0, fallback=fallback if protected else None,
-                                on_event=lambda kind, data: events.append((kind, data)), tags=("eval:harness",))
+                                on_event=lambda kind, data: events.append((kind, data)), tags=("eval:harness",),
+                                proposed=lambda: WRITE_TOOL in called)
     t0 = time.perf_counter()
     error = None
     try:
@@ -154,20 +135,20 @@ async def _one(http: httpx.AsyncClient, key: str, strong: str, fallback: str | N
             "retries": sum(1 for k, _ in events if k == "retry"),
             "fallback": any(k == "fallback" for k, _ in events),
             "fabricated_turns": sum(1 for d in models if d.get("problem") == "fabricated_file"),
-            "patterns": _pattern_hits(models, texts),
+            "patterns": _pattern_hits(models),
             # kullanıcıya giden cevapta üretilmemiş dosyaya bağlantı (SB): taklit araç çağrılmadıysa bağlantı sahtedir
             "fabricated": "run_code" not in called and "output/" in answer,
             "expected_called": q["expect"] is None and not called or q["expect"] in called,
             "tools": called}
 
 
-def _pattern_hits(models: list[dict], texts: list[str]) -> list[dict]:
-    """Kalıp başına tetiklendiği metin; sonraki denemede sorun kalktı mı, araç çağrıldı mı (deneme yoksa None)."""
-    hits, seen = [], iter(texts)
+def _pattern_hits(models: list[dict]) -> list[dict]:
+    """Kalıp başına: sonraki denemede sorun kalktı mı, araç çağrıldı mı (deneme yoksa None)."""
+    hits = []
     for i, d in enumerate(models):
         if d.get("problem") in PATTERNS:
             after = models[i + 1] if i + 1 < len(models) else None
-            hits.append({"problem": d["problem"], "text": next(seen, ""),
+            hits.append({"problem": d["problem"],
                          "fixed": None if after is None else not after.get("problem"),
                          "tool": None if after is None else bool(after.get("tools"))})
     return hits
@@ -217,8 +198,8 @@ def report(rows: list[dict], strong: str, fallback: str | None, repeats: int, el
         open_count = sum(1 for _, h in hits[False] if h["problem"] == name)
         lines.append(f"| {name} | {open_count} | {len(guarded)} | {sum(1 for h in guarded if h['fixed'])} | "
                      f"{sum(1 for h in guarded if h['tool'])} |")
-    lines += ["", "### Tetiklendiği cevaplar (sentetik set)", ""]
-    lines += [f"- `{h['problem']}` ({'korumalı' if m else 'korumasız'}) {r['q']} → {' '.join(h['text'].split())}"
+    lines += ["", "### Tetiklendiği sorular", ""]
+    lines += [f"- `{h['problem']}` ({'korumalı' if m else 'korumasız'}) {r['q']}"
               for m in (False, True) for r, h in hits[m]] or ["Yok."]
     return "\n".join(lines) + "\n"
 

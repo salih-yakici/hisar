@@ -83,9 +83,6 @@ _HINTS = {
                     "JSON argümanla yeniden çağır.",
     "empty_final": "Araç kullanma hakkın bitti. Elindeki bilgilerle kullanıcıya Türkçe, kısa bir cevap yaz; bilgi "
                    "yetmiyorsa bunu söyle.",
-    "announced_action": "Önceki cevabında bir işlem yapacağını söyledin ama hiçbir aracı çağırmadın. Söylediğin işlemi "
-                        "şimdi yap: uygun aracı gerekli argümanlarla çağır. Yapmayacaksan ne bulduğunu ve neden "
-                        "yapamadığını kullanıcıya kısaca yaz; yapacağını söyleyip turu bitirme.",
     "fabricated_approval": "Önceki cevabında kullanıcıdan onay istedin ama hiçbir yazma aracı çağırmadın; onay kartı "
                            "yalnızca araç çağrısıyla oluşur. Değişiklik gerekiyorsa uygun yazma aracını gerekli "
                            "argümanlarla şimdi çağır; gerekmiyorsa onay isteme, kullanıcıya kısa bir cevap yaz.",
@@ -124,29 +121,6 @@ _APPROVAL_CLAIM = re.compile(r"aşağıdaki kart|karttan onayla|onay(?:ın|ını
                              r"|onay(?:ına|ınıza) sun", re.IGNORECASE)
 
 
-# "Taşıyorum.", "Kontrol edeyim.", "Deniyorum." — model işi ilan edip aracı çağırmadan turu bitiriyordu (sunucu, Jira
-# asistanı, 2026-10-18: 24–27 çıktı token). Kısa cevabın son cümlesi birinci tekil şimdiki / istek kipiyle biterse.
-# Kapanış kalıpları ("anlıyorum", "öneriyorum"…) sayılmaz. Yanlış alarmın bedeli bir ek model çağrısı: denemeler
-# tükenince metin değiştirilmez.
-_ANNOUNCE_MAX_CHARS = 400
-_ANNOUNCE = re.compile(r"(\w+(?:[ıiuü]yorum|[ea]yım|[ea]ceğim|[ae]cağım))[.…!:]*\s*$", re.IGNORECASE)
-_NOT_ACTIONS = ("anlıyorum", "öneriyorum", "umuyorum", "düşünüyorum", "biliyorum", "teşekkür", "rica",
-                "diliyorum", "bekliyorum", "istiyorum")
-
-
-def announces_action(text: str) -> bool:
-    """Kısa cevap yapılacak bir işi ilan edip bitiyor mu (araç çağrısı olmadan)."""
-    text = text.strip()
-    if not text or len(text) > _ANNOUNCE_MAX_CHARS or text.endswith("?"):
-        return False
-    m = _ANNOUNCE.search(text)
-    if not m:
-        return False
-    word = m.group(1).lower()
-    tail = text[max(0, m.start() - 20):].lower()
-    return not any(w in word or w in tail for w in _NOT_ACTIONS)
-
-
 _HONEST = {"fabricated_file": FILE_NOT_PRODUCED, "fabricated_approval": APPROVAL_NOT_PROPOSED,
            "empty_final": TURN_LIMIT_NOT_FINISHED}
 
@@ -170,7 +144,7 @@ def produced_file(messages: Sequence[BaseMessage]) -> bool:
 
 
 def response_problem(message: AIMessage | None, limited: bool, file_made: bool = True,
-                     proposed: bool = False, can_act: bool = False) -> str | None:
+                     proposed: bool = False) -> str | None:
     """Modelin cevabı kullanılabilir mi: boş (metin yok, araç çağrısı yok), geçersiz araç argümanı ya da üretilmemiş
     dosyaya bağlantı (`file_made`: bu koşuda dosya üreten başarılı adım var mı)."""
     if message is None:
@@ -185,8 +159,6 @@ def response_problem(message: AIMessage | None, limited: bool, file_made: bool =
         return "fabricated_file"
     if not message.tool_calls and not proposed and claims_approval(text):
         return "fabricated_approval"
-    if can_act and not message.tool_calls and announces_action(text):    # araç verilmişse: yapabilecekken ilan etti
-        return "announced_action"
     return None if text.strip() or message.tool_calls else "empty"
 
 
@@ -244,7 +216,7 @@ class HisarMiddleware(AgentMiddleware):
                 if isinstance(message, AIMessage):
                     self._on_response(message)            # yeniden denemelerin token'ı da sayılır
             usage = (last.usage_metadata or {}) if last is not None else {}
-            problem = response_problem(last, limited, produced_file(request.messages), self._proposed(), bool(tools))
+            problem = response_problem(last, limited, produced_file(request.messages), self._proposed())
             self._on_event("model", {"ms": int((time.monotonic() - started) * 1000),
                                      "tokens": int(usage.get("total_tokens") or 0), "fallback": self.fallback_used,
                                      "tools": len(last.tool_calls) if last is not None else 0,

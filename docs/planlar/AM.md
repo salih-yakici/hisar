@@ -347,7 +347,7 @@ SV veri paketi birinci biçimin örneklerinden biri.
 | **AM3** | `alt_gorev`: skill `scope_tools` kapsamı, ortak çalışma alanı (ek, dosya, tarayıcı), tipli sonuç, paralel ve hata yolu, maliyet kısıtları; plan onayı | büyük | senaryolarda sıra, doğruluk, yasak örüntü, maliyet |
 | **AM4** | Araç tasarımı (§3.7) **(kapandı 2026-11-01: ölçüm değişiklik gerektirmedi; docs/planlar/AM4.md)** | orta | beklenen araç oranı, geçersiz argüman |
 | **AM5** | Kullanıcı ve asistan belleği (Store anlamsal dizin), bellek ekranı, KVKK silme | orta | hatırlama senaryosu |
-| **AM6** | Metin kalıbı yamalarının ölçülerek sadeleşmesi | küçük | harness ölçümü gerilemez |
+| **AM6** | Metin kalıbı yamalarının ölçülerek sadeleşmesi **(2026-11-01: `announced_action` kaldırıldı; docs/planlar/AM6.md)** | küçük | harness ölçümü gerilemez |
 | *(AM7)* | *Sabit iş akışı grafı; yalnızca §3.5 ölçütü tutmazsa* | *büyük* | *aynı senaryolar* |
 
 **Bağımlılık ve kurallar:**

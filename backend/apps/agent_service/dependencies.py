@@ -48,6 +48,7 @@ from modules.harness.services.agent_sources import AgentSources, MarketplaceAgen
 from modules.harness.services.assistant_directory import AssistantDirectory
 from modules.harness.services.caller_service import CallerService
 from modules.harness.services.chat_service import ChatService
+from modules.harness.services.engine import MCP_SCHEMA_SHARE  # noqa: F401 — ölçüm bağlama noktası (AM4)
 from modules.harness.services.gateway_model import GatewayChatModel
 from modules.harness.services.harness import HisarMiddleware, build_agent, context_budget, hisar_tool
 from modules.harness.services.long_memory import assistant_namespace, user_namespace  # noqa: F401 — evals (AM5)
@@ -142,18 +143,21 @@ def build_runner(state) -> AgentRunner:
 
 def build_harness_agent(http: httpx.AsyncClient, key: str, model_name: str, tools: list[dict], run_tool,
                         system: str, *, max_turns: int, retries: int = 0, fallback: str | None = None,
-                        on_event=None, tags: tuple[str, ...] = (), checkpointer=None, room: int | None = None):
+                        on_event=None, tags: tuple[str, ...] = (), checkpointer=None, room: int | None = None,
+                        proposed=None):
     """Çerçeve ölçümü için ajan (evals/harness, H20 adım 9): gerçek model (müşterinin anahtarıyla LiteLLM) + gerçek
     çerçeve (create_agent + HisarMiddleware), verilen araç şemaları ve yürütücü. Ürünün koşucusunun kurduğu katmanın
     aynısı; kiracı, katalog ve onay yok. `run_tool(ad, argümanlar)`; `on_event(tür, veri)` koşu izi olayları.
-    `checkpointer`: thread koşusu (geçmiş checkpoint'te birikir); `room`: ürünün bağlam bütçesi ara katmanı (AM1)."""
+    `checkpointer`: thread koşusu (geçmiş checkpoint'te birikir); `room`: ürünün bağlam bütçesi ara katmanı (AM1);
+    `proposed`: sahte yazma aracı çağrıldı mı (üründe onay kartı, AM6)."""
     caller = CallerKey(key=key, tenant_id=uuid.uuid4(), alias="eval-harness")
     model = GatewayChatModel(gateway=LiteLLMGateway(http), caller=caller, model_name=model_name, temperature=0.2,
                              tags_metadata=list(tags))
     backup = model.model_copy(update={"model_name": fallback}) if fallback else None
     middleware = HisarMiddleware(allowed=[t["function"]["name"] for t in tools], max_turns=max_turns,
                                  on_response=lambda m: None, retries=retries, fallback=backup,
-                                 on_event=on_event or (lambda kind, data: None))
+                                 on_event=on_event or (lambda kind, data: None),
+                                 proposed=proposed or (lambda: False))
     layers = [middleware] + ([context_budget(room, lambda used: None)] if room is not None else [])
     return build_agent(model, [hisar_tool(t, lambda args, n=t["function"]["name"]: run_tool(n, args)) for t in tools],
                        system, layers, checkpointer=checkpointer)

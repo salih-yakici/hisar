@@ -1,4 +1,4 @@
-# AM6 — Metin kalıbı yamalarının ölçülerek sadeleşmesi (plan, TL onayı bekliyor)
+# AM6 — Metin kalıbı yamalarının ölçülerek sadeleşmesi (TL onayıyla uygulandı; son ölçüm sunucuda)
 
 Kaynak: `docs/planlar/AM.md` §1.1, §3.8, §5. Kural: ölçmeden kaldırılmaz. Kanıt: harness ölçümü gerilemez.
 
@@ -28,3 +28,16 @@ Kaynak: `docs/planlar/AM.md` §1.1, §3.8, §5. Kural: ölçmeden kaldırılmaz.
 `eval-harness` ürünün `system.md`'si ve kısa bir görev metniyle, gerçek çerçeveyle koşar; tam motor, skill ve gerçek
 bağlı sistem yoktur. Bu yüzden üretim verisi de karara girer. Üretim sayıları azsa sıfır "gereksiz" demek değildir.
 Ölçümde sahte yazma aracı çağrıldıysa onay istemek sahte sayılmaz (üründe `proposed`).
+
+## Sonuç (2026-11-01)
+`make eval-harness`, `hisar-qwen3.8-27b`, 270 koşu: `announced_action` 12 kez tetiklendi, sonrasında araç 0; hepsi meşru
+cevap ("numaranızı paylaşın, kontrol edeyim", kart sonrası "onaylarsanız oluşturacağım"). `fabricated_approval` ve
+`fabricated_file` 0.
+
+**Karar (TL):** `announced_action` kaldırıldı: kalıp, ipucu, `can_act`, testler. `problems.ts` etiketi geçmiş kayıtlar için
+kaldı. `fabricated_approval` ve `fabricated_file` kaldı: olmayan kart ya da dosya vaadini engeller, tetiklenmedikçe
+maliyetleri yok. Üretim paneli karara girmedi: metin göstermez, sayı yanlış alarmı ayıramaz.
+
+**Risk:** kalıp 2026-10-18'de sunucudaki Jira asistanında görülen "Taşıyorum." hatası için eklenmişti; bu sette çok adımlı
+Jira işi yok. Geri dönerse kullanıcı işlem yapılmamış bir cevap görür, yanlış işlem olmaz. Denetim
+`make eval-patterns path=engine`; yazma senaryoları gerilerse kaldırma geri alınır.

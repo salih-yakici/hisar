@@ -193,6 +193,7 @@ Asistan bir **ürün**: taslakta değişir, ölçülür, yayınlanır; kanallar 
 | AM2 | Ajan mimarisi, hızlı kazanımlar **(yapıldı 2026-10-29, ADR-082; docs/planlar/AM.md, AM2.md)** | Görev koşusu kendi thread'inde, süreklilik görev belleğinde (her kademe), kuyruk bölümü görev; plan her kanalda (portalda plan kartı, çerçevenin `Command`'ı korunur); bağlam özeti (`SummarizationMiddleware`, tur sınırı özetten sonra da); portal konuşmasının saklı özeti (`conversation_summaries`); ölçüm `make eval-patterns` (AM1); sonraya: AM3 `alt_gorev` ve `scope_tools`, AM4 araç tasarımı, AM5 kullanıcı / asistan belleği |
 | AM3 | Alt görev **(yapıldı 2026-10-30, ADR-083; docs/planlar/AM3.md)** | Orkestratör + `sub_task`, skill `tool-scope`, kökte yazma yok, ortak çalışma alanı, tipli sonuç (`response_format`), plan onayı, kurum ayarıyla sınır; ölçüm `make eval-patterns path=orchestrator`; sonraya: AM4 araç tasarımı, AM5 bellek, gerekirse AM7 sabit akış |
 | AM4 | Araç tasarımı **(kapandı 2026-11-01; docs/planlar/AM4.md)** | Ölçüm `make eval-tool-design`, `make eval-tool-catalog`; şemaya uymayan çağrı 0/30, toparlanma 3/3, düşen araç yok; ürün değişikliği gerekmedi, yeniden açma ölçütü planda |
+| AM6 | Metin kalıbı yamaları **(2026-11-01; docs/planlar/AM6.md)** | `announced_action` kaldırıldı (270 koşuda 12 tetiklenme, hepsi yanlış alarm); `fabricated_approval`, `fabricated_file` kaldı; denetim `make eval-patterns path=engine` |
 
 H0 dışındaki her aşama ayrı ADR / test / doküman; `/v1/chat/completions` hiçbir aşamada bozulmaz.
 
