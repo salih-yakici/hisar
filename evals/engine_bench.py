@@ -73,7 +73,8 @@ class Client:
     async def call(self, caller, name, arguments, per_user=False):
         tool = name.removeprefix("hx_bench-")
         self.calls.append((tool, arguments))
-        return await self._respond(tool, arguments), False
+        out = await self._respond(tool, arguments)
+        return out if isinstance(out, tuple) else (out, False)     # (metin, hata mı): sistem hatası senaryosu
 
 
 class Pending:

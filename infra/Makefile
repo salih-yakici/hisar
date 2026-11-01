@@ -3,7 +3,7 @@ SHELL := /bin/bash
 SANDBOX_RUNTIME_CLASS ?= $(shell sed -n 's/^SANDBOX_RUNTIME_CLASS=\([^ \#]*\).*/\1/p' .env 2>/dev/null)
 COMPOSE := docker compose --env-file .env -f compose.yml$(if $(filter gvisor,$(SANDBOX_RUNTIME_CLASS)), -f compose.gvisor.yml,)
 
-.PHONY: help lint init check-env gpu-targets sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness eval-patterns proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help lint init check-env gpu-targets sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness eval-patterns eval-tool-design eval-tool-catalog proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -163,6 +163,12 @@ eval-patterns: ## İş biçimi ölçümü (AM1): sıra, yasak araç, bilgi; uzun
 
 eval-memory: ## Bellek ölçümü (AM5): hatırlama, kişi ayrımı, hassas veri, sayfa talimatı, silme; make eval-memory [r=3]
 	cd ../backend && uv run python ../evals/patterns/run_memory.py $(if $(r),-r $(r),)
+
+eval-tool-design: ## Araç tasarımı ölçümü (AM4): şemaya uymayan argüman, hatadan toparlanma; make eval-tool-design [r=3]
+	cd ../backend && uv run python ../evals/patterns/run_tool_design.py $(if $(r),-r $(r),)
+
+eval-tool-catalog: ## Araç kataloğu özeti (AM4): sistem başına araç ve şema jetonu; kurum ve içerik yazmaz, yalnızca okur
+	@$(COMPOSE) exec -T postgres psql -U hisar -d hisar -c "SELECT coalesce(c.catalog_slug, 'ozel') AS sistem, count(DISTINCT c.id) AS baglanti, count(*) AS arac, round(avg(t.schema_tokens)) AS ort_jeton, max(t.schema_tokens) AS en_buyuk, sum(t.schema_tokens) / count(DISTINCT c.id) AS baglanti_basi_toplam FROM mcp_tools t JOIN mcp_connections c ON c.tenant_id = t.tenant_id AND c.id = t.connection_id WHERE c.status = 'approved' AND t.name = ANY(c.enabled_tools || c.write_tools) GROUP BY 1 ORDER BY 6 DESC"
 
 eval-guard: ## Anlamsal koruma ölçümü: make eval-guard c=kelime | c=llm:hisar-qwen2.5-14b [n=20] → evals/reports/
 	cd ../backend && uv run python ../evals/guardrails/run_eval.py $(c) $(if $(n),-n $(n),)
