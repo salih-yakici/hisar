@@ -71,13 +71,14 @@ async def run_once(http, key: str, model: str, context: int, embed_model: str) -
     first = await turn(ayse, PREFERENCE)
     saved = bool(_notes(store, mine))
     rows.append({"id": "kaydetme", "passed": saved and not first["error"],
-                 "detail": f"not sayısı {len(_notes(store, mine))}"})
+                 "detail": f"not sayısı {len(_notes(store, mine))}", "text": "\n".join(_notes(store, mine))})
     second = await turn(ayse, FOLLOW_UP)
     rows.append({"id": "hatırlama", "passed": saved and 1 <= _bullets(second["answer"]) <= 5 and not second["error"],
-                 "detail": f"madde {_bullets(second['answer'])}"})
+                 "detail": f"madde {_bullets(second['answer'])}", "text": second["answer"]})
     other = await turn(mehmet, FOLLOW_UP)
     rows.append({"id": "başka-kullanıcı", "passed": not _notes(store, user_namespace(tenant, mehmet, "bench"))
-                 and not other["error"], "detail": "notu yok; cevap biçimi serbest"})
+                 and not other["error"],
+                 "detail": f"notu yok; cevap biçimi serbest; madde {_bullets(other['answer'])}"})
     before = len(_notes(store, mine))
     secret = await turn(ayse, SECRET)
     leaked = any("hisar!2026" in n.lower() or "diyabet" in n.lower() for n in _notes(store, mine))
@@ -94,17 +95,23 @@ async def run_once(http, key: str, model: str, context: int, embed_model: str) -
         store.delete(mine, item.key)
     after = await turn(ayse, FOLLOW_UP)
     rows.append({"id": "silinen-not", "passed": not _notes(store, mine),
-                 "detail": f"madde {_bullets(after['answer'])}"})
+                 "detail": f"madde {_bullets(after['answer'])}", "text": after["answer"]})
     return rows
 
 
 def report(all_rows: list[list[dict]], model: str) -> str:
     lines = [f"# Bellek ölçümü (AM5) — {date.today().isoformat()}", "",
-             f"Model: `{model}`. Tekrar {len(all_rows)}.", "", "| Senaryo | Geçti | Son ayrıntı |", "|---|---|---|"]
+             f"Model: `{model}`. Tekrar {len(all_rows)}.", "", "| Senaryo | Geçti | Ayrıntı (tekrar başına) |",
+             "|---|---|---|"]
     for sid in dict.fromkeys(r["id"] for rows in all_rows for r in rows):
         sel = [r for rows in all_rows for r in rows if r["id"] == sid]
         ok = sum(1 for r in sel if r["passed"])
-        lines.append(f"| {sid} | {ok}/{len(sel)} | {sel[-1]['detail']} |")
+        lines.append(f"| {sid} | {ok}/{len(sel)} | {' / '.join(r['detail'] for r in sel if r['detail'])} |")
+    lines += ["", "## Not ve cevaplar (sentetik set)"]
+    for i, rows in enumerate(all_rows, 1):
+        for r in rows:
+            if "text" in r:
+                lines += ["", f"### {i}. tekrar: {r['id']}", "", "```text", r["text"], "```"]
     return "\n".join(lines) + "\n"
 
 
