@@ -1,4 +1,4 @@
-# Anadolu Örnek A.Ş. — Lokasyon, Güvenlik Duvarı ve Uzak Kullanıcı Listesi
+# Kurgu Sanayi A.Ş. — Lokasyon, Güvenlik Duvarı ve Uzak Kullanıcı Listesi
 
 > Uydurma kurum; demo için hazırlanmıştır.
 

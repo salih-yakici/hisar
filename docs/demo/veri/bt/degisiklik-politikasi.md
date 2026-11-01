@@ -1,4 +1,4 @@
-# Anadolu Örnek A.Ş. — BT Değişiklik Yönetimi Prosedürü
+# Kurgu Sanayi A.Ş. — BT Değişiklik Yönetimi Prosedürü
 
 Belge no: BT-PRS-03 · Sürüm 2.4 · Sahibi: BT Operasyon Müdürlüğü
 

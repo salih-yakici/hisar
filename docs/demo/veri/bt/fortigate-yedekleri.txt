@@ -27,7 +27,7 @@ config system interface
     next
 end
 config vpn ssl settings
-    set servercert "anadolu-ornek-ssl"
+    set servercert "kurgu-sanayi-ssl"
     set tunnel-ip-pools "SSLVPN_TUNNEL_ADDR1"
     set port 10443
     set source-interface "wan1"
@@ -82,7 +82,7 @@ config system interface
 end
 config vpn ssl settings
     set status disable
-    set servercert "anadolu-ornek-ssl"
+    set servercert "kurgu-sanayi-ssl"
     set tunnel-ip-pools "SSLVPN_TUNNEL_ADDR1"
     set port 10443
     set source-interface "wan1"
@@ -175,7 +175,7 @@ config system interface
     next
 end
 config vpn ssl settings
-    set servercert "anadolu-ornek-ssl"
+    set servercert "kurgu-sanayi-ssl"
     set tunnel-ip-pools "SSLVPN_TUNNEL_ADDR1"
     set port 10443
     set source-interface "wan1"
@@ -229,7 +229,7 @@ config system interface
     next
 end
 config vpn ssl settings
-    set servercert "anadolu-ornek-ssl"
+    set servercert "kurgu-sanayi-ssl"
     set tunnel-ip-pools "SSLVPN_TUNNEL_ADDR1"
     set port 10443
     set source-interface "wan1"
@@ -283,7 +283,7 @@ config system interface
     next
 end
 config vpn ssl settings
-    set servercert "anadolu-ornek-ssl"
+    set servercert "kurgu-sanayi-ssl"
     set tunnel-ip-pools "SSLVPN_TUNNEL_ADDR1"
     set port 10443
     set source-interface "wan1"
@@ -338,7 +338,7 @@ config system interface
 end
 config vpn ssl settings
     set status disable
-    set servercert "anadolu-ornek-ssl"
+    set servercert "kurgu-sanayi-ssl"
     set tunnel-ip-pools "SSLVPN_TUNNEL_ADDR1"
     set port 10443
     set source-interface "wan1"
@@ -432,7 +432,7 @@ config system interface
 end
 config vpn ssl settings
     set status disable
-    set servercert "anadolu-ornek-ssl"
+    set servercert "kurgu-sanayi-ssl"
     set tunnel-ip-pools "SSLVPN_TUNNEL_ADDR1"
     set port 10443
     set source-interface "wan1"
@@ -526,7 +526,7 @@ config system interface
 end
 config vpn ssl settings
     set status disable
-    set servercert "anadolu-ornek-ssl"
+    set servercert "kurgu-sanayi-ssl"
     set tunnel-ip-pools "SSLVPN_TUNNEL_ADDR1"
     set port 10443
     set source-interface "wan1"
@@ -619,7 +619,7 @@ config system interface
     next
 end
 config vpn ssl settings
-    set servercert "anadolu-ornek-ssl"
+    set servercert "kurgu-sanayi-ssl"
     set tunnel-ip-pools "SSLVPN_TUNNEL_ADDR1"
     set port 10443
     set source-interface "wan1"
@@ -674,7 +674,7 @@ config system interface
 end
 config vpn ssl settings
     set status disable
-    set servercert "anadolu-ornek-ssl"
+    set servercert "kurgu-sanayi-ssl"
     set tunnel-ip-pools "SSLVPN_TUNNEL_ADDR1"
     set port 10443
     set source-interface "wan1"

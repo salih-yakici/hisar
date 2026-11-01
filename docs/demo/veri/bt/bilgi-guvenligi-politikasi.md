@@ -1,4 +1,4 @@
-# Anadolu Örnek A.Ş. — Bilgi Güvenliği Politikası (özet)
+# Kurgu Sanayi A.Ş. — Bilgi Güvenliği Politikası (özet)
 
 Belge no: BG-POL-01 · Sürüm 5.0
 

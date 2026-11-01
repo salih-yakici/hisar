@@ -76,7 +76,7 @@ Kanal firmalarına ek anlatım: çok kiracılık, kurum başına yalıtım, yön
      dönüş, iletişim), cihaz başına CLI taslağı kuralı ("çalıştırılmaz, uygulayan mühendis doğrular").
    - Doğrulama: `uv run pytest -q tests/modules/studio` (yükleyici kuralları), skill yükleme testi.
 2. **Sentetik veri paketi** `docs/demo/veri/bt/` (katalog klasörü değil; yükleyici `catalog/*.yaml` okur). Hayali
-   kurum "Anadolu Örnek A.Ş."; gerçek firma, kişi, adres yok.
+   kurum "Kurgu Sanayi A.Ş."; gerçek firma, kişi, adres yok.
    - `envanter.csv` (~60 varlık: 14 FortiGate, ESXi / vCenter, Windows Server, Exchange; sürüm, konum, internete açık
      mı, sahip ekip). Gece görevi için de yeterince geniş.
    - `yama-politikasi.md`, `bilgi-guvenligi-politikasi.md`.

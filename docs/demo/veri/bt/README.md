@@ -1,4 +1,4 @@
-# BT demo veri paketi — Anadolu Örnek A.Ş. (SV)
+# BT demo veri paketi — Kurgu Sanayi A.Ş. (SV)
 
 Zafiyet etki analizi gösteriminin (`catalog/vulnerability-impact-analysis.yaml`) sentetik verisi. Kurum, kişiler, adresler,
 numaralar uydurmadır; IP'ler belgeleme aralıklarından (203.0.113.0/24, 192.0.2.0/24) ve 10.x iç ağdan.

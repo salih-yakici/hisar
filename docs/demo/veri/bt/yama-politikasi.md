@@ -1,4 +1,4 @@
-# Anadolu Örnek A.Ş. — Yama ve Zafiyet Yönetimi Politikası
+# Kurgu Sanayi A.Ş. — Yama ve Zafiyet Yönetimi Politikası
 
 Belge no: BG-POL-07 · Sürüm 3.1 · Sahibi: Bilgi Güvenliği Müdürlüğü · Onay: BT Yönlendirme Kurulu
 

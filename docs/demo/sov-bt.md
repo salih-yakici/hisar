@@ -1,7 +1,7 @@
 # Şov demosu — BT karar vericileri: "Bizde hâlâ açık mı?" (SV, 2026-10-29)
 
 Kitle: BT müdürü, sistem / ağ / güvenlik yöneticisi; kanal firmalarından satış ve ön satış. Tek ana gösterim (~8 dk)
-+ güven kısmı (~4 dk). Plan: `docs/planlar/SV.md`. Veri: `docs/demo/veri/bt/` (uydurma "Anadolu Örnek A.Ş.").
++ güven kısmı (~4 dk). Plan: `docs/planlar/SV.md`. Veri: `docs/demo/veri/bt/` (uydurma "Kurgu Sanayi A.Ş.").
 
 **Ana mesaj:** AIOps olaydan bilete gider, tarayıcılar "sürüm eşleşti" der; ajan bülteni okur, yapılandırmaya ve
 kurumun kurallarına bakar, "9 eşleşmeden yalnızca 3'ü gerçekten açık, nedeni şu, bu gece şunu yapalım" der ve onaylı
@@ -16,7 +16,7 @@ iş açar. Güvenlik duvarı yapılandırması ağın haritasıdır; burada bina
 - Demo Atlassian (Jira) hesabı ve boş bir proje (ör. `CHG`); kişisel hesap değil.
 
 ## 1. Demo kurumunu kur (~20 dk, portalın gerçek akışıyla)
-1. **Kurum:** yeni hesap + kurum başvurusu → `make tenant-approve s=<kısa-ad>`. Kurum adı "Anadolu Örnek".
+1. **Kurum:** yeni hesap + kurum başvurusu → `make tenant-approve s=<kısa-ad>`. Kurum adı "Kurgu Sanayi".
 2. **İnternet erişimi:** Ayarlar › Güvenlik › İnternet erişimi › İzin listesi kipinde **Toplu ekle**:
    ```
    fortiguard.com

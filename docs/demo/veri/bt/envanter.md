@@ -1,4 +1,4 @@
-# Anadolu Örnek A.Ş. — Varlık Envanteri (CMDB dışa aktarımı)
+# Kurgu Sanayi A.Ş. — Varlık Envanteri (CMDB dışa aktarımı)
 
 > Uydurma kurum; demo için hazırlanmıştır.
 

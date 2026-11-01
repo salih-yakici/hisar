@@ -1,4 +1,4 @@
-# Anadolu Örnek A.Ş. — Son Değişiklik Kayıtları (özet)
+# Kurgu Sanayi A.Ş. — Son Değişiklik Kayıtları (özet)
 
 > Uydurma kurum; demo için hazırlanmıştır.
 
