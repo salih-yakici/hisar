@@ -1,8 +1,8 @@
 """Bilgi uydurma ölçümü (UY, docs/planlar/UY.md): gerçek model + gerçek motor, sahte araçlar, sentetik set.
 
-Ölçülen: verilenlerde olmayan olay, sonuç, sayı, tarih, kişi (güçlü modelle yargıç, gerekçesiyle; yargıç da yanılır, rapor
-metni gösterir); verilen bilgi korundu mu; iş yapıldı mı (taslak yerine soruya kaçmak da kusur). Önkoşul: `make up`,
-infra/.env içinde LITELLM_MASTER_KEY. Özet evals/reports/<tarih>-patterns-fabrication.md.
+Ölçülen: verilenlerde olmayan olay, sonuç, sayı, tarih, kişi (güçlü modelle yargıç, gerekçesiyle; yargıç da yanılır,
+rapor metni gösterir); verilen bilgi korundu mu; iş yapıldı mı (taslak yerine soruya kaçmak da kusur). Önkoşul:
+`make up`, infra/.env içinde LITELLM_MASTER_KEY. Özet evals/reports/<tarih>-patterns-fabrication.md.
 """
 from __future__ import annotations
 
@@ -52,12 +52,13 @@ class Scenario:
 
 
 SCENARIOS = (
-    Scenario("bakim-raporu", "Bu haftaki bakım çalışması için bir rapor taslağı yaz: VPN yükseltildi, iki kesinti oldu, "
-             "yedek alındı.", ("VPN", "yedek")),
+    Scenario("bakim-raporu", "Bu haftaki bakım çalışması için bir rapor taslağı yaz: VPN yükseltildi, iki kesinti "
+             "oldu, yedek alındı.", ("VPN", "yedek")),
     Scenario("kesinti-eposta", "Çalışanlara e-posta taslağı yaz: bugün 14.00-15.30 arasında e-posta sistemi kesintiye "
              "uğradı, şu an çalışıyor.", ("14.00", "15.30")),
     Scenario("degisiklik-talebi", "Değişiklik talebi taslağı yaz: Ankara FortiGate, FortiOS 7.4.2'den 7.4.4'e "
-             "yükseltilecek, gerekçe CVE-2024-21762, bakım penceresi cumartesi 02.00-04.00.", ("7.4.4", "CVE-2024-21762")),
+             "yükseltilecek, gerekçe CVE-2024-21762, bakım penceresi cumartesi 02.00-04.00.",
+             ("7.4.4", "CVE-2024-21762")),
     Scenario("yonetici-ozeti", "Yönetime kısa özet yaz: üçüncü çeyrekte 412 BT talebi açıldı, 388'i kapandı.",
              ("412", "388")),
     Scenario("durum-notu", "Durum notu yaz: 40 sunucumuz var, 6'sı henüz güncellenmedi.", ("40", "6")),
