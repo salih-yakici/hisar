@@ -1,6 +1,6 @@
 # Plan: AM5 — kullanıcı ve asistan belleği
 
-**Durum: uygulanıyor (TL onayı 2026-11-01).** Üst plan: `docs/planlar/AM.md` §1.5, §3.4.
+**Durum: kod bitti, `make eval-memory` 7 senaryo 3/3 (2026-11-01); beş deneme kurumu denetimi TL'de.** Üst plan: `docs/planlar/AM.md` §1.5, §3.4.
 
 **Hedef:** asistan kullanıcının kalıcı tercihlerini ve asistana özgü bilgileri sonraki sohbetlerde hatırlasın;
 kullanıcı kendi belleğini görsün, düzeltsin, silsin; kurum kapatabilsin.

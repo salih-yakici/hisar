@@ -1,6 +1,6 @@
 # AM — Ajan mimarisi değerlendirmesi
 
-**Durum: onaylandı (TL, 2026-10-29: "onaylıyorum başla"); AM1 uygulamada.** TL (2026-10-29, SV provası): "bizim reAct döngümüz problemli,
+**Durum: AM1–AM6 kodda bitti, AM7 gerekmedi (2026-11-01).** Onay: TL, 2026-10-29, "onaylıyorum başla". TL (2026-10-29, SV provası): "bizim reAct döngümüz problemli,
 multi agent yapımız sorunlu, plan - execute modu eksik, kısa süreli - uzun süreli hafıza problemli" → "ajan
 mimarisini değerlendir."
 
@@ -449,3 +449,6 @@ ileti. Sınırda neden boş döndüğü açık. `system.md` v3 kaldı (TL onayı
 Son ölçüm (2026-10-31, `long=0`, 2 tekrar, sahte araçlar): `engine` 20/20, 7.996 jeton, 7,1 sn; `orchestrator` 20/20, 7.894
 jeton, 7,1 sn; sıra 20/20, `empty_answer` yok, iç uyarı 0. Sonuç: AM7 gerekmiyor; orkestratör asistan ayarı, varsayılan
 kapalı (uzun, çok alanlı işte ölçülmedi). Açık: sınırda boş dönüşün kökü; uzun koşu son düzeltmelerden sonra yenilenmedi.
+
+Kapanış (2026-11-01, TL: ölçüm yeter, senaryolara geçilir): açık kalanlar sınırda boş dönüşün kökü, son düzeltmelerden sonra uzun
+koşu, uzun ve çok alanlı işte orkestratör; `run_token_budget` ve `subtask_retries_max` (§3.6) uygulanmadı, ölçüm gerektirmedi.

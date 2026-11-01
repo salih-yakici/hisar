@@ -194,6 +194,8 @@ Asistan bir **ürün**: taslakta değişir, ölçülür, yayınlanır; kanallar 
 | AM3 | Alt görev **(yapıldı 2026-10-30, ADR-083; docs/planlar/AM3.md)** | Orkestratör + `sub_task`, skill `tool-scope`, kökte yazma yok, ortak çalışma alanı, tipli sonuç (`response_format`), plan onayı, kurum ayarıyla sınır; ölçüm `make eval-patterns path=orchestrator`; sonraya: AM4 araç tasarımı, AM5 bellek, gerekirse AM7 sabit akış |
 | AM4 | Araç tasarımı **(kapandı 2026-11-01; docs/planlar/AM4.md)** | Ölçüm `make eval-tool-design`, `make eval-tool-catalog`; şemaya uymayan çağrı 0/30, toparlanma 3/3, düşen araç yok; ürün değişikliği gerekmedi, yeniden açma ölçütü planda |
 | AM6 | Metin kalıbı yamaları **(2026-11-01; docs/planlar/AM6.md)** | `announced_action` kaldırıldı (270 koşuda 12 tetiklenme, hepsi yanlış alarm); `fabricated_approval`, `fabricated_file` kaldı; denetim `make eval-patterns path=engine` |
+| AM5 | Kullanıcı ve asistan belleği **(kod bitti 2026-11-01; docs/planlar/AM5.md)** | `make eval-memory` 7 senaryo 3/3; beş deneme kurumu denetimi TL'de |
+| UY | Bilgi uydurma **(kapandı 2026-11-01; docs/planlar/UY.md)** | `system.md` v4, tarih ve saat koddan; `make eval-fabrication` elle: yanlış gün 0, ağır uydurma 2/54 (düşük, sıfır değil) |
 
 H0 dışındaki her aşama ayrı ADR / test / doküman; `/v1/chat/completions` hiçbir aşamada bozulmaz.
 

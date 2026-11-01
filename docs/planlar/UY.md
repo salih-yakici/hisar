@@ -1,4 +1,4 @@
-# Plan: UY — Modelin bilgi uydurması (TL onayıyla uygulanıyor)
+# Plan: UY — Modelin bilgi uydurması (kapandı 2026-11-01)
 
 ## Bağlam
 `make eval-memory` (2026-11-01) cevaplarında soru yalnızca "VPN yükseltildi, iki kesinti oldu, yedek alındı" derken model
@@ -63,3 +63,10 @@ görmedi. Hafta günü için olası kök: "Ortam" bölümü tarihi veriyor, gün
 Hafta günü modele bırakılmaz. "Ortam": bugün, hafta günü, saat dilimi, önümüzdeki 7 gün; kod hesaplar. Saat her model çağrısının
 sonuna geçici sistem notu olarak eklenir (`time_note`), duruma yazılmaz; sistem talimatında olsaydı dakikada bir önek önbelleğini
 bozardı. Araç yok: model tarih aracını çağırmayı atlıyordu. Ölçüt: `eval-fabrication` yanlış gün 0, `path=engine` gerilemez.
+
+## Kapanış (2026-11-01, TL: ölçüm yeter)
+Tarih ve saatle 27 koşu, elle sayım: yanlış hafta günü 0, uydurma saat ya da süre 0, nottan söz etme 0; bilgi korundu ve taslak
+27/27. Yapılmış iş, sonuç ya da neden uydurma 2/27: `olay-inceleme` ("çözüm doğrulaması bekleniyor", "yazma işlemleri durdu"),
+`bakim-raporu` ("bakım çalışması tamamlandı"; dönem 26 yerine 27 Ekim). v4 toplamı 2/54: düşük, sıfır değil. Etki cümlesi 4/27
+(olasılık diliyle), imza 6/27 kabul. Yargıç 17/27; 6'sı doğru tarihi iddia saydı (takvim görmüyor), düzeltilmedi. `path=engine`
+20/20. Adım 4 yapılmadı; neden ve durum alanları provada izlenir. Kullanıcı taslağı okur; demoda da söylenir.
