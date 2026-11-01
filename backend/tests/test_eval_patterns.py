@@ -207,6 +207,31 @@ async def test_engine_path_without_subtasks_keeps_skills_and_offers_no_sub_task(
     assert "research" in bodies[0]["messages"][0]["content"]
 
 
+async def test_engine_path_measures_with_platform_rules(monkeypatch):
+    """Ölçüm ürünün talimatıyla koşar; kuralsız ölçüm ürünün davranışını söylemez (UY, 2026-11-01)."""
+    from pathlib import Path
+
+    import engine_bench
+
+    from modules.harness.domain.prompt import parse_harness
+
+    bodies = []
+
+    class Gateway:
+        async def complete(self, caller, body):
+            bodies.append(body)
+            return {"choices": [{"message": {"role": "assistant", "content": "Tamam."}}], "usage": {}}
+
+    _gateway_runner(monkeypatch, engine_bench, Gateway())
+
+    async def respond(name, args):
+        return "yok"
+    await engine_bench.run_scenario(None, "k", "m", 32768, Path(EVALS.parent / "infra" / "limits.toml"),
+                                    [patterns.TOOLS["jira_search"]], "Sen asistansın.", "Ara", respond, False)
+    rules = parse_harness((EVALS.parent / "catalog" / "harness" / "system.md").read_text(encoding="utf-8")).text
+    assert rules in bodies[0]["messages"][0]["content"]
+
+
 async def test_long_chat_sends_stored_summary_and_skips_covered_messages(monkeypatch):
     """Uzun sohbet konuşma servisi gibi: özet saklanır, kapsadığı iletiler sonraki turda gönderilmez."""
     from pathlib import Path

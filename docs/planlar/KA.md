@@ -15,6 +15,7 @@ sınırı yükseltmeyi öngörüyordu; AM3'te yapılmadı. Katalogda 19 skill va
 
 **Sonuç (2026-11-01):** `make eval-skills`: 20 skill 27/27, 6 skill 12/12 doğru; koşu başına 3.078 ve 1.381 jeton. Anlamsal seçim
 gerekmedi, 20 kaldı. Kısa sentetik açıklamalarla ölçüldü; uzun açıklamalı skill jetonu artırır.
+**Ölçüm hatası (2026-11-01):** bu ölçüm `system.md` olmadan koştu (`UY.md`); yeniden ölçülüyor. Jeton sayılarına talimat dahil değil.
 
 Doğrulama: studio testleri, tam takım, ruff, `tsc -b`, eslint, prettier, tarayıcıda sihirbaz.
 

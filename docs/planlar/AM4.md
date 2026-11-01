@@ -46,5 +46,8 @@ gerekmedi, ürün kararı değişmedi.
 Sınır: set kolay (5 açık adlı araç, temiz hata iletisi); benzer araçlar, iç içe şemalar ve gerçek Atlassian hataları
 ölçülmedi. Araç seçimi verisi 2026-10-15 tarihli, eski modelle.
 
+**Ölçüm hatası (2026-11-01):** motor yolu ölçümü `system.md` olmadan koştu (`UY.md`); yeniden ölçülüyor.
+Kapanış `make eval-tool-design` yinelenince gözden geçirilir.
+
 **Yeniden açma ölçütü:** üretimde `mcp_tools_dropped` > 0; gerçek kullanımda aynı araçta tekrarlayan şema hatası; 8'den
 fazla araçlı bağlantıda `make eval-tools` Recall@8 düşüşü.

@@ -43,6 +43,9 @@ Jira işi yok. Geri dönerse kullanıcı işlem yapılmamış bir cevap görür,
 `make eval-patterns path=engine`; yazma senaryoları gerilerse kaldırma geri alınır.
 
 ## Son denetim (2026-11-01)
+**Ölçüm hatası (2026-11-01):** motor yolu ölçümü `system.md` olmadan koştu (`UY.md`); yeniden ölçülüyor.
+Kararın dayanağı `eval-harness` `system.md` ile koştu; aşağıdaki gerileme denetimi yinelenecek.
+
 `make eval-patterns path=engine long=0`, 2 tekrar: 19/20 (önceki 20/20), yazma senaryoları 4/4. Tek kalış `paralel-web`:
 sınırda boş dönüş, kullanıcıya `TURN_LIMIT_NOT_FINISHED` gitti. Kaldırılan kalıpla ilgisi yok; `AM.md`'de açık duran
 "sınırda boş dönüşün kökü" sorunu. Model sonucu aldıktan sonra da `search_documents`'ı sınıra (6) kadar çağırıyor.

@@ -5,6 +5,7 @@ import httpx
 from fastapi import Depends, Request
 
 from apps.agent_service.config import get_agent_settings
+from hisar_core.config import INFRA_DIR
 from hisar_core.durable import DbosJobs
 from hisar_core.jobs import JobEvents
 from hisar_core.objectstore import S3Bucket, S3Config
@@ -14,6 +15,7 @@ from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
 from modules.conversations.adapters.pg_threads import PgThreads
 from modules.conversations.contract import Threads
 from modules.harness.adapters.browser_mcp import HttpBrowserMcp
+from modules.harness.adapters.catalog_files import load_harness
 from modules.harness.adapters.context_config import json_schema as context_json_schema
 from modules.harness.adapters.expression import SimpleEvalCalculator
 from modules.harness.adapters.file_store import S3FileStore
@@ -165,7 +167,8 @@ def build_harness_agent(http: httpx.AsyncClient, key: str, model_name: str, tool
 
 def build_eval_runner(http: httpx.AsyncClient, model_name: str, context: int, limits, directory, client, pending,
                       store, skills: dict, saver, stores=None) -> AgentRunner:
-    """Motor ölçümü (evals/patterns, AM3): gerçek model + gerçek motor (`AgentRunner`), sahte bağlı sistem ve depo."""
+    """Motor ölçümü (evals/patterns, AM3): gerçek model + gerçek motor (`AgentRunner`) + ürünün platform
+    kuralları (`catalog/harness/system.md`), sahte bağlı sistem ve depo."""
     async def checkpoints(tenant_id):
         return saver
 
@@ -182,6 +185,7 @@ def build_eval_runner(http: httpx.AsyncClient, model_name: str, context: int, li
 
     return AgentRunner(LiteLLMGateway(http), limits, _NoSearch(), _NoLibrary(), ConcurrencyGate(), store, skills,
                        directory, client, pending=pending, checkpoints=checkpoints, stores=stores,
+                       harness=load_harness(INFRA_DIR.parent / "catalog" / "harness" / "system.md"),
                        model_name=lambda role: model_name, model_context=lambda role: context)
 
 

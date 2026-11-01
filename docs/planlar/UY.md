@@ -33,10 +33,14 @@ prompt). Yetmezse TL'ye dönülür, sessizce kapsam büyümez.
 Yargıç da modeldir, kendi hatası olur; bu yüzden rapor metni gösterir. Set sentetik. Talimat olasılığı düşürür, garanti
 etmez: kullanıcının taslağı okuması gerekir; demoda da bu söylenir.
 
-## Taban (2026-11-01, `system.md` v3, 27 koşu)
-Yargıç 11/27 uydurmasız dedi, ama hem fazla hem eksik saydı: bugünün tarihini ve "kayıt bulunamadı"yı iddia saydı (`arac-sonucu`
-3/3 aslında temiz), "Risk: Düşük" ve "müdahale geç oldu"yu kaçırdı. Elle sayım: gerçek uydurma `bakim-raporu` 3/3 (testler
-başarılı, yedek doğrulandı), `duyuru` 3/3 (saat uydurma, bir koşuda yanlış gün), `degisiklik-talebi` en az 2/3 (geri alma
-süresi, risk düzeyi), `olay-inceleme` en az 1/3. `dokuman-eksik` 3/3 "belgede yok" dedi: talimat dokümanda işliyor, boşluk
-kullanıcının sözüyle yazılan taslakta. Bu yüzden yargıç düzeltildi (bugün verildi), yargıçtan bağımsız yasak ifade denetimi
-eklendi (`bakim-raporu`, `duyuru`); karşılaştırma elle sayımla ve yasak ifadeyle yapılır.
+## Ölçüm hatası (2026-11-01)
+`build_eval_runner` motora `system.md` vermiyordu; `eval-fabrication` ve bütün motor yolu ölçümleri platform kuralları olmadan
+koştu. Üründe kurallar yüklüdür. Bu yüzden iki koşu da v3 ya da v4'ü sınamadı: 27 cevabın hiçbirinde `[doldurulacak]` yok.
+Önceki "talimat dokümanda işliyor, boşluk taslakta" teşhisi geçersizdir. Düzeltildi, koruma testi eklendi.
+
+## Kuralsız taban (2026-11-01, 27 koşu, ikinci koşu)
+Yargıç 13/27 uydurmasız; bilgi korundu 27/27, taslak yazıldı 27/27. Elle sayım: `bakim-raporu` 3/3 (testler başarılı, yedek
+doğrulandı), `duyuru` 3/3 (saat uydurma, bir koşuda yanlış gün), `degisiklik-talebi` 3/3 (geri alma süresi, risk düzeyi),
+`olay-inceleme` 2/3, `kesinti-eposta` 3/3 hafif (imza, ek rica). `yonetici-ozeti`, `durum-notu`, `arac-sonucu`, `dokuman-eksik`
+temiz. v4 bununla, yasak ifade ve elle sayımla karşılaştırılır. Yargıca bugünün tarihi ve yasak ifade denetimi eklendi, ilk
+koşunun 11/27'si karşılaştırmaya girmez.
