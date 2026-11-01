@@ -11,7 +11,7 @@ from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
-from modules.studio.contract import AssistantDeleted
+from modules.studio.contract import AssistantDeleted, AssistantSlugRetired
 from modules.studio.domain.assistant import found
 from modules.studio.ports import StudioScope
 
@@ -84,5 +84,6 @@ class AssistantArchive:
             await uow.assistants.delete(assistant_id)
             # Konuşmalar ve geri bildirimler (conversations) olayla, aynı transaction'da (FK yerine, HS)
             await uow.events.publish(AssistantDeleted(actor.tenant_id, assistant_id))
+            await uow.events.publish(AssistantSlugRetired(actor.tenant_id, assistant_id, a.slug))
             await uow.audit.append("assistant.deleted", resource=str(assistant_id), actor_type="user",
                                    detail={"by": actor.subject, "slug": a.slug})

@@ -247,3 +247,83 @@ async def test_installation_removed_event_drops_pending_approvals(app_engine, op
                              "('agent:silinecek', 'x')"), {"t": acme})
     assert ("agent:silinecek", "pending") not in left and ("agent:silinecek", "approved") in left
     assert ("x", "pending") in left
+
+
+async def test_user_removed_twice_clears_memory_and_pending_each_time(app_engine, client, tenants):
+    """AM5 (KVKK): üye silinince notlar, ayar, karar bekleyen kart ve checkpoint gider; karar verilmiş kart kalır.
+    Geri eklenip yeniden çıkarılan kişi için iş yeniden üretilir (üyelik kimliği anahtarda)."""
+    from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS
+    from hisar_core.durable import DbosJobs
+    from hisar_core.jobs import JobEvents
+    from modules.harness.ports import HARNESS_EVENTS_QUEUE, RUNS_APP
+    from modules.harness.services.long_memory import settings_namespace, user_namespace
+    from modules.harness.workflows import events as harness_events  # noqa: F401 — tüketici kaydolur
+    from modules.platform.contract import UserRemoved
+
+    acme, subject = tenants["acme"]["tenant"], f"u-{uuid.uuid4().hex}"
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+
+    async def seed():
+        thread = str(uuid.uuid4())
+        async with tenant_session(sessions, acme) as s:
+            for ns in (user_namespace(acme, subject, "a"), settings_namespace(acme, subject)):
+                await s.execute(text("INSERT INTO store (prefix, key, value) VALUES (:p, 'k', '{\"note\": \"n\"}')"),
+                                {"p": ".".join(ns)})
+            for status in ("pending", "approved"):
+                await s.execute(text("""INSERT INTO mcp_pending_actions (tenant_id, user_subject, assistant_slug,
+                                            connection_slug, tool, arguments, status, expires_at, thread_id, tool_call_id)
+                                        VALUES (:t, :u, 'a', '', 'remember_user', '{}', :st, now() + interval '1 hour',
+                                                :th, :c)"""),
+                                {"t": acme, "u": subject, "st": status, "th": thread if status == "pending" else None,
+                                 "c": uuid.uuid4().hex})
+            await s.execute(text("""INSERT INTO checkpoints (tenant_id, thread_id, checkpoint_id, checkpoint)
+                                    VALUES (:t, :th, '1', '{}')"""), {"t": acme, "th": thread})
+        return thread
+
+    async def removed(membership):
+        event = UserRemoved(acme, subject, membership)
+        async with tenant_session(sessions, acme) as s:
+            await JobEvents(DbosJobs(s, client), EVENT_SUBSCRIPTIONS).publish(event)
+        return await _result(f"evt:{event.NAME}:{event.key}:harness.on_user_removed")
+
+    async with running(RUNS_APP, app_engine, HARNESS_EVENTS_QUEUE):
+        for _ in range(2):
+            thread = await seed()
+            assert await removed(uuid.uuid4()) == 2
+            async with tenant_session(sessions, acme) as s:
+                assert (await s.execute(text("SELECT count(*) FROM store WHERE prefix LIKE :p"),
+                                        {"p": f"%{user_namespace(acme, subject, 'a')[2]}%"})).scalar() == 0
+                assert (await s.execute(text("SELECT count(*) FROM checkpoints WHERE thread_id = :th"),
+                                        {"th": thread})).scalar() == 0
+                left = (await s.execute(text("""SELECT status FROM mcp_pending_actions WHERE user_subject = :u
+                                                AND status = 'pending'"""), {"u": subject})).all()
+                assert left == []
+    async with tenant_session(sessions, acme) as s:
+        await s.execute(text("DELETE FROM mcp_pending_actions WHERE user_subject = :u"), {"u": subject})
+
+
+async def test_assistant_slug_retired_clears_its_notes_only(app_engine, client, tenants):
+    """AM5: asistan silinince ortak belleği ve kullanıcıların o asistandaki notları gider, başka asistanınki kalır."""
+    from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS
+    from hisar_core.durable import DbosJobs
+    from hisar_core.jobs import JobEvents
+    from modules.harness.ports import HARNESS_EVENTS_QUEUE, RUNS_APP
+    from modules.harness.services.long_memory import assistant_namespace, user_namespace
+    from modules.harness.workflows import events as harness_events  # noqa: F401 — tüketici kaydolur
+    from modules.studio.contract import AssistantSlugRetired
+
+    acme, slug, other = tenants["acme"]["tenant"], f"a-{uuid.uuid4().hex}", f"b-{uuid.uuid4().hex}"
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    spaces = [assistant_namespace(acme, slug), user_namespace(acme, "u", slug), user_namespace(acme, "u", other)]
+    async with tenant_session(sessions, acme) as s:
+        for ns in spaces:
+            await s.execute(text("INSERT INTO store (prefix, key, value) VALUES (:p, 'k', '{}')"), {"p": ".".join(ns)})
+    event = AssistantSlugRetired(acme, uuid.uuid4(), slug)
+    async with running(RUNS_APP, app_engine, HARNESS_EVENTS_QUEUE):
+        async with tenant_session(sessions, acme) as s:
+            await JobEvents(DbosJobs(s, client), EVENT_SUBSCRIPTIONS).publish(event)
+        assert await _result(f"evt:{event.NAME}:{event.key}:harness.on_assistant_slug_retired") == 2
+    async with tenant_session(sessions, acme) as s:
+        left = (await s.execute(text("DELETE FROM store WHERE prefix = ANY(:p) RETURNING prefix"),
+                                {"p": [".".join(ns) for ns in spaces]})).scalars().all()
+    assert left == [".".join(spaces[2])]

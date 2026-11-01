@@ -32,7 +32,7 @@ class MemoryService:
 
     def _shared(self, actor: Principal, slug: str) -> str:
         if actor.role not in (Role.OWNER, Role.ADMIN):
-            raise AppError("forbidden", 403, "Asistan belleğini yalnızca yönetici değiştirebilir")
+            raise AppError("not_found", 404, "Bulunamadı")    # üyeye varlığı sızmaz
         return _prefix(assistant_namespace(actor.tenant_id, slug))
 
     async def _list(self, actor: Principal, prefix: str) -> list[tuple[str, str, datetime]]:

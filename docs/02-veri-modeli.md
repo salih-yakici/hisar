@@ -602,6 +602,8 @@ kayıtlar var:
 | `message_feedback` | kişinin cevaplara geri bildirimi; paylaştıysa maskeli soru + cevap (ADR-036) | konuşma / kullanıcı silinince CASCADE; kişi geri çekebilir (`DELETE …/feedback`); saklama konuşmanınki kadar; ayrı süre sınırı şimdilik yok (ADR-036 madde 5, bilinçli karar). Sete eklenen soru `eval_cases`'e yöneticinin düzelttiği metinle geçer |
 | `conversation_attachments` | kişinin sohbete eklediği dosyanın çıkarılmış metni (ADR-038); ham dosya saklanmaz | konuşma / kullanıcı silinince CASCADE (konuşma saklama süresiyle birlikte gider); gönderilmemiş ek 24 saatte silinir; kişi gönderilmemiş eki kaldırabilir |
 | `assistant_questions` / `question_topics` | kurum açtıysa maskeli soru + tuzlu kişi anahtarı; k-anonim konular (ADR-033) | 30 gün sonra kendiliğinden; kurum ayarı kapatınca hepsi; kişi kendi silme talebinde: tuzlu anahtarla `DELETE FROM assistant_questions WHERE person = …` |
+| `store` / `store_vectors` (AM5) | kişinin bellek notları ve bellek ayarı | üye silinince olayla (`harness.on_user_removed`); kişi Belleğim'den silebilir; `memory_retention_days` sonunda saklama işi |
+| `mcp_pending_actions` / `checkpoints*` | karar bekleyen kartın argümanı, durmuş koşunun iletileri | üye silinince karar bekleyenler ve onların checkpoint'i olayla; karar verilmiş kart denetim için kalır |
 | Langfuse | yalnızca meta veri (ADR-005: içerik yok) | gerekmez; süre dolunca düşer |
 | Yedekler | yukarıdakilerin hepsi | `BACKUP_KEEP` süresi sonunda düşer; sözleşmede yazılı |
 

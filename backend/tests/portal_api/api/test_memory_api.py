@@ -55,6 +55,6 @@ async def test_assistant_memory_is_for_managers(client, idp, world):
     assert (await client.put(f"{url}/k1", json={"note": "Düzeltildi"}, headers=CSRF)).status_code == 204
     world.add_user(t, "u-uye", role=Role.MEMBER)
     await sign_in(client, idp, claims("u-uye", "acme"))
-    assert (await client.get(url)).status_code in (403, 404)
-    assert (await client.delete(f"{url}/k1", headers=CSRF)).status_code in (403, 404)
+    assert (await client.get(url)).status_code == 404
+    assert (await client.delete(f"{url}/k1", headers=CSRF)).status_code == 404
     assert world.memory_notes[".".join(assistant_namespace(t.id, a["slug"]))] == {"k1": "Düzeltildi"}

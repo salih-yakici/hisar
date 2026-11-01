@@ -57,14 +57,16 @@ class User:
 @dataclass(frozen=True)
 class UserRemoved:
     """Kullanıcı kurumdan çıkarıldı. Tüketici: connections (geçitte kullanıcı adına saklanan MCP belirteçleri,
-    ADR-072). Yalnızca kimlik taşır."""
+    ADR-072), harness (bellek, bekleyen onay). Yalnızca kimlik taşır. Anahtarda üyelik kimliği: çıkarılıp geri eklenen
+    kişi yeniden çıkarılınca iş yeniden üretilir."""
     NAME: ClassVar[str] = "platform.user_removed"
     tenant_id: UUID
     subject: str
+    membership_id: UUID
 
     @property
     def key(self) -> str:
-        return f"{self.tenant_id}:{self.subject}"
+        return f"{self.tenant_id}:{self.subject}:{self.membership_id}"
 
     def args(self) -> tuple[str, ...]:
         return (str(self.tenant_id), self.subject)

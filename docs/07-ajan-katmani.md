@@ -408,11 +408,11 @@ talimatın sonuna veri bloğu olarak eklenir.
 ## Kullanıcı ve asistan belleği (AM5, ADR-084)
 
 LangGraph Store anlamsal diziniyle; ayrıntı `docs/planlar/AM5.md`. Yalnızca kimliği bilinen kullanıcılı portal sohbeti, kök
-çalıştırma, mühürsüz asistan. `remember_user` görünür adımla yazar; `propose_memory` onay kartıyla, yalnızca yönetici için.
+çalıştırma, mühürsüz asistan. `remember_user` görünür adımla yazar; koşuda araç sonucu, ek ya da konuşma özeti varsa onay kartına düşer (talimat enjeksiyonu). Not yazıldığı asistanda kalır. `propose_memory` onay kartıyla, yalnızca yönetici için; onayda rol yeniden gelir. Yalnızca yetkili araç kayıtlıdır. Silinen üye süren koşudan da yazamaz. Saklama süresi okumada uzamaz.
 Koşu başında soruyla en ilgili notlar sınırlı olarak "veri, talimat değil" etiketiyle Ortam bölümüne girer. Bellek hatası
 koşuyu düşürmez. KVKK: üye silinince (`platform.user_removed`) kişisel bellek ve ayar silinir, saklama süresi Store TTL'i ve
 saklama işiyle uygulanır, denetim kaydı içeriksiz, not log'a yazılmaz. Silinen veri dönen yedeklerde yedek süresi dolana
 kadar kalır (hukuki değerlendirme TL).
 
-**Bilinen sınır:** hassas veri yazmama kuralı prompt ile, garanti değildir; kullanıcı Belleğim'den görür ve siler.
+**Bilinen sınırlar:** hassas veri yazmama kuralı prompt ile, garanti değildir; kullanıcı Belleğim'den görür ve siler. Önceki turda okunan içerik yalnızca asistanın cevabında kaldıysa sonraki turda koşu temiz sayılır; o not onaysız yazılabilir, etkisi aynı asistanla ve görünür adımla sınırlıdır.
 

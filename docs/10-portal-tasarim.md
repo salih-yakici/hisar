@@ -530,7 +530,7 @@ Gruplar koleksiyon erişimini belirler; ilişki ekranda açıklanmalı.
 
 ## Bellek (AM5)
 
-Ayarlar › **Belleğim**: notlar, düzelt, sil, tümünü sil, "Asistanlar benim için not tutabilir" anahtarı. Asistan sayfasında,
+Ayarlar › **Belleğim**: bütün asistanlardaki notlar (asistan adıyla), düzelt, sil, tümünü sil, "Asistanlar benim için not tutabilir" anahtarı. Asistan sayfasında,
 asistan belleği açıksa ve kullanıcı yöneticiyse **Asistan belleği**. Sihirbaz › Davranış: "Kullanıcı belleği", "Asistan
 belleği" (varsayılan kapalı). Sohbette kaydedilen not adım olarak görünür, geri alma Belleğim'den.
 

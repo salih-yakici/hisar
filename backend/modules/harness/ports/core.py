@@ -277,6 +277,7 @@ def run_job(tenant_id: UUID, run_id: UUID, dispatch: str = "start", thread_id: U
 # ingest-worker (konuşma saklaması); apps.ingest_worker.ports'taki liste bununla aynı (servisler birbirini import etmez)
 HARNESS_EVENTS_QUEUE, ON_THREAD_DELETED = "harness-events", "harness.on_thread_deleted"
 ON_USER_REMOVED = "harness.on_user_removed"                     # AM5: üyenin kişisel belleği silinir
+ON_ASSISTANT_SLUG_RETIRED = "harness.on_assistant_slug_retired"  # AM5: silinen asistanın belleği
 ON_INSTALLATION_REMOVED = "harness.on_installation_removed"     # MP adım 4b; yayımcı portal-api (EVENT_SUBSCRIPTIONS)
 THREAD_EVENT_SUBSCRIPTIONS = (
     Subscription("conversations.thread_deleted", RUNS_APP, HARNESS_EVENTS_QUEUE, ON_THREAD_DELETED),

@@ -27,6 +27,22 @@ class AssistantDeleted:
         return (str(self.tenant_id), str(self.assistant_id))
 
 
+@dataclass(frozen=True)
+class AssistantSlugRetired:
+    """Asistan silindi, kısa adıyla (tüketici: harness, kısa ada bağlı bellek). Silmeyle aynı işlemde yayımlanır."""
+    NAME: ClassVar[str] = "studio.assistant_slug_retired"
+    tenant_id: UUID
+    assistant_id: UUID
+    slug: str
+
+    @property
+    def key(self) -> str:
+        return str(self.assistant_id)
+
+    def args(self) -> tuple[str, ...]:
+        return (str(self.tenant_id), self.slug)
+
+
 class AssistantLookup(Protocol):
     """Aynı işlemde asistan kaydı (M6 K3): conversations (hedef var mı, kısa ad), platform (kurum özeti)."""
 

@@ -2,6 +2,7 @@
 koşu deposu, dosya, webhook, portal birimi) ve `tasks` (otonom görevler). Servisler yalnızca bunları bilir."""
 from modules.harness.ports.core import (  # noqa: F401
     HARNESS_EVENTS_QUEUE,
+    ON_ASSISTANT_SLUG_RETIRED,
     ON_INSTALLATION_REMOVED,
     ON_THREAD_DELETED,
     ON_USER_REMOVED,

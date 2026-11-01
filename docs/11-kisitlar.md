@@ -113,7 +113,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `context_summary_keep` | tenant | 8 | Özetten sonra aynen kalan son ileti; 4 denendi, özet sıklığını değiştirmedi (ölçüm 2026-10-31). Operatör konsolundan kurum başına değişir | **AM2 (ADR-082) — uygulanıyor** |
 | `context_summary_tokens` | tenant | 1500 | Özetin tavanı (çıktı token) | **AM2 (ADR-082) — uygulanıyor** |
 | `memory_enabled` | tenant | 1 | Kurum belleği kapatır; asistan ayarı ayrıca gerekir (varsayılan kapalı) | **AM5 (ADR-084) — uygulanıyor** |
-| `memory_items_per_scope` | tenant | 100 | Kullanıcı başına ya da asistan başına not | **AM5 (ADR-084) — uygulanıyor** |
+| `memory_items_per_scope` | tenant | 100 | Kullanıcının asistan başına notu ya da asistan başına ortak not | **AM5 (ADR-084) — uygulanıyor** |
 | `memory_note_chars` | tenant | 500 | Notun uzunluğu | **AM5 (ADR-084) — uygulanıyor** |
 | `memory_recall_top_k` | tenant | 5 | Koşu başında bağlama giren not (kapsam başına) | **AM5 (ADR-084) — uygulanıyor** |
 | `memory_min_score_pct` | tenant | 30 | Kosinüs benzerliği eşiği; altındaki not bağlama girmez; ölçümle netleşir | **AM5 (ADR-084) — uygulanıyor** |

@@ -6,6 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from modules.platform.contract import User
@@ -15,6 +16,17 @@ _COLUMNS = "id, tenant_id, idp_subject, email, role, groups"
 
 def _user(row) -> User:
     return User(row.id, row.tenant_id, row.idp_subject, row.email, Role(row.role), tuple(row.groups))
+
+
+class PgMemberCheck:
+    """Kişi hâlâ kurumun üyesi mi (AM5, kişisel bellek): `tenant_session` ile, RLS altında."""
+
+    def __init__(self, sessions) -> None:
+        self._sessions = sessions
+
+    async def __call__(self, tenant_id: UUID, subject: str) -> bool:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            return await PgUserRepository(s, tenant_id).get_by_subject(subject) is not None
 
 
 class PgUserRepository:

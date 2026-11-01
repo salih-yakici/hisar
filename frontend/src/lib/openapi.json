@@ -11261,7 +11261,7 @@
     },
     "/assistants/{assistant_id}": {
       "delete": {
-        "description": "Kalıcı silme (owner): yalnızca arşivdeki ve kullanılmayan asistan. Asistan belleği de gider (AM5): aynı adla\naçılan yeni asistan eskisinin notlarını görmesin.",
+        "description": "Kalıcı silme (owner): yalnızca arşivdeki ve kullanılmayan asistan. Belleği olayla aynı işlemde (AM5): aynı adla\naçılan yeni asistan eskisinin notlarını görmesin.",
         "operationId": "delete_assistants__assistant_id__delete",
         "parameters": [
           {

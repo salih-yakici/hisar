@@ -25,6 +25,8 @@ POOL_IDLE_S = 60.0        # boşta kalan bağlantı kapanır
 
 async def _bind(tenant_id: UUID, conn: AsyncConnection) -> None:
     await conn.execute("SELECT set_config('app.tenant_id', %s, false)", (str(tenant_id),))
+    # Kiracı ve ad alanı süzgeci HNSW taramasından sonra: yinelemeli tarama hatırlamayı düşürmez (pgvector 0.8)
+    await conn.execute("SELECT set_config('hnsw.iterative_scan', 'strict_order', false)")
 
 
 def conninfo(database_url: str) -> str:

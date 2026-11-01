@@ -64,6 +64,7 @@ from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.adapters.pg_tenant_guard import PgTenantGuard
+from modules.platform.adapters.pg_users import PgMemberCheck
 from modules.platform.contract import ApiKeys
 from modules.sandbox.adapters.http_sandboxes import HttpSandboxes
 from modules.sandbox.adapters.pg_sandbox_policy import PgSandboxPolicy
@@ -135,6 +136,7 @@ def build_runner(state) -> AgentRunner:
                        assistant_models=assistant_roles(s),
                        autonomy=DbTaskAutonomy(state.sessions, PgAuditLog, getattr(state, "jobs_client", None)),
                        stores=getattr(state.checkpointers, "store", None),   # görev belleği (OT O4)
+                       members=PgMemberCheck(state.sessions),                # AM5: silinen üye belleğe yazamaz
                        browser=build_browser(s, getattr(state, "sandbox", None)))
 
 

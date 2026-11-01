@@ -63,7 +63,7 @@ class UsersService:
             by = await actor_user_id(uow, actor)        # kendini çıkaran da kayıtta kalır: silmeden önce
             await uow.users.delete(user_id)
             # Bağlı sistemlerde kullanıcı adına saklanan belirteçler (connections, ADR-072) olayla, aynı işlemde
-            await uow.events.publish(UserRemoved(actor.tenant_id, user.subject))
+            await uow.events.publish(UserRemoved(actor.tenant_id, user.subject, user_id))
             await uow.audit.append("user.removed", resource=str(user_id), actor_type="user", user_id=by,
                                    detail={"by": actor.subject})
 

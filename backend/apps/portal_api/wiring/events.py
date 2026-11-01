@@ -11,7 +11,7 @@ from modules.knowledge.contract import CollectionDeleted
 from modules.marketplace.contract import InstallationRemoved
 from modules.platform.contract import UserRemoved
 from modules.studio.contract import ON_COLLECTION_DELETED as STUDIO_ON_COLLECTION_DELETED
-from modules.studio.contract import AssistantDeleted
+from modules.studio.contract import AssistantDeleted, AssistantSlugRetired
 
 PORTAL_APP = "hisar-portal"                    # portal-api süreç içi işçisi (DBOS)
 EVENTS_QUEUE = "events"
@@ -22,6 +22,7 @@ EVENT_SUBSCRIPTIONS = (
     Subscription(AssistantDeleted.NAME, PORTAL_APP, EVENTS_QUEUE, EVALUATION_ON_ASSISTANT_DELETED),
     Subscription(UserRemoved.NAME, PORTAL_APP, EVENTS_QUEUE, CONNECTIONS_ON_USER_REMOVED),     # ADR-072
     Subscription(UserRemoved.NAME, "hisar-runs", "harness-events", "harness.on_user_removed"),   # AM5: bellek
+    Subscription(AssistantSlugRetired.NAME, "hisar-runs", "harness-events", "harness.on_assistant_slug_retired"),
     # Kurulum kaldırma (MP adım 4b): tüketici harness, runs-worker'da (modules.harness.ports ile aynı adlar)
     Subscription(InstallationRemoved.NAME, "hisar-runs", "harness-events", "harness.on_installation_removed"),
 )

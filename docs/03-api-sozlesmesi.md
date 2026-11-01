@@ -1621,11 +1621,11 @@ Katalog şablonlarında `knowledge_bases` boştur; müşteri çatallarken doldur
 
 | Uç | Yetki | Açıklama |
 |---|---|---|
-| `GET /memory` | oturum | Kendi notların (`key`, `note`, `updated_at`) |
+| `GET /memory` | oturum | Kendi notların, bütün asistanlardan (`key`, `note`, `updated_at`, `assistant`); `key` opak |
 | `PUT /memory/{key}` | oturum | Notu düzelt; sonraki koşuda yeniden dizine girer |
 | `DELETE /memory/{key}`, `DELETE /memory` | oturum | Bir notu ya da hepsini sil |
 | `GET`, `PUT /memory/settings` | oturum | `{off}`: kapalıyken not yazılmaz, var olan kullanılmaz |
-| `GET /assistants/{id}/memory` | owner, admin | Asistan belleği |
+| `GET /assistants/{id}/memory` | owner, admin (üyeye 404) | Asistan belleği |
 | `PUT`, `DELETE /assistants/{id}/memory/{key}` | owner, admin | Düzelt, sil |
 
 Başkasının notu 404. Asistan belleği sohbette `propose_memory` onay kartıyla eklenir; `metadata.hisar_memory_admin` yalnızca

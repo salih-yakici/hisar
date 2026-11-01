@@ -90,6 +90,7 @@ class LongMemory:
     ttl_minutes: float | None
     add_step: Callable[[Step], Awaitable[None]] | None = None
     assistant_name: str = ""
+    member: Callable[[Any, str], Awaitable[bool]] | None = None     # üye silindikten sonra süren koşu yazmasın
 
     def schemas(self) -> list[dict]:
         return [*([REMEMBER_USER_SCHEMA] if self.user_on else []),
@@ -124,6 +125,8 @@ class LongMemory:
             return "Araç başarısız: not boş olamaz."
         key = note_key(namespace, note)
         try:
+            if self.member is not None and not await self.member(self.tenant, self.user):
+                return NOT_ALLOWED
             exists = await self.store.aget(namespace, key) is not None
             if not exists and len(await self.store.asearch(namespace, limit=self.items_max)) >= self.items_max:
                 await self._step(step, note, False)
@@ -165,7 +168,8 @@ def memory_index(embed: Callable[[str], Awaitable[list[float]]]) -> dict:
     return {"dims": DIMS, "embed": many, "fields": ["note"], "distance_type": "cosine"}
 
 
-async def open_memory(ctx: Any, assistant: Any, limits: Any, stores: Any, embed: Any) -> LongMemory | None:
+async def open_memory(ctx: Any, assistant: Any, limits: Any, stores: Any, embed: Any,
+                      member: Any = None) -> LongMemory | None:
     """Bu koşunun belleği ya da None (ayar kapalı, kanal uygun değil, kişisel olarak kapalı, depo açılamadı)."""
     caller, tenant = ctx.caller, ctx.caller.tenant_id
     if stores is None or not (assistant.user_memory or assistant.assistant_memory) or assistant.sealed \
@@ -173,6 +177,8 @@ async def open_memory(ctx: Any, assistant: Any, limits: Any, stores: Any, embed:
             or not await limits.get(tenant, Limit.MEMORY_ENABLED):
         return None
     try:
+        if member is not None and not await member(tenant, caller.user):
+            return None
         store = await stores(tenant, memory_index(embed))
         off = await store.aget(settings_namespace(tenant, caller.user), SETTINGS_KEY)
     except Exception:  # noqa: BLE001 — bellek yoksa koşu sürer
@@ -187,7 +193,7 @@ async def open_memory(ctx: Any, assistant: Any, limits: Any, stores: Any, embed:
                       await limits.get(tenant, Limit.MEMORY_NOTE_CHARS),
                       await limits.get(tenant, Limit.MEMORY_RECALL_TOP_K),
                       await limits.get(tenant, Limit.MEMORY_MIN_SCORE_PCT) / 100, days * 1440 if days else None,
-                      assistant_name=assistant.name)
+                      assistant_name=assistant.name, member=member)
 
 
 async def memory_context(memory: LongMemory | None, messages: list[dict]) -> tuple[str, ...]:

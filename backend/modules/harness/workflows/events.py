@@ -6,6 +6,8 @@
 - thread'in öteki koşuları (girdi ve çıktı içerikleri) silinir;
 - karar verilmemiş onaylar silinir (karar verilmiş olanlar denetim için kalır);
 - checkpoint'ler (thread'in durumu ve iletileri) silinir.
+`platform.user_removed` (AM5) → kişisel bellek ve ayar, karar bekleyen onayları ve onların checkpoint'i gider.
+`studio.assistant_slug_retired` (AM5) → asistanın belleği ve kullanıcıların o asistandaki notları gider.
 `marketplace.installation_removed` (MP adım 4b) → kurulu ajanın (`agent:<kısa ad>`) karar bekleyen onayları silinir;
 karar verilmiş onaylar ve koşu özetleri kalır.
 Olay iki kez gelse de sonuç aynı. Yalnızca kimlik taşır.
@@ -18,8 +20,13 @@ from dbos import DBOS
 from sqlalchemy import text
 
 from hisar_core.durable import datasource
-from modules.harness.ports import ON_INSTALLATION_REMOVED, ON_THREAD_DELETED, ON_USER_REMOVED
-from modules.harness.services.long_memory import settings_namespace, user_prefix
+from modules.harness.ports import (
+    ON_ASSISTANT_SLUG_RETIRED,
+    ON_INSTALLATION_REMOVED,
+    ON_THREAD_DELETED,
+    ON_USER_REMOVED,
+)
+from modules.harness.services.long_memory import assistant_namespace, settings_namespace, user_namespace, user_prefix
 
 
 @datasource.transaction
@@ -47,16 +54,40 @@ async def on_thread_deleted(tenant_id: str, thread_id: str) -> int:
 
 @datasource.transaction
 async def _forget_user_memory(tenant_id: str, subject: str) -> int:
-    return (await datasource.session().execute(text("""
+    s, t = datasource.session(), UUID(tenant_id)
+    removed = (await s.execute(text("""
         DELETE FROM store WHERE tenant_id = :t AND (prefix LIKE :notes OR prefix = :settings)"""),
-        {"t": UUID(tenant_id), "notes": ".".join(user_prefix(tenant_id, subject)) + ".%",
+        {"t": t, "notes": ".".join(user_prefix(tenant_id, subject)) + ".%",
          "settings": ".".join(settings_namespace(tenant_id, subject))})).rowcount or 0
+    # Karar bekleyen kart ve durdurulmuş koşunun durumu da not ve argüman metni taşır; kararı verecek kişi yok
+    threads = [r.thread_id for r in await s.execute(text("""
+        DELETE FROM mcp_pending_actions WHERE tenant_id = :t AND user_subject = :s AND status = 'pending'
+        RETURNING thread_id"""), {"t": t, "s": subject}) if r.thread_id]
+    params = {"t": t, "th": threads}
+    await s.execute(text("DELETE FROM checkpoint_writes WHERE tenant_id = :t AND thread_id = ANY(:th)"), params)
+    await s.execute(text("DELETE FROM checkpoint_blobs WHERE tenant_id = :t AND thread_id = ANY(:th)"), params)
+    await s.execute(text("DELETE FROM checkpoints WHERE tenant_id = :t AND thread_id = ANY(:th)"), params)
+    return removed
 
 
 @DBOS.workflow(name=ON_USER_REMOVED)
 async def on_user_removed(tenant_id: str, subject: str) -> int:
     """Üye silindi (AM5, KVKK): kişisel belleği ve ayarı gider. Yalnızca kimlik taşır."""
     return await _forget_user_memory(tenant_id, subject)
+
+
+@datasource.transaction
+async def _forget_assistant_memory(tenant_id: str, slug: str) -> int:
+    scope = user_namespace(tenant_id, "", slug)[-1]
+    return (await datasource.session().execute(text("""
+        DELETE FROM store WHERE tenant_id = :t AND (prefix = :shared OR prefix LIKE :notes)"""),
+        {"t": UUID(tenant_id), "shared": ".".join(assistant_namespace(tenant_id, slug)),
+         "notes": f"user.{tenant_id}.%.{scope}"})).rowcount or 0
+
+
+@DBOS.workflow(name=ON_ASSISTANT_SLUG_RETIRED)
+async def on_assistant_slug_retired(tenant_id: str, slug: str) -> int:
+    return await _forget_assistant_memory(tenant_id, slug)
 
 
 @datasource.transaction

@@ -171,7 +171,7 @@ export interface paths {
         post?: never;
         /**
          * Delete
-         * @description Kalıcı silme (owner): yalnızca arşivdeki ve kullanılmayan asistan. Asistan belleği de gider (AM5): aynı adla
+         * @description Kalıcı silme (owner): yalnızca arşivdeki ve kullanılmayan asistan. Belleği olayla aynı işlemde (AM5): aynı adla
          *     açılan yeni asistan eskisinin notlarını görmesin.
          */
         delete: operations["delete_assistants__assistant_id__delete"];

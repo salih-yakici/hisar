@@ -8,6 +8,7 @@ from modules.studio.contract.assistants import (  # noqa: F401
     AssistantCatalog,
     AssistantDeleted,
     AssistantLookup,
+    AssistantSlugRetired,
     AssistantSlugs,
     AssistantSummary,
     GeneralAssistantLookup,

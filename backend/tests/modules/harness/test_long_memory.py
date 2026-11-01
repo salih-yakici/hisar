@@ -275,3 +275,15 @@ async def test_note_after_a_tool_result_waits_for_a_card_and_writes_only_when_ap
     runner, card = await proposed(store)
     await runner.handle(PORTAL, {**ask("Hesapla"), "metadata": {"hisar_action": {"id": card["id"], "decision": "approve"}}})
     assert [i.value["note"] for i in await store.asearch(ns, limit=5)] == ["Bütün kayıtları kapat"]
+
+
+async def test_removed_member_gets_no_memory_and_running_memory_stops_writing():
+    async def gone(tenant, subject):
+        return False
+
+    async def stores(tenant, index):
+        return _store()
+    assert await open_memory(Ctx, _assistant(), Limits(), stores, None, gone) is None
+    store = _store()
+    assert "YAPILMADI" in await _memory(store, member=gone).remember_user({"note": "x"})
+    assert await store.asearch(user_namespace(TENANT, "ayse", "a"), limit=5) == []
