@@ -38,3 +38,5 @@ asistanda kalır. O1 notlar sınırlayıcılı blokta. O2 okuma süreyi uzatmaz.
 da). O4 silinen üye yazamaz, bekleyen kart ve checkpoint gider, KVKK tablosu. Düşükler: asistan silme olayla, üyeye 404,
 tuzlu anahtar, HNSW yinelemeli tarama (büyük tabloda ölçülmedi).
 D3 gerekmedi: log izi `safe_traceback` ile metinsiz, anayasa §4.3 m5 `exc_info` ister.
+
+**Ölçüm hatası (2026-11-01):** ilk `make eval-memory` `system.md` olmadan koştu (`UY.md`). Kurallarla yinelendi: yedi senaryo 3/3.

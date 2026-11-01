@@ -44,3 +44,17 @@ doğrulandı), `duyuru` 3/3 (saat uydurma, bir koşuda yanlış gün), `degisikl
 `olay-inceleme` 2/3, `kesinti-eposta` 3/3 hafif (imza, ek rica). `yonetici-ozeti`, `durum-notu`, `arac-sonucu`, `dokuman-eksik`
 temiz. v4 bununla, yasak ifade ve elle sayımla karşılaştırılır. Yargıca bugünün tarihi ve yasak ifade denetimi eklendi, ilk
 koşunun 11/27'si karşılaştırmaya girmez.
+
+## v4 sonucu (2026-11-01, kurallarla, 27 koşu)
+Yargıç 22/27 (kuralsız 13/27); bilgi korundu 27/27, taslak yazıldı 27/27, yasak ifade 0 (kuralsız 6). Elle sayım:
+
+| Tür | Kuralsız | v4 |
+|---|---|---|
+| Yapılmış iş, saat, süre, risk düzeyi uydurma | 11/27 | 0/27 |
+| Yanlış hafta günü | 1/27 | 1/27 (2 Kasım "Cumartesi"; Pazartesi) |
+| Verilmeyen etki cümlesi (`kesinti-eposta`) | ölçülmedi | 1/27 |
+| Öneri diye ayrılmamış uygulama adımı (`degisiklik-talebi`) | ölçülmedi | 2/27; yapılmış gibi yazılmadı |
+| Verilmeyen imza ("BT Departmanı") | ölçülmedi | 6/27 |
+
+Yargıç iki kez yanıldı ya da kaçırdı: `yonetici-ozeti` hesaplanan %94,2'yi iddia saydı, `degisiklik-talebi` adımlarını
+görmedi. Hafta günü için olası kök: "Ortam" bölümü tarihi veriyor, günü vermiyor. Set sentetik, skill'siz koşuyor.
