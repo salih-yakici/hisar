@@ -39,7 +39,9 @@ iş açar. Güvenlik duvarı yapılandırması ağın haritasıdır; burada bina
    KEV'e eklenenleri envanterimizle karşılaştır; etkilenen varsa öncelik ve önerilen işi yaz, P1 için Jira'da kayıt
    öner." Demodan önce bir kez **Şimdi çalıştır**. Her koşu temiz başlar (AM2): önceki koşularda raporlanan
    bültenleri görev belleğinden bilir; görev ayrıntısında **Görev belleği** listesinde görünür.
-7. **Yedek sonuç:** provada ana gösterimi baştan sona bir kez koştur; konuşma ve PDF kalsın (B planı).
+7. **Araç çağrısı hakkı:** Operatör konsolu › kurum › Kısıtlar › "Koşu başına araç çağrısı" 30. Varsayılan 15, ilk tur
+   (tarayıcı, bilgi tabanı, kod, alt görevler) buna takılabilir; hak dolunca ajan elindekiyle cevaplar. Yalnızca bu kurumda.
+8. **Yedek sonuç:** provada ana gösterimi baştan sona bir kez koştur; konuşma ve PDF kalsın (B planı).
 
 ## 2. Akış
 
