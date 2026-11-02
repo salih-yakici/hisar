@@ -1,0 +1,28 @@
+import type { ReactNode } from "react"
+import type { AttachmentRef, FeedbackInput, MessageFeedback } from "@/lib/chat/api"
+import type { ChatReply, ChatStepRef } from "@/lib/chat/types"
+
+/** Kayıtlı konuşmada cevaba geri bildirim (ADR-036); taslak denemede verilmez. */
+export interface ChatFeedback {
+  canShare: boolean
+  give: (seq: number, input: FeedbackInput) => Promise<MessageFeedback>
+  withdraw: (seq: number) => Promise<void>
+}
+/** Cevabı veren asistan (ADR-039): avatar + ad; verilmezse "Asistan" yazar. */
+export interface ChatSpeaker {
+  name: string
+  avatar: ReactNode
+}
+/** Sohbete dosya ekleme (ADR-038): yükleme ve kaldırma çağırandan; en çok `max` dosya. */
+export interface ChatAttachments {
+  upload: (file: File) => Promise<AttachmentRef>
+  remove: (id: string) => Promise<void>
+  max: number
+}
+/** Çalışma paneli için son koşunun durumu (Playground): canlı adımlar ya da son cevabın adımları. */
+export interface ChatActivity {
+  pending: boolean
+  failed: boolean
+  steps: ChatStepRef[]
+  reply: ChatReply | null
+}

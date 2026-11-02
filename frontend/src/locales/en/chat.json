@@ -42,6 +42,8 @@
   "Notu gönder": "Send note",
   "Düzenleyip onaylıyorum.": "I edited it and approve.",
   "Plan": "Plan",
+  "Özet": "Summary",
+  "Sayıları betik saydı, model yazmadı.": "These counts came from the script, not the model.",
   "{{done}}/{{count}} tamam": "{{done}}/{{count}} done",
   "Tamam: ": "Done: ",
   "Sürüyor: ": "In progress: ",

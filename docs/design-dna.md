@@ -78,7 +78,7 @@ arası 32px. Buton/input 36px (mobilde 44px dokunma hedefi). Kenar çubuğu 256p
 | **Panel** | Genel bakış | Karşılama satırı, 4 özet kart (sayı + değişim rozeti + küçük trend), ana grafik, hızlı erişim kutuları, servis durumu, son etkinlik |
 | **Analitik** | Kullanım | Aktivite ısı haritası (5 ton yeşil-mavi), modele göre yığın sütun, tablo, CSV |
 | **Çok adımlı form** | Asistan oluştur/düzenle | Üstte numaralı adımlar (tamam ✓, etkin dolu daire), sağda canlı özet/test |
-| **Playground** | Asistan deneme | Solda yapılandırma paneli, sağda sohbet, "Kodu al" |
+| **Playground** | Asistan deneme | Üstte asistan çubuğu, solda sohbet, sağda çalışma paneli; ayarlar çekmecede, "Kodu al" |
 
 ## Kart görseli
 

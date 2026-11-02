@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react"
-import type { ChangeEvent, DragEvent, FormEvent, KeyboardEvent, ReactNode } from "react"
+import type { ChangeEvent, DragEvent, FormEvent, KeyboardEvent } from "react"
 import { PaperclipIcon, SendIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { ActionApproval } from "@/components/shared/chat/action-approval"
@@ -11,30 +11,15 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import type { ChatDecision, ChatMessageIn, ChatProgress, ChatReply, ChatStepRef } from "@/lib/chat/types"
-import type { AttachmentRef, ChatTurn, FeedbackInput, MessageFeedback } from "@/lib/chat/api"
+import type { ChatTurn } from "@/lib/chat/api"
 import { StreamingAnswer, AssistantAnswer } from "./answer"
 import { PlanCard, latestPlan, stepLabel } from "./steps"
+import type { ChatActivity, ChatAttachments, ChatFeedback, ChatSpeaker } from "./conversation-types"
 
 const CONTENT_MAX = 4000
 const HISTORY_MAX = 20 // sunucu sınırı: son 20 ileti gönderilir
 type Turn = ChatTurn
-/** Kayıtlı konuşmada cevaba geri bildirim (ADR-036); taslak denemede verilmez. */
-export interface ChatFeedback {
-  canShare: boolean
-  give: (seq: number, input: FeedbackInput) => Promise<MessageFeedback>
-  withdraw: (seq: number) => Promise<void>
-}
-/** Cevabı veren asistan (ADR-039): avatar + ad; verilmezse "Asistan" yazar. */
-export interface ChatSpeaker {
-  name: string
-  avatar: ReactNode
-}
-/** Sohbete dosya ekleme (ADR-038): yükleme ve kaldırma çağırandan; en çok `max` dosya. */
-export interface ChatAttachments {
-  upload: (file: File) => Promise<AttachmentRef>
-  remove: (id: string) => Promise<void>
-  max: number
-}
+export type { ChatActivity, ChatAttachments, ChatFeedback, ChatSpeaker }
 /**
  * Asistanla sohbet (1.5, 1.6): cevap, kaynak atıfları ve adımlar. Veri çekmez — `send` dışarıdan gelir
  * (koleksiyonda yerleşik asistan, asistan ekranında kaydedilmemiş taslak). Konuşma geçmişi (ADR-032) çağıranda:
@@ -54,6 +39,7 @@ export function ChatConversation({
   attachments,
   speaker,
   approvals = false,
+  onActivity,
 }: {
   /** `onProgress` verilirse cevap yazıldıkça gelir (akış); vermeyen çağıran tek seferlik döner.
    * `attachmentIds`: son iletiye eklenen dosyalar (yalnızca `attachments` verilen sohbette).
@@ -84,6 +70,8 @@ export function ChatConversation({
   speaker?: ChatSpeaker
   /** Onaylı yazma kartında Onayla / Vazgeç (ADR-040): yalnızca kayıtlı asistan konuşmasında */
   approvals?: boolean
+  /** Verilirse plan ve adımlar sohbette değil, çağıranın panelinde gösterilir */
+  onActivity?: (activity: ChatActivity) => void
 }) {
   const { t } = useTranslation()
   label ??= t("Asistana sor")
@@ -104,6 +92,18 @@ export function ChatConversation({
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ block: "nearest" })
   }, [turns.length, pending])
+
+  const lastTurn = turns[turns.length - 1]
+  const lastReply = lastTurn?.role === "assistant" ? lastTurn.result : null
+  const failed = error != null && !pending
+  useEffect(() => {
+    onActivity?.({
+      pending,
+      failed,
+      steps: pending || failed ? live.steps : (lastReply?.steps ?? []),
+      reply: pending || failed ? null : lastReply,
+    })
+  }, [onActivity, pending, failed, live.steps, lastReply])
 
   async function run(history: Turn[], action?: ChatDecision) {
     setPending(true)
@@ -249,7 +249,12 @@ export function ChatConversation({
               </li>
             ) : (
               <li key={i} className="flex flex-col gap-1.5">
-                <AssistantAnswer result={turn.result} showMeta={showMeta} speaker={speaker} />
+                <AssistantAnswer
+                  result={turn.result}
+                  showMeta={showMeta}
+                  speaker={speaker}
+                  detailsElsewhere={!!onActivity}
+                />
                 {turn.result.pending_action && (
                   <ActionApproval
                     action={turn.result.pending_action}
@@ -284,7 +289,7 @@ export function ChatConversation({
             <li className="flex flex-col gap-2">
               {(() => {
                 const plan = latestPlan(live.steps)
-                return plan && plan.length > 0 ? <PlanCard items={plan} live /> : null
+                return !onActivity && plan && plan.length > 0 ? <PlanCard items={plan} live /> : null
               })()}
               {live.text ? (
                 <StreamingAnswer text={live.text} speaker={speaker} />

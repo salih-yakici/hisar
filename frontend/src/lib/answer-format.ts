@@ -1,11 +1,30 @@
 /**
- * Asistan cevabını güvenli parçalara ayırır: paragraf, madde listesi, **kalın**, [n] atıf.
+ * Asistan cevabını güvenli parçalara ayırır: paragraf, madde listesi, başlık, tablo, kod, **kalın**, [n] atıf.
  * HTML üretmez; React düğümlerini bileşen kurar (enjeksiyon yok).
  */
-export type Inline = { kind: "text"; text: string } | { kind: "bold"; text: string } | { kind: "cite"; n: number }
-export type Block = { kind: "paragraph"; parts: Inline[] } | { kind: "list"; items: Inline[][] }
+export type Inline =
+  | { kind: "text"; text: string }
+  | { kind: "bold"; text: string }
+  | { kind: "code"; text: string }
+  | { kind: "cite"; n: number }
+export type Block =
+  | { kind: "paragraph"; parts: Inline[] }
+  | { kind: "list"; items: Inline[][] }
+  | { kind: "heading"; parts: Inline[] }
+  | { kind: "table"; head: Inline[][]; rows: Inline[][][] }
+  | { kind: "code"; text: string }
 
-const INLINE = /\*\*([^*]+)\*\*|\[(\d{1,3})\]/g
+export type SummaryTone = "danger" | "warning" | "success" | "neutral"
+export interface SummaryCard {
+  label: string
+  value: number | string
+  tone: SummaryTone
+}
+const SUMMARY_FENCE = "hisar-summary"
+const TONES: readonly SummaryTone[] = ["danger", "warning", "success", "neutral"]
+const MAX_CARDS = 6
+
+const INLINE = /\*\*([^*]+)\*\*|\[(\d{1,3})\]|`([^`\n]+)`/g
 const BULLET = /^\s*(?:[-*•]|\d+[.)])\s+/
 
 export function parseInline(text: string): Inline[] {
@@ -13,25 +32,107 @@ export function parseInline(text: string): Inline[] {
   let last = 0
   for (const m of text.matchAll(INLINE)) {
     if (m.index > last) parts.push({ kind: "text", text: text.slice(last, m.index) })
-    parts.push(m[1] !== undefined ? { kind: "bold", text: m[1] } : { kind: "cite", n: Number(m[2]) })
+    parts.push(
+      m[1] !== undefined
+        ? { kind: "bold", text: m[1] }
+        : m[3] !== undefined
+          ? { kind: "code", text: m[3] }
+          : { kind: "cite", n: Number(m[2]) }
+    )
     last = m.index + m[0].length
   }
   if (last < text.length) parts.push({ kind: "text", text: text.slice(last) })
   return parts
 }
 
-export function parseAnswer(answer: string): Block[] {
+const FENCE = /```([\w-]*)[^\n]*\n([\s\S]*?)```/g
+const HEADING = /^\s*#{1,6}\s+(.+?)\s*#*\s*$/
+const TABLE_RULE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/
+const LINE_RULE = /^\s*(?:-{3,}|\*{3,})\s*$/
+const cells = (line: string) =>
+  line
+    .trim()
+    .replace(/^\||\|$/g, "")
+    .split("|")
+    .map((c) => parseInline(c.trim()))
+
+function textBlocks(chunk: string): Block[] {
   const blocks: Block[] = []
-  for (const chunk of answer.trim().split(/\n\s*\n/)) {
-    const lines = chunk.split("\n").filter((l) => l.trim())
-    if (!lines.length) continue
-    if (lines.every((l) => BULLET.test(l))) {
-      blocks.push({ kind: "list", items: lines.map((l) => parseInline(l.replace(BULLET, ""))) })
+  let rest: string[] = []
+  const flush = () => {
+    if (rest.length && rest.every((l) => BULLET.test(l))) {
+      blocks.push({ kind: "list", items: rest.map((l) => parseInline(l.replace(BULLET, ""))) })
+    } else if (rest.length) {
+      blocks.push({ kind: "paragraph", parts: parseInline(rest.join("\n")) })
+    }
+    rest = []
+  }
+  const lines = chunk.split("\n").filter((l) => l.trim())
+  for (let i = 0; i < lines.length; i++) {
+    const heading = HEADING.exec(lines[i])
+    if (heading) {
+      flush()
+      blocks.push({ kind: "heading", parts: parseInline(heading[1]) })
+    } else if (LINE_RULE.test(lines[i])) {
+      flush()
+    } else if (lines[i].includes("|") && i + 1 < lines.length && TABLE_RULE.test(lines[i + 1])) {
+      flush()
+      const head = cells(lines[i])
+      const rows: Inline[][][] = []
+      for (i += 2; i < lines.length && lines[i].includes("|"); i++) rows.push(cells(lines[i]))
+      i--
+      blocks.push({ kind: "table", head, rows })
     } else {
-      blocks.push({ kind: "paragraph", parts: parseInline(lines.join("\n")) })
+      rest.push(lines[i])
     }
   }
+  flush()
   return blocks
+}
+
+/** `hisar-summary` bloğu burada yok sayılır: kartlar `parseSummary` ile okunur. */
+export function parseAnswer(answer: string): Block[] {
+  const blocks: Block[] = []
+  const text = (part: string) => {
+    for (const chunk of part.trim().split(/\n\s*\n/)) blocks.push(...textBlocks(chunk))
+  }
+  let last = 0
+  for (const m of answer.matchAll(FENCE)) {
+    text(answer.slice(last, m.index))
+    if (m[1] !== SUMMARY_FENCE) blocks.push({ kind: "code", text: m[2].replace(/\n$/, "") })
+    last = m.index + m[0].length
+  }
+  text(answer.slice(last))
+  return blocks
+}
+
+/** Yazılmakta olan cevapta özet bloğu ham görünmesin (henüz kapanmamış olabilir). */
+export function withoutSummary(answer: string): string {
+  const start = answer.indexOf("```" + SUMMARY_FENCE)
+  if (start < 0) return answer
+  const end = answer.indexOf("```", start + 3)
+  return answer.slice(0, start) + (end < 0 ? "" : answer.slice(end + 3))
+}
+
+/** Metindeki özet bloğu (skill: result-summary). Bozuksa null: cevap kartsız görünür. */
+export function parseSummary(text: string | null | undefined): SummaryCard[] | null {
+  if (!text) return null
+  for (const m of text.matchAll(FENCE)) {
+    if (m[1] !== SUMMARY_FENCE) continue
+    try {
+      const raw = (JSON.parse(m[2]) as { cards?: unknown }).cards
+      if (!Array.isArray(raw)) return null
+      const cards = raw.flatMap((c: Partial<SummaryCard>) =>
+        typeof c?.label === "string" && (typeof c.value === "number" || typeof c.value === "string")
+          ? [{ label: c.label, value: c.value, tone: TONES.includes(c.tone as SummaryTone) ? c.tone! : "neutral" }]
+          : []
+      )
+      return cards.length ? cards.slice(0, MAX_CARDS) : null
+    } catch {
+      return null
+    }
+  }
+  return null
 }
 
 export function citedNumbers(answer: string): Set<number> {

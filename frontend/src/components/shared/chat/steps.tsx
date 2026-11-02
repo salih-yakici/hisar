@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { startAccountLink } from "@/lib/account-link/api"
+import { withoutSummary } from "@/lib/answer-format"
 import type { ChatStepRef } from "@/lib/chat/types"
 import { errorMessage } from "@/lib/errors"
 import { translate } from "@/lib/i18n"
@@ -108,7 +109,7 @@ export function StepItems({ steps, documents }: { steps: ChatStepRef[]; document
                   aria-label={t("Çıktı")}
                   className="max-h-48 overflow-auto rounded-md border bg-card p-2 font-mono text-xs whitespace-pre-wrap"
                 >
-                  {s.output}
+                  {withoutSummary(s.output).trim()}
                 </pre>
               )}
             </div>

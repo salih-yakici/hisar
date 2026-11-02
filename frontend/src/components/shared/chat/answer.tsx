@@ -1,15 +1,17 @@
 /** Asistan cevabı: konuşan etiketi, akış, kaynaklı metin, "bulamadım" notu, üretilen dosyalar. */
 import { Fragment, useId, useRef } from "react"
+import type { ReactNode } from "react"
 import { DownloadIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { citedNumbers, parseAnswer } from "@/lib/answer-format"
-import type { Inline } from "@/lib/answer-format"
+import { citedNumbers, parseAnswer, withoutSummary } from "@/lib/answer-format"
+import type { Block, Inline, SummaryCard } from "@/lib/answer-format"
 import type { ChatFileRef, ChatReply, ChatSourceRef } from "@/lib/chat/types"
 import { replyMeta } from "@/lib/chat/types"
 import { API_BASE } from "@/lib/auth-urls"
 import { formatBytes } from "@/lib/format"
 import { translate } from "@/lib/i18n"
 import type { ChatSpeaker } from "./chat-conversation"
+import { CellBadge, SummaryCards, replySummary } from "./answer-summary"
 import { Steps, FailedSystems, EmptySystems, PlanCard, latestPlan } from "./steps"
 
 /** Yazılmakta olan cevap: atıflar bitince bağlanır (kaynak listesi `done` ile gelir). */
@@ -29,7 +31,7 @@ export function StreamingAnswer({ text, speaker }: { text: string; speaker?: Cha
     <div className="flex flex-col gap-2 rounded-lg border bg-card p-4" aria-busy="true">
       <SpeakerLabel speaker={speaker} fallback={speaker ? t("yazıyor…") : t("Asistan yazıyor…")} />
       <p className="text-sm leading-relaxed break-words whitespace-pre-line">
-        {text}
+        {withoutSummary(text)}
         <span
           aria-hidden
           className="ml-0.5 inline-block h-4 w-1.5 animate-pulse rounded-sm bg-primary/70 align-text-bottom motion-reduce:animate-none"
@@ -42,10 +44,13 @@ export function AssistantAnswer({
   result,
   showMeta,
   speaker,
+  detailsElsewhere = false,
 }: {
   result: ChatReply
   showMeta: boolean
   speaker?: ChatSpeaker
+  /** Plan ve adımlar çalışma panelinde (Playground); cevapta tekrarlanmaz */
+  detailsElsewhere?: boolean
 }) {
   const meta = showMeta ? replyMeta(result) : ""
   const cited = citedNumbers(result.answer)
@@ -60,26 +65,21 @@ export function AssistantAnswer({
   }
   const { t } = useTranslation()
   const plan = latestPlan(result.steps)
+  const summary = replySummary(result)
   return (
     <div className="flex flex-col gap-2 rounded-lg border bg-card p-4">
       <SpeakerLabel speaker={speaker} fallback={speaker ? speaker.name : t("Asistan")} />
-      {plan && plan.length > 0 && <PlanCard items={plan} />}
+      {!detailsElsewhere && plan && plan.length > 0 && <PlanCard items={plan} />}
+      {summary && <SummaryCards cards={summary.cards} counted={summary.counted} />}
       <div className="flex flex-col gap-2 text-sm leading-relaxed break-words">
-        {parseAnswer(result.answer).map((block, i) =>
-          block.kind === "list" ? (
-            <ul key={i} className="flex list-disc flex-col gap-1 pl-5">
-              {block.items.map((item, j) => (
-                <li key={j}>
-                  <InlineParts parts={item} sourceId={sourceId} known={known} onCite={openSources} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p key={i} className="whitespace-pre-line">
-              <InlineParts parts={block.parts} sourceId={sourceId} known={known} onCite={openSources} />
-            </p>
-          )
-        )}
+        {parseAnswer(result.answer).map((block, i) => (
+          <AnswerBlock
+            key={i}
+            block={block}
+            cards={summary?.cards ?? []}
+            inline={(parts) => <InlineParts parts={parts} sourceId={sourceId} known={known} onCite={openSources} />}
+          />
+        ))}
       </div>
       {sources.length > 0 && (
         <details ref={sourcesRef} className="border-t pt-2">
@@ -99,12 +99,76 @@ export function AssistantAnswer({
       <FailedSystems steps={result.steps} />
       <EmptySystems steps={result.steps} />
       {result.files && result.files.length > 0 && <GeneratedFiles files={result.files} />}
-      {result.steps.length > 0 && (
+      {!detailsElsewhere && result.steps.length > 0 && (
         <Steps steps={result.steps} documents={new Map(result.sources.map((s) => [s.document_id, s.filename]))} />
       )}
       {meta && <p className="text-xs text-muted-foreground tabular-nums">{meta}</p>}
     </div>
   )
+}
+function AnswerBlock({
+  block,
+  cards,
+  inline,
+}: {
+  block: Block
+  cards: SummaryCard[]
+  inline: (parts: Inline[]) => ReactNode
+}) {
+  switch (block.kind) {
+    case "list":
+      return (
+        <ul className="flex list-disc flex-col gap-1 pl-5">
+          {block.items.map((item, j) => (
+            <li key={j}>{inline(item)}</li>
+          ))}
+        </ul>
+      )
+    case "heading":
+      return <h3 className="mt-2 text-[15px] font-semibold">{inline(block.parts)}</h3>
+    case "code":
+      return (
+        <pre
+          className="overflow-x-auto rounded-md border bg-muted/40 p-3 font-mono text-xs whitespace-pre"
+          translate="no"
+        >
+          {block.text}
+        </pre>
+      )
+    case "table":
+      return (
+        <div className="overflow-x-auto rounded-md border">
+          <table className="w-full text-[13px]">
+            <thead className="bg-muted/40 text-left text-muted-foreground">
+              <tr>
+                {block.head.map((cell, j) => (
+                  <th key={j} scope="col" className="px-3 py-1.5 font-medium whitespace-nowrap">
+                    {inline(cell)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {block.rows.map((row, r) => (
+                <tr key={r} className="border-t">
+                  {row.map((cell, j) => (
+                    <td key={j} className="px-3 py-1.5 align-top">
+                      {cell.length === 1 && cell[0].kind === "text" ? (
+                        <CellBadge text={cell[0].text} cards={cards} fallback={inline(cell)} />
+                      ) : (
+                        inline(cell)
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )
+    default:
+      return <p className="whitespace-pre-line">{inline(block.parts)}</p>
+  }
 }
 function InlineParts({
   parts,
@@ -126,6 +190,10 @@ function InlineParts({
             p.text
           ) : p.kind === "bold" ? (
             <span className="font-medium">{p.text}</span>
+          ) : p.kind === "code" ? (
+            <code className="rounded bg-muted px-1 py-px font-mono text-[0.9em]" translate="no">
+              {p.text}
+            </code>
           ) : !known.has(p.n) ? null : (
             <a
               href={`#${sourceId}-${p.n}`}
@@ -152,7 +220,7 @@ function NotFoundNote({ notFound }: { notFound: NonNullable<ChatReply["not_found
   )
 }
 /** Sandbox'ın teslim ettiği dosyalar (ADR-042): her zaman indirme, satır içi açılmaz. */
-function GeneratedFiles({ files }: { files: ChatFileRef[] }) {
+export function GeneratedFiles({ files }: { files: ChatFileRef[] }) {
   const { t } = useTranslation()
   return (
     <ul className="flex flex-wrap gap-2" aria-label={t("Üretilen dosyalar")}>
@@ -172,7 +240,7 @@ function GeneratedFiles({ files }: { files: ChatFileRef[] }) {
     </ul>
   )
 }
-function sourceLabel(s: ChatSourceRef): string {
+export function sourceLabel(s: ChatSourceRef): string {
   const parts = [
     s.filename,
     s.heading_path.join(" › "),

@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router"
 import { RotateCcwIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { AssistantAvatar } from "@/components/shared/assistant-avatar"
-import { ChatConversation } from "@/components/shared/chat/chat-conversation"
+import { ChatConversation, type ChatActivity } from "@/components/shared/chat/chat-conversation"
 import { ConversationBar } from "@/components/shared/chat/conversation-bar"
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
@@ -21,6 +21,7 @@ import type { Assistant, AssistantDraft } from "../types"
 import { AssistantBadge } from "./assistant-badge"
 import { ModelSelect, TemperatureRange, CodeDialog } from "@/components/shared/playground/controls"
 import { PlaygroundLayout } from "@/components/shared/playground/layout"
+import { WorkPanel } from "@/components/shared/playground/work-panel"
 
 export function AssistantMode({
   assistantId,
@@ -101,6 +102,7 @@ function AssistantPlayground({
   const collections = useCollectionChoices()
   const chat = useAssistantChat()
   const selectId = useId()
+  const [activity, setActivity] = useState<ChatActivity>({ pending: false, failed: false, steps: [], reply: null })
   const { t } = useTranslation()
 
   const dirty =
@@ -141,24 +143,10 @@ function AssistantPlayground({
     <PlaygroundLayout
       settings={
         <>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={selectId} className="text-sm font-medium">
-              {t("Asistan")}
-            </label>
-            <NativeSelect id={selectId} value={assistant.id} onChange={(e) => onSelect(e.target.value)}>
-              {assistants.map((a) => (
-                <NativeSelectOption key={a.id} value={a.id}>
-                  {a.name}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-            <p className="text-xs text-muted-foreground">
-              {assistant.template_name
-                ? t("{{name}} şablonundan", { name: assistant.template_name })
-                : t("Özel asistan")}{" "}
-              · {t("{{count}} koleksiyon", { count: assistant.collection_ids.length })}
-            </p>
-          </div>
+          <p className="text-xs text-muted-foreground">
+            {assistant.template_name ? t("{{name}} şablonundan", { name: assistant.template_name }) : t("Özel asistan")}{" "}
+            · {t("{{count}} koleksiyon", { count: assistant.collection_ids.length })}
+          </p>
           {canManage ? (
             <>
               <ModelSelect id="pg-a-model" value={model} onChange={setModel} />
@@ -184,7 +172,6 @@ function AssistantPlayground({
                 )}
               </fieldset>
               <div className="flex flex-col gap-2 border-t pt-4 text-xs text-muted-foreground">
-                <p>{t("Buradaki değişiklikler kaydedilmez; yalnızca bu denemede geçerli.")}</p>
                 <div className="flex flex-wrap gap-2">
                   {dirty && (
                     <Button type="button" variant="outline" size="sm" onClick={reset}>
@@ -213,7 +200,21 @@ function AssistantPlayground({
           )}
         </>
       }
-      title={assistant.name}
+      picker={
+        <>
+          <label htmlFor={selectId} className="sr-only">
+            {t("Asistan")}
+          </label>
+          <NativeSelect id={selectId} value={assistant.id} onChange={(e) => onSelect(e.target.value)}>
+            {assistants.map((a) => (
+              <NativeSelectOption key={a.id} value={a.id}>
+                {a.name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </>
+      }
+      panel={<WorkPanel activity={activity} />}
       art={
         <AssistantAvatar
           avatar={assistant.avatar}
@@ -290,6 +291,7 @@ function AssistantPlayground({
           }}
           send={send}
           showMeta
+          onActivity={setActivity}
           examples={examples}
           intro={t("Bir soru sor; asistan bağlı koleksiyonlarda arar ve kaynak numarasıyla cevap verir.")}
         />

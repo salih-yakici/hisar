@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { citedNumbers, parseAnswer, parseInline } from "./answer-format"
+import { citedNumbers, parseAnswer, parseInline, parseSummary, withoutSummary } from "./answer-format"
 
 describe("cevap biçimi", () => {
   it("atıf ve kalın metni ayırır, HTML'i metin olarak bırakır", () => {
@@ -20,5 +20,39 @@ describe("cevap biçimi", () => {
 
   it("atıf numaralarını toplar", () => {
     expect([...citedNumbers("a [2] b [1][2]")].sort()).toEqual([1, 2])
+  })
+})
+
+describe("zengin cevap", () => {
+  it("başlık, tablo ve kod bloğunu ayırır", () => {
+    const blocks = parseAnswer(
+      "## Tablo\n| Cihaz | Sınıf |\n|---|---|\n| ANK | AÇIK RİSK [1] |\n\n```\nset status disable\n```"
+    )
+    expect(blocks.map((b) => b.kind)).toEqual(["heading", "table", "code"])
+    const table = blocks[1] as Extract<(typeof blocks)[number], { kind: "table" }>
+    expect(table.rows[0][1]).toEqual([
+      { kind: "text", text: "AÇIK RİSK " },
+      { kind: "cite", n: 1 },
+    ])
+  })
+
+  it("boru içeren düz cümle tablo sayılmaz", () => {
+    expect(parseAnswer("a | b demek").map((b) => b.kind)).toEqual(["paragraph"])
+  })
+
+  it("özet bloğu metinden düşer, kart olarak okunur", () => {
+    const text =
+      'Sonuç.\n\n```hisar-summary\n{"cards":[{"label":"Açık","value":3,"tone":"danger"},{"label":"X","value":1,"tone":"pembe"}]}\n```'
+    expect(parseAnswer(text).map((b) => b.kind)).toEqual(["paragraph"])
+    expect(parseSummary(text)).toEqual([
+      { label: "Açık", value: 3, tone: "danger" },
+      { label: "X", value: 1, tone: "neutral" },
+    ])
+    expect(withoutSummary("Sonuç. ```hisar-summary\n{yarım")).toBe("Sonuç. ")
+  })
+
+  it("bozuk özet bloğunda kart yok, cevap durur", () => {
+    expect(parseSummary("```hisar-summary\n{bozuk\n```")).toBeNull()
+    expect(parseSummary("düz metin")).toBeNull()
   })
 })

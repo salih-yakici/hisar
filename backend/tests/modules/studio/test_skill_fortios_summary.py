@@ -81,3 +81,15 @@ def test_demo_pack_gives_documented_result(tmp_path):
     assert len(rows) == 14 and risky == ["ADA-FW01", "ANK-FW01", "IZM-FW01"]
     assert sum(r["status"] == "ÖZELLİK KAPALI" for r in rows) == 6
     assert next(r for r in rows if r["device"] == "IZM-FW01")["web_mode"] == "kapalı"
+
+
+def test_prints_summary_block_for_cards_when_ranges_given():
+    """Özet kartları (result-summary): sayıları betik basar."""
+    script = next(Path(__file__).resolve().parents[4].glob("catalog/skills/vulnerability-impact-analysis/scripts/*.py"))
+    data = Path(__file__).resolve().parents[4] / "docs/demo/veri/bt/fortigate-yedekleri.txt"
+    ranges = "7.4.0-7.4.2,7.2.0-7.2.6,7.0.0-7.0.13,6.4.0-6.4.14"
+    out = subprocess.run([sys.executable, str(script), str(data), "--affected", ranges],
+                         capture_output=True, text=True, check=True).stdout
+    block = out.split("```hisar-summary\n")[1].split("\n```")[0]
+    assert [(c["label"], c["value"], c["tone"]) for c in json.loads(block)["cards"]] == [
+        ("AÇIK RİSK", 3, "danger"), ("ÖZELLİK KAPALI", 6, "warning"), ("ETKİLENMİYOR", 5, "success")]
