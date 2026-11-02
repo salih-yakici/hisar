@@ -194,3 +194,31 @@ async def test_time_note_goes_last_each_call_and_stays_out_of_state():
     assert "14:05" in first[-1]["content"] and "14:06" in second[-1]["content"]
     assert not any("14:05" in str(m.get("content")) for m in second)
     assert not any("Sistem notu" in str(m.content) for m in out["messages"])
+
+
+async def test_recursion_limit_covers_a_long_run_with_per_tool_limits():
+    """Araç başına sınır katmanı araç sayısı kadar düğüm ekler; adım sınırı tur sınırından önce kesmez."""
+    from langchain.agents.middleware import ToolCallLimitMiddleware
+    from langgraph.errors import GraphRecursionError
+
+    from modules.harness.services.run_layers import recursion_limit
+
+    def long_run():
+        gw = Gateway(*[_call({"expression": "1"}) for _ in range(16)], {"role": "assistant", "content": "bitti"})
+        model = GatewayChatModel(gateway=gw, caller=CALLER, model_name="hisar-x")
+
+        async def calc(args):
+            return "1"
+        layers = [HisarMiddleware(allowed=["calculate"], max_turns=30, on_response=lambda m: None),
+                  *[ToolCallLimitMiddleware(tool_name=f"t{i}", run_limit=6) for i in range(30)]]
+        return build_agent(model, [hisar_tool(SCHEMA, calc)], "S", layers)
+
+    question = {"messages": [HumanMessage("hesapla")]}
+    agent = long_run()
+    out = await agent.ainvoke(question, {"recursion_limit": recursion_limit(agent, 30)})
+    assert out["messages"][-1].content == "bitti"
+    try:                                                 # eski sabit formül (10 × (tur + 2)) bu koşuyu keserdi
+        await long_run().ainvoke(question, {"recursion_limit": 10 * 32})
+    except GraphRecursionError:
+        return
+    raise AssertionError("eski formül koşuyu kesmeliydi")

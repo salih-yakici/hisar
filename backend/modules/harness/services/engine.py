@@ -73,7 +73,7 @@ from modules.harness.services.long_memory import (
     memory_context,
     open_memory,
 )
-from modules.harness.services.run_layers import limit_layer, page_cleanup, plan_layer
+from modules.harness.services.run_layers import limit_layer, page_cleanup, plan_layer, recursion_limit
 from modules.harness.services.run_result import add_usage, finish_answer, trace_event
 from modules.harness.services.run_resume import resume_thread, sealed_thread
 from modules.harness.services.subtask_tool import SubTaskTool, scoped_browser
@@ -333,7 +333,7 @@ class AgentEngine:
                             [middleware, *([summary] if summary else []), context_budget(room, measured, pages),
                              *plan_layer(plan_on), *await limit_layer(self._limits, tenant, shared, allowed), *layers],
                             checkpointer=saver, context_schema=RunContext, response_format=response_format)
-        config: dict = {"recursion_limit": 10 * (max_turns + 2)}
+        config: dict = {"recursion_limit": recursion_limit(agent, max_turns)}
         if saver is not None:                  # kök: kendi thread'i; alt asistan kökünkini iç içe kullanır
             config["configurable"] = {"thread_id": thread}
             if ctx.run_id is not None:         # checkpoint'in hangi koşuya ait olduğu (kurtarma)

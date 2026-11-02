@@ -22,6 +22,12 @@ def plan_layer(enabled: bool) -> list[AgentMiddleware]:
     return [TodoListMiddleware(system_prompt=PLAN_PROMPT, tool_description=PLAN_TOOL_DESCRIPTION)] if enabled else []
 
 
+def recursion_limit(agent: Any, max_turns: int) -> int:
+    """Çerçevenin adım sınırı tur sınırından önce kesmesin: her ara katman turda bir düğüm geçer (araç başına sınır,
+    araç sayısı kadar katman). Çift sayı: modelin düzeltme için yeniden denediği turlar ve kapanış payı."""
+    return 2 * len(agent.nodes) * (max_turns + 2)
+
+
 async def page_cleanup(limits: Any, tenant: Any, tools: Iterable[str]) -> ClearToolUsesEdit:
     """Sayfa ağacı her model çağrısında yeniden gider: eşik aşılınca eski tarayıcı sonuçları silinir, son üç araç
     kalır."""
