@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { citedNumbers, parseAnswer, parseInline, parseSummary, withoutSummary } from "./answer-format"
+import { citedNumbers, parseAnswer, parseInline, parseNextSteps, parseSummary, withoutSummary } from "./answer-format"
 
 describe("cevap biçimi", () => {
   it("atıf ve kalın metni ayırır, HTML'i metin olarak bırakır", () => {
@@ -54,5 +54,20 @@ describe("zengin cevap", () => {
   it("bozuk özet bloğunda kart yok, cevap durur", () => {
     expect(parseSummary("```hisar-summary\n{bozuk\n```")).toBeNull()
     expect(parseSummary("düz metin")).toBeNull()
+  })
+})
+
+describe("sonraki adımlar", () => {
+  const block = '```hisar-next\n{"next":["PDF üret","PDF üret",7,"Jira kaydı aç","Duyuru yaz","Fazla"]}\n```'
+
+  it("metinden düşer, en çok üç benzersiz metin okunur", () => {
+    expect(parseAnswer(`Sonuç.\n\n${block}`).map((b) => b.kind)).toEqual(["paragraph"])
+    expect(parseNextSteps(block)).toEqual(["PDF üret", "Jira kaydı aç", "Duyuru yaz"])
+    expect(withoutSummary("Sonuç. ```hisar-next\n{yarım")).toBe("Sonuç. ")
+  })
+
+  it("bozuk blokta öneri yok", () => {
+    expect(parseNextSteps("```hisar-next\n{bozuk\n```")).toEqual([])
+    expect(parseNextSteps("düz metin")).toEqual([])
   })
 })

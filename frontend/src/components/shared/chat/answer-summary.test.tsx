@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { fireEvent, render, screen } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
 import { AssistantAnswer } from "./answer"
+import { NextSteps } from "./answer-summary"
 
 const block = '```hisar-summary\n{"cards":[{"label":"AÇIK RİSK","value":3,"tone":"danger"}]}\n```'
 const reply = (answer: string, steps: unknown[] = []) => ({ answer, sources: [], steps }) as never
@@ -20,5 +21,24 @@ describe("özet kartları", () => {
     const step = { tool: "run_code", ok: true, arguments: {}, output: block }
     render(<AssistantAnswer result={reply("Sonuç.", [step])} showMeta={false} />)
     expect(screen.getByText(/betik saydı/)).toBeTruthy()
+  })
+})
+
+describe("sonraki adım düğmeleri", () => {
+  const next = '```hisar-next\n{"next":["PDF üret"]}\n```'
+
+  it("tıklanınca metni gönderir", () => {
+    const onPick = vi.fn()
+    render(<NextSteps reply={reply(next)} disabled={false} onPick={onPick} />)
+    fireEvent.click(screen.getByRole("button", { name: "PDF üret" }))
+    expect(onPick).toHaveBeenCalledWith("PDF üret")
+  })
+
+  it("onay beklerken ya da koşu sürerken çıkmaz", () => {
+    const waiting = { ...(reply(next) as object), pending_action: { id: "1" } } as never
+    const { container, rerender } = render(<NextSteps reply={waiting} disabled={false} onPick={() => undefined} />)
+    expect(container.textContent).toBe("")
+    rerender(<NextSteps reply={null} disabled={false} onPick={() => undefined} />)
+    expect(container.textContent).toBe("")
   })
 })

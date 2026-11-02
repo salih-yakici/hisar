@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea"
 import type { ChatDecision, ChatMessageIn, ChatProgress, ChatReply, ChatStepRef } from "@/lib/chat/types"
 import type { ChatTurn } from "@/lib/chat/api"
 import { StreamingAnswer, AssistantAnswer } from "./answer"
+import { NextSteps } from "./answer-summary"
 import { PlanCard, latestPlan, stepLabel } from "./steps"
 import type { ChatActivity, ChatAttachments, ChatFeedback, ChatSpeaker } from "./conversation-types"
 
@@ -310,6 +311,7 @@ export function ChatConversation({
       {error != null && !pending && <ErrorState error={error} onRetry={() => void run(turns, deciding ?? undefined)} />}
       <div ref={endRef} />
 
+      <NextSteps reply={pending ? null : lastReply} disabled={uploading} onPick={submit} />
       <form
         onSubmit={onSubmit}
         className={

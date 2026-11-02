@@ -21,6 +21,9 @@ export interface SummaryCard {
   tone: SummaryTone
 }
 const SUMMARY_FENCE = "hisar-summary"
+const NEXT_FENCE = "hisar-next"
+const MAX_NEXT = 3
+const NEXT_CHARS = 120
 const TONES: readonly SummaryTone[] = ["danger", "warning", "success", "neutral"]
 const MAX_CARDS = 6
 
@@ -90,7 +93,7 @@ function textBlocks(chunk: string): Block[] {
   return blocks
 }
 
-/** `hisar-summary` bloğu burada yok sayılır: kartlar `parseSummary` ile okunur. */
+/** Arayüz blokları burada yok sayılır: `parseSummary` ve `parseNextSteps` okur. */
 export function parseAnswer(answer: string): Block[] {
   const blocks: Block[] = []
   const text = (part: string) => {
@@ -99,19 +102,39 @@ export function parseAnswer(answer: string): Block[] {
   let last = 0
   for (const m of answer.matchAll(FENCE)) {
     text(answer.slice(last, m.index))
-    if (m[1] !== SUMMARY_FENCE) blocks.push({ kind: "code", text: m[2].replace(/\n$/, "") })
+    if (m[1] !== SUMMARY_FENCE && m[1] !== NEXT_FENCE) blocks.push({ kind: "code", text: m[2].replace(/\n$/, "") })
     last = m.index + m[0].length
   }
   text(answer.slice(last))
   return blocks
 }
 
-/** Yazılmakta olan cevapta özet bloğu ham görünmesin (henüz kapanmamış olabilir). */
+/** Yazılmakta olan cevapta arayüz blokları ham görünmesin (henüz kapanmamış olabilir). */
 export function withoutSummary(answer: string): string {
-  const start = answer.indexOf("```" + SUMMARY_FENCE)
-  if (start < 0) return answer
-  const end = answer.indexOf("```", start + 3)
-  return answer.slice(0, start) + (end < 0 ? "" : answer.slice(end + 3))
+  let text = answer
+  for (const fence of [SUMMARY_FENCE, NEXT_FENCE]) {
+    const start = text.indexOf("```" + fence)
+    if (start < 0) continue
+    const end = text.indexOf("```", start + 3)
+    text = text.slice(0, start) + (end < 0 ? "" : text.slice(end + 3))
+  }
+  return text
+}
+
+/** Cevaptaki sonraki adım önerileri (skill: result-summary). Bozuksa boş: düğme çıkmaz. */
+export function parseNextSteps(text: string): string[] {
+  for (const m of text.matchAll(FENCE)) {
+    if (m[1] !== NEXT_FENCE) continue
+    try {
+      const raw = (JSON.parse(m[2]) as { next?: unknown }).next
+      if (!Array.isArray(raw)) return []
+      const steps = raw.flatMap((s) => (typeof s === "string" && s.trim() ? [s.trim().slice(0, NEXT_CHARS)] : []))
+      return [...new Set(steps)].slice(0, MAX_NEXT)
+    } catch {
+      return []
+    }
+  }
+  return []
 }
 
 /** Metindeki özet bloğu (skill: result-summary). Bozuksa null: cevap kartsız görünür. */

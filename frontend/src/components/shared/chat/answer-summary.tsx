@@ -2,7 +2,8 @@
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { StatusBadge } from "@/components/shared/status-badge"
-import { parseSummary } from "@/lib/answer-format"
+import { Button } from "@/components/ui/button"
+import { parseNextSteps, parseSummary } from "@/lib/answer-format"
 import type { SummaryCard, SummaryTone } from "@/lib/answer-format"
 import type { ChatReply } from "@/lib/chat/types"
 import { cn } from "@/lib/utils"
@@ -48,4 +49,36 @@ export function CellBadge({ text, cards, fallback }: { text: string; cards: Summ
   const card = cards.find((c) => normal(c.label) === normal(text))
   if (!card) return fallback
   return <StatusBadge tone={card.tone}>{text}</StatusBadge>
+}
+
+/** Sonraki adım düğmeleri: yalnızca soru gönderir; yazma işlemi yine onay kartından geçer. */
+export function NextSteps({
+  reply,
+  disabled,
+  onPick,
+}: {
+  reply: ChatReply | null
+  disabled: boolean
+  onPick: (text: string) => void
+}) {
+  const { t } = useTranslation()
+  const steps = reply && !reply.pending_action ? parseNextSteps(reply.answer) : []
+  if (steps.length === 0) return null
+  return (
+    <div role="group" aria-label={t("Sonraki adımlar")} className="flex flex-wrap gap-2">
+      {steps.map((step) => (
+        <Button
+          key={step}
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-auto max-w-full py-1.5 text-left whitespace-normal"
+          disabled={disabled}
+          onClick={() => onPick(step)}
+        >
+          {step}
+        </Button>
+      ))}
+    </div>
+  )
 }

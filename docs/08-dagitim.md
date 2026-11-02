@@ -240,6 +240,10 @@ Compose'da. Docker yolu (süzgeçli Docker vekili, Compose'daki sandbox-service 
   `sandbox-cluster-up` durur. `make check-env` sunucuda kod çalıştırma açıkken `gvisor` ister; `make
   sandbox-cluster-service` ConfigMap'e yazar. Sağlık ucu `isolation: gvisor`. Doğrulanmadan üretim yok.
 
+**Katalog değişince:** `catalog/` konteynere bağlıdır ama skill listesi açılışta okunur; yalnızca katalog değiştiyse imaj aynı kalır, servis
+yeniden başlamaz: `docker compose restart portal-api agent-service`. Yayındaki asistan skill içeriğinin kopyasıyla çalışır:
+değişikliğin ona geçmesi için asistan yeniden yayınlanır.
+
 ### REST API köprüsü: api-bridge (ADR-051)
 
 - **api-bridge** (8500, backend imajı, `apps.api_bridge.main`): müşterinin REST API'sini bağlantı başına MCP sunucusu
