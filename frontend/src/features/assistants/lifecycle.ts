@@ -16,6 +16,7 @@ export type SettingChange = {
     | "code_exec"
     | "code_network"
     | "browser"
+    | "browser_read_only"
     | "planning"
     | "task_memory"
     | "api_write"
@@ -52,6 +53,7 @@ const SETTINGS: SettingChange["field"][] = [
   "planning",
   "task_memory",
   "browser",
+  "browser_read_only",
   "api_write",
   "max_tool_calls",
 ]
@@ -65,7 +67,9 @@ export function diffDefinitions(
   const prompt = a.system_prompt === b.system_prompt ? null : lineDiff(a.system_prompt, b.system_prompt)
   const settings = SETTINGS.flatMap((field) => {
     // Sonradan eklenen bayrak eski tanımda yok: yok = kapalı (ADR-053)
-    const fallback = ["code_network", "planning", "task_memory", "browser"].includes(field) ? false : ""
+    const fallback = ["code_network", "planning", "task_memory", "browser", "browser_read_only"].includes(field)
+      ? false
+      : ""
     const from = String(a[field] ?? fallback)
     const to = String(b[field] ?? fallback)
     return from === to ? [] : [{ field, from, to }]

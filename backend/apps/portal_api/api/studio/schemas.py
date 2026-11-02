@@ -57,6 +57,7 @@ class DefinitionIO(BaseModel):
     assistant_memory: bool = False                                # asistan belleği (AM5)
     task_memory: bool = False                                     # otonom görevde görev belleği (OT O4)
     browser: bool = False                                         # web tarayıcısı (TA, ADR-078)
+    browser_read_only: bool = False                               # tarayıcıda yalnızca adres açma ve okuma
 
 
 class DelegateIO(BaseModel):

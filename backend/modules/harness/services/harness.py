@@ -21,7 +21,13 @@ from datetime import datetime
 from typing import Annotated, Any
 
 from langchain.agents import create_agent
-from langchain.agents.middleware import AgentMiddleware, ContextEditingMiddleware, ModelRequest, ModelResponse
+from langchain.agents.middleware import (
+    AgentMiddleware,
+    ClearToolUsesEdit,
+    ContextEditingMiddleware,
+    ModelRequest,
+    ModelResponse,
+)
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool, InjectedToolCallId, StructuredTool
 from pydantic import BaseModel
@@ -275,8 +281,10 @@ class BudgetEdit:
             log.info("agent.tool_results_compacted", extra={"count": compacted})
 
 
-def context_budget(room: int, on_measure: Callable[[int], None]) -> ContextEditingMiddleware:
-    return ContextEditingMiddleware(edits=[BudgetEdit(room, on_measure)],
+def context_budget(room: int, on_measure: Callable[[int], None],
+                   pages: ClearToolUsesEdit | None = None) -> ContextEditingMiddleware:
+    """`pages`: bütçeden önce eski tarayıcı sonuçlarını silen hazır düzenleme."""
+    return ContextEditingMiddleware(edits=[*([pages] if pages else []), BudgetEdit(room, on_measure)],
                                     token_counter=lambda messages: total_tokens([to_openai(m) for m in messages]))
 
 

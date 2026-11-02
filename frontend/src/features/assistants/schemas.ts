@@ -69,6 +69,7 @@ export const wizardSchema = z.object({
   plan_approval: z.boolean(), // ilk plan kullanıcı onayına düşer (AM3)
   task_memory: z.boolean(), // otonom görevde görev belleği (OT O4)
   browser: z.boolean(), // web tarayıcısı (TA, ADR-078)
+  browser_read_only: z.boolean(), // tarayıcıda yalnızca adres açma ve okuma
   api_write: z.enum(["off", "approve", "auto"]), // API'de yazma (ADR-046)
   api_auto_tools: z.array(z.string()).max(20),
   // Alt asistanlar (ADR-047, ADR-054): kurumun yayınlanmış başka asistanları; en çok iki seviye, yazma onaylı
@@ -116,6 +117,7 @@ export const WIZARD_STEPS = [
       "plan_approval",
       "task_memory",
       "browser",
+      "browser_read_only",
       "api_write",
       "api_auto_tools",
       "delegates",

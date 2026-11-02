@@ -45,6 +45,7 @@ describe("adım adım form", () => {
       plan_approval: false,
       task_memory: false,
       browser: false,
+      browser_read_only: false,
       api_write: "off",
       api_auto_tools: [],
       delegates: [],

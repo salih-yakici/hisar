@@ -4343,6 +4343,11 @@ export interface components {
              */
             browser: boolean;
             /**
+             * Browser Read Only
+             * @default false
+             */
+            browser_read_only: boolean;
+            /**
              * Code Exec
              * @default false
              */

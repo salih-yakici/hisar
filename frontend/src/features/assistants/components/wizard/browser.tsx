@@ -48,6 +48,32 @@ export function BrowserCard({
               disabled={!available}
             />
           </div>
+          {enabled && (
+            <Controller
+              control={form.control}
+              name="browser_read_only"
+              render={({ field: readOnly }) => (
+                <div className="flex items-start justify-between gap-4 border-t pt-3">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <label htmlFor="wz-browser-read-only" className="text-sm font-medium">
+                      {t("Tarayıcıda yalnızca okuma")}
+                    </label>
+                    <p id="wz-browser-read-only-description" className="text-[13px] break-words text-muted-foreground">
+                      {t(
+                        "Asistan adres açar ve sayfayı okur; tıklayamaz, yazamaz, form dolduramaz. Onay kartı çıkmaz."
+                      )}
+                    </p>
+                  </div>
+                  <Switch
+                    id="wz-browser-read-only"
+                    aria-describedby="wz-browser-read-only-description"
+                    checked={readOnly.value}
+                    onCheckedChange={readOnly.onChange}
+                  />
+                </div>
+              )}
+            />
+          )}
           {!available && (
             <p className="text-[13px] text-muted-foreground">
               {t("Web tarayıcısı bu kurulumda henüz kapalı. Ayar saklanır; açılınca asistan siteleri kullanabilir.")}

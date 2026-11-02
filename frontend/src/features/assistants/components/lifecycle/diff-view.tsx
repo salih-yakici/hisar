@@ -37,6 +37,7 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
     plan_approval: t("Planı önce bana sor"),
     task_memory: t("Görev belleği"),
     browser: t("Web tarayıcısı"),
+    browser_read_only: t("Tarayıcıda yalnızca okuma"),
     api_write: t("API'de yazma"),
     max_tool_calls: t("Araç turu sınırı"),
   }

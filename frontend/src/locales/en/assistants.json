@@ -396,6 +396,8 @@
   "Kod çalıştıran asistanda en az 16 önerilir (dosya okuma, hesap, grafik, rapor ayrı turlar).": "At least 16 is recommended for assistants that run code (reading files, calculating, charting and reporting are separate steps).",
   "Bir cevapta en çok kaç araç adımı (arama, kod, bağlı sistem). Kurumun sınırını aşamaz.": "How many tool steps (search, code, connected systems) one answer may take at most. It cannot exceed your organization's limit.",
   "Web tarayıcısı": "Web browser",
+  "Tarayıcıda yalnızca okuma": "Read-only browsing",
+  "Asistan adres açar ve sayfayı okur; tıklayamaz, yazamaz, form dolduramaz. Onay kartı çıkmaz.": "The assistant opens addresses and reads pages; it cannot click, type or fill forms. No approval cards appear.",
   "Asistan kurumunun izin verdiği sitelerde sayfa açar, okur ve form doldurur. Tıklama, yazma ve form gönderme her seferinde onayına düşer. Tarayıcı yalıtılmış ortamda çalışır; giriş gerektiren siteler bu sürümde yok.": "The assistant opens, reads and fills in forms on sites your organization allows. Every click, typing and form submission waits for your approval. The browser runs in an isolated environment; sites that require sign-in are not supported in this version.",
   "Web tarayıcısı bu kurulumda henüz kapalı. Ayar saklanır; açılınca asistan siteleri kullanabilir.": "The web browser is not yet enabled on this installation. The setting is saved; once enabled, the assistant can use sites.",
   "İzin verilen alan adı yok; tarayıcı hiçbir siteyi açamaz.": "No allowed domains; the browser cannot open any site.",

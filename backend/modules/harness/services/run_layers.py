@@ -1,12 +1,18 @@
 """Koşunun çerçeve ara katmanları (AM): plan aracı ve koşu başına araç çağrısı sınırı. Mekanizma LangChain'in."""
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import Any
 
-from langchain.agents.middleware import AgentMiddleware, TodoListMiddleware, ToolCallLimitMiddleware
+from langchain.agents.middleware import (
+    AgentMiddleware,
+    ClearToolUsesEdit,
+    TodoListMiddleware,
+    ToolCallLimitMiddleware,
+)
 
 from hisar_core.limits import Limit
+from modules.harness.domain.browser import PAGE_CLEARED, SCHEMAS
 from modules.harness.domain.prompt import PLAN_PROMPT, PLAN_TOOL_DESCRIPTION
 from modules.harness.services.tool_middleware import PLAN_TOOL
 
@@ -14,6 +20,13 @@ from modules.harness.services.tool_middleware import PLAN_TOOL
 def plan_layer(enabled: bool) -> list[AgentMiddleware]:
     """`write_todos`; çerçevenin varsayılan metni çağrı başına yaklaşık 2 bin jeton (ölçüm 2026-10-31)."""
     return [TodoListMiddleware(system_prompt=PLAN_PROMPT, tool_description=PLAN_TOOL_DESCRIPTION)] if enabled else []
+
+
+async def page_cleanup(limits: Any, tenant: Any, tools: Iterable[str]) -> ClearToolUsesEdit:
+    """Sayfa ağacı her model çağrısında yeniden gider: eşik aşılınca eski tarayıcı sonuçları silinir, son üç araç
+    kalır."""
+    return ClearToolUsesEdit(trigger=await limits.get(tenant, Limit.BROWSER_HISTORY_TOKENS),
+                             exclude_tools=[n for n in tools if n not in SCHEMAS], placeholder=PAGE_CLEARED)
 
 
 async def limit_layer(limits: Any, tenant: Any, shared: Any, tools: Sequence[str]) -> list[AgentMiddleware]:

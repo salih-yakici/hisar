@@ -87,6 +87,7 @@ api_response_max_bytes = 262144      # köprünün okuduğu yanıt (modele 8000 
 api_call_timeout_s = 20              # tek REST çağrısı
 sandbox_domains_per_tenant = 200     # sandbox'ın çıkabileceği alan adı (ADR-053; varsayılan liste boş = ağ kapalı; IE: belirteç boyutu ayrıca)
 browser_result_chars = 12000         # TA (ADR-078): tarayıcı aracının modele dönen metni (sayfa ağacı kısaltılır)
+browser_history_tokens = 30000      # TA: konuşma bunu aşınca son üç araç sonucu dışındaki tarayıcı sonuçları modele gitmez
 browser_steps_per_run = 30           # TA: bir koşuda en çok tarayıcı aracı çağrısı (aşan çağrı modele hata)
 sandbox_workspace_mb = 100           # konuşmanın kalıcı çalışma alanı, sıkıştırılmış (yalnızca portal sohbeti)
 sandbox_workspace_ttl_min = 1440     # çalışma alanı son kullanımdan bu kadar sonra silinir

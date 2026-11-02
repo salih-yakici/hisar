@@ -215,6 +215,11 @@
             "title": "Browser",
             "type": "boolean"
           },
+          "browser_read_only": {
+            "default": false,
+            "title": "Browser Read Only",
+            "type": "boolean"
+          },
           "code_exec": {
             "default": false,
             "title": "Code Exec",

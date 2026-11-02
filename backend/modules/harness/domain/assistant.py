@@ -50,6 +50,7 @@ class AssistantDefinition:
     planning: bool = False          # uzun işte plan (TodoListMiddleware; OT O4, AM2: her kanalda)
     task_memory: bool = False       # otonom görevde görev belleği (OT O4, LangGraph store)
     browser: bool = False           # web tarayıcısı (TA, ADR-078)
+    browser_read_only: bool = False # tarayıcıda yazan araçlar verilmez
     subtasks: bool = False          # işi skill kapsamlı alt görevlere böler (AM3, ADR-083)
     plan_approval: bool = False     # ilk plan kullanıcı onayına düşer (AM3)
     user_memory: bool = False       # kullanıcı belleği (AM5, ADR-084)
@@ -77,6 +78,7 @@ class AssistantDefinition:
                    skills=select(d.skills, skills or {}, skills_snapshot).tasks, sealed=sealed,
                    hide_tools=sealed and hide_tools, canary=canary if sealed else None,
                    planning=d.planning, task_memory=d.task_memory, browser=d.browser,
+                   browser_read_only=d.browser_read_only,
                    subtasks=d.subtasks, plan_approval=d.plan_approval, user_memory=d.user_memory,
                    assistant_memory=d.assistant_memory)
 

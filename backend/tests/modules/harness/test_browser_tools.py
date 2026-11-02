@@ -6,7 +6,7 @@ import uuid
 import pytest
 
 from hisar_core.limits import Limit
-from modules.harness.domain.browser import HINT, WRITE
+from modules.harness.domain.browser import HINT, PAGE_CLEARED, READ_ONLY_HINT, WRITE
 from modules.harness.ports import StoredAssistant
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.harness.services.browser_tools import BrowserToolError, BrowserTools
@@ -65,6 +65,7 @@ def runner(model, sandbox, mcp, domains=None, definition=WEB_DEF, pending=None):
     limits = Limits(sandbox_cpu_millis=1000, sandbox_memory_mb=1024, sandbox_pids=256, sandbox_disk_mb=256,
                     sandbox_exec_timeout_s=60, sandbox_session_ttl_s=600, sandbox_concurrency=2,
                     sandbox_domains_per_tenant=50, browser_result_chars=12000, browser_steps_per_run=30,
+                    browser_history_tokens=30000,
                     mcp_action_ttl_s=900)
     return AgentRunner(model, limits, Search(), Library(), ConcurrencyGate(),
                        Store(StoredAssistant("form-asistani", "Form", definition, ())), {}, None, None,
@@ -172,3 +173,24 @@ async def test_snapshot_file_link_becomes_an_instruction():
     tools = BrowserTools(Sandbox(), Linked(), uuid.uuid4(), {}, 1, ("a.com",), 12000, 5)
     text = await tools.run("browser_navigate", {"url": "https://a.com"})
     assert "page-2026.yml" not in text and "browser_snapshot çağır" in text and "Page Title: Form" in text
+
+
+async def test_read_only_assistant_gets_no_write_tools_and_no_approval():
+    model = ScriptedModel(tool_call("browser_navigate", {"url": "https://form.firma.com.tr"}), answer("Okudum."))
+    definition = Definition("medium", "Sen form asistanısın.", (), 0.1, browser=True, browser_read_only=True)
+    out = await runner(model, Sandbox(), Mcp(), definition=definition).handle(PORTAL, form_ask())
+    assert "browser_navigate" in tool_names(model) and not WRITE & set(tool_names(model))
+    assert READ_ONLY_HINT in model.calls[0][1]["messages"][0]["content"]
+    assert "pending_action" not in out.body["metadata"]
+    assert "browser_read_only" not in WEB_DEF.to_dict()                        # kapalıyken parmak izi değişmez
+
+
+async def test_old_pages_leave_the_model_call_over_the_threshold_last_results_stay():
+    urls = [f"https://form.firma.com.tr/{i}" for i in range(5)]
+    model = ScriptedModel(*[tool_call("browser_navigate", {"url": u}, cid=f"c{i}") for i, u in enumerate(urls)],
+                          answer("Bitti."))
+    agent = runner(model, Sandbox(), Mcp())
+    agent._limits.values[Limit.BROWSER_HISTORY_TOKENS] = 100
+    await agent.handle(PORTAL, form_ask())
+    last = [m["content"] for m in model.calls[-1][1]["messages"] if m["role"] == "tool"]
+    assert last[:2] == [PAGE_CLEARED] * 2 and PAGE_CLEARED not in last[-3:]

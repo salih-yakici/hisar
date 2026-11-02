@@ -883,6 +883,7 @@ PUT    /tenants/me/sandbox-internet {mode}       → {mode}
   alanlara HTTPS ile çıkar. Değişiklik sonraki çalıştırmadan geçerli. Ekleme / silme denetime yazılır.
 - Asistan tanımında `browser` (TA, ADR-078; kapalıyken sözlükte yok): web tarayıcısı aynı listeyle; liste boşsa
   tarayıcı araçları verilmez. Platform açıklığı `/auth/me` › `features.browser` (`BROWSER_ENABLED` ve sandbox).
+  `browser_read_only` (kapalıyken sözlükte yok): yazan araçlar verilmez.
   Tarayıcının yazan araçları (tıklama, yazma, form) onay kartında `connection: "browser"`, `tool: browser_…`.
 - Asistan sohbetinde portal-api `metadata.hisar_workspace = <konuşma kimliği>` gönderir (kalıcı çalışma alanı; yalnızca
   portal sohbet anahtarından kabul edilir).

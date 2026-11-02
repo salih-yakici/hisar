@@ -18,6 +18,7 @@ const base: Definition = {
   plan_approval: false,
   task_memory: false,
   browser: false,
+  browser_read_only: false,
   api_write: "off",
   max_tool_calls: 4,
   system_prompt: "Kısa cevap ver.\nKaynak göster.",

@@ -225,7 +225,8 @@ yok. Tarayıcı kurumun alanındaki tarayıcılı sandbox pod'unda (`services/br
 açılır; ağ kurumun kuralıyla (IE, ADR-081): izin listesi kipinde yalnızca listedeki alanlar (liste boşsa araç
 verilmez), Bütün internet kipinde engel listesi dışında her genel site; her kipte yalnızca HTTPS, iç ağ kapalı. Onayda duran koşuda tarayıcı
 açık kalır (claim `b-<thread anahtarı>`, MCP oturumu claim üst verisinde): karar gelince aynı sayfa, doldurulmuş form
-sürer; koşu bitince pod silinir. Sınırlar `browser_steps_per_run`, `browser_result_chars`. Sayfa içeriği güvenilmez
+sürer; koşu bitince pod silinir. Sınırlar `browser_steps_per_run`, `browser_result_chars`, `browser_history_tokens`.
+Asistan ayarı `browser_read_only`: yazan araçlar verilmez, alt görev kapsamı da açamaz. Sayfa içeriği güvenilmez
 veridir: talimat ipucu (`HINT`) modele sayfanın isteklerine uymamasını söyler; asıl koruma yazmanın onaylı olması.
 Bütün internet kipinde okuma da dışarıya istek demektir: sayfadaki gizli talimat ajanı başka bir siteyi açmaya
 yönlendirirse adres satırıyla veri taşınabilir. Bu kurumun kabul ettiği risktir (portal geçişte açıkça yazar); izin

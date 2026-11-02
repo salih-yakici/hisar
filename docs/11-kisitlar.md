@@ -105,6 +105,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `api_call_timeout_s` | tenant | 20 | Tek REST çağrısı | **H11 — uygulanıyor** |
 | `sandbox_domains_per_tenant` | tenant | 200 | Sandbox ağ izin listesindeki alan adı (`sandbox_domain_limit_reached`; ADR-053). IE: liste oturum belirtecinde taşındığı için toplam uzunluk da sınırlı (vekil başlığı 24 KiB; aşarsa aynı hata, `details.reason = size`) | **H13 — uygulanıyor** |
 | `browser_result_chars` | tenant | 12000 | Tarayıcı aracının modele dönen metni (sayfa ağacı kısaltılır; ADR-078) | **TA — uygulanıyor** |
+| `browser_history_tokens` | tenant | 30000 | Konuşma bunu aşınca son üç araç sonucu dışındaki tarayıcı sonuçları modele gitmez (`ClearToolUsesEdit`); kayıtta durur | **TA — uygulanıyor** |
 | `browser_steps_per_run` | tenant | 30 | Bir koşuda en çok tarayıcı aracı çağrısı (aşan çağrı modele hata) | **TA — uygulanıyor** |
 | `sandbox_workspace_mb` | tenant | 100 | Konuşmanın kalıcı çalışma alanı (kümede claim'in diski, çalıştırma sonunda ölçülür); üstü saklanmaz | **H13 — uygulanıyor** |
 | `sandbox_workspace_ttl_min` | tenant | 1 440 | Çalışma alanı son kullanımdan sonra saklama; claim'in `shutdownTime`'ı (her kullanımda yenilenir), denetleyici disk dahil siler | **H13 — uygulanıyor** |

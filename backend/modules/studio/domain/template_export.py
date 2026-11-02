@@ -36,7 +36,8 @@ def export_template(slug: str, name: str, description: str | None, definition: D
     }.items() if v}
     clean = Definition(d.model, d.system_prompt, d.tools, d.temperature, d.output_format, d.max_tool_calls, skills,
                        code_exec=d.code_exec, code_network=d.code_network, planning=d.planning,
-                       task_memory=d.task_memory, browser=d.browser, subtasks=d.subtasks,
+                       task_memory=d.task_memory, browser=d.browser, browser_read_only=d.browser_read_only,
+                       subtasks=d.subtasks,
                        plan_approval=d.plan_approval, user_memory=d.user_memory,
                        assistant_memory=d.assistant_memory)
     try:
@@ -51,7 +52,7 @@ def export_template(slug: str, name: str, description: str | None, definition: D
         "max_tool_calls": clean.max_tool_calls, "tools": list(clean.tools), "skills": list(clean.skills),
         "code_exec": clean.code_exec,
     }
-    for flag in ("code_network", "browser", "planning", "task_memory", "subtasks", "plan_approval",
+    for flag in ("code_network", "browser", "browser_read_only", "planning", "task_memory", "subtasks", "plan_approval",
                  "user_memory", "assistant_memory"):
         if getattr(clean, flag):
             doc[flag] = True

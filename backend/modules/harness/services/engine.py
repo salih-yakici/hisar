@@ -24,6 +24,7 @@ from modules.harness.domain.agent import AgentResult
 from modules.harness.domain.assistant import GROUNDED_WITHOUT_SOURCES, AssistantDefinition, agent_id
 from modules.harness.domain.attachments import Attachment, attachment_message
 from modules.harness.domain.browser import HINT as BROWSER_HINT
+from modules.harness.domain.browser import READ_ONLY_HINT
 from modules.harness.domain.browser import WRITE as WEB_WRITE
 from modules.harness.domain.context import (
     CHARS_PER_TOKEN,
@@ -72,7 +73,7 @@ from modules.harness.services.long_memory import (
     memory_context,
     open_memory,
 )
-from modules.harness.services.run_layers import limit_layer, plan_layer
+from modules.harness.services.run_layers import limit_layer, page_cleanup, plan_layer
 from modules.harness.services.run_result import add_usage, finish_answer, trace_event
 from modules.harness.services.run_resume import resume_thread, sealed_thread
 from modules.harness.services.subtask_tool import SubTaskTool, scoped_browser
@@ -152,7 +153,8 @@ class AgentEngine:
         code = (shared.code if assistant.code_exec else None) if shared else await self._setup.code_tools(
             ctx, assistant, attachments or [], depth)
         # Tarayıcı (TA): yalnızca kök çalıştırmada; yazma kapalıysa (kanal / kademe) yazan araçlar verilmez
-        own_browser = await self._setup.browser_tools(ctx, assistant, write != "deny") if depth == 0 else None
+        own_browser = await self._setup.browser_tools(ctx, assistant, write != "deny"
+                                                      and not assistant.browser_read_only) if depth == 0 else None
         browser = scoped_browser(own_browser, shared, assistant, write)
         toolbox = Toolbox(caller, assistant.tools, collections, self._search, self._library, mcp,
                           self._mcp_tools, assistant.skills, code, calculator=self._calculator, browser=browser)
@@ -176,7 +178,8 @@ class AgentEngine:
             extra=(("Bu çalıştırma kuru: yazma araçları çağrılabilir ama gerçek sisteme gitmez; sonucu "
                     "\"[kuru çalıştırma]\" etiketiyle gelir. Değişikliğin yapıldığını söyleme.",)
                    if write == "dry_run" and (any(b.write for b in mcp.values()) or web_write) else ()) + (
-                (CODE_ENVIRONMENT,) if code is not None else ()) + ((BROWSER_HINT,) if browser is not None else ())
+                (CODE_ENVIRONMENT,) if code is not None else ()) + ((BROWSER_HINT,) if browser is not None else ()) + (
+                (READ_ONLY_HINT,) if browser is not None and assistant.browser_read_only else ())
                 + ((TASK_MEMORY_HINT,) if memory_on else ()) + (await memory_context(long_memory, messages)),
             # Bağlı sisteme ulaşılamadı: dokümansız asistanda kaynak koruması yok, uydurmasın diye açıkça söylenir
             unreachable=bool(assistant.mcp) and not mcp)
@@ -325,8 +328,9 @@ class AgentEngine:
         layers = tool_layers(tool_run, lambda name: hisar_tool(tools[name].metadata["openai"], execute(name, True)))
         # Bağlam özeti (AM2): bütçe aşılmadan önce eski kısım özetlenir (portal konuşmasında geçmiş eşiğiyle)
         summary = await summary_layer(model, self._limits, tenant, room, history_cap if summarize_history else None)
+        pages = await page_cleanup(self._limits, tenant, tools) if browser is not None else None
         agent = build_agent(model, list(tools.values()), system_prompt,
-                            [middleware, *([summary] if summary else []), context_budget(room, measured),
+                            [middleware, *([summary] if summary else []), context_budget(room, measured, pages),
                              *plan_layer(plan_on), *await limit_layer(self._limits, tenant, shared, allowed), *layers],
                             checkpointer=saver, context_schema=RunContext, response_format=response_format)
         config: dict = {"recursion_limit": 10 * (max_turns + 2)}
