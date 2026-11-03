@@ -1,5 +1,7 @@
 /** Süren ya da durdurulan cevap: canlı metin, son adımın adı; durdurulunca not ve yarım metin kalır. */
-import { SquareIcon } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import type { RefObject } from "react"
+import { ArrowDownIcon, SquareIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -55,12 +57,45 @@ export function StopButton({ onStop }: { onStop: () => void }) {
     <Button
       type="button"
       variant="outline"
-      className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+      className="min-h-11 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive sm:min-h-9"
       onClick={onStop}
       title={t("Durdur (Esc)")}
     >
       <SquareIcon aria-hidden className="fill-current" />
       {t("Durdur")}
+    </Button>
+  )
+}
+
+/** Sohbetin sonu (yazı kutusunun altı) ekranda mı: kullanıcı yukarıda okuyorsa kaydırma ona bırakılır. */
+export function useAtBottom(end: RefObject<HTMLElement | null>) {
+  const [atBottom, setAtBottom] = useState(true)
+  const latest = useRef(true)
+  useEffect(() => {
+    const node = end.current
+    if (!node || typeof IntersectionObserver === "undefined") return
+    const observer = new IntersectionObserver(([entry]) => {
+      latest.current = entry.isIntersecting
+      setAtBottom(entry.isIntersecting)
+    })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [end])
+  return { atBottom, latest }
+}
+
+/** Kullanıcı yukarıdayken yazı kutusunun üstünde: sohbetin sonuna iner. */
+export function JumpToEnd({ onJump }: { onJump: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      className="absolute -top-11 left-1/2 -translate-x-1/2 rounded-full bg-background shadow-sm"
+      onClick={onJump}
+    >
+      <ArrowDownIcon aria-hidden /> {t("En alta in")}
     </Button>
   )
 }

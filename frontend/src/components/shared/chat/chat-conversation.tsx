@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react"
+import { cn } from "cn"
 import type { FormEvent, KeyboardEvent } from "react"
 import { PaperclipIcon, SendIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -12,7 +13,7 @@ import type { ChatDecision, ChatMessageIn, ChatProgress, ChatReply, ChatStepRef 
 import type { ChatTurn } from "@/lib/chat/api"
 import { AssistantAnswer } from "./answer"
 import { NextSteps } from "./answer-summary"
-import { LiveAnswer, StopButton } from "./live-answer"
+import { JumpToEnd, LiveAnswer, StopButton, useAtBottom } from "./live-answer"
 import { usePendingFiles } from "./use-pending-files"
 import type { ChatActivity, ChatAttachments, ChatFeedback, ChatSpeaker } from "./conversation-types"
 
@@ -40,6 +41,7 @@ export function ChatConversation({
   speaker,
   approvals = false,
   onActivity,
+  surface = "page",
 }: {
   /** `onProgress` verilirse cevap yazıldıkça gelir (akış); vermeyen çağıran tek seferlik döner.
    * `attachmentIds`: son iletiye eklenen dosyalar (yalnızca `attachments` verilen sohbette).
@@ -74,6 +76,8 @@ export function ChatConversation({
   approvals?: boolean
   /** Verilirse plan ve adımlar sohbette değil, çağıranın panelinde gösterilir */
   onActivity?: (activity: ChatActivity) => void
+  /** Yapışkan yazı kutusunun zemini: sayfa (Sohbet) ya da kart (Playground) */
+  surface?: "page" | "card"
 }) {
   const { t } = useTranslation()
   label ??= t("Asistana sor")
@@ -92,9 +96,12 @@ export function ChatConversation({
   const inputId = useId()
   const endRef = useRef<HTMLDivElement>(null)
 
+  const { atBottom, latest: atBottomNow } = useAtBottom(endRef)
+  const toEnd = () => endRef.current?.scrollIntoView?.({ block: "nearest" })
+  // Gönderince sona inilir; cevap gelirken ve bitince kullanıcı yukarıda okuyorsa yeri korunur
   useEffect(() => {
-    endRef.current?.scrollIntoView?.({ block: "nearest" })
-  }, [turns.length, pending])
+    if (pending || atBottomNow.current) endRef.current?.scrollIntoView?.({ block: "nearest" })
+  }, [turns.length, pending, atBottomNow])
 
   const lastTurn = turns[turns.length - 1]
   const lastReply = lastTurn?.role === "assistant" ? lastTurn.result : null
@@ -292,16 +299,19 @@ export function ChatConversation({
       )}
 
       {error != null && !pending && <ErrorState error={error} onRetry={() => void run(turns, deciding ?? undefined)} />}
-      <div ref={endRef} />
 
       <NextSteps reply={pending || stopped ? null : lastReply} disabled={uploading} onPick={submit} />
       <form
         onSubmit={onSubmit}
-        className={
-          dragging ? "flex flex-col gap-2 rounded-lg outline-2 outline-offset-4 outline-primary" : "flex flex-col gap-2"
-        }
+        className={cn(
+          // Yapışkan: cevap uzasa da yazı kutusu ve Durdur ekranda kalır
+          "sticky bottom-0 z-10 -mx-1 flex flex-col gap-2 border-t px-1 pt-3 pb-3",
+          surface === "card" ? "bg-card" : "bg-background",
+          dragging && "rounded-lg outline-2 outline-offset-4 outline-primary"
+        )}
         {...dropProps}
       >
+        {!atBottom && turns.length > 0 && <JumpToEnd onJump={toEnd} />}
         <label htmlFor={inputId} className="sr-only">
           {label}
         </label>
@@ -346,7 +356,7 @@ export function ChatConversation({
           {pending ? (
             <StopButton onStop={stop} />
           ) : (
-            <Button type="submit" disabled={uploading || !draft.trim()}>
+            <Button type="submit" className="min-h-11 sm:min-h-9" disabled={uploading || !draft.trim()}>
               <SendIcon aria-hidden />
               {t("Gönder")}
             </Button>
@@ -369,6 +379,7 @@ export function ChatConversation({
         </div>
         {notice && <p className="text-xs text-muted-foreground">{notice}</p>}
       </form>
+      <div ref={endRef} />
     </section>
   )
 }

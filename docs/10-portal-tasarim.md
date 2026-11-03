@@ -302,7 +302,8 @@ canlı adımlar, kaynaklar, dosyalar. Plan ve adımlar cevapta tekrarlanmaz. Aya
 **Koşu ayrıntısı:** Adımlar başlığındaki "Ayrıntılar" geniş çekmece açar: süre, adım, hata, jeton özeti; her adım bir satır
 (tür ikonu, sonuç rozeti, süre ve en yavaşa göre çubuk); satır açılınca hata nedeni, girdiler, kod ve sonuç (kopyalanır),
 alt görevin adımları iç içe. Süzgeç: yalnız hatalar, plan güncellemeleri. Canlı koşuda adımlar geldikçe dolar.
-**Durdur:** koşu sürerken Gönder'in yerinde (Esc de durdurur; Sohbet'te de). Akış kesilir, agent-service koşuyu iptal eder
+**Durdur:** koşu sürerken Gönder'in yerinde (Esc de durdurur; Sohbet'te de). Yazı kutusu ekranın altına yapışık; cevap
+uzasa da Durdur görünür. Kullanıcı yukarıda okuyorsa sayfa kaymaz, "En alta in" çıkar; mobilde düğmeler 44 px. Akış kesilir, agent-service koşuyu iptal eder
 (tarayıcı ve sandbox oturumu kapanır); yarım metin "Durdurdun" notuyla kalır, soru ve ekler kutuya döner, tur konuşmaya
 kaydedilmez. Onaylanıp yapılmış yazma geri alınmaz. Koşu özeti `cancelled` (Analitik › Koşular: "Durduruldu").
 **Okunur adlar:** bağlı sistem adımı ve onay kartı başlığı katalogdan (`catalog/mcp/catalog.yaml › labels`,

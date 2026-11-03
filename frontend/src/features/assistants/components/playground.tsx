@@ -271,6 +271,7 @@ function AssistantPlayground({
       ) : (
         <ChatConversation
           key={chatKey}
+          surface="card"
           speaker={{
             name: assistant.name,
             avatar: (
