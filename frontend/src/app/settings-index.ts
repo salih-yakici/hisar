@@ -7,22 +7,24 @@ export const SETTINGS_SECTIONS = [
   { id: "assistants", label: k("Asistanlar"), managerOnly: true },
   { id: "memory", label: k("Belleğim"), managerOnly: false },
   { id: "tasks", label: k("Görevler"), managerOnly: false },
-  { id: "security", label: k("Güvenlik"), managerOnly: false },
   { id: "org", label: k("Kurum"), managerOnly: false },
   { id: "integration", label: k("Entegrasyon"), managerOnly: false },
 ] as const
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]["id"]
+/** Aramada sonucun yeri: ayar bölümü ya da ayrı sayfa (Koruma ana menüde) */
+export type SettingsArea = SettingsSection | "guard"
+export const AREA_LABELS: Record<"guard", string> = { guard: k("Koruma") }
 
 export interface SettingEntry {
   /** Bölümdeki öğenin DOM kimliği (`/settings?bolum=…#id`); `to` varsa başka sayfaya bağlantı */
   id: string
-  section: SettingsSection
+  section: SettingsArea
   title: string
   description: string
   /** Aramada ek sözcükler (çeviri değil; iki dilde de yazılır) */
   keywords: string[]
-  to?: "/assistants" | "/tasks" | "/analytics" | "/users" | "/approvals" | "/mcp" | "/api-keys"
+  to?: "/assistants" | "/tasks" | "/analytics" | "/users" | "/approvals" | "/mcp" | "/api-keys" | "/guardrails"
   managerOnly?: boolean
 }
 
@@ -74,14 +76,16 @@ export const SETTINGS: SettingEntry[] = [
   },
   {
     id: "guard-rules",
-    section: "security",
+    section: "guard",
+    to: "/guardrails",
     title: k("Koruma kuralları"),
     description: k("Kişisel verinin maskelenmesi ya da isteğin engellenmesi (KVKK)."),
     keywords: ["guardrails", "kvkk", "pii", "maskele", "mask", "tckn", "iban", "kişisel veri"],
   },
   {
     id: "internet-access",
-    section: "security",
+    section: "guard",
+    to: "/guardrails",
     title: k("İnternet erişimi"),
     description: k("Kod çalıştırma ve web tarayıcısının çıkabileceği alan adları; izin ya da engel listesi."),
     keywords: ["internet", "alan adı", "domain", "allowlist", "izin listesi", "engel", "block", "tarayıcı", "browser"],
@@ -131,7 +135,7 @@ export const SETTINGS: SettingEntry[] = [
   },
   {
     id: "web-browser",
-    section: "security",
+    section: "guard",
     title: k("Web tarayıcısı (asistan)"),
     description: k("Her asistanın Yetenekler adımında açılır; siteler İnternet erişimi kuralıyla."),
     keywords: ["browser", "tarayıcı", "playwright", "web"],
@@ -140,7 +144,7 @@ export const SETTINGS: SettingEntry[] = [
   },
   {
     id: "code-run",
-    section: "security",
+    section: "guard",
     title: k("Kod çalıştırma (asistan)"),
     description: k("Her asistanın Yetenekler adımında açılır; internete çıkış İnternet erişimi kuralıyla."),
     keywords: ["code", "sandbox", "kod", "python", "internete çıkabilir"],

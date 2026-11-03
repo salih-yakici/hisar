@@ -17,7 +17,7 @@ iş açar. Güvenlik duvarı yapılandırması ağın haritasıdır; burada bina
 
 ## 1. Demo kurumunu kur (~20 dk, portalın gerçek akışıyla)
 1. **Kurum:** yeni hesap + kurum başvurusu → `make tenant-approve s=<kısa-ad>`. Kurum adı "Kurgu Sanayi".
-2. **İnternet erişimi:** Ayarlar › Güvenlik › İnternet erişimi › İzin listesi kipinde **Toplu ekle**:
+2. **İnternet erişimi:** Koruma › İnternet erişimi › İzin listesi kipinde **Toplu ekle**:
    ```
    fortiguard.com
    *.fortiguard.com

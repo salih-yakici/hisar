@@ -344,7 +344,7 @@ vurgulanır (`#kimlik`); sonuç yoksa önerilen sözcükler. Eski adresler yönl
 → Kurum, `/assistants?sekme=ayarlar` → Asistanlar. Görevler sayfasının başlığında "Görev ayarları" bağlantısı.
 
 ### Koruma kuralları (1.10.6)
-Ayarlar › Güvenlik (MA; eski `/guardrails` adresi oraya yönlenir, `#internet-erisimi` korunur). Üstte durum kartı (açık/kapalı anahtarı, kural sayısı, son uygulama);
+Ana menüde **Koruma** (`/guardrails`; ayarlardan çıktı, eski `/settings?section=security` buraya yönlenir, çapa korunur). Üstte durum kartı (açık/kapalı anahtarı, kural sayısı, son uygulama);
 KVKK paketi kartları (aç/kapa + Maskele/Engelle, gerçek etiket `[TCKN_REDACTED]`); "Kurumunun kuralları"
 (kelime / kalıp; `#` rakam, `?` harf, canlı örnek); Kapsam (doküman parçaları, model cevapları). Sağda
 (mobilde altta) **Metni dene**: formdaki kaydedilmemiş ayarlarla 400 ms gecikmeli önizleme, etiketler
@@ -391,7 +391,7 @@ yayındaki sürümü (yoksa taslağı) katalog YAML'ı olarak indirir; bildirim 
 
 **Web tarayıcısı (TA, ADR-078):** ③ Yetenekler'de Kod çalıştırma kartının altında "Web tarayıcısı" kartı (anahtar +
 ne yaptığı, yazanların onaylı olduğu, giriş gerektiren sitelerin olmadığı). Platform kapalıyken (`features.browser`)
-devre dışı ve açıklamalı; açık ve ağ kapalıysa (izin listesi kipinde liste boş) uyarı + Ayarlar › Güvenlik › İnternet erişimi bağlantısı. Özet
+devre dışı ve açıklamalı; açık ve ağ kapalıysa (izin listesi kipinde liste boş) uyarı + Koruma › İnternet erişimi bağlantısı. Özet
 panelinde "Web tarayıcısı" rozeti. Sohbette adım "mcp:Web tarayıcısı/browser_…"; tıklama ve form onay kartında.
 
 **API ve gömülü pencerede yazma (H6, ADR-046):** onaylı yazma açıkken ③ Yetenekler › Bağlı sistemler'de "API'de

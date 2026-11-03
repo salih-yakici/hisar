@@ -1,15 +1,17 @@
 import { useEffect, useRef, type ReactNode } from "react"
-import { Link, createFileRoute, useLocation, useNavigate } from "@tanstack/react-router"
+import { Link, createFileRoute, redirect, useLocation, useNavigate } from "@tanstack/react-router"
 import { ChevronRightIcon, SearchIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 import { z } from "zod"
 
 import {
+  AREA_LABELS,
   SETTINGS,
   SETTINGS_SECTIONS,
   searchSettings,
   type SettingEntry,
+  type SettingsArea,
   type SettingsSection,
 } from "@/app/settings-index"
 import { EmptyState } from "@/components/shared/empty-state"
@@ -17,10 +19,7 @@ import { PageHeader } from "@/components/shared/page-header"
 import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
 import { useMe } from "@/features/auth/hooks/use-me"
-import { GuardrailsPanel } from "@/features/guardrails/components/guardrails-panel"
-import { SemanticGuardNote } from "@/features/guardrails/components/semantic-guard-note"
 import { MyMemory } from "@/features/memory/components/my-memory"
-import { SandboxDomainsPanel } from "@/features/sandbox/components/sandbox-domains-panel"
 import { TaskLimits } from "@/features/tasks/components/task-limits"
 import { TaskOrg } from "@/features/tasks/components/task-org"
 import { AgentInstructionsSettings } from "@/features/tenant/components/agent-instructions-settings"
@@ -30,12 +29,20 @@ import { SsoWizard } from "@/features/tenant/components/sso-wizard"
 
 const SECTION_IDS = SETTINGS_SECTIONS.map((s) => s.id) as [SettingsSection, ...SettingsSection[]]
 const searchSchema = z.object({
-  section: z.enum(SECTION_IDS).optional().catch(undefined),
+  // "security": eski Ayarlar › Güvenlik bağlantısı, Koruma sayfasına yönlenir
+  section: z
+    .enum([...SECTION_IDS, "security"])
+    .optional()
+    .catch(undefined),
   q: z.string().max(100).optional().catch(undefined),
 })
 
 export const Route = createFileRoute("/_app/settings")({
   validateSearch: searchSchema,
+  beforeLoad: ({ search, location }) => {
+    if (search.section === "security")
+      throw redirect({ to: "/guardrails", hash: location.hash || undefined, replace: true })
+  },
   component: SettingsPage,
 })
 
@@ -79,7 +86,9 @@ function SettingsPage() {
     return () => cancelAnimationFrame(frame)
   }, [hash, section, query])
 
+  // Ayrı sayfadakiler (`to`) bağlantıyla açılır; burada yalnızca bu sayfanın bölümleri
   const open = (e: SettingEntry) =>
+    e.section !== "guard" &&
     void navigate({ search: { section: e.section }, hash: e.id, replace: false, resetScroll: false })
 
   return (
@@ -144,12 +153,7 @@ function SettingsPage() {
             </ul>
           </nav>
           <div className="flex min-w-0 flex-col gap-6">
-            <Section
-              section={section}
-              manager={manager}
-              owner={me.role === "owner"}
-              semantic={!!me.features?.semantic_guard}
-            />
+            <Section section={section} manager={manager} owner={me.role === "owner"} />
           </div>
         </div>
       )}
@@ -157,17 +161,7 @@ function SettingsPage() {
   )
 }
 
-function Section({
-  section,
-  manager,
-  owner,
-  semantic,
-}: {
-  section: SettingsSection
-  manager: boolean
-  owner: boolean
-  semantic: boolean
-}) {
+function Section({ section, manager, owner }: { section: SettingsSection; manager: boolean; owner: boolean }) {
   const { t } = useTranslation()
   const links = SETTINGS.filter((e) => e.section === section && e.to && (manager || !e.managerOnly))
   let body: ReactNode = null
@@ -208,22 +202,6 @@ function Section({
       <Anchor id="my-memory">
         <MyMemory />
       </Anchor>
-    )
-  else if (section === "security")
-    body = (
-      <>
-        <Anchor id="guard-rules" className="flex flex-col gap-4">
-          <h2 className="text-lg font-semibold">{t("Koruma kuralları")}</h2>
-          <p className="-mt-2 max-w-3xl text-sm text-muted-foreground">
-            {t(
-              "Kişisel veriler modele ulaşmadan maskelenir ya da istek engellenir (KVKK). Kurallar tüm asistanlarda ve API'de geçerli."
-            )}
-          </p>
-          {semantic && <SemanticGuardNote />}
-          <GuardrailsPanel canManage={manager} />
-        </Anchor>
-        {manager && <SandboxDomainsPanel />}
-      </>
     )
   else if (section === "org" && manager)
     body = (
@@ -300,7 +278,8 @@ function SearchResults({
         )}
       />
     )
-  const label = (id: SettingsSection) => SETTINGS_SECTIONS.find((s) => s.id === id)?.label ?? id
+  const label = (id: SettingsArea) =>
+    id === "guard" ? AREA_LABELS.guard : (SETTINGS_SECTIONS.find((s) => s.id === id)?.label ?? id)
   return (
     <ul className="flex max-w-3xl flex-col divide-y rounded-xl border bg-card" aria-label={t("Arama sonuçları")}>
       {results.map((e) => (
@@ -308,6 +287,7 @@ function SearchResults({
           {e.to ? (
             <Link
               to={e.to}
+              hash={e.to === "/guardrails" ? e.id : undefined}
               className="flex items-center justify-between gap-3 p-4 outline-none hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               <ResultText entry={e} section={t(label(e.section))} />

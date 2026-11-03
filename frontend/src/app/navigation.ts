@@ -16,6 +16,7 @@ import {
   PlugIcon,
   TagIcon,
   SettingsIcon,
+  ShieldCheckIcon,
   SparklesIcon,
   UsersIcon,
   WrenchIcon,
@@ -42,6 +43,7 @@ export interface NavItem {
     | "/mcp"
     | "/users"
     | "/approvals"
+    | "/guardrails"
     | "/settings"
     | "/ops/sso"
     | "/ops/applications"
@@ -98,7 +100,9 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/users", label: k("Kullanıcılar"), icon: UsersIcon },
       { to: "/approvals", label: k("Onay istekleri"), icon: CheckCheckIcon, managerOnly: true },
-      // MA: kurumun ayarları tek sayfada (koruma, internet erişimi, kurumsal giriş, asistan ve görev ayarları)
+      // Koruma ana özellik: kişisel veri kuralları ve internet erişimi ayrı sayfada (ayarlardan çıktı)
+      { to: "/guardrails", label: k("Koruma"), icon: ShieldCheckIcon },
+      // MA: kurumun ayarları tek sayfada (kurumsal giriş, asistan ve görev ayarları)
       { to: "/settings", label: k("Ayarlar"), icon: SettingsIcon },
     ],
   },

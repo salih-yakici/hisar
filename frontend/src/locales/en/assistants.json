@@ -413,7 +413,6 @@
   "Asistan kurumunun izin verdiği sitelerde sayfa açar, okur ve form doldurur. Tıklama, yazma ve form gönderme her seferinde onayına düşer. Tarayıcı yalıtılmış ortamda çalışır; giriş gerektiren siteler bu sürümde yok.": "The assistant opens, reads and fills in forms on sites your organization allows. Every click, typing and form submission waits for your approval. The browser runs in an isolated environment; sites that require sign-in are not supported in this version.",
   "Web tarayıcısı bu kurulumda henüz kapalı. Ayar saklanır; açılınca asistan siteleri kullanabilir.": "The web browser is not yet enabled on this installation. The setting is saved; once enabled, the assistant can use sites.",
   "İzin verilen alan adı yok; tarayıcı hiçbir siteyi açamaz.": "No allowed domains; the browser cannot open any site.",
-  "Ayarlar › Güvenlik › İnternet erişimi listesine alan adı ekle": "Add a domain under Settings › Security › Internet access",
   "Şablon olarak dışa aktar": "Export as template",
   "Şablon indirildi. Bağlantılar, koleksiyonlar ve kurumun kendi skill'leri dosyaya girmez.": "Template downloaded. Connections, collections and your organization's own skills are not included.",
   "Şablonda v{{version}} var": "Template v{{version}} available",
@@ -461,5 +460,6 @@
   "Kuru": "Dry run",
   "Girdiler": "Inputs",
   "Bu adımın sonucu gösterilmiyor (eski koşu ya da sonuç dönmeyen araç).": "This step's result isn't shown (older run or a tool that returns no result).",
-  "Alt adımlar": "Substeps"
+  "Alt adımlar": "Substeps",
+  "Koruma › İnternet erişimi listesine alan adı ekle": "Add a domain to Guardrails › Internet access"
 }
