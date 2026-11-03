@@ -53,6 +53,7 @@ export function AssistantMode({
     return (
       <div className="flex flex-col gap-4">
         <EmptyState
+          art="playground"
           description={t(
             "Henüz yayında bir asistanın yok. Katalogdan bir şablonla oluştur; genel asistanla Sohbet'te konuşabilirsin."
           )}

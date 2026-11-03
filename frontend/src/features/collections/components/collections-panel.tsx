@@ -56,6 +56,7 @@ export function CollectionsPanel({
   else if (collections.data.length === 0)
     content = (
       <EmptyState
+        art="koleksiyonlar"
         description={
           canManage
             ? t(

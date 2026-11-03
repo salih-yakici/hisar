@@ -43,6 +43,7 @@ export function AssistantsList({ canManage }: { canManage: boolean }) {
   if (assistants.data.length === 0) {
     return (
       <EmptyState
+        art="asistanlar"
         description={
           canManage
             ? t(

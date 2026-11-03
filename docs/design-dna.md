@@ -85,6 +85,8 @@ arası 32px. Buton/input 36px (mobilde 44px dokunma hedefi). Kenar çubuğu 256p
 Lisanslı illüstrasyon kullanılmaz. Her öğe için **addan türetilen soyut manzara** (`components/shared/
 generated-art.tsx`): tema grafik renkleri, deterministik, dekoratif (`aria-hidden`). Üstüne metin
 konursa alttan karartma degrade ile okunurluk sağlanır.
+Ana listelerin (asistanlar, koleksiyonlar, görevler, Playground) ilk boş hâlinde de aynı manzara `EmptyState`'in üstünde,
+yanında tek cümle ve tek eylem; arama sonucu boşken görsel yok.
 
 ## Hareket
 

@@ -43,6 +43,7 @@ export function TasksPanel({ manager }: { manager: boolean }) {
   else if (tasks.data.length === 0)
     body = (
       <EmptyState
+        art="gorevler"
         description={t(
           "Henüz görev yok. Bir asistana zamanlanmış bir iş ver: örneğin her sabah açık kartların özeti, her pazartesi haftalık rapor."
         )}
