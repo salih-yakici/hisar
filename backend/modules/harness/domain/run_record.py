@@ -36,7 +36,7 @@ class RunRecord:
     channel: str
     started_at: datetime
     duration_ms: int
-    outcome: str                         # answered | not_found | error
+    outcome: str                         # answered | not_found | error | cancelled (kullanıcı durdurdu)
     error_code: str | None = None
     error_category: str | None = None
     guard_rule: str | None = None
@@ -51,7 +51,7 @@ class RunRecord:
     turns: int = 0
     retries: int = 0
     fallback_used: bool = False
-    finish: str | None = None            # answered | not_found | empty | turn_limit | approval | error
+    finish: str | None = None            # answered | not_found | empty | turn_limit | approval | error | cancelled
     timeline: tuple[dict, ...] = ()
     api_run_id: str | None = None        # çalıştırma API'sinin koşusu (ADR-046)
     resumed: bool = False                # onaydan sonra devam: API koşusunun alt satırı (H20 adım 7)

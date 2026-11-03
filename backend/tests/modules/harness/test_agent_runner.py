@@ -687,6 +687,32 @@ async def test_stream_records_run_and_error_chunk_carries_rule(monkeypatch):
     assert log.records[-1][1].guard_rule == "IBAN"
 
 
+async def test_stopped_stream_cancels_the_run_and_records_it_as_cancelled(monkeypatch):
+    """Durdur: istemci akışı kapatınca koşu iptal edilir, kapı bırakılır, özet hata değil `cancelled`."""
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", assistants.DOCUMENT_ASSISTANT)
+    started = asyncio.Event()
+
+    class Slow(ScriptedModel):
+        async def stream_chat(self, caller, body):
+            started.set()
+            await asyncio.Event().wait()                  # model hiç bitirmez
+
+    log, gate = RunLog(), ConcurrencyGate()
+    r = AgentRunner(Slow(), Limits(agent_concurrency=1), Search(), Library(), gate, Store(), run_log=log)
+    out = await r.handle(CALLER, body(stream=True))
+    chunks = out.chunks
+    await anext(chunks)
+    await asyncio.wait_for(started.wait(), 2)
+    await chunks.aclose()                                 # istemci koptu
+    for _ in range(200):                                  # iptal edilen görev özeti kendi sırasında yazar
+        if log.records:
+            break
+        await asyncio.sleep(0.01)
+    run = log.records[-1][1]
+    assert (run.outcome, run.finish, run.error_code, run.error_category) == ("cancelled", "cancelled", None, None)
+    assert await gate.try_enter(TENANT, 1)
+
+
 async def test_mcp_failures_carry_reason_not_content():
     class Failing(McpClient):
         def __init__(self, mode):

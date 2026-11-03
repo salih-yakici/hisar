@@ -62,7 +62,13 @@ describe("ChatConversation (ADR-038 dosya ekleme)", () => {
     expect(remove).not.toHaveBeenCalled() // hata alan dosya sunucuda yok
 
     await userEvent.type(screen.getByRole("textbox"), "Özetle{Enter}")
-    expect(send).toHaveBeenCalledWith([{ role: "user", content: "Özetle" }], expect.any(Function), ["a1"], undefined)
+    expect(send).toHaveBeenCalledWith(
+      [{ role: "user", content: "Özetle" }],
+      expect.any(Function),
+      ["a1"],
+      undefined,
+      expect.any(AbortSignal)
+    )
     expect(await screen.findByText("Özet hazır.")).toBeInTheDocument()
     expect(screen.getByRole("list", { name: "Ekli dosyalar" })).toHaveTextContent("notlar.md")
     expect(screen.queryByRole("list", { name: "Eklenen dosyalar" })).not.toBeInTheDocument()
@@ -107,7 +113,8 @@ describe("ChatConversation (ADR-040 onaylı yazma)", () => {
       ],
       expect.any(Function),
       [],
-      { id: "a1", decision: "approve" }
+      { id: "a1", decision: "approve" },
+      expect.any(AbortSignal)
     )
     expect(await screen.findByText("SCRUM-12 oluşturuldu.")).toBeInTheDocument()
     expect(screen.getByText("Onaylandı ve çalıştırıldı.")).toBeInTheDocument()
@@ -202,5 +209,43 @@ describe("ChatConversation (ADR-042 kod çalıştırma)", () => {
     expect(screen.getByText("Kod çalıştırdı (python)")).toBeInTheDocument()
     expect(screen.getByText("print(42)")).toBeInTheDocument()
     expect(screen.getByLabelText("Çıktı")).toHaveTextContent("42")
+  })
+})
+
+describe("ChatConversation › Durdur", () => {
+  /** Kesilene kadar süren akış: adım ve metin gelir, sinyal kesilince AbortError. */
+  const hanging = vi.fn(
+    (_m: unknown, onProgress?: (p: never) => void, _ids?: unknown, _a?: unknown, signal?: AbortSignal) =>
+      new Promise<never>((_resolve, reject) => {
+        onProgress?.({ kind: "step", step: { tool: "list_files", arguments: {}, ok: true } } as never)
+        onProgress?.({ kind: "delta", text: "Yarım cevap" } as never)
+        signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))
+      })
+  )
+
+  it("Durdur akışı keser, soruyu kutuya döndürür; yeni gönderimde durdurulan tur gitmez", async () => {
+    const onActivity = vi.fn()
+    render(<ChatConversation send={hanging} intro="giriş" onActivity={onActivity} />)
+    await userEvent.type(screen.getByRole("textbox"), "Uzun iş{Enter}")
+    expect(screen.getByText("Yarım cevap")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Gönder" })).toBeNull()
+    await userEvent.click(screen.getByRole("button", { name: "Durdur" }))
+    expect(await screen.findByText(/Durdurdun/)).toBeInTheDocument()
+    expect(screen.getByText("Yarım cevap")).toBeInTheDocument() // yarım metin kalır, hata kutusu yok
+    expect(screen.getByRole("textbox")).toHaveValue("Uzun iş")
+    expect(onActivity).toHaveBeenLastCalledWith(expect.objectContaining({ stopped: true, pending: false }))
+    expect(hanging.mock.calls[0][4]?.aborted).toBe(true)
+
+    await userEvent.clear(screen.getByRole("textbox"))
+    await userEvent.type(screen.getByRole("textbox"), "Kısa iş{Enter}")
+    expect(hanging.mock.calls[1][0]).toEqual([{ role: "user", content: "Kısa iş" }])
+    expect(screen.queryByText(/Durdurdun/)).toBeNull()
+  })
+
+  it("Esc de durdurur", async () => {
+    render(<ChatConversation send={hanging} intro="giriş" />)
+    await userEvent.type(screen.getByRole("textbox"), "Uzun iş{Enter}")
+    await userEvent.keyboard("{Escape}")
+    expect(await screen.findByText(/Durdurdun/)).toBeInTheDocument()
   })
 })

@@ -454,7 +454,7 @@ CREATE TABLE assistant_runs (                   -- asistan çağrısı başına 
   tenant_id uuid NOT NULL, id uuid NOT NULL, PRIMARY KEY (tenant_id, id),
   assistant_slug text NOT NULL, channel text CHECK (channel IN ('portal', 'api', 'embed', 'eval')),
   started_at timestamptz NOT NULL, duration_ms int NOT NULL,
-  outcome text CHECK (outcome IN ('answered', 'not_found', 'error')),
+  outcome text CHECK (outcome IN ('answered', 'not_found', 'error', 'cancelled')),  -- cancelled: göç 0081, Durdur
   error_code text, error_category text CHECK (… 'limit','guard','context','timeout','model','search','internal'),
   guard_rule text CHECK (guard_rule ~ '^[A-Za-z0-9_]{1,24}$'),   -- TCKN, IBAN… ya da "word"; kelime asla
   tool_calls jsonb NOT NULL DEFAULT '[]',       -- [{tool, ok, error?}] — araç girdisi/çıktısı yok
@@ -760,7 +760,7 @@ CREATE TABLE webhook_deliveries (                     -- RLS + FORCE; içeriksiz
 ```sql
 ALTER TABLE assistant_runs ADD
   model_role (strong / medium…; ad değil), turns (model çağrısı), retries, fallback_used,
-  finish (answered | not_found | empty | turn_limit | approval | error),
+  finish (answered | not_found | empty | turn_limit | approval | error | cancelled),   -- cancelled: göç 0081
   timeline jsonb ≤ 200 olay [{k: model|tool|retry|fallback, ms, tokens?, tools?, problem?, reason?, tool?, ok?,
                               error?, count?, pending?}],   -- soru, cevap, araç girdisi / çıktısı YOK (ANAYASA §7.7)
   api_run_id uuid NULL;                                      -- /v1/runs'tan geldiyse

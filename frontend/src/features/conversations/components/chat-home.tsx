@@ -288,8 +288,8 @@ function TargetChat({
       label={t("Mesajın")}
       pendingLabel={target.kind === "general" ? t("Genel asistan yazıyor…") : undefined}
       feedback={{ canShare: target.kind === "assistant", give: chat.giveFeedback, withdraw: chat.withdrawFeedback }}
-      send={(messages, onProgress, attachmentIds, action) =>
-        chat.send(messages[messages.length - 1].content, onProgress, attachmentIds, action)
+      send={(messages, onProgress, attachmentIds, action, signal) =>
+        chat.send(messages[messages.length - 1].content, onProgress, attachmentIds, action, signal)
       }
       approvals={target.kind === "assistant"}
       intro={intro}

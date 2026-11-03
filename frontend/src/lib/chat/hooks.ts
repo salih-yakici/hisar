@@ -52,7 +52,8 @@ export function useConversationChat(target: ConversationTarget, initialId: strin
     message: string,
     onProgress?: (p: ChatProgress) => void,
     attachmentIds: string[] = [],
-    action?: ChatDecision
+    action?: ChatDecision,
+    signal?: AbortSignal
   ) => {
     const reply = await sendConversationMessage({
       target,
@@ -61,6 +62,7 @@ export function useConversationChat(target: ConversationTarget, initialId: strin
       onProgress,
       attachmentIds,
       action,
+      signal,
     })
     if (reply.conversation_id) activate(reply.conversation_id)
     void refreshList()

@@ -81,6 +81,7 @@ export function sendConversationMessage({
   onProgress,
   attachmentIds = [],
   action,
+  signal,
 }: {
   target: ConversationTarget
   message: string
@@ -89,6 +90,7 @@ export function sendConversationMessage({
   attachmentIds?: string[]
   /** Onay kartındaki karar (ADR-040); yalnızca kayıtlı asistan konuşmasında */
   action?: ChatDecision
+  signal?: AbortSignal
 }): Promise<ChatReply> {
   const body = {
     message,
@@ -97,7 +99,7 @@ export function sendConversationMessage({
     ...(action ? { action } : {}),
   }
   const path = chatPath(target)
-  return onProgress ? streamChat(`${path}/stream`, body, onProgress) : api.post<ChatReply>(path, body)
+  return onProgress ? streamChat(`${path}/stream`, body, onProgress, signal) : api.post<ChatReply>(path, body)
 }
 
 /** Saklanan iletiler → sohbet turları (kaynaklar atıflarla yeniden bağlanır; adımlar saklanmaz). */
@@ -122,24 +124,37 @@ export function turnsOf(detail: ConversationDetail): ChatTurn[] {
   )
 }
 
-export function streamChat(path: string, body: unknown, onProgress: (p: ChatProgress) => void): Promise<ChatReply> {
-  return apiStream<ChatReply>(path, body, (e: StreamEvent) => {
-    if (e.type === "delta") onProgress({ kind: "delta", text: e.text })
-    else if (e.type === "step")
-      onProgress({
-        kind: "step",
-        step: {
-          tool: e.tool,
-          ok: e.ok,
-          arguments: e.arguments,
-          error: e.error ?? null,
-          pending: e.pending ?? false,
-          message: e.message ?? null,
-          count: e.count ?? null,
-          empty: e.empty ?? false,
-          dry_run: e.dry_run ?? false,
-          link: e.link ?? null,
-        },
-      })
-  })
+/** `signal` kesilirse akış durur (Durdur): portal-api ve agent-service koşuyu bırakır, tur kaydedilmez. */
+export function streamChat(
+  path: string,
+  body: unknown,
+  onProgress: (p: ChatProgress) => void,
+  signal?: AbortSignal
+): Promise<ChatReply> {
+  return apiStream<ChatReply>(
+    path,
+    body,
+    (e: StreamEvent) => {
+      if (e.type === "delta") onProgress({ kind: "delta", text: e.text })
+      else if (e.type === "step")
+        onProgress({
+          kind: "step",
+          step: {
+            tool: e.tool,
+            ok: e.ok,
+            arguments: e.arguments,
+            error: e.error ?? null,
+            pending: e.pending ?? false,
+            message: e.message ?? null,
+            count: e.count ?? null,
+            empty: e.empty ?? false,
+            dry_run: e.dry_run ?? false,
+            link: e.link ?? null,
+            output: e.output ?? null,
+            duration_ms: e.duration_ms ?? null,
+          },
+        })
+    },
+    signal
+  )
 }

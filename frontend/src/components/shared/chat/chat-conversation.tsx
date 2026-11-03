@@ -1,20 +1,19 @@
 import { useEffect, useId, useRef, useState } from "react"
-import type { ChangeEvent, DragEvent, FormEvent, KeyboardEvent } from "react"
+import type { FormEvent, KeyboardEvent } from "react"
 import { PaperclipIcon, SendIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { ActionApproval } from "@/components/shared/chat/action-approval"
 import { AnswerFeedback } from "@/components/shared/chat/answer-feedback"
 import { ATTACHMENT_ACCEPT, PendingAttachments, SentAttachments } from "@/components/shared/chat/attachment-chips"
-import type { PendingFile } from "@/components/shared/chat/attachment-chips"
 import { ErrorState } from "@/components/shared/error-state"
 import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import type { ChatDecision, ChatMessageIn, ChatProgress, ChatReply, ChatStepRef } from "@/lib/chat/types"
 import type { ChatTurn } from "@/lib/chat/api"
-import { StreamingAnswer, AssistantAnswer } from "./answer"
+import { AssistantAnswer } from "./answer"
 import { NextSteps } from "./answer-summary"
-import { PlanCard, latestPlan, stepLabel } from "./steps"
+import { LiveAnswer, StopButton } from "./live-answer"
+import { usePendingFiles } from "./use-pending-files"
 import type { ChatActivity, ChatAttachments, ChatFeedback, ChatSpeaker } from "./conversation-types"
 
 const CONTENT_MAX = 4000
@@ -44,12 +43,14 @@ export function ChatConversation({
 }: {
   /** `onProgress` verilirse cevap yazıldıkça gelir (akış); vermeyen çağıran tek seferlik döner.
    * `attachmentIds`: son iletiye eklenen dosyalar (yalnızca `attachments` verilen sohbette).
-   * `action`: onay kartındaki karar (ADR-040; yalnızca `approvals` açık sohbette) */
+   * `action`: onay kartındaki karar (ADR-040; yalnızca `approvals` açık sohbette)
+   * `signal`: Durdur'da kesilir; akış biter, tur kaydedilmez */
   send: (
     messages: ChatMessageIn[],
     onProgress?: (p: ChatProgress) => void,
     attachmentIds?: string[],
-    action?: ChatDecision
+    action?: ChatDecision,
+    signal?: AbortSignal
   ) => Promise<ChatReply>
   intro: string
   examples?: readonly string[]
@@ -83,10 +84,11 @@ export function ChatConversation({
   const [pending, setPending] = useState(false)
   const [live, setLive] = useState<{ text: string; steps: ChatStepRef[] }>({ text: "", steps: [] })
   const [error, setError] = useState<unknown>(null)
-  const [files, setFiles] = useState<PendingFile[]>([])
+  const [stopped, setStopped] = useState(false)
+  const abort = useRef<AbortController | null>(null)
   const [deciding, setDeciding] = useState<ChatDecision | null>(null)
-  const [dragging, setDragging] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
+  const { files, uploading, ready, dragging, dropProps, onPick, remove, clear, restore } = usePendingFiles(attachments)
   const inputId = useId()
   const endRef = useRef<HTMLDivElement>(null)
 
@@ -97,18 +99,23 @@ export function ChatConversation({
   const lastTurn = turns[turns.length - 1]
   const lastReply = lastTurn?.role === "assistant" ? lastTurn.result : null
   const failed = error != null && !pending
+  const unsettled = pending || failed || stopped
   useEffect(() => {
     onActivity?.({
       pending,
       failed,
-      steps: pending || failed ? live.steps : (lastReply?.steps ?? []),
-      reply: pending || failed ? null : lastReply,
+      stopped,
+      steps: unsettled ? live.steps : (lastReply?.steps ?? []),
+      reply: unsettled ? null : lastReply,
     })
-  }, [onActivity, pending, failed, live.steps, lastReply])
+  }, [onActivity, pending, failed, stopped, unsettled, live.steps, lastReply])
 
   async function run(history: Turn[], action?: ChatDecision) {
+    const controller = new AbortController()
+    abort.current = controller
     setPending(true)
     setError(null)
+    setStopped(false)
     setLive({ text: "", steps: [] })
     const onProgress = (p: ChatProgress) =>
       setLive((cur) =>
@@ -121,16 +128,40 @@ export function ChatConversation({
         history.slice(-HISTORY_MAX).map((h) => ({ role: h.role, content: h.content })),
         onProgress,
         attachmentIds,
-        action
+        action,
+        controller.signal
       )
       setTurns([...history, { role: "assistant", content: result.answer, result }])
       setDeciding(null)
     } catch (e) {
-      setError(e)
+      if (controller.signal.aborted) setStopped(true)
+      else setError(e)
     } finally {
+      abort.current = null
       setPending(false)
     }
   }
+
+  /** Durdur: akış kesilir; yazılan soru ve ekleri kutuya döner, cevapsız tur sonraki gönderimde düşer. */
+  function stop() {
+    if (!abort.current) return
+    abort.current.abort()
+    const last = turns[turns.length - 1]
+    if (last?.role === "user" && !deciding) {
+      setDraft(last.content)
+      restore(last.attachments ?? [])
+    }
+  }
+  useEffect(() => {
+    if (!pending) return
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") stop()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  })
+  /** Durdurulan turun sorusu geçmişte kalmaz (cevabı yok): yeni gönderim onun yerine geçer. */
+  const settled = () => (stopped && turns[turns.length - 1]?.role === "user" ? turns.slice(0, -1) : turns)
 
   /** Onay kartındaki karar (ADR-040): kullanıcının cevabı olarak yeni tur; işlem agent-service'te çalışır. */
   function decide(
@@ -146,7 +177,7 @@ export function ChatConversation({
       edit: t("Düzenleyip onaylıyorum."),
       respond: extra?.message ?? "",
     }[decision]
-    const history: Turn[] = [...turns, { role: "user", content: said }]
+    const history: Turn[] = [...settled(), { role: "user", content: said }]
     setTurns(history)
     setDeciding(action)
     void run(history, action)
@@ -158,52 +189,14 @@ export function ChatConversation({
     if (turn.role === "assistant" && turn.result.action) decisions.set(turn.result.action.id, turn.result.action.status)
   }
 
-  const uploading = files.some((f) => f.status === "uploading")
-  const ready = files.flatMap((f) => (f.status === "ready" ? [f.ref] : []))
-
   function submit(text: string) {
     const content = text.trim()
     if (!content || pending || uploading) return
-    const history: Turn[] = [...turns, { role: "user", content, ...(ready.length ? { attachments: ready } : {}) }]
+    const history: Turn[] = [...settled(), { role: "user", content, ...(ready.length ? { attachments: ready } : {}) }]
     setTurns(history)
     setDraft("")
-    setFiles([])
+    clear()
     void run(history)
-  }
-
-  function addFiles(list: FileList | File[]) {
-    if (!attachments) return
-    const room = attachments.max - files.length
-    for (const file of Array.from(list).slice(0, Math.max(0, room))) {
-      const key = `${file.name}-${Date.now()}-${Math.random()}`
-      setFiles((cur) => [...cur, { key, name: file.name, status: "uploading" }])
-      attachments
-        .upload(file)
-        .then((ref) =>
-          setFiles((cur) => cur.map((f) => (f.key === key ? { key, name: file.name, status: "ready", ref } : f)))
-        )
-        .catch((e: unknown) =>
-          setFiles((cur) => cur.map((f) => (f.key === key ? { key, name: file.name, status: "error", error: e } : f)))
-        )
-    }
-  }
-
-  function removeFile(key: string) {
-    const file = files.find((f) => f.key === key)
-    if (file?.status === "ready") void attachments?.remove(file.ref.id).catch(() => undefined)
-    setFiles((cur) => cur.filter((f) => f.key !== key))
-  }
-
-  function onPick(e: ChangeEvent<HTMLInputElement>) {
-    if (e.target.files) addFiles(e.target.files)
-    e.target.value = ""
-  }
-
-  function onDrop(e: DragEvent) {
-    if (!attachments) return
-    e.preventDefault()
-    setDragging(false)
-    addFiles(e.dataTransfer.files)
   }
 
   function onSubmit(e: FormEvent) {
@@ -286,24 +279,14 @@ export function ChatConversation({
               </li>
             )
           )}
-          {pending && (
-            <li className="flex flex-col gap-2">
-              {(() => {
-                const plan = latestPlan(live.steps)
-                return !onActivity && plan && plan.length > 0 ? <PlanCard items={plan} live /> : null
-              })()}
-              {live.text ? (
-                <StreamingAnswer text={live.text} speaker={speaker} />
-              ) : (
-                <div role="status" aria-live="polite" className="flex flex-col gap-2">
-                  <span className="text-[13px] text-muted-foreground">
-                    {live.steps.length ? stepLabel(live.steps[live.steps.length - 1]) + "…" : pendingLabel}
-                  </span>
-                  <Skeleton className="h-4 w-3/4 rounded-sm" />
-                  <Skeleton className="h-4 w-1/2 rounded-sm" />
-                </div>
-              )}
-            </li>
+          {(pending || stopped) && (
+            <LiveAnswer
+              live={live}
+              stopped={stopped}
+              showPlan={!onActivity}
+              speaker={speaker}
+              pendingLabel={pendingLabel}
+            />
           )}
         </ol>
       )}
@@ -311,22 +294,13 @@ export function ChatConversation({
       {error != null && !pending && <ErrorState error={error} onRetry={() => void run(turns, deciding ?? undefined)} />}
       <div ref={endRef} />
 
-      <NextSteps reply={pending ? null : lastReply} disabled={uploading} onPick={submit} />
+      <NextSteps reply={pending || stopped ? null : lastReply} disabled={uploading} onPick={submit} />
       <form
         onSubmit={onSubmit}
         className={
           dragging ? "flex flex-col gap-2 rounded-lg outline-2 outline-offset-4 outline-primary" : "flex flex-col gap-2"
         }
-        onDragOver={
-          attachments
-            ? (e) => {
-                e.preventDefault()
-                setDragging(true)
-              }
-            : undefined
-        }
-        onDragLeave={attachments ? () => setDragging(false) : undefined}
-        onDrop={attachments ? onDrop : undefined}
+        {...dropProps}
       >
         <label htmlFor={inputId} className="sr-only">
           {label}
@@ -342,7 +316,7 @@ export function ChatConversation({
           disabled={pending}
           className="max-h-40"
         />
-        {attachments && <PendingAttachments files={files} onRemove={removeFile} />}
+        {attachments && <PendingAttachments files={files} onRemove={remove} />}
         <div className="flex flex-wrap items-center gap-2">
           {attachments && (
             <>
@@ -369,10 +343,14 @@ export function ChatConversation({
               </Button>
             </>
           )}
-          <Button type="submit" disabled={pending || uploading || !draft.trim()}>
-            <SendIcon aria-hidden />
-            {pending ? t("Yanıt bekleniyor…") : t("Gönder")}
-          </Button>
+          {pending ? (
+            <StopButton onStop={stop} />
+          ) : (
+            <Button type="submit" disabled={uploading || !draft.trim()}>
+              <SendIcon aria-hidden />
+              {t("Gönder")}
+            </Button>
+          )}
           {turns.length > 0 && (
             <Button
               type="button"
@@ -382,6 +360,7 @@ export function ChatConversation({
                 if (onNewChat) return onNewChat()
                 setTurns([])
                 setError(null)
+                setStopped(false)
               }}
             >
               {t("Yeni sohbet")}

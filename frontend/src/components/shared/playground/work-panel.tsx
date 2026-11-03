@@ -27,6 +27,7 @@ function Status({ activity, seconds }: { activity: ChatActivity; seconds: number
   if (activity.pending)
     return <StatusBadge tone="warning">{t("Çalışıyor · {{time}}", { time: clock(seconds) })}</StatusBadge>
   if (activity.failed) return <StatusBadge tone="danger">{t("Hata")}</StatusBadge>
+  if (activity.stopped) return <StatusBadge tone="neutral">{t("Durduruldu")}</StatusBadge>
   if (activity.reply?.pending_action) return <StatusBadge tone="warning">{t("Onayını bekliyor")}</StatusBadge>
   if (activity.reply) return <StatusBadge tone="success">{t("Tamamlandı")}</StatusBadge>
   return <StatusBadge tone="neutral">{t("Hazır")}</StatusBadge>

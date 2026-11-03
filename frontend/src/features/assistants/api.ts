@@ -112,11 +112,12 @@ export const uploadAssistantAvatar = ({ id, file }: { id: string; file: File }) 
 export const resetAssistantAvatar = (id: string) =>
   api.delete<Assistant>(`/assistants/${encodeURIComponent(id)}/avatar`)
 
-type Progress = { onProgress?: (p: ChatProgress) => void }
+type Progress = { onProgress?: (p: ChatProgress) => void; signal?: AbortSignal }
 
 /** `onProgress` verilirse akış ucu (cevap yazıldıkça); yoksa tek seferlik. */
 export const chatWithAssistant = ({
   onProgress,
+  signal,
   ...vars
 }: { id: string; messages: ChatMessageIn[]; draft?: AssistantDraft; attachmentIds?: string[] } & Progress) => {
   const path = `/assistants/${encodeURIComponent(vars.id)}/chat`
@@ -126,7 +127,7 @@ export const chatWithAssistant = ({
     ...(vars.draft ? { draft: vars.draft } : {}),
     ...(vars.draft && vars.attachmentIds?.length ? { attachment_ids: vars.attachmentIds } : {}),
   }
-  return onProgress ? streamChat(`${path}/stream`, body, onProgress) : api.post<ChatReply>(path, body)
+  return onProgress ? streamChat(`${path}/stream`, body, onProgress, signal) : api.post<ChatReply>(path, body)
 }
 
 export type EmbedSettings = components["schemas"]["EmbedSettingsOut"]

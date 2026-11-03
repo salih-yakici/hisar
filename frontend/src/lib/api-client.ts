@@ -142,6 +142,8 @@ export type StreamEvent =
       empty?: boolean
       dry_run?: boolean
       link?: string | null
+      output?: string | null
+      duration_ms?: number | null
     }
   | ({ type: "done" } & Record<string, unknown>)
   | { type: "error"; code: string; message: string; details?: { field: string; issue: string }[] }

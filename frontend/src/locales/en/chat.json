@@ -68,5 +68,8 @@
   "Bellek açık bir asistana kalıcı bir tercihini söylediğinde burada görünür.": "When you tell a memory-enabled assistant a lasting preference, it appears here.",
   "Bu asistanı kullanan herkes için geçerli notlar. Yeni not sohbette onay kartıyla eklenir.": "Notes that apply to everyone using this assistant. New notes are added through an approval card in chat.",
   "Sohbette bu asistana özgü bir bilgi söylediğinde onay kartıyla eklenir.": "When you share information specific to this assistant in chat, it is added through an approval card.",
-  "Asistanların senin için tuttuğu notları gör, düzelt, sil ya da kapat.": "View, correct, delete or turn off the notes assistants keep for you."
+  "Asistanların senin için tuttuğu notları gör, düzelt, sil ya da kapat.": "View, correct, delete or turn off the notes assistants keep for you.",
+  "Durdur (Esc)": "Stop (Esc)",
+  "Durduruldu": "Stopped",
+  "Durdurdun. Sorun yazı kutusunda; düzeltip yeniden gönderebilirsin. Bu tur konuşmaya kaydedilmedi.": "You stopped it. Your question is back in the box; edit it and send again. This turn wasn't saved to the conversation."
 }

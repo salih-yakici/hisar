@@ -71,7 +71,9 @@ function CollectionChat({ collectionId, notice }: { collectionId: string; notice
           pendingLabel={t("Asistan dokümanlarda arıyor…")}
           notice={notice}
           feedback={{ canShare: false, give: chat.giveFeedback, withdraw: chat.withdrawFeedback }}
-          send={(messages, onProgress) => chat.send(messages[messages.length - 1].content, onProgress)}
+          send={(messages, onProgress, _ids, _action, signal) =>
+            chat.send(messages[messages.length - 1].content, onProgress, [], undefined, signal)
+          }
           intro={t(
             "Doküman asistanı bu koleksiyonda arar, cevabını kaynak numaralarıyla verir. Dokümanda olmayan bilgiyi uydurmaz."
           )}

@@ -23,6 +23,8 @@ export interface ChatAttachments {
 export interface ChatActivity {
   pending: boolean
   failed: boolean
+  /** Kullanıcı durdurdu: adımlar o ana kadar atılanlar, cevap yok */
+  stopped?: boolean
   steps: ChatStepRef[]
   reply: ChatReply | null
 }

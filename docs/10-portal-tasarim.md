@@ -302,6 +302,9 @@ canlı adımlar, kaynaklar, dosyalar. Plan ve adımlar cevapta tekrarlanmaz. Aya
 **Koşu ayrıntısı:** Adımlar başlığındaki "Ayrıntılar" geniş çekmece açar: süre, adım, hata, jeton özeti; her adım bir satır
 (tür ikonu, sonuç rozeti, süre ve en yavaşa göre çubuk); satır açılınca hata nedeni, girdiler, kod ve sonuç (kopyalanır),
 alt görevin adımları iç içe. Süzgeç: yalnız hatalar, plan güncellemeleri. Canlı koşuda adımlar geldikçe dolar.
+**Durdur:** koşu sürerken Gönder'in yerinde (Esc de durdurur; Sohbet'te de). Akış kesilir, agent-service koşuyu iptal eder
+(tarayıcı ve sandbox oturumu kapanır); yarım metin "Durdurdun" notuyla kalır, soru ve ekler kutuya döner, tur konuşmaya
+kaydedilmez. Onaylanıp yapılmış yazma geri alınmaz. Koşu özeti `cancelled` (Analitik › Koşular: "Durduruldu").
 Cevapta başlık, tablo ve kod bloğu çizilir (Sohbet'te de). **Özet kartları:** cevapta ya da kod çıktısında `hisar-summary` bloğu
 (skill `result-summary`) varsa renkli kart; aynı adlı tablo hücresi rozet olur. Betik çıktısından gelen kartta "betik saydı" yazar. **Sonraki adımlar:** `hisar-next` bloğu yazı kutusunun
 üstünde düğme olur, tıklanınca mesaj gider; onay beklerken ve koşu sürerken çıkmaz.

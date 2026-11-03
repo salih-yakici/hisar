@@ -17,7 +17,7 @@ from modules.platform.contract import clean_range
 PAGE = 50
 END_USERS_MAX = 200                 # kırılımda en çok son kullanıcı (en çok kullananlar)
 CHANNELS = ("portal", "api", "embed", "eval", "preview")
-FINISHES = ("answered", "not_found", "empty", "turn_limit", "approval", "error")
+FINISHES = ("answered", "not_found", "empty", "turn_limit", "approval", "error", "cancelled")
 
 
 class RunTraceService:

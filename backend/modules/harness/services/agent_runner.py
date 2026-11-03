@@ -231,7 +231,7 @@ class AgentRunner:
         return Stream(single_parts(body_out) if protocol == "agent" else as_sse(body_out))
 
     async def _record(self, ctx: RunContext, assistant: AssistantDefinition, started: float,
-                      result: AgentResult | None, exc: BaseException | None) -> None:
+                      result: AgentResult | None, exc: BaseException | None, cancelled: bool = False) -> None:
         """Koşu özeti (ADR-031): içeriksiz. Taslak (deneme) kaydedilmez. Yazılamazsa cevap etkilenmez."""
         if assistant.slug == DRAFT_SLUG:
             return
@@ -243,7 +243,7 @@ class AgentRunner:
             code, category, rule = classify(exc)
         elif result is not None and result.guarded:      # cevap koruma kuralıyla değişti (kanarya, MP adım 5)
             code, category, rule = "content_blocked", "guard", result.guarded
-        outcome = "error" if exc is not None or code is not None else \
+        outcome = "cancelled" if cancelled else "error" if exc is not None or code is not None else \
             ("not_found" if result and result.not_found else "answered")
         usage = result.usage if result is not None else {}
         rid = request_id_var.get()
@@ -257,7 +257,7 @@ class AgentRunner:
             assistant.model if re.fullmatch(r"[a-z]{1,16}", assistant.model or "") else None,
             sum(1 for e in result.trace if e.get("k") == "model") if result else 0,
             result.retries if result else 0, bool(result and result.fallback_used),
-            finish(exc, result), tuple(result.trace) if result else (),
+            "cancelled" if cancelled else finish(exc, result), tuple(result.trace) if result else (),
             # thread'de devam kendi koşusudur (özet kendi satırına); /v1/runs devamı alt satır
             str(ctx.run_id) if ctx.run_id else None, ctx.resuming and ctx.thread is None, ctx.end_user)
         if record.retries or record.fallback_used:
@@ -289,6 +289,10 @@ class AgentRunner:
             try:
                 result = await self._engine.run(ctx, assistant, messages, collections, max_tokens, sink=queue.put,
                                                 attachments=attachments, write=write, action=action)
+            except asyncio.CancelledError:
+                # İstemci durdurdu ya da koptu: koşu özeti `cancelled` (hata sayılmaz), iptal sürer
+                await self._record(ctx, assistant, begun, None, None, cancelled=True)
+                raise
             except Exception as exc:  # noqa: BLE001 — istemciye hata parçası olarak gider
                 log.warning("agent.stream_failed", exc_info=True)
                 await self._record(ctx, assistant, begun, None, exc)

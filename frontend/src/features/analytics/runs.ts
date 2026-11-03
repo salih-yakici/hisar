@@ -8,6 +8,7 @@ export const FINISHES: Record<string, { label: string; tone: "success" | "warnin
   turn_limit: { label: k("Tur sınırı"), tone: "warning" },
   empty: { label: k("Boş cevap"), tone: "danger" },
   error: { label: k("Hata"), tone: "danger" },
+  cancelled: { label: k("Durduruldu"), tone: "neutral" },
 }
 
 export const CHANNELS: Record<string, string> = {

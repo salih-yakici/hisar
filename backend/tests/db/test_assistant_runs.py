@@ -144,6 +144,12 @@ async def test_run_trace_is_written_listed_and_isolated(app_engine, tenants):
         run_id = only[0]["id"]
     async with tenant_session(async_sessionmaker(app_engine), globex) as s:
         assert await PgAssistantRunRepository(s, globex).get_run(run_id) is None               # RLS + ANAYASA §7.1
+    # Durdurulan koşu (göç 0081): hata sayılmaz, kendi bitişiyle süzülür
+    await log.record(acme, replace(_run(slug="iz", outcome="cancelled"), finish="cancelled"))
+    async with tenant_session(async_sessionmaker(app_engine), acme) as s:
+        repo = PgAssistantRunRepository(s, acme)
+        stopped = await repo.list_runs(TODAY - timedelta(days=1), TODAY, "iz", None, "cancelled", 50)
+        assert len(stopped) == 1 and stopped[0]["error_code"] is None
 
 
 async def test_day_range_is_utc_whatever_the_process_time_zone(app_engine, tenants, monkeypatch):

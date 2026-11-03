@@ -125,11 +125,20 @@ function AssistantPlayground({
     messages: ChatMessageIn[],
     onProgress?: (p: ChatProgress) => void,
     attachmentIds: string[] = [],
-    action?: ChatDecision
+    action?: ChatDecision,
+    signal?: AbortSignal
   ) => {
-    if (!trying) return conversation.send(messages[messages.length - 1].content, onProgress, attachmentIds, action)
+    if (!trying)
+      return conversation.send(messages[messages.length - 1].content, onProgress, attachmentIds, action, signal)
     draftAttachments.current = [...new Set([...draftAttachments.current, ...attachmentIds])]
-    return chat.mutateAsync({ id: assistant.id, messages, draft, onProgress, attachmentIds: draftAttachments.current })
+    return chat.mutateAsync({
+      id: assistant.id,
+      messages,
+      draft,
+      onProgress,
+      attachmentIds: draftAttachments.current,
+      signal,
+    })
   }
   const examples = catalog.data?.find((x) => x.slug === assistant.template_slug)?.example_questions ?? []
   const names = new Map((collections.data ?? []).map((c) => [c.id, c.name]))
