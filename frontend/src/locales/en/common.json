@@ -165,5 +165,9 @@
   "Kod çalıştırma (asistan)": "Code execution (assistant)",
   "Her asistanın Yetenekler adımında açılır; internete çıkış İnternet erişimi kuralıyla.": "Turned on in each assistant's Capabilities step; internet access follows the Internet access rule.",
   "Soru içgörüleri (asistan)": "Question insights (assistant)",
-  "Analitik › asistan görünümünde, asistan başına açılır.": "Turned on per assistant under Analytics › assistant view."
+  "Analitik › asistan görünümünde, asistan başına açılır.": "Turned on per assistant under Analytics › assistant view.",
+  "Kaydedilmemiş değişiklikler var": "You have unsaved changes",
+  "Sayfadan çıkarsan bu değişiklikler kaybolur. Kalıp kaydedebilir ya da değişikliklerden vazgeçebilirsin.": "If you leave this page, these changes will be lost. Stay to save them, or discard them.",
+  "Sayfada kal": "Stay on page",
+  "Değişikliklerden vazgeç": "Discard changes"
 }

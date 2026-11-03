@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react"
+import { useEffect, useId, useRef } from "react"
 import { cn } from "cn"
 import type { FormEvent, KeyboardEvent } from "react"
 import { PaperclipIcon, SendIcon } from "lucide-react"
@@ -9,11 +9,13 @@ import { ATTACHMENT_ACCEPT, PendingAttachments, SentAttachments } from "@/compon
 import { ErrorState } from "@/components/shared/error-state"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
-import type { ChatDecision, ChatMessageIn, ChatProgress, ChatReply, ChatStepRef } from "@/lib/chat/types"
+import type { ChatDecision, ChatMessageIn, ChatProgress, ChatReply } from "@/lib/chat/types"
+import { useSessionState } from "@/lib/session-state"
 import type { ChatTurn } from "@/lib/chat/api"
 import { AssistantAnswer } from "./answer"
 import { NextSteps } from "./answer-summary"
 import { JumpToEnd, LiveAnswer, StopButton, useAtBottom } from "./live-answer"
+import { useChatRun } from "./use-chat-run"
 import { usePendingFiles } from "./use-pending-files"
 import type { ChatActivity, ChatAttachments, ChatFeedback, ChatSpeaker } from "./conversation-types"
 
@@ -42,6 +44,9 @@ export function ChatConversation({
   approvals = false,
   onActivity,
   surface = "page",
+  runKey,
+  keepTurns = false,
+  onConversation,
 }: {
   /** `onProgress` verilirse cevap yazıldıkça gelir (akış); vermeyen çağıran tek seferlik döner.
    * `attachmentIds`: son iletiye eklenen dosyalar (yalnızca `attachments` verilen sohbette).
@@ -78,19 +83,20 @@ export function ChatConversation({
   onActivity?: (activity: ChatActivity) => void
   /** Yapışkan yazı kutusunun zemini: sayfa (Sohbet) ya da kart (Playground) */
   surface?: "page" | "card"
+  /** Verilirse koşu ve gönderilmemiş mesaj sekmede tutulur: başka sayfaya gidip dönünce kaldığı yerden (use-chat-run) */
+  runKey?: string
+  /** Kayıtsız sohbet (taslak denemesi): bitmiş turlar da sekmede tutulur */
+  keepTurns?: boolean
+  /** Kimse bakmazken biten koşu yeni konuşma açtıysa dönünce kimliği */
+  onConversation?: (id: string) => void
 }) {
   const { t } = useTranslation()
   label ??= t("Asistana sor")
   // Adım gelince adımın adı görünür (ör. kod çalıştırma); öncesinde genel ifade (SB: doküman araması varsayılmaz)
   pendingLabel ??= t("Asistan çalışıyor…")
-  const [turns, setTurns] = useState<Turn[]>(initialTurns)
-  const [draft, setDraft] = useState("")
-  const [pending, setPending] = useState(false)
-  const [live, setLive] = useState<{ text: string; steps: ChatStepRef[] }>({ text: "", steps: [] })
-  const [error, setError] = useState<unknown>(null)
-  const [stopped, setStopped] = useState(false)
-  const abort = useRef<AbortController | null>(null)
-  const [deciding, setDeciding] = useState<ChatDecision | null>(null)
+  const chat = useChatRun({ runKey, initialTurns, keepTurns, onConversation })
+  const { turns, pending, live, error, stopped, deciding } = chat
+  const [draft, setDraft] = useSessionState(runKey ? `draft:${runKey}` : undefined, "")
   const fileInput = useRef<HTMLInputElement>(null)
   const { files, uploading, ready, dragging, dropProps, onPick, remove, clear, restore } = usePendingFiles(attachments)
   const inputId = useId()
@@ -117,42 +123,16 @@ export function ChatConversation({
     })
   }, [onActivity, pending, failed, stopped, unsettled, live.steps, lastReply])
 
-  async function run(history: Turn[], action?: ChatDecision) {
-    const controller = new AbortController()
-    abort.current = controller
-    setPending(true)
-    setError(null)
-    setStopped(false)
-    setLive({ text: "", steps: [] })
-    const onProgress = (p: ChatProgress) =>
-      setLive((cur) =>
-        p.kind === "delta" ? { ...cur, text: cur.text + p.text } : { ...cur, steps: [...cur.steps, p.step] }
-      )
+  function run(history: Turn[], action?: ChatDecision) {
     const last = history[history.length - 1]
     const attachmentIds = last?.role === "user" ? (last.attachments ?? []).map((a) => a.id) : []
-    try {
-      const result = await send(
-        history.slice(-HISTORY_MAX).map((h) => ({ role: h.role, content: h.content })),
-        onProgress,
-        attachmentIds,
-        action,
-        controller.signal
-      )
-      setTurns([...history, { role: "assistant", content: result.answer, result }])
-      setDeciding(null)
-    } catch (e) {
-      if (controller.signal.aborted) setStopped(true)
-      else setError(e)
-    } finally {
-      abort.current = null
-      setPending(false)
-    }
+    const messages = history.slice(-HISTORY_MAX).map((h) => ({ role: h.role, content: h.content }))
+    return chat.run(history, (onProgress, signal) => send(messages, onProgress, attachmentIds, action, signal), action)
   }
 
   /** Durdur: akış kesilir; yazılan soru ve ekleri kutuya döner, cevapsız tur sonraki gönderimde düşer. */
   function stop() {
-    if (!abort.current) return
-    abort.current.abort()
+    if (!chat.abort()) return
     const last = turns[turns.length - 1]
     if (last?.role === "user" && !deciding) {
       setDraft(last.content)
@@ -184,10 +164,7 @@ export function ChatConversation({
       edit: t("Düzenleyip onaylıyorum."),
       respond: extra?.message ?? "",
     }[decision]
-    const history: Turn[] = [...settled(), { role: "user", content: said }]
-    setTurns(history)
-    setDeciding(action)
-    void run(history, action)
+    void run([...settled(), { role: "user", content: said }], action)
   }
 
   // Bir işlem için sonraki cevaplarda uygulanan karar (kart kilitlenir)
@@ -200,7 +177,6 @@ export function ChatConversation({
     const content = text.trim()
     if (!content || pending || uploading) return
     const history: Turn[] = [...settled(), { role: "user", content, ...(ready.length ? { attachments: ready } : {}) }]
-    setTurns(history)
     setDraft("")
     clear()
     void run(history)
@@ -368,9 +344,7 @@ export function ChatConversation({
               disabled={pending}
               onClick={() => {
                 if (onNewChat) return onNewChat()
-                setTurns([])
-                setError(null)
-                setStopped(false)
+                chat.reset()
               }}
             >
               {t("Yeni sohbet")}

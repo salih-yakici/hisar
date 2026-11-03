@@ -16,6 +16,7 @@ import { compareText, formatDate } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { useAssistants, useCollectionChoices, useDependencyIssues } from "../hooks/use-assistants"
 import type { Assistant } from "../types"
+import { useSessionState } from "@/lib/session-state"
 
 type SortKey = "updated" | "name"
 const SORTS = [
@@ -34,7 +35,7 @@ export function AssistantsList({ canManage }: { canManage: boolean }) {
   const assistants = useAssistants()
   const issues = useDependencyIssues(canManage)
   const collections = useCollectionChoices()
-  const [query, setQuery] = useState("")
+  const [query, setQuery] = useSessionState("asistanlar:ara", "")
   const [sort, setSort] = useState<SortKey>("updated")
   const [archived, setArchived] = useState(false) // AR: arşiv ayrı görünüm
   if (assistants.isPending) return <LoadingSkeleton rows={3} />

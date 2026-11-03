@@ -13,6 +13,8 @@ import { QUESTION_NOTICE } from "@/features/tenant/question-notice"
 // Eski `?mod=` bağlantıları (düz model kipi UX1'de kalktı) şemada olmadığı için yok sayılır
 const searchSchema = z.object({
   assistant: z.string().uuid().optional().catch(undefined),
+  // Açık konuşma adreste: başka sayfaya gidip dönünce, yenileyince aynı konuşma açılır
+  conversation: z.string().uuid().optional().catch(undefined),
 })
 
 export const Route = createFileRoute("/_app/playground")({
@@ -23,7 +25,7 @@ export const Route = createFileRoute("/_app/playground")({
 /** Playground (docs/10, 1.10.5): yayındaki asistanı kaydetmeden ayarla (model, yaratıcılık, bilgi tabanı), dene, kodunu al. */
 function PlaygroundPage() {
   const { t } = useTranslation()
-  const { assistant } = Route.useSearch()
+  const { assistant, conversation } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const me = useMe()
   const canManage = me.role === "owner" || me.role === "admin"
@@ -51,8 +53,10 @@ function PlaygroundPage() {
       <PageHeader title={t("Playground")} description={t("Asistanlarını dene; ayarla, karşılaştır, kodunu al.")} />
       <AssistantMode
         assistantId={assistant}
+        conversationId={conversation}
         canManage={canManage}
         onSelect={(id) => navigate({ search: { assistant: id }, replace: true })}
+        onConversation={(id) => navigate({ search: (s) => ({ ...s, conversation: id ?? undefined }), replace: true })}
         chatNotice={tenant.data?.question_insights ? t(QUESTION_NOTICE) : undefined}
         attachmentMax={tenant.data?.limits.chat_attachments_per_message ?? 3}
       />

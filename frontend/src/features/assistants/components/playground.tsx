@@ -15,6 +15,7 @@ import type { ChatDecision, ChatMessageIn, ChatProgress } from "@/lib/chat/types
 import { useConversationChat, useDeleteAllConversations, useDeleteConversation } from "@/lib/chat/hooks"
 import { deleteAttachment, uploadAttachment } from "@/lib/chat/api"
 import type { PlaygroundModel } from "@/lib/models/api"
+import { useSessionState } from "@/lib/session-state"
 import { useAssistantChat, useAssistants, useCatalog, useCollectionChoices } from "../hooks/use-assistants"
 import { useModelLabel } from "@/lib/models/hooks"
 import type { Assistant, AssistantDraft } from "../types"
@@ -25,14 +26,19 @@ import { WorkPanel } from "@/components/shared/playground/work-panel"
 
 export function AssistantMode({
   assistantId,
+  conversationId,
   canManage,
   onSelect,
+  onConversation,
   chatNotice,
   attachmentMax = 3,
 }: {
   assistantId?: string
+  /** Adresteki açık konuşma (kayıtlı ayarlarla deneme) */
+  conversationId?: string
   canManage: boolean
   onSelect: (id: string) => void
+  onConversation: (id: string | null) => void
   chatNotice?: string
   /** İleti başına en çok ek (kurum kısıtı, ADR-038) */
   attachmentMax?: number
@@ -73,6 +79,8 @@ export function AssistantMode({
       assistants={list}
       canManage={canManage}
       onSelect={onSelect}
+      conversationId={assistant.id === assistantId ? conversationId : undefined}
+      onConversation={onConversation}
       chatNotice={chatNotice}
       attachmentMax={attachmentMax}
     />
@@ -83,6 +91,8 @@ function AssistantPlayground({
   assistants,
   canManage,
   onSelect,
+  conversationId,
+  onConversation,
   chatNotice,
   attachmentMax,
 }: {
@@ -90,14 +100,21 @@ function AssistantPlayground({
   assistants: Assistant[]
   canManage: boolean
   onSelect: (id: string) => void
+  conversationId?: string
+  onConversation: (id: string | null) => void
   chatNotice?: string
   attachmentMax: number
 }) {
   const modelLabel = useModelLabel()
   const saved = assistant.definition
-  const [model, setModel] = useState<PlaygroundModel>(saved.model)
-  const [temperature, setTemperature] = useState(saved.temperature)
-  const [collectionIds, setCollectionIds] = useState<string[]>(assistant.collection_ids)
+  // Kaydedilmemiş deneme ayarları sekmede kalır (başka sayfaya gidip dönünce)
+  const settingsKey = `playground:${assistant.id}:${assistant.updated_at}`
+  const [model, setModel] = useSessionState<PlaygroundModel>(`${settingsKey}:model`, saved.model)
+  const [temperature, setTemperature] = useSessionState(`${settingsKey}:temperature`, saved.temperature)
+  const [collectionIds, setCollectionIds] = useSessionState<string[]>(
+    `${settingsKey}:collections`,
+    assistant.collection_ids
+  )
   const catalog = useCatalog()
   const collections = useCollectionChoices()
   const chat = useAssistantChat()
@@ -111,7 +128,13 @@ function AssistantPlayground({
     collectionIds.length !== assistant.collection_ids.length
   const draft: AssistantDraft = { definition: { ...saved, model, temperature }, collection_ids: collectionIds }
   const target = { kind: "assistant", id: assistant.id } as const
-  const conversation = useConversationChat(target)
+  const conversation = useConversationChat(target, conversationId ?? null)
+  const activeId = conversation.activeId
+  useEffect(() => {
+    if (activeId !== (conversationId ?? null)) onConversation(activeId)
+    // adres yalnızca açık konuşma değişince yazılır
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeId])
   const removeConversation = useDeleteConversation()
   const removeAll = useDeleteAllConversations()
   const trying = canManage && dirty // kaydedilmemiş ayarla deneme: durumsuz, geçmişe yazılmaz (ADR-032)
@@ -272,6 +295,9 @@ function AssistantPlayground({
         <ChatConversation
           key={chatKey}
           surface="card"
+          runKey={trying ? `playground:${assistant.id}:deneme` : `playground:${assistant.id}:${activeId ?? "yeni"}`}
+          keepTurns={trying}
+          onConversation={conversation.open}
           speaker={{
             name: assistant.name,
             avatar: (

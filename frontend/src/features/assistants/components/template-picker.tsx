@@ -14,6 +14,7 @@ import { compareText, formatDate } from "@/lib/format"
 import { useCatalog } from "../hooks/use-assistants"
 import { TOOLS } from "../tools"
 import type { Template } from "../types"
+import { useSessionState } from "@/lib/session-state"
 
 /** Operatörün yayımladığı şablon (SK) ilk 14 gün "Yeni" rozetiyle görünür; yerleşik şablonda yayım zamanı yok. */
 const NEW_DAYS = 14
@@ -143,7 +144,7 @@ export function TemplateBrowser({
 }) {
   const { t } = useTranslation()
   const catalog = useCatalog()
-  const [query, setQuery] = useState("")
+  const [query, setQuery] = useSessionState("katalog:ara", "")
   const [category, setCategory] = useState(ALL)
   const [selected, setSelected] = useState<string | null>(null)
   const previewRef = useRef<HTMLDivElement>(null)

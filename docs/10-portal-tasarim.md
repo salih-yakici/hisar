@@ -295,6 +295,13 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   ek çipleri; geçmişten açılınca da görünür. Not: "dosyanın metni bu sohbetle saklanır; dosyanın kendisi
   saklanmaz". Yalnızca Sohbet ekranında (asistan, genel asistan ve geçmişten açılan koleksiyon sohbeti).
 
+### Ekran durumu (sayfa değişince kaybolmaz)
+Sunucuda kaydı olan durum adreste: Playground ve Sohbet'te açık konuşma (`?conversation=`). Kaydedilmemiş taslak sekme
+belleğinde (`lib/session-state`, sessionStorage; sekme kapanınca gider): gönderilmemiş mesaj, Playground deneme ayarları,
+yeni asistan sihirbazı formu, liste arama kutuları (asistanlar, katalog, koleksiyonlar); koleksiyon sohbetinde açık konuşma. Süren koşu sekmede tutulur (`use-chat-run`): başka sayfaya gidip dönünce canlı
+adımlar ve metin kaldığı yerden; kimse bakmazken bittiyse konuşma açılır. Asistan düzenlerken kaydedilmemiş değişiklikle
+başka sayfaya geçmek ya da sekmeyi kapatmak sorar (`UnsavedGuard`). Taslak denemesinin turları sekmede kalır, yenilemede gider.
+
 ### Playground (1.10.5)
 `/playground?asistan=<id>` — **yalnızca yönetici** (üyeye "Sohbete git" boş durumu). Yalnızca yayındaki asistanlar.
 Üstte asistan çubuğu (seçici, rozetler, Ayarlar, Kodu al), solda sohbet, sağda **çalışma paneli**: durum ve süre, plan,

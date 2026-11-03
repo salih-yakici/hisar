@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import type { FormEvent, ReactNode } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -10,9 +10,11 @@ import { toast } from "sonner"
 import { cn } from "cn"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Stepper } from "@/components/shared/stepper"
+import { UnsavedGuard } from "@/components/shared/unsaved-guard"
 import { Button } from "@/components/ui/button"
 import { applyServerError } from "@/lib/form-errors"
 import { parseGroups } from "@/lib/groups"
+import { clearSession, readSession, writeSession } from "@/lib/session-state"
 import {
   useCatalog,
   useCreateAssistant,
@@ -103,7 +105,9 @@ function WizardBody({
   const [reached, setReached] = useState(editing ? WIZARD_STEPS.length - 1 : step)
 
   const template = templates.find((x) => x.slug === initialTemplate)
-  const defaults: WizardValues = assistant
+  // Yeni asistan taslağı sekmede kalır: başka sayfaya gidip dönünce form kaldığı yerden (düzenlemede sayfa uyarır)
+  const draftKey = assistant ? undefined : `sihirbaz:yeni:${initialTemplate || "bos"}`
+  const base: WizardValues = assistant
     ? fromAssistant(assistant)
     : {
         template_slug: "",
@@ -136,6 +140,7 @@ function WizardBody({
         system_prompt: "",
         ...(template ? fromTemplate(template) : BLANK),
       }
+  const defaults: WizardValues = draftKey ? { ...base, ...readSession<Partial<WizardValues>>(draftKey, {}) } : base
   const resolver = useMemo(() => zodResolver(wizardSchemaFor(promptMax)), [promptMax])
   const form = useForm<WizardValues>({
     resolver,
@@ -146,6 +151,9 @@ function WizardBody({
   const values = useWatch({ control: form.control }) as WizardValues
   const { isDirty } = form.formState
   const pending = create.isPending || update.isPending
+  useEffect(() => {
+    if (draftKey && isDirty) writeSession(draftKey, values)
+  }, [draftKey, isDirty, values])
 
   async function go(index: number) {
     if (index > step) {
@@ -190,6 +198,7 @@ function WizardBody({
           if (groups.length) await setAccess.mutateAsync({ id: created.id, groups })
           if (pendingAvatar?.preset) await setAvatar.mutateAsync({ id: created.id, preset: pendingAvatar.preset })
           else if (pendingAvatar?.file) await uploadAvatar.mutateAsync({ id: created.id, file: pendingAvatar.file })
+          if (draftKey) clearSession(draftKey)
           toast.success(t("“{{name}}” taslak olarak oluşturuldu; dene ve yayınla.", { name: created.name }))
           await navigate({
             to: "/assistants/$assistantId",
@@ -213,6 +222,7 @@ function WizardBody({
   const Shell = last ? "div" : "form"
   return (
     <div className="flex flex-col gap-6">
+      {editing && <UnsavedGuard dirty={isDirty && !pending} />}
       <div className="flex flex-col gap-3">
         <Link
           to="/assistants"

@@ -1,3 +1,4 @@
+import { useEffect } from "react"
 import { useTranslation } from "react-i18next"
 
 import { AssistantAvatar } from "@/components/shared/assistant-avatar"
@@ -6,6 +7,7 @@ import { ConversationBar } from "@/components/shared/chat/conversation-bar"
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
+import { useSessionState } from "@/lib/session-state"
 import { useConversationChat, useDeleteAllConversations, useDeleteConversation } from "@/lib/chat/hooks"
 import { k } from "@/lib/i18n"
 
@@ -37,7 +39,11 @@ export function ChatPanel({
 function CollectionChat({ collectionId, notice }: { collectionId: string; notice?: string }) {
   const { t } = useTranslation()
   const target = { kind: "collection", id: collectionId } as const
-  const chat = useConversationChat(target)
+  // Açık konuşma sekmede kalır: başka sayfaya gidip dönünce aynı konuşma açılır
+  const [opened, setOpened] = useSessionState<string | null>(`koleksiyon:${collectionId}:konusma`, null)
+  const chat = useConversationChat(target, opened)
+  const { activeId } = chat
+  useEffect(() => setOpened(activeId), [activeId, setOpened])
   const remove = useDeleteConversation()
   const removeAll = useDeleteAllConversations()
   return (
@@ -63,6 +69,8 @@ function CollectionChat({ collectionId, notice }: { collectionId: string; notice
         <ChatConversation
           key={chat.chatKey}
           initialTurns={chat.initialTurns}
+          runKey={`koleksiyon:${collectionId}:${activeId ?? "yeni"}`}
+          onConversation={chat.open}
           speaker={{
             name: t("Doküman asistanı"),
             avatar: <AssistantAvatar seed="document-assistant" name={t("Doküman asistanı")} size="sm" />,

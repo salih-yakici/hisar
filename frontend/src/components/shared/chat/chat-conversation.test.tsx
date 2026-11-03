@@ -249,3 +249,48 @@ describe("ChatConversation › Durdur", () => {
     expect(await screen.findByText(/Durdurdun/)).toBeInTheDocument()
   })
 })
+
+describe("ChatConversation › sayfadan çıkıp dönme", () => {
+  it("süren koşu kopmaz: dönünce canlı metin, bitince cevap", async () => {
+    let finish: (r: unknown) => void = () => undefined
+    const send = vi.fn(
+      (_m: unknown, onProgress?: (p: never) => void) =>
+        new Promise((resolve) => {
+          onProgress?.({ kind: "delta", text: "Yazıyor" } as never)
+          finish = resolve
+        })
+    )
+    const first = render(<ChatConversation send={send as never} intro="giriş" runKey="test:kopmaz" />)
+    await userEvent.type(screen.getByRole("textbox"), "Uzun iş{Enter}")
+    first.unmount() // başka sayfaya gidildi
+    render(<ChatConversation send={send as never} intro="giriş" runKey="test:kopmaz" />)
+    expect(screen.getByText("Uzun iş")).toBeInTheDocument()
+    expect(screen.getByText("Yazıyor")).toBeInTheDocument()
+    finish({ answer: "Bitti.", sources: [], steps: [] })
+    expect(await screen.findByText("Bitti.")).toBeInTheDocument()
+    expect(send).toHaveBeenCalledOnce()
+  })
+
+  it("kimse bakmazken biten koşu yeni konuşma açtıysa dönünce kimliği çağırana verir", async () => {
+    let finish: (r: unknown) => void = () => undefined
+    const send = vi.fn(() => new Promise((resolve) => (finish = resolve)))
+    const first = render(<ChatConversation send={send as never} intro="giriş" runKey="test:sahipsiz" />)
+    await userEvent.type(screen.getByRole("textbox"), "Soru{Enter}")
+    first.unmount()
+    finish({ answer: "Cevap.", sources: [], steps: [], conversation_id: "k-1" })
+    await new Promise((r) => setTimeout(r, 0))
+    const onConversation = vi.fn()
+    render(
+      <ChatConversation send={send as never} intro="giriş" runKey="test:sahipsiz" onConversation={onConversation} />
+    )
+    expect(onConversation).toHaveBeenCalledWith("k-1")
+  })
+
+  it("gönderilmemiş mesaj sekmede kalır", async () => {
+    const first = render(<ChatConversation send={vi.fn()} intro="giriş" runKey="test:taslak" />)
+    await userEvent.type(screen.getByRole("textbox"), "yarım kalan soru")
+    first.unmount()
+    render(<ChatConversation send={vi.fn()} intro="giriş" runKey="test:taslak" />)
+    expect(screen.getByRole("textbox")).toHaveValue("yarım kalan soru")
+  })
+})

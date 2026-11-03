@@ -268,6 +268,9 @@ function TargetChat({
     <ChatConversation
       key={chat.chatKey}
       initialTurns={chat.initialTurns}
+      // Süren koşu ve yazılmış mesaj sekmede kalır: başka sayfaya gidip dönünce kaldığı yerden
+      runKey={`sohbet:${target.kind === "general" ? "genel" : target.id}:${activeId ?? "yeni"}`}
+      onConversation={onActive}
       onNewChat={onNew}
       notice={[
         notice,
