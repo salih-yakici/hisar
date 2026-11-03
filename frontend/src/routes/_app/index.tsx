@@ -12,6 +12,9 @@ import { OnboardingCard } from "@/features/onboarding/components/onboarding-card
 import { QuickActions } from "@/features/overview/components/quick-actions"
 import { RecentActivity } from "@/features/overview/components/recent-activity"
 import { SummaryRail, type SummaryItem } from "@/features/overview/components/summary-rail"
+import { TodayStrip, lastDays, type TodayItem } from "@/features/overview/components/today-strip"
+import { useApprovals } from "@/features/approvals/hooks"
+import { useTaskApprovals } from "@/features/tasks/hooks"
 import { WelcomeBanner } from "@/features/overview/components/welcome-banner"
 import { TenantPanel } from "@/features/tenant/components/tenant-panel"
 import { flaggedAssistants, satisfactionRate } from "@/features/analytics/health"
@@ -47,6 +50,47 @@ function OverviewPage() {
   const flagged = h ? flaggedAssistants(h.assistants).length : 0
   const rate = h ? satisfactionRate(h.assistants) : null
   const change = u ? percentChange(u.totals.requests, u.previous.requests) : null
+  // Bugün ve son 7 gün (UTC; sunucunun günleri): koşu, hata oranı, onay bekleyen, jeton
+  const approvals = useApprovals(true, canManage)
+  const taskApprovals = useTaskApprovals()
+  const runs7 = h ? lastDays(h.daily, (d) => d.runs) : []
+  const errors7 = h ? lastDays(h.daily, (d) => d.errors) : []
+  const runSum = runs7.reduce((a, b) => a + b, 0)
+  const errorRate = runSum ? errors7.reduce((a, b) => a + b, 0) / runSum : null
+  const tokens7 = u ? lastDays(u.daily, (d) => d.metrics.tokens) : []
+  const waiting = (approvals.data ?? []).filter((r) => !r.mine).length + (taskApprovals.data?.length ?? 0)
+  const percent = numberFormat({ style: "percent", maximumFractionDigits: 1 })
+  const today: TodayItem[] = [
+    {
+      label: t("Bugünkü koşu"),
+      value: h ? numberFormat().format(runs7[6] ?? 0) : "—",
+      hint: t("Son 7 gün {{count}}", { count: runSum }),
+      series: runs7,
+      to: "/analytics",
+    },
+    {
+      label: t("Hata oranı (7 gün)"),
+      value: errorRate == null ? "—" : percent.format(errorRate),
+      hint: errorRate == null ? t("Henüz koşu yok") : undefined,
+      tone: errorRate == null ? "neutral" : errorRate > 0.15 ? "bad" : errorRate > 0.05 ? "warn" : "good",
+      series: runs7.map((r, i) => (r ? errors7[i] / r : 0)),
+      to: "/analytics",
+    },
+    {
+      label: t("Onayını bekleyen"),
+      value: String(waiting),
+      hint: waiting ? t("Değişiklik ve görev işlemleri") : t("Bekleyen yok"),
+      tone: waiting ? "warn" : "good",
+      to: waiting && !(taskApprovals.data?.length ?? 0) ? "/approvals" : "/tasks",
+    },
+    {
+      label: t("Bugünkü jeton"),
+      value: u ? formatCompact(tokens7[6] ?? 0) : "—",
+      hint: t("Son 7 gün {{value}}", { value: formatCompact(tokens7.reduce((a, b) => a + b, 0)) }),
+      series: tokens7,
+      to: "/analytics",
+    },
+  ]
   const summary: SummaryItem[] = [
     {
       label: t("Bu ay harcama"),
@@ -112,6 +156,8 @@ function OverviewPage() {
           }}
         />
       )}
+
+      {canManage && <TodayStrip items={today} loading={usage.isPending || health.isPending} />}
 
       <div className="grid gap-6 lg:grid-cols-4">
         <div className="min-w-0 lg:col-span-3">

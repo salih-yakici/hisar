@@ -41,6 +41,8 @@ shadcn/ui'nin `llms-full.txt` dosyası yok; bileşen detayı için
 ### Panel (yalnızca yönetici; üye Sohbet'e düşer)
 Analitiğe boğulmaz; "bugün ne var, nereye gideyim".
 - Karşılama ve başlangıç kılavuzu (tamamlanmadıysa).
+- **Bugün şeridi:** bugünkü koşu, 7 günlük hata oranı, onayını bekleyen (değişiklik + görev), bugünkü jeton; her kartta son
+  7 günün eğilim çizgisi (`Sparkline`, tek renk). Veri mevcut kullanım ve sağlık uçlarından (UTC gün).
 - **¾ hızlı erişim:** üretilmiş manzara görselli kutucuklar (koleksiyon kartlarıyla aynı `GeneratedArt`):
   Sohbet, Asistan oluştur, Doküman yükle, Dokümanlarda ara, Analitik, API anahtarı, MCP.
 - **¼ özet:** bu ay harcama (+ bütçe çubuğu), istek (30 g) ve değişim, memnuniyet, eşik aşan asistan, bekleyen

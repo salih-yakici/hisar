@@ -63,5 +63,14 @@
   "Hata ya da bulamadım eşiği aşıldı": "Error or not-found threshold exceeded",
   "Eşik aşan yok": "None over threshold",
   "Bekleyen değerlendirme adayı": "Pending evaluation candidates",
-  "Kullanıcıların paylaştığı geri bildirimler": "Feedback shared by users"
+  "Kullanıcıların paylaştığı geri bildirimler": "Feedback shared by users",
+  "Bugünkü koşu": "Runs today",
+  "Son 7 gün {{count}}": "Last 7 days: {{count}}",
+  "Hata oranı (7 gün)": "Error rate (7 days)",
+  "Henüz koşu yok": "No runs yet",
+  "Onayını bekleyen": "Awaiting your approval",
+  "Değişiklik ve görev işlemleri": "Changes and task actions",
+  "Bekleyen yok": "Nothing waiting",
+  "Bugünkü jeton": "Tokens today",
+  "Son 7 gün {{value}}": "Last 7 days: {{value}}"
 }
