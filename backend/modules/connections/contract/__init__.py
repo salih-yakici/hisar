@@ -54,6 +54,7 @@ class CatalogTool:
     description: str
     input_schema: dict
     embedded: bool = True     # gömmesi var mı (yoksa sıralanamaz, yine verilir)
+    title: str | None = None  # sunucunun verdiği okunur ad (MCP `title`); adımda katalog etiketi yoksa
 
 class ToolCatalog(Protocol):
     async def approved(self, tenant_id: UUID, slugs: tuple[str, ...]) -> list[McpServer]: ...

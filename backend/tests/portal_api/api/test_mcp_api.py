@@ -35,6 +35,17 @@ async def _approve(client, world, mcp_gw, resolver, tenant, connection_id):
                                                                      "operator:test")
 
 
+async def test_tool_labels_come_from_catalog_with_both_languages(client, idp, world):
+    """Okunur adlar katalogdan (ADR-023 eki): kart etiketi, tarayıcı, ortak alanlar, teknik alanlar."""
+    await _setup(client, idp, world)
+    labels = (await client.get("/mcp/tool-labels")).json()
+    create = labels["cards"]["atlassian-cloud"]["tools"]["createJiraIssue"]
+    assert create["act"] == {"tr": "Jira'da kayıt açma", "en": "Create a Jira issue"}
+    assert labels["cards"]["browser"]["tools"]["browser_navigate"]["arg"] == "url"
+    assert labels["fields"]["summary"] == {"tr": "Başlık", "en": "Title"} and "cloudId" in labels["technical"]
+    assert "github" not in labels["cards"]                     # etiketsiz kart: ön yüz sunucu başlığına düşer
+
+
 async def test_catalog_lists_cards_and_hides_dev_only(client, idp, world, mcp_gw, resolver):
     await _setup(client, idp, world)
     cards = {c["slug"]: c for c in (await client.get("/mcp/catalog")).json()}

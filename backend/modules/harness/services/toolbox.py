@@ -83,6 +83,7 @@ class McpBinding:
     context: str | None = None  # kurumun bağlantı bilgisi (site, varsayılan proje…)
     catalog_slug: str | None = None  # katalog kartı (ipuçları buradan)
     per_user: bool = False    # kullanıcının kendi hesabıyla (ADR-072): bağlı değilse "hesabını bağla"
+    title: str | None = None  # sunucunun verdiği okunur ad (adım etiketi, katalogda yoksa)
 
     @property
     def step(self) -> str:
@@ -101,7 +102,8 @@ class Toolbox:
         self._browser = browser
         # Tarayıcı araçları (TA): yazanlar WriteGate'e yazma bağlaması olarak görünür (onay kartı, görev kademesi)
         self._web = {n: McpBinding("", web.CONNECTION, n, s["description"], s["parameters"], web.CONNECTION_SLUG,
-                                   write=n in web.WRITE) for n, s in browser.tools().items()} if browser else {}
+                                   write=n in web.WRITE, catalog_slug=web.CONNECTION_SLUG)
+                     for n, s in browser.tools().items()} if browser else {}
         self.last_exec = None             # son kod çalıştırmasının sonucu (adım çıktısı, yalnızca portal)
         self._skills = {k.slug: k for k in skills}
         self._search, self._library = search, library
@@ -130,6 +132,13 @@ class Toolbox:
 
     def binding(self, name: str) -> McpBinding | None:
         return self._mcp.get(name) or self._web.get(name)
+
+    def label_of(self, step: str) -> tuple[str | None, str | None]:
+        """Adımın katalog kartı ve sunucu başlığı (okunur ad ön yüzde katalog etiketinden); yalnızca portal."""
+        if not self._caller.is_portal_chat:
+            return None, None
+        binding = next((b for b in (*self._mcp.values(), *self._web.values()) if b.step == step), None)
+        return (binding.catalog_slug, binding.title) if binding is not None else (None, None)
 
     def add_mcp(self, bindings: dict[str, McpBinding]) -> None:
         """`search_tools` ile açılan araçlar (ADR-048): bu çalıştırmada çağrılabilir."""

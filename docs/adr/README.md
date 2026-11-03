@@ -800,6 +800,12 @@ yurt dışı müşteriler için arayüz İngilizce de olmalı. Mevcut testler (b
 **Kapsam dışı (şimdilik).** Sunucudan gelen içerik: katalog şablonları, skill'ler, KVKK paketi ve MCP katalog
 kartları YAML'da Türkçe; asistan cevap dili kullanıcının sorusuna göre. Keycloak e-postaları Türkçe.
 
+**Ek (2026-11-03): katalog etiketleri kendi çevirisini taşır.** Bağlı sistem araçlarının okunur adları (adım, onay
+kartı) `catalog/mcp/catalog.yaml › labels`'ta `{tr, en}` çiftiyle; `tr` zorunlu, `en` yoksa Türkçe görünür. Gerekçe:
+yeni sistem bağlanınca ad kod değişmeden kataloğa eklenir; anahtar-metin kuralı ön yüz kodu içindir, katalog veri.
+Ön yüz `GET /mcp/tool-labels`'tan alır, seçili dile göre seçer; kartta etiket yoksa sunucunun verdiği araç adı (MCP
+`title`), o da yoksa ham ad. Bozuk etiket yüklemede atlanır ve loglanır.
+
 **Reddedilenler.** Anlamsal anahtar (`collections.create`): iki dosyanın (tr + en) eşzamanlı tutulması ve
 bütün testlerin yeniden yazılması gerekirdi; Türkçe birincil dil olduğu için metnin kendisi en okunur anahtar.
 Lingui/FormatJS: derleme adımı (makro) ister; i18next çalışma zamanında yeter.

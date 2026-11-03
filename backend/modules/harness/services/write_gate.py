@@ -194,8 +194,11 @@ class WriteGate(AgentMiddleware):
             saved = await run.pending.propose(tenant, ctx.caller.user, approvals.slug, binding.connection_slug,
                                               binding.tool, args, ttl, thread_id=approvals.thread,
                                               tool_call_id=call_id)
+            portal = ctx.caller.is_portal_chat
             run.result.pending_action = ProposedAction(saved.id, binding.connection, binding.tool, args,
-                                                       saved.expires_at.isoformat())
+                                                       saved.expires_at.isoformat(),
+                                                       catalog=binding.catalog_slug if portal else None,
+                                                       title=binding.title if portal else None)
             shown = step_args(binding.step, args, ctx.caller)
             await run.add_step(Step(binding.step, shown, True, None, pending=True))
             log.info("agent.tool", extra={"tool": "mcp", "ok": True, "pending": True})

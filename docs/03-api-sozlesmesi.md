@@ -415,7 +415,8 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
 - Cevap: `files: [{id, name, size, content_type}]` (sandbox'ta `output/` altına yazılanlar; sayı
   `sandbox_output_files_max`, boyut `sandbox_output_max_bytes`). Adım `run_code`: `arguments.kod`, `output`
   (kısaltılmış) yalnızca portal sohbetinde. Portal sohbetinde her adımda ayrıca `output` (araç sonucunun ilk 2 000
-  karakteri; alt görev ve alt asistanda cevabı) ve `duration_ms` (aracın süresi) vardır; API ve gömmede yok,
+  karakteri; alt görev ve alt asistanda cevabı), `duration_ms` (aracın süresi), bağlı sistem adımında ve onay kartında
+  `catalog` (katalog kartı; okunur ad `GET /mcp/tool-labels`) ve `title` (sunucunun araç adı) vardır; API ve gömmede yok,
   mühürlü ajanda sonuç yok, loglanmaz ve konuşma kaydına yazılmaz. Konuşma kaydı dosya kartlarını tutar (`messages[].files`).
 - `GET /files/{id}`: aynı kurum + üreten kullanıcı ya da owner/admin; süresi (`sandbox_output_retention_days`)
   dolmamış. `Content-Disposition: attachment`, `nosniff`, `Cache-Control: private, no-store`; html / svg gibi
@@ -663,6 +664,8 @@ POST /mcp/api/connections/{id}/try {name, arguments}  → {text, is_error}   yal
 
 ```
 GET    /mcp/catalog                       → [{slug, name, vendor, category, hosting, data_leaves, connectable, auth, description, url}]
+GET    /mcp/tool-labels                   → {fields, technical, cards: {<katalog kartı | browser>: {tools: {<araç>: {done, act, arg?}}, fields}}}
+                                             metinler {tr, en?} (ADR-023 eki); sohbet adımı ve onay kartındaki `catalog` anahtarı
 GET    /mcp/connections                   → [{id, slug, name, catalog_slug, url, hosting, status, review_note, enabled_tools, ...}]
 POST   /mcp/connections {name, catalog_slug?, url?, auth: none|bearer|api_key|basic, secret?, context?,
                          identity_mode?: tenant|user|mixed, oauth_client?: {client_id, client_secret?,

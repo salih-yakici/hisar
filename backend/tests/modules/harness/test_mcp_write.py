@@ -133,6 +133,27 @@ async def test_write_call_stops_for_approval_without_executing():
     assert row[2].thread_id                                                   # durum hangi çalıştırmada
 
 
+async def test_portal_step_and_card_carry_catalog_card_and_server_title(monkeypatch):
+    """Okunur ad katalogdan (GET /mcp/tool-labels): adım ve kart kartın kısa adını, sunucunun başlığını taşır;
+    API'de yok (dış sözleşme değişmez)."""
+    labelled = replace(SERVER, catalog_slug="atlassian-cloud")
+    titled = [replace(t, title="Create issue") if t.name == "createJiraIssue" else t for t in SPECS]
+    monkeypatch.setattr(Dir, "approved", lambda self, tenant_id, slugs: _async([labelled]))
+    monkeypatch.setattr(Dir, "tools", lambda self, tenant_id, slugs: _async(titled))
+    for caller, shown in ((PORTAL, True), (API, False)):
+        model = ScriptedModel(tool_call("jira__createJiraIssue", ARGS))
+        definition = replace(WRITE_DEF, api_write="approve") if caller is API else WRITE_DEF
+        meta = (await runner(model, definition=definition).handle(caller, ask())).body["metadata"]
+        card, step = meta["pending_action"], meta["steps"][0]
+        assert (card.get("catalog"), card.get("title")) == (("atlassian-cloud", "Create issue") if shown else
+                                                             (None, None))
+        assert (step.get("catalog"), step.get("title")) == (card.get("catalog"), card.get("title"))
+
+
+async def _async(value):
+    return value
+
+
 async def test_parallel_write_calls_make_one_proposal():
     two = {"role": "assistant", "content": None, "tool_calls": [
         {"id": "c1", "type": "function", "function": {"name": "jira__createJiraIssue", "arguments": json.dumps(ARGS)}},

@@ -51,13 +51,13 @@ def seal_step(step: Step, sealed: bool, hide_tools: bool = False) -> Step:
     tool = "skill" if step.tool.startswith("skill:") else "mcp" if hide_tools and step.tool.startswith("mcp:") \
         else step.tool
     shown = {"language": step.arguments["language"]} if step.tool == "run_code" and "language" in step.arguments else {}
-    return replace(step, tool=tool, arguments=shown, message=None, output=None)
+    return replace(step, tool=tool, arguments=shown, message=None, output=None, catalog=None, title=None)
 
 
 def step_event(step: Step) -> dict:
     """Adım → akıştaki adım olayı (canlı akıştakiyle aynı alanlar; boş olanlar yok)."""
     out: dict = {"type": "step", "tool": step.tool, "ok": step.ok, "arguments": step.arguments}
-    for name in ("error", "message", "count", "output", "link", "duration_ms"):
+    for name in ("error", "message", "count", "output", "link", "duration_ms", "catalog", "title"):
         if getattr(step, name) is not None:
             out[name] = getattr(step, name)
     for name in ("pending", "dry_run", "empty", "auto"):

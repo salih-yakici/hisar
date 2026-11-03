@@ -9,6 +9,43 @@
 # logo:    frontend/public/mcp-logos altındaki dosya adı (Simple Icons, CC0; markalar sahiplerinindir). Yoksa baş harf.
 # Araçlar bağlantı anında sunucudan okunur; yalnızca readOnlyHint: true olanlar açılabilir (ANAYASA §7.8).
 version: 1
+# labels:  araçların okunur adları (adım ve onay kartı; ADR-023 eki: katalog verisi kendi çevirisini taşır). tr zorunlu,
+#          en isteğe bağlı (yoksa Türkçesi). done: adım (geçmiş zaman), act: onay kartı başlığı; {{value}} → arg alanı.
+#          Kartta labels yoksa sunucunun verdiği araç adı (MCP title), o da yoksa ham ad görünür.
+labels:
+  fields:                # her sisteme ortak alan adları
+    summary: {tr: Başlık, en: Title}
+    title: {tr: Başlık, en: Title}
+    description: {tr: Açıklama, en: Description}
+    body: {tr: İçerik, en: Content}
+    content: {tr: İçerik, en: Content}
+    comment: {tr: Yorum, en: Comment}
+    commentBody: {tr: Yorum, en: Comment}
+    priority: {tr: Öncelik, en: Priority}
+    assignee: {tr: Atanan, en: Assignee}
+    assignee_account_id: {tr: Atanan, en: Assignee}
+    labels: {tr: Etiketler, en: Labels}
+    url: {tr: Adres, en: Address}
+    element: {tr: Öğe, en: Element}
+    text: {tr: Metin, en: Text}
+    fields: {tr: Alanlar, en: Fields}
+    values: {tr: Seçenekler, en: Options}
+    key: {tr: Tuş, en: Key}
+    additional_fields: {tr: Ek alanlar, en: Additional fields}
+  technical: [cloudId, cloud_id, target, contentFormat, content_format, slowly]   # onay kartında katlanır
+  browser:               # yerleşik web tarayıcısı (Playwright MCP)
+    tools:
+      browser_navigate_back: {done: {tr: "Önceki sayfaya döndü", en: "Went back to the previous page"}, act: {tr: "Önceki sayfaya dönme", en: "Go back to the previous page"}}
+      browser_snapshot: {done: {tr: "Sayfayı okudu", en: "Read the page"}, act: {tr: "Sayfayı okuma", en: "Read the page"}}
+      browser_wait_for: {done: {tr: "Sayfanın yüklenmesini bekledi", en: "Waited for the page"}, act: {tr: "Sayfayı bekleme", en: "Wait for the page"}}
+      browser_tabs: {done: {tr: "Sekmelere baktı", en: "Checked the tabs"}, act: {tr: "Sekme işlemi", en: "Tab action"}}
+      browser_fill_form: {done: {tr: "Formu doldurdu", en: "Filled in the form"}, act: {tr: "Formu doldurma", en: "Fill in the form"}}
+      browser_handle_dialog: {done: {tr: "Açılan pencereyi yanıtladı", en: "Answered a dialog"}, act: {tr: "Açılan pencereyi yanıtlama", en: "Answer a dialog"}}
+      browser_navigate: {done: {tr: "Sayfayı açtı: {{value}}", en: "Opened page: {{value}}"}, act: {tr: "Sayfayı açma: {{value}}", en: "Open page: {{value}}"}, arg: url}
+      browser_click: {done: {tr: "Tıkladı: {{value}}", en: "Clicked: {{value}}"}, act: {tr: "Tıklama: {{value}}", en: "Click: {{value}}"}, arg: element}
+      browser_type: {done: {tr: "Yazdı: {{value}}", en: "Typed into: {{value}}"}, act: {tr: "Yazma: {{value}}", en: "Type into: {{value}}"}, arg: element}
+      browser_select_option: {done: {tr: "Seçti: {{value}}", en: "Selected: {{value}}"}, act: {tr: "Seçme: {{value}}", en: "Select: {{value}}"}, arg: element}
+      browser_press_key: {done: {tr: "Tuşa bastı: {{value}}", en: "Pressed key: {{value}}"}, act: {tr: "Tuşa basma: {{value}}", en: "Press key: {{value}}"}, arg: key}
 servers:
   - slug: org-api
     name: Kurumunun kendi MCP sunucusu
@@ -33,6 +70,22 @@ servers:
     skills: [jql-writing, jira-issue-management, work-summary]
     description: >-
       Kendi sunucunda çalışan Jira için MCP sunucusu (kurumun kurar). Kayıt arama ve okuma araçları.
+    labels:
+      tools:
+        jira_search: {done: {tr: "Jira'da kayıt aradı", en: "Searched Jira issues"}, act: {tr: "Jira'da kayıt arama", en: "Search Jira issues"}}
+        jira_get_issue: {done: {tr: "Jira kaydını okudu", en: "Read a Jira issue"}, act: {tr: "Jira kaydını okuma", en: "Read a Jira issue"}}
+        jira_create_issue: {done: {tr: "Jira'da kayıt açtı", en: "Created a Jira issue"}, act: {tr: "Jira'da kayıt açma", en: "Create a Jira issue"}}
+        jira_update_issue: {done: {tr: "Jira kaydını güncelledi", en: "Updated a Jira issue"}, act: {tr: "Jira kaydını güncelleme", en: "Update a Jira issue"}}
+        jira_add_comment: {done: {tr: "Jira kaydına yorum ekledi", en: "Commented on a Jira issue"}, act: {tr: "Jira kaydına yorum ekleme", en: "Comment on a Jira issue"}}
+        jira_transition_issue: {done: {tr: "Jira kaydının durumunu değiştirdi", en: "Changed a Jira issue's status"}, act: {tr: "Jira kaydının durumunu değiştirme", en: "Change a Jira issue's status"}}
+      fields:
+        projectKey: {tr: Proje, en: Project}
+        project_key: {tr: Proje, en: Project}
+        issueTypeName: {tr: Kayıt türü, en: Issue type}
+        issue_type: {tr: Kayıt türü, en: Issue type}
+        issueIdOrKey: {tr: Kayıt, en: Issue}
+        issue_key: {tr: Kayıt, en: Issue}
+        transition: {tr: Yeni durum, en: New status}
   - slug: confluence-dc
     name: Confluence Data Center
     vendor: Atlassian
@@ -45,6 +98,16 @@ servers:
     description: >-
       Kendi sunucunda çalışan Confluence için MCP sunucusu. Sayfa arama ve okuma; dokümanları ayrıca
       koleksiyona yüklemeden canlı bilgi.
+    labels:
+      tools:
+        confluence_search: {done: {tr: "Confluence'ta aradı", en: "Searched Confluence"}, act: {tr: "Confluence'ta arama", en: "Search Confluence"}}
+        confluence_get_page: {done: {tr: "Confluence sayfasını okudu", en: "Read a Confluence page"}, act: {tr: "Confluence sayfasını okuma", en: "Read a Confluence page"}}
+        confluence_create_page: {done: {tr: "Confluence sayfası oluşturdu", en: "Created a Confluence page"}, act: {tr: "Confluence sayfası oluşturma", en: "Create a Confluence page"}}
+        confluence_update_page: {done: {tr: "Confluence sayfasını güncelledi", en: "Updated a Confluence page"}, act: {tr: "Confluence sayfasını güncelleme", en: "Update a Confluence page"}}
+      fields:
+        spaceId: {tr: Confluence alanı, en: Confluence space}
+        space_key: {tr: Confluence alanı, en: Confluence space}
+        parentId: {tr: Üst sayfa, en: Parent page}
   - slug: gitlab
     name: GitLab (kendi sunucun)
     vendor: GitLab
@@ -103,6 +166,30 @@ servers:
       Jira ve Confluence Cloud (Atlassian'ın barındırdığı Rovo MCP sunucusu). E-posta + "Atlassian MCP 2"
       kapsamlı API anahtarıyla; kurum yöneticisinin Atlassian'da API anahtarı erişimini açması gerekir. Kayıt arama
       ve okuma; kayıt açma, yorum gibi yazma araçları yalnızca kullanıcı onayıyla.
+    labels:
+      tools:
+        searchJiraIssuesUsingJql: {done: {tr: "Jira'da kayıt aradı", en: "Searched Jira issues"}, act: {tr: "Jira'da kayıt arama", en: "Search Jira issues"}}
+        getJiraIssue: {done: {tr: "Jira kaydını okudu", en: "Read a Jira issue"}, act: {tr: "Jira kaydını okuma", en: "Read a Jira issue"}}
+        createJiraIssue: {done: {tr: "Jira'da kayıt açtı", en: "Created a Jira issue"}, act: {tr: "Jira'da kayıt açma", en: "Create a Jira issue"}}
+        editJiraIssue: {done: {tr: "Jira kaydını güncelledi", en: "Updated a Jira issue"}, act: {tr: "Jira kaydını güncelleme", en: "Update a Jira issue"}}
+        addCommentToJiraIssue: {done: {tr: "Jira kaydına yorum ekledi", en: "Commented on a Jira issue"}, act: {tr: "Jira kaydına yorum ekleme", en: "Comment on a Jira issue"}}
+        transitionJiraIssue: {done: {tr: "Jira kaydının durumunu değiştirdi", en: "Changed a Jira issue's status"}, act: {tr: "Jira kaydının durumunu değiştirme", en: "Change a Jira issue's status"}}
+        getVisibleJiraProjects: {done: {tr: "Jira projelerine baktı", en: "Looked up Jira projects"}, act: {tr: "Jira projelerine bakma", en: "Look up Jira projects"}}
+        searchConfluenceUsingCql: {done: {tr: "Confluence'ta aradı", en: "Searched Confluence"}, act: {tr: "Confluence'ta arama", en: "Search Confluence"}}
+        getConfluencePage: {done: {tr: "Confluence sayfasını okudu", en: "Read a Confluence page"}, act: {tr: "Confluence sayfasını okuma", en: "Read a Confluence page"}}
+        createConfluencePage: {done: {tr: "Confluence sayfası oluşturdu", en: "Created a Confluence page"}, act: {tr: "Confluence sayfası oluşturma", en: "Create a Confluence page"}}
+        updateConfluencePage: {done: {tr: "Confluence sayfasını güncelledi", en: "Updated a Confluence page"}, act: {tr: "Confluence sayfasını güncelleme", en: "Update a Confluence page"}}
+      fields:
+        projectKey: {tr: Proje, en: Project}
+        project_key: {tr: Proje, en: Project}
+        issueTypeName: {tr: Kayıt türü, en: Issue type}
+        issue_type: {tr: Kayıt türü, en: Issue type}
+        issueIdOrKey: {tr: Kayıt, en: Issue}
+        issue_key: {tr: Kayıt, en: Issue}
+        transition: {tr: Yeni durum, en: New status}
+        spaceId: {tr: Confluence alanı, en: Confluence space}
+        space_key: {tr: Confluence alanı, en: Confluence space}
+        parentId: {tr: Üst sayfa, en: Parent page}
   - slug: notion
     name: Notion
     vendor: Notion

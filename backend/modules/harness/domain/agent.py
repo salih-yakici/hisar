@@ -42,6 +42,8 @@ class Step:
     children: tuple[Step, ...] = ()   # alt asistanın adımları (ADR-047; `assistant:<ad>` adımında)
     link: str | None = None       # `auth_required`: kullanıcının kendi hesabını bağlaması gereken bağlantı (ADR-072)
     duration_ms: int | None = None    # aracın çalışma süresi (adım ayrıntısı; yavaş adım görünsün)
+    catalog: str | None = None    # bağlı sistemin katalog kartı (okunur ad katalog etiketinden; yalnızca portal)
+    title: str | None = None      # sunucunun verdiği araç adı (katalogda etiket yoksa; yalnızca portal)
 
 
 @dataclass(frozen=True)
@@ -54,6 +56,8 @@ class ProposedAction:
     arguments: dict               # kullanıcının kendi verisi; kartta gösterilir, loglanmaz (ANAYASA §7.7)
     expires_at: str               # ISO 8601
     via: tuple[str, ...] = ()     # alt asistan zinciri (ADR-054): öneriyi yapan alt asistan(lar), üstten alta
+    catalog: str | None = None    # katalog kartı ve sunucu başlığı (onay kartının okunur adı; yalnızca portal)
+    title: str | None = None
 
 
 @dataclass(frozen=True)

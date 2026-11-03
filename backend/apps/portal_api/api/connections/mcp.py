@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import RedirectResponse
 
 from apps.portal_api.api.connections.schemas import (
@@ -24,6 +24,7 @@ from apps.portal_api.api.connections.schemas import (
     McpToolOut,
     McpToolsIn,
     McpToolsOut,
+    ToolLabelsOut,
     ToolRuleConditionIO,
     ToolRuleIn,
     ToolRuleOut,
@@ -73,6 +74,12 @@ async def catalog(principal: Principal = Depends(current_principal), svc: McpCon
                           context_placeholder=c.context_placeholder, context_required=c.context_required,
                           logo=c.logo)
             for c in svc.catalog()]
+
+
+@router.get("/tool-labels", response_model=ToolLabelsOut)
+async def tool_labels(request: Request, principal: Principal = Depends(current_principal)):
+    """Bağlı sistem araçlarının okunur adları, katalogdan (açılışta okunur): adım ve onay kartı."""
+    return request.app.state.tool_labels
 
 
 @router.get("/connections", response_model=list[McpConnectionOut])

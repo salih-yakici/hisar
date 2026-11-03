@@ -24,7 +24,7 @@ async def test_ask_mints_tenant_chat_key_with_groups_and_reuses_it(client, idp, 
     assert body["steps"] == [{"tool": "search_documents", "arguments": {"query": "yıllık izin"}, "ok": True,
                              "error": None, "pending": False, "message": None,
                              "count": None, "empty": False, "dry_run": False, "output": None, "steps": [], "link": None,
-                             "duration_ms": None}]
+                             "duration_ms": None, "catalog": None, "title": None}]
     call = assistants.calls[0]
     assert call["assistant"] == "assistant:document-assistant" and [str(c) for c in call["collection_ids"]] == [col["id"]]
     assert call["groups"] == ("yonetim", "ik")                               # aramadaki gruplarla aynı kural

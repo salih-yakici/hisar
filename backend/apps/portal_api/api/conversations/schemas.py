@@ -83,6 +83,8 @@ class ChatStepOut(BaseModel):
     steps: list["ChatStepOut"] = Field(default_factory=list)   # alt asistanın adımları (ADR-047)
     link: str | None = None           # auth_required: kullanıcının bağlaması gereken bağlantı (ADR-072)
     duration_ms: int | None = None    # aracın çalışma süresi
+    catalog: str | None = None        # bağlı sistemin katalog kartı (okunur ad: GET /mcp/tool-labels)
+    title: str | None = None          # sunucunun verdiği araç adı (katalogda etiket yoksa)
 
 
 class ChatFileOut(BaseModel):
@@ -101,6 +103,8 @@ class ChatPendingActionOut(BaseModel):
     arguments: dict
     expires_at: datetime
     via: list[str] = Field(default_factory=list)    # öneriyi yapan alt asistan zinciri (ADR-054)
+    catalog: str | None = None                       # katalog kartı (okunur ad: GET /mcp/tool-labels)
+    title: str | None = None                         # sunucunun verdiği araç adı
 
 
 class ChatActionOut(BaseModel):

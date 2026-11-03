@@ -52,13 +52,15 @@ def pending_out(p) -> ChatPendingActionOut | None:
     if p is None:
         return None
     return ChatPendingActionOut(id=p.id, connection=p.connection, tool=p.tool, arguments=p.arguments,
-                                expires_at=p.expires_at, via=list(getattr(p, "via", ())))
+                                expires_at=p.expires_at, via=list(getattr(p, "via", ())),
+                                catalog=getattr(p, "catalog", None), title=getattr(p, "title", None))
 
 
 def step_out(s: ChatStep) -> ChatStepOut:
     return ChatStepOut(tool=s.tool, arguments=s.arguments, ok=s.ok, error=s.error, pending=s.pending,
                        message=s.message, count=s.count, empty=s.empty, dry_run=s.dry_run, output=s.output,
-                       steps=[step_out(c) for c in s.children], link=s.link, duration_ms=s.duration_ms)
+                       steps=[step_out(c) for c in s.children], link=s.link, duration_ms=s.duration_ms,
+                       catalog=s.catalog, title=s.title)
 
 
 _HEADERS = {"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"}

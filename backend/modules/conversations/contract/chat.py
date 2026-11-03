@@ -45,6 +45,8 @@ class ChatStep:
     children: tuple[ChatStep, ...] = ()   # alt asistanın adımları (ADR-047)
     link: str | None = None           # auth_required: kullanıcının bağlaması gereken bağlantının kısa adı (ADR-072)
     duration_ms: int | None = None    # aracın çalışma süresi
+    catalog: str | None = None        # bağlı sistemin katalog kartı (okunur ad katalog etiketinden)
+    title: str | None = None          # sunucunun verdiği araç adı (katalogda etiket yoksa)
 
 
 @dataclass(frozen=True)
@@ -65,6 +67,8 @@ class PendingActionInfo:
     arguments: dict
     expires_at: datetime
     via: tuple[str, ...] = ()      # öneriyi yapan alt asistan zinciri (ADR-054), üstten alta kısa adlar
+    catalog: str | None = None     # katalog kartı ve sunucu başlığı (kartın okunur adı)
+    title: str | None = None
 
 
 @dataclass(frozen=True)

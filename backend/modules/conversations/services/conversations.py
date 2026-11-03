@@ -185,7 +185,9 @@ class ConversationService:
             p = answer.pending_action
             stored_action = {"pending": {"id": str(p.id), "connection": p.connection, "tool": p.tool,
                                          "arguments": p.arguments, "expires_at": p.expires_at.isoformat(),
-                                         **({"via": list(p.via)} if p.via else {})}}
+                                         **({"via": list(p.via)} if p.via else {}),
+                                         **({"catalog": p.catalog} if p.catalog else {}),
+                                         **({"title": p.title} if p.title else {})}}
         elif answer.action is not None:
             stored_action = {"decision": {"id": str(answer.action.id), "status": answer.action.status}}
         turn = [StoredMessage(0, "user", question),

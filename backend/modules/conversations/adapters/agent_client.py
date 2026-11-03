@@ -279,7 +279,11 @@ def _step(d: dict, tool: str) -> ChatStep:
                     d["output"][:4000] if isinstance(d.get("output"), str) else None,
                     tuple(_step(c, str(c.get("tool", ""))) for c in d.get("steps") or () if isinstance(c, dict)),
                     d["link"][:40] if isinstance(d.get("link"), str) else None,
-                    _ms(d.get("duration_ms")))
+                    _ms(d.get("duration_ms")), _label(d.get("catalog")), _label(d.get("title")))
+
+
+def _label(v: object) -> str | None:
+    return (" ".join(v.split())[:120] or None) if isinstance(v, str) else None
 
 
 def _ms(v: object) -> int | None:
@@ -306,7 +310,8 @@ def _pending(meta: dict) -> PendingActionInfo | None:
                                  str(raw.get("tool") or "")[:120],
                                  raw["arguments"] if isinstance(raw.get("arguments"), dict) else {},
                                  datetime.fromisoformat(str(raw["expires_at"])),
-                                 tuple(str(v)[:80] for v in raw.get("via") or () if isinstance(v, str))[:3])
+                                 tuple(str(v)[:80] for v in raw.get("via") or () if isinstance(v, str))[:3],
+                                 _label(raw.get("catalog")), _label(raw.get("title")))
     except (KeyError, ValueError):
         return None
 

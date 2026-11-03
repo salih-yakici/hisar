@@ -25,7 +25,8 @@ _OPEN = """
      WHERE t.tenant_id = :t AND c.status = 'approved' AND c.slug = ANY(:slugs)
        AND (t.name = ANY(c.enabled_tools) OR t.name = ANY(c.write_tools))
 """
-_TOOLS = text(f"SELECT c.slug, t.name, t.description, t.input_schema, t.embedding IS NOT NULL AS embedded {_OPEN}"
+_TOOLS = text(f"SELECT c.slug, t.name, t.description, t.input_schema, t.embedding IS NOT NULL AS embedded, t.title "
+              f"{_OPEN}"
               " ORDER BY c.slug, t.name")
 _RANK = text(f"SELECT c.slug, t.name, 1 - (t.embedding <=> CAST(:v AS vector)) AS score {_OPEN}"
              " AND t.embedding IS NOT NULL ORDER BY t.embedding <=> CAST(:v AS vector) LIMIT :n")
@@ -55,7 +56,7 @@ class PgToolCatalog:
             return []
         async with tenant_session(self._sessions, tenant_id) as s:
             rows = await s.execute(_TOOLS, {"t": tenant_id, "slugs": list(slugs)})
-        return [CatalogTool(r.slug, r.name, r.description, r.input_schema, r.embedded) for r in rows]
+        return [CatalogTool(r.slug, r.name, r.description, r.input_schema, r.embedded, r.title) for r in rows]
 
     async def rank(self, tenant_id: UUID, slugs: tuple[str, ...], vector: list[float],
                    limit: int) -> list[tuple[str, str, float]]:

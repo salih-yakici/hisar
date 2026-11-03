@@ -154,9 +154,11 @@ def test_pending_action_carries_delegate_chain():
 
 
 async def test_step_duration_is_kept_only_when_a_valid_count_of_ms():
-    steps = [{"tool": "calculate", "arguments": {}, "ok": True, "duration_ms": 1250, "output": "2"},
+    steps = [{"tool": "calculate", "arguments": {}, "ok": True, "duration_ms": 1250, "output": "2",
+              "catalog": "atlassian-cloud", "title": "  Create   issue "},
              {"tool": "calculate", "arguments": {}, "ok": True, "duration_ms": -1},
              {"tool": "calculate", "arguments": {}, "ok": True, "duration_ms": True}]
     values = {**VALUES, "hisar": {**VALUES["hisar"], "steps": steps}}
     out = await AgentServiceClient(StubRuns(values)).ask("sk-chat", "assistant:dokuman", MSGS, {})
     assert [s.duration_ms for s in out.steps] == [1250, None, None] and out.steps[0].output == "2"
+    assert (out.steps[0].catalog, out.steps[0].title, out.steps[1].catalog) == ("atlassian-cloud", "Create issue", None)

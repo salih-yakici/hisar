@@ -20,7 +20,7 @@ import json
 import logging
 import time
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware, ToolCallRequest
@@ -91,6 +91,9 @@ class ToolRun:
 
     async def add_step(self, step: Step) -> None:
         """Adımın tek yolu: mühürlü ajanda içeriği ayıklanır (MP adım 4b), sonuca eklenir ve akışa yayılır."""
+        if step.tool.startswith("mcp:") and step.catalog is None:
+            catalog, title = self.toolbox.label_of(step.tool)
+            step = replace(step, catalog=catalog, title=title)
         shown = run_trail.seal_step(step, self.assistant.sealed, self.assistant.hide_tools)
         self.result.steps.append(shown)
         await self.emit(run_trail.step_event(shown))

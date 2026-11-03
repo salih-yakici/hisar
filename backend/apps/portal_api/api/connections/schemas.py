@@ -248,3 +248,26 @@ class McpContextIn(BaseModel):
 class McpToolsIn(BaseModel):
     tools: list[str] = Field(default_factory=list, max_length=50)
     write_tools: list[str] | None = Field(default=None, max_length=50)   # yoksa değişmez
+
+
+class LabelTextOut(BaseModel):
+    tr: str
+    en: str | None = None
+
+
+class ToolLabelOut(BaseModel):
+    done: LabelTextOut                    # adım (geçmiş zaman)
+    act: LabelTextOut                     # onay kartı başlığı
+    arg: str | None = None                # metindeki {{value}} bu bağımsız değişkenden
+
+
+class CardLabelsOut(BaseModel):
+    tools: dict[str, ToolLabelOut]
+    fields: dict[str, LabelTextOut]
+
+
+class ToolLabelsOut(BaseModel):
+    """Katalogdaki okunur adlar (adım ve onay kartı); kart anahtarı adımın `catalog` alanı."""
+    fields: dict[str, LabelTextOut]       # her sisteme ortak alan adları
+    technical: list[str]                  # onay kartında katlanan teknik alanlar
+    cards: dict[str, CardLabelsOut]

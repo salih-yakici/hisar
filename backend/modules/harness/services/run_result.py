@@ -45,6 +45,7 @@ def step_out(s: Step) -> dict:
             **({"count": s.count} if s.count is not None else {}), **({"empty": True} if s.empty else {}),
             **({"message": s.message} if s.message else {}), **({"link": s.link} if s.link else {}),
             **({"duration_ms": s.duration_ms} if s.duration_ms is not None else {}),
+            **({"catalog": s.catalog} if s.catalog else {}), **({"title": s.title} if s.title else {}),
             **({"steps": [step_out(c) for c in s.children]} if s.children else {})}
 
 
@@ -67,6 +68,7 @@ def completion(model: str, result: AgentResult) -> dict:
                        **({"output": s.output} if s.output else {}),
                        **({"link": s.link} if s.link else {}),
                        **({"duration_ms": s.duration_ms} if s.duration_ms is not None else {}),
+                       **({"catalog": s.catalog} if s.catalog else {}), **({"title": s.title} if s.title else {}),
                        **({"steps": [step_out(c) for c in s.children]} if s.children else {})}
                       for s in result.steps],
             **({"recorded": result.recorded} if result.recorded else {}),
@@ -88,7 +90,9 @@ def completion(model: str, result: AgentResult) -> dict:
             **({"attachments": {"truncated": True}} if result.attachments_truncated else {}),
             **({"pending_action": {"id": str(a.id), "connection": a.connection, "tool": a.tool,
                                    "arguments": a.arguments, "expires_at": a.expires_at,
-                                   **({"via": list(a.via)} if a.via else {})}}
+                                   **({"via": list(a.via)} if a.via else {}),
+                                   **({"catalog": a.catalog} if a.catalog else {}),
+                                   **({"title": a.title} if a.title else {})}}
                if (a := result.pending_action) else {}),
             **({"action": {"id": str(d.id), "status": d.status}} if (d := result.decision) else {}),
         },

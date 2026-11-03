@@ -1,12 +1,16 @@
 """MCP marketplace kartları dosyadan (catalog/mcp/catalog.yaml): açılışta doğrulanır."""
 from __future__ import annotations
 
+import logging
 import re
 from pathlib import Path
 
 import yaml
 
 from modules.connections.contract import CatalogServer
+from modules.connections.domain.tool_labels import parse_tool_labels
+
+log = logging.getLogger("hisar.mcp")
 
 LOGO = re.compile(r"[a-z0-9][a-z0-9-]{0,40}\.(svg|png)")   # yalnızca dosya adı: yol ya da dış adres değil
 
@@ -33,3 +37,11 @@ def load_mcp_catalog(path: Path) -> dict[str, CatalogServer]:
             raise ValueError(f"mcp kataloğu: aynı slug iki kez ({server.slug})")
         out[server.slug] = server
     return out
+
+
+def load_tool_labels(path: Path) -> dict:
+    """Araçların okunur adları (adım, onay kartı). Bozuk etiket atlanır ve loglanır; servis yine açılır."""
+    labels, issues = parse_tool_labels(yaml.safe_load(path.read_text(encoding="utf-8")) or {})
+    for issue in issues:
+        log.warning("mcp.catalog_label_invalid", extra={"issue": issue})
+    return labels

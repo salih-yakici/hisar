@@ -1865,6 +1865,30 @@
         "title": "AvatarPresetIn",
         "type": "object"
       },
+      "CardLabelsOut": {
+        "properties": {
+          "fields": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LabelTextOut"
+            },
+            "title": "Fields",
+            "type": "object"
+          },
+          "tools": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ToolLabelOut"
+            },
+            "title": "Tools",
+            "type": "object"
+          }
+        },
+        "required": [
+          "tools",
+          "fields"
+        ],
+        "title": "CardLabelsOut",
+        "type": "object"
+      },
       "ChangeDecisionIn": {
         "properties": {
           "note": {
@@ -2337,6 +2361,17 @@
             "title": "Arguments",
             "type": "object"
           },
+          "catalog": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalog"
+          },
           "connection": {
             "title": "Connection",
             "type": "string"
@@ -2350,6 +2385,17 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           },
           "tool": {
             "title": "Tool",
@@ -2423,6 +2469,17 @@
             "additionalProperties": true,
             "title": "Arguments",
             "type": "object"
+          },
+          "catalog": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalog"
           },
           "count": {
             "anyOf": [
@@ -2515,6 +2572,17 @@
             },
             "title": "Steps",
             "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           },
           "tool": {
             "title": "Tool",
@@ -5379,6 +5447,30 @@
           "updated_at"
         ],
         "title": "InstallationOut",
+        "type": "object"
+      },
+      "LabelTextOut": {
+        "properties": {
+          "en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "En"
+          },
+          "tr": {
+            "title": "Tr",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tr"
+        ],
+        "title": "LabelTextOut",
         "type": "object"
       },
       "LastEvalOut": {
@@ -9970,6 +10062,66 @@
         ],
         "title": "TenantStatus",
         "type": "string"
+      },
+      "ToolLabelOut": {
+        "properties": {
+          "act": {
+            "$ref": "#/components/schemas/LabelTextOut"
+          },
+          "arg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arg"
+          },
+          "done": {
+            "$ref": "#/components/schemas/LabelTextOut"
+          }
+        },
+        "required": [
+          "done",
+          "act"
+        ],
+        "title": "ToolLabelOut",
+        "type": "object"
+      },
+      "ToolLabelsOut": {
+        "description": "Katalogdaki okunur adlar (adım ve onay kartı); kart anahtarı adımın `catalog` alanı.",
+        "properties": {
+          "cards": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CardLabelsOut"
+            },
+            "title": "Cards",
+            "type": "object"
+          },
+          "fields": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LabelTextOut"
+            },
+            "title": "Fields",
+            "type": "object"
+          },
+          "technical": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Technical",
+            "type": "array"
+          }
+        },
+        "required": [
+          "fields",
+          "technical",
+          "cards"
+        ],
+        "title": "ToolLabelsOut",
+        "type": "object"
       },
       "ToolRuleConditionIO": {
         "properties": {
@@ -16339,6 +16491,25 @@
           }
         },
         "summary": "Update Rule"
+      }
+    },
+    "/mcp/tool-labels": {
+      "get": {
+        "description": "Bağlı sistem araçlarının okunur adları, katalogdan (açılışta okunur): adım ve onay kartı.",
+        "operationId": "tool_labels_mcp_tool_labels_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolLabelsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Tool Labels"
       }
     },
     "/memory": {

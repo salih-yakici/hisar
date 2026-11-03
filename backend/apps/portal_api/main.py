@@ -41,7 +41,7 @@ from hisar_core.db import make_engine
 from hisar_core.jobs import Queue
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.log import configure_logging
-from modules.connections.adapters.mcp_catalog import load_mcp_catalog
+from modules.connections.adapters.mcp_catalog import load_mcp_catalog, load_tool_labels
 from modules.connections.contract import TEAM_SYNC_QUEUE
 from modules.connections.workflows import events as _connection_events  # noqa: F401 — tüketici kaydı
 from modules.connections.workflows import team as team_workflow
@@ -80,6 +80,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
         app.state.skills = load_skills(settings.catalog_dir / "skills")
         app.state.guardrail_pack = load_pack(settings.catalog_dir / "guardrails" / "kvkk.yaml")
         app.state.mcp_catalog = load_mcp_catalog(settings.catalog_dir / "mcp" / "catalog.yaml")
+        app.state.tool_labels = load_tool_labels(settings.catalog_dir / "mcp" / "catalog.yaml")
         unknown = {k for c in app.state.mcp_catalog.values() for k in c.skills} - set(app.state.skills)
         if unknown:                                   # kart olmayan skill önermesin (ADR-045)
             raise RuntimeError(f"mcp kataloğu: bilinmeyen skill {sorted(unknown)}")

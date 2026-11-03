@@ -1977,6 +1977,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mcp/tool-labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tool Labels
+         * @description Bağlı sistem araçlarının okunur adları, katalogdan (açılışta okunur): adım ve onay kartı.
+         */
+        get: operations["tool_labels_mcp_tool_labels_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/memory": {
         parameters: {
             query?: never;
@@ -3933,6 +3953,17 @@ export interface components {
             /** Preset */
             preset: string;
         };
+        /** CardLabelsOut */
+        CardLabelsOut: {
+            /** Fields */
+            fields: {
+                [key: string]: components["schemas"]["LabelTextOut"];
+            };
+            /** Tools */
+            tools: {
+                [key: string]: components["schemas"]["ToolLabelOut"];
+            };
+        };
         /** ChangeDecisionIn */
         ChangeDecisionIn: {
             /** Note */
@@ -4106,6 +4137,8 @@ export interface components {
             arguments: {
                 [key: string]: unknown;
             };
+            /** Catalog */
+            catalog?: string | null;
             /** Connection */
             connection: string;
             /**
@@ -4118,6 +4151,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Title */
+            title?: string | null;
             /** Tool */
             tool: string;
             /** Via */
@@ -4145,6 +4180,8 @@ export interface components {
             arguments: {
                 [key: string]: unknown;
             };
+            /** Catalog */
+            catalog?: string | null;
             /** Count */
             count?: number | null;
             /**
@@ -4176,6 +4213,8 @@ export interface components {
             pending: boolean;
             /** Steps */
             steps?: components["schemas"]["ChatStepOut"][];
+            /** Title */
+            title?: string | null;
             /** Tool */
             tool: string;
         };
@@ -5271,6 +5310,13 @@ export interface components {
             updated_at: string | null;
             /** Version */
             version: number;
+        };
+        /** LabelTextOut */
+        LabelTextOut: {
+            /** En */
+            en?: string | null;
+            /** Tr */
+            tr: string;
         };
         /** LastEvalOut */
         LastEvalOut: {
@@ -7040,6 +7086,29 @@ export interface components {
          * @enum {string}
          */
         TenantStatus: "pending_approval" | "provisioning" | "active" | "suspended" | "rejected";
+        /** ToolLabelOut */
+        ToolLabelOut: {
+            act: components["schemas"]["LabelTextOut"];
+            /** Arg */
+            arg?: string | null;
+            done: components["schemas"]["LabelTextOut"];
+        };
+        /**
+         * ToolLabelsOut
+         * @description Katalogdaki okunur adlar (adım ve onay kartı); kart anahtarı adımın `catalog` alanı.
+         */
+        ToolLabelsOut: {
+            /** Cards */
+            cards: {
+                [key: string]: components["schemas"]["CardLabelsOut"];
+            };
+            /** Fields */
+            fields: {
+                [key: string]: components["schemas"]["LabelTextOut"];
+            };
+            /** Technical */
+            technical: string[];
+        };
         /** ToolRuleConditionIO */
         ToolRuleConditionIO: {
             /** Field */
@@ -11358,6 +11427,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tool_labels_mcp_tool_labels_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolLabelsOut"];
                 };
             };
         };
