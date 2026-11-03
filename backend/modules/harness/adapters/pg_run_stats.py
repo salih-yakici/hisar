@@ -121,6 +121,17 @@ class PgAssistantRunRepository:
             self._p(start, end, n=limit))
         return [dict(r._mapping) for r in rows]
 
+    async def value(self, start: date, end: date) -> list[dict]:
+        """Değer raporu (KK-C): asistan başına tamamlanan iş (cevaplanan koşu; onaya duran ilk yarı sayılmaz, devamı
+        sayılır), görev koşusu ve kullanan kişi. Değerlendirme ve önizleme iş değildir."""
+        rows = await self._s.execute(text(f"""
+            SELECT assistant_slug,
+                   count(*) FILTER (WHERE outcome = 'answered' AND finish IS DISTINCT FROM 'approval') AS done,
+                   count(*) FILTER (WHERE channel = 'task') AS task_runs,
+                   count(DISTINCT user_subject) AS people
+              FROM runs WHERE {_RANGE} GROUP BY assistant_slug"""), self._p(start, end))
+        return [dict(r._mapping) for r in rows]
+
     async def tokens_since(self, since: datetime, subject: str | None = None) -> dict[str, int]:
         """Kişi başına `since`'ten bu yana token (KK bütçe çubuğu; denetimle aynı dönem ve dizin)."""
         rows = await self._s.execute(text("""

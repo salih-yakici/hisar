@@ -141,6 +141,47 @@ class UsageLimitOut(BaseModel):
     set_by: Literal["tenant", "operator"] | None
 
 
+class ValueTotalsOut(BaseModel):
+    hours: float                    # tahmini kazanılan süre: iş × dakika / 60
+    done: int                       # tamamlanan iş (cevaplanan koşu; değerlendirme / önizleme hariç)
+    writes: int                     # bağlı sistemlere yazılan (onaylanıp çalışan) işlem
+    rejected: int
+    auto_writes: int                # görevin onaysız yazması (kademe 3–4)
+    task_runs: int
+    liked: int
+    disliked: int
+
+
+class AssistantValueOut(BaseModel):
+    slug: str
+    name: str
+    assistant_id: UUID | None = None    # yerleşik asistanda yok (dakika düzenlenmez)
+    done: int
+    task_runs: int
+    people: int
+    writes: int
+    rejected: int
+    liked: int
+    disliked: int
+    minutes: int                    # bir işin tahmini kazancı (dk)
+    custom: bool                    # kurumun girdiği; değilse önerilen varsayılan
+    hours: float
+
+
+class ValueOut(BaseModel):
+    """Değer raporu (KK-C): asistanların kuruma kazandırdığı; süre tahminidir."""
+    start: date
+    end: date
+    default_minutes: int
+    totals: ValueTotalsOut
+    previous: ValueTotalsOut
+    assistants: list[AssistantValueOut]
+
+
+class ValueMinutesIn(BaseModel):
+    minutes: int | None = Field(default=None, ge=0, le=600)   # None: önerilen varsayılana dön
+
+
 class RunSummaryOut(BaseModel):
     """Koşu izi (ADR-050): içeriksiz koşu satırı."""
     id: UUID

@@ -15,6 +15,7 @@ import type { ExplorerTab } from "@/features/analytics/components/entity-explore
 import { HealthHeatmap } from "@/features/analytics/components/health-heatmap"
 import { StatCard } from "@/features/analytics/components/stat-card"
 import { UsersPanel } from "@/features/analytics/components/users-panel"
+import { ValuePanel } from "@/features/analytics/components/value-panel"
 import { usageCsv } from "@/features/analytics/csv"
 import { flaggedAssistants, satisfactionRate } from "@/features/analytics/health"
 import { useAssistantHealth } from "@/features/analytics/hooks/use-assistant-health"
@@ -102,6 +103,7 @@ export function TenantView({
   return (
     <>
       <AttentionStrip items={attention} />
+      <ValuePanel range={range} />
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
         <StatCard
           label={t("İstek")}

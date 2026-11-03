@@ -268,3 +268,34 @@ async def test_reliability_counts_retry_reasons_without_eval(app_engine, tenants
     async with tenant_session(async_sessionmaker(app_engine), tenant) as s:
         rows = await PgAssistantRunRepository(s, tenant).reliability(TODAY - timedelta(days=1), TODAY, "jira")
     assert [(r["reason"], r["n"]) for r in rows] == [("announced_action", 2), ("fabricated_approval", 1)]
+
+
+async def test_value_counts_done_work_and_writes(app_engine, tenants):
+    """KK-C: tamamlanan iş (onaya duran ilk yarı sayılmaz, değerlendirme / önizleme iş değil), görev koşusu, kişi;
+    karar verilmiş yazma işlemleri asistan başına."""
+    from dataclasses import replace
+
+    from modules.harness.adapters.pending_actions_db import DbPendingActions
+    from modules.harness.adapters.pg_action_approvals import PgActionApprovals
+    from modules.platform.adapters.pg_audit import PgAuditLog
+
+    acme = tenants["acme"]["tenant"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    log = DbRunLog(sessions)
+    await log.record(acme, replace(_run(slug="kd-a"), user_subject="u-1"))
+    await log.record(acme, replace(_run(slug="kd-a", channel="task"), user_subject="u-2"))
+    await log.record(acme, replace(_run(slug="kd-a"), finish="approval"))                    # onayda durdu
+    await log.record(acme, _run(slug="kd-a", channel="eval"))
+    await log.record(acme, _run(slug="kd-a", channel="preview"))
+    pending = DbPendingActions(sessions, PgAuditLog)
+    for approve in (True, True, False):
+        action = await pending.propose(acme, "u-1", "kd-a", "jira", "createJiraIssue", {}, 900)
+        await pending.decide(acme, action.id, "u-1", "kd-a", approve)
+    async with tenant_session(sessions, acme) as s:
+        (row,) = [r for r in await PgAssistantRunRepository(s, acme).value(TODAY - timedelta(days=1), TODAY)
+                  if r["assistant_slug"] == "kd-a"]
+        writes, auto = await PgActionApprovals(s, acme).write_counts(NOW - timedelta(days=1), NOW + timedelta(days=1))
+    assert (row["done"], row["task_runs"], row["people"]) == (2, 1, 2)
+    assert writes["kd-a"] == (2, 1) and auto == 0
+    async with tenant_session(sessions, acme) as s:          # görev sayımları (runs_today) başka testte
+        await s.execute(text("DELETE FROM runs WHERE tenant_id = :t AND assistant_slug = 'kd-a'"), {"t": acme})

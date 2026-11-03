@@ -412,6 +412,7 @@ class _FakeActions:
 
     def __init__(self, world, tenant_id) -> None:
         self._rows = world.__dict__.setdefault("actions", {}).setdefault(tenant_id, {})
+        self._rows_w = world.__dict__.setdefault("write_counts", {}).setdefault(tenant_id, {})
 
     async def get(self, action_id, *, lock=False):
         return self._rows.get(action_id)
@@ -419,6 +420,9 @@ class _FakeActions:
     async def set_request(self, action_id, request_id):
         from dataclasses import replace
         self._rows[action_id] = replace(self._rows[action_id], second_request=request_id)
+
+    async def write_counts(self, start, end):
+        return self._rows_w.get("writes", {}), self._rows_w.get("auto", 0)
 
     async def approve_second(self, action_id, by):
         from dataclasses import replace
@@ -527,7 +531,8 @@ class _FakeUoW:
     async def effective_limits(self):
         budget = await self.limits.effective(self._tenant_id)            # KK: kurum sahibinin ayarı geri okunur
         return {**PLATFORM_LIMITS, Limit.USER_MONTHLY_TOKENS: budget[Limit.USER_MONTHLY_TOKENS],
-                Limit.USER_BUDGET_WARN_PCT: budget[Limit.USER_BUDGET_WARN_PCT], Limit.KEY_CREATE_PER_DAY: 10, Limit.KEYS_PER_TENANT: self._w.keys_per_tenant,
+                Limit.USER_BUDGET_WARN_PCT: budget[Limit.USER_BUDGET_WARN_PCT],
+                Limit.VALUE_MINUTES_PER_RUN: budget[Limit.VALUE_MINUTES_PER_RUN], Limit.KEY_CREATE_PER_DAY: 10, Limit.KEYS_PER_TENANT: self._w.keys_per_tenant,
                 Limit.INVITES_PER_DAY: 20, Limit.USERS_PER_TENANT: self._w.users_per_tenant,
                 Limit.COLLECTIONS_PER_TENANT: self._w.collections_per_tenant,
                 Limit.DOCUMENTS_PER_COLLECTION: self._w.documents_per_collection,
@@ -895,6 +900,12 @@ class _FakeAssistants:
                       if a.archived_at is None and a.slug != slug
                       and any(d.assistant == slug for d in a.definition.delegates))
 
+    async def value_minutes(self):
+        return dict(self._w.__dict__.setdefault("value_minutes", {}))
+
+    async def set_value_minutes(self, assistant_id, minutes):
+        self._w.__dict__.setdefault("value_minutes", {})[assistant_id] = minutes
+
     async def set_avatar(self, assistant_id, avatar):
         images = self._w.__dict__.setdefault("avatars", {})
         if avatar != "upload":
@@ -1163,6 +1174,9 @@ class _FakeRuns:
 
     async def users(self, start, end, limit):
         return self._rows.get("users", [])[:limit]
+
+    async def value(self, start, end):
+        return self._rows.get("value", [])
 
     async def tokens_since(self, since, subject=None):
         return {k: v for k, v in self._rows.get("month_tokens", {}).items() if subject is None or k == subject}

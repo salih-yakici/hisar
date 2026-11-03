@@ -159,6 +159,16 @@ class PgAssistantRepository:
                 "DELETE FROM assistant_avatars WHERE tenant_id = :t AND assistant_id = :id"),
                 {"t": self._t, "id": assistant_id})
 
+    async def value_minutes(self) -> dict[UUID, int | None]:
+        rows = await self._s.execute(text("SELECT id, value_minutes FROM assistants WHERE tenant_id = :t"),
+                                     {"t": self._t})
+        return {r.id: r.value_minutes for r in rows}
+
+    async def set_value_minutes(self, assistant_id: UUID, minutes: int | None) -> None:
+        await self._s.execute(text(
+            "UPDATE assistants SET value_minutes = :m, updated_at = now() WHERE tenant_id = :t AND id = :id"),
+            {"t": self._t, "id": assistant_id, "m": minutes})
+
     async def save_avatar_image(self, assistant_id: UUID, image: bytes, sha256: str) -> None:
         await self._s.execute(text("""
             INSERT INTO assistant_avatars (tenant_id, assistant_id, image, sha256) VALUES (:t, :id, :img, :sha)

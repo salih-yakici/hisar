@@ -32,18 +32,22 @@ from apps.portal_api.api.views.schemas import (
     UsageLimitOut,
     UsageOut,
     UsersUsageOut,
+    ValueMinutesIn,
+    ValueOut,
 )
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.views.assistant_health_service import AssistantHealthService
 from apps.portal_api.views.assistant_insights_service import AssistantInsightsService
 from apps.portal_api.views.run_trace_service import RunTraceService
 from apps.portal_api.views.usage_service import UsageService
+from apps.portal_api.views.value_service import ValueService
 from apps.portal_api.wiring.tasks import get_usage_limits
 from apps.portal_api.wiring.views import (
     get_assistant_health_service,
     get_assistant_insights_service,
     get_run_trace_service,
     get_usage_service,
+    get_value_service,
 )
 from hisar_core.identity import Principal, Role
 from modules.harness.services.task_limits import TaskLimitsService
@@ -101,6 +105,25 @@ async def users(start: date | None = None, end: date | None = None,
     """Kişi başına kullanım (KK): portal sohbeti, önizleme, görev; token, yaklaşık harcama, bu ayki token.
     İçerik yok."""
     return UsersUsageOut(**await svc.users(principal, start, end, date.today()))
+
+
+@router.get("/usage/value", response_model=ValueOut)
+async def value(start: date | None = None, end: date | None = None,
+                principal: Principal = Depends(current_principal), svc: ValueService = Depends(get_value_service)):
+    """Değer raporu (KK-C, owner/admin): tamamlanan iş, yazılan işlem, görev, beğeni, tahmini kazanılan süre."""
+    r = await svc.report(principal, start, end, date.today())
+    return ValueOut(start=r.start, end=r.end, default_minutes=r.default_minutes, totals=asdict(r.totals),
+                    previous=asdict(r.previous),
+                    assistants=[{**asdict(a), "hours": a.hours} for a in r.assistants])
+
+
+@router.put("/usage/value/{assistant_id}", status_code=204)
+async def set_value_minutes(assistant_id: UUID, body: ValueMinutesIn,
+                            principal: Principal = Depends(current_principal),
+                            svc: ValueService = Depends(get_value_service)):
+    """Asistanın "bir iş kaç dakika kazandırır" değeri (0–600); boş = önerilen varsayılan."""
+    await svc.set_minutes(principal, assistant_id, body.minutes)
+    return Response(status_code=204)
 
 
 @router.get("/usage/me", response_model=MyUsageOut)

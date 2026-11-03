@@ -79,6 +79,7 @@ const LABELS: Record<string, [string, "tokens" | "bytes" | "days" | "seconds" | 
   key_create_per_day: [k("Günde anahtar oluşturma"), "count"],
   user_monthly_tokens: [k("Kişi başına aylık token (0 = sınırsız)"), "tokens"],
   user_budget_warn_pct: [k("Kişiye uyarı eşiği (%)"), "count"],
+  value_minutes_per_run: [k("Değer raporu: bir işin önerilen kazancı (dk)"), "count"],
   tasks_per_tenant: [k("Görev (0 = kurumda kapalı)"), "count"],
   tasks_per_user: [k("Kullanıcı başına görev"), "count"],
   task_runs_per_day: [k("Günde görev koşusu"), "count"],

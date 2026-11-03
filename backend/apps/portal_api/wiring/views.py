@@ -21,6 +21,7 @@ from apps.portal_api.views.embed_service import EmbedService
 from apps.portal_api.views.ports import EmbedSessionStore
 from apps.portal_api.views.run_trace_service import RunTraceService
 from apps.portal_api.views.usage_service import UsageService
+from apps.portal_api.views.value_service import ValueService
 from apps.portal_api.wiring.transaction import PgTenantScope
 from modules.conversations.contract import AssistantGateway
 from modules.platform.ports import (
@@ -55,6 +56,11 @@ def get_usage_service(
     keys: ApiKeyGateway = Depends(get_api_key_gateway),
 ) -> UsageService:
     return UsageService(scope, usage, keys, usage_model_label(get_model_catalog()))
+
+
+def get_value_service(scope: PgTenantScope = Depends(get_scope)) -> ValueService:
+    """Değer raporu (KK-C)."""
+    return ValueService(scope)
 
 
 def get_assistant_insights_service(scope: PgTenantScope = Depends(get_scope),

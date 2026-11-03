@@ -1673,6 +1673,86 @@
         "title": "AssistantUpdateIn",
         "type": "object"
       },
+      "AssistantValueOut": {
+        "properties": {
+          "assistant_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assistant Id"
+          },
+          "custom": {
+            "title": "Custom",
+            "type": "boolean"
+          },
+          "disliked": {
+            "title": "Disliked",
+            "type": "integer"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "hours": {
+            "title": "Hours",
+            "type": "number"
+          },
+          "liked": {
+            "title": "Liked",
+            "type": "integer"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "rejected": {
+            "title": "Rejected",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "task_runs": {
+            "title": "Task Runs",
+            "type": "integer"
+          },
+          "writes": {
+            "title": "Writes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "done",
+          "task_runs",
+          "people",
+          "writes",
+          "rejected",
+          "liked",
+          "disliked",
+          "minutes",
+          "custom",
+          "hours"
+        ],
+        "title": "AssistantValueOut",
+        "type": "object"
+      },
       "AssistantVersionDetailOut": {
         "properties": {
           "active": {
@@ -11188,6 +11268,115 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "ValueMinutesIn": {
+        "properties": {
+          "minutes": {
+            "anyOf": [
+              {
+                "maximum": 600.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          }
+        },
+        "title": "ValueMinutesIn",
+        "type": "object"
+      },
+      "ValueOut": {
+        "description": "Değer raporu (KK-C): asistanların kuruma kazandırdığı; süre tahminidir.",
+        "properties": {
+          "assistants": {
+            "items": {
+              "$ref": "#/components/schemas/AssistantValueOut"
+            },
+            "title": "Assistants",
+            "type": "array"
+          },
+          "default_minutes": {
+            "title": "Default Minutes",
+            "type": "integer"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/ValueTotalsOut"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/ValueTotalsOut"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "default_minutes",
+          "totals",
+          "previous",
+          "assistants"
+        ],
+        "title": "ValueOut",
+        "type": "object"
+      },
+      "ValueTotalsOut": {
+        "properties": {
+          "auto_writes": {
+            "title": "Auto Writes",
+            "type": "integer"
+          },
+          "disliked": {
+            "title": "Disliked",
+            "type": "integer"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "hours": {
+            "title": "Hours",
+            "type": "number"
+          },
+          "liked": {
+            "title": "Liked",
+            "type": "integer"
+          },
+          "rejected": {
+            "title": "Rejected",
+            "type": "integer"
+          },
+          "task_runs": {
+            "title": "Task Runs",
+            "type": "integer"
+          },
+          "writes": {
+            "title": "Writes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hours",
+          "done",
+          "writes",
+          "rejected",
+          "auto_writes",
+          "task_runs",
+          "liked",
+          "disliked"
+        ],
+        "title": "ValueTotalsOut",
+        "type": "object"
+      },
       "VersionSkillOut": {
         "properties": {
           "name": {
@@ -20266,6 +20455,115 @@
           }
         },
         "summary": "Users"
+      }
+    },
+    "/usage/value": {
+      "get": {
+        "description": "Değer raporu (KK-C, owner/admin): tamamlanan iş, yazılan işlem, görev, beğeni, tahmini kazanılan süre.",
+        "operationId": "value_usage_value_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValueOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Value"
+      }
+    },
+    "/usage/value/{assistant_id}": {
+      "put": {
+        "description": "Asistanın \"bir iş kaç dakika kazandırır\" değeri (0–600); boş = önerilen varsayılan.",
+        "operationId": "set_value_minutes_usage_value__assistant_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assistant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assistant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValueMinutesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Value Minutes"
       }
     },
     "/users": {

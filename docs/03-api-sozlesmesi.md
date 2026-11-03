@@ -978,6 +978,14 @@ GET /usage/users?start&end                    (owner/admin) → portal üyesi ba
                                               month_tokens}]}. `spend` yaklaşık: dönemin sohbet modeli token fiyatı
                                               (gömme hariç, kurum fiyatı) × kişinin tokenı. `month_tokens` bu takvim
                                               ayı (Europe/Istanbul). Üyelerde olmayan kimlikte `email` boş
+GET /usage/value?start&end                    (owner/admin) → değer raporu (KK-C): {start, end, default_minutes,
+                                              totals, previous: {hours, done, writes, rejected, auto_writes, task_runs,
+                                              liked, disliked}, assistants[{slug, name, assistant_id?, done, task_runs,
+                                              people, writes, rejected, liked, disliked, minutes, custom, hours}]}.
+                                              done: cevaplanan koşu (onaya duran ilk yarı, değerlendirme, önizleme
+                                              hariç); writes: karar verilmiş çalışan yazma; hours = done × minutes / 60
+                                              (tahmini; minutes asistanın değeri ya da `value_minutes_per_run`)
+PUT /usage/value/{assistant_id} {minutes}     (owner/admin) → 204; 0–600, null = önerilen varsayılana dön; denetimde
 GET /usage/me                                 (herkes) → {month_tokens, monthly_tokens, warn_pct}: kişinin kendi ayı
 GET /usage/limits                             (owner/admin) → [{key, group: user_budget, value, default, min, max,
                                               editable, set_by}]  (`user_monthly_tokens`, `user_budget_warn_pct`)

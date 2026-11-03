@@ -124,6 +124,10 @@ class ActionApprovalRepository(Protocol):
 
     async def approve_second(self, action_id: UUID, by: str) -> None: ...
 
+    async def write_counts(self, start: datetime, end: datetime) -> tuple[dict[str, tuple[int, int]], int]:
+        """Değer raporu (KK-C): asistan → (çalıştırılan, reddedilen) yazma; görevin onaysız yazma toplamı."""
+        ...
+
 
 class TaskUnit(Protocol):
     """Portalın kiracı işlemi: görevler + sahibinin kaydı (platform) + asistan (studio) + kurum takımı + denetim."""

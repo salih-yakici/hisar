@@ -2,7 +2,16 @@ import { queryOptions } from "@tanstack/react-query"
 import type { components } from "@/lib/api-types.gen"
 
 import { api } from "@/lib/api-client"
-import type { AssistantHealthReport, EndUserUsage, RunDetail, RunSummary, Usage, UsageLimit, UsersUsage } from "./types"
+import type {
+  AssistantHealthReport,
+  EndUserUsage,
+  RunDetail,
+  RunSummary,
+  Usage,
+  UsageLimit,
+  UsersUsage,
+  ValueReport,
+} from "./types"
 
 export const usageKeys = {
   range: (start: string, end: string) => ["usage", start, end] as const,
@@ -12,6 +21,7 @@ export const usageKeys = {
   users: (start: string, end: string) => ["usage", "users", start, end] as const,
   endUsers: (start: string, end: string) => ["usage", "end-users", start, end] as const,
   limits: ["usage", "limits"] as const,
+  value: (start: string, end: string) => ["usage", "value", start, end] as const,
 }
 
 /** Koşu izi süzgeçleri (ADR-050); boş alan süzmez. */
@@ -80,3 +90,13 @@ const usageLimit = (key: string) => `/usage/limits/${encodeURIComponent(key)}`
 export const saveUsageLimit = ({ key, value }: { key: string; value: number }) =>
   api.put<void>(usageLimit(key), { value })
 export const resetUsageLimit = (key: string) => api.post<void>(`${usageLimit(key)}/reset`, {})
+
+/** Değer raporu (KK-C): iş, yazma, görev, beğeni ve tahmini kazanılan süre. */
+export const valueQueryOptions = (start: string, end: string) =>
+  queryOptions({
+    queryKey: usageKeys.value(start, end),
+    queryFn: ({ signal }) => api.get<ValueReport>(`/usage/value?${query({ start, end })}`, { signal }),
+    staleTime: 60_000,
+  })
+export const saveValueMinutes = ({ assistantId, minutes }: { assistantId: string; minutes: number | null }) =>
+  api.put<void>(`/usage/value/${encodeURIComponent(assistantId)}`, { minutes })

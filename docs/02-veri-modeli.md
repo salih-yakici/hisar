@@ -850,6 +850,9 @@ CHECK (status IN ('pending','running') OR (key_sealed IS NULL AND input_files IS
 ```
 Koşu kuyruktan çıkınca üçü boşalır; `hisar_ro` sütun yetkisi dışında.
 
+**Göç 0084 (KK-C):** `assistants.value_minutes integer CHECK (0–600)` — değer raporunda bir işin tahmini kazancı;
+NULL = `value_minutes_per_run`. Tanımın (sürüm, parmak izi) parçası değil.
+
 **Göç 0083 (KK-B):** asistan işlemine dört göz.
 ```sql
 tool_rules.effect += 'second'; tool_rules.approvers text[] NOT NULL DEFAULT '{}' (≤ 20; kullanıcı kimliği)

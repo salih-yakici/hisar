@@ -157,6 +157,7 @@ class Limit(StrEnum):
     CHAT_ATTACHMENTS_PER_HOUR = "chat_attachments_per_hour"
     USER_MONTHLY_TOKENS = "user_monthly_tokens"                   # KK: kişi başına aylık token (0 = sınırsız)
     USER_BUDGET_WARN_PCT = "user_budget_warn_pct"                 # KK: kişiye uyarı eşiği (aylık sınırın yüzdesi)
+    VALUE_MINUTES_PER_RUN = "value_minutes_per_run"               # KK-C: değer raporu, bir işin önerilen kazancı (dk)
 
 
 _GLOBAL = {

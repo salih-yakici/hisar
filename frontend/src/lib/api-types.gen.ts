@@ -3325,6 +3325,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/usage/value": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Value
+         * @description Değer raporu (KK-C, owner/admin): tamamlanan iş, yazılan işlem, görev, beğeni, tahmini kazanılan süre.
+         */
+        get: operations["value_usage_value_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/usage/value/{assistant_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Value Minutes
+         * @description Asistanın "bir iş kaç dakika kazandırır" değeri (0–600); boş = önerilen varsayılan.
+         */
+        put: operations["set_value_minutes_usage_value__assistant_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users": {
         parameters: {
             query?: never;
@@ -3983,6 +4023,35 @@ export interface components {
             description?: string | null;
             /** Name */
             name: string;
+        };
+        /** AssistantValueOut */
+        AssistantValueOut: {
+            /** Assistant Id */
+            assistant_id?: string | null;
+            /** Custom */
+            custom: boolean;
+            /** Disliked */
+            disliked: number;
+            /** Done */
+            done: number;
+            /** Hours */
+            hours: number;
+            /** Liked */
+            liked: number;
+            /** Minutes */
+            minutes: number;
+            /** Name */
+            name: string;
+            /** People */
+            people: number;
+            /** Rejected */
+            rejected: number;
+            /** Slug */
+            slug: string;
+            /** Task Runs */
+            task_runs: number;
+            /** Writes */
+            writes: number;
         };
         /** AssistantVersionDetailOut */
         AssistantVersionDetailOut: {
@@ -7603,6 +7672,52 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** ValueMinutesIn */
+        ValueMinutesIn: {
+            /** Minutes */
+            minutes?: number | null;
+        };
+        /**
+         * ValueOut
+         * @description Değer raporu (KK-C): asistanların kuruma kazandırdığı; süre tahminidir.
+         */
+        ValueOut: {
+            /** Assistants */
+            assistants: components["schemas"]["AssistantValueOut"][];
+            /** Default Minutes */
+            default_minutes: number;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            previous: components["schemas"]["ValueTotalsOut"];
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            totals: components["schemas"]["ValueTotalsOut"];
+        };
+        /** ValueTotalsOut */
+        ValueTotalsOut: {
+            /** Auto Writes */
+            auto_writes: number;
+            /** Disliked */
+            disliked: number;
+            /** Done */
+            done: number;
+            /** Hours */
+            hours: number;
+            /** Liked */
+            liked: number;
+            /** Rejected */
+            rejected: number;
+            /** Task Runs */
+            task_runs: number;
+            /** Writes */
+            writes: number;
         };
         /** VersionSkillOut */
         VersionSkillOut: {
@@ -14253,6 +14368,71 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["UsersUsageOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    value_usage_value_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValueOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_value_minutes_usage_value__assistant_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assistant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValueMinutesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -139,6 +139,7 @@ conversation_retention_days = 90     # ADR-032: portal konuşma geçmişi; son i
 conversation_messages_max = 100      # ADR-032: bir konuşmada en çok ileti (soru + cevap); dolunca yeni sohbet
 threads_per_key = 1000              # API anahtarı başına açık thread (Agent Protocol; saklama conversation_retention_days)
 user_monthly_tokens = 0              # KK: kişi başına aylık token (portal sohbeti, önizleme, görev); 0 = sınırsız, kurum sahibi Analitik'ten
+value_minutes_per_run = 10           # KK-C: değer raporunda bir işin önerilen tahmini kazancı (dk); asistan başına Analitik'ten
 user_budget_warn_pct = 80            # KK: kişiye "aylık sınırına yaklaştın" uyarısı bu yüzdede
 background_runs_per_tenant = 10     # kuyrukta + süren arka plan koşusu (/v1/runs ve thread koşuları; H20)
 marketplace_enabled = 0             # MP: 1 → kurum ajan pazaryerini görür; bu aşamada kapalı altyapı (kiracı bazında açılır)

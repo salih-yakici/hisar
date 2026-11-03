@@ -266,8 +266,20 @@ class RunStats(Protocol):
         last_at."""
         ...
 
+    async def value(self, start: date, end: date) -> list[dict]:
+        """Değer raporu (KK-C): assistant_slug, done, task_runs, people (değerlendirme / önizleme hariç)."""
+        ...
+
     async def tokens_since(self, since: datetime, subject: str | None = None) -> dict[str, int]:
         """Kişi başına `since`'ten bu yana token (KK; `subject` verilirse yalnızca o kişi)."""
+        ...
+
+
+class ActionWriteCounts(Protocol):
+    """Değer raporu (KK-C; `mcp_pending_actions`, `task_auto_writes`): kurumun bağlı sistemlere yazdığı işlemler."""
+
+    async def write_counts(self, start: datetime, end: datetime) -> tuple[dict[str, tuple[int, int]], int]:
+        """(asistan kısa adı → (çalıştırılan, reddedilen), görevin onaysız yazma toplamı)."""
         ...
 
 

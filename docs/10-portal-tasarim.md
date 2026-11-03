@@ -75,6 +75,11 @@ istendi; yedek modele geçildi — her satırda süre çubuğu). Soru / cevap / 
   - aktivite ısı haritası;
   - **Kırılım:** Asistanlar / API anahtarları / Modeller için ortak şablon. Pay çubuğu; ilk 6 + "Tümünü göster".
     Asistan satırı asistan görünümüne geçer; anahtar ve model satırı sekme içinde günlük ayrıntı açar;
+  - **Değer (KK-C):** dikkat şeridinin altında. KPI: tahmini kazanılan süre (saat), tamamlanan iş (+ görev koşusu),
+    sistemlere yazılan işlem (onaylı · görevin kendisi · vazgeçilen), memnuniyet; önceki döneme göre değişim. "En çok
+    kazandıran asistanlar": saat çubuğu, iş, yazma, görev, kişi, "N dk / iş" (Önerilen rozeti; Değiştir ile satır içi,
+    0–600, Önerilene dön; yerleşik asistanda yok). CSV ve Yazdır / PDF (tarayıcının yazdırma penceresi, yeni
+    bağımlılık yok). Metin: süre tahminidir;
   - **Kullanıcılar (KK):** Portal üyeleri / API son kullanıcıları sekmeleri. Üyelerde kişi başına aylık bütçe
     (token ve uyarı eşiği; kurum sahibi değiştirir, yönetici görür), e-postada arama, CSV; satır: e-posta, rol,
     token · yaklaşık harcama, koşu, asistan, hata, son kullanım, sınır varsa bu ayki kullanım çubuğu (eşikte sarı,

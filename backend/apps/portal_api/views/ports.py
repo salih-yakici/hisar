@@ -12,7 +12,7 @@ from hisar_core.jobs import Jobs
 from hisar_core.limits import Limit
 from modules.conversations.ports import ConversationRepository, FeedbackRepository, QuestionInsightRepository
 from modules.evaluation.contract import EvalRecords
-from modules.harness.contract import GeneratedFiles, RunStats
+from modules.harness.contract import ActionWriteCounts, GeneratedFiles, RunStats
 from modules.knowledge.contract import CollectionRepository
 from modules.platform.ports import AuditLog, BillingRepository, TenantRepository, UserRepository
 from modules.studio.ports import AssistantRepository, EmbedRepository
@@ -28,6 +28,7 @@ class ViewUnit(Protocol):
     questions: QuestionInsightRepository
     evals: EvalRecords
     runs: RunStats
+    actions: ActionWriteCounts
     generated_files: GeneratedFiles
     billing: BillingRepository
     tenants: TenantRepository
