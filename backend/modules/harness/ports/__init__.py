@@ -48,6 +48,7 @@ from modules.harness.ports.core import (  # noqa: F401
     TenantGuard,
     TenantLimits,
     ToolCatalog,
+    UserTokens,
     Webhooks,
     WebhookSender,
     WebhookSettings,

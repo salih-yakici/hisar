@@ -1,8 +1,10 @@
+from dataclasses import asdict
 from datetime import date, datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 
+from apps.portal_api.api.harness.schemas import TaskLimitIn, TaskLimitResetIn
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.schemas import (
     AssistantHealthOut,
@@ -21,19 +23,30 @@ from apps.portal_api.api.schemas import (
     SatisfactionOut,
     UsageDayOut,
 )
-from apps.portal_api.api.views.schemas import EndUserUsageOut, RunDetailOut, RunEventOut, RunSummaryOut, UsageOut
+from apps.portal_api.api.views.schemas import (
+    EndUserUsageOut,
+    MyUsageOut,
+    RunDetailOut,
+    RunEventOut,
+    RunSummaryOut,
+    UsageLimitOut,
+    UsageOut,
+    UsersUsageOut,
+)
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.views.assistant_health_service import AssistantHealthService
 from apps.portal_api.views.assistant_insights_service import AssistantInsightsService
 from apps.portal_api.views.run_trace_service import RunTraceService
 from apps.portal_api.views.usage_service import UsageService
+from apps.portal_api.wiring.tasks import get_usage_limits
 from apps.portal_api.wiring.views import (
     get_assistant_health_service,
     get_assistant_insights_service,
     get_run_trace_service,
     get_usage_service,
 )
-from hisar_core.identity import Principal
+from hisar_core.identity import Principal, Role
+from modules.harness.services.task_limits import TaskLimitsService
 from modules.platform.contract import Metrics
 
 router = APIRouter()
@@ -80,6 +93,43 @@ async def end_users(start: date | None = None, end: date | None = None,
                     svc: RunTraceService = Depends(get_run_trace_service)):
     """Son kullanıcı kırılımı (H20 adım 8d): API koşularında `metadata.user_id` / `user`; koşu ve token."""
     return [EndUserUsageOut(**r) for r in await svc.end_users(principal, start, end, date.today())]
+
+
+@router.get("/usage/users", response_model=UsersUsageOut)
+async def users(start: date | None = None, end: date | None = None,
+                principal: Principal = Depends(current_principal), svc: UsageService = Depends(get_usage_service)):
+    """Kişi başına kullanım (KK): portal sohbeti, önizleme, görev; token, yaklaşık harcama, bu ayki token.
+    İçerik yok."""
+    return UsersUsageOut(**await svc.users(principal, start, end, date.today()))
+
+
+@router.get("/usage/me", response_model=MyUsageOut)
+async def my_usage(principal: Principal = Depends(current_principal), svc: UsageService = Depends(get_usage_service)):
+    """Kişinin kendi bu ayki token kullanımı ve sınırı (KK; herkes)."""
+    return MyUsageOut(**await svc.mine(principal, date.today()))
+
+
+@router.get("/usage/limits", response_model=list[UsageLimitOut])
+async def usage_limits(principal: Principal = Depends(current_principal),
+                       svc: TaskLimitsService = Depends(get_usage_limits)):
+    """Kişi başına aylık bütçe ayarları (KK): kurum sahibi değiştirir, platform aralığında; değişiklik denetimde."""
+    principal.require_role(Role.OWNER, Role.ADMIN)
+    rows, _ = await svc.view(principal)
+    return [UsageLimitOut(**asdict(r)) for r in rows]
+
+
+@router.put("/usage/limits/{key}", status_code=204)
+async def set_usage_limit(key: str, body: TaskLimitIn, principal: Principal = Depends(current_principal),
+                          svc: TaskLimitsService = Depends(get_usage_limits)):
+    await svc.change(principal, key, body.value, body.reason)
+    return Response(status_code=204)
+
+
+@router.post("/usage/limits/{key}/reset", status_code=204)
+async def reset_usage_limit(key: str, body: TaskLimitResetIn, principal: Principal = Depends(current_principal),
+                            svc: TaskLimitsService = Depends(get_usage_limits)):
+    await svc.reset(principal, key, body.reason)
+    return Response(status_code=204)
 
 
 @router.get("/usage/runs/{run_id}", response_model=RunDetailOut)

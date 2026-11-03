@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 
 import { AssistantAvatar } from "@/components/shared/assistant-avatar"
 import { ChatConversation, type ChatSpeaker } from "@/components/shared/chat/chat-conversation"
+import { BudgetNotice } from "@/components/shared/chat/budget-notice"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
@@ -300,6 +301,7 @@ function TargetChat({
   return (
     <ChatConversation
       key={chat.chatKey}
+      composerNotice={(pending) => <BudgetNotice pending={pending} />}
       initialTurns={chat.initialTurns}
       // Süren koşu ve yazılmış mesaj sekmede kalır: başka sayfaya gidip dönünce kaldığı yerden
       runKey={`sohbet:${target.kind === "general" ? "genel" : target.id}:${activeId ?? "yeni"}`}

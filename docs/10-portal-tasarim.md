@@ -75,6 +75,11 @@ istendi; yedek modele geçildi — her satırda süre çubuğu). Soru / cevap / 
   - aktivite ısı haritası;
   - **Kırılım:** Asistanlar / API anahtarları / Modeller için ortak şablon. Pay çubuğu; ilk 6 + "Tümünü göster".
     Asistan satırı asistan görünümüne geçer; anahtar ve model satırı sekme içinde günlük ayrıntı açar;
+  - **Kullanıcılar (KK):** Portal üyeleri / API son kullanıcıları sekmeleri. Üyelerde kişi başına aylık bütçe
+    (token ve uyarı eşiği; kurum sahibi değiştirir, yönetici görür), e-postada arama, CSV; satır: e-posta, rol,
+    token · yaklaşık harcama, koşu, asistan, hata, son kullanım, sınır varsa bu ayki kullanım çubuğu (eşikte sarı,
+    dolunca kırmızı). İçerik yok. Sohbette kişi eşiğe gelince yazı kutusunun üstünde uyarı, dolunca
+    `user_budget_exceeded`;
   - **Asistan sağlığı ısı haritası** (asistan × gün: sorunsuz / çok bulamadım / hata yüksek / çağrı yok), altında
     tablo (memnuniyet dahil), koruma engelleri, bağlı sistemler, son hatalar.
 - **Asistan:**

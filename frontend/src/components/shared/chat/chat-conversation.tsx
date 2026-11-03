@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from "react"
 import { cn } from "cn"
-import type { FormEvent, KeyboardEvent } from "react"
+import type { FormEvent, KeyboardEvent, ReactNode } from "react"
 import { PaperclipIcon, SendIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { ActionApproval } from "@/components/shared/chat/action-approval"
@@ -47,6 +47,7 @@ export function ChatConversation({
   runKey,
   keepTurns = false,
   onConversation,
+  composerNotice,
 }: {
   /** `onProgress` verilirse cevap yazıldıkça gelir (akış); vermeyen çağıran tek seferlik döner.
    * `attachmentIds`: son iletiye eklenen dosyalar (yalnızca `attachments` verilen sohbette).
@@ -89,6 +90,8 @@ export function ChatConversation({
   keepTurns?: boolean
   /** Kimse bakmazken biten koşu yeni konuşma açtıysa dönünce kimliği */
   onConversation?: (id: string) => void
+  /** Yazı kutusunun üstünde bildirim (ör. aylık kullanım sınırı, KK); koşu sürüyor mu bilgisiyle */
+  composerNotice?: (pending: boolean) => ReactNode
 }) {
   const { t } = useTranslation()
   label ??= t("Asistana sor")
@@ -290,6 +293,7 @@ export function ChatConversation({
         {...dropProps}
       >
         {!atBottom && turns.length > 0 && <JumpToEnd onJump={toEnd} />}
+        {composerNotice?.(pending)}
         <label htmlFor={inputId} className="sr-only">
           {label}
         </label>

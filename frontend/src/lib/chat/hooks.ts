@@ -1,5 +1,5 @@
 /** Konuşma hook'ları (React Query): bileşenler veriyi bunlarla alır (F1 K1 a). */
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
@@ -7,6 +7,7 @@ import type { ChatDecision, ChatProgress } from "@/lib/chat/types"
 import {
   conversationKeys,
   myConversationsQueryOptions,
+  myUsageQueryOptions,
   conversationsQueryOptions,
   conversationQueryOptions,
   sendConversationMessage,
@@ -14,6 +15,18 @@ import {
   turnsOf,
 } from "@/lib/chat/api"
 import type { MessageFeedback, FeedbackInput, ConversationTarget } from "@/lib/chat/api"
+
+/** Koşu bitince (`pending` false olunca) yeniden okunur: uyarı güncel kalır. */
+export function useMyUsage(pending: boolean) {
+  const queryClient = useQueryClient()
+  const usage = useQuery(myUsageQueryOptions)
+  const was = useRef(pending)
+  useEffect(() => {
+    if (was.current && !pending) void queryClient.invalidateQueries({ queryKey: myUsageQueryOptions.queryKey })
+    was.current = pending
+  }, [pending, queryClient])
+  return usage.data
+}
 
 export function useMyConversations() {
   return useQuery(myConversationsQueryOptions)

@@ -87,6 +87,7 @@ from modules.platform.contract.usage import (  # noqa: F401
     UsageReport,
     by_key,
     by_model,
+    chat_token_price,
     clean_range,
     fill_days,
     key_days,

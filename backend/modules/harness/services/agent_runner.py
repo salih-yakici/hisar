@@ -50,6 +50,7 @@ from modules.harness.ports import (
     TaskAutonomy,
     TenantLimits,
     ToolCatalog,
+    UserTokens,
 )
 from modules.harness.services.agent_sources import AgentSources, StudioAgentSource
 from modules.harness.services.assistant_resolver import AssistantResolver
@@ -136,7 +137,7 @@ class AgentRunner:
                  calculator: Calculator | None = None, sources: AgentSources | None = None,
                  assistant_models: frozenset[str] | None = None, autonomy: TaskAutonomy | None = None,
                  stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None, members: Any = None,
-                 browser: BrowserMcp | None = None) -> None:
+                 browser: BrowserMcp | None = None, user_tokens: UserTokens | None = None) -> None:
         """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi)."""
         """`model_name`: asistan tanımındaki rol (strong, medium) → LiteLLM'deki model adı (models.toml, §7.5)."""
         self._models, self._limits, self._search, self._library, self._gate = models, limits, search, library, gate
@@ -145,6 +146,8 @@ class AgentRunner:
         self._mcp_directory, self._mcp_tools = mcp_directory, mcp_tools
         self._streaming = streaming          # platform anahtarı (CHAT_STREAMING)
         self._run_log = run_log              # koşu özeti (ADR-031); yoksa kaydedilmez
+        self._user_tokens = user_tokens      # kişi başına aylık bütçe (KK); yoksa denetlenmez
+        self._now = now
         self._model_context = model_context
         self._pending = pending              # onaylı yazma (ADR-040); yoksa yazma araçları verilmez
         self._harness = harness              # platform kuralları (catalog/harness/system.md, ADR-041)
@@ -204,6 +207,11 @@ class AgentRunner:
                 (assistant.delegates or assistant.subtasks or assistant.plan_approval or assistant.user_memory
                  or assistant.assistant_memory) and ctx.approvals_ready):
             raise AppError("mcp_action_not_found", 404, "Onay bekleyen işlem bulunamadı")
+        try:
+            await self._check_budget(caller, decision is not None)
+        except AppError as exc:
+            await self._record(ctx, assistant, started, None, exc)
+            raise
         if not await self._gate.try_enter(tenant, await self._limits.get(tenant, Limit.AGENT_CONCURRENCY)):
             exc = AppError("agent_busy", 429, "Eşzamanlı asistan sınırı dolu; biraz sonra tekrar dene")
             await self._record(ctx, assistant, started, None, exc)
@@ -229,6 +237,19 @@ class AgentRunner:
         if not body.get("stream"):
             return Completion(body_out)
         return Stream(single_parts(body_out) if protocol == "agent" else as_sse(body_out))
+
+    async def _check_budget(self, caller: CallerKey, resuming: bool) -> None:
+        """KK: kişinin aylık token sınırı (0 = sınırsız; ay Europe/Istanbul). Onay kararıyla devam engellenmez:
+        başlamış iş biter. Yalnızca portal üyesini temsil eden anahtar (sohbet, önizleme, görev)."""
+        if self._user_tokens is None or resuming or not caller.acts_as_user or not caller.user:
+            return
+        limit = await self._limits.get(caller.tenant_id, Limit.USER_MONTHLY_TOKENS)
+        if limit <= 0:
+            return
+        month = self._now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        if await self._user_tokens.month_tokens(caller.tenant_id, caller.user, month) >= limit:
+            raise AppError("user_budget_exceeded", 429,
+                           "Bu ayki kullanım sınırın doldu; yeni ay başında açılır ya da kurum yöneticin artırır")
 
     async def _record(self, ctx: RunContext, assistant: AssistantDefinition, started: float,
                       result: AgentResult | None, exc: BaseException | None, cancelled: bool = False) -> None:
@@ -259,7 +280,8 @@ class AgentRunner:
             result.retries if result else 0, bool(result and result.fallback_used),
             "cancelled" if cancelled else finish(exc, result), tuple(result.trace) if result else (),
             # thread'de devam kendi koşusudur (özet kendi satırına); /v1/runs devamı alt satır
-            str(ctx.run_id) if ctx.run_id else None, ctx.resuming and ctx.thread is None, ctx.end_user)
+            str(ctx.run_id) if ctx.run_id else None, ctx.resuming and ctx.thread is None, ctx.end_user,
+            caller.user if caller.acts_as_user else None)
         if record.retries or record.fallback_used:
             metrics.observe_recovery(record.retries, record.fallback_used)
         metrics.observe_assistant_run(record.outcome, record.error_category, record.channel,

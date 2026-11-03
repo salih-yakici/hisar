@@ -252,9 +252,13 @@ async def test_installation_removed_event_drops_pending_approvals(app_engine, op
 async def test_user_removed_twice_clears_memory_and_pending_each_time(app_engine, client, tenants):
     """AM5 (KVKK): üye silinince notlar, ayar, karar bekleyen kart ve checkpoint gider; karar verilmiş kart kalır.
     Geri eklenip yeniden çıkarılan kişi için iş yeniden üretilir (üyelik kimliği anahtarda)."""
+    from datetime import UTC, datetime
+
     from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS
     from hisar_core.durable import DbosJobs
     from hisar_core.jobs import JobEvents
+    from modules.harness.adapters.run_log_db import DbRunLog
+    from modules.harness.domain.run_record import RunRecord
     from modules.harness.ports import HARNESS_EVENTS_QUEUE, RUNS_APP
     from modules.harness.services.long_memory import settings_namespace, user_namespace
     from modules.harness.workflows import events as harness_events  # noqa: F401 — tüketici kaydolur
@@ -278,6 +282,8 @@ async def test_user_removed_twice_clears_memory_and_pending_each_time(app_engine
                                  "c": uuid.uuid4().hex})
             await s.execute(text("""INSERT INTO checkpoints (tenant_id, thread_id, checkpoint_id, checkpoint)
                                     VALUES (:t, :th, '1', '{}')"""), {"t": acme, "th": thread})
+        await DbRunLog(sessions).record(acme, RunRecord("a", "portal", datetime.now(UTC), 10, "answered",
+                                                        prompt_tokens=5, user_subject=subject))
         return thread
 
     async def removed(membership):
@@ -298,6 +304,9 @@ async def test_user_removed_twice_clears_memory_and_pending_each_time(app_engine
                 left = (await s.execute(text("""SELECT status FROM mcp_pending_actions WHERE user_subject = :u
                                                 AND status = 'pending'"""), {"u": subject})).all()
                 assert left == []
+                # KK: koşu kalır (kurum toplamı), kişinin kimliği gider
+                assert (await s.execute(text("SELECT count(*) FROM runs WHERE user_subject = :u"),
+                                        {"u": subject})).scalar() == 0
     async with tenant_session(sessions, acme) as s:
         await s.execute(text("DELETE FROM mcp_pending_actions WHERE user_subject = :u"), {"u": subject})
 

@@ -850,6 +850,15 @@ CHECK (status IN ('pending','running') OR (key_sealed IS NULL AND input_files IS
 ```
 Koşu kuyruktan çıkınca üçü boşalır; `hisar_ro` sütun yetkisi dışında.
 
+**Göç 0082 (KK):** koşuyu başlatan portal üyesi.
+```sql
+user_subject text CHECK (length(user_subject) BETWEEN 1 AND 200)   -- sohbet, önizleme, görev; API'de NULL
+CREATE INDEX runs_user_month ON runs (tenant_id, user_subject, started_at) WHERE user_subject IS NOT NULL
+```
+Kişi başına rapor ve koşu başındaki aylık bütçe denetimi bu sütundan. Üye silinince (`platform.user_removed`,
+harness) kimlik boşaltılır, satır kalır (kurum toplamı bozulmaz); biten satır değişmez tetikleyicisi yalnızca bu
+sütunu boşaltmaya izin verir.
+
 **Göç 0057 (H20 adım 8a):** thread'de koşu.
 ```sql
 end_user text CHECK (end_user ~ '^[A-Za-z0-9._:-]{1,64}$')     -- son kullanıcı (adım 8d); 0055'te eksik kalmıştı

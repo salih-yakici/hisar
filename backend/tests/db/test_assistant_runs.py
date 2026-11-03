@@ -79,6 +79,36 @@ async def test_rows_cannot_be_rewritten_and_retention_sweeps(app_engine, ro_engi
     assert "eski" not in {p["assistant_slug"] for p in per} and "yeni" in {p["assistant_slug"] for p in per}
 
 
+async def test_member_usage_month_tokens_and_forgetting(app_engine, tenants):
+    """KK (göç 0082): kişi başına kırılım ve aylık toplam; biten satırda yalnızca kişinin kimliği boşaltılabilir."""
+    from dataclasses import replace
+
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    log = DbRunLog(sessions)
+    subject = f"u-{__import__('uuid').uuid4().hex}"
+    await log.record(acme, replace(_run(slug="kk-a"), prompt_tokens=700, completion_tokens=300, user_subject=subject))
+    await log.record(acme, replace(_run(slug="kk-b", outcome="error", code="model_timeout", category="timeout"),
+                                   prompt_tokens=100, user_subject=subject))
+    await log.record(acme, replace(_run(slug="kk-a", started=NOW - timedelta(days=40)), prompt_tokens=9000,
+                                   user_subject=subject))                                  # geçen dönem
+    await log.record(globex, replace(_run(slug="kk-a"), prompt_tokens=5, user_subject=subject))   # başka kurum
+    assert await log.month_tokens(acme, subject, NOW - timedelta(days=1)) == 1100
+    async with tenant_session(sessions, acme) as s:
+        repo = PgAssistantRunRepository(s, acme)
+        (row,) = [r for r in await repo.users(TODAY - timedelta(days=1), TODAY, 500) if r["user_subject"] == subject]
+        assert (row["runs"], row["prompt_tokens"], row["completion_tokens"], row["errors"], row["assistants"]) == \
+            (2, 800, 300, 1, 2)
+        assert (await repo.tokens_since(NOW - timedelta(days=1), subject)) == {subject: 1100}
+    with pytest.raises(DBAPIError, match="biten koşu değiştirilemez"):                   # kimlikle başka alan değişmez
+        async with tenant_session(sessions, acme) as s:
+            await s.execute(text("UPDATE runs SET user_subject = NULL, prompt_tokens = 0 WHERE user_subject = :u"),
+                            {"u": subject})
+    async with tenant_session(sessions, acme) as s:
+        await s.execute(text("UPDATE runs SET user_subject = NULL WHERE user_subject = :u"), {"u": subject})
+    assert await log.month_tokens(acme, subject, NOW - timedelta(days=1)) == 0
+
+
 async def test_context_pressure_is_aggregated(app_engine, tenants):
     """ADR-032: ortalama bağlam (KV baskısı) ve geçmişi kırpılan koşu sayısı."""
     from dataclasses import replace

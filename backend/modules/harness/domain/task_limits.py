@@ -21,8 +21,10 @@ PLATFORM: tuple[Limit, ...] = (Limit.TASKS_PER_TENANT, Limit.TASKS_PER_USER, Lim
                                Limit.TASK_TRIGGERS_PER_HOUR, Limit.TASK_APPROVAL_TTL_S,
                                Limit.TASK_FULL_AUTONOMY_ALLOWED, Limit.TASK_TPM, Limit.TASK_RUN_MAX_SPEND_CENTS)
 TENANT_EDITABLE = frozenset(k for keys in TENANT_GROUPS.values() for k in keys)
+# Kişi başına aylık bütçe (KK): kurum sahibi Analitik'ten değiştirir; aynı mekanizma, ayrı ekran
+USAGE_GROUPS: dict[str, tuple[Limit, ...]] = {"user_budget": (Limit.USER_MONTHLY_TOKENS, Limit.USER_BUDGET_WARN_PCT)}
 TENANT_ACTOR = "kurum:"          # kurumun değişikliği geçmişte bu önekle (operatörünkinden ayrılır)
 
 
-def group_of(limit: Limit) -> str:
-    return next((g for g, keys in TENANT_GROUPS.items() if limit in keys), "platform")
+def group_of(limit: Limit, groups: dict[str, tuple[Limit, ...]] = TENANT_GROUPS) -> str:
+    return next((g for g, keys in groups.items() if limit in keys), "platform")

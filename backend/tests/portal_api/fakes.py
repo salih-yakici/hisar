@@ -505,7 +505,9 @@ class _FakeUoW:
                                                 if u.role in (Role.OWNER, Role.ADMIN)])
 
     async def effective_limits(self):
-        return {**PLATFORM_LIMITS, Limit.KEY_CREATE_PER_DAY: 10, Limit.KEYS_PER_TENANT: self._w.keys_per_tenant,
+        budget = await self.limits.effective(self._tenant_id)            # KK: kurum sahibinin ayarı geri okunur
+        return {**PLATFORM_LIMITS, Limit.USER_MONTHLY_TOKENS: budget[Limit.USER_MONTHLY_TOKENS],
+                Limit.USER_BUDGET_WARN_PCT: budget[Limit.USER_BUDGET_WARN_PCT], Limit.KEY_CREATE_PER_DAY: 10, Limit.KEYS_PER_TENANT: self._w.keys_per_tenant,
                 Limit.INVITES_PER_DAY: 20, Limit.USERS_PER_TENANT: self._w.users_per_tenant,
                 Limit.COLLECTIONS_PER_TENANT: self._w.collections_per_tenant,
                 Limit.DOCUMENTS_PER_COLLECTION: self._w.documents_per_collection,
@@ -1138,6 +1140,12 @@ class _FakeRuns:
 
     async def end_users(self, start, end, limit):
         return self._rows.get("end_users", [])[:limit]
+
+    async def users(self, start, end, limit):
+        return self._rows.get("users", [])[:limit]
+
+    async def tokens_since(self, since, subject=None):
+        return {k: v for k, v in self._rows.get("month_tokens", {}).items() if subject is None or k == subject}
 
 
 class _FakeBilling:

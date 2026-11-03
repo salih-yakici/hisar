@@ -99,6 +99,48 @@ class EndUserUsageOut(BaseModel):
     last_at: datetime | None = None
 
 
+class UserUsageOut(BaseModel):
+    """Portal üyesi başına kullanım (KK). `email` boşsa kimlik üyelerde yok (ör. silinmekte olan üye)."""
+    user_id: UUID | None = None
+    email: str | None = None
+    role: str | None = None
+    runs: int
+    prompt_tokens: int
+    completion_tokens: int
+    tokens: int
+    spend: float                    # yaklaşık: dönemin sohbet modeli token fiyatıyla, kurum fiyatı
+    errors: int
+    assistants: int
+    last_at: datetime | None = None
+    month_tokens: int               # bu takvim ayı (Europe/Istanbul): bütçe çubuğu
+
+
+class UsersUsageOut(BaseModel):
+    start: date
+    end: date
+    users: list[UserUsageOut]
+    monthly_tokens: int             # kişi başına aylık sınır; 0 = sınırsız
+    warn_pct: int
+
+
+class MyUsageOut(BaseModel):
+    """Kişinin kendi bu ayki kullanımı (KK): sohbette sınıra yaklaşınca uyarı."""
+    month_tokens: int
+    monthly_tokens: int
+    warn_pct: int
+
+
+class UsageLimitOut(BaseModel):
+    key: str
+    group: Literal["user_budget", "platform"]
+    value: int
+    default: int
+    min: int | None
+    max: int | None
+    editable: bool
+    set_by: Literal["tenant", "operator"] | None
+
+
 class RunSummaryOut(BaseModel):
     """Koşu izi (ADR-050): içeriksiz koşu satırı."""
     id: UUID

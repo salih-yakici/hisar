@@ -154,6 +154,8 @@ class Limit(StrEnum):
     CHAT_ATTACHMENTS_PER_MESSAGE = "chat_attachments_per_message"
     CHAT_ATTACHMENT_CHARS = "chat_attachment_chars"               # konuşmanın eklerinin toplam metni (karakter)
     CHAT_ATTACHMENTS_PER_HOUR = "chat_attachments_per_hour"
+    USER_MONTHLY_TOKENS = "user_monthly_tokens"                   # KK: kişi başına aylık token (0 = sınırsız)
+    USER_BUDGET_WARN_PCT = "user_budget_warn_pct"                 # KK: kişiye uyarı eşiği (aylık sınırın yüzdesi)
 
 
 _GLOBAL = {
@@ -190,6 +192,8 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     Limit.TASK_FULL_MAX_FAILURE_PCT: (0, 20), Limit.TASK_FULL_MAX_LOWERINGS: (0, 10),
     Limit.TASK_FULL_MIN_SCORE: (50, 100), Limit.TASK_MEMORY_ITEMS: (0, 1000),
     Limit.TASK_RESULT_EMAIL: (0, 1),        # TB3: kurum sahibi açar (K-E, varsayılan kapalı)
+    # KK: kişi başına aylık bütçe kurum sahibinin (iki yönde); 0 = sınırsız
+    Limit.USER_MONTHLY_TOKENS: (0, 1_000_000_000), Limit.USER_BUDGET_WARN_PCT: (50, 100),
 }
 
 KNOWN_KEYS = frozenset(limit.value for limit in Limit)

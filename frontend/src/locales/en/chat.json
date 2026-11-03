@@ -82,5 +82,7 @@
   "“{{query}}” ile eşleşen sohbet yok.": "No chats match “{{query}}”.",
   "Asistan ara": "Search agents",
   "Asistan ara…": "Search agents…",
-  "Eşleşen asistan yok.": "No matching agents."
+  "Eşleşen asistan yok.": "No matching agents.",
+  "Bu ayki kullanım sınırın doldu. Yeni ay başında açılır; acilse kurum yöneticine yaz.": "You've reached this month's usage limit. It resets at the start of next month; if it's urgent, contact your organization admin.",
+  "Bu ayki kullanım sınırının {{pct}} kadarını kullandın.": "You've used {{pct}} of this month's usage limit."
 }

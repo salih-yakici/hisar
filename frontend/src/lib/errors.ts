@@ -220,6 +220,9 @@ export const ERROR_MESSAGES: Record<string, string> = {
   guardrail_conflict: k("Kurumunun model geçidi kaydı doğrulanamadı. Destek ekibine bildir."),
   guardrail_rule_limit_reached: k("Kural sınırına ulaştın. Kullanmadığın bir kuralı silip tekrar dene."),
   agent_busy: k("Kurumunda şu an çok sayıda asistan çalışıyor. Biraz bekleyip tekrar dene."),
+  user_budget_exceeded: k(
+    "Bu ayki kullanım sınırın doldu. Yeni ay başında açılır; acilse kurum yöneticinden sınırı artırmasını iste."
+  ),
   queue_unavailable: k("İndeksleme kuyruğuna şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene."),
   user_limit_reached: k("Kurumun kullanıcı sınırına ulaştı. Ayrılan birini çıkar veya destekle iletişime geç."),
   idempotency_key_reused: k("Bu istek farklı bilgilerle zaten gönderildi. Sayfayı yenileyip tekrar dene."),

@@ -13,7 +13,7 @@ from hisar_core.errors import AppError
 # Müşterinin bir şey yapabileceği kategoriler; gerisi "internal" (bizim hatamız → referans koduyla destek)
 _CATEGORIES = {
     "budget_exceeded": "limit", "quota_exceeded": "limit", "agent_busy": "limit",
-    "request_token_limit_exceeded": "limit",
+    "request_token_limit_exceeded": "limit", "user_budget_exceeded": "limit",
     "content_blocked": "guard",
     "context_too_long": "context",
     "model_timeout": "timeout",
@@ -56,6 +56,7 @@ class RunRecord:
     api_run_id: str | None = None        # çalıştırma API'sinin koşusu (ADR-046)
     resumed: bool = False                # onaydan sonra devam: API koşusunun alt satırı (H20 adım 7)
     end_user: str | None = None          # son kullanıcı kimliği (H20 adım 8d); içerik değil
+    user_subject: str | None = None      # koşuyu başlatan portal üyesi (KK; sohbet, önizleme, görev); içerik değil
 
     @property
     def status(self) -> str:

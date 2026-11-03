@@ -261,6 +261,15 @@ class RunStats(Protocol):
         """Son kullanıcı kırılımı (API koşuları): end_user, runs, prompt_tokens, completion_tokens, errors, last_at."""
         ...
 
+    async def users(self, start: date, end: date, limit: int) -> list[dict]:
+        """Portal üyesi kırılımı (KK): user_subject, runs, prompt_tokens, completion_tokens, errors, assistants,
+        last_at."""
+        ...
+
+    async def tokens_since(self, since: datetime, subject: str | None = None) -> dict[str, int]:
+        """Kişi başına `since`'ten bu yana token (KK; `subject` verilirse yalnızca o kişi)."""
+        ...
+
 
 class GeneratedFiles(Protocol):
     async def get(self, file_id: UUID) -> GeneratedFile | None: ...

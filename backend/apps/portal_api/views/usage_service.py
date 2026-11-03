@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import date
+from datetime import date, datetime, time
+from zoneinfo import ZoneInfo
 
 from apps.portal_api.views.assistant_health import BUILTIN_NAMES
 from apps.portal_api.views.ports import ViewScope
 from hisar_core.identity import Principal, Role
+from hisar_core.limits import Limit
 from modules.platform.contract import (
     EMBED_PURPOSE,
     PORTAL_CHAT_PURPOSE,
@@ -13,6 +15,7 @@ from modules.platform.contract import (
     UsageReport,
     by_key,
     by_model,
+    chat_token_price,
     clean_range,
     fill_days,
     key_days,
@@ -22,6 +25,14 @@ from modules.platform.contract import (
     total,
 )
 from modules.platform.ports import ApiKeyGateway, UsageSource
+
+ISTANBUL = ZoneInfo("Europe/Istanbul")
+USERS_MAX = 500                  # kişi kırılımında en çok satır (en çok kullananlar)
+
+
+def month_start(today: date) -> datetime:
+    """Kişi bütçesinin dönemi: Europe/Istanbul takvim ayı (harness'ın denetimiyle aynı)."""
+    return datetime.combine(today.replace(day=1), time.min, ISTANBUL)
 
 
 def assistant_tag(tenant_id, slug: str) -> str:
@@ -69,3 +80,41 @@ class UsageService:
         return UsageReport(start, end, total(current), total(previous), current, by_model(current),
                            by_key(current, names, portal, embed), per_assistant,
                            billing.monthly_budget, round(month, 6), key_days(current, names, portal, embed))
+
+    async def users(self, actor: Principal, start: date | None, end: date | None, today: date) -> dict:
+        """Kişi başına kullanım (KK): portal sohbeti, önizleme ve görev koşuları; dönem toplamı, bu ayki token
+        (bütçe çubuğu) ve yaklaşık harcama (dönemin sohbet modeli token fiyatıyla, kurum fiyatı). Silinmiş üyenin
+        kimliği koşudan silinir (KVKK); kimliği üyelerde bulunmayan satırda e-posta boş döner."""
+        actor.require_role(Role.OWNER, Role.ADMIN)
+        start, end = clean_range(start, end, today)
+        async with self._scope(actor.tenant_id) as uow:
+            rows = await uow.runs.users(start, end, USERS_MAX)
+            month = await uow.runs.tokens_since(month_start(today))
+            members = {u.subject: u for u in await uow.users.list()}
+            limits = await uow.effective_limits()
+            team = await uow.tenants.litellm_team()
+            billing = await uow.billing.get()
+        price = 0.0
+        if team is not None and rows:
+            price = chat_token_price(price_days(await self._usage.team_days(team, start, end), billing.price_factor))
+        out = []
+        for r in rows:
+            member = members.get(r["user_subject"])
+            tokens = r["prompt_tokens"] + r["completion_tokens"]
+            out.append({
+                "user_id": member.id if member else None, "email": member.email if member else None,
+                "role": member.role.value if member else None, "runs": r["runs"],
+                "prompt_tokens": r["prompt_tokens"], "completion_tokens": r["completion_tokens"], "tokens": tokens,
+                "spend": round(tokens * price, 4), "errors": r["errors"], "assistants": r["assistants"],
+                "last_at": r["last_at"], "month_tokens": month.get(r["user_subject"], 0)})
+        return {"start": start, "end": end, "users": out,
+                "monthly_tokens": limits[Limit.USER_MONTHLY_TOKENS], "warn_pct": limits[Limit.USER_BUDGET_WARN_PCT]}
+
+    async def mine(self, actor: Principal, today: date) -> dict:
+        """Kişinin kendi bu ayki kullanımı ve sınırı (KK; herkes kendini görür): sohbette uyarı için."""
+        async with self._scope(actor.tenant_id) as uow:
+            limits = await uow.effective_limits()
+            limit = limits[Limit.USER_MONTHLY_TOKENS]
+            used = (await uow.runs.tokens_since(month_start(today), actor.subject)).get(actor.subject, 0) \
+                if limit > 0 else 0
+        return {"month_tokens": used, "monthly_tokens": limit, "warn_pct": limits[Limit.USER_BUDGET_WARN_PCT]}

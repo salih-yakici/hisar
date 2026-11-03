@@ -2,13 +2,16 @@ import { queryOptions } from "@tanstack/react-query"
 import type { components } from "@/lib/api-types.gen"
 
 import { api } from "@/lib/api-client"
-import type { AssistantHealthReport, RunDetail, RunSummary, Usage } from "./types"
+import type { AssistantHealthReport, EndUserUsage, RunDetail, RunSummary, Usage, UsageLimit, UsersUsage } from "./types"
 
 export const usageKeys = {
   range: (start: string, end: string) => ["usage", start, end] as const,
   health: (start: string, end: string) => ["usage", "assistant-health", start, end] as const,
   runs: (filters: RunFilters) => ["usage", "runs", filters] as const,
   run: (id: string) => ["usage", "runs", "one", id] as const,
+  users: (start: string, end: string) => ["usage", "users", start, end] as const,
+  endUsers: (start: string, end: string) => ["usage", "end-users", start, end] as const,
+  limits: ["usage", "limits"] as const,
 }
 
 /** Koşu izi süzgeçleri (ADR-050); boş alan süzmez. */
@@ -51,3 +54,29 @@ export const assistantHealthQueryOptions = (start: string, end: string) =>
 
 /** Asistan ayrıntısı (kalite, memnuniyet, soru konuları): analitik bileşenleri okur. */
 export type AssistantInsights = components["schemas"]["AssistantInsightsOut"]
+
+/** Kişi başına kullanım (KK): portal sohbeti, önizleme, görev; bu ayki token bütçe çubuğu için. */
+export const usersUsageQueryOptions = (start: string, end: string) =>
+  queryOptions({
+    queryKey: usageKeys.users(start, end),
+    queryFn: ({ signal }) => api.get<UsersUsage>(`/usage/users?${query({ start, end })}`, { signal }),
+    staleTime: 60_000,
+  })
+
+/** API son kullanıcıları (`metadata.user_id`): müşterinin kendi uygulamasındaki kişiler. */
+export const endUsersQueryOptions = (start: string, end: string) =>
+  queryOptions({
+    queryKey: usageKeys.endUsers(start, end),
+    queryFn: ({ signal }) => api.get<EndUserUsage[]>(`/usage/end-users?${query({ start, end })}`, { signal }),
+    staleTime: 60_000,
+  })
+
+export const usageLimitsQueryOptions = queryOptions({
+  queryKey: usageKeys.limits,
+  queryFn: ({ signal }) => api.get<UsageLimit[]>("/usage/limits", { signal }),
+})
+
+const usageLimit = (key: string) => `/usage/limits/${encodeURIComponent(key)}`
+export const saveUsageLimit = ({ key, value }: { key: string; value: number }) =>
+  api.put<void>(usageLimit(key), { value })
+export const resetUsageLimit = (key: string) => api.post<void>(`${usageLimit(key)}/reset`, {})

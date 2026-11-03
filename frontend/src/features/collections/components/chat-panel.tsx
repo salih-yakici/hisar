@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 
 import { AssistantAvatar } from "@/components/shared/assistant-avatar"
 import { ChatConversation } from "@/components/shared/chat/chat-conversation"
+import { BudgetNotice } from "@/components/shared/chat/budget-notice"
 import { ConversationBar } from "@/components/shared/chat/conversation-bar"
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
@@ -68,6 +69,7 @@ function CollectionChat({ collectionId, notice }: { collectionId: string; notice
       ) : (
         <ChatConversation
           key={chat.chatKey}
+          composerNotice={(pending) => <BudgetNotice pending={pending} />}
           initialTurns={chat.initialTurns}
           runKey={`koleksiyon:${collectionId}:${activeId ?? "yeni"}`}
           onConversation={chat.open}

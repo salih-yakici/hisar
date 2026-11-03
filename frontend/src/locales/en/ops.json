@@ -307,5 +307,7 @@
   "Yeni şablon": "New template",
   "YAML dosyasını yükle ya da formu doldur. Taslak kaydedilir; kurumlar sen yayımlayana kadar görmez.": "Upload a YAML file or fill in the form. The draft is saved; tenants will not see it until you publish.",
   "Örn. yerine yeni şablon yayımlandı": "E.g. replaced by a new template",
-  "Taslak yeni sürüm olarak yayımlanır ve değişmez. Hedefteki kurumlar şablonu kataloglarında görür; bu şablondan kurulmuş asistanların sayfasında yeni sürüm bildirimi çıkar.": "The draft is published as a new, immutable version. Tenants in the audience see it in their catalog; assistants created from this template show a new-version notice."
+  "Taslak yeni sürüm olarak yayımlanır ve değişmez. Hedefteki kurumlar şablonu kataloglarında görür; bu şablondan kurulmuş asistanların sayfasında yeni sürüm bildirimi çıkar.": "The draft is published as a new, immutable version. Tenants in the audience see it in their catalog; assistants created from this template show a new-version notice.",
+  "Kişi başına aylık token (0 = sınırsız)": "Monthly tokens per person (0 = unlimited)",
+  "Kişiye uyarı eşiği (%)": "Warning threshold per person (%)"
 }

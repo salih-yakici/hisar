@@ -959,6 +959,18 @@ GET /usage/runs?start&end&assistant&channel&finish&before
 GET /usage/end-users?start&end                (owner/admin) → son kullanıcı kırılımı (H20 adım 8d), en çok token önce,
                                               en çok 200: [{end_user, runs, prompt_tokens, completion_tokens, errors,
                                               last_at}]  (API koşuları; kimlik `metadata.user_id` / `user`)
+GET /usage/users?start&end                    (owner/admin) → portal üyesi başına kullanım (KK; sohbet, önizleme,
+                                              görev), en çok token önce, en çok 500: {start, end, monthly_tokens,
+                                              warn_pct, users[{user_id, email, role, runs, prompt_tokens,
+                                              completion_tokens, tokens, spend, errors, assistants, last_at,
+                                              month_tokens}]}. `spend` yaklaşık: dönemin sohbet modeli token fiyatı
+                                              (gömme hariç, kurum fiyatı) × kişinin tokenı. `month_tokens` bu takvim
+                                              ayı (Europe/Istanbul). Üyelerde olmayan kimlikte `email` boş
+GET /usage/me                                 (herkes) → {month_tokens, monthly_tokens, warn_pct}: kişinin kendi ayı
+GET /usage/limits                             (owner/admin) → [{key, group: user_budget, value, default, min, max,
+                                              editable, set_by}]  (`user_monthly_tokens`, `user_budget_warn_pct`)
+PUT /usage/limits/{key}  {value, reason?}     (owner) → 204; platform aralığında (BOUNDS), denetimde `kurum:` önekiyle
+POST /usage/limits/{key}/reset  {reason?}     (owner) → 204; yalnızca kurumun koyduğu değer
 GET /usage/runs/{id}                          (owner/admin) → + timeline[{k: model|tool|retry|fallback, ms, tokens,
                                               tools, problem, reason, tool, ok, error, count, pending}],
                                               context_tokens, history_dropped, api_run_id   (içerik yok)
@@ -1170,6 +1182,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `search_unavailable` | 502 | rag-service veya gömme modeli yanıt vermiyor |
 | `assistant_unavailable` | 502 | agent-service veya model yanıt vermiyor |
 | `agent_busy` | 429 | Kiracının eşzamanlı ajan sınırı dolu; biraz sonra tekrar |
+| `user_budget_exceeded` | 429 | Kişinin aylık token sınırı (`user_monthly_tokens`, KK) dolu; yeni ay başında açılır ya da kurum sahibi artırır |
 | `conversation_full` | 409 | Konuşma `conversation_messages_max` iletiye ulaştı; yeni sohbet başlatılır (ADR-032) |
 | `limit_not_tenant_scoped` | 400 | Kısıt yalnızca platform varsayılanı; kurum bazında değişmez (konsol, ADR-032) |
 | `limit_increase_too_large` | 400 | Kurum kısıtı tek seferde iki katından fazla artırılamaz (docs/11) |

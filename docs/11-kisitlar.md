@@ -137,6 +137,8 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `eval_repeats_max` | tenant | 5 | portal-api `POST /assistants/{id}/eval/runs` `repeats` üst sınırı (platform tavanı 10); token tekrar sayısıyla çarpılır | **DG — uygulanıyor** |
 | `tasks_per_tenant` | tenant | 20 | portal-api `POST /tasks`; 0 = kurumda otonom görevler kapalı (tetikte de görev durur) | **OT O1 — uygulanıyor** |
 | `task_runs_per_day` | tenant | 200 | görev tetiği (portal-api): kurumun bugünkü (Europe/Istanbul) görev koşusu; dolunca tetik atlanır, görev durmaz | **OT O1 — uygulanıyor** |
+| `user_monthly_tokens` | tenant | 0 | agent-service koşu başında: kişinin bu takvim ayındaki (Europe/Istanbul) tokenı (`runs.user_subject`) sınıra ulaştıysa `user_budget_exceeded` 429; onay kararıyla devam engellenmez; yalnızca üyeyi temsil eden anahtar (sohbet, önizleme, görev). 0 = sınırsız; kurum sahibi Analitik › Kullanıcılar'dan (aralık 0–1 milyar) | **KK — uygulanıyor** |
+| `user_budget_warn_pct` | tenant | 80 | portal sohbeti: kişi bu orana gelince yazı kutusunun üstünde uyarı (`GET /usage/me`); aralık 50–100 | **KK — uygulanıyor** |
 | `tasks_per_user` | tenant | 5 | portal-api `POST /tasks`: üyenin kendi görevleri (yöneticide yok; kurum sınırı yine geçerli) | **OT O2 — uygulanıyor** |
 | `task_triggers_per_hour` | tenant | 60 | görev olay tetiği (`/v1/tasks/…/trigger`), görev başına saatlik; dolunca 429 | **OT O2 — uygulanıyor** |
 | `task_approval_ttl_s` | tenant | 86400 | `task` kanalında onay bekleyen yazma işleminin ömrü (agent-service); dolunca işlem düşer | **OT O2 — uygulanıyor** |

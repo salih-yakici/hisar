@@ -108,6 +108,28 @@ class PgAssistantRunRepository:
             self._p(start, end, n=limit))
         return [dict(r._mapping) for r in rows]
 
+    async def users(self, start: date, end: date, limit: int) -> list[dict]:
+        """Portal üyesi kırılımı (KK): kişi başına koşu, token, hata, asistan sayısı; en çok kullanan önce."""
+        rows = await self._s.execute(text("""
+            SELECT user_subject, count(*) AS runs, sum(prompt_tokens)::int AS prompt_tokens,
+                   sum(completion_tokens)::int AS completion_tokens,
+                   count(*) FILTER (WHERE outcome = 'error') AS errors,
+                   count(DISTINCT assistant_slug) AS assistants, max(started_at) AS last_at
+              FROM runs WHERE tenant_id = :t AND user_subject IS NOT NULL AND outcome IS NOT NULL
+               AND started_at >= :s AND started_at < :e
+             GROUP BY user_subject ORDER BY sum(prompt_tokens + completion_tokens) DESC, user_subject LIMIT :n"""),
+            self._p(start, end, n=limit))
+        return [dict(r._mapping) for r in rows]
+
+    async def tokens_since(self, since: datetime, subject: str | None = None) -> dict[str, int]:
+        """Kişi başına `since`'ten bu yana token (KK bütçe çubuğu; denetimle aynı dönem ve dizin)."""
+        rows = await self._s.execute(text("""
+            SELECT user_subject, sum(prompt_tokens + completion_tokens)::bigint AS tokens FROM runs
+             WHERE tenant_id = :t AND user_subject IS NOT NULL AND started_at >= :since
+               AND (CAST(:u AS text) IS NULL OR user_subject = :u)
+             GROUP BY user_subject"""), {"t": self._t, "since": since, "u": subject})
+        return {r.user_subject: int(r.tokens) for r in rows}
+
     # --- koşu izi (ADR-050) ---------------------------------------------------------------------------------
     async def list_runs(self, start: date, end: date, slug: str | None, channel: str | None, finish: str | None,
                         limit: int, before: datetime | None = None) -> list[dict]:

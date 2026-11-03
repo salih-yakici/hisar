@@ -142,6 +142,18 @@ def by_model(days: list[DayUsage]) -> list[NamedUsage]:
     return sorted((NamedUsage(n, m) for n, m in acc.items()), key=lambda u: -u.metrics.requests)
 
 
+def chat_token_price(days: list[DayUsage]) -> float:
+    """Dönemin sohbet modellerinde token başına ortalama harcama (KK kişi başına yaklaşık harcama). Gömme modeli
+    (tamamlama tokenı yok) ucuz ve çok tokenlı olduğu için ortalamaya girmez."""
+    tokens = spend = 0.0
+    for d in days:
+        for m in d.by_model.values():
+            if m.completion_tokens:
+                tokens += m.tokens
+                spend += m.spend
+    return spend / tokens if tokens else 0.0
+
+
 def key_identity(key_hash: str, alias: str, names: dict[str, str], portal_keys: set[str],
                  embed_keys: frozenset[str] = frozenset()) -> tuple[str, str]:
     """(gösterilen ad, tür). Portal sohbet ve gömme anahtarları birer satırda toplanır. Silinmiş anahtarın adı

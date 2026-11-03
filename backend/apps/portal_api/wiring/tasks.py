@@ -21,6 +21,7 @@ from hisar_core.ratelimit import RedisRateLimiter
 from hisar_core.secretbox import SecretBox
 from modules.harness.adapters.dbos_task_scheduler import DbosTaskScheduler
 from modules.harness.adapters.http_task_runs import HttpTaskRuns
+from modules.harness.domain.task_limits import USAGE_GROUPS
 from modules.harness.ports import TaskRunStarter, TaskScheduler
 from modules.harness.services.task_autonomy import TaskAutonomyService
 from modules.harness.services.task_fire import TaskFire
@@ -54,6 +55,11 @@ def get_task_autonomy(scope: PgTenantScope = Depends(get_scope)) -> TaskAutonomy
 def get_task_limits(scope: PgTenantScope = Depends(get_scope)) -> TaskLimitsService:
     """Kurumun görev ayarları (OT O4 §10)."""
     return TaskLimitsService(scope)
+
+
+def get_usage_limits(scope: PgTenantScope = Depends(get_scope)) -> TaskLimitsService:
+    """Kişi başına aylık bütçe (KK): görev ayarlarıyla aynı mekanizma, kendi kısıtları."""
+    return TaskLimitsService(scope, USAGE_GROUPS, (), count_autonomous=False)
 
 
 def get_task_triggers(scope: PgTenantScope = Depends(get_scope), limiter: RateLimiter = Depends(get_rate_limiter),

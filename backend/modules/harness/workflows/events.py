@@ -67,12 +67,16 @@ async def _forget_user_memory(tenant_id: str, subject: str) -> int:
     await s.execute(text("DELETE FROM checkpoint_writes WHERE tenant_id = :t AND thread_id = ANY(:th)"), params)
     await s.execute(text("DELETE FROM checkpoint_blobs WHERE tenant_id = :t AND thread_id = ANY(:th)"), params)
     await s.execute(text("DELETE FROM checkpoints WHERE tenant_id = :t AND thread_id = ANY(:th)"), params)
+    # Kullanım raporu (KK): koşu satırları kalır (kurum toplamı bozulmaz), kişinin kimliği gider
+    await s.execute(text("UPDATE runs SET user_subject = NULL WHERE tenant_id = :t AND user_subject = :s"),
+                    {"t": t, "s": subject})
     return removed
 
 
 @DBOS.workflow(name=ON_USER_REMOVED)
 async def on_user_removed(tenant_id: str, subject: str) -> int:
-    """Üye silindi (AM5, KVKK): kişisel belleği ve ayarı gider. Yalnızca kimlik taşır."""
+    """Üye silindi (AM5, KVKK): kişisel belleği ve ayarı gider, koşu kayıtlarından kimliği silinir (KK). Yalnızca
+    kimlik taşır."""
     return await _forget_user_memory(tenant_id, subject)
 
 

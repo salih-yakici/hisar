@@ -4,6 +4,7 @@ import { RotateCcwIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { AssistantAvatar } from "@/components/shared/assistant-avatar"
 import { ChatConversation, type ChatActivity } from "@/components/shared/chat/chat-conversation"
+import { BudgetNotice } from "@/components/shared/chat/budget-notice"
 import { ConversationBar } from "@/components/shared/chat/conversation-bar"
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
@@ -295,6 +296,7 @@ function AssistantPlayground({
       ) : (
         <ChatConversation
           key={chatKey}
+          composerNotice={(pending) => <BudgetNotice pending={pending} />}
           surface="card"
           runKey={trying ? `playground:${assistant.id}:deneme` : `playground:${assistant.id}:${activeId ?? "yeni"}`}
           keepTurns={trying}

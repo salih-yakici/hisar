@@ -159,6 +159,12 @@ class RunLog(Protocol):
     async def record(self, tenant_id: UUID, run: RunRecord) -> None: ...
 
 
+class UserTokens(Protocol):
+    """Kişinin dönem token toplamı (KK aylık bütçe; `runs.user_subject`)."""
+
+    async def month_tokens(self, tenant_id: UUID, subject: str, since: datetime) -> int: ...
+
+
 # --- Sandbox (ADR-042): sözleşme sandbox modülünde (M1 adım 3) ------------------------------------------------
 from modules.sandbox.contract import ExecOutcome  # noqa: E402, F401
 from modules.sandbox.contract import Sandboxes as Sandbox  # noqa: E402, F401

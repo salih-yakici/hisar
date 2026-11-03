@@ -3,6 +3,7 @@ import asyncio
 import json
 import uuid
 from dataclasses import replace
+from datetime import datetime
 
 import pytest
 
@@ -13,7 +14,7 @@ from modules.harness.domain import assistant as assistants
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import Completion, Stream
 from modules.harness.ports import DocumentInfo, DocumentText, SearchHit, StoredAssistant
-from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
+from modules.harness.services.agent_runner import ISTANBUL, AgentRunner, ConcurrencyGate
 from modules.harness.services.tool_middleware import STEP_RESULT_PREVIEW
 from modules.studio.contract import Definition
 
@@ -630,6 +631,40 @@ async def test_run_record_is_contentless_and_classifies_outcome(monkeypatch):
     assert out.body["metadata"]["not_found"] == {"reason": "no_match", "collections": ["İK Yönetmelikleri"]}
     out = await logged(ScriptedModel(answer("uydurma")), log, search=EmptySearch()).handle(CALLER, body())
     assert out.body["metadata"]["not_found"] == {"reason": "no_match", "collections": []}   # API: ad yok
+
+
+class UserTokens:
+    def __init__(self, used):
+        self.used, self.calls = used, []
+
+    async def month_tokens(self, tenant_id, subject, since):
+        self.calls.append((subject, since))
+        return self.used
+
+
+async def test_run_record_carries_portal_member_and_monthly_budget_blocks_new_runs(monkeypatch):
+    """KK: koşu kaydında kişi (yalnızca üyeyi temsil eden anahtar); aylık sınır dolunca yeni koşu reddedilir, kayıt
+    `limit` kategorisinde; sınır 0 ya da API anahtarı denetlenmez."""
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", assistants.DOCUMENT_ASSISTANT)
+    member = replace(CALLER, purpose="portal-chat", user="u-ayse")
+    log, tokens = RunLog(), UserTokens(500)
+
+    def runner(limit):
+        return AgentRunner(ScriptedModel(answer("Tamam.")), Limits(user_monthly_tokens=limit), Search(), Library(),
+                           ConcurrencyGate(), Store(), run_log=log, user_tokens=tokens,
+                           now=lambda: datetime(2026, 11, 3, 10, 30, tzinfo=ISTANBUL))
+
+    await runner(1000).handle(member, body())
+    assert log.records[-1][1].user_subject == "u-ayse" and tokens.calls[-1][0] == "u-ayse"
+    assert tokens.calls[-1][1] == datetime(2026, 11, 1, tzinfo=ISTANBUL)               # ay başı, İstanbul
+    await runner(1000).handle(CALLER, body())                                          # API: kişi yok, denetim yok
+    assert log.records[-1][1].user_subject is None and len(tokens.calls) == 1
+    with pytest.raises(AppError) as e:
+        await runner(500).handle(member, body())
+    assert e.value.code == "user_budget_exceeded" and e.value.status == 429
+    assert (log.records[-1][1].error_code, log.records[-1][1].error_category) == ("user_budget_exceeded", "limit")
+    await runner(0).handle(member, body())                                             # 0 = sınırsız
+    assert len(tokens.calls) == 2
 
 
 async def test_run_record_error_category_guard_rule_and_eval_channel(monkeypatch):

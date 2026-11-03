@@ -14,6 +14,7 @@ import { EntityExplorer } from "@/features/analytics/components/entity-explorer"
 import type { ExplorerTab } from "@/features/analytics/components/entity-explorer"
 import { HealthHeatmap } from "@/features/analytics/components/health-heatmap"
 import { StatCard } from "@/features/analytics/components/stat-card"
+import { UsersPanel } from "@/features/analytics/components/users-panel"
 import { usageCsv } from "@/features/analytics/csv"
 import { flaggedAssistants, satisfactionRate } from "@/features/analytics/health"
 import { useAssistantHealth } from "@/features/analytics/hooks/use-assistant-health"
@@ -216,6 +217,7 @@ export function TenantView({
         onTab={onTab}
         onAssistant={onAssistant}
       />
+      <UsersPanel range={range} />
       {health.isPending ? (
         <LoadingSkeleton rows={4} />
       ) : health.isError ? (

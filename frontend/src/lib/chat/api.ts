@@ -172,3 +172,11 @@ export const toolLabelsQueryOptions = queryOptions({
   },
   staleTime: Infinity,
 })
+
+/** Kişinin bu ayki token kullanımı ve aylık sınırı (KK): sohbette sınıra yaklaşınca uyarı. */
+export type MyUsage = components["schemas"]["MyUsageOut"]
+export const myUsageQueryOptions = queryOptions({
+  queryKey: ["usage", "me"] as const,
+  queryFn: ({ signal }) => api.get<MyUsage>("/usage/me", { signal }),
+  staleTime: 60_000,
+})

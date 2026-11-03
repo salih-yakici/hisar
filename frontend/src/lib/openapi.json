@@ -6436,6 +6436,30 @@
         "title": "ModelOut",
         "type": "object"
       },
+      "MyUsageOut": {
+        "description": "Kişinin kendi bu ayki kullanımı (KK): sohbette sınıra yaklaşınca uyarı.",
+        "properties": {
+          "month_tokens": {
+            "title": "Month Tokens",
+            "type": "integer"
+          },
+          "monthly_tokens": {
+            "title": "Monthly Tokens",
+            "type": "integer"
+          },
+          "warn_pct": {
+            "title": "Warn Pct",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month_tokens",
+          "monthly_tokens",
+          "warn_pct"
+        ],
+        "title": "MyUsageOut",
+        "type": "object"
+      },
       "NamedUsageOut": {
         "properties": {
           "kind": {
@@ -10564,6 +10588,83 @@
         "title": "UsageDayOut",
         "type": "object"
       },
+      "UsageLimitOut": {
+        "properties": {
+          "default": {
+            "title": "Default",
+            "type": "integer"
+          },
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "group": {
+            "enum": [
+              "user_budget",
+              "platform"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "set_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tenant",
+                  "operator"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set By"
+          },
+          "value": {
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "group",
+          "value",
+          "default",
+          "min",
+          "max",
+          "editable",
+          "set_by"
+        ],
+        "title": "UsageLimitOut",
+        "type": "object"
+      },
       "UsageOut": {
         "properties": {
           "by_assistant": {
@@ -10728,6 +10829,139 @@
           }
         },
         "title": "UserUpdateIn",
+        "type": "object"
+      },
+      "UserUsageOut": {
+        "description": "Portal üyesi başına kullanım (KK). `email` boşsa kimlik üyelerde yok (ör. silinmekte olan üye).",
+        "properties": {
+          "assistants": {
+            "title": "Assistants",
+            "type": "integer"
+          },
+          "completion_tokens": {
+            "title": "Completion Tokens",
+            "type": "integer"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "errors": {
+            "title": "Errors",
+            "type": "integer"
+          },
+          "last_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last At"
+          },
+          "month_tokens": {
+            "title": "Month Tokens",
+            "type": "integer"
+          },
+          "prompt_tokens": {
+            "title": "Prompt Tokens",
+            "type": "integer"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "spend": {
+            "title": "Spend",
+            "type": "number"
+          },
+          "tokens": {
+            "title": "Tokens",
+            "type": "integer"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "runs",
+          "prompt_tokens",
+          "completion_tokens",
+          "tokens",
+          "spend",
+          "errors",
+          "assistants",
+          "month_tokens"
+        ],
+        "title": "UserUsageOut",
+        "type": "object"
+      },
+      "UsersUsageOut": {
+        "properties": {
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "monthly_tokens": {
+            "title": "Monthly Tokens",
+            "type": "integer"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/UserUsageOut"
+            },
+            "title": "Users",
+            "type": "array"
+          },
+          "warn_pct": {
+            "title": "Warn Pct",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "users",
+          "monthly_tokens",
+          "warn_pct"
+        ],
+        "title": "UsersUsageOut",
         "type": "object"
       },
       "ValidationError": {
@@ -19394,6 +19628,132 @@
         "summary": "End Users"
       }
     },
+    "/usage/limits": {
+      "get": {
+        "description": "Kişi başına aylık bütçe ayarları (KK): kurum sahibi değiştirir, platform aralığında; değişiklik denetimde.",
+        "operationId": "usage_limits_usage_limits_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UsageLimitOut"
+                  },
+                  "title": "Response Usage Limits Usage Limits Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Usage Limits"
+      }
+    },
+    "/usage/limits/{key}": {
+      "put": {
+        "operationId": "set_usage_limit_usage_limits__key__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskLimitIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Usage Limit"
+      }
+    },
+    "/usage/limits/{key}/reset": {
+      "post": {
+        "operationId": "reset_usage_limit_usage_limits__key__reset_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskLimitResetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset Usage Limit"
+      }
+    },
+    "/usage/me": {
+      "get": {
+        "description": "Kişinin kendi bu ayki token kullanımı ve sınırı (KK; herkes).",
+        "operationId": "my_usage_usage_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyUsageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Usage"
+      }
+    },
     "/usage/runs": {
       "get": {
         "description": "Koşu izi (ADR-050): asistan koşuları, en yeni önce, sayfa başına 50 (`before` ile devam). İçerik yok.",
@@ -19567,6 +19927,71 @@
           }
         },
         "summary": "Run Detail"
+      }
+    },
+    "/usage/users": {
+      "get": {
+        "description": "Kişi başına kullanım (KK): portal sohbeti, önizleme, görev; token, yaklaşık harcama, bu ayki token.\nİçerik yok.",
+        "operationId": "users_usage_users_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsersUsageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Users"
       }
     },
     "/users": {

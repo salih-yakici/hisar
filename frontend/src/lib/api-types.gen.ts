@@ -3166,6 +3166,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/usage/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Usage Limits
+         * @description Kişi başına aylık bütçe ayarları (KK): kurum sahibi değiştirir, platform aralığında; değişiklik denetimde.
+         */
+        get: operations["usage_limits_usage_limits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/usage/limits/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Usage Limit */
+        put: operations["set_usage_limit_usage_limits__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/usage/limits/{key}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset Usage Limit */
+        post: operations["reset_usage_limit_usage_limits__key__reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/usage/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Usage
+         * @description Kişinin kendi bu ayki token kullanımı ve sınırı (KK; herkes).
+         */
+        get: operations["my_usage_usage_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/usage/runs": {
         parameters: {
             query?: never;
@@ -3198,6 +3272,27 @@ export interface paths {
          * @description Tek koşunun zaman çizelgesi: model turları, araç adımları, süreler, yeniden deneme / yedek model.
          */
         get: operations["run_detail_usage_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/usage/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Users
+         * @description Kişi başına kullanım (KK): portal sohbeti, önizleme, görev; token, yaklaşık harcama, bu ayki token.
+         *     İçerik yok.
+         */
+        get: operations["users_usage_users_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5658,6 +5753,18 @@ export interface components {
              */
             role: "strong" | "medium" | "embedding";
         };
+        /**
+         * MyUsageOut
+         * @description Kişinin kendi bu ayki kullanımı (KK): sohbette sınıra yaklaşınca uyarı.
+         */
+        MyUsageOut: {
+            /** Month Tokens */
+            month_tokens: number;
+            /** Monthly Tokens */
+            monthly_tokens: number;
+            /** Warn Pct */
+            warn_pct: number;
+        };
         /** NamedUsageOut */
         NamedUsageOut: {
             /** Kind */
@@ -7269,6 +7376,28 @@ export interface components {
             day: string;
             metrics: components["schemas"]["MetricsOut"];
         };
+        /** UsageLimitOut */
+        UsageLimitOut: {
+            /** Default */
+            default: number;
+            /** Editable */
+            editable: boolean;
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "user_budget" | "platform";
+            /** Key */
+            key: string;
+            /** Max */
+            max: number | null;
+            /** Min */
+            min: number | null;
+            /** Set By */
+            set_by: ("tenant" | "operator") | null;
+            /** Value */
+            value: number;
+        };
         /** UsageOut */
         UsageOut: {
             /** By Assistant */
@@ -7326,6 +7455,55 @@ export interface components {
             /** Groups */
             groups?: string[] | null;
             role?: components["schemas"]["Role"] | null;
+        };
+        /**
+         * UserUsageOut
+         * @description Portal üyesi başına kullanım (KK). `email` boşsa kimlik üyelerde yok (ör. silinmekte olan üye).
+         */
+        UserUsageOut: {
+            /** Assistants */
+            assistants: number;
+            /** Completion Tokens */
+            completion_tokens: number;
+            /** Email */
+            email?: string | null;
+            /** Errors */
+            errors: number;
+            /** Last At */
+            last_at?: string | null;
+            /** Month Tokens */
+            month_tokens: number;
+            /** Prompt Tokens */
+            prompt_tokens: number;
+            /** Role */
+            role?: string | null;
+            /** Runs */
+            runs: number;
+            /** Spend */
+            spend: number;
+            /** Tokens */
+            tokens: number;
+            /** User Id */
+            user_id?: string | null;
+        };
+        /** UsersUsageOut */
+        UsersUsageOut: {
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Monthly Tokens */
+            monthly_tokens: number;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /** Users */
+            users: components["schemas"]["UserUsageOut"][];
+            /** Warn Pct */
+            warn_pct: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -13730,6 +13908,112 @@ export interface operations {
             };
         };
     };
+    usage_limits_usage_limits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageLimitOut"][];
+                };
+            };
+        };
+    };
+    set_usage_limit_usage_limits__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskLimitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_usage_limit_usage_limits__key__reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskLimitResetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_usage_usage_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyUsageOut"];
+                };
+            };
+        };
+    };
     runs_usage_runs_get: {
         parameters: {
             query?: {
@@ -13784,6 +14068,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    users_usage_users_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsersUsageOut"];
                 };
             };
             /** @description Validation Error */

@@ -14,7 +14,7 @@ from modules.conversations.ports import ConversationRepository, FeedbackReposito
 from modules.evaluation.contract import EvalRecords
 from modules.harness.contract import GeneratedFiles, RunStats
 from modules.knowledge.contract import CollectionRepository
-from modules.platform.ports import AuditLog, BillingRepository, TenantRepository
+from modules.platform.ports import AuditLog, BillingRepository, TenantRepository, UserRepository
 from modules.studio.ports import AssistantRepository, EmbedRepository
 
 
@@ -31,6 +31,7 @@ class ViewUnit(Protocol):
     generated_files: GeneratedFiles
     billing: BillingRepository
     tenants: TenantRepository
+    users: UserRepository
     audit: AuditLog
     jobs: Jobs
 
