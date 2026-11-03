@@ -144,6 +144,8 @@ export type StreamEvent =
       link?: string | null
       output?: string | null
       duration_ms?: number | null
+      catalog?: string | null
+      title?: string | null
     }
   | ({ type: "done" } & Record<string, unknown>)
   | { type: "error"; code: string; message: string; details?: { field: string; issue: string }[] }

@@ -34,6 +34,9 @@ export interface ChatStepRef {
   link?: string | null
   /** Aracın çalışma süresi (yalnızca portal; adım ayrıntısı) */
   duration_ms?: number | null
+  /** Bağlı sistemin katalog kartı ve sunucunun araç adı (okunur ad: lib/tool-labels) */
+  catalog?: string | null
+  title?: string | null
 }
 
 /** Sandbox'ın teslim ettiği dosya (ADR-042): indirme /api/files/{id} */
@@ -53,6 +56,9 @@ export interface ChatPendingAction {
   expires_at: string
   /** Öneriyi yapan alt asistan zinciri (ADR-054), üstten alta kısa adlar */
   via?: string[]
+  /** Katalog kartı ve sunucunun araç adı (kartın okunur adı: lib/tool-labels) */
+  catalog?: string | null
+  title?: string | null
 }
 
 /** Bir cevapta uygulanan karar. */

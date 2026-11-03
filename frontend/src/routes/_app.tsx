@@ -8,6 +8,7 @@ import { requireSession } from "@/features/auth/guard"
 import { useTaskApprovals } from "@/features/tasks/hooks"
 import { useAccountLinkResult } from "@/lib/account-link/hooks"
 import { CurrencyProvider } from "@/lib/currency"
+import { useToolLabels } from "@/lib/chat/hooks"
 
 /** Panel: oturum + etkin kiracı şart; değilse /onboarding (docs/10 › Kayıt ve başvuru). */
 export const Route = createFileRoute("/_app")({
@@ -26,6 +27,7 @@ function AppLayout() {
   const waiting = (approvals.data ?? []).filter((r) => !r.mine).length
   const taskApprovals = useTaskApprovals() // GK: onayımı bekleyen görev işlemleri
   useAccountLinkResult() // ADR-072: bağlı sistemden dönüşte sonuç bildirimi
+  useToolLabels() // araçların okunur adları, katalogdan (adım, onay kartı)
   return (
     <AppShell
       headerEnd={<UserMenu />}

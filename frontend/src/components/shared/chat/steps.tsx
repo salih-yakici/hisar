@@ -323,7 +323,7 @@ export function stepLabel(step: ChatStepRef, documents?: DocumentNames): string 
 /** Bağlı sistem adımı: bilinen araçta okunur ad (tool-labels), yoksa "sistem · araç". */
 function mcpLabel(s: ChatStepRef): string {
   const { system, tool } = splitTool(s.tool)
-  const known = toolText(tool, s.arguments, s.pending || s.dry_run ? "act" : "done")
+  const known = toolText(tool, s.arguments, s.pending || s.dry_run ? "act" : "done", s.catalog, s.title)
   const name = known ?? (system ? `${system} · ${tool}` : tool)
   if (s.dry_run) return translate("Kuru çalıştırdı (gerçek sisteme gitmedi): {{name}}", { name })
   if (s.pending) return translate("Onayını istedi: {{name}}", { name })

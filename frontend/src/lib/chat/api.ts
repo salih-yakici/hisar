@@ -8,6 +8,7 @@ import { api, apiUpload } from "@/lib/api-client"
 import type { components } from "@/lib/api-types.gen"
 import { apiStream, type StreamEvent } from "@/lib/api-client"
 import type { ChatDecision, ChatProgress, ChatReply, ChatSourceRef } from "@/lib/chat/types"
+import { setToolLabels, type ToolLabels } from "@/lib/tool-labels"
 
 export type Conversation = components["schemas"]["ConversationOut"]
 export type ConversationDetail = components["schemas"]["ConversationDetailOut"]
@@ -152,9 +153,22 @@ export function streamChat(
             link: e.link ?? null,
             output: e.output ?? null,
             duration_ms: e.duration_ms ?? null,
+            catalog: e.catalog ?? null,
+            title: e.title ?? null,
           },
         })
     },
     signal
   )
 }
+
+/** Araçların okunur adları, katalogdan (adım, onay kartı); gelince çözümleyiciye yazılır (lib/tool-labels). */
+export const toolLabelsQueryOptions = queryOptions({
+  queryKey: ["mcp", "tool-labels"] as const,
+  queryFn: async ({ signal }) => {
+    const loaded = await api.get<ToolLabels>("/mcp/tool-labels", { signal })
+    setToolLabels(loaded)
+    return loaded
+  },
+  staleTime: Infinity,
+})

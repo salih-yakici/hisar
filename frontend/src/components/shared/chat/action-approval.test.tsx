@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
 import { setLanguage } from "@/lib/i18n"
+import { setToolLabels } from "@/lib/tool-labels"
+import { TOOL_LABELS } from "@/lib/tool-labels.fixture"
 import { ActionApproval } from "./action-approval"
 
 const action = {
@@ -69,8 +71,10 @@ describe("ActionApproval (ADR-040)", () => {
   })
 
   it("okunur başlık, biçimli açıklama, etiketli alan; teknik alan katlanır; İngilizcede çevrilir", async () => {
+    setToolLabels(TOOL_LABELS)
     const jira = {
       ...action,
+      catalog: "atlassian-cloud",
       arguments: {
         cloudId: "c-123",
         projectKey: "SCRUM",
@@ -82,7 +86,7 @@ describe("ActionApproval (ADR-040)", () => {
     const { unmount } = render(<ActionApproval action={jira} onDecide={vi.fn()} />)
     const card = screen.getByRole("group", { name: "Onayın gerekiyor" })
     expect(card).toHaveTextContent("Jira'da kayıt açma")
-    expect(screen.getByLabelText("Başlık")).toHaveTextContent("CVE-2024-21762 acil yama")
+    expect(screen.getByText("CVE-2024-21762 acil yama")).toHaveAttribute("title", "Başlık")
     expect(screen.getByRole("heading", { name: "Etki" })).toBeInTheDocument() // açıklama biçimli
     expect(screen.getByText("ANK-FW01").tagName).toBe("SPAN") // kalın, yıldızsız
     expect(screen.getByText("Proje")).toHaveAttribute("title", "projectKey")
@@ -92,11 +96,13 @@ describe("ActionApproval (ADR-040)", () => {
     await setLanguage("en")
     try {
       render(<ActionApproval action={jira} onDecide={vi.fn()} />)
-      expect(screen.getByRole("group", { name: "Your approval is needed" })).toHaveTextContent("Create a Jira issue")
+      // Katalogda İngilizcesi yoksa Türkçesi
+      expect(screen.getByRole("group", { name: "Your approval is needed" })).toHaveTextContent("Jira'da kayıt açma")
       expect(screen.getByText("Project")).toBeInTheDocument()
       expect(screen.getByText("Technical details")).toBeInTheDocument()
     } finally {
       await setLanguage("tr")
+      setToolLabels(null)
     }
   })
 })

@@ -10,6 +10,7 @@ import {
   conversationsQueryOptions,
   conversationQueryOptions,
   sendConversationMessage,
+  toolLabelsQueryOptions,
   turnsOf,
 } from "@/lib/chat/api"
 import type { MessageFeedback, FeedbackInput, ConversationTarget } from "@/lib/chat/api"
@@ -118,3 +119,6 @@ export function useDeleteAllConversations() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["conversations"] }),
   })
 }
+
+/** Araçların okunur adları (kabukta bir kez): adım ve onay kartı katalogdaki adla görünür. */
+export const useToolLabels = () => useQuery(toolLabelsQueryOptions)

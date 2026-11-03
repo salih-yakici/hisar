@@ -1,46 +1,53 @@
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { stepLabel } from "@/components/shared/chat/steps"
 import { setLanguage } from "@/lib/i18n"
-import { splitTool, toolText } from "./tool-labels"
+import { TOOL_LABELS } from "./tool-labels.fixture"
+import { fieldLabel, setToolLabels, splitTool, toolText } from "./tool-labels"
 
-const step = (tool: string, args: Record<string, unknown> = {}, extra = {}) => ({
-  tool,
-  arguments: args,
-  ok: true,
-  ...extra,
-})
+const step = (tool: string, extra: Record<string, unknown> = {}) => ({ tool, arguments: {}, ok: true, ...extra })
+const jira = { catalog: "atlassian-cloud" }
 
-describe("araç adları", () => {
+describe("araç adları (katalogdan)", () => {
+  beforeEach(() => setToolLabels(TOOL_LABELS))
   afterEach(async () => {
+    setToolLabels(null)
     await setLanguage("tr")
   })
 
-  it("bağlantı ve aracı ayırır; adres alan adına iner", () => {
+  it("bağlantı ve aracı ayırır; adres alan adına iner; kart yoksa etiket yok", () => {
     expect(splitTool("mcp:Web tarayıcısı/browser_navigate")).toEqual({
       system: "Web tarayıcısı",
       tool: "browser_navigate",
     })
-    expect(toolText("browser_navigate", { url: "https://nvd.nist.gov/vuln/detail/CVE-2024-21762" }, "done")).toBe(
+    expect(toolText("browser_navigate", { url: "https://nvd.nist.gov/vuln/detail/X" }, "done", "browser")).toBe(
       "Sayfayı açtı: nvd.nist.gov"
     )
-    expect(toolText("browser_navigate", {}, "done")).toBeNull()
-    expect(toolText("bilinmeyenArac", {}, "done")).toBeNull()
+    expect(toolText("createJiraIssue", {}, "done")).toBeNull() // katalog kartı bilinmiyor
+    expect(toolText("createIssue", {}, "act", "linear", "Create issue")).toBe("Create issue") // sunucunun adı
   })
 
-  it("adımda okunur ad; onayda ad öbeği; bilinmeyende sistem · araç", () => {
-    expect(stepLabel(step("mcp:Atlassian Cloud/searchJiraIssuesUsingJql"))).toBe("Jira'da kayıt aradı")
-    expect(stepLabel(step("mcp:Atlassian Cloud/createJiraIssue", {}, { pending: true }))).toBe(
+  it("adımda kart etiketi; onayda ad öbeği; sunucu adı; ham ad", () => {
+    expect(stepLabel(step("mcp:Atlassian Cloud/searchJiraIssuesUsingJql", jira))).toBe("Jira'da kayıt aradı")
+    expect(stepLabel(step("mcp:Atlassian Cloud/createJiraIssue", { ...jira, pending: true }))).toBe(
       "Onayını istedi: Jira'da kayıt açma"
     )
-    expect(stepLabel(step("mcp:Web tarayıcısı/browser_click", { element: "Ara düğmesi" }))).toBe("Tıkladı: Ara düğmesi")
+    expect(stepLabel(step("mcp:Linear/createIssue", { catalog: "linear", title: "Create issue" }))).toBe("Create issue")
     expect(stepLabel(step("mcp:İK/izin_bakiyesi"))).toBe("Bağlı sistemi sorguladı: İK · izin_bakiyesi")
   })
 
-  it("İngilizcede çevrilir", async () => {
+  it("İngilizcede katalogdaki çeviri; çevirisi yoksa Türkçesi; alan adı karttan sonra ortaktan", async () => {
     await setLanguage("en")
-    expect(stepLabel(step("mcp:Atlassian Cloud/jira_create_issue"))).toBe("Created a Jira issue")
-    expect(stepLabel(step("mcp:Web tarayıcısı/browser_navigate", { url: "https://www.cisa.gov/kev" }))).toBe(
-      "Opened page: www.cisa.gov"
+    expect(stepLabel(step("mcp:Atlassian Cloud/createJiraIssue", jira))).toBe("Created a Jira issue")
+    expect(toolText("createJiraIssue", {}, "act", "atlassian-cloud")).toBe("Jira'da kayıt açma")
+    expect(fieldLabel("projectKey", "atlassian-cloud")).toBe("Project")
+    expect(fieldLabel("summary", "linear")).toBe("Title")
+    expect(fieldLabel("projectKey")).toBeNull()
+  })
+
+  it("etiketler yüklenmeden ekran çalışır: ham ad", () => {
+    setToolLabels(null)
+    expect(stepLabel(step("mcp:Atlassian Cloud/createJiraIssue", jira))).toBe(
+      "Bağlı sistemi sorguladı: Atlassian Cloud · createJiraIssue"
     )
   })
 })
