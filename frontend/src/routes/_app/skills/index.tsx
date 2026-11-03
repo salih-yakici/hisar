@@ -7,9 +7,16 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
 import { useMe } from "@/features/auth/hooks/use-me"
-import { SkillsPanel } from "@/features/skills/components/skills-panel"
+import { SkillsPanel, type SkillsQuery } from "@/features/skills/components/skills-panel"
 
-const searchSchema = z.object({ tab: z.enum(["org", "platform"]).optional().catch(undefined) })
+// Arama ve süzgeç adreste (paylaşılabilir, geri tuşu çalışır); eski `?tab=` bağlantıları kaynağa çevrilir
+const searchSchema = z.object({
+  q: z.string().max(100).optional().catch(undefined),
+  source: z.enum(["platform", "org", "all"]).optional().catch(undefined),
+  kind: z.enum(["task", "format"]).optional().catch(undefined),
+  category: z.string().max(60).optional().catch(undefined),
+  tab: z.enum(["org", "platform"]).optional().catch(undefined),
+})
 
 export const Route = createFileRoute("/_app/skills/")({
   validateSearch: searchSchema,
@@ -18,10 +25,29 @@ export const Route = createFileRoute("/_app/skills/")({
 
 function SkillsPage() {
   const { t } = useTranslation()
-  const { tab = "org" } = Route.useSearch()
+  const search = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const me = useMe()
   const canManage = me.role === "owner" || me.role === "admin"
+  const query: SkillsQuery = {
+    q: search.q ?? "",
+    source: search.source ?? search.tab ?? "platform",
+    kind: search.kind ?? "",
+    category: search.category ?? "",
+  }
+  const onQuery = (next: Partial<SkillsQuery>) => {
+    const merged = { ...query, ...next }
+    void navigate({
+      search: {
+        q: merged.q || undefined,
+        source: merged.source === "platform" ? undefined : merged.source,
+        kind: merged.kind === "task" || merged.kind === "format" ? merged.kind : undefined,
+        // Kaynak değişince başka kaynağın kategorisi kalmasın
+        category: next.source ? undefined : merged.category || undefined,
+      },
+      replace: true,
+    })
+  }
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -33,14 +59,14 @@ function SkillsPage() {
           canManage ? (
             <Button asChild>
               <Link to="/skills/new">
-                <PlusIcon aria-hidden /> {t("Yeni skill")}
+                <PlusIcon aria-hidden /> {t("Kendi skill'ini yaz")}
               </Link>
             </Button>
           ) : undefined
         }
       />
       {canManage ? (
-        <SkillsPanel tab={tab} onTab={(tab) => navigate({ search: { tab: tab }, replace: true })} />
+        <SkillsPanel query={query} onQuery={onQuery} />
       ) : (
         <EmptyState description={t("Skill'leri kurum yöneticisi yönetir.")} />
       )}

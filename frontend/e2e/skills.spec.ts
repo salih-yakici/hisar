@@ -10,12 +10,12 @@ test("skill: yaz → yayınla → asistanda seç → skill v2 asistan yayınınd
   const id = Date.now().toString(36)
   const title = `E2E skill ${info.project.name} ${id}`
 
-  // Platform deposu: görev ve biçim skill'leri, yönerge okunur
-  await page.goto("/skills?tab=platform")
-  await expect(page.getByRole("heading", { name: "Görev skill'leri" })).toBeVisible()
-  const jql = page.locator("li").filter({ hasText: "JQL yazımı" })
-  await jql.getByRole("button", { name: "Yönergeyi oku" }).click()
-  await expect(jql.getByText("statusCategory").first()).toBeVisible()
+  // Platform deposu varsayılan: aranır, karta tıklayınca yönerge önizlemede okunur
+  await page.goto("/skills")
+  await page.getByRole("searchbox", { name: "Skill'lerde ara" }).fill("jql")
+  await page.getByRole("button", { name: /JQL yazımı/ }).click()
+  await expect(page.getByRole("dialog").getByText("statusCategory").first()).toBeVisible()
+  await page.keyboard.press("Escape")
   await expectNoHorizontalScroll(page)
   await snap(page, info, "95-skill-platform")
 

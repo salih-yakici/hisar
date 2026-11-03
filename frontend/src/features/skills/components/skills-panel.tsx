@@ -1,184 +1,262 @@
+/**
+ * Skill'ler (ADR-045): platformun hazır deposu (salt okunur) ve kurumun kendi skill'leri (taslak → yayın) tek göz atma
+ * düzeninde (components/shared/browse): arama, kaynak / tür / kategori süzgeci, kart, sağdan önizleme. Durum adreste.
+ */
 import { useState } from "react"
 import { Link } from "@tanstack/react-router"
-import { ChevronDownIcon, FileTextIcon, PlusIcon } from "lucide-react"
+import { FileTextIcon, PencilIcon, PlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { cn } from "cn"
 
-import { EmptyState } from "@/components/shared/empty-state"
+import { Browse, BrowseCard, optionsOf, type BrowseOption } from "@/components/shared/browse/browse"
+import { RichText } from "@/components/shared/chat/answer"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { formatDateTime } from "@/lib/format"
+import { matches } from "@/lib/text-search"
 import type { PlatformSkill, TenantSkill } from "../api"
 import { usePlatformSkills, useTenantSkills } from "../hooks/use-skills"
 import { KindBadge } from "./kind-badge"
 
-export type SkillsTab = "org" | "platform"
-
-/** Skill'ler (ADR-045): kurumun kendi skill'leri (taslak → yayın) ve platformun hazır deposu (salt okunur). */
-export function SkillsPanel({ tab, onTab }: { tab: SkillsTab; onTab: (tab: SkillsTab) => void }) {
-  const { t } = useTranslation()
-  return (
-    <Tabs value={tab} onValueChange={(v) => onTab(v as SkillsTab)} className="gap-4">
-      <TabsList>
-        <TabsTrigger value="org">{t("Kurumun")}</TabsTrigger>
-        <TabsTrigger value="platform">{t("Platform")}</TabsTrigger>
-      </TabsList>
-      <TabsContent value="org">
-        <TenantSkills />
-      </TabsContent>
-      <TabsContent value="platform">
-        <PlatformSkills />
-      </TabsContent>
-    </Tabs>
-  )
+export type SkillSource = "platform" | "org" | "all"
+export interface SkillsQuery {
+  q: string
+  source: SkillSource
+  kind: string
+  category: string
 }
 
-function TenantSkills() {
+/** Platform ve kurum skill'leri tek biçimde (kart, önizleme, süzgeç). */
+interface SkillItem {
+  key: string
+  source: "platform" | "org"
+  slug: string
+  name: string
+  description: string
+  kind: "task" | "format"
+  category: string
+  body: string
+  files: string[]
+  platform?: PlatformSkill
+  tenant?: TenantSkill
+}
+
+const fromPlatform = (s: PlatformSkill): SkillItem => ({
+  key: `p:${s.slug}`,
+  source: "platform",
+  slug: s.slug,
+  name: s.name,
+  description: s.description,
+  kind: s.kind,
+  category: s.category,
+  body: s.body,
+  files: [...s.files, ...s.scripts.filter((x) => !s.files.includes(x))],
+  platform: s,
+})
+const fromTenant = (s: TenantSkill): SkillItem => ({
+  key: `o:${s.slug}`,
+  source: "org",
+  slug: s.slug,
+  name: s.title,
+  description: s.description,
+  kind: s.kind,
+  category: s.category,
+  body: s.body,
+  files: Object.keys(s.files ?? {}),
+  tenant: s,
+})
+
+export function SkillsPanel({ query, onQuery }: { query: SkillsQuery; onQuery: (next: Partial<SkillsQuery>) => void }) {
   const { t } = useTranslation()
-  const skills = useTenantSkills()
-  if (skills.isPending) return <LoadingSkeleton rows={4} />
-  if (skills.isError) return <ErrorState error={skills.error} onRetry={() => void skills.refetch()} />
-  if (skills.data.length === 0) {
-    return (
-      <EmptyState
-        description={t(
-          "Kurumuna özel bilgiyi (iç süreçler, kayıt kuralları, yazışma kalıpları) skill olarak yaz; asistanlar gerektiğinde yükleyip uygular."
-        )}
-        action={
-          <Button asChild>
-            <Link to="/skills/new">
-              <PlusIcon aria-hidden /> {t("İlk skill'ini yaz")}
-            </Link>
-          </Button>
-        }
+  const platform = usePlatformSkills()
+  const tenant = useTenantSkills()
+  const [open, setOpen] = useState<SkillItem | null>(null)
+  if (platform.isPending || tenant.isPending) return <LoadingSkeleton rows={4} />
+  if (platform.isError) return <ErrorState error={platform.error} onRetry={() => void platform.refetch()} />
+  if (tenant.isError) return <ErrorState error={tenant.error} onRetry={() => void tenant.refetch()} />
+
+  const all = [...platform.data.map(fromPlatform), ...tenant.data.map(fromTenant)]
+  const bySource = all.filter((s) => query.source === "all" || s.source === query.source)
+  const shown = bySource
+    .filter((s) => !query.kind || s.kind === query.kind)
+    .filter((s) => !query.category || s.category === query.category)
+    .filter((s) => matches(query.q, s.name, s.description, s.category, s.slug))
+    .sort((a, b) => a.name.localeCompare(b.name, "tr"))
+  const count = (source: SkillSource) => all.filter((s) => source === "all" || s.source === source).length
+  const sources: BrowseOption[] = [
+    { value: "platform", label: t("Platform"), count: count("platform") },
+    { value: "org", label: t("Kurumun"), count: count("org") },
+    { value: "all", label: t("Hepsi"), count: count("all") },
+  ]
+  const kinds: BrowseOption[] = [
+    { value: "", label: t("Tümü") },
+    { value: "task", label: t("Görev") },
+    { value: "format", label: t("Biçim") },
+  ]
+  // Kurum skill'i yokken ya da kurumun skill'lerine bakarken ilk kart: kendi skill'ini yaz
+  const lead = query.source !== "platform" || tenant.data.length === 0 ? <WriteOwnCard /> : undefined
+
+  return (
+    <>
+      <Browse
+        label={t("Skill'ler")}
+        items={shown}
+        keyOf={(s) => s.key}
+        lead={lead}
+        search={{
+          value: query.q,
+          onChange: (q) => onQuery({ q }),
+          label: t("Skill'lerde ara"),
+          placeholder: t("Skill'lerde ara (ör. Jira, rapor, özet)"),
+        }}
+        filters={[
+          {
+            id: "source",
+            label: t("Kaynak"),
+            options: sources,
+            value: query.source,
+            onChange: (v) => onQuery({ source: v as SkillSource }),
+          },
+          { id: "kind", label: t("Tür"), options: kinds, value: query.kind, onChange: (kind) => onQuery({ kind }) },
+          {
+            id: "category",
+            label: t("Kategori"),
+            options: optionsOf(
+              bySource.map((s) => s.category),
+              t("Tümü")
+            ),
+            value: query.category,
+            onChange: (category) => onQuery({ category }),
+          },
+        ]}
+        empty={t("Bu aramayla eşleşen skill yok. Süzgeci temizle ya da kendi skill'ini yaz.")}
+        onClear={() => onQuery({ q: "", kind: "", category: "" })}
+        renderCard={(s) => <SkillCard skill={s} onOpen={() => setOpen(s)} />}
       />
-    )
-  }
-  return (
-    <ul className="flex flex-col divide-y rounded-xl border bg-card shadow-xs" aria-label={t("Kurumun skill'leri")}>
-      {skills.data.map((s) => (
-        <TenantSkillRow key={s.slug} skill={s} />
-      ))}
-    </ul>
+      <SkillPreview skill={open} onClose={() => setOpen(null)} />
+    </>
   )
 }
 
-function TenantSkillRow({ skill }: { skill: TenantSkill }) {
+function SkillCard({ skill, onOpen }: { skill: SkillItem; onOpen: () => void }) {
   const { t } = useTranslation()
   return (
-    <li className="relative flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors hover:bg-muted/40">
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <Link
-          to="/skills/$slug"
-          params={{ slug: skill.slug }}
-          className="truncate font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring"
-        >
-          {skill.title}
-        </Link>
-        <p className="line-clamp-1 text-[13px] text-muted-foreground">{skill.description}</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5">
+    <BrowseCard onOpen={onOpen}>
+      <span className="flex flex-wrap items-center gap-1.5">
+        <span className="min-w-0 flex-1 truncate font-medium">{skill.name}</span>
         <KindBadge kind={skill.kind} />
-        {skill.published_version == null ? (
-          <StatusBadge tone="warning">{t("Yayınlanmadı")}</StatusBadge>
-        ) : skill.has_unpublished_changes ? (
-          <StatusBadge tone="warning">
-            {t("v{{version}} · değişiklik var", { version: skill.published_version })}
-          </StatusBadge>
-        ) : (
-          <StatusBadge tone="success">{t("Yayında: v{{version}}", { version: skill.published_version })}</StatusBadge>
-        )}
-      </div>
-      <span className="w-full text-xs text-muted-foreground sm:w-auto">
-        <code>{skill.slug}</code> · {formatDateTime(skill.changed_at)}
       </span>
-    </li>
-  )
-}
-
-function PlatformSkills() {
-  const { t } = useTranslation()
-  const skills = usePlatformSkills()
-  if (skills.isPending) return <LoadingSkeleton rows={4} />
-  if (skills.isError) return <ErrorState error={skills.error} onRetry={() => void skills.refetch()} />
-  const tasks = skills.data.filter((s) => s.kind === "task")
-  const formats = skills.data.filter((s) => s.kind === "format")
-  return (
-    <div className="flex flex-col gap-6">
-      <PlatformGroup
-        title={t("Görev skill'leri")}
-        body={t("Bir işin nasıl yapılacağını anlatır; asistan yalnızca gerektiğinde yükler.")}
-        skills={tasks}
-      />
-      <PlatformGroup
-        title={t("Biçim skill'leri")}
-        body={t("Kısa üslup yönergesi; seçilince asistanın talimatına her zaman eklenir.")}
-        skills={formats}
-      />
-    </div>
-  )
-}
-
-function PlatformGroup({ title, body, skills }: { title: string; body: string; skills: PlatformSkill[] }) {
-  return (
-    <section className="flex flex-col gap-3">
-      <div>
-        <h2 className="text-base font-semibold">{title}</h2>
-        <p className="text-sm text-muted-foreground">{body}</p>
-      </div>
-      <ul className="grid gap-3 lg:grid-cols-2">
-        {skills.map((s) => (
-          <PlatformSkillCard key={s.slug} skill={s} />
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-function PlatformSkillCard({ skill }: { skill: PlatformSkill }) {
-  const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
-  const bodyId = `platform-skill-${skill.slug}`
-  return (
-    <li className="flex flex-col gap-2 rounded-xl border bg-card p-4 shadow-xs">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{skill.name}</span>
-        <KindBadge kind={skill.kind} />
-        {skill.category && skill.category !== (skill.kind === "task" ? t("Görev") : t("Biçim")) && (
-          <StatusBadge tone="neutral">{skill.category}</StatusBadge>
+      <span className="line-clamp-2 text-[13px] text-muted-foreground">{skill.description}</span>
+      <span className="mt-auto flex flex-wrap items-center gap-1.5 pt-1 text-xs text-muted-foreground">
+        <StatusBadge tone="neutral">{skill.source === "platform" ? t("Platform") : t("Kurumun")}</StatusBadge>
+        {skill.category && <span>{skill.category}</span>}
+        {skill.files.length > 0 && (
+          <span className="flex items-center gap-1">
+            <FileTextIcon aria-hidden className="size-3.5" />
+            {t("{{count}} dosya", { count: skill.files.length })}
+          </span>
         )}
-        <span className="ml-auto text-xs text-muted-foreground">v{skill.version}</span>
-      </div>
-      <p className="text-[13px] text-muted-foreground">{skill.description}</p>
-      {skill.files.length > 0 && (
-        <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-          <FileTextIcon aria-hidden className="size-3.5" />
-          {skill.files.join(" · ")}
-        </p>
-      )}
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="self-start"
-        aria-expanded={open}
-        aria-controls={bodyId}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <ChevronDownIcon aria-hidden className={cn("transition-transform", open && "rotate-180")} />
-        {open ? t("Yönergeyi gizle") : t("Yönergeyi oku")}
-      </Button>
-      {open && (
-        <pre
-          id={bodyId}
-          className="max-h-80 overflow-auto rounded-lg border bg-muted/30 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap"
-        >
-          {skill.body}
-        </pre>
-      )}
-    </li>
+        {skill.tenant && <PublishBadge skill={skill.tenant} />}
+      </span>
+    </BrowseCard>
+  )
+}
+
+function PublishBadge({ skill }: { skill: TenantSkill }) {
+  const { t } = useTranslation()
+  if (skill.published_version == null) return <StatusBadge tone="warning">{t("Yayınlanmadı")}</StatusBadge>
+  if (skill.has_unpublished_changes)
+    return (
+      <StatusBadge tone="warning">
+        {t("v{{version}} · değişiklik var", { version: skill.published_version })}
+      </StatusBadge>
+    )
+  return <StatusBadge tone="success">{t("Yayında: v{{version}}", { version: skill.published_version })}</StatusBadge>
+}
+
+function WriteOwnCard() {
+  const { t } = useTranslation()
+  return (
+    <Link
+      to="/skills/new"
+      className="flex w-full flex-col items-start gap-2 rounded-xl border border-dashed border-primary/40 bg-primary/5 p-4 text-left outline-none hover:bg-primary/10 focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      <span className="flex items-center gap-1.5 font-medium text-primary">
+        <PlusIcon aria-hidden className="size-4" /> {t("Kendi skill'ini yaz")}
+      </span>
+      <span className="text-[13px] text-muted-foreground">
+        {t("İç süreçlerini, kayıt kurallarını, yazışma kalıplarını yaz; asistanlar gerektiğinde yükleyip uygular.")}
+      </span>
+    </Link>
+  )
+}
+
+function SkillPreview({ skill, onClose }: { skill: SkillItem | null; onClose: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <Sheet open={skill !== null} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent side="right" className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
+        {skill && (
+          <>
+            <SheetHeader>
+              <SheetTitle>{skill.name}</SheetTitle>
+              <SheetDescription>{skill.description}</SheetDescription>
+            </SheetHeader>
+            <div className="flex flex-col gap-4 px-4 pb-6 text-[13px]">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <KindBadge kind={skill.kind} />
+                <StatusBadge tone="neutral">{skill.source === "platform" ? t("Platform") : t("Kurumun")}</StatusBadge>
+                {skill.category && <StatusBadge tone="neutral">{skill.category}</StatusBadge>}
+                {skill.platform && <span className="text-xs text-muted-foreground">v{skill.platform.version}</span>}
+                {skill.tenant && <PublishBadge skill={skill.tenant} />}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {skill.kind === "task"
+                  ? t("Görev skill'i: asistan bu işi yaparken gerektiğinde yükler.")
+                  : t("Biçim skill'i: seçilince asistanın talimatına her zaman eklenir.")}
+              </p>
+              {skill.platform && skill.platform.suggested_for.length > 0 && (
+                <p>
+                  <span className="text-muted-foreground">{t("Önerilen bağlantılar")}: </span>
+                  {skill.platform.suggested_for.join(", ")}
+                </p>
+              )}
+              {skill.files.length > 0 && (
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs font-medium text-muted-foreground">{t("Dosyalar")}</span>
+                  <ul className="flex flex-wrap gap-1.5 font-mono text-xs">
+                    {skill.files.map((f) => (
+                      <li key={f} className="rounded border bg-muted/40 px-1.5 py-0.5">
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <section aria-label={t("Yönerge")} className="flex flex-col gap-1">
+                <span className="text-xs font-medium text-muted-foreground">{t("Yönerge")}</span>
+                <div className="rounded-lg border bg-card p-3">
+                  <RichText text={skill.body} />
+                </div>
+              </section>
+              {skill.tenant && (
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button asChild>
+                    <Link to="/skills/$slug" params={{ slug: skill.slug }}>
+                      <PencilIcon aria-hidden /> {t("Düzenle")}
+                    </Link>
+                  </Button>
+                  <span className="text-xs text-muted-foreground">
+                    <code>{skill.slug}</code> · {formatDateTime(skill.tenant.changed_at)}
+                  </span>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
   )
 }
