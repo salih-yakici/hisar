@@ -16,7 +16,7 @@ test("asistan: adım adım oluştur (skill + model) → yayınla → düzenle �
     await expect(dialog).toBeHidden()
   }
 
-  // Katalog: şablon tarayıcısı — sekiz şablon listede (DS: e-posta, iş takip, IT, finans eklendi), seçilenin önizlemesi
+  // Katalog: şablon kartları — sekiz şablon (DS: e-posta, iş takip, IT, finans eklendi); karta tıklayınca önizleme
   await page.goto("/assistants/catalog")
   await expect(page.getByRole("heading", { name: "Katalog" })).toBeVisible()
   await expect(page.getByRole("list", { name: "Şablonlar" }).getByRole("button")).toHaveCount(8)
@@ -153,11 +153,13 @@ test("yeni asistan: başlangıç seçimi → şablon listesi (arama, kategori, �
   await page.getByRole("radio", { name: "Tümü" }).click()
   await page.getByRole("searchbox", { name: "Şablonlarda ara" }).fill("izin")
   await expect(list.getByRole("button")).toHaveCount(1)
+  await list.getByRole("button", { name: /İK politika asistanı/ }).click() // önizleme sağdan açılır
   const preview = page.getByRole("article", { name: "İK politika asistanı önizlemesi" })
   await expect(preview).toContainText("Örnek sorular")
   await expect(preview).toContainText("İnsan kaynakları")
   await expectNoHorizontalScroll(page)
   await snap(page, info, "49-sablon-sec")
+  await page.keyboard.press("Escape")
   await page.getByRole("searchbox", { name: "Şablonlarda ara" }).fill("yokboylebirsablon")
   await expect(page.getByText("Bu aramayla eşleşen şablon yok.", { exact: false })).toBeVisible()
   await page.getByRole("button", { name: "Süzgeci temizle" }).click()

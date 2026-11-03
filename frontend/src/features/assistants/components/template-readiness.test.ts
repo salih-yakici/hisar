@@ -10,8 +10,10 @@ const template = {
   definition: { skills: ["jira-issue-management"], browser: true, code_exec: true },
 } as never
 const cards = [
-  { slug: "atlassian-cloud", name: "Atlassian Cloud", skills: ["jira-issue-management"] },
-  { slug: "github", name: "GitHub", skills: ["code-review"] },
+  { slug: "atlassian-cloud", name: "Atlassian Cloud", vendor: "Atlassian", skills: ["jira-issue-management"] },
+  { slug: "jira-dc", name: "Jira Data Center", vendor: "Atlassian", skills: ["jira-issue-management"] },
+  { slug: "sentry", name: "Sentry", vendor: "Sentry", skills: ["jira-issue-management"] },
+  { slug: "github", name: "GitHub", vendor: "GitHub", skills: ["code-review"] },
 ] as never
 const env = { browser: true, networkClosed: false, code: true }
 
@@ -20,11 +22,17 @@ describe("şablon hazırlığı", () => {
     const { items, usable } = templateReadiness(template, cards, [], env, t)
     expect(items.map((i) => [i.id, i.status])).toEqual([
       ["documents", "info"],
-      ["mcp", "todo"],
+      ["mcp-Atlassian", "todo"],
+      ["mcp-Sentry", "todo"],
       ["browser", "ok"],
       ["code", "ok"],
     ])
-    expect(items[1]).toMatchObject({ title: "Atlassian Cloud bağlı değil", link: { to: "/mcp" } })
+    // Aynı satıcının kartları seçenek, farklı satıcı ayrı satır
+    expect(items[1]).toMatchObject({
+      title: "Atlassian Cloud ya da Jira Data Center bağlı değil",
+      link: { to: "/mcp" },
+    })
+    expect(items[2].title).toBe("Sentry bağlı değil")
     expect(usable).toEqual([])
   })
 
@@ -32,6 +40,7 @@ describe("şablon hazırlığı", () => {
     const conn = (slug: string, status: string) => ({ slug, name: "Jira", catalog_slug: "atlassian-cloud", status })
     const ready = templateReadiness(template, cards, [conn("jira", "approved")] as never, env, t)
     expect(ready.items[1]).toMatchObject({ status: "ok", connection: "jira" })
+    expect(ready.items[2].title).toBe("Sentry bağlı değil") // Atlassian bağlı; Sentry ayrı iş
     expect(ready.usable.map((c) => c.slug)).toEqual(["jira"])
     const waiting = templateReadiness(template, cards, [conn("jira", "pending")] as never, env, t)
     expect(waiting.items[1].status).toBe("todo")

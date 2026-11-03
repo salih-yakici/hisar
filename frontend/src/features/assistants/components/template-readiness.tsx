@@ -49,28 +49,39 @@ export function templateReadiness(
     })
   const skills = new Set(d.skills ?? [])
   const usable: McpConnectionChoice[] = []
-  // Aynı işi gören kartlar birbirinin seçeneği (ör. Jira Data Center ya da Atlassian Cloud): biri bağlıysa yeter
+  // Aynı satıcının kartları birbirinin seçeneği (ör. Jira Data Center ya da Atlassian Cloud): biri bağlıysa yeter;
+  // farklı satıcılar ayrı satır
   const suggested = cards.filter((c) => c.skills?.some((s) => skills.has(s)))
-  const own = connections.filter((c) => suggested.some((card) => card.slug === c.catalog_slug))
-  usable.push(...own.filter((c) => c.status === "approved"))
-  usable.forEach((c) =>
-    items.push({ id: `mcp-${c.slug}`, status: "ok", title: t("{{name}} bağlı", { name: c.name }), connection: c.slug })
-  )
-  const waiting = own.filter((c) => c.status === "pending")
-  if (usable.length === 0 && waiting.length > 0)
-    items.push({
-      id: "mcp-pending",
-      status: "todo",
-      title: t("{{name}} başvurusu onay bekliyor", { name: waiting.map((c) => c.name).join(", ") }),
-    })
-  else if (usable.length === 0 && suggested.length > 0)
-    items.push({
-      id: "mcp",
-      status: "todo",
-      title: t("{{name}} bağlı değil", { name: suggested.map((c) => c.name).join(t(" ya da ")) }),
-      detail: t("Bağlanmadan da kurulur; bu sistemle ilgili işler bağlanınca çalışır."),
-      link: { to: "/mcp", label: t("Bağla") },
-    })
+  const vendors = [...new Set(suggested.map((c) => c.vendor || c.slug))]
+  for (const vendor of vendors) {
+    const group = suggested.filter((c) => (c.vendor || c.slug) === vendor)
+    const own = connections.filter((c) => group.some((card) => card.slug === c.catalog_slug))
+    const approved = own.filter((c) => c.status === "approved")
+    usable.push(...approved)
+    approved.forEach((c) =>
+      items.push({
+        id: `mcp-${c.slug}`,
+        status: "ok",
+        title: t("{{name}} bağlı", { name: c.name }),
+        connection: c.slug,
+      })
+    )
+    const waiting = own.filter((c) => c.status === "pending")
+    if (approved.length === 0 && waiting.length > 0)
+      items.push({
+        id: `mcp-${vendor}`,
+        status: "todo",
+        title: t("{{name}} başvurusu onay bekliyor", { name: waiting.map((c) => c.name).join(", ") }),
+      })
+    else if (approved.length === 0)
+      items.push({
+        id: `mcp-${vendor}`,
+        status: "todo",
+        title: t("{{name}} bağlı değil", { name: group.map((c) => c.name).join(t(" ya da ")) }),
+        detail: t("Bağlanmadan da kurulur; bu sistemle ilgili işler bağlanınca çalışır."),
+        link: { to: "/mcp", label: t("Bağla") },
+      })
+  }
   if (d.browser)
     items.push(
       !env.browser

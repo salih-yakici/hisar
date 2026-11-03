@@ -483,5 +483,9 @@
   "{{name}} başvurusu onay bekliyor": "{{name}} connection request is awaiting approval",
   "{{title}}: asistana ekle": "{{title}}: add to agent",
   "İnternet erişimi listesi boş": "The internet access list is empty",
-  " ya da ": " or "
+  " ya da ": " or ",
+  "Bağlantı gerekmeyen": "No connection needed",
+  "Göster": "Show",
+  "Yeniye göre": "Newest first",
+  "İnternet": "Internet"
 }
