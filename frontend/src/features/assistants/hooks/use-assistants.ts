@@ -14,6 +14,7 @@ import {
   dependenciesQueryOptions,
   dependencyIssuesQueryOptions,
   embedQueryOptions,
+  mcpCardsQueryOptions,
   mcpConnectionsQueryOptions,
   promoteAssistant,
   promoteCheckQueryOptions,
@@ -44,6 +45,7 @@ export const useAssistant = (id: string) => useQuery(assistantQueryOptions(id))
 export const useCollectionChoices = () => useQuery({ ...collectionChoicesQueryOptions, refetchOnWindowFocus: true })
 export const useSkills = () => useQuery(skillsQueryOptions)
 export const useMcpConnections = () => useQuery({ ...mcpConnectionsQueryOptions, refetchOnWindowFocus: true })
+export const useMcpCards = () => useQuery(mcpCardsQueryOptions)
 
 function useInvalidatingMutation<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
   const queryClient = useQueryClient()

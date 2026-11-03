@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { Controller, useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useNavigate } from "@tanstack/react-router"
@@ -21,29 +22,36 @@ import { useCollectionChoices, useCreateAssistant } from "../hooks/use-assistant
 import { forkSchema, type ForkValues } from "../schemas"
 import type { Template } from "../types"
 import { CollectionPicker } from "./collection-picker"
+import { ReadinessList, useTemplateReadiness, type ReadinessEnv } from "./template-readiness"
 
 /** "Kullan" → üç tık: ad, koleksiyonlar, oluştur (docs/10 › Katalog). Talimat sonra, düzenleme ekranında. */
 export function ForkDialog({
   template,
+  env,
   onOpenChange,
 }: {
   template: Template | null
+  env: ReadinessEnv
   onOpenChange: (o: boolean) => void
 }) {
   return (
     <Dialog open={template !== null} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90svh] overflow-y-auto">
-        {template && <ForkForm template={template} onDone={() => onOpenChange(false)} />}
+        {template && <ForkForm template={template} env={env} onDone={() => onOpenChange(false)} />}
       </DialogContent>
     </Dialog>
   )
 }
 
-function ForkForm({ template, onDone }: { template: Template; onDone: () => void }) {
+function ForkForm({ template, env, onDone }: { template: Template; env: ReadinessEnv; onDone: () => void }) {
   const { t } = useTranslation()
   const create = useCreateAssistant()
   const collections = useCollectionChoices()
   const navigate = useNavigate()
+  // Önce ihtiyaçlar: bağlı sistemler asistana eklenir (varsayılan hepsi), eksikler bağlantıyla tamamlanır
+  const readiness = useTemplateReadiness(template, env)
+  const [picked, setPicked] = useState<string[] | null>(null)
+  const chosen = picked ?? readiness.usable.map((c) => c.slug)
   const form = useForm<ForkValues>({
     resolver: zodResolver(forkSchema),
     defaultValues: { name: template.name, collection_ids: [] },
@@ -54,7 +62,20 @@ function ForkForm({ template, onDone }: { template: Template; onDone: () => void
   const onSubmit = form.handleSubmit(async (values) => {
     if (create.isPending) return
     try {
-      const a = await create.mutateAsync({ template_slug: template.slug, ...values })
+      const mcp = readiness.usable.filter((c) => chosen.includes(c.slug))
+      // Seçilen bağlantıda onaylı yazma aracı varsa yazma açık: her yazma yine kullanıcı onayı ister (ADR-040)
+      const definition = mcp.length
+        ? {
+            ...template.definition,
+            mcp: mcp.map((c) => c.slug),
+            mcp_write: template.definition.mcp_write || mcp.some((c) => (c.write_tools?.length ?? 0) > 0),
+          }
+        : undefined
+      const a = await create.mutateAsync({
+        template_slug: template.slug,
+        ...values,
+        ...(definition ? { definition } : {}),
+      })
       toast.success(t("“{{name}}” oluşturuldu.", { name: a.name }))
       onDone()
       await navigate({ to: "/assistants/$assistantId", params: { assistantId: a.id } })
@@ -71,6 +92,7 @@ function ForkForm({ template, onDone }: { template: Template; onDone: () => void
           {t("Ad ver, dokümanlarının olduğu koleksiyonları seç. Talimatı sonra düzenleyebilirsin.")}
         </DialogDescription>
       </DialogHeader>
+      <ReadinessList items={readiness.items} chosen={chosen} onChoose={setPicked} />
       <FormField id="fork-name" label={t("Asistanın adı")} error={errors.name?.message}>
         {(aria) => <Input id="fork-name" autoComplete="off" {...aria} {...form.register("name")} />}
       </FormField>

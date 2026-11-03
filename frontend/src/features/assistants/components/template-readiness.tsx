@@ -1,0 +1,201 @@
+/**
+ * Şablonla kurulum hazırlığı: şablonun ihtiyaçları ve kurumda hazır olup olmadığı (belgeler, bağlı sistemler, internet
+ * erişimi, kod çalıştırma). "Kullan" penceresinde ve "Özelleştir" sihirbazının başında aynı liste.
+ */
+import { Link } from "@tanstack/react-router"
+import { CircleAlertIcon, CircleCheckIcon, InfoIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
+
+import { Switch } from "@/components/ui/switch"
+import type { McpCard, McpConnectionChoice } from "../api"
+import { useCatalog, useMcpCards, useMcpConnections } from "../hooks/use-assistants"
+import type { Assistant, Template } from "../types"
+
+export type ReadinessStatus = "ok" | "todo" | "info"
+
+/** Kurumun kurulum durumu (rotadan: özellikler birbirini içe aktarmaz) */
+export interface ReadinessEnv {
+  browser: boolean
+  networkClosed: boolean
+  code: boolean
+}
+
+export interface Readiness {
+  id: string
+  status: ReadinessStatus
+  title: string
+  detail?: string
+  link?: { to: "/mcp" | "/guardrails"; hash?: string; label: string }
+  /** Bağlı ve onaylı bağlantı: asistana eklenip eklenmeyeceği seçilir */
+  connection?: string
+}
+
+/** Saf: şablon + kurumun durumu → hazırlık satırları ve asistana eklenebilecek bağlantılar. */
+export function templateReadiness(
+  template: Template,
+  cards: McpCard[],
+  connections: McpConnectionChoice[],
+  env: ReadinessEnv,
+  t: (key: string, options?: Record<string, unknown>) => string
+): { items: Readiness[]; usable: McpConnectionChoice[] } {
+  const d = template.definition
+  const items: Readiness[] = []
+  if (template.document_types.length > 0)
+    items.push({
+      id: "documents",
+      status: "info",
+      title: t("Belgeler: {{types}}", { types: template.document_types.join(", ") }),
+      detail: t("Bu belgelerin olduğu koleksiyonları seç; sonra da ekleyebilirsin."),
+    })
+  const skills = new Set(d.skills ?? [])
+  const usable: McpConnectionChoice[] = []
+  // Aynı işi gören kartlar birbirinin seçeneği (ör. Jira Data Center ya da Atlassian Cloud): biri bağlıysa yeter
+  const suggested = cards.filter((c) => c.skills?.some((s) => skills.has(s)))
+  const own = connections.filter((c) => suggested.some((card) => card.slug === c.catalog_slug))
+  usable.push(...own.filter((c) => c.status === "approved"))
+  usable.forEach((c) =>
+    items.push({ id: `mcp-${c.slug}`, status: "ok", title: t("{{name}} bağlı", { name: c.name }), connection: c.slug })
+  )
+  const waiting = own.filter((c) => c.status === "pending")
+  if (usable.length === 0 && waiting.length > 0)
+    items.push({
+      id: "mcp-pending",
+      status: "todo",
+      title: t("{{name}} başvurusu onay bekliyor", { name: waiting.map((c) => c.name).join(", ") }),
+    })
+  else if (usable.length === 0 && suggested.length > 0)
+    items.push({
+      id: "mcp",
+      status: "todo",
+      title: t("{{name}} bağlı değil", { name: suggested.map((c) => c.name).join(t(" ya da ")) }),
+      detail: t("Bağlanmadan da kurulur; bu sistemle ilgili işler bağlanınca çalışır."),
+      link: { to: "/mcp", label: t("Bağla") },
+    })
+  if (d.browser)
+    items.push(
+      !env.browser
+        ? { id: "browser", status: "info", title: t("Web tarayıcısı bu kurulumda kapalı") }
+        : env.networkClosed
+          ? {
+              id: "browser",
+              status: "todo",
+              title: t("İnternet erişimi listesi boş"),
+              detail: t("Asistan bültenleri ve siteleri okuyamaz."),
+              link: { to: "/guardrails", hash: "internet-access", label: t("Alan adı ekle") },
+            }
+          : { id: "browser", status: "ok", title: t("Web tarayıcısı hazır") }
+    )
+  if (d.code_exec)
+    items.push(
+      env.code
+        ? { id: "code", status: "ok", title: t("Kod çalıştırma hazır") }
+        : { id: "code", status: "info", title: t("Kod çalıştırma bu kurulumda kapalı") }
+    )
+  return { items, usable }
+}
+
+/** Kurumun bağlantılarını okuyup hazırlığı hesaplar (kullan penceresi, sihirbaz, asistan sayfası). */
+export function useTemplateReadiness(template: Template | undefined, env: ReadinessEnv) {
+  const { t } = useTranslation()
+  const cards = useMcpCards()
+  const connections = useMcpConnections()
+  if (!template) return { items: [], usable: [], loading: false }
+  return {
+    ...templateReadiness(template, cards.data ?? [], connections.data ?? [], env, t),
+    loading: cards.isPending || connections.isPending,
+  }
+}
+
+/** Hazırlık listesi; bağlı bağlantılarda "Asistana ekle" seçimi çağıranın (verilmezse gösterilmez). */
+export function ReadinessList({
+  items,
+  chosen,
+  onChoose,
+  title,
+}: {
+  items: Readiness[]
+  chosen?: string[]
+  onChoose?: (slugs: string[]) => void
+  title?: string
+}) {
+  const { t } = useTranslation()
+  if (items.length === 0) return null
+  return (
+    <section aria-label={t("Hazırlık")} className="flex flex-col gap-2 rounded-lg border bg-muted/30 p-3">
+      <h3 className="text-[13px] font-medium">{title ?? t("Bu şablonun ihtiyaçları")}</h3>
+      <ul className="flex flex-col gap-2">
+        {items.map((item) => (
+          <li key={item.id} className="flex items-start gap-2 text-[13px]">
+            <StatusIcon status={item.status} />
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="break-words">{item.title}</span>
+              {item.detail && <span className="text-xs text-muted-foreground">{item.detail}</span>}
+            </span>
+            {item.link && (
+              <Link
+                to={item.link.to}
+                hash={item.link.hash}
+                target="_blank"
+                className="shrink-0 text-xs text-primary underline-offset-2 hover:underline"
+              >
+                {item.link.label}
+              </Link>
+            )}
+            {item.connection && chosen && onChoose && (
+              <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+                <Switch
+                  checked={chosen.includes(item.connection)}
+                  onCheckedChange={(on) =>
+                    onChoose(on ? [...chosen, item.connection!] : chosen.filter((s) => s !== item.connection))
+                  }
+                  aria-label={t("{{title}}: asistana ekle", { title: item.title })}
+                />
+                {t("Asistana ekle")}
+              </label>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function StatusIcon({ status }: { status: ReadinessStatus }) {
+  const { t } = useTranslation()
+  if (status === "ok")
+    return <CircleCheckIcon aria-label={t("Hazır")} className="mt-0.5 size-4 shrink-0 text-success" />
+  if (status === "todo")
+    return <CircleAlertIcon aria-label={t("Yapılacak")} className="mt-0.5 size-4 shrink-0 text-warning" />
+  return <InfoIcon aria-label={t("Bilgi")} className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+}
+
+/** "Özelleştir" sihirbazının başında: şablonun ihtiyaçları (bağlantı seçimi sihirbazın Yetenekler adımında). */
+export function TemplateReadinessPanel({ slug, env }: { slug: string; env: ReadinessEnv }) {
+  const { t } = useTranslation()
+  const catalog = useCatalog()
+  const readiness = useTemplateReadiness(
+    catalog.data?.find((x) => x.slug === slug),
+    env
+  )
+  return <ReadinessList items={readiness.items} title={t("Başlamadan önce: bu şablonun ihtiyaçları")} />
+}
+
+/** Asistan sayfasında, şablondan kurulup henüz yayınlanmamışsa: kalan işler ve sonraki adım. */
+export function SetupStrip({ assistant, env }: { assistant: Assistant; env: ReadinessEnv }) {
+  const { t } = useTranslation()
+  const catalog = useCatalog()
+  const template = catalog.data?.find((x) => x.slug === assistant.template_slug)
+  const readiness = useTemplateReadiness(template, env)
+  if (!template || assistant.published_version != null) return null
+  const todo = readiness.items.filter((i) => i.status === "todo")
+  return (
+    <ReadinessList
+      title={
+        todo.length
+          ? t("Hazırlık: yayınlamadan önce {{count}} iş kaldı", { count: todo.length })
+          : t("Hazırlık tamam: dene, sonra yayınla; yayınlanınca Playground'da ve Sohbet'te görünür")
+      }
+      items={todo.length ? todo : readiness.items}
+    />
+  )
+}

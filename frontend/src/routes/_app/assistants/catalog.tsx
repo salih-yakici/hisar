@@ -5,6 +5,7 @@ import { ArrowLeftIcon } from "lucide-react"
 import { PageHeader } from "@/components/shared/page-header"
 import { TemplateCatalog } from "@/features/assistants/components/template-catalog"
 import { useMe } from "@/features/auth/hooks/use-me"
+import { useNetworkClosed } from "@/features/sandbox/hooks"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 
 export const Route = createFileRoute("/_app/assistants/catalog")({
@@ -16,6 +17,10 @@ function CatalogPage() {
   useDocumentTitle(t("Katalog"))
   const me = useMe()
   const canManage = me.role === "owner" || me.role === "admin"
+  const browser = !!me.features?.browser
+  // Şablon hazırlığı: internet erişimi listesi yalnızca yöneticide okunur
+  const networkClosed = useNetworkClosed(canManage && browser)
+  const env = { browser, networkClosed, code: !!me.features?.code_exec }
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
@@ -32,7 +37,7 @@ function CatalogPage() {
           )}
         />
       </div>
-      <TemplateCatalog canManage={canManage} />
+      <TemplateCatalog canManage={canManage} env={env} />
     </div>
   )
 }

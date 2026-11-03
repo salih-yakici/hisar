@@ -5,11 +5,12 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import type { Template } from "../types"
 import { ForkDialog } from "./fork-dialog"
+import type { ReadinessEnv } from "./template-readiness"
 import { TemplateBrowser } from "./template-picker"
 
 /** Katalog (docs/10): şablon tarayıcısı; önizlemede "Kullan" (adı + koleksiyonla hızlı oluştur) ve "Özelleştir"
  * (adım adım form şablonla açılır). Üye yalnızca inceler. */
-export function TemplateCatalog({ canManage }: { canManage: boolean }) {
+export function TemplateCatalog({ canManage, env }: { canManage: boolean; env: ReadinessEnv }) {
   const { t } = useTranslation()
   const [chosen, setChosen] = useState<Template | null>(null)
   return (
@@ -36,7 +37,7 @@ export function TemplateCatalog({ canManage }: { canManage: boolean }) {
           )
         }
       />
-      <ForkDialog template={chosen} onOpenChange={(o) => !o && setChosen(null)} />
+      <ForkDialog template={chosen} env={env} onOpenChange={(o) => !o && setChosen(null)} />
     </>
   )
 }

@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { AssistantWizard } from "@/features/assistants/components/assistant-wizard"
 import { StartChooser, TemplatePicker } from "@/features/assistants/components/template-picker"
+import { TemplateReadinessPanel } from "@/features/assistants/components/template-readiness"
 import { GuardrailSummary } from "@/features/guardrails/components/guardrail-summary"
 import { WIZARD_STEPS } from "@/features/assistants/schemas"
 import { useMe } from "@/features/auth/hooks/use-me"
@@ -62,7 +63,7 @@ function NewAssistantPage() {
     0,
     WIZARD_STEPS.findIndex((s) => s.id === stepId)
   )
-  return (
+  const wizard = (
     <AssistantWizard
       guard={<GuardrailSummary canManage={canManage} />}
       codeExecAvailable={me.features?.code_exec ?? true}
@@ -75,5 +76,13 @@ function NewAssistantPage() {
       onStep={(i) => navigate({ search: (s) => ({ ...s, step: WIZARD_STEPS[i].id }), replace: false })}
       canManage
     />
+  )
+  if (!template || stepIndex > 0) return wizard
+  const env = { browser: me.features?.browser ?? false, networkClosed, code: me.features?.code_exec ?? true }
+  return (
+    <div className="flex flex-col gap-4">
+      <TemplateReadinessPanel slug={template} env={env} />
+      {wizard}
+    </div>
   )
 }

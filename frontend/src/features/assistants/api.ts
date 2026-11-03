@@ -159,6 +159,15 @@ export const mcpConnectionsQueryOptions = queryOptions({
   queryFn: ({ signal }) => api.get<McpConnectionChoice[]>("/mcp/connections", { signal }),
 })
 
+export type McpCard = components["schemas"]["McpCatalogOut"]
+
+/** MCP katalog kartları (şablon hazırlığı: hangi bağlantı hangi skill'le önerilir); anahtar MCP ekranıyla aynı. */
+export const mcpCardsQueryOptions = queryOptions({
+  queryKey: ["mcp", "catalog"] as const,
+  queryFn: ({ signal }) => api.get<McpCard[]>("/mcp/catalog", { signal }),
+  staleTime: 5 * 60_000,
+})
+
 export type AssistantInsights = components["schemas"]["AssistantInsightsOut"]
 
 /** Analitik'in asistan görünümü: slug ile; yerleşik asistanlar (genel, doküman) dahil. */

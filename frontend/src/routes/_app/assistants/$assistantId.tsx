@@ -8,6 +8,7 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
 import { AssistantWizard } from "@/features/assistants/components/assistant-wizard"
 import { DependencyStrip } from "@/features/assistants/components/dependency-issues"
+import { SetupStrip } from "@/features/assistants/components/template-readiness"
 import { EvalPanel } from "@/features/evaluations/components/eval-panel"
 import { GuardrailSummary } from "@/features/guardrails/components/guardrail-summary"
 import { useAssistant } from "@/features/assistants/hooks/use-assistants"
@@ -66,6 +67,16 @@ function AssistantPage() {
     <>
       {canManage && (
         <DependencyStrip assistantId={assistant.data.id} onStep={(id) => navigate({ search: { step: id } })} />
+      )}
+      {canManage && (
+        <SetupStrip
+          assistant={assistant.data}
+          env={{
+            browser: me.features?.browser ?? false,
+            networkClosed,
+            code: me.features?.code_exec ?? true,
+          }}
+        />
       )}
       <AssistantWizard
         guard={<GuardrailSummary canManage={canManage} />}

@@ -72,7 +72,7 @@ async def catalog(principal: Principal = Depends(current_principal), svc: McpCon
                           data_leaves=c.data_leaves, connectable=c.connectable, auth=c.auth,
                           description=c.description, url=c.url, context_label=c.context_label,
                           context_placeholder=c.context_placeholder, context_required=c.context_required,
-                          logo=c.logo)
+                          logo=c.logo, skills=list(c.skills))
             for c in svc.catalog()]
 
 

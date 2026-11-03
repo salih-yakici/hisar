@@ -51,6 +51,7 @@ async def test_catalog_lists_cards_and_hides_dev_only(client, idp, world, mcp_gw
     cards = {c["slug"]: c for c in (await client.get("/mcp/catalog")).json()}
     assert cards["github"]["hosting"] == "cloud" and cards["github"]["data_leaves"] is True
     assert cards["org-api"]["data_leaves"] is False and cards["microsoft-365"]["connectable"] is False
+    assert "jira-issue-management" in cards["atlassian-cloud"]["skills"]            # şablon hazırlığı: önerilen bağlantı
     catalog = client._transport.app.state.mcp_catalog  # type: ignore[attr-defined]
     # Geliştirme kartı yalnızca demo ana makinesi tanımlıysa (sunucuda MCP_DEV_HOSTS boş)
     assert "org-hr-demo" not in {c.slug for c in McpService(world, mcp_gw, resolver, catalog).catalog()}

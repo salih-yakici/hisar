@@ -5596,6 +5596,13 @@
             "title": "Name",
             "type": "string"
           },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
           "slug": {
             "title": "Slug",
             "type": "string"

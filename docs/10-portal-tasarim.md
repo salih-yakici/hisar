@@ -220,7 +220,12 @@ kategori, açıklama, araçlar, uygun dokümanlar, değerlendirme, örnek sorula
 Mobilde önizleme listenin altında; seçince oraya kaydırılır. Eşleşme yoksa "Süzgeci temizle" / "Sıfırdan başla".
 Sihirbazın ilk adımında başlangıç özeti ("<ad> şablonu" / "Sıfırdan") ve "Değiştir".
 **Katalog** (`/assistants/catalog`) aynı şablon tarayıcısını kullanır; önizlemede "Kullan" (ad + koleksiyonla hızlı
-oluştur) ve "Özelleştir" (sihirbaz şablonla açılır); üye yalnızca inceler.
+oluştur) ve "Özelleştir" (sihirbaz şablonla açılır); üye yalnızca inceler. **Hazırlık:** ikisi de önce şablonun
+ihtiyaçlarını gösterir: belge türleri, önerilen bağlantılar (şablonun skill'leri × MCP kartının `skills`'i; aynı işi gören
+kartlardan biri yeter; bağlı değilse "Bağla", onay bekliyorsa durumu), internet erişimi listesi (tarayıcı açıksa) ve kod
+çalıştırma. "Kullan"da bağlı bağlantılar "Asistana ekle" ile seçilir (varsayılan hepsi; onaylı yazma aracı varsa yazma
+açık, her yazma yine onay ister). Şablondan kurulup yayınlanmamış asistanın sayfasında "Hazırlık" şeridi kalan işleri
+gösterir.
 
 Düzenleme ekranı — **form, akış tasarımcısı değil** (ADR-006):
 

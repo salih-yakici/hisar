@@ -70,6 +70,7 @@ class McpCatalogOut(BaseModel):
     context_placeholder: str | None = None
     context_required: bool = False
     logo: str | None = None                   # /mcp-logos/<dosya> (portalın kendi adresinden)
+    skills: list[str] = Field(default_factory=list)   # bu bağlantıyla önerilen skill'ler (şablon hazırlığı)
 
 
 class McpOAuthClientIn(BaseModel):

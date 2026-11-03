@@ -5365,6 +5365,8 @@ export interface components {
             logo?: string | null;
             /** Name */
             name: string;
+            /** Skills */
+            skills?: string[];
             /** Slug */
             slug: string;
             /** Url */
