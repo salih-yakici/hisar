@@ -86,6 +86,20 @@ async def test_update_rebinds_collections_and_edits_definition(client, idp, worl
     assert r.json()["error"]["code"] == "validation_error"
 
 
+
+async def test_prompt_limit_comes_from_tenant_limit_not_a_fixed_cap(client, idp, world):
+    """Talimat sınırı kurum kısıtından (assistant_prompt_max_chars, 20000): 8000'i aşan talimat kaydedilir."""
+    await _setup(client, idp, world)
+    a = await _create(client, [])
+    d = a["definition"] | {"system_prompt": "Kural. " * 1500}                     # ~10 500 karakter
+    r = await client.put(f"/assistants/{a['id']}", json={"name": "x", "definition": d, "collection_ids": []},
+                         headers=CSRF)
+    assert r.status_code == 200, r.text
+    r = await client.put(f"/assistants/{a['id']}", json={"name": "x", "collection_ids": [],
+                                                          "definition": d | {"system_prompt": "x" * 20001}},
+                         headers=CSRF)
+    assert r.json()["error"]["code"] == "validation_error"
+
 async def test_limits_and_unknowns(client, idp, world):
     await _setup(client, idp, world)
     r = await client.post("/assistants", json={"template_slug": "yok", "name": "x"}, headers=CSRF)

@@ -3056,7 +3056,6 @@
             "type": "boolean"
           },
           "system_prompt": {
-            "maxLength": 8000,
             "minLength": 1,
             "title": "System Prompt",
             "type": "string"

@@ -36,7 +36,7 @@ class GeneralAssistantOut(BaseModel):
 
 class DefinitionIO(BaseModel):
     model: str = Field(min_length=1, max_length=40)        # rol; izinli olanlar GET /models (H18)
-    system_prompt: str = Field(min_length=1, max_length=8000)
+    system_prompt: str = Field(min_length=1)    # üst sınır kurumun kısıtı (assistant_prompt_max_chars), serviste
     tools: list[str] = Field(max_length=10)
     temperature: float = Field(default=0.2, ge=0, le=1)
     output_format: Literal["markdown", "text"] = "markdown"
