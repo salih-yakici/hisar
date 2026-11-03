@@ -2,16 +2,12 @@
 import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { GeneratedFiles, sourceLabel } from "@/components/shared/chat/answer"
-import type { ChatActivity } from "@/components/shared/chat/chat-conversation"
+import type { ChatActivity } from "@/components/shared/chat/conversation-types"
 import { PLAN_TOOL, PlanCard, StepItems, latestPlan } from "@/components/shared/chat/steps"
+import { RunDetails } from "@/components/shared/playground/run-details"
+import { clock } from "@/components/shared/playground/run-details-model"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { citedNumbers } from "@/lib/answer-format"
-
-/** Saniye → 01:12 */
-export function clock(seconds: number): string {
-  const pad = (n: number) => String(n).padStart(2, "0")
-  return `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`
-}
 
 function useElapsed(running: boolean): number {
   const [seconds, setSeconds] = useState(0)
@@ -73,7 +69,10 @@ export function WorkPanel({ activity }: { activity: ChatActivity }) {
           {plan && plan.length > 0 && <PlanCard items={plan} live={activity.pending} />}
           {steps.length > 0 && (
             <section aria-label={t("Adımlar")} aria-live="polite" className="flex flex-col gap-1 text-[13px]">
-              <h3 className="font-medium">{t("Adımlar ({{count}})", { count: steps.length })}</h3>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-medium">{t("Adımlar ({{count}})", { count: steps.length })}</h3>
+                <RunDetails activity={activity} elapsed={seconds} documents={documents} />
+              </div>
               <div className="max-h-96 overflow-y-auto text-muted-foreground">
                 <StepItems steps={steps} documents={documents} />
                 <div ref={stepsEnd} />

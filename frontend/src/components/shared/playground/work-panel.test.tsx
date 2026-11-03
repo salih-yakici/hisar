@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
-import { WorkPanel, clock } from "./work-panel"
+import { clock } from "./run-details-model"
+import { WorkPanel } from "./work-panel"
 
 const step = (tool: string, args: Record<string, unknown> = {}) => ({ tool, arguments: args, ok: true })
 const base = { pending: false, failed: false, steps: [], reply: null }

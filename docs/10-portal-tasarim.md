@@ -299,6 +299,9 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
 `/playground?asistan=<id>` — **yalnızca yönetici** (üyeye "Sohbete git" boş durumu). Yalnızca yayındaki asistanlar.
 Üstte asistan çubuğu (seçici, rozetler, Ayarlar, Kodu al), solda sohbet, sağda **çalışma paneli**: durum ve süre, plan,
 canlı adımlar, kaynaklar, dosyalar. Plan ve adımlar cevapta tekrarlanmaz. Ayarlar sağdan açılan çekmecede.
+**Koşu ayrıntısı:** Adımlar başlığındaki "Ayrıntılar" geniş çekmece açar: süre, adım, hata, jeton özeti; her adım bir satır
+(tür ikonu, sonuç rozeti, süre ve en yavaşa göre çubuk); satır açılınca hata nedeni, girdiler, kod ve sonuç (kopyalanır),
+alt görevin adımları iç içe. Süzgeç: yalnız hatalar, plan güncellemeleri. Canlı koşuda adımlar geldikçe dolar.
 Cevapta başlık, tablo ve kod bloğu çizilir (Sohbet'te de). **Özet kartları:** cevapta ya da kod çıktısında `hisar-summary` bloğu
 (skill `result-summary`) varsa renkli kart; aynı adlı tablo hücresi rozet olur. Betik çıktısından gelen kartta "betik saydı" yazar. **Sonraki adımlar:** `hisar-next` bloğu yazı kutusunun
 üstünde düğme olur, tıklanınca mesaj gider; onay beklerken ve koşu sürerken çıkmaz.

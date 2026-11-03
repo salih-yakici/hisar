@@ -131,7 +131,7 @@ export function StepItems({ steps, documents }: { steps: ChatStepRef[]; document
   )
 }
 /** Başarısız adımın nedeni (ADR-031): içerik ya da bağlı sistemin ham hatası gösterilmez. */
-function failureLabel(error: string | null | undefined): string {
+export function failureLabel(error: string | null | undefined): string {
   switch (error) {
     case "unreachable":
       return translate("ulaşılamadı")
