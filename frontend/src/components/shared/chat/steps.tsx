@@ -9,6 +9,7 @@ import { withoutSummary } from "@/lib/answer-format"
 import type { ChatStepRef } from "@/lib/chat/types"
 import { errorMessage } from "@/lib/errors"
 import { translate } from "@/lib/i18n"
+import { splitTool, toolText } from "@/lib/tool-labels"
 
 /** Plan aracı (TodoListMiddleware, AM2): modelin yapılacaklar listesi; her güncelleme listenin tamamını taşır. */
 export const PLAN_TOOL = "write_todos"
@@ -315,12 +316,16 @@ export function stepLabel(step: ChatStepRef, documents?: DocumentNames): string 
         return a.file
           ? translate("Skill dosyasını okudu: {{name}} · {{file}}", { name: s.tool.slice(6), file: String(a.file) })
           : translate("Skill yüklendi: {{name}}", { name: s.tool.slice(6) })
-      return s.tool.startsWith("mcp:")
-        ? s.dry_run
-          ? translate("Kuru çalıştırdı (gerçek sisteme gitmedi): {{name}}", { name: s.tool.slice(4) })
-          : s.pending
-            ? translate("Onayını istedi: {{name}}", { name: s.tool.slice(4) })
-            : translate("Bağlı sistemi sorguladı: {{name}}", { name: s.tool.slice(4) })
-        : s.tool
+      if (!s.tool.startsWith("mcp:")) return s.tool
+      return mcpLabel(s)
   }
+}
+/** Bağlı sistem adımı: bilinen araçta okunur ad (tool-labels), yoksa "sistem · araç". */
+function mcpLabel(s: ChatStepRef): string {
+  const { system, tool } = splitTool(s.tool)
+  const known = toolText(tool, s.arguments, s.pending || s.dry_run ? "act" : "done")
+  const name = known ?? (system ? `${system} · ${tool}` : tool)
+  if (s.dry_run) return translate("Kuru çalıştırdı (gerçek sisteme gitmedi): {{name}}", { name })
+  if (s.pending) return translate("Onayını istedi: {{name}}", { name })
+  return known ?? translate("Bağlı sistemi sorguladı: {{name}}", { name })
 }

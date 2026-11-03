@@ -106,6 +106,30 @@ export function AssistantAnswer({
     </div>
   )
 }
+/** Biçimli metin (başlık, liste, tablo, kod; atıfsız): onay kartındaki uzun alan. */
+export function RichText({ text }: { text: string }) {
+  const inline = (parts: Inline[]) =>
+    parts.map((p, i) =>
+      p.kind === "bold" ? (
+        <span key={i} className="font-medium">
+          {p.text}
+        </span>
+      ) : p.kind === "code" ? (
+        <code key={i} className="rounded bg-muted px-1 py-px font-mono text-[0.9em]" translate="no">
+          {p.text}
+        </code>
+      ) : (
+        <Fragment key={i}>{p.kind === "text" ? p.text : `[${p.n}]`}</Fragment>
+      )
+    )
+  return (
+    <div className="flex flex-col gap-2 break-words">
+      {parseAnswer(text).map((block, i) => (
+        <AnswerBlock key={i} block={block} cards={[]} inline={inline} />
+      ))}
+    </div>
+  )
+}
 function AnswerBlock({
   block,
   cards,

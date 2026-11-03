@@ -15,9 +15,14 @@ import type { PlanItem } from "./steps"
 
 import { Button } from "@/components/ui/button"
 import type { ChatActionResult, ChatDecision, ChatPendingAction } from "@/lib/chat/types"
+import { fieldLabel, HEADLINE_FIELDS, RICH_FIELDS, TECHNICAL_FIELDS, toolText } from "@/lib/tool-labels"
 import { ActionEdit, ActionNote } from "./action-edit"
+import { RichText } from "./answer"
 
 const LONG = 280 // bundan uzun alan değeri katlanır
+const EXPANDED = ["additional_fields"] // iç içe alanlar ayrı satırda (Jira: öncelik, etiket)
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v)
 
 /**
  * Onay kartı (ADR-040): asistanın bağlı sistemde yapmak istediği yazma işlemi. Kullanıcı onaylamadan hiçbir şey
@@ -43,6 +48,19 @@ export function ActionApproval({
   const expired = left === 0
   const minutes = Math.ceil(left / 60_000)
   const entries = Object.entries(action.arguments)
+  const headline = entries.find(([key, v]) => HEADLINE_FIELDS.includes(key) && typeof v === "string")
+  const rich = entries.filter(([key, v]) => RICH_FIELDS.includes(key) && typeof v === "string" && v.trim())
+  const technical = entries.filter(([key]) => TECHNICAL_FIELDS.includes(key))
+  const rest = entries
+    .filter(([e]) => e !== headline?.[0] && !rich.some(([r]) => r === e) && !technical.some(([x]) => x === e))
+    .flatMap(([key, value]) =>
+      EXPANDED.includes(key) && isRecord(value) ? Object.entries(value) : [[key, value] as const]
+    )
+    .map(([key, value]): readonly [string, unknown] => [
+      key,
+      isRecord(value) && typeof value.name === "string" ? value.name : value,
+    ])
+  const what = toolText(action.tool, action.arguments, "act")
   const plan =
     action.tool === PLAN_TOOL && Array.isArray(action.arguments.todos) ? (action.arguments.todos as PlanItem[]) : null
   const open = !decided && !expired && onDecide
@@ -59,6 +77,7 @@ export function ActionApproval({
           <span id={titleId} className="text-sm font-medium">
             {open ? t("Onayın gerekiyor") : t("Yazma işlemi")}
           </span>
+          {what && <span className="text-[15px] font-semibold break-words">{what}</span>}
           {action.via && action.via.length > 0 && (
             <span className="text-[13px] break-words">
               {t("Alt asistan {{name}} bunu yapmak istiyor", { name: action.via.join(" › ") })}
@@ -73,12 +92,30 @@ export function ActionApproval({
         </div>
       </div>
       {plan && <PlanCard items={plan} />}
-      {!plan && entries.length > 0 && (
-        <dl className="grid gap-x-4 gap-y-1.5 text-[13px] sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]">
-          {entries.map(([key, value]) => (
-            <ArgumentRow key={key} name={key} value={value} />
-          ))}
-        </dl>
+      {!plan && headline && (
+        <p className="text-[15px] font-medium break-words" aria-label={fieldLabel(headline[0]) ?? headline[0]}>
+          {String(headline[1])}
+        </p>
+      )}
+      {!plan &&
+        rich.map(([key, value]) => (
+          <section key={key} aria-label={fieldLabel(key) ?? key} className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">{fieldLabel(key) ?? key}</span>
+            <div className="max-h-72 overflow-y-auto rounded-md border bg-card px-3 py-2 text-[13px]">
+              <RichText text={String(value)} />
+            </div>
+          </section>
+        ))}
+      {!plan && rest.length > 0 && <Arguments entries={rest} />}
+      {!plan && technical.length > 0 && (
+        <details className="text-[13px]">
+          <summary className="w-fit cursor-pointer text-xs text-muted-foreground select-none hover:text-foreground">
+            {t("Teknik ayrıntılar")}
+          </summary>
+          <div className="mt-1.5">
+            <Arguments entries={technical} />
+          </div>
+        </details>
       )}
       {open && mode === "edit" && (
         <ActionEdit
@@ -147,14 +184,32 @@ function DecisionNote({ state }: { state: string }) {
   )
 }
 
+function Arguments({ entries }: { entries: readonly (readonly [string, unknown])[] }) {
+  return (
+    <dl className="grid gap-x-4 gap-y-1.5 text-[13px] sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]">
+      {entries.map(([key, value]) => (
+        <ArgumentRow key={key} name={key} value={value} />
+      ))}
+    </dl>
+  )
+}
+
+/** Bilinen alanın okunur adı; bilinmeyende ham ad (tek aralıklı, çevrilmez). */
 function ArgumentRow({ name, value }: { name: string; value: unknown }) {
   const { t } = useTranslation()
   const text = typeof value === "string" ? value : JSON.stringify(value, null, 2)
+  const label = fieldLabel(name)
   return (
     <>
-      <dt className="font-mono break-all text-muted-foreground" translate="no">
-        {name}
-      </dt>
+      {label ? (
+        <dt className="break-words text-muted-foreground" title={name}>
+          {label}
+        </dt>
+      ) : (
+        <dt className="font-mono break-all text-muted-foreground" translate="no">
+          {name}
+        </dt>
+      )}
       <dd className="min-w-0 break-words whitespace-pre-wrap">
         {text.length > LONG ? (
           <details>

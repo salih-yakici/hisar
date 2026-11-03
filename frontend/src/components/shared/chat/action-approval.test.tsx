@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
+import { setLanguage } from "@/lib/i18n"
 import { ActionApproval } from "./action-approval"
 
 const action = {
@@ -65,5 +66,37 @@ describe("ActionApproval (ADR-040)", () => {
     expect(screen.getByRole("group", { name: "Onayın gerekiyor" })).toHaveTextContent(
       "Alt asistan proje › jira-yazici bunu yapmak istiyor"
     )
+  })
+
+  it("okunur başlık, biçimli açıklama, etiketli alan; teknik alan katlanır; İngilizcede çevrilir", async () => {
+    const jira = {
+      ...action,
+      arguments: {
+        cloudId: "c-123",
+        projectKey: "SCRUM",
+        summary: "CVE-2024-21762 acil yama",
+        description: "## Etki\n- **ANK-FW01** açık",
+        additional_fields: { priority: { name: "Highest" } },
+      },
+    }
+    const { unmount } = render(<ActionApproval action={jira} onDecide={vi.fn()} />)
+    const card = screen.getByRole("group", { name: "Onayın gerekiyor" })
+    expect(card).toHaveTextContent("Jira'da kayıt açma")
+    expect(screen.getByLabelText("Başlık")).toHaveTextContent("CVE-2024-21762 acil yama")
+    expect(screen.getByRole("heading", { name: "Etki" })).toBeInTheDocument() // açıklama biçimli
+    expect(screen.getByText("ANK-FW01").tagName).toBe("SPAN") // kalın, yıldızsız
+    expect(screen.getByText("Proje")).toHaveAttribute("title", "projectKey")
+    expect(screen.getByText("Öncelik").nextSibling).toHaveTextContent("Highest") // iç içe alan düz satır
+    expect(screen.getByText("Teknik ayrıntılar").closest("details")?.open).toBe(false)
+    unmount()
+    await setLanguage("en")
+    try {
+      render(<ActionApproval action={jira} onDecide={vi.fn()} />)
+      expect(screen.getByRole("group", { name: "Your approval is needed" })).toHaveTextContent("Create a Jira issue")
+      expect(screen.getByText("Project")).toBeInTheDocument()
+      expect(screen.getByText("Technical details")).toBeInTheDocument()
+    } finally {
+      await setLanguage("tr")
+    }
   })
 })

@@ -305,6 +305,10 @@ alt görevin adımları iç içe. Süzgeç: yalnız hatalar, plan güncellemeler
 **Durdur:** koşu sürerken Gönder'in yerinde (Esc de durdurur; Sohbet'te de). Akış kesilir, agent-service koşuyu iptal eder
 (tarayıcı ve sandbox oturumu kapanır); yarım metin "Durdurdun" notuyla kalır, soru ve ekler kutuya döner, tur konuşmaya
 kaydedilmez. Onaylanıp yapılmış yazma geri alınmaz. Koşu özeti `cancelled` (Analitik › Koşular: "Durduruldu").
+**Okunur adlar:** bağlı sistem adımı ve onay kartı başlığı araç adından (`lib/tool-labels.ts`; Jira, Confluence Cloud ve
+Data Center, tarayıcı); bilinmeyen araç "sistem · araç". Onay kartında başlık alanı (summary, title) öne, açıklama biçimli,
+bilinen alanlar okunur adla, iç içe ek alanlar ayrı satırda, teknik alanlar (cloudId, target) "Teknik ayrıntılar"da. Bütün
+metinler çeviri anahtarı (ADR-023).
 Cevapta başlık, tablo ve kod bloğu çizilir (Sohbet'te de). **Özet kartları:** cevapta ya da kod çıktısında `hisar-summary` bloğu
 (skill `result-summary`) varsa renkli kart; aynı adlı tablo hücresi rozet olur. Betik çıktısından gelen kartta "betik saydı" yazar. **Sonraki adımlar:** `hisar-next` bloğu yazı kutusunun
 üstünde düğme olur, tıklanınca mesaj gider; onay beklerken ve koşu sürerken çıkmaz.
