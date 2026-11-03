@@ -23,7 +23,8 @@ import {
 } from "@/lib/chat/hooks"
 import { k } from "@/lib/i18n"
 import { ConversationList } from "./conversation-list"
-import { GENERAL_VALUE, TargetPicker } from "./target-picker"
+import { ChatSidebar } from "./chat-sidebar"
+import { GENERAL_VALUE } from "./target-picker"
 
 const COLLECTION_PREFIX = "collection:"
 
@@ -129,30 +130,46 @@ export function ChatHome({
     />
   )
 
+  const pick = (next: string) => {
+    onNavigate({ assistant: next })
+    setHistoryOpen(false)
+  }
+  const extra =
+    target.kind === "collection"
+      ? { value, label: t("Koleksiyon: {{name}}", { name: collectionName ?? t("Doküman asistanı") }) }
+      : undefined
+  const sidebar = (
+    <ChatSidebar
+      value={value}
+      generalEnabled={generalEnabled}
+      assistants={assistants}
+      extra={extra}
+      onPick={pick}
+      onNew={() => {
+        startNew()
+        setHistoryOpen(false)
+      }}
+      history={list}
+    />
+  )
+
   return (
-    <div className="grid min-h-0 gap-6 md:grid-cols-[16rem_minmax(0,1fr)]">
-      <aside aria-label={t("Sohbet geçmişi")} className="hidden min-h-0 flex-col gap-3 md:flex">
-        <Button variant="outline" onClick={startNew} className="justify-start">
-          <PlusIcon aria-hidden /> {t("Yeni sohbet")}
-        </Button>
-        {list}
+    // Masaüstünde ekran yüksekliğine sabit: geçmiş ve yazışma ayrı kaydırılır (kabuk başlığı + kenar boşluğu düşülür)
+    <div className="grid gap-6 md:h-[calc(100dvh-6.5rem)] md:grid-cols-[17rem_minmax(0,1fr)] lg:h-[calc(100dvh-7.5rem)]">
+      <aside aria-label={t("Sohbetler")} className="hidden min-h-0 flex-col md:flex">
+        {sidebar}
       </aside>
 
-      <section className="flex min-w-0 flex-col gap-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="flex min-w-0 items-end gap-3">
+      <section className="flex min-h-0 min-w-0 flex-col gap-4 md:overflow-y-auto md:pr-1">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             {speakerAvatar("md")}
-            <TargetPicker
-              value={value}
-              onChange={(next) => onNavigate({ assistant: next })}
-              generalEnabled={generalEnabled}
-              assistants={assistants.map((a) => ({ value: a.id, label: a.name }))}
-              extra={
-                target.kind === "collection"
-                  ? { value, label: t("Koleksiyon: {{name}}", { name: collectionName ?? t("Doküman asistanı") }) }
-                  : undefined
-              }
-            />
+            <div className="flex min-w-0 flex-col">
+              <h2 className="truncate text-[15px] font-semibold">{speakerName}</h2>
+              {current?.description && (
+                <p className="truncate text-[13px] text-muted-foreground">{current.description}</p>
+              )}
+            </div>
           </div>
           <div className="flex gap-2 md:hidden">
             <Button variant="outline" size="sm" onClick={startNew}>
@@ -161,17 +178,17 @@ export function ChatHome({
             <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
               <SheetTrigger asChild>
                 <Button variant="outline" size="sm">
-                  <HistoryIcon aria-hidden /> {t("Geçmiş")}
+                  <HistoryIcon aria-hidden /> {t("Asistanlar ve geçmiş")}
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="flex w-full flex-col gap-0 sm:max-w-sm">
                 <SheetHeader>
-                  <SheetTitle>{t("Sohbet geçmişi")}</SheetTitle>
+                  <SheetTitle>{t("Sohbetler")}</SheetTitle>
                   <SheetDescription>
                     {t("Sohbetlerini yalnızca sen görürsün; kurum yöneticisi de göremez.")}
                   </SheetDescription>
                 </SheetHeader>
-                <div className="min-h-0 flex-1 px-2">{list}</div>
+                <div className="flex min-h-0 flex-1 flex-col px-4 pb-4">{sidebar}</div>
               </SheetContent>
             </Sheet>
           </div>

@@ -284,10 +284,11 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
 ### Sohbet (ADR-037)
 `/chat?assistant=genel|<asistanId>|collection:<id>&conversation=<konuşmaId>` — herkes için; **üyeler girişte buraya düşer**
 (Panel ve Playground yalnızca yönetici).
-- Solda kişinin **bütün** konuşmaları (Bugün / Dün / Son 7 gün / Daha eski), hedef adıyla; sil, hepsini sil.
-  Mobilde "Geçmiş" çekmecesi. Sohbetleri yalnızca kişi görür (ADR-032).
-- Üstte "Kiminle konuşuyorsun?": **Genel asistan** (kurum açıksa; dokümansız, kurum bilgisini bilmediğini
-  söyler) + kurumun asistanları. Geçmişten açılan koleksiyon sohbeti de seçenek olur.
+- Sol panel: **Yeni sohbet**, en üstte **Genel asistan** (kurum açıksa; dokümansız, kurum bilgisini bilmediğini
+  söyler), altında **Asistanlarım** (tek tıkla geçiş; geçmişten açılan koleksiyon sohbeti de satır olur), en altta
+  kişinin **bütün** konuşmaları (Bugün / Dün / Son 7 gün / Daha eski), hedef adıyla; sil, hepsini sil. Mobilde
+  "Asistanlar ve geçmiş" çekmecesi. Sohbetleri yalnızca kişi görür (ADR-032).
+- Masaüstünde ekran yüksekliğine sabit: geçmiş ve yazışma ayrı kaydırılır, yazı kutusu sütunun altında.
 - Durum URL'de: konuşma paylaşılabilir, geri tuşu çalışır. 👍/👎 her cevapta; paylaşım yalnızca asistanlarda.
 - Genel asistan ayarı **Asistanlar** sayfasının üstünde (yönetici): aç/kapat + kurum talimatı.
 - **Dosya ekleme (ADR-038):** 📎 ya da sürükle-bırak; ileti başına en çok 3 (kurum kısıtı). Çip: okunuyor /

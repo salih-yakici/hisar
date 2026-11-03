@@ -10,7 +10,6 @@
   "Mesajın": "Your message",
   "Genel asistan yazıyor…": "General agent is writing…",
   "Henüz sohbetin yok. Sorduğun sorular ve cevaplar burada saklanır; yalnızca sen görürsün.": "No chats yet. Your questions and answers are kept here; only you can see them.",
-  "Kiminle konuşuyorsun?": "Who are you talking to?",
   "Bugün": "Today",
   "Dün": "Yesterday",
   "Daha eski": "Older",
@@ -73,5 +72,10 @@
   "Durduruldu": "Stopped",
   "Durdurdun. Sorun yazı kutusunda; düzeltip yeniden gönderebilirsin. Bu tur konuşmaya kaydedilmedi.": "You stopped it. Your question is back in the box; edit it and send again. This turn wasn't saved to the conversation.",
   "Teknik ayrıntılar": "Technical details",
-  "En alta in": "Jump to latest"
+  "En alta in": "Jump to latest",
+  "Kiminle konuşacağını seç": "Choose who to talk to",
+  "Yazı, özet, çeviri; kurum belgelerine bağlı değil": "Writing, summaries, translation; not connected to company documents",
+  "Asistanlarım": "My agents",
+  "Sohbetler": "Chats",
+  "Asistanlar ve geçmiş": "Agents and history"
 }

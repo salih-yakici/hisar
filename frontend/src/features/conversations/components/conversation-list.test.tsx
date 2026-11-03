@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest"
 import type { Conversation } from "@/lib/chat/api"
 import { groupByDay } from "../grouping"
 import { ConversationList } from "./conversation-list"
-import { TargetPicker } from "./target-picker"
+import { ChatSidebar } from "./chat-sidebar"
 
 const NOW = new Date(2026, 9, 10, 15, 0)
 
@@ -83,15 +83,36 @@ describe("Sohbet geçmişi", () => {
   })
 })
 
-describe("Kiminle konuşuyorsun", () => {
-  it("genel asistan kapalıysa seçenek yok", () => {
+describe("Sohbet paneli", () => {
+  const assistants = [{ id: "a1", slug: "ik", name: "İK", description: "İzin ve bordro" }]
+  it("genel asistan en üstte, altında asistanlar; kapalıysa genel yok; seçim çağırana", async () => {
+    const onPick = vi.fn()
     const { rerender } = render(
-      <TargetPicker value="general" onChange={() => {}} generalEnabled assistants={[{ value: "a1", label: "İK" }]} />
+      <ChatSidebar
+        value="general"
+        generalEnabled
+        assistants={assistants}
+        onPick={onPick}
+        onNew={() => {}}
+        history={null}
+      />
     )
-    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Genel asistan", "İK"])
+    const nav = screen.getByRole("navigation", { name: "Kiminle konuşacağını seç" })
+    const rows = within(nav).getAllByRole("button")
+    expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining("Genel asistan"), "İKİzin ve bordro"])
+    expect(rows[0]).toHaveAttribute("aria-current", "true")
+    await userEvent.click(rows[1])
+    expect(onPick).toHaveBeenCalledWith("a1")
     rerender(
-      <TargetPicker value="a1" onChange={() => {}} generalEnabled={false} assistants={[{ value: "a1", label: "İK" }]} />
+      <ChatSidebar
+        value="a1"
+        generalEnabled={false}
+        assistants={assistants}
+        onPick={onPick}
+        onNew={() => {}}
+        history={null}
+      />
     )
-    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["İK"])
+    expect(screen.queryByText("Genel asistan")).toBeNull()
   })
 })

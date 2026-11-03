@@ -195,7 +195,8 @@ export function ChatConversation({
   }
 
   return (
-    <section aria-label={label} className="flex flex-col gap-4">
+    // flex-1 + yazı kutusunda mt-auto: sabit yükseklikli sütunda (Sohbet) kutu en altta; akışta etkisiz
+    <section aria-label={label} className="flex flex-1 flex-col gap-4">
       {turns.length === 0 ? (
         <div className="flex flex-col gap-3 rounded-lg border border-dashed bg-card p-5">
           <p className="text-muted-foreground">{intro}</p>
@@ -281,7 +282,7 @@ export function ChatConversation({
         onSubmit={onSubmit}
         className={cn(
           // Yapışkan: cevap uzasa da yazı kutusu ve Durdur ekranda kalır
-          "sticky bottom-0 z-10 -mx-1 flex flex-col gap-2 border-t px-1 pt-3 pb-3",
+          "sticky bottom-0 z-10 -mx-1 mt-auto flex flex-col gap-2 border-t px-1 pt-3 pb-3",
           surface === "card" ? "bg-card" : "bg-background",
           dragging && "rounded-lg outline-2 outline-offset-4 outline-primary"
         )}
