@@ -36,9 +36,12 @@ class Step:
     empty: bool = False           # araç boş sonuç döndü (araç sonucu sözleşmesi, docs/19 §3.3)
     dry_run: bool = False         # kuru çalıştırma: yazma aracı dış sisteme gitmedi (önizleme, değerlendirme)
     auto: bool = False            # görev kendisi yaptı: kurala uyan onaysız yazma (OT O3, kademe 3)
-    output: str | None = None     # kod çalıştırma çıktısı (kısaltılmış): yalnızca portal sohbetinde, loglanmaz
+    # Araç sonucu (kısaltılmış; kodda çıktı): yalnızca portal sohbetinde, kullanıcının kendi cevabında; loglanmaz,
+    # koşu özetine yazılmaz
+    output: str | None = None
     children: tuple[Step, ...] = ()   # alt asistanın adımları (ADR-047; `assistant:<ad>` adımında)
     link: str | None = None       # `auth_required`: kullanıcının kendi hesabını bağlaması gereken bağlantı (ADR-072)
+    duration_ms: int | None = None    # aracın çalışma süresi (adım ayrıntısı; yavaş adım görünsün)
 
 
 @dataclass(frozen=True)

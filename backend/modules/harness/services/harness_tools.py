@@ -20,7 +20,7 @@ from modules.harness.domain.run_context import RunContext
 from modules.harness.ports import Gate, TenantLimits
 from modules.harness.services.assistant_resolver import AssistantResolver
 from modules.harness.services.run_result import delegate_output
-from modules.harness.services.tool_middleware import ApprovalScope, ToolRun
+from modules.harness.services.tool_middleware import ApprovalScope, ToolRun, step_detail
 from modules.harness.services.tool_setup import SEARCH_TOOLS, ToolSetup
 from modules.harness.services.toolbox import McpBinding
 
@@ -81,6 +81,7 @@ class DelegateTool:
     async def __call__(self, args: dict, call_id: str = "") -> str:
         ctx, run, result, approvals = self.ctx, self.run, self.run.result, self.run.approvals
         caller, tenant, assistant = ctx.caller, ctx.caller.tenant_id, run.assistant
+        started = time.monotonic()
         if self._slots is None:
             self._slots = asyncio.Semaphore(max(1, await self.limits.get(tenant, Limit.DELEGATE_PARALLEL_MAX)))
         slug, question = str(args.get("assistant", "")).strip(), str(args.get("question", "")).strip()[:4000]
@@ -141,6 +142,6 @@ class DelegateTool:
             except AppError as exc:
                 output, ok, error = f"Araç başarısız: {exc.message}", False, "failed"
         children = tuple(sub.steps) if sub is not None else ()
-        await run.add_step(Step(step_name, shown, ok, error, children=children))
+        await run.add_step(Step(step_name, shown, ok, error, children=children, **step_detail(caller, output, started)))
         log.info("agent.tool", extra={"tool": "delegate", "ok": ok})
         return tool_result.render(tool_result.classify(output, failed=not ok), output, None)

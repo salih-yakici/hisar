@@ -42,6 +42,7 @@ from modules.platform.contract import TenantLimits
 
 log = logging.getLogger("hisar.agent")
 CODE_STEP_OUTPUT = 4000                 # adımda gösterilen kod / çıktı (yalnızca portal)
+STEP_RESULT_PREVIEW = 2000              # adımda gösterilen araç sonucu (yalnızca portal; adım ayrıntısı)
 MCP_ARGS_MAX = 10                       # adımda gösterilen bağlı sistem argümanı sayısı
 
 Handler = Callable[[ToolCallRequest], Awaitable[Any]]
@@ -222,6 +223,14 @@ class ToolRules(AgentMiddleware):
                                  "ve nedenini söyle.")
 
 
+def step_detail(caller: CallerKey, output: str, started: float, limit: int = STEP_RESULT_PREVIEW) -> dict:
+    """Adım ayrıntısı (Playground): sonucun başı ve süre yalnızca kullanıcının kendi adımında (portal); API / gömmede
+    yok, mühürlüde sonuç ayıklanır (add_step), loglanmaz."""
+    if not caller.is_portal_chat:
+        return {}
+    return {"output": output[:limit], "duration_ms": round((time.monotonic() - started) * 1000)}
+
+
 class ToolSteps(AgentMiddleware):
     """Yürütme sonucunun adımı: süre sınırı, hata türü, kayıt kipi, adım + akış olayı, araç sonucu sözleşmesi."""
 
@@ -247,6 +256,7 @@ class ToolSteps(AgentMiddleware):
         link: str | None = None
         ctx = _ctx(request)
         caller = ctx.caller
+        started = time.monotonic()
         if request.tool is None:                     # model listede olmayan bir araç uydurdu
             output, ok, error = f"Araç başarısız: Bilinmeyen araç: {name}", False, "failed"
         else:
@@ -278,12 +288,10 @@ class ToolSteps(AgentMiddleware):
         # Araç sonucu sözleşmesi (docs/19 §3.3): etiket + ipucu; boş sonuç ayrı işaretli
         outcome = tool_result.classify(output, failed=not ok)
         shown = step_args(step, args, caller)
-        # Kod çıktısı yalnızca kullanıcının kendi adımında (portal); API / gömmede yok (mühürlüde de, add_step),
-        # loglanmaz
-        code_out = output[:CODE_STEP_OUTPUT] if step == "run_code" and caller.is_portal_chat else None
+        detail = step_detail(caller, output, started, CODE_STEP_OUTPUT if step == "run_code" else STEP_RESULT_PREVIEW)
         await run.add_step(Step(step, shown, ok, error, message=message, count=outcome.count,
-                                empty=outcome.status == "empty", output=code_out, link=link,
-                                auto=str(request.tool_call.get("id") or "") in run.auto_calls))
+                                empty=outcome.status == "empty", link=link,
+                                auto=str(request.tool_call.get("id") or "") in run.auto_calls, **detail))
         kind = "mcp" if step.startswith("mcp:") else "skill" if step.startswith("skill:") else step
         log.info("agent.tool", extra={"tool": kind, "ok": ok, "outcome": outcome.status,
                                       **({"decision": "approved"} if binding is not None and binding.write else {})})

@@ -26,12 +26,14 @@ export interface ChatStepRef {
   empty?: boolean
   /** Kuru çalıştırma: yazma dış sisteme gitmedi (önizleme, değerlendirme) */
   dry_run?: boolean
-  /** Kod çalıştırma çıktısı (kısaltılmış; yalnızca portal, ADR-042) */
+  /** Araç sonucu ya da kod çıktısı (kısaltılmış; yalnızca portal, ADR-042) */
   output?: string | null
   /** Alt asistanın adımları (ADR-047; `assistant:<ad>` adımında) */
   steps?: ChatStepRef[]
   /** `auth_required`: kullanıcının kendi hesabını bağlaması gereken bağlantının kısa adı (ADR-072) */
   link?: string | null
+  /** Aracın çalışma süresi (yalnızca portal; adım ayrıntısı) */
+  duration_ms?: number | null
 }
 
 /** Sandbox'ın teslim ettiği dosya (ADR-042): indirme /api/files/{id} */

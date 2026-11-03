@@ -14,6 +14,7 @@ from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import Completion, Stream
 from modules.harness.ports import DocumentInfo, DocumentText, SearchHit, StoredAssistant
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
+from modules.harness.services.tool_middleware import STEP_RESULT_PREVIEW
 from modules.studio.contract import Definition
 
 TENANT = uuid.uuid4()
@@ -1101,6 +1102,18 @@ async def test_code_tools_run_in_sandbox_and_outputs_are_delivered():
     assert out.body["metadata"]["files"][0]["name"] == "rapor.xlsx"
     assert files.saved[0][:3] == ("u-ayse", "veri", "rapor.xlsx") and sandbox.closed == ["s1"]
     assert out.body["metadata"]["sandbox"] == {"isolation": "runc-dev"}
+
+
+async def test_step_detail_result_and_duration_only_in_portal_chat():
+    """Adım ayrıntısı: portal sohbetinde araç sonucunun başı ve süre adımda; API'de yok (sözleşme değişmez)."""
+    for caller, shown in ((PORTAL_USER, True), (CALLER, False)):
+        model = ScriptedModel(tool_call("search_documents", {"query": "yıllık izin"}), answer("On dört gün [1]."))
+        out = await runner(model).handle(caller, body(metadata={"collection_ids": [str(COL)]}))
+        step = out.body["metadata"]["steps"][0]
+        assert ("output" in step) is shown and ("duration_ms" in step) is shown
+        if shown:
+            assert "izin.md" in step["output"] and len(step["output"]) <= STEP_RESULT_PREVIEW
+            assert isinstance(step["duration_ms"], int) and step["duration_ms"] >= 0
 
 
 async def test_network_domains_only_when_assistant_allows():

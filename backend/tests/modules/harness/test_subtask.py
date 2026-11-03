@@ -79,6 +79,7 @@ async def test_orchestrator_has_no_write_tool_subtask_has_scoped_tools_and_clean
     assert len(users) == 1 and "SCRUM'a kayıt aç" in users[0]["content"]       # temiz bağlam
     step = out.body["metadata"]["steps"][0]
     assert step["tool"] == "sub_task:kayit" and step["ok"]
+    assert "Kayıt önerildi" in step["output"] and step["duration_ms"] >= 0      # adım ayrıntısı (portal)
     tool_reply = [m for m in model.calls[2][1]["messages"] if m["role"] == "tool"][-1]["content"]
     assert "Kayıt önerildi" in tool_reply and "SCRUM" in tool_reply
 

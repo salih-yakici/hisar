@@ -278,7 +278,12 @@ def _step(d: dict, tool: str) -> ChatStep:
                     d.get("empty") is True, d.get("dry_run") is True,
                     d["output"][:4000] if isinstance(d.get("output"), str) else None,
                     tuple(_step(c, str(c.get("tool", ""))) for c in d.get("steps") or () if isinstance(c, dict)),
-                    d["link"][:40] if isinstance(d.get("link"), str) else None)
+                    d["link"][:40] if isinstance(d.get("link"), str) else None,
+                    _ms(d.get("duration_ms")))
+
+
+def _ms(v: object) -> int | None:
+    return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else None
 
 
 def _files(meta: dict) -> tuple[ChatFile, ...]:

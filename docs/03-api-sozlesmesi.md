@@ -414,7 +414,9 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   girer. `raw` yoksa davranış ADR-038 ile aynı (yalnızca metin).
 - Cevap: `files: [{id, name, size, content_type}]` (sandbox'ta `output/` altına yazılanlar; sayı
   `sandbox_output_files_max`, boyut `sandbox_output_max_bytes`). Adım `run_code`: `arguments.kod`, `output`
-  (kısaltılmış) yalnızca portal sohbetinde. Konuşma kaydı dosya kartlarını tutar (`messages[].files`).
+  (kısaltılmış) yalnızca portal sohbetinde. Portal sohbetinde her adımda ayrıca `output` (araç sonucunun ilk 2 000
+  karakteri; alt görev ve alt asistanda cevabı) ve `duration_ms` (aracın süresi) vardır; API ve gömmede yok,
+  mühürlü ajanda sonuç yok, loglanmaz ve konuşma kaydına yazılmaz. Konuşma kaydı dosya kartlarını tutar (`messages[].files`).
 - `GET /files/{id}`: aynı kurum + üreten kullanıcı ya da owner/admin; süresi (`sandbox_output_retention_days`)
   dolmamış. `Content-Disposition: attachment`, `nosniff`, `Cache-Control: private, no-store`; html / svg gibi
   türler `application/octet-stream` döner (satır içi açılmaz). Başkasının ya da süresi dolmuş dosya `file_not_found`.

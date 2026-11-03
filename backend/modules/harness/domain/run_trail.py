@@ -57,7 +57,7 @@ def seal_step(step: Step, sealed: bool, hide_tools: bool = False) -> Step:
 def step_event(step: Step) -> dict:
     """Adım → akıştaki adım olayı (canlı akıştakiyle aynı alanlar; boş olanlar yok)."""
     out: dict = {"type": "step", "tool": step.tool, "ok": step.ok, "arguments": step.arguments}
-    for name in ("error", "message", "count", "output", "link"):
+    for name in ("error", "message", "count", "output", "link", "duration_ms"):
         if getattr(step, name) is not None:
             out[name] = getattr(step, name)
     for name in ("pending", "dry_run", "empty", "auto"):

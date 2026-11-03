@@ -44,6 +44,7 @@ def step_out(s: Step) -> dict:
             **({"auto": True} if s.auto else {}),
             **({"count": s.count} if s.count is not None else {}), **({"empty": True} if s.empty else {}),
             **({"message": s.message} if s.message else {}), **({"link": s.link} if s.link else {}),
+            **({"duration_ms": s.duration_ms} if s.duration_ms is not None else {}),
             **({"steps": [step_out(c) for c in s.children]} if s.children else {})}
 
 
@@ -65,6 +66,7 @@ def completion(model: str, result: AgentResult) -> dict:
                        **({"dry_run": True} if s.dry_run else {}), **({"auto": True} if s.auto else {}),
                        **({"output": s.output} if s.output else {}),
                        **({"link": s.link} if s.link else {}),
+                       **({"duration_ms": s.duration_ms} if s.duration_ms is not None else {}),
                        **({"steps": [step_out(c) for c in s.children]} if s.children else {})}
                       for s in result.steps],
             **({"recorded": result.recorded} if result.recorded else {}),

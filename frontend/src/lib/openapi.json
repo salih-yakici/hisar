@@ -2440,6 +2440,17 @@
             "title": "Dry Run",
             "type": "boolean"
           },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
           "empty": {
             "default": false,
             "title": "Empty",

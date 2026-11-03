@@ -34,7 +34,7 @@ from modules.harness.domain.subtask import (
 )
 from modules.harness.ports import Gate, TenantLimits
 from modules.harness.services.assistant_resolver import AssistantResolver
-from modules.harness.services.tool_middleware import ApprovalScope, ToolRun
+from modules.harness.services.tool_middleware import ApprovalScope, ToolRun, step_detail
 
 log = logging.getLogger("hisar.agent")
 TASK_MAX = 8000
@@ -102,7 +102,7 @@ class SubTaskTool:
 
     async def __call__(self, args: dict, call_id: str = "") -> str:
         ctx, run, result, approvals = self.ctx, self.run, self.run.result, self.run.approvals
-        tenant, assistant = ctx.caller.tenant_id, run.assistant
+        tenant, assistant, started = ctx.caller.tenant_id, run.assistant, time.monotonic()
         if self._slots is None:
             self._slots = asyncio.Semaphore(max(1, await self.limits.get(tenant, Limit.DELEGATE_PARALLEL_MAX)))
         slug, task = str(args.get("skill", "")).strip() or GENERAL, str(args.get("task", "")).strip()[:TASK_MAX]
@@ -168,6 +168,7 @@ class SubTaskTool:
                 output, ok, error = "Araç başarısız: alt görev zamanında bitmedi", False, "timeout"
             except AppError as exc:
                 output, ok, error = f"Araç başarısız: {exc.message}", False, "failed"
-        await run.add_step(Step(step_name, shown, ok, error, children=tuple(sub.steps) if sub is not None else ()))
+        await run.add_step(Step(step_name, shown, ok, error, children=tuple(sub.steps) if sub is not None else (),
+                                **step_detail(ctx.caller, output, started)))
         log.info("agent.tool", extra={"tool": "sub_task", "ok": ok})
         return tool_result.render(tool_result.classify(output, failed=not ok), output, None)

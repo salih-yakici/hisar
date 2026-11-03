@@ -4152,6 +4152,8 @@ export interface components {
              * @default false
              */
             dry_run: boolean;
+            /** Duration Ms */
+            duration_ms?: number | null;
             /**
              * Empty
              * @default false

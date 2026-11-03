@@ -41,9 +41,10 @@ class ChatStep:
     count: int | None = None          # araç sonucunda tanınan kayıt sayısı
     empty: bool = False               # araç boş sonuç döndü
     dry_run: bool = False             # kuru çalıştırma: yazma dış sisteme gitmedi (önizleme, değerlendirme)
-    output: str | None = None         # kod çalıştırma çıktısı (kısaltılmış; yalnızca kullanıcının kendi cevabında)
+    output: str | None = None         # araç sonucu / kod çıktısı (kısaltılmış; yalnızca kullanıcının kendi cevabında)
     children: tuple[ChatStep, ...] = ()   # alt asistanın adımları (ADR-047)
     link: str | None = None           # auth_required: kullanıcının bağlaması gereken bağlantının kısa adı (ADR-072)
+    duration_ms: int | None = None    # aracın çalışma süresi
 
 
 @dataclass(frozen=True)

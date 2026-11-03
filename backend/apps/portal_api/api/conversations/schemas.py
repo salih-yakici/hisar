@@ -79,9 +79,10 @@ class ChatStepOut(BaseModel):
     count: int | None = None          # araç sonucunda tanınan kayıt sayısı
     empty: bool = False               # araç boş sonuç döndü
     dry_run: bool = False             # kuru çalıştırma (önizleme, değerlendirme): dış sisteme gitmedi
-    output: str | None = None         # kod çalıştırma çıktısı (kısaltılmış; ADR-042)
+    output: str | None = None         # araç sonucu / kod çıktısı (kısaltılmış; yalnızca kullanıcının kendi cevabı)
     steps: list["ChatStepOut"] = Field(default_factory=list)   # alt asistanın adımları (ADR-047)
     link: str | None = None           # auth_required: kullanıcının bağlaması gereken bağlantı (ADR-072)
+    duration_ms: int | None = None    # aracın çalışma süresi
 
 
 class ChatFileOut(BaseModel):
