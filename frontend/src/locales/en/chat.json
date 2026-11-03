@@ -77,5 +77,8 @@
   "Yazı, özet, çeviri; kurum belgelerine bağlı değil": "Writing, summaries, translation; not connected to company documents",
   "Asistanlarım": "My agents",
   "Sohbetler": "Chats",
-  "Asistanlar ve geçmiş": "Agents and history"
+  "Asistanlar ve geçmiş": "Agents and history",
+  "Geçmişte ara…": "Search history…",
+  "Sohbet geçmişinde ara": "Search chat history",
+  "“{{query}}” ile eşleşen sohbet yok.": "No chats match “{{query}}”."
 }

@@ -294,3 +294,22 @@ describe("ChatConversation › sayfadan çıkıp dönme", () => {
     expect(screen.getByRole("textbox")).toHaveValue("yarım kalan soru")
   })
 })
+
+describe("ChatConversation › sekme başlığı", () => {
+  it("sekme arkadayken biten koşu başlığı işaretler; sekmeye dönünce kalkar", async () => {
+    let hidden = true
+    const spy = vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden)
+    document.title = "Playground · Hisar"
+    let finish: (r: unknown) => void = () => undefined
+    const send = vi.fn(() => new Promise((resolve) => (finish = resolve)))
+    render(<ChatConversation send={send as never} intro="giriş" />)
+    await userEvent.type(screen.getByRole("textbox"), "Soru{Enter}")
+    finish({ answer: "Cevap.", sources: [], steps: [] })
+    expect(await screen.findByText("Cevap.")).toBeInTheDocument()
+    expect(document.title).toBe("● Tamamlandı · Playground · Hisar")
+    hidden = false
+    document.dispatchEvent(new Event("visibilitychange"))
+    expect(document.title).toBe("Playground · Hisar")
+    spy.mockRestore()
+  })
+})

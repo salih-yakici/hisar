@@ -14,7 +14,7 @@ import { useSessionState } from "@/lib/session-state"
 import type { ChatTurn } from "@/lib/chat/api"
 import { AssistantAnswer } from "./answer"
 import { NextSteps } from "./answer-summary"
-import { JumpToEnd, LiveAnswer, StopButton, useAtBottom } from "./live-answer"
+import { JumpToEnd, LiveAnswer, StopButton, useAtBottom, useTabNotice } from "./live-answer"
 import { useChatRun } from "./use-chat-run"
 import { usePendingFiles } from "./use-pending-files"
 import type { ChatActivity, ChatAttachments, ChatFeedback, ChatSpeaker } from "./conversation-types"
@@ -112,6 +112,7 @@ export function ChatConversation({
   const lastTurn = turns[turns.length - 1]
   const lastReply = lastTurn?.role === "assistant" ? lastTurn.result : null
   const failed = error != null && !pending
+  useTabNotice(pending, !!lastReply?.pending_action)
   const unsettled = pending || failed || stopped
   useEffect(() => {
     onActivity?.({

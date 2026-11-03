@@ -296,6 +296,8 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
   kişinin **bütün** konuşmaları (Bugün / Dün / Son 7 gün / Daha eski), hedef adıyla; sil, hepsini sil. Mobilde
   "Asistanlar ve geçmiş" çekmecesi. Sohbetleri yalnızca kişi görür (ADR-032).
 - Masaüstünde ekran yüksekliğine sabit: geçmiş ve yazışma ayrı kaydırılır, yazı kutusu sütunun altında.
+- Geçmişte arama (başlık ve hedef adı; Türkçe harf ve aksan duyarsız). Sekme arkadayken koşu biterse ya da onay beklemeye
+  geçerse başlık "● Tamamlandı · …" / "● Onayını bekliyor · …"; sekmeye dönünce kalkar (Playground'da da).
 - Durum URL'de: konuşma paylaşılabilir, geri tuşu çalışır. 👍/👎 her cevapta; paylaşım yalnızca asistanlarda.
 - Genel asistan ayarı **Asistanlar** sayfasının üstünde (yönetici): aç/kapat + kurum talimatı.
 - **Dosya ekleme (ADR-038):** 📎 ya da sürükle-bırak; ileti başına en çok 3 (kurum kısıtı). Çip: okunuyor /

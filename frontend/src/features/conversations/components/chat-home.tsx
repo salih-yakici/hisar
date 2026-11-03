@@ -22,8 +22,9 @@ import {
   useMyConversations,
 } from "@/lib/chat/hooks"
 import { k } from "@/lib/i18n"
+import { useSessionState } from "@/lib/session-state"
 import { ConversationList } from "./conversation-list"
-import { ChatSidebar } from "./chat-sidebar"
+import { ChatSidebar, fold } from "./chat-sidebar"
 import { GENERAL_VALUE } from "./target-picker"
 
 const COLLECTION_PREFIX = "collection:"
@@ -117,18 +118,31 @@ export function ChatHome({
       ? (history.data?.find((c) => c.target_kind === "collection" && c.target_id === target.id)?.target_name ?? null)
       : null
 
-  const list = (
-    <ConversationList
-      conversations={history.data}
-      loading={history.isPending}
-      error={history.error}
-      onRetry={() => void history.refetch()}
-      activeId={conversationId}
-      onOpen={openConversation}
-      onDelete={(id) => remove.mutateAsync(id).then(() => id === conversationId && startNew())}
-      onDeleteAll={() => removeAll.mutateAsync().then(startNew)}
-    />
-  )
+  const [query, setQuery] = useSessionState("sohbet:gecmis-ara", "")
+  const words = fold(query).split(/\s+/).filter(Boolean)
+  const shown = words.length
+    ? history.data?.filter((c) => {
+        const hay = fold(`${c.title} ${c.target_name ?? ""}`)
+        return words.every((w) => hay.includes(w))
+      })
+    : history.data
+  const list =
+    words.length && shown?.length === 0 ? (
+      <p className="px-2 py-4 text-[13px] text-muted-foreground">
+        {t("“{{query}}” ile eşleşen sohbet yok.", { query: query.trim() })}
+      </p>
+    ) : (
+      <ConversationList
+        conversations={shown}
+        loading={history.isPending}
+        error={history.error}
+        onRetry={() => void history.refetch()}
+        activeId={conversationId}
+        onOpen={openConversation}
+        onDelete={(id) => remove.mutateAsync(id).then(() => id === conversationId && startNew())}
+        onDeleteAll={() => removeAll.mutateAsync().then(startNew)}
+      />
+    )
 
   const pick = (next: string) => {
     onNavigate({ assistant: next })
@@ -150,6 +164,7 @@ export function ChatHome({
         setHistoryOpen(false)
       }}
       history={list}
+      search={(history.data?.length ?? 0) > 0 ? { value: query, onChange: setQuery } : undefined}
     />
   )
 

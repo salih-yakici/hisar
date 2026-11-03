@@ -6,6 +6,7 @@ import { cn } from "cn"
 
 import { AssistantAvatar } from "@/components/shared/assistant-avatar"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { GENERAL_VALUE } from "./target-picker"
 
 export interface SidebarAssistant {
@@ -24,6 +25,7 @@ export function ChatSidebar({
   onPick,
   onNew,
   history,
+  search,
 }: {
   value: string
   generalEnabled: boolean
@@ -33,6 +35,8 @@ export function ChatSidebar({
   onPick: (value: string) => void
   onNew: () => void
   history: ReactNode
+  /** Geçmişte arama (başlık ve hedef adı) */
+  search?: { value: string; onChange: (value: string) => void }
 }) {
   const { t } = useTranslation()
   return (
@@ -80,6 +84,17 @@ export function ChatSidebar({
       </nav>
       <section aria-label={t("Sohbet geçmişi")} className="flex min-h-0 flex-1 flex-col gap-1 border-t pt-3">
         <h2 className="px-2 text-xs font-medium text-muted-foreground">{t("Geçmiş")}</h2>
+        {search && (
+          <Input
+            type="search"
+            value={search.value}
+            onChange={(e) => search.onChange(e.target.value)}
+            placeholder={t("Geçmişte ara…")}
+            aria-label={t("Sohbet geçmişinde ara")}
+            maxLength={100}
+            className="h-8 text-[13px]"
+          />
+        )}
         <div className="min-h-0 flex-1 overflow-y-auto">{history}</div>
       </section>
     </div>
@@ -116,4 +131,9 @@ function TargetRow({
       </span>
     </button>
   )
+}
+
+/** Türkçe büyük / küçük harf ve aksan duyarsız karşılaştırma için. */
+export function fold(text: string): string {
+  return text.toLocaleLowerCase("tr").normalize("NFD").replace(/\p{M}/gu, "").replace(/ı/g, "i")
 }

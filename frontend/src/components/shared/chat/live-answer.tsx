@@ -99,3 +99,24 @@ export function JumpToEnd({ onJump }: { onJump: () => void }) {
     </Button>
   )
 }
+
+const MARK = /^● [^·]+ · /
+
+/** Sekme arkadayken koşu bitti ya da onay beklemeye geçti: başlık "● …" ile işaretlenir, sekmeye dönünce kalkar. */
+export function useTabNotice(pending: boolean, waiting: boolean) {
+  const { t } = useTranslation()
+  const was = useRef(pending)
+  useEffect(() => {
+    const finished = was.current && !pending
+    was.current = pending
+    if (pending || !finished || !document.hidden) return
+    document.title = `● ${waiting ? t("Onayını bekliyor") : t("Tamamlandı")} · ${document.title.replace(MARK, "")}`
+    const clear = () => {
+      if (document.hidden) return
+      document.title = document.title.replace(MARK, "")
+      document.removeEventListener("visibilitychange", clear)
+    }
+    document.addEventListener("visibilitychange", clear)
+    return () => document.removeEventListener("visibilitychange", clear)
+  }, [pending, waiting, t])
+}
