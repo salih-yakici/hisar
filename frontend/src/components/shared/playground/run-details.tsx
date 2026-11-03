@@ -185,7 +185,7 @@ function StepRow({
   const code = step.tool === "run_code" && typeof step.arguments.code === "string" ? step.arguments.code : null
   const output = step.output ? withoutSummary(step.output).trim() : ""
   return (
-    <li className="rounded-md border bg-card">
+    <li className="animate-in rounded-md border bg-card duration-150 ease-out fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none">
       <button
         type="button"
         aria-expanded={open}

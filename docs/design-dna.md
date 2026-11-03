@@ -94,6 +94,7 @@ yanında tek cümle ve tek eylem; arama sonucu boşken görsel yok.
 |---|---|---|
 | Hover, renk, gölge | 150ms | ease-out |
 | Giriş/çıkış (dropdown, modal) | 180ms | ease-out |
+| Gelen adım, onay kartı (belirme + 4px kayma) | 150ms | ease-out |
 | Kart yükselme | 200ms | ease-out |
 | Landing animasyonu | ≤ 6sn döngü | linear/ease-in-out |
 

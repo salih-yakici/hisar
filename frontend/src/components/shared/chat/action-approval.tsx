@@ -69,7 +69,7 @@ export function ActionApproval({
     <div
       role="group"
       aria-labelledby={titleId}
-      className="flex flex-col gap-3 rounded-lg border border-warning/40 bg-warning/5 p-4"
+      className="flex animate-in flex-col gap-3 rounded-lg border border-warning/40 bg-warning/5 p-4 duration-150 ease-out fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none"
     >
       <div className="flex items-start gap-2">
         <PencilLineIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />

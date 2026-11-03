@@ -85,7 +85,10 @@ export function StepItems({ steps, documents }: { steps: ChatStepRef[]; document
   return (
     <ol className="mt-1 flex flex-col gap-0.5 pl-4">
       {steps.map(currentStep).map((s, i) => (
-        <li key={i} className="list-decimal break-words">
+        <li
+          key={i}
+          className="animate-in list-decimal break-words duration-150 ease-out fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none"
+        >
           {s.dry_run && (
             <span className="mr-1.5 rounded bg-warning/15 px-1.5 py-px text-[11px] font-semibold tracking-wide text-warning">
               {t("KURU")}
