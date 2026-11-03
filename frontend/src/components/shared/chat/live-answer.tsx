@@ -92,7 +92,7 @@ export function JumpToEnd({ onJump }: { onJump: () => void }) {
       type="button"
       size="sm"
       variant="outline"
-      className="absolute -top-11 left-1/2 -translate-x-1/2 rounded-full bg-background shadow-sm"
+      className="absolute -top-11 right-1 rounded-full bg-background shadow-sm"
       onClick={onJump}
     >
       <ArrowDownIcon aria-hidden /> {t("En alta in")}
