@@ -5,14 +5,16 @@ import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { useMcpConnections } from "../hooks/use-mcp"
 import { ToolRulesPanel } from "./tool-rules"
-import { AddConnectionDialog } from "./mcp-panel/add-dialog"
+import { AddConnectionDialog, type AddStep } from "./mcp-panel/add-dialog"
+import { McpCatalog } from "./mcp-panel/catalog"
 import { Connections } from "./mcp-panel/connections"
 
-export type McpTab = "connections" | "rules"
+export type McpTab = "connections" | "catalog" | "rules"
 /** MCP (docs/10, ADR-021): kurumun bağlantıları ve araçları; "Bağlantı ekle" tek akış (hazır sistem, kendi MCP
  * sunucun, REST API). */
 export function McpPanel({ tab, onTab }: { tab: McpTab; onTab: (t: McpTab) => void }) {
-  const [adding, setAdding] = useState(false)
+  // Açık ekleme akışı ve başladığı adım (katalogdan gelince o kartın formu)
+  const [adding, setAdding] = useState<AddStep | null>(null)
   const connections = useMcpConnections()
   const { t } = useTranslation()
   const pending = (connections.data ?? []).filter((c) => c.status === "pending").length
@@ -23,6 +25,7 @@ export function McpPanel({ tab, onTab }: { tab: McpTab; onTab: (t: McpTab) => vo
           {(
             [
               ["connections", `${t("Bağlantılarım")}${connections.data ? ` (${connections.data.length})` : ""}`],
+              ["catalog", t("Hazır sistemler")],
               ["rules", t("Kurallar")],
             ] as const
           ).map(([value, label]) => (
@@ -41,7 +44,7 @@ export function McpPanel({ tab, onTab }: { tab: McpTab; onTab: (t: McpTab) => vo
             </button>
           ))}
         </div>
-        <Button onClick={() => setAdding(true)}>
+        <Button onClick={() => setAdding("type")}>
           <PlusIcon aria-hidden /> {t("Bağlantı ekle")}
         </Button>
       </div>
@@ -57,16 +60,35 @@ export function McpPanel({ tab, onTab }: { tab: McpTab; onTab: (t: McpTab) => vo
         </p>
       </div>
 
-      {tab === "rules" ? <ToolRulesPanel /> : <Connections onAdd={() => setAdding(true)} />}
+      {tab === "rules" ? (
+        <ToolRulesPanel />
+      ) : tab === "catalog" ? (
+        <McpCatalog
+          onConnect={(card) => setAdding({ card })}
+          onOwn={() => setAdding({ card: "ozel" })}
+          onApi={() => setAdding("api")}
+          onShowConnections={() => onTab("connections")}
+        />
+      ) : (
+        <Connections onAdd={() => setAdding("type")} />
+      )}
 
-      <AddConnectionDialog
-        open={adding}
-        onClose={() => setAdding(false)}
-        onDone={() => {
-          setAdding(false)
-          onTab("connections")
-        }}
-      />
+      {adding && (
+        <AddConnectionDialog
+          key={typeof adding === "string" ? adding : adding.card === "ozel" ? "ozel" : adding.card.slug}
+          open
+          initial={adding}
+          onClose={() => setAdding(null)}
+          onCatalog={() => {
+            setAdding(null)
+            onTab("catalog")
+          }}
+          onDone={() => {
+            setAdding(null)
+            onTab("connections")
+          }}
+        />
+      )}
     </div>
   )
 }

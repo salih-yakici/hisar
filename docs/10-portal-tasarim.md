@@ -186,8 +186,8 @@ süzgeç kategori ve göster (doğrulanmış, yeni, bağlantı gerekmeyen), sır
 
 **Göz atma (genişleyebilir düzen):** üstte arama (Türkçe harf ve aksan duyarsız, `lib/text-search`), veriden üretilen
 süzgeç çipleri (sayılarıyla; yeni kategori ya da tür gelince kod değişmez), sıralama; kart ızgarası (3 / 2 / 1 sütun),
-24'erli "Daha fazla göster", boş sonuçta "Süzgeci temizle"; ayrıntı sağdan çekmecede. Skill'ler ve Katalog bunu kullanır;
-MCP kataloğu ve yeni içerik türleri de buna taşınır.
+24'erli "Daha fazla göster", boş sonuçta "Süzgeci temizle"; ayrıntı sağdan çekmecede. Skill'ler, Katalog ve MCP › Hazır
+sistemler bunu kullanır; yeni içerik türleri de buna taşınır.
 
 "Kullan" → çatallama modalı:
 1. Asistana ad ver
@@ -380,12 +380,14 @@ Asistan formunun Yetenekler adımında Kod çalıştırma kartı açıkken altı
 geçirmede rozet; sürüm farkında ayar olarak görünür.
 
 ### MCP (1.10.8)
-`/mcp` (Entegrasyon › MCP, owner/admin). Sekmeler: **Bağlantılarım** ve **Kurallar**; sağ üstte **Bağlantı ekle**
-(boş durumda da). Bağlantı ekle tek akış: önce kaynak türü — **Hazır sistemler** (Jira, Confluence, GitLab, GitHub…:
-adres ve ayarlar katalogdan), **Kendi MCP sunucun** (adres + belirteç), **REST API** (OpenAPI ya da elle uç); hazır
-sistemlerde arama ve Tümü / Kurum içi / Bulut süzgeci, kompakt satırlar (satıcı · kategori, barındırma rozeti, bulutta
-"veri dışarı çıkar" uyarısı, OAuth'lular "Yakında"), eşleşme yoksa kendi sunucun / REST API'ye geçiş; sonra hepsi
-için aynı form. Katalogdaki "kendi MCP sunucusu" kartı listede tekrar edilmez, "Kendi MCP sunucun" seçeneğidir.
+`/mcp` (Entegrasyon › MCP, owner/admin). Sekmeler: **Bağlantılarım**, **Hazır sistemler** (`?tab=catalog`) ve
+**Kurallar**; sağ üstte **Bağlantı ekle** (boş durumda da). Bağlantı ekle: önce kaynak türü — **Hazır sistemler** (katalog
+sekmesine geçer), **Kendi MCP sunucun** (adres + belirteç), **REST API** (OpenAPI ya da elle uç); sonra hepsi için aynı
+form. **Hazır sistemler** göz atma düzeninde: arama, kategori / barındırma (Kurum içi, Bulut) / durum (Bağlı, Bağlanabilir,
+Yakında) süzgeci; kart: logo, ad, satıcı · kategori, barındırma rozeti, bağlıysa "Bağlı", bulutta "Veri dışarı çıkar";
+ızgaranın başında "Sistemin listede yok mu?" (kendi sunucun, REST API). Önizleme: açıklama, kimlik türü, veri uyarısı,
+bağlanırken istenen bilgi, önerilen skill'ler, kurumdaki bağlantı sayısı; **Bağla** o kartın formunu açar (formdan
+"Hazır sistemler"e geri). Katalogdaki "kendi MCP sunucusu" kartı listede tekrar edilmez, "Kendi MCP sunucun" seçeneğidir.
 **Bağlantılarım** (durum rozeti: Onay bekliyor / Onaylandı / Reddedildi + gerekçe; açık araçlar ve onaylı yazma
 araçları; Araçlar, Sil). Bağla penceresi: ad, adres (karttaysa sabit), kimlik türü, belirteç (parola alanı;
 `basic` kartında e-posta + API anahtarı, örn. Atlassian Cloud), bulutta açık onay kutusu. Araçlar penceresi iki

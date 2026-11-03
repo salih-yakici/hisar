@@ -7,7 +7,7 @@ import { useMe } from "@/features/auth/hooks/use-me"
 import { McpPanel } from "@/features/mcp/components/mcp-panel"
 
 // Eski bağlantılar (?sekme=marketplace) bağlantılarıma düşer: ekleme artık "Bağlantı ekle" akışında
-const searchSchema = z.object({ tab: z.enum(["connections", "rules"]).optional().catch(undefined) })
+const searchSchema = z.object({ tab: z.enum(["connections", "catalog", "rules"]).optional().catch(undefined) })
 
 export const Route = createFileRoute("/_app/mcp")({
   validateSearch: searchSchema,
