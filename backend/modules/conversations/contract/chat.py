@@ -69,6 +69,7 @@ class PendingActionInfo:
     via: tuple[str, ...] = ()      # öneriyi yapan alt asistan zinciri (ADR-054), üstten alta kısa adlar
     catalog: str | None = None     # katalog kartı ve sunucu başlığı (kartın okunur adı)
     title: str | None = None
+    four_eyes: bool = False        # kurum kuralı ikinci onay istedi (KK-B)
 
 
 @dataclass(frozen=True)

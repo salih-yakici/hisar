@@ -11,7 +11,7 @@ from modules.connections.contract import Condition, ToolRule
 
 _SELECT = """
     SELECT r.id, r.name, r.enabled, c.slug, r.tool, r.conditions, r.effect, r.message, r.assistants, r.channels,
-           r.position
+           r.position, r.approvers
       FROM tool_rules r JOIN mcp_connections c ON c.tenant_id = r.tenant_id AND c.id = r.connection_id
      WHERE r.tenant_id = :t {where} ORDER BY r.position, r.updated_at"""
 
@@ -19,7 +19,8 @@ _SELECT = """
 def _rule(r) -> ToolRule:
     conds = r.conditions if isinstance(r.conditions, list) else json.loads(r.conditions)
     return ToolRule(r.id, r.name, r.slug, r.tool, tuple(Condition(c["field"], c["op"], c.get("value")) for c in conds),
-                    r.effect, r.message, tuple(r.assistants), tuple(r.channels), r.enabled, r.position)
+                    r.effect, r.message, tuple(r.assistants), tuple(r.channels), r.enabled, r.position,
+                    tuple(r.approvers or ()))
 
 
 def _conditions(rule: ToolRule) -> str:
@@ -41,23 +42,23 @@ class PgToolRuleRepository:
     async def create(self, rule: ToolRule, connection_id: UUID, actor: str) -> UUID:
         return (await self._s.execute(text("""
             INSERT INTO tool_rules (tenant_id, name, enabled, connection_id, tool, conditions, effect, message,
-                                    assistants, channels, position, created_by)
-            VALUES (:t, :n, :en, :c, :tool, CAST(:cond AS jsonb), :ef, :m, :a, :ch,
+                                    assistants, channels, approvers, position, created_by)
+            VALUES (:t, :n, :en, :c, :tool, CAST(:cond AS jsonb), :ef, :m, :a, :ch, :ap,
                     (SELECT coalesce(max(position), -1) + 1 FROM tool_rules WHERE tenant_id = :t), :by)
             RETURNING id"""),
             {"t": self._t, "n": rule.name, "en": rule.enabled, "c": connection_id, "tool": rule.tool,
              "cond": _conditions(rule), "ef": rule.effect, "m": rule.message, "a": list(rule.assistants),
-             "ch": list(rule.channels), "by": actor})).scalar_one()
+             "ch": list(rule.channels), "ap": list(rule.approvers), "by": actor})).scalar_one()
 
     async def update(self, rule_id: UUID, rule: ToolRule, connection_id: UUID) -> None:
         await self._s.execute(text("""
             UPDATE tool_rules SET name = :n, enabled = :en, connection_id = :c, tool = :tool,
                    conditions = CAST(:cond AS jsonb), effect = :ef, message = :m, assistants = :a, channels = :ch,
-                   updated_at = now()
+                   approvers = :ap, updated_at = now()
              WHERE tenant_id = :t AND id = :id"""),
             {"t": self._t, "id": rule_id, "n": rule.name, "en": rule.enabled, "c": connection_id, "tool": rule.tool,
              "cond": _conditions(rule), "ef": rule.effect, "m": rule.message, "a": list(rule.assistants),
-             "ch": list(rule.channels)})
+             "ch": list(rule.channels), "ap": list(rule.approvers)})
 
     async def delete(self, rule_id: UUID) -> None:
         await self._s.execute(text("DELETE FROM tool_rules WHERE tenant_id = :t AND id = :id"),

@@ -19,11 +19,12 @@ from modules.platform.contract import AuditLogFor
 
 _INSERT = text("""
     INSERT INTO mcp_pending_actions (tenant_id, user_subject, assistant_slug, connection_slug, tool, arguments,
-                                     expires_at, thread_id, tool_call_id)
-    VALUES (:t, :u, :a, :c, :tool, CAST(:args AS jsonb), :exp, :th, :call) RETURNING id
+                                     expires_at, thread_id, tool_call_id, four_eyes, approvers)
+    VALUES (:t, :u, :a, :c, :tool, CAST(:args AS jsonb), :exp, :th, :call, :fe, :ap) RETURNING id
 """)
 _LOCK = text("""
-    SELECT id, user_subject, assistant_slug, connection_slug, tool, arguments, status, expires_at, thread_id
+    SELECT id, user_subject, assistant_slug, connection_slug, tool, arguments, status, expires_at, thread_id,
+           four_eyes, second_by
       FROM mcp_pending_actions WHERE tenant_id = :t AND id = :i FOR UPDATE
 """)
 _DECIDE = text("""
@@ -37,15 +38,17 @@ class DbPendingActions:
 
     async def propose(self, tenant_id: UUID, user: str, assistant_slug: str, connection_slug: str, tool: str,
                       arguments: dict, ttl_s: int, *, thread_id: str | None = None,
-                      tool_call_id: str | None = None) -> PendingAction:
+                      tool_call_id: str | None = None, four_eyes: bool = False,
+                      approvers: tuple[str, ...] = ()) -> PendingAction:
         expires = datetime.now(UTC) + timedelta(seconds=ttl_s)
         async with tenant_session(self._sessions, tenant_id) as s:
             action_id = (await s.execute(_INSERT, {
                 "t": tenant_id, "u": user, "a": assistant_slug, "c": connection_slug, "tool": tool,
                 "args": json.dumps(arguments, ensure_ascii=False), "exp": expires, "th": thread_id,
-                "call": tool_call_id})).scalar_one()
+                "call": tool_call_id, "fe": four_eyes, "ap": list(approvers)})).scalar_one()
             await self._audit(s, tenant_id).append("mcp.action_proposed", str(action_id),
-                                                   _detail(user, assistant_slug, connection_slug, tool), "user")
+                                                   {**_detail(user, assistant_slug, connection_slug, tool),
+                                                    **({"four_eyes": True} if four_eyes else {})}, "user")
         return PendingAction(action_id, connection_slug, tool, arguments, expires, thread_id)
 
     async def find(self, tenant_id: UUID, thread_id: str, tool_call_id: str) -> PendingAction | None:
@@ -73,11 +76,19 @@ class DbPendingActions:
                 raise AppError("mcp_action_decided", 409, "Bu işlem için zaten karar verildi")
             if row.expires_at <= datetime.now(UTC):
                 raise AppError("mcp_action_expired", 410, "İşlemin onay süresi doldu; asistandan yeniden iste")
+            if row.four_eyes and approve and edited:
+                raise AppError("four_eyes_no_edit", 422,
+                               "İkinci onay isteyen işlem düzenlenemez; reddet ve asistandan düzeltilmiş hâlini iste")
+            if row.four_eyes and approve and row.second_by is None:
+                raise AppError("four_eyes_waiting", 409,
+                               "Bu işlem ikinci onay bekliyor; başka bir yönetici onaylayınca çalıştırabilirsin")
             await s.execute(_DECIDE, {"t": tenant_id, "i": action_id, "s": "approved" if approve else "rejected"})
             await self._audit(s, tenant_id).append("mcp.action_approved" if approve else "mcp.action_rejected",
                                                    str(action_id),
                                                    {**_detail(user, assistant_slug, row.connection_slug, row.tool),
-                                                    **({"edited": True} if edited else {})}, "user")
+                                                    **({"edited": True} if edited else {}),
+                                                    **({"second_by": row.second_by} if row.second_by else {})},
+                                                   "user")
         return PendingAction(row.id, row.connection_slug, row.tool, dict(row.arguments or {}), row.expires_at,
                              row.thread_id)
 

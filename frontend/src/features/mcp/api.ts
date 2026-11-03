@@ -107,6 +107,14 @@ export const assistantsQueryOptions = queryOptions({
   queryFn: ({ signal }) => api.get<AssistantSummary[]>("/assistants", { signal }),
 })
 
+/** "İkinci kişi onaylar" (KK-B) onaylayıcıları: kurumun owner / admin'leri. */
+export type RuleApprover = { id: string; email: string; role: string }
+export const approversQueryOptions = queryOptions({
+  queryKey: ["users", "approvers"] as const,
+  queryFn: async ({ signal }) =>
+    (await api.get<RuleApprover[]>("/users", { signal })).filter((u) => u.role === "owner" || u.role === "admin"),
+})
+
 /** Silme / araç kapatma öncesi: bu bağlantıyı kullanan asistanlar. */
 export const impactQueryOptions = (connection: string) =>
   queryOptions({

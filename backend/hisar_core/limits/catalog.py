@@ -108,6 +108,7 @@ class Limit(StrEnum):
     WEBHOOK_RETRIES = "webhook_retries"
     WEBHOOK_RETENTION_DAYS = "webhook_retention_days"
     MCP_ACTION_TTL_S = "mcp_action_ttl_s"   # ADR-040: onay bekleyen yazma işleminin ömrü
+    FOUR_EYES_ACTION_TTL_S = "four_eyes_action_ttl_s"   # KK-B: ikinci onay bekleyen işlemin ömrü
     TASK_APPROVAL_TTL_S = "task_approval_ttl_s"   # OT O2: görevin onay bekleyen işleminin ömrü (sahibi sonra bakar)
     TASKS_PER_USER = "tasks_per_user"               # OT O2: üyenin kendi görevleri
     TASK_TRIGGERS_PER_HOUR = "task_triggers_per_hour"   # OT O2: görev başına gelen olay

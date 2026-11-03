@@ -497,6 +497,16 @@ GET  /change-requests/{id}                      → ChangeRequest
 POST /change-requests/{id}/approve              → ChangeRequest {status: approved}  istekteki hâl uygulanır
 POST /change-requests/{id}/reject {note}        → ChangeRequest {status: rejected}  gerekçe zorunlu
 POST /change-requests/{id}/withdraw             → ChangeRequest {status: withdrawn} yalnızca isteyen
+GET  /actions/{id}/second-approval              (isteyen) → {state: none|pending|approved|rejected|withdrawn|expired|
+                                                stale|closed, approvers[e-posta], request_id?, decided_by?, note?,
+                                                decided_at?}  asistan işlemine dört göz (KK-B); başkasının işlemi 404
+POST /actions/{id}/second-approval {note?}      (isteyen) → aynı; `agent_action` isteği açar (bekleyen varsa aynısı,
+                                                kapanmış istekten sonra yeniden). Başka yönetici yoksa
+                                                `four_eyes_needs_two_admins` 409. Onay `/change-requests/{id}/approve`:
+                                                işlem hâlâ bekliyor ve argümanlar aynı olmalı (yoksa `change_request_stale`),
+                                                onaylayan kuralın onaylayıcılarından (yoksa 403); görev koşusu kendiliğinden
+                                                sürer. ChangeRequest'te `action {assistant, connection, connection_name,
+                                                catalog, tool, arguments}` yalnızca bu türde
 
 ChangeRequest = {id, kind, target, target_label, summary[{field, before, after}], note, requested_by, requester_email,
                  status, decided_by, decision_note, created_at, decided_at, expires_at, mine}
@@ -722,7 +732,9 @@ POST   /mcp/connections/{id}/oauth/revoke-all → {count} herkesin bağlı hesab
 **Kurum araç kuralları (ADR-049, owner/admin)**
 
 ```
-GET    /mcp/rules                                → [{id, position, name, connection, tool, conditions[{field, op, value}], effect, message, assistants[], channels[], enabled}]
+GET    /mcp/rules                                → [{id, position, name, connection, tool, conditions[{field, op, value}], effect, message, assistants[], channels[], enabled, approvers[]}]
+         effect: allow | approve | deny | auto | second (KK-B: ikinci kişi onaylar; yalnızca yazma aracında, kurumda en az iki
+         yönetici; approvers[] kullanıcı kimlikleri, owner/admin olmalı, boş = isteyen dışındaki herhangi biri)
 POST   /mcp/rules {name, connection, tool, conditions, effect, message?, assistants?, channels?, enabled?} → 201 {…, warnings[]}
 PUT    /mcp/rules/{id}                           → {…, warnings[]}   sıra korunur
 DELETE /mcp/rules/{id}                           → 204
@@ -1182,6 +1194,8 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `search_unavailable` | 502 | rag-service veya gömme modeli yanıt vermiyor |
 | `assistant_unavailable` | 502 | agent-service veya model yanıt vermiyor |
 | `agent_busy` | 429 | Kiracının eşzamanlı ajan sınırı dolu; biraz sonra tekrar |
+| `four_eyes_waiting` | 409 | İkinci onay isteyen işlem (kurum kuralı `second`, KK-B) başka bir yönetici onaylamadan çalıştırılamaz |
+| `four_eyes_no_edit` | 422 | İkinci onay isteyen işlem düzenlenemez; reddedip asistandan düzeltilmiş hâli istenir |
 | `user_budget_exceeded` | 429 | Kişinin aylık token sınırı (`user_monthly_tokens`, KK) dolu; yeni ay başında açılır ya da kurum sahibi artırır |
 | `conversation_full` | 409 | Konuşma `conversation_messages_max` iletiye ulaştı; yeni sohbet başlatılır (ADR-032) |
 | `limit_not_tenant_scoped` | 400 | Kısıt yalnızca platform varsayılanı; kurum bazında değişmez (konsol, ADR-032) |

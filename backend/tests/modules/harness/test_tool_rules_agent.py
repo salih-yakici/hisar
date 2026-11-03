@@ -72,3 +72,35 @@ async def test_scope_and_dry_run_channel():
                   [SCRUM_ONLY])
     out = await r.handle(PORTAL, ask(hisar_channel="eval", hisar_eval={"mocks": []}))
     assert out.body["metadata"]["steps"][0]["error"] == "policy_denied"  # değerlendirmede de engellenir
+
+
+async def test_second_rule_marks_proposal_four_eyes_with_longer_ttl_and_blocks_api():
+    """KK-B: "İkinci kişi onaylar" portal sohbetinde öneriyi dört gözlü yazar (kart bunu bilir; süre ikinci kişiye göre,
+    onaylayıcılar kuraldan); API'de ikinci kişiye sorulamaz, işlem engellenir."""
+    approver = str(uuid.uuid4())
+    urgent = ToolRule(uuid.uuid4(), "Acil dört göz", "jira", "*", (Condition("summary", "contains", "acil"),),
+                      "second", approvers=(approver,))
+    pending = Pending()
+    model = ScriptedModel(tool_call("jira__createJiraIssue", {**ARGS, "summary": "Acil yama"}))
+    r = AgentRunner(model, Limits(mcp_action_ttl_s=900, four_eyes_action_ttl_s=86400), Search(), Library(),
+                    ConcurrencyGate(), Store(StoredAssistant("jira-asistani", "Jira", WRITE_DEF, ())), {},
+                    _dir([urgent]), Client(), pending=pending, checkpoints=checkpoints_of(SAVER))
+    out = await r.handle(PORTAL, ask())
+    card = out.body["metadata"]["pending_action"]
+    assert card["four_eyes"] is True and (pending.four_eyes, pending.approvers, pending.ttl) == (True, (approver,), 86400)
+    normal = Pending()
+    r, _ = runner(ScriptedModel(tool_call("jira__createJiraIssue", ARGS)), [urgent], pending=normal)
+    out = await r.handle(PORTAL, ask())
+    assert "four_eyes" not in out.body["metadata"]["pending_action"] and normal.four_eyes is False
+    auto = replace(WRITE_DEF, api_write="auto", api_auto_tools=("createJiraIssue",))
+    client = Client()
+    r, _ = runner(ScriptedModel(tool_call("jira__createJiraIssue", {**ARGS, "summary": "acil"}), answer("Olmadı.")),
+                  [urgent], auto, client)
+    out = await r.handle(API, ask())
+    assert client.calls == [] and out.body["metadata"]["steps"][0]["error"] == "policy_denied"
+
+
+def _dir(rules):
+    directory = Dir()
+    directory.tool_rules = rules
+    return directory

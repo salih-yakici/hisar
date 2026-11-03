@@ -102,7 +102,10 @@ class PendingActions(Protocol):
 
     async def propose(self, tenant_id: UUID, user: str, assistant_slug: str, connection_slug: str, tool: str,
                       arguments: dict, ttl_s: int, *, thread_id: str | None = None,
-                      tool_call_id: str | None = None) -> PendingAction: ...
+                      tool_call_id: str | None = None, four_eyes: bool = False,
+                      approvers: tuple[str, ...] = ()) -> PendingAction:
+        """`four_eyes` (KK-B): kurum kuralı ikinci onay istedi; `approvers` kuraldan dondurulur."""
+        ...
 
     async def find(self, tenant_id: UUID, thread_id: str, tool_call_id: str) -> PendingAction | None:
         """Aynı çalıştırmanın aynı araç çağrısı için yazılmış işlem (devamda öneri ikinci kez yazılmaz)."""
@@ -112,7 +115,9 @@ class PendingActions(Protocol):
                      approve: bool, again: bool = False, edited: bool = False) -> PendingAction:
         """Bekleyen ve süresi geçmemiş, aynı kullanıcı + asistanın işlemi. Argümanlar silinir, dönen nesnede
         kalır. Yoksa AppError(mcp_action_not_found 404 / mcp_action_expired 410 / mcp_action_decided 409).
-        `again`: düşen arka plan koşusu kurtarılıyor — aynı karar zaten yazılmışsa yeniden yazılmaz, işlem döner."""
+        `again`: düşen arka plan koşusu kurtarılıyor — aynı karar zaten yazılmışsa yeniden yazılmaz, işlem döner.
+        Dört gözlü işlem (KK-B) ikinci onay gelmeden onaylanamaz (`four_eyes_waiting` 409), düzenlenemez
+        (`four_eyes_no_edit` 422); ret her zaman serbest."""
         ...
 
     async def failed(self, tenant_id: UUID, action_id: UUID) -> None: ...

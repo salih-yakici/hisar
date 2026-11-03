@@ -16,6 +16,7 @@ import { useCreateRule, useMcpTools, useRuleAssistants, useUpdateRule } from "..
 import type { McpConnection, RuleChannel, ToolRule, ToolRuleCondition, ToolRuleInput } from "../../types"
 import { EFFECTS, OPS, NO_VALUE, CHANNELS, ALL, valueText } from "./labels"
 import type { Effect, Op } from "./labels"
+import { ApproverPicker } from "./approver-picker"
 import { TryRule } from "./try-rule"
 
 /** Girdi şemasındaki alanlar (iç içe olanlar noktayla): koşul alanına öneri. */
@@ -51,6 +52,7 @@ export function RuleEditor({
   const [message, setMessage] = useState(rule?.message ?? "")
   const [scope, setScope] = useState<string[]>(rule?.assistants ?? [])
   const [channels, setChannels] = useState<RuleChannel[]>(rule?.channels ?? [])
+  const [approvers, setApprovers] = useState<string[]>(rule?.approvers ?? [])
   const [touched, setTouched] = useState(false)
   const conn = connections.find((c) => c.slug === connection) ?? null
   const tools = useMcpTools(conn?.id ?? "")
@@ -71,6 +73,7 @@ export function RuleEditor({
     assistants: scope,
     channels: effect === "auto" ? ["task"] : channels,
     enabled: rule?.enabled ?? true,
+    approvers: effect === "second" ? approvers : [],
   })
   const invalid =
     !name.trim() ||
@@ -81,7 +84,7 @@ export function RuleEditor({
         (!NO_VALUE.includes(c.op) && !String(c.value ?? "").trim()) ||
         ((c.op === "lte" || c.op === "gte") && Number.isNaN(Number(String(c.value).replace(",", "."))))
     ) ||
-    (effect === "approve" && !writable) ||
+    ((effect === "approve" || effect === "second") && !writable) ||
     (effect === "auto" && !autoable)
 
   async function submit(e: FormEvent) {
@@ -246,7 +249,8 @@ export function RuleEditor({
         <legend className="mb-1 text-sm font-medium">{t("Sonuç")}</legend>
         <div className="flex flex-wrap gap-2" role="radiogroup">
           {(Object.keys(EFFECTS) as Effect[]).map((value) => {
-            const disabled = (value === "approve" && !writable) || (value === "auto" && !autoable)
+            const disabled =
+              ((value === "approve" || value === "second") && !writable) || (value === "auto" && !autoable)
             return (
               <label
                 key={value}
@@ -270,13 +274,18 @@ export function RuleEditor({
             ? t("Araç çalışmaz; asistan kullanıcıya kuralın mesajını söyler.")
             : effect === "approve"
               ? t("Yazma aracı onaysız çalışacak olsa bile (API'de otomatik yazma) önce kullanıcının onayı istenir.")
-              : effect === "auto"
+              : effect === "second"
                 ? t(
-                    "Yalnızca otonom görevlerde ve kademe 3'e onaylanmış görevde: koşula uyan yazma onay beklemeden yapılır. Engelle ve Onay iste kuralları her zaman önce gelir."
+                    "Dört göz: kullanıcı onaylayınca işlem bir de başka bir yöneticinin onayına gider; ikisi onaylamadan çalışmaz ve düzenlenemez. Portal sohbetinde ve görevde geçerli; API ve gömülü pencerede bu işlem yapılmaz."
                   )
-                : t("Eşleşen çağrı için aşağıdaki kurallara bakılmaz. Olağan izinler (onaylı yazma) değişmez.")}
+                : effect === "auto"
+                  ? t(
+                      "Yalnızca otonom görevlerde ve kademe 3'e onaylanmış görevde: koşula uyan yazma onay beklemeden yapılır. Engelle ve Onay iste kuralları her zaman önce gelir."
+                    )
+                  : t("Eşleşen çağrı için aşağıdaki kurallara bakılmaz. Olağan izinler (onaylı yazma) değişmez.")}
           {!writable && " " + t("Onay iste yalnızca onaylı yazma için açılmış araçlarda kullanılabilir.")}
         </p>
+        {effect === "second" && <ApproverPicker value={approvers} onChange={setApprovers} />}
       </fieldset>
 
       <FormField

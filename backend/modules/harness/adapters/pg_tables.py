@@ -5,6 +5,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from modules.harness.adapters.pg_action_approvals import PgActionApprovals
 from modules.harness.adapters.pg_assistant_workload import PgAssistantWorkload
 from modules.harness.adapters.pg_generated_files import PgGeneratedFileRepository
 from modules.harness.adapters.pg_memory import PgMemoryRepository
@@ -21,3 +22,4 @@ class PgHarnessTables:
         self.memory = PgMemoryRepository(session, tenant_id)    # kullanıcı ve asistan belleği (AM5)
         self.tasks = PgTaskRepository(session, tenant_id)       # otonom görevler (OT O1)
         self.workload = PgAssistantWorkload(session, tenant_id)  # asistanın süren işi (AR; studio okur)
+        self.actions = PgActionApprovals(session, tenant_id)    # asistan işlemine dört göz (KK-B)

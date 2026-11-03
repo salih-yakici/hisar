@@ -3439,3 +3439,27 @@ asistanı düzenleyebilen onaylar. Okuma koşu başında, sınırlı, "veri" eti
 
 **Kanıt.** RLS testi; `make eval-patterns` bellek senaryoları sunucuda güçlü modelle (TL).
 
+## ADR-085 — Asistan işlemine dört göz: kurum kuralı "İkinci kişi onaylar" (KK-B, 2026-11-03)
+
+**Sorun.** Onaylı yazmada (ADR-040) işlemi isteyen kişi kendisi onaylıyordu. Düzenlemeye tabi kurum, belirli işlemlerde
+(üretim projesi, en yüksek öncelik, silme) ikinci bir kişinin onayını ister; bu sabit bir anahtar değil, işleme göre
+değişen bir kural olmalı.
+
+**Karar.**
+1. **Kural sonucu, ayrı ayar değil:** kurum kurallarına (ADR-049) `second` sonucu. Koşul (alan değeri), asistan ve
+   kanal kapsamı, sıra, etkin / kapalı ve kural değişikliğinin dört gözü (`four_eyes_rules`) olduğu gibi geçerli;
+   onaylayıcılar kuralda seçilebilir (kurumun owner/admin'leri; boşsa isteyen dışındaki herhangi biri). Kaydetmek için
+   kurumda en az iki yönetici.
+2. **Kanal:** ikinci kişiye yalnızca portal sohbetinde ve görevde sorulur. Önizleme / değerlendirmede `approve` (kuru);
+   API ve gömmede `deny` — ikinci kişiye sorulamayan kanalda işlem yapılmaz (API `auto` kipi dört gözü atlatamaz).
+3. **Mevcut mekanizmalar:** öneri ve kart ADR-040/044 (yeni onay kodu yok); ikinci onay ADR-052'nin değişiklik isteği
+   (`agent_action`; e-posta, Onay istekleri, ret gerekçesi, geri çekme, süre). Onay işlemi yürütmez, `second_by` yazar;
+   yürütme yine agent-service'in kararında ve kararın kendisi ikinci onayı denetler (veritabanında da isteyen ≠
+   onaylayan).
+4. **Onaylanan, çalışandır:** dört gözlü işlem düzenlenemez; istek argümanların parmak izini taşır, onay anında işlem
+   bekliyor ve aynı değilse istek geçersiz.
+5. **Görev:** ikinci onay gelince koşu sahibinin yeni görev anahtarıyla kendiliğinden sürer (OT O2 onay ucu).
+
+**Reddedilen:** kurum geneli tek "dört göz yazma" bayrağı (işleme göre değişmez, her yazmayı yavaşlatır); onaylayanın
+argümanı düzenlemesi (onaylanan ile isteyenin gördüğü ayrışır); API'de ikinci onay (anahtarın arkasında kişi yok).
+

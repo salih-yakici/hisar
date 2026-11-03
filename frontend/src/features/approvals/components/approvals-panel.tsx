@@ -4,6 +4,7 @@ import { cn } from "cn"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
+import { ActionApproval } from "@/components/shared/chat/action-approval"
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
@@ -25,6 +26,7 @@ const KINDS: Record<ChangeRequest["kind"], string> = {
   tool_rules: k("Kurum kuralı"),
   publish_rules: k("Yayın kuralları"),
   task_autonomy: k("Görev kendisi yapsın (kademe 3–4)"),
+  agent_action: k("Asistan işlemi (ikinci onay)"),
 }
 const STATUSES: Record<ChangeRequest["status"], { label: string; tone: "success" | "warning" | "danger" | "neutral" }> =
   {
@@ -135,38 +137,52 @@ function RequestCard({ request: r }: { request: ChangeRequest }) {
             : ""}
       </p>
       {r.note && <p className="text-sm break-words">“{r.note}”</p>}
-      {r.summary.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-[13px]">
-            <caption className="sr-only">{t("Değişiklikler")}</caption>
-            <thead className="bg-secondary/50 text-left text-xs text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  {t("Alan")}
-                </th>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  {t("Önce")}
-                </th>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  {t("Sonra")}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {r.summary.map((c, i) => (
-                <tr key={i} className="border-t align-top">
-                  <td className="px-3 py-2 font-mono text-xs" translate="no">
-                    {c.field}
-                  </td>
-                  <td className="px-3 py-2 break-all text-muted-foreground line-through decoration-muted-foreground/40">
-                    {c.before}
-                  </td>
-                  <td className="px-3 py-2 break-all">{c.after}</td>
+      {r.action ? (
+        // KK-B: onaylanacak işlem kullanıcının kartındaki gibi (okunur alanlar, biçimli açıklama); onaylanan, çalışandır
+        <ActionApproval
+          action={{
+            id: r.target,
+            connection: r.action.connection_name,
+            tool: r.action.tool,
+            arguments: r.action.arguments,
+            expires_at: r.expires_at,
+            catalog: r.action.catalog,
+          }}
+        />
+      ) : (
+        r.summary.length > 0 && (
+          <div className="overflow-x-auto rounded-lg border">
+            <table className="w-full text-[13px]">
+              <caption className="sr-only">{t("Değişiklikler")}</caption>
+              <thead className="bg-secondary/50 text-left text-xs text-muted-foreground">
+                <tr>
+                  <th scope="col" className="px-3 py-2 font-medium">
+                    {t("Alan")}
+                  </th>
+                  <th scope="col" className="px-3 py-2 font-medium">
+                    {t("Önce")}
+                  </th>
+                  <th scope="col" className="px-3 py-2 font-medium">
+                    {t("Sonra")}
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {r.summary.map((c, i) => (
+                  <tr key={i} className="border-t align-top">
+                    <td className="px-3 py-2 font-mono text-xs" translate="no">
+                      {c.field}
+                    </td>
+                    <td className="px-3 py-2 break-all text-muted-foreground line-through decoration-muted-foreground/40">
+                      {c.before}
+                    </td>
+                    <td className="px-3 py-2 break-all">{c.after}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
       )}
       {r.decision_note && (
         <p className="text-[13px] text-muted-foreground">{t("Gerekçe: {{note}}", { note: r.decision_note })}</p>

@@ -72,7 +72,7 @@ http:
         || Path(`/api/playground/models`) || Path(`/api/models`)
         || Path(`/api/guardrails`) || Path(`/api/guardrails/preview`)
         || PathPrefix(`/api/mcp/`) || Path(`/api/change-requests`) || PathPrefix(`/api/change-requests/`)
-        || Path(`/api/tasks`) || PathPrefix(`/api/tasks/`)
+        || Path(`/api/tasks`) || PathPrefix(`/api/tasks/`) || PathPrefix(`/api/actions/`)
         || Path(`/api/memory`) || PathPrefix(`/api/memory/`)
         )
       entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']

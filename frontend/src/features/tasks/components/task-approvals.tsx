@@ -78,7 +78,9 @@ export function ApprovalItem({ approval: a }: { approval: TaskApproval }) {
           tool: a.tool,
           arguments: a.arguments,
           expires_at: a.expires_at ?? a.since,
+          four_eyes: a.four_eyes,
         }}
+        autoResume
         decided={decided}
         disabled={decide.isPending}
         onDecide={(d, extra) => void onDecide(d, extra)}

@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
-from apps.portal_api.api.platform.schemas import ChangeDecisionIn, ChangeItemOut, ChangeRequestOut
+from apps.portal_api.api.platform.schemas import ChangeActionOut, ChangeDecisionIn, ChangeItemOut, ChangeRequestOut
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.wiring.platform import get_change_requests_service
 from hisar_core.identity import Principal
@@ -22,7 +22,17 @@ def change_out(r: ChangeRequest, me: str | None = None) -> ChangeRequestOut:
                             requested_by=r.requested_by, requester_email=r.requester_email,
                             status=r.status, decided_by=r.decided_by, decision_note=r.decision_note,  # type: ignore[arg-type]
                             created_at=r.created_at, decided_at=r.decided_at, expires_at=r.expires_at,
-                            mine=me is not None and r.requested_by == me)
+                            mine=me is not None and r.requested_by == me, action=_action(r))
+
+
+def _action(r: ChangeRequest) -> ChangeActionOut | None:
+    if r.kind != "agent_action":
+        return None
+    p = r.payload or {}
+    return ChangeActionOut(assistant=str(p.get("assistant") or ""), connection=str(p.get("connection") or ""),
+                           connection_name=str(p.get("connection_name") or p.get("connection") or ""),
+                           catalog=p.get("catalog"), tool=str(p.get("tool") or ""),
+                           arguments=p["arguments"] if isinstance(p.get("arguments"), dict) else {})
 
 
 async def pending_approval_handler(request: Request, exc: Exception) -> JSONResponse:

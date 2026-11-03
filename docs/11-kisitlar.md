@@ -64,6 +64,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `skills_per_assistant` | tenant | 20 | asistan formu, taslak deneme (kayıtta; düşürmek var olan asistanı bozmaz); ölçümle netleşir | **KA — uygulanıyor** |
 | `assistant_prompt_max_chars` | tenant | 20000 | asistan formu, taslak deneme (studio, conversations, harness); portal sihirbazı `/tenants/me`'den okur. Talimat her turda modele gider; uzun yöntem skill'e | **uygulanıyor** (önce kodda sabit 8000) |
 | `assistants_per_tenant` | tenant | 20 | portal-api `POST /assistants` (`assistant_limit_reached`) | **1.6 — uygulanıyor** |
+| `four_eyes_action_ttl_s` | tenant | 86400 | agent-service: kurum kuralı "İkinci kişi onaylar" eşleşen önerinin ömrü (ikinci kişi sonra bakar; kanalın kendi süresinden kısa olamaz) | **KK-B — uygulanıyor** |
 | `mcp_action_ttl_s` | tenant | 900 | agent-service: onay bekleyen yazma işleminin ömrü; sonra `mcp_action_expired` (ADR-040) | **uygulanıyor** |
 | `mcp_connections_per_tenant` | tenant | 100 | portal-api `POST /mcp/connections` (`mcp_connection_limit_reached`); H8'de 10 → 100 (ADR-048) | **1.10.8 — uygulanıyor** |
 | `skills_per_tenant` | tenant | 30 | portal-api `POST /skills` (`skill_limit_reached`, ADR-045) | **H4 — uygulanıyor** |

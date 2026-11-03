@@ -180,3 +180,14 @@ export const myUsageQueryOptions = queryOptions({
   queryFn: ({ signal }) => api.get<MyUsage>("/usage/me", { signal }),
   staleTime: 60_000,
 })
+
+/** Asistan işleminin ikinci onayı (KK-B): isteyenin kartı durumu okur ve isteği gönderir. */
+export type SecondApproval = components["schemas"]["SecondApprovalOut"]
+export const secondApprovalQueryOptions = (actionId: string) =>
+  queryOptions({
+    queryKey: ["actions", actionId, "second-approval"] as const,
+    queryFn: ({ signal }) =>
+      api.get<SecondApproval>(`/actions/${encodeURIComponent(actionId)}/second-approval`, { signal }),
+  })
+export const requestSecondApproval = ({ actionId, note }: { actionId: string; note?: string }) =>
+  api.post<SecondApproval>(`/actions/${encodeURIComponent(actionId)}/second-approval`, { note: note || null })

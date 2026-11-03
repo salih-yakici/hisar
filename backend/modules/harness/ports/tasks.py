@@ -10,6 +10,7 @@ from hisar_core.jobs import Jobs
 from hisar_core.limits import Limit, LimitsService
 from modules.connections.contract import McpLookup, ToolRuleLookup
 from modules.evaluation.contract import EvalRecords
+from modules.harness.domain.four_eyes import FourEyesAction
 from modules.harness.domain.tasks import AgentTask, TaskApproval, TaskDraft, TaskRun, TaskRunRecord
 from modules.platform.contract import Approvals, AuditLog, Members, TenantAccount
 from modules.studio.contract import AssistantLookup
@@ -114,6 +115,16 @@ class LimitChanges(Protocol):
     async def recent(self, limit: int) -> list[dict]: ...
 
 
+class ActionApprovalRepository(Protocol):
+    """İkinci onay bekleyen asistan işlemleri (KK-B; `mcp_pending_actions`): istek ve ikinci onay."""
+
+    async def get(self, action_id: UUID, *, lock: bool = False) -> FourEyesAction | None: ...
+
+    async def set_request(self, action_id: UUID, request_id: UUID) -> None: ...
+
+    async def approve_second(self, action_id: UUID, by: str) -> None: ...
+
+
 class TaskUnit(Protocol):
     """Portalın kiracı işlemi: görevler + sahibinin kaydı (platform) + asistan (studio) + kurum takımı + denetim."""
     tasks: TaskRepository
@@ -129,6 +140,7 @@ class TaskUnit(Protocol):
     approvals: Approvals
     # Kurumun görev ayarları (OT O4 §10): platformun kısıt mekanizması
     limits: LimitsService
+    actions: ActionApprovalRepository             # asistan işlemine dört göz (KK-B)
     limit_history: LimitChanges
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...

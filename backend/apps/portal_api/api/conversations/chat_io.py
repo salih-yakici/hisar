@@ -53,7 +53,8 @@ def pending_out(p) -> ChatPendingActionOut | None:
         return None
     return ChatPendingActionOut(id=p.id, connection=p.connection, tool=p.tool, arguments=p.arguments,
                                 expires_at=p.expires_at, via=list(getattr(p, "via", ())),
-                                catalog=getattr(p, "catalog", None), title=getattr(p, "title", None))
+                                catalog=getattr(p, "catalog", None), title=getattr(p, "title", None),
+                                four_eyes=bool(getattr(p, "four_eyes", False)))
 
 
 def step_out(s: ChatStep) -> ChatStepOut:

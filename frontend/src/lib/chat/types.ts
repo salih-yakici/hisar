@@ -59,6 +59,8 @@ export interface ChatPendingAction {
   /** Katalog kartı ve sunucunun araç adı (kartın okunur adı: lib/tool-labels) */
   catalog?: string | null
   title?: string | null
+  /** Kurum kuralı ikinci onay istedi (KK-B): kart "İkinci onaya gönder" akışına geçer */
+  four_eyes?: boolean
 }
 
 /** Bir cevapta uygulanan karar. */

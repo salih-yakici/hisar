@@ -84,5 +84,16 @@
   "Asistan ara…": "Search agents…",
   "Eşleşen asistan yok.": "No matching agents.",
   "Bu ayki kullanım sınırın doldu. Yeni ay başında açılır; acilse kurum yöneticine yaz.": "You've reached this month's usage limit. It resets at the start of next month; if it's urgent, contact your organization admin.",
-  "Bu ayki kullanım sınırının {{pct}} kadarını kullandın.": "You've used {{pct}} of this month's usage limit."
+  "Bu ayki kullanım sınırının {{pct}} kadarını kullandın.": "You've used {{pct}} of this month's usage limit.",
+  "Kurum kuralı: bu işlemi başka bir yönetici de onaylamalı.": "Organization rule: another admin must also approve this action.",
+  "Onaylayabilecekler: {{who}}": "Can approve: {{who}}",
+  "İkinci onay bekleniyor. Karar gelince burada görünür.": "Waiting for the second approval. The decision will appear here.",
+  "{{who}} onayladı; görev sürüyor.": "{{who}} approved; the task is continuing.",
+  "{{who}} onayladı. Artık çalıştırabilirsin.": "{{who}} approved. You can run it now.",
+  "{{who}} reddetti: {{note}}": "{{who}} rejected: {{note}}",
+  "İsteğin süresi doldu.": "The request expired.",
+  "İstek geçersiz oldu.": "The request is no longer valid.",
+  "Neden gerekli, ne kadar acil…": "Why it's needed, how urgent…",
+  "İkinci onaya gönder": "Send for second approval",
+  "Notsuz gönder": "Send without a note"
 }

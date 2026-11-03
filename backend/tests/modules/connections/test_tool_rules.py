@@ -1,4 +1,6 @@
 """Araç kuralları (ADR-049): koşullar, ilk eşleşen, allow istisnası, kapsam, doğrulama."""
+from dataclasses import replace
+
 import pytest
 
 from hisar_core.errors import AppError
@@ -101,6 +103,33 @@ def test_clean_auto_rule_single_write_tool_task_channel():
     assert cleaned.channels == ("task",)                                     # kanal görevle sınırlanır
     for bad in (_rule("hepsi", "auto", tool="*"), _rule("okuma", "auto", tool="getIssue"),
                 _rule("portal", "auto", channels=("portal",))):
+        with pytest.raises(AppError) as exc:
+            clean_rule(bad, write, None)
+        assert exc.value.code == "tool_rule_invalid"
+
+
+def test_second_effect_by_channel_and_narrowing():
+    """KK-B: `second` portal ve görevde ikinci onay; önizleme / değerlendirmede `approve` (kuru), API ve gömmede
+    `deny` (ikinci kişiye sorulamayan kanalda işlem yapılmaz); okuma aracında atlanır, `auto`'nun önüne geçer."""
+    second = _rule("Acil iş dört göz", "second", [Condition("priority", "eq", "Highest")], pos=1)
+    auto = _rule("SCRUM kendisi", "auto", pos=0, channels=("task",))
+    rules = [auto, second]
+    urgent = {**ARGS, "priority": "Highest"}
+    expected = {"portal": "second", "task": "second", "preview": "approve", "eval": "approve", "api": "deny",
+                "embed": "deny"}
+    for channel, effect in expected.items():
+        assert evaluate(rules, "jira", "createJiraIssue", urgent, "a", channel, True).effect == effect, channel
+    assert evaluate(rules, "jira", "createJiraIssue", urgent, "a", "portal", False).effect is None    # okuma
+    assert evaluate(rules, "jira", "createJiraIssue", ARGS, "a", "task", True).effect == "auto"
+
+
+def test_clean_second_rule_write_tool_and_approvers():
+    write = frozenset({"createJiraIssue"})
+    approver = "5F0C2B9E-0A6B-4F7E-9C3D-1E2F3A4B5C6D"
+    cleaned = clean_rule(replace(_rule("dört göz", "second"), approvers=(approver, approver.lower())), write, None)
+    assert cleaned.approvers == (approver.lower(),)                           # tekil, küçük harf
+    assert clean_rule(replace(_rule("onay", "approve"), approvers=(approver,)), write, None).approvers == ()
+    for bad in (_rule("okuma", "second", tool="getIssue"), replace(_rule("bozuk", "second"), approvers=("ayse",))):
         with pytest.raises(AppError) as exc:
             clean_rule(bad, write, None)
         assert exc.value.code == "tool_rule_invalid"

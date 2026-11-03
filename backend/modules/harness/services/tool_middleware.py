@@ -199,6 +199,7 @@ class ToolRules(AgentMiddleware):
         self._run = run
         self.forced: set[str] = set()                # kuralın onayı zorunlu kıldığı çağrılar (çağrı kimliği)
         self.auto: set[str] = set()                  # `auto` kuralına uyan çağrılar (ADR-049 eki; karar yazmada)
+        self.second: dict[str, tuple[str, ...]] = {}  # `second` (dört göz, KK-B): çağrı → kuralın onaylayıcıları
 
     async def awrap_tool_call(self, request: ToolCallRequest, handler: Handler) -> Any:
         run, binding = self._run, self._run.binding(request)
@@ -207,8 +208,10 @@ class ToolRules(AgentMiddleware):
         args, ctx = _args(request), _ctx(request)
         verdict = evaluate_rules(await run.rules(ctx), binding.connection_slug, binding.tool, args,
                                       run.assistant.slug, ctx.channel, binding.write)
-        if verdict.effect == "approve":
+        if verdict.effect in ("approve", "second"):
             self.forced.add(str(request.tool_call.get("id") or ""))
+            if verdict.effect == "second" and verdict.rule is not None:
+                self.second[str(request.tool_call.get("id") or "")] = verdict.rule.approvers
         elif verdict.effect == "auto":
             self.auto.add(str(request.tool_call.get("id") or ""))
         if verdict.effect != "deny":

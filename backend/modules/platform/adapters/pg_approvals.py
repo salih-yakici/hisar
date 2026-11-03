@@ -134,6 +134,9 @@ class PgApprovals:
             UPDATE change_requests SET status = 'expired', decided_at = now()
              WHERE tenant_id = :t AND status = 'pending' AND expires_at < now()"""), {"t": self._t})
 
+    async def admins(self) -> list[tuple[UUID, str, str]]:
+        return await self._admins()
+
     async def _admins(self) -> list[tuple[UUID, str, str]]:
         rows = await self._s.execute(text(
             "SELECT id, idp_subject, email FROM users WHERE tenant_id = :t AND role = ANY(:r)"),

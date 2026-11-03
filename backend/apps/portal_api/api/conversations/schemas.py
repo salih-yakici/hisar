@@ -105,6 +105,7 @@ class ChatPendingActionOut(BaseModel):
     via: list[str] = Field(default_factory=list)    # öneriyi yapan alt asistan zinciri (ADR-054)
     catalog: str | None = None                       # katalog kartı (okunur ad: GET /mcp/tool-labels)
     title: str | None = None                         # sunucunun verdiği araç adı
+    four_eyes: bool = False                          # ikinci kişi onaylar (KK-B): kart istek akışına geçer
 
 
 class ChatActionOut(BaseModel):

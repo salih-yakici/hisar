@@ -286,7 +286,15 @@ en az iki yönetici, açıkken bu ayar da onaya gider, acil geri dönüş muaf).
 düğmesi "Onaya gönder"; işlemler 202 dönünce "Onaya gönderildi…" bildirimi. Kenar çubuğunda Kurum › **Onay istekleri**
 (başkalarının bekleyen isteği sayısı rozetle): Bekleyen / Geçmiş; kart: tür · hedef, durum rozeti, "Senin isteğin",
 isteyen ve tarih, son gün, not, değişiklik tablosu (alan, önce, sonra), gerekçe; Onayla ve uygula / Reddet (gerekçe
-alanı) / kendi isteğinde Geri çek.
+alanı) / kendi isteğinde Geri çek. **Asistan işlemi (ikinci onay, KK-B):** değişiklik tablosu yerine işlemin kendisi,
+sohbetteki onay kartıyla aynı görünümde (okunur alanlar, biçimli açıklama, teknik alanlar katlı), salt okunur.
+
+**Dört gözlü onay kartı (KK-B):** kurum kuralı "İkinci kişi onaylar" eşleşince sohbetteki ve görev onay kutusundaki
+kart: "Kurum kuralı: bu işlemi başka bir yönetici de onaylamalı. Onaylayabilecekler: …"; **İkinci onaya gönder**
+(isteğe bağlı not) / Notsuz gönder / Vazgeç; Düzenle ve Not düş yok. Bekleyen istek 10 sn'de bir yenilenir ("İkinci
+onay bekleniyor"); onaylanınca "X onayladı" + **Çalıştır** (görevde "görev sürüyor"), reddedilince gerekçe ve yeniden
+gönder. Kural formunda sonuç seçeneği **İkinci kişi onaylar** ve "Kim onaylar?" (kurumun owner/admin'leri; seçilmezse
+isteyen dışındaki herhangi biri).
 
 **Uygulamana göm** (1.10.7, ADR-020): asistan formunun son adımında, owner/admin. "Gömmeye izin ver" anahtarı,
 izinli adresler (satır başına bir), kaydet; altında iki adım: ① sunucunda belirteç al (curl / Python / Node.js,

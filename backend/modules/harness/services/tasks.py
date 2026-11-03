@@ -205,21 +205,32 @@ class TaskService:
 
     async def decide(self, actor: Principal, run_id: UUID, action_id: UUID, decision: dict) -> None:
         """Karar sahibinin: portal ona yeni görev anahtarı basar, koşu `/v1/runs` onay ucuyla arka planda sürer."""
+        if not await self._act(actor.tenant_id, actor.subject, action_id, decision, run_id):
+            raise AppError("mcp_action_not_found", 404, "Onay bekleyen işlem bulunamadı")
+
+    async def resume_after_second(self, tenant_id: UUID, owner: str, action_id: UUID) -> bool:
+        """Dört göz (KK-B): ikinci kişi onaylayınca görevin koşusu sahibi adına sürer. Görev işlemi değilse False."""
+        return await self._act(tenant_id, owner, action_id, {"decision": "approve"})
+
+    async def _act(self, tenant_id: UUID, owner: str, action_id: UUID, decision: dict,
+                   run_id: UUID | None = None) -> bool:
         if self._task_key is None or self._runs is None:
             raise RuntimeError("görev onayı bağlanmadı (task_key, runs)")
-        async with self._scope(actor.tenant_id) as uow:
-            waiting = next((a for a in await uow.tasks.awaiting(actor.subject)
-                            if a.run_id == run_id and str(a.action.get("id")) == str(action_id)), None)
+        async with self._scope(tenant_id) as uow:
+            waiting = next((a for a in await uow.tasks.awaiting(owner)
+                            if (run_id is None or a.run_id == run_id) and str(a.action.get("id")) == str(action_id)),
+                           None)
             if waiting is None:
-                raise AppError("mcp_action_not_found", 404, "Onay bekleyen işlem bulunamadı")
+                return False
             task = require_found(await uow.tasks.get(waiting.task_id))
             key = await owner_key(uow, task, self._task_key, 2)
             await uow.audit.append("task.action_decided", resource=str(task.id), actor_type="user",
-                                   detail={"by": actor.subject, "run": str(run_id),
+                                   detail={"by": owner, "run": str(waiting.run_id),
                                            "decision": decision.get("decision")})
         if key is None:
             raise AppError("tenant_not_active", 403, "Kurum hesabı etkin değil")
-        await self._runs.act(key, run_id, action_id, decision)
+        await self._runs.act(key, waiting.run_id, action_id, decision)
+        return True
 
 
 async def _usable(uow, actor: Principal, assistant_id: UUID) -> None:

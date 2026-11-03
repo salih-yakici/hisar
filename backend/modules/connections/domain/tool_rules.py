@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import unicodedata
+from uuid import UUID
 
 from hisar_core.errors import AppError
 from modules.connections.contract import (
     ALL_TOOLS,
+    APPROVERS_MAX,
     AUTO_CHANNELS,
     CHANNELS,
     CONDITIONS_MAX,
@@ -70,8 +72,10 @@ def clean_rule(rule: ToolRule, write_tools: frozenset[str], known_tools: frozens
         raise AppError("tool_rule_invalid", 422, f"Bağlantıda böyle bir araç yok: {tool[:60]}")
     if rule.effect not in EFFECTS:
         raise AppError("tool_rule_invalid", 422, f"Sonuç: {', '.join(EFFECTS)}")
-    if rule.effect == "approve" and tool != ALL_TOOLS and tool not in write_tools:
-        raise AppError("tool_rule_invalid", 422, "Onay iste yalnızca onaylı yazma araçlarında kullanılabilir")
+    if rule.effect in ("approve", "second") and tool != ALL_TOOLS and tool not in write_tools:
+        raise AppError("tool_rule_invalid", 422,
+                       "Onay iste ve İkinci kişi onaylar yalnızca onaylı yazma araçlarında kullanılabilir")
+    approvers = _approvers(rule) if rule.effect == "second" else ()
     if len(rule.conditions) > CONDITIONS_MAX:
         raise AppError("tool_rule_invalid", 422, f"En fazla {CONDITIONS_MAX} koşul")
     channels = tuple(dict.fromkeys(c for c in rule.channels if c))
@@ -87,7 +91,20 @@ def clean_rule(rule: ToolRule, write_tools: frozenset[str], known_tools: frozens
         channels = AUTO_CHANNELS
     return ToolRule(rule.id, name, rule.connection, tool, tuple(clean_condition(c) for c in rule.conditions),
                     rule.effect, _text(rule.message, MESSAGE_MAX, "Mesaj"), tuple(dict.fromkeys(rule.assistants)),
-                    channels, bool(rule.enabled), rule.position)
+                    channels, bool(rule.enabled), rule.position, approvers)
+
+
+def _approvers(rule: ToolRule) -> tuple[str, ...]:
+    """Kuralda seçilen onaylayıcılar (kullanıcı kimliği); kurumun yöneticisi mi, serviste denetlenir."""
+    out = tuple(dict.fromkeys(str(a).strip().lower() for a in rule.approvers if str(a).strip()))
+    if len(out) > APPROVERS_MAX:
+        raise AppError("tool_rule_invalid", 422, f"En fazla {APPROVERS_MAX} onaylayıcı")
+    for a in out:
+        try:
+            UUID(a)
+        except ValueError:
+            raise AppError("tool_rule_invalid", 422, "Onaylayıcı geçersiz") from None
+    return out
 
 
 # --- değerlendirme ---------------------------------------------------------------------------------------------

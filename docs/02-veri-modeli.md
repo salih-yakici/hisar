@@ -850,6 +850,14 @@ CHECK (status IN ('pending','running') OR (key_sealed IS NULL AND input_files IS
 ```
 Koşu kuyruktan çıkınca üçü boşalır; `hisar_ro` sütun yetkisi dışında.
 
+**Göç 0083 (KK-B):** asistan işlemine dört göz.
+```sql
+tool_rules.effect += 'second'; tool_rules.approvers text[] NOT NULL DEFAULT '{}' (≤ 20; kullanıcı kimliği)
+mcp_pending_actions: four_eyes boolean, approvers text[], second_request uuid, second_by text, second_at timestamptz,
+  CHECK (second_by IS DISTINCT FROM user_subject)                 -- isteyen kendi işlemini ikinci kez onaylayamaz
+change_requests.kind += 'agent_action'
+```
+
 **Göç 0082 (KK):** koşuyu başlatan portal üyesi.
 ```sql
 user_subject text CHECK (length(user_subject) BETWEEN 1 AND 200)   -- sohbet, önizleme, görev; API'de NULL

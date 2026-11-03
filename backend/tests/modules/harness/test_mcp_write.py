@@ -69,8 +69,9 @@ class Pending:
         self.rows, self.decided, self.failed_ids, self.proposed = {}, [], [], 0
 
     async def propose(self, tenant_id, user, assistant_slug, connection_slug, tool, arguments, ttl_s, *,
-                      thread_id=None, tool_call_id=None):
+                      thread_id=None, tool_call_id=None, four_eyes=False, approvers=()):
         self.proposed += 1
+        self.four_eyes, self.approvers, self.ttl = four_eyes, approvers, ttl_s
         action = PendingAction(uuid.uuid4(), connection_slug, tool, arguments,
                                datetime.now(UTC) + timedelta(seconds=ttl_s), thread_id)
         self.rows[action.id] = (user, assistant_slug, action, tool_call_id, "pending")

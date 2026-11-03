@@ -313,6 +313,15 @@ modele "kurum kuralı engelledi" sonucu, adım `policy_denied` (kural adı + mes
 `allow`: istisna, sonraki kurallar atlanır, olağan izin değişmez. Kuru çalıştırma ve kayıtlı yanıtlı değerlendirme de
 aynı kuralları uygular.
 
+**`second` — İkinci kişi onaylar (KK-B, ADR-085):** yalnızca yazma aracında; kanala göre: portal ve görevde ikinci onay,
+önizleme / değerlendirmede `approve` (kuru çalışır), API ve gömmede `deny`. Eşleşen çağrı `approve` gibi onaya düşer;
+öneri `mcp_pending_actions.four_eyes` ve kuralın onaylayıcılarıyla yazılır, ömrü `four_eyes_action_ttl_s`. Karar
+(`PendingActions.decide`) ikinci onay (`second_by`) yokken onayı reddeder (`four_eyes_waiting` 409), düzenlemeyi kabul
+etmez (`four_eyes_no_edit` 422); ret serbest. İkinci onay portalda: isteyen `POST /actions/{id}/second-approval` ile
+`agent_action` değişiklik isteği açar, başka bir owner/admin (kural kişi seçtiyse yalnızca onlar) Onay istekleri'nden
+onaylar → `second_by`; sohbette isteyen "Çalıştır" der, görevde koşu sahibinin yeni görev anahtarıyla kendiliğinden
+sürer. Denetim: `mcp.action_second_requested`, `mcp.action_second_approved`, onayda `second_by` (argüman yok).
+
 ## MCP araçları (1.10.8, ADR-021)
 
 Asistan tanımındaki `mcp` bağlantıları (onaylı) için agent-service, LiteLLM'in `/mcp` ucundan **müşterinin

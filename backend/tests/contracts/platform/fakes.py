@@ -29,6 +29,9 @@ class FakeApprovals:
         state.setdefault("rules", {})
         state.setdefault("requests", {})
 
+    async def admins(self) -> list[tuple[UUID, str, str]]:
+        return self._admins()
+
     async def rules(self) -> ApprovalRules:
         return self._state["rules"].get(self._t, ApprovalRules())
 

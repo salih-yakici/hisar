@@ -11,7 +11,7 @@ from apps.portal_api.api import health
 from apps.portal_api.api.connections import mcp
 from apps.portal_api.api.conversations import conversations, general_chat, playground, question_insights
 from apps.portal_api.api.evaluation import evaluations
-from apps.portal_api.api.harness import files, memory, tasks, webhooks
+from apps.portal_api.api.harness import actions, files, memory, tasks, webhooks
 from apps.portal_api.api.inference import models
 from apps.portal_api.api.knowledge import collections, documents
 from apps.portal_api.api.marketplace import marketplace
@@ -180,6 +180,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     app.include_router(mcp.router)
     app.include_router(webhooks.router)
     app.include_router(tasks.router)               # otonom görevler (OT O1)
+    app.include_router(actions.router)             # asistan işlemine dört göz (KK-B)
     app.include_router(tasks.public)               # görev olay tetiği (OT O2; API ana makinesi)
     app.include_router(sandbox_domains.router)
     app.include_router(sandbox_domains.internet_router)

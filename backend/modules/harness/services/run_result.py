@@ -92,7 +92,8 @@ def completion(model: str, result: AgentResult) -> dict:
                                    "arguments": a.arguments, "expires_at": a.expires_at,
                                    **({"via": list(a.via)} if a.via else {}),
                                    **({"catalog": a.catalog} if a.catalog else {}),
-                                   **({"title": a.title} if a.title else {})}}
+                                   **({"title": a.title} if a.title else {}),
+                                   **({"four_eyes": True} if a.four_eyes else {})}}
                if (a := result.pending_action) else {}),
             **({"action": {"id": str(d.id), "status": d.status}} if (d := result.decision) else {}),
         },

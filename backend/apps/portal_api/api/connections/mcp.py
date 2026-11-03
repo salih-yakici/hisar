@@ -187,13 +187,15 @@ def _rule_out(rule: ToolRule, warnings: tuple[str, ...] = ()) -> ToolRuleOut:
                        conditions=[ToolRuleConditionIO(field=c.field, op=c.op, value=c.value)  # type: ignore[arg-type]
                                    for c in rule.conditions],
                        effect=rule.effect, message=rule.message, assistants=list(rule.assistants),  # type: ignore[arg-type]
-                       channels=list(rule.channels), enabled=rule.enabled, warnings=list(warnings))  # type: ignore[arg-type]
+                       channels=list(rule.channels), enabled=rule.enabled,  # type: ignore[arg-type]
+                       approvers=[UUID(a) for a in rule.approvers], warnings=list(warnings))
 
 
 def _rule_in(body: ToolRuleIn, rule_id: UUID | None = None) -> ToolRule:
     return ToolRule(rule_id, body.name, body.connection, body.tool,
                     tuple(Condition(c.field, c.op, c.value) for c in body.conditions), body.effect, body.message,
-                    tuple(body.assistants), tuple(body.channels), body.enabled)
+                    tuple(body.assistants), tuple(body.channels), body.enabled,
+                    approvers=tuple(str(a) for a in body.approvers))
 
 
 @router.get("/rules", response_model=list[ToolRuleOut])

@@ -1889,6 +1889,52 @@
         "title": "CardLabelsOut",
         "type": "object"
       },
+      "ChangeActionOut": {
+        "description": "`agent_action` isteğinin işlemi (KK-B): onaylayan kartta tam hâlini görür (okunur alanlar, kod bloğu).",
+        "properties": {
+          "arguments": {
+            "additionalProperties": true,
+            "title": "Arguments",
+            "type": "object"
+          },
+          "assistant": {
+            "title": "Assistant",
+            "type": "string"
+          },
+          "catalog": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalog"
+          },
+          "connection": {
+            "title": "Connection",
+            "type": "string"
+          },
+          "connection_name": {
+            "title": "Connection Name",
+            "type": "string"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assistant",
+          "connection",
+          "connection_name",
+          "tool",
+          "arguments"
+        ],
+        "title": "ChangeActionOut",
+        "type": "object"
+      },
       "ChangeDecisionIn": {
         "properties": {
           "note": {
@@ -1931,8 +1977,18 @@
         "type": "object"
       },
       "ChangeRequestOut": {
-        "description": "Dört göz isteği (ADR-052). Dondurulmuş içerik (payload) dönmez; özet döner.",
+        "description": "Dört göz isteği (ADR-052). Dondurulmuş içerik (payload) dönmez; özet döner — asistan işleminde (KK-B)\nonaylanacak işlemin kendisi `action`'da (onaylayan neyi onayladığını tam görmeli).",
         "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChangeActionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -1990,7 +2046,8 @@
               "skill_publish",
               "tool_rules",
               "publish_rules",
-              "task_autonomy"
+              "task_autonomy",
+              "agent_action"
             ],
             "title": "Kind",
             "type": "string"
@@ -2380,6 +2437,11 @@
             "format": "date-time",
             "title": "Expires At",
             "type": "string"
+          },
+          "four_eyes": {
+            "default": false,
+            "title": "Four Eyes",
+            "type": "boolean"
           },
           "id": {
             "format": "uuid",
@@ -8014,6 +8076,102 @@
         "title": "SearchOut",
         "type": "object"
       },
+      "SecondApprovalIn": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "SecondApprovalIn",
+        "type": "object"
+      },
+      "SecondApprovalOut": {
+        "description": "Asistan işleminin ikinci onayı (KK-B): isteyenin kartı. `approvers`: onaylayabilecek yöneticilerin e-postası.",
+        "properties": {
+          "approvers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Approvers",
+            "type": "array"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "state": {
+            "enum": [
+              "none",
+              "pending",
+              "approved",
+              "rejected",
+              "withdrawn",
+              "expired",
+              "stale",
+              "closed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "approvers"
+        ],
+        "title": "SecondApprovalOut",
+        "type": "object"
+      },
       "ServiceStatusOut": {
         "properties": {
           "name": {
@@ -8912,6 +9070,11 @@
               }
             ],
             "title": "Expires At"
+          },
+          "four_eyes": {
+            "default": false,
+            "title": "Four Eyes",
+            "type": "boolean"
           },
           "run_id": {
             "format": "uuid",
@@ -10208,6 +10371,15 @@
       "ToolRuleIn": {
         "description": "Kurum kuralı (ADR-049): bağlantının aracı (ya da \"*\") + koşullar (hepsi) + sonuç; ilk eşleşen karar verir.",
         "properties": {
+          "approvers": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Approvers",
+            "type": "array"
+          },
           "assistants": {
             "items": {
               "type": "string"
@@ -10250,7 +10422,8 @@
               "allow",
               "approve",
               "deny",
-              "auto"
+              "auto",
+              "second"
             ],
             "title": "Effect",
             "type": "string"
@@ -10290,6 +10463,15 @@
       },
       "ToolRuleOut": {
         "properties": {
+          "approvers": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Approvers",
+            "type": "array"
+          },
           "assistants": {
             "items": {
               "type": "string"
@@ -10332,7 +10514,8 @@
               "allow",
               "approve",
               "deny",
-              "auto"
+              "auto",
+              "second"
             ],
             "title": "Effect",
             "type": "string"
@@ -10464,7 +10647,8 @@
                   "allow",
                   "approve",
                   "deny",
-                  "auto"
+                  "auto",
+                  "second"
                 ],
                 "type": "string"
               },
@@ -11312,6 +11496,96 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/actions/{action_id}/second-approval": {
+      "get": {
+        "description": "Yalnızca işlemi isteyen (başkasının işlemi 404).",
+        "operationId": "second_approval_actions__action_id__second_approval_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "action_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Action Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondApprovalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Second Approval"
+      },
+      "post": {
+        "description": "İkinci onaya gönder: Onay istekleri'ne düşer, onaylayabilecek yöneticilere e-posta gider.",
+        "operationId": "request_second_approval_actions__action_id__second_approval_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "action_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Action Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecondApprovalIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondApprovalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Second Approval"
+      }
+    },
     "/activity": {
       "get": {
         "description": "Panel › son etkinlikler (owner/admin): eylem ve zaman; kim/ne ayrıntısı dönmez.",

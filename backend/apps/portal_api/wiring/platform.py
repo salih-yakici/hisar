@@ -22,11 +22,12 @@ from apps.portal_api.dependencies import (
 )
 from apps.portal_api.wiring.connections import get_mcp_service, get_tool_rules_service
 from apps.portal_api.wiring.studio import get_publishing_service, get_skills_service
-from apps.portal_api.wiring.tasks import get_task_autonomy
+from apps.portal_api.wiring.tasks import get_action_approvals, get_task_autonomy
 from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core.limits import Limit
 from modules.connections.services.mcp_service import McpService
 from modules.connections.services.tool_rules_service import ToolRulesService
+from modules.harness.services.action_approvals import ActionApprovalsService
 from modules.harness.services.task_autonomy import TaskAutonomyService
 from modules.platform.adapters.storage_masker import GuardrailStorageMasker
 from modules.platform.ports import (
@@ -138,7 +139,9 @@ def get_change_requests_service(scope: PgTenantScope = Depends(get_scope),
                                 skills: SkillsService = Depends(get_skills_service),
                                 mcp: McpService = Depends(get_mcp_service),
                                 rules: ToolRulesService = Depends(get_tool_rules_service),
-                                autonomy: TaskAutonomyService = Depends(get_task_autonomy)) -> ChangeRequestsService:
+                                autonomy: TaskAutonomyService = Depends(get_task_autonomy),
+                                actions: ActionApprovalsService = Depends(get_action_approvals)
+                                ) -> ChangeRequestsService:
     """Dört göz (ADR-052): onaylanan istek, işlemin sahibi servise döner."""
     def payload_id(cr, key):
         return UUID(cr.payload[key])
@@ -151,6 +154,7 @@ def get_change_requests_service(scope: PgTenantScope = Depends(get_scope),
                                                        cr.payload["write_tools"], approved=cr),
         "tool_rules": rules.apply_change,
         "task_autonomy": autonomy.apply,                    # OT O3: görev kademe 3
+        "agent_action": actions.apply,                      # KK-B: asistan işlemine ikinci onay
         "publish_rules": lambda a, cr: assistants.save_publish_rules(
             a, cr.payload["min_eval_score"], cr.payload["require_eval"],
             {k: v for k, v in cr.payload.items() if k in ("publish", "write", "skills", "rules")}, approved=cr),

@@ -301,6 +301,7 @@ class HarnessTables(Protocol):
     webhooks: WebhookSettings
     tasks: Any                     # TaskRepository (harness.ports; OT O1) — portalın kiracı işleminde
     workload: Any                  # studio'nun AssistantWorkload'u (AR)
+    actions: Any                   # ActionApprovalRepository (harness.ports; KK-B dört göz)
 
 
 # --- Otonom görevler (OT O1): zamanlanmış iş akışı portal-api'de (görev anahtarını yalnızca o basar) ---------

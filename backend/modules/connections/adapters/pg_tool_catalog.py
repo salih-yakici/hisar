@@ -33,7 +33,8 @@ _RANK = text(f"SELECT c.slug, t.name, 1 - (t.embedding <=> CAST(:v AS vector)) A
 
 
 _RULES = text("""
-    SELECT r.id, r.name, c.slug, r.tool, r.conditions, r.effect, r.message, r.assistants, r.channels, r.position
+    SELECT r.id, r.name, c.slug, r.tool, r.conditions, r.effect, r.message, r.assistants, r.channels, r.position,
+           r.approvers
       FROM tool_rules r JOIN mcp_connections c ON c.tenant_id = r.tenant_id AND c.id = r.connection_id
      WHERE r.tenant_id = :t AND r.enabled AND c.slug = ANY(:slugs) ORDER BY r.position, r.updated_at
 """)
@@ -77,7 +78,8 @@ class PgToolCatalog:
             conditions = r.conditions if isinstance(r.conditions, list) else json.loads(r.conditions)
             out.append(ToolRule(r.id, r.name, r.slug, r.tool,
                                 tuple(Condition(c["field"], c["op"], c.get("value")) for c in conditions),
-                                r.effect, r.message, tuple(r.assistants), tuple(r.channels), True, r.position))
+                                r.effect, r.message, tuple(r.assistants), tuple(r.channels), True, r.position,
+                                tuple(r.approvers or ())))
         return out
 
     async def record_rule(self, tenant_id: UUID, rule_id: UUID, tool: str, effect: str) -> None:

@@ -190,15 +190,22 @@ class WriteGate(AgentMiddleware):
             claimed.append(call_id)
             ttl = await run.limits.get(tenant, Limit.TASK_APPROVAL_TTL_S if ctx.channel == "task"
                                        else Limit.MCP_ACTION_TTL_S)      # görevde sahibi sonra bakar (OT O2)
+            raw_id = call_id.removeprefix(approvals.prefix)
+            four_eyes = raw_id in self._rules.second           # KK-B: ikinci kişi onaylar; süre ikinci kişiye göre
+            if four_eyes:
+                ttl = max(ttl, await run.limits.get(tenant, Limit.FOUR_EYES_ACTION_TTL_S))
             # Kayıt kökün thread'i ve asistanıyla (ADR-054): karar kökte verilir, zincir oradan sürer
             saved = await run.pending.propose(tenant, ctx.caller.user, approvals.slug, binding.connection_slug,
                                               binding.tool, args, ttl, thread_id=approvals.thread,
-                                              tool_call_id=call_id)
+                                              tool_call_id=call_id,
+                                              **({"four_eyes": True, "approvers": self._rules.second[raw_id]}
+                                                 if four_eyes else {}))
             portal = ctx.caller.is_portal_chat
             run.result.pending_action = ProposedAction(saved.id, binding.connection, binding.tool, args,
                                                        saved.expires_at.isoformat(),
                                                        catalog=binding.catalog_slug if portal else None,
-                                                       title=binding.title if portal else None)
+                                                       title=binding.title if portal else None,
+                                                       four_eyes=four_eyes)
             shown = step_args(binding.step, args, ctx.caller)
             await run.add_step(Step(binding.step, shown, True, None, pending=True))
             log.info("agent.tool", extra={"tool": "mcp", "ok": True, "pending": True})

@@ -98,11 +98,22 @@ class ChangeItemOut(BaseModel):
     after: str
 
 
+class ChangeActionOut(BaseModel):
+    """`agent_action` isteğinin işlemi (KK-B): onaylayan kartta tam hâlini görür (okunur alanlar, kod bloğu)."""
+    assistant: str
+    connection: str
+    connection_name: str
+    catalog: str | None = None
+    tool: str
+    arguments: dict
+
+
 class ChangeRequestOut(BaseModel):
-    """Dört göz isteği (ADR-052). Dondurulmuş içerik (payload) dönmez; özet döner."""
+    """Dört göz isteği (ADR-052). Dondurulmuş içerik (payload) dönmez; özet döner — asistan işleminde (KK-B)
+    onaylanacak işlemin kendisi `action`'da (onaylayan neyi onayladığını tam görmeli)."""
     id: UUID
     kind: Literal["assistant_publish", "assistant_promote", "mcp_write_tools", "skill_publish", "tool_rules",
-                  "publish_rules", "task_autonomy"]
+                  "publish_rules", "task_autonomy", "agent_action"]
     target: str
     target_label: str
     summary: list[ChangeItemOut]
@@ -116,6 +127,7 @@ class ChangeRequestOut(BaseModel):
     decided_at: datetime | None
     expires_at: datetime
     mine: bool = False
+    action: ChangeActionOut | None = None
 
 
 class ChangeDecisionIn(BaseModel):

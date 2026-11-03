@@ -23,6 +23,7 @@ from modules.harness.adapters.dbos_task_scheduler import DbosTaskScheduler
 from modules.harness.adapters.http_task_runs import HttpTaskRuns
 from modules.harness.domain.task_limits import USAGE_GROUPS
 from modules.harness.ports import TaskRunStarter, TaskScheduler
+from modules.harness.services.action_approvals import ActionApprovalsService
 from modules.harness.services.task_autonomy import TaskAutonomyService
 from modules.harness.services.task_fire import TaskFire
 from modules.harness.services.task_limits import TaskLimitsService
@@ -45,6 +46,12 @@ def get_task_service(request: Request, scope: PgTenantScope = Depends(get_scope)
     async def steps(tenant_id: UUID, thread: str) -> list[dict]:
         return await live_steps(await checkpointers(tenant_id), thread)
     return TaskService(scope, scheduler, keys.task_key, runs, steps if checkpointers is not None else None)
+
+
+def get_action_approvals(scope: PgTenantScope = Depends(get_scope),
+                         tasks: TaskService = Depends(get_task_service)) -> ActionApprovalsService:
+    """Asistan işlemine dört göz (KK-B): istek, durum, onaylanınca görev koşusunu sürdürme."""
+    return ActionApprovalsService(scope, tasks.resume_after_second)
 
 
 def get_task_autonomy(scope: PgTenantScope = Depends(get_scope)) -> TaskAutonomyService:

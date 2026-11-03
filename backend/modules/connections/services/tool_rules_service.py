@@ -38,6 +38,13 @@ class ToolRulesService:
         unknown = [a for a in clean.assistants if a not in assistants]
         if unknown:
             raise AppError("tool_rule_invalid", 422, f"Bilinmeyen asistan: {', '.join(unknown)}")
+        if clean.effect == "second":                 # dört göz (KK-B): onaylayıcı isteyenden başka bir yönetici
+            admins = {str(a[0]) for a in await uow.approvals.admins()}
+            if len(admins) < 2:
+                raise AppError("four_eyes_needs_two_admins", 409,
+                               "İkinci kişi onaylar için kurumda en az iki yönetici (owner/admin) olmalı")
+            if any(a not in admins for a in clean.approvers):
+                raise AppError("tool_rule_invalid", 422, "Onaylayıcı kurumun yöneticilerinden (owner/admin) olmalı")
         schema = catalog[clean.tool].input_schema if clean.tool in catalog else None
         return clean, connection.id, schema_warnings(clean, schema)
 
@@ -174,14 +181,16 @@ def rule_to_dict(rule: ToolRule) -> dict:
     return {"name": rule.name, "connection": rule.connection, "tool": rule.tool,
             "conditions": [{"field": c.field, "op": c.op, "value": c.value} for c in rule.conditions],
             "effect": rule.effect, "message": rule.message, "assistants": list(rule.assistants),
-            "channels": list(rule.channels), "enabled": rule.enabled}
+            "channels": list(rule.channels), "enabled": rule.enabled,
+            **({"approvers": list(rule.approvers)} if rule.approvers else {})}
 
 
 def rule_from_dict(d: dict, rule_id: UUID | None = None) -> ToolRule:
     return ToolRule(rule_id, d["name"], d["connection"], d["tool"],
                     tuple(Condition(c["field"], c["op"], c.get("value")) for c in d["conditions"]),
                     d["effect"], d.get("message", ""), tuple(d.get("assistants") or ()),
-                    tuple(d.get("channels") or ()), bool(d.get("enabled", True)))
+                    tuple(d.get("channels") or ()), bool(d.get("enabled", True)),
+                    approvers=tuple(d.get("approvers") or ()))
 
 
 def _rule_changes(before: ToolRule | None, after: ToolRule) -> list[dict]:

@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button"
 import type { ChatActionResult, ChatDecision, ChatPendingAction } from "@/lib/chat/types"
 import { fieldLabel, HEADLINE_FIELDS, isTechnicalField, RICH_FIELDS, toolText } from "@/lib/tool-labels"
 import { ActionEdit, ActionNote } from "./action-edit"
+import { FourEyesControls } from "./four-eyes"
 import { RichText } from "./answer"
 
 const LONG = 280 // bundan uzun alan değeri katlanır
@@ -33,6 +34,7 @@ export function ActionApproval({
   decided,
   disabled,
   onDecide,
+  autoResume,
 }: {
   action: ChatPendingAction
   /** Bu işlem için sonraki cevapta uygulanan karar (varsa) */
@@ -40,6 +42,8 @@ export function ActionApproval({
   disabled?: boolean
   /** Verilmezse kart yalnızca okunur (ör. onay yetkisi olmayan görünüm) */
   onDecide?: (decision: ChatDecision["decision"], extra?: { args?: Record<string, unknown>; message?: string }) => void
+  /** Dört gözde ikinci onay gelince iş kendiliğinden sürer (görev kanalı): "Çalıştır" yerine bilgi */
+  autoResume?: boolean
 }) {
   const { t } = useTranslation()
   const titleId = useId()
@@ -136,7 +140,15 @@ export function ActionApproval({
         />
       )}
       <div className="flex flex-wrap items-center gap-2" aria-live="polite">
-        {open && mode !== "card" ? null : open ? (
+        {open && action.four_eyes ? (
+          <FourEyesControls
+            actionId={action.id}
+            disabled={disabled}
+            onApprove={() => onDecide("approve")}
+            onReject={() => onDecide("reject")}
+            autoResume={autoResume}
+          />
+        ) : open && mode !== "card" ? null : open ? (
           <>
             <Button size="sm" disabled={disabled} onClick={() => onDecide("approve")}>
               <CheckIcon aria-hidden /> {t("Onayla")}

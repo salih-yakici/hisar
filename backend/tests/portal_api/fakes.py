@@ -407,6 +407,25 @@ class _FakeTasks:
                 for r in reversed(self._runs(task_id))][:limit]
 
 
+class _FakeActions:
+    """ActionApprovalRepository (KK-B): `world.actions` (kiracı) → işlem kimliği → FourEyesAction."""
+
+    def __init__(self, world, tenant_id) -> None:
+        self._rows = world.__dict__.setdefault("actions", {}).setdefault(tenant_id, {})
+
+    async def get(self, action_id, *, lock=False):
+        return self._rows.get(action_id)
+
+    async def set_request(self, action_id, request_id):
+        from dataclasses import replace
+        self._rows[action_id] = replace(self._rows[action_id], second_request=request_id)
+
+    async def approve_second(self, action_id, by):
+        from dataclasses import replace
+        from datetime import UTC, datetime
+        self._rows[action_id] = replace(self._rows[action_id], second_by=by, second_at=datetime.now(UTC))
+
+
 class _FakeWorkload:
     """AssistantWorkload (AR): süren koşular `busy_runs` (kiracı, kısa ad) → sayı; görevler sahte görev deposundan."""
 
@@ -496,6 +515,7 @@ class _FakeUoW:
         self.memory = _FakeMemory(world, tenant_id)
         self.tasks = _FakeTasks(world, tenant_id)          # otonom görevler (OT O1)
         self.workload = _FakeWorkload(world, tenant_id)    # asistanın süren işi (AR)
+        self.actions = _FakeActions(world, tenant_id)      # asistan işlemine dört göz (KK-B)
         self.sandbox_domains = _FakeSandboxDomains(world, tenant_id)
         self.tool_rules = _FakeToolRules(world, tenant_id)
         self.api_connections = _FakeApiConnections(world, tenant_id)

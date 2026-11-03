@@ -58,6 +58,7 @@ class ProposedAction:
     via: tuple[str, ...] = ()     # alt asistan zinciri (ADR-054): öneriyi yapan alt asistan(lar), üstten alta
     catalog: str | None = None    # katalog kartı ve sunucu başlığı (onay kartının okunur adı; yalnızca portal)
     title: str | None = None
+    four_eyes: bool = False       # kurum kuralı ikinci onay istedi (KK-B): kart "İkinci onaya gönder" olur
 
 
 @dataclass(frozen=True)

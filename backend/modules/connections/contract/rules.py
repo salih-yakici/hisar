@@ -12,10 +12,15 @@ from modules.evaluation.contract import pattern_matches, pattern_text  # argüma
 # verir: `allow` istisnadır, `approve` onay ister (yalnızca yazma aracında), `deny` engeller. Kurallar izin katmanının
 # kararını yalnızca daraltır — tek istisna `auto` (ADR-049 eki, ADR-075): otonom görevde (kanal `task`, kademe 3,
 # kapıyı geçmiş görev) eşleşen yazma onaysız çalışır. `auto` her zaman `deny` / `approve`'dan sonra değerlendirilir.
+# `second` (dört göz, KK-B): isteyenin onayından sonra başka bir yönetici (ya da kuralda seçilenler) onaylar; yalnızca
+# yazma aracında. İkinci onay yalnızca portal sohbetinde ve görevde yürür; önizleme / değerlendirmede `approve` (kuru
+# çalışır), API ve gömmede `deny` (ikinci kişiye sorulamayan kanalda işlem yapılmaz).
 
 OPS = ("eq", "neq", "contains", "not_contains", "starts_with", "in", "not_in", "lte", "gte", "exists", "missing",
        "matches")
-EFFECTS = ("allow", "approve", "deny", "auto")
+EFFECTS = ("allow", "approve", "deny", "auto", "second")
+SECOND_CHANNELS = ("portal", "task")     # ikinci onayın yürüdüğü kanallar
+APPROVERS_MAX = 20
 AUTO_CHANNELS = ("task",)          # `auto` yalnızca otonom görevde
 CHANNELS = ("portal", "api", "embed", "preview", "eval", "task")
 ALL_TOOLS = "*"
@@ -44,6 +49,7 @@ class ToolRule:
     channels: tuple[str, ...] = ()       # boş = hepsi
     enabled: bool = True
     position: int = 0
+    approvers: tuple[str, ...] = ()      # `second`: onaylayabilecek yöneticiler (kullanıcı kimliği); boş = hepsi
 
 
 @dataclass(frozen=True)
@@ -120,9 +126,16 @@ def applies(rule: ToolRule, connection: str, tool: str, assistant: str, channel:
             and (not rule.channels or channel in rule.channels))
 
 
+def _second_in(channel: str) -> str:
+    if channel in SECOND_CHANNELS:
+        return "second"
+    return "approve" if channel in ("preview", "eval") else "deny"
+
+
 def evaluate(rules: list[ToolRule] | tuple[ToolRule, ...], connection: str, tool: str, arguments: dict,
              assistant: str, channel: str, write: bool) -> Verdict:
-    """Sıraya göre ilk eşleşen kural. Okuma aracında `approve` (onay akışı yok) `deny` sayılmaz, atlanır. `auto`
+    """Sıraya göre ilk eşleşen kural. Okuma aracında `approve` / `second` (onay akışı yok) `deny` sayılmaz, atlanır;
+    `second` kanala göre (`_second_in`). `auto`
     ikinci turda: daraltan bir kural (`deny` / `approve`) eşleştiyse o geçerlidir; yalnızca yazma aracında ve
     `task` kanalında."""
     ordered = sorted(rules, key=lambda r: r.position)
@@ -130,12 +143,12 @@ def evaluate(rules: list[ToolRule] | tuple[ToolRule, ...], connection: str, tool
     for rule in ordered:
         if rule.effect == "auto" or not applies(rule, connection, tool, assistant, channel):
             continue
-        if rule.effect == "approve" and not write:
+        if rule.effect in ("approve", "second") and not write:
             continue
         if all(condition_holds(c, arguments) for c in rule.conditions):
-            first = Verdict(rule, rule.effect)
+            first = Verdict(rule, rule.effect if rule.effect != "second" else _second_in(channel))
             break
-    if first.effect in ("deny", "approve") or not write or channel not in AUTO_CHANNELS:
+    if first.effect in ("deny", "approve", "second") or not write or channel not in AUTO_CHANNELS:
         return first
     for rule in ordered:
         if rule.effect == "auto" and applies(rule, connection, tool, assistant, channel) \

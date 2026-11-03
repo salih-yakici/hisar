@@ -100,5 +100,11 @@
   "Kural geçersiz: aracın bağlantıda olduğunu, sayı koşullarına sayı girdiğini ve “Onay iste”yi yalnızca yazma aracında kullandığını kontrol et.": "Invalid rule: check that the tool exists on the connection, numeric conditions have numbers, and “Require approval” is used only on write tools.",
   "Kural sınırına ulaştın. Kullanılmayan bir kuralı silip tekrar dene.": "You've reached the rule limit. Delete an unused rule and try again.",
   "Görevde kendisi yapsın": "Do it automatically in tasks",
-  "Yalnızca otonom görevlerde ve kademe 3'e onaylanmış görevde: koşula uyan yazma onay beklemeden yapılır. Engelle ve Onay iste kuralları her zaman önce gelir.": "Only in autonomous tasks approved for level 3: a matching write runs without waiting for approval. Block and Require approval rules always come first."
+  "Yalnızca otonom görevlerde ve kademe 3'e onaylanmış görevde: koşula uyan yazma onay beklemeden yapılır. Engelle ve Onay iste kuralları her zaman önce gelir.": "Only in autonomous tasks approved for level 3: a matching write runs without waiting for approval. Block and Require approval rules always come first.",
+  "Onaylayıcılar": "Approvers",
+  "Kim onaylar?": "Who approves?",
+  "Seçmezsen işlemi isteyenden başka herhangi bir yönetici onaylar.": "If you choose no one, any admin other than the requester can approve.",
+  "Yöneticiler yükleniyor…": "Loading admins…",
+  "İkinci kişi onaylar": "Second person approves",
+  "Dört göz: kullanıcı onaylayınca işlem bir de başka bir yöneticinin onayına gider; ikisi onaylamadan çalışmaz ve düzenlenemez. Portal sohbetinde ve görevde geçerli; API ve gömülü pencerede bu işlem yapılmaz.": "Four eyes: after the user approves, the action also goes to another admin; it doesn't run until both approve, and it can't be edited. Applies in portal chat and tasks; in the API and embedded window this action isn't performed."
 }

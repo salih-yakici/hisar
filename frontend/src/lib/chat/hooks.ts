@@ -8,6 +8,8 @@ import {
   conversationKeys,
   myConversationsQueryOptions,
   myUsageQueryOptions,
+  requestSecondApproval,
+  secondApprovalQueryOptions,
   conversationsQueryOptions,
   conversationQueryOptions,
   sendConversationMessage,
@@ -135,3 +137,20 @@ export function useDeleteAllConversations() {
 
 /** Araçların okunur adları (kabukta bir kez): adım ve onay kartı katalogdaki adla görünür. */
 export const useToolLabels = () => useQuery(toolLabelsQueryOptions)
+
+/** İkinci onay durumu (KK-B): beklerken 10 sn'de bir yenilenir (başka yönetici Onay istekleri'nden karar verir). */
+export function useSecondApproval(actionId: string, enabled: boolean) {
+  return useQuery({
+    ...secondApprovalQueryOptions(actionId),
+    enabled,
+    refetchInterval: (q) => (q.state.data?.state === "pending" ? 10_000 : false),
+  })
+}
+
+export function useRequestSecondApproval() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: requestSecondApproval,
+    onSuccess: (data, vars) => queryClient.setQueryData(secondApprovalQueryOptions(vars.actionId).queryKey, data),
+  })
+}

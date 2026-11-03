@@ -93,3 +93,21 @@ async def test_member_and_other_tenant_cannot_see(client, idp, world, mcp_gw, re
     await _setup(client, idp, world, slug="globex")
     assert (await client.get("/mcp/rules")).json() == []
     assert (await client.delete(f"/mcp/rules/{rule_id}", headers=CSRF)).status_code == 404
+
+
+async def test_second_rule_needs_another_admin_and_admin_approvers(client, idp, world, mcp_gw, resolver):
+    """KK-B: "İkinci kişi onaylar" kurumda en az iki yönetici ister; onaylayıcılar yönetici olmalı; denemede sonuç
+    kanala göre (portal second, API deny)."""
+    t, c = await _ready(client, idp, world, mcp_gw, resolver)
+    r = await client.post("/mcp/rules", json=_rule(c, effect="second", name="Dört göz"), headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "four_eyes_needs_two_admins")
+    second = world.add_user(t, "u-ikinci", role=Role.ADMIN)
+    member = world.add_user(t, "u-uye", role=Role.MEMBER)
+    r = await client.post("/mcp/rules", json=_rule(c, effect="second", approvers=[str(member.id)]), headers=CSRF)
+    assert r.json()["error"]["code"] == "tool_rule_invalid"                        # üye onaylayıcı olamaz
+    r = await client.post("/mcp/rules", json=_rule(c, effect="second", approvers=[str(second.id)]), headers=CSRF)
+    assert r.status_code == 201 and r.json()["approvers"] == [str(second.id)]
+    probe = {"connection": c["slug"], "tool": "izin_talebi_olustur", "arguments": {"gun": 9}}
+    assert (await client.post("/mcp/rules/test", json=probe, headers=CSRF)).json()["effect"] == "second"
+    api = {**probe, "channel": "api"}
+    assert (await client.post("/mcp/rules/test", json=api, headers=CSRF)).json()["effect"] == "deny"

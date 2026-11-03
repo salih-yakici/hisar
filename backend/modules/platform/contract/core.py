@@ -228,6 +228,10 @@ class Approvals(Protocol):
 
     async def list(self, pending: bool) -> list[ChangeRequest]: ...
 
+    async def admins(self) -> list[tuple[UUID, str, str]]:
+        """Kurumun owner/admin'leri: (kullanıcı kimliği, subject, e-posta) — onaylayıcı seçimi ve denetimi."""
+        ...
+
     async def decide(self, request_id: UUID, status: str, decided_by: str, note: str | None) -> ChangeRequest:
         """Bekleyen isteği sonuçlandırır + denetim; onay / retse isteyene e-posta işi."""
         ...

@@ -4,6 +4,30 @@
  */
 
 export interface paths {
+    "/actions/{action_id}/second-approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Second Approval
+         * @description Yalnızca işlemi isteyen (başkasının işlemi 404).
+         */
+        get: operations["second_approval_actions__action_id__second_approval_get"];
+        put?: never;
+        /**
+         * Request Second Approval
+         * @description İkinci onaya gönder: Onay istekleri'ne düşer, onaylayabilecek yöneticilere e-posta gider.
+         */
+        post: operations["request_second_approval_actions__action_id__second_approval_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/activity": {
         parameters: {
             query?: never;
@@ -4059,6 +4083,26 @@ export interface components {
                 [key: string]: components["schemas"]["ToolLabelOut"];
             };
         };
+        /**
+         * ChangeActionOut
+         * @description `agent_action` isteğinin işlemi (KK-B): onaylayan kartta tam hâlini görür (okunur alanlar, kod bloğu).
+         */
+        ChangeActionOut: {
+            /** Arguments */
+            arguments: {
+                [key: string]: unknown;
+            };
+            /** Assistant */
+            assistant: string;
+            /** Catalog */
+            catalog?: string | null;
+            /** Connection */
+            connection: string;
+            /** Connection Name */
+            connection_name: string;
+            /** Tool */
+            tool: string;
+        };
         /** ChangeDecisionIn */
         ChangeDecisionIn: {
             /** Note */
@@ -4075,9 +4119,11 @@ export interface components {
         };
         /**
          * ChangeRequestOut
-         * @description Dört göz isteği (ADR-052). Dondurulmuş içerik (payload) dönmez; özet döner.
+         * @description Dört göz isteği (ADR-052). Dondurulmuş içerik (payload) dönmez; özet döner — asistan işleminde (KK-B)
+         *     onaylanacak işlemin kendisi `action`'da (onaylayan neyi onayladığını tam görmeli).
          */
         ChangeRequestOut: {
+            action?: components["schemas"]["ChangeActionOut"] | null;
             /**
              * Created At
              * Format: date-time
@@ -4103,7 +4149,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "assistant_publish" | "assistant_promote" | "mcp_write_tools" | "skill_publish" | "tool_rules" | "publish_rules" | "task_autonomy";
+            kind: "assistant_publish" | "assistant_promote" | "mcp_write_tools" | "skill_publish" | "tool_rules" | "publish_rules" | "task_autonomy" | "agent_action";
             /**
              * Mine
              * @default false
@@ -4241,6 +4287,11 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+            /**
+             * Four Eyes
+             * @default false
+             */
+            four_eyes: boolean;
             /**
              * Id
              * Format: uuid
@@ -6344,6 +6395,32 @@ export interface components {
             /** Chunks */
             chunks: components["schemas"]["SearchChunkOut"][];
         };
+        /** SecondApprovalIn */
+        SecondApprovalIn: {
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * SecondApprovalOut
+         * @description Asistan işleminin ikinci onayı (KK-B): isteyenin kartı. `approvers`: onaylayabilecek yöneticilerin e-postası.
+         */
+        SecondApprovalOut: {
+            /** Approvers */
+            approvers: string[];
+            /** Decided At */
+            decided_at?: string | null;
+            /** Decided By */
+            decided_by?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Request Id */
+            request_id?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "none" | "pending" | "approved" | "rejected" | "withdrawn" | "expired" | "stale" | "closed";
+        };
         /** ServiceStatusOut */
         ServiceStatusOut: {
             /** Name */
@@ -6696,6 +6773,11 @@ export interface components {
             connection: string;
             /** Expires At */
             expires_at: string | null;
+            /**
+             * Four Eyes
+             * @default false
+             */
+            four_eyes: boolean;
             /**
              * Run Id
              * Format: uuid
@@ -7235,6 +7317,8 @@ export interface components {
          * @description Kurum kuralı (ADR-049): bağlantının aracı (ya da "*") + koşullar (hepsi) + sonuç; ilk eşleşen karar verir.
          */
         ToolRuleIn: {
+            /** Approvers */
+            approvers?: string[];
             /** Assistants */
             assistants?: string[];
             /** Channels */
@@ -7247,7 +7331,7 @@ export interface components {
              * Effect
              * @enum {string}
              */
-            effect: "allow" | "approve" | "deny" | "auto";
+            effect: "allow" | "approve" | "deny" | "auto" | "second";
             /**
              * Enabled
              * @default true
@@ -7268,6 +7352,8 @@ export interface components {
         };
         /** ToolRuleOut */
         ToolRuleOut: {
+            /** Approvers */
+            approvers?: string[];
             /** Assistants */
             assistants?: string[];
             /** Channels */
@@ -7280,7 +7366,7 @@ export interface components {
              * Effect
              * @enum {string}
              */
-            effect: "allow" | "approve" | "deny" | "auto";
+            effect: "allow" | "approve" | "deny" | "auto" | "second";
             /**
              * Enabled
              * @default true
@@ -7336,7 +7422,7 @@ export interface components {
         /** ToolRuleTestOut */
         ToolRuleTestOut: {
             /** Effect */
-            effect: ("allow" | "approve" | "deny" | "auto") | null;
+            effect: ("allow" | "approve" | "deny" | "auto" | "second") | null;
             /** Message */
             message: string | null;
             /** Rule Id */
@@ -7632,6 +7718,72 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    second_approval_actions__action_id__second_approval_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                action_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecondApprovalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_second_approval_actions__action_id__second_approval_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                action_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecondApprovalIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecondApprovalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     activity_activity_get: {
         parameters: {
             query?: never;

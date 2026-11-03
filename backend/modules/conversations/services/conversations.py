@@ -187,7 +187,8 @@ class ConversationService:
                                          "arguments": p.arguments, "expires_at": p.expires_at.isoformat(),
                                          **({"via": list(p.via)} if p.via else {}),
                                          **({"catalog": p.catalog} if p.catalog else {}),
-                                         **({"title": p.title} if p.title else {})}}
+                                         **({"title": p.title} if p.title else {}),
+                                         **({"four_eyes": True} if p.four_eyes else {})}}
         elif answer.action is not None:
             stored_action = {"decision": {"id": str(answer.action.id), "status": answer.action.status}}
         turn = [StoredMessage(0, "user", question),

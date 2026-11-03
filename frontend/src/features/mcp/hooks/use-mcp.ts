@@ -4,6 +4,7 @@ import {
   catalogQueryOptions,
   connect,
   apiDetailQueryOptions,
+  approversQueryOptions,
   assistantsQueryOptions,
   connectApi,
   previewApi,
@@ -81,6 +82,7 @@ export function useDeleteConnection() {
 // --- kurum araç kuralları (ADR-049) ---
 export const useToolRules = () => useQuery(rulesQueryOptions)
 export const useRuleAssistants = () => useQuery(assistantsQueryOptions)
+export const useRuleApprovers = (enabled: boolean) => useQuery({ ...approversQueryOptions, enabled })
 export const useConnectionImpact = (connection: string, enabled: boolean) =>
   useQuery({ ...impactQueryOptions(connection), enabled })
 

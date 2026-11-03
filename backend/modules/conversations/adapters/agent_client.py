@@ -311,7 +311,7 @@ def _pending(meta: dict) -> PendingActionInfo | None:
                                  raw["arguments"] if isinstance(raw.get("arguments"), dict) else {},
                                  datetime.fromisoformat(str(raw["expires_at"])),
                                  tuple(str(v)[:80] for v in raw.get("via") or () if isinstance(v, str))[:3],
-                                 _label(raw.get("catalog")), _label(raw.get("title")))
+                                 _label(raw.get("catalog")), _label(raw.get("title")), raw.get("four_eyes") is True)
     except (KeyError, ValueError):
         return None
 

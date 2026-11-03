@@ -107,6 +107,7 @@ class TaskApprovalOut(BaseModel):
     arguments: dict
     expires_at: datetime | None
     since: datetime
+    four_eyes: bool = False             # kurum kuralı ikinci onay istedi (KK-B): onaylanınca koşu kendiliğinden sürer
 
 
 class TaskTriggerIn(BaseModel):
@@ -218,3 +219,17 @@ class TaskDecisionIn(BaseModel):
     decision: Literal["approve", "reject", "edit", "respond"]
     args: dict | None = None
     message: str | None = Field(default=None, max_length=500)
+
+
+class SecondApprovalIn(BaseModel):
+    note: str | None = Field(default=None, max_length=300)
+
+
+class SecondApprovalOut(BaseModel):
+    """Asistan işleminin ikinci onayı (KK-B): isteyenin kartı. `approvers`: onaylayabilecek yöneticilerin e-postası."""
+    state: Literal["none", "pending", "approved", "rejected", "withdrawn", "expired", "stale", "closed"]
+    approvers: list[str]
+    request_id: UUID | None = None
+    decided_by: str | None = None
+    note: str | None = None
+    decided_at: datetime | None = None
