@@ -24,7 +24,8 @@ import {
 import { k } from "@/lib/i18n"
 import { useSessionState } from "@/lib/session-state"
 import { ConversationList } from "./conversation-list"
-import { ChatSidebar, fold } from "./chat-sidebar"
+import { ChatSidebar } from "./chat-sidebar"
+import { fold } from "./fold"
 import { GENERAL_VALUE } from "./target-picker"
 
 const COLLECTION_PREFIX = "collection:"

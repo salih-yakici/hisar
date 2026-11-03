@@ -1,5 +1,6 @@
 import { Trash2Icon } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { cn } from "cn"
 
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
@@ -56,7 +57,7 @@ export function ConversationList({
   }
   return (
     <div className="flex min-h-0 flex-col gap-3">
-      <nav aria-label={t("Sohbet geçmişi")} className="flex min-h-0 flex-col gap-4 overflow-y-auto">
+      <nav aria-label={t("Sohbet geçmişi")} className="flex min-h-0 flex-col gap-3 overflow-y-auto">
         {groupByDay(conversations, now).map((group) => (
           <section key={group.key} className="flex flex-col gap-1">
             <h3 className="px-2 text-xs font-medium text-muted-foreground">{t(GROUP_LABELS[group.key])}</h3>
@@ -69,7 +70,7 @@ export function ConversationList({
                     aria-current={c.id === activeId ? "true" : undefined}
                     className="flex min-w-0 flex-1 flex-col items-start rounded-md px-2 py-1.5 text-left outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-accent"
                   >
-                    <span className="w-full truncate text-sm">{c.title}</span>
+                    <span className="w-full truncate text-[13px]">{c.title}</span>
                     {c.target_name && <span className="sr-only">, </span>}
                     {c.target_name && (
                       <span className="w-full truncate text-xs text-muted-foreground">{c.target_name}</span>
@@ -78,7 +79,11 @@ export function ConversationList({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-8 shrink-0 text-muted-foreground"
+                    // Silme ikonu satıra gelince, odakta ve açık sohbette; dokunmatikte hep görünür
+                    className={cn(
+                      "size-8 shrink-0 text-muted-foreground opacity-0 group-hover/item:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
+                      c.id === activeId && "opacity-100"
+                    )}
                     aria-label={t("{{title}} sohbetini sil", { title: c.title })}
                     onClick={() => void onDelete(c.id)}
                   >

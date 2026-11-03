@@ -84,35 +84,42 @@ describe("Sohbet geçmişi", () => {
 })
 
 describe("Sohbet paneli", () => {
-  const assistants = [{ id: "a1", slug: "ik", name: "İK", description: "İzin ve bordro" }]
-  it("genel asistan en üstte, altında asistanlar; kapalıysa genel yok; seçim çağırana", async () => {
+  const assistants = [
+    { id: "a1", slug: "ik", name: "İK", description: "İzin ve bordro" },
+    { id: "a2", slug: "zafiyet", name: "Zafiyet etki analizi" },
+  ]
+  const sidebar = (value: string, generalEnabled: boolean, onPick = vi.fn()) => (
+    <ChatSidebar
+      value={value}
+      generalEnabled={generalEnabled}
+      assistants={assistants}
+      onPick={onPick}
+      onNew={() => {}}
+      history={null}
+    />
+  )
+
+  it("seçici açık hedefi gösterir; aranır, klavyeyle seçilir; genel asistan önde", async () => {
     const onPick = vi.fn()
-    const { rerender } = render(
-      <ChatSidebar
-        value="general"
-        generalEnabled
-        assistants={assistants}
-        onPick={onPick}
-        onNew={() => {}}
-        history={null}
-      />
-    )
-    const nav = screen.getByRole("navigation", { name: "Kiminle konuşacağını seç" })
-    const rows = within(nav).getAllByRole("button")
-    expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining("Genel asistan"), "İKİzin ve bordro"])
-    expect(rows[0]).toHaveAttribute("aria-current", "true")
-    await userEvent.click(rows[1])
-    expect(onPick).toHaveBeenCalledWith("a1")
-    rerender(
-      <ChatSidebar
-        value="a1"
-        generalEnabled={false}
-        assistants={assistants}
-        onPick={onPick}
-        onNew={() => {}}
-        history={null}
-      />
-    )
-    expect(screen.queryByText("Genel asistan")).toBeNull()
+    render(sidebar("general", true, onPick))
+    const trigger = screen.getByRole("button", { name: "Kiminle konuşacağını seç" })
+    expect(trigger).toHaveTextContent("Genel asistan")
+    await userEvent.click(trigger)
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+      expect.stringContaining("Genel asistan"),
+      "İKİzin ve bordro",
+      "Zafiyet etki analizi",
+    ])
+    await userEvent.type(screen.getByRole("combobox"), "zafıyet")
+    expect(screen.getAllByRole("option")).toHaveLength(1)
+    await userEvent.keyboard("{Enter}")
+    expect(onPick).toHaveBeenCalledWith("a2")
+    expect(screen.queryByRole("listbox")).toBeNull()
+  })
+
+  it("genel asistan kapalıysa seçenek yok", async () => {
+    render(sidebar("a1", false))
+    await userEvent.click(screen.getByRole("button", { name: "Kiminle konuşacağını seç" }))
+    expect(screen.queryByRole("option", { name: /Genel asistan/ })).toBeNull()
   })
 })

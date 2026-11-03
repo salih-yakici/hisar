@@ -75,10 +75,12 @@
   "En alta in": "Jump to latest",
   "Kiminle konuşacağını seç": "Choose who to talk to",
   "Yazı, özet, çeviri; kurum belgelerine bağlı değil": "Writing, summaries, translation; not connected to company documents",
-  "Asistanlarım": "My agents",
   "Sohbetler": "Chats",
   "Asistanlar ve geçmiş": "Agents and history",
   "Geçmişte ara…": "Search history…",
   "Sohbet geçmişinde ara": "Search chat history",
-  "“{{query}}” ile eşleşen sohbet yok.": "No chats match “{{query}}”."
+  "“{{query}}” ile eşleşen sohbet yok.": "No chats match “{{query}}”.",
+  "Asistan ara": "Search agents",
+  "Asistan ara…": "Search agents…",
+  "Eşleşen asistan yok.": "No matching agents."
 }
