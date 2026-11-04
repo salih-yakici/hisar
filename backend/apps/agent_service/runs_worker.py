@@ -44,8 +44,6 @@ from modules.platform.adapters.pg_directory import PgTenantIds  # noqa: E402
 from modules.platform.adapters.pg_limits import PgTenantLimits  # noqa: E402
 from modules.studio.adapters.catalog_files import load_skills  # noqa: E402
 
-WORKER_RUNS = 4           # bu kopyada aynı anda koşu (kiracı sınırı ayrıca ortak kapıda, ADR-050)
-
 
 async def main() -> None:
     configure_logging("runs-worker")
@@ -58,7 +56,9 @@ async def main() -> None:
                             mcp_hints=load_mcp_hints(settings.catalog_dir / "mcp" / "catalog.yaml"))
     engine = make_engine()
     state.sessions = async_sessionmaker(engine, expire_on_commit=False)
-    state.checkpointers = TenantCheckpointers(conninfo(get_settings().database_url))   # ADR-064
+    # ADR-064
+    state.checkpointers = TenantCheckpointers(conninfo(get_settings().database_url),
+                                              get_settings().checkpoint_pool_max)
     state.file_store = build_file_store(settings, state.sessions)
     state.marketplace_source = build_marketplace_source(settings, state)
     state.http = httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=settings.litellm_timeout_s)
@@ -76,7 +76,7 @@ async def main() -> None:
         loop.add_signal_handler(sig, stop.set)
     with metrics.serve(settings.metrics_port):
         # Bölüm = koşunun thread'i: aynı thread'de koşular sırayla (Agent Protocol `enqueue`, adım 8)
-        await durable.launch(RUNS_APP, engine, [Queue(RUNS_QUEUE, worker_concurrency=WORKER_RUNS,
+        await durable.launch(RUNS_APP, engine, [Queue(RUNS_QUEUE, worker_concurrency=settings.runs_worker_concurrency,
                                                       partition_concurrency=1),
                                                 Queue(HARNESS_EVENTS_QUEUE, worker_concurrency=2)],
                              [Schedule("harness.retention", "*/5 * * * *", retention.run)])

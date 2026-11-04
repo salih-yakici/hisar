@@ -88,7 +88,8 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
         app.state.engine = engine
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
         app.state.redis = Redis.from_url(settings.redis_url, decode_responses=True)
-        app.state.checkpointers = TenantCheckpointers(conninfo(settings.database_url))     # görev koşusu dökümü (GK)
+        # görev koşusu dökümü (GK)
+        app.state.checkpointers = TenantCheckpointers(conninfo(settings.database_url), settings.checkpoint_pool_max)
         # İş kuyruğu (DBOS, H17): üretici istemci; bağlantıyı ilk kullanımda açar
         app.state.jobs_client = durable.make_client()
         app.state.documents_bucket = None     # nesne deposu: ilk kullanımda kurulur (dependencies.get_object_store)

@@ -26,7 +26,7 @@ chat_history_tokens = 12000          # ADR-032: sohbet geçmişi penceresi (toke
 agent_max_turns = 64                 # koşu başına araç turu (kod çalıştırma, çok adımlı iş); bağlam bütçesi ayrıca korur
 agent_tool_calls_per_run = 15        # AM: koşu başına araç çağrısı (aynı turdaki paralel çağrılar da sayılır); aşan çağrı reddedilir, model elindekiyle cevap verir; 0 = sınırsız
 agent_calls_per_tool = 6             # AM: koşuda aynı aracın çağrısı (döngüyü tur sınırından önce keser); plan aracı sayılmaz; 0 = sınırsız
-agent_concurrency = 3
+agent_concurrency = 10               # kurumda aynı anda kök koşu (kapı doluysa sırada bekler); alt görevler koşunun payından
 tool_call_timeout_s = 30
 context_chunks = 8
 tools_per_assistant = 6
@@ -45,7 +45,7 @@ sandbox_pids = 128                   # süreç sayısı (fork bombası); tavan 2
 sandbox_disk_mb = 512                # çalışma alanı (/workspace + /tmp, bellekte); tavan 1024
 sandbox_exec_timeout_s = 60          # tek komut; tavan 300
 sandbox_session_ttl_s = 900          # oturum (bir çalıştırma) en çok; tavan 1800
-sandbox_concurrency = 2              # kiracı başına aynı anda açık sandbox
+sandbox_concurrency = 4              # kiracı başına aynı anda açık sandbox (pod başına 1 çekirdek, 1 GB)
 sandbox_output_files_max = 5         # çalıştırma başına teslim edilen çıktı dosyası
 sandbox_output_max_bytes = 26214400  # çıktı dosyası başına (25 MB)
 sandbox_output_retention_days = 7    # üretilen dosya indirme süresi; sonra silinir
@@ -115,15 +115,15 @@ task_full_max_failure_pct = 2        # bu sürede başarısız onaysız yazma or
 task_full_max_lowerings = 0          # bu sürede kademe inişi en çok
 task_full_min_score = 98             # yayındaki sürümün değerlendirmesinde geçme (%)
 task_full_autonomy_allowed = 1       # bayrak: 0 → kurumda kademe 4 kapalı (operatörün durdurması)
-task_tpm = 20000                     # görev anahtarının dakikada token sınırı (LiteLLM tpm_limit); 0 = sınırsız
+task_tpm = 300000                    # görev anahtarının dakikada token sınırı (LiteLLM tpm_limit); 0 = sınırsız
 task_run_max_spend_cents = 0         # görev anahtarının harcama sınırı (kuruş, LiteLLM max_budget); 0 = yok
 task_memory_items = 100              # görev belleğinde (store) en çok kayıt
 task_result_email = 0                # TB3: 1 → görev sonucu (maskeli) sahibine e-postayla; kurum sahibi açar
 upload_per_hour = 20
 # Kurumun model geçidi hızı (LiteLLM takımı, Y12): tek GPU'yu bir kurum doldurmasın. 0 = sınırsız.
 # Değişince: make limits-sync (kurum değeri: make limit-set … → otomatik)
-team_tpm = 200000
-team_rpm = 300
+team_tpm = 2000000                   # 10 eşzamanlı kullanıcı × ağır ajan koşusu (~180 bin token/dk)
+team_rpm = 2000
 search_per_minute = 60
 agent_calls_per_minute = 30
 key_create_per_day = 10
@@ -141,7 +141,7 @@ threads_per_key = 1000              # API anahtarı başına açık thread (Agen
 user_monthly_tokens = 0              # KK: kişi başına aylık token (portal sohbeti, önizleme, görev); 0 = sınırsız, kurum sahibi Analitik'ten
 value_minutes_per_run = 10           # KK-C: değer raporunda bir işin önerilen tahmini kazancı (dk); asistan başına Analitik'ten
 user_budget_warn_pct = 80            # KK: kişiye "aylık sınırına yaklaştın" uyarısı bu yüzdede
-background_runs_per_tenant = 10     # kuyrukta + süren arka plan koşusu (/v1/runs ve thread koşuları; H20)
+background_runs_per_tenant = 20     # kuyrukta + süren arka plan koşusu (/v1/runs ve thread koşuları; H20)
 marketplace_enabled = 0             # MP: 1 → kurum ajan pazaryerini görür; bu aşamada kapalı altyapı (kiracı bazında açılır)
 installations_per_tenant = 20       # MP: kurumun kurulu ajan paketi sayısı
 chat_attachment_max_bytes = 10485760 # ADR-038: sohbete eklenen dosya (10 MB); ham dosya saklanmaz, yalnızca metni

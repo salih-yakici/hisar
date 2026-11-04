@@ -28,6 +28,8 @@ class CoreSettings(BaseSettings):
     migration_database_url: str | None = None
     # DBOS sistem tabloları için ayrı küçük havuz (hisar_core/jobs.py, H17); uygulama havuzunu tüketmez
     dbos_sys_db_pool_size: int = 5
+    # LangGraph checkpoint havuzu, kurum ve süreç başına bağlantı (ADR-064): kurumda 10 eşzamanlı koşunun yazımı
+    checkpoint_pool_max: int = 5
 
     # Gateway adresi. Anahtar alanı bilinçli olarak YOK: servisler müşterinin
     # anahtarını aşağıya geçirir (ADR-009).

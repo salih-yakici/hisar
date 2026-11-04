@@ -44,7 +44,9 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         app.state.mcp_hints = load_mcp_hints(settings.catalog_dir / "mcp" / "catalog.yaml")
         engine = make_engine()
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
-        app.state.checkpointers = TenantCheckpointers(conninfo(get_settings().database_url))   # ADR-064
+        # ADR-064
+        app.state.checkpointers = TenantCheckpointers(conninfo(get_settings().database_url),
+                                                      get_settings().checkpoint_pool_max)
         app.state.file_store = build_file_store(settings, app.state.sessions)     # ADR-042; yoksa None
         app.state.marketplace_source = build_marketplace_source(settings, app.state)   # MP adım 4; yoksa None
         app.state.jobs_client = durable.make_client()  # webhook teslim işi kayıtla aynı transaction'da (H17)

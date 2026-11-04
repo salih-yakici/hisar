@@ -48,7 +48,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `threads_per_key` | tenant | 1000 | API anahtarı başına Agent Protocol thread'i (`thread_limit_reached`, 429); saklama `conversation_retention_days` | **AP — uygulanıyor** |
 | `marketplace_enabled` | tenant | 0 | 1: kurum ajan pazaryerinin kataloğunu ve kurulum uçlarını görür; kapalıyken katalog boş, uçlar 404. Bu aşamada hiçbir kurumda açık değil (MP) | **MP — altyapı** |
 | `installations_per_tenant` | tenant | 20 | Kurumun kurulu ajan paketi; üstü `installation_limit_reached` (429) | **MP — altyapı** |
-| `background_runs_per_tenant` | tenant | 10 | Kuyrukta ve süren arka plan koşusu (`/v1/runs` `background`, thread koşuları); üstü `background_run_limit` (429) | **H20 — uygulanıyor** |
+| `background_runs_per_tenant` | tenant | 20 | Kuyrukta ve süren arka plan koşusu (`/v1/runs` `background`, thread koşuları); üstü `background_run_limit` (429) | **H20 — uygulanıyor** |
 | `chat_attachment_max_bytes` | tenant | 10 MB | portal-api: sohbete eklenen dosya (`document_too_large`) | **ADR-038 — uygulanıyor** |
 | `chat_attachments_per_message` | tenant | 3 | portal-api: ileti başına ek | **ADR-038 — uygulanıyor** |
 | `chat_attachment_chars` | tenant | 60 000 | portal-api: bir dosyanın metni bunda kırpılır; konuşmanın eklerinin toplamı aşarsa `attachment_budget_full`. agent-service ayrıca model bağlamına sığacak kadar kırpar | **ADR-038 — uygulanıyor** |
@@ -57,7 +57,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `agent_max_turns` | tenant | 64 | agent-service: koşu başına araç turu tavanı; asistanın kendi sınırı (sihirbaz › Davranış › Araç turu sınırı, 1–64, varsayılan 8) bunun altında kalır (TB1.3); kaçak döngüye karşı bağlam bütçesi, sandbox oturum süresi | **1.5 — uygulanıyor** |
 | `agent_tool_calls_per_run` | tenant | 15 | Koşu başına araç çağrısı (kök ve alt görevlerin toplamı; süren paralel alt görevler anlık sayılmaz); tur sınırı aynı turdaki paralel çağrıları saymaz. Aşan çağrı reddedilir, model elindekiyle cevap verir (çerçevenin `ToolCallLimitMiddleware`'i); 0 = sınırsız | **AM — uygulanıyor** |
 | `agent_calls_per_tool` | tenant | 6 | Koşuda aynı aracın çağrısı; döngüyü tur sınırından önce keser, aşan çağrı reddedilir, plan aracı sayılmaz; 0 = sınırsız. Çok sayfa ya da çok hesap isteyen kurum yükseltir | **AM — uygulanıyor** |
-| `agent_concurrency` | tenant | 3 | agent-service semaforu (süreç içi) | **1.5 — uygulanıyor** |
+| `agent_concurrency` | tenant | 10 | Kurumun ortak kapısı (Redis; kopyalar arası): aynı anda kök koşu; alt görev / alt asistan koşunun payından (`delegate_parallel_max`) | **1.5 — uygulanıyor** |
 | `tool_call_timeout_s` | tenant | 30 | agent-service | **1.5 — uygulanıyor** |
 | `context_chunks` | tenant | 8 | rag-service `top_k` tavanı | **1.4 — uygulanıyor** |
 | `tools_per_assistant` | tenant | 6 | portal-api asistan formu | **1.6 — uygulanıyor** |
@@ -77,7 +77,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `sandbox_disk_mb` | tenant | 512 | sandbox-service: çalışma alanı tmpfs (tavan 1 024) | **H5 — uygulanıyor** |
 | `sandbox_exec_timeout_s` | tenant | 60 | sandbox-service: tek komut (tavan 300) | **H5 — uygulanıyor** |
 | `sandbox_session_ttl_s` | tenant | 900 | sandbox-service: oturum ömrü (tavan 1 800) | **H5 — uygulanıyor** |
-| `sandbox_concurrency` | tenant | 2 | sandbox-service: kiracı başına açık oturum (`sandbox_busy`) | **H5 — uygulanıyor** |
+| `sandbox_concurrency` | tenant | 4 | sandbox-service: kiracı başına açık oturum (`sandbox_busy`) | **H5 — uygulanıyor** |
 | `sandbox_output_files_max` | tenant | 5 | agent-service: çalıştırma başına teslim edilen dosya | **H5 — uygulanıyor** |
 | `sandbox_output_max_bytes` | tenant | 26 214 400 | agent-service: çıktı dosyası başına | **H5 — uygulanıyor** |
 | `sandbox_output_retention_days` | tenant | 7 | üretilen dosyanın indirme süresi; süpürücü siler | **H5 — uygulanıyor** |
@@ -126,8 +126,8 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `subtask_output_chars` | tenant | 6000 | Alt görev sonucunun orkestratöre giden kısmı | **AM3 (ADR-083) — uygulanıyor** |
 | `guardrail_rules_per_tenant` | tenant | 30 | portal-api `PUT /guardrails` (`guardrail_rule_limit_reached`) | **1.10.6 — uygulanıyor** |
 | `upload_per_hour` | tenant | 20 | portal-api | 1.3 |
-| `team_tpm` | tenant | 200 000 | LiteLLM takımı `tpm_limit` (kurumun tüm anahtarları); onayda ve `make limit-set`/`limits-sync` ile yazılır; 0 = sınırsız | **Y12 — uygulanıyor** |
-| `team_rpm` | tenant | 300 | LiteLLM takımı `rpm_limit`; aynı | **Y12 — uygulanıyor** |
+| `team_tpm` | tenant | 2 000 000 | LiteLLM takımı `tpm_limit` (kurumun tüm anahtarları); onayda ve `make limit-set`/`limits-sync` ile yazılır; 0 = sınırsız | **Y12 — uygulanıyor** |
+| `team_rpm` | tenant | 2000 | LiteLLM takımı `rpm_limit`; aynı | **Y12 — uygulanıyor** |
 | `search_per_minute` | tenant | 60 | portal-api arama denemesi (1.5'te agent-service araç çağrısı) | **1.4 — uygulanıyor** |
 | `agent_calls_per_minute` | tenant | 30 | portal-api "Asistana sor" (API tarafında anahtarın `rpm_limit`'i; agent-service'te Redis 1.9) | **1.5 — portalda uygulanıyor** |
 | `key_create_per_day` | tenant | 10 | portal-api | 1.1 |
@@ -160,7 +160,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `task_full_max_lowerings` | tenant | 0 | kademe 4: bu sürede kademe inişi en çok (0–10) | **OT O4 — uygulanıyor** |
 | `task_full_min_score` | tenant | 98 | kademe 4: yayındaki sürümün değerlendirmesinde geçme % (50–100) | **OT O4 — uygulanıyor** |
 | `task_full_autonomy_allowed` | tenant | 1 | bayrak: 0 → kurumda kademe 4 kapalı (operatörün durdurması) | **OT O4 — uygulanıyor** |
-| `task_tpm` | tenant | 20000 | görev anahtarının LiteLLM `tpm_limit`'i; 0 = sınırsız | **OT O4 — uygulanıyor** |
+| `task_tpm` | tenant | 300 000 | görev anahtarının LiteLLM `tpm_limit`'i; 0 = sınırsız | **OT O4 — uygulanıyor** |
 | `task_run_max_spend_cents` | tenant | 0 | görev anahtarının LiteLLM `max_budget`'ı (kuruş); 0 = yok | **OT O4 — uygulanıyor** |
 | `task_memory_items` | tenant | 100 | görev belleğinde en çok kayıt (0–1000) | **OT O4 — uygulanıyor** |
 | `task_result_email` | tenant | 0 | bayrak: 1 → görevde "Sonucu e-postayla gönder" seçilebilir; cevap kurumun koruma kurallarıyla maskeli gider (`task_result_email_disabled`) | **TB3 — uygulanıyor** |
@@ -275,3 +275,14 @@ Azaltma her zaman serbesttir; gerekçe yine zorunludur.
 | pgvector p95 arama | > 200 ms | Parça sınırı gözden geçirilir |
 | Kiracı token harcaması | bütçenin %80'i | Müşteri uyarılır |
 | İndeksleme kuyruğu | > 50 iş | Yükleme hız sınırı sıkılaştırılır |
+
+### Kapasite planı (2026-11-04, tek H200)
+
+Hedef: kurum başına **10 kullanıcı aynı anda**, demo sonrası en çok iki kurum (20 eşzamanlı kök koşu; H200 ~40
+eşzamanlı kullanıcı). Önerilen değerler buna göre: `agent_concurrency` 10 (alt görevler koşunun payından, en çok
+10 × (1 + 3) = 40 model akışı), `team_tpm` 2 000 000 ve `team_rpm` 2000 (ağır ajan koşusu ~180 bin token/dk),
+`task_tpm` 300 000, `background_runs_per_tenant` 20, `sandbox_concurrency` 4. Süreç ayarları (`.env`, kısıt değil):
+`RUNS_WORKER_CONCURRENCY` 10 (kopya başına arka plan koşusu), `CHECKPOINT_POOL_MAX` 5 (kurum ve süreç başına);
+Postgres `max_connections` 200 (compose). Değerler önerilen varsayılan; sunucuda ölçüldükçe operatör konsolundan
+kurum bazında ayarlanır. Kurumda operatörün daha önce elle verdiği değer varsa yeni varsayılan o kurumda geçmez.
+

@@ -46,6 +46,8 @@ class AgentSettings(CoreSettings):
     webhook_timeout_s: float = 10.0
     # Asistan koşu özetlerinin saklama süresi (ADR-031): sağlık ekranı en çok bu kadar geriye bakar; runs-worker siler
     assistant_run_retention_days: int = Field(default=90, ge=1, le=730)
+    # Bu runs-worker kopyasında aynı anda yürüyen arka plan koşusu (kurumun sınırı ayrıca ortak kapıda, ADR-050)
+    runs_worker_concurrency: int = Field(default=10, ge=1, le=64)
 
 
 @lru_cache

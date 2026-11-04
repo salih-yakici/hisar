@@ -19,7 +19,6 @@ from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 from sqlalchemy.engine import make_url
 
-POOL_MAX = 2              # kiracı başına (checkpoint işlemleri kısa; eşzamanlılık kapısı ayrıca sınırlar)
 POOL_IDLE_S = 60.0        # boşta kalan bağlantı kapanır
 
 
@@ -35,8 +34,9 @@ def conninfo(database_url: str) -> str:
 
 
 class TenantCheckpointers:
-    def __init__(self, conninfo: str) -> None:
-        self._conninfo = conninfo
+    def __init__(self, conninfo: str, pool_max: int = 5) -> None:
+        """`pool_max`: kiracı başına bağlantı (checkpoint işlemleri kısa; eşzamanlılık kapısı ayrıca sınırlar)."""
+        self._conninfo, self._pool_max = conninfo, pool_max
         self._pools: dict[UUID, AsyncConnectionPool] = {}
         self._lock = asyncio.Lock()
 
@@ -55,7 +55,7 @@ class TenantCheckpointers:
                 pool = self._pools.get(tenant_id)
                 if pool is None:
                     pool = AsyncConnectionPool(
-                        self._conninfo, min_size=0, max_size=POOL_MAX, max_idle=POOL_IDLE_S, open=False,
+                        self._conninfo, min_size=0, max_size=self._pool_max, max_idle=POOL_IDLE_S, open=False,
                         configure=partial(_bind, tenant_id), name=f"checkpoint-{tenant_id}",
                         kwargs={"autocommit": True, "row_factory": dict_row, "prepare_threshold": 0})
                     await pool.open()
