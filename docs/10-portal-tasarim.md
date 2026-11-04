@@ -572,7 +572,7 @@ Gruplar koleksiyon erişimini belirler; ilişki ekranda açıklanmalı.
 - **OT O4:** Görevler sayfasında kurum satırı — son 7 günde kendisi yaptığı işlem, **Tam otonomiye izin ver**
   (yalnızca owner), **Tam otonomiyi durdur (n görev)** (yönetici). Görev ayrıntısında hedef kademe (3 ya da 4) şartları,
   kademe 4'te "Kademe 4'te kalma şartları"; **Görev belleği** listesi (sil). Onay kartında **Düzenle** (alanlar
-  türüne göre) ve **Not düş**. Asistan sihirbazı › Davranış'ta **Uzun işte plan yap** (her kanalda; sohbette plan kartı: maddeler, durum, "n/m tamam"), Yetenekler'de **Görevde** › görev belleği (her görev koşusu temiz başlar, AM2).
+  türüne göre) ve **Not düş**. Asistan sihirbazı › Davranış'ta **Uzun işte plan yap** (her kanalda; sohbette plan kartı: maddeler, durum, "n/m tamam"), Görev belleği ayrı anahtar değil (ADR-086): Davranış › **Asistan belleği** açıksa görevden çalışınca o görevin önceki koşularındaki notlar (her görev koşusu temiz başlar, AM2).
 - **Koşu dökümü (GK):** geçmiş satırında "Adımları göster" (yalnızca görevin sahibi; süren koşuda açık gelir): plan kartı,
   adımlar (alt görevler iç içe), onay kartı, cevap. Koşu sürerken 3 sn'de bir yenilenir, üstte "Çalışıyor: <son adım>".
   Onay bölümünde "Koşuyu aç" (`/tasks/<id>?run=<koşu>`), kenar çubuğunda bekleyen onay sayısı. Görev formunda alan

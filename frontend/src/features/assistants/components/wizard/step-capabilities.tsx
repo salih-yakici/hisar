@@ -9,7 +9,6 @@ import { useMcpConnections, useSkills } from "../../hooks/use-assistants"
 import { TOOLS } from "../../tools"
 import { BrowserCard } from "./browser"
 import { CodeExecCard } from "./code-exec"
-import { TaskOptionsCard } from "./task-options"
 import { McpPicker } from "./connections"
 import { DelegatesCard } from "./delegates"
 import { CapabilitySection, StepHead, ToggleCard } from "./parts"
@@ -166,7 +165,6 @@ export function StepCapabilities({
       <McpPicker form={form} />
       <CodeExecCard form={form} available={codeExecAvailable} />
       <BrowserCard form={form} available={browserAvailable} noDomains={browserNoDomains} />
-      <TaskOptionsCard form={form} />
       <DelegatesCard form={form} self={self} />
     </>
   )

@@ -3480,7 +3480,11 @@ plan onayı ve alt görevde görev dalı). TL ilkesi: görev asistanı tetikler;
    görev), kuralları ve skill'leri görevde sohbettekiyle aynı; kurum kuralları ve dört göz asistandan aynen geçer.
 3. **Kod çalıştırma görevde açık** (kanal listesi kalktı); güvenlik gerekçeli kanal sınırı (gömülü pencerede tarayıcı
    yok) kalır. Plan onayı / alt görevdeki görev dalı kalktı (görev koşusu zaten arka plan koşusu, checkpointer'lı).
-4. **Görev belleği** (yalnızca görevde var olan `remember` / `recall`) asistanın belleğine (AM5) taşınacak; ayrı plan.
+4. **Görev belleği asistanın belleğinde** (AM5'e üçüncü kapsam): görev koşusunda, asistanın "Asistan belleği" ayarı
+   açıksa o görevin notları (`remember` / `recall`; araç adları ve ad alanı `("task", <görev>)` aynı — veri taşıma yok,
+   mevcut notlar yerinde). Ayrı `task_memory` anahtarı sihirbazdan kalktı; eski tanımlarda okunur (parmak izi değişmez,
+   sihirbazda "Asistan belleği" açık görünür, kapatılınca ikisi de kapanır). Kurum belleği kapatırsa (`memory_enabled`)
+   görev notları da kapanır. Kullanıcı ve asistan kapsamı görevde açılmaz: AM5 güvenlik kararı (yazma kişi önünde).
 
 **Reddedilen:** runs-worker'a ayrı bağlam boyu ayarı (iki kurulum yaşamaya devam eder, bir sonraki bağımlılıkta yine
 ayrışır); görevde ayrı yetenek seti (aynı asistan iki kanalda farklı davranır).

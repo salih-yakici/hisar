@@ -67,6 +67,30 @@ async def test_opens_only_on_portal_with_user_setting_and_unsealed():
     assert await _open(_assistant(), ctx=Api) is None
 
 
+async def test_task_run_gets_only_its_task_notes_from_the_assistants_memory_setting():
+    """ADR-086: görev ayrı bellek tutmaz; asistanın belleği açıksa görev koşusunda yalnızca o görevin notları
+    (kullanıcı / asistan kapsamı portal sohbetinde kalır). Eski tanımdaki `task_memory` okunur; kurum kapatırsa yok."""
+    store = InMemoryStore()
+
+    async def stores(tenant):
+        return store
+
+    class Task(Ctx):
+        channel = "task"
+
+        class caller:  # noqa: N801
+            tenant_id, user, is_portal_chat, task_id = TENANT, "ayse", False, "gorev-1"
+
+    memory = await open_memory(Task, _assistant(user_memory=False, assistant_memory=True), Limits(), stores, None)
+    assert [s["function"]["name"] for s in memory.schemas()] == ["remember", "recall"]
+    assert "Kaydedildi" in await memory.remember({"key": "CVE-1", "note": "raporlandı"})
+    assert (await store.aget(("task", "gorev-1"), "CVE-1")).value == {"note": "raporlandı"}
+    assert "CVE-1: raporlandı" in await memory.recall({})
+    assert await open_memory(Task, _assistant(user_memory=True), Limits(), stores, None) is None   # kişisel: portalda
+    assert await open_memory(Task, _assistant(user_memory=False, task_memory=True), Limits(), stores, None) is not None
+    assert await open_memory(Task, _assistant(assistant_memory=True), Limits(memory_enabled=0), stores, None) is None
+
+
 async def test_user_can_turn_own_memory_off():
     store = _store()
     await store.aput(settings_namespace(TENANT, "ayse"), "settings", {"off": True})

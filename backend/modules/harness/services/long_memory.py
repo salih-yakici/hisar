@@ -1,4 +1,6 @@
-"""Kullanıcı ve asistan belleği (AM5, ADR-084): LangGraph Store'un anlamsal dizini üstünde.
+"""Asistanın belleği (AM5, ADR-084; ADR-086): LangGraph Store üstünde üç kapsam — kullanıcı ve asistan (anlamsal dizin,
+yalnızca portal sohbeti) ve görev (görev koşusunda o görevin notları: koşular arası "dün neyi yaptım"). Görev ayrı bir
+bellek tutmaz; koşunun hangi göreve ait olduğunu söyler, bellek asistanın ayarıyla açılır.
 
 Ad alanı kiracıyı içerir (store anahtarı kiracı içermez); kullanıcı ve asistan adı özetlenir: ad alanı ayracı ve önek
 eşleşmesi kimliği bozmasın. Kullanıcının notu yazıldığı asistanda kalır: bir sayfadan sızan not başka asistana taşınmaz.
@@ -20,6 +22,8 @@ from modules.harness.domain.agent import Step
 
 log = logging.getLogger("hisar.agent")
 REMEMBER_USER, PROPOSE_MEMORY = "remember_user", "propose_memory"
+REMEMBER, RECALL = "remember", "recall"          # görev kapsamı (OT O4 araç adları korunur: şablon talimatları)
+KEY_MAX, RECALL_MAX = 80, 50
 DIMS = 1024                                 # gömme rolü (göç 0080)
 SETTINGS_KEY = "settings"
 NOT_ALLOWED = "Araç başarısız: bu koşuda bu belleğe yazılamaz. İşlem YAPILMADI."
@@ -40,6 +44,22 @@ PROPOSE_MEMORY_SCHEMA = {"type": "function", "function": {
 MEMORY_HINT = ("Bellek araçları: yalnızca kalıcı tercih ve bilgiyi yaz; geçici ayrıntıyı, sırrı ve özel nitelikli "
                "kişisel veriyi yazma. Yazdığını kullanıcıya kısaca söyle.")
 NOTES_OPEN, NOTES_CLOSE = "<bellek_notlari>", "</bellek_notlari>"
+REMEMBER_SCHEMA = {"type": "function", "function": {
+    "name": REMEMBER,
+    "description": ("Bu görevin sonraki çalışmalarında hatırlaman gereken kısa bir notu kaydet (ör. işlediğin kayıt, "
+                    "verdiğin karar). Aynı anahtar yeniden yazılırsa not güncellenir."),
+    "parameters": {"type": "object", "properties": {
+        "key": {"type": "string", "description": "Kısa, tekil anahtar (ör. kart numarası)"},
+        "note": {"type": "string", "description": "Hatırlanacak not (en çok 500 karakter)"}},
+        "required": ["key", "note"]}}}
+RECALL_SCHEMA = {"type": "function", "function": {
+    "name": RECALL,
+    "description": "Bu görevin önceki çalışmalarında kaydettiğin notları listeler. İşe başlamadan önce çağır.",
+    "parameters": {"type": "object", "properties": {}}}}
+# Görev koşusu temiz thread'de başlar (AM2): önceki koşuların bilgisi yalnızca görevin notlarında
+TASK_MEMORY_HINT = ("Bu bir görev koşusu ve önceki koşuların konuşması bu koşuda yok; bilgisi yalnızca görev "
+                    "belleğinde. İşe başlarken recall ile önceki notlara bak; bitirirken sonraki koşuda "
+                    "gerekecek bulguyu (ör. işlediğin kayıt, raporladığın madde) remember ile kaydet.")
 
 
 def _digest(value: str) -> str:
@@ -61,6 +81,11 @@ def settings_namespace(tenant: Any, user: str) -> tuple[str, str, str]:
 
 def assistant_namespace(tenant: Any, slug: str) -> tuple[str, str, str]:
     return ("assistant", str(tenant), _digest(slug))
+
+
+def task_namespace(task_id: str) -> tuple[str, str]:
+    """Görevin notları (göç 0068'den beri aynı ad alanı; kiracı ayrımı RLS'te, store satırında)."""
+    return ("task", task_id)
 
 
 def note_key(namespace: tuple[str, ...], note: str) -> str:
@@ -91,10 +116,13 @@ class LongMemory:
     add_step: Callable[[Step], Awaitable[None]] | None = None
     assistant_name: str = ""
     member: Callable[[Any, str], Awaitable[bool]] | None = None     # üye silindikten sonra süren koşu yazmasın
+    task_id: str | None = None                  # görev koşusu: o görevin notları (remember / recall)
+    task_items: int = 0                         # kurumun `task_memory_items` sınırı
 
     def schemas(self) -> list[dict]:
         return [*([REMEMBER_USER_SCHEMA] if self.user_on else []),
-                *([PROPOSE_MEMORY_SCHEMA] if self.assistant_on and self.can_propose else [])]
+                *([PROPOSE_MEMORY_SCHEMA] if self.assistant_on and self.can_propose else []),
+                *([REMEMBER_SCHEMA, RECALL_SCHEMA] if self.task_id else [])]
 
     async def _search(self, namespace: tuple[str, ...], query: str) -> list[str]:
         # Portal notu düzeltince vektörü siler (gömme burada, çağıranın anahtarıyla): önce yeniden dizine girer
@@ -147,7 +175,8 @@ class LongMemory:
 
     def tools(self) -> dict[str, tuple[dict, Callable[[dict], Awaitable[str]]]]:
         """Yalnızca bu koşuda yetkili araçlar kayıtlı olur: şemada olmayan araç çalışmaz."""
-        run = {REMEMBER_USER: self.remember_user, PROPOSE_MEMORY: self.propose}
+        run = {REMEMBER_USER: self.remember_user, PROPOSE_MEMORY: self.propose, REMEMBER: self.remember,
+               RECALL: self.recall}
         return {s["function"]["name"]: (s, run[s["function"]["name"]]) for s in self.schemas()}
 
     async def remember_user(self, args: dict) -> str:
@@ -161,6 +190,39 @@ class LongMemory:
         return await self._save(assistant_namespace(self.tenant, self.slug), PROPOSE_MEMORY, args)
 
 
+    async def remember(self, args: dict) -> str:
+        if not self.task_id:
+            return NOT_ALLOWED
+        key = " ".join(str(args.get("key", "")).split())[:KEY_MAX]
+        note = str(args.get("note", "")).strip()[:self.note_chars]
+        if not key or not note:
+            return "Araç başarısız: anahtar ve not gerekli."
+        ns = task_namespace(self.task_id)
+        if await self.store.aget(ns, key) is None and len(await self.store.asearch(ns, limit=self.task_items)) \
+                >= self.task_items:
+            await self._task_step(Step(REMEMBER, {"key": key}, False, "failed"))
+            return (f"Araç başarısız: görev belleği dolu (en çok {self.task_items} not). Eski notları kullanmaya "
+                    "devam et.")
+        await self.store.aput(ns, key, {"note": note})
+        await self._task_step(Step(REMEMBER, {"key": key}, True, None))
+        log.info("agent.tool", extra={"tool": REMEMBER, "ok": True})
+        return f"Kaydedildi: {key}"
+
+    async def recall(self, args: dict) -> str:
+        if not self.task_id:
+            return NOT_ALLOWED
+        items = await self.store.asearch(task_namespace(self.task_id), limit=RECALL_MAX)
+        await self._task_step(Step(RECALL, {}, True, None, count=len(items), empty=not items))
+        log.info("agent.tool", extra={"tool": RECALL, "ok": True, "count": len(items)})
+        if not items:
+            return "Bu görev için kayıtlı not yok."
+        return "\n".join(f"- {i.key}: {(i.value or {}).get('note', '')}" for i in items)
+
+    async def _task_step(self, step: Step) -> None:
+        if self.add_step is not None:
+            await self.add_step(step)
+
+
 def memory_index(embed: Callable[[str], Awaitable[list[float]]]) -> dict:
     """Store'un anlamsal dizini; gömme çağıranın anahtarıyla."""
     async def many(texts: list[str]) -> list[list[float]]:
@@ -172,6 +234,8 @@ async def open_memory(ctx: Any, assistant: Any, limits: Any, stores: Any, embed:
                       member: Any = None) -> LongMemory | None:
     """Bu koşunun belleği ya da None (ayar kapalı, kanal uygun değil, kişisel olarak kapalı, depo açılamadı)."""
     caller, tenant = ctx.caller, ctx.caller.tenant_id
+    if ctx.channel == "task" and caller.task_id:
+        return await _task_memory(ctx, assistant, limits, stores)
     if stores is None or not (assistant.user_memory or assistant.assistant_memory) or assistant.sealed \
             or ctx.channel != "portal" or not caller.is_portal_chat or not caller.user \
             or not await limits.get(tenant, Limit.MEMORY_ENABLED):
@@ -200,5 +264,25 @@ async def memory_context(memory: LongMemory | None, messages: list[dict]) -> tup
     """Ortam bölümüne giden satırlar: yazma kuralı ve soruyla ilgili notlar."""
     if memory is None:
         return ()
+    if memory.task_id:
+        return (TASK_MEMORY_HINT,)
     block = await memory.recalled(str(messages[-1].get("content") or ""))
     return (MEMORY_HINT, *([block] if block else [])) if memory.schemas() else ((block,) if block else ())
+
+
+async def _task_memory(ctx: Any, assistant: Any, limits: Any, stores: Any) -> LongMemory | None:
+    """Görev koşusu (ADR-086): asistanın belleği açıksa yalnızca o görevin notları. Kullanıcı ve asistan kapsamı
+    portal sohbetinde kalır (AM5 güvenlik kararı: yazma görünür, kişi önünde). `task_memory`: eski tanımlarda görev
+    belleği anahtarı (okunur, sihirbazda yok)."""
+    tenant = ctx.caller.tenant_id
+    if stores is None or assistant.sealed or not (assistant.assistant_memory or assistant.task_memory) \
+            or not await limits.get(tenant, Limit.MEMORY_ENABLED):
+        return None
+    try:
+        store = await stores(tenant)
+    except Exception:  # noqa: BLE001 — bellek yoksa koşu sürer
+        log.warning("agent.memory_open_failed", exc_info=True)
+        return None
+    return LongMemory(store, tenant, ctx.caller.user or "", assistant.slug, False, False, False, 0,
+                      await limits.get(tenant, Limit.MEMORY_NOTE_CHARS), 0, 1.0, None, assistant_name=assistant.name,
+                      task_id=str(ctx.caller.task_id), task_items=await limits.get(tenant, Limit.TASK_MEMORY_ITEMS))

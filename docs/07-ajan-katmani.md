@@ -394,8 +394,9 @@ karşılığı). Ajan çalıştırıcısı tek yerde kurulur (`build_runner`): s
 
 **Kademe 4 (OT O4, ADR-076):** `task` + 4 → `approve`; `task_auto` kademe 4'te kural istemez (kullanıcı kimliği ve
 bütçe / tekrar koruması yine şart; `deny` / `approve` kuralı önce). Görev anahtarında LiteLLM `tpm_limit` / `max_budget`.
-Görev belleği araçları (`remember`, `recall`; `AsyncPostgresStore`, `task_memory.py`) asistan ayarıyla her
-görev koşusunda verilir (AM2; önceden kademe 3–4). Ortam talimatı: önceki koşuların bilgisi yalnızca bellekte.
+Görev belleği asistanın belleğinin görev kapsamı (`long_memory.py`, ADR-086): "Asistan belleği" açıksa (eski
+tanımlarda `task_memory`) her görev koşusunda `remember`, `recall` o görevin ad alanında (`AsyncPostgresStore`).
+Ortam talimatı: önceki koşuların bilgisi yalnızca bellekte.
 
 Plan (`TodoListMiddleware`, `write_todos`) asistanın "Uzun işte plan yap" ayarıyla her kanalda, kök çalıştırmada
 açılır (AM2). Adım katmanı çerçevenin aracını olduğu gibi geçirir (`Command` ile `todos` durumu); adım, plan

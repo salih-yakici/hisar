@@ -21,6 +21,7 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
   const turns = useWatch({ control: form.control, name: "max_tool_calls" })
   const codeExec = useWatch({ control: form.control, name: "code_exec" })
   const slug = useWatch({ control: form.control, name: "template_slug" })
+  const legacyTaskMemory = useWatch({ control: form.control, name: "task_memory" })
   const template = templates.find((x) => x.slug === slug)
   const { t } = useTranslation()
   const availableModels = useAvailableModels()
@@ -168,11 +169,15 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
           name="assistant_memory"
           render={({ field }) => (
             <ToggleCard
-              checked={field.value}
-              onChange={field.onChange}
+              // Eski tanımlardaki "görev belleği" (ADR-086) bu ayarın parçası: dokunulmazsa olduğu gibi kalır
+              checked={field.value || legacyTaskMemory}
+              onChange={(on) => {
+                field.onChange(on)
+                if (!on) form.setValue("task_memory", false, { shouldDirty: true })
+              }}
               title={t("Asistan belleği")}
               body={t(
-                "Bu asistana özgü bilgiyi herkes için hatırlar. Yalnızca asistanı düzenleyebilen kişi onay kartıyla ekler."
+                "Bu asistana özgü bilgiyi herkes için hatırlar; yalnızca asistanı düzenleyebilen kişi onay kartıyla ekler. Görevden çalışınca o görevin önceki koşularındaki notları da hatırlar; notlar görev ayrıntısında görünür ve silinebilir."
               )}
             />
           )}

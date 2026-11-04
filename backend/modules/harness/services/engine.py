@@ -69,6 +69,8 @@ from modules.harness.services.harness import (
 from modules.harness.services.harness_tools import DelegateTool, SearchTool
 from modules.harness.services.long_memory import (
     PROPOSE_MEMORY,
+    RECALL,
+    REMEMBER,
     REMEMBER_USER,
     memory_context,
     open_memory,
@@ -77,7 +79,6 @@ from modules.harness.services.run_layers import limit_layer, page_cleanup, plan_
 from modules.harness.services.run_result import add_usage, finish_answer, trace_event
 from modules.harness.services.run_resume import resume_thread, sealed_thread
 from modules.harness.services.subtask_tool import SubTaskTool, scoped_browser
-from modules.harness.services.task_memory import RECALL, RECALL_SCHEMA, REMEMBER, REMEMBER_SCHEMA, MemoryTools
 from modules.harness.services.tool_layers import tool_layers
 from modules.harness.services.tool_middleware import PLAN_TOOL, ApprovalScope, ToolRun, restore_trail
 from modules.harness.services.tool_setup import (
@@ -85,7 +86,6 @@ from modules.harness.services.tool_setup import (
     DELEGATE_TOOL,
     SEARCH_TOOLS,
     SEARCH_TOOLS_SCHEMA,
-    TASK_MEMORY_HINT,
     ToolSetup,
     delegate_schema,
     fit_tool_schemas,
@@ -161,10 +161,8 @@ class AgentEngine:
         web_write = browser is not None and any(n in WEB_WRITE for n in browser.tools())
         delegates = await self._resolver.delegates(tenant, assistant, depth, chain)
         subtasks = assistant.subtasks and depth == 0
-        # Görev belleği (AM2): her görev koşusu kendi thread'inde; koşular arası süreklilik bellekte (her kademede).
+        # Bellek (AM5, ADR-086): asistanın ayarıyla; görev koşusunda o görevin notları (koşular arası süreklilik)
         # Uzun işte plan (AM2): asistan ayarıyla her kanalda, kök çalıştırmada (alt asistan plan yazmaz)
-        task_run = ctx.channel == "task" and bool(ctx.caller.task_id) and depth == 0
-        memory_on = task_run and assistant.task_memory and self._stores is not None
         long_memory = await open_memory(ctx, assistant, self._limits, self._stores, lambda text: self._models.embed(
             caller, self._model_name("embedding"), text), self._members) if depth == 0 else None
         plan_on = assistant.planning and depth == 0
@@ -180,7 +178,7 @@ class AgentEngine:
                    if write == "dry_run" and (any(b.write for b in mcp.values()) or web_write) else ()) + (
                 (CODE_ENVIRONMENT,) if code is not None else ()) + ((BROWSER_HINT,) if browser is not None else ()) + (
                 (READ_ONLY_HINT,) if browser is not None and assistant.browser_read_only else ())
-                + ((TASK_MEMORY_HINT,) if memory_on else ()) + (await memory_context(long_memory, messages)),
+                + (await memory_context(long_memory, messages)),
             # Bağlı sisteme ulaşılamadı: dokümansız asistanda kaynak koruması yok, uydurmasın diye açıkça söylenir
             unreachable=bool(assistant.mcp) and not mcp)
         system_prompt = compose(self._harness, await self._store.tenant_instructions(tenant),
@@ -190,7 +188,7 @@ class AgentEngine:
         result.harness_version = self._harness.version if self._harness else None
         tool_schemas = toolbox.schemas() + ([delegate_schema(delegates)] if delegates else []) + (
             [subtask_schema(assistant)] if subtasks else []) + (
-            [SEARCH_TOOLS_SCHEMA] if spare else []) + ([REMEMBER_SCHEMA, RECALL_SCHEMA] if memory_on else []) + (
+            [SEARCH_TOOLS_SCHEMA] if spare else []) + (
             long_memory.schemas() if long_memory else [])
         fixed = message_tokens({"content": system_prompt}) + estimate_tokens(json.dumps(tool_schemas))
         room = budget - fixed
@@ -317,11 +315,6 @@ class AgentEngine:
         if spare:
             tools[SEARCH_TOOLS] = hisar_tool(SEARCH_TOOLS_SCHEMA, SearchTool(ctx, tool_run, self._setup, spare,
                                                                               middleware.allow))
-        if memory_on:
-            memory = MemoryTools(await self._stores(tenant), str(ctx.caller.task_id),
-                                 await self._limits.get(tenant, Limit.TASK_MEMORY_ITEMS), tool_run.add_step)
-            tools[REMEMBER] = hisar_tool(REMEMBER_SCHEMA, memory.remember)
-            tools[RECALL] = hisar_tool(RECALL_SCHEMA, memory.recall)
         if long_memory is not None:
             long_memory.add_step = tool_run.add_step
             tools.update({n: hisar_tool(schema, call) for n, (schema, call) in long_memory.tools().items()})
