@@ -1,4 +1,5 @@
-import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
+import { useEffect } from "react"
+import { Link, createFileRoute, redirect, useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
 
@@ -6,6 +7,7 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
 import { AssistantMode } from "@/features/assistants/components/playground"
+import { rememberPlayground, restorePlayground } from "@/features/assistants/playground-memory"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { useTenant } from "@/features/tenant/hooks/use-tenant"
 import { QUESTION_NOTICE } from "@/features/tenant/question-notice"
@@ -19,6 +21,11 @@ const searchSchema = z.object({
 
 export const Route = createFileRoute("/_app/playground")({
   validateSearch: searchSchema,
+  // Menüden dönünce (adreste seçim yok) son seçilen asistan ve konuşma açılır
+  beforeLoad: ({ search }) => {
+    const last = restorePlayground(search)
+    if (last) throw redirect({ to: "/playground", search: last, replace: true })
+  },
   component: PlaygroundPage,
 })
 
@@ -30,6 +37,7 @@ function PlaygroundPage() {
   const me = useMe()
   const canManage = me.role === "owner" || me.role === "admin"
   const tenant = useTenant()
+  useEffect(() => rememberPlayground({ assistant, conversation }), [assistant, conversation])
   if (!canManage) {
     // Playground yöneticinin test aracı (ADR-037); çalışanın sohbeti Sohbet ekranında
     return (
