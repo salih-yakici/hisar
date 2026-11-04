@@ -1,3 +1,4 @@
+import { useCallback } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import {
@@ -33,15 +34,28 @@ import {
   updateTask,
 } from "./api"
 
-export const useTasks = () => useQuery(tasksQueryOptions)
+const LIVE = new Set(["queued", "running"])
+/** Liste: bir görevin son koşusu sürerken 5 sn'de bir yenilenir (rozet kendiliğinden değişir). */
+export const useTasks = () =>
+  useQuery({
+    ...tasksQueryOptions,
+    refetchInterval: (q) => (q.state.data?.some((x) => LIVE.has(x.last_run_status ?? "")) ? 5000 : false),
+  })
 export const useTask = (id: string) => useQuery(taskQueryOptions(id))
-/** Geçmiş: henüz koşu yokken (tetik birkaç saniye sürer) ve koşu bitene kadar 5 sn'de bir yenilenir. */
-export const useTaskRuns = (id: string) =>
+/** Görevi yeniden okur (tetik görevi durdurduysa nedeni görünsün). */
+export const useRefreshTask = (id: string) => {
+  const queryClient = useQueryClient()
+  return useCallback(() => void queryClient.invalidateQueries({ queryKey: taskKeys.one(id) }), [queryClient, id])
+}
+/** Geçmiş: henüz koşu yokken (tetik birkaç saniye sürer) ve koşu bitene kadar 5 sn'de bir; "Şimdi çalıştır"dan sonra
+ * yeni koşu gelene dek (`waiting`) 2 sn'de bir yenilenir. */
+export const useTaskRuns = (id: string, waiting = false) =>
   useQuery({
     ...taskRunsQueryOptions(id),
     refetchInterval: (q) => {
+      if (waiting) return 2000
       const runs = q.state.data
-      return !runs?.length || runs.some((r) => r.status === "queued" || r.status === "running") ? 5000 : false
+      return !runs?.length || runs.some((r) => LIVE.has(r.status)) ? 5000 : false
     },
   })
 /** Koşu sürerken 3 sn'de bir; onay beklerken 15 sn; bitince durur. */

@@ -269,9 +269,10 @@ async def test_transcript_only_for_owner_with_steps_and_answer(client, idp, worl
     tid, rid = uuid.UUID(task["id"]), uuid.uuid4()
     world.task_run_records = {(tid, rid): TaskRunRecord("completed", None, {
         "text": "Bitti.", "steps": [{"tool": "write_todos", "ok": True, "arguments": {"todos": []}}],
-        "files": []}, None)}
+        "files": [], "sources": [{"n": 1, "filename": "rapor.pdf"}]}, None)}
     r = await client.get(f"/tasks/{tid}/runs/{rid}/transcript")
     assert r.status_code == 200 and r.json()["answer"] == "Bitti." and r.json()["steps"][0]["tool"] == "write_todos"
+    assert r.json()["sources"] == [{"n": 1, "filename": "rapor.pdf"}]           # atıflar sohbetteki gibi
     assert (await client.get(f"/tasks/{tid}/runs/{uuid.uuid4()}/transcript")).status_code == 404
     tenant, row = world.agent_tasks[tid]
     world.agent_tasks[tid] = (tenant, replace(row, owner_subject="baskasi"))       # yönetici de olsa başkasının

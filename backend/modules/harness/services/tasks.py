@@ -176,7 +176,7 @@ class TaskService:
         if record.status in ("queued", "running") and record.thread_id and self._live_steps is not None:
             steps = await self._live_steps(actor.tenant_id, str(record.thread_id))
         return TaskTranscript(record.status, tuple(steps), output.get("text"), tuple(output.get("files") or ()),
-                              record.error_code)
+                              record.error_code, tuple(output.get("sources") or ()))
 
     async def memory(self, actor: Principal, task_id: UUID) -> list[tuple[str, str, object]]:
         """Görev belleği (OT O4): görevin gördüğü herkes okur (sahibi, yönetici)."""

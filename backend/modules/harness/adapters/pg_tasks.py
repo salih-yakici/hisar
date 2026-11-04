@@ -14,7 +14,9 @@ from modules.harness.domain.tasks import TIMEZONE, AgentTask, TaskApproval, Task
 _COLS = ("id, name, assistant_id, instructions, cron, owner_subject, notify, enabled, paused_reason, last_run_id, "
          "last_run_at, created_at, level, lowered_reason, email_result, "
          "CASE WHEN trigger_secret_enc IS NOT NULL THEN 'signed' "
-         "WHEN trigger_url_hash IS NOT NULL THEN 'secret_url' ELSE 'none' END AS trigger")
+         "WHEN trigger_url_hash IS NOT NULL THEN 'secret_url' ELSE 'none' END AS trigger, "
+         "(SELECT r.status FROM runs r WHERE r.tenant_id = agent_tasks.tenant_id AND r.id = agent_tasks.last_run_id)"
+         " AS last_run_status")
 _PUBLIC = {"pending": "queued", "running": "running", "interrupted": "requires_action", "success": "completed",
            "error": "failed"}
 
@@ -22,7 +24,8 @@ _PUBLIC = {"pending": "queued", "running": "running", "interrupted": "requires_a
 def _task(r) -> AgentTask:
     return AgentTask(r.id, r.name, r.assistant_id, r.instructions, r.cron, r.owner_subject, r.notify, r.enabled,
                      r.paused_reason, r.last_run_id, r.last_run_at, r.created_at, r.level, r.trigger,
-                     r.lowered_reason, r.email_result)
+                     r.lowered_reason, r.email_result,
+                     _PUBLIC.get(r.last_run_status, r.last_run_status) if r.last_run_status else None)
 
 
 class PgTaskRepository:

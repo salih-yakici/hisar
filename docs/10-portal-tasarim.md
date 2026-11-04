@@ -549,11 +549,19 @@ Gruplar koleksiyon erişimini belirler; ilişki ekranda açıklanmalı.
 ## Görevler (ADR-073, OT O1–O2; herkes kendi görevleri, yönetici hepsi)
 
 - **Liste** (`/tasks`): ad, asistan, zamanlama (okunur: "Hafta içi 08:30"), durum (Etkin / Durdu + neden), son
-  çalışma; satırda "Şimdi çalıştır", "Durdur" / "Başlat"; üstte "Görev ekle", "Tümünü durdur" (onay penceresi).
+  çalışma ve son koşunun rozeti (Sırada / Çalışıyor / Tamamlandı / Başarısız / Onay bekliyor; sürerken 5 sn'de bir
+  yenilenir), sahibine "Sonucu gör" (o koşu açık ayrıntı); satırda "Şimdi çalıştır", "Görev geçmişi", "Durdur" /
+  "Başlat"; üstte "Görev ekle", "Tümünü durdur" (onay penceresi).
+- **Şimdi çalıştır:** ayrıntıya geçer (`?after=<önceki son koşu>`); Geçmiş'in başında "Görev başlıyor" satırı, yeni koşu
+  gelince adres `?run=<id>` olur, koşu açılır ve görünür (yenileyince de açık). 60 sn'de gelmezse bekleme biter, neden
+  söylenir (görev durduysa nedeni yukarıda).
 - **Form:** ad, yayındaki asistan, talimat, "Ne zaman çalışsın" (hafta içi / her gün / haftada bir / birkaç saatte bir /
   özel cron), e-posta bildirimi. Açıklama: görev oluşturanın hesabıyla çalışır, yalnızca okur.
-- **Ayrıntı** (`/tasks/<id>`, e-postadaki bağlantı): bilgi, düzenle / sil, geçmiş (durum, süre, adım sayısı, "Cevabı
-  göster", koşu ayrıntısına bağlantı). Boş geçmişte ve süren koşuda 5 sn'de bir yenilenir.
+- **Ayrıntı** (`/tasks/<id>`, e-postadaki bağlantı): bilgi, düzenle / sil, geçmiş (durum, süre, adım sayısı, "Sonucu
+  göster", koşu ayrıntısına bağlantı). Boş geçmişte ve süren koşuda 5 sn'de bir yenilenir. Koşunun sonucu Playground
+  görünümüyle, yeni bileşen yok: solda sohbetin cevap bileşeni (biçimli metin, özet kartları, atıflar, dosyalar) ve
+  onay kartı, yanda Playground'un çalışma paneli (plan, canlı adımlar, kaynaklar). İçerik yalnızca sahibine; başkası
+  cevap metnini görür.
 - **O2:** menü herkese açık; üye kendi görevlerini görür, yönetici hepsini ("Başka bir kullanıcının" etiketi; düzenle
   yalnızca sahibine, "Tümünü durdur" yalnızca yöneticiye). Formda **Yazma** seçimi: "Yalnızca okur" / "Önerir, yazmaz" /
   "Benim onayımla yazar" (yardım metni kademeyi anlatır).

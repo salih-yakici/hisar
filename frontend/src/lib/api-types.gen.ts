@@ -7055,6 +7055,8 @@ export interface components {
             last_run_at: string | null;
             /** Last Run Id */
             last_run_id: string | null;
+            /** Last Run Status */
+            last_run_status?: ("queued" | "running" | "requires_action" | "completed" | "failed") | null;
             /**
              * Level
              * @default 0
@@ -7152,6 +7154,13 @@ export interface components {
              * @default []
              */
             files: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Sources
+             * @default []
+             */
+            sources: {
                 [key: string]: unknown;
             }[];
             /** Status */

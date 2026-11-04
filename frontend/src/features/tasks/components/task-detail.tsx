@@ -1,7 +1,7 @@
-/** Görev ayrıntısı (OT O1–O2): bilgi, düzenle (yalnızca sahibi) / sil, olay tetiği, koşu geçmişi (cevap metni ve
- * kademe 1 önerileri — "Uygula" ile onaylı çalıştırılır; adımlar Analitik › Koşular'da). */
-import { useState } from "react"
-import { Link, useNavigate } from "@tanstack/react-router"
+/** Görev ayrıntısı (OT O1–O2): bilgi, düzenle (yalnızca sahibi) / sil, olay tetiği, koşu geçmişi (sonuç Playground
+ * görünümüyle; kademe 1 önerileri — "Uygula" ile onaylı çalıştırılır; teşhis Analitik › Koşular'da). */
+import { useEffect, useRef, useState } from "react"
+import { Link, useLocation, useNavigate } from "@tanstack/react-router"
 import { CheckCheckIcon, PencilIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -21,38 +22,44 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { errorMessage } from "@/lib/errors"
+import { errorMessage, messageForCode } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
-import { k } from "@/lib/i18n"
 import type { Task, TaskRun } from "../api"
 import { TaskRunView } from "./task-run-view"
-import { useApplyTask, useDeleteTask, useTask, useTaskAssistants, useTaskRuns } from "../hooks"
+import { useApplyTask, useDeleteTask, useRefreshTask, useTask, useTaskAssistants, useTaskRuns } from "../hooks"
 import { TaskForm } from "./task-form"
-import { LEVELS, TaskActions, TaskStatus, useScheduleText } from "./task-parts"
+import { LEVELS, RunStatus, TaskActions, TaskStatus, useOpenNewRun, useScheduleText } from "./task-parts"
 import { TaskAutonomySection } from "./task-autonomy"
 import { TaskMemorySection } from "./task-memory"
 import { TaskTriggerSection } from "./task-trigger"
 
-const RUN: Record<string, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
-  queued: { label: k("Sırada"), tone: "neutral" },
-  running: { label: k("Çalışıyor"), tone: "warning" },
-  completed: { label: k("Tamamlandı"), tone: "success" },
-  failed: { label: k("Başarısız"), tone: "danger" },
-  requires_action: { label: k("Onay bekliyor"), tone: "warning" },
+const WAIT_MS = 60_000
+
+interface RunFocus {
+  /** Açık koşu (adreste) */
+  run?: string
+  /** "Şimdi çalıştır"dan önceki son koşu ("none": hiç yoktu); yeni koşu gelene dek beklenir */
+  after?: string
 }
 
-export function TaskDetail({ taskId, manager, run }: { taskId: string; manager: boolean; run?: string }) {
+export function TaskDetail({ taskId, manager, ...focus }: { taskId: string; manager: boolean } & RunFocus) {
   const task = useTask(taskId)
   if (task.isPending) return <LoadingSkeleton rows={4} />
   if (task.isError) return <ErrorState error={task.error} onRetry={() => task.refetch()} />
-  return <Loaded task={task.data} manager={manager} run={run} />
+  return <Loaded task={task.data} manager={manager} focus={focus} />
 }
 
-function Loaded({ task, manager, run }: { task: Task; manager: boolean; run?: string }) {
+function Loaded({ task, manager, focus }: { task: Task; manager: boolean; focus: RunFocus }) {
   const { t } = useTranslation()
   const assistants = useTaskAssistants()
   const scheduleText = useScheduleText()
   const [editing, setEditing] = useState(false)
+  // Listedeki "Görev geçmişi" (#task-history): içerik yüklendikten sonra geçmişe kaydırılır
+  const hash = useLocation({ select: (l) => l.hash })
+  const history = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (hash === "task-history") history.current?.scrollIntoView?.({ block: "start" })
+  }, [hash])
   const assistant = assistants.data?.find((a) => a.id === task.assistant_id)
   return (
     <div className="flex flex-col gap-6">
@@ -90,11 +97,11 @@ function Loaded({ task, manager, run }: { task: Task; manager: boolean; run?: st
       {(task.mine || manager) && <TaskTriggerSection task={task} canSecretUrl={manager} />}
       {(task.mine || manager) && task.level >= 2 && <TaskAutonomySection task={task} />}
       <TaskMemorySection taskId={task.id} />
-      <section aria-labelledby="task-history" className="flex flex-col gap-3">
+      <section ref={history} aria-labelledby="task-history" className="flex scroll-mt-20 flex-col gap-3">
         <h2 id="task-history" className="text-base font-semibold">
           {t("Geçmiş")}
         </h2>
-        <History task={task} openRun={run} />
+        <History task={task} focus={focus} />
       </section>
       <SidePanel open={editing} onOpenChange={setEditing}>
         {editing && <TaskForm task={task} onDone={() => setEditing(false)} />}
@@ -103,27 +110,86 @@ function Loaded({ task, manager, run }: { task: Task; manager: boolean; run?: st
   )
 }
 
-function History({ task, openRun }: { task: Task; openRun?: string }) {
+function History({ task, focus }: { task: Task; focus: RunFocus }) {
   const { t } = useTranslation()
-  const runs = useTaskRuns(task.id)
+  const navigate = useNavigate({ from: "/tasks/$taskId" })
+  const refreshTask = useRefreshTask(task.id)
+  // Bekleme süresi dolan tetik (önceki son koşuyla): her yeni "Şimdi çalıştır" yeniden bekler
+  const [lateFor, setLateFor] = useState<string>()
+  const late = focus.after !== undefined && lateFor === focus.after
+  const waiting = focus.after !== undefined && !late
+  const runs = useTaskRuns(task.id, waiting)
+  useEffect(() => {
+    // Tetik görevi durdurabilir (üst üste hata, günlük sınır): koşu gelmezse bekleme biter, neden görünür
+    const after = focus.after
+    if (after === undefined) return
+    const timer = setTimeout(() => {
+      setLateFor(after)
+      refreshTask() // durduysa nedeni yukarıda görünür
+    }, WAIT_MS)
+    return () => clearTimeout(timer)
+  }, [focus.after, refreshTask])
+  const newest = runs.data?.[0]
+  const arrived = waiting && newest !== undefined && newest.id !== focus.after
+  useEffect(() => {
+    // Yeni koşu geldi: adres onu gösterir (yenileyince de açık), bekleme biter
+    if (arrived) void navigate({ search: { run: newest.id }, replace: true })
+  }, [arrived, newest, navigate])
+  const setOpen = (id: string, open: boolean) =>
+    void navigate({ search: open ? { run: id } : {}, replace: true, resetScroll: false })
   if (runs.isPending) return <LoadingSkeleton rows={3} />
   if (runs.isError) return <ErrorState error={runs.error} onRetry={() => runs.refetch()} />
-  if (runs.data.length === 0)
+  if (runs.data.length === 0 && !waiting)
     return <EmptyState description={t("Görev henüz çalışmadı. “Şimdi çalıştır” ile hemen deneyebilirsin.")} />
   return (
     <ul className="flex flex-col divide-y rounded-xl border bg-card shadow-xs" aria-label={t("Görev geçmişi")}>
+      {waiting && !arrived && (
+        <li className="flex flex-col gap-2 p-4" aria-busy="true">
+          <span role="status" className="flex items-center gap-2 text-sm">
+            <RunStatus status="queued" />
+            <span className="text-muted-foreground">
+              {t("Görev başlıyor; koşu birkaç saniye içinde burada açılır.")}
+            </span>
+          </span>
+          <Skeleton className="h-16 w-full" />
+        </li>
+      )}
+      {late && (newest === undefined || newest.id === focus.after) && (
+        <li role="status" className="p-4 text-sm text-muted-foreground">
+          {task.enabled
+            ? t("Koşu henüz başlamadı. Birazdan sayfayı yenileyerek yeniden bak.")
+            : t("Koşu başlamadı: görev durduruldu. Durma nedeni yukarıda.")}
+        </li>
+      )}
       {runs.data.map((r) => (
-        <RunRow key={r.id} run={r} task={task} initiallyOpen={r.id === openRun} />
+        <RunRow key={r.id} run={r} task={task} focused={r.id === focus.run} onToggle={(open) => setOpen(r.id, open)} />
       ))}
     </ul>
   )
 }
 
-function RunRow({ run, task, initiallyOpen }: { run: TaskRun; task: Task; initiallyOpen: boolean }) {
+function RunRow({
+  run,
+  task,
+  focused,
+  onToggle,
+}: {
+  run: TaskRun
+  task: Task
+  focused: boolean
+  onToggle: (open: boolean) => void
+}) {
   const { t } = useTranslation()
   const active = run.status === "queued" || run.status === "running" || run.status === "requires_action"
-  const [open, setOpen] = useState(initiallyOpen || (active && task.mine))
+  // Adresteki koşu (bildirim, listedeki "Sonucu gör", yeni çalıştırma) açık ve görünür; gerisi elle açılır
+  const [toggled, setToggled] = useState<boolean>()
+  const open = focused || (toggled ?? (active && task.mine))
+  const row = useRef<HTMLLIElement>(null)
+  useEffect(() => {
+    if (focused) row.current?.scrollIntoView?.({ block: "start", behavior: "smooth" })
+  }, [focused])
   const apply = useApplyTask()
+  const openNewRun = useOpenNewRun()
   const doApply = async () => {
     try {
       await apply.mutateAsync(task.id)
@@ -132,12 +198,16 @@ function RunRow({ run, task, initiallyOpen }: { run: TaskRun; task: Task; initia
       return
     }
     toast.success(t("Görev onaylı çalıştırılıyor; her yazma işlemi onay kutuna düşecek."))
+    await openNewRun(task)
   }
-  const s = RUN[run.status] ?? { label: run.status, tone: "neutral" as const }
+  const toggle = () => {
+    setToggled(!open)
+    onToggle(!open)
+  }
   return (
-    <li className="flex flex-col gap-2 p-4">
+    <li ref={row} className="flex scroll-mt-20 flex-col gap-2 p-4">
       <span className="flex flex-wrap items-center gap-2 text-sm">
-        <StatusBadge tone={s.tone}>{t(s.label)}</StatusBadge>
+        <RunStatus status={run.status} />
         <span className="text-muted-foreground">{formatDateTime(run.created_at)}</span>
         {run.duration_ms != null && (
           <span className="text-muted-foreground">{t("{{s}} sn", { s: Math.round(run.duration_ms / 1000) })}</span>
@@ -150,9 +220,10 @@ function RunRow({ run, task, initiallyOpen }: { run: TaskRun; task: Task; initia
               variant="link"
               size="sm"
               className="h-auto px-0 text-xs"
-              onClick={() => setOpen(!open)}
+              onClick={toggle}
+              aria-expanded={open}
             >
-              {open ? t("Adımları gizle") : t("Adımları göster")}
+              {open ? t("Sonucu gizle") : t("Sonucu göster")}
             </Button>
           )}
           <Link
@@ -205,7 +276,7 @@ function RunRow({ run, task, initiallyOpen }: { run: TaskRun; task: Task; initia
           )}
         </div>
       )}
-      {run.answer ? (
+      {run.answer && !task.mine ? (
         <details className="text-sm">
           <summary className="cursor-pointer text-muted-foreground select-none hover:text-foreground">
             {t("Cevabı göster")}
@@ -213,9 +284,8 @@ function RunRow({ run, task, initiallyOpen }: { run: TaskRun; task: Task; initia
           <p className="mt-2 break-words whitespace-pre-line">{run.answer}</p>
         </details>
       ) : (
-        run.error_code && (
-          <span className="text-xs text-muted-foreground">{t("Hata: {{code}}", { code: run.error_code })}</span>
-        )
+        run.error_code &&
+        !open && <span className="text-xs text-muted-foreground">{messageForCode(run.error_code)}</span>
       )}
     </li>
   )

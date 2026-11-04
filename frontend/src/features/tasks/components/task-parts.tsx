@@ -1,5 +1,6 @@
-/** Görev ekranlarının ortak parçaları: zamanlamanın okunur hâli, durum rozeti, satır eylemleri (OT O1). */
-import { PauseIcon, PlayIcon, ZapIcon } from "lucide-react"
+/** Görev ekranlarının ortak parçaları: zamanlamanın okunur hâli, durum rozetleri, satır eylemleri (OT O1). */
+import { Link, useNavigate } from "@tanstack/react-router"
+import { HistoryIcon, PauseIcon, PlayIcon, ZapIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { StatusBadge } from "@/components/shared/status-badge"
@@ -18,6 +19,28 @@ export const LEVELS = {
   3: k("Kurallara uyanları kendisi yapar"),
   4: k("Bütün yazmaları kendisi yapar"),
 } as const
+
+/** Koşu durumu (geçmiş ve listedeki son koşu aynı rozetle). */
+export const RUN_STATUS: Record<string, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
+  queued: { label: k("Sırada"), tone: "neutral" },
+  running: { label: k("Çalışıyor"), tone: "warning" },
+  completed: { label: k("Tamamlandı"), tone: "success" },
+  failed: { label: k("Başarısız"), tone: "danger" },
+  requires_action: { label: k("Onay bekliyor"), tone: "warning" },
+}
+
+export function RunStatus({ status }: { status: string }) {
+  const { t } = useTranslation()
+  const s = RUN_STATUS[status] ?? { label: status, tone: "neutral" as const }
+  return <StatusBadge tone={s.tone}>{t(s.label)}</StatusBadge>
+}
+
+/** Çalıştırınca görevin geçmişine geçilir; yeni koşu belirince açılır (`after`: tetikten önceki son koşu). */
+export function useOpenNewRun() {
+  const navigate = useNavigate()
+  return (task: Task) =>
+    navigate({ to: "/tasks/$taskId", params: { taskId: task.id }, search: { after: task.last_run_id ?? "none" } })
+}
 
 export function useScheduleText() {
   const { t } = useTranslation()
@@ -56,11 +79,13 @@ export function TaskStatus({ task }: { task: Task }) {
   )
 }
 
-export function TaskActions({ task }: { task: Task }) {
+/** `history`: listede "Görev geçmişi" butonu (ayrıntı sayfasında geçmiş zaten altta). */
+export function TaskActions({ task, history = false }: { task: Task; history?: boolean }) {
   const { t } = useTranslation()
   const run = useRunTask()
   const pause = usePauseTask()
   const resume = useResumeTask()
+  const openNewRun = useOpenNewRun()
   const act = async (fn: () => Promise<unknown>, done: string) => {
     try {
       await fn()
@@ -76,11 +101,28 @@ export function TaskActions({ task }: { task: Task }) {
         size="sm"
         variant="outline"
         disabled={!task.enabled || run.isPending}
-        onClick={() => void act(() => run.mutateAsync(task.id), t("Görev kuyruğa alındı; sonuç geçmişte görünecek."))}
+        onClick={() =>
+          void act(async () => {
+            await run.mutateAsync(task.id)
+            await openNewRun(task)
+          }, t("Görev başlatıldı; adımları burada canlı izleyebilirsin."))
+        }
         aria-label={t("{{name}} görevini şimdi çalıştır", { name: task.name })}
       >
         <ZapIcon aria-hidden /> {t("Şimdi çalıştır")}
       </Button>
+      {history && (
+        <Button size="sm" variant="outline" asChild>
+          <Link
+            to="/tasks/$taskId"
+            params={{ taskId: task.id }}
+            hash="task-history"
+            aria-label={t("{{name}} görev geçmişi", { name: task.name })}
+          >
+            <HistoryIcon aria-hidden /> {t("Görev geçmişi")}
+          </Link>
+        </Button>
+      )}
       {task.enabled ? (
         <Button
           size="sm"

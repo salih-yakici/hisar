@@ -9644,6 +9644,24 @@
             ],
             "title": "Last Run Id"
           },
+          "last_run_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "queued",
+                  "running",
+                  "requires_action",
+                  "completed",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run Status"
+          },
           "level": {
             "default": 0,
             "enum": [
@@ -9879,6 +9897,15 @@
               "type": "object"
             },
             "title": "Files",
+            "type": "array"
+          },
+          "sources": {
+            "default": [],
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Sources",
             "type": "array"
           },
           "status": {

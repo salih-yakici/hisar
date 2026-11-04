@@ -40,6 +40,7 @@ class AgentTask:
     trigger: str = "none"           # none | signed | secret_url (olay tetikleyicisi, OT O2)
     lowered_reason: str | None = None   # kademe 3'ten kendiliğinden inişin nedeni (OT O3)
     email_result: bool = False      # TB3: tamamlanan koşunun cevabı (maskeli) sahibine e-postayla
+    last_run_status: str | None = None  # son koşunun durumu (queued | running | requires_action | completed | failed)
 
 
 @dataclass(frozen=True)
@@ -84,6 +85,7 @@ class TaskTranscript:
     answer: str | None = None
     files: tuple[dict, ...] = ()
     error_code: str | None = None
+    sources: tuple[dict, ...] = ()
 
 
 @dataclass(frozen=True)

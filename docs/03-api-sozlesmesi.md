@@ -794,12 +794,14 @@ DELETE /assistants/{id}                 (owner) → 204  yalnızca arşivden (as
 
 ```
 GET    /tasks                          → [{id, name, assistant_id, instructions, cron, owner_subject, notify, enabled,
-                                           paused_reason, last_run_id, last_run_at, created_at}]
+                                           paused_reason, last_run_id, last_run_at, last_run_status, created_at}]
+                                         (last_run_status: queued | running | requires_action | completed | failed)
 POST   /tasks {name, assistant_id, instructions, cron, notify}  → 201 (zamanlama DBOS'ta; kurulamazsa satır yazılmaz)
 GET    /tasks/{id} · PUT /tasks/{id} · DELETE /tasks/{id} → 204
 POST   /tasks/{id}/pause · /tasks/{id}/resume → görev
 POST   /tasks/{id}/run                 → 202 (DBOS zamanlamasını hemen tetikler; aynı denetimler)
-GET    /tasks/{id}/runs/{run_id}/transcript → durum, adımlar (iç içe, sürende running), cevap, dosyalar; yalnızca görevin sahibi (GK)
+GET    /tasks/{id}/runs/{run_id}/transcript → durum, adımlar (iç içe, sürende running), cevap, dosyalar, kaynaklar
+                                         (cevaptaki [n] atıfları); yalnızca görevin sahibi (GK)
 POST   /tasks/stop-all                 → {count}
 GET    /tasks/{id}/runs?limit=20       → [{id, status, created_at, duration_ms, answer, error_code, steps}]
 ```

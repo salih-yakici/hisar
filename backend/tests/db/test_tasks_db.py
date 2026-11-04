@@ -27,6 +27,12 @@ async def test_task_history_and_counts(app_engine, tenants):
         assert done.answer == "3 açık kart" and done.steps == 2
         assert done.auto == ("mcp:Jira/transition",)                      # OT O3: "kendisi yaptı"
         assert {r.status for r in history} == {"completed", "failed"}
+        assert task.last_run_status is None
+        last = (await s.execute(text("SELECT id FROM runs WHERE tenant_id = :t AND task_id = :task AND status = 'error'"),
+                                {"t": acme, "task": task.id})).scalar_one()
+        await repo.record_fire(task.id, last)
+        assert (await repo.get(task.id)).last_run_status == "failed"           # listede son koşunun durumu
+        assert [x.last_run_status for x in await repo.all() if x.id == task.id] == ["failed"]
         await repo.set_enabled(task.id, False, "Durdu")
         assert (await repo.get(task.id)).paused_reason == "Durdu"
     async with tenant_session(sessions, globex) as s:

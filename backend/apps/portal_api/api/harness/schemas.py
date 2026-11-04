@@ -70,6 +70,7 @@ class TaskOut(BaseModel):
     lowered_reason: str | None = None   # kademe 3'ten kendiliğinden inişin nedeni (OT O3)
     email_result: bool = False
     mine: bool = False               # isteyenin kendi görevi (yalnızca sahibi düzenler, onaylar)
+    last_run_status: Literal["queued", "running", "requires_action", "completed", "failed"] | None = None
 
 
 class TaskRunOut(BaseModel):
@@ -90,6 +91,7 @@ class TaskTranscriptOut(BaseModel):
     answer: str | None = None
     files: list[dict] = []
     error_code: str | None = None
+    sources: list[dict] = []         # cevaptaki [n] atıflarının kaynakları (sohbetteki gibi)
 
 
 class TasksStoppedOut(BaseModel):

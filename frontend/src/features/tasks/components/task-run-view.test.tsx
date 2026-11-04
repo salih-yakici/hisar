@@ -37,7 +37,22 @@ describe("görev koşusu dökümü (GK)", () => {
     view()
     expect(await screen.findByText("Çalışıyor: Dokümanlarda aradı: “envanter”")).toBeTruthy()
     expect(screen.getByRole("region", { name: "Plan" })).toBeTruthy()
+    expect(screen.getByRole("complementary", { name: "Çalışma paneli" })).toBeTruthy()
     expect(screen.getByText(/Alt görev \(research\): Bülteni oku/)).toBeTruthy()
+  })
+
+  it("biten koşuda cevabı sohbetteki gibi biçimli ve atıflı gösterir", async () => {
+    respond({
+      status: "completed",
+      answer: "## Özet\n\n- Kritik açık var [1]",
+      steps: [{ tool: "search_documents", ok: true, arguments: { query: "bülten" } }],
+      sources: [{ n: 1, document_id: "d1", filename: "bulten.pdf", heading_path: [], page_from: null }],
+      files: [],
+    })
+    view()
+    expect(await screen.findByRole("heading", { name: "Özet" })).toBeTruthy()
+    expect(screen.getAllByText(/bulten\.pdf/).length).toBeGreaterThan(0)
+    expect(screen.getByText("Tamamlandı")).toBeTruthy()
   })
 
   it("biten koşuda cevabı gösterir, durum satırı yok", async () => {

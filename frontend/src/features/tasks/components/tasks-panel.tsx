@@ -23,7 +23,7 @@ import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import { useStopAllTasks, useTaskAssistants, useTasks } from "../hooks"
 import { TaskForm } from "./task-form"
-import { LEVELS, TaskActions, TaskStatus, useScheduleText } from "./task-parts"
+import { LEVELS, RunStatus, TaskActions, TaskStatus, useScheduleText } from "./task-parts"
 
 export function TasksPanel({ manager }: { manager: boolean }) {
   const { t } = useTranslation()
@@ -74,15 +74,26 @@ export function TasksPanel({ manager }: { manager: boolean }) {
                   ...(task.mine ? [] : [t("Başka bir kullanıcının")]),
                 ].join(" · ")}
               </span>
-              <span className="text-xs break-words text-muted-foreground">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs break-words text-muted-foreground">
                 {!task.enabled && task.paused_reason
                   ? t("Durma nedeni: {{reason}}", { reason: task.paused_reason })
                   : task.last_run_at
                     ? t("Son çalışma: {{date}}", { date: formatDateTime(task.last_run_at) })
                     : t("Henüz çalışmadı")}
+                {task.last_run_status && <RunStatus status={task.last_run_status} />}
+                {task.last_run_id && task.mine && (
+                  <Link
+                    to="/tasks/$taskId"
+                    params={{ taskId: task.id }}
+                    search={{ run: task.last_run_id }}
+                    className="text-primary underline-offset-4 hover:underline"
+                  >
+                    {t("Sonucu gör")}
+                  </Link>
+                )}
               </span>
             </div>
-            <TaskActions task={task} />
+            <TaskActions task={task} history />
           </li>
         ))}
       </ul>
