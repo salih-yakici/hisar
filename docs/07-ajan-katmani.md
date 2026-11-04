@@ -201,7 +201,7 @@ kendi tanımıyla ölçülür. Arayüzde "Yetenekler" = araçlar + skill'ler (+ 
 
 ## Kod çalıştırma (H5, ADR-042)
 
-`code_exec` açık asistan (portal, önizleme, değerlendirme; H6'dan itibaren API ve gömülü pencere) dört araç alır: `run_code` (Python ya da bash),
+`code_exec` açık asistan her kanalda (portal, önizleme, değerlendirme, API, gömülü pencere, görev — ADR-086) dört araç alır: `run_code` (Python ya da bash),
 `write_file`, `read_file`, `list_files`. Sandbox oturumu ilk kod aracında açılır (`services/code_tools.py`),
 çalıştırma bitince — hata ya da onayda durma dahil — kapanır. Açılışta girdiler kopyalanır: görev skill'lerinin
 dosyaları `skills/<slug>/`, ham sohbet ekleri `input/<ad>` (yalnızca kiracının öneki). `output/` altındakiler
@@ -384,7 +384,13 @@ aynı adımla düşer.
 
 Görev anahtarı (`purpose=task`, `task_id`, sahibin `user`, grupları ve rolü) portal anahtarı gibi kullanıcıyı temsil
 eder (`acts_as_user`: koleksiyon grupları, AY erişimi), kanal `task`. Yazma kararı bu kanalda yok (`deny`): kademe 0,
-yazma araçları modele verilmez; kod çalıştırma kapalı. Koşu `/v1/runs` arka plan yolundan (`runs.task_id`).
+yazma araçları modele verilmez. Koşu `/v1/runs` arka plan yolundan (`runs.task_id`).
+
+**Görev yalnızca tetikler (ADR-086).** Görev asistanın yeteneklerini, kurallarını ve skill'lerini değiştirmez: asistan
+sohbette nasıl çalışıyorsa görevde de öyle (kod çalıştırma, tarayıcı, plan, alt görev aynı ayarlarla). Görevin işi:
+kim adına (sahibinin kimliği ve grupları), ne zaman (zamanlama, olay tetiği, şimdi çalıştır), koşunun durumu, bütçesi,
+bildirimi ve yanında kimse yokken yazmanın kimin onayıyla yapılacağı (kademe; API anahtarındaki yazma kipinin
+karşılığı). Ajan çalıştırıcısı tek yerde kurulur (`build_runner`): sohbet ve runs-worker aynı bağımlılıklarla.
 
 **Kademe 4 (OT O4, ADR-076):** `task` + 4 → `approve`; `task_auto` kademe 4'te kural istemez (kullanıcı kimliği ve
 bütçe / tekrar koruması yine şart; `deny` / `approve` kuralı önce). Görev anahtarında LiteLLM `tpm_limit` / `max_budget`.

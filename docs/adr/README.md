@@ -3096,7 +3096,7 @@ rapor). TL kararı (2026-10-18): tam otonomi tek bir sisteme özel değil, çeki
   belirteci onun, grupları ve rolü) ve agent-service'in `/v1/runs` ucunu arka planda çağırır. Koşu `task` kanalında,
   `runs.task_id` ile; kuyruk, işçi, kurtarma, koşu izi ve webhook aynen. `RUNS_KEY_SECRET` portal-api'ye taşınmadı.
 - **Kademe 0:** `task` kanalında yazma kararı yok (`deny`): yazma araçları modele hiç verilmez; kurum kuralları `task`
-  kanalında da geçerli. Kod çalıştırma görevde kapalı.
+  kanalında da geçerli. Kod çalıştırma görevde kapalı (ADR-086 ile açıldı: görev asistanın yeteneğini değiştirmez).
 - **Bütçe ve durdurma:** `tasks_per_tenant` (20; 0 = kurumda kapalı), `task_runs_per_day` (200); koşu başına mevcut ajan
   sınırları. Durdurma: görev, kurum ("Tümünü durdur"), platform (`tasks_per_tenant=0`). Üst üste `task_failures_to_pause` (3; kurum 1–5) başarısız koşu,
   sahibin çıkması, asistanın silinmesi / yayından kalkması ya da erişimin kalkması görevi durdurur ve sahibine bildirir.
@@ -3463,3 +3463,24 @@ değişen bir kural olmalı.
 **Reddedilen:** kurum geneli tek "dört göz yazma" bayrağı (işleme göre değişmez, her yazmayı yavaşlatır); onaylayanın
 argümanı düzenlemesi (onaylanan ile isteyenin gördüğü ayrışır); API'de ikinci onay (anahtarın arkasında kişi yok).
 
+## ADR-086 — Görev yalnızca tetikler; ajan çalıştırıcısı tek kurulum (2026-11-04)
+
+**Sorun.** Sohbette çalışan asistan görevden çalıştırılınca model çağrılmadan `context_too_long` ile düştü. Sebep:
+`AgentRunner` iki yerde kuruluyordu — istek tarafı (`get_agent_runner`) ve runs-worker (`build_runner`) — ve
+ayrışmıştı: arka planda modelin bağlam boyu verilmiyordu (16384 varsayılanı), sohbette bellek deposu, üye denetimi ve
+otonomi bağlı değildi. Ayrıca görev kanalı asistanın davranışını değiştiriyordu (kod çalıştırma görevde kapalı, ADR-073;
+plan onayı ve alt görevde görev dalı). TL ilkesi: görev asistanı tetikler; asistan kuralları, skill, sandbox görevin
+üzerinde olmaz; modüler monolit ile mimari kararlar arasında boşluk olmaz.
+
+**Karar.**
+1. **Tek kurulum:** `build_runner(state, ...)`; istek tarafı yalnızca FastAPI bağımlılıklarını geçer. `model_context`
+   zorunlu (sessiz varsayılan yok). Test iki yolun aynı bağımlılıklarla kurulduğunu denetler.
+2. **Görevin kapsamı:** kim adına, ne zaman, koşunun durumu / bütçesi / bildirimi, yazmanın onay kipi (kademe 0–4; API
+   anahtarındaki `api_write`'ın görevdeki karşılığı, TL 2026-11-04). Asistanın yetenekleri (kod, tarayıcı, plan, alt
+   görev), kuralları ve skill'leri görevde sohbettekiyle aynı; kurum kuralları ve dört göz asistandan aynen geçer.
+3. **Kod çalıştırma görevde açık** (kanal listesi kalktı); güvenlik gerekçeli kanal sınırı (gömülü pencerede tarayıcı
+   yok) kalır. Plan onayı / alt görevdeki görev dalı kalktı (görev koşusu zaten arka plan koşusu, checkpointer'lı).
+4. **Görev belleği** (yalnızca görevde var olan `remember` / `recall`) asistanın belleğine (AM5) taşınacak; ayrı plan.
+
+**Reddedilen:** runs-worker'a ayrı bağlam boyu ayarı (iki kurulum yaşamaya devam eder, bir sonraki bağımlılıkta yine
+ayrışır); görevde ayrı yetenek seti (aynı asistan iki kanalda farklı davranır).

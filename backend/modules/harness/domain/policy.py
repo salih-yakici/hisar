@@ -76,7 +76,6 @@ def auto_approved(channel: str, api_write: str, auto_tools: tuple[str, ...], too
     return channel == "api" and api_write == "auto" and tool in auto_tools
 
 
-CODE_CHANNELS = frozenset({"portal", "preview", "eval", "api", "embed"})
 # Tarayıcı (TA): görevde de (yazmalar kademe kurallarıyla onaylı); gömülü pencerede yok — sitenin anonim ziyaretçisi
 # kurum adına tarayıcı sürmez
 BROWSER_CHANNELS = frozenset({"portal", "preview", "eval", "api", "task"})
@@ -86,8 +85,8 @@ def browser_tools_allowed(channel: str, assistant_browser: bool) -> bool:
     return assistant_browser and channel in BROWSER_CHANNELS
 
 
-def code_tools_allowed(channel: str, assistant_code_exec: bool) -> bool:
-    """Kod çalıştırma (ADR-042): yan etkisi sandbox'ta kalır; her kanalda (API ve gömülü pencerede dosya teslimi
-    ADR-046 ile)."""
-    return assistant_code_exec and channel in CODE_CHANNELS
+def code_tools_allowed(assistant_code_exec: bool) -> bool:
+    """Kod çalıştırma (ADR-042): yan etkisi sandbox'ta kalır; asistanın ayarıyla her kanalda — görevde de (ADR-086:
+    görev asistanı tetikler, yeteneğini değiştirmez). API ve gömülü pencerede dosya teslimi ADR-046 ile."""
+    return assistant_code_exec
 

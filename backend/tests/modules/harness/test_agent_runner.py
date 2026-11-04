@@ -1236,6 +1236,15 @@ async def test_code_tools_on_api_and_session_only_when_used():
     assert "run_code" in json.dumps(model.calls[0][1]["tools"]) and sandbox.opened == []    # gerekmedi: açılmadı
 
 
+async def test_task_run_gets_the_assistants_code_tools():
+    """ADR-086: görev asistanı tetikler, yeteneğini değiştirmez — asistanda kod çalıştırma açıksa görevde de açık."""
+    import uuid
+    task = replace(CALLER, purpose="task", user="u-ayse", task_id=str(uuid.uuid4()))
+    model = ScriptedModel(answer("x"))
+    await code_runner(model, FakeSandbox(), FakeFiles()).handle(task, body(model="assistant:veri"))
+    assert "run_code" in json.dumps(model.calls[0][1].get("tools", []))
+
+
 async def test_api_key_never_sees_code_step_output():
     model = ScriptedModel(tool_call("run_code", {"code": "print(42)"}), answer("ok"))
     sandbox = FakeSandbox()

@@ -231,7 +231,7 @@ class AgentEngine:
         pausable = (write == "approve" and (any(b.write for b in mcp.values()) or web_write)) or (
             (bool(delegates) or subtasks or assistant.plan_approval) and ctx.approvals_ready
             and channel in ("portal", "api", "embed")) \
-            or ((subtasks or assistant.plan_approval) and channel == "task") or ctx.durable \
+            or ctx.durable \
             or ctx.thread is not None or (long_memory is not None and ctx.approvals_ready)
         # Alt asistan kökün checkpointer'ını iç içe grafik olarak kullanır (LangGraph ad alanı): kendi saver'ı yok
         saver = await self._checkpoints(tenant) if pausable and not nested and self._checkpoints is not None \
