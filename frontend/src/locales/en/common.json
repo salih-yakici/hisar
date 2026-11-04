@@ -169,5 +169,14 @@
   "Kaydedilmemiş değişiklikler var": "You have unsaved changes",
   "Sayfadan çıkarsan bu değişiklikler kaybolur. Kalıp kaydedebilir ya da değişikliklerden vazgeçebilirsin.": "If you leave this page, these changes will be lost. Stay to save them, or discard them.",
   "Sayfada kal": "Stay on page",
-  "Değişikliklerden vazgeç": "Discard changes"
+  "Değişikliklerden vazgeç": "Discard changes",
+  "Bildirimler: {{count}} bekleyen": "Notifications: {{count}} waiting",
+  "Bildirimler": "Notifications",
+  "Bekleyen bir şey yok. Bir görev ya da istek onayını beklediğinde burada görünür.": "Nothing is waiting. When a task or request needs your approval, it shows up here.",
+  "Tarayıcı bildirimleri açık: portal açıkken yeni onay masaüstüne düşer.": "Browser notifications are on: new approvals appear on your desktop while the portal is open.",
+  "Tarayıcı bildirimleri engelli. Açmak için adres çubuğundaki site ayarlarından izin ver.": "Browser notifications are blocked. To turn them on, allow them in the site settings in the address bar.",
+  "Tarayıcı bildirimlerini aç": "Turn on browser notifications",
+  "Görevin onayını bekliyor": "A task is waiting for your approval",
+  "Onayını bekleyen istek": "Request waiting for your approval",
+  "{{who}} istedi": "Requested by {{who}}"
 }

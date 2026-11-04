@@ -589,6 +589,18 @@ Gruplar koleksiyon erişimini belirler; ilişki ekranda açıklanmalı.
 - **Öneriler** (kademe 1): geçmiş satırında "n önerilen yazma işlemi (yapılmadı)" ve araç adları; sahibine **Uygula**
   (görevi bu kez onaylı çalıştırır, işlemler onay kutusuna düşer).
 
+## Bildirim zili
+
+- Üst çubukta, hesap menüsünün yanında; bekleyen varsa sayı (9'dan çoksa "9+"). Liste: **onayını bekleyen görev
+  işlemleri** (herkes kendi görevlerinin; görev adı, bağlantı · işlem, ne zamandan beri) ve yöneticiye **başkalarının
+  Onay istekleri** (dört göz). Tıklayınca görev koşusu (`/tasks/<id>?run=<koşu>`, kart orada) ya da Onay istekleri.
+  Kenar çubuğu sayaçlarıyla aynı sorgular; yeni tablo, okundu kaydı yok — onay verilince madde düşer.
+- **Tarayıcı bildirimi:** zilin altında "Tarayıcı bildirimlerini aç" (izin tarayıcının penceresiyle, yalnızca kullanıcı
+  isteyince); açık / engelli durumu yazılır. Portal sekmesi açıkken (arka planda da) yeni bekleyen masaüstüne düşer;
+  sayfa açılırken var olanlar için bildirim yok, aynı onay bir kez (sekmeler arasında `tag`). Metinde yalnızca ne
+  beklediği ve görevin / isteğin adı, içerik yok. Web Push yok: bildirimi tarayıcı üreticisinin sunucusundan geçirir
+  (veri binadan çıkar); sekme kapalıyken e-posta bildirimi.
+
 ## Asistan arşivi (ADR-074)
 
 - Asistan ayrıntısında "Sil" yerine **"Arşivle"**: onay penceresi etkileri listeler (görevler, alt asistan olarak
