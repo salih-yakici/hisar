@@ -35,11 +35,12 @@ import {
 } from "./api"
 
 const LIVE = new Set(["queued", "running"])
-/** Liste: bir görevin son koşusu sürerken 5 sn'de bir yenilenir (rozet kendiliğinden değişir). */
-export const useTasks = () =>
+/** Liste: bir görevin son koşusu sürerken 5 sn'de bir yenilenir (rozet kendiliğinden değişir); `idleMs` verilirse
+ * boştayken de (portal zili: kendiliğinden duran görev). */
+export const useTasks = (idleMs: number | false = false) =>
   useQuery({
     ...tasksQueryOptions,
-    refetchInterval: (q) => (q.state.data?.some((x) => LIVE.has(x.last_run_status ?? "")) ? 5000 : false),
+    refetchInterval: (q) => (q.state.data?.some((x) => LIVE.has(x.last_run_status ?? "")) ? 5000 : idleMs),
   })
 export const useTask = (id: string) => useQuery(taskQueryOptions(id))
 /** Görevi yeniden okur (tetik görevi durdurduysa nedeni görünsün). */

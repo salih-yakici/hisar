@@ -28,6 +28,7 @@ import type { Task, TaskRun } from "../api"
 import { TaskRunView } from "./task-run-view"
 import { useApplyTask, useDeleteTask, useRefreshTask, useTask, useTaskAssistants, useTaskRuns } from "../hooks"
 import { TaskForm } from "./task-form"
+import { FailureNotice, PausedNotice } from "./task-health"
 import { LEVELS, RunStatus, TaskActions, TaskStatus, useOpenNewRun, useScheduleText } from "./task-parts"
 import { TaskAutonomySection } from "./task-autonomy"
 import { TaskMemorySection } from "./task-memory"
@@ -63,6 +64,7 @@ function Loaded({ task, manager, focus }: { task: Task; manager: boolean; focus:
   const assistant = assistants.data?.find((a) => a.id === task.assistant_id)
   return (
     <div className="flex flex-col gap-6">
+      <PausedNotice task={task} />
       <section className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-base font-semibold">{task.name}</h2>
@@ -84,6 +86,7 @@ function Loaded({ task, manager, focus }: { task: Task; manager: boolean; focus:
             </>
           )}
         </dl>
+        <FailureNotice task={task} />
         <div className="flex flex-wrap items-center gap-2">
           <TaskActions task={task} />
           {task.mine && (

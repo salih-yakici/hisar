@@ -1,5 +1,6 @@
 /**
- * Portal zili (üst çubuk): şu an onayını bekleyenler — görevlerin yazma işlemleri ve başkalarının değişiklik istekleri.
+ * Portal zili (üst çubuk): şu an seni bekleyenler — görevlerin yazma işlemleri, başkalarının değişiklik istekleri ve
+ * kendiliğinden duran görevlerin.
  * Veriyi uygulama düzeni toplar (kenar çubuğu sayaçlarıyla aynı sorgular); onay verilince madde kendiliğinden düşer.
  * Altta tarayıcı bildirimini açma düğmesi (yeni onay masaüstüne düşer).
  */
@@ -61,11 +62,13 @@ export function NotificationBell({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-[min(22rem,calc(100vw-2rem))]">
-        <DropdownMenuLabel>{t("Onayını bekleyenler")}</DropdownMenuLabel>
+        <DropdownMenuLabel>{t("Seni bekleyenler")}</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {count === 0 ? (
           <p className="px-2 py-3 text-sm text-muted-foreground">
-            {t("Bekleyen bir şey yok. Bir görev ya da istek onayını beklediğinde burada görünür.")}
+            {t(
+              "Bekleyen bir şey yok. Bir görev ya da istek onayını beklediğinde, ya da görevin durduğunda burada görünür."
+            )}
           </p>
         ) : (
           <div className="max-h-96 overflow-y-auto">

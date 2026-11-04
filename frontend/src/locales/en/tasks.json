@@ -229,5 +229,14 @@
   "Görev başlatıldı; adımları burada canlı izleyebilirsin.": "Task started; you can follow its steps live here.",
   "{{name}} görev geçmişi": "{{name}} task history",
   "Koşu hatayla bitti.": "The run ended with an error.",
-  "Asistanın cevabı koşu bitince burada görünür; adımları yandan izleyebilirsin.": "The assistant's answer appears here when the run finishes; follow its steps on the side."
+  "Asistanın cevabı koşu bitince burada görünür; adımları yandan izleyebilirsin.": "The assistant's answer appears here when the run finishes; follow its steps on the side.",
+  "Görev dakikalık token sınırına ya da kurumun hız sınırına takıldı. Operatör, kurumun Kısıtlar bölümünden görevin dakikada token sınırını yükseltebilir.": "The task hit its tokens-per-minute limit or the organization's rate limit. The operator can raise the task's tokens-per-minute limit in the organization's Limits section.",
+  "Görevin ya da kurumun harcama bütçesi doldu. Operatör ya da kurum sahibi bütçeyi artırabilir.": "The task's or the organization's spending budget is used up. The operator or the organization owner can raise it.",
+  "Görevin sahibinin bu ayki token bütçesi doldu. Kurum sahibi Analitik › Kullanıcılar'dan bütçeyi artırabilir.": "The task owner's token budget for this month is used up. The organization owner can raise it in Analytics › Users.",
+  "Görevin talimatı ve asistanın araçları modelin sınırını aşıyor. Talimatı kısalt ya da asistandaki bağlı sistem sayısını azalt.": "The task's instructions and the assistant's tools exceed the model's limit. Shorten the instructions or connect fewer systems to the assistant.",
+  "Üst üste {{count}} hata; {{left}} hata daha olursa görev durur._one": "{{count}} failure in a row; {{left}} more and the task stops.",
+  "Üst üste {{count}} hata; {{left}} hata daha olursa görev durur._other": "{{count}} failures in a row; {{left}} more and the task stops.",
+  "Görev kendiliğinden durdu: {{reason}}": "The task stopped on its own: {{reason}}",
+  "Son hata: {{text}}": "Last error: {{text}}",
+  "Sorunu çözdüm, yeniden dene": "I fixed it, try again"
 }

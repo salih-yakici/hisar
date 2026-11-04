@@ -8,8 +8,8 @@ import { useApprovals } from "@/features/approvals/hooks"
 import { UserMenu } from "@/features/auth/components/user-menu"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { requireSession } from "@/features/auth/guard"
-import type { TaskApproval } from "@/features/tasks/api"
-import { useTaskApprovals } from "@/features/tasks/hooks"
+import type { Task, TaskApproval } from "@/features/tasks/api"
+import { useTaskApprovals, useTasks } from "@/features/tasks/hooks"
 import { useBrowserNotifications } from "@/lib/browser-notifications"
 import type { ChangeRequest } from "@/lib/change-request"
 import { toolText } from "@/lib/tool-labels"
@@ -33,13 +33,15 @@ function AppLayout() {
   const approvals = useApprovals(true, canManage)
   const requests = useMemo(() => approvals.data?.filter((r) => !r.mine), [approvals.data])
   const taskApprovals = useTaskApprovals() // GK: onayımı bekleyen görev işlemleri
+  const tasks = useTasks(60_000) // kendiliğinden duran görevim (zil)
+  const paused = useMemo(() => tasks.data?.filter((x) => x.mine && x.auto_paused), [tasks.data])
   useAccountLinkResult() // ADR-072: bağlı sistemden dönüşte sonuç bildirimi
   useToolLabels() // araçların okunur adları, katalogdan (adım, onay kartı)
   return (
     <AppShell
       headerEnd={
         <>
-          <Notifications tasks={taskApprovals.data} requests={canManage ? requests : NONE} />
+          <Notifications tasks={taskApprovals.data} requests={canManage ? requests : NONE} paused={paused} />
           <UserMenu />
         </>
       }
@@ -57,13 +59,22 @@ function AppLayout() {
 const NONE: ChangeRequest[] = []
 const TASK = "task:"
 const REQUEST = "cr:"
+const PAUSED = "paused:"
 
 /** Zil ve tarayıcı bildirimi: kenar çubuğu sayaçlarının aynı verisi (görev onayları, başkalarının istekleri). */
-function Notifications({ tasks, requests }: { tasks?: TaskApproval[]; requests?: ChangeRequest[] }) {
+function Notifications({
+  tasks,
+  requests,
+  paused,
+}: {
+  tasks?: TaskApproval[]
+  requests?: ChangeRequest[]
+  paused?: Task[]
+}) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const items = useMemo<BellItem[] | undefined>(() => {
-    if (tasks === undefined || requests === undefined) return undefined
+    if (tasks === undefined || requests === undefined || paused === undefined) return undefined
     const action = (a: TaskApproval) => toolText(a.tool, a.arguments, "act") ?? a.tool
     return [
       ...tasks.map((a) => ({
@@ -73,6 +84,14 @@ function Notifications({ tasks, requests }: { tasks?: TaskApproval[]; requests?:
         detail: `${a.connection} · ${action(a)}`,
         since: a.since,
       })),
+      ...paused.map((x) => ({
+        // her durma ayrı bildirim: son koşu kimliğiyle (yeniden başlatılıp yine durursa yeni madde)
+        id: `${PAUSED}${x.id}:${x.last_run_id ?? ""}`,
+        kind: t("Görev durdu"),
+        title: x.name,
+        detail: x.paused_reason ?? "",
+        since: x.last_run_at ?? x.created_at,
+      })),
       ...requests.map((r) => ({
         id: REQUEST + r.id,
         kind: t("Onayını bekleyen istek"),
@@ -81,14 +100,16 @@ function Notifications({ tasks, requests }: { tasks?: TaskApproval[]; requests?:
         since: r.created_at,
       })),
     ].sort((a, b) => b.since.localeCompare(a.since))
-  }, [tasks, requests, t])
+  }, [tasks, requests, paused, t])
   const open = useCallback(
     (id: string) => {
       const task = id.startsWith(TASK) ? tasks?.find((a) => TASK + a.action_id === id) : undefined
+      const stopped = id.startsWith(PAUSED) ? paused?.find((x) => id.startsWith(`${PAUSED}${x.id}:`)) : undefined
       if (task) void navigate({ to: "/tasks/$taskId", params: { taskId: task.task_id }, search: { run: task.run_id } })
+      else if (stopped) void navigate({ to: "/tasks/$taskId", params: { taskId: stopped.id } })
       else void navigate({ to: "/approvals" })
     },
-    [tasks, navigate]
+    [tasks, paused, navigate]
   )
   // Masaüstü bildiriminde içerik yok: yalnızca ne beklediği ve görevin / isteğin adı
   const notices = useMemo(() => items?.map((x) => ({ id: x.id, title: x.kind, body: x.title })), [items])

@@ -23,6 +23,7 @@ import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import { useStopAllTasks, useTaskAssistants, useTasks } from "../hooks"
 import { TaskForm } from "./task-form"
+import { FailureNotice } from "./task-health"
 import { LEVELS, RunStatus, TaskActions, TaskStatus, useScheduleText } from "./task-parts"
 
 export function TasksPanel({ manager }: { manager: boolean }) {
@@ -92,6 +93,7 @@ export function TasksPanel({ manager }: { manager: boolean }) {
                   </Link>
                 )}
               </span>
+              <FailureNotice task={task} />
             </div>
             <TaskActions task={task} history />
           </li>

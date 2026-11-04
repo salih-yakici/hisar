@@ -552,6 +552,12 @@ Gruplar koleksiyon erişimini belirler; ilişki ekranda açıklanmalı.
   çalışma ve son koşunun rozeti (Sırada / Çalışıyor / Tamamlandı / Başarısız / Onay bekliyor; sürerken 5 sn'de bir
   yenilenir), sahibine "Sonucu gör" (o koşu açık ayrıntı); satırda "Şimdi çalıştır", "Görev geçmişi", "Durdur" /
   "Başlat"; üstte "Görev ekle", "Tümünü durdur" (onay penceresi).
+- **Görevin sağlığı:** üst üste hatada satırda ve ayrıntıda "Üst üste n hata; m hata daha olursa görev durur" + son
+  hatanın açıklaması. Sınır hataları (`quota_exceeded`, `budget_exceeded`, `user_budget_exceeded`, `context_too_long`)
+  kimin neyi değiştireceğini söyler (operatör Kısıtlar, kurum sahibi Analitik › Kullanıcılar, talimatı kısalt).
+  Kendiliğinden duran görevde ayrıntının başında neden, son hata ve **Sorunu çözdüm, yeniden dene** (açar, hata
+  serisini sıfırlar, hemen çalıştırır). Hata serisi son açılış / düzenlemeden beri sayılır: "Başlat" eski hataları
+  sıfırlar.
 - **Şimdi çalıştır:** ayrıntıya geçer (`?after=<önceki son koşu>`); Geçmiş'in başında "Görev başlıyor" satırı, yeni koşu
   gelince adres `?run=<id>` olur, koşu açılır ve görünür (yenileyince de açık). 60 sn'de gelmezse bekleme biter, neden
   söylenir (görev durduysa nedeni yukarıda).
@@ -591,8 +597,8 @@ Gruplar koleksiyon erişimini belirler; ilişki ekranda açıklanmalı.
 
 ## Bildirim zili
 
-- Üst çubukta, hesap menüsünün yanında; bekleyen varsa sayı (9'dan çoksa "9+"). Liste: **onayını bekleyen görev
-  işlemleri** (herkes kendi görevlerinin; görev adı, bağlantı · işlem, ne zamandan beri) ve yöneticiye **başkalarının
+- Üst çubukta, hesap menüsünün yanında; bekleyen varsa sayı (9'dan çoksa "9+"). Liste ("Seni bekleyenler"):
+  **kendiliğinden duran görevlerin** (elle durdurulan değil; tıklayınca görev), **onayını bekleyen görev işlemleri** (herkes kendi görevlerinin; görev adı, bağlantı · işlem, ne zamandan beri) ve yöneticiye **başkalarının
   Onay istekleri** (dört göz). Tıklayınca görev koşusu (`/tasks/<id>?run=<koşu>`, kart orada) ya da Onay istekleri.
   Kenar çubuğu sayaçlarıyla aynı sorgular; yeni tablo, okundu kaydı yok — onay verilince madde düşer.
 - **Tarayıcı bildirimi:** zilin altında "Tarayıcı bildirimlerini aç" (izin tarayıcının penceresiyle, yalnızca kullanıcı
