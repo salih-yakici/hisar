@@ -342,5 +342,7 @@
   "{{count}} başarısız istek_one": "{{count}} failed request",
   "{{count}} başarısız istek_other": "{{count}} failed requests",
   "{{count}} sorunlu asistan_one": "{{count}} problem assistant",
-  "{{count}} sorunlu asistan_other": "{{count}} problem assistants"
+  "{{count}} sorunlu asistan_other": "{{count}} problem assistants",
+  "Sağlık": "Health",
+  "Faturalama": "Billing"
 }

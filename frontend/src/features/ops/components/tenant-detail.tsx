@@ -27,8 +27,15 @@ import { BillingForm } from "./billing-form"
 import { ReasonDialog } from "./reason-dialog"
 
 /** Kurum ayrıntısı: yalnızca sayılar ve kullanım (müşteri içeriği yok, ADR-029); askıya al / geri aç.
- * Kullanım görselleri rotadan gelir (`usage`): özellikler birbirini içe aktarmaz, rota birleştirir. */
-export function TenantDetail({ slug, usage }: { slug: string; usage: (detail: OpsTenantDetail) => ReactNode }) {
+ * Gövde (sekmeler) rotadan gelir (`body`): özellikler birbirini içe aktarmaz, rota birleştirir; faturalama formu
+ * bu özelliğin, gövdeye hazır verilir (etkin ya da askıdaki kurumda). */
+export function TenantDetail({
+  slug,
+  body,
+}: {
+  slug: string
+  body: (detail: OpsTenantDetail, billing: ReactNode) => ReactNode
+}) {
   const { t } = useTranslation()
   const detail = useTenant(slug)
   if (detail.isPending)
@@ -67,10 +74,12 @@ export function TenantDetail({ slug, usage }: { slug: string; usage: (detail: Op
           })}
         </span>
       </div>
-      {(tenant.status === "active" || tenant.status === "suspended") && (
-        <BillingForm tenant={tenant} monthSpend={detail.data.month_spend} />
+      {body(
+        detail.data,
+        tenant.status === "active" || tenant.status === "suspended" ? (
+          <BillingForm tenant={tenant} monthSpend={detail.data.month_spend} />
+        ) : null
       )}
-      {usage(detail.data)}
     </div>
   )
 }

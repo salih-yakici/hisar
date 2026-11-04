@@ -220,6 +220,8 @@ aylık bütçe çubuğu, sorunlu asistan rozeti; kurum kokpitine), **canlı kapa
 çalışan / sınır, sırada bekleyen kırmızı) ve **hızlı bağlantılar** (Araçlar). Kenar çubuğu gruplu: Genel (Kokpit),
 Onaylar (sayılı), Kurumlar, İzleme, Katalog. Yalnızca sayılar, müşteri içeriği yok (ADR-029).
 
+**Kurum kokpiti** (`/ops/tenants/<kurum>?tab=`): sekmeler Özet (sayılar, kullanım trendi, modeller, kurumun canlı kapasitesi) · Sağlık · Ayarlar · Faturalama (etkin ya da askıdaki kurumda); açık sekme adreste.
+
 **Kurum ayarları (kısıtlar):** en üstte Kapasite kartı (eşzamanlı asistan, sırada bekleme, kurum ve görev dakikada
 token / istek), sonra grup kartları; ad, anahtar, ipucu ve grupta arama, "yalnızca kuruma özel" süzgeci. Her satırda
 ipucu (limits.toml satır yorumu, `hint`), bu kurumun ve önerilen değer, "Kuruma özel" rozeti, "Önerilene dön".

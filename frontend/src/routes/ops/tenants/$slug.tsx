@@ -1,10 +1,12 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { BotIcon, FileTextIcon, SendIcon, UsersIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { AssistantHealthPanel } from "@/components/shared/assistant-health"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { CapacityPanel } from "@/features/ops/components/capacity-panel"
 import { TenantDetail } from "@/features/ops/components/tenant-detail"
 import { TenantLimits } from "@/features/ops/components/tenant-limits"
 import { useTenantAssistantHealth } from "@/features/ops/hooks"
@@ -15,19 +17,49 @@ import { UsageTrendChart } from "@/features/analytics/components/usage-trend-cha
 import { formatCompact } from "@/lib/format"
 import { useFormatSpend } from "@/lib/currency"
 
-export const Route = createFileRoute("/ops/tenants/$slug")({ component: TenantPage })
+const TABS = ["ozet", "saglik", "ayarlar", "faturalama"] as const
+type Tab = (typeof TABS)[number]
 
+export const Route = createFileRoute("/ops/tenants/$slug")({
+  component: TenantPage,
+  // Açık sekme adreste: paylaşılır, yenileyince aynı sekme
+  validateSearch: (s: Record<string, unknown>): { tab?: Tab } =>
+    TABS.includes(s.tab as Tab) ? { tab: s.tab as Tab } : {},
+})
+
+/** Kurum kokpiti: Özet (kullanım, canlı kapasite) · Sağlık · Ayarlar (kısıtlar, aranabilir) · Faturalama. */
 function TenantPage() {
+  const { t } = useTranslation()
   const { slug } = Route.useParams()
+  const { tab = "ozet" } = Route.useSearch()
+  const navigate = useNavigate({ from: Route.fullPath })
   return (
     <TenantDetail
       slug={slug}
-      usage={(d) => (
-        <>
-          <TenantUsage detail={d} />
-          <TenantAssistantHealth slug={slug} />
-          <TenantLimits slug={slug} />
-        </>
+      body={(d, billing) => (
+        <Tabs value={tab} onValueChange={(v) => void navigate({ search: { tab: v as Tab }, replace: true })}>
+          <TabsList className="flex-wrap">
+            <TabsTrigger value="ozet">{t("Özet")}</TabsTrigger>
+            <TabsTrigger value="saglik">{t("Sağlık")}</TabsTrigger>
+            <TabsTrigger value="ayarlar">{t("Ayarlar")}</TabsTrigger>
+            {billing && <TabsTrigger value="faturalama">{t("Faturalama")}</TabsTrigger>}
+          </TabsList>
+          <TabsContent value="ozet" className="flex flex-col gap-6 pt-4">
+            <TenantUsage detail={d} />
+            <CapacityPanel slug={slug} />
+          </TabsContent>
+          <TabsContent value="saglik" className="pt-4">
+            <TenantAssistantHealth slug={slug} />
+          </TabsContent>
+          <TabsContent value="ayarlar" className="pt-4">
+            <TenantLimits slug={slug} />
+          </TabsContent>
+          {billing && (
+            <TabsContent value="faturalama" className="pt-4">
+              {billing}
+            </TabsContent>
+          )}
+        </Tabs>
       )}
     />
   )
