@@ -1,0 +1,353 @@
+# Hisar — sistem mimarisi haritası (2026-11-04)
+
+Etkileşimli sürümü (tıklanabilir harita, akışlar adım adım): https://claude.ai/artifact/UyS11irbJnetu3fgHGoRBN
+
+Kaynak: `docs/ANAYASA.md` (§2 modüller, §3 sınırlar, §8 yığın), `infra/compose.yml`, `infra/traefik/dynamic.yml`,
+ADR-001…086 ve kod. Görselleştirmek için iki biçim var: Mermaid çizimleri (doğrudan çizilir) ve en sondaki
+**ilişki listesi** (kaynak → hedef · taşıma · amaç), başka bir araca aktarmak için.
+
+---
+
+## 1. Tek cümleyle
+
+Kurumun kendi veri merkezinde çalışan, model + veri + ajanı aynı surların içinde tutan bir **modüler monolit**:
+tek kod tabanı, **10 iş modülü**, bunları barındıran **9 uygulama süreci** ve hepsinin önünde tek giriş kapısı
+(Traefik), modele tek kapı (LiteLLM), tek doğruluk kaynağı (PostgreSQL + RLS).
+
+---
+
+## 2. Katmanlar (yukarıdan aşağıya)
+
+```mermaid
+flowchart TB
+  subgraph Kullanici["Kullanıcılar"]
+    U1["Kurum çalışanı / yöneticisi<br/>(Portal)"]
+    U2["Operatör<br/>(Ops konsolu)"]
+    U3["Kurumun uygulaması<br/>(API anahtarı, gömülü pencere)"]
+  end
+  subgraph Giris["Giriş"]
+    WAF["WAF (önde)"] --> TR["Traefik<br/>TLS, yönlendirme, izinli yollar"]
+  end
+  subgraph Uygulama["Uygulama süreçleri"]
+    PORTAL["portal (React)"]
+    PAPI["portal-api"]
+    OPS["ops-api"]
+    AGENT["agent-service"]
+    RW["runs-worker"]
+    WW["webhook-worker"]
+    RAG["rag-service"]
+    ING["ingest-worker"]
+    BR["api-bridge"]
+  end
+  subgraph Model["Model katmanı"]
+    LLM["LiteLLM<br/>(model geçidi, anahtar, bütçe, koruma, MCP geçidi)"]
+    VLLM["vLLM (sunucu) / Ollama (yerel)"]
+  end
+  subgraph Sandbox["Sandbox kümesi (k3s)"]
+    SBS["sandbox-service + sandboxd"]
+    SBP["sandbox pod'ları (gVisor)<br/>kod · Playwright MCP tarayıcı"]
+    SBE["sandbox-egress"]
+  end
+  subgraph Veri["Veri ve altyapı"]
+    PG[("PostgreSQL 16 + RLS + pgvector<br/>+ DBOS şeması + checkpoint + store")]
+    RD[("Redis (ACL)")]
+    OBJ[("RustFS (S3)")]
+    KC["Keycloak (OIDC)"]
+  end
+  subgraph Gozlem["Gözlem"]
+    LF["Langfuse (+ClickHouse)"]
+    PROM["Prometheus · Loki · Alloy · Alertmanager · Grafana"]
+  end
+  Kullanici --> WAF
+  TR --> PORTAL & PAPI & OPS & AGENT & RAG & LLM & KC
+  PAPI --> AGENT
+  AGENT --> LLM --> VLLM
+  AGENT --> RAG
+  AGENT --> SBS --> SBP --> SBE
+  RW --> LLM
+  LLM --> BR
+  Uygulama --> PG
+  PAPI & AGENT --> RD
+  PAPI & ING & AGENT --> OBJ
+  LLM --> LF
+```
+
+---
+
+## 3. Uygulama süreçleri (dağıtım birimleri)
+
+Süreç modül değildir: bir süreç birden çok modülü barındırır, bir modülün kodu birden çok süreçte koşabilir (§2).
+
+| Süreç | Kod | Barındırdığı modüller | Ne yapar | Kim çağırır |
+|---|---|---|---|---|
+| **portal** | `frontend/` | — | React + TS + Vite portalı (kurum ve ops ekranları) | Tarayıcı (Traefik) |
+| **portal-api** | `apps/portal_api` | platform, studio, conversations, evaluation; connections · knowledge · inference yönetim uçları; harness görev / onay uçları | Portalın tüm `/api` uçları, oturum, CSRF, görünümler (`views/`: kullanım, değer, sağlık, koşu izi) | portal |
+| **ops-api** | `apps/ops_api` | platform, inference | Operatör konsolu: kurum onayı, kısıtlar, fiyat, şablon kataloğu, sağlık | ops ekranı (ayrı realm, OTP) |
+| **agent-service** | `apps/agent_service` | harness | Ajan çalışma zamanı: `/v1/chat/completions`, `/v1/runs`, Agent Protocol `/agent/threads` | portal-api (sohbet), kurumun API'si, gömülü pencere |
+| **runs-worker** | `apps/agent_service/runs_worker.py` | harness | Arka plan koşuları (DBOS kuyruğu `agent-runs`): görevler, `/v1/runs` arka plan, harness olayları | DBOS |
+| **webhook-worker** | `apps/agent_service/webhook_worker.py` | harness | Koşu bildirimlerini kurumun webhook'una teslim (webhook-egress üzerinden) | DBOS |
+| **rag-service** | `apps/rag_service` | knowledge | Arama (hibrit, yeniden sıralama), genel RAG API'si | agent-service, kurumun API'si |
+| **ingest-worker** | `apps/ingest_worker` | knowledge (+ conversations soru gömmesi, connections araç kataloğu gömmesi) | Doküman hattı: ayrıştır → normalize → parçala → göm → indeksle | DBOS |
+| **api-bridge** | `apps/api_bridge` | connections | REST API bağlantılarını MCP sunucusu olarak sunar | LiteLLM MCP geçidi |
+| **sandbox-service / sandbox-egress** | `apps/sandbox_service`, `apps/sandbox_egress` | sandbox | Yalıtılmış kod ve tarayıcı oturumu; kurumun izin listesiyle internet | agent-service |
+
+Altyapı servisleri: `postgres`, `redis`, `objectstore` (RustFS), `litellm`, `keycloak`, `traefik`, `mcp-egress`,
+`webhook-egress` (squid), `sandbox-k8s` (k3s), `langfuse` + `clickhouse` + `redis-langfuse`, `prometheus`, `loki`,
+`alloy`, `alertmanager`, `grafana`, exporter'lar; yerelde `mailpit`, `mcp-demo`.
+
+---
+
+## 4. İş modülleri (sahiplik ve sözleşme)
+
+Kural: her tablo tek modülündür (B1); modüller yalnızca birbirinin `contract`'ını kullanır (B2); durum değişikliği
+outbox olayıyla yayılır (B4); altyapı port arkasında (B5).
+
+| Modül | Sorumluluk | Başlıca tablolar | Bağımsız |
+|---|---|---|---|
+| **platform** | Kiracı, kullanıcı, kimlik, SSO, API anahtarı, **kısıtlar** (`limits.toml` + kurum değerleri), faturalama, koruma kuralları, denetim kaydı, idempotency, **dört göz** (değişiklik istekleri) | `tenants` `users` `tenant_members` `limits` `tenant_guardrails` `audit_log` `change_requests` `tenant_approval_rules` | çekirdek |
+| **inference** | Model kataloğu (rol → model, `models.toml`), fiyat, kurum model erişimi, dış model politikası (kapalı) | `model_prices` `model_reconcile_log` | evet (LiteLLM) |
+| **knowledge** | Koleksiyon, doküman, alma hattı, arama ("RAG as a Service") | `collections` `documents` `chunks` | **evet** |
+| **studio** | Asistan tanımı, sürüm, yayın kuralı, kurum skill'i, gömme, kurum talimatı, genel asistan, **şablon kataloğu** | `assistants` `assistant_versions` `tenant_skills` `catalog_templates` … | portal içinde |
+| **evaluation** | Altın set, kayıtlı araç yanıtları, değerlendirme koşusu, yayın kapısına son sonuç | `eval_cases` `eval_runs` `eval_results` | portal içinde |
+| **harness** | Ajan koşusu, checkpoint, onaylı yazma, araç yürütme, alt asistan / alt görev, **otonom görevler**, **bellek**, webhook, üretilen dosya | `runs` `checkpoints*` `mcp_pending_actions` `agent_tasks` `task_*` `store` `store_vectors` `generated_files` `tenant_webhooks` | **evet** |
+| **connections** | MCP ve REST bağlantıları, araç kataloğu, **kurum araç kuralları** (izin / onay / reddet / kendisi yapsın / ikinci kişi), kullanıcı başına kimlik (OAuth) | `mcp_connections` `mcp_tools` `api_connections` `tool_rules` `mcp_user_links` | evet |
+| **sandbox** | Yalıtılmış kod, tarayıcı, ağ çıkışı, çalışma alanı | `tenant_sandbox_domains` `tenant_sandbox_internet` | evet |
+| **conversations** | Portal konuşmaları, ekler, geri bildirim, soru içgörüleri, konuşma özeti | `conversations` `conversation_messages` `message_feedback` `question_*` | portal içinde |
+| **marketplace** | Mühürlü ajan paketleri, kurulum (kapalı altyapı) | `publishers` `agent_packages` `installations` | evet |
+
+Paylaşılan çekirdek `hisar_core`: yapılandırma, DB oturumu ve kiracı bağlamı, hata biçimi, Principal, log, metrik,
+kısıt okuyucu, sır kutusu, `Jobs` portu (DBOS). İş kavramı taşımaz (B6).
+
+### Modül içi katmanlar (her modülde aynı)
+
+```mermaid
+flowchart LR
+  API["api/ (ince uç)"] --> SRV["services/ (kullanım senaryosu)"]
+  SRV --> DOM["domain/ (saf kural, IO yok)"]
+  SRV --> PORTS["ports (Protocol)"]
+  ADP["adapters/ (Postgres, LiteLLM, HTTP…)"] -. uygular .-> PORTS
+  WF["workflows/ (DBOS)"] --> SRV
+  CON["contract (dışa tek yüzey)"] -. başka modüller yalnızca bunu görür .- SRV
+```
+
+---
+
+## 5. Modüller arası ilişkiler
+
+```mermaid
+flowchart LR
+  platform(("platform"))
+  studio["studio"] --> platform
+  knowledge["knowledge"] --> platform
+  harness["harness"] --> platform
+  harness --> studio
+  harness --> knowledge
+  harness --> connections
+  harness --> sandbox
+  harness --> inference
+  harness --> marketplace
+  conversations["conversations"] --> harness
+  conversations --> platform
+  evaluation["evaluation"] --> harness
+  evaluation --> studio
+  connections["connections"] --> platform
+  sandbox["sandbox"] --> platform
+  inference["inference"] --> platform
+  marketplace["marketplace"] --> platform
+  platform -. "platform.user_removed" .-> harness & connections
+  studio -. "assistant_deleted" .-> conversations
+  studio -. "assistant_slug_retired" .-> harness
+  knowledge -. "collection_deleted" .-> studio & conversations
+  conversations -. "thread_deleted" .-> harness
+  marketplace -. "installation_removed" .-> harness
+```
+
+Okuma: ok "sözleşmesini kullanır" demek; kesikli ok outbox olayı (DBOS iş akışı, idempotent tüketici; adlar
+koddaki iş akışı adları: `harness.on_user_removed`, `conversations.on_assistant_deleted`, `studio.on_collection_deleted`
+…). Silme olayla yayılır; modüller arası yabancı anahtar yok (yalnızca `tenants` / `users`'a). harness en çok bağımlı modül: koşu için asistan
+tanımını (studio), dokümanı (knowledge), araçları ve kuralları (connections), sandbox'ı, model rolünü (inference)
+sözleşmeyle alır.
+
+---
+
+## 6. Ana akışlar
+
+### 6.1 Portal sohbeti / Playground
+```mermaid
+sequenceDiagram
+  participant P as portal
+  participant PA as portal-api (conversations)
+  participant AS as agent-service (harness)
+  participant L as LiteLLM
+  participant M as vLLM
+  participant R as rag-service
+  P->>PA: mesaj (oturum + CSRF)
+  PA->>PA: kısa ömürlü portal anahtarı (kullanıcının grupları, kimliği)
+  PA->>AS: /v1/chat/completions (akış)
+  AS->>AS: asistan tanımı, kurum talimatı, kurallar, bütçe denetimi
+  AS->>R: belge araması (izinli koleksiyonlar)
+  AS->>L: model çağrısı (kurumun takımı, anahtar)
+  L->>M: çıkarım
+  AS-->>P: akış: adımlar, cevap, kaynaklar, onay kartı
+  PA->>PA: konuşmayı (maskeli) sakla, özet, geri bildirim
+```
+
+### 6.2 Onaylı yazma ve dört göz (ADR-040/044/052/085)
+1. Ajan yazma aracı ister → **WriteGate** kurum kuralına bakar: `allow` / `approve` / `deny` / `auto` (görevde) /
+   `second` (ikinci kişi).
+2. `approve` → koşu checkpoint'te durur, **onay kartı** (düzenle, not düş, reddet).
+3. `second` → isteyen "İkinci onaya gönder" → platformda `agent_action` değişiklik isteği → başka yönetici
+   Onay istekleri'nden onaylar → sohbette "Çalıştır", görevde koşu kendiliğinden sürer.
+4. Yazma LiteLLM MCP geçidi → mcp-egress → bağlı sistem (Jira…) ya da api-bridge (REST). Kullanıcı başına kimlik
+   (OAuth belirteci) kullanıcının adına yazar.
+
+### 6.3 Otonom görev (ADR-073/075/076/082/086)
+```mermaid
+sequenceDiagram
+  participant D as DBOS zamanlayıcı
+  participant PA as portal-api (harness görev)
+  participant L as LiteLLM
+  participant AS as agent-service /v1/runs
+  participant RW as runs-worker
+  D->>PA: tetik (cron / olay / Şimdi çalıştır)
+  PA->>PA: denetim: etkin mi, günlük sınır, hata serisi (son açılıştan beri), sahibi, asistan yayında mı
+  PA->>L: sahibine görev anahtarı (kademe, tpm, harcama sınırı)
+  PA->>AS: /v1/runs (arka plan)
+  AS->>RW: DBOS kuyruğu (görev başına sıralı)
+  RW->>RW: build_runner (sohbetle aynı kurulum) → aynı asistan, kendi thread'i, görev notları
+  RW-->>PA: koşu kaydı: durum, adımlar, cevap, kaynaklar
+  PA-->>PA: bildirim (e-posta), zil, görev geçmişi
+```
+Görev yalnızca tetikler: kim adına, ne zaman, durum / bütçe / bildirim ve yazmanın onay kipi (kademe 0–4). Asistanın
+yetenekleri ve kuralları sohbettekiyle aynı (ADR-086).
+
+### 6.4 Doküman alma (knowledge)
+portal → portal-api (yükleme, RustFS) → DBOS (`knowledge.ingest`) → ingest-worker: ayrıştır (pdf, docx, xlsx, pptx)
+→ Türkçe normalize → parçala → göm (LiteLLM `embedding`) → pgvector indeks → doküman durumu "hazır". Arama rag-service'te (hibrit + reranker).
+
+### 6.5 Kod ve tarayıcı (sandbox, ADR-042/053/065/078)
+agent-service → sandbox-service (k3s) → kurum namespace'inde gVisor pod: `run_code` / dosyalar ya da Playwright MCP
+tarayıcı. İnternet yalnızca sandbox-egress'ten, kurumun alan adı izin listesiyle; tarayıcıda yazan adımlar onaylı.
+
+### 6.6 Değerlendirme (evaluation, ADR-024/047/058)
+Altın set + kayıtlı araç yanıtlarıyla asistan koşturulur (önizleme kanalı, kuru yazma), yargıç `judge` rolüyle
+puanlar → yayın kuralı eşiğiyle karşılaştırılır → yayın kapısı; görev kademe 3–4 kapısı da bu ölçüme bakar.
+
+### 6.7 Bildirim
+- **Zil (portal, üst çubuk):** onayını bekleyen görev işlemleri, başkalarının değişiklik istekleri (yönetici),
+  kendiliğinden duran görevler; tarayıcı bildirimi portal açıkken.
+- **E-posta:** platform `notify` (görev sonucu / hata / durma / onay bekliyor, dört göz istekleri).
+- **Webhook:** koşu durumu kurumun adresine (webhook-worker → webhook-egress).
+
+---
+
+## 7. Değişmezler (her akışta geçerli)
+
+Kiracı süzgeci + RLS (`hisar_app` rolü) · sır kodda değil · model adı değil **rol** (`strong`, `embedding`, `judge`)
+· müşteri anahtarı aşağıya geçer (harcama kiracıya) · içerik loglanmaz (DBOS'ta yalnızca kimlik) · yazma araçları
+onaylı · göçsüz şema yok · kısıtlar yapılandırmadan (`limits.toml` → kurum değeri → panel) · yama yok.
+
+---
+
+## 8. Portal ekranları → arka uç
+
+| Ekran | Başlıca uçlar | Modül |
+|---|---|---|
+| Sohbet, Playground | `/api/conversations`, `/api/chat` → agent-service | conversations, harness |
+| Asistanlar (sihirbaz, yaşam döngüsü, arşiv), Katalog, Skill'ler | `/api/assistants`, `/api/catalog`, `/api/skills` | studio |
+| Koleksiyonlar | `/api/collections`, `/api/documents` | knowledge |
+| MCP (bağlantılar, Hazır sistemler, Kurallar), API bağlantıları | `/api/mcp/*`, `/api/api-connections` | connections |
+| Görevler (liste, ayrıntı, geçmiş, bellek, tetik, kademe) | `/api/tasks/*` | harness |
+| Onay istekleri | `/api/change-requests` | platform |
+| Analitik (Değer, Kullanıcılar, sağlık, koşular) | `/api/usage/*`, `/api/runs` | views (çok modül) |
+| Ayarlar, Kullanıcılar, SSO, API anahtarları, Koruma | `/api/tenants/me/*`, `/api/users`, `/api/sso`, `/api/api-keys`, `/api/guardrails` | platform |
+| Ops konsolu | ops-api `/api/*` | platform, inference, studio (şablon) |
+
+---
+
+## 9. Bugün (2026-11-03 / 04) eklenenler
+
+| Commit | Ne | Nereye dokundu |
+|---|---|---|
+| `5c7b1b83` KK | Kişi başına kullanım ve aylık bütçe | harness (koşu kaydında kişi, bütçe denetimi), portal-api views, Analitik |
+| `fb6d1cf8` KK-B | Asistan işlemine dört göz (`second` kuralı) | connections (kural), harness (WriteGate, görev sürmesi), platform (değişiklik isteği) |
+| `5da4f4cc` KK-C | Değer raporu | views (`/usage/value`), studio (`value_minutes`), Analitik |
+| `49caccea` | Playground son seçimden açılır | portal |
+| `83a066dc` | Görev koşusu Playground görünümüyle, liste rozeti, "Görev geçmişi" | harness (transcript kaynakları, son durum), portal |
+| `ec2d3da8` | Bildirim zili + tarayıcı bildirimi | portal |
+| `0e0f08bb` | **Tek ajan kurulumu** (`build_runner`); görevdeki `context_too_long` düzeldi | agent-service bileşimi |
+| `70660648` | **Görev yalnızca tetikler** (ADR-086); görevde kod çalıştırma | harness politika |
+| `a773431b` | Görev belleği asistanın belleğinde | harness (`long_memory`), sihirbaz |
+| `e8bd0e1c` | Hata serisi "Başlat"la sıfırlanır; görev sağlığı alanları | harness (tetik, depo) |
+| `15f3abb6` | Görev sağlığı uyarıları, "yeniden dene", zilde "Görev durdu" | portal |
+
+---
+
+## 10. İlişki listesi (görselleştirme aracına aktarmak için)
+
+Biçim: `kaynak -> hedef | taşıma | amaç`
+
+```
+tarayici -> waf | HTTPS | dış giriş
+waf -> traefik | HTTPS | TLS, yönlendirme
+traefik -> portal | HTTP | SPA (PORTAL_HOST)
+traefik -> portal-api | HTTP | /api (PORTAL_HOST)
+traefik -> ops-api | HTTP | /api (OPS_HOST)
+traefik -> agent-service | HTTP | /v1/chat/completions, /v1/runs, /agent/threads (API_HOST)
+traefik -> rag-service | HTTP | genel RAG API (API_HOST)
+traefik -> litellm | HTTP | OpenAI uyumlu model API (API_HOST)
+traefik -> keycloak | HTTP | OIDC giriş (KC_HOST)
+portal -> portal-api | HTTP | bütün portal uçları
+portal -> keycloak | OIDC | giriş
+ops-portal -> ops-api | HTTP | operatör uçları
+portal-api -> postgres | SQL (RLS) | platform, studio, conversations, evaluation, connections, knowledge tabloları
+portal-api -> agent-service | HTTP | sohbet akışı, önizleme, değerlendirme koşusu
+portal-api -> litellm | HTTP (yönetim) | kurum takımı, anahtar basımı, bütçe, tpm
+portal-api -> redis | Redis (ACL) | oturum, hız sınırı
+portal-api -> objectstore | S3 | yükleme, ekler, dosyalar
+portal-api -> dbos | Postgres | iş kuyruklama (outbox), görev zamanlayıcı
+ops-api -> postgres | SQL | kurum dizini, kısıtlar, fiyat, şablon
+ops-api -> litellm | HTTP (yönetim) | takım sınırları, model
+agent-service -> postgres | SQL (RLS) | runs, checkpoint, onaylar, store
+agent-service -> litellm | HTTP | model çağrısı (müşteri anahtarı), gömme, MCP araçları
+agent-service -> rag-service | HTTP | belge araması
+agent-service -> sandbox-service | HTTP | kod / tarayıcı oturumu
+agent-service -> redis | Redis | eşzamanlılık kapısı
+agent-service -> objectstore | S3 | üretilen dosyalar
+runs-worker -> agent-service kodu | süreç içi | build_runner (aynı kurulum)
+runs-worker -> litellm | HTTP | arka plan koşusunun modeli
+runs-worker -> postgres | SQL | DBOS kuyruğu, koşu kaydı
+webhook-worker -> webhook-egress | HTTP | kurumun webhook'u
+ingest-worker -> objectstore | S3 | ham doküman
+ingest-worker -> litellm | HTTP | gömme
+ingest-worker -> postgres | SQL | chunks + pgvector
+rag-service -> postgres | SQL | hibrit arama
+rag-service -> litellm | HTTP | sorgu gömmesi, reranker
+litellm -> vllm | HTTP | çıkarım (sunucu); yerelde ollama
+litellm -> mcp-egress | HTTP | dış MCP sunucuları (Jira, …)
+litellm -> api-bridge | HTTP (MCP) | REST bağlantıları MCP olarak
+litellm -> langfuse | OTEL | içeriksiz iz
+litellm -> postgres | SQL | litellm veritabanı (anahtar, takım, harcama)
+sandbox-service -> sandbox-pod | k8s | gVisor pod (kod, Playwright MCP)
+sandbox-pod -> sandbox-egress | HTTP CONNECT | izinli alan adları
+keycloak -> postgres | SQL | keycloak veritabanı
+alloy -> loki | HTTP | log toplama
+prometheus -> (tüm servisler) | HTTP /metrics | metrik
+grafana -> prometheus, loki | HTTP | pano, alarm
+platform -> harness | outbox olayı | platform.user_removed (bellek, koşu kimliği, görevler)
+platform -> connections | outbox olayı | platform.user_removed (kullanıcının belirteçleri)
+studio -> conversations | outbox olayı | assistant_deleted
+studio -> harness | outbox olayı | assistant_slug_retired
+knowledge -> studio | outbox olayı | collection_deleted (asistan bağları)
+knowledge -> conversations | outbox olayı | collection_deleted
+conversations -> harness | outbox olayı | thread_deleted (checkpoint, bekleyen işlem)
+marketplace -> harness | outbox olayı | installation_removed
+harness -> platform | sözleşme | kimlik, kısıt, onay, denetim, bildirim
+harness -> studio | sözleşme | asistan tanımı, sürüm
+harness -> knowledge | sözleşme | koleksiyon erişimi, arama
+harness -> connections | sözleşme | araç kataloğu, kurum kuralları, kullanıcı belirteci
+harness -> sandbox | sözleşme | oturum aç / kapat
+harness -> inference | sözleşme | rol → model, bağlam boyu
+conversations -> harness | sözleşme | sohbet koşusu, thread
+evaluation -> harness | sözleşme | değerlendirme koşusu
+```
