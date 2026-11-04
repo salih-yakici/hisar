@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import json
 import logging
 import time
@@ -32,7 +31,7 @@ from modules.harness.domain.subtask import (
     browser_write_scope,
     narrowed,
 )
-from modules.harness.ports import Gate, TenantLimits
+from modules.harness.ports import TenantLimits
 from modules.harness.services.assistant_resolver import AssistantResolver
 from modules.harness.services.tool_middleware import ApprovalScope, ToolRun, step_detail
 
@@ -69,17 +68,15 @@ class SubTaskTool:
     collections: tuple[uuid.UUID, ...]
     resolver: AssistantResolver
     limits: TenantLimits
-    gate: Gate
     sub_run: SubRun                             # motorun `run`'ı
     pausable: bool
     chain: tuple[str, ...]
     deadline: float | None
-    release: Callable[[uuid.UUID], asyncio.Task]
     resuming: bool
     shared: SharedSessions
 
     def __post_init__(self) -> None:
-        self._serial = asyncio.Lock()
+        # Alt görevler kurumun kapısından yer almaz (ADR-087): kökün payından, koşu başına delegate_parallel_max
         self._slots: asyncio.Semaphore | None = None
         self._started = 0
 
@@ -135,18 +132,12 @@ class SubTaskTool:
                 calls = await self.limits.get(tenant, Limit.AGENT_TOOL_CALLS_PER_RUN)
                 calls_left = max(1, calls - self._calls_used()) if calls else None
                 async with self._slots:
-                    entered = await self.gate.try_enter(tenant, await self.limits.get(tenant, Limit.AGENT_CONCURRENCY))
-                    try:
-                        async with (contextlib.nullcontext() if entered else self._serial):
-                            sub = await asyncio.wait_for(self.sub_run(
-                                ctx, scoped, [{"role": "user", "content": content}], self.collections, None,
-                                write=write, depth=1, chain=(*self.chain, assistant.slug),
-                                deadline=time.monotonic() + limit, scope=scope, result=child, resuming=self.resuming,
-                                shared=replace(self.shared, browser_write=allow_write, calls_left=calls_left),
-                                response_format=SubTaskResult), timeout=limit)
-                    finally:
-                        if entered:
-                            self.release(tenant)
+                    sub = await asyncio.wait_for(self.sub_run(
+                        ctx, scoped, [{"role": "user", "content": content}], self.collections, None,
+                        write=write, depth=1, chain=(*self.chain, assistant.slug),
+                        deadline=time.monotonic() + limit, scope=scope, result=child, resuming=self.resuming,
+                        shared=replace(self.shared, browser_write=allow_write, calls_left=calls_left),
+                        response_format=SubTaskResult), timeout=limit)
                 for key in result.usage:
                     result.usage[key] += sub.usage.get(key, 0)
                 chars = await self.limits.get(tenant, Limit.SUBTASK_OUTPUT_CHARS)

@@ -167,11 +167,10 @@ class AgentRunner:
         setup = ToolSetup(models, limits, model_name, mcp_directory, mcp_tools, self._mcp_hints, sandbox, files,
                           sandbox_domains, browser)     # tarayıcı (TA): sandbox + MCP istemcisi varsa
         self._engine = AgentEngine(
-            models=models, limits=limits, search=search, library=library, store=store, gate=gate,
+            models=models, limits=limits, search=search, library=library, store=store,
             resolver=self._resolver, setup=setup, mcp_directory=mcp_directory, mcp_tools=mcp_tools, pending=pending,
             checkpoints=checkpoints, harness=harness, now=now, model_name=model_name, model_context=model_context,
-            model_fallback=model_fallback, calculator=calculator, autonomy=autonomy, stores=stores, members=members,
-            release=lambda tenant: GateLease(gate, tenant).release())
+            model_fallback=model_fallback, calculator=calculator, autonomy=autonomy, stores=stores, members=members)
 
     async def handle(self, caller: CallerKey, body: dict, *, run_id: uuid.UUID | None = None,
                      inline_files: dict[str, bytes] | None = None, protocol: str = "openai", durable: bool = False,

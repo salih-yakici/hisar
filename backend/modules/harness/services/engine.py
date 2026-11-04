@@ -6,7 +6,6 @@ Model çağrısı ModelGateway portundan (GatewayChatModel), müşterinin anahta
 """
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import uuid
@@ -46,7 +45,6 @@ from modules.harness.ports import (
     AssistantCatalog,
     Calculator,
     DocumentSearch,
-    Gate,
     Library,
     McpTools,
     ModelGateway,
@@ -99,21 +97,21 @@ MCP_SCHEMA_SHARE = 0.5              # bağlı sistem araç şemalarına ayrılan
 
 class AgentEngine:
     def __init__(self, *, models: ModelGateway, limits: TenantLimits, search: DocumentSearch, library: Library,
-                 store: AssistantCatalog, gate: Gate, resolver: AssistantResolver, setup: ToolSetup,
+                 store: AssistantCatalog, resolver: AssistantResolver, setup: ToolSetup,
                  mcp_directory: ToolCatalog | None, mcp_tools: McpTools | None, pending: PendingActions | None,
                  checkpoints: Callable[[uuid.UUID], Awaitable[Any]] | None, harness: HarnessPrompt | None,
                  now: Callable[[], datetime], model_name: Callable[[str], str], model_context: Callable[[str], int],
                  model_fallback: Callable[[str], str | None], calculator: Calculator | None,
-                 release: Callable[[uuid.UUID], asyncio.Task], autonomy: TaskAutonomy | None = None,
+                 autonomy: TaskAutonomy | None = None,
                  stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None, members: Any = None) -> None:
         """`autonomy`: görevin onaysız yazmaları (OT O3; yoksa kademe 3'te de her yazma onaya düşer). `stores`:
         kiracı → LangGraph store (görev belleği, OT O4; yoksa bellek araçları verilmez)."""
         self._models, self._limits, self._search, self._library = models, limits, search, library
-        self._store, self._gate, self._resolver, self._setup = store, gate, resolver, setup
+        self._store, self._resolver, self._setup = store, resolver, setup
         self._mcp_directory, self._mcp_tools, self._pending = mcp_directory, mcp_tools, pending
         self._checkpoints, self._harness, self._now = checkpoints, harness, now
         self._model_name, self._model_context, self._model_fallback = model_name, model_context, model_fallback
-        self._calculator, self._release, self._autonomy, self._stores = calculator, release, autonomy, stores
+        self._calculator, self._autonomy, self._stores = calculator, autonomy, stores
         self._members = members
 
     async def run(self, ctx: RunContext, assistant: AssistantDefinition, messages: list[dict],
@@ -304,13 +302,13 @@ class AgentEngine:
                  for x in tool_schemas + hidden}
         if delegates:
             tools[DELEGATE_TOOL] = delegate_tool(tools[DELEGATE_TOOL].metadata["openai"], DelegateTool(
-                ctx, tool_run, delegates, self._resolver, self._limits, self._gate, self.run,
-                saver is not None or (nested and thread is not None), depth, chain, deadline, self._release,
+                ctx, tool_run, delegates, self._resolver, self._limits, self.run,
+                saver is not None or (nested and thread is not None), depth, chain, deadline,
                 resuming or action is not None or recovered))
         if subtasks:
             tools[SUB_TASK_TOOL] = delegate_tool(tools[SUB_TASK_TOOL].metadata["openai"], SubTaskTool(
-                ctx, tool_run, collections, self._resolver, self._limits, self._gate, self.run,
-                saver is not None, chain, deadline, self._release, resuming or action is not None or recovered,
+                ctx, tool_run, collections, self._resolver, self._limits, self.run,
+                saver is not None, chain, deadline, resuming or action is not None or recovered,
                 SharedSessions(code, own_browser)), subtask=True)
         if spare:
             tools[SEARCH_TOOLS] = hisar_tool(SEARCH_TOOLS_SCHEMA, SearchTool(ctx, tool_run, self._setup, spare,

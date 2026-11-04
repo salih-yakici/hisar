@@ -1,5 +1,5 @@
 """H14 (ADR-054): alt asistanın yazma önerisi üst çalıştırmanın onay kartı olur ve karar zinciri sürer; derinlik 2,
-döngü yok; aynı turda birden çok alt asistan (kiracı kapısı doluysa sırayla)."""
+döngü yok; aynı turda birden çok alt asistan (kurumun kapısından yer almaz, ADR-087)."""
 import asyncio
 import json
 
@@ -106,13 +106,21 @@ async def test_depth_limit_from_tenant_setting():
 
 
 class OneSlotGate(ConcurrencyGate):
-    """Kiracı kapısı tek yer: kök onu tutar, alt asistanlar yer bulamaz → sırayla koşar."""
+    """Kurumun kapısı tek yer ve kaç kez girildiği sayılır: kök onu tutar."""
+
+    def __init__(self):
+        super().__init__()
+        self.entries = 0
 
     async def try_enter(self, tenant_id, limit):
-        return await super().try_enter(tenant_id, 1)
+        entered = await super().try_enter(tenant_id, 1)
+        self.entries += entered
+        return entered
 
 
-async def test_parallel_delegates_complete_and_fall_back_to_serial_when_gate_is_full():
+async def test_parallel_delegates_run_from_the_roots_share_not_the_tenant_gate():
+    """ADR-087: alt asistanlar kurumun kapısından yer almaz (bir koşu başkalarının yerini yemez); paralellik koşu
+    başına delegate_parallel_max."""
     two = {"role": "assistant", "content": None, "tool_calls": [
         {"id": "p1", "type": "function", "function": {"name": "ask_assistant",
                                                       "arguments": json.dumps({"assistant": "b", "question": "x"})}},
@@ -125,6 +133,7 @@ async def test_parallel_delegates_complete_and_fall_back_to_serial_when_gate_is_
         PORTAL, ask("x", model="assistant:a"))
     steps = out.body["metadata"]["steps"]
     assert [s["tool"] for s in steps] == ["assistant:b", "assistant:b"] and all(s["ok"] for s in steps)
+    assert gate.entries == 1                                              # yalnızca kök
     for _ in range(5):                                                   # bırakma ayrı görevde (ADR-050)
         await asyncio.sleep(0)
     assert await gate.try_enter(PORTAL.tenant_id, 1)                    # her şey bırakıldı
