@@ -49,6 +49,15 @@ def _result_email_allowed(draft: TaskDraft, limits) -> None:
         raise AppError("task_result_email_disabled", 409,
                        "Görev sonucunu e-postayla gönderme bu kurumda kapalı (Görev ayarları, kurum sahibi açar)")
 
+# Elle durdurma nedenleri; dışındaki durma kendiliğinden (tetik: üst üste hata, sahibi yok, asistan yayında değil)
+MANUAL_PAUSE, TENANT_PAUSE = "Durduruldu", "Kurum genelinde durduruldu"
+
+
+def auto_paused(task: AgentTask) -> bool:
+    """Portal zili "Görev durdu" yalnızca kendiliğinden durana (elle durdurulan bildirim değildir)."""
+    return not task.enabled and task.paused_reason not in (None, MANUAL_PAUSE, TENANT_PAUSE)
+
+
 class TaskService:
     def __init__(self, scope: TaskScope, scheduler: TaskScheduler, task_key: TaskKey | None = None,
                  runs: TaskRunStarter | None = None,
@@ -62,6 +71,11 @@ class TaskService:
         async with self._scope(actor.tenant_id) as uow:
             tasks = await uow.tasks.all()
         return tasks if _manager(actor) else [t for t in tasks if t.owner_subject == actor.subject]
+
+    async def failures_to_pause(self, actor: Principal) -> int:
+        """Kurumun "üst üste kaç hatada dur" değeri (portal uyarısı: "bir hata daha olursa durur")."""
+        async with self._scope(actor.tenant_id) as uow:
+            return (await uow.effective_limits())[Limit.TASK_FAILURES_TO_PAUSE]
 
     async def get(self, actor: Principal, task_id: UUID) -> AgentTask:
         async with self._scope(actor.tenant_id) as uow:
@@ -123,7 +137,7 @@ class TaskService:
         """Durdur / başlat (görev düzeyinde anında; çalışan koşu kendi sınırlarıyla biter)."""
         async with self._scope(actor.tenant_id) as uow:
             visible(actor, await uow.tasks.get(task_id))
-            await uow.tasks.set_enabled(task_id, enabled, None if enabled else "Durduruldu")
+            await uow.tasks.set_enabled(task_id, enabled, None if enabled else MANUAL_PAUSE)
             await uow.audit.append("task.resumed" if enabled else "task.paused", resource=str(task_id),
                                    actor_type="user", detail={"by": actor.subject})
             await (self._scheduler.resume if enabled else self._scheduler.pause)(task_id)
@@ -136,7 +150,7 @@ class TaskService:
         async with self._scope(actor.tenant_id) as uow:
             running = [t for t in await uow.tasks.all() if t.enabled]
             for t in running:
-                await uow.tasks.set_enabled(t.id, False, "Kurum genelinde durduruldu")
+                await uow.tasks.set_enabled(t.id, False, TENANT_PAUSE)
                 await self._scheduler.pause(t.id)
             await uow.audit.append("task.all_paused", actor_type="user",
                                    detail={"by": actor.subject, "count": len(running)})

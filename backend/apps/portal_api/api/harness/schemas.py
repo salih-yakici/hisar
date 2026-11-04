@@ -71,6 +71,10 @@ class TaskOut(BaseModel):
     email_result: bool = False
     mine: bool = False               # isteyenin kendi görevi (yalnızca sahibi düzenler, onaylar)
     last_run_status: Literal["queued", "running", "requires_action", "completed", "failed"] | None = None
+    last_error_code: str | None = None
+    failure_streak: int = 0           # son açılıştan beri üst üste hata; `failures_to_pause`'a gelince görev durur
+    failures_to_pause: int = 3
+    auto_paused: bool = False         # kendiliğinden durdu (elle değil): portal zilinde "Görev durdu"
 
 
 class TaskRunOut(BaseModel):

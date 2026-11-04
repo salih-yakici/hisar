@@ -33,15 +33,16 @@ from modules.harness.domain.tasks import AgentTask, TaskDraft
 from modules.harness.services.task_autonomy import TaskAutonomyService
 from modules.harness.services.task_limits import TaskLimitsService
 from modules.harness.services.task_triggers import TaskTriggers
-from modules.harness.services.tasks import TaskService
+from modules.harness.services.tasks import TaskService, auto_paused
 
 router = APIRouter(prefix="/tasks")
 # Dış sistemin tetiği (OT O2): API ana makinesinde, oturumsuz; kimlik imza ya da gizli adres
 public = APIRouter(prefix="/v1/tasks")
 
 
-def _out(t: AgentTask, actor: Principal) -> TaskOut:
-    return TaskOut(**asdict(t), mine=t.owner_subject == actor.subject)
+def _out(t: AgentTask, actor: Principal, failures_to_pause: int = 3) -> TaskOut:
+    return TaskOut(**asdict(t), mine=t.owner_subject == actor.subject, failures_to_pause=failures_to_pause,
+                   auto_paused=auto_paused(t))
 
 
 def _draft(body: TaskIn) -> TaskDraft:
@@ -51,7 +52,8 @@ def _draft(body: TaskIn) -> TaskDraft:
 
 @router.get("", response_model=list[TaskOut])
 async def list_tasks(principal: Principal = Depends(current_principal), svc: TaskService = Depends(get_task_service)):
-    return [_out(t, principal) for t in await svc.list(principal)]
+    limit = await svc.failures_to_pause(principal)
+    return [_out(t, principal, limit) for t in await svc.list(principal)]
 
 
 @router.post("", response_model=TaskOut, status_code=201)
@@ -149,7 +151,7 @@ async def decide(run_id: UUID, action_id: UUID, body: TaskDecisionIn,
 @router.get("/{task_id}", response_model=TaskOut)
 async def get(task_id: UUID, principal: Principal = Depends(current_principal),
               svc: TaskService = Depends(get_task_service)):
-    return _out(await svc.get(principal, task_id), principal)
+    return _out(await svc.get(principal, task_id), principal, await svc.failures_to_pause(principal))
 
 
 @router.put("/{task_id}", response_model=TaskOut)

@@ -16,7 +16,14 @@ _COLS = ("id, name, assistant_id, instructions, cron, owner_subject, notify, ena
          "CASE WHEN trigger_secret_enc IS NOT NULL THEN 'signed' "
          "WHEN trigger_url_hash IS NOT NULL THEN 'secret_url' ELSE 'none' END AS trigger, "
          "(SELECT r.status FROM runs r WHERE r.tenant_id = agent_tasks.tenant_id AND r.id = agent_tasks.last_run_id)"
-         " AS last_run_status")
+         " AS last_run_status, "
+         "(SELECT r.error_code FROM runs r WHERE r.tenant_id = agent_tasks.tenant_id"
+         " AND r.id = agent_tasks.last_run_id) AS last_error_code, "
+         # Üst üste hata (son açılış / düzenlemeden beri, hatasız son koşudan sonra): otomatik durdurmanın sayacı
+         "(SELECT count(*) FROM runs r WHERE r.tenant_id = agent_tasks.tenant_id AND r.task_id = agent_tasks.id"
+         " AND r.status = 'error' AND r.created_at > agent_tasks.updated_at AND r.created_at > COALESCE("
+         "(SELECT max(k.created_at) FROM runs k WHERE k.tenant_id = agent_tasks.tenant_id"
+         " AND k.task_id = agent_tasks.id AND k.status <> 'error'), '-infinity')) AS failure_streak")
 _PUBLIC = {"pending": "queued", "running": "running", "interrupted": "requires_action", "success": "completed",
            "error": "failed"}
 
@@ -25,7 +32,8 @@ def _task(r) -> AgentTask:
     return AgentTask(r.id, r.name, r.assistant_id, r.instructions, r.cron, r.owner_subject, r.notify, r.enabled,
                      r.paused_reason, r.last_run_id, r.last_run_at, r.created_at, r.level, r.trigger,
                      r.lowered_reason, r.email_result,
-                     _PUBLIC.get(r.last_run_status, r.last_run_status) if r.last_run_status else None)
+                     _PUBLIC.get(r.last_run_status, r.last_run_status) if r.last_run_status else None,
+                     r.last_error_code, int(r.failure_streak))
 
 
 class PgTaskRepository:
@@ -94,8 +102,12 @@ class PgTaskRepository:
                                       {"t": self._t})).scalar_one()
 
     async def recent_statuses(self, task_id: UUID, n: int) -> list[str]:
+        """Son koşuların durumu, görevin son açılışından / düzenlenmesinden beri: "Başlat" hata serisini sıfırlar
+        (yoksa eski hatalar her tetikte görevi yeniden durdurur, görev bir daha koşamaz)."""
         rows = await self._s.execute(text("""
-            SELECT status FROM runs WHERE tenant_id = :t AND task_id = :i ORDER BY created_at DESC LIMIT :n"""),
+            SELECT status FROM runs WHERE tenant_id = :t AND task_id = :i
+               AND created_at > (SELECT updated_at FROM agent_tasks WHERE tenant_id = :t AND id = :i)
+             ORDER BY created_at DESC LIMIT :n"""),
             {"t": self._t, "i": task_id, "n": n})
         return [r.status for r in rows]
 

@@ -41,6 +41,8 @@ class AgentTask:
     lowered_reason: str | None = None   # kademe 3'ten kendiliğinden inişin nedeni (OT O3)
     email_result: bool = False      # TB3: tamamlanan koşunun cevabı (maskeli) sahibine e-postayla
     last_run_status: str | None = None  # son koşunun durumu (queued | running | requires_action | completed | failed)
+    last_error_code: str | None = None  # son koşu hatayla bittiyse kodu (portal açıklamayı errors.ts'ten)
+    failure_streak: int = 0             # son açılıştan beri üst üste hatalı koşu (otomatik durdurma sayacı)
 
 
 @dataclass(frozen=True)

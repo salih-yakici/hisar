@@ -15,12 +15,14 @@ async def test_task_history_and_counts(app_engine, tenants):
     async with tenant_session(sessions, acme) as s:
         repo = PgTaskRepository(s, acme)
         task = await repo.create(TaskDraft("Özet", uuid.uuid4(), "Özetle", "0 8 * * *", "always"), "kc-1")
-        for status, out in (("error", None), ("success", '{"text": "3 açık kart", "steps": [{"tool": "x"}, '
-                                                    '{"tool": "mcp:Jira/transition", "auto": true}]}')):
-            await s.execute(text("""INSERT INTO runs (tenant_id, status, channel, model, task_id, output)
-                                    VALUES (:t, :st, 'task', 'assistant:x', :task, CAST(:o AS jsonb))"""),
-                            {"t": acme, "st": status, "task": task.id, "o": out})
-        assert sorted(await repo.recent_statuses(task.id, 3)) == ["error", "success"]
+        for i, (status, out) in enumerate((("error", None), ("success", '{"text": "3 açık kart", "steps": [{"tool": "x"}, '
+                                                    '{"tool": "mcp:Jira/transition", "auto": true}]}'))):
+            # işlem içinde now() sabit: koşular görevin oluşturulmasından sonra
+            await s.execute(text("""INSERT INTO runs (tenant_id, status, channel, model, task_id, output, created_at)
+                                    VALUES (:t, :st, 'task', 'assistant:x', :task, CAST(:o AS jsonb),
+                                            now() + make_interval(secs => :i + 1))"""),
+                            {"t": acme, "st": status, "task": task.id, "o": out, "i": i})
+        assert sorted(await repo.recent_statuses(task.id, 3)) == ["error", "success"]      # açılıştan beri
         assert await repo.runs_today() == 2
         history = await repo.history(task.id, 10)
         done = next(r for r in history if r.status == "completed")
@@ -32,6 +34,17 @@ async def test_task_history_and_counts(app_engine, tenants):
                                 {"t": acme, "task": task.id})).scalar_one()
         await repo.record_fire(task.id, last)
         assert (await repo.get(task.id)).last_run_status == "failed"           # listede son koşunun durumu
+        assert (await repo.get(task.id)).last_error_code is None
+        assert (await repo.get(task.id)).failure_streak == 0                    # hatadan sonra başarılı koşu var
+        for _ in range(2):
+            await s.execute(text("""INSERT INTO runs (tenant_id, status, channel, model, task_id, error_code,
+                                    created_at) VALUES (:t, 'error', 'task', 'assistant:x', :task, 'quota_exceeded',
+                                    now() + interval '1 minute')"""), {"t": acme, "task": task.id})
+        assert (await repo.get(task.id)).failure_streak == 2
+        assert await repo.recent_statuses(task.id, 3) == ["error", "error", "success"]
+        await s.execute(text("UPDATE agent_tasks SET updated_at = now() + interval '2 minutes' WHERE id = :i"),
+                        {"i": task.id})                         # "Başlat" (set_enabled) bu koşulardan sonra: seri sıfır
+        assert (await repo.get(task.id)).failure_streak == 0 and await repo.recent_statuses(task.id, 3) == []
         assert [x.last_run_status for x in await repo.all() if x.id == task.id] == ["failed"]
         await repo.set_enabled(task.id, False, "Durdu")
         assert (await repo.get(task.id)).paused_reason == "Durdu"

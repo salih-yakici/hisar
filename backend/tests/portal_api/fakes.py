@@ -337,6 +337,8 @@ class _FakeTasks:
         from dataclasses import replace
         self._all()[task_id] = (self._t, replace(self._mine()[task_id], enabled=enabled,
                                                  paused_reason=None if enabled else reason))
+        # gerçek SQL gibi: açılış / durdurma güncelleme zamanıdır, hata serisi ondan sonraki koşularla sayılır
+        self._w.__dict__.setdefault("task_reset_at", {})[task_id] = len(self._runs(task_id))
 
     async def record_fire(self, task_id, run_id):
         from dataclasses import replace
@@ -350,7 +352,8 @@ class _FakeTasks:
                 if r["tenant"] == self._t and (task_id is None or r["task"] == task_id)]
 
     async def recent_statuses(self, task_id, n):
-        return [r["status"] for r in reversed(self._runs(task_id))][:n]
+        since = self._w.__dict__.get("task_reset_at", {}).get(task_id, 0)
+        return [r["status"] for r in reversed(self._runs(task_id)[since:])][:n]
 
     async def runs_today(self):
         return len(self._runs())

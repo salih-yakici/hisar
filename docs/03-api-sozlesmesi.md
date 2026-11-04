@@ -795,7 +795,9 @@ DELETE /assistants/{id}                 (owner) → 204  yalnızca arşivden (as
 ```
 GET    /tasks                          → [{id, name, assistant_id, instructions, cron, owner_subject, notify, enabled,
                                            paused_reason, last_run_id, last_run_at, last_run_status, created_at}]
-                                         (last_run_status: queued | running | requires_action | completed | failed)
+                                         (last_run_status: queued | running | requires_action | completed | failed;
+                                          last_error_code, failure_streak — son açılıştan beri üst üste hata,
+                                          failures_to_pause, auto_paused — kendiliğinden durdu)
 POST   /tasks {name, assistant_id, instructions, cron, notify}  → 201 (zamanlama DBOS'ta; kurulamazsa satır yazılmaz)
 GET    /tasks/{id} · PUT /tasks/{id} · DELETE /tasks/{id} → 204
 POST   /tasks/{id}/pause · /tasks/{id}/resume → görev

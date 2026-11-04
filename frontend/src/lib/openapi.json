@@ -9593,6 +9593,11 @@
             "title": "Assistant Id",
             "type": "string"
           },
+          "auto_paused": {
+            "default": false,
+            "title": "Auto Paused",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -9611,6 +9616,16 @@
             "title": "Enabled",
             "type": "boolean"
           },
+          "failure_streak": {
+            "default": 0,
+            "title": "Failure Streak",
+            "type": "integer"
+          },
+          "failures_to_pause": {
+            "default": 3,
+            "title": "Failures To Pause",
+            "type": "integer"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -9619,6 +9634,17 @@
           "instructions": {
             "title": "Instructions",
             "type": "string"
+          },
+          "last_error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error Code"
           },
           "last_run_at": {
             "anyOf": [

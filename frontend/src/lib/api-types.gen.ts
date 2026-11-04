@@ -7031,6 +7031,11 @@ export interface components {
              */
             assistant_id: string;
             /**
+             * Auto Paused
+             * @default false
+             */
+            auto_paused: boolean;
+            /**
              * Created At
              * Format: date-time
              */
@@ -7045,12 +7050,24 @@ export interface components {
             /** Enabled */
             enabled: boolean;
             /**
+             * Failure Streak
+             * @default 0
+             */
+            failure_streak: number;
+            /**
+             * Failures To Pause
+             * @default 3
+             */
+            failures_to_pause: number;
+            /**
              * Id
              * Format: uuid
              */
             id: string;
             /** Instructions */
             instructions: string;
+            /** Last Error Code */
+            last_error_code?: string | null;
             /** Last Run At */
             last_run_at: string | null;
             /** Last Run Id */

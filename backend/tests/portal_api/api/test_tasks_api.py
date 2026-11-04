@@ -156,6 +156,27 @@ async def test_fire_pauses_and_notifies_when_owner_gone_or_failing(client, idp, 
 
 
 
+async def test_resume_resets_the_failure_streak(client, idp, world, scheduler):
+    """Durmuş görevi "Başlat": eski hatalar yeniden durdurmaz, ilk tetik koşar (yoksa görev bir daha koşamazdı);
+    açılıştan sonra yine üst üste hata gelirse durur. Portal sayaç ve eşiği görür."""
+    t, _, task = await _task(client, world, idp, scheduler)
+    tid = uuid.UUID(task["id"])
+    errors = lambda n: [{"tenant": t.id, "task": tid, "status": "error", "id": uuid.uuid4(), "at": None}  # noqa: E731
+                        for _ in range(n)]
+    world.__dict__.setdefault("task_runs", []).extend(errors(3))
+    fire = TaskFire(world, scheduler, _Keys(), _Runs())
+    assert await fire.fire(t.id, tid) == "paused"
+    await client.post(f"/tasks/{tid}/resume", headers=CSRF)
+    assert await fire.fire(t.id, tid) == "started"                          # eski üç hata sayılmaz
+    world.task_runs.extend(errors(3))
+    assert await fire.fire(t.id, tid) == "paused"
+    got = (await client.get(f"/tasks/{tid}")).json()
+    assert got["failures_to_pause"] == 3 and got["auto_paused"] is True             # zilde "Görev durdu"
+    await client.post(f"/tasks/{tid}/resume", headers=CSRF)
+    await client.post(f"/tasks/{tid}/pause", headers=CSRF)
+    assert (await client.get(f"/tasks/{tid}")).json()["auto_paused"] is False       # elle durdurulan bildirim değil
+
+
 async def test_failure_threshold_is_the_tenants_limit(client, idp, world, scheduler):
     """Hata sınırı kurumun kısıtı (varsayılan 3, platform aralığı 1–5): 2'ye indirilmiş kurumda iki hatada durur."""
     t, _, task = await _task(client, world, idp, scheduler)
