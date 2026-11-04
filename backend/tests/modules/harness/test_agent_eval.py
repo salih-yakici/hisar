@@ -42,7 +42,7 @@ def runner(model, store, client=None, limits=None):
     return AgentRunner(model, limits or Limits(mcp_action_ttl_s=900, delegates_per_assistant=3,
                                                delegate_timeout_s=60),
                        Search(), Library(), ConcurrencyGate(), store, {}, Dir(), client or LiveCounter(),
-                       pending=Pending(), checkpoints=checkpoints_of(None))
+                       pending=Pending(), checkpoints=checkpoints_of(None), model_context=lambda role: 16384)
 
 
 def ask(text, model="assistant:jira-asistani", **meta):

@@ -57,7 +57,7 @@ def test_output_is_typed_and_falls_back_to_text():
 def _runner(model, definition, skills=(), limits=None):
     return AgentRunner(model, limits or Limits(mcp_action_ttl_s=900), Search(), Library(), ConcurrencyGate(),
                        Store(StoredAssistant("jira-asistani", "Jira", definition, ())), {k.slug: k for k in skills},
-                       Dir(), Client(), pending=Pending(), checkpoints=checkpoints_of(SAVER))
+                       Dir(), Client(), pending=Pending(), checkpoints=checkpoints_of(SAVER), model_context=lambda role: 16384)
 
 
 def _names(call):
@@ -96,7 +96,7 @@ async def test_write_in_subtask_stops_at_root_card_and_approval_resumes():
     pending = Pending()
     runner = AgentRunner(model, Limits(mcp_action_ttl_s=900), Search(), Library(), ConcurrencyGate(),
                          Store(StoredAssistant("jira-asistani", "Jira", ORCH, ())), {"kayit": skill()}, Dir(), Client(),
-                         pending=pending, checkpoints=checkpoints_of(SAVER))
+                         pending=pending, checkpoints=checkpoints_of(SAVER), model_context=lambda role: 16384)
     out = await runner.handle(PORTAL, ask(), run_id=uuid.uuid4())
     action = out.body["metadata"]["pending_action"]
     assert action["tool"] == "createJiraIssue"
@@ -146,7 +146,7 @@ async def test_approval_resumes_inside_subtask_and_write_runs_once():
                           tool_call("SubTaskResult", RESULT), answer("Kayıt açıldı."))
     runner = AgentRunner(model, Limits(mcp_action_ttl_s=900), Search(), Library(), ConcurrencyGate(),
                          Store(StoredAssistant("jira-asistani", "Jira", ORCH, ())), {"kayit": skill()}, Dir(), client,
-                         pending=Pending(), checkpoints=checkpoints_of(SAVER))
+                         pending=Pending(), checkpoints=checkpoints_of(SAVER), model_context=lambda role: 16384)
     first = await runner.handle(PORTAL, ask(), run_id=uuid.uuid4())
     action = first.body["metadata"]["pending_action"]["id"]
     assert client.calls == []
@@ -182,7 +182,7 @@ async def test_live_steps_read_running_subtask_from_real_checkpoints():
                           tool_call("jira__createJiraIssue", ARGS, cid="w1"))
     runner = AgentRunner(model, Limits(mcp_action_ttl_s=900), Search(), Library(), ConcurrencyGate(),
                          Store(StoredAssistant("jira-asistani", "Jira", ORCH, ())), {"kayit": skill()}, Dir(), Client(),
-                         pending=pending, checkpoints=checkpoints_of(saver))
+                         pending=pending, checkpoints=checkpoints_of(saver), model_context=lambda role: 16384)
     await runner.handle(PORTAL, ask())
     (row,) = pending.rows.values()
     steps = await live_steps(saver, row[2].thread_id)

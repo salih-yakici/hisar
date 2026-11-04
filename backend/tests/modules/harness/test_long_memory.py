@@ -160,7 +160,7 @@ def _runner(model, definition, store):
         return store
     return AgentRunner(model, Limits(mcp_action_ttl_s=900, memory_retention_days=0), Search(), Library(), ConcurrencyGate(),
                        Store(StoredAssistant("jira-asistani", "Jira", definition, ())), {}, Dir(), Client(),
-                       pending=Pending(), checkpoints=checkpoints_of(SAVER), stores=stores)
+                       pending=Pending(), checkpoints=checkpoints_of(SAVER), stores=stores, model_context=lambda role: 16384)
 
 
 def _names(call):

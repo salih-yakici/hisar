@@ -106,7 +106,7 @@ SAVER = InMemorySaver()       # süreçler arası durum (gerçek Postgres saver'
 def runner(model, definition=WRITE_DEF, client=None, pending=None, saver=None):
     return AgentRunner(model, Limits(mcp_action_ttl_s=900), Search(), Library(), ConcurrencyGate(),
                        Store(StoredAssistant("jira-asistani", "Jira", definition, ())), {}, Dir(), client or Client(),
-                       pending=pending or Pending(), checkpoints=checkpoints_of(saver or SAVER))
+                       pending=pending or Pending(), checkpoints=checkpoints_of(saver or SAVER), model_context=lambda role: 16384)
 
 
 def ask(text="SCRUM'a kayıt aç", **meta):

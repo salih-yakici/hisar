@@ -229,7 +229,7 @@ async def test_prefetch_messages_accumulate_with_valid_tool_pairs(monkeypatch):
 
     def handle(caller, body, **kw):
         return AgentRunner(model, RunnerLimits(), Search(), Library(), ConcurrencyGate(), Assistants(),
-                           checkpoints=checkpoints_of(world.saver)).handle(caller, body, **kw)
+                           checkpoints=checkpoints_of(world.saver), model_context=lambda role: 16384).handle(caller, body, **kw)
     world.handle = handle
     runs, threads = world.service()
     tid = await world.thread()

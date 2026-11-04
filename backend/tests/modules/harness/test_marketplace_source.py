@@ -119,7 +119,7 @@ async def test_card_in_search_has_schema_but_no_content():
 def _runner(model, log=None, studio=None):
     sources = AgentSources((_source(_installed({"imza": "Hisar"})),))
     return AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), studio or Store(), PLATFORM,
-                       run_log=log, sources=sources)
+                       run_log=log, sources=sources, model_context=lambda role: 16384)
 
 
 async def test_runner_keeps_full_identity_and_renders_values():
@@ -179,7 +179,7 @@ async def test_studio_assistant_delegates_to_installed_agent():
     sources = AgentSources((StudioAgentSource(Store(parent)), _source(_installed({"imza": "Hisar"}))))
     limits = Limits(delegates_per_assistant=3, delegate_timeout_s=60)
     out = await AgentRunner(model, limits, Search(), Library(), ConcurrencyGate(), Store(parent), PLATFORM,
-                            sources=sources).handle(CALLER, body(model="assistant:ik"))
+                            sources=sources, model_context=lambda role: 16384).handle(CALLER, body(model="assistant:ik"))
     (step,) = out.body["metadata"]["steps"]
     assert step["tool"] == "assistant:agent:destek" and step["ok"] is True
     assert "Ton: resmi. İmza: Hisar" in model.calls[1][1]["messages"][0]["content"]
@@ -245,7 +245,7 @@ async def test_sealed_flag_sticks_to_the_thread():
 
     def handle(caller, body, **kw):
         return AgentRunner(world.model, Limits(), Search(), Library(), ConcurrencyGate(), Store(plain), PLATFORM,
-                           checkpoints=checkpoints_of(world.saver), sources=sources).handle(caller, body, **kw)
+                           checkpoints=checkpoints_of(world.saver), sources=sources, model_context=lambda role: 16384).handle(caller, body, **kw)
     world.handle = handle
     runs, threads = world.service()
     tid = await world.thread()
@@ -317,7 +317,7 @@ async def test_leak_is_replaced_in_thread_state_too():
 
     def handle(caller, body, **kw):
         return AgentRunner(world.model, Limits(), Search(), Library(), ConcurrencyGate(), Store(), PLATFORM,
-                           checkpoints=checkpoints_of(world.saver), sources=sources).handle(caller, body, **kw)
+                           checkpoints=checkpoints_of(world.saver), sources=sources, model_context=lambda role: 16384).handle(caller, body, **kw)
     world.handle = handle
     runs, threads = world.service()
     tid = await world.thread()

@@ -59,7 +59,7 @@ def runner(model, autonomy, identity="user", rules=(AUTO_RULE,), client=None, pe
     return AgentRunner(model, Limits(mcp_action_ttl_s=900), Search(), Library(), ConcurrencyGate(),
                        Store(StoredAssistant("jira-asistani", "Jira", WRITE_DEF, ())), {}, directory,
                        client or Client(), pending=pending or Pending(), checkpoints=checkpoints_of(SAVER),
-                       autonomy=autonomy)
+                       autonomy=autonomy, model_context=lambda role: 16384)
 
 
 async def _run(level=3, args=ARGS, **kw):
@@ -114,7 +114,7 @@ async def test_planning_and_memory_tools_only_in_autonomous_task():
     def build(model):
         return AgentRunner(model, Limits(mcp_action_ttl_s=900), Search(), Library(), ConcurrencyGate(),
                            Store(StoredAssistant("jira-asistani", "Jira", definition, ())), {}, Dir(), Client(),
-                           pending=Pending(), checkpoints=checkpoints_of(SAVER), stores=stores)
+                           pending=Pending(), checkpoints=checkpoints_of(SAVER), stores=stores, model_context=lambda role: 16384)
     model = ScriptedModel(tool_call("remember", {"key": "SCRUM-1", "note": "kapatıldı"}), answer("Tamam."))
     await build(model).handle(caller(3), ask("Notu kaydet"), run_id=uuid.uuid4(), durable=True)
     names = [t["function"]["name"] for t in model.calls[0][1]["tools"]]
@@ -145,7 +145,7 @@ async def test_plan_in_portal_chat_is_kept_in_state_and_shown_as_step():
         definition = Definition("medium", "Sen analistsin.", (), 0.1, planning=planning)
         return AgentRunner(model, Limits(mcp_action_ttl_s=900), Search(), Library(), ConcurrencyGate(),
                            Store(StoredAssistant("jira-asistani", "Jira", definition, ())), {}, Dir(), Client(),
-                           pending=Pending(), checkpoints=checkpoints_of(SAVER))
+                           pending=Pending(), checkpoints=checkpoints_of(SAVER), model_context=lambda role: 16384)
     model = ScriptedModel(tool_call("write_todos", {"todos": todos}), answer("Plan hazır."))
     out = await build(model).handle(PORTAL, ask("Bülteni incele"))
     assert "write_todos" in [t["function"]["name"] for t in model.calls[0][1]["tools"]]

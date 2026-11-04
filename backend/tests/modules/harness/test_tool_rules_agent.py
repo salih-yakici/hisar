@@ -20,7 +20,7 @@ def runner(model, rules, definition=WRITE_DEF, client=None, pending=None):
     directory.tool_rules = rules
     r = AgentRunner(model, Limits(mcp_action_ttl_s=900), Search(), Library(), ConcurrencyGate(),
                     Store(StoredAssistant("jira-asistani", "Jira", definition, ())), {}, directory,
-                    client or Client(), pending=pending or Pending(), checkpoints=checkpoints_of(SAVER))
+                    client or Client(), pending=pending or Pending(), checkpoints=checkpoints_of(SAVER), model_context=lambda role: 16384)
     return r, directory
 
 
@@ -84,7 +84,7 @@ async def test_second_rule_marks_proposal_four_eyes_with_longer_ttl_and_blocks_a
     model = ScriptedModel(tool_call("jira__createJiraIssue", {**ARGS, "summary": "Acil yama"}))
     r = AgentRunner(model, Limits(mcp_action_ttl_s=900, four_eyes_action_ttl_s=86400), Search(), Library(),
                     ConcurrencyGate(), Store(StoredAssistant("jira-asistani", "Jira", WRITE_DEF, ())), {},
-                    _dir([urgent]), Client(), pending=pending, checkpoints=checkpoints_of(SAVER))
+                    _dir([urgent]), Client(), pending=pending, checkpoints=checkpoints_of(SAVER), model_context=lambda role: 16384)
     out = await r.handle(PORTAL, ask())
     card = out.body["metadata"]["pending_action"]
     assert card["four_eyes"] is True and (pending.four_eyes, pending.approvers, pending.ttl) == (True, (approver,), 86400)

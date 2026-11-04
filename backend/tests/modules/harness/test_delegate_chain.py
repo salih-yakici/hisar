@@ -21,7 +21,7 @@ def runner(model, store, pending, saver, client=None, limits=None, gate=None):
     return AgentRunner(model, limits or Limits(mcp_action_ttl_s=900, delegates_per_assistant=3,
                                                delegate_timeout_s=60),
                        Search(), Library(), gate or ConcurrencyGate(), store, {}, Dir(), client or Client(),
-                       pending=pending, checkpoints=checkpoints_of(saver))
+                       pending=pending, checkpoints=checkpoints_of(saver), model_context=lambda role: 16384)
 
 
 def chain_store():

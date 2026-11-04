@@ -157,7 +157,7 @@ class Store:
 
 def runner(model, limits=None, search=None, library=None, gate=None, store=None):
     return AgentRunner(model, limits or Limits(), search or Search(), library or Library(), gate or ConcurrencyGate(),
-                       store or Store(), calculator=SimpleEvalCalculator())
+                       store or Store(), calculator=SimpleEvalCalculator(), model_context=lambda role: 16384)
 
 
 def task(system: str) -> str:
@@ -280,7 +280,7 @@ def _events(raw: bytes) -> list[dict]:
 async def test_stream_sends_tokens_steps_and_authoritative_answer():
     gate = ConcurrencyGate()
     model = ScriptedModel(tool_call("search_documents", {"query": "izin"}), answer("Yıllık izin on dört gündür [1]."))
-    r = AgentRunner(model, Limits(agent_concurrency=1), Search(), Library(), gate, Store())
+    r = AgentRunner(model, Limits(agent_concurrency=1), Search(), Library(), gate, Store(), model_context=lambda role: 16384)
     out = await r.handle(CALLER, body(stream=True))
     assert isinstance(out, Stream) and not await gate.try_enter(TENANT, 1)          # akış sürerken kapı tutulur
     raw = b"".join([c async for c in out.chunks])
@@ -317,9 +317,9 @@ async def _none():
 
 async def test_stream_off_by_platform_or_assistant_falls_back_to_single_chunk():
     for r in (AgentRunner(ScriptedModel(answer("Merhaba")), Limits(), Search(), Library(), ConcurrencyGate(), Store(),
-                          streaming=False),
+                          streaming=False, model_context=lambda role: 16384),
               AgentRunner(ScriptedModel(answer("Merhaba")), Limits(), Search(), Library(), ConcurrencyGate(),
-                          Store(StoredAssistant("ik", "İK", replace(DEF, stream=False), ())))):
+                          Store(StoredAssistant("ik", "İK", replace(DEF, stream=False), ())), model_context=lambda role: 16384)):
         model = "assistant:ik" if r._store.items else "assistant:document-assistant"
         out = await r.handle(CALLER, body(stream=True, model=model))
         events = _events(b"".join([c async for c in out.chunks]))
@@ -334,7 +334,7 @@ async def test_stream_error_becomes_error_chunk_and_releases_gate():
             raise AppError("gateway_unavailable", 502, "kapalı")
 
     gate = ConcurrencyGate()
-    out = await AgentRunner(Broken(), Limits(agent_concurrency=1), Search(), Library(), gate, Store()).handle(
+    out = await AgentRunner(Broken(), Limits(agent_concurrency=1), Search(), Library(), gate, Store(), model_context=lambda role: 16384).handle(
         CALLER, body(stream=True))
     events = _events(b"".join([c async for c in out.chunks]))
     assert events[-1] == {"error": {"code": "gateway_unavailable", "message": "kapalı", "request_id": ""}}
@@ -471,7 +471,7 @@ async def test_skills_are_appended_to_system_prompt():
     stored = StoredAssistant("ik", "İK", Definition("medium", "Temel.", ("search_documents",),
                                                     skills=("short-answer",)), (COL,))
     model = ScriptedModel(answer("ok [1]"))
-    r = AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(stored), skills)
+    r = AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(stored), skills, model_context=lambda role: 16384)
     portal = replace(CALLER, purpose="portal-chat")
     await r.handle(portal, body(model="assistant:ik"))
     system = model.calls[0][1]["messages"][0]["content"]
@@ -530,7 +530,7 @@ class McpClient:
 
 def mcp_runner(model, directory=None, client=None, limits=None):
     return AgentRunner(model, limits or Limits(), Search(), Library(), ConcurrencyGate(), Store(MCP_STORED), {},
-                       directory or McpDir(), client or McpClient())
+                       directory or McpDir(), client or McpClient(), model_context=lambda role: 16384)
 
 
 async def test_mcp_tool_offered_called_with_caller_key_and_grounds_answer():
@@ -609,7 +609,7 @@ class RunLog:
 
 def logged(model, log, search=None, store=None, **kw):
     return AgentRunner(model, Limits(), search or Search(), Library(), ConcurrencyGate(), store or Store(),
-                       run_log=log, **kw)
+                       run_log=log, **kw, model_context=lambda role: 16384)
 
 
 async def test_run_record_is_contentless_and_classifies_outcome(monkeypatch):
@@ -652,7 +652,7 @@ async def test_run_record_carries_portal_member_and_monthly_budget_blocks_new_ru
     def runner(limit):
         return AgentRunner(ScriptedModel(answer("Tamam.")), Limits(user_monthly_tokens=limit), Search(), Library(),
                            ConcurrencyGate(), Store(), run_log=log, user_tokens=tokens,
-                           now=lambda: datetime(2026, 11, 3, 10, 30, tzinfo=ISTANBUL))
+                           now=lambda: datetime(2026, 11, 3, 10, 30, tzinfo=ISTANBUL), model_context=lambda role: 16384)
 
     await runner(1000).handle(member, body())
     assert log.records[-1][1].user_subject == "u-ayse" and tokens.calls[-1][0] == "u-ayse"
@@ -733,7 +733,7 @@ async def test_stopped_stream_cancels_the_run_and_records_it_as_cancelled(monkey
             await asyncio.Event().wait()                  # model hiç bitirmez
 
     log, gate = RunLog(), ConcurrencyGate()
-    r = AgentRunner(Slow(), Limits(agent_concurrency=1), Search(), Library(), gate, Store(), run_log=log)
+    r = AgentRunner(Slow(), Limits(agent_concurrency=1), Search(), Library(), gate, Store(), run_log=log, model_context=lambda role: 16384)
     out = await r.handle(CALLER, body(stream=True))
     chunks = out.chunks
     await anext(chunks)
@@ -779,7 +779,7 @@ async def test_long_history_is_windowed_and_reported(monkeypatch):
     history = [{"role": r, "content": f"eski {i} " + "x" * 3000} for i in range(30)
                for r in ("user", "assistant")] + [{"role": "user", "content": "Yıllık izin kaç gün?"}]
     model = ScriptedModel(answer("On dört gün [1]."))
-    r = AgentRunner(model, Limits(chat_history_tokens=5000), Search(), Library(), ConcurrencyGate(), Store())
+    r = AgentRunner(model, Limits(chat_history_tokens=5000), Search(), Library(), ConcurrencyGate(), Store(), model_context=lambda role: 16384)
     out = await r.handle(CALLER, body(messages=history))
     sent = [m for m in model.calls[0][1]["messages"] if m["role"] in ("user", "assistant") and m["content"]]
     assert sent[-1]["content"] == "Yıllık izin kaç gün?" and len(sent) < len(history)   # ön arama iletisi hariç
@@ -908,7 +908,7 @@ async def test_mcp_step_shows_inputs_and_count_except_in_embed():
                           (replace(CALLER, purpose="embed", embed_assistant="ik"), {})):
         model = ScriptedModel(tool_call("ik-sistemi__izin_bakiyesi", jql), answer("Kayıt yok."))
         r = AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(MCP_STORED), {},
-                        McpDir(servers=(server,)), Empty(), mcp_hints={"atlassian-cloud": {"empty": "statusCategory"}})
+                        McpDir(servers=(server,)), Empty(), mcp_hints={"atlassian-cloud": {"empty": "statusCategory"}}, model_context=lambda role: 16384)
         out = await r.handle(caller, body(model="assistant:ik"))
         step = out.body["metadata"]["steps"][0]
         assert step["arguments"] == shown and step["empty"] is True
@@ -950,7 +950,7 @@ async def test_tenant_instructions_layer_is_between_platform_and_assistant():
     store = Store(MCP_STORED)
     store.instructions = "Resmi dil, siz hitabı."
     model = ScriptedModel(answer("x"))
-    await AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), store).handle(
+    await AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), store, model_context=lambda role: 16384).handle(
         CALLER, body(model="assistant:ik"))
     system = model.calls[0][1]["messages"][0]["content"]
     assert system.index("# Kurum talimatı\nResmi dil, siz hitabı.") < system.index("# Asistanın görevi")
@@ -959,7 +959,7 @@ async def test_tenant_instructions_layer_is_between_platform_and_assistant():
 async def test_channel_picks_draft_published_or_pinned_version():
     """Yaşam döngüsü (ADR-043): önizleme ve değerlendirme taslağı, diğer kanallar etkin yayını; `@vN` sabitler."""
     store = Store(MCP_STORED)
-    r = AgentRunner(ScriptedModel(), Limits(), Search(), Library(), ConcurrencyGate(), store)
+    r = AgentRunner(ScriptedModel(), Limits(), Search(), Library(), ConcurrencyGate(), store, model_context=lambda role: 16384)
     await r.handle(CALLER, body(model="assistant:ik"))
     await r.handle(CALLER, body(model="assistant:ik@v2"))
     await r.handle(replace(CALLER, purpose="portal-chat"), body(model="assistant:ik", metadata={"hisar_channel": "eval"}))
@@ -975,7 +975,7 @@ async def test_published_version_uses_its_skill_snapshot_not_live_catalog():
     stored = replace(MCP_STORED, definition=replace(MCP_DEF, skills=("kisa",)), skills_snapshot={"kisa": "YAYIN METNİ"})
     skills = {"kisa": assistants_skill("CANLI METİN")}
     model = ScriptedModel(answer("x"))
-    await AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(stored), skills).handle(
+    await AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(stored), skills, model_context=lambda role: 16384).handle(
         CALLER, body(model="assistant:ik"))
     system = model.calls[0][1]["messages"][0]["content"]
     assert "YAYIN METNİ" in system and "CANLI METİN" not in system
@@ -998,7 +998,7 @@ async def test_task_skill_is_indexed_and_loaded_on_demand():
     model = ScriptedModel(tool_call("read_skill", {"name": "jql-writing"}),
                           tool_call("read_skill", {"name": "jql-writing", "file": "references/examples.md"}, "c2"),
                           answer("Tamam."))
-    r = AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(stored), {"jql-writing": skill})
+    r = AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(stored), {"jql-writing": skill}, model_context=lambda role: 16384)
     out = await r.handle(replace(CALLER, purpose="portal-chat"), body(model="assistant:ik"))
     first = model.calls[0][1]
     system = first["messages"][0]["content"]
@@ -1018,7 +1018,7 @@ async def test_unknown_skill_or_file_returns_error_with_hint():
     model = ScriptedModel(tool_call("read_skill", {"name": "baska"}),
                           tool_call("read_skill", {"name": "jql-writing", "file": "yok.md"}, "c2"), answer("x"))
     r = AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(stored),
-                    {"jql-writing": task_skill()})
+                    {"jql-writing": task_skill()}, model_context=lambda role: 16384)
     await r.handle(replace(CALLER, purpose="portal-chat"), body(model="assistant:ik"))
     results = [m["content"] for m in model.calls[2][1]["messages"] if m["role"] == "tool"]
     assert results[0].startswith("[hata]") and "jql-writing" in results[0]
@@ -1030,7 +1030,7 @@ async def test_no_skill_tool_without_task_skills():
     fmt = Skill("kisa", "Kısa", "Biçim", "kısa", "Kısa yaz.")
     stored = StoredAssistant("ik", "İK", Definition("medium", "Temel.", ("calculate",), skills=("kisa",)), ())
     model = ScriptedModel(answer("x"))
-    await AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(stored), {"kisa": fmt}).handle(
+    await AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(stored), {"kisa": fmt}, model_context=lambda role: 16384).handle(
         replace(CALLER, purpose="portal-chat"), body(model="assistant:ik"))
     sent = model.calls[0][1]
     assert "read_skill" not in json.dumps(sent.get("tools", [])) and "# Skill'ler" not in sent["messages"][0]["content"]
@@ -1044,7 +1044,7 @@ async def test_tenant_skill_for_draft_comes_from_store_published_from_snapshot()
     store = Store(StoredAssistant("ik", "İK", definition, ()))
     store.tenant_skill_map = {"kurum-jql": live}
     model = ScriptedModel(tool_call("read_skill", {"name": "kurum-jql"}), answer("x"))
-    await AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), store).handle(
+    await AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), store, model_context=lambda role: 16384).handle(
         replace(CALLER, purpose="portal-chat"), body(model="assistant:ik"))
     assert store.skill_asks == [("kurum-jql",)]                            # göçle gelen (anlık görüntüsüz): canlı
     assert "CANLI v3" in [m["content"] for m in model.calls[1][1]["messages"] if m["role"] == "tool"][0]
@@ -1054,7 +1054,7 @@ async def test_tenant_skill_for_draft_comes_from_store_published_from_snapshot()
     store = Store(StoredAssistant("ik", "İK", definition, (), {"kurum-jql": published}))
     store.tenant_skill_map = {"kurum-jql": live}
     model = ScriptedModel(tool_call("read_skill", {"name": "kurum-jql"}), answer("x"))
-    await AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), store).handle(
+    await AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), store, model_context=lambda role: 16384).handle(
         replace(CALLER, purpose="portal-chat"), body(model="assistant:ik"))
     assert not getattr(store, "skill_asks", [])                            # yayın: depoya gidilmez
     assert "YAYIN v1" in [m["content"] for m in model.calls[1][1]["messages"] if m["role"] == "tool"][0]
@@ -1130,7 +1130,7 @@ def code_runner(model, sandbox, files, skills=None, network=False, domains=None)
     stored = StoredAssistant("veri", "Veri", Definition("medium", "Veri asistanı.", (), skills=("excel-report",),
                                                         code_exec=True, code_network=network), ())
     return AgentRunner(model, code_limits(), Search(), Library(), ConcurrencyGate(), Store(stored),
-                       skills or {"excel-report": skill}, sandbox=sandbox, files=files, sandbox_domains=domains)
+                       skills or {"excel-report": skill}, sandbox=sandbox, files=files, sandbox_domains=domains, model_context=lambda role: 16384)
 
 
 PORTAL_USER = replace(CALLER, purpose="portal-chat", user="u-ayse")

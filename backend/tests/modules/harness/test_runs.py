@@ -429,7 +429,7 @@ async def test_recovered_run_keeps_prefetched_sources_and_steps(monkeypatch):
 
     def make():
         return AgentRunner(model, RunnerLimits(), Search(), Library(), ConcurrencyGate(), Assistants(),
-                           checkpoints=checkpoints_of(saver))
+                           checkpoints=checkpoints_of(saver), model_context=lambda role: 16384)
     task = asyncio.create_task(make().handle(CALLER, body(), run_id=rid, durable=True))
     await stuck.wait()
     task.cancel()

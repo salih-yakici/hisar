@@ -70,7 +70,7 @@ def runner(model, sandbox, mcp, domains=None, definition=WEB_DEF, pending=None):
     return AgentRunner(model, limits, Search(), Library(), ConcurrencyGate(),
                        Store(StoredAssistant("form-asistani", "Form", definition, ())), {}, None, None,
                        pending=pending or Pending(), checkpoints=checkpoints_of(SAVER), sandbox=sandbox,
-                       sandbox_domains=domains or Domains(), browser=mcp)
+                       sandbox_domains=domains or Domains(), browser=mcp, model_context=lambda role: 16384)
 
 
 def tool_names(model, i=0):

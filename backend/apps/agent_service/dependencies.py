@@ -120,16 +120,22 @@ def agent_sources(state, store: AssistantCatalog) -> AgentSources:
     return AgentSources((StudioAgentSource(store),) + ((marketplace,) if marketplace else ()))
 
 
-def build_runner(state) -> AgentRunner:
-    """İstekten bağımsız kurulum: API isteği ve runs-worker aynı çalıştırıcıyı kurar (ADR-048)."""
+def build_runner(state, *, models: ModelGateway | None = None, limits: TenantLimits | None = None,
+                 search: DocumentSearch | None = None, library: Library | None = None,
+                 store: AssistantCatalog | None = None) -> AgentRunner:
+    """Ajan çalıştırıcısının TEK kurulumu: sohbet / API isteği (`get_agent_runner`) ve runs-worker (görev, arka plan
+    koşusu) aynı bağımlılıklarla kurar — iki ayrı kurulum ayrışmıştı (arka planda bağlam boyu, sohbette bellek deposu
+    eksikti). İstek tarafı FastAPI bağımlılıklarını geçer (testler onları değiştirir); verilmeyen durumdan kurulur."""
     s = get_agent_settings()
-    store = PgAssistantCatalog(state.sessions)
-    return AgentRunner(LiteLLMGateway(state.http), PgTenantLimits(state.sessions, state.limit_defaults),
-                       RagSearch(state.http, s.rag_service_url, s.rag_service_token or ""),
-                       PgLibrary(state.sessions), state.agent_gate, store,
+    models_toml = catalog(s.models_file, s.model_backend)
+    store = store or PgAssistantCatalog(state.sessions)
+    limits = limits or PgTenantLimits(state.sessions, state.limit_defaults)
+    return AgentRunner(models or LiteLLMGateway(state.http), limits,
+                       search or RagSearch(state.http, s.rag_service_url, s.rag_service_token or ""),
+                       library or PgLibrary(state.sessions), state.agent_gate, store,
                        state.skills, PgToolCatalog(state.sessions, PgAuditLog), LiteLLMMcpClient(s.litellm_base_url),
-                       streaming=s.chat_streaming, model_name=catalog(s.models_file, s.model_backend).name,
-                       model_fallback=catalog(s.models_file, s.model_backend).fallback,
+                       streaming=s.chat_streaming, model_name=models_toml.name, model_fallback=models_toml.fallback,
+                       model_context=lambda role: models_toml.model(role).context,
                        calculator=SimpleEvalCalculator(),
                        run_log=(log := DbRunLog(state.sessions)), user_tokens=log,
                        pending=DbPendingActions(state.sessions, PgAuditLog),
@@ -139,7 +145,7 @@ def build_runner(state) -> AgentRunner:
                        sources=agent_sources(state, store),
                        assistant_models=assistant_roles(s),
                        autonomy=DbTaskAutonomy(state.sessions, PgAuditLog, getattr(state, "jobs_client", None)),
-                       stores=getattr(state.checkpointers, "store", None),   # görev belleği (OT O4)
+                       stores=getattr(state.checkpointers, "store", None),   # görev belleği (OT O4), bellek (AM5)
                        members=PgMemberCheck(state.sessions),                # AM5: silinen üye belleğe yazamaz
                        browser=build_browser(s, getattr(state, "sandbox", None)))
 
@@ -210,23 +216,7 @@ def get_agent_runner(
     library: Library = Depends(get_document_library),
     store: AssistantCatalog = Depends(get_assistant_store),
 ) -> AgentRunner:
-    s = get_agent_settings()
-    return AgentRunner(models, limits, search, library, request.app.state.agent_gate, store, request.app.state.skills,
-                       PgToolCatalog(request.app.state.sessions, PgAuditLog), LiteLLMMcpClient(s.litellm_base_url),
-                       streaming=s.chat_streaming, model_name=catalog(s.models_file, s.model_backend).name,
-                       model_fallback=catalog(s.models_file, s.model_backend).fallback,
-                       calculator=SimpleEvalCalculator(),
-                       run_log=(log := DbRunLog(request.app.state.sessions)), user_tokens=log,
-                       pending=DbPendingActions(request.app.state.sessions, PgAuditLog),
-                       checkpoints=request.app.state.checkpointers,
-                       harness=request.app.state.harness, mcp_hints=request.app.state.mcp_hints,
-                       model_context=lambda role: catalog(s.models_file, s.model_backend).model(role).context,
-                       sandbox=getattr(request.app.state, "sandbox", None),
-                       files=getattr(request.app.state, "file_store", None),
-                       sandbox_domains=PgSandboxPolicy(request.app.state.sessions),
-                       sources=agent_sources(request.app.state, store),
-                       assistant_models=assistant_roles(s),
-                       browser=build_browser(s, getattr(request.app.state, "sandbox", None)))
+    return build_runner(request.app.state, models=models, limits=limits, search=search, library=library, store=store)
 
 
 def get_run_service(request: Request, limits: TenantLimits = Depends(get_tenant_limits),

@@ -23,7 +23,7 @@ EMPTY = {"role": "assistant", "content": ""}
 
 def runner(model, log, retries=2, fallback=1, fallback_name=lambda role: "hisar-yedek" if role == "strong" else None):
     return AgentRunner(model, Limits(agent_empty_retries=retries, agent_fallback_enabled=fallback), Search(),
-                       Library(), ConcurrencyGate(), Store(), run_log=log, model_fallback=fallback_name)
+                       Library(), ConcurrencyGate(), Store(), run_log=log, model_fallback=fallback_name, model_context=lambda role: 16384)
 
 
 @pytest.fixture(autouse=True)

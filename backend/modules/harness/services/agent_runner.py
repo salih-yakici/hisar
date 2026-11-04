@@ -126,7 +126,7 @@ class AgentRunner:
                  skills: dict | None = None, mcp_directory: ToolCatalog | None = None,
                  mcp_tools: McpTools | None = None, streaming: bool = True,
                  model_name: Callable[[str], str] = str, run_log: RunLog | None = None,
-                 model_context: Callable[[str], int] = lambda role: 16384,
+                 model_context: Callable[[str], int] | None = None,
                  pending: PendingActions | None = None, harness: HarnessPrompt | None = None,
                  checkpoints: Callable[[uuid.UUID], Awaitable[Any]] | None = None,
                  mcp_hints: dict[str, dict[str, str]] | None = None,
@@ -138,8 +138,11 @@ class AgentRunner:
                  assistant_models: frozenset[str] | None = None, autonomy: TaskAutonomy | None = None,
                  stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None, members: Any = None,
                  browser: BrowserMcp | None = None, user_tokens: UserTokens | None = None) -> None:
-        """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi)."""
-        """`model_name`: asistan tanımındaki rol (strong, medium) → LiteLLM'deki model adı (models.toml, §7.5)."""
+        """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi) — zorunlu:
+        sessiz bir varsayılan bütçeyi küçültür (arka plan koşusunda 16384 hatası). `model_name`: asistan tanımındaki
+        rol (strong, medium) → LiteLLM'deki model adı (models.toml, §7.5)."""
+        if model_context is None:
+            raise TypeError("AgentRunner: model_context gerekli (models.toml)")
         self._models, self._limits, self._search, self._library, self._gate = models, limits, search, library, gate
         self._model_name = model_name
         self._store, self._skills = store, skills or {}
