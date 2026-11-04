@@ -78,18 +78,18 @@ flowchart TB
 
 Süreç modül değildir: bir süreç birden çok modülü barındırır, bir modülün kodu birden çok süreçte koşabilir (§2).
 
-| Süreç | Kod | Barındırdığı modüller | Ne yapar | Kim çağırır |
-|---|---|---|---|---|
-| **portal** | `frontend/` | — | React + TS + Vite portalı (kurum ve ops ekranları) | Tarayıcı (Traefik) |
-| **portal-api** | `apps/portal_api` | platform, studio, conversations, evaluation; connections · knowledge · inference yönetim uçları; harness görev / onay uçları | Portalın tüm `/api` uçları, oturum, CSRF, görünümler (`views/`: kullanım, değer, sağlık, koşu izi) | portal |
-| **ops-api** | `apps/ops_api` | platform, inference | Operatör konsolu: kurum onayı, kısıtlar, fiyat, şablon kataloğu, sağlık | ops ekranı (ayrı realm, OTP) |
-| **agent-service** | `apps/agent_service` | harness | Ajan çalışma zamanı: `/v1/chat/completions`, `/v1/runs`, Agent Protocol `/agent/threads` | portal-api (sohbet), kurumun API'si, gömülü pencere |
-| **runs-worker** | `apps/agent_service/runs_worker.py` | harness | Arka plan koşuları (DBOS kuyruğu `agent-runs`): görevler, `/v1/runs` arka plan, harness olayları | DBOS |
-| **webhook-worker** | `apps/agent_service/webhook_worker.py` | harness | Koşu bildirimlerini kurumun webhook'una teslim (webhook-egress üzerinden) | DBOS |
-| **rag-service** | `apps/rag_service` | knowledge | Arama (hibrit, yeniden sıralama), genel RAG API'si | agent-service, kurumun API'si |
-| **ingest-worker** | `apps/ingest_worker` | knowledge (+ conversations soru gömmesi, connections araç kataloğu gömmesi) | Doküman hattı: ayrıştır → normalize → parçala → göm → indeksle | DBOS |
-| **api-bridge** | `apps/api_bridge` | connections | REST API bağlantılarını MCP sunucusu olarak sunar | LiteLLM MCP geçidi |
-| **sandbox-service / sandbox-egress** | `apps/sandbox_service`, `apps/sandbox_egress` | sandbox | Yalıtılmış kod ve tarayıcı oturumu; kurumun izin listesiyle internet | agent-service |
+| Süreç | Ana işi | Kod | Barındırdığı modüller | Ne yapar | Kim çağırır |
+|---|---|---|---|---|---|
+| **portal** | Kurumun kullandığı bütün ekranlar | `frontend/` | — | React + TS + Vite portalı (kurum ve ops ekranları) | Tarayıcı (Traefik) |
+| **portal-api** | Portalın arka ucu: kurum yönetimi, stüdyo, sohbet, görev tetiği | `apps/portal_api` | platform, studio, conversations, evaluation; connections · knowledge · inference yönetim uçları; harness görev / onay uçları | Portalın tüm `/api` uçları, oturum, CSRF, görünümler (`views/`: kullanım, değer, sağlık, koşu izi) | portal |
+| **ops-api** | Operatör konsolunun arka ucu | `apps/ops_api` | platform, inference | Operatör konsolu: kurum onayı, kısıtlar, fiyat, şablon kataloğu, sağlık | ops ekranı (ayrı realm, OTP) |
+| **agent-service** | Asistanı çalıştırır: düşünür, araç kullanır, onay ister, cevap verir | `apps/agent_service` | harness | Ajan çalışma zamanı: `/v1/chat/completions`, `/v1/runs`, Agent Protocol `/agent/threads` | portal-api (sohbet), kurumun API'si, gömülü pencere |
+| **runs-worker** | Arka plan koşularını yürütür (görevler, arka plan API) | `apps/agent_service/runs_worker.py` | harness | Arka plan koşuları (DBOS kuyruğu `agent-runs`): görevler, `/v1/runs` arka plan, harness olayları | DBOS |
+| **webhook-worker** | Koşu bildirimlerini kurumun sistemine iletir | `apps/agent_service/webhook_worker.py` | harness | Koşu bildirimlerini kurumun webhook'una teslim (webhook-egress üzerinden) | DBOS |
+| **rag-service** | Kurumun dokümanlarında arama yapar | `apps/rag_service` | knowledge | Arama (hibrit, yeniden sıralama), genel RAG API'si | agent-service, kurumun API'si |
+| **ingest-worker** | Yüklenen dokümanı aranabilir parçalara çevirir | `apps/ingest_worker` | knowledge (+ conversations soru gömmesi, connections araç kataloğu gömmesi) | Doküman hattı: ayrıştır → normalize → parçala → göm → indeksle | DBOS |
+| **api-bridge** | Kurumun REST API'lerini asistan araçlarına çevirir | `apps/api_bridge` | connections | REST API bağlantılarını MCP sunucusu olarak sunar | LiteLLM MCP geçidi |
+| **sandbox-service / sandbox-egress** | Kod ve tarayıcıyı yalıtılmış çalıştırır, interneti izin listesiyle sınırlar | `apps/sandbox_service`, `apps/sandbox_egress` | sandbox | Yalıtılmış kod ve tarayıcı oturumu; kurumun izin listesiyle internet | agent-service |
 
 Altyapı servisleri: `postgres`, `redis`, `objectstore` (RustFS), `litellm`, `keycloak`, `traefik`, `mcp-egress`,
 `webhook-egress` (squid), `sandbox-k8s` (k3s), `langfuse` + `clickhouse` + `redis-langfuse`, `prometheus`, `loki`,
@@ -102,18 +102,18 @@ Altyapı servisleri: `postgres`, `redis`, `objectstore` (RustFS), `litellm`, `ke
 Kural: her tablo tek modülündür (B1); modüller yalnızca birbirinin `contract`'ını kullanır (B2); durum değişikliği
 outbox olayıyla yayılır (B4); altyapı port arkasında (B5).
 
-| Modül | Sorumluluk | Başlıca tablolar | Bağımsız |
-|---|---|---|---|
-| **platform** | Kiracı, kullanıcı, kimlik, SSO, API anahtarı, **kısıtlar** (`limits.toml` + kurum değerleri), faturalama, koruma kuralları, denetim kaydı, idempotency, **dört göz** (değişiklik istekleri) | `tenants` `users` `tenant_members` `limits` `tenant_guardrails` `audit_log` `change_requests` `tenant_approval_rules` | çekirdek |
-| **inference** | Model kataloğu (rol → model, `models.toml`), fiyat, kurum model erişimi, dış model politikası (kapalı) | `model_prices` `model_reconcile_log` | evet (LiteLLM) |
-| **knowledge** | Koleksiyon, doküman, alma hattı, arama ("RAG as a Service") | `collections` `documents` `chunks` | **evet** |
-| **studio** | Asistan tanımı, sürüm, yayın kuralı, kurum skill'i, gömme, kurum talimatı, genel asistan, **şablon kataloğu** | `assistants` `assistant_versions` `tenant_skills` `catalog_templates` … | portal içinde |
-| **evaluation** | Altın set, kayıtlı araç yanıtları, değerlendirme koşusu, yayın kapısına son sonuç | `eval_cases` `eval_runs` `eval_results` | portal içinde |
-| **harness** | Ajan koşusu, checkpoint, onaylı yazma, araç yürütme, alt asistan / alt görev, **otonom görevler**, **bellek**, webhook, üretilen dosya | `runs` `checkpoints*` `mcp_pending_actions` `agent_tasks` `task_*` `store` `store_vectors` `generated_files` `tenant_webhooks` | **evet** |
-| **connections** | MCP ve REST bağlantıları, araç kataloğu, **kurum araç kuralları** (izin / onay / reddet / kendisi yapsın / ikinci kişi), kullanıcı başına kimlik (OAuth) | `mcp_connections` `mcp_tools` `api_connections` `tool_rules` `mcp_user_links` | evet |
-| **sandbox** | Yalıtılmış kod, tarayıcı, ağ çıkışı, çalışma alanı | `tenant_sandbox_domains` `tenant_sandbox_internet` | evet |
-| **conversations** | Portal konuşmaları, ekler, geri bildirim, soru içgörüleri, konuşma özeti | `conversations` `conversation_messages` `message_feedback` `question_*` | portal içinde |
-| **marketplace** | Mühürlü ajan paketleri, kurulum (kapalı altyapı) | `publishers` `agent_packages` `installations` | evet |
+| Modül | Ana işi | Sorumluluk | Başlıca tablolar | Bağımsız |
+|---|---|---|---|---|
+| **platform** | Kim, hangi kurum, ne kadar izin: kimlik, kısıt, onay, denetim | Kiracı, kullanıcı, kimlik, SSO, API anahtarı, **kısıtlar** (`limits.toml` + kurum değerleri), faturalama, koruma kuralları, denetim kaydı, idempotency, **dört göz** (değişiklik istekleri) | `tenants` `users` `tenant_members` `limits` `tenant_guardrails` `audit_log` `change_requests` `tenant_approval_rules` | çekirdek |
+| **inference** | Hangi rolde hangi model, bağlamı ve fiyatı | Model kataloğu (rol → model, `models.toml`), fiyat, kurum model erişimi, dış model politikası (kapalı) | `model_prices` `model_reconcile_log` | evet (LiteLLM) |
+| **knowledge** | Dokümanları aranabilir bilgiye çevirir | Koleksiyon, doküman, alma hattı, arama ("RAG as a Service") | `collections` `documents` `chunks` | **evet** |
+| **studio** | Asistanın tanımı ve yaşam döngüsü | Asistan tanımı, sürüm, yayın kuralı, kurum skill'i, gömme, kurum talimatı, genel asistan, **şablon kataloğu** | `assistants` `assistant_versions` `tenant_skills` `catalog_templates` … | portal içinde |
+| **evaluation** | Asistanın kalitesini ölçer, yayına kapı tutar | Altın set, kayıtlı araç yanıtları, değerlendirme koşusu, yayın kapısına son sonuç | `eval_cases` `eval_runs` `eval_results` | portal içinde |
+| **harness** | Asistanın çalıştığı motor: koşu, araç, onay, bellek, görev | Ajan koşusu, checkpoint, onaylı yazma, araç yürütme, alt asistan / alt görev, **otonom görevler**, **bellek**, webhook, üretilen dosya | `runs` `checkpoints*` `mcp_pending_actions` `agent_tasks` `task_*` `store` `store_vectors` `generated_files` `tenant_webhooks` | **evet** |
+| **connections** | Dış sistem bağlantıları ve oradaki kurallar | MCP ve REST bağlantıları, araç kataloğu, **kurum araç kuralları** (izin / onay / reddet / kendisi yapsın / ikinci kişi), kullanıcı başına kimlik (OAuth) | `mcp_connections` `mcp_tools` `api_connections` `tool_rules` `mcp_user_links` | evet |
+| **sandbox** | Kod ve tarayıcıyı yalıtılmış çalıştırır | Yalıtılmış kod, tarayıcı, ağ çıkışı, çalışma alanı | `tenant_sandbox_domains` `tenant_sandbox_internet` | evet |
+| **conversations** | Portal sohbetlerinin kaydı ve içgörüsü | Portal konuşmaları, ekler, geri bildirim, soru içgörüleri, konuşma özeti | `conversations` `conversation_messages` `message_feedback` `question_*` | portal içinde |
+| **marketplace** | Hazır ajan paketlerinin dağıtımı (kapalı) | Mühürlü ajan paketleri, kurulum (kapalı altyapı) | `publishers` `agent_packages` `installations` | evet |
 
 Paylaşılan çekirdek `hisar_core`: yapılandırma, DB oturumu ve kiracı bağlamı, hata biçimi, Principal, log, metrik,
 kısıt okuyucu, sır kutusu, `Jobs` portu (DBOS). İş kavramı taşımaz (B6).
