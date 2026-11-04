@@ -27,4 +27,6 @@ export interface ChatActivity {
   stopped?: boolean
   steps: ChatStepRef[]
   reply: ChatReply | null
+  /** Kurumun kapısı dolu, koşu sırada: sıradaki yer (ADR-087) */
+  queued?: number
 }

@@ -26,6 +26,13 @@ describe("WorkPanel", () => {
     expect(screen.getByText(/dosyalara baktı/)).toBeTruthy()
   })
 
+  it("kurumun kapısı doluyken sırayı gösterir, süre sayılmaz (ADR-087)", () => {
+    render(<WorkPanel activity={{ ...base, pending: true, queued: 2 }} />)
+    expect(screen.getByText("Sırada · 2. sıra")).toBeTruthy()
+    expect(screen.getByText(/koşu sırada bekliyor/)).toBeTruthy()
+    expect(screen.queryByText(/Çalışıyor/)).toBeNull()
+  })
+
   it("onay bekleyen cevabı ve hatayı ayırır", () => {
     const reply = { answer: "", sources: [], steps: [], pending_action: { id: "1" } }
     const { rerender } = render(<WorkPanel activity={{ ...base, reply: reply as never }} />)

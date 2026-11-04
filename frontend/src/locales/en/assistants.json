@@ -484,5 +484,7 @@
   "Göster": "Show",
   "Yeniye göre": "Newest first",
   "İnternet": "Internet",
-  "Bu asistana özgü bilgiyi herkes için hatırlar; yalnızca asistanı düzenleyebilen kişi onay kartıyla ekler. Görevden çalışınca o görevin önceki koşularındaki notları da hatırlar; notlar görev ayrıntısında görünür ve silinebilir.": "Remembers knowledge specific to this assistant for everyone; only people who can edit the assistant add it, through an approval card. When run from a task, it also remembers that task's notes from earlier runs; notes appear in the task details and can be deleted."
+  "Bu asistana özgü bilgiyi herkes için hatırlar; yalnızca asistanı düzenleyebilen kişi onay kartıyla ekler. Görevden çalışınca o görevin önceki koşularındaki notları da hatırlar; notlar görev ayrıntısında görünür ve silinebilir.": "Remembers knowledge specific to this assistant for everyone; only people who can edit the assistant add it, through an approval card. When run from a task, it also remembers that task's notes from earlier runs; notes appear in the task details and can be deleted.",
+  "Sırada · {{position}}. sıra": "Queued · #{{position}}",
+  "Kurumunda şu an çok kişi asistan kullanıyor; koşu sırada bekliyor. Sıra gelince adımlar burada görünür.": "Many people in your organization are using assistants right now; the run is waiting in line. Its steps appear here once it starts."
 }

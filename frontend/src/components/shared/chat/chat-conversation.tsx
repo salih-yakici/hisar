@@ -124,8 +124,9 @@ export function ChatConversation({
       stopped,
       steps: unsettled ? live.steps : (lastReply?.steps ?? []),
       reply: unsettled ? null : lastReply,
+      queued: pending ? live.queued : undefined,
     })
-  }, [onActivity, pending, failed, stopped, unsettled, live.steps, lastReply])
+  }, [onActivity, pending, failed, stopped, unsettled, live.steps, live.queued, lastReply])
 
   function run(history: Turn[], action?: ChatDecision) {
     const last = history[history.length - 1]
