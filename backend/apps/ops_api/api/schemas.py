@@ -255,3 +255,13 @@ class OpsTemplateAudienceIn(BaseModel):
 
 class OpsTemplateWithdrawIn(BaseModel):
     reason: str = Field(min_length=3, max_length=500)
+
+
+class OpsCapacityOut(BaseModel):
+    """Kurumun canlı kapasitesi (ADR-087): kapıda çalışan ve sırada bekleyen kök koşu, eşzamanlı sınır."""
+    slug: str
+    name: str
+    active: int
+    waiting: int
+    limit: int
+

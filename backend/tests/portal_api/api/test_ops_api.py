@@ -144,6 +144,10 @@ async def client(parts, monkeypatch):
     app.state.test_kc = FakeSsoIdentity()
     sso = OpsSsoService(FakeOpsDirectory(world, teams), world, app.state.test_kc, FakeResolver())
     app.dependency_overrides[deps.get_ops_sso] = lambda: sso
+    from apps.ops_api.views.capacity import OpsCapacityService
+    app.state.test_gate = gate = FakeGateProbe()
+    capacity = OpsCapacityService(FakeOpsDirectory(world, teams), world, gate)
+    app.dependency_overrides[deps.get_ops_capacity] = lambda: capacity
     app.dependency_overrides.update({deps.get_ops_auth_service: lambda: auth, deps.get_ops_console: lambda: console,
                                      deps.get_pricing: lambda: pricing, deps.get_ops_health: lambda: health,
                                      deps.get_ops_limits: lambda: limits})
@@ -156,6 +160,15 @@ async def client(parts, monkeypatch):
             httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://ops.test") as c:
         yield c
     get_ops_settings.cache_clear()
+
+
+class FakeGateProbe:
+    def __init__(self):
+        self.loads = {}
+
+    async def load(self, tenant_ids):
+        from modules.harness.contract import GateLoad
+        return {t: self.loads.get(t, GateLoad(0, 0)) for t in tenant_ids}
 
 
 def _operator(roles=("platform-operator",), amr=("pwd", "otp")) -> IdentityClaims:
@@ -461,3 +474,19 @@ async def test_sso_queue_approve_and_remove(client, parts):
     assert r.status_code == 204 and not kc.idps
     by = {(a, d.get("by")) for _, a, _, d in world.audit if a.startswith("sso.")}
     assert ("sso.approved", "ops:nobetci@hisar.test") in by and ("sso.removed", "ops:nobetci@hisar.test") in by
+
+
+async def test_capacity_shows_active_and_waiting_against_the_tenants_limit(client, parts):
+    """ADR-087 kokpit: etkin kurumların kapısı (çalışan, sırada, sınır); en dolu önce; yalnızca operatör."""
+    from modules.harness.contract import GateLoad
+    world, teams, idp, _ = parts
+    a = world.add_tenant("acme", status=TenantStatus.ACTIVE)
+    b = world.add_tenant("beta", status=TenantStatus.ACTIVE)
+    world.add_tenant("gamma", status=TenantStatus.PENDING_APPROVAL)
+    client._transport.app.state.test_gate.loads = {a.id: GateLoad(7, 2), b.id: GateLoad(1, 0)}  # type: ignore[attr-defined]
+    await _login(client, idp, _operator())
+    rows = (await client.get("/ops/capacity")).json()
+    assert [(r["slug"], r["active"], r["waiting"], r["limit"]) for r in rows] == [("acme", 7, 2, 10), ("beta", 1, 0, 10)]
+    await _login(client, idp, _operator(roles=("catalog-editor",)))
+    assert (await client.get("/ops/capacity")).status_code == 403
+

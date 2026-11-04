@@ -13,6 +13,7 @@ from dbos import DBOSClient
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
+from apps.ops_api.views.capacity import OpsCapacityService
 from apps.ops_api.views.health import OpsHealthService
 from apps.portal_api.config import get_ops_settings
 from apps.portal_api.dependencies import usage_model_label
@@ -31,6 +32,7 @@ from modules.connections.adapters.pg_tables import PgConnectionsTables
 from modules.connections.services.mcp_service import McpService
 from modules.conversations.adapters.pg_tables import PgConversationsTables
 from modules.harness.adapters.pg_tables import PgHarnessTables
+from modules.harness.adapters.redis_gate import RedisGateProbe
 from modules.inference.adapters.litellm_models import LiteLLMModels
 from modules.inference.adapters.pg_model_prices import PgModelPriceLog
 from modules.inference.adapters.toml_catalog import catalog
@@ -220,3 +222,12 @@ def get_template_catalog(request: Request) -> TemplateCatalogService:
         return {r["slug"]: r["tenant_id"] for r in await directory.list()}
     return TemplateCatalogService(PgTemplateCatalogStore(state.ops_engine), state.catalog, frozenset(state.skills),
                                   state.limit_defaults[Limit.TOOLS_PER_ASSISTANT], tenants)
+
+
+def get_ops_capacity(request: Request) -> OpsCapacityService:
+    """Kokpitin canlı kapasitesi: kapı Redis'te (ajan servislerinin ortak kapısı); ops kullanıcısı salt okur."""
+    state = request.app.state
+    redis = getattr(state, "redis", None)
+    return OpsCapacityService(PgOpsDirectory(state.ops_engine), _scope(state),
+                              RedisGateProbe(redis) if redis is not None else None)
+

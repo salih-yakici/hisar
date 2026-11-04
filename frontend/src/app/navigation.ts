@@ -1,5 +1,6 @@
 import {
   ActivityIcon,
+  GaugeIcon,
   BarChart3Icon,
   BookOpenIcon,
   BotIcon,
@@ -45,6 +46,7 @@ export interface NavItem {
     | "/approvals"
     | "/guardrails"
     | "/settings"
+    | "/ops/overview"
     | "/ops/sso"
     | "/ops/applications"
     | "/ops/tenants"
@@ -112,17 +114,28 @@ export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items)
 
 /** Operatör konsolu (ADR-029): yalnızca ops ana makinesinde, ayrı oturum. */
 export const OPS_NAV_GROUPS: NavGroup[] = [
+  { label: k("Genel"), items: [{ to: "/ops/overview", label: k("Kokpit"), icon: GaugeIcon }] },
   {
-    label: k("Operatör"),
+    label: k("Onaylar"),
     items: [
       { to: "/ops/applications", label: k("Başvurular"), icon: InboxIcon },
-      { to: "/ops/tenants", label: k("Kurumlar"), icon: Building2Icon },
-      { to: "/ops/assistant-health", label: k("Asistan sağlığı"), icon: ActivityIcon },
-      { to: "/ops/prices", label: k("Fiyatlar"), icon: TagIcon },
       { to: "/ops/mcp", label: k("MCP onayları"), icon: PlugIcon },
       { to: "/ops/sso", label: k("SSO onayları"), icon: LogInIcon },
-      { to: "/ops/templates", label: k("Şablonlar"), icon: LayoutTemplateIcon, catalogEditor: true },
+    ],
+  },
+  { label: k("Kurumlar"), items: [{ to: "/ops/tenants", label: k("Kurumlar"), icon: Building2Icon }] },
+  {
+    label: k("İzleme"),
+    items: [
+      { to: "/ops/assistant-health", label: k("Asistan sağlığı"), icon: ActivityIcon },
       { to: "/ops/tools", label: k("Araçlar"), icon: WrenchIcon },
+    ],
+  },
+  {
+    label: k("Katalog"),
+    items: [
+      { to: "/ops/templates", label: k("Şablonlar"), icon: LayoutTemplateIcon, catalogEditor: true },
+      { to: "/ops/prices", label: k("Fiyatlar"), icon: TagIcon },
     ],
   },
 ]

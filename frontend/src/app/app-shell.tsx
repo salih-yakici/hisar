@@ -44,7 +44,7 @@ export function AppShell({
   badges?: Partial<Record<string, number>>
   /** Operatör konsolu kendi menüsünü verir (ADR-029); varsayılan müşteri portalı */
   groups?: NavGroup[]
-  homeTo?: "/" | "/ops/applications" | "/ops/templates"
+  homeTo?: "/" | "/ops/overview" | "/ops/templates"
   footer?: string
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname })

@@ -33,6 +33,7 @@ import {
   tenantQueryOptions,
   tenantsQueryOptions,
   toolsQueryOptions,
+  capacityQueryOptions,
 } from "./api"
 import type { TenantStatus } from "./types"
 
@@ -47,6 +48,7 @@ export const useTenants = (status?: TenantStatus) => useQuery(tenantsQueryOption
 export const useTenant = (slug: string) => useQuery(tenantQueryOptions(slug))
 export const useMcpPending = () => useQuery(mcpQueryOptions)
 export const useOpsTools = () => useQuery(toolsQueryOptions)
+export const useCapacity = () => useQuery(capacityQueryOptions)
 export const usePrices = () => useQuery(pricesQueryOptions)
 export const useAssistantHealthOverview = (days: number) => useQuery(assistantHealthQueryOptions(days))
 export const useTenantLimits = (slug: string) => useQuery(tenantLimitsQueryOptions(slug))

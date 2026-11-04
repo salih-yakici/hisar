@@ -12,6 +12,7 @@ from apps.ops_api.api.schemas import (
     OpsAssistantHealthListOut,
     OpsAssistantHealthOut,
     OpsBillingIn,
+    OpsCapacityOut,
     OpsHealthThresholdsOut,
     OpsLimitChangeOut,
     OpsLimitIn,
@@ -35,12 +36,14 @@ from apps.ops_api.api.schemas import (
 )
 from apps.ops_api.dependencies import (
     get_ops_auth_service,
+    get_ops_capacity,
     get_ops_console,
     get_ops_health,
     get_ops_limits,
     get_ops_sso,
     get_pricing,
 )
+from apps.ops_api.views.capacity import OpsCapacityService
 from apps.ops_api.views.health import PERIODS, OpsHealthService
 from apps.portal_api.api.platform.security import client_ip, cookie_name
 from apps.portal_api.api.platform.sso import config_out
@@ -256,6 +259,14 @@ async def set_price(model: str, body: OpsPriceIn, op: SessionData = Depends(plat
                     svc: Pricing = Depends(get_pricing)):
     """Yeni liste fiyatı: geçmişe eklenir ve LiteLLM'e hemen yazılır; geçmiş harcama değişmez."""
     return _price(await svc.set_price(model, body.price_in, body.price_out, body.reason, _actor(op)))
+
+
+# --- canlı kapasite (ADR-087) -----------------------------------------------------------------------------
+
+@router.get("/capacity", response_model=list[OpsCapacityOut])
+async def capacity(_: SessionData = Depends(platform_operator), svc: OpsCapacityService = Depends(get_ops_capacity)):
+    """Etkin kurumların kapısı: çalışan ve sırada bekleyen kök koşu, eşzamanlı sınır. Yalnızca sayılar."""
+    return [OpsCapacityOut(**r.__dict__) for r in await svc.tenants()]
 
 
 # --- asistan sağlığı (ADR-032) ----------------------------------------------------------------------------

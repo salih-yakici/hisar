@@ -3514,3 +3514,7 @@ Hedef (TL): tek H200 (~40 eşzamanlı kullanıcı), demo sonrası en çok iki ku
 kaldırmak (tek GPU'yu bir kurum doldurur); alt görevler için ayrı kurum kapısı (kök koşu bitmeden alt görev yer
 bulamazsa koşu kilitlenir).
 
+**Ek (2026-11-04, kokpit).** Operatör kokpiti kurumların kapı yükünü okur: harness sözleşmesinde `GateLoad` ve
+`GateProbe` (salt okuma), uygulaması `RedisGateProbe` (süresi dolmamış kira ve sinyali taze bekleyen, `ZCOUNT`);
+ops-api `GET /ops/capacity` (operatör). Redis'te `ops` kullanıcısına `%R~gate:*` ve `zcount` (yazma yok).
+

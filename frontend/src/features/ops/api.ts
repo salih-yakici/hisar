@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
 import type {
+  OpsCapacity,
   OpsAssistantHealthList,
   OpsLimits,
   OpsMcp,
@@ -119,6 +120,12 @@ export const setBilling = ({
   body: { price_factor: number; monthly_budget: number | null }
 }) => api.put<OpsTenant>(`/ops/tenants/${slugPath(slug)}/billing`, body)
 
+/** Kokpit: kurumların canlı kapasitesi (ADR-087); 10 sn'de bir yenilenir. */
+export const capacityQueryOptions = queryOptions({
+  queryKey: ["ops", "capacity"] as const,
+  queryFn: ({ signal }) => api.get<OpsCapacity[]>("/ops/capacity", { signal }),
+  refetchInterval: 10_000,
+})
 export const toolsQueryOptions = queryOptions({
   queryKey: opsKeys.tools,
   queryFn: ({ signal }) => api.get<OpsTool[]>("/ops/tools", { signal }),

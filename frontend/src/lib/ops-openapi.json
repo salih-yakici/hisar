@@ -674,6 +674,40 @@
         "title": "OpsBillingIn",
         "type": "object"
       },
+      "OpsCapacityOut": {
+        "description": "Kurumun canlı kapasitesi (ADR-087): kapıda çalışan ve sırada bekleyen kök koşu, eşzamanlı sınır.",
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "integer"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "active",
+          "waiting",
+          "limit"
+        ],
+        "title": "OpsCapacityOut",
+        "type": "object"
+      },
       "OpsHealthThresholdsOut": {
         "properties": {
           "error_rate": {
@@ -2521,6 +2555,29 @@
           }
         },
         "summary": "Assistant Health"
+      }
+    },
+    "/ops/capacity": {
+      "get": {
+        "description": "Etkin kurumların kapısı: çalışan ve sırada bekleyen kök koşu, eşzamanlı sınır. Yalnızca sayılar.",
+        "operationId": "capacity_ops_capacity_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OpsCapacityOut"
+                  },
+                  "title": "Response Capacity Ops Capacity Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Capacity"
       }
     },
     "/ops/mcp": {

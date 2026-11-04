@@ -30,6 +30,7 @@ import { Route as OpsIndexRouteImport } from './routes/ops/index'
 import { Route as OpsApplicationsRouteImport } from './routes/ops/applications'
 import { Route as OpsAssistantHealthRouteImport } from './routes/ops/assistant-health'
 import { Route as OpsMcpRouteImport } from './routes/ops/mcp'
+import { Route as OpsOverviewRouteImport } from './routes/ops/overview'
 import { Route as OpsPricesRouteImport } from './routes/ops/prices'
 import { Route as OpsSsoRouteImport } from './routes/ops/sso'
 import { Route as OpsToolsRouteImport } from './routes/ops/tools'
@@ -155,6 +156,11 @@ const OpsAssistantHealthRoute = OpsAssistantHealthRouteImport.update({
 const OpsMcpRoute = OpsMcpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
+  getParentRoute: () => OpsRoute,
+} as any)
+const OpsOverviewRoute = OpsOverviewRouteImport.update({
+  id: '/overview',
+  path: '/overview',
   getParentRoute: () => OpsRoute,
 } as any)
 const OpsPricesRoute = OpsPricesRouteImport.update({
@@ -291,6 +297,7 @@ export interface FileRoutesByFullPath {
   '/ops/applications': typeof OpsApplicationsRoute
   '/ops/assistant-health': typeof OpsAssistantHealthRoute
   '/ops/mcp': typeof OpsMcpRoute
+  '/ops/overview': typeof OpsOverviewRoute
   '/ops/prices': typeof OpsPricesRoute
   '/ops/sso': typeof OpsSsoRoute
   '/ops/tools': typeof OpsToolsRoute
@@ -333,6 +340,7 @@ export interface FileRoutesByTo {
   '/ops/applications': typeof OpsApplicationsRoute
   '/ops/assistant-health': typeof OpsAssistantHealthRoute
   '/ops/mcp': typeof OpsMcpRoute
+  '/ops/overview': typeof OpsOverviewRoute
   '/ops/prices': typeof OpsPricesRoute
   '/ops/sso': typeof OpsSsoRoute
   '/ops/tools': typeof OpsToolsRoute
@@ -379,6 +387,7 @@ export interface FileRoutesById {
   '/ops/applications': typeof OpsApplicationsRoute
   '/ops/assistant-health': typeof OpsAssistantHealthRoute
   '/ops/mcp': typeof OpsMcpRoute
+  '/ops/overview': typeof OpsOverviewRoute
   '/ops/prices': typeof OpsPricesRoute
   '/ops/sso': typeof OpsSsoRoute
   '/ops/tools': typeof OpsToolsRoute
@@ -426,6 +435,7 @@ export interface FileRouteTypes {
     | '/ops/applications'
     | '/ops/assistant-health'
     | '/ops/mcp'
+    | '/ops/overview'
     | '/ops/prices'
     | '/ops/sso'
     | '/ops/tools'
@@ -468,6 +478,7 @@ export interface FileRouteTypes {
     | '/ops/applications'
     | '/ops/assistant-health'
     | '/ops/mcp'
+    | '/ops/overview'
     | '/ops/prices'
     | '/ops/sso'
     | '/ops/tools'
@@ -513,6 +524,7 @@ export interface FileRouteTypes {
     | '/ops/applications'
     | '/ops/assistant-health'
     | '/ops/mcp'
+    | '/ops/overview'
     | '/ops/prices'
     | '/ops/sso'
     | '/ops/tools'
@@ -694,6 +706,13 @@ declare module '@tanstack/react-router' {
       path: '/mcp'
       fullPath: '/ops/mcp'
       preLoaderRoute: typeof OpsMcpRouteImport
+      parentRoute: typeof OpsRoute
+    }
+    '/ops/overview': {
+      id: '/ops/overview'
+      path: '/overview'
+      fullPath: '/ops/overview'
+      preLoaderRoute: typeof OpsOverviewRouteImport
       parentRoute: typeof OpsRoute
     }
     '/ops/prices': {
@@ -917,6 +936,7 @@ interface OpsRouteChildren {
   OpsApplicationsRoute: typeof OpsApplicationsRoute
   OpsAssistantHealthRoute: typeof OpsAssistantHealthRoute
   OpsMcpRoute: typeof OpsMcpRoute
+  OpsOverviewRoute: typeof OpsOverviewRoute
   OpsPricesRoute: typeof OpsPricesRoute
   OpsSsoRoute: typeof OpsSsoRoute
   OpsToolsRoute: typeof OpsToolsRoute
@@ -932,6 +952,7 @@ const OpsRouteChildren: OpsRouteChildren = {
   OpsApplicationsRoute: OpsApplicationsRoute,
   OpsAssistantHealthRoute: OpsAssistantHealthRoute,
   OpsMcpRoute: OpsMcpRoute,
+  OpsOverviewRoute: OpsOverviewRoute,
   OpsPricesRoute: OpsPricesRoute,
   OpsSsoRoute: OpsSsoRoute,
   OpsToolsRoute: OpsToolsRoute,

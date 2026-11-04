@@ -5,6 +5,7 @@ import { OPS_NAV_GROUPS } from "@/app/navigation"
 import { AppShell } from "@/app/app-shell"
 import { opsMeQueryOptions } from "@/features/ops/api"
 import { OpsUserMenu } from "@/features/ops/components/ops-user-menu"
+import { OpsBadges } from "@/features/ops/components/ops-badges"
 import { useIsPlatformOperator, useOpsMe } from "@/features/ops/hooks"
 import { ApiError } from "@/lib/api-error"
 import { CurrencyProvider } from "@/lib/currency"
@@ -33,16 +34,21 @@ function OpsLayout() {
     ? OPS_NAV_GROUPS
     : OPS_NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.catalogEditor) }))
   return (
-    <AppShell
-      groups={groups}
-      homeTo={operator ? "/ops/applications" : "/ops/templates"}
-      tenantName={t("Operatör konsolu")}
-      footer={t("Müşteri içeriği burada görünmez")}
-      headerEnd={<OpsUserMenu />}
-    >
-      <CurrencyProvider currency={me.data?.currency}>
-        <Outlet />
-      </CurrencyProvider>
-    </AppShell>
+    <OpsBadges enabled={operator}>
+      {(badges) => (
+        <AppShell
+          groups={groups}
+          badges={badges}
+          homeTo={operator ? "/ops/overview" : "/ops/templates"}
+          tenantName={t("Operatör konsolu")}
+          footer={t("Müşteri içeriği burada görünmez")}
+          headerEnd={<OpsUserMenu />}
+        >
+          <CurrencyProvider currency={me.data?.currency}>
+            <Outlet />
+          </CurrencyProvider>
+        </AppShell>
+      )}
+    </OpsBadges>
   )
 }

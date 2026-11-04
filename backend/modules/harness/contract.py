@@ -235,6 +235,19 @@ class Delivery:
     delivered_at: datetime | None
 
 
+@dataclass(frozen=True)
+class GateLoad:
+    """Kurumun ajan kapısının anlık yükü (ADR-087): çalışan kök koşu ve sırada bekleyen; içerik yok."""
+    active: int
+    waiting: int
+
+
+class GateProbe(Protocol):
+    """Operatör kokpiti: kurumların kapı yükü (salt okuma)."""
+
+    async def load(self, tenant_ids: list[UUID]) -> dict[UUID, GateLoad]: ...
+
+
 class RunStats(Protocol):
     """Asistan koşu özetleri ve koşu izi (ADR-031, ADR-050; `runs`): içeriksiz, yalnızca okuma."""
 

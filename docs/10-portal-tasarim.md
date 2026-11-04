@@ -212,6 +212,18 @@ Katalogda yerleşik şablonlar ve operatörün kuruma yayımladıkları (SK) ayn
 **Taslağa uygula** (kaydedilmemiş değişiklik varken kapalı; uygulanınca form yeni taslakla yenilenir) ya da
 **Şimdilik değil** (o sürüm için kapanır, daha yenisinde yeniden çıkar).
 
+### Operatör konsolu › Kokpit (ADR-087)
+`ops.<alan adı>/ops/overview`, operatörün girişi (katalog editörü şablonlara). Yukarıdan aşağı: **seni bekleyenler**
+(kurum başvurusu, MCP onayı, SSO onayı; ilgili listeye bağlantı), **son 30 gün** (etkin kurum, token, kurumun ödediği
+harcama, hata oranı, eşik aşan asistan → Asistan sağlığı), **kurumlar** (durum, kullanıcı, son etkinlik, token,
+aylık bütçe çubuğu, sorunlu asistan rozeti; kurum kokpitine), **canlı kapasite** (`GET /ops/capacity`, 10 sn: kapıda
+çalışan / sınır, sırada bekleyen kırmızı) ve **hızlı bağlantılar** (Araçlar). Kenar çubuğu gruplu: Genel (Kokpit),
+Onaylar (sayılı), Kurumlar, İzleme, Katalog. Yalnızca sayılar, müşteri içeriği yok (ADR-029).
+
+**Kurum ayarları (kısıtlar):** en üstte Kapasite kartı (eşzamanlı asistan, sırada bekleme, kurum ve görev dakikada
+token / istek), sonra grup kartları; ad, anahtar, ipucu ve grupta arama, "yalnızca kuruma özel" süzgeci. Her satırda
+ipucu (limits.toml satır yorumu, `hint`), bu kurumun ve önerilen değer, "Kuruma özel" rozeti, "Önerilene dön".
+
 ### Operatör konsolu › Şablonlar (SK, ADR-080)
 `ops.<alan adı>/ops/templates`; `platform-operator` ve `catalog-editor` (katalog editörü menüde yalnızca bunu
 görür, konsol girişi onu buraya yönlendirir). Liste: konsol şablonları önce (durum Taslak / Yayında / Geri çekildi,

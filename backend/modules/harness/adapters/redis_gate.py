@@ -18,6 +18,8 @@ from uuid import UUID
 
 from redis.asyncio import Redis
 
+from modules.harness.contract import GateLoad
+
 LEASE_S = 1800          # en uzun asistan koşusundan uzun (araç zaman aşımı × tur + alt asistan)
 BEAT_S = 10             # bekleyenin yaşam sinyali: bu kadar `join` gelmezse sıradan düşer
 _JOIN = """
@@ -94,3 +96,20 @@ def _wait(tenant_id: UUID) -> str:
 
 def _beat(tenant_id: UUID) -> str:
     return f"gate:b:{tenant_id}"
+
+
+class RedisGateProbe:
+    """Kapı yükü salt okuma (operatör kokpiti, ADR-087): süresi dolmamış kira ve sinyali taze bekleyen sayısı.
+    ACL: `%R~gate:*` + `zcount` yeter (yazma yok)."""
+
+    def __init__(self, redis: Redis) -> None:
+        self._r = redis
+
+    async def load(self, tenant_ids: list[UUID]) -> dict[UUID, GateLoad]:
+        now, out = time.time(), {}
+        for tenant in tenant_ids:
+            active = await self._r.zcount(_key(tenant), now - LEASE_S, "+inf")
+            waiting = await self._r.zcount(_beat(tenant), now - BEAT_S, "+inf")
+            out[tenant] = GateLoad(int(active), int(waiting))
+        return out
+
