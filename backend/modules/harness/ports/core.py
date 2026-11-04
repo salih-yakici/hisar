@@ -45,9 +45,15 @@ class ModelGateway(Protocol):
 
 
 class Gate(Protocol):
-    """Kiracı başına eşzamanlı ajan kapısı (agent_concurrency). Süreç içi ya da Redis (çok kopya, ADR-048)."""
+    """Kiracı başına eşzamanlı ajan kapısı (agent_concurrency). Süreç içi ya da Redis (çok kopya, ADR-048).
+    Sıra (ADR-087): `join` bilet ile sıraya girer ya da yer açıksa girer — 0 girdi, n > 0 sıradaki yeri (ilk gelen
+    ilk girer); bekleyen düzenli `join` çağırır (yaşam sinyali), vazgeçen `cancel`."""
 
     async def try_enter(self, tenant_id: UUID, limit: int) -> bool: ...
+
+    async def join(self, tenant_id: UUID, limit: int, ticket: str) -> int: ...
+
+    async def cancel(self, tenant_id: UUID, ticket: str) -> None: ...
 
     async def leave(self, tenant_id: UUID) -> None: ...
 

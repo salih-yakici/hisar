@@ -95,5 +95,6 @@
   "İstek geçersiz oldu.": "The request is no longer valid.",
   "Neden gerekli, ne kadar acil…": "Why it's needed, how urgent…",
   "İkinci onaya gönder": "Send for second approval",
-  "Notsuz gönder": "Send without a note"
+  "Notsuz gönder": "Send without a note",
+  "Şu an kurumunda çok kişi asistan kullanıyor; sıradasın ({{position}}. sıra). Sıran gelince kendiliğinden başlar.": "Many people in your organization are using assistants right now; you are number {{position}} in line. It starts automatically when it's your turn."
 }

@@ -32,6 +32,8 @@ class Limit(StrEnum):
     AGENT_TOOL_CALLS_PER_RUN = "agent_tool_calls_per_run"   # AM: koşu başına araç çağrısı; 0 = sınırsız
     AGENT_CALLS_PER_TOOL = "agent_calls_per_tool"           # AM: koşuda aynı aracın çağrısı (döngü); 0 = sınırsız
     AGENT_CONCURRENCY = "agent_concurrency"
+    AGENT_QUEUE_WAIT_S = "agent_queue_wait_s"                       # ADR-087: kapı doluysa sohbet / API sırada bekler
+    AGENT_QUEUE_WAIT_BACKGROUND_S = "agent_queue_wait_background_s"   # ADR-087: arka plan / görev koşusu sırada bekler
     TOOL_CALL_TIMEOUT_S = "tool_call_timeout_s"
     CONTEXT_CHUNKS = "context_chunks"
     TOOLS_PER_ASSISTANT = "tools_per_assistant"

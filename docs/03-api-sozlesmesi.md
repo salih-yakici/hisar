@@ -334,12 +334,17 @@ Portal sohbet uçlarının her birinin akışlı eşi vardır: `POST /collection
 yanıt `text/event-stream`:
 
 ```
+data: {"type": "queued", "position": 2}                                         ← kurumun kapısı doluyken (ADR-087)
 data: {"type": "step", "tool": "search_documents", "ok": true, "arguments": {...}}
 data: {"type": "delta", "text": "Yıllık izin "}
 data: {"type": "done", "answer": "...", "sources": [...], "steps": [...], "usage": {...}, "duration_ms": 0}
 data: {"type": "error", "code": "assistant_unavailable", "message": "..."}      ← yalnızca akış ortasında
 ```
 
+`queued`: kurumun eşzamanlı asistan sınırı (`agent_concurrency`) dolu, koşu sırada (ilk gelen ilk girer); sıradaki yer
+değiştikçe yeniden gelir, sıra gelince koşu kendiliğinden başlar. Müşteri API'sinde aynı bilgi `hisar` parçasında
+(`{"type": "queued", "position": n}`), Agent Protocol'de `custom` olayında; akışsız çağrı sessizce bekler.
+`agent_queue_wait_s` (arka planda `agent_queue_wait_background_s`) içinde sıra gelmezse `agent_busy`.
 `done.answer` yetkili cevaptır (atıf onarımı / kaynak koruması sonrası). Akış öncesi hatalar normal HTTP hata
 yanıtıdır. `CHAT_STREAMING=false` ya da asistanın `stream: false` ayarında aynı uç `delta` + `done` döner.
 `GET /auth/me` → `features.chat_streaming`. Müşteri API'sinde `stream: true` artık gerçek akış (son parçada
@@ -1205,7 +1210,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `storage_unavailable` | 502 | Nesne deposuna (RustFS) ulaşılamıyor |
 | `search_unavailable` | 502 | rag-service veya gömme modeli yanıt vermiyor |
 | `assistant_unavailable` | 502 | agent-service veya model yanıt vermiyor |
-| `agent_busy` | 429 | Kiracının eşzamanlı ajan sınırı dolu; biraz sonra tekrar |
+| `agent_busy` | 429 | Kiracının eşzamanlı ajan sınırı dolu ve sırada bekleme süresi doldu (ADR-087); biraz sonra tekrar |
 | `four_eyes_waiting` | 409 | İkinci onay isteyen işlem (kurum kuralı `second`, KK-B) başka bir yönetici onaylamadan çalıştırılamaz |
 | `four_eyes_no_edit` | 422 | İkinci onay isteyen işlem düzenlenemez; reddedip asistandan düzeltilmiş hâli istenir |
 | `user_budget_exceeded` | 429 | Kişinin aylık token sınırı (`user_monthly_tokens`, KK) dolu; yeni ay başında açılır ya da kurum sahibi artırır |
@@ -1606,7 +1611,7 @@ def dogrula(sir: str, govde: bytes, baslik: str) -> bool:
 | `package_version_exists` | 409 | Operatör (MP): paketin içeriği değişti ama sürüm numarası artırılmadı (`make package-publish`) |
 | `background_run_limit` | 429 | Kurumun arka plan koşusu sınırı (`background_runs_per_tenant`) dolu |
 | `config_invalid` | 422 | Ajan yapılandırma değeri şemaya uymuyor ya da kiracıda yok (koleksiyon, bağlantı); `details` yalnızca alan adlarını taşır (HS 4b) |
-| `agent_busy` | 429 | Kiracının eşzamanlı ajan sınırı (`agent_concurrency`) dolu |
+| `agent_busy` | 429 | Kiracının eşzamanlı ajan sınırı (`agent_concurrency`) dolu ve sırada bekleme süresi doldu |
 | `request_token_limit_exceeded` | 400 | `max_tokens` kiracının çıktı tavanını aşıyor (`docs/11`) |
 | `budget_exceeded` | 429 | Kurum aylık bütçesi ya da anahtar bütçesi doldu (ADR-030); ham LiteLLM mesajı aktarılmaz |
 | `quota_exceeded` | 429 | LiteLLM hız sınırı (429) |

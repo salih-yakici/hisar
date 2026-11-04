@@ -43,3 +43,22 @@ async def test_gate_limits_releases_and_expires_leaked_lease(agent_redis, monkey
     await asyncio.sleep(1.2)
     assert await gate.try_enter(tenant, 1)                                 # süresi dolan kira düştü
     await gate.leave(tenant)
+
+
+async def test_queue_is_first_come_first_served_and_drops_silent_waiters(agent_redis, monkeypatch):
+    """ADR-087: dolu kapıda sıra (ilk gelen ilk girer), vazgeçen çıkar, yaşam sinyali kesilen düşer."""
+    gate, tenant = redis_gate.RedisGate(agent_redis), uuid.uuid4()
+    assert await gate.join(tenant, 1, "a") == 0                            # boş: hemen girer
+    assert await gate.join(tenant, 1, "b") == 1 and await gate.join(tenant, 1, "c") == 2
+    await gate.leave(tenant)
+    assert await gate.join(tenant, 1, "c") == 1                            # boş yer b'nin: c önüne geçemez
+    assert await gate.join(tenant, 1, "b") == 0
+    await gate.cancel(tenant, "c")
+    assert await gate.join(tenant, 1, "d") == 1
+    monkeypatch.setattr(redis_gate, "BEAT_S", 1)
+    await asyncio.sleep(1.2)                                               # d sinyal vermedi: düşer
+    assert await gate.join(tenant, 1, "e") == 1
+    await gate.leave(tenant)
+    assert await gate.join(tenant, 1, "e") == 0
+    await gate.leave(tenant)
+

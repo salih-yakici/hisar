@@ -9,7 +9,7 @@ from langgraph_sdk.schema import StreamPart
 
 from hisar_core.errors import AppError
 from modules.conversations.adapters.agent_client import AgentServiceClient, ModelChatClient
-from modules.conversations.contract import ChatAnswer, ChatDelta, ChatMessage, ChatProgress
+from modules.conversations.contract import ChatAnswer, ChatDelta, ChatMessage, ChatProgress, ChatQueued
 
 C, D = uuid.uuid4(), uuid.uuid4()
 MSGS = [ChatMessage("user", "izin?")]
@@ -71,12 +71,14 @@ async def test_error_mapping(status, code, expected):
 
 async def test_stream_maps_parts_and_final_values_is_authoritative():
     parts = [StreamPart("metadata", {"run_id": "r"}),
+             StreamPart("custom", {"type": "queued", "position": 2}),             # ADR-087: kapı dolu, sırada
              StreamPart("custom", {"type": "step", "tool": "search_documents", "ok": True, "arguments": {"query": "x"}}),
              StreamPart("messages", [{"type": "AIMessageChunk", "content": "On dört "}, {}]),
              StreamPart("messages", [{"type": "AIMessageChunk", "content": "gün [Madde 2]"}, {}]),
              StreamPart("values", VALUES), StreamPart("end", None)]
     events = await _drain(AgentServiceClient(StubRuns(parts=parts)).stream("sk", "assistant:ik", MSGS, {}))
-    assert isinstance(events[0], ChatProgress) and events[0].step.tool == "search_documents"
+    assert events[0] == ChatQueued(2)
+    assert isinstance(events[1], ChatProgress) and events[1].step.tool == "search_documents"
     assert [e.text for e in events if isinstance(e, ChatDelta)] == ["On dört ", "gün [Madde 2]"]
     final = events[-1]
     assert isinstance(final, ChatAnswer) and final.answer == "On dört gün [1]"    # yetkili cevap (atıf onarımı)

@@ -138,5 +138,7 @@
   "Eşik 0–100 arası tam sayı olmalı.": "The threshold must be a whole number from 0 to 100.",
   "Son değişiklikten sonra en az bir değerlendirme koşulmuş olmalı.": "At least one evaluation must have run after the last change.",
   "Yayın kuralları kaydedildi.": "Publish rules saved.",
-  "İsteğe bağlı. Kural koymazsan yöneticiler taslağı istediği an yayınlar; koyarsan kuralı geçmeyen taslak yayınlanmaz.": "Optional. Without rules, admins publish drafts whenever they like; with rules, a draft that fails them cannot be published."
+  "İsteğe bağlı. Kural koymazsan yöneticiler taslağı istediği an yayınlar; koyarsan kuralı geçmeyen taslak yayınlanmaz.": "Optional. Without rules, admins publish drafts whenever they like; with rules, a draft that fails them cannot be published.",
+  "Sırada bekleme (sohbet)": "Queue wait (chat)",
+  "Sırada bekleme (arka plan)": "Queue wait (background)"
 }

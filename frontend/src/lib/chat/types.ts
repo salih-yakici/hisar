@@ -105,7 +105,8 @@ export interface ChatReply {
 }
 
 /** Akışta gelen ara olay (arayüz katmanı; api-client olaylarından eşlenir). */
-export type ChatProgress = { kind: "delta"; text: string } | { kind: "step"; step: ChatStepRef }
+export type ChatProgress =
+  { kind: "delta"; text: string } | { kind: "step"; step: ChatStepRef } | { kind: "queued"; position: number } // kurumun kapısı dolu: sıradaki yer (ADR-087)
 
 export interface ChatMessageIn {
   role: "user" | "assistant"

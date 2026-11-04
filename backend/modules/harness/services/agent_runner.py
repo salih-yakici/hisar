@@ -55,6 +55,7 @@ from modules.harness.ports import (
 from modules.harness.services.agent_sources import AgentSources, StudioAgentSource
 from modules.harness.services.assistant_resolver import AssistantResolver
 from modules.harness.services.engine import AgentEngine
+from modules.harness.services.gate_queue import enter, turns
 from modules.harness.services.run_result import as_sse, completion, finish
 from modules.harness.services.tool_setup import ToolSetup
 from modules.studio.contract import DRAFT_SLUG
@@ -69,6 +70,7 @@ class ConcurrencyGate:
 
     def __init__(self) -> None:
         self._active: dict[uuid.UUID, int] = defaultdict(int)
+        self._waiting: dict[uuid.UUID, list[str]] = defaultdict(list)    # sıra (ADR-087): ilk gelen ilk girer
 
     async def try_enter(self, tenant_id: uuid.UUID, limit: int) -> bool:
         if self._active[tenant_id] >= limit:
@@ -76,11 +78,22 @@ class ConcurrencyGate:
         self._active[tenant_id] += 1
         return True
 
+    async def join(self, tenant_id: uuid.UUID, limit: int, ticket: str) -> int:
+        waiting = self._waiting[tenant_id]
+        if ticket not in waiting:
+            waiting.append(ticket)
+        rank, free = waiting.index(ticket), limit - self._active[tenant_id]
+        if rank < free and await self.try_enter(tenant_id, limit):
+            waiting.remove(ticket)
+            return 0
+        return rank - max(free, 0) + 1
+
+    async def cancel(self, tenant_id: uuid.UUID, ticket: str) -> None:
+        if ticket in self._waiting[tenant_id]:
+            self._waiting[tenant_id].remove(ticket)
+
     async def leave(self, tenant_id: uuid.UUID) -> None:
         self._active[tenant_id] = max(0, self._active[tenant_id] - 1)
-
-
-STREAM_START_GRACE_S = 30
 
 
 _RELEASES: set[asyncio.Task] = set()     # bırakma görevleri: çöp toplayıcı yarıda kesmesin
@@ -91,29 +104,16 @@ class GateLease:
 
     Bırakma **ayrı bir görevde** çalışır: istemci koptuğunda Starlette isteği anyio ile iptal eder ve iptal edilmiş
     kapsamda `finally` içindeki her `await` yeniden iptal edilir — Redis kapısına giden `leave` hiç tamamlanmıyor,
-    slot sızıyordu (2026-10-12 e2e). Akış `grace_s` içinde hiç başlamazsa da kendiliğinden bırakılır (üreteç
-    çalışmazsa `finally` de çalışmaz)."""
+    slot sızıyordu (2026-10-12 e2e). Akışta kapıya akışın içinde girilir (ADR-087): akış hiç başlatılmazsa kapıya
+    da girilmez, süreyle bırakma gerekmez."""
 
-    def __init__(self, gate: Gate, tenant_id: uuid.UUID, grace_s: float | None = None) -> None:
+    def __init__(self, gate: Gate, tenant_id: uuid.UUID) -> None:
         self._gate, self._tenant = gate, tenant_id
         self._task: asyncio.Task | None = None
-        self._timer = (asyncio.get_running_loop().call_later(grace_s, self._expire)
-                       if grace_s is not None else None)
-
-    def started(self) -> None:
-        if self._timer is not None:
-            self._timer.cancel()
-
-    def _expire(self) -> None:
-        if self._task is None:
-            log.warning("agent.stream_not_started")
-            self.release()
 
     def release(self) -> asyncio.Task:
         """İptalden etkilenmeyen bırakma; beklemek gerekmez (test için beklenebilir). İkinci çağrı aynı görevi döner."""
         if self._task is None:
-            if self._timer is not None:
-                self._timer.cancel()
             self._task = asyncio.get_running_loop().create_task(self._gate.leave(self._tenant))
             _RELEASES.add(self._task)
             self._task.add_done_callback(_RELEASES.discard)
@@ -214,18 +214,24 @@ class AgentRunner:
         except AppError as exc:
             await self._record(ctx, assistant, started, None, exc)
             raise
-        if not await self._gate.try_enter(tenant, await self._limits.get(tenant, Limit.AGENT_CONCURRENCY)):
-            exc = AppError("agent_busy", 429, "Eşzamanlı asistan sınırı dolu; biraz sonra tekrar dene")
-            await self._record(ctx, assistant, started, None, exc)
-            raise exc
+        # Kurum kapısı (ADR-087): doluysa sırada bekler, ilk gelen ilk girer; arka plan koşusu daha uzun bekler
+        limit = await self._limits.get(tenant, Limit.AGENT_CONCURRENCY)
+        wait = await self._limits.get(tenant, Limit.AGENT_QUEUE_WAIT_BACKGROUND_S if ctx.durable
+                                      else Limit.AGENT_QUEUE_WAIT_S)
         if body.get("stream") and self._streaming and assistant.stream:
-            # Gerçek akış: eşzamanlılık kapısı akış bitince bırakılır (_stream_events finally). Akış hiç
-            # başlatılmazsa (yanıt akmadan istek kesildi) `finally` çalışmaz: kira süreyle bırakılır (ADR-050)
-            lease = GateLease(self._gate, tenant, STREAM_START_GRACE_S)
+            # Gerçek akış: sıra akışın içinde ("sırada" olayları), kapı akış bitince bırakılır (_stream_events
+            # finally). Akış hiç başlatılmazsa kapıya da girilmez
             encoder = AgentProtocolParts() if protocol == "agent" else \
                 OpenAIChunks(agent_id(assistant.slug))
             return Stream(self._stream_events(ctx, assistant, messages, collections, body.get("max_tokens"),
-                                              started, attachments, write, decision, lease, encoder))
+                                              started, attachments, write, decision,
+                                              turns(self._gate, tenant, limit, wait, background=ctx.durable),
+                                              encoder))
+        try:
+            await enter(self._gate, tenant, limit, wait, background=ctx.durable)
+        except AppError as exc:
+            await self._record(ctx, assistant, started, None, exc)
+            raise
         try:
             result = await self._engine.run(ctx, assistant, messages, collections, body.get("max_tokens"),
                                             attachments=attachments, write=write, action=decision)
@@ -300,9 +306,11 @@ class AgentRunner:
                              started: float | None = None,
                              attachments: list[Attachment] | None = None, write: Decision = "deny",
                              action: ApprovalDecision | None = None,
-                             lease: GateLease | None = None, encoder: Encoder | None = None) -> AsyncIterator[bytes]:
-        """Akış: metin parçaları, araç adımları, sonda **yetkili cevap** (atıf onarımı / kaynak koruması sonrası)
-        ve kaynaklar. Tel biçimi `encoder`'da (domain/run_stream.py)."""
+                             turn: AsyncIterator[int] | None = None,
+                             encoder: Encoder | None = None) -> AsyncIterator[bytes]:
+        """Akış: kapı doluysa sıradaki yer ("queued" olayı), metin parçaları, araç adımları, sonda **yetkili cevap**
+        (atıf onarımı / kaynak koruması sonrası) ve kaynaklar. Tel biçimi `encoder`'da (domain/run_stream.py).
+        `turn`: kurum kapısına sıra (ADR-087); verilmezse kapı çağıranda alınmıştır."""
         queue: asyncio.Queue = asyncio.Queue()
         model = agent_id(assistant.slug)
         out = encoder or OpenAIChunks(model)
@@ -325,11 +333,30 @@ class AgentRunner:
             await self._record(ctx, assistant, begun, result, None)
             await queue.put(("done", result))
 
-        if lease is not None:
-            lease.started()
-        task = asyncio.create_task(work())
+        task: asyncio.Task | None = None
+        # Yer boşsa koşu hemen başlar; kapı doluysa akış sıradaki yeri bildirir, sıra gelince başlar
+        position = 0 if turn is None else await anext(turn)
+        entered = position == 0
+        if entered and turn is not None:
+            await turn.aclose()
         try:
+            if entered:
+                task = asyncio.create_task(work())
             yield out.start()
+            if not entered:
+                try:
+                    yield out.step({"type": "queued", "position": position})
+                    async for position in turn:
+                        if position:
+                            yield out.step({"type": "queued", "position": position})
+                except AppError as exc:                 # sıra gelmedi: koşu başlamadan biter
+                    await self._record(ctx, assistant, begun, None, exc)
+                    yield out.error({"code": exc.code, "message": exc.message,
+                                     "request_id": request_id_var.get() or ""})
+                    yield out.end()
+                    return
+                entered = True
+                task = asyncio.create_task(work())
             while True:
                 item = await queue.get()
                 if isinstance(item, tuple):
@@ -351,9 +378,10 @@ class AgentRunner:
                 yield out.delta(item["text"]) if item["type"] == "delta" else out.step(item)
             yield out.end()
         finally:
-            if not task.done():
+            if task is not None and not task.done():
                 task.cancel()                            # istemci koptu: model turu yarıda bırakılır
-            (lease or GateLease(self._gate, ctx.caller.tenant_id)).release()   # iptalde de bırakılır (ADR-050)
+            if entered:
+                GateLease(self._gate, ctx.caller.tenant_id).release()   # iptalde de bırakılır (ADR-050)
 
 
 def _wall(started: float) -> datetime:

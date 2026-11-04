@@ -27,6 +27,8 @@ agent_max_turns = 64                 # koşu başına araç turu (kod çalışt�
 agent_tool_calls_per_run = 15        # AM: koşu başına araç çağrısı (aynı turdaki paralel çağrılar da sayılır); aşan çağrı reddedilir, model elindekiyle cevap verir; 0 = sınırsız
 agent_calls_per_tool = 6             # AM: koşuda aynı aracın çağrısı (döngüyü tur sınırından önce keser); plan aracı sayılmaz; 0 = sınırsız
 agent_concurrency = 10               # kurumda aynı anda kök koşu (kapı doluysa sırada bekler); alt görevler koşunun payından
+agent_queue_wait_s = 60              # ADR-087: kapı doluysa sohbet / API en çok bu kadar sırada bekler (ilk gelen ilk girer); 0 = beklemez
+agent_queue_wait_background_s = 600  # ADR-087: arka plan ve görev koşusu sırada bekler; dolarsa agent_busy
 tool_call_timeout_s = 30
 context_chunks = 8
 tools_per_assistant = 6

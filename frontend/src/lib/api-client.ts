@@ -147,6 +147,7 @@ export type StreamEvent =
       catalog?: string | null
       title?: string | null
     }
+  | { type: "queued"; position: number } // ADR-087: kurumun kapısı dolu, koşu sırada
   | ({ type: "done" } & Record<string, unknown>)
   | { type: "error"; code: string; message: string; details?: { field: string; issue: string }[] }
 

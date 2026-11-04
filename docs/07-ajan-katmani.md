@@ -51,7 +51,12 @@ varsayımı gözden geçirip bir kez yeniden denemeyi söyler.
 `agent_max_turns` (asistanın `max_tool_calls`'ı daha küçükse o); sınıra gelindiğinde model
 araçsız bir kez daha çağrılır ve eldekiyle cevap verir. Her araç `tool_call_timeout_s` ile
 sınırlı; hata modele "araç başarısız" olarak döner, döngü sürer. Kiracı başına eşzamanlı ajan
-`agent_concurrency` (süreç içi semafor; tek örnek varsayımı, 1.9'da çok örnekte Redis).
+`agent_concurrency` (kopyalar arası Redis kapısı, ADR-048). **Sıra (ADR-087):** kapı doluysa istek reddedilmez,
+sıraya girer (ilk gelen ilk girer; Redis'te bekleyen kümesi + yaşam sinyali, sessiz bekleyen düşer); akışta
+`queued` olayı, sohbet `agent_queue_wait_s`, arka plan / görev `agent_queue_wait_background_s` bekler, sonra
+`agent_busy`. Akışta kapıya akışın içinde girilir (akış başlamazsa yer tutulmaz). Alt görev ve alt asistan kapıdan
+yer almaz: kökün payından, koşu başına `delegate_parallel_max`. Metrik `hisar_agent_queue_total`,
+`hisar_agent_queue_wait_seconds`.
 LangSmith izleme **zorla kapalı** (`LANGSMITH_TRACING=false`): veri yurt dışına çıkmaz.
 
 **Ön arama (`prefetch_search`).** Yerel 14B model talimata rağmen aramadan cevap uydurdu

@@ -22,6 +22,7 @@ from modules.conversations.contract import (
     ChatFile,
     ChatMessage,
     ChatProgress,
+    ChatQueued,
     ChatSource,
     ChatStep,
     ChatUsage,
@@ -59,6 +60,8 @@ class AgentServiceClient:
                         yield ChatDelta(str(chunk["content"]))
                 elif part.event == "custom" and isinstance(part.data, dict) and part.data.get("type") == "step":
                     yield ChatProgress(_step(part.data, str(part.data.get("tool", ""))))
+                elif part.event == "custom" and isinstance(part.data, dict) and part.data.get("type") == "queued":
+                    yield ChatQueued(int(part.data.get("position") or 1))
                 elif part.event == "values" and isinstance(part.data, dict):
                     final = part.data
                 elif part.event == "error":

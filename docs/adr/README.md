@@ -3488,3 +3488,29 @@ plan onayı ve alt görevde görev dalı). TL ilkesi: görev asistanı tetikler;
 
 **Reddedilen:** runs-worker'a ayrı bağlam boyu ayarı (iki kurulum yaşamaya devam eder, bir sonraki bağımlılıkta yine
 ayrışır); görevde ayrı yetenek seti (aynı asistan iki kanalda farklı davranır).
+
+## ADR-087 — Kurum kapısında sıra; kapasite planı (2026-11-04)
+
+**Sorun.** Kurumun eşzamanlı asistan kapısı (`agent_concurrency` 3) dolunca istek beklemeden `agent_busy` ile
+reddediliyordu; alt görev ve alt asistanlar da kapıdan yer aldığı için tek bir orkestratör koşusu kurumun bütün
+yerlerini tutup başkalarının sohbetini düşürüyordu; kapısı dolu görev koşusu hata sayılıp hata serisine giriyordu.
+Hedef (TL): tek H200 (~40 eşzamanlı kullanıcı), demo sonrası en çok iki kurum, kurum başına 10 kullanıcı rahat.
+
+**Karar.**
+1. **Sıra:** kapı doluysa ilk gelen ilk girer. Redis'te kira kümesinin yanında bekleyen kümesi (skor = sıraya giriş)
+   ve yaşam sinyali (skor = son yoklama); giriş tek Lua betiğinde (kişinin sıradaki yeri boş yer sayısından
+   küçükse). Bekleyen saniyede bir yoklar; sinyali `BEAT_S`'den eski bekleyen (istemci koptu) sıradan düşer.
+   Süreç içi kapı aynı davranış. Redis ACL'ine `zrangebyscore`, `zrank`, `zrem`.
+2. **Kanal:** sohbet / API `agent_queue_wait_s` (60), arka plan ve görev `agent_queue_wait_background_s` (600) bekler,
+   sonra `agent_busy`. Akışta `queued` olayı (sıradaki yer) portal sohbeti, Playground ve gömülü pencereye kadar
+   taşınır; akışta kapıya akışın içinde girilir (akış hiç başlamazsa yer tutulmaz, eski süreyle bırakma kalktı).
+3. **Alt görev / alt asistan kapıdan yer almaz:** kökün payından, koşu başına `delegate_parallel_max` (3). GPU'da en
+   çok `agent_concurrency` × (1 + 3) akış.
+4. **Önerilen değerler:** `agent_concurrency` 10, `team_tpm` 2 000 000, `team_rpm` 2000, `task_tpm` 300 000,
+   `background_runs_per_tenant` 20, `sandbox_concurrency` 4; süreç ayarı `RUNS_WORKER_CONCURRENCY` 10,
+   `CHECKPOINT_POOL_MAX` 5; Postgres `max_connections` 200. Ölçümle (sunucu) operatör konsolundan ayarlanır.
+
+**Reddedilen:** sohbeti DBOS kuyruğuna almak (akış ve canlı cevap kopar; kuyruk arka plan içindir); kapıyı tamamen
+kaldırmak (tek GPU'yu bir kurum doldurur); alt görevler için ayrı kurum kapısı (kök koşu bitmeden alt görev yer
+bulamazsa koşu kilitlenir).
+

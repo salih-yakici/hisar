@@ -14,6 +14,7 @@ from modules.conversations.contract.chat import (  # noqa: F401
     ChatFile,
     ChatMessage,
     ChatProgress,
+    ChatQueued,
     ChatSource,
     ChatStep,
     ChatUsage,

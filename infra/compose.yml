@@ -106,6 +106,7 @@ services:
         +ping +hello +auth "+client|setinfo"
         --user agent on ">$${REDIS_AGENT_PASSWORD}" "~gate:*"
         -@all +eval +evalsha "+script|load" +zadd +zpopmin +zremrangebyscore +zcard +expire +del +exists
+        +zrangebyscore +zrank +zrem
         +ping +hello +auth "+client|setinfo"
         --user rag on ">$${REDIS_RAG_PASSWORD}" "~rag:rl:*"
         -@all +incr +incrby +expire +multi +exec +discard +ping +hello +auth "+client|setinfo"

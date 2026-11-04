@@ -8,7 +8,8 @@ import type { ChatTurn } from "@/lib/chat/api"
 import type { ChatDecision, ChatProgress, ChatReply, ChatStepRef } from "@/lib/chat/types"
 
 type Turn = ChatTurn
-export type Live = { text: string; steps: ChatStepRef[] }
+/** `queued`: kurumun kapısı doluyken sıradaki yer; koşu başlayınca kalkar (ADR-087). */
+export type Live = { text: string; steps: ChatStepRef[]; queued?: number }
 
 export interface RunState {
   turns: Turn[]
@@ -69,9 +70,11 @@ class RunStore {
     const onProgress = (p: ChatProgress) =>
       this.set((s) => ({
         live:
-          p.kind === "delta"
-            ? { ...s.live, text: s.live.text + p.text }
-            : { ...s.live, steps: [...s.live.steps, p.step] },
+          p.kind === "queued"
+            ? { ...s.live, queued: p.position }
+            : p.kind === "delta"
+              ? { ...s.live, queued: undefined, text: s.live.text + p.text }
+              : { ...s.live, queued: undefined, steps: [...s.live.steps, p.step] },
       }))
     try {
       const result = await send(onProgress, controller.signal)

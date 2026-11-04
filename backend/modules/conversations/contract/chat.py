@@ -123,7 +123,13 @@ class ChatProgress:
     step: ChatStep
 
 
-ChatEvent = ChatDelta | ChatProgress | ChatAnswer     # son olay her zaman ChatAnswer (yetkili cevap)
+@dataclass(frozen=True)
+class ChatQueued:
+    """Akışta kurumun kapısı dolu, koşu sırada (ADR-087): sıradaki yer; sıra gelince koşu kendiliğinden başlar."""
+    position: int
+
+
+ChatEvent = ChatDelta | ChatProgress | ChatQueued | ChatAnswer     # son olay her zaman ChatAnswer (yetkili cevap)
 
 
 def clean_messages(messages: list[ChatMessage]) -> list[ChatMessage]:

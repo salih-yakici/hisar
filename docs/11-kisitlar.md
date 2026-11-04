@@ -57,6 +57,8 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `agent_max_turns` | tenant | 64 | agent-service: koşu başına araç turu tavanı; asistanın kendi sınırı (sihirbaz › Davranış › Araç turu sınırı, 1–64, varsayılan 8) bunun altında kalır (TB1.3); kaçak döngüye karşı bağlam bütçesi, sandbox oturum süresi | **1.5 — uygulanıyor** |
 | `agent_tool_calls_per_run` | tenant | 15 | Koşu başına araç çağrısı (kök ve alt görevlerin toplamı; süren paralel alt görevler anlık sayılmaz); tur sınırı aynı turdaki paralel çağrıları saymaz. Aşan çağrı reddedilir, model elindekiyle cevap verir (çerçevenin `ToolCallLimitMiddleware`'i); 0 = sınırsız | **AM — uygulanıyor** |
 | `agent_calls_per_tool` | tenant | 6 | Koşuda aynı aracın çağrısı; döngüyü tur sınırından önce keser, aşan çağrı reddedilir, plan aracı sayılmaz; 0 = sınırsız. Çok sayfa ya da çok hesap isteyen kurum yükseltir | **AM — uygulanıyor** |
+| `agent_queue_wait_s` | tenant | 60 | ADR-087: kapı doluysa sohbet / API sırada bekler (sn); 0 = beklemez, hemen `agent_busy` | **uygulanıyor** |
+| `agent_queue_wait_background_s` | tenant | 600 | ADR-087: arka plan ve görev koşusu sırada bekler (sn) | **uygulanıyor** |
 | `agent_concurrency` | tenant | 10 | Kurumun ortak kapısı (Redis; kopyalar arası): aynı anda kök koşu; alt görev / alt asistan koşunun payından (`delegate_parallel_max`) | **1.5 — uygulanıyor** |
 | `tool_call_timeout_s` | tenant | 30 | agent-service | **1.5 — uygulanıyor** |
 | `context_chunks` | tenant | 8 | rag-service `top_k` tavanı | **1.4 — uygulanıyor** |

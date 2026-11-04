@@ -50,6 +50,8 @@ const LABELS: Record<string, [string, "tokens" | "bytes" | "days" | "seconds" | 
   context_summary_keep: [k("Özetten sonra kalan son ileti"), "count"],
   context_summary_tokens: [k("Özetin en çok uzunluğu"), "tokens"],
   agent_concurrency: [k("Eşzamanlı asistan"), "count"],
+  agent_queue_wait_s: [k("Sırada bekleme (sohbet)"), "seconds"],
+  agent_queue_wait_background_s: [k("Sırada bekleme (arka plan)"), "seconds"],
   tool_call_timeout_s: [k("Araç zaman aşımı"), "seconds"],
   context_chunks: [k("Aramada en çok parça"), "count"],
   conversation_messages_max: [k("Konuşma başına ileti"), "count"],

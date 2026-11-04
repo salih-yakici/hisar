@@ -12,7 +12,8 @@
   /* Metinler (ADR-023): dil sunucunun yazdığı <html lang>'dan; bilinmeyen dil Türkçe. */
   var EN = document.documentElement.lang === "en"
   var T = EN ? {
-    sources: "Sources", page: "p.", typing: "The assistant is typing…", tool: "Using a tool…",
+    sources: "Sources", page: "p.", typing: "The assistant is typing…",
+    queued: "Busy right now; you are number {n} in line. It starts automatically.", tool: "Using a tool…",
     skill: "Reading instructions…",
     approval: "Your approval is needed: {tool}", approve: "Approve", reject: "Cancel",
     via: "Sub-assistant {name} wants to do this",
@@ -29,7 +30,8 @@
       agent_busy: "The assistant is busy right now; try again shortly.",
     },
   } : {
-    sources: "Kaynaklar", page: "s.", typing: "Asistan yazıyor…", tool: "Araç kullanıyor…",
+    sources: "Kaynaklar", page: "s.", typing: "Asistan yazıyor…",
+    queued: "Şu an yoğun; sıradasın ({n}. sıra). Sıran gelince kendiliğinden başlar.", tool: "Araç kullanıyor…",
     skill: "Yönerge okuyor…",
     approval: "Onayın gerekiyor: {tool}", approve: "Onayla", reject: "Vazgeç",
     via: "Alt asistan {name} bunu yapmak istiyor",
@@ -270,6 +272,8 @@
     stream("/embed/v1/chat/stream", body, function (event) {
       if (event.type === "step") {
         typing.textContent = STEPS[event.tool] || (String(event.tool).indexOf("skill:") === 0 ? T.skill : T.tool)
+      } else if (event.type === "queued") {
+        typing.textContent = T.queued.replace("{n}", String(event.position))
       } else if (event.type === "delta") {
         if (!live) {
           typing.remove()

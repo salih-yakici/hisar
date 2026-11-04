@@ -1,5 +1,7 @@
 """ADR-050: güvenilirlik — boş cevap ve geçersiz araç argümanı aynı turda yeniden istenir, tükenince yedek rol,
 kurtarılamazsa sessiz "tamamlandı" yerine `empty_answer`; koşu izi içeriksiz (araç adı, süre, sonuç)."""
+import asyncio
+
 import pytest
 
 from hisar_core.errors import AppError
@@ -80,27 +82,21 @@ async def test_invalid_tool_arguments_are_retried_not_run_with_empty_args():
     assert any(e.get("reason") == "invalid_args" for e in log.records[-1][1].timeline)
 
 
-async def test_stream_never_started_releases_gate_after_grace(monkeypatch):
-    """ADR-050: akış hiç başlatılmazsa (istek kesildi) kapı slotu süreyle bırakılır; başlarsa bir kez bırakılır."""
-    import asyncio
-
-    from modules.harness.services import agent_runner as mod
-    from modules.harness.services.agent_runner import ConcurrencyGate, GateLease
-    from tests.modules.harness.test_agent_runner import TENANT
+async def test_stream_that_never_starts_takes_no_gate_slot():
+    """ADR-087: akışta kapıya akışın içinde girilir; akış hiç başlatılmazsa (istek kesildi) kapıda yer tutulmaz.
+    Başlayan akış bitince bir kez bırakır."""
+    from modules.harness.services.agent_runner import ConcurrencyGate
+    from tests.modules.harness.test_agent_runner import CALLER, TENANT, answer, body
+    from tests.modules.harness.test_agent_runner import runner as plain
 
     gate = ConcurrencyGate()
-    assert await gate.try_enter(TENANT, 1)
-    lease = GateLease(gate, TENANT, 0.01)
-    await asyncio.sleep(0.05)
-    assert await gate.try_enter(TENANT, 1)                               # bırakıldı
-    lease2 = GateLease(gate, TENANT, 0.01)
-    lease2.started()
-    await asyncio.sleep(0.05)
-    assert not await gate.try_enter(TENANT, 1)                           # başladı: süreyle bırakılmaz
-    await lease2.release()
-    await lease2.release()                                               # ikinci bırakış aynı görev, etkisiz
-    assert await gate.try_enter(TENANT, 1) and not await gate.try_enter(TENANT, 1)
-    assert lease is not None and mod.STREAM_START_GRACE_S == 30
+    out = await plain(ScriptedModel(answer("x")), gate=gate).handle(CALLER, body(stream=True))
+    assert gate._active[TENANT] == 0                                      # akış başlamadı: yer yok
+    async for _ in out.chunks:
+        pass
+    for _ in range(5):                                                     # bırakma ayrı görevde (ADR-050)
+        await asyncio.sleep(0)
+    assert gate._active[TENANT] == 0
 
 
 async def test_release_survives_cancellation_of_the_request():

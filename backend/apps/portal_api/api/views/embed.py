@@ -31,7 +31,7 @@ from apps.portal_api.wiring.studio import get_appearance_service
 from apps.portal_api.wiring.views import get_embed_service
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
-from modules.conversations.contract import ChatDelta, ChatEvent, ChatMessage, ChatProgress
+from modules.conversations.contract import ChatDelta, ChatEvent, ChatMessage, ChatProgress, ChatQueued
 from modules.studio.contract import AssistantAppearance, EmbedSettings
 
 router = APIRouter()
@@ -158,6 +158,8 @@ async def chat_stream(body: ChatIn, authorization: str | None = Header(default=N
             payload: dict = {"type": "delta", "text": event.text}
         elif isinstance(event, ChatProgress):
             payload = {"type": "step", "tool": event.step.tool, "ok": event.step.ok}
+        elif isinstance(event, ChatQueued):
+            payload = {"type": "queued", "position": event.position}
         else:
             payload = {"type": "done", "answer": event.answer, "sources": [
                 {"n": s.n, "filename": s.filename, "heading_path": list(s.heading_path), "page_from": s.page_from}

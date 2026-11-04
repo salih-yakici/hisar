@@ -41,6 +41,21 @@ def observe_assistant_run(outcome: str, category: str | None, channel: str, seco
     ASSISTANT_RUN_SECONDS.labels(channel).observe(seconds)
 
 
+# Kurum kapısında sıra (ADR-087): kaç kişi beklemeden girdi, kaçı bekledi, kaçının süresi doldu ve ne kadar bekledi
+AGENT_QUEUE = Counter("hisar_agent_queue_total", "Kurum kapısına giriş (sonuca göre: direct | waited | timeout)",
+                      ["outcome", "background"])
+AGENT_QUEUE_SECONDS = Histogram(
+    "hisar_agent_queue_wait_seconds", "Kurum kapısında sırada bekleme süresi (beklemeden girenler hariç)",
+    ["background"], buckets=(1, 2, 5, 10, 20, 30, 60, 120, 300, 600),
+)
+
+
+def observe_agent_queue(outcome: str, background: bool, seconds: float) -> None:
+    AGENT_QUEUE.labels(outcome, str(background).lower()).inc()
+    if outcome != "direct":
+        AGENT_QUEUE_SECONDS.labels(str(background).lower()).observe(seconds)
+
+
 # Güvenilirlik (ADR-050): kullanılamaz cevapta yeniden deneme, yedek model, kurtarılamayan boş cevap
 ASSISTANT_RETRIES = Counter("hisar_assistant_retries_total", "Boş / geçersiz cevapta aynı turun yeniden istenmesi")
 ASSISTANT_FALLBACKS = Counter("hisar_assistant_fallback_total", "Yedek modelin denendiği koşular")
