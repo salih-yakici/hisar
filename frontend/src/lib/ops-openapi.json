@@ -795,6 +795,11 @@
             "title": "Group",
             "type": "string"
           },
+          "hint": {
+            "default": "",
+            "title": "Hint",
+            "type": "string"
+          },
           "key": {
             "title": "Key",
             "type": "string"

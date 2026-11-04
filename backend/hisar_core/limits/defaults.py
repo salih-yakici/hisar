@@ -1,4 +1,5 @@
 """Platform varsayılanlarını yükler ve katalogla birebir doğrular (fail-fast)."""
+import re
 import tomllib
 from collections.abc import Mapping
 from pathlib import Path
@@ -42,3 +43,32 @@ def load_defaults(path: Path) -> Mapping[Limit, int]:
     if problems:
         raise LimitsConfigError(f"{path}: " + "; ".join(problems))
     return values
+
+
+# Yorumun başındaki iç etiket (ADR-087:, AM3:, OT O4:, KK-C:, security Y2: …) ve yalın ADR göndermesi: operatöre
+# gösterilen ipucunda gereksiz
+_TAG = re.compile(r"^(?:(?:ADR-\d+|security [A-Z]\d+|[A-Z]{1,3}(?:-[A-Z])?\d*(?: [A-Z]\d+)?)(?:, [^:]{1,24})?:\s*)+")
+_REF = re.compile(r"\s*\((?:ADR-\d+(?:, ADR-\d+)*)\)")
+_LINE = re.compile(r"^([a-z0-9_]+)\s*=\s*[^#]*#\s*(.+?)\s*$")
+
+
+def load_hints(path: Path) -> dict[Limit, str]:
+    """Kısıtın ne işe yaradığı (operatör konsolunda ipucu ve arama): limits.toml'daki satır yorumu, tek kaynak."""
+    hints: dict[Limit, str] = {}
+    try:
+        lines = path.read_text().splitlines()
+    except OSError:
+        return hints
+    for line in lines:
+        match = _LINE.match(line)
+        if not match:
+            continue
+        try:
+            limit = Limit(match.group(1))
+        except ValueError:
+            continue
+        text = _REF.sub("", _TAG.sub("", match.group(2))).strip()
+        if text:
+            hints[limit] = text[0].upper() + text[1:]
+    return hints
+

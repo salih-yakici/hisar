@@ -59,6 +59,7 @@ class LimitRow:
     override: int | None
     effective: int
     max_allowed: int              # tek seferde en çok (2× etkin değer; token kısıtlarında model bağlamı da)
+    hint: str = ""                # ne işe yarar (limits.toml yorumu; konsolda ipucu ve arama)
 
 
 @dataclass(frozen=True)

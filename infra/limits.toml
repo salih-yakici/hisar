@@ -4,11 +4,11 @@
 
 [global]
 active_tenants = 0                   # etkin + kurulumdaki kurum tavanı; 0 = sınırsız (karar 2026-10-06)
-concurrent_ingest_jobs = 1
-embed_batch_size = 32
-embed_batch_pause_ms = 200
-ingest_pause_queue_depth = 20
-login_per_minute_per_ip = 10
+concurrent_ingest_jobs = 1           # aynı anda işlenen doküman alma işi (platform geneli)
+embed_batch_size = 32                # gömme isteğine tek seferde giden parça sayısı
+embed_batch_pause_ms = 200           # gömme partileri arasındaki bekleme (GPU'yu sohbete bırakmak için)
+ingest_pause_queue_depth = 20        # sohbet kuyruğu bu derinliği aşınca doküman alma bekler
+login_per_minute_per_ip = 10         # aynı IP'den dakikada giriş denemesi
 signup_per_hour_per_ip = 5           # ADR-014
 archive_max_unpacked_bytes = 268435456   # 256 MB: docx/xlsx/pptx açılmış toplamı (zip bombası)
 archive_max_members = 10000              # zip içindeki dosya sayısı
@@ -16,12 +16,12 @@ dbos_retention_days = 7              # H17: biten iş kayıtları (DBOS) bundan 
 agent_protocol_page_max = 100       # Agent Protocol listeleri (asistan, thread, koşu): tek sayfada en çok kayıt
 
 [tenant]
-collections_per_tenant = 10
-documents_per_collection = 500
+collections_per_tenant = 10          # kurumun açabileceği koleksiyon (bilgi tabanı) sayısı
+documents_per_collection = 500       # koleksiyon başına doküman sayısı
 document_max_bytes = 52428800      # 50 MB
-chunks_per_tenant = 200000
-request_input_tokens = 100000
-request_output_tokens = 8000
+chunks_per_tenant = 200000           # kurumun bütün dokümanlarındaki toplam parça (vektör) sayısı
+request_input_tokens = 100000        # modele tek istekte giden en çok girdi (token); model bağlamını aşamaz
+request_output_tokens = 8000         # modelin tek cevapta üretebileceği en çok token
 chat_history_tokens = 12000          # ADR-032: sohbet geçmişi penceresi (token); eskisi modele gitmez, KV cache korunur
 agent_max_turns = 64                 # koşu başına araç turu (kod çalıştırma, çok adımlı iş); bağlam bütçesi ayrıca korur
 agent_tool_calls_per_run = 15        # AM: koşu başına araç çağrısı (aynı turdaki paralel çağrılar da sayılır); aşan çağrı reddedilir, model elindekiyle cevap verir; 0 = sınırsız
@@ -29,12 +29,12 @@ agent_calls_per_tool = 6             # AM: koşuda aynı aracın çağrısı (d�
 agent_concurrency = 10               # kurumda aynı anda kök koşu (kapı doluysa sırada bekler); alt görevler koşunun payından
 agent_queue_wait_s = 60              # ADR-087: kapı doluysa sohbet / API en çok bu kadar sırada bekler (ilk gelen ilk girer); 0 = beklemez
 agent_queue_wait_background_s = 600  # ADR-087: arka plan ve görev koşusu sırada bekler; dolarsa agent_busy
-tool_call_timeout_s = 30
-context_chunks = 8
-tools_per_assistant = 6
+tool_call_timeout_s = 30             # tek araç çağrısının süresi (sn); aşınca araç başarısız sayılır, ajan sürer
+context_chunks = 8                   # belge aramasında modele giden en çok parça
+tools_per_assistant = 6              # asistan başına seçilebilen yerleşik araç sayısı
 skills_per_assistant = 20            # KA: asistan formu; ölçümle netleşir
 assistant_prompt_max_chars = 20000   # asistan talimatı (~6 bin token, her turda modele gider); uzun yöntem → skill
-assistants_per_tenant = 20
+assistants_per_tenant = 20           # kurumun oluşturabileceği asistan sayısı
 guardrail_rules_per_tenant = 30      # kurumun kendi koruma kuralları (ADR-019)
 mcp_connections_per_tenant = 100     # MCP bağlantıları (ADR-021; ADR-048 ile 10 → 100)
 skills_per_tenant = 30               # kurumun kendi skill'leri (ADR-045)
@@ -76,18 +76,18 @@ context_summary_trigger_pct = 70     # AM2: konuşma bağlam bütçesinin %70'in
 context_summary_keep = 8             # AM2: özetten sonra aynen kalan son ileti
 context_summary_tokens = 1500        # AM2: özetin tavanı (token)
 memory_enabled = 1                   # AM5: kurum belleği kapatabilir; asistan ayarı ayrıca gerekir (varsayılan kapalı)
-memory_items_per_scope = 100         # AM5: kullanıcı başına ya da asistan başına not
-memory_note_chars = 500              # AM5: notun uzunluğu
-memory_recall_top_k = 5              # AM5: koşu başında bağlama giren not (kapsam başına)
-memory_min_score_pct = 30            # AM5: kosinüs benzerliği eşiği; ölçümle netleşir
-memory_retention_days = 365          # AM5: notun saklama süresi; 0 = süresiz
+memory_items_per_scope = 100         # AM5: bellekte kullanıcı ya da asistan başına en çok not
+memory_note_chars = 500              # AM5: bellek notunun en çok uzunluğu (karakter)
+memory_recall_top_k = 5              # AM5: koşu başında bellekten bağlama giren not (kapsam başına)
+memory_min_score_pct = 30            # AM5: bellek notunun bağlama girmesi için benzerlik eşiği (kosinüs); ölçümle netleşir
+memory_retention_days = 365          # AM5: bellek notunun saklama süresi (gün); 0 = süresiz
 subtasks_per_run = 0                 # AM3: koşu başına alt görev; 0 = sınırsız (kurum Ayarlar'dan koyar)
 run_token_budget = 0                 # AM3: koşu başına toplam jeton; aşılınca yeni alt görev yok; 0 = sınırsız
 subtask_output_chars = 6000          # AM3: alt görev sonucunun orkestratöre giden kısmı
 api_operations_per_connection = 200  # REST API bağlantısında araç olan işlem (ADR-051)
 api_response_max_bytes = 262144      # köprünün okuduğu yanıt (modele 8000 karakter gider)
 api_call_timeout_s = 20              # tek REST çağrısı
-sandbox_domains_per_tenant = 200     # sandbox'ın çıkabileceği alan adı (ADR-053; varsayılan liste boş = ağ kapalı; IE: belirteç boyutu ayrıca)
+sandbox_domains_per_tenant = 200     # sandbox'ın çıkabileceği alan adı sayısı; kurumun listesi boşsa ağ kapalı
 browser_result_chars = 12000         # TA (ADR-078): tarayıcı aracının modele dönen metni (sayfa ağacı kısaltılır)
 browser_history_tokens = 30000      # TA: konuşma bunu aşınca son üç araç sonucu dışındaki tarayıcı sonuçları modele gitmez
 browser_steps_per_run = 30           # TA: bir koşuda en çok tarayıcı aracı çağrısı (aşan çağrı modele hata)
@@ -119,16 +119,16 @@ task_full_min_score = 98             # yayındaki sürümün değerlendirmesinde
 task_full_autonomy_allowed = 1       # bayrak: 0 → kurumda kademe 4 kapalı (operatörün durdurması)
 task_tpm = 300000                    # görev anahtarının dakikada token sınırı (LiteLLM tpm_limit); 0 = sınırsız
 task_run_max_spend_cents = 0         # görev anahtarının harcama sınırı (kuruş, LiteLLM max_budget); 0 = yok
-task_memory_items = 100              # görev belleğinde (store) en çok kayıt
+task_memory_items = 100              # görev belleğinde (görevin notları) en çok kayıt
 task_result_email = 0                # TB3: 1 → görev sonucu (maskeli) sahibine e-postayla; kurum sahibi açar
-upload_per_hour = 20
+upload_per_hour = 20                 # kurumun saatte yükleyebileceği doküman sayısı
 # Kurumun model geçidi hızı (LiteLLM takımı, Y12): tek GPU'yu bir kurum doldurmasın. 0 = sınırsız.
 # Değişince: make limits-sync (kurum değeri: make limit-set … → otomatik)
-team_tpm = 2000000                   # 10 eşzamanlı kullanıcı × ağır ajan koşusu (~180 bin token/dk)
-team_rpm = 2000
-search_per_minute = 60
-agent_calls_per_minute = 30
-key_create_per_day = 10
+team_tpm = 2000000                   # kurumun model geçidinde dakikada token (bütün anahtarlar); 0 = sınırsız; önerilen 10 kişi × ağır ajan koşusu
+team_rpm = 2000                      # kurumun model geçidinde dakikada istek (bütün anahtarlar); 0 = sınırsız
+search_per_minute = 60               # RAG API'sinde dakikada arama (anahtar başına)
+agent_calls_per_minute = 30          # kişinin dakikada başlatabileceği asistan koşusu
+key_create_per_day = 10              # kurumun günde oluşturabileceği API anahtarı
 keys_per_tenant = 50                 # security Y2: toplam anahtar (listeleme + anında askıya alma)
 invites_per_day = 20                 # security Y5: davet taraması / e-posta bombası
 users_per_tenant = 50                # security Y5

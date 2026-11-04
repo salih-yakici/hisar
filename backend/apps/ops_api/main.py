@@ -19,7 +19,7 @@ from apps.portal_api.config import get_ops_settings
 from hisar_core import errors, metrics
 from hisar_core.config import docs_urls
 from hisar_core.db import make_engine
-from hisar_core.limits import Limit, load_defaults
+from hisar_core.limits import Limit, load_defaults, load_hints
 from hisar_core.log import configure_logging
 from modules.studio.adapters.catalog_files import load_catalog, load_skills
 
@@ -51,6 +51,7 @@ def create_ops_app(http_transport: httpx.AsyncBaseTransport | None = None, sync_
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.limit_defaults = load_defaults(settings.limits_file)
+        app.state.limit_hints = load_hints(settings.limits_file)
         # Şablon kataloğu (SK): yerleşik şablonlar ve skill'ler; hatalı dosya açılışı durdurur (portal-api ile aynı)
         app.state.catalog = load_catalog(settings.catalog_dir, app.state.limit_defaults[Limit.TOOLS_PER_ASSISTANT])
         app.state.skills = load_skills(settings.catalog_dir / "skills")

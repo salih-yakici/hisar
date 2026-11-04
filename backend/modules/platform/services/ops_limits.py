@@ -20,10 +20,11 @@ from modules.platform.services.provisioning import ProvisioningService
 
 class OpsLimitsService:
     def __init__(self, directory: OpsDirectory, scope: PlatformScope, defaults, provisioning: ProvisioningService,
-                 model_context: int) -> None:
-        """`model_context`: kurum sohbet modellerinin en büyük bağlamı (models.toml) — token kısıtlarının tavanı."""
+                 model_context: int, hints: dict | None = None) -> None:
+        """`model_context`: kurum sohbet modellerinin en büyük bağlamı (models.toml) — token kısıtlarının tavanı.
+        `hints`: kısıt → ne işe yarar (limits.toml yorumu)."""
         self._directory, self._scope, self._defaults = directory, scope, defaults
-        self._provisioning, self._context = provisioning, model_context
+        self._provisioning, self._context, self._hints = provisioning, model_context, hints or {}
 
     @property
     def model_context(self) -> int:
@@ -36,7 +37,7 @@ class OpsLimitsService:
             overrides = await uow.limits.overrides(tenant_id)
             history = await uow.limit_history.recent(HISTORY)
         rows = [LimitRow(limit.value, group, self._defaults[limit], overrides.get(limit), effective[limit],
-                         max_allowed(limit, effective[limit], self._context))
+                         max_allowed(limit, effective[limit], self._context), self._hints.get(limit, ""))
                 for group, keys in GROUPS.items() for limit in keys]
         changes = [LimitChange(h["key"], (h["detail"] or {}).get("old"), (h["detail"] or {}).get("new"),
                                str((h["detail"] or {}).get("by") or ""), str((h["detail"] or {}).get("reason") or ""),

@@ -136,10 +136,10 @@ async def client(parts, monkeypatch):
     from apps.portal_api.views.assistant_health import HealthThresholds
     from apps.portal_api.views.assistant_health_service import AssistantHealthService
     health = OpsHealthService(FakeOpsDirectory(world, teams), AssistantHealthService(world, 90), HealthThresholds())
-    from hisar_core.limits import load_defaults
+    from hisar_core.limits import load_defaults, load_hints
     from modules.platform.services.ops_limits import OpsLimitsService
     limits = OpsLimitsService(FakeOpsDirectory(world, teams), world, load_defaults(INFRA_DIR / "limits.toml"),
-                              provisioning, model_context=16384)
+                              provisioning, model_context=16384, hints=load_hints(INFRA_DIR / "limits.toml"))
     from modules.platform.services.ops_sso import OpsSsoService
     app.state.test_kc = FakeSsoIdentity()
     sso = OpsSsoService(FakeOpsDirectory(world, teams), world, app.state.test_kc, FakeResolver())
@@ -410,6 +410,8 @@ async def test_tenant_limits_from_console_same_rules_as_cli(client, parts):
     assert body["model_context"] == 16384 and rows["chat_history_tokens"]["override"] is None
     assert rows["chat_history_tokens"]["max_allowed"] == 16384                     # 2×12000 > model bağlamı
     assert "active_tenants" not in rows
+    assert all(r["hint"] for r in body["rows"])                                    # her kısıtın ipucu var
+    assert rows["agent_queue_wait_s"]["hint"].startswith("Kapı doluysa")            # iç etiket (ADR-087:) yok
 
     put = lambda key, value, reason="büyük dokümanlarla çalışıyorlar": client.put(  # noqa: E731
         f"/ops/tenants/acme/limits/{key}", json={"value": value, "reason": reason}, headers=CSRF)

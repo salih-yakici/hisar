@@ -140,5 +140,13 @@
   "Yayın kuralları kaydedildi.": "Publish rules saved.",
   "İsteğe bağlı. Kural koymazsan yöneticiler taslağı istediği an yayınlar; koyarsan kuralı geçmeyen taslak yayınlanmaz.": "Optional. Without rules, admins publish drafts whenever they like; with rules, a draft that fails them cannot be published.",
   "Sırada bekleme (sohbet)": "Queue wait (chat)",
-  "Sırada bekleme (arka plan)": "Queue wait (background)"
+  "Sırada bekleme (arka plan)": "Queue wait (background)",
+  "Kapasite: eşzamanlılık, sıra ve hız": "Capacity: concurrency, queue and rate",
+  "Ara: ör. sıra, token, sandbox, görev, bellek": "Search: e.g. queue, token, sandbox, task, memory",
+  "Yalnızca kuruma özel ({{count}})": "Only organization-specific ({{count}})",
+  "{{shown}} / {{total}} ayar": "{{shown}} / {{total}} settings",
+  "Bu kurumda kuruma özel ayar yok; hepsi önerilen varsayılanı izliyor.": "This organization has no specific settings; all follow the recommended default.",
+  "Aramayla eşleşen ayar yok. Başka bir kelime dene: ayarın adı, anahtarı ya da ne işe yaradığı.": "No setting matches the search. Try another word: the setting's name, key or what it does.",
+  "Kuruma özel": "Organization-specific",
+  "{{label}}: değiştir": "{{label}}: change"
 }

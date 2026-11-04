@@ -52,3 +52,17 @@ def test_key_in_wrong_section_rejected(tmp_path):
 def test_bounded_default_outside_range_fails(tmp_path):
     with pytest.raises(LimitsConfigError, match="task_failures_to_pause 1–5"):
         load_defaults(_write(tmp_path, {"task_failures_to_pause": "9"}))
+
+
+def test_hints_come_from_limits_toml_comments_without_internal_tags(tmp_path):
+    """Kısıtın ipucu limits.toml satır yorumundan; baştaki iç etiket ve yalın ADR göndermesi atılır."""
+    from hisar_core.config import INFRA_DIR
+    from hisar_core.limits import Limit, load_hints
+    f = tmp_path / "limits.toml"
+    f.write_text("[tenant]\nagent_concurrency = 3   # ADR-087: kurumda aynı anda koşu\n"
+                 "sandbox_cpu_millis = 1000  # sandbox (ADR-042): CPU\ntask_tpm = 1  # OT O4, kademe 4: görev\n"
+                 "bilinmeyen = 1  # yok sayılır\n")
+    assert load_hints(f) == {Limit.AGENT_CONCURRENCY: "Kurumda aynı anda koşu", Limit.SANDBOX_CPU_MILLIS: "Sandbox: CPU",
+                             Limit.TASK_TPM: "Görev"}
+    assert set(load_hints(INFRA_DIR / "limits.toml")) == set(Limit)          # platformun bütün kısıtlarının ipucu var
+

@@ -105,6 +105,7 @@ class OpsLimitOut(BaseModel):
     override: int | None              # kuruma özel değer; None → varsayılanı izler
     effective: int
     max_allowed: int                  # tek seferde en çok (2×; token kısıtlarında model bağlamı da)
+    hint: str = ""                    # ne işe yarar (limits.toml yorumu)
 
 
 class OpsLimitChangeOut(BaseModel):

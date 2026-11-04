@@ -1006,6 +1006,11 @@ export interface components {
             effective: number;
             /** Group */
             group: string;
+            /**
+             * Hint
+             * @default
+             */
+            hint: string;
             /** Key */
             key: string;
             /** Max Allowed */

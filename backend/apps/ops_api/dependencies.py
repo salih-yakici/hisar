@@ -195,7 +195,8 @@ def get_ops_limits(request: Request) -> OpsLimitsService:
     models = catalog(s.models_file, s.model_backend)
     context = max(m.context for m in models.models.values() if m.customer and m.kind == "chat")
     return OpsLimitsService(PgOpsDirectory(state.ops_engine), scope, state.limit_defaults,
-                            build_provisioning(state.http, state.app_engine), context)
+                            build_provisioning(state.http, state.app_engine), context,
+                            getattr(state, "limit_hints", None))
 
 
 def get_ops_sso(request: Request) -> OpsSsoService:
