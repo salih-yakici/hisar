@@ -1,7 +1,11 @@
 #!/bin/bash
 # Sürüm yükseltme (DP, docs/16 › Sürüm yükseltme). UYGULAMA SUNUCUSUNDA, önce preflight.sh:
-#   bash ~/hisar/infra/host/update.sh 2>&1 | tee ~/hisar-guncelle.log            # veri korunur
+#   bash ~/hisar/infra/host/update.sh 2>&1 | tee ~/hisar-guncelle.log            # veri korunur, yalnızca etkilenen
+#   bash ~/hisar/infra/host/update.sh --tam 2>&1 | tee ~/hisar-guncelle.log      # her şeyi yeniden kur
 #   bash ~/hisar/infra/host/update.sh --temiz 2>&1 | tee ~/hisar-guncelle.log    # BÜTÜN VERİ SİLİNİR
+# Etkilenen kip (host/etkilenen.py): değişen dosyalara göre uygulama / portal / izleme / Langfuse / model ve kısıt
+# senkronu. HER güncellemede atlanmaz: .env, yedek, çekirdek (make up), veritabanı göçleri, Keycloak ve koruma
+# senkronu, güvenlik duvarı, denetimler. Tanınmayan dosya değiştiyse kendiliğinden tam güncelleme.
 # Üretim ayarları (alan adları, SMTP, WAF, sertifika) .env'de kalır, yeniden sorulmaz. Sır ekrana basılmaz.
 set -euo pipefail
 INFRA=$(cd "$(dirname "$0")/.." && pwd)
@@ -10,10 +14,12 @@ source "$INFRA/host/common.sh"
 ALL=(--profile app --profile monitoring --profile observability --profile dev --profile build --profile ops)
 
 TEMIZ=0
+TAM=0
 case "${1:-}" in
-  --temiz) TEMIZ=1 ;;
+  --temiz) TEMIZ=1; TAM=1 ;;
+  --tam) TAM=1 ;;
   "") ;;
-  *) echo "kullanım: update.sh [--temiz]" >&2; exit 2 ;;
+  *) echo "kullanım: update.sh [--tam | --temiz]" >&2; exit 2 ;;
 esac
 # Kod çekildikten sonra betik yeni sürümüyle baştan çalışır (common.sh ve bu dosya eski hâliyle kalmasın)
 if [[ -z "${GUNCELLE_PREV:-}" ]]; then
@@ -77,6 +83,23 @@ if [[ -z "$(v SANDBOX_ENABLED)" ]]; then
 fi
 python3 env_secrets.py check
 
+adim "Plan"
+eval "$(python3 host/etkilenen.py "$PREV" HEAD)"
+if [[ $PLAN_TAM == 1 ]]; then
+  echo "  Tanınmayan değişiklik ($PLAN_BILINMEYEN): tam güncelleme."
+  TAM=1
+fi
+yap() { [[ $TAM == 1 || $1 == 1 ]]; }
+if [[ $TAM == 1 ]]; then
+  echo "  Tam güncelleme: bütün servisler yeniden kurulur."
+elif [[ "$PREV" == "$(git -C .. rev-parse --short HEAD)" ]]; then
+  echo "  Yeni commit yok: yalnızca her güncellemedeki adımlar (yedek, göç, senkron, denetim)."
+else
+  echo "  Değişikliğe göre: uygulama=$PLAN_UYGULAMA portal=$PLAN_PORTAL izleme=$PLAN_IZLEME langfuse=$PLAN_LANGFUSE" \
+       "modeller=$PLAN_MODELLER kısıt-senkronu=$PLAN_KISIT_SYNC (1 = yapılır)"
+fi
+echo "  Her güncellemede: .env, yedek, çekirdek, veritabanı göçleri, Keycloak / koruma senkronu, güvenlik duvarı, denetim."
+
 adim "Yedek"
 if dc ps postgres --format '{{.Status}}' 2>/dev/null | grep -q healthy && make backup; then
   :
@@ -115,15 +138,25 @@ adim "Veritabanı göçleri"
 make migrate
 
 adim "Uygulama, izleme, Langfuse"
-make up-app
-make up-mon
-make up-obs
+if yap "$PLAN_UYGULAMA"; then
+  make up-app                                         # bütün uygulama servisleri, sandbox imajı ve kümesi
+elif yap "$PLAN_PORTAL"; then
+  dc --profile app up -d --build portal               # yalnızca ön yüz değişti
+else
+  echo "  Uygulama kodu değişmedi: uygulama servisleri yeniden kurulmadı."
+fi
+if yap "$PLAN_IZLEME"; then make up-mon; else echo "  İzleme değişmedi: atlandı."; fi
+if yap "$PLAN_LANGFUSE"; then make up-obs; else echo "  Langfuse değişmedi: atlandı."; fi
 
 adim "Keycloak adresleri, SMTP; LiteLLM modelleri ve koruma kuralları"
 make kc-portal
 make kc-smtp
-make models-sync
+if yap "$PLAN_MODELLER"; then make models-sync; else echo "  Model kataloğu değişmedi: models-sync atlandı."; fi
 make guardrails-sync || echo "  UYARI: koruma uzlaştırması tamamlanamadı (GuardrailsNotLoaded alarmına bak)"
+if yap "$PLAN_KISIT_SYNC"; then
+  echo "  Kurumların takım hızı (team_tpm / team_rpm) LiteLLM'e yazılıyor"
+  make limits-sync
+fi
 
 adim "Sunucu güvenlik duvarı (Docker portları)"
 make host-firewall
@@ -146,6 +179,8 @@ denetle() {  # ad, make hedefi, kapatma anahtarı
 }
 if [[ "$(v SANDBOX_ENABLED)" == false ]]; then
   echo "  Kod çalıştırma kapalı: denetimler atlandı."
+elif ! yap "$PLAN_UYGULAMA"; then
+  echo "  Uygulama ve sandbox değişmedi: denetimler atlandı (zorlamak: update.sh --tam)."
 else
   denetle "Kod çalıştırma" sandbox-check SANDBOX_ENABLED
   if [[ "$(v BROWSER_ENABLED)" == true ]]; then

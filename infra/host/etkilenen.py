@@ -1,0 +1,96 @@
+"""Sürüm yükseltmede hangi adımlar gerekli (update.sh): iki commit arasında değişen dosyalardan plan.
+
+Yalnızca **değişikliğe bağlı** adımlara karar verir; her güncellemede koşan adımlar (yedek, .env, çekirdek
+`make up`, veritabanı göçleri, Keycloak / koruma senkronu, güvenlik duvarı, denetimler) update.sh'ta koşulsuz.
+Tanınmayan bir yol değiştiyse güvenli taraf: tam güncelleme. Çıktı kabuk ataması (update.sh `eval` eder):
+
+    python3 host/etkilenen.py <önceki-commit> [<yeni-commit>]
+"""
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+from dataclasses import dataclass, field
+
+# Sunucuda hiçbir servisi etkilemeyen yollar (belge, ölçüm, geliştirme araçları, testler)
+IGNORED = ("docs/", "evals/", ".claude/", ".github/", "backend/tests/", "frontend/e2e/", "CLAUDE.md", "README.md",
+           ".gitignore",
+           "infra/README.md", "infra/host/", "infra/Makefile", "infra/env_secrets.py", "infra/.env.example",
+           "infra/backup/", "infra/security/", "infra/gpu/", "infra/compose.gpu", "infra/scripts/")
+# Uygulama servislerinin imajına ya da çalışma ayarına giren yollar: bütün uygulama servisleri yeniden kurulur
+# (kısıt anahtarı değişince hepsi — limits.toml; compose değişince up-app değişeni yeniden kurar)
+APP = ("backend/", "catalog/", "infra/limits.toml", "infra/models.toml", "infra/sandbox/", "infra/compose.yml",
+       "infra/postgres/", "infra/objectstore/", "infra/mcp-egress/", "infra/webhook-egress/", "infra/traefik/",
+       "infra/keycloak/", "infra/mcp-demo/", "infra/compose.gvisor.yml")
+PORTAL = ("frontend/",)
+MODELS = ("infra/litellm/", "infra/models.toml")
+MONITORING = ("infra/observability/", "infra/compose.yml")       # compose değişince izleme servisleri de güncellenir
+OBSERVABILITY = ("infra/clickhouse/", "infra/compose.yml")      # Langfuse (ClickHouse ayarı compose'tan ve buradan)
+TEAM_RATE = re.compile(r"^[+-]\s*team_(tpm|rpm)\s*=", re.M)
+
+
+@dataclass
+class Plan:
+    full: bool = False            # tanınmayan yol: her şey
+    app: bool = False             # bütün uygulama servisleri (make up-app; sandbox imajı ve kümesi dahil)
+    portal: bool = False          # yalnızca portal (ön yüz)
+    models: bool = False          # LiteLLM modelleri (models-sync)
+    monitoring: bool = False      # izleme (make up-mon)
+    observability: bool = False   # Langfuse (make up-obs)
+    limits_sync: bool = False     # kurum takımlarının hız sınırı (team_tpm / team_rpm)
+    unknown: list[str] = field(default_factory=list)
+
+
+def plan(paths: list[str], limits_diff: str = "") -> Plan:
+    p = Plan()
+    for path in paths:
+        if path.startswith(IGNORED):
+            continue
+        known = False
+        if path.startswith(APP):
+            p.app = known = True
+        if path.startswith(PORTAL):
+            p.portal = known = True
+        if path.startswith(MODELS):
+            p.models = known = True
+        if path.startswith(MONITORING):
+            p.monitoring = known = True
+        if path.startswith(OBSERVABILITY):
+            p.observability = known = True
+        if not known:
+            p.unknown.append(path)
+    if p.unknown:
+        p.full = True
+    p.limits_sync = bool(TEAM_RATE.search(limits_diff))
+    return p
+
+
+def shell(p: Plan) -> str:
+    flags = {"TAM": p.full, "UYGULAMA": p.app, "PORTAL": p.portal, "MODELLER": p.models, "IZLEME": p.monitoring,
+             "LANGFUSE": p.observability, "KISIT_SYNC": p.limits_sync}
+    lines = [f"PLAN_{k}={int(v)}" for k, v in flags.items()]
+    lines.append("PLAN_BILINMEYEN=" + _quote(" ".join(p.unknown[:5])))
+    return "\n".join(lines)
+
+
+def _quote(text: str) -> str:
+    return "'" + text.replace("'", "'\\''") + "'"
+
+
+def _git(*args: str) -> str:
+    return subprocess.run(["git", "-C", "..", *args], check=True, capture_output=True, text=True).stdout
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) not in (2, 3):
+        print("kullanım: etkilenen.py <önceki-commit> [<yeni-commit>]", file=sys.stderr)
+        return 2
+    old, new = argv[1], argv[2] if len(argv) == 3 else "HEAD"
+    paths = [line for line in _git("diff", "--name-only", old, new).splitlines() if line]
+    print(shell(plan(paths, _git("diff", old, new, "--", "infra/limits.toml"))))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

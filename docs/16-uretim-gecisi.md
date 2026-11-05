@@ -89,16 +89,28 @@ model varsa önce GPU sunucusunda `make gpu-fetch` + `make gpu-up` (docs/15).
 **2. Yükseltme:**
 
 ```bash
-bash ~/hisar/infra/host/update.sh 2>&1 | tee ~/hisar-guncelle.log            # veri korunur
+bash ~/hisar/infra/host/update.sh 2>&1 | tee ~/hisar-guncelle.log            # veri korunur, yalnızca etkilenen
+bash ~/hisar/infra/host/update.sh --tam 2>&1 | tee ~/hisar-guncelle.log      # her şeyi yeniden kur
 bash ~/hisar/infra/host/update.sh --temiz 2>&1 | tee ~/hisar-guncelle.log    # BÜTÜN VERİ SİLİNİR (yalnızca deneme verisi)
 ```
 
+**Etkilenen kip (varsayılan):** `host/etkilenen.py` önceki ve yeni commit arasındaki değişen dosyalardan planı çıkarır,
+"Plan" adımında ekrana yazar. Yalnızca değişikliğe bağlı adımlar seçilir: uygulama servisleri (`backend/`, `catalog/`,
+`limits.toml`, `models.toml`, `compose.yml`, sandbox → `up-app`; yalnızca `frontend/` → yalnızca portal), izleme
+(`observability/`, `compose.yml` → `up-mon`), Langfuse (`clickhouse/`, `compose.yml` → `up-obs`), model senkronu
+(`litellm/`, `models.toml`), kurum takım hızı (`team_tpm` / `team_rpm` değişince `limits-sync`), sandbox denetimleri
+(uygulama değiştiyse). **Her güncellemede atlanmaz:** `.env` senkronu ve denetimi, yedek, çekirdek (`make up`; compose
+yalnızca ayarı değişeni yeniden kurar), `db-service-roles` + `migrate`, `kc-portal`, `kc-smtp`, `guardrails-sync`,
+`host-firewall`, kontroller. Belge, test ve geliştirme araçları servis etkilemez; tanınmayan bir yol değiştiyse
+kendiliğinden tam güncelleme.
+
 Sıra: `.env` yedeği + önceki commit (geri dönüş komutu ekrana) → `git pull --ff-only` → `env-sync` (eksik sırlar ve
 compose'un varsayılansız kullandığı ayarlar) → üretim ayarları, eksikse sorulanlar, `SANDBOX_ENABLED` yoksa `false` →
-`check-env` → `make backup` (`--temiz`'de alınamazsa `YEDEKSIZ` onayı) → (`--temiz`: `SIL` onayı, bütün profillerin
+`check-env` → Plan → `make backup` (`--temiz`'de alınamazsa `YEDEKSIZ` onayı) → (`--temiz`: `SIL` onayı, bütün profillerin
 hacimleri silinir) →
-`traefik-config` → `up` → (`db-service-roles`) → `migrate` → `up-app`, `up-mon`, `up-obs` → `kc-portal`, `kc-smtp`,
-`models-sync`, `guardrails-sync` → `host-firewall` → kontroller → sandbox denetimleri (GD: kod çalıştırma açıksa
+`traefik-config` → `up` → (`db-service-roles`) → `migrate` → (plana göre `up-app` ya da portal, `up-mon`,
+`up-obs`) → `kc-portal`, `kc-smtp`, (plana göre `models-sync`), `guardrails-sync`, (plana göre `limits-sync`) →
+`host-firewall` → kontroller → sandbox denetimleri (GD: kod çalıştırma açıksa
 `make sandbox-check`, tarayıcı da açıksa `make sandbox-browser-check`; birkaç dakika; çıktı `/tmp/hisar-<hedef>-<zaman>.log`).
 
 **Geçti:** kontroller ilk geçişteki gibi (301 → https, portal 200, HSTS, API 401, giriş 200, yönetim 403, master 403,
