@@ -4,11 +4,20 @@ STT (Whisper large-v3-turbo) ve TTS (VoxCPM2, vLLM-Omni) modellerinin Türkçe k
 GPU belleği **GPU sunucusunda** ölçülür. Servisler geçicidir (`compose.voice-poc.yml`); karar ADR'ye girince
 modeller `infra/models.toml`'a taşınır, bu düzenek kalkar. Betikler yalnızca standart kütüphane (Python ≥ 3.10).
 
-## 1. Modelleri indir (GPU sunucusu)
+## 0. Kodu getir (GPU sunucusu; seyrek klona bu klasörü ekle, docs/15 › Adım 3)
 
 ```bash
-huggingface-cli download openai/whisper-large-v3-turbo --local-dir /data/models/whisper-large-v3-turbo
-huggingface-cli download openbmb/VoxCPM2 --local-dir /data/models/VoxCPM2
+cd ~/hisar && git pull && git sparse-checkout add evals/voice
+```
+
+## 1. Modelleri indir (GPU sunucusu)
+
+`make gpu-fetch`'in kurduğu araç ortamıyla (`~/.cache/hisar-hf-venv`):
+
+```bash
+~/.cache/hisar-hf-venv/bin/hf download openai/whisper-large-v3-turbo --local-dir /data/models/whisper-large-v3-turbo
+~/.cache/hisar-hf-venv/bin/hf download openbmb/VoxCPM2 --local-dir /data/models/VoxCPM2
+docker pull vllm/vllm-omni:v0.26.0
 ```
 
 Lisanslar: Whisper MIT, VoxCPM2 Apache-2.0 (ticari kullanım ve hizmet olarak sunma serbest).
