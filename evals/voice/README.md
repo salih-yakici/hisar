@@ -18,7 +18,11 @@ cd ~/hisar && git pull && git sparse-checkout add evals/voice
 ~/.cache/hisar-hf-venv/bin/hf download openai/whisper-large-v3-turbo --local-dir /data/models/whisper-large-v3-turbo
 ~/.cache/hisar-hf-venv/bin/hf download openbmb/VoxCPM2 --local-dir /data/models/VoxCPM2
 docker pull vllm/vllm-omni:v0.26.0
+docker compose -f ~/hisar/evals/voice/compose.voice-poc.yml build voxcpm2   # + voxcpm model kodu (voxcpm/Dockerfile)
 ```
+
+IPv6 çıkışı olmayan sunucuda `docker pull` IPv6 adresine gidip düşerse: kayıt adlarının IPv4 adresini geçici
+olarak `/etc/hosts`'a yaz (`# hisar-gecici` işaretiyle), çek, satırları sil.
 
 Lisanslar: Whisper MIT, VoxCPM2 Apache-2.0 (ticari kullanım ve hizmet olarak sunma serbest).
 

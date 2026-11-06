@@ -31,9 +31,11 @@ services:
               capabilities: [gpu]
 
   voxcpm2:
-    # vLLM-Omni resmî imajı; CUDA imajında giriş noktası yok: komut `vllm serve … --omni`. Çektikten sonra özetle
-    # sabitle (docker inspect --format '{{index .RepoDigests 0}}' vllm/vllm-omni:v0.26.0)
-    image: vllm/vllm-omni:v0.26.0
+    # vLLM-Omni resmî imajı + voxcpm model kodu (voxcpm/Dockerfile; temel imaj yerelde, çekilmez). CUDA imajında
+    # giriş noktası yok: komut `vllm serve … --omni`
+    build: voxcpm
+    image: hisar-voxcpm2-poc:2.0.3
+    pull_policy: build
     ipc: host
     volumes:
       - /data/models:/models:ro
