@@ -53,7 +53,9 @@ dir = "Qwen3.8-27B-FP8"                      # /data/models altında
 port = 8001
 gpu_share = 0.56                # ~79 GB VRAM: ~30 GB ağırlık + ~46 GB konuşma önbelleği (müşteri istekleri); 0,66'dan ses modellerine yer (SES, 2026-11-06)
 context = 65536                 # bağlam (token): vLLM --max-model-len buradan; ajan bağlam bütçesi de (ADR-032)
-args = ["--language-model-only", "--enable-prefix-caching",
+# --max-num-seqs: Qwen3.8 karma (Mamba) — her dizi bir Mamba bloğu ister; varsayılan 1024, 0,56 payda 979 blok sığıyor
+# ve açılış hata veriyor (2026-11-06). İhtiyaç: kurum başına 10 koşu + alt görev / arka plan → 256 bol.
+args = ["--language-model-only", "--enable-prefix-caching", "--max-num-seqs", "256",
         "--reasoning-parser", "qwen3", "--enable-auto-tool-choice", "--tool-call-parser", "qwen3_coder",
         "--default-chat-template-kwargs", '{"enable_thinking": false}']
 

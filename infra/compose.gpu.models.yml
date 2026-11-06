@@ -26,6 +26,8 @@ services:
     - '65536'
     - --language-model-only
     - --enable-prefix-caching
+    - --max-num-seqs
+    - '256'
     - --reasoning-parser
     - qwen3
     - --enable-auto-tool-choice
