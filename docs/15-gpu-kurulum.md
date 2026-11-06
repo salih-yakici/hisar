@@ -30,7 +30,7 @@ Takıldığın yerde §9 Sorun giderme'ye bak; çözemezsen §10'daki raporu al�
 |---|---|---|---|---|---|---|
 | 1 | `BAAI/bge-m3` (MIT) | 2,3 GB | `hisar-bge-m3` | embedding (doküman arama) | 8003 | 0,04 (~6 GB) |
 | 2 | `Qwen/Qwen3-Reranker-0.6B` (Apache-2.0) | 1,2 GB | `hisar-qwen3-reranker-0.6b` | reranker | 8004 | 0,04 (~6 GB) |
-| 3 | `Qwen/Qwen3Guard-Gen-8B` (Apache-2.0) | 16 GB | `hisar-qwen3guard-8b` | guard (koruma) | 8005 | 0,17 (~24 GB) |
+| 3 | `Qwen/Qwen3Guard-Gen-8B` (Apache-2.0) | 16 GB | `hisar-qwen3guard-8b` | guard (koruma) | 8005 | 0,15 (~21 GB) |
 | 4 | `Qwen/Qwen3.8-27B-FP8` (Apache-2.0) | 31 GB | `hisar-qwen3.8-27b` (+ `hisar-judge`) | strong, medium, judge | 8001 | 0,56 (~79 GB) |
 
 **Disk** = sunucunun diskine inen ağırlık dosyaları (toplam ~51 GB). **VRAM payı** = GPU belleğinden modele
@@ -45,17 +45,18 @@ H200 toplam VRAM: 141 GB
 │     ├── ağırlıklar ..................... 30 GB   (bir kez yüklenir, bütün müşteriler paylaşır)
 │     └── konuşma önbelleği (KV cache) ... ~46 GB  ← müşteri istekleri burada işlenir
 │
-├── Koruma modeli (pay 0,17) ............ 24 GB   (16 ağırlık + ~6 önbellek/çalışma)
-├── bge-m3 (pay 0,04) ...................  6 GB   (1 ağırlık + 5 önbellek/çalışma)
-├── Reranker (pay 0,04) .................  6 GB   (1 ağırlık + 5 önbellek/çalışma)
+├── Koruma modeli (pay 0,15) ............ 21 GB   (15 ağırlık + ~2 çalışma + ~4 önbellek)
+├── bge-m3 (pay 0,04) ...................  2 GB   (gömme modeli önbellek ayırmaz; payın kalanı boşta)
+├── Reranker (pay 0,03) .................  4 GB   (1 ağırlık + 3 önbellek/çalışma)
 │                                         ──────
-│                         vLLM'e ayrılan: 114 GB  (%81; ağırlıklar ~48 GB + önbellek/çalışma ~66 GB)
+│                         vLLM'e ayrılan: ~108 GB (%78 pay; her süreç payın dışında ~1 GB CUDA bağlamı)
 │
-├── Ses PoC (SES 0. aşama, geçici) ...... 20 GB   (Whisper 0,03 + VoxCPM2 0,11; evals/voice)
-└── Boş bırakılan güvenlik payı .........  7 GB   (bellek parçalanması, CUDA iç kullanımı)
+├── Ses PoC (SES 0. aşama, geçici) ...... 21 GB   (Whisper 0,03 + VoxCPM2 0,11; evals/voice)
+└── Boş ................................ ~12 GB  (bellek parçalanması, CUDA iç kullanımı)
 ```
 
-Ana model payı 2026-11-06'da 0,66 → 0,56 (tek kullanıcılı dönem, ses modellerine yer). Kurum trafiği artınca
+Paylar 2026-11-06'da ölçümle (vLLM açılış logu + nvidia-smi) daraltıldı: ana model 0,66 → 0,56 (864k → ~650k
+token önbellek), koruma 0,17 → 0,15, reranker 0,04 → 0,03; bge-m3 payını kullanmadığı için değişmedi. Kurum trafiği artınca
 Grafana › GPU › KV önbellek doluluğu izlenir; sürekli yüksekse pay geri açılır ya da ses ikinci GPU'ya taşınır.
 
 - vLLM açılışta payın **tamamını** ayırır; `nvidia-smi` modeller boştayken de ~128 GB dolu gösterir — normal.

@@ -28,7 +28,7 @@ Lisanslar: Whisper MIT, VoxCPM2 Apache-2.0 (ticari kullanım ve hizmet olarak su
 
 ## 2. Ölçüm kipi seç
 
-**A. Paylaşımlı (üretim açıkken):** üretim modelleri belleğin %81'ini kullanıyor (ana model 0,56); PoC %3 + %11 ile sığar. İşlevi,
+**A. Paylaşımlı (üretim açıkken):** üretim modelleri ~108 GB kullanıyor (ana model 0,56, koruma 0,15); PoC %3 + %11 ile sığar. İşlevi,
 tek akış gecikmesini ve bellek ayak izini ölçer. Eşzamanlılık sonucu düşük çıkar (KV önbelleği küçük).
 
 ```bash

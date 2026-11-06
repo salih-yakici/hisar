@@ -1,6 +1,6 @@
 # ÜRETİLDİ — elle düzenleme. Kaynak: infra/models.toml (make models, ADR-026).
 # GPU sunucusu vLLM servisleri; compose.gpu.yml ile birlikte: make gpu-up.
-# Bellek payı toplamı: 0.81
+# Bellek payı toplamı: 0.78
 name: hisar-gpu
 services:
   vllm-qwen3-8-27b:
@@ -122,7 +122,7 @@ services:
     - --hf-overrides
     - '{"architectures": ["Qwen3ForSequenceClassification"], "classifier_from_token": ["no", "yes"], "is_original_qwen3_reranker": true}'
     - --gpu-memory-utilization
-    - '0.04'
+    - '0.03'
     deploy:
       resources:
         reservations:
@@ -163,7 +163,7 @@ services:
     - --max-model-len
     - '8192'
     - --gpu-memory-utilization
-    - '0.17'
+    - '0.15'
     deploy:
       resources:
         reservations:

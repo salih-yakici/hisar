@@ -1,6 +1,6 @@
 # Ses PoC (0. aşama, docs/planlar/SES.md) — GEÇİCİ ölçüm servisleri, GPU SUNUCUSUNDA. Ürünün parçası değil:
 # karar (ADR) çıkınca modeller infra/models.toml'a girer, bu dosya silinir. Kullanım: evals/voice/README.md.
-# Bellek payı: üretim modelleri 0.81 kullanıyor (ana model 0.56); toplam 1.0'ı geçmemeli (aşağıda 0.03 + 0.11).
+# Bellek payı: üretim modelleri 0.78 pay (ana model 0.56, koruma 0.15, reranker 0.03); toplam 1.0'ı geçmemeli (aşağıda 0.03 + 0.11).
 # VoxCPM2 0.06'da açılmadı (yüklemede ~10 GB'ta bellek yetmedi).
 # Bakım penceresi kipinde (üretim durdurulmuşken) VOICE_* değişkenleriyle büyütülür.
 name: hisar-voice-poc
