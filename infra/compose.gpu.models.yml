@@ -1,6 +1,6 @@
 # ÜRETİLDİ — elle düzenleme. Kaynak: infra/models.toml (make models, ADR-026).
 # GPU sunucusu vLLM servisleri; compose.gpu.yml ile birlikte: make gpu-up.
-# Bellek payı toplamı: 0.91
+# Bellek payı toplamı: 0.81
 name: hisar-gpu
 services:
   vllm-qwen3-8-27b:
@@ -34,7 +34,7 @@ services:
     - --default-chat-template-kwargs
     - '{"enable_thinking": false}'
     - --gpu-memory-utilization
-    - '0.66'
+    - '0.56'
     deploy:
       resources:
         reservations:

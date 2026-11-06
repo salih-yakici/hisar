@@ -28,7 +28,7 @@ Lisanslar: Whisper MIT, VoxCPM2 Apache-2.0 (ticari kullanım ve hizmet olarak su
 
 ## 2. Ölçüm kipi seç
 
-**A. Paylaşımlı (üretim açıkken):** üretim modelleri belleğin %91'ini kullanıyor; PoC %3 + %6 ile sığar. İşlevi,
+**A. Paylaşımlı (üretim açıkken):** üretim modelleri belleğin %81'ini kullanıyor (ana model 0,56); PoC %3 + %11 ile sığar. İşlevi,
 tek akış gecikmesini ve bellek ayak izini ölçer. Eşzamanlılık sonucu düşük çıkar (KV önbelleği küçük).
 
 ```bash
@@ -38,7 +38,7 @@ cd ~/hisar/evals/voice && docker compose -f compose.voice-poc.yml up -d
 **B. Bakım penceresi (üretim durdurulmuş):** gerçek kapasite. Önce `cd ~/hisar/infra && make gpu-down`, sonra:
 
 ```bash
-cd ~/hisar/evals/voice && VOICE_STT_MEM=0.10 VOICE_TTS_MEM=0.30 docker compose -f compose.voice-poc.yml up -d
+cd ~/hisar/evals/voice && VOICE_STT_MEM=0.10 VOICE_TTS_MEM=0.40 docker compose -f compose.voice-poc.yml up -d
 ```
 
 Bitince PoC'u kapat ve üretimi geri aç: `docker compose -f compose.voice-poc.yml down && cd ~/hisar/infra && make gpu-up`.

@@ -51,7 +51,7 @@ price_out = 120.0
 hf = "Qwen/Qwen3.8-27B-FP8"                 # Apache-2.0
 dir = "Qwen3.8-27B-FP8"                      # /data/models altında
 port = 8001
-gpu_share = 0.66                # ~93 GB VRAM: ~30 GB ağırlık + ~60 GB konuşma önbelleği (müşteri istekleri)
+gpu_share = 0.56                # ~79 GB VRAM: ~30 GB ağırlık + ~46 GB konuşma önbelleği (müşteri istekleri); 0,66'dan ses modellerine yer (SES, 2026-11-06)
 context = 65536                 # bağlam (token): vLLM --max-model-len buradan; ajan bağlam bütçesi de (ADR-032)
 args = ["--language-model-only", "--enable-prefix-caching",
         "--reasoning-parser", "qwen3", "--enable-auto-tool-choice", "--tool-call-parser", "qwen3_coder",
