@@ -1,0 +1,33 @@
+# Ses PoC (0. aşama) Türkçe test cümleleri: TTS dinleme testi ve STT anlaşılırlık ölçümü (TTS → STT turu).
+# Kategoriler Türkçe'nin zor yerlerini kapsar; kişisel veri yok (adlar, numaralar uydurma).
+# Biçim: satır başına "kategori|cümle"; # ile başlayan satır yorum.
+selamlama|Merhaba, Hisar destek hattına hoş geldiniz. Size nasıl yardımcı olabilirim?
+selamlama|Günaydın, talebinizi aldım. Birkaç sorum olacak, uygun musunuz?
+soru|Siparişiniz hangi tarihte verilmişti, hatırlıyor musunuz?
+soru|Bu işlemi bugün mü yapmak istersiniz, yoksa yarın sabah mı?
+sayi|Toplam tutar bin iki yüz elli dört lira on beş kuruş.
+sayi|Toplam tutar 1.254,15 TL.
+sayi|Başvurunuz 3 iş günü içinde sonuçlanır; ortalama süre 48 saattir.
+tarih|Randevunuz 14 Kasım 2026 Cumartesi, saat 09:30'da.
+tarih|Toplantı 2026-11-05 tarihinde, öğleden sonra üçte başlayacak.
+saat|Mesai saatlerimiz hafta içi 08.30 ile 17.30 arasıdır.
+kisaltma|KVKK kapsamında verileriniz yurt dışına aktarılmaz.
+kisaltma|Faturayı PDF olarak e-posta adresinize gönderdim.
+kisaltma|SGK ve TC kimlik numaranızı sormayacağım; yalnızca müşteri numaranız yeterli.
+teknik|VPN bağlantınız kopuyorsa önce Wi-Fi ayarlarını kontrol edin.
+teknik|Sunucu IP adresi 10.20.30.40, port numarası 8443.
+teknik|Jira'da SCRUM-1742 numaralı kaydı açtım ve sizi izleyici olarak ekledim.
+ozel_ad|Kadıköy şubemizden Ayşe Hanım sizi arayacak.
+ozel_ad|Eskişehir, Gaziantep ve Çanakkale bölge müdürlükleri bu hafta kapalı.
+yabanci|Microsoft Teams ve Google Workspace entegrasyonu ayarlardan açılabilir.
+yabanci|Kampanya "Black Friday" haftasında geçerli.
+uzun|Talebinizi inceledim: hesabınızda geçen ay iki ayrı ödeme görünüyor, bunlardan biri iade edilecek ve tutar beş ila yedi iş günü içinde kartınıza yansıyacak.
+uzun|Güvenliğiniz için şifrenizi kimseyle paylaşmayın; bankamız sizden asla telefonda şifre ya da doğrulama kodu istemez.
+ses_uyumu|Çiçekçiden üç düzine kırmızı gül sipariş ettik.
+ses_uyumu|Şu köşede küçük bir dükkân açıldı; ürünleri oldukça uygun.
+ses_uyumu|Ağaçların gölgesinde oturan yaşlı adam, ağır ağır çayını yudumluyordu.
+duygu|Çok teşekkür ederim, gerçekten büyük yardımı oldu!
+duygu|Yaşadığınız sorun için içtenlikle özür dileriz.
+olumsuz|Maalesef bu ürün şu anda stokta yok.
+olumsuz|Bu işlem için yetkiniz bulunmuyor; yöneticinizden onay istemeniz gerekiyor.
+kapanis|Başka bir konuda yardımcı olabilir miyim? İyi günler dilerim.

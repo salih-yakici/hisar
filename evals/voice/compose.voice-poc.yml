@@ -1,0 +1,62 @@
+# Ses PoC (0. aşama, docs/planlar/SES.md) — GEÇİCİ ölçüm servisleri, GPU SUNUCUSUNDA. Ürünün parçası değil:
+# karar (ADR) çıkınca modeller infra/models.toml'a girer, bu dosya silinir. Kullanım: evals/voice/README.md.
+# Bellek payı: üretim modelleri 0.91 kullanıyor; paylaşımlı ölçümde toplam 1.0'ı geçmemeli (aşağıda 0.03 + 0.06).
+# Bakım penceresi kipinde (üretim durdurulmuşken) VOICE_* değişkenleriyle büyütülür.
+name: hisar-voice-poc
+services:
+  whisper:
+    # Üretimdeki vLLM imajı (aynı özet); Whisper OpenAI uyumlu /v1/audio/transcriptions sunar
+    image: vllm/vllm-openai:v0.30.0@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90
+    ipc: host
+    volumes:
+      - /data/models:/models:ro
+    environment:
+      HF_HUB_OFFLINE: "1"
+      VLLM_NO_USAGE_STATS: "1"
+    ports:
+      - 127.0.0.1:8011:8000
+    command:
+      - --model
+      - /models/whisper-large-v3-turbo
+      - --served-model-name
+      - hisar-whisper
+      - --gpu-memory-utilization
+      - ${VOICE_STT_MEM:-0.03}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["0"]
+              capabilities: [gpu]
+
+  voxcpm2:
+    # vLLM-Omni resmî imajı; CUDA imajında giriş noktası yok: komut `vllm serve … --omni`. Çektikten sonra özetle
+    # sabitle (docker inspect --format '{{index .RepoDigests 0}}' vllm/vllm-omni:v0.26.0)
+    image: vllm/vllm-omni:v0.26.0
+    ipc: host
+    volumes:
+      - /data/models:/models:ro
+    environment:
+      HF_HUB_OFFLINE: "1"
+      VLLM_NO_USAGE_STATS: "1"
+    ports:
+      - 127.0.0.1:8012:8000
+    command:
+      - vllm
+      - serve
+      - /models/VoxCPM2
+      - --omni
+      - --served-model-name
+      - hisar-voxcpm2
+      - --port
+      - "8000"
+      - --gpu-memory-utilization
+      - ${VOICE_TTS_MEM:-0.06}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["0"]
+              capabilities: [gpu]
