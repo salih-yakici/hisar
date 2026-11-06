@@ -1,4 +1,5 @@
-"""Ses PoC (0. aşama): TTS ölçümü — VoxCPM2 (vLLM-Omni, OpenAI uyumlu /v1/audio/speech, akışlı ham PCM).
+"""Ses PoC (0. aşama): TTS ölçümü — VoxCPM2 (vLLM-Omni, OpenAI uyumlu /v1/audio/speech; akış SSE,
+her `speech.audio.delta` olayında base64 PCM16).
 
 Ölçülen: ilk sese gecikme (TTFA; telefonda asıl ölçüt), toplam süre, gerçek zamanlı oran (RTF = üretim süresi /
 ses süresi), eşzamanlı istekte (1, 4, 8 …) TTFA p50 / p95 ve hata. Dinleme testi için her cümlenin 48 kHz ve telefon
@@ -9,6 +10,7 @@ benzetimli 8 kHz WAV'ı ile puanlama tablosu (dinleme.csv) yazılır. Yalnızca 
 from __future__ import annotations
 
 import argparse
+import base64
 import csv
 import json
 import time
@@ -45,13 +47,15 @@ def synthesize(url: str, model: str, text: str, timeout: float) -> tuple[bytes, 
     started = time.perf_counter()
     first, chunks = None, []
     with urllib.request.urlopen(request, timeout=timeout) as response:
-        while True:
-            chunk = response.read1(65536)
-            if not chunk:
-                break
+        for line in response:  # SSE: "data: {json}" satırları; ses yalnızca audio.delta olaylarında
+            if not line.startswith(b"data:"):
+                continue
+            event = json.loads(line[5:])
+            if event.get("type") != "speech.audio.delta":
+                continue
             if first is None:
                 first = time.perf_counter()
-            chunks.append(chunk)
+            chunks.append(base64.b64decode(event["audio"]))
     ended = time.perf_counter()
     pcm = b"".join(chunks)
     if len(pcm) % 2:
