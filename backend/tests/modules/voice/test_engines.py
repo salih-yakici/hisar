@@ -47,10 +47,10 @@ async def test_whisper_sends_only_given_fields_with_the_role_name():
     gateway = Gateway()
     stt, _ = build_engines(parse(RAW, "vllm"), gateway)
     out = await stt.transcribe("sk-kurum", TranscriptionRequest(b"RIFF", "a.wav", "audio/wav", "verbose_json",
-                                                                language="tr", timestamps=("word",)))
+                                                                language="tr", timestamps=("segment",)))
     key, model, _, fields = gateway.stt
     assert (key, model) == ("sk-kurum", parse(RAW, "vllm").name("stt")) and out.body == b'{"text": "merhaba"}'
-    assert fields == {"response_format": "verbose_json", "language": "tr", "timestamp_granularities[]": ["word"]}
+    assert fields == {"response_format": "verbose_json", "language": "tr"}       # vLLM zaman düzeyini okumaz
 
 
 async def test_voxcpm_sends_the_engine_voice_not_the_catalog_id():

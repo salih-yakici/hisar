@@ -9,7 +9,8 @@ PROMPT_MAX_CHARS = 1000              # Whisper ipucu metni (~224 token sınırı
 LANGUAGE_MAX = 8
 
 
-def check_transcription(request: TranscriptionRequest, formats: tuple[str, ...], max_bytes: int) -> None:
+def check_transcription(request: TranscriptionRequest, formats: tuple[str, ...], max_bytes: int,
+                        granularities: tuple[str, ...] = TIMESTAMP_GRANULARITIES) -> None:
     if not request.audio:
         raise AppError("validation_error", 422, "Ses dosyası boş")
     if len(request.audio) > max_bytes:
@@ -17,8 +18,9 @@ def check_transcription(request: TranscriptionRequest, formats: tuple[str, ...],
     if request.response_format not in formats:
         raise AppError("validation_error", 422, f"response_format {', '.join(formats)} olmalı")
     if request.timestamps and (request.response_format != "verbose_json"
-                               or any(t not in TIMESTAMP_GRANULARITIES for t in request.timestamps)):
-        raise AppError("validation_error", 422, "timestamp_granularities yalnızca verbose_json ile: word, segment")
+                               or any(t not in granularities for t in request.timestamps)):
+        raise AppError("validation_error", 422,
+                       f"timestamp_granularities yalnızca verbose_json ile: {', '.join(granularities)}")
     if request.language is not None and not (request.language.isalpha() and len(request.language) <= LANGUAGE_MAX):
         raise AppError("validation_error", 422, "language ISO 639-1 kodu olmalı (ör. tr)")
     if request.prompt is not None and len(request.prompt) > PROMPT_MAX_CHARS:

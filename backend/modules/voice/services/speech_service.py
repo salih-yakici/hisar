@@ -46,7 +46,7 @@ class SpeechService:
         if self._transcriber is None:
             raise AppError(*_STT_OFF)
         max_bytes = await self._limits.get(caller.tenant_id, Limit.STT_FILE_MAX_BYTES)
-        check_transcription(request, self._transcriber.formats, max_bytes)
+        check_transcription(request, self._transcriber.formats, max_bytes, self._transcriber.granularities)
         return await self._transcriber.transcribe(caller.key, request)
 
     async def synthesize(self, caller: ApiKeyIdentity, request: SpeechRequest) -> AudioStream:

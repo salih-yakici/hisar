@@ -137,3 +137,13 @@ async def test_normalize_preview_marks_changes_without_a_model_call():
         r = await c.post("/v1/audio/normalize", headers=AUTH, json={"input": "x" * 21})
         assert (r.status_code, r.json()["error"]["code"]) == (413, "text_too_long")
     assert not hasattr(gateway, "tts")
+
+
+@pytest.mark.parametrize("data", [{"response_format": "srt"}, {"response_format": "verbose_json",
+                                                             "timestamp_granularities[]": "word"}])
+async def test_whisper_family_rejects_what_the_model_cannot_do(data):
+    client, gateway = _client()
+    async with client as c:
+        r = await c.post("/v1/audio/transcriptions", headers=AUTH, files={"file": ("a.wav", b"RIFF", "audio/wav")},
+                         data=data)
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error") and not hasattr(gateway, "stt")

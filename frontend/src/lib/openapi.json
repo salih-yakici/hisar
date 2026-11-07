@@ -1906,6 +1906,24 @@
         "title": "AttachmentOut",
         "type": "object"
       },
+      "AvailabilityOut": {
+        "properties": {
+          "stt": {
+            "title": "Stt",
+            "type": "boolean"
+          },
+          "tts": {
+            "title": "Tts",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "stt",
+          "tts"
+        ],
+        "title": "AvailabilityOut",
+        "type": "object"
+      },
       "AvailableModelOut": {
         "description": "Kurumun asistanda ve playground'da seçebileceği model: rol saklanır, ekranda modelin gerçek adı (H18).",
         "properties": {
@@ -2054,6 +2072,34 @@
           "after"
         ],
         "title": "ChangeItemOut",
+        "type": "object"
+      },
+      "ChangeOut": {
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "integer"
+          },
+          "original": {
+            "title": "Original",
+            "type": "string"
+          },
+          "spoken": {
+            "title": "Spoken",
+            "type": "string"
+          },
+          "start": {
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "original",
+          "spoken"
+        ],
+        "title": "ChangeOut",
         "type": "object"
       },
       "ChangeRequestOut": {
@@ -6635,6 +6681,42 @@
         "title": "NamedUsageOut",
         "type": "object"
       },
+      "NormalizeIn": {
+        "properties": {
+          "input": {
+            "maxLength": 100000,
+            "minLength": 1,
+            "title": "Input",
+            "type": "string"
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "title": "NormalizeIn",
+        "type": "object"
+      },
+      "NormalizeOut": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeOut"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "spoken": {
+            "title": "Spoken",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spoken",
+          "changes"
+        ],
+        "title": "NormalizeOut",
+        "type": "object"
+      },
       "PackageOut": {
         "properties": {
           "category": {
@@ -8787,6 +8869,42 @@
           "reason"
         ],
         "title": "SkippedDomainOut",
+        "type": "object"
+      },
+      "SpeechIn": {
+        "properties": {
+          "input": {
+            "maxLength": 100000,
+            "minLength": 1,
+            "title": "Input",
+            "type": "string"
+          },
+          "normalize": {
+            "default": true,
+            "title": "Normalize",
+            "type": "boolean"
+          },
+          "response_format": {
+            "default": "wav",
+            "title": "Response Format",
+            "type": "string"
+          },
+          "speed": {
+            "default": 1.0,
+            "title": "Speed",
+            "type": "number"
+          },
+          "voice": {
+            "default": "varsayilan",
+            "maxLength": 40,
+            "title": "Voice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "title": "SpeechIn",
         "type": "object"
       },
       "SsoConfigOut": {
@@ -11460,6 +11578,42 @@
           "source"
         ],
         "title": "VersionSkillOut",
+        "type": "object"
+      },
+      "VoiceOut": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "tags",
+          "language"
+        ],
+        "title": "VoiceOut",
         "type": "object"
       },
       "WebhookCreatedOut": {
@@ -20924,6 +21078,160 @@
           }
         },
         "summary": "Trigger By Url"
+      }
+    },
+    "/voice/availability": {
+      "get": {
+        "operationId": "availability_voice_availability_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailabilityOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Availability"
+      }
+    },
+    "/voice/normalize": {
+      "post": {
+        "operationId": "normalize_voice_normalize_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NormalizeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NormalizeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Normalize"
+      }
+    },
+    "/voice/speech": {
+      "post": {
+        "operationId": "speech_voice_speech_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeechIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "audio/wav": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Speech"
+      }
+    },
+    "/voice/transcriptions": {
+      "post": {
+        "description": "Stüdyo zaman damgalı sonucu ister (verbose_json, segment); dosya sınırı kurum kısıtı (stt_file_max_bytes).",
+        "operationId": "transcribe_voice_transcriptions_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  },
+                  "language": {
+                    "type": "string"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Transcribe"
+      }
+    },
+    "/voice/voices": {
+      "get": {
+        "operationId": "voices_voice_voices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VoiceOut"
+                  },
+                  "title": "Response Voices Voice Voices Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Voices"
       }
     }
   }

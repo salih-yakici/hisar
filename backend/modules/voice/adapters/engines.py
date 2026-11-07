@@ -3,14 +3,17 @@ yeni aile = bir sınıf + kayıt defterine bir satır. Çağrılar inference'ın
 from __future__ import annotations
 
 from modules.inference.contract import AudioGateway, AudioStream, ModelCatalog
-from modules.voice.contract import TRANSCRIPT_FORMATS, SpeechRequest, Transcript, TranscriptionRequest
+from modules.voice.contract import SpeechRequest, Transcript, TranscriptionRequest
 from modules.voice.ports import Synthesizer, Transcriber
 
 
 class WhisperTranscriber:
-    """Whisper (vLLM, OpenAI uyumlu transkripsiyon): dil, ipucu metni, zaman damgası."""
+    """Whisper (vLLM v0.30, OpenAI uyumlu transkripsiyon): dil, ipucu metni. vLLM srt / vtt'yi reddeder; verbose_json
+    her zaman segment zamanlarıyla döner (avg_logprob dahil), kelime zamanı yok — `timestamp_granularities`
+    iletilmez."""
     family = "whisper"
-    formats = TRANSCRIPT_FORMATS
+    formats = ("json", "text", "verbose_json")
+    granularities = ("segment",)
 
     def __init__(self, gateway: AudioGateway, model: str) -> None:
         self._gateway, self._model = gateway, model
@@ -23,8 +26,6 @@ class WhisperTranscriber:
             fields["prompt"] = request.prompt
         if request.temperature is not None:
             fields["temperature"] = str(request.temperature)
-        if request.timestamps:
-            fields["timestamp_granularities[]"] = list(request.timestamps)
         body, media_type = await self._gateway.transcribe(key, self._model, request.audio, request.filename,
                                                           request.content_type, fields)
         return Transcript(body, media_type)

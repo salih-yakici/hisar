@@ -12,7 +12,8 @@ from modules.voice.contract import SpeechRequest, Transcript, TranscriptionReque
 
 class Transcriber(Protocol):
     family: str
-    formats: tuple[str, ...]
+    formats: tuple[str, ...]                 # modelin desteklediği yanıt biçimleri
+    granularities: tuple[str, ...]           # verilebilen zaman damgası düzeyleri (word / segment)
 
     async def transcribe(self, key: str, request: TranscriptionRequest) -> Transcript: ...
 

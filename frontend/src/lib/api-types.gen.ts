@@ -3461,6 +3461,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/voice/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Availability */
+        get: operations["availability_voice_availability_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice/normalize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Normalize */
+        post: operations["normalize_voice_normalize_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice/speech": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Speech */
+        post: operations["speech_voice_speech_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice/transcriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transcribe
+         * @description Stüdyo zaman damgalı sonucu ister (verbose_json, segment); dosya sınırı kurum kısıtı (stt_file_max_bytes).
+         */
+        post: operations["transcribe_voice_transcriptions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice/voices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Voices */
+        get: operations["voices_voice_voices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4124,6 +4212,13 @@ export interface components {
             /** Truncated */
             truncated: boolean;
         };
+        /** AvailabilityOut */
+        AvailabilityOut: {
+            /** Stt */
+            stt: boolean;
+            /** Tts */
+            tts: boolean;
+        };
         /**
          * AvailableModelOut
          * @description Kurumun asistanda ve playground'da seçebileceği model: rol saklanır, ekranda modelin gerçek adı (H18).
@@ -4185,6 +4280,17 @@ export interface components {
             before: string;
             /** Field */
             field: string;
+        };
+        /** ChangeOut */
+        ChangeOut: {
+            /** End */
+            end: number;
+            /** Original */
+            original: string;
+            /** Spoken */
+            spoken: string;
+            /** Start */
+            start: number;
         };
         /**
          * ChangeRequestOut
@@ -5895,6 +6001,18 @@ export interface components {
             /** Ref */
             ref?: string | null;
         };
+        /** NormalizeIn */
+        NormalizeIn: {
+            /** Input */
+            input: string;
+        };
+        /** NormalizeOut */
+        NormalizeOut: {
+            /** Changes */
+            changes: components["schemas"]["ChangeOut"][];
+            /** Spoken */
+            spoken: string;
+        };
         /** PackageOut */
         PackageOut: {
             /** Category */
@@ -6721,6 +6839,31 @@ export interface components {
              * @enum {string}
              */
             reason: "invalid" | "exists" | "duplicate";
+        };
+        /** SpeechIn */
+        SpeechIn: {
+            /** Input */
+            input: string;
+            /**
+             * Normalize
+             * @default true
+             */
+            normalize: boolean;
+            /**
+             * Response Format
+             * @default wav
+             */
+            response_format: string;
+            /**
+             * Speed
+             * @default 1
+             */
+            speed: number;
+            /**
+             * Voice
+             * @default varsayilan
+             */
+            voice: string;
         };
         /** SsoConfigOut */
         SsoConfigOut: {
@@ -7758,6 +7901,19 @@ export interface components {
             source: "platform" | "org";
             /** Version */
             version: number;
+        };
+        /** VoiceOut */
+        VoiceOut: {
+            /** Description */
+            description: string;
+            /** Id */
+            id: string;
+            /** Language */
+            language: string;
+            /** Name */
+            name: string;
+            /** Tags */
+            tags: string[];
         };
         /** WebhookCreatedOut */
         WebhookCreatedOut: {
@@ -14684,6 +14840,141 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    availability_voice_availability_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityOut"];
+                };
+            };
+        };
+    };
+    normalize_voice_normalize_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NormalizeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NormalizeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    speech_voice_speech_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpeechIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/wav": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transcribe_voice_transcriptions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    language?: string;
+                    prompt?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    voices_voice_voices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceOut"][];
                 };
             };
         };

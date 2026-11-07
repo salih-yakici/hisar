@@ -1353,8 +1353,10 @@ anahtarıyla LiteLLM'e geçer: bütçe, hız sınırı (takım RPM / TPM) ve har
 
 ```
 POST /v1/audio/transcriptions   multipart: file, model?, language? (ISO 639-1), prompt? (≤ 1000, yazım ipucu),
-                                response_format? (json | text | srt | verbose_json | vtt; varsayılan json),
-                                temperature? (0–1), timestamp_granularities[]? (word | segment; yalnızca verbose_json)
+                                response_format? (json | text | verbose_json; varsayılan json — modelin ailesine göre:
+                                Whisper / vLLM srt ve vtt'yi desteklemez), temperature? (0–1),
+                                timestamp_granularities[]? (segment; verbose_json her zaman segment zamanlı, kelime
+                                zamanı yok)
                                 → istenen biçimde (json: {"text": …})
 POST /v1/audio/speech {input, voice? (varsayılan "varsayilan"), response_format? (wav | pcm | flac | mp3 | opus;
                        varsayılan wav), speed? (0.25–4.0), normalize? (varsayılan true), model?}

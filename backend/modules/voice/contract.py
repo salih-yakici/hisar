@@ -12,7 +12,7 @@ from typing import Protocol
 from modules.inference.contract import AudioStream  # noqa: F401 — sözleşmenin parçası (TTS çıktısı)
 from modules.platform.contract import ApiKeyIdentity
 
-TRANSCRIPT_FORMATS = ("json", "text", "srt", "verbose_json", "vtt")      # OpenAI uyumlu yanıt biçimleri
+TRANSCRIPT_FORMATS = ("json", "text", "srt", "verbose_json", "vtt")      # OpenAI biçimleri (model ailesi daraltır)
 TIMESTAMP_GRANULARITIES = ("word", "segment")                          # yalnızca verbose_json ile
 VOICE_TAGS = ("cagri_merkezi", "duyuru", "anlatim")                    # ses kataloğu kullanım alanları
 DEFAULT_VOICE = "varsayilan"                                           # katalogda her zaman bulunan ses

@@ -21,7 +21,7 @@ APPS_DIR = BACKEND / "apps"
 # `workflows/<modül>/` dizini yalnızca o modülün tablolarına dokunur; dosya en özel önekle eşlenir.
 PROCESS_MODULES = {
     "apps/portal_api": {"platform", "studio", "conversations", "connections", "knowledge", "inference", "evaluation",
-                        "marketplace"},             # M6: bileşime taşındı; platform çıkarıldıkça SQL kalmaz (K2)
+                        "marketplace", "voice"},    # M6: bileşime taşındı; platform çıkarıldıkça SQL kalmaz (K2)
     "apps/ops_api": {"platform", "inference", "connections", "marketplace"},
     "apps/agent_service": {"harness"},
     "apps/voice_service": {"voice"},

@@ -62,6 +62,7 @@ http:
         || Path(`/api/users`) || PathPrefix(`/api/users/`)
         || Path(`/api/api-keys`) || PathPrefix(`/api/api-keys/`)
         || Path(`/api/collections`) || PathPrefix(`/api/collections/`)
+        || PathPrefix(`/api/voice/`)
         || PathPrefix(`/api/documents/`)
         || Path(`/api/assistants`) || PathPrefix(`/api/assistants/`)
         || Path(`/api/conversations`) || PathPrefix(`/api/conversations/`)
