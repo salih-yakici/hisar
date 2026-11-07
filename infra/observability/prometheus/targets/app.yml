@@ -10,6 +10,8 @@
   labels: {service: api-bridge}
 - targets: ["rag-service:9464"]
   labels: {service: rag-service}
+- targets: ["voice-service:9464"]
+  labels: {service: voice-service}
 # DBOS işçileri (H17): süreç göstergeleri; ölürse ServiceDown. İş kuyruğu göstergeleri portal-api'den.
 - targets: ["ingest-worker:9464"]
   labels: {service: ingest-worker}

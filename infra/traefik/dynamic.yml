@@ -182,6 +182,16 @@ http:
       entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       service: litellm
       priority: 50
+    # Genel ses API'si (ADR-088): müşterinin anahtarıyla STT / TTS; voice-service anahtarı platform sözleşmesiyle
+    # doğrular, LiteLLM'in ses uçları dışarı açılmaz. Gövde sınırı voice-service'te (Content-Length + stt_file_max_bytes).
+    voice-public:
+      rule: >-
+        Host(`{{ env "API_HOST" }}`) && (
+        Path(`/v1/audio/transcriptions`) || Path(`/v1/audio/speech`) || Path(`/v1/audio/voices`)
+        )
+      entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
+      service: voice-service
+      priority: 60
     litellm-closed:
       rule: Host(`{{ env "API_HOST" }}`)
       entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
@@ -229,3 +239,6 @@ http:
     rag-service:
       loadBalancer:
         servers: [{url: "http://rag-service:8200"}]
+    voice-service:
+      loadBalancer:
+        servers: [{url: "http://voice-service:8400"}]

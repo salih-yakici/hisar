@@ -793,6 +793,36 @@ services:
       interval: 15s
       start_period: 20s
 
+  # Genel ses API'si (ADR-088, SES): OpenAI uyumlu /v1/audio/*; müşterinin anahtarı doğrulanır ve LiteLLM'e aynen
+  # geçer (bütçe, harcama). stt / tts rolü yoksa (yerel) uçlar 503. Yükleme gövdesi bellekte (25 MB, kurum kısıtı).
+  voice-service:
+    <<: [*restart, *hardened]
+    profiles: [app]
+    mem_limit: ${VOICE_SERVICE_MEM_LIMIT:-384m}
+    image: hisar-backend:local
+    command: ["uvicorn", "apps.voice_service.main:app", "--host", "0.0.0.0", "--port", "8400"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      LITELLM_BASE_URL: http://litellm:4000
+      MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)
+      VOICE_CATALOG_DIR: /etc/hisar/catalog/voices
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      METRICS_PORT: "9464"
+      EXPOSE_API_DOCS: "false"
+    volumes:
+      - ./limits.toml:/etc/hisar/limits.toml:ro
+      - ./models.toml:/etc/hisar/models.toml:ro
+      - ../catalog/voices:/etc/hisar/catalog/voices:ro
+    networks: [default, edge, metrics]    # edge: genel ses API'si Traefik'ten; metrics: Prometheus (:9464)
+    depends_on:
+      portal-api: {condition: service_started}           # imajı portal-api derler
+      postgres: {condition: service_healthy}
+      litellm: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8400/health')"]
+      interval: 15s
+      start_period: 20s
+
   # Doküman işleme (DBOS, H17). Tek eşzamanlı iş (docs/11); gömme sistem anahtarıyla (ADR-009 istisnası)
   # Sandbox imajı (yalnızca derleme): make sandbox-image; kümeye make sandbox-cluster-images yükler.
   sandbox-image:

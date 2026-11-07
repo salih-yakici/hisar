@@ -143,3 +143,18 @@ def test_rag_face_exposes_only_the_public_rag_api():
     assert all(_allowed(p, exact, prefixes) for p in paths if p.startswith("/v1/"))
     for internal in ("/search", "/health", "/metrics", "/docs"):
         assert not _allowed(internal, exact, prefixes)
+
+
+def test_voice_face_exposes_only_the_public_speech_api():
+    """ADR-088: api.* üzerinde voice-service yalnızca genel ses API'si; /health ve /metrics dışarı açılmaz, LiteLLM'in
+    ses uçları (ör. /v1/audio/translations) bu süreçte yok. Uygulamanın bütün /v1 uçları yönlendirilir."""
+    from apps.voice_service.main import create_app as voice_app
+    text = DYNAMIC.read_text()
+    block = text[text.index("    voice-public:\n"): text.index("    litellm-closed:\n")]
+    exact = set(re.findall(r"\bPath\(`([^`]+)`\)", block))
+    assert exact == {"/v1/audio/transcriptions", "/v1/audio/speech", "/v1/audio/voices"}
+    assert "PathPrefix" not in block
+    paths = [p for p in voice_app().openapi()["paths"] if p.startswith("/v1/")]
+    assert paths and all(_allowed(p, exact, set()) for p in paths)
+    for internal in ("/health", "/metrics", "/docs", "/v1/audio/translations"):
+        assert not _allowed(internal, exact, set())

@@ -200,7 +200,7 @@ proxy-test: ## Ters proxy izin listesi regresyon testi (çalışan app profiline
 	@bash traefik/check-routes.sh
 
 down-app: ## Yalnızca uygulama konteynerlerini durdur (çekirdeğe dokunmaz; `--profile app down` çekirdeği de durdurur)
-	$(COMPOSE) --profile app stop traefik portal portal-api agent-service rag-service ingest-worker
+	$(COMPOSE) --profile app stop traefik portal portal-api agent-service rag-service voice-service ingest-worker
 
 up-all: check-env ## Çekirdek + app + observability + monitoring
 	$(COMPOSE) --profile app --profile observability --profile monitoring up -d --build

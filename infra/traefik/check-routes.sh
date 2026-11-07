@@ -51,6 +51,12 @@ check open GET  "$A" /embed/v1/widget.js
 body=$(curl -s -X POST -H "Host: $A" -H "Content-Type: application/json" -d '{"assistant":"x"}' "$BASE/v1/embed/sessions")
 if [[ $body == *'"invalid_api_key"'* ]]; then printf "  ok   embed  POST   %-22s %s\n" "$A" "/v1/embed/sessions → portal-api"
 else printf "  HATA embed  POST   %-22s %s (portal-api yanıtı değil)\n" "$A" "/v1/embed/sessions"; fail=1; fi
+# Ses API'si (ADR-088) voice-service'e gidiyor mu (LiteLLM değil): anahtarsız istekte bizim hata kodumuz döner
+body=$(curl -s -H "Host: $A" "$BASE/v1/audio/voices")
+if [[ $body == *'"not_authenticated"'* ]]; then printf "  ok   voice  GET    %-22s %s\n" "$A" "/v1/audio/voices → voice-service"
+else printf "  HATA voice  GET    %-22s %s (voice-service yanıtı değil)\n" "$A" "/v1/audio/voices"; fail=1; fi
+check open POST "$A" /v1/audio/speech
+check open POST "$A" /v1/audio/transcriptions
 check open GET  "$A" //v1/models          # sanitizePath → /v1/models (izinli yola normalleşme atlatma değil)
 # --- kapalı olmalı (3. tur Z1 atlatmaları dahil)
 for path in /api/metrics /apimetrics /api%2Fmetrics /api%2fmetrics /api//metrics /api/metrics/ \
@@ -66,7 +72,8 @@ done
 for path in /key/list /ui /team/list /spend/logs /model/info /v1/model/info /v1/files /v1/batches \
             /v1/assistants /v1/fine_tuning/jobs /V1/models /v1%2Fmodels /v1/../key/list \
             /health /v1/chat/completions/x /docs /openapi.json \
-            /assistants /api-keys /auth/me /embed /embedv1/widget.js /v1/embed /v1/embed/sessions/x; do
+            /assistants /api-keys /auth/me /embed /embedv1/widget.js /v1/embed /v1/embed/sessions/x \
+            /v1/audio/translations /v1/audio/voices/x /v1/audio; do
   check deny GET "$A" "$path"
 done
 (( fail )) && { echo "YÖNLENDİRME TESTİ BAŞARISIZ"; exit 1; }
