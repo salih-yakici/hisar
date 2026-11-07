@@ -145,6 +145,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `user_budget_warn_pct` | tenant | 80 | portal sohbeti: kişi bu orana gelince yazı kutusunun üstünde uyarı (`GET /usage/me`); aralık 50–100 | **KK — uygulanıyor** |
 | `stt_file_max_bytes` | tenant | 26214400 | voice-service `POST /v1/audio/transcriptions`: yüklenen ses dosyası (25 MB); aşan istek `audio_too_large` 413 (gövde okunmadan, Content-Length) | **SES S1 — uygulanıyor** |
 | `tts_input_chars` | tenant | 4000 | voice-service `POST /v1/audio/speech`: tek isteğin metni; aşan istek `text_too_long` 413 (uzun metni parçalara böl) | **SES S1 — uygulanıyor** |
+| `voice_lexicon_entries_per_tenant` | tenant | 500 | portal-api Ses › Sözlük: kurumun telaffuz + tanınacak kelime kaydı; dolunca `lexicon_limit_reached` 409 | **SES S3 — uygulanıyor** |
 | `tasks_per_user` | tenant | 5 | portal-api `POST /tasks`: üyenin kendi görevleri (yöneticide yok; kurum sınırı yine geçerli) | **OT O2 — uygulanıyor** |
 | `task_triggers_per_hour` | tenant | 60 | görev olay tetiği (`/v1/tasks/…/trigger`), görev başına saatlik; dolunca 429 | **OT O2 — uygulanıyor** |
 | `task_approval_ttl_s` | tenant | 86400 | `task` kanalında onay bekleyen yazma işleminin ömrü (agent-service); dolunca işlem düşer | **OT O2 — uygulanıyor** |

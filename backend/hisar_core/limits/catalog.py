@@ -162,6 +162,7 @@ class Limit(StrEnum):
     VALUE_MINUTES_PER_RUN = "value_minutes_per_run"               # KK-C: değer raporu, bir işin önerilen kazancı (dk)
     STT_FILE_MAX_BYTES = "stt_file_max_bytes"                     # ADR-088: ses API'sine yüklenen ses dosyası
     TTS_INPUT_CHARS = "tts_input_chars"                           # ADR-088: tek seslendirme isteğinin metni
+    VOICE_LEXICON_ENTRIES_PER_TENANT = "voice_lexicon_entries_per_tenant"   # SES S3: kurum sözlüğü kaydı
 
 
 _GLOBAL = {

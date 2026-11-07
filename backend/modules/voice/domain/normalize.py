@@ -3,13 +3,18 @@ IP ve harf harf okunan kısaltma okunuşa çevrilir; değişen her parça (`chan
 
 Tek düzenli ifade, öncelik sırasıyla seçenekler: aynı yerde önce gelen kazanır (IP ondalıktan, tarih sayıdan önce).
 Kesme işaretli ek okunuşa bitişir ve okunuşun son kelimesine uyar: "3'te" → "üçte", "09:30'da" → "dokuz otuzda",
-"KVKK'ya" → "ke ve ke keye", "15 TL'yi" → "on beş lirayı". Kurum sözlüğü (S3) buraya bağlanır.
+"KVKK'ya" → "ke ve ke keye", "15 TL'yi" → "on beş lirayı".
+
+Kurum sözlüğü (S3) en önce gelir: "Maxi" → "maksi", "TL" → "Türk lirası" genel kuralın yerine geçer; tam kelime,
+büyük / küçük harf duyarsız (kayıt istemezse), ek okunuşa uyar ("Maxi'ye" → "maksiye").
 """
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
+from functools import lru_cache
 
-from modules.voice.contract import Change, Normalized
+from modules.voice.contract import Change, LexiconEntry, Normalized
 from modules.voice.domain.numbers_tr import cardinal, digits, number_text, ordinal
 
 MONTHS = ("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
@@ -26,8 +31,8 @@ _L = "a-zçğıöşüâîû"                    # küçük harf (ek ve sıra say
 _W = "0-9A-Za-zÇĞİÖŞÜçğıöşüâîû"        # kelime karakteri (Türkçe harfler dahil)
 _NUM = r"\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?"
 _SUFFIX = rf"(?:['’](?P<suffix>[{_L}]+))?"
-_PATTERN = re.compile(
-    rf"(?:(?P<ip>(?<![\d.])\d{{1,3}}(?:\.\d{{1,3}}){{3}}(?![\d.]))"
+_RULES = (
+    rf"(?P<ip>(?<![\d.])\d{{1,3}}(?:\.\d{{1,3}}){{3}}(?![\d.]))"
     rf"|(?P<phone>(?<![\d+])(?:\+90 ?|0)?5\d{{2}}[ -]?\d{{3}}[ -]?\d{{2}}[ -]?\d{{2}}(?!\d))"
     rf"|(?P<iso>(?<!\d)\d{{4}}-\d{{2}}-\d{{2}}(?!\d))"
     rf"|(?P<dmy>(?<![\d.])\d{{1,2}}[./]\d{{1,2}}[./]\d{{4}}(?!\d))"
@@ -37,25 +42,58 @@ _PATTERN = re.compile(
     rf"|(?P<time>(?<![\d.:,])(?:[01]?\d|2[0-3])[:.][0-5]\d(?![\d.:,]))"
     rf"|(?P<ord>(?<![\d.,])\d{{1,4}}\.(?=\s+[{_L}]))"
     rf"|(?P<num>(?<![{_W}.,])(?:{_NUM})(?![\d]))"
-    rf"|(?P<abbr>(?<![{_W}])[A-ZÇĞİÖŞÜ]{{2,5}}(?![{_W}])))"
-    + _SUFFIX
+    rf"|(?P<abbr>(?<![{_W}])[A-ZÇĞİÖŞÜ]{{2,5}}(?![{_W}]))"
 )
 
 
-def normalize(text: str) -> Normalized:
+_RULE_PATTERN = re.compile(rf"(?:{_RULES})" + _SUFFIX)
+
+
+@lru_cache(maxsize=256)
+def _lexicon_pattern(terms: tuple[tuple[str, bool], ...]) -> re.Pattern:
+    """Sözlük terimleri uzundan kısaya, her biri kendi harf duyarlılığıyla; kurum başına önbellekte."""
+    alts = "|".join(re.escape(t) if exact else f"(?i:{re.escape(t)})"
+                    for t, exact in sorted(terms, key=lambda x: -len(x[0])))
+    return re.compile(rf"(?<![{_W}])(?P<lex>{alts})(?![{_W}])" + _SUFFIX)
+
+
+def normalize(text: str, lexicon: Sequence[LexiconEntry] = ()) -> Normalized:
+    """`lexicon`: kurumun telaffuz kayıtları (yalnızca tts türü). İki aşama: önce sözlük terimleri yerine konur, genel
+    kurallar yalnızca aradaki metinde çalışır — "15 TL" ve sözlükte "TL → Türk lirası" → "on beş Türk lirası"."""
+    entries = [e for e in lexicon if e.kind == "tts" and e.reading]
+    exact = {e.term: e.reading for e in entries if e.case_sensitive}
+    folded = {e.term.casefold(): e.reading for e in entries if not e.case_sensitive}
+    fixed: list[Change] = []
+    if entries:
+        for m in _lexicon_pattern(tuple(sorted({(e.term, e.case_sensitive) for e in entries}))).finditer(text):
+            spoken = exact.get(m.group("lex")) or folded.get(m.group("lex").casefold())
+            if spoken:
+                fixed.append(_change(m, spoken, "lexicon"))
     changes: list[Change] = []
+    out: list[str] = []
+    cursor = 0
+    for f in [*fixed, None]:
+        end = f.start if f else len(text)
+        for m in _RULE_PATTERN.finditer(text, cursor, end):
+            kind = next(k for k, v in m.groupdict().items() if v is not None and k != "suffix")
+            spoken = _speak(kind, m.group(kind))
+            if spoken is not None:
+                change = _change(m, spoken, "rule")
+                out.append(text[cursor:change.start] + change.spoken)
+                changes.append(change)
+                cursor = change.end
+        out.append(text[cursor:end])
+        if f:
+            out.append(f.spoken)
+            changes.append(f)
+            cursor = f.end
+    return Normalized(text, "".join(out), tuple(changes))
 
-    def replace(m: re.Match) -> str:
-        kind = next(k for k, v in m.groupdict().items() if v is not None and k != "suffix")
-        spoken = _speak(kind, m.group(kind))
-        if spoken is None:
-            return m.group(0)
-        if m.group("suffix"):
-            spoken += harmonize(spoken.split()[-1], m.group("suffix"))
-        changes.append(Change(m.start(), m.end(), m.group(0), spoken))
-        return spoken
 
-    return Normalized(text, _PATTERN.sub(replace, text), tuple(changes))
+def _change(m: re.Match, spoken: str, source: str) -> Change:
+    if m.group("suffix"):
+        spoken += harmonize(spoken.split()[-1], m.group("suffix"))
+    return Change(m.start(), m.end(), m.group(0), spoken, source)
 
 
 def _speak(kind: str, raw: str) -> str | None:

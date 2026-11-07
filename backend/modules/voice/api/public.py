@@ -50,6 +50,7 @@ class ChangePublic(BaseModel):
     end: int
     original: str
     spoken: str
+    source: str                                                      # rule (Türkçe okunuş) · lexicon (kurum sözlüğü)
 
 
 class NormalizeOut(BaseModel):
@@ -91,7 +92,8 @@ async def normalize(body: NormalizeIn, identity: ApiKeyIdentity = Depends(api_ke
     """Seslendirmede kullanılacak Türkçe okunuş ve değişen parçalar (model çağrısı yok, ücretsiz)."""
     result = await service.normalize(identity, body.input)
     return NormalizeOut(input=result.text, spoken=result.spoken, changes=[
-        ChangePublic(start=c.start, end=c.end, original=c.original, spoken=c.spoken) for c in result.changes])
+        ChangePublic(start=c.start, end=c.end, original=c.original, spoken=c.spoken, source=c.source)
+        for c in result.changes])
 
 
 @router.post(

@@ -133,7 +133,8 @@ async def test_normalize_preview_marks_changes_without_a_model_call():
     async with client as c:
         r = await c.post("/v1/audio/normalize", headers=AUTH, json={"input": "Saat 09:30'da"})
         assert r.status_code == 200 and r.json()["spoken"] == "Saat dokuz otuzda"
-        assert r.json()["changes"] == [{"start": 5, "end": 13, "original": "09:30'da", "spoken": "dokuz otuzda"}]
+        assert r.json()["changes"] == [{"start": 5, "end": 13, "original": "09:30'da", "spoken": "dokuz otuzda",
+                                          "source": "rule"}]
         r = await c.post("/v1/audio/normalize", headers=AUTH, json={"input": "x" * 21})
         assert (r.status_code, r.json()["error"]["code"]) == (413, "text_too_long")
     assert not hasattr(gateway, "tts")

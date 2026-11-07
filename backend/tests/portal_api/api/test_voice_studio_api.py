@@ -56,7 +56,8 @@ async def test_preview_and_transcription(client, idp, world):
     gateway = _speech(client)
     r = await client.post("/voice/normalize", json={"input": "Saat 09:30'da"}, headers=CSRF)
     assert r.json() == {"spoken": "Saat dokuz otuzda",
-                        "changes": [{"start": 5, "end": 13, "original": "09:30'da", "spoken": "dokuz otuzda"}]}
+                        "changes": [{"start": 5, "end": 13, "original": "09:30'da", "spoken": "dokuz otuzda",
+                                     "source": "rule"}]}
     assert not hasattr(gateway, "tts")
     r = await client.post("/voice/transcriptions", headers=CSRF, files={"file": ("kayit.webm", b"\x1a\x45", "audio/webm")},
                           data={"language": "tr"})
@@ -70,3 +71,38 @@ async def test_local_backend_reports_unavailable(client, idp, world):
     assert (await client.get("/voice/availability")).json() == {"stt": False, "tts": False}
     r = await client.post("/voice/speech", json={"input": "Merhaba"}, headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (503, "speech_unavailable")
+
+
+class Lexicon:
+    """Sahte sözlük servisi: portal yalnızca yetki ve biçim; kurallar sözleşme testinde (tests/contracts/voice)."""
+
+    def __init__(self):
+        from modules.voice.services.lexicon_service import LexiconService
+        from tests.contracts.voice.fakes import FakeLexiconStore
+
+        class _Limits:
+            async def get(self, tenant_id, limit):
+                return 500
+        self.svc = LexiconService(FakeLexiconStore(), _Limits())
+
+    def __getattr__(self, name):
+        return getattr(self.svc, name)
+
+
+async def test_lexicon_members_read_admins_write(client, idp, world):
+    from apps.portal_api.wiring.voice import get_lexicon
+    lexicon = Lexicon()
+    client._transport.app.dependency_overrides[get_lexicon] = lambda: lexicon
+    t = await _setup(client, idp, world)                                     # yönetici
+    r = await client.post("/voice/lexicon", json={"kind": "tts", "term": "Maxi", "reading": "maksi"}, headers=CSRF)
+    assert r.status_code == 201 and r.json()["reading"] == "maksi"
+    entry = r.json()["id"]
+    r = await client.put(f"/voice/lexicon/{entry}", json={"kind": "tts", "term": "Maxi", "reading": "maksı"},
+                         headers=CSRF)
+    assert r.json()["reading"] == "maksı"
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    assert [e["term"] for e in (await client.get("/voice/lexicon?kind=tts")).json()] == ["Maxi"]
+    r = await client.post("/voice/lexicon", json={"kind": "stt", "term": "KVKK"}, headers=CSRF)
+    assert r.status_code == 403
+    assert (await client.delete(f"/voice/lexicon/{entry}", headers=CSRF)).status_code == 403

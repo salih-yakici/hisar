@@ -38,6 +38,7 @@ class ChangeOut(BaseModel):
     end: int
     original: str
     spoken: str
+    source: str                 # rule · lexicon
 
 
 class NormalizeOut(BaseModel):
@@ -70,7 +71,8 @@ async def normalize(body: NormalizeIn, caller: ApiKeyIdentity = Depends(get_voic
                     service: Speech = Depends(get_speech)):
     result = await service.normalize(caller, body.input)
     return NormalizeOut(spoken=result.spoken, changes=[ChangeOut(start=c.start, end=c.end, original=c.original,
-                                                                 spoken=c.spoken) for c in result.changes])
+                                                                 spoken=c.spoken, source=c.source)
+                                                       for c in result.changes])
 
 
 @router.post("/speech", response_class=StreamingResponse, responses={200: {"content": {"audio/wav": {}}}})

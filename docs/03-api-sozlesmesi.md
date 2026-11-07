@@ -1209,6 +1209,8 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `text_too_long` | 413 | Ses API'si: seslendirme metni `tts_input_chars`'ı aşıyor; metni parçalara böl (ADR-088) |
 | `unknown_voice` | 422 | Ses API'si: ses katalogda yok (`GET /v1/audio/voices`; ADR-088) |
 | `speech_unavailable` | 503 | Ses API'si: bu kurulumda `stt` / `tts` rolü tanımlı değil (yerel geliştirme; ADR-088) |
+| `lexicon_entry_exists` | 409 | Ses sözlüğü: aynı tür ve yazılış zaten var (büyük / küçük harf fark etmez; SES S3) |
+| `lexicon_limit_reached` | 409 | Ses sözlüğü: `voice_lexicon_entries_per_tenant` dolu (SES S3) |
 | `voice_model_not_allowed` | 403 | Ses API'si: kurumun takımında ses modelinin izni yok (`make models-sync`; ADR-088) |
 | `unsupported_document_type` | 415 | Desteklenmeyen tür veya uzantı/içerik uyuşmuyor |
 | `document_conflict` | 409 | Aynı ada eşzamanlı yükleme / doküman bu sırada değişti; tekrar dene |

@@ -7,7 +7,9 @@ ses ajanı (harness, S6) aynı sözleşmeyi kullanır: sözlük, rıza, filigran
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Protocol
+from uuid import UUID
 
 from modules.inference.contract import AudioStream  # noqa: F401 — sözleşmenin parçası (TTS çıktısı)
 from modules.platform.contract import ApiKeyIdentity
@@ -62,6 +64,7 @@ class Change:
     end: int
     original: str
     spoken: str
+    source: str = "rule"        # rule: Türkçe okunuş kuralı · lexicon: kurum sözlüğü
 
 
 @dataclass(frozen=True)
@@ -69,6 +72,44 @@ class Normalized:
     text: str                   # özgün
     spoken: str                 # okunuş (modele giden)
     changes: tuple[Change, ...]
+
+
+LEXICON_KINDS = ("tts", "stt")     # tts: yazılış → okunuş; stt: tanınacak kelime (Whisper ipucu)
+
+
+@dataclass(frozen=True)
+class LexiconEntry:
+    """Kurum sözlüğü kaydı (S3): seslendirmede ve yazıya dökmede API, stüdyo ve ses ajanında aynı yoldan."""
+    id: UUID
+    kind: str
+    term: str
+    reading: str | None                      # yalnızca tts
+    case_sensitive: bool = False
+    note: str | None = None
+    created_by: str | None = None
+    updated_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class LexiconInput:
+    kind: str
+    term: str
+    reading: str | None = None
+    case_sensitive: bool = False
+    note: str | None = None
+
+
+class Lexicon(Protocol):
+    """Sözlük yönetimi (portal; owner/admin yazar). Hata: lexicon_entry_exists (409), lexicon_limit_reached (409),
+    not_found (404), validation_error (422)."""
+
+    async def list(self, tenant_id: UUID, kind: str | None = None) -> list[LexiconEntry]: ...
+
+    async def add(self, tenant_id: UUID, entry: LexiconInput, actor: str) -> LexiconEntry: ...
+
+    async def update(self, tenant_id: UUID, entry_id: UUID, entry: LexiconInput, actor: str) -> LexiconEntry: ...
+
+    async def delete(self, tenant_id: UUID, entry_id: UUID, actor: str) -> None: ...
 
 
 @dataclass(frozen=True)

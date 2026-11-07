@@ -129,7 +129,7 @@ def test_every_table_has_exactly_one_owner_module():
     missing = migration_tables() - set(owners)
     assert not missing, f"Anayasa §2'de sahibi olmayan tablo(lar): {sorted(missing)} — bir modüle ata"
     assert set(owners.values()) == {"platform", "inference", "knowledge", "studio", "harness", "connections",
-                                    "sandbox", "conversations", "evaluation", "marketplace"}
+                                    "sandbox", "conversations", "evaluation", "marketplace", "voice"}
 
 
 def test_processes_touch_only_their_modules_tables():

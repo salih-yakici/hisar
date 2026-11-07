@@ -38,7 +38,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
             async with httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=30.0,
                                          transport=transport) as client:
                 app.state.api_keys = LiteLLMApiKeys(client, PgTenantGuard(sessions))
-                app.state.speech = build_speech(settings, client, limits)
+                app.state.speech = build_speech(settings, client, limits, sessions)
                 app.state.models = model_names(settings)
                 app.state.stt_ceiling = stt_ceiling
                 available = app.state.speech.availability()
