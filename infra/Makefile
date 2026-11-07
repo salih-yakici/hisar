@@ -337,8 +337,9 @@ gpu-bundle: ## YERELDE: GPU sunucusuna kopyalanacak paket (commit'lenmiş GPU do
 gpu-preflight: ## GPU SUNUCUSUNDA: ön kontrol (sürücü, toolkit, disk, ağ, .env.gpu); hiçbir şeyi değiştirmez
 	@bash gpu/preflight.sh
 
-gpu-pull: ## GPU SUNUCUSUNDA: vLLM imajını çek (sabit özet) + konteynerden GPU ve CUDA uyumunu dene
-	$(GPU_MODELS) --profile tools pull
+gpu-pull: ## GPU SUNUCUSUNDA: vLLM imajını çek (sabit özet) + kendi imajlarımızı kur (VoxCPM2) + GPU / CUDA uyumu
+	$(GPU_MODELS) --profile tools pull --ignore-buildable
+	$(GPU_MODELS) build
 	$(GPU_MODELS) --profile tools run --rm gpu-test
 	@echo "→ imajdaki PyTorch/CUDA sürücüyle çalışıyor mu (vLLM açılmadan uyumsuzluğu yakalar):"
 	$(GPU_MODELS) --profile tools run --rm --entrypoint python3 gpu-test -c \

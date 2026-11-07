@@ -1342,6 +1342,49 @@ POST   /v1/search {collection_ids (1–20), query (≤ 500), top_k? (1–20, var
   `gateway_unavailable` (502).
 İndeksleme rag-service'te değil: yükleme portal-api'de, işleme ingest-worker'da (1.3).
 
+## voice-service (8400)
+
+### Genel ses API'si (ADR-088, SES S1)
+
+`api.*` üzerinden, müşterinin API anahtarıyla (`Authorization: Bearer sk-…`; rag-service ile aynı doğrulama). OpenAI
+uyumlu: OpenAI istemcileri `base_url` değiştirilerek kullanılır. `model` alanı kabul edilir ama **yok sayılır**: model
+`stt` / `tts` rolünden gelir (`infra/models.toml`), kullanılan model yanıtın `X-Hisar-Model` başlığında. Çağrı kurumun
+anahtarıyla LiteLLM'e geçer: bütçe, hız sınırı (takım RPM / TPM) ve harcama (STT ses saniyesi, TTS karakter) kurumun.
+
+```
+POST /v1/audio/transcriptions   multipart: file, model?, language? (ISO 639-1), prompt? (≤ 1000, yazım ipucu),
+                                response_format? (json | text | srt | verbose_json | vtt; varsayılan json),
+                                temperature? (0–1), timestamp_granularities[]? (word | segment; yalnızca verbose_json)
+                                → istenen biçimde (json: {"text": …})
+POST /v1/audio/speech {input, voice? (varsayılan "varsayilan"), response_format? (wav | pcm | flac | mp3 | opus;
+                       varsayılan wav), speed? (0.25–4.0), model?}
+                                → ses gövdesi (Content-Type biçime göre)
+GET  /v1/audio/voices           → {voices: [{id, name, description, tags, language}]}
+```
+
+```bash
+curl https://api.<alan>/v1/audio/speech -H "Authorization: Bearer $HISAR_API_KEY" \
+  -H "Content-Type: application/json" -d '{"input": "Merhaba, size nasıl yardımcı olabilirim?"}' -o merhaba.wav
+curl https://api.<alan>/v1/audio/transcriptions -H "Authorization: Bearer $HISAR_API_KEY" \
+  -F file=@kayit.wav -F language=tr
+```
+
+```python
+from openai import OpenAI
+client = OpenAI(base_url="https://api.<alan>/v1", api_key=HISAR_API_KEY)
+client.audio.speech.create(model="tts", voice="varsayilan", input="Merhaba").write_to_file("merhaba.wav")
+print(client.audio.transcriptions.create(model="stt", file=open("kayit.wav", "rb"), language="tr").text)
+```
+
+- Kısıtlar: `stt_file_max_bytes` (25 MB; gövde okunmadan Content-Length ile), `tts_input_chars` (4000; uzun metin
+  parçalara bölünür). Ses kataloğu `catalog/voices/*.yaml` (S1: modelin varsayılan sesi; kurum sesleri S4).
+- TTS yanıtı bugün sentez bitince gelir (LiteLLM v1.103.4 ses yolunu akıtmıyor; ADR-088 bilinen sınır, S6'da karar).
+- Ses içeriği loglanmaz. Yerelde (Ollama) ses rolü yok: uçlar `speech_unavailable` (503).
+- Hata kodları: `not_authenticated`, `invalid_api_key` (401), `key_not_bound_to_tenant`, `tenant_not_active`,
+  `model_not_allowed` (403), `audio_too_large`, `text_too_long` (413), `validation_error`, `unknown_voice` (422),
+  `budget_exceeded`, `quota_exceeded` (429), `gateway_rejected` (400), `gateway_unavailable` (502),
+  `speech_unavailable` (503), `model_timeout` (504).
+
 ## agent-service (8300)
 
 OpenAI uyumlu uç nokta sunar; böylece müşteri kodu ve hazır OpenAI istemcileri aynı şekilde bağlanır.

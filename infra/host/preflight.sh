@@ -77,7 +77,7 @@ for port in $(git -C .. show origin/main:infra/models.toml 2>/dev/null | sed -n 
   ok "vLLM :$port /health" "$(curl -s -o /dev/null -m 5 -w '%{http_code}' "http://$GPU_IP:$port/health" || echo 'ULAŞILAMADI')"
 done
 echo "  Yeni sürümün istediği modeller (origin/main:infra/models.toml):"
-git -C .. show origin/main:infra/models.toml 2>/dev/null | grep -E '^\[vllm\.(roles|models)|^(strong|medium|embedding|reranker|guard|hf|port) *=' \
+git -C .. show origin/main:infra/models.toml 2>/dev/null | grep -E '^\[vllm\.(roles|models)|^(strong|medium|embedding|reranker|guard|stt|tts|hf|port) *=' \
   | sed 's/^/    /' | head -40
 ok "GPU'daki ağırlıklar" "GPU sunucusunda: ls /data/models (hf satırlarındaki dizinler var mı)"
 if dc ps litellm --format '{{.Status}}' 2>/dev/null | grep -q healthy; then

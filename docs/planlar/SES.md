@@ -9,7 +9,9 @@ değişiriz"); uçlar modelden bağımsız; platformda ses stüdyosu, kütüphan
 sözlük, ses ajanları (harness), toplu transkripsiyon, kullanım ve denetim. Plan onayı: "onaylıyorum mevcut renklerle
 devam et, ancak ses stüdyosuna magenta gibi biraz böyle renklerde ekle."
 
-Durum: **0. aşama bitti** (ölçüm aşağıda); **S1–S8 planı onaylı; S1 sürüyor** (ADR-088; TL 2026-11-07 "onaylıyorum başla"). Her aşama kendi ayrıntılı planıyla (dosya dosya
+Durum: **0. aşama bitti** (ölçüm aşağıda); **S1–S8 planı onaylı; S1 kodu bitti** (ADR-088; TL 2026-11-07 "onaylıyorum başla") — sunucuda doğrulama bekliyor
+(`make gpu-fetch` + `gpu-pull` + `gpu-up`, `models-sync`, `up-app`, `gpu-smoke`, uçların API anahtarıyla denemesi).
+S1 kapsam notu: eşzamanlı akış sınırı (`voice_concurrent_streams`, yeni Redis kullanıcısı) S6'ya kaydı. Her aşama kendi ayrıntılı planıyla (dosya dosya
 adımlar) → TL onayı → kod → adım başı commit.
 
 ## Modelden bağımsızlık

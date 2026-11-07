@@ -29,11 +29,13 @@ Takıldığın yerde §9 Sorun giderme'ye bak; çözemezsen §10'daki raporu al�
 | Sıra | Model (Hugging Face) | Disk | Ad (API) | Rol | Port | VRAM payı |
 |---|---|---|---|---|---|---|
 | 1 | `BAAI/bge-m3` (MIT) | 2,3 GB | `hisar-bge-m3` | embedding (doküman arama) | 8003 | 0,04 (~6 GB) |
-| 2 | `Qwen/Qwen3-Reranker-0.6B` (Apache-2.0) | 1,2 GB | `hisar-qwen3-reranker-0.6b` | reranker | 8004 | 0,04 (~6 GB) |
+| 2 | `Qwen/Qwen3-Reranker-0.6B` (Apache-2.0) | 1,2 GB | `hisar-qwen3-reranker-0.6b` | reranker | 8004 | 0,03 (~4 GB) |
 | 3 | `Qwen/Qwen3Guard-Gen-8B` (Apache-2.0) | 16 GB | `hisar-qwen3guard-8b` | guard (koruma) | 8005 | 0,15 (~21 GB) |
 | 4 | `Qwen/Qwen3.8-27B-FP8` (Apache-2.0) | 31 GB | `hisar-qwen3.8-27b` (+ `hisar-judge`) | strong, medium, judge | 8001 | 0,56 (~79 GB) |
+| 5 | `openai/whisper-large-v3-turbo` (MIT) | 1,6 GB | `hisar-whisper-large-v3-turbo` | stt (konuşmadan yazıya; ADR-088) | 8006 | 0,03 (~4 GB) |
+| 6 | `openbmb/VoxCPM2` (Apache-2.0) | 4,7 GB | `hisar-voxcpm2` | tts (yazıdan sese; vLLM-Omni, kendi imajı `infra/gpu/voxcpm`) | 8007 | 0,11 (~15 GB) |
 
-**Disk** = sunucunun diskine inen ağırlık dosyaları (toplam ~51 GB). **VRAM payı** = GPU belleğinden modele
+**Disk** = sunucunun diskine inen ağırlık dosyaları (toplam ~57 GB). **VRAM payı** = GPU belleğinden modele
 ayrılan alan (vLLM `--gpu-memory-utilization`); ağırlıklar **ve** konuşma önbelleği bu payın içindedir.
 
 ### GPU belleği (141 GB) nasıl bölünüyor
@@ -49,17 +51,19 @@ H200 toplam VRAM: 141 GB
 ├── bge-m3 (pay 0,04) ...................  2 GB   (gömme modeli önbellek ayırmaz; payın kalanı boşta)
 ├── Reranker (pay 0,03) .................  4 GB   (1 ağırlık + 3 önbellek/çalışma)
 │                                         ──────
-│                         vLLM'e ayrılan: ~108 GB (%78 pay; her süreç payın dışında ~1 GB CUDA bağlamı)
+├── Whisper turbo / stt (pay 0,03) ......  4 GB   (ADR-088)
+├── VoxCPM2 / tts (pay 0,11) ............ 15 GB   (4,9 ağırlık + ~175k token önbellek; vLLM-Omni)
+│                                         ──────
+│                         vLLM'e ayrılan: ~129 GB (%92 pay; her süreç payın dışında ~1 GB CUDA bağlamı)
 │
-├── Ses PoC (SES 0. aşama, geçici) ...... 21 GB   (Whisper 0,03 + VoxCPM2 0,11; evals/voice)
-└── Boş ................................ ~12 GB  (bellek parçalanması, CUDA iç kullanımı)
+└── Boş ................................ ~6 GB   (bellek parçalanması, CUDA iç kullanımı)
 ```
 
 Paylar 2026-11-06'da ölçümle (vLLM açılış logu + nvidia-smi) daraltıldı: ana model 0,66 → 0,56 (864k → ~650k
 token önbellek), koruma 0,17 → 0,15, reranker 0,04 → 0,03; bge-m3 payını kullanmadığı için değişmedi. Kurum trafiği artınca
 Grafana › GPU › KV önbellek doluluğu izlenir; sürekli yüksekse pay geri açılır ya da ses ikinci GPU'ya taşınır.
 
-- vLLM açılışta payın **tamamını** ayırır; `nvidia-smi` modeller boştayken de ~128 GB dolu gösterir — normal.
+- vLLM açılışta payın **tamamını** ayırır; `nvidia-smi` modeller boştayken de ~135 GB dolu gösterir (ses modelleri dahil) — normal.
 - **Müşteri kapasitesi = ana modelin konuşma önbelleği.** O an cevap üretilen her isteğin bağlamı (soru +
   doküman parçaları + cevap) burada durur, istek bitince boşalır. Müşterinin dokümanları ve sohbet geçmişi
   VRAM'de değil, uygulama sunucusundaki Postgres'tedir.
@@ -227,8 +231,9 @@ doğrular ve `.bin`'i siler (pickle dosyası vLLM'e verilmez).
 Yarıda kalırsa aynı komutu tekrar çalıştır: inmiş dosyalar atlanır. Hugging Face belirteci gerekmez
 (modeller herkese açık).
 
-**Geçti:** dört klasör var (`bge-m3`, `Qwen3-Reranker-0.6B`, `Qwen3Guard-Gen-8B`, `Qwen3.8-27B-FP8`),
-MANIFEST'te dört satır, toplam ~51 GB.
+**Geçti:** altı klasör var (`bge-m3`, `Qwen3-Reranker-0.6B`, `Qwen3Guard-Gen-8B`, `Qwen3.8-27B-FP8`,
+`whisper-large-v3-turbo`, `VoxCPM2`),
+MANIFEST'te altı satır, toplam ~57 GB.
 
 ---
 
@@ -239,6 +244,8 @@ make gpu-models-up m="bge-m3"               && sleep 60  && make gpu-ps
 make gpu-models-up m="qwen3-reranker-0.6b"  && sleep 60  && make gpu-ps
 make gpu-models-up m="qwen3guard-8b"        && sleep 180 && make gpu-ps
 make gpu-models-up m="qwen3.8-27b"          && make gpu-logs m="qwen3.8-27b"   # Ctrl-C ile çık
+make gpu-models-up m="whisper-large-v3-turbo" && sleep 60 && make gpu-ps
+make gpu-models-up m="voxcpm2"              && sleep 120 && make gpu-ps   # ilk açılışta imajı kurar (infra/gpu/voxcpm)
 make gpu-ps
 ```
 Her adımda `make gpu-ps` servisin durumunu (`starting` → `healthy`) ve GPU bellek kullanımını gösterir.
@@ -250,7 +257,8 @@ Ana modelin ilk açılışı 5–10 dk sürer (ağırlık yükleme + CUDA graph 
 | bge-m3 | ~6 GB |
 | + reranker | ~12 GB |
 | + guard | ~36 GB |
-| + ana model | ~128 GB (%91) |
+| + ana model | ~110 GB |
+| + Whisper turbo, VoxCPM2 (ses, ADR-088) | ~135 GB |
 
 **Müşteri kapasitesini logdan oku** (`make gpu-logs m="qwen3.8-27b"`, açılış sırasında) ve not al:
 ```

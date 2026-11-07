@@ -10,7 +10,7 @@ Model adlarının **tek kaynağı** `infra/models.toml`. Dışarıya görünen a
 
 | Katman | Nereden |
 |---|---|
-| Uygulama kodu | Yalnızca rol: `strong`, `medium`, `judge`, `embedding`, `reranker`, `guard` → inference sözleşmesi (`ModelCatalog`, `modules/inference/`) ada çevirir |
+| Uygulama kodu | Yalnızca rol: `strong`, `medium`, `judge`, `embedding`, `reranker`, `guard`, `stt`, `tts` → inference sözleşmesi (`ModelCatalog`, `modules/inference/`) ada çevirir |
 | Portal arayüzü | `GET /playground/models` (rol → ad); asistan tanımında rol saklanır |
 | LiteLLM | `litellm/config.<arka uç>.yaml` yalnızca ayarlar; model listesi LiteLLM veritabanında, models.toml + konsoldaki güncel fiyattan eşitlenir (ops-api açılışı, `make models-sync`; ADR-030 eki) |
 | GPU sunucusu | `compose.gpu.models.yml` (üretilir): `--served-model-name` aynı ad |
@@ -24,6 +24,14 @@ Ad, önek ya da model değişince: `models.toml` → `make models` → `make up-
 Yerel (`MODEL_BACKEND=ollama`): Qwen 2.5 14B/7B ve bge-m3 → `hisar-qwen2.5-14b`, `hisar-qwen2.5-7b`, `hisar-bge-m3`.
 Sunucu (`vllm`): tek H200 — `hisar-qwen3.8-27b` (strong, medium, judge), `hisar-bge-m3`, `hisar-qwen3-reranker-0.6b`,
 `hisar-qwen3guard-8b`. LiteLLM GPU sunucusuna `gpu-server` adıyla ulaşır (`extra_hosts`, `.env` `GPU_HOST_IP`).
+
+**Ses (ADR-088):** `hisar-whisper-large-v3-turbo` (`stt`, mod `audio_transcription`, `hosted_vllm`) ve
+`hisar-voxcpm2` (`tts`, mod `audio_speech`, OpenAI uyumlu yol; vLLM-Omni). Fiyat tek birim: STT `price_in` 1 dakika →
+`input_cost_per_second` (LiteLLM dosya süresinden hesaplar), TTS 1M karakter → `input_cost_per_character`. Müşteri
+LiteLLM'in ses uçlarına doğrudan gelmez (Traefik kapalı): voice-service anahtarı doğrular ve kurum anahtarıyla
+çağırır. Bilinen sınır: v1.103.4 `/v1/audio/speech` `stream` parametresini iletmez, yanıtı tamamlanınca gönderir
+(kaynakta doğrulandı); ses ajanı (S6) için akış kararı TL'de. Koruyucu ses çağrısında taranacak sohbet metni
+bulmaz, isteği geçirir.
 
 `turn_off_message_logging: true` kritik: istek ve cevap içeriği Langfuse'a gitmez,
 yalnızca meta veri gider (içerik `redacted-by-litellm` olarak görünür — doğrulandı).

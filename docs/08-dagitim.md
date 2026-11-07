@@ -103,7 +103,7 @@ Kritik noktalar:
 
 ## Sanal sunucu yığını
 
-Tek `docker-compose.yml`: traefik, portal-api, rag-service, agent-service,
+Tek `docker-compose.yml`: traefik, portal-api, rag-service, voice-service, agent-service,
 ingest-worker, litellm, keycloak, postgres, redis, objectstore (RustFS), langfuse (+ langfuse-worker, clickhouse),
 izleme (ADR-016): prometheus, loki, alloy, alertmanager, grafana, postgres-exporter, redis-exporter.
 GPU sunucusunda ayrıca alloy (logları sanal sunucudaki Loki'ye iter), dcgm-exporter, node-exporter.
@@ -129,6 +129,7 @@ Alt alan adları: `api.` → litellm + agent-service + gömme, `portal.` → por
 | `portal-api` | `hisar-backend` (tek imaj, komutla seçilir) | uvicorn `--proxy-headers`; root olmayan kullanıcı |
 | `agent-service` | `hisar-backend` | aynı imaj, farklı komut; master key YOK (Z4). Checkpointer (ADR-064): kiracı başına en çok 2 Postgres bağlantısı (`hisar_app`), boşta 60 sn sonra kapanır — runs-worker'da da aynı |
 | `rag-service` | `hisar-backend` | `uvicorn apps.rag_service.main:app` (8200); iç `/search` servis belirteciyle (yalnızca iç ağ). Genel RAG API'si (M2, ADR-061): Traefik `api.*` altında yalnızca `/v1/collections`, `/v1/documents`, `/v1/search`, müşteri anahtarıyla; yükleme kendi nesne deposu kullanıcısıyla (`rag-docs`), hız sınırı kendi Redis kullanıcısıyla (`rag`, `rag:rl:*`), indeksleme işi DBOS kuyruğuna |
+| `voice-service` | `hisar-backend` | `uvicorn apps.voice_service.main:app` (8400). Genel ses API'si (ADR-088): Traefik `api.*` altında yalnızca `/v1/audio/transcriptions`, `/v1/audio/speech`, `/v1/audio/voices`, müşteri anahtarıyla; çağrı kurum anahtarıyla LiteLLM'in ses uçlarına (stt / tts rolü). Ses kataloğu `catalog/voices` salt okunur; yerelde ses rolü yok (503) |
 | `ingest-worker` | `hisar-backend` | `python -m ingest_worker.main` (DBOS işçisi, H17): `ingest` kuyruğu (kiracı başına bölümlü, `concurrent_ingest_jobs` eşzamanlı) ve zamanlanmış işler (knowledge, connections, conversations, sandbox); `DBOS__VMID`; sağlık: iç `/metrics` (9464) |
 | `portal` | `hisar-portal` | Vite derlemesi + root olmayan nginx; SPA geri dönüşü, güvenlik başlıkları |
 | `traefik` | Traefik | yolları yönlendirir, kapalı yolları kapatır; yerelde `127.0.0.1:${PROXY_PORT}` |
@@ -463,7 +464,7 @@ denetler), içerik `turn_off_message_logging` ile gizli. Okuma API'si v4'te Obse
 
 | Kaynak | Metrik | Log | Nerede |
 |---|---|---|---|
-| portal-api (iş kuyruğu göstergeleri dahil), agent-service, rag-service, ingest-worker, webhook-worker | İstek sayısı, 5xx, p95 gecikme (`/metrics`) | JSON satır, `request_id`, `tenant_id` | Sanal sunucu |
+| portal-api (iş kuyruğu göstergeleri dahil), agent-service, rag-service, voice-service, ingest-worker, webhook-worker | İstek sayısı, 5xx, p95 gecikme (`/metrics`) | JSON satır, `request_id`, `tenant_id` | Sanal sunucu |
 | LiteLLM | İstek, hata, harcama (Prometheus çıktısı lisans gerektirirse harcama tablosundan) | Konteyner çıktısı, içerik kapalı | Sanal sunucu |
 | Keycloak | — | Kullanıcı ve yönetim olayları (`jboss-logging` dinleyicisi) | Sanal sunucu |
 | Postgres, Redis | Bağlantı, bellek, ayakta mı (exporter) | Konteyner çıktısı | Sanal sunucu |

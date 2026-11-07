@@ -1,9 +1,9 @@
-# Hisar — sistem mimarisi haritası (2026-11-04)
+# Hisar — sistem mimarisi haritası (2026-11-07)
 
 Etkileşimli sürümü (tıklanabilir harita, akışlar adım adım): https://claude.ai/artifact/UyS11irbJnetu3fgHGoRBN
 
 Kaynak: `docs/ANAYASA.md` (§2 modüller, §3 sınırlar, §8 yığın), `infra/compose.yml`, `infra/traefik/dynamic.yml`,
-ADR-001…086 ve kod. Görselleştirmek için iki biçim var: Mermaid çizimleri (doğrudan çizilir) ve en sondaki
+ADR-001…088 ve kod. Görselleştirmek için iki biçim var: Mermaid çizimleri (doğrudan çizilir) ve en sondaki
 **ilişki listesi** (kaynak → hedef · taşıma · amaç), başka bir araca aktarmak için.
 
 ---
@@ -36,12 +36,13 @@ flowchart TB
     RW["runs-worker"]
     WW["webhook-worker"]
     RAG["rag-service"]
+    VOICE["voice-service<br/>(ses API'si)"]
     ING["ingest-worker"]
     BR["api-bridge"]
   end
   subgraph Model["Model katmanı"]
     LLM["LiteLLM<br/>(model geçidi, anahtar, bütçe, koruma, MCP geçidi)"]
-    VLLM["vLLM (sunucu) / Ollama (yerel)"]
+    VLLM["vLLM (sunucu) / Ollama (yerel)<br/>ses: Whisper (vLLM) · VoxCPM2 (vLLM-Omni)"]
   end
   subgraph Sandbox["Sandbox kümesi (k3s)"]
     SBS["sandbox-service + sandboxd"]
@@ -59,7 +60,8 @@ flowchart TB
     PROM["Prometheus · Loki · Alloy · Alertmanager · Grafana"]
   end
   Kullanici --> WAF
-  TR --> PORTAL & PAPI & OPS & AGENT & RAG & LLM & KC
+  TR --> PORTAL & PAPI & OPS & AGENT & RAG & VOICE & LLM & KC
+  VOICE --> LLM
   PAPI --> AGENT
   AGENT --> LLM --> VLLM
   AGENT --> RAG
@@ -87,6 +89,7 @@ Süreç modül değildir: bir süreç birden çok modülü barındırır, bir mo
 | **runs-worker** | Arka plan koşularını yürütür (görevler, arka plan API) | `apps/agent_service/runs_worker.py` | harness | Arka plan koşuları (DBOS kuyruğu `agent-runs`): görevler, `/v1/runs` arka plan, harness olayları | DBOS |
 | **webhook-worker** | Koşu bildirimlerini kurumun sistemine iletir | `apps/agent_service/webhook_worker.py` | harness | Koşu bildirimlerini kurumun webhook'una teslim (webhook-egress üzerinden) | DBOS |
 | **rag-service** | Kurumun dokümanlarında arama yapar | `apps/rag_service` | knowledge | Arama (hibrit, yeniden sıralama), genel RAG API'si | agent-service, kurumun API'si |
+| **voice-service** | Konuşmayı yazıya, yazıyı sese çevirir (hizmet olarak) | `apps/voice_service` | voice | OpenAI uyumlu genel ses API'si: `/v1/audio/transcriptions`, `/v1/audio/speech`, `/v1/audio/voices` (ADR-088); kurum anahtarıyla LiteLLM'in ses uçlarına | kurumun API'si (ileride portal Ses Stüdyosu, ses ajanı) |
 | **ingest-worker** | Yüklenen dokümanı aranabilir parçalara çevirir | `apps/ingest_worker` | knowledge (+ conversations soru gömmesi, connections araç kataloğu gömmesi) | Doküman hattı: ayrıştır → normalize → parçala → göm → indeksle | DBOS |
 | **api-bridge** | Kurumun REST API'lerini asistan araçlarına çevirir | `apps/api_bridge` | connections | REST API bağlantılarını MCP sunucusu olarak sunar | LiteLLM MCP geçidi |
 | **sandbox-service / sandbox-egress** | Kod ve tarayıcıyı yalıtılmış çalıştırır, interneti izin listesiyle sınırlar | `apps/sandbox_service`, `apps/sandbox_egress` | sandbox | Yalıtılmış kod ve tarayıcı oturumu; kurumun izin listesiyle internet | agent-service |
@@ -113,6 +116,7 @@ outbox olayıyla yayılır (B4); altyapı port arkasında (B5).
 | **connections** | Dış sistem bağlantıları ve oradaki kurallar | MCP ve REST bağlantıları, araç kataloğu, **kurum araç kuralları** (izin / onay / reddet / kendisi yapsın / ikinci kişi), kullanıcı başına kimlik (OAuth) | `mcp_connections` `mcp_tools` `api_connections` `tool_rules` `mcp_user_links` | evet |
 | **sandbox** | Kod ve tarayıcıyı yalıtılmış çalıştırır | Yalıtılmış kod, tarayıcı, ağ çıkışı, çalışma alanı | `tenant_sandbox_domains` `tenant_sandbox_internet` | evet |
 | **conversations** | Portal sohbetlerinin kaydı ve içgörüsü | Portal konuşmaları, ekler, geri bildirim, soru içgörüleri, konuşma özeti | `conversations` `conversation_messages` `message_feedback` `question_*` | portal içinde |
+| **voice** | Ses platformu: STT / TTS hizmeti, ses kataloğu (ileride sözlük, klonlama + rıza, filigran, toplu transkripsiyon, ses ajanı, santral) | Ses rolleri (`stt` / `tts`) inference'tan; modele özgü fark `SpeechEngine` bağdaştırıcısında (`models.toml` `family`) | S1'de yok (S2–S7'de eklenir) | **evet** |
 | **marketplace** | Hazır ajan paketlerinin dağıtımı (kapalı) | Mühürlü ajan paketleri, kurulum (kapalı altyapı) | `publishers` `agent_packages` `installations` | evet |
 
 Paylaşılan çekirdek `hisar_core`: yapılandırma, DB oturumu ve kiracı bağlamı, hata biçimi, Principal, log, metrik,
@@ -154,6 +158,8 @@ flowchart LR
   sandbox["sandbox"] --> platform
   inference["inference"] --> platform
   marketplace["marketplace"] --> platform
+  voice["voice"] --> platform
+  voice --> inference
   platform -. "platform.user_removed" .-> harness & connections
   studio -. "assistant_deleted" .-> conversations
   studio -. "assistant_slug_retired" .-> harness
@@ -265,10 +271,11 @@ onaylı · göçsüz şema yok · kısıtlar yapılandırmadan (`limits.toml` �
 
 ---
 
-## 9. Bugün (2026-11-03 / 04) eklenenler
+## 9. Son eklenenler
 
 | Commit | Ne | Nereye dokundu |
 |---|---|---|
+| SES S1 (2026-11-07) | **Ses hizmeti** (ADR-088): `voice` modülü, `voice-service`, Whisper turbo + VoxCPM2 | inference (ses rolleri, AudioGateway), voice, Traefik `/v1/audio/*`, GPU (0,92 pay) |
 | `5c7b1b83` KK | Kişi başına kullanım ve aylık bütçe | harness (koşu kaydında kişi, bütçe denetimi), portal-api views, Analitik |
 | `fb6d1cf8` KK-B | Asistan işlemine dört göz (`second` kuralı) | connections (kural), harness (WriteGate, görev sürmesi), platform (değişiklik isteği) |
 | `5da4f4cc` KK-C | Değer raporu | views (`/usage/value`), studio (`value_minutes`), Analitik |
@@ -295,6 +302,7 @@ traefik -> portal-api | HTTP | /api (PORTAL_HOST)
 traefik -> ops-api | HTTP | /api (OPS_HOST)
 traefik -> agent-service | HTTP | /v1/chat/completions, /v1/runs, /agent/threads (API_HOST)
 traefik -> rag-service | HTTP | genel RAG API (API_HOST)
+traefik -> voice-service | HTTP | genel ses API'si /v1/audio/* (API_HOST)
 traefik -> litellm | HTTP | OpenAI uyumlu model API (API_HOST)
 traefik -> keycloak | HTTP | OIDC giriş (KC_HOST)
 portal -> portal-api | HTTP | bütün portal uçları
@@ -323,6 +331,8 @@ ingest-worker -> litellm | HTTP | gömme
 ingest-worker -> postgres | SQL | chunks + pgvector
 rag-service -> postgres | SQL | hibrit arama
 rag-service -> litellm | HTTP | sorgu gömmesi, reranker
+voice-service -> litellm | HTTP | ses: transkripsiyon (stt), seslendirme (tts), kurum anahtarıyla
+voice-service -> postgres | SQL | kurum kısıtları (platform sözleşmesi)
 litellm -> vllm | HTTP | çıkarım (sunucu); yerelde ollama
 litellm -> mcp-egress | HTTP | dış MCP sunucuları (Jira, …)
 litellm -> api-bridge | HTTP (MCP) | REST bağlantıları MCP olarak
@@ -350,4 +360,6 @@ harness -> sandbox | sözleşme | oturum aç / kapat
 harness -> inference | sözleşme | rol → model, bağlam boyu
 conversations -> harness | sözleşme | sohbet koşusu, thread
 evaluation -> harness | sözleşme | değerlendirme koşusu
+voice -> inference | sözleşme | ses rolleri, AudioGateway (LiteLLM)
+voice -> platform | sözleşme | API anahtarı, kurum kısıtları
 ```
