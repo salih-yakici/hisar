@@ -2,12 +2,22 @@
 kullanır; portal (S2) ve ses ajanı (S6) da aynı servisten geçer — sözlük, rıza, filigran, denetim buraya eklenir."""
 from __future__ import annotations
 
+from dataclasses import replace
+
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from modules.inference.contract import AudioStream
 from modules.platform.contract import ApiKeyIdentity, TenantLimits
-from modules.voice.contract import Availability, SpeechRequest, Transcript, TranscriptionRequest, Voice
-from modules.voice.domain.requests import check_speech, check_transcription
+from modules.voice.contract import (
+    Availability,
+    Normalized,
+    SpeechRequest,
+    Transcript,
+    TranscriptionRequest,
+    Voice,
+)
+from modules.voice.domain.normalize import normalize as to_spoken
+from modules.voice.domain.requests import check_speech, check_text, check_transcription
 from modules.voice.domain.voices import CatalogVoice, for_family
 from modules.voice.ports import Synthesizer, Transcriber
 
@@ -28,6 +38,10 @@ class SpeechService:
     def voices(self) -> list[Voice]:
         return [v.voice for v in self._voices.values()]
 
+    async def normalize(self, caller: ApiKeyIdentity, text: str) -> Normalized:
+        check_text(text, await self._limits.get(caller.tenant_id, Limit.TTS_INPUT_CHARS))
+        return to_spoken(text)
+
     async def transcribe(self, caller: ApiKeyIdentity, request: TranscriptionRequest) -> Transcript:
         if self._transcriber is None:
             raise AppError(*_STT_OFF)
@@ -44,4 +58,6 @@ class SpeechService:
                            details=[{"field": "voice", "issue": "unknown"}])
         max_chars = await self._limits.get(caller.tenant_id, Limit.TTS_INPUT_CHARS)
         check_speech(request, self._synthesizer.formats, max_chars)
+        if request.normalize:           # sınır özgün metne; okunuş modele gider (ADR-088 eki)
+            request = replace(request, text=to_spoken(request.text).spoken)
         return await self._synthesizer.synthesize(caller.key, request, voice.engine_voice)

@@ -52,6 +52,23 @@ class SpeechRequest:
     voice: str = DEFAULT_VOICE
     response_format: str = "wav"
     speed: float = 1.0
+    normalize: bool = True                   # Türkçe okunuş (rakam, tutar, tarih, kısaltma); False → metin olduğu gibi
+
+
+@dataclass(frozen=True)
+class Change:
+    """Okunuşa çevrilen parça (önizlemede işaretlenir)."""
+    start: int                  # özgün metinde
+    end: int
+    original: str
+    spoken: str
+
+
+@dataclass(frozen=True)
+class Normalized:
+    text: str                   # özgün
+    spoken: str                 # okunuş (modele giden)
+    changes: tuple[Change, ...]
 
 
 @dataclass(frozen=True)
@@ -67,6 +84,10 @@ class Speech(Protocol):
     def availability(self) -> Availability: ...
 
     def voices(self) -> list[Voice]: ...
+
+    async def normalize(self, caller: ApiKeyIdentity, text: str) -> Normalized:
+        """Seslendirmede kullanılacak okunuş (model çağrısı yok)."""
+        ...
 
     async def transcribe(self, caller: ApiKeyIdentity, request: TranscriptionRequest) -> Transcript: ...
 

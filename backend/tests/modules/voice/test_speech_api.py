@@ -117,3 +117,23 @@ async def test_local_backend_has_no_audio_roles_and_answers_503():
         r = await c.post("/v1/audio/transcriptions", headers=AUTH, files={"file": ("a.wav", b"RIFF", "audio/wav")})
         assert (r.status_code, r.json()["error"]["code"]) == (503, "speech_unavailable")
         assert (await c.get("/v1/audio/voices", headers=AUTH)).json() == {"voices": []}
+
+
+async def test_speech_sends_the_turkish_reading_unless_disabled():
+    client, gateway = _client()
+    async with client as c:
+        assert (await c.post("/v1/audio/speech", headers=AUTH, json={"input": "Tutar 15 TL"})).status_code == 200
+        assert gateway.tts[2]["input"] == "Tutar on beş lira"
+        await c.post("/v1/audio/speech", headers=AUTH, json={"input": "Tutar 15 TL", "normalize": False})
+        assert gateway.tts[2]["input"] == "Tutar 15 TL"
+
+
+async def test_normalize_preview_marks_changes_without_a_model_call():
+    client, gateway = _client("ollama")                                      # model yokken de çalışır
+    async with client as c:
+        r = await c.post("/v1/audio/normalize", headers=AUTH, json={"input": "Saat 09:30'da"})
+        assert r.status_code == 200 and r.json()["spoken"] == "Saat dokuz otuzda"
+        assert r.json()["changes"] == [{"start": 5, "end": 13, "original": "09:30'da", "spoken": "dokuz otuzda"}]
+        r = await c.post("/v1/audio/normalize", headers=AUTH, json={"input": "x" * 21})
+        assert (r.status_code, r.json()["error"]["code"]) == (413, "text_too_long")
+    assert not hasattr(gateway, "tts")

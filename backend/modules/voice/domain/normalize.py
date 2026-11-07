@@ -1,0 +1,157 @@
+"""Türkçe metin düzeltme (ADR-088 eki: kendi kodumuz): seslendirmeden önce rakam, tutar, tarih, saat, yüzde, telefon,
+IP ve harf harf okunan kısaltma okunuşa çevrilir; değişen her parça (`changes`) okunuş önizlemesinde işaretlenir.
+
+Tek düzenli ifade, öncelik sırasıyla seçenekler: aynı yerde önce gelen kazanır (IP ondalıktan, tarih sayıdan önce).
+Kesme işaretli ek okunuşa bitişir ve okunuşun son kelimesine uyar: "3'te" → "üçte", "09:30'da" → "dokuz otuzda",
+"KVKK'ya" → "ke ve ke keye", "15 TL'yi" → "on beş lirayı". Kurum sözlüğü (S3) buraya bağlanır.
+"""
+from __future__ import annotations
+
+import re
+
+from modules.voice.contract import Change, Normalized
+from modules.voice.domain.numbers_tr import cardinal, digits, number_text, ordinal
+
+MONTHS = ("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
+CURRENCIES = {"TL": ("lira", "kuruş"), "₺": ("lira", "kuruş"), "lira": ("lira", "kuruş"),
+              "USD": ("dolar", "sent"), "$": ("dolar", "sent"), "EUR": ("avro", "sent"), "€": ("avro", "sent")}
+LETTERS = {"A": "a", "B": "be", "C": "ce", "Ç": "çe", "D": "de", "E": "e", "F": "fe", "G": "ge", "Ğ": "yumuşak ge",
+           "H": "he", "I": "ı", "İ": "i", "J": "je", "K": "ke", "L": "le", "M": "me", "N": "ne", "O": "o", "Ö": "ö",
+           "P": "pe", "Q": "kü", "R": "re", "S": "se", "Ş": "şe", "T": "te", "U": "u", "Ü": "ü", "V": "ve",
+           "W": "çift ve", "X": "iks", "Y": "ye", "Z": "ze"}
+VOWELS = set("AEIİOÖUÜ")
+READINGS = {"IP": "ay pi"}             # harf harf okunmayan yaygın kısaltmalar (genel; kuruma özgüsü sözlükte, S3)
+
+_L = "a-zçğıöşüâîû"                    # küçük harf (ek ve sıra sayısından sonraki kelime)
+_W = "0-9A-Za-zÇĞİÖŞÜçğıöşüâîû"        # kelime karakteri (Türkçe harfler dahil)
+_NUM = r"\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?"
+_SUFFIX = rf"(?:['’](?P<suffix>[{_L}]+))?"
+_PATTERN = re.compile(
+    rf"(?:(?P<ip>(?<![\d.])\d{{1,3}}(?:\.\d{{1,3}}){{3}}(?![\d.]))"
+    rf"|(?P<phone>(?<![\d+])(?:\+90 ?|0)?5\d{{2}}[ -]?\d{{3}}[ -]?\d{{2}}[ -]?\d{{2}}(?!\d))"
+    rf"|(?P<iso>(?<!\d)\d{{4}}-\d{{2}}-\d{{2}}(?!\d))"
+    rf"|(?P<dmy>(?<![\d.])\d{{1,2}}[./]\d{{1,2}}[./]\d{{4}}(?!\d))"
+    rf"|(?P<cur_pre>(?:₺|\$|€) ?(?:{_NUM}))"
+    rf"|(?P<cur_post>(?:{_NUM}) ?(?:TL|₺|USD|EUR|\$|€|lira)(?![{_W}]))"
+    rf"|(?P<pct>%\s?(?:{_NUM})|(?:{_NUM}) ?%)"
+    rf"|(?P<time>(?<![\d.:,])(?:[01]?\d|2[0-3])[:.][0-5]\d(?![\d.:,]))"
+    rf"|(?P<ord>(?<![\d.,])\d{{1,4}}\.(?=\s+[{_L}]))"
+    rf"|(?P<num>(?<![{_W}.,])(?:{_NUM})(?![\d]))"
+    rf"|(?P<abbr>(?<![{_W}])[A-ZÇĞİÖŞÜ]{{2,5}}(?![{_W}])))"
+    + _SUFFIX
+)
+
+
+def normalize(text: str) -> Normalized:
+    changes: list[Change] = []
+
+    def replace(m: re.Match) -> str:
+        kind = next(k for k, v in m.groupdict().items() if v is not None and k != "suffix")
+        spoken = _speak(kind, m.group(kind))
+        if spoken is None:
+            return m.group(0)
+        if m.group("suffix"):
+            spoken += harmonize(spoken.split()[-1], m.group("suffix"))
+        changes.append(Change(m.start(), m.end(), m.group(0), spoken))
+        return spoken
+
+    return Normalized(text, _PATTERN.sub(replace, text), tuple(changes))
+
+
+def _speak(kind: str, raw: str) -> str | None:
+    """None: dokunma (ör. okunabilen kısaltma, geçersiz tarih)."""
+    match kind:
+        case "ip":
+            return " nokta ".join(cardinal(int(p)) for p in raw.split("."))
+        case "phone":
+            return _phone(raw)
+        case "iso":
+            year, month, day = raw.split("-")
+            return _date(day, month, year)
+        case "dmy":
+            day, month, year = re.split(r"[./]", raw)
+            return _date(day, month, year)
+        case "cur_pre" | "cur_post":
+            return _money(raw)
+        case "pct":
+            return "yüzde " + number_text(raw.replace("%", "").strip())
+        case "time":
+            hour, minute = re.split(r"[:.]", raw)
+            return cardinal(int(hour)) + ("" if minute == "00" else " " + _minute(minute))
+        case "ord":
+            return ordinal(int(raw[:-1]))
+        case "num":
+            return number_text(raw)
+        case "abbr":
+            if raw in READINGS:
+                return READINGS[raw]
+            if len(raw) > 3 and VOWELS & set(raw):
+                return None             # NATO, TÜBİTAK: kelime gibi okunur
+            return " ".join(LETTERS[c] for c in raw)
+    return None
+
+
+def _date(day: str, month: str, year: str) -> str | None:
+    d, m = int(day), int(month)
+    if not (1 <= m <= 12 and 1 <= d <= 31):
+        return None
+    return f"{cardinal(d)} {MONTHS[m - 1]} {cardinal(int(year))}"
+
+
+def _minute(minute: str) -> str:
+    return cardinal(int(minute)) if minute[0] != "0" else f"sıfır {cardinal(int(minute))}"
+
+
+def _money(raw: str) -> str:
+    unit = next(u for u in sorted(CURRENCIES, key=len, reverse=True) if u in raw)
+    major, minor = CURRENCIES[unit]
+    whole, _, cents = raw.replace(unit, "").strip().partition(",")
+    spoken = f"{cardinal(int(whole.replace('.', '')))} {major}"
+    if cents.strip("0"):
+        spoken += f" {cardinal(int(cents.ljust(2, '0')[:2]))} {minor}"
+    return spoken
+
+
+def _phone(raw: str) -> str:
+    """Türkiye cep numarası gruplarla: 0532 123 45 67 → "sıfır beş yüz otuz iki, yüz yirmi üç, kırk beş, altmış
+    yedi"."""
+    number = re.sub(r"\D", "", raw)
+    prefix = ""
+    if number.startswith("90"):
+        prefix, number = "artı doksan, ", number[2:]
+    lead = "sıfır " if number.startswith("0") else ""
+    number = number.lstrip("0")
+    groups = (number[:3], number[3:6], number[6:8], number[8:10])
+    return prefix + lead + ", ".join(_group(g) for g in groups)
+
+
+def _group(group: str) -> str:
+    return digits(group) if group.startswith("0") else cardinal(int(group))
+
+
+_BACK, _ROUND, _HARD = set("aıou"), set("ouöü"), set("fstkçşhp")
+_FOUR = {(True, False): "ı", (True, True): "u", (False, False): "i", (False, True): "ü"}
+
+
+def harmonize(word: str, suffix: str) -> str:
+    """Eki okunuşun son kelimesine uydurur (ünlü uyumu, kaynaştırma ünsüzü, d/t ve c/ç sertleşmesi). Yazarın eki
+    rakamın ya da kısaltmanın kendi kafasındaki okunuşuna göre yazılmıştır; okunuş değişince ek de değişir."""
+    vowels = [c for c in word.lower() if c in "aeıioöuü"]
+    last = vowels[-1] if vowels else "e"
+    ends_vowel = word[-1].lower() in "aeıioöuü"
+    out, prev_hard = [], word[-1].lower() in _HARD
+    for i, c in enumerate(suffix):
+        if i == 0 and c in "yn" and not ends_vowel and len(suffix) > 1 and suffix[1] in "aeıiuü":
+            continue                    # kaynaştırma ünsüzü yalnızca ünlüden sonra: kuruş+(y)u
+        if i == 0 and c in "dt":
+            c = "t" if prev_hard else "d"
+        elif i == 0 and c in "cç":
+            c = "ç" if prev_hard else "c"
+        if c in "ae":
+            c = "a" if last in _BACK else "e"
+        elif c in "ıiuü":
+            c = _FOUR[(last in _BACK, last in _ROUND)]
+        if c in "aeıioöuü":
+            last = c
+        out.append(c)
+    return "".join(out)

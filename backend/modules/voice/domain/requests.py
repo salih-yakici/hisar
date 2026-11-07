@@ -27,11 +27,15 @@ def check_transcription(request: TranscriptionRequest, formats: tuple[str, ...],
         raise AppError("validation_error", 422, "temperature 0 ile 1 arasında olmalı")
 
 
-def check_speech(request: SpeechRequest, formats: tuple[str, ...], max_chars: int) -> None:
-    if not request.text.strip():
+def check_text(text: str, max_chars: int) -> None:
+    if not text.strip():
         raise AppError("validation_error", 422, "input boş olamaz")
-    if len(request.text) > max_chars:
+    if len(text) > max_chars:
         raise AppError("text_too_long", 413, f"Metin en fazla {max_chars} karakter; uzun metni parçalara böl")
+
+
+def check_speech(request: SpeechRequest, formats: tuple[str, ...], max_chars: int) -> None:
+    check_text(request.text, max_chars)
     if request.response_format not in formats:
         raise AppError("validation_error", 422, f"response_format {', '.join(formats)} olmalı")
     if not SPEED_RANGE[0] <= request.speed <= SPEED_RANGE[1]:

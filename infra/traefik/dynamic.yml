@@ -188,6 +188,7 @@ http:
       rule: >-
         Host(`{{ env "API_HOST" }}`) && (
         Path(`/v1/audio/transcriptions`) || Path(`/v1/audio/speech`) || Path(`/v1/audio/voices`)
+        || Path(`/v1/audio/normalize`)
         )
       entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       service: voice-service

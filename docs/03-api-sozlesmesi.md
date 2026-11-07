@@ -1357,8 +1357,9 @@ POST /v1/audio/transcriptions   multipart: file, model?, language? (ISO 639-1), 
                                 temperature? (0–1), timestamp_granularities[]? (word | segment; yalnızca verbose_json)
                                 → istenen biçimde (json: {"text": …})
 POST /v1/audio/speech {input, voice? (varsayılan "varsayilan"), response_format? (wav | pcm | flac | mp3 | opus;
-                       varsayılan wav), speed? (0.25–4.0), model?}
+                       varsayılan wav), speed? (0.25–4.0), normalize? (varsayılan true), model?}
                                 → ses gövdesi (Content-Type biçime göre)
+POST /v1/audio/normalize {input} → {input, spoken, changes: [{start, end, original, spoken}]}  (model çağrısı yok)
 GET  /v1/audio/voices           → {voices: [{id, name, description, tags, language}]}
 ```
 
@@ -1376,8 +1377,12 @@ client.audio.speech.create(model="tts", voice="varsayilan", input="Merhaba").wri
 print(client.audio.transcriptions.create(model="stt", file=open("kayit.wav", "rb"), language="tr").text)
 ```
 
-- Kısıtlar: `stt_file_max_bytes` (25 MB; gövde okunmadan Content-Length ile), `tts_input_chars` (4000; uzun metin
-  parçalara bölünür). Ses kataloğu `catalog/voices/*.yaml` (S1: modelin varsayılan sesi; kurum sesleri S4).
+- **Türkçe okunuş** (ADR-088 eki, kendi kodumuz): `normalize` açıkken seslendirmeden önce tutar ("1.254,15 TL" →
+  "bin iki yüz elli dört lira on beş kuruş"), tarih, saat, yüzde, sıra sayısı, telefon, IP ve harf harf okunan
+  kısaltma (KVKK → "ke ve ke ke") okunuşa çevrilir; kesme işaretli ek okunuşa uyar ("3'te" → "üçte"). `normalize`
+  ucu aynı okunuşu ve değişen parçaları (özgün metindeki yeriyle) döner: önizleme için. Kurum sözlüğü S3'te.
+- Kısıtlar: `stt_file_max_bytes` (25 MB; gövde okunmadan Content-Length ile), `tts_input_chars` (4000, özgün metne;
+  normalize ucunda da; uzun metin parçalara bölünür). Ses kataloğu `catalog/voices/*.yaml` (S1: modelin varsayılan sesi; kurum sesleri S4).
 - TTS yanıtı bugün sentez bitince gelir (LiteLLM v1.103.4 ses yolunu akıtmıyor; ADR-088 bilinen sınır, S6'da karar).
 - Ses içeriği loglanmaz. Yerelde (Ollama) ses rolü yok: uçlar `speech_unavailable` (503).
 - Hata kodları: `not_authenticated`, `invalid_api_key` (401), `key_not_bound_to_tenant`, `tenant_not_active`,

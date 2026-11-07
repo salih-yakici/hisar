@@ -38,6 +38,24 @@ class SpeechIn(BaseModel):
     voice: str = Field(default=DEFAULT_VOICE, max_length=40)
     response_format: str = "wav"
     speed: float = 1.0
+    normalize: bool = True                                           # Türkçe okunuş (rakam, tutar, tarih, kısaltma)
+
+
+class NormalizeIn(BaseModel):
+    input: str = Field(min_length=1, max_length=100_000)
+
+
+class ChangePublic(BaseModel):
+    start: int
+    end: int
+    original: str
+    spoken: str
+
+
+class NormalizeOut(BaseModel):
+    input: str
+    spoken: str
+    changes: list[ChangePublic]
 
 
 class VoicePublic(BaseModel):
@@ -62,9 +80,18 @@ async def voices(identity: ApiKeyIdentity = Depends(api_key), service: Speech = 
              responses={200: {"content": {"audio/wav": {}, "audio/mpeg": {}, "audio/pcm": {}}}})
 async def synthesize(body: SpeechIn, request: Request, identity: ApiKeyIdentity = Depends(api_key),
                      service: Speech = Depends(speech)):
-    audio = await service.synthesize(identity, SpeechRequest(body.input, body.voice, body.response_format, body.speed))
+    audio = await service.synthesize(identity, SpeechRequest(body.input, body.voice, body.response_format, body.speed,
+                                                            body.normalize))
     return StreamingResponse(audio.chunks, media_type=audio.media_type, background=BackgroundTask(audio.aclose),
                              headers={"X-Hisar-Model": request.app.state.models.get("tts", "")})
+
+
+@router.post("/normalize", response_model=NormalizeOut)
+async def normalize(body: NormalizeIn, identity: ApiKeyIdentity = Depends(api_key), service: Speech = Depends(speech)):
+    """Seslendirmede kullanılacak Türkçe okunuş ve değişen parçalar (model çağrısı yok, ücretsiz)."""
+    result = await service.normalize(identity, body.input)
+    return NormalizeOut(input=result.text, spoken=result.spoken, changes=[
+        ChangePublic(start=c.start, end=c.end, original=c.original, spoken=c.spoken) for c in result.changes])
 
 
 @router.post(

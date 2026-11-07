@@ -3564,3 +3564,9 @@ Türkçe sayı okuma kısa ve düzenli; tarih, saat, tutar ve kısaltma kurallar
 Geri dönüş: olgun, bakımlı bir Türkçe metin düzeltme kütüphanesi çıkarsa (bizim test setimizi geçerek) yerine konur;
 çağıran kod `normalize()` sözleşmesini bilir.
 
+**Ek (2026-11-07): TTS harcaması.** LiteLLM v1.103.4'te (v1.106.3 ve v1.108.2'de de aynı; kaynakta bakıldı) TTS
+maliyet hesabı dağıtımın kendi fiyatını (`input_cost_per_character`, dağıtım kimliğiyle kayıtlı) okumaz, genel fiyat
+tablosuna bakar → TTS harcaması 0 yazılır; STT doğru. Yükseltme çözmüyor. TL kararı: şimdilik böyle, S8'de (kullanım
+ve maliyet) bakılır; seçenekler genel fiyat tablosuna LiteLLM'in kendi mekanizmasıyla yazmak ya da hata ayıklama
+loguyla dolaylı yolu doğrulamak. Maliyet hesabı model süresini etkilemez.
+
