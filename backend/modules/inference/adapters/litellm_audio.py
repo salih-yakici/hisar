@@ -57,7 +57,7 @@ def _raise_for_status(r: httpx.Response) -> None:
     if r.status_code == 200:
         return
     if r.status_code in (401, 403):
-        raise AppError("model_not_allowed", 403, "Bu anahtarın ses modeline erişim izni yok")
+        raise AppError("voice_model_not_allowed", 403, "Bu anahtarın ses modeline erişim izni yok")
     if r.status_code == 429:
         if _is_budget(r):
             raise AppError("budget_exceeded", 429, "Bütçe doldu; dönem başında yenilenir")

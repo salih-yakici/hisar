@@ -26,6 +26,7 @@ import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppSsoRouteImport } from './routes/_app/sso'
 import { Route as AppTasksRouteImport } from './routes/_app/tasks'
 import { Route as AppUsersRouteImport } from './routes/_app/users'
+import { Route as AppVoiceRouteImport } from './routes/_app/voice'
 import { Route as OpsIndexRouteImport } from './routes/ops/index'
 import { Route as OpsApplicationsRouteImport } from './routes/ops/applications'
 import { Route as OpsAssistantHealthRouteImport } from './routes/ops/assistant-health'
@@ -136,6 +137,11 @@ const AppTasksRoute = AppTasksRouteImport.update({
 const AppUsersRoute = AppUsersRouteImport.update({
   id: '/users',
   path: '/users',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppVoiceRoute = AppVoiceRouteImport.update({
+  id: '/voice',
+  path: '/voice',
   getParentRoute: () => AppRoute,
 } as any)
 const OpsIndexRoute = OpsIndexRouteImport.update({
@@ -294,6 +300,7 @@ export interface FileRoutesByFullPath {
   '/sso': typeof AppSsoRoute
   '/tasks': typeof AppTasksRoute
   '/users': typeof AppUsersRoute
+  '/voice': typeof AppVoiceRoute
   '/ops/applications': typeof OpsApplicationsRoute
   '/ops/assistant-health': typeof OpsAssistantHealthRoute
   '/ops/mcp': typeof OpsMcpRoute
@@ -337,6 +344,7 @@ export interface FileRoutesByTo {
   '/sso': typeof AppSsoRoute
   '/tasks': typeof AppTasksRoute
   '/users': typeof AppUsersRoute
+  '/voice': typeof AppVoiceRoute
   '/ops/applications': typeof OpsApplicationsRoute
   '/ops/assistant-health': typeof OpsAssistantHealthRoute
   '/ops/mcp': typeof OpsMcpRoute
@@ -384,6 +392,7 @@ export interface FileRoutesById {
   '/_app/sso': typeof AppSsoRoute
   '/_app/tasks': typeof AppTasksRoute
   '/_app/users': typeof AppUsersRoute
+  '/_app/voice': typeof AppVoiceRoute
   '/ops/applications': typeof OpsApplicationsRoute
   '/ops/assistant-health': typeof OpsAssistantHealthRoute
   '/ops/mcp': typeof OpsMcpRoute
@@ -432,6 +441,7 @@ export interface FileRouteTypes {
     | '/sso'
     | '/tasks'
     | '/users'
+    | '/voice'
     | '/ops/applications'
     | '/ops/assistant-health'
     | '/ops/mcp'
@@ -475,6 +485,7 @@ export interface FileRouteTypes {
     | '/sso'
     | '/tasks'
     | '/users'
+    | '/voice'
     | '/ops/applications'
     | '/ops/assistant-health'
     | '/ops/mcp'
@@ -521,6 +532,7 @@ export interface FileRouteTypes {
     | '/_app/sso'
     | '/_app/tasks'
     | '/_app/users'
+    | '/_app/voice'
     | '/ops/applications'
     | '/ops/assistant-health'
     | '/ops/mcp'
@@ -678,6 +690,13 @@ declare module '@tanstack/react-router' {
       path: '/users'
       fullPath: '/users'
       preLoaderRoute: typeof AppUsersRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/voice': {
+      id: '/_app/voice'
+      path: '/voice'
+      fullPath: '/voice'
+      preLoaderRoute: typeof AppVoiceRouteImport
       parentRoute: typeof AppRoute
     }
     '/ops/': {
@@ -885,6 +904,7 @@ interface AppRouteChildren {
   AppSsoRoute: typeof AppSsoRoute
   AppTasksRoute: typeof AppTasksRoute
   AppUsersRoute: typeof AppUsersRoute
+  AppVoiceRoute: typeof AppVoiceRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAssistantsAssistantIdRoute: typeof AppAssistantsAssistantIdRoute
   AppAssistantsCatalogRoute: typeof AppAssistantsCatalogRoute
@@ -914,6 +934,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSsoRoute: AppSsoRoute,
   AppTasksRoute: AppTasksRoute,
   AppUsersRoute: AppUsersRoute,
+  AppVoiceRoute: AppVoiceRoute,
   AppIndexRoute: AppIndexRoute,
   AppAssistantsAssistantIdRoute: AppAssistantsAssistantIdRoute,
   AppAssistantsCatalogRoute: AppAssistantsCatalogRoute,

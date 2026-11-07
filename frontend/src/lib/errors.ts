@@ -54,6 +54,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   text_too_long: k("Metin çok uzun. Metni parçalara bölüp ayrı ayrı seslendir."),
   unknown_voice: k("Bu ses bulunamadı. Ses listesinden bir ses seç."),
   speech_unavailable: k("Ses hizmeti bu kurulumda kapalı. Operatörden ses modellerini açmasını iste."),
+  voice_model_not_allowed: k("Kurumunun bu ses modeline erişimi yok. Operatörden model iznini güncellemesini iste."),
   unsupported_document_type: k("Bu dosya türü desteklenmiyor. PDF, DOCX, XLSX, PPTX, HTML, MD veya TXT yükle."),
   document_conflict: k("Doküman aynı anda değişti. Birkaç saniye sonra tekrar dene."),
   storage_unavailable: k("Dosya deposuna şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene."),

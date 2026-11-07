@@ -28,6 +28,7 @@ Token'lar shadcn adlarıyla (`--primary`, `--muted-foreground` …). Açık/koyu
 | accent / accent-soft | açık mavi tonu | koyu mavi tonu | Üzerine gelme, seçili satır, yumuşak vurgu zemini |
 | chart-1…5 | mavi, camgöbeği, limon, yeşil, mercan | (koyu modda daha parlak) | Grafikler, üretilmiş kart görselleri |
 | success / warning / destructive / info | yeşil / amber / kırmızı / mavi | | **Yalnızca durum** (hazır, işleniyor, hata, bilgi) |
+| voice / voice-soft | magenta `oklch(0.56 0.24 345)` / açık pembe zemin | `oklch(0.62 0.23 345)` / koyu magenta zemin | **Yalnızca Ses ekranları** (Ses Stüdyosu ve sonraki ses sayfaları): ses eylem butonu, okunuş vurgusu, panel üst çizgisi, kaydırıcı. Birincil mavinin yerine geçmez; diğer ekranlarda kullanılmaz (TL, SES S2) |
 
 ### Tema uyarlamaları (vtron'dan bilinçli sapmalar)
 
@@ -113,7 +114,8 @@ yalnızca `--chart-*`, eksenler `muted-foreground`, ızgara `border`.
 
 - Örnek ekranların birebir kopyası (kalıp alınır, içerik ve görsel bizim)
 - Lisanssız stok görsel ve illüstrasyon
-- Mor-pembe "AI" degrade arka planlar (vurgu mavi; degrade yalnızca üretilmiş görselde ve hero ışımasında)
+- Mor-pembe "AI" degrade arka planlar (vurgu mavi; degrade yalnızca üretilmiş görselde ve hero ışımasında). Ses
+  vurgusu (magenta) düz renktir, degrade değildir; yalnızca Ses ekranlarında
 - Emoji
 - 800/900 font ağırlığı; landing dışında 700
 - `transition-all`

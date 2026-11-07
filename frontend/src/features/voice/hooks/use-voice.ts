@@ -1,0 +1,27 @@
+import { useMutation, useQuery } from "@tanstack/react-query"
+import { useEffect, useState } from "react"
+
+import { availabilityQueryOptions, readingQueryOptions, synthesize, transcribe, voicesQueryOptions } from "../api"
+
+export const useVoiceAvailability = () => useQuery(availabilityQueryOptions)
+
+export const useVoices = (enabled: boolean) => useQuery({ ...voicesQueryOptions, enabled })
+
+/** Yazdıkça okunuş: 400 ms durunca istenir, önceki sonuç yenisi gelene kadar ekranda kalır (titreme yok). */
+export function useReading(text: string, enabled: boolean) {
+  const [settled, setSettled] = useState(text)
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(text), 400)
+    return () => clearTimeout(timer)
+  }, [text])
+  const trimmed = settled.trim()
+  return useQuery({
+    ...readingQueryOptions(settled),
+    enabled: enabled && trimmed.length > 0,
+    placeholderData: (previous) => previous,
+  })
+}
+
+export const useSynthesize = () => useMutation({ mutationFn: synthesize })
+
+export const useTranscribe = () => useMutation({ mutationFn: transcribe })

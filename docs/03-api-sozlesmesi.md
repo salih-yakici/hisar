@@ -1209,6 +1209,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `text_too_long` | 413 | Ses API'si: seslendirme metni `tts_input_chars`'ı aşıyor; metni parçalara böl (ADR-088) |
 | `unknown_voice` | 422 | Ses API'si: ses katalogda yok (`GET /v1/audio/voices`; ADR-088) |
 | `speech_unavailable` | 503 | Ses API'si: bu kurulumda `stt` / `tts` rolü tanımlı değil (yerel geliştirme; ADR-088) |
+| `voice_model_not_allowed` | 403 | Ses API'si: kurumun takımında ses modelinin izni yok (`make models-sync`; ADR-088) |
 | `unsupported_document_type` | 415 | Desteklenmeyen tür veya uzantı/içerik uyuşmuyor |
 | `document_conflict` | 409 | Aynı ada eşzamanlı yükleme / doküman bu sırada değişti; tekrar dene |
 | `storage_unavailable` | 502 | Nesne deposuna (RustFS) ulaşılamıyor |
@@ -1388,7 +1389,7 @@ print(client.audio.transcriptions.create(model="stt", file=open("kayit.wav", "rb
 - TTS yanıtı bugün sentez bitince gelir (LiteLLM v1.103.4 ses yolunu akıtmıyor; ADR-088 bilinen sınır, S6'da karar).
 - Ses içeriği loglanmaz. Yerelde (Ollama) ses rolü yok: uçlar `speech_unavailable` (503).
 - Hata kodları: `not_authenticated`, `invalid_api_key` (401), `key_not_bound_to_tenant`, `tenant_not_active`,
-  `model_not_allowed` (403), `audio_too_large`, `text_too_long` (413), `validation_error`, `unknown_voice` (422),
+  `voice_model_not_allowed` (403), `audio_too_large`, `text_too_long` (413), `validation_error`, `unknown_voice` (422),
   `budget_exceeded`, `quota_exceeded` (429), `gateway_rejected` (400), `gateway_unavailable` (502),
   `speech_unavailable` (503), `model_timeout` (504).
 

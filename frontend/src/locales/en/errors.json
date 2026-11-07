@@ -197,5 +197,6 @@
   "Ses dosyası çok büyük. Kaydı bölüp parça parça gönder.": "The audio file is too large. Split the recording and send it in parts.",
   "Metin çok uzun. Metni parçalara bölüp ayrı ayrı seslendir.": "The text is too long. Split it and synthesize the parts separately.",
   "Bu ses bulunamadı. Ses listesinden bir ses seç.": "This voice was not found. Pick a voice from the list.",
-  "Ses hizmeti bu kurulumda kapalı. Operatörden ses modellerini açmasını iste.": "The speech service is off in this installation. Ask the operator to enable the speech models."
+  "Ses hizmeti bu kurulumda kapalı. Operatörden ses modellerini açmasını iste.": "The speech service is off in this installation. Ask the operator to enable the speech models.",
+  "Kurumunun bu ses modeline erişimi yok. Operatörden model iznini güncellemesini iste.": "Your organization has no access to this voice model. Ask the operator to update the model permission."
 }

@@ -33,7 +33,7 @@ async def test_speech_streams_and_closes():
 
 
 @pytest.mark.parametrize("status,body,code", [
-    (401, {"error": {"message": "team-x not allowed to access model hisar-voxcpm2"}}, "model_not_allowed"),
+    (401, {"error": {"message": "team-x not allowed to access model hisar-voxcpm2"}}, "voice_model_not_allowed"),
     (429, {"error": {"type": "budget_exceeded", "message": "Budget has been exceeded! team-x"}}, "budget_exceeded"),
     (400, {"error": {"message": "Budget has been exceeded! team-x"}}, "budget_exceeded"),
     (429, {"error": {"message": "rate limit"}}, "quota_exceeded"),

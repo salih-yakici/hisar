@@ -54,6 +54,9 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-info: var(--info);
+  --color-voice: var(--voice);
+  --color-voice-foreground: var(--voice-foreground);
+  --color-voice-soft: var(--voice-soft);
 
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
@@ -111,6 +114,10 @@
   --success: oklch(0.6 0.15 155);
   --warning: oklch(0.68 0.15 75);
   --info: oklch(0.62 0.13 230);
+  /* Ses vurgusu (SES S2, TL): yalnızca Ses ekranlarında; birincil mavi yerine geçmez */
+  --voice: oklch(0.56 0.24 345);
+  --voice-foreground: oklch(1 0 0);
+  --voice-soft: oklch(0.96 0.035 345);
 
   --sidebar: oklch(0.985 0.002 270);
   --sidebar-foreground: oklch(0.1994 0.047 270.65);
@@ -160,6 +167,9 @@
   --success: oklch(0.72 0.16 155);
   --warning: oklch(0.8 0.15 80);
   --info: oklch(0.75 0.12 230);
+  --voice: oklch(0.62 0.23 345);
+  --voice-foreground: oklch(1 0 0);
+  --voice-soft: oklch(0.22 0.07 345);
 
   --sidebar: oklch(0.1 0 0);
   --sidebar-foreground: oklch(0.8853 0 0);

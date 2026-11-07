@@ -1,0 +1,51 @@
+/**
+ * Tarayıcı kaydını (MediaRecorder: webm / ogg Opus) yazıya dökmeden önce 16 kHz tek kanal 16 bit WAV'a çevirir.
+ * Neden: Whisper'ın sunucusu (vLLM) webm çözmek için imajdaki FFmpeg'e bağlı; WAV her durumda çözülür ve 16 kHz
+ * Whisper'ın kendi örnekleme hızı (yükleme de küçülür). Yalnızca tarayıcının kendi Web Audio API'si.
+ */
+export const STT_SAMPLE_RATE = 16_000
+
+/** Kayıt → WAV dosyası (decodeAudioData + OfflineAudioContext ile yeniden örnekleme). */
+export async function recordingToWav(blob: Blob, name = "kayit.wav"): Promise<File> {
+  const decoder = new AudioContext()
+  try {
+    const decoded = await decoder.decodeAudioData(await blob.arrayBuffer())
+    const length = Math.max(1, Math.ceil(decoded.duration * STT_SAMPLE_RATE))
+    const offline = new OfflineAudioContext(1, length, STT_SAMPLE_RATE)
+    const source = offline.createBufferSource()
+    source.buffer = decoded
+    source.connect(offline.destination)
+    source.start()
+    const rendered = await offline.startRendering()
+    return new File([encodeWav(rendered.getChannelData(0), STT_SAMPLE_RATE)], name, { type: "audio/wav" })
+  } finally {
+    void decoder.close()
+  }
+}
+
+/** PCM örnekleri (-1…1) → 16 bit tek kanal WAV baytları. */
+export function encodeWav(samples: Float32Array, sampleRate: number): ArrayBuffer {
+  const buffer = new ArrayBuffer(44 + samples.length * 2)
+  const view = new DataView(buffer)
+  const text = (offset: number, value: string) => {
+    for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i))
+  }
+  text(0, "RIFF")
+  view.setUint32(4, 36 + samples.length * 2, true)
+  text(8, "WAVE")
+  text(12, "fmt ")
+  view.setUint32(16, 16, true) // fmt bölümü boyu
+  view.setUint16(20, 1, true) // PCM
+  view.setUint16(22, 1, true) // tek kanal
+  view.setUint32(24, sampleRate, true)
+  view.setUint32(28, sampleRate * 2, true) // bayt / sn
+  view.setUint16(32, 2, true) // blok hizası
+  view.setUint16(34, 16, true) // bit
+  text(36, "data")
+  view.setUint32(40, samples.length * 2, true)
+  samples.forEach((s, i) => {
+    const clamped = Math.max(-1, Math.min(1, s))
+    view.setInt16(44 + i * 2, clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff, true)
+  })
+  return buffer
+}

@@ -522,6 +522,19 @@ aradı…", "Bağlı sistemi sorguladı…"), metin gelmeye başlayınca imleçl
 kaynaklar ve ölçü satırı. Hareket azaltma tercihinde imleç yanıp sönmez. Asistan formunun Davranış adımında
 "Cevabı yazıldıkça göster (akış)" anahtarı.
 
+### Ses Stüdyosu (SES S2, ADR-088)
+
+Kenar menüde "Ses › Ses Stüdyosu" (`/voice`), herkes. İki sekme, magenta ses vurgusuyla (DNA › voice; yalnızca Ses
+ekranları):
+- **Yazıdan sese:** metin (4000 karakter), altında canlı **okunuş önizlemesi** (Türkçe metin düzeltme; değişen
+  parçalar vurgulu, üzerine gelince yazılışı), ses (etiketli), hız, "Türkçe okunuş" anahtarı; "Seslendir" → oynatıcı
+  + indir. Ton ayarı modelde yok, ekranda yazılı.
+- **Sesten yazıya:** dil, yazım ipucu; mikrofon (tarayıcıda 16 kHz WAV'a çevrilir) ya da dosya; sonuç metin +
+  segment zamanları + güven (Whisper'ın segment log-olasılığı). Kelime zamanı ve konuşmacı ayrımı yok (vLLM / S5).
+- Her sekmede **"Kodu göster"**: aynı ayarların genel ses API'sindeki curl ve Python karşılığı, anahtar yer tutucu.
+- Durumlar: ses rolü yoksa boş durum (operatör açınca çalışır), yükleniyor iskeleti, hata (Türkçe + tekrar dene).
+- Çağrılar portal-api `/api/voice/*` → voice modülü, kullanıcının kısa ömürlü portal anahtarıyla (harcama kuruma).
+
 ### Kullanım
 Dönem seçici, anahtar/model/asistan bazında kırılım, token ve istek grafiği,
 CSV dışa aktarma. Veri LiteLLM `/spend/logs`'tan gelir.

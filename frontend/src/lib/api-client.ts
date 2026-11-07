@@ -72,6 +72,32 @@ export async function apiText(path: string): Promise<string> {
   )
 }
 
+/** İkili yanıt dönen POST (ör. seslendirme): başarıda gövde Blob; hata apiRequest ile aynı biçimde ApiError. */
+export async function apiBlob(path: string, body: unknown, signal?: AbortSignal): Promise<Blob> {
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Hisar-CSRF": "1" },
+      credentials: "same-origin",
+      body: JSON.stringify(body),
+      signal,
+    })
+  } catch (cause) {
+    if (cause instanceof DOMException && cause.name === "AbortError") throw cause
+    throw new ApiError(0, "network_error", null)
+  }
+  if (response.ok) return response.blob()
+  const payload = (await response.json().catch(() => null)) as Partial<ApiErrorBody> | null
+  const fallback = response.status >= 502 && response.status <= 504 ? "service_unavailable" : "unexpected_error"
+  throw new ApiError(
+    response.status,
+    payload?.error?.code ?? fallback,
+    payload?.error?.request_id ?? response.headers.get("x-request-id"),
+    payload?.error?.details ?? []
+  )
+}
+
 export const api = {
   get: <T>(path: string, o?: RequestOptions) => apiRequest<T>("GET", path, o),
   post: <T>(path: string, body?: unknown, o?: RequestOptions) => apiRequest<T>("POST", path, { ...o, body }),
@@ -87,7 +113,13 @@ export const api = {
 export function apiUpload<T>(
   path: string,
   file: File,
-  options: { onProgress?: (fraction: number) => void; signal?: AbortSignal; headers?: Record<string, string> } = {}
+  options: {
+    onProgress?: (fraction: number) => void
+    signal?: AbortSignal
+    headers?: Record<string, string>
+    /** Dosyanın yanında gönderilecek metin alanları (çok parçalı gövde) */
+    fields?: Record<string, string>
+  } = {}
 ): Promise<T> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
@@ -122,6 +154,7 @@ export function apiUpload<T>(
     }
     options.signal?.addEventListener("abort", () => xhr.abort(), { once: true })
     const form = new FormData()
+    for (const [name, value] of Object.entries(options.fields ?? {})) form.append(name, value)
     form.append("file", file, file.name)
     xhr.send(form)
   })
