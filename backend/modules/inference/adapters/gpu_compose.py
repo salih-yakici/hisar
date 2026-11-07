@@ -11,7 +11,7 @@ from pathlib import Path
 
 import yaml
 
-from modules.inference.contract import ModelCatalog
+from modules.inference.contract import AUDIO_KINDS, ModelCatalog
 from modules.inference.domain.catalog import parse
 
 GENERATED = "# ÜRETİLDİ — elle düzenleme. Kaynak: infra/models.toml (make models, ADR-026).\n"
@@ -26,11 +26,18 @@ def render_gpu_compose(raw: dict) -> str:
     server = raw.get("vllm", {}).get("server", {})
     services = {}
     for m in cat.models.values():
-        command = ["--model", f"/models/{m.spec['dir']}", "--served-model-name", m.name,
-                   "--max-model-len", str(m.context), *[str(a) for a in m.spec.get("args", [])],
-                   "--gpu-memory-utilization", f"{float(m.spec['gpu_share']):.2f}"]
-        services[f"vllm-{re.sub(r'[^a-z0-9]+', '-', m.key)}"] = {
-            "image": server["image"],
+        length = [] if m.kind in AUDIO_KINDS else ["--max-model-len", str(m.context)]
+        tail = [*length, *[str(a) for a in m.spec.get("args", [])],
+                "--gpu-memory-utilization", f"{float(m.spec['gpu_share']):.2f}"]
+        if m.spec.get("omni"):      # vLLM-Omni (ADR-088): imajda giriş noktası yok, `vllm serve <yol> --omni`
+            command = ["vllm", "serve", f"/models/{m.spec['dir']}", "--omni", "--served-model-name", m.name,
+                       "--port", "8000", *tail]
+        else:
+            command = ["--model", f"/models/{m.spec['dir']}", "--served-model-name", m.name, *tail]
+        # Kendi kurduğumuz imaj (ör. VoxCPM2): yalnızca yoksa kurulur; her açılışta kurmak temel imajı ağda arar
+        service = {"build": m.spec["build"]} if m.spec.get("build") else {}
+        services[f"vllm-{re.sub(r'[^a-z0-9]+', '-', m.key)}"] = service | {
+            "image": m.spec.get("image", server["image"]),
             "restart": "unless-stopped",
             "ipc": "host",
             "ulimits": {"memlock": -1, "stack": 67108864},

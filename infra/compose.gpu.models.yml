@@ -1,6 +1,6 @@
 # ÜRETİLDİ — elle düzenleme. Kaynak: infra/models.toml (make models, ADR-026).
 # GPU sunucusu vLLM servisleri; compose.gpu.yml ile birlikte: make gpu-up.
-# Bellek payı toplamı: 0.78
+# Bellek payı toplamı: 0.92
 name: hisar-gpu
 services:
   vllm-qwen3-8-27b:
@@ -166,6 +166,89 @@ services:
     - '8192'
     - --gpu-memory-utilization
     - '0.15'
+    deploy:
+      resources:
+        reservations:
+          devices:
+          - driver: nvidia
+            device_ids:
+            - '0'
+            capabilities:
+            - gpu
+    healthcheck:
+      test:
+      - CMD
+      - curl
+      - -fsS
+      - http://localhost:8000/health
+      interval: 30s
+      timeout: 5s
+      start_period: 600s
+  vllm-whisper-large-v3-turbo:
+    image: vllm/vllm-openai:v0.30.0@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90
+    restart: unless-stopped
+    ipc: host
+    ulimits:
+      memlock: -1
+      stack: 67108864
+    volumes:
+    - /data/models:/models:ro
+    environment:
+      HF_HUB_OFFLINE: '1'
+      VLLM_NO_USAGE_STATS: '1'
+    ports:
+    - ${HOST_IP}:8006:8000
+    command:
+    - --model
+    - /models/whisper-large-v3-turbo
+    - --served-model-name
+    - hisar-whisper-large-v3-turbo
+    - --gpu-memory-utilization
+    - '0.03'
+    deploy:
+      resources:
+        reservations:
+          devices:
+          - driver: nvidia
+            device_ids:
+            - '0'
+            capabilities:
+            - gpu
+    healthcheck:
+      test:
+      - CMD
+      - curl
+      - -fsS
+      - http://localhost:8000/health
+      interval: 30s
+      timeout: 5s
+      start_period: 600s
+  vllm-voxcpm2:
+    build: gpu/voxcpm
+    image: hisar-voxcpm2:2.0.3
+    restart: unless-stopped
+    ipc: host
+    ulimits:
+      memlock: -1
+      stack: 67108864
+    volumes:
+    - /data/models:/models:ro
+    environment:
+      HF_HUB_OFFLINE: '1'
+      VLLM_NO_USAGE_STATS: '1'
+    ports:
+    - ${HOST_IP}:8007:8000
+    command:
+    - vllm
+    - serve
+    - /models/VoxCPM2
+    - --omni
+    - --served-model-name
+    - hisar-voxcpm2
+    - --port
+    - '8000'
+    - --gpu-memory-utilization
+    - '0.11'
     deploy:
       resources:
         reservations:

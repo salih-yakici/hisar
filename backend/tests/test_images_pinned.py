@@ -15,6 +15,7 @@ EXEMPT = {
     "${SANDBOX_IMAGE:-hisar-sandbox:2}": "kendi derlememiz (infra/sandbox; taban imaj özetle sabit, ADR-042)",
     "${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:1}": "kendi derlememiz (infra/sandbox/browser; taban Playwright MCP "
                                                          "özetle sabit, ADR-078)",
+    "hisar-voxcpm2:2.0.3": "kendi derlememiz (infra/gpu/voxcpm; taban vLLM-Omni özetle sabit, voxcpm sürüme sabit, ADR-088)",
     "hisar-sandboxd:v1.0.6": "agent-sandbox kaynağından derleme, commit'e sabit (M1 K9; sürümlü resmî imaj yok)",
     "nvcr.io/nvidia/k8s/dcgm-exporter:${DCGM_EXPORTER_TAG}": "sürüm GPU sürücüsüne göre kurulumda seçilir (.env.gpu)",
 }

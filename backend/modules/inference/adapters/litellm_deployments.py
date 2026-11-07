@@ -7,6 +7,18 @@ from modules.inference.contract import ModelCatalog
 from modules.inference.domain.providers import PROVIDERS
 
 DEPLOYMENT_PREFIX = "hisar-"      # LiteLLM veritabanındaki model kimliği: hisar-<ad>; eşitleme yalnızca bunlara dokunur
+# LiteLLM model modu (model_info.mode): sohbet varsayılan
+MODES = {"embedding": "embedding", "rerank": "rerank", "transcription": "audio_transcription", "speech": "audio_speech"}
+
+
+def _cost(kind: str, price_in: float, price_out: float) -> dict:
+    """Liste fiyatı → LiteLLM birim maliyeti: token 1M başına; transkripsiyon 1 dakika → saniye (dosya süresi),
+    TTS 1M karakter → karakter (ADR-088)."""
+    if kind == "transcription":
+        return {"input_cost_per_second": price_in / 60}
+    if kind == "speech":
+        return {"input_cost_per_character": price_in / 1_000_000}
+    return {"input_cost_per_token": price_in / 1_000_000, "output_cost_per_token": price_out / 1_000_000}
 
 
 def deployments(cat: ModelCatalog, prices: Mapping[str, tuple[float, float]] | None = None) -> list[dict]:
@@ -19,13 +31,12 @@ def deployments(cat: ModelCatalog, prices: Mapping[str, tuple[float, float]] | N
         params = PROVIDERS[cat.backend].litellm_params(m)
         if m.customer:          # liste fiyatı → LiteLLM harcaması, bütçeler ve analitik (ADR-030)
             price_in, price_out = prices.get(m.name, (m.price_in, m.price_out))
-            params["input_cost_per_token"] = price_in / 1_000_000
-            params["output_cost_per_token"] = price_out / 1_000_000
+            params |= _cost(m.kind, price_in, price_out)
         names = [m.name] + [alias for role, alias in cat.aliases.items() if cat.roles[role] is m]
         for name in names:                  # takma ad: aynı arka uca ikinci ad (LiteLLM model grubu ayrı)
             info: dict = {"id": f"{DEPLOYMENT_PREFIX}{name}"}
             if m.kind != "chat":
-                info["mode"] = m.kind
+                info["mode"] = MODES[m.kind]
             out.append({"model_name": name, "litellm_params": dict(params), "model_info": info})
     return out
 

@@ -5,7 +5,7 @@ her `speech.audio.delta` olayında base64 PCM16).
 ses süresi), eşzamanlı istekte (1, 4, 8 …) TTFA p50 / p95 ve hata. Dinleme testi için her cümlenin 48 kHz ve telefon
 benzetimli 8 kHz WAV'ı ile puanlama tablosu (dinleme.csv) yazılır. Yalnızca standart kütüphane.
 
-    python3 evals/voice/measure_tts.py --url http://127.0.0.1:8012 --model hisar-voxcpm2 --concurrency 1,4,8
+    python3 evals/voice/run_tts.py --url http://<HOST_IP>:8007 --model hisar-voxcpm2 --concurrency 1,4,8
 """
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ import argparse
 import base64
 import csv
 import json
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -20,7 +21,9 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from audio import duration_s, percentile, sentences, telephone, write_wav
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))     # evals/: ortak ses yardımcıları
+
+from voice_audio import duration_s, percentile, sentences, telephone, write_wav  # noqa: E402
 
 
 @dataclass
@@ -85,7 +88,7 @@ def summary(results: list[Result]) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--url", default="http://127.0.0.1:8012")
+    parser.add_argument("--url", default="http://127.0.0.1:8007")
     parser.add_argument("--model", default="hisar-voxcpm2")
     parser.add_argument("--rate", type=int, default=48000, help="akışın örnekleme hızı (VoxCPM2: 48 kHz)")
     parser.add_argument("--concurrency", default="1,4,8", help="eşzamanlı istek düzeyleri, virgülle")

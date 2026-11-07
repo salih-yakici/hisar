@@ -5,20 +5,23 @@ Girdi: measure_tts.py'nin ürettiği WAV'lar (48 kHz ve telefon benzetimli 8 kHz
 normalleştirmeyle), kategori ve kaynak (48k / 8k / kayıt) başına; istek gecikmesi. TTS → STT turu sesin
 anlaşılırlığını da ölçer: iki modelin hatası birlikte görünür, gerçek kayıtlar STT'yi tek başına gösterir.
 
-    python3 evals/voice/measure_stt.py --url http://127.0.0.1:8011 --model hisar-whisper
+    python3 evals/voice/run_stt.py --url http://<HOST_IP>:8006 --model hisar-whisper-large-v3-turbo
 """
 from __future__ import annotations
 
 import argparse
 import json
 import secrets
+import sys
 import time
 import urllib.error
 import urllib.request
 from collections import defaultdict
 from pathlib import Path
 
-from audio import percentile, sentences, wer
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))     # evals/: ortak ses yardımcıları
+
+from voice_audio import percentile, sentences, wer  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 
@@ -41,8 +44,8 @@ def transcribe(url: str, model: str, wav: bytes, timeout: float) -> tuple[str, f
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--url", default="http://127.0.0.1:8011")
-    parser.add_argument("--model", default="hisar-whisper")
+    parser.add_argument("--url", default="http://127.0.0.1:8006")
+    parser.add_argument("--model", default="hisar-whisper-large-v3-turbo")
     parser.add_argument("--tts-dir", type=Path, default=HERE / "out" / "tts")
     parser.add_argument("--recordings", type=Path, help="gerçek kayıtlar (NN-kategori.wav)")
     parser.add_argument("--timeout", type=float, default=120)

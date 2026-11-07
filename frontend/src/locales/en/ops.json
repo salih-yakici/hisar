@@ -344,5 +344,11 @@
   "{{count}} sorunlu asistan_one": "{{count}} problem assistant",
   "{{count}} sorunlu asistan_other": "{{count}} problem assistants",
   "Sağlık": "Health",
-  "Faturalama": "Billing"
+  "Faturalama": "Billing",
+  "Konuşmadan yazıya": "Speech to text",
+  "Yazıdan sese": "Text to speech",
+  "1 dakika ses": "1 minute of audio",
+  "1M karakter": "1M characters",
+  "Fiyat ({{unit}})": "Price ({{unit}})",
+  "{{unit}} başına. Hemen geçerli olur; geçmiş harcama değişmez. Kurumlar kendi indirimleriyle görür.": "Per {{unit}}. Takes effect immediately; past spend does not change. Tenants see it with their own discounts."
 }

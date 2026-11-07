@@ -11,14 +11,18 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol
 
-ROLES = ("strong", "medium", "judge", "embedding", "reranker", "guard")
-REQUIRED_ROLES = ("strong", "medium", "judge", "embedding")       # reranker / guard isteğe bağlı (yerelde yok)
-# Kurumun anahtarıyla çağrılır → takım izninde olmalı (customer = true); reranker: arama (RR K1)
-TENANT_ROLES = (*REQUIRED_ROLES, "reranker")
+ROLES = ("strong", "medium", "judge", "embedding", "reranker", "guard", "stt", "tts")
+# reranker / guard / stt / tts isteğe bağlı (yerelde yok; ses rolü yoksa ses uçları kapalı, ADR-088)
+REQUIRED_ROLES = ("strong", "medium", "judge", "embedding")
+# Kurumun anahtarıyla çağrılır → takım izninde olmalı (customer = true); reranker: arama (RR K1); stt / tts: ses API'si
+TENANT_ROLES = (*REQUIRED_ROLES, "reranker", "stt", "tts")
 ASSISTANT_ROLES = ("strong", "medium")   # kurumun asistanda seçebileceği roller (bugün; c, §15.10)
 BACKENDS = ("vllm", "ollama")
 CURRENCIES = ("TRY", "USD", "EUR")
-KINDS = ("chat", "embedding", "rerank")
+KINDS = ("chat", "embedding", "rerank", "transcription", "speech")
+# Ses modelleri (ADR-088): bağlam yok; fiyat price_in tek birim (transcription: 1 dakika, speech: 1M karakter);
+# `family` modele özgü bağdaştırıcıyı seçer (voice modülü)
+AUDIO_KINDS = ("transcription", "speech")
 
 
 @dataclass(frozen=True)
@@ -40,9 +44,9 @@ class Model:
     kind: str
     customer: bool
     spec: dict = field(default_factory=dict, compare=False, hash=False)
-    price_in: float = 0.0       # liste fiyatı, 1M girdi tokeni (models.toml [pricing].currency)
-    price_out: float = 0.0      # liste fiyatı, 1M çıktı tokeni
-    context: int = 8192         # bağlam (token): vLLM --max-model-len / Ollama num_ctx; ajan bütçesi (ADR-032)
+    price_in: float = 0.0       # liste fiyatı, 1M girdi tokeni (models.toml [pricing].currency); ses: AUDIO_KINDS
+    price_out: float = 0.0      # liste fiyatı, 1M çıktı tokeni; ses modelinde 0
+    context: int = 8192         # bağlam (token): vLLM --max-model-len / Ollama num_ctx; ajan bütçesi (ADR-032); ses: 0
 
 
 @dataclass(frozen=True)

@@ -7,7 +7,7 @@ import pytest
 from hisar_core.config import INFRA_DIR
 from modules.inference.adapters.gpu_compose import outputs, render_gpu_compose
 from modules.inference.adapters.litellm_deployments import deployments
-from modules.inference.contract import ModelCatalogError
+from modules.inference.contract import AUDIO_KINDS, ModelCatalogError
 from modules.inference.domain.catalog import parse
 
 
@@ -85,6 +85,12 @@ def test_previous_prefix_maps_history_to_current_names():
     (lambda r: r["vllm"]["models"]["qwen3-reranker-0.6b"].update(customer=False), "reranker rolü kurum anahtarıyla"),
     (lambda r: r["vllm"]["models"]["qwen3-reranker-0.6b"].update(rerank_query="yer tutucusuz"), "rerank_query"),
     (lambda r: r["vllm"]["models"]["bge-m3"].update(rerank_document="{document}"), "yalnızca rerank"),
+    (lambda r: r["vllm"]["models"]["voxcpm2"].pop("family"), "family"),
+    (lambda r: r["vllm"]["models"]["voxcpm2"].pop("price_in"), "kurum ses modeli fiyat"),
+    (lambda r: r["vllm"]["models"]["voxcpm2"].update(context=4096), "price_out ve context yok"),
+    (lambda r: r["vllm"]["models"]["voxcpm2"].pop("image"), "image"),
+    (lambda r: r["vllm"]["roles"].update(tts="whisper-large-v3-turbo"), "speech türünde"),
+    (lambda r: r["vllm"]["models"]["whisper-large-v3-turbo"].update(customer=False), "stt rolü kurum anahtarıyla"),
 ])
 def test_invalid_catalog_is_rejected(mutate, message):
     raw = deepcopy(RAW)
@@ -120,7 +126,8 @@ def test_list_price_reaches_litellm_for_customer_models_only(backend):
     assert entries[strong.name]["output_cost_per_token"] == pytest.approx(strong.price_out / 1e6)
     assert entries["hisar-judge"]["input_cost_per_token"] == entries[strong.name]["input_cost_per_token"]
     for m in cat.models.values():
-        assert ("input_cost_per_token" in entries[m.name]) is m.customer
+        if m.kind not in AUDIO_KINDS:
+            assert ("input_cost_per_token" in entries[m.name]) is m.customer
 
 
 @pytest.mark.parametrize("backend", ["vllm", "ollama"])
@@ -140,7 +147,8 @@ def test_context_is_single_source_for_vllm_and_ollama():
     cat = parse(RAW, "vllm")
     compose = render_gpu_compose(RAW)
     for m in cat.models.values():
-        assert f"--max-model-len\n    - '{m.context}'" in compose
+        if m.kind not in AUDIO_KINDS:
+            assert f"--max-model-len\n    - '{m.context}'" in compose
     local = parse(RAW, "ollama")
     entries = _entries(RAW, "ollama")
     strong = local.model("strong")
@@ -187,4 +195,43 @@ def test_unknown_backend_and_missing_ollama_name():
     first = next(iter(raw["ollama"]["models"]))
     del raw["ollama"]["models"][first]["ollama"]
     with pytest.raises(ModelCatalogError, match="ollama"):
+        parse(raw, "ollama")
+
+
+# --- ADR-088: ses modelleri (stt / tts) --------------------------------------------------------------------------
+def test_audio_roles_are_optional_customer_models_priced_per_minute_and_character():
+    """Ses rolü yerelde yok (uçlar kapalı); sunucuda kurum modeli: STT dakika → saniye, TTS 1M karakter → karakter."""
+    assert not parse(RAW, "ollama").has("stt") and not parse(RAW, "ollama").has("tts")
+    cat = parse(RAW, "vllm")
+    stt, tts = cat.model("stt"), cat.model("tts")
+    assert {stt.kind, tts.kind} == {"transcription", "speech"} and stt.context == tts.context == 0
+    assert cat.name("stt") in cat.customer_names() and cat.name("tts") in cat.customer_names()
+    entries = _entries(RAW, "vllm", {stt.name: (0.6, 0)})
+    assert entries[stt.name]["litellm_params"]["input_cost_per_second"] == pytest.approx(0.6 / 60)   # konsol fiyatı
+    assert entries[tts.name]["litellm_params"]["input_cost_per_character"] == pytest.approx(tts.price_in / 1e6)
+    assert "input_cost_per_token" not in entries[tts.name]["litellm_params"]
+    assert entries[stt.name]["model_info"]["mode"] == "audio_transcription"
+    assert entries[tts.name]["model_info"]["mode"] == "audio_speech"
+    assert entries[tts.name]["litellm_params"]["model"].startswith("openai/")          # speech: OpenAI uyumlu yol
+    assert entries[stt.name]["litellm_params"]["model"].startswith("hosted_vllm/")
+
+
+def test_omni_model_is_served_with_its_own_image_and_without_context():
+    """VoxCPM2 vLLM-Omni ile (`vllm serve … --omni`), kendi kurduğumuz imajla; ses modeline --max-model-len gitmez."""
+    import yaml
+    services = yaml.safe_load(render_gpu_compose(RAW))["services"]
+    tts = services["vllm-voxcpm2"]
+    assert tts["image"] == RAW["vllm"]["models"]["voxcpm2"]["image"] and tts["build"] == "gpu/voxcpm"
+    assert tts["command"][:4] == ["vllm", "serve", "/models/VoxCPM2", "--omni"]
+    assert "--max-model-len" not in tts["command"]
+    stt = services["vllm-whisper-large-v3-turbo"]
+    assert stt["image"] == RAW["vllm"]["server"]["image"] and "build" not in stt
+    assert stt["command"][0] == "--model" and "--max-model-len" not in stt["command"]
+
+
+def test_ollama_rejects_audio_models():
+    raw = deepcopy(RAW)
+    raw["ollama"]["models"]["whisper"] = {"kind": "transcription", "family": "whisper", "customer": True,
+                                         "price_in": 1.0, "ollama": "whisper"}
+    with pytest.raises(ModelCatalogError, match="ses modeli sunulmaz"):
         parse(raw, "ollama")

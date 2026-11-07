@@ -29,7 +29,15 @@ import { usePriceHistory, usePrices, useSetPrice } from "../hooks"
 import { priceSchema, toPriceBody, type PriceInput } from "../schemas"
 import type { OpsModelPrice } from "../types"
 
-const KIND: Record<string, string> = { chat: k("Sohbet"), embedding: k("Gömme"), rerank: k("Yeniden sıralama") }
+const KIND: Record<string, string> = {
+  chat: k("Sohbet"),
+  embedding: k("Gömme"),
+  rerank: k("Yeniden sıralama"),
+  transcription: k("Konuşmadan yazıya"),
+  speech: k("Yazıdan sese"),
+}
+/** Ses modellerinde tek fiyat (ADR-088): transkripsiyon dakika, seslendirme 1M karakter; çıktı fiyatı yok. */
+const AUDIO_UNIT: Record<string, string> = { transcription: k("1 dakika ses"), speech: k("1M karakter") }
 
 /** Kurum modellerinin liste fiyatı (ADR-030 eki). Kurumun ödediği = liste × kurum çarpanı (Kurumlar › kurum). */
 export function PricesPanel() {
@@ -64,6 +72,7 @@ function PriceCard({ price, onEdit, onHistory }: { price: OpsModelPrice; onEdit:
   const { t } = useTranslation()
   const formatSpend = useFormatSpend()
   const change = price.last_change
+  const unit = AUDIO_UNIT[price.kind]
   return (
     <li className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -80,14 +89,23 @@ function PriceCard({ price, onEdit, onHistory }: { price: OpsModelPrice; onEdit:
         <Badge variant="secondary">{t(KIND[price.kind] ?? price.kind)}</Badge>
       </div>
       <dl className="grid grid-cols-2 gap-3">
-        <div className="flex flex-col gap-0.5">
-          <dt className="text-xs text-muted-foreground">{t("Girdi · 1M token")}</dt>
-          <dd className="text-lg font-semibold tabular-nums">{formatSpend(price.price_in)}</dd>
-        </div>
-        <div className="flex flex-col gap-0.5">
-          <dt className="text-xs text-muted-foreground">{t("Çıktı · 1M token")}</dt>
-          <dd className="text-lg font-semibold tabular-nums">{formatSpend(price.price_out)}</dd>
-        </div>
+        {unit ? (
+          <div className="flex flex-col gap-0.5">
+            <dt className="text-xs text-muted-foreground">{t(unit)}</dt>
+            <dd className="text-lg font-semibold tabular-nums">{formatSpend(price.price_in)}</dd>
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-col gap-0.5">
+              <dt className="text-xs text-muted-foreground">{t("Girdi · 1M token")}</dt>
+              <dd className="text-lg font-semibold tabular-nums">{formatSpend(price.price_in)}</dd>
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <dt className="text-xs text-muted-foreground">{t("Çıktı · 1M token")}</dt>
+              <dd className="text-lg font-semibold tabular-nums">{formatSpend(price.price_out)}</dd>
+            </div>
+          </>
+        )}
       </dl>
       <p className="text-[13px] text-muted-foreground">
         {change
@@ -120,6 +138,7 @@ function PriceDialog({ price, onClose }: { price: OpsModelPrice; onClose: () => 
     defaultValues: { priceIn: String(price.price_in), priceOut: String(price.price_out), reason: "" },
   })
   const { errors } = form.formState
+  const unit = AUDIO_UNIT[price.kind]
   const submit = form.handleSubmit((v) =>
     save.mutate(
       { model: price.model, body: toPriceBody(v) },
@@ -138,16 +157,31 @@ function PriceDialog({ price, onClose }: { price: OpsModelPrice; onClose: () => 
           <DialogHeader>
             <DialogTitle>{t("{{model}} liste fiyatı", { model: price.model })}</DialogTitle>
             <DialogDescription>
-              {t("1M token başına. Hemen geçerli olur; geçmiş harcama değişmez. Kurumlar kendi indirimleriyle görür.")}
+              {unit
+                ? t(
+                    "{{unit}} başına. Hemen geçerli olur; geçmiş harcama değişmez. Kurumlar kendi indirimleriyle görür.",
+                    {
+                      unit: t(unit),
+                    }
+                  )
+                : t(
+                    "1M token başına. Hemen geçerli olur; geçmiş harcama değişmez. Kurumlar kendi indirimleriyle görür."
+                  )}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField id="price-input" label={t("Girdi (1M token)")} error={errors.priceIn?.message}>
+            <FormField
+              id="price-input"
+              label={unit ? t("Fiyat ({{unit}})", { unit: t(unit) }) : t("Girdi (1M token)")}
+              error={errors.priceIn?.message}
+            >
               {(aria) => <Input id="price-input" inputMode="decimal" {...aria} {...form.register("priceIn")} />}
             </FormField>
-            <FormField id="price-output" label={t("Çıktı (1M token)")} error={errors.priceOut?.message}>
-              {(aria) => <Input id="price-output" inputMode="decimal" {...aria} {...form.register("priceOut")} />}
-            </FormField>
+            {!unit && (
+              <FormField id="price-output" label={t("Çıktı (1M token)")} error={errors.priceOut?.message}>
+                {(aria) => <Input id="price-output" inputMode="decimal" {...aria} {...form.register("priceOut")} />}
+              </FormField>
+            )}
           </div>
           <FormField
             id="price-reason"

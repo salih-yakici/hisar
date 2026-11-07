@@ -1,4 +1,4 @@
-"""Ses PoC ortak araçları (yalnızca standart kütüphane; GPU sunucusunda ek kurulum gerekmez).
+"""Ses ölçümü ortak araçları (evals/voice; yalnızca standart kütüphane; GPU sunucusunda ek kurulum gerekmez).
 
 WAV okuma / yazma, 48 kHz → 8 kHz telefon benzetimi (kaba alçak geçiren + G.711 μ-law gidiş-dönüş), Türkçe metin
 normalleştirme ve kelime hata oranı (WER).
@@ -15,7 +15,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 
 
-def sentences(path: Path = HERE / "sentences_tr.txt") -> list[tuple[str, str]]:
+def sentences(path: Path = HERE / "voice" / "sentences_tr.txt") -> list[tuple[str, str]]:
     """(kategori, cümle) listesi."""
     out = []
     for line in path.read_text(encoding="utf-8").splitlines():

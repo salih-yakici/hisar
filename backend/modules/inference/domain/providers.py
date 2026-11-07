@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from modules.inference.contract import Model, ModelCatalogError
+from modules.inference.contract import AUDIO_KINDS, Model, ModelCatalogError
 
 VLLM_HOST = "gpu-server"            # uygulama sunucusunda LiteLLM'in extra_hosts adı (GPU_HOST_IP)
 GPU_SHARE_MAX = 0.92                # tek kart: payların toplamı (ADR-026)
@@ -25,6 +25,9 @@ class Ollama:
     """Yerel geliştirme: host'taki Ollama (`OLLAMA_BASE`)."""
 
     def validate(self, models: dict[str, Model]) -> None:
+        audio = [m.key for m in models.values() if m.kind in AUDIO_KINDS]
+        if audio:
+            raise ModelCatalogError(f"ollama: ses modeli sunulmaz (ADR-088): {', '.join(audio)}")
         missing = [m.key for m in models.values() if not m.spec.get("ollama")]
         if missing:
             raise ModelCatalogError(f"ollama: model adı (ollama = …) eksik: {', '.join(missing)}")
@@ -45,12 +48,17 @@ class Vllm:
         ports = [m.spec.get("port") for m in models.values()]
         if len(ports) != len(set(ports)) or not all(isinstance(p, int) for p in ports):
             raise ModelCatalogError("vllm: her modelin ayrı bir port'u olmalı")
+        unnamed = [m.key for m in models.values() if m.spec.get("build") and not m.spec.get("image")]
+        if unnamed:     # kurulan imaj adsız kalırsa compose her açılışta yeniden kurar, sürüm belirsiz
+            raise ModelCatalogError(f"vllm: build verilen modele image (ad:sürüm) gerekli: {', '.join(unnamed)}")
         share = sum(float(m.spec.get("gpu_share", 0)) for m in models.values())
         if share > GPU_SHARE_MAX:
             raise ModelCatalogError(f"vllm: gpu_share toplamı {share:.2f} > {GPU_SHARE_MAX} (tek kart, ADR-026)")
 
     def litellm_params(self, model: Model) -> dict:
-        provider = "openai" if model.kind == "chat" else "hosted_vllm"
+        # LiteLLM sağlayıcısı: sohbet ve TTS OpenAI uyumlu yol (speech yalnızca openai uyumlu sağlayıcılarda), diğerleri
+        # hosted_vllm (gömme, sıralama, transkripsiyon)
+        provider = "openai" if model.kind in ("chat", "speech") else "hosted_vllm"
         return {"model": f"{provider}/{model.name}", "api_base": f"http://{VLLM_HOST}:{model.spec['port']}/v1",
                 "api_key": "dummy"}       # vLLM'de kimlik yok; erişim güvenlik duvarıyla (docs/08)
 

@@ -17,6 +17,7 @@ import time
 import tomllib
 import urllib.error
 import urllib.request
+import uuid
 from pathlib import Path
 
 INFRA = Path(__file__).resolve().parent.parent
@@ -132,6 +133,52 @@ def test_guard(port: int, name: str) -> None:
     check(name, "koruma kararı", verdicts)
 
 
+# Ses (ADR-088): TTS cümleyi seslendirir, STT aynı sesi yazıya döker (gidiş-dönüş); TTS modeli yoksa STT denenmez
+SPOKEN = "Merhaba, Hisar destek hattına hoş geldiniz."
+
+
+def raw_post(port: int, path: str, data: bytes, content_type: str, timeout: int = 180) -> tuple[bytes, float]:
+    req = urllib.request.Request(f"http://{host()}:{port}{path}", data=data, headers={"Content-Type": content_type})
+    t = time.perf_counter()
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        out = r.read()
+    return out, time.perf_counter() - t
+
+
+def speak(port: int, name: str) -> tuple[bytes, float]:
+    body = json.dumps({"model": name, "input": SPOKEN, "voice": "default", "response_format": "wav"}).encode()
+    return raw_post(port, "/v1/audio/speech", body, "application/json")
+
+
+def test_speech(port: int, name: str) -> None:
+    def audio():
+        wav, dt = speak(port, name)
+        assert wav[:4] == b"RIFF" and len(wav) > 16_000, f"WAV değil ya da boş ({len(wav)} bayt)"
+        return f"{dt:.2f} sn, {len(wav) // 1024} KB WAV"
+
+    check(name, "seslendirme", audio)
+
+
+def test_transcription(port: int, name: str) -> None:
+    tts = next(((k, m) for k, m in MODELS.items() if m["kind"] == "speech"), None)
+
+    def roundtrip():
+        assert tts, "TTS modeli yok (models.toml)"
+        wav, _ = speak(tts[1]["port"], f"{PREFIX}-{tts[0]}")
+        boundary = uuid.uuid4().hex
+        parts = [f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
+                 for k, v in (("model", name), ("language", "tr"))]
+        parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="a.wav"\r\n'
+                     f"Content-Type: audio/wav\r\n\r\n".encode() + wav + b"\r\n")
+        out, dt = raw_post(port, "/v1/audio/transcriptions", b"".join(parts) + f"--{boundary}--\r\n".encode(),
+                           f"multipart/form-data; boundary={boundary}")
+        text = json.loads(out)["text"]
+        assert "hoş geldiniz" in text.lower(), f"beklenmeyen metin: {text!r}"
+        return f"{dt:.2f} sn → {text.strip()!r}"
+
+    check(name, "yazıya dökme (TTS → STT)", roundtrip)
+
+
 def main(selected: list[str]) -> int:
     print(f"Hedef: {host()}  (models.toml, önek {PREFIX})")
     for key, m in MODELS.items():
@@ -157,6 +204,10 @@ def main(selected: list[str]) -> int:
             test_embedding(port, name)
         elif m["kind"] == "rerank":
             test_rerank(port, name)
+        elif m["kind"] == "speech":
+            test_speech(port, name)
+        elif m["kind"] == "transcription":
+            test_transcription(port, name)
     failed = [r for r in RESULTS if not r[2]]
     print(f"\nÖzet: {len(RESULTS) - len(failed)} başarılı, {len(failed)} hatalı")
     return 1 if failed else 0

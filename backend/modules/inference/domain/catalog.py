@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 
 from modules.inference.contract import (
+    AUDIO_KINDS,
     CURRENCIES,
     KINDS,
     REQUIRED_ROLES,
@@ -41,13 +42,17 @@ def parse(raw: dict, backend: str) -> ModelCatalog:
         if spec.get("kind") not in KINDS:
             raise ModelCatalogError(f"{key}: kind {KINDS} olmalı")
         customer = bool(spec.get("customer", False))
+        audio = spec["kind"] in AUDIO_KINDS
         prices = [spec.get("price_in"), spec.get("price_out")]
-        if customer and any(v is None for v in prices):
+        if audio:
+            _audio_spec(key, spec, customer)
+            prices[1] = 0
+        elif customer and any(v is None for v in prices):
             raise ModelCatalogError(f"{key}: kurum modeli fiyat ister (price_in, price_out; 1M token)")
         if any(v is not None and (isinstance(v, bool) or not isinstance(v, int | float) or v < 0) for v in prices):
             raise ModelCatalogError(f"{key}: fiyat negatif olmayan sayı olmalı")
-        context = spec.get("context")
-        if isinstance(context, bool) or not isinstance(context, int) or not 512 <= context <= 1_048_576:
+        context = 0 if audio else spec.get("context")
+        if not audio and (isinstance(context, bool) or not isinstance(context, int) or not 512 <= context <= 1_048_576):
             raise ModelCatalogError(f"{key}: context (bağlam, token) 512–1048576 tam sayı olmalı")
         if "--max-model-len" in [str(a) for a in spec.get("args", [])]:
             raise ModelCatalogError(f"{key}: --max-model-len args'ta değil, context alanında (tek kaynak)")
@@ -87,7 +92,7 @@ def parse(raw: dict, backend: str) -> ModelCatalog:
     if missing:
         raise ModelCatalogError(f"{backend}: zorunlu roller eksik: {', '.join(missing)}")
     expected = {"strong": "chat", "medium": "chat", "judge": "chat", "embedding": "embedding",
-                "reranker": "rerank", "guard": "chat"}
+                "reranker": "rerank", "guard": "chat", "stt": "transcription", "tts": "speech"}
     for role, model in roles.items():
         if role in TENANT_ROLES and not model.customer:
             raise ModelCatalogError(f"{role} rolü kurum anahtarıyla çağrılır; {model.key} customer = true olmalı")
@@ -95,3 +100,14 @@ def parse(raw: dict, backend: str) -> ModelCatalog:
             raise ModelCatalogError(f"{role} rolü {expected[role]} türünde model ister ({model.key}: {model.kind})")
     PROVIDERS[backend].validate(models)
     return ModelCatalog(prefix, backend, models, roles, aliases, currency, fallbacks, tuple(previous))
+
+
+def _audio_spec(key: str, spec: dict, customer: bool) -> None:
+    """Ses modeli (ADR-088): `family` bağdaştırıcıyı seçer; tek fiyat (price_in) — transcription 1 dakika, speech
+    1M karakter; bağlam ve çıktı fiyatı yok."""
+    if not isinstance(spec.get("family"), str) or not _KEY.fullmatch(spec["family"]):
+        raise ModelCatalogError(f"{key}: ses modeli family ister (ör. whisper, voxcpm)")
+    if customer and spec.get("price_in") is None:
+        raise ModelCatalogError(f"{key}: kurum ses modeli fiyat ister (price_in: 1 dk ya da 1M karakter)")
+    if "price_out" in spec or "context" in spec:
+        raise ModelCatalogError(f"{key}: ses modelinde price_out ve context yok")
