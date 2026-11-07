@@ -1205,6 +1205,10 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `collection_not_found` | 404 | Asistana bağlanacak koleksiyon kiracıda yok |
 | `document_limit_reached` | 409 | Koleksiyonda `documents_per_collection` dolu |
 | `document_too_large` | 413 | Dosya `document_max_bytes`'ı aşıyor |
+| `audio_too_large` | 413 | Ses API'si: dosya `stt_file_max_bytes`'ı aşıyor (ADR-088) |
+| `text_too_long` | 413 | Ses API'si: seslendirme metni `tts_input_chars`'ı aşıyor; metni parçalara böl (ADR-088) |
+| `unknown_voice` | 422 | Ses API'si: ses katalogda yok (`GET /v1/audio/voices`; ADR-088) |
+| `speech_unavailable` | 503 | Ses API'si: bu kurulumda `stt` / `tts` rolü tanımlı değil (yerel geliştirme; ADR-088) |
 | `unsupported_document_type` | 415 | Desteklenmeyen tür veya uzantı/içerik uyuşmuyor |
 | `document_conflict` | 409 | Aynı ada eşzamanlı yükleme / doküman bu sırada değişti; tekrar dene |
 | `storage_unavailable` | 502 | Nesne deposuna (RustFS) ulaşılamıyor |

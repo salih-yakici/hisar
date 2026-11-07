@@ -160,6 +160,8 @@ class Limit(StrEnum):
     USER_MONTHLY_TOKENS = "user_monthly_tokens"                   # KK: kişi başına aylık token (0 = sınırsız)
     USER_BUDGET_WARN_PCT = "user_budget_warn_pct"                 # KK: kişiye uyarı eşiği (aylık sınırın yüzdesi)
     VALUE_MINUTES_PER_RUN = "value_minutes_per_run"               # KK-C: değer raporu, bir işin önerilen kazancı (dk)
+    STT_FILE_MAX_BYTES = "stt_file_max_bytes"                     # ADR-088: ses API'sine yüklenen ses dosyası
+    TTS_INPUT_CHARS = "tts_input_chars"                           # ADR-088: tek seslendirme isteğinin metni
 
 
 _GLOBAL = {

@@ -1,0 +1,73 @@
+"""voice sözleşmesi (ANAYASA §2, B2; ADR-088): hizmet olarak STT / TTS.
+
+Kod model adını bilmez: `stt` / `tts` rolleri `infra/models.toml`'dan, modele özgü farklar ailenin bağdaştırıcısında
+(`ports.Transcriber` / `ports.Synthesizer`, `models.toml` `family`). Genel API (voice-service), ileride portal (S2) ve
+ses ajanı (harness, S6) aynı sözleşmeyi kullanır: sözlük, rıza, filigran ve denetim tek yoldan uygulanır.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Protocol
+
+from modules.inference.contract import AudioStream  # noqa: F401 — sözleşmenin parçası (TTS çıktısı)
+from modules.platform.contract import ApiKeyIdentity
+
+TRANSCRIPT_FORMATS = ("json", "text", "srt", "verbose_json", "vtt")      # OpenAI uyumlu yanıt biçimleri
+TIMESTAMP_GRANULARITIES = ("word", "segment")                          # yalnızca verbose_json ile
+VOICE_TAGS = ("cagri_merkezi", "duyuru", "anlatim")                    # ses kataloğu kullanım alanları
+DEFAULT_VOICE = "varsayilan"                                           # katalogda her zaman bulunan ses
+
+
+@dataclass(frozen=True)
+class Voice:
+    """Kataloğun sesi (dışarıya görünen); modeldeki karşılığı (`engine_voice`) dışarı verilmez."""
+    id: str
+    name: str
+    description: str
+    tags: tuple[str, ...]
+    language: str
+
+
+@dataclass(frozen=True)
+class TranscriptionRequest:
+    audio: bytes
+    filename: str
+    content_type: str
+    response_format: str = "json"
+    language: str | None = None             # ISO 639-1; boşsa model algılar
+    prompt: str | None = None               # yazım ipucu (kurum kelimeleri; S3 sözlüğü buraya eklenir)
+    temperature: float | None = None
+    timestamps: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Transcript:
+    body: bytes                              # istenen biçimde (json / text / srt / vtt / verbose_json)
+    media_type: str
+
+
+@dataclass(frozen=True)
+class SpeechRequest:
+    text: str
+    voice: str = DEFAULT_VOICE
+    response_format: str = "wav"
+    speed: float = 1.0
+
+
+@dataclass(frozen=True)
+class Availability:
+    stt: bool
+    tts: bool
+
+
+class Speech(Protocol):
+    """Ses işlemleri kurum anahtarıyla (ADR-009). Hata AppError: speech_unavailable (503), validation_error (422),
+    audio_too_large (413), text_too_long (413), unknown_voice (422) ve geçidin kodları."""
+
+    def availability(self) -> Availability: ...
+
+    def voices(self) -> list[Voice]: ...
+
+    async def transcribe(self, caller: ApiKeyIdentity, request: TranscriptionRequest) -> Transcript: ...
+
+    async def synthesize(self, caller: ApiKeyIdentity, request: SpeechRequest) -> AudioStream: ...

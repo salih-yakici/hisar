@@ -1,0 +1,9 @@
+# Ses kataloğu (ADR-088, SES): dışarıya görünen ses → modeldeki karşılığı. engine_voice dışarı verilmez.
+# Yeni hazır ses: rızası alınmış kayıt modelin ses kayıt defterine yüklenir (S4 akışı), buraya bir dosya eklenir.
+id: varsayilan
+name: Varsayılan
+description: Modelin kendi sesi; kayıt gerektirmez.
+tags: [cagri_merkezi, duyuru, anlatim]
+language: tr
+family: voxcpm
+engine_voice: default

@@ -1,0 +1,119 @@
+"""Genel ses API'si (ADR-088): anahtar uçta, kısıt ve ses kataloğu serviste, ses akış olarak döner; rol yoksa 503."""
+import tomllib
+import uuid
+
+import httpx
+import pytest
+
+from hisar_core.config import INFRA_DIR
+from hisar_core.errors import AppError
+from hisar_core.limits import Limit
+from modules.inference.domain.catalog import parse
+from modules.platform.contract import ApiKeyIdentity
+from modules.voice.adapters.engines import build_engines
+from modules.voice.adapters.yaml_voices import load_voices
+from modules.voice.services.speech_service import SpeechService
+from tests.modules.voice.test_engines import Gateway
+
+T = uuid.uuid4()
+KEY = ApiKeyIdentity("sk-kurum", T, "team-1", "uygulama", {})
+RAW = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
+VOICES = load_voices(INFRA_DIR.parent / "catalog" / "voices")
+AUTH = {"authorization": "Bearer sk-kurum"}
+
+
+class Keys:
+    async def authenticate(self, key):
+        if key != "sk-kurum":
+            raise AppError("invalid_api_key", 401, "geçersiz")
+        return KEY
+
+
+class Limits:
+    values = {Limit.STT_FILE_MAX_BYTES: 1000, Limit.TTS_INPUT_CHARS: 20}
+
+    async def get(self, tenant_id, limit):
+        assert tenant_id == T
+        return self.values[limit]
+
+
+def _client(backend="vllm"):
+    from apps.voice_service.main import create_app
+    gateway = Gateway()
+    app = create_app()
+    cat = parse(RAW, backend)
+    app.state.api_keys = Keys()
+    app.state.speech = SpeechService(*build_engines(cat, gateway), VOICES, Limits())
+    app.state.models = {r: cat.name(r) for r in ("stt", "tts") if cat.has(r)}
+
+    async def ceiling(tenant_id):
+        return 1000
+    app.state.stt_ceiling = ceiling
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t"), gateway
+
+
+async def test_routes_require_a_valid_bearer_key():
+    client, _ = _client()
+    async with client as c:
+        assert (await c.get("/v1/audio/voices")).status_code == 401
+        r = await c.get("/v1/audio/voices", headers={"authorization": "Bearer yanlis"})
+        assert (r.status_code, r.json()["error"]["code"]) == (401, "invalid_api_key")
+
+
+async def test_voices_list_hides_the_engine_voice():
+    client, _ = _client()
+    async with client as c:
+        r = await c.get("/v1/audio/voices", headers=AUTH)
+    assert r.status_code == 200 and r.json()["voices"][0]["id"] == "varsayilan"
+    assert "engine_voice" not in r.json()["voices"][0] and "family" not in r.json()["voices"][0]
+
+
+async def test_speech_streams_audio_and_ignores_the_openai_model_name():
+    client, gateway = _client()
+    async with client as c:
+        r = await c.post("/v1/audio/speech", headers=AUTH, json={"model": "tts-1", "input": "Merhaba"})
+    assert r.status_code == 200 and r.content == b"RIFF" and r.headers["content-type"] == "audio/wav"
+    assert r.headers["x-hisar-model"] == parse(RAW, "vllm").name("tts")
+    key, model, body = gateway.tts
+    assert key == "sk-kurum" and model == parse(RAW, "vllm").name("tts") and body["voice"] == "default"
+
+
+@pytest.mark.parametrize("body,status,code", [
+    ({"input": "x" * 21}, 413, "text_too_long"),                         # kurum kısıtı (tts_input_chars)
+    ({"input": "Merhaba", "voice": "alloy"}, 422, "unknown_voice"),
+    ({"input": "Merhaba", "response_format": "aac"}, 422, "validation_error"),
+])
+async def test_speech_rejections(body, status, code):
+    client, gateway = _client()
+    async with client as c:
+        r = await c.post("/v1/audio/speech", headers=AUTH, json=body)
+    assert (r.status_code, r.json()["error"]["code"]) == (status, code) and not hasattr(gateway, "tts")
+
+
+async def test_transcription_passes_form_fields_and_returns_the_gateway_body():
+    client, gateway = _client()
+    async with client as c:
+        r = await c.post("/v1/audio/transcriptions", headers=AUTH, files={"file": ("a.wav", b"RIFF....", "audio/wav")},
+                         data={"model": "whisper-1", "language": "tr", "prompt": "KVKK, SGK"})
+    assert r.status_code == 200 and r.json() == {"text": "merhaba"}
+    key, model, filename, fields = gateway.stt
+    assert (key, model, filename) == ("sk-kurum", parse(RAW, "vllm").name("stt"), "a.wav")
+    assert fields == {"response_format": "json", "language": "tr", "prompt": "KVKK, SGK"}
+
+
+async def test_transcription_size_limit_is_checked_before_reading_the_body():
+    client, gateway = _client()
+    async with client as c:
+        r = await c.post("/v1/audio/transcriptions", headers=AUTH,
+                         files={"file": ("a.wav", b"x" * 70_000, "audio/wav")})
+    assert (r.status_code, r.json()["error"]["code"]) == (413, "audio_too_large") and not hasattr(gateway, "stt")
+
+
+async def test_local_backend_has_no_audio_roles_and_answers_503():
+    client, _ = _client("ollama")
+    async with client as c:
+        r = await c.post("/v1/audio/speech", headers=AUTH, json={"input": "Merhaba"})
+        assert (r.status_code, r.json()["error"]["code"]) == (503, "speech_unavailable")
+        r = await c.post("/v1/audio/transcriptions", headers=AUTH, files={"file": ("a.wav", b"RIFF", "audio/wav")})
+        assert (r.status_code, r.json()["error"]["code"]) == (503, "speech_unavailable")
+        assert (await c.get("/v1/audio/voices", headers=AUTH)).json() == {"voices": []}

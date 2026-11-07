@@ -24,6 +24,7 @@ PROCESS_MODULES = {
                         "marketplace"},             # M6: bileşime taşındı; platform çıkarıldıkça SQL kalmaz (K2)
     "apps/ops_api": {"platform", "inference", "connections", "marketplace"},
     "apps/agent_service": {"harness"},
+    "apps/voice_service": {"voice"},
     "apps/ingest_worker": {"knowledge"},
     "api_bridge": {"connections"},
 }

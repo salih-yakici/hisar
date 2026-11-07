@@ -193,5 +193,9 @@
   "İzin listesi çok uzun: alan adlarının toplam uzunluğu sınırı aşıyor. Uzun adlar yerine joker kullan (*.firma.com.tr) ya da kullanılmayanları kaldır.": "The allow list is too long: the total length of the domains exceeds the limit. Use a wildcard instead of long names (*.company.com) or remove domains you no longer need.",
   "Bu ayki kullanım sınırın doldu. Yeni ay başında açılır; acilse kurum yöneticinden sınırı artırmasını iste.": "You've reached this month's usage limit. It resets at the start of next month; if it's urgent, ask your organization admin to raise it.",
   "Bu işlem ikinci onay bekliyor. Başka bir yönetici onaylayınca çalıştırabilirsin.": "This action is waiting for a second approval. You can run it once another admin approves.",
-  "İkinci onay isteyen işlem düzenlenemez. Vazgeç ve asistandan düzeltilmiş hâlini iste.": "An action that needs a second approval can't be edited. Cancel and ask the assistant for a corrected version."
+  "İkinci onay isteyen işlem düzenlenemez. Vazgeç ve asistandan düzeltilmiş hâlini iste.": "An action that needs a second approval can't be edited. Cancel and ask the assistant for a corrected version.",
+  "Ses dosyası çok büyük. Kaydı bölüp parça parça gönder.": "The audio file is too large. Split the recording and send it in parts.",
+  "Metin çok uzun. Metni parçalara bölüp ayrı ayrı seslendir.": "The text is too long. Split it and synthesize the parts separately.",
+  "Bu ses bulunamadı. Ses listesinden bir ses seç.": "This voice was not found. Pick a voice from the list.",
+  "Ses hizmeti bu kurulumda kapalı. Operatörden ses modellerini açmasını iste.": "The speech service is off in this installation. Ask the operator to enable the speech models."
 }

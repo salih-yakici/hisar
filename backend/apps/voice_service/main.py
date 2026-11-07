@@ -1,0 +1,60 @@
+"""voice-service süreci (voice; ADR-088): genel ses API'si, uçlar `modules/voice`'ta."""
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+import httpx
+from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from apps.voice_service.config import get_voice_settings
+from apps.voice_service.dependencies import build_speech, model_names
+from hisar_core import errors, metrics
+from hisar_core.config import docs_urls
+from hisar_core.db import make_engine
+from hisar_core.limits import Limit, load_defaults
+from hisar_core.log import configure_logging
+from modules.platform.adapters.litellm_keys import LiteLLMApiKeys
+from modules.platform.adapters.pg_limits import PgTenantLimits
+from modules.platform.adapters.pg_tenant_guard import PgTenantGuard
+from modules.voice.api import health, public
+
+log = logging.getLogger("hisar.voice")
+
+
+def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
+    """`transport` yalnızca testlerde sahte LiteLLM vermek için."""
+    settings = get_voice_settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        engine = make_engine()
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+        limits = PgTenantLimits(sessions, load_defaults(settings.limits_file))
+
+        async def stt_ceiling(tenant_id):
+            return await limits.get(tenant_id, Limit.STT_FILE_MAX_BYTES)
+        try:
+            async with httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=30.0,
+                                         transport=transport) as client:
+                app.state.api_keys = LiteLLMApiKeys(client, PgTenantGuard(sessions))
+                app.state.speech = build_speech(settings, client, limits)
+                app.state.models = model_names(settings)
+                app.state.stt_ceiling = stt_ceiling
+                available = app.state.speech.availability()
+                if not (available.stt or available.tts):
+                    log.warning("voice.roles_missing")       # yerelde beklenen: stt / tts rolü yok, uçlar 503
+                with metrics.serve(settings.metrics_port):
+                    yield
+        finally:
+            await engine.dispose()
+
+    app = FastAPI(title="Hisar voice-service", lifespan=lifespan, **docs_urls(settings.expose_api_docs))
+    errors.install(app, "voice-service", settings.metrics_port)
+    app.include_router(health.router)
+    app.include_router(public.router)
+    return app
+
+
+configure_logging("voice-service")  # yalnızca uvicorn giriş noktası; testler create_app() kullanır
+app = create_app()

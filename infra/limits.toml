@@ -143,6 +143,8 @@ threads_per_key = 1000              # API anahtarı başına açık thread (Agen
 user_monthly_tokens = 0              # KK: kişi başına aylık token (portal sohbeti, önizleme, görev); 0 = sınırsız, kurum sahibi Analitik'ten
 value_minutes_per_run = 10           # KK-C: değer raporunda bir işin önerilen tahmini kazancı (dk); asistan başına Analitik'ten
 user_budget_warn_pct = 80            # KK: kişiye "aylık sınırına yaklaştın" uyarısı bu yüzdede
+stt_file_max_bytes = 26214400       # ADR-088: 25 MB — ses API'sine yüklenen ses dosyası (OpenAI ile aynı)
+tts_input_chars = 4000              # ADR-088: tek seslendirme isteğinin metni (karakter); uzun metin parçalara bölünür
 background_runs_per_tenant = 20     # kuyrukta + süren arka plan koşusu (/v1/runs ve thread koşuları; H20)
 marketplace_enabled = 0             # MP: 1 → kurum ajan pazaryerini görür; bu aşamada kapalı altyapı (kiracı bazında açılır)
 installations_per_tenant = 20       # MP: kurumun kurulu ajan paketi sayısı

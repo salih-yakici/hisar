@@ -143,6 +143,8 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `user_monthly_tokens` | tenant | 0 | agent-service koşu başında: kişinin bu takvim ayındaki (Europe/Istanbul) tokenı (`runs.user_subject`) sınıra ulaştıysa `user_budget_exceeded` 429; onay kararıyla devam engellenmez; yalnızca üyeyi temsil eden anahtar (sohbet, önizleme, görev). 0 = sınırsız; kurum sahibi Analitik › Kullanıcılar'dan (aralık 0–1 milyar) | **KK — uygulanıyor** |
 | `value_minutes_per_run` | tenant | 10 | portal-api değer raporu: asistanın "bir iş kaç dakika kazandırır" değeri yoksa önerilen varsayılan (tahmini süre = iş × dakika); asistan başına Analitik › Değer'den | **KK-C — uygulanıyor** |
 | `user_budget_warn_pct` | tenant | 80 | portal sohbeti: kişi bu orana gelince yazı kutusunun üstünde uyarı (`GET /usage/me`); aralık 50–100 | **KK — uygulanıyor** |
+| `stt_file_max_bytes` | tenant | 26214400 | voice-service `POST /v1/audio/transcriptions`: yüklenen ses dosyası (25 MB); aşan istek `audio_too_large` 413 (gövde okunmadan, Content-Length) | **SES S1 — uygulanıyor** |
+| `tts_input_chars` | tenant | 4000 | voice-service `POST /v1/audio/speech`: tek isteğin metni; aşan istek `text_too_long` 413 (uzun metni parçalara böl) | **SES S1 — uygulanıyor** |
 | `tasks_per_user` | tenant | 5 | portal-api `POST /tasks`: üyenin kendi görevleri (yöneticide yok; kurum sınırı yine geçerli) | **OT O2 — uygulanıyor** |
 | `task_triggers_per_hour` | tenant | 60 | görev olay tetiği (`/v1/tasks/…/trigger`), görev başına saatlik; dolunca 429 | **OT O2 — uygulanıyor** |
 | `task_approval_ttl_s` | tenant | 86400 | `task` kanalında onay bekleyen yazma işleminin ömrü (agent-service); dolunca işlem düşer | **OT O2 — uygulanıyor** |

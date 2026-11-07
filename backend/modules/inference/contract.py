@@ -7,6 +7,7 @@ dosyaları verir (`modules.inference.adapters.toml_catalog.catalog`).
 """
 from __future__ import annotations
 
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol
@@ -133,6 +134,27 @@ class RerankGateway(Protocol):
         """Her dokümanın ilgililik puanı, girdiyle aynı sırada. Hata: RerankUnavailable."""
         ...
 
+
+
+# --- Ses (ADR-088): stt / tts rolleri için model geçidi ----------------------------------------------------------
+@dataclass(frozen=True)
+class AudioStream:
+    """Geçitten gelen ses (TTS): parçalar akar; `aclose` bağlantıyı bırakır (yanıt bitince ya da kesilince)."""
+    media_type: str
+    chunks: AsyncIterator[bytes]
+    aclose: Callable[[], Awaitable[None]]
+
+
+class AudioGateway(Protocol):
+    """Ses çağrıları kurum anahtarıyla (ADR-009); içerik loglanmaz. Hata AppError — eşleme geçit uygulamasında, ham
+    geçit mesajı aktarılmaz (takım, bütçe, iç ad sızabilir)."""
+
+    async def transcribe(self, key: str, model: str, audio: bytes, filename: str, content_type: str,
+                         fields: Mapping[str, str | list[str]]) -> tuple[bytes, str]:
+        """(gövde, içerik türü); gövde istenen biçimde (json, text, srt, vtt, verbose_json)."""
+        ...
+
+    async def speech(self, key: str, model: str, body: Mapping[str, object]) -> AudioStream: ...
 
 # --- Fiyat (ADR-030 eki): liste fiyatı, 1M token, platform para biriminde; operatör konsolundan, geçmişli ----------
 

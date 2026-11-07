@@ -350,5 +350,7 @@
   "1 dakika ses": "1 minute of audio",
   "1M karakter": "1M characters",
   "Fiyat ({{unit}})": "Price ({{unit}})",
-  "{{unit}} başına. Hemen geçerli olur; geçmiş harcama değişmez. Kurumlar kendi indirimleriyle görür.": "Per {{unit}}. Takes effect immediately; past spend does not change. Tenants see it with their own discounts."
+  "{{unit}} başına. Hemen geçerli olur; geçmiş harcama değişmez. Kurumlar kendi indirimleriyle görür.": "Per {{unit}}. Takes effect immediately; past spend does not change. Tenants see it with their own discounts.",
+  "Ses API'si: ses dosyası boyutu": "Speech API: audio file size",
+  "Ses API'si: seslendirme metni (karakter)": "Speech API: text to speak (characters)"
 }

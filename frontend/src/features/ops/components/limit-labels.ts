@@ -52,6 +52,8 @@ export const LABELS: Record<string, [string, "tokens" | "bytes" | "days" | "seco
   user_monthly_tokens: [k("Kişi başına aylık token (0 = sınırsız)"), "tokens"],
   user_budget_warn_pct: [k("Kişiye uyarı eşiği (%)"), "count"],
   value_minutes_per_run: [k("Değer raporu: bir işin önerilen kazancı (dk)"), "count"],
+  stt_file_max_bytes: [k("Ses API'si: ses dosyası boyutu"), "bytes"],
+  tts_input_chars: [k("Ses API'si: seslendirme metni (karakter)"), "count"],
   tasks_per_tenant: [k("Görev (0 = kurumda kapalı)"), "count"],
   tasks_per_user: [k("Kullanıcı başına görev"), "count"],
   task_runs_per_day: [k("Günde görev koşusu"), "count"],
