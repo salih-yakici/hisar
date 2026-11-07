@@ -787,6 +787,20 @@ Kurumun internet kipi (IE, ADR-081): `allowlist` kipinde `allow` satırları, `o
 Konuşmanın kalıcı sandbox çalışma alanı tabloda değil, sandbox kümesinde (M1 adım 5): claim `w-<konuşma>`'nın diski,
 `sandbox_workspace_ttl_min` sonra denetleyici siler. `conversations.id` artık portal-api'de önceden seçilebilir.
 
+## Ses sözlüğü (göç 0085, SES S3, ADR-088)
+
+```sql
+CREATE TABLE voice_lexicon_entries (                   -- voice modülü; RLS + FORCE, hisar_ro kapalı
+  tenant_id, id, kind (tts | stt), term (1–80), reading (yalnızca tts, 1–200), case_sensitive, note,
+  created_by, created_at, updated_at,
+  UNIQUE INDEX (tenant_id, kind, lower(term))
+);
+```
+
+`tts`: seslendirmede yazılış okunuşa çevrilir (Türkçe okunuş kurallarından önce; ek okunuşa uyar). `stt`: yazıya
+dökmede Whisper ipucu metnine (kullanıcının ipucundan önce, 600 karakter payı). Sözlük servis içinde kurum başına 60 sn
+önbellekte. Değişiklik denetimde `voice.lexicon_added / _updated / _removed` (yalnızca tür; yazılış yazılmaz).
+
 ## Dört göz (göç 0045, ADR-052)
 
 ```sql

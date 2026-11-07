@@ -535,6 +535,13 @@ ekranları):
 - Durumlar: ses rolü yoksa boş durum (operatör açınca çalışır), yükleniyor iskeleti, hata (Türkçe + tekrar dene).
 - Çağrılar portal-api `/api/voice/*` → voice modülü, kullanıcının kısa ömürlü portal anahtarıyla (harcama kuruma).
 
+### Ses sözlüğü (SES S3)
+
+"Ses › Sözlük" (`/voice/lexicon`): iki sekme — **Telaffuz** (yazılış → okunuş, isteğe bağlı harf duyarlılığı, not;
+"Dinle" okunuşu o anda seslendirir) ve **Tanınacak kelimeler** (Whisper ipucu). Ekleme formu üstte, liste altta; satırda
+düzenle / sil (silmede satır içi onay, odak "Vazgeç"te). Okuma herkes, yazma owner/admin (üye boş durumda "yöneticin
+ekleyebilir"). Değişiklik API, stüdyo ve ses ajanında en geç bir dakikada geçerli; ekranda yazılı.
+
 ### Kullanım
 Dönem seçici, anahtar/model/asistan bazında kırılım, token ve istek grafiği,
 CSV dışa aktarma. Veri LiteLLM `/spend/logs`'tan gelir.

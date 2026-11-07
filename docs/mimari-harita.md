@@ -116,7 +116,7 @@ outbox olayıyla yayılır (B4); altyapı port arkasında (B5).
 | **connections** | Dış sistem bağlantıları ve oradaki kurallar | MCP ve REST bağlantıları, araç kataloğu, **kurum araç kuralları** (izin / onay / reddet / kendisi yapsın / ikinci kişi), kullanıcı başına kimlik (OAuth) | `mcp_connections` `mcp_tools` `api_connections` `tool_rules` `mcp_user_links` | evet |
 | **sandbox** | Kod ve tarayıcıyı yalıtılmış çalıştırır | Yalıtılmış kod, tarayıcı, ağ çıkışı, çalışma alanı | `tenant_sandbox_domains` `tenant_sandbox_internet` | evet |
 | **conversations** | Portal sohbetlerinin kaydı ve içgörüsü | Portal konuşmaları, ekler, geri bildirim, soru içgörüleri, konuşma özeti | `conversations` `conversation_messages` `message_feedback` `question_*` | portal içinde |
-| **voice** | Ses platformu: STT / TTS hizmeti, ses kataloğu (ileride sözlük, klonlama + rıza, filigran, toplu transkripsiyon, ses ajanı, santral) | Ses rolleri (`stt` / `tts`) inference'tan; modele özgü fark `SpeechEngine` bağdaştırıcısında (`models.toml` `family`) | S1'de yok (S2–S7'de eklenir) | **evet** |
+| **voice** | Ses platformu: STT / TTS hizmeti, ses kataloğu (ileride sözlük, klonlama + rıza, filigran, toplu transkripsiyon, ses ajanı, santral) | Ses rolleri (`stt` / `tts`) inference'tan; modele özgü fark `SpeechEngine` bağdaştırıcısında (`models.toml` `family`) | `voice_lexicon_entries` (S3) | **evet** |
 | **marketplace** | Hazır ajan paketlerinin dağıtımı (kapalı) | Mühürlü ajan paketleri, kurulum (kapalı altyapı) | `publishers` `agent_packages` `installations` | evet |
 
 Paylaşılan çekirdek `hisar_core`: yapılandırma, DB oturumu ve kiracı bağlamı, hata biçimi, Principal, log, metrik,

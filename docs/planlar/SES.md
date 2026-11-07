@@ -13,7 +13,8 @@ Durum: **0. aşama bitti** (ölçüm aşağıda); **S1–S8 planı onaylı; S1 k
 (`make gpu-fetch` + `gpu-pull` + `gpu-up`, `models-sync`, `up-app`, `gpu-smoke`, uçların API anahtarıyla denemesi).
 S1 kapsam notu: eşzamanlı akış sınırı (`voice_concurrent_streams`, yeni Redis kullanıcısı) S6'ya kaydı.
 S1 sunucuda doğrulandı (2026-11-07: TTS, STT, ses listesi API anahtarıyla). **S2 kodu bitti** (Türkçe okunuş kendi kodumuz,
-okunuş önizlemesi, Ses Stüdyosu); TTS harcaması 0 yazılıyor — karar S8'de (ADR-088 eki). Her aşama kendi ayrıntılı planıyla (dosya dosya
+okunuş önizlemesi, Ses Stüdyosu); TTS harcaması 0 yazılıyor — karar S8'de (ADR-088 eki).
+**S3 kodu bitti** (kurum sözlüğü: telaffuz + tanınacak kelime, `voice_lexicon_entries`, Ses › Sözlük). Her aşama kendi ayrıntılı planıyla (dosya dosya
 adımlar) → TL onayı → kod → adım başı commit.
 
 ## Modelden bağımsızlık

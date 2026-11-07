@@ -6,6 +6,9 @@ export type VoiceAvailability = S["AvailabilityOut"]
 export type Voice = S["VoiceOut"]
 export type ReadingChange = S["ChangeOut"]
 export type Reading = S["NormalizeOut"]
+export type LexiconEntry = S["LexiconOut"]
+export type LexiconInput = S["LexiconIn"]
+export type LexiconKind = "tts" | "stt"
 
 /** Stüdyonun seslendirme ayarları (genel API'deki /v1/audio/speech gövdesiyle aynı alanlar). */
 export interface SpeechSettings {
