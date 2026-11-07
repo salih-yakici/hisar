@@ -3518,3 +3518,38 @@ bulamazsa koşu kilitlenir).
 `GateProbe` (salt okuma), uygulaması `RedisGateProbe` (süresi dolmamış kira ve sinyali taze bekleyen, `ZCOUNT`);
 ops-api `GET /ops/capacity` (operatör). Redis'te `ops` kullanıcısına `%R~gate:*` ve `zcount` (yazma yok).
 
+---
+
+## ADR-088 — Ses hizmetleri: Whisper + VoxCPM2, voice modülü ve voice-service (SES, 2026-11-07)
+
+**Bağlam.** STT / TTS hizmet olarak, ses stüdyosu, klonlama, ses ajanı ve santral istendi (TL, 2026-11-06 / 07);
+veri binadan çıkmamalı. 0. aşama ölçümü (docs/planlar/SES.md): VoxCPM2 TTFA p95 4 eşzamanlıda 338 ms, RTF 0,19;
+Whisper turbo WER 48 kHz 0,141 / 8 kHz 0,149 (rakam ↔ yazı ve tek uydurma hariç 0,076 / 0,083).
+
+**Karar.**
+1. **Modeller kendi GPU'muzda, roller `stt` / `tts`** (`models.toml`, zorunlu değil — yerelde tanımsız, uçlar kapalı).
+   STT Whisper large-v3-turbo (vLLM, MIT), TTS VoxCPM2 (vLLM-Omni, Apache-2.0; `voxcpm` paketi bağımlılıksız
+   eklenir — modelin kendi kodu, yama değil). Model türleri `transcription` / `speech`.
+2. **Model geçidi LiteLLM** (§16 "ASR / TTS model geçidinden"): ses çağrıları kurum anahtarıyla LiteLLM'in ses
+   uçlarından; bütçe, harcama (STT saniye, TTS karakter) ve model izni LiteLLM'in mekanizması.
+3. **Yeni modül `voice` ve süreç `voice-service`:** OpenAI uyumlu `/v1/audio/transcriptions`, `/v1/audio/speech`,
+   `/v1/audio/voices`. Müşteri LiteLLM'e doğrudan değil voice-service'e gelir: sözlük, Türkçe metin düzeltme, ses
+   izni, rıza, filigran ve denetim API'de ve ajanlarda aynı yoldan (S2–S4).
+4. **Modelden bağımsızlık:** kod rolü bilir; modele özgü farklar `SpeechEngine` bağdaştırıcısında, `models.toml`
+   `family` alanıyla seçilir (`whisper`, `voxcpm`). Model değişimi = katalog + gerekirse bağdaştırıcı.
+5. **Sesler:** vLLM-Omni'nin kendi ses kayıt defteri (yükle / listele / sil, diskte kalıcı); istekte yalnızca ses
+   adı. S1'de hazır ses modelin `default` sesi; kurum sesleri ve rızası S4.
+
+**Bilinen sınır (TL, 2026-11-07: "s6 geldiğinde akışlı ve akışsız sürece karar verelim").** LiteLLM v1.103.4 ses
+yolu `stream` parametresini iletmez, sesi tamamlanınca gönderir: TTS akışsız (ilk ses = cümlenin üretim süresi,
+kısa cümlede ~0,25–0,4 sn). API ve toplu işte yeterli; ses ajanı (S6) için akışlı yol (LiteLLM pass-through ya da
+yeni sürüm) ölçülerek TL'ye seçenek olarak gelir.
+
+**Reddedilenler.** Bulut STT / TTS (veri çıkar) · XTTS-v2, Fish Speech, MMS-TTS (ticari olmayan lisans) · ses
+isteklerini LiteLLM'i atlayıp doğrudan vLLM-Omni'ye göndermek (bütçe, harcama, hız sınırı geçit dışında kalır,
+§16'ya aykırı; TL 2026-11-07) · Whisper large-v3 (TL: turbo ile devam, gerekirse sonra) · kendi akış döngümüz (S6'da
+Pipecat).
+
+**Geri dönüş koşulu.** Türkçe kalite (dinleme < 4/5 ya da gerçek kayıtta WER > eşik) → katalogda model değişir
+(Chatterbox / large-v3), kod değişmez. Telefon trafiği GPU'yu doldurursa ikinci GPU.
+

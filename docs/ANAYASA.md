@@ -88,6 +88,7 @@ kurulmaz; TL "sil" ya da "plana bağla" kararı verir.
 | **connections** (bağlantılar) | MCP ve REST API bağlantıları, araç kataloğu, kurum araç kuralları, operatör onay kuyruğu | `mcp_connections` `mcp_tools` `mcp_review_queue` `api_connections` `api_operations` `tool_rules` `mcp_oauth_clients` `mcp_user_links` | evet |
 | **sandbox** | Yalıtılmış kod çalıştırma, ağ çıkışı, çalışma alanı | `tenant_sandbox_domains`, `tenant_sandbox_internet` | evet |
 | **conversations** (sohbet) | Portal konuşmaları, ekler, geri bildirim, soru içgörüleri | `conversations` `conversation_messages` `conversation_summaries` `conversation_attachments` `message_feedback` `assistant_questions` `question_topics` `question_insights` | portal içinde |
+| **voice** (ses; SES, ADR-088) | Hizmet olarak STT / TTS (OpenAI uyumlu ses uçları), ses kataloğu, Türkçe metin düzeltme, sözlük, kurum sesi ve klon rızası, filigran, sentez denetimi, toplu transkripsiyon, ses kanalı ve santral eşlemesi; modele özgü farklar `SpeechEngine` bağdaştırıcısında (`models.toml` `family`) | S1'de tablo yok; tabloları aşamasında buraya eklenir (S2–S7, docs/planlar/SES.md) | **Evet** — kendi API'si, kurum anahtarıyla "Speech as a Service" |
 | **marketplace** (ajan pazaryeri; MP, ADR-062) | Yayıncı, mühürlü ajan paketi ve sürümleri, görünürlük, kurumun kurulumu ve yapılandırma değerleri; bu aşamada kapalı altyapı (`marketplace_enabled`) | `publishers` `agent_packages` `package_versions` `package_audience` `installations` | evet — paket katalogu ve kurulum sözleşmesi (içerik yalnızca harness'te açılır) |
 
 Yeni tablo, bir modüle atanmadan eklenmez (§13 bitti tanımı; tablo sahipliği testi yeni tabloyu da ister).
@@ -110,7 +111,7 @@ tabidir.
 conversations, evaluation; connections, knowledge ve inference yönetim uçları), `ops-api` (`apps/ops_api`, M6: operatör
 konsolu ve CLI — platform ve inference, fiyat, kiracı onayı), `litellm` (inference veri düzlemi), `agent-service` + `runs-worker` + `webhook-worker` (`apps/agent_service`, M7: harness), `rag-service` + `ingest-worker` (`apps/ingest_worker`, M7)
 (knowledge; rag-service genel RAG API'sini de sunar, M2; ingest-worker conversations'ın soru konusu gömmesini ve
-saklamasını, connections'ın araç kataloğu gömmesini de bağlar — kodları modüllerde), `api-bridge` (connections; `apps/api_bridge`, M3), `sandbox-service` + `sandbox-egress` (sandbox; sandbox kümesinde, M1). Bir süreç birden çok modülü
+saklamasını, connections'ın araç kataloğu gömmesini de bağlar — kodları modüllerde), `api-bridge` (connections; `apps/api_bridge`, M3), `voice-service` (voice; `apps/voice_service`, ADR-088: genel ses API'si), `sandbox-service` + `sandbox-egress` (sandbox; sandbox kümesinde, M1). Bir süreç birden çok modülü
 barındırabilir; bir modülün kodu birden çok süreçte koşabilir. **Bileşim (M6):** portalın router'ları ve şemaları
 `apps/portal_api/api/<modül>/`'de modül başına, bağlaması `apps/portal_api/wiring/<modül>.py`'de; SQL ve kural sahip
 modülde, router modülün servisini çağırır.
@@ -431,10 +432,10 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Vektör indeksi | pgvector | yürürlükte (port `VectorIndex`, M2) | `VectorIndex` → Qdrant / Milvus |
 | | Graf indeksi (GraphRAG) | — | yok | `GraphIndex` → Neo4j vb. |
 | | Model geçidi | LiteLLM (imaj, özetle sabit; PyPI paketi kullanılmaz; çekirdek MIT, `enterprise/` ticari — kullanılan özelliğin lisansı doğrulanır) | yürürlükte | `ModelGateway`; yapılandırma `infra/models.toml`'dan |
-| | Model sunumu | vLLM (sunucu), Ollama (yerel) | yürürlükte | `infra/models.toml` → LiteLLM |
+| | Model sunumu | vLLM (sunucu), Ollama (yerel); ses (TTS) vLLM-Omni (sunucu, imaj özetle sabit; modelin kendi paketi bağımlılıksız eklenir, `infra/gpu/voxcpm/`) | yürürlükte (vLLM-Omni: ADR-088) | `infra/models.toml` → LiteLLM |
 | | Dış (frontier) modeller | LiteLLM sağlayıcısı | kapalı (mekanizmayla, H18); açma koşulları §7.13, açık kalemler (b, d, f) §16 | §7.13 |
 | | Kişisel veri maskeleme | kendi Türkçe tanıyıcılarımız (TCKN, IBAN …) ve kurum koruyucuları (LiteLLM `custom_code`) | yürürlükte | Presidio: yok — dış model açma kararıyla değerlendirilir (K13/K14) |
-| | Ses (ASR / TTS) | — | yok | model geçidi üzerinden `Speech` portu |
+| | Ses (ASR / TTS) | Whisper large-v3-turbo (vLLM) ve VoxCPM2 (vLLM-Omni); roller `stt` / `tts`, LiteLLM ses uçlarından | yürürlükte (ADR-088) | voice `Speech` sözleşmesi, `SpeechEngine` portu (model ailesi bağdaştırıcısı) |
 | | Kimlik sağlayıcı | Keycloak | yürürlükte | OIDC (standart) |
 | | E-posta, sır kutusu | SMTP, AES-GCM (`cryptography`) | yürürlükte | `Notifier`, `SecretBox` |
 | | Asimetrik mühür (pazaryeri paketi) | X25519 + HKDF-SHA256 + AES-GCM (`cryptography`); gizli anahtar yalnızca harness süreçlerinde, kurulum kanaryası aynı sırla HMAC | yürürlükte (MP, ADR-062) | `SealedBox` / `SealedBoxOpener` (`hisar_core/sealedbox.py`) |
@@ -850,7 +851,7 @@ otonom iş akışları, Voice, araç kataloğu, FineTune Lab, faturalama, çok b
 | Ortak koruyucu (koruma kuralları kurum sayısından bağımsız) | platform | Kurum başına LiteLLM koruyucusu yerine kuralları takım üst verisinden okuyan tek koruyucu (geçit içi kod `user_api_key_team_metadata` / takım adını görüyor, ölçüldü KR); maskeleme kendi kodumuza geçeceği için §6 istisnası ve ADR-019 kararı | kurum başına 2 koruyucu; sınır `LITELLM_MAX_CALLBACKS`, uzlaştırıcı + `GuardrailsNotLoaded` (KR) | koruması açık 300 kurum, ya da sunucuda koruyucu başına istek yükü toplamda > 100 ms, ya da sızıntı yüzünden `GuardrailsNotLoaded` (ADR-019 eki KR) |
 | Ajanlar arası protokol (A2A): asistanı dış ajan platformlarına açmak, dış ajanı çağırmak | harness | Harness `Runs` sözleşmesi üstünde ince A2A sunucusu (ajan kartı = yayındaki asistan, görev = koşu); istemci tarafı dış ajan bağlantı türü olarak connections'ta (MCP / REST emsali). Alt asistan zinciri süreç içinde kalır (LangGraph alt çizgesi) | yok; dışa açılım OpenAI uyumlu `/v1/chat/completions`, `/v1/runs`, Agent Protocol (`/agent/threads`) | kurum talebi + TL kararı (ADR-018 notu; UX1, 2026-10-16) |
 | Otonom iş akışları | harness | İş akışı grafiği (LangGraph), tetikleyiciler (zaman, olay), otonomi kademesi (politika ara katmanı) | onaylı yazma | 2028 |
-| Voice | voice (yeni) | Ses oturumu + gerçek zamanlı taşıma; ASR / TTS model geçidinden; harness'a olay akışıyla (§6.1 Ç7) | yok | 2027 1Ç |
+| Voice | voice | Ses oturumu + gerçek zamanlı taşıma; ASR / TTS model geçidinden; harness'a olay akışıyla (§6.1 Ç7) | S1: STT / TTS API (ADR-088); ses ajanı S6 | açıldı (TL, 2026-11-07; SES) |
 | Araç kataloğu (kuruma açılan araçlar) | catalog (yeni) | `Provisioner` portu (Compose → Kubernetes), kurulum sagası, SSO, ölçüm | yok | 2027 1Y |
 | FineTune Lab | finetune (yeni) | Veri knowledge sözleşmesinden, iş GPU zamanlayıcı portundan, model inference kataloğuna | yok | 2028 |
 | Çok dilli / ayrı dağıtım birimli olay yayını | platform | `Jobs` portuna RabbitMQ adaptörü + outbox aktarıcısı (§8) | yok | farklı dilde tüketici ya da ölçülen sınır (iş/s, bekleme p95, DB yükü; değerler H17 ADR'sinde) |
@@ -858,7 +859,7 @@ otonom iş akışları, Voice, araç kataloğu, FineTune Lab, faturalama, çok b
 | Sandbox ölçeği | sandbox | `SandboxCluster` portu (agent-sandbox): çok düğüm, Kata, pod anlık görüntüsü, boyut uygulayan disk sağlayıcı (kalıcı alanın çalıştırma içi sınırı), `sandboxd` kimlik doğrulaması (proje eklerse) | tek düğüm k3s, `local-path`, gVisor | ölçülen eşzamanlılık / düğüm belleği ya da kurum talebi + TL kararı |
 | Çok bölge, kurum içi kurulum | dağıtım (modül değil) | Bölge başına tam yığın, kiracı bir bölgeye sabit (`tenant_directory`), §7.15 | tek bölge | 2029 |
 
-Gelecekteki modüller (voice, catalog, finetune) açıldıklarında §2 tablosuna tablolarıyla eklenir; o güne kadar
+Gelecekteki modüller (catalog, finetune; voice 2026-11-07'de açıldı) açıldıklarında §2 tablosuna tablolarıyla eklenir; o güne kadar
 koda iskelet olarak bile girmez.
 
 ---
