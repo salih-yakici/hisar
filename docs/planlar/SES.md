@@ -1,12 +1,71 @@
-# SES — Ses hizmetleri, sesli asistan ve dijital santral
+# SES — Ses platformu: hizmet olarak STT/TTS, ses stüdyosu, klonlama, ses ajanları ve dijital santral
 
 TL (2026-11-06): STT ve TTS modellerini hizmet olarak sunmak; sesli asistanlar için altyapı; portal asistanlarında
 istenirse sesle çalışma; Asterisk ile dijital santral, isteyen müşteri kendi santralini bağlar. TTS seçimi TL:
 "VoxCPM2 … Bunu kullan bence". 0. aşama onayı: "Evet başla".
 
-Durum: **0. aşama (ölçüm) hazır**; sonraki aşamalar ölçüm raporu ve ADR-088 kararından sonra ayrı plan onayıyla.
+TL (2026-11-07): STT turbo ile devam ("Bildiğim bir model … şimdilik ölçmeyelim … Gerekirse modelleri ilerde
+değişiriz"); uçlar modelden bağımsız; platformda ses stüdyosu, kütüphane, klonlama (rıza + dört göz + filigran),
+sözlük, ses ajanları (harness), toplu transkripsiyon, kullanım ve denetim. Plan onayı: "onaylıyorum mevcut renklerle
+devam et, ancak ses stüdyosuna magenta gibi biraz böyle renklerde ekle."
 
-## Katmanlar
+Durum: **0. aşama bitti** (ölçüm aşağıda); **S1–S8 planı onaylı**. Her aşama kendi ayrıntılı planıyla (dosya dosya
+adımlar) → TL onayı → kod → adım başı commit.
+
+## Modelden bağımsızlık
+
+- Kod yalnızca **rolü** bilir: `stt`, `tts` (değişmez: model rolü, ADR-026). Rol → model `infra/models.toml`'da.
+- Modele özgü farklar (klon parametresi, örnekleme hızı, ses listesi, zaman damgası biçimi) `voice` modülündeki
+  `SpeechEngine` portunun **bağdaştırıcısında**; bağdaştırıcı `models.toml` `family` alanıyla seçilir
+  (`whisper`, `voxcpm`). Model değişince: `models.toml` + gerekirse yeni bağdaştırıcı. Dış API, portal, rıza ve
+  sözlük kodu değişmez.
+
+## Mimari
+
+- **Modül `voice`** (anayasa §2'ye eklenir): sesler, rızalar, örnek kayıtlar, sözlük, toplu işler, ses kanalı
+  ayarları, santral eşlemesi ve sentez denetim kaydı tabloları onun. Yalnızca contract'larla konuşur: inference
+  (rol ve katalog), harness (ajan koşusu), studio (asistan tanımı), platform (kurum, kullanıcı, anahtar, denetim).
+  Durum değişikliği outbox olayıyla (ör. `voice.revoked` → ajan ve API sesi anında kapatır).
+- **Süreç `voice-service`** (anayasa §2 süreç listesine eklenir): OpenAI uyumlu `/v1/audio/transcriptions`,
+  `/v1/audio/speech`, `/v1/audio/voices` ve toplu iş uçları. API LiteLLM'e doğrudan gitmez: sözlük, Türkçe metin
+  düzeltme, ses izni, rıza, filigran ve denetim API'de ve ajanlarda aynı yoldan uygulanır. Arkada LiteLLM rol adıyla;
+  harcama / bütçe LiteLLM'in mekanizması.
+- **Port arkasında:** toplu iş kuyruğu (DBOS), ses dosyaları (kurumun nesne deposu), filigran (`Watermarker`).
+- **Değişmezler:** ses içeriktir, loglanmaz; denetimde yalnızca üst veri (kim, hangi ses, ne zaman, kaç karakter /
+  saniye). Klon ses biyometrik veri: açık rıza, dört göz onayı, geri çekme. Kısıtlar `limits.toml`; her tabloda
+  kiracı süzgeci + RLS.
+- **Arayüz:** tek konsol, kenar menüde "Ses" › Stüdyo · Kütüphane · Sözlük · Toplu işler · Kullanım; ses ajanı
+  asistan ekranında sekme (ayrı ajan tasarımcısı yok). Renkler mevcut tasarım DNA'sı; **Ses Stüdyosu'na magenta
+  vurgu** (TL) — S2'de `docs/design-dna.md`'ye ses vurgu tokenı olarak eklenir (açık/koyu tema, kontrast denetimi).
+
+## Aşamalar (S1–S8)
+
+| # | Aşama | İçerik |
+|---|---|---|
+| S1 | Temel ve API | ADR-088 + anayasa (voice modülü, voice-service, §8 vLLM-Omni); `models.toml` `stt` (Whisper large-v3-turbo, 0,03) ve `tts` (VoxCPM2, 0,11) — toplam pay 0,92; `SpeechEngine` bağdaştırıcıları; OpenAI uyumlu uçlar; hazır sesler (etiketli); dakika / karakter ölçümü ve fiyat; kısıtlar; Traefik; `gpu-smoke` ses denemesi; PoC compose silinir |
+| S2 | Ses Stüdyosu + Türkçe okunuş | Türkçe metin düzeltme (tutar, tarih, saat, kısaltma, IP) ve okunuş önizlemesi; TTS denemesi (ses, hız, ton); STT (mikrofon / dosya, kelime zamanlaması, güven); "Kodu göster" (curl / Python); magenta vurgu |
+| S3 | Sözlük ve telaffuz | TTS: ürün adı, kısaltma, sayı okuma kuralı; STT: kurum kelimeleri (Whisper ipucu metni); bir kez tanımlanır, API ve ajanlarda geçerli |
+| S4 | Kütüphane, klonlama, rıza, filigran | Kurum sesleri (Taslak / Rıza bekliyor / Onaylı / Askıda), kullanım izni (proje, anahtar), kullanım geçmişi; sihirbaz: ses sahibine bağlantı → kendi cihazında rıza + rastgele doğrulama cümlesini sesli okuma (STT doğrular) → örnek kayıt (canlı kalite) → önizleme → ikinci yönetici onayı; geri çekme her yerde anında; her sentezde filigran + denetim; "Bu ses bizde mi üretildi?" |
+| S5 | Toplu transkripsiyon ve analitik | DBOS kuyruğu, yükleme / bağlı kaynak, indirimli gece penceresi; transkript + `strong` rolüyle özet, duygu, konu |
+| S6 | Ses ajanları (harness) | Asistanda "Ses kanalı": ses, araya girme, sessizlik süresi, insana aktarma; Pipecat oturumu; tarayıcıdan test çağrısı (WebSocket); STT / LLM / TTS ayrı ms göstergesi; sesli kanalda yazma aracı yok |
+| S7 | Telefon | Asterisk (ayrı profil), müşteri SIP trunk'ı (operatör onaylı, IP izin listesi, TLS/SRTP), numara → asistan, temsilciye aktarma, kayıt varsayılan kapalı |
+| S8 | Kullanım ve maliyet | Dakika / karakter, eşzamanlı kanal – paket sınırı, zirve saat grafiği (sayaçlar S1'den birikir) |
+
+Sıra: S1 → S8 tablo sırasıyla (S8, S5'ten sonra). Demo önceliği ses ajanıysa S3'ten sonra S6'ya geçilebilir.
+
+Aday hazır çözümler (aşamasında lisans ve olgunluk doğrulanarak TL'ye): filigran AudioSeal (MIT), konuşmacı ayrımı
+pyannote (model erişimi kayıtlı; gerekirse S2 sonrası), Türkçe sayı okuma `num2words` (LGPL, kütüphane), ses oturumu
+Pipecat (BSD-2), santral Asterisk (GPLv2, ayrı süreç).
+
+## 0. aşama ölçümü (2026-11-06, GPU sunucusu, paylaşımlı kip)
+
+- TTS VoxCPM2 (pay 0,11): TTFA p50 / p95 tek 179 / 202 ms, eşzamanlı 4 206 / 338 ms, 8 348 / 594 ms; RTF p95 4'te
+  0,19, 8'de 0,26. TL dinleme: "sesler düzgün", sayı / kısaltma okunuşu doğru. Eşik geçti.
+- STT Whisper large-v3-turbo (pay 0,03; girdi TTS çıktısı): WER 48 kHz 0,141, telefon 8 kHz 0,149; rakam ↔ yazı
+  farkı hariç 0,107 / 0,114, tek uydurma ("Altyazı M.K.") hariç 0,076 / 0,083. Hatalar kısaltma ve sayıda (KVKK,
+  SGK, VPN, IP); TL kararı turbo ile devam, kısaltmalar S3 sözlüğüyle (ipucu metni) iyileştirilir.
+
+## Eski katmanlar (0. aşama taslağı; yerini yukarıdaki mimari aldı)
 
 | Katman | Ne | Nerede |
 |---|---|---|
@@ -32,20 +91,6 @@ giriş/çıkış kanalıdır (ADR-086 deseni: kanal tetikler, koşu tek runner'd
 
 `pipecat-asterisk` topluluk paketinin lisansı belirsiz: kullanılmaz; Asterisk bağlantısı Pipecat'in WebSocket
 taşıyıcısı + Asterisk'in yerleşik `chan_websocket` / AudioSocket'iyle.
-
-## Aşamalar
-
-0. **Ölçüm (bu commit):** `evals/voice/` — Türkçe 30 cümlelik set, TTS gecikme / eşzamanlılık / dinleme, STT WER
-   (48 kHz, telefon benzetimi, gerçek kayıt), GPU belleği. TL GPU sunucusunda koşar (`evals/voice/README.md`).
-1. **Speech-as-a-Service:** `models.toml` `stt` / `tts` rolleri, `compose.gpu.yml` servisleri, LiteLLM yolları, kurum
-   kısıtları (`stt_minutes_per_month`, `tts_chars_per_month`, eşzamanlı akış), API anahtarı kapsamı, portal kullanım
-   kartı, docs/03.
-2. **Portal sesi:** Playground ve sohbet ekranında mikrofon (bas-konuş, sonra sürekli), cevap seslendirme; asistan
-   ayarında "Sesle çalışır" ve ses seçimi. WebRTC yerine ilk sürümde WebSocket.
-3. **Telefon:** Asterisk servisi (compose, ayrı profil), müşteri SIP trunk tanımı (operatör onaylı), DID → asistan,
-   çağrı kaydı yok (varsayılan), çağrı özeti sohbet olarak. Telefonda yazma araçları **yok** (onay kartı gösterilemez);
-   aktarım ve "insana bağla" var.
-4. **Genişleme:** dış aramalı kampanya, ses klonlama (izinli, kurum başına), çoklu dil.
 
 ## Güvenlik ve uyum
 
