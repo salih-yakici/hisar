@@ -3553,3 +3553,14 @@ Pipecat).
 **Geri dönüş koşulu.** Türkçe kalite (dinleme < 4/5 ya da gerçek kayıtta WER > eşik) → katalogda model değişir
 (Chatterbox / large-v3), kod değişmez. Telefon trafiği GPU'yu doldurursa ikinci GPU.
 
+**Ek (2026-11-07, S2): Türkçe metin düzeltme kendi kodumuz** (TL: "kendi kodumuzu yaz … İlerde ek bir şey gerekirse
+kendimiz güncelleriz"). Seslendirmeden önce sayı, tutar, tarih, saat, yüzde, kısaltma ve IP okunuşa çevrilir
+(`modules/voice/domain`). §6'ya bilinçli istisna; adaylar denendi / incelendi:
+- `num2words` 0.5.14 (LGPL): Türkçe çıktı bitişik ("binikiyüzellidört", "onbeş"), ayırma seçeneği yok (kaynakta
+  bakıldı), tutarda para birimi yok; çıktıyı bölmek yama olurdu.
+- `damga` 1.0.5 (Apache-2.0, WFST): ilk sürümü 2026-10-17 — olgunluk yok.
+- `turkificate` 0.2.0 (MIT): proje adresi doldurulmamış, kaynağı belirsiz.
+Türkçe sayı okuma kısa ve düzenli; tarih, saat, tutar ve kısaltma kuralları her durumda bizim yazacağımız kurallardı.
+Geri dönüş: olgun, bakımlı bir Türkçe metin düzeltme kütüphanesi çıkarsa (bizim test setimizi geçerek) yerine konur;
+çağıran kod `normalize()` sözleşmesini bilir.
+

@@ -436,6 +436,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Dış (frontier) modeller | LiteLLM sağlayıcısı | kapalı (mekanizmayla, H18); açma koşulları §7.13, açık kalemler (b, d, f) §16 | §7.13 |
 | | Kişisel veri maskeleme | kendi Türkçe tanıyıcılarımız (TCKN, IBAN …) ve kurum koruyucuları (LiteLLM `custom_code`) | yürürlükte | Presidio: yok — dış model açma kararıyla değerlendirilir (K13/K14) |
 | | Ses (ASR / TTS) | Whisper large-v3-turbo (vLLM) ve VoxCPM2 (vLLM-Omni); roller `stt` / `tts`, LiteLLM ses uçlarından | yürürlükte (ADR-088) | voice `Speech` sözleşmesi, `SpeechEngine` portu (model ailesi bağdaştırıcısı) |
+| | Türkçe metin düzeltme (TTS okunuşu) | kendi kodumuz (`modules/voice/domain`) — §6 istisnası: num2words Türkçeyi bitişik yazıyor, olgun Türkçe kütüphane yok (ADR-088 eki) | yürürlükte (SES S2) | `normalize()`; olgun kütüphane çıkarsa test setiyle değiştirilir |
 | | Kimlik sağlayıcı | Keycloak | yürürlükte | OIDC (standart) |
 | | E-posta, sır kutusu | SMTP, AES-GCM (`cryptography`) | yürürlükte | `Notifier`, `SecretBox` |
 | | Asimetrik mühür (pazaryeri paketi) | X25519 + HKDF-SHA256 + AES-GCM (`cryptography`); gizli anahtar yalnızca harness süreçlerinde, kurulum kanaryası aynı sırla HMAC | yürürlükte (MP, ADR-062) | `SealedBox` / `SealedBoxOpener` (`hisar_core/sealedbox.py`) |
