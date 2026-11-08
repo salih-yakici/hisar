@@ -1,5 +1,9 @@
-"""portal-api bağlaması — voice (SES S2): Ses Stüdyosu genel API ile aynı servisten (ADR-088), süreç içinden; çağrı
-kullanıcının kısa ömürlü portal anahtarıyla (platform `CallKeys`, portal sohbetiyle aynı) — harcama kuruma, kişiyle."""
+"""portal-api bağlaması — voice (SES S2–S4a): Ses Stüdyosu genel API ile aynı servisten (ADR-088), süreç içinden; çağrı
+kullanıcının kısa ömürlü portal anahtarıyla (platform `CallKeys`, portal sohbetiyle aynı) — harcama kuruma, kişiyle.
+Kurum sesleri (S4a): kütüphane yönetimi ve girişsiz rıza akışı; örnekler `voice` kovasında (portal-voice kullanıcısı),
+modelin kayıt defteri `SpeakerRegistry`'den (vLLM-Omni; yerelde yok)."""
+from uuid import UUID
+
 from fastapi import Depends, Request
 
 from apps.portal_api.adapters.search_key import PortalSearchKeys
@@ -7,20 +11,63 @@ from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import get_call_keys, get_scope
 from apps.portal_api.wiring.transaction import PgTenantScope
+from hisar_core.errors import AppError
 from hisar_core.identity import Principal
+from hisar_core.objectstore import S3Bucket, S3Config
 from modules.inference.adapters.litellm_audio import LiteLLMAudio
+from modules.inference.adapters.omni_speakers import speaker_registry
 from modules.inference.adapters.toml_catalog import catalog
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.contract import ApiKeyIdentity, CallKeys
 from modules.voice.adapters.engines import build_engines
 from modules.voice.adapters.pg_lexicon import CachedLexicon, PgLexiconStore
+from modules.voice.adapters.pg_library import PgVoiceStore
+from modules.voice.adapters.s3_audio import S3AudioObjects
 from modules.voice.adapters.yaml_voices import load_voices
-from modules.voice.contract import Lexicon, Speech
+from modules.voice.contract import Consent, Lexicon, Speech, VoiceLibrary
+from modules.voice.services.consent_service import ConsentService
 from modules.voice.services.lexicon_service import LexiconService
+from modules.voice.services.library_service import VoiceLibraryService
+from modules.voice.services.speakers import SpeakerSync
 from modules.voice.services.speech_service import SpeechService
 
 SPEECH_TIMEOUT_S = 120.0
+CONSENT_SUBJECT = "ses-rizasi"          # rıza cümlesini yazıya döken çağrının kimliği (harcama kuruma)
+
+
+class _NoObjects:
+    """`voice` kovasının sırrı tanımsız: kayıt alınamaz (okuma / silme yok sayılır)."""
+
+    async def put(self, key, data, content_type):
+        raise AppError("speech_unavailable", 503, "Ses kayıtları için nesne deposu tanımlı değil (VOICE_FILES_SECRET)")
+
+    async def get(self, key):
+        return None
+
+    async def delete(self, keys):
+        return None
+
+
+def _objects(state):
+    if getattr(state, "voice_objects", None) is None:
+        s = get_portal_settings()
+        state.voice_objects = _NoObjects() if not s.voice_files_secret else S3AudioObjects(S3Bucket(
+            S3Config(s.objectstore_endpoint, s.voice_files_user, s.voice_files_secret, s.objectstore_secure),
+            s.voice_bucket))
+    return state.voice_objects
+
+
+def _speakers(state) -> SpeakerSync:
+    if getattr(state, "voice_speakers", None) is None:
+        s = get_portal_settings()
+        state.voice_speakers = SpeakerSync(speaker_registry(catalog(s.models_file, s.model_backend), state.http),
+                                           _objects(state))
+    return state.voice_speakers
+
+
+def _limits(state) -> PgTenantLimits:
+    return PgTenantLimits(state.sessions, state.limit_defaults)
 
 
 def get_speech(request: Request) -> Speech:
@@ -30,17 +77,49 @@ def get_speech(request: Request) -> Speech:
         s = get_portal_settings()
         engines = build_engines(catalog(s.models_file, s.model_backend),
                                 LiteLLMAudio(state.http, SPEECH_TIMEOUT_S, base_url=s.litellm_base_url))
-        state.speech = SpeechService(*engines, load_voices(s.catalog_dir / "voices"),
-                                     PgTenantLimits(state.sessions, state.limit_defaults),
-                                     CachedLexicon(PgLexiconStore(state.sessions, PgAuditLog)))
+        state.speech = SpeechService(*engines, load_voices(s.catalog_dir / "voices"), _limits(state),
+                                     CachedLexicon(PgLexiconStore(state.sessions, PgAuditLog)),
+                                     PgVoiceStore(state.sessions, PgAuditLog), _speakers(state))
     return state.speech
 
 
 def get_lexicon(request: Request) -> Lexicon:
     """Kurum sözlüğü yönetimi (S3); seslendirmede önbellekten okunur (en geç 60 sn'de geçerli)."""
     state = request.app.state
-    return LexiconService(PgLexiconStore(state.sessions, PgAuditLog),
-                          PgTenantLimits(state.sessions, state.limit_defaults))
+    return LexiconService(PgLexiconStore(state.sessions, PgAuditLog), _limits(state))
+
+
+def get_library(request: Request) -> VoiceLibrary:
+    state = request.app.state
+    return VoiceLibraryService(PgVoiceStore(state.sessions, PgAuditLog), _objects(state), _speakers(state),
+                               _limits(state))
+
+
+class PortalTenantCaller:
+    """Girişsiz rıza sayfasının kurumu: adı ve kurumun kısa ömürlü çağrı anahtarı (kişi yok; kimlik sabit)."""
+
+    def __init__(self, scope: PgTenantScope, keys: CallKeys) -> None:
+        self._scope, self._keys = scope, keys
+
+    async def tenant_name(self, tenant_id: UUID) -> str:
+        async with self._scope(tenant_id) as uow:
+            tenant = await uow.tenants.get()
+        return tenant.name if tenant else ""
+
+    async def caller(self, tenant_id: UUID) -> ApiKeyIdentity:
+        async with self._scope(tenant_id) as uow:
+            tenant, team = await uow.tenants.get(), await uow.tenants.litellm_team()
+        if tenant is None or team is None:
+            raise AppError("tenant_not_active", 403, "Kurum hesabı hazır değil")
+        key = await self._keys.key(tenant_id, team, tenant.slug, CONSENT_SUBJECT, ())
+        return ApiKeyIdentity(key, tenant_id, "", None, {"user": CONSENT_SUBJECT})
+
+
+def get_consent(request: Request, scope: PgTenantScope = Depends(get_scope),
+                call_keys: CallKeys = Depends(get_call_keys)) -> Consent:
+    state = request.app.state
+    return ConsentService(PgVoiceStore(state.sessions, PgAuditLog), _objects(state), get_speech(request),
+                          PortalTenantCaller(scope, call_keys), _limits(state))
 
 
 async def get_voice_caller(principal: Principal = Depends(current_principal),

@@ -27,7 +27,9 @@ from apps.portal_api.api.studio import (
     tenant_settings,
 )
 from apps.portal_api.api.views import embed, overview, usage
+from apps.portal_api.api.voice import consent as voice_consent
 from apps.portal_api.api.voice import lexicon as voice_lexicon
+from apps.portal_api.api.voice import library as voice_library
 from apps.portal_api.api.voice import studio as voice_studio
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.wiring.connections import build_team_sync
@@ -165,6 +167,8 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     app.include_router(api_keys.router)
     app.include_router(collections.router)
     app.include_router(voice_lexicon.router)
+    app.include_router(voice_library.router)
+    app.include_router(voice_consent.router)
     app.include_router(voice_studio.router)
     app.include_router(documents.router)
     app.include_router(skills.router)

@@ -1396,13 +1396,43 @@ print(client.audio.transcriptions.create(model="stt", file=open("kayit.wav", "rb
   kısaltma (KVKK → "ke ve ke ke") okunuşa çevrilir; kesme işaretli ek okunuşa uyar ("3'te" → "üçte"). `normalize`
   ucu aynı okunuşu ve değişen parçaları (özgün metindeki yeriyle) döner: önizleme için. Kurum sözlüğü S3'te.
 - Kısıtlar: `stt_file_max_bytes` (25 MB; gövde okunmadan Content-Length ile), `tts_input_chars` (4000, özgün metne;
-  normalize ucunda da; uzun metin parçalara bölünür). Ses kataloğu `catalog/voices/*.yaml` (S1: modelin varsayılan sesi; kurum sesleri S4).
+  normalize ucunda da; uzun metin parçalara bölünür). Ses kataloğu `catalog/voices/*.yaml` (S1: modelin varsayılan sesi).
+- **Kurum sesleri** (S4a, ADR-088 eki): onaylı klon ses `voices` listesinde `type: clone`, `id` sesin UUID'si;
+  `voice` alanına bu kimlik verilir. Sesin izinli anahtar listesi doluysa yalnızca o anahtar adları görür ve kullanır
+  (diğerine `unknown_voice`). Durum her istekte okunur: askıya alınan ya da geri çekilen ses anında `voice_unavailable`
+  (409).
 - TTS yanıtı bugün sentez bitince gelir (LiteLLM v1.103.4 ses yolunu akıtmıyor; ADR-088 bilinen sınır, S6'da karar).
 - Ses içeriği loglanmaz. Yerelde (Ollama) ses rolü yok: uçlar `speech_unavailable` (503).
 - Hata kodları: `not_authenticated`, `invalid_api_key` (401), `key_not_bound_to_tenant`, `tenant_not_active`,
   `voice_model_not_allowed` (403), `audio_too_large`, `text_too_long` (413), `validation_error`, `unknown_voice` (422),
   `budget_exceeded`, `quota_exceeded` (429), `gateway_rejected` (400), `gateway_unavailable` (502),
-  `speech_unavailable` (503), `model_timeout` (504).
+  `speech_unavailable` (503), `model_timeout` (504), `voice_unavailable` (409), `voice_engine_unavailable` (503).
+
+### Portal: ses kütüphanesi ve rıza sayfası (SES S4a)
+
+```
+GET    /api/voice/library                 → [VoiceProfile]   (üye)
+POST   /api/voice/library {name, owner_name, description?, allowed_keys?[]} → VoiceProfile   (owner/admin)
+GET    /api/voice/library/{id}            → VoiceProfile
+PUT    /api/voice/library/{id} {…}        → VoiceProfile   (owner/admin; geri çekilmiş ses değişmez)
+POST   /api/voice/library/{id}/invite     → {token, expires_at}   (owner/admin; sır bir kez; önceki bağlantı geçersiz)
+POST   /api/voice/library/{id}/approve | suspend | resume | revoke → VoiceProfile   (owner/admin; onay: oluşturan değil)
+DELETE /api/voice/library/{id}            → 204   (taslak, rıza bekleyen ya da geri çekilmiş)
+POST   /api/voice/library/{id}/preview {input ≤ 400} → audio/wav   (owner/admin; onay bekleyen ses de)
+VoiceProfile = {id, name, description, owner_name, status, allowed_keys, requested_by, approved_by, sample_seconds,
+                created_at, updated_at, approved_at, revoked_at, consent: {status, expires_at, score, decided_at}?}
+
+# Girişsiz (ses sahibi); sır başlıkta: X-Voice-Consent: <token>  (portal sayfası /voice-consent#<token>)
+GET    /api/voice/consent                 → {tenant_name, voice_name, owner_name, consent_text, consent_version,
+                                             phrase, status (pending | verified), expires_at, sample_min_seconds,
+                                             sample_max_seconds, attempts_left}
+POST   /api/voice/consent/phrase  multipart: audio (WAV) → {passed, score, heard, attempts_left}
+POST   /api/voice/consent/sample  multipart: audio (WAV) → 204   (rıza + örnek; ses onay bekliyor)
+POST   /api/voice/consent/decline         → 204
+```
+
+Geçersiz, süresi dolmuş, kullanılmış ya da deneme hakkı bitmiş bağlantı aynı yanıtı alır (`consent_link_invalid`
+404). Kayıtlar 4 MB'ı geçemez (tarayıcı 16 kHz tek kanal WAV'a çevirir).
 
 ## agent-service (8300)
 
