@@ -801,6 +801,29 @@ CREATE TABLE voice_lexicon_entries (                   -- voice modülü; RLS + 
 dökmede Whisper ipucu metnine (kullanıcının ipucundan önce, 600 karakter payı). Sözlük servis içinde kurum başına 60 sn
 önbellekte. Değişiklik denetimde `voice.lexicon_added / _updated / _removed` (yalnızca tür; yazılış yazılmaz).
 
+## Ses kütüphanesi (göç 0086, SES S4a, ADR-088 eki)
+
+```sql
+CREATE TABLE voice_profiles (                          -- voice modülü; RLS + FORCE, hisar_ro kapalı
+  tenant_id, id, name (1–60), description (≤ 200), owner_name (ses sahibi, 1–80),
+  status (draft | consent_pending | approval_pending | approved | suspended | revoked), allowed_keys text[],
+  engine_voice (modelin kayıt defterindeki anlamsız ad, UNIQUE), sample_key (nesne deposu), sample_seconds,
+  requested_by, approved_by, revoked_by, created_at, updated_at, approved_at, revoked_at,
+  UNIQUE INDEX (tenant_id, lower(name))
+);
+CREATE TABLE voice_consents (                          -- voice modülü; RLS + FORCE, hisar_ro kapalı
+  tenant_id, id, voice_id → voice_profiles, secret_hash (bağlantı sırrının SHA-256'sı),
+  status (pending | verified | accepted | declined | expired), consent_version, phrase, score, attempts,
+  evidence_key (cümleyi okuyan kayıt), created_by, created_at, expires_at, verified_at, decided_at
+);
+```
+
+Ses (örnek kayıt, rıza kaydı) tabloda değil, `voice` kovasında (`<kurum>/voices/<ses>/sample.wav`,
+`<kurum>/consents/<rıza>/phrase.wav`); geri çekmede ikisi de silinir, üst veri kalır. Bağlantı = kurum + rıza
+kimliği + 32 bayt sır (base64url); veritabanında yalnızca sırrın özeti. Onaylayan isteyenden farklı (uygulamada,
+`four_eyes_required`). Denetim: `voice.created / updated / consent_requested / consent_verified / consent_given /
+consent_declined / approved / suspended / revoked / deleted` (ses sahibinin adı ve ses yazılmaz).
+
 ## Dört göz (göç 0045, ADR-052)
 
 ```sql

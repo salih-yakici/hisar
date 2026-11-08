@@ -1211,6 +1211,15 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `speech_unavailable` | 503 | Ses API'si: bu kurulumda `stt` / `tts` rolü tanımlı değil (yerel geliştirme; ADR-088) |
 | `lexicon_entry_exists` | 409 | Ses sözlüğü: aynı tür ve yazılış zaten var (büyük / küçük harf fark etmez; SES S3) |
 | `lexicon_limit_reached` | 409 | Ses sözlüğü: `voice_lexicon_entries_per_tenant` dolu (SES S3) |
+| `voice_exists` | 409 | Ses kütüphanesi: kurumda aynı adlı ses var (SES S4a) |
+| `voice_limit_reached` | 409 | Ses kütüphanesi: `voice_profiles_per_tenant` dolu (geri çekilen sayılmaz) |
+| `invalid_voice_state` | 409 | Ses kütüphanesi: işlem sesin durumuna uygun değil ya da durum bu arada değişti (ör. onaylı ses silinmez, önce geri çekilir) |
+| `four_eyes_required` | 409 | Ses kütüphanesi: sesi oluşturan yönetici onaylayamaz; başka bir owner/admin onaylar |
+| `voice_unavailable` | 409 | Seslendirme: kurum sesi onay bekliyor, askıda ya da geri çekildi; örnek kaydı yoksa da |
+| `voice_engine_unavailable` | 503 | TTS modelinin ses kayıt defterine (vLLM-Omni) ulaşılamadı |
+| `consent_link_invalid` | 404 | Rıza sayfası: bağlantı yok, süresi dolmuş, kullanılmış ya da deneme hakkı bitmiş (ayrım verilmez) |
+| `phrase_not_verified` | 409 | Rıza sayfası: doğrulama cümlesi okunup doğrulanmadan örnek kayıt gönderildi |
+| `voice_sample_invalid` | 422 | Rıza sayfası: kayıt WAV değil ya da süresi `voice_sample_min_seconds`–`voice_sample_max_seconds` dışında |
 | `voice_model_not_allowed` | 403 | Ses API'si: kurumun takımında ses modelinin izni yok (`make models-sync`; ADR-088) |
 | `unsupported_document_type` | 415 | Desteklenmeyen tür veya uzantı/içerik uyuşmuyor |
 | `document_conflict` | 409 | Aynı ada eşzamanlı yükleme / doküman bu sırada değişti; tekrar dene |
@@ -1365,7 +1374,7 @@ POST /v1/audio/speech {input, voice? (varsayılan "varsayilan"), response_format
                        varsayılan wav), speed? (0.25–4.0), normalize? (varsayılan true), model?}
                                 → ses gövdesi (Content-Type biçime göre)
 POST /v1/audio/normalize {input} → {input, spoken, changes: [{start, end, original, spoken}]}  (model çağrısı yok)
-GET  /v1/audio/voices           → {voices: [{id, name, description, tags, language}]}
+GET  /v1/audio/voices           → {voices: [{id, name, description, tags, language, type}]}   # type: preset · clone (kurum sesi, id = UUID; anahtar izinliyse)
 ```
 
 ```bash

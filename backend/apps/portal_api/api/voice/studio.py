@@ -27,6 +27,7 @@ class VoiceOut(BaseModel):
     description: str
     tags: list[str]
     language: str
+    kind: str                   # preset · clone (kurum sesi, S4)
 
 
 class NormalizeIn(BaseModel):
@@ -61,9 +62,9 @@ async def availability(_: ApiKeyIdentity = Depends(get_voice_caller), service: S
 
 
 @router.get("/voices", response_model=list[VoiceOut])
-async def voices(_: ApiKeyIdentity = Depends(get_voice_caller), service: Speech = Depends(get_speech)):
-    return [VoiceOut(id=v.id, name=v.name, description=v.description, tags=list(v.tags), language=v.language)
-            for v in service.voices()]
+async def voices(caller: ApiKeyIdentity = Depends(get_voice_caller), service: Speech = Depends(get_speech)):
+    return [VoiceOut(id=v.id, name=v.name, description=v.description, tags=list(v.tags), language=v.language,
+                     kind=v.kind) for v in await service.voices(caller)]
 
 
 @router.post("/normalize", response_model=NormalizeOut)

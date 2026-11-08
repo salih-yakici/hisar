@@ -40,6 +40,10 @@ class PortalSettings(CoreSettings):
     sandbox_files_user: str = "portal-files"
     sandbox_files_secret: str | None = None
     sandbox_bucket: str = "sandbox"
+    # Kurum sesleri (SES S4a): klon örneği ve rıza kaydı; sır yoksa ses kütüphanesi kayıt alamaz
+    voice_files_user: str = "portal-voice"
+    voice_files_secret: str | None = None
+    voice_bucket: str = "voice"
 
     # Arama (rag-service, yalnızca iç ağ). Belirteç rag-service ile ortak sır.
     rag_service_url: str = "http://localhost:8200"

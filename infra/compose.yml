@@ -179,6 +179,8 @@ services:
       OBJECTSTORE_PORTAL_FILES_SECRET: ${OBJECTSTORE_PORTAL_FILES_SECRET}
       OBJECTSTORE_AGENT_FILES_SECRET: ${OBJECTSTORE_AGENT_FILES_SECRET}
       OBJECTSTORE_RAG_DOCS_SECRET: ${OBJECTSTORE_RAG_DOCS_SECRET}
+      OBJECTSTORE_PORTAL_VOICE_SECRET: ${OBJECTSTORE_PORTAL_VOICE_SECRET}
+      OBJECTSTORE_VOICE_SERVICE_SECRET: ${OBJECTSTORE_VOICE_SERVICE_SECRET}
       HOME: /tmp
     volumes:
       - ./objectstore:/policies:ro
@@ -186,21 +188,25 @@ services:
       /bin/sh -c "
       set -e;
       rc alias set yerel http://objectstore:9000 $$OBJECTSTORE_ROOT_USER $$OBJECTSTORE_ROOT_PASSWORD >/dev/null;
-      for b in $$DOCUMENTS_BUCKET langfuse sandbox; do rc bucket create -p yerel/$$b; done;
+      for b in $$DOCUMENTS_BUCKET langfuse sandbox voice; do rc bucket create -p yerel/$$b; done;
       rc admin user add yerel langfuse $$LANGFUSE_S3_SECRET_KEY;
       rc admin user add yerel portal-docs $$OBJECTSTORE_PORTAL_DOCS_SECRET;
       rc admin user add yerel ingest $$OBJECTSTORE_INGEST_SECRET;
       rc admin user add yerel portal-files $$OBJECTSTORE_PORTAL_FILES_SECRET;
       rc admin user add yerel agent-files $$OBJECTSTORE_AGENT_FILES_SECRET;
       rc admin user add yerel rag-docs $$OBJECTSTORE_RAG_DOCS_SECRET;
-      for p in langfuse documents-portal documents-ingest sandbox-portal sandbox-agent sandbox-sweep; do
+      rc admin user add yerel portal-voice $$OBJECTSTORE_PORTAL_VOICE_SECRET;
+      rc admin user add yerel voice-service $$OBJECTSTORE_VOICE_SERVICE_SECRET;
+      for p in langfuse documents-portal documents-ingest sandbox-portal sandbox-agent sandbox-sweep voice-portal voice-service; do
         rc admin policy create yerel $$p /policies/$$p-policy.json; done;
       rc admin policy attach yerel langfuse --user langfuse;
       rc admin policy attach yerel documents-portal --user portal-docs;
       rc admin policy attach yerel documents-portal --user rag-docs;
       rc admin policy attach yerel documents-ingest,sandbox-sweep --user ingest;
       rc admin policy attach yerel sandbox-portal --user portal-files;
-      rc admin policy attach yerel sandbox-agent --user agent-files"
+      rc admin policy attach yerel sandbox-agent --user agent-files;
+      rc admin policy attach yerel voice-portal --user portal-voice;
+      rc admin policy attach yerel voice-service --user voice-service"
     restart: "no"
 
   litellm:
@@ -499,6 +505,7 @@ services:
       DOCUMENTS_STORE_SECRET: ${OBJECTSTORE_PORTAL_DOCS_SECRET}
       DOCUMENTS_BUCKET: ${DOCUMENTS_BUCKET}
       SANDBOX_FILES_SECRET: ${OBJECTSTORE_PORTAL_FILES_SECRET}  # portal-files: ham ek yaz, üretilen dosyayı oku (ADR-042)
+      VOICE_FILES_SECRET: ${OBJECTSTORE_PORTAL_VOICE_SECRET}    # portal-voice: klon örneği ve rıza kaydı (SES S4a)
       RAG_SERVICE_URL: http://rag-service:8200
       RAG_SERVICE_TOKEN: ${RAG_SERVICE_TOKEN}
       AGENT_SERVICE_URL: http://agent-service:8300     # Asistana sor: kiracının portal sohbet anahtarıyla
@@ -514,6 +521,8 @@ services:
       BROWSER_ENABLED: ${BROWSER_ENABLED:-false}         # web tarayıcısı (TA, ADR-078): sunucuda gVisor altında denenince
       EVAL_WORKER_ENABLED: "true"                        # DBOS işçisi bu süreçte: değerlendirme, bildirim (H17)
       DBOS__VMID: portal-api-1                           # DBOS executor kimliği: kopya başına benzersiz ve kalıcı
+    # gpu-server: kurum sesinin örneği TTS modelinin kayıt defterine yüklenir (SES S4a, ADR-088 eki; models.toml portu)
+    extra_hosts: ["gpu-server:${GPU_HOST_IP:-127.0.0.1}"]
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ./models.toml:/etc/hisar/models.toml:ro
@@ -806,9 +815,13 @@ services:
       LITELLM_BASE_URL: http://litellm:4000
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)
       VOICE_CATALOG_DIR: /etc/hisar/catalog/voices
+      OBJECTSTORE_ENDPOINT: objectstore:9000
+      VOICE_FILES_SECRET: ${OBJECTSTORE_VOICE_SERVICE_SECRET}  # voice-service: klon örneğini okur (SES S4a)
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       METRICS_PORT: "9464"
       EXPOSE_API_DOCS: "false"
+    # gpu-server: kurum sesi modelin kayıt defterinde yoksa yeniden yüklenir (SES S4a, ADR-088 eki)
+    extra_hosts: ["gpu-server:${GPU_HOST_IP:-127.0.0.1}"]
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ./models.toml:/etc/hisar/models.toml:ro

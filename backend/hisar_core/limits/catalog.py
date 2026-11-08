@@ -163,6 +163,10 @@ class Limit(StrEnum):
     STT_FILE_MAX_BYTES = "stt_file_max_bytes"                     # ADR-088: ses API'sine yüklenen ses dosyası
     TTS_INPUT_CHARS = "tts_input_chars"                           # ADR-088: tek seslendirme isteğinin metni
     VOICE_LEXICON_ENTRIES_PER_TENANT = "voice_lexicon_entries_per_tenant"   # SES S3: kurum sözlüğü kaydı
+    VOICE_PROFILES_PER_TENANT = "voice_profiles_per_tenant"       # SES S4: kurum sesi (klon; geri çekilen dahil değil)
+    VOICE_SAMPLE_MIN_SECONDS = "voice_sample_min_seconds"         # SES S4: klon örnek kaydının en kısa süresi
+    VOICE_SAMPLE_MAX_SECONDS = "voice_sample_max_seconds"         # SES S4: klon örnek kaydının en uzun süresi
+    VOICE_CONSENT_LINK_HOURS = "voice_consent_link_hours"         # SES S4: rıza bağlantısının ömrü (saat)
 
 
 _GLOBAL = {

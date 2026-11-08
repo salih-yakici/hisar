@@ -22,12 +22,14 @@ DEFAULT_VOICE = "varsayilan"                                           # katalog
 
 @dataclass(frozen=True)
 class Voice:
-    """Kataloğun sesi (dışarıya görünen); modeldeki karşılığı (`engine_voice`) dışarı verilmez."""
+    """Seçilebilen ses (dışarıya görünen); modeldeki karşılığı (`engine_voice`) dışarı verilmez. `kind`: preset
+    (katalog) · clone (kurum sesi, S4; `id` sesin UUID'si)."""
     id: str
     name: str
     description: str
     tags: tuple[str, ...]
     language: str
+    kind: str = "preset"
 
 
 @dataclass(frozen=True)
@@ -118,13 +120,137 @@ class Availability:
     tts: bool
 
 
+# Kurum sesi (S4a, ADR-088 eki): durum makinesi; onaylayan isteyenden farklı (dört göz)
+VOICE_STATUSES = ("draft", "consent_pending", "approval_pending", "approved", "suspended", "revoked")
+CONSENT_STATUSES = ("pending", "verified", "accepted", "declined", "expired")
+
+
+@dataclass(frozen=True)
+class ConsentState:
+    """Son rıza bağlantısının durumu (portal; sır ve cümle burada yok)."""
+    status: str
+    expires_at: datetime
+    score: float | None = None
+    decided_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class VoiceProfile:
+    id: UUID
+    name: str
+    description: str
+    owner_name: str                          # ses sahibi (kişisel veri)
+    status: str
+    allowed_keys: tuple[str, ...]            # boş: kurumun bütün anahtarları
+    requested_by: str
+    approved_by: str | None
+    sample_seconds: float | None
+    created_at: datetime
+    updated_at: datetime
+    approved_at: datetime | None = None
+    revoked_at: datetime | None = None
+    consent: ConsentState | None = None
+
+
+@dataclass(frozen=True)
+class VoiceDraft:
+    name: str
+    owner_name: str
+    description: str = ""
+    allowed_keys: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class ConsentLink:
+    """Ses sahibine iletilen bağlantının sırrı: yalnızca oluşturulduğunda bir kez görünür."""
+    token: str
+    expires_at: datetime
+
+
+@dataclass(frozen=True)
+class ConsentView:
+    """Rıza sayfasının gösterdiği (girişsiz; ses sahibinin cihazı)."""
+    tenant_name: str
+    voice_name: str
+    owner_name: str
+    consent_text: str
+    consent_version: str
+    phrase: str                              # sesli okunacak doğrulama cümlesi
+    status: str                              # pending · verified (cümle doğrulandı, örnek bekleniyor)
+    expires_at: datetime
+    sample_min_seconds: int
+    sample_max_seconds: int
+    attempts_left: int
+
+
+@dataclass(frozen=True)
+class PhraseCheck:
+    passed: bool
+    score: float                             # 0–1: duyulan ile beklenen cümlenin kelime benzerliği
+    heard: str                               # yazıya dökülen (ses sahibine gösterilir)
+    attempts_left: int
+
+
+class VoiceLibrary(Protocol):
+    """Kurum sesleri (portal; okuma üye, yazma owner/admin — yetki bileşimde). Hata: not_found (404),
+    voice_exists (409), voice_limit_reached (409), invalid_voice_state (409), four_eyes_required (409),
+    validation_error (422)."""
+
+    async def list(self, tenant_id: UUID) -> list[VoiceProfile]: ...
+
+    async def get(self, tenant_id: UUID, voice_id: UUID) -> VoiceProfile: ...
+
+    async def create(self, tenant_id: UUID, draft: VoiceDraft, actor: str) -> VoiceProfile: ...
+
+    async def update(self, tenant_id: UUID, voice_id: UUID, draft: VoiceDraft, actor: str) -> VoiceProfile: ...
+
+    async def invite(self, tenant_id: UUID, voice_id: UUID, actor: str) -> ConsentLink:
+        """Yeni rıza bağlantısı (öncekiler geçersiz) → consent_pending."""
+        ...
+
+    async def approve(self, tenant_id: UUID, voice_id: UUID, actor: str) -> VoiceProfile: ...
+
+    async def suspend(self, tenant_id: UUID, voice_id: UUID, actor: str) -> VoiceProfile: ...
+
+    async def resume(self, tenant_id: UUID, voice_id: UUID, actor: str) -> VoiceProfile: ...
+
+    async def revoke(self, tenant_id: UUID, voice_id: UUID, actor: str) -> VoiceProfile:
+        """Her yerde anında kapanır; örnek kayıt ve rıza kaydı silinir, modelin kayıt defterinden çıkar."""
+        ...
+
+    async def delete(self, tenant_id: UUID, voice_id: UUID, actor: str) -> None:
+        """Yalnızca taslak, rıza bekleyen ya da geri çekilmiş ses."""
+        ...
+
+
+class Consent(Protocol):
+    """Ses sahibinin rıza akışı (girişsiz, bağlantının sırrıyla). Hata: consent_link_invalid (404; süresi dolmuş,
+    kullanılmış ya da yok — ayrım verilmez), phrase_not_verified (409), voice_sample_invalid (422) ve ses hizmetinin
+    kodları."""
+
+    async def view(self, token: str) -> ConsentView: ...
+
+    async def verify(self, token: str, audio: bytes) -> PhraseCheck:
+        """Doğrulama cümlesinin kaydı (WAV) yazıya dökülür ve karşılaştırılır; kayıt rıza kanıtı olarak saklanır."""
+        ...
+
+    async def complete(self, token: str, sample: bytes) -> None:
+        """Rıza + örnek kayıt (WAV) → sesin durumu approval_pending; bağlantı kullanılmış olur."""
+        ...
+
+    async def decline(self, token: str) -> None: ...
+
+
 class Speech(Protocol):
     """Ses işlemleri kurum anahtarıyla (ADR-009). Hata AppError: speech_unavailable (503), validation_error (422),
-    audio_too_large (413), text_too_long (413), unknown_voice (422) ve geçidin kodları."""
+    audio_too_large (413), text_too_long (413), unknown_voice (422), voice_unavailable (409; kurum sesi askıda ya da
+    geri çekildi) ve geçidin kodları."""
 
     def availability(self) -> Availability: ...
 
-    def voices(self) -> list[Voice]: ...
+    async def voices(self, caller: ApiKeyIdentity) -> list[Voice]:
+        """Hazır sesler + çağıranın kullanabileceği onaylı kurum sesleri (S4)."""
+        ...
 
     async def normalize(self, caller: ApiKeyIdentity, text: str) -> Normalized:
         """Seslendirmede kullanılacak okunuş (model çağrısı yok)."""
@@ -132,4 +258,6 @@ class Speech(Protocol):
 
     async def transcribe(self, caller: ApiKeyIdentity, request: TranscriptionRequest) -> Transcript: ...
 
-    async def synthesize(self, caller: ApiKeyIdentity, request: SpeechRequest) -> AudioStream: ...
+    async def synthesize(self, caller: ApiKeyIdentity, request: SpeechRequest, preview: bool = False) -> AudioStream:
+        """`preview`: onay bekleyen kurum sesi de (yalnızca portalın yönetici önizlemesi; genel API geçmez)."""
+        ...

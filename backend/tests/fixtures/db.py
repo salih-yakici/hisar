@@ -26,7 +26,8 @@ TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audi
                  "assistant_mock_tools", "mcp_tools", "tenant_webhooks", "webhook_deliveries",
                  "tool_rules", "api_connections", "api_operations", "change_requests", "tenant_approval_rules",
                  "tenant_sandbox_domains", "tenant_sandbox_internet", "mcp_oauth_clients", "mcp_user_links", "agent_tasks", "task_events",
-                 "task_auto_writes", "task_level_changes", "task_settings", "store", "voice_lexicon_entries"]
+                 "task_auto_writes", "task_level_changes", "task_settings", "store", "voice_lexicon_entries",
+                 "voice_profiles", "voice_consents"]
 
 PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops", "monitor")}
 
@@ -217,6 +218,12 @@ async def _seed_tenant(sessions, slug: str) -> dict:
                         {"t": ids["tenant"], "d": f"api.{slug}.example.com"})
         await s.execute(text("INSERT INTO voice_lexicon_entries (tenant_id, kind, term, created_by) "
                              "VALUES (:t, 'stt', :term, 'tohum')"), {"t": ids["tenant"], "term": slug.upper()})
+        voice = (await s.execute(text("INSERT INTO voice_profiles (tenant_id, name, owner_name, status, requested_by) "
+                                      "VALUES (:t, 'Tohum sesi', 'Tohum', 'consent_pending', 'tohum') RETURNING id"),
+                                 {"t": ids["tenant"]})).scalar_one()
+        await s.execute(text("INSERT INTO voice_consents (tenant_id, voice_id, secret_hash, consent_version, phrase, "
+                             "created_by, expires_at) VALUES (:t, :v, '\\x00', 'tohum', 'tohum', 'tohum', now())"),
+                        {"t": ids["tenant"], "v": voice})
         await s.execute(text("INSERT INTO tool_rules (tenant_id, name, connection_id, tool, effect) "
                              "SELECT :t, 'Gün sınırı', id, 'izin_talebi', 'deny' "
                              "FROM mcp_connections WHERE tenant_id = :t AND slug = 'ik-sistemi'"), {"t": ids["tenant"]})

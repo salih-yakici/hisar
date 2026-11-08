@@ -159,6 +159,20 @@ class AudioGateway(Protocol):
 # --- Fiyat (ADR-030 eki): liste fiyatı, 1M token, platform para biriminde; operatör konsolundan, geçmişli ----------
 
 
+class SpeakerRegistry(Protocol):
+    """TTS modelinin kendi ses kayıt defteri (ADR-088 eki, S4): kurum sesinin örneği onaydan sonra anlamsız adla
+    yüklenir, seslendirmede yalnızca ad gider (LiteLLM'den). Yönetim çağrısı modele doğrudan (seslendirme değil,
+    harcama yok). Hata: AppError(voice_engine_unavailable, 503)."""
+
+    async def names(self) -> set[str]: ...
+
+    async def upload(self, name: str, audio: bytes, filename: str, content_type: str, consent: str) -> None: ...
+
+    async def delete(self, name: str) -> None:
+        """Yoksa sessizce geçer."""
+        ...
+
+
 @dataclass(frozen=True)
 class PriceChange:
     model: str

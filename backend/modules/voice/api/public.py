@@ -65,6 +65,7 @@ class VoicePublic(BaseModel):
     description: str
     tags: list[str]
     language: str
+    type: str                   # preset (hazır) · clone (kurum sesi; id sesin UUID'si)
 
 
 class VoicesOut(BaseModel):
@@ -74,7 +75,8 @@ class VoicesOut(BaseModel):
 @router.get("/voices", response_model=VoicesOut)
 async def voices(identity: ApiKeyIdentity = Depends(api_key), service: Speech = Depends(speech)):
     return VoicesOut(voices=[VoicePublic(id=v.id, name=v.name, description=v.description, tags=list(v.tags),
-                                         language=v.language) for v in service.voices()])
+                                         language=v.language, type=v.kind)
+                                for v in await service.voices(identity)])
 
 
 @router.post("/speech", response_class=StreamingResponse,
