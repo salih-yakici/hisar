@@ -3570,3 +3570,23 @@ tablosuna bakar → TTS harcaması 0 yazılır; STT doğru. Yükseltme çözmüy
 ve maliyet) bakılır; seçenekler genel fiyat tablosuna LiteLLM'in kendi mekanizmasıyla yazmak ya da hata ayıklama
 loguyla dolaylı yolu doğrulamak. Maliyet hesabı model süresini etkilemez.
 
+
+**Ek (2026-11-08, S4): kurum sesleri ve klonlama yolu** (TL: "A ile devam auidoSeal'ı onaylıyorum", ardından
+"onaylıyorum karışık yol ile devam et"). Kayıt örneğinin istekte gönderilmesi (`ref_audio`) LiteLLM'den geçmiyor:
+v1.103.4 ve ana dalda `speech()` modele yalnızca `response_format`, `speed`, `instructions` iletir (kaynakta
+bakıldı); yükseltme çözmez, yama yasak. Karar (karışık yol):
+- Kayıt örneğinin asıl kopyası kurumun nesne deposunda (`voice` kovası); rıza ve dört göz onayından sonra örnek
+  vLLM-Omni'nin ses kayıt defterine anlamsız adla (`v-<rastgele>`) yüklenir (`POST /v1/audio/voices`; v0.26.0,
+  diskte kalıcı, açılışta geri yüklenir). Bu yönetim çağrısı modele doğrudan gider (seslendirme değil, harcama yok);
+  inference'ın `SpeakerRegistry` portu, adres `models.toml`'dan.
+- Seslendirme bugünkü gibi LiteLLM'den, `voice="v-…"` ile: bütçe, harcama, anahtar izni değişmez (yukarıdaki
+  "doğrudan vLLM-Omni" reddi seslendirme için geçerli kalır).
+- Geri çekme anında: voice-service sesin durumunu her istekte veritabanından okur, onaylı değilse modele gitmez;
+  model kayıt defterinden de silinir. GPU diski silinirse örnek ilk kullanımda depodan yeniden yüklenir.
+- Sınır: vLLM-Omni'de bütün kurumlar için toplam 1000 ses (`SPEAKER_MAX_UPLOADED`); kurum başına sınır
+  (`voice_profiles_per_tenant`) bunun altında.
+Reddedilenler: istekte örnek (`ref_audio`; LiteLLM iletmiyor) · klon seslendirmesini LiteLLM'siz doğrudan modele
+göndermek (harcama ve bütçe geçit dışında kalır) · LiteLLM'e yama · GPU'da betikle hazırlanan ses dosyası
+(`custom_voice_dir`; yalnızca model açılışında okunur, her yeni ses yeniden başlatma ister).
+Filigran (S4b): AudioSeal (MIT, kod + ağırlık), `Watermarker` portu arkasında ayrı CPU konteyneri — TL onayı aynı
+gün; ayrıntı S4b'de kendi ekinde.

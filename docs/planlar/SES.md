@@ -14,7 +14,9 @@ Durum: **0. aşama bitti** (ölçüm aşağıda); **S1–S8 planı onaylı; S1 k
 S1 kapsam notu: eşzamanlı akış sınırı (`voice_concurrent_streams`, yeni Redis kullanıcısı) S6'ya kaydı.
 S1 sunucuda doğrulandı (2026-11-07: TTS, STT, ses listesi API anahtarıyla). **S2 kodu bitti** (Türkçe okunuş kendi kodumuz,
 okunuş önizlemesi, Ses Stüdyosu); TTS harcaması 0 yazılıyor — karar S8'de (ADR-088 eki).
-**S3 kodu bitti** (kurum sözlüğü: telaffuz + tanınacak kelime, `voice_lexicon_entries`, Ses › Sözlük). Her aşama kendi ayrıntılı planıyla (dosya dosya
+**S3 kodu bitti** (kurum sözlüğü: telaffuz + tanınacak kelime, `voice_lexicon_entries`, Ses › Sözlük).
+**S4 planı onaylı** (TL 2026-11-08: "A ile devam auidoSeal'ı onaylıyorum. s4a'dan başla"; klonlama yolu
+"onaylıyorum karışık yol ile devam et" — ADR-088 eki); S4a kodda, S4b (filigran) sonra. Her aşama kendi ayrıntılı planıyla (dosya dosya
 adımlar) → TL onayı → kod → adım başı commit.
 
 ## Modelden bağımsızlık
@@ -55,6 +57,28 @@ adımlar) → TL onayı → kod → adım başı commit.
 | S6 | Ses ajanları (harness) | Asistanda "Ses kanalı": ses, araya girme, sessizlik süresi, insana aktarma; Pipecat oturumu; tarayıcıdan test çağrısı (WebSocket); STT / LLM / TTS ayrı ms göstergesi; sesli kanalda yazma aracı yok |
 | S7 | Telefon | Asterisk (ayrı profil), müşteri SIP trunk'ı (operatör onaylı, IP izin listesi, TLS/SRTP), numara → asistan, temsilciye aktarma, kayıt varsayılan kapalı |
 | S8 | Kullanım ve maliyet | Dakika / karakter, eşzamanlı kanal – paket sınırı, zirve saat grafiği (sayaçlar S1'den birikir) |
+
+### S4 ayrıntısı (TL onayı 2026-11-08)
+
+**S4a — Kütüphane, rıza, dört göz, geri çekme** (adım başı commit):
+1. ADR-088 eki (karışık yol) ve bu plan.
+2. Tablolar (göç 0086): `voice_profiles` (ad, durum, ses sahibi, örnek, izinli anahtarlar, isteyen / onaylayan,
+   geri çekme), `voice_consents` (imzalı bağlantının özeti, rıza metni sürümü, doğrulama cümlesi, STT puanı, rıza
+   kaydı). Kayıtlar `voice` kovasında. Kısıtlar: `voice_profiles_per_tenant`, `voice_sample_min_seconds`,
+   `voice_sample_max_seconds`, `voice_consent_link_hours`. `VoiceLibraryService` durum makinesi (Taslak → Rıza
+   bekliyor → Onay bekliyor → Onaylı ⇄ Askıda → Geri çekildi), onaylayan ≠ isteyen; inference `SpeakerRegistry`
+   (vLLM-Omni ses yükle / sil); seslendirmede klonun durumu her istekte okunur.
+3. Portal uçları `/api/voice/library` (okuma üye, yazma owner/admin) ve girişsiz rıza uçları
+   `/api/voice/consent/{bağlantı}` (tek kullanımlık, süreli; doğrulama cümlesi STT ile, örnek kayıt, reddet);
+   Traefik yalnızca bu yolu açar.
+4. Ekranlar: Ses › Kütüphane (liste, durum, sihirbaz, onay, askıya al, geri çek), rıza sayfası (ses sahibinin
+   cihazında), stüdyoda onaylı klon sesler. Belgeler.
+
+Kapsam notları: bağlantı yönetici tarafından kopyalanıp iletilir (e-postayla gönderim sonra); `voice.revoked` olayı
+ilk tüketicisiyle (S6 ses ajanı) eklenir — bugün seslendirme durumu her istekte okuduğu için geri çekme zaten anında.
+
+**S4b — Filigran ve kullanım geçmişi:** AudioSeal konteyneri (`Watermarker`), her seslendirmede filigran,
+`voice_syntheses` (üst veri), "Bu ses bizde mi üretildi?" (portal + `/v1/audio/detect`), sesin kullanım geçmişi.
 
 Sıra: S1 → S8 tablo sırasıyla (S8, S5'ten sonra). Demo önceliği ses ajanıysa S3'ten sonra S6'ya geçilebilir.
 
