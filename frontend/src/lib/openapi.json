@@ -12031,6 +12031,10 @@
             "title": "Requested By",
             "type": "string"
           },
+          "requested_by_me": {
+            "title": "Requested By Me",
+            "type": "boolean"
+          },
           "revoked_at": {
             "anyOf": [
               {
@@ -12078,7 +12082,8 @@
           "updated_at",
           "approved_at",
           "revoked_at",
-          "consent"
+          "consent",
+          "requested_by_me"
         ],
         "title": "VoiceProfileOut",
         "type": "object"
@@ -21661,13 +21666,13 @@
             "multipart/form-data": {
               "schema": {
                 "properties": {
-                  "audio": {
+                  "file": {
                     "format": "binary",
                     "type": "string"
                   }
                 },
                 "required": [
-                  "audio"
+                  "file"
                 ],
                 "type": "object"
               }
@@ -21721,13 +21726,13 @@
             "multipart/form-data": {
               "schema": {
                 "properties": {
-                  "audio": {
+                  "file": {
                     "format": "binary",
                     "type": "string"
                   }
                 },
                 "required": [
-                  "audio"
+                  "file"
                 ],
                 "type": "object"
               }

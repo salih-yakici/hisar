@@ -25,3 +25,20 @@ export const toLexiconBody = (v: LexiconForm) => ({
   case_sensitive: v.kind === "tts" && v.caseSensitive,
   note: v.note.trim() || null,
 })
+
+/** Kurum sesi formu (backend `clean_draft` ile hizalı: ad 1–60, ses sahibi 1–80, açıklama ≤ 200, en çok 20 anahtar). */
+export const voiceProfileSchema = z.object({
+  name: z.string().trim().min(1, k("Sese bir ad ver.")).max(60, k("Ad en fazla 60 karakter.")),
+  ownerName: z.string().trim().min(1, k("Ses sahibinin adını yaz.")).max(80, k("Ad en fazla 80 karakter.")),
+  description: z.string().trim().max(200, k("Açıklama en fazla 200 karakter.")),
+  allowedKeys: z.array(z.string()).max(20, k("En çok 20 anahtar seçilebilir.")),
+})
+
+export type VoiceProfileForm = z.input<typeof voiceProfileSchema>
+
+export const toVoiceBody = (v: VoiceProfileForm) => ({
+  name: v.name.trim(),
+  owner_name: v.ownerName.trim(),
+  description: v.description.trim(),
+  allowed_keys: v.allowedKeys,
+})

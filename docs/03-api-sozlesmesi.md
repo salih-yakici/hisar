@@ -1426,8 +1426,8 @@ VoiceProfile = {id, name, description, owner_name, status, allowed_keys, request
 GET    /api/voice/consent                 → {tenant_name, voice_name, owner_name, consent_text, consent_version,
                                              phrase, status (pending | verified), expires_at, sample_min_seconds,
                                              sample_max_seconds, attempts_left}
-POST   /api/voice/consent/phrase  multipart: audio (WAV) → {passed, score, heard, attempts_left}
-POST   /api/voice/consent/sample  multipart: audio (WAV) → 204   (rıza + örnek; ses onay bekliyor)
+POST   /api/voice/consent/phrase  multipart: file (WAV) → {passed, score, heard, attempts_left}
+POST   /api/voice/consent/sample  multipart: file (WAV) → 204   (rıza + örnek; ses onay bekliyor)
 POST   /api/voice/consent/decline         → 204
 ```
 

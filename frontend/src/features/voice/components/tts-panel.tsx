@@ -70,13 +70,15 @@ export function TtsPanel({ voices }: { voices: Voice[] }) {
           <NativeSelect id={ids.voice} value={voice} onChange={(e) => setVoice(e.target.value)}>
             {voices.map((v) => (
               <option key={v.id} value={v.id}>
-                {v.name}
+                {v.kind === "clone" ? t("{{name}} (kurum sesi)", { name: v.name }) : v.name}
               </option>
             ))}
           </NativeSelect>
           {selected && (
             <p className="text-xs text-muted-foreground">
-              {selected.tags.map((tag) => t(TAGS[tag] ?? tag)).join(" · ")}
+              {selected.kind === "clone"
+                ? t("Rızası alınmış, onaylı kurum sesi")
+                : selected.tags.map((tag) => t(TAGS[tag] ?? tag)).join(" · ")}
             </p>
           )}
         </div>

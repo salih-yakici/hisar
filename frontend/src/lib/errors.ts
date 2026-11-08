@@ -4,6 +4,7 @@
  * docs/03'teki her kodun burada olduğunu errors.test.ts denetler.
  */
 import { ApiError } from "@/lib/api-error"
+import { VOICE_ERRORS } from "@/lib/errors-voice"
 import { k, translate } from "@/lib/i18n"
 
 export const ERROR_MESSAGES: Record<string, string> = {
@@ -50,22 +51,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   collection_limit_reached: k("Koleksiyon sınırına ulaştın. Kullanmadığın bir koleksiyonu silip tekrar dene."),
   document_limit_reached: k("Bu koleksiyonun doküman sınırı doldu. Eski dokümanları silip tekrar dene."),
   document_too_large: k("Dosya çok büyük. Sınırın altındaki bir dosya yükle."),
-  audio_too_large: k("Ses dosyası çok büyük. Kaydı bölüp parça parça gönder."),
-  text_too_long: k("Metin çok uzun. Metni parçalara bölüp ayrı ayrı seslendir."),
-  unknown_voice: k("Bu ses bulunamadı. Ses listesinden bir ses seç."),
-  speech_unavailable: k("Ses hizmeti bu kurulumda kapalı. Operatörden ses modellerini açmasını iste."),
-  lexicon_entry_exists: k("Bu yazılış sözlükte zaten var. Var olan kaydı düzenle."),
-  lexicon_limit_reached: k("Sözlük dolu. Kullanılmayan kayıtları silip tekrar ekle."),
-  voice_exists: k("Bu adla bir ses zaten var. Başka bir ad seç."),
-  voice_limit_reached: k("Kurumun ses sınırı doldu. Kullanılmayan bir sesi geri çekip tekrar dene."),
-  invalid_voice_state: k("Ses bu durumda bu işleme açık değil. Sayfayı yenileyip durumu kontrol et."),
-  four_eyes_required: k("Sesi oluşturan kişi onaylayamaz. Başka bir yöneticiden onay iste."),
-  voice_unavailable: k("Bu ses şu an kullanıma kapalı (onay bekliyor, askıda ya da geri çekildi). Başka bir ses seç."),
-  voice_engine_unavailable: k("Ses modeline şu an ulaşılamıyor. Biraz sonra tekrar dene."),
-  consent_link_invalid: k("Bağlantı geçersiz ya da süresi dolmuş. Kurumundan yeni bir bağlantı iste."),
-  phrase_not_verified: k("Önce doğrulama cümlesini sesli oku."),
-  voice_sample_invalid: k("Kayıt uygun değil. Süreye dikkat ederek yeniden kaydet."),
-  voice_model_not_allowed: k("Kurumunun bu ses modeline erişimi yok. Operatörden model iznini güncellemesini iste."),
+  ...VOICE_ERRORS,
   unsupported_document_type: k("Bu dosya türü desteklenmiyor. PDF, DOCX, XLSX, PPTX, HTML, MD veya TXT yükle."),
   document_conflict: k("Doküman aynı anda değişti. Birkaç saniye sonra tekrar dene."),
   storage_unavailable: k("Dosya deposuna şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene."),

@@ -25,6 +25,7 @@ import {
   AlarmClockIcon,
   AudioLinesIcon,
   BookAIcon,
+  SpeechIcon,
 } from "lucide-react"
 
 import { k } from "@/lib/i18n"
@@ -44,6 +45,7 @@ export interface NavItem {
     | "/tasks"
     | "/voice"
     | "/voice/lexicon"
+    | "/voice/library"
     | "/api-keys"
     | "/mcp"
     | "/users"
@@ -98,6 +100,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: k("Ses"),
     items: [
       { to: "/voice", label: k("Ses Stüdyosu"), icon: AudioLinesIcon, exact: true },
+      { to: "/voice/library", label: k("Kütüphane"), icon: SpeechIcon },
       { to: "/voice/lexicon", label: k("Sözlük"), icon: BookAIcon },
     ],
   },

@@ -16,7 +16,8 @@ S1 sunucuda doğrulandı (2026-11-07: TTS, STT, ses listesi API anahtarıyla). *
 okunuş önizlemesi, Ses Stüdyosu); TTS harcaması 0 yazılıyor — karar S8'de (ADR-088 eki).
 **S3 kodu bitti** (kurum sözlüğü: telaffuz + tanınacak kelime, `voice_lexicon_entries`, Ses › Sözlük).
 **S4 planı onaylı** (TL 2026-11-08: "A ile devam auidoSeal'ı onaylıyorum. s4a'dan başla"; klonlama yolu
-"onaylıyorum karışık yol ile devam et" — ADR-088 eki); S4a kodda, S4b (filigran) sonra. Her aşama kendi ayrıntılı planıyla (dosya dosya
+"onaylıyorum karışık yol ile devam et" — ADR-088 eki); **S4a kodu bitti** (kurum sesleri, rıza sayfası, dört göz,
+geri çekme; `voice_profiles`, `voice_consents`, Ses › Kütüphane) — sunucuda klon denemesi bekliyor; S4b (filigran) sonra. Her aşama kendi ayrıntılı planıyla (dosya dosya
 adımlar) → TL onayı → kod → adım başı commit.
 
 ## Modelden bağımsızlık

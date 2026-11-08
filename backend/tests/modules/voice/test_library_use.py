@@ -32,7 +32,7 @@ IVR = ApiKeyIdentity("sk-ivr", T, "team", "acme/ivr", {})
 OTHER = ApiKeyIdentity("sk-web", T, "team", "acme/web", {})
 
 
-def _record(status="approved", keys=("acme/ivr",), voice_id=None):
+def _record(status="approved", keys=("ivr",), voice_id=None):
     now = datetime.now(UTC)
     profile = VoiceProfile(voice_id or uuid.uuid4(), "Duyuru", "", "Ayşe", status, keys, "ayse", "mehmet", 12.0,
                            now, now)

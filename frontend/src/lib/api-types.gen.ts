@@ -8318,6 +8318,8 @@ export interface components {
             owner_name: string;
             /** Requested By */
             requested_by: string;
+            /** Requested By Me */
+            requested_by_me: boolean;
             /** Revoked At */
             revoked_at: string | null;
             /** Sample Seconds */
@@ -15352,7 +15354,7 @@ export interface operations {
             content: {
                 "multipart/form-data": {
                     /** Format: binary */
-                    audio: string;
+                    file: string;
                 };
             };
         };
@@ -15390,7 +15392,7 @@ export interface operations {
             content: {
                 "multipart/form-data": {
                     /** Format: binary */
-                    audio: string;
+                    file: string;
                 };
             };
         };

@@ -40,9 +40,9 @@ async def test_admin_flow_member_reads_and_four_eyes(client, idp, world):
     page = (await client.get("/voice/consent", headers=head)).json()
     assert (page["voice_name"], page["owner_name"], page["status"]) == ("Duyuru", "Ayşe Yılmaz", "pending")
     speech.heard = page["phrase"]
-    r = await client.post("/voice/consent/phrase", headers=head, files={"audio": ("a.wav", wav(4), "audio/wav")})
+    r = await client.post("/voice/consent/phrase", headers=head, files={"file": ("a.wav", wav(4), "audio/wav")})
     assert r.status_code == 200 and r.json()["passed"] is True
-    r = await client.post("/voice/consent/sample", headers=head, files={"audio": ("s.wav", wav(12), "audio/wav")})
+    r = await client.post("/voice/consent/sample", headers=head, files={"file": ("s.wav", wav(12), "audio/wav")})
     assert r.status_code == 204
     assert (await client.get("/voice/consent", headers=head)).json()["error"]["code"] == "consent_link_invalid"
 

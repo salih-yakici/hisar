@@ -1,0 +1,42 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+
+import {
+  actOnVoice,
+  apiKeyNamesQueryOptions,
+  createVoice,
+  deleteVoice,
+  inviteVoiceOwner,
+  libraryQueryOptions,
+  previewVoice,
+  updateVoice,
+  voiceKeys,
+} from "../api"
+import type { VoiceProfile } from "../types"
+
+/** Rıza ya da onay bekleyen ses varken liste 10 sn'de bir yenilenir (ses sahibi kendi cihazında ilerler). */
+export const useLibrary = () =>
+  useQuery({
+    ...libraryQueryOptions,
+    refetchInterval: (query) =>
+      (query.state.data as VoiceProfile[] | undefined)?.some((v) => v.status === "consent_pending") ? 10_000 : false,
+  })
+
+function useLibraryMutation<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: voiceKeys.library })
+      void queryClient.invalidateQueries({ queryKey: voiceKeys.voices }) // stüdyonun ses listesi
+    },
+  })
+}
+
+export const useCreateVoice = () => useLibraryMutation(createVoice)
+export const useUpdateVoice = () => useLibraryMutation(updateVoice)
+export const useInviteVoiceOwner = () => useLibraryMutation(inviteVoiceOwner)
+export const useVoiceAction = () => useLibraryMutation(actOnVoice)
+export const useDeleteVoice = () => useLibraryMutation(deleteVoice)
+export const useApiKeyNames = () => useQuery(apiKeyNamesQueryOptions)
+/** Onaydan önce dinle (onay bekleyen ses yalnızca portalda, yöneticiye). */
+export const usePreviewVoice = () => useMutation({ mutationFn: previewVoice })

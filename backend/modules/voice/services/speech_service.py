@@ -98,9 +98,10 @@ class SpeechService:
 
 def _allowed(record: VoiceRecord, caller: ApiKeyIdentity) -> bool:
     """Portal üyesi (anahtar meta verisinde kişi; yalnızca master key yazar) her zaman; API anahtarı, liste doluysa
-    yalnızca listedeki adla."""
+    yalnızca listedeki adla (portalda görünen ad: LiteLLM takma adı "<kurum>/<ad>"ın ad kısmı)."""
     keys = record.profile.allowed_keys
-    return not keys or bool(caller.metadata.get("user")) or (caller.alias or "") in keys
+    alias = caller.alias or ""
+    return not keys or bool(caller.metadata.get("user")) or alias.split("/", 1)[-1] in keys
 
 
 def _clone(record: VoiceRecord) -> Voice:

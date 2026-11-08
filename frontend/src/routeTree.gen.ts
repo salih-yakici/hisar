@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as OpsRouteImport } from './routes/ops'
+import { Route as VoiceConsentRouteImport } from './routes/voice-consent'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAccountsRouteImport } from './routes/_app/accounts'
@@ -47,6 +48,7 @@ import { Route as AppSkillsSlugRouteImport } from './routes/_app/skills/$slug'
 import { Route as AppSkillsNewRouteImport } from './routes/_app/skills/new'
 import { Route as AppTasksTaskIdRouteImport } from './routes/_app/tasks_.$taskId'
 import { Route as AppVoiceLexiconRouteImport } from './routes/_app/voice_.lexicon'
+import { Route as AppVoiceLibraryRouteImport } from './routes/_app/voice_.library'
 import { Route as OpsTemplatesIndexRouteImport } from './routes/ops/templates/index'
 import { Route as OpsTemplatesSlugRouteImport } from './routes/ops/templates/$slug'
 import { Route as OpsTemplatesNewRouteImport } from './routes/ops/templates/new'
@@ -68,6 +70,11 @@ const OnboardingRoute = OnboardingRouteImport.update({
 const OpsRoute = OpsRouteImport.update({
   id: '/ops',
   path: '/ops',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VoiceConsentRoute = VoiceConsentRouteImport.update({
+  id: '/voice-consent',
+  path: '/voice-consent',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WelcomeRoute = WelcomeRouteImport.update({
@@ -247,6 +254,11 @@ const AppVoiceLexiconRoute = AppVoiceLexiconRouteImport.update({
   path: '/voice/lexicon',
   getParentRoute: () => AppRoute,
 } as any)
+const AppVoiceLibraryRoute = AppVoiceLibraryRouteImport.update({
+  id: '/voice_/library',
+  path: '/voice/library',
+  getParentRoute: () => AppRoute,
+} as any)
 const OpsTemplatesIndexRoute = OpsTemplatesIndexRouteImport.update({
   id: '/templates/',
   path: '/templates/',
@@ -293,6 +305,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/onboarding': typeof OnboardingRoute
   '/ops': typeof OpsRouteWithChildren
+  '/voice-consent': typeof VoiceConsentRoute
   '/welcome': typeof WelcomeRoute
   '/accounts': typeof AppAccountsRoute
   '/analytics': typeof AppAnalyticsRoute
@@ -324,6 +337,7 @@ export interface FileRoutesByFullPath {
   '/skills/new': typeof AppSkillsNewRoute
   '/tasks/$taskId': typeof AppTasksTaskIdRoute
   '/voice/lexicon': typeof AppVoiceLexiconRoute
+  '/voice/library': typeof AppVoiceLibraryRoute
   '/ops/templates/$slug': typeof OpsTemplatesSlugRoute
   '/ops/templates/new': typeof OpsTemplatesNewRoute
   '/ops/tenants/$slug': typeof OpsTenantsSlugRoute
@@ -338,6 +352,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/onboarding': typeof OnboardingRoute
+  '/voice-consent': typeof VoiceConsentRoute
   '/welcome': typeof WelcomeRoute
   '/accounts': typeof AppAccountsRoute
   '/analytics': typeof AppAnalyticsRoute
@@ -370,6 +385,7 @@ export interface FileRoutesByTo {
   '/skills/new': typeof AppSkillsNewRoute
   '/tasks/$taskId': typeof AppTasksTaskIdRoute
   '/voice/lexicon': typeof AppVoiceLexiconRoute
+  '/voice/library': typeof AppVoiceLibraryRoute
   '/ops/templates/$slug': typeof OpsTemplatesSlugRoute
   '/ops/templates/new': typeof OpsTemplatesNewRoute
   '/ops/tenants/$slug': typeof OpsTenantsSlugRoute
@@ -387,6 +403,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/onboarding': typeof OnboardingRoute
   '/ops': typeof OpsRouteWithChildren
+  '/voice-consent': typeof VoiceConsentRoute
   '/welcome': typeof WelcomeRoute
   '/_app/accounts': typeof AppAccountsRoute
   '/_app/analytics': typeof AppAnalyticsRoute
@@ -419,6 +436,7 @@ export interface FileRoutesById {
   '/_app/skills/new': typeof AppSkillsNewRoute
   '/_app/tasks_/$taskId': typeof AppTasksTaskIdRoute
   '/_app/voice_/lexicon': typeof AppVoiceLexiconRoute
+  '/_app/voice_/library': typeof AppVoiceLibraryRoute
   '/ops/templates/$slug': typeof OpsTemplatesSlugRoute
   '/ops/templates/new': typeof OpsTemplatesNewRoute
   '/ops/tenants/$slug': typeof OpsTenantsSlugRoute
@@ -437,6 +455,7 @@ export interface FileRouteTypes {
     | '/'
     | '/onboarding'
     | '/ops'
+    | '/voice-consent'
     | '/welcome'
     | '/accounts'
     | '/analytics'
@@ -468,6 +487,7 @@ export interface FileRouteTypes {
     | '/skills/new'
     | '/tasks/$taskId'
     | '/voice/lexicon'
+    | '/voice/library'
     | '/ops/templates/$slug'
     | '/ops/templates/new'
     | '/ops/tenants/$slug'
@@ -482,6 +502,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/onboarding'
+    | '/voice-consent'
     | '/welcome'
     | '/accounts'
     | '/analytics'
@@ -514,6 +535,7 @@ export interface FileRouteTypes {
     | '/skills/new'
     | '/tasks/$taskId'
     | '/voice/lexicon'
+    | '/voice/library'
     | '/ops/templates/$slug'
     | '/ops/templates/new'
     | '/ops/tenants/$slug'
@@ -530,6 +552,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/onboarding'
     | '/ops'
+    | '/voice-consent'
     | '/welcome'
     | '/_app/accounts'
     | '/_app/analytics'
@@ -562,6 +585,7 @@ export interface FileRouteTypes {
     | '/_app/skills/new'
     | '/_app/tasks_/$taskId'
     | '/_app/voice_/lexicon'
+    | '/_app/voice_/library'
     | '/ops/templates/$slug'
     | '/ops/templates/new'
     | '/ops/tenants/$slug'
@@ -579,6 +603,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   OnboardingRoute: typeof OnboardingRoute
   OpsRoute: typeof OpsRouteWithChildren
+  VoiceConsentRoute: typeof VoiceConsentRoute
   WelcomeRoute: typeof WelcomeRoute
   OpsLoginRoute: typeof OpsLoginRoute
 }
@@ -604,6 +629,13 @@ declare module '@tanstack/react-router' {
       path: '/ops'
       fullPath: '/ops'
       preLoaderRoute: typeof OpsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/voice-consent': {
+      id: '/voice-consent'
+      path: '/voice-consent'
+      fullPath: '/voice-consent'
+      preLoaderRoute: typeof VoiceConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/welcome': {
@@ -851,6 +883,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppVoiceLexiconRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/voice_/library': {
+      id: '/_app/voice_/library'
+      path: '/voice/library'
+      fullPath: '/voice/library'
+      preLoaderRoute: typeof AppVoiceLibraryRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/ops/templates/': {
       id: '/ops/templates/'
       path: '/templates'
@@ -933,6 +972,7 @@ interface AppRouteChildren {
   AppSkillsNewRoute: typeof AppSkillsNewRoute
   AppTasksTaskIdRoute: typeof AppTasksTaskIdRoute
   AppVoiceLexiconRoute: typeof AppVoiceLexiconRoute
+  AppVoiceLibraryRoute: typeof AppVoiceLibraryRoute
   AppAssistantsIndexRoute: typeof AppAssistantsIndexRoute
   AppCollectionsIndexRoute: typeof AppCollectionsIndexRoute
   AppSkillsIndexRoute: typeof AppSkillsIndexRoute
@@ -964,6 +1004,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSkillsNewRoute: AppSkillsNewRoute,
   AppTasksTaskIdRoute: AppTasksTaskIdRoute,
   AppVoiceLexiconRoute: AppVoiceLexiconRoute,
+  AppVoiceLibraryRoute: AppVoiceLibraryRoute,
   AppAssistantsIndexRoute: AppAssistantsIndexRoute,
   AppCollectionsIndexRoute: AppCollectionsIndexRoute,
   AppSkillsIndexRoute: AppSkillsIndexRoute,
@@ -1012,6 +1053,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   OnboardingRoute: OnboardingRoute,
   OpsRoute: OpsRouteWithChildren,
+  VoiceConsentRoute: VoiceConsentRoute,
   WelcomeRoute: WelcomeRoute,
   OpsLoginRoute: OpsLoginRoute,
 }

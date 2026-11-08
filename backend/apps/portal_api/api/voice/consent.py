@@ -17,7 +17,7 @@ from modules.voice.contract import Consent
 router = APIRouter(prefix="/voice/consent")
 MAX_UPLOAD_BYTES = 4 * 1024 * 1024        # 60 sn 16 kHz tek kanal WAV ≈ 1,9 MB
 _UPLOAD = {"requestBody": {"required": True, "content": {"multipart/form-data": {"schema": {
-    "type": "object", "required": ["audio"], "properties": {"audio": {"type": "string", "format": "binary"}}}}}}}
+    "type": "object", "required": ["file"], "properties": {"file": {"type": "string", "format": "binary"}}}}}}}
 
 
 class ConsentViewOut(BaseModel):
@@ -50,9 +50,9 @@ def _token(x_voice_consent: str = Header(default="", max_length=200)) -> str:
 async def _audio(request: Request) -> bytes:
     form = await request.form(max_files=1, max_fields=1)
     try:
-        file = form.get("audio")
+        file = form.get("file")
         if not isinstance(file, UploadFile):
-            raise AppError("validation_error", 422, "Çok parçalı gövdede 'audio' alanı gerekli")
+            raise AppError("validation_error", 422, "Çok parçalı gövdede 'file' alanı gerekli")
         data = await file.read(MAX_UPLOAD_BYTES + 1)
     finally:
         await form.close()

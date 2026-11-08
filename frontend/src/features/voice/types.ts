@@ -9,6 +9,13 @@ export type Reading = S["NormalizeOut"]
 export type LexiconEntry = S["LexiconOut"]
 export type LexiconInput = S["LexiconIn"]
 export type LexiconKind = "tts" | "stt"
+export type VoiceProfile = S["VoiceProfileOut"]
+export type VoiceProfileInput = S["VoiceIn"]
+export type ConsentLink = S["LinkOut"]
+export type ConsentView = S["ConsentViewOut"]
+export type PhraseCheck = S["PhraseCheckOut"]
+export type VoiceStatus = "draft" | "consent_pending" | "approval_pending" | "approved" | "suspended" | "revoked"
+export type VoiceAction = "approve" | "suspend" | "resume" | "revoke"
 
 /** Stüdyonun seslendirme ayarları (genel API'deki /v1/audio/speech gövdesiyle aynı alanlar). */
 export interface SpeechSettings {

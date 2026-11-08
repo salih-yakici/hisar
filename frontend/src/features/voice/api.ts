@@ -1,13 +1,30 @@
 import { queryOptions } from "@tanstack/react-query"
 
 import { api, apiBlob, apiUpload } from "@/lib/api-client"
-import type { LexiconEntry, LexiconInput, Reading, SpeechSettings, Transcript, Voice, VoiceAvailability } from "./types"
+import type {
+  ConsentLink,
+  ConsentView,
+  LexiconEntry,
+  LexiconInput,
+  PhraseCheck,
+  Reading,
+  SpeechSettings,
+  Transcript,
+  Voice,
+  VoiceAction,
+  VoiceAvailability,
+  VoiceProfile,
+  VoiceProfileInput,
+} from "./types"
 
 export const voiceKeys = {
   availability: ["voice", "availability"] as const,
   voices: ["voice", "voices"] as const,
   reading: (text: string) => ["voice", "reading", text] as const,
   lexicon: ["voice", "lexicon"] as const,
+  library: ["voice", "library"] as const,
+  consent: (token: string) => ["voice", "consent", token] as const,
+  apiKeys: ["api-keys"] as const,
 }
 
 export const availabilityQueryOptions = queryOptions({
@@ -50,3 +67,56 @@ export const updateLexiconEntry = ({ id, body }: { id: string; body: LexiconInpu
   api.put<LexiconEntry>(`/voice/lexicon/${encodeURIComponent(id)}`, body)
 
 export const deleteLexiconEntry = (id: string) => api.delete<void>(`/voice/lexicon/${encodeURIComponent(id)}`)
+
+/** Ses kütüphanesi (S4a): okuma üye, yazma owner/admin; rıza bekleyen ses ses sahibi bağlantıyı kullanınca değişir. */
+export const libraryQueryOptions = queryOptions({
+  queryKey: voiceKeys.library,
+  queryFn: ({ signal }) => api.get<VoiceProfile[]>("/voice/library", { signal }),
+})
+
+/** Sesi kullanabilecek API anahtarlarının adları (kurumun anahtar listesi; portalda görünen ad). */
+export const apiKeyNamesQueryOptions = queryOptions({
+  queryKey: voiceKeys.apiKeys,
+  queryFn: ({ signal }) => api.get<{ name: string }[]>("/api-keys", { signal }),
+  select: (keys: { name: string }[]) => [...new Set(keys.map((k) => k.name))].sort(),
+})
+
+const voicePath = (id: string) => `/voice/library/${encodeURIComponent(id)}`
+
+export const createVoice = (body: VoiceProfileInput) => api.post<VoiceProfile>("/voice/library", body)
+
+export const updateVoice = ({ id, body }: { id: string; body: VoiceProfileInput }) =>
+  api.put<VoiceProfile>(voicePath(id), body)
+
+export const inviteVoiceOwner = (id: string) => api.post<ConsentLink>(`${voicePath(id)}/invite`)
+
+export const actOnVoice = ({ id, action }: { id: string; action: VoiceAction }) =>
+  api.post<VoiceProfile>(`${voicePath(id)}/${action}`)
+
+export const deleteVoice = (id: string) => api.delete<void>(voicePath(id))
+
+export const previewVoice = ({ id, input }: { id: string; input: string }) =>
+  apiBlob(`${voicePath(id)}/preview`, { input })
+
+/** Ses sahibine iletilen adres: sır # kısmında (sunucuya, loglara gitmez). */
+export const consentUrl = (token: string, origin = window.location.origin) => `${origin}/voice-consent#${token}`
+
+/** Girişsiz rıza sayfası: sır her istekte başlıkta. */
+const consentHeaders = (token: string) => ({ "X-Voice-Consent": token })
+
+export const consentQueryOptions = (token: string) =>
+  queryOptions({
+    queryKey: voiceKeys.consent(token),
+    queryFn: ({ signal }) => api.get<ConsentView>("/voice/consent", { signal, headers: consentHeaders(token) }),
+    retry: false,
+    staleTime: Infinity,
+  })
+
+export const verifyPhrase = ({ token, file }: { token: string; file: File }) =>
+  apiUpload<PhraseCheck>("/voice/consent/phrase", file, { headers: consentHeaders(token) })
+
+export const submitSample = ({ token, file }: { token: string; file: File }) =>
+  apiUpload<void>("/voice/consent/sample", file, { headers: consentHeaders(token) })
+
+export const declineConsent = (token: string) =>
+  api.post<void>("/voice/consent/decline", undefined, { headers: consentHeaders(token) })

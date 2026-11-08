@@ -1,0 +1,21 @@
+/** Ses hizmetinin hata kodları (ADR-088, SES): `errors.ts`'deki tek tabloya katılır (ERROR_MESSAGES). */
+import { k } from "@/lib/i18n"
+
+export const VOICE_ERRORS: Record<string, string> = {
+  audio_too_large: k("Ses dosyası çok büyük. Kaydı bölüp parça parça gönder."),
+  text_too_long: k("Metin çok uzun. Metni parçalara bölüp ayrı ayrı seslendir."),
+  unknown_voice: k("Bu ses bulunamadı. Ses listesinden bir ses seç."),
+  speech_unavailable: k("Ses hizmeti bu kurulumda kapalı. Operatörden ses modellerini açmasını iste."),
+  lexicon_entry_exists: k("Bu yazılış sözlükte zaten var. Var olan kaydı düzenle."),
+  lexicon_limit_reached: k("Sözlük dolu. Kullanılmayan kayıtları silip tekrar ekle."),
+  voice_exists: k("Bu adla bir ses zaten var. Başka bir ad seç."),
+  voice_limit_reached: k("Kurumun ses sınırı doldu. Kullanılmayan bir sesi geri çekip tekrar dene."),
+  invalid_voice_state: k("Ses bu durumda bu işleme açık değil. Sayfayı yenileyip durumu kontrol et."),
+  four_eyes_required: k("Sesi oluşturan kişi onaylayamaz. Başka bir yöneticiden onay iste."),
+  voice_unavailable: k("Bu ses şu an kullanıma kapalı (onay bekliyor, askıda ya da geri çekildi). Başka bir ses seç."),
+  voice_engine_unavailable: k("Ses modeline şu an ulaşılamıyor. Biraz sonra tekrar dene."),
+  consent_link_invalid: k("Bağlantı geçersiz ya da süresi dolmuş. Kurumundan yeni bir bağlantı iste."),
+  phrase_not_verified: k("Önce doğrulama cümlesini sesli oku."),
+  voice_sample_invalid: k("Kayıt uygun değil. Süreye dikkat ederek yeniden kaydet."),
+  voice_model_not_allowed: k("Kurumunun bu ses modeline erişimi yok. Operatörden model iznini güncellemesini iste."),
+}

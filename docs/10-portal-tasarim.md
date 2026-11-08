@@ -542,6 +542,24 @@ ekranları):
 düzenle / sil (silmede satır içi onay, odak "Vazgeç"te). Okuma herkes, yazma owner/admin (üye boş durumda "yöneticin
 ekleyebilir"). Değişiklik API, stüdyo ve ses ajanında en geç bir dakikada geçerli; ekranda yazılı.
 
+### Ses kütüphanesi ve rıza sayfası (SES S4a)
+
+"Ses › Kütüphane" (`/voice/library`): kurum sesleri kart listesi — ad, durum rozeti (Taslak / Rıza bekliyor / Onay
+bekliyor / Onaylı / Askıda / Geri çekildi), ses sahibi, durum cümlesi (bağlantının bitişi, örnek süresi, onay / geri
+çekme tarihi), izinli API anahtarları. "Yeni ses" formu (ad, ses sahibi, açıklama, izinli anahtarlar — kurumun
+anahtarlarından onay kutuları; boşsa bütün anahtarlar, portal üyeleri her zaman) → oluşturunca rıza bağlantısı
+penceresi: adres bir kez gösterilir, kopyala, bitiş tarihi; kaybolursa yeni bağlantı (eskisi geçersiz). Onay bekleyen
+seste deneme cümlesi + "Dinle" (önizleme) ve "Onayla"; sesi oluşturan yöneticiye düğme yerine "başka bir yönetici
+onaylamalı". Askıya al / Sürdür, Geri çek (satır içi onay: "her yerde hemen kapanır, örnek silinir"), Sil (taslak,
+rıza bekleyen, geri çekilmiş). Rıza bekleyen ses varken liste 10 sn'de bir yenilenir. Okuma herkes, yazma owner/admin.
+Stüdyonun ses seçicisinde onaylı kurum sesleri "(kurum sesi)" etiketiyle.
+
+Rıza sayfası (`/voice-consent#<sır>`, GİRİŞSİZ; sır # kısmında, API'ye `X-Voice-Consent` başlığıyla): kurum adı,
+"Merhaba <ses sahibi>", üç adım — **Rıza** (sürümlü rıza metni, onay kutusu, Devam) → **Doğrulama** (rastgele cümleyi
+sesli oku; duyulan metin, kalan deneme) → **Örnek kayıt** (okunacak düz metin, süre sayacı, kayıttan sonra dinle +
+seviye uyarısı: sessiz / bozuk / iyi; en kısa süre dolmadan gönderilmez) → teşekkür. Her adımda "Rıza vermiyorum".
+Geçersiz bağlantıda tek ve aynı açıklama. Mikrofon izni yoksa ne yapılacağı yazılı.
+
 ### Kullanım
 Dönem seçici, anahtar/model/asistan bazında kırılım, token ve istek grafiği,
 CSV dışa aktarma. Veri LiteLLM `/spend/logs`'tan gelir.

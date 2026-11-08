@@ -5,8 +5,49 @@
  */
 export const STT_SAMPLE_RATE = 16_000
 
+/** Kaydın kalitesi (örnek kayıt için): süre, tepe ve ortalama seviye. */
+export interface RecordingQuality {
+  seconds: number
+  peak: number
+  rms: number
+}
+
+/** Seviye değerlendirmesi: sessiz (mikrofon uzak / kapalı), kırpılmış (çok yakın / yüksek) ya da iyi. */
+export function judgeLevel(q: Pick<RecordingQuality, "peak" | "rms">): "quiet" | "clipped" | "good" {
+  if (q.peak >= 0.99) return "clipped"
+  if (q.rms < 0.01) return "quiet"
+  return "good"
+}
+
+export function measure(samples: Float32Array, sampleRate: number): RecordingQuality {
+  let peak = 0
+  let sum = 0
+  for (const v of samples) {
+    const a = Math.abs(v)
+    if (a > peak) peak = a
+    sum += v * v
+  }
+  return { seconds: samples.length / sampleRate, peak, rms: samples.length ? Math.sqrt(sum / samples.length) : 0 }
+}
+
+/** Kayıt → WAV dosyası ve kalitesi. */
+export async function recordingToWavWithQuality(
+  blob: Blob,
+  name = "kayit.wav"
+): Promise<{ file: File; quality: RecordingQuality }> {
+  const samples = await resample(blob)
+  return {
+    file: new File([encodeWav(samples, STT_SAMPLE_RATE)], name, { type: "audio/wav" }),
+    quality: measure(samples, STT_SAMPLE_RATE),
+  }
+}
+
 /** Kayıt → WAV dosyası (decodeAudioData + OfflineAudioContext ile yeniden örnekleme). */
 export async function recordingToWav(blob: Blob, name = "kayit.wav"): Promise<File> {
+  return new File([encodeWav(await resample(blob), STT_SAMPLE_RATE)], name, { type: "audio/wav" })
+}
+
+async function resample(blob: Blob): Promise<Float32Array> {
   const decoder = new AudioContext()
   try {
     const decoded = await decoder.decodeAudioData(await blob.arrayBuffer())
@@ -17,7 +58,7 @@ export async function recordingToWav(blob: Blob, name = "kayit.wav"): Promise<Fi
     source.connect(offline.destination)
     source.start()
     const rendered = await offline.startRendering()
-    return new File([encodeWav(rendered.getChannelData(0), STT_SAMPLE_RATE)], name, { type: "audio/wav" })
+    return rendered.getChannelData(0)
   } finally {
     void decoder.close()
   }
