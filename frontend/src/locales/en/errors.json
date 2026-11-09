@@ -211,5 +211,7 @@
   "Ses dosyası okunamadı. WAV, FLAC, MP3 ya da OGG dosyası yükle.": "The audio file couldn't be read. Upload a WAV, FLAC, MP3 or OGG file.",
   "Bağlantı geçersiz ya da süresi dolmuş. Kurumundan yeni bir bağlantı iste.": "The link is invalid or has expired. Ask your organization for a new link.",
   "Önce doğrulama cümlesini sesli oku.": "Read the verification sentence aloud first.",
-  "Kayıt uygun değil. Süreye dikkat ederek yeniden kaydet.": "The recording isn't suitable. Record again, keeping to the length."
+  "Kayıt uygun değil. Süreye dikkat ederek yeniden kaydet.": "The recording isn't suitable. Record again, keeping to the length.",
+  "Kurumunun analiz modeline erişimi yok. Operatörden model iznini güncellemesini iste.": "Your organization has no access to the analysis model. Ask the operator to update model access.",
+  "Model analizi beklenen biçimde döndürmedi. Kaydı yeniden işlemeyi dene.": "The model didn't return the analysis in the expected format. Try processing the recording again."
 }

@@ -3612,3 +3612,22 @@ koduyla eşleşiyor" denir, kanıt değil iz).
   kırpmada iz var ama kod hatalı → kod en az 2 sn seste okunur. İzsiz ses 0,00–0,04.
 Reddedilenler: imzalı üst veri / C2PA (dosya dönüştürülünce kaybolur; ses telefon hattında ve kayıtta yeniden
 kodlanır) · izi GPU'da vLLM-Omni içinde gömmek (model sunucusuna yama). Seçim TL'nin S4 onayıyla (AudioSeal).
+
+**Ek (2026-11-09, S5): toplu transkripsiyon ve analiz** (TL: "onaylıyorum devam et"; bağlı kaynak ve konuşmacı ayrımı
+yok, saklama 90 gün). Kurum çok sayıda kaydı yükler (portal ya da `/v1/audio/batches`); her kayıt yazıya dökülür
+(kurum sözlüğü ipucu olarak) ve `strong` rolüyle analiz edilir: özet, duygu, konular, kurumun soruları.
+- **Kuyruk:** DBOS (yığında; H17). Yeni süreç `voice-worker` (voice modülü, `apps/voice_service/worker.py`; aynı
+  imaj), kuyruk `voice-batch` kurum başına bölümlü, global eşzamanlılık `voice_batch_concurrency` (GPU sohbetle
+  paylaşılır). Gece penceresi: iş `night` işaretliyse pencere başına ertelenir (saatler `limits.toml`, İstanbul saati).
+- **Anahtar (ADR-009, ADR-048 deseni):** çağrılar kurumun anahtarıyla. API'de müşterinin anahtarı, portalda kişinin
+  adına basılan toplu iş anahtarı (`CallKeys.batch_key`, en çok 24 saat, önbelleksiz) satırda şifreli (SecretBox,
+  `VOICE_BATCH_KEY_SECRET`, bağlam = iş kimliği); işçi açar ve LiteLLM'den yeniden doğrular — iptal edilmiş anahtar ya
+  da durdurulmuş kurumda iş başlamaz. DBOS'ta yalnızca kimlikler (§2).
+- **Analiz:** inference'ın yeni `ChatGateway` portu (LiteLLM `/v1/chat/completions`, `response_format: json_schema`,
+  sıcaklık 0) — ajan döngüsü değil, tek yapılandırılmış çağrı; harness'ın ajan çağrıları değişmez.
+- **Veri:** ses ve transkript kurumun `voice` kovasında (`<kurum>/batches/<iş>/…`); analiz (özet, duygu, konular,
+  cevaplar) satırda (RLS, hisar_ro kapalı). Saklama `voice_batch_retention_days` (90); süre dolunca ses, transkript ve
+  satır silinir.
+Reddedilenler: işlemeyi portal-api'nin DBOS'unda yapmak (ağır iş web sürecinde; kullanıcı istekleri yavaşlar) ·
+kişinin 1 saatlik portal anahtarını saklamak (gece penceresine yetmez) · analizi harness ajanıyla yapmak (araç ve
+döngü gerekmiyor; tek şemalı çağrı) · bağlı kaynak (santral klasörü, SFTP) ve konuşmacı ayrımı (S7'de).

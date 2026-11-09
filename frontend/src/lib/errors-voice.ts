@@ -15,6 +15,8 @@ export const VOICE_ERRORS: Record<string, string> = {
   voice_unavailable: k("Bu ses şu an kullanıma kapalı (onay bekliyor, askıda ya da geri çekildi). Başka bir ses seç."),
   voice_engine_unavailable: k("Ses modeline şu an ulaşılamıyor. Biraz sonra tekrar dene."),
   watermark_unavailable: k("Ses filigran servisine ulaşılamıyor; ses filigransız verilmez. Biraz sonra tekrar dene."),
+  chat_model_not_allowed: k("Kurumunun analiz modeline erişimi yok. Operatörden model iznini güncellemesini iste."),
+  invalid_model_output: k("Model analizi beklenen biçimde döndürmedi. Kaydı yeniden işlemeyi dene."),
   unreadable_audio: k("Ses dosyası okunamadı. WAV, FLAC, MP3 ya da OGG dosyası yükle."),
   consent_link_invalid: k("Bağlantı geçersiz ya da süresi dolmuş. Kurumundan yeni bir bağlantı iste."),
   phrase_not_verified: k("Önce doğrulama cümlesini sesli oku."),

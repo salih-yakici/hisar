@@ -159,6 +159,17 @@ class AudioGateway(Protocol):
 # --- Fiyat (ADR-030 eki): liste fiyatı, 1M token, platform para biriminde; operatör konsolundan, geçmişli ----------
 
 
+class ChatGateway(Protocol):
+    """Tek seferlik, yapılandırılmış model çağrısı (SES S5: transkript analizi) kurum anahtarıyla (ADR-009); ajan
+    döngüsü değil — ajan çağrıları harness'ta. Çıktı JSON şemasına uyar (OpenAI `response_format: json_schema`;
+    vLLM ve Ollama LiteLLM'den destekler). İçerik loglanmaz. Hata AppError: gateway_unavailable (502), model_timeout
+    (504), budget_exceeded / quota_exceeded (429), chat_model_not_allowed (403), gateway_rejected (400),
+    invalid_model_output (502; şemaya uymayan yanıt)."""
+
+    async def complete_json(self, key: str, model: str, system: str, user: str, schema: Mapping[str, object],
+                            name: str, metadata: Mapping[str, str] | None = None) -> dict: ...
+
+
 class SpeakerRegistry(Protocol):
     """TTS modelinin kendi ses kayıt defteri (ADR-088 eki, S4): kurum sesinin örneği onaydan sonra anlamsız adla
     yüklenir, seslendirmede yalnızca ad gider (LiteLLM'den). Yönetim çağrısı modele doğrudan (seslendirme değil,

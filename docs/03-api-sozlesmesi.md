@@ -1218,6 +1218,8 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `voice_unavailable` | 409 | Seslendirme: kurum sesi onay bekliyor, askıda ya da geri çekildi; örnek kaydı yoksa da |
 | `voice_engine_unavailable` | 503 | TTS modelinin ses kayıt defterine (vLLM-Omni) ulaşılamadı |
 | `watermark_unavailable` | 503 | Ses filigran servisine ulaşılamadı ya da tanımlı değil; ses filigransız verilmez (SES S4b) |
+| `chat_model_not_allowed` | 403 | Toplu analiz (SES S5): kurumun `strong` modeline erişimi yok |
+| `invalid_model_output` | 502 | Toplu analiz: model JSON şemasına uymayan yanıt verdi (kayıt "analiz başarısız") |
 | `unreadable_audio` | 422 | Filigran okuması: ses dosyası çözülemedi (WAV, FLAC, MP3, OGG) |
 | `consent_link_invalid` | 404 | Rıza sayfası: bağlantı yok, süresi dolmuş, kullanılmış ya da deneme hakkı bitmiş (ayrım verilmez) |
 | `phrase_not_verified` | 409 | Rıza sayfası: doğrulama cümlesi okunup doğrulanmadan örnek kayıt gönderildi |

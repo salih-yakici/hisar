@@ -55,7 +55,7 @@ adımlar) → TL onayı → kod → adım başı commit.
 | S2 | Ses Stüdyosu + Türkçe okunuş | Türkçe metin düzeltme (tutar, tarih, saat, kısaltma, IP) ve okunuş önizlemesi; TTS denemesi (ses, hız, ton); STT (mikrofon / dosya, kelime zamanlaması, güven); "Kodu göster" (curl / Python); magenta vurgu |
 | S3 | Sözlük ve telaffuz | TTS: ürün adı, kısaltma, sayı okuma kuralı; STT: kurum kelimeleri (Whisper ipucu metni); bir kez tanımlanır, API ve ajanlarda geçerli |
 | S4 | Kütüphane, klonlama, rıza, filigran | Kurum sesleri (Taslak / Rıza bekliyor / Onaylı / Askıda), kullanım izni (proje, anahtar), kullanım geçmişi; sihirbaz: ses sahibine bağlantı → kendi cihazında rıza + rastgele doğrulama cümlesini sesli okuma (STT doğrular) → örnek kayıt (canlı kalite) → önizleme → ikinci yönetici onayı; geri çekme her yerde anında; her sentezde filigran + denetim; "Bu ses bizde mi üretildi?" |
-| S5 | Toplu transkripsiyon ve analitik | DBOS kuyruğu, yükleme / bağlı kaynak, indirimli gece penceresi; transkript + `strong` rolüyle özet, duygu, konu |
+| S5 | Toplu transkripsiyon ve analitik (sürüyor) | DBOS kuyruğu, yükleme / bağlı kaynak, indirimli gece penceresi; transkript + `strong` rolüyle özet, duygu, konu |
 | S6 | Ses ajanları (harness) | Asistanda "Ses kanalı": ses, araya girme, sessizlik süresi, insana aktarma; Pipecat oturumu; tarayıcıdan test çağrısı (WebSocket); STT / LLM / TTS ayrı ms göstergesi; sesli kanalda yazma aracı yok |
 | S7 | Telefon | Asterisk (ayrı profil), müşteri SIP trunk'ı (operatör onaylı, IP izin listesi, TLS/SRTP), numara → asistan, temsilciye aktarma, kayıt varsayılan kapalı |
 | S8 | Kullanım ve maliyet | Dakika / karakter, eşzamanlı kanal – paket sınırı, zirve saat grafiği (sayaçlar S1'den birikir) |
@@ -88,6 +88,23 @@ ilk tüketicisiyle (S6 ses ajanı) eklenir — bugün seslendirme durumu her ist
    olasılık, bu kurum / başka Hisar kurumu / iz yok; bu kurumsa süresi yakın üretim kayıtları).
 3. Portal uçları (`/api/voice/detect`, sesin kullanım geçmişi) ve ekranlar: Ses › Doğrulama (dosya yükle), kütüphane
    ayrıntısında kullanım geçmişi. Belgeler, mimari harita.
+
+### S5 ayrıntısı (TL onayı 2026-11-09: bağlı kaynak yok, konuşmacı ayrımı yok, saklama 90 gün)
+
+Adım başı commit:
+1. ADR-088 eki (S5), bu plan, inference `ChatGateway` (LiteLLM, JSON şeması).
+2. Tablolar (göç 0088): `voice_batches` (ad, kanal api · portal, durum queued · waiting_window · running · done ·
+   failed · canceled, gece işareti, kurumun soruları, şifreli anahtar, sayaçlar), `voice_batch_items` (dosya adı, süre,
+   durum, hata kodu, transkript nesne anahtarı, analiz: özet, duygu, konular, cevaplar). Kısıtlar
+   `voice_batch_files_max` (50), `voice_batch_concurrency` (global, 1), `voice_batches_per_tenant` (açık iş, 5),
+   `voice_batch_retention_days` (90), `voice_batch_window_start` / `_end` (22 / 6). `BatchService` (oluştur, liste,
+   ayrıntı, iptal, sil, sonuçlar), iş akışı (kayıt kayıt: yazıya dök → kaydet → analiz → kaydet; kurtarmada biten
+   kayıt atlanır), `voice-worker` süreci, compose, nesne deposu kullanıcısı ve politikası, saklama işi.
+3. Uçlar: `/v1/audio/batches` (voice-service; çok parçalı dosyalar, durum, sonuçlar JSON / CSV, iptal, sil) ve portal
+   `/api/voice/batches` (okuma üye, oluşturma üye — kendi adına anahtar, silme oluşturan ya da yönetici);
+   `CallKeys.batch_key`.
+4. Ekran Ses › Toplu (yükleme, sorular, gece işareti, iş listesi ve ilerleme, kayıt başına transkript + analiz, duygu /
+   konu süzgeci, CSV), belgeler, mimari harita.
 
 **Hazır sesler (TL onayı 2026-11-09):** VoxCPM2'de adı konmuş hazır ses yok. Hazır ses = katalogda örnek kayıt
 (`catalog/voices/samples/<ad>.wav`) + YAML (`sample`, `engine_voice: hp-<ad>`, `gender: kadin | erkek`); örnek ilk
