@@ -1,5 +1,5 @@
 /** Sesli dene (SES S6) durum yardımcıları: canlı yazı, tur ölçümleri, bağlantı hatası metni. Saf işlevler (test). */
-import type { PipecatMetricsData } from "@pipecat-ai/client-js"
+import type { BotOutputData, PipecatMetricsData } from "@pipecat-ai/client-js"
 import { k } from "@/lib/i18n"
 
 export type Line = { who: "user" | "bot"; text: string }
@@ -56,4 +56,18 @@ export function closeCodeOf(message: string | undefined): number | undefined {
 /** Sunucunun ses hattı hatası (`stt:<kod>` · `tts:<kod>`, voice-service'in hata kodu) → kod; diğerleri yok sayılır. */
 export function serviceErrorCode(message: string | undefined): string | undefined {
   return /^(?:stt|tts):([a-z0-9_]{1,60})$/.exec(message ?? "")?.[1]
+}
+
+/** Asistanın `bot-output` iletisinden ekrana yazılacak metin (RTVI 2.x). Pipecat seslendirilen her cümle için önce
+ * `spoken_status: "new"` (seslendirme öncesi), sonra aynı `segment_id` ile `"completed"` gönderir: yalnızca
+ * `completed` yazılır (metin sesle eşzamanlı; araya girilip söylenmeyen cümle yazılmaz), seslendirilmeyecek metin tek
+ * `new` iletisiyle gelir. Aynı cümle ikinci kez yazılmaz. */
+export function botSegmentText(d: BotOutputData, seen: Set<number>): string | null {
+  const spoken = d.will_be_spoken ?? d.spoken ?? true
+  if (spoken && d.spoken_status !== "completed") return null
+  if (d.segment_id !== undefined) {
+    if (seen.has(d.segment_id)) return null
+    seen.add(d.segment_id)
+  }
+  return d.text
 }

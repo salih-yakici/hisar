@@ -1,7 +1,7 @@
 /** Sesli dene yardımcıları: canlı yazı birleştirme, ölçümlerin ms'ye çevrilmesi, kapanış kodu metni. */
 import { describe, expect, it } from "vitest"
 
-import { appendLine, closeCodeOf, closeMessage, mergeMetrics, serviceErrorCode } from "./voice-try"
+import { appendLine, botSegmentText, closeCodeOf, closeMessage, mergeMetrics, serviceErrorCode } from "./voice-try"
 
 describe("sesli dene", () => {
   it("asistanın cümleleri tek satırda birleşir, kullanıcı her sözde yeni satır", () => {
@@ -46,5 +46,17 @@ describe("sesli dene", () => {
     expect(serviceErrorCode("tts:budget_exceeded")).toBe("budget_exceeded")
     expect(serviceErrorCode("stt:invalid_api_key")).toBe("invalid_api_key")
     expect(serviceErrorCode("TTS context abc completed with no audio")).toBeUndefined()
+  })
+
+  it("seslendirilen cümle bir kez, seslendirme bitince yazılır", () => {
+    const seen = new Set<number>()
+    const text = "Ben Hisar platformunda çalışan bir yapay zekâ asistanıyım."
+    expect(botSegmentText({ text, will_be_spoken: true, spoken_status: "new", segment_id: 7 }, seen)).toBeNull()
+    expect(botSegmentText({ text, will_be_spoken: true, spoken_status: "completed", segment_id: 7 }, seen)).toBe(text)
+    expect(botSegmentText({ text, will_be_spoken: true, spoken_status: "completed", segment_id: 7 }, seen)).toBeNull()
+    // Seslendirilmeyecek metin tek "new" iletisiyle gelir
+    expect(botSegmentText({ text: "kod", will_be_spoken: false, spoken_status: "new", segment_id: 8 }, seen)).toBe(
+      "kod"
+    )
   })
 })

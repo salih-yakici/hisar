@@ -11,6 +11,7 @@ import { useVoiceSession } from "../hooks/use-assistants"
 import type { Assistant } from "../types"
 import {
   appendLine,
+  botSegmentText,
   closeCodeOf,
   closeMessage,
   mergeMetrics,
@@ -27,6 +28,7 @@ export function VoiceTryPanel({ assistant }: { assistant: Assistant }) {
   const session = useVoiceSession()
   const client = useRef<PipecatClient | null>(null)
   const botSpeaking = useRef(false)
+  const segments = useRef(new Set<number>())
   const [phase, setPhase] = useState<Phase>("idle")
   const [speaker, setSpeaker] = useState<Speaker>("none")
   const [lines, setLines] = useState<Line[]>([])
@@ -42,6 +44,7 @@ export function VoiceTryPanel({ assistant }: { assistant: Assistant }) {
     setLines([])
     setMetrics({})
     setInterruptions(0)
+    segments.current = new Set()
     setPhase("connecting")
     try {
       const pc = new PipecatClient({
@@ -63,7 +66,10 @@ export function VoiceTryPanel({ assistant }: { assistant: Assistant }) {
             setSpeaker("none")
           },
           onUserTranscript: (d) => d.final && setLines((l) => appendLine(l, "user", d.text)),
-          onBotOutput: (d) => setLines((l) => appendLine(l, "bot", d.text)),
+          onBotOutput: (d) => {
+            const text = botSegmentText(d, segments.current)
+            if (text) setLines((l) => appendLine(l, "bot", text))
+          },
           onMetrics: (d) => setMetrics((m) => mergeMetrics(m, d)),
           onError: (m) => {
             const raw = (m.data as { error?: string } | undefined)?.error
