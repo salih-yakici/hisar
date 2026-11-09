@@ -1,17 +1,20 @@
-"""Ses kütüphanesi (SES S4a, ADR-088 eki): kurum sesleri. Okuma kurum üyesi; oluşturma, rıza bağlantısı, onay, askı
-ve geri çekme owner/admin. Kurallar voice modülünde (`VoiceLibrary`; dört göz orada). Önizleme onay bekleyen sesi de
-seslendirir (yalnızca yönetici, yalnızca portal)."""
+"""Ses kütüphanesi (SES S4a, ADR-088 eki): kurum sesleri. Okuma kurum üyesi; oluşturma, rıza bağlantısı, onay, askı,
+geri çekme ve kullanım geçmişi (S4b) owner/admin. Kurallar voice modülünde (`VoiceLibrary`; dört göz orada).
+Önizleme onay bekleyen sesi de seslendirir (yalnızca yönetici, yalnızca portal)."""
 from __future__ import annotations
 
 from datetime import datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
 from apps.portal_api.api.platform.security import current_principal
+from apps.portal_api.api.voice.detect import SynthesisOut, people, synthesis_out
+from apps.portal_api.dependencies import get_scope
+from apps.portal_api.wiring.transaction import PgTenantScope
 from apps.portal_api.wiring.voice import get_library, get_speech, get_voice_caller
 from hisar_core.identity import Principal, Role
 from modules.platform.contract import ApiKeyIdentity
@@ -142,6 +145,16 @@ async def delete(voice_id: UUID, principal: Principal = Depends(current_principa
                  library: VoiceLibrary = Depends(get_library)):
     await library.delete(_admin(principal).tenant_id, voice_id, principal.subject)
     return Response(status_code=204)
+
+
+@router.get("/{voice_id}/usage", response_model=list[SynthesisOut])
+async def usage(voice_id: UUID, limit: int = Query(default=50, ge=1, le=200),
+                principal: Principal = Depends(current_principal), library: VoiceLibrary = Depends(get_library),
+                scope: PgTenantScope = Depends(get_scope)):
+    """Sesin son seslendirmeleri (S4b; kim, kanal, karakter, süre — metin yok). owner/admin."""
+    rows = await library.usage(_admin(principal).tenant_id, voice_id, limit)
+    names = await people(scope, principal) if rows else {}
+    return [synthesis_out(r, names) for r in rows]
 
 
 @router.post("/{voice_id}/preview", response_class=StreamingResponse, responses={200: {"content": {"audio/wav": {}}}})

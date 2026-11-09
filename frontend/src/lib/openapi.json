@@ -3563,6 +3563,42 @@
         "title": "DependencyIssueOut",
         "type": "object"
       },
+      "DetectionOut": {
+        "properties": {
+          "duration_ms": {
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/SynthesisOut"
+            },
+            "title": "Matches",
+            "type": "array"
+          },
+          "origin": {
+            "title": "Origin",
+            "type": "string"
+          },
+          "probability": {
+            "title": "Probability",
+            "type": "number"
+          },
+          "watermarked": {
+            "title": "Watermarked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "watermarked",
+          "probability",
+          "origin",
+          "duration_ms",
+          "matches"
+        ],
+        "title": "DetectionOut",
+        "type": "object"
+      },
       "DocumentContentOut": {
         "properties": {
           "document": {
@@ -9544,6 +9580,55 @@
           "saml_metadata_url"
         ],
         "title": "SsoServiceProviderOut",
+        "type": "object"
+      },
+      "SynthesisOut": {
+        "properties": {
+          "actor": {
+            "title": "Actor",
+            "type": "string"
+          },
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "chars": {
+            "title": "Chars",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "duration_ms": {
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "voice": {
+            "title": "Voice",
+            "type": "string"
+          },
+          "voice_name": {
+            "title": "Voice Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "voice",
+          "voice_name",
+          "channel",
+          "actor",
+          "chars",
+          "duration_ms",
+          "created_at"
+        ],
+        "title": "SynthesisOut",
         "type": "object"
       },
       "TaskApprovalOut": {
@@ -21758,6 +21843,44 @@
         "summary": "Sample"
       }
     },
+    "/voice/detect": {
+      "post": {
+        "description": "Dosya sınırı kurum kısıtı (stt_file_max_bytes); WAV, FLAC, MP3, OGG.",
+        "operationId": "detect_voice_detect_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetectionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Detect"
+      }
+    },
     "/voice/lexicon": {
       "get": {
         "operationId": "list_entries_voice_lexicon_get",
@@ -22352,6 +22475,63 @@
           }
         },
         "summary": "Suspend"
+      }
+    },
+    "/voice/library/{voice_id}/usage": {
+      "get": {
+        "description": "Sesin son seslendirmeleri (S4b; kim, kanal, karakter, süre — metin yok). owner/admin.",
+        "operationId": "usage_voice_library__voice_id__usage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "voice_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Voice Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SynthesisOut"
+                  },
+                  "title": "Response Usage Voice Library  Voice Id  Usage Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Usage"
       }
     },
     "/voice/normalize": {

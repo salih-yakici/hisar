@@ -10,6 +10,7 @@ import {
   previewVoice,
   updateVoice,
   voiceKeys,
+  voiceUsageQueryOptions,
 } from "../api"
 import type { VoiceProfile } from "../types"
 
@@ -40,3 +41,5 @@ export const useDeleteVoice = () => useLibraryMutation(deleteVoice)
 export const useApiKeyNames = () => useQuery(apiKeyNamesQueryOptions)
 /** Onaydan önce dinle (onay bekleyen ses yalnızca portalda, yöneticiye). */
 export const usePreviewVoice = () => useMutation({ mutationFn: previewVoice })
+/** Kullanım geçmişi yalnızca açılınca istenir. */
+export const useVoiceUsage = (id: string, enabled: boolean) => useQuery({ ...voiceUsageQueryOptions(id), enabled })

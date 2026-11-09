@@ -47,6 +47,7 @@ import { Route as AppSkillsIndexRouteImport } from './routes/_app/skills/index'
 import { Route as AppSkillsSlugRouteImport } from './routes/_app/skills/$slug'
 import { Route as AppSkillsNewRouteImport } from './routes/_app/skills/new'
 import { Route as AppTasksTaskIdRouteImport } from './routes/_app/tasks_.$taskId'
+import { Route as AppVoiceDetectRouteImport } from './routes/_app/voice_.detect'
 import { Route as AppVoiceLexiconRouteImport } from './routes/_app/voice_.lexicon'
 import { Route as AppVoiceLibraryRouteImport } from './routes/_app/voice_.library'
 import { Route as OpsTemplatesIndexRouteImport } from './routes/ops/templates/index'
@@ -249,6 +250,11 @@ const AppTasksTaskIdRoute = AppTasksTaskIdRouteImport.update({
   path: '/tasks/$taskId',
   getParentRoute: () => AppRoute,
 } as any)
+const AppVoiceDetectRoute = AppVoiceDetectRouteImport.update({
+  id: '/voice_/detect',
+  path: '/voice/detect',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppVoiceLexiconRoute = AppVoiceLexiconRouteImport.update({
   id: '/voice_/lexicon',
   path: '/voice/lexicon',
@@ -336,6 +342,7 @@ export interface FileRoutesByFullPath {
   '/skills/$slug': typeof AppSkillsSlugRoute
   '/skills/new': typeof AppSkillsNewRoute
   '/tasks/$taskId': typeof AppTasksTaskIdRoute
+  '/voice/detect': typeof AppVoiceDetectRoute
   '/voice/lexicon': typeof AppVoiceLexiconRoute
   '/voice/library': typeof AppVoiceLibraryRoute
   '/ops/templates/$slug': typeof OpsTemplatesSlugRoute
@@ -384,6 +391,7 @@ export interface FileRoutesByTo {
   '/skills/$slug': typeof AppSkillsSlugRoute
   '/skills/new': typeof AppSkillsNewRoute
   '/tasks/$taskId': typeof AppTasksTaskIdRoute
+  '/voice/detect': typeof AppVoiceDetectRoute
   '/voice/lexicon': typeof AppVoiceLexiconRoute
   '/voice/library': typeof AppVoiceLibraryRoute
   '/ops/templates/$slug': typeof OpsTemplatesSlugRoute
@@ -435,6 +443,7 @@ export interface FileRoutesById {
   '/_app/skills/$slug': typeof AppSkillsSlugRoute
   '/_app/skills/new': typeof AppSkillsNewRoute
   '/_app/tasks_/$taskId': typeof AppTasksTaskIdRoute
+  '/_app/voice_/detect': typeof AppVoiceDetectRoute
   '/_app/voice_/lexicon': typeof AppVoiceLexiconRoute
   '/_app/voice_/library': typeof AppVoiceLibraryRoute
   '/ops/templates/$slug': typeof OpsTemplatesSlugRoute
@@ -486,6 +495,7 @@ export interface FileRouteTypes {
     | '/skills/$slug'
     | '/skills/new'
     | '/tasks/$taskId'
+    | '/voice/detect'
     | '/voice/lexicon'
     | '/voice/library'
     | '/ops/templates/$slug'
@@ -534,6 +544,7 @@ export interface FileRouteTypes {
     | '/skills/$slug'
     | '/skills/new'
     | '/tasks/$taskId'
+    | '/voice/detect'
     | '/voice/lexicon'
     | '/voice/library'
     | '/ops/templates/$slug'
@@ -584,6 +595,7 @@ export interface FileRouteTypes {
     | '/_app/skills/$slug'
     | '/_app/skills/new'
     | '/_app/tasks_/$taskId'
+    | '/_app/voice_/detect'
     | '/_app/voice_/lexicon'
     | '/_app/voice_/library'
     | '/ops/templates/$slug'
@@ -876,6 +888,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTasksTaskIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/voice_/detect': {
+      id: '/_app/voice_/detect'
+      path: '/voice/detect'
+      fullPath: '/voice/detect'
+      preLoaderRoute: typeof AppVoiceDetectRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/voice_/lexicon': {
       id: '/_app/voice_/lexicon'
       path: '/voice/lexicon'
@@ -971,6 +990,7 @@ interface AppRouteChildren {
   AppSkillsSlugRoute: typeof AppSkillsSlugRoute
   AppSkillsNewRoute: typeof AppSkillsNewRoute
   AppTasksTaskIdRoute: typeof AppTasksTaskIdRoute
+  AppVoiceDetectRoute: typeof AppVoiceDetectRoute
   AppVoiceLexiconRoute: typeof AppVoiceLexiconRoute
   AppVoiceLibraryRoute: typeof AppVoiceLibraryRoute
   AppAssistantsIndexRoute: typeof AppAssistantsIndexRoute
@@ -1003,6 +1023,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSkillsSlugRoute: AppSkillsSlugRoute,
   AppSkillsNewRoute: AppSkillsNewRoute,
   AppTasksTaskIdRoute: AppTasksTaskIdRoute,
+  AppVoiceDetectRoute: AppVoiceDetectRoute,
   AppVoiceLexiconRoute: AppVoiceLexiconRoute,
   AppVoiceLibraryRoute: AppVoiceLibraryRoute,
   AppAssistantsIndexRoute: AppAssistantsIndexRoute,

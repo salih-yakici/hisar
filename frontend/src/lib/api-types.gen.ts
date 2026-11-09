@@ -3546,6 +3546,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/voice/detect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Detect
+         * @description Dosya sınırı kurum kısıtı (stt_file_max_bytes); WAV, FLAC, MP3, OGG.
+         */
+        post: operations["detect_voice_detect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/voice/lexicon": {
         parameters: {
             query?: never;
@@ -3721,6 +3741,26 @@ export interface paths {
         put?: never;
         /** Suspend */
         post: operations["suspend_voice_library__voice_id__suspend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice/library/{voice_id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Usage
+         * @description Sesin son seslendirmeleri (S4b; kim, kanal, karakter, süre — metin yok). owner/admin.
+         */
+        get: operations["usage_voice_library__voice_id__usage_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5111,6 +5151,19 @@ export interface components {
             target: "draft" | "production" | "test" | "eval";
             /** Version */
             version?: number | null;
+        };
+        /** DetectionOut */
+        DetectionOut: {
+            /** Duration Ms */
+            duration_ms: number;
+            /** Matches */
+            matches: components["schemas"]["SynthesisOut"][];
+            /** Origin */
+            origin: string;
+            /** Probability */
+            probability: number;
+            /** Watermarked */
+            watermarked: boolean;
         };
         /** DocumentContentOut */
         DocumentContentOut: {
@@ -7326,6 +7379,28 @@ export interface components {
             saml_entity_id: string;
             /** Saml Metadata Url */
             saml_metadata_url: string;
+        };
+        /** SynthesisOut */
+        SynthesisOut: {
+            /** Actor */
+            actor: string;
+            /** Channel */
+            channel: string;
+            /** Chars */
+            chars: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Duration Ms */
+            duration_ms: number;
+            /** Id */
+            id: string;
+            /** Voice */
+            voice: string;
+            /** Voice Name */
+            voice_name: string;
         };
         /**
          * TaskApprovalOut
@@ -15415,6 +15490,33 @@ export interface operations {
             };
         };
     };
+    detect_voice_detect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetectionOut"];
+                };
+            };
+        };
+    };
     list_entries_voice_lexicon_get: {
         parameters: {
             query?: {
@@ -15868,6 +15970,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VoiceProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    usage_voice_library__voice_id__usage_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                voice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SynthesisOut"][];
                 };
             };
             /** @description Validation Error */

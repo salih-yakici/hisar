@@ -34,6 +34,7 @@ import {
 } from "../hooks/use-library"
 import type { ConsentLink, VoiceAction, VoiceProfile, VoiceStatus } from "../types"
 import { VoiceProfileFormView } from "./voice-profile-form"
+import { VoiceUsage } from "./voice-usage"
 
 const STATUS: Record<VoiceStatus, [string, "success" | "warning" | "danger" | "neutral"]> = {
   draft: [k("Taslak"), "neutral"],
@@ -240,6 +241,9 @@ function VoiceRow({
             </Button>
           )}
         </div>
+      )}
+      {canManage && ["approval_pending", "approved", "suspended", "revoked"].includes(status) && (
+        <VoiceUsage voiceId={v.id} />
       )}
       {confirm && (
         <div

@@ -558,6 +558,18 @@ Rıza sayfası (`/voice-consent#<sır>`, GİRİŞSİZ; sır # kısmında, API'ye
 "Merhaba <ses sahibi>", üç adım — **Rıza** (sürümlü rıza metni, onay kutusu, Devam) → **Doğrulama** (rastgele cümleyi
 sesli oku; duyulan metin, kalan deneme) → **Örnek kayıt** (okunacak düz metin, süre sayacı, kayıttan sonra dinle +
 seviye uyarısı: sessiz / bozuk / iyi; en kısa süre dolmadan gönderilmez) → teşekkür. Her adımda "Rıza vermiyorum".
+
+### Ses doğrulama ve kullanım geçmişi (SES S4b)
+
+"Ses › Doğrulama" (`/voice/detect`): "Bu ses bizde mi üretildi?" — dosya bırakma alanı + "Dosya seç" (WAV, MP3, FLAC,
+OGG; en az 2 sn). Sonuç rozeti ve cümlesi: **Kurumunuzda üretildi** (kurumun koduyla eşleşiyor; altında "Süresi yakın
+seslendirmeler": zaman, ses, kanal, kim, süre, karakter), **Başka bir kurumda üretildi**, **Filigran var, kurum
+okunamadı** (kayıt kısa; daha uzun parça yükle), **Filigran bulunamadı**. İzli payı ve kayıt süresi. Altta sınır
+notu: filigran kanıt değil iz; sıkıştırma ve telefon hattından geçer, ağır işlenmiş seste kaybolabilir, 16 bitlik kod
+nadiren çakışabilir. Kurum üyesi kullanır.
+
+Kütüphane kartında (yönetici; onay bekleyen, onaylı, askıda, geri çekilmiş ses) "Kullanım geçmişi" açılır: son 50
+seslendirme (zaman, kanal, kim, süre, karakter); hiç kullanılmadıysa tek cümle.
 Geçersiz bağlantıda tek ve aynı açıklama. Mikrofon izni yoksa ne yapılacağı yazılı.
 
 ### Kullanım

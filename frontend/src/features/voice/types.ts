@@ -14,6 +14,9 @@ export type VoiceProfileInput = S["VoiceIn"]
 export type ConsentLink = S["LinkOut"]
 export type ConsentView = S["ConsentViewOut"]
 export type PhraseCheck = S["PhraseCheckOut"]
+export type Synthesis = S["SynthesisOut"]
+export type Detection = S["DetectionOut"]
+export type DetectOrigin = "tenant" | "other" | "unknown" | "none"
 export type VoiceStatus = "draft" | "consent_pending" | "approval_pending" | "approved" | "suspended" | "revoked"
 export type VoiceAction = "approve" | "suspend" | "resume" | "revoke"
 

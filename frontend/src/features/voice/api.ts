@@ -4,11 +4,13 @@ import { api, apiBlob, apiUpload } from "@/lib/api-client"
 import type {
   ConsentLink,
   ConsentView,
+  Detection,
   LexiconEntry,
   LexiconInput,
   PhraseCheck,
   Reading,
   SpeechSettings,
+  Synthesis,
   Transcript,
   Voice,
   VoiceAction,
@@ -24,6 +26,7 @@ export const voiceKeys = {
   lexicon: ["voice", "lexicon"] as const,
   library: ["voice", "library"] as const,
   consent: (token: string) => ["voice", "consent", token] as const,
+  usage: (id: string) => ["voice", "library", id, "usage"] as const,
   apiKeys: ["api-keys"] as const,
 }
 
@@ -97,6 +100,16 @@ export const deleteVoice = (id: string) => api.delete<void>(voicePath(id))
 
 export const previewVoice = ({ id, input }: { id: string; input: string }) =>
   apiBlob(`${voicePath(id)}/preview`, { input })
+
+/** Sesin son seslendirmeleri (S4b; owner/admin): kim, kanal, karakter, süre — metin yok. */
+export const voiceUsageQueryOptions = (id: string) =>
+  queryOptions({
+    queryKey: voiceKeys.usage(id),
+    queryFn: ({ signal }) => api.get<Synthesis[]>(`${voicePath(id)}/usage`, { signal }),
+  })
+
+/** Bu ses bizde mi üretildi? Yüklenen sesteki Hisar filigranı (S4b). */
+export const detectWatermark = (file: File) => apiUpload<Detection>("/voice/detect", file)
 
 /** Ses sahibine iletilen adres: sır # kısmında (sunucuya, loglara gitmez). */
 export const consentUrl = (token: string, origin = window.location.origin) => `${origin}/voice-consent#${token}`

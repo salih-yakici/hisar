@@ -26,6 +26,7 @@ import {
   AudioLinesIcon,
   BookAIcon,
   SpeechIcon,
+  ScanSearchIcon,
 } from "lucide-react"
 
 import { k } from "@/lib/i18n"
@@ -46,6 +47,7 @@ export interface NavItem {
     | "/voice"
     | "/voice/lexicon"
     | "/voice/library"
+    | "/voice/detect"
     | "/api-keys"
     | "/mcp"
     | "/users"
@@ -102,6 +104,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/voice", label: k("Ses Stüdyosu"), icon: AudioLinesIcon, exact: true },
       { to: "/voice/library", label: k("Kütüphane"), icon: SpeechIcon },
       { to: "/voice/lexicon", label: k("Sözlük"), icon: BookAIcon },
+      { to: "/voice/detect", label: k("Doğrulama"), icon: ScanSearchIcon },
     ],
   },
   {

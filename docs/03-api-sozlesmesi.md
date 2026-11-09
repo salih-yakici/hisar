@@ -1449,6 +1449,18 @@ POST   /api/voice/consent/decline         → 204
 Geçersiz, süresi dolmuş, kullanılmış ya da deneme hakkı bitmiş bağlantı aynı yanıtı alır (`consent_link_invalid`
 404). Kayıtlar 4 MB'ı geçemez (tarayıcı 16 kHz tek kanal WAV'a çevirir).
 
+### Portal: ses doğrulama ve kullanım geçmişi (SES S4b)
+
+```
+POST /api/voice/detect  multipart: file (WAV, FLAC, MP3, OGG) → {watermarked, probability, origin, duration_ms,
+                                                                  matches: [Synthesis]}   (üye)
+GET  /api/voice/library/{id}/usage?limit=50 (1–200) → [Synthesis]   (owner/admin; yeniden eskiye)
+Synthesis = {id, voice, voice_name, channel (api | studio | preview), actor, chars, duration_ms, created_at}
+```
+
+Kurallar genel API'deki `/v1/audio/detect` ile aynı. Portalda `actor` portal kullanıcısıysa e-postası (bulunamazsa
+kimliği), API anahtarıysa anahtarın adı. Stüdyo ve önizleme seslendirmeleri de filigranlı ve kayıtlı.
+
 ## agent-service (8300)
 
 OpenAI uyumlu uç nokta sunar; böylece müşteri kodu ve hazır OpenAI istemcileri aynı şekilde bağlanır.

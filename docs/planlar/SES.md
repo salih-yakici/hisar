@@ -17,7 +17,8 @@ okunuş önizlemesi, Ses Stüdyosu); TTS harcaması 0 yazılıyor — karar S8'd
 **S3 kodu bitti** (kurum sözlüğü: telaffuz + tanınacak kelime, `voice_lexicon_entries`, Ses › Sözlük).
 **S4 planı onaylı** (TL 2026-11-08: "A ile devam auidoSeal'ı onaylıyorum. s4a'dan başla"; klonlama yolu
 "onaylıyorum karışık yol ile devam et" — ADR-088 eki); **S4a kodu bitti** (kurum sesleri, rıza sayfası, dört göz,
-geri çekme; `voice_profiles`, `voice_consents`, Ses › Kütüphane) — sunucuda klon denemesi bekliyor; S4b (filigran) sürüyor. Her aşama kendi ayrıntılı planıyla (dosya dosya
+geri çekme; `voice_profiles`, `voice_consents`, Ses › Kütüphane) — sunucuda klon denemesi bekliyor; **S4b kodu bitti** (her seslendirmede AudioSeal filigranı, `voice_syntheses`,
+`/v1/audio/detect`, Ses › Doğrulama, kullanım geçmişi) — sunucuda filigran gecikmesi ve kurulum denemesi bekliyor. Her aşama kendi ayrıntılı planıyla (dosya dosya
 adımlar) → TL onayı → kod → adım başı commit.
 
 ## Modelden bağımsızlık

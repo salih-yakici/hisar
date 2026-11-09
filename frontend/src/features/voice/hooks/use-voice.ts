@@ -1,7 +1,14 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 
-import { availabilityQueryOptions, readingQueryOptions, synthesize, transcribe, voicesQueryOptions } from "../api"
+import {
+  availabilityQueryOptions,
+  detectWatermark,
+  readingQueryOptions,
+  synthesize,
+  transcribe,
+  voicesQueryOptions,
+} from "../api"
 
 export const useVoiceAvailability = () => useQuery(availabilityQueryOptions)
 
@@ -25,3 +32,5 @@ export function useReading(text: string, enabled: boolean) {
 export const useSynthesize = () => useMutation({ mutationFn: synthesize })
 
 export const useTranscribe = () => useMutation({ mutationFn: transcribe })
+
+export const useDetectWatermark = () => useMutation({ mutationFn: detectWatermark })
