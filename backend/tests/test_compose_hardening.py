@@ -15,7 +15,8 @@ def test_api_docs_closed_in_containers(name):
     assert SERVICES[name]["environment"]["EXPOSE_API_DOCS"] == "false"
 
 
-HARDENED = ["traefik", "portal", "portal-api", "agent-service", "rag-service", "ingest-worker"]
+HARDENED = ["traefik", "portal", "portal-api", "agent-service", "rag-service", "ingest-worker", "voice-service",
+            "watermark"]
 
 
 @pytest.mark.parametrize("name", HARDENED)
@@ -97,6 +98,18 @@ def test_grafana_reaches_keycloak_only_over_idp_network():
     assert members == {"keycloak", "grafana"}
     env = services["grafana"]["environment"]
     assert "//keycloak:8080/realms/hisar-ops/" in env["GF_AUTH_GENERIC_OAUTH_TOKEN_URL"]
+
+
+def test_watermark_reachable_only_from_voice_callers():
+    """SES S4b: filigran servisi yalnızca kendi ağında (dışarı rota yok); ona voice-service ve portal-api erişir.
+    Port yayımlanmaz, sır taşımaz."""
+    services, networks = COMPOSE["services"], COMPOSE["networks"]
+    assert services["watermark"]["networks"] == ["watermark"] and "ports" not in services["watermark"]
+    assert networks["watermark"] == {"internal": True}
+    members = {n for n, s in services.items() if "watermark" in (s.get("networks") or [])}
+    assert members == {"watermark", "voice-service", "portal-api"}
+    for caller in ("voice-service", "portal-api"):
+        assert services[caller]["environment"]["WATERMARK_URL"] == "http://watermark:8600"
 
 
 # ADR-035: dışarıya (VLAN / internet) bağlanabilen yalnızca Traefik (tek giriş) ve Loki (GPU logları, host

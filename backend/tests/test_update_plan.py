@@ -25,7 +25,7 @@ def test_frontend_only_rebuilds_the_portal():
 
 def test_backend_catalog_and_limits_rebuild_every_app_service():
     for path in ("backend/modules/harness/services/engine.py", "catalog/skills/x.yaml", "infra/limits.toml",
-                 "infra/sandbox/browser/Dockerfile"):
+                 "infra/sandbox/browser/Dockerfile", "infra/watermark/server.py"):
         assert plan([path]).app, path
 
 

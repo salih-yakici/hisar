@@ -1,0 +1,107 @@
+"""Filigran servisi (SES S4b, ADR-088 eki): AudioSeal (MIT) ile sese iz gömer ve izi okur. Yalnızca iç ağda
+(voice-service, portal-api); veri tutmaz, içerik loglanmaz. Mantık backend'de (`Watermarker` portu): kimin kodu,
+kayıt, hata eşlemesi orada. Burada yalnızca ses işleme.
+
+AudioSeal 16 kHz'te eğitildi (0.2 sürümünden beri içeride yeniden örneklemiyor): iz 16 kHz'e indirilmiş seste
+üretilir, özgün örnekleme hızına çıkarılıp sese eklenir; okumada ses 16 kHz'e indirilir."""
+from __future__ import annotations
+
+import io
+import os
+from math import gcd
+
+import numpy as np
+import soundfile as sf
+import torch
+from audioseal import AudioSeal
+from fastapi import FastAPI, HTTPException, Query, Request, Response
+from scipy.signal import resample_poly
+
+MODEL_RATE = 16_000
+NBITS = 16
+MAX_BYTES = int(os.environ.get("WATERMARK_MAX_BYTES", str(64 * 1024 * 1024)))
+WEIGHTS = os.environ.get("WATERMARK_WEIGHTS", "/app/weights")
+# yanıt biçimi → (soundfile biçimi, alt tür, içerik türü); pcm: başlıksız 16 bit little-endian
+FORMATS = {
+    "wav": ("WAV", "PCM_16", "audio/wav"),
+    "flac": ("FLAC", "PCM_16", "audio/flac"),
+    "mp3": ("MP3", "MPEG_LAYER_III", "audio/mpeg"),
+    "opus": ("OGG", "OPUS", "audio/ogg"),
+    "pcm": ("RAW", "PCM_16", "audio/pcm"),
+}
+OPUS_RATES = (8_000, 12_000, 16_000, 24_000, 48_000)
+
+torch.set_num_threads(int(os.environ.get("WATERMARK_THREADS", "2")))
+_generator = AudioSeal.load_generator(f"{WEIGHTS}/generator_base.pth", nbits=NBITS).eval()
+_detector = AudioSeal.load_detector(f"{WEIGHTS}/detector_base.pth", nbits=NBITS).eval()
+
+app = FastAPI(title="Hisar watermark", docs_url=None, redoc_url=None, openapi_url=None)
+
+
+def _resample(x: np.ndarray, src: int, dst: int) -> np.ndarray:
+    if src == dst:
+        return x
+    g = gcd(src, dst)
+    return resample_poly(x, dst // g, src // g).astype(np.float32)
+
+
+def _read(body: bytes) -> tuple[np.ndarray, int]:
+    if not body:
+        raise HTTPException(422, "empty_audio")
+    if len(body) > MAX_BYTES:
+        raise HTTPException(413, "audio_too_large")
+    try:
+        data, rate = sf.read(io.BytesIO(body), dtype="float32", always_2d=True)
+    except (sf.LibsndfileError, RuntimeError, TypeError):
+        raise HTTPException(422, "unreadable_audio") from None
+    if data.shape[0] == 0:
+        raise HTTPException(422, "empty_audio")
+    return data.mean(axis=1), int(rate)          # tek kanal (TTS zaten tek kanal)
+
+
+def _bits(message: int) -> torch.Tensor:
+    return torch.tensor([(message >> (NBITS - 1 - i)) & 1 for i in range(NBITS)], dtype=torch.int64)
+
+
+def _duration_ms(samples: int, rate: int) -> str:
+    return str(round(samples * 1000 / rate))
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.post("/embed")
+async def embed(request: Request, message: int = Query(ge=0, lt=2**NBITS),
+                format: str = Query("wav", pattern="^(wav|flac|mp3|opus|pcm)$")) -> Response:
+    """Gövde: ses (WAV). Yanıt: izli ses istenen biçimde; X-Audio-Duration-Ms süre."""
+    x, rate = _read(await request.body())
+    if format == "opus" and rate not in OPUS_RATES:
+        raise HTTPException(422, "unsupported_rate")
+    with torch.inference_mode():
+        low = torch.from_numpy(_resample(x, rate, MODEL_RATE)).view(1, 1, -1)
+        wm = _generator.get_watermark(low, message=_bits(message)).view(-1).numpy()
+    wm = _resample(wm, MODEL_RATE, rate)
+    wm = np.pad(wm, (0, max(0, x.size - wm.size)))[: x.size]
+    out = np.clip(x + wm, -1.0, 1.0)
+    kind, subtype, media = FORMATS[format]
+    buf = io.BytesIO()
+    sf.write(buf, out, rate, format=kind, subtype=subtype)
+    return Response(buf.getvalue(), media_type=media,
+                    headers={"X-Audio-Duration-Ms": _duration_ms(x.size, rate)})
+
+
+@app.post("/detect")
+async def detect(request: Request) -> dict[str, float | int]:
+    """Gövde: ses (WAV, FLAC, MP3, OGG). Yanıt: iz olasılığı (karelerin izli payı), çözülen 16 bit, süre."""
+    x, rate = _read(await request.body())
+    with torch.inference_mode():
+        low = torch.from_numpy(_resample(x, rate, MODEL_RATE)).view(1, 1, -1)
+        result, bits = _detector(low)                 # detect_watermark 0.2.0'da kullanılamıyor (bağlam yöneticisi)
+    probability = float((result[:, 1, :] > 0.5).float().mean())
+    value = 0
+    for bit in (bits.view(-1) > 0.5).tolist():
+        value = (value << 1) | int(bit)
+    return {"probability": round(probability, 4), "message": value,
+            "duration_ms": int(_duration_ms(x.size, rate))}

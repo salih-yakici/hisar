@@ -3590,3 +3590,25 @@ göndermek (harcama ve bütçe geçit dışında kalır) · LiteLLM'e yama · GP
 (`custom_voice_dir`; yalnızca model açılışında okunur, her yeni ses yeniden başlatma ister).
 Filigran (S4b): AudioSeal (MIT, kod + ağırlık), `Watermarker` portu arkasında ayrı CPU konteyneri — TL onayı aynı
 gün; ayrıntı S4b'de kendi ekinde.
+
+**Ek (2026-11-09, S4b): filigran — AudioSeal, ayrı CPU konteyneri** (TL: "onaylıyorum başla"). Her seslendirmeye
+(hazır ses ve klon; API, stüdyo, önizleme) duyulmayan iz gömülür; iz 16 bitlik kurum kodudur (kurum kimliğinin
+SHA-256'sının ilk iki baytı — 65 536 değer: başka kurumla çakışma olasılığı düşük ama sıfır değil, ekranda "kurumunuzun
+koduyla eşleşiyor" denir, kanıt değil iz).
+- **Bileşen:** AudioSeal 0.2.0 (Meta, MIT — kod ve ağırlık; 0.2.1 iki haftadan yeni olduğu için alınmadı), torch
+  2.14.1 CPU. `infra/watermark` imajı: paketler `uv.lock`'tan (yalnızca linux), ağırlıklar Hugging Face
+  `facebook/audioseal` commit 3c19eba'dan SHA-256 doğrulamasıyla; çalışırken ağ yok. `NO_TORCH_COMPILE=1`
+  kütüphanenin kendi anahtarı (CPU imajında derleyici yok). 0.2.0'da `detect_watermark` yanlışlıkla bağlam
+  yöneticisi olarak işaretli; dedektörün kendi `forward`'ı kullanılır (yama değil, genel API).
+- **Örnekleme hızı:** AudioSeal 16 kHz'te eğitildi ve 0.2'den beri içeride yeniden örneklemiyor: iz 16 kHz'e
+  indirilmiş seste üretilir, özgün hıza (VoxCPM2 48 kHz) çıkarılıp eklenir; okumada ses 16 kHz'e indirilir (scipy
+  `resample_poly`).
+- **Akış:** voice-service modelden WAV ister, izi gömer, istenen biçime (wav, flac, mp3, opus, pcm) servis kodlar
+  (soundfile / libsndfile 1.2.2). Seslendirme artık parça parça akmaz, tamamı hazır olunca döner; gecikme sunucuda
+  ölçülür, S6 (ses ajanı) akış kararına girdi olur.
+- **Kapalı kapı:** filigran servisi yoksa ya da hata verirse ses verilmez (`watermark_unavailable`, 503).
+- **Yerel ölçüm (Apple M, 2 iş parçacığı, 7 sn Türkçe ses):** gömme ve kodlama yaklaşık 1,5 sn; iz okundu: wav,
+  flac, mp3, opus, 8 kHz telefon, mp3 → 8 kHz, AAC 32 kbps (olasılık 0,84), 3 sn kırpma (0,98, kod doğru); 1 sn
+  kırpmada iz var ama kod hatalı → kod en az 2 sn seste okunur. İzsiz ses 0,00–0,04.
+Reddedilenler: imzalı üst veri / C2PA (dosya dönüştürülünce kaybolur; ses telefon hattında ve kayıtta yeniden
+kodlanır) · izi GPU'da vLLM-Omni içinde gömmek (model sunucusuna yama). Seçim TL'nin S4 onayıyla (AudioSeal).

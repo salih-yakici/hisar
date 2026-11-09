@@ -473,6 +473,7 @@ services:
       API_BRIDGE_URL: http://api-bridge:8500
       API_BRIDGE_SECRET: ${API_BRIDGE_SECRET}
       API_SECRETS_KEY: ${API_SECRETS_KEY}
+      WATERMARK_URL: http://watermark:8600              # SES S4b: her seslendirmeye iz (AudioSeal)
       KEYCLOAK_PUBLIC_URL: ${KC_HOSTNAME}
       KEYCLOAK_INTERNAL_URL: http://keycloak:8080
       KC_PORTAL_CLIENT_SECRET: ${KC_PORTAL_CLIENT_SECRET}
@@ -527,7 +528,7 @@ services:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog:/etc/hisar/catalog:ro
-    networks: [default, edge, metrics, egress]
+    networks: [default, edge, metrics, egress, watermark]   # watermark: stüdyo seslendirmesi ve iz okuma (SES S4b)
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -817,6 +818,7 @@ services:
       VOICE_CATALOG_DIR: /etc/hisar/catalog/voices
       OBJECTSTORE_ENDPOINT: objectstore:9000
       VOICE_FILES_SECRET: ${OBJECTSTORE_VOICE_SERVICE_SECRET}  # voice-service: klon örneğini okur (SES S4a)
+      WATERMARK_URL: http://watermark:8600                    # SES S4b: her seslendirmeye iz (AudioSeal)
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       METRICS_PORT: "9464"
       EXPOSE_API_DOCS: "false"
@@ -826,7 +828,7 @@ services:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog/voices:/etc/hisar/catalog/voices:ro
-    networks: [default, edge, metrics]    # edge: genel ses API'si Traefik'ten; metrics: Prometheus (:9464)
+    networks: [default, edge, metrics, watermark]    # edge: genel ses API'si Traefik'ten; metrics: Prometheus (:9464)
     depends_on:
       portal-api: {condition: service_started}           # imajı portal-api derler
       postgres: {condition: service_healthy}
@@ -835,6 +837,23 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8400/health')"]
       interval: 15s
       start_period: 20s
+
+  # Filigran (SES S4b, ADR-088 eki): AudioSeal CPU'da, iz gömer / okur; veri tutmaz. Yalnızca voice-service ve
+  # portal-api erişir (watermark ağı, dışarı rota yok). İmaj make up-app'te derlenir (torch CPU + ağırlıklar özetle).
+  watermark:
+    <<: [*restart, *hardened]
+    profiles: [app]
+    build: ./watermark
+    image: hisar-watermark:1
+    mem_limit: ${WATERMARK_MEM_LIMIT:-1g}
+    cpus: ${WATERMARK_CPUS:-2}
+    environment:
+      WATERMARK_THREADS: ${WATERMARK_CPUS:-2}
+    networks: [watermark]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8600/health')"]
+      interval: 15s
+      start_period: 30s
 
   # Doküman işleme (DBOS, H17). Tek eşzamanlı iş (docs/11); gömme sistem anahtarıyla (ADR-009 istisnası)
   # Sandbox imajı (yalnızca derleme): make sandbox-image; kümeye make sandbox-cluster-images yükler.
@@ -1176,6 +1195,9 @@ networks:
   idp:                 # yalnızca Keycloak ↔ Grafana (OIDC sunucu çağrıları); dışarı rota yok
     internal: true
   dockerapi:           # Y5: yalnızca alloy ↔ docker-api vekili; dışarı rota yok
+    internal: true
+  # SES S4b: voice-service / portal-api ↔ filigran servisi yalnızca; dışarı rota yok
+  watermark:
     internal: true
   # M1: agent-service / runs-worker ↔ kümedeki sandbox-service (k3s NodePort 30840 yalnızca bu alt ağda)
   sandboxk8s:

@@ -17,7 +17,7 @@ okunuş önizlemesi, Ses Stüdyosu); TTS harcaması 0 yazılıyor — karar S8'd
 **S3 kodu bitti** (kurum sözlüğü: telaffuz + tanınacak kelime, `voice_lexicon_entries`, Ses › Sözlük).
 **S4 planı onaylı** (TL 2026-11-08: "A ile devam auidoSeal'ı onaylıyorum. s4a'dan başla"; klonlama yolu
 "onaylıyorum karışık yol ile devam et" — ADR-088 eki); **S4a kodu bitti** (kurum sesleri, rıza sayfası, dört göz,
-geri çekme; `voice_profiles`, `voice_consents`, Ses › Kütüphane) — sunucuda klon denemesi bekliyor; S4b (filigran) sonra. Her aşama kendi ayrıntılı planıyla (dosya dosya
+geri çekme; `voice_profiles`, `voice_consents`, Ses › Kütüphane) — sunucuda klon denemesi bekliyor; S4b (filigran) sürüyor. Her aşama kendi ayrıntılı planıyla (dosya dosya
 adımlar) → TL onayı → kod → adım başı commit.
 
 ## Modelden bağımsızlık
@@ -78,8 +78,15 @@ adımlar) → TL onayı → kod → adım başı commit.
 Kapsam notları: bağlantı yönetici tarafından kopyalanıp iletilir (e-postayla gönderim sonra); `voice.revoked` olayı
 ilk tüketicisiyle (S6 ses ajanı) eklenir — bugün seslendirme durumu her istekte okuduğu için geri çekme zaten anında.
 
-**S4b — Filigran ve kullanım geçmişi:** AudioSeal konteyneri (`Watermarker`), her seslendirmede filigran,
-`voice_syntheses` (üst veri), "Bu ses bizde mi üretildi?" (portal + `/v1/audio/detect`), sesin kullanım geçmişi.
+**S4b — Filigran ve kullanım geçmişi** (TL onayı 2026-11-09, adım başı commit):
+1. ADR-088 eki (AudioSeal, ayrı CPU konteyneri), anayasa §8 satırı, `infra/watermark` imajı ve compose servisi
+   (yalnızca `watermark` ağı; voice-service ve portal-api erişir).
+2. voice `Watermarker` portu ve HTTP bağdaştırıcısı; her seslendirmede iz (modelden WAV → iz → istenen biçim; servis
+   yoksa `watermark_unavailable`). `voice_syntheses` (göç 0087; kim, hangi ses, kanal, karakter, süre, zaman — metin
+   ve ses yok; saklama `voice_synthesis_retention_days`). Tespit servisi ve `/v1/audio/detect` (sonuç: iz var mı,
+   olasılık, bu kurum / başka Hisar kurumu / iz yok; bu kurumsa süresi yakın üretim kayıtları).
+3. Portal uçları (`/api/voice/detect`, sesin kullanım geçmişi) ve ekranlar: Ses › Doğrulama (dosya yükle), kütüphane
+   ayrıntısında kullanım geçmişi. Belgeler, mimari harita.
 
 Sıra: S1 → S8 tablo sırasıyla (S8, S5'ten sonra). Demo önceliği ses ajanıysa S3'ten sonra S6'ya geçilebilir.
 
