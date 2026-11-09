@@ -4777,6 +4777,8 @@ export interface components {
              * @default 3
              */
             count: number;
+            /** Prompt */
+            prompt?: string | null;
         };
         /** CardLabelsOut */
         CardLabelsOut: {

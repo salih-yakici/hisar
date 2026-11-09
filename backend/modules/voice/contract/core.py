@@ -275,7 +275,10 @@ class VoiceDesign(Protocol):
     kimsenin değil. Hata: design_limit (429; voice_design_candidates_per_hour), not_found (aday yok ya da süresi
     doldu), voice_limit_reached / voice_exists (409), validation_error (422) ve ses hizmetinin kodları."""
 
-    async def candidates(self, caller: ApiKeyIdentity, actor: str, count: int) -> list[DesignCandidate]: ...
+    async def candidates(self, caller: ApiKeyIdentity, actor: str, count: int,
+                         prompt: str | None = None) -> list[DesignCandidate]:
+        """`prompt`: isteğe bağlı ses tarifi (deneysel; modele `instructions` olarak gider, etkisi modele bağlı)."""
+        ...
 
     async def candidate_audio(self, tenant_id: UUID, candidate_id: UUID) -> bytes: ...
 

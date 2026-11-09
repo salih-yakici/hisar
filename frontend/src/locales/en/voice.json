@@ -252,5 +252,8 @@
   "Kişinin sesini ekle": "Add a person's voice",
   "İlk kurum sesini ekle: yapay bir ses tasarla ya da bir kişinin sesini rızasıyla ekle.": "Add your first organization voice: design a synthetic voice or add a person's voice with their consent.",
   "Tasarlanmış ses · {{gender}}": "Designed voice · {{gender}}",
-  "Tasarlanmış ses; dinleyip onayla.": "Designed voice; listen and approve."
+  "Tasarlanmış ses; dinleyip onayla.": "Designed voice; listen and approve.",
+  "Nasıl bir ses? (isteğe bağlı, deneysel)": "What kind of voice? (optional, experimental)",
+  "ör. Otuzlu yaşlarda, sıcak ve sakin, güven veren bir kadın sesi": "e.g. A woman in her thirties with a warm, calm, reassuring voice",
+  "Model tarife şu an her zaman uymuyor; adayları dinleyerek seç, tınıyı kendin işaretle.": "The model doesn't always follow the description yet; pick by listening and mark the timbre yourself."
 }

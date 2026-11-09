@@ -1,6 +1,7 @@
 """Ses tasarlama (SES, TL 2026-11-09): model rastgele yapay sesler üretir, kullanıcı dinleyip birini seçer, ad ve tını
-verir; ses kurum sesi olur ve dört göz onayı bekler (rıza adımı yok — ses kimsenin değil). Tarif kutusu yok: VoxCPM2
-vLLM-Omni üzerinden tarifi okumuyor (sunucu denemesi 2026-11-09); model okursa eklenir.
+verir; ses kurum sesi olur ve dört göz onayı bekler (rıza adımı yok — ses kimsenin değil). İsteğe bağlı tarif deneysel
+(TL 2026-11-09): modele `instructions` olarak gider; VoxCPM2 vLLM-Omni üzerinden tarifi şu an uygulamıyor (sunucu
+denemesi), sonuç dinlenerek seçilir.
 
 Aday kurumun anahtarıyla üretilir (seslendirme yolu: filigran ve kayıt aynen, kanal preview), 1 saat geçerli;
 seçilen adayın kaydı sesin örneği olur, seçilmeyenler saklama işiyle silinir."""
@@ -28,6 +29,7 @@ from modules.voice.ports import AudioObjects, DesignCandidates, VoiceStore
 log = logging.getLogger("hisar.voice")
 CANDIDATE_TTL = timedelta(hours=1)
 CANDIDATES_MAX = 5
+PROMPT_MAX = 300                       # deneysel ses tarifi (modele `instructions`)
 DESIGNED_OWNER = "Yapay ses"           # ses sahibi alanı (kişi yok)
 SAMPLE_TEXT = ("Merhaba, size nasıl yardımcı olabilirim? Talebinizi dinliyorum; gerekirse sizi hemen ilgili ekibe "
                "aktarabilirim. Bugün hava çok güzel, toplantımız saat üçte başlayacak.")
@@ -40,16 +42,18 @@ class DesignService:
         self._speech, self._objects, self._candidates = speech, objects, candidates
         self._store, self._limits, self._clock = store, limits, clock
 
-    async def candidates(self, caller: ApiKeyIdentity, actor: str, count: int) -> list[DesignCandidate]:
+    async def candidates(self, caller: ApiKeyIdentity, actor: str, count: int,
+                         prompt: str | None = None) -> list[DesignCandidate]:
         t = caller.tenant_id
+        prompt = " ".join((prompt or "").split())[:PROMPT_MAX] or None
         count = max(1, min(count, CANDIDATES_MAX))
         ceiling = await self._limits.get(t, Limit.VOICE_DESIGN_CANDIDATES_PER_HOUR)
         if await self._candidates.count_since(t, self._clock() - timedelta(hours=1)) + count > ceiling:
             raise AppError("design_limit", 429, f"Kurum saatte en çok {ceiling} aday üretebilir; biraz sonra dene")
         out = []
         for _ in range(count):
-            stream = await self._speech.synthesize(caller, SpeechRequest(SAMPLE_TEXT, DEFAULT_VOICE, "wav"),
-                                                   preview=True)
+            stream = await self._speech.synthesize(
+                caller, SpeechRequest(SAMPLE_TEXT, DEFAULT_VOICE, "wav", instructions=prompt), preview=True)
             try:
                 audio = b"".join([chunk async for chunk in stream.chunks])
             finally:

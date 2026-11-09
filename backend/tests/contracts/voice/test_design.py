@@ -49,6 +49,7 @@ class Speech:
 
     async def synthesize(self, caller, request, preview=False):
         self.calls.append((caller.key, request.voice, preview))
+        self.instructions = request.instructions
 
         async def chunks():
             yield wav(10)
@@ -141,3 +142,10 @@ async def test_retention_removes_old_candidates(env):
             return [a]
     assert await DesignRetention(Directory(), env["candidates"], env["objects"], clock=lambda: later).run() == 2
     assert not any("/design/" in k for k in env["objects"].data)
+
+
+async def test_optional_prompt_goes_to_the_model_as_instructions(env):
+    await env["design"].candidates(caller(env["a"]), "ayse", 1, "  Otuzlu yaşlarda,   sıcak bir kadın sesi ")
+    assert env["speech"].instructions == "Otuzlu yaşlarda, sıcak bir kadın sesi"
+    await env["design"].candidates(caller(env["a"]), "ayse", 1, "   ")
+    assert env["speech"].instructions is None

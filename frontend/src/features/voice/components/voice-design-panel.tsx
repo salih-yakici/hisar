@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 import { errorMessage } from "@/lib/errors"
 import { designCandidateUrl } from "../api"
@@ -15,7 +16,8 @@ import { useCreateDesignedVoice, useDesignCandidates } from "../hooks/use-librar
  * yönetici onaylar). Tarif kutusu yok: model tarifle ses seçemiyor; adaylar her üretimde farklı. */
 export function VoiceDesignPanel({ onDone }: { onDone: () => void }) {
   const { t } = useTranslation()
-  const ids = { name: useId(), description: useId() }
+  const ids = { name: useId(), description: useId(), prompt: useId(), promptHelp: useId() }
+  const [prompt, setPrompt] = useState("")
   const generate = useDesignCandidates()
   const create = useCreateDesignedVoice()
   const [picked, setPicked] = useState<string | null>(null)
@@ -53,13 +55,28 @@ export function VoiceDesignPanel({ onDone }: { onDone: () => void }) {
           )}
         </p>
       </div>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={ids.prompt}>{t("Nasıl bir ses? (isteğe bağlı, deneysel)")}</Label>
+        <Textarea
+          id={ids.prompt}
+          rows={2}
+          maxLength={300}
+          value={prompt}
+          aria-describedby={ids.promptHelp}
+          placeholder={t("ör. Otuzlu yaşlarda, sıcak ve sakin, güven veren bir kadın sesi")}
+          onChange={(e) => setPrompt(e.target.value)}
+        />
+        <p id={ids.promptHelp} className="text-xs text-muted-foreground">
+          {t("Model tarife şu an her zaman uymuyor; adayları dinleyerek seç, tınıyı kendin işaretle.")}
+        </p>
+      </div>
       <Button
         variant={candidates.length ? "outline" : "default"}
         className={cn("self-start", !candidates.length && "bg-voice text-voice-foreground hover:bg-voice/90")}
         disabled={generate.isPending}
         onClick={() => {
           setPicked(null)
-          generate.mutate(3, { onError: (err) => toast.error(errorMessage(err)) })
+          generate.mutate({ count: 3, prompt }, { onError: (err) => toast.error(errorMessage(err)) })
         }}
       >
         {candidates.length ? <RefreshCwIcon aria-hidden /> : <SparklesIcon aria-hidden />}

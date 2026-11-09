@@ -562,10 +562,10 @@ seviye uyarısı: sessiz / bozuk / iyi; en kısa süre dolmadan gönderilmez) �
 ### Ses tasarlama (SES)
 
 "Ses › Kütüphane"de iki düğme: **Ses tasarla** ve **Kişinin sesini ekle** (S4a rıza akışı). Ses tasarla: kısa açıklama
-(yapay ses, rıza gerekmez), "Aday üret" → 3 aday (her biri seçim düğmesi + oynatıcı; "Yeni adaylar üret"), birini
+(yapay ses, rıza gerekmez), isteğe bağlı "Nasıl bir ses? (deneysel)" kutusu (örnek metinli; altında "model tarife şu
+an her zaman uymuyor, dinleyerek seç"), "Aday üret" → 3 aday (her biri seçim düğmesi + oynatıcı; "Yeni adaylar üret"), birini
 seçince ad, tını (Kadın / Erkek), açıklama → "Kaydet ve onaya gönder". Kartta "Tasarlanmış ses · Kadın", durum
-cümlesi "Tasarlanmış ses; dinleyip onayla"; onay, askı, geri çekme kurum sesleriyle aynı. Tarif kutusu yok (model
-tarifle ses seçemiyor). Yalnızca yönetici.
+cümlesi "Tasarlanmış ses; dinleyip onayla"; onay, askı, geri çekme kurum sesleriyle aynı. Yalnızca yönetici.
 
 ### Ses doğrulama ve kullanım geçmişi (SES S4b)
 

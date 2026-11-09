@@ -2160,6 +2160,18 @@
             "minimum": 1.0,
             "title": "Count",
             "type": "integer"
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt"
           }
         },
         "title": "CandidatesIn",

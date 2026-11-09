@@ -20,6 +20,7 @@ router = APIRouter(prefix="/voice/design")
 
 class CandidatesIn(BaseModel):
     count: int = Field(default=3, ge=1, le=5)
+    prompt: str | None = Field(default=None, max_length=300)   # deneysel ses tarifi (modele instructions)
 
 
 class CandidateOut(BaseModel):
@@ -40,8 +41,8 @@ async def candidates(body: CandidatesIn, principal: Principal = Depends(current_
                      caller: ApiKeyIdentity = Depends(get_voice_caller), design: VoiceDesign = Depends(get_design)):
     """Model rastgele sesler üretir (kurumun saatlik sınırı `voice_design_candidates_per_hour`); aday 1 saat geçerli."""
     _admin(principal)
-    return [CandidateOut(id=c.id, seconds=c.seconds) for c in await design.candidates(caller, principal.subject,
-                                                                                      body.count)]
+    made = await design.candidates(caller, principal.subject, body.count, body.prompt)
+    return [CandidateOut(id=c.id, seconds=c.seconds) for c in made]
 
 
 @router.get("/candidates/{candidate_id}/audio", response_class=Response,

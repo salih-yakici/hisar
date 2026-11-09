@@ -1494,13 +1494,15 @@ Geçersiz, süresi dolmuş, kullanılmış ya da deneme hakkı bitmiş bağlant�
 ### Portal: ses tasarlama (SES)
 
 ```
-POST /api/voice/design/candidates {count? (1–5, varsayılan 3)} → [{id, seconds}]   (owner/admin)
+POST /api/voice/design/candidates {count? (1–5, varsayılan 3), prompt? (≤ 300, deneysel ses tarifi)}
+                                                               → [{id, seconds}]   (owner/admin)
 GET  /api/voice/design/candidates/{id}/audio                   → audio/wav (aday 1 saat geçerli)
 POST /api/voice/design {candidate_id, name, gender (kadin | erkek), description?, allowed_keys?[]}
                                                                → VoiceProfile (201; kind designed, approval_pending)
 ```
 
-Model rastgele yapay ses üretir (tarif alanı yok: VoxCPM2 vLLM-Omni üzerinden tarifi okumuyor). Aday kurumun kısa
+Model rastgele yapay ses üretir. `prompt` deneyseldir: modele `instructions` olarak gider; VoxCPM2 vLLM-Omni üzerinden
+tarifi şu an uygulamıyor (sunucu denemesi), sonuç dinlenerek seçilir. Aday kurumun kısa
 ömürlü portal anahtarıyla seslendirilir (filigran ve kayıt aynen). Seçilen ses kurum sesi olur; rıza adımı yok, başka
 bir yönetici onaylar (`/api/voice/library/{id}/approve`). Sınır `voice_design_candidates_per_hour` (`design_limit` 429).
 `VoiceProfile`'a `kind` (clone · designed) ve `gender` eklendi.
