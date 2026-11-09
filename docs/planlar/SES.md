@@ -115,8 +115,9 @@ olmayan kurulumda (yerel) listelenmez. Örnek üretimi (sunucuda, TL):
    (parantez okunuyorsa tarif modele ulaşmıyor — seçenekler TL'ye, yama yok). Türkçe tarif işe yaramazsa İngilizce
    tarif, okunan metin Türkçe.
 2. En iyi deneme 10–20 sn, temiz, tek kanal WAV olarak `samples/<ad>.wav`; YAML dosyası; commit → güncelleme.
-Önerilen adlar: Elif (kadın, sıcak, çağrı merkezi), Zeynep (kadın, net, duyuru), Mert (erkek, kurumsal), Can (erkek,
-genç, anlatım).
+Betik: `infra/scripts/hazir-sesler.py uret` (her ses için denemeler, Hisar'ın ses API'sinden) → dinle →
+`hazir-sesler.py sec ebru=2 emre=1 …` (WAV + YAML kataloğa) → commit → güncelleme. Sesler: Ebru, Duru, Zeynep (kadın);
+Emre, Mert, Can (erkek).
 
 Sıra: S1 → S8 tablo sırasıyla (S8, S5'ten sonra). Demo önceliği ses ajanıysa S3'ten sonra S6'ya geçilebilir.
 
