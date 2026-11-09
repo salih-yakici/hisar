@@ -21,8 +21,8 @@ IGNORED = ("docs/", "evals/", ".claude/", ".github/", "backend/tests/", "fronten
 # Uygulama servislerinin imajına ya da çalışma ayarına giren yollar: bütün uygulama servisleri yeniden kurulur
 # (kısıt anahtarı değişince hepsi — limits.toml; compose değişince up-app değişeni yeniden kurar)
 APP = ("backend/", "catalog/", "infra/limits.toml", "infra/models.toml", "infra/sandbox/", "infra/watermark/",
-       "infra/compose.yml", "infra/postgres/", "infra/objectstore/", "infra/mcp-egress/", "infra/webhook-egress/",
-       "infra/traefik/", "infra/keycloak/", "infra/mcp-demo/", "infra/compose.gvisor.yml")
+       "infra/voice-agent/", "infra/compose.yml", "infra/postgres/", "infra/objectstore/", "infra/mcp-egress/",
+       "infra/webhook-egress/", "infra/traefik/", "infra/keycloak/", "infra/mcp-demo/", "infra/compose.gvisor.yml")
 PORTAL = ("frontend/",)
 MODELS = ("infra/litellm/", "infra/models.toml")
 MONITORING = ("infra/observability/", "infra/compose.yml")       # compose değişince izleme servisleri de güncellenir

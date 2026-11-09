@@ -92,6 +92,7 @@ services:
       REDIS_OPS_PASSWORD: ${REDIS_OPS_PASSWORD}
       REDIS_AGENT_PASSWORD: ${REDIS_AGENT_PASSWORD}
       REDIS_RAG_PASSWORD: ${REDIS_RAG_PASSWORD}
+      REDIS_VOICE_AGENT_PASSWORD: ${REDIS_VOICE_AGENT_PASSWORD}
     command:
       - sh
       - -c
@@ -101,7 +102,7 @@ services:
         --user health on nopass -@all +ping
         --user admin on ">$${REDIS_ADMIN_PASSWORD}" "~*" "&*" +@all
         --user portal on ">$${REDIS_PORTAL_PASSWORD}" "~sess:*" "~login:*" "~rl:*" "~chatkey:*" "~embedsess:*"
-        "~oauth:*"
+        "~oauth:*" "~vt:*" "%R~vc:*"
         -@all +get +set +getdel +incr +incrby +expire +del +sadd +smembers +multi +exec +discard
         +ping +hello +auth "+client|setinfo"
         --user agent on ">$${REDIS_AGENT_PASSWORD}" "~gate:*"
@@ -110,6 +111,8 @@ services:
         +ping +hello +auth "+client|setinfo"
         --user rag on ">$${REDIS_RAG_PASSWORD}" "~rag:rl:*"
         -@all +incr +incrby +expire +multi +exec +discard +ping +hello +auth "+client|setinfo"
+        --user voiceagent on ">$${REDIS_VOICE_AGENT_PASSWORD}" "~vt:*" "~vc:*"
+        -@all +getdel +incr +decr +expire +ping +hello +auth "+client|setinfo"
         --user ops on ">$${REDIS_OPS_PASSWORD}" "~ops:*" "%R~gate:*"
         -@all +get +set +getdel +incr +incrby +expire +del +sadd +smembers +multi +exec +discard
         +ping +hello +auth "+client|setinfo" +watch +unwatch +exists +pexpire +setex +info +zcount
@@ -875,6 +878,31 @@ services:
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9464/metrics')"]
       interval: 30s
+      start_period: 30s
+
+  # Ses ajanı (SES S6, ADR-089 eki): sesli görüşmenin medya geçidi — Pipecat + Silero VAD + DPDFNet. Kendi imajı
+  # (Pipecat protobuf<7, backend'den ayrı); iş kuralı yok: STT / TTS voice-service'ten, cevap agent-service'ten kişinin
+  # anahtarıyla. Tarayıcı portal ana makinesinde /voice-agent/ws ile bağlanır (Traefik); bilet Redis'te (vt:*).
+  voice-agent:
+    <<: [*restart, *hardened]
+    profiles: [app]
+    build: ./voice-agent
+    image: hisar-voice-agent:1
+    mem_limit: ${VOICE_AGENT_MEM_LIMIT:-1g}
+    environment:
+      REDIS_URL: redis://voiceagent:${REDIS_VOICE_AGENT_PASSWORD}@redis:6379/0
+      VOICE_SERVICE_URL: http://voice-service:8400
+      AGENT_SERVICE_URL: http://agent-service:8300
+      VOICE_AGENT_MAX_SESSIONS: ${VOICE_AGENT_MAX_SESSIONS:-8}
+      VOICE_AGENT_DENOISE: ${VOICE_AGENT_DENOISE:-0}       # DPDFNet; ölçümle karar (ADR-089)
+      ORT_DISABLE_TELEMETRY: "1"                           # ONNX Runtime telemetrisi kapalı (imajda da)
+    networks: [default, edge]
+    depends_on:
+      redis: {condition: service_healthy}
+      voice-service: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8700/health')"]
+      interval: 15s
       start_period: 30s
 
   # Filigran (SES S4b, ADR-088 eki): AudioSeal CPU'da, iz gömer / okur; veri tutmaz. Yalnızca voice-service ve

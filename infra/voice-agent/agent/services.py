@@ -1,0 +1,209 @@
+"""Pipecat hattının Hisar parçaları (ADR-089): her biri Pipecat'in kendi taban sınıfıyla, işi Hisar servislerine
+devreder — kural, sözlük, filigran ve kayıt o servislerde.
+
+- `HisarSTT` (SegmentedSTTService): VAD'ın kestiği konuşma parçası (WAV) → voice-service yazıya döker.
+- `HisarAgent` (FrameProcessor, LLM yuvası): bağlam karesi gelince harness'ı akışla çağırır, metni Pipecat'in LLM
+  kareleriyle iletir (Pipecat'in kendi model döngüsü kullanılmaz).
+- `HisarTTS` (TTSService, cümle birleştirme): cümle → voice-service seslendirir (PCM 48 kHz, filigranlı).
+- `DenoiseFilter` (BaseAudioFilter): DPDFNet (sherpa-onnx) gürültü bastırma; varsayılan kapalı.
+- `CallStats`: tur başına STT / LLM / TTS süresi (görüşme kaydı için; içerik yok).
+"""
+from __future__ import annotations
+
+import time
+from collections.abc import AsyncGenerator, Callable
+from dataclasses import dataclass, field
+
+import numpy as np
+from loguru import logger
+from pipecat.audio.filters.base_audio_filter import BaseAudioFilter
+from pipecat.frames.frames import (
+    ErrorFrame,
+    FilterControlFrame,
+    FilterEnableFrame,
+    Frame,
+    LLMContextFrame,
+    LLMFullResponseEndFrame,
+    LLMFullResponseStartFrame,
+    LLMTextFrame,
+    TranscriptionFrame,
+    TTSAudioRawFrame,
+)
+from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
+from pipecat.services.stt_service import SegmentedSTTService
+from pipecat.services.tts_service import TTSService
+from pipecat.utils.time import time_now_iso8601
+
+from agent.clients import HisarClient, HisarError
+
+ROLES = ("system", "user", "assistant")
+
+
+@dataclass
+class CallStats:
+    """Tur başına süreler (ms). Görüşme kaydına ortalama ve en yüksek gider."""
+    stt: list[float] = field(default_factory=list)
+    llm: list[float] = field(default_factory=list)
+    tts: list[float] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
+
+    def summary(self) -> dict:
+        def pair(values: list[float]) -> dict:
+            return {"avg_ms": round(sum(values) / len(values)) if values else None,
+                    "max_ms": round(max(values)) if values else None}
+        return {"turns": len(self.llm), "stt": pair(self.stt), "llm": pair(self.llm), "tts": pair(self.tts),
+                "errors": self.errors[-5:]}
+
+
+def _ms(start: float) -> float:
+    return (time.perf_counter() - start) * 1000
+
+
+class HisarSTT(SegmentedSTTService):
+    def __init__(self, client: HisarClient, stats: CallStats, language: str | None = "tr", **kwargs) -> None:
+        super().__init__(**kwargs)
+        self._client, self._stats, self._language = client, stats, language
+
+    def can_generate_metrics(self) -> bool:
+        return True
+
+    async def run_stt(self, audio: bytes) -> AsyncGenerator[Frame | None, None]:
+        start = time.perf_counter()
+        await self.start_processing_metrics()
+        try:
+            text = await self._client.transcribe(audio, self._language)
+        except HisarError as exc:
+            self._stats.errors.append(exc.code)
+            yield ErrorFrame(error=f"stt:{exc.code}")
+            return
+        finally:
+            await self.stop_processing_metrics()
+        self._stats.stt.append(_ms(start))
+        if text:
+            yield TranscriptionFrame(text, self._user_id, time_now_iso8601())
+
+
+def wire(messages: list, handoff: str) -> list[dict]:
+    """Pipecat bağlamı → OpenAI biçimi (yalnızca metin). İnsana aktarma cümlesi başa sistem iletisi olarak."""
+    out = [{"role": "system", "content": f"Kullanıcı bir insanla / temsilciyle görüşmek isterse aynen şunu söyle: "
+                                         f"\"{handoff}\""}] if handoff else []
+    for m in messages:
+        role = m.get("role") if isinstance(m, dict) else None
+        content = m.get("content") if isinstance(m, dict) else None
+        if role == "developer":
+            role = "system"
+        if role not in ROLES:
+            continue
+        if isinstance(content, list):          # çok parçalı içerikte yalnızca metin
+            content = " ".join(p.get("text", "") for p in content if isinstance(p, dict) and p.get("type") == "text")
+        if isinstance(content, str) and content.strip():
+            out.append({"role": role, "content": content})
+    return out
+
+
+class HisarAgent(FrameProcessor):
+    """LLM yuvası: harness asistanı (kısa adı) `voice` kanalında. Araya girilince Pipecat bu işlemcinin süren işini
+    iptal eder; akış kesilir."""
+
+    def __init__(self, client: HisarClient, assistant: str, stats: CallStats, handoff: str = "",
+                 on_error: Callable[[str], None] | None = None) -> None:
+        super().__init__()
+        self._client, self._assistant, self._stats, self._handoff = client, assistant, stats, handoff
+        self._on_error = on_error
+
+    def can_generate_metrics(self) -> bool:
+        return True
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
+        await super().process_frame(frame, direction)
+        if not isinstance(frame, LLMContextFrame):
+            await self.push_frame(frame, direction)
+            return
+        messages = wire(frame.context.get_messages(), self._handoff)
+        start, first = time.perf_counter(), True
+        await self.push_frame(LLMFullResponseStartFrame())
+        await self.start_ttfb_metrics()
+        try:
+            async for delta in self._client.chat(self._assistant, messages):
+                if first:
+                    await self.stop_ttfb_metrics()
+                    self._stats.llm.append(_ms(start))
+                    first = False
+                await self.push_frame(LLMTextFrame(delta))
+        except HisarError as exc:
+            self._stats.errors.append(exc.code)
+            logger.warning(f"voice.agent_error {exc.code}")
+            if self._on_error:
+                self._on_error(exc.code)
+            await self.push_frame(LLMTextFrame("Şu an cevap veremiyorum, lütfen biraz sonra tekrar deneyin."))
+        finally:
+            await self.push_frame(LLMFullResponseEndFrame())
+
+
+class HisarTTS(TTSService):
+    def __init__(self, client: HisarClient, voice: str, stats: CallStats, sample_rate: int = 48_000) -> None:
+        super().__init__(sample_rate=sample_rate, push_start_frame=True, push_stop_frames=True)
+        self._client, self._voice, self._stats = client, voice, stats
+
+    def can_generate_metrics(self) -> bool:
+        return True
+
+    async def run_tts(self, text: str, context_id: str) -> AsyncGenerator[Frame | None, None]:
+        start = time.perf_counter()
+        await self.start_ttfb_metrics()
+        try:
+            pcm = await self._client.speak(text, self._voice)
+        except HisarError as exc:
+            self._stats.errors.append(exc.code)
+            yield ErrorFrame(error=f"tts:{exc.code}")
+            return
+        finally:
+            await self.stop_ttfb_metrics()
+        self._stats.tts.append(_ms(start))
+        yield TTSAudioRawFrame(pcm, self.sample_rate, 1, context_id=context_id)
+
+
+class DenoiseFilter(BaseAudioFilter):
+    """DPDFNet gürültü bastırma (sherpa-onnx akışlı denoiser). Model 16 kHz; giriş hızı farklıysa sherpa içeride
+    yeniden örnekler, çıkış giriş hızına geri çevrilir. Model yüklenemezse ses olduğu gibi geçer."""
+
+    def __init__(self, model: str) -> None:
+        self._model, self._denoiser, self._rate, self._enabled = model, None, 0, True
+        self._pending = np.zeros(0, dtype=np.float32)
+
+    async def start(self, sample_rate: int) -> None:
+        self._rate = sample_rate
+        try:
+            import sherpa_onnx
+            config = sherpa_onnx.OnlineSpeechDenoiserConfig(
+                model=sherpa_onnx.OfflineSpeechDenoiserModelConfig(
+                    dpdfnet=sherpa_onnx.OfflineSpeechDenoiserDpdfNetModelConfig(model=self._model),
+                    num_threads=1, provider="cpu"))
+            self._denoiser = sherpa_onnx.OnlineSpeechDenoiser(config)
+        except Exception as exc:  # noqa: BLE001 — filtre yoksa ses filtresiz geçer (görüşme kesilmez)
+            logger.warning(f"voice.denoise_unavailable {type(exc).__name__}")
+            self._denoiser = None
+
+    async def stop(self) -> None:
+        self._denoiser = None
+
+    async def process_frame(self, frame: FilterControlFrame) -> None:
+        if isinstance(frame, FilterEnableFrame):
+            self._enabled = frame.enable
+
+    async def filter(self, audio: bytes) -> bytes:
+        if self._denoiser is None or not self._enabled or not audio:
+            return audio
+        samples = np.frombuffer(audio, dtype=np.int16).astype(np.float32) / 32768.0
+        result = self._denoiser.run(samples, self._rate)
+        out = np.asarray(result.samples, dtype=np.float32)
+        if result.sample_rate != self._rate and out.size:
+            idx = np.linspace(0, out.size - 1, num=round(out.size * self._rate / result.sample_rate))
+            out = np.interp(idx, np.arange(out.size), out).astype(np.float32)
+        # Akışlı denoiser çerçeve kaydırması kadar geride kalır: çıkışı girişle aynı uzunlukta tut (sessizlikle doldur)
+        self._pending = np.concatenate([self._pending, out])
+        n = samples.size
+        chunk, self._pending = (self._pending[:n], self._pending[n:]) if self._pending.size >= n else (
+            np.concatenate([self._pending, np.zeros(n - self._pending.size, dtype=np.float32)]),
+            np.zeros(0, dtype=np.float32))
+        return (np.clip(chunk, -1.0, 1.0) * 32767).astype(np.int16).tobytes()

@@ -3674,3 +3674,20 @@ Pipecat için Asterisk WebSocket kanalı topluluk paketi `pipecat-asterisk` var,
 paketi. Gecikme bütçesi: kullanıcı susunca ilk ses < 1,5 sn (VAD bitişi ~0,2 sn + STT + LLM ilk cümle + TTS + filigran);
 filigran CPU'da bütçeyi aşarsa GPU'ya taşınır (`Watermarker` portu değişmez).
 
+**Ek (2026-11-09, adım 3; TL: "Evet 2. seçenek yani ayrı bir servis ile devam et").** Pipecat `protobuf<7` istiyor,
+backend'deki `k8s-agent-sandbox` `protobuf>=7.36`; aynı ortama sığmıyor. Karar: `voice-agent` **ayrı ince servis**
+(`infra/voice-agent`, kendi `pyproject.toml` + `uv.lock`, imaj `hisar-voice-agent`); pipecat-ai ve sherpa-onnx
+backend'e girmez. Servis iş kuralı taşımaz, modül değil medya geçididir:
+- STT / TTS voice-service'in genel ses uçlarından (`/v1/audio/transcriptions`, `/v1/audio/speech` pcm), cevap
+  agent-service'ten (`/v1/chat/completions` akışlı, `metadata.hisar_channel = voice`) — hepsi görüşmenin anahtarıyla
+  HTTP; sözlük, filigran, sentez kaydı, bütçe, kanal kuralları yerinde kalır.
+- Bilet: portal-api `POST /api/voice/agent/sessions` kişinin asistana erişimini denetler, ses kanalı ve yayın
+  şartını arar, taze kısa ömürlü portal anahtarı basar (`CallKeys.fresh_key`, önbelleksiz) ve bileti Redis'e yazar
+  (`vt:<bilet>`, 60 sn); voice-agent GETDEL ile bir kez okur. Anahtar tarayıcıya gitmez.
+- Kurum sınırı Redis sayacı (`vc:<kurum>`, süre + 2 dk yaşar), süreç sınırı semafor (`VOICE_AGENT_MAX_SESSIONS`, 8)
+  — `Lease` yerine: tek süreç, sayaç kendiliğinden temizlenir. WebSocket kapanış kodları 4401 (bilet geçersiz),
+  4429 (kurum sınırı), 4503 (süreç dolu).
+- Kayıt voice-service iç ucuna (`POST /internal/voice/calls`, Traefik'ten açılmaz); göç 0091 `voice_calls`.
+- ONNX Runtime'ın Microsoft 1DS telemetrisi kapalı (`ORT_DISABLE_TELEMETRY=1` + `disable_telemetry_events()`; §7.11).
+Redis'te yeni ACL kullanıcısı `voiceagent` (yalnızca `vt:*` GETDEL, `vc:*` sayaç).
+

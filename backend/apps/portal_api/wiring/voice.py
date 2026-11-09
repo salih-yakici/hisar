@@ -162,3 +162,21 @@ def get_design(request: Request) -> VoiceDesign:
     state = request.app.state
     return DesignService(get_speech(request), _objects(state), PgDesignCandidates(state.sessions),
                          PgVoiceStore(state.sessions, PgAuditLog), _limits(state))
+
+
+class RedisVoiceTickets:
+    """Sesli görüşme bileti (SES S6): `vt:<bilet>`, kısa ömürlü; voice-agent GETDEL ile tek kez okur."""
+
+    def __init__(self, redis) -> None:
+        self._redis = redis
+
+    async def put(self, token: str, payload: str, ttl_s: int) -> None:
+        await self._redis.set(f"vt:{token}", payload, ex=ttl_s)
+
+
+def get_voice_tickets(request: Request) -> RedisVoiceTickets:
+    return RedisVoiceTickets(request.app.state.redis)
+
+
+def get_voice_limits(request: Request) -> PgTenantLimits:
+    return _limits(request.app.state)

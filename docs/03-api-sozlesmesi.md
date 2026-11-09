@@ -1224,6 +1224,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `voice_engine_unavailable` | 503 | TTS modelinin ses kayıt defterine (vLLM-Omni) ulaşılamadı |
 | `watermark_unavailable` | 503 | Ses filigran servisine ulaşılamadı ya da tanımlı değil; ses filigransız verilmez (SES S4b) |
 | `design_limit` | 429 | Ses tasarlama: kurumun saatlik aday sınırı (`voice_design_candidates_per_hour`) dolu |
+| `voice_channel_off` | 409 | Sesli dene (SES S6): asistanda ses kanalı kapalı; sihirbazın Yetenekler adımından açılır |
 | `batch_limit` | 409 | Toplu iş (SES S5): kurumda bitmemiş iş sınırı (`voice_batches_per_tenant`) dolu |
 | `batch_file_limit` | 409 | Toplu iş: kayıt sınırı (`voice_batch_files_max`) dolu |
 | `invalid_batch_state` | 409 | Toplu iş bu işlem için uygun durumda değil (ör. başlamış işe kayıt eklemek, işlenen işi silmek) |
@@ -1511,6 +1512,23 @@ tarifi şu an uygulamıyor (sunucu denemesi), sonuç dinlenerek seçilir. Aday k
 ömürlü portal anahtarıyla seslendirilir (filigran ve kayıt aynen). Seçilen ses kurum sesi olur; rıza adımı yok, başka
 bir yönetici onaylar (`/api/voice/library/{id}/approve`). Sınır `voice_design_candidates_per_hour` (`design_limit` 429).
 `VoiceProfile`'a `kind` (clone · designed) ve `gender` eklendi.
+
+### Portal: sesli dene (SES S6, ADR-089)
+
+```
+POST /api/voice/agent/sessions {assistant_id}
+     → {token, path: "/voice-agent/ws", sample_rate_in: 16000, sample_rate_out: 48000}
+WS   /voice-agent/ws?t=<token>     (portal ana makinesinde; Traefik → voice-agent; Pipecat protobuf çerçeveleri)
+```
+
+Erişebildiği, ses kanalı açık (`voice_channel_off` 409) ve yayınlanmış (`assistant_not_published` 409) asistanda.
+Bilet tek kullanımlık, 60 sn; içinde taze kısa ömürlü portal anahtarı (tarayıcıya gitmez). Görüşmenin en uzun süresi
+asistan ayarı ile `voice_call_max_minutes`'ın küçüğü. WebSocket kapanış kodları: 4401 bilet geçersiz / kullanılmış ·
+4429 kurumun eşzamanlı görüşme sınırı (`voice_calls_concurrent_per_tenant`) dolu · 4503 servis dolu. Görüşme
+sessizlikte (`silence_s`), süre dolunca ya da istemci ayrılınca biter.
+
+İç uç (voice-service, Traefik'ten açılmaz): `POST /internal/voice/calls` (görüşmenin anahtarıyla; özet → 204,
+`voice_calls`).
 
 ### Portal: ses doğrulama ve kullanım geçmişi (SES S4b)
 

@@ -11,3 +11,16 @@ def test_voice_channel_round_trips_and_keeps_old_fingerprints():
                           "max_minutes": 5, "handoff": "Aktarıyorum"}
     assert Definition.from_dict(d) == voiced and Definition.from_dict(base.to_dict()).voice is None
     assert fingerprint(base, []) != fingerprint(voiced, [])
+
+
+def test_voice_channel_survives_validation_and_is_bounded():
+    import pytest
+
+    from hisar_core.errors import AppError
+    voiced = Definition("strong", "Sen yardımcısın.", (), voice=VoiceChannel(" ebru ", "  Merhaba   dünya ", True, 20, 10))
+    v = voiced.validated(10, set()).voice
+    assert (v.voice, v.greeting) == ("ebru", "Merhaba dünya")
+    for bad in (VoiceChannel(silence_s=4), VoiceChannel(max_minutes=31), VoiceChannel(greeting="x" * 301),
+                VoiceChannel(voice=" ")):
+        with pytest.raises(AppError):
+            Definition("strong", "x", (), voice=bad).validated(10, set())

@@ -71,6 +71,12 @@ class PlatformCallKeys:
                                                        max_budget=max_spend_cents / 100 if max_spend_cents else None)
         return secret
 
+    async def fresh_key(self, tenant_id: UUID, team: str, slug: str, subject: str, groups: tuple[str, ...],
+                        manager: bool = False) -> str:
+        _, secret = await self._issuer.create_chat_key(team, tenant_id, slug, groups, CALL_KEY_TTL_S, user=subject,
+                                                       manager=manager)
+        return secret
+
     async def batch_key(self, tenant_id: UUID, team: str, slug: str, subject: str) -> str:
         _, secret = await self._issuer.create_chat_key(team, tenant_id, slug, (), BATCH_KEY_TTL_S, user=subject)
         return secret

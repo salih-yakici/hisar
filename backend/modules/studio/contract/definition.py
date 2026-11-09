@@ -58,6 +58,17 @@ class VoiceChannel:
     def to_dict(self) -> dict:
         return asdict(self)
 
+    def validated(self) -> VoiceChannel:
+        """Sınırlar (portal şemasıyla aynı): ses kimliği 1–40, cümleler ≤ 300 (boşluk düzeltilir), sessizlik 5–120 sn,
+        süre 1–30 dk."""
+        voice = self.voice.strip()
+        greeting, handoff = (" ".join(unicodedata.normalize("NFC", x).split()) for x in (self.greeting, self.handoff))
+        if not 1 <= len(voice) <= 40 or len(greeting) > 300 or len(handoff) > 300:
+            raise AppError("validation_error", 422, "Ses kanalı: ses 1–40, cümleler en çok 300 karakter")
+        if not 5 <= self.silence_s <= 120 or not 1 <= self.max_minutes <= 30:
+            raise AppError("validation_error", 422, "Ses kanalı: sessizlik 5–120 sn, süre 1–30 dk")
+        return VoiceChannel(voice, greeting, bool(self.interruptions), self.silence_s, self.max_minutes, handoff)
+
     @classmethod
     def from_dict(cls, d: dict) -> VoiceChannel:
         return cls(voice=str(d.get("voice") or "varsayilan"), greeting=str(d.get("greeting") or ""),
@@ -200,7 +211,8 @@ class Definition:
                           browser=bool(self.browser), browser_read_only=bool(self.browser_read_only),
                           subtasks=bool(self.subtasks),
                           plan_approval=bool(self.plan_approval), user_memory=bool(self.user_memory),
-                          assistant_memory=bool(self.assistant_memory))
+                          assistant_memory=bool(self.assistant_memory),
+                          voice=self.voice.validated() if self.voice else None)
 
 
 def fingerprint(definition: Definition, collection_ids: Iterable[UUID | str]) -> str:

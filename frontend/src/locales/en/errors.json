@@ -221,5 +221,6 @@
   "Kayıt işlenirken beklenmeyen bir hata oluştu. Kaydı yeni bir işte tekrar dene.": "An unexpected error occurred while processing the recording. Try it again in a new batch.",
   "Ses hizmeti bu kayıt için yanıt vermedi. Kaydı yeni bir işte tekrar dene.": "The speech service didn't respond for this recording. Try it again in a new batch.",
   "Kayıt dosyası bulunamadı. Dosyayı yeniden yükle.": "The recording file wasn't found. Upload it again.",
-  "Saatlik aday üretme sınırı doldu. Biraz sonra tekrar dene.": "The hourly candidate limit has been reached. Try again a little later."
+  "Saatlik aday üretme sınırı doldu. Biraz sonra tekrar dene.": "The hourly candidate limit has been reached. Try again a little later.",
+  "Bu asistanda ses kanalı kapalı. Sihirbazın Yetenekler adımından aç.": "Voice is turned off for this assistant. Turn it on in the wizard's Capabilities step."
 }

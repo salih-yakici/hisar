@@ -1,0 +1,77 @@
+"""Sesli dene (SES S6): görüşme bileti — ses kanalı açık ve yayınlanmış asistanda; bilet tek kullanımlık, 60 sn;
+içinde kurum, asistanın kısa adı, taze anahtar, kurum sınırları (asistanın süresi kurum üst süresini aşamaz).
+Anahtar tarayıcıya gitmez; erişemediği asistan not_found."""
+import json
+
+from hisar_core.identity import Role
+from hisar_core.limits import Limit
+
+from ..fakes import claims
+from .conftest import CSRF, sign_in
+from .test_assistants_api import _setup
+
+VOICE = {"voice": "ebru", "greeting": "Merhaba", "interruptions": True, "silence_s": 20, "max_minutes": 25,
+         "handoff": ""}
+
+
+class Tickets:
+    def __init__(self):
+        self.saved = {}
+
+    async def put(self, token, payload, ttl_s):
+        self.saved[token] = (json.loads(payload), ttl_s)
+
+
+class Limits:
+    async def get(self, tenant_id, limit):
+        return {Limit.VOICE_CALLS_CONCURRENT_PER_TENANT: 3, Limit.VOICE_CALL_MAX_MINUTES: 10}[limit]
+
+
+def _wire(client):
+    from apps.portal_api.wiring.voice import get_voice_limits, get_voice_tickets
+    tickets = Tickets()
+    client._transport.app.dependency_overrides[get_voice_tickets] = lambda: tickets
+    client._transport.app.dependency_overrides[get_voice_limits] = lambda: Limits()
+    return tickets
+
+
+async def _assistant(client, voice=True, publish=True):
+    body = {"name": "Sesli destek", "definition": {"model": "strong", "system_prompt": "Destek.", "tools": [],
+                                                   **({"voice": VOICE} if voice else {})}}
+    r = await client.post("/assistants", json=body, headers=CSRF)
+    assert r.status_code == 201, r.text
+    if publish:
+        assert (await client.post(f"/assistants/{r.json()['id']}/publish", json={"note": "v1"},
+                                  headers=CSRF)).status_code == 200
+    return r.json()
+
+
+async def test_ticket_for_voice_enabled_published_assistant(client, idp, world):
+    tickets = _wire(client)
+    t = await _setup(client, idp, world)
+    a = await _assistant(client)
+    assert a["definition"]["voice"]["voice"] == "ebru"
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    r = await client.post("/voice/agent/sessions", headers=CSRF, json={"assistant_id": a["id"]})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert (body["path"], body["sample_rate_in"], body["sample_rate_out"]) == ("/voice-agent/ws", 16000, 48000)
+    payload, ttl = tickets.saved[body["token"]]
+    assert ttl == 60 and payload["assistant"] == a["slug"] and payload["tenant_id"] == str(t.id)
+    assert payload["key"].startswith("sk-chat-") and "key" not in body
+    assert payload["max_concurrent"] == 3 and payload["voice"]["max_minutes"] == 10     # kurum üst süresi
+
+
+async def test_ticket_refused_without_voice_channel_or_publish(client, idp, world):
+    _wire(client)
+    await _setup(client, idp, world)
+    off = await _assistant(client, voice=False)
+    r = await client.post("/voice/agent/sessions", headers=CSRF, json={"assistant_id": off["id"]})
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "voice_channel_off")
+    draft = await _assistant(client, publish=False)
+    r = await client.post("/voice/agent/sessions", headers=CSRF, json={"assistant_id": draft["id"]})
+    assert r.json()["error"]["code"] == "assistant_not_published"
+    client.cookies.clear()
+    assert (await client.post("/voice/agent/sessions", headers=CSRF,
+                              json={"assistant_id": off["id"]})).status_code == 401

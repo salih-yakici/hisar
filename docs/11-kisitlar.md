@@ -150,6 +150,8 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `voice_sample_min_seconds` | tenant | 8 | rıza sayfası: klon örnek kaydının en kısa süresi; kısaysa `voice_sample_invalid` 422 | **SES S4 — uygulanıyor** |
 | `voice_sample_max_seconds` | tenant | 60 | rıza sayfası: klon örnek kaydının en uzun süresi; uzunsa `voice_sample_invalid` 422 | **SES S4 — uygulanıyor** |
 | `voice_consent_link_hours` | tenant | 72 | ses sahibine giden rıza bağlantısının ömrü (saat); tek kullanımlık, süresi dolunca `consent_link_invalid` 404 | **SES S4 — uygulanıyor** |
+| `voice_calls_concurrent_per_tenant` | tenant | 3 | kurumda aynı anda sesli görüşme; doluysa WebSocket 4429 ile kapanır (portal "şu an çok görüşme var") | **SES S6 — uygulanıyor** |
+| `voice_call_max_minutes` | tenant | 10 | sesli görüşmenin üst süresi; asistanın "en uzun görüşme" ayarı bunu aşamaz | **SES S6 — uygulanıyor** |
 | `voice_design_candidates_per_hour` | tenant | 30 | ses tasarlamada son bir saatte üretilen aday; aşınca `design_limit` 429 | **SES — uygulanıyor** |
 | `voice_batch_files_max` | tenant | 50 | toplu işte en çok kayıt; her kayıt `stt_file_max_bytes` sınırında; aşınca `batch_file_limit` 409 | **SES S5 — uygulanıyor** |
 | `voice_batches_per_tenant` | tenant | 5 | kurumda aynı anda bitmemiş (taslak, bekleyen, işlenen) toplu iş; doluysa `batch_limit` 409 | **SES S5 — uygulanıyor** |

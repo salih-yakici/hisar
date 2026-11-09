@@ -17,7 +17,8 @@ from hisar_core.log import configure_logging
 from modules.platform.adapters.litellm_keys import LiteLLMApiKeys
 from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.adapters.pg_tenant_guard import PgTenantGuard
-from modules.voice.api import batches, health, public
+from modules.voice.adapters.pg_calls import PgCallLog
+from modules.voice.api import batches, health, internal, public
 
 log = logging.getLogger("hisar.voice")
 
@@ -42,6 +43,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                 app.state.models = model_names(settings)
                 app.state.stt_ceiling = stt_ceiling
                 app.state.batches, closers = build_batches(settings, sessions, limits)   # sır yoksa None (503)
+                app.state.calls = PgCallLog(sessions)                                     # sesli görüşme kaydı (S6)
                 available = app.state.speech.availability()
                 if not (available.stt or available.tts):
                     log.warning("voice.roles_missing")       # yerelde beklenen: stt / tts rolü yok, uçlar 503
@@ -59,6 +61,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     app.include_router(health.router)
     app.include_router(public.router)
     app.include_router(batches.router)
+    app.include_router(internal.router)
     return app
 
 

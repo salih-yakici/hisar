@@ -865,6 +865,17 @@ Ses ve transkript (`verbose_json`) `voice` kovasında (`<kurum>/batches/<iş>/<k
 analiz satırda. Saklama `voice_batch_retention_days` (bitişten; 24 saati geçen taslak da) — voice-worker önce
 nesneleri, sonra satırları siler. Denetim: `voice.batch_created / batch_started / batch_canceled / batch_deleted`.
 
+```sql
+CREATE TABLE voice_calls (                             -- voice modülü (göç 0091, SES S6); RLS + FORCE, hisar_ro kapalı
+  tenant_id, id, assistant (kısa ad), actor (portal kullanıcısının kimliği), duration_s, turns,
+  stt_avg_ms, stt_max_ms, llm_avg_ms, llm_max_ms, tts_avg_ms, tts_max_ms,
+  end_reason (client_left | silence | max_duration | error), errors text[] (en çok 5 hata kodu), created_at
+);
+```
+
+Sesli görüşmenin yalnızca üst verisi; konuşma metni ve ses tutulmaz. voice-agent görüşme bitince voice-service iç
+ucuna yazar (kurum ve kişi görüşmenin anahtarından).
+
 ## Dört göz (göç 0045, ADR-052)
 
 ```sql

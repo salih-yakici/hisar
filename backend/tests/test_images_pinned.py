@@ -15,6 +15,8 @@ EXEMPT = {
     "${SANDBOX_IMAGE:-hisar-sandbox:2}": "kendi derlememiz (infra/sandbox; taban imaj özetle sabit, ADR-042)",
     "${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:1}": "kendi derlememiz (infra/sandbox/browser; taban Playwright MCP "
                                                          "özetle sabit, ADR-078)",
+    "hisar-voice-agent:1": "kendi derlememiz (infra/voice-agent; taban python özetle, paketler uv.lock, DPDFNet modeli "
+                           "SHA-256 ile, SES S6)",
     "hisar-watermark:1": "kendi derlememiz (infra/watermark; taban python özetle, paketler uv.lock, AudioSeal ağırlıkları "
                          "commit + SHA-256 ile, SES S4b)",
     "hisar-voxcpm2:2.0.3": "kendi derlememiz (infra/gpu/voxcpm; taban vLLM-Omni özetle sabit, voxcpm sürüme sabit, ADR-088)",
@@ -50,7 +52,8 @@ def test_floating_pattern_catches_channel_suffixes():
 
 
 @pytest.mark.parametrize("dockerfile", ["backend/Dockerfile", "frontend/Dockerfile", "infra/sandbox/Dockerfile",
-                                        "infra/sandbox/browser/Dockerfile", "infra/watermark/Dockerfile"])
+                                        "infra/sandbox/browser/Dockerfile", "infra/watermark/Dockerfile",
+                                        "infra/voice-agent/Dockerfile"])
 def test_dockerfile_bases_use_exact_version_and_digest(dockerfile):
     """ANAYASA §7.14: Dockerfile taban imajı da sürüm + özet."""
     text = (INFRA_DIR.parent / dockerfile).read_text(encoding="utf-8")

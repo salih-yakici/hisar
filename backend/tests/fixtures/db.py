@@ -28,7 +28,7 @@ TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audi
                  "tenant_sandbox_domains", "tenant_sandbox_internet", "mcp_oauth_clients", "mcp_user_links", "agent_tasks", "task_events",
                  "task_auto_writes", "task_level_changes", "task_settings", "store", "voice_lexicon_entries",
                  "voice_profiles", "voice_consents", "voice_syntheses", "voice_batches", "voice_batch_items",
-                 "voice_design_candidates"]
+                 "voice_design_candidates", "voice_calls"]
 
 PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops", "monitor")}
 
@@ -236,6 +236,8 @@ async def _seed_tenant(sessions, slug: str) -> dict:
                         {"t": ids["tenant"], "b": batch})
         await s.execute(text("INSERT INTO voice_design_candidates (tenant_id, id, sample_key, seconds, created_by) "
                              "VALUES (:t, gen_random_uuid(), 'tohum/design/x.wav', 9.5, 'tohum')"), {"t": ids["tenant"]})
+        await s.execute(text("INSERT INTO voice_calls (tenant_id, assistant, actor, duration_s, turns, end_reason) "
+                             "VALUES (:t, 'tohum', 'tohum', 1.5, 1, 'client_left')"), {"t": ids["tenant"]})
         await s.execute(text("INSERT INTO tool_rules (tenant_id, name, connection_id, tool, effect) "
                              "SELECT :t, 'Gün sınırı', id, 'izin_talebi', 'deny' "
                              "FROM mcp_connections WHERE tenant_id = :t AND slug = 'ik-sistemi'"), {"t": ids["tenant"]})

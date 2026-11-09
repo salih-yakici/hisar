@@ -160,3 +160,11 @@ def test_voice_face_exposes_only_the_public_speech_api():
     assert paths and all(_allowed(p, exact, prefixes) for p in paths)
     for internal in ("/health", "/metrics", "/docs", "/v1/audio/translations"):
         assert not _allowed(internal, exact, set())
+
+
+def test_voice_agent_face_is_only_the_websocket():
+    """SES S6: portal ana makinesinde voice-agent'a yalnızca /voice-agent/ws (giriş biletle); başka yol yok."""
+    text = DYNAMIC.read_text()
+    block = text[text.index("    voice-agent:\n"): text.index("    portal:\n")]
+    assert set(re.findall(r"\bPath\(`([^`]+)`\)", block)) == {"/voice-agent/ws"}
+    assert "PathPrefix" not in block and 'Host(`{{ env "PORTAL_HOST" }}`)' in block and "service: voice-agent" in block

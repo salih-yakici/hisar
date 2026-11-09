@@ -108,6 +108,12 @@ class CallKeys(Protocol):
         `max_spend_cents` (OT O4): LiteLLM'in anahtar sınırları (`tpm_limit`, `max_budget`); 0 = yok."""
         ...
 
+    async def fresh_key(self, tenant_id: UUID, team: str, slug: str, subject: str, groups: tuple[str, ...],
+                        manager: bool = False) -> str:
+        """Önbelleğe girmeyen, tam ömürlü (`CALL_KEY_TTL_S`) çağrı anahtarı (SES S6 sesli görüşme: görüşme boyunca
+        geçerli kalsın; önbellekteki anahtarın ömrünün sonu olabilir)."""
+        ...
+
     async def batch_key(self, tenant_id: UUID, team: str, slug: str, subject: str) -> str:
         """Toplu ses işi (SES S5): kişinin kimliğiyle, grupsuz, önbelleğe girmeyen, `BATCH_KEY_TTL_S` ömürlü anahtar
         (iş kuyrukta şifreli saklanır; harcama kurum takımına, kişiyle)."""

@@ -39,7 +39,7 @@ def export_template(slug: str, name: str, description: str | None, definition: D
                        task_memory=d.task_memory, browser=d.browser, browser_read_only=d.browser_read_only,
                        subtasks=d.subtasks,
                        plan_approval=d.plan_approval, user_memory=d.user_memory,
-                       assistant_memory=d.assistant_memory)
+                       assistant_memory=d.assistant_memory, voice=d.voice)
     try:
         clean = clean.validated(max_tools, catalog_skills)     # katalog yükleyicisiyle aynı denetim
     except AppError as exc:

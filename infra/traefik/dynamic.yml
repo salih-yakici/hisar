@@ -103,6 +103,12 @@ http:
       entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       service: portal
       priority: 30
+    # Sesli görüşme (SES S6, ADR-089): tarayıcının WebSocket'i voice-agent'a; yalnızca bu yol, giriş biletle (vt:*)
+    voice-agent:
+      rule: Host(`{{ env "PORTAL_HOST" }}`) && Path(`/voice-agent/ws`)
+      entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
+      service: voice-agent
+      priority: 40
     portal:
       rule: Host(`{{ env "PORTAL_HOST" }}`)
       entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
@@ -246,3 +252,6 @@ http:
     voice-service:
       loadBalancer:
         servers: [{url: "http://voice-service:8400"}]
+    voice-agent:
+      loadBalancer:
+        servers: [{url: "http://voice-agent:8700"}]

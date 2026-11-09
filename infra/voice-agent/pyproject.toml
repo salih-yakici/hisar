@@ -1,0 +1,42 @@
+# voice-agent (SES S6, ADR-089 eki): sesli görüşmenin medya geçidi — Pipecat oturumu, Silero VAD, DPDFNet gürültü
+# bastırma. Backend'in bağımlılığı değil (Pipecat protobuf<7 ↔ sandbox istemcisi protobuf>=7; ayrı servis): iş kuralı
+# yok, STT / TTS voice-service'ten, cevap agent-service'ten kişinin anahtarıyla. Kilit: uv lock (yalnızca linux;
+# paketler en az iki haftalık).
+[project]
+name = "hisar-voice-agent"
+version = "1.0.0"
+requires-python = "==3.12.*"
+dependencies = [
+    "pipecat-ai[websocket]==1.14.0",
+    "sherpa-onnx==2.0.0",
+    "httpx>=0.28",
+    "redis>=5.2",
+    "fastapi>=0.115",
+    "uvicorn>=0.32",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.16"]
+
+[tool.uv]
+package = false
+environments = ["sys_platform == 'linux'", "sys_platform == 'darwin'"]
+exclude-newer = "2026-10-26T00:00:00Z"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+pythonpath = ["."]
+
+[tool.ruff]                     # backend'le aynı kurallar
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B", "ASYNC", "SIM"]
+ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["agent"]

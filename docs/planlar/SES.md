@@ -113,10 +113,11 @@ Adım başı commit:
 2. Asistanda "Ses kanalı": ses (hazır / tasarlanmış / klon), karşılama cümlesi, araya girme açık / kapalı, sessizlik
    süresi, en uzun görüşme, insana aktarma cümlesi; sihirbaz adımı; harness'ta ses kanalı (yazma araçları kapalı,
    konuşma dili kuralı).
-3. `voice-agent` süreci: Pipecat hattı (FastAPI WebSocket + protobuf, Silero VAD, `SegmentedSTTService` →
-   `Speech.transcribe`, harness'ı akışlı çağıran LLM işlemcisi, `TTSService` → `Speech.synthesize`), DPDFNet filtre
-   yuvası (sherpa-onnx, varsayılan kapalı), oturum bileti (Redis, 60 sn, tek kullanım), göç 0090 `voice_calls` (üst
-   veri), kısıtlar (`voice_calls_concurrent_per_tenant` 3, `voice_call_max_minutes` 10, platform eşzamanlılığı 8),
+3. `voice-agent` ayrı ince servis (ADR-089 eki; kendi `uv.lock`'u, Pipecat `protobuf<7`): Pipecat hattı (FastAPI
+   WebSocket + protobuf, Silero VAD, `SegmentedSTTService` → voice-service `/v1/audio/transcriptions`, harness'ı
+   akışlı çağıran LLM işlemcisi, `TTSService` → `/v1/audio/speech`), DPDFNet filtre yuvası (sherpa-onnx, varsayılan
+   kapalı), oturum bileti (portal → Redis, 60 sn, tek kullanım), göç 0091 `voice_calls` (üst veri, voice-service iç
+   ucu), kısıtlar (`voice_calls_concurrent_per_tenant` 3, `voice_call_max_minutes` 10, süreç eşzamanlılığı 8),
    compose servisi, Traefik WebSocket yolu.
 4. Portal "Sesli dene" (asistan sayfasında): mikrofon (yankı engelleme açık), başlat / bitir, canlı yazı (kullanıcı ve
    asistan), tur başına STT / LLM / TTS ms, araya girme göstergesi.

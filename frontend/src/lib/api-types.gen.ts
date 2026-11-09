@@ -3461,6 +3461,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/voice/agent/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start */
+        post: operations["start_voice_agent_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/voice/availability": {
         parameters: {
             query?: never;
@@ -7392,6 +7409,25 @@ export interface components {
             ok: boolean;
             /** Queue */
             queue?: number | null;
+        };
+        /** SessionIn */
+        SessionIn: {
+            /**
+             * Assistant Id
+             * Format: uuid
+             */
+            assistant_id: string;
+        };
+        /** SessionOut */
+        SessionOut: {
+            /** Path */
+            path: string;
+            /** Sample Rate In */
+            sample_rate_in: number;
+            /** Sample Rate Out */
+            sample_rate_out: number;
+            /** Token */
+            token: string;
         };
         /** SignupIn */
         SignupIn: {
@@ -15733,6 +15769,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskEventOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_voice_agent_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
                 };
             };
             /** @description Validation Error */

@@ -1,0 +1,20 @@
+"""Ayarlar ortamdan. Sır yok: kişinin kısa ömürlü anahtarı oturum biletiyle (Redis) gelir."""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Settings:
+    redis_url: str = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
+    voice_url: str = os.environ.get("VOICE_SERVICE_URL", "http://voice-service:8400")
+    agent_url: str = os.environ.get("AGENT_SERVICE_URL", "http://agent-service:8300")
+    max_sessions: int = int(os.environ.get("VOICE_AGENT_MAX_SESSIONS", "8"))        # bu süreçte aynı anda görüşme
+    denoise: bool = os.environ.get("VOICE_AGENT_DENOISE", "0") == "1"                # DPDFNet (ölçümle karar)
+    denoise_model: str = os.environ.get("VOICE_AGENT_DENOISE_MODEL", "/app/models/dpdfnet2.onnx")
+    sample_rate_in: int = 16_000                                                    # Silero 8 / 16 kHz; Whisper 16
+    sample_rate_out: int = 48_000                                                   # VoxCPM2 çıktısı (pcm)
+
+
+SETTINGS = Settings()

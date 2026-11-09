@@ -366,5 +366,7 @@
   "Gece penceresi başı (saat)": "Night window start (hour)",
   "Gece penceresi sonu (saat)": "Night window end (hour)",
   "Analize giden transkript (karakter)": "Transcript sent to analysis (characters)",
-  "Ses tasarlama: saatte aday": "Voice design: candidates per hour"
+  "Ses tasarlama: saatte aday": "Voice design: candidates per hour",
+  "Aynı anda sesli görüşme": "Concurrent voice calls",
+  "Sesli görüşme üst süresi (dk)": "Voice call maximum length (min)"
 }

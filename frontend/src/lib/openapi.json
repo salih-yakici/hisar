@@ -9250,6 +9250,48 @@
         "title": "ServiceStatusOut",
         "type": "object"
       },
+      "SessionIn": {
+        "properties": {
+          "assistant_id": {
+            "format": "uuid",
+            "title": "Assistant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assistant_id"
+        ],
+        "title": "SessionIn",
+        "type": "object"
+      },
+      "SessionOut": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "sample_rate_in": {
+            "title": "Sample Rate In",
+            "type": "integer"
+          },
+          "sample_rate_out": {
+            "title": "Sample Rate Out",
+            "type": "integer"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "path",
+          "sample_rate_in",
+          "sample_rate_out"
+        ],
+        "title": "SessionOut",
+        "type": "object"
+      },
       "SignupIn": {
         "properties": {
           "company_name": {
@@ -22267,6 +22309,44 @@
           }
         },
         "summary": "Trigger By Url"
+      }
+    },
+    "/voice/agent/sessions": {
+      "post": {
+        "operationId": "start_voice_agent_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start"
       }
     },
     "/voice/availability": {
