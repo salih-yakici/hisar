@@ -1,4 +1,4 @@
-import { PlusIcon, Volume2Icon } from "lucide-react"
+import { PlusIcon, SparklesIcon, Volume2Icon } from "lucide-react"
 import { useEffect, useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -33,6 +33,7 @@ import {
   useVoiceAction,
 } from "../hooks/use-library"
 import type { ConsentLink, VoiceAction, VoiceProfile, VoiceStatus } from "../types"
+import { VoiceDesignPanel } from "./voice-design-panel"
 import { VoiceProfileFormView } from "./voice-profile-form"
 import { VoiceUsage } from "./voice-usage"
 
@@ -50,7 +51,7 @@ export function VoiceLibraryPanel({ canManage }: { canManage: boolean }) {
   const { t } = useTranslation()
   const library = useLibrary()
   const create = useCreateVoice()
-  const [creating, setCreating] = useState(false)
+  const [mode, setMode] = useState<"clone" | "design" | null>(null)
   const [link, setLink] = useState<{ name: string; link: ConsentLink } | null>(null)
   const invite = useInviteVoiceOwner()
 
@@ -67,11 +68,13 @@ export function VoiceLibraryPanel({ canManage }: { canManage: boolean }) {
     <div className="flex flex-col gap-5">
       <p className="max-w-prose text-muted-foreground">
         {t(
-          "Kurum sesi, sahibinin açık rızası ve ikinci bir yöneticinin onayıyla kullanıma açılır. Ses sahibi bağlantıyı kendi cihazında açar, rıza metnini okur, doğrulama cümlesini sesli söyler ve örnek kaydını verir. Geri çekilen ses her yerde anında kapanır, örnek kaydı silinir."
+          "Kurum sesi iki yoldan eklenir: bir kişinin sesi (sahibinin açık rızasıyla; bağlantıyı kendi cihazında açar, doğrulama cümlesini okur, örnek kaydını verir) ya da modelin ürettiği yapay ses. İkisi de ikinci bir yöneticinin onayıyla kullanıma açılır; geri çekilen ses her yerde anında kapanır."
         )}
       </p>
+      {canManage && mode === "design" && <VoiceDesignPanel onDone={() => setMode(null)} />}
       {canManage &&
-        (creating ? (
+        mode !== "design" &&
+        (mode === "clone" ? (
           <section
             aria-label={t("Yeni ses")}
             className="rounded-xl border border-t-4 border-t-voice bg-card p-5 sm:p-6"
@@ -83,17 +86,21 @@ export function VoiceLibraryPanel({ canManage }: { canManage: boolean }) {
               error={create.error}
               onSubmit={async (body) => {
                 const voice = await create.mutateAsync(body)
-                setCreating(false)
+                setMode(null)
                 sendLink(voice)
               }}
-              onCancel={() => setCreating(false)}
+              onCancel={() => setMode(null)}
             />
           </section>
         ) : (
-          <div>
-            <Button className="bg-voice text-voice-foreground hover:bg-voice/90" onClick={() => setCreating(true)}>
+          <div className="flex flex-wrap gap-2">
+            <Button className="bg-voice text-voice-foreground hover:bg-voice/90" onClick={() => setMode("design")}>
+              <SparklesIcon aria-hidden />
+              {t("Ses tasarla")}
+            </Button>
+            <Button variant="outline" onClick={() => setMode("clone")}>
               <PlusIcon aria-hidden />
-              {t("Yeni ses")}
+              {t("Kişinin sesini ekle")}
             </Button>
           </div>
         ))}
@@ -101,7 +108,7 @@ export function VoiceLibraryPanel({ canManage }: { canManage: boolean }) {
         <EmptyState
           description={
             canManage
-              ? t("İlk kurum sesini oluştur: ses sahibinin adını yaz, ona rıza bağlantısını gönder.")
+              ? t("İlk kurum sesini ekle: yapay bir ses tasarla ya da bir kişinin sesini rızasıyla ekle.")
               : t(
                   "Kurumun henüz kendi sesi yok; yöneticin ekleyebilir. Hazır sesleri Ses Stüdyosu'nda kullanabilirsin."
                 )
@@ -167,7 +174,14 @@ function VoiceRow({
             <StatusBadge tone={tone}>{t(label)}</StatusBadge>
           </p>
           <p className="text-sm break-words text-muted-foreground">
-            {[t("Ses sahibi: {{name}}", { name: v.owner_name }), v.description].filter(Boolean).join(" · ")}
+            {[
+              v.kind === "designed"
+                ? t("Tasarlanmış ses · {{gender}}", { gender: v.gender === "erkek" ? t("Erkek") : t("Kadın") })
+                : t("Ses sahibi: {{name}}", { name: v.owner_name }),
+              v.description,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
         </div>
       </div>
@@ -296,6 +310,7 @@ function StatusLine({ voice: v }: { voice: VoiceProfile }) {
     })
   else if (v.status === "draft" && c?.status === "declined") text = t("Ses sahibi rıza vermedi.")
   else if (v.status === "draft" && c?.status === "expired") text = t("Bağlantının süresi doldu; yeni bağlantı oluştur.")
+  else if (v.status === "approval_pending" && v.kind === "designed") text = t("Tasarlanmış ses; dinleyip onayla.")
   else if (v.status === "approval_pending")
     text = t("Ses sahibi rıza verdi ve {{seconds}} sn örnek kaydetti. Dinleyip onayla.", {
       seconds: Math.round(v.sample_seconds ?? 0),

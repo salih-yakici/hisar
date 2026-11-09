@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   actOnVoice,
   apiKeyNamesQueryOptions,
+  createDesignedVoice,
   createVoice,
+  designCandidates,
   deleteVoice,
   inviteVoiceOwner,
   libraryQueryOptions,
@@ -43,3 +45,5 @@ export const useApiKeyNames = () => useQuery(apiKeyNamesQueryOptions)
 export const usePreviewVoice = () => useMutation({ mutationFn: previewVoice })
 /** Kullanım geçmişi yalnızca açılınca istenir. */
 export const useVoiceUsage = (id: string, enabled: boolean) => useQuery({ ...voiceUsageQueryOptions(id), enabled })
+export const useDesignCandidates = () => useMutation({ mutationFn: designCandidates })
+export const useCreateDesignedVoice = () => useLibraryMutation(createDesignedVoice)

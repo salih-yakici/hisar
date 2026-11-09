@@ -559,6 +559,14 @@ Rıza sayfası (`/voice-consent#<sır>`, GİRİŞSİZ; sır # kısmında, API'ye
 sesli oku; duyulan metin, kalan deneme) → **Örnek kayıt** (okunacak düz metin, süre sayacı, kayıttan sonra dinle +
 seviye uyarısı: sessiz / bozuk / iyi; en kısa süre dolmadan gönderilmez) → teşekkür. Her adımda "Rıza vermiyorum".
 
+### Ses tasarlama (SES)
+
+"Ses › Kütüphane"de iki düğme: **Ses tasarla** ve **Kişinin sesini ekle** (S4a rıza akışı). Ses tasarla: kısa açıklama
+(yapay ses, rıza gerekmez), "Aday üret" → 3 aday (her biri seçim düğmesi + oynatıcı; "Yeni adaylar üret"), birini
+seçince ad, tını (Kadın / Erkek), açıklama → "Kaydet ve onaya gönder". Kartta "Tasarlanmış ses · Kadın", durum
+cümlesi "Tasarlanmış ses; dinleyip onayla"; onay, askı, geri çekme kurum sesleriyle aynı. Tarif kutusu yok (model
+tarifle ses seçemiyor). Yalnızca yönetici.
+
 ### Ses doğrulama ve kullanım geçmişi (SES S4b)
 
 "Ses › Doğrulama" (`/voice/detect`): "Bu ses bizde mi üretildi?" — dosya bırakma alanı + "Dosya seç" (WAV, MP3, FLAC,

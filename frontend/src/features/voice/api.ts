@@ -178,3 +178,16 @@ export const deleteBatch = (id: string) => api.delete<void>(batchPath(id))
 
 /** CSV adresi (oturum çereziyle indirilir). */
 export const batchCsvUrl = (id: string) => `${API_BASE}${batchPath(id)}/results.csv`
+
+/** Ses tasarlama: model rastgele aday üretir (1 saat geçerli); seçilen aday tasarlanmış kurum sesi olur. */
+export const designCandidates = (count: number) =>
+  api.post<{ id: string; seconds: number }[]>("/voice/design/candidates", { count })
+
+export const designCandidateUrl = (id: string) => `${API_BASE}/voice/design/candidates/${encodeURIComponent(id)}/audio`
+
+export const createDesignedVoice = (body: {
+  candidate_id: string
+  name: string
+  gender: "kadin" | "erkek"
+  description: string
+}) => api.post<VoiceProfile>("/voice/design", body)

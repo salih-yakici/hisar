@@ -1,0 +1,154 @@
+import { RefreshCwIcon, SparklesIcon } from "lucide-react"
+import { useId, useState } from "react"
+import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
+
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { cn } from "@/lib/utils"
+import { errorMessage } from "@/lib/errors"
+import { designCandidateUrl } from "../api"
+import { useCreateDesignedVoice, useDesignCandidates } from "../hooks/use-library"
+
+/** Ses tasarla: model rastgele yapay sesler üretir; dinle, birini seç, ad ve tını ver → kurum sesi (başka bir
+ * yönetici onaylar). Tarif kutusu yok: model tarifle ses seçemiyor; adaylar her üretimde farklı. */
+export function VoiceDesignPanel({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation()
+  const ids = { name: useId(), description: useId() }
+  const generate = useDesignCandidates()
+  const create = useCreateDesignedVoice()
+  const [picked, setPicked] = useState<string | null>(null)
+  const [name, setName] = useState("")
+  const [gender, setGender] = useState<"kadin" | "erkek" | null>(null)
+  const [description, setDescription] = useState("")
+  const candidates = generate.data ?? []
+  const nameError = name.trim().length > 60 ? t("Ad en fazla 60 karakter.") : null
+  const ready = picked && name.trim() && !nameError && gender
+
+  const save = () => {
+    if (!picked || !gender) return
+    create.mutate(
+      { candidate_id: picked, name: name.trim(), gender, description: description.trim() },
+      {
+        onSuccess: (voice) => {
+          toast.success(t("{{name}} kaydedildi; başka bir yönetici dinleyip onaylayınca kullanıma açılır.", voice))
+          onDone()
+        },
+        onError: (err) => toast.error(errorMessage(err)),
+      }
+    )
+  }
+
+  return (
+    <section
+      aria-label={t("Ses tasarla")}
+      className="flex flex-col gap-4 rounded-xl border border-t-4 border-t-voice bg-card p-5 sm:p-6"
+    >
+      <div className="flex flex-col gap-1">
+        <h2 className="text-base font-medium">{t("Ses tasarla")}</h2>
+        <p className="text-sm text-muted-foreground">
+          {t(
+            "Model her seferinde farklı, yapay sesler üretir; kimsenin sesi olmadığı için rıza gerekmez. Dinle, beğendiğini seç, ad ve tını ver."
+          )}
+        </p>
+      </div>
+      <Button
+        variant={candidates.length ? "outline" : "default"}
+        className={cn("self-start", !candidates.length && "bg-voice text-voice-foreground hover:bg-voice/90")}
+        disabled={generate.isPending}
+        onClick={() => {
+          setPicked(null)
+          generate.mutate(3, { onError: (err) => toast.error(errorMessage(err)) })
+        }}
+      >
+        {candidates.length ? <RefreshCwIcon aria-hidden /> : <SparklesIcon aria-hidden />}
+        {generate.isPending ? t("Üretiliyor…") : candidates.length ? t("Yeni adaylar üret") : t("Aday üret")}
+      </Button>
+
+      {candidates.length > 0 && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-medium">{t("Adaylar")}</legend>
+          {candidates.map((c, n) => (
+            <label
+              key={c.id}
+              className={cn(
+                "flex flex-wrap items-center gap-3 rounded-md border p-3",
+                picked === c.id && "border-voice bg-voice/5"
+              )}
+            >
+              <input
+                type="radio"
+                name="design-candidate"
+                className="size-4 accent-voice"
+                checked={picked === c.id}
+                onChange={() => setPicked(c.id)}
+              />
+              <span className="text-sm font-medium">{t("Aday {{n}}", { n: n + 1 })}</span>
+              <audio controls preload="none" src={designCandidateUrl(c.id)} className="h-9 max-w-full flex-1" />
+            </label>
+          ))}
+        </fieldset>
+      )}
+
+      {picked && (
+        <div className="flex flex-col gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={ids.name}>{t("Sesin adı")}</Label>
+              <Input
+                id={ids.name}
+                value={name}
+                autoComplete="off"
+                aria-invalid={!!nameError}
+                placeholder={t("ör. Selin")}
+                onChange={(e) => setName(e.target.value)}
+              />
+              {nameError && <p className="text-sm text-destructive">{nameError}</p>}
+            </div>
+            <fieldset className="flex flex-col gap-1.5">
+              <legend className="text-sm font-medium">{t("Tını")}</legend>
+              <div className="flex min-h-9 items-center gap-4">
+                {(["kadin", "erkek"] as const).map((g) => (
+                  <label key={g} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="radio"
+                      name="design-gender"
+                      className="size-4 accent-voice"
+                      checked={gender === g}
+                      onChange={() => setGender(g)}
+                    />
+                    {g === "kadin" ? t("Kadın") : t("Erkek")}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={ids.description}>{t("Açıklama (isteğe bağlı)")}</Label>
+            <Input
+              id={ids.description}
+              value={description}
+              maxLength={200}
+              placeholder={t("Nerede kullanılacak, ör. çağrı merkezi karşılama")}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </div>
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        <Button
+          disabled={!ready || create.isPending}
+          className="bg-voice text-voice-foreground hover:bg-voice/90"
+          onClick={save}
+        >
+          {create.isPending ? t("Kaydediliyor…") : t("Kaydet ve onaya gönder")}
+        </Button>
+        <Button variant="ghost" onClick={onDone}>
+          {t("Vazgeç")}
+        </Button>
+      </div>
+    </section>
+  )
+}
