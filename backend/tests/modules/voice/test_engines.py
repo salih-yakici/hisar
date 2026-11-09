@@ -59,3 +59,10 @@ async def test_voxcpm_sends_the_engine_voice_not_the_catalog_id():
     audio = await tts.synthesize("sk-kurum", SpeechRequest("Merhaba", "varsayilan", "wav", 1.2), "default")
     assert gateway.tts[2] == {"input": "Merhaba", "voice": "default", "response_format": "wav", "speed": 1.2}
     assert audio.media_type == "audio/wav"
+
+
+async def test_voxcpm_forwards_instructions_only_when_given():
+    gateway = Gateway()
+    _, tts = build_engines(parse(RAW, "vllm"), gateway)
+    await tts.synthesize("sk", SpeechRequest("Merhaba", instructions="A young woman, warm voice"), "default")
+    assert gateway.tts[2]["instructions"] == "A young woman, warm voice"

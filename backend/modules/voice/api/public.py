@@ -39,6 +39,7 @@ class SpeechIn(BaseModel):
     response_format: str = "wav"
     speed: float = 1.0
     normalize: bool = True                                           # Türkçe okunuş (rakam, tutar, tarih, kısaltma)
+    instructions: str | None = Field(default=None, max_length=500)   # ses tarifi / üslup (modele iletilir)
 
 
 class NormalizeIn(BaseModel):
@@ -113,7 +114,7 @@ async def voices(identity: ApiKeyIdentity = Depends(api_key), service: Speech = 
 async def synthesize(body: SpeechIn, request: Request, identity: ApiKeyIdentity = Depends(api_key),
                      service: Speech = Depends(speech)):
     audio = await service.synthesize(identity, SpeechRequest(body.input, body.voice, body.response_format, body.speed,
-                                                            body.normalize))
+                                                            body.normalize, body.instructions or None))
     return StreamingResponse(audio.chunks, media_type=audio.media_type, background=BackgroundTask(audio.aclose),
                              headers={"X-Hisar-Model": request.app.state.models.get("tts", "")})
 

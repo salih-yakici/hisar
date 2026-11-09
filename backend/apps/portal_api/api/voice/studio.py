@@ -54,6 +54,7 @@ class SpeechIn(BaseModel):
     speed: float = 1.0
     normalize: bool = True
     response_format: str = "wav"
+    instructions: str | None = Field(default=None, max_length=500)
 
 
 @router.get("/availability", response_model=AvailabilityOut)
@@ -81,7 +82,7 @@ async def normalize(body: NormalizeIn, caller: ApiKeyIdentity = Depends(get_voic
 async def speech(body: SpeechIn, caller: ApiKeyIdentity = Depends(get_voice_caller),
                  service: Speech = Depends(get_speech)):
     audio = await service.synthesize(caller, SpeechRequest(body.input, body.voice, body.response_format, body.speed,
-                                                           body.normalize))
+                                                           body.normalize, body.instructions or None))
     return StreamingResponse(audio.chunks, media_type=audio.media_type, background=BackgroundTask(audio.aclose))
 
 

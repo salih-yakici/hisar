@@ -9671,6 +9671,18 @@
             "title": "Input",
             "type": "string"
           },
+          "instructions": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructions"
+          },
           "normalize": {
             "default": true,
             "title": "Normalize",

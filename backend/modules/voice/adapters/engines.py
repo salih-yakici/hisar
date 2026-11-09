@@ -40,9 +40,11 @@ class VoxCpmSynthesizer:
         self._gateway, self._model = gateway, model
 
     async def synthesize(self, key: str, request: SpeechRequest, engine_voice: str) -> AudioStream:
-        return await self._gateway.speech(key, self._model, {
-            "input": request.text, "voice": engine_voice, "response_format": request.response_format,
-            "speed": request.speed})
+        body = {"input": request.text, "voice": engine_voice, "response_format": request.response_format,
+                "speed": request.speed}
+        if request.instructions:           # LiteLLM iletir; VoxCPM2'nin okuyup okumadığı belgeli değil (deneme)
+            body["instructions"] = request.instructions
+        return await self._gateway.speech(key, self._model, body)
 
 
 TRANSCRIBERS: dict[str, type] = {"whisper": WhisperTranscriber}

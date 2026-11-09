@@ -167,3 +167,12 @@ async def test_detect_takes_a_multipart_file_and_reports_the_origin():
         assert missing.json()["error"]["code"] == "validation_error"
         big = await c.post("/v1/audio/detect", headers=AUTH, files={"file": ("a.wav", b"x" * 70_000)})
         assert (big.status_code, big.json()["error"]["code"]) == (413, "audio_too_large")
+
+
+async def test_speech_passes_instructions_and_limits_length():
+    client, gateway = _client()
+    async with client as c:
+        ok = await c.post("/v1/audio/speech", headers=AUTH, json={"input": "Merhaba", "instructions": "Genç bir kadın"})
+        long = await c.post("/v1/audio/speech", headers=AUTH, json={"input": "Merhaba", "instructions": "x" * 501})
+    assert ok.status_code == 200 and gateway.tts[2]["instructions"] == "Genç bir kadın"
+    assert long.status_code == 422

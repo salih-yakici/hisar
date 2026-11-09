@@ -1380,7 +1380,8 @@ POST /v1/audio/transcriptions   multipart: file, model?, language? (ISO 639-1), 
                                 zamanı yok)
                                 → istenen biçimde (json: {"text": …})
 POST /v1/audio/speech {input, voice? (varsayılan "varsayilan"), response_format? (wav | pcm | flac | mp3 | opus;
-                       varsayılan wav), speed? (0.25–4.0), normalize? (varsayılan true), model?}
+                       varsayılan wav), speed? (0.25–4.0), normalize? (varsayılan true), instructions? (≤ 500;
+                       ses tarifi / üslup, modele iletilir — VoxCPM2'de etkisi denenmekte), model?}
                                 → ses gövdesi (Content-Type biçime göre)
 POST /v1/audio/normalize {input} → {input, spoken, changes: [{start, end, original, spoken}]}  (model çağrısı yok)
 GET  /v1/audio/voices           → {voices: [{id, name, description, tags, language, type, gender}]}   # type: preset · clone (kurum sesi, id = UUID; anahtar izinliyse); gender: hazır seste kadin · erkek

@@ -59,6 +59,7 @@ class SpeechRequest:
     response_format: str = "wav"
     speed: float = 1.0
     normalize: bool = True                   # Türkçe okunuş (rakam, tutar, tarih, kısaltma); False → metin olduğu gibi
+    instructions: str | None = None          # ses tarifi / üslup (OpenAI `instructions`); modelin desteğine bağlı
 
 
 @dataclass(frozen=True)

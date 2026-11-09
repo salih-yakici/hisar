@@ -7523,6 +7523,8 @@ export interface components {
         SpeechIn: {
             /** Input */
             input: string;
+            /** Instructions */
+            instructions?: string | null;
             /**
              * Normalize
              * @default true
