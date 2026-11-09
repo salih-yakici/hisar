@@ -168,6 +168,13 @@ class Limit(StrEnum):
     VOICE_SAMPLE_MAX_SECONDS = "voice_sample_max_seconds"         # SES S4: klon örnek kaydının en uzun süresi
     VOICE_CONSENT_LINK_HOURS = "voice_consent_link_hours"         # SES S4: rıza bağlantısının ömrü (saat)
     VOICE_SYNTHESIS_RETENTION_DAYS = "voice_synthesis_retention_days"   # SES S4b: seslendirme kaydı saklama (gün)
+    VOICE_BATCH_FILES_MAX = "voice_batch_files_max"               # SES S5: toplu işte en çok kayıt
+    VOICE_BATCHES_PER_TENANT = "voice_batches_per_tenant"         # SES S5: kurumda bitmemiş toplu iş
+    VOICE_BATCH_RETENTION_DAYS = "voice_batch_retention_days"     # SES S5: ses, transkript ve analiz saklama (gün)
+    VOICE_BATCH_CONCURRENCY = "voice_batch_concurrency"           # SES S5 (global): aynı anda işlenen toplu iş
+    VOICE_BATCH_WINDOW_START = "voice_batch_window_start"         # SES S5 (global): gece penceresi başı (saat)
+    VOICE_BATCH_WINDOW_END = "voice_batch_window_end"             # SES S5 (global): gece penceresi sonu (saat)
+    VOICE_BATCH_ANALYSIS_CHARS = "voice_batch_analysis_chars"     # SES S5 (global): analize giden transkript (karakter)
 
 
 _GLOBAL = {
@@ -182,6 +189,10 @@ _GLOBAL = {
     Limit.ARCHIVE_MAX_MEMBERS,
     Limit.DBOS_RETENTION_DAYS,
     Limit.AGENT_PROTOCOL_PAGE_MAX,
+    Limit.VOICE_BATCH_CONCURRENCY,
+    Limit.VOICE_BATCH_WINDOW_START,
+    Limit.VOICE_BATCH_WINDOW_END,
+    Limit.VOICE_BATCH_ANALYSIS_CHARS,
 }
 
 
@@ -194,6 +205,7 @@ FLAGS = frozenset({Limit.AGENT_FALLBACK_ENABLED, Limit.MARKETPLACE_ENABLED, Limi
 # tekrar koruması) ya da üst sınır varsayılan (kararsızlık, ölçüm yaşı).
 BOUNDS: dict[Limit, tuple[int, int]] = {
     Limit.TASK_FAILURES_TO_PAUSE: (1, 5),
+    Limit.VOICE_BATCH_WINDOW_START: (0, 23), Limit.VOICE_BATCH_WINDOW_END: (0, 23),
     Limit.TASK_AUTO_WRITES_PER_RUN: (1, 20), Limit.TASK_AUTO_WRITES_PER_DAY: (1, 500),
     Limit.TASK_AUTO_DEDUPE_H: (24, 168), Limit.TASK_AUTO_FAILURES_TO_LOWER: (1, 5),
     Limit.TASK_AUTONOMY_MIN_SCORE: (95, 100), Limit.TASK_AUTONOMY_MAX_UNSTABLE_PCT: (0, 5),

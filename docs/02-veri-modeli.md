@@ -835,6 +835,23 @@ CREATE TABLE voice_syntheses (                         -- voice modülü (göç 
 Her izli seslendirmenin üst verisi; metin ve ses tutulmaz. Kütüphanede sesin kullanım geçmişi ve "Bu ses bizde mi
 üretildi?" sorusunda süresi yakın kayıtlar buradan. Saklama `voice_synthesis_retention_days` (ingest-worker, günlük).
 
+```sql
+CREATE TABLE voice_batches (                           -- voice modülü (göç 0088, SES S5); RLS + FORCE, hisar_ro kapalı
+  tenant_id, id, name, channel (api | portal), status (draft | waiting_window | queued | running | done | failed |
+  canceled), language, questions text[] (kurumun soruları), night, key_sealed (işin anahtarı, SecretBox; bitince
+  silinir), created_by, error_code, created_at, started_at, finished_at, not_before (gece penceresi)
+);
+CREATE TABLE voice_batch_items (                       -- RLS + FORCE, hisar_ro kapalı
+  tenant_id, id, batch_id → voice_batches (CASCADE), position, filename, content_type, size, audio_key,
+  transcript_key, status (pending | done | failed | canceled), error_code, duration_s, summary,
+  sentiment (olumlu | notr | olumsuz), topics text[], answers jsonb [{question, answer}], truncated, processed_at
+);
+```
+
+Ses ve transkript (`verbose_json`) `voice` kovasında (`<kurum>/batches/<iş>/<kayıt>.audio | .transcript.json`);
+analiz satırda. Saklama `voice_batch_retention_days` (bitişten; 24 saati geçen taslak da) — voice-worker önce
+nesneleri, sonra satırları siler. Denetim: `voice.batch_created / batch_started / batch_canceled / batch_deleted`.
+
 ## Dört göz (göç 0045, ADR-052)
 
 ```sql

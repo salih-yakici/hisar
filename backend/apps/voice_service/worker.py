@@ -1,0 +1,75 @@
+"""voice-worker (SES S5, ADR-088 eki): toplu transkripsiyon ve analiz, DBOS işçisi. Çalıştır:
+python -m apps.voice_service.worker
+
+voice-service imajı ve ayarları; nesne deposuna kendi kullanıcısıyla (`voice-worker`: yalnızca toplu iş kayıtları).
+Kuyruk `voice-batch` kurum başına bölümlü, global eşzamanlılık `voice_batch_concurrency` (GPU sohbetle paylaşılır).
+Aynı süreçte toplu iş saklama işi (zamanlanmış). `/metrics` iç portta.
+"""
+from __future__ import annotations
+
+import asyncio
+import signal
+
+import httpx
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from apps.voice_service.config import get_voice_settings
+from apps.voice_service.dependencies import batch_objects, build_speech
+from hisar_core import durable, metrics
+from hisar_core.db import make_engine
+from hisar_core.jobs import Queue, Schedule
+from hisar_core.limits import Limit, load_defaults
+from hisar_core.log import configure_logging
+from hisar_core.secretbox import SecretBox
+from modules.inference.adapters.litellm_chat import LiteLLMChat
+from modules.inference.adapters.toml_catalog import catalog
+from modules.platform.adapters.litellm_keys import LiteLLMApiKeys
+from modules.platform.adapters.pg_audit import PgAuditLog
+from modules.platform.adapters.pg_directory import PgTenantIds
+from modules.platform.adapters.pg_limits import PgTenantLimits
+from modules.platform.adapters.pg_tenant_guard import PgTenantGuard
+from modules.voice.adapters.pg_batches import PgBatchStore
+from modules.voice.contract import BATCH_APP, BATCH_QUEUE
+from modules.voice.services.batch_retention import BatchRetention
+from modules.voice.services.batch_service import BatchRunner
+from modules.voice.workflows import batch
+
+
+async def main() -> None:
+    configure_logging("voice-worker")
+    settings = get_voice_settings()
+    if not settings.voice_batch_key_secret:
+        raise RuntimeError("voice-worker: VOICE_BATCH_KEY_SECRET gerekli (SES S5)")
+    defaults = load_defaults(settings.limits_file)
+    engine = make_engine()
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    limits = PgTenantLimits(sessions, defaults)
+    http = httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=settings.speech_timeout_s)
+    objects, bucket = batch_objects(settings)
+    store = PgBatchStore(sessions, PgAuditLog)
+    keys = LiteLLMApiKeys(http, PgTenantGuard(sessions))
+    batch.bind(BatchRunner(store, objects, build_speech(settings, http, limits, sessions),
+                           LiteLLMChat(http, settings.batch_analysis_timeout_s),
+                           catalog(settings.models_file, settings.model_backend).name("strong"),
+                           keys.authenticate, SecretBox(settings.voice_batch_key_secret), limits))
+    retention = BatchRetention(PgTenantIds(sessions), store, objects, limits)
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        loop.add_signal_handler(sig, stop.set)
+    with metrics.serve(settings.metrics_port):
+        await durable.launch(BATCH_APP, engine,
+                             [Queue(BATCH_QUEUE, global_concurrency=defaults[Limit.VOICE_BATCH_CONCURRENCY],
+                                    partition_concurrency=1)],
+                             [Schedule("voice.batch_retention", "20 3 * * *", retention.run)])
+        try:
+            await stop.wait()
+        finally:
+            await durable.shutdown()
+            await http.aclose()
+            await bucket.aclose()
+            await engine.dispose()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

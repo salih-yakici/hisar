@@ -150,6 +150,12 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `voice_sample_min_seconds` | tenant | 8 | rıza sayfası: klon örnek kaydının en kısa süresi; kısaysa `voice_sample_invalid` 422 | **SES S4 — uygulanıyor** |
 | `voice_sample_max_seconds` | tenant | 60 | rıza sayfası: klon örnek kaydının en uzun süresi; uzunsa `voice_sample_invalid` 422 | **SES S4 — uygulanıyor** |
 | `voice_consent_link_hours` | tenant | 72 | ses sahibine giden rıza bağlantısının ömrü (saat); tek kullanımlık, süresi dolunca `consent_link_invalid` 404 | **SES S4 — uygulanıyor** |
+| `voice_batch_files_max` | tenant | 50 | toplu işte en çok kayıt; her kayıt `stt_file_max_bytes` sınırında; aşınca `batch_file_limit` 409 | **SES S5 — uygulanıyor** |
+| `voice_batches_per_tenant` | tenant | 5 | kurumda aynı anda bitmemiş (taslak, bekleyen, işlenen) toplu iş; doluysa `batch_limit` 409 | **SES S5 — uygulanıyor** |
+| `voice_batch_retention_days` | tenant | 90 | toplu işin sesi, transkripti ve analizi (iş bittikten) bu süre sonra silinir; 24 saati geçen taslak da silinir | **SES S5 — uygulanıyor** |
+| `voice_batch_concurrency` | global | 1 | aynı anda işlenen toplu iş (bütün kurumlar; kurum başına bir); GPU sohbetle paylaşılır | **SES S5 — uygulanıyor** |
+| `voice_batch_window_start` / `voice_batch_window_end` | global | 22 / 6 | gece penceresi (İstanbul saati); "gece işle" işaretli iş pencere başına ertelenir | **SES S5 — uygulanıyor** |
+| `voice_batch_analysis_chars` | global | 24000 | analize giden transkriptin en çok karakteri; uzun kayıtta fazlası kesilir (analizde not edilir) | **SES S5 — uygulanıyor** |
 | `voice_synthesis_retention_days` | tenant | 365 | seslendirme kaydının (`voice_syntheses`: kim, hangi ses, kanal, karakter, süre — metin ve ses yok) saklama süresi; ingest-worker günlük siler. Filigran sesin içinde kalır, kayıt silinse de iz okunur | **SES S4b — uygulanıyor** |
 | `tasks_per_user` | tenant | 5 | portal-api `POST /tasks`: üyenin kendi görevleri (yöneticide yok; kurum sınırı yine geçerli) | **OT O2 — uygulanıyor** |
 | `task_triggers_per_hour` | tenant | 60 | görev olay tetiği (`/v1/tasks/…/trigger`), görev başına saatlik; dolunca 429 | **OT O2 — uygulanıyor** |

@@ -8,12 +8,16 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
+from hisar_core.jobs import Job
 from modules.inference.contract import AudioStream
 from modules.platform.contract import (
     ApiKeyIdentity,
     TenantLimits,  # noqa: F401 — platform sözleşmesi (kısıtlar)
 )
 from modules.voice.contract import (
+    Batch,
+    BatchDraft,
+    BatchItem,
     LexiconEntry,
     LexiconInput,
     SpeechRequest,
@@ -206,3 +210,75 @@ class SynthesisLog(Protocol):
         ...
 
     async def purge(self, tenant_id: UUID, older_than_days: int) -> int: ...
+
+
+@dataclass(frozen=True)
+class BatchFile:
+    """Kaydın iç hâli: dışarı görünen kayıt + nesne anahtarları."""
+    item: BatchItem
+    content_type: str
+    audio_key: str | None
+    transcript_key: str | None
+
+
+@dataclass(frozen=True)
+class ItemResult:
+    status: str                                       # done · failed
+    error_code: str | None = None
+    duration_s: float | None = None
+    transcript_key: str | None = None
+    summary: str | None = None
+    sentiment: str | None = None
+    topics: tuple[str, ...] = ()
+    answers: tuple[tuple[str, str], ...] = ()
+    truncated: bool = False
+
+
+class BatchStore(Protocol):
+    """Toplu işler (RLS; oluşturma, başlatma, iptal ve silme denetim kaydıyla aynı transaction'da). Durum geçişleri
+    beklenen durumla koşullu — tutmazsa invalid_batch_state."""
+
+    async def create(self, tenant_id: UUID, draft: BatchDraft, channel: str, actor: str,
+                     open_limit: int) -> Batch | None:
+        """Kurumda bitmemiş iş sayısı `open_limit`'e ulaştıysa None."""
+        ...
+
+    async def add_item(self, tenant_id: UUID, batch_id: UUID, item_id: UUID, filename: str, content_type: str,
+                       size: int, audio_key: str, files_max: int) -> BatchItem | None:
+        """Yalnızca taslak işe; kayıt sayısı `files_max`'a ulaştıysa None."""
+        ...
+
+    async def start(self, tenant_id: UUID, batch_id: UUID, key_sealed: str, status: str, not_before,
+                    job: Job, actor: str) -> Batch:
+        """draft → queued | waiting_window; iş kuyruğa aynı transaction'da."""
+        ...
+
+    async def get(self, tenant_id: UUID, batch_id: UUID) -> Batch | None: ...
+
+    async def files(self, tenant_id: UUID, batch_id: UUID) -> list[BatchFile]: ...
+
+    async def list(self, tenant_id: UUID, actor: str | None) -> list[Batch]: ...
+
+    async def sealed_key(self, tenant_id: UUID, batch_id: UUID) -> str | None: ...
+
+    async def claim(self, tenant_id: UUID, batch_id: UUID) -> bool:
+        """queued | waiting_window → running (kurtarmada running kalır, True)."""
+        ...
+
+    async def finish_item(self, tenant_id: UUID, item_id: UUID, result: ItemResult) -> None: ...
+
+    async def finish(self, tenant_id: UUID, batch_id: UUID, error_code: str | None) -> str:
+        """running → done (hata kodu varsa failed); şifreli anahtar silinir; bekleyen kayıtlar canceled. Sonuç durum."""
+        ...
+
+    async def cancel(self, tenant_id: UUID, batch_id: UUID, actor: str) -> Batch: ...
+
+    async def delete(self, tenant_id: UUID, batch_id: UUID, actor: str) -> list[str]:
+        """Bitmiş / iptal / taslak iş silinir; silinecek nesne anahtarları döner."""
+        ...
+
+    async def expired(self, tenant_id: UUID, days: int) -> list[tuple[UUID, list[str]]]:
+        """Bitişinden `days` gün geçmiş işler ve 24 saati geçmiş taslaklar: (iş, nesne anahtarları)."""
+        ...
+
+    async def purge(self, tenant_id: UUID, batch_id: UUID) -> None: ...

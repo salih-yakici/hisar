@@ -27,7 +27,7 @@ TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audi
                  "tool_rules", "api_connections", "api_operations", "change_requests", "tenant_approval_rules",
                  "tenant_sandbox_domains", "tenant_sandbox_internet", "mcp_oauth_clients", "mcp_user_links", "agent_tasks", "task_events",
                  "task_auto_writes", "task_level_changes", "task_settings", "store", "voice_lexicon_entries",
-                 "voice_profiles", "voice_consents", "voice_syntheses"]
+                 "voice_profiles", "voice_consents", "voice_syntheses", "voice_batches", "voice_batch_items"]
 
 PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops", "monitor")}
 
@@ -227,6 +227,12 @@ async def _seed_tenant(sessions, slug: str) -> dict:
         await s.execute(text("INSERT INTO voice_syntheses (tenant_id, voice, voice_name, channel, actor, chars, "
                              "duration_ms) VALUES (:t, 'varsayilan', 'Varsayılan', 'api', 'tohum', 5, 777)"),
                         {"t": ids["tenant"]})
+        batch = (await s.execute(text("INSERT INTO voice_batches (tenant_id, name, channel, status, created_by, "
+                                      "finished_at) VALUES (:t, 'Tohum işi', 'api', 'done', 'tohum', now()) "
+                                      "RETURNING id"), {"t": ids["tenant"]})).scalar_one()
+        await s.execute(text("INSERT INTO voice_batch_items (tenant_id, batch_id, position, filename, content_type, "
+                             "size, status, summary) VALUES (:t, :b, 1, 'tohum.wav', 'audio/wav', 4, 'done', 'Tohum')"),
+                        {"t": ids["tenant"], "b": batch})
         await s.execute(text("INSERT INTO tool_rules (tenant_id, name, connection_id, tool, effect) "
                              "SELECT :t, 'Gün sınırı', id, 'izin_talebi', 'deny' "
                              "FROM mcp_connections WHERE tenant_id = :t AND slug = 'ik-sistemi'"), {"t": ids["tenant"]})

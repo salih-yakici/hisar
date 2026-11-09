@@ -41,3 +41,12 @@ def build_speech(settings: VoiceSettings, http: httpx.AsyncClient, limits: Tenan
 def model_names(settings: VoiceSettings) -> dict[str, str]:
     cat = catalog(settings.models_file, settings.model_backend)
     return {role: cat.name(role) for role in ("stt", "tts") if cat.has(role)}
+
+
+def batch_objects(settings: VoiceSettings) -> tuple[S3AudioObjects, S3Bucket]:
+    """Toplu iş kayıtları (SES S5): `voice` kovası, sürecin kendi kullanıcısıyla (voice-service / voice-worker)."""
+    if not settings.voice_files_secret:
+        raise RuntimeError("toplu iş: VOICE_FILES_SECRET gerekli (voice kovası)")
+    bucket = S3Bucket(S3Config(settings.objectstore_endpoint, settings.voice_files_user, settings.voice_files_secret,
+                               settings.objectstore_secure), settings.voice_bucket)
+    return S3AudioObjects(bucket), bucket

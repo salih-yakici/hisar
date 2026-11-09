@@ -213,5 +213,9 @@
   "Önce doğrulama cümlesini sesli oku.": "Read the verification sentence aloud first.",
   "Kayıt uygun değil. Süreye dikkat ederek yeniden kaydet.": "The recording isn't suitable. Record again, keeping to the length.",
   "Kurumunun analiz modeline erişimi yok. Operatörden model iznini güncellemesini iste.": "Your organization has no access to the analysis model. Ask the operator to update model access.",
-  "Model analizi beklenen biçimde döndürmedi. Kaydı yeniden işlemeyi dene.": "The model didn't return the analysis in the expected format. Try processing the recording again."
+  "Model analizi beklenen biçimde döndürmedi. Kaydı yeniden işlemeyi dene.": "The model didn't return the analysis in the expected format. Try processing the recording again.",
+  "Kurumunda bitmemiş toplu iş sınırı dolu. Biri bitince ya da iptal edince tekrar dene.": "Your organization has reached its open batch limit. Try again when one finishes or is canceled.",
+  "Bu toplu işe daha fazla kayıt eklenemez. Kalanlar için yeni bir iş aç.": "No more recordings can be added to this batch. Open a new batch for the rest.",
+  "Toplu iş bu işlem için uygun durumda değil. Sayfayı yenileyip tekrar dene.": "The batch isn't in a state that allows this. Refresh the page and try again.",
+  "Toplu işin anahtarı geçersiz. İşi yeniden oluşturup başlat.": "The batch key is invalid. Create and start the batch again."
 }

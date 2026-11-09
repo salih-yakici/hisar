@@ -17,6 +17,9 @@ class VoiceSettings(CoreSettings):
     voice_bucket: str = "voice"
     # Filigran servisi (SES S4b, AudioSeal): yoksa seslendirme watermark_unavailable (filigransız ses verilmez)
     watermark_url: str | None = None
+    # Toplu iş (SES S5): kuyruktaki işin anahtarı bununla şifrelenir (voice-service, voice-worker, portal-api aynı sır)
+    voice_batch_key_secret: str | None = None
+    batch_analysis_timeout_s: float = 180.0
 
 
 @lru_cache

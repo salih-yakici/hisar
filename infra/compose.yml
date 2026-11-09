@@ -181,6 +181,7 @@ services:
       OBJECTSTORE_RAG_DOCS_SECRET: ${OBJECTSTORE_RAG_DOCS_SECRET}
       OBJECTSTORE_PORTAL_VOICE_SECRET: ${OBJECTSTORE_PORTAL_VOICE_SECRET}
       OBJECTSTORE_VOICE_SERVICE_SECRET: ${OBJECTSTORE_VOICE_SERVICE_SECRET}
+      OBJECTSTORE_VOICE_WORKER_SECRET: ${OBJECTSTORE_VOICE_WORKER_SECRET}
       HOME: /tmp
     volumes:
       - ./objectstore:/policies:ro
@@ -197,7 +198,8 @@ services:
       rc admin user add yerel rag-docs $$OBJECTSTORE_RAG_DOCS_SECRET;
       rc admin user add yerel portal-voice $$OBJECTSTORE_PORTAL_VOICE_SECRET;
       rc admin user add yerel voice-service $$OBJECTSTORE_VOICE_SERVICE_SECRET;
-      for p in langfuse documents-portal documents-ingest sandbox-portal sandbox-agent sandbox-sweep voice-portal voice-service; do
+      rc admin user add yerel voice-worker $$OBJECTSTORE_VOICE_WORKER_SECRET;
+      for p in langfuse documents-portal documents-ingest sandbox-portal sandbox-agent sandbox-sweep voice-portal voice-service voice-worker; do
         rc admin policy create yerel $$p /policies/$$p-policy.json; done;
       rc admin policy attach yerel langfuse --user langfuse;
       rc admin policy attach yerel documents-portal --user portal-docs;
@@ -206,7 +208,8 @@ services:
       rc admin policy attach yerel sandbox-portal --user portal-files;
       rc admin policy attach yerel sandbox-agent --user agent-files;
       rc admin policy attach yerel voice-portal --user portal-voice;
-      rc admin policy attach yerel voice-service --user voice-service"
+      rc admin policy attach yerel voice-service --user voice-service;
+      rc admin policy attach yerel voice-worker --user voice-worker"
     restart: "no"
 
   litellm:
@@ -819,6 +822,7 @@ services:
       OBJECTSTORE_ENDPOINT: objectstore:9000
       VOICE_FILES_SECRET: ${OBJECTSTORE_VOICE_SERVICE_SECRET}  # voice-service: klon örneğini okur (SES S4a)
       WATERMARK_URL: http://watermark:8600                    # SES S4b: her seslendirmeye iz (AudioSeal)
+      VOICE_BATCH_KEY_SECRET: ${VOICE_BATCH_KEY_SECRET}       # SES S5: toplu işin anahtarı şifreli kuyruğa
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       METRICS_PORT: "9464"
       EXPOSE_API_DOCS: "false"
@@ -837,6 +841,40 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8400/health')"]
       interval: 15s
       start_period: 20s
+
+  # Toplu transkripsiyon ve analiz (SES S5, ADR-088 eki): DBOS işçisi, kuyruk voice-batch. voice-service imajı;
+  # nesne deposuna kendi kullanıcısıyla (yalnızca toplu iş kayıtları). Dışarıya port yok.
+  voice-worker:
+    <<: [*restart, *hardened]
+    profiles: [app]
+    mem_limit: ${VOICE_WORKER_MEM_LIMIT:-512m}
+    image: hisar-backend:local
+    command: ["python", "-m", "apps.voice_service.worker"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      LITELLM_BASE_URL: http://litellm:4000
+      MODEL_BACKEND: ${MODEL_BACKEND:-ollama}
+      VOICE_CATALOG_DIR: /etc/hisar/catalog/voices
+      OBJECTSTORE_ENDPOINT: objectstore:9000
+      VOICE_FILES_USER: voice-worker
+      VOICE_FILES_SECRET: ${OBJECTSTORE_VOICE_WORKER_SECRET}
+      VOICE_BATCH_KEY_SECRET: ${VOICE_BATCH_KEY_SECRET}
+      DBOS__VMID: voice-worker-1
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      METRICS_PORT: "9464"
+    volumes:
+      - ./limits.toml:/etc/hisar/limits.toml:ro
+      - ./models.toml:/etc/hisar/models.toml:ro
+      - ../catalog/voices:/etc/hisar/catalog/voices:ro
+    networks: [default, metrics]
+    depends_on:
+      portal-api: {condition: service_started}           # imajı portal-api derler
+      postgres: {condition: service_healthy}
+      litellm: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9464/metrics')"]
+      interval: 30s
+      start_period: 30s
 
   # Filigran (SES S4b, ADR-088 eki): AudioSeal CPU'da, iz gömer / okur; veri tutmaz. Yalnızca voice-service ve
   # portal-api erişir (watermark ağı, dışarı rota yok). İmaj make up-app'te derlenir (torch CPU + ağırlıklar özetle).

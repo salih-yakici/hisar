@@ -1218,6 +1218,10 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `voice_unavailable` | 409 | Seslendirme: kurum sesi onay bekliyor, askıda ya da geri çekildi; örnek kaydı yoksa da |
 | `voice_engine_unavailable` | 503 | TTS modelinin ses kayıt defterine (vLLM-Omni) ulaşılamadı |
 | `watermark_unavailable` | 503 | Ses filigran servisine ulaşılamadı ya da tanımlı değil; ses filigransız verilmez (SES S4b) |
+| `batch_limit` | 409 | Toplu iş (SES S5): kurumda bitmemiş iş sınırı (`voice_batches_per_tenant`) dolu |
+| `batch_file_limit` | 409 | Toplu iş: kayıt sınırı (`voice_batch_files_max`) dolu |
+| `invalid_batch_state` | 409 | Toplu iş bu işlem için uygun durumda değil (ör. başlamış işe kayıt eklemek, işlenen işi silmek) |
+| `batch_key_invalid` | 403 | Toplu işin şifreli anahtarı çözülemedi ya da başka kuruma ait (iş durur) |
 | `chat_model_not_allowed` | 403 | Toplu analiz (SES S5): kurumun `strong` modeline erişimi yok |
 | `invalid_model_output` | 502 | Toplu analiz: model JSON şemasına uymayan yanıt verdi (kayıt "analiz başarısız") |
 | `unreadable_audio` | 422 | Filigran okuması: ses dosyası çözülemedi (WAV, FLAC, MP3, OGG) |

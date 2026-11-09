@@ -358,5 +358,12 @@
   "Klon örnek kaydı en az": "Clone sample minimum length",
   "Klon örnek kaydı en çok": "Clone sample maximum length",
   "Rıza bağlantısının ömrü (saat)": "Consent link lifetime (hours)",
-  "Seslendirme kaydı saklama": "Speech log retention"
+  "Seslendirme kaydı saklama": "Speech log retention",
+  "Toplu işte en çok kayıt": "Recordings per batch",
+  "Bitmemiş toplu iş": "Open batch jobs",
+  "Toplu iş saklama": "Batch retention",
+  "Aynı anda toplu iş (platform)": "Concurrent batch jobs (platform)",
+  "Gece penceresi başı (saat)": "Night window start (hour)",
+  "Gece penceresi sonu (saat)": "Night window end (hour)",
+  "Analize giden transkript (karakter)": "Transcript sent to analysis (characters)"
 }

@@ -14,6 +14,10 @@ archive_max_unpacked_bytes = 268435456   # 256 MB: docx/xlsx/pptx açılmış to
 archive_max_members = 10000              # zip içindeki dosya sayısı
 dbos_retention_days = 7              # H17: biten iş kayıtları (DBOS) bundan sonra silinir; denetim kaydı ayrı, silinmez
 agent_protocol_page_max = 100       # Agent Protocol listeleri (asistan, thread, koşu): tek sayfada en çok kayıt
+voice_batch_concurrency = 1         # SES S5 (global): aynı anda işlenen toplu iş; GPU sohbetle paylaşılır
+voice_batch_window_start = 22       # SES S5 (global): gece penceresi başı, İstanbul saati (0–23)
+voice_batch_window_end = 6          # SES S5 (global): gece penceresi sonu, İstanbul saati (0–23)
+voice_batch_analysis_chars = 24000  # SES S5 (global): analize giden transkriptin en çok karakteri (fazlası kesilir)
 
 [tenant]
 collections_per_tenant = 10          # kurumun açabileceği koleksiyon (bilgi tabanı) sayısı
@@ -151,6 +155,9 @@ voice_sample_min_seconds = 8        # SES S4: klon örnek kaydı en az (sn); kı
 voice_sample_max_seconds = 60       # SES S4: klon örnek kaydı en çok (sn)
 voice_consent_link_hours = 72       # SES S4: ses sahibine giden rıza bağlantısının ömrü (saat); tek kullanımlık
 voice_synthesis_retention_days = 365  # SES S4b: seslendirme kaydı (kim, hangi ses, süre; metin yok) saklama süresi
+voice_batch_files_max = 50          # SES S5: toplu işte en çok kayıt (her biri stt_file_max_bytes sınırında)
+voice_batches_per_tenant = 5        # SES S5: kurumda aynı anda bitmemiş (taslak, bekleyen, işlenen) toplu iş
+voice_batch_retention_days = 90     # SES S5: toplu işin sesi, transkripti ve analizi bundan sonra silinir
 background_runs_per_tenant = 20     # kuyrukta + süren arka plan koşusu (/v1/runs ve thread koşuları; H20)
 marketplace_enabled = 0             # MP: 1 → kurum ajan pazaryerini görür; bu aşamada kapalı altyapı (kiracı bazında açılır)
 installations_per_tenant = 20       # MP: kurumun kurulu ajan paketi sayısı
