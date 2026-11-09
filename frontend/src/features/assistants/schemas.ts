@@ -70,6 +70,24 @@ export const wizardSchema = z.object({
   task_memory: z.boolean(), // otonom görevde görev belleği (OT O4)
   browser: z.boolean(), // web tarayıcısı (TA, ADR-078)
   browser_read_only: z.boolean(), // tarayıcıda yalnızca adres açma ve okuma
+  // Ses kanalı (SES S6, ADR-089); kapalıyken tanıma gitmez
+  voice: z.object({
+    enabled: z.boolean(),
+    voice: z.string().min(1).max(40),
+    greeting: z.string().max(300, k("En fazla 300 karakter.")),
+    interruptions: z.boolean(),
+    silence_s: z
+      .number({ message: k("5 ile 120 arasında bir sayı yaz.") })
+      .int(k("5 ile 120 arasında bir sayı yaz."))
+      .min(5, k("5 ile 120 arasında bir sayı yaz."))
+      .max(120, k("5 ile 120 arasında bir sayı yaz.")),
+    max_minutes: z
+      .number({ message: k("1 ile 30 arasında bir sayı yaz.") })
+      .int(k("1 ile 30 arasında bir sayı yaz."))
+      .min(1, k("1 ile 30 arasında bir sayı yaz."))
+      .max(30, k("1 ile 30 arasında bir sayı yaz.")),
+    handoff: z.string().max(300, k("En fazla 300 karakter.")),
+  }),
   api_write: z.enum(["off", "approve", "auto"]), // API'de yazma (ADR-046)
   api_auto_tools: z.array(z.string()).max(20),
   // Alt asistanlar (ADR-047, ADR-054): kurumun yayınlanmış başka asistanları; en çok iki seviye, yazma onaylı
@@ -118,6 +136,7 @@ export const WIZARD_STEPS = [
       "task_memory",
       "browser",
       "browser_read_only",
+      "voice",
       "api_write",
       "api_auto_tools",
       "delegates",
@@ -133,3 +152,14 @@ export const WIZARD_STEPS = [
 ] as const satisfies readonly { id: string; label: string; fields: readonly (keyof WizardValues)[] }[]
 
 export type WizardStepId = (typeof WIZARD_STEPS)[number]["id"]
+
+/** Ses kanalı kapalıyken formun başlangıç değeri (backend `VoiceChannel` varsayılanları). */
+export const VOICE_OFF: WizardValues["voice"] = {
+  enabled: false,
+  voice: "varsayilan",
+  greeting: "",
+  interruptions: true,
+  silence_s: 20,
+  max_minutes: 10,
+  handoff: "",
+}

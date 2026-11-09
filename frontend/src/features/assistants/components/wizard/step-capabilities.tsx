@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { useMcpConnections, useSkills } from "../../hooks/use-assistants"
 import { TOOLS } from "../../tools"
 import { BrowserCard } from "./browser"
+import { VoiceChannelCard } from "./voice-channel"
 import { CodeExecCard } from "./code-exec"
 import { McpPicker } from "./connections"
 import { DelegatesCard } from "./delegates"
@@ -165,6 +166,7 @@ export function StepCapabilities({
       <McpPicker form={form} />
       <CodeExecCard form={form} available={codeExecAvailable} />
       <BrowserCard form={form} available={browserAvailable} noDomains={browserNoDomains} />
+      <VoiceChannelCard form={form} />
       <DelegatesCard form={form} self={self} />
     </>
   )

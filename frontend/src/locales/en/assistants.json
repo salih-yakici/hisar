@@ -486,5 +486,20 @@
   "İnternet": "Internet",
   "Bu asistana özgü bilgiyi herkes için hatırlar; yalnızca asistanı düzenleyebilen kişi onay kartıyla ekler. Görevden çalışınca o görevin önceki koşularındaki notları da hatırlar; notlar görev ayrıntısında görünür ve silinebilir.": "Remembers knowledge specific to this assistant for everyone; only people who can edit the assistant add it, through an approval card. When run from a task, it also remembers that task's notes from earlier runs; notes appear in the task details and can be deleted.",
   "Sırada · {{position}}. sıra": "Queued · #{{position}}",
-  "Kurumunda şu an çok kişi asistan kullanıyor; koşu sırada bekliyor. Sıra gelince adımlar burada görünür.": "Many people in your organization are using assistants right now; the run is waiting in line. Its steps appear here once it starts."
+  "Kurumunda şu an çok kişi asistan kullanıyor; koşu sırada bekliyor. Sıra gelince adımlar burada görünür.": "Many people in your organization are using assistants right now; the run is waiting in line. Its steps appear here once it starts.",
+  "Ses kanalı": "Voice channel",
+  "Kullanıcı asistanla sesli konuşur: söylediği yazıya dökülür, cevap seslendirilir. Görüşmede asistan işlem yapmaz (kayıt açma, gönderme yok); kısa ve konuşma diliyle cevap verir.": "The user talks to the assistant by voice: what they say is transcribed and the answer is spoken. During a call the assistant takes no actions (no creating records or sending); it answers briefly in spoken language.",
+  "Varsayılan": "Default",
+  "Ses modelleri bu kurulumda kapalı; ayar saklanır, açılınca kullanılır.": "Voice models are off in this installation; the setting is kept and used once they are enabled.",
+  "Kullanıcı söze girince asistan sussun": "Stop speaking when the user interrupts",
+  "Karşılama cümlesi (isteğe bağlı)": "Greeting (optional)",
+  "ör. Merhaba, ben Hisar asistanı. Size nasıl yardımcı olabilirim?": "e.g. Hello, I'm the Hisar assistant. How can I help you?",
+  "Sessizlikte kapanma (sn)": "End after silence (s)",
+  "En uzun görüşme (dk)": "Maximum call length (min)",
+  "İnsana aktarma cümlesi (isteğe bağlı)": "Handoff message (optional)",
+  "ör. Sizi bir temsilcimize aktarıyorum, lütfen hatta kalın.": "e.g. I'm transferring you to an agent, please hold.",
+  "Kullanıcı insanla görüşmek isterse söylenir; santrale aktarma telefon kanalıyla gelecek.": "Spoken when the user asks for a person; transfer to the phone system comes with the telephone channel.",
+  "5 ile 120 arasında bir sayı yaz.": "Enter a number between 5 and 120.",
+  "1 ile 30 arasında bir sayı yaz.": "Enter a number between 1 and 30.",
+  "{{name}} (kurum sesi)": "{{name}} (organization voice)"
 }

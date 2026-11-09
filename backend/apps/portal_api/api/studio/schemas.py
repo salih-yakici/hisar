@@ -58,6 +58,17 @@ class DefinitionIO(BaseModel):
     task_memory: bool = False                                     # otonom görevde görev belleği (OT O4)
     browser: bool = False                                         # web tarayıcısı (TA, ADR-078)
     browser_read_only: bool = False                               # tarayıcıda yalnızca adres açma ve okuma
+    voice: "VoiceChannelIO | None" = None                         # ses kanalı (SES S6); yoksa kapalı
+
+
+class VoiceChannelIO(BaseModel):
+    """Ses kanalı (SES S6, ADR-089): sesli görüşmede ses, karşılama, araya girme, sessizlik, süre, insana aktarma."""
+    voice: str = Field(default="varsayilan", min_length=1, max_length=40)   # hazır ses ya da kurum sesinin UUID'si
+    greeting: str = Field(default="", max_length=300)
+    interruptions: bool = True
+    silence_s: int = Field(default=20, ge=5, le=120)
+    max_minutes: int = Field(default=10, ge=1, le=30)
+    handoff: str = Field(default="", max_length=300)
 
 
 class DelegateIO(BaseModel):

@@ -36,7 +36,7 @@ from modules.harness.domain.context import (
 )
 from modules.harness.domain.decision import Decision as ApprovalDecision
 from modules.harness.domain.policy import Decision
-from modules.harness.domain.prompt import Connection, Environment, HarnessPrompt, compose
+from modules.harness.domain.prompt import VOICE_HINT, Connection, Environment, HarnessPrompt, compose
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.run_trail import RUN_KEY, SEALED_KEY, THREAD_KEY, seal_step
 from modules.harness.domain.subtask import SUB_TASK_STEP, SUB_TASK_TOOL, SharedSessions
@@ -175,7 +175,8 @@ class AgentEngine:
                     "\"[kuru çalıştırma]\" etiketiyle gelir. Değişikliğin yapıldığını söyleme.",)
                    if write == "dry_run" and (any(b.write for b in mcp.values()) or web_write) else ()) + (
                 (CODE_ENVIRONMENT,) if code is not None else ()) + ((BROWSER_HINT,) if browser is not None else ()) + (
-                (READ_ONLY_HINT,) if browser is not None and assistant.browser_read_only else ())
+                (READ_ONLY_HINT,) if browser is not None and assistant.browser_read_only else ()) + (
+                (VOICE_HINT,) if channel == "voice" else ())
                 + (await memory_context(long_memory, messages)),
             # Bağlı sisteme ulaşılamadı: dokümansız asistanda kaynak koruması yok, uydurmasın diye açıkça söylenir
             unreachable=bool(assistant.mcp) and not mcp)

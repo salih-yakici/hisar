@@ -24,7 +24,7 @@ import {
   useUploadAssistantAvatar,
   useUpdateAssistant,
 } from "../hooks/use-assistants"
-import { PROMPT_MAX_DEFAULT, WIZARD_STEPS, wizardSchemaFor } from "../schemas"
+import { PROMPT_MAX_DEFAULT, VOICE_OFF, WIZARD_STEPS, wizardSchemaFor } from "../schemas"
 import type { WizardValues } from "../schemas"
 import type { Assistant, AssistantDraft, Template } from "../types"
 import { ArchiveControls } from "./archive-controls"
@@ -129,6 +129,7 @@ function WizardBody({
         task_memory: false,
         browser: false,
         browser_read_only: false,
+        voice: VOICE_OFF,
         api_write: "off",
         api_auto_tools: [],
         delegates: [],

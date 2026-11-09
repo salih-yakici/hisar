@@ -24,7 +24,7 @@ class ToolRuleIn(BaseModel):
     effect: Literal["allow", "approve", "deny", "auto", "second"]
     message: str = Field(default="", max_length=300)
     assistants: list[str] = Field(default_factory=list, max_length=100)
-    channels: list[Literal["portal", "api", "embed", "preview", "eval", "task"]] = Field(default_factory=list)
+    channels: list[Literal["portal", "api", "embed", "preview", "eval", "task", "voice"]] = Field(default_factory=list)
     enabled: bool = True
     # `second` (dört göz): onaylayabilecek yöneticiler (kullanıcı kimliği); boş = isteyenden başka herhangi biri
     approvers: list[UUID] = Field(default_factory=list, max_length=20)
@@ -45,7 +45,7 @@ class ToolRuleTestIn(BaseModel):
     tool: str = Field(min_length=1, max_length=200)
     arguments: dict = Field(default_factory=dict)
     assistant: str = ""
-    channel: Literal["portal", "api", "embed", "preview", "eval", "task"] = "portal"
+    channel: Literal["portal", "api", "embed", "preview", "eval", "task", "voice"] = "portal"
     draft: ToolRuleIn | None = None         # düzenlenen (kaydedilmemiş) kural da hesaba katılır
     draft_id: UUID | None = None
 

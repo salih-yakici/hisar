@@ -911,6 +911,11 @@ PUT    /tenants/me/sandbox-internet {mode}       → {mode}
   tarayıcı araçları verilmez. Platform açıklığı `/auth/me` › `features.browser` (`BROWSER_ENABLED` ve sandbox).
   `browser_read_only` (kapalıyken sözlükte yok): yazan araçlar verilmez.
   Tarayıcının yazan araçları (tıklama, yazma, form) onay kartında `connection: "browser"`, `tool: browser_…`.
+- Asistan tanımında `voice` (SES S6, ADR-089; kapalıyken sözlükte yok): `{voice (hazır ses ya da kurum sesinin
+  UUID'si), greeting (≤ 300), interruptions, silence_s (5–120), max_minutes (1–30), handoff (≤ 300)}`. Sesli görüşmede
+  koşu `voice` kanalındadır (voice-agent portal anahtarıyla `metadata.hisar_channel = "voice"`; başka anahtar işaretle
+  kanal değiştiremez): yazma araçları verilmez, tarayıcı yok, istemde konuşma dili ipucu. Araç kuralı ve koşu
+  kanallarına `voice` (göç 0090).
 - Asistan sohbetinde portal-api `metadata.hisar_workspace = <konuşma kimliği>` gönderir (kalıcı çalışma alanı; yalnızca
   portal sohbet anahtarından kabul edilir).
 

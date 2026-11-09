@@ -148,6 +148,9 @@ def channel_of(caller: CallerKey, body: dict) -> str:
     meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
     if caller.is_portal_chat and meta.get("hisar_channel") == "eval":
         channel = "eval"
+    elif caller.is_portal_chat and meta.get("hisar_channel") == "voice":
+        # Sesli görüşme (SES S6): voice-agent kişinin portal anahtarıyla çağırır; yazma araçları bu kanalda yok
+        channel = "voice"
     elif caller.is_embed and meta.get("hisar_channel") == "preview":
         # Asistan önizlemesi (gövdeyi portal-api kurar, son kullanıcı değiştiremez); işaret yalnızca daraltır:
         # yazma kuru çalışır, sağlık ölçülerine girmez

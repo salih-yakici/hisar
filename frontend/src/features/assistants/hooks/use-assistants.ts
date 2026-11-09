@@ -36,6 +36,7 @@ import {
   archiveImpactQueryOptions,
   unarchiveAssistant,
   versionsQueryOptions,
+  assistantVoicesQueryOptions,
 } from "../api"
 
 export const useCatalog = () => useQuery(catalogQueryOptions)
@@ -104,3 +105,6 @@ export const usePublishAssistant = () => useInvalidatingMutation(publishAssistan
 export const usePromoteCheck = (id: string, enabled = true) => useQuery({ ...promoteCheckQueryOptions(id), enabled })
 export const usePromoteAssistant = () => useInvalidatingMutation(promoteAssistant)
 export const useRestoreVersion = () => useInvalidatingMutation(restoreVersion)
+
+/** Ses kanalının ses listesi (SES S6). */
+export const useAssistantVoices = (enabled: boolean) => useQuery({ ...assistantVoicesQueryOptions, enabled })

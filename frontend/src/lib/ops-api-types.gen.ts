@@ -854,6 +854,7 @@ export interface components {
              * @default false
              */
             user_memory: boolean;
+            voice?: components["schemas"]["VoiceChannelIO"] | null;
         };
         /**
          * DelegateIO
@@ -1542,6 +1543,42 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * VoiceChannelIO
+         * @description Ses kanalı (SES S6, ADR-089): sesli görüşmede ses, karşılama, araya girme, sessizlik, süre, insana aktarma.
+         */
+        VoiceChannelIO: {
+            /**
+             * Greeting
+             * @default
+             */
+            greeting: string;
+            /**
+             * Handoff
+             * @default
+             */
+            handoff: string;
+            /**
+             * Interruptions
+             * @default true
+             */
+            interruptions: boolean;
+            /**
+             * Max Minutes
+             * @default 10
+             */
+            max_minutes: number;
+            /**
+             * Silence S
+             * @default 20
+             */
+            silence_s: number;
+            /**
+             * Voice
+             * @default varsayilan
+             */
+            voice: string;
         };
     };
     responses: never;

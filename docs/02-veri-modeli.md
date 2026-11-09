@@ -452,7 +452,7 @@ CREATE TABLE tenant_sso (                       -- kurum başına tek satır; RL
 ```sql
 CREATE TABLE assistant_runs (                   -- asistan çağrısı başına bir satır, İÇERİKSİZ
   tenant_id uuid NOT NULL, id uuid NOT NULL, PRIMARY KEY (tenant_id, id),
-  assistant_slug text NOT NULL, channel text CHECK (channel IN ('portal', 'api', 'embed', 'eval')),
+  assistant_slug text NOT NULL, channel text CHECK (channel IN ('portal', 'api', 'embed', 'eval')),  -- sonra 'preview', 'task' (0064), 'voice' (0090)
   started_at timestamptz NOT NULL, duration_ms int NOT NULL,
   outcome text CHECK (outcome IN ('answered', 'not_found', 'error', 'cancelled')),  -- cancelled: göç 0081, Durdur
   error_code text, error_category text CHECK (… 'limit','guard','context','timeout','model','search','internal'),

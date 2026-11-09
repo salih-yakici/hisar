@@ -559,6 +559,13 @@ Rıza sayfası (`/voice-consent#<sır>`, GİRİŞSİZ; sır # kısmında, API'ye
 sesli oku; duyulan metin, kalan deneme) → **Örnek kayıt** (okunacak düz metin, süre sayacı, kayıttan sonra dinle +
 seviye uyarısı: sessiz / bozuk / iyi; en kısa süre dolmadan gönderilmez) → teşekkür. Her adımda "Rıza vermiyorum".
 
+### Ses kanalı (SES S6)
+
+Sihirbazın "Yetenekler" adımında **Ses kanalı** kartı (tarayıcı kartının altında): açma anahtarı; açıkken ses seçici
+(hazır sesler + "(kurum sesi)"; ses rolü yoksa "Varsayılan" ve "ayar saklanır" notu), "Kullanıcı söze girince asistan
+sussun", karşılama cümlesi, sessizlikte kapanma (sn), en uzun görüşme (dk), insana aktarma cümlesi (santrale aktarma
+telefon kanalıyla). Açıklama: görüşmede asistan işlem yapmaz. Analitik ve araç kurallarında kanal adı "Sesli görüşme".
+
 ### Ses tasarlama (SES)
 
 "Ses › Kütüphane"de iki düğme: **Ses tasarla** ve **Kişinin sesini ekle** (S4a rıza akışı). Ses tasarla: kısa açıklama

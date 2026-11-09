@@ -44,6 +44,28 @@ class Delegate:
 
 
 @dataclass(frozen=True)
+class VoiceChannel:
+    """Ses kanalı (SES S6, ADR-089): asistanla sesli görüşme. `voice`: ses kimliği (hazır ses ya da kurum sesinin
+    UUID'si); `interruptions`: kullanıcı söze girince asistan susar; `silence_s`: sessizlikte görüşme kapanır;
+    `max_minutes`: en uzun görüşme; `handoff`: insana aktarma istenince söylenecek cümle (aktarma S7'de santralle)."""
+    voice: str = "varsayilan"
+    greeting: str = ""
+    interruptions: bool = True
+    silence_s: int = 20
+    max_minutes: int = 10
+    handoff: str = ""
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, d: dict) -> VoiceChannel:
+        return cls(voice=str(d.get("voice") or "varsayilan"), greeting=str(d.get("greeting") or ""),
+                   interruptions=bool(d.get("interruptions", True)), silence_s=int(d.get("silence_s", 20)),
+                   max_minutes=int(d.get("max_minutes", 10)), handoff=str(d.get("handoff") or ""))
+
+
+@dataclass(frozen=True)
 class Definition:
     model: str
     system_prompt: str
@@ -79,6 +101,8 @@ class Definition:
     # Bellek (AM5, ADR-084): kullanıcının tercihleri, asistana özgü bilgi; kapalıyken sözlükte yok
     user_memory: bool = False
     assistant_memory: bool = False
+    # Ses kanalı (SES S6, ADR-089): None → kapalı, sözlükte yok (eski tanımların parmak izi değişmesin)
+    voice: VoiceChannel | None = None
 
     def to_dict(self) -> dict:
         d = {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp),
@@ -88,6 +112,10 @@ class Definition:
                      "plan_approval", "user_memory", "assistant_memory"):
             if not getattr(self, flag):
                 d.pop(flag)
+        if self.voice is None:
+            d.pop("voice")
+        else:
+            d["voice"] = self.voice.to_dict()
         return d
 
     @classmethod
@@ -107,7 +135,8 @@ class Definition:
                    browser_read_only=bool(d.get("browser_read_only", False)),
                    subtasks=bool(d.get("subtasks", False)), plan_approval=bool(d.get("plan_approval", False)),
                    user_memory=bool(d.get("user_memory", False)),
-                   assistant_memory=bool(d.get("assistant_memory", False)))
+                   assistant_memory=bool(d.get("assistant_memory", False)),
+                   voice=VoiceChannel.from_dict(d["voice"]) if isinstance(d.get("voice"), dict) else None)
 
     def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,
                   known_mcp: frozenset[str] | set[str] | None = None, max_mcp: int = MAX_MCP,

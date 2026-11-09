@@ -128,6 +128,13 @@ def skills_text(skills: tuple[tuple[str, str, str], ...]) -> str:
     return "\n".join(lines)
 
 
+# Ses kanalı (SES S6, ADR-089): cevap seslendirilir; yazma araçları bu kanalda yok (policy)
+VOICE_HINT = ("Bu görüşme sesli: cevabın seslendirilecek. Kısa yaz (bir iki cümle), konuşma dilinde; madde işareti, "
+              "tablo, başlık, markdown, bağlantı ve emoji kullanma. Uzun bilgiyi parça parça ver, gerekirse "
+              "\"devam edeyim mi?\" diye sor. Bu kanalda kayıt açma, gönderme gibi işlem yapamazsın; gerekiyorsa "
+              "portaldan yapılabileceğini ya da seni bir yetkiliye aktarabileceğini söyle.")
+
+
 def compose(harness: HarnessPrompt | None, tenant_instructions: str, assistant_prompt: str,
             env: Environment, skills: tuple[tuple[str, str, str], ...] = (), sealed: bool = False) -> str:
     sections: list[tuple[str, str]] = []

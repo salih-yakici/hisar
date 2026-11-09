@@ -37,6 +37,7 @@ from modules.studio.contract.definition import (  # noqa: F401
     TOOL_NAME,
     Definition,
     Delegate,
+    VoiceChannel,
     compose_system_prompt,
     fingerprint,
 )

@@ -17,6 +17,7 @@ export const CHANNELS: Record<string, string> = {
   embed: k("Gömülü pencere"),
   eval: k("Değerlendirme"),
   preview: k("Önizleme"),
+  voice: k("Sesli görüşme"),
 }
 
 /** Model cevabının sorunu ve yeniden deneme / yedek nedeni. */

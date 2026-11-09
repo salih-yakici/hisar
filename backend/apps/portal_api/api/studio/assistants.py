@@ -31,6 +31,7 @@ from apps.portal_api.api.studio.schemas import (
     SkillUpdateOut,
     TemplateOut,
     VersionSkillOut,
+    VoiceChannelIO,
 )
 from apps.portal_api.api.uploads import UPLOAD_BODY, single_file
 from apps.portal_api.api.views.usage import insights_out
@@ -55,6 +56,7 @@ from modules.studio.contract import (
     Definition,
     Delegate,
     Template,
+    VoiceChannel,
     available_update,
     from_snapshot,
     is_verified,
@@ -72,7 +74,8 @@ def definition_out(d: Definition) -> DefinitionIO:
                         delegates=[DelegateIO(assistant=x.assistant, when=x.when) for x in d.delegates],
                         code_network=d.code_network, planning=d.planning, task_memory=d.task_memory,
                         browser=d.browser, browser_read_only=d.browser_read_only, subtasks=d.subtasks,
-                        plan_approval=d.plan_approval, user_memory=d.user_memory, assistant_memory=d.assistant_memory)
+                        plan_approval=d.plan_approval, user_memory=d.user_memory, assistant_memory=d.assistant_memory,
+                        voice=VoiceChannelIO(**d.voice.to_dict()) if d.voice else None)
 
 
 def _action(body: AssistantChatIn) -> dict | None:
@@ -88,7 +91,8 @@ def _definition_in(d: DefinitionIO) -> Definition:
                       planning=d.planning, task_memory=d.task_memory, browser=d.browser,
                       browser_read_only=d.browser_read_only, subtasks=d.subtasks, plan_approval=d.plan_approval,
                       user_memory=d.user_memory,
-                      assistant_memory=d.assistant_memory)
+                      assistant_memory=d.assistant_memory,
+                      voice=VoiceChannel(**d.voice.model_dump()) if d.voice else None)
 
 
 

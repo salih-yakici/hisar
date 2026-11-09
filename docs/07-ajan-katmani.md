@@ -231,6 +231,9 @@ açılır; ağ kurumun kuralıyla (IE, ADR-081): izin listesi kipinde yalnızca 
 verilmez), Bütün internet kipinde engel listesi dışında her genel site; her kipte yalnızca HTTPS, iç ağ kapalı. Onayda duran koşuda tarayıcı
 açık kalır (claim `b-<thread anahtarı>`, MCP oturumu claim üst verisinde): karar gelince aynı sayfa, doldurulmuş form
 sürer; koşu bitince pod silinir. Sınırlar `browser_steps_per_run`, `browser_result_chars`, `browser_history_tokens`.
+**Ses kanalı (SES S6, ADR-089):** sesli görüşmede koşu `voice` kanalında — yazma kararı bu kanalda `deny` (araç modele
+hiç verilmez), tarayıcı yok; ortam bölümüne `VOICE_HINT` (kısa, konuşma dilinde, markdown'sız; işlem yapılamayacağını
+ve insana aktarmayı söyle). Kanalı yalnızca portal sohbet anahtarı işaretleyebilir.
 Asistan ayarı `browser_read_only`: yazan araçlar verilmez, alt görev kapsamı da açamaz. Sayfa içeriği güvenilmez
 veridir: talimat ipucu (`HINT`) modele sayfanın isteklerine uymamasını söyler; asıl koruma yazmanın onaylı olması.
 Bütün internet kipinde okuma da dışarıya istek demektir: sayfadaki gizli talimat ajanı başka bir siteyi açmaya

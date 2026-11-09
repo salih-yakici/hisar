@@ -27,6 +27,14 @@ export const skillsQueryOptions = queryOptions({
   staleTime: 5 * 60_000,
 })
 
+/** Ses kanalının ses seçicisi (SES S6): hazır sesler + kurumun onaylı sesleri; ses rolü yoksa boş liste. */
+export const assistantVoicesQueryOptions = queryOptions({
+  queryKey: ["voice", "voices"] as const,
+  queryFn: ({ signal }) =>
+    api.get<{ id: string; name: string; kind: string; gender?: string | null }[]>("/voice/voices", { signal }),
+  staleTime: 5 * 60_000,
+})
+
 export const catalogQueryOptions = queryOptions({
   queryKey: assistantKeys.catalog,
   queryFn: ({ signal }) => api.get<Template[]>("/catalog/assistants", { signal }),

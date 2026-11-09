@@ -3678,6 +3678,16 @@
             "default": false,
             "title": "User Memory",
             "type": "boolean"
+          },
+          "voice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VoiceChannelIO"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -11585,7 +11595,8 @@
                 "embed",
                 "preview",
                 "eval",
-                "task"
+                "task",
+                "voice"
               ],
               "type": "string"
             },
@@ -11677,7 +11688,8 @@
                 "embed",
                 "preview",
                 "eval",
-                "task"
+                "task",
+                "voice"
               ],
               "type": "string"
             },
@@ -11780,7 +11792,8 @@
               "embed",
               "preview",
               "eval",
-              "task"
+              "task",
+              "voice"
             ],
             "title": "Channel",
             "type": "string"
@@ -12516,6 +12529,51 @@
           "source"
         ],
         "title": "VersionSkillOut",
+        "type": "object"
+      },
+      "VoiceChannelIO": {
+        "description": "Ses kanalı (SES S6, ADR-089): sesli görüşmede ses, karşılama, araya girme, sessizlik, süre, insana aktarma.",
+        "properties": {
+          "greeting": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Greeting",
+            "type": "string"
+          },
+          "handoff": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Handoff",
+            "type": "string"
+          },
+          "interruptions": {
+            "default": true,
+            "title": "Interruptions",
+            "type": "boolean"
+          },
+          "max_minutes": {
+            "default": 10,
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Max Minutes",
+            "type": "integer"
+          },
+          "silence_s": {
+            "default": 20,
+            "maximum": 120.0,
+            "minimum": 5.0,
+            "title": "Silence S",
+            "type": "integer"
+          },
+          "voice": {
+            "default": "varsayilan",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Voice",
+            "type": "string"
+          }
+        },
+        "title": "VoiceChannelIO",
         "type": "object"
       },
       "VoiceIn": {
