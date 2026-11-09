@@ -68,10 +68,11 @@ def _service(*records):
 async def test_clone_is_listed_for_allowed_callers_and_synthesized_by_engine_name():
     voice = _record()
     svc, gateway, registry = _service(voice)
-    assert [(v.id, v.kind) for v in await svc.voices(IVR)] == [("varsayilan", "preset"), (str(voice.profile.id),
-                                                                                          "clone")]
-    assert [v.kind for v in await svc.voices(MEMBER)] == ["preset", "clone"]      # portal üyesi her zaman
-    assert [v.kind for v in await svc.voices(OTHER)] == ["preset"]                # listede olmayan anahtar
+    listed = [(v.id, v.kind) for v in await svc.voices(IVR)]
+    assert listed[0] == ("varsayilan", "preset") and listed[-1] == (str(voice.profile.id), "clone")
+    assert {k for _, k in listed[:-1]} == {"preset"}                              # hazır sesler önce
+    assert [v.kind for v in await svc.voices(MEMBER)][-1] == "clone"               # portal üyesi her zaman
+    assert "clone" not in [v.kind for v in await svc.voices(OTHER)]               # listede olmayan anahtar
     await svc.synthesize(IVR, SpeechRequest("Merhaba", str(voice.profile.id)))
     assert gateway.tts[2]["voice"] == "hvabc" and registry.voices == {"hvabc": b"RIFF-ornek"}   # ilk kullanımda yüklendi
     with pytest.raises(AppError) as e:

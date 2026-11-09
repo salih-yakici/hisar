@@ -1,0 +1,11 @@
+# Hazır ses (SES): VoxCPM2'nin ürettiği yapay ses (kimsenin sesi değil); örnek ilk kullanımda modelin ses kayıt
+# defterine yüklenir, her istekte aynı ses. Seçim: TL, 2026-11-09.
+id: ebru
+name: Ebru
+description: Sıcak, sakin kadın sesi; çağrı merkezi karşılaması
+tags: [cagri_merkezi]
+language: tr
+family: voxcpm
+engine_voice: hpebru
+gender: kadin
+sample: samples/ebru.wav

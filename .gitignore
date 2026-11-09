@@ -18,3 +18,5 @@ evals/reports/guvenlik/
 
 # Kurumdan alınan şablon taslakları (SD): gözden geçirilip catalog/<ad>.yaml olarak eklenir
 catalog/gelen/
+# hazır ses denemeleri (infra/scripts/hazir-sesler.py); seçilen kataloğa girer
+hazir-sesler/

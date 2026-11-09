@@ -1,0 +1,11 @@
+# Hazır ses (SES): VoxCPM2'nin ürettiği yapay ses (kimsenin sesi değil); örnek ilk kullanımda modelin ses kayıt
+# defterine yüklenir, her istekte aynı ses. Seçim: TL, 2026-11-09.
+id: zeynep
+name: Zeynep
+description: Yumuşak, akıcı kadın sesi; anlatım ve eğitim
+tags: [anlatim]
+language: tr
+family: voxcpm
+engine_voice: hpzeynep
+gender: kadin
+sample: samples/zeynep.wav

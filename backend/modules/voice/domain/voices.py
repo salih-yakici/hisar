@@ -63,4 +63,6 @@ def for_family(voices: list[CatalogVoice], family: str) -> dict[str, CatalogVoic
     found = {v.voice.id: v for v in voices if v.family == family}
     if DEFAULT_VOICE not in found:
         raise VoiceCatalogError(f"'{family}' ailesi için '{DEFAULT_VOICE}' sesi katalogda yok (catalog/voices)")
-    return found
+    # Listede önce varsayılan ses, sonra ada göre
+    order = sorted(found, key=lambda i: (i != DEFAULT_VOICE, found[i].voice.name.casefold()))
+    return {i: found[i] for i in order}

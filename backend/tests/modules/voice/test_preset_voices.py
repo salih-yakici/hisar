@@ -58,7 +58,8 @@ def _service(registry):
 async def test_preset_sample_is_uploaded_once_and_synthesized_by_engine_name():
     registry = FakeRegistry()
     svc, gateway = _service(registry)
-    assert [(v.id, v.gender) for v in await svc.voices(IVR)] == [("varsayilan", None), ("elif", "kadin")]
+    listed = [(v.id, v.gender) for v in await svc.voices(IVR)]
+    assert listed[0] == ("varsayilan", None) and ("elif", "kadin") in listed
     await svc.synthesize(IVR, SpeechRequest("Merhaba", "elif"))
     assert registry.voices == {"hp-elif": b"RIFF-elif"} and gateway.tts[2]["voice"] == "hp-elif"
     registry.voices["hp-elif"] = b"ayni"                      # ikinci istekte yeniden yüklenmez
@@ -80,3 +81,11 @@ def test_repository_catalog_samples_exist():
     from hisar_core.config import INFRA_DIR
     for v in load_voices(INFRA_DIR.parent / "catalog" / "voices"):
         assert v.sample is None or v.sample_audio, v.voice.id
+
+
+def test_repository_presets_are_listed_default_first_then_by_name():
+    from modules.voice.domain.voices import for_family
+    ids = list(for_family(VOICES, "voxcpm"))
+    assert ids[0] == "varsayilan" and ids[1:] == sorted(ids[1:])
+    genders = {v.voice.id: v.voice.gender for v in VOICES}
+    assert genders["emre"] == "erkek" and {genders[i] for i in ("ebru", "zeynep", "duru")} == {"kadin"}
