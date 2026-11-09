@@ -15,6 +15,8 @@ class VoiceSettings(CoreSettings):
     voice_files_user: str = "voice-service"
     voice_files_secret: str | None = None
     voice_bucket: str = "voice"
+    # Filigran servisi (SES S4b, AudioSeal): yoksa seslendirme watermark_unavailable (filigransız ses verilmez)
+    watermark_url: str | None = None
 
 
 @lru_cache

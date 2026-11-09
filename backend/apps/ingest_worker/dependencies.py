@@ -36,6 +36,8 @@ from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.contract import AuditLogFor
 from modules.sandbox.adapters.s3_objects import S3SandboxObjects
 from modules.sandbox.workflows.objects import SandboxObjectSweep
+from modules.voice.adapters.pg_syntheses import PgSynthesisLog
+from modules.voice.services.synthesis_retention import SynthesisRetention
 
 
 @dataclass
@@ -87,6 +89,8 @@ def wire(settings: IngestSettings) -> Wired:
                  ConversationRetention(directory, PgConversationRetentionScope(sessions, thread_events), limits).run),
         Schedule("sandbox.sweep_objects", "*/5 * * * *",
                  SandboxObjectSweep(directory, S3SandboxObjects(buckets[1]), limits).run),
+        Schedule("voice.synthesis_retention", "40 3 * * *",
+                 SynthesisRetention(directory, PgSynthesisLog(sessions), limits).run),
     ]
     return Wired(engine, http, ingest, schedules, buckets, PgAuditLog, jobs)
 

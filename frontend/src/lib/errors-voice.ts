@@ -14,6 +14,8 @@ export const VOICE_ERRORS: Record<string, string> = {
   four_eyes_required: k("Sesi oluşturan kişi onaylayamaz. Başka bir yöneticiden onay iste."),
   voice_unavailable: k("Bu ses şu an kullanıma kapalı (onay bekliyor, askıda ya da geri çekildi). Başka bir ses seç."),
   voice_engine_unavailable: k("Ses modeline şu an ulaşılamıyor. Biraz sonra tekrar dene."),
+  watermark_unavailable: k("Ses filigran servisine ulaşılamıyor; ses filigransız verilmez. Biraz sonra tekrar dene."),
+  unreadable_audio: k("Ses dosyası okunamadı. WAV, FLAC, MP3 ya da OGG dosyası yükle."),
   consent_link_invalid: k("Bağlantı geçersiz ya da süresi dolmuş. Kurumundan yeni bir bağlantı iste."),
   phrase_not_verified: k("Önce doğrulama cümlesini sesli oku."),
   voice_sample_invalid: k("Kayıt uygun değil. Süreye dikkat ederek yeniden kaydet."),

@@ -824,6 +824,17 @@ kimliği + 32 bayt sır (base64url); veritabanında yalnızca sırrın özeti. O
 `four_eyes_required`). Denetim: `voice.created / updated / consent_requested / consent_verified / consent_given /
 consent_declined / approved / suspended / revoked / deleted` (ses sahibinin adı ve ses yazılmaz).
 
+```sql
+CREATE TABLE voice_syntheses (                         -- voice modülü (göç 0087, SES S4b); RLS + FORCE, hisar_ro kapalı
+  tenant_id, id, voice (hazır sesin kimliği ya da kurum sesinin UUID'si), voice_id (kurum sesiyse; FK yok — ses
+  silinse de geçmiş kalır), voice_name (o anki ad), channel (api | studio | preview), actor (API anahtarının adı ya da
+  portal kullanıcısının kimliği), chars (özgün metnin uzunluğu), duration_ms, created_at
+);
+```
+
+Her izli seslendirmenin üst verisi; metin ve ses tutulmaz. Kütüphanede sesin kullanım geçmişi ve "Bu ses bizde mi
+üretildi?" sorusunda süresi yakın kayıtlar buradan. Saklama `voice_synthesis_retention_days` (ingest-worker, günlük).
+
 ## Dört göz (göç 0045, ADR-052)
 
 ```sql

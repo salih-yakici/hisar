@@ -12,7 +12,7 @@ from starlette.datastructures import UploadFile
 
 from hisar_core.errors import AppError, bind_tenant
 from modules.platform.contract import ApiKeyIdentity
-from modules.voice.contract import DEFAULT_VOICE, Speech, SpeechRequest, TranscriptionRequest
+from modules.voice.contract import DEFAULT_VOICE, Detection, Speech, SpeechRequest, TranscriptionRequest
 
 router = APIRouter(prefix="/v1/audio")
 MULTIPART_OVERHEAD = 64 * 1024
@@ -70,6 +70,34 @@ class VoicePublic(BaseModel):
 
 class VoicesOut(BaseModel):
     voices: list[VoicePublic]
+
+
+class SynthesisPublic(BaseModel):
+    """Seslendirme kaydı (metin ve ses yok)."""
+    id: str
+    voice: str
+    voice_name: str
+    channel: str                # api · studio · preview
+    actor: str
+    chars: int
+    duration_ms: int
+    created_at: str
+
+
+class DetectionOut(BaseModel):
+    watermarked: bool
+    probability: float          # sesin izli kısmının payı (0–1)
+    origin: str                 # tenant (bu kurum) · other (başka Hisar kurumu) · unknown (kod okunamadı) · none
+    duration_ms: int
+    matches: list[SynthesisPublic]   # origin=tenant: süresi yakın son seslendirmeler
+
+
+def detection_out(d: Detection) -> DetectionOut:
+    return DetectionOut(watermarked=d.watermarked, probability=d.probability, origin=d.origin,
+                        duration_ms=d.duration_ms, matches=[
+                            SynthesisPublic(id=str(m.id), voice=m.voice, voice_name=m.voice_name, channel=m.channel,
+                                            actor=m.actor, chars=m.chars, duration_ms=m.duration_ms,
+                                            created_at=m.created_at.isoformat()) for m in d.matches])
 
 
 @router.get("/voices", response_model=VoicesOut)
@@ -135,6 +163,36 @@ async def transcribe(request: Request, identity: ApiKeyIdentity = Depends(api_ke
         await form.close()
     return Response(transcript.body, media_type=transcript.media_type,
                     headers={"X-Hisar-Model": request.app.state.models.get("stt", "")})
+
+
+@router.post(
+    "/detect", response_model=DetectionOut,
+    openapi_extra={"requestBody": {"required": True, "content": {"multipart/form-data": {"schema": {
+        "type": "object", "required": ["file"], "properties": {"file": {"type": "string", "format": "binary"}},
+    }}}}},
+)
+async def detect(request: Request, identity: ApiKeyIdentity = Depends(api_key), service: Speech = Depends(speech)):
+    """Bu ses bizde mi üretildi? Hisar seslendirmelerindeki filigranı okur (WAV, FLAC, MP3, OGG). İz kanıt değil:
+    ağır işlenmiş seste kaybolabilir; 2 saniyeden kısa seste kurum kodu okunmaz (origin=unknown)."""
+    audio = await read_upload(request, await request.app.state.stt_ceiling(identity.tenant_id))
+    return detection_out(await service.detect(identity, audio))
+
+
+async def read_upload(request: Request, ceiling: int) -> bytes:
+    """Çok parçalı gövdedeki tek `file` alanı; boyut önce Content-Length'ten (gövde okunmadan) denetlenir."""
+    length = request.headers.get("content-length")
+    if length is None or not length.isdigit():
+        raise AppError("validation_error", 422, "Content-Length gerekli")
+    if int(length) > ceiling + MULTIPART_OVERHEAD:
+        raise AppError("audio_too_large", 413, f"Ses dosyası en fazla {ceiling} bayt")
+    form = await request.form(max_files=1, max_fields=2)
+    try:
+        file = form.get("file")
+        if not isinstance(file, UploadFile):
+            raise AppError("validation_error", 422, "Çok parçalı gövdede 'file' alanı gerekli")
+        return await file.read()
+    finally:
+        await form.close()
 
 
 def _text(form, name: str) -> str | None:

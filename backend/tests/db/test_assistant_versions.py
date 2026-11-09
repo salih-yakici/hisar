@@ -109,7 +109,7 @@ async def test_generated_files_closed_to_ro(urls):
                               ("agent_tasks", "instructions"),
                               ("task_events", "body"), ("task_auto_writes", "args_hash"),
                               ("voice_lexicon_entries", "term"), ("voice_profiles", "owner_name"),
-                              ("voice_consents", "phrase")):
+                              ("voice_consents", "phrase"), ("voice_syntheses", "actor")):
             with pytest.raises(DBAPIError):
                 async with ro.connect() as conn:
                     await conn.execute(text(f"SELECT {column} FROM {table}"))

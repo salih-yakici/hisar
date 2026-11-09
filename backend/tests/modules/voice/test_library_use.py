@@ -22,7 +22,7 @@ from modules.voice.domain.library import make_token, new_phrase, parse_token, ph
 from modules.voice.ports import VoiceRecord
 from modules.voice.services.speakers import SpeakerSync
 from modules.voice.services.speech_service import SpeechService
-from tests.contracts.voice.fakes import FakeObjects, FakeRegistry
+from tests.contracts.voice.fakes import FakeObjects, FakeRegistry, FakeSynthesisLog, FakeWatermarker
 from tests.modules.voice.test_engines import Gateway
 
 T = uuid.uuid4()
@@ -60,7 +60,8 @@ def _service(*records):
     for r in records:
         objects.data[r.sample_key] = b"RIFF-ornek"
     svc = SpeechService(*build_engines(parse(RAW, "vllm"), gateway), load_voices(INFRA_DIR.parent / "catalog" / "voices"),
-                        Limits(), None, Library(*records), SpeakerSync(registry, objects))
+                        Limits(), None, Library(*records), SpeakerSync(registry, objects), FakeWatermarker(),
+                        FakeSynthesisLog())
     return svc, gateway, registry
 
 

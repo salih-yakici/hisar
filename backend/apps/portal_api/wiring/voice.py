@@ -1,7 +1,8 @@
 """portal-api bağlaması — voice (SES S2–S4a): Ses Stüdyosu genel API ile aynı servisten (ADR-088), süreç içinden; çağrı
 kullanıcının kısa ömürlü portal anahtarıyla (platform `CallKeys`, portal sohbetiyle aynı) — harcama kuruma, kişiyle.
 Kurum sesleri (S4a): kütüphane yönetimi ve girişsiz rıza akışı; örnekler `voice` kovasında (portal-voice kullanıcısı),
-modelin kayıt defteri `SpeakerRegistry`'den (vLLM-Omni; yerelde yok)."""
+modelin kayıt defteri `SpeakerRegistry`'den (vLLM-Omni; yerelde yok). Filigran ve seslendirme kaydı (S4b): stüdyo ve
+önizleme de genel API ile aynı servisten geçer."""
 from uuid import UUID
 
 from fastapi import Depends, Request
@@ -21,8 +22,10 @@ from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.contract import ApiKeyIdentity, CallKeys
 from modules.voice.adapters.engines import build_engines
+from modules.voice.adapters.http_watermark import HttpWatermarker
 from modules.voice.adapters.pg_lexicon import CachedLexicon, PgLexiconStore
 from modules.voice.adapters.pg_library import PgVoiceStore
+from modules.voice.adapters.pg_syntheses import PgSynthesisLog
 from modules.voice.adapters.s3_audio import S3AudioObjects
 from modules.voice.adapters.yaml_voices import load_voices
 from modules.voice.contract import Consent, Lexicon, Speech, VoiceLibrary
@@ -79,7 +82,9 @@ def get_speech(request: Request) -> Speech:
                                 LiteLLMAudio(state.http, SPEECH_TIMEOUT_S, base_url=s.litellm_base_url))
         state.speech = SpeechService(*engines, load_voices(s.catalog_dir / "voices"), _limits(state),
                                      CachedLexicon(PgLexiconStore(state.sessions, PgAuditLog)),
-                                     PgVoiceStore(state.sessions, PgAuditLog), _speakers(state))
+                                     PgVoiceStore(state.sessions, PgAuditLog), _speakers(state),
+                                     HttpWatermarker(state.http, s.watermark_url) if s.watermark_url else None,
+                                     PgSynthesisLog(state.sessions))
     return state.speech
 
 
@@ -92,7 +97,7 @@ def get_lexicon(request: Request) -> Lexicon:
 def get_library(request: Request) -> VoiceLibrary:
     state = request.app.state
     return VoiceLibraryService(PgVoiceStore(state.sessions, PgAuditLog), _objects(state), _speakers(state),
-                               _limits(state))
+                               _limits(state), PgSynthesisLog(state.sessions))
 
 
 class PortalTenantCaller:

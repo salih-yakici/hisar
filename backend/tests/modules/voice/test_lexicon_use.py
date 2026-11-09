@@ -14,6 +14,7 @@ from modules.voice.contract import LexiconEntry, SpeechRequest, TranscriptionReq
 from modules.voice.domain.lexicon import whisper_prompt
 from modules.voice.domain.normalize import normalize
 from modules.voice.services.speech_service import SpeechService
+from tests.contracts.voice.fakes import FakeSynthesisLog, FakeWatermarker
 from tests.modules.voice.test_engines import Gateway
 
 T = uuid.uuid4()
@@ -77,7 +78,7 @@ class Source:
 async def test_speech_service_applies_the_lexicon_everywhere():
     gateway = Gateway()
     svc = SpeechService(*build_engines(parse(RAW, "vllm"), gateway), load_voices(INFRA_DIR.parent / "catalog" / "voices"),
-                        Limits(), Source())
+                        Limits(), Source(), watermarker=FakeWatermarker(), syntheses=FakeSynthesisLog())
     await svc.synthesize(KEY, SpeechRequest("Maxi ile 15 TL"))
     assert gateway.tts[2]["input"] == "maksi ile on beş Türk lirası"
     assert (await svc.normalize(KEY, "Maxi")).changes[0].source == "lexicon"

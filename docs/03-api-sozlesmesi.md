@@ -1217,6 +1217,8 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `four_eyes_required` | 409 | Ses kütüphanesi: sesi oluşturan yönetici onaylayamaz; başka bir owner/admin onaylar |
 | `voice_unavailable` | 409 | Seslendirme: kurum sesi onay bekliyor, askıda ya da geri çekildi; örnek kaydı yoksa da |
 | `voice_engine_unavailable` | 503 | TTS modelinin ses kayıt defterine (vLLM-Omni) ulaşılamadı |
+| `watermark_unavailable` | 503 | Ses filigran servisine ulaşılamadı ya da tanımlı değil; ses filigransız verilmez (SES S4b) |
+| `unreadable_audio` | 422 | Filigran okuması: ses dosyası çözülemedi (WAV, FLAC, MP3, OGG) |
 | `consent_link_invalid` | 404 | Rıza sayfası: bağlantı yok, süresi dolmuş, kullanılmış ya da deneme hakkı bitmiş (ayrım verilmez) |
 | `phrase_not_verified` | 409 | Rıza sayfası: doğrulama cümlesi okunup doğrulanmadan örnek kayıt gönderildi |
 | `voice_sample_invalid` | 422 | Rıza sayfası: kayıt WAV değil ya da süresi `voice_sample_min_seconds`–`voice_sample_max_seconds` dışında |
@@ -1375,6 +1377,8 @@ POST /v1/audio/speech {input, voice? (varsayılan "varsayilan"), response_format
                                 → ses gövdesi (Content-Type biçime göre)
 POST /v1/audio/normalize {input} → {input, spoken, changes: [{start, end, original, spoken}]}  (model çağrısı yok)
 GET  /v1/audio/voices           → {voices: [{id, name, description, tags, language, type}]}   # type: preset · clone (kurum sesi, id = UUID; anahtar izinliyse)
+POST /v1/audio/detect           multipart: file (WAV, FLAC, MP3, OGG)
+                                → {watermarked, probability, origin, duration_ms, matches: [Synthesis]}
 ```
 
 ```bash
@@ -1401,12 +1405,23 @@ print(client.audio.transcriptions.create(model="stt", file=open("kayit.wav", "rb
   `voice` alanına bu kimlik verilir. Sesin izinli anahtar listesi doluysa yalnızca o anahtar adları görür ve kullanır
   (diğerine `unknown_voice`). Durum her istekte okunur: askıya alınan ya da geri çekilen ses anında `voice_unavailable`
   (409).
-- TTS yanıtı bugün sentez bitince gelir (LiteLLM v1.103.4 ses yolunu akıtmıyor; ADR-088 bilinen sınır, S6'da karar).
+- **Filigran** (S4b, ADR-088 eki): her seslendirmeye (API, stüdyo, önizleme) duyulmayan iz gömülür (AudioSeal; kurumun
+  16 bitlik kodu). Filigran servisi yoksa ses verilmez: `watermark_unavailable` (503). Her seslendirme kaydedilir
+  (kim, hangi ses, kanal, karakter, süre; metin ve ses yok).
+- **Bu ses bizde mi üretildi?** `detect`: `probability` sesin izli kısmının payı (≥ 0,5 → `watermarked`); `origin`
+  `tenant` (kurumunuzun koduyla eşleşiyor; `matches` süresi ± %10 yakın son 10 seslendirme), `other` (başka bir
+  Hisar kurumunda üretilmiş), `unknown` (iz var ama ses 2 saniyeden kısa, kod okunamadı), `none`. Dosya sınırı
+  `stt_file_max_bytes`. İz kanıt değil: ağır işlenmiş seste kaybolabilir; kod 16 bit olduğundan başka kurumla çakışma
+  olasılığı düşük ama sıfır değil. `Synthesis`: `{id, voice, voice_name, channel (api | studio | preview), actor,
+  chars, duration_ms, created_at}`.
+- TTS yanıtı sentez ve filigran bitince tek parça gelir (iz bütün sese gömülür; LiteLLM v1.103.4 ses yolunu da
+  akıtmıyor; ADR-088 bilinen sınır, S6'da karar).
 - Ses içeriği loglanmaz. Yerelde (Ollama) ses rolü yok: uçlar `speech_unavailable` (503).
 - Hata kodları: `not_authenticated`, `invalid_api_key` (401), `key_not_bound_to_tenant`, `tenant_not_active`,
   `voice_model_not_allowed` (403), `audio_too_large`, `text_too_long` (413), `validation_error`, `unknown_voice` (422),
   `budget_exceeded`, `quota_exceeded` (429), `gateway_rejected` (400), `gateway_unavailable` (502),
-  `speech_unavailable` (503), `model_timeout` (504), `voice_unavailable` (409), `voice_engine_unavailable` (503).
+  `speech_unavailable` (503), `model_timeout` (504), `voice_unavailable` (409), `voice_engine_unavailable` (503),
+  `watermark_unavailable` (503), `unreadable_audio` (422; detect).
 
 ### Portal: ses kütüphanesi ve rıza sayfası (SES S4a)
 

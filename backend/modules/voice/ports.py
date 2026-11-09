@@ -17,6 +17,7 @@ from modules.voice.contract import (
     LexiconEntry,
     LexiconInput,
     SpeechRequest,
+    Synthesis,
     Transcript,
     TranscriptionRequest,
     VoiceDraft,
@@ -152,3 +153,56 @@ class TenantCaller(Protocol):
     async def tenant_name(self, tenant_id: UUID) -> str: ...
 
     async def caller(self, tenant_id: UUID) -> ApiKeyIdentity: ...
+
+
+@dataclass(frozen=True)
+class Marked:
+    """İzli ses, istenen biçimde."""
+    audio: bytes
+    media_type: str
+    duration_ms: int
+
+
+@dataclass(frozen=True)
+class Reading:
+    """İz okuması: `probability` sesin izli kısmının payı, `code` çözülen 16 bit (iz yoksa rastgele)."""
+    probability: float
+    code: int
+    duration_ms: int
+
+
+class Watermarker(Protocol):
+    """Filigran (S4b, ADR-088 eki; AudioSeal servisi). Hata: watermark_unavailable (503), unreadable_audio (422),
+    audio_too_large (413)."""
+
+    async def embed(self, audio: bytes, code: int, response_format: str) -> Marked:
+        """`audio`: WAV; çıktı `response_format` biçiminde (wav, flac, mp3, opus, pcm)."""
+        ...
+
+    async def read(self, audio: bytes) -> Reading: ...
+
+
+@dataclass(frozen=True)
+class SynthesisEntry:
+    voice: str
+    voice_id: UUID | None
+    voice_name: str
+    channel: str
+    actor: str
+    chars: int
+    duration_ms: int
+
+
+class SynthesisLog(Protocol):
+    """Seslendirme kayıtları (S4b; RLS, yalnızca üst veri)."""
+
+    async def record(self, tenant_id: UUID, entry: SynthesisEntry) -> None: ...
+
+    async def for_voice(self, tenant_id: UUID, voice_id: UUID, limit: int) -> list[Synthesis]: ...
+
+    async def near_duration(self, tenant_id: UUID, duration_ms: int, tolerance_ms: int,
+                            limit: int) -> list[Synthesis]:
+        """Süresi `duration_ms` ± `tolerance_ms` olan son kayıtlar (yeniden eskiye)."""
+        ...
+
+    async def purge(self, tenant_id: UUID, older_than_days: int) -> int: ...

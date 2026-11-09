@@ -150,6 +150,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `voice_sample_min_seconds` | tenant | 8 | rıza sayfası: klon örnek kaydının en kısa süresi; kısaysa `voice_sample_invalid` 422 | **SES S4 — uygulanıyor** |
 | `voice_sample_max_seconds` | tenant | 60 | rıza sayfası: klon örnek kaydının en uzun süresi; uzunsa `voice_sample_invalid` 422 | **SES S4 — uygulanıyor** |
 | `voice_consent_link_hours` | tenant | 72 | ses sahibine giden rıza bağlantısının ömrü (saat); tek kullanımlık, süresi dolunca `consent_link_invalid` 404 | **SES S4 — uygulanıyor** |
+| `voice_synthesis_retention_days` | tenant | 365 | seslendirme kaydının (`voice_syntheses`: kim, hangi ses, kanal, karakter, süre — metin ve ses yok) saklama süresi; ingest-worker günlük siler. Filigran sesin içinde kalır, kayıt silinse de iz okunur | **SES S4b — uygulanıyor** |
 | `tasks_per_user` | tenant | 5 | portal-api `POST /tasks`: üyenin kendi görevleri (yöneticide yok; kurum sınırı yine geçerli) | **OT O2 — uygulanıyor** |
 | `task_triggers_per_hour` | tenant | 60 | görev olay tetiği (`/v1/tasks/…/trigger`), görev başına saatlik; dolunca 429 | **OT O2 — uygulanıyor** |
 | `task_approval_ttl_s` | tenant | 86400 | `task` kanalında onay bekleyen yazma işleminin ömrü (agent-service); dolunca işlem düşer | **OT O2 — uygulanıyor** |

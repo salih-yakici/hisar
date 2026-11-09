@@ -167,6 +167,7 @@ class Limit(StrEnum):
     VOICE_SAMPLE_MIN_SECONDS = "voice_sample_min_seconds"         # SES S4: klon örnek kaydının en kısa süresi
     VOICE_SAMPLE_MAX_SECONDS = "voice_sample_max_seconds"         # SES S4: klon örnek kaydının en uzun süresi
     VOICE_CONSENT_LINK_HOURS = "voice_consent_link_hours"         # SES S4: rıza bağlantısının ömrü (saat)
+    VOICE_SYNTHESIS_RETENTION_DAYS = "voice_synthesis_retention_days"   # SES S4b: seslendirme kaydı saklama (gün)
 
 
 _GLOBAL = {

@@ -44,6 +44,8 @@ class PortalSettings(CoreSettings):
     voice_files_user: str = "portal-voice"
     voice_files_secret: str | None = None
     voice_bucket: str = "voice"
+    # Filigran servisi (SES S4b, AudioSeal): yoksa stüdyo seslendirmesi watermark_unavailable
+    watermark_url: str | None = None
 
     # Arama (rag-service, yalnızca iç ağ). Belirteç rag-service ile ortak sır.
     rag_service_url: str = "http://localhost:8200"

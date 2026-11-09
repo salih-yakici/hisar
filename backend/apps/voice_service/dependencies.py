@@ -11,8 +11,10 @@ from modules.inference.adapters.toml_catalog import catalog
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.contract import TenantLimits
 from modules.voice.adapters.engines import build_engines
+from modules.voice.adapters.http_watermark import HttpWatermarker
 from modules.voice.adapters.pg_lexicon import CachedLexicon, PgLexiconStore
 from modules.voice.adapters.pg_library import PgVoiceStore
+from modules.voice.adapters.pg_syntheses import PgSynthesisLog
 from modules.voice.adapters.s3_audio import S3AudioObjects
 from modules.voice.adapters.yaml_voices import load_voices
 from modules.voice.services.speakers import SpeakerSync
@@ -21,7 +23,8 @@ from modules.voice.services.speech_service import SpeechService
 
 def build_speech(settings: VoiceSettings, http: httpx.AsyncClient, limits: TenantLimits, sessions) -> SpeechService:
     """Açılışta bir kez: rol yoksa uç kapalı (yerel); bilinmeyen aile ya da eksik ses kataloğu süreci açmaz. Kurum
-    sözlüğü (S3) önbellekli okunur; kurum sesleri (S4a) her istekte veritabanından (geri çekme anında)."""
+    sözlüğü (S3) önbellekli okunur; kurum sesleri (S4a) her istekte veritabanından (geri çekme anında); her
+    seslendirmeye filigran ve kayıt (S4b)."""
     cat = catalog(settings.models_file, settings.model_backend)
     transcriber, synthesizer = build_engines(cat, LiteLLMAudio(http, settings.speech_timeout_s))
     speakers = None
@@ -31,7 +34,8 @@ def build_speech(settings: VoiceSettings, http: httpx.AsyncClient, limits: Tenan
         speakers = SpeakerSync(speaker_registry(cat, http), S3AudioObjects(bucket))
     return SpeechService(transcriber, synthesizer, load_voices(settings.voice_catalog_dir), limits,
                          CachedLexicon(PgLexiconStore(sessions, PgAuditLog)), PgVoiceStore(sessions, PgAuditLog),
-                         speakers)
+                         speakers, HttpWatermarker(http, settings.watermark_url) if settings.watermark_url else None,
+                         PgSynthesisLog(sessions))
 
 
 def model_names(settings: VoiceSettings) -> dict[str, str]:

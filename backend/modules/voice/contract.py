@@ -76,6 +76,36 @@ class Normalized:
     changes: tuple[Change, ...]
 
 
+SYNTHESIS_CHANNELS = ("api", "studio", "preview")     # S4b: seslendirme kaydının kanalı
+DETECT_ORIGINS = ("tenant", "other", "unknown", "none")   # iz bu kurumun · başka Hisar kurumunun · kodu okunamadı · yok
+
+
+@dataclass(frozen=True)
+class Synthesis:
+    """Seslendirme kaydı (S4b; metin ve ses yok): `voice` hazır sesin kimliği ya da kurum sesinin UUID'si, `actor`
+    API anahtarının adı ya da portal kullanıcısının kimliği."""
+    id: UUID
+    voice: str
+    voice_name: str
+    channel: str
+    actor: str
+    chars: int
+    duration_ms: int
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class Detection:
+    """"Bu ses bizde mi üretildi?" (S4b). `probability`: sesin izli kısmının payı (0–1); `origin` DETECT_ORIGINS.
+    İz kanıt değil: ağır işlenmiş seste kaybolabilir, kod 16 bit (başka kurumla çakışma olasılığı düşük, sıfır değil).
+    `matches`: iz bu kurumunsa süresi yakın son seslendirmeler."""
+    watermarked: bool
+    probability: float
+    origin: str
+    duration_ms: int
+    matches: tuple[Synthesis, ...] = ()
+
+
 LEXICON_KINDS = ("tts", "stt")     # tts: yazılış → okunuş; stt: tanınacak kelime (Whisper ipucu)
 
 
@@ -222,6 +252,10 @@ class VoiceLibrary(Protocol):
         """Yalnızca taslak, rıza bekleyen ya da geri çekilmiş ses."""
         ...
 
+    async def usage(self, tenant_id: UUID, voice_id: UUID, limit: int) -> list[Synthesis]:
+        """Sesin son seslendirmeleri (S4b; yeniden eskiye). Ses yoksa not_found."""
+        ...
+
 
 class Consent(Protocol):
     """Ses sahibinin rıza akışı (girişsiz, bağlantının sırrıyla). Hata: consent_link_invalid (404; süresi dolmuş,
@@ -244,7 +278,8 @@ class Consent(Protocol):
 class Speech(Protocol):
     """Ses işlemleri kurum anahtarıyla (ADR-009). Hata AppError: speech_unavailable (503), validation_error (422),
     audio_too_large (413), text_too_long (413), unknown_voice (422), voice_unavailable (409; kurum sesi askıda ya da
-    geri çekildi) ve geçidin kodları."""
+    geri çekildi), watermark_unavailable (503; iz gömülemezse ses verilmez), unreadable_audio (422) ve geçidin
+    kodları."""
 
     def availability(self) -> Availability: ...
 
@@ -259,5 +294,10 @@ class Speech(Protocol):
     async def transcribe(self, caller: ApiKeyIdentity, request: TranscriptionRequest) -> Transcript: ...
 
     async def synthesize(self, caller: ApiKeyIdentity, request: SpeechRequest, preview: bool = False) -> AudioStream:
-        """`preview`: onay bekleyen kurum sesi de (yalnızca portalın yönetici önizlemesi; genel API geçmez)."""
+        """`preview`: onay bekleyen kurum sesi de (yalnızca portalın yönetici önizlemesi; genel API geçmez). Çıktıya
+        kurumun filigranı gömülür ve seslendirme kaydı yazılır (S4b); ses tamamı hazır olunca tek parça döner."""
+        ...
+
+    async def detect(self, caller: ApiKeyIdentity, audio: bytes) -> Detection:
+        """Seste Hisar filigranı var mı, varsa bu kurumun mu (S4b). Dosya sınırı stt_file_max_bytes."""
         ...

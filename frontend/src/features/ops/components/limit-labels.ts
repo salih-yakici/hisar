@@ -59,6 +59,7 @@ export const LABELS: Record<string, [string, "tokens" | "bytes" | "days" | "seco
   voice_sample_min_seconds: [k("Klon örnek kaydı en az"), "seconds"],
   voice_sample_max_seconds: [k("Klon örnek kaydı en çok"), "seconds"],
   voice_consent_link_hours: [k("Rıza bağlantısının ömrü (saat)"), "count"],
+  voice_synthesis_retention_days: [k("Seslendirme kaydı saklama"), "days"],
   tasks_per_tenant: [k("Görev (0 = kurumda kapalı)"), "count"],
   tasks_per_user: [k("Kullanıcı başına görev"), "count"],
   task_runs_per_day: [k("Günde görev koşusu"), "count"],

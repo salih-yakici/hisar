@@ -357,5 +357,6 @@
   "Kurum sesi (klon)": "Organization voices (cloned)",
   "Klon örnek kaydı en az": "Clone sample minimum length",
   "Klon örnek kaydı en çok": "Clone sample maximum length",
-  "Rıza bağlantısının ömrü (saat)": "Consent link lifetime (hours)"
+  "Rıza bağlantısının ömrü (saat)": "Consent link lifetime (hours)",
+  "Seslendirme kaydı saklama": "Speech log retention"
 }

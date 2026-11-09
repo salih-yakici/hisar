@@ -13,6 +13,7 @@ from modules.platform.contract import ApiKeyIdentity
 from modules.voice.adapters.engines import build_engines
 from modules.voice.adapters.yaml_voices import load_voices
 from modules.voice.services.speech_service import SpeechService
+from tests.contracts.voice.fakes import FakeSynthesisLog, FakeWatermarker
 from tests.modules.voice.test_engines import Gateway
 
 T = uuid.uuid4()
@@ -43,7 +44,8 @@ def _client(backend="vllm"):
     app = create_app()
     cat = parse(RAW, backend)
     app.state.api_keys = Keys()
-    app.state.speech = SpeechService(*build_engines(cat, gateway), VOICES, Limits())
+    app.state.speech = SpeechService(*build_engines(cat, gateway), VOICES, Limits(), watermarker=FakeWatermarker(),
+                                     syntheses=FakeSynthesisLog())
     app.state.models = {r: cat.name(r) for r in ("stt", "tts") if cat.has(r)}
 
     async def ceiling(tenant_id):
@@ -148,3 +150,20 @@ async def test_whisper_family_rejects_what_the_model_cannot_do(data):
         r = await c.post("/v1/audio/transcriptions", headers=AUTH, files={"file": ("a.wav", b"RIFF", "audio/wav")},
                          data=data)
     assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error") and not hasattr(gateway, "stt")
+
+
+async def test_detect_takes_a_multipart_file_and_reports_the_origin():
+    from modules.voice.domain.watermark import tenant_code
+    from modules.voice.ports import Reading
+    client, _ = _client()
+    client._transport.app.state.speech._watermarker = FakeWatermarker(Reading(1.0, tenant_code(T), 3_000))
+    async with client as c:
+        assert (await c.post("/v1/audio/detect", files={"file": ("a.wav", b"RIFF")})).status_code == 401
+        r = await c.post("/v1/audio/detect", headers=AUTH, files={"file": ("a.wav", b"RIFF", "audio/wav")})
+        assert r.status_code == 200
+        assert r.json() == {"watermarked": True, "probability": 1.0, "origin": "tenant", "duration_ms": 3000,
+                            "matches": []}
+        missing = await c.post("/v1/audio/detect", headers=AUTH, files={"other": ("a.wav", b"RIFF")})
+        assert missing.json()["error"]["code"] == "validation_error"
+        big = await c.post("/v1/audio/detect", headers=AUTH, files={"file": ("a.wav", b"x" * 70_000)})
+        assert (big.status_code, big.json()["error"]["code"]) == (413, "audio_too_large")

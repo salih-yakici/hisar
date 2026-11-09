@@ -152,7 +152,8 @@ def test_voice_face_exposes_only_the_public_speech_api():
     text = DYNAMIC.read_text()
     block = text[text.index("    voice-public:\n"): text.index("    litellm-closed:\n")]
     exact = set(re.findall(r"\bPath\(`([^`]+)`\)", block))
-    assert exact == {"/v1/audio/transcriptions", "/v1/audio/speech", "/v1/audio/voices", "/v1/audio/normalize"}
+    assert exact == {"/v1/audio/transcriptions", "/v1/audio/speech", "/v1/audio/voices", "/v1/audio/normalize",
+                     "/v1/audio/detect"}
     assert "PathPrefix" not in block
     paths = [p for p in voice_app().openapi()["paths"] if p.startswith("/v1/")]
     assert paths and all(_allowed(p, exact, set()) for p in paths)

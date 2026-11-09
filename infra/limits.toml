@@ -150,6 +150,7 @@ voice_profiles_per_tenant = 20      # SES S4: kurum sesi (klon); geri çekilen s
 voice_sample_min_seconds = 8        # SES S4: klon örnek kaydı en az (sn); kısası sesi iyi taşımaz
 voice_sample_max_seconds = 60       # SES S4: klon örnek kaydı en çok (sn)
 voice_consent_link_hours = 72       # SES S4: ses sahibine giden rıza bağlantısının ömrü (saat); tek kullanımlık
+voice_synthesis_retention_days = 365  # SES S4b: seslendirme kaydı (kim, hangi ses, süre; metin yok) saklama süresi
 background_runs_per_tenant = 20     # kuyrukta + süren arka plan koşusu (/v1/runs ve thread koşuları; H20)
 marketplace_enabled = 0             # MP: 1 → kurum ajan pazaryerini görür; bu aşamada kapalı altyapı (kiracı bazında açılır)
 installations_per_tenant = 20       # MP: kurumun kurulu ajan paketi sayısı

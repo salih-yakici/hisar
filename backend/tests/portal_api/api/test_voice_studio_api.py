@@ -9,6 +9,7 @@ from modules.inference.domain.catalog import parse
 from modules.voice.adapters.engines import build_engines
 from modules.voice.adapters.yaml_voices import load_voices
 from modules.voice.services.speech_service import SpeechService
+from tests.contracts.voice.fakes import FakeSynthesisLog, FakeWatermarker
 from tests.modules.voice.test_engines import Gateway
 
 from ..fakes import claims
@@ -27,7 +28,8 @@ def _speech(client, backend="vllm"):
     from apps.portal_api.wiring.voice import get_speech
     gateway = Gateway()
     service = SpeechService(*build_engines(parse(RAW, backend), gateway),
-                            load_voices(INFRA_DIR.parent / "catalog" / "voices"), Limits())
+                            load_voices(INFRA_DIR.parent / "catalog" / "voices"), Limits(),
+                            watermarker=FakeWatermarker(), syntheses=FakeSynthesisLog())
     client._transport.app.dependency_overrides[get_speech] = lambda: service
     return gateway
 

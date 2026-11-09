@@ -9,22 +9,29 @@ from uuid import UUID, uuid4
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from modules.platform.contract import TenantLimits
-from modules.voice.contract import ConsentLink, VoiceDraft, VoiceProfile
+from modules.voice.contract import ConsentLink, Synthesis, VoiceDraft, VoiceProfile
 from modules.voice.domain.library import ACTIONS, CONSENT_VERSION, clean_draft, make_token, new_phrase, require
-from modules.voice.ports import AudioObjects, VoiceStore
+from modules.voice.ports import AudioObjects, SynthesisLog, VoiceStore
 from modules.voice.services.speakers import SpeakerSync
 
 
 class VoiceLibraryService:
     def __init__(self, store: VoiceStore, objects: AudioObjects, speakers: SpeakerSync, limits: TenantLimits,
-                 clock=lambda: datetime.now(UTC)) -> None:
+                 syntheses: SynthesisLog | None = None, clock=lambda: datetime.now(UTC)) -> None:
         self._store, self._objects, self._speakers, self._limits, self._clock = store, objects, speakers, limits, clock
+        self._syntheses = syntheses
 
     async def list(self, tenant_id: UUID) -> list[VoiceProfile]:
         return await self._store.list(tenant_id)
 
     async def get(self, tenant_id: UUID, voice_id: UUID) -> VoiceProfile:
         return (await self._record(tenant_id, voice_id)).profile
+
+    async def usage(self, tenant_id: UUID, voice_id: UUID, limit: int) -> list[Synthesis]:
+        await self._record(tenant_id, voice_id)                 # yoksa not_found
+        if self._syntheses is None:
+            return []
+        return await self._syntheses.for_voice(tenant_id, voice_id, max(1, min(limit, 200)))
 
     async def create(self, tenant_id: UUID, draft: VoiceDraft, actor: str) -> VoiceProfile:
         draft = clean_draft(draft)
