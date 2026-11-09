@@ -179,8 +179,9 @@ async def detect(request: Request, identity: ApiKeyIdentity = Depends(api_key), 
     return detection_out(await service.detect(identity, audio))
 
 
-async def read_upload(request: Request, ceiling: int) -> bytes:
-    """Çok parçalı gövdedeki tek `file` alanı; boyut önce Content-Length'ten (gövde okunmadan) denetlenir."""
+async def read_upload(request: Request, ceiling: int, with_meta: bool = False):
+    """Çok parçalı gövdedeki tek `file` alanı; boyut önce Content-Length'ten (gövde okunmadan) denetlenir.
+    `with_meta`: (dosya adı, içerik türü, gövde)."""
     length = request.headers.get("content-length")
     if length is None or not length.isdigit():
         raise AppError("validation_error", 422, "Content-Length gerekli")
@@ -191,7 +192,10 @@ async def read_upload(request: Request, ceiling: int) -> bytes:
         file = form.get("file")
         if not isinstance(file, UploadFile):
             raise AppError("validation_error", 422, "Çok parçalı gövdede 'file' alanı gerekli")
-        return await file.read()
+        data = await file.read()
+        if with_meta:
+            return file.filename or "kayit", file.content_type or "application/octet-stream", data
+        return data
     finally:
         await form.close()
 

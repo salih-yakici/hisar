@@ -185,12 +185,13 @@ http:
       priority: 50
     # Genel ses API'si (ADR-088): müşterinin anahtarıyla STT / TTS; voice-service anahtarı platform sözleşmesiyle
     # doğrular, LiteLLM'in ses uçları dışarı açılmaz. Gövde sınırı voice-service'te (Content-Length + stt_file_max_bytes).
-    # detect: filigran okuması (SES S4b).
+    # detect: filigran okuması (SES S4b); batches: toplu transkripsiyon (S5; önek segmentli, kendi alt yolları).
     voice-public:
       rule: >-
         Host(`{{ env "API_HOST" }}`) && (
         Path(`/v1/audio/transcriptions`) || Path(`/v1/audio/speech`) || Path(`/v1/audio/voices`)
         || Path(`/v1/audio/normalize`) || Path(`/v1/audio/detect`)
+        || Path(`/v1/audio/batches`) || PathPrefix(`/v1/audio/batches/`)
         )
       entryPoints: ['{{ env "TRAEFIK_ENTRYPOINT" | default "web" }}']
       service: voice-service

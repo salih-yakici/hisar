@@ -174,7 +174,7 @@ class Batches(Protocol):
     async def add_file(self, tenant_id: UUID, batch_id: UUID, filename: str, content_type: str,
                        audio: bytes) -> BatchItem: ...
 
-    async def start(self, tenant_id: UUID, batch_id: UUID, key: str) -> Batch:
+    async def start(self, tenant_id: UUID, batch_id: UUID, key: str, actor: str = "") -> Batch:
         """`key`: işin çağrı anahtarı (API: müşterinin anahtarı; portal: kişi adına toplu iş anahtarı)."""
         ...
 
@@ -188,9 +188,9 @@ class Batches(Protocol):
         """Kaydın transkripti (verbose_json: text, segments, duration)."""
         ...
 
-    async def cancel(self, tenant_id: UUID, batch_id: UUID) -> Batch: ...
+    async def cancel(self, tenant_id: UUID, batch_id: UUID, actor: str = "") -> Batch: ...
 
-    async def delete(self, tenant_id: UUID, batch_id: UUID) -> None:
+    async def delete(self, tenant_id: UUID, batch_id: UUID, actor: str = "") -> None:
         """Bitmiş, iptal edilmiş ya da taslak iş; ses, transkript ve satırlar silinir."""
         ...
 

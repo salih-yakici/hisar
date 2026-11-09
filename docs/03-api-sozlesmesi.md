@@ -1429,6 +1429,39 @@ print(client.audio.transcriptions.create(model="stt", file=open("kayit.wav", "rb
   `speech_unavailable` (503), `model_timeout` (504), `voice_unavailable` (409), `voice_engine_unavailable` (503),
   `watermark_unavailable` (503), `unreadable_audio` (422; detect).
 
+### Toplu transkripsiyon ve analiz (SES S5)
+
+```
+POST   /v1/audio/batches {name, language? (tr | en | null: algıla; varsayılan tr), questions?[] (en çok 5),
+                          night? (gece penceresinde işle)}                          → Batch (201, draft)
+POST   /v1/audio/batches/{id}/files   multipart: file                             → BatchItem (201; yalnızca taslak)
+POST   /v1/audio/batches/{id}/start                                               → Batch (queued | waiting_window)
+GET    /v1/audio/batches                                                          → [Batch]  (bu anahtarın işleri)
+GET    /v1/audio/batches/{id}                                                     → Batch + items: [BatchItem]
+GET    /v1/audio/batches/{id}/items/{item}/transcript                             → verbose_json (text, segments, duration)
+GET    /v1/audio/batches/{id}/results.csv                                         → CSV (UTF-8 BOM)
+POST   /v1/audio/batches/{id}/cancel                                              → Batch (canceled)
+DELETE /v1/audio/batches/{id}                                                     → 204 (ses, transkript, analiz silinir)
+Batch = {id, name, channel (api | portal), status (draft | waiting_window | queued | running | done | failed |
+         canceled), language, questions, night, created_by, files, done, failed, error_code, created_at, started_at,
+         finished_at, not_before}
+BatchItem = {id, filename, size, status (pending | done | failed | canceled), error_code, duration_s, summary,
+             sentiment (olumlu | notr | olumsuz), topics[], answers: [{question, answer}], truncated, processed_at}
+```
+
+- Başlatınca işin çağrıları (yazıya dökme, analiz) bu anahtarla yapılır; anahtar şifreli saklanır, iş bitince silinir.
+  Anahtar iptal edilirse ya da bütçe dolarsa iş durur (`failed`, `error_code`); kayıt başına hata (ör.
+  `invalid_model_output`) yalnızca o kaydı başarısız sayar — transkript yine okunur.
+- Anahtar yalnızca kendi açtığı işleri görür (başkasınınki `not_found`). Gece penceresi `voice_batch_window_start` /
+  `_end` (İstanbul saati); dışında başlatılan `night` işi `waiting_window`, `not_before` pencere başı.
+- Kısıtlar: `stt_file_max_bytes` (dosya), `voice_batch_files_max`, `voice_batches_per_tenant`,
+  `voice_batch_analysis_chars` (fazlası kesilir, `truncated`), `voice_batch_retention_days`. Toplu iş kapalı kurulumda
+  `queue_unavailable` (503). Konuşmacı ayrımı yok (ADR-088 eki).
+
+Portal (`/api/voice/batches`, aynı biçim + `mine`; `created_by` portal işinde e-posta): liste, ayrıntı, transkript,
+CSV kurum üyesi; oluşturma üye; kayıt ekleme, başlatma, iptal, silme işi açan ya da owner/admin (`forbidden` 403).
+Portal işi kişi adına basılan 24 saatlik anahtarla (`CallKeys.batch_key`) yürür.
+
 ### Portal: ses kütüphanesi ve rıza sayfası (SES S4a)
 
 ```

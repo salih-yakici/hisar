@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from apps.voice_service.config import get_voice_settings
-from apps.voice_service.dependencies import build_speech, model_names
+from apps.voice_service.dependencies import build_batches, build_speech, model_names
 from hisar_core import errors, metrics
 from hisar_core.config import docs_urls
 from hisar_core.db import make_engine
@@ -17,7 +17,7 @@ from hisar_core.log import configure_logging
 from modules.platform.adapters.litellm_keys import LiteLLMApiKeys
 from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.adapters.pg_tenant_guard import PgTenantGuard
-from modules.voice.api import health, public
+from modules.voice.api import batches, health, public
 
 log = logging.getLogger("hisar.voice")
 
@@ -41,11 +41,16 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                 app.state.speech = build_speech(settings, client, limits, sessions)
                 app.state.models = model_names(settings)
                 app.state.stt_ceiling = stt_ceiling
+                app.state.batches, closers = build_batches(settings, sessions, limits)   # sır yoksa None (503)
                 available = app.state.speech.availability()
                 if not (available.stt or available.tts):
                     log.warning("voice.roles_missing")       # yerelde beklenen: stt / tts rolü yok, uçlar 503
-                with metrics.serve(settings.metrics_port):
-                    yield
+                try:
+                    with metrics.serve(settings.metrics_port):
+                        yield
+                finally:
+                    for close in closers:
+                        await close()
         finally:
             await engine.dispose()
 
@@ -53,6 +58,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     errors.install(app, "voice-service", settings.metrics_port)
     app.include_router(health.router)
     app.include_router(public.router)
+    app.include_router(batches.router)
     return app
 
 

@@ -4,7 +4,10 @@ from __future__ import annotations
 import httpx
 
 from apps.voice_service.config import VoiceSettings
+from hisar_core import durable
+from hisar_core.durable import DbosJobs
 from hisar_core.objectstore import S3Bucket, S3Config
+from hisar_core.secretbox import SecretBox
 from modules.inference.adapters.litellm_audio import LiteLLMAudio
 from modules.inference.adapters.omni_speakers import speaker_registry
 from modules.inference.adapters.toml_catalog import catalog
@@ -12,11 +15,13 @@ from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.contract import TenantLimits
 from modules.voice.adapters.engines import build_engines
 from modules.voice.adapters.http_watermark import HttpWatermarker
+from modules.voice.adapters.pg_batches import PgBatchStore
 from modules.voice.adapters.pg_lexicon import CachedLexicon, PgLexiconStore
 from modules.voice.adapters.pg_library import PgVoiceStore
 from modules.voice.adapters.pg_syntheses import PgSynthesisLog
 from modules.voice.adapters.s3_audio import S3AudioObjects
 from modules.voice.adapters.yaml_voices import load_voices
+from modules.voice.services.batch_service import BatchService
 from modules.voice.services.speakers import SpeakerSync
 from modules.voice.services.speech_service import SpeechService
 
@@ -50,3 +55,18 @@ def batch_objects(settings: VoiceSettings) -> tuple[S3AudioObjects, S3Bucket]:
     bucket = S3Bucket(S3Config(settings.objectstore_endpoint, settings.voice_files_user, settings.voice_files_secret,
                                settings.objectstore_secure), settings.voice_bucket)
     return S3AudioObjects(bucket), bucket
+
+
+def build_batches(settings: VoiceSettings, sessions, limits: TenantLimits):
+    """Toplu iş (SES S5): `voice` kovasının sırrı ve VOICE_BATCH_KEY_SECRET yoksa kapalı (None, uçlar 503).
+    Kuyruğa koyma satırla aynı transaction'da (DBOS istemcisi). (servis, kapatıcılar)."""
+    if not (settings.voice_files_secret and settings.voice_batch_key_secret):
+        return None, []
+    objects, bucket = batch_objects(settings)
+    client = durable.make_client()
+
+    async def close_client() -> None:
+        client.destroy()
+    store = PgBatchStore(sessions, PgAuditLog, lambda s: DbosJobs(s, client))
+    return BatchService(store, objects, limits, SecretBox(settings.voice_batch_key_secret)), [bucket.aclose,
+                                                                                             close_client]

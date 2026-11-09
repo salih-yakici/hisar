@@ -477,6 +477,7 @@ services:
       API_BRIDGE_SECRET: ${API_BRIDGE_SECRET}
       API_SECRETS_KEY: ${API_SECRETS_KEY}
       WATERMARK_URL: http://watermark:8600              # SES S4b: her seslendirmeye iz (AudioSeal)
+      VOICE_BATCH_KEY_SECRET: ${VOICE_BATCH_KEY_SECRET} # SES S5: toplu işin anahtarı şifreli kuyruğa
       KEYCLOAK_PUBLIC_URL: ${KC_HOSTNAME}
       KEYCLOAK_INTERNAL_URL: http://keycloak:8080
       KC_PORTAL_CLIENT_SECRET: ${KC_PORTAL_CLIENT_SECRET}

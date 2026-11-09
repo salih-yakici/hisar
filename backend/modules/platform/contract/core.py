@@ -85,6 +85,7 @@ class Idempotency(Protocol):
 
 CALL_KEY_TTL_S = 3600            # kısa ömürlü çağrı anahtarının LiteLLM'deki ömrü
 CALL_KEY_CACHE_S = 3300          # önbellekte bundan önce düşer: süresi dolmak üzere anahtar kullanılmaz
+BATCH_KEY_TTL_S = 86400          # SES S5: toplu iş anahtarı (gece penceresine ve işlemeye yeter); kuyrukta şifreli
 
 
 class CallKeys(Protocol):
@@ -105,6 +106,11 @@ class CallKeys(Protocol):
                        manager: bool, task_id: UUID, level: int = 0, tpm: int = 0, max_spend_cents: int = 0) -> str:
         """Otonom görev anahtarı (OT O1): sahibinin kimliğiyle, görev kimlikli ve kademeli, önbelleksiz. `tpm` /
         `max_spend_cents` (OT O4): LiteLLM'in anahtar sınırları (`tpm_limit`, `max_budget`); 0 = yok."""
+        ...
+
+    async def batch_key(self, tenant_id: UUID, team: str, slug: str, subject: str) -> str:
+        """Toplu ses işi (SES S5): kişinin kimliğiyle, grupsuz, önbelleğe girmeyen, `BATCH_KEY_TTL_S` ömürlü anahtar
+        (iş kuyrukta şifreli saklanır; harcama kurum takımına, kişiyle)."""
         ...
 
     async def renew(self, tenant_id: UUID, subject: str, groups: tuple[str, ...], manager: bool = False) -> None:

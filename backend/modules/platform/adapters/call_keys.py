@@ -7,7 +7,7 @@ from typing import Protocol
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from modules.platform.contract import CALL_KEY_CACHE_S, CALL_KEY_TTL_S
+from modules.platform.contract import BATCH_KEY_TTL_S, CALL_KEY_CACHE_S, CALL_KEY_TTL_S
 
 log = logging.getLogger("hisar.platform")
 
@@ -69,6 +69,10 @@ class PlatformCallKeys:
                                                        manager=manager, task_id=task_id, task_level=level,
                                                        tpm_limit=tpm,
                                                        max_budget=max_spend_cents / 100 if max_spend_cents else None)
+        return secret
+
+    async def batch_key(self, tenant_id: UUID, team: str, slug: str, subject: str) -> str:
+        _, secret = await self._issuer.create_chat_key(team, tenant_id, slug, (), BATCH_KEY_TTL_S, user=subject)
         return secret
 
     async def renew(self, tenant_id: UUID, subject: str, groups: tuple[str, ...], manager: bool = False) -> None:

@@ -106,3 +106,25 @@ def parse_analysis(raw: dict, questions: tuple[str, ...]) -> Analysis:
     paired = tuple((q, (given[i] if i < len(given) and given[i] else "Kayıtta geçmiyor"))
                    for i, q in enumerate(questions))
     return summary.strip()[:SUMMARY_MAX], sentiment, labels, paired
+
+
+def results_csv(questions: tuple[str, ...], items: list) -> str:
+    """Toplu işin sonuçları (CSV, UTF-8 BOM'lu — Excel Türkçe karakterleri doğru açar). Sütunlar: dosya, durum, hata,
+    süre (sn), duygu, konular, özet, her soru için bir sütun. Hücre başı =, +, -, @ ise tek tırnakla (formül
+    enjeksiyonu)."""
+    import csv
+    import io
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["dosya", "durum", "hata", "sure_sn", "duygu", "konular", "ozet", *questions])
+    for i in items:
+        answers = dict(i.answers)
+        writer.writerow([_cell(v) for v in (
+            i.filename, i.status, i.error_code or "", "" if i.duration_s is None else round(i.duration_s, 1),
+            i.sentiment or "", "; ".join(i.topics), i.summary or "", *(answers.get(q, "") for q in questions))])
+    return "﻿" + out.getvalue()
+
+
+def _cell(value) -> str:
+    text = str(value)
+    return "'" + text if text[:1] in ("=", "+", "-", "@") else text

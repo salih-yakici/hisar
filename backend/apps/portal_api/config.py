@@ -46,6 +46,8 @@ class PortalSettings(CoreSettings):
     voice_bucket: str = "voice"
     # Filigran servisi (SES S4b, AudioSeal): yoksa stüdyo seslendirmesi watermark_unavailable
     watermark_url: str | None = None
+    # Toplu iş (SES S5): kuyruktaki işin anahtarı bununla şifrelenir (voice-worker aynı sırla açar)
+    voice_batch_key_secret: str | None = None
 
     # Arama (rag-service, yalnızca iç ağ). Belirteç rag-service ile ortak sır.
     rag_service_url: str = "http://localhost:8200"
