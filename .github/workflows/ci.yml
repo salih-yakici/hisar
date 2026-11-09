@@ -51,6 +51,27 @@ jobs:
       # canlı testler pyproject'te hariç (-m 'not live')
       - run: uv run --frozen pytest -q
 
+  services:
+    name: Ayrı servisler (voice-agent, watermark)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: infra/voice-agent/uv.lock
+      # voice-agent kendi kilidiyle (Pipecat protobuf<7, ADR-089 eki); testler sahte Redis ve HTTP ile, ağ yok
+      - name: voice-agent (ruff + pytest)
+        working-directory: infra/voice-agent
+        run: uv sync --frozen && uv run --frozen ruff check . && uv run --frozen pytest -q
+      # Filigran: testi yok (gerçek doğrulama ağırlıklarla imajda); torch kurmadan, voice-agent ortamındaki ruff ve
+      # backend kurallarıyla
+      - name: watermark (ruff)
+        working-directory: infra/watermark
+        run: uv run --frozen --project ../voice-agent ruff check --config ../../backend/pyproject.toml .
+
   frontend:
     name: Ön yüz denetimleri
     runs-on: ubuntu-24.04
