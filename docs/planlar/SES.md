@@ -56,7 +56,7 @@ adımlar) → TL onayı → kod → adım başı commit.
 | S3 | Sözlük ve telaffuz | TTS: ürün adı, kısaltma, sayı okuma kuralı; STT: kurum kelimeleri (Whisper ipucu metni); bir kez tanımlanır, API ve ajanlarda geçerli |
 | S4 | Kütüphane, klonlama, rıza, filigran | Kurum sesleri (Taslak / Rıza bekliyor / Onaylı / Askıda), kullanım izni (proje, anahtar), kullanım geçmişi; sihirbaz: ses sahibine bağlantı → kendi cihazında rıza + rastgele doğrulama cümlesini sesli okuma (STT doğrular) → örnek kayıt (canlı kalite) → önizleme → ikinci yönetici onayı; geri çekme her yerde anında; her sentezde filigran + denetim; "Bu ses bizde mi üretildi?" |
 | S5 | Toplu transkripsiyon ve analitik (kodu bitti; sunucuda deneme bekliyor) | DBOS kuyruğu, yükleme / bağlı kaynak, indirimli gece penceresi; transkript + `strong` rolüyle özet, duygu, konu |
-| S6 | Ses ajanları (harness) | Asistanda "Ses kanalı": ses, araya girme, sessizlik süresi, insana aktarma; Pipecat oturumu; tarayıcıdan test çağrısı (WebSocket); STT / LLM / TTS ayrı ms göstergesi; sesli kanalda yazma aracı yok |
+| S6 | Ses ajanları (harness) (sürüyor) | Asistanda "Ses kanalı": ses, araya girme, sessizlik süresi, insana aktarma; Pipecat oturumu; tarayıcıdan test çağrısı (WebSocket); STT / LLM / TTS ayrı ms göstergesi; sesli kanalda yazma aracı yok |
 | S7 | Telefon | Asterisk (ayrı profil), müşteri SIP trunk'ı (operatör onaylı, IP izin listesi, TLS/SRTP), numara → asistan, temsilciye aktarma, kayıt varsayılan kapalı |
 | S8 | Kullanım ve maliyet | Dakika / karakter, eşzamanlı kanal – paket sınırı, zirve saat grafiği (sayaçlar S1'den birikir) |
 
@@ -105,6 +105,26 @@ Adım başı commit:
    `CallKeys.batch_key`.
 4. Ekran Ses › Toplu (yükleme, sorular, gece işareti, iş listesi ve ilerleme, kayıt başına transkript + analiz, duygu /
    konu süzgeci, CSV), belgeler, mimari harita.
+
+### S6 ayrıntısı (TL onayı 2026-11-09: Pipecat + Silero + client-js + DPDFNet; içerik saklanmaz; ilk sürüm portal)
+
+Adım başı commit:
+1. ADR-089, anayasa §8 satırları, bu plan.
+2. Asistanda "Ses kanalı": ses (hazır / tasarlanmış / klon), karşılama cümlesi, araya girme açık / kapalı, sessizlik
+   süresi, en uzun görüşme, insana aktarma cümlesi; sihirbaz adımı; harness'ta ses kanalı (yazma araçları kapalı,
+   konuşma dili kuralı).
+3. `voice-agent` süreci: Pipecat hattı (FastAPI WebSocket + protobuf, Silero VAD, `SegmentedSTTService` →
+   `Speech.transcribe`, harness'ı akışlı çağıran LLM işlemcisi, `TTSService` → `Speech.synthesize`), DPDFNet filtre
+   yuvası (sherpa-onnx, varsayılan kapalı), oturum bileti (Redis, 60 sn, tek kullanım), göç 0090 `voice_calls` (üst
+   veri), kısıtlar (`voice_calls_concurrent_per_tenant` 3, `voice_call_max_minutes` 10, platform eşzamanlılığı 8),
+   compose servisi, Traefik WebSocket yolu.
+4. Portal "Sesli dene" (asistan sayfasında): mikrofon (yankı engelleme açık), başlat / bitir, canlı yazı (kullanıcı ve
+   asistan), tur başına STT / LLM / TTS ms, araya girme göstergesi.
+5. Ölçüm (TL, sunucuda): gecikme bütçesi, filigranın cümle başına payı (aşarsa GPU planı), gürültülü kayıtla DPDFNet
+   ölçümü (Whisper hata oranı + gecikme) → filtre varsayılanı.
+
+Bilinçli sınırlar: yalnızca portal / tarayıcı (telefon S7, genel API WebSocket'i sonra); görüşmede yazma işlemi yok;
+konuşmacı ayrımı yok.
 
 **Hazır sesler (TL onayı 2026-11-09):** VoxCPM2'de adı konmuş hazır ses yok. Hazır ses = katalogda örnek kayıt
 (`catalog/voices/samples/<ad>.wav`) + YAML (`sample`, `engine_voice: hp-<ad>`, `gender: kadin | erkek`); örnek ilk

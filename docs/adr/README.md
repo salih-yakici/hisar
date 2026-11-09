@@ -3631,3 +3631,46 @@ yok, saklama 90 gün). Kurum çok sayıda kaydı yükler (portal ya da `/v1/audi
 Reddedilenler: işlemeyi portal-api'nin DBOS'unda yapmak (ağır iş web sürecinde; kullanıcı istekleri yavaşlar) ·
 kişinin 1 saatlik portal anahtarını saklamak (gece penceresine yetmez) · analizi harness ajanıyla yapmak (araç ve
 döngü gerekmiyor; tek şemalı çağrı) · bağlı kaynak (santral klasörü, SFTP) ve konuşmacı ayrımı (S7'de).
+
+## ADR-089 — Ses ajanı: Pipecat oturumu, harness beyin, DPDFNet gürültü bastırma (SES S6, 2026-11-09)
+
+**Durum:** kabul (TL: "hepsini onaylıyorum başla").
+
+**Bağlam.** Asistanla gerçek zamanlı sesli konuşma (S6 tarayıcı, S7 telefon). Zor olan modeller değil, aralarındaki
+zamanlama: ses taşıma, kullanıcının sözünü bitirdiğini anlama, araya girince konuşmayı kesme, STT → LLM → TTS akışı,
+ölçüm. Bunları kendimiz yazmak §6'ya aykırı.
+
+**Karar.**
+- **Ses oturumu: Pipecat 1.14.0** (BSD-2, Python kütüphanesi; 1.15.0 iki haftadan yeni). Ayrı sunucu yok: yeni süreç
+  `voice-agent` (voice modülü) içinde çalışır. Konuşma algılama Silero VAD (MIT, ONNX; Pipecat'in çekirdek bağımlılığı,
+  torch yok); söz sırası ve araya girme Pipecat'in tur stratejileri (araya girme varsayılan açık, asistan ayarıyla
+  kapatılır).
+- **Beyin harness olarak kalır.** Pipecat'in model döngüsü kullanılmaz; LLM adımı harness'ı (agent-service) kişinin kısa
+  ömürlü portal anahtarıyla akışlı çağıran bir işlemcidir — kural, onay, denetim, bütçe değişmez. Ses kanalında yazma
+  araçları kapalı; istemde "kısa, konuşma dilinde, madde işaretsiz" kuralı.
+- **STT / TTS mevcut voice yolundan:** Pipecat'in parçalı STT tabanı (`SegmentedSTTService`) içinde `Speech.transcribe`
+  (Whisper + kurum sözlüğü), TTS tabanı (`TTSService`, cümle birleştirme) içinde `Speech.synthesize` (filigran ve kayıt
+  aynen). TTS akmadığından ilk ses ilk cümleyle başlar.
+- **Taşıma: WebSocket** (Pipecat FastAPI WebSocket taşıyıcısı + protobuf; tarayıcıda `@pipecat-ai/client-js` +
+  `@pipecat-ai/websocket-transport`, BSD-2). Traefik'ten geçer, ek port yok. Pipecat belgeleri tarayıcı üretimi için
+  WebRTC'yi önerir; kötü ağ ölçülürse geçiş yolu kendi sunucumuzda SmallWebRTC (LiveKit gibi ayrı medya sunucusu yerine).
+- **Gürültü bastırma: DPDFNet** (Ceva, Apache-2.0; DeepFilterNet2 + çift yollu RNN, nedensel, 8 / 16 / 48 kHz) —
+  çalışma zamanı **sherpa-onnx 2.0.0** (Apache-2.0, ONNX, CPU, torch yok). Pipecat'in ses filtresi arayüzüne
+  (`BaseAudioFilter`) küçük bağdaştırıcı; varsayılan kapalı, ayarla açılır. Tarayıcıda yankı engelleme her zaman açık;
+  sunucu filtresi açıkken tarayıcının gürültü bastırması kapatılır (çift bastırma yok). Varsayılan ölçümle (Whisper hata
+  oranı + gecikme) belirlenir; telefonda (S7) 8 kHz modeli. Model dosyası sabit sürüm + SHA-256.
+- **Oturum güvenliği:** portal tek kullanımlık, 60 sn'lik bilet verir (Redis); WebSocket bu biletle `voice-agent`'a
+  bağlanır. Kısıtlar `voice_calls_concurrent_per_tenant`, `voice_call_max_minutes` (Pipecat'te belgeli üst süre yok —
+  kendi zamanlayıcımız `EndFrame`), platform geneli eşzamanlılık (`Lease`).
+- **Kayıt:** `voice_calls` yalnızca üst veri (asistan, kişi, süre, tur, STT / LLM / TTS gecikmeleri, bitiş nedeni);
+  konuşma metni ve ses tutulmaz.
+
+**Reddedilenler.** LiveKit (ayrı medya sunucusu + Redis + TURN + SIP servisi; birebir görüşmede işletim yükü fazla;
+ölçek ya da WebRTC kalitesi gerekirse yeniden değerlendirilir) · Pipecat'in kendi LLM döngüsü (harness'ın kural / onay /
+denetim katmanı atlanırdı) · DeepFilterNet (son sürüm 2023, bakım durgun) · RNNoise (kalite düşük) · Asterisk (S7;
+Pipecat için Asterisk WebSocket kanalı topluluk paketi `pipecat-asterisk` var, S7'de değerlendirilir).
+
+**Sonuç.** Yeni süreç `voice-agent`, yeni tablo `voice_calls`, backend'e pipecat-ai + sherpa-onnx, ön yüze iki npm
+paketi. Gecikme bütçesi: kullanıcı susunca ilk ses < 1,5 sn (VAD bitişi ~0,2 sn + STT + LLM ilk cümle + TTS + filigran);
+filigran CPU'da bütçeyi aşarsa GPU'ya taşınır (`Watermarker` portu değişmez).
+
