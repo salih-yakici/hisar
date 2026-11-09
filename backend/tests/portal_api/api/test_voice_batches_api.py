@@ -16,9 +16,10 @@ BOX = SecretBox("d" * 32)
 
 
 def _wire(client):
-    from apps.portal_api.wiring.voice import get_batches
+    from apps.portal_api.wiring.voice import get_batches, get_voice_limits
     store = FakeBatchStore(FakeJobs())
     client._transport.app.dependency_overrides[get_batches] = lambda: BatchService(store, FakeObjects(), Limits(), BOX)
+    client._transport.app.dependency_overrides[get_voice_limits] = lambda: Limits()     # dosya sınırı (DB'ye gitmez)
     return store
 
 

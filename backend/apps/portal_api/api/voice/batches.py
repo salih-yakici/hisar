@@ -11,12 +11,11 @@ from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.voice.detect import people
 from apps.portal_api.dependencies import get_call_keys, get_scope
 from apps.portal_api.wiring.transaction import PgTenantScope
-from apps.portal_api.wiring.voice import batch_key, get_batches
+from apps.portal_api.wiring.voice import batch_key, get_batches, get_voice_limits
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
-from modules.platform.adapters.pg_limits import PgTenantLimits
-from modules.platform.contract import CallKeys
+from modules.platform.contract import CallKeys, TenantLimits
 from modules.voice.api.batch_schemas import (
     BatchDetailOut,
     BatchIn,
@@ -82,12 +81,10 @@ async def get(batch_id: UUID, principal: Principal = Depends(current_principal),
 
 @router.post("/{batch_id}/files", response_model=BatchItemOut, status_code=201, openapi_extra=_UPLOAD)
 async def add_file(batch_id: UUID, request: Request, principal: Principal = Depends(current_principal),
-                   service: Batches = Depends(get_batches)):
+                   service: Batches = Depends(get_batches), limits: TenantLimits = Depends(get_voice_limits)):
     """Dosya sınırı kurum kısıtı `stt_file_max_bytes` (gövde okunmadan Content-Length ile)."""
     await _manage(service, principal, batch_id)
-    state = request.app.state
-    ceiling = await PgTenantLimits(state.sessions, state.limit_defaults).get(principal.tenant_id,
-                                                                             Limit.STT_FILE_MAX_BYTES)
+    ceiling = await limits.get(principal.tenant_id, Limit.STT_FILE_MAX_BYTES)
     filename, content_type, audio = await read_upload(request, ceiling, with_meta=True)
     return item_out(await service.add_file(principal.tenant_id, batch_id, filename, content_type, audio))
 
