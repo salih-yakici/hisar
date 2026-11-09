@@ -35,6 +35,11 @@ export const assistantVoicesQueryOptions = queryOptions({
   staleTime: 5 * 60_000,
 })
 
+/** Sesli dene (SES S6): tek kullanımlık görüşme bileti (60 sn); anahtar sunucuda kalır. */
+export type VoiceSession = components["schemas"]["SessionOut"]
+export const startVoiceSession = (assistantId: string) =>
+  api.post<VoiceSession>("/voice/agent/sessions", { assistant_id: assistantId })
+
 export const catalogQueryOptions = queryOptions({
   queryKey: assistantKeys.catalog,
   queryFn: ({ signal }) => api.get<Template[]>("/catalog/assistants", { signal }),

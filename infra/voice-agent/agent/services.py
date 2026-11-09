@@ -30,6 +30,7 @@ from pipecat.frames.frames import (
     TTSAudioRawFrame,
 )
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
+from pipecat.services.settings import STTSettings, TTSSettings
 from pipecat.services.stt_service import SegmentedSTTService
 from pipecat.services.tts_service import TTSService
 from pipecat.utils.time import time_now_iso8601
@@ -61,7 +62,8 @@ def _ms(start: float) -> float:
 
 class HisarSTT(SegmentedSTTService):
     def __init__(self, client: HisarClient, stats: CallStats, language: str | None = "tr", **kwargs) -> None:
-        super().__init__(**kwargs)
+        # Model ve dil voice-service'te (rol + kurum sözlüğü); Pipecat'in çalışırken değişen ayarları yok → None
+        super().__init__(settings=STTSettings(model=None, language=None), **kwargs)
         self._client, self._stats, self._language = client, stats, language
 
     def can_generate_metrics(self) -> bool:
@@ -142,7 +144,8 @@ class HisarAgent(FrameProcessor):
 
 class HisarTTS(TTSService):
     def __init__(self, client: HisarClient, voice: str, stats: CallStats, sample_rate: int = 48_000) -> None:
-        super().__init__(sample_rate=sample_rate, push_start_frame=True, push_stop_frames=True)
+        super().__init__(sample_rate=sample_rate, push_start_frame=True, push_stop_frames=True,
+                         settings=TTSSettings(model=None, voice=voice, language=None))
         self._client, self._voice, self._stats = client, voice, stats
 
     def can_generate_metrics(self) -> bool:

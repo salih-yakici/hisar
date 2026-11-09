@@ -18,6 +18,7 @@ import { TOOLS } from "../../tools"
 import type { Assistant, AssistantDraft, Template } from "../../types"
 import { EmbedPanel } from "../embed-panel"
 import { VersionsPanel } from "../lifecycle/versions"
+import { VoiceTryPanel } from "../voice-try-panel"
 import { SummaryRow, StepHead } from "./parts"
 import { definitionOf } from "./values"
 
@@ -57,6 +58,8 @@ export function StepTry({
     )
   }
   const manage = canManage && !!evaluation
+  // Ses kanalı kayıtlı tanımda açıksa (SES S6); görüşme yayındaki sürümle
+  const voice = !!assistant.definition.voice
   return (
     <>
       <StepHead
@@ -73,6 +76,7 @@ export function StepTry({
         <TabsList className="flex-wrap">
           {manage && <TabsTrigger value="onizleme">{t("Önizleme")}</TabsTrigger>}
           {manage && <TabsTrigger value="degerlendir">{t("Değerlendir")}</TabsTrigger>}
+          {voice && <TabsTrigger value="sesli">{t("Sesli dene")}</TabsTrigger>}
           <TabsTrigger value="api">{t("API ile kullan")}</TabsTrigger>
           {manage && <TabsTrigger value="gom">{t("Sitene göm")}</TabsTrigger>}
           {manage && <TabsTrigger value="versions">{t("Sürümler")}</TabsTrigger>}
@@ -83,6 +87,11 @@ export function StepTry({
           </TabsContent>
         )}
         {manage && <TabsContent value="degerlendir">{evaluation!(dirty ? draft : null)}</TabsContent>}
+        {voice && (
+          <TabsContent value="sesli">
+            <VoiceTryPanel assistant={assistant} />
+          </TabsContent>
+        )}
         <TabsContent value="api">
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">

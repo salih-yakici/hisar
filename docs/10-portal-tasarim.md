@@ -566,6 +566,13 @@ Sihirbazın "Yetenekler" adımında **Ses kanalı** kartı (tarayıcı kartını
 sussun", karşılama cümlesi, sessizlikte kapanma (sn), en uzun görüşme (dk), insana aktarma cümlesi (santrale aktarma
 telefon kanalıyla). Açıklama: görüşmede asistan işlem yapmaz. Analitik ve araç kurallarında kanal adı "Sesli görüşme".
 
+**Sesli dene:** ses kanalı açık asistanın "Dene ve yayınla" adımında sekme (erişimi olan herkes; yayındaki sürümle).
+Yayınlanmamışsa düğme kapalı ve "önce yayınla" cümlesi. "Görüşmeyi başlat" → mikrofon izni (yankı engelleme, gürültü
+bastırma açık) → durum satırı (Bağlanıyor… · Konuşabilirsin · Seni dinliyor · Asistan konuşuyor · Görüşme bitti;
+`aria-live`), araya girme sayısı, son turun süreleri (Yazıya dökme · Yanıtın ilk parçası · İlk ses, ms), canlı yazı
+(kullanıcı sağda, asistan solda; son 40 satır). Hatalar ne yapılacağını söyler: mikrofon izni / mikrofon yok / bilet
+süresi doldu (4401) / kurum sınırı dolu (4429) / servis dolu (4503) / bağlantı kesildi. Görüşme metni saklanmaz.
+
 ### Ses tasarlama (SES)
 
 "Ses › Kütüphane"de iki düğme: **Ses tasarla** ve **Kişinin sesini ekle** (S4a rıza akışı). Ses tasarla: kısa açıklama

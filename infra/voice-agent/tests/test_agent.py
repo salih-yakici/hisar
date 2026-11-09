@@ -124,3 +124,43 @@ def test_pipeline_is_built_from_pipecat_parts():
     assert {"HisarSTT", "HisarAgent", "HisarTTS"} <= set(kinds) and user_agg is not None
     assert isinstance(next(p for p in pipeline.processors if isinstance(p, HisarTTS)).sample_rate, int)
     assert HisarSTT and HisarAgent
+
+
+def test_redis_acl_allows_the_commands_redis_py_sends():
+    """redis-py `incr` / `decr` sunucuya INCRBY / DECRBY gönderir; sahte Redis bunu yakalamaz — compose'daki ACL'e bak."""
+    from pathlib import Path
+    compose = (Path(__file__).resolve().parents[2] / "compose.yml").read_text()
+    acl = next(line for line in compose.splitlines() if '"~vt:*" "~vc:*"' in line and "voiceagent" in line)
+    rules = compose.split(acl, 1)[1].splitlines()[1]
+    assert {"+getdel", "+incrby", "+decrby", "+expire"} <= set(rules.split())
+
+
+def test_library_content_logs_are_filtered():
+    """Pipecat'in DEBUG / INFO satırları (konuşma metni) yazılmaz; bizim içeriksiz INFO satırlarımız yazılır."""
+    from loguru import logger
+
+    import agent
+    seen = []
+    sink = logger.add(seen.append, filter=agent.LOG_FILTER, level="DEBUG", format="{message}")
+    try:
+        logger.patch(lambda r: r.update(name="pipecat.services.tts_service")).debug("Generating TTS [Merhaba]")
+        logger.patch(lambda r: r.update(name="pipecat.pipeline.worker")).info("bilgi")
+        logger.patch(lambda r: r.update(name="pipecat.pipeline.worker")).warning("uyarı")
+        logger.patch(lambda r: r.update(name="agent.main")).info("voice.call_ended")
+    finally:
+        logger.remove(sink)
+    assert [m.strip() for m in seen] == ["uyarı", "voice.call_ended"]
+
+
+def test_services_initialise_pipecat_settings():
+    """Pipecat her görüşmede ayarları denetler; eksik alan ERROR yazar (alarm gürültüsü). Hepsi açıkça verilir."""
+    from loguru import logger
+    seen = []
+    sink = logger.add(seen.append, level="ERROR")
+    try:
+        c = _client(lambda r: httpx.Response(204))
+        for s in (HisarSTT(c, CallStats()), HisarTTS(c, "ebru", CallStats())):
+            s._settings.validate_complete()
+    finally:
+        logger.remove(sink)
+    assert seen == []

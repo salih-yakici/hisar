@@ -19,8 +19,9 @@ FROM python:3.12.15-slim@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df27
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin hisar
 WORKDIR /app
 COPY --from=build --chmod=a+rX /app /app
+# --log-level warning: uvicorn WebSocket bağlantı satırı adresi (?t=<bilet>) INFO düzeyinde yazar; bilet loglanmaz.
 # ORT_DISABLE_TELEMETRY: ONNX Runtime'ın dışarıya (Microsoft 1DS) telemetrisi kapalı — §7.11
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 ORT_DISABLE_TELEMETRY=1
 USER 10001
 EXPOSE 8700
-CMD ["uvicorn", "agent.main:app", "--host", "0.0.0.0", "--port", "8700", "--no-access-log"]
+CMD ["uvicorn", "agent.main:app", "--host", "0.0.0.0", "--port", "8700", "--no-access-log", "--log-level", "warning"]

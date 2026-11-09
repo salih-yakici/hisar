@@ -112,7 +112,7 @@ services:
         --user rag on ">$${REDIS_RAG_PASSWORD}" "~rag:rl:*"
         -@all +incr +incrby +expire +multi +exec +discard +ping +hello +auth "+client|setinfo"
         --user voiceagent on ">$${REDIS_VOICE_AGENT_PASSWORD}" "~vt:*" "~vc:*"
-        -@all +getdel +incr +decr +expire +ping +hello +auth "+client|setinfo"
+        -@all +getdel +incrby +decrby +expire +ping +hello +auth "+client|setinfo"
         --user ops on ">$${REDIS_OPS_PASSWORD}" "~ops:*" "%R~gate:*"
         -@all +get +set +getdel +incr +incrby +expire +del +sadd +smembers +multi +exec +discard
         +ping +hello +auth "+client|setinfo" +watch +unwatch +exists +pexpire +setex +info +zcount

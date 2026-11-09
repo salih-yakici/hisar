@@ -3691,3 +3691,18 @@ backend'e girmez. Servis iş kuralı taşımaz, modül değil medya geçididir:
 - ONNX Runtime'ın Microsoft 1DS telemetrisi kapalı (`ORT_DISABLE_TELEMETRY=1` + `disable_telemetry_events()`; §7.11).
 Redis'te yeni ACL kullanıcısı `voiceagent` (yalnızca `vt:*` GETDEL, `vc:*` sayaç).
 
+**Ek 2 (2026-11-09, adım 4; TL: "client-js + kendi taşıyıcımız").** `@pipecat-ai/websocket-transport` 1.8.1 mikrofonu
+varsayılan olarak Daily SDK'sıyla (`@daily-co/daily-js`) açıyor: SDK çalışma kodunu Daily'nin CDN'inden
+(`c.daily.co/call-machine/…`) yükler, içinde Sentry var — veri binadan çıkmaz ilkesine aykırı. Paketin Daily'siz ses
+yöneticisi (`WavMediaManager`) AudioWorklet'i `blob:` adresinden yüklüyor; CSP `script-src 'self'` gevşetilmeden
+çalışmaz. Karar: yalnızca **`@pipecat-ai/client-js` 1.15.0** (BSD-2; Daily bağımlılığı yok; RTVI 2.2.0 — sunucuyla
+aynı) + kendi ince taşıyıcımız (`frontend/src/lib/voice-call`, `Transport` arayüzü): WebSocket, Pipecat protobuf
+çerçeveleri **`@protobuf-ts/runtime` 2.11.1** (Apache-2.0) ile kod üretmeden (şema `frames.proto`; bayt uyumu testle),
+mikrofon worklet'i portalın kökeninden (`/voice-call/mic-worklet.js`, 16 kHz 20 ms), asistan sesi Web Audio ile sıralı
+çalma, araya girmede kuyruk boşaltma. `@pipecat-ai/websocket-transport` kullanılmaz. CSP değişmez.
+Yerel doğrulamada düzeltilenler: redis-py `incr` / `decr` sunucuya INCRBY / DECRBY gönderir (ACL buna göre, testli);
+uvicorn WebSocket satırı bileti (`?t=`) INFO'da yazıyordu → `--log-level warning`; Pipecat DEBUG'da konuşma metnini
+yazıyordu → loguru süzgeci (kütüphaneler WARNING, `agent` INFO; testli); Pipecat servis ayarları açıkça verilir (eksik
+alan her görüşmede ERROR yazıyordu); client-js `connect()` kendi çağırdığı `initDevices` hatasını yutuyor → mikrofon
+izni bilet alınmadan önce açık `initDevices()` ile.
+

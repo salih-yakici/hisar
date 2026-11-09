@@ -26,6 +26,7 @@ import {
   setAssistantAccess,
   setAssistantAvatar,
   skillsQueryOptions,
+  startVoiceSession,
   updateAssistant,
   uploadAssistantAvatar,
   versionQueryOptions,
@@ -74,6 +75,9 @@ export const useResetAssistantAvatar = () => useInvalidatingMutation(resetAssist
 
 /** Test sohbeti: önbelleğe girmez, kaydetmeden taslakla denenebilir (docs/10). */
 export const useAssistantChat = () => useMutation({ mutationFn: chatWithAssistant })
+
+/** Sesli dene (SES S6): görüşme bileti. */
+export const useVoiceSession = () => useMutation({ mutationFn: startVoiceSession })
 
 export const useEmbed = (assistantId: string, enabled = true) =>
   useQuery({ ...embedQueryOptions(assistantId), enabled })

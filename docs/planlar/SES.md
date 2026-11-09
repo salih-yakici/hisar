@@ -121,6 +121,7 @@ Adım başı commit:
    compose servisi, Traefik WebSocket yolu.
 4. Portal "Sesli dene" (asistan sayfasında): mikrofon (yankı engelleme açık), başlat / bitir, canlı yazı (kullanıcı ve
    asistan), tur başına STT / LLM / TTS ms, araya girme göstergesi.
+   Taşıyıcı (ADR-089 ek 2): `@pipecat-ai/client-js` + kendi WebSocket taşıyıcımız (Daily SDK'sız, CSP aynen).
 5. Ölçüm (TL, sunucuda): gecikme bütçesi, filigranın cümle başına payı (aşarsa GPU planı), gürültülü kayıtla DPDFNet
    ölçümü (Whisper hata oranı + gecikme) → filtre varsayılanı.
 
