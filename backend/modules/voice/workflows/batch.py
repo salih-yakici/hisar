@@ -50,7 +50,7 @@ async def _process(tenant_id: str, batch_id: str, item_id: str) -> str:
         raise
     except Exception:  # noqa: BLE001 — hata metni DBOS'a yazılmaz; ayrıntı logda
         log.exception("voice.batch_item_error", extra={"batch_id": batch_id, "item_id": item_id})
-        await _get().fail_item(UUID(tenant_id), UUID(item_id), "processing_failed")
+        await _get().fail_item(UUID(tenant_id), UUID(item_id), "batch_item_error")
         return "failed"
 
 
@@ -73,7 +73,7 @@ async def run_batch(tenant_id: str, batch_id: str) -> str:
         try:
             outcome = await _process(tenant_id, batch_id, item_id)
         except DBOSMaxStepRetriesExceeded:
-            await _fail_item(tenant_id, item_id, "service_unavailable")
+            await _fail_item(tenant_id, item_id, "batch_item_unavailable")
             continue
         if outcome == "canceled":
             return "canceled"

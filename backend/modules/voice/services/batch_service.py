@@ -209,7 +209,7 @@ class BatchRunner:
         if stored is None:
             audio = await self._objects.get(key) if key else None
             if audio is None:
-                return ItemResult("failed", "audio_missing")
+                return ItemResult("failed", "batch_audio_missing")
             transcript = await self._speech.transcribe(caller, TranscriptionRequest(
                 audio, item.filename, content_type, response_format="verbose_json", language=batch.language,
                 timestamps=("segment",)))

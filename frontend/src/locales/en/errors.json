@@ -217,5 +217,8 @@
   "Kurumunda bitmemiş toplu iş sınırı dolu. Biri bitince ya da iptal edince tekrar dene.": "Your organization has reached its open batch limit. Try again when one finishes or is canceled.",
   "Bu toplu işe daha fazla kayıt eklenemez. Kalanlar için yeni bir iş aç.": "No more recordings can be added to this batch. Open a new batch for the rest.",
   "Toplu iş bu işlem için uygun durumda değil. Sayfayı yenileyip tekrar dene.": "The batch isn't in a state that allows this. Refresh the page and try again.",
-  "Toplu işin anahtarı geçersiz. İşi yeniden oluşturup başlat.": "The batch key is invalid. Create and start the batch again."
+  "Toplu işin anahtarı geçersiz. İşi yeniden oluşturup başlat.": "The batch key is invalid. Create and start the batch again.",
+  "Kayıt işlenirken beklenmeyen bir hata oluştu. Kaydı yeni bir işte tekrar dene.": "An unexpected error occurred while processing the recording. Try it again in a new batch.",
+  "Ses hizmeti bu kayıt için yanıt vermedi. Kaydı yeni bir işte tekrar dene.": "The speech service didn't respond for this recording. Try it again in a new batch.",
+  "Kayıt dosyası bulunamadı. Dosyayı yeniden yükle.": "The recording file wasn't found. Upload it again."
 }

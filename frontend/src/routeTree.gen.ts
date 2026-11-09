@@ -58,6 +58,8 @@ import { Route as OpsTenantsSlugRouteImport } from './routes/ops/tenants/$slug'
 import { Route as AppAnalyticsRunsIndexRouteImport } from './routes/_app/analytics_.runs.index'
 import { Route as AppAnalyticsRunsRunIdRouteImport } from './routes/_app/analytics_.runs.$runId'
 import { Route as AppAssistantsAssistantIdStatsRouteImport } from './routes/_app/assistants/$assistantId_.stats'
+import { Route as AppVoiceBatchesIndexRouteImport } from './routes/_app/voice_.batches.index'
+import { Route as AppVoiceBatchesBatchIdRouteImport } from './routes/_app/voice_.batches.$batchId'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -306,6 +308,16 @@ const AppAssistantsAssistantIdStatsRoute =
     path: '/assistants/$assistantId/stats',
     getParentRoute: () => AppRoute,
   } as any)
+const AppVoiceBatchesIndexRoute = AppVoiceBatchesIndexRouteImport.update({
+  id: '/voice_/batches/',
+  path: '/voice/batches/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppVoiceBatchesBatchIdRoute = AppVoiceBatchesBatchIdRouteImport.update({
+  id: '/voice_/batches/$batchId',
+  path: '/voice/batches/$batchId',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -355,7 +367,9 @@ export interface FileRoutesByFullPath {
   '/ops/tenants/': typeof OpsTenantsIndexRoute
   '/analytics/runs/$runId': typeof AppAnalyticsRunsRunIdRoute
   '/assistants/$assistantId/stats': typeof AppAssistantsAssistantIdStatsRoute
+  '/voice/batches/$batchId': typeof AppVoiceBatchesBatchIdRoute
   '/analytics/runs/': typeof AppAnalyticsRunsIndexRoute
+  '/voice/batches/': typeof AppVoiceBatchesIndexRoute
 }
 export interface FileRoutesByTo {
   '/onboarding': typeof OnboardingRoute
@@ -404,7 +418,9 @@ export interface FileRoutesByTo {
   '/ops/tenants': typeof OpsTenantsIndexRoute
   '/analytics/runs/$runId': typeof AppAnalyticsRunsRunIdRoute
   '/assistants/$assistantId/stats': typeof AppAssistantsAssistantIdStatsRoute
+  '/voice/batches/$batchId': typeof AppVoiceBatchesBatchIdRoute
   '/analytics/runs': typeof AppAnalyticsRunsIndexRoute
+  '/voice/batches': typeof AppVoiceBatchesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -456,7 +472,9 @@ export interface FileRoutesById {
   '/ops/tenants/': typeof OpsTenantsIndexRoute
   '/_app/analytics_/runs/$runId': typeof AppAnalyticsRunsRunIdRoute
   '/_app/assistants/$assistantId_/stats': typeof AppAssistantsAssistantIdStatsRoute
+  '/_app/voice_/batches/$batchId': typeof AppVoiceBatchesBatchIdRoute
   '/_app/analytics_/runs/': typeof AppAnalyticsRunsIndexRoute
+  '/_app/voice_/batches/': typeof AppVoiceBatchesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -508,7 +526,9 @@ export interface FileRouteTypes {
     | '/ops/tenants/'
     | '/analytics/runs/$runId'
     | '/assistants/$assistantId/stats'
+    | '/voice/batches/$batchId'
     | '/analytics/runs/'
+    | '/voice/batches/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/onboarding'
@@ -557,7 +577,9 @@ export interface FileRouteTypes {
     | '/ops/tenants'
     | '/analytics/runs/$runId'
     | '/assistants/$assistantId/stats'
+    | '/voice/batches/$batchId'
     | '/analytics/runs'
+    | '/voice/batches'
   id:
     | '__root__'
     | '/_app'
@@ -608,7 +630,9 @@ export interface FileRouteTypes {
     | '/ops/tenants/'
     | '/_app/analytics_/runs/$runId'
     | '/_app/assistants/$assistantId_/stats'
+    | '/_app/voice_/batches/$batchId'
     | '/_app/analytics_/runs/'
+    | '/_app/voice_/batches/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -965,6 +989,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAssistantsAssistantIdStatsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/voice_/batches/': {
+      id: '/_app/voice_/batches/'
+      path: '/voice/batches'
+      fullPath: '/voice/batches/'
+      preLoaderRoute: typeof AppVoiceBatchesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/voice_/batches/$batchId': {
+      id: '/_app/voice_/batches/$batchId'
+      path: '/voice/batches/$batchId'
+      fullPath: '/voice/batches/$batchId'
+      preLoaderRoute: typeof AppVoiceBatchesBatchIdRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -998,7 +1036,9 @@ interface AppRouteChildren {
   AppSkillsIndexRoute: typeof AppSkillsIndexRoute
   AppAnalyticsRunsRunIdRoute: typeof AppAnalyticsRunsRunIdRoute
   AppAssistantsAssistantIdStatsRoute: typeof AppAssistantsAssistantIdStatsRoute
+  AppVoiceBatchesBatchIdRoute: typeof AppVoiceBatchesBatchIdRoute
   AppAnalyticsRunsIndexRoute: typeof AppAnalyticsRunsIndexRoute
+  AppVoiceBatchesIndexRoute: typeof AppVoiceBatchesIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -1031,7 +1071,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppSkillsIndexRoute: AppSkillsIndexRoute,
   AppAnalyticsRunsRunIdRoute: AppAnalyticsRunsRunIdRoute,
   AppAssistantsAssistantIdStatsRoute: AppAssistantsAssistantIdStatsRoute,
+  AppVoiceBatchesBatchIdRoute: AppVoiceBatchesBatchIdRoute,
   AppAnalyticsRunsIndexRoute: AppAnalyticsRunsIndexRoute,
+  AppVoiceBatchesIndexRoute: AppVoiceBatchesIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

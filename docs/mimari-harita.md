@@ -38,6 +38,7 @@ flowchart TB
     RAG["rag-service"]
     VOICE["voice-service<br/>(ses API'si)"]
     WM["watermark<br/>(AudioSeal filigranı, CPU)"]
+    VW["voice-worker<br/>(toplu transkripsiyon)"]
     ING["ingest-worker"]
     BR["api-bridge"]
   end
@@ -64,6 +65,7 @@ flowchart TB
   TR --> PORTAL & PAPI & OPS & AGENT & RAG & VOICE & LLM & KC
   VOICE --> LLM
   VOICE --> WM
+  VW --> LLM
   PAPI --> WM
   PAPI --> AGENT
   AGENT --> LLM --> VLLM
@@ -93,6 +95,7 @@ Süreç modül değildir: bir süreç birden çok modülü barındırır, bir mo
 | **webhook-worker** | Koşu bildirimlerini kurumun sistemine iletir | `apps/agent_service/webhook_worker.py` | harness | Koşu bildirimlerini kurumun webhook'una teslim (webhook-egress üzerinden) | DBOS |
 | **rag-service** | Kurumun dokümanlarında arama yapar | `apps/rag_service` | knowledge | Arama (hibrit, yeniden sıralama), genel RAG API'si | agent-service, kurumun API'si |
 | **voice-service** | Konuşmayı yazıya, yazıyı sese çevirir (hizmet olarak) | `apps/voice_service` | voice | OpenAI uyumlu genel ses API'si: `/v1/audio/transcriptions`, `/v1/audio/speech`, `/v1/audio/voices`, `/v1/audio/normalize`, `/v1/audio/detect` (ADR-088); kurum anahtarıyla LiteLLM'in ses uçlarına; her seslendirmeye filigran | kurumun API'si (ileride ses ajanı) |
+| **voice-worker** | Toplu yüklenen kayıtları yazıya döker ve analiz eder | `apps/voice_service/worker.py` | voice | DBOS kuyruğu `voice-batch` (kurum başına bölümlü), gece penceresi; kurumun anahtarıyla STT + `strong` analizi (özet, duygu, konu, sorular); toplu iş saklaması (SES S5) | portal-api, voice-service (iş kuyruğa) |
 | **watermark** | Her seslendirmeye duyulmayan iz gömer, yüklenen seste izi okur | `infra/watermark` | voice (`Watermarker` portunun karşısı) | AudioSeal (MIT) CPU servisi: `/embed`, `/detect`; veri tutmaz, yalnızca `watermark` ağında (SES S4b) | voice-service, portal-api |
 | **ingest-worker** | Yüklenen dokümanı aranabilir parçalara çevirir | `apps/ingest_worker` | knowledge (+ conversations soru gömmesi, connections araç kataloğu gömmesi) | Doküman hattı: ayrıştır → normalize → parçala → göm → indeksle | DBOS |
 | **api-bridge** | Kurumun REST API'lerini asistan araçlarına çevirir | `apps/api_bridge` | connections | REST API bağlantılarını MCP sunucusu olarak sunar | LiteLLM MCP geçidi |
@@ -120,7 +123,7 @@ outbox olayıyla yayılır (B4); altyapı port arkasında (B5).
 | **connections** | Dış sistem bağlantıları ve oradaki kurallar | MCP ve REST bağlantıları, araç kataloğu, **kurum araç kuralları** (izin / onay / reddet / kendisi yapsın / ikinci kişi), kullanıcı başına kimlik (OAuth) | `mcp_connections` `mcp_tools` `api_connections` `tool_rules` `mcp_user_links` | evet |
 | **sandbox** | Kod ve tarayıcıyı yalıtılmış çalıştırır | Yalıtılmış kod, tarayıcı, ağ çıkışı, çalışma alanı | `tenant_sandbox_domains` `tenant_sandbox_internet` | evet |
 | **conversations** | Portal sohbetlerinin kaydı ve içgörüsü | Portal konuşmaları, ekler, geri bildirim, soru içgörüleri, konuşma özeti | `conversations` `conversation_messages` `message_feedback` `question_*` | portal içinde |
-| **voice** | Ses platformu: STT / TTS hizmeti, ses kataloğu, sözlük, kurum sesleri (klon: rıza + dört göz + geri çekme), her seslendirmede filigran + kayıt, "Bu ses bizde mi üretildi?" (ileride toplu transkripsiyon, ses ajanı, santral) | Ses rolleri (`stt` / `tts`) ve ses kayıt defteri (`SpeakerRegistry`, vLLM-Omni) inference'tan; modele özgü fark `SpeechEngine` bağdaştırıcısında (`models.toml` `family`); örnekler `voice` kovasında; filigran `Watermarker` portu (AudioSeal servisi) | `voice_lexicon_entries` (S3), `voice_profiles`, `voice_consents` (S4a), `voice_syntheses` (S4b) | **evet** |
+| **voice** | Ses platformu: STT / TTS hizmeti, ses kataloğu, sözlük, kurum sesleri (klon: rıza + dört göz + geri çekme), her seslendirmede filigran + kayıt, "Bu ses bizde mi üretildi?", toplu transkripsiyon ve analiz (ileride ses ajanı, santral) | Ses rolleri (`stt` / `tts`) ve ses kayıt defteri (`SpeakerRegistry`, vLLM-Omni) inference'tan; modele özgü fark `SpeechEngine` bağdaştırıcısında (`models.toml` `family`); örnekler `voice` kovasında; filigran `Watermarker` portu (AudioSeal servisi) | `voice_lexicon_entries` (S3), `voice_profiles`, `voice_consents` (S4a), `voice_syntheses` (S4b), `voice_batches`, `voice_batch_items` (S5) | **evet** |
 | **marketplace** | Hazır ajan paketlerinin dağıtımı (kapalı) | Mühürlü ajan paketleri, kurulum (kapalı altyapı) | `publishers` `agent_packages` `installations` | evet |
 
 Paylaşılan çekirdek `hisar_core`: yapılandırma, DB oturumu ve kiracı bağlamı, hata biçimi, Principal, log, metrik,
@@ -279,6 +282,8 @@ onaylı · göçsüz şema yok · kısıtlar yapılandırmadan (`limits.toml` �
 
 | Commit | Ne | Nereye dokundu |
 |---|---|---|
+| SES S5 (2026-11-09) | **Toplu transkripsiyon ve analiz** (ADR-088 eki): `voice-worker`, `voice_batches` / `voice_batch_items`, `/v1/audio/batches`, Ses › Toplu, inference `ChatGateway` | voice, inference, platform (`CallKeys.batch_key`), portal-api, Traefik, objectstore (`voice-worker`) |
+| SES hazır sesler (2026-11-09) | Katalog sesine örnek kayıt ve tını; ilk kullanımda modelin ses kayıt defterine | voice |
 | SES S4b (2026-11-09) | **Ses filigranı** (ADR-088 eki): AudioSeal servisi, `voice_syntheses`, `/v1/audio/detect`, Ses › Doğrulama, kullanım geçmişi | voice, watermark (yeni CPU konteyneri), portal-api, ingest-worker (saklama), Traefik |
 | SES S4a (2026-11-08) | **Kurum sesleri** (klon): rıza sayfası, dört göz, geri çekme; vLLM-Omni ses kayıt defteri | voice, inference (`SpeakerRegistry`), portal-api, objectstore (`voice` kovası) |
 | SES S1 (2026-11-07) | **Ses hizmeti** (ADR-088): `voice` modülü, `voice-service`, Whisper turbo + VoxCPM2 | inference (ses rolleri, AudioGateway), voice, Traefik `/v1/audio/*`, GPU (0,92 pay) |
@@ -341,6 +346,11 @@ voice-service -> litellm | HTTP | ses: transkripsiyon (stt), seslendirme (tts), 
 voice-service -> postgres | SQL | kurum kısıtları (platform sözleşmesi), kurum sesleri, seslendirme kaydı
 voice-service -> watermark | HTTP (iç ağ) | filigran gömme (her seslendirme) ve okuma (/v1/audio/detect)
 portal-api -> watermark | HTTP (iç ağ) | stüdyo / önizleme seslendirmesine filigran, Ses › Doğrulama
+portal-api -> dbos | Postgres | toplu ses işi kuyruğa (voice-batch), satırla aynı transaction'da
+voice-service -> dbos | Postgres | toplu ses işi kuyruğa (API)
+voice-worker -> litellm | HTTP | toplu iş: transkripsiyon (stt) + analiz (strong, JSON şeması), işin şifreli anahtarıyla
+voice-worker -> objectstore | S3 | toplu iş sesi ve transkripti (voice/*/batches/*)
+voice-worker -> postgres | SQL (RLS) | voice_batches, voice_batch_items, DBOS
 litellm -> vllm | HTTP | çıkarım (sunucu); yerelde ollama
 litellm -> mcp-egress | HTTP | dış MCP sunucuları (Jira, …)
 litellm -> api-bridge | HTTP (MCP) | REST bağlantıları MCP olarak

@@ -55,7 +55,7 @@ adımlar) → TL onayı → kod → adım başı commit.
 | S2 | Ses Stüdyosu + Türkçe okunuş | Türkçe metin düzeltme (tutar, tarih, saat, kısaltma, IP) ve okunuş önizlemesi; TTS denemesi (ses, hız, ton); STT (mikrofon / dosya, kelime zamanlaması, güven); "Kodu göster" (curl / Python); magenta vurgu |
 | S3 | Sözlük ve telaffuz | TTS: ürün adı, kısaltma, sayı okuma kuralı; STT: kurum kelimeleri (Whisper ipucu metni); bir kez tanımlanır, API ve ajanlarda geçerli |
 | S4 | Kütüphane, klonlama, rıza, filigran | Kurum sesleri (Taslak / Rıza bekliyor / Onaylı / Askıda), kullanım izni (proje, anahtar), kullanım geçmişi; sihirbaz: ses sahibine bağlantı → kendi cihazında rıza + rastgele doğrulama cümlesini sesli okuma (STT doğrular) → örnek kayıt (canlı kalite) → önizleme → ikinci yönetici onayı; geri çekme her yerde anında; her sentezde filigran + denetim; "Bu ses bizde mi üretildi?" |
-| S5 | Toplu transkripsiyon ve analitik (sürüyor) | DBOS kuyruğu, yükleme / bağlı kaynak, indirimli gece penceresi; transkript + `strong` rolüyle özet, duygu, konu |
+| S5 | Toplu transkripsiyon ve analitik (kodu bitti; sunucuda deneme bekliyor) | DBOS kuyruğu, yükleme / bağlı kaynak, indirimli gece penceresi; transkript + `strong` rolüyle özet, duygu, konu |
 | S6 | Ses ajanları (harness) | Asistanda "Ses kanalı": ses, araya girme, sessizlik süresi, insana aktarma; Pipecat oturumu; tarayıcıdan test çağrısı (WebSocket); STT / LLM / TTS ayrı ms göstergesi; sesli kanalda yazma aracı yok |
 | S7 | Telefon | Asterisk (ayrı profil), müşteri SIP trunk'ı (operatör onaylı, IP izin listesi, TLS/SRTP), numara → asistan, temsilciye aktarma, kayıt varsayılan kapalı |
 | S8 | Kullanım ve maliyet | Dakika / karakter, eşzamanlı kanal – paket sınırı, zirve saat grafiği (sayaçlar S1'den birikir) |

@@ -42,3 +42,29 @@ export const toVoiceBody = (v: VoiceProfileForm) => ({
   description: v.description.trim(),
   allowed_keys: v.allowedKeys,
 })
+
+const questionLines = (text: string) =>
+  text
+    .split("\n")
+    .map((q) => q.trim())
+    .filter(Boolean)
+
+/** Toplu iş formu (backend `clean_draft` ile hizalı: ad 1–80, en çok 5 soru, soru ≤ 200, dil tr · en · algıla). */
+export const batchSchema = z.object({
+  name: z.string().trim().min(1, k("İşe bir ad ver.")).max(80, k("Ad en fazla 80 karakter.")),
+  language: z.enum(["tr", "en", "auto"]),
+  questions: z
+    .string()
+    .refine((v) => questionLines(v).length <= 5, k("En çok 5 soru yazabilirsin."))
+    .refine((v) => questionLines(v).every((q) => q.length <= 200), k("Her soru en fazla 200 karakter.")),
+  night: z.boolean(),
+})
+
+export type BatchForm = z.input<typeof batchSchema>
+
+export const toBatchBody = (v: BatchForm) => ({
+  name: v.name.trim(),
+  language: v.language === "auto" ? null : v.language,
+  questions: questionLines(v.questions),
+  night: v.night,
+})

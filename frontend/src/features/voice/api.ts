@@ -1,7 +1,13 @@
 import { queryOptions } from "@tanstack/react-query"
 
 import { api, apiBlob, apiUpload } from "@/lib/api-client"
+import { API_BASE } from "@/lib/auth-urls"
 import type {
+  Batch,
+  BatchDetail,
+  BatchInput,
+  BatchItem,
+  BatchTranscript,
   ConsentLink,
   ConsentView,
   Detection,
@@ -27,6 +33,9 @@ export const voiceKeys = {
   library: ["voice", "library"] as const,
   consent: (token: string) => ["voice", "consent", token] as const,
   usage: (id: string) => ["voice", "library", id, "usage"] as const,
+  batches: ["voice", "batches"] as const,
+  batch: (id: string) => ["voice", "batches", id] as const,
+  transcript: (batch: string, item: string) => ["voice", "batches", batch, "transcript", item] as const,
   apiKeys: ["api-keys"] as const,
 }
 
@@ -133,3 +142,39 @@ export const submitSample = ({ token, file }: { token: string; file: File }) =>
 
 export const declineConsent = (token: string) =>
   api.post<void>("/voice/consent/decline", undefined, { headers: consentHeaders(token) })
+
+/** Toplu transkripsiyon (S5): taslak → kayıt ekle (tek tek) → başlat; işlenirken liste ve ayrıntı yenilenir. */
+const batchPath = (id: string) => `/voice/batches/${encodeURIComponent(id)}`
+
+export const batchesQueryOptions = queryOptions({
+  queryKey: voiceKeys.batches,
+  queryFn: ({ signal }) => api.get<Batch[]>("/voice/batches", { signal }),
+})
+
+export const batchQueryOptions = (id: string) =>
+  queryOptions({
+    queryKey: voiceKeys.batch(id),
+    queryFn: ({ signal }) => api.get<BatchDetail>(batchPath(id), { signal }),
+  })
+
+export const transcriptQueryOptions = (batch: string, item: string) =>
+  queryOptions({
+    queryKey: voiceKeys.transcript(batch, item),
+    queryFn: ({ signal }) =>
+      api.get<BatchTranscript>(`${batchPath(batch)}/items/${encodeURIComponent(item)}/transcript`, { signal }),
+    staleTime: Infinity,
+  })
+
+export const createBatch = (body: BatchInput) => api.post<Batch>("/voice/batches", body)
+
+export const addBatchFile = ({ id, file }: { id: string; file: File }) =>
+  apiUpload<BatchItem>(`${batchPath(id)}/files`, file)
+
+export const startBatch = (id: string) => api.post<Batch>(`${batchPath(id)}/start`)
+
+export const cancelBatch = (id: string) => api.post<Batch>(`${batchPath(id)}/cancel`)
+
+export const deleteBatch = (id: string) => api.delete<void>(batchPath(id))
+
+/** CSV adresi (oturum çereziyle indirilir). */
+export const batchCsvUrl = (id: string) => `${API_BASE}${batchPath(id)}/results.csv`

@@ -570,6 +570,21 @@ nadiren çakışabilir. Kurum üyesi kullanır.
 
 Kütüphane kartında (yönetici; onay bekleyen, onaylı, askıda, geri çekilmiş ses) "Kullanım geçmişi" açılır: son 50
 seslendirme (zaman, kanal, kim, süre, karakter); hiç kullanılmadıysa tek cümle.
+
+### Toplu transkripsiyon (SES S5)
+
+"Ses › Toplu" (`/voice/batches`): iş kartları — ad, durum rozeti (Taslak / Gece bekliyor / Sırada / İşleniyor / Bitti /
+Durdu / İptal edildi), açan kişi ve tarih, ilerleme çubuğu ("7 / 10 kayıt işlendi, 1 başarısız"); boş durumda
+ne işe yaradığı + "İlk toplu işini oluştur". "Yeni toplu iş" formu: ad, konuşma dili (Türkçe / İngilizce / algıla),
+her satıra bir soru (en çok 5), "Gece işle" → oluşturunca işin sayfasına.
+
+İşin sayfası (`/voice/batches/$batchId`, süzgeç adreste: `?sentiment=&topic=`): durum, gece başlama zamanı, durma
+nedeni, sorular, ilerleme; taslakta "Kayıt ekle" (çoklu seçim, dosyalar tek tek yüklenir, "3 / 10 kayıt
+yükleniyor…") ve "Başlat" (gece işaretliyse "Gece işlenmek üzere başlat"). İşlenirken sayfa 5 sn'de bir yenilenir,
+ekran kilitlenmez. Kayıt satırı: dosya, durum, duygu rozeti, süre, özet, konu etiketleri; "Cevaplar ve transkript"
+açılır (soru → cevap, zaman damgalı transkript, uzun kayıtta kesme notu). Duygu ve konu süzgeci, "CSV indir", "İptal
+et", "Sil" (satır içi onay, odak Vazgeç'te). Okuma kurum üyesi; kayıt ekleme, başlatma, iptal ve silme işi açan ya
+da yönetici (arayüz kolaylığı; yetki backend'de).
 Geçersiz bağlantıda tek ve aynı açıklama. Mikrofon izni yoksa ne yapılacağı yazılı.
 
 ### Kullanım

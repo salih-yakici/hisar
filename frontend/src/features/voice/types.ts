@@ -17,6 +17,19 @@ export type PhraseCheck = S["PhraseCheckOut"]
 export type Synthesis = S["SynthesisOut"]
 export type Detection = S["DetectionOut"]
 export type DetectOrigin = "tenant" | "other" | "unknown" | "none"
+export type Batch = S["PortalBatchOut"]
+export type BatchDetail = S["PortalBatchDetailOut"]
+export type BatchItem = S["BatchItemOut"]
+export type BatchInput = S["BatchIn"]
+export type BatchStatus = "draft" | "waiting_window" | "queued" | "running" | "done" | "failed" | "canceled"
+export type Sentiment = "olumlu" | "notr" | "olumsuz"
+
+/** Kaydın transkripti (verbose_json). */
+export interface BatchTranscript {
+  text: string
+  duration?: number | null
+  segments?: { id: number; start: number; end: number; text: string }[] | null
+}
 export type VoiceStatus = "draft" | "consent_pending" | "approval_pending" | "approved" | "suspended" | "revoked"
 export type VoiceAction = "approve" | "suspend" | "resume" | "revoke"
 

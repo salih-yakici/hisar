@@ -1221,6 +1221,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `batch_limit` | 409 | Toplu iş (SES S5): kurumda bitmemiş iş sınırı (`voice_batches_per_tenant`) dolu |
 | `batch_file_limit` | 409 | Toplu iş: kayıt sınırı (`voice_batch_files_max`) dolu |
 | `invalid_batch_state` | 409 | Toplu iş bu işlem için uygun durumda değil (ör. başlamış işe kayıt eklemek, işlenen işi silmek) |
+| `batch_item_error` · `batch_item_unavailable` · `batch_audio_missing` | — | Toplu iş kaydının hata kodu (yanıt değil, `BatchItem.error_code`): beklenmeyen hata · ses hizmeti denemelere rağmen yanıt vermedi · kayıt dosyası depoda yok |
 | `batch_key_invalid` | 403 | Toplu işin şifreli anahtarı çözülemedi ya da başka kuruma ait (iş durur) |
 | `chat_model_not_allowed` | 403 | Toplu analiz (SES S5): kurumun `strong` modeline erişimi yok |
 | `invalid_model_output` | 502 | Toplu analiz: model JSON şemasına uymayan yanıt verdi (kayıt "analiz başarısız") |
