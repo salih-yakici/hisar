@@ -8355,6 +8355,8 @@ export interface components {
         VoiceOut: {
             /** Description */
             description: string;
+            /** Gender */
+            gender?: string | null;
             /** Id */
             id: string;
             /** Kind */

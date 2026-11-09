@@ -1,13 +1,19 @@
 """Ses kataloğu (ADR-088): `catalog/voices/*.yaml`. Her ses bir model ailesine aittir; modeldeki adı
-(`engine_voice`) dışarı verilmez. Saf ayrıştırma ve doğrulama."""
+(`engine_voice`) dışarı verilmez. Saf ayrıştırma ve doğrulama.
+
+Hazır ses (SES S4, TL 2026-11-09): `sample` verilmişse sesin örnek kaydı katalogdadır (`catalog/voices/samples/`,
+yapay — ses tasarımıyla üretilmiş ya da rızası alınmış kayıt); ilk kullanımda modelin ses kayıt defterine
+`engine_voice` adıyla yüklenir (kurum sesleriyle aynı yol). Kayıt defteri olmayan kurulumda bu sesler listelenmez."""
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
 
-from modules.voice.contract import DEFAULT_VOICE, VOICE_TAGS, Voice
+from modules.voice.contract import DEFAULT_VOICE, VOICE_GENDERS, VOICE_TAGS, Voice
 
 _ID = re.compile(r"[a-z0-9][a-z0-9_-]{1,39}")
+_SAMPLE = re.compile(r"samples/[a-z0-9][a-z0-9_-]{0,59}\.wav")
+_ENGINE = re.compile(r"[a-z0-9][a-z0-9_-]{1,62}")
 
 
 class VoiceCatalogError(ValueError):
@@ -19,6 +25,8 @@ class CatalogVoice:
     voice: Voice
     family: str
     engine_voice: str
+    sample: str | None = None                # katalog klasörüne göre yol (samples/<ad>.wav)
+    sample_audio: bytes | None = None        # yükleyici doldurur (yaml_voices)
 
 
 def parse_voices(items: list[tuple[str, dict]]) -> list[CatalogVoice]:
@@ -34,8 +42,19 @@ def parse_voices(items: list[tuple[str, dict]]) -> list[CatalogVoice]:
         for field in ("name", "family", "engine_voice", "language"):
             if not isinstance(raw.get(field), str) or not raw[field].strip():
                 raise VoiceCatalogError(f"{source}: {field} gerekli")
-        voice = Voice(sid, raw["name"].strip(), str(raw.get("description") or "").strip(), tags, raw["language"])
-        out[sid] = CatalogVoice(voice, raw["family"], raw["engine_voice"])
+        gender = raw.get("gender")
+        if gender is not None and gender not in VOICE_GENDERS:
+            raise VoiceCatalogError(f"{source}: gender {VOICE_GENDERS} içinden olmalı")
+        sample = raw.get("sample")
+        if sample is not None:
+            if not isinstance(sample, str) or not _SAMPLE.fullmatch(sample):
+                raise VoiceCatalogError(f"{source}: sample samples/<ad>.wav olmalı")
+            if not _ENGINE.fullmatch(raw["engine_voice"]) or raw["engine_voice"].startswith("hv"):
+                raise VoiceCatalogError(f"{source}: örnekli sesin engine_voice'u küçük harf/rakam, 'hv' ile "
+                                        "başlamaz (kurum seslerinin öneki)")
+        voice = Voice(sid, raw["name"].strip(), str(raw.get("description") or "").strip(), tags, raw["language"],
+                      gender=gender)
+        out[sid] = CatalogVoice(voice, raw["family"], raw["engine_voice"], sample)
     return list(out.values())
 
 

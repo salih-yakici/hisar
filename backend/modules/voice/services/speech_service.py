@@ -61,7 +61,8 @@ class SpeechService:
         return Availability(self._transcriber is not None, self._synthesizer is not None)
 
     async def voices(self, caller: ApiKeyIdentity) -> list[Voice]:
-        presets = [v.voice for v in self._voices.values()]
+        registry = self._speakers is not None and self._speakers.available
+        presets = [v.voice for v in self._voices.values() if v.sample_audio is None or registry]
         if self._library is None or self._speakers is None or self._synthesizer is None:
             return presets
         clones = [_clone(r) for r in await self._library.approved(caller.tenant_id) if _allowed(r, caller)]
@@ -93,6 +94,10 @@ class SpeechService:
             request = replace(request, text=to_spoken(request.text, await self._entries(caller)).spoken)
         if clone is not None:           # durum her istekte okundu (geri çekme anında); ad defterde yoksa yüklenir
             await self._speakers.ensure(clone.engine_voice, clone.sample_key, clone.profile.id)
+        elif preset.sample_audio is not None:   # örnekli hazır ses: örnek katalogdan, ilk kullanımda deftere
+            if self._speakers is None:
+                raise AppError("speech_unavailable", 503, "Bu ses bu kurulumda seslendirilemez")
+            await self._speakers.ensure_preset(preset.engine_voice, preset.sample_audio)
         engine_voice = clone.engine_voice if clone is not None else preset.engine_voice
         audio = await _collect(await self._synthesizer.synthesize(
             caller.key, replace(request, response_format="wav"), engine_voice))

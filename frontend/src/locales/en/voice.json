@@ -182,5 +182,8 @@
   "Kullanım geçmişi": "Usage history",
   "Bu ses henüz seslendirmede kullanılmadı.": "This voice hasn't been used for synthesis yet.",
   "Ses doğrulama": "Audio verification",
-  "Bir ses kaydının Hisar'da, kurumunuzda üretilip üretilmediğine bak.": "Check whether a recording was made in Hisar, in your organization."
+  "Bir ses kaydının Hisar'da, kurumunuzda üretilip üretilmediğine bak.": "Check whether a recording was made in Hisar, in your organization.",
+  "kadın": "female",
+  "erkek": "male",
+  "{{name}} ({{gender}})": "{{name}} ({{gender}})"
 }

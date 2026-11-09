@@ -12013,6 +12013,17 @@
             "title": "Description",
             "type": "string"
           },
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
           "id": {
             "title": "Id",
             "type": "string"

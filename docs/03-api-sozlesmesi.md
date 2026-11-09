@@ -1376,7 +1376,7 @@ POST /v1/audio/speech {input, voice? (varsayılan "varsayilan"), response_format
                        varsayılan wav), speed? (0.25–4.0), normalize? (varsayılan true), model?}
                                 → ses gövdesi (Content-Type biçime göre)
 POST /v1/audio/normalize {input} → {input, spoken, changes: [{start, end, original, spoken}]}  (model çağrısı yok)
-GET  /v1/audio/voices           → {voices: [{id, name, description, tags, language, type}]}   # type: preset · clone (kurum sesi, id = UUID; anahtar izinliyse)
+GET  /v1/audio/voices           → {voices: [{id, name, description, tags, language, type, gender}]}   # type: preset · clone (kurum sesi, id = UUID; anahtar izinliyse); gender: hazır seste kadin · erkek
 POST /v1/audio/detect           multipart: file (WAV, FLAC, MP3, OGG)
                                 → {watermarked, probability, origin, duration_ms, matches: [Synthesis]}
 ```

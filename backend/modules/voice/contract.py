@@ -18,6 +18,7 @@ TRANSCRIPT_FORMATS = ("json", "text", "srt", "verbose_json", "vtt")      # OpenA
 TIMESTAMP_GRANULARITIES = ("word", "segment")                          # yalnızca verbose_json ile
 VOICE_TAGS = ("cagri_merkezi", "duyuru", "anlatim")                    # ses kataloğu kullanım alanları
 DEFAULT_VOICE = "varsayilan"                                           # katalogda her zaman bulunan ses
+VOICE_GENDERS = ("kadin", "erkek")                                     # hazır sesin ses tınısı (seçicide gösterilir)
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,7 @@ class Voice:
     tags: tuple[str, ...]
     language: str
     kind: str = "preset"
+    gender: str | None = None                # hazır seste kadin · erkek (VOICE_GENDERS); kurum sesinde yok
 
 
 @dataclass(frozen=True)

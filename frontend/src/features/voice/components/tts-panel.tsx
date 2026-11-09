@@ -16,6 +16,8 @@ import type { Voice } from "../types"
 import { CodeDialog } from "./code-dialog"
 import { ReadingPreview } from "./reading-preview"
 
+const GENDERS: Record<string, string> = { kadin: k("kadın"), erkek: k("erkek") }
+
 const TAGS: Record<string, string> = {
   cagri_merkezi: k("Çağrı merkezi"),
   duyuru: k("Duyuru"),
@@ -70,7 +72,11 @@ export function TtsPanel({ voices }: { voices: Voice[] }) {
           <NativeSelect id={ids.voice} value={voice} onChange={(e) => setVoice(e.target.value)}>
             {voices.map((v) => (
               <option key={v.id} value={v.id}>
-                {v.kind === "clone" ? t("{{name}} (kurum sesi)", { name: v.name }) : v.name}
+                {v.kind === "clone"
+                  ? t("{{name}} (kurum sesi)", { name: v.name })
+                  : v.gender
+                    ? t("{{name}} ({{gender}})", { name: v.name, gender: t(GENDERS[v.gender] ?? v.gender) })
+                    : v.name}
               </option>
             ))}
           </NativeSelect>

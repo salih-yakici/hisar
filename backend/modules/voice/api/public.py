@@ -66,6 +66,7 @@ class VoicePublic(BaseModel):
     tags: list[str]
     language: str
     type: str                   # preset (hazır) · clone (kurum sesi; id sesin UUID'si)
+    gender: str | None = None   # hazır seste kadin · erkek
 
 
 class VoicesOut(BaseModel):
@@ -103,7 +104,7 @@ def detection_out(d: Detection) -> DetectionOut:
 @router.get("/voices", response_model=VoicesOut)
 async def voices(identity: ApiKeyIdentity = Depends(api_key), service: Speech = Depends(speech)):
     return VoicesOut(voices=[VoicePublic(id=v.id, name=v.name, description=v.description, tags=list(v.tags),
-                                         language=v.language, type=v.kind)
+                                         language=v.language, type=v.kind, gender=v.gender)
                                 for v in await service.voices(identity)])
 
 

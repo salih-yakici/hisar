@@ -89,6 +89,18 @@ ilk tüketicisiyle (S6 ses ajanı) eklenir — bugün seslendirme durumu her ist
 3. Portal uçları (`/api/voice/detect`, sesin kullanım geçmişi) ve ekranlar: Ses › Doğrulama (dosya yükle), kütüphane
    ayrıntısında kullanım geçmişi. Belgeler, mimari harita.
 
+**Hazır sesler (TL onayı 2026-11-09):** VoxCPM2'de adı konmuş hazır ses yok. Hazır ses = katalogda örnek kayıt
+(`catalog/voices/samples/<ad>.wav`) + YAML (`sample`, `engine_voice: hp-<ad>`, `gender: kadin | erkek`); örnek ilk
+kullanımda modelin ses kayıt defterine yüklenir (kurum sesleriyle aynı yol), her istekte aynı ses. Kayıt defteri
+olmayan kurulumda (yerel) listelenmez. Örnek üretimi (sunucuda, TL):
+1. Ses tasarımı denemesi: metnin başına parantez içinde tarif, ör. `(Genç bir kadın, sıcak ve sakin bir ses)Merhaba…`,
+   `normalize: false` ile `/v1/audio/speech`; her tarif için birkaç deneme, iki farklı ses duyuluyorsa yol çalışıyor
+   (parantez okunuyorsa tarif modele ulaşmıyor — seçenekler TL'ye, yama yok). Türkçe tarif işe yaramazsa İngilizce
+   tarif, okunan metin Türkçe.
+2. En iyi deneme 10–20 sn, temiz, tek kanal WAV olarak `samples/<ad>.wav`; YAML dosyası; commit → güncelleme.
+Önerilen adlar: Elif (kadın, sıcak, çağrı merkezi), Zeynep (kadın, net, duyuru), Mert (erkek, kurumsal), Can (erkek,
+genç, anlatım).
+
 Sıra: S1 → S8 tablo sırasıyla (S8, S5'ten sonra). Demo önceliği ses ajanıysa S3'ten sonra S6'ya geçilebilir.
 
 Aday hazır çözümler (aşamasında lisans ve olgunluk doğrulanarak TL'ye): filigran AudioSeal (MIT), konuşmacı ayrımı
