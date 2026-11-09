@@ -23,8 +23,10 @@ export type TurnMetrics = { stt?: number; llm?: number; tts?: number }
 export function mergeMetrics(prev: TurnMetrics, data: PipecatMetricsData): TurnMetrics {
   const next = { ...prev }
   const ms = (v: number) => Math.round(v * 1000)
-  for (const m of data.processing ?? []) if (m.processor.startsWith("HisarSTT")) next.stt = ms(m.value)
-  for (const m of data.ttfb ?? []) {
+  // Pipecat görüşme başında her işlemci için 0 gönderir: ölçüm değil, yok sayılır
+  const real = (list: PipecatMetricsData["ttfb"]) => (list ?? []).filter((m) => m.value > 0)
+  for (const m of real(data.processing)) if (m.processor.startsWith("HisarSTT")) next.stt = ms(m.value)
+  for (const m of real(data.ttfb)) {
     if (m.processor.startsWith("HisarAgent")) next.llm = ms(m.value)
     else if (m.processor.startsWith("HisarTTS")) next.tts = ms(m.value)
   }

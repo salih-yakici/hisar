@@ -81,7 +81,7 @@ async def test_clients_send_key_channel_and_parse_stream():
     await c.record_call({"turns": 1})
     assert all(auth == "Bearer sk" for _, auth, _ in seen)
     chat_body = json.loads(seen[2][2])
-    assert chat_body["metadata"] == {"hisar_channel": "voice"} and chat_body["model"] == "destek" and chat_body["stream"]
+    assert chat_body["metadata"] == {"hisar_channel": "voice"} and chat_body["model"] == "assistant:destek" and chat_body["stream"]
     assert json.loads(seen[1][2])["response_format"] == "pcm" and seen[3][0] == "/internal/voice/calls"
 
 

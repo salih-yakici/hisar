@@ -30,6 +30,8 @@ describe("sesli dene", () => {
       }
     )
     expect(m).toEqual({ stt: 420, llm: 900, tts: 700 })
+    // Görüşme başındaki sıfırlar ölçüm sayılmaz
+    expect(mergeMetrics({}, { ttfb: [{ processor: "HisarAgent#0", value: 0 }] })).toEqual({})
   })
 
   it("kapanış kodu ne yapılacağını söyler", () => {

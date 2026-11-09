@@ -48,7 +48,9 @@ class HisarClient:
 
     async def chat(self, assistant: str, messages: list[dict]) -> AsyncIterator[str]:
         """Harness'ın akışlı cevabı (OpenAI SSE). Kanal `voice`: yalnızca portal anahtarıyla geçerli."""
-        body = {"model": assistant, "messages": messages, "stream": True, "metadata": {"hisar_channel": "voice"}}
+        # agent-service asistanı "assistant:<kısa ad>" model adıyla tanır (portal model_name ile aynı)
+        body = {"model": f"assistant:{assistant}", "messages": messages, "stream": True,
+                "metadata": {"hisar_channel": "voice"}}
         request = self._http.build_request("POST", f"{self._agent}/v1/chat/completions", json=body, timeout=120,
                                            headers=self._auth)
         r = await self._http.send(request, stream=True)
