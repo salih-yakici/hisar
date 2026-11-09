@@ -3670,6 +3670,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/voice/design": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create
+         * @description Seçilen aday kurum sesi olur ve onay bekler (oluşturan onaylayamaz).
+         */
+        post: operations["create_voice_design_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice/design/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Candidates
+         * @description Model rastgele sesler üretir (kurumun saatlik sınırı `voice_design_candidates_per_hour`); aday 1 saat geçerli.
+         */
+        post: operations["candidates_voice_design_candidates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice/design/candidates/{candidate_id}/audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Candidate Audio */
+        get: operations["candidate_audio_voice_design_candidates__candidate_id__audio_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/voice/detect": {
         parameters: {
             query?: never;
@@ -4703,6 +4760,24 @@ export interface components {
             /** Truncated */
             truncated: boolean;
         };
+        /** CandidateOut */
+        CandidateOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Seconds */
+            seconds: number;
+        };
+        /** CandidatesIn */
+        CandidatesIn: {
+            /**
+             * Count
+             * @default 3
+             */
+            count: number;
+        };
         /** CardLabelsOut */
         CardLabelsOut: {
             /** Fields */
@@ -5329,6 +5404,25 @@ export interface components {
             target: "draft" | "production" | "test" | "eval";
             /** Version */
             version?: number | null;
+        };
+        /** DesignIn */
+        DesignIn: {
+            /** Allowed Keys */
+            allowed_keys?: string[];
+            /**
+             * Candidate Id
+             * Format: uuid
+             */
+            candidate_id: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Gender */
+            gender: string;
+            /** Name */
+            name: string;
         };
         /** DetectionOut */
         DetectionOut: {
@@ -8652,11 +8746,18 @@ export interface components {
             created_at: string;
             /** Description */
             description: string;
+            /** Gender */
+            gender?: string | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
+            /**
+             * Kind
+             * @default clone
+             */
+            kind: string;
             /** Name */
             name: string;
             /** Owner Name */
@@ -16026,6 +16127,103 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_voice_design_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    candidates_voice_design_candidates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CandidatesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    candidate_audio_voice_design_candidates__candidate_id__audio_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/wav": unknown;
+                };
             };
             /** @description Validation Error */
             422: {

@@ -53,6 +53,8 @@ class VoiceProfileOut(BaseModel):
     revoked_at: datetime | None
     consent: ConsentOut | None
     requested_by_me: bool       # dört göz: oluşturan onaylayamaz (ekranda düğme yerine açıklama)
+    kind: str = "clone"         # clone (rızalı kişi sesi) · designed (tasarlanmış yapay ses)
+    gender: str | None = None   # tasarlanmış seste kadin · erkek
 
 
 class LinkOut(BaseModel):
@@ -71,7 +73,7 @@ def _out(v: VoiceProfile, principal: Principal) -> VoiceProfileOut:
                            allowed_keys=list(v.allowed_keys), requested_by=v.requested_by, approved_by=v.approved_by,
                            sample_seconds=v.sample_seconds, created_at=v.created_at, updated_at=v.updated_at,
                            approved_at=v.approved_at, revoked_at=v.revoked_at, consent=consent,
-                           requested_by_me=v.requested_by == principal.subject)
+                           requested_by_me=v.requested_by == principal.subject, kind=v.kind, gender=v.gender)
 
 
 def _draft(body: VoiceIn) -> VoiceDraft:

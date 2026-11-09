@@ -1491,6 +1491,20 @@ POST   /api/voice/consent/decline         → 204
 Geçersiz, süresi dolmuş, kullanılmış ya da deneme hakkı bitmiş bağlantı aynı yanıtı alır (`consent_link_invalid`
 404). Kayıtlar 4 MB'ı geçemez (tarayıcı 16 kHz tek kanal WAV'a çevirir).
 
+### Portal: ses tasarlama (SES)
+
+```
+POST /api/voice/design/candidates {count? (1–5, varsayılan 3)} → [{id, seconds}]   (owner/admin)
+GET  /api/voice/design/candidates/{id}/audio                   → audio/wav (aday 1 saat geçerli)
+POST /api/voice/design {candidate_id, name, gender (kadin | erkek), description?, allowed_keys?[]}
+                                                               → VoiceProfile (201; kind designed, approval_pending)
+```
+
+Model rastgele yapay ses üretir (tarif alanı yok: VoxCPM2 vLLM-Omni üzerinden tarifi okumuyor). Aday kurumun kısa
+ömürlü portal anahtarıyla seslendirilir (filigran ve kayıt aynen). Seçilen ses kurum sesi olur; rıza adımı yok, başka
+bir yönetici onaylar (`/api/voice/library/{id}/approve`). Sınır `voice_design_candidates_per_hour` (`design_limit` 429).
+`VoiceProfile`'a `kind` (clone · designed) ve `gender` eklendi.
+
 ### Portal: ses doğrulama ve kullanım geçmişi (SES S4b)
 
 ```

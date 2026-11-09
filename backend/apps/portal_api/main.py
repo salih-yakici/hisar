@@ -29,6 +29,7 @@ from apps.portal_api.api.studio import (
 from apps.portal_api.api.views import embed, overview, usage
 from apps.portal_api.api.voice import batches as voice_batches
 from apps.portal_api.api.voice import consent as voice_consent
+from apps.portal_api.api.voice import design as voice_design
 from apps.portal_api.api.voice import detect as voice_detect
 from apps.portal_api.api.voice import lexicon as voice_lexicon
 from apps.portal_api.api.voice import library as voice_library
@@ -174,6 +175,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     app.include_router(voice_studio.router)
     app.include_router(voice_detect.router)
     app.include_router(voice_batches.router)
+    app.include_router(voice_design.router)
     app.include_router(documents.router)
     app.include_router(skills.router)
     app.include_router(files.router)

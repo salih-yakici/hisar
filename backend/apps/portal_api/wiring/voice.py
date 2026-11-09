@@ -27,13 +27,14 @@ from modules.voice.adapters.engines import build_engines
 from modules.voice.adapters.http_watermark import HttpWatermarker
 from modules.voice.adapters.pg_batches import PgBatchStore
 from modules.voice.adapters.pg_lexicon import CachedLexicon, PgLexiconStore
-from modules.voice.adapters.pg_library import PgVoiceStore
+from modules.voice.adapters.pg_library import PgDesignCandidates, PgVoiceStore
 from modules.voice.adapters.pg_syntheses import PgSynthesisLog
 from modules.voice.adapters.s3_audio import S3AudioObjects
 from modules.voice.adapters.yaml_voices import load_voices
-from modules.voice.contract import Batches, Consent, Lexicon, Speech, VoiceLibrary
+from modules.voice.contract import Batches, Consent, Lexicon, Speech, VoiceDesign, VoiceLibrary
 from modules.voice.services.batch_service import BatchService
 from modules.voice.services.consent_service import ConsentService
+from modules.voice.services.design_service import DesignService
 from modules.voice.services.lexicon_service import LexiconService
 from modules.voice.services.library_service import VoiceLibraryService
 from modules.voice.services.speakers import SpeakerSync
@@ -154,3 +155,10 @@ async def batch_key(principal: Principal, scope: PgTenantScope, keys: CallKeys) 
     if tenant is None or team is None:
         raise AppError("tenant_not_active", 403, "Kurum hesabı hazır değil")
     return await keys.batch_key(principal.tenant_id, team, tenant.slug, principal.subject)
+
+
+def get_design(request: Request) -> VoiceDesign:
+    """Ses tasarlama: adaylar kurumun anahtarıyla seslendirme yolundan; örnekler `voice` kovasında."""
+    state = request.app.state
+    return DesignService(get_speech(request), _objects(state), PgDesignCandidates(state.sessions),
+                         PgVoiceStore(state.sessions, PgAuditLog), _limits(state))

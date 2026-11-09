@@ -2133,6 +2133,38 @@
         "title": "BatchItemOut",
         "type": "object"
       },
+      "CandidateOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "seconds"
+        ],
+        "title": "CandidateOut",
+        "type": "object"
+      },
+      "CandidatesIn": {
+        "properties": {
+          "count": {
+            "default": 3,
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "title": "CandidatesIn",
+        "type": "object"
+      },
       "CardLabelsOut": {
         "properties": {
           "fields": {
@@ -3731,6 +3763,47 @@
           "message"
         ],
         "title": "DependencyIssueOut",
+        "type": "object"
+      },
+      "DesignIn": {
+        "properties": {
+          "allowed_keys": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 40,
+            "title": "Allowed Keys",
+            "type": "array"
+          },
+          "candidate_id": {
+            "format": "uuid",
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 400,
+            "title": "Description",
+            "type": "string"
+          },
+          "gender": {
+            "pattern": "^(kadin|erkek)$",
+            "title": "Gender",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "candidate_id",
+          "name",
+          "gender"
+        ],
+        "title": "DesignIn",
         "type": "object"
       },
       "DetectionOut": {
@@ -12572,9 +12645,25 @@
             "title": "Description",
             "type": "string"
           },
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "default": "clone",
+            "title": "Kind",
             "type": "string"
           },
           "name": {
@@ -22671,6 +22760,124 @@
           }
         },
         "summary": "Sample"
+      }
+    },
+    "/voice/design": {
+      "post": {
+        "description": "Seçilen aday kurum sesi olur ve onay bekler (oluşturan onaylayamaz).",
+        "operationId": "create_voice_design_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create"
+      }
+    },
+    "/voice/design/candidates": {
+      "post": {
+        "description": "Model rastgele sesler üretir (kurumun saatlik sınırı `voice_design_candidates_per_hour`); aday 1 saat geçerli.",
+        "operationId": "candidates_voice_design_candidates_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CandidatesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CandidateOut"
+                  },
+                  "title": "Response Candidates Voice Design Candidates Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Candidates"
+      }
+    },
+    "/voice/design/candidates/{candidate_id}/audio": {
+      "get": {
+        "operationId": "candidate_audio_voice_design_candidates__candidate_id__audio_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "audio/wav": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Candidate Audio"
       }
     },
     "/voice/detect": {
