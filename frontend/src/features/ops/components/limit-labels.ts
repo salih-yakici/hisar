@@ -60,6 +60,7 @@ export const LABELS: Record<string, [string, "tokens" | "bytes" | "days" | "seco
   voice_sample_max_seconds: [k("Klon örnek kaydı en çok"), "seconds"],
   voice_consent_link_hours: [k("Rıza bağlantısının ömrü (saat)"), "count"],
   voice_synthesis_retention_days: [k("Seslendirme kaydı saklama"), "days"],
+  voice_design_candidates_per_hour: [k("Ses tasarlama: saatte aday"), "count"],
   voice_batch_files_max: [k("Toplu işte en çok kayıt"), "count"],
   voice_batches_per_tenant: [k("Bitmemiş toplu iş"), "count"],
   voice_batch_retention_days: [k("Toplu iş saklama"), "days"],

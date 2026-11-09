@@ -10,7 +10,8 @@
         "s3:DeleteObject"
       ],
       "Resource": [
-        "arn:aws:s3:::voice/*/batches/*"
+        "arn:aws:s3:::voice/*/batches/*",
+        "arn:aws:s3:::voice/*/design/*"
       ]
     },
     {

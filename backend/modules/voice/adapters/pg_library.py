@@ -19,7 +19,8 @@ from modules.voice.ports import ConsentRecord, VoiceRecord
 
 _COLS = """p.id, p.name, p.description, p.owner_name, p.status, p.allowed_keys, p.requested_by, p.approved_by,
            p.sample_seconds, p.created_at, p.updated_at, p.approved_at, p.revoked_at, p.engine_voice, p.sample_key,
-           c.status AS c_status, c.expires_at AS c_expires, c.score AS c_score, c.decided_at AS c_decided"""
+           p.kind, p.gender, c.status AS c_status, c.expires_at AS c_expires, c.score AS c_score,
+           c.decided_at AS c_decided"""
 # Son rıza bağlantısıyla birlikte (portal durumu)
 _SELECT = f"""SELECT {_COLS} FROM voice_profiles p LEFT JOIN LATERAL (
              SELECT status, expires_at, score, decided_at FROM voice_consents
@@ -32,7 +33,7 @@ def _record(r) -> VoiceRecord:
     consent = ConsentState(r.c_status, r.c_expires, r.c_score, r.c_decided) if r.c_status else None
     profile = VoiceProfile(r.id, r.name, r.description, r.owner_name, r.status, tuple(r.allowed_keys),
                            r.requested_by, r.approved_by, r.sample_seconds, r.created_at, r.updated_at,
-                           r.approved_at, r.revoked_at, consent)
+                           r.approved_at, r.revoked_at, consent, r.kind, r.gender)
     return VoiceRecord(profile, r.engine_voice, r.sample_key)
 
 
@@ -85,6 +86,24 @@ class PgVoiceStore:
                     {"t": tenant_id, "n": draft.name, "d": draft.description, "o": draft.owner_name,
                      "k": list(draft.allowed_keys), "by": actor})).scalar_one()
                 await self._log(s, tenant_id, "voice.created", voice_id, actor)
+                return (await self._one(s, tenant_id, voice_id)).profile
+        except IntegrityError:
+            raise AppError(*_EXISTS) from None
+
+    async def create_designed(self, tenant_id: UUID, voice_id: UUID, draft: VoiceDraft, gender: str,
+                              engine_voice: str, sample_key: str, seconds: float, actor: str) -> VoiceProfile:
+        """Tasarlanmış ses: rıza yok, doğrudan onay bekler (dört göz)."""
+        try:
+            async with tenant_session(self._sessions, tenant_id) as s:
+                await s.execute(text("""
+                    INSERT INTO voice_profiles (tenant_id, id, name, description, owner_name, allowed_keys,
+                                                requested_by, status, kind, gender, engine_voice, sample_key,
+                                                sample_seconds)
+                    VALUES (:t, :i, :n, :d, :o, :k, :by, 'approval_pending', 'designed', :g, :ev, :sk, :sec)"""),
+                    {"t": tenant_id, "i": voice_id, "n": draft.name, "d": draft.description, "o": draft.owner_name,
+                     "k": list(draft.allowed_keys), "by": actor, "g": gender, "ev": engine_voice, "sk": sample_key,
+                     "sec": seconds})
+                await self._log(s, tenant_id, "voice.designed", voice_id, actor)
                 return (await self._one(s, tenant_id, voice_id)).profile
         except IntegrityError:
             raise AppError(*_EXISTS) from None
@@ -223,3 +242,43 @@ class PgVoiceStore:
                 SELECT evidence_key FROM voice_consents WHERE tenant_id = :t AND voice_id = :i
                   AND evidence_key IS NOT NULL"""), {"t": tenant_id, "i": voice_id})
             return [r.k for r in rows]
+
+
+class PgDesignCandidates:
+    """Ses tasarlama adayları (göç 0089): RLS + açık tenant_id; örnek nesne deposunda."""
+
+    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
+        self._sessions = sessions
+
+    async def add(self, tenant_id: UUID, candidate_id: UUID, sample_key: str, seconds: float, actor: str) -> None:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            await s.execute(text("""
+                INSERT INTO voice_design_candidates (tenant_id, id, sample_key, seconds, created_by)
+                VALUES (:t, :i, :k, :sec, :by)"""),
+                {"t": tenant_id, "i": candidate_id, "k": sample_key, "sec": seconds, "by": actor})
+
+    async def get(self, tenant_id: UUID, candidate_id: UUID, newer_than: datetime) -> tuple[str, float] | None:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            row = (await s.execute(text("""
+                SELECT sample_key, seconds FROM voice_design_candidates
+                 WHERE tenant_id = :t AND id = :i AND created_at > :since"""),
+                {"t": tenant_id, "i": candidate_id, "since": newer_than})).one_or_none()
+        return (row.sample_key, row.seconds) if row else None
+
+    async def count_since(self, tenant_id: UUID, since: datetime) -> int:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            return (await s.execute(text("""
+                SELECT count(*) FROM voice_design_candidates WHERE tenant_id = :t AND created_at > :since"""),
+                {"t": tenant_id, "since": since})).scalar_one()
+
+    async def drop(self, tenant_id: UUID, candidate_id: UUID) -> None:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            await s.execute(text("DELETE FROM voice_design_candidates WHERE tenant_id = :t AND id = :i"),
+                            {"t": tenant_id, "i": candidate_id})
+
+    async def expired(self, tenant_id: UUID, older_than: datetime) -> list[tuple[UUID, str]]:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            rows = (await s.execute(text("""
+                SELECT id, sample_key FROM voice_design_candidates WHERE tenant_id = :t AND created_at <= :before"""),
+                {"t": tenant_id, "before": older_than})).all()
+        return [(r.id, r.sample_key) for r in rows]

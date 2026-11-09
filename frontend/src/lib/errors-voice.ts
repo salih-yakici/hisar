@@ -15,6 +15,7 @@ export const VOICE_ERRORS: Record<string, string> = {
   voice_unavailable: k("Bu ses şu an kullanıma kapalı (onay bekliyor, askıda ya da geri çekildi). Başka bir ses seç."),
   voice_engine_unavailable: k("Ses modeline şu an ulaşılamıyor. Biraz sonra tekrar dene."),
   watermark_unavailable: k("Ses filigran servisine ulaşılamıyor; ses filigransız verilmez. Biraz sonra tekrar dene."),
+  design_limit: k("Saatlik aday üretme sınırı doldu. Biraz sonra tekrar dene."),
   batch_limit: k("Kurumunda bitmemiş toplu iş sınırı dolu. Biri bitince ya da iptal edince tekrar dene."),
   batch_file_limit: k("Bu toplu işe daha fazla kayıt eklenemez. Kalanlar için yeni bir iş aç."),
   invalid_batch_state: k("Toplu iş bu işlem için uygun durumda değil. Sayfayı yenileyip tekrar dene."),

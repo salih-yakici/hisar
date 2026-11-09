@@ -365,5 +365,6 @@
   "Aynı anda toplu iş (platform)": "Concurrent batch jobs (platform)",
   "Gece penceresi başı (saat)": "Night window start (hour)",
   "Gece penceresi sonu (saat)": "Night window end (hour)",
-  "Analize giden transkript (karakter)": "Transcript sent to analysis (characters)"
+  "Analize giden transkript (karakter)": "Transcript sent to analysis (characters)",
+  "Ses tasarlama: saatte aday": "Voice design: candidates per hour"
 }

@@ -156,7 +156,7 @@ def _allowed(record: VoiceRecord, caller: ApiKeyIdentity) -> bool:
 
 def _clone(record: VoiceRecord) -> Voice:
     p = record.profile
-    return Voice(str(p.id), p.name, p.description, (), "tr", kind="clone")
+    return Voice(str(p.id), p.name, p.description, (), "tr", kind="clone", gender=p.gender)
 
 
 async def _collect(stream: AudioStream) -> bytes:

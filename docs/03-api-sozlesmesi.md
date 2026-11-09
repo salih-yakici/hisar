@@ -1218,6 +1218,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `voice_unavailable` | 409 | Seslendirme: kurum sesi onay bekliyor, askıda ya da geri çekildi; örnek kaydı yoksa da |
 | `voice_engine_unavailable` | 503 | TTS modelinin ses kayıt defterine (vLLM-Omni) ulaşılamadı |
 | `watermark_unavailable` | 503 | Ses filigran servisine ulaşılamadı ya da tanımlı değil; ses filigransız verilmez (SES S4b) |
+| `design_limit` | 429 | Ses tasarlama: kurumun saatlik aday sınırı (`voice_design_candidates_per_hour`) dolu |
 | `batch_limit` | 409 | Toplu iş (SES S5): kurumda bitmemiş iş sınırı (`voice_batches_per_tenant`) dolu |
 | `batch_file_limit` | 409 | Toplu iş: kayıt sınırı (`voice_batch_files_max`) dolu |
 | `invalid_batch_state` | 409 | Toplu iş bu işlem için uygun durumda değil (ör. başlamış işe kayıt eklemek, işlenen işi silmek) |

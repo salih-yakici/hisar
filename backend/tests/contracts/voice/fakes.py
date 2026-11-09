@@ -63,7 +63,8 @@ class FakeVoiceStore:
         consent = ConsentState(last["status"], last["expires_at"], last["score"], last["decided_at"]) if last else None
         return VoiceProfile(v["id"], v["name"], v["description"], v["owner_name"], v["status"],
                             tuple(v["allowed_keys"]), v["requested_by"], v["approved_by"], v["sample_seconds"],
-                            v["created_at"], v["updated_at"], v["approved_at"], v["revoked_at"], consent)
+                            v["created_at"], v["updated_at"], v["approved_at"], v["revoked_at"], consent,
+                            v.get("kind", "clone"), v.get("gender"))
 
     def _record(self, tenant_id, v):
         from modules.voice.ports import VoiceRecord
@@ -105,6 +106,19 @@ class FakeVoiceStore:
              "engine_voice": None, "sample_key": None}
         self.voices[(tenant_id, v["id"])] = v
         self.audit.append(("voice.created", v["id"]))
+        return self._profile(tenant_id, v)
+
+    async def create_designed(self, tenant_id, voice_id, draft, gender, engine_voice, sample_key, seconds, actor):
+        if self._name_taken(tenant_id, draft.name):
+            raise AppError("voice_exists", 409, "var")
+        now = datetime.now(UTC)
+        v = {"id": voice_id, "name": draft.name, "description": draft.description, "owner_name": draft.owner_name,
+             "status": "approval_pending", "allowed_keys": list(draft.allowed_keys), "requested_by": actor,
+             "approved_by": None, "sample_seconds": seconds, "created_at": now, "updated_at": now,
+             "approved_at": None, "revoked_at": None, "engine_voice": engine_voice, "sample_key": sample_key,
+             "kind": "designed", "gender": gender}
+        self.voices[(tenant_id, voice_id)] = v
+        self.audit.append(("voice.designed", voice_id))
         return self._profile(tenant_id, v)
 
     async def update(self, tenant_id, voice_id, draft, actor):
@@ -440,3 +454,24 @@ class FakeBatchStore:
         self.batches.pop((tenant_id, batch_id), None)
         for key in [k for k, i in self.items.items() if k[0] == tenant_id and i["batch_id"] == batch_id]:
             self.items.pop(key)
+
+
+class FakeDesignCandidates:
+    def __init__(self):
+        self.rows: dict = {}                     # (tenant, id) → (anahtar, saniye, zaman)
+
+    async def add(self, tenant_id, candidate_id, sample_key, seconds, actor):
+        self.rows[(tenant_id, candidate_id)] = (sample_key, seconds, datetime.now(UTC))
+
+    async def get(self, tenant_id, candidate_id, newer_than):
+        row = self.rows.get((tenant_id, candidate_id))
+        return (row[0], row[1]) if row and row[2] > newer_than else None
+
+    async def count_since(self, tenant_id, since):
+        return sum(1 for (t, _), r in self.rows.items() if t == tenant_id and r[2] > since)
+
+    async def drop(self, tenant_id, candidate_id):
+        self.rows.pop((tenant_id, candidate_id), None)
+
+    async def expired(self, tenant_id, older_than):
+        return [(i, r[0]) for (t, i), r in self.rows.items() if t == tenant_id and r[2] <= older_than]

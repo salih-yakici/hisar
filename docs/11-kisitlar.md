@@ -150,6 +150,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `voice_sample_min_seconds` | tenant | 8 | rıza sayfası: klon örnek kaydının en kısa süresi; kısaysa `voice_sample_invalid` 422 | **SES S4 — uygulanıyor** |
 | `voice_sample_max_seconds` | tenant | 60 | rıza sayfası: klon örnek kaydının en uzun süresi; uzunsa `voice_sample_invalid` 422 | **SES S4 — uygulanıyor** |
 | `voice_consent_link_hours` | tenant | 72 | ses sahibine giden rıza bağlantısının ömrü (saat); tek kullanımlık, süresi dolunca `consent_link_invalid` 404 | **SES S4 — uygulanıyor** |
+| `voice_design_candidates_per_hour` | tenant | 30 | ses tasarlamada son bir saatte üretilen aday; aşınca `design_limit` 429 | **SES — uygulanıyor** |
 | `voice_batch_files_max` | tenant | 50 | toplu işte en çok kayıt; her kayıt `stt_file_max_bytes` sınırında; aşınca `batch_file_limit` 409 | **SES S5 — uygulanıyor** |
 | `voice_batches_per_tenant` | tenant | 5 | kurumda aynı anda bitmemiş (taslak, bekleyen, işlenen) toplu iş; doluysa `batch_limit` 409 | **SES S5 — uygulanıyor** |
 | `voice_batch_retention_days` | tenant | 90 | toplu işin sesi, transkripti ve analizi (iş bittikten) bu süre sonra silinir; 24 saati geçen taslak da silinir | **SES S5 — uygulanıyor** |

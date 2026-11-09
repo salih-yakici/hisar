@@ -106,6 +106,11 @@ class VoiceStore(Protocol):
 
     async def update(self, tenant_id: UUID, voice_id: UUID, draft: VoiceDraft, actor: str) -> VoiceProfile: ...
 
+    async def create_designed(self, tenant_id: UUID, voice_id: UUID, draft: VoiceDraft, gender: str,
+                              engine_voice: str, sample_key: str, seconds: float, actor: str) -> VoiceProfile:
+        """Tasarlanmış ses (kind designed): doğrudan approval_pending."""
+        ...
+
     async def transition(self, tenant_id: UUID, voice_id: UUID, expected: tuple[str, ...], status: str,
                          actor: str, action: str) -> VoiceProfile:
         """`action`: denetim eylemi (voice.approved, voice.suspended …); approve onaylayanı, revoke geri çekeni yazar
@@ -282,3 +287,17 @@ class BatchStore(Protocol):
         ...
 
     async def purge(self, tenant_id: UUID, batch_id: UUID) -> None: ...
+
+
+class DesignCandidates(Protocol):
+    """Ses tasarlama adayları (RLS; örnek nesne deposunda, 1 saat)."""
+
+    async def add(self, tenant_id: UUID, candidate_id: UUID, sample_key: str, seconds: float, actor: str) -> None: ...
+
+    async def get(self, tenant_id: UUID, candidate_id: UUID, newer_than: datetime) -> tuple[str, float] | None: ...
+
+    async def count_since(self, tenant_id: UUID, since: datetime) -> int: ...
+
+    async def drop(self, tenant_id: UUID, candidate_id: UUID) -> None: ...
+
+    async def expired(self, tenant_id: UUID, older_than: datetime) -> list[tuple[UUID, str]]: ...

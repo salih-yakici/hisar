@@ -824,6 +824,19 @@ kimliği + 32 bayt sır (base64url); veritabanında yalnızca sırrın özeti. O
 `four_eyes_required`). Denetim: `voice.created / updated / consent_requested / consent_verified / consent_given /
 consent_declined / approved / suspended / revoked / deleted` (ses sahibinin adı ve ses yazılmaz).
 
+Ses tasarlama (göç 0089): `voice_profiles.kind` (clone: rızalı kişi sesi · designed: modelin ürettiği yapay ses,
+rıza yok, doğrudan `approval_pending`, dört göz aynen) ve `voice_profiles.gender` (kadin | erkek).
+
+```sql
+CREATE TABLE voice_design_candidates (                 -- RLS + FORCE, hisar_ro kapalı
+  tenant_id, id, sample_key (<kurum>/design/<aday>.wav), seconds, created_by, created_at
+);
+```
+
+Aday 1 saat geçerli; seçilen adayın kaydı sesin örneği olur (`<kurum>/voices/<ses>/sample.wav`), kalanlar voice-worker'ın
+15 dakikalık işiyle silinir. Saatlik sınır `voice_design_candidates_per_hour` bu tablodan sayılır. Denetim:
+`voice.designed`.
+
 ```sql
 CREATE TABLE voice_syntheses (                         -- voice modülü (göç 0087, SES S4b); RLS + FORCE, hisar_ro kapalı
   tenant_id, id, voice (hazır sesin kimliği ya da kurum sesinin UUID'si), voice_id (kurum sesiyse; FK yok — ses

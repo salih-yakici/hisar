@@ -220,5 +220,6 @@
   "Toplu işin anahtarı geçersiz. İşi yeniden oluşturup başlat.": "The batch key is invalid. Create and start the batch again.",
   "Kayıt işlenirken beklenmeyen bir hata oluştu. Kaydı yeni bir işte tekrar dene.": "An unexpected error occurred while processing the recording. Try it again in a new batch.",
   "Ses hizmeti bu kayıt için yanıt vermedi. Kaydı yeni bir işte tekrar dene.": "The speech service didn't respond for this recording. Try it again in a new batch.",
-  "Kayıt dosyası bulunamadı. Dosyayı yeniden yükle.": "The recording file wasn't found. Upload it again."
+  "Kayıt dosyası bulunamadı. Dosyayı yeniden yükle.": "The recording file wasn't found. Upload it again.",
+  "Saatlik aday üretme sınırı doldu. Biraz sonra tekrar dene.": "The hourly candidate limit has been reached. Try again a little later."
 }

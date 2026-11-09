@@ -155,6 +155,7 @@ voice_sample_min_seconds = 8        # SES S4: klon örnek kaydı en az (sn); kı
 voice_sample_max_seconds = 60       # SES S4: klon örnek kaydı en çok (sn)
 voice_consent_link_hours = 72       # SES S4: ses sahibine giden rıza bağlantısının ömrü (saat); tek kullanımlık
 voice_synthesis_retention_days = 365  # SES S4b: seslendirme kaydı (kim, hangi ses, süre; metin yok) saklama süresi
+voice_design_candidates_per_hour = 30  # ses tasarlama: kurumun saatte üretebileceği aday (GPU'yu korur)
 voice_batch_files_max = 50          # SES S5: toplu işte en çok kayıt (her biri stt_file_max_bytes sınırında)
 voice_batches_per_tenant = 5        # SES S5: kurumda aynı anda bitmemiş (taslak, bekleyen, işlenen) toplu iş
 voice_batch_retention_days = 90     # SES S5: toplu işin sesi, transkripti ve analizi bundan sonra silinir
