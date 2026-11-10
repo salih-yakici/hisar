@@ -406,6 +406,18 @@ async def test_prefetch_search_grounds_model_before_first_call(monkeypatch):
     assert out.body["metadata"]["sources"][0]["n"] == 1
 
 
+async def test_prefetch_query_joins_consecutive_user_messages(monkeypatch):
+    """Sesli görüşmede duraklayıp sürdürülen söz art arda kullanıcı iletisi olur: arama hepsiyle yapılır; önceki
+    asistan cevabından öncesi katılmaz."""
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", assistants.DOCUMENT_ASSISTANT)
+    search = Search()
+    messages = [{"role": "user", "content": "Merhaba"}, {"role": "assistant", "content": "Buyurun."},
+                {"role": "user", "content": "Anladım."}, {"role": "user", "content": "Peki..."},
+                {"role": "user", "content": "Yıllık izin kaç gün?"}]
+    await runner(ScriptedModel(answer("On dört gün [1].")), search=search).handle(CALLER, body(messages=messages))
+    assert search.calls[0][2] == "Anladım. Peki... Yıllık izin kaç gün?"
+
+
 class EmptySearch(Search):
     async def search(self, caller, collection_ids, query, top_k):
         self.calls.append((caller.key, collection_ids, query, top_k))

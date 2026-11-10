@@ -16,7 +16,7 @@ from modules.harness.domain.agent import AgentResult, Step
 from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.attachments import Attachment
 from modules.harness.domain.caller import CallerKey
-from modules.harness.domain.context import estimate_tokens
+from modules.harness.domain.context import current_question, estimate_tokens
 from modules.harness.domain.policy import browser_tools_allowed, code_tools_allowed
 from modules.harness.domain.run_context import RunContext
 from modules.harness.ports import (
@@ -234,7 +234,7 @@ class ToolSetup:
     async def prefetch(toolbox: Toolbox, result: AgentResult, messages: list[dict], timeout_s: int,
                        run: str | None = None) -> list[dict]:
         """İlk aramayı ajan yapar; model sonucu bir araç çağrısı gibi görür (yeniden arama yapabilir)."""
-        args = {"query": messages[-1]["content"][:500]}
+        args = {"query": current_question(messages)[-500:]}   # en yeni söz korunur
         cited, error = len(toolbox.sources), None
         try:
             output, ok = await asyncio.wait_for(toolbox.run("search_documents", args), timeout=timeout_s), True

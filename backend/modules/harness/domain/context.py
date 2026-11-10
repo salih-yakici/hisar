@@ -36,6 +36,20 @@ def input_budget(context: int, output_cap: int, request_input_cap: int) -> int:
     return max(0, min(context - output_cap - SAFETY_TOKENS, request_input_cap))
 
 
+def current_question(messages: list[dict]) -> str:
+    """Güncel soru: son asistan / araç iletisinden sonraki kullanıcı iletileri, sırayla birleştirilmiş. Sesli
+    görüşmede kullanıcı duraklayıp sürdürünce araya girme yarım cevabı iptal eder ve bağlamda art arda kullanıcı
+    iletileri kalır ("Anladım." · "Peki..." · "Sen kimdin?"); yalnızca sonuncusu soru sayılmaz."""
+    parts: list[str] = []
+    for m in reversed(messages):
+        if m.get("role") != "user":
+            break
+        text = str(m.get("content") or "").strip()
+        if text:
+            parts.append(text)
+    return " ".join(reversed(parts))
+
+
 def fit_history(messages: list[dict], budget: int) -> tuple[list[dict], int]:
     """Son ileti (kullanıcının sorusu) her zaman kalır; öncekiler yeniden eskiye bütçe dolana kadar eklenir.
     Döner: (kalan iletiler, düşen ileti sayısı)."""

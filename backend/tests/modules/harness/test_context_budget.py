@@ -2,6 +2,7 @@
 from modules.harness.domain.context import (
     COMPACTED,
     compact_tool_results,
+    current_question,
     estimate_tokens,
     fit_history,
     input_budget,
@@ -59,3 +60,11 @@ def test_budget_edit_compacts_until_fit_and_refuses_when_impossible():
     with pytest.raises(AppError) as e:                                          # sonuncusu korunur: sığmaz
         BudgetEdit(1000).apply([HumanMessage("x" * 30), *tool(1), *tool(2)], count_tokens=len)
     assert e.value.code == "context_too_long"
+
+
+def test_current_question_joins_trailing_user_messages():
+    u, a = (lambda t: {"role": "user", "content": t}), (lambda t: {"role": "assistant", "content": t})
+    assert current_question([u("Merhaba"), a("Buyurun."), u("Anladım."), u(" "), u("Sen kimdin?")]) \
+        == "Anladım. Sen kimdin?"
+    assert current_question([u("Tek soru")]) == "Tek soru"
+    assert current_question([u("Soru"), {"role": "tool", "content": "sonuç"}]) == ""

@@ -28,6 +28,7 @@ from modules.harness.domain.browser import WRITE as WEB_WRITE
 from modules.harness.domain.context import (
     CHARS_PER_TOKEN,
     CONTEXT_TOO_LONG,
+    current_question,
     estimate_tokens,
     fit_history,
     input_budget,
@@ -143,7 +144,7 @@ class AgentEngine:
         # Araç kataloğu ve anlamsal seçim (ADR-048): soruya en yakın araçlar verilir, kalanlar `search_tools` ile açılır
         chosen, spare = await self._setup.mcp_bindings(ctx, assistant, write != "deny" and assistant.mcp_write
                                                        and not assistant.subtasks,
-                                                       messages[-1]["content"])
+                                                       current_question(messages))
         mcp, result.mcp_tools_dropped = fit_tool_schemas(chosen, int(budget * MCP_SCHEMA_SHARE))
         spare = {**spare, **{k: v for k, v in chosen.items() if k not in mcp}}
         if result.mcp_tools_dropped:

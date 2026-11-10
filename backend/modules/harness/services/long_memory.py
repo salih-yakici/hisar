@@ -19,6 +19,7 @@ from typing import Any
 
 from hisar_core.limits import Limit
 from modules.harness.domain.agent import Step
+from modules.harness.domain.context import current_question
 
 log = logging.getLogger("hisar.agent")
 REMEMBER_USER, PROPOSE_MEMORY = "remember_user", "propose_memory"
@@ -266,7 +267,7 @@ async def memory_context(memory: LongMemory | None, messages: list[dict]) -> tup
         return ()
     if memory.task_id:
         return (TASK_MEMORY_HINT,)
-    block = await memory.recalled(str(messages[-1].get("content") or ""))
+    block = await memory.recalled(current_question(messages))
     return (MEMORY_HINT, *([block] if block else [])) if memory.schemas() else ((block,) if block else ())
 
 
