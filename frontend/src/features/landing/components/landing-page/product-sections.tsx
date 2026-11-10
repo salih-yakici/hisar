@@ -51,7 +51,7 @@ export function ServicesSection() {
 export function ModelHubSection() {
   const { t } = useTranslation()
   return (
-    <section aria-labelledby="model-title" className="border-t bg-secondary/30">
+    <section id="models" aria-labelledby="model-title" className="scroll-mt-20 border-t bg-secondary/30">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:py-20">
         <div className="flex flex-col gap-8">
           <SectionHead

@@ -105,13 +105,13 @@ export function PlatformSection() {
                 </span>
               </li>
             ))}
-            <li className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-foreground px-4 py-3.5 text-background shadow-md">
-              <span className="font-mono text-[11px] tracking-widest text-background/60 uppercase">
+            <li className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-primary/30 bg-primary/10 px-4 py-3.5 text-foreground shadow-md">
+              <span className="font-mono text-[11px] tracking-widest text-muted-foreground uppercase">
                 {t("Temel katman")}
               </span>
               <BulutparkLogo className="h-3.5 w-auto" />
               <span className="text-sm font-semibold">{t("veri merkezi")}</span>
-              <span className="text-xs text-background/70 sm:ml-auto">{t("Türkiye · GPU, depolama, ağ")}</span>
+              <span className="text-xs text-muted-foreground sm:ml-auto">{t("Türkiye · GPU, depolama, ağ")}</span>
             </li>
           </ol>
         </div>

@@ -209,43 +209,6 @@
   }
 }
 
-/* Karşılama katman sarmalı (layer-helix.tsx; DNA › Hareket, 6 sn döngü): yol üstünde hareket (offset-path), ışık
-   nefesi. Azaltılmış harekette aşağıdaki genel kural hepsini durdurur; hareketli noktalar gizli kalır. */
-@keyframes helix-travel {
-  0% {
-    offset-distance: 0%;
-    opacity: 0;
-  }
-  6% {
-    opacity: 1;
-  }
-  42% {
-    offset-distance: 100%;
-    opacity: 1;
-  }
-  48%,
-  100% {
-    offset-distance: 100%;
-    opacity: 0;
-  }
-}
-@keyframes helix-breathe {
-  0%,
-  100% {
-    opacity: 0.35;
-  }
-  50% {
-    opacity: 0.75;
-  }
-}
-.helix-moving {
-  offset-rotate: 0deg;
-  opacity: 0;
-}
-.helix-breathe {
-  animation: helix-breathe 3s ease-in-out infinite;
-}
-
 /* Sesli görüşme küresi (voice-orb.tsx): --lvl (0…1) her karede JS'ten; renk duruma göre. Asistan ses rengi (magenta),
    kullanıcı birincil, bekleme sönük ses rengi, bağlanma / bitiş sönük. Azaltılmış harekette --lvl 0 kalır ve aşağıdaki
    genel kural nefes / dönmeyi durdurur. */

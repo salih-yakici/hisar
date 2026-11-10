@@ -28,13 +28,12 @@ type Card = Availability & { icon: LucideIcon; title: string; body: string }
 export const NAV = [
   { href: "#platform", label: k("Platform") },
   { href: "#services", label: k("Servisler") },
+  { href: "#models", label: k("Model Hub") },
   { href: "#agents", label: k("Agent'lar") },
   { href: "#solutions", label: k("Çözümler") },
   { href: "#security", label: k("Güvenlik") },
   { href: "#faq", label: k("SSS") },
 ] as const
-
-export const HIGHLIGHTS = [k("Modeller Türkiye'de çalışır"), k("Kişisel veri maskeleme"), k("Tek API, tek fatura")]
 
 export const PROMISES = [
   {

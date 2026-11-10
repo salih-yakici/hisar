@@ -1,14 +1,14 @@
-import { CastleIcon, CheckIcon, LockIcon, ShieldCheckIcon } from "lucide-react"
-import { Trans, useTranslation } from "react-i18next"
+import { CastleIcon, LockIcon, ShieldCheckIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { BulutparkLogo } from "@/components/shared/bulutpark-logo"
 import { CodeBlock } from "@/components/shared/code-block"
 import { LanguageSwitcher } from "@/components/shared/language-switcher"
-import { ThemeToggle } from "@/components/shared/theme-toggle"
 import { Button } from "@/components/ui/button"
 import { loginUrl } from "@/lib/auth-urls"
 import { PUBLIC_API_URL } from "@/lib/config"
-import { LayerHelix } from "./layer-helix"
-import { FAQ, HIGHLIGHTS, NAV, SECURITY } from "./landing-page/content"
+import { Hero } from "./hero/hero"
+import "./hero/landing.css"
+import { FAQ, NAV, SECURITY, SOLUTIONS } from "./landing-page/content"
 import { PlatformSection, PromisesSection } from "./landing-page/platform-sections"
 import { SolutionsSection } from "./landing-page/solutions-section"
 import { AgentsSection, CatalogSection, ModelHubSection, ServicesSection } from "./landing-page/product-sections"
@@ -17,8 +17,9 @@ import { SectionHead } from "./landing-page/section-head"
 /** Örnekteki API adresi: yerel kurulumda localhost yerine üretim adresi gösterilir. */
 const API_URL = /localhost/.test(PUBLIC_API_URL) ? "https://hisarapi.bulutpark.cloud/v1" : PUBLIC_API_URL
 
-/** Herkese açık karşılama (docs/10 › Landing; Ürün Manifestosu ve İş Planı, Ekim 2026): vizyon ve üç söz, platform,
- * servisler (yol haritasındakiler "Yakında"), Model Hub, agent'lar, araç kataloğu, kod, hazır çözümler, güvenlik, SSS. */
+/** Herkese açık karşılama (docs/10 › Landing; Ürün Manifestosu ve İş Planı, Ekim 2026; yeni tasarım ADR-090): hero
+ * (katmanlı levha yığını ve Türkiye), sektörler, vizyon ve üç söz, platform, servisler (yol haritasındakiler "Yakında"),
+ * Model Hub, agent'lar, araç kataloğu, kod, hazır çözümler, güvenlik, SSS. Sayfa her zaman koyu tema (.landing-theme). */
 export function LandingPage({ next }: { next: string }) {
   const { t } = useTranslation()
   const signup = loginUrl(next, true)
@@ -36,32 +37,32 @@ reply = client.chat.completions.create(
 )`
 
   return (
-    <div className="flex min-h-svh flex-col bg-background">
+    <div className="dark landing-theme flex min-h-svh flex-col text-foreground">
       <a
         href="#content"
         className="sr-only z-50 rounded-md bg-background px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
       >
         {t("İçeriğe atla")}
       </a>
-      <header className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:gap-6 sm:px-6">
+      <header className="sticky top-0 z-30 border-b border-white/5 bg-background/75 backdrop-blur-md">
+        <div className="mx-auto flex h-[72px] max-w-[1320px] items-center gap-3 px-4 sm:gap-6 sm:px-8 lg:px-14">
           <a
             href="#content"
             className="flex shrink-0 items-center gap-2 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:gap-2.5"
           >
-            <BulutparkLogo className="h-2.5 w-auto text-foreground/75 sm:h-3" />
-            <span aria-hidden className="h-4 w-px bg-border" />
-            <span className="flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-md">
-              <CastleIcon aria-hidden className="size-4.5" />
+            <span className="flex size-9 items-center justify-center rounded-[10px] bg-linear-140 from-primary to-[#3b7bff] text-primary-foreground shadow-[0_6px_24px_-4px_rgb(16_91_255/0.7)]">
+              <CastleIcon aria-hidden className="size-5" />
             </span>
-            <span className="text-[15px] font-semibold">Hisar</span>
+            <span className="text-[19px] font-semibold tracking-tight text-[#e9eaf0]">Hisar</span>
+            <span aria-hidden className="hidden h-4 w-px bg-white/20 sm:block" />
+            <BulutparkLogo className="hidden h-2.5 w-auto text-foreground/60 sm:block" />
           </a>
-          <nav aria-label={t("Sayfa bölümleri")} className="hidden items-center gap-1 md:flex">
+          <nav aria-label={t("Sayfa bölümleri")} className="ml-auto hidden items-center gap-1 lg:flex">
             {NAV.map((n) => (
               <a
                 key={n.href}
                 href={n.href}
-                className="rounded-md px-3 py-2 text-sm text-muted-foreground transition-[color] duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="rounded-md px-3 py-2 text-[14.5px] text-[#b4b7c4] transition-[color] duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 {t(n.label)}
               </a>
@@ -69,67 +70,30 @@ reply = client.chat.completions.create(
           </nav>
           <div className="ml-auto flex items-center gap-1">
             <LanguageSwitcher />
-            <ThemeToggle />
             <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
               <a href={login}>{t("Oturum aç")}</a>
             </Button>
-            <Button asChild size="sm">
-              <a href={signup}>{t("Başvur")}</a>
-            </Button>
+            <a
+              href={signup}
+              className="lp-glass inline-flex h-10 items-center rounded-full px-5 text-sm font-medium transition-[background-color] duration-150 outline-none hover:bg-white/10 focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              {t("Başvur")}
+            </a>
           </div>
         </div>
       </header>
 
       <main id="content" tabIndex={-1} className="flex flex-col outline-none">
-        {/* Hero */}
-        <section aria-labelledby="hero-title" className="relative overflow-hidden">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-primary/15 blur-3xl"
-          />
-          <div className="relative mx-auto grid max-w-6xl gap-10 px-4 pt-14 pb-16 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center lg:pt-20 lg:pb-24">
-            <div className="flex flex-col gap-6">
-              <span className="w-fit rounded-full border bg-card/70 px-3 py-1 font-mono text-[11px] font-medium tracking-widest text-muted-foreground uppercase">
-                {t("Bulutpark · Türkiye'de barındırılır")}
-              </span>
-              <h1
-                id="hero-title"
-                className="text-[40px] leading-[1.08] font-bold tracking-tight text-balance sm:text-5xl lg:text-[58px]"
-              >
-                <Trans
-                  i18nKey="Yapay zekâ, <hl>kendi sınırlarınızın içinde.</hl>"
-                  components={{ hl: <span className="text-primary" /> }}
-                />
-              </h1>
-              <p className="max-w-xl text-[17px] leading-relaxed text-muted-foreground">
-                {t(
-                  "AI native platform: model, veri ve agent tek yerde. Uçtan uca, Türkiye'de; aylar değil, günler içinde devrede."
-                )}
-              </p>
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <Button asChild size="lg" className="h-11 px-6 text-[15px]">
-                  <a href={signup}>{t("Hesap oluştur")}</a>
-                </Button>
-                <Button asChild size="lg" variant="outline" className="h-11 px-6 text-[15px]">
-                  <a href={login}>{t("Giriş yap")}</a>
-                </Button>
-              </div>
-              <p className="text-[13px] text-muted-foreground">
-                {t("Bir kurumdan davet aldıysan e-postadaki bağlantıyı kullan; ayrıca başvuru gerekmez.")}
-              </p>
-              <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[13px]" aria-label={t("Öne çıkanlar")}>
-                {HIGHLIGHTS.map((h) => (
-                  <li key={h} className="flex items-center gap-1.5">
-                    <CheckIcon aria-hidden className="size-4 text-primary" /> {t(h)}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="rounded-2xl border bg-card/60 p-3 shadow-lg backdrop-blur-sm sm:p-5">
-              <LayerHelix />
-            </div>
-          </div>
-        </section>
+        <Hero signup={signup} />
+        <ul
+          aria-label={t("Sektörler")}
+          className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-center gap-x-6 gap-y-3 px-4 pb-12 text-sm text-subtle sm:gap-x-10"
+        >
+          <li className="text-muted-foreground">{t("Kurumlar için, sektöre hazır:")}</li>
+          {SOLUTIONS.map((s) => (
+            <li key={s.sector}>{t(s.sector)}</li>
+          ))}
+        </ul>
 
         <PromisesSection />
         <PlatformSection />
@@ -223,7 +187,7 @@ reply = client.chat.completions.create(
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-[13px] text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <span className="flex items-center gap-2">
             <CastleIcon aria-hidden className="size-4 text-primary" /> Hisar ·{" "}
-            {t("Yapay zekâ, kendi sınırlarınızın içinde")}
+            {t("Silikondan otonom agent'a, Türkiye'de")}
           </span>
           <span className="flex items-center gap-1.5">
             <ShieldCheckIcon aria-hidden className="size-4 text-success" /> {t("Verin bu veri merkezinden çıkmaz")}

@@ -1,20 +1,23 @@
-/** 1.10.9 kabul ölçütü (iş planıyla yenilendi): herkese açık karşılama — başlık, katman sarmalı ve düğmeleri,
- * yol haritasındakiler "Yakında", bölüm bağlantıları, SSS klavyeyle, yatay taşma yok, açık ve koyu tema. Oturumsuz. */
+/** 1.10.9 kabul ölçütü (ADR-090 tasarımıyla yenilendi): herkese açık karşılama — başlık, katmanlı levha yığını,
+ * yol haritasındakiler "Yakında", bölüm bağlantıları, SSS klavyeyle, yatay taşma yok, sayfa her zaman koyu. Oturumsuz. */
 import { expect, test } from "@playwright/test"
 
 import { expectNoHorizontalScroll, snap } from "./support.ts"
 
 test.use({ storageState: { cookies: [], origins: [] } })
 
-test("landing: hero, katman sarmalı, servisler, SSS, koyu tema", async ({ page }, info) => {
+test("landing: hero, katman yığını, servisler, SSS", async ({ page }, info) => {
   await page.goto("/welcome")
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("kendi sınırlarınızın içinde")
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("otonom agent'a")
   const figure = page.getByRole("figure")
-  await expect(figure).toContainText("dönen bir sarmalın basamakları") // görsel açıklaması
+  await expect(figure).toHaveAttribute("aria-label", /silikon ve GPU, Model Hub/) // görsel açıklaması
   const services = page.locator("#services li")
   await expect(services.filter({ hasText: "GraphRAG" })).toContainText("Yakında")
   await expect(services.filter({ hasText: "Inference API" })).not.toContainText("Yakında")
-  await expect(page.getByRole("main").getByRole("link", { name: "Hesap oluştur" })).toHaveAttribute("href", /register/)
+  await expect(page.getByRole("main").getByRole("link", { name: "Başvur", exact: true })).toHaveAttribute(
+    "href",
+    /register/
+  )
   await expectNoHorizontalScroll(page)
 
   // İçeriğe atla: ilk Tab
@@ -28,9 +31,6 @@ test("landing: hero, katman sarmalı, servisler, SSS, koyu tema", async ({ page 
   await expect(page.locator("#faq details").first()).toHaveAttribute("open", "")
   await expect(page.locator("#faq").getByText("Türkiye'deki Bulutpark veri merkezinde", { exact: false })).toBeVisible()
 
-  await figure.getByRole("button", { name: "RAGaaS" }).click()
-  await expect(figure.getByRole("button", { name: "RAGaaS" })).toHaveAttribute("aria-pressed", "true")
-  await expect(figure).toContainText("her cevap kaynak numarasıyla")
   if (info.project.name !== "mobile") {
     await page.getByRole("navigation", { name: "Sayfa" }).getByRole("link", { name: "Güvenlik" }).click()
     await expect(page).toHaveURL(/#security$/)
@@ -47,10 +47,13 @@ test("landing: İngilizceye geçiş, yenilemede kalır, giriş sayfası da İngi
   await page.getByRole("button", { name: "Dil" }).click()
   await page.getByRole("menuitemradio", { name: "English" }).click()
   await expect(page.locator("html")).toHaveAttribute("lang", "en")
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("within your own borders")
-  await expect(page.getByRole("main").getByRole("link", { name: "Create account" })).toHaveAttribute("href", /lang=en/)
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("to autonomous agents")
+  await expect(page.getByRole("main").getByRole("link", { name: "Apply", exact: true })).toHaveAttribute(
+    "href",
+    /lang=en/
+  )
   await expectNoHorizontalScroll(page)
   await page.reload()
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("AI, within your own borders")
-  await expect(page).toHaveTitle("AI, within your own borders · Hisar")
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("From silicon")
+  await expect(page).toHaveTitle("From silicon to autonomous agents, in Türkiye · Hisar")
 })
