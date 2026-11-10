@@ -457,6 +457,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | ↳ MCP istemcisi | `langchain-mcp-adapters` (MIT, 0.3.2; resmî `mcp` SDK'sı): oturum ve taşıma (`create_session`, Streamable HTTP); araç tanımı katalogdan (ADR-048) | yürürlükte (H20 adım 6) | M3'teki sunucu tarafıyla aynı `mcp` yığını |
 | | ↳ MCP sunucusu (api-bridge) | resmî `mcp` SDK'sı (1.30): `Server` + `StreamableHTTPSessionManager`, durumsuz JSON, DNS rebinding koruması | yürürlükte (M3, ADR-066) | istemciyle aynı `mcp` yığını |
 | | Ön yüz kitaplıkları | TanStack (Router, Query, Table), shadcn/ui + Radix, react-hook-form + zod, i18next, Recharts | yürürlükte | §4.1 |
+| | Karşılama sayfası hareketi | Motion 14.6.0 (`motion`, eski Framer Motion; MIT) — yalnızca `features/landing` (mimari testi); sürekli döngüler CSS | yürürlükte (ADR-090) | — |
 | | Gözlem | Langfuse v4 (self-hosted; ClickHouse 26.4 ve ayrı Redis `redis-langfuse`; LiteLLM izleri `langfuse_otel` ile, içeriksiz), Prometheus (+ postgres-exporter, redis-exporter; GPU sunucusunda node-exporter, dcgm-exporter), Loki, Alloy, Alertmanager, Grafana; **yeni** izleme kodu OpenTelemetry ile | yürürlükte | §7.11 |
 | **Platform / altyapı** (çalışan servisler ve araçlar; değişimi ADR) | Giriş vekili | Traefik | yürürlükte | — |
 | | Docker API süzgeci | nginx-unprivileged (`docker-api`, salt okuma; güvenliğe duyarlı) | yürürlükte; `sandbox-docker-api` M1 adım 6'da kalktı (sandbox kümede) | — |

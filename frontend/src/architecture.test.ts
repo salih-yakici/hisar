@@ -92,6 +92,17 @@ describe("frontend mimari kuralı", () => {
     expect(bad).toEqual([])
   })
 
+  it("motion yalnızca karşılama sayfasında (ADR-090)", () => {
+    const bad = files(SRC)
+      .filter((p) => !rel(p).startsWith("features/landing/"))
+      .flatMap((p) =>
+        imports(p)
+          .filter((i) => i === "motion" || i.startsWith("motion/") || i.startsWith("framer-motion"))
+          .map((i) => `${rel(p)} → ${i}`)
+      )
+    expect(bad).toEqual([])
+  })
+
   it("çöplük modül yok (utils dışında helpers/common/misc)", () => {
     const junk = files(SRC).filter((p) => /(^|\/)(helpers|common|misc)\.(ts|tsx)$/.test(rel(p)))
     expect(junk.map(rel)).toEqual([])

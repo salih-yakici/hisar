@@ -3727,3 +3727,29 @@ saklanmaz.
   kaydı yazar (`voice.call_viewed`). Sesli görünümün notu saklama süresini söyler.
 Reddedilen: asistan başına isteğe bağlı saklama (denetim izinde boşluk bırakır) · ses kaydı (TL: tutulmaz) · kendi tur
 izleyicimiz (Pipecat'in olayları var, §6).
+
+## ADR-090 — Karşılama sayfası hareketi: Motion (Framer Motion), yalnızca landing (2026-11-10)
+
+**Durum:** kabul (TL: "Framer motion'ı kuralım", "harika, kodlamaya geç").
+
+**Bağlam.** Karşılama sayfası yeni tasarımla (Charcoal #21232E, Royal Blue #105BFF, iris vurgu) yenilenir: hero'da
+katmanlı levha yığını (silikon → Model Hub → kurum bilgisi → agent'lar), altında nokta Türkiye haritası ve ondan yükselen
+ışık dalları. Giriş akışı (başlık satırları sırayla, sonra metin, düğmeler, çipler) ve azaltılmış hareket desteği
+gerekiyor; bunu elle zamanlayıcıyla yazmak §6'ya aykırı.
+
+**Karar.**
+- **Motion 14.6.0** (`motion`, eski adı Framer Motion; MIT; bağımlılıkları `framer-motion`, `motion-dom`,
+  `motion-utils`, `tslib`; kurulum betiği, `eval` ya da dış adres yok — paket incelendi). Sürüm tam sabit
+  (`--save-exact`); 14.7+ iki haftadan yeni.
+- **Kapsam yalnızca karşılama sayfası:** `motion` yalnızca `src/features/landing/` altından import edilir (mimari testi).
+  Portal ekranları mevcut CSS geçişleriyle kalır.
+- Giriş akışı `motion/react` (`motion.*`, `stagger`, `useReducedMotion`); levhaların sürekli döngüsü (salınım, sinyal,
+  nokta parıltısı) CSS animasyonu — sürekli döngüde JS çalışmaz. Azaltılmış harekette ikisi de durur, sahne durağan görünür.
+- Görsel tamamen kendi CSS / SVG'miz: dış video, görsel ya da CDN yok (lisans belirsizliği, CSP; "veri binadan çıkmaz"
+  diyen sayfa dışarıdan dosya çekmez). Yazı tipi: projede kurulu Inter (`@fontsource-variable/inter`), yeni paket yok.
+
+**Reddedilenler.** Elle `IntersectionObserver` + CSS sınıfı (§6: hazır çözüm var) · GSAP (lisansı kısıtlı, ağır) ·
+motionsites hazır video arka planı (dış CDN, lisans belirsiz) · Web Animations API ile kendi zaman çizelgemiz (kendi kod).
+
+**Geri dönüş.** Bağımlılık yalnızca `features/landing`'de; kaldırılırsa giriş akışı CSS sınıflarına döner, sahne aynen
+kalır.
