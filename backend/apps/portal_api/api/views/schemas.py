@@ -119,6 +119,7 @@ class UsersUsageOut(BaseModel):
     start: date
     end: date
     users: list[UserUsageOut]
+    members: int = 0                # kurumun üye sayısı (benimseme: dönemde kullanan / üye)
     monthly_tokens: int             # kişi başına aylık sınır; 0 = sınırsız
     warn_pct: int
 

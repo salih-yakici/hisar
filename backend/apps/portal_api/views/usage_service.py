@@ -107,7 +107,7 @@ class UsageService:
                 "prompt_tokens": r["prompt_tokens"], "completion_tokens": r["completion_tokens"], "tokens": tokens,
                 "spend": round(tokens * price, 4), "errors": r["errors"], "assistants": r["assistants"],
                 "last_at": r["last_at"], "month_tokens": month.get(r["user_subject"], 0)})
-        return {"start": start, "end": end, "users": out,
+        return {"start": start, "end": end, "users": out, "members": len(members),
                 "monthly_tokens": limits[Limit.USER_MONTHLY_TOKENS], "warn_pct": limits[Limit.USER_BUDGET_WARN_PCT]}
 
     async def mine(self, actor: Principal, today: date) -> dict:

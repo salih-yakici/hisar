@@ -1,5 +1,5 @@
 import { useId } from "react"
-import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
+import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { ArrowLeftIcon } from "lucide-react"
 import { z } from "zod"
@@ -11,7 +11,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { useAssistants } from "@/features/assistants/hooks/use-assistants"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { RangeTabs } from "@/features/analytics/components/range-tabs"
-import { VoiceCallsCard } from "@/features/analytics/components/voice-calls-card"
+import { AnalyticsNav } from "@/features/analytics/components/analytics-nav"
 import { RANGES } from "@/features/analytics/range"
 import type { RangeKey } from "@/features/analytics/range"
 import { useDocumentTitle } from "@/hooks/use-document-title"
@@ -26,14 +26,13 @@ const searchSchema = z.object({
     .catch(undefined),
   /** Asistan görünümü: slug (yerleşikler dahil); yoksa tüm kurum */
   assistant: z.string().max(80).optional().catch(undefined),
-  tab: z.enum(["assistants", "keys", "models"]).optional().catch(undefined),
 })
 export const Route = createFileRoute("/_app/analytics")({
   validateSearch: searchSchema,
   component: AnalyticsPage,
 })
 /**
- * Analitik: tüm kurum (kümülatif) ya da üstteki seçiciyle tek asistan. Durum URL'de (dönem, görünüm, sekme):
+ * Analitik: tüm kurum (kümülatif) ya da üstteki seçiciyle tek asistan. Durum URL'de (dönem, görünüm):
  * bağlantı paylaşılabilir. Kurum yöneticisine; soru / cevap içeriği yok, yalnızca sayılar.
  */
 function AnalyticsPage() {
@@ -75,19 +74,7 @@ function AnalyticsPage() {
         description={t("Kurumunun yapay zekâ kullanımı, kalitesi ve memnuniyeti; tüm kurum ya da asistan asistan.")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button asChild variant="outline" size="sm">
-              <Link to="/analytics/runs" search={search.assistant ? { assistant: search.assistant } : {}}>
-                {t("Koşular")}
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="sm">
-              <Link
-                to="/analytics/calls"
-                search={{ range, ...(search.assistant ? { assistant: search.assistant } : {}) }}
-              >
-                {t("Sesli görüşmeler")}
-              </Link>
-            </Button>
+            <AnalyticsNav current="overview" range={range} assistant={search.assistant} />
             <RangeTabs value={range} onChange={(range) => go({ range })} />
           </div>
         }
@@ -127,7 +114,6 @@ function AnalyticsPage() {
           </Button>
         )}
       </div>
-      <VoiceCallsCard range={range} assistant={search.assistant} />
       {search.assistant ? (
         <AssistantView
           key={search.assistant}
@@ -140,9 +126,9 @@ function AnalyticsPage() {
       ) : (
         <TenantView
           range={range}
-          tab={search.tab ?? "assistants"}
-          onTab={(tab) => go({ tab })}
           onAssistant={openAssistant}
+          onOutcome={(outcome) => void navigate({ to: "/analytics/runs", search: { range, outcome } })}
+          onRecords={() => void navigate({ to: "/analytics/records", search: { range } })}
         />
       )}
     </div>

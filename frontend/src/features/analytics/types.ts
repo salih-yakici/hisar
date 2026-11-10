@@ -21,3 +21,6 @@ export type VoiceCall = components["schemas"]["CallOut"]
 export type VoiceCallPage = components["schemas"]["CallPageOut"]
 export type VoiceCallDetail = components["schemas"]["CallDetailOut"]
 export type VoiceCallStats = components["schemas"]["CallStatsOut"]
+// Genel bakış desenleri (yeniden tasarım)
+export type UsagePatterns = components["schemas"]["UsagePatternsOut"]
+export type PatternTopic = components["schemas"]["PatternTopicOut"]

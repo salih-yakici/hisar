@@ -28,7 +28,7 @@ async def test_users_breakdown_with_email_month_and_spend(client, idp, world, us
     r = await client.get("/usage/users", params={"start": "2026-10-01", "end": "2026-10-11"})
     assert r.status_code == 200, r.text
     body = r.json()
-    assert (body["monthly_tokens"], body["warn_pct"]) == (0, 80)
+    assert (body["monthly_tokens"], body["warn_pct"]) == (0, 80) and body["members"] >= 2
     first, gone = body["users"]
     assert first["user_id"] == str(ayse.id) and first["email"] == "u-ayse@test" and first["role"] == "member"
     assert (first["tokens"], first["month_tokens"], first["spend"]) == (10000, 4000, 2.0)

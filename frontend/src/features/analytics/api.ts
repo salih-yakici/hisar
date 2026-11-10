@@ -11,6 +11,7 @@ import type {
   UsageLimit,
   UsersUsage,
   ValueReport,
+  UsagePatterns,
   VoiceCallDetail,
   VoiceCallPage,
   VoiceCallStats,
@@ -25,7 +26,16 @@ export const usageKeys = {
   endUsers: (start: string, end: string) => ["usage", "end-users", start, end] as const,
   limits: ["usage", "limits"] as const,
   value: (start: string, end: string) => ["usage", "value", start, end] as const,
+  patterns: (start: string, end: string, assistant?: string) => ["usage", "patterns", start, end, assistant] as const,
 }
+
+/** Genel bakış desenleri: gün × saat, günlük kanal, kurum konuları, yayın işaretleri. */
+export const patternsQueryOptions = (start: string, end: string, assistant?: string) =>
+  queryOptions({
+    queryKey: usageKeys.patterns(start, end, assistant),
+    queryFn: ({ signal }) => api.get<UsagePatterns>(`/usage/patterns?${query({ start, end, assistant })}`, { signal }),
+    staleTime: 60_000,
+  })
 
 /** Koşu izi süzgeçleri (ADR-050); boş alan süzmez. */
 export type RunFilters = { start: string; end: string; assistant?: string; channel?: string; finish?: string }

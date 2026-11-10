@@ -13362,6 +13362,11 @@
             "title": "End",
             "type": "string"
           },
+          "members": {
+            "default": 0,
+            "title": "Members",
+            "type": "integer"
+          },
           "monthly_tokens": {
             "title": "Monthly Tokens",
             "type": "integer"

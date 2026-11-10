@@ -37,6 +37,7 @@ import { Route as OpsPricesRouteImport } from './routes/ops/prices'
 import { Route as OpsSsoRouteImport } from './routes/ops/sso'
 import { Route as OpsToolsRouteImport } from './routes/ops/tools'
 import { Route as OpsLoginRouteImport } from './routes/ops_.login'
+import { Route as AppAnalyticsRecordsRouteImport } from './routes/_app/analytics_.records'
 import { Route as AppAssistantsIndexRouteImport } from './routes/_app/assistants/index'
 import { Route as AppAssistantsAssistantIdRouteImport } from './routes/_app/assistants/$assistantId'
 import { Route as AppAssistantsCatalogRouteImport } from './routes/_app/assistants/catalog'
@@ -202,6 +203,11 @@ const OpsLoginRoute = OpsLoginRouteImport.update({
   path: '/ops/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppAnalyticsRecordsRoute = AppAnalyticsRecordsRouteImport.update({
+  id: '/analytics_/records',
+  path: '/analytics/records',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAssistantsIndexRoute = AppAssistantsIndexRouteImport.update({
   id: '/assistants/',
   path: '/assistants/',
@@ -359,6 +365,7 @@ export interface FileRoutesByFullPath {
   '/ops/tools': typeof OpsToolsRoute
   '/ops/login': typeof OpsLoginRoute
   '/ops/': typeof OpsIndexRoute
+  '/analytics/records': typeof AppAnalyticsRecordsRoute
   '/assistants/$assistantId': typeof AppAssistantsAssistantIdRoute
   '/assistants/catalog': typeof AppAssistantsCatalogRoute
   '/assistants/new': typeof AppAssistantsNewRoute
@@ -412,6 +419,7 @@ export interface FileRoutesByTo {
   '/ops/login': typeof OpsLoginRoute
   '/': typeof AppIndexRoute
   '/ops': typeof OpsIndexRoute
+  '/analytics/records': typeof AppAnalyticsRecordsRoute
   '/assistants/$assistantId': typeof AppAssistantsAssistantIdRoute
   '/assistants/catalog': typeof AppAssistantsCatalogRoute
   '/assistants/new': typeof AppAssistantsNewRoute
@@ -468,6 +476,7 @@ export interface FileRoutesById {
   '/ops_/login': typeof OpsLoginRoute
   '/_app/': typeof AppIndexRoute
   '/ops/': typeof OpsIndexRoute
+  '/_app/analytics_/records': typeof AppAnalyticsRecordsRoute
   '/_app/assistants/$assistantId': typeof AppAssistantsAssistantIdRoute
   '/_app/assistants/catalog': typeof AppAssistantsCatalogRoute
   '/_app/assistants/new': typeof AppAssistantsNewRoute
@@ -524,6 +533,7 @@ export interface FileRouteTypes {
     | '/ops/tools'
     | '/ops/login'
     | '/ops/'
+    | '/analytics/records'
     | '/assistants/$assistantId'
     | '/assistants/catalog'
     | '/assistants/new'
@@ -577,6 +587,7 @@ export interface FileRouteTypes {
     | '/ops/login'
     | '/'
     | '/ops'
+    | '/analytics/records'
     | '/assistants/$assistantId'
     | '/assistants/catalog'
     | '/assistants/new'
@@ -632,6 +643,7 @@ export interface FileRouteTypes {
     | '/ops_/login'
     | '/_app/'
     | '/ops/'
+    | '/_app/analytics_/records'
     | '/_app/assistants/$assistantId'
     | '/_app/assistants/catalog'
     | '/_app/assistants/new'
@@ -866,6 +878,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OpsLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/analytics_/records': {
+      id: '/_app/analytics_/records'
+      path: '/analytics/records'
+      fullPath: '/analytics/records'
+      preLoaderRoute: typeof AppAnalyticsRecordsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/assistants/': {
       id: '/_app/assistants/'
       path: '/assistants'
@@ -1059,6 +1078,7 @@ interface AppRouteChildren {
   AppUsersRoute: typeof AppUsersRoute
   AppVoiceRoute: typeof AppVoiceRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppAnalyticsRecordsRoute: typeof AppAnalyticsRecordsRoute
   AppAssistantsAssistantIdRoute: typeof AppAssistantsAssistantIdRoute
   AppAssistantsCatalogRoute: typeof AppAssistantsCatalogRoute
   AppAssistantsNewRoute: typeof AppAssistantsNewRoute
@@ -1096,6 +1116,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppUsersRoute: AppUsersRoute,
   AppVoiceRoute: AppVoiceRoute,
   AppIndexRoute: AppIndexRoute,
+  AppAnalyticsRecordsRoute: AppAnalyticsRecordsRoute,
   AppAssistantsAssistantIdRoute: AppAssistantsAssistantIdRoute,
   AppAssistantsCatalogRoute: AppAssistantsCatalogRoute,
   AppAssistantsNewRoute: AppAssistantsNewRoute,

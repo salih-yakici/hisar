@@ -9058,6 +9058,11 @@ export interface components {
              * Format: date
              */
             end: string;
+            /**
+             * Members
+             * @default 0
+             */
+            members: number;
             /** Monthly Tokens */
             monthly_tokens: number;
             /**
