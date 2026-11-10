@@ -869,12 +869,30 @@ nesneleri, sonra satırları siler. Denetim: `voice.batch_created / batch_starte
 CREATE TABLE voice_calls (                             -- voice modülü (göç 0091, SES S6); RLS + FORCE, hisar_ro kapalı
   tenant_id, id, assistant (kısa ad), actor (portal kullanıcısının kimliği), duration_s, turns,
   stt_avg_ms, stt_max_ms, llm_avg_ms, llm_max_ms, tts_avg_ms, tts_max_ms,
-  end_reason (client_left | silence | max_duration | error), errors text[] (en çok 5 hata kodu), created_at
+  end_reason (client_left | silence | max_duration | error), errors text[], created_at
 );
 ```
 
-Sesli görüşmenin yalnızca üst verisi; konuşma metni ve ses tutulmaz. voice-agent görüşme bitince voice-service iç
-ucuna yazar (kurum ve kişi görüşmenin anahtarından).
+voice-agent görüşme bitince voice-service iç ucuna yazar (kurum ve kişi görüşmenin anahtarından).
+
+```sql
+ALTER TABLE voice_calls ADD                             -- göç 0092, SES S6b (ADR-089 ek 3)
+  user_talk_s, bot_talk_s real, interruptions int, latency_avg_ms, latency_p95_ms int,   -- konuşma ölçüleri
+  analysis_status (none | pending | done | failed | skipped), analysis_error, summary, sentiment (olumlu | notr |
+  olumsuz), topics text[], reason, checklist jsonb [{item, result (uydu | uymadi | gecersiz), evidence, turn}],
+  quality_score real (0–1), key_sealed (görüşmenin çağrı anahtarı, SecretBox; analizden sonra silinir),
+  transcript_purged_at;
+CREATE TABLE voice_call_turns (                         -- RLS + FORCE, hisar_ro kapalı
+  tenant_id, call_id → voice_calls ON DELETE CASCADE, seq, role (user | assistant), text, at_ms (görüşme başından),
+  interrupted boolean, PRIMARY KEY (tenant_id, call_id, seq)
+);
+```
+
+Görüşmenin metni **her görüşmede** saklanır (denetim izi; TL kararı 2026-11-10), ses saklanmaz. `errors` aşama
+önekli kodlar (`stt:` · `llm:` · `tts:`, en çok 20). Saklama `voice_call_retention_days` (30; operatör kuruma özel,
+7–3650): voice-worker her gece süresi dolan görüşmenin turlarını ve analiz metnini (özet, neden, konular, kontrol
+listesi, anahtar) siler, `transcript_purged_at` yazar; üst veri, duygu ve puan eğilim için kalır. Ayrıntıyı okumak
+denetim kaydı yazar (`voice.call_viewed`, `detail.by`).
 
 ## Dört göz (göç 0045, ADR-052)
 

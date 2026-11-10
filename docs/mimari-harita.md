@@ -38,7 +38,7 @@ flowchart TB
     RAG["rag-service"]
     VOICE["voice-service<br/>(ses API'si)"]
     WM["watermark<br/>(AudioSeal filigranı, CPU)"]
-    VW["voice-worker<br/>(toplu transkripsiyon)"]
+    VW["voice-worker<br/>(toplu transkripsiyon,<br/>görüşme analizi)"]
     VA["voice-agent<br/>(sesli görüşme, Pipecat; ayrı imaj)"]
     ING["ingest-worker"]
     BR["api-bridge"]
@@ -99,7 +99,7 @@ Süreç modül değildir: bir süreç birden çok modülü barındırır, bir mo
 | **webhook-worker** | Koşu bildirimlerini kurumun sistemine iletir | `apps/agent_service/webhook_worker.py` | harness | Koşu bildirimlerini kurumun webhook'una teslim (webhook-egress üzerinden) | DBOS |
 | **rag-service** | Kurumun dokümanlarında arama yapar | `apps/rag_service` | knowledge | Arama (hibrit, yeniden sıralama), genel RAG API'si | agent-service, kurumun API'si |
 | **voice-service** | Konuşmayı yazıya, yazıyı sese çevirir (hizmet olarak) | `apps/voice_service` | voice | OpenAI uyumlu genel ses API'si: `/v1/audio/transcriptions`, `/v1/audio/speech`, `/v1/audio/voices`, `/v1/audio/normalize`, `/v1/audio/detect` (ADR-088); kurum anahtarıyla LiteLLM'in ses uçlarına; her seslendirmeye filigran | kurumun API'si (ileride ses ajanı) |
-| **voice-worker** | Toplu yüklenen kayıtları yazıya döker ve analiz eder | `apps/voice_service/worker.py` | voice | DBOS kuyruğu `voice-batch` (kurum başına bölümlü), gece penceresi; kurumun anahtarıyla STT + `strong` analizi (özet, duygu, konu, sorular); toplu iş saklaması (SES S5) | portal-api, voice-service (iş kuyruğa) |
+| **voice-worker** | Toplu yüklenen kayıtları yazıya döker ve analiz eder; sesli görüşmeleri analiz eder | `apps/voice_service/worker.py` | voice | DBOS kuyrukları `voice-batch` ve `voice-call` (kurum başına bölümlü), gece penceresi; kurumun anahtarıyla STT + `strong` analizi (özet, duygu, konu, sorular; görüşmede kalite kontrol listesi); toplu iş ve görüşme metni saklaması (SES S5, S6b) | portal-api, voice-service (iş kuyruğa) |
 | **voice-agent** | Asistanla gerçek zamanlı sesli görüşme (tarayıcıdan) | `infra/voice-agent` (ayrı imaj, kendi `uv.lock`) | voice'un medya geçidi; iş kuralı yok | Pipecat 1.14 hattı: WebSocket + protobuf, Silero VAD, söz sırası / araya girme, DPDFNet gürültü bastırma (varsayılan kapalı); STT / TTS voice-service'ten, cevap agent-service'ten (`voice` kanalı, yazma kapalı) görüşmenin anahtarıyla; bilet Redis'ten (SES S6, ADR-089 eki) | portal (WebSocket `/voice-agent/ws`), portal-api (bilet) |
 | **watermark** | Her seslendirmeye duyulmayan iz gömer, yüklenen seste izi okur | `infra/watermark` | voice (`Watermarker` portunun karşısı) | AudioSeal (MIT) CPU servisi: `/embed`, `/detect`; veri tutmaz, yalnızca `watermark` ağında (SES S4b) | voice-service, portal-api |
 | **ingest-worker** | Yüklenen dokümanı aranabilir parçalara çevirir | `apps/ingest_worker` | knowledge (+ conversations soru gömmesi, connections araç kataloğu gömmesi) | Doküman hattı: ayrıştır → normalize → parçala → göm → indeksle | DBOS |
@@ -287,6 +287,7 @@ onaylı · göçsüz şema yok · kısıtlar yapılandırmadan (`limits.toml` �
 
 | Commit | Ne | Nereye dokundu |
 |---|---|---|
+| SES S6b (2026-11-10) | **Sesli görüşme analitiği** (ADR-089 ek 3): görüşme metni her görüşmede (denetim izi, `voice_call_turns`, göç 0092), konuşma ölçüleri (Pipecat gözlemcileri), voice-worker `voice-call` kuyruğunda görüşme analizi (özet, duygu, konu, kalite kontrol listesi), saklama işi, Analitik › Sesli görüşmeler (`/api/voice/calls*`), ops "Ses" kısıt grubu | voice, voice-agent, voice-worker, studio (kontrol listesi), portal-api, ön yüz, platform (kısıt kataloğu) |
 | SES sesli sohbet (2026-11-10) | Playground ve Sohbet'te sesli konuşma (ses kanalı açık asistan), konuşma küresi (ses seviyesi), ortak `components/shared/voice-call`; harness `current_question` (art arda kullanıcı iletileri tek soru) | portal (ön yüz), harness |
 | SES S6 (2026-11-09) | **Ses ajanı** (ADR-089 + ekleri): asistanda ses kanalı, harness `voice` kanalı, `voice-agent` ayrı servis (Pipecat protobuf<7 çakışması), görüşme bileti, `voice_calls`, "Sesli dene" (client-js + kendi taşıyıcımız) | studio, harness, voice, platform (`CallKeys.fresh_key`), portal-api, Traefik `/voice-agent/ws`, Redis (`voiceagent`) |
 | SES S5 (2026-11-09) | **Toplu transkripsiyon ve analiz** (ADR-088 eki): `voice-worker`, `voice_batches` / `voice_batch_items`, `/v1/audio/batches`, Ses › Toplu, inference `ChatGateway` | voice, inference, platform (`CallKeys.batch_key`), portal-api, Traefik, objectstore (`voice-worker`) |
@@ -355,13 +356,13 @@ voice-service -> watermark | HTTP (iç ağ) | filigran gömme (her seslendirme) 
 portal-api -> watermark | HTTP (iç ağ) | stüdyo / önizleme seslendirmesine filigran, Ses › Doğrulama
 portal-api -> dbos | Postgres | toplu ses işi kuyruğa (voice-batch), satırla aynı transaction'da
 voice-service -> dbos | Postgres | toplu ses işi kuyruğa (API)
-voice-worker -> litellm | HTTP | toplu iş: transkripsiyon (stt) + analiz (strong, JSON şeması), işin şifreli anahtarıyla
+voice-worker -> litellm | HTTP | toplu iş: transkripsiyon (stt) + analiz (strong, JSON şeması), işin şifreli anahtarıyla; sesli görüşme analizi (strong), görüşmenin şifreli çağrı anahtarıyla
 voice-worker -> objectstore | S3 | toplu iş sesi ve transkripti (voice/*/batches/*)
 voice-worker -> postgres | SQL (RLS) | voice_batches, voice_batch_items, DBOS
 traefik -> voice-agent | WebSocket | sesli görüşme /voice-agent/ws (PORTAL_HOST)
 portal-api -> redis | Redis | görüşme bileti vt:* (60 sn)
 voice-agent -> redis | Redis | bileti bir kez okur (GETDEL), kurum eşzamanlılık sayacı vc:*
-voice-agent -> voice-service | HTTP (iç ağ) | STT / TTS (filigranlı) ve görüşme kaydı /internal/voice/calls, görüşmenin anahtarıyla
+voice-agent -> voice-service | HTTP (iç ağ) | STT / TTS (filigranlı) ve görüşme kaydı /internal/voice/calls (üst veri, ölçüler, turlar; analiz işi kuyruğa), görüşmenin anahtarıyla
 voice-agent -> agent-service | HTTP (iç ağ, SSE) | cevap: /v1/chat/completions, kanal voice
 litellm -> vllm | HTTP | çıkarım (sunucu); yerelde ollama
 litellm -> mcp-egress | HTTP | dış MCP sunucuları (Jira, …)

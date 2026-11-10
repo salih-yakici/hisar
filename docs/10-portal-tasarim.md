@@ -571,19 +571,41 @@ Yayınlanmamışsa düğme kapalı ve "önce yayınla" cümlesi. "Görüşmeyi b
 bastırma açık) → durum satırı (Bağlanıyor… · Konuşabilirsin · Seni dinliyor · Asistan konuşuyor · Görüşme bitti;
 `aria-live`), araya girme sayısı, son turun süreleri (Yazıya dökme · Yanıtın ilk parçası · İlk ses, ms), canlı yazı
 (kullanıcı sağda, asistan solda; son 40 satır). Hatalar ne yapılacağını söyler: mikrofon izni / mikrofon yok / bilet
-süresi doldu (4401) / kurum sınırı dolu (4429) / servis dolu (4503) / bağlantı kesildi. Görüşme metni saklanmaz.
+süresi doldu (4401) / kurum sınırı dolu (4429) / servis dolu (4503) / bağlantı kesildi. Görüşme metni denetim için
+saklanır (S6b), ses saklanmaz.
 
 **Sesli sohbet (Playground, Sohbet):** ses kanalı açık, yayındaki asistanda yazı kutusunda mikrofon düğmesi ("Sesli
 konuş"; genel asistan ve doküman asistanında yok). Basınca sohbetin yerine sesli görünüm: ortada küre (asistanın
 avatarıyla), durum satırı, canlı yazı; "Görüşmeyi bitir", bitince "Yeniden başlat" / "Yazılı sohbete dön". Yazılı turlar
 arkada korunur; sesli görüşme sohbete yazılmaz, ses saklanmaz, yayındaki sürümle yapılır (Playground'da kaydedilmemiş
-ayarlar sese yansımaz; not satırı söyler). Görüşme tıklamayla başlar (tarayıcı sesi kullanıcı hareketi ister).
+ayarlar sese yansımaz; not satırı söyler). Görüşmenin yazısı denetim için `voice_call_retention_days` saklanır
+(S6b). Görüşme tıklamayla başlar (tarayıcı sesi kullanıcı hareketi ister).
 
 **Konuşma animasyonu (küre):** asistan konuşunca ses rengiyle (magenta) sesinin seviyesine göre nabız atar, kullanıcı
 konuşunca birincil renkle onun sesine göre büyür, beklerken nefes alır, bağlanırken kesik çizgili halka döner, bitince
 söner. Seviye taşıyıcıdan (mikrofon parçaları, çalan sesin çözümleyicisi; client-js `onLocalAudioLevel` /
 `onRemoteAudioLevel`), her karede CSS değişkeninde; React yeniden çizilmez. Azaltılmış harekette küre durur, durum renk
 ve yazıyla. Sihirbazın "Sesli dene"sinde de aynı küre (ortada mikrofon simgesi).
+
+### Analitik › Sesli görüşmeler (SES S6b)
+
+Analitik başlığında "Koşular"ın yanında **Sesli görüşmeler** düğmesi; dönemde görüşme varsa kurum ve asistan
+görünümünün üstünde özet kartı (çağrı, ortalama süre, hata, kalite). Ses menüsünde değil (TL: analitik merkezi yerden).
+Yalnızca yönetici. `/analytics/calls` (süzgeçler adreste):
+- Özet kartları: çağrı, ortalama süre, ortalama soru-cevap, hata oranı (aşama kırılımı ipucunda), yanıt gecikmesi
+  (STT / LLM / TTS ipucunda), kalite puanı (analiz edilen sayısıyla).
+- Günlük çağrı: yığılı çubuk, hatasız (`--chart-1`) / hatalı (`--destructive`), açıklama ve ipucu.
+- Konuşma ölçüleri (kullanıcı / asistan / sessizlik oranı, araya girme, bitiş nedeni), kullanıcının tonu, en sık
+  konular, kontrol listesi uyumu (madde başına uydu / uymadı / geçersiz).
+- Görüşme listesi: asistan, bitiş nedeni, ton, yalnızca hatalılar; sayfa başına 25; altta saklama süresi notu; boşken
+  "Playground'a git".
+`/analytics/calls/{id}` (başlıkta "açman denetim kaydına yazılır"): transkript balonları (Sanal temsilci solda,
+Kullanıcı sağda; an, "sözü kesildi"; kanıtı gösterilen tur vurgulu), analiz (özet, arama nedeni, ton, puan, konular;
+sürüyorsa 5 sn'de bir yenilenir), kalite kontrol listesi (sonuç rozeti, kanıt cümlesi, "transkriptte gör"),
+konuşma ölçüleri ve aşamalı hatalar. Saklama süresi dolmuşsa "metin silindi; ölçüler kaldı".
+
+Sihirbazın Ses kanalı kartında **Kalite kontrol listesi** (satır başına bir madde, en çok 10) ve karşılama cümlesinin
+altında kayıt bilgisi önerisi. Sesli görünümün notu saklama süresini söyler.
 
 ### Ses tasarlama (SES)
 

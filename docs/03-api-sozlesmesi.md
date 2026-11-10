@@ -1529,8 +1529,33 @@ asistan ayarı ile `voice_call_max_minutes`'ın küçüğü. WebSocket kapanış
 4429 kurumun eşzamanlı görüşme sınırı (`voice_calls_concurrent_per_tenant`) dolu · 4503 servis dolu. Görüşme
 sessizlikte (`silence_s`), süre dolunca ya da istemci ayrılınca biter.
 
-İç uç (voice-service, Traefik'ten açılmaz): `POST /internal/voice/calls` (görüşmenin anahtarıyla; özet → 204,
-`voice_calls`).
+İç uç (voice-service, Traefik'ten açılmaz): `POST /internal/voice/calls` (görüşmenin anahtarıyla → 204). Gövde:
+`{assistant, duration_s, turns, stt|llm|tts: {avg_ms, max_ms}, end_reason, errors, talk: {user_s, bot_s},
+interruptions, latency: {avg_ms, p95_ms}, transcript: [{role, text, at_ms, interrupted}], checklist: [madde]}` —
+turlar `voice_call_turns_max` / `voice_call_transcript_chars` ile kırpılır; analiz açıksa iş aynı transaction'da
+`voice-call` kuyruğuna (S6b).
+
+### Portal: Analitik › Sesli görüşmeler (SES S6b, ADR-089 ek 3)
+
+```
+GET /api/voice/calls?start&end&assistant&end_reason&sentiment&errors=true&limit=50(1–200)&offset
+    → {items: [Call], total, retention_days}
+GET /api/voice/calls/summary?start&end&assistant
+    → {start, end, calls, avg_duration_s, avg_turns, error_rate, errors_by_stage {stt, llm, tts, other},
+       avg_stt_ms, avg_llm_ms, avg_tts_ms, avg_latency_ms, avg_interruptions, talk_user_pct, talk_bot_pct,
+       silence_pct, avg_quality, analyzed, end_reasons, sentiments, topics [[konu, sayı]] (en çok 10),
+       checks [{item, met, failed, not_applicable}], daily [{day, calls, errored}], retention_days}
+GET /api/voice/calls/{id}
+    → Call + {stt|llm|tts: {avg_ms, max_ms}, user_talk_s, bot_talk_s, latency_p95_ms, summary, topics, reason,
+              checklist [{item, result, evidence, turn}], analysis_error, purged, transcript [{seq, role, text,
+              at_ms, interrupted}]}
+Call = {id, assistant (kısa ad), actor (e-posta), created_at, duration_s, turns, end_reason, errors, interruptions,
+        latency_avg_ms, analysis_status, sentiment, quality_score}
+```
+
+Yalnızca owner / admin (üye 403); başka kurumun görüşmesi 404. Tarih aralığı en çok 366 gün (varsayılan son 30 gün,
+günler Europe/Istanbul). Ayrıntıyı açmak denetim kaydı yazar (`voice.call_viewed`). Saklama süresi dolan görüşmede
+`purged: true`, transkript ve analiz metni boş.
 
 ### Portal: ses doğrulama ve kullanım geçmişi (SES S4b)
 
