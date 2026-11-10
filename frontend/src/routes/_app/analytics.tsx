@@ -122,6 +122,9 @@ function AnalyticsPage() {
           assistantId={assistants.data?.find((a) => a.slug === search.assistant)?.id}
           avatar={assistants.data?.find((a) => a.slug === search.assistant)?.avatar ?? null}
           isOwner={me.role === "owner"}
+          onOutcome={(outcome) =>
+            void navigate({ to: "/analytics/runs", search: { range, outcome, assistant: search.assistant } })
+          }
         />
       ) : (
         <TenantView

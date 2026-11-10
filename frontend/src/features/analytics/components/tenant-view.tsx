@@ -117,7 +117,7 @@ export function TenantView({
     ranked.length === 0
       ? null
       : metric === "use"
-        ? t("{{name}} tek başına çağrıların %{{p}}'i.", {
+        ? t("Çağrıların %{{p}} kadarı tek başına {{name}} üzerinden.", {
             name: ranked[0].a.name,
             p: Math.round((ranked[0].v / Math.max(1, o.runs)) * 100),
           })
@@ -137,7 +137,7 @@ export function TenantView({
           value={active == null ? "—" : formatNumber(active)}
           hint={
             members > 0 && active != null
-              ? t("{{members}} üyeden %{{p}}'i kullandı (benimseme)", {
+              ? t("{{members}} üyenin %{{p}} kadarı kullandı (benimseme)", {
                   members,
                   p: Math.round((active / members) * 100),
                 })
@@ -162,7 +162,7 @@ export function TenantView({
           delta={
             u.monthly_budget
               ? {
-                  text: t("bütçenin %{{p}}'i", { p: Math.round((u.month_spend / u.monthly_budget) * 100) }),
+                  text: t("bütçe %{{p}} dolu", { p: Math.round((u.month_spend / u.monthly_budget) * 100) }),
                   tone: u.month_spend >= u.monthly_budget * 0.9 ? "bad" : "neutral",
                 }
               : undefined
@@ -195,7 +195,7 @@ export function TenantView({
           title={t("Sorular nasıl sonuçlandı?")}
           takeaway={
             o.runs
-              ? t("100 sorudan {{n}}'i kaynaklı cevap aldı.", { n: Math.round((o.answered / o.runs) * 100) })
+              ? t("Her 100 sorudan {{n}} tanesi kaynaklı cevap aldı.", { n: Math.round((o.answered / o.runs) * 100) })
               : undefined
           }
           footnote={t("Bir satıra tıkla: o sonuçtaki soruların konuları ve asistanları açılır.")}
@@ -292,7 +292,7 @@ export function TenantView({
           takeaway={
             burn
               ? burn.budget
-                ? t("Ay sonu tahmini {{p}}: bütçenin %{{r}}'i.", {
+                ? t("Ay sonu tahmini {{p}} (bütçenin %{{r}}).", {
                     p: formatSpend(burn.projected),
                     r: Math.round((burn.projected / burn.budget) * 100),
                   })

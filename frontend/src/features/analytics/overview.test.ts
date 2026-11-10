@@ -53,7 +53,7 @@ describe("genel bakış yorumları", () => {
     expect(keys).toEqual(["portal", "api"])
     expect(rows[1]).toEqual({ day: "2026-11-02", portal: 0, api: 0 })
     const take = channelTakeaway(keys, rows, (k) => k, t)
-    expect(take).toContain("portal ana kanal: kullanımın %71'i.")
+    expect(take).toContain("Ana kanal portal (kullanımın %71).")
     expect(take).toContain("api hızla büyüyor (+%200).")
     expect(channelTakeaway([], [], (k) => k, t)).toBeNull()
   })
@@ -89,8 +89,50 @@ describe("genel bakış yorumları", () => {
     const out = overviewInsights(usage(120, 100, { monthly_budget: 1000, month_spend: 0 }), h, p, t)
     expect(out.map((i) => i.id)).toEqual(["usage", "not_found", "budget"])
     expect(out[0]).toMatchObject({ tone: "up", title: "Kullanım %20 arttı", ref: "ik" })
-    expect(out[1].title).toBe("Cevapsız soruların %59'i tek konuda")
+    expect(out[1].title).toBe("Cevapsız sorular tek konuda yoğun (%59)")
     expect(overviewInsights(usage(105, 100), h, undefined, t).map((i) => i.id)).toEqual(["not_found", "errors"])
     expect(outcomes(h.assistants)).toEqual({ runs: 100, answered: 78, notFound: 17, errors: 5 })
+  })
+})
+
+describe("asistan bulguları", () => {
+  const base = {
+    runs: 100,
+    notFound: 4,
+    errors: 1,
+    p95ms: 3000,
+    up: 10,
+    down: 0,
+    reasons: {},
+    errorsByCategory: {},
+    topics: [],
+  }
+  it("eşik altında susar", async () => {
+    const { assistantInsights } = await import("./overview")
+    expect(assistantInsights(base, t)).toEqual([])
+  })
+  it("cevapsız konu, düşük memnuniyet ve neden, baskın hata türü; hata yoksa yavaşlık", async () => {
+    const { assistantInsights } = await import("./overview")
+    const out = assistantInsights(
+      {
+        ...base,
+        notFound: 10,
+        errors: 8,
+        up: 6,
+        down: 6,
+        reasons: { yanlış: 4, eksik: 2 },
+        errorsByCategory: { timeout: 6, model: 2 },
+        topics: [{ label: "Masraf?", questions: 20, not_found: 5 }],
+      },
+      t
+    )
+    expect(out.map((i) => i.title)).toEqual([
+      "Cevapsız sorular tek konuda yoğun (%50)",
+      "Memnuniyet %50",
+      "Hata oranı %8",
+    ])
+    expect(out[1].text).toContain("“yanlış” (4)")
+    expect(out[2].text).toBe("Hataların %75 kadarı “timeout” türünde.")
+    expect(assistantInsights({ ...base, p95ms: 20_000 }, t).map((i) => i.title)).toEqual(["En yavaş yanıtlar 20 sn"])
   })
 })

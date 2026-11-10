@@ -64,7 +64,7 @@ export function channelTakeaway(
     .map((k) => ({ k, first: sum(k, rows.slice(0, half)), second: sum(k, rows.slice(half)) }))
     .filter((g) => g.first >= 10 && g.second / g.first >= 1.25 && g.k !== top)
     .sort((a, b) => b.second / b.first - a.second / a.first)[0]
-  const head = t("{{channel}} ana kanal: kullanımın %{{p}}'i.", {
+  const head = t("Ana kanal {{channel}} (kullanımın %{{p}}).", {
     channel: label(top),
     p: pct(share(sum(top, rows), all)),
   })
@@ -114,7 +114,7 @@ export function overviewInsights(
         ? t("Kullanım %{{p}} arttı", { p: pct(now / before - 1) })
         : t("Kullanım %{{p}} azaldı", { p: pct(1 - now / before) }),
       text: top
-        ? t("En çok kullanılan {{name}}: asistan çağrılarının %{{p}}'i.", {
+        ? t("En çok kullanılan {{name}} (asistan çağrılarının %{{p}}).", {
             name: top.name,
             p: pct(share(top.runs, totalRuns)),
           })
@@ -128,7 +128,7 @@ export function overviewInsights(
     out.push({
       id: "not_found",
       tone: "warn",
-      title: t("Cevapsız soruların %{{p}}'i tek konuda", { p: pct(missing.not_found / o.notFound) }),
+      title: t("Cevapsız sorular tek konuda yoğun (%{{p}})", { p: pct(missing.not_found / o.notFound) }),
       text: t("“{{label}}” ({{name}}): bilgi tabanında bu konuda belge eksik olabilir.", {
         label: missing.label,
         name: missing.assistant_name,
@@ -138,7 +138,7 @@ export function overviewInsights(
     out.push({
       id: "not_found",
       tone: "warn",
-      title: t("Her 10 sorudan {{n}}'i kaynak bulamadı", { n: Math.round((o.notFound / o.runs) * 10) }),
+      title: t("Her 10 sorudan {{n}} tanesi kaynak bulamadı", { n: Math.round((o.notFound / o.runs) * 10) }),
       text: t("Konu kırılımı için soru konularını Ayarlar'dan açabilirsin."),
     })
   }
@@ -149,7 +149,7 @@ export function overviewInsights(
       id: "budget",
       tone: ratio >= 0.9 ? "warn" : "info",
       title: ratio >= 0.9 ? t("Bütçe aşılabilir") : t("Bütçe rahat"),
-      text: t("Bu hızla ay sonu harcaması bütçenin %{{p}}'i olur.", { p: pct(ratio) }),
+      text: t("Bu hızla ay sonu harcaması bütçenin %{{p}} kadarına ulaşır.", { p: pct(ratio) }),
     })
   } else if (o.runs >= 20 && o.errors / o.runs >= 0.05) {
     out.push({
@@ -157,6 +157,71 @@ export function overviewInsights(
       tone: "down",
       title: t("Hata oranı %{{p}}", { p: pct(o.errors / o.runs) }),
       text: t("Asistan çağrılarının bir kısmı hatayla bitti; kayıtlardan nedenine bakabilirsin."),
+    })
+  }
+  return out
+}
+
+type AssistantSignals = {
+  runs: number
+  notFound: number
+  errors: number
+  p95ms: number
+  up: number
+  down: number
+  reasons: Record<string, number>
+  errorsByCategory: Record<string, number>
+  topics: { label: string; questions: number; not_found: number }[]
+}
+
+/** Asistan görünümünün bulguları: cevapsızların yoğunlaştığı konu, düşük memnuniyet ve en sık neden, baskın hata
+ * türü, yavaş yanıt. Eşik altındakiler söylenmez. */
+export function assistantInsights(s: AssistantSignals, t: T): OverviewInsight[] {
+  const out: OverviewInsight[] = []
+  const missing = [...s.topics].sort((a, b) => b.not_found - a.not_found)[0]
+  if (missing && s.notFound > 0 && missing.not_found / s.notFound >= 0.2) {
+    out.push({
+      id: "not_found",
+      tone: "warn",
+      title: t("Cevapsız sorular tek konuda yoğun (%{{p}})", { p: pct(missing.not_found / s.notFound) }),
+      text: t("“{{label}}”: bilgi tabanında bu konuda belge eksik olabilir.", { label: missing.label }),
+    })
+  } else if (s.runs >= 20 && s.notFound / s.runs >= 0.1) {
+    out.push({
+      id: "not_found",
+      tone: "warn",
+      title: t("Her 10 sorudan {{n}} tanesi kaynak bulamadı", { n: Math.round((s.notFound / s.runs) * 10) }),
+      text: t("Bağlı koleksiyonlara belge eklemek bu oranı düşürür."),
+    })
+  }
+  const rated = s.up + s.down
+  if (rated >= 10 && s.up / rated < 0.8) {
+    const reason = Object.entries(s.reasons).sort((a, b) => b[1] - a[1])[0]
+    out.push({
+      id: "usage",
+      tone: "down",
+      title: t("Memnuniyet %{{p}}", { p: pct(s.up / rated) }),
+      text: reason
+        ? t("Beğenmeme nedenlerinin başında “{{reason}}” ({{n}}).", { reason: reason[0], n: reason[1] })
+        : t("{{down}} beğenmeme var; adaylardan soru seti oluşturabilirsin.", { down: s.down }),
+    })
+  }
+  if (s.runs >= 20 && s.errors / s.runs >= 0.05) {
+    const cat = Object.entries(s.errorsByCategory).sort((a, b) => b[1] - a[1])[0]
+    out.push({
+      id: "errors",
+      tone: "down",
+      title: t("Hata oranı %{{p}}", { p: pct(s.errors / s.runs) }),
+      text: cat
+        ? t("Hataların %{{p}} kadarı “{{cat}}” türünde.", { p: pct(share(cat[1], s.errors)), cat: cat[0] })
+        : t("Asistan çağrılarının bir kısmı hatayla bitti; kayıtlardan nedenine bakabilirsin."),
+    })
+  } else if (s.p95ms >= 15_000) {
+    out.push({
+      id: "budget",
+      tone: "info",
+      title: t("En yavaş yanıtlar {{n}} sn", { n: Math.round(s.p95ms / 1000) }),
+      text: t("Çağrıların %5'i bu süreden uzun sürüyor; araç sayısı ve bağlam boyutu etkili olabilir."),
     })
   }
   return out

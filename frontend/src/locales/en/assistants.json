@@ -152,7 +152,6 @@
   "{{count}} kez bulamadı_other": "not found {{count}} times",
   "Son hesaplama: {{when}}": "Last computed: {{when}}",
   "En yavaş %5: {{n}} sn": "Slowest 5%: {{n}} s",
-  "Hata {{rate}}": "Errors {{rate}}",
   "Memnuniyet": "Satisfaction",
   "Kullanıcıların cevaplara verdiği geri bildirim. Yalnızca sayılar; kimin ne sorduğu görünmez.": "Feedback users gave on answers. Counts only; who asked what is never shown.",
   "Bu dönemde geri bildirim yok. Kullanıcılar sohbette cevabın altındaki 👍 / 👎 ile verir.": "No feedback in this period. Users give it with 👍 / 👎 under each answer in chat.",
