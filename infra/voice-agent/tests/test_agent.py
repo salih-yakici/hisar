@@ -1,5 +1,7 @@
 """voice-agent: bilet (tek kullanım, bozuk bilet), kurum sınırı, Hisar istemcileri (anahtar, kanal işareti, SSE,
-hata kodu), bağlamın OpenAI biçimine çevrilmesi, istatistik özeti, hattın kurulması."""
+hata kodu), bağlamın OpenAI biçimine çevrilmesi, istatistik özeti, hattın kurulması, turlar ve konuşma ölçüleri
+(Pipecat olayları ve gözlemcileri), kaydın yeniden denenmesi."""
+import asyncio
 import json
 
 import httpx
@@ -8,7 +10,16 @@ import pytest
 from agent.clients import HisarClient, HisarError
 from agent.config import Settings
 from agent.services import CallStats, HisarAgent, HisarSTT, HisarTTS, wire
-from agent.session import TicketError, acquire_slot, build_pipeline, parse_ticket, release_slot, take_ticket
+from agent.session import (
+    TicketError,
+    acquire_slot,
+    build_pipeline,
+    observers,
+    parse_ticket,
+    record,
+    release_slot,
+    take_ticket,
+)
 
 TICKET = {"tenant_id": "t1", "assistant": "destek", "key": "sk-portal", "max_concurrent": 1,
           "voice": {"voice": "ebru", "greeting": "Merhaba", "interruptions": False, "silence_s": 3,
@@ -104,12 +115,24 @@ def test_context_is_wired_as_text_with_handoff_first():
 
 
 def test_stats_summary():
-    s = CallStats(stt=[100, 300], llm=[400], tts=[], errors=["a"] * 7)
-    assert s.summary() == {"turns": 1, "stt": {"avg_ms": 200, "max_ms": 300}, "llm": {"avg_ms": 400, "max_ms": 400},
-                           "tts": {"avg_ms": None, "max_ms": None}, "errors": ["a"] * 5}
+    s = CallStats(stt=[100, 300], llm=[400], tts=[], errors=["stt:a"] * 25, latency=[900, 1100, 3000])
+    s.speech("user", 10.0, 12.5)
+    s.speech("bot", None, 20.0)
+    s.turn("assistant", "Merhaba")
+    s.turn("user", "  ")
+    s.turn("assistant", "Yarıda", interrupted=True)
+    out = s.summary()
+    assert {k: out[k] for k in ("turns", "stt", "llm", "tts", "interruptions", "talk", "latency")} == {
+        "turns": 1, "stt": {"avg_ms": 200, "max_ms": 300}, "llm": {"avg_ms": 400, "max_ms": 400},
+        "tts": {"avg_ms": None, "max_ms": None}, "interruptions": 1, "talk": {"user_s": 2.5, "bot_s": 0.0},
+        "latency": {"avg_ms": 1667, "p95_ms": 3000}}
+    assert out["errors"] == ["stt:a"] * 20
+    assert [(t["role"], t["text"], t["interrupted"]) for t in out["transcript"]] == [
+        ("assistant", "Merhaba", False), ("assistant", "Yarıda", True)]
+    assert all(isinstance(t["at_ms"], int) and t["at_ms"] >= 0 for t in out["transcript"])
 
 
-def test_pipeline_is_built_from_pipecat_parts():
+def _pipeline():
     from pipecat.processors.frame_processor import FrameProcessor
 
     class Transport:
@@ -119,11 +142,64 @@ def test_pipeline_is_built_from_pipecat_parts():
         def output(self):
             return FrameProcessor()
     c = _client(lambda r: httpx.Response(204))
-    pipeline, user_agg = build_pipeline(Transport(), parse_ticket(json.dumps(TICKET)), c, CallStats(), Settings())
+    stats = CallStats()
+    pipeline, user_agg = build_pipeline(Transport(), parse_ticket(json.dumps(TICKET)), c, stats, Settings())
     kinds = [type(p).__name__ for p in pipeline.processors]
+    return pipeline, user_agg, stats, kinds
+
+
+def test_pipeline_is_built_from_pipecat_parts():
+    pipeline, user_agg, _, kinds = _pipeline()
     assert {"HisarSTT", "HisarAgent", "HisarTTS"} <= set(kinds) and user_agg is not None
     assert isinstance(next(p for p in pipeline.processors if isinstance(p, HisarTTS)).sample_rate, int)
     assert HisarSTT and HisarAgent
+
+
+
+async def test_turns_come_from_pipecat_turn_events():
+    from types import SimpleNamespace
+
+    from pipecat.processors.aggregators.llm_response_universal import LLMAssistantAggregator
+    pipeline, user_agg, stats, _ = _pipeline()
+    assistant_agg = next(p for p in pipeline.processors if isinstance(p, LLMAssistantAggregator))
+    await user_agg._call_event_handler("on_user_turn_stopped", None,
+                                       SimpleNamespace(content="İzin kaç gün?", timestamp="", user_id=None))
+    await assistant_agg._call_event_handler("on_assistant_turn_stopped",
+                                            SimpleNamespace(content="On dört", interrupted=True, timestamp=""))
+    await asyncio.sleep(0.01)                   # Pipecat olay işleyicileri görev olarak koşar
+    assert [(t["role"], t["text"], t["interrupted"]) for t in stats.transcript] == [
+        ("user", "İzin kaç gün?", False), ("assistant", "On dört", True)]
+    assert stats.interruptions == 1
+
+
+async def test_latency_and_talk_come_from_pipecat_observers():
+    from pipecat.observers.speaking_observer import SpeechEvent, SpeechEventKind
+    stats = CallStats()
+    latency, speaking = observers(stats)
+    await latency._call_event_handler("on_latency_measured", 1.25)
+    await speaking._call_event_handler("on_speech_event", SpeechEvent(
+        kind=SpeechEventKind.USER_SPEECH_STOPPED, timestamp=14.0, started_at=10.0))
+    await speaking._call_event_handler("on_speech_event", SpeechEvent(
+        kind=SpeechEventKind.BOT_SPEECH_STOPPED, timestamp=20.0, started_at=17.5))
+    await speaking._call_event_handler("on_speech_event", SpeechEvent(
+        kind=SpeechEventKind.INTERRUPTION, timestamp=21.0))
+    await asyncio.sleep(0.01)
+    assert stats.latency == [1250.0] and stats.talk == {"user": 4.0, "bot": 2.5}
+
+
+async def test_record_retries_transient_errors_only():
+    calls = []
+
+    def answer(status):
+        def handler(request):
+            calls.append(status)
+            return httpx.Response(status, json={"error": {"code": "x"}})
+        return handler
+    assert await record(_client(answer(503)), {"a": 1}, delay_s=0) is False and len(calls) == 3
+    calls.clear()
+    assert await record(_client(answer(422)), {"a": 1}, delay_s=0) is False and len(calls) == 1
+    calls.clear()
+    assert await record(_client(answer(204)), {"a": 1}, delay_s=0) is True and calls == [204]
 
 
 def test_redis_acl_allows_the_commands_redis_py_sends():

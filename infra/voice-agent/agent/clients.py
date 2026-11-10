@@ -76,7 +76,7 @@ class HisarClient:
             await r.aclose()
 
     async def record_call(self, summary: dict) -> None:
-        """Görüşmenin üst verisi (içerik yok) voice-service'e; iç uç, Traefik'ten açılmaz."""
+        """Görüşmenin kaydı (üst veri, ölçüler, turlar) voice-service'e; iç uç, Traefik'ten açılmaz."""
         r = await self._http.post(f"{self._voice}/internal/voice/calls", headers=self._auth, json=summary, timeout=10)
         if r.status_code not in (200, 201, 204):
             raise _error(r)

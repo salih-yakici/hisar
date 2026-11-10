@@ -6,7 +6,8 @@ devreder — kural, sözlük, filigran ve kayıt o servislerde.
   kareleriyle iletir (Pipecat'in kendi model döngüsü kullanılmaz).
 - `HisarTTS` (TTSService, cümle birleştirme): cümle → voice-service seslendirir (PCM 48 kHz, filigranlı).
 - `DenoiseFilter` (BaseAudioFilter): DPDFNet (sherpa-onnx) gürültü bastırma; varsayılan kapalı.
-- `CallStats`: tur başına STT / LLM / TTS süresi (görüşme kaydı için; içerik yok).
+- `CallStats`: tur başına STT / LLM / TTS süresi, konuşma ölçüleri ve turlar (görüşme kaydı; metin denetim izi olarak
+  voice-service'e gider, loglanmaz).
 """
 from __future__ import annotations
 
@@ -42,18 +43,41 @@ ROLES = ("system", "user", "assistant")
 
 @dataclass
 class CallStats:
-    """Tur başına süreler (ms). Görüşme kaydına ortalama ve en yüksek gider."""
+    """Görüşmenin ölçüleri: tur başına süreler (ms; ortalama ve en yüksek), hata kodları (aşama önekli: `stt:` ·
+    `llm:` · `tts:`), konuşma süreleri, araya girme, kullanıcı susunca ilk sese gecikme ve turlar (Pipecat'in tur ve
+    konuşma olaylarından; ADR-089 ek 3)."""
     stt: list[float] = field(default_factory=list)
     llm: list[float] = field(default_factory=list)
     tts: list[float] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    latency: list[float] = field(default_factory=list)          # ms
+    talk: dict = field(default_factory=lambda: {"user": 0.0, "bot": 0.0})   # sn
+    interruptions: int = 0
+    transcript: list[dict] = field(default_factory=list)
+    started: float = field(default_factory=time.time)
+
+    def turn(self, role: str, text: str, interrupted: bool = False) -> None:
+        if text and text.strip():
+            self.transcript.append({"role": role, "text": text.strip(), "interrupted": interrupted,
+                                    "at_ms": max(0, round((time.time() - self.started) * 1000))})
+        if role == "assistant" and interrupted:
+            self.interruptions += 1
+
+    def speech(self, who: str, started_at: float | None, ended_at: float) -> None:
+        if started_at is not None and ended_at >= started_at:
+            self.talk[who] += ended_at - started_at
 
     def summary(self) -> dict:
         def pair(values: list[float]) -> dict:
             return {"avg_ms": round(sum(values) / len(values)) if values else None,
                     "max_ms": round(max(values)) if values else None}
+        ordered = sorted(self.latency)
+        p95 = ordered[min(len(ordered) - 1, int(len(ordered) * 0.95))] if ordered else None
         return {"turns": len(self.llm), "stt": pair(self.stt), "llm": pair(self.llm), "tts": pair(self.tts),
-                "errors": self.errors[-5:]}
+                "errors": self.errors[-20:], "interruptions": self.interruptions,
+                "talk": {"user_s": round(self.talk["user"], 1), "bot_s": round(self.talk["bot"], 1)},
+                "latency": {"avg_ms": pair(self.latency)["avg_ms"], "p95_ms": round(p95) if p95 is not None else None},
+                "transcript": self.transcript}
 
 
 def _ms(start: float) -> float:
@@ -75,7 +99,7 @@ class HisarSTT(SegmentedSTTService):
         try:
             text = await self._client.transcribe(audio, self._language)
         except HisarError as exc:
-            self._stats.errors.append(exc.code)
+            self._stats.errors.append(f"stt:{exc.code}")
             yield ErrorFrame(error=f"stt:{exc.code}")
             return
         finally:
@@ -133,7 +157,7 @@ class HisarAgent(FrameProcessor):
                     first = False
                 await self.push_frame(LLMTextFrame(delta))
         except HisarError as exc:
-            self._stats.errors.append(exc.code)
+            self._stats.errors.append(f"llm:{exc.code}")
             logger.warning(f"voice.agent_error {exc.code}")
             if self._on_error:
                 self._on_error(exc.code)
@@ -157,7 +181,7 @@ class HisarTTS(TTSService):
         try:
             pcm = await self._client.speak(text, self._voice)
         except HisarError as exc:
-            self._stats.errors.append(exc.code)
+            self._stats.errors.append(f"tts:{exc.code}")
             yield ErrorFrame(error=f"tts:{exc.code}")
             return
         finally:

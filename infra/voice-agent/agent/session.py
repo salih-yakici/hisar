@@ -2,8 +2,10 @@
 
 Bilet portal-api'den (Redis `vt:<bilet>`, 60 sn, tek kullanım — GETDEL): kurum, asistanın kısa adı, kişinin kısa
 ömürlü portal anahtarı, ses kanalı ayarları, kurumun eşzamanlı görüşme sınırı. Kurum sınırı Redis sayacıyla
-(`vc:<kurum>`), süreç sınırı semaforla. Görüşme bitince üst veri (süre, tur, gecikmeler, bitiş nedeni; içerik yok)
-voice-service'e."""
+(`vc:<kurum>`), süreç sınırı semaforla. Görüşme bitince üst veri (süre, tur, gecikmeler, bitiş nedeni), konuşma
+ölçüleri ve turlar (denetim izi, ADR-089 ek 3) voice-service'e; turlar Pipecat'in tur olaylarından
+(`on_user_turn_stopped`, `on_assistant_turn_stopped`), gecikme `UserBotLatencyObserver`'dan, konuşma süreleri
+`SpeakingObserver`'dan. Metin loglanmaz."""
 from __future__ import annotations
 
 import asyncio
@@ -16,6 +18,8 @@ from loguru import logger
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.audio.vad.vad_analyzer import VADParams
 from pipecat.frames.frames import EndFrame, TTSSpeakFrame
+from pipecat.observers.speaking_observer import SpeakingObserver, SpeechEventKind
+from pipecat.observers.user_bot_latency_observer import UserBotLatencyObserver
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
 from pipecat.processors.aggregators.llm_context import LLMContext
@@ -105,11 +109,40 @@ def build_pipeline(transport, ticket: Ticket, client: HisarClient, stats: CallSt
         transport.output(),
         assistant_agg,
     ])
+    track_turns(user_agg, assistant_agg, stats)
     return pipeline, user_agg
 
 
+def track_turns(user_agg, assistant_agg, stats: CallStats) -> None:
+    """Kesinleşen kullanıcı sözü ve asistanın söylediği (kesildiyse işaretli) sırayla turlara."""
+    @user_agg.event_handler("on_user_turn_stopped")
+    async def on_user(_aggregator, _strategy, message):
+        stats.turn("user", message.content)
+
+    @assistant_agg.event_handler("on_assistant_turn_stopped")
+    async def on_assistant(_aggregator, message):
+        stats.turn("assistant", message.content, message.interrupted)
+
+
+def observers(stats: CallStats) -> list:
+    """Yanıt gecikmesi (kullanıcı susunca ilk ses) ve konuşma süreleri: Pipecat gözlemcileri."""
+    latency, speaking = UserBotLatencyObserver(), SpeakingObserver()
+
+    @latency.event_handler("on_latency_measured")
+    async def on_latency(_observer, seconds):
+        stats.latency.append(seconds * 1000)
+
+    @speaking.event_handler("on_speech_event")
+    async def on_speech(_observer, event):
+        if event.kind == SpeechEventKind.USER_SPEECH_STOPPED:
+            stats.speech("user", event.started_at, event.timestamp)
+        elif event.kind == SpeechEventKind.BOT_SPEECH_STOPPED:
+            stats.speech("bot", event.started_at, event.timestamp)
+    return [latency, speaking]
+
+
 async def run_call(websocket, ticket: Ticket, settings: Settings, http: httpx.AsyncClient) -> dict:
-    """Görüşmeyi yürütür; bitince kayıt özeti (içerik yok) döner."""
+    """Görüşmeyi yürütür; bitince kayıt özetini (ölçüler ve turlar) döner."""
     stats, started, reason = CallStats(), time.time(), {"value": "client_left"}
     client = HisarClient(http, settings.voice_url, settings.agent_url, ticket.key)
     transport = FastAPIWebsocketTransport(websocket=websocket, params=FastAPIWebsocketParams(
@@ -118,7 +151,7 @@ async def run_call(websocket, ticket: Ticket, settings: Settings, http: httpx.As
         serializer=ProtobufFrameSerializer(),
         audio_in_filter=DenoiseFilter(settings.denoise_model) if settings.denoise else None))
     pipeline, user_agg = build_pipeline(transport, ticket, client, stats, settings)
-    worker = PipelineWorker(pipeline, idle_timeout_secs=None, params=PipelineParams(
+    worker = PipelineWorker(pipeline, idle_timeout_secs=None, observers=observers(stats), params=PipelineParams(
         audio_in_sample_rate=settings.sample_rate_in, audio_out_sample_rate=settings.sample_rate_out,
         enable_metrics=True))
     runner = WorkerRunner(handle_sigint=False)
@@ -152,8 +185,23 @@ async def run_call(websocket, ticket: Ticket, settings: Settings, http: httpx.As
         timer.cancel()
     summary = {"assistant": ticket.assistant, "duration_s": round(time.time() - started, 1),
                "end_reason": reason["value"], **stats.summary()}
-    try:
-        await client.record_call(summary)
-    except (HisarError, httpx.HTTPError) as exc:
-        logger.warning(f"voice.call_record_failed {getattr(exc, 'code', type(exc).__name__)}")
+    await record(client, summary)
     return summary
+
+
+RECORD_ATTEMPTS = 3
+
+
+async def record(client: HisarClient, summary: dict, delay_s: float = 1.0) -> bool:
+    """Kayıt denetim izi: geçici hatada (ağ, 5xx) birkaç kez yeniden denenir; doğrulama hatası denenmez."""
+    for attempt in range(RECORD_ATTEMPTS):
+        try:
+            await client.record_call(summary)
+            return True
+        except (HisarError, httpx.HTTPError) as exc:
+            transient = not isinstance(exc, HisarError) or exc.status >= 500
+            if not transient or attempt == RECORD_ATTEMPTS - 1:
+                logger.warning(f"voice.call_record_failed {getattr(exc, 'code', type(exc).__name__)}")
+                return False
+            await asyncio.sleep(delay_s * (attempt + 1))
+    return False
