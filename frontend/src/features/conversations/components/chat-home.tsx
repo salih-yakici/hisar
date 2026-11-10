@@ -3,7 +3,7 @@ import { HistoryIcon, PlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { AssistantAvatar } from "@/components/shared/assistant-avatar"
-import { ChatConversation, type ChatSpeaker } from "@/components/shared/chat/chat-conversation"
+import { ChatConversation, type ChatSpeaker, type ChatVoice } from "@/components/shared/chat/chat-conversation"
 import { BudgetNotice } from "@/components/shared/chat/budget-notice"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
@@ -24,6 +24,7 @@ import {
 } from "@/lib/chat/hooks"
 import { k } from "@/lib/i18n"
 import { useSessionState } from "@/lib/session-state"
+import type { VoiceTicket } from "@/lib/voice-call/transport"
 import { ConversationList } from "./conversation-list"
 import { ChatSidebar } from "./chat-sidebar"
 import { fold } from "./fold"
@@ -45,6 +46,8 @@ export interface ChatAssistant {
   avatar?: string | null
   /** Kod çalıştırma açık (ADR-042): eklenen dosyanın ham hâli de kısa süre saklanır */
   code_exec?: boolean
+  /** Ses kanalı açık (SES S6): sohbette mikrofon düğmesi */
+  voice?: boolean
 }
 
 /** URL değeri (`assistant`) ↔ konuşma hedefi: genel | <asistan kimliği> | collection:<kimlik>. */
@@ -71,6 +74,7 @@ export function ChatHome({
   assistants,
   notice,
   attachmentMax = 3,
+  startVoice,
 }: {
   value: string
   conversationId: string | null
@@ -81,6 +85,8 @@ export function ChatHome({
   notice?: string
   /** İleti başına en çok ek (kurum kısıtı, ADR-038) */
   attachmentMax?: number
+  /** Sesli görüşme bileti (SES S6); yalnızca ses kanalı açık asistanda kullanılır */
+  startVoice?: (assistantId: string) => Promise<VoiceTicket>
 }) {
   const { t } = useTranslation()
   const history = useMyConversations()
@@ -100,7 +106,7 @@ export function ChatHome({
       : target.kind === "collection"
         ? t("Doküman asistanı")
         : (current?.name ?? t("Asistan"))
-  const speakerAvatar = (size: "sm" | "md") => (
+  const speakerAvatar = (size: "sm" | "md" | "xl") => (
     <AssistantAvatar
       avatar={current?.avatar}
       seed={
@@ -223,6 +229,15 @@ export function ChatHome({
           attachmentMax={attachmentMax}
           rawUpload={!!current?.code_exec}
           speaker={{ name: speakerName, avatar: speakerAvatar("sm") }}
+          voice={
+            current?.voice && startVoice
+              ? {
+                  start: () => startVoice(current.id),
+                  orb: speakerAvatar("xl"),
+                  note: t("Sesli görüşme yayındaki sürümle yapılır; bu sohbete yazılmaz, ses saklanmaz."),
+                }
+              : undefined
+          }
         />
       </section>
     </div>
@@ -262,6 +277,7 @@ function TargetChat({
   attachmentMax,
   rawUpload,
   speaker,
+  voice,
 }: {
   target: ConversationTarget
   conversationId: string | null
@@ -273,6 +289,7 @@ function TargetChat({
   attachmentMax: number
   rawUpload: boolean
   speaker: ChatSpeaker
+  voice?: ChatVoice
 }) {
   const { t } = useTranslation()
   const chat = useConversationChat(target, conversationId)
@@ -330,6 +347,7 @@ function TargetChat({
         chat.send(messages[messages.length - 1].content, onProgress, attachmentIds, action, signal)
       }
       approvals={target.kind === "assistant"}
+      voice={voice}
       intro={intro}
       examples={examples}
     />

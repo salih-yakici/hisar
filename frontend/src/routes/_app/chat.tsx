@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { PageHeader } from "@/components/shared/page-header"
-import { useAssistants } from "@/features/assistants/hooks/use-assistants"
+import { useAssistants, useVoiceSession } from "@/features/assistants/hooks/use-assistants"
 import { ChatHome } from "@/features/conversations/components/chat-home"
 import { GENERAL_VALUE } from "@/features/conversations/components/target-picker"
 import { useTenant } from "@/features/tenant/hooks/use-tenant"
@@ -33,6 +33,7 @@ function ChatPage() {
   const navigate = useNavigate({ from: Route.fullPath })
   const tenant = useTenant()
   const assistants = useAssistants()
+  const voiceSession = useVoiceSession()
   if (tenant.isPending || assistants.isPending) return <LoadingSkeleton rows={4} />
   if (tenant.isError) return <ErrorState error={tenant.error} onRetry={() => void tenant.refetch()} />
   if (assistants.isError) return <ErrorState error={assistants.error} onRetry={() => void assistants.refetch()} />
@@ -47,6 +48,7 @@ function ChatPage() {
       description: a.description,
       avatar: a.avatar,
       code_exec: !!a.definition.code_exec,
+      voice: !!a.definition.voice,
     }))
   const fallback = generalEnabled ? GENERAL_VALUE : list[0]?.id
   if (!fallback && !assistant) {
@@ -81,6 +83,7 @@ function ChatPage() {
         assistants={list}
         notice={tenant.data.question_insights ? t(QUESTION_NOTICE) : undefined}
         attachmentMax={tenant.data.limits.chat_attachments_per_message ?? 3}
+        startVoice={(id) => voiceSession.mutateAsync(id)}
       />
     </div>
   )
