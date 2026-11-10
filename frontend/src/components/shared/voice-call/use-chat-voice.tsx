@@ -1,0 +1,49 @@
+/** Sohbette sesli konuşma (SES S6): yazı kutusundaki mikrofon düğmesi ve basınca sohbetin yerine geçen sesli görünüm.
+ * `voice` verilmezse ikisi de yok. Görüşme tıklamayla başlar: tarayıcı sesi kullanıcı hareketi olmadan çalmaz. */
+import { useState, type ReactNode } from "react"
+import { MicIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
+import { Button } from "@/components/ui/button"
+import type { VoiceTicket } from "@/lib/voice-call/transport"
+import { useVoiceCall } from "./use-voice-call"
+import { VoiceStage } from "./voice-stage"
+
+export type ChatVoiceOptions = { start: () => Promise<VoiceTicket>; orb?: ReactNode; note?: string }
+
+const NO_VOICE = () => Promise.reject(new Error("voice_channel_off"))
+
+export function useChatVoice(voice: ChatVoiceOptions | undefined, disabled: boolean) {
+  const { t } = useTranslation()
+  const call = useVoiceCall(voice?.start ?? NO_VOICE)
+  const [open, setOpen] = useState(false)
+
+  const stage =
+    voice && open ? (
+      <VoiceStage
+        call={call}
+        orb={voice.orb}
+        note={voice.note}
+        onClose={() => void call.end().then(() => setOpen(false))}
+      />
+    ) : null
+
+  const button = voice ? (
+    <Button
+      type="button"
+      variant="outline"
+      size="icon"
+      className="size-11 sm:size-9"
+      aria-label={t("Sesli konuş")}
+      title={t("Sesli konuş: asistanla mikrofondan görüş")}
+      disabled={disabled}
+      onClick={() => {
+        setOpen(true)
+        void call.start()
+      }}
+    >
+      <MicIcon aria-hidden />
+    </Button>
+  ) : null
+
+  return { stage, button }
+}

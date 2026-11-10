@@ -526,5 +526,7 @@
   "Görüşme bileti geçersiz ya da süresi doldu. Görüşmeyi yeniden başlat.": "The call ticket is invalid or expired. Start the call again.",
   "Kurumunda eşzamanlı sesli görüşme sınırı dolu. Bir görüşme bitince tekrar dene.": "Your organization's concurrent voice call limit is full. Try again when a call ends.",
   "Ses servisi şu an dolu. Biraz sonra tekrar dene.": "The voice service is busy right now. Try again shortly.",
-  "Ses servisiyle bağlantı kesildi. Görüşmeyi yeniden başlat.": "The connection to the voice service was lost. Start the call again."
+  "Ses servisiyle bağlantı kesildi. Görüşmeyi yeniden başlat.": "The connection to the voice service was lost. Start the call again.",
+  "Sesli görüşme yayındaki sürümle yapılır: kaydedilmemiş ayarlar sese yansımaz. Görüşme bu sohbete yazılmaz, ses saklanmaz.": "The voice call uses the published version: unsaved settings don't apply to voice. The call isn't added to this chat and audio isn't stored.",
+  "Sesli görüşme yayındaki sürümle yapılır; bu sohbete yazılmaz, ses saklanmaz.": "The voice call uses the published version; it isn't added to this chat and audio isn't stored."
 }

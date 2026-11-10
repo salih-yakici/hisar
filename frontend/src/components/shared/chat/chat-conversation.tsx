@@ -7,6 +7,7 @@ import { ActionApproval } from "@/components/shared/chat/action-approval"
 import { AnswerFeedback } from "@/components/shared/chat/answer-feedback"
 import { ATTACHMENT_ACCEPT, PendingAttachments, SentAttachments } from "@/components/shared/chat/attachment-chips"
 import { ErrorState } from "@/components/shared/error-state"
+import { useChatVoice } from "@/components/shared/voice-call/use-chat-voice"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import type { ChatDecision, ChatMessageIn, ChatProgress, ChatReply } from "@/lib/chat/types"
@@ -17,12 +18,12 @@ import { NextSteps } from "./answer-summary"
 import { JumpToEnd, LiveAnswer, StopButton, useAtBottom, useTabNotice } from "./live-answer"
 import { useChatRun } from "./use-chat-run"
 import { usePendingFiles } from "./use-pending-files"
-import type { ChatActivity, ChatAttachments, ChatFeedback, ChatSpeaker } from "./conversation-types"
+import type { ChatActivity, ChatAttachments, ChatFeedback, ChatSpeaker, ChatVoice } from "./conversation-types"
 
 const CONTENT_MAX = 4000
 const HISTORY_MAX = 20 // sunucu sınırı: son 20 ileti gönderilir
 type Turn = ChatTurn
-export type { ChatActivity, ChatAttachments, ChatFeedback, ChatSpeaker }
+export type { ChatActivity, ChatAttachments, ChatFeedback, ChatSpeaker, ChatVoice }
 /**
  * Asistanla sohbet (1.5, 1.6): cevap, kaynak atıfları ve adımlar. Veri çekmez — `send` dışarıdan gelir
  * (koleksiyonda yerleşik asistan, asistan ekranında kaydedilmemiş taslak). Konuşma geçmişi (ADR-032) çağıranda:
@@ -48,6 +49,7 @@ export function ChatConversation({
   keepTurns = false,
   onConversation,
   composerNotice,
+  voice,
 }: {
   /** `onProgress` verilirse cevap yazıldıkça gelir (akış); vermeyen çağıran tek seferlik döner.
    * `attachmentIds`: son iletiye eklenen dosyalar (yalnızca `attachments` verilen sohbette).
@@ -92,6 +94,8 @@ export function ChatConversation({
   onConversation?: (id: string) => void
   /** Yazı kutusunun üstünde bildirim (ör. aylık kullanım sınırı, KK); koşu sürüyor mu bilgisiyle */
   composerNotice?: (pending: boolean) => ReactNode
+  /** Sesli konuşma (SES S6): yazı kutusunda mikrofon düğmesi; basınca sohbet sesli görünüme geçer */
+  voice?: ChatVoice
 }) {
   const { t } = useTranslation()
   label ??= t("Asistana sor")
@@ -104,6 +108,7 @@ export function ChatConversation({
   const { files, uploading, ready, dragging, dropProps, onPick, remove, clear, restore } = usePendingFiles(attachments)
   const inputId = useId()
   const endRef = useRef<HTMLDivElement>(null)
+  const voiceMode = useChatVoice(voice, pending)
 
   const { atBottom, latest: atBottomNow } = useAtBottom(endRef)
   const toEnd = () => endRef.current?.scrollIntoView?.({ block: "nearest" })
@@ -198,6 +203,8 @@ export function ChatConversation({
       submit(draft)
     }
   }
+
+  if (voiceMode.stage) return voiceMode.stage
 
   return (
     // flex-1 + yazı kutusunda mt-auto: sabit yükseklikli sütunda (Sohbet) kutu en altta; akışta etkisiz
@@ -336,6 +343,7 @@ export function ChatConversation({
               </Button>
             </>
           )}
+          {voiceMode.button}
           {pending ? (
             <StopButton onStop={stop} />
           ) : (

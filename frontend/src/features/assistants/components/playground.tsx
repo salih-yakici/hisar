@@ -17,7 +17,13 @@ import { useConversationChat, useDeleteAllConversations, useDeleteConversation }
 import { deleteAttachment, uploadAttachment } from "@/lib/chat/api"
 import type { PlaygroundModel } from "@/lib/models/api"
 import { useSessionState } from "@/lib/session-state"
-import { useAssistantChat, useAssistants, useCatalog, useCollectionChoices } from "../hooks/use-assistants"
+import {
+  useAssistantChat,
+  useAssistants,
+  useCatalog,
+  useCollectionChoices,
+  useVoiceSession,
+} from "../hooks/use-assistants"
 import { useModelLabel } from "@/lib/models/hooks"
 import type { Assistant, AssistantDraft } from "../types"
 import { AssistantBadge } from "./assistant-badge"
@@ -120,6 +126,7 @@ function AssistantPlayground({
   const catalog = useCatalog()
   const collections = useCollectionChoices()
   const chat = useAssistantChat()
+  const voiceSession = useVoiceSession()
   const selectId = useId()
   const [activity, setActivity] = useState<ChatActivity>({ pending: false, failed: false, steps: [], reply: null })
   const { t } = useTranslation()
@@ -329,6 +336,27 @@ function AssistantPlayground({
             max: attachmentMax,
           }}
           send={send}
+          voice={
+            saved.voice
+              ? {
+                  start: () => voiceSession.mutateAsync(assistant.id),
+                  orb: (
+                    <AssistantAvatar
+                      avatar={assistant.avatar}
+                      seed={assistant.slug}
+                      name={assistant.name}
+                      assistantId={assistant.id}
+                      size="xl"
+                    />
+                  ),
+                  note: trying
+                    ? t(
+                        "Sesli görüşme yayındaki sürümle yapılır: kaydedilmemiş ayarlar sese yansımaz. Görüşme bu sohbete yazılmaz, ses saklanmaz."
+                      )
+                    : t("Sesli görüşme yayındaki sürümle yapılır; bu sohbete yazılmaz, ses saklanmaz."),
+                }
+              : undefined
+          }
           showMeta
           onActivity={setActivity}
           examples={examples}
