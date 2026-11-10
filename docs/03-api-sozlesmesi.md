@@ -976,6 +976,12 @@ GET /usage/assistant-health?start&end         (owner/admin) → {start, end, ret
                                               assistant_name, error_code, error_category, guard_rule, request_id,
                                               run_id}],
                                               daily[{slug, day, runs, errors, not_found, p95_ms}], pending_candidates}
+GET /usage/patterns?start&end&assistant       (owner/admin) → Analitik genel bakış desenleri: {start, end,
+                                              activity[{dow 1–7, hour 0–23, runs}] (Europe/Istanbul),
+                                              channels[{day, channel, runs}], topics_enabled, topics[{assistant_slug,
+                                              assistant_name, label (maskeli temsilci soru), questions, people,
+                                              not_found}] (konular açıksa, en çok sorulan önce, en çok 30),
+                                              events[{day, kind: publish, label, ref}] (dönemde yayınlanan asistan)}
 GET /usage/runs?start&end&assistant&channel&finish&before
                                               (owner/admin) → koşu izi (ADR-050), en yeni önce, 50'lik sayfa:
                                               [{id, assistant_slug, assistant_name, channel, started_at, duration_ms,
@@ -986,8 +992,8 @@ GET /usage/end-users?start&end                (owner/admin) → son kullanıcı 
                                               en çok 200: [{end_user, runs, prompt_tokens, completion_tokens, errors,
                                               last_at}]  (API koşuları; kimlik `metadata.user_id` / `user`)
 GET /usage/users?start&end                    (owner/admin) → portal üyesi başına kullanım (KK; sohbet, önizleme,
-                                              görev), en çok token önce, en çok 500: {start, end, monthly_tokens,
-                                              warn_pct, users[{user_id, email, role, runs, prompt_tokens,
+                                              görev), en çok token önce, en çok 500: {start, end, members (üye
+                                              sayısı; benimseme), monthly_tokens, warn_pct, users[{user_id, email, role, runs, prompt_tokens,
                                               completion_tokens, tokens, spend, errors, assistants, last_at,
                                               month_tokens}]}. `spend` yaklaşık: dönemin sohbet modeli token fiyatı
                                               (gömme hariç, kurum fiyatı) × kişinin tokenı. `month_tokens` bu takvim
@@ -1538,13 +1544,15 @@ turlar `voice_call_turns_max` / `voice_call_transcript_chars` ile kırpılır; a
 ### Portal: Analitik › Sesli görüşmeler (SES S6b, ADR-089 ek 3)
 
 ```
-GET /api/voice/calls?start&end&assistant&end_reason&sentiment&errors=true&limit=50(1–200)&offset
+GET /api/voice/calls?start&end&assistant&end_reason&sentiment&errors=true&check&check_result&limit=50(1–200)&offset
     → {items: [Call], total, retention_days}
-GET /api/voice/calls/summary?start&end&assistant
+GET /api/voice/calls/summary?start&end&assistant&check&check_result
     → {start, end, calls, avg_duration_s, avg_turns, error_rate, errors_by_stage {stt, llm, tts, other},
        avg_stt_ms, avg_llm_ms, avg_tts_ms, avg_latency_ms, avg_interruptions, talk_user_pct, talk_bot_pct,
        silence_pct, avg_quality, analyzed, end_reasons, sentiments, topics [[konu, sayı]] (en çok 10),
-       checks [{item, met, failed, not_applicable}], daily [{day, calls, errored}], retention_days}
+       checks [{item, met, failed, not_applicable}], daily [{day, calls, errored, left}],
+       funnel {started, user_spoke, answered, clean, positive}, latency_pct {stt|llm|tts|total: {p50_ms, p95_ms}},
+       weekly [{week (pazartesi), olumlu, notr, olumsuz}], retention_days}
 GET /api/voice/calls/{id}
     → Call + {stt|llm|tts: {avg_ms, max_ms}, user_talk_s, bot_talk_s, latency_p95_ms, summary, topics, reason,
               checklist [{item, result, evidence, turn}], analysis_error, purged, transcript [{seq, role, text,
@@ -1555,7 +1563,8 @@ Call = {id, assistant (kısa ad), actor (e-posta), created_at, duration_s, turns
 
 Yalnızca owner / admin (üye 403); başka kurumun görüşmesi 404. Tarih aralığı en çok 366 gün (varsayılan son 30 gün,
 günler Europe/Istanbul). Ayrıntıyı açmak denetim kaydı yazar (`voice.call_viewed`). Saklama süresi dolan görüşmede
-`purged: true`, transkript ve analiz metni boş.
+`purged: true`, transkript ve analiz metni boş. `check` (+ `check_result`: uydu · uymadi · gecersiz) kontrol maddesine
+göre süzer (liste ve özet).
 
 ### Portal: ses doğrulama ve kullanım geçmişi (SES S4b)
 

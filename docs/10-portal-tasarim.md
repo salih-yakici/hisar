@@ -55,46 +55,43 @@ Asistan formu › Temel: 40 hazır YZ avatarı (ok tuşlarıyla gezilen radyo ı
 ad "<ad> (yapay zekâ asistanı)". Asistan ve şablon kartları: ağ deseni (+ avatar); koleksiyon kartı manzarada
 kalır. Gömülü pencerenin başlığında da asistanın avatarı.
 
-### Analitik
-`/analytics?aralik=7g|30g|90g|1y&asistan=<slug>&sekme=asistanlar|anahtarlar|modeller` — durum URL'de.
-"Görünüm" seçici: **Tüm kurum** (kümülatif) ya da tek asistan (yerleşik genel ve doküman asistanı dahil).
-Eski `/assistants/$id/stats` buraya yönlenir. Başlıkta **Koşular** düğmesi (seçili asistanla).
+### Analitik (yeniden tasarım 2026-11-10; tasarım: https://claude.ai/artifact/NcAub4j7Zi7Jf2ciUvEzhY)
+**Genelden detaya, üç seviye.** Seviye 1 yalnızca grafik ve kart; her kartın üstünde verinin anlattığı tek kalın cümle
+(kurala dayalı, veriden; eşik altında susar — model kullanılmaz). Bir dilime / çubuğa / maddeye tıklayınca seviye 2
+(o kesitin grafikleri, yol satırı, kaldırılabilir süzgeç çipleri); satır satır metin (soru, koşu, transkript) yalnızca
+seviye 3'te. Ortak bileşenler `features/analytics/components/kit` (ChartCard, InsightCards, KpiTile, RankBars, Donut,
+TopicBlocks, DrillHeader). Başlıkta bölüm gezintisi **Genel · Sesli görüşmeler**; dönem ve görünüm bölümler arasında
+korunur. `/analytics?range=7d|30d|90d|1y&assistant=<slug>`; "Görünüm" seçici: Tüm kurum ya da tek asistan (yerleşikler
+dahil). Eski `/assistants/$id/stats` buraya yönlenir.
 
-**Koşular (H10, ADR-050):** `/analytics/runs?aralik&asistan&kanal&sonuc` — süzgeçler (asistan, kanal, sonuç:
+- **Genel bakış (kurum):**
+  - **Bu dönem ne oldu?** en çok üç bulgu: kullanım değişimi (≥ %10) ve en büyük asistan; cevapsızların yoğunlaştığı
+    konu (≥ %20) ya da cevapsız oranı (≥ %10); bütçe tahmini ya da hata oranı (≥ %5). Her biri ilgili detaya gider.
+  - Göstergeler: **aktif kullanıcı** (benimseme: dönemde kullanan / üye), **kaynaklı cevap oranı**, **olumlu geri
+    bildirim**, **bu ayki harcama** (bütçe doluluğu, ay sonu tahmini).
+  - **Kullanım nereden geliyor?** kanala göre günlük yığılı alan (portal, API, görev, ses, gömme), asistan yayınları
+    kesik çizgiyle işaretli; **Sorular nasıl sonuçlandı?** halka (cevaplandı / kaynak bulunamadı / hata).
+  - **Asistanlar** sıralı çubuk (kullanım / kaynaklı cevap / memnuniyet; ortalama altı amber); **Bütçe gidişatı**
+    (bu ayın kümülatif harcaması, bugünkü hızla tahmin, bütçe çizgisi).
+  - **Ne soruluyor?** konu blokları (soru konuları açıksa; alan soru sayısı, amber: cevapsız oranı yüksek); **Ne
+    zaman kullanılıyor?** gün × saat yoğunluğu.
+  - Değer paneli ana ekrandan kalktı (TL 2026-11-10: kurumun bir ölçüsüne bağlanmadan anlamsız); Kayıtlar'da tahmini
+    rapor olarak duruyor.
+- **Asistan görünümü:** aynı iskelet; asistana özel bulgular (cevapsız konu, düşük memnuniyet ve en sık neden, baskın
+  hata türü, yavaş yanıt), göstergeler (asistan çağrısı, kaynaklı cevap, memnuniyet, yanıt süresi), kanal ve sonuç,
+  kalite (değerlendirme halkası, ölçülen kalite × memnuniyet), konular ve yoğunluk. Metin ağırlıklı paneller (memnuniyet
+  nedenleri, eksik bilgi, soru konuları, günlük sağlık, hata ayrıntısı) kapalı "Satır satır ayrıntılar"da.
+- **Soru sonucu detayı:** `/analytics/outcome/{answered|not_found|error}?range&assistant` — konu kırılımı (hatada hata
+  türleri), zamanla oran (dönemin iki yarısı karşılaştırılır), asistana göre oran; seviye 3: konuların temsilci soruları
+  (maskeli, kimin sorduğu yok), Koşular'a ve kaynaksızda koleksiyona bağlantı.
+- **Kayıtlar:** `/analytics/records?range&tab` — asistan / anahtar / model kırılımı, kişiler (aylık bütçe), değer
+  raporu (tahmini), asistan sağlığı ayrıntısı, CSV; Koşular'a bağlantı.
+
+**Koşular (H10, ADR-050):** `/analytics/runs?range&assistant&channel&outcome` — süzgeçler (asistan, kanal, sonuç:
 Cevaplandı / Bulunamadı / Onay bekliyor / Tur sınırı / Boş cevap / Hata) adreste; satır: zaman, asistan, sonuç
 rozeti, yeniden deneme ve yedek model işareti, kanal · tur · araç adımı, süre; 50'lik sayfa, "Daha eski koşular".
-`/analytics/runs/$runId`: özet (süre, tur, araç adımı, token, yeniden deneme, yedek, hata kodu, referans) ve
-**zaman çizelgesi** (model turu: istenen araç sayısı ya da sorun; araç adımı: ad, sonuç, kayıt sayısı; yeniden
-istendi; yedek modele geçildi — her satırda süre çubuğu). Soru / cevap / araç girdisi yok. Sağlıktaki son hatalarda
-"Adımları gör". Boş cevapta sohbette "Asistan şu an cevap üretemedi…" hatası (`empty_answer`).
-- **Tüm kurum:**
-  - dikkat şeridi (harcama ya da hata sıçraması, bütçe aşım tahmini, eşik aşan asistan);
-  - KPI: İstek, Token, Harcama + ay sonu tahmini, Hatalı istek %, Memnuniyet;
-  - bütçe çubuğu;
-  - **Trend:** İstek / Token / Harcama; Günlük / Haftalık / Aylık; CSV;
-  - aktivite ısı haritası;
-  - **Kırılım:** Asistanlar / API anahtarları / Modeller için ortak şablon. Pay çubuğu; ilk 6 + "Tümünü göster".
-    Asistan satırı asistan görünümüne geçer; anahtar ve model satırı sekme içinde günlük ayrıntı açar;
-  - **Değer (KK-C):** dikkat şeridinin altında. KPI: tahmini kazanılan süre (saat), tamamlanan iş (+ görev koşusu),
-    sistemlere yazılan işlem (onaylı · görevin kendisi · vazgeçilen), memnuniyet; önceki döneme göre değişim. "En çok
-    kazandıran asistanlar": saat çubuğu, iş, yazma, görev, kişi, "N dk / iş" (Önerilen rozeti; Değiştir ile satır içi,
-    0–600, Önerilene dön; yerleşik asistanda yok). CSV ve Yazdır / PDF (tarayıcının yazdırma penceresi, yeni
-    bağımlılık yok). Metin: süre tahminidir;
-  - **Kullanıcılar (KK):** Portal üyeleri / API son kullanıcıları sekmeleri. Üyelerde kişi başına aylık bütçe
-    (token ve uyarı eşiği; kurum sahibi değiştirir, yönetici görür), e-postada arama, CSV; satır: e-posta, rol,
-    token · yaklaşık harcama, koşu, asistan, hata, son kullanım, sınır varsa bu ayki kullanım çubuğu (eşikte sarı,
-    dolunca kırmızı). İçerik yok. Sohbette kişi eşiğe gelince yazı kutusunun üstünde uyarı, dolunca
-    `user_budget_exceeded`;
-  - **Asistan sağlığı ısı haritası** (asistan × gün: sorunsuz / çok bulamadım / hata yüksek / çağrı yok), altında
-    tablo (memnuniyet dahil), koruma engelleri, bağlı sistemler, son hatalar.
-- **Asistan:**
-  - KPI: istek, harcama, süre, bulamadım, memnuniyet;
-  - **kalite halkası** (son değerlendirme %, önceki 3 ölçüm ve değişim);
-  - **ölçülen kalite × kullanıcı memnuniyeti** (haftalık 👍/👎 sütun, memnuniyet % çizgi, ölçüm noktası; fark
-    ≥ 15 puansa açıklama; veri eksikse ne yapılacağı);
-  - Trend (İstek / Sonuç / Harcama; Günlük / Haftalık / Aylık);
-  - günlük sağlık şeridi;
-  - memnuniyet nedenleri, eksik bilgi, soru konuları (kurum asistanında), sağlık ayrıntısı.
+`/analytics/runs/$runId`: özet ve **zaman çizelgesi** (model turu, araç adımı, yeniden istendi, yedek modele geçildi —
+her satırda süre çubuğu). Soru / cevap / araç girdisi yok.
 
 ### Landing (1.10.9; iş planıyla yenilendi 2026-10-20)
 `/welcome` (oturumsuz; oturumu olan panele yönlenir). İçerik "Hisar – Ürün Manifestosu ve İş Planı"
@@ -587,22 +584,20 @@ söner. Seviye taşıyıcıdan (mikrofon parçaları, çalan sesin çözümleyic
 `onRemoteAudioLevel`), her karede CSS değişkeninde; React yeniden çizilmez. Azaltılmış harekette küre durur, durum renk
 ve yazıyla. Sihirbazın "Sesli dene"sinde de aynı küre (ortada mikrofon simgesi).
 
-### Analitik › Sesli görüşmeler (SES S6b)
+### Analitik › Sesli görüşmeler (SES S6b; yeniden tasarım 2026-11-10)
 
-Analitik başlığında "Koşular"ın yanında **Sesli görüşmeler** düğmesi; dönemde görüşme varsa kurum ve asistan
-görünümünün üstünde özet kartı (çağrı, ortalama süre, hata, kalite). Ses menüsünde değil (TL: analitik merkezi yerden).
-Yalnızca yönetici. `/analytics/calls` (süzgeçler adreste):
-- Özet kartları: çağrı, ortalama süre, ortalama soru-cevap, hata oranı (aşama kırılımı ipucunda), yanıt gecikmesi
-  (STT / LLM / TTS ipucunda), kalite puanı (analiz edilen sayısıyla).
-- Günlük çağrı: yığılı çubuk, hatasız (`--chart-1`) / hatalı (`--destructive`), açıklama ve ipucu.
-- Konuşma ölçüleri (kullanıcı / asistan / sessizlik oranı, araya girme, bitiş nedeni), kullanıcının tonu, en sık
-  konular, kontrol listesi uyumu (madde başına uydu / uymadı / geçersiz).
-- Görüşme listesi: asistan, bitiş nedeni, ton, yalnızca hatalılar; sayfa başına 25; altta saklama süresi notu; boşken
-  "Playground'a git".
-`/analytics/calls/{id}` (başlıkta "açman denetim kaydına yazılır"): transkript balonları (Sanal temsilci solda,
-Kullanıcı sağda; an, "sözü kesildi"; kanıtı gösterilen tur vurgulu), analiz (özet, arama nedeni, ton, puan, konular;
-sürüyorsa 5 sn'de bir yenilenir), kalite kontrol listesi (sonuç rozeti, kanıt cümlesi, "transkriptte gör"),
-konuşma ölçüleri ve aşamalı hatalar. Saklama süresi dolmuşsa "metin silindi; ölçüler kaldı".
+Analitik'in bölüm gezintisinden (Ses menüsünde değil). Yalnızca yönetici. `/analytics/calls?range&assistant` (seviye 1):
+- **Bu dönem ne oldu?** hedefin (%90) altındaki en zayıf kontrol maddesi → uymayan görüşmeler; hata oranı (≥ %3) ve
+  baskın aşama → hatalı görüşmeler; gecikme hedefi (1,5 sn); olumsuz tonun haftalık seyri.
+- Göstergeler: çağrı, ortalama süre ve soru-cevap, hata oranı (aşama kırılımı), kalite puanı.
+- **Görüşme hunisi** (başladı → kullanıcı konuştu → cevap aldı → hatasız bitti → olumlu tonla bitti; en büyük düşüş
+  amber), **gecikme bütçesi** (yazıya dökme / yanıt üretimi / seslendirme payları, p50 ve p95, 1,5 sn hedef çizgisi),
+  **günlük sonuç** (tamamlandı / kullanıcı kapattı / hata), **haftalık ton**, **kalite kontrol listesi** (sıra en
+  zayıftan, hedef %90 çizgisi; maddeye tıklayınca uymayanlar), **arama nedenleri** (konu blokları).
+- `/analytics/calls/list?range&assistant&check&check_result&errors&sentiment&reason&page&call` (seviye 2–3): süzgeç
+  çipleri, madde süzgecinde konu kırılımı; solda liste, sağda seçilen görüşmenin transkripti (Sanal temsilci /
+  Kullanıcı, an, sözü kesildi, kanıt cümlesi vurgulu), analizi ve kontrol listesi sonucu; "Tam sayfa" →
+  `/analytics/calls/{id}`. Açmak denetim kaydına yazılır.
 
 Sihirbazın Ses kanalı kartında **Kalite kontrol listesi** (satır başına bir madde, en çok 10) ve karşılama cümlesinin
 altında kayıt bilgisi önerisi. Sesli görünümün notu saklama süresini söyler.
