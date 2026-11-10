@@ -75,3 +75,50 @@ async def test_turns_are_stored_with_the_call_and_purged_after_retention(app_eng
     finally:
         async with tenant_session(sessions, a) as s:
             await s.execute(text("DELETE FROM voice_calls WHERE actor = 'u-2'"))
+
+
+async def test_analysis_is_queued_with_the_call_and_saved_or_failed(app_engine, tenants):
+    """Analiz işi kayıtla aynı transaction'da kuyruğa; bekleyen analiz turlar ve kontrol listesiyle okunur, sonuç
+    yazılınca anahtar silinir; başarısızlık kodu yazılır; analiz bitmiş görüşme bir daha okunmaz."""
+    from hisar_core.jobs import Job
+    from modules.voice.domain.call_analysis import CallAnalysis, CheckResult
+    a = tenants["acme"]["tenant"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    queued = []
+
+    class Jobs:
+        def __init__(self, s):
+            self.s = s
+
+        async def enqueue(self, job):
+            queued.append(job)
+    log = PgCallLog(sessions, Jobs)
+    call = CallSummary("destek", 9.0, 1, (None, None), (None, None), (None, None), "silence", (),
+                       transcript=(Turn("user", "İzin?", 100), Turn("assistant", "On dört.", 900)),
+                       checklist=("Ad soruldu mu?",))
+    import uuid
+    ok, bad = uuid.uuid4(), uuid.uuid4()
+    job = Job("hisar-voice", "voice-call", "voice.call_analysis", f"voice-call:{ok}", (a, ok))
+    try:
+        await log.record(a, "u-3", call, ok, "pending", "mühürlü", job)
+        await log.record(a, "u-3", call, bad, "pending", "mühürlü", job)
+        assert len(queued) == 2
+        p = await log.pending(a, ok)
+        assert (p.key_sealed, p.checklist, [t.text for t in p.turns]) == ("mühürlü", ("Ad soruldu mu?",),
+                                                                          ["İzin?", "On dört."])
+        await log.save_analysis(a, ok, CallAnalysis("Özet", "olumlu", ("izin",), "İzin",
+                                                    (CheckResult("Ad soruldu mu?", "uymadi", "", None),), 0.0))
+        await log.fail_analysis(a, bad, "invalid_api_key")
+        assert await log.pending(a, ok) is None and await log.pending(a, bad) is None
+        async with tenant_session(sessions, a) as s:
+            rows = {r.id: r for r in (await s.execute(text(
+                "SELECT id, analysis_status, analysis_error, key_sealed, summary, topics, quality_score, checklist "
+                "FROM voice_calls WHERE actor = 'u-3'"))).all()}
+        assert (rows[ok].analysis_status, rows[ok].key_sealed, rows[ok].summary, rows[ok].topics,
+                rows[ok].quality_score) == ("done", None, "Özet", ["izin"], 0.0)
+        assert rows[ok].checklist == [{"item": "Ad soruldu mu?", "result": "uymadi", "evidence": "", "turn": None}]
+        assert (rows[bad].analysis_status, rows[bad].analysis_error, rows[bad].key_sealed) == (
+            "failed", "invalid_api_key", None)
+    finally:
+        async with tenant_session(sessions, a) as s:
+            await s.execute(text("DELETE FROM voice_calls WHERE actor = 'u-3'"))

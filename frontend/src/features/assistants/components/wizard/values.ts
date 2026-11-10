@@ -1,5 +1,5 @@
 /** Sihirbaz değerleri: boş / şablondan / asistandan form değerleri ve tanıma çevirme (saf). */
-import { VOICE_OFF, wizardSchema } from "../../schemas"
+import { VOICE_OFF, checklistItems, wizardSchema } from "../../schemas"
 import type { WizardValues } from "../../schemas"
 import type { Assistant, Definition, Template } from "../../types"
 
@@ -55,7 +55,7 @@ export function fromAssistant(a: Assistant): WizardValues {
     task_memory: d.task_memory ?? false,
     browser: d.browser ?? false,
     browser_read_only: d.browser_read_only ?? false,
-    voice: d.voice ? { ...d.voice, enabled: true } : VOICE_OFF,
+    voice: d.voice ? { ...d.voice, enabled: true, checklist: (d.voice.checklist ?? []).join("\n") } : VOICE_OFF,
     api_write: d.api_write ?? "off",
     api_auto_tools: d.api_auto_tools ?? [],
     delegates: d.delegates ?? [],
@@ -94,6 +94,7 @@ export function definitionOf(v: WizardValues): Definition {
           silence_s: v.voice.silence_s,
           max_minutes: v.voice.max_minutes,
           handoff: v.voice.handoff.trim(),
+          checklist: checklistItems(v.voice.checklist),
         }
       : null,
     api_write: v.mcp.length > 0 && v.mcp_write ? v.api_write : "off",

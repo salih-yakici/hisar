@@ -10,6 +10,7 @@ from hisar_core.errors import AppError
 END_REASONS = ("client_left", "silence", "max_duration", "error")
 ROLES = ("user", "assistant")
 TURNS_MAX, TRANSCRIPT_CHARS = 400, 100_000
+CHECKS_MAX, CHECK_ITEM_MAX = 10, 200
 _CODE = re.compile(r"[a-z0-9_:]{1,60}")
 
 
@@ -36,6 +37,7 @@ class CallSummary:
     interruptions: int = 0
     latency: tuple[int | None, int | None] = (None, None)    # kullanıcı susunca ilk ses: (ortalama, p95) ms
     transcript: tuple[Turn, ...] = ()
+    checklist: tuple[str, ...] = ()                           # asistanın kalite kontrol listesi (görüşme anındaki)
 
 
 def _pair(raw: object) -> tuple[int | None, int | None]:
@@ -88,4 +90,9 @@ def parse_summary(raw: dict, turns_max: int = TURNS_MAX, chars_max: int = TRANSC
         interruptions if isinstance(interruptions, int) and not isinstance(interruptions, bool)
         and 0 <= interruptions <= 10_000 else 0,
         _pair({"avg_ms": latency.get("avg_ms"), "max_ms": latency.get("p95_ms")}),
-        parse_turns(raw.get("transcript"), turns_max, chars_max))
+        parse_turns(raw.get("transcript"), turns_max, chars_max), parse_checklist(raw.get("checklist")))
+
+
+def parse_checklist(raw: object) -> tuple[str, ...]:
+    items = (" ".join(x.split())[:CHECK_ITEM_MAX] for x in (raw if isinstance(raw, list) else []) if isinstance(x, str))
+    return tuple(dict.fromkeys(x for x in items if x))[:CHECKS_MAX]

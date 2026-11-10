@@ -24,3 +24,19 @@ def test_voice_channel_survives_validation_and_is_bounded():
                 VoiceChannel(voice=" ")):
         with pytest.raises(AppError):
             Definition("strong", "x", (), voice=bad).validated(10, set())
+
+
+def test_checklist_is_cleaned_bounded_and_kept_out_of_old_dicts():
+    import pytest
+
+    from hisar_core.errors import AppError
+    plain = VoiceChannel("ebru")
+    assert "checklist" not in plain.to_dict()               # eski tanımların parmak izi değişmez
+    checked = Definition("strong", "x", (), voice=VoiceChannel(
+        checklist=(" Ad  soruldu mu? ", "", "Ad soruldu mu?", "Yasak ifade?"))).validated(10, set()).voice
+    assert checked.checklist == ("Ad soruldu mu?", "Yasak ifade?")
+    assert checked.to_dict()["checklist"] == ["Ad soruldu mu?", "Yasak ifade?"]
+    assert VoiceChannel.from_dict(checked.to_dict()) == checked
+    for bad in (tuple(f"m{i}" for i in range(11)), ("x" * 201,)):
+        with pytest.raises(AppError):
+            Definition("strong", "x", (), voice=VoiceChannel(checklist=bad)).validated(10, set())

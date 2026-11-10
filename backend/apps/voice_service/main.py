@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from apps.voice_service.config import get_voice_settings
-from apps.voice_service.dependencies import build_batches, build_speech, model_names
+from apps.voice_service.dependencies import build_batches, build_calls, build_speech, model_names
 from hisar_core import errors, metrics
 from hisar_core.config import docs_urls
 from hisar_core.db import make_engine
@@ -17,9 +17,7 @@ from hisar_core.log import configure_logging
 from modules.platform.adapters.litellm_keys import LiteLLMApiKeys
 from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.adapters.pg_tenant_guard import PgTenantGuard
-from modules.voice.adapters.pg_calls import PgCallLog
 from modules.voice.api import batches, health, internal, public
-from modules.voice.services.call_service import CallRecorder
 
 log = logging.getLogger("hisar.voice")
 
@@ -44,7 +42,8 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                 app.state.models = model_names(settings)
                 app.state.stt_ceiling = stt_ceiling
                 app.state.batches, closers = build_batches(settings, sessions, limits)   # sır yoksa None (503)
-                app.state.calls = CallRecorder(PgCallLog(sessions), limits)               # sesli görüşme kaydı (S6)
+                app.state.calls, call_closers = build_calls(settings, sessions, limits)  # görüşme kaydı (S6, S6b)
+                closers = [*closers, *call_closers]
                 available = app.state.speech.availability()
                 if not (available.stt or available.tts):
                     log.warning("voice.roles_missing")       # yerelde beklenen: stt / tts rolü yok, uçlar 503

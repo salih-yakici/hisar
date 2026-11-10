@@ -1,8 +1,9 @@
-"""voice-worker (SES S5, ADR-088 eki): toplu transkripsiyon ve analiz, DBOS işçisi. Çalıştır:
+"""voice-worker (SES S5, ADR-088 eki; S6b): toplu transkripsiyon ve analiz, sesli görüşme analizi (DBOS). Çalıştır:
 python -m apps.voice_service.worker
 
 voice-service imajı ve ayarları; nesne deposuna kendi kullanıcısıyla (`voice-worker`: yalnızca toplu iş kayıtları).
-Kuyruk `voice-batch` kurum başına bölümlü, global eşzamanlılık `voice_batch_concurrency` (GPU sohbetle paylaşılır).
+Kuyruklar `voice-batch` ve `voice-call` kurum başına bölümlü, global eşzamanlılık `voice_batch_concurrency` (GPU
+sohbetle paylaşılır).
 Aynı süreçte toplu iş ve sesli görüşme metni saklama, ses tasarlama adaylarının temizliği (zamanlanmış).
 `/metrics` iç portta.
 """
@@ -32,12 +33,12 @@ from modules.platform.adapters.pg_tenant_guard import PgTenantGuard
 from modules.voice.adapters.pg_batches import PgBatchStore
 from modules.voice.adapters.pg_calls import PgCallLog
 from modules.voice.adapters.pg_library import PgDesignCandidates
-from modules.voice.contract import BATCH_APP, BATCH_QUEUE
+from modules.voice.contract import BATCH_APP, BATCH_QUEUE, CALL_QUEUE
 from modules.voice.services.batch_retention import BatchRetention
 from modules.voice.services.batch_service import BatchRunner
-from modules.voice.services.call_service import CallRetention
+from modules.voice.services.call_service import CallAnalyzer, CallRetention
 from modules.voice.services.design_service import DesignRetention
-from modules.voice.workflows import batch
+from modules.voice.workflows import batch, call
 
 
 async def main() -> None:
@@ -53,10 +54,14 @@ async def main() -> None:
     objects, bucket = batch_objects(settings)
     store = PgBatchStore(sessions, PgAuditLog)
     keys = LiteLLMApiKeys(http, PgTenantGuard(sessions))
+    strong = catalog(settings.models_file, settings.model_backend).name("strong")
     batch.bind(BatchRunner(store, objects, build_speech(settings, http, limits, sessions),
                            LiteLLMChat(http, settings.batch_analysis_timeout_s),
-                           catalog(settings.models_file, settings.model_backend).name("strong"),
+                           strong,
                            keys.authenticate, SecretBox(settings.voice_batch_key_secret), limits))
+    call_log = PgCallLog(sessions)
+    call.bind(CallAnalyzer(call_log, LiteLLMChat(http, settings.batch_analysis_timeout_s), strong, keys.authenticate,
+                           SecretBox(settings.voice_batch_key_secret), limits))
     retention = BatchRetention(PgTenantIds(sessions), store, objects, limits)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
@@ -65,10 +70,12 @@ async def main() -> None:
     with metrics.serve(settings.metrics_port):
         await durable.launch(BATCH_APP, engine,
                              [Queue(BATCH_QUEUE, global_concurrency=defaults[Limit.VOICE_BATCH_CONCURRENCY],
+                                    partition_concurrency=1),
+                              Queue(CALL_QUEUE, global_concurrency=defaults[Limit.VOICE_BATCH_CONCURRENCY],
                                     partition_concurrency=1)],
                              [Schedule("voice.batch_retention", "20 3 * * *", retention.run),
                               Schedule("voice.call_retention", "40 3 * * *",
-                                       CallRetention(PgTenantIds(sessions), PgCallLog(sessions), limits).run),
+                                       CallRetention(PgTenantIds(sessions), call_log, limits).run),
                               Schedule("voice.design_retention", "*/15 * * * *",
                                        DesignRetention(PgTenantIds(sessions), PgDesignCandidates(sessions),
                                                        objects).run)])

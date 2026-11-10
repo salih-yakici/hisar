@@ -27,7 +27,8 @@ from modules.voice.contract import (
     VoiceDraft,
     VoiceProfile,
 )
-from modules.voice.domain.calls import CallSummary
+from modules.voice.domain.call_analysis import CallAnalysis
+from modules.voice.domain.calls import CallSummary, Turn
 
 
 class Transcriber(Protocol):
@@ -304,10 +305,27 @@ class DesignCandidates(Protocol):
     async def expired(self, tenant_id: UUID, older_than: datetime) -> list[tuple[UUID, str]]: ...
 
 
-class CallLog(Protocol):
-    """Sesli görüşme kaydı (RLS; SES S6, S6b): üst veri ve turlar aynı transaction'da."""
+@dataclass(frozen=True)
+class PendingAnalysis:
+    """Analizi bekleyen görüşme: şifreli çağrı anahtarı, kontrol listesi, turlar."""
+    key_sealed: str
+    checklist: tuple[str, ...]
+    turns: tuple[Turn, ...]
 
-    async def record(self, tenant_id: UUID, actor: str, call: CallSummary) -> UUID: ...
+
+class CallLog(Protocol):
+    """Sesli görüşme kaydı (RLS; SES S6, S6b): üst veri, turlar ve (varsa) analiz işi aynı transaction'da."""
+
+    async def record(self, tenant_id: UUID, actor: str, call: CallSummary, call_id: UUID | None = None,
+                     status: str = "none", key_sealed: str | None = None, job: Job | None = None) -> UUID: ...
+
+    async def pending(self, tenant_id: UUID, call_id: UUID) -> PendingAnalysis | None:
+        """Analiz bekliyorsa (durum `pending`, metin silinmemiş) girdisi; değilse None."""
+        ...
+
+    async def save_analysis(self, tenant_id: UUID, call_id: UUID, analysis: CallAnalysis) -> None: ...
+
+    async def fail_analysis(self, tenant_id: UUID, call_id: UUID, code: str) -> None: ...
 
     async def purge_transcripts(self, tenant_id: UUID, older_than_days: int) -> int:
         """Süresi dolan görüşmelerin turları ve analiz metni silinir (üst veri, duygu ve puan kalır); sayı döner."""

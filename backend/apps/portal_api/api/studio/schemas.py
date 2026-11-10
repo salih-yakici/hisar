@@ -1,7 +1,7 @@
 """studio router'larının şemaları (M4 adım 4): asistan, şablon, yayın, sürüm, skill, bağımlılık uyarısı, kurum
 ayarları, gömme ayarı. Portalın geri kalanı `schemas.py`'de (M6'da `apps/portal_api`'ye taşınırken bölünür)."""
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
@@ -69,6 +69,7 @@ class VoiceChannelIO(BaseModel):
     silence_s: int = Field(default=20, ge=5, le=120)
     max_minutes: int = Field(default=10, ge=1, le=30)
     handoff: str = Field(default="", max_length=300)
+    checklist: list[Annotated[str, Field(max_length=200)]] = Field(default_factory=list, max_length=10)  # S6b
 
 
 class DelegateIO(BaseModel):

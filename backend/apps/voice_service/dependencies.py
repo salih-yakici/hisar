@@ -16,12 +16,14 @@ from modules.platform.contract import TenantLimits
 from modules.voice.adapters.engines import build_engines
 from modules.voice.adapters.http_watermark import HttpWatermarker
 from modules.voice.adapters.pg_batches import PgBatchStore
+from modules.voice.adapters.pg_calls import PgCallLog
 from modules.voice.adapters.pg_lexicon import CachedLexicon, PgLexiconStore
 from modules.voice.adapters.pg_library import PgVoiceStore
 from modules.voice.adapters.pg_syntheses import PgSynthesisLog
 from modules.voice.adapters.s3_audio import S3AudioObjects
 from modules.voice.adapters.yaml_voices import load_voices
 from modules.voice.services.batch_service import BatchService
+from modules.voice.services.call_service import CallRecorder
 from modules.voice.services.speakers import SpeakerSync
 from modules.voice.services.speech_service import SpeechService
 
@@ -70,3 +72,16 @@ def build_batches(settings: VoiceSettings, sessions, limits: TenantLimits):
     store = PgBatchStore(sessions, PgAuditLog, lambda s: DbosJobs(s, client))
     return BatchService(store, objects, limits, SecretBox(settings.voice_batch_key_secret)), [bucket.aclose,
                                                                                              close_client]
+
+
+def build_calls(settings: VoiceSettings, sessions, limits: TenantLimits):
+    """Sesli görüşme kaydı (S6, S6b): her zaman açık; VOICE_BATCH_KEY_SECRET varsa görüşme analizi de (çağrı anahtarı
+    satırda şifreli, iş kayıtla aynı transaction'da kuyruğa). (servis, kapatıcılar)."""
+    if not settings.voice_batch_key_secret:
+        return CallRecorder(PgCallLog(sessions), limits), []
+    client = durable.make_client()
+
+    async def close_client() -> None:
+        client.destroy()
+    return (CallRecorder(PgCallLog(sessions, lambda s: DbosJobs(s, client)), limits,
+                         SecretBox(settings.voice_batch_key_secret)), [close_client])

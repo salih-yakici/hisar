@@ -8743,6 +8743,8 @@ export interface components {
          * @description Ses kanalı (SES S6, ADR-089): sesli görüşmede ses, karşılama, araya girme, sessizlik, süre, insana aktarma.
          */
         VoiceChannelIO: {
+            /** Checklist */
+            checklist?: string[];
             /**
              * Greeting
              * @default

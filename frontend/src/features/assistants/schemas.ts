@@ -87,6 +87,11 @@ export const wizardSchema = z.object({
       .min(1, k("1 ile 30 arasında bir sayı yaz."))
       .max(30, k("1 ile 30 arasında bir sayı yaz.")),
     handoff: z.string().max(300, k("En fazla 300 karakter.")),
+    // Kalite kontrol listesi (S6b): satır başına bir madde; görüşme analizinde madde madde değerlendirilir
+    checklist: z
+      .string()
+      .refine((v) => checklistItems(v).length <= 10, k("En çok 10 madde yaz (satır başına bir madde)."))
+      .refine((v) => checklistItems(v).every((x) => x.length <= 200), k("Her madde en fazla 200 karakter.")),
   }),
   api_write: z.enum(["off", "approve", "auto"]), // API'de yazma (ADR-046)
   api_auto_tools: z.array(z.string()).max(20),
@@ -162,4 +167,13 @@ export const VOICE_OFF: WizardValues["voice"] = {
   silence_s: 20,
   max_minutes: 10,
   handoff: "",
+  checklist: "",
+}
+
+/** Kontrol listesi metni → maddeler: satır başına bir madde, boş satır atlanır. */
+export function checklistItems(text: string): string[] {
+  return text
+    .split("\n")
+    .map((x) => x.trim())
+    .filter(Boolean)
 }

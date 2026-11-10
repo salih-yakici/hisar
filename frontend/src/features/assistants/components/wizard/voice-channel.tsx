@@ -1,5 +1,6 @@
 /** Ses kanalı kartı (SES S6, ADR-089): asistanla sesli görüşme — ses, karşılama, araya girme, sessizlik, süre, insana
- * aktarma. Görüşmede asistan işlem yapmaz (yazma araçları bu kanalda kapalı). */
+ * aktarma, kalite kontrol listesi (S6b). Görüşmede asistan işlem yapmaz (yazma araçları bu kanalda kapalı); görüşmenin
+ * yazısı denetim için saklanır. */
 import { Controller, useWatch } from "react-hook-form"
 import { AudioLinesIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -7,6 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
 import { Switch } from "@/components/ui/switch"
+import { Textarea } from "@/components/ui/textarea"
 import { useAssistantVoices } from "../../hooks/use-assistants"
 import type { Form } from "./parts"
 
@@ -87,6 +89,11 @@ export function VoiceChannelCard({ form }: { form: Form }) {
               placeholder={t("ör. Merhaba, ben Hisar asistanı. Size nasıl yardımcı olabilirim?")}
               {...form.register("voice.greeting")}
             />
+            <p className="text-[13px] text-muted-foreground">
+              {t(
+                "Görüşmenin yazısı denetim için saklanır (ses saklanmaz). Karşılamada bunu söylemen önerilir, ör. “Görüşmemiz kalite ve denetim amacıyla yazıya dökülerek kaydedilmektedir.”"
+              )}
+            </p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
@@ -127,6 +134,26 @@ export function VoiceChannelCard({ form }: { form: Form }) {
             <p className="text-[13px] text-muted-foreground">
               {t("Kullanıcı insanla görüşmek isterse söylenir; santrale aktarma telefon kanalıyla gelecek.")}
             </p>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="wz-voice-checklist">{t("Kalite kontrol listesi (isteğe bağlı)")}</Label>
+            <Textarea
+              id="wz-voice-checklist"
+              rows={3}
+              aria-invalid={!!errors?.checklist}
+              aria-describedby="wz-voice-checklist-help"
+              placeholder={t("ör. Kullanıcının adı soruldu mu?\nYasak ifade kullanıldı mı?")}
+              {...form.register("voice.checklist")}
+            />
+            {errors?.checklist?.message ? (
+              <p className="text-[13px] text-destructive">{t(errors.checklist.message)}</p>
+            ) : (
+              <p id="wz-voice-checklist-help" className="text-[13px] text-muted-foreground">
+                {t(
+                  "Satır başına bir madde, en çok 10. Görüşme bitince her madde için uydu / uymadı / geçersiz ve kanıt cümlesi çıkarılır; Analitik › Sesli görüşmeler'de görünür."
+                )}
+              </p>
+            )}
           </div>
         </div>
       )}

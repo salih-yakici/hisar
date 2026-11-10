@@ -54,6 +54,7 @@ describe("adım adım form", () => {
         silence_s: 20,
         max_minutes: 10,
         handoff: "",
+        checklist: "",
       },
       api_write: "off",
       api_auto_tools: [],
@@ -79,5 +80,25 @@ describe("kimler kullanabilir (AY)", () => {
     expect(field.safeParse("").success).toBe(true) // boş = herkes
     expect(field.safeParse("finans, ik").success).toBe(true)
     expect(field.safeParse("Finans Ekibi").success).toBe(false)
+  })
+})
+
+describe("ses kanalı kontrol listesi", () => {
+  it("satır başına bir madde; boş satır atlanır; en çok 10, madde en çok 200 karakter", async () => {
+    const { checklistItems, wizardSchema } = await import("./schemas")
+    expect(checklistItems(" Ad soruldu mu? \n\n  Yasak ifade? ")).toEqual(["Ad soruldu mu?", "Yasak ifade?"])
+    const voice = wizardSchema.shape.voice
+    const base = {
+      enabled: true,
+      voice: "varsayilan",
+      greeting: "",
+      interruptions: true,
+      silence_s: 20,
+      max_minutes: 10,
+      handoff: "",
+    }
+    expect(voice.safeParse({ ...base, checklist: "a\nb" }).success).toBe(true)
+    expect(voice.safeParse({ ...base, checklist: Array(11).fill("m").join("\n") }).success).toBe(false)
+    expect(voice.safeParse({ ...base, checklist: "x".repeat(201) }).success).toBe(false)
   })
 })

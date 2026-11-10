@@ -50,6 +50,7 @@ class Ticket:
     max_minutes: int
     handoff: str
     max_concurrent: int
+    checklist: tuple[str, ...] = ()        # kalite kontrol listesi (S6b): kayıtla voice-service'e, analizde kullanılır
 
 
 class TicketError(Exception):
@@ -65,7 +66,8 @@ def parse_ticket(raw: bytes | str | None) -> Ticket:
         return Ticket(str(d["tenant_id"]), str(d["assistant"]), str(d["key"]), str(v.get("voice") or "varsayilan"),
                       str(v.get("greeting") or ""), bool(v.get("interruptions", True)),
                       max(5, min(int(v.get("silence_s", 20)), 120)), max(1, min(int(v.get("max_minutes", 10)), 30)),
-                      str(v.get("handoff") or ""), max(1, int(d.get("max_concurrent", 3))))
+                      str(v.get("handoff") or ""), max(1, int(d.get("max_concurrent", 3))),
+                      tuple(str(x) for x in (v.get("checklist") or [])[:10] if isinstance(x, str)))
     except (ValueError, KeyError, TypeError):
         raise TicketError("invalid") from None
 
@@ -184,7 +186,7 @@ async def run_call(websocket, ticket: Ticket, settings: Settings, http: httpx.As
     finally:
         timer.cancel()
     summary = {"assistant": ticket.assistant, "duration_s": round(time.time() - started, 1),
-               "end_reason": reason["value"], **stats.summary()}
+               "end_reason": reason["value"], "checklist": list(ticket.checklist), **stats.summary()}
     await record(client, summary)
     return summary
 

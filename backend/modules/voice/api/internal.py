@@ -21,5 +21,5 @@ async def record_call(request: Request, identity: ApiKeyIdentity = Depends(api_k
     body = await request.json()
     if not isinstance(body, dict):
         raise AppError("validation_error", 422, "Görüşme özeti geçersiz")
-    await calls.record(identity.tenant_id, actor(identity), body)
+    await calls.record(identity.tenant_id, actor(identity), body, identity.key)     # anahtar analiz için (şifreli)
     return Response(status_code=204)

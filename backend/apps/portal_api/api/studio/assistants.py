@@ -92,7 +92,7 @@ def _definition_in(d: DefinitionIO) -> Definition:
                       browser_read_only=d.browser_read_only, subtasks=d.subtasks, plan_approval=d.plan_approval,
                       user_memory=d.user_memory,
                       assistant_memory=d.assistant_memory,
-                      voice=VoiceChannel(**d.voice.model_dump()) if d.voice else None)
+                      voice=VoiceChannel.from_dict(d.voice.model_dump()) if d.voice else None)
 
 
 

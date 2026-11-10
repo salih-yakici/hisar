@@ -23,7 +23,7 @@ from agent.session import (
 
 TICKET = {"tenant_id": "t1", "assistant": "destek", "key": "sk-portal", "max_concurrent": 1,
           "voice": {"voice": "ebru", "greeting": "Merhaba", "interruptions": False, "silence_s": 3,
-                    "max_minutes": 99, "handoff": "Aktarıyorum"}}
+                    "max_minutes": 99, "handoff": "Aktarıyorum", "checklist": ["Kimlik soruldu mu?", 3]}}
 
 
 class FakeRedis:
@@ -50,6 +50,7 @@ async def test_ticket_is_single_use_and_clamped():
     r.data["vt:abc"] = json.dumps(TICKET)
     t = await take_ticket(r, "abc")
     assert (t.assistant, t.voice, t.interruptions, t.silence_s, t.max_minutes) == ("destek", "ebru", False, 5, 30)
+    assert t.checklist == ("Kimlik soruldu mu?",)
     with pytest.raises(TicketError):
         await take_ticket(r, "abc")                         # kullanıldı
     for bad in ("", "x" * 200):

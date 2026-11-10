@@ -12576,6 +12576,15 @@
       "VoiceChannelIO": {
         "description": "Ses kanalı (SES S6, ADR-089): sesli görüşmede ses, karşılama, araya girme, sessizlik, süre, insana aktarma.",
         "properties": {
+          "checklist": {
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Checklist",
+            "type": "array"
+          },
           "greeting": {
             "default": "",
             "maxLength": 300,

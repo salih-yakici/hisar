@@ -43,37 +43,55 @@ class Delegate:
     when: str                 # ne zaman çağrılacağı (modele araç açıklaması olarak gider)
 
 
+CHECKLIST_MAX, CHECKLIST_ITEM_MAX = 10, 200
+
+
 @dataclass(frozen=True)
 class VoiceChannel:
     """Ses kanalı (SES S6, ADR-089): asistanla sesli görüşme. `voice`: ses kimliği (hazır ses ya da kurum sesinin
     UUID'si); `interruptions`: kullanıcı söze girince asistan susar; `silence_s`: sessizlikte görüşme kapanır;
-    `max_minutes`: en uzun görüşme; `handoff`: insana aktarma istenince söylenecek cümle (aktarma S7'de santralle)."""
+    `max_minutes`: en uzun görüşme; `handoff`: insana aktarma istenince söylenecek cümle (aktarma S7'de santralle);
+    `checklist`: kalite kontrol listesi (S6b; görüşme analizinde madde madde değerlendirilir)."""
     voice: str = "varsayilan"
     greeting: str = ""
     interruptions: bool = True
     silence_s: int = 20
     max_minutes: int = 10
     handoff: str = ""
+    checklist: tuple[str, ...] = ()
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        d = asdict(self)
+        if not self.checklist:              # boşken sözlüğe girmez: eski tanımların parmak izi değişmez
+            d.pop("checklist")
+        else:
+            d["checklist"] = list(self.checklist)
+        return d
 
     def validated(self) -> VoiceChannel:
         """Sınırlar (portal şemasıyla aynı): ses kimliği 1–40, cümleler ≤ 300 (boşluk düzeltilir), sessizlik 5–120 sn,
-        süre 1–30 dk."""
+        süre 1–30 dk, kontrol listesi en çok 10 madde, madde ≤ 200 (boş madde atlanır, tekrar birleşir)."""
         voice = self.voice.strip()
         greeting, handoff = (" ".join(unicodedata.normalize("NFC", x).split()) for x in (self.greeting, self.handoff))
         if not 1 <= len(voice) <= 40 or len(greeting) > 300 or len(handoff) > 300:
             raise AppError("validation_error", 422, "Ses kanalı: ses 1–40, cümleler en çok 300 karakter")
         if not 5 <= self.silence_s <= 120 or not 1 <= self.max_minutes <= 30:
             raise AppError("validation_error", 422, "Ses kanalı: sessizlik 5–120 sn, süre 1–30 dk")
-        return VoiceChannel(voice, greeting, bool(self.interruptions), self.silence_s, self.max_minutes, handoff)
+        items = tuple(dict.fromkeys(x for x in (" ".join(unicodedata.normalize("NFC", c).split())
+                                                for c in self.checklist) if x))
+        if len(items) > CHECKLIST_MAX or any(len(x) > CHECKLIST_ITEM_MAX for x in items):
+            raise AppError("validation_error", 422,
+                           f"Kalite kontrol listesi: en çok {CHECKLIST_MAX} madde, madde en çok {CHECKLIST_ITEM_MAX} "
+                           "karakter")
+        return VoiceChannel(voice, greeting, bool(self.interruptions), self.silence_s, self.max_minutes, handoff,
+                            items)
 
     @classmethod
     def from_dict(cls, d: dict) -> VoiceChannel:
         return cls(voice=str(d.get("voice") or "varsayilan"), greeting=str(d.get("greeting") or ""),
                    interruptions=bool(d.get("interruptions", True)), silence_s=int(d.get("silence_s", 20)),
-                   max_minutes=int(d.get("max_minutes", 10)), handoff=str(d.get("handoff") or ""))
+                   max_minutes=int(d.get("max_minutes", 10)), handoff=str(d.get("handoff") or ""),
+                   checklist=tuple(str(x) for x in d.get("checklist") or () if isinstance(x, str)))
 
 
 @dataclass(frozen=True)
