@@ -52,7 +52,7 @@ export function Hero({ signup }: { signup: string }) {
           >
             {LINES.map((l) => (
               <span key={l} className="block overflow-hidden pb-[0.08em]">
-                <motion.span variants={line} className="lp-headline block whitespace-nowrap">
+                <motion.span variants={line} className="lp-headline block text-balance">
                   {t(l)}
                 </motion.span>
               </span>

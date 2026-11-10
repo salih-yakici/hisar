@@ -57,12 +57,12 @@ reply = client.chat.completions.create(
             <span aria-hidden className="hidden h-4 w-px bg-white/20 sm:block" />
             <BulutparkLogo className="hidden h-2.5 w-auto text-foreground/60 sm:block" />
           </a>
-          <nav aria-label={t("Sayfa bölümleri")} className="ml-auto hidden items-center gap-1 lg:flex">
+          <nav aria-label={t("Sayfa bölümleri")} className="ml-auto hidden items-center gap-1 xl:flex">
             {NAV.map((n) => (
               <a
                 key={n.href}
                 href={n.href}
-                className="rounded-md px-3 py-2 text-[14.5px] text-[#b4b7c4] transition-[color] duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="rounded-md px-3 py-2 text-[14.5px] whitespace-nowrap text-[#b4b7c4] transition-[color] duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 {t(n.label)}
               </a>
