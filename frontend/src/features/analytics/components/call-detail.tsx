@@ -46,7 +46,16 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-export function CallDetail({ call, assistantName }: { call: VoiceCallDetail; assistantName: string }) {
+export function CallDetail({
+  call,
+  assistantName,
+  compact = false,
+}: {
+  call: VoiceCallDetail
+  assistantName: string
+  /** Dar alanda (liste yanındaki panel) bölümler alt alta */
+  compact?: boolean
+}) {
   const { t } = useTranslation()
   const cited = new Set(call.checklist.map((c) => c.turn).filter((n): n is number => n != null))
   const toTurn = (n: number) => document.getElementById(`turn-${n}`)?.scrollIntoView({ block: "center" })
@@ -67,7 +76,7 @@ export function CallDetail({ call, assistantName }: { call: VoiceCallDetail; ass
         ))}
       </dl>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className={cn("grid gap-4", !compact && "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]")}>
         <Card title={t("Transkript")} id="call-transcript">
           {call.purged ? (
             <p className="text-[13px] text-muted-foreground">

@@ -58,6 +58,7 @@ import { Route as OpsTenantsIndexRouteImport } from './routes/ops/tenants/index'
 import { Route as OpsTenantsSlugRouteImport } from './routes/ops/tenants/$slug'
 import { Route as AppAnalyticsCallsIndexRouteImport } from './routes/_app/analytics_.calls.index'
 import { Route as AppAnalyticsCallsCallIdRouteImport } from './routes/_app/analytics_.calls.$callId'
+import { Route as AppAnalyticsCallsListRouteImport } from './routes/_app/analytics_.calls.list'
 import { Route as AppAnalyticsOutcomeKindRouteImport } from './routes/_app/analytics_.outcome.$kind'
 import { Route as AppAnalyticsRunsIndexRouteImport } from './routes/_app/analytics_.runs.index'
 import { Route as AppAnalyticsRunsRunIdRouteImport } from './routes/_app/analytics_.runs.$runId'
@@ -311,6 +312,11 @@ const AppAnalyticsCallsCallIdRoute = AppAnalyticsCallsCallIdRouteImport.update({
   path: '/analytics/calls/$callId',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAnalyticsCallsListRoute = AppAnalyticsCallsListRouteImport.update({
+  id: '/analytics_/calls/list',
+  path: '/analytics/calls/list',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAnalyticsOutcomeKindRoute = AppAnalyticsOutcomeKindRouteImport.update({
   id: '/analytics_/outcome/$kind',
   path: '/analytics/outcome/$kind',
@@ -391,6 +397,7 @@ export interface FileRoutesByFullPath {
   '/ops/templates/': typeof OpsTemplatesIndexRoute
   '/ops/tenants/': typeof OpsTenantsIndexRoute
   '/analytics/calls/$callId': typeof AppAnalyticsCallsCallIdRoute
+  '/analytics/calls/list': typeof AppAnalyticsCallsListRoute
   '/analytics/outcome/$kind': typeof AppAnalyticsOutcomeKindRoute
   '/analytics/runs/$runId': typeof AppAnalyticsRunsRunIdRoute
   '/assistants/$assistantId/stats': typeof AppAssistantsAssistantIdStatsRoute
@@ -446,6 +453,7 @@ export interface FileRoutesByTo {
   '/ops/templates': typeof OpsTemplatesIndexRoute
   '/ops/tenants': typeof OpsTenantsIndexRoute
   '/analytics/calls/$callId': typeof AppAnalyticsCallsCallIdRoute
+  '/analytics/calls/list': typeof AppAnalyticsCallsListRoute
   '/analytics/outcome/$kind': typeof AppAnalyticsOutcomeKindRoute
   '/analytics/runs/$runId': typeof AppAnalyticsRunsRunIdRoute
   '/assistants/$assistantId/stats': typeof AppAssistantsAssistantIdStatsRoute
@@ -504,6 +512,7 @@ export interface FileRoutesById {
   '/ops/templates/': typeof OpsTemplatesIndexRoute
   '/ops/tenants/': typeof OpsTenantsIndexRoute
   '/_app/analytics_/calls/$callId': typeof AppAnalyticsCallsCallIdRoute
+  '/_app/analytics_/calls/list': typeof AppAnalyticsCallsListRoute
   '/_app/analytics_/outcome/$kind': typeof AppAnalyticsOutcomeKindRoute
   '/_app/analytics_/runs/$runId': typeof AppAnalyticsRunsRunIdRoute
   '/_app/assistants/$assistantId_/stats': typeof AppAssistantsAssistantIdStatsRoute
@@ -562,6 +571,7 @@ export interface FileRouteTypes {
     | '/ops/templates/'
     | '/ops/tenants/'
     | '/analytics/calls/$callId'
+    | '/analytics/calls/list'
     | '/analytics/outcome/$kind'
     | '/analytics/runs/$runId'
     | '/assistants/$assistantId/stats'
@@ -617,6 +627,7 @@ export interface FileRouteTypes {
     | '/ops/templates'
     | '/ops/tenants'
     | '/analytics/calls/$callId'
+    | '/analytics/calls/list'
     | '/analytics/outcome/$kind'
     | '/analytics/runs/$runId'
     | '/assistants/$assistantId/stats'
@@ -674,6 +685,7 @@ export interface FileRouteTypes {
     | '/ops/templates/'
     | '/ops/tenants/'
     | '/_app/analytics_/calls/$callId'
+    | '/_app/analytics_/calls/list'
     | '/_app/analytics_/outcome/$kind'
     | '/_app/analytics_/runs/$runId'
     | '/_app/assistants/$assistantId_/stats'
@@ -1037,6 +1049,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAnalyticsCallsCallIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/analytics_/calls/list': {
+      id: '/_app/analytics_/calls/list'
+      path: '/analytics/calls/list'
+      fullPath: '/analytics/calls/list'
+      preLoaderRoute: typeof AppAnalyticsCallsListRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/analytics_/outcome/$kind': {
       id: '/_app/analytics_/outcome/$kind'
       path: '/analytics/outcome/$kind'
@@ -1112,6 +1131,7 @@ interface AppRouteChildren {
   AppCollectionsIndexRoute: typeof AppCollectionsIndexRoute
   AppSkillsIndexRoute: typeof AppSkillsIndexRoute
   AppAnalyticsCallsCallIdRoute: typeof AppAnalyticsCallsCallIdRoute
+  AppAnalyticsCallsListRoute: typeof AppAnalyticsCallsListRoute
   AppAnalyticsOutcomeKindRoute: typeof AppAnalyticsOutcomeKindRoute
   AppAnalyticsRunsRunIdRoute: typeof AppAnalyticsRunsRunIdRoute
   AppAssistantsAssistantIdStatsRoute: typeof AppAssistantsAssistantIdStatsRoute
@@ -1151,6 +1171,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCollectionsIndexRoute: AppCollectionsIndexRoute,
   AppSkillsIndexRoute: AppSkillsIndexRoute,
   AppAnalyticsCallsCallIdRoute: AppAnalyticsCallsCallIdRoute,
+  AppAnalyticsCallsListRoute: AppAnalyticsCallsListRoute,
   AppAnalyticsOutcomeKindRoute: AppAnalyticsOutcomeKindRoute,
   AppAnalyticsRunsRunIdRoute: AppAnalyticsRunsRunIdRoute,
   AppAssistantsAssistantIdStatsRoute: AppAssistantsAssistantIdStatsRoute,

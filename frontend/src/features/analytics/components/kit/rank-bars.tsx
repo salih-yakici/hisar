@@ -18,6 +18,7 @@ export function RankBars({
   target,
   color = "var(--chart-1)",
   label,
+  lowLabel,
 }: {
   rows: RankRow[]
   /** Ölçeğin üstü (verilmezse en büyük değer) */
@@ -26,6 +27,8 @@ export function RankBars({
   target?: number
   color?: string
   label: string
+  /** Düşük satırın ekran okuyucu metni (varsayılan "ortalamanın altında") */
+  lowLabel?: string
 }) {
   const { t } = useTranslation()
   const top = max ?? Math.max(1, ...rows.map((r) => r.value))
@@ -53,7 +56,7 @@ export function RankBars({
             </span>
             <span className={cn("text-right text-[13px] font-semibold tabular-nums", r.low && "text-warning")}>
               {r.display}
-              {r.low && <span className="sr-only"> {t("ortalamanın altında")}</span>}
+              {r.low && <span className="sr-only"> {lowLabel ?? t("ortalamanın altında")}</span>}
             </span>
           </>
         )

@@ -1,6 +1,9 @@
 /** Sesli görüşmeler (SES S6b): etiketler ve biçimler. Saf işlevler (test). Etiketler çeviri anahtarı (`t()` ile). */
 import { k } from "@/lib/i18n"
+import type { VoiceCallStats } from "./types"
 import { numberFormat } from "@/lib/format"
+
+type T = (key: string, options?: Record<string, unknown>) => string
 
 export const END_REASONS: Record<string, string> = {
   client_left: k("Kullanıcı kapattı"),
@@ -23,8 +26,6 @@ export const ANALYSIS: Record<string, string> = {
   failed: k("Analiz başarısız"),
   skipped: k("Kullanıcı konuşmadı"),
 }
-
-type T = (key: string, options?: Record<string, unknown>) => string
 
 /** Süre: "42 sn", "3 dk 05 sn" (çeviriyle). */
 export function formatSeconds(s: number | null | undefined, t: T): string {
@@ -49,4 +50,79 @@ export function percent(v: number | null | undefined): string {
 export function stageOf(code: string): string {
   const stage = code.split(":", 1)[0]
   return code.includes(":") && stage in STAGES ? stage : "other"
+}
+
+export const LATENCY_TARGET_MS = 1500 // kullanıcı susunca ilk ses hedefi (ADR-089)
+export const CHECK_TARGET = 0.9 // kontrol maddesi uyum hedefi
+
+type Stats = VoiceCallStats
+
+export type VoiceInsight = {
+  id: "check" | "errors" | "latency" | "mood"
+  tone: "up" | "down" | "warn" | "info"
+  title: string
+  text: string
+  check?: string
+}
+
+/** Sesli görüşme bulguları: hedefin altındaki en zayıf kontrol maddesi, hata oranı ve baskın aşama, gecikme hedefi,
+ * olumsuz tonun haftalık seyri. Eşik altında susar. */
+export function voiceInsights(s: Stats, t: T): VoiceInsight[] {
+  const out: VoiceInsight[] = []
+  const judged = s.checks
+    .map((c) => ({ c, rate: c.met + c.failed ? c.met / (c.met + c.failed) : null }))
+    .filter((x): x is { c: Stats["checks"][number]; rate: number } => x.rate != null)
+    .sort((a, b) => a.rate - b.rate)
+  const weak = judged[0]
+  if (weak && weak.rate < CHECK_TARGET) {
+    out.push({
+      id: "check",
+      tone: "warn",
+      title: t("“{{item}}” uyumu %{{p}}", { item: weak.c.item, p: Math.round(weak.rate * 100) }),
+      text: t("Kontrol listesinin en zayıf maddesi; {{n}} görüşmede uyulmadı.", { n: weak.c.failed }),
+      check: weak.c.item,
+    })
+  }
+  if (s.calls >= 10 && (s.error_rate ?? 0) >= 0.03) {
+    const stage = Object.entries(s.errors_by_stage).sort((a, b) => b[1] - a[1])[0]
+    const errored = Object.values(s.errors_by_stage).reduce((a, b) => a + b, 0)
+    out.push({
+      id: "errors",
+      tone: "down",
+      title: t("Görüşmelerin %{{p}} kadarı hatayla bitti", { p: Math.round((s.error_rate ?? 0) * 100) }),
+      text: stage
+        ? t("Hataların çoğu {{stage}} aşamasında (%{{p}}).", {
+            stage: t(STAGES[stage[0]] ?? stage[0]).toLocaleLowerCase("tr-TR"),
+            p: Math.round((stage[1] / Math.max(1, errored)) * 100),
+          })
+        : t("Hatalı görüşmelerin ayrıntısı listede."),
+    })
+  }
+  const p50 = s.latency_pct.total?.p50_ms ?? s.avg_latency_ms
+  if (p50 != null) {
+    const ok = p50 <= LATENCY_TARGET_MS
+    out.push({
+      id: "latency",
+      tone: ok ? "info" : "warn",
+      title: ok ? t("Yanıt hızı hedefte") : t("Yanıt hızı hedefin üstünde"),
+      text: t("Kullanıcı susunca ilk ses tipik olarak {{n}} sn (hedef 1,5 sn).", {
+        n: numberFormat({ maximumFractionDigits: 1 }).format(p50 / 1000),
+      }),
+    })
+  }
+  const w = s.weekly.filter((x) => x.olumlu + x.notr + x.olumsuz >= 5)
+  if (w.length >= 2) {
+    const neg = (x: Stats["weekly"][number]) => x.olumsuz / (x.olumlu + x.notr + x.olumsuz)
+    const a = neg(w[0])
+    const b = neg(w[w.length - 1])
+    if (Math.abs(b - a) >= 0.05) {
+      out.push({
+        id: "mood",
+        tone: b < a ? "up" : "down",
+        title: b < a ? t("Olumsuz ton azalıyor") : t("Olumsuz ton artıyor"),
+        text: t("Olumsuz görüşmeler %{{a}} → %{{b}}.", { a: Math.round(a * 100), b: Math.round(b * 100) }),
+      })
+    }
+  }
+  return out
 }

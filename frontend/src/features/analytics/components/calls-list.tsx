@@ -4,6 +4,7 @@ import { useId } from "react"
 import { Link } from "@tanstack/react-router"
 import { ChevronRightIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { cn } from "cn"
 
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
@@ -24,10 +25,15 @@ export function CallsList({
   filters,
   assistants,
   onFilters,
+  selectedId,
+  onSelect,
 }: {
   filters: CallFilters
   assistants: { slug: string; name: string }[]
   onFilters: (next: Partial<CallFilters>) => void
+  /** Verilirse satır seçilir (liste + transkript yan yana); yoksa ayrıntı sayfasına gider */
+  selectedId?: string
+  onSelect?: (id: string) => void
 }) {
   const { t } = useTranslation()
   const calls = useCalls(filters)
@@ -35,7 +41,7 @@ export function CallsList({
   const names = new Map(assistants.map((a) => [a.slug, a.name]))
   const page = filters.page ?? 0
   const total = calls.data?.total ?? 0
-  const filtered = !!(filters.assistant || filters.end_reason || filters.sentiment || filters.errors)
+  const filtered = !!(filters.assistant || filters.end_reason || filters.sentiment || filters.errors || filters.check)
 
   return (
     <section aria-labelledby="calls-list" className="flex flex-col gap-4">
@@ -132,35 +138,71 @@ export function CallsList({
           <ol className="flex flex-col divide-y rounded-xl border bg-card shadow-xs" aria-label={t("Görüşmeler")}>
             {calls.data.items.map((c) => (
               <li key={c.id}>
-                <Link
-                  to="/analytics/calls/$callId"
-                  params={{ callId: c.id }}
-                  className="flex flex-wrap items-center gap-x-4 gap-y-1.5 p-4 outline-none hover:bg-secondary/40 focus-visible:ring-3 focus-visible:ring-ring/50"
-                >
-                  <span className="w-36 shrink-0 text-[13px] text-muted-foreground tabular-nums">
-                    {formatDateTime(c.created_at)}
-                  </span>
-                  <span className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <span className="truncate font-medium">{names.get(c.assistant) ?? c.assistant}</span>
-                      {c.errors.length > 0 && (
-                        <StatusBadge tone="danger">{t("{{count}} hata", { count: c.errors.length })}</StatusBadge>
-                      )}
-                      {c.sentiment && (
-                        <StatusBadge tone={MOOD_TONE[c.sentiment as keyof typeof MOOD_TONE] ?? "neutral"}>
-                          {t(SENTIMENTS[c.sentiment] ?? c.sentiment)}
-                        </StatusBadge>
-                      )}
+                {onSelect ? (
+                  <button
+                    type="button"
+                    aria-pressed={selectedId === c.id}
+                    onClick={() => onSelect(c.id)}
+                    className={cn(
+                      "flex w-full flex-wrap items-center gap-x-4 gap-y-1.5 p-4 text-left outline-none hover:bg-secondary/40 focus-visible:ring-3 focus-visible:ring-ring/50",
+                      selectedId === c.id && "bg-voice-soft"
+                    )}
+                  >
+                    <span className="w-36 shrink-0 text-[13px] text-muted-foreground tabular-nums">
+                      {formatDateTime(c.created_at)}
                     </span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {c.actor} · {t(END_REASONS[c.end_reason] ?? c.end_reason)} ·{" "}
-                      {t("{{count}} soru-cevap", { count: c.turns })}
-                      {c.quality_score != null ? ` · ${t("Kalite {{p}}", { p: percent(c.quality_score) })}` : ""}
+                    <span className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="truncate font-medium">{names.get(c.assistant) ?? c.assistant}</span>
+                        {c.errors.length > 0 && (
+                          <StatusBadge tone="danger">{t("{{count}} hata", { count: c.errors.length })}</StatusBadge>
+                        )}
+                        {c.sentiment && (
+                          <StatusBadge tone={MOOD_TONE[c.sentiment as keyof typeof MOOD_TONE] ?? "neutral"}>
+                            {t(SENTIMENTS[c.sentiment] ?? c.sentiment)}
+                          </StatusBadge>
+                        )}
+                      </span>
+                      <span className="truncate text-xs text-muted-foreground">
+                        {c.actor} · {t(END_REASONS[c.end_reason] ?? c.end_reason)} ·{" "}
+                        {t("{{count}} soru-cevap", { count: c.turns })}
+                        {c.quality_score != null ? ` · ${t("Kalite {{p}}", { p: percent(c.quality_score) })}` : ""}
+                      </span>
                     </span>
-                  </span>
-                  <span className="text-sm tabular-nums">{formatSeconds(c.duration_s, t)}</span>
-                  <ChevronRightIcon aria-hidden className="size-4 text-muted-foreground" />
-                </Link>
+                    <span className="text-sm tabular-nums">{formatSeconds(c.duration_s, t)}</span>
+                    <ChevronRightIcon aria-hidden className="size-4 text-muted-foreground" />
+                  </button>
+                ) : (
+                  <Link
+                    to="/analytics/calls/$callId"
+                    params={{ callId: c.id }}
+                    className="flex flex-wrap items-center gap-x-4 gap-y-1.5 p-4 outline-none hover:bg-secondary/40 focus-visible:ring-3 focus-visible:ring-ring/50"
+                  >
+                    <span className="w-36 shrink-0 text-[13px] text-muted-foreground tabular-nums">
+                      {formatDateTime(c.created_at)}
+                    </span>
+                    <span className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="truncate font-medium">{names.get(c.assistant) ?? c.assistant}</span>
+                        {c.errors.length > 0 && (
+                          <StatusBadge tone="danger">{t("{{count}} hata", { count: c.errors.length })}</StatusBadge>
+                        )}
+                        {c.sentiment && (
+                          <StatusBadge tone={MOOD_TONE[c.sentiment as keyof typeof MOOD_TONE] ?? "neutral"}>
+                            {t(SENTIMENTS[c.sentiment] ?? c.sentiment)}
+                          </StatusBadge>
+                        )}
+                      </span>
+                      <span className="truncate text-xs text-muted-foreground">
+                        {c.actor} · {t(END_REASONS[c.end_reason] ?? c.end_reason)} ·{" "}
+                        {t("{{count}} soru-cevap", { count: c.turns })}
+                        {c.quality_score != null ? ` · ${t("Kalite {{p}}", { p: percent(c.quality_score) })}` : ""}
+                      </span>
+                    </span>
+                    <span className="text-sm tabular-nums">{formatSeconds(c.duration_s, t)}</span>
+                    <ChevronRightIcon aria-hidden className="size-4 text-muted-foreground" />
+                  </Link>
+                )}
               </li>
             ))}
           </ol>

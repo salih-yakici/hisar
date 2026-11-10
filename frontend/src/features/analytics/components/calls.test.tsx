@@ -3,9 +3,9 @@
 import { render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
-import type { VoiceCallDetail, VoiceCallStats } from "../types"
+import type { VoiceCallDetail } from "../types"
 import { CallDetail } from "./call-detail"
-import { CallsSummary } from "./calls-summary"
+import { DailyOutcome, FunnelBars, LatencyBudget, WeeklyMood } from "./voice-charts"
 
 const DETAIL: VoiceCallDetail = {
   id: "c1",
@@ -65,43 +65,27 @@ describe("sesli görüşme ayrıntısı", () => {
   })
 })
 
-describe("sesli görüşme özeti", () => {
-  it("kartlar ve boş dağılımlar", () => {
-    const stats: VoiceCallStats = {
-      start: "2026-11-01",
-      end: "2026-11-02",
-      calls: 4,
-      avg_duration_s: 65,
-      avg_turns: 3.2,
-      error_rate: 0.25,
-      errors_by_stage: { stt: 1 },
-      avg_stt_ms: 200,
-      avg_llm_ms: 800,
-      avg_tts_ms: 400,
-      avg_latency_ms: 1300,
-      avg_interruptions: 0.5,
-      talk_user_pct: null,
-      talk_bot_pct: null,
-      silence_pct: null,
-      avg_quality: null,
-      analyzed: 0,
-      end_reasons: { silence: 4 },
-      sentiments: {},
-      topics: [],
-      checks: [],
-      daily: [
-        { day: "2026-11-01", calls: 3, errored: 1, left: 0 },
-        { day: "2026-11-02", calls: 1, errored: 0, left: 1 },
-      ],
-      funnel: { started: 4, user_spoke: 4, answered: 4, clean: 3, positive: 0 },
-      latency_pct: { total: { p50_ms: 1300, p95_ms: 2100 } },
-      weekly: [],
-      retention_days: 30,
-    }
-    render(<CallsSummary stats={stats} />)
-    expect(screen.getByText("1 dk 05 sn")).toBeInTheDocument()
-    expect(screen.getByText(/Yazıya dökme 1/)).toBeInTheDocument()
-    expect(screen.getAllByText("Analiz edilen görüşme yok.")).toHaveLength(2)
-    expect(screen.getByText(/kalite kontrol listesi eklenince/)).toBeInTheDocument()
+describe("sesli görüşme grafikleri", () => {
+  it("huni en büyük düşüşü işaretler; gecikme hedefi aşınca kırmızı; haftalık ton ve günlük sonuç çizilir", () => {
+    const { container } = render(
+      <>
+        <FunnelBars funnel={{ started: 100, user_spoke: 95, answered: 92, clean: 86, positive: 60 }} />
+        <LatencyBudget
+          pct={{
+            stt: { p50_ms: 300, p95_ms: 500 },
+            llm: { p50_ms: 600, p95_ms: 1200 },
+            tts: { p50_ms: 400, p95_ms: 600 },
+            total: { p50_ms: 1300, p95_ms: 2300 },
+          }}
+        />
+        <WeeklyMood weekly={[{ week: "2026-11-02", olumlu: 6, notr: 2, olumsuz: 2 }]} />
+        <DailyOutcome daily={[{ day: "2026-11-01", calls: 3, errored: 1, left: 1 }]} />
+      </>
+    )
+    expect(screen.getByText("↓ 26 görüşme düştü").className).toContain("text-warning")
+    expect(screen.getByText("2,3 sn").className).toContain("text-destructive")
+    expect(screen.getByText("1,3 sn").className).not.toContain("text-destructive")
+    expect(screen.getByText("%20")).toBeInTheDocument()
+    expect(container.querySelector("[role=img]")).not.toBeNull()
   })
 })

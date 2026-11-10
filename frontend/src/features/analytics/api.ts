@@ -117,7 +117,8 @@ export const saveValueMinutes = ({ assistantId, minutes }: { assistantId: string
 // --- Sesli görüşmeler (SES S6b, ADR-089 ek 3) ------------------------------------------------------------------
 export const callKeys = {
   list: (f: CallFilters) => ["voice-calls", "list", f] as const,
-  stats: (start: string, end: string, assistant?: string) => ["voice-calls", "stats", start, end, assistant] as const,
+  stats: (start: string, end: string, assistant?: string, check?: string, result?: string) =>
+    ["voice-calls", "stats", start, end, assistant, check, result] as const,
   one: (id: string) => ["voice-calls", "one", id] as const,
 }
 
@@ -129,6 +130,8 @@ export type CallFilters = {
   end_reason?: string
   sentiment?: string
   errors?: boolean
+  check?: string
+  check_result?: string
   page?: number
 }
 export const CALL_PAGE = 25
@@ -145,6 +148,8 @@ export const callsQueryOptions = (f: CallFilters) =>
           end_reason: f.end_reason,
           sentiment: f.sentiment,
           errors: f.errors ? "true" : undefined,
+          check: f.check,
+          check_result: f.check_result,
           limit: String(CALL_PAGE),
           offset: String((f.page ?? 0) * CALL_PAGE),
         })}`,
@@ -153,11 +158,19 @@ export const callsQueryOptions = (f: CallFilters) =>
     staleTime: 30_000,
   })
 
-export const callStatsQueryOptions = (start: string, end: string, assistant?: string) =>
+export const callStatsQueryOptions = (
+  start: string,
+  end: string,
+  assistant?: string,
+  check?: string,
+  check_result?: string
+) =>
   queryOptions({
-    queryKey: callKeys.stats(start, end, assistant),
+    queryKey: callKeys.stats(start, end, assistant, check, check_result),
     queryFn: ({ signal }) =>
-      api.get<VoiceCallStats>(`/voice/calls/summary?${query({ start, end, assistant })}`, { signal }),
+      api.get<VoiceCallStats>(`/voice/calls/summary?${query({ start, end, assistant, check, check_result })}`, {
+        signal,
+      }),
     staleTime: 30_000,
   })
 

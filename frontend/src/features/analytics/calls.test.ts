@@ -21,3 +21,42 @@ describe("sesli görüşme biçimleri", () => {
     expect(stageOf("xyz:a")).toBe("other")
   })
 })
+
+describe("sesli görüşme bulguları", () => {
+  const t = (key: string, o: Record<string, unknown> = {}) => key.replace(/\{\{(\w+)\}\}/g, (_, n) => String(o[n]))
+  const base = {
+    calls: 100,
+    error_rate: 0.01,
+    errors_by_stage: {},
+    avg_latency_ms: 1200,
+    checks: [],
+    weekly: [],
+    latency_pct: { total: { p50_ms: 1300, p95_ms: 2300 } },
+  } as unknown as import("./types").VoiceCallStats
+  it("en zayıf madde, hata aşaması, gecikme, ton seyri", async () => {
+    const { voiceInsights } = await import("./calls")
+    const out = voiceInsights(
+      {
+        ...base,
+        error_rate: 0.06,
+        errors_by_stage: { stt: 7, tts: 3 },
+        latency_pct: { total: { p50_ms: 1800, p95_ms: 3000 } },
+        checks: [
+          { item: "Ad?", met: 62, failed: 38, not_applicable: 0 },
+          { item: "Yasak?", met: 95, failed: 5, not_applicable: 3 },
+        ],
+        weekly: [
+          { week: "2026-10-12", olumlu: 6, notr: 2, olumsuz: 2 },
+          { week: "2026-11-02", olumlu: 9, notr: 1, olumsuz: 0 },
+        ],
+      },
+      t
+    )
+    expect(out.map((i) => i.id)).toEqual(["check", "errors", "latency", "mood"])
+    expect(out[0]).toMatchObject({ title: "“Ad?” uyumu %62", check: "Ad?" })
+    expect(out[1].text).toBe("Hataların çoğu yazıya dökme aşamasında (%70).")
+    expect(out[2]).toMatchObject({ tone: "warn", title: "Yanıt hızı hedefin üstünde" })
+    expect(out[3]).toMatchObject({ tone: "up", text: "Olumsuz görüşmeler %20 → %0." })
+    expect(voiceInsights(base, t).map((i) => i.id)).toEqual(["latency"])
+  })
+})
