@@ -39,6 +39,8 @@ async def test_neighbours_and_topics_within_tenant(app_engine, tenants):
     async with tenant_session(sessions, acme) as s:
         rows, computed = await PgQuestionInsightRepository(s, acme).topics("ik")
         assert [r["label"] for r in rows] == ["izin sorusu 0"] and computed is not None
+        every = await PgQuestionInsightRepository(s, acme).all_topics()
+        assert [(r["assistant_slug"], r["label"], r["not_found"]) for r in every] == [("ik", "izin sorusu 0", 1)]
         await PgQuestionInsightRepository(s, acme).set_enabled(False, "test")
     async with tenant_session(sessions, acme) as s:
         assert (await s.execute(text("SELECT count(*) FROM assistant_questions"))).scalar() == 0

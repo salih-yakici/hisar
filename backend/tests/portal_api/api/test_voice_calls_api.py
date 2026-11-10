@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime
 
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
-from modules.voice.contract import CallDay, CallDetail, CallRow, CallStatsView, CallTurnView
+from modules.voice.contract import CallDay, CallDetail, CallFunnel, CallRow, CallStatsView, CallTurnView, CallWeek
 
 from ..fakes import claims
 from .conftest import sign_in
@@ -33,9 +33,12 @@ class Insights:
                           None, False, (CallTurnView(0, "assistant", "Adınız?", 0, False),
                                         CallTurnView(1, "user", "Ali", 1500, False)))
 
-    async def stats(self, tenant_id, start, end, assistant=None):
+    async def stats(self, tenant_id, start, end, assistant=None, check_item=None, check_result=None):
+        self.filters.append(("stats", check_item, check_result))
         return CallStatsView(1, 42.0, 3.0, 1.0, {"stt": 1}, 200, 800, None, 1200, 1.0, 0.24, 0.48, 0.28, 0.5, 1,
-                             {"silence": 1}, {"olumlu": 1}, (("izin", 1),), (), (CallDay(start, 1, 1),))
+                             {"silence": 1}, {"olumlu": 1}, (("izin", 1),), (), (CallDay(start, 1, 1, 0),),
+                             CallFunnel(1, 1, 1, 0, 0), {"stt": (200, 300), "total": (1200, None)},
+                             (CallWeek(start, 1, 0, 0),))
 
 
 class Limits:
@@ -64,8 +67,13 @@ async def test_admin_reads_calls_member_cannot(client, idp, world):
     assert detail["checklist"][1] == {"item": "Yasak?", "result": None, "evidence": "", "turn": None}
     assert detail["stt"] == {"avg_ms": 200, "max_ms": 300} and insights.viewed == ["u-acme"]
     assert (await client.get(f"/voice/calls/{uuid.uuid4()}")).status_code == 404
-    summary = (await client.get("/voice/calls/summary")).json()
+    summary = (await client.get("/voice/calls/summary?check=Ad%3F&check_result=uymadi")).json()
     assert summary["calls"] == 1 and summary["topics"] == [["izin", 1]] and len(summary["daily"]) == 1
+    assert summary["funnel"] == {"started": 1, "user_spoke": 1, "answered": 1, "clean": 0, "positive": 0}
+    assert summary["latency_pct"]["stt"] == {"p50_ms": 200, "p95_ms": 300} and summary["weekly"][0]["olumlu"] == 1
+    assert insights.filters[-1] == ("stats", "Ad?", "uymadi")
+    await client.get("/voice/calls?check=Ad%3F&check_result=uymadi")
+    assert (insights.filters[-1].check_item, insights.filters[-1].check_result) == ("Ad?", "uymadi")
     assert (await client.get("/voice/calls?start=2025-01-01&end=2026-11-10")).status_code == 422
     assert (await client.get("/voice/calls?start=2026-11-10&end=2026-11-01")).status_code == 422
 

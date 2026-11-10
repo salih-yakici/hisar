@@ -2,7 +2,7 @@ from dataclasses import asdict
 from datetime import date, datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Query, Response
 
 from apps.portal_api.api.harness.schemas import TaskLimitIn, TaskLimitResetIn
 from apps.portal_api.api.platform.security import current_principal
@@ -24,13 +24,18 @@ from apps.portal_api.api.schemas import (
     UsageDayOut,
 )
 from apps.portal_api.api.views.schemas import (
+    ActivityCellOut,
+    ChannelDayOut,
     EndUserUsageOut,
     MyUsageOut,
+    PatternEventOut,
+    PatternTopicOut,
     RunDetailOut,
     RunEventOut,
     RunSummaryOut,
     UsageLimitOut,
     UsageOut,
+    UsagePatternsOut,
     UsersUsageOut,
     ValueMinutesIn,
     ValueOut,
@@ -39,6 +44,7 @@ from apps.portal_api.config import get_portal_settings
 from apps.portal_api.views.assistant_health_service import AssistantHealthService
 from apps.portal_api.views.assistant_insights_service import AssistantInsightsService
 from apps.portal_api.views.run_trace_service import RunTraceService
+from apps.portal_api.views.usage_patterns import UsagePatternsService
 from apps.portal_api.views.usage_service import UsageService
 from apps.portal_api.views.value_service import ValueService
 from apps.portal_api.wiring.tasks import get_usage_limits
@@ -46,6 +52,7 @@ from apps.portal_api.wiring.views import (
     get_assistant_health_service,
     get_assistant_insights_service,
     get_run_trace_service,
+    get_usage_patterns_service,
     get_usage_service,
     get_value_service,
 )
@@ -161,6 +168,21 @@ async def run_detail(run_id: UUID, principal: Principal = Depends(current_princi
     """Tek koşunun zaman çizelgesi: model turları, araç adımları, süreler, yeniden deneme / yedek model."""
     r = await svc.get(principal, run_id)
     return RunDetailOut(**{**r, "timeline": [RunEventOut(**e) for e in r["timeline"] or []]})
+
+
+@router.get("/usage/patterns", response_model=UsagePatternsOut)
+async def usage_patterns(start: date | None = None, end: date | None = None,
+                         assistant: str | None = Query(default=None, max_length=80),
+                         principal: Principal = Depends(current_principal),
+                         svc: UsagePatternsService = Depends(get_usage_patterns_service)):
+    """Analitik genel bakış (owner/admin): gün × saat yoğunluğu, günlük kanal, kurum konuları, yayın işaretleri."""
+    r = await svc.report(principal, start, end, date.today(), assistant)
+    return UsagePatternsOut(
+        start=r.start, end=r.end,
+        activity=[ActivityCellOut(dow=d, hour=h, runs=n) for d, h, n in r.activity],
+        channels=[ChannelDayOut(day=d, channel=c, runs=n) for d, c, n in r.channels],
+        topics_enabled=r.topics_enabled, topics=[PatternTopicOut(**t.__dict__) for t in r.topics],
+        events=[PatternEventOut(day=e.day, kind="publish", label=e.label, ref=e.ref) for e in r.events])
 
 
 @router.get("/usage/assistant-health", response_model=AssistantHealthReportOut)

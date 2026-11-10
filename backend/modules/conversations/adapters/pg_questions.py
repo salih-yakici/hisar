@@ -48,3 +48,12 @@ class PgQuestionInsightRepository:
             SELECT label, questions, people, not_found, computed_at FROM question_topics
              WHERE tenant_id = :t AND assistant_slug = :a ORDER BY rank"""), {"t": self._t, "a": assistant_slug})]
         return rows, (rows[0]["computed_at"] if rows else None)
+
+    async def all_topics(self, limit: int = 30) -> list[dict]:
+        """Kurumun bütün asistanlarının konuları (Analitik genel bakış): en çok sorulan önce; asistanlar arası
+        birleştirme yok (konu asistan başına kümelenir)."""
+        rows = await self._s.execute(text("""
+            SELECT assistant_slug, label, questions, people, not_found FROM question_topics
+             WHERE tenant_id = :t ORDER BY questions DESC, assistant_slug, rank LIMIT :n"""),
+            {"t": self._t, "n": limit})
+        return [dict(r._mapping) for r in rows]

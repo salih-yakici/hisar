@@ -176,7 +176,16 @@ async def test_insights_list_detail_and_stats(app_engine, tenants):
         assert (v.avg_quality, v.analyzed, v.sentiments) == (0.75, 2, {"olumlu": 1, "olumsuz": 1})
         assert v.topics == (("izin", 2), ("bordro", 1))
         assert [(c.item, c.met, c.failed, c.not_applicable) for c in v.checks] == [("Ad?", 1, 1, 0), ("Yasak?", 0, 0, 1)]
-        assert len(v.daily) == 1 and (v.daily[0].calls, v.daily[0].errored) == (2, 1)
+        assert len(v.daily) == 1 and (v.daily[0].calls, v.daily[0].errored, v.daily[0].left) == (2, 1, 0)
+        f = v.funnel
+        assert (f.started, f.user_spoke, f.answered, f.clean, f.positive) == (2, 2, 2, 1, 0)
+        assert v.latency_pct["stt"] == (200, 300) and v.latency_pct["total"][0] == 1200
+        assert [(w.olumlu, w.olumsuz) for w in v.weekly] == [(1, 1)] or sum(w.olumlu for w in v.weekly) == 1
+        failed = await insights.stats(a, today, today, "destek", "Ad?", "uymadi")
+        assert failed.calls == 1 and failed.funnel.positive == 0
+        rows, total = await insights.list(a, CallFilter(today, today, check_item="Ad?", check_result="uydu"))
+        assert total == 1 and rows[0].id == first
+        assert (await insights.list(a, CallFilter(today, today, check_item="Yok", check_result="uydu")))[1] == 0
         other = await insights.stats(a, today, today, "satis")
         assert other.errors_by_stage == {"other": 1} and other.talk_user_pct is None
         assert len((await insights.stats(a, today.replace(day=1), today)).daily) == today.day

@@ -89,3 +89,32 @@ async def test_assistant_health_is_contentless_named_and_admin_only(client, idp,
     world.add_user(t, "u-uye", role=Role.MEMBER)
     await sign_in(client, idp, claims("u-uye", "acme"))
     assert (await client.get("/usage/assistant-health")).json()["error"]["code"] == "forbidden"
+
+
+async def test_usage_patterns_activity_channels_topics_events_admin_only(client, idp, world):
+    """Analitik genel bakış desenleri: gün × saat, günlük kanal, kurum geneli konular (soru konuları açıksa, asistan
+    adıyla, asistana süzülür), dönemde yayınlanan asistan işareti; yalnızca owner/admin."""
+    from datetime import date
+
+    t = await _setup(client, idp, world)
+    await _create(client, [])
+    world.run_stats = {t.id: {"activity": [{"dow": 1, "hour": 10, "runs": 7}],
+                              "channels": [{"day": date(2026, 11, 9), "channel": "portal", "runs": 5}]}}
+    world.question_topics = {t.id: {"ik-asistani": [{"label": "Yıllık izin kaç gün?", "questions": 12, "people": 5,
+                                                     "not_found": 1}],
+                                    "satis": [{"label": "Teklif?", "questions": 30, "people": 4, "not_found": 9}]}}
+    body = (await client.get("/usage/patterns")).json()
+    assert body["activity"] == [{"dow": 1, "hour": 10, "runs": 7}]
+    assert body["channels"] == [{"day": "2026-11-09", "channel": "portal", "runs": 5}]
+    assert body["topics_enabled"] is False and body["topics"] == []
+    world.question_settings[t.id] = (True, "s", "u", None)
+    body = (await client.get("/usage/patterns")).json()
+    assert [(x["assistant_slug"], x["questions"]) for x in body["topics"]] == [("satis", 30), ("ik-asistani", 12)]
+    assert body["topics"][1]["assistant_name"] == "İK Asistanı"
+    only = (await client.get("/usage/patterns?assistant=ik-asistani")).json()
+    assert [x["assistant_slug"] for x in only["topics"]] == ["ik-asistani"]
+    assert isinstance(body["events"], list)
+
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye", "acme"))
+    assert (await client.get("/usage/patterns")).json()["error"]["code"] == "forbidden"

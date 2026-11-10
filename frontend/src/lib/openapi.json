@@ -1,6 +1,29 @@
 {
   "components": {
     "schemas": {
+      "ActivityCellOut": {
+        "properties": {
+          "dow": {
+            "title": "Dow",
+            "type": "integer"
+          },
+          "hour": {
+            "title": "Hour",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dow",
+          "hour",
+          "runs"
+        ],
+        "title": "ActivityCellOut",
+        "type": "object"
+      },
       "ActivityOut": {
         "properties": {
           "action": {
@@ -2610,6 +2633,16 @@
             "title": "Errors By Stage",
             "type": "object"
           },
+          "funnel": {
+            "$ref": "#/components/schemas/FunnelOut"
+          },
+          "latency_pct": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PctOut"
+            },
+            "title": "Latency Pct",
+            "type": "object"
+          },
           "retention_days": {
             "title": "Retention Days",
             "type": "integer"
@@ -2675,6 +2708,13 @@
             },
             "title": "Topics",
             "type": "array"
+          },
+          "weekly": {
+            "items": {
+              "$ref": "#/components/schemas/WeekOut"
+            },
+            "title": "Weekly",
+            "type": "array"
           }
         },
         "required": [
@@ -2700,6 +2740,9 @@
           "topics",
           "checks",
           "daily",
+          "funnel",
+          "latency_pct",
+          "weekly",
           "retention_days"
         ],
         "title": "CallStatsOut",
@@ -3045,6 +3088,30 @@
           "expires_at"
         ],
         "title": "ChangeRequestOut",
+        "type": "object"
+      },
+      "ChannelDayOut": {
+        "properties": {
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "channel",
+          "runs"
+        ],
+        "title": "ChannelDayOut",
         "type": "object"
       },
       "ChatActionIn": {
@@ -4192,6 +4259,11 @@
           },
           "errored": {
             "title": "Errored",
+            "type": "integer"
+          },
+          "left": {
+            "default": 0,
+            "title": "Left",
             "type": "integer"
           }
         },
@@ -6137,6 +6209,39 @@
         "title": "FeedbackOut",
         "type": "object"
       },
+      "FunnelOut": {
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "clean": {
+            "title": "Clean",
+            "type": "integer"
+          },
+          "positive": {
+            "title": "Positive",
+            "type": "integer"
+          },
+          "started": {
+            "title": "Started",
+            "type": "integer"
+          },
+          "user_spoke": {
+            "title": "User Spoke",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "started",
+          "user_spoke",
+          "answered",
+          "clean",
+          "positive"
+        ],
+        "title": "FunnelOut",
+        "type": "object"
+      },
       "GeneralAssistantIn": {
         "properties": {
           "enabled": {
@@ -8054,6 +8159,106 @@
           "max_ms"
         ],
         "title": "PairOut",
+        "type": "object"
+      },
+      "PatternEventOut": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "kind": {
+            "const": "publish",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "kind",
+          "label",
+          "ref"
+        ],
+        "title": "PatternEventOut",
+        "type": "object"
+      },
+      "PatternTopicOut": {
+        "properties": {
+          "assistant_name": {
+            "title": "Assistant Name",
+            "type": "string"
+          },
+          "assistant_slug": {
+            "title": "Assistant Slug",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "not_found": {
+            "title": "Not Found",
+            "type": "integer"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "questions": {
+            "title": "Questions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "assistant_slug",
+          "assistant_name",
+          "label",
+          "questions",
+          "people",
+          "not_found"
+        ],
+        "title": "PatternTopicOut",
+        "type": "object"
+      },
+      "PctOut": {
+        "properties": {
+          "p50_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P50 Ms"
+          },
+          "p95_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 Ms"
+          }
+        },
+        "required": [
+          "p50_ms",
+          "p95_ms"
+        ],
+        "title": "PctOut",
         "type": "object"
       },
       "PhraseCheckOut": {
@@ -12907,6 +13112,64 @@
         "title": "UsageOut",
         "type": "object"
       },
+      "UsagePatternsOut": {
+        "description": "Analitik genel bakış desenleri (yeniden tasarım): yoğunluk, kanal, konu, olay işaretleri; içerik yok.",
+        "properties": {
+          "activity": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityCellOut"
+            },
+            "title": "Activity",
+            "type": "array"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelDayOut"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/PatternEventOut"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/PatternTopicOut"
+            },
+            "title": "Topics",
+            "type": "array"
+          },
+          "topics_enabled": {
+            "title": "Topics Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "activity",
+          "channels",
+          "topics_enabled",
+          "topics",
+          "events"
+        ],
+        "title": "UsagePatternsOut",
+        "type": "object"
+      },
       "UserInviteIn": {
         "properties": {
           "email": {
@@ -13860,6 +14123,35 @@
           "secret"
         ],
         "title": "WebhookSecretOut",
+        "type": "object"
+      },
+      "WeekOut": {
+        "properties": {
+          "notr": {
+            "title": "Notr",
+            "type": "integer"
+          },
+          "olumlu": {
+            "title": "Olumlu",
+            "type": "integer"
+          },
+          "olumsuz": {
+            "title": "Olumsuz",
+            "type": "integer"
+          },
+          "week": {
+            "format": "date",
+            "title": "Week",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week",
+          "olumlu",
+          "notr",
+          "olumsuz"
+        ],
+        "title": "WeekOut",
         "type": "object"
       }
     }
@@ -22402,6 +22694,88 @@
         "summary": "My Usage"
       }
     },
+    "/usage/patterns": {
+      "get": {
+        "description": "Analitik genel bakış (owner/admin): gün × saat yoğunluğu, günlük kanal, kurum konuları, yayın işaretleri.",
+        "operationId": "usage_patterns_usage_patterns_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "in": "query",
+            "name": "assistant",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Assistant"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsagePatternsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Usage Patterns"
+      }
+    },
     "/usage/runs": {
       "get": {
         "description": "Koşu izi (ADR-050): asistan koşuları, en yeni önce, sayfa başına 50 (`before` ile devam). İçerik yok.",
@@ -23581,6 +23955,44 @@
           },
           {
             "in": "query",
+            "name": "check",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Check"
+            }
+          },
+          {
+            "in": "query",
+            "name": "check_result",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "uydu",
+                    "uymadi",
+                    "gecersiz"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Check Result"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -23682,6 +24094,44 @@
                 }
               ],
               "title": "Assistant"
+            }
+          },
+          {
+            "in": "query",
+            "name": "check",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Check"
+            }
+          },
+          {
+            "in": "query",
+            "name": "check_result",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "uydu",
+                    "uymadi",
+                    "gecersiz"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Check Result"
             }
           }
         ],

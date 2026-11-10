@@ -3264,6 +3264,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/usage/patterns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Usage Patterns
+         * @description Analitik genel bakış (owner/admin): gün × saat yoğunluğu, günlük kanal, kurum konuları, yayın işaretleri.
+         */
+        get: operations["usage_patterns_usage_patterns_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/usage/runs": {
         parameters: {
             query?: never;
@@ -4094,6 +4114,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActivityCellOut */
+        ActivityCellOut: {
+            /** Dow */
+            dow: number;
+            /** Hour */
+            hour: number;
+            /** Runs */
+            runs: number;
+        };
         /** ActivityOut */
         ActivityOut: {
             /** Action */
@@ -4968,6 +4997,11 @@ export interface components {
             errors_by_stage: {
                 [key: string]: number;
             };
+            funnel: components["schemas"]["FunnelOut"];
+            /** Latency Pct */
+            latency_pct: {
+                [key: string]: components["schemas"]["PctOut"];
+            };
             /** Retention Days */
             retention_days: number;
             /** Sentiments */
@@ -4990,6 +5024,8 @@ export interface components {
                 string,
                 number
             ][];
+            /** Weekly */
+            weekly: components["schemas"]["WeekOut"][];
         };
         /** CandidateOut */
         CandidateOut: {
@@ -5124,6 +5160,18 @@ export interface components {
             target: string;
             /** Target Label */
             target_label: string;
+        };
+        /** ChannelDayOut */
+        ChannelDayOut: {
+            /** Channel */
+            channel: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Runs */
+            runs: number;
         };
         /** ChatActionIn */
         ChatActionIn: {
@@ -5539,6 +5587,11 @@ export interface components {
             day: string;
             /** Errored */
             errored: number;
+            /**
+             * Left
+             * @default 0
+             */
+            left: number;
         };
         /** DefinitionIO */
         DefinitionIO: {
@@ -6291,6 +6344,19 @@ export interface components {
             /** Shared */
             shared: boolean;
         };
+        /** FunnelOut */
+        FunnelOut: {
+            /** Answered */
+            answered: number;
+            /** Clean */
+            clean: number;
+            /** Positive */
+            positive: number;
+            /** Started */
+            started: number;
+            /** User Spoke */
+            user_spoke: number;
+        };
         /** GeneralAssistantIn */
         GeneralAssistantIn: {
             /** Enabled */
@@ -6987,6 +7053,45 @@ export interface components {
             avg_ms: number | null;
             /** Max Ms */
             max_ms: number | null;
+        };
+        /** PatternEventOut */
+        PatternEventOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "publish";
+            /** Label */
+            label: string;
+            /** Ref */
+            ref: string;
+        };
+        /** PatternTopicOut */
+        PatternTopicOut: {
+            /** Assistant Name */
+            assistant_name: string;
+            /** Assistant Slug */
+            assistant_slug: string;
+            /** Label */
+            label: string;
+            /** Not Found */
+            not_found: number;
+            /** People */
+            people: number;
+            /** Questions */
+            questions: number;
+        };
+        /** PctOut */
+        PctOut: {
+            /** P50 Ms */
+            p50_ms: number | null;
+            /** P95 Ms */
+            p95_ms: number | null;
         };
         /** PhraseCheckOut */
         PhraseCheckOut: {
@@ -8862,6 +8967,32 @@ export interface components {
             start: string;
             totals: components["schemas"]["MetricsOut"];
         };
+        /**
+         * UsagePatternsOut
+         * @description Analitik genel bakış desenleri (yeniden tasarım): yoğunluk, kanal, konu, olay işaretleri; içerik yok.
+         */
+        UsagePatternsOut: {
+            /** Activity */
+            activity: components["schemas"]["ActivityCellOut"][];
+            /** Channels */
+            channels: components["schemas"]["ChannelDayOut"][];
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Events */
+            events: components["schemas"]["PatternEventOut"][];
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /** Topics */
+            topics: components["schemas"]["PatternTopicOut"][];
+            /** Topics Enabled */
+            topics_enabled: boolean;
+        };
         /** UserInviteIn */
         UserInviteIn: {
             /** Email */
@@ -9219,6 +9350,20 @@ export interface components {
         WebhookSecretOut: {
             /** Secret */
             secret: string;
+        };
+        /** WeekOut */
+        WeekOut: {
+            /** Notr */
+            notr: number;
+            /** Olumlu */
+            olumlu: number;
+            /** Olumsuz */
+            olumsuz: number;
+            /**
+             * Week
+             * Format: date
+             */
+            week: string;
         };
     };
     responses: never;
@@ -15677,6 +15822,39 @@ export interface operations {
             };
         };
     };
+    usage_patterns_usage_patterns_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+                assistant?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsagePatternsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     runs_usage_runs_get: {
         parameters: {
             query?: {
@@ -16398,6 +16576,8 @@ export interface operations {
                 end_reason?: ("client_left" | "silence" | "max_duration" | "error") | null;
                 sentiment?: ("olumlu" | "notr" | "olumsuz") | null;
                 errors?: boolean;
+                check?: string | null;
+                check_result?: ("uydu" | "uymadi" | "gecersiz") | null;
                 limit?: number;
                 offset?: number;
             };
@@ -16433,6 +16613,8 @@ export interface operations {
                 start?: string | null;
                 end?: string | null;
                 assistant?: string | null;
+                check?: string | null;
+                check_result?: ("uydu" | "uymadi" | "gecersiz") | null;
             };
             header?: never;
             path?: never;

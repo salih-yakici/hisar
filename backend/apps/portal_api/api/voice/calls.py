@@ -87,6 +87,27 @@ class DayOut(BaseModel):
     day: date
     calls: int
     errored: int
+    left: int = 0                   # hatasız, kullanıcı kapattı
+
+
+class WeekOut(BaseModel):
+    week: date                      # haftanın pazartesisi
+    olumlu: int
+    notr: int
+    olumsuz: int
+
+
+class FunnelOut(BaseModel):
+    started: int
+    user_spoke: int
+    answered: int
+    clean: int
+    positive: int
+
+
+class PctOut(BaseModel):
+    p50_ms: int | None
+    p95_ms: int | None
 
 
 class CheckRateOut(BaseModel):
@@ -119,6 +140,9 @@ class CallStatsOut(BaseModel):
     topics: list[tuple[str, int]]
     checks: list[CheckRateOut]
     daily: list[DayOut]
+    funnel: FunnelOut
+    latency_pct: dict[str, PctOut]  # stt · llm · tts · total
+    weekly: list[WeekOut]
     retention_days: int
 
 
@@ -142,14 +166,16 @@ async def list_calls(start: date | None = None, end: date | None = None,
                      assistant: str | None = Query(default=None, max_length=80),
                      end_reason: Literal["client_left", "silence", "max_duration", "error"] | None = None,
                      sentiment: Literal["olumlu", "notr", "olumsuz"] | None = None, errors: bool = False,
+                     check: str | None = Query(default=None, max_length=200),
+                     check_result: Literal["uydu", "uymadi", "gecersiz"] | None = None,
                      limit: int = Query(default=50, ge=1, le=200), offset: int = Query(default=0, ge=0, le=100_000),
                      principal: Principal = Depends(current_principal),
                      insights: CallInsights = Depends(get_call_insights), scope: PgTenantScope = Depends(get_scope),
                      limits: TenantLimits = Depends(get_voice_limits)):
     principal.require_role(Role.OWNER, Role.ADMIN)
     s, e = _range(start, end)
-    rows, total = await insights.list(principal.tenant_id, CallFilter(s, e, assistant, end_reason, sentiment, errors,
-                                                                      limit, offset))
+    rows, total = await insights.list(principal.tenant_id, CallFilter(
+        s, e, assistant, end_reason, sentiment, errors, check, check_result, limit, offset))
     names = await people(scope, principal) if rows else {}
     return CallPageOut(items=[CallOut(**_out(r, names)) for r in rows], total=total,
                        retention_days=await limits.get(principal.tenant_id, Limit.VOICE_CALL_RETENTION_DAYS))
@@ -158,12 +184,14 @@ async def list_calls(start: date | None = None, end: date | None = None,
 @router.get("/summary", response_model=CallStatsOut)
 async def call_summary(start: date | None = None, end: date | None = None,
                        assistant: str | None = Query(default=None, max_length=80),
+                       check: str | None = Query(default=None, max_length=200),
+                       check_result: Literal["uydu", "uymadi", "gecersiz"] | None = None,
                        principal: Principal = Depends(current_principal),
                        insights: CallInsights = Depends(get_call_insights),
                        limits: TenantLimits = Depends(get_voice_limits)):
     principal.require_role(Role.OWNER, Role.ADMIN)
     s, e = _range(start, end)
-    v = await insights.stats(principal.tenant_id, s, e, assistant)
+    v = await insights.stats(principal.tenant_id, s, e, assistant, check, check_result)
     return CallStatsOut(
         start=s, end=e, calls=v.calls, avg_duration_s=v.avg_duration_s, avg_turns=v.avg_turns,
         error_rate=v.error_rate, errors_by_stage=v.errors_by_stage, avg_stt_ms=v.avg_stt_ms,
@@ -173,7 +201,11 @@ async def call_summary(start: date | None = None, end: date | None = None,
         sentiments=v.sentiments, topics=list(v.topics),
         checks=[CheckRateOut(item=c.item, met=c.met, failed=c.failed, not_applicable=c.not_applicable)
                 for c in v.checks],
-        daily=[DayOut(day=d.day, calls=d.calls, errored=d.errored) for d in v.daily],
+        daily=[DayOut(day=d.day, calls=d.calls, errored=d.errored, left=d.left) for d in v.daily],
+        funnel=FunnelOut(started=v.funnel.started, user_spoke=v.funnel.user_spoke, answered=v.funnel.answered,
+                         clean=v.funnel.clean, positive=v.funnel.positive),
+        latency_pct={k: PctOut(p50_ms=a, p95_ms=b) for k, (a, b) in v.latency_pct.items()},
+        weekly=[WeekOut(week=w.week, olumlu=w.olumlu, notr=w.notr, olumsuz=w.olumsuz) for w in v.weekly],
         retention_days=await limits.get(principal.tenant_id, Limit.VOICE_CALL_RETENTION_DAYS))
 
 

@@ -2,6 +2,7 @@
 kaydıyla aynı transaction'da), özet. RLS + açık tenant_id; günler Europe/Istanbul."""
 from __future__ import annotations
 
+import json
 from datetime import date, timedelta
 from uuid import UUID
 
@@ -15,9 +16,11 @@ from modules.voice.contract import (
     CallDay,
     CallDetail,
     CallFilter,
+    CallFunnel,
     CallRow,
     CallStatsView,
     CallTurnView,
+    CallWeek,
 )
 
 _DAY = "(created_at AT TIME ZONE 'Europe/Istanbul')::date"
@@ -26,9 +29,18 @@ _ROW = """id, assistant, actor, created_at, duration_s, turns, end_reason, error
 STAGES = ("stt", "llm", "tts")
 
 
+def _check(item: str | None, result: str | None) -> str | None:
+    """Kontrol maddesi süzgeci: jsonb içerme (`[{item, result}]`); madde yoksa süzmez."""
+    if not item:
+        return None
+    return json.dumps([{"item": item, **({"result": result} if result else {})}], ensure_ascii=False)
+
+
 def _where(f_assistant: str | None, end_reason: str | None = None, sentiment: str | None = None,
-           errors_only: bool = False) -> str:
+           errors_only: bool = False, check: str | None = None) -> str:
     parts = ["tenant_id = :t", f"{_DAY} BETWEEN :s AND :e"]
+    if check:
+        parts.append("checklist @> CAST(:chk AS jsonb)")
     if f_assistant:
         parts.append("assistant = :a")
     if end_reason:
@@ -58,16 +70,17 @@ class PgCallInsights:
         self._sessions, self._audit = sessions, audit
 
     async def list(self, tenant_id: UUID, f: CallFilter) -> tuple[list[CallRow], int]:
+        chk = _check(f.check_item, f.check_result)
         params = {"t": tenant_id, "s": f.start, "e": f.end, "a": f.assistant, "reason": f.end_reason,
-                  "sentiment": f.sentiment, "limit": f.limit, "offset": f.offset}
+                  "sentiment": f.sentiment, "limit": f.limit, "offset": f.offset, "chk": chk}
         async with tenant_session(self._sessions, tenant_id) as s:
             rows = (await s.execute(text(f"""
                 SELECT {_ROW}, count(*) OVER () AS total FROM voice_calls
-                 WHERE {_where(f.assistant, f.end_reason, f.sentiment, f.errors_only)}
+                 WHERE {_where(f.assistant, f.end_reason, f.sentiment, f.errors_only, chk)}
                  ORDER BY created_at DESC LIMIT :limit OFFSET :offset"""), params)).all()
             total = rows[0].total if rows else (await s.execute(text(f"""
                 SELECT count(*) FROM voice_calls
-                 WHERE {_where(f.assistant, f.end_reason, f.sentiment, f.errors_only)}"""), params)).scalar_one()
+                 WHERE {_where(f.assistant, f.end_reason, f.sentiment, f.errors_only, chk)}"""), params)).scalar_one()
         return [_row(r) for r in rows], total
 
     async def get(self, tenant_id: UUID, call_id: UUID, viewer: str) -> CallDetail | None:
@@ -89,9 +102,13 @@ class PgCallInsights:
                           tuple(r.topics), r.reason, tuple(c for c in (r.checklist or []) if isinstance(c, dict)),
                           r.analysis_error, r.purged, tuple(CallTurnView(*t) for t in turns))
 
-    async def stats(self, tenant_id: UUID, start: date, end: date, assistant: str | None = None) -> CallStatsView:
-        params = {"t": tenant_id, "s": start, "e": end, "a": assistant}
-        base = f"FROM voice_calls WHERE {_where(assistant)}"
+    async def stats(self, tenant_id: UUID, start: date, end: date, assistant: str | None = None,
+                    check_item: str | None = None, check_result: str | None = None) -> CallStatsView:
+        chk = _check(check_item, check_result)
+        params = {"t": tenant_id, "s": start, "e": end, "a": assistant, "chk": chk}
+        base = f"FROM voice_calls WHERE {_where(assistant, check=chk)}"
+        spoke = ("(user_talk_s > 0 OR EXISTS (SELECT 1 FROM voice_call_turns t"
+                 " WHERE t.tenant_id = voice_calls.tenant_id AND t.call_id = voice_calls.id AND t.role = 'user'))")
         talked = "user_talk_s IS NOT NULL AND duration_s > 0"
         async with tenant_session(self._sessions, tenant_id) as s:
             m = (await s.execute(text(f"""
@@ -103,7 +120,19 @@ class PgCallInsights:
                            AS user_pct,
                        sum(bot_talk_s) FILTER (WHERE {talked}) / nullif(sum(duration_s) FILTER (WHERE {talked}), 0)
                            AS bot_pct,
-                       avg(quality_score) AS quality, count(*) FILTER (WHERE analysis_status = 'done') AS analyzed
+                       avg(quality_score) AS quality, count(*) FILTER (WHERE analysis_status = 'done') AS analyzed,
+                       count(*) FILTER (WHERE {spoke}) AS spoke, count(*) FILTER (WHERE turns > 0) AS answered,
+                       count(*) FILTER (WHERE turns > 0 AND cardinality(errors) = 0) AS clean,
+                       count(*) FILTER (WHERE turns > 0 AND cardinality(errors) = 0 AND sentiment = 'olumlu')
+                           AS positive,
+                       percentile_cont(0.5) WITHIN GROUP (ORDER BY stt_avg_ms) AS stt50,
+                       percentile_cont(0.95) WITHIN GROUP (ORDER BY stt_max_ms) AS stt95,
+                       percentile_cont(0.5) WITHIN GROUP (ORDER BY llm_avg_ms) AS llm50,
+                       percentile_cont(0.95) WITHIN GROUP (ORDER BY llm_max_ms) AS llm95,
+                       percentile_cont(0.5) WITHIN GROUP (ORDER BY tts_avg_ms) AS tts50,
+                       percentile_cont(0.95) WITHIN GROUP (ORDER BY tts_max_ms) AS tts95,
+                       percentile_cont(0.5) WITHIN GROUP (ORDER BY latency_avg_ms) AS lat50,
+                       percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_p95_ms) AS lat95
                 {base}"""), params)).one()
             stages = (await s.execute(text(f"""
                 SELECT split_part(e, ':', 1) AS stage, count(DISTINCT id) AS n
@@ -121,8 +150,15 @@ class PgCallInsights:
                           AND checklist IS NOT NULL) x
                  WHERE c ? 'result' GROUP BY 1, 2"""), params)).all()
             days = {r.day: r for r in (await s.execute(text(f"""
-                SELECT {_DAY} AS day, count(*) AS calls, count(*) FILTER (WHERE cardinality(errors) > 0) AS errored
+                SELECT {_DAY} AS day, count(*) AS calls, count(*) FILTER (WHERE cardinality(errors) > 0) AS errored,
+                       count(*) FILTER (WHERE cardinality(errors) = 0 AND end_reason = 'client_left') AS left_
                 {base} GROUP BY 1"""), params)).all()}
+            weeks = (await s.execute(text(f"""
+                SELECT date_trunc('week', created_at AT TIME ZONE 'Europe/Istanbul')::date AS week,
+                       count(*) FILTER (WHERE sentiment = 'olumlu') AS olumlu,
+                       count(*) FILTER (WHERE sentiment = 'notr') AS notr,
+                       count(*) FILTER (WHERE sentiment = 'olumsuz') AS olumsuz
+                {base} AND sentiment IS NOT NULL GROUP BY 1 ORDER BY 1"""), params)).all()
         by_stage: dict[str, int] = {}
         for r in stages:
             key = r.stage if r.stage in STAGES else "other"
@@ -136,7 +172,7 @@ class PgCallInsights:
         d = start
         while d <= end:
             r = days.get(d)
-            daily.append(CallDay(d, r.calls if r else 0, r.errored if r else 0))
+            daily.append(CallDay(d, r.calls if r else 0, r.errored if r else 0, r.left_ if r else 0))
             d += timedelta(days=1)
         return CallStatsView(
             calls=m.calls, avg_duration_s=_round(m.duration), avg_turns=_round(m.turns),
@@ -148,4 +184,8 @@ class PgCallInsights:
             topics=tuple((r.topic, r.n) for r in topics),
             checks=tuple(CallCheckRate(item, v.get("uydu", 0), v.get("uymadi", 0), v.get("gecersiz", 0))
                          for item, v in sorted(rates.items())),
-            daily=tuple(daily))
+            daily=tuple(daily),
+            funnel=CallFunnel(m.calls, m.spoke, m.answered, m.clean, m.positive),
+            latency_pct={"stt": (_int(m.stt50), _int(m.stt95)), "llm": (_int(m.llm50), _int(m.llm95)),
+                         "tts": (_int(m.tts50), _int(m.tts95)), "total": (_int(m.lat50), _int(m.lat95))},
+            weekly=tuple(CallWeek(w.week, w.olumlu, w.notr, w.olumsuz) for w in weeks))

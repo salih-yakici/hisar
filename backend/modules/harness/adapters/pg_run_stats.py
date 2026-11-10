@@ -54,6 +54,21 @@ class PgAssistantRunRepository:
              GROUP BY 1, 2 ORDER BY 1, 2"""), self._p(start, end, slug))
         return [dict(r._mapping) for r in rows]
 
+    async def activity(self, start: date, end: date, slug: str | None = None) -> list[dict]:
+        """Haftanın günü × saat (Analitik yoğunluk haritası): dow 1 (Pzt) – 7 (Paz), hour 0–23, Europe/Istanbul."""
+        rows = await self._s.execute(text(f"""
+            SELECT extract(isodow FROM started_at AT TIME ZONE 'Europe/Istanbul')::int AS dow,
+                   extract(hour FROM started_at AT TIME ZONE 'Europe/Istanbul')::int AS hour, count(*) AS runs
+              FROM runs WHERE {_RANGE} GROUP BY 1, 2 ORDER BY 1, 2"""), self._p(start, end, slug))
+        return [dict(r._mapping) for r in rows]
+
+    async def channels_daily(self, start: date, end: date, slug: str | None = None) -> list[dict]:
+        """Gün × kanal (portal, api, task, voice, embed …): Analitik "kullanım nereden geliyor"."""
+        rows = await self._s.execute(text(f"""
+            SELECT (started_at AT TIME ZONE 'UTC')::date AS day, channel, count(*) AS runs
+              FROM runs WHERE {_RANGE} GROUP BY 1, 2 ORDER BY 1, 2"""), self._p(start, end, slug))
+        return [dict(r._mapping) for r in rows]
+
     async def errors_by_category(self, start: date, end: date, slug: str | None = None) -> list[dict]:
         rows = await self._s.execute(text(f"""
             SELECT assistant_slug, error_category, count(*) AS n FROM runs

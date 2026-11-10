@@ -20,6 +20,7 @@ from apps.portal_api.views.assistant_insights_service import AssistantInsightsSe
 from apps.portal_api.views.embed_service import EmbedService
 from apps.portal_api.views.ports import EmbedSessionStore
 from apps.portal_api.views.run_trace_service import RunTraceService
+from apps.portal_api.views.usage_patterns import UsagePatternsService
 from apps.portal_api.views.usage_service import UsageService
 from apps.portal_api.views.value_service import ValueService
 from apps.portal_api.wiring.transaction import PgTenantScope
@@ -67,6 +68,11 @@ def get_assistant_insights_service(scope: PgTenantScope = Depends(get_scope),
                                    usage: UsageSource = Depends(get_usage_source)) -> AssistantInsightsService:
     return AssistantInsightsService(scope, usage,
                                     AssistantHealthService(scope, get_portal_settings().assistant_run_retention_days))
+
+
+def get_usage_patterns_service(scope: PgTenantScope = Depends(get_scope)) -> UsagePatternsService:
+    """Analitik genel bakış desenleri (yeniden tasarım)."""
+    return UsagePatternsService(scope, get_portal_settings().assistant_run_retention_days)
 
 
 def get_assistant_health_service(scope: PgTenantScope = Depends(get_scope)) -> AssistantHealthService:

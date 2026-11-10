@@ -1148,6 +1148,12 @@ class _FakeRuns:
     async def daily(self, start, end, slug=None):
         return [r for r in self._rows.get("daily", []) if slug is None or r["assistant_slug"] == slug]
 
+    async def activity(self, start, end, slug=None):
+        return self._rows.get("activity", [])
+
+    async def channels_daily(self, start, end, slug=None):
+        return self._rows.get("channels", [])
+
     async def errors_by_category(self, start, end, slug=None):
         return [r for r in self._rows.get("categories", []) if slug is None or r["assistant_slug"] == slug]
 
@@ -1449,6 +1455,11 @@ class _FakeQuestions:
     async def topics(self, assistant_slug):
         rows = self._w.question_topics.get(self._t, {}).get(assistant_slug, [])
         return rows, (_now() if rows else None)
+
+    async def all_topics(self, limit=30):
+        rows = [{"assistant_slug": slug, **r} for slug, items in self._w.question_topics.get(self._t, {}).items()
+                for r in items]
+        return sorted(rows, key=lambda r: -r["questions"])[:limit]
 
 
 class _FakeLimitHistory:

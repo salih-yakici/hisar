@@ -8,7 +8,8 @@ from typing import Protocol
 from uuid import UUID
 
 __all__ = ["CALL_QUEUE", "CALL_WORKFLOW", "ANALYSIS_STATUSES", "CHECK_RESULTS", "CallFilter", "CallRow",
-           "CallTurnView", "CallDetail", "CallDay", "CallCheckRate", "CallStatsView", "CallInsights"]
+           "CallTurnView", "CallDetail", "CallDay", "CallCheckRate", "CallWeek", "CallFunnel", "CallStatsView",
+           "CallInsights"]
 
 CALL_QUEUE = "voice-call"                  # BATCH_APP (hisar-voice) içinde, kurum başına bölümlü
 CALL_WORKFLOW = "voice.call_analysis"
@@ -24,6 +25,8 @@ class CallFilter:
     end_reason: str | None = None
     sentiment: str | None = None
     errors_only: bool = False
+    check_item: str | None = None              # kontrol maddesi (sonucuyla birlikte süzer)
+    check_result: str | None = None            # CHECK_RESULTS
     limit: int = 50
     offset: int = 0
 
@@ -77,6 +80,24 @@ class CallDay:
     day: date
     calls: int
     errored: int
+    left: int = 0                              # hatasız, kullanıcı kapattı
+
+
+@dataclass(frozen=True)
+class CallWeek:
+    week: date                                 # haftanın pazartesisi (Europe/Istanbul)
+    olumlu: int
+    notr: int
+    olumsuz: int
+
+
+@dataclass(frozen=True)
+class CallFunnel:
+    started: int
+    user_spoke: int                            # kullanıcı en az bir kez konuştu
+    answered: int                              # en az bir asistan cevabı
+    clean: int                                 # cevap aldı ve hatasız bitti
+    positive: int                              # hatasız ve kullanıcının tonu olumlu
 
 
 @dataclass(frozen=True)
@@ -109,6 +130,9 @@ class CallStatsView:
     topics: tuple[tuple[str, int], ...] = ()
     checks: tuple[CallCheckRate, ...] = ()
     daily: tuple[CallDay, ...] = ()
+    funnel: CallFunnel = CallFunnel(0, 0, 0, 0, 0)
+    latency_pct: dict[str, tuple[int | None, int | None]] = field(default_factory=dict)   # aşama → (p50, p95) ms
+    weekly: tuple[CallWeek, ...] = ()
 
 
 class CallInsights(Protocol):
@@ -118,4 +142,5 @@ class CallInsights(Protocol):
 
     async def get(self, tenant_id: UUID, call_id: UUID, viewer: str) -> CallDetail | None: ...
 
-    async def stats(self, tenant_id: UUID, start: date, end: date, assistant: str | None = None) -> CallStatsView: ...
+    async def stats(self, tenant_id: UUID, start: date, end: date, assistant: str | None = None,
+                    check_item: str | None = None, check_result: str | None = None) -> CallStatsView: ...

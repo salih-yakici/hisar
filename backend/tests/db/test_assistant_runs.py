@@ -299,3 +299,20 @@ async def test_value_counts_done_work_and_writes(app_engine, tenants):
     assert writes["kd-a"] == (2, 1) and auto == 0
     async with tenant_session(sessions, acme) as s:          # görev sayımları (runs_today) başka testte
         await s.execute(text("DELETE FROM runs WHERE tenant_id = :t AND assistant_slug = 'kd-a'"), {"t": acme})
+
+
+async def test_activity_and_channels_are_grouped_per_tenant(app_engine, tenants):
+    """Yeniden tasarım: haftanın günü × saat (Europe/Istanbul) ve gün × kanal; değerlendirme koşusu girmez."""
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    log = DbRunLog(async_sessionmaker(app_engine, expire_on_commit=False))
+    at = datetime(TODAY.year, TODAY.month, TODAY.day, 7, 30, tzinfo=UTC)          # İstanbul 10:30
+    for ch in ("portal", "portal", "api"):
+        await log.record(acme, _run(slug="desen", channel=ch, started=at))
+    await log.record(acme, _run(slug="desen", channel="eval", started=at))
+    await log.record(globex, _run(slug="desen", channel="api", started=at))
+    async with tenant_session(async_sessionmaker(app_engine), acme) as s:
+        repo = PgAssistantRunRepository(s, acme)
+        activity = await repo.activity(TODAY, TODAY, "desen")
+        channels = await repo.channels_daily(TODAY, TODAY, "desen")
+    assert activity == [{"dow": at.isoweekday(), "hour": 10, "runs": 3}]
+    assert {(c["channel"], c["runs"]) for c in channels} == {("portal", 2), ("api", 1)}

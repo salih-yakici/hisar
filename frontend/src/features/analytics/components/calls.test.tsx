@@ -90,9 +90,12 @@ describe("sesli görüşme özeti", () => {
       topics: [],
       checks: [],
       daily: [
-        { day: "2026-11-01", calls: 3, errored: 1 },
-        { day: "2026-11-02", calls: 1, errored: 0 },
+        { day: "2026-11-01", calls: 3, errored: 1, left: 0 },
+        { day: "2026-11-02", calls: 1, errored: 0, left: 1 },
       ],
+      funnel: { started: 4, user_spoke: 4, answered: 4, clean: 3, positive: 0 },
+      latency_pct: { total: { p50_ms: 1300, p95_ms: 2100 } },
+      weekly: [],
       retention_days: 30,
     }
     render(<CallsSummary stats={stats} />)

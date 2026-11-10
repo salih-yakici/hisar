@@ -39,6 +39,10 @@ class QuestionInsightRepository(Protocol):
 
     async def topics(self, assistant_slug: str) -> tuple[list[dict], datetime | None]: ...
 
+    async def all_topics(self, limit: int = 30) -> list[dict]:
+        """Bütün asistanların konuları, en çok sorulan önce (assistant_slug, label, questions, people, not_found)."""
+        ...
+
 
 class FeedbackRepository(Protocol):
     """Sohbet geri bildirimi (ADR-036): sahibinin kaydı; yöneticiye yalnızca sayı ve paylaşılmış (maskeli) aday."""

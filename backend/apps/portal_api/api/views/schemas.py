@@ -226,3 +226,42 @@ class RunDetailOut(RunSummaryOut):
     context_tokens: int
     history_dropped: int
     api_run_id: UUID | None
+
+
+class ActivityCellOut(BaseModel):
+    dow: int                        # 1 Pazartesi – 7 Pazar (Europe/Istanbul)
+    hour: int                       # 0–23
+    runs: int
+
+
+class ChannelDayOut(BaseModel):
+    day: date
+    channel: str                    # portal | api | task | voice | embed | …
+    runs: int
+
+
+class PatternTopicOut(BaseModel):
+    assistant_slug: str
+    assistant_name: str
+    label: str                      # konunun temsilci sorusu (maskeli)
+    questions: int
+    people: int
+    not_found: int
+
+
+class PatternEventOut(BaseModel):
+    day: date
+    kind: Literal["publish"]
+    label: str
+    ref: str
+
+
+class UsagePatternsOut(BaseModel):
+    """Analitik genel bakış desenleri (yeniden tasarım): yoğunluk, kanal, konu, olay işaretleri; içerik yok."""
+    start: date
+    end: date
+    activity: list[ActivityCellOut]
+    channels: list[ChannelDayOut]
+    topics_enabled: bool
+    topics: list[PatternTopicOut]
+    events: list[PatternEventOut]
