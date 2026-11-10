@@ -93,21 +93,32 @@ rozeti, yeniden deneme ve yedek model işareti, kanal · tur · araç adımı, s
 `/analytics/runs/$runId`: özet ve **zaman çizelgesi** (model turu, araç adımı, yeniden istendi, yedek modele geçildi —
 her satırda süre çubuğu). Soru / cevap / araç girdisi yok.
 
-### Landing (1.10.9; iş planıyla yenilendi 2026-10-20)
+### Landing (1.10.9; iş planıyla yenilendi 2026-10-20; yeni tasarım 2026-11-10, ADR-090)
 `/welcome` (oturumsuz; oturumu olan panele yönlenir). İçerik "Hisar – Ürün Manifestosu ve İş Planı"
 (Ekim 2026) sunumundan; iç konular (gölge kâr-zarar, kapılar, riskler, şirketleşme, gelir payı oranı) sayfada yok.
-Kendi üst çubuğu (Hisar + Bulutpark logosu; Platform, Servisler, Agent'lar, Çözümler, Güvenlik, SSS çapaları; dil;
-tema; Oturum aç; Başvur) ve alt bilgisi (Powered by Bulutpark).
+Kendi üst çubuğu (Hisar + Bulutpark logosu; Platform, Servisler, Model Hub, Agent'lar, Çözümler, Güvenlik, SSS çapaları; dil;
+Oturum aç; Başvur) ve alt bilgisi (Powered by Bulutpark).
 
-- **Hero:** "Yapay zekâ, kendi sınırlarınızın içinde." (700 ağırlık), alt metin, Hesap oluştur / Giriş yap, üç öne
-  çıkan; sağda **katman sarmalı** (`layer-helix.tsx`): iş planının altı katmanı dönen bir DNA sarmalının altı
-  basamağı (her basamak bir katman, eşit değerde; adı basamağın ortasında, sağda `0n / etiket`). Sarmal kesik çizgili
-  "kurumun sınırı" çerçevesinin içinde yavaşça döner (requestAnimationFrame, ~30 fps); soru yukarıdan iner, kaynak
-  numaralı cevap geri çıkar (offset-path, 6 sn). Basamaklar sırayla yanar; alttaki katman düğmeleri (klavye) ya da
-  basamağın üstüne gelmek seçer ve açıklamayı gösterir. Azaltılmış harekette sarmal ve akış durur; anlamı `figcaption`
-  ve düğmeler taşır. Örneklerdeki izometrik levha yığını bilerek kullanılmadı (TL, 2026-10-20). Güvenlik bandının
-  başlığı yalnızca
-  "Güvenlik ve KVKK" (TL, 2026-10-20: slogan cümlesi kaldırıldı).
+- **Tema (ADR-090, TL 2026-11-10):** sayfanın tamamı koyu — Charcoal `#21232E`, Royal Blue `#105BFF`, iris vurgu
+  (`#5EEAD4` → `#8B5CF6`); Inter; tema düğmesi yok (design-dna › Karşılama sayfası paleti). Hareket Motion ile, yalnızca
+  bu sayfada.
+- **Hero:** "Silikondan / otonom agent'a, / Türkiye'de." (vaat: silikondan otonom agent'a, Türkiye odaklı), alt metin,
+  **Başvur** ve **Platformu keşfet** (#platform), "Tek platform, tek API, tek fatura" altında servis çipleri (Model Hub,
+  Inference API, RAGaaS, Agent Harness, Otonom görevler, Sesli agent). Sağda **katmanlı levha yığını** (CSS 3B; 2026-10-20
+  "levha yığını kullanılmadı" kararının yerine TL 2026-11-10), alttan üste ve her levhada kendi animasyonu:
+  - **Silikon · GPU:** ortada işlemci yongası (çekirdekleri yanıp söner), dört yana devre izlerinde akan sinyal;
+  - **Model Hub:** 3×3 model kutusu, sırayla parlayarak hizmete girer;
+  - **Kurum bilgisi · RAG:** akan bilgi dalgaları ve parlayan düğümler;
+  - **Agent'lar · ses:** robot agent ordusu (anten, vizör gözler; çalışanların gözü yanıp söner), ortada dışa yayılan ses
+    halkası ve halka dizili ses çubukları.
+
+  Etiketler levhanın sağ köşesine hizalı, levhayla birlikte salınır (mobilde gizli). Yığının altında **net nokta Türkiye
+  haritası** (batıdan doğuya iris geçişi; altı büyük şehirde halka) ve bu şehirlerden yükselip yığının altında tek
+  gövdede birleşen **ışık dalları**. Giriş akışı bir kez (başlık satırları maskeden sırayla, metin, düğmeler, çipler;
+  harita ve dallar çizilerek); sürekli döngüler CSS. Azaltılmış harekette akış ve döngüler durur, sahne durağan; anlamı
+  figure'ün açıklaması taşır. Kart yok; dış görsel / video yok. Hero altında sektör satırı ("Kurumlar için, sektöre
+  hazır").
+- **Güvenlik bandı** başlığı yalnızca "Güvenlik ve KVKK" (TL, 2026-10-20: slogan cümlesi kaldırıldı).
 - **Bölümler:** vizyon ve üç söz → "Parça değil, platform" karşılaştırması ve altı katmanlı yığın (temel: koyu
   Bulutpark veri merkezi bandı) → 12 servis kartı → Model Hub (kullanım şekilleri, model rafı) → Agent'lar (tasarım,
   sistem bağlantısı, otonom görevler; departman şablonları; kaldıraç adımları) → araç kataloğu → OpenAI uyumlu kod

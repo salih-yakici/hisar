@@ -39,6 +39,22 @@ Token'lar shadcn adlarıyla (`--primary`, `--muted-foreground` …). Açık/koyu
 - vtron `destructive` turuncu: hata uyarıdan ayrılmaz → kırmızı.
 - vtron gölgeleri tamamen şeffaf → kart ve açılır katman için yumuşak, mavi tonlu gölge.
 
+### Karşılama sayfası paleti (ADR-090, TL 2026-11-10)
+
+Yalnızca `/welcome`; sayfa her zaman koyu, token'lar `.landing-theme` altında (`hero/landing.css`), portal teması
+değişmez.
+
+| Rol | Değer | Kullanım |
+|---|---|---|
+| background | Charcoal Black `#21232E` | Sayfa zemini (hafif kare ızgara, mavi / mor ışık lekeleri) |
+| primary | Royal Blue `#105BFF` | Birincil buton, logo karosu, odak |
+| iris-1 → iris-2 | `#5EEAD4` → `#8B5CF6` | Hero sahnesi (levhalar, harita, ışık) — batıdan doğuya / alttan üste geçiş |
+| iris | `#7CF2DE` | Küçük vurgu: rozet, etiket noktası, ikincil düğme simgesi |
+| cam yüzey | `rgb(255 255 255 / .035)` + `rgb(255 255 255 / .16)` kenar + bulanıklık | Çip, ikincil düğme |
+
+Yazı tipi karşılamada **Inter** (`@fontsource-variable/inter`); başlık 400 ağırlık, sağa doğru beyazdan griye solan
+metin.
+
 ## Tipografi
 
 Font: **Open Sans** (kendi sunucumuzdan, `@fontsource-variable/open-sans`). Mono: **JetBrains Mono**.
