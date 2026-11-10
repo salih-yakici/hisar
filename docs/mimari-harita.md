@@ -287,6 +287,7 @@ onaylı · göçsüz şema yok · kısıtlar yapılandırmadan (`limits.toml` �
 
 | Commit | Ne | Nereye dokundu |
 |---|---|---|
+| SES sesli sohbet (2026-11-10) | Playground ve Sohbet'te sesli konuşma (ses kanalı açık asistan), konuşma küresi (ses seviyesi), ortak `components/shared/voice-call`; harness `current_question` (art arda kullanıcı iletileri tek soru) | portal (ön yüz), harness |
 | SES S6 (2026-11-09) | **Ses ajanı** (ADR-089 + ekleri): asistanda ses kanalı, harness `voice` kanalı, `voice-agent` ayrı servis (Pipecat protobuf<7 çakışması), görüşme bileti, `voice_calls`, "Sesli dene" (client-js + kendi taşıyıcımız) | studio, harness, voice, platform (`CallKeys.fresh_key`), portal-api, Traefik `/voice-agent/ws`, Redis (`voiceagent`) |
 | SES S5 (2026-11-09) | **Toplu transkripsiyon ve analiz** (ADR-088 eki): `voice-worker`, `voice_batches` / `voice_batch_items`, `/v1/audio/batches`, Ses › Toplu, inference `ChatGateway` | voice, inference, platform (`CallKeys.batch_key`), portal-api, Traefik, objectstore (`voice-worker`) |
 | SES hazır sesler (2026-11-09) | Katalog sesine örnek kayıt ve tını; ilk kullanımda modelin ses kayıt defterine | voice |

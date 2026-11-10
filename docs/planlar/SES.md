@@ -125,6 +125,11 @@ Adım başı commit:
 5. Ölçüm (TL, sunucuda): gecikme bütçesi, filigranın cümle başına payı (aşarsa GPU planı), gürültülü kayıtla DPDFNet
    ölçümü (Whisper hata oranı + gecikme) → filtre varsayılanı.
 
+Ek (TL onayı 2026-11-10): sesli konuşma Playground ve Sohbet'te de (ses kanalı açık, yayındaki asistanda yazı
+kutusunda mikrofon; sesli görüşme sohbete yazılmaz), konuşurken küre animasyonu (ses seviyesine göre; azaltılmış
+harekette durur). Ortak bileşen `components/shared/voice-call/`. Harness: art arda gelen kullanıcı iletileri tek soru
+(`current_question`; sesli görüşmede duraklayıp sürdürülen söz).
+
 Bilinçli sınırlar: yalnızca portal / tarayıcı (telefon S7, genel API WebSocket'i sonra); görüşmede yazma işlemi yok;
 konuşmacı ayrımı yok.
 

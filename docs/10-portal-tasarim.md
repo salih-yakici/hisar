@@ -573,6 +573,18 @@ bastırma açık) → durum satırı (Bağlanıyor… · Konuşabilirsin · Seni
 (kullanıcı sağda, asistan solda; son 40 satır). Hatalar ne yapılacağını söyler: mikrofon izni / mikrofon yok / bilet
 süresi doldu (4401) / kurum sınırı dolu (4429) / servis dolu (4503) / bağlantı kesildi. Görüşme metni saklanmaz.
 
+**Sesli sohbet (Playground, Sohbet):** ses kanalı açık, yayındaki asistanda yazı kutusunda mikrofon düğmesi ("Sesli
+konuş"; genel asistan ve doküman asistanında yok). Basınca sohbetin yerine sesli görünüm: ortada küre (asistanın
+avatarıyla), durum satırı, canlı yazı; "Görüşmeyi bitir", bitince "Yeniden başlat" / "Yazılı sohbete dön". Yazılı turlar
+arkada korunur; sesli görüşme sohbete yazılmaz, ses saklanmaz, yayındaki sürümle yapılır (Playground'da kaydedilmemiş
+ayarlar sese yansımaz; not satırı söyler). Görüşme tıklamayla başlar (tarayıcı sesi kullanıcı hareketi ister).
+
+**Konuşma animasyonu (küre):** asistan konuşunca ses rengiyle (magenta) sesinin seviyesine göre nabız atar, kullanıcı
+konuşunca birincil renkle onun sesine göre büyür, beklerken nefes alır, bağlanırken kesik çizgili halka döner, bitince
+söner. Seviye taşıyıcıdan (mikrofon parçaları, çalan sesin çözümleyicisi; client-js `onLocalAudioLevel` /
+`onRemoteAudioLevel`), her karede CSS değişkeninde; React yeniden çizilmez. Azaltılmış harekette küre durur, durum renk
+ve yazıyla. Sihirbazın "Sesli dene"sinde de aynı küre (ortada mikrofon simgesi).
+
 ### Ses tasarlama (SES)
 
 "Ses › Kütüphane"de iki düğme: **Ses tasarla** ve **Kişinin sesini ekle** (S4a rıza akışı). Ses tasarla: kısa açıklama
