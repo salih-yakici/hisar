@@ -22,7 +22,16 @@ export function FunnelBars({ funnel, onStep }: { funnel: VoiceCallStats["funnel"
     ["positive", t("Olumlu tonla bitti"), funnel.positive],
   ] as const
   const top = Math.max(1, funnel.started)
-  const drops = steps.map((s, i) => (i ? steps[i - 1][2] - s[2] : 0))
+  const drops = steps.map((s, i) => (i ? Math.max(0, steps[i - 1][2] - s[2]) : 0))
+  // Her basamağın kaybı ne olduğunu söyler (basamak i'ye geçemeyenler)
+  const lost = (i: number, n: number) =>
+    [
+      "",
+      t("{{n}} görüşmede kullanıcı hiç konuşmadı", { n }),
+      t("{{n}} görüşmede cevap alınamadı", { n }),
+      t("{{n}} görüşme hatayla bitti", { n }),
+      t("{{n}} görüşmede ton olumlu değildi ya da analiz yok", { n }),
+    ][i]
   const worst = drops.indexOf(Math.max(...drops.slice(1)))
   return (
     <ol className="flex flex-col gap-1">
@@ -35,7 +44,7 @@ export function FunnelBars({ funnel, onStep }: { funnel: VoiceCallStats["funnel"
                 i === worst && drops[i] > 0 ? "font-semibold text-warning" : "text-muted-foreground"
               )}
             >
-              {t("↓ {{n}} görüşme düştü", { n: drops[i] })}
+              ↓ {lost(i, drops[i])}
             </span>
           )}
           <button

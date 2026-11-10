@@ -35,48 +35,80 @@ export function ChannelChart({
 }) {
   const { t } = useTranslation()
   const short = dateFormat({ day: "numeric", month: "short" })
+  const marks = eventMarks(events)
   return (
-    <div className="h-64" role="img" aria-label={t("Günlük asistan çağrısı, kanala göre yığılı alan grafiği")}>
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={rows} margin={{ top: 18, right: 8, left: -16, bottom: 0 }}>
-          <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-          <XAxis
-            dataKey="day"
-            tickFormatter={(d: string) => short.format(new Date(`${d}T00:00:00`))}
-            tick={AXIS}
-            axisLine={false}
-            tickLine={false}
-            minTickGap={28}
-          />
-          <YAxis tickFormatter={(v: number) => formatCompact(v)} tick={AXIS} axisLine={false} tickLine={false} />
-          <Tooltip content={(p) => <ChartTooltip {...p} />} cursor={{ stroke: "var(--border-strong)" }} />
-          {keys.map((k) => (
-            <Area
-              key={k}
-              type="monotone"
-              dataKey={k}
-              name={label(k)}
-              stackId="c"
-              stroke="var(--card)"
-              strokeWidth={1.5}
-              fill={CHANNEL_COLORS[k] ?? "var(--muted-foreground)"}
-              fillOpacity={0.88}
-              isAnimationActive={false}
+    <div>
+      <div className="h-64" role="img" aria-label={t("Günlük asistan çağrısı, kanala göre yığılı alan grafiği")}>
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={rows} margin={{ top: 20, right: 8, left: -16, bottom: 0 }}>
+            <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+            <XAxis
+              dataKey="day"
+              tickFormatter={(d: string) => short.format(new Date(`${d}T00:00:00`))}
+              tick={AXIS}
+              axisLine={false}
+              tickLine={false}
+              minTickGap={28}
             />
+            <YAxis tickFormatter={(v: number) => formatCompact(v)} tick={AXIS} axisLine={false} tickLine={false} />
+            <Tooltip content={(p) => <ChartTooltip {...p} />} cursor={{ stroke: "var(--border-strong)" }} />
+            {keys.map((k) => (
+              <Area
+                key={k}
+                type="monotone"
+                dataKey={k}
+                name={label(k)}
+                stackId="c"
+                stroke="var(--card)"
+                strokeWidth={1.5}
+                fill={CHANNEL_COLORS[k] ?? "var(--muted-foreground)"}
+                fillOpacity={0.88}
+                isAnimationActive={false}
+              />
+            ))}
+            {marks.map((m) => (
+              <ReferenceLine
+                key={m.day}
+                x={m.day}
+                stroke="var(--foreground)"
+                strokeOpacity={0.6}
+                strokeDasharray="3 3"
+                label={{
+                  value: String(m.n),
+                  position: "top",
+                  fontSize: 11,
+                  fontWeight: 600,
+                  fill: "var(--foreground)",
+                }}
+              />
+            ))}
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+      {marks.length > 0 && (
+        <ol
+          aria-label={t("Yayın işaretleri")}
+          className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"
+        >
+          {marks.map((m) => (
+            <li key={m.day}>
+              <span className="font-semibold text-foreground">{m.n}</span> ·{" "}
+              {short.format(new Date(`${m.day}T00:00:00`))} · {m.labels.join(", ")}
+            </li>
           ))}
-          {events.map((e) => (
-            <ReferenceLine
-              key={`${e.day}-${e.ref}`}
-              x={e.day}
-              stroke="var(--foreground)"
-              strokeDasharray="3 3"
-              label={{ value: e.label, position: "insideTopLeft", fontSize: 11, fill: "var(--foreground)" }}
-            />
-          ))}
-        </AreaChart>
-      </ResponsiveContainer>
+        </ol>
+      )}
     </div>
   )
+}
+
+/** Yayın işaretleri: aynı güne düşenler tek numarada (grafikte yalnızca numara, adlar altta listede). */
+export function eventMarks(events: UsagePatterns["events"]) {
+  const byDay = new Map<string, string[]>()
+  for (const e of events) byDay.set(e.day, [...(byDay.get(e.day) ?? []), e.label])
+  return [...byDay.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([day, labels], i) => ({ n: i + 1, day, labels }))
 }
 
 export function BurnChart({

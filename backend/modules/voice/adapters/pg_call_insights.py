@@ -107,7 +107,8 @@ class PgCallInsights:
         chk = _check(check_item, check_result)
         params = {"t": tenant_id, "s": start, "e": end, "a": assistant, "chk": chk}
         base = f"FROM voice_calls WHERE {_where(assistant, check=chk)}"
-        spoke = ("(user_talk_s > 0 OR EXISTS (SELECT 1 FROM voice_call_turns t"
+        # Huni iç içe: asistan cevap verdiyse kullanıcı konuşmuştur (S6b öncesi görüşmelerde tur ve süre yok)
+        spoke = ("(turns > 0 OR user_talk_s > 0 OR EXISTS (SELECT 1 FROM voice_call_turns t"
                  " WHERE t.tenant_id = voice_calls.tenant_id AND t.call_id = voice_calls.id AND t.role = 'user'))")
         talked = "user_talk_s IS NOT NULL AND duration_s > 0"
         async with tenant_session(self._sessions, tenant_id) as s:

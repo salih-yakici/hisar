@@ -82,7 +82,8 @@ describe("sesli görüşme grafikleri", () => {
         <DailyOutcome daily={[{ day: "2026-11-01", calls: 3, errored: 1, left: 1 }]} />
       </>
     )
-    expect(screen.getByText("↓ 26 görüşme düştü").className).toContain("text-warning")
+    expect(screen.getByText(/26 görüşmede ton olumlu değildi/).className).toContain("text-warning")
+    expect(screen.getByText(/5 görüşmede kullanıcı hiç konuşmadı/)).toBeInTheDocument()
     expect(screen.getByText("2,3 sn").className).toContain("text-destructive")
     expect(screen.getByText("1,3 sn").className).not.toContain("text-destructive")
     expect(screen.getByText("%20")).toBeInTheDocument()

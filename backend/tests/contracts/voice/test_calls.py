@@ -193,3 +193,22 @@ async def test_insights_list_detail_and_stats(app_engine, tenants):
     finally:
         async with tenant_session(sessions, a) as s:
             await s.execute(text("DELETE FROM voice_calls WHERE actor = 'u-4'"))
+
+
+async def test_funnel_is_nested_for_calls_without_turns(app_engine, tenants):
+    """S6b öncesi görüşme (tur ve konuşma süresi yok) asistan cevap verdiyse kullanıcı konuşmuş sayılır: huni iç içe."""
+    from datetime import date
+
+    from modules.platform.adapters.pg_audit import PgAuditLog
+    from modules.voice.adapters.pg_call_insights import PgCallInsights
+    a = tenants["acme"]["tenant"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    log = PgCallLog(sessions)
+    try:
+        await log.record(a, "u-5", CallSummary("huni", 9.0, 2, (None, None), (None, None), (None, None), "silence", ()))
+        await log.record(a, "u-5", CallSummary("huni", 3.0, 0, (None, None), (None, None), (None, None), "silence", ()))
+        f = (await PgCallInsights(sessions, PgAuditLog).stats(a, date.today(), date.today(), "huni")).funnel
+        assert (f.started, f.user_spoke, f.answered) == (2, 1, 1)
+    finally:
+        async with tenant_session(sessions, a) as s:
+            await s.execute(text("DELETE FROM voice_calls WHERE actor = 'u-5'"))

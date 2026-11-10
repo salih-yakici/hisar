@@ -136,3 +136,19 @@ describe("asistan bulguları", () => {
     expect(assistantInsights({ ...base, p95ms: 20_000 }, t).map((i) => i.title)).toEqual(["En yavaş yanıtlar 20 sn"])
   })
 })
+
+describe("yayın işaretleri", () => {
+  it("aynı güne düşenler tek numarada, gün sırasıyla", async () => {
+    const { eventMarks } = await import("./components/overview/charts")
+    expect(
+      eventMarks([
+        { day: "2026-11-03", kind: "publish", label: "B v2", ref: "b" },
+        { day: "2026-11-02", kind: "publish", label: "A v1", ref: "a" },
+        { day: "2026-11-03", kind: "publish", label: "C v5", ref: "c" },
+      ])
+    ).toEqual([
+      { n: 1, day: "2026-11-02", labels: ["A v1"] },
+      { n: 2, day: "2026-11-03", labels: ["B v2", "C v5"] },
+    ])
+  })
+})

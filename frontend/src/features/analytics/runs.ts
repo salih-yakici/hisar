@@ -18,6 +18,7 @@ export const CHANNELS: Record<string, string> = {
   eval: k("Değerlendirme"),
   preview: k("Önizleme"),
   voice: k("Sesli görüşme"),
+  task: k("Görev"),
 }
 
 /** Model cevabının sorunu ve yeniden deneme / yedek nedeni. */

@@ -246,6 +246,10 @@
   "“{{item}}” maddesi": "Item “{{item}}”",
   "“{{item}}” maddesine uyulmayan görüşmeler": "Calls that didn't meet “{{item}}”",
   "“{{item}}” uyumu %{{p}}": "“{{item}}” compliance {{p}}%",
-  "↓ {{n}} görüşme düştü": "↓ {{n}} calls dropped",
-  "hedefin altında": "below target"
+  "hedefin altında": "below target",
+  "{{n}} görüşmede kullanıcı hiç konuşmadı": "in {{n}} calls the user never spoke",
+  "{{n}} görüşmede cevap alınamadı": "{{n}} calls got no answer",
+  "{{n}} görüşme hatayla bitti": "{{n}} calls ended with an error",
+  "{{n}} görüşmede ton olumlu değildi ya da analiz yok": "in {{n}} calls the tone wasn't positive or there was no analysis",
+  "Yayın işaretleri": "Release markers"
 }
