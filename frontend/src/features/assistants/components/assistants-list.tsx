@@ -1,7 +1,7 @@
 import { useModelLabel } from "@/lib/models/hooks"
 import { useState } from "react"
 import { Link } from "@tanstack/react-router"
-import { BarChart3Icon, CheckIcon, LockIcon, TriangleAlertIcon } from "lucide-react"
+import { AudioLinesIcon, BarChart3Icon, CheckIcon, LockIcon, TriangleAlertIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { EmptyState } from "@/components/shared/empty-state"
@@ -28,8 +28,28 @@ const SORTERS: Record<SortKey, (a: Assistant, b: Assistant) => number> = {
   name: (a, b) => compareText(a.name, b.name),
 }
 
-/** Asistanlar (docs/10): görsel kartlar — rozet, API adı, şablon, bağlı koleksiyonlar, model. */
-export function AssistantsList({ canManage }: { canManage: boolean }) {
+/** Listede gösterilenler: arşiv görünümü, arama ve (açıksa) yalnızca ses kanalı açık olanlar. */
+export function visibleAssistants(
+  list: Assistant[],
+  f: { archived: boolean; query: string; voiceOnly: boolean }
+): Assistant[] {
+  return list
+    .filter((a) => Boolean(a.archived_at) === f.archived)
+    .filter((a) => !f.voiceOnly || !!a.definition.voice)
+    .filter((a) => matches(f.query, a.name, a.description, a.slug, a.template_name))
+}
+
+/** Asistanlar (docs/10): görsel kartlar — rozet, API adı, şablon, bağlı koleksiyonlar, model. Ses kanalı açık
+ * asistanda "Sesli" rozeti ve görselde ses işareti; "Yalnızca sesli" süzgeci adreste (`?voice=true`). */
+export function AssistantsList({
+  canManage,
+  voiceOnly = false,
+  onVoiceOnly,
+}: {
+  canManage: boolean
+  voiceOnly?: boolean
+  onVoiceOnly?: (on: boolean) => void
+}) {
   const modelLabel = useModelLabel()
   const { t } = useTranslation()
   const assistants = useAssistants()
@@ -64,10 +84,8 @@ export function AssistantsList({ canManage }: { canManage: boolean }) {
   const names = new Map((collections.data ?? []).map((c) => [c.id, c.name]))
   const warnings = new Map((issues.data ?? []).map((x) => [x.assistant_id, x.warnings]))
   const archivedCount = assistants.data.filter((a) => a.archived_at).length
-  const shown = assistants.data
-    .filter((a) => Boolean(a.archived_at) === archived)
-    .filter((a) => matches(query, a.name, a.description, a.slug, a.template_name))
-    .sort(SORTERS[sort])
+  const voiceCount = assistants.data.filter((a) => !a.archived_at && a.definition.voice).length
+  const shown = visibleAssistants(assistants.data, { archived, query, voiceOnly }).sort(SORTERS[sort])
   return (
     <div className="flex flex-col gap-4">
       <GridToolbar
@@ -80,20 +98,42 @@ export function AssistantsList({ canManage }: { canManage: boolean }) {
         sorts={SORTS}
         searchLabel={t("Asistanlarda ara…")}
       />
-      {canManage && (archivedCount > 0 || archived) && (
-        <label className="flex w-fit items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="size-4 accent-[var(--primary)]"
-            checked={archived}
-            onChange={(e) => setArchived(e.target.checked)}
-          />
-          {t("Arşivdekileri göster ({{count}})", { count: archivedCount })}
-        </label>
+      {((canManage && (archivedCount > 0 || archived)) || (onVoiceOnly && (voiceCount > 0 || voiceOnly))) && (
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          {onVoiceOnly && (voiceCount > 0 || voiceOnly) && (
+            <label className="flex w-fit items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="size-4 accent-[var(--voice)]"
+                checked={voiceOnly}
+                onChange={(e) => onVoiceOnly(e.target.checked)}
+              />
+              <AudioLinesIcon aria-hidden className="size-4 text-voice" />
+              {t("Yalnızca sesli asistanlar ({{count}})", { count: voiceCount })}
+            </label>
+          )}
+          {canManage && (archivedCount > 0 || archived) && (
+            <label className="flex w-fit items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="size-4 accent-[var(--primary)]"
+                checked={archived}
+                onChange={(e) => setArchived(e.target.checked)}
+              />
+              {t("Arşivdekileri göster ({{count}})", { count: archivedCount })}
+            </label>
+          )}
+        </div>
       )}
       {shown.length === 0 ? (
         <EmptyState
-          description={archived ? t("Arşivde asistan yok.") : t("“{{query}}” ile eşleşen asistan yok.", { query })}
+          description={
+            voiceOnly && !query
+              ? t("Ses kanalı açık asistan yok. Ses kanalını asistanın sihirbazında Yetenekler adımından açabilirsin.")
+              : archived && !query
+                ? t("Arşivde asistan yok.")
+                : t("“{{query}}” ile eşleşen asistan yok.", { query })
+          }
         />
       ) : (
         <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
@@ -105,6 +145,16 @@ export function AssistantsList({ canManage }: { canManage: boolean }) {
                   className="flex-1"
                   seed={a.id}
                   art={<AssistantArt seed={a.id} />}
+                  actions={
+                    a.definition.voice ? (
+                      <span
+                        aria-hidden
+                        className="pointer-events-none flex size-8 items-center justify-center rounded-full bg-voice/85 text-white shadow-sm ring-2 ring-white/40 backdrop-blur-sm"
+                      >
+                        <AudioLinesIcon className="size-4" />
+                      </span>
+                    ) : undefined
+                  }
                   leading={
                     <AssistantAvatar avatar={a.avatar} seed={a.slug} name={a.name} assistantId={a.id} size="lg" />
                   }
@@ -124,6 +174,11 @@ export function AssistantsList({ canManage }: { canManage: boolean }) {
                           {a.has_unpublished_changes
                             ? t("v{{version}} · değişiklik var", { version: a.published_version })
                             : `v${a.published_version}`}
+                        </GlassBadge>
+                      )}
+                      {a.definition.voice && (
+                        <GlassBadge tone="voice">
+                          <AudioLinesIcon aria-hidden className="size-3" /> {t("Sesli")}
                         </GlassBadge>
                       )}
                       {a.archived_at && <GlassBadge tone="warning">{t("Arşivde")}</GlassBadge>}

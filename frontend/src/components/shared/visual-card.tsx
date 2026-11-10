@@ -88,7 +88,7 @@ export function GlassBadge({
   tone = "neutral",
 }: {
   children: ReactNode
-  tone?: "success" | "warning" | "neutral"
+  tone?: "success" | "warning" | "neutral" | "voice"
 }) {
   return (
     <span
@@ -96,7 +96,8 @@ export function GlassBadge({
         "inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-white backdrop-blur-md",
         tone === "success" && "bg-success/70",
         tone === "warning" && "bg-warning/75",
-        tone === "neutral" && "bg-black/35"
+        tone === "neutral" && "bg-black/35",
+        tone === "voice" && "bg-voice/80"
       )}
     >
       {children}

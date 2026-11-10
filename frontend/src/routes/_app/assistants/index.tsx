@@ -1,4 +1,4 @@
-import { Link, createFileRoute, redirect } from "@tanstack/react-router"
+import { Link, createFileRoute, redirect, useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
 
@@ -9,7 +9,10 @@ import { useMe } from "@/features/auth/hooks/use-me"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 
 // Eski "Asistan ayarları" sekmesi (?sekme=ayarlar) artık Ayarlar › Asistanlar'da (MA); bağlantılar çalışsın diye yönlenir
-const searchSchema = z.object({ tab: z.enum(["list", "settings"]).optional().catch(undefined) })
+const searchSchema = z.object({
+  tab: z.enum(["list", "settings"]).optional().catch(undefined),
+  voice: z.boolean().optional().catch(undefined), // yalnızca ses kanalı açık asistanlar (SES S6)
+})
 
 export const Route = createFileRoute("/_app/assistants/")({
   validateSearch: searchSchema,
@@ -24,6 +27,8 @@ function AssistantsPage() {
   useDocumentTitle(t("Asistanlar"))
   const me = useMe()
   const canManage = me.role === "owner" || me.role === "admin" // arayüz kolaylığı; backend denetler
+  const { voice } = Route.useSearch()
+  const navigate = useNavigate({ from: Route.fullPath })
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -49,7 +54,11 @@ function AssistantsPage() {
           ) : undefined
         }
       />
-      <AssistantsList canManage={canManage} />
+      <AssistantsList
+        canManage={canManage}
+        voiceOnly={!!voice}
+        onVoiceOnly={(on) => void navigate({ search: (cur) => ({ ...cur, voice: on || undefined }), replace: true })}
+      />
     </div>
   )
 }
