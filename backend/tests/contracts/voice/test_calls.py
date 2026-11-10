@@ -122,3 +122,65 @@ async def test_analysis_is_queued_with_the_call_and_saved_or_failed(app_engine, 
     finally:
         async with tenant_session(sessions, a) as s:
             await s.execute(text("DELETE FROM voice_calls WHERE actor = 'u-3'"))
+
+
+async def test_insights_list_detail_and_stats(app_engine, tenants):
+    """Liste filtrelenir ve sayfalanır, ayrıntı turlarla gelir ve denetim kaydı yazar, özet sayıları doğru; başka
+    kurum görmez."""
+    import uuid
+    from datetime import date
+
+    from modules.platform.adapters.pg_audit import PgAuditLog
+    from modules.voice.adapters.pg_call_insights import PgCallInsights
+    from modules.voice.contract import CallFilter
+    a, b = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    log, insights = PgCallLog(sessions), PgCallInsights(sessions, PgAuditLog)
+    today = date.today()
+
+    def call(assistant, duration, errors, user_s, bot_s):
+        return CallSummary(assistant, duration, 2, (200, 300), (800, 900), (500, 600), "silence", errors, user_s,
+                           bot_s, 1, (1200, 2000), (Turn("user", "Soru", 100), Turn("assistant", "Cevap", 900)))
+    try:
+        first = await log.record(a, "u-4", call("destek", 60.0, ("stt:x", "tts:y"), 20.0, 30.0))
+        second = await log.record(a, "u-4", call("destek", 40.0, (), 10.0, 20.0))
+        await log.record(a, "u-4", call("satis", 10.0, ("budget_exceeded",), None, None))
+        async with tenant_session(sessions, a) as s:
+            await s.execute(text("UPDATE voice_calls SET analysis_status = 'done', sentiment = 'olumlu', "
+                                 "quality_score = 0.5, topics = '{İzin,bordro}', checklist = CAST(:c AS jsonb) "
+                                 "WHERE id = :id"),
+                            {"id": first, "c": '[{"item": "Ad?", "result": "uydu"}, {"item": "Yasak?", '
+                                                '"result": "gecersiz"}]'})
+            await s.execute(text("UPDATE voice_calls SET analysis_status = 'done', sentiment = 'olumsuz', "
+                                 "quality_score = 1.0, topics = '{izin}', checklist = CAST(:c AS jsonb) WHERE id = :id"),
+                            {"id": second, "c": '[{"item": "Ad?", "result": "uymadi"}]'})
+        rows, total = await insights.list(a, CallFilter(today, today, "destek", limit=1))
+        assert total == 2 and len(rows) == 1 and rows[0].assistant == "destek"
+        rows, total = await insights.list(a, CallFilter(today, today, errors_only=True))
+        assert {r.assistant for r in rows if r.actor == "u-4"} == {"destek", "satis"}
+        rows, _ = await insights.list(a, CallFilter(today, today, sentiment="olumsuz"))
+        assert [r.id for r in rows if r.actor == "u-4"] == [second]
+        assert (await insights.list(b, CallFilter(today, today, "destek")))[1] == 0
+        assert await insights.get(b, first, "u-x") is None
+        d = await insights.get(a, first, "denetci")
+        assert [t.text for t in d.turns] == ["Soru", "Cevap"] and d.topics == ("İzin", "bordro") and not d.purged
+        assert d.checklist[0] == {"item": "Ad?", "result": "uydu"}
+        async with tenant_session(sessions, a) as s:
+            audit = (await s.execute(text("SELECT detail->>'by' FROM audit_log WHERE action = 'voice.call_viewed' "
+                                          "AND resource = :r"), {"r": str(first)})).scalar_one()
+        assert audit == "denetci"
+        v = await insights.stats(a, today, today, "destek")
+        assert (v.calls, v.avg_duration_s, v.avg_turns, v.error_rate) == (2, 50.0, 2.0, 0.5)
+        assert v.errors_by_stage == {"stt": 1, "tts": 1} and v.avg_stt_ms == 200 and v.avg_latency_ms == 1200
+        assert (v.talk_user_pct, v.talk_bot_pct, v.silence_pct) == (0.3, 0.5, 0.2)
+        assert (v.avg_quality, v.analyzed, v.sentiments) == (0.75, 2, {"olumlu": 1, "olumsuz": 1})
+        assert v.topics == (("izin", 2), ("bordro", 1))
+        assert [(c.item, c.met, c.failed, c.not_applicable) for c in v.checks] == [("Ad?", 1, 1, 0), ("Yasak?", 0, 0, 1)]
+        assert len(v.daily) == 1 and (v.daily[0].calls, v.daily[0].errored) == (2, 1)
+        other = await insights.stats(a, today, today, "satis")
+        assert other.errors_by_stage == {"other": 1} and other.talk_user_pct is None
+        assert len((await insights.stats(a, today.replace(day=1), today)).daily) == today.day
+        assert uuid.UUID(str(first))
+    finally:
+        async with tenant_session(sessions, a) as s:
+            await s.execute(text("DELETE FROM voice_calls WHERE actor = 'u-4'"))

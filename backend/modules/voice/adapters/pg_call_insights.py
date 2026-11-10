@@ -1,0 +1,151 @@
+"""Sesli görüşme analitiğinin Postgres uygulaması (göç 0091, 0092; SES S6b): liste, ayrıntı (turlar; okuma denetim
+kaydıyla aynı transaction'da), özet. RLS + açık tenant_id; günler Europe/Istanbul."""
+from __future__ import annotations
+
+from datetime import date, timedelta
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from hisar_core.db import tenant_session
+from modules.platform.contract import AuditLogFor
+from modules.voice.contract import (
+    CallCheckRate,
+    CallDay,
+    CallDetail,
+    CallFilter,
+    CallRow,
+    CallStatsView,
+    CallTurnView,
+)
+
+_DAY = "(created_at AT TIME ZONE 'Europe/Istanbul')::date"
+_ROW = """id, assistant, actor, created_at, duration_s, turns, end_reason, errors, interruptions, latency_avg_ms,
+          analysis_status, sentiment, quality_score"""
+STAGES = ("stt", "llm", "tts")
+
+
+def _where(f_assistant: str | None, end_reason: str | None = None, sentiment: str | None = None,
+           errors_only: bool = False) -> str:
+    parts = ["tenant_id = :t", f"{_DAY} BETWEEN :s AND :e"]
+    if f_assistant:
+        parts.append("assistant = :a")
+    if end_reason:
+        parts.append("end_reason = :reason")
+    if sentiment:
+        parts.append("sentiment = :sentiment")
+    if errors_only:
+        parts.append("cardinality(errors) > 0")
+    return " AND ".join(parts)
+
+
+def _row(r) -> CallRow:
+    return CallRow(r.id, r.assistant, r.actor, r.created_at, r.duration_s, r.turns, r.end_reason, tuple(r.errors),
+                   r.interruptions, r.latency_avg_ms, r.analysis_status, r.sentiment, r.quality_score)
+
+
+def _round(v, digits: int = 1):
+    return None if v is None else round(float(v), digits)
+
+
+def _int(v):
+    return None if v is None else round(float(v))
+
+
+class PgCallInsights:
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], audit: AuditLogFor) -> None:
+        self._sessions, self._audit = sessions, audit
+
+    async def list(self, tenant_id: UUID, f: CallFilter) -> tuple[list[CallRow], int]:
+        params = {"t": tenant_id, "s": f.start, "e": f.end, "a": f.assistant, "reason": f.end_reason,
+                  "sentiment": f.sentiment, "limit": f.limit, "offset": f.offset}
+        async with tenant_session(self._sessions, tenant_id) as s:
+            rows = (await s.execute(text(f"""
+                SELECT {_ROW}, count(*) OVER () AS total FROM voice_calls
+                 WHERE {_where(f.assistant, f.end_reason, f.sentiment, f.errors_only)}
+                 ORDER BY created_at DESC LIMIT :limit OFFSET :offset"""), params)).all()
+            total = rows[0].total if rows else (await s.execute(text(f"""
+                SELECT count(*) FROM voice_calls
+                 WHERE {_where(f.assistant, f.end_reason, f.sentiment, f.errors_only)}"""), params)).scalar_one()
+        return [_row(r) for r in rows], total
+
+    async def get(self, tenant_id: UUID, call_id: UUID, viewer: str) -> CallDetail | None:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            r = (await s.execute(text(f"""
+                SELECT {_ROW}, stt_avg_ms, stt_max_ms, llm_avg_ms, llm_max_ms, tts_avg_ms, tts_max_ms, user_talk_s,
+                       bot_talk_s, latency_p95_ms, summary, topics, reason, checklist, analysis_error,
+                       transcript_purged_at IS NOT NULL AS purged
+                  FROM voice_calls WHERE tenant_id = :t AND id = :c"""), {"t": tenant_id, "c": call_id})).one_or_none()
+            if r is None:
+                return None
+            turns = (await s.execute(text("""
+                SELECT seq, role, text, at_ms, interrupted FROM voice_call_turns
+                 WHERE tenant_id = :t AND call_id = :c ORDER BY seq"""), {"t": tenant_id, "c": call_id})).all()
+            await self._audit(s, tenant_id).append("voice.call_viewed", str(call_id), actor_type="user",
+                                                   detail={"by": viewer})
+        return CallDetail(_row(r), (r.stt_avg_ms, r.stt_max_ms), (r.llm_avg_ms, r.llm_max_ms),
+                          (r.tts_avg_ms, r.tts_max_ms), r.user_talk_s, r.bot_talk_s, r.latency_p95_ms, r.summary,
+                          tuple(r.topics), r.reason, tuple(c for c in (r.checklist or []) if isinstance(c, dict)),
+                          r.analysis_error, r.purged, tuple(CallTurnView(*t) for t in turns))
+
+    async def stats(self, tenant_id: UUID, start: date, end: date, assistant: str | None = None) -> CallStatsView:
+        params = {"t": tenant_id, "s": start, "e": end, "a": assistant}
+        base = f"FROM voice_calls WHERE {_where(assistant)}"
+        talked = "user_talk_s IS NOT NULL AND duration_s > 0"
+        async with tenant_session(self._sessions, tenant_id) as s:
+            m = (await s.execute(text(f"""
+                SELECT count(*) AS calls, avg(duration_s) AS duration, avg(turns) AS turns,
+                       avg((cardinality(errors) > 0)::int) AS error_rate, avg(stt_avg_ms) AS stt,
+                       avg(llm_avg_ms) AS llm, avg(tts_avg_ms) AS tts, avg(latency_avg_ms) AS latency,
+                       avg(interruptions) AS interruptions,
+                       sum(user_talk_s) FILTER (WHERE {talked}) / nullif(sum(duration_s) FILTER (WHERE {talked}), 0)
+                           AS user_pct,
+                       sum(bot_talk_s) FILTER (WHERE {talked}) / nullif(sum(duration_s) FILTER (WHERE {talked}), 0)
+                           AS bot_pct,
+                       avg(quality_score) AS quality, count(*) FILTER (WHERE analysis_status = 'done') AS analyzed
+                {base}"""), params)).one()
+            stages = (await s.execute(text(f"""
+                SELECT split_part(e, ':', 1) AS stage, count(DISTINCT id) AS n
+                  FROM (SELECT id, unnest(errors) AS e {base}) x GROUP BY 1"""), params)).all()
+            reasons = (await s.execute(text(f"SELECT end_reason, count(*) {base} GROUP BY 1"), params)).all()
+            moods = (await s.execute(text(f"SELECT sentiment, count(*) {base} AND sentiment IS NOT NULL GROUP BY 1"),
+                                     params)).all()
+            topics = (await s.execute(text(f"""
+                SELECT lower(topic) AS topic, count(*) AS n
+                  FROM (SELECT unnest(topics) AS topic {base}) x GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 10"""),
+                params)).all()
+            checks = (await s.execute(text(f"""
+                SELECT c->>'item' AS item, c->>'result' AS result, count(*) AS n
+                  FROM (SELECT jsonb_array_elements(checklist) AS c {base} AND analysis_status = 'done'
+                          AND checklist IS NOT NULL) x
+                 WHERE c ? 'result' GROUP BY 1, 2"""), params)).all()
+            days = {r.day: r for r in (await s.execute(text(f"""
+                SELECT {_DAY} AS day, count(*) AS calls, count(*) FILTER (WHERE cardinality(errors) > 0) AS errored
+                {base} GROUP BY 1"""), params)).all()}
+        by_stage: dict[str, int] = {}
+        for r in stages:
+            key = r.stage if r.stage in STAGES else "other"
+            by_stage[key] = by_stage.get(key, 0) + r.n
+        rates: dict[str, dict[str, int]] = {}
+        for r in checks:
+            rates.setdefault(r.item, {})[r.result] = r.n
+        user_pct, bot_pct = _round(m.user_pct, 3), _round(m.bot_pct, 3)
+        silence = None if user_pct is None or bot_pct is None else round(max(0.0, 1 - user_pct - bot_pct), 3)
+        daily = []
+        d = start
+        while d <= end:
+            r = days.get(d)
+            daily.append(CallDay(d, r.calls if r else 0, r.errored if r else 0))
+            d += timedelta(days=1)
+        return CallStatsView(
+            calls=m.calls, avg_duration_s=_round(m.duration), avg_turns=_round(m.turns),
+            error_rate=_round(m.error_rate, 3), errors_by_stage=by_stage, avg_stt_ms=_int(m.stt),
+            avg_llm_ms=_int(m.llm), avg_tts_ms=_int(m.tts), avg_latency_ms=_int(m.latency),
+            avg_interruptions=_round(m.interruptions), talk_user_pct=user_pct, talk_bot_pct=bot_pct,
+            silence_pct=silence, avg_quality=_round(m.quality, 3), analyzed=m.analyzed,
+            end_reasons={r[0]: r[1] for r in reasons}, sentiments={r[0]: r[1] for r in moods},
+            topics=tuple((r.topic, r.n) for r in topics),
+            checks=tuple(CallCheckRate(item, v.get("uydu", 0), v.get("uymadi", 0), v.get("gecersiz", 0))
+                         for item, v in sorted(rates.items())),
+            daily=tuple(daily))

@@ -3619,6 +3619,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/voice/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Calls */
+        get: operations["list_calls_voice_calls_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice/calls/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Call Summary */
+        get: operations["call_summary_voice_calls_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice/calls/{call_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Call Detail
+         * @description Transkript ve analiz; açmak denetim kaydı yazar.
+         */
+        get: operations["call_detail_voice_calls__call_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/voice/consent": {
         parameters: {
             query?: never;
@@ -4777,6 +4831,166 @@ export interface components {
             /** Truncated */
             truncated: boolean;
         };
+        /** CallDetailOut */
+        CallDetailOut: {
+            /** Actor */
+            actor: string;
+            /** Analysis Error */
+            analysis_error: string | null;
+            /** Analysis Status */
+            analysis_status: string;
+            /** Assistant */
+            assistant: string;
+            /** Bot Talk S */
+            bot_talk_s: number | null;
+            /** Checklist */
+            checklist: components["schemas"]["CheckOut"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Duration S */
+            duration_s: number;
+            /** End Reason */
+            end_reason: string;
+            /** Errors */
+            errors: string[];
+            /** Id */
+            id: string;
+            /** Interruptions */
+            interruptions: number;
+            /** Latency Avg Ms */
+            latency_avg_ms: number | null;
+            /** Latency P95 Ms */
+            latency_p95_ms: number | null;
+            llm: components["schemas"]["PairOut"];
+            /** Purged */
+            purged: boolean;
+            /** Quality Score */
+            quality_score: number | null;
+            /** Reason */
+            reason: string | null;
+            /** Sentiment */
+            sentiment: string | null;
+            stt: components["schemas"]["PairOut"];
+            /** Summary */
+            summary: string | null;
+            /** Topics */
+            topics: string[];
+            /** Transcript */
+            transcript: components["schemas"]["TurnOut"][];
+            tts: components["schemas"]["PairOut"];
+            /** Turns */
+            turns: number;
+            /** User Talk S */
+            user_talk_s: number | null;
+        };
+        /** CallOut */
+        CallOut: {
+            /** Actor */
+            actor: string;
+            /** Analysis Status */
+            analysis_status: string;
+            /** Assistant */
+            assistant: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Duration S */
+            duration_s: number;
+            /** End Reason */
+            end_reason: string;
+            /** Errors */
+            errors: string[];
+            /** Id */
+            id: string;
+            /** Interruptions */
+            interruptions: number;
+            /** Latency Avg Ms */
+            latency_avg_ms: number | null;
+            /** Quality Score */
+            quality_score: number | null;
+            /** Sentiment */
+            sentiment: string | null;
+            /** Turns */
+            turns: number;
+        };
+        /** CallPageOut */
+        CallPageOut: {
+            /** Items */
+            items: components["schemas"]["CallOut"][];
+            /** Retention Days */
+            retention_days: number;
+            /** Total */
+            total: number;
+        };
+        /** CallStatsOut */
+        CallStatsOut: {
+            /** Analyzed */
+            analyzed: number;
+            /** Avg Duration S */
+            avg_duration_s: number | null;
+            /** Avg Interruptions */
+            avg_interruptions: number | null;
+            /** Avg Latency Ms */
+            avg_latency_ms: number | null;
+            /** Avg Llm Ms */
+            avg_llm_ms: number | null;
+            /** Avg Quality */
+            avg_quality: number | null;
+            /** Avg Stt Ms */
+            avg_stt_ms: number | null;
+            /** Avg Tts Ms */
+            avg_tts_ms: number | null;
+            /** Avg Turns */
+            avg_turns: number | null;
+            /** Calls */
+            calls: number;
+            /** Checks */
+            checks: components["schemas"]["CheckRateOut"][];
+            /** Daily */
+            daily: components["schemas"]["DayOut"][];
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** End Reasons */
+            end_reasons: {
+                [key: string]: number;
+            };
+            /** Error Rate */
+            error_rate: number | null;
+            /** Errors By Stage */
+            errors_by_stage: {
+                [key: string]: number;
+            };
+            /** Retention Days */
+            retention_days: number;
+            /** Sentiments */
+            sentiments: {
+                [key: string]: number;
+            };
+            /** Silence Pct */
+            silence_pct: number | null;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /** Talk Bot Pct */
+            talk_bot_pct: number | null;
+            /** Talk User Pct */
+            talk_user_pct: number | null;
+            /** Topics */
+            topics: [
+                string,
+                number
+            ][];
+        };
         /** CandidateOut */
         CandidateOut: {
             /**
@@ -5109,6 +5323,31 @@ export interface components {
             /** Prompt Tokens */
             prompt_tokens: number;
         };
+        /** CheckOut */
+        CheckOut: {
+            /**
+             * Evidence
+             * @default
+             */
+            evidence: string;
+            /** Item */
+            item: string;
+            /** Result */
+            result?: ("uydu" | "uymadi" | "gecersiz") | null;
+            /** Turn */
+            turn?: number | null;
+        };
+        /** CheckRateOut */
+        CheckRateOut: {
+            /** Failed */
+            failed: number;
+            /** Item */
+            item: string;
+            /** Met */
+            met: number;
+            /** Not Applicable */
+            not_applicable: number;
+        };
         /** CollectionCreateIn */
         CollectionCreateIn: {
             /** Allowed Groups */
@@ -5288,6 +5527,18 @@ export interface components {
         ConversationsDeletedOut: {
             /** Deleted */
             deleted: number;
+        };
+        /** DayOut */
+        DayOut: {
+            /** Calls */
+            calls: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Errored */
+            errored: number;
         };
         /** DefinitionIO */
         DefinitionIO: {
@@ -6729,6 +6980,13 @@ export interface components {
             slug: string;
             /** Version */
             version: number;
+        };
+        /** PairOut */
+        PairOut: {
+            /** Avg Ms */
+            avg_ms: number | null;
+            /** Max Ms */
+            max_ms: number | null;
         };
         /** PhraseCheckOut */
         PhraseCheckOut: {
@@ -8508,6 +8766,22 @@ export interface components {
         ToolRulesOrderIn: {
             /** Ids */
             ids: string[];
+        };
+        /** TurnOut */
+        TurnOut: {
+            /** At Ms */
+            at_ms: number;
+            /** Interrupted */
+            interrupted: boolean;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /** Seq */
+            seq: number;
+            /** Text */
+            text: string;
         };
         /** UpgradeIn */
         UpgradeIn: {
@@ -16102,6 +16376,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PortalBatchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_calls_voice_calls_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+                assistant?: string | null;
+                end_reason?: ("client_left" | "silence" | "max_duration" | "error") | null;
+                sentiment?: ("olumlu" | "notr" | "olumsuz") | null;
+                errors?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    call_summary_voice_calls_summary_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+                assistant?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallStatsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    call_detail_voice_calls__call_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallDetailOut"];
                 };
             };
             /** @description Validation Error */

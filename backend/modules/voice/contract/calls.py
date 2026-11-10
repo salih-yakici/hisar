@@ -1,9 +1,121 @@
-"""Sesli görüşme analizi (SES S6b, ADR-089 ek 3): voice-worker'ın kuyruğu ve iş akışı adı, analiz durumları."""
+"""Sesli görüşme analizi ve analitiği (SES S6b, ADR-089 ek 3): voice-worker'ın kuyruğu ve iş akışı adı, analiz
+durumları; portalın okuma yüzü (`CallInsights`: liste, ayrıntı, özet)."""
 from __future__ import annotations
 
-__all__ = ["CALL_QUEUE", "CALL_WORKFLOW", "ANALYSIS_STATUSES", "CHECK_RESULTS"]
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from typing import Protocol
+from uuid import UUID
+
+__all__ = ["CALL_QUEUE", "CALL_WORKFLOW", "ANALYSIS_STATUSES", "CHECK_RESULTS", "CallFilter", "CallRow",
+           "CallTurnView", "CallDetail", "CallDay", "CallCheckRate", "CallStatsView", "CallInsights"]
 
 CALL_QUEUE = "voice-call"                  # BATCH_APP (hisar-voice) içinde, kurum başına bölümlü
 CALL_WORKFLOW = "voice.call_analysis"
 ANALYSIS_STATUSES = ("none", "pending", "done", "failed", "skipped")
 CHECK_RESULTS = ("uydu", "uymadi", "gecersiz")
+
+
+@dataclass(frozen=True)
+class CallFilter:
+    start: date                                # gün sınırları Europe/Istanbul
+    end: date
+    assistant: str | None = None               # asistanın kısa adı
+    end_reason: str | None = None
+    sentiment: str | None = None
+    errors_only: bool = False
+    limit: int = 50
+    offset: int = 0
+
+
+@dataclass(frozen=True)
+class CallRow:
+    id: UUID
+    assistant: str
+    actor: str
+    created_at: datetime
+    duration_s: float
+    turns: int
+    end_reason: str
+    errors: tuple[str, ...]
+    interruptions: int
+    latency_avg_ms: int | None
+    analysis_status: str
+    sentiment: str | None
+    quality_score: float | None
+
+
+@dataclass(frozen=True)
+class CallTurnView:
+    seq: int
+    role: str                                  # user · assistant
+    text: str
+    at_ms: int
+    interrupted: bool
+
+
+@dataclass(frozen=True)
+class CallDetail:
+    call: CallRow
+    stt: tuple[int | None, int | None]
+    llm: tuple[int | None, int | None]
+    tts: tuple[int | None, int | None]
+    user_talk_s: float | None
+    bot_talk_s: float | None
+    latency_p95_ms: int | None
+    summary: str | None
+    topics: tuple[str, ...]
+    reason: str | None
+    checklist: tuple[dict, ...]                # {item, result?, evidence?, turn?}
+    analysis_error: str | None
+    purged: bool                               # saklama süresi doldu: turlar ve analiz metni silindi
+    turns: tuple[CallTurnView, ...] = ()
+
+
+@dataclass(frozen=True)
+class CallDay:
+    day: date
+    calls: int
+    errored: int
+
+
+@dataclass(frozen=True)
+class CallCheckRate:
+    item: str
+    met: int
+    failed: int
+    not_applicable: int
+
+
+@dataclass(frozen=True)
+class CallStatsView:
+    calls: int
+    avg_duration_s: float | None
+    avg_turns: float | None
+    error_rate: float | None                   # en az bir hatası olan görüşme / görüşme
+    errors_by_stage: dict[str, int]            # stt · llm · tts · other → hatalı görüşme sayısı
+    avg_stt_ms: int | None
+    avg_llm_ms: int | None
+    avg_tts_ms: int | None
+    avg_latency_ms: int | None
+    avg_interruptions: float | None
+    talk_user_pct: float | None                # konuşma süresinin görüşme süresine oranı
+    talk_bot_pct: float | None
+    silence_pct: float | None
+    avg_quality: float | None
+    analyzed: int
+    end_reasons: dict[str, int] = field(default_factory=dict)
+    sentiments: dict[str, int] = field(default_factory=dict)
+    topics: tuple[tuple[str, int], ...] = ()
+    checks: tuple[CallCheckRate, ...] = ()
+    daily: tuple[CallDay, ...] = ()
+
+
+class CallInsights(Protocol):
+    """Kurumun sesli görüşmeleri (RLS). Ayrıntıyı okumak denetim kaydı yazar (`voice.call_viewed`, kim)."""
+
+    async def list(self, tenant_id: UUID, f: CallFilter) -> tuple[list[CallRow], int]: ...
+
+    async def get(self, tenant_id: UUID, call_id: UUID, viewer: str) -> CallDetail | None: ...
+
+    async def stats(self, tenant_id: UUID, start: date, end: date, assistant: str | None = None) -> CallStatsView: ...

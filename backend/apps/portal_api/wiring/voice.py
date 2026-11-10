@@ -26,12 +26,13 @@ from modules.platform.contract import ApiKeyIdentity, CallKeys
 from modules.voice.adapters.engines import build_engines
 from modules.voice.adapters.http_watermark import HttpWatermarker
 from modules.voice.adapters.pg_batches import PgBatchStore
+from modules.voice.adapters.pg_call_insights import PgCallInsights
 from modules.voice.adapters.pg_lexicon import CachedLexicon, PgLexiconStore
 from modules.voice.adapters.pg_library import PgDesignCandidates, PgVoiceStore
 from modules.voice.adapters.pg_syntheses import PgSynthesisLog
 from modules.voice.adapters.s3_audio import S3AudioObjects
 from modules.voice.adapters.yaml_voices import load_voices
-from modules.voice.contract import Batches, Consent, Lexicon, Speech, VoiceDesign, VoiceLibrary
+from modules.voice.contract import Batches, CallInsights, Consent, Lexicon, Speech, VoiceDesign, VoiceLibrary
 from modules.voice.services.batch_service import BatchService
 from modules.voice.services.consent_service import ConsentService
 from modules.voice.services.design_service import DesignService
@@ -180,3 +181,8 @@ def get_voice_tickets(request: Request) -> RedisVoiceTickets:
 
 def get_voice_limits(request: Request) -> PgTenantLimits:
     return _limits(request.app.state)
+
+
+def get_call_insights(request: Request) -> CallInsights:
+    """Analitik › Sesli görüşmeler (SES S6b): okuma; ayrıntı denetim kaydıyla."""
+    return PgCallInsights(request.app.state.sessions, PgAuditLog)
