@@ -39,7 +39,7 @@ export function VoiceTryPanel({ assistant }: { assistant: Assistant }) {
         )}
       </div>
 
-      <VoiceCallView call={call} showMetrics />
+      <VoiceCallView call={call} showMetrics orb={<MicIcon aria-hidden className="size-8" />} />
     </div>
   )
 }

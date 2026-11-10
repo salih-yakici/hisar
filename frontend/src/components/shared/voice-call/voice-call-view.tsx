@@ -1,6 +1,8 @@
 /** Sesli görüşmenin gövdesi: hata, durum satırı, araya girme, (isteğe bağlı) tur süreleri ve canlı yazı. */
+import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import type { VoiceCall } from "./use-voice-call"
+import { VoiceOrb } from "./voice-orb"
 
 export function VoiceCallStatus({ call }: { call: VoiceCall }) {
   const { t } = useTranslation()
@@ -18,11 +20,26 @@ export function VoiceCallStatus({ call }: { call: VoiceCall }) {
         : null
 }
 
-export function VoiceCallView({ call, showMetrics = false }: { call: VoiceCall; showMetrics?: boolean }) {
+export function VoiceCallView({
+  call,
+  showMetrics = false,
+  orb,
+}: {
+  call: VoiceCall
+  showMetrics?: boolean
+  /** Kürenin ortası (ör. asistanın avatarı); görüşme başlayınca küre gösterilir. */
+  orb?: ReactNode
+}) {
   const { t } = useTranslation()
   const { phase, speaker, error, interruptions, metrics, lines } = call
   return (
     <>
+      {phase !== "idle" && (
+        <div className="flex justify-center py-2">
+          <VoiceOrb call={call}>{orb}</VoiceOrb>
+        </div>
+      )}
+
       {error && (
         <p
           role="alert"
@@ -33,11 +50,11 @@ export function VoiceCallView({ call, showMetrics = false }: { call: VoiceCall; 
       )}
 
       {phase !== "idle" && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
           <span className="flex items-center gap-2" aria-live="polite">
             <span
               aria-hidden
-              className={`size-2 rounded-full ${phase === "live" ? (speaker === "none" ? "bg-voice" : "bg-voice motion-safe:animate-pulse") : "bg-muted-foreground/40"}`}
+              className={`size-2 rounded-full ${phase !== "live" ? "bg-muted-foreground/40" : speaker === "user" ? "bg-primary" : "bg-voice"}`}
             />
             <VoiceCallStatus call={call} />
           </span>

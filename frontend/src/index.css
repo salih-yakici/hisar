@@ -246,6 +246,66 @@
   animation: helix-breathe 3s ease-in-out infinite;
 }
 
+/* Sesli görüşme küresi (voice-orb.tsx): --lvl (0…1) her karede JS'ten; renk duruma göre. Asistan ses rengi (magenta),
+   kullanıcı birincil, bekleme sönük ses rengi, bağlanma / bitiş sönük. Azaltılmış harekette --lvl 0 kalır ve aşağıdaki
+   genel kural nefes / dönmeyi durdurur. */
+.voice-orb {
+  --lvl: 0;
+  --orb: color-mix(in oklab, var(--voice) 70%, var(--muted-foreground));
+}
+.voice-orb[data-state="speaking"] {
+  --orb: var(--voice);
+}
+.voice-orb[data-state="listening"] {
+  --orb: var(--primary);
+}
+.voice-orb[data-state="idle"],
+.voice-orb[data-state="connecting"],
+.voice-orb[data-state="ended"] {
+  --orb: var(--muted-foreground);
+}
+.voice-orb-core {
+  background: radial-gradient(circle at 35% 30%, color-mix(in oklab, var(--orb) 70%, white), var(--orb));
+  box-shadow: 0 0 calc(12px + var(--lvl) * 36px) color-mix(in oklab, var(--orb) 45%, transparent);
+  transform: scale(calc(1 + var(--lvl) * 0.12));
+  transition: background-color 300ms;
+}
+.voice-orb-ring {
+  background: color-mix(in oklab, var(--orb) 18%, transparent);
+  opacity: calc(0.35 + var(--lvl) * 0.65);
+}
+.voice-orb-ring-outer {
+  transform: scale(calc(0.78 + var(--lvl) * 0.22));
+}
+.voice-orb-ring-inner {
+  transform: scale(calc(0.9 + var(--lvl) * 0.1));
+}
+.voice-orb-spin {
+  border-color: color-mix(in oklab, var(--orb) 55%, transparent);
+  opacity: 0;
+}
+.voice-orb[data-state="connecting"] .voice-orb-spin {
+  opacity: 1;
+  animation: voice-orb-spin 2.4s linear infinite;
+}
+.voice-orb[data-state="waiting"] .voice-orb-ring-outer {
+  animation: voice-orb-breathe 3s ease-in-out infinite;
+}
+@keyframes voice-orb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes voice-orb-breathe {
+  0%,
+  100% {
+    transform: scale(0.8);
+  }
+  50% {
+    transform: scale(0.9);
+  }
+}
+
 /* Ayarlar (MA): arama sonucundan gelinen ayar kısa süre vurgulanır (ayarlar.tsx, data-vurgu) */
 [data-vurgu] {
   border-radius: 0.75rem;

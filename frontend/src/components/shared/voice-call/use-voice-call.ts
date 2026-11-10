@@ -1,7 +1,7 @@
 /** Sesli görüşme (SES S6, ADR-089): mikrofon → voice-agent görüşmesinin durumu — kim konuşuyor, canlı yazı, tur
  * süreleri, araya girme, hata. Bilet alma dışarıdan verilir (sihirbaz, Playground, Sohbet aynı hook'u kullanır);
  * görüşme metni saklanmaz. */
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type RefObject } from "react"
 import { useTranslation } from "react-i18next"
 import { PipecatClient } from "@pipecat-ai/client-js"
 import { errorMessage, messageForCode } from "@/lib/errors"
@@ -20,6 +20,10 @@ import { HisarVoiceTransport, VoiceCallError, type VoiceTicket } from "@/lib/voi
 export type VoicePhase = "idle" | "connecting" | "live" | "ended"
 export type VoiceSpeaker = "none" | "user" | "bot"
 
+/** Anlık ses seviyeleri (0…1): kullanıcının mikrofonu ve çalan asistan sesi. Ref: saniyede onlarca güncelleme
+ * React'i yeniden çizdirmez; animasyon kendi karesinde okur. */
+export type VoiceLevels = { user: number; bot: number }
+
 export type VoiceCall = {
   phase: VoicePhase
   speaker: VoiceSpeaker
@@ -27,6 +31,7 @@ export type VoiceCall = {
   metrics: TurnMetrics
   interruptions: number
   error: string | null
+  levels: RefObject<VoiceLevels>
   start: () => Promise<void>
   end: () => Promise<void>
 }
@@ -36,6 +41,7 @@ export function useVoiceCall(startSession: () => Promise<VoiceTicket>): VoiceCal
   const client = useRef<PipecatClient | null>(null)
   const botSpeaking = useRef(false)
   const segments = useRef(new Set<number>())
+  const levels = useRef<VoiceLevels>({ user: 0, bot: 0 })
   const [phase, setPhase] = useState<VoicePhase>("idle")
   const [speaker, setSpeaker] = useState<VoiceSpeaker>("none")
   const [lines, setLines] = useState<Line[]>([])
@@ -76,6 +82,8 @@ export function useVoiceCall(startSession: () => Promise<VoiceTicket>): VoiceCal
             const text = botSegmentText(d, segments.current)
             if (text) setLines((l) => appendLine(l, "bot", text))
           },
+          onLocalAudioLevel: (level) => (levels.current.user = level),
+          onRemoteAudioLevel: (level) => (levels.current.bot = level),
           onMetrics: (d) => setMetrics((m) => mergeMetrics(m, d)),
           onError: (m) => {
             const raw = (m.data as { error?: string } | undefined)?.error
@@ -86,6 +94,7 @@ export function useVoiceCall(startSession: () => Promise<VoiceTicket>): VoiceCal
           },
           onDisconnected: () => {
             botSpeaking.current = false
+            levels.current = { user: 0, bot: 0 }
             setSpeaker("none")
             setPhase("ended")
           },
@@ -120,5 +129,5 @@ export function useVoiceCall(startSession: () => Promise<VoiceTicket>): VoiceCal
     client.current = null
   }
 
-  return { phase, speaker, lines, metrics, interruptions, error, start, end }
+  return { phase, speaker, lines, metrics, interruptions, error, levels, start, end }
 }

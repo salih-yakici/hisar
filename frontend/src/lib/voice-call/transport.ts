@@ -8,9 +8,10 @@
  * (sunucunun `interruption` çerçevesi) kuyruk boşaltılır. Bilet URL'de (`?t=`), tek kullanımlık.
  */
 import { RTVIError, RTVIMessage, Transport, UnsupportedFeatureError } from "@pipecat-ai/client-js"
-import type { MediaSupport, PipecatClientOptions, Tracks, TransportState } from "@pipecat-ai/client-js"
+import type { MediaSupport, Participant, PipecatClientOptions, Tracks, TransportState } from "@pipecat-ai/client-js"
 
 import { decodeFrame, encodeAudio, encodeMessage } from "./frames"
+import { levelOf } from "./level"
 
 export const MIC_RATE = 16_000
 const WORKLET_URL = "/voice-call/mic-worklet.js"
@@ -31,12 +32,25 @@ export class VoiceCallError extends RTVIError {
 /** Gelen PCM'i (16 bit, tek kanal) aralıksız sırayla çalar; `flush` çalan ve bekleyeni durdurur. */
 class Player {
   private ctx: AudioContext | null = null
+  private analyser: AnalyserNode | null = null
+  private probe = new Float32Array(512)
   private next = 0
   private readonly playing = new Set<AudioBufferSourceNode>()
 
   async start() {
     this.ctx = new AudioContext()
     if (this.ctx.state === "suspended") await this.ctx.resume()
+    // Çalan sesin seviyesi (animasyon): kaynaklar çözümleyiciden hoparlöre
+    this.analyser = this.ctx.createAnalyser()
+    this.analyser.fftSize = this.probe.length
+    this.analyser.connect(this.ctx.destination)
+  }
+
+  /** Şu an çalan sesin seviyesi (0…1). */
+  level(): number {
+    if (!this.analyser) return 0
+    this.analyser.getFloatTimeDomainData(this.probe)
+    return levelOf(this.probe)
   }
 
   enqueue(pcm: Uint8Array, sampleRate: number) {
@@ -48,7 +62,7 @@ class Player {
     for (let i = 0; i < samples.length; i++) channel[i] = samples[i] / 0x8000
     const source = ctx.createBufferSource()
     source.buffer = buffer
-    source.connect(ctx.destination)
+    source.connect(this.analyser ?? ctx.destination)
     this.next = Math.max(this.next, ctx.currentTime + 0.02)
     source.start(this.next)
     this.next += buffer.duration
@@ -70,10 +84,14 @@ class Player {
 
   async stop() {
     this.flush()
+    this.analyser = null
     await this.ctx?.close()
     this.ctx = null
   }
 }
+
+const BOT: Participant = { id: "bot", name: "bot", local: false }
+const LEVEL_MS = 50
 
 export type VoiceConnectParams = { url: string }
 
@@ -87,6 +105,7 @@ export class HisarVoiceTransport extends Transport {
   private node: AudioWorkletNode | null = null
   private readonly player = new Player()
   private micOn = true
+  private levelTimer: ReturnType<typeof setInterval> | null = null
 
   constructor() {
     super()
@@ -144,6 +163,8 @@ export class HisarVoiceTransport extends Transport {
     ws.onmessage = (ev) => this.receive(ev.data)
     ws.onerror = null
     ws.onclose = (ev) => void this.closed(ev.code)
+    // Seviyeler client-js'in kendi olaylarıyla (onLocalAudioLevel / onRemoteAudioLevel): animasyon
+    this.levelTimer = setInterval(() => this._callbacks.onRemoteAudioLevel?.(this.player.level(), BOT), LEVEL_MS)
     this.state = "connected"
     this._callbacks.onConnected?.()
   }
@@ -233,7 +254,9 @@ export class HisarVoiceTransport extends Transport {
     await ctx.audioWorklet.addModule(WORKLET_URL)
     const node = new AudioWorkletNode(ctx, "hisar-mic")
     node.port.onmessage = (ev: MessageEvent<ArrayBuffer>) => {
-      if (this._state === "ready" && this.micOn) this.send(encodeAudio(ev.data, MIC_RATE))
+      if (this._state !== "ready" || !this.micOn) return
+      this.send(encodeAudio(ev.data, MIC_RATE))
+      this._callbacks.onLocalAudioLevel?.(levelOf(new Int16Array(ev.data), 0x8000))
     }
     ctx.createMediaStreamSource(this.stream!).connect(node)
     this.micCtx = ctx
@@ -264,6 +287,8 @@ export class HisarVoiceTransport extends Transport {
   }
 
   private async release() {
+    if (this.levelTimer) clearInterval(this.levelTimer)
+    this.levelTimer = null
     this.node?.disconnect()
     this.node = null
     await this.micCtx?.close()
