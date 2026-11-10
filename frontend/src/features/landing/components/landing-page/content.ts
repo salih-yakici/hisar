@@ -84,7 +84,7 @@ export const SERVICES: Card[] = [
   },
   { icon: NetworkIcon, title: k("Knowledge Layer"), body: k("Kurum bilgisi, yetkiyle."), soon: true },
   { icon: WaypointsIcon, title: "GraphRAG", body: k("Graf tabanlı arama; ilişkileri izleyen cevap."), soon: true },
-  { icon: AudioLinesIcon, title: k("Voice Assistants"), body: k("ASR, TTS ve sesli agent."), soon: true },
+  { icon: AudioLinesIcon, title: k("Voice Assistants"), body: k("ASR, TTS ve sesli agent.") },
   { icon: BlocksIcon, title: k("Araç kataloğu"), body: k("Hazır açık kaynak araçlar, tek tıkla."), soon: true },
   { icon: StoreIcon, title: k("Partner marketplace"), body: k("Partner ajanları, sektörel çözümler."), soon: true },
   { icon: FlaskConicalIcon, title: k("FineTune Lab"), body: k("Kuruma özel model."), soon: true },
@@ -106,7 +106,7 @@ export const MODEL_SHELF: (Availability & { name: string })[] = [
   { name: "Embedding" },
   { name: "Reranker" },
   { name: "Guardrail" },
-  { name: k("Ses modelleri"), soon: true },
+  { name: k("Ses modelleri") },
   { name: k("Kod ve agent modelleri"), soon: true },
   { name: k("Kuruma özel modeller"), soon: true },
   { name: k("Claude · Gemini · GPT, kontrollü"), soon: true },
@@ -139,7 +139,7 @@ export const LEVERAGE = [
   { title: k("Hazır şablonla başlar"), body: k("Departman asistanı günler içinde devreye girer.") },
   { title: k("Kendi agent'ını tasarlar"), body: k("İlk sonuçtan sonra kendi süreçlerine yeni agent'lar kurar.") },
   { title: k("Kullanım büyür"), body: k("Her yeni agent daha fazla süreci otomatikleştirir.") },
-  { title: k("Yeni servisler açılır"), body: k("Ses, GraphRAG gibi yeni yapı taşları ihtiyaçla gelir.") },
+  { title: k("Yeni servisler açılır"), body: k("GraphRAG, FineTune Lab gibi yeni yapı taşları ihtiyaçla gelir.") },
 ]
 
 export const CATALOG: { tier: string; note: string; groups: { title: string; tools: string }[] }[] = [
