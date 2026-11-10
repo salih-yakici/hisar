@@ -1,19 +1,27 @@
-"""Sesli görüşme kaydı (SES S6): voice-agent özeti iç uca görüşmenin anahtarıyla gönderir; kurum ve kişi anahtardan,
-özet doğrulanır (içerik alanı yok, hata kodları süzülür); kayıt yoksa 503. Görüşme anahtarı taze ve önbelleksiz."""
+"""Sesli görüşme kaydı (SES S6, S6b): voice-agent özeti iç uca görüşmenin anahtarıyla gönderir; kurum ve kişi
+anahtardan, özet doğrulanır (hata kodları süzülür; turlar ve konuşma ölçüleri platform tavanlarıyla); kayıt yoksa 503.
+Görüşme anahtarı taze ve önbelleksiz. Saklama işi kurumun süresiyle, bir kiracının hatası diğerini durdurmaz."""
 import uuid
 
 import pytest
 
 from hisar_core.errors import AppError
+from hisar_core.limits import Limit
 from modules.platform.adapters.call_keys import PlatformCallKeys
 from modules.platform.contract import CALL_KEY_TTL_S
-from modules.voice.domain.calls import parse_summary
+from modules.voice.domain.calls import Turn, parse_summary
+from modules.voice.services.call_service import CallRecorder, CallRetention
 from tests.modules.platform.test_batch_key import Cache, Issuer
 from tests.modules.voice.test_speech_api import AUTH, T, _client
 
 SUMMARY = {"assistant": "destek", "duration_s": 42.37, "turns": 3, "end_reason": "silence",
            "stt": {"avg_ms": 210, "max_ms": 400}, "llm": {"avg_ms": 900.4, "max_ms": None}, "tts": {},
-           "errors": ["budget_exceeded", "Kişi adı: Ali", 7, "a", "b", "c", "d"], "transcript": "merhaba"}
+           "errors": ["budget_exceeded", "Kişi adı: Ali", 7, "stt:a", "b"], "transcript": "merhaba"}
+TRANSCRIPT = [{"role": "assistant", "text": "Merhaba, nasıl  yardımcı olabilirim?", "at_ms": 400},
+              {"role": "user", "text": "Yıllık izin kaç gün?", "at_ms": 3100},
+              {"role": "user", "text": "   ", "at_ms": 3200}, {"role": "bot", "text": "x", "at_ms": 1},
+              {"role": "assistant", "text": "On dört gün.", "at_ms": 5200, "interrupted": True},
+              {"role": "user", "text": "Teşekkürler", "at_ms": -5}]
 
 
 class Calls:
@@ -22,16 +30,71 @@ class Calls:
 
     async def record(self, tenant_id, actor, call):
         self.saved.append((tenant_id, actor, call))
+        return uuid.uuid4()
+
+    async def purge_transcripts(self, tenant_id, older_than_days):
+        if older_than_days == 0:
+            raise RuntimeError("bozuk kiracı")
+        self.saved.append((tenant_id, older_than_days))
+        return 2
+
+
+class Limits:
+    def __init__(self, values):
+        self.values = values
+
+    async def get(self, tenant_id, limit):
+        return self.values.get((tenant_id, limit), self.values.get(limit))
 
 
 def test_summary_is_validated_and_content_free():
     s = parse_summary(SUMMARY)
     assert (s.duration_s, s.turns, s.stt, s.llm, s.tts) == (42.4, 3, (210, 400), (900, None), (None, None))
-    assert s.errors == ("budget_exceeded", "a", "b")       # ilk beşten geçerliler and not hasattr(s, "transcript")
+    assert s.errors == ("budget_exceeded", "stt:a", "b")
+    assert s.transcript == () and (s.user_talk_s, s.interruptions, s.latency) == (None, 0, (None, None))
     for bad in ({**SUMMARY, "end_reason": "x"}, {**SUMMARY, "assistant": ""}, {**SUMMARY, "turns": "çok"},
                 {**SUMMARY, "duration_s": 9999}):
         with pytest.raises(AppError):
             parse_summary(bad)
+
+
+def test_turns_and_speech_metrics_are_validated_and_capped():
+    s = parse_summary({**SUMMARY, "transcript": TRANSCRIPT, "talk": {"user_s": 12.34, "bot_s": -1},
+                       "interruptions": 2, "latency": {"avg_ms": 1150.6, "p95_ms": 1900}})
+    assert s.transcript == (Turn("assistant", "Merhaba, nasıl yardımcı olabilirim?", 400),
+                            Turn("user", "Yıllık izin kaç gün?", 3100),
+                            Turn("assistant", "On dört gün.", 5200, True))
+    assert (s.user_talk_s, s.bot_talk_s, s.interruptions, s.latency) == (12.3, None, 2, (1150, 1900))
+    capped = parse_summary({**SUMMARY, "transcript": TRANSCRIPT}, turns_max=5, chars_max=40)
+    assert [t.text for t in capped.transcript] == ["Merhaba, nasıl yardımcı olabilirim?", "Yıllı"]
+    assert len(parse_summary({**SUMMARY, "transcript": TRANSCRIPT}, turns_max=1).transcript) == 1
+
+
+async def test_recorder_uses_platform_caps():
+    calls = Calls()
+    t = uuid.uuid4()
+    await CallRecorder(calls, Limits({Limit.VOICE_CALL_TURNS_MAX: 2, Limit.VOICE_CALL_TRANSCRIPT_CHARS: 1000})
+                       ).record(t, "u-1", {**SUMMARY, "transcript": TRANSCRIPT})
+    tenant, actor, call = calls.saved[0]
+    assert (tenant, actor, len(call.transcript)) == (t, "u-1", 2)
+
+
+async def test_retention_runs_per_tenant_with_its_days():
+    a, b, c = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+
+    class Dir:
+        async def tenant_ids(self):
+            return [a, b, c]
+    calls = Calls()
+    limits = Limits({Limit.VOICE_CALL_RETENTION_DAYS: 30, (b, Limit.VOICE_CALL_RETENTION_DAYS): 365,
+                     (c, Limit.VOICE_CALL_RETENTION_DAYS): -1})
+    real = calls.purge_transcripts
+
+    async def purge(tenant_id, days):
+        return await real(tenant_id, 0 if tenant_id == c else days)
+    calls.purge_transcripts = purge
+    assert await CallRetention(Dir(), calls, limits).run() == 4
+    assert calls.saved == [(a, 30), (b, 365)]
 
 
 async def test_internal_endpoint_records_with_the_key_identity():
@@ -39,7 +102,8 @@ async def test_internal_endpoint_records_with_the_key_identity():
     calls = Calls()
     async with client as c:
         assert (await c.post("/internal/voice/calls", headers=AUTH, json=SUMMARY)).status_code == 503
-        c._transport.app.state.calls = calls
+        c._transport.app.state.calls = CallRecorder(calls, Limits({Limit.VOICE_CALL_TURNS_MAX: 400,
+                                                                   Limit.VOICE_CALL_TRANSCRIPT_CHARS: 100_000}))
         assert (await c.post("/internal/voice/calls", json=SUMMARY)).status_code == 401
         assert (await c.post("/internal/voice/calls", headers=AUTH, json=[1])).status_code == 422
         assert (await c.post("/internal/voice/calls", headers=AUTH,

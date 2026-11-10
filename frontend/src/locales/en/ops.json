@@ -368,5 +368,9 @@
   "Analize giden transkript (karakter)": "Transcript sent to analysis (characters)",
   "Ses tasarlama: saatte aday": "Voice design: candidates per hour",
   "Aynı anda sesli görüşme": "Concurrent voice calls",
-  "Sesli görüşme üst süresi (dk)": "Voice call maximum length (min)"
+  "Sesli görüşme üst süresi (dk)": "Voice call maximum length (min)",
+  "Sesli görüşme metni saklama": "Voice call transcript retention",
+  "Sesli görüşme analizi (1 açık, 0 kapalı)": "Voice call analysis (1 on, 0 off)",
+  "Sesli görüşmede saklanan en çok tur": "Max stored turns per voice call",
+  "Sesli görüşmenin saklanan metni (karakter)": "Stored voice call transcript (characters)"
 }

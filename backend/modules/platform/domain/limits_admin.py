@@ -47,6 +47,7 @@ GROUPS: dict[str, tuple[Limit, ...]] = {
               Limit.TASK_FULL_MIN_AUTO_WRITES, Limit.TASK_FULL_MAX_FAILURE_PCT, Limit.TASK_FULL_MAX_LOWERINGS,
               Limit.TASK_FULL_MIN_SCORE, Limit.TASK_FULL_AUTONOMY_ALLOWED, Limit.TASK_TPM,
               Limit.TASK_RUN_MAX_SPEND_CENTS, Limit.TASK_MEMORY_ITEMS),
+    "voice": (Limit.VOICE_CALL_RETENTION_DAYS, Limit.VOICE_CALL_ANALYSIS),
 }
 HISTORY = 20
 

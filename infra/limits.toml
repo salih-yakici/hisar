@@ -18,6 +18,8 @@ voice_batch_concurrency = 1         # SES S5 (global): aynı anda işlenen toplu
 voice_batch_window_start = 22       # SES S5 (global): gece penceresi başı, İstanbul saati (0–23)
 voice_batch_window_end = 6          # SES S5 (global): gece penceresi sonu, İstanbul saati (0–23)
 voice_batch_analysis_chars = 24000  # SES S5 (global): analize giden transkriptin en çok karakteri (fazlası kesilir)
+voice_call_turns_max = 400          # SES S6b (global): görüşmede saklanan en çok tur
+voice_call_transcript_chars = 100000  # SES S6b (global): görüşmenin saklanan metni (karakter); fazlası kırpılır
 
 [tenant]
 collections_per_tenant = 10          # kurumun açabileceği koleksiyon (bilgi tabanı) sayısı
@@ -157,6 +159,8 @@ voice_consent_link_hours = 72       # SES S4: ses sahibine giden rıza bağlant�
 voice_synthesis_retention_days = 365  # SES S4b: seslendirme kaydı (kim, hangi ses, süre; metin yok) saklama süresi
 voice_calls_concurrent_per_tenant = 3  # SES S6: kurumda aynı anda sesli görüşme (Sesli dene, sonra telefon)
 voice_call_max_minutes = 10         # SES S6: görüşme üst süresi; asistanın "en uzun görüşme" ayarı bunu aşamaz
+voice_call_retention_days = 30      # SES S6b: görüşme metni ve analizi (denetim izi) bundan sonra silinir; üst veri kalır
+voice_call_analysis = 1             # SES S6b: görüşme bitince analiz (özet, duygu, konu, kontrol listesi); 0 = kapalı
 voice_design_candidates_per_hour = 30  # ses tasarlama: kurumun saatte üretebileceği aday (GPU'yu korur)
 voice_batch_files_max = 50          # SES S5: toplu işte en çok kayıt (her biri stt_file_max_bytes sınırında)
 voice_batches_per_tenant = 5        # SES S5: kurumda aynı anda bitmemiş (taslak, bekleyen, işlenen) toplu iş

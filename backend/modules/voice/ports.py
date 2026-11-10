@@ -27,6 +27,7 @@ from modules.voice.contract import (
     VoiceDraft,
     VoiceProfile,
 )
+from modules.voice.domain.calls import CallSummary
 
 
 class Transcriber(Protocol):
@@ -301,3 +302,13 @@ class DesignCandidates(Protocol):
     async def drop(self, tenant_id: UUID, candidate_id: UUID) -> None: ...
 
     async def expired(self, tenant_id: UUID, older_than: datetime) -> list[tuple[UUID, str]]: ...
+
+
+class CallLog(Protocol):
+    """Sesli görüşme kaydı (RLS; SES S6, S6b): üst veri ve turlar aynı transaction'da."""
+
+    async def record(self, tenant_id: UUID, actor: str, call: CallSummary) -> UUID: ...
+
+    async def purge_transcripts(self, tenant_id: UUID, older_than_days: int) -> int:
+        """Süresi dolan görüşmelerin turları ve analiz metni silinir (üst veri, duygu ve puan kalır); sayı döner."""
+        ...

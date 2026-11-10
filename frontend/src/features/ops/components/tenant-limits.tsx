@@ -19,6 +19,7 @@ const GROUPS: Record<string, string> = {
   content: k("Doküman, asistan, araç"),
   account: k("Hesap"),
   tasks: k("Otonom görevler"),
+  voice: k("Ses"),
 }
 
 /** Kapasite (ADR-087): eşzamanlılık, sıra ve hız — darboğazda ilk bakılanlar en üstte. */

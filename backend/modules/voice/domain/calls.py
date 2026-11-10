@@ -1,4 +1,5 @@
-"""Sesli görüşme kaydı (SES S6, ADR-089): voice-agent'ın gönderdiği özetin doğrulanması. İçerik yok."""
+"""Sesli görüşme kaydı (SES S6, ADR-089; S6b ek 3): voice-agent'ın gönderdiği özetin doğrulanması — üst veri, konuşma
+ölçüleri ve turlar (denetim izi; metin tavanı `voice_call_turns_max` / `voice_call_transcript_chars`)."""
 from __future__ import annotations
 
 import re
@@ -7,7 +8,17 @@ from dataclasses import dataclass
 from hisar_core.errors import AppError
 
 END_REASONS = ("client_left", "silence", "max_duration", "error")
+ROLES = ("user", "assistant")
+TURNS_MAX, TRANSCRIPT_CHARS = 400, 100_000
 _CODE = re.compile(r"[a-z0-9_:]{1,60}")
+
+
+@dataclass(frozen=True)
+class Turn:
+    role: str                                    # user · assistant
+    text: str
+    at_ms: int                                   # görüşme başından
+    interrupted: bool = False
 
 
 @dataclass(frozen=True)
@@ -20,6 +31,11 @@ class CallSummary:
     tts: tuple[int | None, int | None]
     end_reason: str
     errors: tuple[str, ...]
+    user_talk_s: float | None = None
+    bot_talk_s: float | None = None
+    interruptions: int = 0
+    latency: tuple[int | None, int | None] = (None, None)    # kullanıcı susunca ilk ses: (ortalama, p95) ms
+    transcript: tuple[Turn, ...] = ()
 
 
 def _pair(raw: object) -> tuple[int | None, int | None]:
@@ -30,7 +46,29 @@ def _pair(raw: object) -> tuple[int | None, int | None]:
     return ms(d.get("avg_ms")), ms(d.get("max_ms"))
 
 
-def parse_summary(raw: dict) -> CallSummary:
+def _seconds(v: object, ceiling: float) -> float | None:
+    return round(float(v), 1) if isinstance(v, int | float) and not isinstance(v, bool) and 0 <= v <= ceiling else None
+
+
+def parse_turns(raw: object, turns_max: int, chars_max: int) -> tuple[Turn, ...]:
+    """Geçerli turlar sırasıyla; boş metin atlanır, tavanı aşan tur ve metin kırpılır."""
+    out: list[Turn] = []
+    used = 0
+    for t in raw if isinstance(raw, list) else []:
+        if len(out) >= turns_max or used >= chars_max:
+            break
+        if not isinstance(t, dict) or t.get("role") not in ROLES or not isinstance(t.get("text"), str):
+            continue
+        text = " ".join(t["text"].split())[: chars_max - used]
+        at = t.get("at_ms")
+        if not text or not isinstance(at, int) or isinstance(at, bool) or not 0 <= at <= 7_200_000:
+            continue
+        used += len(text)
+        out.append(Turn(t["role"], text, at, t.get("interrupted") is True))
+    return tuple(out)
+
+
+def parse_summary(raw: dict, turns_max: int = TURNS_MAX, chars_max: int = TRANSCRIPT_CHARS) -> CallSummary:
     assistant = str(raw.get("assistant") or "")
     reason = raw.get("end_reason")
     try:
@@ -40,6 +78,14 @@ def parse_summary(raw: dict) -> CallSummary:
     valid = 1 <= len(assistant) <= 80 and reason in END_REASONS and 0 <= duration <= 7200 and 0 <= turns <= 10_000
     if not valid:
         raise AppError("validation_error", 422, "Görüşme özeti geçersiz")
-    errors = tuple(e for e in (raw.get("errors") or [])[:5] if isinstance(e, str) and _CODE.fullmatch(e))
-    return CallSummary(assistant, round(duration, 1), turns, _pair(raw.get("stt")), _pair(raw.get("llm")),
-                       _pair(raw.get("tts")), reason, errors)
+    errors = tuple(e for e in (raw.get("errors") or [])[:20] if isinstance(e, str) and _CODE.fullmatch(e))
+    talk = raw.get("talk") if isinstance(raw.get("talk"), dict) else {}
+    latency = raw.get("latency") if isinstance(raw.get("latency"), dict) else {}
+    interruptions = raw.get("interruptions")
+    return CallSummary(
+        assistant, round(duration, 1), turns, _pair(raw.get("stt")), _pair(raw.get("llm")), _pair(raw.get("tts")),
+        reason, errors, _seconds(talk.get("user_s"), 7200), _seconds(talk.get("bot_s"), 7200),
+        interruptions if isinstance(interruptions, int) and not isinstance(interruptions, bool)
+        and 0 <= interruptions <= 10_000 else 0,
+        _pair({"avg_ms": latency.get("avg_ms"), "max_ms": latency.get("p95_ms")}),
+        parse_turns(raw.get("transcript"), turns_max, chars_max))

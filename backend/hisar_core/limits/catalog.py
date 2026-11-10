@@ -171,6 +171,10 @@ class Limit(StrEnum):
     VOICE_DESIGN_CANDIDATES_PER_HOUR = "voice_design_candidates_per_hour"   # ses tasarlama: saatte aday
     VOICE_CALLS_CONCURRENT_PER_TENANT = "voice_calls_concurrent_per_tenant"   # SES S6: aynı anda sesli görüşme
     VOICE_CALL_MAX_MINUTES = "voice_call_max_minutes"             # SES S6: görüşme üst süresi (dk)
+    VOICE_CALL_RETENTION_DAYS = "voice_call_retention_days"       # SES S6b: görüşme metni ve analizi saklama (gün)
+    VOICE_CALL_ANALYSIS = "voice_call_analysis"                   # SES S6b: görüşme analizi (1 açık, 0 kapalı)
+    VOICE_CALL_TURNS_MAX = "voice_call_turns_max"                 # SES S6b (global): görüşmede saklanan en çok tur
+    VOICE_CALL_TRANSCRIPT_CHARS = "voice_call_transcript_chars"   # SES S6b (global): saklanan metin (karakter)
     VOICE_BATCH_FILES_MAX = "voice_batch_files_max"               # SES S5: toplu işte en çok kayıt
     VOICE_BATCHES_PER_TENANT = "voice_batches_per_tenant"         # SES S5: kurumda bitmemiş toplu iş
     VOICE_BATCH_RETENTION_DAYS = "voice_batch_retention_days"     # SES S5: ses, transkript ve analiz saklama (gün)
@@ -196,12 +200,14 @@ _GLOBAL = {
     Limit.VOICE_BATCH_WINDOW_START,
     Limit.VOICE_BATCH_WINDOW_END,
     Limit.VOICE_BATCH_ANALYSIS_CHARS,
+    Limit.VOICE_CALL_TURNS_MAX,
+    Limit.VOICE_CALL_TRANSCRIPT_CHARS,
 }
 
 
 # Açma / kapama bayrakları: yalnızca 0 ya da 1; iki kat kuralı uygulanmaz (0'ın iki katı 0, docs/11)
 FLAGS = frozenset({Limit.AGENT_FALLBACK_ENABLED, Limit.MARKETPLACE_ENABLED, Limit.TASK_FULL_AUTONOMY_ALLOWED,
-                   Limit.TASK_RESULT_EMAIL})
+                   Limit.TASK_RESULT_EMAIL, Limit.VOICE_CALL_ANALYSIS})
 # Platformun izin verdiği aralık (alt, üst): kurum değeri ve varsayılan bunun dışına çıkamaz. Ör. görev hata sınırı:
 # 0 "hiç durma" olurdu, 5'ten büyüğü hatalı görevin sürekli denemesi (TL, 2026-10-19).
 # Kademe 3'ün koruyucu eşikleri: kurum yalnızca sıkılaştırır (TL, O3 K3) — alt sınır varsayılan (puan, tekrar, soru,
@@ -221,6 +227,8 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     Limit.TASK_RESULT_EMAIL: (0, 1),        # TB3: kurum sahibi açar (K-E, varsayılan kapalı)
     # KK: kişi başına aylık bütçe kurum sahibinin (iki yönde); 0 = sınırsız
     Limit.USER_MONTHLY_TOKENS: (0, 1_000_000_000), Limit.USER_BUDGET_WARN_PCT: (50, 100),
+    # SES S6b: görüşme metni denetim izi; operatör uzatır (TL: ileride daha uzun saklanacak), 7 günden kısa olmaz
+    Limit.VOICE_CALL_RETENTION_DAYS: (7, 3650),
 }
 
 KNOWN_KEYS = frozenset(limit.value for limit in Limit)

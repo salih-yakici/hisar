@@ -3,7 +3,8 @@ python -m apps.voice_service.worker
 
 voice-service imajı ve ayarları; nesne deposuna kendi kullanıcısıyla (`voice-worker`: yalnızca toplu iş kayıtları).
 Kuyruk `voice-batch` kurum başına bölümlü, global eşzamanlılık `voice_batch_concurrency` (GPU sohbetle paylaşılır).
-Aynı süreçte toplu iş saklama ve ses tasarlama adaylarının temizliği (zamanlanmış). `/metrics` iç portta.
+Aynı süreçte toplu iş ve sesli görüşme metni saklama, ses tasarlama adaylarının temizliği (zamanlanmış).
+`/metrics` iç portta.
 """
 from __future__ import annotations
 
@@ -29,10 +30,12 @@ from modules.platform.adapters.pg_directory import PgTenantIds
 from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.adapters.pg_tenant_guard import PgTenantGuard
 from modules.voice.adapters.pg_batches import PgBatchStore
+from modules.voice.adapters.pg_calls import PgCallLog
 from modules.voice.adapters.pg_library import PgDesignCandidates
 from modules.voice.contract import BATCH_APP, BATCH_QUEUE
 from modules.voice.services.batch_retention import BatchRetention
 from modules.voice.services.batch_service import BatchRunner
+from modules.voice.services.call_service import CallRetention
 from modules.voice.services.design_service import DesignRetention
 from modules.voice.workflows import batch
 
@@ -64,6 +67,8 @@ async def main() -> None:
                              [Queue(BATCH_QUEUE, global_concurrency=defaults[Limit.VOICE_BATCH_CONCURRENCY],
                                     partition_concurrency=1)],
                              [Schedule("voice.batch_retention", "20 3 * * *", retention.run),
+                              Schedule("voice.call_retention", "40 3 * * *",
+                                       CallRetention(PgTenantIds(sessions), PgCallLog(sessions), limits).run),
                               Schedule("voice.design_retention", "*/15 * * * *",
                                        DesignRetention(PgTenantIds(sessions), PgDesignCandidates(sessions),
                                                        objects).run)])

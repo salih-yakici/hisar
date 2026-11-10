@@ -19,6 +19,7 @@ from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.adapters.pg_tenant_guard import PgTenantGuard
 from modules.voice.adapters.pg_calls import PgCallLog
 from modules.voice.api import batches, health, internal, public
+from modules.voice.services.call_service import CallRecorder
 
 log = logging.getLogger("hisar.voice")
 
@@ -43,7 +44,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                 app.state.models = model_names(settings)
                 app.state.stt_ceiling = stt_ceiling
                 app.state.batches, closers = build_batches(settings, sessions, limits)   # sır yoksa None (503)
-                app.state.calls = PgCallLog(sessions)                                     # sesli görüşme kaydı (S6)
+                app.state.calls = CallRecorder(PgCallLog(sessions), limits)               # sesli görüşme kaydı (S6)
                 available = app.state.speech.availability()
                 if not (available.stt or available.tts):
                     log.warning("voice.roles_missing")       # yerelde beklenen: stt / tts rolü yok, uçlar 503
