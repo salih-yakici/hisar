@@ -76,5 +76,12 @@
   "Sesli görüşmeleri kurum yöneticileri görür.": "Organization admins can see voice calls.",
   "Bu sayfayı açman denetim kaydına yazılır.": "Opening this page is written to the audit log.",
   "Görüşme bulunamadı.": "Call not found.",
-  "Sanal temsilcinin sesli görüşmeleri: çağrı sayısı, süre, hata, kalite; her görüşmenin yazısı ve analizi.": "The virtual agent's voice calls: call count, duration, errors, quality; each call's transcript and analysis."
+  "Sanal temsilcinin sesli görüşmeleri: çağrı sayısı, süre, hata, kalite; her görüşmenin yazısı ve analizi.": "The virtual agent's voice calls: call count, duration, errors, quality; each call's transcript and analysis.",
+  "Konum": "Location",
+  "Süzgeci kaldır: {{label}}": "Remove filter: {{label}}",
+  "Bu dönem ne oldu?": "What happened this period?",
+  "ortalamanın altında": "below average",
+  "Diğer {{count}} konu_one": "{{count}} other topic",
+  "Diğer {{count}} konu_other": "{{count}} other topics",
+  "dikkat": "needs attention"
 }
