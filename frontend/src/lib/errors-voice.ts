@@ -24,6 +24,11 @@ export const VOICE_ERRORS: Record<string, string> = {
   batch_item_unavailable: k("Ses hizmeti bu kayıt için yanıt vermedi. Kaydı yeni bir işte tekrar dene."),
   batch_audio_missing: k("Kayıt dosyası bulunamadı. Dosyayı yeniden yükle."),
   batch_key_invalid: k("Toplu işin anahtarı geçersiz. İşi yeniden oluşturup başlat."),
+  call_key_invalid: k("Görüşmenin anahtarı geçersiz olduğu için analiz yapılamadı. Yeni görüşmeler etkilenmez."),
+  call_analysis_error: k("Görüşme analiz edilirken beklenmeyen bir hata oluştu. Yeni görüşmeler etkilenmez."),
+  call_analysis_unavailable: k(
+    "Model denemelere rağmen yanıt vermediği için analiz yapılamadı. Yeni görüşmeler etkilenmez."
+  ),
   chat_model_not_allowed: k("Kurumunun analiz modeline erişimi yok. Operatörden model iznini güncellemesini iste."),
   invalid_model_output: k("Model analizi beklenen biçimde döndürmedi. Kaydı yeniden işlemeyi dene."),
   unreadable_audio: k("Ses dosyası okunamadı. WAV, FLAC, MP3 ya da OGG dosyası yükle."),

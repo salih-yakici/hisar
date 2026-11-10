@@ -16,3 +16,8 @@ export type EndUserUsage = components["schemas"]["EndUserUsageOut"]
 export type UsageLimit = components["schemas"]["UsageLimitOut"]
 export type ValueReport = components["schemas"]["ValueOut"]
 export type AssistantValue = components["schemas"]["AssistantValueOut"]
+// Sesli görüşmeler (SES S6b)
+export type VoiceCall = components["schemas"]["CallOut"]
+export type VoiceCallPage = components["schemas"]["CallPageOut"]
+export type VoiceCallDetail = components["schemas"]["CallDetailOut"]
+export type VoiceCallStats = components["schemas"]["CallStatsOut"]

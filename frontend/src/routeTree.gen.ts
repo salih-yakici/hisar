@@ -55,6 +55,8 @@ import { Route as OpsTemplatesSlugRouteImport } from './routes/ops/templates/$sl
 import { Route as OpsTemplatesNewRouteImport } from './routes/ops/templates/new'
 import { Route as OpsTenantsIndexRouteImport } from './routes/ops/tenants/index'
 import { Route as OpsTenantsSlugRouteImport } from './routes/ops/tenants/$slug'
+import { Route as AppAnalyticsCallsIndexRouteImport } from './routes/_app/analytics_.calls.index'
+import { Route as AppAnalyticsCallsCallIdRouteImport } from './routes/_app/analytics_.calls.$callId'
 import { Route as AppAnalyticsRunsIndexRouteImport } from './routes/_app/analytics_.runs.index'
 import { Route as AppAnalyticsRunsRunIdRouteImport } from './routes/_app/analytics_.runs.$runId'
 import { Route as AppAssistantsAssistantIdStatsRouteImport } from './routes/_app/assistants/$assistantId_.stats'
@@ -292,6 +294,16 @@ const OpsTenantsSlugRoute = OpsTenantsSlugRouteImport.update({
   path: '/tenants/$slug',
   getParentRoute: () => OpsRoute,
 } as any)
+const AppAnalyticsCallsIndexRoute = AppAnalyticsCallsIndexRouteImport.update({
+  id: '/analytics_/calls/',
+  path: '/analytics/calls/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAnalyticsCallsCallIdRoute = AppAnalyticsCallsCallIdRouteImport.update({
+  id: '/analytics_/calls/$callId',
+  path: '/analytics/calls/$callId',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAnalyticsRunsIndexRoute = AppAnalyticsRunsIndexRouteImport.update({
   id: '/analytics_/runs/',
   path: '/analytics/runs/',
@@ -365,9 +377,11 @@ export interface FileRoutesByFullPath {
   '/skills/': typeof AppSkillsIndexRoute
   '/ops/templates/': typeof OpsTemplatesIndexRoute
   '/ops/tenants/': typeof OpsTenantsIndexRoute
+  '/analytics/calls/$callId': typeof AppAnalyticsCallsCallIdRoute
   '/analytics/runs/$runId': typeof AppAnalyticsRunsRunIdRoute
   '/assistants/$assistantId/stats': typeof AppAssistantsAssistantIdStatsRoute
   '/voice/batches/$batchId': typeof AppVoiceBatchesBatchIdRoute
+  '/analytics/calls/': typeof AppAnalyticsCallsIndexRoute
   '/analytics/runs/': typeof AppAnalyticsRunsIndexRoute
   '/voice/batches/': typeof AppVoiceBatchesIndexRoute
 }
@@ -416,9 +430,11 @@ export interface FileRoutesByTo {
   '/skills': typeof AppSkillsIndexRoute
   '/ops/templates': typeof OpsTemplatesIndexRoute
   '/ops/tenants': typeof OpsTenantsIndexRoute
+  '/analytics/calls/$callId': typeof AppAnalyticsCallsCallIdRoute
   '/analytics/runs/$runId': typeof AppAnalyticsRunsRunIdRoute
   '/assistants/$assistantId/stats': typeof AppAssistantsAssistantIdStatsRoute
   '/voice/batches/$batchId': typeof AppVoiceBatchesBatchIdRoute
+  '/analytics/calls': typeof AppAnalyticsCallsIndexRoute
   '/analytics/runs': typeof AppAnalyticsRunsIndexRoute
   '/voice/batches': typeof AppVoiceBatchesIndexRoute
 }
@@ -470,9 +486,11 @@ export interface FileRoutesById {
   '/_app/skills/': typeof AppSkillsIndexRoute
   '/ops/templates/': typeof OpsTemplatesIndexRoute
   '/ops/tenants/': typeof OpsTenantsIndexRoute
+  '/_app/analytics_/calls/$callId': typeof AppAnalyticsCallsCallIdRoute
   '/_app/analytics_/runs/$runId': typeof AppAnalyticsRunsRunIdRoute
   '/_app/assistants/$assistantId_/stats': typeof AppAssistantsAssistantIdStatsRoute
   '/_app/voice_/batches/$batchId': typeof AppVoiceBatchesBatchIdRoute
+  '/_app/analytics_/calls/': typeof AppAnalyticsCallsIndexRoute
   '/_app/analytics_/runs/': typeof AppAnalyticsRunsIndexRoute
   '/_app/voice_/batches/': typeof AppVoiceBatchesIndexRoute
 }
@@ -524,9 +542,11 @@ export interface FileRouteTypes {
     | '/skills/'
     | '/ops/templates/'
     | '/ops/tenants/'
+    | '/analytics/calls/$callId'
     | '/analytics/runs/$runId'
     | '/assistants/$assistantId/stats'
     | '/voice/batches/$batchId'
+    | '/analytics/calls/'
     | '/analytics/runs/'
     | '/voice/batches/'
   fileRoutesByTo: FileRoutesByTo
@@ -575,9 +595,11 @@ export interface FileRouteTypes {
     | '/skills'
     | '/ops/templates'
     | '/ops/tenants'
+    | '/analytics/calls/$callId'
     | '/analytics/runs/$runId'
     | '/assistants/$assistantId/stats'
     | '/voice/batches/$batchId'
+    | '/analytics/calls'
     | '/analytics/runs'
     | '/voice/batches'
   id:
@@ -628,9 +650,11 @@ export interface FileRouteTypes {
     | '/_app/skills/'
     | '/ops/templates/'
     | '/ops/tenants/'
+    | '/_app/analytics_/calls/$callId'
     | '/_app/analytics_/runs/$runId'
     | '/_app/assistants/$assistantId_/stats'
     | '/_app/voice_/batches/$batchId'
+    | '/_app/analytics_/calls/'
     | '/_app/analytics_/runs/'
     | '/_app/voice_/batches/'
   fileRoutesById: FileRoutesById
@@ -968,6 +992,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OpsTenantsSlugRouteImport
       parentRoute: typeof OpsRoute
     }
+    '/_app/analytics_/calls/': {
+      id: '/_app/analytics_/calls/'
+      path: '/analytics/calls'
+      fullPath: '/analytics/calls/'
+      preLoaderRoute: typeof AppAnalyticsCallsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/analytics_/calls/$callId': {
+      id: '/_app/analytics_/calls/$callId'
+      path: '/analytics/calls/$callId'
+      fullPath: '/analytics/calls/$callId'
+      preLoaderRoute: typeof AppAnalyticsCallsCallIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/analytics_/runs/': {
       id: '/_app/analytics_/runs/'
       path: '/analytics/runs'
@@ -1034,9 +1072,11 @@ interface AppRouteChildren {
   AppAssistantsIndexRoute: typeof AppAssistantsIndexRoute
   AppCollectionsIndexRoute: typeof AppCollectionsIndexRoute
   AppSkillsIndexRoute: typeof AppSkillsIndexRoute
+  AppAnalyticsCallsCallIdRoute: typeof AppAnalyticsCallsCallIdRoute
   AppAnalyticsRunsRunIdRoute: typeof AppAnalyticsRunsRunIdRoute
   AppAssistantsAssistantIdStatsRoute: typeof AppAssistantsAssistantIdStatsRoute
   AppVoiceBatchesBatchIdRoute: typeof AppVoiceBatchesBatchIdRoute
+  AppAnalyticsCallsIndexRoute: typeof AppAnalyticsCallsIndexRoute
   AppAnalyticsRunsIndexRoute: typeof AppAnalyticsRunsIndexRoute
   AppVoiceBatchesIndexRoute: typeof AppVoiceBatchesIndexRoute
 }
@@ -1069,9 +1109,11 @@ const AppRouteChildren: AppRouteChildren = {
   AppAssistantsIndexRoute: AppAssistantsIndexRoute,
   AppCollectionsIndexRoute: AppCollectionsIndexRoute,
   AppSkillsIndexRoute: AppSkillsIndexRoute,
+  AppAnalyticsCallsCallIdRoute: AppAnalyticsCallsCallIdRoute,
   AppAnalyticsRunsRunIdRoute: AppAnalyticsRunsRunIdRoute,
   AppAssistantsAssistantIdStatsRoute: AppAssistantsAssistantIdStatsRoute,
   AppVoiceBatchesBatchIdRoute: AppVoiceBatchesBatchIdRoute,
+  AppAnalyticsCallsIndexRoute: AppAnalyticsCallsIndexRoute,
   AppAnalyticsRunsIndexRoute: AppAnalyticsRunsIndexRoute,
   AppVoiceBatchesIndexRoute: AppVoiceBatchesIndexRoute,
 }

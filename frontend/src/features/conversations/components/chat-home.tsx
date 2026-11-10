@@ -75,6 +75,7 @@ export function ChatHome({
   notice,
   attachmentMax = 3,
   startVoice,
+  voiceRetentionDays = 30,
 }: {
   value: string
   conversationId: string | null
@@ -87,6 +88,8 @@ export function ChatHome({
   attachmentMax?: number
   /** Sesli görüşme bileti (SES S6); yalnızca ses kanalı açık asistanda kullanılır */
   startVoice?: (assistantId: string) => Promise<VoiceTicket>
+  /** Sesli görüşmenin yazısının saklama süresi (kurum kısıtı, S6b) */
+  voiceRetentionDays?: number
 }) {
   const { t } = useTranslation()
   const history = useMyConversations()
@@ -234,7 +237,10 @@ export function ChatHome({
               ? {
                   start: () => startVoice(current.id),
                   orb: speakerAvatar("xl"),
-                  note: t("Sesli görüşme yayındaki sürümle yapılır; bu sohbete yazılmaz, ses saklanmaz."),
+                  note: t(
+                    "Sesli görüşme yayındaki sürümle yapılır ve bu sohbete yazılmaz; yazısı denetim için {{days}} gün saklanır, ses saklanmaz.",
+                    { days: voiceRetentionDays }
+                  ),
                 }
               : undefined
           }

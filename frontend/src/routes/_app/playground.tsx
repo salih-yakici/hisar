@@ -67,6 +67,7 @@ function PlaygroundPage() {
         onConversation={(id) => navigate({ search: (s) => ({ ...s, conversation: id ?? undefined }), replace: true })}
         chatNotice={tenant.data?.question_insights ? t(QUESTION_NOTICE) : undefined}
         attachmentMax={tenant.data?.limits.chat_attachments_per_message ?? 3}
+        voiceRetentionDays={tenant.data?.limits.voice_call_retention_days ?? 30}
       />
     </>
   )

@@ -84,6 +84,7 @@ function ChatPage() {
         notice={tenant.data.question_insights ? t(QUESTION_NOTICE) : undefined}
         attachmentMax={tenant.data.limits.chat_attachments_per_message ?? 3}
         startVoice={(id) => voiceSession.mutateAsync(id)}
+        voiceRetentionDays={tenant.data.limits.voice_call_retention_days ?? 30}
       />
     </div>
   )

@@ -39,6 +39,7 @@ export function AssistantMode({
   onConversation,
   chatNotice,
   attachmentMax = 3,
+  voiceRetentionDays = 30,
 }: {
   assistantId?: string
   /** Adresteki açık konuşma (kayıtlı ayarlarla deneme) */
@@ -49,6 +50,8 @@ export function AssistantMode({
   chatNotice?: string
   /** İleti başına en çok ek (kurum kısıtı, ADR-038) */
   attachmentMax?: number
+  /** Sesli görüşmenin yazısının saklama süresi (kurum kısıtı, S6b) */
+  voiceRetentionDays?: number
 }) {
   const assistants = useAssistants()
   const { t } = useTranslation()
@@ -91,6 +94,7 @@ export function AssistantMode({
       onConversation={onConversation}
       chatNotice={chatNotice}
       attachmentMax={attachmentMax}
+      voiceRetentionDays={voiceRetentionDays}
     />
   )
 }
@@ -103,6 +107,7 @@ function AssistantPlayground({
   onConversation,
   chatNotice,
   attachmentMax,
+  voiceRetentionDays,
 }: {
   assistant: Assistant
   assistants: Assistant[]
@@ -112,6 +117,7 @@ function AssistantPlayground({
   onConversation: (id: string | null) => void
   chatNotice?: string
   attachmentMax: number
+  voiceRetentionDays: number
 }) {
   const modelLabel = useModelLabel()
   const saved = assistant.definition
@@ -351,9 +357,13 @@ function AssistantPlayground({
                   ),
                   note: trying
                     ? t(
-                        "Sesli görüşme yayındaki sürümle yapılır: kaydedilmemiş ayarlar sese yansımaz. Görüşme bu sohbete yazılmaz, ses saklanmaz."
+                        "Sesli görüşme yayındaki sürümle yapılır: kaydedilmemiş ayarlar sese yansımaz. Görüşme bu sohbete yazılmaz; yazısı denetim için {{days}} gün saklanır, ses saklanmaz.",
+                        { days: voiceRetentionDays }
                       )
-                    : t("Sesli görüşme yayındaki sürümle yapılır; bu sohbete yazılmaz, ses saklanmaz."),
+                    : t(
+                        "Sesli görüşme yayındaki sürümle yapılır ve bu sohbete yazılmaz; yazısı denetim için {{days}} gün saklanır, ses saklanmaz.",
+                        { days: voiceRetentionDays }
+                      ),
                 }
               : undefined
           }

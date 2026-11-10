@@ -11,6 +11,9 @@ import type {
   UsageLimit,
   UsersUsage,
   ValueReport,
+  VoiceCallDetail,
+  VoiceCallPage,
+  VoiceCallStats,
 } from "./types"
 
 export const usageKeys = {
@@ -100,3 +103,59 @@ export const valueQueryOptions = (start: string, end: string) =>
   })
 export const saveValueMinutes = ({ assistantId, minutes }: { assistantId: string; minutes: number | null }) =>
   api.put<void>(`/usage/value/${encodeURIComponent(assistantId)}`, { minutes })
+
+// --- Sesli görüşmeler (SES S6b, ADR-089 ek 3) ------------------------------------------------------------------
+export const callKeys = {
+  list: (f: CallFilters) => ["voice-calls", "list", f] as const,
+  stats: (start: string, end: string, assistant?: string) => ["voice-calls", "stats", start, end, assistant] as const,
+  one: (id: string) => ["voice-calls", "one", id] as const,
+}
+
+/** Görüşme listesi süzgeçleri; boş alan süzmez. `page` 0'dan, sayfa başına 25. */
+export type CallFilters = {
+  start: string
+  end: string
+  assistant?: string
+  end_reason?: string
+  sentiment?: string
+  errors?: boolean
+  page?: number
+}
+export const CALL_PAGE = 25
+
+export const callsQueryOptions = (f: CallFilters) =>
+  queryOptions({
+    queryKey: callKeys.list(f),
+    queryFn: ({ signal }) =>
+      api.get<VoiceCallPage>(
+        `/voice/calls?${query({
+          start: f.start,
+          end: f.end,
+          assistant: f.assistant,
+          end_reason: f.end_reason,
+          sentiment: f.sentiment,
+          errors: f.errors ? "true" : undefined,
+          limit: String(CALL_PAGE),
+          offset: String((f.page ?? 0) * CALL_PAGE),
+        })}`,
+        { signal }
+      ),
+    staleTime: 30_000,
+  })
+
+export const callStatsQueryOptions = (start: string, end: string, assistant?: string) =>
+  queryOptions({
+    queryKey: callKeys.stats(start, end, assistant),
+    queryFn: ({ signal }) =>
+      api.get<VoiceCallStats>(`/voice/calls/summary?${query({ start, end, assistant })}`, { signal }),
+    staleTime: 30_000,
+  })
+
+/** Ayrıntı: açmak denetim kaydı yazar (sunucu); analiz sürüyorsa kısa aralıkla yenilenir. */
+export const callQueryOptions = (id: string) =>
+  queryOptions({
+    queryKey: callKeys.one(id),
+    queryFn: ({ signal }) => api.get<VoiceCallDetail>(`/voice/calls/${encodeURIComponent(id)}`, { signal }),
+    staleTime: 60_000,
+    refetchInterval: (q) => (q.state.data?.analysis_status === "pending" ? 5_000 : false),
+  })

@@ -11,6 +11,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { useAssistants } from "@/features/assistants/hooks/use-assistants"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { RangeTabs } from "@/features/analytics/components/range-tabs"
+import { VoiceCallsCard } from "@/features/analytics/components/voice-calls-card"
 import { RANGES } from "@/features/analytics/range"
 import type { RangeKey } from "@/features/analytics/range"
 import { useDocumentTitle } from "@/hooks/use-document-title"
@@ -79,6 +80,14 @@ function AnalyticsPage() {
                 {t("Koşular")}
               </Link>
             </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link
+                to="/analytics/calls"
+                search={{ range, ...(search.assistant ? { assistant: search.assistant } : {}) }}
+              >
+                {t("Sesli görüşmeler")}
+              </Link>
+            </Button>
             <RangeTabs value={range} onChange={(range) => go({ range })} />
           </div>
         }
@@ -118,6 +127,7 @@ function AnalyticsPage() {
           </Button>
         )}
       </div>
+      <VoiceCallsCard range={range} assistant={search.assistant} />
       {search.assistant ? (
         <AssistantView
           key={search.assistant}

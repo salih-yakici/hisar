@@ -23,7 +23,7 @@ export function VoiceTryPanel({ assistant }: { assistant: Assistant }) {
           <p className="text-[13px] break-words text-muted-foreground">
             {published
               ? t(
-                  "Mikrofonla yayındaki sürümle konuş. Ses kanalı ayarları (ses, karşılama, sessizlikte kapanma) geçerli; görüşme metni ve ses saklanmaz."
+                  "Mikrofonla yayındaki sürümle konuş. Ses kanalı ayarları (ses, karşılama, sessizlikte kapanma) geçerli. Görüşmenin yazısı denetim için saklanır (Analitik › Sesli görüşmeler); ses saklanmaz."
                 )
               : t("Sesli denemek için önce asistanı yayınla; görüşme yayındaki sürümle yapılır.")}
           </p>
