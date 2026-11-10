@@ -3706,3 +3706,24 @@ yazıyordu → loguru süzgeci (kütüphaneler WARNING, `agent` INFO; testli); P
 alan her görüşmede ERROR yazıyordu); client-js `connect()` kendi çağırdığı `initDevices` hatasını yutuyor → mikrofon
 izni bilet alınmadan önce açık `initDevices()` ile.
 
+
+**Ek 3 (2026-11-10, S6b; TL: "sesi tutmayacağız, ama görüşme detaylarını yani textleri tutmamız lazım, bu bir denetim
+izi, 30 gün retention koy şimdilik ama bunu operatör kanalına bir parametre olarak ekle").** S6'nın "görüşme metni
+saklanmaz" kararı değişti: **her sesli görüşmenin metni saklanır** (denetim izi; asistan başına anahtar yok), ses
+saklanmaz.
+- Turlar göç 0092 `voice_call_turns` (sıra, rol `user` / `assistant`, metin, görüşme başından ms, araya girildi mi;
+  RLS + FORCE, hisar_ro kapalı). voice-agent turları ve konuşma ölçülerini Pipecat'in kendi olay ve gözlemcileriyle
+  toplar (`on_user_turn_stopped`, `on_assistant_turn_stopped`, `UserBotLatencyObserver`, `SpeakingObserver`); görüşme
+  sonunda iç uca bir kez gönderir (geçici hatada yeniden dener). Metin loglanmaz.
+- Saklama `voice_call_retention_days` (30): süre dolunca transkript ve analiz silinir, içeriksiz üst veri (süre, tur,
+  hata, gecikme) eğilim için kalır. Operatör kuruma özel değeri ops konsolunun kurum kısıtı kanalından verir (gerekçe,
+  denetim kaydı). Tavanlar `voice_call_turns_max`, `voice_call_transcript_chars`.
+- Görüşme analizi (voice-worker, `voice-call` kuyruğu): S5'in deseni — `strong` rolü, ChatGateway, katı JSON şeması;
+  özet, duygu, en çok 3 konu, çağrı nedeni ve asistanın **kalite kontrol listesi** (ses kanalı ayarı, en çok 10 madde;
+  madde başına uydu / uymadı / geçersiz + kanıt cümlesi; puan = uyan / değerlendirilen). Anahtar: görüşmenin kendi
+  çağrı anahtarı, kayıtta SecretBox ile satırda (S5 gibi), analizden sonra silinir; anahtar ömrü dolmuşsa analiz
+  `failed`. Kurum kısıtı `voice_call_analysis` (1/0) kapatır. Kullanıcının konuşmadığı görüşme analiz edilmez.
+- Erişim: Analitik › Sesli görüşmeler (yalnızca yönetici / sahip; Ses menüsünde değil). Transkripti açmak denetim
+  kaydı yazar (`voice.call_viewed`). Sesli görünümün notu saklama süresini söyler.
+Reddedilen: asistan başına isteğe bağlı saklama (denetim izinde boşluk bırakır) · ses kaydı (TL: tutulmaz) · kendi tur
+izleyicimiz (Pipecat'in olayları var, §6).

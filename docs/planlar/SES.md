@@ -130,6 +130,23 @@ kutusunda mikrofon; sesli görüşme sohbete yazılmaz), konuşurken küre anima
 harekette durur). Ortak bileşen `components/shared/voice-call/`. Harness: art arda gelen kullanıcı iletileri tek soru
 (`current_question`; sesli görüşmede duraklayıp sürdürülen söz).
 
+### S6b — Sesli görüşme analitiği (TL onayı 2026-11-10; ADR-089 ek 3)
+Metin her görüşmede saklanır (denetim izi), ses saklanmaz; saklama `voice_call_retention_days` 30 (operatör kuruma özel
+değiştirir). Ekran Analitik › Sesli görüşmeler (yönetici). Adım başı commit:
+1. ADR-089 ek 3, bu plan.
+2. Göç 0092 (`voice_call_turns`, `voice_calls`'a konuşma ölçüleri, analiz, kalite puanı, şifreli anahtar), voice
+   modülü (kayıt, transkript, saklama işi), kısıtlar (`voice_call_retention_days` 30, `voice_call_turns_max` 400,
+   `voice_call_transcript_chars` 100000, `voice_call_analysis` 1).
+3. voice-agent: turlar ve konuşma ölçüleri (Pipecat olayları ve gözlemcileri), görüşme sonunda gönderme.
+4. Kalite kontrol listesi (ses kanalı ayarı, sihirbaz) ve görüşme analizi (voice-worker `voice-call` kuyruğu).
+5. Portal API: `GET /voice/calls` (liste), `/voice/calls/{id}` (transkript + analiz; denetim kaydı),
+   `/voice/calls/summary` (çağrı adedi, ortalama süre, ortalama tur, hata oranı ve kırılımı, gecikmeler, araya girme,
+   konuşma / sessizlik, günlük seri, duygu, konular, madde uyumu).
+6. Ön yüz: Analitik › Sesli görüşmeler (özet, eğilim, tablo, ayrıntı: Sanal temsilci / Kullanıcı balonları, analiz,
+   kontrol listesi), analitik kartları, sesli görünüm notu.
+7. Belgeler: docs/02, 03, 10, 11, mimari harita + artifact.
+Kapsam dışı: ses kaydı, yüklenen kayıtlarda konuşmacı ayrımı, telefon (S7), konu kümeleme.
+
 Bilinçli sınırlar: yalnızca portal / tarayıcı (telefon S7, genel API WebSocket'i sonra); görüşmede yazma işlemi yok;
 konuşmacı ayrımı yok.
 
