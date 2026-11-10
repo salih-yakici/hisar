@@ -77,6 +77,9 @@ class Player {
 
 export type VoiceConnectParams = { url: string }
 
+/** Portalın görüşme bileti (`POST /voice/agent/sessions`): tek kullanımlık bilet ve WebSocket yolu. */
+export type VoiceTicket = { token: string; path: string }
+
 export class HisarVoiceTransport extends Transport {
   private ws: WebSocket | null = null
   private stream: MediaStream | null = null

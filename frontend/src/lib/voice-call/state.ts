@@ -1,4 +1,4 @@
-/** Sesli dene (SES S6) durum yardımcıları: canlı yazı, tur ölçümleri, bağlantı hatası metni. Saf işlevler (test). */
+/** Sesli görüşme (SES S6) durum yardımcıları: canlı yazı, tur ölçümleri, bağlantı hatası metni. Saf işlevler (test). */
 import type { BotOutputData, PipecatMetricsData } from "@pipecat-ai/client-js"
 import { k } from "@/lib/i18n"
 

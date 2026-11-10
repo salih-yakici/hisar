@@ -1,0 +1,124 @@
+/** Sesli görüşme (SES S6, ADR-089): mikrofon → voice-agent görüşmesinin durumu — kim konuşuyor, canlı yazı, tur
+ * süreleri, araya girme, hata. Bilet alma dışarıdan verilir (sihirbaz, Playground, Sohbet aynı hook'u kullanır);
+ * görüşme metni saklanmaz. */
+import { useEffect, useRef, useState } from "react"
+import { useTranslation } from "react-i18next"
+import { PipecatClient } from "@pipecat-ai/client-js"
+import { errorMessage, messageForCode } from "@/lib/errors"
+import {
+  appendLine,
+  botSegmentText,
+  closeCodeOf,
+  closeMessage,
+  mergeMetrics,
+  serviceErrorCode,
+  type Line,
+  type TurnMetrics,
+} from "@/lib/voice-call/state"
+import { HisarVoiceTransport, VoiceCallError, type VoiceTicket } from "@/lib/voice-call/transport"
+
+export type VoicePhase = "idle" | "connecting" | "live" | "ended"
+export type VoiceSpeaker = "none" | "user" | "bot"
+
+export type VoiceCall = {
+  phase: VoicePhase
+  speaker: VoiceSpeaker
+  lines: Line[]
+  metrics: TurnMetrics
+  interruptions: number
+  error: string | null
+  start: () => Promise<void>
+  end: () => Promise<void>
+}
+
+export function useVoiceCall(startSession: () => Promise<VoiceTicket>): VoiceCall {
+  const { t } = useTranslation()
+  const client = useRef<PipecatClient | null>(null)
+  const botSpeaking = useRef(false)
+  const segments = useRef(new Set<number>())
+  const [phase, setPhase] = useState<VoicePhase>("idle")
+  const [speaker, setSpeaker] = useState<VoiceSpeaker>("none")
+  const [lines, setLines] = useState<Line[]>([])
+  const [metrics, setMetrics] = useState<TurnMetrics>({})
+  const [interruptions, setInterruptions] = useState(0)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => () => void client.current?.disconnect(), [])
+
+  async function start() {
+    setError(null)
+    setLines([])
+    setMetrics({})
+    setInterruptions(0)
+    segments.current = new Set()
+    setPhase("connecting")
+    try {
+      const pc = new PipecatClient({
+        transport: new HisarVoiceTransport(),
+        enableMic: true,
+        enableCam: false,
+        callbacks: {
+          onUserStartedSpeaking: () => {
+            if (botSpeaking.current) setInterruptions((n) => n + 1)
+            setSpeaker("user")
+          },
+          onUserStoppedSpeaking: () => setSpeaker("none"),
+          onBotStartedSpeaking: () => {
+            botSpeaking.current = true
+            setSpeaker("bot")
+          },
+          onBotStoppedSpeaking: () => {
+            botSpeaking.current = false
+            setSpeaker("none")
+          },
+          onUserTranscript: (d) => d.final && setLines((l) => appendLine(l, "user", d.text)),
+          onBotOutput: (d) => {
+            const text = botSegmentText(d, segments.current)
+            if (text) setLines((l) => appendLine(l, "bot", text))
+          },
+          onMetrics: (d) => setMetrics((m) => mergeMetrics(m, d)),
+          onError: (m) => {
+            const raw = (m.data as { error?: string } | undefined)?.error
+            const code = closeCodeOf(raw)
+            const service = serviceErrorCode(raw)
+            if (code !== undefined) setError(t(closeMessage(code)))
+            else if (service) setError(messageForCode(service))
+          },
+          onDisconnected: () => {
+            botSpeaking.current = false
+            setSpeaker("none")
+            setPhase("ended")
+          },
+        },
+      })
+      client.current = pc
+      // Mikrofon izni bilet alınmadan önce: izin penceresi beklerken 60 sn'lik bilet dolmasın. Ayrıca connect()
+      // kendi çağırdığı initDevices hatasını yutuyor; açık çağrıda hata buraya düşer (client-js 1.15).
+      await pc.initDevices()
+      const ticket = await startSession()
+      const origin = window.location.origin.replace(/^http/, "ws")
+      await pc.connect({ url: `${origin}${ticket.path}?t=${encodeURIComponent(ticket.token)}` })
+      setPhase("live")
+    } catch (e) {
+      await client.current?.disconnect().catch(() => undefined)
+      client.current = null
+      setPhase("idle")
+      if (e instanceof VoiceCallError) {
+        setError(
+          e.reason === "mic_denied"
+            ? t("Mikrofon izni verilmedi. Adres çubuğundaki simgeden izin ver ve tekrar dene.")
+            : e.reason === "mic_unavailable"
+              ? t("Mikrofon bulunamadı. Bir mikrofon bağlayıp tekrar dene.")
+              : t(closeMessage(e.closeCode))
+        )
+      } else setError(errorMessage(e))
+    }
+  }
+
+  async function end() {
+    await client.current?.disconnect()
+    client.current = null
+  }
+
+  return { phase, speaker, lines, metrics, interruptions, error, start, end }
+}

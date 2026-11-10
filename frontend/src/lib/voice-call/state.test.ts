@@ -1,7 +1,7 @@
-/** Sesli dene yardımcıları: canlı yazı birleştirme, ölçümlerin ms'ye çevrilmesi, kapanış kodu metni. */
+/** Sesli görüşme yardımcıları: canlı yazı birleştirme, ölçümlerin ms'ye çevrilmesi, kapanış kodu metni. */
 import { describe, expect, it } from "vitest"
 
-import { appendLine, botSegmentText, closeCodeOf, closeMessage, mergeMetrics, serviceErrorCode } from "./voice-try"
+import { appendLine, botSegmentText, closeCodeOf, closeMessage, mergeMetrics, serviceErrorCode } from "./state"
 
 describe("sesli dene", () => {
   it("asistanın cümleleri tek satırda birleşir, kullanıcı her sözde yeni satır", () => {
