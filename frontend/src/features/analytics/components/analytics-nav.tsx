@@ -1,5 +1,5 @@
-/** Analitik bölümleri (yeniden tasarım): Genel · Sesli görüşmeler; dönem ve görünüm (asistan) bölümler arasında
- * korunur. */
+/** Analitik bölümleri (yeniden tasarım): Genel · Sesli görüşmeler · Koşular; dönem ve görünüm (asistan) bölümler
+ * arasında korunur. */
 import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { cn } from "cn"
@@ -13,7 +13,7 @@ export function AnalyticsNav({
   range,
   assistant,
 }: {
-  current: "overview" | "calls"
+  current: "overview" | "calls" | "runs"
   range: RangeKey
   assistant?: string
 }) {
@@ -44,6 +44,17 @@ export function AnalyticsNav({
         )}
       >
         {t("Sesli görüşmeler")}
+      </Link>
+      <Link
+        to="/analytics/runs"
+        search={search}
+        aria-current={current === "runs" ? "page" : undefined}
+        className={cn(
+          ITEM,
+          current === "runs" ? "bg-card font-semibold shadow-xs" : "text-muted-foreground hover:text-foreground"
+        )}
+      >
+        {t("Koşular")}
       </Link>
     </nav>
   )

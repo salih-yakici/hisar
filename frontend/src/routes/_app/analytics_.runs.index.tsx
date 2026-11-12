@@ -1,13 +1,12 @@
-import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
-import { ArrowLeftIcon } from "lucide-react"
+import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
 
 import { EmptyState } from "@/components/shared/empty-state"
 import { PageHeader } from "@/components/shared/page-header"
-import { Button } from "@/components/ui/button"
 import { useAssistants } from "@/features/assistants/hooks/use-assistants"
 import { useMe } from "@/features/auth/hooks/use-me"
+import { AnalyticsNav } from "@/features/analytics/components/analytics-nav"
 import { RangeTabs } from "@/features/analytics/components/range-tabs"
 import { RunsList } from "@/features/analytics/components/runs-list"
 import { RANGES, rangeFor, type RangeKey } from "@/features/analytics/range"
@@ -51,11 +50,7 @@ function RunsPage() {
       actions={
         canManage ? (
           <div className="flex flex-wrap items-center gap-2">
-            <Button asChild variant="ghost" size="sm">
-              <Link to="/analytics">
-                <ArrowLeftIcon aria-hidden /> {t("Analitik")}
-              </Link>
-            </Button>
+            <AnalyticsNav current="runs" range={range} assistant={search.assistant} />
             <RangeTabs
               value={range}
               onChange={(range) => void navigate({ search: (cur) => ({ ...cur, range }), replace: true })}
