@@ -1,9 +1,9 @@
-# Hisar — sistem mimarisi haritası (2026-11-07)
+# Fabreon (kod adı Hisar) — sistem mimarisi haritası (2026-11-12)
 
 Etkileşimli sürümü (tıklanabilir harita, akışlar adım adım): https://claude.ai/artifact/UyS11irbJnetu3fgHGoRBN
 
 Kaynak: `docs/ANAYASA.md` (§2 modüller, §3 sınırlar, §8 yığın), `infra/compose.yml`, `infra/traefik/dynamic.yml`,
-ADR-001…088 ve kod. Görselleştirmek için iki biçim var: Mermaid çizimleri (doğrudan çizilir) ve en sondaki
+ADR-001…090 ve kod. Kamuya açık ad Fabreon (ADR-090 ek 2–3); kod, realm ve servis kimlikleri `hisar` olarak kalır. Görselleştirmek için iki biçim var: Mermaid çizimleri (doğrudan çizilir) ve en sondaki
 **ilişki listesi** (kaynak → hedef · taşıma · amaç), başka bir araca aktarmak için.
 
 ---
