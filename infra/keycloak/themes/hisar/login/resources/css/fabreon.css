@@ -93,7 +93,7 @@ body#keycloak-bg {
   width: 2.5rem;
   height: 2.5rem;
   flex: none;
-  background: url("../img/logo.svg") center / contain no-repeat;
+  background: url("../img/fabreon-mark.svg") center / contain no-repeat;
   filter: drop-shadow(0 6px 18px rgb(16 91 255 / 0.55));
 }
 
