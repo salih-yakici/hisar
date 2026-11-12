@@ -40,6 +40,7 @@ if [[ -n "$OPS_ID" ]]; then
   "$K" update "clients/$OPS_ID" "${C[@]}" -r hisar-ops \
     -s "redirectUris=[\"$KC_OPS_CONTAINER_URL/api/auth/callback\"]" \
     -s "attributes.\"post.logout.redirect.uris\"=$KC_OPS_CONTAINER_URL/*"
+  "$K" update realms/hisar-ops "${C[@]}" -s 'displayName=Fabreon Operatör' -s 'displayNameHtml=Fabreon Operatör'
   echo "hisar-ops-console: $KC_OPS_CONTAINER_URL"
 fi
 

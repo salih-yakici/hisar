@@ -52,7 +52,7 @@ export function LexiconEntryForm({
           id={`${id}-term`}
           label={t("Yazılış")}
           error={errors.term?.message}
-          help={tts ? t("Metinde geçtiği gibi, ör. Maxi, TL") : t("ör. KVKK, Hisar, ürün adı")}
+          help={tts ? t("Metinde geçtiği gibi, ör. Maxi, TL") : t("ör. KVKK, Fabreon, ürün adı")}
         >
           {(aria) => <Input id={`${id}-term`} autoComplete="off" {...aria} {...form.register("term")} />}
         </FormField>

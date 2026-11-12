@@ -16,7 +16,7 @@ function MyLinksPage() {
       <PageHeader
         title={t("Bağlı hesaplarım")}
         description={t(
-          "Bazı sistemlerde asistan işlemleri senin hesabınla ve senin yetkinle yapar. Hesabını bir kez bağlarsın; istediğinde kaldırabilirsin. Parolan ve belirtecin Hisar'da görünmez."
+          "Bazı sistemlerde asistan işlemleri senin hesabınla ve senin yetkinle yapar. Hesabını bir kez bağlarsın; istediğinde kaldırabilirsin. Parolan ve belirtecin Fabreon'da görünmez."
         )}
       />
       <MyLinks />

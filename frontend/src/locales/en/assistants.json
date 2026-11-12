@@ -492,7 +492,7 @@
   "Ses modelleri bu kurulumda kapalı; ayar saklanır, açılınca kullanılır.": "Voice models are off in this installation; the setting is kept and used once they are enabled.",
   "Kullanıcı söze girince asistan sussun": "Stop speaking when the user interrupts",
   "Karşılama cümlesi (isteğe bağlı)": "Greeting (optional)",
-  "ör. Merhaba, ben Hisar asistanı. Size nasıl yardımcı olabilirim?": "e.g. Hello, I'm the Hisar assistant. How can I help you?",
+  "ör. Merhaba, ben Fabreon asistanı. Size nasıl yardımcı olabilirim?": "e.g. Hello, I'm the Fabreon assistant. How can I help you?",
   "Sessizlikte kapanma (sn)": "End after silence (s)",
   "En uzun görüşme (dk)": "Maximum call length (min)",
   "İnsana aktarma cümlesi (isteğe bağlı)": "Handoff message (optional)",

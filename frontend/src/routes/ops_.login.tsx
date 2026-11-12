@@ -30,7 +30,7 @@ function OpsLoginPage() {
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">{t("Operatör girişi")}</h1>
         <p className="text-muted-foreground">
-          {t("Hisar operatör konsolu. Giriş her seferinde parola ve doğrulama uygulamasındaki kodu ister.")}
+          {t("Fabreon operatör konsolu. Giriş her seferinde parola ve doğrulama uygulamasındaki kodu ister.")}
         </p>
       </div>
       {error && (

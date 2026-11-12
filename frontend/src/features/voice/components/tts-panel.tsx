@@ -24,7 +24,7 @@ const TAGS: Record<string, string> = {
   anlatim: k("Anlatım"),
 }
 const SAMPLE =
-  "Merhaba, Hisar destek hattına hoş geldiniz. Toplam tutar 1.254,15 TL; randevunuz 14 Kasım saat 09:30'da."
+  "Merhaba, Fabreon destek hattına hoş geldiniz. Toplam tutar 1.254,15 TL; randevunuz 14 Kasım saat 09:30'da."
 
 /** Seslendirme: metin, ses, hız, okunuş önizlemesi; sonuç oynatılır ve indirilir. Ton ayarı modelde yok. */
 export function TtsPanel({ voices }: { voices: Voice[] }) {

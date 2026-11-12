@@ -86,7 +86,7 @@ export function VoiceChannelCard({ form }: { form: Form }) {
             <Input
               id="wz-voice-greeting"
               maxLength={300}
-              placeholder={t("ör. Merhaba, ben Hisar asistanı. Size nasıl yardımcı olabilirim?")}
+              placeholder={t("ör. Merhaba, ben Fabreon asistanı. Size nasıl yardımcı olabilirim?")}
               {...form.register("voice.greeting")}
             />
             <p className="text-[13px] text-muted-foreground">

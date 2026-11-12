@@ -3768,3 +3768,11 @@ ve SMTP gönderen adı Fabreon (`make kc-smtp`); operatör realm'i (hisar-ops) a
 Hisar kalır. E-posta: Charcoal başlık bandı, satır içi Katman-F, iris çizgi, beyaz gövde (istemci uyumu için tablo).
 Sunucuda: `git pull`, `make kc-portal`, `make kc-smtp`, Keycloak yeniden başlatma (üretimde tema önbelleği).
 
+**Ek 3 (2026-11-12; TL: "Tamam platformun logosunu da güncelle, login olduktan sonraki kısım ve ismini" ve "operatör
+konsolunda da isim güncellensin").** Portal ve operatör konsolu da Fabreon: kenar çubuğu ve sade düzen başlığında
+Katman-F (`components/shared/fabreon-mark.tsx`), sekme başlığı "… · Fabreon", `index.html` başlığı ve favicon;
+görünen metinlerde Hisar → Fabreon (ses filigranı, SSO grup eşlemesi, değer raporu, örnekler, operatör girişi).
+Operatör realm'inin görünen adı "Fabreon Operatör", iki realm'in SMTP gönderen adı Fabreon. Değişmeyen teknik adlar:
+`X-Hisar-*` başlıkları, `Hisar.mount` gömme API'si, sınıf / işlemci / paket / veritabanı / realm kimlikleri, alan adları.
+Gömülü widget ve backend bildirim metinleri ayrı iş.
+

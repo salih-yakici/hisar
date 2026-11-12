@@ -15,7 +15,7 @@ const MAX_RULES = 50
 type Rule = { key: number; idp: string; group: string }
 
 /**
- * Sağlayıcı grubu → Hisar grubu (ADR-034). Hisar grupları doküman erişimini belirler; eşleme tanımlıysa SSO ile
+ * Sağlayıcı grubu → Fabreon grubu (ADR-034). Fabreon grupları doküman erişimini belirler; eşleme tanımlıysa SSO ile
  * girenlerin grupları her girişte sağlayıcıdan gelir (elle verilen grup ezilir). Onay gerekmez.
  */
 export function SsoGroupMap({ sso }: { sso: Sso }) {
@@ -52,7 +52,7 @@ export function SsoGroupMap({ sso }: { sso: Sso }) {
         </h2>
         <p className="text-[13px] text-muted-foreground">
           {t(
-            "Sağlayıcının gönderdiği grup ({{claim}}) → Hisar grubu. Eşleme varsa SSO ile girenlerin grupları her girişte buradan gelir; eşleşmeyen gruplar yok sayılır. Entra ID grup kimliği (GUID) gönderir.",
+            "Sağlayıcının gönderdiği grup ({{claim}}) → Fabreon grubu. Eşleme varsa SSO ile girenlerin grupları her girişte buradan gelir; eşleşmeyen gruplar yok sayılır. Entra ID grup kimliği (GUID) gönderir.",
             { claim: sso.config?.group_claim ?? "groups" }
           )}
         </p>
@@ -76,7 +76,7 @@ export function SsoGroupMap({ sso }: { sso: Sso }) {
                 className="col-span-2 sm:col-span-1"
               />
               <Input
-                aria-label={t("{{n}}. kural: Hisar grubu", { n: i + 1 })}
+                aria-label={t("{{n}}. kural: Fabreon grubu", { n: i + 1 })}
                 placeholder={t("hisar grubu, ör. finans")}
                 value={r.group}
                 spellCheck={false}
@@ -100,7 +100,7 @@ export function SsoGroupMap({ sso }: { sso: Sso }) {
         <p role="alert" className="text-sm text-destructive">
           {duplicate
             ? t("Aynı sağlayıcı grubu iki kez yazılmış. Birini sil.")
-            : t("Her satırda sağlayıcı grubunu ve küçük harf, rakam, - ya da _ içeren bir Hisar grubunu gir.")}
+            : t("Her satırda sağlayıcı grubunu ve küçük harf, rakam, - ya da _ içeren bir Fabreon grubunu gir.")}
         </p>
       )}
       {save.isError && (

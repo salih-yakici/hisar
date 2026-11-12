@@ -120,8 +120,9 @@ Oturum aç; Başla) ve alt bilgisi (Powered by Bulutpark).
   hazır").
 - **Güvenlik bandı** başlığı yalnızca "Güvenlik ve KVKK" (TL, 2026-10-20: slogan cümlesi kaldırıldı).
 - **Marka (TL 2026-11-12):** kamuya açık ad **Fabreon**; işaret "Katman-F" (mavi karoda soldan hizalı, kısalan üç
-  çubuk; üstteki iris), yazı Inter 600. Şimdilik yalnızca karşılama sayfası (üst çubuk, alt bilgi, sekme başlığı
-  "… · Fabreon", metinler); portal ve kod adları ayrı plan.
+  çubuk; üstteki iris), yazı Inter 600. Karşılama sayfası, portal ve operatör konsolu (kenar çubuğu, sekme başlığı
+  "… · Fabreon", favicon, görünen metinler) ve Keycloak ekranları; teknik adlar (API başlıkları, kod, realm kimliği)
+  Hisar kalır (ADR-090 ek 3).
 - **Alt bölümler (sections/, Motion):** kart dizisi yok, her bölümün kendi görseli; ayırıcı çizgi yok.
   - **Vizyon:** kaydırdıkça kelime kelime aydınlanan cümle; ışık hattında üç söz.
   - **Platform:** "Parça değil, AI Native Bulut platform"; solda kopuk süzülen parçalar (piyasa), sağda iris kenarlı

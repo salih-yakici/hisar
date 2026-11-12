@@ -66,7 +66,7 @@
   "Operatör konsolu": "Operator console",
   "Müşteri içeriği burada görünmez": "Customer content is never shown here",
   "Operatör girişi": "Operator sign-in",
-  "Hisar operatör konsolu. Giriş her seferinde parola ve doğrulama uygulamasındaki kodu ister.": "Hisar operator console. Every sign-in asks for your password and the code from your authenticator app.",
+  "Fabreon operatör konsolu. Giriş her seferinde parola ve doğrulama uygulamasındaki kodu ister.": "Fabreon operator console. Every sign-in asks for your password and the code from your authenticator app.",
   "Hesabın yoksa platform yöneticisinden operatör hesabı iste (make kc-operator).": "No account? Ask the platform administrator for an operator account (make kc-operator).",
   "{{name}} için fiyat ve bütçe kaydedildi.": "Price and budget saved for {{name}}.",
   "Fiyat ve bütçe": "Price and budget",

@@ -12,7 +12,7 @@ function DetectPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={t("Ses doğrulama")}
-        description={t("Bir ses kaydının Hisar'da, kurumunuzda üretilip üretilmediğine bak.")}
+        description={t("Bir ses kaydının Fabreon'da, kurumunuzda üretilip üretilmediğine bak.")}
       />
       <DetectPanel />
     </div>

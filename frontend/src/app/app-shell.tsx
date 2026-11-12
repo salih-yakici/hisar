@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { Link, useRouterState } from "@tanstack/react-router"
-import { CastleIcon, ShieldCheckIcon } from "lucide-react"
+import { ShieldCheckIcon } from "lucide-react"
+import { FabreonMark } from "@/components/shared/fabreon-mark"
 import { useTranslation } from "react-i18next"
 
 import { NAV_GROUPS, activeItem, type NavGroup } from "@/app/navigation"
@@ -67,11 +68,9 @@ export function AppShell({
             to={homeTo}
             className="flex min-w-0 items-center gap-3 rounded-lg p-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-md">
-              <CastleIcon aria-hidden className="size-5" />
-            </span>
+            <FabreonMark size={36} className="shrink-0 drop-shadow-[0_4px_12px_rgb(16_91_255/0.4)]" />
             <span className="flex min-w-0 flex-col leading-tight group-data-[collapsible=icon]:hidden">
-              <span className="text-[15px] font-semibold">Hisar</span>
+              <span className="text-[15px] font-semibold tracking-[-0.02em]">Fabreon</span>
               <span className="truncate text-xs text-muted-foreground">{tenantName ?? t("AI-native bulut")}</span>
             </span>
           </Link>

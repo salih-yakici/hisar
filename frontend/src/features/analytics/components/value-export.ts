@@ -28,7 +28,7 @@ export function printValue(v: ValueReport, t: TFunction) {
   const w = window.open("", "_blank", "noopener=no,width=900,height=1100")
   if (!w) return
   const d = w.document
-  d.title = t("Hisar değer raporu {{start}} – {{end}}", { start: v.start, end: v.end })
+  d.title = t("Fabreon değer raporu {{start}} – {{end}}", { start: v.start, end: v.end })
   const style = d.createElement("style")
   style.textContent =
     "body{font:14px/1.5 system-ui,sans-serif;color:#111;margin:32px}h1{font-size:20px;margin:0 0 4px}" +

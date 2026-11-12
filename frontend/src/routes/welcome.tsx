@@ -25,6 +25,6 @@ export const Route = createFileRoute("/welcome")({
 
 function WelcomeRoute() {
   const { t } = useTranslation()
-  useDocumentTitle(t("Silikondan otonom agent'a, Türkiye'de"), "Fabreon")
+  useDocumentTitle(t("Silikondan otonom agent'a, Türkiye'de"))
   return <LandingPage next={safeNext(Route.useSearch().next)} />
 }

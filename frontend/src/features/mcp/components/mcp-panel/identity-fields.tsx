@@ -69,7 +69,7 @@ export function OAuthClientFields({
       <summary className="cursor-pointer font-medium select-none">{t("OAuth istemci bilgisi (isteğe bağlı)")}</summary>
       <p className="mt-1 text-[13px] text-muted-foreground">
         {t(
-          "Boş bırak: sistem otomatik istemci kaydını destekliyorsa Hisar kendisi kaydolur. Desteklemiyorsa sistemde bir OAuth uygulaması aç ve bilgilerini buraya gir."
+          "Boş bırak: sistem otomatik istemci kaydını destekliyorsa Fabreon kendisi kaydolur. Desteklemiyorsa sistemde bir OAuth uygulaması aç ve bilgilerini buraya gir."
         )}
       </p>
       <div className="mt-3 flex flex-col gap-3">

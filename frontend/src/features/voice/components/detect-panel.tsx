@@ -15,12 +15,12 @@ const ORIGIN: Record<DetectOrigin, { label: string; tone: "success" | "warning" 
   tenant: {
     label: k("Kurumunuzda üretildi"),
     tone: "success",
-    text: k("Ses Hisar filigranı taşıyor ve kurumunuzun koduyla eşleşiyor."),
+    text: k("Ses Fabreon filigranı taşıyor ve kurumunuzun koduyla eşleşiyor."),
   },
   other: {
     label: k("Başka bir kurumda üretildi"),
     tone: "warning",
-    text: k("Ses Hisar filigranı taşıyor ama kurumunuzun kodu değil: başka bir Hisar kurumunda üretilmiş."),
+    text: k("Ses Fabreon filigranı taşıyor ama kurumunuzun kodu değil: başka bir Fabreon kurumunda üretilmiş."),
   },
   unknown: {
     label: k("Filigran var, kurum okunamadı"),
@@ -30,13 +30,13 @@ const ORIGIN: Record<DetectOrigin, { label: string; tone: "success" | "warning" 
   none: {
     label: k("Filigran bulunamadı"),
     tone: "neutral",
-    text: k("Ses Hisar'da üretilmemiş olabilir ya da filigranı silecek kadar işlenmiş olabilir."),
+    text: k("Ses Fabreon'da üretilmemiş olabilir ya da filigranı silecek kadar işlenmiş olabilir."),
   },
 }
 
 const ACCEPT = "audio/*,.wav,.mp3,.flac,.ogg,.opus"
 
-/** "Bu ses bizde mi üretildi?" (S4b): yüklenen sesteki Hisar filigranı okunur; bu kurumunsa süresi yakın kayıtlar. */
+/** "Bu ses bizde mi üretildi?" (S4b): yüklenen sesteki Fabreon filigranı okunur; bu kurumunsa süresi yakın kayıtlar. */
 export function DetectPanel() {
   const { t } = useTranslation()
   const input = useRef<HTMLInputElement>(null)
@@ -107,7 +107,7 @@ export function DetectPanel() {
 
       <p className="text-xs text-muted-foreground">
         {t(
-          "Hisar her seslendirmeye duyulmayan bir filigran ekler. Filigran kanıt değil, izdir: sıkıştırma ve telefon hattından geçer ama ağır işlenmiş seste kaybolabilir; kurum kodu kısa olduğundan nadiren başka bir kurumla çakışabilir."
+          "Fabreon her seslendirmeye duyulmayan bir filigran ekler. Filigran kanıt değil, izdir: sıkıştırma ve telefon hattından geçer ama ağır işlenmiş seste kaybolabilir; kurum kodu kısa olduğundan nadiren başka bir kurumla çakışabilir."
         )}
       </p>
     </div>

@@ -143,7 +143,7 @@ function OverviewPage() {
   ]
   return (
     <div className="flex flex-col gap-6">
-      <WelcomeBanner tenantName={me.tenant?.name ?? "Hisar"} canManage={canManage} />
+      <WelcomeBanner tenantName={me.tenant?.name ?? "Fabreon"} canManage={canManage} />
 
       {/* İlerleme veriden: liste gelmeden kart çizilmez (yanlış "0/3" parlaması olmasın) */}
       {canManage && me.tenant && keys.isSuccess && collections.isSuccess && assistants.isSuccess && (

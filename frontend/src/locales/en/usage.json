@@ -89,7 +89,7 @@
   "Bu ay {{used}} / {{limit}}": "This month {{used}} / {{limit}}",
   "Bu dönemde son kullanıcı bilgisiyle gelen API koşusu yok. Uygulaman isteğe metadata.user_id (ya da user) koyarsa kişi başına burada görünür.": "No API runs with end-user info in this period. If your app sends metadata.user_id (or user), usage per person appears here.",
   "{{tokens}} token": "{{tokens}} tokens",
-  "Hisar değer raporu {{start}} – {{end}}": "Hisar value report {{start}} – {{end}}",
+  "Fabreon değer raporu {{start}} – {{end}}": "Fabreon value report {{start}} – {{end}}",
   "Asistanların kazandırdığı": "What the assistants delivered",
   "{{start}} – {{end}} · Süre tahminidir: tamamlanan iş × bir işin kazandırdığı dakika.": "{{start}} – {{end}} · Time is an estimate: completed work × minutes saved per piece of work.",
   "Tahmini kazanılan süre": "Estimated time saved",

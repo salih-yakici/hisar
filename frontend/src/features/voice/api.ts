@@ -117,7 +117,7 @@ export const voiceUsageQueryOptions = (id: string) =>
     queryFn: ({ signal }) => api.get<Synthesis[]>(`${voicePath(id)}/usage`, { signal }),
   })
 
-/** Bu ses bizde mi üretildi? Yüklenen sesteki Hisar filigranı (S4b). */
+/** Bu ses bizde mi üretildi? Yüklenen sesteki Fabreon filigranı (S4b). */
 export const detectWatermark = (file: File) => apiUpload<Detection>("/voice/detect", file)
 
 /** Ses sahibine iletilen adres: sır # kısmında (sunucuya, loglara gitmez). */
