@@ -1,4 +1,4 @@
-import { CastleIcon, LockIcon, ShieldCheckIcon } from "lucide-react"
+import { LockIcon, ShieldCheckIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { BulutparkLogo } from "@/components/shared/bulutpark-logo"
 import { CodeBlock } from "@/components/shared/code-block"
@@ -6,6 +6,7 @@ import { LanguageSwitcher } from "@/components/shared/language-switcher"
 import { Button } from "@/components/ui/button"
 import { loginUrl } from "@/lib/auth-urls"
 import { PUBLIC_API_URL } from "@/lib/config"
+import { FabreonMark } from "./fabreon-mark"
 import { Hero } from "./hero/hero"
 import "./hero/landing.css"
 import { FAQ, NAV, SECURITY, SOLUTIONS } from "./landing-page/content"
@@ -28,7 +29,7 @@ export function LandingPage({ next }: { next: string }) {
 
 from openai import OpenAI
 
-client = OpenAI(base_url="${API_URL}", api_key=os.environ["HISAR_API_KEY"])
+client = OpenAI(base_url="${API_URL}", api_key=os.environ["FABREON_API_KEY"])
 
 reply = client.chat.completions.create(
     model="assistant:ik-asistani",
@@ -50,10 +51,8 @@ reply = client.chat.completions.create(
             href="#content"
             className="flex shrink-0 items-center gap-2 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:gap-2.5"
           >
-            <span className="flex size-9 items-center justify-center rounded-[10px] bg-linear-140 from-primary to-[#3b7bff] text-primary-foreground shadow-[0_6px_24px_-4px_rgb(16_91_255/0.7)]">
-              <CastleIcon aria-hidden className="size-5" />
-            </span>
-            <span className="text-[19px] font-semibold tracking-tight text-[#e9eaf0]">Hisar</span>
+            <FabreonMark size={36} className="drop-shadow-[0_6px_18px_rgb(16_91_255/0.55)]" />
+            <span className="text-[19px] font-semibold tracking-[-0.025em] text-[#e9eaf0]">Fabreon</span>
             <span aria-hidden className="hidden h-4 w-px bg-white/20 sm:block" />
             <BulutparkLogo className="hidden h-2.5 w-auto text-foreground/60 sm:block" />
           </a>
@@ -186,8 +185,7 @@ reply = client.chat.completions.create(
       <footer className="border-t">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-[13px] text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <span className="flex items-center gap-2">
-            <CastleIcon aria-hidden className="size-4 text-primary" /> Hisar ·{" "}
-            {t("Silikondan otonom agent'a, Türkiye'de")}
+            <FabreonMark size={16} /> Fabreon · {t("Silikondan otonom agent'a, Türkiye'de")}
           </span>
           <span className="flex items-center gap-1.5">
             <ShieldCheckIcon aria-hidden className="size-4 text-success" /> {t("Verin bu veri merkezinden çıkmaz")}

@@ -57,9 +57,9 @@ export function ModelHubSection() {
           <SectionHead
             eyebrow={t("Model Hub")}
             id="model-title"
-            title={t("Bulutpark'ın GPU'su, Hisar'ın hazır modelleri")}
+            title={t("Bulutpark'ın GPU'su, Fabreon'un hazır modelleri")}
             body={t(
-              "Bulutpark GPU altyapısını sağlar; Hisar onu kurumun hemen kullanabileceği modellere ve servislere çevirir."
+              "Bulutpark GPU altyapısını sağlar; Fabreon onu kurumun hemen kullanabileceği modellere ve servislere çevirir."
             )}
           />
           <div className="flex flex-col gap-3">
@@ -109,7 +109,7 @@ export function AgentsSection() {
         <SectionHead
           eyebrow={t("Agent Harness")}
           id="agent-title"
-          title={t("Kurum kendi agent'ını tasarlar, Hisar onunla büyür")}
+          title={t("Kurum kendi agent'ını tasarlar, Fabreon onunla büyür")}
           body={t("Hazır departman şablonuyla başlayın, kendi süreçlerinize göre uyarlayın.")}
         />
         <div className="grid gap-4 lg:grid-cols-3">
@@ -178,9 +178,9 @@ export function CatalogSection() {
           <SectionHead
             eyebrow={t("Araç kataloğu")}
             id="catalog-title"
-            title={t("Hazır açık kaynak araçlar, Hisar'ın modelleriyle")}
+            title={t("Hazır açık kaynak araçlar, Fabreon'un modelleriyle")}
             body={t(
-              "Her araç Hisar'ın modellerine, kotasına ve faturasına bağlı gelir; kataloğa lisans onayından geçerek girer."
+              "Her araç Fabreon'un modellerine, kotasına ve faturasına bağlı gelir; kataloğa lisans onayından geçerek girer."
             )}
           />
         </div>

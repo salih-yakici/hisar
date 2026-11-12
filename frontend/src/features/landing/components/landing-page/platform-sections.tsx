@@ -60,7 +60,7 @@ export function PlatformSection() {
             </p>
           </div>
           <div className="flex flex-col gap-5 rounded-xl border border-primary/30 bg-primary/5 p-6 shadow-xs">
-            <h3 className="text-base font-semibold">{t("Hisar: GPU'dan agent'a hepsi hazır, hepsi bir arada")}</h3>
+            <h3 className="text-base font-semibold">{t("Fabreon: GPU'dan agent'a hepsi hazır, hepsi bir arada")}</h3>
             <ul className="grid gap-4 sm:grid-cols-2">
               {VALUES.map((v) => (
                 <li key={v.title} className="flex gap-3">

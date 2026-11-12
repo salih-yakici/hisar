@@ -106,7 +106,7 @@ export function Hero({ signup }: { signup: string }) {
         <motion.figure
           className="relative m-0 min-w-0 flex-[1_1_520px] pb-[9%]"
           aria-label={t(
-            "Hisar platform katmanları, alttan üste: silikon ve GPU, Model Hub, kurum bilgisi ve RAG, otonom ve sesli agent'lar; en altta Türkiye haritası"
+            "Fabreon platform katmanları, alttan üste: silikon ve GPU, Model Hub, kurum bilgisi ve RAG, otonom ve sesli agent'lar; en altta Türkiye haritası"
           )}
           initial={reduce ? false : { opacity: 0, scale: 0.96 }}
           animate={{ opacity: 1, scale: 1 }}

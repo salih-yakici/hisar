@@ -99,7 +99,7 @@ export const SERVICES: Card[] = [
 export const MODEL_MODES: (Availability & { title: string; body: string })[] = [
   { title: k("Paylaşımlı"), body: k("Serverless, token başına. Pilotlar ve değişken iş yükleri.") },
   { title: k("Ayrılmış"), body: k("Kuruma ayrılmış model, aylık kapasite, öngörülebilir gecikme."), soon: true },
-  { title: k("Kurum içi"), body: k("Kurum GPU'yu alır, Hisar'ı biz kurar ve işletiriz."), onRequest: true },
+  { title: k("Kurum içi"), body: k("Kurum GPU'yu alır, Fabreon'u biz kurar ve işletiriz."), onRequest: true },
 ]
 export const MODEL_SHELF: (Availability & { name: string })[] = [
   { name: k("Qwen · ana model") },

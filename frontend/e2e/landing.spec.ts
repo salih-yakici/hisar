@@ -55,5 +55,5 @@ test("landing: İngilizceye geçiş, yenilemede kalır, giriş sayfası da İngi
   await expectNoHorizontalScroll(page)
   await page.reload()
   await expect(page.getByRole("heading", { level: 1 })).toContainText("From silicon")
-  await expect(page).toHaveTitle("From silicon to autonomous agents, in Türkiye · Hisar")
+  await expect(page).toHaveTitle("From silicon to autonomous agents, in Türkiye · Fabreon")
 })
