@@ -28,7 +28,8 @@ fi
 # realm-hisar.json yalnızca ilk kurulumda içe alınır; var olan realm burada güncellenir.
 "$K" update realms/hisar "${C[@]}" \
   -s "ssoSessionIdleTimeout=${KC_SSO_IDLE_S:-86400}" -s "ssoSessionMaxLifespan=${KC_SSO_MAX_S:-86400}" \
-  -s loginTheme=hisar -s emailTheme=hisar        # ADR-027 (themes/hisar compose ile bağlı)
+  -s loginTheme=hisar -s emailTheme=hisar \
+  -s displayName=Fabreon -s displayNameHtml=Fabreon   # ADR-027; kamuya açık ad (ADR-090 eki): giriş başlığı ve e-postalar
 echo "hisar-portal: konteyner adresleri ($U) + arka kanal portal-api; SSO oturumu ${KC_SSO_IDLE_S:-86400}/${KC_SSO_MAX_S:-86400} sn"
 
 # Operatör konsolu istemcisi (hisar-ops realm'i): adresler yalnızca ilk içe aktarmada yazılıyordu; OPS_HOST /

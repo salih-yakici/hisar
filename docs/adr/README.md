@@ -3759,3 +3759,12 @@ kalır.
 "Katman-F" işareti. Kapsam yalnızca karşılama sayfası: portal, e-posta, Keycloak teması, kod / paket / veritabanı
 rolleri ve alan adları Hisar olarak kalır; yeniden adlandırma ayrı plan ve TL kararıyla. `useDocumentTitle`'a marka
 parametresi (varsayılan Hisar).
+
+**Ek 2 (2026-11-12; TL: "uygundur e-postaları da ekle").** Keycloak giriş / kayıt ekranları ve e-postaları Fabreon
+görünümünde (tema kimliği `hisar` ve sayfa şablonları aynen, ADR-027): her zaman koyu Charcoal zemin, cam kart, iris
+birincil düğme, Katman-F işareti, Inter (font dosyası temaya kopyalandı, OFL; Open Sans kaldırıldı); sekme başlığı
+"Giriş yap · {realm}". Müşteri realm'inin görünen adı **Fabreon** (`displayName` / `displayNameHtml`, `make kc-portal`)
+ve SMTP gönderen adı Fabreon (`make kc-smtp`); operatör realm'i (hisar-ops) aynı temayı kullanır, adı ve gönderen adı
+Hisar kalır. E-posta: Charcoal başlık bandı, satır içi Katman-F, iris çizgi, beyaz gövde (istemci uyumu için tablo).
+Sunucuda: `git pull`, `make kc-portal`, `make kc-smtp`, Keycloak yeniden başlatma (üretimde tema önbelleği).
+

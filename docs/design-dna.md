@@ -55,6 +55,9 @@ değişmez.
 Yazı tipi karşılamada **Inter** (`@fontsource-variable/inter`); başlık 400 ağırlık, sağa doğru beyazdan griye solan
 metin.
 
+Keycloak giriş, kayıt ve e-postaları da bu paletle (`infra/keycloak/themes/hisar`): koyu zemin, cam kart, iris birincil
+düğme, Katman-F işareti; değişirse karşılama sayfasıyla birlikte değişir.
+
 ## Tipografi
 
 Font: **Open Sans** (kendi sunucumuzdan, `@fontsource-variable/open-sans`). Mono: **JetBrains Mono**.

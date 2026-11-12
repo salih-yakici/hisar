@@ -1,144 +1,190 @@
-/* Hisar giriş teması (ADR-027). Belirteçler frontend/src/index.css ile aynı (oklch); PatternFly 5 değişkenleri
-   bunlara bağlanır. Koyu tema: keycloak.v2 işletim sistemi tercihine göre <html>'e pf-v5-theme-dark ekler. */
+/* Fabreon giriş teması (ADR-027, ADR-090 eki). Karşılama sayfasıyla aynı marka: her zaman koyu — Charcoal #21232E
+   zemin, cam kart, iris (#5EEAD4 → #8B5CF6) birincil düğme, Inter. PatternFly 5 değişkenleri buna bağlanır; işletim
+   sistemi açık tema istese de görünüm koyudur (açık tema değişkenleri de koyu değerlere çekilir). */
 
 @font-face {
-  font-family: "Open Sans Variable";
+  font-family: "Inter Variable";
   font-style: normal;
   font-display: swap;
-  font-weight: 300 800;
-  src: url("../fonts/open-sans-latin-ext-wght-normal.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  src: url("../fonts/inter-latin-ext-wght-normal.woff2") format("woff2-variations");
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
     U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
-  font-family: "Open Sans Variable";
+  font-family: "Inter Variable";
   font-style: normal;
   font-display: swap;
-  font-weight: 300 800;
-  src: url("../fonts/open-sans-latin-wght-normal.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  src: url("../fonts/inter-latin-wght-normal.woff2") format("woff2-variations");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-:root {
-  --h-background: oklch(0.9911 0 0);
-  --h-foreground: oklch(0.1994 0.047 270.65);
-  --h-card: oklch(1 0 0);
-  --h-primary: oklch(0.5729 0.2337 264.37);
-  --h-primary-hover: oklch(0.52 0.23 264.37);
-  --h-primary-foreground: oklch(1 0 0);
-  --h-muted-foreground: oklch(0.5 0.03 270);
-  --h-border: oklch(0.9212 0.0033 17.22);
-  --h-input: oklch(0.88 0.004 270);
-  --h-ring: oklch(0.5784 0.2303 263.89 / 0.35);
-  --h-destructive: oklch(0.577 0.215 27);
-  --h-accent-soft: oklch(0.955 0.03 264);
-  --h-radius: 1.3rem;
+:root,
+:root.pf-v5-theme-dark {
+  --h-background: #21232e;
+  --h-foreground: #ffffff;
+  --h-muted-foreground: #b4b8c7;
+  --h-card: rgb(40 43 56 / 0.72);
+  --h-input-bg: rgb(255 255 255 / 0.04);
+  --h-input: rgb(255 255 255 / 0.16);
+  --h-border: rgb(255 255 255 / 0.12);
+  --h-iris: #7cf2de;
+  --h-iris-1: #5eead4;
+  --h-iris-2: #8b5cf6;
+  --h-ring: rgb(124 242 222 / 0.35);
+  --h-destructive: #ff6b6b;
+  --h-radius: 1.5rem;
   --h-radius-control: 0.75rem;
-  --h-font: "Open Sans Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --h-font: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
 
   --pf-v5-global--FontFamily--text: var(--h-font);
   --pf-v5-global--FontFamily--heading: var(--h-font);
   --pf-v5-global--FontFamily--sans-serif: var(--h-font);
-  --pf-v5-global--primary-color--100: var(--h-primary);
-  --pf-v5-global--primary-color--200: var(--h-primary-hover);
-  --pf-v5-global--link--Color: var(--h-primary);
-  --pf-v5-global--link--Color--hover: var(--h-primary-hover);
+  --pf-v5-global--Color--100: var(--h-foreground);
+  --pf-v5-global--Color--200: var(--h-muted-foreground);
+  --pf-v5-global--BackgroundColor--100: transparent;
+  --pf-v5-global--BackgroundColor--200: transparent;
+  --pf-v5-global--BorderColor--100: var(--h-border);
+  --pf-v5-global--primary-color--100: var(--h-iris);
+  --pf-v5-global--primary-color--200: var(--h-iris-1);
+  --pf-v5-global--link--Color: var(--h-iris);
+  --pf-v5-global--link--Color--hover: #a7f7ea;
   --pf-v5-global--BorderRadius--sm: var(--h-radius-control);
   --pf-v5-global--danger-color--100: var(--h-destructive);
   --keycloak-card-top-color: transparent;
+  color-scheme: dark;
 }
 
-:root.pf-v5-theme-dark {
-  --h-background: oklch(0 0 0);
-  --h-foreground: oklch(1 0 0);
-  --h-card: oklch(0.1684 0 0);
-  --h-primary: oklch(0.5683 0.2366 264.25);
-  --h-primary-hover: oklch(0.62 0.23 264.25);
-  --h-muted-foreground: oklch(0.65 0.02 276.11);
-  --h-border: oklch(0.2746 0.013 279.07);
-  --h-input: oklch(0.3 0.04 270);
-  --h-destructive: oklch(0.64 0.2 25);
-  --h-accent-soft: oklch(0.188 0.0868 261.98);
-}
-
-/* Arka plan: portalın düz zemini + hafif marka ışığı (Keycloak'ın çokgen deseni yok) */
-html, .login-pf body, body#keycloak-bg {
+/* Arka plan: karşılama sayfasının zemini — hafif kare ızgara, mavi ve mor ışık */
+html,
+.login-pf body,
+body#keycloak-bg {
   background: var(--h-background);
   color: var(--h-foreground);
   font-family: var(--h-font);
 }
 body#keycloak-bg {
   background:
-    radial-gradient(60rem 30rem at 50% -10rem, var(--h-accent-soft), transparent 70%),
+    radial-gradient(60rem 34rem at 78% -6rem, rgb(16 91 255 / 0.22), transparent 65%),
+    radial-gradient(44rem 30rem at 10% 110%, rgb(139 92 246 / 0.16), transparent 65%),
+    linear-gradient(rgb(255 255 255 / 0.03) 1px, transparent 1px) 0 0 / 64px 64px,
+    linear-gradient(90deg, rgb(255 255 255 / 0.03) 1px, transparent 1px) 0 0 / 64px 64px,
     var(--h-background);
   background-attachment: fixed;
   min-height: 100vh;
 }
 
-/* Başlık: logo + "Hisar" (realm adı), portal kenar çubuğuyla aynı */
+/* Başlık: Katman-F işareti + realm'in görünen adı (müşteri realm'inde "Fabreon") */
 #kc-header-wrapper {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.75rem;
-  color: var(--h-foreground) !important;
-  font-size: 1.375rem;
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  color: #e9eaf0 !important;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
   text-transform: none;
 }
 #kc-header-wrapper::before {
   content: "";
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2.5rem;
+  height: 2.5rem;
   flex: none;
   background: url("../img/logo.svg") center / contain no-repeat;
-  border-radius: 0.6rem;
-  box-shadow: 0 6px 16px -6px oklch(0.5729 0.2337 264.37 / 0.6);
+  filter: drop-shadow(0 6px 18px rgb(16 91 255 / 0.55));
 }
 
-/* Kart */
+/* Kart: cam yüzey, ince açık kenar, üst kenarda iris ışığı */
 .pf-v5-c-login__main {
+  position: relative;
   background: var(--h-card);
   border: 1px solid var(--h-border);
   border-radius: var(--h-radius);
-  box-shadow: 0 1px 2px oklch(0 0 0 / 0.04), 0 12px 32px -12px oklch(0.2 0.05 270 / 0.18);
+  backdrop-filter: blur(12px) saturate(0.9);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    0 24px 60px -24px rgb(0 0 0 / 0.7);
   overflow: hidden;
 }
-.pf-v5-c-login__main-header { border-top: 0; }
+.pf-v5-c-login__main::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--h-iris-1), var(--h-iris-2), transparent);
+  opacity: 0.7;
+}
+.pf-v5-c-login__main-header {
+  border-top: 0;
+}
 .pf-v5-c-login__main-header .pf-v5-c-title,
 #kc-page-title {
-  font-weight: 650;
-  letter-spacing: -0.015em;
+  font-weight: 500;
+  letter-spacing: -0.02em;
   color: var(--h-foreground);
 }
-.pf-v5-c-login__main-body, .pf-v5-c-login__main-footer, .pf-v5-c-login__main-header { color: var(--h-foreground); }
-.pf-v5-c-login__main-footer-band { border-color: var(--h-border); }
+.pf-v5-c-login__main-body,
+.pf-v5-c-login__main-footer,
+.pf-v5-c-login__main-header,
+.pf-v5-c-login__main-footer-band {
+  color: var(--h-muted-foreground);
+}
+.pf-v5-c-login__main-footer-band {
+  border-color: var(--h-border);
+  background: transparent;
+}
 
-/* Form denetimleri */
-.pf-v5-c-form__label-text { font-weight: 600; color: var(--h-foreground); }
+/* Form denetimleri: koyu alan, tek renk yuvarlak kenar, odakta iris */
+.pf-v5-c-form__label-text {
+  font-weight: 500;
+  color: var(--h-foreground);
+}
 .pf-v5-c-form-control {
   --pf-v5-c-form-control--BorderRadius: var(--h-radius-control);
   --pf-v5-c-form-control--before--BorderColor: var(--h-input);
   --pf-v5-c-form-control--after--BorderColor: transparent;
-  --pf-v5-c-form-control--BackgroundColor: var(--h-card);
+  --pf-v5-c-form-control--BackgroundColor: var(--h-input-bg);
+  --pf-v5-c-form-control--Color: var(--h-foreground);
   border-radius: var(--h-radius-control);
   color: var(--h-foreground);
+  background: var(--h-input-bg);
 }
-/* PatternFly kenarlığı ::before (dört kenar) + ::after (alt çizgi) ile çizer: alt çizgi kalkar, dört kenar
-   portalın giriş kutusu gibi tek renk ve yuvarlak olur */
-.pf-v5-c-form-control::before, .pf-v5-c-menu-toggle::before {
+.pf-v5-c-form-control > input,
+.pf-v5-c-form-control > select,
+.pf-v5-c-form-control > textarea {
+  color: var(--h-foreground);
+  background: transparent;
+}
+.pf-v5-c-form-control > input::placeholder {
+  color: #7d8296;
+}
+/* PatternFly kenarlığı ::before (dört kenar) + ::after (alt çizgi) ile çizer: alt çizgi kalkar */
+.pf-v5-c-form-control::before,
+.pf-v5-c-menu-toggle::before {
   border: 1px solid var(--h-input) !important;
   border-radius: var(--h-radius-control);
 }
-.pf-v5-c-form-control::after, .pf-v5-c-menu-toggle::after { border: 0 !important; }
-.pf-v5-c-form-control:focus-within::before, .pf-v5-c-menu-toggle:focus-visible::before {
-  border-color: var(--h-primary) !important;
+.pf-v5-c-form-control::after,
+.pf-v5-c-menu-toggle::after {
+  border: 0 !important;
 }
-.pf-v5-c-form-control:focus-within { box-shadow: 0 0 0 3px var(--h-ring); }
-.pf-v5-c-form-control.pf-m-error::before { border-color: var(--h-destructive) !important; }
-.pf-v5-c-menu-toggle { background: var(--h-card); color: var(--h-foreground); }
+.pf-v5-c-form-control:focus-within::before,
+.pf-v5-c-menu-toggle:focus-visible::before {
+  border-color: var(--h-iris) !important;
+}
+.pf-v5-c-form-control:focus-within {
+  box-shadow: 0 0 0 3px var(--h-ring);
+}
+.pf-v5-c-form-control.pf-m-error::before {
+  border-color: var(--h-destructive) !important;
+}
+.pf-v5-c-menu-toggle {
+  background: var(--h-input-bg);
+  color: var(--h-foreground);
+}
 /* Şifre alanı + göster düğmesi tek kutu */
 .pf-v5-c-input-group .pf-v5-c-form-control,
 .pf-v5-c-input-group .pf-v5-c-form-control::before {
@@ -146,7 +192,7 @@ body#keycloak-bg {
 }
 .pf-v5-c-input-group .pf-v5-c-button.pf-m-control {
   border-radius: 0 var(--h-radius-control) var(--h-radius-control) 0;
-  background: var(--h-card);
+  background: var(--h-input-bg);
   color: var(--h-muted-foreground);
 }
 .pf-v5-c-input-group .pf-v5-c-button.pf-m-control::after {
@@ -154,36 +200,89 @@ body#keycloak-bg {
   border-left: 0 !important;
   border-radius: 0 var(--h-radius-control) var(--h-radius-control) 0;
 }
-.pf-v5-c-form__label-required, .pf-v5-c-check__label-required { color: var(--h-destructive); }
+.pf-v5-c-form__label-required,
+.pf-v5-c-check__label-required {
+  color: var(--h-destructive);
+}
+.pf-v5-c-check__label {
+  color: var(--h-muted-foreground);
+}
 
-/* Düğmeler: portalın birincil düğmesi */
+/* Düğmeler: birincil düğme karşılama sayfasındaki "Başla" gibi iris geçişli, koyu yazılı */
 .pf-v5-c-button {
-  --pf-v5-c-button--BorderRadius: var(--h-radius-control);
+  --pf-v5-c-button--BorderRadius: 999px;
   font-weight: 600;
 }
 .pf-v5-c-button.pf-m-primary {
-  --pf-v5-c-button--m-primary--BackgroundColor: var(--h-primary);
-  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--h-primary-hover);
-  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--h-primary-hover);
-  --pf-v5-c-button--m-primary--Color: var(--h-primary-foreground);
-  min-height: 2.75rem;
-  box-shadow: 0 6px 16px -8px oklch(0.5729 0.2337 264.37 / 0.7);
+  --pf-v5-c-button--m-primary--BackgroundColor: transparent;
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: transparent;
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: transparent;
+  --pf-v5-c-button--m-primary--Color: #14161f;
+  --pf-v5-c-button--m-primary--hover--Color: #14161f;
+  --pf-v5-c-button--m-primary--focus--Color: #14161f;
+  min-height: 2.875rem;
+  color: #14161f;
+  background: linear-gradient(135deg, var(--h-iris-1), var(--h-iris-2));
+  box-shadow: 0 8px 30px -10px rgb(94 234 212 / 0.7);
 }
-.pf-v5-c-button:focus-visible { outline: 3px solid var(--h-ring); outline-offset: 2px; }
-a { color: var(--h-primary); }
+.pf-v5-c-button.pf-m-primary:hover {
+  filter: brightness(1.08);
+  box-shadow: 0 10px 40px -8px rgb(139 92 246 / 0.75);
+}
+.pf-v5-c-button.pf-m-secondary,
+.pf-v5-c-button.pf-m-tertiary {
+  color: var(--h-foreground);
+  background: rgb(255 255 255 / 0.04);
+}
+.pf-v5-c-button.pf-m-secondary::after,
+.pf-v5-c-button.pf-m-tertiary::after {
+  border-color: var(--h-input) !important;
+  border-radius: 999px;
+}
+.pf-v5-c-button:focus-visible {
+  outline: 3px solid var(--h-ring);
+  outline-offset: 2px;
+}
+a,
+.pf-v5-c-button.pf-m-link {
+  color: var(--h-iris);
+}
 
-/* Dil seçici ve bilgi kutuları */
-.pf-v5-c-menu-toggle { border-radius: var(--h-radius-control); }
-.pf-v5-c-alert { border-radius: var(--h-radius-control); }
+/* Dil seçici, menü ve bilgi kutuları */
+.pf-v5-c-menu-toggle {
+  border-radius: var(--h-radius-control);
+}
+.pf-v5-c-menu {
+  --pf-v5-c-menu--BackgroundColor: #2a2d3a;
+  color: var(--h-foreground);
+}
+.pf-v5-c-alert {
+  border-radius: var(--h-radius-control);
+  background: rgb(255 255 255 / 0.05);
+  color: var(--h-foreground);
+}
 
-/* Hareket: yalnızca renk/gölge geçişi; azaltılmış hareket tercihine saygı */
-.pf-v5-c-button, .pf-v5-c-form-control { transition: background-color 150ms ease, box-shadow 150ms ease; }
+/* Hareket: yalnızca renk / gölge geçişi; azaltılmış hareket tercihine saygı */
+.pf-v5-c-button,
+.pf-v5-c-form-control {
+  transition:
+    box-shadow 150ms ease,
+    filter 150ms ease;
+}
 @media (prefers-reduced-motion: reduce) {
-  .pf-v5-c-button, .pf-v5-c-form-control { transition: none; }
+  .pf-v5-c-button,
+  .pf-v5-c-form-control {
+    transition: none;
+  }
 }
 
 /* Mobil: kart tam genişlik, yan boşluk 16px */
 @media (max-width: 36rem) {
-  .pf-v5-c-login__container { grid-template-columns: 1fr; padding-inline: 1rem; }
-  .pf-v5-c-login__main { border-radius: var(--h-radius); }
+  .pf-v5-c-login__container {
+    grid-template-columns: 1fr;
+    padding-inline: 1rem;
+  }
+  .pf-v5-c-login__main {
+    border-radius: var(--h-radius);
+  }
 }

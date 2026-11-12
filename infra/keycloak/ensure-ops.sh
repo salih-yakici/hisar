@@ -49,10 +49,12 @@ case "${1:-}" in
     ;;
   smtp)
     # 1. tur Ö10: iki realm'in SMTP ayarı .env'den (içe aktarma yalnızca ilk kurulumda okur; değişince bu komut)
+    # Gönderen adı: müşteri realm'i kamuya açık adla (Fabreon, ADR-090 eki), operatör realm'i Hisar
     for REALM in hisar hisar-ops; do
+      FROM_NAME=Hisar; [[ "$REALM" == hisar ]] && FROM_NAME=Fabreon
       "$K" update "realms/$REALM" "${C[@]}" \
         -s "smtpServer.host=${KC_SMTP_HOST}" -s "smtpServer.port=${KC_SMTP_PORT}" \
-        -s "smtpServer.from=${KC_SMTP_FROM:-noreply@hisar.local}" -s "smtpServer.fromDisplayName=Hisar" \
+        -s "smtpServer.from=${KC_SMTP_FROM:-noreply@hisar.local}" -s "smtpServer.fromDisplayName=$FROM_NAME" \
         -s "smtpServer.starttls=${KC_SMTP_STARTTLS:-false}" -s "smtpServer.ssl=${KC_SMTP_SSL:-false}" \
         -s "smtpServer.auth=${KC_SMTP_AUTH:-false}" -s "smtpServer.user=${KC_SMTP_USER:-}" \
         -s "smtpServer.password=${KC_SMTP_PASSWORD:-}"
