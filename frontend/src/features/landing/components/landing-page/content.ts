@@ -1,29 +1,12 @@
-/** Karşılama sayfasının içeriği (Ürün Manifestosu ve İş Planı, Ekim 2026): gezinme, sözler, platform katmanları,
- * servisler, Model Hub, agent'lar, araç kataloğu, hazır çözümler (marketplace), güvenlik, SSS. `soon`: yol haritasında
- * ("Yakında" rozeti); `onRequest`: talep üzerine. */
-import {
-  AudioLinesIcon,
-  BlocksIcon,
-  BotIcon,
-  BrainCircuitIcon,
-  CpuIcon,
-  DatabaseIcon,
-  EyeOffIcon,
-  FlaskConicalIcon,
-  GaugeIcon,
-  KeyRoundIcon,
-  LibraryIcon,
-  NetworkIcon,
-  ServerIcon,
-  ShieldCheckIcon,
-  StoreIcon,
-  WaypointsIcon,
-} from "lucide-react"
+/** Karşılama sayfasının içeriği (Ürün Manifestosu, Ekim 2026; yeni tasarım ADR-090): gezinme, vizyon ve sözler,
+ * platform, servisler, Model Hub ve katmanlar, agent'lar, araç kataloğu, hazır çözümler (marketplace), güvenlik, SSS.
+ * İş planına ait konular (kaldıraç adımları, gelir modeli) sayfada yok. `soon`: yol haritasında ("Yakında");
+ * `onRequest`: talep üzerine. */
+import { DatabaseIcon, EyeOffIcon, KeyRoundIcon, ServerIcon } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { k } from "@/lib/i18n"
 
 export type Availability = { soon?: boolean; onRequest?: boolean }
-type Card = Availability & { icon: LucideIcon; title: string; body: string }
 
 export const NAV = [
   { href: "#platform", label: k("Platform") },
@@ -34,6 +17,10 @@ export const NAV = [
   { href: "#security", label: k("Güvenlik") },
   { href: "#faq", label: k("SSS") },
 ] as const
+
+export const VISION = k(
+  "Türkiye'deki her kurum, verisini dışarı çıkarmadan kendi yapay zekâsını kurabilsin ve otonom agent'larla işletebilsin."
+)
 
 export const PROMISES = [
   {
@@ -58,58 +45,48 @@ export const VALUES = [
   { title: k("Türkiye'de, kontrol sizde"), body: k("Veri Türkiye'de; kota, maliyet ve denetim kurumun elinde.") },
 ]
 
-/** Platform yığını: yukarıdan aşağı (kurum en üstten bağlanır). */
-export const LAYERS: { n: string; title: string; parts: string[] }[] = [
-  { n: "6", title: k("Agent'lar"), parts: [k("Agent Harness"), k("Şablonlar"), k("Katalog"), k("Partner ajanları")] },
-  { n: "5", title: k("Çerçeve katmanı"), parts: [k("Kimlik"), k("Kota"), k("Maliyet"), k("Denetim"), "KVKK"] },
-  { n: "4", title: k("RAGaaS ve veri"), parts: ["RAGaaS", k("Knowledge Layer"), "GraphRAG", k("Vektör DB")] },
-  { n: "3", title: k("Inference"), parts: [k("OpenAI uyumlu API"), "Serverless", k("Dedicated")] },
-  { n: "2", title: k("Model Hub"), parts: ["Qwen", "Embedding", "Reranker", "Guardrail"] },
-  { n: "1", title: k("Silikon"), parts: ["GPU (H200)", k("GPU havuzu")] },
+/** Platform katmanları, yukarıdan aşağı (Model Hub bölümündeki animasyonlu yığın). */
+export const LAYERS: { n: string; title: string; note: string; hub?: boolean }[] = [
+  { n: "6", title: k("Agent'lar"), note: k("otonom ve sesli") },
+  { n: "5", title: k("Çerçeve"), note: k("kimlik, kota, denetim") },
+  { n: "4", title: "RAGaaS", note: k("kaynaklı cevap") },
+  { n: "3", title: k("Inference"), note: k("OpenAI uyumlu API") },
+  { n: "2", title: k("Model Hub"), note: "LLM · STT · TTS", hub: true },
+  { n: "1", title: k("Silikon"), note: "GPU" },
 ]
 
-export const SERVICES: Card[] = [
-  { icon: CpuIcon, title: k("Model Hub"), body: k("Bulutpark GPU'larında hazır çalışan modeller.") },
-  { icon: GaugeIcon, title: k("Inference API"), body: k("OpenAI uyumlu tek API; serverless, token başına.") },
-  { icon: LibraryIcon, title: "RAGaaS", body: k("Kurumun dokümanlarıyla konuşan arama ve kaynaklı cevap.") },
+/** Yayındaki servisler: her biri bento'da kendi mini görseliyle (`viz`). */
+export type ServiceViz = "models" | "inference" | "rag" | "agents" | "voice" | "frame"
+export const SERVICES: { viz: ServiceViz; title: string; body: string }[] = [
+  { viz: "models", title: k("Model Hub"), body: k("Bulutpark GPU'larında hazır çalışan modeller: LLM, STT ve TTS.") },
+  { viz: "inference", title: k("Inference API"), body: k("OpenAI uyumlu tek API; serverless, token başına.") },
+  { viz: "rag", title: "RAGaaS", body: k("Kurumun dokümanlarıyla konuşan arama ve kaynaklı cevap.") },
   {
-    icon: BotIcon,
+    viz: "agents",
     title: k("Agent Harness"),
     body: k("Kendi agent'ını tasarla; departman şablonlarıyla başla, sistemlerine bağla."),
   },
+  { viz: "voice", title: k("Voice Assistants"), body: k("ASR, TTS ve sesli agent.") },
   {
-    icon: ShieldCheckIcon,
+    viz: "frame",
     title: k("Çerçeve katmanı"),
     body: k("Bütün servisleri saran ortak katman: kimlik, kota, maliyet, denetim kaydı, KVKK, guardrail, gözlem."),
   },
-  { icon: NetworkIcon, title: k("Knowledge Layer"), body: k("Kurum bilgisi, yetkiyle."), soon: true },
-  { icon: WaypointsIcon, title: "GraphRAG", body: k("Graf tabanlı arama; ilişkileri izleyen cevap."), soon: true },
-  { icon: AudioLinesIcon, title: k("Voice Assistants"), body: k("ASR, TTS ve sesli agent.") },
-  { icon: BlocksIcon, title: k("Araç kataloğu"), body: k("Hazır açık kaynak araçlar, tek tıkla."), soon: true },
-  { icon: StoreIcon, title: k("Partner marketplace"), body: k("Partner ajanları, sektörel çözümler."), soon: true },
-  { icon: FlaskConicalIcon, title: k("FineTune Lab"), body: k("Kuruma özel model."), soon: true },
-  {
-    icon: ServerIcon,
-    title: k("Ayrılmış kapasite"),
-    body: k("Kuruma ayrılmış model; öngörülebilir kapasite ve gecikme."),
-    soon: true,
-  },
+]
+/** Yol haritasındaki servisler (kayan şerit). */
+export const ROADMAP: { title: string; body: string }[] = [
+  { title: k("Knowledge Layer"), body: k("Kurum bilgisi, yetkiyle.") },
+  { title: "GraphRAG", body: k("Graf tabanlı arama; ilişkileri izleyen cevap.") },
+  { title: k("Araç kataloğu"), body: k("Hazır açık kaynak araçlar, tek tıkla.") },
+  { title: k("Partner marketplace"), body: k("Partner ajanları, sektörel çözümler.") },
+  { title: k("FineTune Lab"), body: k("Kuruma özel model.") },
+  { title: k("Ayrılmış kapasite"), body: k("Kuruma ayrılmış model; öngörülebilir kapasite ve gecikme.") },
 ]
 
 export const MODEL_MODES: (Availability & { title: string; body: string })[] = [
   { title: k("Paylaşımlı"), body: k("Serverless, token başına. Pilotlar ve değişken iş yükleri.") },
   { title: k("Ayrılmış"), body: k("Kuruma ayrılmış model, aylık kapasite, öngörülebilir gecikme."), soon: true },
   { title: k("Kurum içi"), body: k("Kurum GPU'yu alır, Fabreon'u biz kurar ve işletiriz."), onRequest: true },
-]
-export const MODEL_SHELF: (Availability & { name: string })[] = [
-  { name: k("Qwen · ana model") },
-  { name: "Embedding" },
-  { name: "Reranker" },
-  { name: "Guardrail" },
-  { name: k("Ses modelleri") },
-  { name: k("Kod ve agent modelleri"), soon: true },
-  { name: k("Kuruma özel modeller"), soon: true },
-  { name: k("Claude · Gemini · GPT, kontrollü"), soon: true },
 ]
 
 export const TEMPLATES: (Availability & { dept: string; name: string })[] = [
@@ -120,26 +97,17 @@ export const TEMPLATES: (Availability & { dept: string; name: string })[] = [
 ]
 export const AGENT_POINTS = [
   {
-    icon: BrainCircuitIcon,
     title: k("Agent tasarım platformu"),
     body: k("Kurum agent'ını kendisi kurar: araçlara bağlar, yetki ve onayı yönetir, her adım kayda geçer."),
   },
   {
-    icon: NetworkIcon,
     title: k("Sistemlerine bağlan"),
     body: k("MCP ve REST ile İK, ERP, Jira; okuma serbest, yazma işlemleri onaylı ve kurallı."),
   },
   {
-    icon: WaypointsIcon,
     title: k("Otonom görevler"),
     body: k("Zamanlanmış ya da olayla tetiklenen işler; güven kazandıkça kademe kademe kendisi yapar."),
   },
-]
-export const LEVERAGE = [
-  { title: k("Hazır şablonla başlar"), body: k("Departman asistanı günler içinde devreye girer.") },
-  { title: k("Kendi agent'ını tasarlar"), body: k("İlk sonuçtan sonra kendi süreçlerine yeni agent'lar kurar.") },
-  { title: k("Kullanım büyür"), body: k("Her yeni agent daha fazla süreci otomatikleştirir.") },
-  { title: k("Yeni servisler açılır"), body: k("GraphRAG, FineTune Lab gibi yeni yapı taşları ihtiyaçla gelir.") },
 ]
 
 export const CATALOG: { tier: string; note: string; groups: { title: string; tools: string }[] }[] = [

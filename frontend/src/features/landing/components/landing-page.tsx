@@ -1,42 +1,27 @@
-import { LockIcon, ShieldCheckIcon } from "lucide-react"
+import { ShieldCheckIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { BulutparkLogo } from "@/components/shared/bulutpark-logo"
-import { CodeBlock } from "@/components/shared/code-block"
 import { LanguageSwitcher } from "@/components/shared/language-switcher"
 import { Button } from "@/components/ui/button"
 import { loginUrl } from "@/lib/auth-urls"
-import { PUBLIC_API_URL } from "@/lib/config"
 import { FabreonMark } from "./fabreon-mark"
 import { Hero } from "./hero/hero"
 import "./hero/landing.css"
-import { FAQ, NAV, SECURITY, SOLUTIONS } from "./landing-page/content"
-import { PlatformSection, PromisesSection } from "./landing-page/platform-sections"
-import { SolutionsSection } from "./landing-page/solutions-section"
-import { AgentsSection, CatalogSection, ModelHubSection, ServicesSection } from "./landing-page/product-sections"
-import { SectionHead } from "./landing-page/section-head"
-
-/** Örnekteki API adresi: yerel kurulumda localhost yerine üretim adresi gösterilir. */
-const API_URL = /localhost/.test(PUBLIC_API_URL) ? "https://hisarapi.bulutpark.cloud/v1" : PUBLIC_API_URL
+import { NAV, SOLUTIONS } from "./landing-page/content"
+import { CatalogSection, DevelopersSection } from "./sections/catalog-developers"
+import { AgentsSection, ModelHubSection } from "./sections/models-agents"
+import { ServicesSection } from "./sections/services"
+import "./sections/sections.css"
+import { ClosingSection, FaqSection, SecuritySection, SolutionsSection } from "./sections/trust"
+import { PlatformSection, VisionSection } from "./sections/vision-platform"
 
 /** Herkese açık karşılama (docs/10 › Landing; Ürün Manifestosu ve İş Planı, Ekim 2026; yeni tasarım ADR-090): hero
- * (katmanlı levha yığını ve Türkiye), sektörler, vizyon ve üç söz, platform, servisler (yol haritasındakiler "Yakında"),
- * Model Hub, agent'lar, araç kataloğu, kod, hazır çözümler, güvenlik, SSS. Sayfa her zaman koyu tema (.landing-theme). */
+ * (katmanlı levha yığını ve Türkiye), sektörler, ardından alt bölümler (sections/): vizyon, platform, servis bento'su,
+ * Model Hub ve katman yığını, agent akışı, araç kataloğu, kod, marketplace, güvenlik halkaları, SSS, son çağrı. Sayfa her zaman koyu tema (.landing-theme). */
 export function LandingPage({ next }: { next: string }) {
   const { t } = useTranslation()
   const signup = loginUrl(next, true)
   const login = loginUrl(next)
-  const snippet = `import os
-
-from openai import OpenAI
-
-client = OpenAI(base_url="${API_URL}", api_key=os.environ["FABREON_API_KEY"])
-
-reply = client.chat.completions.create(
-    model="assistant:ik-asistani",
-    messages=[{"role": "user", "content": ${JSON.stringify(t("Yıllık izin kaç gün?"))}}],
-    stream=True,
-)`
-
   return (
     <div className="dark landing-theme flex min-h-svh flex-col text-foreground">
       <a
@@ -94,92 +79,17 @@ reply = client.chat.completions.create(
           ))}
         </ul>
 
-        <PromisesSection />
+        <VisionSection />
         <PlatformSection />
         <ServicesSection />
         <ModelHubSection />
         <AgentsSection />
         <CatalogSection />
-
-        {/* Kod */}
-        <section aria-labelledby="code-title" className="border-t">
-          <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:items-center lg:py-20">
-            <SectionHead
-              eyebrow={t("Geliştiriciler için")}
-              id="code-title"
-              title={t("Mevcut kodun değişmeden çalışır")}
-              body={t(
-                "OpenAI SDK'n olduğu gibi kalır; adresi ve anahtarı değiştir, model adına asistanını yaz. Cevap yazıldıkça akar, son parçada kaynaklar gelir."
-              )}
-            />
-            <div className="min-w-0 rounded-xl border bg-card p-3 shadow-md">
-              <CodeBlock code={snippet} label="Python" />
-            </div>
-          </div>
-        </section>
-
+        <DevelopersSection />
         <SolutionsSection />
-
-        {/* Güvenlik */}
-        <section id="security" aria-labelledby="security-title" className="scroll-mt-20 border-t">
-          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-20">
-            <div className="flex flex-col gap-10 rounded-2xl bg-foreground p-6 text-background sm:p-10 dark:border dark:border-primary/30 dark:bg-primary/10 dark:text-foreground">
-              <h2
-                id="security-title"
-                className="flex items-center gap-2 font-mono text-[11px] font-medium tracking-widest text-background/70 uppercase dark:text-primary"
-              >
-                <LockIcon aria-hidden className="size-3.5" /> {t("Güvenlik ve KVKK")}
-              </h2>
-              <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                {SECURITY.map((s) => (
-                  <li key={s.title} className="flex flex-col gap-2">
-                    <s.icon aria-hidden className="size-5 text-background/80 dark:text-primary" />
-                    <h3 className="text-[15px] font-semibold">{t(s.title)}</h3>
-                    <p className="text-sm text-background/70 dark:text-muted-foreground">{t(s.body)}</p>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        {/* SSS */}
-        <section id="faq" aria-labelledby="faq-title" className="scroll-mt-20 border-t bg-secondary/30">
-          <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:py-20">
-            <SectionHead eyebrow={t("SSS")} id="faq-title" title={t("Sık sorulanlar")} />
-            <div className="flex flex-col divide-y rounded-xl border bg-card shadow-xs">
-              {FAQ.map((f) => (
-                <details key={f.q} className="group px-5 py-4">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-sm text-[15px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
-                    {t(f.q)}
-                    <span
-                      aria-hidden
-                      className="text-xl leading-none text-muted-foreground transition-[rotate] duration-150 group-open:rotate-45"
-                    >
-                      +
-                    </span>
-                  </summary>
-                  <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{t(f.a)}</p>
-                </details>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Son çağrı */}
-        <section aria-labelledby="last-title" className="border-t">
-          <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 py-16 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:py-20">
-            <div className="flex flex-col gap-2">
-              <h2 id="last-title" className="text-2xl font-semibold sm:text-3xl">
-                {t("Aylar değil, günler içinde devrede")}
-              </h2>
-              <p className="text-muted-foreground">{t("Pilot başvurun onaylanınca ilk asistanın aynı gün hazır.")}</p>
-            </div>
-            <Button asChild size="lg" className="h-11 px-6 text-[15px]">
-              <a href={signup}>{t("Kurumunu başvur")}</a>
-            </Button>
-          </div>
-        </section>
+        <SecuritySection />
+        <FaqSection />
+        <ClosingSection signup={signup} />
       </main>
 
       <footer className="border-t">
