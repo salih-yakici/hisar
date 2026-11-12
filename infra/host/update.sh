@@ -131,6 +131,12 @@ if ! git -C .. diff --quiet "$PREV" HEAD -- infra/litellm infra/models.toml; the
   echo "  Model geçidi yapılandırması değişti: LiteLLM yeniden başlatılıyor"
   dc restart litellm
 fi
+# Keycloak temaları (infra/keycloak/themes) bağlı klasörden okunur ama üretimde (start) açılışta önbelleğe alınır:
+# tema değiştiyse Keycloak yeniden başlatılır, yoksa giriş ve kayıt ekranları eski görünümle kalır (ADR-090 ek 2)
+if ! git -C .. diff --quiet "$PREV" HEAD -- infra/keycloak/themes; then
+  echo "  Keycloak teması değişti: Keycloak yeniden başlatılıyor"
+  dc restart keycloak
+fi
 bekle_keycloak
 
 adim "Veritabanı göçleri"
