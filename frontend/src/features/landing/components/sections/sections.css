@@ -228,6 +228,10 @@
   .lp-dash {
     animation: lp-dash 1.4s linear infinite;
   }
+  /* 2 10 kesikli çizgi: kayma tam bir desen katı (48) olmalı, yoksa döngü başında çizgi sıçrar */
+  .lp-flow {
+    animation: lp-flow 2.4s linear infinite;
+  }
   .lp-spin {
     animation: lp-spin 18s linear infinite;
   }
@@ -289,6 +293,11 @@
 @keyframes lp-dash {
   to {
     stroke-dashoffset: -40;
+  }
+}
+@keyframes lp-flow {
+  to {
+    stroke-dashoffset: -48;
   }
 }
 @keyframes lp-spin {

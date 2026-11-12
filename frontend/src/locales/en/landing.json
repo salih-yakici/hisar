@@ -119,8 +119,6 @@
   "Her yapı taşı tek başına çalışır, birlikte daha güçlüdür: tek anahtar, tek adres, tek fatura.": "Each building block works alone and is stronger together: one key, one endpoint, one invoice.",
   "Bulutpark'ın GPU'su, Fabreon'un hazır modelleri": "Bulutpark's GPUs, Fabreon's ready models",
   "Kullanım şekilleri": "Ways to use",
-  "Kurum kendi agent'ını tasarlar, Fabreon onunla büyür": "You design your own agents, Fabreon grows with you",
-  "Hazır departman şablonuyla başlayın, kendi süreçlerinize göre uyarlayın.": "Start from a department template and adapt it to your processes.",
   "Hazır asistan şablonları": "Ready assistant templates",
   "Hazır açık kaynak araçlar, Fabreon'un modelleriyle": "Ready open-source tools, with Fabreon's models",
   "Her araç Fabreon'un modellerine, kotasına ve faturasına bağlı gelir; kataloğa lisans onayından geçerek girer.": "Every tool comes wired to Fabreon's models, quota and invoice; it joins the catalog after license approval.",
@@ -185,5 +183,7 @@
   "Fabreon: GPU'dan agent'a hepsi bir arada": "Fabreon: from GPU to agent, all in one",
   "otonom ve sesli": "autonomous and voice",
   "kimlik, kota, denetim": "identity, quota, audit",
-  "kaynaklı cevap": "sourced answers"
+  "kaynaklı cevap": "sourced answers",
+  "Kendi agent'ınızı kod yazmadan kurun": "Build your own agent without writing code",
+  "Hazır bir şablon seçin, sistemlerinize bağlayın, kurallarını belirleyin. Agent işini yapar, her adımı kayda geçer.": "Pick a ready-made template, connect it to your systems, set its rules. The agent does the work and logs every step."
 }

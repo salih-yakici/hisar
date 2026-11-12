@@ -96,75 +96,103 @@ export function ModelHubSection() {
  * akar), üç özellik ve ışıklı şablon kartları. */
 const TEMPLATE_GLOW = ["#5eead4", "#7aa8f0", "#8b5cf6", "#a07cf6"]
 
+/** Düğüm merkezleri (şemanın yüzdesi): çizgiler merkezden merkeze, kutular opak olduğundan uçları kutunun altında
+ * kalır; kutu ve çizgi aynı koordinatı kullandığından her genişlikte hizalı. */
+const FLOW = { trigger: [12, 50], agent: [42, 50], approve: [66, 50], systems: [88, 0] } as const
+const SYSTEMS = [23, 50, 77]
+
 function AgentFlow() {
   const { t } = useTranslation()
   const reduce = useReducedMotion()
-  const draw = (i: number) =>
-    reduce
-      ? {}
-      : {
-          initial: { pathLength: 0 },
-          whileInView: { pathLength: 1 },
-          viewport: { once: true },
-          transition: { duration: 1, delay: 0.2 + i * 0.25, ease: EASE },
-        }
-  const box = "flex items-center justify-center border border-white/15 bg-white/[0.04]"
+  const [tx, ty] = FLOW.trigger
+  const [ax, ay] = FLOW.agent
+  const [px, py] = FLOW.approve
+  const sx = FLOW.systems[0]
+  const paths = [
+    `M${tx} ${ty} L${ax} ${ay}`,
+    `M${ax} ${ay} L${px} ${py}`,
+    ...SYSTEMS.map((y) => `M${px} ${py} C${(px + sx) / 2} ${py} ${(px + sx) / 2} ${y} ${sx} ${y}`),
+  ]
+  const at = (x: number, y: number) => ({ left: `${x}%`, top: `${y}%` })
+  const box = "flex items-center justify-center border border-white/15 bg-[#2a2d3a]"
+  const label = "absolute top-full left-1/2 mt-2.5 w-max -translate-x-1/2 text-center"
   return (
     <Reveal className="lp-gb mt-14 hidden md:block">
-      <div className="in relative h-[300px] overflow-hidden bg-[radial-gradient(500px_240px_at_50%_50%,rgb(139_92_246/0.14),transparent_70%)]">
-        <svg aria-hidden viewBox="0 0 1000 300" preserveAspectRatio="none" className="absolute inset-0 size-full">
-          {[
-            "M150 150 L 400 150",
-            "M500 150 L 640 150",
-            "M720 150 C 790 150, 790 70, 860 70 M720 150 L 860 150 M720 150 C 790 150, 790 230, 860 230",
-          ].map((d, i) => (
-            <motion.path
-              key={d}
-              d={d}
-              fill="none"
-              stroke={i === 2 ? "var(--iris-2)" : "var(--iris)"}
-              strokeWidth={1.5}
-              strokeDasharray="5 7"
-              className="lp-dash"
-              {...draw(i)}
-            />
-          ))}
+      <div className="in relative h-[320px] overflow-hidden bg-[radial-gradient(500px_240px_at_50%_50%,rgb(139_92_246/0.14),transparent_70%)]">
+        <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full">
+          {paths.map((d, i) => {
+            const stroke = i >= 2 ? "var(--iris-2)" : "var(--iris)"
+            return (
+              <g key={d}>
+                {/* Taban çizgi: bir kez çizilerek belirir (Motion pathLength) */}
+                <motion.path
+                  d={d}
+                  fill="none"
+                  stroke={stroke}
+                  strokeOpacity={0.35}
+                  strokeWidth={1.5}
+                  vectorEffect="non-scaling-stroke"
+                  initial={reduce ? false : { pathLength: 0 }}
+                  whileInView={{ pathLength: 1 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.9, delay: 0.2 + Math.min(i, 2) * 0.3, ease: EASE }}
+                />
+                {/* Akan sinyal: çizim bitince yumuşakça görünür, sürekli akar (CSS) */}
+                <motion.path
+                  d={d}
+                  fill="none"
+                  stroke={stroke}
+                  strokeWidth={1.8}
+                  strokeLinecap="round"
+                  strokeDasharray="2 10"
+                  vectorEffect="non-scaling-stroke"
+                  className="lp-flow"
+                  initial={reduce ? false : { opacity: 0 }}
+                  whileInView={{ opacity: 1 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.6, delay: 1.4 }}
+                />
+              </g>
+            )
+          })}
         </svg>
         <ol className="text-[13px] text-[#c3c6d3]">
-          <li className="absolute top-1/2 left-[7%] flex -translate-y-1/2 flex-col items-center gap-2 text-center">
+          <li className="absolute -translate-1/2" style={at(tx, ty)}>
             <span className={cn(box, "h-16 w-[92px] flex-col gap-0.5 rounded-2xl")}>
               <span className="font-mono text-[11px] text-[var(--iris)]">08:00</span>
               <span className="text-xs">{t("her gün")}</span>
             </span>
-            {t("Tetikleyici")}
-            <span className="text-[11.5px] text-[#7d8296]">{t("zamanlanmış ya da olay")}</span>
+            <span className={label}>
+              {t("Tetikleyici")}
+              <span className="block text-[11.5px] text-[#7d8296]">{t("zamanlanmış ya da olay")}</span>
+            </span>
           </li>
-          <li className="absolute top-1/2 left-[45%] flex -translate-1/2 flex-col items-center gap-2 text-center">
+          <li className="absolute -translate-1/2" style={at(ax, ay)}>
             <span
               className={cn(
                 box,
-                "lp-float size-[110px] rounded-[28px] border-[rgb(124_242_222/0.5)] shadow-[0_0_40px_-6px_rgb(94_234_212/0.5)]"
+                "size-[104px] rounded-[28px] border-[rgb(124_242_222/0.5)] shadow-[0_0_40px_-6px_rgb(94_234_212/0.5)]"
               )}
             >
               <BotIcon aria-hidden className="size-12 text-[var(--iris)]" strokeWidth={1.5} />
             </span>
-            {t("Agent")}
-            <span className="text-[11.5px] text-[#7d8296]">{t("yetki, kural, her adım kayıtta")}</span>
+            <span className={label}>
+              {t("Agent")}
+              <span className="block text-[11.5px] text-[#7d8296]">{t("yetki, kural, her adım kayıtta")}</span>
+            </span>
           </li>
-          <li className="absolute top-1/2 left-[68%] flex -translate-1/2 flex-col items-center gap-2 text-center">
+          <li className="absolute -translate-1/2" style={at(px, py)}>
             <span className={cn(box, "size-16 rounded-full border-[rgb(139_92_246/0.6)]")}>
               <CheckIcon aria-hidden className="size-6 text-[#c4a7ff]" />
             </span>
-            {t("Onay")}
-            <span className="text-[11.5px] text-[#7d8296]">{t("yazma işlemleri")}</span>
+            <span className={label}>
+              {t("Onay")}
+              <span className="block text-[11.5px] text-[#7d8296]">{t("yazma işlemleri")}</span>
+            </span>
           </li>
-          {[
-            ["top-[23%]", t("İK")],
-            ["top-1/2", "ERP"],
-            ["top-[77%]", "Jira"],
-          ].map(([pos, label]) => (
-            <li key={label} className={cn("absolute right-[5%] -translate-y-1/2", pos)}>
-              <span className={cn(box, "rounded-[10px] px-3.5 py-2")}>{label}</span>
+          {[t("İK"), "ERP", "Jira"].map((name, i) => (
+            <li key={name} className="absolute -translate-1/2" style={at(sx, SYSTEMS[i])}>
+              <span className={cn(box, "h-9 w-16 rounded-[10px]")}>{name}</span>
             </li>
           ))}
         </ol>
@@ -181,8 +209,10 @@ export function AgentsSection() {
       <SectionHead
         eyebrow={t("Agent Harness")}
         id="agent-title"
-        title={t("Kurum kendi agent'ını tasarlar, Fabreon onunla büyür")}
-        lead={t("Hazır departman şablonuyla başlayın, kendi süreçlerinize göre uyarlayın.")}
+        title={t("Kendi agent'ınızı kod yazmadan kurun")}
+        lead={t(
+          "Hazır bir şablon seçin, sistemlerinize bağlayın, kurallarını belirleyin. Agent işini yapar, her adımı kayda geçer."
+        )}
       />
       <AgentFlow />
       <ul className="mt-4 grid gap-4 md:grid-cols-3">
