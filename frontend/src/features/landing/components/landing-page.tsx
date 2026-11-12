@@ -60,7 +60,7 @@ export function LandingPage({ next }: { next: string }) {
               {t("Oturum aç")}
             </a>
             <a href={signup} className="lp-cta h-10 px-5 text-sm">
-              {t("Başvur")}
+              {t("Başla")}
             </a>
           </div>
         </div>

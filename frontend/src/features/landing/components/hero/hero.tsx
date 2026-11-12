@@ -67,7 +67,7 @@ export function Hero({ signup }: { signup: string }) {
           </motion.p>
           <motion.div variants={rise} className="flex flex-wrap gap-3.5">
             <a href={signup} className="lp-cta h-[54px] px-7 text-base">
-              {t("Başvur")} <ArrowRightIcon aria-hidden className="size-[18px]" />
+              {t("Başla")} <ArrowRightIcon aria-hidden className="size-[18px]" />
             </a>
             <a
               href="#platform"

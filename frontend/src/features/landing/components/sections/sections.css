@@ -2,7 +2,7 @@
    giriş ve kaydırma hareketi Motion. Azaltılmış harekette index.css'teki genel kural döngüleri durdurur. */
 /* Bileşen katmanında: Tailwind yardımcı sınıfları (h-*, gap-* …) bunları ezebilir. */
 @layer components {
-  /* Birincil çağrı (Başvur): iris geçişli dolgu, koyu yazı; mavi yalnızca logo ve ışıklarda */
+  /* Birincil çağrı (Başla): iris geçişli dolgu, koyu yazı; mavi yalnızca logo ve ışıklarda */
   .lp-cta {
     display: inline-flex;
     align-items: center;

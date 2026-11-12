@@ -14,7 +14,7 @@ test("landing: hero, katman yığını, servisler, SSS", async ({ page }, info) 
   const services = page.locator("#services li")
   await expect(services.filter({ hasText: "GraphRAG" })).toContainText("Yakında")
   await expect(services.filter({ hasText: "Inference API" })).not.toContainText("Yakında")
-  await expect(page.getByRole("main").getByRole("link", { name: "Başvur", exact: true })).toHaveAttribute(
+  await expect(page.getByRole("main").getByRole("link", { name: "Başla", exact: true }).first()).toHaveAttribute(
     "href",
     /register/
   )
@@ -48,7 +48,7 @@ test("landing: İngilizceye geçiş, yenilemede kalır, giriş sayfası da İngi
   await page.getByRole("menuitemradio", { name: "English" }).click()
   await expect(page.locator("html")).toHaveAttribute("lang", "en")
   await expect(page.getByRole("heading", { level: 1 })).toContainText("to autonomous agents")
-  await expect(page.getByRole("main").getByRole("link", { name: "Apply", exact: true })).toHaveAttribute(
+  await expect(page.getByRole("main").getByRole("link", { name: "Get started", exact: true }).first()).toHaveAttribute(
     "href",
     /lang=en/
   )

@@ -1,7 +1,6 @@
 {
   "Asistan uydurursa ne olur?": "What if the agent makes things up?",
   "Asistan önce dokümanlarında arar ve her iddiaya kaynak numarası koyar. Dayanak bulamazsa cevap uydurmak yerine bulamadığını söyler.": "The agent first searches your documents and puts a source number on every claim. If it can't find support, it says so instead of making up an answer.",
-  "Başvur": "Apply",
   "Geliştiriciler için": "For developers",
   "Giriş yap": "Sign in",
   "Güvenlik ve KVKK": "Security and KVKK",
@@ -10,7 +9,6 @@
   "Kişisel veriler modele gider mi?": "Does personal data go to the model?",
   "Koruma kurallarını açtığında TCKN, IBAN, telefon, e-posta gibi veriler modele ulaşmadan maskelenir ya da istek engellenir. Kuralları ve kendi gizli ifadelerini portaldan yönetirsin.": "When you turn on guardrails, data such as Turkish IDs, IBANs, phone numbers and emails is masked before it reaches the model, or the request is blocked. You manage the rules and your own secret phrases in the portal.",
   "Kurumlar birbirini göremez": "Organizations can't see each other",
-  "Kurumunu başvur": "Apply for your organization",
   "Mevcut kodun değişmeden çalışır": "Your existing code works unchanged",
   "Modeller, arama dizini ve dokümanlar aynı veri merkezinde. Hiçbir istek yurt dışındaki bir servise gitmez.": "Models, search index and documents in the same data center. No request goes to a service abroad.",
   "Nasıl başlarım?": "How do I get started?",
@@ -185,5 +183,6 @@
   "kimlik, kota, denetim": "identity, quota, audit",
   "kaynaklı cevap": "sourced answers",
   "Kendi agent'ınızı kod yazmadan kurun": "Build your own agent without writing code",
-  "Hazır bir şablon seçin, sistemlerinize bağlayın, kurallarını belirleyin. Agent işini yapar, her adımı kayda geçer.": "Pick a ready-made template, connect it to your systems, set its rules. The agent does the work and logs every step."
+  "Hazır bir şablon seçin, sistemlerinize bağlayın, kurallarını belirleyin. Agent işini yapar, her adımı kayda geçer.": "Pick a ready-made template, connect it to your systems, set its rules. The agent does the work and logs every step.",
+  "Başla": "Get started"
 }

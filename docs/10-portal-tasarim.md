@@ -97,13 +97,13 @@ her satırda süre çubuğu). Soru / cevap / araç girdisi yok.
 `/welcome` (oturumsuz; oturumu olan panele yönlenir). İçerik "Hisar – Ürün Manifestosu ve İş Planı"
 (Ekim 2026) sunumundan; iç konular (gölge kâr-zarar, kapılar, riskler, şirketleşme, gelir payı oranı) sayfada yok.
 Kendi üst çubuğu (Hisar + Bulutpark logosu; Platform, Servisler, Model Hub, Agent'lar, Çözümler, Güvenlik, SSS çapaları; dil;
-Oturum aç; Başvur) ve alt bilgisi (Powered by Bulutpark).
+Oturum aç; Başla) ve alt bilgisi (Powered by Bulutpark).
 
 - **Tema (ADR-090, TL 2026-11-10):** sayfanın tamamı koyu — Charcoal `#21232E`, Royal Blue `#105BFF`, iris vurgu
   (`#5EEAD4` → `#8B5CF6`); Inter; tema düğmesi yok (design-dna › Karşılama sayfası paleti). Hareket Motion ile, yalnızca
   bu sayfada.
 - **Hero:** "Silikondan / otonom agent'a, / Türkiye'de." (vaat: silikondan otonom agent'a, Türkiye odaklı), alt metin,
-  **Başvur** ve **Platformu keşfet** (#platform), "Tek platform, tek API, tek fatura" altında servis çipleri (Model Hub,
+  **Başla** (iris düğme; kayıt sayfasına) ve **Platformu keşfet** (#platform), "Tek platform, tek API, tek fatura" altında servis çipleri (Model Hub,
   Inference API, RAGaaS, Agent Harness, Otonom görevler, Sesli agent). Sağda **katmanlı levha yığını** (CSS 3B; 2026-10-20
   "levha yığını kullanılmadı" kararının yerine TL 2026-11-10), alttan üste ve her levhada kendi animasyonu:
   - **Silikon · GPU:** ortada işlemci yongası (çekirdekleri yanıp söner), dört yana devre izlerinde akan sinyal;

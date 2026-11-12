@@ -158,7 +158,7 @@ export function ClosingSection({ signup }: { signup: string }) {
           {t("Pilot başvurun onaylanınca ilk asistanın aynı gün hazır.")}
         </p>
         <a href={signup} className="lp-cta relative mt-3 h-14 px-[30px] text-base">
-          {t("Kurumunu başvur")} <ArrowRightIcon aria-hidden className="size-[18px]" />
+          {t("Başla")} <ArrowRightIcon aria-hidden className="size-[18px]" />
         </a>
       </Reveal>
     </Section>
