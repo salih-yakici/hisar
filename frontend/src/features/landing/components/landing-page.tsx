@@ -2,7 +2,6 @@ import { ShieldCheckIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { BulutparkLogo } from "@/components/shared/bulutpark-logo"
 import { LanguageSwitcher } from "@/components/shared/language-switcher"
-import { Button } from "@/components/ui/button"
 import { loginUrl } from "@/lib/auth-urls"
 import { FabreonMark } from "./fabreon-mark"
 import { Hero } from "./hero/hero"
@@ -54,13 +53,13 @@ export function LandingPage({ next }: { next: string }) {
           </nav>
           <div className="ml-auto flex items-center gap-1">
             <LanguageSwitcher />
-            <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
-              <a href={login}>{t("Oturum aç")}</a>
-            </Button>
             <a
-              href={signup}
-              className="lp-glass inline-flex h-10 items-center rounded-full px-5 text-sm font-medium transition-[background-color] duration-150 outline-none hover:bg-white/10 focus-visible:ring-3 focus-visible:ring-ring/50"
+              href={login}
+              className="hidden h-10 items-center rounded-full px-4 text-sm font-medium text-[#d5d7e0] transition-[color] duration-150 outline-none hover:text-[var(--iris)] focus-visible:ring-3 focus-visible:ring-ring/50 sm:inline-flex"
             >
+              {t("Oturum aç")}
+            </a>
+            <a href={signup} className="lp-cta h-10 px-5 text-sm">
               {t("Başvur")}
             </a>
           </div>

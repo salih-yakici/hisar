@@ -3,7 +3,6 @@ import { motion, useReducedMotion } from "motion/react"
 import type { Variants } from "motion/react"
 import { useTranslation } from "react-i18next"
 
-import { Button } from "@/components/ui/button"
 import { k } from "@/lib/i18n"
 import { SlabStack, SlabTags } from "./slab-stack"
 import { LightBeams, TurkiyeMap } from "./turkiye-map"
@@ -67,15 +66,9 @@ export function Hero({ signup }: { signup: string }) {
             )}
           </motion.p>
           <motion.div variants={rise} className="flex flex-wrap gap-3.5">
-            <Button
-              asChild
-              size="lg"
-              className="h-[54px] rounded-full px-7 text-base shadow-[0_8px_30px_-10px_rgb(16_91_255/0.8)] hover:shadow-[0_10px_40px_-8px_rgb(16_91_255/0.75)]"
-            >
-              <a href={signup}>
-                {t("Başvur")} <ArrowRightIcon aria-hidden className="size-[18px]" />
-              </a>
-            </Button>
+            <a href={signup} className="lp-cta h-[54px] px-7 text-base">
+              {t("Başvur")} <ArrowRightIcon aria-hidden className="size-[18px]" />
+            </a>
             <a
               href="#platform"
               className="lp-glass inline-flex h-[54px] items-center gap-3 rounded-full pr-6 pl-2.5 text-base font-medium transition-[background-color] duration-150 outline-none hover:bg-white/10 focus-visible:ring-3 focus-visible:ring-ring/50"

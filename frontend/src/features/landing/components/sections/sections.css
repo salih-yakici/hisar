@@ -2,6 +2,30 @@
    giriş ve kaydırma hareketi Motion. Azaltılmış harekette index.css'teki genel kural döngüleri durdurur. */
 /* Bileşen katmanında: Tailwind yardımcı sınıfları (h-*, gap-* …) bunları ezebilir. */
 @layer components {
+  /* Birincil çağrı (Başvur): iris geçişli dolgu, koyu yazı; mavi yalnızca logo ve ışıklarda */
+  .lp-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    border-radius: 999px;
+    font-weight: 600;
+    color: #14161f;
+    background: linear-gradient(135deg, #5eead4, #8b5cf6);
+    box-shadow: 0 8px 30px -10px rgb(94 234 212 / 0.7);
+    outline: none;
+    transition:
+      box-shadow 150ms ease-out,
+      filter 150ms ease-out;
+  }
+  .lp-cta:hover {
+    filter: brightness(1.08);
+    box-shadow: 0 10px 40px -8px rgb(139 92 246 / 0.75);
+  }
+  .lp-cta:focus-visible {
+    box-shadow:
+      0 0 0 3px #21232e,
+      0 0 0 5px var(--iris);
+  }
   .lp-eyebrow {
     display: inline-flex;
     align-items: center;

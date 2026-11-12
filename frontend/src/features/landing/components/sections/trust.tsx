@@ -3,7 +3,6 @@ import { ArrowRightIcon } from "lucide-react"
 import { motion, useReducedMotion } from "motion/react"
 import { useTranslation } from "react-i18next"
 
-import { Button } from "@/components/ui/button"
 import { FAQ, SECURITY, SOLUTIONS, SOLUTION_POINTS } from "../landing-page/content"
 import { EASE, Eyebrow, Reveal, Section, SectionHead, SoonBadge } from "./kit"
 
@@ -158,15 +157,9 @@ export function ClosingSection({ signup }: { signup: string }) {
         <p className="lp-lead relative mt-0 text-center">
           {t("Pilot başvurun onaylanınca ilk asistanın aynı gün hazır.")}
         </p>
-        <Button
-          asChild
-          size="lg"
-          className="relative mt-3 h-14 rounded-full px-[30px] text-base shadow-[0_10px_40px_-10px_rgb(16_91_255/0.9)]"
-        >
-          <a href={signup}>
-            {t("Kurumunu başvur")} <ArrowRightIcon aria-hidden className="size-[18px]" />
-          </a>
-        </Button>
+        <a href={signup} className="lp-cta relative mt-3 h-14 px-[30px] text-base">
+          {t("Kurumunu başvur")} <ArrowRightIcon aria-hidden className="size-[18px]" />
+        </a>
       </Reveal>
     </Section>
   )
