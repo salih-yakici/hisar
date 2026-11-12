@@ -88,7 +88,7 @@ class PgCallInsights:
             r = (await s.execute(text(f"""
                 SELECT {_ROW}, stt_avg_ms, stt_max_ms, llm_avg_ms, llm_max_ms, tts_avg_ms, tts_max_ms, user_talk_s,
                        bot_talk_s, latency_p95_ms, summary, topics, reason, checklist, analysis_error,
-                       transcript_purged_at IS NOT NULL AS purged
+                       transcript_purged_at IS NOT NULL AS purged, stt_total_ms, llm_total_ms, tts_total_ms
                   FROM voice_calls WHERE tenant_id = :t AND id = :c"""), {"t": tenant_id, "c": call_id})).one_or_none()
             if r is None:
                 return None
@@ -100,7 +100,8 @@ class PgCallInsights:
         return CallDetail(_row(r), (r.stt_avg_ms, r.stt_max_ms), (r.llm_avg_ms, r.llm_max_ms),
                           (r.tts_avg_ms, r.tts_max_ms), r.user_talk_s, r.bot_talk_s, r.latency_p95_ms, r.summary,
                           tuple(r.topics), r.reason, tuple(c for c in (r.checklist or []) if isinstance(c, dict)),
-                          r.analysis_error, r.purged, tuple(CallTurnView(*t) for t in turns))
+                          r.analysis_error, r.purged, tuple(CallTurnView(*t) for t in turns),
+                          (r.stt_total_ms, r.llm_total_ms, r.tts_total_ms))
 
     async def stats(self, tenant_id: UUID, start: date, end: date, assistant: str | None = None,
                     check_item: str | None = None, check_result: str | None = None) -> CallStatsView:
@@ -133,7 +134,8 @@ class PgCallInsights:
                        percentile_cont(0.5) WITHIN GROUP (ORDER BY tts_avg_ms) AS tts50,
                        percentile_cont(0.95) WITHIN GROUP (ORDER BY tts_max_ms) AS tts95,
                        percentile_cont(0.5) WITHIN GROUP (ORDER BY latency_avg_ms) AS lat50,
-                       percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_p95_ms) AS lat95
+                       percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_p95_ms) AS lat95,
+                       avg(stt_total_ms) AS stt_tot, avg(llm_total_ms) AS llm_tot, avg(tts_total_ms) AS tts_tot
                 {base}"""), params)).one()
             stages = (await s.execute(text(f"""
                 SELECT split_part(e, ':', 1) AS stage, count(DISTINCT id) AS n
@@ -189,4 +191,5 @@ class PgCallInsights:
             funnel=CallFunnel(m.calls, m.spoke, m.answered, m.clean, m.positive),
             latency_pct={"stt": (_int(m.stt50), _int(m.stt95)), "llm": (_int(m.llm50), _int(m.llm95)),
                          "tts": (_int(m.tts50), _int(m.tts95)), "total": (_int(m.lat50), _int(m.lat95))},
-            weekly=tuple(CallWeek(w.week, w.olumlu, w.notr, w.olumsuz) for w in weeks))
+            weekly=tuple(CallWeek(w.week, w.olumlu, w.notr, w.olumsuz) for w in weeks),
+            avg_totals={"stt": _int(m.stt_tot), "llm": _int(m.llm_tot), "tts": _int(m.tts_tot)})

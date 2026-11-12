@@ -65,7 +65,7 @@ async def test_admin_reads_calls_member_cannot(client, idp, world):
     detail = (await client.get(f"/voice/calls/{CALL.id}")).json()
     assert [(x["role"], x["text"]) for x in detail["transcript"]] == [("assistant", "Adınız?"), ("user", "Ali")]
     assert detail["checklist"][1] == {"item": "Yasak?", "result": None, "evidence": "", "turn": None}
-    assert detail["stt"] == {"avg_ms": 200, "max_ms": 300} and insights.viewed == ["u-acme"]
+    assert detail["stt"] == {"avg_ms": 200, "max_ms": 300, "total_ms": None} and insights.viewed == ["u-acme"]
     assert (await client.get(f"/voice/calls/{uuid.uuid4()}")).status_code == 404
     summary = (await client.get("/voice/calls/summary?check=Ad%3F&check_result=uymadi")).json()
     assert summary["calls"] == 1 and summary["topics"] == [["izin", 1]] and len(summary["daily"]) == 1

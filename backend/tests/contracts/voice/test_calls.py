@@ -212,3 +212,27 @@ async def test_funnel_is_nested_for_calls_without_turns(app_engine, tenants):
     finally:
         async with tenant_session(sessions, a) as s:
             await s.execute(text("DELETE FROM voice_calls WHERE actor = 'u-5'"))
+
+
+async def test_stage_totals_are_stored_shown_and_averaged(app_engine, tenants):
+    """Aşama toplamları (göç 0093): görüşme detayında o görüşmenin toplamı, özette görüşme başına ortalama; toplamı
+    olmayan eski görüşme ortalamaya girmez."""
+    from datetime import date
+
+    from modules.platform.adapters.pg_audit import PgAuditLog
+    from modules.voice.adapters.pg_call_insights import PgCallInsights
+    a = tenants["acme"]["tenant"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    log, insights = PgCallLog(sessions), PgCallInsights(sessions, PgAuditLog)
+    base = CallSummary("toplam", 9.0, 2, (300, 400), (900, 1000), (600, 700), "silence", ())
+    try:
+        first = await log.record(a, "u-6", CallSummary(**{**base.__dict__, "totals": (600, 1800, 1200)}))
+        await log.record(a, "u-6", CallSummary(**{**base.__dict__, "totals": (1000, 2200, None)}))
+        await log.record(a, "u-6", base)
+        d = await insights.get(a, first, "denetci")
+        assert d is not None and d.totals == (600, 1800, 1200)
+        v = await insights.stats(a, date.today(), date.today(), "toplam")
+        assert v.avg_totals == {"stt": 800, "llm": 2000, "tts": 1200}
+    finally:
+        async with tenant_session(sessions, a) as s:
+            await s.execute(text("DELETE FROM voice_calls WHERE actor = 'u-6'"))

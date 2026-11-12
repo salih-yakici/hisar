@@ -124,8 +124,9 @@ def test_stats_summary():
     s.turn("assistant", "Yarıda", interrupted=True)
     out = s.summary()
     assert {k: out[k] for k in ("turns", "stt", "llm", "tts", "interruptions", "talk", "latency")} == {
-        "turns": 1, "stt": {"avg_ms": 200, "max_ms": 300}, "llm": {"avg_ms": 400, "max_ms": 400},
-        "tts": {"avg_ms": None, "max_ms": None}, "interruptions": 1, "talk": {"user_s": 2.5, "bot_s": 0.0},
+        "turns": 1, "stt": {"avg_ms": 200, "max_ms": 300, "total_ms": 400, "count": 2},
+        "llm": {"avg_ms": 400, "max_ms": 400, "total_ms": 400, "count": 1},
+        "tts": {"avg_ms": None, "max_ms": None, "total_ms": None, "count": 0}, "interruptions": 1, "talk": {"user_s": 2.5, "bot_s": 0.0},
         "latency": {"avg_ms": 1667, "p95_ms": 3000}}
     assert out["errors"] == ["stt:a"] * 20
     assert [(t["role"], t["text"], t["interrupted"]) for t in out["transcript"]] == [

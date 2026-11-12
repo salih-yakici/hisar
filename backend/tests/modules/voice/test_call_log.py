@@ -119,3 +119,10 @@ async def test_call_key_is_fresh_personal_and_uncached():
     assert await keys.fresh_key(t, "team-1", "acme", "u-1", ("g1",), True) == "sk-1"
     assert await keys.fresh_key(t, "team-1", "acme", "u-1", ("g1",), True) == "sk-2"
     assert issuer.calls[0] == ("team-1", "acme", ("g1",), CALL_KEY_TTL_S, {"user": "u-1", "manager": True})
+
+
+def test_stage_totals_are_parsed_and_bounded():
+    s = parse_summary({**SUMMARY, "stt": {"avg_ms": 200, "max_ms": 300, "total_ms": 400},
+                       "llm": {"avg_ms": 900, "max_ms": 900, "total_ms": -5}, "tts": {"total_ms": True}})
+    assert s.totals == (400, None, None)
+    assert parse_summary(SUMMARY).totals == (None, None, None)

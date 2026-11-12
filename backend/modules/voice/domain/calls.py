@@ -38,6 +38,7 @@ class CallSummary:
     latency: tuple[int | None, int | None] = (None, None)    # kullanıcı susunca ilk ses: (ortalama, p95) ms
     transcript: tuple[Turn, ...] = ()
     checklist: tuple[str, ...] = ()                           # asistanın kalite kontrol listesi (görüşme anındaki)
+    totals: tuple[int | None, int | None, int | None] = (None, None, None)   # STT, LLM, TTS toplam ms
 
 
 def _pair(raw: object) -> tuple[int | None, int | None]:
@@ -46,6 +47,12 @@ def _pair(raw: object) -> tuple[int | None, int | None]:
     def ms(v: object) -> int | None:
         return int(v) if isinstance(v, int | float) and 0 <= v < 600_000 else None
     return ms(d.get("avg_ms")), ms(d.get("max_ms"))
+
+
+def _total(raw: object) -> int | None:
+    """Aşamanın görüşme boyunca toplam süresi (ms); en çok iki saat."""
+    v = raw.get("total_ms") if isinstance(raw, dict) else None
+    return int(v) if isinstance(v, int | float) and not isinstance(v, bool) and 0 <= v <= 7_200_000 else None
 
 
 def _seconds(v: object, ceiling: float) -> float | None:
@@ -90,7 +97,8 @@ def parse_summary(raw: dict, turns_max: int = TURNS_MAX, chars_max: int = TRANSC
         interruptions if isinstance(interruptions, int) and not isinstance(interruptions, bool)
         and 0 <= interruptions <= 10_000 else 0,
         _pair({"avg_ms": latency.get("avg_ms"), "max_ms": latency.get("p95_ms")}),
-        parse_turns(raw.get("transcript"), turns_max, chars_max), parse_checklist(raw.get("checklist")))
+        parse_turns(raw.get("transcript"), turns_max, chars_max), parse_checklist(raw.get("checklist")),
+        (_total(raw.get("stt")), _total(raw.get("llm")), _total(raw.get("tts"))))
 
 
 def parse_checklist(raw: object) -> tuple[str, ...]:

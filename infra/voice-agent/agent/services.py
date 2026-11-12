@@ -70,7 +70,8 @@ class CallStats:
     def summary(self) -> dict:
         def pair(values: list[float]) -> dict:
             return {"avg_ms": round(sum(values) / len(values)) if values else None,
-                    "max_ms": round(max(values)) if values else None}
+                    "max_ms": round(max(values)) if values else None,
+                    "total_ms": round(sum(values)) if values else None, "count": len(values)}
         ordered = sorted(self.latency)
         p95 = ordered[min(len(ordered) - 1, int(len(ordered) * 0.95))] if ordered else None
         return {"turns": len(self.llm), "stt": pair(self.stt), "llm": pair(self.llm), "tts": pair(self.tts),

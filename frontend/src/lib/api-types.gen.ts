@@ -4972,6 +4972,10 @@ export interface components {
             avg_quality: number | null;
             /** Avg Stt Ms */
             avg_stt_ms: number | null;
+            /** Avg Totals */
+            avg_totals: {
+                [key: string]: number | null;
+            };
             /** Avg Tts Ms */
             avg_tts_ms: number | null;
             /** Avg Turns */
@@ -7053,6 +7057,8 @@ export interface components {
             avg_ms: number | null;
             /** Max Ms */
             max_ms: number | null;
+            /** Total Ms */
+            total_ms?: number | null;
         };
         /** PatternEventOut */
         PatternEventOut: {

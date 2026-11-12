@@ -73,6 +73,7 @@ class CallDetail:
     analysis_error: str | None
     purged: bool                               # saklama süresi doldu: turlar ve analiz metni silindi
     turns: tuple[CallTurnView, ...] = ()
+    totals: tuple[int | None, int | None, int | None] = (None, None, None)   # STT, LLM, TTS toplam ms (eski: None)
 
 
 @dataclass(frozen=True)
@@ -133,6 +134,7 @@ class CallStatsView:
     funnel: CallFunnel = CallFunnel(0, 0, 0, 0, 0)
     latency_pct: dict[str, tuple[int | None, int | None]] = field(default_factory=dict)   # aşama → (p50, p95) ms
     weekly: tuple[CallWeek, ...] = ()
+    avg_totals: dict[str, int | None] = field(default_factory=dict)   # aşama → görüşme başına ortalama toplam ms
 
 
 class CallInsights(Protocol):

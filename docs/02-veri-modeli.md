@@ -882,6 +882,8 @@ ALTER TABLE voice_calls ADD                             -- göç 0092, SES S6b (
   olumsuz), topics text[], reason, checklist jsonb [{item, result (uydu | uymadi | gecersiz), evidence, turn}],
   quality_score real (0–1), key_sealed (görüşmenin çağrı anahtarı, SecretBox; analizden sonra silinir),
   transcript_purged_at;
+ALTER TABLE voice_calls ADD                             -- göç 0093: aşama toplamları (görüşme boyunca, ms; eski NULL)
+  stt_total_ms, llm_total_ms, tts_total_ms int;
 CREATE TABLE voice_call_turns (                         -- RLS + FORCE, hisar_ro kapalı
   tenant_id, call_id → voice_calls ON DELETE CASCADE, seq, role (user | assistant), text, at_ms (görüşme başından),
   interrupted boolean, PRIMARY KEY (tenant_id, call_id, seq)

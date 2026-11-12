@@ -2563,6 +2563,20 @@
             ],
             "title": "Avg Stt Ms"
           },
+          "avg_totals": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Avg Totals",
+            "type": "object"
+          },
           "avg_tts_ms": {
             "anyOf": [
               {
@@ -2743,6 +2757,7 @@
           "funnel",
           "latency_pct",
           "weekly",
+          "avg_totals",
           "retention_days"
         ],
         "title": "CallStatsOut",
@@ -8152,6 +8167,17 @@
               }
             ],
             "title": "Max Ms"
+          },
+          "total_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Ms"
           }
         },
         "required": [

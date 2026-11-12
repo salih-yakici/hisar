@@ -50,6 +50,7 @@ class CallPageOut(BaseModel):
 class PairOut(BaseModel):
     avg_ms: int | None
     max_ms: int | None
+    total_ms: int | None = None  # görüşme boyunca toplam (eski görüşmelerde yok)
 
 
 class TurnOut(BaseModel):
@@ -143,6 +144,7 @@ class CallStatsOut(BaseModel):
     funnel: FunnelOut
     latency_pct: dict[str, PctOut]  # stt · llm · tts · total
     weekly: list[WeekOut]
+    avg_totals: dict[str, int | None]  # stt · llm · tts → görüşme başına ortalama toplam ms
     retention_days: int
 
 
@@ -206,6 +208,7 @@ async def call_summary(start: date | None = None, end: date | None = None,
                          clean=v.funnel.clean, positive=v.funnel.positive),
         latency_pct={k: PctOut(p50_ms=a, p95_ms=b) for k, (a, b) in v.latency_pct.items()},
         weekly=[WeekOut(week=w.week, olumlu=w.olumlu, notr=w.notr, olumsuz=w.olumsuz) for w in v.weekly],
+        avg_totals=v.avg_totals,
         retention_days=await limits.get(principal.tenant_id, Limit.VOICE_CALL_RETENTION_DAYS))
 
 
@@ -222,8 +225,9 @@ async def call_detail(call_id: UUID, principal: Principal = Depends(current_prin
                        ("uydu", "uymadi", "gecersiz") else None, evidence=str(c.get("evidence") or ""),
                        turn=c.get("turn") if isinstance(c.get("turn"), int) else None) for c in d.checklist]
     return CallDetailOut(
-        **_out(d.call, names), stt=PairOut(avg_ms=d.stt[0], max_ms=d.stt[1]),
-        llm=PairOut(avg_ms=d.llm[0], max_ms=d.llm[1]), tts=PairOut(avg_ms=d.tts[0], max_ms=d.tts[1]),
+        **_out(d.call, names), stt=PairOut(avg_ms=d.stt[0], max_ms=d.stt[1], total_ms=d.totals[0]),
+        llm=PairOut(avg_ms=d.llm[0], max_ms=d.llm[1], total_ms=d.totals[1]),
+        tts=PairOut(avg_ms=d.tts[0], max_ms=d.tts[1], total_ms=d.totals[2]),
         user_talk_s=d.user_talk_s, bot_talk_s=d.bot_talk_s, latency_p95_ms=d.latency_p95_ms, summary=d.summary,
         topics=list(d.topics), reason=d.reason, checklist=checks, analysis_error=d.analysis_error, purged=d.purged,
         transcript=[TurnOut(seq=t.seq, role=t.role, text=t.text, at_ms=t.at_ms, interrupted=t.interrupted)

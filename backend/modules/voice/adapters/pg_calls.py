@@ -31,9 +31,10 @@ class PgCallLog:
                 INSERT INTO voice_calls (tenant_id, id, assistant, actor, duration_s, turns, stt_avg_ms, stt_max_ms,
                                          llm_avg_ms, llm_max_ms, tts_avg_ms, tts_max_ms, end_reason, errors,
                                          user_talk_s, bot_talk_s, interruptions, latency_avg_ms, latency_p95_ms,
-                                         checklist, analysis_status, key_sealed)
+                                         checklist, analysis_status, key_sealed, stt_total_ms, llm_total_ms,
+                                         tts_total_ms)
                 VALUES (:t, :id, :a, :actor, :d, :turns, :sa, :sm, :la, :lm, :ta, :tm, :reason, :errors,
-                        :ut, :bt, :intr, :lat, :p95, CAST(:checks AS jsonb), :status, :key)
+                        :ut, :bt, :intr, :lat, :p95, CAST(:checks AS jsonb), :status, :key, :st, :lt, :tt)
                 RETURNING id"""),
                 {"t": tenant_id, "id": call_id or uuid4(), "a": call.assistant, "actor": actor,
                  "d": call.duration_s, "turns": call.turns, "sa": call.stt[0], "sm": call.stt[1],
@@ -41,7 +42,8 @@ class PgCallLog:
                  "reason": call.end_reason, "errors": list(call.errors), "ut": call.user_talk_s,
                  "bt": call.bot_talk_s, "intr": call.interruptions, "lat": call.latency[0], "p95": call.latency[1],
                  "checks": json.dumps([{"item": c} for c in call.checklist], ensure_ascii=False)
-                 if call.checklist else None, "status": status, "key": key_sealed})).scalar_one()
+                 if call.checklist else None, "status": status, "key": key_sealed,
+                 "st": call.totals[0], "lt": call.totals[1], "tt": call.totals[2]})).scalar_one()
             if call.transcript:
                 await s.execute(text("""
                     INSERT INTO voice_call_turns (tenant_id, call_id, seq, role, text, at_ms, interrupted)
