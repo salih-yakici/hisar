@@ -20,6 +20,7 @@ import { KpiTile } from "@/features/analytics/components/kit/kpi-tile"
 import { RankBars } from "@/features/analytics/components/kit/rank-bars"
 import { TopicBlocks } from "@/features/analytics/components/kit/topic-blocks"
 import { RangeTabs } from "@/features/analytics/components/range-tabs"
+import { StageTable } from "@/features/analytics/components/call-metrics"
 import { DailyOutcome, FunnelBars, LatencyBudget, WeeklyMood } from "@/features/analytics/components/voice-charts"
 import { useCallStats } from "@/features/analytics/hooks/use-calls"
 import { RANGES, rangeFor, type RangeKey } from "@/features/analytics/range"
@@ -231,6 +232,7 @@ function CallsPage() {
               ]}
             >
               <LatencyBudget pct={s.latency_pct} />
+              <StageTable stats={s} />
             </ChartCard>
           </div>
 

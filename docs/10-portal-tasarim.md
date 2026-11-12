@@ -60,7 +60,7 @@ kalır. Gömülü pencerenin başlığında da asistanın avatarı.
 (kurala dayalı, veriden; eşik altında susar — model kullanılmaz). Bir dilime / çubuğa / maddeye tıklayınca seviye 2
 (o kesitin grafikleri, yol satırı, kaldırılabilir süzgeç çipleri); satır satır metin (soru, koşu, transkript) yalnızca
 seviye 3'te. Ortak bileşenler `features/analytics/components/kit` (ChartCard, InsightCards, KpiTile, RankBars, Donut,
-TopicBlocks, DrillHeader). Başlıkta bölüm gezintisi **Genel · Sesli görüşmeler**; dönem ve görünüm bölümler arasında
+TopicBlocks, DrillHeader). Başlıkta bölüm gezintisi **Genel · Sesli görüşmeler · Koşular**; dönem ve görünüm bölümler arasında
 korunur. `/analytics?range=7d|30d|90d|1y&assistant=<slug>`; "Görünüm" seçici: Tüm kurum ya da tek asistan (yerleşikler
 dahil). Eski `/assistants/$id/stats` buraya yönlenir.
 
@@ -613,12 +613,16 @@ Analitik'in bölüm gezintisinden (Ses menüsünde değil). Yalnızca yönetici.
   baskın aşama → hatalı görüşmeler; gecikme hedefi (1,5 sn); olumsuz tonun haftalık seyri.
 - Göstergeler: çağrı, ortalama süre ve soru-cevap, hata oranı (aşama kırılımı), kalite puanı.
 - **Görüşme hunisi** (başladı → kullanıcı konuştu → cevap aldı → hatasız bitti → olumlu tonla bitti; en büyük düşüş
-  amber), **gecikme bütçesi** (yazıya dökme / yanıt üretimi / seslendirme payları, p50 ve p95, 1,5 sn hedef çizgisi),
+  amber), **gecikme bütçesi** (yazıya dökme / yanıt üretimi / seslendirme payları, p50 ve p95 — ⓘ ile sade açıklama,
+  1,5 sn hedef çizgisi; altında aşama tablosu: sesi yazıya dökme · cevabın ilk parçası · ilk ses · toplam bekleme için
+  ortalama, p50, p95 ve görüşme başına ortalama toplam),
   **günlük sonuç** (tamamlandı / kullanıcı kapattı / hata), **haftalık ton**, **kalite kontrol listesi** (sıra en
   zayıftan, hedef %90 çizgisi; maddeye tıklayınca uymayanlar), **arama nedenleri** (konu blokları).
 - `/analytics/calls/list?range&assistant&check&check_result&errors&sentiment&reason&page&call` (seviye 2–3): süzgeç
   çipleri, madde süzgecinde konu kırılımı; solda liste, sağda seçilen görüşmenin transkripti (Sanal temsilci /
-  Kullanıcı, an, sözü kesildi, kanıt cümlesi vurgulu), analizi ve kontrol listesi sonucu; "Tam sayfa" →
+  Kullanıcı, an, sözü kesildi, kanıt cümlesi vurgulu), analizi, kontrol listesi sonucu ve **Konuşma ölçüleri**
+  (konuşma: soru-cevap, araya girme, kullanıcı / asistan / sessizlik payı çubuğu; hız: ortalama bekleme hedefe göre,
+  aşama payı çubuğu, aşama tablosu — ortalama, en yavaş, bu görüşmedeki toplam; eski görüşmede toplam yok); "Tam sayfa" →
   `/analytics/calls/{id}`. Açmak denetim kaydına yazılır.
 
 Sihirbazın Ses kanalı kartında **Kalite kontrol listesi** (satır başına bir madde, en çok 10) ve karşılama cümlesinin

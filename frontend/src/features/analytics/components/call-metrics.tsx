@@ -1,0 +1,264 @@
+/** Sesli görüşme hız ölçüleri, sade dille: aşama tablosu (ana ekran — ortalama, p50, p95, görüşme başına toplam),
+ * p50 / p95 açıklaması (ⓘ, üzerine gelince ya da odakta) ve görüşme detayının "Konuşma ölçüleri" bölümü (konuşma payı,
+ * bu görüşmenin bekleme süresi ve aşamaları). Renk tek başına anlam taşımaz: ad ve sayı yanında. Veri çekmez. */
+import type { ReactNode } from "react"
+import { InfoIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
+import { cn } from "cn"
+
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { formatNumber, numberFormat } from "@/lib/format"
+import { LATENCY_TARGET_MS, formatSeconds } from "../calls"
+import type { VoiceCallDetail, VoiceCallStats } from "../types"
+
+const STAGE_KEYS = ["stt", "llm", "tts"] as const
+type Stage = (typeof STAGE_KEYS)[number]
+const STAGE_COLOR: Record<Stage, string> = { stt: "var(--chart-2)", llm: "var(--chart-1)", tts: "var(--voice)" }
+const sec = (v: number | null | undefined) =>
+  v == null ? "—" : `${numberFormat({ maximumFractionDigits: 2 }).format(v / 1000)} sn`
+const ms = (v: number | null | undefined) => (v == null ? "—" : `${formatNumber(v)} ms`)
+const sum = (xs: (number | null | undefined)[]) =>
+  xs.every((x) => x != null) ? xs.reduce<number>((a, x) => a + (x ?? 0), 0) : null
+
+function useStageNames() {
+  const { t } = useTranslation()
+  return {
+    stt: { name: t("Sesi yazıya dökme"), tag: "STT" },
+    llm: { name: t("Cevabın ilk parçası"), tag: "LLM" },
+    tts: { name: t("İlk ses"), tag: "TTS" },
+  } satisfies Record<Stage, { name: string; tag: string }>
+}
+
+/** Bilgi ipucu: klavyeyle odaklanabilir düğme; açıklama ekran okuyucuya da düğmenin adıyla gider. */
+export function InfoTip({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            aria-label={label}
+            className="inline-flex size-5 items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <InfoIcon aria-hidden className="size-3.5" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-72 leading-relaxed">{children}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  )
+}
+
+export function PercentileTip({ which }: { which: "p50" | "p95" }) {
+  const { t } = useTranslation()
+  return which === "p50" ? (
+    <InfoTip label={t("p50 nedir?")}>
+      {t(
+        "p50 (ortanca): yanıtların yarısı bundan hızlı, yarısı yavaş geldi. Tek tük çok yavaş yanıttan etkilenmez; tipik deneyimi gösterir."
+      )}
+    </InfoTip>
+  ) : (
+    <InfoTip label={t("p95 nedir?")}>
+      {t(
+        "p95: 100 yanıttan 95'i bundan hızlı geldi; en yavaş %5 bunun üstünde. Kullanıcının arada bir yaşadığı yavaşlığı gösterir."
+      )}
+    </InfoTip>
+  )
+}
+
+/** Ana ekran: aşama başına ortalama, p50, p95 ve görüşme başına ortalama toplam süre. */
+export function StageTable({ stats }: { stats: VoiceCallStats }) {
+  const { t } = useTranslation()
+  const names = useStageNames()
+  const avg: Record<Stage, number | null> = { stt: stats.avg_stt_ms, llm: stats.avg_llm_ms, tts: stats.avg_tts_ms }
+  const totals = stats.avg_totals ?? {}
+  const th = "px-2 py-1.5 text-right text-xs font-medium text-muted-foreground"
+  const td = "px-2 py-1.5 text-right tabular-nums"
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[460px] text-[13px]">
+        <caption className="sr-only">{t("Aşama başına süreler")}</caption>
+        <thead>
+          <tr className="border-b">
+            <th className="px-2 py-1.5 text-left text-xs font-medium text-muted-foreground">{t("Aşama")}</th>
+            <th className={th}>{t("Ortalama")}</th>
+            <th className={th}>
+              <span className="inline-flex items-center gap-0.5">
+                p50 <PercentileTip which="p50" />
+              </span>
+            </th>
+            <th className={th}>
+              <span className="inline-flex items-center gap-0.5">
+                p95 <PercentileTip which="p95" />
+              </span>
+            </th>
+            <th className={th}>{t("Görüşme başına toplam")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {STAGE_KEYS.map((k) => (
+            <tr key={k} className="border-b border-dashed">
+              <th scope="row" className="px-2 py-1.5 text-left font-normal">
+                <span className="inline-flex items-center gap-2">
+                  <span aria-hidden className="size-2.5 rounded-sm" style={{ background: STAGE_COLOR[k] }} />
+                  {names[k].name} <span className="text-xs text-muted-foreground">{names[k].tag}</span>
+                </span>
+              </th>
+              <td className={td}>{sec(avg[k])}</td>
+              <td className={td}>{sec(stats.latency_pct[k]?.p50_ms)}</td>
+              <td className={td}>{sec(stats.latency_pct[k]?.p95_ms)}</td>
+              <td className={td}>{sec(totals[k])}</td>
+            </tr>
+          ))}
+          <tr className="font-semibold">
+            <th scope="row" className="px-2 py-1.5 text-left">
+              {t("Toplam bekleme")}
+              <span className="block text-xs font-normal text-muted-foreground">
+                {t("kullanıcı susunca ilk sese kadar")}
+              </span>
+            </th>
+            <td className={td}>{sec(stats.avg_latency_ms)}</td>
+            <td className={td}>{sec(stats.latency_pct.total?.p50_ms)}</td>
+            <td className={td}>{sec(stats.latency_pct.total?.p95_ms)}</td>
+            <td className={td}>{sec(sum(STAGE_KEYS.map((k) => totals[k])))}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p className="mt-2 text-xs text-muted-foreground">
+        {t(
+          "Görüşme başına toplam: o aşamanın bir görüşme boyunca harcadığı sürenin ortalaması (yeni görüşmelerde ölçülür)."
+        )}
+      </p>
+    </div>
+  )
+}
+
+/** Görüşme detayı: konuşma (soru-cevap, kim ne kadar konuştu, araya girme) ve hız (bekleme, aşamalar). */
+export function CallMetrics({ call }: { call: VoiceCallDetail }) {
+  const { t } = useTranslation()
+  const names = useStageNames()
+  const user = call.user_talk_s ?? 0
+  const bot = call.bot_talk_s ?? 0
+  const talked = call.user_talk_s != null && call.bot_talk_s != null && call.duration_s > 0
+  const share = (v: number) => `${Math.max(0, Math.min(100, (v / call.duration_s) * 100))}%`
+  const stageAvg = STAGE_KEYS.map((k) => call[k].avg_ms ?? 0)
+  const stageSum = stageAvg.reduce((a, b) => a + b, 0)
+  const slow = (call.latency_avg_ms ?? 0) > LATENCY_TARGET_MS
+  const th = "px-1.5 py-1 text-right text-xs font-medium text-muted-foreground"
+  const td = "px-1.5 py-1 text-right tabular-nums"
+  return (
+    <div className="flex flex-col gap-5">
+      <section aria-labelledby="cm-talk" className="flex flex-col gap-2.5">
+        <h3 id="cm-talk" className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          {t("Konuşma")}
+        </h3>
+        <div className="flex flex-wrap gap-x-6 gap-y-1 text-[13px]">
+          <span>
+            <b className="font-semibold tabular-nums">{formatNumber(call.turns)}</b> {t("soru-cevap")}
+          </span>
+          <span>
+            <b className="font-semibold tabular-nums">{formatNumber(call.interruptions)}</b> {t("araya girme")}
+          </span>
+        </div>
+        {talked && (
+          <>
+            <div
+              className="flex h-2.5 overflow-hidden rounded-full bg-muted"
+              role="img"
+              aria-label={t("Kullanıcı {{u}}, asistan {{b}} konuştu; gerisi sessizlik", {
+                u: formatSeconds(user, t),
+                b: formatSeconds(bot, t),
+              })}
+            >
+              <span className="h-full bg-chart-2" style={{ width: share(user) }} />
+              <span className="h-full bg-voice" style={{ width: share(bot) }} />
+            </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <span aria-hidden className="size-2 rounded-sm bg-chart-2" />
+                {t("Kullanıcı")} {formatSeconds(user, t)}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span aria-hidden className="size-2 rounded-sm bg-voice" />
+                {t("Asistan")} {formatSeconds(bot, t)}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span aria-hidden className="size-2 rounded-sm bg-muted-foreground/30" />
+                {t("Sessizlik")} {formatSeconds(Math.max(0, call.duration_s - user - bot), t)}
+              </span>
+            </div>
+          </>
+        )}
+      </section>
+
+      <section aria-labelledby="cm-speed" className="flex flex-col gap-2.5">
+        <h3 id="cm-speed" className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          {t("Hız: kullanıcı susunca ilk sese kadar")}
+        </h3>
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className={cn("text-2xl font-semibold tabular-nums", slow && "text-warning")}>
+            {sec(call.latency_avg_ms)}
+          </span>
+          <span className="text-[13px] text-muted-foreground">
+            {t("ortalama bekleme · hedef 1,5 sn")}
+            {call.latency_p95_ms != null && <> · {t("en yavaş %5: {{v}}", { v: sec(call.latency_p95_ms) })}</>}
+          </span>
+        </div>
+        {stageSum > 0 && (
+          <div
+            className="flex h-3 gap-0.5 overflow-hidden rounded-full"
+            role="img"
+            aria-label={t("Bekleme süresinin aşamalara dağılımı")}
+          >
+            {STAGE_KEYS.map((k, i) => (
+              <span
+                key={k}
+                className="h-full"
+                style={{ width: `${(stageAvg[i] / stageSum) * 100}%`, background: STAGE_COLOR[k] }}
+              />
+            ))}
+          </div>
+        )}
+        <table className="w-full text-[13px]">
+          <caption className="sr-only">{t("Bu görüşmede aşama süreleri")}</caption>
+          <thead>
+            <tr className="border-b">
+              <th className="px-1.5 py-1 text-left text-xs font-medium text-muted-foreground">{t("Aşama")}</th>
+              <th className={th}>{t("Ortalama")}</th>
+              <th className={th}>{t("En yavaş")}</th>
+              <th className={th}>{t("Bu görüşmede toplam")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {STAGE_KEYS.map((k) => (
+              <tr key={k} className="border-b border-dashed">
+                <th scope="row" className="px-1.5 py-1 text-left font-normal">
+                  <span className="inline-flex items-center gap-2">
+                    <span aria-hidden className="size-2.5 rounded-sm" style={{ background: STAGE_COLOR[k] }} />
+                    {names[k].name} <span className="text-xs text-muted-foreground">{names[k].tag}</span>
+                  </span>
+                </th>
+                <td className={td}>{ms(call[k].avg_ms)}</td>
+                <td className={td}>{ms(call[k].max_ms)}</td>
+                <td className={td}>{sec(call[k].total_ms)}</td>
+              </tr>
+            ))}
+            <tr className="font-semibold">
+              <th scope="row" className="px-1.5 py-1 text-left">
+                {t("Toplam")}
+              </th>
+              <td className={td}>{ms(call.latency_avg_ms)}</td>
+              <td className={td}>{call.latency_p95_ms == null ? "—" : `${ms(call.latency_p95_ms)} (p95)`}</td>
+              <td className={td}>{sec(sum(STAGE_KEYS.map((k) => call[k].total_ms)))}</td>
+            </tr>
+          </tbody>
+        </table>
+        {STAGE_KEYS.every((k) => call[k].total_ms == null) && (
+          <p className="text-xs text-muted-foreground">
+            {t("Bu görüşmede toplamlar ölçülmemiş (önceki sürüm); ortalama ve en yavaş değerler görünür.")}
+          </p>
+        )}
+      </section>
+    </div>
+  )
+}

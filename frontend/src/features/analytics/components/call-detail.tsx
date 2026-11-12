@@ -8,7 +8,7 @@ import { cn } from "cn"
 
 import { StatusBadge } from "@/components/shared/status-badge"
 import { messageForCode } from "@/lib/errors"
-import { formatDateTime, formatNumber } from "@/lib/format"
+import { formatDateTime } from "@/lib/format"
 import {
   ANALYSIS,
   CHECK_RESULTS,
@@ -21,10 +21,10 @@ import {
   stageOf,
 } from "../calls"
 import type { VoiceCallDetail } from "../types"
+import { CallMetrics } from "./call-metrics"
 
 const RESULT_TONE = { uydu: "success", uymadi: "danger", gecersiz: "neutral" } as const
 const MOOD_TONE = { olumlu: "success", notr: "neutral", olumsuz: "danger" } as const
-const ms = (v: number | null | undefined) => (v == null ? "—" : `${formatNumber(v)} ms`)
 
 function Card({ title, children, id }: { title: string; children: ReactNode; id: string }) {
   return (
@@ -202,24 +202,7 @@ export function CallDetail({
           )}
 
           <Card title={t("Konuşma ölçüleri")} id="call-metrics">
-            <dl className="flex flex-col gap-2">
-              <Row label={t("Soru-cevap")}>{formatNumber(call.turns)}</Row>
-              <Row label={t("Kullanıcı konuştu")}>{formatSeconds(call.user_talk_s, t)}</Row>
-              <Row label={t("Asistan konuştu")}>{formatSeconds(call.bot_talk_s, t)}</Row>
-              <Row label={t("Araya girme")}>{formatNumber(call.interruptions)}</Row>
-              <Row label={t("Yanıt gecikmesi (ort. / p95)")}>
-                {ms(call.latency_avg_ms)} / {ms(call.latency_p95_ms)}
-              </Row>
-              <Row label={t("Yazıya dökme (ort. / en çok)")}>
-                {ms(call.stt.avg_ms)} / {ms(call.stt.max_ms)}
-              </Row>
-              <Row label={t("Yanıtın ilk parçası (ort. / en çok)")}>
-                {ms(call.llm.avg_ms)} / {ms(call.llm.max_ms)}
-              </Row>
-              <Row label={t("İlk ses (ort. / en çok)")}>
-                {ms(call.tts.avg_ms)} / {ms(call.tts.max_ms)}
-              </Row>
-            </dl>
+            <CallMetrics call={call} />
             {call.errors.length > 0 && (
               <div className="flex flex-col gap-1.5 border-t pt-3">
                 <span className="text-[13px] text-muted-foreground">
@@ -236,14 +219,6 @@ export function CallDetail({
                 </ul>
               </div>
             )}
-            <p className="text-xs text-muted-foreground">
-              {t("Sessizlik oranı: {{p}}", {
-                p:
-                  call.user_talk_s != null && call.bot_talk_s != null && call.duration_s > 0
-                    ? percent(Math.max(0, 1 - (call.user_talk_s + call.bot_talk_s) / call.duration_s))
-                    : "—",
-              })}
-            </p>
           </Card>
         </div>
       </div>

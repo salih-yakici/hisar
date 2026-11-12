@@ -7,6 +7,7 @@ import { cn } from "cn"
 import { dateFormat, formatNumber, numberFormat } from "@/lib/format"
 import { LATENCY_TARGET_MS } from "../calls"
 import type { VoiceCallStats } from "../types"
+import { PercentileTip } from "./call-metrics"
 import { ChartTooltip } from "./chart-tooltip"
 
 const pct = (v: number) => numberFormat({ style: "percent", maximumFractionDigits: 0 }).format(v)
@@ -77,8 +78,8 @@ export function LatencyBudget({ pct: p }: { pct: VoiceCallStats["latency_pct"] }
   const row = (which: "p50_ms" | "p95_ms") =>
     (["stt", "llm", "tts"] as const).map((k) => ({ k, ms: p[k]?.[which] ?? 0 }))
   const rows = [
-    { key: "p50", label: t("Tipik (p50)"), parts: row("p50_ms"), total: p.total?.p50_ms },
-    { key: "p95", label: t("Yavaş (p95)"), parts: row("p95_ms"), total: p.total?.p95_ms },
+    { key: "p50" as const, label: t("Tipik (p50)"), parts: row("p50_ms"), total: p.total?.p50_ms },
+    { key: "p95" as const, label: t("Yavaş (p95)"), parts: row("p95_ms"), total: p.total?.p95_ms },
   ]
   const scale = Math.max(LATENCY_TARGET_MS * 1.6, ...rows.map((r) => r.parts.reduce((s, x) => s + x.ms, 0))) || 1
   return (
@@ -86,8 +87,10 @@ export function LatencyBudget({ pct: p }: { pct: VoiceCallStats["latency_pct"] }
       {rows.map((r) => {
         const sum = r.parts.reduce((s, x) => s + x.ms, 0)
         return (
-          <div key={r.key} className="grid grid-cols-[6rem_minmax(0,1fr)_4.5rem] items-center gap-3">
-            <span className="text-[13px] text-muted-foreground">{r.label}</span>
+          <div key={r.key} className="grid grid-cols-[7.5rem_minmax(0,1fr)_4.5rem] items-center gap-3">
+            <span className="inline-flex items-center gap-0.5 text-[13px] text-muted-foreground">
+              {r.label} <PercentileTip which={r.key} />
+            </span>
             <span className="relative flex h-7 gap-0.5">
               {r.parts.map((x) => (
                 <span
