@@ -3753,3 +3753,9 @@ motionsites hazır video arka planı (dış CDN, lisans belirsiz) · Web Animati
 
 **Geri dönüş.** Bağımlılık yalnızca `features/landing`'de; kaldırılırsa giriş akışı CSS sınıflarına döner, sahne aynen
 kalır.
+
+**Ek (2026-11-12; TL: "A olsun tüm bunlarla birlikte kodlamaya geç").** Karşılama sayfası alt bölümleri de Motion ile
+(görünüme girince belirme, kaydırmaya bağlı kelime aydınlanması, çizgilerin çizilmesi); kamuya açık ad Fabreon ve
+"Katman-F" işareti. Kapsam yalnızca karşılama sayfası: portal, e-posta, Keycloak teması, kod / paket / veritabanı
+rolleri ve alan adları Hisar olarak kalır; yeniden adlandırma ayrı plan ve TL kararıyla. `useDocumentTitle`'a marka
+parametresi (varsayılan Hisar).

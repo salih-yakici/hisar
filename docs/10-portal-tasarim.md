@@ -119,12 +119,22 @@ Oturum aç; Başvur) ve alt bilgisi (Powered by Bulutpark).
   figure'ün açıklaması taşır. Kart yok; dış görsel / video yok. Hero altında sektör satırı ("Kurumlar için, sektöre
   hazır").
 - **Güvenlik bandı** başlığı yalnızca "Güvenlik ve KVKK" (TL, 2026-10-20: slogan cümlesi kaldırıldı).
-- **Bölümler:** vizyon ve üç söz → "Parça değil, platform" karşılaştırması ve altı katmanlı yığın (temel: koyu
-  Bulutpark veri merkezi bandı) → 12 servis kartı → Model Hub (kullanım şekilleri, model rafı) → Agent'lar (tasarım,
-  sistem bağlantısı, otonom görevler; departman şablonları; kaldıraç adımları) → araç kataloğu → OpenAI uyumlu kod
-  örneği (yerelde de üretim adresi `hisarapi.bulutpark.cloud` gösterilir) → hazır çözümler (marketplace: sektöre özel
-  hazır agent'lar, yalnızca amaç; "Yakında") → güvenlik bandı → SSS → son çağrı. Fiyatlandırma ve partner gelir
-  modeli sayfada yok (TL, 2026-10-20).
+- **Marka (TL 2026-11-12):** kamuya açık ad **Fabreon**; işaret "Katman-F" (mavi karoda soldan hizalı, kısalan üç
+  çubuk; üstteki iris), yazı Inter 600. Şimdilik yalnızca karşılama sayfası (üst çubuk, alt bilgi, sekme başlığı
+  "… · Fabreon", metinler); portal ve kod adları ayrı plan.
+- **Alt bölümler (sections/, Motion):** kart dizisi yok, her bölümün kendi görseli; ayırıcı çizgi yok.
+  - **Vizyon:** kaydırdıkça kelime kelime aydınlanan cümle; ışık hattında üç söz.
+  - **Platform:** "Parça değil, AI Native Bulut platform"; solda kopuk süzülen parçalar (piyasa), sağda iris kenarlı
+    Fabreon bloğu (dört değer).
+  - **Servisler:** bento; yayındaki altı servisin her birinde canlı mini görsel (Model Hub LLM · STT · TTS, akan API
+    cevabı, kaynak işaretli RAG, agent grafiği, ses dalgası, çerçeve halkaları); yol haritası kayan şeritte ("Yakında").
+  - **Model Hub:** kullanım şekilleri (paylaşımlı, ayrılmış — yakında, kurum içi — talep üzerine), frontier notu;
+    altı katmanın animasyonlu yığını (silikon → agent'lar; levhalar sırayla iner, ışık alttan tarar, Model Hub parlak).
+  - **Agent'lar:** tetikleyici → agent → onay → İK / ERP / Jira akış şeması (masaüstü), üç özellik, şablon kartları.
+    İş planına ait kaldıraç adımları sayfada yok (TL 2026-11-12).
+  - **Araç kataloğu** karşılıklı kayan şeritlerde (kademe başına), fiyat notu altta → **kod örneği** (penceresi ve
+    akan, kaynak numaralı cevap balonu; yerelde de üretim adresi) → **marketplace** yelpazesi ("Yakında") →
+    **güvenlik** kale halkaları (ortada veri, dört güvence köşelerde; mobilde liste) → **SSS** → **son çağrı**.
 - **Yol haritası rozeti:** henüz olmayan yapı taşı, model, şablon ve paket **"Yakında"** (mavi pill, kart kesik
   kenarlı); kurum içi işletim **"Talep üzerine"**. Bayrak `content.ts`'te (`soon`, `onRequest`); servis çıkınca
   yalnızca bayrak kalkar.
