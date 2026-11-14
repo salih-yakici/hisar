@@ -6,6 +6,7 @@ export const VOICE_ERRORS: Record<string, string> = {
   text_too_long: k("Metin çok uzun. Metni parçalara bölüp ayrı ayrı seslendir."),
   unknown_voice: k("Bu ses bulunamadı. Ses listesinden bir ses seç."),
   speech_unavailable: k("Ses hizmeti bu kurulumda kapalı. Operatörden ses modellerini açmasını iste."),
+  streaming_unavailable: k("Akışlı seslendirme bu kurulumda kapalı. İsteği akış olmadan gönder."),
   lexicon_entry_exists: k("Bu yazılış sözlükte zaten var. Var olan kaydı düzenle."),
   lexicon_limit_reached: k("Sözlük dolu. Kullanılmayan kayıtları silip tekrar ekle."),
   voice_exists: k("Bu adla bir ses zaten var. Başka bir ad seç."),
