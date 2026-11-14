@@ -12,6 +12,7 @@ import type { MediaSupport, Participant, PipecatClientOptions, Tracks, Transport
 
 import { decodeFrame, encodeAudio, encodeMessage } from "./frames"
 import { levelOf } from "./level"
+import { pcmToFloat } from "./pcm"
 
 export const MIC_RATE = 16_000
 const WORKLET_URL = "/voice-call/mic-worklet.js"
@@ -56,10 +57,9 @@ class Player {
   enqueue(pcm: Uint8Array, sampleRate: number) {
     const ctx = this.ctx
     if (!ctx || pcm.byteLength < 2) return
-    const samples = new Int16Array(pcm.buffer, pcm.byteOffset, Math.floor(pcm.byteLength / 2))
+    const samples = pcmToFloat(pcm)
     const buffer = ctx.createBuffer(1, samples.length, sampleRate)
-    const channel = buffer.getChannelData(0)
-    for (let i = 0; i < samples.length; i++) channel[i] = samples[i] / 0x8000
+    buffer.copyToChannel(samples, 0)
     const source = ctx.createBufferSource()
     source.buffer = buffer
     source.connect(this.analyser ?? ctx.destination)
@@ -266,8 +266,13 @@ export class HisarVoiceTransport extends Transport {
   private receive(data: unknown) {
     if (!(data instanceof ArrayBuffer)) return
     const frame = decodeFrame(data)
-    if (frame.kind === "audio") this.player.enqueue(frame.pcm, frame.sampleRate)
-    else if (frame.kind === "interruption") this.player.flush()
+    if (frame.kind === "audio") {
+      try {
+        this.player.enqueue(frame.pcm, frame.sampleRate)
+      } catch (err) {
+        console.error("voice.playback_error", err) // sessiz kalmasın: çalınamayan parça konsolda görünür
+      }
+    } else if (frame.kind === "interruption") this.player.flush()
     else if (frame.kind === "message") {
       const msg = frame.message as RTVIMessage
       if (msg && msg.label === "rtvi-ai") this._onMessage(msg)
