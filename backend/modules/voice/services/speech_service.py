@@ -12,7 +12,7 @@ from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
-from modules.inference.contract import AudioStream
+from modules.inference.contract import AudioStream, SpeechStreamer
 from modules.platform.contract import ApiKeyIdentity, TenantLimits
 from modules.voice.contract import (
     Availability,
@@ -50,10 +50,10 @@ class SpeechService:
     def __init__(self, transcriber: Transcriber | None, synthesizer: Synthesizer | None, voices: list[CatalogVoice],
                  limits: TenantLimits, lexicon: LexiconSource | None = None, library: VoiceStore | None = None,
                  speakers: SpeakerSync | None = None, watermarker: Watermarker | None = None,
-                 syntheses: SynthesisLog | None = None) -> None:
+                 syntheses: SynthesisLog | None = None, streamer: SpeechStreamer | None = None) -> None:
         self._transcriber, self._synthesizer, self._limits, self._lexicon = transcriber, synthesizer, limits, lexicon
         self._library, self._speakers = library, speakers
-        self._watermarker, self._syntheses = watermarker, syntheses
+        self._watermarker, self._syntheses, self._streamer = watermarker, syntheses, streamer
         # Açılışta bir kez: TTS ailesinin sesleri (varsayılan ses yoksa süreç açılmaz)
         self._voices = for_family(voices, synthesizer.family) if synthesizer else {}
 
@@ -81,6 +81,42 @@ class SpeechService:
         return await self._transcriber.transcribe(caller.key, replace(request, prompt=prompt))
 
     async def synthesize(self, caller: ApiKeyIdentity, request: SpeechRequest, preview: bool = False) -> AudioStream:
+        request, chars, engine_voice, name, voice_id = await self._prepare(caller, request, preview)
+        audio = await _collect(await self._synthesizer.synthesize(
+            caller.key, replace(request, response_format="wav"), engine_voice))
+        marked = await self._watermarker.embed(audio, tenant_code(caller.tenant_id), request.response_format)
+        await self._syntheses.record(caller.tenant_id, SynthesisEntry(
+            request.voice, voice_id, name, channel(caller, preview), actor(caller), chars, marked.duration_ms))
+        return AudioStream(marked.media_type, _once(marked.audio), _nothing)
+
+    async def synthesize_stream(self, caller: ApiKeyIdentity, request: SpeechRequest) -> AudioStream:
+        """Akışlı seslendirme (ADR-089 ek 4): ses modelden parça parça (ilk parça hemen), her parça filigranlanıp
+        iletilir; seslendirme kaydı akış bitince. Yalnızca pcm. Bütçe önceden: anahtarın bütçesi bitmişse akış
+        açılmaz (bu yolda LiteLLM yok; harcama seslendirme kaydından)."""
+        if self._streamer is None:
+            raise AppError("streaming_unavailable", 409, "Akışlı seslendirme bu kurulumda kapalı; stream olmadan iste")
+        if request.response_format != "pcm":
+            raise AppError("validation_error", 422, "Akışlı seslendirme yalnızca pcm verir",
+                           details=[{"field": "response_format", "issue": "stream_requires_pcm"}])
+        if caller.budget_exhausted:
+            raise AppError("budget_exceeded", 429, "Anahtarın bütçesi doldu")
+        request, chars, engine_voice, name, voice_id = await self._prepare(caller, request, False)
+        streamer, marker, log, code = self._streamer, self._watermarker, self._syntheses, tenant_code(caller.tenant_id)
+        rate = streamer.rate
+
+        async def chunks() -> AsyncIterator[bytes]:
+            total = 0
+            async for part in rechunk(streamer.stream(request.text, engine_voice, request.speed), rate):
+                total += len(part)
+                yield await marker.embed_pcm(part, code, rate)
+            await log.record(caller.tenant_id, SynthesisEntry(
+                request.voice, voice_id, name, channel(caller, False), actor(caller), chars,
+                round(total / 2 * 1000 / rate)))
+        return AudioStream("audio/pcm", chunks(), _nothing)
+
+    async def _prepare(self, caller: ApiKeyIdentity, request: SpeechRequest, preview: bool):
+        """Ortak hazırlık: ses (hazır / kurum sesi), sınır, okunuş, modelin kayıt defteri. Döner: (istek, özgün
+        karakter sayısı, modelin ses adı, görünen ad, kurum sesi kimliği)."""
         if self._synthesizer is None:
             raise AppError(*_TTS_OFF)
         if self._watermarker is None or self._syntheses is None:
@@ -99,14 +135,8 @@ class SpeechService:
                 raise AppError("speech_unavailable", 503, "Bu ses bu kurulumda seslendirilemez")
             await self._speakers.ensure_preset(preset.engine_voice, preset.sample_audio)
         engine_voice = clone.engine_voice if clone is not None else preset.engine_voice
-        audio = await _collect(await self._synthesizer.synthesize(
-            caller.key, replace(request, response_format="wav"), engine_voice))
-        marked = await self._watermarker.embed(audio, tenant_code(caller.tenant_id), request.response_format)
-        await self._syntheses.record(caller.tenant_id, SynthesisEntry(
-            request.voice, clone.profile.id if clone is not None else None,
-            clone.profile.name if clone is not None else preset.voice.name,
-            channel(caller, preview), actor(caller), chars, marked.duration_ms))
-        return AudioStream(marked.media_type, _once(marked.audio), _nothing)
+        name = clone.profile.name if clone is not None else preset.voice.name
+        return request, chars, engine_voice, name, clone.profile.id if clone is not None else None
 
     async def detect(self, caller: ApiKeyIdentity, audio: bytes) -> Detection:
         if self._watermarker is None:
@@ -165,6 +195,28 @@ async def _collect(stream: AudioStream) -> bytes:
         return b"".join([chunk async for chunk in stream.chunks])
     finally:
         await stream.aclose()
+
+
+# Akış parçası: ilki kısa (ilk ses hemen; ~0,2 sn), sonrakiler ~0,5 sn (filigran parça başına; çalan sesten hızlı)
+FIRST_S, NEXT_S = 0.2, 0.5
+
+
+async def rechunk(parts: AsyncIterator[bytes], rate: int, first_s: float = FIRST_S,
+                  next_s: float = NEXT_S) -> AsyncIterator[bytes]:
+    """Modelin parçalarını filigrana uygun boyda birleştirir (16 bit örnek sınırında); kalan sonda."""
+    buf, target = bytearray(), _bytes(first_s, rate)
+    async for part in parts:
+        buf += part
+        while len(buf) >= target:
+            yield bytes(buf[:target])
+            del buf[:target]
+            target = _bytes(next_s, rate)
+    if len(buf) >= 2:
+        yield bytes(buf[: len(buf) - len(buf) % 2])
+
+
+def _bytes(seconds: float, rate: int) -> int:
+    return int(seconds * rate) * 2
 
 
 async def _once(data: bytes) -> AsyncIterator[bytes]:

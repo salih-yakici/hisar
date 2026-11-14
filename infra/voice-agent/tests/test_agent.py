@@ -242,3 +242,52 @@ def test_services_initialise_pipecat_settings():
     finally:
         logger.remove(sink)
     assert seen == []
+
+
+async def test_client_streams_speech_on_sample_boundaries():
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/v1/audio/speech" and b'"stream":true' in request.content.replace(b" ", b"")
+        return httpx.Response(200, stream=httpx.ByteStream(b"\x01\x02\x03\x04\x05"))
+    c = HisarClient(httpx.AsyncClient(transport=httpx.MockTransport(handler)), "http://voice", "http://agent", "k")
+    parts = [p async for p in c.speak_stream("Selam", "ebru")]
+    assert b"".join(parts) == b"\x01\x02\x03\x04" and all(len(p) % 2 == 0 for p in parts)
+
+
+class StreamingClient:
+    def __init__(self, parts, stream=True):
+        self.parts, self.stream_ok, self.calls = parts, stream, []
+
+    async def speak_stream(self, text, voice):
+        self.calls.append(("stream", text))
+        if not self.stream_ok:
+            raise HisarError("streaming_unavailable", 409)
+        for p in self.parts:
+            yield p
+
+    async def speak(self, text, voice):
+        self.calls.append(("speak", text))
+        return b"".join(self.parts)
+
+
+async def test_tts_plays_parts_as_they_come_and_times_only_the_first_of_each_answer():
+    from pipecat.frames.frames import LLMFullResponseStartFrame, TTSAudioRawFrame
+    from pipecat.processors.frame_processor import FrameDirection
+    stats = CallStats()
+    tts = HisarTTS(StreamingClient([b"\x00\x00" * 10, b"\x01\x00" * 10]), "ebru", stats)
+    frames = [f async for f in tts.run_tts("Bir.", "c1")]
+    assert [len(f.audio) for f in frames if isinstance(f, TTSAudioRawFrame)] == [20, 20]
+    [f async for f in tts.run_tts("İki.", "c1")]                 # aynı cevabın ikinci cümlesi
+    assert len(stats.tts) == 1 and len(stats.tts_total) == 2
+    await tts.process_frame(LLMFullResponseStartFrame(), FrameDirection.DOWNSTREAM)
+    [f async for f in tts.run_tts("Yeni cevap.", "c2")]
+    assert len(stats.tts) == 2 and len(stats.tts_total) == 3
+
+
+async def test_tts_falls_back_to_whole_audio_when_streaming_is_off():
+    from pipecat.frames.frames import TTSAudioRawFrame
+    client = StreamingClient([b"\x00\x00" * 4], stream=False)
+    tts = HisarTTS(client, "ebru", CallStats())
+    frames = [f async for f in tts.run_tts("Bir.", "c1")]
+    [f async for f in tts.run_tts("İki.", "c1")]
+    assert [type(f) for f in frames] == [TTSAudioRawFrame]
+    assert client.calls == [("stream", "Bir."), ("speak", "Bir."), ("speak", "İki.")]    # bir kez dener

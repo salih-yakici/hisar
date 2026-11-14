@@ -10,6 +10,7 @@ from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.secretbox import SecretBox
 from modules.inference.adapters.litellm_audio import LiteLLMAudio
 from modules.inference.adapters.omni_speakers import speaker_registry
+from modules.inference.adapters.omni_stream import speech_streamer
 from modules.inference.adapters.toml_catalog import catalog
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.contract import TenantLimits
@@ -42,7 +43,7 @@ def build_speech(settings: VoiceSettings, http: httpx.AsyncClient, limits: Tenan
     return SpeechService(transcriber, synthesizer, load_voices(settings.voice_catalog_dir), limits,
                          CachedLexicon(PgLexiconStore(sessions, PgAuditLog)), PgVoiceStore(sessions, PgAuditLog),
                          speakers, HttpWatermarker(http, settings.watermark_url) if settings.watermark_url else None,
-                         PgSynthesisLog(sessions))
+                         PgSynthesisLog(sessions), speech_streamer(cat, http))
 
 
 def model_names(settings: VoiceSettings) -> dict[str, str]:

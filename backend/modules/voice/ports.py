@@ -190,6 +190,10 @@ class Watermarker(Protocol):
         """`audio`: WAV; çıktı `response_format` biçiminde (wav, flac, mp3, opus, pcm)."""
         ...
 
+    async def embed_pcm(self, pcm: bytes, code: int, rate: int) -> bytes:
+        """Akışlı TTS parçası (ADR-089 ek 4): başlıksız 16 bit tek kanal PCM girer, izli PCM çıkar."""
+        ...
+
     async def read(self, audio: bytes) -> Reading: ...
 
 

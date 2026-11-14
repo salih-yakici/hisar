@@ -184,6 +184,18 @@ class SpeakerRegistry(Protocol):
         ...
 
 
+class SpeechStreamer(Protocol):
+    """Akışlı TTS (ADR-089 ek 4): modelden ses parça parça, ilk parça hemen. LiteLLM `/audio/speech` sesi
+    tamponladığından (ölçüldü: ilk bayt = toplam) ve geçiş ucunda kimlik doğrulama ücretli (Enterprise) olduğundan
+    **zorunlu tek istisna** olarak modele doğrudan gidilir; diğer her model çağrısı LiteLLM'den. Anahtar ve bütçe
+    çağıranda (voice) doğrulanır, harcama seslendirme kaydından. Çıktı: başlıksız 16 bit little-endian tek kanal PCM
+    parçaları (`rate` Hz). Hata: AppError(speech_unavailable, 503)."""
+
+    rate: int
+
+    def stream(self, text: str, voice: str, speed: float | None = None) -> AsyncIterator[bytes]: ...
+
+
 @dataclass(frozen=True)
 class PriceChange:
     model: str

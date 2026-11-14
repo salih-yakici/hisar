@@ -46,6 +46,27 @@ class HisarClient:
             raise _error(r)
         return r.content
 
+    async def speak_stream(self, text: str, voice: str) -> AsyncIterator[bytes]:
+        """Akışlı seslendirme (ADR-089 ek 4): filigranlı PCM parçaları ilk parça hemen; 16 bit örnek sınırında
+        verilir. Kurulumda akış yoksa HisarError(streaming_unavailable)."""
+        request = self._http.build_request("POST", f"{self._voice}/v1/audio/speech", headers=self._auth, timeout=60,
+                                           json={"input": text, "voice": voice, "response_format": "pcm",
+                                                 "stream": True})
+        r = await self._http.send(request, stream=True)
+        try:
+            if r.status_code != 200:
+                await r.aread()
+                raise _error(r)
+            carry = b""
+            async for data in r.aiter_bytes():
+                data, carry = carry + data, b""
+                if len(data) % 2:
+                    data, carry = data[:-1], data[-1:]
+                if data:
+                    yield data
+        finally:
+            await r.aclose()
+
     async def chat(self, assistant: str, messages: list[dict]) -> AsyncIterator[str]:
         """Harness'ın akışlı cevabı (OpenAI SSE). Kanal `voice`: yalnızca portal anahtarıyla geçerli."""
         # agent-service asistanı "assistant:<kısa ad>" model adıyla tanır (portal model_name ile aynı)

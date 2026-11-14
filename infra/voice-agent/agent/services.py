@@ -48,7 +48,8 @@ class CallStats:
     konuşma olaylarından; ADR-089 ek 3)."""
     stt: list[float] = field(default_factory=list)
     llm: list[float] = field(default_factory=list)
-    tts: list[float] = field(default_factory=list)
+    tts: list[float] = field(default_factory=list)             # her cevabın ilk sesine kadar (ilk TTS, ilk parça)
+    tts_total: list[float] = field(default_factory=list)       # her seslendirmenin tamamı (yük; beklemeye girmez)
     errors: list[str] = field(default_factory=list)
     latency: list[float] = field(default_factory=list)          # ms
     talk: dict = field(default_factory=lambda: {"user": 0.0, "bot": 0.0})   # sn
@@ -74,7 +75,9 @@ class CallStats:
                     "total_ms": round(sum(values)) if values else None, "count": len(values)}
         ordered = sorted(self.latency)
         p95 = ordered[min(len(ordered) - 1, int(len(ordered) * 0.95))] if ordered else None
-        return {"turns": len(self.llm), "stt": pair(self.stt), "llm": pair(self.llm), "tts": pair(self.tts),
+        tts = {**pair(self.tts), "total_ms": round(sum(self.tts_total)) if self.tts_total else None,
+               "count": len(self.tts_total)}
+        return {"turns": len(self.llm), "stt": pair(self.stt), "llm": pair(self.llm), "tts": tts,
                 "errors": self.errors[-20:], "interruptions": self.interruptions,
                 "talk": {"user_s": round(self.talk["user"], 1), "bot_s": round(self.talk["bot"], 1)},
                 "latency": {"avg_ms": pair(self.latency)["avg_ms"], "p95_ms": round(p95) if p95 is not None else None},
@@ -168,27 +171,56 @@ class HisarAgent(FrameProcessor):
 
 
 class HisarTTS(TTSService):
+    """Akışlı seslendirme (ADR-089 ek 4): parçalar geldiği anda çalınır. TTS ölçüsü kullanıcının beklediği süre:
+    her cevabın ilk seslendirmesinde ilk parçaya kadar (`stats.tts`); sonraki cümleler ilk çalarken üretildiğinden
+    beklemeye girmez, tamamı yük olarak `stats.tts_total`'a. Kurulumda akış yoksa (yerel) akışsız yola düşer."""
+
     def __init__(self, client: HisarClient, voice: str, stats: CallStats, sample_rate: int = 48_000) -> None:
         super().__init__(sample_rate=sample_rate, push_start_frame=True, push_stop_frames=True,
                          settings=TTSSettings(model=None, voice=voice, language=None))
         self._client, self._voice, self._stats = client, voice, stats
+        self._stream, self._turn_first = True, True
 
     def can_generate_metrics(self) -> bool:
         return True
 
+    async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
+        if isinstance(frame, LLMFullResponseStartFrame):
+            self._turn_first = True                 # yeni cevap: ilk seslendirmesi beklemeyi belirler
+        await super().process_frame(frame, direction)
+
     async def run_tts(self, text: str, context_id: str) -> AsyncGenerator[Frame | None, None]:
-        start = time.perf_counter()
+        start, first_of_turn, got = time.perf_counter(), self._turn_first, False
+        self._turn_first = False
         await self.start_ttfb_metrics()
         try:
-            pcm = await self._client.speak(text, self._voice)
+            async for pcm in self._audio(text):
+                if not got:
+                    got = True
+                    await self.stop_ttfb_metrics()
+                    if first_of_turn:
+                        self._stats.tts.append(_ms(start))
+                yield TTSAudioRawFrame(pcm, self.sample_rate, 1, context_id=context_id)
         except HisarError as exc:
             self._stats.errors.append(f"tts:{exc.code}")
             yield ErrorFrame(error=f"tts:{exc.code}")
             return
         finally:
-            await self.stop_ttfb_metrics()
-        self._stats.tts.append(_ms(start))
-        yield TTSAudioRawFrame(pcm, self.sample_rate, 1, context_id=context_id)
+            if not got:
+                await self.stop_ttfb_metrics()
+        self._stats.tts_total.append(_ms(start))
+
+    async def _audio(self, text: str) -> AsyncGenerator[bytes, None]:
+        if self._stream:
+            try:
+                async for pcm in self._client.speak_stream(text, self._voice):
+                    yield pcm
+                return
+            except HisarError as exc:
+                if exc.code != "streaming_unavailable":
+                    raise
+                self._stream = False                 # bu kurulumda akış yok: görüşme boyunca akışsız
+        yield await self._client.speak(text, self._voice)
 
 
 class DenoiseFilter(BaseAudioFilter):

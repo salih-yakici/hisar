@@ -68,6 +68,7 @@ flowchart TB
   VA --> AGENT
   VA --> RD
   VOICE --> LLM
+  VOICE -. "akışlı TTS (zorunlu istisna, ADR-089 ek 4)" .-> VLLM
   VOICE --> WM
   VW --> LLM
   PAPI --> WM
@@ -98,7 +99,7 @@ Süreç modül değildir: bir süreç birden çok modülü barındırır, bir mo
 | **runs-worker** | Arka plan koşularını yürütür (görevler, arka plan API) | `apps/agent_service/runs_worker.py` | harness | Arka plan koşuları (DBOS kuyruğu `agent-runs`): görevler, `/v1/runs` arka plan, harness olayları | DBOS |
 | **webhook-worker** | Koşu bildirimlerini kurumun sistemine iletir | `apps/agent_service/webhook_worker.py` | harness | Koşu bildirimlerini kurumun webhook'una teslim (webhook-egress üzerinden) | DBOS |
 | **rag-service** | Kurumun dokümanlarında arama yapar | `apps/rag_service` | knowledge | Arama (hibrit, yeniden sıralama), genel RAG API'si | agent-service, kurumun API'si |
-| **voice-service** | Konuşmayı yazıya, yazıyı sese çevirir (hizmet olarak) | `apps/voice_service` | voice | OpenAI uyumlu genel ses API'si: `/v1/audio/transcriptions`, `/v1/audio/speech`, `/v1/audio/voices`, `/v1/audio/normalize`, `/v1/audio/detect` (ADR-088); kurum anahtarıyla LiteLLM'in ses uçlarına; her seslendirmeye filigran | kurumun API'si (ileride ses ajanı) |
+| **voice-service** | Konuşmayı yazıya, yazıyı sese çevirir (hizmet olarak) | `apps/voice_service` | voice | OpenAI uyumlu genel ses API'si: `/v1/audio/transcriptions`, `/v1/audio/speech`, `/v1/audio/voices`, `/v1/audio/normalize`, `/v1/audio/detect` (ADR-088); kurum anahtarıyla LiteLLM'in ses uçlarına; her seslendirmeye filigran; **akışlı TTS tek zorunlu istisna olarak doğrudan vLLM-Omni'ye** (LiteLLM sesi tamponluyor; parça başına filigran, ADR-089 ek 4) | kurumun API'si (ileride ses ajanı) |
 | **voice-worker** | Toplu yüklenen kayıtları yazıya döker ve analiz eder; sesli görüşmeleri analiz eder | `apps/voice_service/worker.py` | voice | DBOS kuyrukları `voice-batch` ve `voice-call` (kurum başına bölümlü), gece penceresi; kurumun anahtarıyla STT + `strong` analizi (özet, duygu, konu, sorular; görüşmede kalite kontrol listesi); toplu iş ve görüşme metni saklaması (SES S5, S6b) | portal-api, voice-service (iş kuyruğa) |
 | **voice-agent** | Asistanla gerçek zamanlı sesli görüşme (tarayıcıdan) | `infra/voice-agent` (ayrı imaj, kendi `uv.lock`) | voice'un medya geçidi; iş kuralı yok | Pipecat 1.14 hattı: WebSocket + protobuf, Silero VAD, söz sırası / araya girme, DPDFNet gürültü bastırma (varsayılan kapalı); STT / TTS voice-service'ten, cevap agent-service'ten (`voice` kanalı, yazma kapalı) görüşmenin anahtarıyla; bilet Redis'ten (SES S6, ADR-089 eki) | portal (WebSocket `/voice-agent/ws`), portal-api (bilet) |
 | **watermark** | Her seslendirmeye duyulmayan iz gömer, yüklenen seste izi okur | `infra/watermark` | voice (`Watermarker` portunun karşısı) | AudioSeal (MIT) CPU servisi: `/embed`, `/detect`; veri tutmaz, yalnızca `watermark` ağında (SES S4b) | voice-service, portal-api |

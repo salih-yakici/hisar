@@ -3728,6 +3728,30 @@ saklanmaz.
 Reddedilen: asistan başına isteğe bağlı saklama (denetim izinde boşluk bırakır) · ses kaydı (TL: tutulmaz) · kendi tur
 izleyicimiz (Pipecat'in olayları var, §6).
 
+**Ek 4 (2026-11-14; TL: "b uygun", "uygundur başla. Bu yaptığımız şeyi de mimaride mecburen seçilen bir yol olarak
+yaz. Başka diğer yerlerde yine standartlara uyacağız.") — akışlı TTS, zorunlu mimari istisna.**
+- **Sorun:** sesli görüşmede TTS cümlenin tamamını üretip, filigranlayıp, kaydedip tek parça veriyordu; "ilk ses"
+  ortalaması 1,87 sn, en yavaş 7,6 sn. Sunucuda ölçüm (2026-11-14, ~9 sn'lik ses): vLLM-Omni akışsız 1,12 sn; **akışlı
+  ilk parça 0,04 sn**; LiteLLM üzerinden akışlı istekte ilk bayt = toplam (1,12 sn): **LiteLLM `/audio/speech` sesi
+  tamponluyor**; sesin tamamına filigran (CPU) 1,07 sn.
+- **Neden istisna:** LiteLLM'in geçiş ucunda kimlik doğrulama (`auth: true`) Enterprise (ticari) özellik; ücretsiz
+  sürümde LiteLLM yalnızca doğrulamasız röle olurdu ve akışı geçirdiği de belgeli değil. Hazır çözümün akışı
+  geçirmediği ölçüldü; kendi aracı katmanımızı yazmak (yama) yerine model sunucusunun kendi akış ucu kullanılır.
+- **Karar (yalnızca akışlı TTS):** voice-service akışlı seslendirmede **modele doğrudan** gider
+  (`SpeechStreamer` portu, `OmniSpeechStream`: vLLM-Omni `POST /v1/audio/speech` `stream: true`, SSE
+  `speech.audio.delta` → PCM; adres `models.toml`, kurum sesi kayıt defteriyle aynı yol ve güvenlik duvarı).
+  Müşteri anahtarı yine LiteLLM'de doğrulanır (`/key/info`); anahtarın kendi bütçesi dolmuşsa akış açılmaz;
+  harcama seslendirme kaydından (karakter, süre). **Başka her model çağrısı LiteLLM'den** (akışsız TTS, STT, sohbet,
+  gömme, yargıç); bu tek istisnadır, yeni istisna ADR ve TL kararı ister.
+- **Filigran parça başına:** parçalar ilk ~0,2 sn, sonra ~0,5 sn birleştirilir; her parça kurumun koduyla izlenir
+  (filigran servisi ham PCM kabul eder, `input_rate`); doğrulama bütün kayıtta çalışır. Parça başına süre ilk sesi
+  hedefin (400–500 ms) üstüne çıkarırsa canlı akış filigransız çalar, iz arka planda asenkron işlenir (TL'nin yedek
+  kararı).
+- **Ölçü:** TTS = her cevabın ilk seslendirmesinde ilk parçaya kadar (kullanıcının beklediği); sonraki cümleler
+  ilk çalarken üretildiğinden beklemeye girmez, tamamı `tts.total_ms` (yük). Seslendirme kaydı akış bitince.
+- **API:** `POST /v1/audio/speech {…, stream: true}` yalnızca `pcm`; akış kapalı kurulumda `streaming_unavailable`
+  (409), voice-agent akışsız yola düşer. Fiyatlandırma birimi (TTS karakter, STT dakika, sesli görüşme dakika) S8.
+
 ## ADR-090 — Karşılama sayfası hareketi: Motion (Framer Motion), yalnızca landing (2026-11-10)
 
 **Durum:** kabul (TL: "Framer motion'ı kuralım", "harika, kodlamaya geç").

@@ -43,6 +43,7 @@ class ApiKeyIdentity:
     team_id: str
     alias: str | None
     metadata: Mapping[str, Any]
+    budget_exhausted: bool = False     # anahtarın kendi bütçesi doldu (LiteLLM'siz yollar önceden bakar, ADR-089 ek 4)
 
 
 class ApiKeys(Protocol):

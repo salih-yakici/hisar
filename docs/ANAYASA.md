@@ -431,7 +431,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Nesne deposu | RustFS (S3 uyumlu, ADR-028); istemci aiobotocore (aio-libs topluluğunun botocore üzerine async sarmalayıcısı, Apache-2.0; botocore'a sıkı sürüm bağı yükseltme riskidir; `hisar_core/objectstore.py`); yönetim `rc` (rustfs/cli, 1.0 öncesi, özetle sabit) | yürürlükte | `ObjectStore` → başka S3 |
 | | Vektör indeksi | pgvector | yürürlükte (port `VectorIndex`, M2) | `VectorIndex` → Qdrant / Milvus |
 | | Graf indeksi (GraphRAG) | — | yok | `GraphIndex` → Neo4j vb. |
-| | Model geçidi | LiteLLM (imaj, özetle sabit; PyPI paketi kullanılmaz; çekirdek MIT, `enterprise/` ticari — kullanılan özelliğin lisansı doğrulanır) | yürürlükte | `ModelGateway`; yapılandırma `infra/models.toml`'dan |
+| | Model geçidi | LiteLLM (imaj, özetle sabit; PyPI paketi kullanılmaz; çekirdek MIT, `enterprise/` ticari — kullanılan özelliğin lisansı doğrulanır) | yürürlükte | `ModelGateway`; yapılandırma `infra/models.toml`'dan. **Tek zorunlu istisna:** akışlı TTS modele doğrudan (LiteLLM sesi tamponluyor, geçiş ucu doğrulaması Enterprise; ADR-089 ek 4); yeni istisna ADR + TL kararı ister |
 | | Model sunumu | vLLM (sunucu), Ollama (yerel); ses (TTS) vLLM-Omni (sunucu, imaj özetle sabit; modelin kendi paketi bağımlılıksız eklenir, `infra/gpu/voxcpm/`) | yürürlükte (vLLM-Omni: ADR-088) | `infra/models.toml` → LiteLLM |
 | | Dış (frontier) modeller | LiteLLM sağlayıcısı | kapalı (mekanizmayla, H18); açma koşulları §7.13, açık kalemler (b, d, f) §16 | §7.13 |
 | | Kişisel veri maskeleme | kendi Türkçe tanıyıcılarımız (TCKN, IBAN …) ve kurum koruyucuları (LiteLLM `custom_code`) | yürürlükte | Presidio: yok — dış model açma kararıyla değerlendirilir (K13/K14) |

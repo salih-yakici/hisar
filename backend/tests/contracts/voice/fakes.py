@@ -259,6 +259,12 @@ class FakeWatermarker:
         self.embedded.append((audio, code, response_format))
         return Marked(audio, MEDIA[response_format], 1500)
 
+    async def embed_pcm(self, pcm, code, rate):
+        if self.fail:
+            raise self.fail
+        self.embedded.append((pcm, code, f"pcm@{rate}"))
+        return pcm
+
     async def read(self, audio):
         if self.fail:
             raise self.fail

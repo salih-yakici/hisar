@@ -42,4 +42,6 @@ class LiteLLMApiKeys:
             raise AppError(*_UNBOUND)
         if binding[0] != "active":
             raise AppError("tenant_not_active", 403, "Kiracı hesabı etkin değil")
-        return ApiKeyIdentity(key, tenant_id, team_id, info.get("key_alias"), dict(metadata))
+        budget, spend = info.get("max_budget"), info.get("spend") or 0
+        exhausted = isinstance(budget, int | float) and isinstance(spend, int | float) and spend >= budget
+        return ApiKeyIdentity(key, tenant_id, team_id, info.get("key_alias"), dict(metadata), exhausted)

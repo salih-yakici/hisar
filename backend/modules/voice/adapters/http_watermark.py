@@ -26,6 +26,10 @@ class HttpWatermarker:
         return Marked(r.content, r.headers.get("content-type", "application/octet-stream"),
                       int(r.headers.get("x-audio-duration-ms", "0")))
 
+    async def embed_pcm(self, pcm: bytes, code: int, rate: int) -> bytes:
+        r = await self._call("/embed", pcm, {"message": code, "format": "pcm", "input_rate": rate})
+        return r.content
+
     async def read(self, audio: bytes) -> Reading:
         body = (await self._call("/detect", audio, {})).json()
         return Reading(float(body["probability"]), int(body["message"]), int(body["duration_ms"]))

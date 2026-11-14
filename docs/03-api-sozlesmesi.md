@@ -1396,8 +1396,11 @@ POST /v1/audio/transcriptions   multipart: file, model?, language? (ISO 639-1), 
                                 → istenen biçimde (json: {"text": …})
 POST /v1/audio/speech {input, voice? (varsayılan "varsayilan"), response_format? (wav | pcm | flac | mp3 | opus;
                        varsayılan wav), speed? (0.25–4.0), normalize? (varsayılan true), instructions? (≤ 500;
-                       ses tarifi / üslup, modele iletilir — VoxCPM2'de etkisi denenmekte), model?}
-                                → ses gövdesi (Content-Type biçime göre)
+                       ses tarifi / üslup, modele iletilir — VoxCPM2'de etkisi denenmekte), model?,
+                       stream? (varsayılan false; true yalnızca pcm — ADR-089 ek 4)}
+                                → ses gövdesi (Content-Type biçime göre); stream: true → filigranlı PCM parçaları
+                                  (ilk parça hemen, ~0,2 sn; sonra ~0,5 sn), kayıt akış bitince;
+                                  akış kapalıysa 409 streaming_unavailable, anahtar bütçesi dolmuşsa 429
 POST /v1/audio/normalize {input} → {input, spoken, changes: [{start, end, original, spoken}]}  (model çağrısı yok)
 GET  /v1/audio/voices           → {voices: [{id, name, description, tags, language, type, gender}]}   # type: preset · clone (kurum sesi, id = UUID; anahtar izinliyse); gender: hazır seste kadin · erkek
 POST /v1/audio/detect           multipart: file (WAV, FLAC, MP3, OGG)
@@ -1536,7 +1539,7 @@ asistan ayarı ile `voice_call_max_minutes`'ın küçüğü. WebSocket kapanış
 sessizlikte (`silence_s`), süre dolunca ya da istemci ayrılınca biter.
 
 İç uç (voice-service, Traefik'ten açılmaz): `POST /internal/voice/calls` (görüşmenin anahtarıyla → 204). Gövde:
-`{assistant, duration_s, turns, stt|llm|tts: {avg_ms, max_ms, total_ms, count}, end_reason, errors, talk: {user_s, bot_s},
+`{assistant, duration_s, turns, stt|llm|tts: {avg_ms, max_ms, total_ms, count} (tts: ortalama / en yüksek her cevabın ilk sesine kadar, total_ms bütün seslendirmeler), end_reason, errors, talk: {user_s, bot_s},
 interruptions, latency: {avg_ms, p95_ms}, transcript: [{role, text, at_ms, interrupted}], checklist: [madde]}` —
 turlar `voice_call_turns_max` / `voice_call_transcript_chars` ile kırpılır; analiz açıksa iş aynı transaction'da
 `voice-call` kuyruğuna (S6b).

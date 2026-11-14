@@ -45,11 +45,17 @@ def _resample(x: np.ndarray, src: int, dst: int) -> np.ndarray:
     return resample_poly(x, dst // g, src // g).astype(np.float32)
 
 
-def _read(body: bytes) -> tuple[np.ndarray, int]:
+def _read(body: bytes, input_rate: int | None = None) -> tuple[np.ndarray, int]:
+    """WAV / FLAC / MP3 / OGG; `input_rate` verilirse gövde başlıksız 16 bit little-endian tek kanal PCM (akışlı TTS
+    parçası, ADR-089 ek 4)."""
     if not body:
         raise HTTPException(422, "empty_audio")
     if len(body) > MAX_BYTES:
         raise HTTPException(413, "audio_too_large")
+    if input_rate is not None:
+        if len(body) % 2:
+            raise HTTPException(422, "unreadable_audio")
+        return np.frombuffer(body, dtype="<i2").astype(np.float32) / 32768.0, input_rate
     try:
         data, rate = sf.read(io.BytesIO(body), dtype="float32", always_2d=True)
     except (sf.LibsndfileError, RuntimeError, TypeError):
@@ -74,9 +80,11 @@ def health() -> dict[str, str]:
 
 @app.post("/embed")
 async def embed(request: Request, message: int = Query(ge=0, lt=2**NBITS),
-                format: str = Query("wav", pattern="^(wav|flac|mp3|opus|pcm)$")) -> Response:
-    """Gövde: ses (WAV). Yanıt: izli ses istenen biçimde; X-Audio-Duration-Ms süre."""
-    x, rate = _read(await request.body())
+                format: str = Query("wav", pattern="^(wav|flac|mp3|opus|pcm)$"),
+                input_rate: int | None = Query(None, ge=8_000, le=96_000)) -> Response:
+    """Gövde: ses (WAV) ya da `input_rate` ile ham PCM parçası. Yanıt: izli ses istenen biçimde; X-Audio-Duration-Ms
+    süre. Parça başına iz: akışta her parça kendi başına izlenir, doğrulama bütün kayıtta çalışır."""
+    x, rate = _read(await request.body(), input_rate)
     if format == "opus" and rate not in OPUS_RATES:
         raise HTTPException(422, "unsupported_rate")
     with torch.inference_mode():

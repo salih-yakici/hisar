@@ -327,6 +327,11 @@ class Speech(Protocol):
         kurumun filigranı gömülür ve seslendirme kaydı yazılır (S4b); ses tamamı hazır olunca tek parça döner."""
         ...
 
+    async def synthesize_stream(self, caller: ApiKeyIdentity, request: SpeechRequest) -> AudioStream:
+        """Akışlı (ADR-089 ek 4): pcm parçaları ilk parça hemen, her parça filigranlı; kayıt akış bitince. Hata:
+        streaming_unavailable (409), budget_exceeded (429), validation_error (422, pcm dışı)."""
+        ...
+
     async def detect(self, caller: ApiKeyIdentity, audio: bytes) -> Detection:
         """Seste Hisar filigranı var mı, varsa bu kurumun mu (S4b). Dosya sınırı stt_file_max_bytes."""
         ...

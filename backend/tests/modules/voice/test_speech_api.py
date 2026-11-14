@@ -176,3 +176,20 @@ async def test_speech_passes_instructions_and_limits_length():
         long = await c.post("/v1/audio/speech", headers=AUTH, json={"input": "Merhaba", "instructions": "x" * 501})
     assert ok.status_code == 200 and gateway.tts[2]["instructions"] == "Genç bir kadın"
     assert long.status_code == 422
+
+
+async def test_speech_stream_flag_streams_pcm_or_says_it_is_off():
+    """Akış kapalı kurulumda stream: true açıklamalı 409 (akışsız yol bozulmaz); açıkken pcm parçaları gelir."""
+    from tests.modules.voice.test_speech_stream import Streamer
+    client, _ = _client()
+    async with client as c:
+        r = await c.post("/v1/audio/speech", headers=AUTH, json={"input": "Merhaba", "stream": True,
+                                                                  "response_format": "pcm"})
+        assert r.status_code == 409 and r.json()["error"]["code"] == "streaming_unavailable"
+    client, _ = _client()
+    app = client._transport.app
+    app.state.speech._streamer = Streamer(b"x" * 9600)
+    async with client as c:
+        r = await c.post("/v1/audio/speech", headers=AUTH, json={"input": "Merhaba", "stream": True,
+                                                                  "response_format": "pcm"})
+    assert r.status_code == 200 and r.headers["content-type"] == "audio/pcm" and len(r.content) == 9600
