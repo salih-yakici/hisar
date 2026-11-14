@@ -1220,6 +1220,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `text_too_long` | 413 | Ses API'si: seslendirme metni `tts_input_chars`'ı aşıyor; metni parçalara böl (ADR-088) |
 | `unknown_voice` | 422 | Ses API'si: ses katalogda yok (`GET /v1/audio/voices`; ADR-088) |
 | `speech_unavailable` | 503 | Ses API'si: bu kurulumda `stt` / `tts` rolü tanımlı değil (yerel geliştirme; ADR-088) |
+| `streaming_unavailable` | 409 | Ses API'si: `stream: true` istendi ama bu kurulumda akışlı TTS yok (TTS modeli vLLM-Omni değil; yerel); akışsız iste (ADR-089 ek 4) |
 | `lexicon_entry_exists` | 409 | Ses sözlüğü: aynı tür ve yazılış zaten var (büyük / küçük harf fark etmez; SES S3) |
 | `lexicon_limit_reached` | 409 | Ses sözlüğü: `voice_lexicon_entries_per_tenant` dolu (SES S3) |
 | `voice_exists` | 409 | Ses kütüphanesi: kurumda aynı adlı ses var (SES S4a) |
