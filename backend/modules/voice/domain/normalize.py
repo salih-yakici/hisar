@@ -5,8 +5,10 @@ Tek düzenli ifade, öncelik sırasıyla seçenekler: aynı yerde önce gelen ka
 Kesme işaretli ek okunuşa bitişir ve okunuşun son kelimesine uyar: "3'te" → "üçte", "09:30'da" → "dokuz otuzda",
 "KVKK'ya" → "ke ve ke keye", "15 TL'yi" → "on beş lirayı".
 
-Kurum sözlüğü (S3) en önce gelir: "Maxi" → "maksi", "TL" → "Türk lirası" genel kuralın yerine geçer; tam kelime,
-büyük / küçük harf duyarsız (kayıt istemezse), ek okunuşa uyar ("Maxi'ye" → "maksiye").
+Sözlük en önce gelir: kurum sözlüğü (S3) "Maxi" → "maksi", "TL" → "Türk lirası" genel kuralın yerine geçer; tam
+kelime, büyük / küçük harf duyarsız (kayıt istemezse), ek okunuşa uyar ("Maxi'ye" → "maksiye"). Merkezi sözlük
+(ADR-088 ek) aynı aşamada, kurumun aynı yazılıştaki kaydı yoksa; değişikliği kurum için "kural"dır (merkezi liste
+kuruma gösterilmez). Merkezi kök kaydı çekimli biçimi de yakalar: "rica" → "ricası".
 """
 from __future__ import annotations
 
@@ -15,6 +17,7 @@ from collections.abc import Sequence
 from functools import lru_cache
 
 from modules.voice.contract import Change, LexiconEntry, Normalized
+from modules.voice.domain.lexicon import CentralTerm
 from modules.voice.domain.numbers_tr import cardinal, digits, number_text, ordinal
 
 MONTHS = ("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
@@ -50,25 +53,31 @@ _RULE_PATTERN = re.compile(rf"(?:{_RULES})" + _SUFFIX)
 
 
 @lru_cache(maxsize=256)
-def _lexicon_pattern(terms: tuple[tuple[str, bool], ...]) -> re.Pattern:
-    """Sözlük terimleri uzundan kısaya, her biri kendi harf duyarlılığıyla; kurum başına önbellekte."""
-    alts = "|".join(re.escape(t) if exact else f"(?i:{re.escape(t)})"
-                    for t, exact in sorted(terms, key=lambda x: -len(x[0])))
+def _lexicon_pattern(terms: tuple[tuple[str, bool, bool], ...]) -> re.Pattern:
+    """Sözlük terimleri uzundan kısaya, her biri kendi harf duyarlılığıyla (kökse ardından gelen harflerle); kurum
+    başına önbellekte."""
+    def alt(term: str, exact: bool, stem: bool) -> str:
+        body = re.escape(term) + (f"[{_L}]*" if stem else "")
+        return body if exact else f"(?i:{body})"
+    alts = "|".join(alt(*t) for t in sorted(terms, key=lambda x: -len(x[0])))
     return re.compile(rf"(?<![{_W}])(?P<lex>{alts})(?![{_W}])" + _SUFFIX)
 
 
-def normalize(text: str, lexicon: Sequence[LexiconEntry] = ()) -> Normalized:
-    """`lexicon`: kurumun telaffuz kayıtları (yalnızca tts türü). İki aşama: önce sözlük terimleri yerine konur, genel
-    kurallar yalnızca aradaki metinde çalışır — "15 TL" ve sözlükte "TL → Türk lirası" → "on beş Türk lirası"."""
-    entries = [e for e in lexicon if e.kind == "tts" and e.reading]
-    exact = {e.term: e.reading for e in entries if e.case_sensitive}
-    folded = {e.term.casefold(): e.reading for e in entries if not e.case_sensitive}
+def normalize(text: str, lexicon: Sequence[LexiconEntry] = (), central: Sequence[CentralTerm] = ()) -> Normalized:
+    """`lexicon`: kurumun telaffuz kayıtları (yalnızca tts türü), `central`: merkezi sözlük. İki aşama: önce sözlük
+    terimleri yerine konur, genel kurallar yalnızca aradaki metinde çalışır — "15 TL" ve sözlükte "TL → Türk lirası"
+    → "on beş Türk lirası". Kurumun kaydı aynı yazılıştaki merkezi kaydı ezer (harf duyarlılığından bağımsız)."""
+    own = [CentralTerm(e.term, e.reading, e.case_sensitive) for e in lexicon if e.kind == "tts" and e.reading]
+    mine = {t.term.casefold() for t in own}
+    shared = [t for t in central if t.term.casefold() not in mine]
+    terms = [(t, "lexicon") for t in own] + [(t, "rule") for t in shared]
     fixed: list[Change] = []
-    if entries:
-        for m in _lexicon_pattern(tuple(sorted({(e.term, e.case_sensitive) for e in entries}))).finditer(text):
-            spoken = exact.get(m.group("lex")) or folded.get(m.group("lex").casefold())
-            if spoken:
-                fixed.append(_change(m, spoken, "lexicon"))
+    if terms:
+        pattern = _lexicon_pattern(tuple(sorted({(t.term, t.case_sensitive, t.stem) for t, _ in terms})))
+        for m in pattern.finditer(text):
+            hit = _lookup(m.group("lex"), terms)
+            if hit:
+                fixed.append(_change(m, *hit))
     changes: list[Change] = []
     out: list[str] = []
     cursor = 0
@@ -88,6 +97,20 @@ def normalize(text: str, lexicon: Sequence[LexiconEntry] = ()) -> Normalized:
             changes.append(f)
             cursor = f.end
     return Normalized(text, "".join(out), tuple(changes))
+
+
+def _lookup(word: str, terms: list[tuple[CentralTerm, str]]) -> tuple[str, str] | None:
+    """Eşleşen kelimenin okunuşu ve kaynağı: önce tam yazılış (kurum önce), yoksa en uzun kök + kalan harfler."""
+    folded = word.casefold()
+    for t, source in terms:
+        if (word == t.term) if t.case_sensitive else (folded == t.term.casefold()):
+            return t.reading, source
+    stems = [(t, s) for t, s in terms if t.stem and (word.startswith(t.term) if t.case_sensitive
+                                                     else folded.startswith(t.term.casefold()))]
+    if not stems:
+        return None
+    t, source = max(stems, key=lambda x: len(x[0].term))
+    return t.reading + word[len(t.term):], source
 
 
 def _change(m: re.Match, spoken: str, source: str) -> Change:
@@ -168,13 +191,15 @@ def _group(group: str) -> str:
 
 
 _BACK, _ROUND, _HARD = set("aıou"), set("ouöü"), set("fstkçşhp")
+_PLAIN = str.maketrans("âîû", "aiu")
 _FOUR = {(True, False): "ı", (True, True): "u", (False, False): "i", (False, True): "ü"}
 
 
 def harmonize(word: str, suffix: str) -> str:
     """Eki okunuşun son kelimesine uydurur (ünlü uyumu, kaynaştırma ünsüzü, d/t ve c/ç sertleşmesi). Yazarın eki
     rakamın ya da kısaltmanın kendi kafasındaki okunuşuna göre yazılmıştır; okunuş değişince ek de değişir."""
-    vowels = [c for c in word.lower() if c in "aeıioöuü"]
+    word = word.lower().translate(_PLAIN)           # şapkalı ünlü uyumda düzü gibi: "ricâ'ya" → "ricâya"
+    vowels = [c for c in word if c in "aeıioöuü"]
     last = vowels[-1] if vowels else "e"
     ends_vowel = word[-1].lower() in "aeıioöuü"
     out, prev_hard = [], word[-1].lower() in _HARD

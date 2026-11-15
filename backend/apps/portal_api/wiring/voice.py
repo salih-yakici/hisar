@@ -31,6 +31,7 @@ from modules.voice.adapters.pg_lexicon import CachedLexicon, PgLexiconStore
 from modules.voice.adapters.pg_library import PgDesignCandidates, PgVoiceStore
 from modules.voice.adapters.pg_syntheses import PgSynthesisLog
 from modules.voice.adapters.s3_audio import S3AudioObjects
+from modules.voice.adapters.yaml_lexicon import load_central
 from modules.voice.adapters.yaml_voices import load_voices
 from modules.voice.contract import Batches, CallInsights, Consent, Lexicon, Speech, VoiceDesign, VoiceLibrary
 from modules.voice.services.batch_service import BatchService
@@ -90,7 +91,8 @@ def get_speech(request: Request) -> Speech:
                                      CachedLexicon(PgLexiconStore(state.sessions, PgAuditLog)),
                                      PgVoiceStore(state.sessions, PgAuditLog), _speakers(state),
                                      HttpWatermarker(state.http, s.watermark_url) if s.watermark_url else None,
-                                     PgSynthesisLog(state.sessions))
+                                     PgSynthesisLog(state.sessions),
+                                     central=load_central(s.catalog_dir / "voices" / "lexicon"))
     return state.speech
 
 

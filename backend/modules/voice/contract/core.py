@@ -69,7 +69,7 @@ class Change:
     end: int
     original: str
     spoken: str
-    source: str = "rule"        # rule: Türkçe okunuş kuralı · lexicon: kurum sözlüğü
+    source: str = "rule"        # rule: Türkçe okunuş kuralı ya da merkezi sözlük · lexicon: kurum sözlüğü
 
 
 @dataclass(frozen=True)

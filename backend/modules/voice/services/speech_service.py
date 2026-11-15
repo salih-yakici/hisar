@@ -23,7 +23,7 @@ from modules.voice.contract import (
     TranscriptionRequest,
     Voice,
 )
-from modules.voice.domain.lexicon import whisper_prompt
+from modules.voice.domain.lexicon import CentralTerm, whisper_prompt
 from modules.voice.domain.normalize import normalize as to_spoken
 from modules.voice.domain.requests import PROMPT_MAX_CHARS, check_speech, check_text, check_transcription
 from modules.voice.domain.voices import CatalogVoice, for_family
@@ -50,7 +50,9 @@ class SpeechService:
     def __init__(self, transcriber: Transcriber | None, synthesizer: Synthesizer | None, voices: list[CatalogVoice],
                  limits: TenantLimits, lexicon: LexiconSource | None = None, library: VoiceStore | None = None,
                  speakers: SpeakerSync | None = None, watermarker: Watermarker | None = None,
-                 syntheses: SynthesisLog | None = None, streamer: SpeechStreamer | None = None) -> None:
+                 syntheses: SynthesisLog | None = None, streamer: SpeechStreamer | None = None,
+                 central: list[CentralTerm] | None = None) -> None:
+        self._central = central or []       # merkezi sözlük (ADR-088 ek): açılışta bir kez, yalnızca seslendirme
         self._transcriber, self._synthesizer, self._limits, self._lexicon = transcriber, synthesizer, limits, lexicon
         self._library, self._speakers = library, speakers
         self._watermarker, self._syntheses, self._streamer = watermarker, syntheses, streamer
@@ -70,7 +72,7 @@ class SpeechService:
 
     async def normalize(self, caller: ApiKeyIdentity, text: str) -> Normalized:
         check_text(text, await self._limits.get(caller.tenant_id, Limit.TTS_INPUT_CHARS))
-        return to_spoken(text, await self._entries(caller))
+        return to_spoken(text, await self._entries(caller), self._central)
 
     async def transcribe(self, caller: ApiKeyIdentity, request: TranscriptionRequest) -> Transcript:
         if self._transcriber is None:
@@ -127,7 +129,8 @@ class SpeechService:
         check_speech(request, self._synthesizer.formats, max_chars)
         chars = len(request.text)
         if request.normalize:           # sınır özgün metne; okunuş modele gider (ADR-088 eki)
-            request = replace(request, text=to_spoken(request.text, await self._entries(caller)).spoken)
+            request = replace(request, text=to_spoken(request.text, await self._entries(caller),
+                                                                 self._central).spoken)
         if clone is not None:           # durum her istekte okundu (geri çekme anında); ad defterde yoksa yüklenir
             await self._speakers.ensure(clone.engine_voice, clone.sample_key, clone.profile.id)
         elif preset.sample_audio is not None:   # örnekli hazır ses: örnek katalogdan, ilk kullanımda deftere

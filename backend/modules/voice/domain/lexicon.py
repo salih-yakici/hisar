@@ -1,8 +1,11 @@
-"""Kurum sözlüğü kuralları (SES S3): kaydın doğrulaması ve yazıya dökmede Whisper ipucu metni. Saf."""
+"""Sözlük kuralları (SES S3): kurum kaydının doğrulaması, yazıya dökmede Whisper ipucu metni ve merkezi sözlüğün
+(ADR-088 ek: `catalog/voices/lexicon/*.yaml`) doğrulaması. Saf."""
 from __future__ import annotations
 
 import re
 from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any
 
 from hisar_core.errors import AppError
 from modules.voice.contract import LEXICON_KINDS, LexiconEntry, LexiconInput
@@ -45,3 +48,49 @@ def whisper_prompt(entries: Sequence[LexiconEntry], user_prompt: str | None, lim
     head = ", ".join(terms)
     prompt = ". ".join(p for p in (head, (user_prompt or "").strip()) if p)
     return prompt[:limit] or None
+
+
+@dataclass(frozen=True)
+class CentralTerm:
+    """Merkezi sözlük kaydı (yalnızca seslendirme): bütün kurumlarda geçerli, kuruma kopyalanmaz, kurum görmez; kurum
+    aynı yazılışı kendi sözlüğüne girerse onunki geçerli. Kısaltmalar varsayılan olarak harf duyarlı ("BES" kaydı
+    "bes" kelimesine dokunmaz). `stem`: kök — çekimli biçimi de yakalar, kökten sonraki harfler okunuşa olduğu gibi
+    eklenir ("rica" → "ricası", "ricamız")."""
+    term: str
+    reading: str
+    case_sensitive: bool = True
+    stem: bool = False
+
+
+class CentralLexiconError(ValueError):
+    """Merkezi sözlük dosyası bozuk: süreç açılmaz (yanlış okunuş sessizce dağıtılmasın)."""
+
+
+def parse_central(files: Sequence[tuple[str, Any]]) -> list[CentralTerm]:
+    """`files`: (dosya adı, YAML içeriği). Biçim: `entries: [{term, reading, case_sensitive?, stem?}]`. Yazılış
+    kurum kaydıyla aynı kurala uyar; aynı yazılış (harf duyarsız) iki kez olamaz."""
+    out: list[CentralTerm] = []
+    seen: dict[str, str] = {}
+    for name, data in files:
+        rows = (data or {}).get("entries") if isinstance(data, dict) else None
+        if not isinstance(rows, list):
+            raise CentralLexiconError(f"{name}: 'entries' listesi yok")
+        for i, row in enumerate(rows):
+            where = f"{name}#{i + 1}"
+            if not isinstance(row, dict) or set(row) - {"term", "reading", "case_sensitive", "stem"}:
+                raise CentralLexiconError(f"{where}: kayıt yalnızca term, reading, case_sensitive, stem içerir")
+            term = " ".join(str(row.get("term", "")).split())
+            reading = " ".join(str(row.get("reading", "")).split())
+            if not 1 <= len(term) <= TERM_MAX or not _TERM.fullmatch(term):
+                raise CentralLexiconError(f"{where}: yazılış geçersiz: {term!r}")
+            if not 1 <= len(reading) <= READING_MAX:
+                raise CentralLexiconError(f"{where}: okunuş 1–{READING_MAX} karakter: {term!r}")
+            flags = (row.get("case_sensitive", True), row.get("stem", False))
+            if not all(isinstance(f, bool) for f in flags):
+                raise CentralLexiconError(f"{where}: case_sensitive ve stem true / false")
+            key = term.casefold()
+            if key in seen:
+                raise CentralLexiconError(f"{where}: {term!r} zaten var ({seen[key]})")
+            seen[key] = where
+            out.append(CentralTerm(term, reading, *flags))
+    return out
