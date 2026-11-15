@@ -1,0 +1,62 @@
+# Kamu kurumları ve uluslararası kuruluşlar. Kelime gibi okunanlar ("YÖK", "TOKİ") ile harf harf okunanlar ("ÖSYM")
+# genel kuralın tersine düştüğü için burada; kalanlar okunuş sabit olsun diye.
+entries:
+  - {term: TBMM, reading: te be me me}
+  - {term: TSK, reading: te se ke}
+  - {term: MEB, reading: me e be}
+  - {term: YÖK, reading: yök}
+  - {term: ÖSYM, reading: ö se ye me}
+  - {term: SGK, reading: se ge ke}
+  - {term: İŞKUR, reading: işkur}
+  - {term: TÜİK, reading: tüik}
+  - {term: PTT, reading: pe te te}
+  - {term: THY, reading: te ha ye}
+  - {term: TRT, reading: te re te}
+  - {term: TCDD, reading: te ce de de}
+  - {term: TOKİ, reading: toki}
+  - {term: AFAD, reading: afad}
+  - {term: KOSGEB, reading: kosgeb}
+  - {term: TÜBİTAK, reading: tübitak}
+  - {term: BOTAŞ, reading: botaş}
+  - {term: TPAO, reading: te pe a o}
+  - {term: MHRS, reading: me he re se}
+  - {term: EPDK, reading: e pe de ke}
+  - {term: BTK, reading: be te ke}
+  - {term: EGM, reading: e ge me}
+  - {term: MİT, reading: mit}
+  - {term: HSK, reading: he se ke}
+  - {term: AYM, reading: a ye me}
+  - {term: YSK, reading: ye se ke}
+  - {term: TMO, reading: te me o}
+  - {term: TSE, reading: te se e}
+  - {term: TÜRKAK, reading: türkak}
+  - {term: KİK, reading: ke i ke}
+  - {term: KVKK, reading: ke ve ke ke}
+  - {term: TOBB, reading: te o be be}
+  - {term: İTO, reading: i te o}
+  - {term: İSO, reading: i se o}
+  - {term: TESK, reading: tesk}
+  - {term: TÜSİAD, reading: tüsiad}
+  - {term: MÜSİAD, reading: müsiad}
+  - {term: DİSK, reading: disk}
+  - {term: TÜRK-İŞ, reading: türk iş}
+  - {term: İBB, reading: i be be}
+  - {term: ABB, reading: a be be}
+  - {term: İZSU, reading: izsu}
+  - {term: İSKİ, reading: iski}
+  - {term: ASKİ, reading: aski}
+  - {term: İETT, reading: i e te te}
+  - {term: AVM, reading: a ve me}
+  - {term: KOBİ, reading: kobi}
+  - {term: AB, reading: a be}
+  - {term: ABD, reading: a be de}
+  - {term: BM, reading: be me}
+  - {term: NATO, reading: nato}
+  - {term: OECD, reading: o e ce de}
+  - {term: IMF, reading: ay em ef}
+  - {term: UNESCO, reading: unesko}
+  - {term: UNICEF, reading: unisef}
+  - {term: WHO, reading: dünya sağlık örgütü}
+  - {term: DSÖ, reading: de se ö}
+  - {term: AGİT, reading: agit}
+  - {term: KKTC, reading: ke ke te ce}

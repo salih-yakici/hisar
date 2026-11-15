@@ -1,0 +1,4 @@
+# Modelin yanlış okuduğu Türkçe kelimeler. Kök kaydı (stem) çekimli biçimleri de yakalar: "rica" → "ricası", "ricamız".
+# Okunuş, model üzerinde dinlenerek seçilir (portal › Ses › Sözlük önizlemesi).
+entries:
+  - {term: rica, reading: ricâ, case_sensitive: false, stem: true}

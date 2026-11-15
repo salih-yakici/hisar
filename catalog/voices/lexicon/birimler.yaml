@@ -1,0 +1,28 @@
+# Ölçü birimleri (harf duyarlı: "MB" megabayt, "mb" dokunulmaz). Rakamı genel kural okur: "5 km" → "beş kilometre".
+entries:
+  - {term: km, reading: kilometre}
+  - {term: km², reading: kilometrekare}
+  - {term: m², reading: metrekare}
+  - {term: m³, reading: metreküp}
+  - {term: cm, reading: santimetre}
+  - {term: cm², reading: santimetrekare}
+  - {term: mm, reading: milimetre}
+  - {term: kg, reading: kilogram}
+  - {term: gr, reading: gram}
+  - {term: mg, reading: miligram}
+  - {term: lt, reading: litre}
+  - {term: ml, reading: mililitre}
+  - {term: kWh, reading: kilovatsaat}
+  - {term: kW, reading: kilovat}
+  - {term: MW, reading: megavat}
+  - {term: MWh, reading: megavatsaat}
+  - {term: GW, reading: gigavat}
+  - {term: KB, reading: kilobayt}
+  - {term: MB, reading: megabayt}
+  - {term: GB, reading: gigabayt}
+  - {term: TB, reading: terabayt}
+  - {term: Mbps, reading: megabit}
+  - {term: Gbps, reading: gigabit}
+  - {term: MHz, reading: megahertz}
+  - {term: GHz, reading: gigahertz}
+  - {term: mAh, reading: miliamper saat}

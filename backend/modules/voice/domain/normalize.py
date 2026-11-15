@@ -77,7 +77,7 @@ def normalize(text: str, lexicon: Sequence[LexiconEntry] = (), central: Sequence
         for m in pattern.finditer(text):
             hit = _lookup(m.group("lex"), terms)
             if hit:
-                fixed.append(_change(m, *hit))
+                fixed.append(_change(m, _keep_stop(text, m, hit[0]), hit[1]))
     changes: list[Change] = []
     out: list[str] = []
     cursor = 0
@@ -97,6 +97,18 @@ def normalize(text: str, lexicon: Sequence[LexiconEntry] = (), central: Sequence
             changes.append(f)
             cursor = f.end
     return Normalized(text, "".join(out), tuple(changes))
+
+
+def _keep_stop(text: str, m: re.Match, spoken: str) -> str:
+    """Noktalı kısaltma cümle sonundaysa nokta okunuşta kalır ("elma vb." → "elma ve benzeri."): durak, modelin
+    tonlaması için gerekli. Metin ya da satır bitiyorsa her zaman; ardından büyük harf geliyorsa yalnızca küçük harfle
+    başlayan kısaltmada ("vb. Sonra"), unvan ve adres değil ("Dr. Ayşe", "Mah. Cad.")."""
+    lex = m.group("lex")
+    if m.group("suffix") or not lex.endswith("."):
+        return spoken
+    rest = text[m.end():].lstrip(" \t")
+    end = not rest or rest[0] == "\n" or (rest[0].isupper() and lex[0].islower())
+    return spoken + "." if end else spoken
 
 
 def _lookup(word: str, terms: list[tuple[CentralTerm, str]]) -> tuple[str, str] | None:

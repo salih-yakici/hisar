@@ -1,0 +1,108 @@
+# Genel Türkçe kısaltmalar (TDK kısaltmalar dizini): metin içi, unvan, adres, şirket, zaman.
+entries:
+  # Metin içi
+  - {term: vb., reading: ve benzeri, case_sensitive: false}
+  - {term: vs., reading: vesaire, case_sensitive: false}
+  - {term: vd., reading: ve diğerleri, case_sensitive: false}
+  - {term: bkz., reading: bakınız, case_sensitive: false}
+  - {term: krş., reading: karşılaştırınız, case_sensitive: false}
+  - {term: örn., reading: örneğin, case_sensitive: false}
+  - {term: ör., reading: örnek, case_sensitive: false}
+  - {term: yak., reading: yaklaşık, case_sensitive: false}
+  - {term: yakl., reading: yaklaşık, case_sensitive: false}
+  - {term: hk., reading: hakkında, case_sensitive: false}
+  - {term: ilg., reading: ilgi, case_sensitive: false}
+  - {term: mad., reading: madde, case_sensitive: false}
+  - {term: fık., reading: fıkra, case_sensitive: false}
+  - {term: sf., reading: sayfa, case_sensitive: false}
+  - {term: no.lu, reading: numaralı, case_sensitive: false}
+  - {term: nolu, reading: numaralı, case_sensitive: false}
+  - {term: sy., reading: sayı, case_sensitive: false}
+  - {term: ort., reading: ortalama, case_sensitive: false}
+  - {term: top., reading: toplam, case_sensitive: false}
+  - {term: maks., reading: maksimum, case_sensitive: false}
+  - {term: yy., reading: yüzyıl, case_sensitive: false}
+  - {term: M.Ö., reading: milattan önce}
+  - {term: M.S., reading: milattan sonra}
+  - {term: T.C., reading: te ce}
+  - {term: TC, reading: te ce}
+  - {term: Hz., reading: hazreti}
+  - {term: Sn., reading: sayın}
+  - {term: SSS, reading: sıkça sorulan sorular}
+  - {term: Ar-Ge, reading: arge, case_sensitive: false}
+  - {term: Ür-Ge, reading: ürge, case_sensitive: false}
+  - {term: e-Devlet, reading: e devlet, case_sensitive: false}
+  - {term: e-posta, reading: e posta, case_sensitive: false}
+  - {term: e-imza, reading: e imza, case_sensitive: false}
+  - {term: e-fatura, reading: e fatura, case_sensitive: false}
+  - {term: e-arşiv, reading: e arşiv, case_sensitive: false}
+  # Unvan
+  - {term: Dr., reading: doktor}
+  - {term: Prof., reading: profesör}
+  - {term: Prof. Dr., reading: profesör doktor}
+  - {term: Doç., reading: doçent}
+  - {term: Doç. Dr., reading: doçent doktor}
+  - {term: Dr. Öğr. Üyesi, reading: doktor öğretim üyesi}
+  - {term: Öğr. Gör., reading: öğretim görevlisi}
+  - {term: Arş. Gör., reading: araştırma görevlisi}
+  - {term: Yrd. Doç., reading: yardımcı doçent}
+  - {term: Op. Dr., reading: operatör doktor}
+  - {term: Uzm. Dr., reading: uzman doktor}
+  - {term: Uzm., reading: uzman}
+  - {term: Av., reading: avukat}
+  - {term: Müh., reading: mühendis}
+  - {term: Yük. Müh., reading: yüksek mühendis}
+  - {term: Mim., reading: mimar}
+  - {term: Ecz., reading: eczacı}
+  - {term: Dt., reading: diş hekimi}
+  - {term: Gn. Md., reading: genel müdür}
+  - {term: Gnl. Md., reading: genel müdür}
+  - {term: Gen. Md., reading: genel müdür}
+  - {term: Genel Md., reading: genel müdür}
+  - {term: Gn. Md. Yrd., reading: genel müdür yardımcısı}
+  - {term: Md. Yrd., reading: müdür yardımcısı}
+  - {term: Müd., reading: müdürlüğü}
+  - {term: Bşk., reading: başkanlığı}
+  - {term: Bşk. Yrd., reading: başkan yardımcısı}
+  - {term: Yrd., reading: yardımcısı}
+  # Adres
+  - {term: Mah., reading: mahallesi}
+  - {term: Mh., reading: mahallesi}
+  - {term: Cad., reading: caddesi}
+  - {term: Cd., reading: caddesi}
+  - {term: Sok., reading: sokağı}
+  - {term: Sk., reading: sokağı}
+  - {term: Bulv., reading: bulvarı}
+  - {term: Blv., reading: bulvarı}
+  - {term: Apt., reading: apartmanı}
+  - {term: Ap., reading: apartmanı}
+  - {term: Sit., reading: sitesi}
+  - {term: Blk., reading: blok}
+  - {term: No., reading: numara}
+  - {term: Tel., reading: telefon}
+  - {term: tel., reading: telefon}
+  - {term: Fax, reading: faks}
+  - {term: PK, reading: posta kutusu}
+  - {term: OSB, reading: organize sanayi bölgesi}
+  # Şirket
+  - {term: A.Ş., reading: anonim şirketi}
+  - {term: Ltd., reading: limitet}
+  - {term: Şti., reading: şirketi}
+  - {term: Ltd. Şti., reading: limitet şirketi}
+  - {term: Ltd.Şti., reading: limitet şirketi}
+  - {term: Koll. Şti., reading: kollektif şirketi}
+  - {term: Tic., reading: ticaret}
+  - {term: San., reading: sanayi}
+  - {term: San. ve Tic., reading: sanayi ve ticaret}
+  - {term: İnş., reading: inşaat}
+  - {term: Hiz., reading: hizmetleri}
+  - {term: Danş., reading: danışmanlık}
+  # Zaman
+  - {term: sn., reading: saniye}
+  - {term: dk., reading: dakika}
+  - {term: dk, reading: dakika}
+  - {term: sa., reading: saat}
+  - {term: Pzt., reading: pazartesi}
+  - {term: Çrş., reading: çarşamba}
+  - {term: Prş., reading: perşembe}
+  - {term: Cmt., reading: cumartesi}

@@ -1,0 +1,27 @@
+# Teknoloji ve iş dünyası: Türkiye'de İngilizce harflerle okunanlar ("SMS" → "es em es"), genel kuralın "ı" okuduğu
+# I harfli kısaltmalar ("API" → "a pe ı" değil).
+entries:
+  - {term: SMS, reading: es em es}
+  - {term: CEO, reading: si i o}
+  - {term: CFO, reading: si ef o}
+  - {term: CTO, reading: si ti o}
+  - {term: CIO, reading: si ay o}
+  - {term: COO, reading: si o o}
+  - {term: IT, reading: ay ti}
+  - {term: AI, reading: ey ay}
+  - {term: API, reading: ey pi ay}
+  - {term: ID, reading: ay di}
+  - {term: VIP, reading: vip}
+  - {term: KPI, reading: ke pe i}
+  - {term: CRM, reading: si ar em}
+  - {term: ERP, reading: e re pe}
+  - {term: PDF, reading: pe de fe}
+  - {term: USB, reading: u se be}
+  - {term: GPS, reading: ge pe se}
+  - {term: VPN, reading: ve pe ne}
+  - {term: LLM, reading: le le me}
+  - {term: RAG, reading: rag}
+  - {term: SaaS, reading: sas}
+  - {term: iOS, reading: ay o es}
+  - {term: Wi-Fi, reading: vayfay, case_sensitive: false}
+  - {term: WiFi, reading: vayfay, case_sensitive: false}

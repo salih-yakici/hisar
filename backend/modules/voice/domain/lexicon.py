@@ -68,9 +68,10 @@ class CentralLexiconError(ValueError):
 
 def parse_central(files: Sequence[tuple[str, Any]]) -> list[CentralTerm]:
     """`files`: (dosya adı, YAML içeriği). Biçim: `entries: [{term, reading, case_sensitive?, stem?}]`. Yazılış
-    kurum kaydıyla aynı kurala uyar; aynı yazılış (harf duyarsız) iki kez olamaz."""
+    kurum kaydıyla aynı kurala uyar; aynı yazılış (harf duyarsız) iki kez olamaz — yalnızca
+    ikisi de harf duyarlıysa ve harfleri farklıysa ("Sn." sayın · "sn." saniye)."""
     out: list[CentralTerm] = []
-    seen: dict[str, str] = {}
+    seen: dict[str, str] = {}           # yazılış → yeri (hata mesajı)
     for name, data in files:
         rows = (data or {}).get("entries") if isinstance(data, dict) else None
         if not isinstance(rows, list):
@@ -88,9 +89,10 @@ def parse_central(files: Sequence[tuple[str, Any]]) -> list[CentralTerm]:
             flags = (row.get("case_sensitive", True), row.get("stem", False))
             if not all(isinstance(f, bool) for f in flags):
                 raise CentralLexiconError(f"{where}: case_sensitive ve stem true / false")
-            key = term.casefold()
-            if key in seen:
-                raise CentralLexiconError(f"{where}: {term!r} zaten var ({seen[key]})")
-            seen[key] = where
+            clash = next((o for o in out if o.term.casefold() == term.casefold()
+                          and (o.term == term or not (o.case_sensitive and flags[0]))), None)
+            if clash is not None:           # yalnızca harfi farklı iki harf duyarlı kayıt olabilir: "Sn." · "sn."
+                raise CentralLexiconError(f"{where}: {term!r} zaten var ({seen[clash.term]})")
+            seen[term] = where
             out.append(CentralTerm(term, reading, *flags))
     return out
