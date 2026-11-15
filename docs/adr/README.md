@@ -3634,8 +3634,11 @@ döngü gerekmiyor; tek şemalı çağrı) · bağlı kaynak (santral klasörü,
 
 **Ek (2026-11-15): merkezi telaffuz sözlüğü** (TL: "önce merkezi sözlüğü yap … bu sözlüğü her kuruma kopyalamamak
 lazım. Görmelerine de gerek yok"; plan onayı "uygundur başla."). Her kurum aynı kısaltma ve kelime için ayrı düzeltme
-girmesin: bütün kurumlarda geçerli okunuşlar `catalog/voices/lexicon/*.yaml` dosyalarında (kısaltmalar, kurumlar,
-finans, hukuk, birimler, teknoloji, kelimeler; ses kataloğuyla aynı salt okunur bağlama).
+girmesin: bütün kurumlarda geçerli okunuşlar. İlk sürüm `catalog/voices/lexicon/*.yaml` dosyalarındaydı; aynı gün TL
+"operatör konsoluna da ekle" dedi: kayıtlar `voice_central_lexicon` tablosunda (göç 0094; 308 kayıt göçle taşındı,
+dosyalar kaldırıldı), operatör konsolunda Ses › Merkezi sözlük (alan: kısaltma, kurum, finans, hukuk, birim,
+teknoloji, kelime). Yazan `hisar_ops` (ops-api; platform-operator ya da catalog-editor), her yazma işlem kaydına;
+seslendirme uygulama rolüyle okur, 60 sn önbellek — değişiklik dağıtım beklemeden en geç bir dakikada geçerli.
 - **Öncelik:** kurum sözlüğü > merkezi sözlük > genel kurallar. Kurumun aynı yazılıştaki kaydı (harf duyarlılığından
   bağımsız) merkezi kaydı ezer. Kuruma kopyalanmaz, kurum görmez, kurumun kayıt sınırına sayılmaz; okunuş
   önizlemesinde merkezi düzeltme "kural" olarak işaretlenir.
@@ -3645,9 +3648,12 @@ finans, hukuk, birimler, teknoloji, kelimeler; ses kataloğuyla aynı salt okunu
   bitişik "efete" kötü, büyük harfli biçim düzgün; "c" sesi "dj" ile ("rica" → "ridja"). Yeni okunuş önce kurum
   sözlüğünde dinlenir, sonra merkeze taşınır; Ses › Sözlük ekranında ipucu olarak yazılı. Para birimleri tutar kuralının.
 - **Yalnızca seslendirme.** Whisper ipucu kısa (~224 token); kurumun kendi kelimelerine kalır.
-- **Doğrulama:** dosya bozuksa (bilinmeyen alan, geçersiz yazılış, yinelenen kayıt) voice-service ve portal-api açılmaz.
-Reddedilenler: veritabanında platform tablosu + operatör ekranı (göç ve iki ekran; içerik kod incelemesinden geçsin,
-gerekirse sonra eklenir) · merkezi kayıtları kurum tablosuna kopyalamak (her kurumda aynı satır, güncelleme yayılmaz) ·
+- **Doğrulama:** yazılış kurum kaydıyla aynı kural; aynı yazılış (harf duyarsız) bir kez, yalnızca ikisi de harf
+  duyarlıysa harfleri farklı iki kayıt ("Sn." · "sn."; `central_term_exists`); en çok 3000 kayıt (3000 kayıtta
+  400 karakterlik metin ~4 ms).
+- **Konsolda "Dinle" yok:** operatörün kurum bağlamı yok; seslendirme kurum anahtarı, filigran ve seslendirme kaydı
+  ister. Okunuş önce bir kurumun sözlüğünde dinlenir (ekranda ipucu).
+Reddedilenler: dosyada tutmak (ilk sürüm; operatör dağıtım bekliyordu) · merkezi kayıtları kurum tablosuna kopyalamak (her kurumda aynı satır, güncelleme yayılmaz) ·
 merkezi listeyi kuruma göstermek (TL: gerek yok).
 ## ADR-089 — Ses ajanı: Pipecat oturumu, harness beyin, DPDFNet gürültü bastırma (SES S6, 2026-11-09)
 

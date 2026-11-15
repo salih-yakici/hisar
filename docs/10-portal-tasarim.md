@@ -560,10 +560,18 @@ ekranları):
 "Dinle" okunuşu o anda seslendirir) ve **Tanınacak kelimeler** (Whisper ipucu). Ekleme formu üstte, liste altta; satırda
 düzenle / sil (silmede satır içi onay, odak "Vazgeç"te). Okuma herkes, yazma owner/admin (üye boş durumda "yöneticin
 ekleyebilir"). Değişiklik API, stüdyo ve ses ajanında en geç bir dakikada geçerli; ekranda yazılı. Yaygın kısaltma ve
-okunuşlar (KDV, POS, Dr., Mah., vb.) merkezi sözlükten gelir (ADR-088 ek, `catalog/voices/lexicon`); kuruma
+okunuşlar (KDV, POS, Dr., Mah., vb.) merkezi sözlükten gelir (ADR-088 ek, operatör konsolu); kuruma
 gösterilmez, kurum aynı yazılışı girerse kendi okunuşu geçerli. Telaffuz sekmesinde ipuçları (model üzerinde
 öğrenilenler): harf harf okunacak kısaltma büyük harf ve boşlukla ("E F T"), "c" sesi "dj" ile ("rica" → "ridja"),
 okunuşu kaydetmeden önce "Dinle".
+
+### Operatör konsolu › Ses › Merkezi sözlük (ADR-088 ek)
+
+`/ops/voice-lexicon` (platform-operator ve catalog-editor): üstte ipuçları (kurum görmez ve kendi kaydı ezer; önce bir
+kurumun sözlüğünde dinle; harf harf kısaltma "E F T"; "c" sesi "dj"; kök çekimli biçimleri de düzeltir), ekleme formu
+(yazılış, okunuş, alan; büyük / küçük harf varsayılan açık, kök), altta arama (yazılış ya da okunuş) ve alan süzgeci
+ile liste; satırda alan, "Harf duyarlı" ve "Kök" rozetleri, düzenle / sil (satır içi onay). Boş liste ve süzgeçte
+sonuç yok durumları ayrı. "Dinle" yok (operatörün kurum bağlamı yok).
 
 ### Ses kütüphanesi ve rıza sayfası (SES S4a)
 
