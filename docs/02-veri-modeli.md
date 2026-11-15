@@ -801,6 +801,25 @@ CREATE TABLE voice_lexicon_entries (                   -- voice modülü; RLS + 
 dökmede Whisper ipucu metnine (kullanıcının ipucundan önce, 600 karakter payı). Sözlük servis içinde kurum başına 60 sn
 önbellekte. Değişiklik denetimde `voice.lexicon_added / _updated / _removed` (yalnızca tür; yazılış yazılmaz).
 
+## Merkezi telaffuz sözlüğü (göç 0094, ADR-088 ek)
+
+```sql
+CREATE TABLE voice_central_lexicon (                   -- voice modülü; kiracısız: yazan hisar_ops (ops-api),
+  id, term (1–80), reading (1–200), case_sensitive (varsayılan true), stem, -- hisar_app okur, hisar_ro görmez
+  domain (kisaltma | kurum | finans | hukuk | birim | teknoloji | kelime),
+  created_by, updated_by, created_at, updated_at,
+  UNIQUE INDEX (term)
+);
+CREATE TABLE voice_central_lexicon_events (            -- işlem kaydı; hisar_ops yalnızca ekler, uygulama görmez
+  id, entry_id, term, action (added | updated | removed), actor (ops:<e-posta>), at
+);
+```
+
+Bütün kurumlarda geçerli okunuşlar (yalnızca seslendirme); kurumlara kopyalanmaz, kurum görmez. Seslendirmede kurum
+sözlüğüyle aynı aşamada, kurumun aynı yazılıştaki kaydı (harf duyarsız) ezer; servis içinde 60 sn önbellek. Aynı
+yazılış (harf duyarsız) bir kez — yalnızca ikisi de harf duyarlıysa harfleri farklı iki kayıt ("Sn." · "sn.");
+uygulamada denetlenir. İlk içerik göçle (308 kayıt).
+
 ## Ses kütüphanesi (göç 0086, SES S4a, ADR-088 eki)
 
 ```sql

@@ -1070,9 +1070,13 @@ POST /ops/templates/draft                {yaml} | {document} → şablon   (kata
 POST /ops/templates/{slug}/publish       {audience: all|selected, tenants: [kısa ad]} → şablon   (yeni sürüm)
 PUT  /ops/templates/{slug}/audience      {audience, tenants} → şablon   (sürüm açılmaz)
 POST /ops/templates/{slug}/withdraw      {reason (3–500)} → şablon
+GET  /ops/voice/lexicon                  → [merkezi sözlük kaydı]   (ADR-088 ek)
+POST /ops/voice/lexicon                  {term, reading, case_sensitive?, stem?, domain?} → 201 kayıt
+PUT  /ops/voice/lexicon/{id}             {term, reading, case_sensitive, stem, domain} → kayıt
+DELETE /ops/voice/lexicon/{id}           → 204
 ```
 
-Bu bölümde yalnızca `/ops/me` ve `/ops/templates*` katalog editörüne (`catalog-editor`) açıktır; geri kalanı
+Bu bölümde yalnızca `/ops/me`, `/ops/templates*` ve `/ops/voice/lexicon*` katalog editörüne (`catalog-editor`) açıktır; geri kalanı
 `platform-operator` ister (`operator_role_required`). Şablon (SK, ADR-080) = `{slug, status, audience,
 audience_tenants: [kısa ad], latest_version, created_by, updated_at, draft, draft_yaml, card: katalog kartı | null, problem,
 unpublished_changes, versions: [{version, published_by, published_at}], events: [{action, actor, at, version,
@@ -1082,6 +1086,12 @@ taslak yeniden yayımlanmaz (`template_unchanged`); hedef ve geri çekme yalnız
 (`template_not_published`); seçili hedefte en az bir, var olan kurum (`template_audience_invalid`). `template_invalid` ve
 `template_audience_invalid` nedeni `details: [{field: "reason", issue}]` ile döner (konsol iletiye ekler). Kullanım
 (`tenants`, `assistants`) yalnızca sayı.
+
+Merkezi sözlük kaydı (ADR-088 ek) = `{id, term, reading, case_sensitive (varsayılan true), stem, domain: kisaltma |
+kurum | finans | hukuk | birim | teknoloji | kelime, updated_by, updated_at}`. Bütün kurumlarda seslendirmede geçerli
+(en geç bir dakikada), kurum görmez; kurumun aynı yazılıştaki kaydı ezer. Aynı yazılış (harf duyarsız) bir kez —
+yalnızca ikisi de harf duyarlı ve harfleri farklıysa iki kayıt (`central_term_exists`); en çok 3000 kayıt
+(`lexicon_limit_reached`). Her yazma işlem kaydına (`ops:<e-posta>`).
 
 Fiyat yalnızca kurum modellerinde (`customer = true`; takma ad ayrı fiyatlanmaz → 404). PUT önce geçmişe ekler, sonra
 LiteLLM'e yazar; geçide yazılamazsa `gateway_unavailable` (kayıt durur, sonraki eşitleme uygular).
@@ -1102,6 +1112,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `sso_changed` | 409 | Kurum isteği inceleme sırasında değiştirdi (Keycloak'a uygulanan eski hâl; yeniden onay) |
 | `sso_metadata_unreadable` | 422 | Keycloak meta veri adresini okuyamadı |
 | `identity_conflict` | 409 | Keycloak'ta organizasyon yok ya da sağlayıcı kaydedilemedi |
+| `central_term_exists` | 409 | Merkezi sözlükte aynı yazılış var (harf duyarsız; ikisi de harf duyarlıysa harfleri farklı olabilir) |
 
 ### portal-api hata kodları
 

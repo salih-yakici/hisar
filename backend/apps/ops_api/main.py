@@ -11,7 +11,7 @@ import httpx
 from fastapi import Depends, FastAPI
 from redis.asyncio import Redis
 
-from apps.ops_api.api import ops, templates
+from apps.ops_api.api import ops, templates, voice_lexicon
 from apps.ops_api.dependencies import build_pricing
 from apps.portal_api.api import health
 from apps.portal_api.api.platform.security import require_csrf
@@ -78,6 +78,7 @@ def create_ops_app(http_transport: httpx.AsyncBaseTransport | None = None, sync_
     app.include_router(ops.auth_router)
     app.include_router(ops.router)
     app.include_router(templates.router)
+    app.include_router(voice_lexicon.router)
     return app
 
 

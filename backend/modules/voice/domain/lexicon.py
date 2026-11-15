@@ -1,14 +1,13 @@
 """Sözlük kuralları (SES S3): kurum kaydının doğrulaması, yazıya dökmede Whisper ipucu metni ve merkezi sözlüğün
-(ADR-088 ek: `catalog/voices/lexicon/*.yaml`) doğrulaması. Saf."""
+(ADR-088 ek, operatör konsolu) doğrulaması. Saf."""
 from __future__ import annotations
 
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
 
 from hisar_core.errors import AppError
-from modules.voice.contract import LEXICON_KINDS, LexiconEntry, LexiconInput
+from modules.voice.contract import CENTRAL_DOMAINS, LEXICON_KINDS, CentralInput, LexiconEntry, LexiconInput
 
 TERM_MAX, READING_MAX, NOTE_MAX = 80, 200, 200
 PROMPT_TERMS_MAX = 600                  # ipucu metninde kurum terimlerine ayrılan pay (Whisper ~224 token)
@@ -62,37 +61,24 @@ class CentralTerm:
     stem: bool = False
 
 
-class CentralLexiconError(ValueError):
-    """Merkezi sözlük dosyası bozuk: süreç açılmaz (yanlış okunuş sessizce dağıtılmasın)."""
+def clean_central(entry: CentralInput) -> CentralInput:
+    """Merkezi kayıt kuralları: yazılış kurum kaydıyla aynı, okunuş zorunlu, alan listeden."""
+    term = " ".join(entry.term.split())
+    reading = " ".join(entry.reading.split())
+    if not 1 <= len(term) <= TERM_MAX or not _TERM.fullmatch(term):
+        raise AppError("validation_error", 422, f"Yazılış 1–{TERM_MAX} karakter; harf ya da rakamla başlamalı",
+                       details=[{"field": "term", "issue": "invalid"}])
+    if not 1 <= len(reading) <= READING_MAX:
+        raise AppError("validation_error", 422, f"Okunuş gerekli (en çok {READING_MAX} karakter)",
+                       details=[{"field": "reading", "issue": "required"}])
+    if entry.domain not in CENTRAL_DOMAINS:
+        raise AppError("validation_error", 422, "Alan listede yok", details=[{"field": "domain", "issue": "invalid"}])
+    return CentralInput(term, reading, entry.case_sensitive, entry.stem, entry.domain)
 
 
-def parse_central(files: Sequence[tuple[str, Any]]) -> list[CentralTerm]:
-    """`files`: (dosya adı, YAML içeriği). Biçim: `entries: [{term, reading, case_sensitive?, stem?}]`. Yazılış
-    kurum kaydıyla aynı kurala uyar; aynı yazılış (harf duyarsız) iki kez olamaz — yalnızca
-    ikisi de harf duyarlıysa ve harfleri farklıysa ("Sn." sayın · "sn." saniye)."""
-    out: list[CentralTerm] = []
-    seen: dict[str, str] = {}           # yazılış → yeri (hata mesajı)
-    for name, data in files:
-        rows = (data or {}).get("entries") if isinstance(data, dict) else None
-        if not isinstance(rows, list):
-            raise CentralLexiconError(f"{name}: 'entries' listesi yok")
-        for i, row in enumerate(rows):
-            where = f"{name}#{i + 1}"
-            if not isinstance(row, dict) or set(row) - {"term", "reading", "case_sensitive", "stem"}:
-                raise CentralLexiconError(f"{where}: kayıt yalnızca term, reading, case_sensitive, stem içerir")
-            term = " ".join(str(row.get("term", "")).split())
-            reading = " ".join(str(row.get("reading", "")).split())
-            if not 1 <= len(term) <= TERM_MAX or not _TERM.fullmatch(term):
-                raise CentralLexiconError(f"{where}: yazılış geçersiz: {term!r}")
-            if not 1 <= len(reading) <= READING_MAX:
-                raise CentralLexiconError(f"{where}: okunuş 1–{READING_MAX} karakter: {term!r}")
-            flags = (row.get("case_sensitive", True), row.get("stem", False))
-            if not all(isinstance(f, bool) for f in flags):
-                raise CentralLexiconError(f"{where}: case_sensitive ve stem true / false")
-            clash = next((o for o in out if o.term.casefold() == term.casefold()
-                          and (o.term == term or not (o.case_sensitive and flags[0]))), None)
-            if clash is not None:           # yalnızca harfi farklı iki harf duyarlı kayıt olabilir: "Sn." · "sn."
-                raise CentralLexiconError(f"{where}: {term!r} zaten var ({seen[clash.term]})")
-            seen[term] = where
-            out.append(CentralTerm(term, reading, *flags))
-    return out
+def central_clash(entry: CentralInput, others: Sequence[CentralTerm]) -> CentralTerm | None:
+    """Aynı yazılış (harf duyarsız) bir kez — yalnızca ikisi de harf duyarlı ve harfleri farklıysa iki kayıt olabilir
+    ("Sn." sayın · "sn." saniye)."""
+    key = entry.term.casefold()
+    return next((o for o in others if o.term.casefold() == key
+                 and (o.term == entry.term or not (o.case_sensitive and entry.case_sensitive))), None)

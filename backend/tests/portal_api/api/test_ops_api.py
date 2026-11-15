@@ -156,6 +156,11 @@ async def client(parts, monkeypatch):
     app.state.test_catalog_store = catalog_store = Store()
     app.dependency_overrides[deps.get_template_catalog] = \
         lambda: TemplateCatalogService(catalog_store, BUILTIN, frozenset(), 6, catalog_store.tenant_map)
+    from modules.voice.contract import CentralInput
+    from modules.voice.services.central_lexicon_service import CentralLexiconService
+    from tests.modules.voice.test_central_lexicon import FakeCentralStore
+    app.state.test_central = central = FakeCentralStore([CentralInput("POS", "pos")])
+    app.dependency_overrides[deps.get_central_lexicon] = lambda: CentralLexiconService(central)
     async with app.router.lifespan_context(app), \
             httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://ops.test") as c:
         yield c
@@ -247,6 +252,30 @@ async def test_catalog_editor_uploads_yaml_publishes_and_withdraws(client, parts
     events = r.json()["events"]
     assert [e["action"] for e in events] == ["withdrawn", "draft_saved", "published", "draft_saved"]
     assert {e["actor"] for e in events} == {"ops:nobetci@hisar.test"}
+
+
+async def test_catalog_editor_manages_the_central_lexicon(client, parts):
+    """Merkezi sözlük (ADR-088 ek): katalog editörü listeler, ekler, düzenler, siler; çakışma 409, işlem kaydında
+    kişisel kimlik; oturumsuz ve CSRF'siz istek giremez."""
+    _, _, idp, _ = parts
+    assert (await client.get("/ops/voice/lexicon")).status_code == 401
+    await _login(client, idp, _operator(roles=("catalog-editor",)))
+    assert [e["term"] for e in (await client.get("/ops/voice/lexicon")).json()] == ["POS"]
+    body = {"term": "rica", "reading": "ridja", "case_sensitive": False, "stem": True, "domain": "kelime"}
+    assert (await client.post("/ops/voice/lexicon", json=body)).status_code == 403             # CSRF
+    r = await client.post("/ops/voice/lexicon", json=body, headers=CSRF)
+    assert r.status_code == 201, r.text
+    created = r.json()
+    assert (created["stem"], created["updated_by"]) == (True, "ops:nobetci@hisar.test")
+    r = await client.post("/ops/voice/lexicon", json={**body, "term": "RICA"}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "central_term_exists")
+    r = await client.post("/ops/voice/lexicon", json={**body, "term": "x", "domain": "spor"}, headers=CSRF)
+    assert r.status_code == 422
+    r = await client.put(f"/ops/voice/lexicon/{created['id']}", json={**body, "reading": "ridca"}, headers=CSRF)
+    assert r.json()["reading"] == "ridca"
+    assert (await client.delete(f"/ops/voice/lexicon/{created['id']}", headers=CSRF)).status_code == 204
+    events = client._transport.app.state.test_central.events
+    assert [(a, t) for a, t, _ in events] == [("added", "rica"), ("updated", "rica"), ("removed", "rica")]
 
 
 async def test_approve_reject_suspend_through_provisioning_with_personal_audit(client, parts):

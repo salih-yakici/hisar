@@ -18,6 +18,8 @@ from modules.voice.contract import (
     Batch,
     BatchDraft,
     BatchItem,
+    CentralEntry,
+    CentralInput,
     LexiconEntry,
     LexiconInput,
     SpeechRequest,
@@ -29,6 +31,7 @@ from modules.voice.contract import (
 )
 from modules.voice.domain.call_analysis import CallAnalysis
 from modules.voice.domain.calls import CallSummary, Turn
+from modules.voice.domain.lexicon import CentralTerm
 
 
 class Transcriber(Protocol):
@@ -60,6 +63,24 @@ class LexiconStore(Protocol):
     async def update(self, tenant_id: UUID, entry_id: UUID, entry: LexiconInput, actor: str) -> LexiconEntry: ...
 
     async def delete(self, tenant_id: UUID, entry_id: UUID, actor: str) -> None: ...
+
+
+class CentralLexiconStore(Protocol):
+    """Merkezi sözlüğün yazma tarafı (operatör rolü); her yazma işlem kaydıyla aynı transaction'da."""
+
+    async def list(self) -> list[CentralEntry]: ...
+
+    async def add(self, entry: CentralInput, actor: str) -> CentralEntry: ...
+
+    async def update(self, entry_id: UUID, entry: CentralInput, actor: str) -> CentralEntry: ...
+
+    async def delete(self, entry_id: UUID, actor: str) -> None: ...
+
+
+class CentralLexiconSource(Protocol):
+    """Seslendirmede merkezi sözlük (önbellekli okuma, uygulama rolü)."""
+
+    async def terms(self) -> list[CentralTerm]: ...
 
 
 class LexiconSource(Protocol):

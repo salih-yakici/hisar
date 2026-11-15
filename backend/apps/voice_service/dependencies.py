@@ -18,11 +18,11 @@ from modules.voice.adapters.engines import build_engines
 from modules.voice.adapters.http_watermark import HttpWatermarker
 from modules.voice.adapters.pg_batches import PgBatchStore
 from modules.voice.adapters.pg_calls import PgCallLog
+from modules.voice.adapters.pg_central_lexicon import CachedCentralLexicon
 from modules.voice.adapters.pg_lexicon import CachedLexicon, PgLexiconStore
 from modules.voice.adapters.pg_library import PgVoiceStore
 from modules.voice.adapters.pg_syntheses import PgSynthesisLog
 from modules.voice.adapters.s3_audio import S3AudioObjects
-from modules.voice.adapters.yaml_lexicon import load_central
 from modules.voice.adapters.yaml_voices import load_voices
 from modules.voice.services.batch_service import BatchService
 from modules.voice.services.call_service import CallRecorder
@@ -32,7 +32,7 @@ from modules.voice.services.speech_service import SpeechService
 
 def build_speech(settings: VoiceSettings, http: httpx.AsyncClient, limits: TenantLimits, sessions) -> SpeechService:
     """Açılışta bir kez: rol yoksa uç kapalı (yerel); bilinmeyen aile ya da eksik ses kataloğu süreci açmaz. Kurum
-    sözlüğü (S3) önbellekli okunur, merkezi sözlük (ADR-088 ek) ses kataloğunun lexicon/ klasöründen; kurum sesleri
+    sözlüğü (S3) önbellekli okunur, merkezi sözlük (ADR-088 ek) de önbellekli; kurum sesleri
     (S4a) her istekte veritabanından (geri çekme anında); her seslendirmeye filigran ve kayıt (S4b)."""
     cat = catalog(settings.models_file, settings.model_backend)
     transcriber, synthesizer = build_engines(cat, LiteLLMAudio(http, settings.speech_timeout_s))
@@ -45,7 +45,7 @@ def build_speech(settings: VoiceSettings, http: httpx.AsyncClient, limits: Tenan
                          CachedLexicon(PgLexiconStore(sessions, PgAuditLog)), PgVoiceStore(sessions, PgAuditLog),
                          speakers, HttpWatermarker(http, settings.watermark_url) if settings.watermark_url else None,
                          PgSynthesisLog(sessions), speech_streamer(cat, http),
-                         load_central(settings.voice_catalog_dir / "lexicon"))
+                         CachedCentralLexicon(sessions))
 
 
 def model_names(settings: VoiceSettings) -> dict[str, str]:

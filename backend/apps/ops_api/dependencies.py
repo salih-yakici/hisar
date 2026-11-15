@@ -63,6 +63,9 @@ from modules.platform.services.provisioning import ProvisioningService
 from modules.studio.adapters.pg_catalog_store import PgTemplateCatalogStore
 from modules.studio.adapters.pg_tables import PgStudioTables
 from modules.studio.services.template_catalog import TemplateCatalogService
+from modules.voice.adapters.pg_central_lexicon import PgCentralLexiconStore
+from modules.voice.contract import CentralLexiconAdmin
+from modules.voice.services.central_lexicon_service import CentralLexiconService
 
 OPS_KEY_PREFIX = "ops:"          # Redis ACL kullanıcısı `ops` yalnızca bu anahtar alanına erişir
 
@@ -231,3 +234,7 @@ def get_ops_capacity(request: Request) -> OpsCapacityService:
     return OpsCapacityService(PgOpsDirectory(state.ops_engine), _scope(state),
                               RedisGateProbe(redis) if redis is not None else None)
 
+
+def get_central_lexicon(request: Request) -> CentralLexiconAdmin:
+    """Merkezi telaffuz sözlüğü (ADR-088 ek): yazma `hisar_ops` ile, işlem kaydıyla."""
+    return CentralLexiconService(PgCentralLexiconStore(request.app.state.ops_engine))

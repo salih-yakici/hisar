@@ -147,6 +147,44 @@ class Lexicon(Protocol):
     async def delete(self, tenant_id: UUID, entry_id: UUID, actor: str) -> None: ...
 
 
+CENTRAL_DOMAINS = ("kisaltma", "kurum", "finans", "hukuk", "birim", "teknoloji", "kelime")
+
+
+@dataclass(frozen=True)
+class CentralEntry:
+    """Merkezi sözlük kaydı (ADR-088 ek): bütün kurumlarda geçerli, yalnızca seslendirme; operatör yönetir, kurum
+    görmez. `stem`: kök — çekimli biçimi de yakalar ("rica" → "ricası")."""
+    id: UUID
+    term: str
+    reading: str
+    case_sensitive: bool
+    stem: bool
+    domain: str
+    updated_by: str
+    updated_at: datetime
+
+
+@dataclass(frozen=True)
+class CentralInput:
+    term: str
+    reading: str
+    case_sensitive: bool = True
+    stem: bool = False
+    domain: str = "kisaltma"
+
+
+class CentralLexiconAdmin(Protocol):
+    """Merkezi sözlük yönetimi (operatör konsolu, ops-api); seslendirmede önbellekten okunur (en geç bir dakikada)."""
+
+    async def list(self) -> list[CentralEntry]: ...
+
+    async def add(self, entry: CentralInput, actor: str) -> CentralEntry: ...
+
+    async def update(self, entry_id: UUID, entry: CentralInput, actor: str) -> CentralEntry: ...
+
+    async def delete(self, entry_id: UUID, actor: str) -> None: ...
+
+
 @dataclass(frozen=True)
 class Availability:
     stt: bool

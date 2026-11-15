@@ -8,6 +8,7 @@ export const VOICE_ERRORS: Record<string, string> = {
   speech_unavailable: k("Ses hizmeti bu kurulumda kapalı. Operatörden ses modellerini açmasını iste."),
   streaming_unavailable: k("Akışlı seslendirme bu kurulumda kapalı. İsteği akış olmadan gönder."),
   lexicon_entry_exists: k("Bu yazılış sözlükte zaten var. Var olan kaydı düzenle."),
+  central_term_exists: k("Bu yazılış merkezi sözlükte zaten var. Var olan kaydı düzenle."),
   lexicon_limit_reached: k("Sözlük dolu. Kullanılmayan kayıtları silip tekrar ekle."),
   voice_exists: k("Bu adla bir ses zaten var. Başka bir ad seç."),
   voice_limit_reached: k("Kurumun ses sınırı doldu. Kullanılmayan bir sesi geri çekip tekrar dene."),

@@ -664,6 +664,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ops/voice/lexicon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Entries */
+        get: operations["list_entries_ops_voice_lexicon_get"];
+        put?: never;
+        /** Add */
+        post: operations["add_ops_voice_lexicon_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops/voice/lexicon/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update */
+        put: operations["update_ops_voice_lexicon__entry_id__put"];
+        post?: never;
+        /** Delete */
+        delete: operations["delete_ops_voice_lexicon__entry_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -996,6 +1032,57 @@ export interface components {
             slug: string;
             /** Waiting */
             waiting: number;
+        };
+        /** OpsCentralLexiconIn */
+        OpsCentralLexiconIn: {
+            /**
+             * Case Sensitive
+             * @default true
+             */
+            case_sensitive: boolean;
+            /**
+             * Domain
+             * @default kisaltma
+             * @enum {string}
+             */
+            domain: "kisaltma" | "kurum" | "finans" | "hukuk" | "birim" | "teknoloji" | "kelime";
+            /** Reading */
+            reading: string;
+            /**
+             * Stem
+             * @default false
+             */
+            stem: boolean;
+            /** Term */
+            term: string;
+        };
+        /** OpsCentralLexiconOut */
+        OpsCentralLexiconOut: {
+            /** Case Sensitive */
+            case_sensitive: boolean;
+            /**
+             * Domain
+             * @enum {string}
+             */
+            domain: "kisaltma" | "kurum" | "finans" | "hukuk" | "birim" | "teknoloji" | "kelime";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Reading */
+            reading: string;
+            /** Stem */
+            stem: boolean;
+            /** Term */
+            term: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Updated By */
+            updated_by: string;
         };
         /** OpsHealthThresholdsOut */
         OpsHealthThresholdsOut: {
@@ -2640,6 +2727,123 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpsToolOut"][];
+                };
+            };
+        };
+    };
+    list_entries_ops_voice_lexicon_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsCentralLexiconOut"][];
+                };
+            };
+        };
+    };
+    add_ops_voice_lexicon_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsCentralLexiconIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsCentralLexiconOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_ops_voice_lexicon__entry_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsCentralLexiconIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsCentralLexiconOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_ops_voice_lexicon__entry_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

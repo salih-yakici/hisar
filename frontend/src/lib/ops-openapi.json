@@ -718,6 +718,111 @@
         "title": "OpsCapacityOut",
         "type": "object"
       },
+      "OpsCentralLexiconIn": {
+        "properties": {
+          "case_sensitive": {
+            "default": true,
+            "title": "Case Sensitive",
+            "type": "boolean"
+          },
+          "domain": {
+            "default": "kisaltma",
+            "enum": [
+              "kisaltma",
+              "kurum",
+              "finans",
+              "hukuk",
+              "birim",
+              "teknoloji",
+              "kelime"
+            ],
+            "title": "Domain",
+            "type": "string"
+          },
+          "reading": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Reading",
+            "type": "string"
+          },
+          "stem": {
+            "default": false,
+            "title": "Stem",
+            "type": "boolean"
+          },
+          "term": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Term",
+            "type": "string"
+          }
+        },
+        "required": [
+          "term",
+          "reading"
+        ],
+        "title": "OpsCentralLexiconIn",
+        "type": "object"
+      },
+      "OpsCentralLexiconOut": {
+        "properties": {
+          "case_sensitive": {
+            "title": "Case Sensitive",
+            "type": "boolean"
+          },
+          "domain": {
+            "enum": [
+              "kisaltma",
+              "kurum",
+              "finans",
+              "hukuk",
+              "birim",
+              "teknoloji",
+              "kelime"
+            ],
+            "title": "Domain",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reading": {
+            "title": "Reading",
+            "type": "string"
+          },
+          "stem": {
+            "title": "Stem",
+            "type": "boolean"
+          },
+          "term": {
+            "title": "Term",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by": {
+            "title": "Updated By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "term",
+          "reading",
+          "case_sensitive",
+          "stem",
+          "domain",
+          "updated_by",
+          "updated_at"
+        ],
+        "title": "OpsCentralLexiconOut",
+        "type": "object"
+      },
       "OpsHealthThresholdsOut": {
         "properties": {
           "error_rate": {
@@ -3727,6 +3832,145 @@
           }
         },
         "summary": "Tools"
+      }
+    },
+    "/ops/voice/lexicon": {
+      "get": {
+        "operationId": "list_entries_ops_voice_lexicon_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OpsCentralLexiconOut"
+                  },
+                  "title": "Response List Entries Ops Voice Lexicon Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Entries"
+      },
+      "post": {
+        "operationId": "add_ops_voice_lexicon_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsCentralLexiconIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsCentralLexiconOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add"
+      }
+    },
+    "/ops/voice/lexicon/{entry_id}": {
+      "delete": {
+        "operationId": "delete_ops_voice_lexicon__entry_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete"
+      },
+      "put": {
+        "operationId": "update_ops_voice_lexicon__entry_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsCentralLexiconIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsCentralLexiconOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update"
       }
     }
   }
