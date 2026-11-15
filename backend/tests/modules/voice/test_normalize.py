@@ -38,7 +38,7 @@ def test_number_text_with_thousands_and_decimals():
     ("3. kat", "üçüncü kat"), ("1990'lı yıllar", "bin dokuz yüz doksanlı yıllar"),
     ("IP adresi 10.20.30.40", "ay pi adresi on nokta yirmi nokta otuz nokta kırk"),
     ("0532 123 45 67", "sıfır beş yüz otuz iki, yüz yirmi üç, kırk beş, altmış yedi"),
-    ("KVKK kapsamında", "ke ve ke ke kapsamında"), ("SGK ve TC", "se ge ke ve te ce"),
+    ("KVKK kapsamında", "K V K K kapsamında"), ("SGK ve TC", "S G K ve T C"),
     ("NATO toplantısı", "NATO toplantısı"),                                  # ünlülü uzun kısaltma kelime gibi
     ("Qwen3 modeli", "Qwen3 modeli"),                                        # kelimeye bitişik rakam değişmez
     ("Merhaba, nasılsınız?", "Merhaba, nasılsınız?"),
@@ -48,8 +48,8 @@ def test_normalize(text, spoken):
 
 
 @pytest.mark.parametrize("text,spoken", [
-    ("3'te", "üçte"), ("4'te", "dörtte"), ("5'e", "beşe"), ("6'dan", "altıdan"), ("KVKK'ya", "ke ve ke keye"),
-    ("SGK'dan", "se ge keden"), ("15 TL'yi", "on beş lirayı"), ("1.254,15 TL'yi", "bin iki yüz elli dört lira on beş "
+    ("3'te", "üçte"), ("4'te", "dörtte"), ("5'e", "beşe"), ("6'dan", "altıdan"), ("KVKK'ya", "K V K K'ye"),
+    ("SGK'dan", "S G K'den"), ("15 TL'yi", "on beş lirayı"), ("1.254,15 TL'yi", "bin iki yüz elli dört lira on beş "
                                                                                     "kuruşu"),
 ])
 def test_suffix_follows_the_spoken_word(text, spoken):

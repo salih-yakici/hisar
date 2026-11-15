@@ -12,14 +12,14 @@ entries:
   - {term: API, reading: ey pi ay}
   - {term: ID, reading: ay di}
   - {term: VIP, reading: vip}
-  - {term: KPI, reading: ke pe i}
+  - {term: KPI, reading: K P İ}
   - {term: CRM, reading: si ar em}
-  - {term: ERP, reading: e re pe}
-  - {term: PDF, reading: pe de fe}
-  - {term: USB, reading: u se be}
-  - {term: GPS, reading: ge pe se}
-  - {term: VPN, reading: ve pe ne}
-  - {term: LLM, reading: le le me}
+  - {term: ERP, reading: E R P}
+  - {term: PDF, reading: P D F}
+  - {term: USB, reading: U S B}
+  - {term: GPS, reading: G P S}
+  - {term: VPN, reading: V P N}
+  - {term: LLM, reading: L L M}
   - {term: RAG, reading: rag}
   - {term: SaaS, reading: sas}
   - {term: iOS, reading: ay o es}

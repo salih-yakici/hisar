@@ -3640,7 +3640,10 @@ finans, hukuk, birimler, teknoloji, kelimeler; ses kataloğuyla aynı salt okunu
   bağımsız) merkezi kaydı ezer. Kuruma kopyalanmaz, kurum görmez, kurumun kayıt sınırına sayılmaz; okunuş
   önizlemesinde merkezi düzeltme "kural" olarak işaretlenir.
 - **Kayıt:** varsayılan harf duyarlı ("BES" kaydı "bes" kelimesine dokunmaz). Kök kaydı (`stem`) çekimli biçimi de
-  yakalar ("rica" → "ricası"). Noktalı kısaltma cümle sonundaysa nokta okunuşta kalır. Para birimleri tutar kuralının.
+  yakalar ("rica" → "ricası"). Noktalı kısaltma cümle sonundaysa nokta okunuşta kalır. Harf harf okunuş
+  büyük harf ve boşlukla ("E F T", "K V K K'ye"; genel kural da aynı): TL Ses Stüdyosu'nda dinledi — "e fe te" ve
+  bitişik "efete" kötü, büyük harfli biçim düzgün; "c" sesi "dj" ile ("rica" → "ridja"). Yeni okunuş önce kurum
+  sözlüğünde dinlenir, sonra merkeze taşınır; Ses › Sözlük ekranında ipucu olarak yazılı. Para birimleri tutar kuralının.
 - **Yalnızca seslendirme.** Whisper ipucu kısa (~224 token); kurumun kendi kelimelerine kalır.
 - **Doğrulama:** dosya bozuksa (bilinmeyen alan, geçersiz yazılış, yinelenen kayıt) voice-service ve portal-api açılmaz.
 Reddedilenler: veritabanında platform tablosu + operatör ekranı (göç ve iki ekran; içerik kod incelemesinden geçsin,

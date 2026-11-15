@@ -1,9 +1,10 @@
 """Türkçe metin düzeltme (ADR-088 eki: kendi kodumuz): seslendirmeden önce rakam, tutar, tarih, saat, yüzde, telefon,
-IP ve harf harf okunan kısaltma okunuşa çevrilir; değişen her parça (`changes`) okunuş önizlemesinde işaretlenir.
+IP ve harf harf okunan kısaltma (büyük harf, boşluklu: "E F T") okunuşa çevrilir; değişen her parça (`changes`)
+okunuş önizlemesinde işaretlenir.
 
 Tek düzenli ifade, öncelik sırasıyla seçenekler: aynı yerde önce gelen kazanır (IP ondalıktan, tarih sayıdan önce).
 Kesme işaretli ek okunuşa bitişir ve okunuşun son kelimesine uyar: "3'te" → "üçte", "09:30'da" → "dokuz otuzda",
-"KVKK'ya" → "ke ve ke keye", "15 TL'yi" → "on beş lirayı".
+"KVKK'ya" → "K V K K'ye", "15 TL'yi" → "on beş lirayı".
 
 Sözlük en önce gelir: kurum sözlüğü (S3) "Maxi" → "maksi", "TL" → "Türk lirası" genel kuralın yerine geçer; tam
 kelime, büyük / küçük harf duyarsız (kayıt istemezse), ek okunuşa uyar ("Maxi'ye" → "maksiye"). Merkezi sözlük
@@ -127,7 +128,11 @@ def _lookup(word: str, terms: list[tuple[CentralTerm, str]]) -> tuple[str, str] 
 
 def _change(m: re.Match, spoken: str, source: str) -> Change:
     if m.group("suffix"):
-        spoken += harmonize(spoken.split()[-1], m.group("suffix"))
+        last = spoken.split()[-1]
+        if last in LETTERS:             # harf harf okunuş: ek harfin adına uyar, kesmeyle ayrı ("K V K K'ye")
+            spoken += "'" + harmonize(LETTERS[last], m.group("suffix"))
+        else:
+            spoken += harmonize(last, m.group("suffix"))
     return Change(m.start(), m.end(), m.group(0), spoken, source)
 
 
@@ -160,7 +165,7 @@ def _speak(kind: str, raw: str) -> str | None:
                 return READINGS[raw]
             if len(raw) > 3 and VOWELS & set(raw):
                 return None             # NATO, TÜBİTAK: kelime gibi okunur
-            return " ".join(LETTERS[c] for c in raw)
+            return " ".join(raw)        # büyük harf, boşluklu: model harfi kendisi doğru okur ("E F T")
     return None
 
 

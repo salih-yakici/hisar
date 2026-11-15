@@ -1424,7 +1424,7 @@ print(client.audio.transcriptions.create(model="stt", file=open("kayit.wav", "rb
 
 - **Türkçe okunuş** (ADR-088 eki, kendi kodumuz): `normalize` açıkken seslendirmeden önce tutar ("1.254,15 TL" →
   "bin iki yüz elli dört lira on beş kuruş"), tarih, saat, yüzde, sıra sayısı, telefon, IP ve harf harf okunan
-  kısaltma (KVKK → "ke ve ke ke") okunuşa çevrilir; kesme işaretli ek okunuşa uyar ("3'te" → "üçte"). `normalize`
+  kısaltma (büyük harf, boşluklu: KVKK → "K V K K") okunuşa çevrilir; kesme işaretli ek okunuşa uyar ("3'te" → "üçte"). `normalize`
   ucu aynı okunuşu ve değişen parçaları (özgün metindeki yeriyle) döner: önizleme için. Kurum sözlüğü S3'te.
 - Kısıtlar: `stt_file_max_bytes` (25 MB; gövde okunmadan Content-Length ile), `tts_input_chars` (4000, özgün metne;
   normalize ucunda da; uzun metin parçalara bölünür). Ses kataloğu `catalog/voices/*.yaml` (S1: modelin varsayılan sesi).

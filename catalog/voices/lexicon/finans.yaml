@@ -1,56 +1,56 @@
 # Bankacılık, finans, vergi ve sermaye piyasası. Para birimleri (TL, USD, EUR) tutar kuralının; burada yok.
 entries:
   # Kurumlar
-  - {term: TCMB, reading: te ce me be}
-  - {term: BDDK, reading: be de de ke}
-  - {term: SPK, reading: se pe ke}
+  - {term: TCMB, reading: T C M B}
+  - {term: BDDK, reading: B D D K}
+  - {term: SPK, reading: S P K}
   - {term: MASAK, reading: masak}
-  - {term: TMSF, reading: te me se fe}
-  - {term: KKB, reading: ke ke be}
-  - {term: BKM, reading: be ke me}
-  - {term: TBB, reading: te be be}
-  - {term: TSPB, reading: te se pe be}
+  - {term: TMSF, reading: T M S F}
+  - {term: KKB, reading: K K B}
+  - {term: BKM, reading: B K M}
+  - {term: TBB, reading: T B B}
+  - {term: TSPB, reading: T S P B}
   - {term: BIST, reading: bist}
-  - {term: MKK, reading: me ke ke}
+  - {term: MKK, reading: M K K}
   - {term: KAP, reading: kap}
   - {term: VİOP, reading: viop}
   - {term: TEFAS, reading: tefas}
-  - {term: PPK, reading: pe pe ke}
+  - {term: PPK, reading: P P K}
   - {term: GİB, reading: gib}
-  - {term: SEDDK, reading: se e de de ke}
-  - {term: TKBB, reading: te ke be be}
+  - {term: SEDDK, reading: S E D D K}
+  - {term: TKBB, reading: T K B B}
   # Ödeme ve hesap
-  - {term: EFT, reading: e fe te}
+  - {term: EFT, reading: E F T}
   - {term: FAST, reading: fast}
   - {term: IBAN, reading: iban}
   - {term: SWIFT, reading: suift}
   - {term: POS, reading: pos}
   - {term: sanal POS, reading: sanal pos, case_sensitive: false}
-  - {term: ATM, reading: a te me}
-  - {term: KMH, reading: ke me he}
+  - {term: ATM, reading: A T M}
+  - {term: KMH, reading: K M H}
   - {term: BES, reading: bes}
-  - {term: OKS, reading: o ke se}
-  - {term: DTH, reading: de te he}
-  - {term: KKM, reading: ke ke me}
-  - {term: TCKN, reading: te ce kimlik numarası}
+  - {term: OKS, reading: O K S}
+  - {term: DTH, reading: D T H}
+  - {term: KKM, reading: K K M}
+  - {term: TCKN, reading: T C kimlik numarası}
   - {term: VKN, reading: vergi kimlik numarası}
   - {term: PIN, reading: pin}
-  - {term: OTP, reading: o te pe}
-  - {term: CVV, reading: ce ve ve}
-  - {term: CVC, reading: ce ve ce}
+  - {term: OTP, reading: O T P}
+  - {term: CVV, reading: C V V}
+  - {term: CVC, reading: C V C}
   - {term: QR, reading: kü ar}
-  - {term: NFC, reading: ne fe ce}
+  - {term: NFC, reading: N F C}
   # Vergi ve muhasebe
-  - {term: KDV, reading: ke de ve}
-  - {term: ÖTV, reading: ö te ve}
-  - {term: ÖİV, reading: ö i ve}
-  - {term: MTV, reading: me te ve}
-  - {term: BSMV, reading: be se me ve}
-  - {term: KKDF, reading: ke ke de fe}
-  - {term: SGDP, reading: se ge de pe}
-  - {term: TMS, reading: te me se}
-  - {term: TFRS, reading: te fe re se}
-  - {term: UFRS, reading: u fe re se}
+  - {term: KDV, reading: K D V}
+  - {term: ÖTV, reading: Ö T V}
+  - {term: ÖİV, reading: Ö İ V}
+  - {term: MTV, reading: M T V}
+  - {term: BSMV, reading: B S M V}
+  - {term: KKDF, reading: K K D F}
+  - {term: SGDP, reading: S G D P}
+  - {term: TMS, reading: T M S}
+  - {term: TFRS, reading: T F R S}
+  - {term: UFRS, reading: U F R S}
   - {term: SMMM, reading: serbest muhasebeci mali müşavir}
   - {term: YMM, reading: yeminli mali müşavir}
   - {term: V.D., reading: vergi dairesi}
@@ -59,13 +59,13 @@ entries:
   - {term: TÜFE, reading: tüfe}
   - {term: ÜFE, reading: üfe}
   - {term: Yİ-ÜFE, reading: yi üfe}
-  - {term: GSYH, reading: ge se ye he}
-  - {term: GSMH, reading: ge se me he}
-  - {term: VDMK, reading: ve de me ke}
-  - {term: ETF, reading: e te fe}
-  - {term: CDS, reading: ce de se}
-  - {term: TLREF, reading: te le ref}
-  - {term: TRLIBOR, reading: te re libor}
+  - {term: GSYH, reading: G S Y H}
+  - {term: GSMH, reading: G S M H}
+  - {term: VDMK, reading: V D M K}
+  - {term: ETF, reading: E T F}
+  - {term: CDS, reading: C D S}
+  - {term: TLREF, reading: T L ref}
+  - {term: TRLIBOR, reading: T R libor}
   - {term: TRY, reading: Türk lirası}
   - {term: GBP, reading: sterlin}
   - {term: CHF, reading: isviçre frangı}

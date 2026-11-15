@@ -24,8 +24,8 @@ entries:
   - {term: yy., reading: yüzyıl, case_sensitive: false}
   - {term: M.Ö., reading: milattan önce}
   - {term: M.S., reading: milattan sonra}
-  - {term: T.C., reading: te ce}
-  - {term: TC, reading: te ce}
+  - {term: T.C., reading: T C}
+  - {term: TC, reading: T C}
   - {term: Hz., reading: hazreti}
   - {term: Sn., reading: sayın}
   - {term: SSS, reading: sıkça sorulan sorular}

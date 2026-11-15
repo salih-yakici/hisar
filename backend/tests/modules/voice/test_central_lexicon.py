@@ -46,7 +46,7 @@ def test_longest_term_wins():
 
 
 def test_without_central_terms_behaviour_is_unchanged():
-    assert normalize("POS 15 TL").spoken == "pe o se on beş lira"
+    assert normalize("POS 15 TL").spoken == "P O S on beş lira"
 
 
 def test_parse_rejects_duplicates_bad_terms_and_unknown_fields():
@@ -94,13 +94,13 @@ CATALOG = load_central(INFRA_DIR.parent / "catalog" / "voices" / "lexicon")
 def test_catalog_loads_and_leaves_currencies_to_the_amount_rule():
     assert len(CATALOG) > 250
     assert not {t.term.casefold() for t in CATALOG} & {c.casefold() for c in CURRENCIES}
-    assert normalize("1.500 TL EFT", central=CATALOG).spoken == "bin beş yüz lira e fe te"
+    assert normalize("1.500 TL EFT", central=CATALOG).spoken == "bin beş yüz lira E F T"
 
 
 @pytest.mark.parametrize("text,spoken", [
-    ("Rica ederim, ricanız iletildi.", "ricâ ederim, ricânız iletildi."),
+    ("Rica ederim, ricanız iletildi.", "ridja ederim, ridjanız iletildi."),
     ("POS, SMS ve BES", "pos, es em es ve bes"),
-    ("ÖSYM ve YÖK, KVKK'ya göre", "ö se ye me ve yök, ke ve ke keye göre"),
+    ("ÖSYM ve YÖK, KVKK'ya göre", "Ö S Y M ve yök, K V K K'ye göre"),
     ("Atatürk Mah. Cumhuriyet Cad. No. 5", "Atatürk mahallesi Cumhuriyet caddesi numara beş"),
     ("Deniz Ltd. Şti. ve Kara A.Ş. ile", "Deniz limitet şirketi ve Kara anonim şirketi ile"),
     ("5 km, 3 GB", "beş kilometre, üç gigabayt"),
