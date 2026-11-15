@@ -101,3 +101,24 @@ export function toTemplateDocument(
     system_prompt: v.system_prompt.trim(),
   }
 }
+
+/** Merkezi sözlük kaydı (backend `clean_central` ile hizalı: yazılış 1–80, okunuş 1–200, alan listeden). */
+export const CENTRAL_DOMAINS = ["kisaltma", "kurum", "finans", "hukuk", "birim", "teknoloji", "kelime"] as const
+
+export const centralLexiconSchema = z.object({
+  term: z.string().trim().min(1, k("Yazılışı gir.")).max(80, k("Yazılış en fazla 80 karakter.")),
+  reading: z.string().trim().min(1, k("Nasıl okunacağını yaz.")).max(200, k("Okunuş en fazla 200 karakter.")),
+  caseSensitive: z.boolean(),
+  stem: z.boolean(),
+  domain: z.enum(CENTRAL_DOMAINS),
+})
+
+export type CentralLexiconForm = z.input<typeof centralLexiconSchema>
+
+export const toCentralBody = (v: CentralLexiconForm) => ({
+  term: v.term.trim(),
+  reading: v.reading.trim(),
+  case_sensitive: v.caseSensitive,
+  stem: v.stem,
+  domain: v.domain,
+})

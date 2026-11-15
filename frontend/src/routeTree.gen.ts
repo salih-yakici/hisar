@@ -36,6 +36,7 @@ import { Route as OpsOverviewRouteImport } from './routes/ops/overview'
 import { Route as OpsPricesRouteImport } from './routes/ops/prices'
 import { Route as OpsSsoRouteImport } from './routes/ops/sso'
 import { Route as OpsToolsRouteImport } from './routes/ops/tools'
+import { Route as OpsVoiceLexiconRouteImport } from './routes/ops/voice-lexicon'
 import { Route as OpsLoginRouteImport } from './routes/ops_.login'
 import { Route as AppAnalyticsRecordsRouteImport } from './routes/_app/analytics_.records'
 import { Route as AppAssistantsIndexRouteImport } from './routes/_app/assistants/index'
@@ -198,6 +199,11 @@ const OpsSsoRoute = OpsSsoRouteImport.update({
 const OpsToolsRoute = OpsToolsRouteImport.update({
   id: '/tools',
   path: '/tools',
+  getParentRoute: () => OpsRoute,
+} as any)
+const OpsVoiceLexiconRoute = OpsVoiceLexiconRouteImport.update({
+  id: '/voice-lexicon',
+  path: '/voice-lexicon',
   getParentRoute: () => OpsRoute,
 } as any)
 const OpsLoginRoute = OpsLoginRouteImport.update({
@@ -375,6 +381,7 @@ export interface FileRoutesByFullPath {
   '/ops/prices': typeof OpsPricesRoute
   '/ops/sso': typeof OpsSsoRoute
   '/ops/tools': typeof OpsToolsRoute
+  '/ops/voice-lexicon': typeof OpsVoiceLexiconRoute
   '/ops/login': typeof OpsLoginRoute
   '/ops/': typeof OpsIndexRoute
   '/analytics/records': typeof AppAnalyticsRecordsRoute
@@ -430,6 +437,7 @@ export interface FileRoutesByTo {
   '/ops/prices': typeof OpsPricesRoute
   '/ops/sso': typeof OpsSsoRoute
   '/ops/tools': typeof OpsToolsRoute
+  '/ops/voice-lexicon': typeof OpsVoiceLexiconRoute
   '/ops/login': typeof OpsLoginRoute
   '/': typeof AppIndexRoute
   '/ops': typeof OpsIndexRoute
@@ -489,6 +497,7 @@ export interface FileRoutesById {
   '/ops/prices': typeof OpsPricesRoute
   '/ops/sso': typeof OpsSsoRoute
   '/ops/tools': typeof OpsToolsRoute
+  '/ops/voice-lexicon': typeof OpsVoiceLexiconRoute
   '/ops_/login': typeof OpsLoginRoute
   '/_app/': typeof AppIndexRoute
   '/ops/': typeof OpsIndexRoute
@@ -549,6 +558,7 @@ export interface FileRouteTypes {
     | '/ops/prices'
     | '/ops/sso'
     | '/ops/tools'
+    | '/ops/voice-lexicon'
     | '/ops/login'
     | '/ops/'
     | '/analytics/records'
@@ -604,6 +614,7 @@ export interface FileRouteTypes {
     | '/ops/prices'
     | '/ops/sso'
     | '/ops/tools'
+    | '/ops/voice-lexicon'
     | '/ops/login'
     | '/'
     | '/ops'
@@ -662,6 +673,7 @@ export interface FileRouteTypes {
     | '/ops/prices'
     | '/ops/sso'
     | '/ops/tools'
+    | '/ops/voice-lexicon'
     | '/ops_/login'
     | '/_app/'
     | '/ops/'
@@ -893,6 +905,13 @@ declare module '@tanstack/react-router' {
       path: '/tools'
       fullPath: '/ops/tools'
       preLoaderRoute: typeof OpsToolsRouteImport
+      parentRoute: typeof OpsRoute
+    }
+    '/ops/voice-lexicon': {
+      id: '/ops/voice-lexicon'
+      path: '/voice-lexicon'
+      fullPath: '/ops/voice-lexicon'
+      preLoaderRoute: typeof OpsVoiceLexiconRouteImport
       parentRoute: typeof OpsRoute
     }
     '/ops_/login': {
@@ -1191,6 +1210,7 @@ interface OpsRouteChildren {
   OpsPricesRoute: typeof OpsPricesRoute
   OpsSsoRoute: typeof OpsSsoRoute
   OpsToolsRoute: typeof OpsToolsRoute
+  OpsVoiceLexiconRoute: typeof OpsVoiceLexiconRoute
   OpsIndexRoute: typeof OpsIndexRoute
   OpsTemplatesSlugRoute: typeof OpsTemplatesSlugRoute
   OpsTemplatesNewRoute: typeof OpsTemplatesNewRoute
@@ -1207,6 +1227,7 @@ const OpsRouteChildren: OpsRouteChildren = {
   OpsPricesRoute: OpsPricesRoute,
   OpsSsoRoute: OpsSsoRoute,
   OpsToolsRoute: OpsToolsRoute,
+  OpsVoiceLexiconRoute: OpsVoiceLexiconRoute,
   OpsIndexRoute: OpsIndexRoute,
   OpsTemplatesSlugRoute: OpsTemplatesSlugRoute,
   OpsTemplatesNewRoute: OpsTemplatesNewRoute,

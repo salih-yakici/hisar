@@ -226,5 +226,6 @@
   "Görüşmenin anahtarı geçersiz olduğu için analiz yapılamadı. Yeni görüşmeler etkilenmez.": "The call couldn't be analyzed because its key is invalid. New calls aren't affected.",
   "Görüşme analiz edilirken beklenmeyen bir hata oluştu. Yeni görüşmeler etkilenmez.": "An unexpected error occurred while analyzing the call. New calls aren't affected.",
   "Model denemelere rağmen yanıt vermediği için analiz yapılamadı. Yeni görüşmeler etkilenmez.": "The call couldn't be analyzed because the model didn't respond after retries. New calls aren't affected.",
-  "Akışlı seslendirme bu kurulumda kapalı. İsteği akış olmadan gönder.": "Streaming speech is off in this installation. Send the request without streaming."
+  "Akışlı seslendirme bu kurulumda kapalı. İsteği akış olmadan gönder.": "Streaming speech is off in this installation. Send the request without streaming.",
+  "Bu yazılış merkezi sözlükte zaten var. Var olan kaydı düzenle.": "This spelling is already in the central lexicon. Edit the existing entry."
 }

@@ -15,6 +15,7 @@ import {
   LibraryIcon,
   MessageSquareIcon,
   PlugIcon,
+  SpellCheckIcon,
   TagIcon,
   SettingsIcon,
   ShieldCheckIcon,
@@ -65,6 +66,7 @@ export interface NavItem {
     | "/ops/mcp"
     | "/ops/tools"
     | "/ops/templates"
+    | "/ops/voice-lexicon"
   label: string
   icon: LucideIcon
   /** Etkinlik eşlemesi: bu önekle başlayan ama daha özel bir öğeye ait olmayan yollar */
@@ -157,6 +159,10 @@ export const OPS_NAV_GROUPS: NavGroup[] = [
       { to: "/ops/templates", label: k("Şablonlar"), icon: LayoutTemplateIcon, catalogEditor: true },
       { to: "/ops/prices", label: k("Fiyatlar"), icon: TagIcon },
     ],
+  },
+  {
+    label: k("Ses"),
+    items: [{ to: "/ops/voice-lexicon", label: k("Merkezi sözlük"), icon: SpellCheckIcon, catalogEditor: true }],
   },
 ]
 

@@ -34,6 +34,10 @@ import {
   tenantsQueryOptions,
   toolsQueryOptions,
   capacityQueryOptions,
+  addCentralTerm,
+  centralLexiconQueryOptions,
+  deleteCentralTerm,
+  updateCentralTerm,
 } from "./api"
 import type { TenantStatus } from "./types"
 
@@ -85,3 +89,8 @@ export const useSaveTemplateDraft = () => useOpsMutation(saveTemplateDraft)
 export const usePublishTemplate = () => useOpsMutation(publishTemplate)
 export const useSetTemplateAudience = () => useOpsMutation(setTemplateAudience)
 export const useWithdrawTemplate = () => useOpsMutation(withdrawTemplate)
+
+export const useCentralLexicon = () => useQuery(centralLexiconQueryOptions)
+export const useAddCentralTerm = () => useOpsMutation(addCentralTerm)
+export const useUpdateCentralTerm = () => useOpsMutation(updateCentralTerm)
+export const useDeleteCentralTerm = () => useOpsMutation(deleteCentralTerm)

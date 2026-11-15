@@ -372,5 +372,21 @@
   "Sesli görüşme metni saklama": "Voice call transcript retention",
   "Sesli görüşme analizi (1 açık, 0 kapalı)": "Voice call analysis (1 on, 0 off)",
   "Sesli görüşmede saklanan en çok tur": "Max stored turns per voice call",
-  "Sesli görüşmenin saklanan metni (karakter)": "Stored voice call transcript (characters)"
+  "Sesli görüşmenin saklanan metni (karakter)": "Stored voice call transcript (characters)",
+  "Merkezi sözlük": "Central lexicon",
+  "Kısaltma": "Abbreviation",
+  "Birim": "Unit",
+  "Teknoloji": "Technology",
+  "Kök": "Stem",
+  "Kurumlar bu listeyi görmez; kurumun aynı yazılıştaki kendi kaydı bunu ezer.": "Organizations don't see this list; an organization's own entry with the same spelling overrides it.",
+  "Okunuşu önce bir kurumun sözlüğünde dinleyerek dene, doğru çıkınca buraya ekle.": "Try the reading first in an organization's lexicon by listening to it; add it here once it sounds right.",
+  "Kök açıkken çekimli biçimler de düzelir: rica → ricası, ricanız.": "With Stem on, inflected forms are fixed too: rica → ricası, ricanız.",
+  "{{term}} merkezi sözlüğe eklendi.": "{{term}} added to the central lexicon.",
+  "Yazılış ya da okunuş ara": "Search spelling or reading",
+  "Yazılış ya da okunuş ara…": "Search spelling or reading…",
+  "Bütün alanlar": "All domains",
+  "Henüz kayıt yok. İlk okunuşu yukarıdan ekle; bütün kurumlarda geçerli olur.": "No entries yet. Add the first reading above; it applies to every organization.",
+  "Aramaya uyan kayıt yok. Aramayı ya da alanı değiştir.": "No entries match. Change the search or the domain.",
+  "Çekimli biçimleri de yakalar": "Also catches inflected forms",
+  "Bütün kurumlarda seslendirmede geçerli okunuşlar: kısaltmalar, kurum adları, finans ve hukuk terimleri, birimler. Değişiklik en geç bir dakikada geçerli olur.": "Readings used in speech for every organization: abbreviations, institution names, finance and legal terms, units. Changes take effect within a minute."
 }

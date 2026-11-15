@@ -3,6 +3,8 @@ import { queryOptions } from "@tanstack/react-query"
 import { api } from "@/lib/api-client"
 import type {
   OpsCapacity,
+  OpsCentralLexicon,
+  OpsCentralLexiconInput,
   OpsAssistantHealthList,
   OpsLimits,
   OpsMcp,
@@ -39,6 +41,7 @@ export const opsKeys = {
   tenantSso: (slug: string) => ["ops", "tenant", slug, "sso"] as const,
   templates: ["ops", "templates"] as const,
   template: (slug: string) => ["ops", "templates", slug] as const,
+  centralLexicon: ["ops", "voice", "lexicon"] as const,
 }
 
 export const opsMeQueryOptions = queryOptions({
@@ -224,3 +227,16 @@ export const rejectSso = ({ slug, reason }: { slug: string; reason: string }) =>
 
 export const removeSso = ({ slug, reason }: { slug: string; reason: string }) =>
   api.post<void>(`/ops/tenants/${encodeURIComponent(slug)}/sso/remove`, { reason })
+
+// Merkezi telaffuz sözlüğü (ADR-088 ek): bütün kurumlarda geçerli, kurum görmez
+export const centralLexiconQueryOptions = queryOptions({
+  queryKey: opsKeys.centralLexicon,
+  queryFn: ({ signal }) => api.get<OpsCentralLexicon[]>("/ops/voice/lexicon", { signal }),
+})
+
+export const addCentralTerm = (body: OpsCentralLexiconInput) => api.post<OpsCentralLexicon>("/ops/voice/lexicon", body)
+
+export const updateCentralTerm = ({ id, body }: { id: string; body: OpsCentralLexiconInput }) =>
+  api.put<OpsCentralLexicon>(`/ops/voice/lexicon/${encodeURIComponent(id)}`, body)
+
+export const deleteCentralTerm = (id: string) => api.delete<void>(`/ops/voice/lexicon/${encodeURIComponent(id)}`)

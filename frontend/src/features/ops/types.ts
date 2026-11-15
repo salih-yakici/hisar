@@ -21,3 +21,6 @@ export type OpsTemplateRow = components["schemas"]["OpsTemplateRowOut"]
 export type OpsTemplateDetail = components["schemas"]["OpsTemplateDetailOut"]
 export type OpsTemplateCard = components["schemas"]["TemplateOut"]
 export type TemplateAudience = "all" | "selected"
+export type OpsCentralLexicon = components["schemas"]["OpsCentralLexiconOut"]
+export type OpsCentralLexiconInput = components["schemas"]["OpsCentralLexiconIn"]
+export type CentralDomain = OpsCentralLexicon["domain"]
