@@ -52,7 +52,7 @@ export function LexiconEntryForm({
           id={`${id}-term`}
           label={t("Yazılış")}
           error={errors.term?.message}
-          help={tts ? t("Metinde geçtiği gibi, ör. Maxi, TL") : t("ör. KVKK, Fabreon, ürün adı")}
+          help={tts ? t("Metinde geçtiği gibi, ör. EFT, rica") : t("ör. KVKK, Fabreon, ürün adı")}
         >
           {(aria) => <Input id={`${id}-term`} autoComplete="off" {...aria} {...form.register("term")} />}
         </FormField>
@@ -61,7 +61,7 @@ export function LexiconEntryForm({
             id={`${id}-reading`}
             label={t("Okunuş")}
             error={errors.reading?.message}
-            help={t("Nasıl duyulmalı, ör. maksi, Türk lirası")}
+            help={t("Nasıl duyulmalı, ör. E F T, ridja")}
           >
             {(aria) => <Input id={`${id}-reading`} autoComplete="off" {...aria} {...form.register("reading")} />}
           </FormField>

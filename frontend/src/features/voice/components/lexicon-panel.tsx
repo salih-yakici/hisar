@@ -1,4 +1,4 @@
-import { MicIcon, PencilIcon, Trash2Icon, Volume2Icon } from "lucide-react"
+import { LightbulbIcon, MicIcon, PencilIcon, Trash2Icon, Volume2Icon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -43,7 +43,15 @@ export function LexiconPanel({ canManage }: { canManage: boolean }) {
           intro={t(
             "Seslendirmede yazılış okunuşa çevrilir; Türkçe okunuş kurallarından önce gelir. Ses API'si, Ses Stüdyosu ve ses ajanları aynı sözlüğü kullanır; değişiklik bir dakika içinde geçerli olur."
           )}
-          empty={t("Ürün adlarını ve kısaltmaları nasıl okunacaklarıyla ekle, ör. Maxi → maksi.")}
+          empty={t("Modelin yanlış okuduğu kelime ve kısaltmaları okunuşlarıyla ekle, ör. rica → ridja.")}
+          tips={[
+            t("Yaygın kısaltma ve okunuşlar (KDV, POS, Dr., Mah. gibi) zaten tanımlı; yalnızca yanlış okunanı ekle."),
+            t(
+              "Harf harf okunacak kısaltmayı büyük harf ve boşlukla yaz: EFT → E F T. Küçük harf (e fe te) ya da bitişik yazım (efete) kötü okunur."
+            ),
+            t("Model c harfini k okuyabilir; c sesi için dj yaz: rica → ridja."),
+            t("Kaydettikten sonra Dinle ile dene; beğenmezsen düzenle."),
+          ]}
         />
       </TabsContent>
       <TabsContent value="stt">
@@ -67,18 +75,33 @@ function KindSection({
   canManage,
   intro,
   empty,
+  tips,
 }: {
   kind: LexiconKind
   entries: LexiconEntry[]
   canManage: boolean
   intro: string
   empty: string
+  tips?: string[]
 }) {
   const { t } = useTranslation()
   const add = useAddLexiconEntry()
   return (
     <div className="flex flex-col gap-4 rounded-xl border border-t-4 border-t-voice bg-card p-5 sm:p-6">
       <p className="max-w-prose text-muted-foreground">{intro}</p>
+      {tips && (
+        <section aria-labelledby={`${kind}-tips`} className="rounded-md border bg-muted/40 p-4">
+          <h3 id={`${kind}-tips`} className="flex items-center gap-2 text-sm font-medium">
+            <LightbulbIcon aria-hidden className="size-4 text-voice" />
+            {t("İpuçları")}
+          </h3>
+          <ul className="mt-2 flex max-w-prose list-disc flex-col gap-1 pl-5 text-sm text-muted-foreground">
+            {tips.map((tip) => (
+              <li key={tip}>{tip}</li>
+            ))}
+          </ul>
+        </section>
+      )}
       {canManage && (
         <section aria-label={t("Yeni kayıt")} className="rounded-md bg-voice-soft/50 p-4">
           <LexiconEntryForm

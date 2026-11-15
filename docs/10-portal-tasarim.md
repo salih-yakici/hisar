@@ -561,7 +561,9 @@ ekranları):
 düzenle / sil (silmede satır içi onay, odak "Vazgeç"te). Okuma herkes, yazma owner/admin (üye boş durumda "yöneticin
 ekleyebilir"). Değişiklik API, stüdyo ve ses ajanında en geç bir dakikada geçerli; ekranda yazılı. Yaygın kısaltma ve
 okunuşlar (KDV, POS, Dr., Mah., vb.) merkezi sözlükten gelir (ADR-088 ek, `catalog/voices/lexicon`); kuruma
-gösterilmez, kurum aynı yazılışı girerse kendi okunuşu geçerli.
+gösterilmez, kurum aynı yazılışı girerse kendi okunuşu geçerli. Telaffuz sekmesinde ipuçları (model üzerinde
+öğrenilenler): harf harf okunacak kısaltma büyük harf ve boşlukla ("E F T"), "c" sesi "dj" ile ("rica" → "ridja"),
+okunuşu kaydetmeden önce "Dinle".
 
 ### Ses kütüphanesi ve rıza sayfası (SES S4a)
 
