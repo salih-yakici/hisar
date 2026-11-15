@@ -3632,6 +3632,20 @@ Reddedilenler: işlemeyi portal-api'nin DBOS'unda yapmak (ağır iş web süreci
 kişinin 1 saatlik portal anahtarını saklamak (gece penceresine yetmez) · analizi harness ajanıyla yapmak (araç ve
 döngü gerekmiyor; tek şemalı çağrı) · bağlı kaynak (santral klasörü, SFTP) ve konuşmacı ayrımı (S7'de).
 
+**Ek (2026-11-15): merkezi telaffuz sözlüğü** (TL: "önce merkezi sözlüğü yap … bu sözlüğü her kuruma kopyalamamak
+lazım. Görmelerine de gerek yok"; plan onayı "uygundur başla."). Her kurum aynı kısaltma ve kelime için ayrı düzeltme
+girmesin: bütün kurumlarda geçerli okunuşlar `catalog/voices/lexicon/*.yaml` dosyalarında (kısaltmalar, kurumlar,
+finans, hukuk, birimler, teknoloji, kelimeler; ses kataloğuyla aynı salt okunur bağlama).
+- **Öncelik:** kurum sözlüğü > merkezi sözlük > genel kurallar. Kurumun aynı yazılıştaki kaydı (harf duyarlılığından
+  bağımsız) merkezi kaydı ezer. Kuruma kopyalanmaz, kurum görmez, kurumun kayıt sınırına sayılmaz; okunuş
+  önizlemesinde merkezi düzeltme "kural" olarak işaretlenir.
+- **Kayıt:** varsayılan harf duyarlı ("BES" kaydı "bes" kelimesine dokunmaz). Kök kaydı (`stem`) çekimli biçimi de
+  yakalar ("rica" → "ricası"). Noktalı kısaltma cümle sonundaysa nokta okunuşta kalır. Para birimleri tutar kuralının.
+- **Yalnızca seslendirme.** Whisper ipucu kısa (~224 token); kurumun kendi kelimelerine kalır.
+- **Doğrulama:** dosya bozuksa (bilinmeyen alan, geçersiz yazılış, yinelenen kayıt) voice-service ve portal-api açılmaz.
+Reddedilenler: veritabanında platform tablosu + operatör ekranı (göç ve iki ekran; içerik kod incelemesinden geçsin,
+gerekirse sonra eklenir) · merkezi kayıtları kurum tablosuna kopyalamak (her kurumda aynı satır, güncelleme yayılmaz) ·
+merkezi listeyi kuruma göstermek (TL: gerek yok).
 ## ADR-089 — Ses ajanı: Pipecat oturumu, harness beyin, DPDFNet gürültü bastırma (SES S6, 2026-11-09)
 
 **Durum:** kabul (TL: "hepsini onaylıyorum başla").

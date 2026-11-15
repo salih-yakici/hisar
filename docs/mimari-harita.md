@@ -1,4 +1,4 @@
-# Fabreon (kod adı Hisar) — sistem mimarisi haritası (2026-11-12)
+# Fabreon (kod adı Hisar) — sistem mimarisi haritası (2026-11-15)
 
 Etkileşimli sürümü (tıklanabilir harita, akışlar adım adım): https://claude.ai/artifact/UyS11irbJnetu3fgHGoRBN
 
@@ -129,7 +129,7 @@ outbox olayıyla yayılır (B4); altyapı port arkasında (B5).
 | **connections** | Dış sistem bağlantıları ve oradaki kurallar | MCP ve REST bağlantıları, araç kataloğu, **kurum araç kuralları** (izin / onay / reddet / kendisi yapsın / ikinci kişi), kullanıcı başına kimlik (OAuth) | `mcp_connections` `mcp_tools` `api_connections` `tool_rules` `mcp_user_links` | evet |
 | **sandbox** | Kod ve tarayıcıyı yalıtılmış çalıştırır | Yalıtılmış kod, tarayıcı, ağ çıkışı, çalışma alanı | `tenant_sandbox_domains` `tenant_sandbox_internet` | evet |
 | **conversations** | Portal sohbetlerinin kaydı ve içgörüsü | Portal konuşmaları, ekler, geri bildirim, soru içgörüleri, konuşma özeti | `conversations` `conversation_messages` `message_feedback` `question_*` | portal içinde |
-| **voice** | Ses platformu: STT / TTS hizmeti, ses kataloğu, sözlük, kurum sesleri (klon: rıza + dört göz + geri çekme), her seslendirmede filigran + kayıt, "Bu ses bizde mi üretildi?", toplu transkripsiyon ve analiz (ileride ses ajanı, santral) | Ses rolleri (`stt` / `tts`) ve ses kayıt defteri (`SpeakerRegistry`, vLLM-Omni) inference'tan; modele özgü fark `SpeechEngine` bağdaştırıcısında (`models.toml` `family`); örnekler `voice` kovasında; filigran `Watermarker` portu (AudioSeal servisi) | `voice_lexicon_entries` (S3), `voice_profiles`, `voice_consents` (S4a), `voice_syntheses` (S4b), `voice_batches`, `voice_batch_items` (S5) | **evet** |
+| **voice** | Ses platformu: STT / TTS hizmeti, ses kataloğu, kurum sözlüğü + merkezi sözlük (`catalog/voices/lexicon`), kurum sesleri (klon: rıza + dört göz + geri çekme), her seslendirmede filigran + kayıt, "Bu ses bizde mi üretildi?", toplu transkripsiyon ve analiz (ileride ses ajanı, santral) | Ses rolleri (`stt` / `tts`) ve ses kayıt defteri (`SpeakerRegistry`, vLLM-Omni) inference'tan; modele özgü fark `SpeechEngine` bağdaştırıcısında (`models.toml` `family`); örnekler `voice` kovasında; filigran `Watermarker` portu (AudioSeal servisi) | `voice_lexicon_entries` (S3), `voice_profiles`, `voice_consents` (S4a), `voice_syntheses` (S4b), `voice_batches`, `voice_batch_items` (S5) | **evet** |
 | **marketplace** | Hazır ajan paketlerinin dağıtımı (kapalı) | Mühürlü ajan paketleri, kurulum (kapalı altyapı) | `publishers` `agent_packages` `installations` | evet |
 
 Paylaşılan çekirdek `hisar_core`: yapılandırma, DB oturumu ve kiracı bağlamı, hata biçimi, Principal, log, metrik,
@@ -288,6 +288,7 @@ onaylı · göçsüz şema yok · kısıtlar yapılandırmadan (`limits.toml` �
 
 | Commit | Ne | Nereye dokundu |
 |---|---|---|
+| Merkezi sözlük (2026-11-15) | **Merkezi telaffuz sözlüğü** (ADR-088 ek): `catalog/voices/lexicon/*.yaml`, bütün kurumlarda geçerli; kurum kaydı ezer, kuruma kopyalanmaz / gösterilmez; kök kaydı, cümle sonu noktası | voice (normalize, yükleyici), katalog |
 | SES S6b (2026-11-10) | **Sesli görüşme analitiği** (ADR-089 ek 3): görüşme metni her görüşmede (denetim izi, `voice_call_turns`, göç 0092), konuşma ölçüleri (Pipecat gözlemcileri), voice-worker `voice-call` kuyruğunda görüşme analizi (özet, duygu, konu, kalite kontrol listesi), saklama işi, Analitik › Sesli görüşmeler (`/api/voice/calls*`), ops "Ses" kısıt grubu | voice, voice-agent, voice-worker, studio (kontrol listesi), portal-api, ön yüz, platform (kısıt kataloğu) |
 | SES sesli sohbet (2026-11-10) | Playground ve Sohbet'te sesli konuşma (ses kanalı açık asistan), konuşma küresi (ses seviyesi), ortak `components/shared/voice-call`; harness `current_question` (art arda kullanıcı iletileri tek soru) | portal (ön yüz), harness |
 | SES S6 (2026-11-09) | **Ses ajanı** (ADR-089 + ekleri): asistanda ses kanalı, harness `voice` kanalı, `voice-agent` ayrı servis (Pipecat protobuf<7 çakışması), görüşme bileti, `voice_calls`, "Sesli dene" (client-js + kendi taşıyıcımız) | studio, harness, voice, platform (`CallKeys.fresh_key`), portal-api, Traefik `/voice-agent/ws`, Redis (`voiceagent`) |

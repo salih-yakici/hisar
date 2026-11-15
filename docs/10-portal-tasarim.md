@@ -559,7 +559,9 @@ ekranları):
 "Ses › Sözlük" (`/voice/lexicon`): iki sekme — **Telaffuz** (yazılış → okunuş, isteğe bağlı harf duyarlılığı, not;
 "Dinle" okunuşu o anda seslendirir) ve **Tanınacak kelimeler** (Whisper ipucu). Ekleme formu üstte, liste altta; satırda
 düzenle / sil (silmede satır içi onay, odak "Vazgeç"te). Okuma herkes, yazma owner/admin (üye boş durumda "yöneticin
-ekleyebilir"). Değişiklik API, stüdyo ve ses ajanında en geç bir dakikada geçerli; ekranda yazılı.
+ekleyebilir"). Değişiklik API, stüdyo ve ses ajanında en geç bir dakikada geçerli; ekranda yazılı. Yaygın kısaltma ve
+okunuşlar (KDV, POS, Dr., Mah., vb.) merkezi sözlükten gelir (ADR-088 ek, `catalog/voices/lexicon`); kuruma
+gösterilmez, kurum aynı yazılışı girerse kendi okunuşu geçerli.
 
 ### Ses kütüphanesi ve rıza sayfası (SES S4a)
 
