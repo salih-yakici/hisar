@@ -90,6 +90,7 @@ from modules.harness.services.tool_setup import (
     fit_tool_schemas,
 )
 from modules.harness.services.toolbox import Toolbox
+from modules.studio.contract import WaitPhraseSource
 
 log = logging.getLogger("hisar.agent")
 ATTACHMENT_TOOL_RESERVE = 4000      # ekli dosya varken doküman araması çıktısına bırakılan pay (token)
@@ -104,14 +105,17 @@ class AgentEngine:
                  now: Callable[[], datetime], model_name: Callable[[str], str], model_context: Callable[[str], int],
                  model_fallback: Callable[[str], str | None], calculator: Calculator | None,
                  autonomy: TaskAutonomy | None = None,
-                 stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None, members: Any = None) -> None:
+                 stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None, members: Any = None,
+                 wait_phrases: WaitPhraseSource | None = None) -> None:
         """`autonomy`: görevin onaysız yazmaları (OT O3; yoksa kademe 3'te de her yazma onaya düşer). `stores`:
-        kiracı → LangGraph store (görev belleği, OT O4; yoksa bellek araçları verilmez)."""
+        kiracı → LangGraph store (görev belleği, OT O4; yoksa bellek araçları verilmez). `wait_phrases`: kurumun
+        bekleme ifadeleri (göç 0096); akışlı koşuda araç başlarken durum satırı ve ara cümle (yoksa olay yok)."""
         self._models, self._limits, self._search, self._library = models, limits, search, library
         self._store, self._resolver, self._setup = store, resolver, setup
         self._mcp_directory, self._mcp_tools, self._pending = mcp_directory, mcp_tools, pending
         self._checkpoints, self._harness, self._now = checkpoints, harness, now
         self._model_name, self._model_context, self._model_fallback = model_name, model_context, model_fallback
+        self._wait_phrases = wait_phrases
         self._calculator, self._autonomy, self._stores = calculator, autonomy, stores
         self._members = members
 
@@ -269,7 +273,9 @@ class AgentEngine:
                            pending=self._pending, directory=self._mcp_directory, hint=self._setup.hint,
                            harness_tools=frozenset({DELEGATE_TOOL, SUB_TASK_TOOL, SEARCH_TOOLS, REMEMBER, RECALL,
                                                     REMEMBER_USER, PROPOSE_MEMORY}),
-                           autonomy=self._autonomy)
+                           autonomy=self._autonomy,
+                           wait=await self._wait_phrases.effective(tenant)
+                           if sink is not None and self._wait_phrases is not None else {})
 
         # Harness (ADR-041): LangChain create_agent döngüsü + Hisar middleware'i
         history = to_langchain(messages)

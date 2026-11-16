@@ -58,7 +58,7 @@ from modules.harness.services.engine import AgentEngine
 from modules.harness.services.gate_queue import enter, turns
 from modules.harness.services.run_result import as_sse, completion, finish
 from modules.harness.services.tool_setup import ToolSetup
-from modules.studio.contract import DRAFT_SLUG
+from modules.studio.contract import DRAFT_SLUG, WaitPhraseSource
 
 log = logging.getLogger("hisar.agent")
 ISTANBUL = ZoneInfo("Europe/Istanbul")
@@ -137,7 +137,8 @@ class AgentRunner:
                  calculator: Calculator | None = None, sources: AgentSources | None = None,
                  assistant_models: frozenset[str] | None = None, autonomy: TaskAutonomy | None = None,
                  stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None, members: Any = None,
-                 browser: BrowserMcp | None = None, user_tokens: UserTokens | None = None) -> None:
+                 browser: BrowserMcp | None = None, user_tokens: UserTokens | None = None,
+                 wait_phrases: WaitPhraseSource | None = None) -> None:
         """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi) — zorunlu:
         sessiz bir varsayılan bütçeyi küçültür (arka plan koşusunda 16384 hatası). `model_name`: asistan tanımındaki
         rol (strong, medium) → LiteLLM'deki model adı (models.toml, §7.5)."""
@@ -170,7 +171,8 @@ class AgentRunner:
             models=models, limits=limits, search=search, library=library, store=store,
             resolver=self._resolver, setup=setup, mcp_directory=mcp_directory, mcp_tools=mcp_tools, pending=pending,
             checkpoints=checkpoints, harness=harness, now=now, model_name=model_name, model_context=model_context,
-            model_fallback=model_fallback, calculator=calculator, autonomy=autonomy, stores=stores, members=members)
+            model_fallback=model_fallback, calculator=calculator, autonomy=autonomy, stores=stores, members=members,
+            wait_phrases=wait_phrases)
 
     async def handle(self, caller: CallerKey, body: dict, *, run_id: uuid.UUID | None = None,
                      inline_files: dict[str, bytes] | None = None, protocol: str = "openai", durable: bool = False,

@@ -338,6 +338,33 @@ async def test_stream_sends_tokens_steps_and_authoritative_answer():
     assert raw.endswith(b"data: [DONE]\n\n") and await gate.try_enter(TENANT, 1)   # bitti: kapı bırakıldı
 
 
+async def test_stream_announces_tool_start_with_wait_phrase_without_tool_name():
+    """Bekleme ifadeleri (göç 0096): araç başlarken akışa tür, durum satırı ve sıradaki cümle; araç adı yok."""
+    from modules.studio.contract import WaitPhrase
+
+    class Wait:
+        calls = 0
+
+        async def effective(self, tenant_id):
+            Wait.calls += 1
+            return {"documents": WaitPhrase("documents", "Belgelerde arıyor", ("Belgelere bakıyorum.", "Hemen."))}
+    model = ScriptedModel(tool_call("search_documents", {"query": "izin"}), answer("Yıllık izin on dört gündür [1]."))
+    r = AgentRunner(model, Limits(agent_concurrency=1), Search(), Library(), ConcurrencyGate(), Store(),
+                    model_context=lambda role: 16384, wait_phrases=Wait())
+    out = await r.handle(CALLER, body(stream=True))
+    items = [e["hisar"] for e in _events(b"".join([c async for c in out.chunks])) if "hisar" in e]
+    started = [i for i in items if i["type"] == "step_started"]
+    assert started == [{"type": "step_started", "kind": "documents", "status": "Belgelerde arıyor",
+                        "say": "Belgelere bakıyorum."}]
+    assert items.index(started[0]) < max(i for i, x in enumerate(items) if x["type"] == "step")
+    # akışsız koşuda ifade okunmaz, olay yok
+    Wait.calls = 0
+    model = ScriptedModel(tool_call("search_documents", {"query": "izin"}), answer("Yıllık izin on dört gündür [1]."))
+    await AgentRunner(model, Limits(agent_concurrency=1), Search(), Library(), ConcurrencyGate(), Store(),
+                      model_context=lambda role: 16384, wait_phrases=Wait()).handle(CALLER, body())
+    assert Wait.calls == 0
+
+
 async def test_ungrounded_text_is_not_streamed(monkeypatch):
     """Kaynak koruması devreye girecekse model metni akmaz; yalnızca yetkili sabit cevap gelir."""
     monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant",

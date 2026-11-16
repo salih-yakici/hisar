@@ -234,6 +234,11 @@ sürer; koşu bitince pod silinir. Sınırlar `browser_steps_per_run`, `browser_
 **Ses kanalı (SES S6, ADR-089):** sesli görüşmede koşu `voice` kanalında — yazma kararı bu kanalda `deny` (araç modele
 hiç verilmez), tarayıcı yok; ortam bölümüne `VOICE_HINT` (kısa, konuşma dilinde, markdown'sız; işlem yapılamayacağını
 ve insana aktarmayı söyle). Kanalı yalnızca portal sohbet anahtarı işaretleyebilir.
+**Araç başladı (göç 0096):** akışlı koşuda adım katmanı (`ToolSteps`) her araç çalışmaya başlarken LangGraph akış
+yazıcısıyla `{"type": "step_started", "kind", "status", "say"}` yazar: tür araçtan (`domain/wait.py`; plan aracı
+hariç), durum satırı ve sıradaki sesli cümle kurumun bekleme ifadesinden (studio `WaitPhraseSource`, 60 sn önbellek).
+Araç adı taşımaz (mühürlü ajanda da sızmaz). Yazı modu durum satırını, sesli görüşme cümleyi kullanır; prompt yalnızca
+akışı yönlendirir, ara cümle deterministik katalogdan gelir.
 Asistan ayarı `browser_read_only`: yazan araçlar verilmez, alt görev kapsamı da açamaz. Sayfa içeriği güvenilmez
 veridir: talimat ipucu (`HINT`) modele sayfanın isteklerine uymamasını söyler; asıl koruma yazmanın onaylı olması.
 Bütün internet kipinde okuma da dışarıya istek demektir: sayfadaki gizli talimat ajanı başka bir siteyi açmaya

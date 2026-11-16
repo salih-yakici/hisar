@@ -31,7 +31,7 @@ from apps.portal_api.wiring.studio import get_appearance_service
 from apps.portal_api.wiring.views import get_embed_service
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
-from modules.conversations.contract import ChatDelta, ChatEvent, ChatMessage, ChatProgress, ChatQueued
+from modules.conversations.contract import ChatDelta, ChatEvent, ChatMessage, ChatProgress, ChatQueued, ChatStatus
 from modules.studio.contract import AssistantAppearance, EmbedSettings
 
 router = APIRouter()
@@ -148,7 +148,7 @@ async def chat(body: ChatIn, authorization: str | None = Header(default=None),
              responses={200: {"content": {"text/event-stream": {}}}})
 async def chat_stream(body: ChatIn, authorization: str | None = Header(default=None),
                       svc: EmbedService = Depends(get_embed_service)):
-    """Akışlı pencere sohbeti (SSE, ADR-022): delta / step / done / error. `done` iç kimlik taşımaz."""
+    """Akışlı pencere sohbeti (SSE, ADR-022): delta / step / status / done / error. `done` iç kimlik taşımaz."""
     events = await svc.chat_stream(_bearer(authorization), [ChatMessage(m.role, m.content) for m in body.messages],
                                    _action(body))
     first = await anext(events)
@@ -160,6 +160,8 @@ async def chat_stream(body: ChatIn, authorization: str | None = Header(default=N
             payload = {"type": "step", "tool": event.step.tool, "ok": event.step.ok}
         elif isinstance(event, ChatQueued):
             payload = {"type": "queued", "position": event.position}
+        elif isinstance(event, ChatStatus):
+            payload = {"type": "status", "text": event.text}
         else:
             payload = {"type": "done", "answer": event.answer, "sources": [
                 {"n": s.n, "filename": s.filename, "heading_path": list(s.heading_path), "page_from": s.page_from}

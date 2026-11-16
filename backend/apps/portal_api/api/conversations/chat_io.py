@@ -23,7 +23,15 @@ from apps.portal_api.api.conversations.schemas import (
     ChatUsageOut,
 )
 from hisar_core.errors import AppError
-from modules.conversations.contract import ChatAnswer, ChatDelta, ChatEvent, ChatProgress, ChatQueued, ChatStep
+from modules.conversations.contract import (
+    ChatAnswer,
+    ChatDelta,
+    ChatEvent,
+    ChatProgress,
+    ChatQueued,
+    ChatStatus,
+    ChatStep,
+)
 
 log = logging.getLogger("hisar.chat")
 
@@ -74,6 +82,8 @@ def _encode(event: ChatEvent) -> bytes:
         payload = {"type": "step", **step_out(event.step).model_dump(mode="json", exclude_none=True)}
     elif isinstance(event, ChatQueued):
         payload = {"type": "queued", "position": event.position}
+    elif isinstance(event, ChatStatus):
+        payload = {"type": "status", "text": event.text}
     elif isinstance(event, ChatAnswer):
         payload = {"type": "done", **chat_out(event).model_dump(mode="json")}
     else:  # pragma: no cover

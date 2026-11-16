@@ -335,6 +335,7 @@ yanıt `text/event-stream`:
 
 ```
 data: {"type": "queued", "position": 2}                                         ← kurumun kapısı doluyken (ADR-087)
+data: {"type": "status", "text": "Belgelerde arıyor"}                           ← araç başladı (göç 0096)
 data: {"type": "step", "tool": "search_documents", "ok": true, "arguments": {...}}
 data: {"type": "delta", "text": "Yıllık izin "}
 data: {"type": "done", "answer": "...", "sources": [...], "steps": [...], "usage": {...}, "duration_ms": 0}
@@ -345,6 +346,10 @@ data: {"type": "error", "code": "assistant_unavailable", "message": "..."}      
 değiştikçe yeniden gelir, sıra gelince koşu kendiliğinden başlar. Müşteri API'sinde aynı bilgi `hisar` parçasında
 (`{"type": "queued", "position": n}`), Agent Protocol'de `custom` olayında; akışsız çağrı sessizce bekler.
 `agent_queue_wait_s` (arka planda `agent_queue_wait_background_s`) içinde sıra gelmezse `agent_busy`.
+`status`: bir araç çalışmaya başladı; metin kurumun bekleme ifadesinden (göç 0096, `/tenants/me/wait-phrases`), araç
+adı taşımaz; araç bitince `step` gelir. Müşteri API'sinde ve sesli görüşmede aynı bilgi `hisar` parçasında
+`{"type": "step_started", "kind", "status" (ses türlerinde null), "say"}` (`say`: sıradaki sesli ara cümle), Agent
+Protocol'de `custom` olayında. Gömülü pencere (`/embed/v1/chat/stream`) de `status` alır.
 `done.answer` yetkili cevaptır (atıf onarımı / kaynak koruması sonrası). Akış öncesi hatalar normal HTTP hata
 yanıtıdır. `CHAT_STREAMING=false` ya da asistanın `stream: false` ayarında aynı uç `delta` + `done` döner.
 `GET /auth/me` → `features.chat_streaming`. Müşteri API'sinde `stream: true` artık gerçek akış (son parçada

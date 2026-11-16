@@ -17,7 +17,7 @@ export function LiveAnswer({
   speaker,
   pendingLabel,
 }: {
-  live: { text: string; steps: ChatStepRef[]; queued?: number }
+  live: { text: string; steps: ChatStepRef[]; queued?: number; status?: string }
   stopped: boolean
   showPlan: boolean
   speaker?: ChatSpeaker
@@ -39,9 +39,11 @@ export function LiveAnswer({
                     "Şu an kurumunda çok kişi asistan kullanıyor; sıradasın ({{position}}. sıra). Sıran gelince kendiliğinden başlar.",
                     { position: live.queued }
                   )
-                : live.steps.length
-                  ? stepLabel(live.steps[live.steps.length - 1]) + "…"
-                  : pendingLabel}
+                : live.status
+                  ? live.status + "…"
+                  : live.steps.length
+                    ? stepLabel(live.steps[live.steps.length - 1]) + "…"
+                    : pendingLabel}
             </span>
             <Skeleton className="h-4 w-3/4 rounded-sm" />
             <Skeleton className="h-4 w-1/2 rounded-sm" />

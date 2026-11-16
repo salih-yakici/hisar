@@ -72,6 +72,7 @@ from modules.platform.contract import ApiKeys
 from modules.sandbox.adapters.http_sandboxes import HttpSandboxes
 from modules.sandbox.adapters.pg_sandbox_policy import PgSandboxPolicy
 from modules.studio.adapters.pg_assistant_catalog import PgAssistantCatalog
+from modules.studio.adapters.pg_wait_phrases import CachedWaitPhrases, PgTenantWaitPhrases
 
 
 def get_http_client(request: Request) -> httpx.AsyncClient:
@@ -147,7 +148,15 @@ def build_runner(state, *, models: ModelGateway | None = None, limits: TenantLim
                        autonomy=DbTaskAutonomy(state.sessions, PgAuditLog, getattr(state, "jobs_client", None)),
                        stores=getattr(state.checkpointers, "store", None),   # görev belleği (OT O4), bellek (AM5)
                        members=PgMemberCheck(state.sessions),                # AM5: silinen üye belleğe yazamaz
-                       browser=build_browser(s, getattr(state, "sandbox", None)))
+                       browser=build_browser(s, getattr(state, "sandbox", None)),
+                       wait_phrases=_wait_phrases(state))
+
+
+def _wait_phrases(state) -> CachedWaitPhrases:
+    """Bekleme ifadeleri (göç 0096): süreç başına tek önbellek (kurum başına 60 sn)."""
+    if getattr(state, "wait_phrases", None) is None:
+        state.wait_phrases = CachedWaitPhrases(PgTenantWaitPhrases(state.sessions, PgAuditLog))
+    return state.wait_phrases
 
 
 def build_harness_agent(http: httpx.AsyncClient, key: str, model_name: str, tools: list[dict], run_tool,

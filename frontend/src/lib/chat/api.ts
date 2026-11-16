@@ -138,6 +138,7 @@ export function streamChat(
     (e: StreamEvent) => {
       if (e.type === "delta") onProgress({ kind: "delta", text: e.text })
       else if (e.type === "queued") onProgress({ kind: "queued", position: e.position })
+      else if (e.type === "status") onProgress({ kind: "status", text: e.text })
       else if (e.type === "step")
         onProgress({
           kind: "step",

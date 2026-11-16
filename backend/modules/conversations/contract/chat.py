@@ -129,7 +129,13 @@ class ChatQueued:
     position: int
 
 
-ChatEvent = ChatDelta | ChatProgress | ChatQueued | ChatAnswer     # son olay her zaman ChatAnswer (yetkili cevap)
+@dataclass(frozen=True)
+class ChatStatus:
+    """Akışta araç başladı (göç 0096): kurumun bekleme ifadesinden durum satırı ("Belgelerde arıyor"); araç adı yok."""
+    text: str
+
+
+ChatEvent = ChatDelta | ChatProgress | ChatQueued | ChatStatus | ChatAnswer   # son olay her zaman ChatAnswer
 
 
 def clean_messages(messages: list[ChatMessage]) -> list[ChatMessage]:

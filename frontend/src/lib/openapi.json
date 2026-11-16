@@ -18376,7 +18376,7 @@
     },
     "/embed/v1/chat/stream": {
       "post": {
-        "description": "Akışlı pencere sohbeti (SSE, ADR-022): delta / step / done / error. `done` iç kimlik taşımaz.",
+        "description": "Akışlı pencere sohbeti (SSE, ADR-022): delta / step / status / done / error. `done` iç kimlik taşımaz.",
         "operationId": "chat_stream_embed_v1_chat_stream_post",
         "parameters": [
           {

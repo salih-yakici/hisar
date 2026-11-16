@@ -20,4 +20,16 @@ describe("canlı cevap", () => {
     render(<LiveAnswer live={{ text: "", steps: [] }} stopped={false} showPlan={false} pendingLabel="Düşünüyor…" />)
     expect(screen.getByRole("status").textContent).toMatch(/Düşünüyor…/)
   })
+
+  it("araç çalışırken kurumun bekleme ifadesinden durum satırı (göç 0096)", () => {
+    render(
+      <LiveAnswer
+        live={{ text: "", steps: [], status: "Belgelerde arıyor" }}
+        stopped={false}
+        showPlan={false}
+        pendingLabel="Düşünüyor…"
+      />
+    )
+    expect(screen.getByRole("status").textContent).toMatch(/Belgelerde arıyor…/)
+  })
 })

@@ -19,7 +19,7 @@ import asyncio
 import json
 import logging
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -36,9 +36,11 @@ from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.policy import Decision
 from modules.harness.domain.run_context import RunContext
+from modules.harness.domain.wait import wait_kind
 from modules.harness.ports import PendingActions, TaskAutonomy, ToolCatalog
 from modules.harness.services.toolbox import McpBinding, Toolbox, ToolError
 from modules.platform.contract import TenantLimits
+from modules.studio.contract import WaitPhrase
 
 log = logging.getLogger("hisar.agent")
 CODE_STEP_OUTPUT = 4000                 # adımda gösterilen kod / çıktı (yalnızca portal)
@@ -78,7 +80,9 @@ class ToolRun:
     harness_tools: frozenset[str] = frozenset()     # adımını kendisi yazan araçlar (alt asistan, search_tools)
     autonomy: TaskAutonomy | None = None             # görevin onaysız yazmaları (OT O3)
     auto_calls: set[str] = field(default_factory=set)   # bu koşuda onaysız çalışan çağrılar (adımda "kendisi yaptı")
+    wait: Mapping[str, WaitPhrase] = field(default_factory=dict)   # kurumun bekleme ifadeleri (akışlı koşuda)
     _rules: list = field(default_factory=list)
+    _said: list[int] = field(default_factory=lambda: [0])
 
     async def rules(self, ctx: RunContext) -> list:
         if not self._rules and self.directory is not None:
@@ -88,6 +92,17 @@ class ToolRun:
     async def emit(self, event: dict) -> None:
         """Akış olayı (Ç7): akışlı koşuda `custom` parçası, değilse etkisiz."""
         get_stream_writer()(event)
+
+    async def started(self, tool: str) -> None:
+        """Araç başlıyor (göç 0096): akışa türü, yazı modu durum satırı ve sıradaki sesli cümle — araç adı yok (mühürlü
+        ajanda da sızmaz). İfadesi olmayan tür (plan aracı) ya da akışsız koşu: olay yok."""
+        kind = wait_kind(tool)
+        phrase = self.wait.get(kind) if kind else None
+        if phrase is None:
+            return
+        say = phrase.phrases[self._said[0] % len(phrase.phrases)] if phrase.phrases else None
+        self._said[0] += 1
+        await self.emit({"type": "step_started", "kind": kind, "status": phrase.status, "say": say})
 
     async def add_step(self, step: Step) -> None:
         """Adımın tek yolu: mühürlü ajanda içeriği ayıklanır (MP adım 4b), sonuca eklenir ve akışa yayılır."""
@@ -246,6 +261,8 @@ class ToolSteps(AgentMiddleware):
 
     async def awrap_tool_call(self, request: ToolCallRequest, handler: Handler) -> Any:
         run, name = self._run, request.tool_call["name"]
+        await run.started(name if name in run.harness_tools or name == PLAN_TOOL
+                          else run.toolbox.step_name(name, _args(request)))
         if name in run.harness_tools:
             return await handler(request)
         if name == PLAN_TOOL:

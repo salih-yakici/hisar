@@ -24,6 +24,7 @@ from modules.conversations.contract import (
     ChatProgress,
     ChatQueued,
     ChatSource,
+    ChatStatus,
     ChatStep,
     ChatUsage,
     NotFound,
@@ -48,8 +49,8 @@ class AgentServiceClient:
 
     async def stream(self, api_key: str, assistant: str, messages: list[ChatMessage],
                      metadata: dict) -> AsyncIterator[ChatEvent]:
-        """Gerçek akış: metin parçaları, araç adımları, sonda yetkili cevap (`values`). Hata akış başlamadan
-        `AppError`, akış ortasında `error` parçası — ikisi de `AppError`."""
+        """Gerçek akış: metin parçaları, araç başladı (durum satırı) ve araç adımları, sonda yetkili cevap
+        (`values`). Hata akış başlamadan `AppError`, akış ortasında `error` parçası — ikisi de `AppError`."""
         context, command = _context(metadata)
         final = None
         try:
@@ -62,6 +63,9 @@ class AgentServiceClient:
                     yield ChatProgress(_step(part.data, str(part.data.get("tool", ""))))
                 elif part.event == "custom" and isinstance(part.data, dict) and part.data.get("type") == "queued":
                     yield ChatQueued(int(part.data.get("position") or 1))
+                elif part.event == "custom" and isinstance(part.data, dict) and part.data.get("type") == "step_started":
+                    if isinstance(part.data.get("status"), str) and part.data["status"].strip():
+                        yield ChatStatus(part.data["status"].strip())
                 elif part.event == "values" and isinstance(part.data, dict):
                     final = part.data
                 elif part.event == "error":

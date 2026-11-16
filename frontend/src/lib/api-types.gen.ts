@@ -1447,7 +1447,7 @@ export interface paths {
         put?: never;
         /**
          * Chat Stream
-         * @description Akışlı pencere sohbeti (SSE, ADR-022): delta / step / done / error. `done` iç kimlik taşımaz.
+         * @description Akışlı pencere sohbeti (SSE, ADR-022): delta / step / status / done / error. `done` iç kimlik taşımaz.
          */
         post: operations["chat_stream_embed_v1_chat_stream_post"];
         delete?: never;

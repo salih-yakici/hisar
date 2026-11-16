@@ -272,6 +272,8 @@
     stream("/embed/v1/chat/stream", body, function (event) {
       if (event.type === "step") {
         typing.textContent = STEPS[event.tool] || (String(event.tool).indexOf("skill:") === 0 ? T.skill : T.tool)
+      } else if (event.type === "status") {
+        typing.textContent = event.text + "…"
       } else if (event.type === "queued") {
         typing.textContent = T.queued.replace("{n}", String(event.position))
       } else if (event.type === "delta") {

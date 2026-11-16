@@ -9,7 +9,7 @@ from langgraph_sdk.schema import StreamPart
 
 from hisar_core.errors import AppError
 from modules.conversations.adapters.agent_client import AgentServiceClient, ModelChatClient
-from modules.conversations.contract import ChatAnswer, ChatDelta, ChatMessage, ChatProgress, ChatQueued
+from modules.conversations.contract import ChatAnswer, ChatDelta, ChatMessage, ChatProgress, ChatQueued, ChatStatus
 
 C, D = uuid.uuid4(), uuid.uuid4()
 MSGS = [ChatMessage("user", "izin?")]
@@ -72,13 +72,17 @@ async def test_error_mapping(status, code, expected):
 async def test_stream_maps_parts_and_final_values_is_authoritative():
     parts = [StreamPart("metadata", {"run_id": "r"}),
              StreamPart("custom", {"type": "queued", "position": 2}),             # ADR-087: kapı dolu, sırada
+             StreamPart("custom", {"type": "step_started", "kind": "documents", "status": "Belgelerde arıyor",
+                                   "say": "Bakıyorum."}),
+             StreamPart("custom", {"type": "step_started", "kind": "waiting", "status": None, "say": "x"}),
              StreamPart("custom", {"type": "step", "tool": "search_documents", "ok": True, "arguments": {"query": "x"}}),
              StreamPart("messages", [{"type": "AIMessageChunk", "content": "On dört "}, {}]),
              StreamPart("messages", [{"type": "AIMessageChunk", "content": "gün [Madde 2]"}, {}]),
              StreamPart("values", VALUES), StreamPart("end", None)]
     events = await _drain(AgentServiceClient(StubRuns(parts=parts)).stream("sk", "assistant:ik", MSGS, {}))
     assert events[0] == ChatQueued(2)
-    assert isinstance(events[1], ChatProgress) and events[1].step.tool == "search_documents"
+    assert events[1] == ChatStatus("Belgelerde arıyor")                         # durum satırı yoksa olay yok
+    assert isinstance(events[2], ChatProgress) and events[2].step.tool == "search_documents"
     assert [e.text for e in events if isinstance(e, ChatDelta)] == ["On dört ", "gün [Madde 2]"]
     final = events[-1]
     assert isinstance(final, ChatAnswer) and final.answer == "On dört gün [1]"    # yetkili cevap (atıf onarımı)
@@ -164,3 +168,12 @@ async def test_step_duration_is_kept_only_when_a_valid_count_of_ms():
     out = await AgentServiceClient(StubRuns(values)).ask("sk-chat", "assistant:dokuman", MSGS, {})
     assert [s.duration_ms for s in out.steps] == [1250, None, None] and out.steps[0].output == "2"
     assert (out.steps[0].catalog, out.steps[0].title, out.steps[1].catalog) == ("atlassian-cloud", "Create issue", None)
+
+
+def test_portal_stream_encodes_status_line():
+    """Portal SSE (göç 0096): araç başlayınca durum satırı."""
+    import json
+
+    from apps.portal_api.api.conversations.chat_io import _encode
+    raw = _encode(ChatStatus("Belgelerde arıyor")).decode()
+    assert json.loads(raw.removeprefix("data: ").strip()) == {"type": "status", "text": "Belgelerde arıyor"}

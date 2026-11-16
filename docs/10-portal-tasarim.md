@@ -575,6 +575,8 @@ satırı (araç türlerinde) ve her satıra bir cümle (en çok 10).
   merkezi varsayılanlar, araç türünde durum satırı zorunlu.
 - **Ayarlar › Asistanlar › Bekleme ifadeleri** (kurum): varsayılan yer tutucu olarak görünür, boş alan varsayılanı
   kullanır, "Varsayılana dön"; herkes görür, owner/admin değiştirir.
+- **Sohbet ve Playground:** araç çalışırken canlı cevabın durum satırı bekleme ifadesinden ("Belgelerde arıyor…"),
+  araç bitince son adımın etiketi; gömülü pencerede de aynı satır.
 
 ### Operatör konsolu › Ses › Merkezi sözlük (ADR-088 ek)
 
