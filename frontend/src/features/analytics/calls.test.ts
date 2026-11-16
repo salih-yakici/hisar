@@ -40,7 +40,7 @@ describe("sesli görüşme bulguları", () => {
         ...base,
         error_rate: 0.06,
         errors_by_stage: { stt: 7, tts: 3 },
-        latency_pct: { total: { p50_ms: 1800, p95_ms: 3000 } },
+        latency_pct: { total: { p50_ms: 2800, p95_ms: 3600 } },
         checks: [
           { item: "Ad?", met: 62, failed: 38, not_applicable: 0 },
           { item: "Yasak?", met: 95, failed: 5, not_applicable: 3 },

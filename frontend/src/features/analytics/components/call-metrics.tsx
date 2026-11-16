@@ -200,7 +200,7 @@ export function CallMetrics({ call }: { call: VoiceCallDetail }) {
             {sec(call.latency_avg_ms)}
           </span>
           <span className="text-[13px] text-muted-foreground">
-            {t("ortalama bekleme · hedef 1,5 sn")}
+            {t("ortalama bekleme · hedef 2,5 sn")}
             {call.latency_p95_ms != null && <> · {t("en yavaş %5: {{v}}", { v: sec(call.latency_p95_ms) })}</>}
           </span>
         </div>

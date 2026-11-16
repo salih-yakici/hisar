@@ -52,7 +52,7 @@ export function stageOf(code: string): string {
   return code.includes(":") && stage in STAGES ? stage : "other"
 }
 
-export const LATENCY_TARGET_MS = 1500 // kullanıcı susunca ilk ses hedefi (ADR-089)
+export const LATENCY_TARGET_MS = 2500 // kullanıcı susunca ilk ses hedefi (TL 2026-11-16; ölçüm: VAD + STT + LLM + TTS)
 export const CHECK_TARGET = 0.9 // kontrol maddesi uyum hedefi
 
 type Stats = VoiceCallStats
@@ -105,7 +105,7 @@ export function voiceInsights(s: Stats, t: T): VoiceInsight[] {
       id: "latency",
       tone: ok ? "info" : "warn",
       title: ok ? t("Yanıt hızı hedefte") : t("Yanıt hızı hedefin üstünde"),
-      text: t("Kullanıcı susunca ilk ses tipik olarak {{n}} sn (hedef 1,5 sn).", {
+      text: t("Kullanıcı susunca ilk ses tipik olarak {{n}} sn (hedef 2,5 sn).", {
         n: numberFormat({ maximumFractionDigits: 1 }).format(p50 / 1000),
       }),
     })

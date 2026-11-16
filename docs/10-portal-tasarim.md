@@ -622,11 +622,11 @@ ve yazıyla. Sihirbazın "Sesli dene"sinde de aynı küre (ortada mikrofon simge
 
 Analitik'in bölüm gezintisinden (Ses menüsünde değil). Yalnızca yönetici. `/analytics/calls?range&assistant` (seviye 1):
 - **Bu dönem ne oldu?** hedefin (%90) altındaki en zayıf kontrol maddesi → uymayan görüşmeler; hata oranı (≥ %3) ve
-  baskın aşama → hatalı görüşmeler; gecikme hedefi (1,5 sn); olumsuz tonun haftalık seyri.
+  baskın aşama → hatalı görüşmeler; gecikme hedefi (2,5 sn; TL 2026-11-16); olumsuz tonun haftalık seyri.
 - Göstergeler: çağrı, ortalama süre ve soru-cevap, hata oranı (aşama kırılımı), kalite puanı.
 - **Görüşme hunisi** (başladı → kullanıcı konuştu → cevap aldı → hatasız bitti → olumlu tonla bitti; en büyük düşüş
   amber), **gecikme bütçesi** (yazıya dökme / yanıt üretimi / seslendirme payları, p50 ve p95 — ⓘ ile sade açıklama,
-  1,5 sn hedef çizgisi; altında aşama tablosu: sesi yazıya dökme · cevabın ilk parçası · ilk ses · toplam bekleme için
+  2,5 sn hedef çizgisi; altında aşama tablosu: sesi yazıya dökme · cevabın ilk parçası · ilk ses · toplam bekleme için
   ortalama, p50, p95 ve görüşme başına ortalama toplam),
   **günlük sonuç** (tamamlandı / kullanıcı kapattı / hata), **haftalık ton**, **kalite kontrol listesi** (sıra en
   zayıftan, hedef %90 çizgisi; maddeye tıklayınca uymayanlar), **arama nedenleri** (konu blokları).

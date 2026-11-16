@@ -75,7 +75,7 @@ describe("sesli görüşme grafikleri", () => {
             stt: { p50_ms: 300, p95_ms: 500 },
             llm: { p50_ms: 600, p95_ms: 1200 },
             tts: { p50_ms: 400, p95_ms: 600 },
-            total: { p50_ms: 1300, p95_ms: 2300 },
+            total: { p50_ms: 1300, p95_ms: 2700 },
           }}
         />
         <WeeklyMood weekly={[{ week: "2026-11-02", olumlu: 6, notr: 2, olumsuz: 2 }]} />
@@ -84,7 +84,7 @@ describe("sesli görüşme grafikleri", () => {
     )
     expect(screen.getByText(/26 görüşmede ton olumlu değildi/).className).toContain("text-warning")
     expect(screen.getByText(/5 görüşmede kullanıcı hiç konuşmadı/)).toBeInTheDocument()
-    expect(screen.getByText("2,3 sn").className).toContain("text-destructive")
+    expect(screen.getByText("2,7 sn").className).toContain("text-destructive")
     expect(screen.getByText("1,3 sn").className).not.toContain("text-destructive")
     expect(screen.getByText("%20")).toBeInTheDocument()
     expect(container.querySelector("[role=img]")).not.toBeNull()

@@ -83,7 +83,7 @@ export function LatencyBudget({ pct: p }: { pct: VoiceCallStats["latency_pct"] }
   ]
   const scale = Math.max(LATENCY_TARGET_MS * 1.6, ...rows.map((r) => r.parts.reduce((s, x) => s + x.ms, 0))) || 1
   return (
-    <div className="flex flex-col gap-4" role="img" aria-label={t("Gecikme bütçesi: aşama payları ve 1,5 sn hedef")}>
+    <div className="flex flex-col gap-4" role="img" aria-label={t("Gecikme bütçesi: aşama payları ve 2,5 sn hedef")}>
       {rows.map((r) => {
         const sum = r.parts.reduce((s, x) => s + x.ms, 0)
         return (
@@ -117,7 +117,7 @@ export function LatencyBudget({ pct: p }: { pct: VoiceCallStats["latency_pct"] }
           </div>
         )
       })}
-      <p className="text-xs text-muted-foreground">{t("Siyah çizgi: hedef 1,5 sn (kullanıcı susunca ilk ses).")}</p>
+      <p className="text-xs text-muted-foreground">{t("Siyah çizgi: hedef 2,5 sn (kullanıcı susunca ilk ses).")}</p>
     </div>
   )
 }
