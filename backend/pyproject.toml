@@ -34,6 +34,7 @@ dependencies = [
     "langchain-mcp-adapters==0.3.2",
     "k8s-agent-sandbox[async,grpc]==1.0.6",
     "dnspython>=2.9,<3",
+    "hvac==2.4.0",                 # kasa istemcisi (SG F1, ADR-091; Apache-2.0, yalnızca requests)
 ]
 
 [dependency-groups]

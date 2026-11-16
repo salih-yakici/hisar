@@ -46,6 +46,7 @@ BASELINE_LARGE_FILES: set[str] = set()   # §15 madde 4 kapandı (M6): 400 satı
 BASELINE_CORE_BUSINESS: set[str] = set()   # §15 madde 5 kapandı (M4): hisar_core'da iş kavramı yok
 CORE_INFRA = {"__init__.py", "archive.py", "body_limit.py", "config.py", "db.py", "errors.py", "identity.py", "jobs.py", "durable.py",
               "service_token.py", "tenant_assertion.py",          # SG F0.2: servis belirtecinin kurum eşi
+              "vault.py",                                         # SG F1: sır kasası portu (ADR-091)
               "objectstore.py",
               "limits", "log.py", "frontmatter.py", "metrics.py", "ratelimit.py", "secretbox.py", "text.py", "urls.py",
               "sealedbox.py",                                     # MP MK2: secretbox'ın asimetrik eşi (altyapı)

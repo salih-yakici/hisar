@@ -12,15 +12,46 @@ dosyasında dursa bile. Sunucuda her servise yalnızca kendi değişkenleri veri
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic.fields import FieldInfo
+from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
+
+from hisar_core.vault import OpenBaoSecrets, VaultConfig
 
 # Yerelde tek .env kaynağı infra/ altında; ortam değişkenleri her zaman önceliklidir.
 INFRA_DIR = Path(__file__).resolve().parents[2] / "infra"
 ENV_FILE = INFRA_DIR / ".env"
 
 
+@lru_cache
+def vault_values() -> dict[str, str]:
+    """Servisin kasadaki sırrı (SG F1, ADR-091), süreç başına bir kez; kasa yapılandırılmamışsa boş. Yapılandırılmış
+    ama ulaşılamıyorsa servis açılmaz (`VaultError`)."""
+    config = VaultConfig.from_env()
+    return OpenBaoSecrets(config).service_secrets() if config else {}
+
+
+class OpenBaoSettingsSource(PydanticBaseSettingsSource):
+    """Ayar alanlarını kasadan doldurur (anahtar = ortam değişkeni adı, ör. `LITELLM_MASTER_KEY`). Sıra: ortam >
+    kasa > .env dosyası — yerel test ve CI ortamla ezer; sunucuda uygulama sırrı yalnızca kasada."""
+
+    def get_field_value(self, field: FieldInfo, field_name: str) -> tuple[object, str, bool]:
+        return None, field_name, False
+
+    def __call__(self) -> dict[str, object]:
+        values = vault_values()
+        return {name: values[name.upper()] for name in self.settings_cls.model_fields if name.upper() in values}
+
+
 class CoreSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
+
+    @classmethod
+    def settings_customise_sources(cls, settings_cls: type[BaseSettings], init_settings: PydanticBaseSettingsSource,
+                                   env_settings: PydanticBaseSettingsSource,
+                                   dotenv_settings: PydanticBaseSettingsSource,
+                                   file_secret_settings: PydanticBaseSettingsSource
+                                   ) -> tuple[PydanticBaseSettingsSource, ...]:
+        return init_settings, env_settings, OpenBaoSettingsSource(settings_cls), dotenv_settings, file_secret_settings
 
     # Uygulama: hisar_app (RLS'e tabi, tablo sahibi değil — ADR-010)
     database_url: str | None = None
