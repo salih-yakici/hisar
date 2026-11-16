@@ -13,15 +13,14 @@ class RagServiceClient:
     def __init__(self, http: httpx.AsyncClient, base_url: str, token: str) -> None:
         self._http, self._url, self._token = http, base_url.rstrip("/"), token
 
-    async def search(self, tenant_id: UUID, collection_ids: list[UUID], query: str, groups: tuple[str, ...],
-                     top_k: int, caller_key: str) -> list[SearchHit]:
+    async def search(self, collection_ids: list[UUID], query: str, top_k: int, caller_key: str) -> list[SearchHit]:
         try:
             r = await self._http.post(
                 f"{self._url}/search",
                 # Sorgu gömmesi kurumun anahtarıyla: harcama kurumun takımına (ADR-009, M2 adım 5)
                 headers={"x-hisar-service-token": self._token, "x-hisar-caller-key": caller_key},
-                json={"tenant_id": str(tenant_id), "collection_ids": [str(c) for c in collection_ids],
-                      "query": query, "user_groups": list(groups), "top_k": top_k},
+                # Kurum ve gruplar rag-service'te anahtardan çözülür (SG F0): anahtar bu grup kümesiyle basılır
+                json={"collection_ids": [str(c) for c in collection_ids], "query": query, "top_k": top_k},
                 timeout=30.0,
             )
         except httpx.HTTPError as exc:

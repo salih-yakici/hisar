@@ -15,6 +15,7 @@ from modules.knowledge.adapters.pg_vector_index import PgVectorIndexScope
 from modules.knowledge.adapters.query_embedder import LiteLLMQueryEmbedder
 from modules.knowledge.adapters.rerankers import GatewayReranker, NoReranker
 from modules.knowledge.adapters.s3_raw import S3ObjectStore
+from modules.knowledge.api.deps import CALLER_KEY_HEADER
 from modules.knowledge.domain.search import ALL_LISTS, RankList, SearchQuery
 from modules.knowledge.ports import Reranker
 from modules.knowledge.services.collections_service import CollectionsService
@@ -42,7 +43,6 @@ def build_reranker(settings, http) -> RerankerFor:
     return lambda key: GatewayReranker(LiteLLMRerank(http, key, model, settings.rerank_timeout_s, *formats))
 
 
-CALLER_KEY_HEADER = "x-hisar-caller-key"
 
 
 def build_search_service(request: Request) -> SearchService:

@@ -24,5 +24,4 @@ class CollectionSearchService:
         if not await self._limiter.hit(f"search:{actor.tenant_id}", per_minute, 60):
             raise AppError("rate_limited", 429, "Dakikalık arama sınırı doldu")
         groups = search_groups(actor, collection)
-        return await self._gateway.search(actor.tenant_id, [collection.id], query, groups, top_k,
-                                          await self._keys.key(actor, groups))
+        return await self._gateway.search([collection.id], query, top_k, await self._keys.key(actor, groups))

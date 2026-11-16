@@ -1331,16 +1331,15 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 
 Yalnızca iç ağ: ters proxy izin listesinde yok. Her istek `X-Hisar-Service-Token` başlığı
 taşır (`RAG_SERVICE_TOKEN`, portal-api ve 1.5'te agent-service ile ortak sır); yoksa / yanlışsa
-`not_authenticated` (401). Çağıran servis `tenant_id` ve `user_groups`'u kendi doğruladığı
-kimlikten koyar — rag-service bunlara güvenir, bu yüzden dışarı açılmaz.
+`not_authenticated` (401). Kurum ve kullanıcı grupları **istek gövdesinden okunmaz** (SG F0): zorunlu
+`X-Hisar-Caller-Key` LiteLLM'de anahtarın kendisiyle doğrulanır (takım = kurum, kurum etkin; geçersizse 401 / 403),
+kurum ve gruplar (`metadata.user_groups`, biçim denetimli, en çok 20) bu anahtardan alınır.
 
 ```
 POST /search
 {
-  "tenant_id": "uuid",
   "collection_ids": ["uuid"],
   "query": "fesih ihbar süresi",
-  "user_groups": ["hukuk"],
   "top_k": 8
 }
 →
@@ -1359,8 +1358,9 @@ POST /search
 }
 ```
 
-`user_groups` zorunlu (boş liste = grupsuz kullanıcı). Servis hem koleksiyon ACL'ini hem parça
-ACL'ini uygular. `top_k` 1–50, kiracının `context_chunks` kısıtıyla tavanlanır. İsteğe bağlı
+Gruplar anahtardan (grubu olmayan anahtar = yalnızca herkese açık belgeler); portal "Arama dene" anahtarı o grup
+kümesiyle basılır. Geçiş için gövdede `tenant_id` gönderilirse anahtarın kurumuyla aynı olmalı, değilse `not_found`
+(404); gövdedeki `user_groups` yok sayılır. Servis hem koleksiyon ACL'ini hem parça ACL'ini uygular. `top_k` 1–50, kiracının `context_chunks` kısıtıyla tavanlanır. İsteğe bağlı
 `lists` (`vector`, `turkish`, `simple`; varsayılan üçü) yalnızca ölçüm içindir (`make eval-search`).
 Zorunlu `X-Hisar-Caller-Key`: sorgu gömmesi bu müşteri anahtarıyla yapılır (ADR-009; agent-service çağıranın
 anahtarı, portal "Arama dene" kurumun kısa ömürlü çağrı anahtarı — M2, ADR-061). Yoksa `validation_error` (422);

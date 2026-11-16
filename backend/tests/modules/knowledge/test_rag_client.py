@@ -8,7 +8,7 @@ import pytest
 from hisar_core.errors import AppError
 from modules.knowledge.adapters.rag_client import RagServiceClient
 
-T, C, D = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+C, D = uuid.uuid4(), uuid.uuid4()
 
 
 def _client(handler):
@@ -27,10 +27,10 @@ async def test_sends_contract_and_token():
                                                      "heading_path": ["B"], "page_from": 1, "page_to": 2,
                                                      "score": 0.1}]})
 
-    hits = await _client(handler).search(T, [C], "izin", ("ik",), 5, "sk-kurum")
+    hits = await _client(handler).search([C], "izin", 5, "sk-kurum")
     assert seen["url"] == "http://rag:8200/search" and seen["token"] == "tok" and seen["key"] == "sk-kurum"
-    assert seen["body"] == {"tenant_id": str(T), "collection_ids": [str(C)], "query": "izin",
-                            "user_groups": ["ik"], "top_k": 5}
+    # SG F0: kurum ve gruplar gövdede yok; rag-service anahtardan çözer
+    assert seen["body"] == {"collection_ids": [str(C)], "query": "izin", "top_k": 5}
     assert hits[0].document_id == D and hits[0].heading_path == ("B",)
 
 
@@ -38,7 +38,7 @@ async def test_sends_contract_and_token():
                                          (502, "search_unavailable")])
 async def test_error_mapping(status, code):
     with pytest.raises(AppError) as e:
-        await _client(lambda r: httpx.Response(status, json={})).search(T, [C], "x", (), 8, "sk-kurum")
+        await _client(lambda r: httpx.Response(status, json={})).search([C], "x", 8, "sk-kurum")
     assert e.value.code == code
 
 
@@ -47,5 +47,5 @@ async def test_connection_error_is_search_unavailable():
         raise httpx.ConnectError("yok")
 
     with pytest.raises(AppError) as e:
-        await _client(handler).search(T, [C], "x", (), 8, "sk-kurum")
+        await _client(handler).search([C], "x", 8, "sk-kurum")
     assert e.value.code == "search_unavailable"

@@ -2,12 +2,25 @@
 yalnızca portal-api ve agent-service çağırır (servis belirteci, docs/03)."""
 from fastapi import Request
 
+from hisar_core.errors import AppError
 from hisar_core.service_token import require_service_token
 from modules.knowledge.services.search_service import SearchService
+from modules.platform.contract import ApiKeyIdentity
+
+CALLER_KEY_HEADER = "x-hisar-caller-key"
 
 
 async def require_service(request: Request) -> None:
     await require_service_token(lambda: request.app.state.service_token)(request)
+
+
+async def get_caller(request: Request) -> ApiKeyIdentity:
+    """Çağıranın müşteri anahtarı (SG F0): kurum ve kullanıcı grupları buradan; LiteLLM'de anahtarın kendisiyle
+    doğrulanır (takım = kurum, kurum etkin). İstek gövdesindeki kuruma ya da gruplara güvenilmez."""
+    key = request.headers.get(CALLER_KEY_HEADER, "").strip()
+    if not key:
+        raise AppError("validation_error", 422, "Çağıranın anahtarı (X-Hisar-Caller-Key) gerekli")
+    return await request.app.state.api_keys.authenticate(key)
 
 
 def get_search_service(request: Request) -> SearchService:

@@ -166,10 +166,10 @@ class IngestQueue(Protocol):
 
 
 class SearchGateway(Protocol):
-    """rag-service (docs/03). Kiracı, koleksiyon ve grup süzgeci karşı tarafta da uygulanır."""
+    """rag-service (docs/03). Kurum ve gruplar karşı tarafta `caller_key`'den çözülür (SG F0); anahtar o grup
+    kümesiyle basılmış olmalı (`SearchKeys`)."""
 
-    async def search(self, tenant_id: UUID, collection_ids: list[UUID], query: str, groups: tuple[str, ...],
-                     top_k: int, caller_key: str) -> list[SearchHit]:
+    async def search(self, collection_ids: list[UUID], query: str, top_k: int, caller_key: str) -> list[SearchHit]:
         """Sorgu gömmesi `caller_key` ile (harcama kuruma). Ulaşılamazsa AppError(search_unavailable)."""
         ...
 

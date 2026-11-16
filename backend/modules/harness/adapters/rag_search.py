@@ -21,8 +21,8 @@ class RagSearch:
                 f"{self._url}/search",
                 # Çağıranın anahtarı: sorgu gömmesinin harcaması kiracıya yazılır (ADR-009)
                 headers={"x-hisar-service-token": self._token, "x-hisar-caller-key": caller.key},
-                json={"tenant_id": str(caller.tenant_id), "collection_ids": [str(c) for c in collection_ids],
-                      "query": query, "user_groups": list(caller.user_groups), "top_k": top_k},
+                # Kurum ve gruplar rag-service'te anahtardan çözülür (SG F0); gövdede yok
+                json={"collection_ids": [str(c) for c in collection_ids], "query": query, "top_k": top_k},
                 timeout=30.0,
             )
         except httpx.HTTPError as exc:

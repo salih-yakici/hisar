@@ -7,10 +7,12 @@ import pytest
 from apps.rag_service.config import get_rag_settings
 from apps.rag_service.main import create_app
 from hisar_core.errors import AppError
-from modules.knowledge.api.deps import get_search_service
+from modules.knowledge.api.deps import get_caller, get_search_service
 from modules.knowledge.domain.search import Hit, RankList
+from modules.platform.contract import ApiKeyIdentity
 
 TOKEN = "test-servis-belirteci"
+TENANT = uuid.uuid4()
 
 
 class FakeService:
@@ -29,13 +31,14 @@ def svc(monkeypatch):
     fake = FakeService()
     app = create_app()
     app.dependency_overrides[get_search_service] = lambda: fake
+    # Çağıranın anahtarı (SG F0): kurum ve gruplar buradan; LiteLLM doğrulaması burada sahte
+    app.dependency_overrides[get_caller] = lambda: ApiKeyIdentity("sk-k", TENANT, "team-acme", None, {"user_groups": ["ik"]})
     yield app, fake
     get_rag_settings.cache_clear()
 
 
 def _body(**kw):
-    return {"tenant_id": str(uuid.uuid4()), "collection_ids": [str(uuid.uuid4())], "query": " yıllık  izin ",
-            "user_groups": ["ik"]} | kw
+    return {"collection_ids": [str(uuid.uuid4())], "query": " yıllık  izin "} | kw
 
 
 async def _post(app, body, token=TOKEN):
@@ -60,15 +63,45 @@ async def test_search_returns_contract_shape(svc):
     assert chunk["filename"] == "izin.md" and chunk["heading_path"] == ["İzin", "Madde 3"]
     assert set(chunk) == {"content", "document_id", "filename", "heading_path", "page_from", "page_to", "score"}
     q = fake.queries[0]
-    assert q.text == "yıllık izin" and q.user_groups == ("ik",) and q.top_k == 8
+    assert q.text == "yıllık izin" and q.user_groups == ("ik",) and q.top_k == 8 and q.tenant_id == TENANT
     assert q.lists == (RankList.VECTOR, RankList.TURKISH, RankList.SIMPLE)
 
 
-async def test_user_groups_is_mandatory(svc):
-    app, _ = svc
-    body = _body()
-    del body["user_groups"]
-    assert (await _post(app, body)).status_code == 422
+async def test_tenant_and_groups_come_from_the_caller_key_not_the_body(svc):
+    """SG F0: gövdedeki gruplar yok sayılır; gövdede başka kurum varsa varlık sızdırmadan 404, aramaya gidilmez."""
+    app, fake = svc
+    r = await _post(app, _body(user_groups=["yonetim", "hukuk"]))
+    assert r.status_code == 200 and fake.queries[-1].user_groups == ("ik",)
+    r = await _post(app, _body(tenant_id=str(uuid.uuid4())))
+    assert (r.status_code, r.json()["error"]["code"]) == (404, "not_found") and len(fake.queries) == 1
+    assert (await _post(app, _body(tenant_id=str(TENANT)))).status_code == 200      # geçiş: aynı kurum kabul
+
+
+async def test_caller_key_is_required_and_verified(monkeypatch):
+    """Anahtar başlığı yoksa 422; anahtar LiteLLM'de doğrulanır (kurum = takım), geçersizse aramaya gidilmez."""
+    monkeypatch.setenv("RAG_SERVICE_TOKEN", TOKEN)
+    get_rag_settings.cache_clear()
+    fake, seen = FakeService(), []
+
+    class Keys:
+        async def authenticate(self, key):
+            seen.append(key)
+            if key != "sk-gecerli":
+                raise AppError("invalid_api_key", 401, "API anahtarı geçersiz")
+            return ApiKeyIdentity(key, TENANT, "team-acme", None, {"user_groups": ["ik", "Kötü grup!"]})
+    app = create_app()
+    app.state.api_keys = Keys()
+    app.dependency_overrides[get_search_service] = lambda: fake
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://rag") as c:
+        def post(key):
+            headers = {"x-hisar-service-token": TOKEN} | ({"x-hisar-caller-key": key} if key else {})
+            return c.post("/search", json=_body(), headers=headers)
+        assert (await post(None)).status_code == 422
+        assert (await post("sk-sahte")).status_code == 401 and fake.queries == []
+        assert (await post("sk-gecerli")).status_code == 200
+    assert seen == ["sk-sahte", "sk-gecerli"]
+    assert fake.queries[0].tenant_id == TENANT and fake.queries[0].user_groups == ("ik",)   # biçimsiz grup düşer
+    get_rag_settings.cache_clear()
 
 
 @pytest.mark.parametrize("override", [{"query": "   "}, {"top_k": 0}, {"top_k": 51}, {"lists": []},

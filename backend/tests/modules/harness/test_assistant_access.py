@@ -54,8 +54,8 @@ def test_manager_flag_only_from_portal_chat_key():
             self.meta = meta
 
         async def authenticate(self, key):
-            from types import SimpleNamespace
-            return SimpleNamespace(tenant_id=TENANT, alias="a", team_id="t", metadata=self.meta)
+            from modules.platform.contract import ApiKeyIdentity
+            return ApiKeyIdentity(key, TENANT, "t", "a", self.meta)
 
     import asyncio
     portal = asyncio.run(CallerService(Keys({"purpose": "portal-chat", "manager": True})).authenticate("k"))
@@ -79,8 +79,8 @@ def test_task_key_carries_owner_identity_and_task():
             self.meta = meta
 
         async def authenticate(self, key):
-            from types import SimpleNamespace
-            return SimpleNamespace(tenant_id=TENANT, alias="a", team_id="t", metadata=self.meta)
+            from modules.platform.contract import ApiKeyIdentity
+            return ApiKeyIdentity(key, TENANT, "t", "a", self.meta)
 
     tid = str(uuid.uuid4())
     task = asyncio.run(CallerService(Keys({"purpose": "task", "user": "kc-1", "manager": True, "task_id": tid,
@@ -128,8 +128,8 @@ def test_task_level_only_from_task_key():
             self.meta = meta
 
         async def authenticate(self, key):
-            from types import SimpleNamespace
-            return SimpleNamespace(tenant_id=TENANT, alias="a", team_id="t", metadata=self.meta)
+            from modules.platform.contract import ApiKeyIdentity
+            return ApiKeyIdentity(key, TENANT, "t", "a", self.meta)
 
     task = asyncio.run(CallerService(Keys({"purpose": "task", "task_level": 2})).authenticate("k"))
     api = asyncio.run(CallerService(Keys({"task_level": 2})).authenticate("k"))

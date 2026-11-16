@@ -6,7 +6,7 @@ from .conftest import CSRF, sign_in
 from .test_documents_api import _admin, _collection
 
 
-async def test_admin_searches_with_collection_groups(client, idp, world, search):
+async def test_admin_searches_with_collection_groups(client, idp, world, search, gateway):
     t = await _admin(client, idp, world, groups=("yonetim",))
     world.team_ids[t.id] = "team-acme"
     col = await _collection(client, "İK", ["ik"])
@@ -15,12 +15,14 @@ async def test_admin_searches_with_collection_groups(client, idp, world, search)
     chunk = r.json()["chunks"][0]
     assert chunk["filename"] == "izin.md" and chunk["heading_path"] == ["İzin", "Madde 3"]
     call = search.calls[0]
-    assert call["tenant_id"] == t.id and [str(c) for c in call["collection_ids"]] == [col["id"]]
-    assert call["groups"] == ("yonetim", "ik") and call["top_k"] == 8     # yönetici koleksiyonun tümünü görür
+    assert [str(c) for c in call["collection_ids"]] == [col["id"]] and call["top_k"] == 8
     assert call["caller_key"].startswith("sk-")       # M2 adım 5 (K7a): kurumun çağrı anahtarı, sistem anahtarı değil
+    # SG F0: kurum ve gruplar istekte değil anahtarda; yönetici koleksiyonun tümünü görür
+    assert gateway.chat_secrets[call["caller_key"]][1] == ("yonetim", "ik")
+    assert "tenant_id" not in call and "groups" not in call
 
 
-async def test_member_searches_with_own_groups_and_hidden_is_404(client, idp, world, search):
+async def test_member_searches_with_own_groups_and_hidden_is_404(client, idp, world, search, gateway):
     t = await _admin(client, idp, world)
     world.team_ids[t.id] = "team-acme"
     gizli = await _collection(client, "Hukuk", ["hukuk"])
@@ -30,7 +32,7 @@ async def test_member_searches_with_own_groups_and_hidden_is_404(client, idp, wo
     r = await client.post(f"/collections/{gizli['id']}/search", json={"query": "fesih"}, headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (404, "not_found")
     r = await client.post(f"/collections/{genel['id']}/search", json={"query": "fesih"}, headers=CSRF)
-    assert r.status_code == 200 and search.calls[-1]["groups"] == ("ik",)
+    assert r.status_code == 200 and gateway.chat_secrets[search.calls[-1]["caller_key"]][1] == ("ik",)
     assert len(search.calls) == 1                                         # gizli koleksiyon rag'e hiç gitmedi
 
 

@@ -19,6 +19,8 @@ from hisar_core.errors import AppError
 from hisar_core.jobs import Job, Jobs
 from hisar_core.limits import Limit
 
+_GROUP = re.compile(r"[a-z0-9][a-z0-9_-]{0,40}")     # ACL grup adı (anahtar üst verisi)
+
 
 class TenantLimits(Protocol):
     async def get(self, tenant_id: UUID, limit: Limit) -> int:
@@ -44,6 +46,16 @@ class ApiKeyIdentity:
     alias: str | None
     metadata: Mapping[str, Any]
     budget_exhausted: bool = False     # anahtarın kendi bütçesi doldu (LiteLLM'siz yollar önceden bakar, ADR-089 ek 4)
+
+    @property
+    def user_groups(self) -> tuple[str, ...]:
+        """Anahtarın kullanıcı grupları (ACL): `metadata.user_groups` yalnızca master key'le yazılır (portal sohbet,
+        görev, "Arama dene" anahtarı); biçim denetlenir, en çok 20. Grubu olmayan anahtar: boş (yalnızca herkese açık
+        belgeler). Kurum ve gruplar iç uçlarda istek gövdesinden değil buradan okunur (SG F0)."""
+        raw = self.metadata.get("user_groups")
+        if not isinstance(raw, list):
+            return ()
+        return tuple(g for g in raw if isinstance(g, str) and _GROUP.fullmatch(g))[:20]
 
 
 class ApiKeys(Protocol):
