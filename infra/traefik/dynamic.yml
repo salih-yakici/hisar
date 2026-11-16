@@ -35,6 +35,16 @@ http:
 {{- range $ip := splitList "," (env "OPS_ALLOWED_IPS") }}
           - "{{ trim $ip }}"
 {{- end }}
+{{- if and (env "TRUSTED_PROXY_IPS") (ne (env "TRUSTED_PROXY_MODE") "proxy") }}
+        # SG F0.4 (B7): WAF arkasında bağlantının kaynağı WAF'tır (özel ağ: listeye hep uyar). İstemci, WAF'ın eklediği
+        # X-Forwarded-For'dan okunur: sağdan güvenilen WAF'lar atlanır, ilk kalan adres listeyle karşılaştırılır.
+        # Sunucuda OPS_ALLOWED_IPS operatörlerin GENEL çıkış adresleri / VPN olmalı (özel aralıklar artık işe yaramaz).
+        ipStrategy:
+          excludedIPs:
+{{- range $ip := splitList "," (env "TRUSTED_PROXY_IPS") }}
+            - "{{ trim $ip }}"
+{{- end }}
+{{- end }}
     # Sohbet isteği gövdesi: uzun konuşma geçmişi dahil 10 MB yeter (girdi tokeni kısıtı ayrıca)
     chat-body-limit:
       buffering:

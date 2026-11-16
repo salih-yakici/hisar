@@ -114,6 +114,16 @@ def test_ops_console_routes_match_ops_app_and_stay_narrow(monkeypatch):
         assert "ops-ip-allow" in block.split("service:")[0], router
 
 
+
+def test_ops_allowlist_reads_client_behind_trusted_waf():
+    """SG F0.4 (B7): WAF arkasında kaynak WAF'ın iç adresi; liste istemciyi X-Forwarded-For'dan, güvenilen WAF'ları
+    atlayarak okur. L4 geçişte (PROXY protokolü) bağlantı adresi zaten istemcidir, strateji eklenmez."""
+    text = DYNAMIC.read_text()
+    block = text[text.index("    ops-ip-allow:\n"): text.index("    chat-body-limit:")]
+    assert '{{- if and (env "TRUSTED_PROXY_IPS") (ne (env "TRUSTED_PROXY_MODE") "proxy") }}' in block
+    assert "ipStrategy:\n          excludedIPs:" in block and '(env "TRUSTED_PROXY_IPS")' in block
+
+
 def test_agent_protocol_face_exposes_only_threads():
     """H20 adım 8e (K9): api.* üzerinde /agent yalnızca thread ve thread koşusu uçları; agent-service'in bütün
     /threads uçlarına ulaşır, iç uçlara (/runs, /assistants, /metrics) ulaşmaz."""
