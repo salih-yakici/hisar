@@ -401,8 +401,20 @@ yalnızca bu uca yetkili **acil durum kimliği** kurar (AppRole `break-glass`, y
 `127.0.0.1/32`); `make bao-root` bu kimlik + kurtarma anahtarlarının yeter sayısıyla yeni kök üretir. Kurulum dosyası
 (kurtarma anahtarları + acil durum kimliği) ikisi birlikte gereklidir.
 
-**Yedek.** `make bao-snapshot` → `infra/backups/openbao-<zaman>.snap` (şifreli; kilit anahtarı olmadan açılmaz).
-Geri yükleme: aynı kilit anahtarıyla `bao operator raft snapshot restore` (kök belirteciyle).
+**Yedek.** `make bao-snapshot` → `infra/backups/openbao-<zaman>.snap` (şifreli; kilit anahtarı olmadan açılmaz). Kök
+gerekmez: yalnızca anlık görüntü yetkili **yedek kimliği** (AppRole `backup`, kapsayıcı içinden; `make bao-bootstrap`
+kurar). Geri yükleme: aynı kilit anahtarıyla `bao operator raft snapshot restore -force` (kök belirteciyle).
+
+**Kilit anahtarı emaneti ve tatbikat (geri dönüşün tek yolu).** Kilit anahtarı kaybolursa kasa ve bütün anlık
+görüntüler okunamaz; kurtarma anahtarları veriyi açmaz. Yeniden üretilebilenler (servis belirteçleri, kendi
+parolalarımız, geçici DB kullanıcıları) yeni kasayla döner; transit anahtarlarıyla şifrelenmiş müşteri sırları
+döner**mez** (müşteri yeniden girer). Bu yüzden:
+- `make bao-seal-export` → `infra/secrets/openbao-seal-<tarih>.enc`: anahtar parolayla şifreli (scrypt + AES-GCM, parola
+  en az 16 karakter, `BAO_SEAL_PASSPHRASE` ya da sorulur). Dosya **iki ayrı çevrimdışı yere** (ör. kasa dolabı ve
+  banka kiralık kasası); parola dosyayla aynı yerde tutulmaz. Sunucudan silinir. Kilit anahtarı döndürülünce yenilenir.
+- `make bao-restore-verify` (ayda bir): son anlık görüntüyü emanetteki anahtarla yalıtılmış geçici kasada
+  (`infra/openbao/verify.compose.yml`) açar, acil durum kimliğiyle girişi dener, geçici volume'ları siler. Canlı kasaya
+  dokunmaz. Sonuç çalışma günlüğüne yazılır.
 
 **İzleme.** Prometheus `openbao` işi (`/v1/sys/metrics`); alarmlar `OpenBaoDown`, `OpenBaoSealed`. Denetim kaydı
 (her istek, değerler HMAC'li) stdout → Alloy → Loki (`{container="openbao"}`). `make bao-status`.

@@ -6,6 +6,11 @@
   root-revoke    kök belirtecini iptal eder (dosyadaki kurtarma anahtarları kalır)
   root-generate  kurtarma anahtarlarıyla yeni kök belirteci üretir (dosyaya yazar)
   snapshot       gömülü depolamanın anlık görüntüsü → infra/backups/openbao-<zaman>.snap
+  seal-export    kilit anahtarının parolayla şifreli emaneti → infra/secrets/openbao-seal-<tarih>.enc (çevrimdışına)
+  restore-verify son anlık görüntüyü emanetteki anahtarla geçici kasada açar (tatbikat; canlıya dokunmaz)
+
+seal-export / restore-verify `cryptography` ister: Makefile backend ortamıyla çalıştırır (uv run). Parola
+`BAO_SEAL_PASSPHRASE`'ten ya da sorulur; ekrana basılmaz.
 """
 from __future__ import annotations
 
@@ -119,8 +124,11 @@ def bootstrap() -> None:
         bao.run("policy", "delete", p)
     roles = bao.run("list", "-format=json", "auth/approle/role", check=False)
     for role in (json.loads(roles) if roles.strip() else []):
-        if role not in services and role != BREAK_GLASS:
+        if role not in services and role not in LOCAL_ROLES:
             bao.run("delete", f"auth/approle/role/{role}")
+    data = _read_init()
+    data["backup"] = _local_identity(bao, BACKUP)                       # make bao-snapshot kök olmadan
+    _write_init(data)
     print(f">> Kasa hazır: {len(services)} servis politikası ve AppRole; KV `{settings['mount']}/`, transit, "
           f"veritabanı motoru, denetim kaydı.")
 
@@ -138,14 +146,33 @@ path "sys/generate-root-token/update" {
 """
 
 
-def _break_glass(bao: Bao) -> dict:
-    bao.run("policy", "write", BREAK_GLASS, "-", stdin=BREAK_GLASS_POLICY)
-    bao.run("write", f"auth/approle/role/{BREAK_GLASS}", f"token_policies={BREAK_GLASS}", "token_ttl=15m",
+BACKUP = "backup"
+BACKUP_POLICY = """# Üretildi: bao_admin.py (yedek: yalnızca gömülü depolamanın anlık görüntüsü)
+path "sys/storage/raft/snapshot" {
+  capabilities = ["read"]
+}
+"""
+LOCAL_ROLES = {BREAK_GLASS: BREAK_GLASS_POLICY, BACKUP: BACKUP_POLICY}   # yalnızca kapsayıcının içinden
+
+
+def _local_identity(bao: Bao, name: str) -> dict:
+    bao.run("policy", "write", name, "-", stdin=LOCAL_ROLES[name])
+    bao.run("write", f"auth/approle/role/{name}", f"token_policies={name}", "token_ttl=15m",
             "token_max_ttl=1h", "secret_id_ttl=0", "secret_id_bound_cidrs=127.0.0.1/32",
             "token_bound_cidrs=127.0.0.1/32", "token_no_default_policy=true")
-    role_id = bao.json("read", f"auth/approle/role/{BREAK_GLASS}/role-id")["data"]["role_id"]
-    secret_id = bao.json("write", "-f", f"auth/approle/role/{BREAK_GLASS}/secret-id")["data"]["secret_id"]
+    role_id = bao.json("read", f"auth/approle/role/{name}/role-id")["data"]["role_id"]
+    secret_id = bao.json("write", "-f", f"auth/approle/role/{name}/secret-id")["data"]["secret_id"]
     return {"role_id": role_id, "secret_id": secret_id}
+
+
+def _break_glass(bao: Bao) -> dict:
+    return _local_identity(bao, BREAK_GLASS)
+
+
+def _login(identity: dict) -> Bao:
+    login = json.loads(Bao().run("write", "-format=json", "auth/approle/login", f"role_id={identity['role_id']}",
+                                 "secret_id=-", stdin=identity["secret_id"]))
+    return Bao(login["auth"]["client_token"])
 
 
 def root_revoke() -> None:
@@ -164,9 +191,7 @@ def root_generate() -> None:
     glass = data.get("break_glass") or {}
     if not glass:
         raise SystemExit("HATA: acil durum kimliği yok (kök iptal edilmeden önce make bao-root-revoke kurar)")
-    login = json.loads(Bao().run("write", "-format=json", "auth/approle/login", f"role_id={glass['role_id']}",
-                                 "secret_id=-", stdin=glass["secret_id"]))
-    bao = Bao(login["auth"]["client_token"])
+    bao = _login(glass)
     otp = bao.run("operator", "generate-root", "-generate-otp").strip()
     nonce, encoded = bao.json("operator", "generate-root", "-init", f"-otp={otp}")["nonce"], ""
     for key in data["recovery_keys_b64"][:RECOVERY_THRESHOLD]:
@@ -179,21 +204,138 @@ def root_generate() -> None:
 
 
 def snapshot() -> None:
-    bao = Bao(_root())
+    backup = _read_init().get("backup")
+    if not backup:
+        raise SystemExit("HATA: yedek kimliği yok (make bao-bootstrap kurar)")
+    bao = _login(backup)
     bao.run("operator", "raft", "snapshot", "save", "/tmp/hisar.snap")
     out = INFRA / "backups" / f"openbao-{time.strftime('%Y%m%d-%H%M%S')}.snap"
     out.parent.mkdir(exist_ok=True)
     compose = shlex.split(os.environ.get("COMPOSE", "docker compose --env-file .env -f compose.yml"))
     with open(out, "wb") as f:
         subprocess.run([*compose, "exec", "-T", "openbao", "cat", "/tmp/hisar.snap"], stdout=f, check=True, cwd=INFRA)
-    bao.run("operator", "raft", "snapshot", "inspect", "/tmp/hisar.snap")
     subprocess.run([*compose, "exec", "-T", "openbao", "rm", "-f", "/tmp/hisar.snap"], check=True, cwd=INFRA)
     os.chmod(out, 0o600)
+    if out.stat().st_size < 1024:
+        raise SystemExit(f"HATA: anlık görüntü boş ya da eksik: {out.name}")
     print(f">> Anlık görüntü: {out.relative_to(INFRA)} (şifreli; kilit anahtarı OLMADAN açılmaz — anahtarı ayrı sakla)")
 
 
+SEAL_KEY_ID = "hisar-seal-1"              # bao.hcl current_key_id ile aynı
+VERIFY = ["docker", "compose", "-f", str(HERE / "verify.compose.yml")]
+
+
+def _passphrase(confirm: bool) -> str:
+    import getpass
+    value = os.environ.get("BAO_SEAL_PASSPHRASE") or getpass.getpass("Emanet parolası: ")
+    if confirm and not os.environ.get("BAO_SEAL_PASSPHRASE") and getpass.getpass("Tekrar: ") != value:
+        raise SystemExit("HATA: parolalar uyuşmadı")
+    if len(value) < 16:
+        raise SystemExit("HATA: emanet parolası en az 16 karakter olmalı")
+    return value
+
+
+def _kdf(passphrase: str, salt: bytes) -> bytes:
+    from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
+    return Scrypt(salt=salt, length=32, n=2**17, r=8, p=1).derive(passphrase.encode())
+
+
+def seal_escrow(key: bytes, passphrase: str) -> dict:
+    """Kilit anahtarının emaneti: scrypt + AES-GCM; bağlam anahtar kimliği. Parmak izi doğrulama içindir."""
+    import base64
+    import hashlib
+
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    salt, nonce = os.urandom(16), os.urandom(12)
+    sealed = AESGCM(_kdf(passphrase, salt)).encrypt(nonce, key, SEAL_KEY_ID.encode())
+    enc = {k: base64.b64encode(v).decode() for k, v in (("salt", salt), ("nonce", nonce), ("ct", sealed))}
+    return {"v": 1, "key_id": SEAL_KEY_ID, "kdf": "scrypt-n17-r8-p1", **enc,
+            "fingerprint": hashlib.sha256(key).hexdigest()[:16]}
+
+
+def open_escrow(escrow: dict, passphrase: str) -> bytes:
+    import base64
+    import hashlib
+
+    from cryptography.exceptions import InvalidTag
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    try:
+        key = AESGCM(_kdf(passphrase, base64.b64decode(escrow["salt"]))).decrypt(
+            base64.b64decode(escrow["nonce"]), base64.b64decode(escrow["ct"]), escrow["key_id"].encode())
+    except InvalidTag:
+        raise SystemExit("HATA: emanet çözülemedi (parola yanlış ya da dosya bozuk)") from None
+    if hashlib.sha256(key).hexdigest()[:16] != escrow["fingerprint"]:
+        raise SystemExit("HATA: emanetin parmak izi tutmuyor")
+    return key
+
+
+def _live_seal_key() -> bytes:
+    compose = shlex.split(os.environ.get("COMPOSE", "docker compose --env-file .env -f compose.yml"))
+    r = subprocess.run([*compose, "run", "--rm", "--no-deps", "-T", "--entrypoint", "cat", "openbao-seal-init",
+                        "/openbao/seal/key"], capture_output=True, check=False, cwd=INFRA)
+    if r.returncode != 0 or len(r.stdout) != 32:
+        raise SystemExit("HATA: kilit anahtarı okunamadı (baoseal volume'u; make up)")
+    return r.stdout
+
+
+def seal_export() -> None:
+    escrow = seal_escrow(_live_seal_key(), _passphrase(confirm=True))
+    out = INIT_FILE.parent / f"openbao-seal-{time.strftime('%Y%m%d')}.enc"
+    out.parent.mkdir(mode=0o700, exist_ok=True)
+    fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(escrow, f, indent=2)
+    print(f">> Emanet: {out.relative_to(INFRA)} (parmak izi {escrow['fingerprint']}). İki ayrı çevrimdışı yere taşı; "
+          f"parolayı dosyayla aynı yerde tutma. Sonra make bao-restore-verify.")
+
+
+def _verify(*args: str, stdin: bytes | None = None, check: bool = True) -> str:
+    r = subprocess.run([*VERIFY, *args], input=stdin, capture_output=True, check=False, cwd=HERE)
+    if check and r.returncode != 0:
+        raise SystemExit(f"HATA: tatbikat ({' '.join(args[:2])}): {r.stderr.decode(errors='replace').strip()[:300]}")
+    return r.stdout.decode(errors="replace")
+
+
+def restore_verify() -> None:
+    snaps = sorted((INFRA / "backups").glob("openbao-*.snap"))
+    escrows = sorted(INIT_FILE.parent.glob("openbao-seal-*.enc"))
+    if not snaps or not escrows:
+        raise SystemExit("HATA: anlık görüntü (make bao-snapshot) ya da emanet (make bao-seal-export) yok")
+    glass = _read_init().get("break_glass") or {}
+    key = open_escrow(json.loads(escrows[-1].read_text()), _passphrase(confirm=False))
+    try:
+        _verify("--profile", "load", "run", "--rm", "-T", "seal-load", stdin=key)
+        _verify("up", "-d", "openbao")
+
+        def bao(*a: str, **kw) -> str:
+            return _verify("exec", "-T", "openbao", "bao", *a, **kw)
+        for _ in range(30):
+            if '"initialized"' in bao("status", "-format=json", check=False):
+                break
+            time.sleep(1)
+        temp = json.loads(bao("operator", "init", "-format=json", "-recovery-shares=1", "-recovery-threshold=1"))
+        _verify("exec", "-T", "openbao", "sh", "-c", "cat > /tmp/restore.snap", stdin=snaps[-1].read_bytes())
+        r = subprocess.run([*VERIFY, "exec", "-T", "-e", "BAO_TOKEN", "openbao", "bao", "operator", "raft", "snapshot",
+                            "restore", "-force", "/tmp/restore.snap"], capture_output=True, check=False, cwd=HERE,
+                           env={**os.environ, "BAO_TOKEN": temp["root_token"]})
+        if r.returncode != 0:
+            raise SystemExit(f"HATA: anlık görüntü geri yüklenemedi: {r.stderr.decode(errors='replace')[:300]}")
+        time.sleep(3)
+        status = json.loads(bao("status", "-format=json", check=False) or "{}")
+        if status.get("sealed", True):
+            raise SystemExit("HATA: geri yüklenen kasa emanetteki anahtarla açılmadı")
+        ok = "kilit açık"
+        if glass:
+            login = bao("write", "-format=json", "auth/approle/login", f"role_id={glass['role_id']}", "secret_id=-",
+                        stdin=glass["secret_id"].encode(), check=False)
+            ok += ", acil durum kimliğiyle giriş " + ("başarılı" if '"client_token"' in login else "BAŞARISIZ")
+        print(f">> Tatbikat: {snaps[-1].name} + {escrows[-1].name} → {ok}.")
+    finally:
+        _verify("down", "-v", "--remove-orphans", check=False)
+
+
 COMMANDS = {"init": init, "bootstrap": bootstrap, "root-revoke": root_revoke, "root-generate": root_generate,
-            "snapshot": snapshot}
+            "snapshot": snapshot, "seal-export": seal_export, "restore-verify": restore_verify}
 
 if __name__ == "__main__":
     if len(sys.argv) != 2 or sys.argv[1] not in COMMANDS:
