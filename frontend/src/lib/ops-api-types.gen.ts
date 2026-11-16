@@ -700,6 +700,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ops/wait-phrases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Phrases */
+        get: operations["list_phrases_ops_wait_phrases_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops/wait-phrases/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Phrase */
+        put: operations["update_phrase_ops_wait_phrases__kind__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1498,6 +1532,32 @@ export interface components {
             name: string;
             /** Url */
             url: string;
+        };
+        /** OpsWaitPhraseIn */
+        OpsWaitPhraseIn: {
+            /** Phrases */
+            phrases: string[];
+            /** Status */
+            status?: string | null;
+        };
+        /** OpsWaitPhraseOut */
+        OpsWaitPhraseOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "documents" | "system" | "calculation" | "code" | "web" | "delegate" | "memory" | "general" | "waiting" | "silence" | "farewell";
+            /** Phrases */
+            phrases: string[];
+            /** Status */
+            status: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Updated By */
+            updated_by: string;
         };
         /** RecentErrorOut */
         RecentErrorOut: {
@@ -2836,6 +2896,61 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_phrases_ops_wait_phrases_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsWaitPhraseOut"][];
+                };
+            };
+        };
+    };
+    update_phrase_ops_wait_phrases__kind__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "documents" | "system" | "calculation" | "code" | "web" | "delegate" | "memory" | "general" | "waiting" | "silence" | "farewell";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsWaitPhraseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsWaitPhraseOut"];
+                };
             };
             /** @description Validation Error */
             422: {

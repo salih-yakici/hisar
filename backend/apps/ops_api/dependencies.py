@@ -62,7 +62,10 @@ from modules.platform.services.ops_sso import OpsSsoService
 from modules.platform.services.provisioning import ProvisioningService
 from modules.studio.adapters.pg_catalog_store import PgTemplateCatalogStore
 from modules.studio.adapters.pg_tables import PgStudioTables
+from modules.studio.adapters.pg_wait_phrases import PgCentralWaitPhrases
+from modules.studio.contract import CentralWaitPhrasesAdmin
 from modules.studio.services.template_catalog import TemplateCatalogService
+from modules.studio.services.wait_phrases import CentralWaitPhrasesService
 from modules.voice.adapters.pg_central_lexicon import PgCentralLexiconStore
 from modules.voice.contract import CentralLexiconAdmin
 from modules.voice.services.central_lexicon_service import CentralLexiconService
@@ -238,3 +241,8 @@ def get_ops_capacity(request: Request) -> OpsCapacityService:
 def get_central_lexicon(request: Request) -> CentralLexiconAdmin:
     """Merkezi telaffuz sözlüğü (ADR-088 ek): yazma `hisar_ops` ile, işlem kaydıyla."""
     return CentralLexiconService(PgCentralLexiconStore(request.app.state.ops_engine))
+
+
+def get_central_wait_phrases(request: Request) -> CentralWaitPhrasesAdmin:
+    """Bekleme ifadeleri (göç 0096): merkezi varsayılanlar, yazma `hisar_ops` ile."""
+    return CentralWaitPhrasesService(PgCentralWaitPhrases(request.app.state.ops_engine))

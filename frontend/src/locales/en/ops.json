@@ -388,5 +388,8 @@
   "Henüz kayıt yok. İlk okunuşu yukarıdan ekle; bütün kurumlarda geçerli olur.": "No entries yet. Add the first reading above; it applies to every organization.",
   "Aramaya uyan kayıt yok. Aramayı ya da alanı değiştir.": "No entries match. Change the search or the domain.",
   "Çekimli biçimleri de yakalar": "Also catches inflected forms",
-  "Bütün kurumlarda seslendirmede geçerli okunuşlar: kısaltmalar, kurum adları, finans ve hukuk terimleri, birimler. Değişiklik en geç bir dakikada geçerli olur.": "Readings used in speech for every organization: abbreviations, institution names, finance and legal terms, units. Changes take effect within a minute."
+  "Bütün kurumlarda seslendirmede geçerli okunuşlar: kısaltmalar, kurum adları, finans ve hukuk terimleri, birimler. Değişiklik en geç bir dakikada geçerli olur.": "Readings used in speech for every organization: abbreviations, institution names, finance and legal terms, units. Changes take effect within a minute.",
+  "Bekleme ifadeleri": "Wait phrases",
+  "Asistan bir araç kullanırken yazı modunda durum satırı görünür, sesli görüşmede ara cümle söylenir. Kurumlar bunları kendi ifadeleriyle değiştirebilir; değişiklik en geç bir dakikada geçerli olur.": "While the assistant uses a tool, a status line appears in text mode and a filler phrase is spoken in voice calls. Organizations can replace these with their own; changes take effect within a minute.",
+  "Asistan çalışırken kullanıcının gördüğü ve duyduğu kısa ifadelerin varsayılanları.": "Defaults for the short phrases users see and hear while the assistant works."
 }

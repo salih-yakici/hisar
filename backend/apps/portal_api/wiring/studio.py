@@ -5,7 +5,9 @@ from fastapi import Depends, Request
 from apps.portal_api.dependencies import assistant_roles, get_model_catalog, get_scope
 from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core.limits import Limit
+from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.studio.adapters.avatar_image import normalize_avatar
+from modules.studio.adapters.pg_wait_phrases import PgTenantWaitPhrases
 from modules.studio.services.appearance import AssistantAppearanceService
 from modules.studio.services.archive import AssistantArchive
 from modules.studio.services.definitions import AssistantDefinitionsService
@@ -13,6 +15,7 @@ from modules.studio.services.dependencies import DependenciesService
 from modules.studio.services.publishing import AssistantPublishingService
 from modules.studio.services.settings import AgentSettingsService, GeneralAssistantService
 from modules.studio.services.skills import SkillsService
+from modules.studio.services.wait_phrases import TenantWaitPhrasesService
 
 
 def get_dependencies_service(request: Request, scope: PgTenantScope = Depends(get_scope)) -> DependenciesService:
@@ -49,3 +52,8 @@ def get_agent_settings_service(scope: PgTenantScope = Depends(get_scope)) -> Age
 
 def get_general_assistant_service(scope: PgTenantScope = Depends(get_scope)) -> GeneralAssistantService:
     return GeneralAssistantService(scope)
+
+
+def get_wait_phrases_service(request: Request) -> TenantWaitPhrasesService:
+    """Bekleme ifadeleri (göç 0096): kurumun kendi ifadesi ve merkezi varsayılan."""
+    return TenantWaitPhrasesService(PgTenantWaitPhrases(request.app.state.sessions, PgAuditLog))

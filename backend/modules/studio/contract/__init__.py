@@ -120,3 +120,17 @@ from modules.studio.contract.tenant_skills import (  # noqa: F401
     SkillVersion,
     TenantSkill,
 )
+from modules.studio.contract.wait_phrases import (  # noqa: F401
+    PHRASE_MAX,
+    PHRASES_MAX,
+    STATUS_MAX,
+    TOOL_KINDS,
+    VOICE_KINDS,
+    WAIT_KINDS,
+    CentralWaitPhrase,
+    CentralWaitPhrasesAdmin,
+    TenantWaitPhrase,
+    TenantWaitPhrases,
+    WaitPhrase,
+    WaitPhraseSource,
+)

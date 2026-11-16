@@ -20,6 +20,7 @@ from modules.studio.contract import (
     AssistantVersion,
     CatalogEntry,
     CatalogEvent,
+    CentralWaitPhrase,
     Definition,
     EmbedSettings,
     GeneralAssistantSettings,
@@ -28,6 +29,7 @@ from modules.studio.contract import (
     SkillUsage,
     SkillVersion,
     TenantSkill,
+    WaitPhrase,
 )
 
 
@@ -179,6 +181,28 @@ class AssistantWorkload(Protocol):
     async def cancel_runs(self, slug: str) -> int: ...
     async def tasks_for(self, assistant_id: UUID) -> int: ...
     async def api_calls(self, slug: str, days: int) -> int: ...
+
+
+class CentralWaitPhraseStore(Protocol):
+    """Merkezi bekleme ifadeleri (göç 0096, operatör rolü): satırlar sabit, yalnızca güncellenir."""
+
+    async def list(self) -> list[CentralWaitPhrase]: ...
+
+    async def update(self, kind: str, status: str | None, phrases: tuple[str, ...],
+                     actor: str) -> CentralWaitPhrase: ...
+
+
+class TenantWaitPhraseStore(Protocol):
+    """Kurumun bekleme ifadeleri (RLS) ve merkezi varsayılanın okunması (uygulama rolü)."""
+
+    async def central(self) -> dict[str, WaitPhrase]: ...
+
+    async def own(self, tenant_id: UUID) -> dict[str, tuple[str | None, tuple[str, ...] | None, datetime]]: ...
+
+    async def save(self, tenant_id: UUID, kind: str, status: str | None, phrases: tuple[str, ...] | None,
+                   actor: str) -> None: ...
+
+    async def reset(self, tenant_id: UUID, kind: str, actor: str) -> None: ...
 
 
 class StudioUnit(Protocol):

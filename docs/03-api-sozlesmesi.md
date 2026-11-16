@@ -719,6 +719,11 @@ POST   /mcp/connections/{id}/oauth/revoke-all → {count} herkesin bağlı hesab
 
 - `GET /tenants/me/agent-settings` → `{instructions, changed_by, changed_at}` (herkes);
   `PUT /tenants/me/agent-settings {instructions}` (owner/admin, ≤ 4000) — kurumun bütün asistanlarına.
+- `GET /tenants/me/wait-phrases` → `[{kind, default_status, default_phrases, status, phrases, updated_at}]` (herkes;
+  bekleme ifadeleri, göç 0096: araç türlerinde yazı modu durum satırı + sesli ara cümleler, `waiting` / `silence` /
+  `farewell` yalnızca ses); `PUT /tenants/me/wait-phrases/{kind} {status?, phrases?}` (owner/admin; boş alan merkezi
+  varsayılanı kullanır, ikisi de boşsa sıfırlanır; durum ≤ 80, 1–10 cümle, her biri ≤ 120);
+  `DELETE /tenants/me/wait-phrases/{kind}` → varsayılana döner.
 - Sohbet adımı (`steps[]`, SSE `step`): `count` (araç sonucunda tanınan kayıt sayısı), `empty` (boş sonuç);
   bağlı sistem adımında `arguments` girdinin tamamı (portal ve API; gömülü pencerede boş).
 - agent-service yanıtında `metadata.context.harness`: çalışan platform kuralları sürümü.
@@ -1074,9 +1079,11 @@ GET  /ops/voice/lexicon                  → [merkezi sözlük kaydı]   (ADR-08
 POST /ops/voice/lexicon                  {term, reading, case_sensitive?, stem?, domain?} → 201 kayıt
 PUT  /ops/voice/lexicon/{id}             {term, reading, case_sensitive, stem, domain} → kayıt
 DELETE /ops/voice/lexicon/{id}           → 204
+GET  /ops/wait-phrases                   → [{kind, status, phrases, updated_by, updated_at}]   (merkezi bekleme ifadeleri)
+PUT  /ops/wait-phrases/{kind}            {status (araç türünde zorunlu), phrases (1–10)} → ifade
 ```
 
-Bu bölümde yalnızca `/ops/me`, `/ops/templates*` ve `/ops/voice/lexicon*` katalog editörüne (`catalog-editor`) açıktır; geri kalanı
+Bu bölümde yalnızca `/ops/me`, `/ops/templates*`, `/ops/voice/lexicon*` ve `/ops/wait-phrases*` katalog editörüne (`catalog-editor`) açıktır; geri kalanı
 `platform-operator` ister (`operator_role_required`). Şablon (SK, ADR-080) = `{slug, status, audience,
 audience_tenants: [kısa ad], latest_version, created_by, updated_at, draft, draft_yaml, card: katalog kartı | null, problem,
 unpublished_changes, versions: [{version, published_by, published_at}], events: [{action, actor, at, version,

@@ -626,6 +626,24 @@ CREATE TABLE tenant_agent_settings (   -- RLS + FORCE
 );
 ```
 
+## Bekleme ifadeleri (göç 0096, studio)
+
+```sql
+CREATE TABLE wait_phrases (            -- kiracısız; yazan hisar_ops (yalnızca UPDATE), hisar_app okur, hisar_ro görmez
+  kind text PRIMARY KEY,               -- documents | system | calculation | code | web | delegate | memory | general
+                                       -- (araç türleri) · waiting | silence | farewell (yalnızca ses)
+  status text (≤ 80),                  -- yazı modunda durum satırı; ses türlerinde NULL
+  phrases text[] (1–10),               -- sesli ara cümleler
+  updated_by, updated_at
+);
+CREATE TABLE tenant_wait_phrases (     -- RLS + FORCE; kurumun kendi ifadesi, boş alan merkezi varsayılanı kullanır
+  tenant_id, kind, status, phrases, updated_by, updated_at, PRIMARY KEY (tenant_id, kind)
+);
+```
+
+Koşu (harness) ve sesli görüşme kurumun geçerli ifadelerini kurum başına 60 sn önbellekten okur. Değişiklik denetimde
+`tenant.wait_phrases_changed / _reset` (yalnızca tür).
+
 ## Kesintili çalıştırma (göç 0035, ADR-044)
 
 ```sql

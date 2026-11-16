@@ -5,6 +5,7 @@ import type {
   OpsCapacity,
   OpsCentralLexicon,
   OpsCentralLexiconInput,
+  OpsWaitPhrase,
   OpsAssistantHealthList,
   OpsLimits,
   OpsMcp,
@@ -42,6 +43,7 @@ export const opsKeys = {
   templates: ["ops", "templates"] as const,
   template: (slug: string) => ["ops", "templates", slug] as const,
   centralLexicon: ["ops", "voice", "lexicon"] as const,
+  waitPhrases: ["ops", "wait-phrases"] as const,
 }
 
 export const opsMeQueryOptions = queryOptions({
@@ -240,3 +242,19 @@ export const updateCentralTerm = ({ id, body }: { id: string; body: OpsCentralLe
   api.put<OpsCentralLexicon>(`/ops/voice/lexicon/${encodeURIComponent(id)}`, body)
 
 export const deleteCentralTerm = (id: string) => api.delete<void>(`/ops/voice/lexicon/${encodeURIComponent(id)}`)
+
+// Bekleme ifadeleri (göç 0096): merkezi varsayılanlar; satırlar sabit, yalnızca güncellenir
+export const waitPhrasesQueryOptions = queryOptions({
+  queryKey: opsKeys.waitPhrases,
+  queryFn: ({ signal }) => api.get<OpsWaitPhrase[]>("/ops/wait-phrases", { signal }),
+})
+
+export const updateWaitPhrase = ({
+  kind,
+  status,
+  phrases,
+}: {
+  kind: string
+  status: string | null
+  phrases: string[]
+}) => api.put<OpsWaitPhrase>(`/ops/wait-phrases/${encodeURIComponent(kind)}`, { status, phrases })

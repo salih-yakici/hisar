@@ -160,6 +160,10 @@ async def client(parts, monkeypatch):
     from modules.voice.services.central_lexicon_service import CentralLexiconService
     from tests.modules.voice.test_central_lexicon import FakeCentralStore
     app.state.test_central = central = FakeCentralStore([CentralInput("POS", "pos")])
+    from modules.studio.services.wait_phrases import CentralWaitPhrasesService
+    from tests.portal_api.api.test_ops_api import FakeWaitPhrases
+    app.state.test_wait = wait = FakeWaitPhrases()
+    app.dependency_overrides[deps.get_central_wait_phrases] = lambda: CentralWaitPhrasesService(wait)
     app.dependency_overrides[deps.get_central_lexicon] = lambda: CentralLexiconService(central)
     async with app.router.lifespan_context(app), \
             httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://ops.test") as c:
@@ -276,6 +280,45 @@ async def test_catalog_editor_manages_the_central_lexicon(client, parts):
     assert (await client.delete(f"/ops/voice/lexicon/{created['id']}", headers=CSRF)).status_code == 204
     events = client._transport.app.state.test_central.events
     assert [(a, t) for a, t, _ in events] == [("added", "rica"), ("updated", "rica"), ("removed", "rica")]
+
+
+class FakeWaitPhrases:
+    def __init__(self):
+        from modules.studio.contract import WAIT_KINDS
+        self.rows = {k: (None if k in ("waiting", "silence", "farewell") else "durum", ("cümle",)) for k in WAIT_KINDS}
+
+    def _row(self, kind, by="göç"):
+        from datetime import UTC, datetime
+
+        from modules.studio.contract import CentralWaitPhrase
+        return CentralWaitPhrase(kind, *self.rows[kind], by, datetime.now(UTC))
+
+    async def list(self):
+        return [self._row(k) for k in self.rows]
+
+    async def update(self, kind, status, phrases, actor):
+        self.rows[kind] = (status, phrases)
+        return self._row(kind, actor)
+
+
+async def test_catalog_editor_updates_central_wait_phrases(client, parts):
+    """Bekleme ifadeleri (göç 0096): katalog editörü merkezi varsayılanı günceller; araç türünde durum satırı zorunlu,
+    ses türünde yok sayılır; işlem kaydında kişisel kimlik."""
+    _, _, idp, _ = parts
+    assert (await client.get("/ops/wait-phrases")).status_code == 401
+    await _login(client, idp, _operator(roles=("catalog-editor",)))
+    rows = (await client.get("/ops/wait-phrases")).json()
+    assert rows[0]["kind"] == "documents" and len(rows) == 11
+    r = await client.put("/ops/wait-phrases/documents", json={"status": "Belgelerde arıyor…",
+                                                              "phrases": ["Belgelere bakıyorum."]}, headers=CSRF)
+    assert r.status_code == 200 and r.json()["status"] == "Belgelerde arıyor"
+    assert r.json()["updated_by"] == "ops:nobetci@hisar.test"
+    r = await client.put("/ops/wait-phrases/documents", json={"status": "", "phrases": ["x"]}, headers=CSRF)
+    assert r.status_code == 422
+    r = await client.put("/ops/wait-phrases/silence", json={"status": "yok", "phrases": ["Orada mısınız?"]},
+                         headers=CSRF)
+    assert r.json()["status"] is None
+    assert (await client.put("/ops/wait-phrases/spor", json={"phrases": ["x"]}, headers=CSRF)).status_code == 422
 
 
 async def test_approve_reject_suspend_through_provisioning_with_personal_audit(client, parts):

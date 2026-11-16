@@ -38,6 +38,8 @@ import {
   centralLexiconQueryOptions,
   deleteCentralTerm,
   updateCentralTerm,
+  updateWaitPhrase,
+  waitPhrasesQueryOptions,
 } from "./api"
 import type { TenantStatus } from "./types"
 
@@ -94,3 +96,5 @@ export const useCentralLexicon = () => useQuery(centralLexiconQueryOptions)
 export const useAddCentralTerm = () => useOpsMutation(addCentralTerm)
 export const useUpdateCentralTerm = () => useOpsMutation(updateCentralTerm)
 export const useDeleteCentralTerm = () => useOpsMutation(deleteCentralTerm)
+export const useWaitPhrases = () => useQuery(waitPhrasesQueryOptions)
+export const useUpdateWaitPhrase = () => useOpsMutation(updateWaitPhrase)

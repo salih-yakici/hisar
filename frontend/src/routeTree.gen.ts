@@ -37,6 +37,7 @@ import { Route as OpsPricesRouteImport } from './routes/ops/prices'
 import { Route as OpsSsoRouteImport } from './routes/ops/sso'
 import { Route as OpsToolsRouteImport } from './routes/ops/tools'
 import { Route as OpsVoiceLexiconRouteImport } from './routes/ops/voice-lexicon'
+import { Route as OpsWaitPhrasesRouteImport } from './routes/ops/wait-phrases'
 import { Route as OpsLoginRouteImport } from './routes/ops_.login'
 import { Route as AppAnalyticsRecordsRouteImport } from './routes/_app/analytics_.records'
 import { Route as AppAssistantsIndexRouteImport } from './routes/_app/assistants/index'
@@ -204,6 +205,11 @@ const OpsToolsRoute = OpsToolsRouteImport.update({
 const OpsVoiceLexiconRoute = OpsVoiceLexiconRouteImport.update({
   id: '/voice-lexicon',
   path: '/voice-lexicon',
+  getParentRoute: () => OpsRoute,
+} as any)
+const OpsWaitPhrasesRoute = OpsWaitPhrasesRouteImport.update({
+  id: '/wait-phrases',
+  path: '/wait-phrases',
   getParentRoute: () => OpsRoute,
 } as any)
 const OpsLoginRoute = OpsLoginRouteImport.update({
@@ -382,6 +388,7 @@ export interface FileRoutesByFullPath {
   '/ops/sso': typeof OpsSsoRoute
   '/ops/tools': typeof OpsToolsRoute
   '/ops/voice-lexicon': typeof OpsVoiceLexiconRoute
+  '/ops/wait-phrases': typeof OpsWaitPhrasesRoute
   '/ops/login': typeof OpsLoginRoute
   '/ops/': typeof OpsIndexRoute
   '/analytics/records': typeof AppAnalyticsRecordsRoute
@@ -438,6 +445,7 @@ export interface FileRoutesByTo {
   '/ops/sso': typeof OpsSsoRoute
   '/ops/tools': typeof OpsToolsRoute
   '/ops/voice-lexicon': typeof OpsVoiceLexiconRoute
+  '/ops/wait-phrases': typeof OpsWaitPhrasesRoute
   '/ops/login': typeof OpsLoginRoute
   '/': typeof AppIndexRoute
   '/ops': typeof OpsIndexRoute
@@ -498,6 +506,7 @@ export interface FileRoutesById {
   '/ops/sso': typeof OpsSsoRoute
   '/ops/tools': typeof OpsToolsRoute
   '/ops/voice-lexicon': typeof OpsVoiceLexiconRoute
+  '/ops/wait-phrases': typeof OpsWaitPhrasesRoute
   '/ops_/login': typeof OpsLoginRoute
   '/_app/': typeof AppIndexRoute
   '/ops/': typeof OpsIndexRoute
@@ -559,6 +568,7 @@ export interface FileRouteTypes {
     | '/ops/sso'
     | '/ops/tools'
     | '/ops/voice-lexicon'
+    | '/ops/wait-phrases'
     | '/ops/login'
     | '/ops/'
     | '/analytics/records'
@@ -615,6 +625,7 @@ export interface FileRouteTypes {
     | '/ops/sso'
     | '/ops/tools'
     | '/ops/voice-lexicon'
+    | '/ops/wait-phrases'
     | '/ops/login'
     | '/'
     | '/ops'
@@ -674,6 +685,7 @@ export interface FileRouteTypes {
     | '/ops/sso'
     | '/ops/tools'
     | '/ops/voice-lexicon'
+    | '/ops/wait-phrases'
     | '/ops_/login'
     | '/_app/'
     | '/ops/'
@@ -912,6 +924,13 @@ declare module '@tanstack/react-router' {
       path: '/voice-lexicon'
       fullPath: '/ops/voice-lexicon'
       preLoaderRoute: typeof OpsVoiceLexiconRouteImport
+      parentRoute: typeof OpsRoute
+    }
+    '/ops/wait-phrases': {
+      id: '/ops/wait-phrases'
+      path: '/wait-phrases'
+      fullPath: '/ops/wait-phrases'
+      preLoaderRoute: typeof OpsWaitPhrasesRouteImport
       parentRoute: typeof OpsRoute
     }
     '/ops_/login': {
@@ -1211,6 +1230,7 @@ interface OpsRouteChildren {
   OpsSsoRoute: typeof OpsSsoRoute
   OpsToolsRoute: typeof OpsToolsRoute
   OpsVoiceLexiconRoute: typeof OpsVoiceLexiconRoute
+  OpsWaitPhrasesRoute: typeof OpsWaitPhrasesRoute
   OpsIndexRoute: typeof OpsIndexRoute
   OpsTemplatesSlugRoute: typeof OpsTemplatesSlugRoute
   OpsTemplatesNewRoute: typeof OpsTemplatesNewRoute
@@ -1228,6 +1248,7 @@ const OpsRouteChildren: OpsRouteChildren = {
   OpsSsoRoute: OpsSsoRoute,
   OpsToolsRoute: OpsToolsRoute,
   OpsVoiceLexiconRoute: OpsVoiceLexiconRoute,
+  OpsWaitPhrasesRoute: OpsWaitPhrasesRoute,
   OpsIndexRoute: OpsIndexRoute,
   OpsTemplatesSlugRoute: OpsTemplatesSlugRoute,
   OpsTemplatesNewRoute: OpsTemplatesNewRoute,

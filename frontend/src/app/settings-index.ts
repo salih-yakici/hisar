@@ -53,6 +53,14 @@ export const SETTINGS: SettingEntry[] = [
     managerOnly: true,
   },
   {
+    id: "wait-phrases",
+    section: "assistants",
+    title: k("Bekleme ifadeleri"),
+    description: k("Asistan çalışırken sohbette görünen durum satırı ve sesli görüşmedeki ara cümleler."),
+    keywords: ["wait", "filler", "bekleme", "ara cümle", "sessizlik", "silence", "ses", "voice", "durum"],
+    managerOnly: true,
+  },
+  {
     id: "general-assistant",
     section: "assistants",
     title: k("Genel asistan"),

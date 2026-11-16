@@ -565,6 +565,17 @@ gösterilmez, kurum aynı yazılışı girerse kendi okunuşu geçerli. Telaffuz
 öğrenilenler): harf harf okunacak kısaltma büyük harf ve boşlukla ("E F T"), "c" sesi "dj" ile ("rica" → "ridja"),
 okunuşu kaydetmeden önce "Dinle".
 
+### Bekleme ifadeleri (göç 0096)
+
+Asistan araç kullanırken yazı modunda durum satırı, sesli görüşmede ara cümle; seste ayrıca uzun bekleme, kullanıcı
+sessiz kalınca ve veda cümleleri. Ortak satır düzenleyicisi (`components/shared/wait-phrases`): tür adı ve ne zaman
+kullanıldığı, "Yalnızca ses" ve "Kurumun ifadesi" rozetleri, görünümde "Yazı: …" ve "Ses: “…” · “…”", düzenlemede durum
+satırı (araç türlerinde) ve her satıra bir cümle (en çok 10).
+- **Operatör konsolu › Katalog › Bekleme ifadeleri** (`/ops/wait-phrases`; platform-operator ve catalog-editor):
+  merkezi varsayılanlar, araç türünde durum satırı zorunlu.
+- **Ayarlar › Asistanlar › Bekleme ifadeleri** (kurum): varsayılan yer tutucu olarak görünür, boş alan varsayılanı
+  kullanır, "Varsayılana dön"; herkes görür, owner/admin değiştirir.
+
 ### Operatör konsolu › Ses › Merkezi sözlük (ADR-088 ek)
 
 `/ops/voice-lexicon` (platform-operator ve catalog-editor): üstte ipuçları (kurum görmez ve kendi kaydı ezer; önce bir

@@ -13902,6 +13902,125 @@
         "title": "VoiceProfileOut",
         "type": "object"
       },
+      "WaitPhraseIn": {
+        "properties": {
+          "phrases": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phrases"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "title": "WaitPhraseIn",
+        "type": "object"
+      },
+      "WaitPhraseOut": {
+        "properties": {
+          "default_phrases": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Default Phrases",
+            "type": "array"
+          },
+          "default_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Status"
+          },
+          "kind": {
+            "enum": [
+              "documents",
+              "system",
+              "calculation",
+              "code",
+              "web",
+              "delegate",
+              "memory",
+              "general",
+              "waiting",
+              "silence",
+              "farewell"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "phrases": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phrases"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "kind",
+          "default_status",
+          "default_phrases",
+          "status",
+          "phrases",
+          "updated_at"
+        ],
+        "title": "WaitPhraseOut",
+        "type": "object"
+      },
       "WebhookCreatedOut": {
         "properties": {
           "created_at": {
@@ -22083,6 +22202,143 @@
           }
         },
         "summary": "Verify Domain"
+      }
+    },
+    "/tenants/me/wait-phrases": {
+      "get": {
+        "description": "Bekleme ifadeleri: asistan araç kullanırken yazı modunda durum satırı, seste ara cümle; seste bekleme,\nsessizlik, veda. Merkezi varsayılan ve kurumun kendi ifadesi.",
+        "operationId": "wait_phrases_tenants_me_wait_phrases_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WaitPhraseOut"
+                  },
+                  "title": "Response Wait Phrases Tenants Me Wait Phrases Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Wait Phrases"
+      }
+    },
+    "/tenants/me/wait-phrases/{kind}": {
+      "delete": {
+        "description": "owner/admin: merkezi varsayılana dön.",
+        "operationId": "reset_wait_phrase_tenants_me_wait_phrases__kind__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "documents",
+                "system",
+                "calculation",
+                "code",
+                "web",
+                "delegate",
+                "memory",
+                "general",
+                "waiting",
+                "silence",
+                "farewell"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitPhraseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset Wait Phrase"
+      },
+      "put": {
+        "description": "owner/admin: kurumun kendi ifadesi (boş alan merkezi varsayılanı kullanır; ikisi de boşsa sıfırlanır).",
+        "operationId": "save_wait_phrase_tenants_me_wait_phrases__kind__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "documents",
+                "system",
+                "calculation",
+                "code",
+                "web",
+                "delegate",
+                "memory",
+                "general",
+                "waiting",
+                "silence",
+                "farewell"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WaitPhraseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitPhraseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Wait Phrase"
       }
     },
     "/tenants/me/webhooks": {

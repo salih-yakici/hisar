@@ -355,7 +355,6 @@
   "Örnek sorular": "Example questions",
   "Bu şablonla devam et": "Continue with this template",
   "Asistan ayarları": "Assistant settings",
-  "Bu ayarlar kurumundaki bütün asistanlar için geçerli: her asistana eklenen kurum talimatı, yayın ve dört göz kuralları, sohbetteki genel asistan.": "These settings apply to every assistant in your organization: the organization instructions added to each assistant, publishing and four-eyes rules, and the general assistant in chat.",
   "Asistanını sıfırdan kur ya da hazır bir şablonla başla.": "Build your assistant from scratch or start from a ready-made template.",
   "Katalogda henüz şablon yok.": "There are no templates in the catalog yet.",
   "Bu aramayla eşleşen şablon yok. Süzgeci temizle ya da aramayı değiştir.": "No template matches this search. Clear the filter or change your search.",
@@ -536,5 +535,6 @@
   "Mikrofonla yayındaki sürümle konuş. Ses kanalı ayarları (ses, karşılama, sessizlikte kapanma) geçerli. Görüşmenin yazısı denetim için saklanır (Analitik › Sesli görüşmeler); ses saklanmaz.": "Talk to the published version through your microphone. Voice channel settings (voice, greeting, closing on silence) apply. The call transcript is kept for audit (Analytics › Voice calls); audio isn't stored.",
   "Sesli": "Voice",
   "Yalnızca sesli asistanlar ({{count}})": "Voice assistants only ({{count}})",
-  "Ses kanalı açık asistan yok. Ses kanalını asistanın sihirbazında Yetenekler adımından açabilirsin.": "No assistant has the voice channel on. You can turn it on in the assistant wizard's Capabilities step."
+  "Ses kanalı açık asistan yok. Ses kanalını asistanın sihirbazında Yetenekler adımından açabilirsin.": "No assistant has the voice channel on. You can turn it on in the assistant wizard's Capabilities step.",
+  "Bu ayarlar kurumundaki bütün asistanlar için geçerli: her asistana eklenen kurum talimatı, yayın ve dört göz kuralları, sohbetteki genel asistan, bekleme ifadeleri.": "These settings apply to every assistant in your organization: the organization instruction added to each assistant, publishing and four-eyes rules, the general assistant in chat, wait phrases."
 }

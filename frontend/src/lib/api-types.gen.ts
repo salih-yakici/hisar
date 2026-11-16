@@ -3006,6 +3006,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/me/wait-phrases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Wait Phrases
+         * @description Bekleme ifadeleri: asistan araç kullanırken yazı modunda durum satırı, seste ara cümle; seste bekleme,
+         *     sessizlik, veda. Merkezi varsayılan ve kurumun kendi ifadesi.
+         */
+        get: operations["wait_phrases_tenants_me_wait_phrases_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenants/me/wait-phrases/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Wait Phrase
+         * @description owner/admin: kurumun kendi ifadesi (boş alan merkezi varsayılanı kullanır; ikisi de boşsa sıfırlanır).
+         */
+        put: operations["save_wait_phrase_tenants_me_wait_phrases__kind__put"];
+        post?: never;
+        /**
+         * Reset Wait Phrase
+         * @description owner/admin: merkezi varsayılana dön.
+         */
+        delete: operations["reset_wait_phrase_tenants_me_wait_phrases__kind__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/me/webhooks": {
         parameters: {
             query?: never;
@@ -9275,6 +9320,31 @@ export interface components {
              */
             updated_at: string;
         };
+        /** WaitPhraseIn */
+        WaitPhraseIn: {
+            /** Phrases */
+            phrases?: string[] | null;
+            /** Status */
+            status?: string | null;
+        };
+        /** WaitPhraseOut */
+        WaitPhraseOut: {
+            /** Default Phrases */
+            default_phrases: string[];
+            /** Default Status */
+            default_status: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "documents" | "system" | "calculation" | "code" | "web" | "delegate" | "memory" | "general" | "waiting" | "silence" | "farewell";
+            /** Phrases */
+            phrases: string[] | null;
+            /** Status */
+            status: string | null;
+            /** Updated At */
+            updated_at: string | null;
+        };
         /** WebhookCreatedOut */
         WebhookCreatedOut: {
             /**
@@ -15391,6 +15461,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SsoOut"];
+                };
+            };
+        };
+    };
+    wait_phrases_tenants_me_wait_phrases_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitPhraseOut"][];
+                };
+            };
+        };
+    };
+    save_wait_phrase_tenants_me_wait_phrases__kind__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "documents" | "system" | "calculation" | "code" | "web" | "delegate" | "memory" | "general" | "waiting" | "silence" | "farewell";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WaitPhraseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitPhraseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_wait_phrase_tenants_me_wait_phrases__kind__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "documents" | "system" | "calculation" | "code" | "web" | "delegate" | "memory" | "general" | "waiting" | "silence" | "farewell";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitPhraseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -1,6 +1,10 @@
 """Kurum ayarları (`/tenants/me/...`; studio): genel asistan (ADR-037), kurum talimatı (docs/19 §3.1), yayın
-kuralları (ADR-043)."""
+kuralları (ADR-043), bekleme ifadeleri (göç 0096)."""
+from datetime import datetime
+from typing import Literal
+
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
 
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.studio.schemas import (
@@ -15,9 +19,16 @@ from apps.portal_api.wiring.studio import (
     get_agent_settings_service,
     get_general_assistant_service,
     get_publishing_service,
+    get_wait_phrases_service,
 )
 from hisar_core.identity import Principal
-from modules.studio.contract import AgentInstructions, AssistantPublishing, GeneralAssistant
+from modules.studio.contract import (
+    AgentInstructions,
+    AssistantPublishing,
+    GeneralAssistant,
+    TenantWaitPhrase,
+    TenantWaitPhrases,
+)
 
 router = APIRouter(prefix="/tenants")
 
@@ -67,3 +78,48 @@ async def save_publish_rules(body: PublishRulesIn, principal: Principal = Depend
 def _rules_out(rules, four_eyes) -> PublishRulesOut:
     """Yayın kuralları (studio) + dört göz bayrakları (platform onay sözleşmesi); API biçimi değişmedi."""
     return PublishRulesOut(**rules.__dict__, **{f"four_eyes_{k}": v for k, v in four_eyes.flags().items()})
+
+
+WaitKind = Literal["documents", "system", "calculation", "code", "web", "delegate", "memory", "general", "waiting",
+                   "silence", "farewell"]
+
+
+class WaitPhraseIn(BaseModel):
+    status: str | None = Field(default=None, max_length=200)          # boş: merkezi varsayılan
+    phrases: list[str] | None = Field(default=None, max_length=20)    # boş: merkezi varsayılan
+
+
+class WaitPhraseOut(BaseModel):
+    kind: WaitKind
+    default_status: str | None
+    default_phrases: list[str]
+    status: str | None
+    phrases: list[str] | None
+    updated_at: datetime | None
+
+
+def _phrase_out(p: TenantWaitPhrase) -> WaitPhraseOut:
+    return WaitPhraseOut(kind=p.kind, default_status=p.default_status, default_phrases=list(p.default_phrases),
+                         status=p.status, phrases=list(p.phrases) if p.phrases else None, updated_at=p.updated_at)
+
+
+@router.get("/me/wait-phrases", response_model=list[WaitPhraseOut])
+async def wait_phrases(principal: Principal = Depends(current_principal),
+                       svc: TenantWaitPhrases = Depends(get_wait_phrases_service)):
+    """Bekleme ifadeleri: asistan araç kullanırken yazı modunda durum satırı, seste ara cümle; seste bekleme,
+    sessizlik, veda. Merkezi varsayılan ve kurumun kendi ifadesi."""
+    return [_phrase_out(p) for p in await svc.list(principal)]
+
+
+@router.put("/me/wait-phrases/{kind}", response_model=WaitPhraseOut)
+async def save_wait_phrase(kind: WaitKind, body: WaitPhraseIn, principal: Principal = Depends(current_principal),
+                           svc: TenantWaitPhrases = Depends(get_wait_phrases_service)):
+    """owner/admin: kurumun kendi ifadesi (boş alan merkezi varsayılanı kullanır; ikisi de boşsa sıfırlanır)."""
+    return _phrase_out(await svc.save(principal, kind, body.status, body.phrases))
+
+
+@router.delete("/me/wait-phrases/{kind}", response_model=WaitPhraseOut)
+async def reset_wait_phrase(kind: WaitKind, principal: Principal = Depends(current_principal),
+                            svc: TenantWaitPhrases = Depends(get_wait_phrases_service)):
+    """owner/admin: merkezi varsayılana dön."""
+    return _phrase_out(await svc.reset(principal, kind))

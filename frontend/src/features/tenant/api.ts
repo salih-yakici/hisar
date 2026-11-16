@@ -5,6 +5,7 @@ import type { components } from "@/lib/api-types.gen"
 import type { PendingApproval } from "@/lib/change-request"
 import type {
   AgentSettings,
+  TenantWaitPhrase,
   PublishRules,
   GeneralAssistant,
   GeneralAssistantInput,
@@ -45,6 +46,25 @@ export const agentSettingsQueryOptions = queryOptions({
 
 export const saveAgentSettings = (instructions: string) =>
   api.put<AgentSettings>("/tenants/me/agent-settings", { instructions })
+
+/** Bekleme ifadeleri (göç 0096): merkezi varsayılan + kurumun kendi ifadesi; herkes görür, owner/admin değiştirir. */
+export const waitPhrasesQueryOptions = queryOptions({
+  queryKey: ["tenant", "wait-phrases"] as const,
+  queryFn: ({ signal }) => api.get<TenantWaitPhrase[]>("/tenants/me/wait-phrases", { signal }),
+})
+
+export const saveWaitPhrase = ({
+  kind,
+  status,
+  phrases,
+}: {
+  kind: string
+  status: string | null
+  phrases: string[] | null
+}) => api.put<TenantWaitPhrase>(`/tenants/me/wait-phrases/${encodeURIComponent(kind)}`, { status, phrases })
+
+export const resetWaitPhrase = (kind: string) =>
+  api.delete<TenantWaitPhrase>(`/tenants/me/wait-phrases/${encodeURIComponent(kind)}`)
 
 /** Kurum SSO sihirbazı (ADR-034): owner/admin görür; sahibi kurar ve gönderir. Sır hiç dönmez. */
 export const ssoQueryOptions = queryOptions({

@@ -23,6 +23,7 @@ import { MyMemory } from "@/features/memory/components/my-memory"
 import { TaskLimits } from "@/features/tasks/components/task-limits"
 import { TaskOrg } from "@/features/tasks/components/task-org"
 import { AgentInstructionsSettings } from "@/features/tenant/components/agent-instructions-settings"
+import { WaitPhrasesSettings } from "@/features/tenant/components/wait-phrases-settings"
 import { GeneralAssistantSettings } from "@/features/tenant/components/general-assistant-settings"
 import { PublishRulesSettings } from "@/features/tenant/components/publish-rules-settings"
 import { SsoWizard } from "@/features/tenant/components/sso-wizard"
@@ -170,7 +171,7 @@ function Section({ section, manager, owner }: { section: SettingsSection; manage
       <>
         <p className="max-w-3xl text-sm text-muted-foreground">
           {t(
-            "Bu ayarlar kurumundaki bütün asistanlar için geçerli: her asistana eklenen kurum talimatı, yayın ve dört göz kuralları, sohbetteki genel asistan."
+            "Bu ayarlar kurumundaki bütün asistanlar için geçerli: her asistana eklenen kurum talimatı, yayın ve dört göz kuralları, sohbetteki genel asistan, bekleme ifadeleri."
           )}
         </p>
         <div className="grid items-start gap-4 xl:grid-cols-2">
@@ -184,6 +185,9 @@ function Section({ section, manager, owner }: { section: SettingsSection; manage
             <GeneralAssistantSettings />
           </Anchor>
         </div>
+        <Anchor id="wait-phrases">
+          <WaitPhrasesSettings canEdit={manager} />
+        </Anchor>
       </>
     )
   else if (section === "tasks")

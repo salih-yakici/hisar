@@ -2001,6 +2001,93 @@
         "title": "OpsToolOut",
         "type": "object"
       },
+      "OpsWaitPhraseIn": {
+        "properties": {
+          "phrases": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Phrases",
+            "type": "array"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "phrases"
+        ],
+        "title": "OpsWaitPhraseIn",
+        "type": "object"
+      },
+      "OpsWaitPhraseOut": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "documents",
+              "system",
+              "calculation",
+              "code",
+              "web",
+              "delegate",
+              "memory",
+              "general",
+              "waiting",
+              "silence",
+              "farewell"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "phrases": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Phrases",
+            "type": "array"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by": {
+            "title": "Updated By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "status",
+          "phrases",
+          "updated_by",
+          "updated_at"
+        ],
+        "title": "OpsWaitPhraseOut",
+        "type": "object"
+      },
       "RecentErrorOut": {
         "properties": {
           "assistant_name": {
@@ -3971,6 +4058,90 @@
           }
         },
         "summary": "Update"
+      }
+    },
+    "/ops/wait-phrases": {
+      "get": {
+        "operationId": "list_phrases_ops_wait_phrases_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OpsWaitPhraseOut"
+                  },
+                  "title": "Response List Phrases Ops Wait Phrases Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Phrases"
+      }
+    },
+    "/ops/wait-phrases/{kind}": {
+      "put": {
+        "operationId": "update_phrase_ops_wait_phrases__kind__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "documents",
+                "system",
+                "calculation",
+                "code",
+                "web",
+                "delegate",
+                "memory",
+                "general",
+                "waiting",
+                "silence",
+                "farewell"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsWaitPhraseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsWaitPhraseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Phrase"
       }
     }
   }

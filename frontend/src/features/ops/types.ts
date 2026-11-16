@@ -24,3 +24,4 @@ export type TemplateAudience = "all" | "selected"
 export type OpsCentralLexicon = components["schemas"]["OpsCentralLexiconOut"]
 export type OpsCentralLexiconInput = components["schemas"]["OpsCentralLexiconIn"]
 export type CentralDomain = OpsCentralLexicon["domain"]
+export type OpsWaitPhrase = components["schemas"]["OpsWaitPhraseOut"]

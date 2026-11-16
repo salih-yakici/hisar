@@ -13,6 +13,7 @@ import {
   LayoutDashboardIcon,
   LayoutTemplateIcon,
   LibraryIcon,
+  MessageCircleMoreIcon,
   MessageSquareIcon,
   PlugIcon,
   SpellCheckIcon,
@@ -67,6 +68,7 @@ export interface NavItem {
     | "/ops/tools"
     | "/ops/templates"
     | "/ops/voice-lexicon"
+    | "/ops/wait-phrases"
   label: string
   icon: LucideIcon
   /** Etkinlik eşlemesi: bu önekle başlayan ama daha özel bir öğeye ait olmayan yollar */
@@ -157,6 +159,7 @@ export const OPS_NAV_GROUPS: NavGroup[] = [
     label: k("Katalog"),
     items: [
       { to: "/ops/templates", label: k("Şablonlar"), icon: LayoutTemplateIcon, catalogEditor: true },
+      { to: "/ops/wait-phrases", label: k("Bekleme ifadeleri"), icon: MessageCircleMoreIcon, catalogEditor: true },
       { to: "/ops/prices", label: k("Fiyatlar"), icon: TagIcon },
     ],
   },

@@ -6,6 +6,8 @@ import {
   generalAssistantQueryOptions,
   publishRulesQueryOptions,
   questionInsightsQueryOptions,
+  resetWaitPhrase,
+  saveWaitPhrase,
   saveAgentSettings,
   saveGeneralAssistant,
   savePublishRules,
@@ -17,6 +19,7 @@ import {
   submitSso,
   tenantQueryOptions,
   verifySsoDomain,
+  waitPhrasesQueryOptions,
   withdrawSso,
 } from "../api"
 import type { Sso } from "../types"
@@ -104,3 +107,18 @@ export function useSavePublishRules() {
     },
   })
 }
+
+export function useWaitPhrases() {
+  return useQuery(waitPhrasesQueryOptions)
+}
+
+function useWaitPhraseMutation<V>(fn: (vars: V) => Promise<unknown>) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: waitPhrasesQueryOptions.queryKey }),
+  })
+}
+
+export const useSaveWaitPhrase = () => useWaitPhraseMutation(saveWaitPhrase)
+export const useResetWaitPhrase = () => useWaitPhraseMutation(resetWaitPhrase)
