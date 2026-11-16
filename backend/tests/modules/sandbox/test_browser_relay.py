@@ -13,7 +13,11 @@ from modules.sandbox.api import sessions
 
 TENANT = uuid.uuid4()
 KEY = "k" * 32
-ASSERT = {tenant_assertion.TENANT_ASSERTION_HEADER: tenant_assertion.sign(KEY, TENANT, "sandbox-service")}
+
+
+def _assert() -> dict[str, str]:
+    """Her testte taze imza (bildirim 5 dk geçerli; modül yüklenirken imzalansa uzun takımda süresi dolar)."""
+    return {tenant_assertion.TENANT_ASSERTION_HEADER: tenant_assertion.sign(KEY, TENANT, "sandbox-service")}
 
 
 class Sessions:
@@ -53,7 +57,7 @@ async def test_relay_forwards_mcp_to_the_tenants_pod():
         h = {SERVICE_TOKEN_HEADER: "t" * 32, "content-type": "application/json", "accept": "text/event-stream",
              "mcp-session-id": "m1", "cookie": "x=1"}
         assert (await c.post(url, content=b"{}", headers=h)).status_code == 401           # kurum bildirimi yok
-        h |= ASSERT
+        h |= _assert()
         r = await c.post(url, content=b'{"jsonrpc":"2.0"}', headers=h)
         assert r.status_code == 200 and r.content.startswith(b"event: message")
         assert r.headers["mcp-session-id"] == "m1" and "x-ic" not in r.headers
@@ -75,7 +79,7 @@ async def test_relay_remembers_the_mcp_session_and_adds_it_to_later_calls():
     isteklere eklenir — onayla duran koşu sürünce aynı sayfa."""
     seen = []
     app = _app(seen)
-    h = {SERVICE_TOKEN_HEADER: "t" * 32, "content-type": "application/json", "accept": "text/event-stream", **ASSERT}
+    h = {SERVICE_TOKEN_HEADER: "t" * 32, "content-type": "application/json", "accept": "text/event-stream", **_assert()}
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://s") as c:
         url = f"/v1/sessions/s-abc/mcp?tenant_id={TENANT}"
         await c.post(url, content=b'{"method":"initialize"}', headers=h)
