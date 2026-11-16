@@ -362,11 +362,14 @@ ve Agent Protocol biçimindedir (Ç6).
 ## §7 Değişmez kurallar (veri, güvenlik, model)
 
 1. **Her sorgu kiracı süzgeçli.** `tenant_id` olmadan SELECT yazılmaz; RLS açık olsa da uygulama süzgeci ayrıca.
-2. **Uygulama `hisar_app` rolüyle bağlanır**, tablo sahibi değil; her kiracı tablosunda RLS + FORCE (ADR-010).
-   İstisna yalnızca §2'deki altyapı tablolarıdır.
+2. **Uygulama tablo sahibi olmayan, RLS'e tabi rolle bağlanır**; her kiracı tablosunda RLS + FORCE (ADR-010).
+   İstisna yalnızca §2'deki altyapı tablolarıdır. Hedef (ADR-091): her süreç kasanın verdiği **geçici** kullanıcıyla,
+   yalnızca kullandığı modüllerin tablolarına yetkili (`hisar_m_<modül>` rolleri); geçişte `hisar_app` (§15.28).
 3. **Başka kiracının ya da görme yetkisi olmayan kaynak 404** döner (403 varlığı sızdırır); kendi kiracısında rolü
    yetersiz işlem 403.
-4. **Sır kodda durmaz.** Ortam değişkeni ya da dosya; `.env` commit edilmez.
+4. **Sır kodda durmaz.** Uygulama sırrının kaynağı kasadır (OpenBao, ADR-091); her servis yalnızca kendi kasa
+   yolunu okur (politika repo'da, CI denetler). Ortam değişkeni yalnızca yerel test / CI'da ve üçüncü taraf
+   bileşenlerde (değerin kaynağı yine kasa); `.env` commit edilmez. Geçiş §15.28.
 5. **Model adı koda gömülmez.** Kod rol kullanır (`strong`, `medium`, `embedding` …); rol → ad yalnızca
    `infra/models.toml` (ADR-026).
 6. **Müşterinin anahtarı aşağıya geçer**; servis kendi anahtarıyla harcama yapmaz (ADR-009). **Tek istisna:** alma
@@ -401,6 +404,8 @@ ve Agent Protocol biçimindedir (Ç6).
 15. **Global tekil durum yok.** Kiracı verisi ve işi kiracı anahtarlıdır; platform kapsamlı veri (fiyat, model
     kataloğu) açıkça işaretlenir ve tek bölgeye bağlı varsayım taşımaz. Bölge, kurulum yeri ve uç adresleri
     yapılandırmadandır. Böylece aynı yığın kurum içinde, ayrılmış kapasitede ya da başka bölgede kurulabilir.
+16. **Şifreleme anahtarı uygulamaya girmez.** Müşteri sırları ve kuyruktaki anahtarlar kasanın şifreleme hizmetiyle
+    (transit, `Crypto` portu) şifrelenir; anahtar kasadan çıkmaz, döndürme kasada (ADR-091). Geçiş §15.28.
 
 ---
 
@@ -441,11 +446,13 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Gürültü bastırma | DPDFNet (Ceva, Apache-2.0; ağırlık sabit + SHA-256) + sherpa-onnx 2.0.0 (Apache-2.0, ONNX, CPU) | yürürlükte (SES S6, ADR-089) | Pipecat ses filtresi (`BaseAudioFilter`) bağdaştırıcısı; varsayılan kapalı |
 | | Ses filigranı | AudioSeal 0.2.0 (Meta, MIT — kod ve ağırlık; 16 bit ileti), ayrı CPU konteyneri `infra/watermark` (torch CPU, scipy, soundfile yalnızca bu imajda; kilit `uv.lock`, ağırlık commit + SHA-256) | yürürlükte (SES S4b, ADR-088 eki) | voice `Watermarker` portu; başka filigran modeli bağdaştırıcıyla |
 | | Kimlik sağlayıcı | Keycloak | yürürlükte | OIDC (standart) |
-| | E-posta, sır kutusu | SMTP, AES-GCM (`cryptography`) | yürürlükte | `Notifier`, `SecretBox` |
+| | Sır kasası, şifreleme hizmeti | **OpenBao** (Linux Foundation, MPL-2.0; Vault API'si; imaj özetle sabit): KV v2, transit, veritabanı motoru (geçici kullanıcı), AppRole; tek düğüm gömülü depolama; kilit **static seal** ile otomatik (anahtar dosyası sunucuda, sınırı ADR-091) | karar (SG F1, ADR-091) | `Secrets` / `Crypto` portları (`hisar_core`); başka Vault API'li kasa ya da kurumun kasası (CyberArk / Conjur, F4) adaptörle |
+| | E-posta, sır kutusu | SMTP, AES-GCM (`cryptography`) | yürürlükte; `SecretBox` geçişte (transit'e, §15.28) | `Notifier`, `SecretBox` → `Crypto` |
 | | Asimetrik mühür (pazaryeri paketi) | X25519 + HKDF-SHA256 + AES-GCM (`cryptography`); gizli anahtar yalnızca harness süreçlerinde, kurulum kanaryası aynı sırla HMAC | yürürlükte (MP, ADR-062) | `SealedBox` / `SealedBoxOpener` (`hisar_core/sealedbox.py`) |
 | **Kütüphane** (sürüm sabit; gerekirse port arkasına alınır) | HTTP istemcisi | httpx | yürürlükte | — |
 | | Belge ayrıştırma | pdfplumber, python-docx, openpyxl, python-pptx, Pillow | yürürlükte | ayrıştırıcı kayıt defteri |
 | | JWT, YAML | pyjwt, PyYAML | yürürlükte | — |
+| | Kasa istemcisi | hvac (Apache-2.0; Vault / OpenBao HTTP API'si; eşzamanlı, açılışta ve arka plan yenilemesinde iş parçacığında) | karar (SG F1, ADR-091) | `Secrets` / `Crypto` adaptörü |
 | | DNS sorgusu (SSO alan adı kanıtı) | dnspython (ISC, 2.8) | yürürlükte (M6, ADR-069) | `TxtResolver` |
 | | Metrik dışa aktarımı | prometheus-client | yürürlükte | `hisar_core/metrics.py` |
 | | Çok parçalı form ayrıştırma | python-multipart (FastAPI / Starlette form bağımlılığı) | yürürlükte | `apps/portal_api/api/uploads.py` |
@@ -817,6 +824,11 @@ yine kırılır.
     containerd'sinde, `RuntimeClass gvisor`; uygulama sunucusunda `make sandbox-check` kaçış 30/30, ağ 13/13, kalıcı
     alan 8/8 + disk silme, sağlık `isolation: gvisor`, havuzdan açılış 2,9 sn; `SANDBOX_ENABLED=true`. Kural sürer:
     `make check-env` sunucuda kod çalıştırma açıkken `SANDBOX_RUNTIME_CLASS=gvisor` ister.
+
+28. **Sır kasasına geçiş** (SG F1, ADR-091) — açık: uygulama sırları `.env`'den kasaya (§7.4), süreçler `hisar_app`
+    yerine geçici modül kullanıcılarıyla (§7.2), `SecretBox` şifrelemesi transit'e (§7.16), LiteLLM ana anahtarı
+    portal-api'den `litellm-admin`'e. Kapanış: F1 sonu (`docs/planlar/SG-F1.md`); DBOS süreçleri geçici kullanıcıyla
+    çalışmazsa statik rol + döndürme istisnası (TL, 2026-11-16).
 
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
 madde 5).

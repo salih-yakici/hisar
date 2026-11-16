@@ -3848,3 +3848,36 @@ Operatör realm'inin görünen adı "Fabreon Operatör", iki realm'in SMTP gönd
 `X-Hisar-*` başlıkları, `Hisar.mount` gömme API'si, sınıf / işlemci / paket / veritabanı / realm kimlikleri, alan adları.
 Gömülü widget ve backend bildirim metinleri ayrı iş.
 
+## ADR-091 — Sır kasası: OpenBao; static seal ile otomatik kilit açma; LiteLLM ana anahtarı iç servise (2026-11-16)
+
+**Durum:** kabul (TL: "uygundur yap, otomatik açılsın şimdilik", "B ile devam et", "hepsi uygundur başla").
+
+**Bağlam.** Servis güvenliği incelemesi (`docs/planlar/SG.md`, B1/B2/B5/B8): sırlar `.env`'de düz ve bütün servislere
+aynı dosyadan; on uygulama servisi tek `hisar_app` parolasıyla bağlanıyor; müşteri sırlarının şifreleme anahtarları
+ortamda ve döndürme yolu yok; LiteLLM ana anahtarı internete açık portal-api'de. Banka kurulumları merkezi kasa
+(CyberArk / Conjur) bekliyor.
+
+**Karar.**
+- **OpenBao** (Linux Foundation, MPL-2.0; Vault 1.14 çatalı, API'si Vault ile aynı): KV v2 (uygulama sırları), transit
+  (şifreleme hizmeti), veritabanı motoru (süreç başına geçici kullanıcı), AppRole (servis kimliği; kümede servis
+  hesabı, F3), denetim kaydı (Loki). Tek düğüm, gömülü depolama; kümede aynı depolama çok düğüme çıkar.
+- **Kilit otomatik açılır: static seal** (OpenBao 2.4.4+, yerleşik). Anahtar dosyası sunucuda, veri volume'undan ve
+  `.env`'den ayrı, kök sahipli. Sınır: sunucuda kök yetkisi alan kilit anahtarına da ulaşır; kazanç yedeğin / diskin
+  çalınmasına karşı. HSM gelince yalnızca `seal` bloğu değişir (PKCS#11 KMS eklentisi).
+- Uygulama kasayı `Secrets` / `Crypto` portlarıyla görür; istemci **hvac** (Apache-2.0). Ayarlar pydantic-settings'in
+  özel kaynağıyla kasadan dolar; servis kodu değişmez.
+- LiteLLM açık kaynak rol modeli ana anahtarın yerine geçmiyor (v1.103.4 kaynağı: yönetici sahipli `allowed_routes`
+  anahtarı `/key/generate` ile kısıtsız anahtar üretebilir; takım yöneticisi lisanslı). Ana anahtar yalnızca iç
+  **`litellm-admin`** servisinde ve ops-api'de; portal-api niyet uçlarını çağırır.
+
+**Reddedilenler.** HashiCorp Vault (BSL, açık kaynak değil; hizmet olarak sunduğumuzda lisans riski) · Infisical
+(geçici sır ve şifreleme hizmetinin kapsamı sürüme göre değişiyor, Vault API'si değil) · Conjur / CyberArk ana kasa
+olarak (kurumun kasası olarak F4'te bağlanır) · OpenBao Agent kenar kapsayıcısı (servis başına ek kapsayıcı, ortam
+dosyası diskte) · elle kilit açma (her yeniden başlatmada müdahale; TL kararı) · portal-api'ye dar LiteLLM anahtarı.
+
+**Bilinen eksik.** OpenBao'nun ticari destek sözleşmesi / SLA'sı yok; banka kurulumunda kurumun kasasına bağlanılır ya
+da üçüncü taraf destek alınır.
+
+**Geri dönüş.** Portlar arkasında: başka Vault API'li kasa yalnızca adres ve kimlik; farklı API'li kasa yeni adaptör.
+Geçiş boyunca ortam değişkeni önceliklidir; kasa kaldırılırsa sırlar `make bao-export` ile `.env`'e döner.
+
