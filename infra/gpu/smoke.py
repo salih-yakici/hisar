@@ -39,10 +39,23 @@ def host() -> str:
     return "127.0.0.1"
 
 
+def api_key() -> str:
+    """vLLM anahtarı (SG F0.4): ortamdan ya da .env.gpu'dan; değer basılmaz."""
+    if k := os.environ.get("VLLM_API_KEY"):
+        return k
+    env = INFRA / ".env.gpu"
+    if env.exists():
+        for line in env.read_text().splitlines():
+            if line.startswith("VLLM_API_KEY="):
+                return line.split("=", 1)[1].split("#")[0].strip()
+    return ""
+
+
 def call(port: int, path: str, body: dict | None = None, timeout: int = 180) -> tuple[dict, float]:
     url = f"http://{host()}:{port}{path}"
     data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json",
+                                                          "Authorization": f"Bearer {api_key()}"})
     t = time.perf_counter()
     with urllib.request.urlopen(req, timeout=timeout) as r:
         out = json.loads(r.read())

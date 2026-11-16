@@ -19,8 +19,9 @@ _UNAVAILABLE = ("voice_engine_unavailable", 503, "Ses modelinin kayıt defterine
 
 
 class OmniSpeakers:
-    def __init__(self, http: httpx.AsyncClient, base_url: str, timeout_s: float = 60.0) -> None:
+    def __init__(self, http: httpx.AsyncClient, base_url: str, api_key: str = "", timeout_s: float = 60.0) -> None:
         self._http, self._base, self._timeout = http, base_url.rstrip("/"), timeout_s
+        self._auth = {"Authorization": f"Bearer {api_key}"} if api_key else {}       # SG F0.4: vLLM anahtarı
 
     async def names(self) -> set[str]:
         r = await self._call("GET", "/v1/audio/voices")
@@ -36,7 +37,8 @@ class OmniSpeakers:
 
     async def _call(self, method: str, path: str, missing_ok: bool = False, **kwargs) -> httpx.Response:
         try:
-            r = await self._http.request(method, f"{self._base}{path}", timeout=self._timeout, **kwargs)
+            r = await self._http.request(method, f"{self._base}{path}", timeout=self._timeout, headers=self._auth,
+                                         **kwargs)
         except httpx.HTTPError as exc:
             log.warning("voice.registry_error", extra={"operation": method, "error_code": type(exc).__name__})
             raise AppError(*_UNAVAILABLE) from exc
@@ -48,11 +50,11 @@ class OmniSpeakers:
         return r
 
 
-def speaker_registry(cat: ModelCatalog, http: httpx.AsyncClient) -> OmniSpeakers | None:
+def speaker_registry(cat: ModelCatalog, http: httpx.AsyncClient, api_key: str = "") -> OmniSpeakers | None:
     """TTS modeli vLLM-Omni değilse (yerel Ollama, rol yok) None: kurum sesi seslendirilemez, akış çalışır."""
     if cat.backend != "vllm" or not cat.has("tts"):
         return None
     spec = cat.model("tts").spec
     if not spec.get("omni"):
         return None
-    return OmniSpeakers(http, f"http://{VLLM_HOST}:{spec['port']}")
+    return OmniSpeakers(http, f"http://{VLLM_HOST}:{spec['port']}", api_key)

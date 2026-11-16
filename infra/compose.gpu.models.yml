@@ -15,6 +15,7 @@ services:
     environment:
       HF_HUB_OFFLINE: '1'
       VLLM_NO_USAGE_STATS: '1'
+      VLLM_API_KEY: ${VLLM_API_KEY:?.env.gpu VLLM_API_KEY (uygulama sunucusuyla aynı)}
     ports:
     - ${HOST_IP}:8001:8000
     command:
@@ -67,6 +68,7 @@ services:
     environment:
       HF_HUB_OFFLINE: '1'
       VLLM_NO_USAGE_STATS: '1'
+      VLLM_API_KEY: ${VLLM_API_KEY:?.env.gpu VLLM_API_KEY (uygulama sunucusuyla aynı)}
     ports:
     - ${HOST_IP}:8003:8000
     command:
@@ -110,6 +112,7 @@ services:
     environment:
       HF_HUB_OFFLINE: '1'
       VLLM_NO_USAGE_STATS: '1'
+      VLLM_API_KEY: ${VLLM_API_KEY:?.env.gpu VLLM_API_KEY (uygulama sunucusuyla aynı)}
     ports:
     - ${HOST_IP}:8004:8000
     command:
@@ -155,6 +158,7 @@ services:
     environment:
       HF_HUB_OFFLINE: '1'
       VLLM_NO_USAGE_STATS: '1'
+      VLLM_API_KEY: ${VLLM_API_KEY:?.env.gpu VLLM_API_KEY (uygulama sunucusuyla aynı)}
     ports:
     - ${HOST_IP}:8005:8000
     command:
@@ -196,6 +200,7 @@ services:
     environment:
       HF_HUB_OFFLINE: '1'
       VLLM_NO_USAGE_STATS: '1'
+      VLLM_API_KEY: ${VLLM_API_KEY:?.env.gpu VLLM_API_KEY (uygulama sunucusuyla aynı)}
     ports:
     - ${HOST_IP}:8006:8000
     command:
@@ -236,6 +241,7 @@ services:
     environment:
       HF_HUB_OFFLINE: '1'
       VLLM_NO_USAGE_STATS: '1'
+      VLLM_API_KEY: ${VLLM_API_KEY:?.env.gpu VLLM_API_KEY (uygulama sunucusuyla aynı)}
     ports:
     - ${HOST_IP}:8007:8000
     command:

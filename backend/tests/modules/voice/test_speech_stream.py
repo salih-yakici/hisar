@@ -44,11 +44,13 @@ async def test_stream_posts_to_the_model_and_yields_pcm_until_done():
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen["url"], seen["body"] = str(request.url), json.loads(request.content)
+        seen["auth"] = request.headers.get("authorization")
         return httpx.Response(200, text=_sse(_delta(b"ab"), _delta(b"cd"), {"type": "speech.audio.done"},
                                              _delta(b"zz")), headers={"content-type": "text/event-stream"})
     http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    parts = [p async for p in OmniSpeechStream(http, "http://gpu-server:8007", "hisar-voxcpm2").stream("Merhaba", "hp")]
-    assert parts == [b"ab", b"cd"]
+    parts = [p async for p in OmniSpeechStream(http, "http://gpu-server:8007", "hisar-voxcpm2", "v" * 64)
+             .stream("Merhaba", "hp")]
+    assert parts == [b"ab", b"cd"] and seen["auth"] == "Bearer " + "v" * 64        # SG F0.4: vLLM anahtarı
     assert seen["url"] == "http://gpu-server:8007/v1/audio/speech"
     assert seen["body"] == {"model": "hisar-voxcpm2", "input": "Merhaba", "voice": "hp", "response_format": "pcm",
                             "stream": True}

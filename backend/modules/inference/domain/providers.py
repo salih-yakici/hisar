@@ -60,7 +60,7 @@ class Vllm:
         # hosted_vllm (gömme, sıralama, transkripsiyon)
         provider = "openai" if model.kind in ("chat", "speech") else "hosted_vllm"
         return {"model": f"{provider}/{model.name}", "api_base": f"http://{VLLM_HOST}:{model.spec['port']}/v1",
-                "api_key": "dummy"}       # vLLM'de kimlik yok; erişim güvenlik duvarıyla (docs/08)
+                "api_key": "os.environ/VLLM_API_KEY"}   # SG F0.4: vLLM anahtarlı (+ güvenlik duvarı, docs/08)
 
 
 PROVIDERS: dict[str, Provider] = {"ollama": Ollama(), "vllm": Vllm()}

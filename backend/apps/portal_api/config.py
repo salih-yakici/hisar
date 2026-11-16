@@ -47,6 +47,7 @@ class PortalSettings(CoreSettings):
     # Filigran servisi (SES S4b, AudioSeal): yoksa stüdyo seslendirmesi watermark_unavailable
     watermark_url: str | None = None
     watermark_token: str | None = None      # servis belirteci (SG F0.4)
+    vllm_api_key: str = ""                  # GPU'daki ses modeline doğrudan çağrı (kurum sesi; SG F0.4)
     # Toplu iş (SES S5): kuyruktaki işin anahtarı bununla şifrelenir (voice-worker aynı sırla açar)
     voice_batch_key_secret: str | None = None
 

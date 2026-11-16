@@ -71,7 +71,8 @@ def _objects(state):
 def _speakers(state) -> SpeakerSync:
     if getattr(state, "voice_speakers", None) is None:
         s = get_portal_settings()
-        state.voice_speakers = SpeakerSync(speaker_registry(catalog(s.models_file, s.model_backend), state.http),
+        state.voice_speakers = SpeakerSync(speaker_registry(catalog(s.models_file, s.model_backend), state.http,
+                                                            s.vllm_api_key),
                                            _objects(state))
     return state.voice_speakers
 

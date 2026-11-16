@@ -27,8 +27,10 @@ RATE = 48_000
 class OmniSpeechStream:
     rate = RATE
 
-    def __init__(self, http: httpx.AsyncClient, base_url: str, model: str, timeout_s: float = 60.0) -> None:
+    def __init__(self, http: httpx.AsyncClient, base_url: str, model: str, api_key: str = "",
+                 timeout_s: float = 60.0) -> None:
         self._http, self._base, self._model, self._timeout = http, base_url.rstrip("/"), model, timeout_s
+        self._auth = {"Authorization": f"Bearer {api_key}"} if api_key else {}       # SG F0.4: vLLM anahtarı
 
     async def stream(self, text: str, voice: str, speed: float | None = None) -> AsyncIterator[bytes]:
         body: dict[str, object] = {"model": self._model, "input": text, "voice": voice, "response_format": "pcm",
@@ -36,7 +38,7 @@ class OmniSpeechStream:
         if speed is not None:
             body["speed"] = speed
         try:
-            async with self._http.stream("POST", f"{self._base}/v1/audio/speech", json=body,
+            async with self._http.stream("POST", f"{self._base}/v1/audio/speech", json=body, headers=self._auth,
                                          timeout=self._timeout) as r:
                 if r.status_code >= 400:
                     log.warning("voice.stream_error", extra={"status": r.status_code})
@@ -76,11 +78,11 @@ def parse_event(line: str) -> bytes | None:
     return data or None                      # boş parça bitiş sayılmaz (bitiş yalnızca done olayı)
 
 
-def speech_streamer(cat: ModelCatalog, http: httpx.AsyncClient) -> OmniSpeechStream | None:
+def speech_streamer(cat: ModelCatalog, http: httpx.AsyncClient, api_key: str = "") -> OmniSpeechStream | None:
     """TTS modeli vLLM-Omni değilse (yerel Ollama, rol yok) None: akışlı seslendirme kapalı, akışsız yol çalışır."""
     if cat.backend != "vllm" or not cat.has("tts"):
         return None
     spec = cat.model("tts").spec
     if not spec.get("omni"):
         return None
-    return OmniSpeechStream(http, f"http://{VLLM_HOST}:{spec['port']}", cat.name("tts"))
+    return OmniSpeechStream(http, f"http://{VLLM_HOST}:{spec['port']}", cat.name("tts"), api_key)

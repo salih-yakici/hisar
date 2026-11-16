@@ -224,6 +224,7 @@ services:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
       DATABASE_URL: ${LITELLM_DATABASE_URL}
       OLLAMA_BASE: ${OLLAMA_BASE}
+      VLLM_API_KEY: ${VLLM_API_KEY}                      # GPU'daki vLLM anahtarı (SG F0.4; models.toml modelleri)
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}               # anlamsal koruyucu: models.toml bölümü (AK)
       # İz kaydı (ADR-005: içerik değil yalnızca meta veri — turn_off_message_logging)
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
@@ -484,6 +485,7 @@ services:
       API_SECRETS_KEY: ${API_SECRETS_KEY}
       WATERMARK_URL: http://watermark:8600              # SES S4b: her seslendirmeye iz (AudioSeal)
       WATERMARK_TOKEN: ${WATERMARK_TOKEN}                 # servis belirteci (SG F0.4)
+      VLLM_API_KEY: ${VLLM_API_KEY}                       # ses modeline doğrudan (kurum sesi, akış; SG F0.4)
       VOICE_BATCH_KEY_SECRET: ${VOICE_BATCH_KEY_SECRET} # SES S5: toplu işin anahtarı şifreli kuyruğa
       KEYCLOAK_PUBLIC_URL: ${KC_HOSTNAME}
       KEYCLOAK_INTERNAL_URL: http://keycloak:8080
@@ -833,6 +835,7 @@ services:
       VOICE_FILES_SECRET: ${OBJECTSTORE_VOICE_SERVICE_SECRET}  # voice-service: klon örneğini okur (SES S4a)
       WATERMARK_URL: http://watermark:8600                    # SES S4b: her seslendirmeye iz (AudioSeal)
       WATERMARK_TOKEN: ${WATERMARK_TOKEN}                 # servis belirteci (SG F0.4)
+      VLLM_API_KEY: ${VLLM_API_KEY}                       # ses modeline doğrudan (kurum sesi, akış; SG F0.4)
       VOICE_BATCH_KEY_SECRET: ${VOICE_BATCH_KEY_SECRET}       # SES S5: toplu işin anahtarı şifreli kuyruğa
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       METRICS_PORT: "9464"

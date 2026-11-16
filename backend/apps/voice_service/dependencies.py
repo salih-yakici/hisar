@@ -40,12 +40,12 @@ def build_speech(settings: VoiceSettings, http: httpx.AsyncClient, limits: Tenan
     if settings.voice_files_secret:
         bucket = S3Bucket(S3Config(settings.objectstore_endpoint, settings.voice_files_user,
                                    settings.voice_files_secret, settings.objectstore_secure), settings.voice_bucket)
-        speakers = SpeakerSync(speaker_registry(cat, http), S3AudioObjects(bucket))
+        speakers = SpeakerSync(speaker_registry(cat, http, settings.vllm_api_key), S3AudioObjects(bucket))
     return SpeechService(transcriber, synthesizer, load_voices(settings.voice_catalog_dir), limits,
                          CachedLexicon(PgLexiconStore(sessions, PgAuditLog)), PgVoiceStore(sessions, PgAuditLog),
                          speakers, HttpWatermarker(http, settings.watermark_url, settings.watermark_token)
                          if settings.watermark_url and settings.watermark_token else None,
-                         PgSynthesisLog(sessions), speech_streamer(cat, http),
+                         PgSynthesisLog(sessions), speech_streamer(cat, http, settings.vllm_api_key),
                          CachedCentralLexicon(sessions))
 
 

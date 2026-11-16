@@ -42,7 +42,9 @@ def render_gpu_compose(raw: dict) -> str:
             "ipc": "host",
             "ulimits": {"memlock": -1, "stack": 67108864},
             "volumes": ["/data/models:/models:ro"],
-            "environment": {"HF_HUB_OFFLINE": "1", "VLLM_NO_USAGE_STATS": "1"},
+            "environment": {"HF_HUB_OFFLINE": "1", "VLLM_NO_USAGE_STATS": "1",
+                            # SG F0.4: /v1 uçları anahtarlı (vLLM ortamdan okur; komut satırında görünmez)
+                            "VLLM_API_KEY": "${VLLM_API_KEY:?.env.gpu VLLM_API_KEY (uygulama sunucusuyla aynı)}"},
             "ports": [f"${{HOST_IP}}:{m.spec['port']}:8000"],
             "command": command,
             "deploy": {"resources": {"reservations": {"devices": [
