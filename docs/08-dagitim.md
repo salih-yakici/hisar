@@ -377,6 +377,36 @@ alanlarını tanımlar (`hisar_core/config.py`), `tests/test_architecture.py` de
 Operatör aracı sunucuda web servislerinden ayrı bir ortamda (yönetim makinesi
 veya tek seferlik konteyner) çalışır.
 
+### Sır kasası: OpenBao (SG F1, ADR-091)
+
+Uygulama sırlarının kaynağı, servis kimlikleri, geçici veritabanı kullanıcıları ve şifreleme hizmeti. Kapsayıcı
+`openbao` (2.7.1, özetle sabit), yalnızca `vault` (iç, `172.30.246.0/24`) ve `metrics` ağlarında; host'a port yok.
+Yapılandırma `infra/openbao/bao.hcl`, servis yetkileri `infra/openbao/services.toml` (politikalar buradan üretilir).
+
+**İlk kurulum** (bir kez): `make up` (kilit anahtarı `openbao-seal-init` ile `baoseal` volume'una üretilir) →
+`make bao-init` (kurtarma anahtarları 2/3 + kök belirteci `infra/secrets/openbao-init.json`, 600; ekrana basılmaz) →
+`make bao-bootstrap` (KV `hisar/`, transit, veritabanı motoru, servis politikaları, AppRole'ler; yeniden uygulanabilir)
+→ iş bitince `make bao-root-revoke`. Kurulum dosyasını çevrimdışı ortama taşı, sunucudan sil (kök iptal edilmişse
+yalnızca kurtarma anahtarları ve acil durum kimliği kalır).
+
+**Kilit (static seal, otomatik).** Kasa her açılışta `baoseal`'daki 32 baytlık anahtarla kendiliğinden açılır.
+Sınır: sunucuda kök yetkisi alan anahtara da ulaşır; koruma yedeğin / diskin çalınmasına karşı. `baoseal` volume'u
+yedeğe **girmez**; anahtar ayrıca çevrimdışı saklanır (`docker run` yok: `docker compose run --rm --entrypoint cat
+openbao-seal-init /openbao/seal/key | base64` ile kök terminalinde alınır, dosyaya yazılıp çevrimdışına taşınır).
+Anahtar kaybolursa kasa açılmaz ve veriler okunamaz. Döndürme: yeni anahtar `previous_key` / `current_key` ile
+(belgelerdeki n-1 → n), ADR ekiyle.
+
+**Kök belirteci.** OpenBao 2.6+'da kök üretme ucu kimlik ister. `make bao-root-revoke` kökü iptal etmeden önce
+yalnızca bu uca yetkili **acil durum kimliği** kurar (AppRole `break-glass`, yalnızca kapsayıcının içinden,
+`127.0.0.1/32`); `make bao-root` bu kimlik + kurtarma anahtarlarının yeter sayısıyla yeni kök üretir. Kurulum dosyası
+(kurtarma anahtarları + acil durum kimliği) ikisi birlikte gereklidir.
+
+**Yedek.** `make bao-snapshot` → `infra/backups/openbao-<zaman>.snap` (şifreli; kilit anahtarı olmadan açılmaz).
+Geri yükleme: aynı kilit anahtarıyla `bao operator raft snapshot restore` (kök belirteciyle).
+
+**İzleme.** Prometheus `openbao` işi (`/v1/sys/metrics`); alarmlar `OpenBaoDown`, `OpenBaoSealed`. Denetim kaydı
+(her istek, değerler HMAC'li) stdout → Alloy → Loki (`{container="openbao"}`). `make bao-status`.
+
 ### VLAN'da TLS'siz deneme (alan adı ve sertifika gelmeden)
 
 Yalnızca iç ağ / VPN; gerçek müşteri verisi YOK — parola ve API anahtarı VLAN içinde şifresiz gider.

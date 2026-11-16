@@ -3,7 +3,7 @@ SHELL := /bin/bash
 SANDBOX_RUNTIME_CLASS ?= $(shell sed -n 's/^SANDBOX_RUNTIME_CLASS=\([^ \#]*\).*/\1/p' .env 2>/dev/null)
 COMPOSE := docker compose --env-file .env -f compose.yml$(if $(filter gvisor,$(SANDBOX_RUNTIME_CLASS)), -f compose.gvisor.yml,)
 
-.PHONY: help lint init check-env gpu-targets sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness eval-patterns eval-tool-design eval-tool-catalog eval-fabrication eval-skills proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help lint init check-env bao-init bao-bootstrap bao-status bao-snapshot bao-root-revoke bao-root gpu-targets sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness eval-patterns eval-tool-design eval-tool-catalog eval-fabrication eval-skills proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -307,6 +307,24 @@ clean: ## Durdur ve volume'ları sil (VERİ GİDER)
 nuke: clean ## clean + imajları da sil
 	$(COMPOSE) --profile observability down -v --rmi local
 	@echo ">> Ortam tamamen kaldırıldı."
+
+bao-init: ## SG F1: kasayı ilk kez kur — kurtarma anahtarları + kök belirteci infra/secrets/openbao-init.json (600), ekrana basılmaz
+	@COMPOSE="$(COMPOSE)" python3 openbao/bao_admin.py init
+
+bao-bootstrap: ## SG F1: motorlar, denetim kaydı, servis politikaları ve AppRole'ler (openbao/services.toml; yeniden uygulanabilir)
+	@COMPOSE="$(COMPOSE)" python3 openbao/bao_admin.py bootstrap
+
+bao-status: ## SG F1: kasanın durumu (kurulu mu, kilitli mi)
+	@$(COMPOSE) exec -T openbao bao status || true
+
+bao-snapshot: ## SG F1: kasanın anlık görüntüsü → backups/ (kilit anahtarı ayrı saklanır)
+	@COMPOSE="$(COMPOSE)" python3 openbao/bao_admin.py snapshot
+
+bao-root-revoke: ## SG F1: kök belirtecini iptal et (iş bitince)
+	@COMPOSE="$(COMPOSE)" python3 openbao/bao_admin.py root-revoke
+
+bao-root: ## SG F1: kurtarma anahtarlarıyla yeni kök belirteci (kurulum dosyasına)
+	@COMPOSE="$(COMPOSE)" python3 openbao/bao_admin.py root-generate
 
 models: ## models.toml → GPU vLLM servisleri (compose.gpu.models.yml, ADR-026); sonra make models-sync
 	cd ../backend && uv run python -m modules.inference.adapters.gpu_compose render

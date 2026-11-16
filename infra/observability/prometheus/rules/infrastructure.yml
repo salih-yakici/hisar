@@ -1,6 +1,22 @@
 groups:
   - name: infrastructure
     rules:
+      - alert: OpenBaoDown
+        expr: up{job="openbao"} == 0
+        for: 2m
+        labels: {severity: critical, service: openbao}
+        annotations:
+          summary: "Sır kasasına (OpenBao) ulaşılamıyor"
+          description: "Servisler yeni sır / veritabanı kirası alamaz; açık bağlantılar kira süresince çalışır. make bao-status, Loki'de openbao logları."
+
+      - alert: OpenBaoSealed
+        expr: vault_core_unsealed{job="openbao"} == 0
+        for: 2m
+        labels: {severity: critical, service: openbao}
+        annotations:
+          summary: "Sır kasası kilitli"
+          description: "Kilit kendiliğinden açılmadı: baoseal volume'unda anahtar var mı, current_key_id değişti mi (docs/08 › Sır kasası)."
+
       - alert: PostgresConnectionsHigh
         expr: sum(pg_stat_activity_count) / scalar(max(pg_settings_max_connections)) > 0.8
         for: 5m

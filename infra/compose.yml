@@ -215,6 +215,39 @@ services:
       rc admin policy attach yerel voice-worker --user voice-worker"
     restart: "no"
 
+  # Sır kasası (SG F1, ADR-091): OpenBao, tek düğüm gömülü depolama. Kilit static seal ile kendiliğinden açılır
+  # (anahtar `baoseal` volume'unda, salt okunur). İlk kurulum: make bao-init → make bao-bootstrap.
+  openbao-seal-init:
+    image: &openbao-image openbao/openbao:2.7.1@sha256:6d2b93856e3fcf7b18ad855a0b51eaba474dc8b79cf554379ea32034797d2acf
+    user: "0"
+    network_mode: none
+    volumes: ["baoseal:/openbao/seal"]
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e; umask 077
+        if [ ! -s /openbao/seal/key ]; then head -c 32 /dev/urandom > /openbao/seal/key; echo "kilit anahtarı üretildi"; fi
+        chown 100:1000 /openbao/seal/key; chmod 400 /openbao/seal/key
+  openbao:
+    <<: [*restart, *hardened]
+    image: *openbao-image
+    depends_on:
+      openbao-seal-init: {condition: service_completed_successfully}
+    user: "100:1000"
+    entrypoint: ["bao", "server", "-config=/openbao/config/bao.hcl"]
+    environment:
+      BAO_ADDR: http://127.0.0.1:8200            # make bao-* kapsayıcı içindeki CLI'la
+    volumes:
+      - ./openbao/bao.hcl:/openbao/config/bao.hcl:ro
+      - baodata:/openbao/file
+      - baoseal:/openbao/seal:ro
+    networks: [vault, metrics]
+    healthcheck:                                 # kurulmamışsa sağlıklı (bao-init için); kilitliyse değil
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8200/v1/sys/health?uninitcode=200"]
+      interval: 10s
+      start_period: 20s
+
   litellm:
     <<: *restart
     image: ghcr.io/berriai/litellm:v1.103.4@sha256:8a372e5c22acddcd78e86a68e1c054bd97768ae600006a776475d2d8d4e7574b
@@ -1282,8 +1315,15 @@ networks:
     internal: true
     ipam:
       config: [{subnet: 172.30.245.0/24, ip_range: 172.30.245.128/25}]
+  # SG F1 (ADR-091): uygulama servisleri ↔ OpenBao yalnızca; AppRole kimlikleri bu alt ağa bağlı (services.toml)
+  vault:
+    internal: true
+    ipam:
+      config: [{subnet: 172.30.246.0/24}]
 
 volumes:
+  baodata:             # SG F1: kasanın gömülü depolaması (şifreli; kilit anahtarı olmadan açılmaz)
+  baoseal:             # SG F1: kilit anahtarı — yedeğe veriyle birlikte GİRMEZ, ayrı ve çevrimdışı saklanır
   sandboxk8s:          # M1: k3s durumu (etcd yerine sqlite, imajlar, sandbox diskleri); kümeyi koddan yeniden kurmak yeter
   sandboxk8sscrape:    # M1: Prometheus'un küme belirteci + CA (make sandbox-cluster-up yazar)
   pgdata:

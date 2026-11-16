@@ -1,0 +1,21 @@
+# Servis → kasa yetkileri (SG F1, ADR-091). Politikalar ve AppRole'ler BURADAN üretilir (bao_admin.py bootstrap);
+# elle politika yazılmaz. Her servis yalnızca kendi KV yolunu (`hisar/data/<servis>/*`) okur; şifreleme anahtarı
+# (transit) ve veritabanı rolü sonraki adımlarda (F1.6, F1.7) aynı tabloya eklenir.
+
+[settings]
+mount = "hisar"                  # KV v2
+network = "172.30.246.0/24"      # compose `vault` ağı: AppRole kimliği ve belirteç yalnızca buradan geçerli
+token_ttl = "1h"
+token_max_ttl = "24h"
+
+[services.portal-api]
+[services.ops-api]
+[services.agent-service]
+[services.runs-worker]
+[services.rag-service]
+[services.ingest-worker]
+[services.webhook-worker]
+[services.api-bridge]
+[services.voice-service]
+[services.voice-worker]
+[services.voice-agent]

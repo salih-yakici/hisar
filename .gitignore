@@ -20,3 +20,5 @@ evals/reports/guvenlik/
 catalog/gelen/
 # hazır ses denemeleri (infra/scripts/hazir-sesler.py); seçilen kataloğa girer
 hazir-sesler/
+# SG F1: kasa kurulum dosyası (kurtarma anahtarları), AppRole kimlikleri
+infra/secrets/

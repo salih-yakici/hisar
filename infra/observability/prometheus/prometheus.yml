@@ -28,6 +28,12 @@ scrape_configs:
   - job_name: app
     file_sd_configs: [{files: ["/etc/prometheus/targets/app.yml"]}]
 
+  # Sır kasası (SG F1): yalnızca /v1/sys/metrics kimliksiz (bao.hcl listener telemetry)
+  - job_name: openbao
+    metrics_path: /v1/sys/metrics
+    params: {format: [prometheus]}
+    static_configs: [{targets: ["openbao:8200"], labels: {service: openbao}}]
+
   - job_name: postgres
     static_configs: [{targets: ["postgres-exporter:9187"], labels: {service: postgres}}]
 
