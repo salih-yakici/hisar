@@ -284,6 +284,20 @@ onaylı · göçsüz şema yok · kısıtlar yapılandırmadan (`limits.toml` �
 
 ---
 
+## 8b. Planlı: servis güvenliği (SG, TL onayı bekliyor)
+
+Ayrıntı `docs/planlar/SG.md`; etkileşimli harita "Güvenlik (planlı)" sekmesi, ölçeklenme planı "Servis güvenliği".
+
+- **Bugün:** sırlar `.env`'de düz; on uygulama servisi tek `hisar_app` rolüyle; rag-service ve sandbox-service kurumu
+  istek gövdesinden okuyor; LiteLLM ana anahtarı portal-api'de.
+- **Hedef:** OpenBao kasası (servis başına politika, her erişim kayıtlı); servis başına kasa kimliği (tek sunucuda
+  AppRole, kümede servis hesabı / SPIFFE); dinamik veritabanı kullanıcıları (servis başına rol); şifreleme hizmeti
+  (anahtar kasadan çıkmaz); Keycloak belirteç değişimiyle imzalı kurum belirteci, iç uçlar kurumu yalnızca ondan okur;
+  kümede mTLS ve varsayılan ret ağ. Kasa kodda `Secrets` / `Crypto` portları arkasında; banka kurulumunda müşterinin
+  CyberArk / Conjur'u bağlanır.
+- **Fazlar:** F0 acil kapatmalar · F1 kasa, dinamik rol, şifreleme (tek sunucu) · F2 kurum belirteci (tek sunucu) ·
+  F3 kimlik ve ağ (küme) · F4 banka kurulumları.
+
 ## 9. Son eklenenler
 
 | Commit | Ne | Nereye dokundu |
