@@ -1,6 +1,6 @@
 """`Watermarker`'ın AudioSeal servisi uygulaması (SES S4b, ADR-088 eki; `infra/watermark`): `POST /embed?message=
 &format=` (gövde WAV → izli ses, `X-Audio-Duration-Ms`) ve `POST /detect` (gövde ses → olasılık, kod, süre). Servis
-yalnızca iç ağda (`watermark`), kimlik yok, veri tutmaz. İçerik loglanmaz."""
+yalnızca iç ağda (`watermark`), servis belirteciyle (SG F0.4), veri tutmaz. İçerik loglanmaz."""
 from __future__ import annotations
 
 import logging
@@ -8,6 +8,7 @@ import logging
 import httpx
 
 from hisar_core.errors import AppError
+from hisar_core.service_token import SERVICE_TOKEN_HEADER
 from modules.voice.ports import Marked, Reading
 
 log = logging.getLogger("hisar.voice")
@@ -18,8 +19,8 @@ _TOO_LARGE = ("audio_too_large", 413, "Ses dosyası çok büyük")
 
 
 class HttpWatermarker:
-    def __init__(self, http: httpx.AsyncClient, base_url: str, timeout_s: float = 120.0) -> None:
-        self._http, self._base, self._timeout = http, base_url.rstrip("/"), timeout_s
+    def __init__(self, http: httpx.AsyncClient, base_url: str, token: str, timeout_s: float = 120.0) -> None:
+        self._http, self._base, self._token, self._timeout = http, base_url.rstrip("/"), token, timeout_s
 
     async def embed(self, audio: bytes, code: int, response_format: str) -> Marked:
         r = await self._call("/embed", audio, {"message": code, "format": response_format})
@@ -37,7 +38,8 @@ class HttpWatermarker:
     async def _call(self, path: str, audio: bytes, params: dict) -> httpx.Response:
         try:
             r = await self._http.post(f"{self._base}{path}", content=audio, params=params, timeout=self._timeout,
-                                      headers={"Content-Type": "application/octet-stream"})
+                                      headers={"Content-Type": "application/octet-stream",
+                                               SERVICE_TOKEN_HEADER: self._token})
         except httpx.HTTPError as exc:
             log.warning("voice.watermark_error", extra={"operation": path, "error_code": type(exc).__name__})
             raise AppError(*_UNAVAILABLE) from exc

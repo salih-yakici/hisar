@@ -1,11 +1,12 @@
 """Filigran servisi (SES S4b, ADR-088 eki): AudioSeal (MIT) ile sese iz gömer ve izi okur. Yalnızca iç ağda
-(voice-service, portal-api); veri tutmaz, içerik loglanmaz. Mantık backend'de (`Watermarker` portu): kimin kodu,
-kayıt, hata eşlemesi orada. Burada yalnızca ses işleme.
+(voice-service, portal-api), servis belirteciyle (SG F0.4); veri tutmaz, içerik loglanmaz. Mantık backend'de
+(`Watermarker` portu): kimin kodu, kayıt, hata eşlemesi orada. Burada yalnızca ses işleme.
 
 AudioSeal 16 kHz'te eğitildi (0.2 sürümünden beri içeride yeniden örneklemiyor): iz 16 kHz'e indirilmiş seste
 üretilir, özgün örnekleme hızına çıkarılıp sese eklenir; okumada ses 16 kHz'e indirilir."""
 from __future__ import annotations
 
+import hmac
 import io
 import os
 from math import gcd
@@ -15,6 +16,7 @@ import soundfile as sf
 import torch
 from audioseal import AudioSeal
 from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi.responses import JSONResponse
 from scipy.signal import resample_poly
 
 MODEL_RATE = 16_000
@@ -36,6 +38,18 @@ _generator = AudioSeal.load_generator(f"{WEIGHTS}/generator_base.pth", nbits=NBI
 _detector = AudioSeal.load_detector(f"{WEIGHTS}/detector_base.pth", nbits=NBITS).eval()
 
 app = FastAPI(title="Hisar watermark", docs_url=None, redoc_url=None, openapi_url=None)
+# Servis belirteci (SG F0.4): yalnızca voice-service ve portal-api taşır; tanımsızsa servis başlamaz
+TOKEN = os.environ.get("WATERMARK_TOKEN", "")
+if len(TOKEN) < 32:
+    raise RuntimeError("WATERMARK_TOKEN tanımlı değil ya da kısa (infra/.env; make env-sync)")
+
+
+@app.middleware("http")
+async def require_service_token(request: Request, call_next):
+    if request.url.path != "/health" and not hmac.compare_digest(
+            request.headers.get("x-hisar-service-token", "").encode(), TOKEN.encode()):
+        return JSONResponse({"detail": "not_authenticated"}, status_code=401)
+    return await call_next(request)
 
 
 def _resample(x: np.ndarray, src: int, dst: int) -> np.ndarray:

@@ -140,12 +140,13 @@ async def test_http_watermarker_sends_raw_audio_and_maps_errors():
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append((request.url.path, dict(request.url.params), request.headers["content-type"], request.content))
+        assert request.headers["x-hisar-service-token"] == "w" * 32          # SG F0.4: servis belirteci
         if request.url.path == "/embed":
             return httpx.Response(200, content=b"ID3", headers={"content-type": "audio/mpeg",
                                                                 "x-audio-duration-ms": "2500"})
         return httpx.Response(200, json={"probability": 1.0, "message": 43981, "duration_ms": 2500})
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
-        wm = HttpWatermarker(http, "http://watermark:8600/")
+        wm = HttpWatermarker(http, "http://watermark:8600/", "w" * 32)
         marked = await wm.embed(b"RIFF", 7, "mp3")
         reading = await wm.read(b"RIFF")
     assert (marked.audio, marked.media_type, marked.duration_ms) == (b"ID3", "audio/mpeg", 2500)
@@ -156,14 +157,14 @@ async def test_http_watermarker_sends_raw_audio_and_maps_errors():
     for status, code in ((422, "unreadable_audio"), (413, "audio_too_large"), (500, "watermark_unavailable")):
         async with httpx.AsyncClient(transport=httpx.MockTransport(lambda r, s=status: httpx.Response(s))) as http:
             with pytest.raises(AppError) as err:
-                await HttpWatermarker(http, "http://watermark:8600").read(b"x")
+                await HttpWatermarker(http, "http://watermark:8600", "w" * 32).read(b"x")
         assert err.value.code == code
 
     def down(request):
         raise httpx.ConnectError("yok")
     async with httpx.AsyncClient(transport=httpx.MockTransport(down)) as http:
         with pytest.raises(AppError) as err:
-            await HttpWatermarker(http, "http://watermark:8600").embed(b"x", 1, "wav")
+            await HttpWatermarker(http, "http://watermark:8600", "w" * 32).embed(b"x", 1, "wav")
     assert (err.value.code, err.value.status) == ("watermark_unavailable", 503)
 
 

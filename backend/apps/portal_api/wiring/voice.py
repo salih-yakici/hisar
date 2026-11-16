@@ -90,7 +90,8 @@ def get_speech(request: Request) -> Speech:
         state.speech = SpeechService(*engines, load_voices(s.catalog_dir / "voices"), _limits(state),
                                      CachedLexicon(PgLexiconStore(state.sessions, PgAuditLog)),
                                      PgVoiceStore(state.sessions, PgAuditLog), _speakers(state),
-                                     HttpWatermarker(state.http, s.watermark_url) if s.watermark_url else None,
+                                     HttpWatermarker(state.http, s.watermark_url, s.watermark_token)
+                                     if s.watermark_url and s.watermark_token else None,
                                      PgSynthesisLog(state.sessions),
                                      central=CachedCentralLexicon(state.sessions))
     return state.speech

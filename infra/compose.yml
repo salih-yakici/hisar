@@ -480,6 +480,7 @@ services:
       API_BRIDGE_SECRET: ${API_BRIDGE_SECRET}
       API_SECRETS_KEY: ${API_SECRETS_KEY}
       WATERMARK_URL: http://watermark:8600              # SES S4b: her seslendirmeye iz (AudioSeal)
+      WATERMARK_TOKEN: ${WATERMARK_TOKEN}                 # servis belirteci (SG F0.4)
       VOICE_BATCH_KEY_SECRET: ${VOICE_BATCH_KEY_SECRET} # SES S5: toplu işin anahtarı şifreli kuyruğa
       KEYCLOAK_PUBLIC_URL: ${KC_HOSTNAME}
       KEYCLOAK_INTERNAL_URL: http://keycloak:8080
@@ -828,6 +829,7 @@ services:
       OBJECTSTORE_ENDPOINT: objectstore:9000
       VOICE_FILES_SECRET: ${OBJECTSTORE_VOICE_SERVICE_SECRET}  # voice-service: klon örneğini okur (SES S4a)
       WATERMARK_URL: http://watermark:8600                    # SES S4b: her seslendirmeye iz (AudioSeal)
+      WATERMARK_TOKEN: ${WATERMARK_TOKEN}                 # servis belirteci (SG F0.4)
       VOICE_BATCH_KEY_SECRET: ${VOICE_BATCH_KEY_SECRET}       # SES S5: toplu işin anahtarı şifreli kuyruğa
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       METRICS_PORT: "9464"
@@ -918,6 +920,7 @@ services:
     cpus: ${WATERMARK_CPUS:-2}
     environment:
       WATERMARK_THREADS: ${WATERMARK_CPUS:-2}
+      WATERMARK_TOKEN: ${WATERMARK_TOKEN}               # yalnızca belirteci taşıyan çağrı (SG F0.4)
     networks: [watermark]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8600/health')"]
