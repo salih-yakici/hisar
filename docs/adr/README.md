@@ -3789,7 +3789,9 @@ Bekleme kırılımı (göç 0095, Pipecat `UserBotLatencyObserver`) gösterdi ki
 - **Ses (voice-agent):** araç başlarken ara cümle; araç olayı gelmeden cevap `VOICE_AGENT_WAITING_AFTER_S` (3 sn)
   gecikirse uzun bekleme cümlesi; cevapta en çok bir tane, cevap başladıysa söylenmez (Pipecat `TTSSpeakFrame`,
   bağlama asistanın sözü olarak girer). Sessizlikte (Pipecat `on_user_turn_idle`) önce soru, asistan sustuktan sonra
-  yine sessizse veda + kapanış; kullanıcı konuşursa baştan. Asistan ayarı `filler`, `silence_check` (varsayılan açık;
+  yine sessizse veda + kapanış; kullanıcı konuşursa baştan. Asistan cevap hazırlarken sessizlik sayılmaz (araçlar
+  harness'ta, Pipecat sayacı onları görmez ve ara cümleden sonra sayar; `HisarAgent.busy` iken tetikleme yok sayılır,
+  cevap seslendirilince sayaç yeniden kurulur). Asistan ayarı `filler`, `silence_check` (varsayılan açık;
   açıkken tanıma yazılmaz, parmak izi değişmez).
 Reddedilenler: ara cümleyi prompt'la yaptırmak (deterministik değil; kaynak koruması dayanaksız metni akıtmaz) ·
 cümleleri koda gömmek (TL: dinamik yönetilsin) · süreyi kısaltmak için ilk parçayı yarım cümlede kesmek (TL: ses

@@ -113,18 +113,19 @@ def build_pipeline(transport, ticket: Ticket, client: HisarClient, stats: CallSt
         vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=0.3)),
         user_turn_strategies=UserTurnStrategies(start=start),
         user_idle_timeout=float(ticket.silence_s)))
+    agent = HisarAgent(client, ticket.assistant, stats, ticket.handoff,
+                       fillers=Fillers(ticket.waiting, settings.waiting_after_s) if ticket.filler else None)
     pipeline = Pipeline([
         transport.input(),
         HisarSTT(client, stats),
         user_agg,
-        HisarAgent(client, ticket.assistant, stats, ticket.handoff,
-                   fillers=Fillers(ticket.waiting, settings.waiting_after_s) if ticket.filler else None),
+        agent,
         HisarTTS(client, ticket.voice, stats, settings.sample_rate_out),
         transport.output(),
         assistant_agg,
     ])
     track_turns(user_agg, assistant_agg, stats)
-    return pipeline, user_agg
+    return pipeline, user_agg, agent
 
 
 def track_turns(user_agg, assistant_agg, stats: CallStats) -> None:
@@ -170,7 +171,7 @@ async def run_call(websocket, ticket: Ticket, settings: Settings, http: httpx.As
         audio_in_sample_rate=settings.sample_rate_in, audio_out_sample_rate=settings.sample_rate_out,
         serializer=ProtobufFrameSerializer(),
         audio_in_filter=DenoiseFilter(settings.denoise_model) if settings.denoise else None))
-    pipeline, user_agg = build_pipeline(transport, ticket, client, stats, settings)
+    pipeline, user_agg, agent = build_pipeline(transport, ticket, client, stats, settings)
     worker = PipelineWorker(pipeline, idle_timeout_secs=None, observers=observers(stats), params=PipelineParams(
         audio_in_sample_rate=settings.sample_rate_in, audio_out_sample_rate=settings.sample_rate_out,
         enable_metrics=True))
@@ -190,7 +191,7 @@ async def run_call(websocket, ticket: Ticket, settings: Settings, http: httpx.As
 
     @user_agg.event_handler("on_user_turn_idle")
     async def on_idle(_aggregator):
-        say, close = silence.next()
+        say, close = silence.next(busy=agent.busy)
         frames = [TTSSpeakFrame(say)] if say else []
         if close:
             reason["value"] = "silence"
@@ -223,13 +224,16 @@ async def run_call(websocket, ticket: Ticket, settings: Settings, http: httpx.As
 class Silence:
     """Sessizlik (bekleme ifadeleri, göç 0096): kullanıcı `silence_s` boyunca konuşmazsa önce soru ("Orada mısınız?");
     asistan sustuktan sonra (Pipecat sayacı yeniden kurar) yine sessizse veda ve kapanış. Kapalıysa ya da cümle
-    yoksa ilk sessizlikte doğrudan kapanır (eski davranış)."""
+    yoksa ilk sessizlikte doğrudan kapanır (eski davranış). Asistan cevap hazırlarken (araç, ara cümleden sonra)
+    sessizlik sayılmaz: hiçbir şey söylenmez, cevap seslendirilip bitince Pipecat sayacı yeniden kurar."""
 
     def __init__(self, ticket: Ticket) -> None:
         self._ticket, self._asked, self._next = ticket, False, 0
 
-    def next(self) -> tuple[str | None, bool]:
+    def next(self, busy: bool = False) -> tuple[str | None, bool]:
         """(söylenecek cümle, görüşme kapansın mı)."""
+        if busy:
+            return None, False
         t = self._ticket
         if t.silence_check and t.silence and not self._asked:
             self._asked = True

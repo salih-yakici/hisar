@@ -173,13 +173,15 @@ class Fillers:
 class HisarAgent(FrameProcessor):
     """LLM yuvası: harness asistanı (kısa adı) `voice` kanalında. Araya girilince Pipecat bu işlemcinin süren işini
     iptal eder; akış kesilir. `fillers` verilirse beklerken ara cümle söyler (TTSSpeakFrame: seslendirilir ve
-    asistanın söylediği olarak bağlama girer)."""
+    asistanın söylediği olarak bağlama girer). `busy`: cevap hazırlanıyor (araçlar Pipecat'in değil harness'ın; Pipecat
+sessizlik sayacı bunu görmez, ara cümleden sonra sayar)."""
 
     def __init__(self, client: HisarClient, assistant: str, stats: CallStats, handoff: str = "",
                  on_error: Callable[[str], None] | None = None, fillers: Fillers | None = None) -> None:
         super().__init__()
         self._client, self._assistant, self._stats, self._handoff = client, assistant, stats, handoff
         self._on_error, self._fillers = on_error, fillers
+        self.busy = False
 
     def can_generate_metrics(self) -> bool:
         return True
@@ -195,6 +197,7 @@ class HisarAgent(FrameProcessor):
         await self.push_frame(LLMFullResponseStartFrame())
         await self.start_ttfb_metrics()
         late = asyncio.create_task(self._late(turn)) if self._fillers and self._fillers.waiting else None
+        self.busy = True
         try:
             async for item in self._client.chat(self._assistant, messages):
                 if isinstance(item, ToolStarted):
@@ -213,6 +216,7 @@ class HisarAgent(FrameProcessor):
                 self._on_error(exc.code)
             await self.push_frame(LLMTextFrame("Şu an cevap veremiyorum, lütfen biraz sonra tekrar deneyin."))
         finally:
+            self.busy = False
             if late is not None:
                 late.cancel()
             await self.push_frame(LLMFullResponseEndFrame())

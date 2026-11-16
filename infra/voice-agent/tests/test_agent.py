@@ -145,7 +145,7 @@ def _pipeline():
             return FrameProcessor()
     c = _client(lambda r: httpx.Response(204))
     stats = CallStats()
-    pipeline, user_agg = build_pipeline(Transport(), parse_ticket(json.dumps(TICKET)), c, stats, Settings())
+    pipeline, user_agg, _agent = build_pipeline(Transport(), parse_ticket(json.dumps(TICKET)), c, stats, Settings())
     kinds = [type(p).__name__ for p in pipeline.processors]
     return pipeline, user_agg, stats, kinds
 
@@ -408,3 +408,28 @@ def test_silence_asks_then_says_goodbye_and_closes():
                                    "wait": {"silence": ["Orada mısınız?"], "farewell": ["İyi günler."]}}))
     assert Silence(off).next() == (None, True)                       # kapalı: eski davranış, doğrudan kapanır
     assert Silence(parse_ticket(json.dumps(TICKET))).next() == (None, True)     # cümle yok (eski portal)
+
+
+def test_silence_is_not_counted_while_the_assistant_is_working():
+    from agent.session import Silence
+    s = Silence(parse_ticket(json.dumps({**TICKET, "wait": {"silence": ["Orada mısınız?"], "farewell": ["İyi günler."]}})))
+    assert s.next(busy=True) == (None, False)                       # araç sürüyor: sorulmaz, kapanmaz
+    assert s.next(busy=True) == (None, False)
+    assert s.next() == ("Orada mısınız?", False)                     # iş bitti, yine sessiz: önce sorulur
+    assert s.next(busy=True) == (None, False)
+    assert s.next() == ("İyi günler.", True)
+
+
+async def test_agent_is_busy_only_while_preparing_the_answer():
+    seen = []
+
+    class Watch(ScriptedChat):
+        async def chat(self, assistant, messages):
+            async for item in super().chat(assistant, messages):
+                seen.append(agent.busy)
+                yield item
+
+    agent = HisarAgent(Watch(["Cevap."]), "destek", CallStats())
+    assert agent.busy is False
+    await _answer(agent)
+    assert seen == [True] and agent.busy is False
