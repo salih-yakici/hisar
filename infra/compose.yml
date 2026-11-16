@@ -242,7 +242,9 @@ services:
       - ./openbao/bao.hcl:/openbao/config/bao.hcl:ro
       - baodata:/openbao/file
       - baoseal:/openbao/seal:ro
-    networks: [vault, metrics]
+    networks:
+      vault: {aliases: [bao]}   # servisler `bao` adıyla: yalnızca vault ağında çözülür (AppRole ağ bağı tutar)
+      metrics: {}
     healthcheck:                                 # kurulmamışsa sağlıklı (bao-init için); kilitliyse değil
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8200/v1/sys/health?uninitcode=200"]
       interval: 10s
@@ -507,23 +509,17 @@ services:
     build: {context: ../backend}
     image: hisar-backend:local
     environment:
-      DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
-      REDIS_URL: redis://portal:${REDIS_PORTAL_PASSWORD}@redis:6379/0
+      # Sırlar kasadan (SG F1, ADR-091): infra/openbao/services.toml › portal-api; compose sır vermez
+      BAO_ADDR: http://bao:8200
+      BAO_SERVICE: portal-api
+      BAO_APPROLE_FILE: /run/secrets/approle
       LITELLM_BASE_URL: http://litellm:4000
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)
-      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}         # yalnızca portal-api (Z4)
       # REST API bağlantısı (ADR-051): köprü adresi, servis belirteci, müşterinin API sırrını şifreleyen anahtar
       API_BRIDGE_URL: http://api-bridge:8500
-      API_BRIDGE_SECRET: ${API_BRIDGE_SECRET}
-      API_SECRETS_KEY: ${API_SECRETS_KEY}
       WATERMARK_URL: http://watermark:8600              # SES S4b: her seslendirmeye iz (AudioSeal)
-      WATERMARK_TOKEN: ${WATERMARK_TOKEN}                 # servis belirteci (SG F0.4)
-      VLLM_API_KEY: ${VLLM_API_KEY}                       # ses modeline doğrudan (kurum sesi, akış; SG F0.4)
-      VOICE_BATCH_KEY_SECRET: ${VOICE_BATCH_KEY_SECRET} # SES S5: toplu işin anahtarı şifreli kuyruğa
       KEYCLOAK_PUBLIC_URL: ${KC_HOSTNAME}
       KEYCLOAK_INTERNAL_URL: http://keycloak:8080
-      KC_PORTAL_CLIENT_SECRET: ${KC_PORTAL_CLIENT_SECRET}
-      KC_USERS_CLIENT_SECRET: ${KC_USERS_CLIENT_SECRET}
       PORTAL_URL: ${PORTAL_ORIGIN:-http://${PORTAL_HOST:-portal.localhost}:${PROXY_PORT:-8088}}
       PORTAL_API_URL: ${PORTAL_ORIGIN:-http://${PORTAL_HOST:-portal.localhost}:${PROXY_PORT:-8088}}/api
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
@@ -534,7 +530,6 @@ services:
       SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
       SMTP_SSL: ${SMTP_SSL:-false}
       SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       OPS_NOTIFY_EMAIL: ${OPS_NOTIFY_EMAIL:-}
       ASSISTANT_RUN_RETENTION_DAYS: ${ASSISTANT_RUN_RETENTION_DAYS:-90}   # sağlık ekranı aralığı (ADR-031)
       QUESTION_RETENTION_DAYS: ${QUESTION_RETENTION_DAYS:-30}             # soru konuları (ADR-033)
@@ -549,12 +544,8 @@ services:
       # Doküman kovası: yalnızca yaz/sil (Z7 kalıbı); okumak ingest-worker'ın işi
       OBJECTSTORE_ENDPOINT: objectstore:9000
       DOCUMENTS_STORE_USER: portal-docs
-      DOCUMENTS_STORE_SECRET: ${OBJECTSTORE_PORTAL_DOCS_SECRET}
       DOCUMENTS_BUCKET: ${DOCUMENTS_BUCKET}
-      SANDBOX_FILES_SECRET: ${OBJECTSTORE_PORTAL_FILES_SECRET}  # portal-files: ham ek yaz, üretilen dosyayı oku (ADR-042)
-      VOICE_FILES_SECRET: ${OBJECTSTORE_PORTAL_VOICE_SECRET}    # portal-voice: klon örneği ve rıza kaydı (SES S4a)
       RAG_SERVICE_URL: http://rag-service:8200
-      RAG_SERVICE_TOKEN: ${RAG_SERVICE_TOKEN}
       AGENT_SERVICE_URL: http://agent-service:8300     # Asistana sor: kiracının portal sohbet anahtarıyla
       CATALOG_DIR: /etc/hisar/catalog                   # asistan şablonları (1.6)
       PUBLIC_API_URL: ${API_ORIGIN:-http://${API_HOST:-api.localhost}:${PROXY_PORT:-8088}}   # gömme: iframe ve widget adresi (ADR-020)
@@ -574,8 +565,10 @@ services:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog:/etc/hisar/catalog:ro
-    networks: [default, edge, metrics, egress, watermark]   # watermark: stüdyo seslendirmesi ve iz okuma (SES S4b)
+    secrets: [{source: approle-portal-api, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
+    networks: [vault, default, edge, metrics, egress, watermark]   # watermark: stüdyo seslendirmesi ve iz okuma (SES S4b)
     depends_on:
+      openbao: {condition: service_healthy}
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
       keycloak: {condition: service_healthy}
@@ -593,16 +586,14 @@ services:
     image: hisar-backend:local
     command: ["uvicorn", "apps.ops_api.main:app", "--host", "0.0.0.0", "--port", "8100", "--proxy-headers"]
     environment:
-      DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
-      OPS_DATABASE_URL: postgresql+psycopg://hisar_ops:${HISAR_OPS_PASSWORD}@postgres:5432/${POSTGRES_DB}
-      OPS_REDIS_URL: redis://ops:${REDIS_OPS_PASSWORD}@redis:6379/0
+      # Sırlar kasadan (SG F1, ADR-091): infra/openbao/services.toml › ops-api; compose sır vermez
+      BAO_ADDR: http://bao:8200
+      BAO_SERVICE: ops-api
+      BAO_APPROLE_FILE: /run/secrets/approle
       LITELLM_BASE_URL: http://litellm:4000
-      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}
       KEYCLOAK_PUBLIC_URL: ${KC_HOSTNAME}
       KEYCLOAK_INTERNAL_URL: http://keycloak:8080
-      KC_ADMIN_CLIENT_SECRET: ${KC_ADMIN_CLIENT_SECRET}
-      KC_OPS_CLIENT_SECRET: ${KC_OPS_CLIENT_SECRET}
       OPS_URL: ${OPS_ORIGIN:-http://${OPS_HOST:-ops.localhost}:${PROXY_PORT:-8088}}
       PORTAL_URL: ${PORTAL_ORIGIN:-http://${PORTAL_HOST:-portal.localhost}:${PROXY_PORT:-8088}}     # onay e-postasındaki bağlantı
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
@@ -612,7 +603,6 @@ services:
       SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
       SMTP_SSL: ${SMTP_SSL:-false}
       SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       FORWARDED_ALLOW_IPS: 172.30.240.250
       METRICS_PORT: "9464"
@@ -632,8 +622,10 @@ services:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog:/etc/hisar/catalog:ro
-    networks: [default, edge, metrics]
+    secrets: [{source: approle-ops-api, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
+    networks: [vault, default, edge, metrics]
     depends_on:
+      openbao: {condition: service_healthy}
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
       keycloak: {condition: service_healthy}
@@ -649,29 +641,25 @@ services:
     image: hisar-backend:local
     command: ["uvicorn", "apps.agent_service.main:app", "--host", "0.0.0.0", "--port", "8300", "--proxy-headers"]
     environment:
+      # Sırlar kasadan (SG F1, ADR-091): infra/openbao/services.toml › agent-service; compose sır vermez
+      BAO_ADDR: http://bao:8200
+      BAO_SERVICE: agent-service
+      BAO_APPROLE_FILE: /run/secrets/approle
       CHAT_STREAMING: ${CHAT_STREAMING:-true}            # platform anahtarı; portal-api ile aynı değer
       SANDBOX_ENABLED: ${SANDBOX_ENABLED:-true}          # kod çalıştırma (DP K1 b: sunucuda gVisor doğrulanana kadar false)
       BROWSER_ENABLED: ${BROWSER_ENABLED:-false}         # web tarayıcısı (TA, ADR-078): sunucuda gVisor altında denenince
-      DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
       LITELLM_BASE_URL: http://litellm:4000             # master key YOK: müşteri anahtarı geçer (ADR-009)
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)
       RAG_SERVICE_URL: http://rag-service:8200           # ajan araçları (1.5)
-      RAG_SERVICE_TOKEN: ${RAG_SERVICE_TOKEN}
       LANGSMITH_TRACING: "false"                         # LangChain bulut izleme ASLA (veri yurt dışına çıkmaz)
       LANGCHAIN_TRACING_V2: "false"
       FORWARDED_ALLOW_IPS: 172.30.240.250                # X-Forwarded-For yalnızca traefik'ten (Ö6)
       CATALOG_DIR: /etc/hisar/catalog                    # skill yönergeleri (1.10.4)
       # kod çalıştırma (ADR-042): kümedeki sandbox-service (NodePort, yalnızca sandboxk8s ağı)
       SANDBOX_SERVICE_URL: ${SANDBOX_SERVICE_URL:-http://sandbox-k8s:30840}
-      SANDBOX_SERVICE_TOKEN: ${SANDBOX_SERVICE_TOKEN}
-      SANDBOX_TENANT_KEY: ${SANDBOX_TENANT_KEY}                # kurum bildirimi imzası (SG F0.2)
       OBJECTSTORE_ENDPOINT: objectstore:9000             # agent-files: ham eki oku, üretilen dosyayı yaz
-      SANDBOX_FILES_SECRET: ${OBJECTSTORE_AGENT_FILES_SECRET}
       # Çok kopya (ADR-048): ortak eşzamanlılık kapısı ve /v1/runs arka plan kuyruğu; anahtar kuyrukta şifreli
-      AGENT_REDIS_URL: redis://agent:${REDIS_AGENT_PASSWORD}@redis:6379/0
-      RUNS_KEY_SECRET: ${RUNS_KEY_SECRET}
       # Pazaryeri (MP MK2): kurulu ajanın mühürlü içeriğini yalnızca harness açar (agent-service, runs-worker)
-      MARKETPLACE_SEAL_KEY: ${MARKETPLACE_SEAL_KEY:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       METRICS_PORT: "9464"
       EXPOSE_API_DOCS: "false"
@@ -680,8 +668,10 @@ services:
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog:/etc/hisar/catalog:ro
     # edge: dış API'nin /v1/chat/completions yolu traefik'ten buraya gelir (docs/08); sandbox: kod çalıştırma (ADR-042)
-    networks: [default, edge, metrics, sandboxk8s]
+    secrets: [{source: approle-agent-service, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
+    networks: [vault, default, edge, metrics, sandboxk8s]
     depends_on:
+      openbao: {condition: service_healthy}
       portal-api: {condition: service_started}           # imajı portal-api derler
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -700,25 +690,21 @@ services:
     image: hisar-backend:local
     command: ["python", "-m", "apps.agent_service.runs_worker"]
     environment:
+      # Sırlar kasadan (SG F1, ADR-091): infra/openbao/services.toml › runs-worker; compose sır vermez
+      BAO_ADDR: http://bao:8200
+      BAO_SERVICE: runs-worker
+      BAO_APPROLE_FILE: /run/secrets/approle
       CHAT_STREAMING: ${CHAT_STREAMING:-true}
       SANDBOX_ENABLED: ${SANDBOX_ENABLED:-true}          # kod çalıştırma (DP K1 b: sunucuda gVisor doğrulanana kadar false)
       BROWSER_ENABLED: ${BROWSER_ENABLED:-false}         # web tarayıcısı (TA, ADR-078): sunucuda gVisor altında denenince
-      DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
       LITELLM_BASE_URL: http://litellm:4000             # master key YOK: kuyruktaki müşteri anahtarı (ADR-009)
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}
       RAG_SERVICE_URL: http://rag-service:8200
-      RAG_SERVICE_TOKEN: ${RAG_SERVICE_TOKEN}
       LANGSMITH_TRACING: "false"
       LANGCHAIN_TRACING_V2: "false"
       CATALOG_DIR: /etc/hisar/catalog
       SANDBOX_SERVICE_URL: ${SANDBOX_SERVICE_URL:-http://sandbox-k8s:30840}
-      SANDBOX_SERVICE_TOKEN: ${SANDBOX_SERVICE_TOKEN}
-      SANDBOX_TENANT_KEY: ${SANDBOX_TENANT_KEY}                # kurum bildirimi imzası (SG F0.2)
       OBJECTSTORE_ENDPOINT: objectstore:9000
-      SANDBOX_FILES_SECRET: ${OBJECTSTORE_AGENT_FILES_SECRET}
-      AGENT_REDIS_URL: redis://agent:${REDIS_AGENT_PASSWORD}@redis:6379/0
-      RUNS_KEY_SECRET: ${RUNS_KEY_SECRET}
-      MARKETPLACE_SEAL_KEY: ${MARKETPLACE_SEAL_KEY:-}
       ASSISTANT_RUN_RETENTION_DAYS: ${ASSISTANT_RUN_RETENTION_DAYS:-90}   # koşu özeti saklama (ADR-031)
       DBOS__VMID: runs-worker-1                          # DBOS executor kimliği: kopya başına benzersiz ve kalıcı
       METRICS_PORT: "9464"                               # iç metrik ucu (sağlık denetimi), dışarı açık değil
@@ -727,8 +713,10 @@ services:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog:/etc/hisar/catalog:ro
-    networks: [default, sandboxk8s]
+    secrets: [{source: approle-runs-worker, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
+    networks: [vault, default, sandboxk8s]
     depends_on:
+      openbao: {condition: service_healthy}
       portal-api: {condition: service_started}           # imajı portal-api derler
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -747,7 +735,10 @@ services:
     image: hisar-backend:local
     command: ["python", "-m", "apps.agent_service.webhook_worker"]
     environment:
-      DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      # Sırlar kasadan (SG F1, ADR-091): infra/openbao/services.toml › webhook-worker; compose sır vermez
+      BAO_ADDR: http://bao:8200
+      BAO_SERVICE: webhook-worker
+      BAO_APPROLE_FILE: /run/secrets/approle
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}
       LANGSMITH_TRACING: "false"
       LANGCHAIN_TRACING_V2: "false"
@@ -760,8 +751,10 @@ services:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog:/etc/hisar/catalog:ro
-    networks: [default, hookegress, metrics]
+    secrets: [{source: approle-webhook-worker, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
+    networks: [vault, default, hookegress, metrics]
     depends_on:
+      openbao: {condition: service_healthy}
       portal-api: {condition: service_started}
       postgres: {condition: service_healthy}
       webhook-egress: {condition: service_healthy}
@@ -780,9 +773,10 @@ services:
     image: hisar-backend:local
     command: ["uvicorn", "apps.api_bridge.main:app", "--host", "0.0.0.0", "--port", "8500"]
     environment:
-      DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
-      API_BRIDGE_SECRET: ${API_BRIDGE_SECRET}
-      API_SECRETS_KEY: ${API_SECRETS_KEY}
+      # Sırlar kasadan (SG F1, ADR-091): infra/openbao/services.toml › api-bridge; compose sır vermez
+      BAO_ADDR: http://bao:8200
+      BAO_SERVICE: api-bridge
+      BAO_APPROLE_FILE: /run/secrets/approle
       EGRESS_PROXY: http://mcp-egress:3128
       MCP_DEV_HOSTS: ${MCP_DEV_HOSTS:-}
       METRICS_PORT: "9100"
@@ -790,8 +784,10 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
-    networks: [default, egress, metrics]
+    secrets: [{source: approle-api-bridge, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
+    networks: [vault, default, egress, metrics]
     depends_on:
+      openbao: {condition: service_healthy}
       postgres: {condition: service_healthy}
       mcp-egress: {condition: service_healthy}
     healthcheck:
@@ -823,25 +819,27 @@ services:
     image: hisar-backend:local
     command: ["uvicorn", "apps.rag_service.main:app", "--host", "0.0.0.0", "--port", "8200"]
     environment:
-      DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      # Sırlar kasadan (SG F1, ADR-091): infra/openbao/services.toml › rag-service; compose sır vermez
+      BAO_ADDR: http://bao:8200
+      BAO_SERVICE: rag-service
+      BAO_APPROLE_FILE: /run/secrets/approle
       LITELLM_BASE_URL: http://litellm:4000
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)
-      RAG_SERVICE_TOKEN: ${RAG_SERVICE_TOKEN}
       RERANKER: ${RERANKER:-none}                        # yerelde none (docs/04); sunucuda litellm (RR)
       # Genel RAG API'si (M2): yükleme kendi kullanıcısıyla (rag-docs: doküman kovasına yaz / sil, okuma yok)
       OBJECTSTORE_ENDPOINT: objectstore:9000
       DOCUMENTS_STORE_USER: rag-docs
-      DOCUMENTS_STORE_SECRET: ${OBJECTSTORE_RAG_DOCS_SECRET}
       DOCUMENTS_BUCKET: ${DOCUMENTS_BUCKET}
-      RAG_REDIS_URL: redis://rag:${REDIS_RAG_PASSWORD}@redis:6379/0   # hız sınırı (rag:rl:*)
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       METRICS_PORT: "9464"
       EXPOSE_API_DOCS: "false"
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ./models.toml:/etc/hisar/models.toml:ro
-    networks: [default, edge, metrics]    # edge: genel RAG API'si Traefik'ten (M2); metrics: Prometheus (:9464)
+    secrets: [{source: approle-rag-service, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
+    networks: [vault, default, edge, metrics]    # edge: genel RAG API'si Traefik'ten (M2); metrics: Prometheus (:9464)
     depends_on:
+      openbao: {condition: service_healthy}
       portal-api: {condition: service_started}           # imajı portal-api derler
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -860,16 +858,15 @@ services:
     image: hisar-backend:local
     command: ["uvicorn", "apps.voice_service.main:app", "--host", "0.0.0.0", "--port", "8400"]
     environment:
-      DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      # Sırlar kasadan (SG F1, ADR-091): infra/openbao/services.toml › voice-service; compose sır vermez
+      BAO_ADDR: http://bao:8200
+      BAO_SERVICE: voice-service
+      BAO_APPROLE_FILE: /run/secrets/approle
       LITELLM_BASE_URL: http://litellm:4000
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)
       VOICE_CATALOG_DIR: /etc/hisar/catalog/voices
       OBJECTSTORE_ENDPOINT: objectstore:9000
-      VOICE_FILES_SECRET: ${OBJECTSTORE_VOICE_SERVICE_SECRET}  # voice-service: klon örneğini okur (SES S4a)
       WATERMARK_URL: http://watermark:8600                    # SES S4b: her seslendirmeye iz (AudioSeal)
-      WATERMARK_TOKEN: ${WATERMARK_TOKEN}                 # servis belirteci (SG F0.4)
-      VLLM_API_KEY: ${VLLM_API_KEY}                       # ses modeline doğrudan (kurum sesi, akış; SG F0.4)
-      VOICE_BATCH_KEY_SECRET: ${VOICE_BATCH_KEY_SECRET}       # SES S5: toplu işin anahtarı şifreli kuyruğa
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       METRICS_PORT: "9464"
       EXPOSE_API_DOCS: "false"
@@ -879,8 +876,10 @@ services:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog/voices:/etc/hisar/catalog/voices:ro
-    networks: [default, edge, metrics, watermark]    # edge: genel ses API'si Traefik'ten; metrics: Prometheus (:9464)
+    secrets: [{source: approle-voice-service, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
+    networks: [vault, default, edge, metrics, watermark]    # edge: genel ses API'si Traefik'ten; metrics: Prometheus (:9464)
     depends_on:
+      openbao: {condition: service_healthy}
       portal-api: {condition: service_started}           # imajı portal-api derler
       postgres: {condition: service_healthy}
       litellm: {condition: service_started}
@@ -898,14 +897,15 @@ services:
     image: hisar-backend:local
     command: ["python", "-m", "apps.voice_service.worker"]
     environment:
-      DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      # Sırlar kasadan (SG F1, ADR-091): infra/openbao/services.toml › voice-worker; compose sır vermez
+      BAO_ADDR: http://bao:8200
+      BAO_SERVICE: voice-worker
+      BAO_APPROLE_FILE: /run/secrets/approle
       LITELLM_BASE_URL: http://litellm:4000
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}
       VOICE_CATALOG_DIR: /etc/hisar/catalog/voices
       OBJECTSTORE_ENDPOINT: objectstore:9000
       VOICE_FILES_USER: voice-worker
-      VOICE_FILES_SECRET: ${OBJECTSTORE_VOICE_WORKER_SECRET}
-      VOICE_BATCH_KEY_SECRET: ${VOICE_BATCH_KEY_SECRET}
       DBOS__VMID: voice-worker-1
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       METRICS_PORT: "9464"
@@ -913,8 +913,10 @@ services:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog/voices:/etc/hisar/catalog/voices:ro
-    networks: [default, metrics]
+    secrets: [{source: approle-voice-worker, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
+    networks: [vault, default, metrics]
     depends_on:
+      openbao: {condition: service_healthy}
       portal-api: {condition: service_started}           # imajı portal-api derler
       postgres: {condition: service_healthy}
       litellm: {condition: service_started}
@@ -1038,13 +1040,14 @@ services:
     image: hisar-backend:local
     command: ["python", "-m", "apps.ingest_worker.main"]
     environment:
-      DATABASE_URL: postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      # Sırlar kasadan (SG F1, ADR-091): infra/openbao/services.toml › ingest-worker; compose sır vermez
+      BAO_ADDR: http://bao:8200
+      BAO_SERVICE: ingest-worker
+      BAO_APPROLE_FILE: /run/secrets/approle
       LITELLM_BASE_URL: http://litellm:4000
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)
-      SYSTEM_INGEST_KEY: ${SYSTEM_INGEST_KEY}           # yalnızca embedding modeli (make ingest-key)
       OBJECTSTORE_ENDPOINT: objectstore:9000
       DOCUMENTS_STORE_USER: ingest
-      DOCUMENTS_STORE_SECRET: ${OBJECTSTORE_INGEST_SECRET}
       DOCUMENTS_BUCKET: ${DOCUMENTS_BUCKET}
       VLLM_METRICS_URL: ${VLLM_METRICS_URL:-}            # sunucuda vLLM /metrics (kuyruk eşiği); yerelde boş
       QUESTION_RETENTION_DAYS: ${QUESTION_RETENTION_DAYS:-30}             # soru konuları (ADR-033)
@@ -1055,8 +1058,10 @@ services:
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ./models.toml:/etc/hisar/models.toml:ro
-    networks: [default, metrics]
+    secrets: [{source: approle-ingest-worker, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
+    networks: [vault, default, metrics]
     depends_on:
+      openbao: {condition: service_healthy}
       portal-api: {condition: service_started}           # imajı portal-api derler
       postgres: {condition: service_healthy}
       objectstore-init: {condition: service_completed_successfully}
@@ -1320,6 +1325,29 @@ networks:
     internal: true
     ipam:
       config: [{subnet: 172.30.246.0/24}]
+
+# Servis kimlikleri (SG F1, ADR-091): make bao-bootstrap yazar; dizin 700, kapsayıcıda /run/secrets/approle
+secrets:
+  approle-portal-api:
+    file: ./secrets/approle/portal-api.json
+  approle-ops-api:
+    file: ./secrets/approle/ops-api.json
+  approle-agent-service:
+    file: ./secrets/approle/agent-service.json
+  approle-runs-worker:
+    file: ./secrets/approle/runs-worker.json
+  approle-rag-service:
+    file: ./secrets/approle/rag-service.json
+  approle-ingest-worker:
+    file: ./secrets/approle/ingest-worker.json
+  approle-webhook-worker:
+    file: ./secrets/approle/webhook-worker.json
+  approle-api-bridge:
+    file: ./secrets/approle/api-bridge.json
+  approle-voice-service:
+    file: ./secrets/approle/voice-service.json
+  approle-voice-worker:
+    file: ./secrets/approle/voice-worker.json
 
 volumes:
   baodata:             # SG F1: kasanın gömülü depolaması (şifreli; kilit anahtarı olmadan açılmaz)

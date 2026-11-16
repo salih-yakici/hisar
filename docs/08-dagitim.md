@@ -386,7 +386,10 @@ Yapılandırma `infra/openbao/bao.hcl`, servis yetkileri `infra/openbao/services
 **İlk kurulum** (bir kez): `make up` (kilit anahtarı `openbao-seal-init` ile `baoseal` volume'una üretilir) →
 `make bao-init` (kurtarma anahtarları 2/3 + kök belirteci `infra/secrets/openbao-init.json`, 600; ekrana basılmaz) →
 `make bao-bootstrap` (KV `hisar/`, transit, veritabanı motoru, servis politikaları, AppRole'ler; yeniden uygulanabilir)
-→ iş bitince `make bao-root-revoke`. Kurulum dosyasını çevrimdışı ortama taşı, sunucudan sil (kök iptal edilmişse
+→ `make bao-import` (servis sırları `.env`'den kasaya, `infra/openbao/services.toml` şablonlarıyla) → `make up-app`
+→ iş bitince `make bao-root-revoke`. `bao-bootstrap` eksik servis kimlik dosyalarını (`infra/secrets/approle/`) yazar;
+`make bao-identities` hepsini yeniler. Servisler kasaya `bao:8200` adıyla, yalnızca `vault` ağından gider (kimlik ve
+belirteç bu alt ağa bağlı). Kasa yapılandırılmış ama ulaşılamıyorsa servis açılmaz. Kurulum dosyasını çevrimdışı ortama taşı, sunucudan sil (kök iptal edilmişse
 yalnızca kurtarma anahtarları ve acil durum kimliği kalır).
 
 **Kilit (static seal, otomatik).** Kasa her açılışta `baoseal`'daki 32 baytlık anahtarla kendiliğinden açılır.

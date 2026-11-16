@@ -2,7 +2,10 @@
 `docker compose exec` ile gider; kök belirteci ortamdan geçer (komut satırına yazılmaz), hiçbir sır ekrana basılmaz.
 
   init           ilk kurulum: kurtarma anahtarları + kök belirteci → infra/secrets/openbao-init.json (600)
-  bootstrap      services.toml'a göre motorlar, servis politikaları ve AppRole'ler (yeniden uygulanabilir)
+  bootstrap      services.toml'a göre motorlar, servis politikaları ve AppRole'ler (yeniden uygulanabilir); eksik servis
+                 kimlik dosyalarını yazar (infra/secrets/approle/<servis>.json)
+  import         servis sırlarını services.toml şablonlarıyla .env'den kasaya yazar (yeniden uygulanabilir)
+  identities     bütün servis kimliklerinin gizli değerini yeniler (servisler yeniden başlatılır)
   root-revoke    kök belirtecini iptal eder (dosyadaki kurtarma anahtarları kalır)
   root-generate  kurtarma anahtarlarıyla yeni kök belirteci üretir (dosyaya yazar)
   snapshot       gömülü depolamanın anlık görüntüsü → infra/backups/openbao-<zaman>.snap
@@ -16,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -25,6 +29,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 INFRA = HERE.parent
+APPROLE_DIR = INFRA / "secrets" / "approle"
+ENV_FILE = INFRA / ".env"
+_TEMPLATE = re.compile(r"\$\{([A-Z][A-Z0-9_]*)(?::-([^}]*))?\}")
 INIT_FILE = Path(os.environ.get("BAO_INIT_FILE", INFRA / "secrets" / "openbao-init.json"))  # deneme kurulumu ayrı dosya
 SERVICES = HERE / "services.toml"
 POLICY_PREFIX = "svc-"
@@ -41,6 +48,33 @@ def render_policy(service: str, settings: dict, spec: dict) -> str:
     mount = settings["mount"]
     return (f"# Üretildi: infra/openbao/services.toml › {service} (elle düzenleme; bao_admin.py bootstrap)\n"
             f'path "{mount}/data/{service}" {{\n  capabilities = ["read"]\n}}\n')
+
+
+def read_env(path: Path = ENV_FILE) -> dict[str, str]:
+    """`.env` değerleri (satır sonu yorumu atılır); yalnızca şablon doldurmak için."""
+    values = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if m := re.match(r"^([A-Z][A-Z0-9_]*)=(\S*)", line):
+            values[m.group(1)] = m.group(2)
+    return values
+
+
+def render_env(templates: dict[str, str], env: dict[str, str]) -> dict[str, str]:
+    """`${AD}` / `${AD:-varsayılan}` doldurur; tanımsız ad hata (eksik sır sessizce boş gitmesin), boş sonuç atlanır."""
+    def value(field: str, m: re.Match) -> str:
+        name, default = m.group(1), m.group(2)
+        if env.get(name, "") != "":
+            return env[name]
+        if default is not None:
+            return default
+        raise SystemExit(f"HATA: {field} için .env'de {name} yok (make env-sync)")
+
+    out = {}
+    for field, template in templates.items():
+        rendered = _TEMPLATE.sub(lambda m, f=field: value(f, m), template)
+        if rendered:
+            out[field] = rendered
+    return out
 
 
 def role_args(service: str, settings: dict) -> list[str]:
@@ -126,11 +160,12 @@ def bootstrap() -> None:
     for role in (json.loads(roles) if roles.strip() else []):
         if role not in services and role not in LOCAL_ROLES:
             bao.run("delete", f"auth/approle/role/{role}")
+    written = _identities(bao, services, only_missing=True)
     data = _read_init()
     data["backup"] = _local_identity(bao, BACKUP)                       # make bao-snapshot kök olmadan
     _write_init(data)
     print(f">> Kasa hazır: {len(services)} servis politikası ve AppRole; KV `{settings['mount']}/`, transit, "
-          f"veritabanı motoru, denetim kaydı.")
+          f"veritabanı motoru, denetim kaydı. Yeni kimlik dosyası: {', '.join(written) or 'yok'}.")
 
 
 # OpenBao 2.6+: kök üretme ucu kimlik ister (kimliksiz uç kapalı). Kök iptal edilmeden önce yalnızca bu uca yetkili
@@ -173,6 +208,44 @@ def _login(identity: dict) -> Bao:
     login = json.loads(Bao().run("write", "-format=json", "auth/approle/login", f"role_id={identity['role_id']}",
                                  "secret_id=-", stdin=identity["secret_id"]))
     return Bao(login["auth"]["client_token"])
+
+
+def _identities(bao: Bao, services: dict, only_missing: bool) -> list[str]:
+    """Servis kimlik dosyaları (compose `secrets:` → /run/secrets/approle). Dizin 700 (host'ta yalnızca sahibi),
+    dosya 644 (kapsayıcının kullanıcısı okuyabilsin; bağlama dizin iznini aşar)."""
+    APPROLE_DIR.mkdir(parents=True, mode=0o700, exist_ok=True)
+    os.chmod(APPROLE_DIR, 0o700)
+    written = []
+    for service in services:
+        path = APPROLE_DIR / f"{service}.json"
+        if only_missing and path.exists():
+            continue
+        role_id = bao.json("read", f"auth/approle/role/{service}/role-id")["data"]["role_id"]
+        secret_id = bao.json("write", "-f", f"auth/approle/role/{service}/secret-id")["data"]["secret_id"]
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+        with os.fdopen(fd, "w") as f:
+            json.dump({"role_id": role_id, "secret_id": secret_id}, f)
+        os.chmod(path, 0o644)
+        written.append(service)
+    return written
+
+
+def import_secrets() -> None:
+    bao = Bao(_root())
+    settings, services = load_services()
+    env = read_env()
+    for service, spec in services.items():
+        values = render_env(spec.get("env", {}), env)
+        bao.run("kv", "put", f"-mount={settings['mount']}", service, "-", stdin=json.dumps(values))
+        print(f"   {service}: {len(values)} alan")
+    print(f">> {len(services)} servisin sırları kasada (`{settings['mount']}/<servis>`). Servisler: make up-app")
+
+
+def identities() -> None:
+    bao = Bao(_root())
+    _, services = load_services()
+    written = _identities(bao, services, only_missing=False)
+    print(f">> {len(written)} servis kimliği yenilendi (eski gizli değerler geçerli kalır; make up-app)")
 
 
 def root_revoke() -> None:
@@ -335,7 +408,8 @@ def restore_verify() -> None:
 
 
 COMMANDS = {"init": init, "bootstrap": bootstrap, "root-revoke": root_revoke, "root-generate": root_generate,
-            "snapshot": snapshot, "seal-export": seal_export, "restore-verify": restore_verify}
+            "import": import_secrets, "identities": identities, "snapshot": snapshot, "seal-export": seal_export,
+            "restore-verify": restore_verify}
 
 if __name__ == "__main__":
     if len(sys.argv) != 2 or sys.argv[1] not in COMMANDS:

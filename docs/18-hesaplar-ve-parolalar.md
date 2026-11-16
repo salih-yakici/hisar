@@ -54,6 +54,19 @@ grep -E '^(KC_BOOTSTRAP_ADMIN_USERNAME|KC_BOOTSTRAP_ADMIN_PASSWORD|LANGFUSE_ADMI
 
 Değeri sohbet, bilet ya da log'a yapıştırmayın.
 
+### Uygulama servisleri sırlarını kasadan okur (SG F1, ADR-091)
+
+`.env` üretim ve üçüncü taraf bileşenler (Postgres, Redis, Keycloak, LiteLLM, nesne deposu …) için **tohum** olarak
+kalır. Uygulama servisleri (portal-api, ops-api, agent-service, runs-worker, rag-service, ingest-worker, webhook-worker,
+api-bridge, voice-service, voice-worker) sırlarını artık compose'dan değil kasadan alır: her servis yalnızca kendi
+`hisar/<servis>` sırrını, kendi AppRole kimliğiyle (`infra/secrets/approle/<servis>.json`, dizin 700) okur.
+Hangi servisin hangi alanı aldığı `infra/openbao/services.toml` › `env` şablonlarında.
+
+Akış: `.env`'de değer değişir (`make env-sync` ya da elle) → `make bao-import` (kasaya yazar) → `make up-app`.
+Kasadaki değeri görmek: `make bao-root` sonrası `docker compose exec -e BAO_TOKEN openbao bao kv get -mount=hisar <servis>`
+(kök belirteci değişkende; iş bitince `make bao-root-revoke`). voice-agent ve sandbox-service (k3s) henüz ortamdan /
+Kubernetes Secret'ından okur (SG-F1 §5).
+
 ---
 
 ## 3. İnsan hesapları — yerel akış

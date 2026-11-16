@@ -1,6 +1,8 @@
 """SG F1 (ADR-091): kasa politikaları services.toml'dan üretilir; her servis yalnızca kendi KV sırrını okur, AppRole
 kimliği ve belirteci uygulama ağına bağlı; tabloda olmayan servis kasaya giremez. Kilit static seal ile."""
 import importlib.util
+import json
+import re
 
 import pytest
 import yaml
@@ -41,7 +43,7 @@ def test_vault_uses_static_seal_and_keeps_key_out_of_data():
     assert 'seal "static"' in hcl and "file:///openbao/seal/key" in hcl and 'audit "file"' in hcl
     svc = COMPOSE["services"]["openbao"]
     assert "baoseal:/openbao/seal:ro" in svc["volumes"] and "ports" not in svc
-    assert set(svc["networks"]) == {"vault", "metrics"}
+    assert set(svc["networks"]) == {"vault", "metrics"} and svc["networks"]["vault"]["aliases"] == ["bao"]
 
 
 def test_seal_escrow_round_trips_and_rejects_wrong_passphrase():
@@ -57,3 +59,38 @@ def test_restore_drill_uses_the_same_image_and_is_isolated():
     drill = yaml.safe_load((INFRA_DIR / "openbao" / "verify.compose.yml").read_text(encoding="utf-8"))
     assert drill["services"]["openbao"]["image"] == COMPOSE["services"]["openbao"]["image"]
     assert drill["networks"]["isolated"]["internal"] is True and "ports" not in drill["services"]["openbao"]
+
+
+def _secret_names() -> set[str]:
+    text = (INFRA_DIR / ".env.example").read_text(encoding="utf-8")
+    names = {m.group(1) for m in re.finditer(r"^([A-Z][A-Z0-9_]*)=\S*degistir", text, re.M)}
+    return names | {"SMTP_PASSWORD", "SYSTEM_INGEST_KEY"}
+
+
+def test_app_services_get_secrets_only_from_the_vault():
+    """F1.4: uygulama servislerine compose sır vermez; kasa kimliği, `bao` adresi ve vault ağı bağlıdır."""
+    _, services = bao_admin.load_services()
+    secrets = _secret_names()
+    for name in services:
+        svc = COMPOSE["services"][name]
+        env = svc["environment"]
+        leaked = [k for k, v in env.items() if set(re.findall(r"\$\{([A-Z0-9_]+)", str(v))) & secrets]
+        assert not leaked, f"{name}: compose sır veriyor {leaked}"
+        assert env["BAO_SERVICE"] == name and env["BAO_ADDR"] == "http://bao:8200"
+        assert {"source": f"approle-{name}", "target": "approle"} in svc["secrets"]
+        assert "vault" in svc["networks"] and "openbao" in svc["depends_on"]
+        assert COMPOSE["secrets"][f"approle-{name}"]["file"] == f"./secrets/approle/{name}.json"
+
+
+def test_secret_templates_render_from_env_example():
+    _, services = bao_admin.load_services()
+    example = bao_admin.read_env(INFRA_DIR / ".env.example") | {"SYSTEM_INGEST_KEY": "sk-x"}
+    for name, spec in services.items():
+        rendered = bao_admin.render_env(spec.get("env", {}), example)
+        assert "DATABASE_URL" in rendered and "${" not in json.dumps(rendered), name
+
+
+def test_render_env_rejects_missing_and_skips_empty():
+    assert bao_admin.render_env({"A": "x-${B}", "C": "${D:-}"}, {"B": "1"}) == {"A": "x-1"}
+    with pytest.raises(SystemExit, match="A için .env'de B yok"):
+        bao_admin.render_env({"A": "${B}"}, {})
