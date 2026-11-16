@@ -16,6 +16,42 @@ class ToolStarted:
     say: str
 
 
+@dataclass(frozen=True)
+class RunStep:
+    """Akışta biten araç adımı (harness `step`; mühürlü ajanda sunucuda ayıklanmış): Playground çalışma paneli için."""
+    step: dict
+
+
+@dataclass(frozen=True)
+class RunDone:
+    """Cevabın sonu: adımlar, kaynaklar, bulunamadı bilgisi, kullanım (yazı modu cevap üst verisinin alt kümesi)."""
+    reply: dict
+
+
+REPLY_KEYS = ("answer", "sources", "steps", "not_found", "files")
+OUTPUT_MAX = 4000                                   # adım çıktısı (portal sohbetiyle aynı sınır)
+
+
+def _step(d: dict) -> dict:
+    out = {k: v for k, v in d.items() if k != "type"}
+    if isinstance(out.get("output"), str):
+        out["output"] = out["output"][:OUTPUT_MAX]
+    if isinstance(out.get("steps"), list):
+        out["steps"] = [_step(c) for c in out["steps"] if isinstance(c, dict)]
+    return out
+
+
+def _reply(chunk: dict) -> dict:
+    meta = chunk.get("metadata") if isinstance(chunk.get("metadata"), dict) else {}
+    reply = {k: meta[k] for k in REPLY_KEYS if k in meta}
+    reply["steps"] = [_step(s) for s in reply.get("steps") or [] if isinstance(s, dict)]
+    reply.setdefault("sources", [])
+    reply.setdefault("answer", "")
+    if isinstance(chunk.get("usage"), dict):
+        reply["usage"] = chunk["usage"]
+    return reply
+
+
 class HisarError(Exception):
     """Servis hatası; `code` docs/03 hata kodu (içerik yok)."""
 
@@ -74,9 +110,9 @@ class HisarClient:
         finally:
             await r.aclose()
 
-    async def chat(self, assistant: str, messages: list[dict]) -> AsyncIterator[str | ToolStarted]:
-        """Harness'ın akışlı cevabı (OpenAI SSE): metin parçaları ve araç başladı olayları (`hisar` parçası,
-        `step_started`). Kanal `voice`: yalnızca portal anahtarıyla geçerli."""
+    async def chat(self, assistant: str, messages: list[dict]) -> AsyncIterator[str | ToolStarted | RunStep | RunDone]:
+        """Harness'ın akışlı cevabı (OpenAI SSE): metin parçaları, araç başladı (`hisar` parçası, `step_started`),
+        biten adım (`step`) ve cevabın üst verisi (son parça `metadata`). Kanal `voice`: yalnızca portal anahtarıyla."""
         # agent-service asistanı "assistant:<kısa ad>" model adıyla tanır (portal model_name ile aynı)
         body = {"model": f"assistant:{assistant}", "messages": messages, "stream": True,
                 "metadata": {"hisar_channel": "voice"}}
@@ -103,6 +139,11 @@ class HisarClient:
                     if isinstance(hisar.get("say"), str) and hisar["say"].strip():
                         yield ToolStarted(hisar["say"].strip())
                     continue
+                if isinstance(hisar, dict) and hisar.get("type") == "step" and isinstance(hisar.get("tool"), str):
+                    yield RunStep(_step(hisar))
+                    continue
+                if isinstance(chunk.get("metadata"), dict):
+                    yield RunDone(_reply(chunk))
                 for choice in chunk.get("choices") or []:
                     if delta := (choice.get("delta") or {}).get("content"):
                         yield delta

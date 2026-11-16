@@ -33,12 +33,13 @@ from pipecat.frames.frames import (
     TTSSpeakFrame,
 )
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
+from pipecat.processors.frameworks.rtvi import RTVIServerMessageFrame
 from pipecat.services.settings import STTSettings, TTSSettings
 from pipecat.services.stt_service import SegmentedSTTService
 from pipecat.services.tts_service import TTSService
 from pipecat.utils.time import time_now_iso8601
 
-from agent.clients import HisarClient, HisarError, ToolStarted
+from agent.clients import HisarClient, HisarError, RunDone, RunStep, ToolStarted
 
 ROLES = ("system", "user", "assistant")
 # Pipecat `UserBotLatencyObserver` kırılımının parçaları (1.14): susmayı bekleme (VAD stop_secs), yazıya dökme, söz
@@ -171,6 +172,9 @@ class Fillers:
         return phrase
 
 
+RUN_MESSAGE = "hisar-run"           # tarayıcıya giden koşu olaylarının sunucu mesajı türü (docs/03)
+
+
 class HisarAgent(FrameProcessor):
     """LLM yuvası: harness asistanı (kısa adı) `voice` kanalında. Araya girilince Pipecat bu işlemcinin süren işini
     iptal eder; akış kesilir. `fillers` verilirse beklerken ara cümle söyler (TTSSpeakFrame: seslendirilir ve
@@ -200,8 +204,15 @@ sessizlik sayacı bunu görmez, ara cümleden sonra sayar)."""
         late = asyncio.create_task(self._late(turn)) if self._fillers and self._fillers.waiting else None
         tool: asyncio.Task | None = None
         self.busy = True
+        await self._run({"event": "start"})
         try:
             async for item in self._client.chat(self._assistant, messages):
+                if isinstance(item, RunStep):
+                    await self._run({"event": "step", "step": item.step})
+                    continue
+                if isinstance(item, RunDone):
+                    await self._run({"event": "done", "reply": item.reply})
+                    continue
                 if isinstance(item, ToolStarted):
                     if self._fillers is not None and tool is None:     # ilk araç: gecikmeli, cevap gelirse düşer
                         tool = asyncio.create_task(self._after(turn, item.say, self._fillers.tool_after_s))
@@ -217,6 +228,7 @@ sessizlik sayacı bunu görmez, ara cümleden sonra sayar)."""
             logger.warning(f"voice.agent_error {exc.code}")
             if self._on_error:
                 self._on_error(exc.code)
+            await self._run({"event": "failed", "code": exc.code})
             await self.push_frame(LLMTextFrame("Şu an cevap veremiyorum, lütfen biraz sonra tekrar deneyin."))
         finally:
             self.busy = False
@@ -231,6 +243,11 @@ sessizlik sayacı bunu görmez, ara cümleden sonra sayar)."""
         turn["filled"] = True
         self._stats.fillers += 1
         await self.push_frame(TTSSpeakFrame(say))
+
+    async def _run(self, data: dict) -> None:
+        """Koşu olayı tarayıcıya (Pipecat RTVI sunucu mesajı): Playground çalışma paneli yazı modundaki gibi dolar.
+        İçerik aynı kişinin yazı modunda gördüğüyle aynı (mühürlü ajanda adımlar sunucuda ayıklanmış)."""
+        await self.push_frame(RTVIServerMessageFrame(data={"type": RUN_MESSAGE, **data}))
 
     async def _after(self, turn: dict, say: str, delay: float) -> None:
         if delay > 0:

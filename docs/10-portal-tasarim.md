@@ -626,7 +626,8 @@ konuş"; genel asistan ve doküman asistanında yok). Basınca sohbetin yerine s
 avatarıyla), durum satırı, canlı yazı; "Görüşmeyi bitir", bitince "Yeniden başlat" / "Yazılı sohbete dön". Yazılı turlar
 arkada korunur; sesli görüşme sohbete yazılmaz, ses saklanmaz, yayındaki sürümle yapılır (Playground'da kaydedilmemiş
 ayarlar sese yansımaz; not satırı söyler). Görüşmenin yazısı denetim için `voice_call_retention_days` saklanır
-(S6b). Görüşme tıklamayla başlar (tarayıcı sesi kullanıcı hareketi ister).
+(S6b). Görüşme tıklamayla başlar (tarayıcı sesi kullanıcı hareketi ister). Playground'da sesli görüşmede de çalışma
+paneli dolar (canlı adımlar, cevabın kaynakları; voice-agent'ın `hisar-run` sunucu mesajı).
 
 **Konuşma animasyonu (küre):** asistan konuşunca ses rengiyle (magenta) sesinin seviyesine göre nabız atar, kullanıcı
 konuşunca birincil renkle onun sesine göre büyür, beklerken nefes alır, bağlanırken kesik çizgili halka döner, bitince

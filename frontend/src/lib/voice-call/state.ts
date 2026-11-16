@@ -1,5 +1,6 @@
 /** Sesli görüşme (SES S6) durum yardımcıları: canlı yazı, tur ölçümleri, bağlantı hatası metni. Saf işlevler (test). */
 import type { BotOutputData, PipecatMetricsData } from "@pipecat-ai/client-js"
+import type { ChatReply, ChatStepRef } from "@/lib/chat/types"
 import { k } from "@/lib/i18n"
 
 export type Line = { who: "user" | "bot"; text: string }
@@ -70,4 +71,37 @@ export function botSegmentText(d: BotOutputData, seen: Set<number>): string | nu
     seen.add(d.segment_id)
   }
   return d.text
+}
+
+/** Sesli görüşmede koşunun çalışma paneli durumu (Playground): yazı modundaki `ChatActivity` ile aynı biçim. */
+export type VoiceRun = { pending: boolean; failed: boolean; steps: ChatStepRef[]; reply: ChatReply | null }
+
+export const VOICE_RUN_IDLE: VoiceRun = { pending: false, failed: false, steps: [], reply: null }
+
+/** voice-agent'ın koşu olayı (RTVI sunucu mesajı, `type: "hisar-run"`): başta adımlar sıfırlanır, adımlar canlı eklenir,
+ * sonda cevabın adımları ve kaynakları gelir. Başka bir ileti: `null` (durum değişmez). */
+export function nextVoiceRun(prev: VoiceRun, data: unknown): VoiceRun | null {
+  if (!data || typeof data !== "object") return null
+  const m = data as { type?: unknown; event?: unknown; step?: ChatStepRef; reply?: Partial<ChatReply> }
+  if (m.type !== "hisar-run") return null
+  switch (m.event) {
+    case "start":
+      return { pending: true, failed: false, steps: [], reply: null }
+    case "step":
+      return m.step && typeof m.step.tool === "string" ? { ...prev, steps: [...prev.steps, m.step] } : null
+    case "done": {
+      const r = m.reply ?? {}
+      const reply: ChatReply = {
+        ...r,
+        answer: typeof r.answer === "string" ? r.answer : "",
+        sources: Array.isArray(r.sources) ? r.sources : [],
+        steps: Array.isArray(r.steps) ? r.steps : prev.steps,
+      }
+      return { pending: false, failed: false, steps: reply.steps, reply }
+    }
+    case "failed":
+      return { ...prev, pending: false, failed: true }
+    default:
+      return null
+  }
 }

@@ -1561,6 +1561,10 @@ Bilet tek kullanımlık, 60 sn; içinde taze kısa ömürlü portal anahtarı (t
 asistan ayarı ile `voice_call_max_minutes`'ın küçüğü. WebSocket kapanış kodları: 4401 bilet geçersiz / kullanılmış ·
 4429 kurumun eşzamanlı görüşme sınırı (`voice_calls_concurrent_per_tenant`) dolu · 4503 servis dolu. Görüşme
 sessizlikte (`silence_s`), süre dolunca ya da istemci ayrılınca biter.
+Koşu olayları RTVI sunucu mesajıyla (`server-message`, `data.type: "hisar-run"`): `{event: "start"}` her cevabın
+başında, `{event: "step", step}` biten araç adımı (agent-service `hisar` adımı), `{event: "done", reply: {answer,
+sources, steps, not_found?, files?, usage?}}` cevabın sonu (adım çıktısı ≤ 4000 karakter, bağlam ve özet gitmez),
+`{event: "failed", code}`. İçerik aynı kişinin yazı modunda gördüğüyle aynı; Playground çalışma paneli kullanır.
 
 İç uç (voice-service, Traefik'ten açılmaz): `POST /internal/voice/calls` (görüşmenin anahtarıyla → 204). Gövde:
 `{assistant, duration_s, turns, stt|llm|tts: {avg_ms, max_ms, total_ms, count} (tts: ortalama / en yüksek her cevabın ilk sesine kadar, total_ms bütün seslendirmeler), end_reason, errors, talk: {user_s, bot_s},

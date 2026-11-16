@@ -3790,7 +3790,8 @@ Bekleme kırılımı (göç 0095, Pipecat `UserBotLatencyObserver`) gösterdi ki
   gecikirse uzun bekleme cümlesi; cevapta en çok bir tane, cevap başladıysa söylenmez (Pipecat `TTSSpeakFrame`,
   bağlama asistanın sözü olarak girer). Araç ara cümlesi hemen değil, asistan ayarı `filler_after_s` (varsayılan 2 sn,
   0–10, 0,5 adım) içinde cevap gelmezse söylenir; hızlı cevapta duyulmaz (TL: her soruda tekrar mekanik). Ön arama da
-  araç gibi duyurulur. Sessizlikte (Pipecat `on_user_turn_idle`) önce soru, asistan sustuktan sonra
+  araç gibi duyurulur. Playground çalışma paneli seste de dolar: voice-agent koşu olaylarını (adım, cevabın kaynakları)
+  Pipecat RTVI sunucu mesajıyla (`RTVIServerMessageFrame`) tarayıcıya iletir. Sessizlikte (Pipecat `on_user_turn_idle`) önce soru, asistan sustuktan sonra
   yine sessizse veda + kapanış; kullanıcı konuşursa baştan. Asistan cevap hazırlarken sessizlik sayılmaz (araçlar
   harness'ta, Pipecat sayacı onları görmez ve ara cümleden sonra sayar; `HisarAgent.busy` iken tetikleme yok sayılır,
   cevap seslendirilince sayaç yeniden kurulur). Asistan ayarı `filler`, `silence_check` (varsayılan açık;

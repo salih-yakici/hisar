@@ -1,7 +1,16 @@
 /** Sesli görüşme yardımcıları: canlı yazı birleştirme, ölçümlerin ms'ye çevrilmesi, kapanış kodu metni. */
 import { describe, expect, it } from "vitest"
 
-import { appendLine, botSegmentText, closeCodeOf, closeMessage, mergeMetrics, serviceErrorCode } from "./state"
+import {
+  appendLine,
+  botSegmentText,
+  closeCodeOf,
+  closeMessage,
+  mergeMetrics,
+  nextVoiceRun,
+  serviceErrorCode,
+  VOICE_RUN_IDLE,
+} from "./state"
 
 describe("sesli dene", () => {
   it("asistanın cümleleri tek satırda birleşir, kullanıcı her sözde yeni satır", () => {
@@ -58,5 +67,24 @@ describe("sesli dene", () => {
     expect(botSegmentText({ text: "kod", will_be_spoken: false, spoken_status: "new", segment_id: 8 }, seen)).toBe(
       "kod"
     )
+  })
+})
+
+describe("sesli koşunun çalışma paneli", () => {
+  it("başta sıfırlanır, adımlar canlı eklenir, sonda cevabın adımları ve kaynakları; başka ileti yok sayılır", () => {
+    const step = { tool: "search_documents", arguments: {}, ok: true }
+    let run = nextVoiceRun({ ...VOICE_RUN_IDLE, steps: [step] }, { type: "hisar-run", event: "start" })!
+    expect(run).toEqual({ pending: true, failed: false, steps: [], reply: null })
+    run = nextVoiceRun(run, { type: "hisar-run", event: "step", step })!
+    expect(run.steps).toEqual([step])
+    expect(nextVoiceRun(run, { type: "llm-with-backend" })).toBeNull()
+    expect(nextVoiceRun(run, "x")).toBeNull()
+    const source = { n: 1, document_id: "d", filename: "izin.md", heading_path: [], page_from: null }
+    run = nextVoiceRun(run, { type: "hisar-run", event: "done", reply: { answer: "On dört gün.", sources: [source] } })!
+    expect(run.pending).toBe(false)
+    expect(run.reply?.sources).toEqual([source])
+    expect(run.steps).toEqual([step]) // cevapta adım yoksa canlı adımlar kalır
+    const failed = nextVoiceRun({ ...run, pending: true }, { type: "hisar-run", event: "failed", code: "x" })!
+    expect(failed).toMatchObject({ pending: false, failed: true })
   })
 })

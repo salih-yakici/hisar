@@ -324,11 +324,21 @@ async def test_client_yields_tool_started_say_between_text():
                                                         "status": "Belgelerde arıyor", "say": "Belgelere bakıyorum."}},
                   {"choices": [{"delta": {}}], "hisar": {"type": "step", "tool": "search_documents", "ok": True}},
                   {"choices": [{"delta": {}}], "hisar": {"type": "step_started", "kind": "general", "say": " "}},
-                  {"choices": [{"delta": {"content": "On dört gün."}}]}]
+                  {"choices": [{"delta": {"content": "On dört gün."}}]},
+                  {"choices": [{"delta": {}, "finish_reason": "stop"}], "usage": {"total_tokens": 9},
+                   "metadata": {"answer": "On dört gün.", "sources": [{"n": 1, "filename": "izin.md"}],
+                                "steps": [{"tool": "search_documents", "ok": True, "output": "x" * 5000}],
+                                "context": {"summary": {"text": "gizli"}}}}]
         return httpx.Response(200, text="\n".join("data: " + json.dumps(c) for c in chunks) + "\ndata: [DONE]")
-    from agent.clients import ToolStarted
+    from agent.clients import RunDone, RunStep, ToolStarted
     out = [x async for x in _client(handler).chat("destek", [])]
-    assert out == [ToolStarted("Belgelere bakıyorum."), "On dört gün."]
+    assert out[:3] == [ToolStarted("Belgelere bakıyorum."), RunStep({"tool": "search_documents", "ok": True}),
+                       "On dört gün."]
+    done = out[3]
+    assert isinstance(done, RunDone) and len(out) == 4
+    assert done.reply["answer"] == "On dört gün." and done.reply["sources"][0]["filename"] == "izin.md"
+    assert len(done.reply["steps"][0]["output"]) == 4000 and "context" not in done.reply   # özet gitmez
+    assert done.reply["usage"] == {"total_tokens": 9}
 
 
 def test_ticket_carries_wait_phrases_and_flags():
@@ -411,6 +421,26 @@ async def test_waiting_phrase_only_when_the_answer_is_late():
     assert not [f for f in quick if isinstance(f, TTSSpeakFrame)]
     await asyncio.sleep(0.05)                       # zamanlayıcı iptal edildi: sonradan da söylenmez
     assert fillers.next_waiting() == "Hemen bakıyorum."
+
+
+async def test_agent_sends_run_events_to_the_browser():
+    """Çalışma paneli (Playground): koşu başı, adım, cevap sonu RTVI sunucu mesajıyla; hata da bildirilir."""
+    from pipecat.processors.frameworks.rtvi import RTVIServerMessageFrame
+
+    from agent.clients import RunDone, RunStep
+    chat = ScriptedChat([RunStep({"tool": "search_documents", "ok": True}), "Cevap.", RunDone({"answer": "Cevap."})])
+    pushed = await _answer(HisarAgent(chat, "destek", CallStats()))
+    sent = [f.data for f in pushed if isinstance(f, RTVIServerMessageFrame)]
+    assert sent == [{"type": "hisar-run", "event": "start"},
+                    {"type": "hisar-run", "event": "step", "step": {"tool": "search_documents", "ok": True}},
+                    {"type": "hisar-run", "event": "done", "reply": {"answer": "Cevap."}}]
+
+    class Broken:
+        async def chat(self, assistant, messages):
+            raise HisarError("rate_limited", 429)
+            yield ""
+    pushed = await _answer(HisarAgent(Broken(), "destek", CallStats()))
+    assert [f.data["event"] for f in pushed if isinstance(f, RTVIServerMessageFrame)] == ["start", "failed"]
 
 
 def test_silence_asks_then_says_goodbye_and_closes():

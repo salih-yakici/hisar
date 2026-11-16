@@ -108,7 +108,7 @@ export function ChatConversation({
   const { files, uploading, ready, dragging, dropProps, onPick, remove, clear, restore } = usePendingFiles(attachments)
   const inputId = useId()
   const endRef = useRef<HTMLDivElement>(null)
-  const voiceMode = useChatVoice(voice, pending)
+  const voiceMode = useChatVoice(voice, pending, onActivity) // sesli koşu da çalışma panelini doldurur
 
   const { atBottom, latest: atBottomNow } = useAtBottom(endRef)
   const toEnd = () => endRef.current?.scrollIntoView?.({ block: "nearest" })

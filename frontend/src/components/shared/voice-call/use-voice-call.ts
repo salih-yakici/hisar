@@ -11,9 +11,12 @@ import {
   closeCodeOf,
   closeMessage,
   mergeMetrics,
+  nextVoiceRun,
   serviceErrorCode,
+  VOICE_RUN_IDLE,
   type Line,
   type TurnMetrics,
+  type VoiceRun,
 } from "@/lib/voice-call/state"
 import { HisarVoiceTransport, VoiceCallError, type VoiceTicket } from "@/lib/voice-call/transport"
 
@@ -36,12 +39,18 @@ export type VoiceCall = {
   end: () => Promise<void>
 }
 
-export function useVoiceCall(startSession: () => Promise<VoiceTicket>): VoiceCall {
+/** `onRun`: koşu olayları (adımlar, cevabın kaynakları) — Playground çalışma paneli; verilmezse yok sayılır. */
+export function useVoiceCall(startSession: () => Promise<VoiceTicket>, onRun?: (run: VoiceRun) => void): VoiceCall {
   const { t } = useTranslation()
   const client = useRef<PipecatClient | null>(null)
   const botSpeaking = useRef(false)
   const segments = useRef(new Set<number>())
   const levels = useRef<VoiceLevels>({ user: 0, bot: 0 })
+  const run = useRef<VoiceRun>(VOICE_RUN_IDLE)
+  const runListener = useRef(onRun)
+  useEffect(() => {
+    runListener.current = onRun
+  }, [onRun])
   const [phase, setPhase] = useState<VoicePhase>("idle")
   const [speaker, setSpeaker] = useState<VoiceSpeaker>("none")
   const [lines, setLines] = useState<Line[]>([])
@@ -57,6 +66,7 @@ export function useVoiceCall(startSession: () => Promise<VoiceTicket>): VoiceCal
     setMetrics({})
     setInterruptions(0)
     segments.current = new Set()
+    run.current = VOICE_RUN_IDLE
     setPhase("connecting")
     try {
       const pc = new PipecatClient({
@@ -85,6 +95,12 @@ export function useVoiceCall(startSession: () => Promise<VoiceTicket>): VoiceCal
           onLocalAudioLevel: (level) => (levels.current.user = level),
           onRemoteAudioLevel: (level) => (levels.current.bot = level),
           onMetrics: (d) => setMetrics((m) => mergeMetrics(m, d)),
+          onServerMessage: (data) => {
+            const next = nextVoiceRun(run.current, data)
+            if (!next) return
+            run.current = next
+            runListener.current?.(next)
+          },
           onError: (m) => {
             const raw = (m.data as { error?: string } | undefined)?.error
             const code = closeCodeOf(raw)

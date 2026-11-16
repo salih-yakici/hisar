@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react"
 import { MicIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
+import type { VoiceRun } from "@/lib/voice-call/state"
 import type { VoiceTicket } from "@/lib/voice-call/transport"
 import { useVoiceCall } from "./use-voice-call"
 import { VoiceStage } from "./voice-stage"
@@ -12,9 +13,10 @@ export type ChatVoiceOptions = { start: () => Promise<VoiceTicket>; orb?: ReactN
 
 const NO_VOICE = () => Promise.reject(new Error("voice_channel_off"))
 
-export function useChatVoice(voice: ChatVoiceOptions | undefined, disabled: boolean) {
+/** `onRun`: sesli koşunun adımları ve cevabı (Playground çalışma paneli). */
+export function useChatVoice(voice: ChatVoiceOptions | undefined, disabled: boolean, onRun?: (run: VoiceRun) => void) {
   const { t } = useTranslation()
-  const call = useVoiceCall(voice?.start ?? NO_VOICE)
+  const call = useVoiceCall(voice?.start ?? NO_VOICE, onRun)
   const [open, setOpen] = useState(false)
 
   const stage =
