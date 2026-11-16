@@ -91,8 +91,13 @@ sunucuda; F3 kümeyle.
 6. **Şifreleme hizmetine geçiş (B5, B8):** `API_SECRETS_KEY`, `RUNS_KEY_SECRET`, `VOICE_BATCH_KEY_SECRET`,
    `MARKETPLACE_SEAL_KEY` ile yapılan şifreleme `Crypto` portuna; webhook imza sırları ve Redis'teki kısa ömürlü
    anahtarlar şifreli. Var olan şifreli veriler için yeniden şifreleme göçü (iki anahtarla okuma dönemi).
-7. **LiteLLM ana anahtarı (B2):** F0.3'ün sonucuna göre dar yetkili anahtar ya da ana anahtar yalnızca internete kapalı
-   bileşende; ana anahtar kasada.
+7. **LiteLLM ana anahtarı (B2):** ana anahtar yalnızca internete kapalı ince bir iç serviste (`litellm-admin`) ve
+   ops-api'de; kasada. portal-api ona niyet çağrısı yapar ("X kurumuna sohbet anahtarı üret"); kurum ↔ takım eşlemesini,
+   sabit parametreleri ve izinli işlem listesini servis zorlar; portal-api'deki zamanlanmış yönetim işleri (model,
+   koruma, MCP araç tazeleme) oraya ya da ops-api'ye taşınır. TL kararı (2026-11-16, "B ile devam et").
+   F0.3 bulgusu (v1.103.4 kaynağı): `allowed_routes` OSS'te uygulanır ama MCP / koruma yazımı yönetici sahipli anahtar
+   ister ve böyle bir anahtar izinli `/key/generate` ile kısıtsız anahtar üretebilir; takım yöneticisi lisanslı
+   (enterprise yasak). Dar anahtar ele geçirilmeye karşı korumaz.
 
 ### F2 — Kurum belirteci (tek sunucuda)
 1. Keycloak belirteç değişimi (RFC 8693) yapılandırması: portal oturumundan ve müşteri anahtarından kısa ömürlü kurum
