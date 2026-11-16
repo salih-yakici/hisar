@@ -1,5 +1,5 @@
-"""`Sandboxes` sözleşmesinin HTTP uygulaması (harness → sandbox-service; M1 adım 3): iç ağ, servis belirteci.
-İçerik loglanmaz (ANAYASA §7.7)."""
+"""`Sandboxes` sözleşmesinin HTTP uygulaması (harness → sandbox-service; M1 adım 3): iç ağ, servis belirteci ve her
+istekte imzalı kurum bildirimi (SG F0.2). İçerik loglanmaz (ANAYASA §7.7)."""
 from __future__ import annotations
 
 import base64
@@ -8,19 +8,27 @@ from uuid import UUID
 
 import httpx
 
+from hisar_core import tenant_assertion
 from hisar_core.errors import AppError
 from modules.sandbox.contract import ExecOutcome, SandboxSession, WorkspaceSpec
 
 TOKEN_HEADER = "x-hisar-service-token"
+AUDIENCE = "sandbox-service"
 
 
 class HttpSandboxes:
-    def __init__(self, client: httpx.AsyncClient, base_url: str, token: str) -> None:
-        self._c, self._base, self._h = client, base_url.rstrip("/"), {TOKEN_HEADER: token}
+    def __init__(self, client: httpx.AsyncClient, base_url: str, token: str, tenant_key: str) -> None:
+        self._c, self._base, self._token, self._key = client, base_url.rstrip("/"), token, tenant_key
 
-    async def _call(self, method: str, path: str, wait_s: float = 30.0, **kw) -> httpx.Response:
+    def _headers(self, tenant_id: UUID) -> dict[str, str]:
+        """Servis belirteci + o kurumun kısa ömürlü bildirimi; her istekte yeniden imzalanır (süre dolmaz)."""
+        return {TOKEN_HEADER: self._token,
+                tenant_assertion.TENANT_ASSERTION_HEADER: tenant_assertion.sign(self._key, tenant_id, AUDIENCE)}
+
+    async def _call(self, method: str, path: str, tenant_id: UUID, wait_s: float = 30.0, **kw) -> httpx.Response:
         try:
-            r = await self._c.request(method, self._base + path, headers=self._h, timeout=wait_s, **kw)
+            r = await self._c.request(method, self._base + path, headers=self._headers(tenant_id), timeout=wait_s,
+                                      **kw)
         except httpx.HTTPError:
             raise AppError("sandbox_unavailable", 503, "Kod çalıştırma ortamına ulaşılamadı") from None
         if r.status_code >= 400:
@@ -39,15 +47,15 @@ class HttpSandboxes:
         if workspace is not None:
             payload["workspace"] = {"id": str(workspace.id), "max_mb": workspace.max_mb, "ttl_s": workspace.ttl_s,
                                     "max_count": workspace.max_count}
-        body = (await self._call("POST", "/v1/sessions", wait_s=180.0, json=payload)).json()
+        body = (await self._call("POST", "/v1/sessions", tenant_id, wait_s=180.0, json=payload)).json()
         return SandboxSession(body["id"], body["isolation"], bool(body.get("persistent")), bool(body.get("resumed")))
 
     def browser_endpoint(self, tenant_id: UUID, session_id: str) -> tuple[str, dict[str, str]]:
-        return f"{self._base}/v1/sessions/{session_id}/mcp?tenant_id={tenant_id}", dict(self._h)
+        return f"{self._base}/v1/sessions/{session_id}/mcp?tenant_id={tenant_id}", self._headers(tenant_id)
 
     async def exec(self, tenant_id: UUID, session_id: str, argv: list[str],
                    timeout_s: int | None = None) -> ExecOutcome:
-        r = await self._call("POST", f"/v1/sessions/{session_id}/exec", wait_s=(timeout_s or 300) + 30,
+        r = await self._call("POST", f"/v1/sessions/{session_id}/exec", tenant_id, wait_s=(timeout_s or 300) + 30,
                              json={"tenant_id": str(tenant_id), "argv": argv, "timeout_s": timeout_s})
         b = r.json()
         return ExecOutcome(b["exit_code"], b["stdout"], b["stderr"], b["duration_ms"], b["timed_out"], b["truncated"])
@@ -55,13 +63,13 @@ class HttpSandboxes:
     async def put_files(self, tenant_id: UUID, session_id: str, files: dict[str, bytes]) -> None:
         if not files:
             return
-        await self._call("PUT", f"/v1/sessions/{session_id}/files", wait_s=120.0, json={
+        await self._call("PUT", f"/v1/sessions/{session_id}/files", tenant_id, wait_s=120.0, json={
             "tenant_id": str(tenant_id),
             "files": [{"path": p, "content_b64": base64.b64encode(d).decode()} for p, d in files.items()]})
 
     async def get_file(self, tenant_id: UUID, session_id: str, path: str) -> bytes | None:
         try:
-            r = await self._call("GET", f"/v1/sessions/{session_id}/file", wait_s=120.0,
+            r = await self._call("GET", f"/v1/sessions/{session_id}/file", tenant_id, wait_s=120.0,
                                  params={"tenant_id": str(tenant_id), "path": path})
         except AppError as exc:
             if exc.code == "sandbox_file_not_found":
@@ -70,10 +78,10 @@ class HttpSandboxes:
         return base64.b64decode(r.json()["content_b64"])
 
     async def list_files(self, tenant_id: UUID, session_id: str, path: str) -> list[tuple[str, int]]:
-        r = await self._call("GET", f"/v1/sessions/{session_id}/list",
+        r = await self._call("GET", f"/v1/sessions/{session_id}/list", tenant_id,
                              params={"tenant_id": str(tenant_id), "path": path})
         return [(f["path"], int(f["size"])) for f in r.json()["files"]]
 
     async def close(self, tenant_id: UUID, session_id: str) -> None:
         with contextlib.suppress(AppError):          # konteyner süre dolunca kendiliğinden biter
-            await self._call("DELETE", f"/v1/sessions/{session_id}", params={"tenant_id": str(tenant_id)})
+            await self._call("DELETE", f"/v1/sessions/{session_id}", tenant_id, params={"tenant_id": str(tenant_id)})

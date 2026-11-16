@@ -94,9 +94,12 @@ sandbox-cluster-service: check-env ## M1: sandbox-service + çıkış vekili kü
 	docker save hisar-backend:local | $(COMPOSE) exec -T sandbox-k8s ctr -n k8s.io images import - >/dev/null
 	@token=$$(sed -n 's/^SANDBOX_SERVICE_TOKEN=\([^ #]*\).*/\1/p' .env); \
 		egress=$$(sed -n 's/^SANDBOX_EGRESS_SECRET=\([^ #]*\).*/\1/p' .env); \
-		test -n "$$token" -a -n "$$egress" || { echo "SANDBOX_SERVICE_TOKEN / SANDBOX_EGRESS_SECRET .env'de yok"; exit 1; }; \
+		tenant=$$(sed -n 's/^SANDBOX_TENANT_KEY=\([^ #]*\).*/\1/p' .env); \
+		test -n "$$token" -a -n "$$egress" -a -n "$$tenant" || \
+			{ echo "SANDBOX_SERVICE_TOKEN / SANDBOX_EGRESS_SECRET / SANDBOX_TENANT_KEY .env'de yok (make env-sync)"; exit 1; }; \
 		$(COMPOSE) exec -T sandbox-k8s kubectl -n hisar-sandbox create secret generic sandbox-service \
-		--from-literal=token="$$token" --from-literal=egress="$$egress" --dry-run=client -o yaml | \
+		--from-literal=token="$$token" --from-literal=egress="$$egress" --from-literal=tenant="$$tenant" \
+		--dry-run=client -o yaml | \
 		$(COMPOSE) exec -T sandbox-k8s kubectl apply -f - >/dev/null; \
 		$(COMPOSE) exec -T sandbox-k8s kubectl -n hisar-sandbox create configmap sandbox-service \
 		--from-literal=runtime_class="$(SANDBOX_RUNTIME_CLASS)" --dry-run=client -o yaml | \

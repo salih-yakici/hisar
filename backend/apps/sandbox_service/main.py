@@ -11,6 +11,7 @@ from apps.sandbox_service.config import get_sandbox_settings
 from hisar_core import errors, metrics
 from hisar_core.config import docs_urls
 from hisar_core.log import configure_logging
+from hisar_core.tenant_assertion import MIN_KEY_LEN
 from modules.sandbox.adapters.mcp_relay import HttpMcpRelay
 from modules.sandbox.api import health, sessions
 from modules.sandbox.domain.spec import Limits
@@ -25,9 +26,11 @@ def create_app() -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if not settings.sandbox_service_token:
             raise RuntimeError("SANDBOX_SERVICE_TOKEN tanımlı değil (infra/.env)")
+        if len(settings.sandbox_tenant_key or "") < MIN_KEY_LEN:
+            raise RuntimeError("SANDBOX_TENANT_KEY tanımlı değil ya da kısa (infra/.env; make env-sync)")
         caps = Limits(settings.max_cpu_millis, settings.max_memory_mb, settings.max_pids, settings.max_disk_mb,
                       settings.max_exec_timeout_s, settings.max_session_ttl_s)
-        app.state.service_token = settings.sandbox_service_token
+        app.state.service_token, app.state.tenant_key = settings.sandbox_service_token, settings.sandbox_tenant_key
         # Tarayıcı MCP geçidi (TA): bağlantı kısa, okuma tarayıcı işleminin süresi kadar (gezinme 30 sn + pay)
         async with agent_sandbox(settings, caps) as svc, httpx.AsyncClient(
                 timeout=httpx.Timeout(120, connect=5)) as relay_client:

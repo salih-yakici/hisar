@@ -28,6 +28,7 @@ class AgentSettings(CoreSettings):
     sandbox_service_url: str | None = None
     browser_enabled: bool = False             # web tarayıcısı (TA, ADR-078): sunucuda gVisor doğrulanınca açılır
     sandbox_service_token: str | None = None
+    sandbox_tenant_key: str | None = None     # her isteğin kurum bildirimini imzalar (SG F0.2)
     # Sandbox dosyaları: agent-files kullanıcısı (ham eki oku, üretilen dosyayı yaz; başka yetki yok)
     objectstore_endpoint: str = "localhost:9000"
     objectstore_secure: bool = False

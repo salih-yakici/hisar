@@ -9,10 +9,15 @@ import uuid
 
 import httpx
 
+from hisar_core import tenant_assertion
+
 URL = os.environ.get("SANDBOX_K8S_URL", "http://sandbox-k8s:30840")
 PROXY = "10.43.200.53:3128"
-c = httpx.Client(base_url=URL, headers={"x-hisar-service-token": os.environ["SANDBOX_SERVICE_TOKEN"]}, timeout=180)
 T = sys.argv[1] if len(sys.argv) > 1 else str(uuid.uuid4())       # make sandbox-check verir ve sonda siler
+c = httpx.Client(base_url=URL, timeout=180, headers={   # SG F0.2: kurum imzalı bildirimden
+    "x-hisar-service-token": os.environ["SANDBOX_SERVICE_TOKEN"],
+    tenant_assertion.TENANT_ASSERTION_HEADER: tenant_assertion.sign(
+        os.environ["SANDBOX_TENANT_KEY"], uuid.UUID(T), "sandbox-service", ttl_s=1800)})
 LIM = {"cpu_millis": 1000, "memory_mb": 256, "pids": 64, "disk_mb": 64, "exec_timeout_s": 20, "ttl_s": 300}
 results = []
 

@@ -5,13 +5,15 @@ import uuid
 import httpx
 from fastapi import FastAPI
 
-from hisar_core import errors
+from hisar_core import errors, tenant_assertion
 from hisar_core.errors import AppError
 from hisar_core.service_token import SERVICE_TOKEN_HEADER
 from modules.sandbox.adapters.mcp_relay import HttpMcpRelay
 from modules.sandbox.api import sessions
 
 TENANT = uuid.uuid4()
+KEY = "k" * 32
+ASSERT = {tenant_assertion.TENANT_ASSERTION_HEADER: tenant_assertion.sign(KEY, TENANT, "sandbox-service")}
 
 
 class Sessions:
@@ -38,7 +40,7 @@ def _app(seen):
     app = FastAPI()
     errors.install(app, "sandbox-service", None)
     app.include_router(sessions.router)
-    app.state.service_token, app.state.sessions = "t" * 32, Sessions()
+    app.state.service_token, app.state.tenant_key, app.state.sessions = "t" * 32, KEY, Sessions()
     app.state.relay = HttpMcpRelay(httpx.AsyncClient(transport=httpx.MockTransport(pod)))
     return app
 
@@ -50,6 +52,8 @@ async def test_relay_forwards_mcp_to_the_tenants_pod():
         assert (await c.post(url, content=b"{}")).status_code == 401                     # belirteç yok
         h = {SERVICE_TOKEN_HEADER: "t" * 32, "content-type": "application/json", "accept": "text/event-stream",
              "mcp-session-id": "m1", "cookie": "x=1"}
+        assert (await c.post(url, content=b"{}", headers=h)).status_code == 401           # kurum bildirimi yok
+        h |= ASSERT
         r = await c.post(url, content=b'{"jsonrpc":"2.0"}', headers=h)
         assert r.status_code == 200 and r.content.startswith(b"event: message")
         assert r.headers["mcp-session-id"] == "m1" and "x-ic" not in r.headers
@@ -57,8 +61,13 @@ async def test_relay_forwards_mcp_to_the_tenants_pod():
         assert str(req.url) == "http://10.42.0.7:8931/mcp?s=s-abc" and req.content == b'{"jsonrpc":"2.0"}'
         assert req.headers["mcp-session-id"] == "m1" and "cookie" not in req.headers
         assert SERVICE_TOKEN_HEADER.lower() not in {k.lower() for k in req.headers}         # belirteç pod'a gitmez
+        assert tenant_assertion.TENANT_ASSERTION_HEADER not in req.headers
         other = await c.post(f"/v1/sessions/s-abc/mcp?tenant_id={uuid.uuid4()}", content=b"{}", headers=h)
-        assert other.status_code == 404 and len(seen) == 1
+        assert other.status_code == 404 and len(seen) == 1                                 # sorgu bildirimle çelişir
+        forged = {**h, tenant_assertion.TENANT_ASSERTION_HEADER: tenant_assertion.sign(KEY, uuid.uuid4(),
+                                                                                       "sandbox-service")}
+        assert (await c.post("/v1/sessions/s-abc/mcp", content=b"{}", headers=forged)).status_code == 404
+        assert len(seen) == 1                                                               # başka kurumun oturumu yok
 
 
 async def test_relay_remembers_the_mcp_session_and_adds_it_to_later_calls():
@@ -66,7 +75,7 @@ async def test_relay_remembers_the_mcp_session_and_adds_it_to_later_calls():
     isteklere eklenir — onayla duran koşu sürünce aynı sayfa."""
     seen = []
     app = _app(seen)
-    h = {SERVICE_TOKEN_HEADER: "t" * 32, "content-type": "application/json", "accept": "text/event-stream"}
+    h = {SERVICE_TOKEN_HEADER: "t" * 32, "content-type": "application/json", "accept": "text/event-stream", **ASSERT}
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://s") as c:
         url = f"/v1/sessions/s-abc/mcp?tenant_id={TENANT}"
         await c.post(url, content=b'{"method":"initialize"}', headers=h)

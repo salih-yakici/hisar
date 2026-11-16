@@ -1371,7 +1371,7 @@ def test_sandbox_switch_off_gives_no_code_tools():
     from apps.agent_service.dependencies import build_sandbox
 
     on = SimpleNamespace(sandbox_enabled=True, sandbox_service_url="http://sandbox-k8s:30840",
-                         sandbox_service_token="t")
+                         sandbox_service_token="t", sandbox_tenant_key="k" * 32)
     assert build_sandbox(on, None) is not None
     assert build_sandbox(SimpleNamespace(**{**vars(on), "sandbox_enabled": False}), None) is None
 

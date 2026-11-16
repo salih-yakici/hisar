@@ -625,6 +625,7 @@ services:
       # kod çalıştırma (ADR-042): kümedeki sandbox-service (NodePort, yalnızca sandboxk8s ağı)
       SANDBOX_SERVICE_URL: ${SANDBOX_SERVICE_URL:-http://sandbox-k8s:30840}
       SANDBOX_SERVICE_TOKEN: ${SANDBOX_SERVICE_TOKEN}
+      SANDBOX_TENANT_KEY: ${SANDBOX_TENANT_KEY}                # kurum bildirimi imzası (SG F0.2)
       OBJECTSTORE_ENDPOINT: objectstore:9000             # agent-files: ham eki oku, üretilen dosyayı yaz
       SANDBOX_FILES_SECRET: ${OBJECTSTORE_AGENT_FILES_SECRET}
       # Çok kopya (ADR-048): ortak eşzamanlılık kapısı ve /v1/runs arka plan kuyruğu; anahtar kuyrukta şifreli
@@ -673,6 +674,7 @@ services:
       CATALOG_DIR: /etc/hisar/catalog
       SANDBOX_SERVICE_URL: ${SANDBOX_SERVICE_URL:-http://sandbox-k8s:30840}
       SANDBOX_SERVICE_TOKEN: ${SANDBOX_SERVICE_TOKEN}
+      SANDBOX_TENANT_KEY: ${SANDBOX_TENANT_KEY}                # kurum bildirimi imzası (SG F0.2)
       OBJECTSTORE_ENDPOINT: objectstore:9000
       SANDBOX_FILES_SECRET: ${OBJECTSTORE_AGENT_FILES_SECRET}
       AGENT_REDIS_URL: redis://agent:${REDIS_AGENT_PASSWORD}@redis:6379/0

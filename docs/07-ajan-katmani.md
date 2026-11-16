@@ -213,6 +213,11 @@ dosyaları `skills/<slug>/`, ham sohbet ekleri `input/<ad>` (yalnızca kiracın�
 teslim edilir (nesne deposu + `generated_files`). Tek satırlık `python …` komutu Python kodu olarak gönderilirse
 kabukta çalışır (küçük model hatası). Kod ve çıktı loglanmaz; adımda yalnızca portal kullanıcısına gösterilir.
 
+**Kurum bildirimi (SG F0.2).** sandbox-service'e her istek servis belirtecinin yanında agent-service'in imzaladığı
+kısa ömürlü kurum bildirimini taşır (`hisar_core/tenant_assertion.py`; `x-hisar-tenant`, 5 dk, `SANDBOX_TENANT_KEY`).
+sandbox-service kurumu yalnızca bundan okur; gövdedeki `tenant_id` çelişirse 404. Sızan servis belirteciyle başka kurumun
+oturumu açılamaz. Tarayıcı geçidinin başlıkları her çağrıda yeniden imzalanır.
+
 **Ağ ve kalıcı çalışma alanı (H13, ADR-053).** Asistanda `code_network` açık ve kurumun izin listesi doluysa oturum
 listeyle açılır; `run_code` açıklaması izinli alanları söyler (vekil ortamda hazır, `urllib.request` yeter).
 Portal sohbetinde `metadata.hisar_workspace` (konuşma kimliği) varsa açılışta önceki arşiv geri yüklenir (önceki

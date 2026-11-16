@@ -13,11 +13,14 @@ import httpx
 from mcp import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
 
+from hisar_core import tenant_assertion
 from modules.harness.domain.browser import SCHEMAS
 
 URL = os.environ.get("SANDBOX_SERVICE_URL", "http://sandbox-k8s:30840")
-H = {"x-hisar-service-token": os.environ["SANDBOX_SERVICE_TOKEN"]}
 T = sys.argv[1] if len(sys.argv) > 1 else str(uuid.uuid4())
+H = {"x-hisar-service-token": os.environ["SANDBOX_SERVICE_TOKEN"],   # SG F0.2: kurum imzalı bildirimden
+     tenant_assertion.TENANT_ASSERTION_HEADER: tenant_assertion.sign(
+         os.environ["SANDBOX_TENANT_KEY"], uuid.UUID(T), "sandbox-service", ttl_s=1800)}
 LIM = {"cpu_millis": 1000, "memory_mb": 1024, "pids": 256, "disk_mb": 256, "exec_timeout_s": 60, "ttl_s": 600}
 KEY = "0" * 23 + "1"
 results = []

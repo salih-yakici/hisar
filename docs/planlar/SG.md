@@ -67,7 +67,11 @@ sunucuda; F3 kümeyle.
 ### F0 — Acil kapatmalar (yeni teknoloji yok)
 1. **B3:** rag `/search` kurumu ve grupları çağıranın anahtarından (LiteLLM `/key/info`, anahtarın kendisiyle;
    agent-service'in çözümlemesi tek kaynakta); gövdeyle uyuşmazlık 404.
-2. **B4:** sandbox-service kurumu çağıranın anahtarından çözer (LiteLLM'e yalnızca `/key/info` için dar yol).
+2. **B4:** sandbox-service kurumu agent-service'in imzalı, kısa ömürlü **kurum bildiriminden** okur (JWT HS256,
+   `x-hisar-tenant`, 5 dk, hedef `sandbox-service`; anahtar `SANDBOX_TENANT_KEY`, servis belirtecinden ayrı); gövde /
+   sorgudaki `tenant_id` yalnızca eşleşme denetimi, çelişki 404. TL kararı (2026-11-16, "B ile devam et"): plandaki
+   anahtar yolu sandbox'a veritabanı ve LiteLLM erişimi açacağı için seçilmedi; F2'de bildirimin yerini kurum
+   belirteci alır.
 3. **B2 hazırlık:** LiteLLM açık kaynak rol modeli araştırması (enterprise yok); sonuç TL'ye seçeneklerle.
 4. **B6/B7 hızlı:** vLLM `--api-key`, filigrana servis belirteci, operatör IP listesine `ipStrategy` + dar liste (sunucu
    değeri ve WAF kuralı TL ile doğrulanır).

@@ -209,6 +209,7 @@ agent-service kendi anahtarını kullanmaz; müşterinin anahtarını aşağıya
 | `RAG_SERVICE_TOKEN` | portal-api, agent-service, rag-service | servisler arası başlık |
 | `SANDBOX_SERVICE_TOKEN` | agent-service, runs-worker, sandbox-service (kümede Secret `hisar-sandbox/sandbox-service`) | servisler arası başlık (ADR-042) |
 | `SANDBOX_EGRESS_SECRET` | sandbox-service, sandbox-egress (kümede Secret'lar) | sandbox ağ çıkışı oturum belirtecinin HMAC anahtarı (ADR-053) |
+| `SANDBOX_TENANT_KEY` | agent-service, runs-worker, sandbox-service (kümede Secret `hisar-sandbox/sandbox-service`, anahtar `tenant`) | kurum bildiriminin imza anahtarı: sandbox-service kurumu yalnızca bundan okur (SG F0.2) |
 | `SANDBOX_RUNTIME_CLASS` | sandbox-service (kümede ConfigMap) | sır değil; sunucuda `gvisor` zorunlu (`make check-env`), yerelde boş = runc (M1) |
 | (Prometheus küme belirteci) | Prometheus | `.env`'de değil: kümenin salt okunur servis hesabı `hisar-monitoring/prometheus` (Secret `prometheus-token`); `make sandbox-cluster-up` `sandboxk8sscrape` volume'una yazar, değer basılmaz (M1 adım 6) |
 | `RUNS_KEY_SECRET` | agent-service, runs-worker, webhook-worker | kuyruktaki müşteri anahtarının şifresi (AES-GCM, ADR-048); en az 32 karakter |
@@ -240,6 +241,7 @@ Oturum çerezleri için imzalama sırrı yoktur: çerezde rastgele bir değer, R
 | `RAG_SERVICE_TOKEN` | **komut yok, elle:** `.env` → üç servis birlikte yeniden başlatılır |
 | `SANDBOX_SERVICE_TOKEN` | **elle:** `.env` → `make sandbox-cluster-service` (Secret + kümedeki servis) ve agent-service, runs-worker yeniden başlatılır |
 | `SANDBOX_EGRESS_SECRET` | **elle:** `.env` → `make sandbox-cluster-service` (sandbox-service ve vekil birlikte); açık ağlı oturumların belirteci geçersiz olur (en çok oturum süresi kadar etki) |
+| `SANDBOX_TENANT_KEY` | **elle:** `.env` → `make sandbox-cluster-service` ve agent-service, runs-worker yeniden başlatılır; arada sandbox çağrıları 401 (bildirim 5 dk geçerli, uçuştaki istekler etkilenir) |
 | Prometheus küme belirteci | `kubectl -n hisar-monitoring delete secret prometheus-token` → k3s yeniden uygular (auto-deploy) → `make sandbox-cluster-up` |
 | `API_BRIDGE_SECRET` | **elle:** `.env` → portal-api ve api-bridge yeniden başlatılır; LiteLLM'deki API bağlantılarının belirteci eski kalır → bağlantılar yeniden kurulmalı (sonra: `make api-bridge-rekey`) |
 | `API_SECRETS_KEY` | **elle:** değişirse kayıtlı müşteri sırları çözülemez (`api_secret_unreadable`); kurumlar REST API kimliklerini yeniden girer |

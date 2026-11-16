@@ -12,6 +12,7 @@ class SandboxSettings(CoreSettings):
     sandbox_browser_image: str | None = None   # tarayıcı (TA, ADR-078); boş = tarayıcılı oturum yok
     sandbox_warm_pool: int = 1                 # kurum başına hazır bekleyen sandbox
     sandbox_service_token: str | None = None
+    sandbox_tenant_key: str | None = None      # kurum bildiriminin doğrulama anahtarı (SG F0.2)
     # Platform tavanları: kiracı kısıtı (limits.toml) bunları aşamaz
     max_memory_mb: int = 2048
     max_cpu_millis: int = 2000

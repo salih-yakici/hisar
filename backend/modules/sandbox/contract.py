@@ -134,7 +134,8 @@ class Sandboxes(Protocol):
         ...
 
     def browser_endpoint(self, tenant_id: UUID, session_id: str) -> tuple[str, dict[str, str]]:
-        """Tarayıcılı oturumun MCP ucu ve isteğe eklenecek başlıklar (servis belirteci; geçit pod'a aktarır)."""
+        """Tarayıcılı oturumun MCP ucu ve isteğe eklenecek başlıklar (servis belirteci, kısa ömürlü kurum bildirimi: her
+        çağrıda yeniden alınır; geçit pod'a aktarır)."""
         ...
 
     async def exec(self, tenant_id: UUID, session_id: str, argv: list[str],
