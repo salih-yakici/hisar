@@ -125,9 +125,31 @@ ADR-007'deki otonomi kademeleri burada uygulanır. Her adım müşteri bazında.
 | Vault | Müşteri sayısı 10'u aşınca |
 | Kubernetes | İkinci uygulama sunucusu |
 | Qdrant | Vektör > 5M VEYA p95 arama > 200 ms |
+| Karar modeli (decision model) | Türkçe değerlendirme setinde güçlü modele yakın isabet + kalibrasyon ve GPU payı (ya da ayrı küçük GPU) hazır; ayrıntı aşağıda |
 
 **Langfuse istisna:** ajan katmanı birinci günden olduğu için 0.1'de kurulur.
 İz kaydı ve değerlendirme veri setleri olmadan ajan hata ayıklaması yapılamaz.
+
+## Araştırma — karar modelleri (TL, 2026-11-16: "ilerde deneyeceğiz")
+
+Seçenek arasından seçen, metin üretmeyen ve her cevaba olasılık veren küçük modeller (~100 ms, kalibre güven).
+Kaynak: Decision Index 0.4.1 (Hugging Face, 301 model; puanın %60'ı gizli testler, %40'ı yeni alanlar).
+
+- **Kullanım alanları:** harness önünde yönlendirici (asistan / skill / araç; güven düşükse büyük model devralır), MCP araç
+  ön seçimi, koruma katmanı (talimat saldırısı, konu dışı, kişisel veri), RAG kararları (arama gerekli mi, parça
+  ilgili mi, cevap dayanaklı mı), seste hızlı kararlar (aktarma, akış), ucuz kalite kontrolü, müşteriye "Karar API'si"
+  (talep / e-posta / belge sınıflandırma; IT triage ilk örnek).
+- **Kısa liste:** `vllm-sr/d3` ailesi (Apache-2.0; vLLM Semantic Router; 0,6B–27B aynı API; d3-ultra 27B 70,2,
+  d3-flash 9B, d3-mini 4B) · `baselabs/elephant-1` (MIT, 9B, 60,3; kalibrasyon hedefli eğitim, "bilmiyorum"
+  seçeneği). Yedek: `apertixai/cerno-4b-v1.2`, `perplexity-ai/pplx-decider-flash-v1.2` (Apache-2.0).
+  Elenen: StartLux (CC-BY-NC), GLiDE (Fastino Community lisansı, hukuk incelemesi gerekir), KnowLine (SGLang).
+- **Açık sorular:** Türkçe (hiçbiri iddia etmiyor; Qwen 3.5 tabanlı) — kendi Türkçe setimizle ölçülür · sunum standart
+  sohbet API'si değil (`/v1/systemone`, `trust_remote_code`): büyük olasılıkla ayrı ince karar servisi (port arkasında,
+  model rolü `decision`; teknoloji seçimi TL) · uzak kod: sürüm sabitlenir, kod incelenir · bellek: 4B tepe 15–22 GiB,
+  9B 27–29 GiB (kartlar) — tek H200'de strong payından keser ya da ayrı küçük GPU.
+- **Deneme sırası:** Türkçe değerlendirme seti (yönlendirme, araç seçimi, talep sınıflandırma + kapsam dışı) → bugünkü
+  güçlü modelle ölçüm → d3-mini / elephant-1 aynı setle (isabet, kalibrasyon, gecikme) → fark yeterliyse harness'ta
+  önde yönlendirici.
 
 ## İlke
 
