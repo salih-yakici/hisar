@@ -32,7 +32,7 @@ from pipecat.workers.runner import WorkerRunner
 
 from agent.clients import HisarClient, HisarError
 from agent.config import Settings
-from agent.services import CallStats, DenoiseFilter, HisarAgent, HisarSTT, HisarTTS
+from agent.services import CallStats, DenoiseFilter, Fillers, HisarAgent, HisarSTT, HisarTTS
 
 TICKET_PREFIX = "vt:"
 COUNTER_PREFIX = "vc:"
@@ -51,6 +51,11 @@ class Ticket:
     handoff: str
     max_concurrent: int
     checklist: tuple[str, ...] = ()        # kalite kontrol listesi (S6b): kayıtla voice-service'e, analizde kullanılır
+    filler: bool = True                    # araç başlarken / cevap gecikince ara cümle (bekleme ifadeleri, göç 0096)
+    silence_check: bool = True             # sessizlikte önce sor, sürerse vedalaşıp kapat
+    waiting: tuple[str, ...] = ()          # kurumun cümleleri (portal biletle verir): uzun bekleme · sessizlik · veda
+    silence: tuple[str, ...] = ()
+    farewell: tuple[str, ...] = ()
 
 
 class TicketError(Exception):
@@ -62,14 +67,20 @@ def parse_ticket(raw: bytes | str | None) -> Ticket:
         raise TicketError("invalid")
     try:
         d = json.loads(raw)
-        v = d["voice"]
+        v, w = d["voice"], d.get("wait") if isinstance(d.get("wait"), dict) else {}
         return Ticket(str(d["tenant_id"]), str(d["assistant"]), str(d["key"]), str(v.get("voice") or "varsayilan"),
                       str(v.get("greeting") or ""), bool(v.get("interruptions", True)),
                       max(5, min(int(v.get("silence_s", 20)), 120)), max(1, min(int(v.get("max_minutes", 10)), 30)),
                       str(v.get("handoff") or ""), max(1, int(d.get("max_concurrent", 3))),
-                      tuple(str(x) for x in (v.get("checklist") or [])[:10] if isinstance(x, str)))
+                      tuple(str(x) for x in (v.get("checklist") or [])[:10] if isinstance(x, str)),
+                      bool(v.get("filler", True)), bool(v.get("silence_check", True)),
+                      *(_phrases(w.get(k)) for k in ("waiting", "silence", "farewell")))
     except (ValueError, KeyError, TypeError):
         raise TicketError("invalid") from None
+
+
+def _phrases(raw: object) -> tuple[str, ...]:
+    return tuple(x.strip() for x in (raw if isinstance(raw, list) else [])[:10] if isinstance(x, str) and x.strip())
 
 
 async def take_ticket(redis, token: str) -> Ticket:
@@ -106,7 +117,8 @@ def build_pipeline(transport, ticket: Ticket, client: HisarClient, stats: CallSt
         transport.input(),
         HisarSTT(client, stats),
         user_agg,
-        HisarAgent(client, ticket.assistant, stats, ticket.handoff),
+        HisarAgent(client, ticket.assistant, stats, ticket.handoff,
+                   fillers=Fillers(ticket.waiting, settings.waiting_after_s) if ticket.filler else None),
         HisarTTS(client, ticket.voice, stats, settings.sample_rate_out),
         transport.output(),
         assistant_agg,
@@ -174,9 +186,20 @@ async def run_call(websocket, ticket: Ticket, settings: Settings, http: httpx.As
         if ticket.greeting:
             await worker.queue_frames([TTSSpeakFrame(ticket.greeting)])
 
+    silence = Silence(ticket)
+
     @user_agg.event_handler("on_user_turn_idle")
     async def on_idle(_aggregator):
-        await end("silence")
+        say, close = silence.next()
+        frames = [TTSSpeakFrame(say)] if say else []
+        if close:
+            reason["value"] = "silence"
+            frames.append(EndFrame())       # veda seslendirildikten sonra kapanır (kuyruk sırası)
+        await worker.queue_frames(frames)
+
+    @user_agg.event_handler("on_user_turn_stopped")
+    async def on_spoke(_aggregator, _strategy, _message):
+        silence.reset()                     # kullanıcı konuştu: sessizlik sayacı baştan
 
     @transport.event_handler("on_client_disconnected")
     async def on_left(_transport, _client):
@@ -195,6 +218,28 @@ async def run_call(websocket, ticket: Ticket, settings: Settings, http: httpx.As
                "end_reason": reason["value"], "checklist": list(ticket.checklist), **stats.summary()}
     await record(client, summary)
     return summary
+
+
+class Silence:
+    """Sessizlik (bekleme ifadeleri, göç 0096): kullanıcı `silence_s` boyunca konuşmazsa önce soru ("Orada mısınız?");
+    asistan sustuktan sonra (Pipecat sayacı yeniden kurar) yine sessizse veda ve kapanış. Kapalıysa ya da cümle
+    yoksa ilk sessizlikte doğrudan kapanır (eski davranış)."""
+
+    def __init__(self, ticket: Ticket) -> None:
+        self._ticket, self._asked, self._next = ticket, False, 0
+
+    def next(self) -> tuple[str | None, bool]:
+        """(söylenecek cümle, görüşme kapansın mı)."""
+        t = self._ticket
+        if t.silence_check and t.silence and not self._asked:
+            self._asked = True
+            phrase = t.silence[self._next % len(t.silence)]
+            self._next += 1
+            return phrase, False
+        return (t.farewell[0] if t.silence_check and t.farewell else None), True
+
+    def reset(self) -> None:
+        self._asked = False
 
 
 RECORD_ATTEMPTS = 3

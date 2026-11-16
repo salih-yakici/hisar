@@ -492,7 +492,6 @@
   "Kullanıcı söze girince asistan sussun": "Stop speaking when the user interrupts",
   "Karşılama cümlesi (isteğe bağlı)": "Greeting (optional)",
   "ör. Merhaba, ben Fabreon asistanı. Size nasıl yardımcı olabilirim?": "e.g. Hello, I'm the Fabreon assistant. How can I help you?",
-  "Sessizlikte kapanma (sn)": "End after silence (s)",
   "En uzun görüşme (dk)": "Maximum call length (min)",
   "İnsana aktarma cümlesi (isteğe bağlı)": "Handoff message (optional)",
   "ör. Sizi bir temsilcimize aktarıyorum, lütfen hatta kalın.": "e.g. I'm transferring you to an agent, please hold.",
@@ -536,5 +535,11 @@
   "Sesli": "Voice",
   "Yalnızca sesli asistanlar ({{count}})": "Voice assistants only ({{count}})",
   "Ses kanalı açık asistan yok. Ses kanalını asistanın sihirbazında Yetenekler adımından açabilirsin.": "No assistant has the voice channel on. You can turn it on in the assistant wizard's Capabilities step.",
-  "Bu ayarlar kurumundaki bütün asistanlar için geçerli: her asistana eklenen kurum talimatı, yayın ve dört göz kuralları, sohbetteki genel asistan, bekleme ifadeleri.": "These settings apply to every assistant in your organization: the organization instruction added to each assistant, publishing and four-eyes rules, the general assistant in chat, wait phrases."
+  "Bu ayarlar kurumundaki bütün asistanlar için geçerli: her asistana eklenen kurum talimatı, yayın ve dört göz kuralları, sohbetteki genel asistan, bekleme ifadeleri.": "These settings apply to every assistant in your organization: the organization instruction added to each assistant, publishing and four-eyes rules, the general assistant in chat, wait phrases.",
+  "Sessizlik süresi (sn)": "Silence timeout (s)",
+  "Beklerken ara cümle söyle": "Say a filler phrase while waiting",
+  "Belgelere ya da bir sisteme bakarken, cevap gecikince “Hemen bakıyorum.” gibi kısa bir cümle.": "A short phrase such as “Let me check.” while looking at documents or a system, or when the answer is late.",
+  "Sessizlikte sor": "Check in on silence",
+  "Kullanıcı sessiz kalınca önce “Orada mısınız?” diye sorar, sessizlik sürerse vedalaşıp kapatır. Kapalıysa doğrudan kapanır.": "When the user goes quiet, first asks “Are you still there?”, then says goodbye and hangs up if the silence continues. When off, the call simply ends.",
+  "Cümleler kurumun bekleme ifadelerinden gelir: Ayarlar › Asistanlar › Bekleme ifadeleri.": "Phrases come from your organization's wait phrases: Settings › Assistants › Wait phrases."
 }

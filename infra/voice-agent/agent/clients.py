@@ -5,8 +5,15 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator
+from dataclasses import dataclass
 
 import httpx
+
+
+@dataclass(frozen=True)
+class ToolStarted:
+    """Akışta araç başladı (bekleme ifadeleri, göç 0096): sıradaki sesli ara cümle (`say`)."""
+    say: str
 
 
 class HisarError(Exception):
@@ -67,8 +74,9 @@ class HisarClient:
         finally:
             await r.aclose()
 
-    async def chat(self, assistant: str, messages: list[dict]) -> AsyncIterator[str]:
-        """Harness'ın akışlı cevabı (OpenAI SSE). Kanal `voice`: yalnızca portal anahtarıyla geçerli."""
+    async def chat(self, assistant: str, messages: list[dict]) -> AsyncIterator[str | ToolStarted]:
+        """Harness'ın akışlı cevabı (OpenAI SSE): metin parçaları ve araç başladı olayları (`hisar` parçası,
+        `step_started`). Kanal `voice`: yalnızca portal anahtarıyla geçerli."""
         # agent-service asistanı "assistant:<kısa ad>" model adıyla tanır (portal model_name ile aynı)
         body = {"model": f"assistant:{assistant}", "messages": messages, "stream": True,
                 "metadata": {"hisar_channel": "voice"}}
@@ -90,6 +98,11 @@ class HisarClient:
                 if chunk.get("error"):
                     err = chunk["error"] if isinstance(chunk["error"], dict) else {}
                     raise HisarError(str(err.get("code") or "unexpected_error"), 502)
+                hisar = chunk.get("hisar")
+                if isinstance(hisar, dict) and hisar.get("type") == "step_started":
+                    if isinstance(hisar.get("say"), str) and hisar["say"].strip():
+                        yield ToolStarted(hisar["say"].strip())
+                    continue
                 for choice in chunk.get("choices") or []:
                     if delta := (choice.get("delta") or {}).get("content"):
                         yield delta

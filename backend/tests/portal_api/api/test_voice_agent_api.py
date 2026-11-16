@@ -32,6 +32,15 @@ def _wire(client):
     tickets = Tickets()
     client._transport.app.dependency_overrides[get_voice_tickets] = lambda: tickets
     client._transport.app.dependency_overrides[get_voice_limits] = lambda: Limits()
+    from apps.portal_api.wiring.studio import get_wait_phrase_source
+    from modules.studio.contract import WaitPhrase
+
+    class Phrases:
+        async def effective(self, tenant_id):
+            return {"documents": WaitPhrase("documents", "Belgelerde arıyor", ("Bakıyorum.",)),
+                    "silence": WaitPhrase("silence", None, ("Orada mısınız?",)),
+                    "farewell": WaitPhrase("farewell", None, ("İyi günler.",))}
+    client._transport.app.dependency_overrides[get_wait_phrase_source] = lambda: Phrases()
     return tickets
 
 
@@ -61,6 +70,8 @@ async def test_ticket_for_voice_enabled_published_assistant(client, idp, world):
     assert ttl == 60 and payload["assistant"] == a["slug"] and payload["tenant_id"] == str(t.id)
     assert payload["key"].startswith("sk-chat-") and "key" not in body
     assert payload["max_concurrent"] == 3 and payload["voice"]["max_minutes"] == 10     # kurum üst süresi
+    # bekleme ifadeleri: yalnızca ses türleri (araç türleri koşunun akışında gelir)
+    assert payload["wait"] == {"silence": ["Orada mısınız?"], "farewell": ["İyi günler."]}
 
 
 async def test_ticket_refused_without_voice_channel_or_publish(client, idp, world):

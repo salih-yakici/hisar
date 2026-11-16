@@ -1,4 +1,4 @@
-# Fabreon (kod adı Hisar) — sistem mimarisi haritası (2026-11-15)
+# Fabreon (kod adı Hisar) — sistem mimarisi haritası (2026-11-16)
 
 Etkileşimli sürümü (tıklanabilir harita, akışlar adım adım): https://claude.ai/artifact/UyS11irbJnetu3fgHGoRBN
 
@@ -123,7 +123,7 @@ outbox olayıyla yayılır (B4); altyapı port arkasında (B5).
 | **platform** | Kim, hangi kurum, ne kadar izin: kimlik, kısıt, onay, denetim | Kiracı, kullanıcı, kimlik, SSO, API anahtarı, **kısıtlar** (`limits.toml` + kurum değerleri), faturalama, koruma kuralları, denetim kaydı, idempotency, **dört göz** (değişiklik istekleri) | `tenants` `users` `tenant_members` `limits` `tenant_guardrails` `audit_log` `change_requests` `tenant_approval_rules` | çekirdek |
 | **inference** | Hangi rolde hangi model, bağlamı ve fiyatı | Model kataloğu (rol → model, `models.toml`), fiyat, kurum model erişimi, dış model politikası (kapalı) | `model_prices` `model_reconcile_log` | evet (LiteLLM) |
 | **knowledge** | Dokümanları aranabilir bilgiye çevirir | Koleksiyon, doküman, alma hattı, arama ("RAG as a Service") | `collections` `documents` `chunks` | **evet** |
-| **studio** | Asistanın tanımı ve yaşam döngüsü | Asistan tanımı, sürüm, yayın kuralı, kurum skill'i, gömme, kurum talimatı, genel asistan, **şablon kataloğu** | `assistants` `assistant_versions` `tenant_skills` `catalog_templates` … | portal içinde |
+| **studio** | Asistanın tanımı ve yaşam döngüsü | Asistan tanımı, sürüm, yayın kuralı, kurum skill'i, gömme, kurum talimatı, genel asistan, **şablon kataloğu**, bekleme ifadeleri (merkezi + kurum) | `assistants` `assistant_versions` `tenant_skills` `catalog_templates` `wait_phrases` `tenant_wait_phrases` … | portal içinde |
 | **evaluation** | Asistanın kalitesini ölçer, yayına kapı tutar | Altın set, kayıtlı araç yanıtları, değerlendirme koşusu, yayın kapısına son sonuç | `eval_cases` `eval_runs` `eval_results` | portal içinde |
 | **harness** | Asistanın çalıştığı motor: koşu, araç, onay, bellek, görev | Ajan koşusu, checkpoint, onaylı yazma, araç yürütme, alt asistan / alt görev, **otonom görevler**, **bellek**, webhook, üretilen dosya | `runs` `checkpoints*` `mcp_pending_actions` `agent_tasks` `task_*` `store` `store_vectors` `generated_files` `tenant_webhooks` | **evet** |
 | **connections** | Dış sistem bağlantıları ve oradaki kurallar | MCP ve REST bağlantıları, araç kataloğu, **kurum araç kuralları** (izin / onay / reddet / kendisi yapsın / ikinci kişi), kullanıcı başına kimlik (OAuth) | `mcp_connections` `mcp_tools` `api_connections` `tool_rules` `mcp_user_links` | evet |
@@ -288,6 +288,7 @@ onaylı · göçsüz şema yok · kısıtlar yapılandırmadan (`limits.toml` �
 
 | Commit | Ne | Nereye dokundu |
 |---|---|---|
+| Bekleme deneyimi (2026-11-16) | Bekleme ifadeleri kataloğu (studio, göç 0096; merkezi + kurum), harness `step_started` olayı (yazı modu durum satırı, seste ara cümle), voice-agent ara cümle / uzun bekleme / sessizlikte sorma ve veda; bekleme kırılımı (göç 0095), hedef 2,5 sn | studio, harness, conversations, voice-agent, portal, ops konsolu |
 | Merkezi sözlük konsolda (2026-11-15) | Merkezi sözlük operatör konsolunda (ADR-088 ek): `voice_central_lexicon` (göç 0094, 308 kayıt taşındı), ops-api `/ops/voice/lexicon`, Ses › Merkezi sözlük; seslendirmede 60 sn önbellek | voice, ops-api, ops konsolu |
 | Merkezi sözlük (2026-11-15) | **Merkezi telaffuz sözlüğü** (ADR-088 ek): `catalog/voices/lexicon/*.yaml`, bütün kurumlarda geçerli; kurum kaydı ezer, kuruma kopyalanmaz / gösterilmez; kök kaydı, cümle sonu noktası | voice (normalize, yükleyici), katalog |
 | SES S6b (2026-11-10) | **Sesli görüşme analitiği** (ADR-089 ek 3): görüşme metni her görüşmede (denetim izi, `voice_call_turns`, göç 0092), konuşma ölçüleri (Pipecat gözlemcileri), voice-worker `voice-call` kuyruğunda görüşme analizi (özet, duygu, konu, kalite kontrol listesi), saklama işi, Analitik › Sesli görüşmeler (`/api/voice/calls*`), ops "Ses" kısıt grubu | voice, voice-agent, voice-worker, studio (kontrol listesi), portal-api, ön yüz, platform (kısıt kataloğu) |

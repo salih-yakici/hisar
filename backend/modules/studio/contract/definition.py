@@ -59,6 +59,8 @@ class VoiceChannel:
     max_minutes: int = 10
     handoff: str = ""
     checklist: tuple[str, ...] = ()
+    filler: bool = True                     # araç başlarken / cevap gecikince ara cümle (bekleme ifadeleri, göç 0096)
+    silence_check: bool = True              # sessizlikte önce sor, sürerse vedalaşıp kapat (kapalıysa doğrudan kapanır)
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -66,6 +68,9 @@ class VoiceChannel:
             d.pop("checklist")
         else:
             d["checklist"] = list(self.checklist)
+        for flag in ("filler", "silence_check"):    # açıkken (varsayılan) sözlüğe girmez: parmak izi değişmez
+            if d[flag]:
+                d.pop(flag)
         return d
 
     def validated(self) -> VoiceChannel:
@@ -84,14 +89,15 @@ class VoiceChannel:
                            f"Kalite kontrol listesi: en çok {CHECKLIST_MAX} madde, madde en çok {CHECKLIST_ITEM_MAX} "
                            "karakter")
         return VoiceChannel(voice, greeting, bool(self.interruptions), self.silence_s, self.max_minutes, handoff,
-                            items)
+                            items, bool(self.filler), bool(self.silence_check))
 
     @classmethod
     def from_dict(cls, d: dict) -> VoiceChannel:
         return cls(voice=str(d.get("voice") or "varsayilan"), greeting=str(d.get("greeting") or ""),
                    interruptions=bool(d.get("interruptions", True)), silence_s=int(d.get("silence_s", 20)),
                    max_minutes=int(d.get("max_minutes", 10)), handoff=str(d.get("handoff") or ""),
-                   checklist=tuple(str(x) for x in d.get("checklist") or () if isinstance(x, str)))
+                   checklist=tuple(str(x) for x in d.get("checklist") or () if isinstance(x, str)),
+                   filler=bool(d.get("filler", True)), silence_check=bool(d.get("silence_check", True)))
 
 
 @dataclass(frozen=True)

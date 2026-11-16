@@ -40,3 +40,13 @@ def test_checklist_is_cleaned_bounded_and_kept_out_of_old_dicts():
     for bad in (tuple(f"m{i}" for i in range(11)), ("x" * 201,)):
         with pytest.raises(AppError):
             Definition("strong", "x", (), voice=VoiceChannel(checklist=bad)).validated(10, set())
+
+
+def test_wait_flags_default_on_and_stay_out_of_old_dicts():
+    """Ara cümle ve sessizlikte sorma (göç 0096): varsayılan açık, açıkken sözlükte yok (parmak izi değişmez)."""
+    plain = VoiceChannel("ebru")
+    assert plain.filler and plain.silence_check and not {"filler", "silence_check"} & set(plain.to_dict())
+    off = VoiceChannel("ebru", filler=False, silence_check=False)
+    assert off.to_dict()["filler"] is False and off.to_dict()["silence_check"] is False
+    assert VoiceChannel.from_dict(off.to_dict()) == off and VoiceChannel.from_dict(plain.to_dict()) == plain
+    assert Definition("strong", "x", (), voice=off).validated(10, set()).voice == off

@@ -13631,6 +13631,11 @@
             "title": "Checklist",
             "type": "array"
           },
+          "filler": {
+            "default": true,
+            "title": "Filler",
+            "type": "boolean"
+          },
           "greeting": {
             "default": "",
             "maxLength": 300,
@@ -13654,6 +13659,11 @@
             "minimum": 1.0,
             "title": "Max Minutes",
             "type": "integer"
+          },
+          "silence_check": {
+            "default": true,
+            "title": "Silence Check",
+            "type": "boolean"
           },
           "silence_s": {
             "default": 20,

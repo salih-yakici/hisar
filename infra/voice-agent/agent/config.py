@@ -13,6 +13,9 @@ class Settings:
     max_sessions: int = int(os.environ.get("VOICE_AGENT_MAX_SESSIONS", "8"))        # bu süreçte aynı anda görüşme
     denoise: bool = os.environ.get("VOICE_AGENT_DENOISE", "0") == "1"                # DPDFNet (ölçümle karar)
     denoise_model: str = os.environ.get("VOICE_AGENT_DENOISE_MODEL", "/app/models/dpdfnet2.onnx")
+    # Cevap bu kadar saniye gecikirse (araç olayı da gelmediyse) "uzun bekleme" cümlesi (bekleme ifadeleri); tipik
+    # bekleme ~2,5 sn, yalnızca alışılmadık gecikmede söylensin
+    waiting_after_s: float = float(os.environ.get("VOICE_AGENT_WAITING_AFTER_S", "3.0"))
     sample_rate_in: int = 16_000                                                    # Silero 8 / 16 kHz; Whisper 16
     sample_rate_out: int = 48_000                                                   # VoxCPM2 çıktısı (pcm)
 

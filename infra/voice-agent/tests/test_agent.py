@@ -315,3 +315,96 @@ async def test_tts_falls_back_to_whole_audio_when_streaming_is_off():
     [f async for f in tts.run_tts("İki.", "c1")]
     assert [type(f) for f in frames] == [TTSAudioRawFrame]
     assert client.calls == [("stream", "Bir."), ("speak", "Bir."), ("speak", "İki.")]    # bir kez dener
+
+
+async def test_client_yields_tool_started_say_between_text():
+    """Bekleme ifadeleri (göç 0096): akıştaki araç başladı olayı ara cümle olarak gelir; durum satırı ses için değil."""
+    def handler(request: httpx.Request):
+        chunks = [{"choices": [{"delta": {}}], "hisar": {"type": "step_started", "kind": "documents",
+                                                        "status": "Belgelerde arıyor", "say": "Belgelere bakıyorum."}},
+                  {"choices": [{"delta": {}}], "hisar": {"type": "step", "tool": "search_documents", "ok": True}},
+                  {"choices": [{"delta": {}}], "hisar": {"type": "step_started", "kind": "general", "say": " "}},
+                  {"choices": [{"delta": {"content": "On dört gün."}}]}]
+        return httpx.Response(200, text="\n".join("data: " + json.dumps(c) for c in chunks) + "\ndata: [DONE]")
+    from agent.clients import ToolStarted
+    out = [x async for x in _client(handler).chat("destek", [])]
+    assert out == [ToolStarted("Belgelere bakıyorum."), "On dört gün."]
+
+
+def test_ticket_carries_wait_phrases_and_flags():
+    t = parse_ticket(json.dumps(TICKET))
+    assert t.filler and t.silence_check and (t.waiting, t.silence, t.farewell) == ((), (), ())   # eski bilet
+    t = parse_ticket(json.dumps({**TICKET, "voice": {**TICKET["voice"], "filler": False, "silence_check": False},
+                                 "wait": {"waiting": ["Bir saniye."], "silence": ["Orada mısınız?", " ", 3],
+                                          "farewell": ["İyi günler."]}}))
+    assert (t.filler, t.silence_check) == (False, False)
+    assert (t.waiting, t.silence, t.farewell) == (("Bir saniye.",), ("Orada mısınız?",), ("İyi günler.",))
+
+
+class ScriptedChat:
+    def __init__(self, items, delay=0.0):
+        self.items, self.delay = items, delay
+
+    async def chat(self, assistant, messages):
+        for item in self.items:
+            await asyncio.sleep(self.delay)
+            yield item
+
+
+async def _answer(agent):
+    from pipecat.frames.frames import LLMContextFrame
+    from pipecat.processors.aggregators.llm_context import LLMContext
+    from pipecat.processors.frame_processor import FrameDirection
+    pushed = []
+
+    async def push(frame, direction=FrameDirection.DOWNSTREAM):
+        pushed.append(frame)
+    agent.push_frame = push
+    agent.start_ttfb_metrics = agent.stop_ttfb_metrics = lambda *a, **k: asyncio.sleep(0)
+    await agent.process_frame(LLMContextFrame(LLMContext([{"role": "user", "content": "izin?"}])),
+                              FrameDirection.DOWNSTREAM)
+    return pushed
+
+
+async def test_filler_is_spoken_once_on_tool_start_and_never_after_text():
+    from pipecat.frames.frames import LLMTextFrame, TTSSpeakFrame
+
+    from agent.clients import ToolStarted
+    from agent.services import Fillers
+    stats = CallStats()
+    agent = HisarAgent(ScriptedChat([ToolStarted("Belgelere bakıyorum."), ToolStarted("Hesaplıyorum."), "On dört.",
+                                     ToolStarted("Geç.")]), "destek", stats, fillers=Fillers(("Bir saniye.",), 5))
+    pushed = await _answer(agent)
+    spoken = [f.text for f in pushed if isinstance(f, TTSSpeakFrame)]
+    assert spoken == ["Belgelere bakıyorum."] and stats.fillers == 1
+    assert [f.text for f in pushed if isinstance(f, LLMTextFrame)] == ["On dört."]
+    # ara cümle kapalı: hiç söylenmez
+    pushed = await _answer(HisarAgent(ScriptedChat([ToolStarted("x"), "Cevap."]), "destek", CallStats()))
+    assert not [f for f in pushed if isinstance(f, TTSSpeakFrame)]
+
+
+async def test_waiting_phrase_only_when_the_answer_is_late():
+    from pipecat.frames.frames import TTSSpeakFrame
+
+    from agent.services import Fillers
+    fillers = Fillers(("Bir saniye, bakıyorum.", "Hemen bakıyorum."), after_s=0.02)
+    late = await _answer(HisarAgent(ScriptedChat(["Cevap."], delay=0.08), "destek", CallStats(), fillers=fillers))
+    assert [f.text for f in late if isinstance(f, TTSSpeakFrame)] == ["Bir saniye, bakıyorum."]
+    quick = await _answer(HisarAgent(ScriptedChat(["Cevap."], delay=0.0), "destek", CallStats(), fillers=fillers))
+    assert not [f for f in quick if isinstance(f, TTSSpeakFrame)]
+    await asyncio.sleep(0.05)                       # zamanlayıcı iptal edildi: sonradan da söylenmez
+    assert fillers.next_waiting() == "Hemen bakıyorum."
+
+
+def test_silence_asks_then_says_goodbye_and_closes():
+    from agent.session import Silence
+    t = parse_ticket(json.dumps({**TICKET, "wait": {"silence": ["Orada mısınız?"], "farewell": ["İyi günler."]}}))
+    s = Silence(t)
+    assert s.next() == ("Orada mısınız?", False)
+    assert s.next() == ("İyi günler.", True)
+    s.reset()
+    assert s.next() == ("Orada mısınız?", False)                     # kullanıcı konuştu: yine önce sorulur
+    off = parse_ticket(json.dumps({**TICKET, "voice": {**TICKET["voice"], "silence_check": False},
+                                   "wait": {"silence": ["Orada mısınız?"], "farewell": ["İyi günler."]}}))
+    assert Silence(off).next() == (None, True)                       # kapalı: eski davranış, doğrudan kapanır
+    assert Silence(parse_ticket(json.dumps(TICKET))).next() == (None, True)     # cümle yok (eski portal)

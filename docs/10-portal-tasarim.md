@@ -577,6 +577,8 @@ satırı (araç türlerinde) ve her satıra bir cümle (en çok 10).
   kullanır, "Varsayılana dön"; herkes görür, owner/admin değiştirir.
 - **Sohbet ve Playground:** araç çalışırken canlı cevabın durum satırı bekleme ifadesinden ("Belgelerde arıyor…"),
   araç bitince son adımın etiketi; gömülü pencerede de aynı satır.
+- **Sihirbaz › Ses kanalı:** "Beklerken ara cümle söyle" ve "Sessizlikte sor" anahtarları (varsayılan açık), cümlelerin
+  bekleme ifadelerinden geldiği notu; "Sessizlik süresi (sn)" hem sorma hem kapanma için.
 
 ### Operatör konsolu › Ses › Merkezi sözlük (ADR-088 ek)
 

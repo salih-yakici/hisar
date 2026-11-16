@@ -97,7 +97,7 @@ export function VoiceChannelCard({ form }: { form: Form }) {
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="wz-voice-silence">{t("Sessizlikte kapanma (sn)")}</Label>
+              <Label htmlFor="wz-voice-silence">{t("Sessizlik süresi (sn)")}</Label>
               <Input
                 id="wz-voice-silence"
                 type="number"
@@ -122,6 +122,45 @@ export function VoiceChannelCard({ form }: { form: Form }) {
                 <p className="text-[13px] text-destructive">{t(errors.max_minutes.message)}</p>
               )}
             </div>
+          </div>
+          <div className="flex flex-col gap-3 rounded-md border p-3">
+            <Controller
+              control={form.control}
+              name="voice.filler"
+              render={({ field }) => (
+                <div className="flex items-start justify-between gap-3">
+                  <label htmlFor="wz-voice-filler" className="flex flex-col gap-0.5 text-sm">
+                    {t("Beklerken ara cümle söyle")}
+                    <span className="text-[13px] text-muted-foreground">
+                      {t(
+                        "Belgelere ya da bir sisteme bakarken, cevap gecikince “Hemen bakıyorum.” gibi kısa bir cümle."
+                      )}
+                    </span>
+                  </label>
+                  <Switch id="wz-voice-filler" checked={field.value} onCheckedChange={field.onChange} />
+                </div>
+              )}
+            />
+            <Controller
+              control={form.control}
+              name="voice.silence_check"
+              render={({ field }) => (
+                <div className="flex items-start justify-between gap-3">
+                  <label htmlFor="wz-voice-silence-check" className="flex flex-col gap-0.5 text-sm">
+                    {t("Sessizlikte sor")}
+                    <span className="text-[13px] text-muted-foreground">
+                      {t(
+                        "Kullanıcı sessiz kalınca önce “Orada mısınız?” diye sorar, sessizlik sürerse vedalaşıp kapatır. Kapalıysa doğrudan kapanır."
+                      )}
+                    </span>
+                  </label>
+                  <Switch id="wz-voice-silence-check" checked={field.value} onCheckedChange={field.onChange} />
+                </div>
+              )}
+            />
+            <p className="text-[13px] text-muted-foreground">
+              {t("Cümleler kurumun bekleme ifadelerinden gelir: Ayarlar › Asistanlar › Bekleme ifadeleri.")}
+            </p>
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="wz-voice-handoff">{t("İnsana aktarma cümlesi (isteğe bağlı)")}</Label>

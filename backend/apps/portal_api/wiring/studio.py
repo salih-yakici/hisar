@@ -7,7 +7,7 @@ from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core.limits import Limit
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.studio.adapters.avatar_image import normalize_avatar
-from modules.studio.adapters.pg_wait_phrases import PgTenantWaitPhrases
+from modules.studio.adapters.pg_wait_phrases import CachedWaitPhrases, PgTenantWaitPhrases
 from modules.studio.services.appearance import AssistantAppearanceService
 from modules.studio.services.archive import AssistantArchive
 from modules.studio.services.definitions import AssistantDefinitionsService
@@ -57,3 +57,11 @@ def get_general_assistant_service(scope: PgTenantScope = Depends(get_scope)) -> 
 def get_wait_phrases_service(request: Request) -> TenantWaitPhrasesService:
     """Bekleme ifadeleri (göç 0096): kurumun kendi ifadesi ve merkezi varsayılan."""
     return TenantWaitPhrasesService(PgTenantWaitPhrases(request.app.state.sessions, PgAuditLog))
+
+
+def get_wait_phrase_source(request: Request) -> CachedWaitPhrases:
+    """Görüşme bileti için kurumun geçerli bekleme ifadeleri: süreç başına tek önbellek (kurum başına 60 sn)."""
+    state = request.app.state
+    if getattr(state, "wait_phrases", None) is None:
+        state.wait_phrases = CachedWaitPhrases(PgTenantWaitPhrases(state.sessions, PgAuditLog))
+    return state.wait_phrases

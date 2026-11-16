@@ -3775,6 +3775,26 @@ yaz. Başka diğer yerlerde yine standartlara uyacağız.") — akışlı TTS, z
 - **API:** `POST /v1/audio/speech {…, stream: true}` yalnızca `pcm`; akış kapalı kurulumda `streaming_unavailable`
   (409), voice-agent akışsız yola düşer. Fiyatlandırma birimi (TTS karakter, STT dakika, sesli görüşme dakika) S8.
 
+**Ek 5 (2026-11-16; TL: "deneyimi tasarlamak lazım … araç belge arıyorsa, tool calling yapıyorsa mantıklı şeyler
+gözükmeli. Prompt ile sadece akışı yönetiriz", "konuşmada sessizlik olursa bunu da yönetmek lazım"): bekleme deneyimi.**
+Bekleme kırılımı (göç 0095, Pipecat `UserBotLatencyObserver`) gösterdi ki modellerle tipik bekleme ~2,5 sn (hedef
+2,5 sn'ye çekildi), en uzunu araçlı turlar. Süreyi zorlamak yerine bekleme anı tasarlandı:
+- **Bekleme ifadeleri kataloğu (studio, göç 0096):** tür başına yazı modu durum satırı ve sesli ara cümleler; türler
+  araçlar (belge, bağlı sistem, hesaplama, kod, web, alt asistan, bellek, diğer) ve yalnızca ses (uzun bekleme,
+  sessizlik, veda). Merkezi varsayılan operatör konsolunda, kurum kendi ifadesini girer (boş alan merkeziyi
+  kullanır). Koda gömülmez.
+- **Araç başladı olayı (harness):** adım katmanı her araç başlarken LangGraph akış yazıcısıyla `step_started` (tür,
+  durum satırı, sıradaki cümle; araç adı yok). Yazı modunda durum satırı (sohbet, Playground, gömülü pencere), seste
+  ara cümle.
+- **Ses (voice-agent):** araç başlarken ara cümle; araç olayı gelmeden cevap `VOICE_AGENT_WAITING_AFTER_S` (3 sn)
+  gecikirse uzun bekleme cümlesi; cevapta en çok bir tane, cevap başladıysa söylenmez (Pipecat `TTSSpeakFrame`,
+  bağlama asistanın sözü olarak girer). Sessizlikte (Pipecat `on_user_turn_idle`) önce soru, asistan sustuktan sonra
+  yine sessizse veda + kapanış; kullanıcı konuşursa baştan. Asistan ayarı `filler`, `silence_check` (varsayılan açık;
+  açıkken tanıma yazılmaz, parmak izi değişmez).
+Reddedilenler: ara cümleyi prompt'la yaptırmak (deterministik değil; kaynak koruması dayanaksız metni akıtmaz) ·
+cümleleri koda gömmek (TL: dinamik yönetilsin) · süreyi kısaltmak için ilk parçayı yarım cümlede kesmek (TL: ses
+kalitesi ve koruma riski).
+
 ## ADR-090 — Karşılama sayfası hareketi: Motion (Framer Motion), yalnızca landing (2026-11-10)
 
 **Durum:** kabul (TL: "Framer motion'ı kuralım", "harika, kodlamaya geç").

@@ -11,6 +11,7 @@ devreder — kural, sözlük, filigran ve kayıt o servislerde.
 """
 from __future__ import annotations
 
+import asyncio
 import time
 from collections.abc import AsyncGenerator, Callable
 from dataclasses import dataclass, field
@@ -29,6 +30,7 @@ from pipecat.frames.frames import (
     LLMTextFrame,
     TranscriptionFrame,
     TTSAudioRawFrame,
+    TTSSpeakFrame,
 )
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from pipecat.services.settings import STTSettings, TTSSettings
@@ -36,7 +38,7 @@ from pipecat.services.stt_service import SegmentedSTTService
 from pipecat.services.tts_service import TTSService
 from pipecat.utils.time import time_now_iso8601
 
-from agent.clients import HisarClient, HisarError
+from agent.clients import HisarClient, HisarError, ToolStarted
 
 ROLES = ("system", "user", "assistant")
 # Pipecat `UserBotLatencyObserver` kırılımının parçaları (1.14): susmayı bekleme (VAD stop_secs), yazıya dökme, söz
@@ -62,6 +64,7 @@ class CallStats:
     started: float = field(default_factory=time.time)
     parts: dict[str, float] = field(default_factory=dict)       # bekleme kırılımı: parça → toplam ms (cevaplar boyu)
     parts_turns: int = 0                                         # kırılımı ölçülen cevap sayısı
+    fillers: int = 0                                             # söylenen ara cümle (bekleme ifadeleri)
 
     def breakdown(self, contributions) -> None:
         """Pipecat'in bir cevaptaki bekleme kırılımı (`LatencyContribution`: key, duration_secs; toplamı kullanıcı
@@ -99,7 +102,7 @@ class CallStats:
                 "talk": {"user_s": round(self.talk["user"], 1), "bot_s": round(self.talk["bot"], 1)},
                 "latency": {"avg_ms": pair(self.latency)["avg_ms"], "p95_ms": round(p95) if p95 is not None else None},
                 "latency_parts": {k: round(v / self.parts_turns) for k, v in self.parts.items()}
-                if self.parts_turns else {},
+                if self.parts_turns else {}, "fillers": self.fillers,
                 "transcript": self.transcript}
 
 
@@ -150,15 +153,33 @@ def wire(messages: list, handoff: str) -> list[dict]:
     return out
 
 
+@dataclass
+class Fillers:
+    """Ara cümle (bekleme ifadeleri, göç 0096): araç başlarken koşunun gönderdiği cümle; araç olayı gelmeden cevap
+    `after_s` saniye gecikirse kurumun "uzun bekleme" cümlelerinden sıradaki. Bir cevapta en çok bir tane, cevap
+    başladıysa söylenmez."""
+    waiting: tuple[str, ...] = ()
+    after_s: float = 3.0
+    _next: int = 0
+
+    def next_waiting(self) -> str | None:
+        if not self.waiting:
+            return None
+        phrase = self.waiting[self._next % len(self.waiting)]
+        self._next += 1
+        return phrase
+
+
 class HisarAgent(FrameProcessor):
     """LLM yuvası: harness asistanı (kısa adı) `voice` kanalında. Araya girilince Pipecat bu işlemcinin süren işini
-    iptal eder; akış kesilir."""
+    iptal eder; akış kesilir. `fillers` verilirse beklerken ara cümle söyler (TTSSpeakFrame: seslendirilir ve
+    asistanın söylediği olarak bağlama girer)."""
 
     def __init__(self, client: HisarClient, assistant: str, stats: CallStats, handoff: str = "",
-                 on_error: Callable[[str], None] | None = None) -> None:
+                 on_error: Callable[[str], None] | None = None, fillers: Fillers | None = None) -> None:
         super().__init__()
         self._client, self._assistant, self._stats, self._handoff = client, assistant, stats, handoff
-        self._on_error = on_error
+        self._on_error, self._fillers = on_error, fillers
 
     def can_generate_metrics(self) -> bool:
         return True
@@ -170,15 +191,21 @@ class HisarAgent(FrameProcessor):
             return
         messages = wire(frame.context.get_messages(), self._handoff)
         start, first = time.perf_counter(), True
+        turn = {"text": False, "filled": False}
         await self.push_frame(LLMFullResponseStartFrame())
         await self.start_ttfb_metrics()
+        late = asyncio.create_task(self._late(turn)) if self._fillers and self._fillers.waiting else None
         try:
-            async for delta in self._client.chat(self._assistant, messages):
+            async for item in self._client.chat(self._assistant, messages):
+                if isinstance(item, ToolStarted):
+                    await self._fill(turn, item.say)
+                    continue
                 if first:
                     await self.stop_ttfb_metrics()
                     self._stats.llm.append(_ms(start))
                     first = False
-                await self.push_frame(LLMTextFrame(delta))
+                turn["text"] = True
+                await self.push_frame(LLMTextFrame(item))
         except HisarError as exc:
             self._stats.errors.append(f"llm:{exc.code}")
             logger.warning(f"voice.agent_error {exc.code}")
@@ -186,7 +213,20 @@ class HisarAgent(FrameProcessor):
                 self._on_error(exc.code)
             await self.push_frame(LLMTextFrame("Şu an cevap veremiyorum, lütfen biraz sonra tekrar deneyin."))
         finally:
+            if late is not None:
+                late.cancel()
             await self.push_frame(LLMFullResponseEndFrame())
+
+    async def _fill(self, turn: dict, say: str | None) -> None:
+        if self._fillers is None or not say or turn["text"] or turn["filled"]:
+            return
+        turn["filled"] = True
+        self._stats.fillers += 1
+        await self.push_frame(TTSSpeakFrame(say))
+
+    async def _late(self, turn: dict) -> None:
+        await asyncio.sleep(self._fillers.after_s)
+        await self._fill(turn, self._fillers.next_waiting())
 
 
 class HisarTTS(TTSService):

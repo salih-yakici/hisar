@@ -70,6 +70,8 @@ class VoiceChannelIO(BaseModel):
     max_minutes: int = Field(default=10, ge=1, le=30)
     handoff: str = Field(default="", max_length=300)
     checklist: list[Annotated[str, Field(max_length=200)]] = Field(default_factory=list, max_length=10)  # S6b
+    filler: bool = True             # araç başlarken / cevap gecikince ara cümle (bekleme ifadeleri)
+    silence_check: bool = True      # sessizlikte önce sor, sürerse vedalaşıp kapat
 
 
 class DelegateIO(BaseModel):

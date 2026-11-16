@@ -54,6 +54,8 @@ describe("adım adım form", () => {
         silence_s: 20,
         max_minutes: 10,
         handoff: "",
+        filler: true,
+        silence_check: true,
         checklist: "",
       },
       api_write: "off",
@@ -96,6 +98,8 @@ describe("ses kanalı kontrol listesi", () => {
       silence_s: 20,
       max_minutes: 10,
       handoff: "",
+      filler: true,
+      silence_check: true,
     }
     expect(voice.safeParse({ ...base, checklist: "a\nb" }).success).toBe(true)
     expect(voice.safeParse({ ...base, checklist: Array(11).fill("m").join("\n") }).success).toBe(false)

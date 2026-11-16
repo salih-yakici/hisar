@@ -87,6 +87,8 @@ export const wizardSchema = z.object({
       .min(1, k("1 ile 30 arasında bir sayı yaz."))
       .max(30, k("1 ile 30 arasında bir sayı yaz.")),
     handoff: z.string().max(300, k("En fazla 300 karakter.")),
+    filler: z.boolean(), // beklerken ara cümle (bekleme ifadeleri)
+    silence_check: z.boolean(), // sessizlikte önce sor, sürerse vedalaşıp kapat
     // Kalite kontrol listesi (S6b): satır başına bir madde; görüşme analizinde madde madde değerlendirilir
     checklist: z
       .string()
@@ -167,6 +169,8 @@ export const VOICE_OFF: WizardValues["voice"] = {
   silence_s: 20,
   max_minutes: 10,
   handoff: "",
+  filler: true,
+  silence_check: true,
   checklist: "",
 }
 

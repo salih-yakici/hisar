@@ -9211,6 +9211,11 @@ export interface components {
             /** Checklist */
             checklist?: string[];
             /**
+             * Filler
+             * @default true
+             */
+            filler: boolean;
+            /**
              * Greeting
              * @default
              */
@@ -9230,6 +9235,11 @@ export interface components {
              * @default 10
              */
             max_minutes: number;
+            /**
+             * Silence Check
+             * @default true
+             */
+            silence_check: boolean;
             /**
              * Silence S
              * @default 20
