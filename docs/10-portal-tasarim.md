@@ -634,7 +634,10 @@ Analitik'in bölüm gezintisinden (Ses menüsünde değil). Yalnızca yönetici.
   çipleri, madde süzgecinde konu kırılımı; solda liste, sağda seçilen görüşmenin transkripti (Sanal temsilci /
   Kullanıcı, an, sözü kesildi, kanıt cümlesi vurgulu), analizi, kontrol listesi sonucu ve **Konuşma ölçüleri**
   (konuşma: soru-cevap, araya girme, kullanıcı / asistan / sessizlik payı çubuğu; hız: ortalama bekleme hedefe göre,
-  aşama payı çubuğu, aşama tablosu — ortalama, en yavaş, bu görüşmedeki toplam; eski görüşmede toplam yok); "Tam sayfa" →
+  aşama payı çubuğu, aşama tablosu — ortalama, en yavaş, bu görüşmedeki toplam; eski görüşmede toplam yok; **Bekleme
+  nereye gidiyor**: Pipecat kırılımıyla susmayı bekleme, yazıya dökme, söz sırası kararı, ilk parça, ilk cümleyi
+  bekleme, ilk ses, iletim, diğer — cevap başına ortalama ms ve pay, en büyük pay cümlede; sıfır parça gösterilmez,
+  eski görüşmede bölüm yok); "Tam sayfa" →
   `/analytics/calls/{id}`. Açmak denetim kaydına yazılır.
 
 Sihirbazın Ses kanalı kartında **Kalite kontrol listesi** (satır başına bir madde, en çok 10) ve karşılama cümlesinin

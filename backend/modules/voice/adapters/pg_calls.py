@@ -32,9 +32,10 @@ class PgCallLog:
                                          llm_avg_ms, llm_max_ms, tts_avg_ms, tts_max_ms, end_reason, errors,
                                          user_talk_s, bot_talk_s, interruptions, latency_avg_ms, latency_p95_ms,
                                          checklist, analysis_status, key_sealed, stt_total_ms, llm_total_ms,
-                                         tts_total_ms)
+                                         tts_total_ms, latency_parts)
                 VALUES (:t, :id, :a, :actor, :d, :turns, :sa, :sm, :la, :lm, :ta, :tm, :reason, :errors,
-                        :ut, :bt, :intr, :lat, :p95, CAST(:checks AS jsonb), :status, :key, :st, :lt, :tt)
+                        :ut, :bt, :intr, :lat, :p95, CAST(:checks AS jsonb), :status, :key, :st, :lt, :tt,
+                        CAST(:parts AS jsonb))
                 RETURNING id"""),
                 {"t": tenant_id, "id": call_id or uuid4(), "a": call.assistant, "actor": actor,
                  "d": call.duration_s, "turns": call.turns, "sa": call.stt[0], "sm": call.stt[1],
@@ -43,7 +44,8 @@ class PgCallLog:
                  "bt": call.bot_talk_s, "intr": call.interruptions, "lat": call.latency[0], "p95": call.latency[1],
                  "checks": json.dumps([{"item": c} for c in call.checklist], ensure_ascii=False)
                  if call.checklist else None, "status": status, "key": key_sealed,
-                 "st": call.totals[0], "lt": call.totals[1], "tt": call.totals[2]})).scalar_one()
+                 "st": call.totals[0], "lt": call.totals[1], "tt": call.totals[2],
+                 "parts": json.dumps(call.latency_parts) if call.latency_parts else None})).scalar_one()
             if call.transcript:
                 await s.execute(text("""
                     INSERT INTO voice_call_turns (tenant_id, call_id, seq, role, text, at_ms, interrupted)

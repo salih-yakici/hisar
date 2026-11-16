@@ -226,11 +226,14 @@ async def test_stage_totals_are_stored_shown_and_averaged(app_engine, tenants):
     log, insights = PgCallLog(sessions), PgCallInsights(sessions, PgAuditLog)
     base = CallSummary("toplam", 9.0, 2, (300, 400), (900, 1000), (600, 700), "silence", ())
     try:
-        first = await log.record(a, "u-6", CallSummary(**{**base.__dict__, "totals": (600, 1800, 1200)}))
+        first = await log.record(a, "u-6", CallSummary(**{**base.__dict__, "totals": (600, 1800, 1200),
+                                                           "latency_parts": {"endpointing_wait": 300, "pipeline": 40}}))
         await log.record(a, "u-6", CallSummary(**{**base.__dict__, "totals": (1000, 2200, None)}))
-        await log.record(a, "u-6", base)
         d = await insights.get(a, first, "denetci")
         assert d is not None and d.totals == (600, 1800, 1200)
+        assert d.latency_parts == {"endpointing_wait": 300, "pipeline": 40}          # bekleme kırılımı (göç 0095)
+        old = await log.record(a, "u-6", base)
+        assert (await insights.get(a, old, "denetci")).latency_parts is None
         v = await insights.stats(a, date.today(), date.today(), "toplam")
         assert v.avg_totals == {"stt": 800, "llm": 2000, "tts": 1200}
     finally:

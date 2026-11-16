@@ -2249,6 +2249,20 @@
             ],
             "title": "Latency P95 Ms"
           },
+          "latency_parts": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Parts"
+          },
           "llm": {
             "$ref": "#/components/schemas/PairOut"
           },

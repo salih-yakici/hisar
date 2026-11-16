@@ -65,5 +65,26 @@ describe("hız ölçüleri", () => {
     } as VoiceCallDetail
     render(<CallMetrics call={old} />)
     expect(screen.getByText(/toplamlar ölçülmemiş/)).toBeInTheDocument()
+    expect(screen.queryByText("Bekleme nereye gidiyor")).not.toBeInTheDocument()
+  })
+
+  it("bekleme kırılımı: parçalar sırasıyla, ms ve pay; en büyük pay yazılı, sıfır parça yok", () => {
+    const parts = {
+      endpointing_wait: 300,
+      transcription: 400,
+      turn_detection: 0,
+      llm_inference: 1000,
+      sentence_aggregation: 1300,
+      speech_synthesis: 400,
+      output_transport: 100,
+      pipeline: 500,
+    }
+    render(<CallMetrics call={{ ...CALL, latency_parts: parts } as VoiceCallDetail} />)
+    expect(screen.getByText("Bekleme nereye gidiyor")).toBeInTheDocument()
+    expect(screen.getByText(/toplamı 4 sn\. En büyük pay: İlk cümleyi bekleme \(%33\)/)).toBeInTheDocument()
+    const wait = screen.getByRole("row", { name: /İlk cümleyi bekleme/ })
+    expect(within(wait).getByText("1.300 ms")).toBeInTheDocument()
+    expect(screen.queryByRole("row", { name: /Söz sırası kararı/ })).not.toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "Bekleme kırılımı" })).toBeInTheDocument()
   })
 })

@@ -269,5 +269,18 @@
   "Bu görüşmede aşama süreleri": "Stage times in this call",
   "En yavaş": "Slowest",
   "Bu görüşmede toplam": "Total in this call",
-  "Bu görüşmede toplamlar ölçülmemiş (önceki sürüm); ortalama ve en yavaş değerler görünür.": "Totals weren't measured for this call (earlier version); average and slowest values are shown."
+  "Bu görüşmede toplamlar ölçülmemiş (önceki sürüm); ortalama ve en yavaş değerler görünür.": "Totals weren't measured for this call (earlier version); average and slowest values are shown.",
+  "Susmayı bekleme": "Waiting for silence",
+  "sözün bittiğine karar vermek için beklenen sessizlik": "silence awaited to decide the user has finished",
+  "Söz sırası kararı": "Turn decision",
+  "yazıdan sonra sorunun asistana gidişi": "the question reaching the assistant after transcription",
+  "İlk cümleyi bekleme": "Waiting for the first sentence",
+  "seslendirme için cümlenin bitmesi": "the sentence finishing before it is spoken",
+  "Sesin iletimi": "Audio delivery",
+  "tarayıcıya gidiş ve çalmaya başlama": "reaching the browser and starting playback",
+  "Diğer": "Other",
+  "aşamalar arası geçişler": "hand-offs between stages",
+  "Bekleme nereye gidiyor": "Where the wait goes",
+  "Cevap başına ortalama; toplamı {{total}}. En büyük pay: {{name}} ({{pct}}).": "Average per answer; {{total}} in total. Largest share: {{name}} ({{pct}}).",
+  "Bekleme kırılımı": "Wait breakdown"
 }

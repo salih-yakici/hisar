@@ -12,6 +12,9 @@ ROLES = ("user", "assistant")
 TURNS_MAX, TRANSCRIPT_CHARS = 400, 100_000
 CHECKS_MAX, CHECK_ITEM_MAX = 10, 200
 _CODE = re.compile(r"[a-z0-9_:]{1,60}")
+# Bekleme kırılımı (Pipecat UserBotLatencyObserver): kullanıcı susunca ilk sese kadar geçen sürenin parçaları
+LATENCY_PARTS = ("endpointing_wait", "transcription", "turn_detection", "llm_inference", "sentence_aggregation",
+                 "speech_synthesis", "output_transport", "pipeline")
 
 
 @dataclass(frozen=True)
@@ -39,6 +42,7 @@ class CallSummary:
     transcript: tuple[Turn, ...] = ()
     checklist: tuple[str, ...] = ()                           # asistanın kalite kontrol listesi (görüşme anındaki)
     totals: tuple[int | None, int | None, int | None] = (None, None, None)   # STT, LLM, TTS toplam ms
+    latency_parts: dict[str, int] | None = None               # bekleme kırılımı: parça → cevap başına ortalama ms
 
 
 def _pair(raw: object) -> tuple[int | None, int | None]:
@@ -98,7 +102,16 @@ def parse_summary(raw: dict, turns_max: int = TURNS_MAX, chars_max: int = TRANSC
         and 0 <= interruptions <= 10_000 else 0,
         _pair({"avg_ms": latency.get("avg_ms"), "max_ms": latency.get("p95_ms")}),
         parse_turns(raw.get("transcript"), turns_max, chars_max), parse_checklist(raw.get("checklist")),
-        (_total(raw.get("stt")), _total(raw.get("llm")), _total(raw.get("tts"))))
+        (_total(raw.get("stt")), _total(raw.get("llm")), _total(raw.get("tts"))),
+        parse_latency_parts(raw.get("latency_parts")))
+
+
+def parse_latency_parts(raw: object) -> dict[str, int] | None:
+    """Bilinen parçalar, 0–600 000 ms tam sayı; hiçbiri yoksa None (eski voice-agent ya da ölçülmemiş)."""
+    d = raw if isinstance(raw, dict) else {}
+    out = {k: int(v) for k, v in d.items() if k in LATENCY_PARTS and isinstance(v, int | float)
+           and not isinstance(v, bool) and 0 <= v < 600_000}
+    return {k: out[k] for k in LATENCY_PARTS if k in out} or None
 
 
 def parse_checklist(raw: object) -> tuple[str, ...]:

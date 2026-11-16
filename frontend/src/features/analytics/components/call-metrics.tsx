@@ -253,6 +253,7 @@ export function CallMetrics({ call }: { call: VoiceCallDetail }) {
             </tr>
           </tbody>
         </table>
+        {call.latency_parts && <LatencyParts parts={call.latency_parts} />}
         {STAGE_KEYS.every((k) => call[k].total_ms == null) && (
           <p className="text-xs text-muted-foreground">
             {t("Bu görüşmede toplamlar ölçülmemiş (önceki sürüm); ortalama ve en yavaş değerler görünür.")}
@@ -260,5 +261,78 @@ export function CallMetrics({ call }: { call: VoiceCallDetail }) {
         )}
       </section>
     </div>
+  )
+}
+
+const PARTS = [
+  { key: "endpointing_wait", color: "var(--muted-foreground)" },
+  { key: "transcription", color: "var(--chart-2)" },
+  { key: "turn_detection", color: "var(--chart-4)" },
+  { key: "llm_inference", color: "var(--chart-1)" },
+  { key: "sentence_aggregation", color: "var(--chart-3)" },
+  { key: "speech_synthesis", color: "var(--voice)" },
+  { key: "output_transport", color: "var(--chart-5)" },
+  { key: "pipeline", color: "color-mix(in oklab, var(--muted-foreground) 35%, transparent)" },
+] as const
+
+function usePartNames(): Record<(typeof PARTS)[number]["key"], { name: string; hint: string }> {
+  const { t } = useTranslation()
+  return {
+    endpointing_wait: { name: t("Susmayı bekleme"), hint: t("sözün bittiğine karar vermek için beklenen sessizlik") },
+    transcription: { name: t("Sesi yazıya dökme"), hint: "STT" },
+    turn_detection: { name: t("Söz sırası kararı"), hint: t("yazıdan sonra sorunun asistana gidişi") },
+    llm_inference: { name: t("Cevabın ilk parçası"), hint: "LLM" },
+    sentence_aggregation: { name: t("İlk cümleyi bekleme"), hint: t("seslendirme için cümlenin bitmesi") },
+    speech_synthesis: { name: t("İlk ses"), hint: "TTS" },
+    output_transport: { name: t("Sesin iletimi"), hint: t("tarayıcıya gidiş ve çalmaya başlama") },
+    pipeline: { name: t("Diğer"), hint: t("aşamalar arası geçişler") },
+  }
+}
+
+/** Bekleme kırılımı (Pipecat): kullanıcı susunca ilk sese kadar geçen süre parça parça, cevap başına ortalama. */
+function LatencyParts({ parts }: { parts: Record<string, number> }) {
+  const { t } = useTranslation()
+  const names = usePartNames()
+  const rows = PARTS.filter((p) => (parts[p.key] ?? 0) > 0).map((p) => ({ ...p, value: parts[p.key] }))
+  const total = rows.reduce((a, r) => a + r.value, 0)
+  if (total <= 0) return null
+  const pct = (v: number) => numberFormat({ style: "percent", maximumFractionDigits: 0 }).format(v / total)
+  const top = rows.reduce((a, r) => (r.value > a.value ? r : a))
+  return (
+    <section aria-labelledby="cm-parts" className="mt-2 flex flex-col gap-2.5">
+      <h4 id="cm-parts" className="text-[13px] font-medium">
+        {t("Bekleme nereye gidiyor")}
+      </h4>
+      <p className="text-xs text-muted-foreground">
+        {t("Cevap başına ortalama; toplamı {{total}}. En büyük pay: {{name}} ({{pct}}).", {
+          total: sec(total),
+          name: names[top.key].name,
+          pct: pct(top.value),
+        })}
+      </p>
+      <div className="flex h-3 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={t("Bekleme kırılımı")}>
+        {rows.map((r) => (
+          <span key={r.key} className="h-full" style={{ width: `${(r.value / total) * 100}%`, background: r.color }} />
+        ))}
+      </div>
+      <table className="w-full text-[13px]">
+        <caption className="sr-only">{t("Bekleme kırılımı")}</caption>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.key} className="border-b border-dashed last:border-0">
+              <th scope="row" className="px-1.5 py-1 text-left font-normal">
+                <span className="inline-flex items-center gap-2">
+                  <span aria-hidden className="size-2.5 shrink-0 rounded-sm" style={{ background: r.color }} />
+                  {names[r.key].name}
+                  <span className="text-xs text-muted-foreground">{names[r.key].hint}</span>
+                </span>
+              </th>
+              <td className="px-1.5 py-1 text-right tabular-nums">{ms(r.value)}</td>
+              <td className="w-12 px-1.5 py-1 text-right text-muted-foreground tabular-nums">{pct(r.value)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
   )
 }

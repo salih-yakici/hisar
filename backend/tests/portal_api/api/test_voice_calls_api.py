@@ -31,7 +31,8 @@ class Insights:
         return CallDetail(CALL, (200, 300), (800, None), (None, None), 10.0, 20.0, 1900, "Özet", ("izin",), "İzin",
                           ({"item": "Ad?", "result": "uydu", "evidence": "Adınız?", "turn": 0}, {"item": "Yasak?"}),
                           None, False, (CallTurnView(0, "assistant", "Adınız?", 0, False),
-                                        CallTurnView(1, "user", "Ali", 1500, False)))
+                                        CallTurnView(1, "user", "Ali", 1500, False)),
+                          latency_parts={"endpointing_wait": 300, "sentence_aggregation": 650})
 
     async def stats(self, tenant_id, start, end, assistant=None, check_item=None, check_result=None):
         self.filters.append(("stats", check_item, check_result))
@@ -66,6 +67,7 @@ async def test_admin_reads_calls_member_cannot(client, idp, world):
     assert [(x["role"], x["text"]) for x in detail["transcript"]] == [("assistant", "Adınız?"), ("user", "Ali")]
     assert detail["checklist"][1] == {"item": "Yasak?", "result": None, "evidence": "", "turn": None}
     assert detail["stt"] == {"avg_ms": 200, "max_ms": 300, "total_ms": None} and insights.viewed == ["u-acme"]
+    assert detail["latency_parts"] == {"endpointing_wait": 300, "sentence_aggregation": 650}
     assert (await client.get(f"/voice/calls/{uuid.uuid4()}")).status_code == 404
     summary = (await client.get("/voice/calls/summary?check=Ad%3F&check_result=uymadi")).json()
     assert summary["calls"] == 1 and summary["topics"] == [["izin", 1]] and len(summary["daily"]) == 1

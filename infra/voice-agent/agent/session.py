@@ -19,7 +19,7 @@ from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.audio.vad.vad_analyzer import VADParams
 from pipecat.frames.frames import EndFrame, TTSSpeakFrame
 from pipecat.observers.speaking_observer import SpeakingObserver, SpeechEventKind
-from pipecat.observers.user_bot_latency_observer import UserBotLatencyObserver
+from pipecat.observers.user_bot_latency_observer import MeasuredFrom, UserBotLatencyObserver
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
 from pipecat.processors.aggregators.llm_context import LLMContext
@@ -127,12 +127,18 @@ def track_turns(user_agg, assistant_agg, stats: CallStats) -> None:
 
 
 def observers(stats: CallStats) -> list:
-    """Yanıt gecikmesi (kullanıcı susunca ilk ses) ve konuşma süreleri: Pipecat gözlemcileri."""
+    """Yanıt gecikmesi (kullanıcı susunca ilk ses), kırılımı (nereye gittiği) ve konuşma süreleri: Pipecat
+    gözlemcileri."""
     latency, speaking = UserBotLatencyObserver(), SpeakingObserver()
 
     @latency.event_handler("on_latency_measured")
     async def on_latency(_observer, seconds):
         stats.latency.append(seconds * 1000)
+
+    @latency.event_handler("on_latency_breakdown")
+    async def on_breakdown(_observer, breakdown):
+        if breakdown.measured_from == MeasuredFrom.USER_SILENCE:     # karşılama değil, kullanıcıya cevap
+            stats.breakdown(breakdown.contributions)
 
     @speaking.event_handler("on_speech_event")
     async def on_speech(_observer, event):

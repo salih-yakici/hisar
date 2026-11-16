@@ -88,7 +88,8 @@ class PgCallInsights:
             r = (await s.execute(text(f"""
                 SELECT {_ROW}, stt_avg_ms, stt_max_ms, llm_avg_ms, llm_max_ms, tts_avg_ms, tts_max_ms, user_talk_s,
                        bot_talk_s, latency_p95_ms, summary, topics, reason, checklist, analysis_error,
-                       transcript_purged_at IS NOT NULL AS purged, stt_total_ms, llm_total_ms, tts_total_ms
+                       transcript_purged_at IS NOT NULL AS purged, stt_total_ms, llm_total_ms, tts_total_ms,
+                       latency_parts
                   FROM voice_calls WHERE tenant_id = :t AND id = :c"""), {"t": tenant_id, "c": call_id})).one_or_none()
             if r is None:
                 return None
@@ -101,7 +102,7 @@ class PgCallInsights:
                           (r.tts_avg_ms, r.tts_max_ms), r.user_talk_s, r.bot_talk_s, r.latency_p95_ms, r.summary,
                           tuple(r.topics), r.reason, tuple(c for c in (r.checklist or []) if isinstance(c, dict)),
                           r.analysis_error, r.purged, tuple(CallTurnView(*t) for t in turns),
-                          (r.stt_total_ms, r.llm_total_ms, r.tts_total_ms))
+                          (r.stt_total_ms, r.llm_total_ms, r.tts_total_ms), r.latency_parts)
 
     async def stats(self, tenant_id: UUID, start: date, end: date, assistant: str | None = None,
                     check_item: str | None = None, check_result: str | None = None) -> CallStatsView:

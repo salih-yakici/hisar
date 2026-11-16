@@ -82,6 +82,9 @@ class CallDetailOut(CallOut):
     analysis_error: str | None
     purged: bool
     transcript: list[TurnOut]
+    # Bekleme kırılımı (cevap başına ortalama ms): endpointing_wait · transcription · turn_detection · llm_inference ·
+    # sentence_aggregation · speech_synthesis · output_transport · pipeline; eski görüşmede null
+    latency_parts: dict[str, int] | None = None
 
 
 class DayOut(BaseModel):
@@ -231,4 +234,4 @@ async def call_detail(call_id: UUID, principal: Principal = Depends(current_prin
         user_talk_s=d.user_talk_s, bot_talk_s=d.bot_talk_s, latency_p95_ms=d.latency_p95_ms, summary=d.summary,
         topics=list(d.topics), reason=d.reason, checklist=checks, analysis_error=d.analysis_error, purged=d.purged,
         transcript=[TurnOut(seq=t.seq, role=t.role, text=t.text, at_ms=t.at_ms, interrupted=t.interrupted)
-                    for t in d.turns])
+                    for t in d.turns], latency_parts=d.latency_parts)

@@ -1552,7 +1552,10 @@ sessizlikte (`silence_s`), süre dolunca ya da istemci ayrılınca biter.
 
 İç uç (voice-service, Traefik'ten açılmaz): `POST /internal/voice/calls` (görüşmenin anahtarıyla → 204). Gövde:
 `{assistant, duration_s, turns, stt|llm|tts: {avg_ms, max_ms, total_ms, count} (tts: ortalama / en yüksek her cevabın ilk sesine kadar, total_ms bütün seslendirmeler), end_reason, errors, talk: {user_s, bot_s},
-interruptions, latency: {avg_ms, p95_ms}, transcript: [{role, text, at_ms, interrupted}], checklist: [madde]}` —
+interruptions, latency: {avg_ms, p95_ms}, latency_parts: {parça: ms}, transcript: [{role, text, at_ms, interrupted}],
+checklist: [madde]}` — `latency_parts`: kullanıcı susunca ilk sese kadar geçen sürenin parçaları, cevap başına
+ortalama (Pipecat `UserBotLatencyObserver`; bilinen parçalar `endpointing_wait`, `transcription`, `turn_detection`,
+`llm_inference`, `sentence_aggregation`, `speech_synthesis`, `output_transport`, `pipeline`; bilinmeyen atlanır) —
 turlar `voice_call_turns_max` / `voice_call_transcript_chars` ile kırpılır; analiz açıksa iş aynı transaction'da
 `voice-call` kuyruğuna (S6b).
 
@@ -1572,7 +1575,7 @@ GET /api/voice/calls/summary?start&end&assistant&check&check_result
 GET /api/voice/calls/{id}
     → Call + {stt|llm|tts: {avg_ms, max_ms, total_ms (görüşme boyunca; eski görüşmede null)}, user_talk_s, bot_talk_s, latency_p95_ms, summary, topics, reason,
               checklist [{item, result, evidence, turn}], analysis_error, purged, transcript [{seq, role, text,
-              at_ms, interrupted}]}
+              at_ms, interrupted}], latency_parts {parça: cevap başına ortalama ms} | null (eski görüşme)}
 Call = {id, assistant (kısa ad), actor (e-posta), created_at, duration_s, turns, end_reason, errors, interruptions,
         latency_avg_ms, analysis_status, sentiment, quality_score}
 ```

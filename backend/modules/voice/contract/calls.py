@@ -74,6 +74,7 @@ class CallDetail:
     purged: bool                               # saklama süresi doldu: turlar ve analiz metni silindi
     turns: tuple[CallTurnView, ...] = ()
     totals: tuple[int | None, int | None, int | None] = (None, None, None)   # STT, LLM, TTS toplam ms (eski: None)
+    latency_parts: dict[str, int] | None = None   # bekleme kırılımı: parça → cevap başına ortalama ms (eski: None)
 
 
 @dataclass(frozen=True)

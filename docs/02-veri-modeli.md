@@ -903,6 +903,8 @@ ALTER TABLE voice_calls ADD                             -- göç 0092, SES S6b (
   transcript_purged_at;
 ALTER TABLE voice_calls ADD                             -- göç 0093: aşama toplamları (görüşme boyunca, ms; eski NULL)
   stt_total_ms, llm_total_ms, tts_total_ms int;
+ALTER TABLE voice_calls ADD                             -- göç 0095: bekleme kırılımı (eski NULL)
+  latency_parts jsonb;                                  -- {parça: cevap başına ortalama ms}, Pipecat kırılımı
 CREATE TABLE voice_call_turns (                         -- RLS + FORCE, hisar_ro kapalı
   tenant_id, call_id → voice_calls ON DELETE CASCADE, seq, role (user | assistant), text, at_ms (görüşme başından),
   interrupted boolean, PRIMARY KEY (tenant_id, call_id, seq)

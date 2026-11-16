@@ -39,6 +39,10 @@ from pipecat.utils.time import time_now_iso8601
 from agent.clients import HisarClient, HisarError
 
 ROLES = ("system", "user", "assistant")
+# Pipecat `UserBotLatencyObserver` kırılımının parçaları (1.14): susmayı bekleme (VAD stop_secs), yazıya dökme, söz
+# sırası kararı, LLM ilk parça, ilk cümleyi bekleme, ilk ses, iletim ve adı konmamış ara süre
+LATENCY_PARTS = ("endpointing_wait", "transcription", "turn_detection", "llm_inference", "sentence_aggregation",
+                 "speech_synthesis", "output_transport", "pipeline")
 
 
 @dataclass
@@ -56,6 +60,19 @@ class CallStats:
     interruptions: int = 0
     transcript: list[dict] = field(default_factory=list)
     started: float = field(default_factory=time.time)
+    parts: dict[str, float] = field(default_factory=dict)       # bekleme kırılımı: parça → toplam ms (cevaplar boyu)
+    parts_turns: int = 0                                         # kırılımı ölçülen cevap sayısı
+
+    def breakdown(self, contributions) -> None:
+        """Pipecat'in bir cevaptaki bekleme kırılımı (`LatencyContribution`: key, duration_secs; toplamı kullanıcı
+        susunca ilk sese kadar geçen süre). Yalnızca bilinen parçalar; olmayan parça o cevapta sıfır sayılır."""
+        measured = False
+        for c in contributions:
+            if c.key in LATENCY_PARTS:
+                self.parts[c.key] = self.parts.get(c.key, 0.0) + c.duration_secs * 1000
+                measured = True
+        if measured:
+            self.parts_turns += 1
 
     def turn(self, role: str, text: str, interrupted: bool = False) -> None:
         if text and text.strip():
@@ -81,6 +98,8 @@ class CallStats:
                 "errors": self.errors[-20:], "interruptions": self.interruptions,
                 "talk": {"user_s": round(self.talk["user"], 1), "bot_s": round(self.talk["bot"], 1)},
                 "latency": {"avg_ms": pair(self.latency)["avg_ms"], "p95_ms": round(p95) if p95 is not None else None},
+                "latency_parts": {k: round(v / self.parts_turns) for k, v in self.parts.items()}
+                if self.parts_turns else {},
                 "transcript": self.transcript}
 
 

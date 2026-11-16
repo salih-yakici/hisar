@@ -4893,6 +4893,10 @@ export interface components {
             latency_avg_ms: number | null;
             /** Latency P95 Ms */
             latency_p95_ms: number | null;
+            /** Latency Parts */
+            latency_parts?: {
+                [key: string]: number;
+            } | null;
             llm: components["schemas"]["PairOut"];
             /** Purged */
             purged: boolean;

@@ -126,3 +126,13 @@ def test_stage_totals_are_parsed_and_bounded():
                        "llm": {"avg_ms": 900, "max_ms": 900, "total_ms": -5}, "tts": {"total_ms": True}})
     assert s.totals == (400, None, None)
     assert parse_summary(SUMMARY).totals == (None, None, None)
+
+
+def test_latency_parts_keep_known_parts_in_order_and_bounds():
+    s = parse_summary({**SUMMARY, "latency_parts": {"pipeline": 40, "endpointing_wait": 300.4, "bilinmeyen": 5,
+                                                    "transcription": -1, "llm_inference": True,
+                                                    "sentence_aggregation": 600_000}})
+    assert s.latency_parts == {"endpointing_wait": 300, "pipeline": 40}
+    assert list(s.latency_parts) == ["endpointing_wait", "pipeline"]
+    assert parse_summary(SUMMARY).latency_parts is None
+    assert parse_summary({**SUMMARY, "latency_parts": {}}).latency_parts is None
