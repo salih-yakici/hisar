@@ -237,6 +237,7 @@ ve insana aktarmayı söyle). Kanalı yalnızca portal sohbet anahtarı işaretl
 **Araç başladı (göç 0096):** akışlı koşuda adım katmanı (`ToolSteps`) her araç çalışmaya başlarken LangGraph akış
 yazıcısıyla `{"type": "step_started", "kind", "status", "say"}` yazar: tür araçtan (`domain/wait.py`; plan aracı
 hariç), durum satırı ve sıradaki sesli cümle kurumun bekleme ifadesinden (studio `WaitPhraseSource`, 60 sn önbellek).
+Ön arama (belgeli asistanda döngüden önceki `search_documents`) da aynı olayı arama adımından önce yazar.
 Araç adı taşımaz (mühürlü ajanda da sızmaz). Yazı modu durum satırını, sesli görüşme cümleyi kullanır; prompt yalnızca
 akışı yönlendirir, ara cümle deterministik katalogdan gelir.
 Asistan ayarı `browser_read_only`: yazan araçlar verilmez, alt görev kapsamı da açamaz. Sayfa içeriği güvenilmez

@@ -93,16 +93,21 @@ class ToolRun:
         """Akış olayı (Ç7): akışlı koşuda `custom` parçası, değilse etkisiz."""
         get_stream_writer()(event)
 
-    async def started(self, tool: str) -> None:
-        """Araç başlıyor (göç 0096): akışa türü, yazı modu durum satırı ve sıradaki sesli cümle — araç adı yok (mühürlü
-        ajanda da sızmaz). İfadesi olmayan tür (plan aracı) ya da akışsız koşu: olay yok."""
+    def started_event(self, tool: str) -> dict | None:
+        """Araç başladı olayı (göç 0096): türü, yazı modu durum satırı ve sıradaki sesli cümle — araç adı yok (mühürlü
+        ajanda da sızmaz). İfadesi olmayan tür (plan aracı) ya da akışsız koşu: yok. Ön arama da bunu kullanır."""
         kind = wait_kind(tool)
         phrase = self.wait.get(kind) if kind else None
         if phrase is None:
-            return
+            return None
         say = phrase.phrases[self._said[0] % len(phrase.phrases)] if phrase.phrases else None
         self._said[0] += 1
-        await self.emit({"type": "step_started", "kind": kind, "status": phrase.status, "say": say})
+        return {"type": "step_started", "kind": kind, "status": phrase.status, "say": say}
+
+    async def started(self, tool: str) -> None:
+        """Araç başlıyor: olay akışa (grafiğin içinde, akış yazıcısıyla)."""
+        if (event := self.started_event(tool)) is not None:
+            await self.emit(event)
 
     async def add_step(self, step: Step) -> None:
         """Adımın tek yolu: mühürlü ajanda içeriği ayıklanır (MP adım 4b), sonuca eklenir ve akışa yayılır."""

@@ -259,15 +259,6 @@ class AgentEngine:
         if ctx.recovering and not nested and saver is not None and thread is not None:
             last = await saver.aget_tuple({"configurable": {"thread_id": thread}})
             recovered = last is not None and last.metadata.get(RUN_KEY) == str(ctx.run_id)
-        if action is None and assistant.prefetch_search and "search_documents" in assistant.tools \
-                and not resuming and not recovered:
-            messages = await self._setup.prefetch(toolbox, result, messages, timeout_s,
-                                                  str(ctx.run_id) if ctx.run_id else None)
-            result.steps[-1] = seal_step(result.steps[-1], assistant.sealed, assistant.hide_tools)
-            if sink is not None:
-                last = result.steps[-1]
-                await sink({"type": "step", "tool": last.tool, "ok": last.ok, "arguments": last.arguments})
-
         # Araç katmanları (H20 adım 2): kesişen kaygılar ara katman, yürütme ToolNode'da
         tool_run = ToolRun(assistant, write, toolbox, result, timeout_s, self._limits, approvals, thread=thread,
                            pending=self._pending, directory=self._mcp_directory, hint=self._setup.hint,
@@ -276,6 +267,17 @@ class AgentEngine:
                            autonomy=self._autonomy,
                            wait=await self._wait_phrases.effective(tenant)
                            if sink is not None and self._wait_phrases is not None else {})
+
+        if action is None and assistant.prefetch_search and "search_documents" in assistant.tools \
+                and not resuming and not recovered:
+            if sink is not None and (event := tool_run.started_event("search_documents")) is not None:
+                await sink(event)           # ön arama da araç gibi: yazı modunda durum satırı, seste ara cümle
+            messages = await self._setup.prefetch(toolbox, result, messages, timeout_s,
+                                                  str(ctx.run_id) if ctx.run_id else None)
+            result.steps[-1] = seal_step(result.steps[-1], assistant.sealed, assistant.hide_tools)
+            if sink is not None:
+                last = result.steps[-1]
+                await sink({"type": "step", "tool": last.tool, "ok": last.ok, "arguments": last.arguments})
 
         # Harness (ADR-041): LangChain create_agent döngüsü + Hisar middleware'i
         history = to_langchain(messages)

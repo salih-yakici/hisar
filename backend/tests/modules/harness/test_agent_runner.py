@@ -365,6 +365,23 @@ async def test_stream_announces_tool_start_with_wait_phrase_without_tool_name():
     assert Wait.calls == 0
 
 
+async def test_prefetch_search_announces_like_a_tool(monkeypatch):
+    """Ön arama da araç gibi duyurulur (yazı modunda durum satırı, seste ara cümle): olay arama adımından önce."""
+    from modules.studio.contract import WaitPhrase
+
+    class Wait:
+        async def effective(self, tenant_id):
+            return {"documents": WaitPhrase("documents", "Belgelerde arıyor", ("Belgelere bakıyorum.", "Hemen."))}
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", assistants.DOCUMENT_ASSISTANT)
+    r = AgentRunner(ScriptedModel(answer("On dört gün [1].")), Limits(agent_concurrency=1), Search(), Library(),
+                    ConcurrencyGate(), Store(), model_context=lambda role: 16384, wait_phrases=Wait())
+    out = await r.handle(CALLER, body(stream=True))
+    items = [e["hisar"] for e in _events(b"".join([c async for c in out.chunks])) if "hisar" in e]
+    assert items[0] == {"type": "step_started", "kind": "documents", "status": "Belgelerde arıyor",
+                        "say": "Belgelere bakıyorum."}
+    assert items[1]["type"] == "step" and items[1]["tool"] == "search_documents"
+
+
 async def test_ungrounded_text_is_not_streamed(monkeypatch):
     """Kaynak koruması devreye girecekse model metni akmaz; yalnızca yetkili sabit cevap gelir."""
     monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant",
