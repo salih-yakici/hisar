@@ -2482,6 +2482,14 @@
             "title": "Filler",
             "type": "boolean"
           },
+          "filler_after_s": {
+            "default": 2.0,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "multipleOf": 0.5,
+            "title": "Filler After S",
+            "type": "number"
+          },
           "greeting": {
             "default": "",
             "maxLength": 300,

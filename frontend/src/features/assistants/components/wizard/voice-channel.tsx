@@ -15,6 +15,7 @@ import type { Form } from "./parts"
 export function VoiceChannelCard({ form }: { form: Form }) {
   const { t } = useTranslation()
   const enabled = useWatch({ control: form.control, name: "voice.enabled" })
+  const filler = useWatch({ control: form.control, name: "voice.filler" })
   const voices = useAssistantVoices(enabled)
   const errors = form.formState.errors.voice
   const list = voices.data ?? []
@@ -141,6 +142,29 @@ export function VoiceChannelCard({ form }: { form: Form }) {
                 </div>
               )}
             />
+            {filler && (
+              <div className="flex flex-col gap-1.5 sm:max-w-[50%]">
+                <Label htmlFor="wz-voice-filler-after">{t("Ara cümle gecikmesi (sn)")}</Label>
+                <Input
+                  id="wz-voice-filler-after"
+                  type="number"
+                  inputMode="decimal"
+                  step={0.5}
+                  min={0}
+                  max={10}
+                  aria-invalid={!!errors?.filler_after_s}
+                  aria-describedby="wz-voice-filler-after-hint"
+                  {...form.register("voice.filler_after_s", { valueAsNumber: true })}
+                />
+                {errors?.filler_after_s?.message ? (
+                  <p className="text-[13px] text-destructive">{t(errors.filler_after_s.message)}</p>
+                ) : (
+                  <p id="wz-voice-filler-after-hint" className="text-[13px] text-muted-foreground">
+                    {t("Araç başladıktan sonra bu süre içinde cevap gelmezse söylenir; hızlı cevapta duyulmaz.")}
+                  </p>
+                )}
+              </div>
+            )}
             <Controller
               control={form.control}
               name="voice.silence_check"

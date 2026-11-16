@@ -60,6 +60,7 @@ export function fromAssistant(a: Assistant): WizardValues {
           ...d.voice,
           enabled: true,
           filler: d.voice.filler ?? true,
+          filler_after_s: d.voice.filler_after_s ?? 2,
           silence_check: d.voice.silence_check ?? true,
           checklist: (d.voice.checklist ?? []).join("\n"),
         }
@@ -103,6 +104,7 @@ export function definitionOf(v: WizardValues): Definition {
           max_minutes: v.voice.max_minutes,
           handoff: v.voice.handoff.trim(),
           filler: v.voice.filler,
+          filler_after_s: v.voice.filler_after_s,
           silence_check: v.voice.silence_check,
           checklist: checklistItems(v.voice.checklist),
         }

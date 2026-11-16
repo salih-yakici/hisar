@@ -541,5 +541,8 @@
   "Belgelere ya da bir sisteme bakarken, cevap gecikince “Hemen bakıyorum.” gibi kısa bir cümle.": "A short phrase such as “Let me check.” while looking at documents or a system, or when the answer is late.",
   "Sessizlikte sor": "Check in on silence",
   "Kullanıcı sessiz kalınca önce “Orada mısınız?” diye sorar, sessizlik sürerse vedalaşıp kapatır. Kapalıysa doğrudan kapanır.": "When the user goes quiet, first asks “Are you still there?”, then says goodbye and hangs up if the silence continues. When off, the call simply ends.",
-  "Cümleler kurumun bekleme ifadelerinden gelir: Ayarlar › Asistanlar › Bekleme ifadeleri.": "Phrases come from your organization's wait phrases: Settings › Assistants › Wait phrases."
+  "Cümleler kurumun bekleme ifadelerinden gelir: Ayarlar › Asistanlar › Bekleme ifadeleri.": "Phrases come from your organization's wait phrases: Settings › Assistants › Wait phrases.",
+  "Ara cümle gecikmesi (sn)": "Filler delay (s)",
+  "Araç başladıktan sonra bu süre içinde cevap gelmezse söylenir; hızlı cevapta duyulmaz.": "Spoken if no answer arrives within this time after a tool starts; not heard when the answer is quick.",
+  "0 ile 10 arasında, 0,5'lik adımla bir sayı yaz.": "Enter a number between 0 and 10 in steps of 0.5."
 }

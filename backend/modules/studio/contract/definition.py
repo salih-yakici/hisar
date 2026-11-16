@@ -44,6 +44,7 @@ class Delegate:
 
 
 CHECKLIST_MAX, CHECKLIST_ITEM_MAX = 10, 200
+FILLER_AFTER_S, FILLER_AFTER_MAX = 2.0, 10.0      # ses kanalı: ara cümle gecikmesi (asistan ayarı)
 
 
 @dataclass(frozen=True)
@@ -61,6 +62,7 @@ class VoiceChannel:
     checklist: tuple[str, ...] = ()
     filler: bool = True                     # araç başlarken / cevap gecikince ara cümle (bekleme ifadeleri, göç 0096)
     silence_check: bool = True              # sessizlikte önce sor, sürerse vedalaşıp kapat (kapalıysa doğrudan kapanır)
+    filler_after_s: float = FILLER_AFTER_S  # araç başlayınca ara cümle bu süre içinde cevap gelmezse söylenir
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -71,17 +73,22 @@ class VoiceChannel:
         for flag in ("filler", "silence_check"):    # açıkken (varsayılan) sözlüğe girmez: parmak izi değişmez
             if d[flag]:
                 d.pop(flag)
+        if self.filler_after_s == FILLER_AFTER_S:   # varsayılanken sözlüğe girmez: parmak izi değişmez
+            d.pop("filler_after_s")
         return d
 
     def validated(self) -> VoiceChannel:
         """Sınırlar (portal şemasıyla aynı): ses kimliği 1–40, cümleler ≤ 300 (boşluk düzeltilir), sessizlik 5–120 sn,
-        süre 1–30 dk, kontrol listesi en çok 10 madde, madde ≤ 200 (boş madde atlanır, tekrar birleşir)."""
+        süre 1–30 dk, kontrol listesi en çok 10 madde, madde ≤ 200 (boş madde atlanır, tekrar birleşir), ara cümle
+        gecikmesi 0–10 sn (0,5'lik adım)."""
         voice = self.voice.strip()
         greeting, handoff = (" ".join(unicodedata.normalize("NFC", x).split()) for x in (self.greeting, self.handoff))
         if not 1 <= len(voice) <= 40 or len(greeting) > 300 or len(handoff) > 300:
             raise AppError("validation_error", 422, "Ses kanalı: ses 1–40, cümleler en çok 300 karakter")
         if not 5 <= self.silence_s <= 120 or not 1 <= self.max_minutes <= 30:
             raise AppError("validation_error", 422, "Ses kanalı: sessizlik 5–120 sn, süre 1–30 dk")
+        if not 0 <= self.filler_after_s <= FILLER_AFTER_MAX or (self.filler_after_s * 2) % 1:
+            raise AppError("validation_error", 422, "Ses kanalı: ara cümle gecikmesi 0–10 sn, 0,5 sn adımla")
         items = tuple(dict.fromkeys(x for x in (" ".join(unicodedata.normalize("NFC", c).split())
                                                 for c in self.checklist) if x))
         if len(items) > CHECKLIST_MAX or any(len(x) > CHECKLIST_ITEM_MAX for x in items):
@@ -89,7 +96,7 @@ class VoiceChannel:
                            f"Kalite kontrol listesi: en çok {CHECKLIST_MAX} madde, madde en çok {CHECKLIST_ITEM_MAX} "
                            "karakter")
         return VoiceChannel(voice, greeting, bool(self.interruptions), self.silence_s, self.max_minutes, handoff,
-                            items, bool(self.filler), bool(self.silence_check))
+                            items, bool(self.filler), bool(self.silence_check), float(self.filler_after_s))
 
     @classmethod
     def from_dict(cls, d: dict) -> VoiceChannel:
@@ -97,7 +104,8 @@ class VoiceChannel:
                    interruptions=bool(d.get("interruptions", True)), silence_s=int(d.get("silence_s", 20)),
                    max_minutes=int(d.get("max_minutes", 10)), handoff=str(d.get("handoff") or ""),
                    checklist=tuple(str(x) for x in d.get("checklist") or () if isinstance(x, str)),
-                   filler=bool(d.get("filler", True)), silence_check=bool(d.get("silence_check", True)))
+                   filler=bool(d.get("filler", True)), silence_check=bool(d.get("silence_check", True)),
+                   filler_after_s=float(d.get("filler_after_s", FILLER_AFTER_S)))
 
 
 @dataclass(frozen=True)

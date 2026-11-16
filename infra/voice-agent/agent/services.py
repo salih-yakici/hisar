@@ -155,11 +155,12 @@ def wire(messages: list, handoff: str) -> list[dict]:
 
 @dataclass
 class Fillers:
-    """Ara cümle (bekleme ifadeleri, göç 0096): araç başlarken koşunun gönderdiği cümle; araç olayı gelmeden cevap
-    `after_s` saniye gecikirse kurumun "uzun bekleme" cümlelerinden sıradaki. Bir cevapta en çok bir tane, cevap
-    başladıysa söylenmez."""
+    """Ara cümle (bekleme ifadeleri, göç 0096): araç başlayınca koşunun gönderdiği cümle, `tool_after_s` (asistan ayarı)
+    içinde cevap gelmezse; araç olayı gelmeden cevap `after_s` saniye gecikirse kurumun "uzun bekleme" cümlelerinden
+    sıradaki. Bir cevapta en çok bir tane, cevap başladıysa söylenmez (hızlı cevapta hiç duyulmaz)."""
     waiting: tuple[str, ...] = ()
     after_s: float = 3.0
+    tool_after_s: float = 2.0
     _next: int = 0
 
     def next_waiting(self) -> str | None:
@@ -197,11 +198,13 @@ sessizlik sayacı bunu görmez, ara cümleden sonra sayar)."""
         await self.push_frame(LLMFullResponseStartFrame())
         await self.start_ttfb_metrics()
         late = asyncio.create_task(self._late(turn)) if self._fillers and self._fillers.waiting else None
+        tool: asyncio.Task | None = None
         self.busy = True
         try:
             async for item in self._client.chat(self._assistant, messages):
                 if isinstance(item, ToolStarted):
-                    await self._fill(turn, item.say)
+                    if self._fillers is not None and tool is None:     # ilk araç: gecikmeli, cevap gelirse düşer
+                        tool = asyncio.create_task(self._after(turn, item.say, self._fillers.tool_after_s))
                     continue
                 if first:
                     await self.stop_ttfb_metrics()
@@ -217,8 +220,9 @@ sessizlik sayacı bunu görmez, ara cümleden sonra sayar)."""
             await self.push_frame(LLMTextFrame("Şu an cevap veremiyorum, lütfen biraz sonra tekrar deneyin."))
         finally:
             self.busy = False
-            if late is not None:
-                late.cancel()
+            for task in (late, tool):
+                if task is not None:
+                    task.cancel()
             await self.push_frame(LLMFullResponseEndFrame())
 
     async def _fill(self, turn: dict, say: str | None) -> None:
@@ -227,6 +231,11 @@ sessizlik sayacı bunu görmez, ara cümleden sonra sayar)."""
         turn["filled"] = True
         self._stats.fillers += 1
         await self.push_frame(TTSSpeakFrame(say))
+
+    async def _after(self, turn: dict, say: str, delay: float) -> None:
+        if delay > 0:
+            await asyncio.sleep(delay)
+        await self._fill(turn, say)
 
     async def _late(self, turn: dict) -> None:
         await asyncio.sleep(self._fillers.after_s)

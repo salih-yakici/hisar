@@ -53,6 +53,7 @@ class Ticket:
     checklist: tuple[str, ...] = ()        # kalite kontrol listesi (S6b): kayıtla voice-service'e, analizde kullanılır
     filler: bool = True                    # araç başlarken / cevap gecikince ara cümle (bekleme ifadeleri, göç 0096)
     silence_check: bool = True             # sessizlikte önce sor, sürerse vedalaşıp kapat
+    filler_after_s: float = 2.0            # araç başlayınca ara cümle bu süre içinde cevap gelmezse (asistan ayarı)
     waiting: tuple[str, ...] = ()          # kurumun cümleleri (portal biletle verir): uzun bekleme · sessizlik · veda
     silence: tuple[str, ...] = ()
     farewell: tuple[str, ...] = ()
@@ -74,6 +75,7 @@ def parse_ticket(raw: bytes | str | None) -> Ticket:
                       str(v.get("handoff") or ""), max(1, int(d.get("max_concurrent", 3))),
                       tuple(str(x) for x in (v.get("checklist") or [])[:10] if isinstance(x, str)),
                       bool(v.get("filler", True)), bool(v.get("silence_check", True)),
+                      max(0.0, min(float(v.get("filler_after_s", 2.0)), 10.0)),
                       *(_phrases(w.get(k)) for k in ("waiting", "silence", "farewell")))
     except (ValueError, KeyError, TypeError):
         raise TicketError("invalid") from None
@@ -114,7 +116,8 @@ def build_pipeline(transport, ticket: Ticket, client: HisarClient, stats: CallSt
         user_turn_strategies=UserTurnStrategies(start=start),
         user_idle_timeout=float(ticket.silence_s)))
     agent = HisarAgent(client, ticket.assistant, stats, ticket.handoff,
-                       fillers=Fillers(ticket.waiting, settings.waiting_after_s) if ticket.filler else None)
+                       fillers=Fillers(ticket.waiting, settings.waiting_after_s, ticket.filler_after_s)
+                       if ticket.filler else None)
     pipeline = Pipeline([
         transport.input(),
         HisarSTT(client, stats),

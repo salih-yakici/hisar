@@ -334,10 +334,12 @@ async def test_client_yields_tool_started_say_between_text():
 def test_ticket_carries_wait_phrases_and_flags():
     t = parse_ticket(json.dumps(TICKET))
     assert t.filler and t.silence_check and (t.waiting, t.silence, t.farewell) == ((), (), ())   # eski bilet
-    t = parse_ticket(json.dumps({**TICKET, "voice": {**TICKET["voice"], "filler": False, "silence_check": False},
+    assert t.filler_after_s == 2.0
+    t = parse_ticket(json.dumps({**TICKET, "voice": {**TICKET["voice"], "filler": False, "silence_check": False,
+                                                         "filler_after_s": 30},
                                  "wait": {"waiting": ["Bir saniye."], "silence": ["Orada mısınız?", " ", 3],
                                           "farewell": ["İyi günler."]}}))
-    assert (t.filler, t.silence_check) == (False, False)
+    assert (t.filler, t.silence_check, t.filler_after_s) == (False, False, 10.0)     # üst sınıra kırpılır
     assert (t.waiting, t.silence, t.farewell) == (("Bir saniye.",), ("Orada mısınız?",), ("İyi günler.",))
 
 
@@ -373,7 +375,7 @@ async def test_filler_is_spoken_once_on_tool_start_and_never_after_text():
     from agent.services import Fillers
     stats = CallStats()
     agent = HisarAgent(ScriptedChat([ToolStarted("Belgelere bakıyorum."), ToolStarted("Hesaplıyorum."), "On dört.",
-                                     ToolStarted("Geç.")]), "destek", stats, fillers=Fillers(("Bir saniye.",), 5))
+                                     ToolStarted("Geç.")]), "destek", stats, fillers=Fillers(("Bir saniye.",), 5, 0))
     pushed = await _answer(agent)
     spoken = [f.text for f in pushed if isinstance(f, TTSSpeakFrame)]
     assert spoken == ["Belgelere bakıyorum."] and stats.fillers == 1
@@ -381,6 +383,21 @@ async def test_filler_is_spoken_once_on_tool_start_and_never_after_text():
     # ara cümle kapalı: hiç söylenmez
     pushed = await _answer(HisarAgent(ScriptedChat([ToolStarted("x"), "Cevap."]), "destek", CallStats()))
     assert not [f for f in pushed if isinstance(f, TTSSpeakFrame)]
+
+
+async def test_tool_filler_waits_for_the_assistant_delay_and_drops_on_a_quick_answer():
+    from pipecat.frames.frames import TTSSpeakFrame
+
+    from agent.clients import ToolStarted
+    from agent.services import Fillers
+
+    def chat(delay):
+        return ScriptedChat([ToolStarted("Belgelere bakıyorum."), "Cevap."], delay=delay)
+    quick = await _answer(HisarAgent(chat(0.0), "destek", CallStats(), fillers=Fillers((), 5, tool_after_s=0.05)))
+    assert not [f for f in quick if isinstance(f, TTSSpeakFrame)]     # cevap gecikmeden geldi: söylenmez
+    stats = CallStats()
+    slow = await _answer(HisarAgent(chat(0.1), "destek", stats, fillers=Fillers((), 5, tool_after_s=0.05)))
+    assert [f.text for f in slow if isinstance(f, TTSSpeakFrame)] == ["Belgelere bakıyorum."] and stats.fillers == 1
 
 
 async def test_waiting_phrase_only_when_the_answer_is_late():

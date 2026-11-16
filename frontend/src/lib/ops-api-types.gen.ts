@@ -1704,6 +1704,11 @@ export interface components {
              */
             filler: boolean;
             /**
+             * Filler After S
+             * @default 2
+             */
+            filler_after_s: number;
+            /**
              * Greeting
              * @default
              */

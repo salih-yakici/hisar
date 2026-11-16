@@ -50,3 +50,18 @@ def test_wait_flags_default_on_and_stay_out_of_old_dicts():
     assert off.to_dict()["filler"] is False and off.to_dict()["silence_check"] is False
     assert VoiceChannel.from_dict(off.to_dict()) == off and VoiceChannel.from_dict(plain.to_dict()) == plain
     assert Definition("strong", "x", (), voice=off).validated(10, set()).voice == off
+
+
+def test_filler_delay_is_an_assistant_setting_and_stays_out_when_default():
+    """Ara cümle gecikmesi: varsayılan 2 sn sözlükte yok (parmak izi değişmez); 0–10 sn, 0,5 adım."""
+    import pytest
+
+    from hisar_core.errors import AppError
+    assert "filler_after_s" not in VoiceChannel("ebru").to_dict()
+    slow = VoiceChannel("ebru", filler_after_s=3.5)
+    assert slow.to_dict()["filler_after_s"] == 3.5 and VoiceChannel.from_dict(slow.to_dict()) == slow
+    zero = Definition("strong", "x", (), voice=VoiceChannel(filler_after_s=0)).validated(10, set()).voice
+    assert zero.filler_after_s == 0
+    for bad in (-0.5, 10.5, 1.2):
+        with pytest.raises(AppError):
+            Definition("strong", "x", (), voice=VoiceChannel(filler_after_s=bad)).validated(10, set())

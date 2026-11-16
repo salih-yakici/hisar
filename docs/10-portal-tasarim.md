@@ -578,7 +578,8 @@ satırı (araç türlerinde) ve her satıra bir cümle (en çok 10).
 - **Sohbet ve Playground:** araç çalışırken canlı cevabın durum satırı bekleme ifadesinden ("Belgelerde arıyor…"),
   araç bitince son adımın etiketi; gömülü pencerede de aynı satır.
 - **Sihirbaz › Ses kanalı:** "Beklerken ara cümle söyle" ve "Sessizlikte sor" anahtarları (varsayılan açık), cümlelerin
-  bekleme ifadelerinden geldiği notu; "Sessizlik süresi (sn)" hem sorma hem kapanma için.
+  bekleme ifadelerinden geldiği notu; ara cümle açıkken "Ara cümle gecikmesi (sn)" (varsayılan 2, 0–10, 0,5 adım);
+  "Sessizlik süresi (sn)" hem sorma hem kapanma için.
 
 ### Operatör konsolu › Ses › Merkezi sözlük (ADR-088 ek)
 
