@@ -42,6 +42,7 @@ flowchart TB
     VA["voice-agent<br/>(sesli görüşme, Pipecat; ayrı imaj)"]
     ING["ingest-worker"]
     BR["api-bridge"]
+    LADM["litellm-admin<br/>(LiteLLM yönetim geçidi, SG F1.8)"]
   end
   subgraph Model["Model katmanı"]
     LLM["LiteLLM<br/>(model geçidi, anahtar, bütçe, koruma, MCP geçidi)"]
@@ -57,6 +58,7 @@ flowchart TB
     RD[("Redis (ACL)")]
     OBJ[("RustFS (S3)")]
     KC["Keycloak (OIDC)"]
+    BAO["OpenBao (kasa)<br/>servis kimliği · sırlar · geçici DB kullanıcısı · transit şifreleme"]
   end
   subgraph Gozlem["Gözlem"]
     LF["Langfuse (+ClickHouse)"]
@@ -78,6 +80,9 @@ flowchart TB
   AGENT --> SBS --> SBP --> SBE
   RW --> LLM
   LLM --> BR
+  PAPI -- "yönetim API'si (kendi belirteci)" --> LADM -- "ana anahtar" --> LLM
+  Uygulama -. "AppRole: sır, geçici DB kullanıcısı, şifreleme" .-> BAO
+  BAO -- "geçici kullanıcı kur / düşür (hisar_vault)" --> PG
   Uygulama --> PG
   PAPI & AGENT --> RD
   PAPI & ING & AGENT --> OBJ
@@ -94,7 +99,7 @@ Süreç modül değildir: bir süreç birden çok modülü barındırır, bir mo
 |---|---|---|---|---|---|
 | **portal** | Kurumun kullandığı bütün ekranlar | `frontend/` | — | React + TS + Vite portalı (kurum ve ops ekranları) | Tarayıcı (Traefik) |
 | **portal-api** | Portalın arka ucu: kurum yönetimi, stüdyo, sohbet, görev tetiği | `apps/portal_api` | platform, studio, conversations, evaluation; connections · knowledge · inference yönetim uçları; harness görev / onay uçları | Portalın tüm `/api` uçları, oturum, CSRF, görünümler (`views/`: kullanım, değer, sağlık, koşu izi) | portal |
-| **ops-api** | Operatör konsolunun arka ucu | `apps/ops_api` | platform, inference, voice | Operatör konsolu: kurum onayı, kısıtlar, fiyat, şablon kataloğu, merkezi telaffuz sözlüğü, sağlık | ops ekranı (ayrı realm, OTP) |
+| **ops-api** | Operatör konsolunun arka ucu | `apps/ops_api` | platform, inference, voice | Operatör konsolu: kurum onayı, kısıtlar, fiyat, şablon kataloğu, merkezi telaffuz sözlüğü, sağlık; operatör komutları (`make tenant-*`, `limits*`, `mcp-*` …) bu kapsayıcıda koşar (SG F1) | ops ekranı (ayrı realm, OTP), `make` |
 | **agent-service** | Asistanı çalıştırır: düşünür, araç kullanır, onay ister, cevap verir | `apps/agent_service` | harness | Ajan çalışma zamanı: `/v1/chat/completions`, `/v1/runs`, Agent Protocol `/agent/threads` | portal-api (sohbet), kurumun API'si, gömülü pencere |
 | **runs-worker** | Arka plan koşularını yürütür (görevler, arka plan API) | `apps/agent_service/runs_worker.py` | harness | Arka plan koşuları (DBOS kuyruğu `agent-runs`): görevler, `/v1/runs` arka plan, harness olayları | DBOS |
 | **webhook-worker** | Koşu bildirimlerini kurumun sistemine iletir | `apps/agent_service/webhook_worker.py` | harness | Koşu bildirimlerini kurumun webhook'una teslim (webhook-egress üzerinden) | DBOS |
@@ -105,9 +110,10 @@ Süreç modül değildir: bir süreç birden çok modülü barındırır, bir mo
 | **watermark** | Her seslendirmeye duyulmayan iz gömer, yüklenen seste izi okur | `infra/watermark` | voice (`Watermarker` portunun karşısı) | AudioSeal (MIT) CPU servisi: `/embed`, `/detect`; veri tutmaz, yalnızca `watermark` ağında (SES S4b) | voice-service, portal-api |
 | **ingest-worker** | Yüklenen dokümanı aranabilir parçalara çevirir | `apps/ingest_worker` | knowledge (+ conversations soru gömmesi, connections araç kataloğu gömmesi) | Doküman hattı: ayrıştır → normalize → parçala → göm → indeksle | DBOS |
 | **api-bridge** | Kurumun REST API'lerini asistan araçlarına çevirir | `apps/api_bridge` | connections | REST API bağlantılarını MCP sunucusu olarak sunar | LiteLLM MCP geçidi |
+| **litellm-admin** | portal-api'nin LiteLLM yönetim API'sine tek yolu (ana anahtar burada, portal-api'de yok) | `apps/litellm_admin` | — (kurallar `modules/platform/domain/litellm_gate.py`) | Kural denetimli ara geçit: portalın belirtecini doğrular, izin listesi ve gövde kuralları (takımsız / yönetici anahtarı yok, katalog dışı model yok, MCP'de yalnızca listeleme), ana anahtarı ekleyip iletir (SG F1.8) | portal-api |
 | **sandbox-service / sandbox-egress** | Kod ve tarayıcıyı yalıtılmış çalıştırır, interneti izin listesiyle sınırlar | `apps/sandbox_service`, `apps/sandbox_egress` | sandbox | Yalıtılmış kod ve tarayıcı oturumu; kurumun izin listesiyle internet | agent-service |
 
-Altyapı servisleri: `postgres`, `redis`, `objectstore` (RustFS), `litellm`, `keycloak`, `traefik`, `mcp-egress`,
+Altyapı servisleri: `openbao` (kasa; `vault` ağı, `vaultdb` yalnızca postgres'e), `postgres`, `redis`, `objectstore` (RustFS), `litellm`, `keycloak`, `traefik`, `mcp-egress`,
 `webhook-egress` (squid), `sandbox-k8s` (k3s), `langfuse` + `clickhouse` + `redis-langfuse`, `prometheus`, `loki`,
 `alloy`, `alertmanager`, `grafana`, exporter'lar; yerelde `mailpit`, `mcp-demo`.
 
@@ -262,7 +268,8 @@ puanlar → yayın kuralı eşiğiyle karşılaştırılır → yayın kapısı;
 
 ## 7. Değişmezler (her akışta geçerli)
 
-Kiracı süzgeci + RLS (`hisar_app` rolü) · sır kodda değil · model adı değil **rol** (`strong`, `embedding`, `judge`)
+Kiracı süzgeci + RLS (servis başına geçici veritabanı kullanıcısı, yalnızca sürecin modül rolleri; `hisar_app`
+girişsiz yetki şablonu) · sırlar kasada (OpenBao; `.env`'de uygulama sırrı yok), şifreleme kasada (transit) · model adı değil **rol** (`strong`, `embedding`, `judge`)
 · müşteri anahtarı aşağıya geçer (harcama kiracıya) · içerik loglanmaz (DBOS'ta yalnızca kimlik) · yazma araçları
 onaylı · göçsüz şema yok · kısıtlar yapılandırmadan (`limits.toml` → kurum değeri → panel) · yama yok.
 
@@ -284,24 +291,28 @@ onaylı · göçsüz şema yok · kısıtlar yapılandırmadan (`limits.toml` �
 
 ---
 
-## 8b. Planlı: servis güvenliği (SG, TL onayı bekliyor)
+## 8b. Servis güvenliği (SG)
 
-Ayrıntı `docs/planlar/SG.md`; etkileşimli harita "Güvenlik (planlı)" sekmesi, ölçeklenme planı "Servis güvenliği".
+Ayrıntı `docs/planlar/SG.md`, `docs/planlar/SG-F1.md`; etkileşimli harita "Güvenlik" sekmesi.
 
-- **Bugün:** sırlar `.env`'de düz; on uygulama servisi tek `hisar_app` rolüyle; rag-service ve sandbox-service kurumu
-  istek gövdesinden okuyor; LiteLLM ana anahtarı portal-api'de.
-- **Hedef:** OpenBao kasası (servis başına politika, her erişim kayıtlı); servis başına kasa kimliği (tek sunucuda
-  AppRole, kümede servis hesabı / SPIFFE); dinamik veritabanı kullanıcıları (servis başına rol); şifreleme hizmeti
-  (anahtar kasadan çıkmaz); Keycloak belirteç değişimiyle imzalı kurum belirteci, iç uçlar kurumu yalnızca ondan okur;
-  kümede mTLS ve varsayılan ret ağ. Kasa kodda `Secrets` / `Crypto` portları arkasında; banka kurulumunda müşterinin
-  CyberArk / Conjur'u bağlanır.
-- **Fazlar:** F0 acil kapatmalar · F1 kasa, dinamik rol, şifreleme (tek sunucu) · F2 kurum belirteci (tek sunucu) ·
-  F3 kimlik ve ağ (küme) · F4 banka kurulumları.
+- **Yapıldı (F0, F1 — tek sunucu):**
+  - **Kasa:** OpenBao (static seal ile kendiliğinden açılır; denetim kaydı; yedek, kilit anahtarı emaneti, geri
+    yükleme tatbikatı). Servis başına AppRole kimliği, `vault` ağına bağlı.
+  - **Sırlar:** Uygulama sırları yalnızca kasada (`hisar/shared`, `make secret-rotate`), servis sırları servis
+    başına yolda. İç belirteçler çağıran-çağrılan çifti başına; sandbox kurumu imzalı bildirimden okur.
+  - **Veritabanı:** Servis başına geçici kullanıcı (1 sa kira), yalnızca sürecin modül rolleri (`hisar_m_*`,
+    koddan türetilir). `hisar_app` girişsiz.
+  - **Şifreleme:** Transit'te (anahtar uygulamaya girmez; webhook sırrı ve Redis'teki sohbet anahtarı dahil).
+  - **LiteLLM ana anahtarı:** portal-api'de yok; `litellm-admin` geçidi var.
+- **Kalan:** F2 kurum belirteci (Keycloak belirteç değişimi) · F3 kimlik ve ağ (küme: servis hesabı / SPIFFE, mTLS,
+  varsayılan ret; üçüncü taraf bileşenlerin sırları kasadan) · F4 banka kurulumları (müşterinin kasası).
 
 ## 9. Son eklenenler
 
 | Commit | Ne | Nereye dokundu |
 |---|---|---|
+| SG F1 (2026-11-17) | **Kasa ve servis kimliği** (ADR-091): OpenBao, AppRole, sırlar kasada (`.env`'de uygulama sırrı yok), çift başına iç belirteç, geçici veritabanı kullanıcıları ve modül rolleri (`hisar_app` girişsiz), transit şifreleme (`make crypto-rewrap`), `litellm-admin` geçidi (portal-api'de ana anahtar yok), operatör komutları ops-api kapsayıcısında | hisar_core (vault, crypto, db), bütün uygulama servisleri, compose, Makefile, postgres rolleri |
+| SG F0 (2026-11-16) | rag-service kurumu çağıranın anahtarından, sandbox imzalı kurum bildirimi, filigran ve vLLM anahtarlı, ops IP izni WAF arkasında | knowledge, sandbox, voice, Traefik, GPU compose |
 | Bekleme deneyimi (2026-11-16) | Bekleme ifadeleri kataloğu (studio, göç 0096; merkezi + kurum), harness `step_started` olayı (yazı modu durum satırı, seste ara cümle), voice-agent ara cümle / uzun bekleme / sessizlikte sorma ve veda; bekleme kırılımı (göç 0095), hedef 2,5 sn | studio, harness, conversations, voice-agent, portal, ops konsolu |
 | Merkezi sözlük konsolda (2026-11-15) | Merkezi sözlük operatör konsolunda (ADR-088 ek): `voice_central_lexicon` (göç 0094, 308 kayıt taşındı), ops-api `/ops/voice/lexicon`, Ses › Merkezi sözlük; seslendirmede 60 sn önbellek | voice, ops-api, ops konsolu |
 | Merkezi sözlük (2026-11-15) | **Merkezi telaffuz sözlüğü** (ADR-088 ek): `catalog/voices/lexicon/*.yaml`, bütün kurumlarda geçerli; kurum kaydı ezer, kuruma kopyalanmaz / gösterilmez; kök kaydı, cümle sonu noktası | voice (normalize, yükleyici), katalog |
@@ -347,7 +358,10 @@ portal -> keycloak | OIDC | giriş
 ops-portal -> ops-api | HTTP | operatör uçları
 portal-api -> postgres | SQL (RLS) | platform, studio, conversations, evaluation, connections, knowledge tabloları
 portal-api -> agent-service | HTTP | sohbet akışı, önizleme, değerlendirme koşusu
-portal-api -> litellm | HTTP (yönetim) | kurum takımı, anahtar basımı, bütçe, tpm
+portal-api -> litellm-admin | HTTP (yönetim, kendi belirteci) | kurum takımı, anahtar basımı, bütçe, tpm, model / koruma uzlaştırma, MCP kaydı
+litellm-admin -> litellm | HTTP (ana anahtar) | kural denetiminden geçen yönetim istekleri
+uygulama-süreçleri -> openbao | HTTP (AppRole, vault ağı) | servis sırrı, geçici veritabanı kullanıcısı, transit şifreleme
+openbao -> postgres | SQL (hisar_vault, vaultdb ağı) | geçici kullanıcı kur / yenile / düşür
 portal-api -> redis | Redis (ACL) | oturum, hız sınırı
 portal-api -> objectstore | S3 | yükleme, ekler, dosyalar
 portal-api -> dbos | Postgres | iş kuyruklama (outbox), görev zamanlayıcı

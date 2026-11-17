@@ -5,6 +5,14 @@
 servisinde ("B ile devam et"). Çalışma biçimi: adımlar durmadan, adım başı commit, faz sonunda tek rapor; sapmada
 sorulur.
 
+**Uygulama (2026-11-17): tamamlandı.** Commit'ler: F1.1 2dfade9d · F1.2 9447ed44, 5c9e3a13 · F1.3 2a25d2c7 · F1.4
+7b1749e9, 4a4d92d3 · F1.5 20c9bc78 · F1.6 92a88155 · F1.7 7eeb5b91, ecf80b73 · ek (kasa asıl kaynak, `.env`'de uygulama
+sırrı yok, `hisar_app` girişsiz, operatör komutları kapsayıcıda; TL "evet yap hepsini") 35c22617 · F1.8 5c8ec81e
+(K8 güncellemesi) · F1.9 belgeler. Plandan sapmalar (TL'ye raporlandı): CI'da her süreç testinin kendi rolüyle
+koşması yerine gerçek Postgres'te geçici kullanıcı kurma / erişim testi; iç belirteçlerde eski / yeni birlikte
+geçerlilik ve yeniden başlatma tatbikatı yapılmadı (TL kesintiyi kabul etti); zamanlanmış ajanlarda kaçırılan tur
+politikası ayrı iş.
+
 ## 1. Bugün
 
 - Sırlar `infra/.env`'de düz; aynı dosya bütün servislere yüklenir (yalnızca `Settings` sınıfı alanı sınırlar, Z4).

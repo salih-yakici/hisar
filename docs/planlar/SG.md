@@ -3,7 +3,7 @@
 TL (2026-11-16): "bu yapıyı şimdiden anayasamıza uygun olarak ekleyelim, ilerde ölçeklenme geldiğinde hızlıca
 ölçekleriz o yüzden bu yapıyı mümkün oldukça geliştirelim tek sunucuda olsak ta bu yapı çalışsın." · "beğendim …
 SG planını yeniden yaz."
-Durum: **plan — TL onayı ve teknoloji kararları bekliyor.** Dönüşüm dönemi: tek onaycı TL; plan → onay → adım başı commit.
+Durum: **F0 ve F1 tamamlandı (2026-11-16/17; `docs/planlar/SG-F1.md`); F2–F4 plan.** Dönüşüm dönemi: tek onaycı TL; plan → onay → adım başı commit.
 İlişkili: ölçeklenme planı ve mimari harita artifact'lerinin "Servis güvenliği" bölümleri (akış ve yetki matrisi),
 ANAYASA §7 değişmezleri (sır kodda değil, kiracı süzgeci + RLS, müşteri anahtarı aşağıya geçer).
 

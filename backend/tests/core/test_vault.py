@@ -74,7 +74,7 @@ def test_unreadable_identity_or_unreachable_vault_fails_closed(tmp_path, approle
 
 
 def test_settings_fill_from_vault_and_env_wins(monkeypatch):
-    from apps.portal_api.config import OpsSettings      # ana anahtar portal-api'de yok, ops'ta (F1.8)
+    from apps.portal_api.config import OpsSettings  # ana anahtar portal-api'de yok, ops'ta (F1.8)
 
     monkeypatch.setattr(core_config, "vault_values", lambda: SECRETS)
     monkeypatch.delenv("LITELLM_MASTER_KEY", raising=False)
