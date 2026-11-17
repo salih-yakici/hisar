@@ -168,7 +168,7 @@ def get_identity_users(request: Request) -> IdentityUsers:
 
 def get_api_key_gateway(request: Request) -> ApiKeyGateway:
     s = get_portal_settings()
-    return LiteLLMAdmin(request.app.state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or "",
+    return LiteLLMAdmin(request.app.state.http, **s.litellm_admin_kwargs(),
                         models=get_model_catalog())
 
 
@@ -266,7 +266,7 @@ def get_sandbox_files(request: Request) -> SandboxFiles | None:
 
 def get_mcp_gateway(request: Request) -> McpGateway:
     s = get_portal_settings()
-    return LiteLLMMcp(request.app.state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or "")
+    return LiteLLMMcp(request.app.state.http, **s.litellm_admin_kwargs())
 
 
 def get_host_resolver() -> HostResolver:
@@ -307,12 +307,12 @@ def get_oauth_secret_box() -> Crypto | None:
 
 def get_guardrail_gateway(request: Request) -> GuardrailGateway:
     s = get_portal_settings()
-    return LiteLLMGuardrails(request.app.state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or "")
+    return LiteLLMGuardrails(request.app.state.http, **s.litellm_admin_kwargs())
 
 
 def get_usage_source(request: Request) -> UsageSource:
     s = get_portal_settings()
-    return LiteLLMUsage(request.app.state.http, s.litellm_base_url, s.litellm_master_key or "")
+    return LiteLLMUsage(request.app.state.http, *s.litellm_admin())
 
 
 def get_txt_resolver() -> TxtResolver:

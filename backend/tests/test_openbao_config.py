@@ -43,6 +43,8 @@ def test_database_roles_follow_db_roles_toml():
     processes = bao_admin.load_db_roles()
     for name, spec_ in services.items():
         env = spec_["env"]
+        if "DATABASE_URL" not in env:                    # litellm-admin: veritabanı yok
+            continue
         assert env["DATABASE_ROLE"] == name and "@" not in env["DATABASE_URL"]
         stmt = bao_admin.render_db_role(processes[name])
         granted = set(re.search(r"GRANT (.+) TO", stmt).group(1).split(", "))
@@ -118,7 +120,8 @@ def test_secret_templates_render_from_env_example():
     example = bao_admin.read_env(INFRA_DIR / ".env.example") | {n: "kasadan" for n in [*names, *optional]}
     for name, spec in services.items():
         rendered = bao_admin.render_env(spec.get("env", {}), example)
-        assert "DATABASE_URL" in rendered and "${" not in json.dumps(rendered), name
+        assert "${" not in json.dumps(rendered), name
+        assert "DATABASE_URL" in rendered or name == "litellm-admin", name      # litellm-admin: veritabanı yok
 
 
 def test_render_env_rejects_missing_and_skips_empty():
@@ -166,3 +169,13 @@ def test_app_secrets_live_only_in_the_vault_and_are_never_regenerated():
     again, added = bao_admin.seed_shared(seeded, ["A", "B"], {"A": "baska"})
     assert again == seeded and added == []
     assert '"read", "create", "update"' in bao_admin.WRITER_POLICY.split("data/shared")[1]
+
+
+def test_master_key_only_in_litellm_admin_and_ops():
+    """SG F1.8: LiteLLM ana anahtarı yalnızca litellm-admin ve ops-api'de; portal-api geçide kendi belirteciyle."""
+    from apps.portal_api.config import PortalSettings
+    _, services = bao_admin.load_services()
+    holders = sorted(n for n, s in services.items() if "LITELLM_MASTER_KEY" in s.get("env", {}))
+    assert holders == ["litellm-admin", "ops-api"]
+    assert "litellm_master_key" not in PortalSettings.model_fields
+    assert services["portal-api"]["env"]["LITELLM_ADMIN_TOKEN"] == "${LITELLM_ADMIN_TOKEN_PORTAL}"

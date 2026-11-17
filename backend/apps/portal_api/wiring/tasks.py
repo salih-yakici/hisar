@@ -77,7 +77,7 @@ def get_task_triggers(scope: PgTenantScope = Depends(get_scope), limiter: RateLi
 
 def build_task_fire(state) -> TaskFire:
     s = get_portal_settings()
-    issuer = LiteLLMAdmin(state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or "",
+    issuer = LiteLLMAdmin(state.http, **s.litellm_admin_kwargs(),
                           models=get_model_catalog())
     store = RedisChatKeyStore(state.redis, make_crypto("call-keys", None))     # Redis'te şifreli (SG F1.7)
     keys = PlatformCallKeys(issuer, store, RedisRateLimiter(state.redis))

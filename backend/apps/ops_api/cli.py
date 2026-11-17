@@ -120,8 +120,7 @@ async def _eval_setup(args: argparse.Namespace) -> int:
         async with httpx.AsyncClient(timeout=60.0) as http:
             scope, store, limiter = tenant_scope(state), S3ObjectStore(bucket), RedisRateLimiter(redis)
             skills = load_skills(s.catalog_dir / "skills")
-            admin = LiteLLMAdmin(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or "",
-                                 models=get_model_catalog())
+            admin = LiteLLMAdmin(http, **s.litellm_admin_kwargs(), models=get_model_catalog())   # geçitten (F1.8)
             svc = EvalSetupService(
                 CollectionsService(scope, store), DocumentsService(scope, store, DbosIngestQueue(jobs), limiter),
                 AssistantDefinitionsService(scope, load_catalog(s.catalog_dir, defaults[Limit.TOOLS_PER_ASSISTANT]),
@@ -259,7 +258,7 @@ async def _run(args: argparse.Namespace) -> int:
             if args.command == "models-sync":
                 # Uzlaştırıcıyla aynı iş (H18): LiteLLM = katalog + güncel fiyat, katalog dışı model silinir,
                 # kurum takımlarının izni ve indeksleme anahtarı katalogdaki adlara
-                changes = await build_model_reconciler(http, app_engine).run()
+                changes = await build_model_reconciler(http, app_engine, s).run()
                 names = catalog(s.models_file, s.model_backend).customer_names()
                 print(f"uzlaştırma: {changes} değişiklik (ayrıntı: model_reconcile_log); kurum modelleri → "
                       f"{', '.join(names)}")

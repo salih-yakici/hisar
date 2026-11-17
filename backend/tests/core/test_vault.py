@@ -74,15 +74,15 @@ def test_unreadable_identity_or_unreachable_vault_fails_closed(tmp_path, approle
 
 
 def test_settings_fill_from_vault_and_env_wins(monkeypatch):
-    from apps.portal_api.config import PortalSettings
+    from apps.portal_api.config import OpsSettings      # ana anahtar portal-api'de yok, ops'ta (F1.8)
 
     monkeypatch.setattr(core_config, "vault_values", lambda: SECRETS)
     monkeypatch.delenv("LITELLM_MASTER_KEY", raising=False)
     monkeypatch.delenv("DATABASE_URL", raising=False)
-    s = PortalSettings(_env_file=None)
+    s = OpsSettings(_env_file=None)
     assert s.litellm_master_key == "sk-kasadan" and s.database_url == SECRETS["DATABASE_URL"]
     monkeypatch.setenv("LITELLM_MASTER_KEY", "sk-ortam")
-    assert PortalSettings(_env_file=None).litellm_master_key == "sk-ortam"
+    assert OpsSettings(_env_file=None).litellm_master_key == "sk-ortam"
 
 
 def test_settings_unchanged_when_vault_is_not_configured(monkeypatch):

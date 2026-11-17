@@ -408,6 +408,12 @@ operatör konsolunun dizin okuması `hisar_ops` ile (statik) kalır. `hisar_app`
 db-module-roles` var olan kurulumda da kapatır); operatör komutları ops-api kapsayıcısında çalışır (`make tenant-*`,
 `limits*`, `mcp-*` …). Uygulamanın kendi sırları yalnızca kasada (`hisar/shared`; docs/18 › Kasa asıl kaynak).
 
+**LiteLLM yönetim geçidi (F1.8).** `litellm-admin` (iç ağ, Traefik'te rota yok, veritabanı yok) LiteLLM ana
+anahtarını taşıyan tek uygulama süreci (ops-api dışında). portal-api yönetim API'sine yalnızca buradan, kendi
+belirteciyle gider; geçit izin listesi ve gövde kurallarıyla denetler (`modules/platform/domain/litellm_gate.py`),
+reddi `litellm_admin.denied` logu. Bağdaştırıcıya yeni bir LiteLLM yönetim yolu eklenince kural da eklenir
+(test kırar). Model kaydı `models.toml`'daki dağıtımla birebir olmalı: başka adrese yönlenen model yazılamaz.
+
 **Şifreleme hizmeti (F1.7).** Kayıtlardaki sırlar (müşteri REST API sırrı, OAuth istemci sırrı, görev tetikleyici
 sırrı, webhook imza sırrı, kuyruktaki koşu / toplu ses / görüşme analizi anahtarı, Redis'teki kısa ömürlü sohbet
 anahtarı) kasanın transit motorunda şifrelenir; anahtar uygulamaya girmez (ANAYASA §7.16). Amaç başına anahtar

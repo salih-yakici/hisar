@@ -54,7 +54,7 @@ def build_eval_runner(state) -> EvalRunner:
     """İşçi için (istek yok): web ile aynı bağlama, uygulama durumundan."""
     s = get_portal_settings()
     scope = tenant_scope(state)
-    issuer = LiteLLMAdmin(state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or "",
+    issuer = LiteLLMAdmin(state.http, **s.litellm_admin_kwargs(),
                           models=get_model_catalog())
     store = RedisChatKeyStore(state.redis, make_crypto("call-keys", None))     # Redis'te şifreli (SG F1.7)
     sender = CallSender(PlatformCallKeys(issuer, store, RedisRateLimiter(state.redis)),

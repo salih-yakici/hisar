@@ -1,6 +1,6 @@
 """portal-api bağlaması — zamanlanmış işler (portal-api süreç içi) (M6 adım 6): servislerin somut kurulumu.
 Altyapı sağlayıcıları `apps/portal_api/dependencies.py`'de."""
-from apps.portal_api.config import get_portal_settings
+from apps.portal_api.config import PortalSettings, get_portal_settings
 from apps.portal_api.dependencies import get_model_catalog, tenant_scope
 from apps.portal_api.views.integrity_service import DanglingReferences
 from apps.portal_api.wiring.connections import _catalog_refresher
@@ -35,21 +35,19 @@ def build_schedules(state) -> list[Schedule]:
                      build_guardrail_reconciler(state.http, state.sessions, scope, state.guardrail_pack).sync)]
 
 
-def build_model_reconciler(http, engine) -> ModelReconciler:
-    """Model uzlaştırıcısı (H18): LiteLLM = katalog + güncel fiyat; katalog dışı model silinir. Zamanlanmış iş ve
-    `make models-sync`; ana anahtar yalnızca portal-api'de (security Z4)."""
-    s = get_portal_settings()
+def build_model_reconciler(http, engine, s: PortalSettings | None = None) -> ModelReconciler:
+    """Model uzlaştırıcısı (H18): LiteLLM = katalog + güncel fiyat; katalog dışı model silinir. Zamanlanmış iş
+    (portal-api: litellm-admin geçidinden, SG F1.8) ve `make models-sync` (ops: ana anahtarla)."""
+    s = s or get_portal_settings()
     cat = get_model_catalog()
-    master = s.litellm_master_key or ""
-    return ModelReconciler(cat, PgModelPriceLog(engine),
-                           LiteLLMModels(http, base_url=s.litellm_base_url, master_key=master),
-                           LiteLLMAdmin(http, base_url=s.litellm_base_url, master_key=master, models=cat),
+    return ModelReconciler(cat, PgModelPriceLog(engine), LiteLLMModels(http, **s.litellm_admin_kwargs()),
+                           LiteLLMAdmin(http, **s.litellm_admin_kwargs(), models=cat),
                            PgReconcileLog(engine), metrics.observe_reconciled)
 
 
-def build_guardrail_reconciler(http, sessions, scope, pack) -> GuardrailReconciler:
-    """Koruma uzlaştırıcısı (KR): kayıtlı ayar → LiteLLM; etkin olmayan kurumun koruyucusu silinir. Zamanlanmış iş ve
-    `make guardrails-sync` (ops CLI); ana anahtar yalnızca sunucu süreçlerinde (security Z4)."""
-    s = get_portal_settings()
-    gateway = LiteLLMGuardrails(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or "")
+def build_guardrail_reconciler(http, sessions, scope, pack, s: PortalSettings | None = None) -> GuardrailReconciler:
+    """Koruma uzlaştırıcısı (KR): kayıtlı ayar → LiteLLM; etkin olmayan kurumun koruyucusu silinir. Zamanlanmış iş
+    (portal-api: geçitten) ve `make guardrails-sync` (ops CLI: ana anahtarla)."""
+    s = s or get_portal_settings()
+    gateway = LiteLLMGuardrails(http, **s.litellm_admin_kwargs())
     return GuardrailReconciler(PgTenantDirectory(sessions), scope, gateway, pack, metrics.observe_guardrails)

@@ -27,8 +27,18 @@ class PortalSettings(CoreSettings):
     kc_users_client_id: str = "hisar-users"
     kc_users_client_secret: str | None = None
 
-    # LiteLLM yönetimi (05-litellm-gateway kural 3: master key YALNIZCA portal-api).
-    litellm_master_key: str | None = None
+    # LiteLLM yönetimi (SG F1.8): ana anahtar portal-api'de YOK; yönetim API'sine kural denetimli geçitten
+    # (litellm-admin) kendi belirteciyle gider. Bağdaştırıcılar aynı; adres ve anahtar `litellm_admin()`'den.
+    litellm_admin_url: str = "http://litellm-admin:8700"
+    litellm_admin_token: str | None = None
+
+    def litellm_admin(self) -> tuple[str, str]:
+        """LiteLLM yönetim API'sinin (adres, anahtar) çifti: portal-api'de geçit + kendi belirteci."""
+        return self.litellm_admin_url, self.litellm_admin_token or ""
+
+    def litellm_admin_kwargs(self) -> dict[str, str]:
+        base, key = self.litellm_admin()
+        return {"base_url": base, "master_key": key}
 
     # Nesne deposu (RustFS, ADR-028). Doküman kovası: portal-docs kullanıcısı yalnızca yazar/siler (Z7 kalıbı).
     objectstore_endpoint: str = "localhost:9000"
@@ -143,6 +153,12 @@ class PortalSettings(CoreSettings):
 
 class OpsSettings(PortalSettings):
     """Operatör aracı (python -m apps.ops_api.cli). Web süreci bu alanları YÜKLEMEZ."""
+
+    # LiteLLM ana anahtarı: operatör süreci doğrudan (litellm-admin dışında tek sahip, SG F1.8)
+    litellm_master_key: str | None = None
+
+    def litellm_admin(self) -> tuple[str, str]:
+        return self.litellm_base_url, self.litellm_master_key or ""
 
     # hisar-admin servis hesabı: manage-realm (ADR-013 bilinen risk, security Z11)
     kc_admin_client_id: str = "hisar-admin"

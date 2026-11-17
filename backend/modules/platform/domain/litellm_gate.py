@@ -1,0 +1,143 @@
+"""LiteLLM yönetim geçidinin kuralları (SG F1.8, TL 2026-11-17 "kural denetimli ara geçit"; F0.3 bulgusu).
+
+portal-api LiteLLM'in yönetim API'sine ana anahtarla değil `litellm-admin` üzerinden gider. Geçit yalnızca portalın
+gerçekten kullandığı işlemleri geçirir ve gövdeyi denetler: anahtar yalnızca bir takıma bağlı üretilir (yönetici
+anahtarı, `allowed_routes`, `user_role`, model listesi verilemez; tek istisna 5 dakikadan kısa, yalnızca bir MCP
+sunucusuna izinli kullanıcı anahtarı), takıma yalnızca katalogdaki müşteri modelleri verilir, model kaydı yalnızca
+`models.toml`'dan türetilen dağıtımla birebir aynıysa geçer (veri binadan çıkmaz: başka adrese yönlenen model
+yazılamaz), MCP protokol ucunda yalnızca araç listeleme. Bilinmeyen her istek reddedilir.
+"""
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, field
+from typing import Any
+
+MCP_PATH = re.compile(r"^/[A-Za-z0-9_.-]+/mcp/?$")
+MCP_READ_METHODS = frozenset({"initialize", "notifications/initialized", "tools/list", "ping"})
+KEY_FIELDS = frozenset({"team_id", "user_id", "duration", "key_alias", "max_budget", "rpm_limit", "tpm_limit",
+                        "metadata", "object_permission"})
+USER_KEY_MAX_S = 300
+
+READ = {
+    "/team/list", "/team/info", "/key/list", "/key/info", "/v2/model/info", "/team/daily/activity",
+    "/tag/daily/activity", "/policies/list", "/policies/attachments/list", "/v2/guardrails/list",
+}
+# Gövdesi serbest yazma işlemleri (MCP sunucu kaydı, koruma kuralı): içerik portalın işi, yetki yükseltmez
+FREE_WRITES = [
+    ("POST", re.compile(r"^/v1/mcp/server$")), ("PUT", re.compile(r"^/v1/mcp/server$")),
+    ("DELETE", re.compile(r"^/v1/mcp/server/[^/]+$")),
+    ("POST", re.compile(r"^/v1/mcp/server/[^/]+/oauth-user-credential$")),
+    ("DELETE", re.compile(r"^/v1/mcp/server/[^/]+/oauth-user-credential$")),
+    ("POST", re.compile(r"^/guardrails$")), ("POST", re.compile(r"^/guardrails/apply_guardrail$")),
+    ("PUT", re.compile(r"^/guardrails/[^/]+$")),
+    ("DELETE", re.compile(r"^/guardrails/[^/]+$")),
+    ("POST", re.compile(r"^/policies$")), ("DELETE", re.compile(r"^/policies/name/[^/]+/all-versions$")),
+    ("POST", re.compile(r"^/policies/attachments$")), ("DELETE", re.compile(r"^/policies/attachments/[^/]+$")),
+    ("POST", re.compile(r"^/model/delete$")),
+]
+
+
+class Denied(Exception):
+    """Geçidin reddi (değer içermez, yalnızca neden)."""
+
+
+@dataclass(frozen=True)
+class GateRules:
+    deployments: frozenset[str] = field(default_factory=frozenset)   # canonical(model_name, litellm_params)
+    customer_models: frozenset[str] = field(default_factory=frozenset)
+    models: frozenset[str] = field(default_factory=frozenset)
+
+
+def canonical(model_name: Any, litellm_params: Any) -> str:
+    return json.dumps({"model_name": model_name, "litellm_params": litellm_params}, sort_keys=True)
+
+
+def _fields(body: Any, allowed: set[str] | frozenset[str], required: set[str] = frozenset()) -> dict:
+    if not isinstance(body, dict):
+        raise Denied("gövde nesne değil")
+    extra = set(body) - set(allowed)
+    if extra:
+        raise Denied(f"izinsiz alan: {', '.join(sorted(extra))}")
+    missing = set(required) - set(body)
+    if missing:
+        raise Denied(f"eksik alan: {', '.join(sorted(missing))}")
+    return body
+
+
+def _models(body: dict, allowed: frozenset[str]) -> None:
+    models = body.get("models")
+    if models is not None and (not isinstance(models, list) or not set(models) <= allowed):
+        raise Denied("katalog dışı model")
+
+
+def _seconds(duration: Any) -> int | None:
+    m = re.fullmatch(r"(\d+)s", str(duration or ""))
+    return int(m.group(1)) if m else None
+
+
+def _key_generate(body: Any) -> None:
+    body = _fields(body, KEY_FIELDS)
+    permission = body.get("object_permission")
+    if permission is not None:
+        _fields(permission, {"mcp_servers"})
+    if body.get("team_id"):
+        return
+    # Takımsız tek istisna: kullanıcının MCP araç keşfi (2 dk, tek sunucu)
+    seconds = _seconds(body.get("duration"))
+    servers = (permission or {}).get("mcp_servers")
+    if not (seconds and seconds <= USER_KEY_MAX_S and isinstance(servers, list) and len(servers) == 1
+            and (body.get("metadata") or {}).get("purpose") == "mcp-oauth" and body.get("user_id")):
+        raise Denied("anahtar bir takıma bağlı olmalı")
+
+
+def _model_write(body: Any, rules: GateRules, update: bool) -> None:
+    body = _fields(body, {"model_name", "litellm_params", "model_info"}, {"model_name", "litellm_params"})
+    if canonical(body["model_name"], body["litellm_params"]) not in rules.deployments:
+        raise Denied("model kaydı katalogdaki dağıtımla aynı değil")
+
+
+def check(method: str, path: str, body: Any, rules: GateRules) -> None:
+    """Portalın isteği geçer mi; geçmezse `Denied`."""
+    method = method.upper()
+    if MCP_PATH.match(path):
+        if method == "POST":
+            calls = body if isinstance(body, list) else [body]
+            if not all(isinstance(c, dict) and c.get("method") in MCP_READ_METHODS for c in calls):
+                raise Denied("MCP ucunda yalnızca araç listeleme")
+        elif method not in ("GET", "DELETE"):
+            raise Denied("izinsiz MCP isteği")
+        return
+    if method == "GET":
+        if path in READ:
+            return
+        raise Denied("izinsiz okuma")
+    if any(m == method and p.match(path) for m, p in FREE_WRITES):
+        return
+    if method == "POST" and path == "/key/generate":
+        return _key_generate(body)
+    if method == "POST" and path == "/team/new":
+        _models(_fields(body, {"team_alias", "metadata", "models"}, {"team_alias"}), rules.customer_models)
+        return None
+    if method == "POST" and path == "/team/update":
+        _models(_fields(body, {"team_id", "models", "max_budget", "tpm_limit", "rpm_limit", "object_permission"},
+                        {"team_id"}), rules.customer_models)
+        return None
+    if method == "POST" and path in ("/team/block", "/team/unblock"):
+        _fields(body, {"team_id"}, {"team_id"})
+        return None
+    if method == "POST" and path in ("/key/block", "/key/unblock"):
+        _fields(body, {"key"}, {"key"})
+        return None
+    if method == "POST" and path == "/key/delete":
+        _fields(body, {"keys"}, {"keys"})
+        return None
+    if method == "POST" and path == "/key/update":
+        _models(_fields(body, {"key", "models"}, {"key"}), rules.models)
+        return None
+    if method == "POST" and path == "/model/new":
+        return _model_write(body, rules, update=False)
+    if method == "PATCH" and re.fullmatch(r"/model/[^/]+/update", path):
+        return _model_write(body, rules, update=True)
+    raise Denied("izinsiz işlem")

@@ -117,7 +117,7 @@ def build_guardrail_sync(http: httpx.AsyncClient, app_engine: AsyncEngine) -> Gu
     """`make guardrails-sync`: zamanlanmış koruma uzlaştırıcısıyla aynı iş (KR)."""
     sessions, scope = _tenant_scope(app_engine)
     pack = load_pack(get_ops_settings().catalog_dir / "guardrails" / "kvkk.yaml")
-    return build_guardrail_reconciler(http, sessions, scope, pack)
+    return build_guardrail_reconciler(http, sessions, scope, pack, get_ops_settings())
 
 
 def build_package_publisher(ops_engine: AsyncEngine) -> PackagePublisher:

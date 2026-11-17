@@ -77,6 +77,15 @@ eşlemesini, sabit parametreleri, izinli işlem listesini servis zorlar. Çağı
 imzalı kurum bildirimi (`hisar_core.tenant_assertion`). portal-api'deki zamanlanmış yönetim işleri (model, koruma
 uzlaştırma, MCP araç tazeleme) ops-api'ye taşınır. portal-api tarafında portlar aynı kalır, yalnızca adaptör değişir.
 
+> **K8 güncellemesi (TL, 2026-11-17).** (1) Niyet uçları yerine **kural denetimli ara geçit**: `litellm-admin`,
+> LiteLLM yönetim API'sinin önünde portalın belirtecini doğrular, yalnızca portalın kullandığı işlemleri geçirir ve
+> gövdeyi denetler (anahtar yalnızca takıma bağlı; yönetici anahtarı, `allowed_routes`, `user_role`, model listesi
+> yok; takıma yalnızca katalog müşteri modelleri; model kaydı yalnızca `models.toml` dağıtımıyla birebir; MCP
+> ucunda yalnızca araç listeleme), ana anahtarı kendisi ekler. portal-api bağdaştırıcıları aynı kaldı. Gerekçe:
+> kurum bildirimini portal-api imzaladığı için portal ele geçirilince koruma sağlamaz; asıl tehdit ana anahtarla
+> yetki yükseltme (F0.3). (2) Zamanlanmış yönetim işleri **portal-api'de kalır**, geçitten çalışır (ops-api'ye
+> taşınmaz).
+
 ## 4. Adımlar (adım başı commit)
 
 1. **ANAYASA + ADR-091 + §8.** §8'e OpenBao (platform) ve hvac (kütüphane) satırları; §5'e "uygulama sırrı yalnızca
@@ -98,7 +107,7 @@ uzlaştırma, MCP araç tazeleme) ops-api'ye taşınır. portal-api tarafında p
 7. **Şifreleme hizmetine geçiş.** Transit adaptörü, kullanım yerleri porta, iki biçimli okuma, `make crypto-rewrap`,
    webhook imza sırları ve Redis anahtarları şifreli; sonra eski anahtarlar `.env`'den kalkar.
 8. **`litellm-admin`.** Süreç, niyet uçları, portal-api adaptörleri, zamanlanmış işler ops-api'ye, compose (iç ağ),
-   portal-api'den `LITELLM_MASTER_KEY` kalkar. Testler: portal-api'de ana anahtar yok; başka kurum adına niyet → 404.
+   portal-api'den `LITELLM_MASTER_KEY` kalkar. Testler: portal-api'de ana anahtar yok; geçit yetki yükseltmeyi ve katalog dışı modeli reddeder (K8 güncellemesi).
 9. **Belge ve harita.** docs/08 (kasa işletimi: kilit, yedek, kurtarma, döndürme), docs/18 (sır tablosu kasaya göre),
    docs/02 (roller), mimari harita + artifact'ler (OpenBao süreç akışlarında), SG.md durum.
 

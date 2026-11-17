@@ -232,7 +232,7 @@ Langfuse'un ayrı Redis'i: `LANGFUSE_REDIS_PASSWORD`.
 
 | Anahtar | Nerede | Kim | Not |
 |---|---|---|---|
-| Ana anahtar `LITELLM_MASTER_KEY` | `.env` | yalnızca portal-api, ops-api, operatör komutları | her şeyi yapar; agent/rag/ingest servislerinde **yok** (test denetler) |
+| Ana anahtar `LITELLM_MASTER_KEY` | `.env` (LiteLLM) → kasa | yalnızca litellm-admin (portalın yönetim geçidi), ops-api ve operatör komutları; portal-api'de YOK (SG F1.8) | her şeyi yapar; agent/rag/ingest servislerinde **yok** (test denetler) |
 | Kurum takımı | LiteLLM DB | — | kurum başına bütçe, kota; askıya almada bütün anahtarlar kapanır |
 | Müşteri API anahtarı (`sk-…`) | LiteLLM DB | müşterinin uygulaması | portalda **bir kez** gösterilir |
 | Sohbet / gömülü pencere anahtarları | LiteLLM DB | portal | kısa ömürlü, otomatik |
@@ -277,7 +277,7 @@ Oturum çerezleri için imzalama sırrı yoktur: çerezde rastgele bir değer, R
 | Keycloak istemci sırları | Keycloak'ta yeni sır üret → `.env` → servisi yeniden başlat (docs/08; `hisar-admin` 90 günde bir) |
 | `SYSTEM_INGEST_KEY` | `make ingest-key` → `.env` → ingest-worker ve rag-service yeniden başlatılır |
 | `hisar_app`, `hisar_owner`, `hisar_ro`, `hisar` | **komut yok, elle:** `ALTER ROLE … PASSWORD` → `.env` → uygulama servisleri yeniden başlatılır |
-| `LITELLM_MASTER_KEY` | **komut yok, elle:** `.env` → litellm, portal-api, ops-api yeniden başlatılır |
+| `LITELLM_MASTER_KEY` | **komut yok, elle:** `.env` → `make bao-import` → litellm, litellm-admin, ops-api yeniden başlatılır |
 | Nesne deposu kullanıcıları | **komut yok, elle:** `.env` → `objectstore-init` yeniden çalıştırılır → servis yeniden başlatılır |
 | `RAG_TOKEN_*` | **elle:** `.env`'de çiftin satırı → `make bao-import` → çağıran ve rag-service yeniden başlatılır (`make up-app`) |
 | `SANDBOX_TOKEN_*` | **elle:** `.env`'de çiftin satırı → `make bao-import` → `make up-app` (kümedeki Secret ve servis de yenilenir) |

@@ -850,6 +850,37 @@ services:
       interval: 15s
       start_period: 20s
 
+  # LiteLLM yönetim geçidi (SG F1.8, TL 2026-11-17): ana anahtarı taşıyan tek uygulama süreci (ops-api dışında).
+  # portal-api yönetim API'sine yalnızca buradan, kendi belirteciyle; geçit izin listesi ve gövde kurallarıyla
+  # (modules/platform/domain/litellm_gate.py) denetleyip ana anahtarı ekler. Traefik'te rota yok, veritabanı yok.
+  litellm-admin:
+    <<: [*restart, *hardened]
+    profiles: [app]
+    mem_limit: ${LITELLM_ADMIN_MEM_LIMIT:-256m}
+    image: hisar-backend:local
+    command: ["uvicorn", "apps.litellm_admin.main:app", "--host", "0.0.0.0", "--port", "8700"]
+    environment:
+      # Sırlar kasadan (SG F1, ADR-091): infra/openbao/services.toml › litellm-admin; compose sır vermez
+      BAO_ADDR: http://bao:8200
+      BAO_SERVICE: litellm-admin
+      BAO_APPROLE_FILE: /run/secrets/approle
+      LITELLM_BASE_URL: http://litellm:4000
+      MODEL_BACKEND: ${MODEL_BACKEND:-ollama}            # model kaydı denetimi models.toml'dan (dağıtımla birebir)
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      METRICS_PORT: "9464"
+    volumes:
+      - ./models.toml:/etc/hisar/models.toml:ro
+    secrets: [{source: approle-litellm-admin, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
+    networks: [vault, default]
+    depends_on:
+      openbao: {condition: service_healthy}
+      portal-api: {condition: service_started}           # imajı portal-api derler
+      litellm: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8700/health')"]
+      interval: 15s
+      start_period: 20s
+
   # Genel ses API'si (ADR-088, SES): OpenAI uyumlu /v1/audio/*; müşterinin anahtarı doğrulanır ve LiteLLM'e aynen
   # geçer (bütçe, harcama). stt / tts rolü yoksa (yerel) uçlar 503. Yükleme gövdesi bellekte (25 MB, kurum kısıtı).
   voice-service:
@@ -1352,6 +1383,8 @@ secrets:
     file: ./secrets/approle/voice-service.json
   approle-voice-worker:
     file: ./secrets/approle/voice-worker.json
+  approle-litellm-admin:
+    file: ./secrets/approle/litellm-admin.json
 
 volumes:
   baodata:             # SG F1: kasanın gömülü depolaması (şifreli; kilit anahtarı olmadan açılmaz)
