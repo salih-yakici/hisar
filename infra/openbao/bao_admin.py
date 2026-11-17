@@ -51,6 +51,9 @@ def load_services(path: Path = SERVICES) -> tuple[dict, dict[str, dict]]:
     services = data.get("services", {})
     for name, keys in data.get("transit", {}).items():
         services[name]["transit"] = keys
+    for table, field in (("transit_sign", "transit_sign"), ("transit_public", "transit_public")):
+        for name, keys in data.get(table, {}).items():
+            services[name][field] = keys
     return data["settings"], services
 
 
@@ -59,6 +62,15 @@ TRANSIT_MOUNT = "transit"
 
 def transit_keys(services: dict) -> list[str]:
     return sorted({k for spec in services.values() for k in spec.get("transit", [])})
+
+
+def sign_keys(services: dict) -> list[str]:
+    return sorted({k for spec in services.values() for k in (*spec.get("transit_sign", []),
+                                                               *spec.get("transit_public", []))})
+
+
+def sign_key_types(path: Path = SERVICES) -> dict[str, str]:
+    return tomllib.loads(path.read_text(encoding="utf-8")).get("transit_key_types", {})
 
 
 def render_policy(service: str, settings: dict, spec: dict) -> str:
@@ -71,6 +83,11 @@ def render_policy(service: str, settings: dict, spec: dict) -> str:
         policy += (f'path "{TRANSIT_MOUNT}/encrypt/{key}" {{\n  capabilities = ["update"]\n}}\n'
                    f'path "{TRANSIT_MOUNT}/decrypt/{key}" {{\n  capabilities = ["update"]\n}}\n'
                    f'path "{TRANSIT_MOUNT}/rewrap/{key}" {{\n  capabilities = ["update"]\n}}\n')
+    for key in spec.get("transit_sign", []):
+        policy += (f'path "{TRANSIT_MOUNT}/sign/{key}" {{\n  capabilities = ["update"]\n}}\n'
+                   f'path "{TRANSIT_MOUNT}/keys/{key}" {{\n  capabilities = ["read"]\n}}\n')
+    for key in spec.get("transit_public", []):
+        policy += f'path "{TRANSIT_MOUNT}/keys/{key}" {{\n  capabilities = ["read"]\n}}\n'
     if spec.get("env", {}).get("DATABASE_ROLE"):
         policy += (f'path "{DB_MOUNT}/creds/{service}" {{\n  capabilities = ["read"]\n}}\n'
                    'path "sys/leases/renew" {\n  capabilities = ["update"]\n}\n')
@@ -259,6 +276,10 @@ def bootstrap() -> None:
     for key in transit_keys(services):                                  # F1.7: anahtar kasadan çıkmaz, türetilmiş
         if not bao.run("read", f"{TRANSIT_MOUNT}/keys/{key}", check=False).strip():   # (bağlam = kayıt kimliği)
             bao.run("write", f"{TRANSIT_MOUNT}/keys/{key}", "type=aes256-gcm96", "derived=true")
+    types = sign_key_types()
+    for key in sign_keys(services):                                     # YT1: imza anahtarı, açık anahtar okunur
+        if not bao.run("read", f"{TRANSIT_MOUNT}/keys/{key}", check=False).strip():
+            bao.run("write", f"{TRANSIT_MOUNT}/keys/{key}", f"type={types.get(key, 'rsa-2048')}")
     written = _identities(bao, services, only_missing=True)
     data = _read_init()
     for old in ("backup", "writer"):                                    # eski yer: kurulum dosyası

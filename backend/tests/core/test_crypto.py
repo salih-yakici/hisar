@@ -57,3 +57,42 @@ async def test_local_crypto_keeps_secretbox_format():
     crypto = LocalCrypto(SecretBox("l" * 40))
     token = await crypto.seal("x", "a")
     assert token.startswith("v1.") and await crypto.open(token, "a") == "x"
+
+
+class FakeSigningTransit:
+    """Kasa yerine yerel RSA anahtarı: imza transit'in pkcs1v15 / sha2-256 biçiminde (vault:v1:base64)."""
+    def __init__(self):
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        self.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        self.secrets = SimpleNamespace(transit=self)
+
+    def client(self):
+        return self
+
+    def read_key(self, name, mount_point):
+        from cryptography.hazmat.primitives import serialization
+        pem = self.key.public_key().public_bytes(serialization.Encoding.PEM,
+                                                 serialization.PublicFormat.SubjectPublicKeyInfo).decode()
+        return {"data": {"latest_version": 1, "keys": {"1": {"public_key": pem}}}}
+
+    def sign_data(self, name, hash_input, hash_algorithm, signature_algorithm, mount_point, key_version):
+        import base64 as b64
+
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import padding
+        assert (hash_algorithm, signature_algorithm, key_version) == ("sha2-256", "pkcs1v15", 1)
+        sig = self.key.sign(b64.b64decode(hash_input), padding.PKCS1v15(), hashes.SHA256())
+        return {"data": {"signature": "vault:v1:" + b64.b64encode(sig).decode()}}
+
+
+async def test_transit_signer_jwt_verifies_with_published_jwks():
+    import jwt
+
+    from hisar_core.crypto import TransitSigner
+    signer = TransitSigner(FakeSigningTransit(), "portal-client")
+    token = await signer.sign_jwt({"iss": "hisar-portal", "aud": "https://kc/realms/t-acme", "exp": 9999999999})
+    jwks = signer.public_jwks()
+    assert jwks["keys"][0]["kid"] == "portal-client-v1"
+    key = jwt.PyJWK(jwks["keys"][0]).key
+    claims = jwt.decode(token, key, algorithms=["RS256"], audience="https://kc/realms/t-acme")
+    assert claims["iss"] == "hisar-portal" and jwt.get_unverified_header(token)["kid"] == "portal-client-v1"

@@ -120,3 +120,55 @@ async def rewrap_value(crypto: TransitCrypto, value: str, aad: str, plain_legacy
 
 def is_current(value: str) -> bool:
     return value.startswith(PREFIX)
+
+
+class TransitSigner:
+    """Kasadaki asimetrik anahtarla JWT imzası (YT1, ADR-092): özel anahtar kasadan çıkmaz. Keycloak istemci kimliği
+    (private_key_jwt) ve iş belirteci için. Açık anahtar JWK olarak dışarı verilir (realm şablonu, doğrulayıcı)."""
+
+    def __init__(self, secrets: OpenBaoSecrets, key: str, mount: str = TRANSIT_MOUNT) -> None:
+        self._secrets, self._key, self._mount = secrets, key, mount
+
+    def _read(self) -> dict:
+        return self._secrets.client().secrets.transit.read_key(name=self._key, mount_point=self._mount)["data"]
+
+    def public_jwks(self) -> dict:
+        """Bütün sürümlerin açık anahtarları (döndürmede eski imzalar da doğrulanır)."""
+        keys = self._read()["keys"]
+        return {"keys": [{**_pem_to_jwk(info["public_key"]), "kid": f"{self._key}-v{v}", "use": "sig", "alg": "RS256"}
+                         for v, info in sorted(keys.items(), key=lambda kv: int(kv[0]))]}
+
+    def _build(self, claims: dict) -> str:
+        version = int(self._read()["latest_version"])
+        header = {"alg": "RS256", "typ": "JWT", "kid": f"{self._key}-v{version}"}
+        signing_input = f"{_b64json(header)}.{_b64json(claims)}"
+        out = self._secrets.client().secrets.transit.sign_data(
+            name=self._key, hash_input=base64.b64encode(signing_input.encode()).decode(), hash_algorithm="sha2-256",
+            signature_algorithm="pkcs1v15", mount_point=self._mount, key_version=version)
+        raw = base64.b64decode(out["data"]["signature"].split(":", 2)[2])
+        return f"{signing_input}.{base64.urlsafe_b64encode(raw).decode().rstrip('=')}"
+
+    async def sign_jwt(self, claims: dict) -> str:
+        try:
+            return await asyncio.to_thread(self._build, claims)
+        except Exception as exc:  # noqa: BLE001 — kasa hatası değer içermez
+            raise CryptoError(f"imzalanamadı ({self._key}: {type(exc).__name__})") from exc
+
+
+def _b64json(obj: dict) -> str:
+    import json
+    return base64.urlsafe_b64encode(json.dumps(obj, separators=(",", ":")).encode()).decode().rstrip("=")
+
+
+def _pem_to_jwk(pem: str) -> dict:
+    """PEM açık anahtar → JWK (n, e)."""
+    from cryptography.hazmat.primitives.serialization import load_pem_public_key
+    numbers = load_pem_public_key(pem.encode()).public_numbers()
+    b64 = lambda i: base64.urlsafe_b64encode(i.to_bytes((i.bit_length() + 7) // 8, "big")).decode().rstrip("=")  # noqa: E731
+    return {"kty": "RSA", "n": b64(numbers.n), "e": b64(numbers.e)}
+
+
+def make_signer(key: str) -> TransitSigner | None:
+    from hisar_core.config import vault_secrets
+    secrets = vault_secrets()
+    return TransitSigner(secrets, key) if secrets is not None else None

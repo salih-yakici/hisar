@@ -23,6 +23,8 @@ def test_each_service_reads_only_its_own_secret():
         assert f'path "{settings["mount"]}/data/{name}"' in policy and "*" not in policy.split("\n", 1)[1]
         paths = set(re.findall(r'path "([^"]+)"', policy))
         transit = {f"transit/{op}/{k}" for k in spec_.get("transit", []) for op in ("encrypt", "decrypt", "rewrap")}
+        transit |= {f"transit/{op}/{k}" for k in spec_.get("transit_sign", []) for op in ("sign", "keys")}
+        transit |= {f"transit/keys/{k}" for k in spec_.get("transit_public", [])}
         assert paths <= {f'{settings["mount"]}/data/{name}', f"database/creds/{name}", "sys/leases/renew"} | transit
 
 

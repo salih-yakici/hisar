@@ -35,6 +35,19 @@ webhook-worker = ["webhook"]
 voice-service = ["voice-batch"]
 voice-worker = ["voice-batch"]
 
+# İmza anahtarları (YT1, ADR-092; asimetrik, özel anahtar kasadan çıkmaz): servis → imzalayabildiği anahtarlar.
+# `portal-client`: portal-api kurum realm'lerine istemci kimliğini bununla kanıtlar (Keycloak private_key_jwt);
+# açık anahtarı realm şablonuna yazılır.
+[transit_sign]
+portal-api = ["portal-client"]
+
+# Açık anahtarını okuyabilenler (kurum realm'ini kuran ops-api şablona yazar)
+[transit_public]
+ops-api = ["portal-client"]
+
+[transit_key_types]
+portal-client = "rsa-2048"
+
 [services.portal-api.env]
 DATABASE_URL = "postgresql+psycopg://postgres:5432/${POSTGRES_DB}"
 DATABASE_ROLE = "portal-api"
