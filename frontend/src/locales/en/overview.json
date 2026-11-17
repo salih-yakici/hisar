@@ -72,5 +72,6 @@
   "Değişiklik ve görev işlemleri": "Changes and task actions",
   "Bekleyen yok": "Nothing waiting",
   "Bugünkü jeton": "Tokens today",
-  "Son 7 gün {{value}}": "Last 7 days: {{value}}"
+  "Son 7 gün {{value}}": "Last 7 days: {{value}}",
+  "Kullanıcının rolü Keycloak'a göre düzeltildi": "User's role corrected to match Keycloak"
 }

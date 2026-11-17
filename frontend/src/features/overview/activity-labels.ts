@@ -16,6 +16,7 @@ export const ACTIVITY: Record<string, { text: string; to?: string }> = {
   "api_key.deleted": { text: k("API anahtarı silindi") },
   "user.invited": { text: k("Kullanıcı davet edildi"), to: "/users" },
   "user.updated": { text: k("Kullanıcı güncellendi"), to: "/users" },
+  "user.role_reconciled": { text: k("Kullanıcının rolü Keycloak'a göre düzeltildi"), to: "/users" },
   "user.removed": { text: k("Kullanıcı kurumdan çıkarıldı") },
   "user.sso_joined": { text: k("Kurumsal girişle yeni kullanıcı katıldı"), to: "/users" },
   "sso.submitted": { text: k("Kurumsal giriş onaya gönderildi"), to: "/sso" },

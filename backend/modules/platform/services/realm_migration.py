@@ -13,6 +13,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from uuid import UUID
 
+from hisar_core.identity import Role
 from modules.platform.ports import LegacyIdentityUsers, PlatformScope, TenantRealms
 
 log = logging.getLogger(__name__)
@@ -81,3 +82,28 @@ class RealmMigration:
         if await self._realms.has_user(entry["tenant"], rep["id"]):
             await self._realms.remove(entry["tenant"], rep["id"])
         await self._legacy.restore_user({k: v for k, v in rep.items() if k not in ("access", "notBefore")})
+
+
+class RoleProjection:
+    """`users.role` Keycloak'ın izdüşümü (TL 2026-11-17): rolün kaynağı kurum realm'indeki sistem rolü; alanı yalnızca
+    UsersService yazar (önce Keycloak). Uzlaştırma (kc-sync-realms) farkı Keycloak'a göre düzeltir ve raporlar.
+    Keycloak'ta sistem rolü olmayan üye (taşınmamış) dokunulmadan bırakılır."""
+
+    ORDER = (Role.OWNER.value, Role.ADMIN.value, Role.MEMBER.value)      # en yetkiliden
+
+    def __init__(self, scope: PlatformScope, realms: TenantRealms) -> None:
+        self._scope, self._realms = scope, realms
+
+    async def reconcile(self, tenant_id: UUID, slug: str) -> list[str]:
+        roles = await self._realms.system_roles(slug, self.ORDER)
+        changes: list[str] = []
+        async with self._scope(tenant_id) as uow:
+            for user in await uow.users.list():
+                wanted = roles.get(user.subject)
+                if wanted and wanted != user.role.value:
+                    await uow.users.update(user.id, Role(wanted), user.groups)
+                    await uow.audit.append("user.role_reconciled", resource=str(user.id), actor_type="system",
+                                           detail={"role": wanted, "from_role": user.role.value})
+                    changes.append(f"rol: {user.role.value} → {wanted}")
+        return changes
+

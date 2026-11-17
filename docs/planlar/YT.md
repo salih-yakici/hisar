@@ -95,7 +95,8 @@ Keycloak
   yetki yasağı (`tests/test_permissions.py`). **Kalan (YT1'e):** uç düzeyi kapı — denetimsiz (üyeye açık) uçların
   listesi ve "her uç izinli ya da açıkça işaretli" testi, izin denetimi route bağımlılığına taşınınca.
 - **YT1 — Kurum başına realm ve rollerin Keycloak'a taşınması.** Realm şablonu, kurum kurulumu, giriş akışı (kurum
-  bulma), realm başına doğrulama; sistem rolleri bileşik rol olarak; `users.role` kalkar (göç), `require_role` →
+  bulma), realm başına doğrulama; sistem rolleri bileşik rol olarak; `users.role` Keycloak'ın izdüşümü olarak kalır
+  (TL 2026-11-17: kaynak Keycloak, yalnızca UsersService yazar, `kc-sync-realms` uzlaştırır), `require_role` →
   `require(izin)`. Var olan kurumların taşınması (§6). SG-F2'yle aynı geçiş (belirteç zaten realm başına).
 - **YT2 — Kurum rolleri ve gruba rol.** Ayarlar › Roller ekranı (rol tanımı, kullanıcıya / gruba atama, SSO grup
   eşlemesi, "neden yetkili" görünümü), denetim kaydı.

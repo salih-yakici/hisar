@@ -46,6 +46,10 @@ class TenantRealms(Protocol):
 
     async def has_user(self, slug: str, subject: str) -> bool: ...
 
+    async def system_roles(self, slug: str, roles: tuple[str, ...]) -> dict[str, str]:
+        """Sistem rolü olan hesaplar: `sub` → rol; `roles` en yetkiliden başlar (çakışmada o kazanır)."""
+        ...
+
     async def remove(self, slug: str, subject: str) -> None: ...
 
     async def import_user(self, slug: str, representation: dict) -> None:

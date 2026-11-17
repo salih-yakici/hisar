@@ -112,3 +112,20 @@ async def test_restore_puts_account_back_with_same_identity():
 def test_portable_drops_secrets_and_roles():
     out = portable({"id": "1", "email": "a@b", "credentials": [1], "realmRoles": ["x"], "groups": ["g"]}, set())
     assert out == {"id": "1", "email": "a@b", "requiredActions": []}
+
+
+async def test_role_projection_follows_keycloak_and_skips_unmigrated():
+    from modules.platform.services.realm_migration import RoleProjection
+
+    world, t, realms, legacy, m = _setup()
+    world.add_user(t, "kc-eski", role=Role.ADMIN)                    # taşınmamış: Keycloak'ta sistem rolü yok
+
+    async def system_roles(slug, order):
+        assert order[0] == "owner"
+        return {"kc-owner": "owner", "kc-member": "admin"}           # rol Keycloak'ta değiştirilmiş
+    realms.system_roles = system_roles
+    changes = await RoleProjection(world, realms).reconcile(t.id, "acme")
+    users = world.users[t.id]
+    assert changes == ["rol: member → admin"] and users["kc-member"].role is Role.ADMIN
+    assert users["kc-eski"].role is Role.ADMIN and world.audit[-1][1] == "user.role_reconciled"
+    assert await RoleProjection(world, realms).reconcile(t.id, "acme") == []

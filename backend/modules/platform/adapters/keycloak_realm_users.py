@@ -107,6 +107,25 @@ class RealmUserOps:
                           params={"client_id": PORTAL_CLIENT, "redirect_uri": f"{self._portal}/api/auth/login",
                                   "lifespan": str(SETUP_LIFESPAN_S)}, json=["UPDATE_PASSWORD"])
 
+    async def system_roles(self, slug: str, roles: tuple[str, ...]) -> dict[str, str]:
+        """Kurum realm'inde sistem rolü olan hesaplar: `sub` → rol (`owner`, ...). Birden fazlaysa listede önce gelen
+        (en yetkili) kazanır."""
+        realm, out = realm_of(slug), {}
+        cid = await self._portal_client(realm)
+        for role in reversed(roles):            # en yetkili en son yazılır
+            first = 0
+            while True:
+                page = (await self._admin(realm, "GET",
+                                          f"/realms/{realm}/clients/{cid}/roles/{SYSTEM_ROLE_PREFIX}{role}/users",
+                                          ok=(200, 404), params={"first": first, "max": 200,
+                                                                 "briefRepresentation": "true"}))
+                users = page.json() if page.status_code == 200 else []
+                out.update({u["id"]: role for u in users})
+                if len(users) < 200:
+                    break
+                first += 200
+        return out
+
     async def has_user(self, slug: str, subject: str) -> bool:
         realm = realm_of(slug)
         return (await self._admin(realm, "GET", f"/realms/{realm}/users/{subject}", ok=(200, 404))).status_code == 200

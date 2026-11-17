@@ -62,7 +62,7 @@ from modules.platform.services.ops_console import OpsConsoleService
 from modules.platform.services.ops_limits import OpsLimitsService
 from modules.platform.services.ops_sso import OpsSsoService
 from modules.platform.services.provisioning import ProvisioningService
-from modules.platform.services.realm_migration import RealmMigration
+from modules.platform.services.realm_migration import RealmMigration, RoleProjection
 from modules.studio.adapters.pg_catalog_store import PgTemplateCatalogStore
 from modules.studio.adapters.pg_tables import PgStudioTables
 from modules.studio.adapters.pg_wait_phrases import PgCentralWaitPhrases
@@ -133,6 +133,12 @@ def build_realm_migration(http: httpx.AsyncClient, app_engine: AsyncEngine) -> R
     legacy = KeycloakLegacyUsers(http, internal_url=s.keycloak_backchannel_url, realm=s.keycloak_realm,
                                  client_id=s.kc_admin_client_id, client_secret=s.kc_admin_client_secret)
     return RealmMigration(scope, build_realms(http), legacy)
+
+
+def build_role_projection(http: httpx.AsyncClient, app_engine: AsyncEngine) -> RoleProjection:
+    """users.role ← kurum realm'indeki sistem rolü (izdüşüm uzlaştırması; TL 2026-11-17)."""
+    _, scope = _tenant_scope(app_engine)
+    return RoleProjection(scope, build_realms(http))
 
 
 def _tenant_scope(app_engine: AsyncEngine) -> tuple[async_sessionmaker, PgTenantScope]:

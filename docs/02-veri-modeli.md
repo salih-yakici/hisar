@@ -26,7 +26,7 @@ CREATE TABLE users (
   tenant_id     uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
   idp_subject   text NOT NULL,                    -- Keycloak token `sub` (ADR-013)
   email         text NOT NULL,
-  role          text NOT NULL DEFAULT 'member',   -- owner | admin | member
+  role          text NOT NULL DEFAULT 'member',   -- owner | admin | member; Keycloak'ın izdüşümü (YT1)
   groups        text[] NOT NULL DEFAULT '{}',     -- girişte Keycloak'tan senkron önbellek
   last_login_at timestamptz,
   created_at    timestamptz NOT NULL DEFAULT now(),
@@ -560,6 +560,7 @@ Yazılan olaylar (security Z12):
 | `tenant.suspended` / `tenant.reactivated` | Askıya alma | — |
 | `auth.login` / `auth.logout` | Kiracıya giriş/çıkış (`detail.ip`); Keycloak arka kanal çıkışı `detail.via = backchannel` (Y11) | kullanıcı |
 | `user.invited` / `user.updated` / `user.removed` | Kullanıcı yönetimi; `user.updated` eski rolü `detail.from_role` (Y11) | işlemi yapan (`detail.by` da) |
+| `user.role_reconciled` | `users.role` izdüşümü Keycloak'taki sistem rolüne göre düzeltildi (`kc-sync-realms`; YT1) | sistem |
 | `api_key.created` / `api_key.deleted` | Anahtar yönetimi | işlemi yapan (`detail.by` da) |
 | `task.result_emailed` | Görev sonucu sahibine e-postayla gitti (`run_id`, `chars`; metin yok, TB3) | — |
 | `assistant.eval_set_saved` / `assistant.eval_started` | Değerlendirme seti kaydı (soru sayısı) / koşu (`run_id`, taslak mı) — içerik yazılmaz | — (`detail.by`) |
