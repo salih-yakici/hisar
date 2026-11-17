@@ -102,3 +102,21 @@ def test_vault_role_issues_and_revokes_process_users(superuser, migrated):
                 user.execute("SELECT count(*) FROM conversations")
         vault.execute(bao_admin.DB_REVOKE.replace("{{name}}", "v-test-rag"))
     assert superuser.execute("SELECT count(*) FROM pg_roles WHERE rolname = 'v-test-rag'").fetchone()[0] == 0
+
+
+def test_tenants_guard_applies_to_temporary_users(superuser, migrated):
+    """Göç 0097: geçici (modül rollü) kullanıcı da tenants korumasına tabi — onaysız kurum açamaz."""
+    from sqlalchemy import make_url
+    superuser.execute('DROP ROLE IF EXISTS "v-test-guard"')
+    superuser.execute('CREATE ROLE "v-test-guard" LOGIN PASSWORD \'g\' IN ROLE hisar_m_core, hisar_m_platform')
+    url = make_url(_url(migrated, "hisar")).set(drivername="postgresql", username="v-test-guard", password="g")
+    tid = superuser.execute("INSERT INTO tenants (id, name, slug, status) VALUES (gen_random_uuid(), 'x', "
+                            "'koruma-deneme', 'pending_approval') RETURNING id").fetchone()[0]
+    try:
+        with psycopg.connect(url.render_as_string(hide_password=False), autocommit=True) as user:
+            user.execute("SELECT set_config('app.tenant_id', %s, false)", (str(tid),))
+            with pytest.raises(psycopg.errors.InsufficientPrivilege, match="geçersiz durum geçişi"):
+                user.execute("UPDATE tenants SET status = 'active' WHERE id = %s", (tid,))   # onaysız açılış
+    finally:
+        superuser.execute("DELETE FROM tenants WHERE id = %s", (tid,))
+        superuser.execute('DROP ROLE IF EXISTS "v-test-guard"')

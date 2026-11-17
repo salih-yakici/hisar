@@ -122,7 +122,7 @@ def render_sql(owners: dict[str, str]) -> str:
     values = ",\n    ".join(f"('{t}', '{role(m)}')" for t, m in pairs)
     roles = [role(m) for m in [*modules, CORE]]
     out = ["-- Üretildi: python -m scripts.db_roles sql (SG F1.5). Süper kullanıcıyla, göçlerden sonra.",
-           "BEGIN;", "DO $$", "DECLARE r text; BEGIN",
+           "SET client_min_messages = warning;", "BEGIN;", "DO $$", "DECLARE r text; BEGIN",
            f"  FOREACH r IN ARRAY ARRAY[{', '.join(repr(x) for x in roles)}] LOOP",
            "    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN",
            "      EXECUTE format('CREATE ROLE %I NOLOGIN NOBYPASSRLS', r);",

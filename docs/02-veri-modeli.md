@@ -178,10 +178,19 @@ Roller `infra/postgres/init/00-roles.sh` ile ilk açılışta oluşturulur; tabl
 yetkileri `ALTER DEFAULT PRIVILEGES` ile owner'ın oluşturduğu her tabloya otomatik verilir:
 
 ```sql
-CREATE ROLE hisar_owner LOGIN;   -- yalnızca Alembic
-CREATE ROLE hisar_app   LOGIN NOBYPASSRLS;
+CREATE ROLE hisar_owner LOGIN;     -- yalnızca Alembic
+CREATE ROLE hisar_app   NOLOGIN NOBYPASSRLS;   -- yetki şablonu (SG F1): kimse bununla bağlanmaz
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO hisar_app;
 ```
+
+**Servisler nasıl bağlanır (SG F1.6).** Her servis kasadan (OpenBao veritabanı motoru) kira süreli **geçici
+kullanıcı** alır; kullanıcı yalnızca sürecin kullandığı modüllerin rollerine üyedir: `hisar_m_<modül>` (NOLOGIN,
+NOBYPASSRLS; kendi tablolarında `hisar_app`'in yetkisinin aynısı, sütun düzeyi dahil) + `hisar_m_core` (çekirdeğin
+kısıt tabloları, `hisar_app`'in yürütebildiği işlevler, DBOS şeması). Süreç → modül kümesi koddan türetilir
+(`infra/openbao/db-roles.toml`, CI denetler); roller her `make migrate` sonunda `hisar_app`'ten yeniden kopyalanır
+(`make db-module-roles`). Kasanın yönetim rolü `hisar_vault` modül rollerini verebilir ama yetkilerini kullanamaz.
+Yeni göç yetkiyi yine `hisar_app`'e verir; modül rolleri onu kendiliğinden alır. Kural tetikleyicileri belirli bir
+rol adına değil, "sahip ve süper kullanıcı dışındaki herkes"e bakar (göç 0097).
 
 **İstisna — `tenants` (göç 0016, 1. tur Ö4).** Uygulama kendi kurum satırını silemez ve yalnızca gerçek
 yazmalarının sütunlarına dokunur:
@@ -192,7 +201,7 @@ GRANT INSERT (id, name, slug, requested_by, requester_email) ON tenants TO hisar
 GRANT UPDATE (status, idp_org_id, litellm_team_id, slug) ON tenants TO hisar_app;       -- operatör akışı
 ```
 
-`tenants_app_guard` tetikleyicisi (yalnızca `hisar_app` için) yeni kurumu `pending_approval` dışında açtırmaz;
+`tenants_app_guard` tetikleyicisi (sahip `hisar_owner` ve süper kullanıcı dışındaki herkes için; göç 0097) yeni kurumu `pending_approval` dışında açtırmaz;
 durum geçişleri provisioning_service ile aynıdır (pending_approval → provisioning | rejected, provisioning →
 active, active ↔ suspended); `idp_org_id` / `litellm_team_id` yalnızca `provisioning` sırasında, kısa ad yalnızca
 retten sonra (`~reddedildi~`) değişir. SQL enjeksiyonu ya da hatalı kod onaysız kurum açamaz, takımı başka kuruma
