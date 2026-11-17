@@ -1,6 +1,9 @@
 """İstek düzeyi kimlik: çerez → oturum → Principal; CSRF başlığı (docs/03 › Oturum ve CSRF)."""
+import logging
+
 from fastapi import Depends, Request
 
+from apps.portal_api.api.platform.access_map import ACCESS
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import get_session_store
 from apps.portal_api.wiring.platform import get_access_service
@@ -11,6 +14,7 @@ from modules.platform.ports import SessionStore
 from modules.platform.services.access import AccessService
 
 _SESSION = "hisar_session"
+log = logging.getLogger(__name__)
 _LOGIN = "hisar_login"      # girişi başlatan tarayıcıya bağlar (security Z1)
 CSRF_HEADER = "x-hisar-csrf"
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
@@ -63,7 +67,20 @@ async def current_principal(
 ) -> Principal:
     principal = await access.principal(session)
     bind_tenant(request, principal.tenant_id)
+    enforce_access(request, principal)
     return principal
+
+
+def enforce_access(request: Request, principal: Principal) -> None:
+    """Uç düzeyi kapı (YT, ANAYASA §7.18): haritadaki izinlerin hepsi; haritada olmayan uç reddedilir."""
+    route = request.scope.get("route")
+    key = f"{request.method} {getattr(route, 'path', '')}"
+    perms = ACCESS.get(key)
+    if perms is None:
+        log.error("access.undeclared_route", extra={"route": key})
+        raise AppError("forbidden", 403, "Bu işlem için yetkin yok")
+    for perm in perms:
+        principal.require(perm)
 
 
 def client_ip(request: Request) -> str:

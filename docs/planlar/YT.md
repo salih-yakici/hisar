@@ -92,8 +92,10 @@ Keycloak
   **Yapıldı (2026-11-17):** katalog tek dosyada (`backend/hisar_core/permissions.py`, kısıt kataloğu deseni; 37
   izin), 133 `require_role` ve 27 rol karşılaştırması izne çevrildi, sistem rollerinin varsayılanı bugünkü davranışla
   aynı (üyenin denetimli izni yok; yalnızca sahibe 6 izin), CI: katalog bütünlüğü, kullanılmayan izin, rol adıyla
-  yetki yasağı (`tests/test_permissions.py`). **Kalan (YT1'e):** uç düzeyi kapı — denetimsiz (üyeye açık) uçların
-  listesi ve "her uç izinli ya da açıkça işaretli" testi, izin denetimi route bağımlılığına taşınınca.
+  yetki yasağı (`tests/test_permissions.py`). **Uç düzeyi kapı (YT1.j):** erişim haritası
+  (`apps/portal_api/api/platform/access_map.py`, 257 kurum ucu; ilk hâli API testleri koşarken her ucun koşulsuz
+  istediği izinler ölçülerek), `current_principal` uygular, haritada olmayan uç reddedilir; CI
+  `tests/test_access_map.py`. 94 uç `MEMBER` (kurum üyesine açık) — liste TL kararına.
 - **YT1 — Kurum başına realm ve rollerin Keycloak'a taşınması.** Realm şablonu, kurum kurulumu, giriş akışı (kurum
   bulma), realm başına doğrulama; sistem rolleri bileşik rol olarak; `users.role` Keycloak'ın izdüşümü olarak kalır
   (TL 2026-11-17: kaynak Keycloak, yalnızca UsersService yazar, `kc-sync-realms` uzlaştırır), `require_role` →

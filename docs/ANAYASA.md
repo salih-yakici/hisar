@@ -414,7 +414,11 @@ ve Agent Protocol biçimindedir (Ç6).
 18. **Yetkinin kaynağı Keycloak'tır (ADR-092).** Rol, grup ve atama kurumun Keycloak realm'indedir; ince izin
     istemci rolüdür, sistem ve kurum rolleri bileşik roldür. Uygulamada yetki matrisi yoktur: her uç koddaki izin
     kataloğundan bir izne bağlıdır (`require(izin)`; CI denetler), kaynak bağları (kim görür / kullanır / yönetir)
-    kaydın yanındadır. Kurumlar realm düzeyinde ayrılır (kurum başına realm).
+    kaydın yanındadır. Kurumlar realm düzeyinde ayrılır (kurum başına realm). Uç düzeyi kapı: her kurum ucu erişim
+    haritasında (`apps/portal_api/api/platform/access_map.py`) ya izinlere bağlı ya da açıkça kurum üyesine açıktır;
+    kapı ucu çalıştırmadan uygular, haritada olmayan uç reddedilir. Kapıda yalnızca kaynağa bakmadan önce gereken
+    izin durur; kaynağa göre değişen denetim serviste kalır (başka kurumun kaynağı önce 404). `users.role`
+    Keycloak'ın izdüşümüdür (yalnızca UsersService yazar, `kc-sync-realms` uzlaştırır).
 
 ---
 
@@ -840,7 +844,7 @@ yine kırılır.
     sunucuya geçiş (`docs/planlar/SG-F2.md` §5, F2 ile birlikte); eski `v1.` şifreli metin okuma yolu `make
     crypto-rewrap check=1` temiz çıkınca kalkar.
 29. **Kurum belirteci ve Keycloak'ta yetki** (SG F2, YT, ADR-092) — açık: iç uçlar kurumu ve kullanıcıyı belirteçten
-    (§7.17), kurum başına realm, `require_role` → `require(izin)`, `users.role` kalkar (§7.18). Kapanış: SG-F2 ve
+    (§7.17), kurum başına realm, `require_role` → `require(izin)`, `users.role` Keycloak izdüşümü (§7.18). Kapanış: SG-F2 ve
     YT1 sonu; kurum rolleri, kaynak düzeyi ve anahtar kapsamı YT2–YT4.
 
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
