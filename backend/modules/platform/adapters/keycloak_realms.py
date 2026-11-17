@@ -29,6 +29,7 @@ ADMIN_CLIENT = "hisar-realm-admin"
 SYSTEM_ROLE_PREFIX = "rol:"
 # Kurum yönetim istemcisinin bu realm'deki yetkisi (realm-management istemci rolleri)
 ADMIN_CLIENT_ROLES = ("manage-users", "view-users", "query-users", "query-groups", "view-clients")
+OPTIONAL_PROFILE = ("firstName", "lastName")
 _UNAVAILABLE = ("identity_unavailable", 502, "Kimlik sağlayıcıya ulaşılamıyor")
 
 
@@ -72,6 +73,7 @@ class KeycloakRealms:
         self._portal, self._logout, self._smtp, self._provisioner = portal_url.rstrip("/"), backchannel_logout, smtp, \
             provisioner
         self._token, self._expires = "", 0.0
+        self._portal_jwks: str | None = None
 
     # --- kimlik --------------------------------------------------------------------------------------------------
     async def _access_token(self) -> str:
@@ -115,10 +117,16 @@ class KeycloakRealms:
             "realm": realm_of(slug), "display_name": display_name, "tenant_id": str(tenant_id),
             "redirect_uris": [f"{self._portal}/api/auth/callback", f"{self._portal}/api/auth/login"],
             "post_logout": f"{self._portal}/*", "backchannel_logout": self._logout,
-            "portal_jwks": json.dumps(self._jwks(), separators=(",", ":"))})
+            "portal_jwks": self._jwks_json()})
         if self._smtp:
             rep["smtpServer"] = self._smtp
         return rep
+
+    def _jwks_json(self) -> str:
+        """Portalın açık anahtarları nesne başına bir kez okunur (toplu eşitlemede realm başına kasa okuması yok)."""
+        if self._portal_jwks is None:
+            self._portal_jwks = json.dumps(self._jwks(), separators=(",", ":"))
+        return self._portal_jwks
 
     async def exists(self, slug: str) -> bool:
         r = await self._call("GET", f"/realms/{realm_of(slug)}", ok=(200, 404, 403))
@@ -155,7 +163,23 @@ class KeycloakRealms:
                         changes.append(f"eşleyici: {wanted['clientId']}/{mapper['name']}")
         changes += await self._sync_roles(realm)
         changes += await self._sync_admin_client(realm)
+        changes += await self._sync_profile(realm)
         return changes
+
+    async def _sync_profile(self, realm: str) -> list[str]:
+        """Ad ve soyad zorunlu değil: kurulumda ve davette yalnızca e-posta bilinir; zorunlu olunca ilk girişte
+        Keycloak profil formu çıkar (ölçüldü). Kişi adını portalda ya da hesap ekranında sonra girer."""
+        path = f"/realms/{realm}/users/profile"
+        config = (await self._call("GET", path)).json()
+        changed = False
+        for attr in config.get("attributes", []):
+            if attr.get("name") in OPTIONAL_PROFILE and attr.get("required"):
+                attr.pop("required")
+                changed = True
+        if changed:
+            await self._call("PUT", path, json=config)
+            return ["profil: ad / soyad isteğe bağlı"]
+        return []
 
     async def _client_id(self, realm: str, client_id: str) -> str:
         found = (await self._call("GET", f"/realms/{realm}/clients", params={"clientId": client_id})).json()

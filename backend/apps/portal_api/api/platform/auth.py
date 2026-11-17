@@ -1,7 +1,7 @@
 from typing import Literal
 from urllib.parse import parse_qs
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from apps.portal_api.api.platform.schemas import FeaturesOut, MeOut, SignupOut, TenantOut
@@ -17,6 +17,7 @@ from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import get_features, get_model_catalog
 from apps.portal_api.wiring.platform import get_auth_service, get_me_service
 from hisar_core.errors import AppError
+from hisar_core.permissions import permissions_for_role
 from modules.platform.domain.session import SessionData
 from modules.platform.services.login import LoginService, LoginStart
 from modules.platform.services.me import MeService
@@ -38,8 +39,12 @@ def _to_idp(start: LoginStart) -> RedirectResponse:
 
 @router.get("/login")
 async def login(request: Request, next: str | None = None, lang: Literal["tr", "en"] = "tr",
+                email: str | None = Query(default=None, max_length=254),
                 auth: LoginService = Depends(get_auth_service)):
-    return _to_idp(await auth.begin_login(next, client_ip(request), register=False, lang=lang))
+    """`email` verilirse kurum bulunur ve kurumun realm'ine gidilir (YT1); yoksa başvuru realm'i."""
+    if email is not None and "@" not in email:
+        raise AppError("validation_error", 422, "Geçerli bir e-posta gir")
+    return _to_idp(await auth.begin_login(next, client_ip(request), register=False, lang=lang, email=email))
 
 
 @router.get("/register")
@@ -105,6 +110,8 @@ async def me(session: SessionData = Depends(current_session), svc: MeService = D
         email_verified=view.email_verified,
         tenant=TenantOut(**view.tenant.__dict__) if view.tenant else None,
         role=view.role,
+        permissions=sorted(session.permissions) if session.realm else sorted(
+            permissions_for_role(view.role.value if view.role else None)),
         signup=SignupOut(tenant_id=view.signup.tenant_id, slug=view.signup.slug, status=view.signup.status)
         if view.signup else None,
         features=FeaturesOut(**features),

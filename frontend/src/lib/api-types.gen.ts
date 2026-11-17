@@ -918,7 +918,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Login */
+        /**
+         * Login
+         * @description `email` verilirse kurum bulunur ve kurumun realm'ine gidilir (YT1); yoksa başvuru realm'i.
+         */
         get: operations["login_auth_login_get"];
         put?: never;
         post?: never;
@@ -6969,6 +6972,11 @@ export interface components {
              *     }
              */
             features: components["schemas"]["FeaturesOut"];
+            /**
+             * Permissions
+             * @default []
+             */
+            permissions: string[];
             role: components["schemas"]["Role"] | null;
             signup: components["schemas"]["SignupOut"] | null;
             tenant: components["schemas"]["TenantOut"] | null;
@@ -11328,6 +11336,7 @@ export interface operations {
             query?: {
                 next?: string | null;
                 lang?: "tr" | "en";
+                email?: string | null;
             };
             header?: never;
             path?: never;

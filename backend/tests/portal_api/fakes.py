@@ -33,7 +33,7 @@ class FakeIdP:
         self._codes: dict[str, tuple[IdentityClaims, str]] = {}
         self.authorized: list[tuple[LoginState, bool]] = []
 
-    def authorization_url(self, login: LoginState, register: bool, lang: str = "tr") -> str:
+    def authorization_url(self, login: LoginState, register: bool, lang: str = "tr", login_hint: str | None = None) -> str:
         self.authorized.append((login, register))
         self.lang = lang
         return f"https://idp.test/auth?state={login.state}&register={register}"
@@ -177,6 +177,10 @@ class FakeWorld:
                                                         TenantStatus.SUSPENDED):
                 return DirectoryEntry(t.id, None, t.status)
         return None
+
+    async def realm_slug_for_email(self, email: str) -> str | None:
+        """Girişte kurum bulma (YT1): testler `realm_emails`e yazar; yoksa başvuru realm'i."""
+        return getattr(self, "realm_emails", {}).get(email)
 
     async def signup_for_subject(self, subject: str) -> DirectoryEntry | None:
         for tid in reversed(list(self.requested_by)):        # son başvuru

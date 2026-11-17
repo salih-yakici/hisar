@@ -9,6 +9,7 @@ from modules.platform.ports.core import (  # noqa: F401
     GuardrailRepository,
     HostResolver,
     IdentityProvider,
+    IdentityProviders,
     LimitHistory,
     LoginStateStore,
     Notifier,

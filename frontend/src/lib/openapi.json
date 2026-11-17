@@ -7802,6 +7802,14 @@
               "semantic_guard": false
             }
           },
+          "permissions": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Permissions",
+            "type": "array"
+          },
           "role": {
             "anyOf": [
               {
@@ -16975,6 +16983,7 @@
     },
     "/auth/login": {
       "get": {
+        "description": "`email` verilirse kurum bulunur ve kurumun realm'ine gidilir (YT1); yoksa başvuru realm'i.",
         "operationId": "login_auth_login_get",
         "parameters": [
           {
@@ -17005,6 +17014,23 @@
               ],
               "title": "Lang",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "email",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 254,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Email"
             }
           }
         ],

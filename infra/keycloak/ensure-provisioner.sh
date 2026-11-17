@@ -20,7 +20,9 @@ if [[ -z "$ID" ]]; then
 fi
 # Gövde dosya olarak (-f -): -s değeri yeniden ayrıştırır ve JWKS dizgisini bozar (ölçüldü)
 ESC=$(printf '%s' "$JWKS" | sed 's/\\/\\\\/g; s/"/\\"/g')
-printf '{"clientAuthenticatorType":"client-jwt","attributes":{"use.jwks.string":"true","jwks.string":"%s","token.endpoint.auth.signing.alg":"RS256"}}' "$ESC" \
+# Hafif erişim belirteci: realm başına yönetici rolleri belirtece girmez, Keycloak yetkiyi sunucuda bakar. Yoksa her
+# açılan realm belirteci büyütür; ~130 realm'de üstbilgi sınırı aşılır (HTTP 431, ölçüldü).
+printf '{"clientAuthenticatorType":"client-jwt","attributes":{"use.jwks.string":"true","jwks.string":"%s","token.endpoint.auth.signing.alg":"RS256","client.use.lightweight.access.token.enabled":"true"}}' "$ESC" \
   | "$K" update "clients/$ID" "${C[@]}" -r master -f -
 SA=$("$K" get "clients/$ID/service-account-user" "${C[@]}" -r master --fields username --format csv --noquotes)
 "$K" add-roles "${C[@]}" -r master --uusername "$SA" --rolename create-realm >/dev/null

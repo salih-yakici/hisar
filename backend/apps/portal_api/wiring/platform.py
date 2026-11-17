@@ -34,7 +34,7 @@ from modules.platform.ports import (
     ApiKeyGateway,
     GuardrailGateway,
     HostResolver,
-    IdentityProvider,
+    IdentityProviders,
     IdentityUsers,
     LoginStateStore,
     RateLimiter,
@@ -60,7 +60,7 @@ from modules.studio.services.skills import SkillsService
 
 def get_auth_service(
     request: Request,
-    idp: IdentityProvider = Depends(get_identity_provider),
+    idp: IdentityProviders = Depends(get_identity_provider),
     sessions: SessionStore = Depends(get_session_store),
     login_states: LoginStateStore = Depends(get_login_state_store),
     directory: TenantDirectory = Depends(get_directory),
@@ -69,7 +69,8 @@ def get_auth_service(
 ) -> LoginService:
     """Portal girişi (M6: tek giriş servisi, kurum üyeliği politikası)."""
     per_minute = request.app.state.limit_defaults[Limit.LOGIN_PER_MINUTE_PER_IP]
-    return LoginService(idp, sessions, login_states, limiter, per_minute, TenantMembership(directory, scope))
+    return LoginService(idp, sessions, login_states, limiter, per_minute, TenantMembership(directory, scope),
+                        resolve_realm=directory.realm_slug_for_email)
 
 
 def get_me_service(

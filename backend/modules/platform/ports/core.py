@@ -33,8 +33,9 @@ from modules.studio.contract import AssistantLookup, GeneralAssistantLookup
 
 
 class IdentityProvider(Protocol):
-    def authorization_url(self, login: LoginState, register: bool, lang: str = "tr") -> str:
-        """lang: giriş sayfasının dili (portalda seçilen; ADR-023)."""
+    def authorization_url(self, login: LoginState, register: bool, lang: str = "tr",
+                          login_hint: str | None = None) -> str:
+        """lang: giriş sayfasının dili (portalda seçilen; ADR-023); login_hint: kurum bulma adımındaki e-posta."""
         ...
 
     async def exchange_code(self, code: str, login: LoginState) -> IdentityClaims:
@@ -45,6 +46,20 @@ class IdentityProvider(Protocol):
 
     async def verify_logout_token(self, token: str) -> LogoutClaims:
         """Arka kanal çıkış token'ı: imza, iss, aud, iat, events, nonce YOK. Geçersizse AppError."""
+        ...
+
+
+class IdentityProviders(Protocol):
+    """Realm başına kimlik sağlayıcı (YT1, ADR-092): başvuru realm'i + kurum realm'leri."""
+
+    base_realm: str
+
+    def for_realm(self, realm: str) -> IdentityProvider:
+        """İzinli realm (başvuru realm'i ya da `t-<kısa ad>`); değilse AppError."""
+        ...
+
+    def realm_of_token(self, token: str) -> str:
+        """İmzası henüz doğrulanmamış belirtecin `iss`'inden izinli realm; değilse AppError."""
         ...
 
 
@@ -88,6 +103,10 @@ class TenantDirectory(Protocol):
     async def tenant_for_subject(self, subject: str) -> DirectoryEntry | None:
         """Kullanıcının üye olduğu onaylanmış kiracı (ADR-015); başvurular dahil değil."""
         ...
+    async def realm_slug_for_email(self, email: str) -> str | None:
+        """Girişte kurum bulma (YT1): kayıtlı kullanıcının ya da doğrulanmış SSO alan adının kurumu (kısa ad)."""
+        ...
+
     async def signup_for_subject(self, subject: str) -> DirectoryEntry | None:
         """Kullanıcının son başvurusu, durumu ne olursa olsun."""
         ...

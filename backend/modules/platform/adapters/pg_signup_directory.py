@@ -22,6 +22,10 @@ class PgTenantDirectory:
             row = (await s.execute(text("SELECT * FROM tenant_for_subject(:s)"), {"s": subject})).first()
         return DirectoryEntry(row.tenant_id, None, TenantStatus(row.status)) if row else None
 
+    async def realm_slug_for_email(self, email: str) -> str | None:
+        async with self._sessions() as s:
+            return (await s.execute(text("SELECT tenant_for_login_email(:e)"), {"e": email})).scalar()
+
     async def signup_for_subject(self, subject: str) -> DirectoryEntry | None:
         async with self._sessions() as s:
             row = (await s.execute(text("SELECT * FROM signup_for_subject(:s)"), {"s": subject})).first()

@@ -11,6 +11,7 @@ const me = (p: Partial<Me>): Me => ({
   email_verified: true,
   tenant: null,
   role: null,
+  permissions: [],
   signup: null,
   features: { chat_streaming: true, code_exec: true, semantic_guard: false, browser: false },
   currency: "TRY",

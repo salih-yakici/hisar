@@ -20,6 +20,10 @@ class SessionData:
     id_token: str = ""
     created_at: float = field(default_factory=time)
     roles: tuple[str, ...] = ()
+    # Kurum realm'iyle girişte (YT1): realm ve belirteçteki izinler — izinlerin kaynağı Keycloak (ANAYASA §7.18).
+    # Boşsa (başvuru realm'i / taşınmamış kurum) izinler veritabanındaki rolden türetilir.
+    realm: str = ""
+    permissions: tuple[str, ...] = ()
 
     def expired(self, now: float, max_age_s: int) -> bool:
         return now - self.created_at >= max_age_s
@@ -28,6 +32,7 @@ class SessionData:
         d = asdict(self)
         d["tenant_id"] = str(self.tenant_id) if self.tenant_id else None
         d["roles"] = list(self.roles)
+        d["permissions"] = list(self.permissions)
         return d
 
     @classmethod
@@ -41,4 +46,6 @@ class SessionData:
             id_token=d.get("id_token", ""),
             created_at=float(d.get("created_at", 0)),   # alan yoksa: eski oturum → hemen süresi dolmuş
             roles=tuple(d.get("roles") or ()),          # alan yoksa (eski oturum): rol yok → yeniden giriş
+            realm=d.get("realm") or "",
+            permissions=tuple(d.get("permissions") or ()),
         )

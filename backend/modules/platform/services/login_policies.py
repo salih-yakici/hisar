@@ -27,6 +27,8 @@ class TenantMembership:
 
     async def open_session(self, claims: IdentityClaims, client_ip: str) -> SessionData:
         tenant_id = await self._resolve_tenant(claims)
+        if claims.realm and tenant_id is not None and str(tenant_id) != (claims.tenant_id or ""):
+            tenant_id = None     # kurum realm'inin iddiası üyelikle uyuşmuyor: hiçbir kuruma bağlanmaz (YT1)
         if tenant_id is not None:
             async with self._scope(tenant_id) as uow:
                 user = await uow.users.touch_login(claims.subject, claims.email)
@@ -36,7 +38,8 @@ class TenantMembership:
                     await uow.audit.append("auth.login", resource=str(user.id), actor_type="user",
                                            user_id=user.id, detail={"ip": client_ip})
         return SessionData(claims.subject, claims.email, claims.email_verified, tenant_id,
-                           idp_session_id=claims.idp_session_id, id_token=claims.id_token)
+                           idp_session_id=claims.idp_session_id, id_token=claims.id_token, realm=claims.realm,
+                           permissions=claims.permissions if claims.realm and tenant_id else ())
 
     async def on_logout(self, session: SessionData, *, backchannel: bool = False) -> None:
         if not session.tenant_id:

@@ -1,5 +1,13 @@
-"""IdentityProvider'ın Keycloak uygulaması (ADR-013): authorization code + PKCE."""
+"""IdentityProvider'ın Keycloak uygulaması (ADR-013): authorization code + PKCE.
+
+Kurum başına realm (YT1, ADR-092): `RealmIdentityProviders` realm başına bir sağlayıcı tutar (JWKS önbelleği realm
+başına). Kurum realm'lerinde istemci kimliği kasada imzalı JWT'dir (private_key_jwt; saklanan sır yok), başvuru
+realm'inde istemci sırrı. Kurum realm'inin belirteci kurumu (`tenant_id`) ve izin rollerini taşır.
+"""
+import re
 import time
+import uuid
+from collections.abc import Awaitable, Callable
 from urllib.parse import urlencode
 
 import httpx
@@ -29,8 +37,12 @@ class KeycloakOIDC:
         post_logout_uri: str,
         scope: str = "openid email profile organization",
         prompt: str | None = None,
+        client_assertion: Callable[[dict], Awaitable[str]] | None = None,
     ) -> None:
+        """`client_assertion` verilirse istemci kimliği kasada imzalı JWT (kurum realm'leri); yoksa istemci sırrı."""
         self._client = client
+        self._assertion = client_assertion
+        self.realm = realm
         self._issuer = f"{public_url}/realms/{realm}"
         self._oidc_public = f"{self._issuer}/protocol/openid-connect"
         self._oidc_internal = f"{internal_url}/realms/{realm}/protocol/openid-connect"
@@ -40,7 +52,8 @@ class KeycloakOIDC:
         self._jwks: jwt.PyJWKSet | None = None
         self._jwks_fetched_at = 0.0
 
-    def authorization_url(self, login: LoginState, register: bool, lang: str = "tr") -> str:
+    def authorization_url(self, login: LoginState, register: bool, lang: str = "tr",
+                          login_hint: str | None = None) -> str:
         params = {
             "client_id": self._client_id,
             "response_type": "code",
@@ -53,6 +66,8 @@ class KeycloakOIDC:
             # Portalda seçilen dil (ADR-023); Keycloak tarayıcı diline düşmesin (docs/10 kural 7)
             "ui_locales": lang if lang in ("tr", "en") else "tr",
         }
+        if login_hint:
+            params["login_hint"] = login_hint
         if register:
             params["prompt"] = "create"
         elif self._prompt:
@@ -75,20 +90,30 @@ class KeycloakOIDC:
             raise AppError(*_INVALID)
         return LogoutClaims(subject=claims.get("sub"), idp_session_id=claims.get("sid"))
 
+    async def _client_auth(self) -> dict:
+        if self._assertion is None:
+            return {"client_id": self._client_id, "client_secret": self._client_secret}
+        now = int(time.time())
+        token = await self._assertion({"iss": self._client_id, "sub": self._client_id, "aud": self._issuer,
+                                       "jti": str(uuid.uuid4()), "iat": now, "exp": now + 60})
+        return {"client_id": self._client_id,
+                "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+                "client_assertion": token}
+
     async def exchange_code(self, code: str, login: LoginState) -> IdentityClaims:
         r = await self._post_token({
             "grant_type": "authorization_code",
             "code": code,
             "redirect_uri": self._redirect_uri,
             "code_verifier": login.code_verifier,
-            "client_id": self._client_id,
-            "client_secret": self._client_secret,
+            **(await self._client_auth()),
         })
         if r.status_code == 400:      # invalid_grant: kod kullanılmış/süresi geçmiş/verifier yanlış
             raise AppError(*_INVALID)
         if r.status_code != 200:
             raise AppError(*_UNAVAILABLE)
-        id_token = r.json().get("id_token", "")
+        body = r.json()
+        id_token = body.get("id_token", "")
         claims = await self._verify(id_token)
         if claims.get("nonce") != login.nonce:
             raise AppError(*_INVALID)
@@ -106,7 +131,26 @@ class KeycloakOIDC:
             amr=tuple(claims.get("amr") or ()),
             idp_alias=claims.get("identity_provider") or None,
             idp_groups=_strings(claims.get("idp_groups")),
+            realm=self.realm,
+            tenant_id=claims.get("tenant_id") or None,
+            permissions=await self._permissions(body.get("access_token", "")),
         )
+
+    async def _permissions(self, access_token: str) -> tuple[str, ...]:
+        """Erişim belirtecindeki hisar-portal istemci rolleri (bileşikler açılmış; YT1). İmza ve yayımcı doğrulanır,
+        istemci bu portal olmalı (azp); izin rolü olmayan (rol:*) adlar elenir."""
+        if self._assertion is None or not access_token:
+            return ()
+        try:
+            key = await self._key(jwt.get_unverified_header(access_token).get("kid"))
+            claims = jwt.decode(access_token, key, algorithms=_ALGORITHMS, issuer=self._issuer,
+                                options={"verify_aud": False, "require": ["exp", "iss"]})
+        except jwt.PyJWTError as exc:
+            raise AppError(*_INVALID) from exc
+        if claims.get("azp") != self._client_id:
+            raise AppError(*_INVALID)
+        roles = (claims.get("resource_access", {}).get(self._client_id) or {}).get("roles") or []
+        return tuple(sorted(r for r in roles if isinstance(r, str) and not r.startswith("rol:")))
 
     async def _verify(self, token: str, require: tuple[str, ...] = ("exp", "iat", "sub", "iss", "aud")) -> dict:
         """İmza (JWKS), iss, aud, exp. Bilinmeyen kid → JWKS bir kez yenilenir (anahtar dönüşümü)."""
@@ -153,3 +197,39 @@ def _strings(value) -> tuple[str, ...]:
     if isinstance(value, str):
         return (value,)
     return tuple(v for v in value if isinstance(v, str)) if isinstance(value, list) else ()
+
+
+_TENANT_REALM = re.compile(r"^t-[a-z0-9][a-z0-9-]{1,62}$")
+
+
+class RealmIdentityProviders:
+    """Realm başına sağlayıcı (YT1): başvuru realm'i (istemci sırrı) + kurum realm'leri (kasada imzalı istemci
+    kimliği). Sağlayıcılar önbellekte (JWKS realm başına korunur). İzinli realm: başvuru realm'i ya da `t-<kısa ad>`."""
+
+    def __init__(self, base: KeycloakOIDC, factory: Callable[[str], KeycloakOIDC]) -> None:
+        self.base_realm = base.realm
+        self._base, self._factory = base, factory
+        self._cache: dict[str, KeycloakOIDC] = {}
+
+    def allowed(self, realm: str) -> bool:
+        return realm == self.base_realm or bool(_TENANT_REALM.match(realm))
+
+    def for_realm(self, realm: str) -> KeycloakOIDC:
+        if not realm or realm == self.base_realm:
+            return self._base
+        if not self.allowed(realm):
+            raise AppError(*_INVALID)
+        if realm not in self._cache:
+            self._cache[realm] = self._factory(realm)
+        return self._cache[realm]
+
+    def realm_of_token(self, token: str) -> str:
+        try:
+            iss = jwt.decode(token, options={"verify_signature": False}).get("iss") or ""
+        except jwt.PyJWTError as exc:
+            raise AppError(*_INVALID) from exc
+        realm = iss.rstrip("/").rsplit("/realms/", 1)[-1] if "/realms/" in iss else ""
+        if not self.allowed(realm):
+            raise AppError(*_INVALID)
+        return realm
+

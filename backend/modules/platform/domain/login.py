@@ -15,14 +15,16 @@ class LoginState:
     nonce: str
     code_verifier: str
     next_path: str
+    realm: str = ""          # girişin başladığı Keycloak realm'i (YT1: kurum başına realm); boş = başvuru realm'i
 
     @classmethod
-    def new(cls, next_path: str | None) -> "LoginState":
+    def new(cls, next_path: str | None, realm: str = "") -> "LoginState":
         return cls(
             state=secrets.token_urlsafe(32),
             nonce=secrets.token_urlsafe(32),
             code_verifier=secrets.token_urlsafe(64),
             next_path=safe_next(next_path),
+            realm=realm,
         )
 
     @property
@@ -46,6 +48,10 @@ class IdentityClaims:
     # Kurum SSO'su (ADR-034): Keycloak'ın oturum notu — dış sağlayıcı yazamaz; yalnızca bu güvenilir
     idp_alias: str | None = None
     idp_groups: tuple[str, ...] = ()     # kurum sağlayıcısının grup talebi (eşleme kurumun ayarında)
+    # Kurum realm'i (YT1, ADR-092): realm'in sabit kurum iddiası ve hisar-portal izin rolleri (bileşiklerden açılmış)
+    realm: str = ""
+    tenant_id: str | None = None
+    permissions: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

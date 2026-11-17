@@ -40,3 +40,19 @@ def test_render_keeps_types_and_drops_comments():
 def test_template_is_not_in_keycloak_import_dir():
     imported = sorted(p.name for p in (INFRA_DIR / "keycloak").glob("*.json"))
     assert imported == ["realm-hisar-ops.json", "realm-hisar.json"]
+
+
+def test_portal_jwks_read_once_per_instance():
+    calls = []
+    realms = KeycloakRealms(None, internal_url="http://kc:8080", public_url="http://kc.test", template=TEMPLATE,
+                            sign_assertion=None, portal_jwks=lambda: calls.append(1) or {"keys": []},
+                            portal_url="https://portal.test", backchannel_logout="http://portal-api/bl")
+    for slug in ("a1", "b2", "c3"):
+        realms.desired(slug, uuid.uuid4(), slug)
+    assert len(calls) == 1
+
+
+def test_provisioner_uses_lightweight_token():
+    # Realm başına yönetici rolü belirtece girerse ~130 realm'de üstbilgi sınırı aşılır (HTTP 431, ölçüldü)
+    script = (INFRA_DIR / "keycloak" / "ensure-provisioner.sh").read_text()
+    assert '"client.use.lightweight.access.token.enabled":"true"' in script

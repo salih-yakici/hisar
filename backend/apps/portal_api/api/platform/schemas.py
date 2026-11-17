@@ -41,6 +41,7 @@ class MeOut(BaseModel):
     email_verified: bool
     tenant: TenantOut | None
     role: Role | None
+    permissions: list[str] = []        # etkin izinler (YT, ADR-092): ön yüz düğmeleri izne göre
     signup: SignupOut | None
     features: FeaturesOut = FeaturesOut()
     currency: str = "TRY"             # fiyat, bütçe ve harcama birimi (models.toml [pricing], ADR-030)

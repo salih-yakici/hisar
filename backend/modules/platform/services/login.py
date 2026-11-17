@@ -7,6 +7,7 @@ politikadadır (`login_policies`): portal (kurum üyeliği, SSO) ya da operatör
 from __future__ import annotations
 
 import hmac
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -14,7 +15,22 @@ from hisar_core.errors import AppError
 from modules.platform.domain.client_ip import rate_bucket
 from modules.platform.domain.login import IdentityClaims, LoginState
 from modules.platform.domain.session import SessionData
-from modules.platform.ports import IdentityProvider, LoginStateStore, RateLimiter, SessionStore
+from modules.platform.ports import IdentityProvider, IdentityProviders, LoginStateStore, RateLimiter, SessionStore
+
+TENANT_REALM_PREFIX = "t-"     # kurum realm'i: t-<kısa ad> (YT1, ADR-092)
+
+
+class _SingleRealm:
+    """Tek realm'li giriş (operatör konsolu): bütün akış aynı sağlayıcıda."""
+
+    def __init__(self, idp: IdentityProvider) -> None:
+        self._idp, self.base_realm = idp, ""
+
+    def for_realm(self, realm: str) -> IdentityProvider:
+        return self._idp
+
+    def realm_of_token(self, token: str) -> str:
+        return ""
 
 
 @dataclass(frozen=True)
@@ -36,17 +52,29 @@ class LoginPolicy(Protocol):
 
 
 class LoginService:
-    def __init__(self, idp: IdentityProvider, sessions: SessionStore, login_states: LoginStateStore,
-                 limiter: RateLimiter, login_per_minute: int, policy: LoginPolicy) -> None:
-        self._idp, self._sessions, self._login_states = idp, sessions, login_states
+    def __init__(self, idp: IdentityProvider | IdentityProviders, sessions: SessionStore,
+                 login_states: LoginStateStore, limiter: RateLimiter, login_per_minute: int, policy: LoginPolicy,
+                 resolve_realm: Callable[[str], Awaitable[str | None]] | None = None) -> None:
+        """`idp`: tek sağlayıcı (operatör) ya da realm başına sağlayıcılar (portal, YT1). `resolve_realm`: e-postadan
+        kurumun kısa adı (girişte kurum bulma; bulamazsa başvuru realm'i)."""
+        self._idps = idp if hasattr(idp, "for_realm") else _SingleRealm(idp)
+        self._sessions, self._login_states = sessions, login_states
         self._limiter, self._login_limit, self._policy = limiter, login_per_minute, policy
+        self._resolve = resolve_realm
 
     async def begin_login(self, next_path: str | None, client_ip: str, *, register: bool = False,
-                          lang: str = "tr") -> LoginStart:
+                          lang: str = "tr", email: str | None = None) -> LoginStart:
         await self._throttle("login", client_ip)
-        login = LoginState.new(next_path)
+        realm = self._idps.base_realm
+        if email and not register and self._resolve is not None:
+            slug = await self._resolve(email.strip().lower())
+            if slug:
+                realm = f"{TENANT_REALM_PREFIX}{slug}"
+        login = LoginState.new(next_path, realm)
         await self._login_states.put(login)
-        return LoginStart(self._idp.authorization_url(login, register=register, lang=lang), login.state)
+        url = self._idps.for_realm(realm).authorization_url(login, register=register, lang=lang,
+                                                             login_hint=email or None)
+        return LoginStart(url, login.state)
 
     async def complete_login(self, code: str, state: str, browser_binding: str | None, client_ip: str,
                              previous_session: str | None = None) -> tuple[str, str]:
@@ -61,7 +89,7 @@ class LoginService:
         login = await self._login_states.pop(state)
         if login is None:
             raise AppError("invalid_login_state", 400, "Giriş oturumu geçersiz veya süresi dolmuş; yeniden dene")
-        claims = await self._idp.exchange_code(code, login)
+        claims = await self._idps.for_realm(login.realm).exchange_code(code, login)
         session = await self._policy.open_session(claims, client_ip)
         if previous_session:     # yeniden girişte eski oturum yaşamaya devam etmesin
             await self._sessions.delete(previous_session)
@@ -80,12 +108,13 @@ class LoginService:
             await self._sessions.delete(session_id)
         if session is not None:
             await self._policy.on_logout(session)
-        return self._idp.logout_url(session.id_token if session else None)
+        idp = self._idps.for_realm(session.realm if session else "")
+        return idp.logout_url(session.id_token if session else None)
 
     async def backchannel_logout(self, logout_token: str) -> int:
         """Keycloak'tan gelen arka kanal çıkışı: o Keycloak oturumuna (yoksa kullanıcıya) bağlı oturumlar silinir
         (Z2). Silinen oturum sayısı."""
-        claims = await self._idp.verify_logout_token(logout_token)
+        claims = await self._idps.for_realm(self._idps.realm_of_token(logout_token)).verify_logout_token(logout_token)
         if claims.idp_session_id:
             revoked = await self._sessions.revoke(idp_session_id=claims.idp_session_id)
         else:

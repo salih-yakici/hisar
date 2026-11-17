@@ -9,7 +9,7 @@ from apps.portal_api.config import get_portal_settings
 from apps.portal_api.views.ports import EmbedSessionStore, ServiceProbe
 from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS
 from apps.portal_api.wiring.transaction import PgTenantScope
-from hisar_core.crypto import Crypto, make_crypto
+from hisar_core.crypto import Crypto, make_crypto, make_signer
 from hisar_core.durable import DbosJobs
 from hisar_core.errors import AppError
 from hisar_core.jobs import JobEvents
@@ -48,7 +48,7 @@ from modules.platform.adapters.call_keys import PlatformCallKeys
 from modules.platform.adapters.dns_resolver import SystemResolver
 from modules.platform.adapters.dns_txt import SystemTxtResolver
 from modules.platform.adapters.keycloak_admin import KeycloakUserAdmin
-from modules.platform.adapters.keycloak_oidc import KeycloakOIDC
+from modules.platform.adapters.keycloak_oidc import KeycloakOIDC, RealmIdentityProviders
 from modules.platform.adapters.litellm_admin import LiteLLMAdmin
 from modules.platform.adapters.litellm_guardrails import LiteLLMGuardrails
 from modules.platform.adapters.litellm_usage import LiteLLMUsage
@@ -66,7 +66,6 @@ from modules.platform.ports import (
     ChatKeyStore,
     GuardrailGateway,
     HostResolver,
-    IdentityProvider,
     IdentityUsers,
     LoginStateStore,
     Notifier,
@@ -85,11 +84,26 @@ from modules.studio.adapters.pg_tables import PgStudioTables
 log = logging.getLogger("hisar.portal")
 
 
-def get_identity_provider(request: Request) -> IdentityProvider:
-    """Uygulama ömrü boyunca tek nesne: JWKS önbelleği istekler arasında korunur (Ö7)."""
+def get_identity_provider(request: Request) -> RealmIdentityProviders:
+    """Uygulama ömrü boyunca tek nesne: realm başına sağlayıcı ve JWKS önbelleği korunur (Ö7, YT1)."""
     if getattr(request.app.state, "oidc", None) is None:
-        request.app.state.oidc = build_identity_provider(request.app.state.http)
+        request.app.state.oidc = build_identity_providers(request.app.state.http)
     return request.app.state.oidc
+
+
+def build_identity_providers(http) -> RealmIdentityProviders:
+    """Başvuru realm'i (istemci sırrı) + kurum realm'leri (kasada imzalı istemci kimliği; YT1, ADR-092)."""
+    s = get_portal_settings()
+    signer = make_signer("portal-client")
+
+    def tenant_realm(realm: str) -> KeycloakOIDC:
+        if signer is None:
+            raise AppError("identity_unavailable", 502, "Kurum realm'i girişi kasa ister (portal-client anahtarı)")
+        return KeycloakOIDC(http, public_url=s.keycloak_public_url, internal_url=s.keycloak_backchannel_url,
+                            realm=realm, client_id="hisar-portal", client_secret="",
+                            redirect_uri=f"{s.portal_api_url}/auth/callback", post_logout_uri=f"{s.portal_url}/",
+                            scope="openid email profile", client_assertion=signer.sign_jwt)
+    return RealmIdentityProviders(build_identity_provider(http), tenant_realm)
 
 
 def build_identity_provider(http) -> KeycloakOIDC:
