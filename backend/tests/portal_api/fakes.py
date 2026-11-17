@@ -991,6 +991,12 @@ class _FakeUsers:
         if u:
             del self._mine()[u.subject]
 
+    async def set_subject(self, user_id: UUID, subject: str) -> None:
+        u = await self.get(user_id)
+        if u:
+            del self._mine()[u.subject]
+            self._mine()[subject] = replace(u, subject=subject)
+
     async def with_role(self, role: Role) -> list[User]:
         return [u for u in self._mine().values() if u.role is role]
 

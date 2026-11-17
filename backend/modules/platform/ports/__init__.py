@@ -32,4 +32,5 @@ from modules.platform.ports.operator import (  # noqa: F401
     ProvisioningLock,
     SsoIdentityAdmin,
     TeamAdmin,
+    TenantRealms,
 )

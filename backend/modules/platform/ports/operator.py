@@ -24,6 +24,23 @@ class OrganizationAdmin(Protocol):
     async def ensure_member(self, org_id: str, user_id: str) -> None: ...
 
 
+class TenantRealms(Protocol):
+    """Kurum başına Keycloak realm'i (YT1, ADR-092) — hepsi idempotent (saga adımları)."""
+
+    async def ensure(self, slug: str, tenant_id: UUID, display_name: str) -> list[str]:
+        """Realm yoksa şablondan açar, her durumda eşitler; değişiklik listesi (değer yok)."""
+        ...
+
+    async def ensure_user(self, slug: str, email: str, roles: tuple[str, ...]) -> tuple[str, bool]:
+        """Kurum realm'inde e-postayla kullanıcı; yoksa açar. Verilen sistem / kurum rollerini atar.
+        (kimlik `sub`, parola belirlemesi gerekiyor mu — parolası yok) döner."""
+        ...
+
+    async def send_setup_email(self, slug: str, subject: str) -> None:
+        """Parola belirleme e-postası (kurum realm'inin teması ve SMTP'siyle)."""
+        ...
+
+
 class SsoIdentityAdmin(Protocol):
     """Kurum kimlik sağlayıcısı Keycloak'ta (ADR-034) — yalnızca ops-api; hepsi idempotent."""
 

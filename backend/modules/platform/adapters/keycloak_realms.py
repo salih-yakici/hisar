@@ -208,5 +208,31 @@ class KeycloakRealms:
             return [f"yönetim istemcisi: +{len(add)}"]
         return []
 
+    async def ensure_user(self, slug: str, email: str, roles: tuple[str, ...]) -> tuple[str, bool]:
+        realm = realm_of(slug)
+        found = (await self._call("GET", f"/realms/{realm}/users",
+                                  params={"email": email, "exact": "true"})).json()
+        if not found:
+            await self._call("POST", f"/realms/{realm}/users", json={
+                "username": email, "email": email, "emailVerified": True, "enabled": True})
+            found = (await self._call("GET", f"/realms/{realm}/users",
+                                      params={"email": email, "exact": "true"})).json()
+        subject = found[0]["id"]
+        if roles:
+            cid = await self._client_id(realm, PORTAL_CLIENT)
+            available = {r["name"]: r for r in (await self._call("GET", f"/realms/{realm}/clients/{cid}/roles")).json()}
+            path = f"/realms/{realm}/users/{subject}/role-mappings/clients/{cid}"
+            have = {r["name"] for r in (await self._call("GET", path)).json()}
+            add = [available[r] for r in roles if r in available and r not in have]
+            if add:
+                await self._call("POST", path, json=add)
+        credentials = (await self._call("GET", f"/realms/{realm}/users/{subject}/credentials")).json()
+        return subject, not any(c.get("type") == "password" for c in credentials)
+
+    async def send_setup_email(self, slug: str, subject: str) -> None:
+        await self._call("PUT", f"/realms/{realm_of(slug)}/users/{subject}/execute-actions-email",
+                         params={"client_id": PORTAL_CLIENT, "redirect_uri": f"{self._portal}/api/auth/login",
+                                 "lifespan": str(7 * 86400)}, json=["UPDATE_PASSWORD"])
+
     async def delete(self, slug: str) -> None:
         await self._call("DELETE", f"/realms/{realm_of(slug)}", ok=(204, 404))

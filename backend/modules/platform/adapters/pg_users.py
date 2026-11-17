@@ -85,6 +85,12 @@ class PgUserRepository:
         )).one()
         return _user(row)
 
+    async def set_subject(self, user_id: UUID, subject: str) -> None:
+        """Kimliği kurum realm'indeki hesaba taşır (YT1: başvuru hisar realm'inde, kurum kendi realm'inde);
+        tenant_members izdüşümünü tetikleyici günceller."""
+        await self._s.execute(text("UPDATE users SET idp_subject = :s WHERE tenant_id = :t AND id = :id"),
+                              {"t": self._tenant_id, "id": user_id, "s": subject})
+
     async def delete(self, user_id: UUID) -> None:
         await self._s.execute(text("DELETE FROM users WHERE tenant_id = :t AND id = :id"),
                               {"t": self._tenant_id, "id": user_id})

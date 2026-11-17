@@ -179,3 +179,47 @@ async def test_zero_capacity_means_unlimited(world, parts):
     for i in range(5):
         _applicant(world, f"kurum-{i}")
         assert (await svc.approve(f"kurum-{i}", "op")).status is TenantStatus.ACTIVE
+
+
+class FakeRealms:
+    """Kurum realm'leri (YT1): realm başına e-posta → kimlik; e-posta gönderimleri sayılır."""
+    def __init__(self, fail_after_user=False):
+        self.realms, self.users, self.emails, self.fail = {}, {}, [], fail_after_user
+
+    async def ensure(self, slug, tenant_id, display_name):
+        self.realms[slug] = tenant_id
+        return []
+
+    async def ensure_user(self, slug, email, roles):
+        key = (slug, email)
+        self.users.setdefault(key, (f"t-{slug}-{len(self.users)}", roles))
+        return self.users[key][0], True             # parola henüz belirlenmedi
+
+    async def send_setup_email(self, slug, subject):
+        if self.fail:
+            self.fail = False
+            raise AppError("identity_unavailable", 502, "Kimlik sağlayıcıya ulaşılamıyor")
+        self.emails.append((slug, subject))
+
+
+async def test_realm_path_creates_realm_owner_and_moves_subject(world, parts):
+    orgs, teams, lock = parts
+    realms = FakeRealms()
+    svc = ProvisioningService(world, world, orgs, teams, lock, CAPACITY, realms=realms)
+    t = _applicant(world)
+    assert (await svc.approve("kurum", "op")).status is TenantStatus.ACTIVE
+    subject, roles = realms.users[("kurum", next(iter(world.users[t.id].values())).email)]
+    assert realms.realms["kurum"] == t.id and roles == ("rol:owner",)
+    assert list(world.users[t.id]) == [subject]                 # kimlik kurum realm'indeki hesaba taşındı
+    assert realms.emails == [("kurum", subject)] and orgs.members == {}     # organizasyon yolu kullanılmadı
+
+
+async def test_realm_path_resume_resends_setup_email_until_password_set(world, parts):
+    orgs, teams, lock = parts
+    realms = FakeRealms(fail_after_user=True)
+    svc = ProvisioningService(world, world, orgs, teams, lock, CAPACITY, realms=realms)
+    _applicant(world)
+    with pytest.raises(AppError):
+        await svc.approve("kurum", "op")                         # hesap açıldı, e-posta gönderilemedi
+    assert (await svc.resume("kurum", "op")).status is TenantStatus.ACTIVE
+    assert len(realms.emails) == 1 and len(realms.users) == 1  # aynı hesap; parolasız olduğu için e-posta yeniden

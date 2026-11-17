@@ -102,6 +102,7 @@ def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> Prov
         LiteLLMAdmin(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key,
                      models=catalog(s.models_file, s.model_backend)),
         PgProvisioningLock(app_engine), load_defaults(s.limits_file),
+        realms=build_realms(http) if make_signer("ops-provisioner") is not None else None,   # YT1: kurum realm'i
     )
 
 
