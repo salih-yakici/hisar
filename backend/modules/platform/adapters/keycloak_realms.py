@@ -22,20 +22,14 @@ import httpx
 
 from hisar_core.errors import AppError
 from hisar_core.permissions import CATALOG, SYSTEM_ROLES
+from modules.platform.adapters.keycloak_realm_users import PORTAL_CLIENT, SYSTEM_ROLE_PREFIX, RealmUserOps, realm_of
 
 log = logging.getLogger(__name__)
-PORTAL_CLIENT = "hisar-portal"
 ADMIN_CLIENT = "hisar-realm-admin"
-SYSTEM_ROLE_PREFIX = "rol:"
 # Kurum yönetim istemcisinin bu realm'deki yetkisi (realm-management istemci rolleri)
 ADMIN_CLIENT_ROLES = ("manage-users", "view-users", "query-users", "query-groups", "view-clients")
 OPTIONAL_PROFILE = ("firstName", "lastName")
 _UNAVAILABLE = ("identity_unavailable", 502, "Kimlik sağlayıcıya ulaşılamıyor")
-
-
-def realm_of(slug: str) -> str:
-    """Kurumun realm adı: kısa ad değişmez (ADR-034), realm adı da."""
-    return f"t-{slug}"
 
 
 def system_roles() -> dict[str, list[str]]:
@@ -62,7 +56,7 @@ def render(template: dict, values: dict[str, Any]) -> dict:
     return walk(template)
 
 
-class KeycloakRealms:
+class KeycloakRealms(RealmUserOps):
     def __init__(self, client: httpx.AsyncClient, *, internal_url: str, public_url: str, template: Path,
                  sign_assertion: Callable[[dict], Awaitable[str]], portal_jwks: Callable[[], dict],
                  portal_url: str, backchannel_logout: str, smtp: dict | None = None,
@@ -110,6 +104,10 @@ class KeycloakRealms:
                                                               "status": r.status_code})
             raise AppError(*_UNAVAILABLE)
         return r
+
+    async def _admin(self, realm: str, method: str, path: str, ok: tuple[int, ...] = (200, 201, 204),
+                     **kw) -> httpx.Response:
+        return await self._call(method, path, ok, **kw)       # provisioner kendi açtığı bütün realm'leri yönetir
 
     # --- realm ---------------------------------------------------------------------------------------------------
     def desired(self, slug: str, tenant_id: UUID, display_name: str) -> dict:
@@ -231,32 +229,6 @@ class KeycloakRealms:
             await self._call("POST", path, json=add)
             return [f"yönetim istemcisi: +{len(add)}"]
         return []
-
-    async def ensure_user(self, slug: str, email: str, roles: tuple[str, ...]) -> tuple[str, bool]:
-        realm = realm_of(slug)
-        found = (await self._call("GET", f"/realms/{realm}/users",
-                                  params={"email": email, "exact": "true"})).json()
-        if not found:
-            await self._call("POST", f"/realms/{realm}/users", json={
-                "username": email, "email": email, "emailVerified": True, "enabled": True})
-            found = (await self._call("GET", f"/realms/{realm}/users",
-                                      params={"email": email, "exact": "true"})).json()
-        subject = found[0]["id"]
-        if roles:
-            cid = await self._client_id(realm, PORTAL_CLIENT)
-            available = {r["name"]: r for r in (await self._call("GET", f"/realms/{realm}/clients/{cid}/roles")).json()}
-            path = f"/realms/{realm}/users/{subject}/role-mappings/clients/{cid}"
-            have = {r["name"] for r in (await self._call("GET", path)).json()}
-            add = [available[r] for r in roles if r in available and r not in have]
-            if add:
-                await self._call("POST", path, json=add)
-        credentials = (await self._call("GET", f"/realms/{realm}/users/{subject}/credentials")).json()
-        return subject, not any(c.get("type") == "password" for c in credentials)
-
-    async def send_setup_email(self, slug: str, subject: str) -> None:
-        await self._call("PUT", f"/realms/{realm_of(slug)}/users/{subject}/execute-actions-email",
-                         params={"client_id": PORTAL_CLIENT, "redirect_uri": f"{self._portal}/api/auth/login",
-                                 "lifespan": str(7 * 86400)}, json=["UPDATE_PASSWORD"])
 
     async def delete(self, slug: str) -> None:
         await self._call("DELETE", f"/realms/{realm_of(slug)}", ok=(204, 404))

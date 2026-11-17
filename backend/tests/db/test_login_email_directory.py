@@ -47,3 +47,23 @@ async def test_verified_live_sso_domain_finds_tenant(migrated):
         found = (await c.execute(text("SELECT tenant_for_login_email(:e)"), {"e": f"yeni@{domain}"})).scalar()
     await app.dispose()
     assert found == slug
+
+
+async def test_same_email_cannot_join_second_tenant(migrated):
+    """0099: kurum başına realm'de kişinin her kurumda ayrı `sub`'ı olur; e-posta kurumlar arası tekil (ADR-015)."""
+    import pytest
+    from sqlalchemy.exc import IntegrityError
+
+    a, b = f"tek-{uuid.uuid4().hex[:6]}", f"iki-{uuid.uuid4().hex[:6]}"
+    email = f"Ortak@{a}.test"
+    su = await _engine(migrated, "hisar")
+    async with su.begin() as c:
+        ids = [(await c.execute(text("INSERT INTO tenants (id, name, slug, status) VALUES (gen_random_uuid(), :s, :s, "
+                                     "'active') RETURNING id"), {"s": s})).scalar_one() for s in (a, b)]
+        await c.execute(text("INSERT INTO users (tenant_id, idp_subject, email, role) VALUES (:t, :sub, :e, 'member')"),
+                        {"t": ids[0], "sub": f"kc-{a}", "e": email})
+    with pytest.raises(IntegrityError, match="tenant_members_email_key"):
+        async with su.begin() as c:
+            await c.execute(text("INSERT INTO users (tenant_id, idp_subject, email, role) "
+                                 "VALUES (:t, :sub, :e, 'member')"), {"t": ids[1], "sub": f"kc-{b}", "e": email.lower()})
+    await su.dispose()

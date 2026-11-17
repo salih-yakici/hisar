@@ -122,14 +122,14 @@ DELETE /api-keys/{id}                        (admin)
   403; başka kiracının kaynağı → 404.
 - Kullanıcılar (ADR-015): üyelik yalnızca davetle. `owner` rolünü yalnızca owner
   verir, değiştirir veya kaldırır; son owner düşürülemez/silinemez (`last_owner`).
-  `groups`: en fazla 20, her biri `^[a-z0-9][a-z0-9_-]{0,40}$`. Davet edilen
-  Keycloak'ta yoksa hesap açılır ve parola belirleme + e-posta doğrulama e-postası
-  gider; e-postası doğrulanmış hesap varsa yalnızca üyelik eklenir. **Doğrulanmamış
-  hesap varsa** (security Y1: kayıt herkese açık, saldırgan kurbanın adresiyle önceden
-  hesap açmış olabilir) parolası silinir, oturumları kapatılır ve kurulum e-postası
-  gönderilir — hesap gerçek sahibine devredilir. Doğrulanmamış e-postalı token hiçbir
-  kiracıya bağlanmaz. Silme Keycloak hesabını silmez, üyeliği
-  kaldırır; açık oturumlar bir sonraki istekte düşer.
+  `groups`: en fazla 20, her biri `^[a-z0-9][a-z0-9_-]{0,40}$`. **Hesap ve sistem rolü
+  kurumun Keycloak realm'inde** (YT1, ADR-092; portalın `hisar-realm-admin` kimliği,
+  yalnızca o realm): davet edilen yoksa hesap açılır, `rol:<rol>` atanır, parolası yoksa
+  parola belirleme e-postası (kurum realm'inin teması) gider. Kurum realm'inde kendi
+  kendine kayıt kapalı; hesabı yalnızca kurulum ve davet açar (eski Y1 devralma riski
+  yok). Rol değişikliği önce Keycloak'a yazılır ve kişinin oturumları kapanır (izinler
+  belirteçte; arka kanal çıkışı portal oturumunu siler). Silme üyeliği kaldırır ve
+  hesabı kurum realm'inden siler.
 - `POST /users` kısıtları (security Y5, docs/11): kiracı başına günlük
   `invites_per_day` (aşılırsa `rate_limited`) ve toplam `users_per_tenant`
   (`user_limit_reached`). İkisi de Keycloak'a dokunmadan önce denetlenir: reddedilen
@@ -140,6 +140,8 @@ DELETE /api-keys/{id}                        (admin)
   her deneme denetim kaydına (`user.invited` başarılıysa) düşer. Alternatif — sessizce
   başarı dönmek — ADR-015'in "bir kişi tek kiracıda" kuralını kullanıcıya açıklayamaz;
   davet eden neden kişinin gelmediğini bilemez. Toplu tarama günlük sınırla pratik değil.
+  Realm başına ayrı hesapla kural e-postayla korunur (`tenant_members.email_lower` tekil,
+  göç 0099); bu durumda kurum realm'inde açılan hesap silinir.
 
 ### Koleksiyonlar ve dokümanlar (1.3)
 

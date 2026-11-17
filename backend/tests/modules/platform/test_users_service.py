@@ -37,13 +37,14 @@ def _as(tenant, subject, role):
 async def test_invite_new_account_sends_setup_email(svc, world, ids, acme):
     u = await svc.invite(_as(acme, "kc-admin", Role.ADMIN), " Yeni@Acme.Test ", Role.MEMBER, ["hukuk"])
     assert u.email == "yeni@acme.test" and u.groups == ("hukuk",)
-    assert ids.emails_sent == [u.subject]
+    assert ids.accounts[("acme", "yeni@acme.test")] == u.subject           # kurumun realm'inde (YT1)
+    assert ids.roles[u.subject] == "member" and ids.emails_sent == [u.subject]
     assert world.audit[-1][1] == "user.invited"
     assert world.audit_users[len(world.audit) - 1] == world.users[acme.id]["kc-admin"].id     # yapan (Y11)
 
 
 async def test_invite_existing_account_no_email(svc, ids, acme):
-    ids.existing("var@acme.test")
+    ids.existing("acme", "var@acme.test")
     await svc.invite(_as(acme, "kc-admin", Role.ADMIN), "var@acme.test", Role.MEMBER, [])
     assert ids.emails_sent == []
 
@@ -65,11 +66,14 @@ async def test_owner_can_create_owner(svc, acme):
 
 
 async def test_person_in_other_tenant_rejected(svc, world, ids, acme):
+    """Kişi tek kurumda (ADR-015, 0099): realm'ler ayrı hesap açsa da e-posta kurumlar arası tekil; bu realm'de
+    açılan hesap silinir, e-posta gitmez."""
     other = world.add_tenant("globex")
-    world.add_user(other, ids.existing("ortak@x.test"))
+    world.add_user(other, ids.existing("globex", "ortak@x.test"), email="ortak@x.test")
     with pytest.raises(AppError) as exc:
         await svc.invite(_as(acme, "kc-admin", Role.ADMIN), "ortak@x.test", Role.MEMBER, [])
     assert exc.value.code == "user_in_other_tenant"
+    assert ids.removed == ["kc-acme-ortak"] and ids.emails_sent == []
 
 
 @pytest.mark.parametrize("groups", [["Hukuk"], ["a b"], ["-x"], [f"g{i}" for i in range(21)]])
@@ -95,25 +99,27 @@ async def test_admin_cannot_touch_owner(svc, world, acme):
     assert exc.value.code == "forbidden"
 
 
-async def test_update_groups_only_keeps_role(svc, world, acme):
+async def test_update_groups_only_keeps_role(svc, world, ids, acme):
     member = world.users[acme.id]["kc-member"]
     u = await svc.update(_as(acme, "kc-admin", Role.ADMIN), member.id, None, ["ik", "ik"])
-    assert u.role is Role.MEMBER and u.groups == ("ik",)
+    assert u.role is Role.MEMBER and u.groups == ("ik",) and ids.roles == {} and ids.logouts == []
 
 
-async def test_role_change_audit_keeps_old_role_and_actor(svc, world, acme):
+async def test_role_change_audit_keeps_old_role_and_actor(svc, world, ids, acme):
     """Y11: user.updated eski rolü ve işlemi yapanın user_id'sini taşır."""
     member = world.users[acme.id]["kc-member"]
     await svc.update(_as(acme, "kc-admin", Role.ADMIN), member.id, Role.ADMIN, None)
     _, action, _, detail = world.audit[-1]
     assert (action, detail["role"], detail["from_role"]) == ("user.updated", "admin", "member")
+    assert ids.roles["kc-member"] == "admin" and ids.logouts == ["kc-member"]   # Keycloak'ta, oturum kapanır
     assert world.audit_users[len(world.audit) - 1] == world.users[acme.id]["kc-admin"].id
 
 
-async def test_remove_member(svc, world, acme):
+async def test_remove_member(svc, world, ids, acme):
     member = world.users[acme.id]["kc-member"]
     await svc.remove(_as(acme, "kc-admin", Role.ADMIN), member.id)
     assert "kc-member" not in world.users[acme.id] and world.audit[-1][1] == "user.removed"
+    assert ids.removed == ["kc-member"]                                    # hesap kurum realm'inden silinir
     assert world.audit_users[len(world.audit) - 1] == world.users[acme.id]["kc-admin"].id
 
 
@@ -128,14 +134,6 @@ async def test_other_tenants_user_is_not_found(svc, world, acme):
     assert "kc-yabanci" in world.users[other.id]
 
 
-async def test_unverified_preexisting_account_is_reclaimed_not_bound_as_is(svc, ids, acme):
-    """Y1: saldırgan kurbanın adresiyle önceden kayıt olduysa hesap sıfırlanır ve
-    kurulum e-postası gerçek adrese gider."""
-    attacker_kc = ids.existing("ali@acme.test", verified=False)
-    u = await svc.invite(_as(acme, "kc-admin", Role.ADMIN), "ali@acme.test", Role.ADMIN, [])
-    assert ids.reclaimed == [attacker_kc] and ids.emails_sent == [attacker_kc] and u.subject == attacker_kc
-
-
 # --- security Y5: davet kısıtları (docs/03, docs/11) ---
 
 async def test_user_limit_rejects_before_touching_keycloak(svc, world, ids, acme):
@@ -143,7 +141,7 @@ async def test_user_limit_rejects_before_touching_keycloak(svc, world, ids, acme
     with pytest.raises(AppError) as e:
         await svc.invite(_as(acme, "kc-admin", Role.ADMIN), "dorduncu@acme.test", Role.MEMBER, [])
     assert e.value.code == "user_limit_reached" and e.value.status == 409
-    assert ids.emails_sent == [] and "dorduncu@acme.test" not in ids.accounts
+    assert ids.emails_sent == [] and ("acme", "dorduncu@acme.test") not in ids.accounts
 
 
 async def test_invites_per_day_is_per_tenant(svc, world, ids, acme):
@@ -151,7 +149,7 @@ async def test_invites_per_day_is_per_tenant(svc, world, ids, acme):
         await svc.invite(_as(acme, "kc-admin", Role.ADMIN), f"k{i}@acme.test", Role.MEMBER, [])
     with pytest.raises(AppError) as e:
         await svc.invite(_as(acme, "kc-admin", Role.ADMIN), "fazla@acme.test", Role.MEMBER, [])
-    assert e.value.code == "rate_limited" and "fazla@acme.test" not in ids.accounts
+    assert e.value.code == "rate_limited" and ("acme", "fazla@acme.test") not in ids.accounts
 
     other = world.add_tenant("baska")
     world.add_user(other, "kc-o2", role=Role.OWNER)

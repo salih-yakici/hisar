@@ -70,7 +70,7 @@ class PgUserRepository:
                 )).one()
         except IntegrityError as exc:
             constraint = str(exc.orig)
-            if "tenant_members_pkey" in constraint:
+            if "tenant_members_pkey" in constraint or "tenant_members_email_key" in constraint:
                 raise AppError("user_in_other_tenant", 409, "Bu kişi başka bir kurumun üyesi") from None
             if "users_tenant_id_email_key" in constraint or "users_tenant_id_idp_subject_key" in constraint:
                 raise AppError("user_exists", 409, "Bu kullanıcı zaten kurumda") from None

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -9,6 +10,8 @@ from modules.platform.contract import User, UserRemoved, normalize_groups
 from modules.platform.domain.users import ensure_not_last_owner, require_can_assign
 from modules.platform.ports import IdentityUsers, PlatformScope, RateLimiter
 
+log = logging.getLogger(__name__)
+
 
 async def actor_user_id(uow, actor: Principal) -> UUID | None:
     """Denetim kaydının `user_id`'si: işlemi yapan kullanıcı (security Y11); kurumda değilse (operatör) None."""
@@ -16,7 +19,8 @@ async def actor_user_id(uow, actor: Principal) -> UUID | None:
     return me.id if me else None
 
 class UsersService:
-    """Kiracı üyeleri (ADR-015): üyelik yalnızca davetle, doğruluk kaynağı users tablosu."""
+    """Kiracı üyeleri (ADR-015): üyelik yalnızca davetle. Hesap ve sistem rolü kurumun Keycloak realm'inde (YT1,
+    ADR-092; izinlerin kaynağı), üyelik ve gruplar users tablosunda; rol değişikliği önce Keycloak'a yazılır."""
 
     def __init__(self, scope: PlatformScope, identities: IdentityUsers, limiter: RateLimiter) -> None:
         self._scope, self._identities, self._limiter = scope, identities, limiter
@@ -30,14 +34,21 @@ class UsersService:
         groups_ = normalize_groups(groups)
         email = email.strip().lower()
         await self._check_invite_limits(actor)   # Keycloak'tan ÖNCE: reddedilen davet hesap açmaz, e-posta atmaz
-        keycloak_id, needs_setup = await self._identities.ensure_user(email)
-        async with self._scope(actor.tenant_id) as uow:
-            user = await uow.users.create(keycloak_id, email, role, groups_)
-            await uow.audit.append("user.invited", resource=str(user.id), actor_type="user",
-                                   user_id=await actor_user_id(uow, actor),
-                                   detail={"by": actor.subject, "role": role.value, "setup_email": needs_setup})
-        if needs_setup:   # yeni ya da sıfırlanmış hesap; doğrulanmış var olan hesaba yalnızca üyelik eklenir
-            await self._identities.send_setup_email(keycloak_id)
+        slug = await self._slug(actor)
+        keycloak_id, needs_setup = await self._identities.ensure_user(slug, email, verified=False)
+        await self._identities.set_role(slug, keycloak_id, role.value)
+        try:
+            async with self._scope(actor.tenant_id) as uow:
+                user = await uow.users.create(keycloak_id, email, role, groups_)
+                await uow.audit.append("user.invited", resource=str(user.id), actor_type="user",
+                                       user_id=await actor_user_id(uow, actor),
+                                       detail={"by": actor.subject, "role": role.value, "setup_email": needs_setup})
+        except AppError as exc:
+            if exc.code == "user_in_other_tenant":   # bu realm'de açılan hesap sahipsiz kalmasın
+                await self._identities.remove(slug, keycloak_id)
+            raise
+        if needs_setup:   # parolası olmayan hesap (yeni ya da kurulumu bitmemiş)
+            await self._identities.send_setup_email(slug, keycloak_id)
         return user
 
     async def update(self, actor: Principal, user_id: UUID, role: Role | None, groups: list[str] | None) -> User:
@@ -46,6 +57,8 @@ class UsersService:
             new_role = role or user.role
             require_can_assign(actor, new_role, user.role)
             ensure_not_last_owner(await uow.users.lock_owners(), user.role, new_role)
+            if new_role is not user.role:   # Keycloak önce: başarısızsa işlem geri alınır, iki taraf ayrışmaz
+                await self._identities.set_role((await uow.tenants.get()).slug, user.subject, new_role.value)
             updated = await uow.users.update(
                 user_id, new_role, normalize_groups(groups) if groups is not None else user.groups
             )
@@ -66,6 +79,16 @@ class UsersService:
             await uow.events.publish(UserRemoved(actor.tenant_id, user.subject, user_id))
             await uow.audit.append("user.removed", resource=str(user_id), actor_type="user", user_id=by,
                                    detail={"by": actor.subject})
+            slug = (await uow.tenants.get()).slug
+        # Üyelik kalktı (giriş artık reddedilir); hesabın realm'den silinmesi sonra — olmazsa yeniden denenebilir
+        try:
+            await self._identities.remove(slug, user.subject)
+        except AppError:
+            log.warning("users.identity_remove_failed", extra={"tenant_id": str(actor.tenant_id)})
+
+    async def _slug(self, actor: Principal) -> str:
+        async with self._scope(actor.tenant_id) as uow:
+            return (await uow.tenants.get()).slug
 
     async def _check_invite_limits(self, actor: Principal) -> None:
         """security Y5 (docs/03, docs/11). Toplam sayı yarışa açık bir üst sınırdır; kesinlik gerekmez."""

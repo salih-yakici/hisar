@@ -159,8 +159,8 @@ class FakeWorld:
             self.requested_by[t.id] = requested_by
         return t
 
-    def add_user(self, tenant: Tenant, subject: str, role=Role.MEMBER, groups=()) -> User:
-        u = User(uuid4(), tenant.id, subject, f"{subject}@test", role, tuple(groups))
+    def add_user(self, tenant: Tenant, subject: str, role=Role.MEMBER, groups=(), email: str | None = None) -> User:
+        u = User(uuid4(), tenant.id, subject, email or f"{subject}@test", role, tuple(groups))
         self.users[tenant.id][subject] = u
         return u
 
@@ -977,8 +977,9 @@ class _FakeUsers:
         return list(self._mine().values())
 
     async def create(self, subject: str, email: str, role: Role, groups=()) -> User:
-        if any(subject in us for tid, us in self._w.users.items() if tid != self._t):
-            raise AppError("user_in_other_tenant", 409, "x")     # tenant_members PK
+        if any(subject in us or any(u.email == email.lower() for u in us.values())
+               for tid, us in self._w.users.items() if tid != self._t):
+            raise AppError("user_in_other_tenant", 409, "x")     # tenant_members PK / e-posta tekil (0099)
         if subject in self._mine() or any(u.email == email for u in self._mine().values()):
             raise AppError("user_exists", 409, "x")
         u = User(uuid4(), self._t, subject, email, role, tuple(groups))
@@ -1611,30 +1612,39 @@ def claims(subject: str, *orgs: str, verified: bool = True, sid: str | None = No
 
 
 class FakeIdentityUsers:
-    """IdentityUsers: e-posta → Keycloak id; hangi hesap için e-posta gittiğini kaydeder."""
+    """IdentityUsers (YT1): kurum realm'i başına hesaplar; rol, çıkış, silme ve kurulum e-postası kaydedilir."""
 
     def __init__(self) -> None:
-        self.accounts: dict[str, str] = {}
-        self.unverified: set[str] = set()
-        self.reclaimed: list[str] = []
+        self.accounts: dict[tuple[str, str], str] = {}      # (kısa ad, e-posta) → sub
+        self.with_password: set[str] = set()
+        self.roles: dict[str, str] = {}                      # sub → sistem rolü
+        self.logouts: list[str] = []
+        self.removed: list[str] = []
         self.emails_sent: list[str] = []
 
-    def existing(self, email: str, verified: bool = True) -> str:
-        self.accounts[email] = f"kc-{email.split('@')[0]}"
-        if not verified:
-            self.unverified.add(email)
-        return self.accounts[email]
+    def existing(self, slug: str, email: str) -> str:
+        """Kurum realm'inde parolasını belirlemiş hesap."""
+        sub = self.accounts.setdefault((slug, email), f"kc-{slug}-{email.split('@')[0]}")
+        self.with_password.add(sub)
+        return sub
 
-    async def ensure_user(self, email: str) -> tuple[str, bool]:
-        if email in self.accounts and email not in self.unverified:
-            return self.accounts[email], False
-        if email in self.accounts:          # Y1: doğrulanmamış hesap sıfırlanır
-            self.reclaimed.append(self.accounts[email])
-            return self.accounts[email], True
-        return self.existing(email), True
+    async def ensure_user(self, slug: str, email: str, roles=(), verified: bool = True) -> tuple[str, bool]:
+        sub = self.accounts.setdefault((slug, email), f"kc-{slug}-{email.split('@')[0]}")
+        return sub, sub not in self.with_password
 
-    async def send_setup_email(self, user_id: str) -> None:
-        self.emails_sent.append(user_id)
+    async def set_role(self, slug: str, subject: str, role: str) -> bool:
+        changed = self.roles.get(subject) != role
+        self.roles[subject] = role
+        if changed:
+            self.logouts.append(subject)
+        return changed
+
+    async def send_setup_email(self, slug: str, subject: str) -> None:
+        self.emails_sent.append(subject)
+
+    async def remove(self, slug: str, subject: str) -> None:
+        self.removed.append(subject)
+        self.accounts = {k: v for k, v in self.accounts.items() if v != subject}
 
 
 class FakeApiKeyGateway:

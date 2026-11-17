@@ -47,8 +47,8 @@ from modules.marketplace.services.catalog import MarketplaceService
 from modules.platform.adapters.call_keys import PlatformCallKeys
 from modules.platform.adapters.dns_resolver import SystemResolver
 from modules.platform.adapters.dns_txt import SystemTxtResolver
-from modules.platform.adapters.keycloak_admin import KeycloakUserAdmin
 from modules.platform.adapters.keycloak_oidc import KeycloakOIDC, RealmIdentityProviders
+from modules.platform.adapters.keycloak_realm_users import KeycloakRealmUsers
 from modules.platform.adapters.litellm_admin import LiteLLMAdmin
 from modules.platform.adapters.litellm_guardrails import LiteLLMGuardrails
 from modules.platform.adapters.litellm_usage import LiteLLMUsage
@@ -171,13 +171,14 @@ def get_notifier() -> Notifier:
 
 
 def get_identity_users(request: Request) -> IdentityUsers:
-    s = get_portal_settings()
-    return KeycloakUserAdmin(
-        request.app.state.http,
-        internal_url=s.keycloak_backchannel_url, realm=s.keycloak_realm,
-        client_id=s.kc_users_client_id, client_secret=s.kc_users_client_secret or "",
-        portal_client_id=s.kc_portal_client_id, redirect_uri=f"{s.portal_api_url}/auth/login",
-    )
+    """Kurum realm'inin kullanıcıları (YT1): uygulama ömrü boyunca tek nesne, realm başına belirteç önbelleği."""
+    if getattr(request.app.state, "realm_users", None) is None:
+        s = get_portal_settings()
+        signer = make_signer("portal-client")
+        request.app.state.realm_users = KeycloakRealmUsers(
+            request.app.state.http, internal_url=s.keycloak_backchannel_url, public_url=s.keycloak_public_url,
+            portal_url=s.portal_url, sign_assertion=signer.sign_jwt if signer else None)
+    return request.app.state.realm_users
 
 
 def get_api_key_gateway(request: Request) -> ApiKeyGateway:

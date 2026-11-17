@@ -105,15 +105,24 @@ class OpsDirectory(Protocol):
 
 
 class IdentityUsers(Protocol):
-    """Keycloak kullanıcıları — yalnızca manage-users (hisar-users istemcisi, ADR-015)."""
+    """Kurum realm'inin kullanıcıları (YT1, ADR-092) — portalda `hisar-realm-admin` (yalnızca o realm). Kurum
+    realm'inde kendi kendine kayıt kapalı: hesabı yalnızca kurulum ve davet açar (eski Y1 devralma riski yok)."""
 
-    async def ensure_user(self, email: str) -> tuple[str, bool]:
-        """E-postayla bulur, yoksa oluşturur. (keycloak_id, kurulum_e-postası_gereksin_mi).
-        Doğrulanmamış var olan hesap sıfırlanır ve gerçek sahibine devredilir (security Y1)."""
+    async def ensure_user(self, slug: str, email: str, roles: tuple[str, ...] = (),
+                          verified: bool = True) -> tuple[str, bool]:
+        """E-postayla bulur, yoksa açar. (kimlik `sub`, kurulum e-postası gerekiyor mu — parolası yok)."""
         ...
 
-    async def send_setup_email(self, user_id: str) -> None:
-        """Parola belirleme + e-posta doğrulama bağlantısı (Keycloak e-postası)."""
+    async def set_role(self, slug: str, subject: str, role: str) -> bool:
+        """Tek sistem rolü (`rol:<role>`); değiştiyse oturumları kapanır (izinler belirteçte). Değişti mi."""
+        ...
+
+    async def send_setup_email(self, slug: str, subject: str) -> None:
+        """Parola belirleme bağlantısı (kurum realm'inin teması ve SMTP'siyle)."""
+        ...
+
+    async def remove(self, slug: str, subject: str) -> None:
+        """Kurumdan çıkarma: hesap yalnızca bu realm'de, silinir."""
         ...
 
 

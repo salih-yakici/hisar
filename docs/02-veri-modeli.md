@@ -133,9 +133,14 @@ sorar (hepsi `SECURITY DEFINER`, sahibi `hisar_owner`, `search_path` sabit):
 ```sql
 CREATE TABLE tenant_members (            -- RLS YOK; hisar_app doğrudan okuyamaz
   idp_subject  text PRIMARY KEY,         -- bir kullanıcı tek kiracıda
-  tenant_id    uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE
+  tenant_id    uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  email_lower  text                      -- 0098 (girişte kurum bulma); 0099: tekil
 );
+CREATE UNIQUE INDEX tenant_members_email_key ON tenant_members (email_lower);
 ```
+
+Kurum başına realm'de (YT1) kişinin her kurumda ayrı `sub`'ı olur; "bir kişi tek kurumda"
+kuralını (ADR-015) e-posta tekilliği taşır, ihlal `user_in_other_tenant`.
 
 `users` üzerindeki tetikleyici (SECURITY DEFINER) besler; elle yazılmaz.
 `tenant_for_subject(sub)` → `(tenant_id, status)`, yalnızca `active`,

@@ -1,4 +1,4 @@
-"""Keycloak yönetim API'si adaptörleri: organizasyonlar (operatör) ve kullanıcılar (web)."""
+"""Keycloak yönetim API'si adaptörleri: organizasyonlar (operatör)."""
 import time
 from uuid import UUID
 
@@ -166,68 +166,3 @@ class KeycloakAdmin(_ServiceAccount):
         if r.status_code != 200:
             raise AppError(*_UNAVAILABLE)
         return next((o for o in r.json() if o.get("alias") == alias), None)
-
-
-class KeycloakUserAdmin(_ServiceAccount):
-    """IdentityUsers — hisar-users (yalnızca manage-users), portal-api web süreci (ADR-015)."""
-
-    def __init__(self, client: httpx.AsyncClient, *, portal_client_id: str, redirect_uri: str, **kw) -> None:
-        super().__init__(client, **kw)
-        self._portal_client_id, self._redirect_uri = portal_client_id, redirect_uri
-
-    async def ensure_user(self, email: str) -> tuple[str, bool]:
-        """(keycloak_id, kurulum_e-postası_gereksin_mi).
-
-        Doğrulanmamış var olan hesap olduğu gibi BAĞLANMAZ (security Y1): herkes kayıt
-        olabildiği için saldırgan kurbanın adresiyle önceden hesap açıp parolasını
-        belirlemiş olabilir. Parola silinir, oturumlar kapatılır, hesap gerçek sahibine
-        kurulum e-postasıyla devredilir.
-        """
-        existing = await self._find(email)
-        if existing and existing.get("emailVerified"):
-            return existing["id"], False
-        if existing:
-            await self._reclaim(existing["id"])
-            return existing["id"], True
-        r = await self._call("POST", "/users", json={
-            "username": email, "email": email, "enabled": True, "emailVerified": False,
-            "requiredActions": ["VERIFY_EMAIL", "UPDATE_PASSWORD"],
-        })
-        if r.status_code not in (201, 409):     # 409: eşzamanlı oluşturuldu
-            raise AppError(*_UNAVAILABLE)
-        found = await self._find(email)
-        if found is None:
-            raise AppError(*_UNAVAILABLE)
-        return found["id"], True
-
-    async def send_setup_email(self, user_id: str) -> None:
-        r = await self._call(
-            "PUT", f"/users/{user_id}/execute-actions-email",
-            params={"client_id": self._portal_client_id, "redirect_uri": self._redirect_uri, "lifespan": 72 * 3600},
-            json=["VERIFY_EMAIL", "UPDATE_PASSWORD"],
-        )
-        if r.status_code != 204:
-            raise AppError(*_UNAVAILABLE)
-
-    async def _reclaim(self, user_id: str) -> None:
-        """Doğrulanmamış hesabı sıfırla: kimlik bilgileri silinir, oturumlar kapanır."""
-        r = await self._call("GET", f"/users/{user_id}/credentials")
-        if r.status_code != 200:
-            raise AppError(*_UNAVAILABLE)
-        for cred in r.json():
-            d = await self._call("DELETE", f"/users/{user_id}/credentials/{cred['id']}")
-            if d.status_code not in (204, 404):
-                raise AppError(*_UNAVAILABLE)
-        if (await self._call("POST", f"/users/{user_id}/logout")).status_code not in (204, 404):
-            raise AppError(*_UNAVAILABLE)
-        r = await self._call("PUT", f"/users/{user_id}", json={
-            "emailVerified": False, "requiredActions": ["VERIFY_EMAIL", "UPDATE_PASSWORD"],
-        })
-        if r.status_code != 204:
-            raise AppError(*_UNAVAILABLE)
-
-    async def _find(self, email: str) -> dict | None:
-        r = await self._call("GET", "/users", params={"email": email, "exact": "true"})
-        if r.status_code != 200:
-            raise AppError(*_UNAVAILABLE)
-        return next((u for u in r.json() if (u.get("email") or "").lower() == email), None)
