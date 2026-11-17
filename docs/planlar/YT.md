@@ -1,0 +1,116 @@
+# YT — Kurum içi yetkilendirme: Keycloak'ta rol ve grup, kurum başına realm
+
+**Durum: onaylandı (TL, 2026-11-17: "uygundur commit et ve başla"); YT0–YT1 SG-F2 ile birlikte, YT2–YT4 ayrı aşama.** TL (2026-11-17): "her fonksiyona her modüle herkes & her rol erişememeli …
+grup-user-rol anlamında da bir uyarlama yapmadık" · "biz yetkilendirmeyi keycloak üzerinden yapmamız lazım" ·
+"kurum başına realm daha güvenilirse bunu yapalım. Sen yine de yapmadan ölç getir." İlişkili:
+`docs/planlar/SG-F2.md` (kurum belirteci; K7). Ölçüm: §3.
+
+## 1. Bugün
+
+- Roller sabit üç tane (`owner`, `admin`, `member`), **uygulama veritabanında** (`users.role`); kurum rol
+  tanımlayamaz.
+- 134 `require_role` çağrısı kodun içinde dağınık (124 "sahip ya da yönetici", 9 "yalnızca sahip"); üyenin
+  yapabildikleri denetimsiz uçlardır, yazılı liste yok.
+- Gruplar Keycloak'tan girişte kopyalanır (`users.groups`), yalnızca görünürlükte kullanılır (koleksiyon ACL'si,
+  asistan erişimi); gruba rol verilemez.
+- Bütün kurumlar tek realm'de (`hisar`), kurum Keycloak organizasyonu; operatör ayrı realm (`hisar-ops`).
+- Kaynak düzeyi yönetim, API anahtarı kapsamı, "ajan kullanıcıyı aşmaz" denetimi yok.
+
+## 2. Karar: yetkinin kaynağı Keycloak
+
+| Ne | Nerede | Neden |
+|---|---|---|
+| Kim hangi rolde, hangi grupta, gruba hangi rol | **Keycloak** (tek kaynak) | Kimlik ve atama tek yerde; SSO grup eşlemesi Keycloak'ın kendi işi |
+| İnce izinler | **Keycloak istemci rolleri** (`hisar-portal` istemcisinde, ör. `studio.assistant.publish`) | İzin = rol; belirteçte taşınır, uygulama Keycloak'a sormadan karar verir |
+| Sistem rolleri ve kurum rolleri | **Keycloak bileşik rolleri** (`rol:sahip`, `rol:yonetici`, `rol:uye`, kurumun kendi `rol:*`'ları) | Kurum rolü = izin rollerinin kümesi; kurum yöneticisi portal ekranından tanımlar |
+| Bir uç hangi izni ister | **Kodda** sabit liste (izin kataloğu) + `require(izin)` | Keycloak hangi ucun ne yaptığını bilemez; liste Keycloak'a rol olarak yüklenir, CI her ucu denetler |
+| Bir asistanı / koleksiyonu kim görür, kullanır, yönetir | **Kaydın yanında** (veritabanı); özne Keycloak grubu ya da rolü | Arama süzgeci satır satır karar verir, her parça için Keycloak'a gidilemez |
+
+Uygulamada **ayrı bir yetki matrisi tablosu ya da ekranı yok**; matris Keycloak'taki bileşik roller.
+
+**Reddedilen:** Keycloak Authorization Services (politika motoru, UMA): her asistan / koleksiyon / bağlantıyı
+Keycloak'a kaynak olarak eşitleme ve her kararda ağ çağrısı; arama süzgecinde kullanılamaz. Uygulama içi rol
+tabloları (önceki taslak), Casbin, OpenFGA: Keycloak'ın yığında olan rol yeteneğini tekrar eder (§6).
+
+## 3. Ölçüm (yerel Keycloak 26.7.5, 2026-11-17; geçici realm'ler kuruldu, ölçüldü, silindi)
+
+**Tek realm + organizasyon grubu:**
+- Organizasyon grubu kurulur, iki kurumda aynı ad ayrı kimlikle kalır (ad alanı kurum başına ✓).
+- Gruba üye ve rol yalnızca Organization API'siyle yazılır (genel grup API'si reddeder ✓).
+- **Ama organizasyon grubuna bağlanan rol kullanıcının etkin rollerine ve belirtecine geçmiyor** (`organization` ve
+  `organization:acme` kapsamıyla denendi; etkin istemci rolleri boş). Kurum rolünü organizasyon grubuyla kurmak bu
+  sürümde mümkün değil.
+- Geriye kalan tek-realm yolu: rolleri ad önekiyle ayırmak (`org-acme:…`). Yalıtım tamamen bizim portal kodumuza
+  kalır; Keycloak bir kurumun rolünü başka kurumun kullanıcısına atamayı engellemez.
+
+**Kurum başına realm:**
+- Realm içinde grup → bileşik rol → izin rolleri belirtece giriyor; kullanıcı gruptan çıkınca sonraki belirteçte
+  roller düşüyor ✓. `iss` realm'e özgü ✓ (servisler kurumu imzalayan realm'den bilir).
+- Realm kurma (istemci + 20 rol + kullanıcı): ortalama ~0,5 sn. Giriş (parola, belirteç): ~35–60 ms.
+- 30 ek realm: Keycloak belleği +~10 MB; yeniden açılış 11 sn (ek realm yokken 12 sn) — fark ölçülemedi.
+- Dış kaynaklar: resmî üst sınır yok; topluluk ve bir satıcı ölçümü "küme başına birkaç yüz realm, sonra parçala"
+  diyor (yeniden açılış ve yönetim listesi realm sayısıyla doğrusal büyüyor). Bizim ölçeğimiz (onlarca, en çok
+  birkaç yüz kurum) bunun içinde.
+
+**Sonuç: kurum başına realm.** Yalıtım Keycloak'ın kendisinde (bir kurumun rolü, grubu, kullanıcısı, SSO'su başka
+realm'e hiç görünmez; kurum yöneticisinin aracı yalnızca kendi realm'inde yetkili); rol ve grup modeli Keycloak'ın
+standart davranışıyla çalışıyor.
+
+## 4. Hedef yapı
+
+```
+Keycloak
+  master                    (yalnızca Keycloak yönetimi; hiçbir servis kullanmaz)
+  hisar-ops                 (operatör; değişmez)
+  t-<kurum kısa adı>        (kurum başına realm, şablondan)
+     istemci hisar-portal   izin rolleri (katalogdan) + bileşik roller (sistem + kurum)
+     gruplar                portalda yönetilen gruplar + SSO'dan gelen gruplar (IdP eşleyicisi)
+     kimlik sağlayıcı       kurumun SSO'su (varsa)
+     istemci hisar-internal belirteç değişimi hedef kitlesi (SG-F2)
+     istemci hisar-realm-admin  portalın bu realm'i yönetme kimliği (yalnızca bu realm, kullanıcı / grup / rol)
+```
+
+- **Kurum kurulumu:** realm şablondan (`infra/keycloak/tenant-realm.json` + izin kataloğu) açılır; realm adı
+  `t-<kısa ad>`; `tenants.idp_realm` sütunu (göç). Organizasyon modeli kalkar.
+- **Giriş:** portal önce kurumu bulur (e-posta alan adı → kurum, ya da kurumun adresi `acme.<portal>`), sonra o
+  realm'e yönlendirir. Bir hesap tek kurumda (bugünkü kural aynen).
+- **Doğrulama:** servisler belirtecin `iss`'inden realm'i, realm'den kurumu bilir; izinli realm listesi kurum
+  dizininden (önbellekli), realm başına JWKS önbelleği.
+- **Kurum yöneticisi:** rolleri, grupları ve atamaları portalın **Ayarlar › Roller** ekranından yönetir; portal
+  Keycloak'a o realm'in yönetim istemcisiyle gider (Keycloak konsoluna kimse girmez). Kendini kilitleme yok: son
+  `rol:sahip` kaldırılamaz; kimse kendi izinlerinden geniş rol tanımlayamaz / veremez.
+- **Uygulamadaki kalanlar:** izin kataloğu (kodda) ve kaynak bağları (asistan / koleksiyon / bağlantı / görev
+  kaydında: görme, kullanma, yönetme; özne grup ya da rol).
+- **Ajan kullanıcıyı aşmaz:** harness bilgi ve araç erişiminde kullanıcının belirtecindeki izinleri ve gruplarını
+  (kaynak bağlarıyla) uygular; görevde görev sahibinin güncel yetkisi (her koşuda yeniden).
+- **API anahtarı:** anahtar oluşturanın izinleriyle sınırlı bir kapsam taşır (YT4).
+
+## 5. Fazlar
+
+- **YT0 — Envanter ve izin kataloğu (davranış değişmez).** Her uç → izin; denetimsiz uçlar listelenir ve kararı TL'ye
+  gelir; katalog kodda; CI: her kurum ucu bir izne bağlı ya da açıkça "kurum üyesine açık".
+- **YT1 — Kurum başına realm ve rollerin Keycloak'a taşınması.** Realm şablonu, kurum kurulumu, giriş akışı (kurum
+  bulma), realm başına doğrulama; sistem rolleri bileşik rol olarak; `users.role` kalkar (göç), `require_role` →
+  `require(izin)`. Var olan kurumların taşınması (§6). SG-F2'yle aynı geçiş (belirteç zaten realm başına).
+- **YT2 — Kurum rolleri ve gruba rol.** Ayarlar › Roller ekranı (rol tanımı, kullanıcıya / gruba atama, SSO grup
+  eşlemesi, "neden yetkili" görünümü), denetim kaydı.
+- **YT3 — Kaynak düzeyi.** Asistan / koleksiyon / bağlantı / görev için görme, kullanma, yönetme; mevcut
+  `allowed_groups` / `acl_groups` taşınır; harness'ta kullanıcıyı aşmama.
+- **YT4 — API anahtarı kapsamı ve dört göz onaylayıcıları izinle.**
+
+## 6. Var olan kurumların taşınması
+
+Açık kullanan yok (TL); yerelde ve sunucuda deneme kurumları var. `make kc-migrate-realms`: her kurum için realm
+açar, kullanıcıları ve SSO bağlantısını taşır, rolleri bileşik role eşler. Keycloak yönetim API'si parola özetini
+taşımaz; kullanıcılara parola belirleme e-postası gider (deneme kurumlarında kabul). Kurumun organizasyonu ve `hisar`
+realm'indeki kullanıcıları taşıma doğrulandıktan sonra silinir (silme TL onayıyla).
+
+## 7. Riskler
+
+- Realm şablonu değişince N realm'e uygulanmalı: `make kc-sync-realms` (yeniden uygulanabilir, kurum başına fark
+  raporu); CI şablonu doğrular.
+- Realm sayısı yüzlerin üstüne çıkarsa Keycloak kümesi parçalanır (F3; realm → küme eşlemesi kurum dizininde).
+- Giriş akışı değişir (kurum bulma adımı); SSO'lu kurumda IdP yönlendirmesi realm'inde. Ön yüz ekranı (portal-screen
+  akışı) ve e2e.
+- Keycloak 26.7.5'te organizasyon grubu rolü çalışmıyor; ileriki sürümde çalışırsa bu karar yeniden açılmaz (realm
+  yalıtımı daha güçlü), not olarak kalır.
