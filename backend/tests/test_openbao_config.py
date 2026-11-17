@@ -114,3 +114,9 @@ def test_secrets_writer_writes_but_cannot_read():
     policy = bao_admin.WRITER_POLICY.replace("@MOUNT@", "hisar")
     assert '["create", "update"]' in policy and '"read"' not in policy.split("sys/internal")[0]
     assert bao_admin.WRITER in bao_admin.LOCAL_ROLES
+
+
+def test_db_roles_file_matches_code():
+    """SG F1.5: süreç → modül kümesi koddan türetilir; dosya elle yazılmaz (python -m scripts.db_roles toml)."""
+    from scripts.db_roles import ROLES_FILE, derive, render_toml
+    assert ROLES_FILE.read_text(encoding="utf-8") == render_toml(derive()), "python -m scripts.db_roles toml"

@@ -1,0 +1,15 @@
+# Üretildi: python -m scripts.db_roles toml (elle düzenleme; CI koddan türetilenle karşılaştırır).
+# Süreç → kullandığı modüller (SG F1.5). Geçici veritabanı kullanıcısı (F1.6) bu modül rollerini alır:
+# hisar_m_<modül> + hisar_m_core (ortak taban).
+
+[processes]
+portal-api = ["connections", "conversations", "evaluation", "harness", "inference", "knowledge", "marketplace", "platform", "sandbox", "studio", "voice"]
+ops-api = ["connections", "conversations", "evaluation", "harness", "inference", "knowledge", "marketplace", "platform", "sandbox", "studio", "voice"]
+agent-service = ["connections", "conversations", "harness", "knowledge", "marketplace", "platform", "sandbox", "studio"]
+runs-worker = ["connections", "conversations", "harness", "knowledge", "marketplace", "platform", "sandbox", "studio"]
+webhook-worker = ["connections", "conversations", "harness", "knowledge", "marketplace", "platform", "sandbox", "studio"]
+rag-service = ["knowledge", "platform"]
+ingest-worker = ["connections", "conversations", "knowledge", "platform", "voice"]
+api-bridge = ["connections", "platform"]
+voice-service = ["platform", "voice"]
+voice-worker = ["platform", "voice"]
