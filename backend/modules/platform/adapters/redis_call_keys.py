@@ -6,6 +6,8 @@ import hashlib
 
 from redis.asyncio import Redis
 
+from hisar_core.crypto import Crypto, CryptoError
+
 
 def _digest(value: str) -> str:
     # Redis'te ham kimlik tutulmaz: döküm ele geçse bile kullanılabilir oturum vermez
@@ -20,8 +22,10 @@ class RedisChatKeyStore:
 
     ID_TTL_S = 7 * 86400
 
-    def __init__(self, redis: Redis) -> None:
-        self._redis = redis
+    def __init__(self, redis: Redis, crypto: Crypto | None = None) -> None:
+        """`crypto`: ham anahtar Redis'te şifreli (SG F1.7, B8; bağlam Redis anahtarının adı). Düz ya da
+        çözülemeyen değer önbellek ıskası sayılır (yeni anahtar üretilir, eskisi LiteLLM'den silinir)."""
+        self._redis, self._crypto = redis, crypto
 
     @staticmethod
     def _keys(tenant_id, subject: str, groups: tuple[str, ...]) -> tuple[str, str]:
@@ -30,15 +34,22 @@ class RedisChatKeyStore:
         return base, f"{base}:id"
 
     async def get(self, tenant_id, subject: str, groups: tuple[str, ...]) -> str | None:
-        raw = await self._redis.get(self._keys(tenant_id, subject, groups)[0])
-        return raw.decode() if isinstance(raw, bytes) else raw
+        name = self._keys(tenant_id, subject, groups)[0]
+        raw = await self._redis.get(name)
+        value = raw.decode() if isinstance(raw, bytes) else raw
+        if value is None or self._crypto is None:
+            return value
+        try:
+            return await self._crypto.open(value, name)
+        except CryptoError:
+            return None
 
     async def put(self, tenant_id, subject: str, groups: tuple[str, ...], key_id: str, secret: str,
                   ttl_s: int) -> str | None:
         secret_key, id_key = self._keys(tenant_id, subject, groups)
         previous = await self._redis.get(id_key)
         async with self._redis.pipeline(transaction=True) as pipe:
-            pipe.set(secret_key, secret, ex=ttl_s)
+            pipe.set(secret_key, await self._crypto.seal(secret, secret_key) if self._crypto else secret, ex=ttl_s)
             pipe.set(id_key, key_id, ex=self.ID_TTL_S)
             await pipe.execute()
         return previous.decode() if isinstance(previous, bytes) else previous

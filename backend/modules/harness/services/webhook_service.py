@@ -11,9 +11,12 @@ from __future__ import annotations
 import logging
 from uuid import UUID
 
+from hisar_core.crypto import PREFIX as CRYPTO_PREFIX
+from hisar_core.crypto import Crypto, CryptoError
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from modules.harness.domain import webhook_delivery as webhook
+from modules.harness.domain.webhook import secret_context
 from modules.harness.ports import TenantLimits, Webhooks, WebhookSender
 
 log = logging.getLogger("hisar.webhook")
@@ -39,8 +42,17 @@ class WebhookNotifier:
 
 
 class WebhookDeliverer:
-    def __init__(self, hooks: Webhooks, sender: WebhookSender, limits: TenantLimits) -> None:
-        self._hooks, self._sender, self._limits = hooks, sender, limits
+    def __init__(self, hooks: Webhooks, sender: WebhookSender, limits: TenantLimits,
+                 crypto: Crypto | None = None) -> None:
+        self._hooks, self._sender, self._limits, self._crypto = hooks, sender, limits, crypto
+
+    async def _secret(self, stored: str, webhook_id: object) -> str:
+        """Şifreli sır kasada çözülür (SG F1.7); düz metin eski kayıt (make crypto-rewrap şifreler)."""
+        if stored.startswith(CRYPTO_PREFIX):
+            if self._crypto is None:
+                raise CryptoError("webhook sırrı şifreli ama kasa yok")
+            return await self._crypto.open(stored, secret_context(webhook_id))
+        return stored
 
     async def deliver(self, tenant_id: UUID, delivery_id: UUID) -> tuple[str, int]:
         """Tek deneme → (sonuç, tekrar için bekleme sn; tekrar yoksa 0)."""
@@ -55,7 +67,8 @@ class WebhookDeliverer:
         attempt = d["attempts"] + 1
         ok, error = await self._sender.post(d["url"], raw, {
             "Content-Type": "application/json", "User-Agent": "Hisar-Webhook/1",
-            "X-Hisar-Event": d["event"], "X-Hisar-Signature": webhook.sign(d["secret"], raw),
+            "X-Hisar-Event": d["event"],
+            "X-Hisar-Signature": webhook.sign(await self._secret(d["secret"], d["webhook_id"]), raw),
             "Idempotency-Key": str(d["payload"].get("id", delivery_id))})
         retries = await self._limits.get(tenant_id, Limit.WEBHOOK_RETRIES)
         final = ok or attempt >= retries

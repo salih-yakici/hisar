@@ -10,19 +10,25 @@ import time
 import uuid
 from uuid import UUID
 
+from hisar_core.crypto import Crypto
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from modules.harness.contract import Delivery, Webhook, webhook_job
-from modules.harness.domain.webhook import clean_events, clean_url, new_secret
+from modules.harness.domain.webhook import clean_events, clean_url, new_secret, secret_context
 from modules.harness.ports import HarnessScope
 
 DELIVERY_HISTORY = 20
 
 
 class WebhooksService:
-    def __init__(self, scope: HarnessScope, dev_hosts: frozenset[str] = frozenset()) -> None:
-        self._scope, self._dev_hosts = scope, dev_hosts
+    def __init__(self, scope: HarnessScope, dev_hosts: frozenset[str] = frozenset(),
+                 crypto: Crypto | None = None) -> None:
+        """`crypto`: imza sırrı satırda şifreli (SG F1.7, B8; bağlam webhook kimliği); kasasız kurulumda düz."""
+        self._scope, self._dev_hosts, self._crypto = scope, dev_hosts, crypto
+
+    async def _stored(self, webhook_id: UUID, secret: str) -> str:
+        return await self._crypto.seal(secret, secret_context(webhook_id)) if self._crypto else secret
 
     async def list(self, actor: Principal) -> list[Webhook]:
         actor.require_role(Role.OWNER, Role.ADMIN)
@@ -35,7 +41,8 @@ class WebhooksService:
         async with self._scope(actor.tenant_id) as uow:
             if len(await uow.webhooks.list()) >= (await uow.effective_limits())[Limit.WEBHOOKS_PER_TENANT]:
                 raise AppError("webhook_limit_reached", 409, "Webhook adresi sınırı doldu")
-            webhook_id = await uow.webhooks.create(url, chosen, secret, actor.subject)
+            webhook_id = await uow.webhooks.create(url, chosen, "", actor.subject)
+            await uow.webhooks.set_secret(webhook_id, await self._stored(webhook_id, secret))
             await uow.audit.append("webhook.created", resource=str(webhook_id), actor_type="user",
                                    detail={"by": actor.subject, "host": url.split("/")[2], "events": len(chosen)})
             created = await uow.webhooks.get(webhook_id)
@@ -55,7 +62,7 @@ class WebhooksService:
         secret = new_secret()
         async with self._scope(actor.tenant_id) as uow:
             _found(await uow.webhooks.get(webhook_id))
-            await uow.webhooks.set_secret(webhook_id, secret)
+            await uow.webhooks.set_secret(webhook_id, await self._stored(webhook_id, secret))
             await uow.audit.append("webhook.secret_rotated", resource=str(webhook_id), actor_type="user",
                                    detail={"by": actor.subject})
         return secret

@@ -202,7 +202,7 @@ def get_model_gateway(request: Request) -> ModelGateway:
 
 
 def get_chat_key_store(request: Request) -> ChatKeyStore:
-    return RedisChatKeyStore(request.app.state.redis)
+    return RedisChatKeyStore(request.app.state.redis, make_crypto("call-keys", None))
 
 
 def get_call_keys(keys: ApiKeyGateway = Depends(get_api_key_gateway),

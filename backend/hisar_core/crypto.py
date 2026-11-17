@@ -106,3 +106,17 @@ def make_crypto(key: str, legacy_secret: str | None) -> Crypto | None:
     if secrets is not None:
         return TransitCrypto(secrets, key, legacy)
     return LocalCrypto(legacy) if legacy else None
+
+
+async def rewrap_value(crypto: TransitCrypto, value: str, aad: str, plain_legacy: bool = False) -> str | None:
+    """Tek değeri güncel biçime çevirir (`make crypto-rewrap`): güncel değilse yeni metin, değilse None. Düz eski
+    kayıt (`plain_legacy`, webhook sırrı) şifrelenir; `v1.` SecretBox metni ve eski anahtar sürümü yeniden sarılır."""
+    if value.startswith(PREFIX) or not plain_legacy:
+        new = await crypto.rewrap(value, aad)
+    else:
+        new = await crypto.seal(value, aad)
+    return new if new != value else None
+
+
+def is_current(value: str) -> bool:
+    return value.startswith(PREFIX)

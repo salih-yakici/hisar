@@ -15,6 +15,11 @@ EVENTS = ("run.requires_action", "run.completed", "run.failed")
 URL_MAX = 500
 
 
+def secret_context(webhook_id: object) -> str:
+    """İmza sırrının şifreleme bağlamı (SG F1.7): başka webhook'a taşınamaz."""
+    return f"webhook:{webhook_id}"
+
+
 def clean_url(raw: str, dev_hosts: frozenset[str] = frozenset()) -> str:
     url = raw.strip()
     parts = urlsplit(url)

@@ -31,7 +31,7 @@ def test_transit_keys_only_where_used():
     _, services = bao_admin.load_services()
     users = {k: sorted(n for n, s in services.items() if k in s.get("transit", [])) for k in
              bao_admin.transit_keys(services)}
-    assert users == {"api-secrets": ["api-bridge", "portal-api"], "runs-key": ["agent-service", "runs-worker"],
+    assert users == {"api-secrets": ["api-bridge", "portal-api"], "call-keys": ["portal-api"], "runs-key": ["agent-service", "runs-worker"],
                      "voice-batch": ["portal-api", "voice-service", "voice-worker"],
                      "webhook": ["portal-api", "webhook-worker"]}
 

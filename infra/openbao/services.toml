@@ -16,9 +16,9 @@ token_max_ttl = "24h"
 
 # Şifreleme anahtarları (F1.7, transit): servis → kullanabildiği anahtarlar (şifrele / çöz); anahtar kasadan çıkmaz.
 # `api-secrets`: müşteri REST API sırrı, OAuth istemci sırrı, görev tetikleyici sırrı; `runs-key`: kuyruktaki koşunun
-# müşteri anahtarı; `voice-batch`: toplu ses / görüşme analizinin anahtarı; `webhook`: çalıştırma bildirimi imza sırrı.
+# müşteri anahtarı; `call-keys`: Redis'teki kısa ömürlü sohbet anahtarı; `voice-batch`: toplu ses / görüşme analizinin anahtarı; `webhook`: çalıştırma bildirimi imza sırrı.
 [transit]
-portal-api = ["api-secrets", "voice-batch", "webhook"]
+portal-api = ["api-secrets", "call-keys", "voice-batch", "webhook"]
 api-bridge = ["api-secrets"]
 agent-service = ["runs-key"]
 runs-worker = ["runs-key"]

@@ -17,7 +17,7 @@ from apps.portal_api.dependencies import (
     tenant_scope,
 )
 from apps.portal_api.wiring.transaction import PgTenantScope
-from hisar_core.crypto import Crypto
+from hisar_core.crypto import Crypto, make_crypto
 from hisar_core.ratelimit import RedisRateLimiter
 from modules.harness.adapters.dbos_task_scheduler import DbosTaskScheduler
 from modules.harness.adapters.http_task_runs import HttpTaskRuns
@@ -79,6 +79,7 @@ def build_task_fire(state) -> TaskFire:
     s = get_portal_settings()
     issuer = LiteLLMAdmin(state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or "",
                           models=get_model_catalog())
-    keys = PlatformCallKeys(issuer, RedisChatKeyStore(state.redis), RedisRateLimiter(state.redis))
+    store = RedisChatKeyStore(state.redis, make_crypto("call-keys", None))     # Redis'te şifreli (SG F1.7)
+    keys = PlatformCallKeys(issuer, store, RedisRateLimiter(state.redis))
     return TaskFire(tenant_scope(state), DbosTaskScheduler(state.jobs_client), keys.task_key,
                     HttpTaskRuns(state.agent_http))

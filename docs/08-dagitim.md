@@ -406,6 +406,16 @@ parolası `make bao-bootstrap`'ta bir kez üretilir ve kasa hemen döndürür �
 düşerse açık bağlantılar kira bitene kadar çalışır, yeni kullanıcı alınamaz (alarm `OpenBaoDown`). Göçler `hisar_owner`,
 operatör aracı `hisar_ops` ile (statik) kalır.
 
+**Şifreleme hizmeti (F1.7).** Kayıtlardaki sırlar (müşteri REST API sırrı, OAuth istemci sırrı, görev tetikleyici
+sırrı, webhook imza sırrı, kuyruktaki koşu / toplu ses / görüşme analizi anahtarı, Redis'teki kısa ömürlü sohbet
+anahtarı) kasanın transit motorunda şifrelenir; anahtar uygulamaya girmez (ANAYASA §7.16). Amaç başına anahtar
+(`api-secrets`, `runs-key`, `voice-batch`, `webhook`, `call-keys`; servis → anahtar `infra/openbao/services.toml`
+› `[transit]`), bağlam kayıt kimliği (başka kayda taşınmaz), şifreli metin `bao:v<sürüm>:…`. Geçişte eski `v1.`
+(SecretBox) metinler okunur. Geçiş sırası: `make bao-bootstrap` (anahtarlar) → `make up-app` → `make crypto-rewrap`
+(kalıcı kayıtlar güncel biçime; webhook sırları şifrelenir) → `make crypto-rewrap check=1` temiz ve kuyruklar boş →
+eski anahtarlar (`API_SECRETS_KEY`, `RUNS_KEY_SECRET`, `VOICE_BATCH_KEY_SECRET`) kaldırılabilir. Anahtar döndürme:
+`bao write -f transit/keys/<anahtar>/rotate` (kök) → `make crypto-rewrap`.
+
 **Kilit (static seal, otomatik).** Kasa her açılışta `baoseal`'daki 32 baytlık anahtarla kendiliğinden açılır.
 Sınır: sunucuda kök yetkisi alan anahtara da ulaşır; koruma yedeğin / diskin çalınmasına karşı. `baoseal` volume'u
 yedeğe **girmez**; anahtar ayrıca çevrimdışı saklanır (`docker run` yok: `docker compose run --rm --entrypoint cat

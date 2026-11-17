@@ -251,7 +251,8 @@ def build_scaling(state, settings) -> None:
 def build_webhook_deliverer(state, settings) -> WebhookDeliverer:
     return WebhookDeliverer(DbWebhooks(state.sessions, PgAuditLog),
                             HttpWebhookSender(settings.webhook_proxy, settings.webhook_timeout_s),
-                            PgTenantLimits(state.sessions, state.limit_defaults))
+                            PgTenantLimits(state.sessions, state.limit_defaults),
+                            make_crypto("webhook", None))                # imza sırrı kasada şifreli (SG F1.7)
 
 
 def build_sandbox(settings, client: httpx.AsyncClient):

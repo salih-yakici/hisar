@@ -17,6 +17,7 @@ from apps.portal_api.wiring.conversations import chat_calls
 from apps.portal_api.wiring.events import PORTAL_APP
 from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core.archive import bounds_from
+from hisar_core.crypto import make_crypto
 from hisar_core.ratelimit import RedisRateLimiter
 from modules.conversations.adapters.agent_client import AgentServiceClient, ModelChatClient
 from modules.conversations.contract import AssistantGateway, ModelGateway
@@ -55,7 +56,8 @@ def build_eval_runner(state) -> EvalRunner:
     scope = tenant_scope(state)
     issuer = LiteLLMAdmin(state.http, base_url=s.litellm_base_url, master_key=s.litellm_master_key or "",
                           models=get_model_catalog())
-    sender = CallSender(PlatformCallKeys(issuer, RedisChatKeyStore(state.redis), RedisRateLimiter(state.redis)),
+    store = RedisChatKeyStore(state.redis, make_crypto("call-keys", None))     # Redis'te şifreli (SG F1.7)
+    sender = CallSender(PlatformCallKeys(issuer, store, RedisRateLimiter(state.redis)),
                         AgentServiceClient(HttpRuns(state.agent_http)),
                         ModelChatClient(state.http, s.agent_service_url, s.agent_timeout_s), streaming=False)
     return EvalRunner(eval_scope(scope, StudioAssistantFacts),
