@@ -3881,3 +3881,37 @@ da üçüncü taraf destek alınır.
 **Geri dönüş.** Portlar arkasında: başka Vault API'li kasa yalnızca adres ve kimlik; farklı API'li kasa yeni adaptör.
 Geçiş boyunca ortam değişkeni önceliklidir; kasa kaldırılırsa sırlar `make bao-export` ile `.env`'e döner.
 
+## ADR-092 — Kurum belirteci ve yetkinin kaynağı Keycloak; kurum başına realm (2026-11-17)
+
+**Durum:** kabul (TL: "biz yetkilendirmeyi keycloak üzerinden yapmamız lazım", "kurum başına realm daha güvenilirse
+bunu yapalım. Sen yine de yapmadan ölç getir.", "uygundur commit et ve başla"). Planlar: `docs/planlar/SG-F2.md`,
+`docs/planlar/YT.md`.
+
+**Bağlam.** F1 sonrası (ADR-091) portal trafiğinde kurum ve grup iddiasının kaynağı portal-api (bastığı kısa ömürlü
+LiteLLM anahtarı), sandbox'a giden kurum bildirimini agent-service imzalıyor. Kurum içi yetki üç sabit rol
+(`users.role`) ve 134 dağınık `require_role` çağrısı; kurum rol tanımlayamıyor, gruba rol verilemiyor, kaynak
+düzeyi yönetim yok. Bütün kurumlar tek realm'de, organizasyon olarak.
+
+**Karar.**
+- **Kurum başına realm** (`t-<kısa ad>`, şablondan; operatör `hisar-ops`, `master` yalnızca Keycloak yönetimi).
+  Ölçüm (Keycloak 26.7.5): tek realm'de organizasyon grubuna bağlanan rol etkin rollere ve belirtece geçmiyor;
+  kurum başına realm'de grup → bileşik rol → izin rolleri belirtece giriyor, 30 ek realm bellek ve açılışta
+  ölçülebilir fark yaratmadı.
+- **Yetkinin kaynağı Keycloak:** ince izinler `hisar-portal` istemci rolleri (izin kataloğundan), sistem ve kurum
+  rolleri bileşik rol, gruba rol ve SSO grup eşlemesi Keycloak'ta. Uygulamada yetki matrisi yok; izin kataloğu
+  kodda, kaynak bağları kaydın yanında. Kurum yöneticisi rolleri portaldan yönetir (realm yönetim istemcisi).
+- **Kurum belirteci:** portal-api kullanıcının oturumundan kurum realm'inde standart belirteç değişimiyle
+  `hisar-internal` hedef kitleli, 5 dakikalık belirteç alır (kimlik + izin rolleri + gruplar). İç servisler
+  çevrimdışı doğrular (realm başına JWKS). Kullanıcısız trafikte müşteri anahtarı ve iş kaydı; sandbox'a arka plan
+  çağrısı kasada (transit) imzalı iş belirteciyle.
+- **Reddedilen:** Keycloak Authorization Services (her kaynağı Keycloak'a eşitleme, her kararda ağ çağrısı, arama
+  süzgecinde kullanılamaz); uygulama içi rol tabloları, Casbin, OpenFGA (Keycloak'ın yığındaki rol yeteneğini
+  tekrar eder); tek realm + ad önekli roller (yalıtım tamamen bizim kodumuzda); belirteci portal-api'nin
+  imzalaması (F0.2'yle aynı zayıflık).
+
+**Sonuçlar.** Giriş akışına kurum bulma adımı; N realm'e şablon uygulama (`make kc-sync-realms`); var olan kurumlar
+taşınır (parola özeti taşınmaz, parola belirleme e-postası). Realm sayısı yüzleri aşarsa Keycloak kümesi
+parçalanır (F3). Organizasyon modeli kalkar.
+
+**Geri dönüş.** Doğrulama `org_token` modülünde ve izin kararı `require(izin)` tek kapısında; kimlik sağlayıcı
+değişirse yalnızca doğrulama ve yönetim bağdaştırıcısı değişir.
