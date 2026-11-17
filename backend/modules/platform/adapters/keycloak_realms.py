@@ -166,18 +166,22 @@ class KeycloakRealms(RealmUserOps):
 
     async def _sync_profile(self, realm: str) -> list[str]:
         """Ad ve soyad zorunlu değil: kurulumda ve davette yalnızca e-posta bilinir; zorunlu olunca ilk girişte
-        Keycloak profil formu çıkar (ölçüldü). Kişi adını portalda ya da hesap ekranında sonra girer."""
+        Keycloak profil formu çıkar (ölçüldü). Tanımsız öznitelikler yalnızca yöneticiye görünür (ADMIN_VIEW): SSO'dan
+        gelen `idp_groups` saklanır, kullanıcı kendi grubunu değiştiremez (ADR-034)."""
         path = f"/realms/{realm}/users/profile"
         config = (await self._call("GET", path)).json()
-        changed = False
-        for attr in config.get("attributes", []):
-            if attr.get("name") in OPTIONAL_PROFILE and attr.get("required"):
-                attr.pop("required")
-                changed = True
-        if changed:
+        changes = []
+        if any(a.get("name") in OPTIONAL_PROFILE and a.get("required") for a in config.get("attributes", [])):
+            for attr in config.get("attributes", []):
+                if attr.get("name") in OPTIONAL_PROFILE:
+                    attr.pop("required", None)
+            changes.append("profil: ad / soyad isteğe bağlı")
+        if config.get("unmanagedAttributePolicy") != "ADMIN_VIEW":
+            config["unmanagedAttributePolicy"] = "ADMIN_VIEW"
+            changes.append("profil: tanımsız öznitelik yalnızca yöneticiye")
+        if changes:
             await self._call("PUT", path, json=config)
-            return ["profil: ad / soyad isteğe bağlı"]
-        return []
+        return changes
 
     async def _client_id(self, realm: str, client_id: str) -> str:
         found = (await self._call("GET", f"/realms/{realm}/clients", params={"clientId": client_id})).json()

@@ -70,7 +70,7 @@ def get_auth_service(
     """Portal girişi (M6: tek giriş servisi, kurum üyeliği politikası)."""
     per_minute = request.app.state.limit_defaults[Limit.LOGIN_PER_MINUTE_PER_IP]
     return LoginService(idp, sessions, login_states, limiter, per_minute, TenantMembership(directory, scope),
-                        resolve_realm=directory.realm_slug_for_email)
+                        resolve_realm=directory.realm_slug_for_email, resolve_sso=directory.sso_slug_for_email)
 
 
 def get_me_service(

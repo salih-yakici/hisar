@@ -73,7 +73,7 @@ class OpsSsoService:
         host = (urlsplit(cfg.metadata_url).hostname or "").lower()
         if host not in self._dev_hosts:
             resolved_public(await self._hosts.resolve(host))      # Keycloak iç ağa istek atmasın (yeniden denetim)
-        imported = await self._idp.import_idp_config(cfg.protocol.value, cfg.metadata_url)
+        imported = await self._idp.import_idp_config(slug, cfg.protocol.value, cfg.metadata_url)
         await self._idp.ensure_idp(slug, idp_representation(slug, tenant.name, cfg, imported, secret),
                                    idp_mappers(slug, cfg), cfg.domain)
         async with self._scope(tenant_id) as uow:

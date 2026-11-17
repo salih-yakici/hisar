@@ -112,7 +112,9 @@ için realm açar (yoksa), üyeleri **aynı kimlikle** (`sub`) taşır, rolü bi
 realm'inden okunur, yedeği `infra/backups/kc-migrate-<zaman>.jsonl`'a yazılır, silinir ve kısmi içe aktarmayla
 (`id` korunur — ölçüldü) kurum realm'ine alınır; kişi kimliğini tutan tablolar (yaklaşık 20) değişmez. Parola özeti
 taşınmaz: federe bağlantısı olmayan herkese parola belirleme e-postası. Federe bağlantı yalnızca sağlayıcı kurum
-realm'indeyse taşınır (SSO'nun realm'e taşınması ayrı adım). Yeniden uygulanabilir (taşınan atlanır); geri alma
+realm'indeyse taşınır. SSO kurum realm'inde (YT1.i): operatör onayı sağlayıcıyı kurumun realm'ine kurar, giriş
+alan adına göre `kc_idp_hint` ile doğrudan sağlayıcıya; başvuru realm'inde canlı SSO'su olan kurum için taşıma
+"SSO YENİDEN ONAY GEREKİR" der (OIDC sırrı saklanmadığından sağlayıcı kopyalanamaz). Yeniden uygulanabilir (taşınan atlanır); geri alma
 `make kc-restore-realms f=<yedek>`. Kurumun `hisar` organizasyonu taşıma doğrulandıktan sonra silinir (TL onayıyla).
 
 ## 7. Riskler

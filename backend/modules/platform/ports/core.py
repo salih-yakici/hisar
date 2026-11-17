@@ -34,8 +34,9 @@ from modules.studio.contract import AssistantLookup, GeneralAssistantLookup
 
 class IdentityProvider(Protocol):
     def authorization_url(self, login: LoginState, register: bool, lang: str = "tr",
-                          login_hint: str | None = None) -> str:
-        """lang: giriş sayfasının dili (portalda seçilen; ADR-023); login_hint: kurum bulma adımındaki e-posta."""
+                          login_hint: str | None = None, idp_hint: str | None = None) -> str:
+        """lang: giriş sayfasının dili (portalda seçilen; ADR-023); login_hint: kurum bulma adımındaki e-posta;
+        idp_hint: kurumun SSO sağlayıcısı (Keycloak doğrudan ona yönlendirir; YT1)."""
         ...
 
     async def exchange_code(self, code: str, login: LoginState) -> IdentityClaims:
@@ -105,6 +106,10 @@ class TenantDirectory(Protocol):
         ...
     async def realm_slug_for_email(self, email: str) -> str | None:
         """Girişte kurum bulma (YT1): kayıtlı kullanıcının ya da doğrulanmış SSO alan adının kurumu (kısa ad)."""
+        ...
+
+    async def sso_slug_for_email(self, email: str) -> str | None:
+        """E-posta alan adı canlı SSO alan adıysa o kurumun kısa adı (giriş doğrudan sağlayıcıya; YT1)."""
         ...
 
     async def signup_for_subject(self, subject: str) -> DirectoryEntry | None:

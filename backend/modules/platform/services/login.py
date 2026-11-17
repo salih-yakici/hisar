@@ -15,6 +15,7 @@ from hisar_core.errors import AppError
 from modules.platform.domain.client_ip import rate_bucket
 from modules.platform.domain.login import IdentityClaims, LoginState
 from modules.platform.domain.session import SessionData
+from modules.platform.domain.sso import idp_alias
 from modules.platform.ports import IdentityProvider, IdentityProviders, LoginStateStore, RateLimiter, SessionStore
 
 TENANT_REALM_PREFIX = "t-"     # kurum realm'i: t-<kısa ad> (YT1, ADR-092)
@@ -54,26 +55,31 @@ class LoginPolicy(Protocol):
 class LoginService:
     def __init__(self, idp: IdentityProvider | IdentityProviders, sessions: SessionStore,
                  login_states: LoginStateStore, limiter: RateLimiter, login_per_minute: int, policy: LoginPolicy,
-                 resolve_realm: Callable[[str], Awaitable[str | None]] | None = None) -> None:
+                 resolve_realm: Callable[[str], Awaitable[str | None]] | None = None,
+                 resolve_sso: Callable[[str], Awaitable[str | None]] | None = None) -> None:
         """`idp`: tek sağlayıcı (operatör) ya da realm başına sağlayıcılar (portal, YT1). `resolve_realm`: e-postadan
         kurumun kısa adı (girişte kurum bulma; bulamazsa başvuru realm'i)."""
         self._idps = idp if hasattr(idp, "for_realm") else _SingleRealm(idp)
         self._sessions, self._login_states = sessions, login_states
         self._limiter, self._login_limit, self._policy = limiter, login_per_minute, policy
-        self._resolve = resolve_realm
+        self._resolve, self._resolve_sso = resolve_realm, resolve_sso
 
     async def begin_login(self, next_path: str | None, client_ip: str, *, register: bool = False,
                           lang: str = "tr", email: str | None = None) -> LoginStart:
         await self._throttle("login", client_ip)
-        realm = self._idps.base_realm
+        realm, idp_hint = self._idps.base_realm, None
         if email and not register and self._resolve is not None:
-            slug = await self._resolve(email.strip().lower())
+            address = email.strip().lower()
+            slug = await self._resolve(address)
             if slug:
                 realm = f"{TENANT_REALM_PREFIX}{slug}"
+                # Alan adı kurumun canlı SSO'suysa doğrudan kurumun sağlayıcısına (kurum realm'inde organizasyon yok)
+                if self._resolve_sso is not None and await self._resolve_sso(address) == slug:
+                    idp_hint = idp_alias(slug)
         login = LoginState.new(next_path, realm)
         await self._login_states.put(login)
         url = self._idps.for_realm(realm).authorization_url(login, register=register, lang=lang,
-                                                             login_hint=email or None)
+                                                             login_hint=email or None, idp_hint=idp_hint)
         return LoginStart(url, login.state)
 
     async def complete_login(self, code: str, state: str, browser_binding: str | None, client_ip: str,

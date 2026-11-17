@@ -205,7 +205,7 @@ async def test_operator_approval_applies_to_keycloak_and_drops_secret(world, svc
     await ops.approve("acme", "ops:nobetci@hisar.test", None)
     org, rep, mappers, domain = kc.idps["sso-acme"]
     assert (org, domain) == ("acme", "acme.com.tr")
-    assert rep["config"]["clientSecret"] == "s3cret" and rep["config"]["kc.org.domain"] == "acme.com.tr"
+    assert rep["config"]["clientSecret"] == "s3cret" and "kc.org.domain" not in rep["config"]   # kurum realm'i (YT1)
     assert rep["trustEmail"] and rep["config"]["pkceEnabled"] == "true"
     assert {m["config"]["user.attribute"] for m in mappers} == {"email", "idp_groups"}
     cfg = (await svc.view(owner)).config

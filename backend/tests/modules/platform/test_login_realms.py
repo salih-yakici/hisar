@@ -29,7 +29,8 @@ class Providers:
 def setup():
     world, idps, sessions = FakeWorld(), Providers(), FakeSessionStore()
     svc = LoginService(idps, sessions, FakeLoginStateStore(), FakeRateLimiter(), 100,
-                       TenantMembership(world, world), resolve_realm=world.realm_slug_for_email)
+                       TenantMembership(world, world), resolve_realm=world.realm_slug_for_email,
+                       resolve_sso=world.sso_slug_for_email)
     return world, idps, sessions, svc
 
 
@@ -79,3 +80,15 @@ def test_realm_names_and_token_issuer():
     assert providers.realm_of_token(token) == "t-acme"
     with pytest.raises(AppError):
         providers.realm_of_token(jwt.encode({"iss": "http://kc.test/realms/master"}, "k", algorithm="HS256"))
+
+
+async def test_sso_domain_goes_straight_to_tenant_provider(setup):
+    """SSO kurum realm'inde (YT1): alan adı kurumun canlı SSO'suysa kc_idp_hint; başka kurumun alanıysa verilmez."""
+    world, idps, sessions, svc = setup
+    world.add_tenant("acme")
+    world.realm_emails = {"ali@acme.com.tr": "acme", "dis@baska.com": "acme"}
+    world.sso_domains = {"acme.com.tr": "acme", "baska.com": "baska"}
+    await svc.begin_login("/", "1.2.3.4", email="ali@acme.com.tr")
+    assert idps.for_realm("t-acme").idp_hint == "sso-acme"
+    await svc.begin_login("/", "1.2.3.4", email="dis@baska.com")
+    assert idps.for_realm("t-acme").idp_hint is None

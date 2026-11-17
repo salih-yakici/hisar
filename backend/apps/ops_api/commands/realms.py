@@ -44,6 +44,7 @@ async def run_realm_command(args, http: httpx.AsyncClient, app_engine: AsyncEngi
         for r in rows:
             rep = await migration.migrate(r["tenant_id"], backup)
             missing = f"  BULUNAMADI {len(rep.missing)}" if rep.missing else ""
+            missing += "  SSO YENİDEN ONAY GEREKİR" if rep.sso_reapproval else ""
             print(f"{rep.slug:<28} taşındı {rep.moved:>3}  zaten {rep.already:>3}  "
                   f"e-posta {rep.setup_emails:>3}{missing}", file=sys.stderr)
         print(f"{len(rows)} kurum işlendi", file=sys.stderr)

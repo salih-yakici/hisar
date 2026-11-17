@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from uuid import UUID
 
 from hisar_core.identity import Role
+from modules.platform.domain.sso import idp_alias
 from modules.platform.ports import LegacyIdentityUsers, PlatformScope, TenantRealms
 
 log = logging.getLogger(__name__)
@@ -28,6 +29,7 @@ class MigrationReport:
     already: int = 0
     missing: list[str] = field(default_factory=list)      # kayıtta olup başvuru realm'inde bulunmayan (kimlik)
     setup_emails: int = 0
+    sso_reapproval: bool = False      # canlı SSO başvuru realm'inde: kurum bilgileri yeniden gönderip onaylatmalı
 
 
 def portable(rep: dict, providers: set[str]) -> dict:
@@ -51,9 +53,12 @@ class RealmMigration:
         async with self._scope(tenant_id) as uow:
             tenant = await uow.tenants.get()
             users = await uow.users.list()
+            sso = await uow.sso.get()
         await self._realms.ensure(tenant.slug, tenant_id, tenant.name or tenant.slug)
         providers = await self._realms.identity_providers(tenant.slug)
         report = MigrationReport(tenant.slug)
+        # OIDC istemci sırrı uygulandıktan sonra saklanmaz (ADR-034): sağlayıcı realm'e kopyalanamaz, yeniden onay
+        report.sso_reapproval = bool(sso and sso.live and idp_alias(tenant.slug) not in providers)
         for user in users:
             if await self._realms.has_user(tenant.slug, user.subject):
                 report.already += 1

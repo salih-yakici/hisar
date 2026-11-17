@@ -76,9 +76,10 @@ class LegacyIdentityUsers(Protocol):
 
 
 class SsoIdentityAdmin(Protocol):
-    """Kurum kimlik sağlayıcısı Keycloak'ta (ADR-034) — yalnızca ops-api; hepsi idempotent."""
+    """Kurum kimlik sağlayıcısı kurumun Keycloak realm'inde (ADR-034, YT1) — yalnızca ops-api; hepsi idempotent.
+    `org_alias` kurumun kısa adıdır (realm `t-<kısa ad>`)."""
 
-    async def import_idp_config(self, protocol: str, metadata_url: str) -> dict[str, str]:
+    async def import_idp_config(self, slug: str, protocol: str, metadata_url: str) -> dict[str, str]:
         """Keycloak meta veri adresini okur, sağlayıcı ayarını döner; okunamazsa AppError."""
         ...
 

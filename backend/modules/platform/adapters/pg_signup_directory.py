@@ -26,6 +26,10 @@ class PgTenantDirectory:
         async with self._sessions() as s:
             return (await s.execute(text("SELECT tenant_for_login_email(:e)"), {"e": email})).scalar()
 
+    async def sso_slug_for_email(self, email: str) -> str | None:
+        async with self._sessions() as s:
+            return (await s.execute(text("SELECT sso_tenant_for_email(:e)"), {"e": email})).scalar()
+
     async def signup_for_subject(self, subject: str) -> DirectoryEntry | None:
         async with self._sessions() as s:
             row = (await s.execute(text("SELECT * FROM signup_for_subject(:s)"), {"s": subject})).first()

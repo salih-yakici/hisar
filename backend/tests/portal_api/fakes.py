@@ -33,9 +33,10 @@ class FakeIdP:
         self._codes: dict[str, tuple[IdentityClaims, str]] = {}
         self.authorized: list[tuple[LoginState, bool]] = []
 
-    def authorization_url(self, login: LoginState, register: bool, lang: str = "tr", login_hint: str | None = None) -> str:
+    def authorization_url(self, login: LoginState, register: bool, lang: str = "tr", login_hint: str | None = None,
+                          idp_hint: str | None = None) -> str:
         self.authorized.append((login, register))
-        self.lang = lang
+        self.lang, self.idp_hint = lang, idp_hint
         return f"https://idp.test/auth?state={login.state}&register={register}"
 
     def issue(self, claims: IdentityClaims, nonce: str) -> str:
@@ -181,6 +182,9 @@ class FakeWorld:
     async def realm_slug_for_email(self, email: str) -> str | None:
         """Girişte kurum bulma (YT1): testler `realm_emails`e yazar; yoksa başvuru realm'i."""
         return getattr(self, "realm_emails", {}).get(email)
+
+    async def sso_slug_for_email(self, email: str) -> str | None:
+        return getattr(self, "sso_domains", {}).get(email.rsplit("@", 1)[-1])
 
     async def signup_for_subject(self, subject: str) -> DirectoryEntry | None:
         for tid in reversed(list(self.requested_by)):        # son başvuru
@@ -1423,7 +1427,7 @@ class FakeSsoIdentity:
         self.imported: list[tuple[str, str]] = []
         self.fail_import = False
 
-    async def import_idp_config(self, protocol, metadata_url):
+    async def import_idp_config(self, slug, protocol, metadata_url):
         if self.fail_import:
             raise AppError("sso_metadata_unreadable", 422, "x")
         self.imported.append((protocol, metadata_url))

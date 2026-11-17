@@ -46,6 +46,7 @@ from modules.platform.adapters.dns_resolver import SystemResolver
 from modules.platform.adapters.guardrail_pack import load_pack
 from modules.platform.adapters.keycloak_admin import KeycloakAdmin, KeycloakLegacyUsers
 from modules.platform.adapters.keycloak_oidc import KeycloakOIDC
+from modules.platform.adapters.keycloak_realm_sso import KeycloakRealmSso
 from modules.platform.adapters.keycloak_realms import KeycloakRealms
 from modules.platform.adapters.litellm_admin import LiteLLMAdmin
 from modules.platform.adapters.litellm_usage import LiteLLMUsage
@@ -248,9 +249,9 @@ def get_ops_limits(request: Request) -> OpsLimitsService:
 def get_ops_sso(request: Request) -> OpsSsoService:
     s, state = get_ops_settings(), request.app.state
     scope = _scope(state)
-    keycloak = KeycloakAdmin(state.http, internal_url=s.keycloak_backchannel_url, realm=s.keycloak_realm,
-                             client_id=s.kc_admin_client_id, client_secret=s.kc_admin_client_secret or "")
-    return OpsSsoService(PgOpsDirectory(state.ops_engine), scope, keycloak, SystemResolver(), s.sso_dev_host_set)
+    # Kurumun sağlayıcısı kendi realm'inde (YT1): realm'i açan hisar-provisioner yönetir
+    return OpsSsoService(PgOpsDirectory(state.ops_engine), scope, KeycloakRealmSso(build_realms(state.http)),
+                         SystemResolver(), s.sso_dev_host_set)
 
 
 def get_pricing(request: Request) -> Pricing:

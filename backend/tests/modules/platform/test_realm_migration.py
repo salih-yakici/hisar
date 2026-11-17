@@ -129,3 +129,15 @@ async def test_role_projection_follows_keycloak_and_skips_unmigrated():
     assert changes == ["rol: member → admin"] and users["kc-member"].role is Role.ADMIN
     assert users["kc-eski"].role is Role.ADMIN and world.audit[-1][1] == "user.role_reconciled"
     assert await RoleProjection(world, realms).reconcile(t.id, "acme") == []
+
+
+async def test_live_sso_outside_realm_is_reported_for_reapproval():
+    from modules.platform.domain.sso import Protocol, Provider, SsoConfig
+
+    world, t, realms, legacy, m = _setup()
+    assert (await m.migrate(t.id, lambda e: None)).sso_reapproval is False
+    world.sso[t.id] = (SsoConfig(Protocol.OIDC, Provider.ENTRA, "https://idp.example/x", "c", False, "acme.com.tr",
+                                 "t" * 24, None, "email", "groups", live=True), None)
+    assert (await m.migrate(t.id, lambda e: None)).sso_reapproval is True
+    realms.providers = {"sso-acme"}
+    assert (await m.migrate(t.id, lambda e: None)).sso_reapproval is False

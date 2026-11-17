@@ -1072,7 +1072,7 @@ GET  /ops/tools                          → [{key, name, description, url}]   (
 GET  /ops/sso                            → [{tenant_slug, tenant_name, protocol, provider, domain, status, live,
                                             enabled, submitted_by, submitted_at, updated_at}]   (ADR-034)
 GET  /ops/tenants/{slug}/sso             → {status, config|null, dns_name, dns_value}   (sır yok)
-POST /ops/tenants/{slug}/sso/approve     {note?} → 204 (Keycloak'ta sağlayıcı + organizasyon alanı; sır silinir)
+POST /ops/tenants/{slug}/sso/approve     {note?} → 204 (sağlayıcı kurumun realm'inde, YT1; sır silinir)
 POST /ops/tenants/{slug}/sso/reject      {reason} → 204   POST …/sso/remove {reason} → 204 (Keycloak'tan kaldırır)
 GET  /ops/templates                      → [{slug, name, category, source: builtin|console, status, latest_version,
                                              audience, audience_tenants, tenants, assistants, updated_at}]

@@ -139,6 +139,10 @@ CREATE TABLE tenant_members (            -- RLS YOK; hisar_app doğrudan okuyama
 CREATE UNIQUE INDEX tenant_members_email_key ON tenant_members (email_lower);
 ```
 
+Girişte kurum bulma (YT1): `tenant_for_login_email(e-posta)` (0098) kurumun kısa adını, `sso_tenant_for_email`
+(0100) e-posta alan adı canlı SSO alan adıysa o kurumu döner (portal `kc_idp_hint` verir; SSO kurum realm'inde,
+organizasyon yok). İkisi de SECURITY DEFINER, yalnızca kısa ad döner.
+
 Kurum başına realm'de (YT1) kişinin her kurumda ayrı `sub`'ı olur; "bir kişi tek kurumda"
 kuralını (ADR-015) e-posta tekilliği taşır, ihlal `user_in_other_tenant`.
 

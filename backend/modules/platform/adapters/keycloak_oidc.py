@@ -53,7 +53,7 @@ class KeycloakOIDC:
         self._jwks_fetched_at = 0.0
 
     def authorization_url(self, login: LoginState, register: bool, lang: str = "tr",
-                          login_hint: str | None = None) -> str:
+                          login_hint: str | None = None, idp_hint: str | None = None) -> str:
         params = {
             "client_id": self._client_id,
             "response_type": "code",
@@ -68,6 +68,8 @@ class KeycloakOIDC:
         }
         if login_hint:
             params["login_hint"] = login_hint
+        if idp_hint:
+            params["kc_idp_hint"] = idp_hint
         if register:
             params["prompt"] = "create"
         elif self._prompt:
