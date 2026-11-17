@@ -157,9 +157,11 @@ def test_context_is_single_source_for_vllm_and_ollama():
 
 
 def test_fallback_role_only_when_it_is_another_model():
-    """ADR-050: yerelde güçlü rolün yedeği orta model; sunucuda ikisi aynı model → yedek yok."""
-    assert parse(RAW, "ollama").fallback("strong") == "hisar-qwen2.5-7b"
-    assert parse(RAW, "ollama").fallback("medium") is None
+    """ADR-050: yedek yalnızca başka bir modelse; yerelde ve sunucuda tek model → yedek yok."""
+    assert parse(RAW, "ollama").fallback("strong") is None
+    raw = deepcopy(RAW)
+    raw["ollama"]["fallbacks"] = {"strong": "medium"}
+    assert parse(raw, "ollama").fallback("strong") is None                   # medium da 14b
     raw = deepcopy(RAW)
     raw["vllm"]["fallbacks"] = {"strong": "medium"}
     assert parse(raw, "vllm").fallback("strong") is None                     # tek GPU: aynı model

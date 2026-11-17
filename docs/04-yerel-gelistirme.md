@@ -14,7 +14,6 @@ Yerelde Ollama, sunucuda vLLM — kod aynı kalır çünkü arada LiteLLM var.
 
 ```bash
 ollama pull qwen2.5:14b          # strong
-ollama pull qwen2.5:7b           # medium
 ollama pull bge-m3               # embedding (çok dilli, Türkçe iyi)
 ```
 

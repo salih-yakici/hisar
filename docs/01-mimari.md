@@ -34,7 +34,7 @@
 | Takma ad | Yerel | Sunucu (tek GPU) |
 |---|---|---|
 | `strong` | Ollama / qwen2.5:14b | vLLM, kartın çoğu (pay 0,80) |
-| `medium` | Ollama / qwen2.5:7b | **`strong` ile aynı model** |
+| `medium` | Ollama / qwen2.5:14b | **`strong` ile aynı model** |
 | `embedding` | Ollama / bge-m3 | vLLM, pay 0,06 |
 | `reranker` | (yerel yok) | vLLM, pay 0,06 |
 

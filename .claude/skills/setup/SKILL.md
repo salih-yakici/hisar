@@ -60,7 +60,7 @@ make migrate
 
 Modeller konteyner dışında, host'ta Ollama ile:
 ```bash
-ollama pull qwen2.5:14b && ollama pull qwen2.5:7b && ollama pull bge-m3
+ollama pull qwen2.5:14b && ollama pull bge-m3
 ```
 
 Doğrulama: `curl localhost:4000/v1/models` üç model döndürmeli.

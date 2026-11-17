@@ -134,15 +134,14 @@ args = []
 # modeller boşaltılıp yeniden yükleniyordu. 16K ajanın en uzun istemine yeter; keep_alive (30 dk) yeniden yüklemeyi önler.
 [ollama.roles]
 strong = "qwen2.5-14b"
-medium = "qwen2.5-7b"
+medium = "qwen2.5-14b"          # tek yerel model (sunucudaki gibi ayrı orta model yok; bellek)
 judge = "qwen2.5-14b"           # yerelde tek güçlü model: aynı model hem cevaplar hem yargılar (önizleme)
 embedding = "bge-m3"            # sunucuyla aynı model: vektörler aynı uzayda
 
 [ollama.aliases]
 judge = "judge"                 # bp-judge (sunucuyla aynı)
 
-[ollama.fallbacks]              # ADR-050: rol cevap üretemezse ajan bir kez yedeğini dener (sunucuda tek model: yok)
-strong = "medium"
+[ollama.fallbacks]              # ADR-050: rol cevap üretemezse ajan bir kez yedeğini dener (tek model: yok)
 
 [ollama.models."qwen2.5-14b"]
 kind = "chat"
@@ -150,14 +149,6 @@ customer = true
 price_in = 40.0                 # 1M girdi tokeni
 price_out = 120.0
 ollama = "qwen2.5:14b"
-context = 16384                 # Ollama num_ctx buradan (ADR-032)
-
-[ollama.models."qwen2.5-7b"]
-kind = "chat"
-customer = true
-price_in = 15.0                 # 1M girdi tokeni
-price_out = 45.0
-ollama = "qwen2.5:7b"
 context = 16384                 # Ollama num_ctx buradan (ADR-032)
 
 [ollama.models."bge-m3"]
