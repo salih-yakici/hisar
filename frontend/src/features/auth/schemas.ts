@@ -10,3 +10,15 @@ export const signupSchema = z.object({
 })
 
 export type SignupForm = z.infer<typeof signupSchema>
+
+/** Giriş e-posta adımı (backend /auth/login?email=, en fazla 254 karakter). */
+export const loginEmailSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, k("E-posta adresini yaz."))
+    .max(254, k("En fazla 254 karakter."))
+    .email(k("Geçerli bir e-posta adresi yaz.")),
+})
+
+export type LoginEmailForm = z.infer<typeof loginEmailSchema>

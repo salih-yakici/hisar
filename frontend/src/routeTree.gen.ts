@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as OpsRouteImport } from './routes/ops'
 import { Route as VoiceConsentRouteImport } from './routes/voice-consent'
@@ -70,6 +71,11 @@ import { Route as AppVoiceBatchesBatchIdRouteImport } from './routes/_app/voice_
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OnboardingRoute = OnboardingRouteImport.update({
@@ -363,6 +369,7 @@ const AppVoiceBatchesBatchIdRoute = AppVoiceBatchesBatchIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
+  '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/ops': typeof OpsRouteWithChildren
   '/voice-consent': typeof VoiceConsentRoute
@@ -421,6 +428,7 @@ export interface FileRoutesByFullPath {
   '/voice/batches/': typeof AppVoiceBatchesIndexRoute
 }
 export interface FileRoutesByTo {
+  '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/voice-consent': typeof VoiceConsentRoute
   '/welcome': typeof WelcomeRoute
@@ -481,6 +489,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
+  '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/ops': typeof OpsRouteWithChildren
   '/voice-consent': typeof VoiceConsentRoute
@@ -543,6 +552,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/login'
     | '/onboarding'
     | '/ops'
     | '/voice-consent'
@@ -601,6 +611,7 @@ export interface FileRouteTypes {
     | '/voice/batches/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/login'
     | '/onboarding'
     | '/voice-consent'
     | '/welcome'
@@ -660,6 +671,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_app'
+    | '/login'
     | '/onboarding'
     | '/ops'
     | '/voice-consent'
@@ -721,6 +733,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
+  LoginRoute: typeof LoginRoute
   OnboardingRoute: typeof OnboardingRoute
   OpsRoute: typeof OpsRouteWithChildren
   VoiceConsentRoute: typeof VoiceConsentRoute
@@ -735,6 +748,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/onboarding': {
@@ -1261,6 +1281,7 @@ const OpsRouteWithChildren = OpsRoute._addFileChildren(OpsRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
+  LoginRoute: LoginRoute,
   OnboardingRoute: OnboardingRoute,
   OpsRoute: OpsRouteWithChildren,
   VoiceConsentRoute: VoiceConsentRoute,

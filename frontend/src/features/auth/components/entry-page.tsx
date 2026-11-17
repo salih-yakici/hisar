@@ -16,7 +16,7 @@ export function EntryPage() {
     case "pending":
       return <PendingNotice slug={me.signup?.slug ?? me.tenant?.slug ?? null} />
     case "relogin":
-      return <ReloginNotice />
+      return <ReloginNotice email={me.email} />
     case "suspended":
       return <SuspendedNotice tenantName={me.tenant?.name ?? ""} />
     case "rejected":

@@ -2,7 +2,7 @@ import { ShieldCheckIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { BulutparkLogo } from "@/components/shared/bulutpark-logo"
 import { LanguageSwitcher } from "@/components/shared/language-switcher"
-import { loginUrl } from "@/lib/auth-urls"
+import { loginPageHref, loginUrl } from "@/lib/auth-urls"
 import { FabreonMark } from "@/components/shared/fabreon-mark"
 import { Hero } from "./hero/hero"
 import "./hero/landing.css"
@@ -20,7 +20,7 @@ import { PlatformSection, VisionSection } from "./sections/vision-platform"
 export function LandingPage({ next }: { next: string }) {
   const { t } = useTranslation()
   const signup = loginUrl(next, true)
-  const login = loginUrl(next)
+  const login = loginPageHref(next)
   return (
     <div className="dark landing-theme flex min-h-svh flex-col text-foreground">
       <a

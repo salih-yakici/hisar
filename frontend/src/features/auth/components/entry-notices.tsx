@@ -85,20 +85,20 @@ export function VerifyEmailNotice({ email }: { email: string }) {
   )
 }
 
-/** Onaylanan başvuru: yeni token organizasyonu taşısın diye sessiz yeniden giriş (docs/03). */
-export function ReloginNotice() {
+/** Onaylanan başvuru: hesap kurumun realm'ine taşındı; e-postayla kurum realm'ine sessiz yeniden giriş (YT1). */
+export function ReloginNotice({ email }: { email: string }) {
   const { t } = useTranslation()
   useEffect(() => {
-    const timer = window.setTimeout(() => window.location.assign(loginUrl("/")), 800)
+    const timer = window.setTimeout(() => window.location.assign(loginUrl("/", false, email)), 800)
     return () => window.clearTimeout(timer)
-  }, [])
+  }, [email])
   return (
     <section role="status" className="flex flex-col gap-3">
       <h1 className="text-2xl font-medium">{t("Başvurun onaylandı")}</h1>
       <p className="text-muted-foreground">{t("Kurum hesabın hazır, seni panele yönlendiriyoruz…")}</p>
       <div>
         <Button asChild>
-          <a href={loginUrl("/")}>{t("Panele git")}</a>
+          <a href={loginUrl("/", false, email)}>{t("Panele git")}</a>
         </Button>
       </div>
     </section>
