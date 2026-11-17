@@ -6,7 +6,8 @@ from datetime import datetime
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
+from hisar_core.permissions import Perm
 from modules.connections.contract import McpConnection
 from modules.connections.ports import ConnectionsScope, McpGateway
 from modules.connections.services.oauth_flow import user_server
@@ -26,14 +27,14 @@ class McpLinks:
 
     async def counts(self, actor: Principal) -> dict[UUID, int]:
         """Yönetici görünümü: bağlantı başına bağlı kişi sayısı."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.CONNECTIONS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             return await uow.mcp.link_counts()
 
     async def revoke_all(self, actor: Principal, connection_id: UUID) -> int:
         """Kurum genelinde kapat (KK3): bağlantıdaki bütün kullanıcı belirteçleri geçitten silinir; herkes yeniden
         bağlamalı. Silinen sayısı döner (denetim kaydında yalnızca sayı)."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.CONNECTIONS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             connection = await uow.mcp.get(connection_id)
             subjects = await uow.mcp.linked_users(connection_id) if connection else []

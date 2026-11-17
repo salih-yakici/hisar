@@ -2,7 +2,8 @@
 §3.1; herkes okur). Owner/admin değiştirir. Denetim kaydı içeriksiz (talimat metni yazılmaz)."""
 from __future__ import annotations
 
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
+from hisar_core.permissions import Perm
 from modules.studio.contract import AgentSettings, GeneralAssistantSettings
 from modules.studio.domain.settings import clean_instructions
 from modules.studio.ports import StudioScope
@@ -17,7 +18,7 @@ class GeneralAssistantService:
             return await uow.general_assistant.get()
 
     async def save(self, actor: Principal, enabled: bool, instructions: str | None) -> GeneralAssistantSettings:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_MANAGE)
         text = clean_instructions(instructions)
         async with self._scope(actor.tenant_id) as uow:
             user = await uow.users.get_by_subject(actor.subject)
@@ -36,7 +37,7 @@ class AgentSettingsService:
             return await uow.agent_settings.get()
 
     async def save(self, actor: Principal, instructions: str | None) -> AgentSettings:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_MANAGE)
         text = clean_instructions(instructions)
         async with self._scope(actor.tenant_id) as uow:
             user = await uow.users.get_by_subject(actor.subject)

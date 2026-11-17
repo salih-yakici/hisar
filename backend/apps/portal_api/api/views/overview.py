@@ -7,7 +7,8 @@ from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.dependencies import get_scope, get_service_probe
 from apps.portal_api.views.ports import ServiceProbe
 from apps.portal_api.wiring.transaction import PgTenantScope
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
+from hisar_core.permissions import Perm
 
 router = APIRouter()
 
@@ -32,7 +33,7 @@ async def status(principal: Principal = Depends(current_principal), probe: Servi
 @router.get("/activity", response_model=list[ActivityOut])
 async def activity(principal: Principal = Depends(current_principal), scope: PgTenantScope = Depends(get_scope)):
     """Panel › son etkinlikler (owner/admin): eylem ve zaman; kim/ne ayrıntısı dönmez."""
-    principal.require_role(Role.OWNER, Role.ADMIN)
+    principal.require(Perm.ANALYTICS_VIEW)
     async with scope(principal.tenant_id) as uow:
         rows = await uow.audit.recent(12, exclude_prefixes=("auth.", "tenant."))
     return [ActivityOut(action=a, at=t) for a, t in rows]

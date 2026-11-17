@@ -6,7 +6,8 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
+from hisar_core.permissions import Perm
 from modules.harness.contract import GeneratedFile
 from modules.harness.ports import HarnessScope
 from modules.sandbox.contract import SandboxFiles
@@ -24,7 +25,7 @@ class FilesService:
         async with self._scope(actor.tenant_id) as uow:
             found = await uow.generated_files.get(file_id)
             if found is None or found.expires_at <= datetime.now(UTC) or (
-                    found.user_subject != actor.subject and actor.role not in (Role.OWNER, Role.ADMIN)):
+                    found.user_subject != actor.subject and not actor.can(Perm.FILES_VIEW_ALL)):
                 raise AppError(*_NOT_FOUND)                 # başkasının dosyası: varlığı da söylenmez
             await uow.audit.append("file.downloaded", resource=str(file_id), actor_type="user",
                                    detail={"by": actor.subject, "size": found.size})

@@ -10,8 +10,9 @@ from dataclasses import replace
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from hisar_core.permissions import Perm
 from modules.connections.contract import Condition, SavedRule, ToolRule, Verdict
 from modules.connections.contract import evaluate as evaluate_rules
 from modules.connections.domain.tool_rules import clean_rule, schema_warnings
@@ -24,7 +25,7 @@ class ToolRulesService:
         self._scope = scope
 
     async def list(self, actor: Principal) -> list[ToolRule]:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.TOOL_RULES_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             return await uow.tool_rules.list()
 
@@ -67,7 +68,7 @@ class ToolRulesService:
         return decided_audit(actor, approved) if approved else {"by": actor.subject}
 
     async def create(self, actor: Principal, rule: ToolRule, approved: ChangeRequest | None = None) -> SavedRule:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.TOOL_RULES_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             if len(await uow.tool_rules.list()) >= (await uow.effective_limits())[Limit.TOOL_RULES_PER_TENANT]:
                 raise AppError("tool_rule_limit_reached", 409, "Kural sınırı doldu")
@@ -87,7 +88,7 @@ class ToolRulesService:
 
     async def update(self, actor: Principal, rule_id: UUID, rule: ToolRule,
                      approved: ChangeRequest | None = None) -> SavedRule:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.TOOL_RULES_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             before = _found(await uow.tool_rules.get(rule_id))
             clean, connection_id, warnings = await self._resolve(uow, rule)
@@ -106,7 +107,7 @@ class ToolRulesService:
         return SavedRule(saved, warnings)
 
     async def delete(self, actor: Principal, rule_id: UUID, approved: ChangeRequest | None = None) -> None:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.TOOL_RULES_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             rule = _found(await uow.tool_rules.get(rule_id))
             pending = await self._gate(uow, actor, approved, "delete", str(rule_id), rule.name,
@@ -120,7 +121,7 @@ class ToolRulesService:
 
     async def reorder(self, actor: Principal, ids: list[UUID],
                       approved: ChangeRequest | None = None) -> list[ToolRule]:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.TOOL_RULES_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             rules = await uow.tool_rules.list()
             current = {r.id for r in rules}
@@ -157,7 +158,7 @@ class ToolRulesService:
     async def test(self, actor: Principal, connection: str, tool: str, arguments: dict,
                    assistant: str = "", channel: str = "portal", draft: ToolRule | None = None) -> Verdict:
         """Kaydetmeden dene: kayıtlı kurallar (ve verilmişse düzenlenen taslak kural, sırası korunarak)."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.TOOL_RULES_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             rules = await uow.tool_rules.list()
             conn = next((c for c in await uow.mcp.list() if c.slug == connection), None)

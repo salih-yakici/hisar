@@ -4,8 +4,9 @@ import logging
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from hisar_core.permissions import Perm
 from modules.knowledge.contract import Collection, CollectionDeleted, audit_actor, can_view
 from modules.knowledge.domain.collection import clean_description, clean_groups, clean_name
 from modules.knowledge.domain.documents.keys import collection_prefix
@@ -30,7 +31,7 @@ class CollectionsService:
 
     async def create(self, actor: Principal, name: str, description: str | None, groups: list[str],
                      api_access: bool = False) -> Collection:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.COLLECTIONS_MANAGE)
         name, description, groups_ = clean_name(name), clean_description(description), clean_groups(groups)
         async with self._scope(actor.tenant_id) as uow:
             limit = (await uow.effective_limits())[Limit.COLLECTIONS_PER_TENANT]
@@ -45,7 +46,7 @@ class CollectionsService:
 
     async def update(self, actor: Principal, collection_id: UUID, name: str | None, description: str | None,
                      groups: list[str] | None, *, description_set: bool, api_access: bool | None = None) -> Collection:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.COLLECTIONS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             current = _visible(actor, await uow.collections.get(collection_id))
             new_groups = clean_groups(groups) if groups is not None else current.allowed_groups
@@ -66,7 +67,7 @@ class CollectionsService:
         return updated
 
     async def delete(self, actor: Principal, collection_id: UUID) -> None:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.COLLECTIONS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             current = _visible(actor, await uow.collections.get(collection_id))
             await uow.collections.delete(collection_id)        # dokümanlar + parçalar aynı işlemde

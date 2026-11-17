@@ -9,9 +9,10 @@ from __future__ import annotations
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
 from hisar_core.jobs import Job
 from hisar_core.limits import Limit
+from hisar_core.permissions import Perm
 from modules.evaluation.contract import (
     ACTIVE,
     EVAL_QUEUE,
@@ -63,13 +64,13 @@ class EvaluationService:
         self._job_app, self._suggest_batch = job_app, suggest_batch
 
     async def cases(self, actor: Principal, assistant_id: UUID) -> list[EvalCase]:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.EVALUATION_MANAGE)
         async with self._scope(actor.tenant_id) as unit:
             await _assistant(unit, assistant_id)
             return await unit.evals.cases(assistant_id)
 
     async def replace_cases(self, actor: Principal, assistant_id: UUID, raw: list[EvalCase]) -> list[EvalCase]:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.EVALUATION_MANAGE)
         async with self._scope(actor.tenant_id) as unit:
             await _assistant(unit, assistant_id)
             limits = await unit.limits()
@@ -82,7 +83,7 @@ class EvaluationService:
     async def import_cases(self, actor: Principal, assistant_id: UUID, filename: str, data: bytes) -> list[EvalCase]:
         """Dosyayı okur (biçim ve başlık denetimi), KAYDETMEZ: satırlar düzenleyiciye eklenir; satır kuralları
         düzenleyicide satırın yanında gösterilir, kayıtta burada yeniden denetlenir (replace_cases)."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.EVALUATION_MANAGE)
         async with self._scope(actor.tenant_id) as unit:
             await _assistant(unit, assistant_id)
         return self._importer.parse(filename, data)
@@ -90,7 +91,7 @@ class EvaluationService:
     async def suggest(self, actor: Principal, assistant_id: UUID, existing: list[str]) -> list[EvalCase]:
         """Bağlı koleksiyonlardaki pasajlardan aday sorular (model üretir, KAYDETMEZ). `existing`: düzenleyicide
         henüz kaydedilmemiş sorular da elensin diye. Harcama kiracının portal anahtarına."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.EVALUATION_MANAGE)
         async with self._scope(actor.tenant_id) as unit:
             assistant = await _assistant(unit, assistant_id)
             saved = [c.question for c in await unit.evals.cases(assistant_id)]
@@ -113,7 +114,7 @@ class EvaluationService:
                     repeats: int = 1) -> EvalRun:
         """Kaydedilmiş asistanı ya da formdaki kaydedilmemiş ayarları (taslak) değerlendirir; `target` test /
         production o ortamın sürümünü (ADR-047)."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.EVALUATION_MANAGE)
         if target not in TARGETS:
             raise AppError("validation_error", 422, "Hedef: draft, test ya da production")
         async with self._scope(actor.tenant_id) as unit:
@@ -156,7 +157,7 @@ class EvaluationService:
     async def record(self, actor: Principal, assistant_id: UUID, question: str) -> Recording:
         """Kayıt (ADR-047): soru kayıtlı taslakla bir kez çalışır; bağlı sistem okumaları canlı, yazma kuru.
         Okunan yanıtlar senaryo önerisi olur (KAYDEDİLMEZ); araç şemaları değerlendirme için saklanır."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.EVALUATION_MANAGE)
         question = " ".join(question.split())[:2000]
         if not question:
             raise AppError("validation_error", 422, "Soru boş olamaz")
@@ -173,19 +174,19 @@ class EvaluationService:
         return Recording(case, reply.answer, reply.steps, truncated)
 
     async def mock_tools(self, actor: Principal, assistant_id: UUID) -> list[dict]:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.EVALUATION_MANAGE)
         async with self._scope(actor.tenant_id) as unit:
             await _assistant(unit, assistant_id)
             return await unit.evals.mock_tools(assistant_id)
 
     async def runs(self, actor: Principal, assistant_id: UUID) -> list[EvalRun]:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.EVALUATION_MANAGE)
         async with self._scope(actor.tenant_id) as unit:
             await _assistant(unit, assistant_id)
             return await unit.evals.runs(assistant_id, RUN_HISTORY)
 
     async def detail(self, actor: Principal, assistant_id: UUID, run_id: UUID) -> RunDetail:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.EVALUATION_MANAGE)
         async with self._scope(actor.tenant_id) as unit:
             run = await unit.evals.run(run_id)
             if run is None or run.assistant_id != assistant_id:
@@ -193,7 +194,7 @@ class EvaluationService:
             return RunDetail(run, await unit.evals.results(run_id))
 
     async def cancel(self, actor: Principal, assistant_id: UUID, run_id: UUID) -> EvalRun:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.EVALUATION_MANAGE)
         async with self._scope(actor.tenant_id) as unit:
             run = await unit.evals.run(run_id, lock=True)
             if run is None or run.assistant_id != assistant_id:

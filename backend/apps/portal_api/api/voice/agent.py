@@ -16,8 +16,9 @@ from apps.portal_api.wiring.studio import get_assistants_service, get_wait_phras
 from apps.portal_api.wiring.transaction import PgTenantScope
 from apps.portal_api.wiring.voice import get_voice_limits, get_voice_tickets
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from hisar_core.permissions import Perm
 from modules.platform.contract import CallKeys, TenantLimits
 from modules.studio.contract import VOICE_KINDS, WaitPhraseSource
 
@@ -54,7 +55,7 @@ async def start(body: SessionIn, principal: Principal = Depends(current_principa
     if tenant is None or team is None:
         raise AppError("tenant_not_active", 403, "Kurum hesabı hazır değil")
     key = await keys.fresh_key(principal.tenant_id, team, tenant.slug, principal.subject, principal.groups,
-                               principal.role in (Role.OWNER, Role.ADMIN))
+                               principal.can(Perm.CONTENT_VIEW_ALL))
     ticket = {"tenant_id": str(principal.tenant_id), "assistant": assistant.slug, "key": key,
               "max_concurrent": await limits.get(principal.tenant_id, Limit.VOICE_CALLS_CONCURRENT_PER_TENANT),
               "voice": {**voice.to_dict(), "max_minutes": min(voice.max_minutes, await limits.get(

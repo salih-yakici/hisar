@@ -16,7 +16,8 @@ from apps.portal_api.api.voice.detect import SynthesisOut, people, synthesis_out
 from apps.portal_api.dependencies import get_scope
 from apps.portal_api.wiring.transaction import PgTenantScope
 from apps.portal_api.wiring.voice import get_library, get_speech, get_voice_caller
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
+from hisar_core.permissions import Perm
 from modules.platform.contract import ApiKeyIdentity
 from modules.voice.contract import Speech, SpeechRequest, VoiceDraft, VoiceLibrary, VoiceProfile
 
@@ -81,7 +82,7 @@ def _draft(body: VoiceIn) -> VoiceDraft:
 
 
 def _admin(principal: Principal) -> Principal:
-    principal.require_role(Role.OWNER, Role.ADMIN)
+    principal.require(Perm.VOICE_LIBRARY_MANAGE)
     return principal
 
 

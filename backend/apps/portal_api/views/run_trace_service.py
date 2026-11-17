@@ -11,7 +11,8 @@ from uuid import UUID
 from apps.portal_api.views.assistant_health import name_of
 from apps.portal_api.views.ports import ViewScope
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
+from hisar_core.permissions import Perm
 from modules.platform.contract import clean_range
 
 PAGE = 50
@@ -27,7 +28,7 @@ class RunTraceService:
     async def list(self, actor: Principal, start: date | None, end: date | None, today: date,
                    slug: str | None = None, channel: str | None = None, finish: str | None = None,
                    before: datetime | None = None) -> list[dict]:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ANALYTICS_VIEW)
         if channel is not None and channel not in CHANNELS or finish is not None and finish not in FINISHES:
             raise AppError("validation_error", 422, "Kanal ya da sonuç süzgeci geçersiz")
         start, end = clean_range(start, end, today)
@@ -40,13 +41,13 @@ class RunTraceService:
 
     async def end_users(self, actor: Principal, start: date | None, end: date | None, today: date) -> list[dict]:
         """Son kullanıcı kırılımı (H20 adım 8d): `metadata.user_id` / `user` ile gelen API koşuları."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ANALYTICS_VIEW)
         start, end = clean_range(start, end, today)
         async with self._scope(actor.tenant_id) as uow:
             return await uow.runs.end_users(start, end, END_USERS_MAX)
 
     async def get(self, actor: Principal, run_id: UUID) -> dict:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ANALYTICS_VIEW)
         async with self._scope(actor.tenant_id) as uow:
             row = await uow.runs.get_run(run_id)
             if row is None:

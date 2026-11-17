@@ -1,7 +1,8 @@
 """Bekleme ifadeleri yönetimi (göç 0096): merkezi varsayılan (operatör) ve kurumun kendi ifadesi (owner / admin)."""
 from __future__ import annotations
 
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
+from hisar_core.permissions import Perm
 from modules.studio.contract import WAIT_KINDS, CentralWaitPhrase, TenantWaitPhrase
 from modules.studio.domain.wait_phrases import check_kind, clean_phrases, clean_status
 from modules.studio.ports import CentralWaitPhraseStore, TenantWaitPhraseStore
@@ -41,7 +42,7 @@ class TenantWaitPhrasesService:
 
     async def save(self, actor: Principal, kind: str, status: str | None,
                    phrases: list[str] | None) -> TenantWaitPhrase:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_MANAGE)
         check_kind(kind)
         status, cleaned = clean_status(kind, status, required=False), clean_phrases(phrases, required=False)
         if status is None and cleaned is None:
@@ -51,7 +52,7 @@ class TenantWaitPhrasesService:
         return next(p for p in await self.list(actor) if p.kind == kind)
 
     async def reset(self, actor: Principal, kind: str) -> TenantWaitPhrase:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_MANAGE)
         check_kind(kind)
         await self._store.reset(actor.tenant_id, kind, actor.subject)
         return next(p for p in await self.list(actor) if p.kind == kind)

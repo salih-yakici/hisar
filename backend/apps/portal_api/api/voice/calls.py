@@ -16,8 +16,9 @@ from apps.portal_api.dependencies import get_scope
 from apps.portal_api.wiring.transaction import PgTenantScope
 from apps.portal_api.wiring.voice import get_call_insights, get_voice_limits
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from hisar_core.permissions import Perm
 from modules.platform.contract import TenantLimits
 from modules.voice.contract import CallFilter, CallInsights, CallRow
 
@@ -177,7 +178,7 @@ async def list_calls(start: date | None = None, end: date | None = None,
                      principal: Principal = Depends(current_principal),
                      insights: CallInsights = Depends(get_call_insights), scope: PgTenantScope = Depends(get_scope),
                      limits: TenantLimits = Depends(get_voice_limits)):
-    principal.require_role(Role.OWNER, Role.ADMIN)
+    principal.require(Perm.VOICE_CALLS_VIEW)
     s, e = _range(start, end)
     rows, total = await insights.list(principal.tenant_id, CallFilter(
         s, e, assistant, end_reason, sentiment, errors, check, check_result, limit, offset))
@@ -194,7 +195,7 @@ async def call_summary(start: date | None = None, end: date | None = None,
                        principal: Principal = Depends(current_principal),
                        insights: CallInsights = Depends(get_call_insights),
                        limits: TenantLimits = Depends(get_voice_limits)):
-    principal.require_role(Role.OWNER, Role.ADMIN)
+    principal.require(Perm.VOICE_CALLS_VIEW)
     s, e = _range(start, end)
     v = await insights.stats(principal.tenant_id, s, e, assistant, check, check_result)
     return CallStatsOut(
@@ -219,7 +220,7 @@ async def call_summary(start: date | None = None, end: date | None = None,
 async def call_detail(call_id: UUID, principal: Principal = Depends(current_principal),
                       insights: CallInsights = Depends(get_call_insights), scope: PgTenantScope = Depends(get_scope)):
     """Transkript ve analiz; açmak denetim kaydı yazar."""
-    principal.require_role(Role.OWNER, Role.ADMIN)
+    principal.require(Perm.VOICE_CALLS_VIEW)
     d = await insights.get(principal.tenant_id, call_id, principal.subject)
     if d is None:
         raise AppError("not_found", 404, "Görüşme bulunamadı")

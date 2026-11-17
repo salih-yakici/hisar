@@ -19,8 +19,9 @@ from typing import Any, BinaryIO, ClassVar, Protocol
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from hisar_core.identity import Actor, Principal, Role
+from hisar_core.identity import Actor, Principal
 from hisar_core.jobs import Job
+from hisar_core.permissions import Perm
 
 # --- İndeksleme işi (ANAYASA §5, §8; H17): portal-api kuyruğa koyar, ingest-worker yürütür ----------------------
 # İş kimliği deterministik: aynı sürüm iki kez kuyruğa girmez. Kuyruk kiracı başına bölümlü: bir kurumun toplu
@@ -225,7 +226,7 @@ class ListedDocument:
 
 
 def is_manager(principal: Principal) -> bool:
-    return principal.role in (Role.OWNER, Role.ADMIN)
+    return principal.can(Perm.CONTENT_VIEW_ALL)
 
 
 def can_view(principal: Principal, collection: Collection) -> bool:

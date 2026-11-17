@@ -13,8 +13,9 @@ from uuid import UUID
 
 from hisar_core import metrics
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from hisar_core.permissions import Perm, role_can
 from modules.harness.domain.autonomy import GateCheck, first_failure, passed
 from modules.harness.domain.tasks import AUTONOMOUS, FULL
 from modules.harness.ports import TaskScope
@@ -57,8 +58,8 @@ class TaskAutonomyService:
             checks, frozen = await gate_checks(uow, task, level)
             if not passed(checks):
                 raise AppError("task_autonomy_gate", 409, first_failure(checks) or "Kapı tutmuyor")
-            roles = (Role.OWNER,) if level == FULL else (Role.OWNER, Role.ADMIN)
-            if not [u for u in await uow.users.list() if u.role in roles and u.subject != actor.subject]:
+            needed = Perm.TASK_FULL_AUTONOMY if level == FULL else Perm.TASK_AUTONOMY
+            if not [u for u in await uow.users.list() if role_can(u.role, needed) and u.subject != actor.subject]:
                 raise AppError("four_eyes_needs_two_admins", 409,
                                "Kademe 4'ü isteyenden başka bir kurum sahibi onaylamalı; kurumda başka sahip yok"
                                if level == FULL else
@@ -74,7 +75,7 @@ class TaskAutonomyService:
         """Onaylanan istek (ADR-052 applier): hâl değiştiyse ya da kapı artık tutmuyorsa geçersiz. Kademe 4'ü owner
         onaylar."""
         level = int(request.payload.get("level") or AUTONOMOUS)
-        actor.require_role(*((Role.OWNER,) if level == FULL else (Role.OWNER, Role.ADMIN)))
+        actor.require(Perm.TASK_FULL_AUTONOMY if level == FULL else Perm.TASK_AUTONOMY)
         async with self._scope(actor.tenant_id) as uow:
             task = await uow.tasks.get(UUID(request.target))
             if task is None:
@@ -94,7 +95,7 @@ class TaskAutonomyService:
 
     async def set_full_autonomy(self, actor: Principal, on: bool) -> int:
         """Yalnızca owner (§7.8 istisnası kurum kararıdır). Kapatınca kademe 4 görevler 3'e iner (sayısı döner)."""
-        actor.require_role(Role.OWNER)
+        actor.require(Perm.TASK_FULL_AUTONOMY)
         async with self._scope(actor.tenant_id) as uow:
             await uow.tasks.set_full_autonomy(on, actor.subject)
             await uow.audit.append("task.full_autonomy_" + ("enabled" if on else "disabled"), actor_type="user",
@@ -106,7 +107,7 @@ class TaskAutonomyService:
 
     async def stop_full(self, actor: Principal) -> int:
         """Kurumdan tek tık: kademe 4 görevlerin hepsi 3'e iner (owner / admin)."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.TASK_AUTONOMY)
         async with self._scope(actor.tenant_id) as uow:
             return await self._lower_all(uow, actor, "Tam otonomi kurumca durduruldu")
 

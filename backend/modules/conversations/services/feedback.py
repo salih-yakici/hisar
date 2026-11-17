@@ -12,8 +12,9 @@ from dataclasses import replace
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from hisar_core.permissions import Perm
 from modules.conversations.contract import Candidate, Feedback, StorageMasker
 from modules.conversations.domain.feedback import (
     CANDIDATE_TAG,
@@ -82,7 +83,7 @@ class FeedbackService:
 
     # --- yönetici: adaylar ------------------------------------------------------------------------------
     async def candidates(self, actor: Principal, assistant_id: UUID) -> list[Candidate]:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.FEEDBACK_REVIEW)
         async with self._scope(actor.tenant_id) as uow:
             await _assistant(uow, assistant_id)
             return await uow.feedback.candidates(assistant_id, CANDIDATES_LIMIT)
@@ -90,7 +91,7 @@ class FeedbackService:
     async def accept(self, actor: Principal, assistant_id: UUID, candidate_id: UUID,
                      case: EvalCase) -> list[EvalCase]:
         """Adayı (yöneticinin düzelttiği soru / beklenen cevapla) asistanın değerlendirme setine ekler."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.FEEDBACK_REVIEW)
         async with self._scope(actor.tenant_id) as uow:
             await self._open_candidate(uow, assistant_id, candidate_id)
             cases = await uow.evals.add_case(assistant_id, replace(case, id=None, tag=case.tag or CANDIDATE_TAG),
@@ -101,7 +102,7 @@ class FeedbackService:
             return cases
 
     async def dismiss(self, actor: Principal, assistant_id: UUID, candidate_id: UUID) -> None:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.FEEDBACK_REVIEW)
         async with self._scope(actor.tenant_id) as uow:
             await self._open_candidate(uow, assistant_id, candidate_id)
             await uow.feedback.set_candidate_status(candidate_id, "dismissed")

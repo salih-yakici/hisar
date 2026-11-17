@@ -12,7 +12,8 @@ from apps.portal_api.views.assistant_insights import EVAL_HISTORY, AssistantInsi
 from apps.portal_api.views.ports import ViewScope
 from apps.portal_api.views.usage_service import assistant_tag
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
+from hisar_core.permissions import Perm
 from modules.evaluation.contract import RunStatus
 from modules.platform.contract import clean_range, fill_days, price_days, total
 from modules.platform.ports import UsageSource
@@ -26,7 +27,7 @@ class AssistantInsightsService:
 
     async def insights(self, actor: Principal, assistant_id: UUID, start: date | None, end: date | None,
                        today: date) -> AssistantInsights:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ANALYTICS_VIEW)
         async with self._scope(actor.tenant_id) as uow:
             assistant = await uow.assistants.get(assistant_id)
         if assistant is None:
@@ -35,7 +36,7 @@ class AssistantInsightsService:
 
     async def by_slug(self, actor: Principal, slug: str, start: date | None, end: date | None,
                       today: date) -> AssistantInsights:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ANALYTICS_VIEW)
         start, end = clean_range(start, end, today)
         since, until = datetime.combine(start, time.min, UTC), datetime.combine(end + timedelta(days=1), time.min, UTC)
         async with self._scope(actor.tenant_id) as uow:

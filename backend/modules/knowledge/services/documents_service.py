@@ -7,8 +7,9 @@ from uuid import UUID, uuid4
 
 from hisar_core.archive import ArchiveTooLarge, bounds_from, check_archive
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from hisar_core.permissions import Perm
 from modules.knowledge.contract import (
     DocumentContent,
     DocumentStatus,
@@ -67,7 +68,7 @@ class DocumentsService:
 
     async def upload(self, actor: Principal, collection_id: UUID, raw_filename: str | None, file: BinaryIO,
                      size: int, idempotency_key: str | None) -> UploadResult:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.COLLECTIONS_MANAGE)
         filename = clean_filename(raw_filename)
         doc_type = detect(filename, file)
         if doc_type is None:
@@ -152,7 +153,7 @@ class DocumentsService:
                                truncated=len(rows) > self._view_max)
 
     async def delete(self, actor: Principal, document_id: UUID) -> None:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.COLLECTIONS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             document = await uow.documents.get(document_id)
             if document is None:

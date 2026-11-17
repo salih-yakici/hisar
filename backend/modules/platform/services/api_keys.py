@@ -4,8 +4,9 @@ from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from hisar_core.permissions import Perm
 from modules.platform.contract import INTERNAL_PURPOSES
 from modules.platform.domain.api_key import ApiKey, request_fingerprint
 from modules.platform.domain.billing import Billing
@@ -36,7 +37,7 @@ class ApiKeysService:
 
     async def create(self, actor: Principal, name: str, max_budget: float | None, rpm_limit: int | None,
                      idempotency_key: str | None) -> CreatedKey:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.API_KEYS_MANAGE)
         fingerprint = request_fingerprint({"name": name, "max_budget": max_budget, "rpm_limit": rpm_limit})
         async with self._scope(actor.tenant_id) as uow:
             tenant, team = await uow.tenants.get(), await uow.tenants.litellm_team()
@@ -76,7 +77,7 @@ class ApiKeysService:
         return CreatedKey(key, secret, replayed=False)
 
     async def delete(self, actor: Principal, key_id: str) -> None:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.API_KEYS_MANAGE)
         team = await self._team(actor)
         key = await self._gateway.get_key(key_id)
         if key is None or key.team_id != team:      # başka kiracının anahtarı: 404 (varlık sızmaz)

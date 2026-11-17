@@ -13,7 +13,8 @@ from uuid import UUID
 
 from hisar_core.crypto import Crypto
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
+from hisar_core.permissions import Perm
 from modules.connections.contract import McpConnection
 from modules.connections.domain.oauth import FLOW_TTL_S, FlowState, authorize_url, new_state, pkce, safe_return
 from modules.connections.ports import ConnectionsScope, McpGateway, OAuthFlows, OAuthServer
@@ -39,7 +40,7 @@ class McpOAuthFlow:
             else:
                 connection = next((c for c in await uow.mcp.list() if c.slug == slug), None)
             client = await uow.mcp.oauth_client(connection.id) if connection else None
-        manager = actor.role in (Role.OWNER, Role.ADMIN)
+        manager = actor.can(Perm.CONNECTIONS_MANAGE)
         if connection is None or (connection.status != "approved" and not manager):
             raise AppError("not_found", 404, "Bağlantı bulunamadı")
         if connection.status == "rejected":

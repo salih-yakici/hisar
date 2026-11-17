@@ -6,7 +6,8 @@ from __future__ import annotations
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
+from hisar_core.permissions import Perm, role_can
 from modules.platform.contract import (
     ApprovalRules,
     ChangeRequest,
@@ -50,7 +51,7 @@ class AssistantPublishingService:
     # --- yaşam döngüsü (ADR-043): taslak → sürüm → yayın; geri dönüş; kurumun yayın kuralları -----------------
     async def publish_check(self, actor: Principal, assistant_id: UUID) -> PublishCheck:
         """Yayın penceresi: değişiklik var mı, son değerlendirme bu taslakla mı, kurallar geçiyor mu."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_PUBLISH)
         async with self._scope(actor.tenant_id) as uow:
             assistant = found(await uow.assistants.get(assistant_id))
             last = await uow.evals.latest_done(assistant_id)
@@ -72,7 +73,7 @@ class AssistantPublishingService:
         ve test (kurumun yayın kuralları uygulanır); test → yalnızca test ortamı (kural "Üretime al"da).
         Dört göz (ADR-052): bayrak açıksa (ya da yazma iznini genişletiyorsa) istek olur; `approved` onaylanmış
         istektir — taslak istekten sonra değiştiyse geçersiz."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_PUBLISH)
         if target not in ("all", "test"):
             raise AppError("validation_error", 422, "Yayın hedefi: all ya da test")
         note = clean_note(note)
@@ -117,7 +118,7 @@ class AssistantPublishingService:
 
     async def promote_check(self, actor: Principal, assistant_id: UUID) -> PublishCheck:
         """"Üretime al" penceresi (ADR-047): test sürümü üretimden farklı mı, kurallar test sürümüyle geçiyor mu."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_PUBLISH)
         async with self._scope(actor.tenant_id) as uow:
             assistant = found(await uow.assistants.get(assistant_id))
             tested = await uow.assistants.version(assistant_id, assistant.test_version) \
@@ -137,7 +138,7 @@ class AssistantPublishingService:
     async def promote(self, actor: Principal, assistant_id: UUID, approved: ChangeRequest | None = None) -> Assistant:
         """Test sürümünü üretime alır (yeni sürüm açmaz); kurumun yayın kuralları test sürümüyle denetlenir.
         Dört göz (ADR-052): `publish` ile aynı."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_PUBLISH)
         pending = None
         async with self._scope(actor.tenant_id) as uow:
             assistant = found(await uow.assistants.get(assistant_id))
@@ -176,13 +177,13 @@ class AssistantPublishingService:
         return result
 
     async def versions(self, actor: Principal, assistant_id: UUID) -> tuple[Assistant, list[AssistantVersion]]:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_PUBLISH)
         async with self._scope(actor.tenant_id) as uow:
             assistant = found(await uow.assistants.get(assistant_id))
             return assistant, await uow.assistants.versions(assistant_id)
 
     async def version(self, actor: Principal, assistant_id: UUID, version: int) -> AssistantVersion:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_PUBLISH)
         async with self._scope(actor.tenant_id) as uow:
             found(await uow.assistants.get(assistant_id))
             result = await uow.assistants.version(assistant_id, version)
@@ -195,7 +196,7 @@ class AssistantPublishingService:
         """Şablon dışa aktarmanın kaynağı (SD): verilen sürüm, yoksa yayındaki, o da yoksa taslak. Kurumun kendi işlemi
         (owner / admin); denetim kaydında yalnızca asistan ve sürüm. `reason`: operatör komutunun gerekçesi (kurumun
         izni; SD eki) — kurumun kendi kaydında görünür."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_PUBLISH)
         async with self._scope(actor.tenant_id) as uow:
             assistant = found(await uow.assistants.get(assistant_id))
             chosen = version if version is not None else assistant.published_version
@@ -213,7 +214,7 @@ class AssistantPublishingService:
     async def restore(self, actor: Principal, assistant_id: UUID, version: int, note: str | None) -> Assistant:
         """Eski sürüme dönüş: o sürümün içeriği YENİ sürüm olarak yayınlanır (geçmiş doğrusal) ve taslak da ona
         eşitlenir. Acil geri dönüş olduğu için yayın kuralları uygulanmaz (içerik zaten bir kez yayınlanmıştı)."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_PUBLISH)
         async with self._scope(actor.tenant_id) as uow:
             assistant = found(await uow.assistants.get(assistant_id))
             old = await uow.assistants.version(assistant_id, version)
@@ -235,7 +236,7 @@ class AssistantPublishingService:
                                            **({"four_eyes_bypass": True} if four_eyes.any else {})})
             if four_eyes.any:                # diğer yöneticilere e-posta, geri dönüşle aynı transaction'da
                 for u in await uow.users.list():
-                    if u.role in (Role.OWNER, Role.ADMIN) and u.subject != actor.subject:
+                    if role_can(u.role, Perm.APPROVALS_REVIEW) and u.subject != actor.subject:
                         await uow.jobs.enqueue(notify_job(actor.tenant_id, Notice.RESTORE_NOTICE,
                                                           f"{assistant_id}:{version}", u.id))
             restored = found(await uow.assistants.get(assistant_id))
@@ -243,7 +244,7 @@ class AssistantPublishingService:
 
     async def publish_rules(self, actor: Principal) -> tuple[PublishRules, ApprovalRules]:
         """Yayın kuralları (studio) ve dört göz bayrakları (platform onay sözleşmesi) birlikte."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_PUBLISH)
         async with self._scope(actor.tenant_id) as uow:
             return await uow.publish_rules.get(), await uow.approvals.rules()
 
@@ -253,7 +254,7 @@ class AssistantPublishingService:
         """Dört göz bayrakları (ADR-052) platformun onay sözleşmesinde; açmak için kurumda en az iki owner/admin olmalı
         (sözleşme denetler). Herhangi bir bayrak açıkken kuralların kendisini değiştirmek de onaya gider (tek yönetici
         bayrağı kapatıp atlayamasın)."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_PUBLISH)
         score, required = clean_rules(min_eval_score, require_eval)
         pending = None
         async with self._scope(actor.tenant_id) as uow:

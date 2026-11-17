@@ -6,8 +6,9 @@ from zoneinfo import ZoneInfo
 
 from apps.portal_api.views.assistant_health import BUILTIN_NAMES
 from apps.portal_api.views.ports import ViewScope
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from hisar_core.permissions import Perm
 from modules.platform.contract import (
     EMBED_PURPOSE,
     PORTAL_CHAT_PURPOSE,
@@ -51,7 +52,7 @@ class UsageService:
         self._label = model_label
 
     async def report(self, actor: Principal, start: date | None, end: date | None, today: date) -> UsageReport:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ANALYTICS_VIEW)
         start, end = clean_range(start, end, today)
         async with self._scope(actor.tenant_id) as uow:
             team = await uow.tenants.litellm_team()
@@ -85,7 +86,7 @@ class UsageService:
         """Kişi başına kullanım (KK): portal sohbeti, önizleme ve görev koşuları; dönem toplamı, bu ayki token
         (bütçe çubuğu) ve yaklaşık harcama (dönemin sohbet modeli token fiyatıyla, kurum fiyatı). Silinmiş üyenin
         kimliği koşudan silinir (KVKK); kimliği üyelerde bulunmayan satırda e-posta boş döner."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ANALYTICS_VIEW)
         start, end = clean_range(start, end, today)
         async with self._scope(actor.tenant_id) as uow:
             rows = await uow.runs.users(start, end, USERS_MAX)

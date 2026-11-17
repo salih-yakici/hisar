@@ -9,8 +9,9 @@ from collections.abc import Callable
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from hisar_core.permissions import Perm
 from modules.platform.contract import normalize_groups
 from modules.studio.contract import (
     Assistant,
@@ -75,7 +76,7 @@ class AssistantDefinitionsService:
     async def list(self, actor: Principal) -> list[Assistant]:
         async with self._scope(actor.tenant_id) as uow:
             found_ = await uow.assistants.list()
-        if actor.role in (Role.OWNER, Role.ADMIN):
+        if actor.can(Perm.CONTENT_VIEW_ALL):
             return found_
         # Üye yalnızca yayındakini (ADR-043) ve erişebildiğini (AY) görür
         return [a for a in found_ if a.published_version is not None and a.archived_at is None
@@ -89,7 +90,7 @@ class AssistantDefinitionsService:
 
     async def set_access(self, actor: Principal, assistant_id: UUID, groups: list[str]) -> Assistant:
         """Kimler kullanabilir (AY): boş = herkes. Yayın gerektirmez, hemen geçerli; denetime yazılır."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_MANAGE)
         cleaned = normalize_groups(groups)
         async with self._scope(actor.tenant_id) as uow:
             before = found(await uow.assistants.get(assistant_id)).allowed_groups
@@ -102,7 +103,7 @@ class AssistantDefinitionsService:
                      description: str | None, user_id: UUID | None, definition: Definition | None = None) -> Assistant:
         """Hızlı oluşturma (şablon olduğu gibi) ya da adım adım form (özelleştirilmiş tanım). Şablonsuz
         (boş asistan) yalnızca tanımla."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_MANAGE)
         if template_slug is None and definition is None:
             raise AppError("validation_error", 422, "Şablonsuz asistan için tanım (model, talimat) gerekli")
         name, description = clean_name(name), clean_description(description)
@@ -135,7 +136,7 @@ class AssistantDefinitionsService:
 
     async def update(self, actor: Principal, assistant_id: UUID, name: str, description: str | None,
                      definition: Definition, collection_ids: list[UUID]) -> Assistant:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_MANAGE)
         name, description = clean_name(name), clean_description(description)
         ids = clean_collection_ids(collection_ids)
         async with self._scope(actor.tenant_id) as uow:
@@ -156,14 +157,14 @@ class AssistantDefinitionsService:
     # --- şablon güncellemesi (SK adım 5) -----------------------------------------------------------------------
     async def template_update(self, actor: Principal, assistant_id: UUID) -> TemplateUpdate:
         """Şablonun yeni sürümü (owner/admin): bugünkü taslak ↔ uygulanınca olacak tanım. Yoksa 404."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             assistant = found(await uow.assistants.get(assistant_id))
             return self._update_of(assistant, await self._templates(uow))
 
     async def apply_template_update(self, actor: Principal, assistant_id: UUID, version: int) -> Assistant:
         """Taslağa uygula: yalnızca şablondan gelen alanlar değişir; yayın kurumun kuralıyla ayrı (ADR-043)."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             assistant = found(await uow.assistants.get(assistant_id))
             update = self._update_of(assistant, await self._templates(uow))
@@ -180,7 +181,7 @@ class AssistantDefinitionsService:
 
     async def dismiss_template_update(self, actor: Principal, assistant_id: UUID, version: int) -> None:
         """"Şimdilik değil": o sürüm için bildirim kapanır; daha yeni sürümde yeniden çıkar."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             assistant = found(await uow.assistants.get(assistant_id))
             update = self._update_of(assistant, await self._templates(uow))
@@ -209,4 +210,4 @@ class AssistantDefinitionsService:
 
 
 def _manager(actor: Principal) -> bool:
-    return actor.role in (Role.OWNER, Role.ADMIN)
+    return actor.can(Perm.CONTENT_VIEW_ALL)

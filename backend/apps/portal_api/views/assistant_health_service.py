@@ -15,7 +15,8 @@ from apps.portal_api.views.assistant_health import (
     name_of,
 )
 from apps.portal_api.views.ports import ViewScope
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
+from hisar_core.permissions import Perm
 from modules.platform.contract import clean_range
 
 
@@ -24,7 +25,7 @@ class AssistantHealthService:
         self._scope, self._retention = scope, retention_days
 
     async def report(self, actor: Principal, start: date | None, end: date | None, today: date) -> HealthReport:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ANALYTICS_VIEW)
         return await self.report_for_tenant(actor.tenant_id, start, end, today)
 
     async def report_for_tenant(self, tenant_id, start: date | None, end: date | None, today: date,

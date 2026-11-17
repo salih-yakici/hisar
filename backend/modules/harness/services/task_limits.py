@@ -7,9 +7,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.limits.catalog import BOUNDS
+from hisar_core.permissions import Perm
 from modules.harness.domain.task_limits import PLATFORM, TENANT_ACTOR, TENANT_GROUPS, group_of
 from modules.harness.domain.tasks import AUTONOMOUS
 from modules.harness.ports import TaskScope
@@ -54,7 +55,7 @@ class TaskLimitsService:
                 last_by.setdefault(h["key"], str((h.get("detail") or {}).get("by") or ""))
             rows = [TaskLimitRow(k.value, group_of(k, self._groups), effective[k], uow.limits.default(k),
                                  BOUNDS[k][0] if k in BOUNDS else None, BOUNDS[k][1] if k in BOUNDS else None,
-                                 actor.role == Role.OWNER and k in self._editable_keys,
+                                 actor.can(Perm.TASK_LIMITS) and k in self._editable_keys,
                                  None if k not in overrides else
                                  "tenant" if last_by.get(k.value, "").startswith(TENANT_ACTOR) else "operator")
                     for k in [*(k for keys in self._groups.values() for k in keys), *self._platform]]
@@ -78,7 +79,7 @@ class TaskLimitsService:
                                    (reason or "").strip()[:300] or DEFAULT_REASON)
 
     def _editable(self, actor: Principal, key: str) -> Limit:
-        actor.require_role(Role.OWNER)
+        actor.require(Perm.TASK_LIMITS)
         try:
             limit = Limit(key)
         except ValueError:

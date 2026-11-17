@@ -12,7 +12,8 @@ from collections.abc import Awaitable, Callable
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
+from hisar_core.permissions import Perm
 from modules.platform.contract import ChangeRequest
 from modules.platform.ports import PlatformScope
 
@@ -31,12 +32,12 @@ class ChangeRequestsService:
         self._scope, self._appliers = scope, appliers
 
     async def list(self, actor: Principal, pending: bool) -> list[ChangeRequest]:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.APPROVALS_REVIEW)
         async with self._scope(actor.tenant_id) as uow:
             return await uow.approvals.list(pending)
 
     async def get(self, actor: Principal, request_id: UUID) -> ChangeRequest:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.APPROVALS_REVIEW)
         async with self._scope(actor.tenant_id) as uow:
             return _found(await uow.approvals.get(request_id))
 
@@ -63,13 +64,13 @@ class ChangeRequestsService:
         isteğini göremez (404); yönetici görür ama geri çekemez (403)."""
         request = await self._open(actor, request_id)
         if request.requested_by != actor.subject:
-            if actor.role not in (Role.OWNER, Role.ADMIN):
+            if not actor.can(Perm.APPROVALS_REVIEW):
                 raise AppError("not_found", 404, "İstek bulunamadı")
             raise AppError("forbidden", 403, "Yalnızca isteyen geri çekebilir")
         return await self._decide(actor, request, "withdrawn", None)
 
     async def _pending(self, actor: Principal, request_id: UUID) -> ChangeRequest:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.APPROVALS_REVIEW)
         return await self._open(actor, request_id)
 
     async def _open(self, actor: Principal, request_id: UUID) -> ChangeRequest:

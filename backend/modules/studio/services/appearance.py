@@ -7,7 +7,8 @@ from collections.abc import Callable
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
+from hisar_core.permissions import Perm
 from modules.studio.contract import Assistant, EmbedSettings, clean_settings
 from modules.studio.contract.avatar import MAX_UPLOAD_BYTES, UPLOAD, clean_preset
 from modules.studio.domain.assistant import found
@@ -22,7 +23,7 @@ class AssistantAppearanceService:
 
     # --- avatar (ADR-039) -------------------------------------------------------------------------------
     async def set_avatar_preset(self, actor: Principal, assistant_id: UUID, preset: str) -> Assistant:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_MANAGE)
         value = clean_preset(preset)
         async with self._scope(actor.tenant_id) as uow:
             found(await uow.assistants.get(assistant_id))
@@ -32,7 +33,7 @@ class AssistantAppearanceService:
             return found(await uow.assistants.get(assistant_id))
 
     async def upload_avatar(self, actor: Principal, assistant_id: UUID, data: bytes) -> Assistant:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_MANAGE)
         if len(data) > MAX_UPLOAD_BYTES:
             raise AppError("avatar_too_large", 413, "Görsel en fazla 1 MB olabilir")
         async with self._scope(actor.tenant_id) as uow:
@@ -49,7 +50,7 @@ class AssistantAppearanceService:
             return found(await uow.assistants.get(assistant_id))
 
     async def reset_avatar(self, actor: Principal, assistant_id: UUID) -> Assistant:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             found(await uow.assistants.get(assistant_id))
             await uow.assistants.set_avatar(assistant_id, None)
@@ -67,7 +68,7 @@ class AssistantAppearanceService:
 
     # --- gömme ayarı (ADR-020) ----------------------------------------------------------------------------
     async def embed_settings(self, actor: Principal, assistant_id: UUID) -> EmbedSettings:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             found(await uow.assistants.get(assistant_id))
             return await uow.embeds.get(assistant_id)
@@ -75,7 +76,7 @@ class AssistantAppearanceService:
     async def save_embed_settings(self, actor: Principal, assistant_id: UUID, enabled: bool,
                                   origins: list[str], write_enabled: bool = False,
                                   environment: str = "production") -> EmbedSettings:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_MANAGE)
         settings = clean_settings(enabled, origins, write_enabled, environment)
         async with self._scope(actor.tenant_id) as uow:
             assistant = found(await uow.assistants.get(assistant_id))

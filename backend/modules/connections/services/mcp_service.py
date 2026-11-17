@@ -7,8 +7,9 @@ from uuid import UUID, uuid4
 
 from hisar_core.crypto import Crypto
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from hisar_core.permissions import Perm
 from hisar_core.urls import check_resolved, clean_url
 from modules.connections.contract import CatalogServer, McpConnection, McpTool, team_sync_job
 from modules.connections.domain.mcp import (
@@ -52,7 +53,7 @@ class McpService:
                 if not c.dev_only or (c.url and urlsplit(c.url).hostname in self._dev_hosts)]
 
     async def list(self, actor: Principal) -> list[McpConnection]:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.CONNECTIONS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             return await uow.mcp.list()
 
@@ -63,7 +64,7 @@ class McpService:
         """`identity_mode` (ADR-072): tenant (kurumun tek kimliği) | user (her kullanıcı kendi hesabı, OAuth) |
         mixed (okuma kurum, yazma kullanıcı). Kullanıcı / karma kipte OAuth istemcisi keşif + DCR ile ya da
         `oauth_client` ile (yönetici girer: client_id, client_secret, gerekirse yetki ve belirteç adresleri)."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.CONNECTIONS_MANAGE)
         mode = check_mode(identity_mode)
         card = None
         if catalog_slug is not None:
@@ -176,7 +177,7 @@ class McpService:
         return approved
 
     async def tools(self, actor: Principal, connection_id: UUID) -> tuple[McpConnection, list[McpTool]]:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.CONNECTIONS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             connection = _found(await uow.mcp.get(connection_id))
         if connection.status != "approved":
@@ -189,7 +190,7 @@ class McpService:
     async def set_tools(self, actor: Principal, connection_id: UUID, tools: list[str],
                         write_tools: list[str] | None = None, approved: ChangeRequest | None = None) -> McpConnection:
         """Dört göz (ADR-052): `four_eyes_write` açıksa bağlantıya yeni yazma aracı eklemek istek olur."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.CONNECTIONS_MANAGE)
         pending = None
         async with self._scope(actor.tenant_id) as uow:
             connection = _found(await uow.mcp.get(connection_id))
@@ -228,7 +229,7 @@ class McpService:
 
     async def set_context(self, actor: Principal, connection_id: UUID, context: str | None) -> McpConnection:
         """Bağlantı bağlamı (site, varsayılan proje…): bu bağlantıyı kullanan asistanların talimatına eklenir."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.CONNECTIONS_MANAGE)
         value = clean_context(context)
         async with self._scope(actor.tenant_id) as uow:
             connection = _found(await uow.mcp.get(connection_id))
@@ -248,7 +249,7 @@ class McpService:
                                  secret: str | None) -> McpConnection:
         """Kimlik bilgisini yenile (anahtar süresi doldu, yanlış girildi). Katalog kartında kimlik türü karttan;
         özel bağlantıda istekten. Belirteç yalnızca LiteLLM'e gider; yanıtta ve denetim kaydında yok."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.CONNECTIONS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             connection = _found(await uow.mcp.get(connection_id))
         if connection.kind == "api":
@@ -297,7 +298,7 @@ class McpService:
         return ok, failed
 
     async def delete(self, actor: Principal, connection_id: UUID) -> None:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.CONNECTIONS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             connection = _found(await uow.mcp.get(connection_id))
             await uow.mcp.delete(connection_id)
@@ -339,7 +340,7 @@ class McpService:
     async def after_link(self, actor: Principal, connection: McpConnection) -> None:
         """Kullanıcı kipinde yönetici hesabını bağladı (OAuth geri dönüşü): araç kataloğu onun kimliğiyle okunur;
         katalogdaki kurum içi kartsa bağlantı hemen onaylı (`_probe` ile aynı kural), değilse operatör onayı."""
-        if connection.identity_mode != "user" or actor.role not in (Role.OWNER, Role.ADMIN) or not connection.server_id:
+        if connection.identity_mode != "user" or not actor.can(Perm.CONNECTIONS_MANAGE) or not connection.server_id:
             return
         listed = await self._gateway.list_tools_as(connection.server_name, connection.server_id, actor.subject)
         auto = connection.status == "pending" and auto_approvable(self._catalog.get(connection.catalog_slug or ""))

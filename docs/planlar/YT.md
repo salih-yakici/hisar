@@ -89,6 +89,11 @@ Keycloak
 
 - **YT0 — Envanter ve izin kataloğu (davranış değişmez).** Her uç → izin; denetimsiz uçlar listelenir ve kararı TL'ye
   gelir; katalog kodda; CI: her kurum ucu bir izne bağlı ya da açıkça "kurum üyesine açık".
+  **Yapıldı (2026-11-17):** katalog tek dosyada (`backend/hisar_core/permissions.py`, kısıt kataloğu deseni; 38
+  izin), 133 `require_role` ve 27 rol karşılaştırması izne çevrildi, sistem rollerinin varsayılanı bugünkü davranışla
+  aynı (üyenin denetimli izni yok; yalnızca sahibe 6 izin), CI: katalog bütünlüğü, kullanılmayan izin, rol adıyla
+  yetki yasağı (`tests/test_permissions.py`). **Kalan (YT1'e):** uç düzeyi kapı — denetimsiz (üyeye açık) uçların
+  listesi ve "her uç izinli ya da açıkça işaretli" testi, izin denetimi route bağımlılığına taşınınca.
 - **YT1 — Kurum başına realm ve rollerin Keycloak'a taşınması.** Realm şablonu, kurum kurulumu, giriş akışı (kurum
   bulma), realm başına doğrulama; sistem rolleri bileşik rol olarak; `users.role` kalkar (göç), `require_role` →
   `require(izin)`. Var olan kurumların taşınması (§6). SG-F2'yle aynı geçiş (belirteç zaten realm başına).

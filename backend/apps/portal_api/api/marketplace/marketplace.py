@@ -12,7 +12,8 @@ from pydantic import BaseModel, Field
 
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.dependencies import get_marketplace
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
+from hisar_core.permissions import Perm
 from modules.marketplace.contract import Installation, Marketplace, PackageCard
 
 router = APIRouter(prefix="/marketplace")
@@ -72,7 +73,7 @@ def _installation(i: Installation) -> InstallationOut:
 
 
 def _admin(principal: Principal) -> Principal:
-    principal.require_role(Role.OWNER, Role.ADMIN)
+    principal.require(Perm.MARKETPLACE_MANAGE)
     return principal
 
 

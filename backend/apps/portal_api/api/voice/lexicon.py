@@ -11,7 +11,8 @@ from pydantic import BaseModel, Field
 
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.wiring.voice import get_lexicon
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
+from hisar_core.permissions import Perm
 from modules.voice.contract import Lexicon, LexiconEntry, LexiconInput
 
 router = APIRouter(prefix="/voice/lexicon")
@@ -46,7 +47,7 @@ def _input(body: LexiconIn) -> LexiconInput:
 
 
 def _admin(principal: Principal) -> Principal:
-    principal.require_role(Role.OWNER, Role.ADMIN)
+    principal.require(Perm.VOICE_LEXICON_MANAGE)
     return principal
 
 

@@ -12,9 +12,10 @@ from collections.abc import Awaitable, Callable
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
 from hisar_core.jobs import Job
 from hisar_core.limits import Limit
+from hisar_core.permissions import Perm
 from modules.harness.contract import TASK_APP, TASK_ONCE_WORKFLOW, TASK_QUEUE
 from modules.harness.domain.tasks import AUTONOMOUS, AgentTask, TaskApproval, TaskDraft, TaskRun, TaskTranscript, clean
 from modules.harness.ports import TaskRunStarter, TaskScheduler, TaskScope
@@ -26,7 +27,7 @@ HISTORY_MAX = 50
 
 
 def _manager(actor: Principal) -> bool:
-    return actor.role in (Role.OWNER, Role.ADMIN)
+    return actor.can(Perm.TASKS_MANAGE_ALL)
 
 
 def visible(actor: Principal, task: AgentTask | None) -> AgentTask:
@@ -146,7 +147,7 @@ class TaskService:
 
     async def stop_all(self, actor: Principal) -> int:
         """Kurum düzeyinde durdurma: bütün görevler durur (owner/admin)."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.TASKS_MANAGE_ALL)
         async with self._scope(actor.tenant_id) as uow:
             running = [t for t in await uow.tasks.all() if t.enabled]
             for t in running:

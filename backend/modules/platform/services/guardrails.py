@@ -5,8 +5,9 @@ from datetime import datetime
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from hisar_core.permissions import Perm
 from modules.platform.contract import GuardrailSettings, Pack, Preview, litellm_guardrails, preview
 from modules.platform.ports import GuardrailGateway, PlatformScope
 
@@ -38,7 +39,7 @@ class GuardrailsService:
         return GuardrailState(stored[0].with_pack(self._pack), stored[1], max_rules)
 
     async def save(self, actor: Principal, settings: GuardrailSettings, user_id: UUID | None) -> GuardrailState:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.GUARDRAILS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             max_rules = (await uow.effective_limits())[Limit.GUARDRAIL_RULES_PER_TENANT]
             settings = settings.validated(self._pack, max_rules)
@@ -56,7 +57,7 @@ class GuardrailsService:
 
     async def preview(self, actor: Principal, settings: GuardrailSettings, text: str) -> Preview:
         """Kaydedilmemiş ayarlarla "metni dene" (owner/admin); metin saklanmaz, loglanmaz."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.GUARDRAILS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             max_rules = (await uow.effective_limits())[Limit.GUARDRAIL_RULES_PER_TENANT]
         return preview(settings.validated(self._pack, max_rules), self._pack, text)

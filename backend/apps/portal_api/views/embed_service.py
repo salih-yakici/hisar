@@ -9,8 +9,9 @@ from uuid import UUID
 from apps.portal_api.views.embed import EmbedSession, clean_groups, clean_ttl, clean_visitor, new_token, token_digest
 from apps.portal_api.views.ports import EmbedSessionStore, ViewScope
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from hisar_core.permissions import Perm
 from modules.conversations.contract import (
     AssistantGateway,
     ChatAnswer,
@@ -98,7 +99,7 @@ class EmbedService:
         """Portalda pencere önizlemesi (owner/admin): müşterinin göreceği pencerenin aynısı, kısa ömürlü.
         Yalnızca portalın kendi adresinde çerçevelenir; gömme kapalıyken de açılır (açmadan önce görülsün).
         Gruplar müşterinin varsayılanı gibi verilmez (yalnızca grupsuz koleksiyonlar); harcama kiracıya."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_MANAGE)
         origin = clean_origin(portal_origin)
         if not await self._limiter.hit(f"embed-session:{actor.tenant_id}", self._sessions_per_minute, 60):
             raise AppError("rate_limited", 429, "Dakikalık oturum sınırı doldu")

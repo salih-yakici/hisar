@@ -5,7 +5,8 @@ from __future__ import annotations
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
+from hisar_core.permissions import Perm
 from modules.studio.contract import Assistant, AssistantIssues, Issue, Skill
 from modules.studio.domain.dependencies import Connection, Peer, TenantState, definition_issues, eval_issues, uses
 from modules.studio.ports import StudioScope
@@ -45,7 +46,7 @@ class DependenciesService:
         return issues
 
     async def for_assistant(self, actor: Principal, assistant_id: UUID) -> list[Issue]:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             assistant = await uow.assistants.get(assistant_id)
             if assistant is None:
@@ -55,7 +56,7 @@ class DependenciesService:
 
     async def summary(self, actor: Principal) -> list[AssistantIssues]:
         """Kurum geneli: sorunu olan asistanlar (değerlendirme dahil)."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             assistants = await uow.assistants.list()
             state = await self._state(uow, assistants)
@@ -65,7 +66,7 @@ class DependenciesService:
     async def impact(self, actor: Principal, connection: str | None = None,
                      skill: str | None = None) -> list[Assistant]:
         """Silme / araç kapatma / geri çekme öncesi: taslağı ya da çalışan sürümü bunu kullanan asistanlar."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ASSISTANTS_MANAGE)
         if not connection and not skill:
             raise AppError("validation_error", 422, "Bağlantı ya da skill ver")
         async with self._scope(actor.tenant_id) as uow:

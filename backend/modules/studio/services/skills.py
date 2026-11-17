@@ -9,8 +9,9 @@ from __future__ import annotations
 from typing import Any
 
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from hisar_core.permissions import Perm
 from modules.platform.contract import ChangeRequest, Proposal, change, decided_audit
 from modules.studio.contract import (
     NAME_PATTERN,
@@ -47,17 +48,17 @@ class SkillsService:
             return list((await available_skills(uow, self._platform)).values())
 
     async def list(self, actor: Principal) -> list[TenantSkill]:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.SKILLS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             return await uow.skills.list()
 
     async def get(self, actor: Principal, slug: str) -> TenantSkill:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.SKILLS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             return _found(await uow.skills.get(slug))
 
     async def create(self, actor: Principal, slug: str, draft: SkillDraft) -> TenantSkill:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.SKILLS_MANAGE)
         slug = (slug or "").strip()
         if not NAME_PATTERN.match(slug):
             raise AppError("validation_error", 422, "Kısa ad küçük harf, rakam ve tireden oluşmalı (en çok 64)")
@@ -74,7 +75,7 @@ class SkillsService:
             return _found(await uow.skills.get(slug))
 
     async def update(self, actor: Principal, slug: str, draft: SkillDraft) -> TenantSkill:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.SKILLS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             current = _found(await uow.skills.get(slug))
             content = _content(draft, await uow.effective_limits(), slug)
@@ -88,7 +89,7 @@ class SkillsService:
     async def delete(self, actor: Principal, slug: str) -> None:
         """Yayındaki asistan sürümleri skill'in kopyasını taşır: silmek onları bozmaz; taslaklarda seçim düşer
         (asistan formu uyarır)."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.SKILLS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             _found(await uow.skills.get(slug))
             await uow.skills.delete(slug)
@@ -96,14 +97,14 @@ class SkillsService:
 
     # --- yaşam döngüsü --------------------------------------------------------------------------------------
     async def scan(self, actor: Principal, slug: str) -> list[ScanWarning]:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.SKILLS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             return scan(_found(await uow.skills.get(slug)).content)
 
     async def publish(self, actor: Principal, slug: str, note: str | None,
                       approved: ChangeRequest | None = None) -> TenantSkill:
         """Dört göz (ADR-052): `four_eyes_skills` açıksa istek olur; taslak istekten sonra değiştiyse geçersiz."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.SKILLS_MANAGE)
         note = clean_note(note)
         pending = None
         async with self._scope(actor.tenant_id) as uow:
@@ -132,13 +133,13 @@ class SkillsService:
         return result
 
     async def versions(self, actor: Principal, slug: str) -> tuple[TenantSkill, list[SkillVersion]]:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.SKILLS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             skill = _found(await uow.skills.get(slug))
             return skill, await uow.skills.versions(slug)
 
     async def version(self, actor: Principal, slug: str, version: int) -> SkillVersion:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.SKILLS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             _found(await uow.skills.get(slug))
             found = await uow.skills.version(slug, version)
@@ -148,7 +149,7 @@ class SkillsService:
 
     async def restore(self, actor: Principal, slug: str, version: int, note: str | None) -> TenantSkill:
         """Eski sürüm yeni sürüm olarak yayınlanır, taslak ona eşitlenir (asistan geri dönüşüyle aynı)."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.SKILLS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             _found(await uow.skills.get(slug))
             old = await uow.skills.version(slug, version)
@@ -162,7 +163,7 @@ class SkillsService:
             return _found(await uow.skills.get(slug))
 
     async def usage(self, actor: Principal, slug: str) -> list[SkillUsage]:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.SKILLS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             _found(await uow.skills.get(slug))
             return await uow.skills.usage(slug)

@@ -8,6 +8,7 @@ from enum import StrEnum
 from uuid import UUID
 
 from hisar_core.errors import AppError
+from hisar_core.permissions import Perm, permissions_for_role
 
 
 class Actor(StrEnum):
@@ -29,8 +30,20 @@ class Principal:
     subject: str
     role: Role | None = None
     groups: tuple[str, ...] = ()
+    # İzinler (YT, ADR-092): Keycloak belirtecinden (YT1). Verilmemişse geçişte rolün varsayılan izinleri
+    # (`hisar_core.permissions.CATALOG`) — davranış rol denetimiyle birebir aynı.
+    permissions: frozenset[str] | None = None
 
-    def require_role(self, *allowed: Role) -> None:
-        """Kendi kiracısında yetki yetersiz → 403 (başka kiracı zaten 404, docs/03)."""
-        if self.role not in allowed:
+    @property
+    def perms(self) -> frozenset[str]:
+        if self.permissions is not None:
+            return self.permissions
+        return permissions_for_role(self.role.value if self.role else None)
+
+    def can(self, permission: Perm) -> bool:
+        return permission.value in self.perms
+
+    def require(self, permission: Perm) -> None:
+        """Kendi kiracısında izin yetersiz → 403 (başka kiracı zaten 404, docs/03; ANAYASA §7.18)."""
+        if not self.can(permission):
             raise AppError("forbidden", 403, "Bu işlem için yetkin yok")

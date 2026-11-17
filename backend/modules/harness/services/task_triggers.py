@@ -16,8 +16,9 @@ from uuid import UUID
 
 from hisar_core.crypto import Crypto, CryptoError
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from hisar_core.permissions import Perm
 from modules.harness.domain.webhook_delivery import verify
 from modules.harness.ports import TaskScope
 from modules.harness.services.tasks import task_job
@@ -45,7 +46,7 @@ class TaskTriggers:
     async def configure(self, actor: Principal, task_id: UUID,
                         mode: Literal["signed", "secret_url", "none"]) -> dict:
         """Görevin sahibi ya da yönetici; gizli adres yalnızca yönetici (K1). Sır / adres yalnızca bu yanıtta."""
-        manager = actor.role in (Role.OWNER, Role.ADMIN)
+        manager = actor.can(Perm.TASKS_MANAGE_ALL)
         if mode == "secret_url" and not manager:
             raise AppError("forbidden", 403, "Gizli adresli tetiği yalnızca yönetici açar")
         async with self._scope(actor.tenant_id) as uow:

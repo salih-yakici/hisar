@@ -14,8 +14,9 @@ from dataclasses import dataclass, field, replace
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from hisar_core.permissions import Perm
 from modules.conversations.contract import (
     PORTAL_ASSISTANT,
     AssistantGateway,
@@ -90,7 +91,7 @@ class ChatCalls:
             collection_ids = assistant.collection_ids
             definition = None
             if draft is not None:
-                actor.require_role(Role.OWNER, Role.ADMIN)
+                actor.require(Perm.CHAT_DRAFT)
                 definition = await self._validated(uow, actor, draft[0])
                 collection_ids = clean_collection_ids(draft[1])
             collections = [c for c in [await uow.collections.get(cid) for cid in collection_ids] if c]
@@ -122,7 +123,7 @@ class ChatCalls:
 
     async def preview(self, actor: Principal, definition: Definition, collection_ids: list[UUID],
                       messages: list[ChatMessage]) -> Call:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.CHAT_DRAFT)
         messages = clean_messages(messages)
         async with self._scope(actor.tenant_id) as uow:
             definition = await self._validated(uow, actor, definition)

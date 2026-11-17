@@ -13,8 +13,9 @@ from apps.portal_api.dependencies import get_call_keys, get_scope
 from apps.portal_api.wiring.transaction import PgTenantScope
 from apps.portal_api.wiring.voice import batch_key, get_batches, get_voice_limits
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from hisar_core.permissions import Perm
 from modules.platform.contract import CallKeys, TenantLimits
 from modules.voice.api.batch_schemas import (
     BatchDetailOut,
@@ -50,7 +51,7 @@ def _named(out, batch: Batch, principal: Principal, names: dict[str, str]):
 async def _manage(service: Batches, principal: Principal, batch_id: UUID) -> Batch:
     """İşi açan ya da owner/admin; başka kurumun işi not_found."""
     batch, _ = await service.get(principal.tenant_id, batch_id)
-    if batch.created_by != principal.subject and principal.role not in (Role.OWNER, Role.ADMIN):
+    if batch.created_by != principal.subject and not principal.can(Perm.VOICE_BATCHES_VIEW_ALL):
         raise AppError("forbidden", 403, "Bu işi yalnızca açan kişi ya da yönetici değiştirebilir")
     return batch
 

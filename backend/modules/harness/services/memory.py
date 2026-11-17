@@ -5,8 +5,9 @@ from __future__ import annotations
 from datetime import datetime
 
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from hisar_core.permissions import Perm
 from modules.harness.services.long_memory import SETTINGS_KEY, assistant_namespace, settings_namespace, user_prefix
 
 LIST_MAX = 500
@@ -31,7 +32,7 @@ class MemoryService:
         return f"{self._mine(actor)}.{scope}", key
 
     def _shared(self, actor: Principal, slug: str) -> str:
-        if actor.role not in (Role.OWNER, Role.ADMIN):
+        if not actor.can(Perm.MEMORY_SHARED):
             raise AppError("not_found", 404, "Bulunamadı")    # üyeye varlığı sızmaz
         return _prefix(assistant_namespace(actor.tenant_id, slug))
 

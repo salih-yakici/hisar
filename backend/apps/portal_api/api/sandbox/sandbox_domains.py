@@ -15,7 +15,8 @@ from apps.portal_api.api.sandbox.schemas import (
     SkippedDomainOut,
 )
 from apps.portal_api.dependencies import get_sandbox_domains
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
+from hisar_core.permissions import Perm
 from modules.sandbox.contract import SandboxDomain, SandboxDomains
 
 router = APIRouter(prefix="/tenants/me/sandbox-domains")
@@ -28,7 +29,7 @@ def _out(d: SandboxDomain) -> SandboxDomainOut:
 
 
 def _admin(principal: Principal) -> Principal:
-    principal.require_role(Role.OWNER, Role.ADMIN)
+    principal.require(Perm.SANDBOX_DOMAINS_MANAGE)
     return principal
 
 

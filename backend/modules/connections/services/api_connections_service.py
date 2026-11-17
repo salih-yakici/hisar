@@ -15,8 +15,9 @@ from uuid import UUID
 
 from hisar_core.crypto import Crypto
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from hisar_core.permissions import Perm
 from hisar_core.urls import check_resolved, clean_url
 from modules.connections.adapters.openapi_reader import parse_spec_text
 from modules.connections.contract import ApiDetail, ApiSource, McpConnection
@@ -61,13 +62,13 @@ class ApiConnectionsService:
 
     async def preview(self, actor: Principal, source: ApiSource) -> ParseResult:
         """Kaydetmeden: işlemler (ad, yöntem, yol, sınıf), uyarılar, spec'teki sunucu adresleri (öneri)."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.CONNECTIONS_MANAGE)
         return await self._parse(source)
 
     async def connect(self, actor: Principal, *, name: str, base_url: str, auth: str, auth_name: str | None,
                       secret: str | None, source: ApiSource, selected: list[str] | None,
                       kinds: dict[str, str], context: str | None, user_id: UUID | None) -> McpConnection:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.CONNECTIONS_MANAGE)
         parsed = await self._parse(source)
         ops = parsed.operations
         if selected is not None:
@@ -122,7 +123,7 @@ class ApiConnectionsService:
         return await self._probe(actor, created, False)          # özel bağlantı: operatör onayı (ADR-021)
 
     async def detail(self, actor: Principal, connection_id: UUID) -> ApiDetail:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.CONNECTIONS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             connection = await uow.mcp.get(connection_id)
             info = await uow.api_connections.get(connection_id) if connection else None
@@ -133,7 +134,7 @@ class ApiConnectionsService:
 
     async def update_credentials(self, actor: Principal, connection_id: UUID, auth: str, auth_name: str | None,
                                  secret: str | None) -> McpConnection:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.CONNECTIONS_MANAGE)
         auth, auth_name, secret = _clean_auth(auth, auth_name, secret)
         async with self._scope(actor.tenant_id) as uow:
             connection = await uow.mcp.get(connection_id)

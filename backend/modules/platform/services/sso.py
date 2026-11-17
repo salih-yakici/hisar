@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
+from hisar_core.permissions import Perm
 from modules.platform.domain.sso import (
     SsoConfig,
     check_submittable,
@@ -47,7 +48,7 @@ class SsoService:
         self._dev_hosts, self._dev_domains = dev_hosts, dev_verified_domains
 
     async def view(self, actor: Principal) -> SsoView:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.SSO_VIEW)
         async with self._scope(actor.tenant_id) as uow:
             cfg = await uow.sso.get()
             tenant = await uow.tenants.get()
@@ -62,7 +63,7 @@ class SsoService:
                    group_claim: str | None) -> SsoView:
         """Taslak kaydı. Onaydaki istek düzenlenirse taslağa döner (yeniden gönderilir); canlı bağlantı yeni onaya
         kadar eski ayarla çalışmayı sürdürür."""
-        actor.require_role(Role.OWNER)
+        actor.require(Perm.SSO_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             current = await uow.sso.get(lock=True)
             draft = clean_draft(protocol=protocol, provider=provider, metadata_url=metadata_url,
@@ -77,7 +78,7 @@ class SsoService:
         return await self.view(actor)
 
     async def verify_domain(self, actor: Principal) -> SsoView:
-        actor.require_role(Role.OWNER)
+        actor.require(Perm.SSO_MANAGE)
         cfg = await self._require(actor)
         if not cfg.domain_verified:
             name, _ = dns_record(cfg.domain, cfg.domain_token)
@@ -90,7 +91,7 @@ class SsoService:
         return await self.view(actor)
 
     async def submit(self, actor: Principal) -> SsoView:
-        actor.require_role(Role.OWNER)
+        actor.require(Perm.SSO_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             cfg = await uow.sso.get(lock=True)
             if cfg is None:
@@ -102,7 +103,7 @@ class SsoService:
         return await self.view(actor)
 
     async def set_groups(self, actor: Principal, group_map: dict[str, str]) -> SsoView:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.SSO_GROUPS)
         cleaned = clean_group_map(group_map)
         await self._require(actor)
         async with self._scope(actor.tenant_id) as uow:
@@ -112,7 +113,7 @@ class SsoService:
 
     async def set_enabled(self, actor: Principal, enabled: bool) -> SsoView:
         """Kapatınca kurumun sağlayıcısından gelen girişler kuruma bağlanmaz (Keycloak kaydı operatörde kalır)."""
-        actor.require_role(Role.OWNER)
+        actor.require(Perm.SSO_MANAGE)
         cfg = await self._require(actor)
         if not cfg.live:
             raise AppError("sso_not_live", 409, "SSO henüz etkin değil")
@@ -123,7 +124,7 @@ class SsoService:
 
     async def withdraw(self, actor: Principal) -> None:
         """Henüz canlı olmayan isteği siler. Canlı bağlantıyı kaldırmak operatörden istenir."""
-        actor.require_role(Role.OWNER)
+        actor.require(Perm.SSO_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             cfg = await uow.sso.get(lock=True)
             if cfg is None:

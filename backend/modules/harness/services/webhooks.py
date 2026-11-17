@@ -12,8 +12,9 @@ from uuid import UUID
 
 from hisar_core.crypto import Crypto
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from hisar_core.permissions import Perm
 from modules.harness.contract import Delivery, Webhook, webhook_job
 from modules.harness.domain.webhook import clean_events, clean_url, new_secret, secret_context
 from modules.harness.ports import HarnessScope
@@ -31,12 +32,12 @@ class WebhooksService:
         return await self._crypto.seal(secret, secret_context(webhook_id)) if self._crypto else secret
 
     async def list(self, actor: Principal) -> list[Webhook]:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.WEBHOOKS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             return await uow.webhooks.list()
 
     async def create(self, actor: Principal, url: str, events: list[str]) -> tuple[Webhook, str]:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.WEBHOOKS_MANAGE)
         url, chosen, secret = clean_url(url, self._dev_hosts), clean_events(events), new_secret()
         async with self._scope(actor.tenant_id) as uow:
             if len(await uow.webhooks.list()) >= (await uow.effective_limits())[Limit.WEBHOOKS_PER_TENANT]:
@@ -50,7 +51,7 @@ class WebhooksService:
         return created, secret
 
     async def delete(self, actor: Principal, webhook_id: UUID) -> None:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.WEBHOOKS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             _found(await uow.webhooks.get(webhook_id))
             await uow.webhooks.delete(webhook_id)
@@ -58,7 +59,7 @@ class WebhooksService:
                                    detail={"by": actor.subject})
 
     async def rotate(self, actor: Principal, webhook_id: UUID) -> str:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.WEBHOOKS_MANAGE)
         secret = new_secret()
         async with self._scope(actor.tenant_id) as uow:
             _found(await uow.webhooks.get(webhook_id))
@@ -68,7 +69,7 @@ class WebhooksService:
         return secret
 
     async def activate(self, actor: Principal, webhook_id: UUID) -> Webhook:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.WEBHOOKS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             _found(await uow.webhooks.get(webhook_id))
             await uow.webhooks.activate(webhook_id)
@@ -78,7 +79,7 @@ class WebhooksService:
 
     async def test(self, actor: Principal, webhook_id: UUID) -> Delivery:
         """Deneme olayı (`run.completed`, çalıştırma kimliği sahte): müşteri imzayı ve alıcısını dener."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.WEBHOOKS_MANAGE)
         payload = {"id": f"evt_{uuid.uuid4().hex}", "type": "run.completed", "created": int(time.time()),
                    "data": {"run_id": "test", "status": "completed", "model": "assistant:deneme", "test": True}}
         async with self._scope(actor.tenant_id) as uow:
@@ -91,7 +92,7 @@ class WebhooksService:
             return next(d for d in await uow.webhooks.deliveries(webhook_id, DELIVERY_HISTORY) if d.id == delivery_id)
 
     async def deliveries(self, actor: Principal, webhook_id: UUID) -> list[Delivery]:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.WEBHOOKS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             _found(await uow.webhooks.get(webhook_id))
             return await uow.webhooks.deliveries(webhook_id, DELIVERY_HISTORY)

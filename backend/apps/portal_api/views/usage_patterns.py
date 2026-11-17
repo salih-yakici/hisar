@@ -8,7 +8,8 @@ from datetime import date, timedelta
 
 from apps.portal_api.views.assistant_health import name_of
 from apps.portal_api.views.ports import ViewScope
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
+from hisar_core.permissions import Perm
 from modules.platform.contract import clean_range
 
 TOPICS_MAX = 30
@@ -49,7 +50,7 @@ class UsagePatternsService:
 
     async def report(self, actor: Principal, start: date | None, end: date | None, today: date,
                      slug: str | None = None) -> UsagePatterns:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ANALYTICS_VIEW)
         start, end = clean_range(start, end, today)
         start = max(start, today - timedelta(days=self._retention - 1))     # koşu özetinin saklama süresi
         end = max(end, start)

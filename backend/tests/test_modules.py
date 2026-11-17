@@ -47,6 +47,7 @@ BASELINE_CORE_BUSINESS: set[str] = set()   # §15 madde 5 kapandı (M4): hisar_c
 CORE_INFRA = {"__init__.py", "archive.py", "body_limit.py", "config.py", "db.py", "errors.py", "identity.py", "jobs.py", "durable.py",
               "service_token.py", "tenant_assertion.py",          # SG F0.2: servis belirtecinin kurum eşi
               "vault.py", "crypto.py",                            # SG F1: sır kasası ve şifreleme portları (ADR-091)
+              "permissions.py",                                   # YT0: izin kataloğu (kısıt kataloğu deseni, ADR-092)
               "objectstore.py",
               "limits", "log.py", "frontmatter.py", "metrics.py", "ratelimit.py", "secretbox.py", "text.py", "urls.py",
               "sealedbox.py",                                     # MP MK2: secretbox'ın asimetrik eşi (altyapı)

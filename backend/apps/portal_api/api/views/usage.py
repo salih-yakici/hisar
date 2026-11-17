@@ -56,7 +56,8 @@ from apps.portal_api.wiring.views import (
     get_usage_service,
     get_value_service,
 )
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
+from hisar_core.permissions import Perm
 from modules.harness.services.task_limits import TaskLimitsService
 from modules.platform.contract import Metrics
 
@@ -143,7 +144,7 @@ async def my_usage(principal: Principal = Depends(current_principal), svc: Usage
 async def usage_limits(principal: Principal = Depends(current_principal),
                        svc: TaskLimitsService = Depends(get_usage_limits)):
     """Kişi başına aylık bütçe ayarları (KK): kurum sahibi değiştirir, platform aralığında; değişiklik denetimde."""
-    principal.require_role(Role.OWNER, Role.ADMIN)
+    principal.require(Perm.ANALYTICS_VIEW)
     rows, _ = await svc.view(principal)
     return [UsageLimitOut(**asdict(r)) for r in rows]
 

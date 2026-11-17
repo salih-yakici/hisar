@@ -11,8 +11,9 @@ from uuid import UUID
 from apps.portal_api.views.assistant_health import name_of
 from apps.portal_api.views.ports import ViewScope
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from hisar_core.permissions import Perm
 from modules.platform.contract import clean_range, previous_range
 
 MINUTES_MAX = 600
@@ -69,7 +70,7 @@ class ValueService:
         self._scope = scope
 
     async def report(self, actor: Principal, start: date | None, end: date | None, today: date) -> ValueReport:
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ANALYTICS_VIEW)
         start, end = clean_range(start, end, today)
         prev_start, prev_end = previous_range(start, end)
         async with self._scope(actor.tenant_id) as uow:
@@ -85,7 +86,7 @@ class ValueService:
 
     async def set_minutes(self, actor: Principal, assistant_id: UUID, minutes: int | None) -> None:
         """Asistanın "bir iş kaç dakika kazandırır" değeri; None = önerilen varsayılana dön. Denetimde."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.VALUE_MANAGE)
         if minutes is not None and not 0 <= minutes <= MINUTES_MAX:
             raise AppError("validation_error", 422, f"Dakika 0 ile {MINUTES_MAX} arasında olmalı")
         async with self._scope(actor.tenant_id) as uow:

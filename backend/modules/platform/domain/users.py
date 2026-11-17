@@ -2,12 +2,13 @@
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
+from hisar_core.permissions import Perm
 
 
 def require_can_assign(actor: Principal, target_role: Role, current_role: Role | None = None) -> None:
     """owner rolünü yalnızca owner verir, değiştirir veya kaldırır."""
-    actor.require_role(Role.OWNER, Role.ADMIN)
-    if Role.OWNER in (target_role, current_role) and actor.role is not Role.OWNER:
+    actor.require(Perm.USERS_MANAGE)
+    if Role.OWNER in (target_role, current_role) and not actor.can(Perm.USERS_OWNER):
         raise AppError("forbidden", 403, "Sahip rolünü yalnızca kurum sahibi yönetebilir")
 
 

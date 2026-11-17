@@ -14,7 +14,8 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from hisar_core.identity import Principal, Role
+from hisar_core.identity import Principal
+from hisar_core.permissions import Perm
 from modules.harness.domain.four_eyes import KIND, REOPENABLE, FourEyesAction, SecondApproval, eligible
 from modules.harness.ports import TaskScope
 from modules.platform.contract import ChangeRequest, Proposal, change, digest
@@ -62,7 +63,7 @@ class ActionApprovalsService:
 
     async def apply(self, actor: Principal, request: ChangeRequest) -> None:
         """Onaylanan istek (ADR-052 applier): işlem hâlâ bekliyor, argümanlar aynı ve onaylayan uygun olmalı."""
-        actor.require_role(Role.OWNER, Role.ADMIN)
+        actor.require(Perm.ACTION_RULES_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             action = await uow.actions.get(UUID(request.target), lock=True)
             if action is None or action.status != "pending" or not action.four_eyes \
