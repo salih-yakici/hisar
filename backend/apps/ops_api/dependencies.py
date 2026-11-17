@@ -22,6 +22,7 @@ from apps.portal_api.views.assistant_health_service import AssistantHealthServic
 from apps.portal_api.wiring.jobs import build_guardrail_reconciler
 from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core import durable
+from hisar_core.crypto import make_signer
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.ratelimit import RedisRateLimiter
 from hisar_core.sealedbox import SealedBox
@@ -45,6 +46,7 @@ from modules.platform.adapters.dns_resolver import SystemResolver
 from modules.platform.adapters.guardrail_pack import load_pack
 from modules.platform.adapters.keycloak_admin import KeycloakAdmin
 from modules.platform.adapters.keycloak_oidc import KeycloakOIDC
+from modules.platform.adapters.keycloak_realms import KeycloakRealms
 from modules.platform.adapters.litellm_admin import LiteLLMAdmin
 from modules.platform.adapters.litellm_usage import LiteLLMUsage
 from modules.platform.adapters.pg_approvals import PgApprovals
@@ -101,6 +103,25 @@ def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> Prov
                      models=catalog(s.models_file, s.model_backend)),
         PgProvisioningLock(app_engine), load_defaults(s.limits_file),
     )
+
+
+def build_realms(http: httpx.AsyncClient) -> KeycloakRealms:
+    """Kurum realm'leri (YT1): master'daki hisar-provisioner kimliği kasada imzalı (ops-provisioner); portalın açık
+    anahtarı (portal-client) realm istemcilerine yazılır."""
+    s = get_ops_settings()
+    provisioner, portal = make_signer("ops-provisioner"), make_signer("portal-client")
+    if provisioner is None or portal is None:
+        raise RuntimeError("kurum realm'leri kasa ister (BAO_*): ops-provisioner ve portal-client anahtarları")
+    name, _, address = s.smtp_from.rpartition("<")
+    smtp = {"host": s.smtp_host, "port": str(s.smtp_port), "from": address.rstrip(">").strip() or s.smtp_from,
+            "fromDisplayName": name.strip() or "Fabreon", "starttls": str(s.smtp_starttls).lower(),
+            "ssl": str(s.smtp_ssl).lower(), "auth": str(bool(s.smtp_user)).lower(), "user": s.smtp_user,
+            "password": s.smtp_password}
+    return KeycloakRealms(http, internal_url=s.keycloak_backchannel_url, public_url=s.keycloak_public_url,
+                          template=s.tenant_realm_template,
+                          sign_assertion=provisioner.sign_jwt, portal_jwks=portal.public_jwks,
+                          portal_url=s.portal_url, backchannel_logout=s.portal_backchannel_logout_url,
+                          smtp=smtp)
 
 
 def _tenant_scope(app_engine: AsyncEngine) -> tuple[async_sessionmaker, PgTenantScope]:

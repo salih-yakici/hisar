@@ -609,6 +609,7 @@ services:
       METRICS_PORT: "9464"
       EXPOSE_API_DOCS: "false"
       CATALOG_DIR: /etc/hisar/catalog                   # MCP kartları (onayda adres denetimi)
+      TENANT_REALM_TEMPLATE: /etc/hisar/keycloak/tenant-realm.json   # kurum realm şablonu (YT1)
       # Konsoldaki araç bağlantıları (boş = gizli); sunucuda VPN / SSH tüneli adresleri
       OPS_LINK_GRAFANA: ${OPS_LINK_GRAFANA:-http://localhost:3001}
       OPS_LINK_LITELLM: ${OPS_LINK_LITELLM:-http://localhost:4000/ui}
@@ -623,6 +624,7 @@ services:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog:/etc/hisar/catalog:ro
+      - ./keycloak-templates:/etc/hisar/keycloak:ro   # kurum realm şablonu (YT1, make kc-sync-realms)
     secrets: [{source: approle-ops-api, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
     networks: [vault, default, edge, metrics]
     depends_on:

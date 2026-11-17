@@ -156,6 +156,9 @@ class OpsSettings(PortalSettings):
 
     # LiteLLM ana anahtarı: operatör süreci doğrudan (litellm-admin dışında tek sahip, SG F1.8)
     litellm_master_key: str | None = None
+    # Kurum realm şablonu (YT1, ADR-092): kapsayıcıda /etc/hisar/keycloak (compose), yerelde infra/keycloak-templates
+    tenant_realm_template: Path = INFRA_DIR / "keycloak-templates" / "tenant-realm.json"
+    portal_backchannel_logout_url: str = "http://portal-api:8100/auth/backchannel-logout"   # Keycloak → portal-api
 
     def litellm_admin(self) -> tuple[str, str]:
         return self.litellm_base_url, self.litellm_master_key or ""

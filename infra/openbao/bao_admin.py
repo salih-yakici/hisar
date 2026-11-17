@@ -21,6 +21,7 @@ seal-export / restore-verify `cryptography` ister: Makefile backend ortamıyla �
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
@@ -321,6 +322,9 @@ path "@MOUNT@/data/*" {
 path "@MOUNT@/data/shared" {
   capabilities = ["read", "create", "update"]
 }
+path "transit/keys/*" {
+  capabilities = ["read"]
+}
 path "sys/internal/ui/mounts/@MOUNT@" {
   capabilities = ["read"]
 }
@@ -463,6 +467,22 @@ def set_optional(name: str) -> None:
     bao.run("kv", "put", f"-mount={settings['mount']}", SHARED, "-", stdin=json.dumps(shared))
     _write_services(bao, settings, services, {**read_env(), **shared})
     print(f">> {name} kasada (değer basılmadı) — make up-app")
+
+
+def jwks(key: str) -> None:
+    """İmza anahtarının açık anahtarları JWKS olarak (sır değil; Keycloak istemcisine yazılır). `cryptography` ister:
+    Makefile backend ortamıyla çalıştırır."""
+    from cryptography.hazmat.primitives.serialization import load_pem_public_key
+    data = json.loads(_writer().run("read", "-format=json", f"{TRANSIT_MOUNT}/keys/{key}"))["data"]
+
+    def b64(i: int) -> str:
+        return base64.urlsafe_b64encode(i.to_bytes((i.bit_length() + 7) // 8, "big")).decode().rstrip("=")
+    keys = []
+    for version, info in sorted(data["keys"].items(), key=lambda kv: int(kv[0])):
+        n = load_pem_public_key(info["public_key"].encode()).public_numbers()
+        keys.append({"kty": "RSA", "n": b64(n.n), "e": b64(n.e), "kid": f"{key}-v{version}", "use": "sig",
+                     "alg": "RS256"})
+    sys.stdout.write(json.dumps({"keys": keys}, separators=(",", ":")))
 
 
 def env_prune() -> None:
@@ -652,7 +672,7 @@ def restore_verify() -> None:
 COMMANDS = {"init": init, "bootstrap": bootstrap, "root-revoke": root_revoke, "root-generate": root_generate,
             "import": import_secrets, "identities": identities, "snapshot": snapshot, "seal-export": seal_export,
             "restore-verify": restore_verify, "env-prune": env_prune}
-NAMED = {"rotate": rotate, "set": set_optional}           # ad alan komutlar
+NAMED = {"rotate": rotate, "set": set_optional, "jwks": jwks}           # ad alan komutlar
 
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] in NAMED:

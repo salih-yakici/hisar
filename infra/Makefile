@@ -8,7 +8,7 @@ OPS_EXEC = $(COMPOSE) exec -T -e HISAR_OPERATOR="operator:$$(id -un)@$$(hostname
 OPS_CLI = $(OPS_EXEC) apps.ops_api.cli
 OPS_LIMITS = $(OPS_EXEC) apps.ops_api.commands.limits
 
-.PHONY: help lint init check-env bao-init bao-bootstrap bao-import bao-identities secret-rotate bao-env-prune bao-status bao-snapshot bao-seal-export bao-restore-verify bao-root-revoke bao-root gpu-targets sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness eval-patterns eval-tool-design eval-tool-catalog eval-fabrication eval-skills proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate db-module-roles crypto-rewrap clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help lint init check-env bao-init bao-bootstrap bao-import bao-identities secret-rotate bao-env-prune bao-status bao-snapshot bao-seal-export bao-restore-verify bao-root-revoke bao-root gpu-targets sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness eval-patterns eval-tool-design eval-tool-catalog eval-fabrication eval-skills proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate db-module-roles crypto-rewrap kc-provisioner kc-sync-realms clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -234,6 +234,13 @@ migrate: ## Alembic göçleri + DBOS tabloları (DBOS'un kendi göç aracı, dbo
 
 crypto-rewrap: ## SG F1.7: kalıcı şifreli kayıtları kasanın güncel biçimine çevir (yeniden uygulanabilir; make crypto-rewrap check=1 yalnızca sayar)
 	$(COMPOSE) exec -T portal-api python -m apps.portal_api.cli crypto-rewrap $(if $(check),--check,)
+
+kc-provisioner: ## YT1: kurum realm'lerini açan master istemcisi (hisar-provisioner, create-realm, kasada imzalı kimlik)
+	@(cd ../backend && COMPOSE="$(COMPOSE)" uv run python ../infra/openbao/bao_admin.py jwks ops-provisioner) | \
+		$(COMPOSE) exec -T keycloak bash /opt/keycloak/data/import/ensure-provisioner.sh
+
+kc-sync-realms: ## YT1: bütün kurum realm'lerine şablonu ve izin kataloğunu uygula (yeniden uygulanabilir; değişiklik raporu)
+	$(OPS_CLI) realms-sync $(if $(t),--tenant $(t),)
 
 db-module-roles: ## SG F1.5: hisar_m_<modül> rolleri ve yetkileri (ANAYASA §2'den; yeniden uygulanabilir, süper kullanıcıyla)
 	@(cd ../backend && uv run python -m scripts.db_roles sql) | \

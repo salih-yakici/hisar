@@ -40,6 +40,7 @@ voice-worker = ["voice-batch"]
 # açık anahtarı realm şablonuna yazılır.
 [transit_sign]
 portal-api = ["portal-client"]
+ops-api = ["ops-provisioner"]       # kurum realm'lerini açan master istemcisinin kimliği (hisar-provisioner)
 
 # Açık anahtarını okuyabilenler (kurum realm'ini kuran ops-api şablona yazar)
 [transit_public]
@@ -47,6 +48,7 @@ ops-api = ["portal-client"]
 
 [transit_key_types]
 portal-client = "rsa-2048"
+ops-provisioner = "rsa-2048"
 
 [services.portal-api.env]
 DATABASE_URL = "postgresql+psycopg://postgres:5432/${POSTGRES_DB}"

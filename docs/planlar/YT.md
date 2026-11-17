@@ -89,7 +89,7 @@ Keycloak
 
 - **YT0 — Envanter ve izin kataloğu (davranış değişmez).** Her uç → izin; denetimsiz uçlar listelenir ve kararı TL'ye
   gelir; katalog kodda; CI: her kurum ucu bir izne bağlı ya da açıkça "kurum üyesine açık".
-  **Yapıldı (2026-11-17):** katalog tek dosyada (`backend/hisar_core/permissions.py`, kısıt kataloğu deseni; 38
+  **Yapıldı (2026-11-17):** katalog tek dosyada (`backend/hisar_core/permissions.py`, kısıt kataloğu deseni; 37
   izin), 133 `require_role` ve 27 rol karşılaştırması izne çevrildi, sistem rollerinin varsayılanı bugünkü davranışla
   aynı (üyenin denetimli izni yok; yalnızca sahibe 6 izin), CI: katalog bütünlüğü, kullanılmayan izin, rol adıyla
   yetki yasağı (`tests/test_permissions.py`). **Kalan (YT1'e):** uç düzeyi kapı — denetimsiz (üyeye açık) uçların

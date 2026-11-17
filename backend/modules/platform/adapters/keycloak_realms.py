@@ -1,0 +1,212 @@
+"""Kurum realm'leri (YT1, ADR-092): kurum başına Keycloak realm'i şablondan açılır ve eşitlenir.
+
+Kimlik: master realm'de yalnızca `create-realm` yetkili `hisar-provisioner` servis hesabı; Keycloak realm'i açan
+hesabı o realm'in yöneticisi yapar, böylece bu kimlik yalnızca kendi açtığı kurum realm'lerini yönetir (`hisar`,
+`hisar-ops`, `master` 403 — ölçüldü). İstemci kimliği kasada imzalı JWT (private_key_jwt, `ops-provisioner`
+anahtarı); saklanan sır yok. Şablon `infra/keycloak/tenant-realm.json`; izin rolleri ve sistem rolleri (bileşik)
+`hisar_core/permissions.py` kataloğundan. Eşitleme yeniden uygulanabilir: eksik olanı ekler, katalogdan çıkan izni
+sistem rollerinden çıkarır; kurumun kendi rollerine dokunmaz.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import time
+import uuid
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+
+import httpx
+
+from hisar_core.errors import AppError
+from hisar_core.permissions import CATALOG, SYSTEM_ROLES
+
+log = logging.getLogger(__name__)
+PORTAL_CLIENT = "hisar-portal"
+ADMIN_CLIENT = "hisar-realm-admin"
+SYSTEM_ROLE_PREFIX = "rol:"
+# Kurum yönetim istemcisinin bu realm'deki yetkisi (realm-management istemci rolleri)
+ADMIN_CLIENT_ROLES = ("manage-users", "view-users", "query-users", "query-groups", "view-clients")
+_UNAVAILABLE = ("identity_unavailable", 502, "Kimlik sağlayıcıya ulaşılamıyor")
+
+
+def realm_of(slug: str) -> str:
+    """Kurumun realm adı: kısa ad değişmez (ADR-034), realm adı da."""
+    return f"t-{slug}"
+
+
+def system_roles() -> dict[str, list[str]]:
+    """Sistem bileşik rolleri → içerdikleri izin rolleri (katalogdan)."""
+    return {f"{SYSTEM_ROLE_PREFIX}{r}": sorted(p.value for p, info in CATALOG.items() if r in info.roles)
+            for r in SYSTEM_ROLES}
+
+
+def render(template: dict, values: dict[str, Any]) -> dict:
+    """`{{ad}}` alanlarını doldurur: değerin tamamıysa türüyle (liste, sözlük), metnin içindeyse dizgi olarak."""
+    def walk(node: Any) -> Any:
+        if isinstance(node, dict):
+            return {k: walk(v) for k, v in node.items() if not k.startswith("_")}
+        if isinstance(node, list):
+            return [walk(v) for v in node]
+        if isinstance(node, str):
+            for key, value in values.items():
+                token = "{{" + key + "}}"
+                if node == token:
+                    return value
+                if token in node:
+                    node = node.replace(token, value if isinstance(value, str) else json.dumps(value))
+        return node
+    return walk(template)
+
+
+class KeycloakRealms:
+    def __init__(self, client: httpx.AsyncClient, *, internal_url: str, public_url: str, template: Path,
+                 sign_assertion: Callable[[dict], Awaitable[str]], portal_jwks: Callable[[], dict],
+                 portal_url: str, backchannel_logout: str, smtp: dict | None = None,
+                 provisioner: str = "hisar-provisioner") -> None:
+        self._http, self._base, self._public = client, internal_url.rstrip("/"), public_url.rstrip("/")
+        self._template = json.loads(template.read_text(encoding="utf-8"))
+        self._sign, self._jwks = sign_assertion, portal_jwks
+        self._portal, self._logout, self._smtp, self._provisioner = portal_url.rstrip("/"), backchannel_logout, smtp, \
+            provisioner
+        self._token, self._expires = "", 0.0
+
+    # --- kimlik --------------------------------------------------------------------------------------------------
+    async def _access_token(self) -> str:
+        if self._token and time.monotonic() < self._expires - 30:
+            return self._token
+        endpoint = f"{self._base}/realms/master/protocol/openid-connect/token"
+        now = int(time.time())
+        # aud: Keycloak'ın genel adresiyle realm yayımcısı (iç adres reddedilir — ölçüldü)
+        assertion = await self._sign({"iss": self._provisioner, "sub": self._provisioner,
+                                      "aud": f"{self._public}/realms/master",
+                                      "jti": str(uuid.uuid4()), "iat": now, "exp": now + 60})
+        try:
+            r = await self._http.post(endpoint, data={
+                "grant_type": "client_credentials", "client_id": self._provisioner,
+                "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+                "client_assertion": assertion})
+        except httpx.HTTPError as exc:
+            raise AppError(*_UNAVAILABLE) from exc
+        if r.status_code != 200:
+            log.warning("keycloak.provisioner_token_failed", extra={"status": r.status_code})
+            raise AppError(*_UNAVAILABLE)
+        body = r.json()
+        self._token, self._expires = body["access_token"], time.monotonic() + float(body.get("expires_in", 60))
+        return self._token
+
+    async def _call(self, method: str, path: str, ok: tuple[int, ...] = (200, 201, 204), **kw) -> httpx.Response:
+        headers = {"Authorization": f"Bearer {await self._access_token()}"}
+        try:
+            r = await self._http.request(method, f"{self._base}/admin{path}", headers=headers, **kw)
+        except httpx.HTTPError as exc:
+            raise AppError(*_UNAVAILABLE) from exc
+        if r.status_code not in ok:
+            log.warning("keycloak.realm_call_failed", extra={"method": method, "path": path.split("?")[0],
+                                                              "status": r.status_code})
+            raise AppError(*_UNAVAILABLE)
+        return r
+
+    # --- realm ---------------------------------------------------------------------------------------------------
+    def desired(self, slug: str, tenant_id: UUID, display_name: str) -> dict:
+        rep = render(self._template, {
+            "realm": realm_of(slug), "display_name": display_name, "tenant_id": str(tenant_id),
+            "redirect_uris": [f"{self._portal}/api/auth/callback", f"{self._portal}/api/auth/login"],
+            "post_logout": f"{self._portal}/*", "backchannel_logout": self._logout,
+            "portal_jwks": json.dumps(self._jwks(), separators=(",", ":"))})
+        if self._smtp:
+            rep["smtpServer"] = self._smtp
+        return rep
+
+    async def exists(self, slug: str) -> bool:
+        r = await self._call("GET", f"/realms/{realm_of(slug)}", ok=(200, 404, 403))
+        return r.status_code == 200
+
+    async def ensure(self, slug: str, tenant_id: UUID, display_name: str) -> list[str]:
+        """Realm yoksa açar; her durumda eşitler. Yapılan değişikliklerin listesi döner (değer yok)."""
+        rep = self.desired(slug, tenant_id, display_name)
+        changes: list[str] = []
+        if not await self.exists(slug):
+            await self._call("POST", "/realms", json={k: v for k, v in rep.items() if k != "clients"})
+            changes.append(f"realm açıldı: {rep['realm']}")
+        return changes + await self._sync(rep)
+
+    async def _sync(self, rep: dict) -> list[str]:
+        realm, changes = rep["realm"], []
+        await self._call("PUT", f"/realms/{realm}", json={k: v for k, v in rep.items() if k != "clients"})
+        clients = {c["clientId"]: c for c in (await self._call("GET", f"/realms/{realm}/clients")).json()}
+        for wanted in rep["clients"]:
+            current = clients.get(wanted["clientId"])
+            if current is None:
+                await self._call("POST", f"/realms/{realm}/clients", json=wanted)
+                changes.append(f"istemci: {wanted['clientId']}")
+            else:
+                merged = {**current, **{k: v for k, v in wanted.items() if k != "protocolMappers"},
+                          "attributes": {**current.get("attributes", {}), **wanted.get("attributes", {})}}
+                await self._call("PUT", f"/realms/{realm}/clients/{current['id']}", json=merged)
+                have = {m["name"] for m in (await self._call(
+                    "GET", f"/realms/{realm}/clients/{current['id']}/protocol-mappers/models")).json()}
+                for mapper in wanted.get("protocolMappers", []):
+                    if mapper["name"] not in have:
+                        await self._call("POST", f"/realms/{realm}/clients/{current['id']}/protocol-mappers/models",
+                                         json=mapper)
+                        changes.append(f"eşleyici: {wanted['clientId']}/{mapper['name']}")
+        changes += await self._sync_roles(realm)
+        changes += await self._sync_admin_client(realm)
+        return changes
+
+    async def _client_id(self, realm: str, client_id: str) -> str:
+        found = (await self._call("GET", f"/realms/{realm}/clients", params={"clientId": client_id})).json()
+        if not found:
+            raise AppError(*_UNAVAILABLE)
+        return found[0]["id"]
+
+    async def _sync_roles(self, realm: str) -> list[str]:
+        cid, changes = await self._client_id(realm, PORTAL_CLIENT), []
+        roles = {r["name"]: r for r in (await self._call("GET", f"/realms/{realm}/clients/{cid}/roles")).json()}
+        for perm, info in CATALOG.items():
+            if perm.value not in roles:
+                await self._call("POST", f"/realms/{realm}/clients/{cid}/roles",
+                                 json={"name": perm.value, "description": info.description})
+                changes.append(f"izin: {perm.value}")
+        for name in system_roles():
+            if name not in roles:
+                await self._call("POST", f"/realms/{realm}/clients/{cid}/roles",
+                                 json={"name": name, "description": "Sistem rolü (Fabreon)", "composite": True})
+                changes.append(f"sistem rolü: {name}")
+        roles = {r["name"]: r for r in (await self._call("GET", f"/realms/{realm}/clients/{cid}/roles")).json()}
+        for name, perms in system_roles().items():
+            path = f"/realms/{realm}/clients/{cid}/roles/{name}/composites"
+            have = {r["name"] for r in (await self._call("GET", path)).json()}
+            add = [roles[p] for p in perms if p not in have]
+            drop = [roles[p] for p in have - set(perms) if p in roles and not p.startswith(SYSTEM_ROLE_PREFIX)]
+            if add:
+                await self._call("POST", path, json=add)
+            if drop:
+                await self._call("DELETE", path, json=drop)
+            if add or drop:
+                changes.append(f"{name}: +{len(add)} -{len(drop)}")
+        default = f"default-roles-{realm}"
+        dpath = f"/realms/{realm}/roles/{default}/composites"
+        if f"{SYSTEM_ROLE_PREFIX}member" not in {r["name"] for r in (await self._call("GET", dpath)).json()}:
+            await self._call("POST", dpath, json=[roles[f"{SYSTEM_ROLE_PREFIX}member"]])
+            changes.append("varsayılan rol: rol:member")
+        return changes
+
+    async def _sync_admin_client(self, realm: str) -> list[str]:
+        cid = await self._client_id(realm, ADMIN_CLIENT)
+        sa = (await self._call("GET", f"/realms/{realm}/clients/{cid}/service-account-user")).json()["id"]
+        rm = await self._client_id(realm, "realm-management")
+        available = {r["name"]: r for r in (await self._call("GET", f"/realms/{realm}/clients/{rm}/roles")).json()}
+        path = f"/realms/{realm}/users/{sa}/role-mappings/clients/{rm}"
+        have = {r["name"] for r in (await self._call("GET", path)).json()}
+        add = [available[n] for n in ADMIN_CLIENT_ROLES if n not in have and n in available]
+        if add:
+            await self._call("POST", path, json=add)
+            return [f"yönetim istemcisi: +{len(add)}"]
+        return []
+
+    async def delete(self, slug: str) -> None:
+        await self._call("DELETE", f"/realms/{realm_of(slug)}", ok=(204, 404))

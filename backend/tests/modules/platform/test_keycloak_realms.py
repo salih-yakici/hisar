@@ -1,0 +1,42 @@
+"""YT1: kurum realm şablonu — sistem rolleri katalogdan, şablon doldurma, şablon Keycloak'ın içe aktarma dizininde
+değil (yoksa `--import-realm` onu `{{realm}}` adlı realm olarak içeri alır)."""
+import json
+import uuid
+
+from hisar_core.config import INFRA_DIR
+from hisar_core.permissions import CATALOG, permissions_for_role
+from modules.platform.adapters.keycloak_realms import KeycloakRealms, realm_of, render, system_roles
+
+TEMPLATE = INFRA_DIR / "keycloak-templates" / "tenant-realm.json"
+
+
+def test_system_roles_follow_catalog():
+    roles = system_roles()
+    assert set(roles) == {"rol:owner", "rol:admin", "rol:member"}
+    for role in ("owner", "admin", "member"):
+        assert set(roles[f"rol:{role}"]) == set(permissions_for_role(role))
+    assert len(roles["rol:owner"]) == len(CATALOG)
+
+
+def test_template_renders_tenant_and_portal_key():
+    realms = KeycloakRealms(None, internal_url="http://kc:8080", public_url="http://kc.test", template=TEMPLATE,
+                            sign_assertion=None, portal_jwks=lambda: {"keys": [{"kid": "portal-client-v1"}]},
+                            portal_url="https://portal.test", backchannel_logout="http://portal-api/bl")
+    tid = uuid.uuid4()
+    rep = realms.desired("acme", tid, "ACME")
+    assert rep["realm"] == realm_of("acme") == "t-acme" and rep["attributes"]["hisar.tenant_id"] == str(tid)
+    assert "{{" not in json.dumps(rep) and not any(k.startswith("_") for k in rep)
+    portal = next(c for c in rep["clients"] if c["clientId"] == "hisar-portal")
+    assert portal["clientAuthenticatorType"] == "client-jwt" and portal["redirectUris"][0].startswith("https://portal")
+    assert json.loads(portal["attributes"]["jwks.string"])["keys"][0]["kid"] == "portal-client-v1"
+    claim = next(m for m in portal["protocolMappers"] if m["name"] == "tenant_id")["config"]["claim.value"]
+    assert claim == str(tid) and rep["registrationAllowed"] is False and rep["organizationsEnabled"] is False
+
+
+def test_render_keeps_types_and_drops_comments():
+    assert render({"_x": 1, "a": "{{l}}", "b": "x-{{s}}"}, {"l": [1, 2], "s": "y"}) == {"a": [1, 2], "b": "x-y"}
+
+
+def test_template_is_not_in_keycloak_import_dir():
+    imported = sorted(p.name for p in (INFRA_DIR / "keycloak").glob("*.json"))
+    assert imported == ["realm-hisar-ops.json", "realm-hisar.json"]
