@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import secrets
 import shlex
 import subprocess
 import sys
@@ -33,6 +34,9 @@ APPROLE_DIR = INFRA / "secrets" / "approle"
 ENV_FILE = INFRA / ".env"
 _TEMPLATE = re.compile(r"\$\{([A-Z][A-Z0-9_]*)(?::-([^}]*))?\}")
 INIT_FILE = Path(os.environ.get("BAO_INIT_FILE", INFRA / "secrets" / "openbao-init.json"))  # deneme kurulumu ayrı dosya
+# Sunucuda kalan yerel kimlikler (yedek, sır yazıcı): kurulum dosyası (kurtarma anahtarları, acil durum kimliği)
+# çevrimdışına taşınırken bunlar make bao-snapshot ve make env-sync için kalır. Yalnızca kapsayıcının içinden geçerli.
+LOCAL_FILE = Path(os.environ.get("BAO_LOCAL_FILE", INFRA / "secrets" / "openbao-local.json"))
 SERVICES = HERE / "services.toml"
 POLICY_PREFIX = "svc-"
 RECOVERY_SHARES, RECOVERY_THRESHOLD = 3, 2
@@ -44,10 +48,71 @@ def load_services(path: Path = SERVICES) -> tuple[dict, dict[str, dict]]:
 
 
 def render_policy(service: str, settings: dict, spec: dict) -> str:
-    """Servisin politikası: yalnızca kendi KV sırrını okur."""
+    """Servisin politikası: yalnızca kendi KV sırrını okur; veritabanı kullanıyorsa kendi geçici kullanıcısını alır
+    ve kirasını yeniler (F1.6)."""
     mount = settings["mount"]
-    return (f"# Üretildi: infra/openbao/services.toml › {service} (elle düzenleme; bao_admin.py bootstrap)\n"
-            f'path "{mount}/data/{service}" {{\n  capabilities = ["read"]\n}}\n')
+    policy = (f"# Üretildi: infra/openbao/services.toml › {service} (elle düzenleme; bao_admin.py bootstrap)\n"
+              f'path "{mount}/data/{service}" {{\n  capabilities = ["read"]\n}}\n')
+    if spec.get("env", {}).get("DATABASE_ROLE"):
+        policy += (f'path "{DB_MOUNT}/creds/{service}" {{\n  capabilities = ["read"]\n}}\n'
+                   'path "sys/leases/renew" {\n  capabilities = ["update"]\n}\n')
+    return policy
+
+
+DB_MOUNT, DB_CONFIG = "database", "hisar"
+DB_ROLES = HERE / "db-roles.toml"
+
+
+def load_db_roles(path: Path = DB_ROLES) -> dict[str, list[str]]:
+    return tomllib.loads(path.read_text(encoding="utf-8"))["processes"]
+
+
+def render_db_role(modules: list[str]) -> str:
+    """Geçici kullanıcının kuruluşu: modül rolleri + ortak taban; RLS'i atlayamaz, kira bitince düşer."""
+    roles = ", ".join(f"hisar_m_{m}" for m in ["core", *modules])
+    return ('CREATE ROLE "{{name}}" WITH LOGIN PASSWORD \'{{password}}\' VALID UNTIL \'{{expiration}}\' '
+            f"NOBYPASSRLS NOCREATEDB NOCREATEROLE; GRANT {roles} TO \"{{{{name}}}}\";")
+
+
+DB_REVOKE = 'DROP ROLE IF EXISTS "{{name}}";'
+
+
+def _psql(sql: str) -> None:
+    """Süper kullanıcıyla postgres kapsayıcısında; SQL stdin'den (parola komut satırına ve loga düşmez)."""
+    compose = shlex.split(os.environ.get("COMPOSE", "docker compose --env-file .env -f compose.yml"))
+    subprocess.run([*compose, "exec", "-T", "postgres", "sh", "-c",
+                    'psql -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" -d "$POSTGRES_DB"'],
+                   input=sql.encode(), check=True, cwd=INFRA, stdout=subprocess.DEVNULL)
+
+
+def _database(bao: Bao, services: dict) -> list[str]:
+    """Veritabanı motoru (F1.6): yönetim rolü hisar_vault (make db-module-roles kurar); parolası bir kez üretilip
+    kasaya verilir ve kasa hemen döndürür (rotate-root) — parolayı yalnızca kasa bilir. Servis başına rol şablonu
+    db-roles.toml'daki modül rolleriyle; tablodan çıkan servisin rolü silinir."""
+    env = read_env()
+    if not bao.run("read", f"{DB_MOUNT}/config/{DB_CONFIG}", check=False).strip():
+        password = secrets.token_urlsafe(32)
+        _psql(f"ALTER ROLE hisar_vault WITH PASSWORD '{password}';")
+        bao.run("write", f"{DB_MOUNT}/config/{DB_CONFIG}", "plugin_name=postgresql-database-plugin",
+                f"connection_url=postgresql://{{{{username}}}}:{{{{password}}}}@postgres:5432/{env['POSTGRES_DB']}"
+                "?sslmode=disable", "username=hisar_vault", "password=-", "allowed_roles=*",
+                "password_authentication=scram-sha-256", stdin=password)
+        bao.run("write", "-f", f"{DB_MOUNT}/rotate-root/{DB_CONFIG}")
+    processes = load_db_roles()
+    wanted = [s for s, spec in services.items() if spec.get("env", {}).get("DATABASE_ROLE")]
+    missing = [s for s in wanted if s not in processes]
+    if missing:
+        raise SystemExit(f"HATA: db-roles.toml'da yok: {', '.join(missing)} (python -m scripts.db_roles toml)")
+    for service in wanted:
+        bao.run("write", f"{DB_MOUNT}/roles/{service}", f"db_name={DB_CONFIG}",
+                f"creation_statements={render_db_role(processes[service])}", f"revocation_statements={DB_REVOKE}",
+                "default_ttl=1h", "max_ttl=24h")
+    listed = bao.run("list", "-format=json", f"{DB_MOUNT}/roles", check=False)
+    for role in (json.loads(listed) if listed.strip() else []):
+        if role not in wanted:
+            bao.run("delete", f"{DB_MOUNT}/roles/{role}")
+    return wanted
+
 
 
 def read_env(path: Path = ENV_FILE) -> dict[str, str]:
@@ -118,6 +183,18 @@ def _read_init() -> dict:
     return json.loads(INIT_FILE.read_text())
 
 
+def _read_local() -> dict:
+    return json.loads(LOCAL_FILE.read_text()) if LOCAL_FILE.exists() else {}
+
+
+def _write_local(data: dict) -> None:
+    LOCAL_FILE.parent.mkdir(mode=0o700, exist_ok=True)
+    fd = os.open(LOCAL_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(data, f)
+    os.chmod(LOCAL_FILE, 0o600)
+
+
 def _root() -> str:
     token = _read_init().get("root_token") or ""
     if not token:
@@ -160,13 +237,17 @@ def bootstrap() -> None:
     for role in (json.loads(roles) if roles.strip() else []):
         if role not in services and role not in LOCAL_ROLES:
             bao.run("delete", f"auth/approle/role/{role}")
+    db_roles = _database(bao, services)
     written = _identities(bao, services, only_missing=True)
     data = _read_init()
-    data["backup"] = _local_identity(bao, BACKUP)                       # make bao-snapshot kök olmadan
-    data["writer"] = _local_identity(bao, WRITER)                       # make env-sync / bao-import kök olmadan
+    for old in ("backup", "writer"):                                    # eski yer: kurulum dosyası
+        data.pop(old, None)
     _write_init(data)
+    _write_local({"backup": _local_identity(bao, BACKUP),               # make bao-snapshot kök olmadan
+                  "writer": _local_identity(bao, WRITER)})              # make env-sync / bao-import kök olmadan
     print(f">> Kasa hazır: {len(services)} servis politikası ve AppRole; KV `{settings['mount']}/`, transit, "
-          f"veritabanı motoru, denetim kaydı. Yeni kimlik dosyası: {', '.join(written) or 'yok'}.")
+          f"veritabanı motoru ({len(db_roles)} geçici kullanıcı rolü), denetim kaydı. Yeni kimlik dosyası: "
+          f"{', '.join(written) or 'yok'}.")
 
 
 # OpenBao 2.6+: kök üretme ucu kimlik ister (kimliksiz uç kapalı). Kök iptal edilmeden önce yalnızca bu uca yetkili
@@ -245,12 +326,12 @@ def _identities(bao: Bao, services: dict, only_missing: bool) -> list[str]:
 
 def _writer() -> Bao:
     """Kök varsa kök (ilk kurulum), yoksa sır yazıcı kimliği (kök iptal edildikten sonra env-sync)."""
-    data = _read_init()
-    if data.get("root_token"):
-        return Bao(data["root_token"])
-    if not data.get("writer"):
-        raise SystemExit("HATA: sır yazıcı kimliği yok (make bao-root, make bao-bootstrap, make bao-root-revoke)")
-    return _login(data["writer"])
+    if INIT_FILE.exists() and (root := _read_init().get("root_token")):
+        return Bao(root)
+    writer = _read_local().get("writer")
+    if not writer:
+        raise SystemExit(f"HATA: sır yazıcı kimliği yok ({LOCAL_FILE.name}; make bao-bootstrap kurar)")
+    return _login(writer)
 
 
 def import_secrets() -> None:
@@ -300,7 +381,7 @@ def root_generate() -> None:
 
 
 def snapshot() -> None:
-    backup = _read_init().get("backup")
+    backup = _read_local().get("backup")
     if not backup:
         raise SystemExit("HATA: yedek kimliği yok (make bao-bootstrap kurar)")
     bao = _login(backup)

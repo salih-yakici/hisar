@@ -24,6 +24,7 @@ BACKEND = Path(__file__).resolve().parents[1]
 ROLES_FILE = BACKEND.parent / "infra" / "openbao" / "db-roles.toml"
 FIRST_PARTY = ("apps", "modules", "hisar_core")
 APP_ROLE = "hisar_app"
+VAULT_ROLE = "hisar_vault"     # kasanın veritabanı motoru (F1.6): geçici kullanıcı kurar / düşürür, veri okuyamaz
 CORE = "core"
 # Veritabanına bağlanan süreçler (compose servisi → giriş modülü). sandbox-service ve sandbox-egress DB kullanmaz.
 ENTRIES = {
@@ -131,7 +132,18 @@ def render_sql(owners: dict[str, str]) -> str:
            "    EXECUTE format('REVOKE ALL ON ALL TABLES IN SCHEMA public FROM %I', r);",
            "    EXECUTE format('REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM %I', r);",
            "    EXECUTE format('REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM %I', r);",
-           "  END LOOP;", "END $$;", "",
+           "  END LOOP;",
+           "  -- Kasanın yönetim rolü: modül rollerini verir (ADMIN), yetkilerini kullanamaz (INHERIT/SET FALSE)",
+           f"  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{VAULT_ROLE}') THEN",
+           f"    CREATE ROLE {VAULT_ROLE} LOGIN NOINHERIT CREATEROLE NOBYPASSRLS;",
+           "  END IF;",
+           f"  ALTER ROLE {VAULT_ROLE} LOGIN NOINHERIT CREATEROLE NOBYPASSRLS NOSUPERUSER NOCREATEDB;",
+           f"  FOREACH r IN ARRAY ARRAY[{', '.join(repr(x) for x in roles)}] LOOP",
+           f"    EXECUTE format('GRANT %I TO {VAULT_ROLE} WITH ADMIN TRUE, INHERIT FALSE, SET FALSE', r);",
+           "  END LOOP;",
+           "  -- Veritabanına bağlanma (PUBLIC'ten alınmış, 02-service-roles.sh): yönetim rolü ve geçici kullanıcılar",
+           f"  EXECUTE format('GRANT CONNECT ON DATABASE %I TO {VAULT_ROLE}, {role(CORE)}', current_database());",
+           "END $$;", "",
            "-- Tablo → modül rolü: hisar_app'in tablo ve sütun yetkileri aynen",
            "CREATE TEMP TABLE hisar_table_roles (tbl text, grantee text) ON COMMIT DROP;",
            f"INSERT INTO hisar_table_roles VALUES\n    {values};",

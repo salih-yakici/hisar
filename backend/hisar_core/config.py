@@ -15,7 +15,7 @@ from pathlib import Path
 from pydantic.fields import FieldInfo
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
-from hisar_core.vault import OpenBaoSecrets, VaultConfig
+from hisar_core.vault import DbCredentials, OpenBaoSecrets, VaultConfig
 
 # Yerelde tek .env kaynağı infra/ altında; ortam değişkenleri her zaman önceliklidir.
 INFRA_DIR = Path(__file__).resolve().parents[2] / "infra"
@@ -23,11 +23,26 @@ ENV_FILE = INFRA_DIR / ".env"
 
 
 @lru_cache
+def vault_secrets() -> OpenBaoSecrets | None:
+    """Sürecin kasa istemcisi (tek giriş, belirteç paylaşılır); kasa yapılandırılmamışsa None."""
+    config = VaultConfig.from_env()
+    return OpenBaoSecrets(config) if config else None
+
+
+@lru_cache
 def vault_values() -> dict[str, str]:
     """Servisin kasadaki sırrı (SG F1, ADR-091), süreç başına bir kez; kasa yapılandırılmamışsa boş. Yapılandırılmış
     ama ulaşılamıyorsa servis açılmaz (`VaultError`)."""
-    config = VaultConfig.from_env()
-    return OpenBaoSecrets(config).service_secrets() if config else {}
+    secrets = vault_secrets()
+    return secrets.service_secrets() if secrets else {}
+
+
+@lru_cache
+def db_credentials() -> DbCredentials | None:
+    """Geçici veritabanı kullanıcısı (SG F1.6): kasa açık ve `DATABASE_ROLE` tanımlıysa; değilse `DATABASE_URL`'deki
+    statik kullanıcı (yerel test, CI, kasa öncesi kurulum)."""
+    role, secrets = get_settings().database_role, vault_secrets()
+    return DbCredentials(secrets, role) if role and secrets else None
 
 
 class OpenBaoSettingsSource(PydanticBaseSettingsSource):
@@ -55,6 +70,8 @@ class CoreSettings(BaseSettings):
 
     # Uygulama: hisar_app (RLS'e tabi, tablo sahibi değil — ADR-010)
     database_url: str | None = None
+    # Kasanın veritabanı rolü (SG F1.6): tanımlıysa DATABASE_URL'de kullanıcı yok, geçici kullanıcı kasadan gelir
+    database_role: str | None = None
     # Göçler: hisar_owner (tablo sahibi, DDL)
     migration_database_url: str | None = None
     # DBOS sistem tabloları için ayrı küçük havuz (hisar_core/jobs.py, H17); uygulama havuzunu tüketmez

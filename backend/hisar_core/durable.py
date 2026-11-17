@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session
 
 from hisar_core.config import get_settings
+from hisar_core.db import make_sync_engine
 from hisar_core.jobs import Job, Queue, Schedule
 
 SCHEMA = "dbos"
@@ -62,8 +63,9 @@ class DbosJobs:
 
 def make_client(database_url: str | None = None) -> DBOSClient:
     """Üretici süreçlerin istemcisi. Kuyruğa koyma çağıranın bağlantısından yapılır; kendi havuzu küçük ve tembel."""
-    return DBOSClient(system_database_url=database_url or _database_url(), dbos_system_schema=SCHEMA,
-                      serializer=SERIALIZER, system_database_pool_size=1, lazy=True)
+    url = database_url or _database_url()
+    return DBOSClient(system_database_url=url, system_database_engine=make_sync_engine(url, pool_size=1),
+                      dbos_system_schema=SCHEMA, serializer=SERIALIZER, system_database_pool_size=1, lazy=True)
 
 
 # --- Yürütücü taraf: kiracı bağlamlı transaction ve süreç açılışı ------------------------------------------------
@@ -177,6 +179,11 @@ async def launch(app: str, engine: AsyncEngine, queues: Sequence[Queue] = (),
         "application_version": app,
         "enable_otlp": False,
     }
+    # Geçici veritabanı kullanıcısı (SG F1.6): DBOS'un sistem motoru da aynı kimlik kaynağından
+    system_engine = make_sync_engine(engine.url.render_as_string(hide_password=False),
+                                     pool_size=get_settings().dbos_sys_db_pool_size)
+    if system_engine is not None:
+        config["system_database_engine"] = system_engine
     for handler in logging.getLogger().handlers:
         handler.addFilter(_workflow_id_filter)
     await datasource.open(engine)          # DBOS datasource'ların launch'tan önce kurulmasını ister

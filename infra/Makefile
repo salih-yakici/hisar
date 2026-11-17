@@ -17,7 +17,7 @@ check-env: ## .env'de 'degistir' yer tutucusu kaldıysa ya da yeni sır eksikse 
 
 env-sync: ## Var olan .env'e .env.example'daki yeni sırları rastgele değerle ekler; kasa kuruluysa servis sırlarını kasaya yazar (değer basılmaz)
 	@python3 env_secrets.py sync
-	@if [ -f secrets/openbao-init.json ]; then COMPOSE="$(COMPOSE)" python3 openbao/bao_admin.py import; \
+	@if [ -f secrets/openbao-local.json ]; then COMPOSE="$(COMPOSE)" python3 openbao/bao_admin.py import; \
 		else echo ">> kasa kurulu değil: sırlar yalnızca .env'de (make bao-init, bao-bootstrap, bao-import)"; fi
 
 up: check-env ## Çekirdek servisler (postgres, redis, nesne deposu, litellm)

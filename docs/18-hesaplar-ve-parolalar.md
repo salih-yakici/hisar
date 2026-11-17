@@ -75,6 +75,11 @@ Kasadaki değeri görmek: `make bao-root` sonrası `docker compose exec -e BAO_T
 (kök belirteci değişkende; iş bitince `make bao-root-revoke`). voice-agent ve sandbox-service (k3s) henüz ortamdan /
 Kubernetes Secret'ından okur (SG-F1 §5).
 
+Uygulama servisleri veritabanına geçici kullanıcıyla bağlanır (SG F1.6; docs/08 › Geçici veritabanı kullanıcıları):
+kasadaki `DATABASE_URL`'de kullanıcı yoktur, `DATABASE_ROLE` kasanın rolünü söyler. `HISAR_APP_PASSWORD` yalnızca
+makinedeki operatör komutları (`make limits*`, `mcp-*`, `tenant-*`) için kalır. `hisar_vault`'un parolası `.env`'de
+**yoktur**: kasa kurar ve döndürür.
+
 ---
 
 ## 3. İnsan hesapları — yerel akış

@@ -20,8 +20,23 @@ def test_each_service_reads_only_its_own_secret():
     settings, services = bao_admin.load_services()
     for name, spec_ in services.items():
         policy = bao_admin.render_policy(name, settings, spec_)
-        assert policy.count("path ") == 1 and f'path "{settings["mount"]}/data/{name}"' in policy
-        assert '["read"]' in policy and "*" not in policy.split("\n", 1)[1]
+        assert f'path "{settings["mount"]}/data/{name}"' in policy and "*" not in policy.split("\n", 1)[1]
+        paths = set(re.findall(r'path "([^"]+)"', policy))
+        assert paths <= {f'{settings["mount"]}/data/{name}', f"database/creds/{name}", "sys/leases/renew"}
+
+
+def test_database_roles_follow_db_roles_toml():
+    """SG F1.6: geçici kullanıcı yalnızca sürecin modül rolleri + ortak taban; RLS'i atlayamaz; uygulama adresinde
+    statik kullanıcı yok."""
+    _, services = bao_admin.load_services()
+    processes = bao_admin.load_db_roles()
+    for name, spec_ in services.items():
+        env = spec_["env"]
+        assert env["DATABASE_ROLE"] == name and "@" not in env["DATABASE_URL"]
+        stmt = bao_admin.render_db_role(processes[name])
+        granted = set(re.search(r"GRANT (.+) TO", stmt).group(1).split(", "))
+        assert granted == {f"hisar_m_{m}" for m in ["core", *processes[name]]}
+        assert "NOBYPASSRLS" in stmt and "VALID UNTIL" in stmt
 
 
 def test_service_identity_is_bound_to_the_vault_network():
@@ -43,7 +58,11 @@ def test_vault_uses_static_seal_and_keeps_key_out_of_data():
     assert 'seal "static"' in hcl and "file:///openbao/seal/key" in hcl and 'audit "file"' in hcl
     svc = COMPOSE["services"]["openbao"]
     assert "baoseal:/openbao/seal:ro" in svc["volumes"] and "ports" not in svc
-    assert set(svc["networks"]) == {"vault", "metrics"} and svc["networks"]["vault"]["aliases"] == ["bao"]
+    assert set(svc["networks"]) == {"vault", "metrics", "vaultdb"} and svc["networks"]["vault"]["aliases"] == ["bao"]
+    # vaultdb (F1.6): yalnızca kasa ve postgres, dışarı rota yok
+    assert COMPOSE["networks"]["vaultdb"]["internal"] is True
+    assert sorted(n for n, s in COMPOSE["services"].items() if "vaultdb" in (s.get("networks") or [])) == [
+        "openbao", "postgres"]
 
 
 def test_seal_escrow_round_trips_and_rejects_wrong_passphrase():

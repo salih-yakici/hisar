@@ -381,7 +381,8 @@ veya tek seferlik konteyner) çalışır.
 ### Sır kasası: OpenBao (SG F1, ADR-091)
 
 Uygulama sırlarının kaynağı, servis kimlikleri, geçici veritabanı kullanıcıları ve şifreleme hizmeti. Kapsayıcı
-`openbao` (2.7.1, özetle sabit), yalnızca `vault` (iç, `172.30.246.0/24`) ve `metrics` ağlarında; host'a port yok.
+`openbao` (2.7.1, özetle sabit), yalnızca `vault` (iç, `172.30.246.0/24`), `vaultdb` (iç; yalnızca postgres) ve
+`metrics` ağlarında; host'a port yok.
 Yapılandırma `infra/openbao/bao.hcl`, servis yetkileri `infra/openbao/services.toml` (politikalar buradan üretilir).
 
 **İlk kurulum** (bir kez): `make up` (kilit anahtarı `openbao-seal-init` ile `baoseal` volume'una üretilir) →
@@ -390,8 +391,20 @@ Yapılandırma `infra/openbao/bao.hcl`, servis yetkileri `infra/openbao/services
 → `make bao-import` (servis sırları `.env`'den kasaya, `infra/openbao/services.toml` şablonlarıyla) → `make up-app`
 → iş bitince `make bao-root-revoke`. `bao-bootstrap` eksik servis kimlik dosyalarını (`infra/secrets/approle/`) yazar;
 `make bao-identities` hepsini yeniler. Servisler kasaya `bao:8200` adıyla, yalnızca `vault` ağından gider (kimlik ve
-belirteç bu alt ağa bağlı). Kasa yapılandırılmış ama ulaşılamıyorsa servis açılmaz. Kurulum dosyasını çevrimdışı ortama taşı, sunucudan sil (kök iptal edilmişse
-yalnızca kurtarma anahtarları ve acil durum kimliği kalır).
+belirteç bu alt ağa bağlı). Kasa yapılandırılmış ama ulaşılamıyorsa servis açılmaz. Kurulum dosyasını
+(`openbao-init.json`: kurtarma anahtarları, acil durum kimliği) çevrimdışı ortama taşı, sunucudan sil. Sunucuda kalan
+`infra/secrets/openbao-local.json` (600) yalnızca yedek alma ve sır yazma kimliklerini taşır (`make bao-snapshot`,
+`make env-sync`); ikisi de yalnızca kapsayıcının içinden geçerli, sır okuyamaz.
+
+**Geçici veritabanı kullanıcıları (F1.6).** Uygulama servisleri Postgres'e statik `hisar_app` ile değil, kasanın
+veritabanı motorundan aldığı geçici kullanıcıyla bağlanır (`database/creds/<servis>`, kira 1 sa, en çok 24 sa). Kullanıcı
+yalnızca sürecin modül rollerini alır (`hisar_m_<modül>` + `hisar_m_core`, `infra/openbao/db-roles.toml`; koddan
+türetilir, CI denetler); RLS aynen. Kira süresinin üçte birinde yenilenir, en çok süreye yaklaşınca yeni kullanıcı
+alınır; havuz bağlantıları kiranın yarısında yenilenir; DBOS'un sistem motoru da aynı kimlik kaynağını kullanır.
+Kasanın yönetim rolü `hisar_vault` (`make db-module-roles` kurar; modül rollerini verebilir, yetkilerini kullanamaz):
+parolası `make bao-bootstrap`'ta bir kez üretilir ve kasa hemen döndürür — parolayı yalnızca kasa bilir. Kasa
+düşerse açık bağlantılar kira bitene kadar çalışır, yeni kullanıcı alınamaz (alarm `OpenBaoDown`). Göçler `hisar_owner`,
+operatör aracı `hisar_ops` ile (statik) kalır.
 
 **Kilit (static seal, otomatik).** Kasa her açılışta `baoseal`'daki 32 baytlık anahtarla kendiliğinden açılır.
 Sınır: sunucuda kök yetkisi alan anahtara da ulaşır; koruma yedeğin / diskin çalınmasına karşı. `baoseal` volume'u
