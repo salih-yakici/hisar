@@ -2,6 +2,8 @@
 # (bao_admin.py bootstrap / import); elle politika yazılmaz. Her servis yalnızca kendi KV sırrını (`hisar/data/<servis>`)
 # okur. `env`: servisin ayar alanı (ortam değişkeni adı) → `.env`'den doldurulan şablon (`${AD}`, `${AD:-varsayılan}`);
 # boş çıkan alan kasaya yazılmaz. Compose bu alanları artık servise vermez (tests/test_openbao_config.py).
+# İç belirteçler çağıran-çağrılan çifti başına (F1.4): çağıranın alanı aynı adla kalır (`RAG_SERVICE_TOKEN` …), değeri
+# çiftin `.env` sırrı (`RAG_TOKEN_PORTAL` …); çağrılan her çağıranın belirtecini ayrı alanda tutar.
 # Üçüncü taraf bileşenler (postgres, redis, keycloak, litellm …) değerleri hâlâ `.env`'den okur (SG-F1 §5).
 # Şifreleme anahtarı (transit) ve veritabanı rolü sonraki adımlarda (F1.6, F1.7) bu tabloya eklenir.
 
@@ -16,8 +18,9 @@ DATABASE_URL = "postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:54
 REDIS_URL = "redis://portal:${REDIS_PORTAL_PASSWORD}@redis:6379/0"
 LITELLM_MASTER_KEY = "${LITELLM_MASTER_KEY}"
 API_BRIDGE_SECRET = "${API_BRIDGE_SECRET}"
+API_BRIDGE_TOKEN = "${API_BRIDGE_TOKEN_PORTAL}"
 API_SECRETS_KEY = "${API_SECRETS_KEY}"
-WATERMARK_TOKEN = "${WATERMARK_TOKEN}"
+WATERMARK_TOKEN = "${WATERMARK_TOKEN_PORTAL}"
 VLLM_API_KEY = "${VLLM_API_KEY}"
 VOICE_BATCH_KEY_SECRET = "${VOICE_BATCH_KEY_SECRET}"
 KC_PORTAL_CLIENT_SECRET = "${KC_PORTAL_CLIENT_SECRET}"
@@ -26,7 +29,7 @@ SMTP_PASSWORD = "${SMTP_PASSWORD:-}"
 DOCUMENTS_STORE_SECRET = "${OBJECTSTORE_PORTAL_DOCS_SECRET}"
 SANDBOX_FILES_SECRET = "${OBJECTSTORE_PORTAL_FILES_SECRET}"
 VOICE_FILES_SECRET = "${OBJECTSTORE_PORTAL_VOICE_SECRET}"
-RAG_SERVICE_TOKEN = "${RAG_SERVICE_TOKEN}"
+RAG_SERVICE_TOKEN = "${RAG_TOKEN_PORTAL}"
 
 [services.ops-api.env]
 DATABASE_URL = "postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}"
@@ -39,8 +42,8 @@ SMTP_PASSWORD = "${SMTP_PASSWORD:-}"
 
 [services.agent-service.env]
 DATABASE_URL = "postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}"
-RAG_SERVICE_TOKEN = "${RAG_SERVICE_TOKEN}"
-SANDBOX_SERVICE_TOKEN = "${SANDBOX_SERVICE_TOKEN}"
+RAG_SERVICE_TOKEN = "${RAG_TOKEN_AGENT}"
+SANDBOX_SERVICE_TOKEN = "${SANDBOX_TOKEN_AGENT}"
 SANDBOX_TENANT_KEY = "${SANDBOX_TENANT_KEY}"
 SANDBOX_FILES_SECRET = "${OBJECTSTORE_AGENT_FILES_SECRET}"
 AGENT_REDIS_URL = "redis://agent:${REDIS_AGENT_PASSWORD}@redis:6379/0"
@@ -49,8 +52,8 @@ MARKETPLACE_SEAL_KEY = "${MARKETPLACE_SEAL_KEY:-}"
 
 [services.runs-worker.env]
 DATABASE_URL = "postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}"
-RAG_SERVICE_TOKEN = "${RAG_SERVICE_TOKEN}"
-SANDBOX_SERVICE_TOKEN = "${SANDBOX_SERVICE_TOKEN}"
+RAG_SERVICE_TOKEN = "${RAG_TOKEN_RUNS}"
+SANDBOX_SERVICE_TOKEN = "${SANDBOX_TOKEN_RUNS}"
 SANDBOX_TENANT_KEY = "${SANDBOX_TENANT_KEY}"
 SANDBOX_FILES_SECRET = "${OBJECTSTORE_AGENT_FILES_SECRET}"
 AGENT_REDIS_URL = "redis://agent:${REDIS_AGENT_PASSWORD}@redis:6379/0"
@@ -59,7 +62,9 @@ MARKETPLACE_SEAL_KEY = "${MARKETPLACE_SEAL_KEY:-}"
 
 [services.rag-service.env]
 DATABASE_URL = "postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}"
-RAG_SERVICE_TOKEN = "${RAG_SERVICE_TOKEN}"
+RAG_TOKEN_PORTAL = "${RAG_TOKEN_PORTAL}"
+RAG_TOKEN_AGENT = "${RAG_TOKEN_AGENT}"
+RAG_TOKEN_RUNS = "${RAG_TOKEN_RUNS}"
 DOCUMENTS_STORE_SECRET = "${OBJECTSTORE_RAG_DOCS_SECRET}"
 RAG_REDIS_URL = "redis://rag:${REDIS_RAG_PASSWORD}@redis:6379/0"
 
@@ -74,12 +79,13 @@ DATABASE_URL = "postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:54
 [services.api-bridge.env]
 DATABASE_URL = "postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}"
 API_BRIDGE_SECRET = "${API_BRIDGE_SECRET}"
+API_BRIDGE_TOKEN_PORTAL = "${API_BRIDGE_TOKEN_PORTAL}"
 API_SECRETS_KEY = "${API_SECRETS_KEY}"
 
 [services.voice-service.env]
 DATABASE_URL = "postgresql+psycopg://hisar_app:${HISAR_APP_PASSWORD}@postgres:5432/${POSTGRES_DB}"
 VOICE_FILES_SECRET = "${OBJECTSTORE_VOICE_SERVICE_SECRET}"
-WATERMARK_TOKEN = "${WATERMARK_TOKEN}"
+WATERMARK_TOKEN = "${WATERMARK_TOKEN_VOICE}"
 VLLM_API_KEY = "${VLLM_API_KEY}"
 VOICE_BATCH_KEY_SECRET = "${VOICE_BATCH_KEY_SECRET}"
 

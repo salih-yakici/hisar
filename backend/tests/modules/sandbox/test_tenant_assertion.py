@@ -44,7 +44,7 @@ def _app():
     app = FastAPI()
     errors.install(app, "sandbox-service", None)
     app.include_router(sessions.router)
-    app.state.service_token, app.state.tenant_key, app.state.sessions = "t" * 32, KEY, Svc()
+    app.state.service_tokens, app.state.tenant_key, app.state.sessions = {"agent-service": "t" * 32}, KEY, Svc()
     return app
 
 

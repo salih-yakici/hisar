@@ -5,8 +5,14 @@ from hisar_core.config import CoreSettings
 
 
 class RagSettings(CoreSettings):
-    # Servisler arası belirteç: rag-service yalnızca iç ağda, bu başlıkla çağrılır (docs/03)
-    rag_service_token: str | None = None
+    # Servisler arası belirteçler, çağıran başına (SG F1.4): rag-service yalnızca iç ağda, bu başlıkla çağrılır
+    rag_token_portal: str | None = None        # portal-api
+    rag_token_agent: str | None = None         # agent-service
+    rag_token_runs: str | None = None          # runs-worker
+
+    def service_tokens(self) -> dict[str, str | None]:
+        return {"portal-api": self.rag_token_portal, "agent-service": self.rag_token_agent,
+                "runs-worker": self.rag_token_runs}
     embedding_dimensions: int = 1024
     # none: yerel (Ollama'da yeniden sıralayıcı yok, docs/04); litellm: sunucu, `reranker` rolü (RR)
     reranker: str = "none"

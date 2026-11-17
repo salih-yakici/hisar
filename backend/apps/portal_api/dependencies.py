@@ -275,9 +275,10 @@ def get_host_resolver() -> HostResolver:
 
 def get_api_bridge(request: Request) -> ApiBridge:
     s = get_portal_settings()
-    if not s.api_bridge_secret:
-        raise AppError("api_bridge_unavailable", 503, "REST API bağlantısı bu kurulumda kapalı (API_BRIDGE_SECRET)")
-    return HttpApiBridge(request.app.state.http, s.api_bridge_url, s.api_bridge_secret)
+    if not (s.api_bridge_secret and s.api_bridge_token):
+        raise AppError("api_bridge_unavailable", 503,
+                       "REST API bağlantısı bu kurulumda kapalı (API_BRIDGE_SECRET, API_BRIDGE_TOKEN)")
+    return HttpApiBridge(request.app.state.http, s.api_bridge_url, s.api_bridge_secret, s.api_bridge_token)
 
 
 def get_api_secret_box() -> SecretBox:

@@ -163,6 +163,7 @@ def bootstrap() -> None:
     written = _identities(bao, services, only_missing=True)
     data = _read_init()
     data["backup"] = _local_identity(bao, BACKUP)                       # make bao-snapshot kök olmadan
+    data["writer"] = _local_identity(bao, WRITER)                       # make env-sync / bao-import kök olmadan
     _write_init(data)
     print(f">> Kasa hazır: {len(services)} servis politikası ve AppRole; KV `{settings['mount']}/`, transit, "
           f"veritabanı motoru, denetim kaydı. Yeni kimlik dosyası: {', '.join(written) or 'yok'}.")
@@ -187,11 +188,23 @@ path "sys/storage/raft/snapshot" {
   capabilities = ["read"]
 }
 """
-LOCAL_ROLES = {BREAK_GLASS: BREAK_GLASS_POLICY, BACKUP: BACKUP_POLICY}   # yalnızca kapsayıcının içinden
+# Sır yazıcı (SG F1.4): `make env-sync` / `make bao-import` kök olmadan servis sırlarını yazar; okuyamaz, politika
+# ya da kimlik değiştiremez.
+WRITER = "secrets-writer"
+WRITER_POLICY = """# Üretildi: bao_admin.py (sır yazıcı: yalnızca servis sırlarını yazar, okumaz)
+path "@MOUNT@/data/*" {
+  capabilities = ["create", "update"]
+}
+path "sys/internal/ui/mounts/@MOUNT@" {
+  capabilities = ["read"]
+}
+"""
+LOCAL_ROLES = {BREAK_GLASS: BREAK_GLASS_POLICY, BACKUP: BACKUP_POLICY, WRITER: WRITER_POLICY}  # yalnızca kapsayıcıdan
 
 
 def _local_identity(bao: Bao, name: str) -> dict:
-    bao.run("policy", "write", name, "-", stdin=LOCAL_ROLES[name])
+    mount = load_services()[0]["mount"]
+    bao.run("policy", "write", name, "-", stdin=LOCAL_ROLES[name].replace("@MOUNT@", mount))
     bao.run("write", f"auth/approle/role/{name}", f"token_policies={name}", "token_ttl=15m",
             "token_max_ttl=1h", "secret_id_ttl=0", "secret_id_bound_cidrs=127.0.0.1/32",
             "token_bound_cidrs=127.0.0.1/32", "token_no_default_policy=true")
@@ -230,8 +243,18 @@ def _identities(bao: Bao, services: dict, only_missing: bool) -> list[str]:
     return written
 
 
+def _writer() -> Bao:
+    """Kök varsa kök (ilk kurulum), yoksa sır yazıcı kimliği (kök iptal edildikten sonra env-sync)."""
+    data = _read_init()
+    if data.get("root_token"):
+        return Bao(data["root_token"])
+    if not data.get("writer"):
+        raise SystemExit("HATA: sır yazıcı kimliği yok (make bao-root, make bao-bootstrap, make bao-root-revoke)")
+    return _login(data["writer"])
+
+
 def import_secrets() -> None:
-    bao = Bao(_root())
+    bao = _writer()
     settings, services = load_services()
     env = read_env()
     for service, spec in services.items():

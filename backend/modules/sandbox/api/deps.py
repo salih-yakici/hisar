@@ -1,5 +1,5 @@
 """Sandbox uçlarının bağımlılıkları: oturum servisi ve servis belirteci sürecin bileşiminden (`app.state`); yalnızca
-agent-service ve runs-worker çağırır (sandbox ağı, servis belirteci; ADR-042)."""
+agent-service ve runs-worker çağırır (sandbox ağı, çağıran başına servis belirteci; ADR-042, SG F1.4)."""
 from uuid import UUID
 
 from fastapi import Request
@@ -14,7 +14,7 @@ Sessions = AgentSandboxSessions
 
 
 async def require_service(request: Request) -> None:
-    await require_service_token(lambda: request.app.state.service_token)(request)
+    await require_service_token(lambda: request.app.state.service_tokens)(request)
 
 
 AUDIENCE = "sandbox-service"

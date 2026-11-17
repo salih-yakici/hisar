@@ -262,11 +262,16 @@ def test_marketplace_seal_secret_only_in_harness():
 
 
 def test_marketplace_seal_secret_only_in_harness_containers():
-    """MP adım 4: compose'da gizli mühür anahtarı yalnızca agent-service ve runs-worker'a verilir."""
+    """MP adım 4: gizli mühür anahtarı yalnızca agent-service ve runs-worker'a verilir — SG F1'den beri kasadan
+    (openbao/services.toml); compose hiçbir servise vermez."""
+    import tomllib
+
     import yaml
-    services = yaml.safe_load((BACKEND.parent / "infra" / "compose.yml").read_text(encoding="utf-8"))["services"]
-    given = sorted(name for name, svc in services.items()
-                   if "MARKETPLACE_SEAL_KEY" in (svc.get("environment") or {}))
+    infra = BACKEND.parent / "infra"
+    services = yaml.safe_load((infra / "compose.yml").read_text(encoding="utf-8"))["services"]
+    assert not [name for name, svc in services.items() if "MARKETPLACE_SEAL_KEY" in (svc.get("environment") or {})]
+    vault = tomllib.loads((infra / "openbao" / "services.toml").read_text(encoding="utf-8"))["services"]
+    given = sorted(name for name, spec in vault.items() if "MARKETPLACE_SEAL_KEY" in spec.get("env", {}))
     assert given == ["agent-service", "runs-worker"]
 
 

@@ -29,8 +29,10 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        if not settings.api_bridge_secret or not settings.api_secrets_key or not settings.database_url:
-            raise RuntimeError("API_BRIDGE_SECRET, API_SECRETS_KEY ve DATABASE_URL gerekli (infra/.env)")
+        if not (settings.api_bridge_secret and settings.api_bridge_token_portal and settings.api_secrets_key
+                and settings.database_url):
+            raise RuntimeError("API_BRIDGE_SECRET, API_BRIDGE_TOKEN_PORTAL, API_SECRETS_KEY ve DATABASE_URL gerekli "
+                               "(kasa; make env-sync)")
         if transport is None and not settings.egress_proxy:
             log.warning("api_bridge.no_egress_proxy")            # yalnızca yerel; sunucuda check-env yakalar
         engine = make_engine(settings.database_url)
@@ -47,6 +49,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
 
     app = FastAPI(title="Hisar api-bridge", lifespan=lifespan, **docs_urls(settings.expose_api_docs))
     app.state.bridge_secret = settings.api_bridge_secret          # uçların bağımlılıkları (modules/connections/api)
+    app.state.service_tokens = {"portal-api": settings.api_bridge_token_portal}
     app.state.spec_fetch_max_bytes = settings.spec_fetch_max_bytes
     app.state.mcp = bridge_mcp.session_manager(h.strip() for h in settings.api_bridge_hosts.split(",") if h.strip())
     errors.install(app, "api-bridge", settings.metrics_port)

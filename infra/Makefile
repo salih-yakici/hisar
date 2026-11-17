@@ -15,8 +15,10 @@ init: ## .env oluştur (sırlar rastgele, izin 600), imajları çek (kendi derle
 check-env: ## .env'de 'degistir' yer tutucusu kaldıysa ya da yeni sır eksikse dur (make up* önce bunu koşar); izni 600 yapar
 	@python3 env_secrets.py check
 
-env-sync: ## Var olan .env'e .env.example'daki yeni sırları rastgele değerle ekler (değer basılmaz)
+env-sync: ## Var olan .env'e .env.example'daki yeni sırları rastgele değerle ekler; kasa kuruluysa servis sırlarını kasaya yazar (değer basılmaz)
 	@python3 env_secrets.py sync
+	@if [ -f secrets/openbao-init.json ]; then COMPOSE="$(COMPOSE)" python3 openbao/bao_admin.py import; \
+		else echo ">> kasa kurulu değil: sırlar yalnızca .env'de (make bao-init, bao-bootstrap, bao-import)"; fi
 
 up: check-env ## Çekirdek servisler (postgres, redis, nesne deposu, litellm)
 	$(COMPOSE) up -d
@@ -92,13 +94,15 @@ sandbox-cluster-images: sandbox-image ## Sandbox ve sandboxd imajlarını kümen
 
 sandbox-cluster-service: check-env ## M1: sandbox-service + çıkış vekili kümeye (imaj, belirteç Secret'ları, Deployment)
 	docker save hisar-backend:local | $(COMPOSE) exec -T sandbox-k8s ctr -n k8s.io images import - >/dev/null
-	@token=$$(sed -n 's/^SANDBOX_SERVICE_TOKEN=\([^ #]*\).*/\1/p' .env); \
+	@agent=$$(sed -n 's/^SANDBOX_TOKEN_AGENT=\([^ #]*\).*/\1/p' .env); \
+		runs=$$(sed -n 's/^SANDBOX_TOKEN_RUNS=\([^ #]*\).*/\1/p' .env); \
 		egress=$$(sed -n 's/^SANDBOX_EGRESS_SECRET=\([^ #]*\).*/\1/p' .env); \
 		tenant=$$(sed -n 's/^SANDBOX_TENANT_KEY=\([^ #]*\).*/\1/p' .env); \
-		test -n "$$token" -a -n "$$egress" -a -n "$$tenant" || \
-			{ echo "SANDBOX_SERVICE_TOKEN / SANDBOX_EGRESS_SECRET / SANDBOX_TENANT_KEY .env'de yok (make env-sync)"; exit 1; }; \
+		test -n "$$agent" -a -n "$$runs" -a -n "$$egress" -a -n "$$tenant" || \
+			{ echo "SANDBOX_TOKEN_AGENT / SANDBOX_TOKEN_RUNS / SANDBOX_EGRESS_SECRET / SANDBOX_TENANT_KEY .env'de yok (make env-sync)"; exit 1; }; \
 		$(COMPOSE) exec -T sandbox-k8s kubectl -n hisar-sandbox create secret generic sandbox-service \
-		--from-literal=token="$$token" --from-literal=egress="$$egress" --from-literal=tenant="$$tenant" \
+		--from-literal=token-agent="$$agent" --from-literal=token-runs="$$runs" \
+		--from-literal=egress="$$egress" --from-literal=tenant="$$tenant" \
 		--dry-run=client -o yaml | \
 		$(COMPOSE) exec -T sandbox-k8s kubectl apply -f - >/dev/null; \
 		$(COMPOSE) exec -T sandbox-k8s kubectl -n hisar-sandbox create configmap sandbox-service \

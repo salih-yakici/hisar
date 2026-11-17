@@ -22,6 +22,7 @@ from modules.connections.services.bridge import BridgeService
 
 TENANT, CONN, OTHER = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
 SECRET = "k" * 40
+PORTAL_TOKEN = "p" * 32
 OPS = [manual_operation({"method": "get", "path": "/izin/{no}", "name": "izin_bakiyesi",
                          "description": "Personel numarasına göre kalan yıllık izin gününü getirir.",
                          "params": [{"name": "no", "in": "path"}]}),
@@ -71,6 +72,7 @@ def app():
     a.state.bridge = BridgeService(Store(), HttpApiCaller(client), Limits())
     a.state.seen = seen
     a.state.bridge_secret, a.state.spec_fetch_max_bytes = SECRET, 2_000_000
+    a.state.service_tokens = {"portal-api": PORTAL_TOKEN}
     a.state.mcp = mcp.session_manager(["b"])          # run() testin kendi görevinde (anyio iptal kapsamı)
     return a
 
@@ -137,8 +139,12 @@ async def test_admin_endpoints_need_service_token(app):
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://b") as c:
         r = await c.post(f"/t/{TENANT}/c/{CONN}/try", json={"name": "izin_bakiyesi", "arguments": {"no": "9"}})
         assert r.status_code == 401
+        # SG F1.4: bağlantı belirteçlerinin türetme anahtarı servis belirteci olarak geçmez
         r = await c.post(f"/t/{TENANT}/c/{CONN}/try", json={"name": "izin_bakiyesi", "arguments": {"no": "9"}},
                          headers={"x-hisar-service-token": SECRET})
+        assert r.status_code == 401
+        r = await c.post(f"/t/{TENANT}/c/{CONN}/try", json={"name": "izin_bakiyesi", "arguments": {"no": "9"}},
+                         headers={"x-hisar-service-token": PORTAL_TOKEN})
         assert r.json() == {"text": "HTTP 404\nyok", "is_error": True}
 
 

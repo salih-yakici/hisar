@@ -30,8 +30,8 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        if not settings.rag_service_token:
-            raise RuntimeError("RAG_SERVICE_TOKEN tanımlı değil (infra/.env)")
+        if not all(settings.service_tokens().values()):
+            raise RuntimeError("RAG_TOKEN_PORTAL / RAG_TOKEN_AGENT / RAG_TOKEN_RUNS tanımlı değil (make env-sync)")
         app.state.limit_defaults = load_defaults(settings.limits_file)
         if not settings.documents_store_secret or not settings.rag_redis_url:
             raise RuntimeError("DOCUMENTS_STORE_SECRET (rag-docs) ve RAG_REDIS_URL tanımlı değil (infra/.env, M2)")
@@ -65,7 +65,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
             await engine.dispose()
 
     app = FastAPI(title="Hisar rag-service", lifespan=lifespan, **docs_urls(settings.expose_api_docs))
-    app.state.service_token = settings.rag_service_token        # uçların bağımlılıkları (modules/knowledge/api)
+    app.state.service_tokens = settings.service_tokens()        # uçların bağımlılıkları (modules/knowledge/api)
     app.state.search_service = build_search_service
     errors.install(app, "rag-service", settings.metrics_port)
     app.include_router(health.router)

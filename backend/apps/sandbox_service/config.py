@@ -11,7 +11,8 @@ class SandboxSettings(CoreSettings):
     sandbox_runtime_class: str | None = None   # gvisor (sunucu); boş = runc (yalnızca yerel geliştirme)
     sandbox_browser_image: str | None = None   # tarayıcı (TA, ADR-078); boş = tarayıcılı oturum yok
     sandbox_warm_pool: int = 1                 # kurum başına hazır bekleyen sandbox
-    sandbox_service_token: str | None = None
+    sandbox_token_agent: str | None = None     # agent-service → sandbox-service (SG F1.4: çift başına)
+    sandbox_token_runs: str | None = None      # runs-worker → sandbox-service
     sandbox_tenant_key: str | None = None      # kurum bildiriminin doğrulama anahtarı (SG F0.2)
     # Platform tavanları: kiracı kısıtı (limits.toml) bunları aşamaz
     max_memory_mb: int = 2048
@@ -26,6 +27,10 @@ class SandboxSettings(CoreSettings):
     # hiç açılmaz (oturum ağsız kalır)
     sandbox_egress_addr: str | None = None   # vekilin sabit küme IP'si:port (sandbox'ta DNS yok)
     sandbox_egress_secret: str | None = None
+
+
+    def service_tokens(self) -> dict[str, str | None]:
+        return {"agent-service": self.sandbox_token_agent, "runs-worker": self.sandbox_token_runs}
 
 
 @lru_cache

@@ -30,7 +30,9 @@ spec:
             - {name: SANDBOX_RUNTIME_CLASS, valueFrom: {configMapKeyRef: {name: sandbox-service, key: runtime_class}}}
             - {name: METRICS_PORT, value: "9464"}
             - {name: EXPOSE_API_DOCS, value: "false"}
-            - {name: SANDBOX_SERVICE_TOKEN, valueFrom: {secretKeyRef: {name: sandbox-service, key: token}}}
+            # Çağıran başına servis belirteci (SG F1.4): agent-service ve runs-worker ayrı
+            - {name: SANDBOX_TOKEN_AGENT, valueFrom: {secretKeyRef: {name: sandbox-service, key: token-agent}}}
+            - {name: SANDBOX_TOKEN_RUNS, valueFrom: {secretKeyRef: {name: sandbox-service, key: token-runs}}}
             - {name: SANDBOX_TENANT_KEY, valueFrom: {secretKeyRef: {name: sandbox-service, key: tenant}}}  # SG F0.2
             # Ağ çıkışı (M1 adım 4): vekilin sabit küme IP'si + belirteç anahtarı (vekille aynı)
             - {name: SANDBOX_EGRESS_ADDR, value: "10.43.200.53:3128"}

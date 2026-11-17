@@ -1293,7 +1293,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `identity_unavailable` | 502 | Keycloak'a ulaşılamıyor |
 | `internal_error` | 500 | Beklenmeyen hata; ayrıntı yalnızca logda, `request_id` ile bulunur (ADR-016) |
 | `gateway_unavailable` | 502 | LiteLLM'e ulaşılamıyor |
-| `api_bridge_unavailable` | 503 | REST API bağlantısı bu kurulumda kapalı (`API_BRIDGE_SECRET` yok) |
+| `api_bridge_unavailable` | 503 | REST API bağlantısı bu kurulumda kapalı (`API_BRIDGE_SECRET` ya da `API_BRIDGE_TOKEN` yok) |
 | `api_call_invalid` | 422 | REST aracına giden argüman şemaya uymuyor (api-bridge) |
 | `api_operation_limit_reached` | 409 | Bağlantıdaki işlem sayısı sınırı (`api_operations_per_connection`) |
 | `api_secret_unreadable` | 500 | Bağlantının kimlik bilgisi çözülemedi (anahtar değişti); bağlantı yeniden kaydedilir |
@@ -1330,7 +1330,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 ## rag-service (8200)
 
 Yalnızca iç ağ: ters proxy izin listesinde yok. Her istek `X-Hisar-Service-Token` başlığı
-taşır (`RAG_SERVICE_TOKEN`, portal-api ve 1.5'te agent-service ile ortak sır); yoksa / yanlışsa
+taşır; belirteç çağıran başınadır (portal-api, agent-service, runs-worker; SG F1.4); yoksa / yanlışsa
 `not_authenticated` (401). Kurum ve kullanıcı grupları **istek gövdesinden okunmaz** (SG F0): zorunlu
 `X-Hisar-Caller-Key` LiteLLM'de anahtarın kendisiyle doğrulanır (takım = kurum, kurum etkin; geçersizse 401 / 403),
 kurum ve gruplar (`metadata.user_groups`, biçim denetimli, en çok 20) bu anahtardan alınır.

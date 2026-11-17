@@ -23,5 +23,6 @@ def check_connection_token(request: Request, tenant_id: UUID, connection_id: UUI
 
 
 async def require_service(request: Request) -> None:
-    """Yalnızca portal-api (spec indirme, bağlantıyı deneme); servis belirteci köprünün ortak sırrı."""
-    await require_service_token(lambda: request.app.state.bridge_secret)(request)
+    """Yalnızca portal-api (spec indirme, bağlantıyı deneme); kendi servis belirteciyle (SG F1.4), bağlantı
+    belirteçlerinin türetme anahtarıyla değil."""
+    await require_service_token(lambda: request.app.state.service_tokens)(request)

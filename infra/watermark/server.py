@@ -38,16 +38,17 @@ _generator = AudioSeal.load_generator(f"{WEIGHTS}/generator_base.pth", nbits=NBI
 _detector = AudioSeal.load_detector(f"{WEIGHTS}/detector_base.pth", nbits=NBITS).eval()
 
 app = FastAPI(title="Hisar watermark", docs_url=None, redoc_url=None, openapi_url=None)
-# Servis belirteci (SG F0.4): yalnızca voice-service ve portal-api taşır; tanımsızsa servis başlamaz
-TOKEN = os.environ.get("WATERMARK_TOKEN", "")
-if len(TOKEN) < 32:
-    raise RuntimeError("WATERMARK_TOKEN tanımlı değil ya da kısa (infra/.env; make env-sync)")
+# Servis belirteçleri (SG F0.4, F1.4): çağıran başına — voice-service ve portal-api; tanımsızsa servis başlamaz
+TOKENS = {name: os.environ.get(f"WATERMARK_TOKEN_{name.upper()}", "") for name in ("portal", "voice")}
+if any(len(t) < 32 for t in TOKENS.values()):
+    raise RuntimeError("WATERMARK_TOKEN_PORTAL / WATERMARK_TOKEN_VOICE tanımlı değil ya da kısa (make env-sync)")
 
 
 @app.middleware("http")
 async def require_service_token(request: Request, call_next):
-    if request.url.path != "/health" and not hmac.compare_digest(
-            request.headers.get("x-hisar-service-token", "").encode(), TOKEN.encode()):
+    given = request.headers.get("x-hisar-service-token", "").encode()
+    ok = [hmac.compare_digest(given, t.encode()) for t in TOKENS.values()]      # hepsi denenir (sabit süre)
+    if request.url.path != "/health" and not any(ok):
         return JSONResponse({"detail": "not_authenticated"}, status_code=401)
     return await call_next(request)
 

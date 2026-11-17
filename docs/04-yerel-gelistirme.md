@@ -96,7 +96,7 @@ alınır).
 curl http://localhost:4000/v1/models                     # strong, medium, embedding
 curl http://localhost:8100/health
 curl -X POST http://localhost:8200/search \
-  -H 'content-type: application/json' -H "x-hisar-service-token: $RAG_SERVICE_TOKEN" \
+  -H 'content-type: application/json' -H "x-hisar-service-token: $RAG_TOKEN_PORTAL" \
   -d '{"tenant_id":"...","collection_ids":["..."],"query":"deneme","user_groups":[]}'
 ```
 

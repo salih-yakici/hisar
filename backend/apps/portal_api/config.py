@@ -87,7 +87,8 @@ class PortalSettings(CoreSettings):
     mcp_dev_hosts: str = ""
     # REST API bağlantısı (ADR-051): iç köprü; sır anahtarı müşterinin API sırrını şifreler (köprü çözer)
     api_bridge_url: str = "http://api-bridge:8500"
-    api_bridge_secret: str | None = None
+    api_bridge_secret: str | None = None       # bağlantı belirteçlerinin türetme anahtarı (LiteLLM → köprü)
+    api_bridge_token: str | None = None        # portal-api → köprü servis belirteci (SG F1.4)
     api_secrets_key: str | None = None
     # Kullanıcı başına OAuth (ADR-072): yetki sunucusu çağrıları (keşif, DCR, kod değişimi) bu vekilden (mcp-egress);
     # yoksa kullanıcı / karma kip kapalı

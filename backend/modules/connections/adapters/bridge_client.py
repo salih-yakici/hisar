@@ -12,8 +12,11 @@ SERVICE_TOKEN_HEADER = "x-hisar-service-token"
 
 
 class HttpApiBridge:
-    def __init__(self, client: httpx.AsyncClient, base_url: str, secret: str) -> None:
+    def __init__(self, client: httpx.AsyncClient, base_url: str, secret: str, service_token: str) -> None:
+        """`secret`: bağlantı belirteçlerinin türetme anahtarı (LiteLLM'e verilir); `service_token`: portal → köprü
+        çağrılarının kendi belirteci (SG F1.4)."""
         self._client, self._base, self._secret = client, base_url.rstrip("/"), secret
+        self._service_token = service_token
 
     def connection_url(self, tenant_id: UUID, connection_id: UUID) -> str:
         return f"{self._base}/t/{tenant_id}/c/{connection_id}/mcp"
@@ -24,7 +27,7 @@ class HttpApiBridge:
     async def _post(self, path: str, body: dict) -> dict:
         try:
             r = await self._client.post(f"{self._base}{path}", json=body, timeout=30.0,
-                                        headers={SERVICE_TOKEN_HEADER: self._secret})
+                                        headers={SERVICE_TOKEN_HEADER: self._service_token})
         except httpx.HTTPError:
             raise AppError("api_bridge_unavailable", 502, "API köprüsüne ulaşılamadı") from None
         if r.status_code >= 400:

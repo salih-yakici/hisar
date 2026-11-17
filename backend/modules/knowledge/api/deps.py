@@ -1,5 +1,5 @@
 """knowledge uçlarının bağımlılıkları: arama servisi ve servis belirteci sürecin bileşiminden (`app.state`); iç uçları
-yalnızca portal-api ve agent-service çağırır (servis belirteci, docs/03)."""
+yalnızca portal-api, agent-service ve runs-worker çağırır (çağıran başına servis belirteci, docs/03, SG F1.4)."""
 from fastapi import Request
 
 from hisar_core.errors import AppError
@@ -11,7 +11,7 @@ CALLER_KEY_HEADER = "x-hisar-caller-key"
 
 
 async def require_service(request: Request) -> None:
-    await require_service_token(lambda: request.app.state.service_token)(request)
+    await require_service_token(lambda: request.app.state.service_tokens)(request)
 
 
 async def get_caller(request: Request) -> ApiKeyIdentity:

@@ -255,7 +255,8 @@ değişikliğin ona geçmesi için asistan yeniden yayınlanır.
   `api-bridge:8500`). Ağlar
   `default` (Postgres, portal-api), `egress` (LiteLLM buradan gelir; `NO_PROXY: api-bridge`) ve `metrics`. Dış
   istekler yalnızca **mcp-egress** vekilinden (`EGRESS_PROXY`). DB: `hisar_app` (RLS). Sırlar `API_BRIDGE_SECRET`
-  (LiteLLM bağlantı belirteci + portal servis belirteci) ve `API_SECRETS_KEY` (müşteri sırrı, AES-GCM).
+  (LiteLLM bağlantı belirteçlerinin türetme anahtarı), `API_BRIDGE_TOKEN_PORTAL` (portal servis belirteci, SG F1.4)
+  ve `API_SECRETS_KEY` (müşteri sırrı, AES-GCM).
 - Geliştirmede demo REST uçları: `http://mcp-demo:8000/rest` (OpenAPI `/rest/openapi.json`, `X-API-Key: demo-anahtar`).
 
 ### İş kuyruğu ve işçiler: DBOS (H17, ADR-056)
@@ -370,7 +371,7 @@ alanlarını tanımlar (`hisar_core/config.py`), `tests/test_architecture.py` de
 | `DATABASE_URL` (hisar_app) | ✅ | ✅ | ✅ | — |
 | `MIGRATION_DATABASE_URL` (hisar_owner) | ❌ | ❌ | yalnızca göç adımı | — |
 | `SYSTEM_INGEST_KEY` (yalnızca `embedding`) | ❌ | ❌ | üretir (`make ingest-key`) | ingest-worker (alma hattı gömmesi; rag-service M2'den beri kullanmaz) |
-| `RAG_SERVICE_TOKEN` (servisler arası) | ✅ | ✅ (ajan araçları) | — | rag-service |
+| `RAG_TOKEN_*` (servisler arası, çift başına; SG F1.4) | ✅ (`_PORTAL`) | ✅ (`_AGENT`, `_RUNS`) | — | rag-service (üçü) |
 | `OBJECTSTORE_PORTAL_DOCS_SECRET` (doküman kovası yaz/sil) | ✅ | ❌ | — | — |
 | `OBJECTSTORE_INGEST_SECRET` (doküman kovası oku/sil) | ❌ | ❌ | — | ingest-worker |
 

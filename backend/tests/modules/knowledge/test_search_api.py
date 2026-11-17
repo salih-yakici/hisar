@@ -12,6 +12,7 @@ from modules.knowledge.domain.search import Hit, RankList
 from modules.platform.contract import ApiKeyIdentity
 
 TOKEN = "test-servis-belirteci"
+AGENT_TOKEN = "a" * 32
 TENANT = uuid.uuid4()
 
 
@@ -24,9 +25,16 @@ class FakeService:
         return [Hit(uuid.uuid4(), "Yıllık izin 14 gündür.", uuid.uuid4(), "izin.md", ("İzin", "Madde 3"), 2, 2, 0.0328)]
 
 
+def _tokens(monkeypatch):
+    """Çağıran başına belirteç (SG F1.4): portal-api TOKEN, diğerleri farklı."""
+    monkeypatch.setenv("RAG_TOKEN_PORTAL", TOKEN)
+    monkeypatch.setenv("RAG_TOKEN_AGENT", AGENT_TOKEN)
+    monkeypatch.setenv("RAG_TOKEN_RUNS", "r" * 32)
+
+
 @pytest.fixture
 def svc(monkeypatch):
-    monkeypatch.setenv("RAG_SERVICE_TOKEN", TOKEN)
+    _tokens(monkeypatch)
     get_rag_settings.cache_clear()
     fake = FakeService()
     app = create_app()
@@ -55,6 +63,13 @@ async def test_requires_service_token(svc, token):
     assert fake.queries == []
 
 
+async def test_each_caller_has_its_own_token(svc):
+    """SG F1.4: agent-service kendi belirteciyle geçer; bir çağıranın eski / paylaşılan belirteci geçmez."""
+    app, fake = svc
+    assert (await _post(app, _body(), AGENT_TOKEN)).status_code == 200
+    assert (await _post(app, _body(), TOKEN + AGENT_TOKEN)).status_code == 401
+
+
 async def test_search_returns_contract_shape(svc):
     app, fake = svc
     r = await _post(app, _body())
@@ -79,7 +94,7 @@ async def test_tenant_and_groups_come_from_the_caller_key_not_the_body(svc):
 
 async def test_caller_key_is_required_and_verified(monkeypatch):
     """Anahtar başlığı yoksa 422; anahtar LiteLLM'de doğrulanır (kurum = takım), geçersizse aramaya gidilmez."""
-    monkeypatch.setenv("RAG_SERVICE_TOKEN", TOKEN)
+    _tokens(monkeypatch)
     get_rag_settings.cache_clear()
     fake, seen = FakeService(), []
 

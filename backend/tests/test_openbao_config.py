@@ -94,3 +94,23 @@ def test_render_env_rejects_missing_and_skips_empty():
     assert bao_admin.render_env({"A": "x-${B}", "C": "${D:-}"}, {"B": "1"}) == {"A": "x-1"}
     with pytest.raises(SystemExit, match="A için .env'de B yok"):
         bao_admin.render_env({"A": "${B}"}, {})
+
+
+def test_internal_tokens_are_per_caller_callee_pair():
+    """SG F1.4: aynı çağrılanın çağıranları aynı `.env` sırrını paylaşmaz; çağrılan her çağıranın belirtecini tutar."""
+    _, services = bao_admin.load_services()
+    for field, callee in (("RAG_SERVICE_TOKEN", "rag-service"), ("SANDBOX_SERVICE_TOKEN", None),
+                          ("WATERMARK_TOKEN", None)):
+        sources = [s["env"][field] for s in services.values() if field in s.get("env", {})]
+        assert len(sources) >= 2 and len(set(sources)) == len(sources), field
+        if callee:
+            held = set(services[callee]["env"].values())
+            assert set(sources) <= held, field
+    portal, bridge = services["portal-api"]["env"], services["api-bridge"]["env"]
+    assert portal["API_BRIDGE_TOKEN"] == bridge["API_BRIDGE_TOKEN_PORTAL"] != portal["API_BRIDGE_SECRET"]
+
+
+def test_secrets_writer_writes_but_cannot_read():
+    policy = bao_admin.WRITER_POLICY.replace("@MOUNT@", "hisar")
+    assert '["create", "update"]' in policy and '"read"' not in policy.split("sys/internal")[0]
+    assert bao_admin.WRITER in bao_admin.LOCAL_ROLES

@@ -961,7 +961,8 @@ services:
     cpus: ${WATERMARK_CPUS:-2}
     environment:
       WATERMARK_THREADS: ${WATERMARK_CPUS:-2}
-      WATERMARK_TOKEN: ${WATERMARK_TOKEN}               # yalnızca belirteci taşıyan çağrı (SG F0.4)
+      WATERMARK_TOKEN_PORTAL: ${WATERMARK_TOKEN_PORTAL}   # çağıran başına servis belirteci (SG F0.4, F1.4)
+      WATERMARK_TOKEN_VOICE: ${WATERMARK_TOKEN_VOICE}
     networks: [watermark]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8600/health')"]

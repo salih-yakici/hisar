@@ -9,14 +9,17 @@ import uuid
 
 import httpx
 
+from apps.agent_service.config import get_agent_settings
 from hisar_core import tenant_assertion
 
+# agent-service'in ayarları (SG F1.4: belirteç ve imza anahtarı kasadan, ortamda yok)
+_S = get_agent_settings().model_dump()
 URL = os.environ.get("SANDBOX_K8S_URL", "http://sandbox-k8s:30840")
 T = sys.argv[1] if len(sys.argv) > 1 else str(uuid.uuid4())
 c = httpx.Client(base_url=URL, timeout=180, headers={   # SG F0.2: kurum imzalı bildirimden
-    "x-hisar-service-token": os.environ["SANDBOX_SERVICE_TOKEN"],
+    "x-hisar-service-token": _S["sandbox_service_token"],
     tenant_assertion.TENANT_ASSERTION_HEADER: tenant_assertion.sign(
-        os.environ["SANDBOX_TENANT_KEY"], uuid.UUID(T), "sandbox-service", ttl_s=1800)})
+        _S["sandbox_tenant_key"], uuid.UUID(T), "sandbox-service", ttl_s=1800)})
 LIM = {"cpu_millis": 1000, "memory_mb": 256, "pids": 64, "disk_mb": 64, "exec_timeout_s": 20, "ttl_s": 300}
 results = []
 

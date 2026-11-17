@@ -24,13 +24,13 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        if not settings.sandbox_service_token:
-            raise RuntimeError("SANDBOX_SERVICE_TOKEN tanımlı değil (infra/.env)")
+        if not all(settings.service_tokens().values()):
+            raise RuntimeError("SANDBOX_TOKEN_AGENT / SANDBOX_TOKEN_RUNS tanımlı değil (make sandbox-cluster-service)")
         if len(settings.sandbox_tenant_key or "") < MIN_KEY_LEN:
             raise RuntimeError("SANDBOX_TENANT_KEY tanımlı değil ya da kısa (infra/.env; make env-sync)")
         caps = Limits(settings.max_cpu_millis, settings.max_memory_mb, settings.max_pids, settings.max_disk_mb,
                       settings.max_exec_timeout_s, settings.max_session_ttl_s)
-        app.state.service_token, app.state.tenant_key = settings.sandbox_service_token, settings.sandbox_tenant_key
+        app.state.service_tokens, app.state.tenant_key = settings.service_tokens(), settings.sandbox_tenant_key
         # Tarayıcı MCP geçidi (TA): bağlantı kısa, okuma tarayıcı işleminin süresi kadar (gezinme 30 sn + pay)
         async with agent_sandbox(settings, caps) as svc, httpx.AsyncClient(
                 timeout=httpx.Timeout(120, connect=5)) as relay_client:

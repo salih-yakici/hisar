@@ -15,7 +15,7 @@ dosyasındadır ve o dosya **asla commit edilmez**.
 |---|---|---|---|
 | **İnsan hesabı** | kurum sahibi, üye, operatör | Keycloak (yalnızca özeti; geri okunamaz) | yalnızca kişinin kendisi |
 | **Sistem kullanıcısı** | `hisar_app` (Postgres), `portal` (Redis), `ingest` (nesne deposu) | `infra/.env` | servis konteyneri |
-| **Anahtar / jeton** | LiteLLM `sk-…` anahtarları, Keycloak istemci sırları, `RAG_SERVICE_TOKEN` | `infra/.env` ya da LiteLLM veritabanı | servis veya müşterinin uygulaması |
+| **Anahtar / jeton** | LiteLLM `sk-…` anahtarları, Keycloak istemci sırları, `RAG_TOKEN_PORTAL` | `infra/.env` ya da LiteLLM veritabanı | servis veya müşterinin uygulaması |
 
 İlke: **insan parolası hiçbir zaman bizde düz metin durmaz** (Keycloak saklar, ADR-013). Sistem sırları ise
 tek dosyada (`infra/.env`) durur; her servise yalnızca kendi değişkenleri verilir (docs/08 › Sırlar — servis başına).
@@ -62,7 +62,15 @@ api-bridge, voice-service, voice-worker) sırlarını artık compose'dan değil 
 `hisar/<servis>` sırrını, kendi AppRole kimliğiyle (`infra/secrets/approle/<servis>.json`, dizin 700) okur.
 Hangi servisin hangi alanı aldığı `infra/openbao/services.toml` › `env` şablonlarında.
 
-Akış: `.env`'de değer değişir (`make env-sync` ya da elle) → `make bao-import` (kasaya yazar) → `make up-app`.
+Akış: `.env`'de değer değişir → `make env-sync` (yeni sırları `.env`'e ekler ve kasa kuruluysa bütün servis
+sırlarını kasaya yazar; elle değişiklikte `make bao-import` aynı yazmayı yapar) → `make up-app`. Yazma kök
+belirteci gerektirmez: kök iptal edildikten sonra kurulum dosyasındaki **sır yazıcı** kimliği (`secrets-writer`,
+yalnızca `hisar/data/*` yazar, okuyamaz, yalnızca kapsayıcının içinden) kullanılır.
+
+İç servis belirteçleri **çağıran-çağrılan çifti başına** (SG F1.4): `RAG_TOKEN_PORTAL` / `_AGENT` / `_RUNS`,
+`SANDBOX_TOKEN_AGENT` / `_RUNS`, `WATERMARK_TOKEN_PORTAL` / `_VOICE`, `API_BRIDGE_TOKEN_PORTAL`. Çağıranın ayar
+alanı aynı adla kalır (`RAG_SERVICE_TOKEN` …), değeri kasada çiftin sırrıdır; çağrılan hepsini ayrı tutar ve
+kimin çağırdığını bilir. Bir belirteç sızarsa yalnızca o çift döndürülür.
 Kasadaki değeri görmek: `make bao-root` sonrası `docker compose exec -e BAO_TOKEN openbao bao kv get -mount=hisar <servis>`
 (kök belirteci değişkende; iş bitince `make bao-root-revoke`). voice-agent ve sandbox-service (k3s) henüz ortamdan /
 Kubernetes Secret'ından okur (SG-F1 §5).
@@ -219,18 +227,19 @@ agent-service kendi anahtarını kullanmaz; müşterinin anahtarını aşağıya
 
 | Sır | Kim | Not |
 |---|---|---|
-| `RAG_SERVICE_TOKEN` | portal-api, agent-service, rag-service | servisler arası başlık |
-| `SANDBOX_SERVICE_TOKEN` | agent-service, runs-worker, sandbox-service (kümede Secret `hisar-sandbox/sandbox-service`) | servisler arası başlık (ADR-042) |
+| `RAG_TOKEN_PORTAL` / `RAG_TOKEN_AGENT` / `RAG_TOKEN_RUNS` | çağıran (portal-api / agent-service / runs-worker) ve rag-service | servisler arası başlık, çift başına (SG F1.4) |
+| `SANDBOX_TOKEN_AGENT` / `SANDBOX_TOKEN_RUNS` | agent-service / runs-worker ve sandbox-service (kümede Secret `hisar-sandbox/sandbox-service`, anahtarlar `token-agent`, `token-runs`) | servisler arası başlık, çift başına (ADR-042, SG F1.4) |
 | `SANDBOX_EGRESS_SECRET` | sandbox-service, sandbox-egress (kümede Secret'lar) | sandbox ağ çıkışı oturum belirtecinin HMAC anahtarı (ADR-053) |
 | `SANDBOX_TENANT_KEY` | agent-service, runs-worker, sandbox-service (kümede Secret `hisar-sandbox/sandbox-service`, anahtar `tenant`) | kurum bildiriminin imza anahtarı: sandbox-service kurumu yalnızca bundan okur (SG F0.2) |
-| `WATERMARK_TOKEN` | portal-api, voice-service, watermark | filigran servisinin servis belirteci (SG F0.4) |
+| `WATERMARK_TOKEN_PORTAL` / `WATERMARK_TOKEN_VOICE` | portal-api / voice-service ve watermark | filigran servisinin servis belirteci, çift başına (SG F0.4, F1.4) |
 | `VLLM_API_KEY` | LiteLLM, portal-api, voice-service (`.env`); GPU sunucusunda vLLM (`.env.gpu`, aynı değer) | vLLM `/v1` uçlarının anahtarı (SG F0.4); `/health`, `/metrics` anahtarsız |
 | `SANDBOX_RUNTIME_CLASS` | sandbox-service (kümede ConfigMap) | sır değil; sunucuda `gvisor` zorunlu (`make check-env`), yerelde boş = runc (M1) |
 | (Prometheus küme belirteci) | Prometheus | `.env`'de değil: kümenin salt okunur servis hesabı `hisar-monitoring/prometheus` (Secret `prometheus-token`); `make sandbox-cluster-up` `sandboxk8sscrape` volume'una yazar, değer basılmaz (M1 adım 6) |
 | `RUNS_KEY_SECRET` | agent-service, runs-worker, webhook-worker | kuyruktaki müşteri anahtarının şifresi (AES-GCM, ADR-048); en az 32 karakter |
 | `MARKETPLACE_SEAL_KEY` | agent-service, runs-worker (MP adım 4'ten) | pazaryeri paketlerinin mühürünü açan gizli anahtar (X25519; MP MK2); `make marketplace-keys` üretir, ekrana yazmaz. portal-api ve operatör aracı bu değişkeni okumaz (mimari test) |
 | `MARKETPLACE_SEAL_PUBLIC_KEY` | operatör aracı (`make package-publish`) | açık anahtar, **sır değil**: gizli anahtardan türetilir; yalnızca mühürler |
-| `API_BRIDGE_SECRET` | portal-api, api-bridge | LiteLLM → köprü bağlantı belirtecinin anahtarı (HMAC) ve portal → köprü servis belirteci (ADR-051) |
+| `API_BRIDGE_SECRET` | portal-api, api-bridge | yalnızca LiteLLM → köprü bağlantı belirteçlerinin türetme anahtarı (HMAC, ADR-051) |
+| `API_BRIDGE_TOKEN_PORTAL` | portal-api, api-bridge | portal → köprü servis belirteci (SG F1.4: eskiden `API_BRIDGE_SECRET`'in ikinci işiydi) |
 | `API_SECRETS_KEY` | portal-api, api-bridge | müşterinin REST API sırrının şifresi (AES-GCM, bağlam bağlantı kimliği; ADR-051); en az 32 karakter |
 | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` | LiteLLM → Langfuse | iz gönderimi |
 | `LANGFUSE_SALT`, `LANGFUSE_ENCRYPTION_KEY`, `NEXTAUTH_SECRET` | Langfuse | **değiştirilmez**; değişirse kayıtlı veri / anahtarlar okunamaz |
@@ -253,12 +262,13 @@ Oturum çerezleri için imzalama sırrı yoktur: çerezde rastgele bir değer, R
 | `hisar_app`, `hisar_owner`, `hisar_ro`, `hisar` | **komut yok, elle:** `ALTER ROLE … PASSWORD` → `.env` → uygulama servisleri yeniden başlatılır |
 | `LITELLM_MASTER_KEY` | **komut yok, elle:** `.env` → litellm, portal-api, ops-api yeniden başlatılır |
 | Nesne deposu kullanıcıları | **komut yok, elle:** `.env` → `objectstore-init` yeniden çalıştırılır → servis yeniden başlatılır |
-| `RAG_SERVICE_TOKEN` | **komut yok, elle:** `.env` → üç servis birlikte yeniden başlatılır |
-| `SANDBOX_SERVICE_TOKEN` | **elle:** `.env` → `make sandbox-cluster-service` (Secret + kümedeki servis) ve agent-service, runs-worker yeniden başlatılır |
+| `RAG_TOKEN_*` | **elle:** `.env`'de çiftin satırı → `make bao-import` → çağıran ve rag-service yeniden başlatılır (`make up-app`) |
+| `SANDBOX_TOKEN_*` | **elle:** `.env`'de çiftin satırı → `make bao-import` → `make up-app` (kümedeki Secret ve servis de yenilenir) |
 | `SANDBOX_EGRESS_SECRET` | **elle:** `.env` → `make sandbox-cluster-service` (sandbox-service ve vekil birlikte); açık ağlı oturumların belirteci geçersiz olur (en çok oturum süresi kadar etki) |
 | `SANDBOX_TENANT_KEY` | **elle:** `.env` → `make sandbox-cluster-service` ve agent-service, runs-worker yeniden başlatılır; arada sandbox çağrıları 401 (bildirim 5 dk geçerli, uçuştaki istekler etkilenir) |
 | `VLLM_API_KEY` | **elle:** önce uygulama sunucusu (`.env` → litellm, portal-api, voice-service yeniden başlatılır, `make models-sync`; anahtarsız vLLM fazla başlığı yok sayar), sonra GPU (`.env.gpu` → `make models && make gpu-up`) |
-| `WATERMARK_TOKEN` | **elle:** `.env` → watermark, portal-api, voice-service birlikte yeniden başlatılır (arada seslendirme `watermark_unavailable`) |
+| `WATERMARK_TOKEN_*` | **elle:** `.env`'de çiftin satırı → `make bao-import` → watermark ve çağıran yeniden başlatılır (arada seslendirme `watermark_unavailable`) |
+| `API_BRIDGE_TOKEN_PORTAL` | **elle:** `.env` → `make bao-import` → portal-api ve api-bridge yeniden başlatılır; LiteLLM'deki bağlantılar etkilenmez |
 | Prometheus küme belirteci | `kubectl -n hisar-monitoring delete secret prometheus-token` → k3s yeniden uygular (auto-deploy) → `make sandbox-cluster-up` |
 | `API_BRIDGE_SECRET` | **elle:** `.env` → portal-api ve api-bridge yeniden başlatılır; LiteLLM'deki API bağlantılarının belirteci eski kalır → bağlantılar yeniden kurulmalı (sonra: `make api-bridge-rekey`) |
 | `API_SECRETS_KEY` | **elle:** değişirse kayıtlı müşteri sırları çözülemez (`api_secret_unreadable`); kurumlar REST API kimliklerini yeniden girer |
@@ -364,7 +374,7 @@ Kasa seçimi:
 | Sıklık | Sırlar |
 |---|---|
 | **90 günde bir** | `hisar-admin` istemci sırrı (`KC_ADMIN_CLIENT_SECRET`), `LITELLM_MASTER_KEY`, Keycloak yönetici parolası, Grafana ve Langfuse yönetici parolaları |
-| **Yılda bir** | Postgres servis rolleri, Redis kullanıcıları, nesne deposu kullanıcıları, öteki Keycloak istemci sırları, `RAG_SERVICE_TOKEN`, `SYSTEM_INGEST_KEY`, `CLICKHOUSE_PASSWORD` |
+| **Yılda bir** | Postgres servis rolleri, Redis kullanıcıları, nesne deposu kullanıcıları, öteki Keycloak istemci sırları, iç servis belirteçleri (`RAG_TOKEN_*`, `SANDBOX_TOKEN_*`, `WATERMARK_TOKEN_*`, `API_BRIDGE_TOKEN_PORTAL`), `SYSTEM_INGEST_KEY`, `CLICKHOUSE_PASSWORD` |
 | Kurumun kuralına göre | `SMTP_PASSWORD` (kurumun e-posta hesabı) |
 | **Değiştirilmez** | `LANGFUSE_SALT`, `LANGFUSE_ENCRYPTION_KEY`, `NEXTAUTH_SECRET` — değişirse kayıtlı veri ve anahtarlar okunamaz |
 | Dikkatle | `BACKUP_PASSPHRASE` — değişirse eski yedekler **eski** parolayla açılır; eski parola, o yedeklerin saklama süresi bitene kadar kasada kalır |
@@ -392,7 +402,7 @@ Kasadan `.env` ve `BACKUP_PASSPHRASE` alınır → yeni sunucu kurulur → yedek
 
 - [ ] BT'ye sor: kurumsal parola yöneticisi var mı? Varsa KeePassXC'den taşın.
 - [ ] Dönüşüm komutları: `hisar_app` / `hisar_owner` / `hisar_ro`, `LITELLM_MASTER_KEY`, nesne deposu kullanıcıları,
-  `RAG_SERVICE_TOKEN` (bugün elle).
+  iç servis belirteçleri (bugün elle).
 - [x] `check-env`: eksik sır ve compose ayarı (bölüm 6 › 2, TB5.6).
 - [x] `realm-hisar.json`'da operatör izi yok (bölüm 6 › 3, TB5.6).
 - [ ] Keycloak `master` realm'indeki yöneticiye TOTP; önce `make kc-*` betikleriyle çakışmadığı denenir.
