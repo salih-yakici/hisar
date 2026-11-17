@@ -8,8 +8,8 @@ from __future__ import annotations
 from urllib.parse import urlsplit
 from uuid import UUID
 
+from hisar_core.crypto import Crypto
 from hisar_core.errors import AppError
-from hisar_core.secretbox import SecretBox
 from hisar_core.urls import check_resolved, clean_url
 from modules.connections.domain.oauth import OAuthClient, clean_scopes
 from modules.connections.ports import HostResolver, OAuthServer
@@ -46,10 +46,10 @@ async def resolve_client(oauth: OAuthServer | None, can_seal: bool, redirect_uri
     return OAuthClient(issuer, authorize, token, "dcr", client_id, None, scopes), secret
 
 
-def sealed(client: OAuthClient, secret: str | None, connection_id: UUID, box: SecretBox | None) -> OAuthClient:
+async def sealed(client: OAuthClient, secret: str | None, connection_id: UUID, box: Crypto | None) -> OAuthClient:
     """Sır şifrelenir; bağlam bağlantı kimliği (başka bağlantıya taşınamaz)."""
     if not secret:
         return client
     assert box is not None
     return OAuthClient(client.issuer, client.authorization_endpoint, client.token_endpoint, client.registration,
-                       client.client_id, box.seal(secret, f"oauth:{connection_id}"), client.scopes)
+                       client.client_id, await box.seal(secret, f"oauth:{connection_id}"), client.scopes)

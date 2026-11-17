@@ -6,6 +6,7 @@ import pytest
 
 from apps.portal_api import dependencies as deps
 from apps.portal_api.main import create_app
+from hisar_core.crypto import LocalCrypto
 from hisar_core.secretbox import SecretBox
 
 from ..fakes import (
@@ -212,7 +213,7 @@ async def client(world, idp, sessions, identities, gateway, store, queue, search
         deps.get_txt_resolver: lambda: txt,
         deps.get_sandbox_files: lambda: sandbox_files,
         deps.get_api_bridge: lambda: api_bridge,
-        deps.get_api_secret_box: lambda: SecretBox("t" * 40),
+        deps.get_api_secret_box: lambda: LocalCrypto(SecretBox("t" * 40)),
         deps.get_marketplace: lambda: marketplace,
         deps.get_sandbox_domains: lambda: sandbox_domains,
     })

@@ -13,10 +13,10 @@ from dataclasses import replace
 from urllib.parse import urlsplit
 from uuid import UUID
 
+from hisar_core.crypto import Crypto
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
-from hisar_core.secretbox import SecretBox
 from hisar_core.urls import check_resolved, clean_url
 from modules.connections.adapters.openapi_reader import parse_spec_text
 from modules.connections.contract import ApiDetail, ApiSource, McpConnection
@@ -33,7 +33,7 @@ MANUAL_MAX = 200
 
 class ApiConnectionsService:
     def __init__(self, scope: ConnectionsScope, gateway: McpGateway, bridge: ApiBridge, resolver: HostResolver,
-                 box: SecretBox, probe, dev_hosts: frozenset[str] = frozenset()) -> None:
+                 box: Crypto, probe, dev_hosts: frozenset[str] = frozenset()) -> None:
         """`probe`: McpService.probe — bağlanınca araç listesi köprüden denenir (ADR-021 akışı)."""
         self._scope, self._gateway, self._bridge, self._resolver = scope, gateway, bridge, resolver
         self._box, self._probe, self._dev = box, probe, dev_hosts
@@ -101,7 +101,7 @@ class ApiConnectionsService:
             sname = server_name(actor.tenant_id, slug)
             connection_id = await uow.mcp.create(slug, name, None, clean, "on-prem", sname, None, user_id,
                                                  context, kind="api")
-            sealed = self._box.seal(secret, str(connection_id)) if secret else None
+            sealed = await self._box.seal(secret, str(connection_id)) if secret else None
             await uow.api_connections.create(connection_id, auth, auth_name, sealed, source.kind, parsed.title,
                                              parsed.version, ops)
             await uow.audit.append("mcp.requested", resource=str(connection_id), actor_type="user",
@@ -140,7 +140,7 @@ class ApiConnectionsService:
             if connection is None or await uow.api_connections.get(connection_id) is None:
                 raise AppError("not_found", 404, "API bağlantısı bulunamadı")
             await uow.api_connections.set_secret(connection_id, auth, auth_name,
-                                                 self._box.seal(secret, str(connection_id)) if secret else None)
+                                                 await self._box.seal(secret, str(connection_id)) if secret else None)
             await uow.audit.append("mcp.credentials_updated", resource=str(connection_id), actor_type="user",
                                    detail={"by": actor.subject, "kind": "api", "auth": auth})
         return connection

@@ -6,13 +6,25 @@
 # çiftin `.env` sırrı (`RAG_TOKEN_PORTAL` …); çağrılan her çağıranın belirtecini ayrı alanda tutar.
 # Üçüncü taraf bileşenler (postgres, redis, keycloak, litellm …) değerleri hâlâ `.env`'den okur (SG-F1 §5).
 # Veritabanı (F1.6): DATABASE_URL'de kullanıcı yok; servis `database/creds/<servis>`'ten geçici kullanıcı alır
-# (modül rolleri db-roles.toml'dan). Şifreleme anahtarı (transit) F1.7'de eklenir.
+# (modül rolleri db-roles.toml'dan).
 
 [settings]
 mount = "hisar"                  # KV v2
 network = "172.30.246.0/24"      # compose `vault` ağı: AppRole kimliği ve belirteç yalnızca buradan geçerli
 token_ttl = "1h"
 token_max_ttl = "24h"
+
+# Şifreleme anahtarları (F1.7, transit): servis → kullanabildiği anahtarlar (şifrele / çöz); anahtar kasadan çıkmaz.
+# `api-secrets`: müşteri REST API sırrı, OAuth istemci sırrı, görev tetikleyici sırrı; `runs-key`: kuyruktaki koşunun
+# müşteri anahtarı; `voice-batch`: toplu ses / görüşme analizinin anahtarı; `webhook`: çalıştırma bildirimi imza sırrı.
+[transit]
+portal-api = ["api-secrets", "voice-batch", "webhook"]
+api-bridge = ["api-secrets"]
+agent-service = ["runs-key"]
+runs-worker = ["runs-key"]
+webhook-worker = ["webhook"]
+voice-service = ["voice-batch"]
+voice-worker = ["voice-batch"]
 
 [services.portal-api.env]
 DATABASE_URL = "postgresql+psycopg://postgres:5432/${POSTGRES_DB}"

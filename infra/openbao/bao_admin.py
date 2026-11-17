@@ -44,7 +44,17 @@ RECOVERY_SHARES, RECOVERY_THRESHOLD = 3, 2
 
 def load_services(path: Path = SERVICES) -> tuple[dict, dict[str, dict]]:
     data = tomllib.loads(path.read_text(encoding="utf-8"))
-    return data["settings"], data.get("services", {})
+    services = data.get("services", {})
+    for name, keys in data.get("transit", {}).items():
+        services[name]["transit"] = keys
+    return data["settings"], services
+
+
+TRANSIT_MOUNT = "transit"
+
+
+def transit_keys(services: dict) -> list[str]:
+    return sorted({k for spec in services.values() for k in spec.get("transit", [])})
 
 
 def render_policy(service: str, settings: dict, spec: dict) -> str:
@@ -53,6 +63,10 @@ def render_policy(service: str, settings: dict, spec: dict) -> str:
     mount = settings["mount"]
     policy = (f"# Üretildi: infra/openbao/services.toml › {service} (elle düzenleme; bao_admin.py bootstrap)\n"
               f'path "{mount}/data/{service}" {{\n  capabilities = ["read"]\n}}\n')
+    for key in spec.get("transit", []):
+        policy += (f'path "{TRANSIT_MOUNT}/encrypt/{key}" {{\n  capabilities = ["update"]\n}}\n'
+                   f'path "{TRANSIT_MOUNT}/decrypt/{key}" {{\n  capabilities = ["update"]\n}}\n'
+                   f'path "{TRANSIT_MOUNT}/rewrap/{key}" {{\n  capabilities = ["update"]\n}}\n')
     if spec.get("env", {}).get("DATABASE_ROLE"):
         policy += (f'path "{DB_MOUNT}/creds/{service}" {{\n  capabilities = ["read"]\n}}\n'
                    'path "sys/leases/renew" {\n  capabilities = ["update"]\n}\n')
@@ -238,6 +252,9 @@ def bootstrap() -> None:
         if role not in services and role not in LOCAL_ROLES:
             bao.run("delete", f"auth/approle/role/{role}")
     db_roles = _database(bao, services)
+    for key in transit_keys(services):                                  # F1.7: anahtar kasadan çıkmaz, türetilmiş
+        if not bao.run("read", f"{TRANSIT_MOUNT}/keys/{key}", check=False).strip():   # (bağlam = kayıt kimliği)
+            bao.run("write", f"{TRANSIT_MOUNT}/keys/{key}", "type=aes256-gcm96", "derived=true")
     written = _identities(bao, services, only_missing=True)
     data = _read_init()
     for old in ("backup", "writer"):                                    # eski yer: kurulum dosyası
@@ -245,9 +262,9 @@ def bootstrap() -> None:
     _write_init(data)
     _write_local({"backup": _local_identity(bao, BACKUP),               # make bao-snapshot kök olmadan
                   "writer": _local_identity(bao, WRITER)})              # make env-sync / bao-import kök olmadan
-    print(f">> Kasa hazır: {len(services)} servis politikası ve AppRole; KV `{settings['mount']}/`, transit, "
-          f"veritabanı motoru ({len(db_roles)} geçici kullanıcı rolü), denetim kaydı. Yeni kimlik dosyası: "
-          f"{', '.join(written) or 'yok'}.")
+    print(f">> Kasa hazır: {len(services)} servis politikası ve AppRole; KV `{settings['mount']}/`, transit "
+          f"({len(transit_keys(services))} anahtar), veritabanı motoru ({len(db_roles)} geçici kullanıcı rolü), "
+          f"denetim kaydı. Yeni kimlik dosyası: {', '.join(written) or 'yok'}.")
 
 
 # OpenBao 2.6+: kök üretme ucu kimlik ister (kimliksiz uç kapalı). Kök iptal edilmeden önce yalnızca bu uca yetkili

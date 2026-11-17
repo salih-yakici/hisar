@@ -9,12 +9,12 @@ from apps.portal_api.config import get_portal_settings
 from apps.portal_api.views.ports import EmbedSessionStore, ServiceProbe
 from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS
 from apps.portal_api.wiring.transaction import PgTenantScope
+from hisar_core.crypto import Crypto, make_crypto
 from hisar_core.durable import DbosJobs
 from hisar_core.errors import AppError
 from hisar_core.jobs import JobEvents
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.ratelimit import RedisRateLimiter
-from hisar_core.secretbox import SecretBox
 from modules.connections.adapters.bridge_client import HttpApiBridge
 from modules.connections.adapters.litellm_mcp import LiteLLMMcp
 from modules.connections.adapters.oauth_http import HttpOAuthServer
@@ -281,11 +281,11 @@ def get_api_bridge(request: Request) -> ApiBridge:
     return HttpApiBridge(request.app.state.http, s.api_bridge_url, s.api_bridge_secret, s.api_bridge_token)
 
 
-def get_api_secret_box() -> SecretBox:
-    key = get_portal_settings().api_secrets_key
-    if not key:
+def get_api_secret_box() -> Crypto:
+    crypto = make_crypto("api-secrets", get_portal_settings().api_secrets_key)     # kasada transit (SG F1.7)
+    if crypto is None:
         raise AppError("api_bridge_unavailable", 503, "REST API bağlantısı bu kurulumda kapalı (API_SECRETS_KEY)")
-    return SecretBox(key)
+    return crypto
 
 
 def get_mcp_oauth_server(request: Request) -> OAuthServer | None:
@@ -300,10 +300,9 @@ def get_mcp_oauth_flows(request: Request) -> OAuthFlows:
     return RedisOAuthFlows(request.app.state.redis)
 
 
-def get_oauth_secret_box() -> SecretBox | None:
-    """OAuth istemci sırrı aynı anahtarla (API_SECRETS_KEY) şifrelenir; yoksa kullanıcı / karma kip kapalı."""
-    key = get_portal_settings().api_secrets_key
-    return SecretBox(key) if key else None
+def get_oauth_secret_box() -> Crypto | None:
+    """OAuth istemci sırrı aynı anahtarla (`api-secrets`) şifrelenir; yoksa kullanıcı / karma kip kapalı."""
+    return make_crypto("api-secrets", get_portal_settings().api_secrets_key)
 
 
 def get_guardrail_gateway(request: Request) -> GuardrailGateway:

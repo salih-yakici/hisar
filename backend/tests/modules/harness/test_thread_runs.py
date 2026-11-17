@@ -16,7 +16,7 @@ from tests.agent_service.fakes import FakeTenantLimits, checkpoints_of
 from tests.contracts.conversations.fakes import FakeThreads
 from tests.modules.harness.test_agent_runner import ScriptedModel, answer, tool_call
 from tests.modules.harness.test_mcp_write import API, ARGS, WRITE_DEF, Client, Pending, runner
-from tests.modules.harness.test_runs import BOX, Files, Limits, Store, authenticate
+from tests.modules.harness.test_runs import CRYPTO, Files, Limits, Store, authenticate
 
 APPROVE_DEF = replace(WRITE_DEF, api_write="approve")
 ASSISTANT = "assistant:jira-asistani"
@@ -37,7 +37,7 @@ class World:
 
     def service(self):
         threads = ThreadService(self.threads, FakeTenantLimits(), self.store, checkpoints_of(self.saver))
-        runs = RunService(self.store, self.handle, Limits(), Files(), BOX, None, authenticate)
+        runs = RunService(self.store, self.handle, Limits(), Files(), CRYPTO, None, authenticate)
         return ThreadRunService(threads, self.store, runs, self.handle, Limits()), threads
 
     async def thread(self):
@@ -119,7 +119,7 @@ async def test_busy_thread_rejects_or_enqueues_behind_the_running_one():
     rid = uuid.UUID(queued["run_id"])
     (job,) = world.store.jobs
     assert job.partition == tid                                                          # bölüm = thread
-    svc = RunService(world.store, world.handle, Limits(), Files(), BOX, None, authenticate)
+    svc = RunService(world.store, world.handle, Limits(), Files(), CRYPTO, None, authenticate)
     assert await svc.execute_queued(API.tenant_id, rid) == "busy"                        # önceki koşu sürüyor
     gate.set()
     await first
@@ -146,7 +146,7 @@ async def test_enqueued_wait_joins_the_background_run():
     rid = next(r.id for r in world.store.rows.values() if r.durable)
     gate.set()
     await first
-    svc = RunService(world.store, world.handle, Limits(), Files(), BOX, None, authenticate)
+    svc = RunService(world.store, world.handle, Limits(), Files(), CRYPTO, None, authenticate)
     assert await svc.execute_queued(API.tenant_id, rid) == "completed"
     assert (await joined)["messages"][-1]["content"] == "İki."
 
@@ -259,7 +259,7 @@ async def test_reconnect_streams_steps_then_final_state_without_text_chunks():
     rid = uuid.UUID(queued["run_id"])
     follow = asyncio.create_task(_collect(await runs.reconnect(API, tid, rid)))      # koşu başlamadan bağlandı
     await asyncio.sleep(0)
-    svc = RunService(world.store, world.handle, Limits(), Files(), BOX, None, authenticate)
+    svc = RunService(world.store, world.handle, Limits(), Files(), CRYPTO, None, authenticate)
     assert await svc.execute_queued(API.tenant_id, rid) == "completed"
     live = _parse(await follow)
     names = [n for n, _ in live]
@@ -314,7 +314,7 @@ async def test_run_webhook_must_be_registered_and_receives_the_runs_events():
         notified.append((run["status"], run_webhook))
     threads = ThreadService(world.threads, FakeTenantLimits(), world.store, checkpoints_of(world.saver))
     runs = ThreadRunService(threads, world.store,
-                            RunService(world.store, world.handle, Limits(), Files(), BOX, notify, authenticate),
+                            RunService(world.store, world.handle, Limits(), Files(), CRYPTO, notify, authenticate),
                             world.handle, Limits(), Hooks({"https://uygulama.test/hisar": hook}))
     tid = await world.thread()
     with pytest.raises(AppError) as e:

@@ -5,9 +5,9 @@ import httpx
 
 from apps.voice_service.config import VoiceSettings
 from hisar_core import durable
+from hisar_core.crypto import Crypto, make_crypto
 from hisar_core.durable import DbosJobs
 from hisar_core.objectstore import S3Bucket, S3Config
-from hisar_core.secretbox import SecretBox
 from modules.inference.adapters.litellm_audio import LiteLLMAudio
 from modules.inference.adapters.omni_speakers import speaker_registry
 from modules.inference.adapters.omni_stream import speech_streamer
@@ -28,6 +28,14 @@ from modules.voice.services.batch_service import BatchService
 from modules.voice.services.call_service import CallRecorder
 from modules.voice.services.speakers import SpeakerSync
 from modules.voice.services.speech_service import SpeechService
+
+
+def _voice_crypto(legacy: str | None) -> Crypto:
+    """Toplu ses ve görüşme anahtarının şifresi: kasada transit `voice-batch` (SG F1.7)."""
+    crypto = make_crypto("voice-batch", legacy)
+    if crypto is None:
+        raise RuntimeError("VOICE_BATCH_KEY_SECRET ya da kasa gerekli")
+    return crypto
 
 
 def build_speech(settings: VoiceSettings, http: httpx.AsyncClient, limits: TenantLimits, sessions) -> SpeechService:
@@ -74,7 +82,7 @@ def build_batches(settings: VoiceSettings, sessions, limits: TenantLimits):
     async def close_client() -> None:
         client.destroy()
     store = PgBatchStore(sessions, PgAuditLog, lambda s: DbosJobs(s, client))
-    return BatchService(store, objects, limits, SecretBox(settings.voice_batch_key_secret)), [bucket.aclose,
+    return BatchService(store, objects, limits, _voice_crypto(settings.voice_batch_key_secret)), [bucket.aclose,
                                                                                              close_client]
 
 
@@ -88,4 +96,4 @@ def build_calls(settings: VoiceSettings, sessions, limits: TenantLimits):
     async def close_client() -> None:
         client.destroy()
     return (CallRecorder(PgCallLog(sessions, lambda s: DbosJobs(s, client)), limits,
-                         SecretBox(settings.voice_batch_key_secret)), [close_client])
+                         _voice_crypto(settings.voice_batch_key_secret)), [close_client])

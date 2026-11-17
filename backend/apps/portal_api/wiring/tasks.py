@@ -17,8 +17,8 @@ from apps.portal_api.dependencies import (
     tenant_scope,
 )
 from apps.portal_api.wiring.transaction import PgTenantScope
+from hisar_core.crypto import Crypto
 from hisar_core.ratelimit import RedisRateLimiter
-from hisar_core.secretbox import SecretBox
 from modules.harness.adapters.dbos_task_scheduler import DbosTaskScheduler
 from modules.harness.adapters.http_task_runs import HttpTaskRuns
 from modules.harness.domain.task_limits import USAGE_GROUPS
@@ -70,7 +70,7 @@ def get_usage_limits(scope: PgTenantScope = Depends(get_scope)) -> TaskLimitsSer
 
 
 def get_task_triggers(scope: PgTenantScope = Depends(get_scope), limiter: RateLimiter = Depends(get_rate_limiter),
-                      box: SecretBox = Depends(get_api_secret_box)) -> TaskTriggers:
+                      box: Crypto = Depends(get_api_secret_box)) -> TaskTriggers:
     """Görev olay tetikleyicisi (OT O2): sır API_SECRETS_KEY ile şifreli; adres API ana makinesinde."""
     return TaskTriggers(scope, box, limiter, get_portal_settings().public_api_url)
 

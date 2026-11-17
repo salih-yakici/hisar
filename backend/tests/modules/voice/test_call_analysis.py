@@ -6,6 +6,7 @@ import uuid
 
 import pytest
 
+from hisar_core.crypto import LocalCrypto
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from hisar_core.secretbox import SecretBox
@@ -27,6 +28,7 @@ TURNS = (Turn("assistant", "Merhaba, adınızı alabilir miyim?", 0), Turn("user
          Turn("assistant", "On dört gün.", 4000, True))
 CHECKS = ("Kullanıcının adı soruldu mu?", "Yasak ifade kullanıldı mı?", "Kimlik doğrulandı mı?")
 BOX = SecretBox("x" * 44)
+CRYPTO = LocalCrypto(BOX)          # servisler asenkron Crypto portunu alır (SG F1.7)
 
 
 def test_prompt_numbers_turns_with_speakers_and_truncates():
@@ -81,14 +83,14 @@ BODY = {**SUMMARY, "transcript": [{"role": "user", "text": "İzin?", "at_ms": 10
 async def test_recorder_queues_analysis_only_when_possible():
     t = uuid.uuid4()
     log = Log()
-    await CallRecorder(log, Limits(LIMITS), BOX).record(t, "u-1", BODY, "sk-call")
+    await CallRecorder(log, Limits(LIMITS), CRYPTO).record(t, "u-1", BODY, "sk-call")
     call_id, status, sealed, job = log.recorded[-1]
     assert status == "pending" and BOX.open(sealed, str(call_id)) == "sk-call"
     assert (job.queue, job.workflow, job.args, job.partition) == (CALL_QUEUE, CALL_WORKFLOW, (str(t), str(call_id)),
                                                                    str(t))
-    await CallRecorder(log, Limits(LIMITS), BOX).record(t, "u-1", {**BODY, "transcript": []}, "sk-call")
+    await CallRecorder(log, Limits(LIMITS), CRYPTO).record(t, "u-1", {**BODY, "transcript": []}, "sk-call")
     assert log.recorded[-1][1:] == ("skipped", None, None)              # kullanıcı konuşmadı
-    await CallRecorder(log, Limits({**LIMITS, Limit.VOICE_CALL_ANALYSIS: 0}), BOX).record(t, "u-1", BODY, "sk")
+    await CallRecorder(log, Limits({**LIMITS, Limit.VOICE_CALL_ANALYSIS: 0}), CRYPTO).record(t, "u-1", BODY, "sk")
     await CallRecorder(log, Limits(LIMITS), None).record(t, "u-1", BODY, "sk")
     assert [r[1:] for r in log.recorded[-2:]] == [("none", None, None)] * 2
 
@@ -113,7 +115,7 @@ def _analyzer(log, chat, tenant):
         if key != "sk-call":
             raise AppError("invalid_api_key", 401, "geçersiz")
         return ApiKeyIdentity(key=key, tenant_id=tenant, team_id="team", alias=None, metadata={})
-    return CallAnalyzer(log, chat, "strong-model", authenticate, BOX, Limits(LIMITS))
+    return CallAnalyzer(log, chat, "strong-model", authenticate, CRYPTO, Limits(LIMITS))
 
 
 async def test_analyzer_outcomes():

@@ -1,7 +1,7 @@
 """Sesli görüşme kaydı, analizi ve saklaması (SES S6, S6b; ADR-089 ek 3).
 
 `CallRecorder` (voice-service iç ucu): voice-agent'ın özetini platformun metin tavanlarıyla doğrular, üst veri ve
-turları yazar; analiz açıksa (`voice_call_analysis`, SecretBox var, kullanıcı konuşmuş) görüşmenin çağrı anahtarını
+turları yazar; analiz açıksa (`voice_call_analysis`, Crypto var, kullanıcı konuşmuş) görüşmenin çağrı anahtarını
 şifreleyip satıra koyar ve analiz işini aynı transaction'da kuyruğa koyar.
 
 `CallAnalyzer` (voice-worker, DBOS adımı): anahtarı açar ve LiteLLM'den yeniden doğrular (başka kurumun ya da ömrü
@@ -17,10 +17,10 @@ import logging
 from collections.abc import Awaitable, Callable
 from uuid import UUID, uuid4
 
+from hisar_core.crypto import Crypto, CryptoError
 from hisar_core.errors import AppError
 from hisar_core.jobs import Job
 from hisar_core.limits import Limit
-from hisar_core.secretbox import SecretBox, SecretBoxError
 from modules.inference.contract import ChatGateway
 from modules.platform.contract import ApiKeyIdentity, TenantDirectory, TenantLimits
 from modules.voice.contract import BATCH_APP, CALL_QUEUE, CALL_WORKFLOW
@@ -42,7 +42,7 @@ def job_id(call_id: UUID) -> str:
 
 
 class CallRecorder:
-    def __init__(self, calls: CallLog, limits: TenantLimits, box: SecretBox | None = None) -> None:
+    def __init__(self, calls: CallLog, limits: TenantLimits, box: Crypto | None = None) -> None:
         """`box` yoksa (VOICE_BATCH_KEY_SECRET tanımlı değil) analiz kapalı; kayıt sürer."""
         self._calls, self._limits, self._box = calls, limits, box
 
@@ -58,11 +58,11 @@ class CallRecorder:
         job = Job(BATCH_APP, CALL_QUEUE, CALL_WORKFLOW, job_id(call_id), (tenant_id, call_id),
                   partition=str(tenant_id))
         return await self._calls.record(tenant_id, actor, call, call_id, "pending",
-                                        self._box.seal(key, str(call_id)), job)
+                                        await self._box.seal(key, str(call_id)), job)
 
 
 class CallAnalyzer:
-    def __init__(self, calls: CallLog, chat: ChatGateway, model: str, authenticate: Authenticate, box: SecretBox,
+    def __init__(self, calls: CallLog, chat: ChatGateway, model: str, authenticate: Authenticate, box: Crypto,
                  limits: TenantLimits) -> None:
         self._calls, self._chat, self._model = calls, chat, model
         self._authenticate, self._box, self._limits = authenticate, box, limits
@@ -73,7 +73,7 @@ class CallAnalyzer:
         if pending is None:
             return "skip"
         try:
-            key = self._box.open(pending.key_sealed, str(call_id))
+            key = await self._box.open(pending.key_sealed, str(call_id))
             caller = await self._authenticate(key)
             if caller.tenant_id != tenant_id:
                 raise AppError("call_key_invalid", 403, "Görüşmenin anahtarı bu kuruma ait değil")
@@ -83,7 +83,7 @@ class CallAnalyzer:
                                                  analysis_schema(pending.checklist), "sesli_gorusme_analizi",
                                                  {"purpose": "voice_call", "call_id": str(call_id)})
             analysis = parse_analysis(raw, pending.checklist, len(pending.turns))
-        except SecretBoxError:
+        except CryptoError:
             return await self.fail(tenant_id, call_id, "call_key_invalid")
         except AppError as exc:
             if exc.code in TRANSIENT:

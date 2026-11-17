@@ -10,6 +10,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
+from hisar_core.crypto import LocalCrypto
 from hisar_core.errors import AppError
 from hisar_core.secretbox import SecretBox
 from modules.harness.domain.run import ACTIVE, Claimed, Run, key_ref, outcome_of, parse_request
@@ -148,6 +149,7 @@ class Files:
 
 
 BOX = SecretBox("s" * 40)
+CRYPTO = LocalCrypto(BOX)          # servisler asenkron Crypto portunu alır (SG F1.7)
 
 
 async def authenticate(key):
@@ -157,7 +159,7 @@ async def authenticate(key):
     return API
 
 
-def service(handle, store=None, box=BOX, notify=None):
+def service(handle, store=None, box=CRYPTO, notify=None):
     return RunService(store or Store(), handle, Limits(), Files(), box, notify, authenticate)
 
 
@@ -290,7 +292,7 @@ async def test_finished_task_run_notifies_owner_hook_but_api_run_does_not():
         finished.append((run.task_id, run.status))
     tid = uuid.uuid4()
     task = replace(PORTAL, purpose="task", task_id=str(tid))
-    svc = RunService(store, handle, Limits(), None, BOX, None, None, None, task_finished)
+    svc = RunService(store, handle, Limits(), None, CRYPTO, None, None, None, task_finished)
     accepted = await svc.start(task, {"model": "assistant:jira-asistani", "input": "Özetle", "background": True})
     run = store.rows[uuid.UUID(accepted.run["id"])]
     await svc.settle(replace(run, status="completed"))
@@ -370,7 +372,7 @@ async def test_task_decision_with_fresh_task_key_resumes_on_worker():
             raise AppError("invalid_api_key", 401, "x")
         return fresh
     svc = RunService(store, lambda caller, body, **kw: runner(model, APPROVE_DEF, client, pending).handle(
-        caller, body, **kw), Limits(), Files(), BOX, None, auth)
+        caller, body, **kw), Limits(), Files(), CRYPTO, None, auth)
     done = await svc.start(first, {"model": "assistant:jira-asistani", "input": "SCRUM'a kayıt aç"})
     rid, aid = uuid.UUID(done.run["id"]), uuid.UUID(done.run["required_action"]["action"]["id"])
     store.rows[rid] = replace(store.rows[rid], task_id=uuid.UUID(tid))

@@ -18,11 +18,11 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from apps.voice_service.config import get_voice_settings
 from apps.voice_service.dependencies import batch_objects, build_speech
 from hisar_core import durable, metrics
+from hisar_core.crypto import Crypto, make_crypto
 from hisar_core.db import make_engine
 from hisar_core.jobs import Queue, Schedule
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.log import configure_logging
-from hisar_core.secretbox import SecretBox
 from modules.inference.adapters.litellm_chat import LiteLLMChat
 from modules.inference.adapters.toml_catalog import catalog
 from modules.platform.adapters.litellm_keys import LiteLLMApiKeys
@@ -39,6 +39,14 @@ from modules.voice.services.batch_service import BatchRunner
 from modules.voice.services.call_service import CallAnalyzer, CallRetention
 from modules.voice.services.design_service import DesignRetention
 from modules.voice.workflows import batch, call
+
+
+def _voice_crypto(legacy: str | None) -> Crypto:
+    """Toplu ses ve görüşme anahtarının şifresi: kasada transit `voice-batch` (SG F1.7)."""
+    crypto = make_crypto("voice-batch", legacy)
+    if crypto is None:
+        raise RuntimeError("VOICE_BATCH_KEY_SECRET ya da kasa gerekli")
+    return crypto
 
 
 async def main() -> None:
@@ -58,10 +66,10 @@ async def main() -> None:
     batch.bind(BatchRunner(store, objects, build_speech(settings, http, limits, sessions),
                            LiteLLMChat(http, settings.batch_analysis_timeout_s),
                            strong,
-                           keys.authenticate, SecretBox(settings.voice_batch_key_secret), limits))
+                           keys.authenticate, _voice_crypto(settings.voice_batch_key_secret), limits))
     call_log = PgCallLog(sessions)
     call.bind(CallAnalyzer(call_log, LiteLLMChat(http, settings.batch_analysis_timeout_s), strong, keys.authenticate,
-                           SecretBox(settings.voice_batch_key_secret), limits))
+                           _voice_crypto(settings.voice_batch_key_secret), limits))
     retention = BatchRetention(PgTenantIds(sessions), store, objects, limits)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()

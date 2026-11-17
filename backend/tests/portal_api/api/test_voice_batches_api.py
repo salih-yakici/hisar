@@ -2,6 +2,7 @@
 kayıt ekleme, başlatma, iptal ve silme işi açan ya da yönetici; başlatınca iş kişi adına basılan anahtarla şifrelenir."""
 from uuid import UUID
 
+from hisar_core.crypto import LocalCrypto
 from hisar_core.identity import Role
 from hisar_core.secretbox import SecretBox
 from modules.voice.services.batch_service import BatchService
@@ -13,12 +14,13 @@ from .conftest import CSRF, sign_in
 from .test_chat_api import _setup
 
 BOX = SecretBox("d" * 32)
+CRYPTO = LocalCrypto(BOX)          # servisler asenkron Crypto portunu alır (SG F1.7)
 
 
 def _wire(client):
     from apps.portal_api.wiring.voice import get_batches, get_voice_limits
     store = FakeBatchStore(FakeJobs())
-    client._transport.app.dependency_overrides[get_batches] = lambda: BatchService(store, FakeObjects(), Limits(), BOX)
+    client._transport.app.dependency_overrides[get_batches] = lambda: BatchService(store, FakeObjects(), Limits(), CRYPTO)
     client._transport.app.dependency_overrides[get_voice_limits] = lambda: Limits()     # dosya sınırı (DB'ye gitmez)
     return store
 

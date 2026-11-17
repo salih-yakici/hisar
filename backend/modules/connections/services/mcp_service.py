@@ -5,10 +5,10 @@ import re
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
+from hisar_core.crypto import Crypto
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
-from hisar_core.secretbox import SecretBox
 from hisar_core.urls import check_resolved, clean_url
 from modules.connections.contract import CatalogServer, McpConnection, McpTool, team_sync_job
 from modules.connections.domain.mcp import (
@@ -39,7 +39,7 @@ class McpService:
 
     def __init__(self, scope: ConnectionsScope, gateway: McpGateway, resolver: HostResolver,
                  catalog: dict[str, CatalogServer], dev_hosts: frozenset[str] = frozenset(),
-                 oauth: OAuthServer | None = None, box: SecretBox | None = None, redirect_uri: str = "") -> None:
+                 oauth: OAuthServer | None = None, box: Crypto | None = None, redirect_uri: str = "") -> None:
         """`oauth`, `box`, `redirect_uri`: kullanıcı / karma kip (ADR-072) — yetki sunucusu, istemci sırrının
         şifrelenmesi, portalın geri dönüş adresi."""
         self._scope, self._gateway, self._resolver = scope, gateway, resolver
@@ -121,7 +121,7 @@ class McpService:
                     slug, name, card.slug if card else None, clean, hosting, sname, made[0], user_id, context,
                     identity_mode=mode, user_server=(user_server_name(sname), made[1]) if mode == "mixed" else None)
                 if client is not None:
-                    await uow.mcp.save_oauth_client(connection_id, sealed(client, client_secret, connection_id,
+                    await uow.mcp.save_oauth_client(connection_id, await sealed(client, client_secret, connection_id,
                                                                           self._box))
                 # Adres denetim kaydında (operatör ve kurum görsün); belirteç asla
                 await uow.audit.append("mcp.requested", resource=str(connection_id), actor_type="user",

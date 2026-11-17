@@ -8,9 +8,9 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from hisar_core.crypto import Crypto, CryptoError
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
-from hisar_core.secretbox import SecretBox, SecretBoxError
 from modules.connections.domain import api_tools
 from modules.connections.domain.api_tools import Operation
 from modules.connections.ports import ApiTarget
@@ -29,7 +29,7 @@ def _json(v):
 
 
 class DbApiStore:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession], box: SecretBox) -> None:
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], box: Crypto) -> None:
         self._sessions, self._box = sessions, box
 
     async def target(self, tenant_id: UUID, connection_id: UUID) -> ApiTarget | None:
@@ -38,8 +38,8 @@ class DbApiStore:
         if row is None:
             return None
         try:
-            secret = self._box.open(row.secret_enc, str(connection_id)) if row.secret_enc else None
-        except SecretBoxError:
+            secret = await self._box.open(row.secret_enc, str(connection_id)) if row.secret_enc else None
+        except CryptoError:
             raise AppError("api_secret_unreadable", 500, "Bağlantının kimlik bilgisi çözülemedi") from None
         return ApiTarget(row.url, row.auth, row.auth_name, secret)
 

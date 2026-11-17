@@ -3,6 +3,7 @@ sırasıyla); kiracı ayrımı; bağlantı silinince API tabloları gider."""
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from hisar_core.crypto import LocalCrypto
 from hisar_core.db import tenant_session
 from hisar_core.secretbox import SecretBox
 from modules.connections.adapters.pg_api_connections import PgApiConnectionRepository
@@ -11,6 +12,7 @@ from modules.connections.adapters.pg_mcp import PgMcpRepository
 from modules.connections.domain.api_tools import manual_operation
 
 BOX = SecretBox("k" * 40)
+CRYPTO = LocalCrypto(BOX)          # servisler asenkron Crypto portunu alır (SG F1.7)
 OPS = [manual_operation({"method": "get", "path": "/izin/{no}", "name": "izin_bakiyesi",
                          "description": "Personel numarasına göre kalan yıllık izin gününü getirir.",
                          "params": [{"name": "no", "in": "path"}, {"name": "yil", "in": "query", "type": "integer"}]}),
@@ -32,7 +34,7 @@ async def test_portal_writes_bridge_reads_and_isolation(app_engine, tenants):
         assert info.has_secret and info.auth_name == "X-API-Key"
         assert [o.name for o in await repo.operations(cid)] == ["izin_bakiyesi", "talep_olustur"]
         assert (await PgMcpRepository(s, acme).get(cid)).kind == "api"
-    store = DbApiStore(sessions, BOX)
+    store = DbApiStore(sessions, CRYPTO)
     target = await store.target(acme, cid)
     assert (target.base_url, target.auth, target.secret) == ("https://ik.acme.example.com/v1", "api_key_header",
                                                              "gizli")

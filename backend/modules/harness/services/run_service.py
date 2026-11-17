@@ -5,7 +5,7 @@ Onaya düşen çalıştırma aynı kimlikle `actions` ucundan sürer: karar ajan
 checkpointer'daki thread kaldığı yerden devam eder (ADR-044). İçerik loglanmaz (ANAYASA §7.7).
 
 Arka plan (H20 adım 7b, §15.13): koşu satırı ve DBOS işi aynı transaction'da; `runs-worker` yürütür. DBOS'ta yalnızca
-kimlikler (§2): müşteri anahtarı satırda şifreli (SecretBox, bağlam = koşu kimliği), işçi çağıranı LiteLLM'den yeniden
+kimlikler (§2): müşteri anahtarı satırda şifreli (Crypto, bağlam = koşu kimliği), işçi çağıranı LiteLLM'den yeniden
 doğrular (anahtar iptal edildiyse ya da kiracı durdurulduysa koşu başlamaz). İş tek yürütücüdedir; işçi düşerse DBOS
 işi kurtarır ve grafik checkpointer'daki son süper adımdan sürer. Senkron ve akış koşusu istek sürecindedir: süreç
 düşerse koşu okunurken `failed: interrupted` olur. Durum değişince kurumun webhook'larına bildirim (içeriksiz).
@@ -23,9 +23,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid5
 
+from hisar_core.crypto import Crypto, CryptoError
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
-from hisar_core.secretbox import SecretBox, SecretBoxError
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import ChatOutcome, Completion, Stream
 from modules.harness.domain.decision import parse as parse_decision
@@ -63,7 +63,7 @@ def task_run_thread(task_id: UUID, run_id: UUID) -> UUID:
 
 class RunService:
     def __init__(self, store: RunStore, handle: Handler, limits: TenantLimits, files: FileStore | None,
-                 box: SecretBox | None = None,
+                 box: Crypto | None = None,
                  notify: Callable[[UUID, dict, UUID | None], Awaitable[None]] | None = None,
                  authenticate: Authenticate | None = None, idempotency: RunIdempotency | None = None,
                  task_finished: Callable[[Run], Awaitable[None]] | None = None) -> None:
@@ -130,7 +130,7 @@ class RunService:
         command = {"action": wire(decision)}
         if b.get("background") is True:
             queued = await self._store.requeue(run.tenant_id, run.id, action_id, key_ref(caller.key),
-                                               self._sealer().seal(caller.key, str(run.id)), command)
+                                               await self._sealer().seal(caller.key, str(run.id)), command)
             if queued is None:                       # arada başka karar geldi
                 raise AppError("run_not_waiting", 409, "Çalıştırma bu işlem için onay beklemiyor")
             return Accepted(public(queued))
@@ -144,7 +144,7 @@ class RunService:
             return Events(self._stream(caller, run, chat, files))
         return Done(public(await self.execute(caller, run, chat, files, raise_errors=True)))
 
-    def _sealer(self) -> SecretBox:
+    def _sealer(self) -> Crypto:
         if self._box is None:
             raise AppError("queue_unavailable", 502, "Arka plan çalıştırma kapalı (RUNS_KEY_SECRET)")
         return self._box
@@ -159,7 +159,7 @@ class RunService:
         if thread_id is None and caller.is_task and caller.task_id:
             thread_id = task_run_thread(UUID(caller.task_id), run_id)
         run = await self._store.enqueue(t, run_id, key_ref(caller.key), caller.alias, model, input,
-                                        self._sealer().seal(caller.key, str(run_id)), files,
+                                        await self._sealer().seal(caller.key, str(run_id)), files,
                                         limit=await self._limits.get(t, Limit.BACKGROUND_RUNS_PER_TENANT),
                                         thread_id=thread_id, command=command,
                                         channel="task" if caller.is_task else "api",
@@ -178,11 +178,11 @@ class RunService:
             return "skipped"
         run = claimed.run
         try:
-            key = self._sealer().open(claimed.key_sealed, str(run_id))
+            key = await self._sealer().open(claimed.key_sealed, str(run_id))
             if self._authenticate is None:
                 raise RuntimeError("işçide anahtar doğrulama bağlanmadı (RunService authenticate)")
             caller = await self._authenticate(key)
-        except SecretBoxError:
+        except CryptoError:
             return (await self._fail(run, "internal_error")).status
         except AppError as exc:                # anahtar iptal, kiracı durduruldu, ağ geçidi yok
             return (await self._fail(run, exc.code)).status

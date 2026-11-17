@@ -11,9 +11,9 @@ import logging
 from collections.abc import Awaitable, Callable
 from uuid import UUID
 
+from hisar_core.crypto import Crypto
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
-from hisar_core.secretbox import SecretBox
 from modules.connections.contract import McpConnection
 from modules.connections.domain.oauth import FLOW_TTL_S, FlowState, authorize_url, new_state, pkce, safe_return
 from modules.connections.ports import ConnectionsScope, McpGateway, OAuthFlows, OAuthServer
@@ -24,7 +24,7 @@ _STATE = ("mcp_oauth_state_invalid", 400, "Bağlantı isteğinin süresi doldu y
 
 class McpOAuthFlow:
     def __init__(self, scope: ConnectionsScope, gateway: McpGateway, oauth: OAuthServer, flows: OAuthFlows,
-                 box: SecretBox, redirect_uri: str,
+                 box: Crypto, redirect_uri: str,
                  after_link: Callable[[Principal, McpConnection], Awaitable[None]]) -> None:
         self._scope, self._gateway, self._oauth, self._flows = scope, gateway, oauth, flows
         self._box, self._redirect_uri, self._after_link = box, redirect_uri, after_link
@@ -76,7 +76,7 @@ class McpOAuthFlow:
             client = await uow.mcp.oauth_client(connection_id) if connection else None
         if connection is None or client is None:
             raise AppError(*_STATE)
-        secret = self._box.open(client.client_secret_enc, f"oauth:{connection_id}") if client.client_secret_enc \
+        secret = await self._box.open(client.client_secret_enc, f"oauth:{connection_id}") if client.client_secret_enc \
             else None
         tokens = await self._oauth.exchange(client, secret, code, flow.verifier, self._redirect_uri, connection.url)
         server_id = user_server(connection)

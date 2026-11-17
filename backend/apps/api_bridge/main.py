@@ -10,10 +10,10 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from apps.api_bridge.config import get_bridge_settings
 from hisar_core import errors, metrics
 from hisar_core.config import docs_urls
+from hisar_core.crypto import make_crypto
 from hisar_core.db import make_engine
 from hisar_core.limits import load_defaults
 from hisar_core.log import configure_logging
-from hisar_core.secretbox import SecretBox
 from modules.connections.adapters.http_caller import HttpApiCaller
 from modules.connections.adapters.pg_bridge_store import DbApiStore
 from modules.connections.api import bridge_admin, bridge_mcp, health
@@ -35,11 +35,14 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                                "(kasa; make env-sync)")
         if transport is None and not settings.egress_proxy:
             log.warning("api_bridge.no_egress_proxy")            # yalnızca yerel; sunucuda check-env yakalar
+        crypto = make_crypto("api-secrets", settings.api_secrets_key)   # kasada transit (SG F1.7)
+        if crypto is None:
+            raise RuntimeError("API_SECRETS_KEY ya da kasa gerekli (müşteri API sırrı)")
         engine = make_engine(settings.database_url)
         sessions = async_sessionmaker(engine, expire_on_commit=False)
         dev = frozenset(h.strip() for h in settings.mcp_dev_hosts.split(",") if h.strip())
         async with httpx.AsyncClient(proxy=settings.egress_proxy, trust_env=False, transport=transport) as client:
-            app.state.bridge = BridgeService(DbApiStore(sessions, SecretBox(settings.api_secrets_key)),
+            app.state.bridge = BridgeService(DbApiStore(sessions, crypto),
                                              HttpApiCaller(client, dev),
                                              PgTenantLimits(sessions, load_defaults(settings.limits_file)))
             async with app.state.mcp.run():

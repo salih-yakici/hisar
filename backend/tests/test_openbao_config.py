@@ -22,7 +22,18 @@ def test_each_service_reads_only_its_own_secret():
         policy = bao_admin.render_policy(name, settings, spec_)
         assert f'path "{settings["mount"]}/data/{name}"' in policy and "*" not in policy.split("\n", 1)[1]
         paths = set(re.findall(r'path "([^"]+)"', policy))
-        assert paths <= {f'{settings["mount"]}/data/{name}', f"database/creds/{name}", "sys/leases/renew"}
+        transit = {f"transit/{op}/{k}" for k in spec_.get("transit", []) for op in ("encrypt", "decrypt", "rewrap")}
+        assert paths <= {f'{settings["mount"]}/data/{name}', f"database/creds/{name}", "sys/leases/renew"} | transit
+
+
+def test_transit_keys_only_where_used():
+    """F1.7: anahtar başına yalnızca kullanan süreçler; runs-key portal-api'de, api-secrets harness'te yok."""
+    _, services = bao_admin.load_services()
+    users = {k: sorted(n for n, s in services.items() if k in s.get("transit", [])) for k in
+             bao_admin.transit_keys(services)}
+    assert users == {"api-secrets": ["api-bridge", "portal-api"], "runs-key": ["agent-service", "runs-worker"],
+                     "voice-batch": ["portal-api", "voice-service", "voice-worker"],
+                     "webhook": ["portal-api", "webhook-worker"]}
 
 
 def test_database_roles_follow_db_roles_toml():

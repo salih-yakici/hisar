@@ -12,6 +12,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from hisar_core.crypto import LocalCrypto
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
@@ -26,6 +27,7 @@ from modules.voice.services.batch_service import BatchRunner, BatchService, Tran
 from tests.contracts.voice.fakes import FakeBatchStore, FakeJobs, FakeObjects
 
 BOX = SecretBox("b" * 32)
+CRYPTO = LocalCrypto(BOX)          # servisler asenkron Crypto portunu alır (SG F1.7)
 NOON = datetime(2026, 11, 9, 9, 0, tzinfo=UTC)          # İstanbul 12:00 (pencere dışında)
 NIGHT = datetime(2026, 11, 9, 20, 30, tzinfo=UTC)       # İstanbul 23:30 (pencere içinde)
 LIMITS = {Limit.VOICE_BATCHES_PER_TENANT: 2, Limit.VOICE_BATCH_FILES_MAX: 3, Limit.STT_FILE_MAX_BYTES: 1000,
@@ -75,7 +77,7 @@ async def env(request, app_engine, tenants):
         sessions = async_sessionmaker(app_engine, expire_on_commit=False)
         store, limits = PgBatchStore(sessions, PgAuditLog, lambda s: jobs), Limits()
     clock = {"now": NOON}
-    service = BatchService(store, objects, limits, BOX, clock=lambda: clock["now"])
+    service = BatchService(store, objects, limits, CRYPTO, clock=lambda: clock["now"])
     yield {"svc": service, "store": store, "jobs": jobs, "objects": objects, "a": a, "b": b, "clock": clock,
            "limits": limits, "sessions": sessions}
     if sessions is not None:
@@ -95,7 +97,7 @@ def runner(env, chat=None, speech=None, tenant=None):
             raise AppError("invalid_api_key", 401, "geçersiz")
         return caller(tenant or env["a"], key)
     return BatchRunner(env["store"], env["objects"], speech or Speech(), chat or Chat(), "strong", authenticate,
-                       BOX, env["limits"])
+                       CRYPTO, env["limits"])
 
 
 async def _ready(env, night=False, questions=("İptal istedi mi?",), files=2, key="sk-kurum"):

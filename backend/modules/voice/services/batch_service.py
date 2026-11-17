@@ -1,6 +1,6 @@
 """Toplu transkripsiyon ve analiz (SES S5, ADR-088 eki).
 
-`BatchService` (portal ve genel API): taslak → dosya ekle → başlat (anahtar SecretBox ile satırda, iş kuyruğa; gece
+`BatchService` (portal ve genel API): taslak → dosya ekle → başlat (anahtar Crypto ile satırda, iş kuyruğa; gece
 işaretliyse pencere başına ertelenir) → liste, ayrıntı, transkript, iptal, sil.
 
 `BatchRunner` (voice-worker, DBOS adımları): kaydı alır, işin anahtarını açar ve LiteLLM'den yeniden doğrular (iptal
@@ -18,10 +18,10 @@ from datetime import UTC, datetime
 from pathlib import PurePosixPath
 from uuid import UUID, uuid4
 
+from hisar_core.crypto import Crypto, CryptoError
 from hisar_core.errors import AppError
 from hisar_core.jobs import Job
 from hisar_core.limits import Limit
-from hisar_core.secretbox import SecretBox, SecretBoxError
 from modules.inference.contract import ChatGateway
 from modules.platform.contract import ApiKeyIdentity, TenantLimits
 from modules.voice.contract import (
@@ -59,7 +59,7 @@ class TransientBatchError(Exception):
 
 
 class BatchService:
-    def __init__(self, store: BatchStore, objects: AudioObjects, limits: TenantLimits, box: SecretBox | None,
+    def __init__(self, store: BatchStore, objects: AudioObjects, limits: TenantLimits, box: Crypto | None,
                  clock=lambda: datetime.now(UTC)) -> None:
         self._store, self._objects, self._limits, self._box, self._clock = store, objects, limits, box, clock
 
@@ -113,8 +113,8 @@ class BatchService:
                 status, delay = "waiting_window", (not_before - self._clock()).total_seconds()
         job = Job(BATCH_APP, BATCH_QUEUE, BATCH_WORKFLOW, job_id(batch_id), (tenant_id, batch_id),
                   partition=str(tenant_id), delay_s=delay)
-        return await self._store.start(tenant_id, batch_id, self._box.seal(key, str(batch_id)), status, not_before,
-                                       job, actor or batch.created_by)
+        sealed = await self._box.seal(key, str(batch_id))
+        return await self._store.start(tenant_id, batch_id, sealed, status, not_before, job, actor or batch.created_by)
 
     async def list(self, tenant_id: UUID, actor: str | None = None) -> list[Batch]:
         return await self._store.list(tenant_id, actor)
@@ -151,7 +151,7 @@ Authenticate = Callable[[str], Awaitable[ApiKeyIdentity]]
 
 class BatchRunner:
     def __init__(self, store: BatchStore, objects: AudioObjects, speech: Speech, chat: ChatGateway,
-                 model: str, authenticate: Authenticate, box: SecretBox, limits: TenantLimits) -> None:
+                 model: str, authenticate: Authenticate, box: Crypto, limits: TenantLimits) -> None:
         self._store, self._objects, self._speech, self._chat = store, objects, speech, chat
         self._model, self._authenticate, self._box, self._limits = model, authenticate, box, limits
 
@@ -194,8 +194,8 @@ class BatchRunner:
     async def _caller(self, tenant_id: UUID, batch_id: UUID) -> ApiKeyIdentity:
         sealed = await self._store.sealed_key(tenant_id, batch_id)
         try:
-            key = self._box.open(sealed or "", str(batch_id))
-        except SecretBoxError:
+            key = await self._box.open(sealed or "", str(batch_id))
+        except CryptoError:
             raise AppError("batch_key_invalid", 403, "Toplu işin anahtarı çözülemedi") from None
         caller = await self._authenticate(key)
         if caller.tenant_id != tenant_id:

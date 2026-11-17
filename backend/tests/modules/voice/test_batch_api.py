@@ -2,6 +2,7 @@
 açtığı işleri görür; başlatınca işin anahtarı bu anahtar olur (şifreli); sonuçlar CSV; sırlar yoksa 503."""
 import uuid
 
+from hisar_core.crypto import LocalCrypto
 from hisar_core.limits import Limit
 from hisar_core.secretbox import SecretBox
 from modules.platform.contract import ApiKeyIdentity
@@ -10,6 +11,7 @@ from tests.contracts.voice.fakes import FakeBatchStore, FakeJobs, FakeObjects
 from tests.modules.voice.test_speech_api import AUTH, T, _client
 
 BOX = SecretBox("c" * 32)
+CRYPTO = LocalCrypto(BOX)          # servisler asenkron Crypto portunu alır (SG F1.7)
 OTHER = ApiKeyIdentity("sk-diger", T, "team-1", "acme/web", {})
 
 
@@ -23,7 +25,7 @@ def _wired():
     client, _ = _client()
     app = client._transport.app
     store, jobs = FakeBatchStore(FakeJobs()), None
-    app.state.batches = BatchService(store, FakeObjects(), Limits(), BOX)
+    app.state.batches = BatchService(store, FakeObjects(), Limits(), CRYPTO)
     keys = app.state.api_keys
 
     async def authenticate(key):

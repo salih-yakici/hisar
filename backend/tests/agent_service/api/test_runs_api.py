@@ -9,7 +9,7 @@ from apps.agent_service.dependencies import get_run_service
 from hisar_core.errors import AppError
 from modules.harness.domain.chat import Completion
 from modules.harness.services.run_service import RunService
-from tests.modules.harness.test_runs import BOX, Files, Limits, Store
+from tests.modules.harness.test_runs import CRYPTO, Files, Limits, Store
 
 from .test_chat_api import ACME, FakeLiteLLM, _app
 
@@ -51,7 +51,7 @@ async def api():
         return Completion({"choices": [{"message": {"role": "assistant", "content": "On dört gün."}}],
                            "metadata": {}})
     app = _app(FakeLiteLLM())
-    service = RunService(Store(), handle, Limits(), Files(), BOX, None, None, idem)
+    service = RunService(Store(), handle, Limits(), Files(), CRYPTO, None, None, idem)
     app.dependency_overrides[get_run_service] = lambda: service
     async with app.router.lifespan_context(app), httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://agent") as c:

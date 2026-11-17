@@ -12,11 +12,11 @@ from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import get_call_keys, get_scope
 from apps.portal_api.wiring.transaction import PgTenantScope
+from hisar_core.crypto import Crypto, make_crypto
 from hisar_core.durable import DbosJobs
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.objectstore import S3Bucket, S3Config
-from hisar_core.secretbox import SecretBox
 from modules.inference.adapters.litellm_audio import LiteLLMAudio
 from modules.inference.adapters.omni_speakers import speaker_registry
 from modules.inference.adapters.toml_catalog import catalog
@@ -57,6 +57,14 @@ class _NoObjects:
 
     async def delete(self, keys):
         return None
+
+
+def _voice_crypto(legacy: str | None) -> Crypto:
+    """Toplu ses ve görüşme anahtarının şifresi: kasada transit `voice-batch` (SG F1.7)."""
+    crypto = make_crypto("voice-batch", legacy)
+    if crypto is None:
+        raise RuntimeError("VOICE_BATCH_KEY_SECRET ya da kasa gerekli")
+    return crypto
 
 
 def _objects(state):
@@ -150,7 +158,7 @@ def get_batches(request: Request) -> Batches:
     if not (s.voice_files_secret and s.voice_batch_key_secret):
         raise AppError("queue_unavailable", 503, "Toplu iş bu kurulumda kapalı")
     store = PgBatchStore(state.sessions, PgAuditLog, lambda session: DbosJobs(session, state.jobs_client))
-    return BatchService(store, _objects(state), _limits(state), SecretBox(s.voice_batch_key_secret))
+    return BatchService(store, _objects(state), _limits(state), _voice_crypto(s.voice_batch_key_secret))
 
 
 async def batch_key(principal: Principal, scope: PgTenantScope, keys: CallKeys) -> str:

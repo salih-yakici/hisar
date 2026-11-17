@@ -6,11 +6,11 @@ from fastapi import Depends, Request
 
 from apps.agent_service.config import get_agent_settings
 from hisar_core.config import INFRA_DIR
+from hisar_core.crypto import make_crypto
 from hisar_core.durable import DbosJobs
 from hisar_core.jobs import JobEvents
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.sealedbox import SealedBoxOpener
-from hisar_core.secretbox import SecretBox
 from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
 from modules.conversations.adapters.pg_threads import PgThreads
 from modules.conversations.contract import Threads
@@ -237,8 +237,9 @@ def get_run_service(request: Request, limits: TenantLimits = Depends(get_tenant_
 def build_scaling(state, settings) -> None:
     """Çok kopya (ADR-048): Redis verilmişse kopyalar arası ortak kiracı kapısı, yoksa süreç içi. Şifre anahtarı
     verilmişse arka plan koşusu (anahtar satırda şifreli, H20 adım 7b)."""
-    if settings.runs_key_secret:
-        state.secret_box = SecretBox(settings.runs_key_secret)
+    crypto = make_crypto("runs-key", settings.runs_key_secret)        # kasada transit (SG F1.7)
+    if crypto is not None:
+        state.secret_box = crypto
     if not settings.agent_redis_url:
         state.agent_gate = ConcurrencyGate()
         return

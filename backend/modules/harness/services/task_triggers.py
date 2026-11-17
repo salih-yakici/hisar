@@ -14,10 +14,10 @@ import secrets
 from typing import Literal, Protocol
 from uuid import UUID
 
+from hisar_core.crypto import Crypto, CryptoError
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
-from hisar_core.secretbox import SecretBox, SecretBoxError
 from modules.harness.domain.webhook_delivery import verify
 from modules.harness.ports import TaskScope
 from modules.harness.services.tasks import task_job
@@ -35,7 +35,7 @@ def _hash(token: str) -> str:
 
 
 class TaskTriggers:
-    def __init__(self, scope: TaskScope, box: SecretBox, limiter: Limiter, public_base: str) -> None:
+    def __init__(self, scope: TaskScope, box: Crypto, limiter: Limiter, public_base: str) -> None:
         """`public_base`: API ana makinesinin adresi (tetik adresinin başı)."""
         self._scope, self._box, self._limiter, self._base = scope, box, limiter, public_base.rstrip("/")
 
@@ -55,7 +55,7 @@ class TaskTriggers:
             out: dict = {"mode": mode, "url": self.url(actor.tenant_id, task_id)}
             if mode == "signed":
                 secret = "whsec_" + secrets.token_urlsafe(32)
-                await uow.tasks.set_trigger(task_id, self._box.seal(secret, f"task-trigger:{task_id}"), None)
+                await uow.tasks.set_trigger(task_id, await self._box.seal(secret, f"task-trigger:{task_id}"), None)
                 out["secret"] = secret
             elif mode == "secret_url":
                 token = secrets.token_urlsafe(32)
@@ -77,7 +77,7 @@ class TaskTriggers:
         async with self._scope(tenant_id) as uow:
             task = await uow.tasks.get(task_id)
             secret_enc, url_hash = await uow.tasks.trigger_credentials(task_id)
-            if task is None or not self._valid(task_id, raw, signature, token, secret_enc, url_hash):
+            if task is None or not await self._valid(task_id, raw, signature, token, secret_enc, url_hash):
                 raise AppError(*_REJECTED)
             if not task.enabled:
                 raise AppError("task_paused", 409, "Görev durdurulmuş")
@@ -96,14 +96,14 @@ class TaskTriggers:
                                        detail={"event": str(event_id)})
         return event_id
 
-    def _valid(self, task_id: UUID, raw: bytes, signature: str | None, token: str | None, secret_enc: str | None,
+    async def _valid(self, task_id: UUID, raw: bytes, signature: str | None, token: str | None, secret_enc: str | None,
                url_hash: str | None) -> bool:
         if token is not None:
             return url_hash is not None and hmac.compare_digest(_hash(token), url_hash)
         if secret_enc is None or not signature:
             return False
         try:
-            secret = self._box.open(secret_enc, f"task-trigger:{task_id}")
-        except SecretBoxError:
+            secret = await self._box.open(secret_enc, f"task-trigger:{task_id}")
+        except CryptoError:
             return False
         return verify(secret, raw, signature)

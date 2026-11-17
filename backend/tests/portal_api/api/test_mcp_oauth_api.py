@@ -7,6 +7,7 @@ from uuid import UUID
 import pytest
 
 from apps.portal_api import dependencies as deps
+from hisar_core.crypto import LocalCrypto
 from hisar_core.identity import Role
 from hisar_core.secretbox import SecretBox
 from modules.connections.domain.oauth import AuthServer, Tokens
@@ -60,7 +61,7 @@ def oauth(client):
     server, flows = FakeOAuthServer(), FakeFlows()
     client._transport.app.dependency_overrides.update({  # type: ignore[attr-defined]
         deps.get_mcp_oauth_server: lambda: server, deps.get_mcp_oauth_flows: lambda: flows,
-        deps.get_oauth_secret_box: lambda: SecretBox("t" * 40)})          # ortamdan bağımsız (CI'da anahtar yok)
+        deps.get_oauth_secret_box: lambda: LocalCrypto(SecretBox("t" * 40))})          # ortamdan bağımsız (CI'da anahtar yok)
     return server, flows
 
 
@@ -201,7 +202,7 @@ async def test_manual_client_skips_registration(client, idp, world, mcp_gw, oaut
 async def test_user_mode_closed_without_egress(client, idp, world, mcp_gw):
     await _setup(client, idp, world)
     client._transport.app.dependency_overrides.update({  # type: ignore[attr-defined]
-        deps.get_mcp_oauth_server: lambda: None, deps.get_oauth_secret_box: lambda: SecretBox("t" * 40)})
+        deps.get_mcp_oauth_server: lambda: None, deps.get_oauth_secret_box: lambda: LocalCrypto(SecretBox("t" * 40))})
     r = await client.post("/mcp/connections", json=USER_MODE, headers=CSRF)
     assert r.status_code == 422 and r.json()["error"]["code"] == "mcp_oauth_unsupported"
     assert mcp_gw.servers == {}
