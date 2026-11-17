@@ -4,7 +4,11 @@
   init           ilk kurulum: kurtarma anahtarları + kök belirteci → infra/secrets/openbao-init.json (600)
   bootstrap      services.toml'a göre motorlar, servis politikaları ve AppRole'ler (yeniden uygulanabilir); eksik servis
                  kimlik dosyalarını yazar (infra/secrets/approle/<servis>.json)
-  import         servis sırlarını services.toml şablonlarıyla .env'den kasaya yazar (yeniden uygulanabilir)
+  import         uygulama sırlarını (hisar/shared) eksikse bir kez üretir, servis sırlarını şablonlarla .env +
+                 shared'den kasaya yazar (yeniden uygulanabilir; var olan uygulama sırrı yeniden üretilmez)
+  rotate AD      bir uygulama sırrını yeniler ve servis sırlarını yeniden yazar (sonra make up-app)
+  set AD         isteğe bağlı uygulama sırrını stdin'den yazar (make marketplace-keys, make ingest-key)
+  env-prune      uygulama sırlarını .env'den siler (önce kasada olduklarını doğrular)
   identities     bütün servis kimliklerinin gizli değerini yeniler (servisler yeniden başlatılır)
   root-revoke    kök belirtecini iptal eder (dosyadaki kurtarma anahtarları kalır)
   root-generate  kurtarma anahtarlarıyla yeni kök belirteci üretir (dosyaya yazar)
@@ -293,6 +297,9 @@ WRITER_POLICY = """# Üretildi: bao_admin.py (sır yazıcı: yalnızca servis s�
 path "@MOUNT@/data/*" {
   capabilities = ["create", "update"]
 }
+path "@MOUNT@/data/shared" {
+  capabilities = ["read", "create", "update"]
+}
 path "sys/internal/ui/mounts/@MOUNT@" {
   capabilities = ["read"]
 }
@@ -351,15 +358,108 @@ def _writer() -> Bao:
     return _login(writer)
 
 
+SHARED = "shared"
+LEGACY_ENV = ("RAG_SERVICE_TOKEN", "SANDBOX_SERVICE_TOKEN", "WATERMARK_TOKEN",   # F1.4 öncesi
+              "DATABASE_URL", "HISAR_APP_PASSWORD")                              # hisar_app girişsiz (F1.6)
+
+
+def load_shared(path: Path = SERVICES) -> tuple[list[str], list[str]]:
+    data = tomllib.loads(path.read_text(encoding="utf-8")).get("shared", {})
+    return data.get("names", []), data.get("optional", [])
+
+
+def _read_shared(bao: Bao, mount: str) -> dict[str, str]:
+    out = bao.run("kv", "get", "-format=json", f"-mount={mount}", SHARED, check=False)
+    try:
+        return dict(json.loads(out)["data"]["data"])
+    except (ValueError, KeyError, TypeError):
+        return {}
+
+
+def seed_shared(current: dict[str, str], names: list[str], env: dict[str, str]) -> tuple[dict[str, str], list[str]]:
+    """Eksik uygulama sırrı: `.env`'de gerçek değer varsa o (ilk geçiş, var olan şifreli veri okunur kalsın), yoksa
+    rastgele. Var olan değere dokunulmaz — kazara yeniden üretim yok."""
+    out, added = dict(current), []
+    for name in names:
+        if out.get(name):
+            continue
+        value = env.get(name, "")
+        out[name] = value if value and "degistir" not in value else secrets.token_hex(32)
+        added.append(name)
+    return out, added
+
+
+def _write_services(bao: Bao, settings: dict, services: dict, values: dict[str, str]) -> None:
+    for service, spec in services.items():
+        rendered = render_env(spec.get("env", {}), values)
+        bao.run("kv", "put", f"-mount={settings['mount']}", service, "-", stdin=json.dumps(rendered))
+        print(f"   {service}: {len(rendered)} alan")
+
+
 def import_secrets() -> None:
     bao = _writer()
     settings, services = load_services()
+    names, optional = load_shared()
     env = read_env()
-    for service, spec in services.items():
-        values = render_env(spec.get("env", {}), env)
-        bao.run("kv", "put", f"-mount={settings['mount']}", service, "-", stdin=json.dumps(values))
-        print(f"   {service}: {len(values)} alan")
+    current = _read_shared(bao, settings["mount"])
+    for name in optional:                                   # ilk geçiş: .env'deki isteğe bağlı değer kasaya taşınır
+        if not current.get(name) and env.get(name):
+            current[name] = env[name]
+    shared, added = seed_shared(current, names, env)
+    if added or shared != _read_shared(bao, settings["mount"]):
+        bao.run("kv", "put", f"-mount={settings['mount']}", SHARED, "-", stdin=json.dumps(shared))
+    print(f"   uygulama sırları (`{settings['mount']}/{SHARED}`): {len(shared)}; yeni: {', '.join(added) or 'yok'}")
+    _write_services(bao, settings, services, {**env, **shared})
     print(f">> {len(services)} servisin sırları kasada (`{settings['mount']}/<servis>`). Servisler: make up-app")
+
+
+def rotate(name: str) -> None:
+    names, _ = load_shared()
+    if name not in names:
+        raise SystemExit(f"HATA: {name} kasanın ürettiği bir uygulama sırrı değil (services.toml [shared] names). "
+                         "Üçüncü taraf değeri .env'de değiştir, make bao-import, ilgili servisi yeniden başlat.")
+    bao = _writer()
+    settings, services = load_services()
+    shared = _read_shared(bao, settings["mount"])
+    shared[name] = secrets.token_hex(32)
+    bao.run("kv", "put", f"-mount={settings['mount']}", SHARED, "-", stdin=json.dumps(shared))
+    _write_services(bao, settings, services, {**read_env(), **shared})
+    users = sorted(s for s, spec in services.items() if any(f"${{{name}" in v for v in spec.get("env", {}).values()))
+    print(f">> {name} yenilendi (değer basılmadı). Etkilenen servisler: {', '.join(users)} — make up-app")
+
+
+def set_optional(name: str) -> None:
+    _, optional = load_shared()
+    if name not in optional:
+        raise SystemExit(f"HATA: {name} isteğe bağlı uygulama sırrı değil (services.toml [shared] optional)")
+    value = sys.stdin.read().strip()
+    if not value:
+        raise SystemExit("HATA: değer stdin'den gelmedi")
+    bao = _writer()
+    settings, services = load_services()
+    shared = _read_shared(bao, settings["mount"])
+    shared[name] = value
+    bao.run("kv", "put", f"-mount={settings['mount']}", SHARED, "-", stdin=json.dumps(shared))
+    _write_services(bao, settings, services, {**read_env(), **shared})
+    print(f">> {name} kasada (değer basılmadı) — make up-app")
+
+
+def env_prune() -> None:
+    """Uygulama sırlarını .env'den siler; önce her birinin kasada olduğu doğrulanır (yoksa hiçbir şey silinmez)."""
+    names, optional = load_shared()
+    bao = _writer()
+    settings, _ = load_services()
+    shared = _read_shared(bao, settings["mount"])
+    missing = [n for n in names if not shared.get(n)]
+    if missing:
+        raise SystemExit(f"HATA: kasada yok, silinmedi: {', '.join(missing)} (önce make bao-import)")
+    drop = set(names) | {n for n in optional if shared.get(n)} | set(LEGACY_ENV)
+    lines = ENV_FILE.read_text(encoding="utf-8").splitlines(keepends=True)
+    kept = [line for line in lines if not (m := re.match(r"^([A-Z][A-Z0-9_]*)=", line)) or m.group(1) not in drop]
+    removed = sorted({m.group(1) for line in lines if (m := re.match(r"^([A-Z][A-Z0-9_]*)=", line))} & drop)
+    ENV_FILE.write_text("".join(kept), encoding="utf-8")
+    os.chmod(ENV_FILE, 0o600)
+    print(f">> .env'den silinenler: {', '.join(removed) or 'yok'} (değerler kasada `{settings['mount']}/{SHARED}`)")
 
 
 def identities() -> None:
@@ -530,9 +630,13 @@ def restore_verify() -> None:
 
 COMMANDS = {"init": init, "bootstrap": bootstrap, "root-revoke": root_revoke, "root-generate": root_generate,
             "import": import_secrets, "identities": identities, "snapshot": snapshot, "seal-export": seal_export,
-            "restore-verify": restore_verify}
+            "restore-verify": restore_verify, "env-prune": env_prune}
+NAMED = {"rotate": rotate, "set": set_optional}           # ad alan komutlar
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or sys.argv[1] not in COMMANDS:
-        raise SystemExit(f"kullanım: bao_admin.py {{{'|'.join(COMMANDS)}}}")
-    COMMANDS[sys.argv[1]]()
+    if len(sys.argv) == 3 and sys.argv[1] in NAMED:
+        NAMED[sys.argv[1]](sys.argv[2])
+    elif len(sys.argv) == 2 and sys.argv[1] in COMMANDS:
+        COMMANDS[sys.argv[1]]()
+    else:
+        raise SystemExit(f"kullanım: bao_admin.py {{{'|'.join(COMMANDS)}}} | {{{'|'.join(NAMED)}}} <AD>")

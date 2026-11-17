@@ -61,7 +61,6 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       # 00-roles.sh (ADR-010) tarafından okunur
       HISAR_OWNER_PASSWORD: ${HISAR_OWNER_PASSWORD}
-      HISAR_APP_PASSWORD: ${HISAR_APP_PASSWORD}
       HISAR_RO_PASSWORD: ${HISAR_RO_PASSWORD}
       # 02-service-roles.sh (security Z5): altyapı servislerinin kendi DB rolleri
       KC_DB_PASSWORD: ${KC_DB_PASSWORD}

@@ -17,6 +17,7 @@ Bağlama main.py gibi burada: somut adaptörleri bilen bir giriş noktası (ANAY
 import argparse
 import asyncio
 import getpass
+import os
 import socket
 import sys
 import tarfile
@@ -66,7 +67,8 @@ def operator_identity() -> str:
     Bilinen sınır (security Z12): bu kimlik makineye erişimi olan biri tarafından
     taklit edilebilir; güçlü kimlik 1.9'da yönetim makinesi + SSH/bastion kaydıyla.
     """
-    return f"operator:{getpass.getuser()}@{socket.gethostname()}"
+    # Kapsayıcıda (make, SG F1): makinedeki kullanıcı ve makine adı ortamdan gelir
+    return os.environ.get("HISAR_OPERATOR") or f"operator:{getpass.getuser()}@{socket.gethostname()}"
 
 
 async def _mcp(args: argparse.Namespace, app_engine: AsyncEngine, ro_engine: AsyncEngine) -> int:
@@ -75,7 +77,7 @@ async def _mcp(args: argparse.Namespace, app_engine: AsyncEngine, ro_engine: Asy
     if args.command == "mcp-pending":
         rows = await queue.pending()
         for r in rows:
-            print(f"{r['connection_id']}  {r['tenant_slug']:<24} {r['created_at']:%Y-%m-%d %H:%M}  "
+            print(f"{r['connection_id']}  {r['tenant_id']}  {r['created_at']:%Y-%m-%d %H:%M}  "
                   f"{r['hosting']:<9} {(r['catalog_slug'] or 'özel'):<14} {r['name'][:28]:<28} {r['url']}")
         print(f"\n{len(rows)} bekleyen bağlantı")
         return 0
@@ -206,6 +208,11 @@ async def assistant_export(tenant_slug: str, assistant_slug: str | None, reason:
         out = export_template(assistant.slug, assistant.name, assistant.description, definition,
                               catalog_skills=skills, cards=cards, collections=len(assistant.collection_ids),
                               groups=len(assistant.allowed_groups), max_tools=defaults[Limit.TOOLS_PER_ASSISTANT])
+        if str(out_dir) == "-":                  # kapsayıcıda: make çıktıyı makinedeki dosyaya yazar
+            sys.stdout.write(render(out))
+            print(f">> {assistant.slug}.yaml (sürüm {chosen or 'draft'}); kurumun denetim kaydına yazıldı",
+                  file=sys.stderr)
+            return 0
         path = out_dir / f"{assistant.slug}.yaml"
         await asyncio.to_thread(_write, path, render(out))
         print(f">> {path} (sürüm {chosen or 'draft'}); kurumun denetim kaydına yazıldı")
@@ -264,10 +271,12 @@ async def _run(args: argparse.Namespace) -> int:
                 return 1 if done.not_loaded else 0
             if args.command == "ingest-key":
                 key = await admin.create_system_ingest_key()
-                # Yalnızca bir kez görünür; hiçbir yerde saklanmaz (ADR-009 istisnası, docs/05)
-                print("SYSTEM_INGEST_KEY (yalnızca bir kez gösterilir; infra/.env'e yaz, "
-                      "yalnızca ingest-worker'a ver):")
-                print(key)
+                # Yalnızca kasaya (make ingest-key boruyla `bao_admin.py set SYSTEM_INGEST_KEY`'e verir; ADR-009
+                # istisnası, docs/05); ekrana basılmaz
+                if sys.stdout.isatty():
+                    print("HATA: anahtar ekrana basılmaz; make ingest-key kullan", file=sys.stderr)
+                    return 2
+                sys.stdout.write(key)
                 return 0
             svc = build_provisioning(http, app_engine)
             actor = operator_identity()

@@ -17,7 +17,7 @@ EVENT = re.compile(r"^[a-z_]+(\.[a-z_]+)+$")
 LEVELS = {"debug", "info", "warning", "error", "exception", "critical"}
 CONTENT_KEYS = {"content", "prompt", "text", "body", "answer", "messages", "message_text", "query", "question",
                 "arguments", "args", "output", "result", "response", "document", "chunk", "snippet", "instructions"}
-CLI_FILES = {"modules/inference/adapters/gpu_compose.py", "apps/ops_api/cli.py", "scripts/limits.py", "scripts/db_roles.py", "apps/portal_api/cli.py", "scripts/load_jobs.py", "scripts/marketplace_keys.py",
+CLI_FILES = {"modules/inference/adapters/gpu_compose.py", "apps/ops_api/cli.py", "apps/ops_api/commands/limits.py", "scripts/db_roles.py", "apps/portal_api/cli.py", "scripts/load_jobs.py", "scripts/marketplace_keys.py",
              "scripts/load_documents.py"}
 CLI_PATTERN = re.compile(r"^evals/.+/run_\w+\.py$")       # ölçüm betikleri: raporu stdout'a yazan CLI
 

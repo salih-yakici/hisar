@@ -62,10 +62,20 @@ api-bridge, voice-service, voice-worker) sırlarını artık compose'dan değil 
 `hisar/<servis>` sırrını, kendi AppRole kimliğiyle (`infra/secrets/approle/<servis>.json`, dizin 700) okur.
 Hangi servisin hangi alanı aldığı `infra/openbao/services.toml` › `env` şablonlarında.
 
-Akış: `.env`'de değer değişir → `make env-sync` (yeni sırları `.env`'e ekler ve kasa kuruluysa bütün servis
-sırlarını kasaya yazar; elle değişiklikte `make bao-import` aynı yazmayı yapar) → `make up-app`. Yazma kök
-belirteci gerektirmez: kök iptal edildikten sonra kurulum dosyasındaki **sır yazıcı** kimliği (`secrets-writer`,
-yalnızca `hisar/data/*` yazar, okuyamaz, yalnızca kapsayıcının içinden) kullanılır.
+**Kasa asıl kaynak (TL 2026-11-17).** İki tür değer var:
+- **Uygulamanın kendi sırları** (iç belirteçler `RAG_TOKEN_*`, `API_BRIDGE_TOKEN_PORTAL`, `API_BRIDGE_SECRET`,
+  eski şifreleme anahtarları `API_SECRETS_KEY` / `RUNS_KEY_SECRET` / `VOICE_BATCH_KEY_SECRET`, pazaryeri mühür
+  anahtarı, sistem indeksleme anahtarı): **yalnızca kasada** (`hisar/shared`), `.env`'de yok. `make bao-import`
+  eksik olanı bir kez üretir, var olanı **asla** yeniden üretmez. Bilinçli değişim: `make secret-rotate name=<AD>`
+  → `make up-app`. Pazaryeri ve indeksleme anahtarını kendi komutları yazar (`make marketplace-keys`,
+  `make ingest-key`; değer ekrana basılmaz).
+- **Üçüncü taraf bileşenlerin değerleri** (Postgres, Redis, Keycloak, LiteLLM, nesne deposu, SMTP; kasa dışı
+  tüketicisi olan filigran ve sandbox belirteçleri): `.env`'de (F3'e kadar). Değişince `make bao-import` → ilgili
+  servisler yeniden başlatılır.
+
+Yazma kök belirteci gerektirmez: `infra/secrets/openbao-local.json`'daki **sır yazıcı** kimliği (`secrets-writer`;
+servis sırlarını yazar ama okuyamaz, yalnızca `hisar/shared`'i okur; yalnızca kapsayıcının içinden) kullanılır.
+Geçişte `make bao-env-prune` uygulama sırlarını `.env`'den siler (önce kasada olduklarını doğrular).
 
 İç servis belirteçleri **çağıran-çağrılan çifti başına** (SG F1.4): `RAG_TOKEN_PORTAL` / `_AGENT` / `_RUNS`,
 `SANDBOX_TOKEN_AGENT` / `_RUNS`, `WATERMARK_TOKEN_PORTAL` / `_VOICE`, `API_BRIDGE_TOKEN_PORTAL`. Çağıranın ayar
@@ -76,8 +86,10 @@ Kasadaki değeri görmek: `make bao-root` sonrası `docker compose exec -e BAO_T
 Kubernetes Secret'ından okur (SG-F1 §5).
 
 Uygulama servisleri veritabanına geçici kullanıcıyla bağlanır (SG F1.6; docs/08 › Geçici veritabanı kullanıcıları):
-kasadaki `DATABASE_URL`'de kullanıcı yoktur, `DATABASE_ROLE` kasanın rolünü söyler. `HISAR_APP_PASSWORD` yalnızca
-makinedeki operatör komutları (`make limits*`, `mcp-*`, `tenant-*`) için kalır. `hisar_vault`'un parolası `.env`'de
+kasadaki `DATABASE_URL`'de kullanıcı yoktur, `DATABASE_ROLE` kasanın rolünü söyler. **`hisar_app` giriş yapmaz**
+(NOLOGIN, parolasız): yalnızca uygulamanın yetki şablonu (göçler ona verir, modül rolleri ondan kopyalar).
+Operatör komutları (`make tenant-*`, `limits*`, `mcp-*`, `ingest-key`, `package-publish`, `assistant-export` …)
+ops-api kapsayıcısında çalışır; denetim kaydına makinedeki kullanıcı yazılır. `hisar_vault`'un parolası `.env`'de
 **yoktur**: kasa kurar ve döndürür.
 
 ---

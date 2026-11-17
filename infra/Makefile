@@ -2,8 +2,13 @@ SHELL := /bin/bash
 # Sunucuda gVisor (ANAYASA §15.27): .env'de SANDBOX_RUNTIME_CLASS=gvisor iken compose.gvisor.yml eklenir (k3s'e runsc)
 SANDBOX_RUNTIME_CLASS ?= $(shell sed -n 's/^SANDBOX_RUNTIME_CLASS=\([^ \#]*\).*/\1/p' .env 2>/dev/null)
 COMPOSE := docker compose --env-file .env -f compose.yml$(if $(filter gvisor,$(SANDBOX_RUNTIME_CLASS)), -f compose.gvisor.yml,)
+# Operatör komutları ops-api kapsayıcısında (SG F1, TL 2026-11-17): veritabanına kasanın geçici kullanıcısıyla, LiteLLM
+# ve Keycloak sırları kasadan; makinede uygulama sırrı yok. Denetim kaydına makinedeki kullanıcı yazılır.
+OPS_EXEC = $(COMPOSE) exec -T -e HISAR_OPERATOR="operator:$$(id -un)@$$(hostname -s)" ops-api python -m
+OPS_CLI = $(OPS_EXEC) apps.ops_api.cli
+OPS_LIMITS = $(OPS_EXEC) apps.ops_api.commands.limits
 
-.PHONY: help lint init check-env bao-init bao-bootstrap bao-import bao-identities bao-status bao-snapshot bao-seal-export bao-restore-verify bao-root-revoke bao-root gpu-targets sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness eval-patterns eval-tool-design eval-tool-catalog eval-fabrication eval-skills proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate db-module-roles crypto-rewrap clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help lint init check-env bao-init bao-bootstrap bao-import bao-identities secret-rotate bao-env-prune bao-status bao-snapshot bao-seal-export bao-restore-verify bao-root-revoke bao-root gpu-targets sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness eval-patterns eval-tool-design eval-tool-catalog eval-fabrication eval-skills proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate db-module-roles crypto-rewrap clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -233,7 +238,10 @@ crypto-rewrap: ## SG F1.7: kalıcı şifreli kayıtları kasanın güncel biçim
 db-module-roles: ## SG F1.5: hisar_m_<modül> rolleri ve yetkileri (ANAYASA §2'den; yeniden uygulanabilir, süper kullanıcıyla)
 	@(cd ../backend && uv run python -m scripts.db_roles sql) | \
 		$(COMPOSE) exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -q -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
-	@echo ">> modül rolleri uzlaştırıldı (hisar_m_*)"
+	@# hisar_app giriş yapmaz (TL 2026-11-17): yalnızca yetki şablonu; var olan kurulumda da kapatılır
+	@echo "ALTER ROLE hisar_app NOLOGIN PASSWORD NULL;" | \
+		$(COMPOSE) exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -q -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
+	@echo ">> modül rolleri uzlaştırıldı (hisar_m_*); hisar_app girişsiz"
 
 db-service-roles: ## Altyapı servislerine süper kullanıcı olmayan DB rolleri (idempotent; var olan kurulum, Z5)
 	$(COMPOSE) exec -T postgres bash /docker-entrypoint-initdb.d/02-service-roles.sh
@@ -246,58 +254,59 @@ test: ## Backend testleri (geçici Postgres konteyneri, canlı DB'ye dokunmaz)
 test-live: ## Canlı yığına karşı uçtan uca testler (make up + Ollama gerekir)
 	cd ../backend && uv run pytest -q -m live
 limits: ## Kiracının etkin kısıtları (make limits t=<tenant_id>)
-	cd ../backend && uv run python -m scripts.limits show $(t)
+	$(OPS_LIMITS) show $(t)
 
 limit-set: ## Kiracı kısıtı değiştir (make limit-set t=<id> k=<anahtar> v=<değer> r="<gerekçe>"); team_* LiteLLM'e de
-	cd ../backend && uv run python -m scripts.limits set $(t) $(k) $(v) --reason "$(r)"
-	@case "$(k)" in team_*) cd ../backend && uv run python -m apps.ops_api.cli limits-sync --tenant $(t) ;; esac
+	$(OPS_LIMITS) set $(t) $(k) $(v) --reason "$(r)"
+	@case "$(k)" in team_*) $(OPS_CLI) limits-sync --tenant $(t) ;; esac
 limit-reset: ## Kiracı kısıtını varsayılana döndür (make limit-reset t=<id> k=<anahtar> r="<gerekçe>")
-	cd ../backend && uv run python -m scripts.limits reset $(t) $(k) --reason "$(r)"
-	@case "$(k)" in team_*) cd ../backend && uv run python -m apps.ops_api.cli limits-sync --tenant $(t) ;; esac
+	$(OPS_LIMITS) reset $(t) $(k) --reason "$(r)"
+	@case "$(k)" in team_*) $(OPS_CLI) limits-sync --tenant $(t) ;; esac
 limits-sync: ## limits.toml team_tpm/team_rpm değişince tüm kurum takımlarına yaz (Y12)
-	cd ../backend && uv run python -m apps.ops_api.cli limits-sync
+	$(OPS_CLI) limits-sync
 
 mcp-pending: ## Onay bekleyen MCP bağlantıları (ADR-021)
-	cd ../backend && uv run python -m apps.ops_api.cli mcp-pending
+	$(OPS_CLI) mcp-pending
 
 mcp-approve: ## MCP bağlantısını onayla: make mcp-approve id=<bağlantı-id>
-	cd ../backend && uv run python -m apps.ops_api.cli mcp-approve $(id)
+	$(OPS_CLI) mcp-approve $(id)
 
 mcp-reject: ## MCP bağlantısını reddet: make mcp-reject id=<bağlantı-id> r="<gerekçe>"
-	cd ../backend && uv run python -m apps.ops_api.cli mcp-reject $(id) --reason "$(r)"
+	$(OPS_CLI) mcp-reject $(id) --reason "$(r)"
 
-marketplace-keys: ## Pazaryeri mühür anahtarları (MP): gizli anahtar yoksa üretilir, açık anahtar .env'e yazılır
-	cd ../backend && uv run python -m scripts.marketplace_keys
+marketplace-keys: ## Pazaryeri mühür anahtarları (MP): gizli anahtar yoksa üretilip kasaya yazılır, açık anahtar .env'e
+	cd ../backend && COMPOSE="$(COMPOSE)" uv run python -m scripts.marketplace_keys
 
 package-publish: ## Ajan paketini yayımla (make package-publish p=<paket>; catalog/marketplace/<paket>)
-	cd ../backend && uv run python -m apps.ops_api.cli package-publish $(p)
+	$(OPS_CLI) package-publish $(p)
 
 assistant-export: ## Kurum asistanını katalog şablonu olarak al (SD; kurumun izniyle): make assistant-export s=<kurum> [a=<asistan>] r="<gerekçe>" [v=<sürüm>]
-	cd ../backend && uv run python -m apps.ops_api.cli assistant-export $(s) $(a) --reason "$(r)" $(if $(v),--version $(v),)
+	@$(if $(a),mkdir -p ../catalog/gelen && ,)$(OPS_CLI) assistant-export $(s) $(a) --reason "$(r)" $(if $(v),--version $(v),) \
+		$(if $(a),--out - > ../catalog/gelen/$(a).yaml,)
 
 tenant-pending: ## Onay bekleyen başvurular
-	cd ../backend && uv run python -m apps.ops_api.cli pending
+	$(OPS_CLI) pending
 
 tenant-list: ## Tüm kiracılar (make tenant-list st=active)
-	cd ../backend && uv run python -m apps.ops_api.cli list $(if $(st),--status $(st))
+	$(OPS_CLI) list $(if $(st),--status $(st))
 
 tenant-approve: ## Başvuruyu onayla ve kur (make tenant-approve s=<slug>)
-	cd ../backend && uv run python -m apps.ops_api.cli approve $(s)
+	$(OPS_CLI) approve $(s)
 
 tenant-reject: ## Başvuruyu reddet (make tenant-reject s=<slug> r="<gerekçe>")
-	cd ../backend && uv run python -m apps.ops_api.cli reject $(s) --reason "$(r)"
+	$(OPS_CLI) reject $(s) --reason "$(r)"
 
 tenant-resume: ## Yarıda kalan kurulumu tamamla (make tenant-resume s=<slug>)
-	cd ../backend && uv run python -m apps.ops_api.cli resume $(s)
+	$(OPS_CLI) resume $(s)
 
 tenant-suspend: ## Kiracıyı askıya al; anahtarlar anında durur (make tenant-suspend s=<slug> r="<gerekçe>")
-	cd ../backend && uv run python -m apps.ops_api.cli suspend $(s) --reason "$(r)"
+	$(OPS_CLI) suspend $(s) --reason "$(r)"
 
 tenant-reactivate: ## Askıyı kaldır (make tenant-reactivate s=<slug>)
-	cd ../backend && uv run python -m apps.ops_api.cli reactivate $(s)
+	$(OPS_CLI) reactivate $(s)
 
-ingest-key: ## Sistem indeksleme anahtarı (yalnızca embedding; bir kez gösterilir → .env SYSTEM_INGEST_KEY, docs/05)
-	cd ../backend && uv run python -m apps.ops_api.cli ingest-key
+ingest-key: ## Sistem indeksleme anahtarı (yalnızca embedding; docs/05): üretilir, doğrudan kasaya yazılır (ekrana basılmaz)
+	@$(OPS_CLI) ingest-key | COMPOSE="$(COMPOSE)" python3 openbao/bao_admin.py set SYSTEM_INGEST_KEY
 
 
 log-forget: ## KVKK silme talebi: Loki'den bir değeri (userId, e-posta, IP) içeren satırları sil — make log-forget v=<değer>
@@ -330,6 +339,13 @@ bao-bootstrap: ## SG F1: motorlar, denetim kaydı, servis politikaları ve AppRo
 bao-import: ## SG F1: servis sırlarını openbao/services.toml şablonlarıyla .env'den kasaya yaz (yeniden uygulanabilir; sonra make up-app)
 	@COMPOSE="$(COMPOSE)" python3 openbao/bao_admin.py import
 
+secret-rotate: ## SG F1: uygulama sırrını yenile (make secret-rotate name=<AD>; services.toml [shared]); sonra make up-app
+	@test -n "$(name)" || { echo "kullanım: make secret-rotate name=<AD>"; exit 2; }
+	@COMPOSE="$(COMPOSE)" python3 openbao/bao_admin.py rotate $(name)
+
+bao-env-prune: ## SG F1: uygulama sırlarını .env'den sil (önce kasada olduklarını doğrular)
+	@COMPOSE="$(COMPOSE)" python3 openbao/bao_admin.py env-prune
+
 bao-identities: ## SG F1: servis kimliklerinin gizli değerini yenile (sonra make up-app)
 	@COMPOSE="$(COMPOSE)" python3 openbao/bao_admin.py identities
 
@@ -355,10 +371,10 @@ models: ## models.toml → GPU vLLM servisleri (compose.gpu.models.yml, ADR-026)
 	cd ../backend && uv run python -m modules.inference.adapters.gpu_compose render
 
 guardrails-sync: ## Koruma kuralları uzlaştırması (KR): kayıtlı ayar → LiteLLM, etkin olmayan kurumun koruyucusu silinir (yeniden uygulanabilir)
-	cd ../backend && uv run python -m apps.ops_api.cli guardrails-sync
+	$(OPS_CLI) guardrails-sync
 
 models-sync: ## models.toml değişince: LiteLLM modelleri (güncel fiyatla) + kurum takımlarının model izni + indeksleme anahtarı (yeniden uygulanabilir)
-	cd ../backend && uv run python -m apps.ops_api.cli models-sync
+	$(OPS_CLI) models-sync
 
 GPU_COMPOSE = docker compose --env-file .env.gpu -f compose.gpu.yml -f compose.gpu.models.yml
 GPU_MODELS = docker compose --env-file .env.gpu -f compose.gpu.models.yml

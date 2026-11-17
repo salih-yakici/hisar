@@ -36,7 +36,7 @@ def test_prefixes_and_formats_are_kept_and_values_differ():
     assert env["LITELLM_MASTER_KEY"].startswith("sk-")
     assert env["LANGFUSE_PUBLIC_KEY"].startswith("pk-lf-") and env["LANGFUSE_SECRET_KEY"].startswith("sk-lf-")
     assert re.fullmatch(r"[0-9a-f]{64}", env["LANGFUSE_ENCRYPTION_KEY"])
-    assert env["POSTGRES_PASSWORD"] != env["HISAR_APP_PASSWORD"]
+    assert env["POSTGRES_PASSWORD"] != env["HISAR_OWNER_PASSWORD"]
     assert _env(env_secrets.fill(EXAMPLE))["POSTGRES_PASSWORD"] != env["POSTGRES_PASSWORD"]
 
 

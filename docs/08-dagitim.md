@@ -404,7 +404,9 @@ alınır; havuz bağlantıları kiranın yarısında yenilenir; DBOS'un sistem m
 Kasanın yönetim rolü `hisar_vault` (`make db-module-roles` kurar; modül rollerini verebilir, yetkilerini kullanamaz):
 parolası `make bao-bootstrap`'ta bir kez üretilir ve kasa hemen döndürür — parolayı yalnızca kasa bilir. Kasa
 düşerse açık bağlantılar kira bitene kadar çalışır, yeni kullanıcı alınamaz (alarm `OpenBaoDown`). Göçler `hisar_owner`,
-operatör aracı `hisar_ops` ile (statik) kalır.
+operatör konsolunun dizin okuması `hisar_ops` ile (statik) kalır. `hisar_app` girişsizdir (yetki şablonu; `make
+db-module-roles` var olan kurulumda da kapatır); operatör komutları ops-api kapsayıcısında çalışır (`make tenant-*`,
+`limits*`, `mcp-*` …). Uygulamanın kendi sırları yalnızca kasada (`hisar/shared`; docs/18 › Kasa asıl kaynak).
 
 **Şifreleme hizmeti (F1.7).** Kayıtlardaki sırlar (müşteri REST API sırrı, OAuth istemci sırrı, görev tetikleyici
 sırrı, webhook imza sırrı, kuyruktaki koşu / toplu ses / görüşme analizi anahtarı, Redis'teki kısa ömürlü sohbet

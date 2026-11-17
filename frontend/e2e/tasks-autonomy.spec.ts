@@ -244,15 +244,21 @@ test("kademe 3: şartlar → onaya gönder → ikinci yönetici onaylar → olay
       ["task_full_min_auto_writes", "1"],
       ["task_full_min_score", "90"],
     ])
+      // SG F1: operatör komutu ops-api kapsayıcısında (veritabanına kasanın geçici kullanıcısıyla)
       execFileSync(
-        "uv",
+        "docker",
         [
-          "--directory",
-          "../backend",
-          "run",
+          "compose",
+          "--env-file",
+          "../infra/.env",
+          "-f",
+          "../infra/compose.yml",
+          "exec",
+          "-T",
+          "ops-api",
           "python",
           "-m",
-          "scripts.limits",
+          "apps.ops_api.commands.limits",
           "set",
           me.tenant.id,
           key,

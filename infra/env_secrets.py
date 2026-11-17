@@ -25,7 +25,6 @@ PLACEHOLDER = "degistir"
 HERE = Path(__file__).resolve().parent
 # Bağlantı dizesindeki kullanıcı → parolasını taşıyan değişken
 DSN_USERS = {
-    "hisar_app": "HISAR_APP_PASSWORD",
     "hisar_owner": "HISAR_OWNER_PASSWORD",
     "hisar_ops": "HISAR_OPS_PASSWORD",
     "litellm_user": "LITELLM_DB_PASSWORD",

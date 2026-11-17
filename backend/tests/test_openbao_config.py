@@ -114,7 +114,8 @@ def test_app_services_get_secrets_only_from_the_vault():
 
 def test_secret_templates_render_from_env_example():
     _, services = bao_admin.load_services()
-    example = bao_admin.read_env(INFRA_DIR / ".env.example") | {"SYSTEM_INGEST_KEY": "sk-x"}
+    names, optional = bao_admin.load_shared()
+    example = bao_admin.read_env(INFRA_DIR / ".env.example") | {n: "kasadan" for n in [*names, *optional]}
     for name, spec in services.items():
         rendered = bao_admin.render_env(spec.get("env", {}), example)
         assert "DATABASE_URL" in rendered and "${" not in json.dumps(rendered), name
@@ -140,9 +141,11 @@ def test_internal_tokens_are_per_caller_callee_pair():
     assert portal["API_BRIDGE_TOKEN"] == bridge["API_BRIDGE_TOKEN_PORTAL"] != portal["API_BRIDGE_SECRET"]
 
 
-def test_secrets_writer_writes_but_cannot_read():
+def test_secrets_writer_writes_but_cannot_read_service_secrets():
+    """Yazıcı servis sırlarını yazar ama okuyamaz; yalnızca uygulama sırlarını (shared) okur (eksik olanı üretmek için)."""
     policy = bao_admin.WRITER_POLICY.replace("@MOUNT@", "hisar")
-    assert '["create", "update"]' in policy and '"read"' not in policy.split("sys/internal")[0]
+    service_part = policy.split('path "hisar/data/shared"')[0]
+    assert '["create", "update"]' in service_part and '"read"' not in service_part
     assert bao_admin.WRITER in bao_admin.LOCAL_ROLES
 
 
@@ -150,3 +153,16 @@ def test_db_roles_file_matches_code():
     """SG F1.5: süreç → modül kümesi koddan türetilir; dosya elle yazılmaz (python -m scripts.db_roles toml)."""
     from scripts.db_roles import ROLES_FILE, derive, render_toml
     assert ROLES_FILE.read_text(encoding="utf-8") == render_toml(derive()), "python -m scripts.db_roles toml"
+
+
+def test_app_secrets_live_only_in_the_vault_and_are_never_regenerated():
+    """TL 2026-11-17: uygulama sırları .env.example'da yok; eksik olan bir kez üretilir (ilk geçişte .env'deki değer
+    alınır), var olan değere dokunulmaz."""
+    names, optional = bao_admin.load_shared()
+    example = bao_admin.read_env(INFRA_DIR / ".env.example")
+    assert not set(example) & {*names, *optional}
+    seeded, added = bao_admin.seed_shared({}, ["A", "B"], {"A": "env-degeri", "B": "degistir"})
+    assert seeded["A"] == "env-degeri" and len(seeded["B"]) == 64 and added == ["A", "B"]
+    again, added = bao_admin.seed_shared(seeded, ["A", "B"], {"A": "baska"})
+    assert again == seeded and added == []
+    assert '"read", "create", "update"' in bao_admin.WRITER_POLICY.split("data/shared")[1]

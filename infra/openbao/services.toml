@@ -8,6 +8,15 @@
 # Veritabanı (F1.6): DATABASE_URL'de kullanıcı yok; servis `database/creds/<servis>`'ten geçici kullanıcı alır
 # (modül rolleri db-roles.toml'dan).
 
+# Uygulamanın kendi sırları (TL 2026-11-17: kasa asıl kaynak): yalnızca kasada `hisar/shared`, `.env`'de YOK.
+# `make bao-import` eksik olanı bir kez üretir (ilk geçişte `.env`'deki değeri alır), var olanı ASLA yeniden üretmez;
+# bilinçli değişim `make secret-rotate name=<AD>`. `optional`: üretilmez, kendi komutu yazar (make marketplace-keys,
+# make ingest-key). Şablonlar `${AD}` ile hem `.env`'i (üçüncü taraf değerleri) hem bunları okur.
+[shared]
+names = ["RAG_TOKEN_PORTAL", "RAG_TOKEN_AGENT", "RAG_TOKEN_RUNS", "API_BRIDGE_TOKEN_PORTAL", "API_BRIDGE_SECRET",
+         "API_SECRETS_KEY", "RUNS_KEY_SECRET", "VOICE_BATCH_KEY_SECRET"]
+optional = ["MARKETPLACE_SEAL_KEY", "SYSTEM_INGEST_KEY"]
+
 [settings]
 mount = "hisar"                  # KV v2
 network = "172.30.246.0/24"      # compose `vault` ağı: AppRole kimliği ve belirteç yalnızca buradan geçerli

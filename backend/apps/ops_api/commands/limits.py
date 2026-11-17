@@ -1,16 +1,17 @@
 """Operatör aracı: kiracı kısıtlarını göster / değiştir (docs/11-kisitlar.md).
 
-  uv run python -m scripts.limits show <tenant_id>
-  uv run python -m scripts.limits set  <tenant_id> <anahtar> <değer> --reason "<metrik kanıtı>"
-  uv run python -m scripts.limits reset <tenant_id> <anahtar> --reason "<gerekçe>"   # varsayılana dön
+  make limits t=<tenant_id>                                       (ops-api kapsayıcısında:
+  make limit-set t=<tenant_id> k=<anahtar> v=<değer> r="<kanıt>"   python -m apps.ops_api.commands.limits ...)
+  make limit-reset t=<tenant_id> k=<anahtar> r="<gerekçe>"         # varsayılana dön
 
-hisar_app rolüyle, kiracı bağlamında çalışır (RLS). Kurallar LimitsService'te:
+ops-api'nin geçici veritabanı kullanıcısıyla (SG F1.6), kiracı bağlamında çalışır (RLS). Kurallar LimitsService'te:
 2× sınırı, zorunlu gerekçe, audit_log. Platform varsayılanı burada DEĞİŞMEZ —
 infra/limits.toml üzerinden PR ile.
 """
 import argparse
 import asyncio
 import getpass
+import os
 import sys
 from uuid import UUID
 
@@ -50,6 +51,10 @@ async def _run(args: argparse.Namespace) -> int:
     return 0
 
 
+def _operator() -> str:
+    return os.environ.get("HISAR_OPERATOR") or getpass.getuser()      # kapsayıcıda makinedeki kullanıcı (make)
+
+
 def main() -> int:
     p = argparse.ArgumentParser(prog="limits", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -61,12 +66,12 @@ def main() -> int:
     set_.add_argument("key", choices=[lim.value for lim in Limit])
     set_.add_argument("value", type=int)
     set_.add_argument("--reason", required=True, help="metrik kanıtı (zorunlu)")
-    set_.add_argument("--by", default=getpass.getuser())
+    set_.add_argument("--by", default=_operator())
     reset = sub.add_parser("reset", help="kiracı değerini kaldır, platform varsayılanına dön")
     reset.add_argument("tenant_id", type=UUID)
     reset.add_argument("key", choices=[lim.value for lim in Limit])
     reset.add_argument("--reason", required=True)
-    reset.add_argument("--by", default=getpass.getuser())
+    reset.add_argument("--by", default=_operator())
     return asyncio.run(_run(p.parse_args()))
 
 

@@ -1,19 +1,23 @@
 """Pazaryeri mühür anahtarları (MP MK2): `make marketplace-keys`.
 
-`infra/.env`'de `MARKETPLACE_SEAL_KEY` yoksa (ya da yer tutucuysa) rastgele üretir; açık anahtarı ondan türetip
-`MARKETPLACE_SEAL_PUBLIC_KEY` olarak yazar. Gizli değer hiçbir koşulda ekrana yazılmaz; açık anahtar sır değildir.
-Var olan gizli anahtar değiştirilmez (değişirse yayımlanmış paketler açılamaz: docs/18).
+Gizli anahtar (`MARKETPLACE_SEAL_KEY`) yalnızca kasada (SG F1, TL 2026-11-17: `hisar/shared`): yoksa rastgele üretilir
+ve `bao_admin.py set` ile stdin'den kasaya yazılır; ekrana ve `.env`'e hiçbir koşulda düşmez. Açık anahtar
+(`MARKETPLACE_SEAL_PUBLIC_KEY`, sır değil) ondan türetilip `infra/.env`'e yazılır. `.env`'de açık anahtar varsa gizli
+anahtar zaten üretilmiştir: değiştirilmez (değişirse yayımlanmış paketler açılamaz: docs/18).
 """
 from __future__ import annotations
 
+import os
 import re
 import secrets
+import subprocess
 import sys
 from pathlib import Path
 
 from hisar_core.sealedbox import public_key_of
 
-ENV = Path(__file__).resolve().parents[2] / "infra" / ".env"
+INFRA = Path(__file__).resolve().parents[2] / "infra"
+ENV = INFRA / ".env"
 SECRET, PUBLIC = "MARKETPLACE_SEAL_KEY", "MARKETPLACE_SEAL_PUBLIC_KEY"
 
 
@@ -27,17 +31,17 @@ def main() -> int:
         print("HATA: infra/.env yok (make init)", file=sys.stderr)
         return 1
     text = ENV.read_text(encoding="utf-8")
-    m = re.search(rf"^{SECRET}=(\S*)", text, re.M)
-    secret = m.group(1) if m else ""
-    if len(secret) < 32 or secret == "degistir":
-        secret = secrets.token_hex(32)
-        text = _set(text, SECRET, secret)
-        print(f">> {SECRET} üretildi (değer yazılmaz)")
+    m = re.search(rf"^{PUBLIC}=(\S+)", text, re.M)
+    if m:
+        print(f">> {PUBLIC} zaten var; gizli anahtar kasada, değiştirilmedi")
+        return 0
+    secret = secrets.token_hex(32)
+    subprocess.run([sys.executable, str(INFRA / "openbao" / "bao_admin.py"), "set", SECRET], input=secret.encode(),
+                   check=True, cwd=INFRA, env=dict(os.environ))
     public = public_key_of(secret)
-    text = _set(text, PUBLIC, public)
-    ENV.write_text(text, encoding="utf-8")
+    ENV.write_text(_set(text, PUBLIC, public), encoding="utf-8")
     ENV.chmod(0o600)
-    print(f">> {PUBLIC}={public}")
+    print(f">> {SECRET} kasada (değer yazılmaz); {PUBLIC}={public}")
     return 0
 
 
