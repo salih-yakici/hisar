@@ -239,6 +239,14 @@ kc-provisioner: ## YT1: kurum realm'lerini açan master istemcisi (hisar-provisi
 	@(cd ../backend && COMPOSE="$(COMPOSE)" uv run python ../infra/openbao/bao_admin.py jwks ops-provisioner) | \
 		$(COMPOSE) exec -T keycloak bash /opt/keycloak/data/import/ensure-provisioner.sh
 
+kc-migrate-realms: ## YT1 §6: üyeleri AYNI kimlikle kurum realm'ine taşı (parola e-postası); silmeden önce yedek → backups/ (make kc-migrate-realms [t=<kurum>])
+	@mkdir -p backups && f=backups/kc-migrate-$$(date +%Y%m%d-%H%M%S).jsonl && \
+	  $(OPS_CLI) realms-migrate $(if $(t),--tenant $(t),) > $$f && echo "yedek: $$f (geri alma: make kc-restore-realms f=$$f)"
+
+kc-restore-realms: ## YT1 §6: kc-migrate-realms yedeğini başvuru realm'ine geri al (make kc-restore-realms f=backups/...)
+	@test -n "$(f)" || { echo "f=<yedek dosyası> gerekli"; exit 2; }
+	$(OPS_CLI) realms-restore < $(f)
+
 kc-sync-realms: ## YT1: bütün kurum realm'lerine şablonu ve izin kataloğunu uygula (yeniden uygulanabilir; değişiklik raporu)
 	$(OPS_CLI) realms-sync $(if $(t),--tenant $(t),)
 

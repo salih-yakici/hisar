@@ -1,0 +1,83 @@
+"""Var olan kurumların kurum realm'ine taşınması (YT1 §6, ADR-092; TL 2026-11-17: "kimliği koru", "parola
+belirleme e-postası").
+
+Her üye için: hesap başvuru realm'inden (`hisar`) okunur, yedek çağırana verilir, oradan silinir ve **aynı kimlikle**
+(`sub`) kurum realm'ine içeri alınır — kişi kimliğini tutan hiçbir tablo değişmez. Sistem rolü veritabanındaki rolden
+(`rol:<rol>`); parola özeti taşınmaz, federe (SSO) bağlantısı yoksa parola belirleme e-postası gider. Yeniden
+uygulanabilir: kurum realm'inde zaten olan hesap atlanır. Silmeden önce yedek dışarı yazılır; geri alma `restore`.
+"""
+from __future__ import annotations
+
+import logging
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from uuid import UUID
+
+from modules.platform.ports import LegacyIdentityUsers, PlatformScope, TenantRealms
+
+log = logging.getLogger(__name__)
+_KEEP = ("id", "username", "email", "emailVerified", "enabled", "firstName", "lastName", "attributes",
+         "createdTimestamp")
+
+
+@dataclass
+class MigrationReport:
+    slug: str
+    moved: int = 0
+    already: int = 0
+    missing: list[str] = field(default_factory=list)      # kayıtta olup başvuru realm'inde bulunmayan (kimlik)
+    setup_emails: int = 0
+
+
+def portable(rep: dict, providers: set[str]) -> dict:
+    """Kurum realm'ine taşınacak temsil: kimlik ve profil; parola, roller, gruplar taşınmaz. Federe bağlantı yalnızca
+    sağlayıcı hedef realm'de varsa."""
+    out = {k: rep[k] for k in _KEEP if k in rep}
+    links = [{k: f[k] for k in ("identityProvider", "userId", "userName") if k in f}
+             for f in rep.get("federatedIdentities") or [] if f.get("identityProvider") in providers]
+    if links:
+        out["federatedIdentities"] = links
+    out["requiredActions"] = []
+    return out
+
+
+class RealmMigration:
+    def __init__(self, scope: PlatformScope, realms: TenantRealms, legacy: LegacyIdentityUsers) -> None:
+        self._scope, self._realms, self._legacy = scope, realms, legacy
+
+    async def migrate(self, tenant_id: UUID, backup: Callable[[dict], Awaitable[None] | None]) -> MigrationReport:
+        """`backup(temsil)` hesap silinmeden ÖNCE çağrılır (yedek dosyası)."""
+        async with self._scope(tenant_id) as uow:
+            tenant = await uow.tenants.get()
+            users = await uow.users.list()
+        await self._realms.ensure(tenant.slug, tenant_id, tenant.name or tenant.slug)
+        providers = await self._realms.identity_providers(tenant.slug)
+        report = MigrationReport(tenant.slug)
+        for user in users:
+            if await self._realms.has_user(tenant.slug, user.subject):
+                report.already += 1
+                await self._realms.set_role(tenant.slug, user.subject, user.role.value)
+                continue
+            rep = await self._legacy.export_user(user.subject)
+            if rep is None:
+                report.missing.append(user.subject)
+                continue
+            result = backup({"tenant": tenant.slug, "user": rep})
+            if result is not None:
+                await result
+            await self._legacy.delete_user(user.subject)
+            target = portable(rep, providers)
+            await self._realms.import_user(tenant.slug, target)
+            await self._realms.set_role(tenant.slug, user.subject, user.role.value)
+            if not target.get("federatedIdentities"):
+                await self._realms.send_setup_email(tenant.slug, user.subject)
+                report.setup_emails += 1
+            report.moved += 1
+        return report
+
+    async def restore(self, entry: dict) -> None:
+        """Yedek satırından geri alma: kurum realm'indeki kopya silinir, hesap aynı kimlikle başvuru realm'ine döner."""
+        rep = entry["user"]
+        if await self._realms.has_user(entry["tenant"], rep["id"]):
+            await self._realms.remove(entry["tenant"], rep["id"])
+        await self._legacy.restore_user({k: v for k, v in rep.items() if k not in ("access", "notBefore")})

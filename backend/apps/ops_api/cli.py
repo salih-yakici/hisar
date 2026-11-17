@@ -29,12 +29,12 @@ import httpx
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
+from apps.ops_api.commands.realms import REALM_COMMANDS, run_realm_command
 from apps.ops_api.dependencies import (
     build_guardrail_sync,
     build_mcp,
     build_package_publisher,
     build_provisioning,
-    build_realms,
 )
 from apps.portal_api.api.studio.template_export import render
 from apps.portal_api.config import get_ops_settings, get_portal_settings
@@ -285,17 +285,8 @@ async def _run(args: argparse.Namespace) -> int:
                 return 0
             svc = build_provisioning(http, app_engine)
             actor = operator_identity()
-            if args.command == "realms-sync":
-                # Kurum realm'leri (YT1): şablon + izin kataloğu; yoksa açılır. Değişiklik raporu, değer yok.
-                realms = build_realms(http)
-                rows = [r for r in await PgOpsDirectory(ro_engine).list()
-                        if r["status"] in (TenantStatus.ACTIVE.value, TenantStatus.SUSPENDED.value)
-                        and (not args.tenant or str(r["tenant_id"]) == args.tenant or r["slug"] == args.tenant)]
-                for r in rows:
-                    changes = await realms.ensure(r["slug"], r["tenant_id"], r["name"] or r["slug"])
-                    print(f"{r['slug']:<28} {len(changes):>3} değişiklik  {'; '.join(changes[:4])}")
-                print(f"{len(rows)} kurum realm'i eşitlendi")
-                return 0
+            if args.command in REALM_COMMANDS:
+                return await run_realm_command(args, http, app_engine, ro_engine)
             if args.command == "limits-sync":
                 # Kurumların team_tpm / team_rpm kısıtları → LiteLLM takımları (Y12); tek kurum ya da hepsi
                 ids = [uuid.UUID(args.tenant)] if args.tenant else [
@@ -345,6 +336,9 @@ def main() -> int:
     sub.add_parser("guardrails-sync", help="Koruma kuralları: kayıtlı ayar → LiteLLM; etkin olmayan kurumun "
                                            "koruyucusu silinir (KR)")
     sub.add_parser("models-sync", help="models.toml değişince takım model izinleri + indeksleme anahtarı (ADR-026)")
+    rm = sub.add_parser("realms-migrate", help="üyeleri aynı kimlikle kurum realm'ine taşı; yedek stdout'a (YT1 §6)")
+    rm.add_argument("--tenant", help="tek kurum (kısa ad ya da kimlik)")
+    sub.add_parser("realms-restore", help="realms-migrate yedeğini (stdin) başvuru realm'ine geri al")
     rs = sub.add_parser("realms-sync", help="kurum realm'lerine şablonu ve izin kataloğunu uygula (YT1)")
     rs.add_argument("--tenant", help="yalnızca bu kurum (kısa ad ya da tenant_id)")
     sync = sub.add_parser("limits-sync", help="team_tpm / team_rpm kısıtlarını LiteLLM takımlarına yaz (Y12)")

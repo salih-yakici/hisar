@@ -107,6 +107,21 @@ class RealmUserOps:
                           params={"client_id": PORTAL_CLIENT, "redirect_uri": f"{self._portal}/api/auth/login",
                                   "lifespan": str(SETUP_LIFESPAN_S)}, json=["UPDATE_PASSWORD"])
 
+    async def has_user(self, slug: str, subject: str) -> bool:
+        realm = realm_of(slug)
+        return (await self._admin(realm, "GET", f"/realms/{realm}/users/{subject}", ok=(200, 404))).status_code == 200
+
+    async def import_user(self, slug: str, representation: dict) -> None:
+        """Kimliği koruyarak içeri alma (Keycloak kısmi içe aktarma `id`'yi korur — ölçüldü); varsa hata."""
+        realm = realm_of(slug)
+        await self._admin(realm, "POST", f"/realms/{realm}/partialImport",
+                          json={"ifResourceExists": "FAIL", "users": [representation]})
+
+    async def identity_providers(self, slug: str) -> set[str]:
+        realm = realm_of(slug)
+        return {p["alias"] for p in (await self._admin(realm, "GET",
+                                                       f"/realms/{realm}/identity-provider/instances")).json()}
+
     async def remove(self, slug: str, subject: str) -> None:
         """Kurumdan çıkarma: hesap yalnızca bu kurumun realm'inde olduğu için silinir (oturumlar da kapanır)."""
         realm = realm_of(slug)

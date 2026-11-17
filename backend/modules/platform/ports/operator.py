@@ -40,6 +40,36 @@ class TenantRealms(Protocol):
         """Parola belirleme e-postası (kurum realm'inin teması ve SMTP'siyle)."""
         ...
 
+    async def set_role(self, slug: str, subject: str, role: str) -> bool:
+        """Tek sistem rolü (`rol:<role>`); değiştiyse oturumları kapanır."""
+        ...
+
+    async def has_user(self, slug: str, subject: str) -> bool: ...
+
+    async def remove(self, slug: str, subject: str) -> None: ...
+
+    async def import_user(self, slug: str, representation: dict) -> None:
+        """Hesabı kimliğiyle (`id`) içeri alır (Keycloak kısmi içe aktarma; taşıma, YT1 §6)."""
+        ...
+
+    async def identity_providers(self, slug: str) -> set[str]:
+        """Realm'deki kimlik sağlayıcı takma adları (federe bağlantı yalnızca sağlayıcı varsa taşınır)."""
+        ...
+
+
+class LegacyIdentityUsers(Protocol):
+    """Başvuru realm'indeki (`hisar`) eski kurum hesapları — yalnızca taşıma (YT1 §6), ops-api."""
+
+    async def export_user(self, subject: str) -> dict | None:
+        """Hesabın temsili (federe bağlantılarla); yoksa None. Parola özeti yönetim API'sinden gelmez."""
+        ...
+
+    async def delete_user(self, subject: str) -> None: ...
+
+    async def restore_user(self, representation: dict) -> None:
+        """Yedekten aynı kimlikle geri alma (kısmi içe aktarma)."""
+        ...
+
 
 class SsoIdentityAdmin(Protocol):
     """Kurum kimlik sağlayıcısı Keycloak'ta (ADR-034) — yalnızca ops-api; hepsi idempotent."""

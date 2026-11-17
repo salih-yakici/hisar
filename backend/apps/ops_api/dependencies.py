@@ -44,7 +44,7 @@ from modules.marketplace.adapters.pg_catalog_writer import PgCatalogWriter
 from modules.marketplace.services.publishing import PackagePublisher
 from modules.platform.adapters.dns_resolver import SystemResolver
 from modules.platform.adapters.guardrail_pack import load_pack
-from modules.platform.adapters.keycloak_admin import KeycloakAdmin
+from modules.platform.adapters.keycloak_admin import KeycloakAdmin, KeycloakLegacyUsers
 from modules.platform.adapters.keycloak_oidc import KeycloakOIDC
 from modules.platform.adapters.keycloak_realms import KeycloakRealms
 from modules.platform.adapters.litellm_admin import LiteLLMAdmin
@@ -62,6 +62,7 @@ from modules.platform.services.ops_console import OpsConsoleService
 from modules.platform.services.ops_limits import OpsLimitsService
 from modules.platform.services.ops_sso import OpsSsoService
 from modules.platform.services.provisioning import ProvisioningService
+from modules.platform.services.realm_migration import RealmMigration
 from modules.studio.adapters.pg_catalog_store import PgTemplateCatalogStore
 from modules.studio.adapters.pg_tables import PgStudioTables
 from modules.studio.adapters.pg_wait_phrases import PgCentralWaitPhrases
@@ -123,6 +124,15 @@ def build_realms(http: httpx.AsyncClient) -> KeycloakRealms:
                           sign_assertion=provisioner.sign_jwt, portal_jwks=portal.public_jwks,
                           portal_url=s.portal_url, backchannel_logout=s.portal_backchannel_logout_url,
                           smtp=smtp)
+
+
+def build_realm_migration(http: httpx.AsyncClient, app_engine: AsyncEngine) -> RealmMigration:
+    """YT1 §6 taşıma: başvuru realm'indeki eski hesaplar (hisar-admin) → kurum realm'leri (hisar-provisioner)."""
+    s = get_ops_settings()
+    _, scope = _tenant_scope(app_engine)
+    legacy = KeycloakLegacyUsers(http, internal_url=s.keycloak_backchannel_url, realm=s.keycloak_realm,
+                                 client_id=s.kc_admin_client_id, client_secret=s.kc_admin_client_secret)
+    return RealmMigration(scope, build_realms(http), legacy)
 
 
 def _tenant_scope(app_engine: AsyncEngine) -> tuple[async_sessionmaker, PgTenantScope]:

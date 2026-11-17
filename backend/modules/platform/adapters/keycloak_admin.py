@@ -1,4 +1,4 @@
-"""Keycloak yönetim API'si adaptörleri: organizasyonlar (operatör)."""
+"""Keycloak yönetim API'si adaptörleri (başvuru realm'i): organizasyonlar ve taşıma için eski hesaplar (operatör)."""
 import time
 from uuid import UUID
 
@@ -166,3 +166,29 @@ class KeycloakAdmin(_ServiceAccount):
         if r.status_code != 200:
             raise AppError(*_UNAVAILABLE)
         return next((o for o in r.json() if o.get("alias") == alias), None)
+
+
+class KeycloakLegacyUsers(_ServiceAccount):
+    """LegacyIdentityUsers — başvuru realm'indeki eski kurum hesapları (hisar-admin, manage-users); yalnızca taşıma."""
+
+    async def export_user(self, subject: str) -> dict | None:
+        r = await self._call("GET", f"/users/{subject}")
+        if r.status_code == 404:
+            return None
+        if r.status_code != 200:
+            raise AppError(*_UNAVAILABLE)
+        rep = r.json()
+        links = await self._call("GET", f"/users/{subject}/federated-identity")
+        if links.status_code != 200:
+            raise AppError(*_UNAVAILABLE)
+        rep["federatedIdentities"] = links.json()
+        return rep
+
+    async def delete_user(self, subject: str) -> None:
+        if (await self._call("DELETE", f"/users/{subject}")).status_code not in (204, 404):
+            raise AppError(*_UNAVAILABLE)
+
+    async def restore_user(self, representation: dict) -> None:
+        r = await self._call("POST", "/partialImport", json={"ifResourceExists": "SKIP", "users": [representation]})
+        if r.status_code != 200:
+            raise AppError(*_UNAVAILABLE)

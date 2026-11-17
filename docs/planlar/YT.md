@@ -105,10 +105,14 @@ Keycloak
 
 ## 6. Var olan kurumların taşınması
 
-Açık kullanan yok (TL); yerelde ve sunucuda deneme kurumları var. `make kc-migrate-realms`: her kurum için realm
-açar, kullanıcıları ve SSO bağlantısını taşır, rolleri bileşik role eşler. Keycloak yönetim API'si parola özetini
-taşımaz; kullanıcılara parola belirleme e-postası gider (deneme kurumlarında kabul). Kurumun organizasyonu ve `hisar`
-realm'indeki kullanıcıları taşıma doğrulandıktan sonra silinir (silme TL onayıyla).
+Açık kullanan yok (TL); yerelde ve sunucuda deneme kurumları var. `make kc-migrate-realms [t=<kurum>]`: her kurum
+için realm açar (yoksa), üyeleri **aynı kimlikle** (`sub`) taşır, rolü bileşik role eşler. **TL kararı (2026-11-17):
+"kimliği koru", "parola belirleme e-postası".** Kimlik iki realm'de aynı anda olamadığı için hesap `hisar`
+realm'inden okunur, yedeği `infra/backups/kc-migrate-<zaman>.jsonl`'a yazılır, silinir ve kısmi içe aktarmayla
+(`id` korunur — ölçüldü) kurum realm'ine alınır; kişi kimliğini tutan tablolar (yaklaşık 20) değişmez. Parola özeti
+taşınmaz: federe bağlantısı olmayan herkese parola belirleme e-postası. Federe bağlantı yalnızca sağlayıcı kurum
+realm'indeyse taşınır (SSO'nun realm'e taşınması ayrı adım). Yeniden uygulanabilir (taşınan atlanır); geri alma
+`make kc-restore-realms f=<yedek>`. Kurumun `hisar` organizasyonu taşıma doğrulandıktan sonra silinir (TL onayıyla).
 
 ## 7. Riskler
 

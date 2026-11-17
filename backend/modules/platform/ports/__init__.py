@@ -27,6 +27,7 @@ from modules.platform.ports.core import (  # noqa: F401
 )
 from modules.platform.ports.operator import (  # noqa: F401
     IdentityUsers,
+    LegacyIdentityUsers,
     McpReviewQueue,
     OpsDirectory,
     OrganizationAdmin,
