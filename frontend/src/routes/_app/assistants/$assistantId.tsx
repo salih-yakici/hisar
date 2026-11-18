@@ -19,6 +19,7 @@ import { useNetworkClosed } from "@/features/sandbox/hooks"
 import { useTenant } from "@/features/tenant/hooks/use-tenant"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { ApiError } from "@/lib/api-error"
+import { can } from "@/lib/permissions"
 
 const STEP_IDS = WIZARD_STEPS.map((s) => s.id) as [string, ...string[]]
 const searchSchema = z.object({
@@ -41,7 +42,7 @@ function AssistantPage() {
   const tenant = useTenant()
   const assistant = useAssistant(assistantId)
   useDocumentTitle(assistant.data?.name ?? t("Asistan"))
-  const canManage = me.role === "owner" || me.role === "admin"
+  const canManage = can(me, "studio.assistants.manage")
   // Tarayıcı izin listesi (TA): yalnızca yönetici okur; boşsa sihirbaz uyarır
   const networkClosed = useNetworkClosed(canManage && (me.features?.browser ?? false))
   if (assistant.isPending) return <LoadingSkeleton rows={5} />
@@ -80,7 +81,7 @@ function AssistantPage() {
       )}
       <AssistantWizard
         guard={<GuardrailSummary canManage={canManage} />}
-        isOwner={me.role === "owner"}
+        isOwner={can(me, "studio.assistants.delete")}
         codeExecAvailable={me.features?.code_exec ?? true}
         browserAvailable={me.features?.browser ?? false}
         browserNoDomains={networkClosed}

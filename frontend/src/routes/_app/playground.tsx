@@ -11,6 +11,7 @@ import { rememberPlayground, restorePlayground } from "@/features/assistants/pla
 import { useMe } from "@/features/auth/hooks/use-me"
 import { useTenant } from "@/features/tenant/hooks/use-tenant"
 import { QUESTION_NOTICE } from "@/features/tenant/question-notice"
+import { can } from "@/lib/permissions"
 
 // Eski `?mod=` bağlantıları (düz model kipi UX1'de kalktı) şemada olmadığı için yok sayılır
 const searchSchema = z.object({
@@ -35,7 +36,7 @@ function PlaygroundPage() {
   const { assistant, conversation } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const me = useMe()
-  const canManage = me.role === "owner" || me.role === "admin"
+  const canManage = can(me, "studio.assistants.manage")
   const tenant = useTenant()
   useEffect(() => rememberPlayground({ assistant, conversation }), [assistant, conversation])
   if (!canManage) {

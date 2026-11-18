@@ -15,6 +15,7 @@ import type { ChangeRequest } from "@/lib/change-request"
 import { toolText } from "@/lib/tool-labels"
 import { useAccountLinkResult } from "@/lib/account-link/hooks"
 import { CurrencyProvider } from "@/lib/currency"
+import { can } from "@/lib/permissions"
 import { useToolLabels } from "@/lib/chat/hooks"
 
 /** Panel: oturum + etkin kiracı şart; değilse /onboarding (docs/10 › Kayıt ve başvuru). */
@@ -28,9 +29,9 @@ export const Route = createFileRoute("/_app")({
 
 function AppLayout() {
   const me = useMe()
-  const canManage = me.role === "owner" || me.role === "admin"
+  const canReview = can(me, "platform.approvals.review")
   // Dört göz (ADR-052): başkalarının onayımı bekleyen istekleri
-  const approvals = useApprovals(true, canManage)
+  const approvals = useApprovals(true, canReview)
   const requests = useMemo(() => approvals.data?.filter((r) => !r.mine), [approvals.data])
   const taskApprovals = useTaskApprovals() // GK: onayımı bekleyen görev işlemleri
   const tasks = useTasks(60_000) // kendiliğinden duran görevim (zil)
@@ -41,12 +42,12 @@ function AppLayout() {
     <AppShell
       headerEnd={
         <>
-          <Notifications tasks={taskApprovals.data} requests={canManage ? requests : NONE} paused={paused} />
+          <Notifications tasks={taskApprovals.data} requests={canReview ? requests : NONE} paused={paused} />
           <UserMenu />
         </>
       }
       tenantName={me.tenant?.name}
-      canManage={canManage}
+      permissions={me.permissions ?? []}
       badges={{ "/approvals": requests?.length ?? 0, "/tasks": taskApprovals.data?.length ?? 0 }}
     >
       <CurrencyProvider currency={me.currency}>

@@ -17,7 +17,7 @@ from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import get_features, get_model_catalog
 from apps.portal_api.wiring.platform import get_auth_service, get_me_service
 from hisar_core.errors import AppError
-from hisar_core.permissions import permissions_for_role
+from hisar_core.permissions import expand, permissions_for_role
 from modules.platform.domain.session import SessionData
 from modules.platform.services.login import LoginService, LoginStart
 from modules.platform.services.me import MeService
@@ -110,7 +110,7 @@ async def me(session: SessionData = Depends(current_session), svc: MeService = D
         email_verified=view.email_verified,
         tenant=TenantOut(**view.tenant.__dict__) if view.tenant else None,
         role=view.role,
-        permissions=sorted(session.permissions) if session.realm else sorted(
+        permissions=sorted(expand(session.permissions)) if session.realm else sorted(
             permissions_for_role(view.role.value if view.role else None)),
         signup=SignupOut(tenant_id=view.signup.tenant_id, slug=view.signup.slug, status=view.signup.status)
         if view.signup else None,

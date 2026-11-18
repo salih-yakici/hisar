@@ -25,16 +25,18 @@ describe("gruplar", () => {
   })
 })
 
-describe("rol yetkisi (arayüz)", () => {
-  it("sahip rolünü yalnızca sahip atar", () => {
-    expect(assignableRoles("admin").map((r) => r.value)).toEqual(["member", "admin"])
-    expect(assignableRoles("owner").map((r) => r.value)).toEqual(["member", "admin", "owner"])
+describe("rol atama yetkisi (arayüz; izinle, rol adıyla değil)", () => {
+  const admin = ["platform.users.manage"]
+  const owner = ["platform.users.manage", "platform.users.owner"]
+  it("sahip rolünü yalnızca platform.users.owner atar", () => {
+    expect(assignableRoles(admin).map((r) => r.value)).toEqual(["member", "admin"])
+    expect(assignableRoles(owner).map((r) => r.value)).toEqual(["member", "admin", "owner"])
   })
 
-  it("yönetici sahibi düzenleyemez; üye kimseyi düzenleyemez", () => {
-    expect(canEditUser("admin", "owner")).toBe(false)
-    expect(canEditUser("admin", "member")).toBe(true)
-    expect(canEditUser("member", "member")).toBe(false)
-    expect(canEditUser("owner", "owner")).toBe(true)
+  it("sahip izni olmayan sahibi düzenleyemez; yönetme izni olmayan kimseyi düzenleyemez", () => {
+    expect(canEditUser(admin, "owner")).toBe(false)
+    expect(canEditUser(admin, "member")).toBe(true)
+    expect(canEditUser([], "member")).toBe(false)
+    expect(canEditUser(owner, "owner")).toBe(true)
   })
 })

@@ -11,6 +11,7 @@ import { RangeTabs } from "@/features/analytics/components/range-tabs"
 import { RunsList } from "@/features/analytics/components/runs-list"
 import { RANGES, rangeFor, type RangeKey } from "@/features/analytics/range"
 import { useDocumentTitle } from "@/hooks/use-document-title"
+import { can } from "@/lib/permissions"
 
 const searchSchema = z.object({
   range: z
@@ -37,7 +38,7 @@ function RunsPage() {
   const { t } = useTranslation()
   useDocumentTitle(t("Koşular"))
   const me = useMe()
-  const canManage = me.role === "owner" || me.role === "admin"
+  const canManage = can(me, "analytics.view")
   const search = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const assistants = useAssistants()

@@ -7,6 +7,7 @@ import { ApiKeysPanel } from "@/features/api-keys/components/api-keys-panel"
 import { Quickstart } from "@/features/api-keys/components/quickstart"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { WebhooksPanel } from "@/features/webhooks/components/webhooks-panel"
+import { can } from "@/lib/permissions"
 
 /** ?olustur=1 → oluşturma diyaloğu açık gelir (onboarding 1. adım). */
 const searchSchema = z.object({ create: z.boolean().optional().catch(undefined) })
@@ -22,7 +23,7 @@ function ApiKeysPage() {
   const { create } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   // Arayüz kolaylığı; yetkiyi backend denetler (owner/admin, docs/03)
-  const canManage = me.role === "owner" || me.role === "admin"
+  const canManage = can(me, "platform.api_keys.manage")
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t("API anahtarları")} description={t("Uygulamanı platforma bağlayan anahtarlar.")} />

@@ -5,6 +5,7 @@ import { z } from "zod"
 import { PageHeader } from "@/components/shared/page-header"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { McpPanel } from "@/features/mcp/components/mcp-panel"
+import { can } from "@/lib/permissions"
 
 // Eski bağlantılar (?sekme=marketplace) bağlantılarıma düşer: ekleme artık "Bağlantı ekle" akışında
 const searchSchema = z.object({ tab: z.enum(["connections", "catalog", "rules"]).optional().catch(undefined) })
@@ -19,7 +20,7 @@ function McpPage() {
   const { tab = "connections" } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const me = useMe()
-  const canManage = me.role === "owner" || me.role === "admin"
+  const canManage = can(me, "connections.manage")
   return (
     <>
       <PageHeader

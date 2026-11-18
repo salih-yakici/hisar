@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { AssistantsList } from "@/features/assistants/components/assistants-list"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { useDocumentTitle } from "@/hooks/use-document-title"
+import { can } from "@/lib/permissions"
 
 // Eski "Asistan ayarları" sekmesi (?sekme=ayarlar) artık Ayarlar › Asistanlar'da (MA); bağlantılar çalışsın diye yönlenir
 const searchSchema = z.object({
@@ -26,7 +27,7 @@ function AssistantsPage() {
   const { t } = useTranslation()
   useDocumentTitle(t("Asistanlar"))
   const me = useMe()
-  const canManage = me.role === "owner" || me.role === "admin" // arayüz kolaylığı; backend denetler
+  const canManage = can(me, "studio.assistants.manage") // arayüz kolaylığı; backend denetler
   const { voice } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   return (

@@ -3,29 +3,29 @@ import { useTranslation } from "react-i18next"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { canEditUser, canManageUsers, roleLabel } from "../roles"
-import type { Role, User } from "../types"
+import type { User } from "../types"
 import { EditUserButton } from "./edit-user-dialog"
 import { RemoveUserButton } from "./remove-user-dialog"
 
 /** Sunum. Kişi kendini çıkaramaz (kilitlenmeyi önler); rol/grup düzenleyebilir. */
 export function UsersTable({
   users,
-  actorRole,
+  actorPerms,
   actorEmail,
 }: {
   users: User[]
-  actorRole: Role | null
+  actorPerms: readonly string[]
   actorEmail: string
 }) {
   const { t } = useTranslation()
-  const manage = canManageUsers(actorRole)
+  const manage = canManageUsers(actorPerms)
   const rows = users.map((u) => {
     const self = u.email.toLowerCase() === actorEmail.toLowerCase()
-    return { user: u, self, editable: canEditUser(actorRole, u.role) }
+    return { user: u, self, editable: canEditUser(actorPerms, u.role) }
   })
   return (
     <>
-      <UsersList rows={rows} actorRole={actorRole} />
+      <UsersList rows={rows} actorPerms={actorPerms} />
       <div className="hidden rounded-lg border bg-card md:block">
         <Table>
           <TableHeader>
@@ -62,7 +62,7 @@ export function UsersTable({
                   </TableCell>
                   {manage && (
                     <TableCell className="text-right whitespace-nowrap">
-                      {editable && <EditUserButton user={u} actorRole={actorRole} />}
+                      {editable && <EditUserButton user={u} actorPerms={actorPerms} />}
                       {editable && !self && <RemoveUserButton user={u} />}
                     </TableCell>
                   )}
@@ -79,7 +79,7 @@ export function UsersTable({
 type Row = { user: User; self: boolean; editable: boolean }
 
 /** Dar ekran (< md): tablo yerine kart listesi; işlemler yatay kaydırmanın arkasında kalmaz. */
-function UsersList({ rows, actorRole }: { rows: Row[]; actorRole: Role | null }) {
+function UsersList({ rows, actorPerms }: { rows: Row[]; actorPerms: readonly string[] }) {
   const { t } = useTranslation()
   return (
     <ul className="flex flex-col divide-y rounded-lg border bg-card md:hidden">
@@ -95,7 +95,7 @@ function UsersList({ rows, actorRole }: { rows: Row[]; actorRole: Role | null })
           </div>
           {editable && (
             <div className="-ml-2.5 flex gap-1">
-              <EditUserButton user={u} actorRole={actorRole} />
+              <EditUserButton user={u} actorPerms={actorPerms} />
               {!self && <RemoveUserButton user={u} />}
             </div>
           )}

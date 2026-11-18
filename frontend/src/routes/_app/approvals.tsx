@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/shared/page-header"
 import { ApprovalsPanel } from "@/features/approvals/components/approvals-panel"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { useDocumentTitle } from "@/hooks/use-document-title"
+import { can } from "@/lib/permissions"
 
 export const Route = createFileRoute("/_app/approvals")({ component: ApprovalsPage })
 
@@ -14,7 +15,7 @@ function ApprovalsPage() {
   const { t } = useTranslation()
   const me = useMe()
   useDocumentTitle(t("Onay istekleri"))
-  const canView = me.role === "owner" || me.role === "admin"
+  const canView = can(me, "platform.approvals.review")
   return (
     <div className="flex flex-col gap-6">
       <PageHeader

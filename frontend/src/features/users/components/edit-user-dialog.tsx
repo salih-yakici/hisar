@@ -17,12 +17,12 @@ import {
 import { applyServerError } from "@/lib/form-errors"
 import { useUpdateUser } from "../hooks/use-users"
 import { updateSchema, type UpdateInput, type UpdateValues } from "../schemas"
-import type { Role, User } from "../types"
+import type { User } from "../types"
 import { RoleGroupsFields } from "./role-groups-fields"
 
 const FIELDS = ["role", "groups"] as const
 
-export function EditUserButton({ user, actorRole }: { user: User; actorRole: Role | null }) {
+export function EditUserButton({ user, actorPerms }: { user: User; actorPerms: readonly string[] }) {
   const [open, setOpen] = useState(false)
   const { t } = useTranslation()
   return (
@@ -34,13 +34,13 @@ export function EditUserButton({ user, actorRole }: { user: User; actorRole: Rol
         </Button>
       </DialogTrigger>
       <DialogContent>
-        <EditForm user={user} actorRole={actorRole} onDone={() => setOpen(false)} />
+        <EditForm user={user} actorPerms={actorPerms} onDone={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
   )
 }
 
-function EditForm({ user, actorRole, onDone }: { user: User; actorRole: Role | null; onDone: () => void }) {
+function EditForm({ user, actorPerms, onDone }: { user: User; actorPerms: readonly string[]; onDone: () => void }) {
   const update = useUpdateUser()
   const { t } = useTranslation()
   const form = useForm<UpdateInput, unknown, UpdateValues>({
@@ -74,7 +74,7 @@ function EditForm({ user, actorRole, onDone }: { user: User; actorRole: Role | n
       </DialogHeader>
       <RoleGroupsFields
         idPrefix="edit"
-        actorRole={actorRole}
+        actorPerms={actorPerms}
         role={role}
         roleField={form.register("role")}
         groupsField={form.register("groups")}

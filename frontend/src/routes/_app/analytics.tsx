@@ -18,6 +18,7 @@ import { useDocumentTitle } from "@/hooks/use-document-title"
 import { AssistantView } from "./-analytics/assistant-view"
 import { BUILTIN } from "@/features/analytics/components/format"
 import { TenantView } from "@/features/analytics/components/tenant-view"
+import { can } from "@/lib/permissions"
 
 const searchSchema = z.object({
   range: z
@@ -39,7 +40,7 @@ function AnalyticsPage() {
   const { t } = useTranslation()
   useDocumentTitle(t("Analitik"))
   const me = useMe()
-  const canManage = me.role === "owner" || me.role === "admin"
+  const canManage = can(me, "analytics.view")
   const search = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const range = search.range ?? "30d"
@@ -121,7 +122,7 @@ function AnalyticsPage() {
           range={range}
           assistantId={assistants.data?.find((a) => a.slug === search.assistant)?.id}
           avatar={assistants.data?.find((a) => a.slug === search.assistant)?.avatar ?? null}
-          isOwner={me.role === "owner"}
+          isOwner={can(me, "conversations.insights.manage")}
           onOutcome={(kind) =>
             void navigate({
               to: "/analytics/outcome/$kind",

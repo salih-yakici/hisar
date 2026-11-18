@@ -12,6 +12,7 @@ import { RunTimeline } from "@/features/analytics/components/run-timeline"
 import { useRun } from "@/features/analytics/hooks/use-runs"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { ApiError } from "@/lib/api-error"
+import { can } from "@/lib/permissions"
 
 export const Route = createFileRoute("/_app/analytics_/runs/$runId")({ component: RunPage })
 
@@ -20,7 +21,7 @@ function RunPage() {
   useDocumentTitle(t("Koşu"))
   const { runId } = Route.useParams()
   const me = useMe()
-  const canManage = me.role === "owner" || me.role === "admin"
+  const canManage = can(me, "analytics.view")
   const run = useRun(runId)
   const back = (
     <Button asChild variant="ghost" size="sm">

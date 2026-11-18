@@ -1,0 +1,66 @@
+/** İzin kataloğu (YT, ADR-092): backend `hisar_core/permissions.py` ile aynı liste — CI eşler
+ * (`backend/tests/test_permissions.py`). Arayüz rol adıyla değil izinle karar verir (TL 2026-11-18): yeni rol kod
+ * istemez. Yetki backend'de; burası yalnızca arayüz kolaylığı (gösterme / gizleme). */
+export const PERMISSIONS = [
+  "platform.users.view",
+  "platform.users.manage",
+  "platform.users.owner",
+  "platform.api_keys.view",
+  "platform.api_keys.manage",
+  "platform.approvals.review",
+  "platform.guardrails.view",
+  "platform.guardrails.manage",
+  "platform.catalog.view",
+  "platform.sso.view",
+  "platform.sso.manage",
+  "platform.sso.groups",
+  "content.view_all",
+  "studio.assistants.view",
+  "studio.assistants.manage",
+  "studio.assistants.publish",
+  "studio.assistants.delete",
+  "studio.skills.view",
+  "studio.skills.manage",
+  "knowledge.collections.view",
+  "knowledge.collections.manage",
+  "connections.links.own",
+  "connections.view",
+  "connections.manage",
+  "connections.rules.manage",
+  "conversations.chat.use",
+  "conversations.chat.draft",
+  "conversations.feedback.review",
+  "conversations.insights.view",
+  "conversations.insights.manage",
+  "evaluation.view",
+  "evaluation.manage",
+  "harness.tasks.create",
+  "harness.tasks.manage_all",
+  "harness.tasks.autonomy",
+  "harness.tasks.full_autonomy",
+  "harness.tasks.limits",
+  "harness.actions.manage",
+  "harness.webhooks.view",
+  "harness.webhooks.manage",
+  "harness.memory.personal",
+  "harness.memory.shared",
+  "harness.files.view_all",
+  "analytics.view",
+  "analytics.value.manage",
+  "voice.use",
+  "voice.calls.view",
+  "voice.lexicon.manage",
+  "voice.library.manage",
+  "voice.batches.view_all",
+  "marketplace.view",
+  "marketplace.manage",
+  "sandbox.domains.view",
+  "sandbox.domains.manage",
+] as const
+
+export type Perm = (typeof PERMISSIONS)[number]
+
+/** `me.permissions` (GET /auth/me) genişletilmiş gelir: yönetme okumayı kapsar. */
+export function can(me: { permissions?: readonly string[] | null }, perm: Perm): boolean {
+  return !!me.permissions?.includes(perm)
+}

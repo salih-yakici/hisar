@@ -33,6 +33,7 @@ import {
 } from "lucide-react"
 
 import { k } from "@/lib/i18n"
+import type { Perm } from "@/lib/permissions"
 
 /** Kenar çubuğu, bölümlere ayrılmış (DNA › Kabuk). Yalnızca çalışan ekranlar görünür (docs/09 › 1.10).
  * Etiketler çeviri anahtarı; gösterirken t(label). */
@@ -73,8 +74,8 @@ export interface NavItem {
   icon: LucideIcon
   /** Etkinlik eşlemesi: bu önekle başlayan ama daha özel bir öğeye ait olmayan yollar */
   exact?: boolean
-  /** Yalnızca owner/admin görür (arayüz kolaylığı; yetki backend'de) */
-  managerOnly?: boolean
+  /** Görmek için gereken izin (arayüz kolaylığı; yetki backend'de; rol adı değil, TL 2026-11-18) */
+  perm?: Perm
   /** Operatör konsolu: katalog editörü (catalog-editor) de görür; öteki öğeler yalnızca platform-operator (SK) */
   catalogEditor?: boolean
 }
@@ -88,46 +89,55 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: k("Genel"),
     items: [
-      { to: "/chat", label: k("Sohbet"), icon: MessageSquareIcon },
-      { to: "/", label: k("Panel"), icon: LayoutDashboardIcon, exact: true, managerOnly: true },
-      { to: "/analytics", label: k("Analitik"), icon: BarChart3Icon, managerOnly: true },
+      { to: "/chat", label: k("Sohbet"), icon: MessageSquareIcon, perm: "conversations.chat.use" },
+      { to: "/", label: k("Panel"), icon: LayoutDashboardIcon, exact: true, perm: "analytics.view" },
+      { to: "/analytics", label: k("Analitik"), icon: BarChart3Icon, perm: "analytics.view" },
     ],
   },
-  { label: k("Bilgi"), items: [{ to: "/collections", label: k("Koleksiyonlar"), icon: LibraryIcon }] },
+  {
+    label: k("Bilgi"),
+    items: [{ to: "/collections", label: k("Koleksiyonlar"), icon: LibraryIcon, perm: "knowledge.collections.view" }],
+  },
   {
     label: k("Asistanlar"),
     items: [
-      { to: "/assistants", label: k("Asistanlar"), icon: BotIcon },
-      { to: "/assistants/catalog", label: k("Katalog"), icon: BookOpenIcon, exact: true },
-      { to: "/skills", label: k("Skill'ler"), icon: SparklesIcon, managerOnly: true },
-      { to: "/playground", label: k("Playground"), icon: FlaskConicalIcon, managerOnly: true },
-      { to: "/tasks", label: k("Görevler"), icon: AlarmClockIcon },
+      { to: "/assistants", label: k("Asistanlar"), icon: BotIcon, perm: "studio.assistants.view" },
+      {
+        to: "/assistants/catalog",
+        label: k("Katalog"),
+        icon: BookOpenIcon,
+        exact: true,
+        perm: "platform.catalog.view",
+      },
+      { to: "/skills", label: k("Skill'ler"), icon: SparklesIcon, perm: "studio.skills.view" },
+      { to: "/playground", label: k("Playground"), icon: FlaskConicalIcon, perm: "studio.assistants.manage" },
+      { to: "/tasks", label: k("Görevler"), icon: AlarmClockIcon, perm: "harness.tasks.create" },
     ],
   },
   {
     label: k("Ses"),
     items: [
-      { to: "/voice", label: k("Ses Stüdyosu"), icon: AudioLinesIcon, exact: true },
-      { to: "/voice/library", label: k("Kütüphane"), icon: SpeechIcon },
-      { to: "/voice/batches", label: k("Toplu"), icon: FilesIcon },
-      { to: "/voice/lexicon", label: k("Sözlük"), icon: BookAIcon },
-      { to: "/voice/detect", label: k("Doğrulama"), icon: ScanSearchIcon },
+      { to: "/voice", label: k("Ses Stüdyosu"), icon: AudioLinesIcon, exact: true, perm: "voice.use" },
+      { to: "/voice/library", label: k("Kütüphane"), icon: SpeechIcon, perm: "voice.use" },
+      { to: "/voice/batches", label: k("Toplu"), icon: FilesIcon, perm: "voice.use" },
+      { to: "/voice/lexicon", label: k("Sözlük"), icon: BookAIcon, perm: "voice.use" },
+      { to: "/voice/detect", label: k("Doğrulama"), icon: ScanSearchIcon, perm: "voice.use" },
     ],
   },
   {
     label: k("Entegrasyon"),
     items: [
-      { to: "/mcp", label: k("MCP"), icon: PlugIcon, managerOnly: true },
-      { to: "/api-keys", label: k("API anahtarları"), icon: KeyRoundIcon },
+      { to: "/mcp", label: k("MCP"), icon: PlugIcon, perm: "connections.view" },
+      { to: "/api-keys", label: k("API anahtarları"), icon: KeyRoundIcon, perm: "platform.api_keys.view" },
     ],
   },
   {
     label: k("Kurum"),
     items: [
-      { to: "/users", label: k("Kullanıcılar"), icon: UsersIcon },
-      { to: "/approvals", label: k("Onay istekleri"), icon: CheckCheckIcon, managerOnly: true },
+      { to: "/users", label: k("Kullanıcılar"), icon: UsersIcon, perm: "platform.users.view" },
+      { to: "/approvals", label: k("Onay istekleri"), icon: CheckCheckIcon, perm: "platform.approvals.review" },
       // Koruma ana özellik: kişisel veri kuralları ve internet erişimi ayrı sayfada (ayarlardan çıktı)
-      { to: "/guardrails", label: k("Koruma"), icon: ShieldCheckIcon },
+      { to: "/guardrails", label: k("Koruma"), icon: ShieldCheckIcon, perm: "platform.guardrails.view" },
       // MA: kurumun ayarları tek sayfada (kurumsal giriş, asistan ve görev ayarları)
       { to: "/settings", label: k("Ayarlar"), icon: SettingsIcon },
     ],

@@ -139,6 +139,7 @@
   "Ayarlarda ara (ör. KVKK, SSO, tarayıcı) — / ile odaklan": "Search settings (e.g. GDPR, SSO, browser) — press / to focus",
   "Ayar bölümleri": "Settings sections",
   "Ayar bölümü": "Settings section",
+  "Bu hesapla değiştirebileceğin bir ayar yok.": "There are no settings you can change with this account.",
   "İlgili sayfalar": "Related pages",
   "Arama sonuçları": "Search results",
   "“{{query}}” için ayar bulunamadı. Başka bir sözcük dene: KVKK, SSO, tarayıcı, görev, anahtar.": "No setting found for “{{query}}”. Try another word: GDPR, SSO, browser, task, key.",

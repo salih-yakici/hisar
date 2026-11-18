@@ -5,6 +5,7 @@ import { useMe } from "@/features/auth/hooks/use-me"
 import { CollectionDetail } from "@/features/collections/components/collection-detail"
 import { useTenant } from "@/features/tenant/hooks/use-tenant"
 import { QUESTION_NOTICE } from "@/features/tenant/question-notice"
+import { can } from "@/lib/permissions"
 
 export const Route = createFileRoute("/_app/collections/$collectionId")({
   component: CollectionPage,
@@ -18,7 +19,7 @@ function CollectionPage() {
   return (
     <CollectionDetail
       collectionId={collectionId}
-      canManage={me.role === "owner" || me.role === "admin"}
+      canManage={can(me, "knowledge.collections.manage")}
       chatNotice={tenant.data?.question_insights ? t(QUESTION_NOTICE) : undefined}
     />
   )

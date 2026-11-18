@@ -17,7 +17,6 @@ import { Input } from "@/components/ui/input"
 import { applyServerError } from "@/lib/form-errors"
 import { useInviteUser } from "../hooks/use-users"
 import { inviteSchema, type InviteInput, type InviteValues } from "../schemas"
-import type { Role } from "../types"
 import { RoleGroupsFields } from "./role-groups-fields"
 
 const FIELDS = ["email", "role", "groups"] as const
@@ -26,22 +25,22 @@ const FIELDS = ["email", "role", "groups"] as const
 export function InviteUserDialog({
   open,
   onOpenChange,
-  actorRole,
+  actorPerms,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  actorRole: Role | null
+  actorPerms: readonly string[]
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <InviteForm actorRole={actorRole} onDone={() => onOpenChange(false)} />
+        <InviteForm actorPerms={actorPerms} onDone={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   )
 }
 
-function InviteForm({ actorRole, onDone }: { actorRole: Role | null; onDone: () => void }) {
+function InviteForm({ actorPerms, onDone }: { actorPerms: readonly string[]; onDone: () => void }) {
   const invite = useInviteUser()
   const { t } = useTranslation()
   const form = useForm<InviteInput, unknown, InviteValues>({
@@ -89,7 +88,7 @@ function InviteForm({ actorRole, onDone }: { actorRole: Role | null; onDone: () 
       </FormField>
       <RoleGroupsFields
         idPrefix="invite"
-        actorRole={actorRole}
+        actorPerms={actorPerms}
         role={role}
         roleField={form.register("role")}
         groupsField={form.register("groups")}

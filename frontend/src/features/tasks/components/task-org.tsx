@@ -8,7 +8,7 @@ import { Switch } from "@/components/ui/switch"
 import { errorMessage } from "@/lib/errors"
 import { useSaveTaskSettings, useStopFullAutonomy, useTaskSettings, useTaskWeekly, useTasks } from "../hooks"
 
-export function TaskOrg({ owner, manager }: { owner: boolean; manager: boolean }) {
+export function TaskOrg({ canToggle, canStop }: { canToggle: boolean; canStop: boolean }) {
   const { t } = useTranslation()
   const weekly = useTaskWeekly()
   const settings = useTaskSettings()
@@ -64,12 +64,12 @@ export function TaskOrg({ owner, manager }: { owner: boolean; manager: boolean }
             id="full-autonomy"
             aria-describedby="full-autonomy-description"
             checked={settings.data.full_autonomy}
-            disabled={!owner || save.isPending || !settings.data.platform_allows}
+            disabled={!canToggle || save.isPending || !settings.data.platform_allows}
             onCheckedChange={(on) => void toggle(on)}
           />
         </div>
       )}
-      {manager && full > 0 && (
+      {canStop && full > 0 && (
         <Button
           size="sm"
           variant="ghost"

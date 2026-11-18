@@ -8,6 +8,7 @@ import { GuardrailsPanel } from "@/features/guardrails/components/guardrails-pan
 import { SemanticGuardNote } from "@/features/guardrails/components/semantic-guard-note"
 import { SandboxDomainsPanel } from "@/features/sandbox/components/sandbox-domains-panel"
 import { useDocumentTitle } from "@/hooks/use-document-title"
+import { can } from "@/lib/permissions"
 
 export const Route = createFileRoute("/_app/guardrails")({
   component: GuardrailsPage,
@@ -19,7 +20,7 @@ function GuardrailsPage() {
   const { t } = useTranslation()
   useDocumentTitle(t("Koruma"))
   const me = useMe()
-  const manager = me.role === "owner" || me.role === "admin"
+  const manager = can(me, "platform.guardrails.manage")
   const hash = useLocation({ select: (l) => l.hash })
 
   useEffect(() => {

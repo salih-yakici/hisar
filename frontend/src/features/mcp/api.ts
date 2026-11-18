@@ -107,12 +107,14 @@ export const assistantsQueryOptions = queryOptions({
   queryFn: ({ signal }) => api.get<AssistantSummary[]>("/assistants", { signal }),
 })
 
-/** "İkinci kişi onaylar" (KK-B) onaylayıcıları: kurumun owner / admin'leri. */
-export type RuleApprover = { id: string; email: string; role: string }
+/** "İkinci kişi onaylar" (KK-B) onaylayıcıları: onay isteklerini inceleme izni olanlar (rol adı değil, YT). */
+export type RuleApprover = { id: string; email: string; role: string; permissions: string[] }
 export const approversQueryOptions = queryOptions({
   queryKey: ["users", "approvers"] as const,
   queryFn: async ({ signal }) =>
-    (await api.get<RuleApprover[]>("/users", { signal })).filter((u) => u.role === "owner" || u.role === "admin"),
+    (await api.get<RuleApprover[]>("/users", { signal })).filter((u) =>
+      u.permissions.includes("platform.approvals.review")
+    ),
 })
 
 /** Silme / araç kapatma öncesi: bu bağlantıyı kullanan asistanlar. */

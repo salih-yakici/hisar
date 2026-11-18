@@ -15,7 +15,7 @@ function UsersPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t("Kullanıcılar")} description={t("Kurumundaki kişiler, rolleri ve grupları.")} />
-      <UsersPanel actorRole={me.role} actorEmail={me.email} />
+      <UsersPanel actorPerms={me.permissions ?? []} actorEmail={me.email} />
     </div>
   )
 }

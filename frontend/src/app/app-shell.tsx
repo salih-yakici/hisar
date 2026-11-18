@@ -31,7 +31,7 @@ export function AppShell({
   children,
   headerEnd,
   tenantName,
-  canManage = false,
+  permissions,
   groups = NAV_GROUPS,
   homeTo = "/",
   footer,
@@ -40,7 +40,8 @@ export function AppShell({
   children: ReactNode
   headerEnd?: ReactNode
   tenantName?: string
-  canManage?: boolean
+  /** Kişinin izinleri (GET /auth/me); öğe `perm` istiyorsa ona göre. Verilmezse (operatör konsolu) hepsi. */
+  permissions?: readonly string[]
   /** Öğe yolu → sayı (ör. bekleyen onay istekleri); 0 ise görünmez */
   badges?: Partial<Record<string, number>>
   /** Operatör konsolu kendi menüsünü verir (ADR-029); varsayılan müşteri portalı */
@@ -77,7 +78,10 @@ export function AppShell({
         </SidebarHeader>
         <SidebarContent>
           {groups
-            .map((g) => ({ ...g, items: g.items.filter((i) => canManage || !i.managerOnly) }))
+            .map((g) => ({
+              ...g,
+              items: g.items.filter((i) => !i.perm || !permissions || permissions.includes(i.perm)),
+            }))
             .filter((g) => g.items.length)
             .map((group) => (
               <SidebarGroup key={group.label}>

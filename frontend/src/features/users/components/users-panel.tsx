@@ -7,16 +7,15 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
 import { useUsers } from "../hooks/use-users"
 import { canManageUsers } from "../roles"
-import type { Role } from "../types"
 import { InviteUserDialog } from "./invite-user-dialog"
 import { UsersTable } from "./users-table"
 
 /** Veri bağlayan bileşen; davet diyaloğu listeden bağımsız durur (bkz. api-keys-panel). */
-export function UsersPanel({ actorRole, actorEmail }: { actorRole: Role | null; actorEmail: string }) {
+export function UsersPanel({ actorPerms, actorEmail }: { actorPerms: readonly string[]; actorEmail: string }) {
   const users = useUsers()
   const { t } = useTranslation()
   const [inviteOpen, setInviteOpen] = useState(false)
-  const manage = canManageUsers(actorRole)
+  const manage = canManageUsers(actorPerms)
   const inviteButton = manage ? <Button onClick={() => setInviteOpen(true)}>{t("Kişi davet et")}</Button> : undefined
 
   let content
@@ -28,14 +27,14 @@ export function UsersPanel({ actorRole, actorEmail }: { actorRole: Role | null; 
     content = (
       <div className="flex flex-col gap-3">
         {inviteButton && <div className="flex justify-end">{inviteButton}</div>}
-        <UsersTable users={users.data} actorRole={actorRole} actorEmail={actorEmail} />
+        <UsersTable users={users.data} actorPerms={actorPerms} actorEmail={actorEmail} />
       </div>
     )
 
   return (
     <>
       {content}
-      {manage && <InviteUserDialog open={inviteOpen} onOpenChange={setInviteOpen} actorRole={actorRole} />}
+      {manage && <InviteUserDialog open={inviteOpen} onOpenChange={setInviteOpen} actorPerms={actorPerms} />}
     </>
   )
 }

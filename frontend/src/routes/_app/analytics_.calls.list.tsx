@@ -18,6 +18,7 @@ import { useCall, useCallStats } from "@/features/analytics/hooks/use-calls"
 import { RANGES, rangeFor, type RangeKey } from "@/features/analytics/range"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { formatNumber } from "@/lib/format"
+import { can } from "@/lib/permissions"
 
 const searchSchema = z.object({
   range: z
@@ -46,7 +47,7 @@ function CallsListPage() {
   const { t } = useTranslation()
   useDocumentTitle(t("Görüşmeler"))
   const me = useMe()
-  const canManage = me.role === "owner" || me.role === "admin"
+  const canManage = can(me, "voice.calls.view")
   const search = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const assistants = useAssistants()

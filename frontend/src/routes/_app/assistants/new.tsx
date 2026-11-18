@@ -13,6 +13,7 @@ import { useMe } from "@/features/auth/hooks/use-me"
 import { useNetworkClosed } from "@/features/sandbox/hooks"
 import { useTenant } from "@/features/tenant/hooks/use-tenant"
 import { useDocumentTitle } from "@/hooks/use-document-title"
+import { can } from "@/lib/permissions"
 
 const STEP_IDS = WIZARD_STEPS.map((s) => s.id) as [string, ...string[]]
 const searchSchema = z.object({
@@ -32,7 +33,7 @@ function NewAssistantPage() {
   useDocumentTitle(t("Yeni asistan"))
   const me = useMe()
   const tenant = useTenant()
-  const canManage = me.role === "owner" || me.role === "admin"
+  const canManage = can(me, "studio.assistants.manage")
   // Tarayıcı izin listesi (TA): yalnızca yönetici okur; boşsa sihirbaz uyarır
   const networkClosed = useNetworkClosed(canManage && (me.features?.browser ?? false))
   const { from, template, step: stepId } = Route.useSearch()

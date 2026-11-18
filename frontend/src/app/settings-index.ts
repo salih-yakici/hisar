@@ -1,14 +1,16 @@
 import { k, translate } from "@/lib/i18n"
+import type { Perm } from "@/lib/permissions"
 
 /** Merkezi ayarlar (MA): bölümler ve aranabilir ayar dizini. Kurumun ayarları `/settings`'da bölüm bölüm; asistana ve
  * göreve özgü ayarlar nesnenin kendisinde, dizinde bağlantıyla. Etiketler çeviri anahtarı; arama iki dilde, Türkçe
- * büyük / küçük harf ve aksan duyarsız. Yetki backend'de; `managerOnly` yalnızca arayüz kolaylığı. */
+ * büyük / küçük harf ve aksan duyarsız. Yetki backend'de; `perm` yalnızca arayüz kolaylığı (izin yoksa gizli; rol
+ * adı değil, TL 2026-11-18). Bölüm, içinde görünen ayar varsa görünür. */
 export const SETTINGS_SECTIONS = [
-  { id: "assistants", label: k("Asistanlar"), managerOnly: true },
-  { id: "memory", label: k("Belleğim"), managerOnly: false },
-  { id: "tasks", label: k("Görevler"), managerOnly: false },
-  { id: "org", label: k("Kurum"), managerOnly: false },
-  { id: "integration", label: k("Entegrasyon"), managerOnly: false },
+  { id: "assistants", label: k("Asistanlar") },
+  { id: "memory", label: k("Belleğim") },
+  { id: "tasks", label: k("Görevler") },
+  { id: "org", label: k("Kurum") },
+  { id: "integration", label: k("Entegrasyon") },
 ] as const
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]["id"]
@@ -25,12 +27,14 @@ export interface SettingEntry {
   /** Aramada ek sözcükler (çeviri değil; iki dilde de yazılır) */
   keywords: string[]
   to?: "/assistants" | "/tasks" | "/analytics" | "/users" | "/approvals" | "/mcp" | "/api-keys" | "/guardrails"
-  managerOnly?: boolean
+  /** Görmek için gereken izin (yoksa herkes) */
+  perm?: Perm
 }
 
 export const SETTINGS: SettingEntry[] = [
   {
     id: "my-memory",
+    perm: "harness.memory.personal",
     section: "memory",
     title: k("Belleğim"),
     description: k("Asistanların senin için tuttuğu notları gör, düzelt, sil ya da kapat."),
@@ -38,38 +42,39 @@ export const SETTINGS: SettingEntry[] = [
   },
   {
     id: "org-instructions",
+    perm: "studio.assistants.manage",
     section: "assistants",
     title: k("Kurum talimatı"),
     description: k("Kurumun bütün asistanlarına eklenen talimat."),
     keywords: ["prompt", "instruction", "sistem", "talimat", "agent"],
-    managerOnly: true,
   },
   {
     id: "publish-rules",
+    perm: "studio.assistants.publish",
     section: "assistants",
     title: k("Yayın ve dört göz kuralları"),
     description: k("Yayın öncesi değerlendirme ve ikinci onay şartları."),
     keywords: ["publish", "four eyes", "onay", "approval", "yayımla", "dört göz"],
-    managerOnly: true,
   },
   {
     id: "wait-phrases",
+    perm: "studio.assistants.manage",
     section: "assistants",
     title: k("Bekleme ifadeleri"),
     description: k("Asistan çalışırken sohbette görünen durum satırı ve sesli görüşmedeki ara cümleler."),
     keywords: ["wait", "filler", "bekleme", "ara cümle", "sessizlik", "silence", "ses", "voice", "durum"],
-    managerOnly: true,
   },
   {
     id: "general-assistant",
+    perm: "studio.assistants.manage",
     section: "assistants",
     title: k("Genel asistan"),
     description: k("Sohbetteki varsayılan asistan."),
     keywords: ["general assistant", "sohbet", "chat", "varsayılan", "default"],
-    managerOnly: true,
   },
   {
     id: "full-autonomy",
+    perm: "harness.tasks.create",
     section: "tasks",
     title: k("Tam otonomi"),
     description: k("Görevlerin onaysız yazmasına kurum düzeyinde izin ve acil durdurma."),
@@ -77,6 +82,7 @@ export const SETTINGS: SettingEntry[] = [
   },
   {
     id: "task-limits",
+    perm: "harness.tasks.create",
     section: "tasks",
     title: k("Görev ayarları"),
     description: k("Kademe 3–4 eşikleri, onaysız yazma sınırları, e-posta."),
@@ -84,6 +90,7 @@ export const SETTINGS: SettingEntry[] = [
   },
   {
     id: "guard-rules",
+    perm: "platform.guardrails.view",
     section: "guard",
     to: "/guardrails",
     title: k("Koruma kuralları"),
@@ -92,23 +99,24 @@ export const SETTINGS: SettingEntry[] = [
   },
   {
     id: "internet-access",
+    perm: "sandbox.domains.view",
     section: "guard",
     to: "/guardrails",
     title: k("İnternet erişimi"),
     description: k("Kod çalıştırma ve web tarayıcısının çıkabileceği alan adları; izin ya da engel listesi."),
     keywords: ["internet", "alan adı", "domain", "allowlist", "izin listesi", "engel", "block", "tarayıcı", "browser"],
-    managerOnly: true,
   },
   {
     id: "enterprise-login",
+    perm: "platform.sso.view",
     section: "org",
     title: k("Kurumsal giriş (SSO)"),
     description: k("Entra ID, AD FS, Google Workspace ya da Okta ile giriş."),
     keywords: ["sso", "saml", "oidc", "entra", "azure", "okta", "google", "giriş", "login"],
-    managerOnly: true,
   },
   {
     id: "users",
+    perm: "platform.users.view",
     section: "org",
     title: k("Kullanıcılar"),
     description: k("Davet, rol ve erişim."),
@@ -117,24 +125,25 @@ export const SETTINGS: SettingEntry[] = [
   },
   {
     id: "approval-requests",
+    perm: "platform.approvals.review",
     section: "org",
     title: k("Onay istekleri"),
     description: k("Dört göz kuralıyla bekleyen değişiklikler."),
     keywords: ["change requests", "approval", "dört göz", "onay"],
     to: "/approvals",
-    managerOnly: true,
   },
   {
     id: "mcp",
+    perm: "connections.view",
     section: "integration",
     title: k("MCP bağlantıları"),
     description: k("Asistanların kullandığı sistemler (Jira, Confluence, …) ve yazma izinleri."),
     keywords: ["mcp", "connection", "bağlantı", "jira", "confluence", "araç", "tool"],
     to: "/mcp",
-    managerOnly: true,
   },
   {
     id: "api-keys",
+    perm: "platform.api_keys.view",
     section: "integration",
     title: k("API anahtarları ve webhook'lar"),
     description: k("Uygulamandan erişim ve olay bildirimleri."),
@@ -143,30 +152,30 @@ export const SETTINGS: SettingEntry[] = [
   },
   {
     id: "web-browser",
+    perm: "studio.assistants.manage",
     section: "guard",
     title: k("Web tarayıcısı (asistan)"),
     description: k("Her asistanın Yetenekler adımında açılır; siteler İnternet erişimi kuralıyla."),
     keywords: ["browser", "tarayıcı", "playwright", "web"],
     to: "/assistants",
-    managerOnly: true,
   },
   {
     id: "code-run",
+    perm: "studio.assistants.manage",
     section: "guard",
     title: k("Kod çalıştırma (asistan)"),
     description: k("Her asistanın Yetenekler adımında açılır; internete çıkış İnternet erişimi kuralıyla."),
     keywords: ["code", "sandbox", "kod", "python", "internete çıkabilir"],
     to: "/assistants",
-    managerOnly: true,
   },
   {
     id: "question-insights",
+    perm: "analytics.view",
     section: "assistants",
     title: k("Soru içgörüleri (asistan)"),
     description: k("Analitik › asistan görünümünde, asistan başına açılır."),
     keywords: ["insights", "analitik", "analytics", "soru", "question"],
     to: "/analytics",
-    managerOnly: true,
   },
 ]
 
@@ -176,13 +185,27 @@ export function fold(text: string): string {
 }
 
 /** Sorguya uyan ayarlar: her sözcük başlıkta, açıklamada ya da anahtar sözcüklerde (Türkçe ve çevirisi) geçmeli. */
-export function searchSettings(query: string, manager: boolean, entries: SettingEntry[] = SETTINGS): SettingEntry[] {
+export function searchSettings(
+  query: string,
+  permissions: readonly string[],
+  entries: SettingEntry[] = SETTINGS
+): SettingEntry[] {
   const words = fold(query).split(/\s+/).filter(Boolean)
   if (!words.length) return []
   return entries
-    .filter((e) => manager || !e.managerOnly)
+    .filter((e) => visibleTo(e, permissions))
     .filter((e) => {
       const hay = fold([e.title, translate(e.title), e.description, translate(e.description), ...e.keywords].join(" "))
       return words.every((w) => hay.includes(w))
     })
+}
+
+/** Ayar bu izinlerle görünür mü (izin istemiyorsa herkes). */
+export function visibleTo(entry: { perm?: Perm }, permissions: readonly string[]): boolean {
+  return !entry.perm || permissions.includes(entry.perm)
+}
+
+/** Bölüm, içinde görünen bir ayar varsa görünür. */
+export function visibleSections(permissions: readonly string[]) {
+  return SETTINGS_SECTIONS.filter((s) => SETTINGS.some((e) => e.section === s.id && visibleTo(e, permissions)))
 }

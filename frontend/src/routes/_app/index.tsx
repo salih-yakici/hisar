@@ -24,12 +24,13 @@ import { formatChange, formatCompact, percentChange } from "@/features/analytics
 import { ProgressMeter } from "@/components/shared/progress-meter"
 import { numberFormat } from "@/lib/format"
 import { useFormatSpend } from "@/lib/currency"
+import { can } from "@/lib/permissions"
 
 export const Route = createFileRoute("/_app/")({
   // Üyeler girişte Sohbet'e düşer (ADR-037); Panel yöneticinin özeti
   beforeLoad: async ({ context }) => {
     const me = await context.queryClient.ensureQueryData(meQueryOptions)
-    if (me.role !== "owner" && me.role !== "admin") throw redirect({ to: "/chat", replace: true })
+    if (!can(me, "analytics.view")) throw redirect({ to: "/chat", replace: true })
   },
   component: OverviewPage,
 })
@@ -39,7 +40,7 @@ function OverviewPage() {
   const formatSpend = useFormatSpend()
   useDocumentTitle(t("Panel"))
   const me = useMe()
-  const canManage = me.role === "owner" || me.role === "admin"
+  const canManage = can(me, "analytics.view")
   const keys = useApiKeys()
   const collections = useCollections()
   const assistants = useAssistants()

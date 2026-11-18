@@ -85,3 +85,20 @@ def test_manage_implies_view():
 def test_expand_closes_over_implies_and_ignores_unknown():
     assert expand({Perm.TASK_FULL_AUTONOMY.value}) == {Perm.TASK_FULL_AUTONOMY.value, Perm.TASK_AUTONOMY.value}
     assert expand({"bilinmeyen.izin"}) == {"bilinmeyen.izin"}
+
+
+def test_frontend_permission_list_matches_catalog():
+    """Ön yüz izin listesi (`frontend/src/lib/permissions.ts`) katalogla aynı: arayüz izinle karar verir."""
+    source = (BACKEND.parent / "frontend/src/lib/permissions.ts").read_text(encoding="utf-8")
+    listed = re.findall(r'^\s+"([a-z_.]+)",$', source.split("] as const")[0], re.M)
+    assert listed == [p.value for p in Perm]
+
+
+def test_frontend_decides_by_permission_not_role_name():
+    """Arayüzde rol adıyla görünürlük / yetki kararı yok (`me.role === "owner"` …); rol yalnızca gösterilir."""
+    src = BACKEND.parent / "frontend/src"
+    pattern = re.compile(r"""role\s*[!=]==\s*["'](?:owner|admin|member)["']""")
+    bad = [f"{f.relative_to(src)}:{i}" for f in [*src.rglob("*.ts"), *src.rglob("*.tsx")]
+           if ".test." not in f.name and not f.name.endswith(".gen.ts")
+           for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1) if pattern.search(line)]
+    assert not bad, bad

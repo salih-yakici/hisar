@@ -10,6 +10,8 @@ import {
   SETTINGS,
   SETTINGS_SECTIONS,
   searchSettings,
+  visibleSections,
+  visibleTo,
   type SettingEntry,
   type SettingsArea,
   type SettingsSection,
@@ -19,6 +21,7 @@ import { PageHeader } from "@/components/shared/page-header"
 import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
 import { useMe } from "@/features/auth/hooks/use-me"
+import type { Perm } from "@/lib/permissions"
 import { MyMemory } from "@/features/memory/components/my-memory"
 import { TaskLimits } from "@/features/tasks/components/task-limits"
 import { TaskOrg } from "@/features/tasks/components/task-org"
@@ -53,14 +56,14 @@ export const Route = createFileRoute("/_app/settings")({
 function SettingsPage() {
   const { t } = useTranslation()
   const me = useMe()
-  const manager = me.role === "owner" || me.role === "admin"
+  const perms = me.permissions ?? []
   const { section: requested, q } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const hash = useLocation({ select: (l) => l.hash })
-  const sections = SETTINGS_SECTIONS.filter((s) => manager || !s.managerOnly)
-  const section = sections.find((s) => s.id === requested)?.id ?? sections[0].id
+  const sections = visibleSections(perms)
+  const section = sections.find((s) => s.id === requested)?.id ?? sections[0]?.id
   const query = q ?? ""
-  const results = searchSettings(query, manager)
+  const results = searchSettings(query, perms)
   const searchRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -118,6 +121,8 @@ function SettingsPage() {
       </div>
       {query ? (
         <SearchResults query={query} results={results} onOpen={open} />
+      ) : !section ? (
+        <EmptyState description={t("Bu hesapla değiştirebileceğin bir ayar yok.")} />
       ) : (
         <div className="grid gap-6 xl:grid-cols-[13rem_minmax(0,1fr)]">
           <nav aria-label={t("Ayar bölümleri")} className="xl:sticky xl:top-20 xl:self-start">
@@ -154,7 +159,7 @@ function SettingsPage() {
             </ul>
           </nav>
           <div className="flex min-w-0 flex-col gap-6">
-            <Section section={section} manager={manager} owner={me.role === "owner"} />
+            <Section section={section} perms={perms} />
           </div>
         </div>
       )}
@@ -162,9 +167,10 @@ function SettingsPage() {
   )
 }
 
-function Section({ section, manager, owner }: { section: SettingsSection; manager: boolean; owner: boolean }) {
+function Section({ section, perms }: { section: SettingsSection; perms: readonly string[] }) {
   const { t } = useTranslation()
-  const links = SETTINGS.filter((e) => e.section === section && e.to && (manager || !e.managerOnly))
+  const allowed = (perm: Perm) => perms.includes(perm)
+  const links = SETTINGS.filter((e) => e.section === section && e.to && visibleTo(e, perms))
   let body: ReactNode = null
   if (section === "assistants")
     body = (
@@ -186,7 +192,7 @@ function Section({ section, manager, owner }: { section: SettingsSection; manage
           </Anchor>
         </div>
         <Anchor id="wait-phrases">
-          <WaitPhrasesSettings canEdit={manager} />
+          <WaitPhrasesSettings canEdit={allowed("studio.assistants.manage")} />
         </Anchor>
       </>
     )
@@ -194,7 +200,7 @@ function Section({ section, manager, owner }: { section: SettingsSection; manage
     body = (
       <>
         <Anchor id="full-autonomy">
-          <TaskOrg owner={owner} manager={manager} />
+          <TaskOrg canToggle={allowed("harness.tasks.full_autonomy")} canStop={allowed("harness.tasks.autonomy")} />
         </Anchor>
         <Anchor id="task-limits">
           <TaskLimits />
@@ -207,7 +213,7 @@ function Section({ section, manager, owner }: { section: SettingsSection; manage
         <MyMemory />
       </Anchor>
     )
-  else if (section === "org" && manager)
+  else if (section === "org" && allowed("platform.sso.view"))
     body = (
       <Anchor id="enterprise-login" className="flex flex-col gap-4">
         <div>
@@ -216,7 +222,7 @@ function Section({ section, manager, owner }: { section: SettingsSection; manage
             {t("Çalışanların Entra ID, AD FS, Google Workspace ya da Okta hesabıyla girsin.")}
           </p>
         </div>
-        <SsoWizard isOwner={owner} />
+        <SsoWizard isOwner={allowed("platform.sso.manage")} />
       </Anchor>
     )
   return (

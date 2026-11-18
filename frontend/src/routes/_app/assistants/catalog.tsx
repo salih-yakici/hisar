@@ -7,6 +7,7 @@ import { TemplateCatalog } from "@/features/assistants/components/template-catal
 import { useMe } from "@/features/auth/hooks/use-me"
 import { useNetworkClosed } from "@/features/sandbox/hooks"
 import { useDocumentTitle } from "@/hooks/use-document-title"
+import { can } from "@/lib/permissions"
 
 export const Route = createFileRoute("/_app/assistants/catalog")({
   component: CatalogPage,
@@ -16,7 +17,7 @@ function CatalogPage() {
   const { t } = useTranslation()
   useDocumentTitle(t("Katalog"))
   const me = useMe()
-  const canManage = me.role === "owner" || me.role === "admin"
+  const canManage = can(me, "studio.assistants.manage")
   const browser = !!me.features?.browser
   // Şablon hazırlığı: internet erişimi listesi yalnızca yöneticide okunur
   const networkClosed = useNetworkClosed(canManage && browser)

@@ -1,6 +1,6 @@
 /**
- * Rol adları ve kim neyi atayabilir (docs/03 › Kullanıcılar, ADR-015). Arayüz kolaylığı;
- * yetkiyi backend denetler (require_can_assign, last_owner).
+ * Rol adları ve kim neyi atayabilir (docs/03 › Kullanıcılar, ADR-015). Arayüz kolaylığı; yetkiyi backend denetler
+ * (require_can_assign, last_owner). Karar işlemi yapanın izinleriyle (rol adı değil, YT; TL 2026-11-18).
  */
 import { k } from "@/lib/i18n"
 import type { Role } from "./types"
@@ -17,13 +17,13 @@ export const ROLES: { value: Role; label: string; description: string }[] = [
 
 export const roleLabel = (role: Role) => ROLES.find((r) => r.value === role)?.label ?? role
 
-export const canManageUsers = (actor: Role | null | undefined) => actor === "owner" || actor === "admin"
+export const canManageUsers = (actor: readonly string[]) => actor.includes("platform.users.manage")
 
-/** Sahip rolünü yalnızca sahip verir/değiştirir/kaldırır. */
-export function assignableRoles(actor: Role | null | undefined) {
-  return ROLES.filter((r) => r.value !== "owner" || actor === "owner")
+/** Sahip rolünü yalnızca `platform.users.owner` izni olan verir / değiştirir / kaldırır. */
+export function assignableRoles(actor: readonly string[]) {
+  return ROLES.filter((r) => r.value !== "owner" || actor.includes("platform.users.owner"))
 }
 
-export function canEditUser(actor: Role | null | undefined, target: Role) {
-  return canManageUsers(actor) && (target !== "owner" || actor === "owner")
+export function canEditUser(actor: readonly string[], target: Role) {
+  return canManageUsers(actor) && (target !== "owner" || actor.includes("platform.users.owner"))
 }

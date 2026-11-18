@@ -10,14 +10,14 @@ import type { Role } from "../types"
 /** Davet ve düzenleme formlarının ortak alanları. Grup–koleksiyon ilişkisi burada anlatılır (docs/10). */
 export function RoleGroupsFields({
   idPrefix,
-  actorRole,
+  actorPerms,
   role,
   roleField,
   groupsField,
   errors,
 }: {
   idPrefix: string
-  actorRole: Role | null
+  actorPerms: readonly string[]
   /** Seçili rol (açıklama satırı için) */
   role: Role
   roleField: UseFormRegisterReturn
@@ -25,7 +25,7 @@ export function RoleGroupsFields({
   errors: { role?: string; groups?: string }
 }) {
   const { t } = useTranslation()
-  const options = assignableRoles(actorRole)
+  const options = assignableRoles(actorPerms)
   const help = ROLES.find((r) => r.value === role)?.description
   // Yönetici, sahibi düzenleyemez; yine de mevcut değer listede görünmeli
   const shown = options.some((o) => o.value === role) ? options : ROLES.filter((r) => r.value === role)

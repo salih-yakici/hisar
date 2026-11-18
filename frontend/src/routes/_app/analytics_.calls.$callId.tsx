@@ -13,6 +13,7 @@ import { CallDetail } from "@/features/analytics/components/call-detail"
 import { useCall } from "@/features/analytics/hooks/use-calls"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { ApiError } from "@/lib/api-error"
+import { can } from "@/lib/permissions"
 
 export const Route = createFileRoute("/_app/analytics_/calls/$callId")({ component: CallPage })
 
@@ -22,7 +23,7 @@ function CallPage() {
   useDocumentTitle(t("Sesli görüşme"))
   const { callId } = Route.useParams()
   const me = useMe()
-  const canManage = me.role === "owner" || me.role === "admin"
+  const canManage = can(me, "voice.calls.view")
   const assistants = useAssistants()
   const call = useCall(callId)
   const back = (

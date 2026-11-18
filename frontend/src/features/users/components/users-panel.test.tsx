@@ -7,9 +7,21 @@ import type { Role, User } from "../types"
 import { UsersPanel } from "./users-panel"
 
 const USERS: User[] = [
-  { id: "00000000-0000-0000-0000-000000000001", email: "sahip@kurum.test", role: "owner", groups: [] },
-  { id: "00000000-0000-0000-0000-000000000002", email: "yonetici@kurum.test", role: "admin", groups: ["finans"] },
-  { id: "00000000-0000-0000-0000-000000000003", email: "uye@kurum.test", role: "member", groups: ["ik", "finans"] },
+  { id: "00000000-0000-0000-0000-000000000001", email: "sahip@kurum.test", role: "owner", groups: [], permissions: [] },
+  {
+    id: "00000000-0000-0000-0000-000000000002",
+    email: "yonetici@kurum.test",
+    role: "admin",
+    groups: ["finans"],
+    permissions: [],
+  },
+  {
+    id: "00000000-0000-0000-0000-000000000003",
+    email: "uye@kurum.test",
+    role: "member",
+    groups: ["ik", "finans"],
+    permissions: [],
+  },
 ]
 
 function json(status: number, body: unknown) {
@@ -24,11 +36,18 @@ function stubApi(write: (init: RequestInit, url: string) => Response = () => jso
   return fetch
 }
 
+// İşlemi yapanın izinleri (rol adı değil, YT): sistem rollerinin varsayılanı
+const PERMS: Record<Role, string[]> = {
+  owner: ["platform.users.view", "platform.users.manage", "platform.users.owner"],
+  admin: ["platform.users.view", "platform.users.manage"],
+  member: [],
+}
+
 function renderPanel(role: Role, email: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <UsersPanel actorRole={role} actorEmail={email} />
+      <UsersPanel actorPerms={PERMS[role]} actorEmail={email} />
     </QueryClientProvider>
   )
 }

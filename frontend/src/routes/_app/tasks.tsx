@@ -8,6 +8,7 @@ import { TaskApprovals } from "@/features/tasks/components/task-approvals"
 import { TaskOrg } from "@/features/tasks/components/task-org"
 import { TasksPanel } from "@/features/tasks/components/tasks-panel"
 import { useDocumentTitle } from "@/hooks/use-document-title"
+import { can } from "@/lib/permissions"
 
 export const Route = createFileRoute("/_app/tasks")({ component: TasksPage })
 
@@ -33,8 +34,8 @@ function TasksPage() {
         }
       />
       <TaskApprovals />
-      <TaskOrg owner={me.role === "owner"} manager={me.role === "owner" || me.role === "admin"} />
-      <TasksPanel manager={me.role === "owner" || me.role === "admin"} />
+      <TaskOrg canToggle={can(me, "harness.tasks.full_autonomy")} canStop={can(me, "harness.tasks.autonomy")} />
+      <TasksPanel manager={can(me, "harness.tasks.manage_all")} />
     </div>
   )
 }

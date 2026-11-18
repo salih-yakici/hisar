@@ -2,9 +2,21 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
-import { SETTINGS, SETTINGS_SECTIONS, fold, searchSettings } from "./settings-index"
+import { PERMISSIONS } from "@/lib/permissions"
+import { SETTINGS, SETTINGS_SECTIONS, fold, searchSettings, visibleSections } from "./settings-index"
 
-const ids = (q: string, manager = true) => searchSettings(q, manager).map((e) => e.id)
+// Sistem üye rolünün varsayılan izinleri (backend katalog, `_M`)
+const MEMBER = [
+  "conversations.chat.use",
+  "studio.assistants.view",
+  "knowledge.collections.view",
+  "platform.catalog.view",
+  "harness.tasks.create",
+  "harness.memory.personal",
+  "voice.use",
+  "connections.links.own",
+]
+const ids = (q: string, perms: readonly string[] = PERMISSIONS) => searchSettings(q, perms).map((e) => e.id)
 
 describe("ayar dizini (MA)", () => {
   it("Türkçe büyük / küçük harf ve aksan duyarsız, sözcüklerin hepsi geçmeli", () => {
@@ -17,10 +29,15 @@ describe("ayar dizini (MA)", () => {
     expect(ids("sso")).toEqual(["enterprise-login"])
     expect(ids("  ")).toEqual([])
   })
-  it("üye yönetici ayarlarını görmez", () => {
-    expect(ids("sso", false)).toEqual([])
-    expect(ids("kvkk", false)).toEqual(["my-memory", "guard-rules"])
-    expect(ids("görev", false)).toEqual(expect.arrayContaining(["full-autonomy", "task-limits"]))
+  it("ayar izinle görünür (rol adı değil): üye yönetici ayarlarını görmez", () => {
+    expect(ids("sso", MEMBER)).toEqual([])
+    expect(ids("kvkk", MEMBER)).toEqual(["my-memory"])
+    expect(ids("görev", MEMBER)).toEqual(expect.arrayContaining(["full-autonomy", "task-limits"]))
+    expect(ids("sso", ["platform.sso.view"])).toEqual(["enterprise-login"]) // yalnızca o izni taşıyan kurum rolü
+  })
+  it("bölüm, içinde görünen ayar varsa görünür", () => {
+    expect(visibleSections(MEMBER).map((s) => s.id)).toEqual(["memory", "tasks"])
+    expect(visibleSections(PERMISSIONS).map((s) => s.id)).toEqual(SETTINGS_SECTIONS.map((s) => s.id))
   })
   it("her girdi gerçek bir bölüme ya da sayfaya gider; kimlikler tekil", () => {
     const page = readFileSync(join(import.meta.dirname, "../routes/_app/settings.tsx"), "utf8")

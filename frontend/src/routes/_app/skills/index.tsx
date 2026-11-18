@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { SkillsPanel, type SkillsQuery } from "@/features/skills/components/skills-panel"
+import { can } from "@/lib/permissions"
 
 // Arama ve süzgeç adreste (paylaşılabilir, geri tuşu çalışır); eski `?tab=` bağlantıları kaynağa çevrilir
 const searchSchema = z.object({
@@ -28,7 +29,7 @@ function SkillsPage() {
   const search = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const me = useMe()
-  const canManage = me.role === "owner" || me.role === "admin"
+  const canManage = can(me, "studio.skills.manage")
   const query: SkillsQuery = {
     q: search.q ?? "",
     source: search.source ?? search.tab ?? "platform",

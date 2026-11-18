@@ -19,6 +19,7 @@ import { RANGES, rangeFor, type RangeKey } from "@/features/analytics/range"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { dateFormat, formatNumber, numberFormat } from "@/lib/format"
 import { k } from "@/lib/i18n"
+import { can } from "@/lib/permissions"
 
 const KINDS = ["answered", "not_found", "error"] as const
 type Kind = (typeof KINDS)[number]
@@ -62,7 +63,7 @@ function OutcomePage() {
   const kind: Kind = (KINDS as readonly string[]).includes(params.kind) ? (params.kind as Kind) : "not_found"
   useDocumentTitle(t("Soru sonucu"))
   const me = useMe()
-  const canManage = me.role === "owner" || me.role === "admin"
+  const canManage = can(me, "analytics.view")
   const search = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const range = search.range ?? "30d"
