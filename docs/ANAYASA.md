@@ -415,9 +415,12 @@ ve Agent Protocol biçimindedir (Ç6).
     istemci rolüdür, sistem ve kurum rolleri bileşik roldür. Uygulamada yetki matrisi yoktur: her uç koddaki izin
     kataloğundan bir izne bağlıdır (`require(izin)`; CI denetler), kaynak bağları (kim görür / kullanır / yönetir)
     kaydın yanındadır. Kurumlar realm düzeyinde ayrılır (kurum başına realm). Uç düzeyi kapı: her kurum ucu erişim
-    haritasında (`apps/portal_api/api/platform/access_map.py`) ya izinlere bağlı ya da açıkça kurum üyesine açıktır;
-    kapı ucu çalıştırmadan uygular, haritada olmayan uç reddedilir. Kapıda yalnızca kaynağa bakmadan önce gereken
-    izin durur; kaynağa göre değişen denetim serviste kalır (başka kurumun kaynağı önce 404). `users.role`
+    haritasında (`apps/portal_api/api/platform/access_map.py`) izinlere bağlıdır; rolsüz açık yalnızca kimlik uçları
+    (CI listesi). Kapı ucu çalıştırmadan uygular, haritada olmayan uç reddedilir. Kapıda yalnızca kaynağa bakmadan
+    önce gereken izin durur; kaynağa göre değişen denetim serviste kalır (başka kurumun kaynağı önce 404).
+    **Yeni rol kod istemez** (TL 2026-11-18): rol Keycloak'ta izin kümesidir; kod yalnızca yeni işlevle değişir
+    (katalogda izin + haritada uç). Bunun için üyenin işleri de izindir (`*.use`, `*.view`), yönetme okumayı kapsar
+    (`IMPLIES`), kod ve arayüz rol adıyla karar vermez; sistem rolleri kurumca değiştirilmeyen şablondur. `users.role`
     Keycloak'ın izdüşümüdür (yalnızca UsersService yazar, `kc-sync-realms` uzlaştırır).
 
 ---

@@ -4,7 +4,12 @@ from fastapi.routing import APIRoute
 
 from apps.portal_api.api.platform.access_map import ACCESS
 from apps.portal_api.main import create_app
-from hisar_core.permissions import CATALOG
+from hisar_core.permissions import CATALOG, permissions_for_role
+
+# Rolsüz açık uçlar yalnızca kimlik uçları (TL 2026-11-18): kurum üyesinin işleri de izne bağlı ki her rol (misafir,
+# salt okur …) kodsuz tanımlanabilsin. Bu listeye ekleme TL kararıdır.
+IDENTITY_ROUTES = {"GET /tenants/me", "GET /status", "GET /usage/me", "GET /mcp/oauth/callback",
+                   "POST /change-requests/{request_id}/withdraw"}
 
 
 def _flat(routes):
@@ -40,3 +45,17 @@ def test_every_tenant_route_is_declared_and_no_stale_entries():
 
 def test_declared_permissions_exist_in_catalog():
     assert all(p in CATALOG for perms in ACCESS.values() for p in perms)
+
+
+def test_only_identity_routes_are_open_to_any_member():
+    assert {k for k, v in ACCESS.items() if not v} == IDENTITY_ROUTES
+
+
+def test_member_keeps_todays_member_routes():
+    """Davranış: üyenin bugün kullandığı her uç sistem üye rolünün izinleriyle açık; kapanan yalnızca TL kararı."""
+    member = permissions_for_role("member")
+    closed = {k for k, v in ACCESS.items() if not {p.value for p in v} <= member}
+    assert {"GET /users", "PATCH /users/{user_id}", "GET /api-keys", "GET /guardrails"} <= closed
+    for key in ("POST /chat/stream", "GET /assistants", "POST /tasks", "POST /voice/speech", "GET /memory",
+                "POST /mcp/oauth/start", "GET /collections", "GET /models"):
+        assert key not in closed, key

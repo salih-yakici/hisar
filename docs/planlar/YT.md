@@ -95,7 +95,14 @@ Keycloak
   yetki yasağı (`tests/test_permissions.py`). **Uç düzeyi kapı (YT1.j):** erişim haritası
   (`apps/portal_api/api/platform/access_map.py`, 257 kurum ucu; ilk hâli API testleri koşarken her ucun koşulsuz
   istediği izinler ölçülerek), `current_principal` uygular, haritada olmayan uç reddedilir; CI
-  `tests/test_access_map.py`. 94 uç `MEMBER` (kurum üyesine açık) — liste TL kararına.
+  `tests/test_access_map.py`. **Esneklik (TL 2026-11-18: "öneriler uygun … en baştan esnek bir kere yapalım"):**
+  94 `MEMBER` uç kullanım / görme izinlerine bağlandı (`conversations.chat.use`, `studio.assistants.view`,
+  `knowledge.collections.view`, `platform.catalog.view`, `harness.tasks.create`, `harness.memory.personal`,
+  `voice.use`, `connections.links.own`; üye varsayılanı); rolsüz açık yalnızca 5 kimlik ucu. Kullanıcı, API anahtarı
+  ve koruma kuralı listeleri yöneticide (`*.view`); yönetim alanlarına okuma izni (bağlantı, skill, değerlendirme,
+  pazaryeri, sandbox, bildirim adresi) ve `IMPLIES` (yönetme okumayı kapsar). Kod ve arayüz rol adıyla karar vermez:
+  izdüşüm kişinin rolleri ve etkin izinleri; sistem rolleri kurumca değiştirilmeyen şablon (`kc-sync-realms`
+  katalogla eşitler), farklı ihtiyaca kurum kendi rolünü açar (YT2).
 - **YT1 — Kurum başına realm ve rollerin Keycloak'a taşınması.** Realm şablonu, kurum kurulumu, giriş akışı (kurum
   bulma), realm başına doğrulama; sistem rolleri bileşik rol olarak; `users.role` Keycloak'ın izdüşümü olarak kalır
   (TL 2026-11-17: kaynak Keycloak, yalnızca UsersService yazar, `kc-sync-realms` uzlaştırır), `require_role` →

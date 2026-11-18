@@ -32,7 +32,7 @@ class WebhooksService:
         return await self._crypto.seal(secret, secret_context(webhook_id)) if self._crypto else secret
 
     async def list(self, actor: Principal) -> list[Webhook]:
-        actor.require(Perm.WEBHOOKS_MANAGE)
+        actor.require(Perm.WEBHOOKS_VIEW)
         async with self._scope(actor.tenant_id) as uow:
             return await uow.webhooks.list()
 
@@ -92,7 +92,7 @@ class WebhooksService:
             return next(d for d in await uow.webhooks.deliveries(webhook_id, DELIVERY_HISTORY) if d.id == delivery_id)
 
     async def deliveries(self, actor: Principal, webhook_id: UUID) -> list[Delivery]:
-        actor.require(Perm.WEBHOOKS_MANAGE)
+        actor.require(Perm.WEBHOOKS_VIEW)
         async with self._scope(actor.tenant_id) as uow:
             _found(await uow.webhooks.get(webhook_id))
             return await uow.webhooks.deliveries(webhook_id, DELIVERY_HISTORY)

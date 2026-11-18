@@ -33,9 +33,10 @@ async def test_list_and_invite(client, idp, identities, acme):
     assert "yeni@acme.test" in emails and len(emails) == 3
 
 
-async def test_member_can_list_but_not_invite(client, idp, acme):
+async def test_member_can_neither_list_nor_invite(client, idp, acme):
+    """Liste `platform.users.view` (TL 2026-11-18: üye kurumdaki kullanıcıları görmez)."""
     await sign_in(client, idp, claims("kc-member"))
-    assert (await client.get("/users")).status_code == 200
+    assert (await client.get("/users")).status_code == 403
     r = await client.post("/users", json={"email": "x@acme.test"}, headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (403, "forbidden")
 
@@ -65,9 +66,9 @@ async def test_unknown_user_is_404(client, idp, acme):
 async def test_removed_member_loses_access_immediately(client, idp, world, acme):
     member = world.users[acme.id]["kc-member"]
     await sign_in(client, idp, claims("kc-member"))
-    assert (await client.get("/users")).status_code == 200
+    assert (await client.get("/conversations")).status_code == 200
     world.users[acme.id].pop("kc-member")      # admin başka oturumdan sildi
-    assert (await client.get("/users")).status_code == 401
+    assert (await client.get("/conversations")).status_code == 401
     me = (await client.get("/auth/me")).json()
     assert me["tenant"] is None and me["role"] is None
     assert member.id

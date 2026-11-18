@@ -48,12 +48,12 @@ class SkillsService:
             return list((await available_skills(uow, self._platform)).values())
 
     async def list(self, actor: Principal) -> list[TenantSkill]:
-        actor.require(Perm.SKILLS_MANAGE)
+        actor.require(Perm.SKILLS_VIEW)
         async with self._scope(actor.tenant_id) as uow:
             return await uow.skills.list()
 
     async def get(self, actor: Principal, slug: str) -> TenantSkill:
-        actor.require(Perm.SKILLS_MANAGE)
+        actor.require(Perm.SKILLS_VIEW)
         async with self._scope(actor.tenant_id) as uow:
             return _found(await uow.skills.get(slug))
 
@@ -97,7 +97,7 @@ class SkillsService:
 
     # --- yaşam döngüsü --------------------------------------------------------------------------------------
     async def scan(self, actor: Principal, slug: str) -> list[ScanWarning]:
-        actor.require(Perm.SKILLS_MANAGE)
+        actor.require(Perm.SKILLS_VIEW)
         async with self._scope(actor.tenant_id) as uow:
             return scan(_found(await uow.skills.get(slug)).content)
 
@@ -133,13 +133,13 @@ class SkillsService:
         return result
 
     async def versions(self, actor: Principal, slug: str) -> tuple[TenantSkill, list[SkillVersion]]:
-        actor.require(Perm.SKILLS_MANAGE)
+        actor.require(Perm.SKILLS_VIEW)
         async with self._scope(actor.tenant_id) as uow:
             skill = _found(await uow.skills.get(slug))
             return skill, await uow.skills.versions(slug)
 
     async def version(self, actor: Principal, slug: str, version: int) -> SkillVersion:
-        actor.require(Perm.SKILLS_MANAGE)
+        actor.require(Perm.SKILLS_VIEW)
         async with self._scope(actor.tenant_id) as uow:
             _found(await uow.skills.get(slug))
             found = await uow.skills.version(slug, version)
@@ -163,7 +163,7 @@ class SkillsService:
             return _found(await uow.skills.get(slug))
 
     async def usage(self, actor: Principal, slug: str) -> list[SkillUsage]:
-        actor.require(Perm.SKILLS_MANAGE)
+        actor.require(Perm.SKILLS_VIEW)
         async with self._scope(actor.tenant_id) as uow:
             _found(await uow.skills.get(slug))
             return await uow.skills.usage(slug)

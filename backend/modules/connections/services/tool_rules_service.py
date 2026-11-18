@@ -25,7 +25,7 @@ class ToolRulesService:
         self._scope = scope
 
     async def list(self, actor: Principal) -> list[ToolRule]:
-        actor.require(Perm.TOOL_RULES_MANAGE)
+        actor.require(Perm.CONNECTIONS_VIEW)
         async with self._scope(actor.tenant_id) as uow:
             return await uow.tool_rules.list()
 

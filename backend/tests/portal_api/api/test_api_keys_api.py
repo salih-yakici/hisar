@@ -45,9 +45,10 @@ async def test_idempotency_header_replays_without_secret(client, idp, gateway, a
     assert (r.status_code, r.json()["error"]["code"]) == (422, "idempotency_key_reused")
 
 
-async def test_member_reads_but_cannot_create(client, idp, acme):
+async def test_member_neither_reads_nor_creates(client, idp, acme):
+    """Anahtar listesi `platform.api_keys.view` (TL 2026-11-18: üye görmez)."""
     await sign_in(client, idp, claims("kc-acme-member"))
-    assert (await client.get("/api-keys")).status_code == 200
+    assert (await client.get("/api-keys")).status_code == 403
     r = await client.post("/api-keys", json={"name": "x"}, headers=CSRF)
     assert r.json()["error"]["code"] == "forbidden"
 

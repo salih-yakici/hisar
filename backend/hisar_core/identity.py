@@ -5,10 +5,11 @@ Alt katmanlar kimliğin nereden geldiğini bilmez, yalnızca Principal görür
 """
 from dataclasses import dataclass
 from enum import StrEnum
+from functools import cached_property
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from hisar_core.permissions import Perm, permissions_for_role
+from hisar_core.permissions import Perm, expand, permissions_for_role
 
 
 class Actor(StrEnum):
@@ -34,10 +35,10 @@ class Principal:
     # (`hisar_core.permissions.CATALOG`) — davranış rol denetimiyle birebir aynı.
     permissions: frozenset[str] | None = None
 
-    @property
+    @cached_property
     def perms(self) -> frozenset[str]:
         if self.permissions is not None:
-            return self.permissions
+            return expand(self.permissions)
         return permissions_for_role(self.role.value if self.role else None)
 
     def can(self, permission: Perm) -> bool:

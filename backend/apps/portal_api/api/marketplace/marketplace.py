@@ -13,7 +13,6 @@ from pydantic import BaseModel, Field
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.dependencies import get_marketplace
 from hisar_core.identity import Principal
-from hisar_core.permissions import Perm
 from modules.marketplace.contract import Installation, Marketplace, PackageCard
 
 router = APIRouter(prefix="/marketplace")
@@ -72,57 +71,52 @@ def _installation(i: Installation) -> InstallationOut:
                            created_at=i.created_at, updated_at=i.updated_at)
 
 
-def _admin(principal: Principal) -> Principal:
-    principal.require(Perm.MARKETPLACE_MANAGE)
-    return principal
-
-
 @router.get("/packages", response_model=list[PackageOut])
 async def packages(principal: Principal = Depends(current_principal),
                    svc: Marketplace = Depends(get_marketplace)):
-    return [_package(c) for c in await svc.list(_admin(principal).tenant_id)]
+    return [_package(c) for c in await svc.list(principal.tenant_id)]
 
 
 @router.get("/packages/{package}", response_model=PackageOut)
 async def package(package: str, principal: Principal = Depends(current_principal),
                   svc: Marketplace = Depends(get_marketplace)):
-    return _package(await svc.get(_admin(principal).tenant_id, package))
+    return _package(await svc.get(principal.tenant_id, package))
 
 
 @router.get("/installations", response_model=list[InstallationOut])
 async def installations(principal: Principal = Depends(current_principal),
                         svc: Marketplace = Depends(get_marketplace)):
-    return [_installation(i) for i in await svc.installations(_admin(principal).tenant_id)]
+    return [_installation(i) for i in await svc.installations(principal.tenant_id)]
 
 
 @router.post("/installations", response_model=InstallationOut, status_code=201)
 async def install(body: InstallIn, principal: Principal = Depends(current_principal),
                   svc: Marketplace = Depends(get_marketplace)):
-    p = _admin(principal)
+    p = principal
     return _installation(await svc.install(p.tenant_id, body.package, body.slug, body.config, p.subject))
 
 
 @router.get("/installations/{slug}", response_model=InstallationOut)
 async def installation(slug: str, principal: Principal = Depends(current_principal),
                        svc: Marketplace = Depends(get_marketplace)):
-    return _installation(await svc.installation(_admin(principal).tenant_id, slug))
+    return _installation(await svc.installation(principal.tenant_id, slug))
 
 
 @router.put("/installations/{slug}/config", response_model=InstallationOut)
 async def configure(slug: str, body: ConfigIn, principal: Principal = Depends(current_principal),
                     svc: Marketplace = Depends(get_marketplace)):
-    return _installation(await svc.configure(_admin(principal).tenant_id, slug, body.config))
+    return _installation(await svc.configure(principal.tenant_id, slug, body.config))
 
 
 @router.post("/installations/{slug}/upgrade", response_model=InstallationOut)
 async def upgrade(slug: str, body: UpgradeIn, principal: Principal = Depends(current_principal),
                   svc: Marketplace = Depends(get_marketplace)):
     """Son görünür sürüme; değerler yeni şemayla doğrulanır, geçersizse hiçbir şey değişmez (`config_invalid`)."""
-    return _installation(await svc.upgrade(_admin(principal).tenant_id, slug, body.config))
+    return _installation(await svc.upgrade(principal.tenant_id, slug, body.config))
 
 
 @router.delete("/installations/{slug}", status_code=204)
 async def remove(slug: str, principal: Principal = Depends(current_principal),
                  svc: Marketplace = Depends(get_marketplace)):
-    await svc.remove(_admin(principal).tenant_id, slug)
+    await svc.remove(principal.tenant_id, slug)
     return Response(status_code=204)

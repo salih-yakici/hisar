@@ -64,7 +64,7 @@ class EvaluationService:
         self._job_app, self._suggest_batch = job_app, suggest_batch
 
     async def cases(self, actor: Principal, assistant_id: UUID) -> list[EvalCase]:
-        actor.require(Perm.EVALUATION_MANAGE)
+        actor.require(Perm.EVALUATION_VIEW)
         async with self._scope(actor.tenant_id) as unit:
             await _assistant(unit, assistant_id)
             return await unit.evals.cases(assistant_id)
@@ -174,19 +174,19 @@ class EvaluationService:
         return Recording(case, reply.answer, reply.steps, truncated)
 
     async def mock_tools(self, actor: Principal, assistant_id: UUID) -> list[dict]:
-        actor.require(Perm.EVALUATION_MANAGE)
+        actor.require(Perm.EVALUATION_VIEW)
         async with self._scope(actor.tenant_id) as unit:
             await _assistant(unit, assistant_id)
             return await unit.evals.mock_tools(assistant_id)
 
     async def runs(self, actor: Principal, assistant_id: UUID) -> list[EvalRun]:
-        actor.require(Perm.EVALUATION_MANAGE)
+        actor.require(Perm.EVALUATION_VIEW)
         async with self._scope(actor.tenant_id) as unit:
             await _assistant(unit, assistant_id)
             return await unit.evals.runs(assistant_id, RUN_HISTORY)
 
     async def detail(self, actor: Principal, assistant_id: UUID, run_id: UUID) -> RunDetail:
-        actor.require(Perm.EVALUATION_MANAGE)
+        actor.require(Perm.EVALUATION_VIEW)
         async with self._scope(actor.tenant_id) as unit:
             run = await unit.evals.run(run_id)
             if run is None or run.assistant_id != assistant_id:

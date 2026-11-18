@@ -53,7 +53,7 @@ class McpService:
                 if not c.dev_only or (c.url and urlsplit(c.url).hostname in self._dev_hosts)]
 
     async def list(self, actor: Principal) -> list[McpConnection]:
-        actor.require(Perm.CONNECTIONS_MANAGE)
+        actor.require(Perm.CONNECTIONS_VIEW)
         async with self._scope(actor.tenant_id) as uow:
             return await uow.mcp.list()
 
@@ -177,7 +177,7 @@ class McpService:
         return approved
 
     async def tools(self, actor: Principal, connection_id: UUID) -> tuple[McpConnection, list[McpTool]]:
-        actor.require(Perm.CONNECTIONS_MANAGE)
+        actor.require(Perm.CONNECTIONS_VIEW)
         async with self._scope(actor.tenant_id) as uow:
             connection = _found(await uow.mcp.get(connection_id))
         if connection.status != "approved":

@@ -123,7 +123,7 @@ class ApiConnectionsService:
         return await self._probe(actor, created, False)          # özel bağlantı: operatör onayı (ADR-021)
 
     async def detail(self, actor: Principal, connection_id: UUID) -> ApiDetail:
-        actor.require(Perm.CONNECTIONS_MANAGE)
+        actor.require(Perm.CONNECTIONS_VIEW)
         async with self._scope(actor.tenant_id) as uow:
             connection = await uow.mcp.get(connection_id)
             info = await uow.api_connections.get(connection_id) if connection else None
