@@ -13264,6 +13264,14 @@
             "title": "Id",
             "type": "string"
           },
+          "permissions": {
+            "description": "Etkin izinler (Keycloak'ın izdüşümü, kapsananlar dahil)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Permissions",
+            "type": "array"
+          },
           "role": {
             "$ref": "#/components/schemas/Role"
           }
@@ -13272,7 +13280,8 @@
           "id",
           "email",
           "role",
-          "groups"
+          "groups",
+          "permissions"
         ],
         "title": "UserOut",
         "type": "object"

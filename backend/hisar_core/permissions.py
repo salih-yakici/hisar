@@ -200,12 +200,3 @@ def permissions_for_role(role: str | None) -> frozenset[str]:
     if not role:
         return frozenset()
     return expand(p.value for p, info in CATALOG.items() if role in info.roles)
-
-
-def role_can(role: object, permission: Perm) -> bool:
-    """Kayıtlı kullanıcının (oturumu olmayan: görev sahibi, bildirim alıcısı) sistem rolü bu izni veriyor mu. YT1'de
-    kullanıcının Keycloak rollerinden okunur."""
-    value = getattr(role, "value", role)
-    return permission.value in permissions_for_role(str(value) if value else None)
-
-

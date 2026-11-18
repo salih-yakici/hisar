@@ -13,7 +13,8 @@ router = APIRouter(prefix="/users")
 
 
 def _out(u: User) -> UserOut:
-    return UserOut(id=u.id, email=u.email, role=u.role, groups=list(u.groups))
+    return UserOut(id=u.id, email=u.email, role=u.role, groups=list(u.groups),
+                   permissions=sorted(u.effective_permissions))
 
 
 @router.get("", response_model=list[UserOut])

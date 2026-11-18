@@ -43,9 +43,9 @@ class ToolRulesService:
             admins = {str(a[0]) for a in await uow.approvals.admins()}
             if len(admins) < 2:
                 raise AppError("four_eyes_needs_two_admins", 409,
-                               "İkinci kişi onaylar için kurumda en az iki yönetici (owner/admin) olmalı")
+                               "İkinci kişi onaylar için kurumda onay yetkisi olan en az iki kişi olmalı")
             if any(a not in admins for a in clean.approvers):
-                raise AppError("tool_rule_invalid", 422, "Onaylayıcı kurumun yöneticilerinden (owner/admin) olmalı")
+                raise AppError("tool_rule_invalid", 422, "Onaylayıcı onay yetkisi olan biri olmalı")
         schema = catalog[clean.tool].input_schema if clean.tool in catalog else None
         return clean, connection.id, schema_warnings(clean, schema)
 

@@ -9,13 +9,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
+from hisar_core.permissions import Perm, expand, permissions_for_role
 from modules.platform.contract import User
 
-_COLUMNS = "id, tenant_id, idp_subject, email, role, groups"
+_COLUMNS = "id, tenant_id, idp_subject, email, role, groups, permissions"
 
 
 def _user(row) -> User:
-    return User(row.id, row.tenant_id, row.idp_subject, row.email, Role(row.role), tuple(row.groups))
+    return User(row.id, row.tenant_id, row.idp_subject, row.email, Role(row.role), tuple(row.groups),
+                frozenset(row.permissions))
 
 
 class PgMemberCheck:
@@ -54,6 +56,18 @@ class PgUserRepository:
         )
         return [_user(r) for r in rows]
 
+    async def with_permission(self, permission: Perm) -> list[User]:
+        """İzni olanlar (etkin izinler genişletilmiş saklanır; onaylayıcı adayları, bildirim alıcıları)."""
+        rows = await self._s.execute(
+            text(f"SELECT {_COLUMNS} FROM users WHERE tenant_id = :t AND :p = ANY(permissions) ORDER BY created_at"),
+            {"t": self._tenant_id, "p": permission.value},
+        )
+        return [_user(r) for r in rows]
+
+    async def set_permissions(self, user_id: UUID, permissions: frozenset[str]) -> None:
+        await self._s.execute(text("UPDATE users SET permissions = :p WHERE tenant_id = :t AND id = :id"),
+                              {"t": self._tenant_id, "id": user_id, "p": sorted(expand(permissions))})
+
     async def lock_owners(self) -> int:
         rows = await self._s.execute(
             text("SELECT id FROM users WHERE tenant_id = :t AND role = 'owner' FOR UPDATE"), {"t": self._tenant_id}
@@ -64,9 +78,11 @@ class PgUserRepository:
         try:
             async with self._s.begin_nested():
                 row = (await self._s.execute(
-                    text(f"""INSERT INTO users (tenant_id, idp_subject, email, role, groups)
-                             VALUES (:t, :s, :e, :r, :g) RETURNING {_COLUMNS}"""),
-                    {"t": self._tenant_id, "s": subject, "e": email, "r": role.value, "g": list(groups)},
+                    text(f"""INSERT INTO users (tenant_id, idp_subject, email, role, groups, permissions)
+                             VALUES (:t, :s, :e, :r, :g, :p) RETURNING {_COLUMNS}"""),
+                    # İlk değer sistem rolünün varsayılanı; Keycloak'taki gerçek hâli giriş ve uzlaştırma yazar
+                    {"t": self._tenant_id, "s": subject, "e": email, "r": role.value, "g": list(groups),
+                     "p": sorted(permissions_for_role(role.value))},
                 )).one()
         except IntegrityError as exc:
             constraint = str(exc.orig)
@@ -95,11 +111,17 @@ class PgUserRepository:
         await self._s.execute(text("DELETE FROM users WHERE tenant_id = :t AND id = :id"),
                               {"t": self._tenant_id, "id": user_id})
 
-    async def touch_login(self, subject: str, email: str) -> User | None:
+    async def touch_login(self, subject: str, email: str, permissions: frozenset[str] | None = None) -> User | None:
+        if permissions is None:
+            return await self._one(
+                f"""UPDATE users SET email = :e, last_login_at = now()
+                    WHERE tenant_id = :t AND idp_subject = :s RETURNING {_COLUMNS}""",
+                s=subject, e=email,
+            )
         return await self._one(
-            f"""UPDATE users SET email = :e, last_login_at = now()
+            f"""UPDATE users SET email = :e, last_login_at = now(), permissions = :p
                 WHERE tenant_id = :t AND idp_subject = :s RETURNING {_COLUMNS}""",
-            s=subject, e=email,
+            s=subject, e=email, p=sorted(expand(permissions)),
         )
 
     async def _one(self, sql: str, **params) -> User | None:

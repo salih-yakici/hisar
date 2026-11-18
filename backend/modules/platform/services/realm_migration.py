@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from uuid import UUID
 
 from hisar_core.identity import Role
+from hisar_core.permissions import expand
 from modules.platform.domain.sso import idp_alias
 from modules.platform.ports import LegacyIdentityUsers, PlatformScope, TenantRealms
 
@@ -90,9 +91,9 @@ class RealmMigration:
 
 
 class RoleProjection:
-    """`users.role` Keycloak'ın izdüşümü (TL 2026-11-17): rolün kaynağı kurum realm'indeki sistem rolü; alanı yalnızca
-    UsersService yazar (önce Keycloak). Uzlaştırma (kc-sync-realms) farkı Keycloak'a göre düzeltir ve raporlar.
-    Keycloak'ta sistem rolü olmayan üye (taşınmamış) dokunulmadan bırakılır."""
+    """`users.role` ve `users.permissions` Keycloak'ın izdüşümü (TL 2026-11-17 / 2026-11-18): kaynak kurum
+    realm'indeki roller; alanları giriş ve UsersService yazar (önce Keycloak). Uzlaştırma (kc-sync-realms) farkı
+    Keycloak'a göre düzeltir ve raporlar. Keycloak'ta sistem rolü olmayan üye (taşınmamış) dokunulmadan bırakılır."""
 
     ORDER = (Role.OWNER.value, Role.ADMIN.value, Role.MEMBER.value)      # en yetkiliden
 
@@ -105,10 +106,18 @@ class RoleProjection:
         async with self._scope(tenant_id) as uow:
             for user in await uow.users.list():
                 wanted = roles.get(user.subject)
-                if wanted and wanted != user.role.value:
+                if wanted is None:
+                    continue                    # Keycloak'ta sistem rolü yok (taşınmamış): dokunulmaz
+                if wanted != user.role.value:
                     await uow.users.update(user.id, Role(wanted), user.groups)
                     await uow.audit.append("user.role_reconciled", resource=str(user.id), actor_type="system",
                                            detail={"role": wanted, "from_role": user.role.value})
                     changes.append(f"rol: {user.role.value} → {wanted}")
+                # Etkin izinler (kurum rolleri, gruplar, katalogdaki yeni izinler); fark sayısı raporlanır, değer yok
+                permissions, before = expand(await self._realms.effective_permissions(slug, user.subject)), \
+                    user.effective_permissions
+                if permissions != before:
+                    await uow.users.set_permissions(user.id, permissions)
+                    changes.append(f"izin: +{len(permissions - before)} -{len(before - permissions)}")
         return changes
 

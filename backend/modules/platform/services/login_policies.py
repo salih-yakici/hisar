@@ -31,7 +31,9 @@ class TenantMembership:
             tenant_id = None     # kurum realm'inin iddiası üyelikle uyuşmuyor: hiçbir kuruma bağlanmaz (YT1)
         if tenant_id is not None:
             async with self._scope(tenant_id) as uow:
-                user = await uow.users.touch_login(claims.subject, claims.email)
+                # Kurum realm'iyle girişte belirteçteki etkin izinler izdüşüme (oturumu olmayan kararlar için)
+                user = await uow.users.touch_login(claims.subject, claims.email,
+                                                   frozenset(claims.permissions) if claims.realm else None)
                 if user is None:
                     tenant_id = None   # izdüşüm ile tablo ayrışmışsa güvenli taraf: kiracısız
                 else:

@@ -58,6 +58,7 @@ class UserOut(BaseModel):
     email: str
     role: Role
     groups: list[str]
+    permissions: list[str] = Field(description="Etkin izinler (Keycloak'ın izdüşümü, kapsananlar dahil)")
 
 
 class UserInviteIn(BaseModel):

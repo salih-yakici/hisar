@@ -46,6 +46,10 @@ class TenantRealms(Protocol):
 
     async def has_user(self, slug: str, subject: str) -> bool: ...
 
+    async def effective_permissions(self, slug: str, subject: str) -> frozenset[str]:
+        """Kişinin realm'deki etkin izinleri (uzlaştırma: `users.permissions`)."""
+        ...
+
     async def system_roles(self, slug: str, roles: tuple[str, ...]) -> dict[str, str]:
         """Sistem rolü olan hesaplar: `sub` → rol; `roles` en yetkiliden başlar (çakışmada o kazanır)."""
         ...
@@ -150,6 +154,10 @@ class IdentityUsers(Protocol):
 
     async def set_role(self, slug: str, subject: str, role: str) -> bool:
         """Tek sistem rolü (`rol:<role>`); değiştiyse oturumları kapanır (izinler belirteçte). Değişti mi."""
+        ...
+
+    async def effective_permissions(self, slug: str, subject: str) -> frozenset[str]:
+        """Kişinin realm'deki etkin izinleri (rolleri ve grupları üzerinden; Keycloak çözer)."""
         ...
 
     async def send_setup_email(self, slug: str, subject: str) -> None:

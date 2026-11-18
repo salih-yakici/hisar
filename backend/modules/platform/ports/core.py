@@ -12,6 +12,7 @@ from uuid import UUID
 from hisar_core.identity import Role
 from hisar_core.jobs import Events, Jobs
 from hisar_core.limits import Limit, LimitsService
+from hisar_core.permissions import Perm
 from modules.conversations.contract import QuestionSettings
 from modules.platform.contract import (
     Approvals,
@@ -136,13 +137,18 @@ class UserRepository(Protocol):
     async def delete(self, user_id: UUID) -> None: ...
     async def set_subject(self, user_id: UUID, subject: str) -> None: ...
     async def with_role(self, role: Role) -> list[User]: ...
+    async def with_permission(self, permission: Perm) -> list[User]: ...
+    async def set_permissions(self, user_id: UUID, permissions: frozenset[str]) -> None:
+        """Etkin izinleri yazar (genişletilmiş saklanır; kaynak Keycloak)."""
+        ...
 
     async def lock_owners(self) -> int:
         """Owner satırlarını işlem sonuna dek kilitler, sayıyı döner (son owner yarışı, Y4)."""
         ...
 
-    async def touch_login(self, subject: str, email: str) -> User | None:
-        """Giriş anını yazar. Satır yoksa OLUŞTURMAZ: üyelik yalnızca davetle (ADR-015)."""
+    async def touch_login(self, subject: str, email: str, permissions: frozenset[str] | None = None) -> User | None:
+        """Giriş anını (ve kurum realm'iyle girişte belirteçteki etkin izinleri) yazar. Satır yoksa OLUŞTURMAZ:
+        üyelik yalnızca davetle (ADR-015)."""
         ...
 
 

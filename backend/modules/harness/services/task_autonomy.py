@@ -15,7 +15,7 @@ from hisar_core import metrics
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
-from hisar_core.permissions import Perm, role_can
+from hisar_core.permissions import Perm
 from modules.harness.domain.autonomy import GateCheck, first_failure, passed
 from modules.harness.domain.tasks import AUTONOMOUS, FULL
 from modules.harness.ports import TaskScope
@@ -59,7 +59,7 @@ class TaskAutonomyService:
             if not passed(checks):
                 raise AppError("task_autonomy_gate", 409, first_failure(checks) or "Kapı tutmuyor")
             needed = Perm.TASK_FULL_AUTONOMY if level == FULL else Perm.TASK_AUTONOMY
-            if not [u for u in await uow.users.list() if role_can(u.role, needed) and u.subject != actor.subject]:
+            if not [u for u in await uow.users.list() if u.can(needed) and u.subject != actor.subject]:
                 raise AppError("four_eyes_needs_two_admins", 409,
                                "Kademe 4'ü isteyenden başka bir kurum sahibi onaylamalı; kurumda başka sahip yok"
                                if level == FULL else

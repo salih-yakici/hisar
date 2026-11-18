@@ -15,7 +15,7 @@ from uuid import UUID
 from hisar_core import metrics
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
-from hisar_core.permissions import Perm, role_can
+from hisar_core.permissions import Perm
 from modules.harness.domain.autonomy import first_failure, passed
 from modules.harness.domain.tasks import AUTONOMOUS, AgentTask
 from modules.harness.ports import TaskRunStarter, TaskScheduler, TaskScope
@@ -36,7 +36,7 @@ async def owner_key(uow, task: AgentTask, task_key: TaskKey, level: int) -> str 
         return None
     limits = await uow.effective_limits()       # OT O4: görev bütçesi LiteLLM anahtarının kendi sınırlarında
     return await task_key(owner.tenant_id, team, tenant.slug, owner.subject, owner.groups,
-                          role_can(owner.role, Perm.CONTENT_VIEW_ALL), task.id, level,
+                          owner.can(Perm.CONTENT_VIEW_ALL), task.id, level,
                           tpm=limits[Limit.TASK_TPM], max_spend_cents=limits[Limit.TASK_RUN_MAX_SPEND_CENTS])
 
 
@@ -76,7 +76,7 @@ class TaskFire:
                                          "assistant_unpublished")
             if assistant.archived_at is not None:
                 return await self._pause(uow, task, "Asistan arşivde", "assistant_archived")
-            if not can_use(role_can(owner.role, Perm.CONTENT_VIEW_ALL), owner.groups, assistant.allowed_groups):
+            if not can_use(owner.can(Perm.CONTENT_VIEW_ALL), owner.groups, assistant.allowed_groups):
                 return await self._pause(uow, task, "Görevin sahibi bu asistanı artık kullanamıyor",
                                          "access_lost")
             if [a for a in await uow.tasks.awaiting(task.owner_subject) if a.task_id == task.id]:

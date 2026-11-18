@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from testcontainers.community.postgres import PostgresContainer
 
 from hisar_core.db import make_engine, tenant_session
+from hisar_core.permissions import permissions_for_role
 
 BACKEND = Path(__file__).resolve().parents[2]
 INIT_DIR = BACKEND.parent / "infra" / "postgres" / "init"
@@ -133,9 +134,10 @@ async def _seed_tenant(sessions, slug: str) -> dict:
             {"id": ids["tenant"], "slug": slug, "org": f"org-{slug}"},
         )
         await s.execute(
-            text("INSERT INTO users (id, tenant_id, idp_subject, email, role) "
-                 "VALUES (:id, :t, :sub, :email, 'owner')"),
-            {"id": ids["user"], "t": ids["tenant"], "sub": f"kc-{slug}", "email": f"admin@{slug}.test"},
+            text("INSERT INTO users (id, tenant_id, idp_subject, email, role, permissions) "
+                 "VALUES (:id, :t, :sub, :email, 'owner', :p)"),
+            {"id": ids["user"], "t": ids["tenant"], "sub": f"kc-{slug}", "email": f"admin@{slug}.test",
+             "p": sorted(permissions_for_role("owner"))},
         )
         await s.execute(
             text("INSERT INTO collections (id, tenant_id, name) VALUES (:id, :t, 'Sözleşmeler')"),

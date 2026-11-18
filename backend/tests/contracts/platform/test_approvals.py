@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
+from hisar_core.permissions import permissions_for_role
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.contract import Approvals, Notice, PendingApproval, Proposal
 from tests.contracts.platform.fakes import FakeApprovals
@@ -74,10 +75,11 @@ async def scope(request, app_engine, owner_engine, tenants):
                     await s.execute(text("DELETE FROM users WHERE tenant_id = :t AND idp_subject LIKE 'kc-ikinci-%'"),
                                     {"t": tenant_id})
                     if with_second:
-                        await s.execute(text("""INSERT INTO users (id, tenant_id, idp_subject, email, role)
-                                                VALUES (:id, :t, :sub, :em, 'admin')"""),
+                        await s.execute(text("""INSERT INTO users (id, tenant_id, idp_subject, email, role,
+                                                                   permissions)
+                                                VALUES (:id, :t, :sub, :em, 'admin', :p)"""),
                                         {"id": second["id"], "t": tenant_id, "sub": second["sub"],
-                                         "em": f"{second['sub']}@test"})
+                                         "em": f"{second['sub']}@test", "p": sorted(permissions_for_role("admin"))})
                     # Başlangıç: bütün bayraklar kapalı (satır silinmez; başka testlerin tohum verisi)
                     await s.execute(text("UPDATE tenant_approval_rules SET publish = false, write = false, "
                                          "skills = false, rules = false WHERE tenant_id = :t"), {"t": tenant_id})

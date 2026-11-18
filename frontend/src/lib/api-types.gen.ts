@@ -9076,6 +9076,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Permissions
+             * @description Etkin izinler (Keycloak'ın izdüşümü, kapsananlar dahil)
+             */
+            permissions: string[];
             role: components["schemas"]["Role"];
         };
         /** UserUpdateIn */

@@ -4,12 +4,14 @@ import re
 from pathlib import Path
 
 from hisar_core.identity import Actor, Principal, Role
-from hisar_core.permissions import CATALOG, IMPLIES, SYSTEM_ROLES, Perm, expand, permissions_for_role, role_can
+from hisar_core.permissions import CATALOG, IMPLIES, SYSTEM_ROLES, Perm, expand, permissions_for_role
 
 BACKEND = Path(__file__).resolve().parents[1]
 CODE = [f for d in ("apps", "modules") for f in (BACKEND / d).rglob("*.py")]
 # Rolün veri olarak kullanıldığı yerler (atama, kayıt, bildirim alıcısı) — yetki kararı değil
 ROLE_DATA = re.compile(r"\.role\s+(?:in|not in|==|!=|is|is not)\s+\(?\s*Role\.")
+# Rol adıyla yetki: rol listesine göre süzen sorgu, rolden izin türetme (izdüşüm `users.permissions` kullanılır)
+ROLE_AUTH = re.compile(r"role_can\(|role\s*=\s*ANY\(|role\s+IN\s*\(")
 
 
 def test_every_permission_is_described_and_has_system_defaults():
@@ -28,7 +30,7 @@ def test_every_permission_is_used_in_code():
 def test_no_role_name_authorization_left():
     """Yetki `require(Perm…)` / `can(Perm…)` ile; `require_role` ve rol adı karşılaştırması geri gelmez."""
     bad = [f"{f.relative_to(BACKEND)}:{i}" for f in CODE for i, line in enumerate(f.read_text().splitlines(), 1)
-           if "require_role(" in line or ROLE_DATA.search(line)]
+           if "require_role(" in line or ROLE_DATA.search(line) or ROLE_AUTH.search(line)]
     assert not bad, bad
 
 
@@ -50,7 +52,20 @@ def test_principal_permissions_from_token_override_role():
     assert not member.can(Perm.ASSISTANTS_MANAGE)
     granted = Principal(t, Actor.USER, "u", Role.MEMBER, permissions=frozenset({Perm.ASSISTANTS_MANAGE.value}))
     assert granted.can(Perm.ASSISTANTS_MANAGE) and not granted.can(Perm.ASSISTANTS_PUBLISH)
-    assert role_can(Role.ADMIN, Perm.APPROVALS_REVIEW) and not role_can("member", Perm.APPROVALS_REVIEW)
+
+
+def test_user_decides_by_projected_permissions_not_role():
+    """Oturumu olmayan karar (görev sahibi, onaylayıcı) kişinin etkin izinlerine bakar: kurum rolüyle izin almış
+    üye yetkili, izni alınmış yönetici değil (TL 2026-11-18)."""
+    import uuid
+
+    from modules.platform.contract import User
+    t = uuid.uuid4()
+    member = User(uuid.uuid4(), t, "u", "u@x", Role.MEMBER, (), frozenset({Perm.APPROVALS_REVIEW.value}))
+    admin = User(uuid.uuid4(), t, "a", "a@x", Role.ADMIN, (), frozenset())
+    assert member.can(Perm.APPROVALS_REVIEW) and not admin.can(Perm.APPROVALS_REVIEW)
+    legacy = User(uuid.uuid4(), t, "l", "l@x", Role.ADMIN, ())          # izdüşüm yazılmamış: sistem varsayılanı
+    assert legacy.can(Perm.APPROVALS_REVIEW)
 
 
 def test_manage_implies_view():

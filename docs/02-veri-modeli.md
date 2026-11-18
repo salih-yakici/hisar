@@ -94,8 +94,11 @@ anahtarda yok — kullanıcı girdisi yol olmasın).
 kiracı tarar; her kiracının dokümanları kendi RLS bağlamında okunur, RLS atlanmaz. Eski sürümün nesnesi yeni sürüm `ready`
 olunca silinir.
 
-Parola tutulmaz — kimlik Keycloak'ta (ADR-013). `users.role` ve `users.groups`
-doğruluk kaynağıdır; Keycloak yalnızca kimliği doğrular (ADR-014 notu).
+Parola tutulmaz — kimlik Keycloak'ta (ADR-013). Rol ve izin Keycloak'ta (YT, ADR-092): `users.role` (sistem rolü)
+ve `users.permissions` (etkin izinler, kapsananlar dahil; göç 0101) onun izdüşümüdür. Oturumu olmayan kararlar
+(görev sahibinin yetkisi, onaylayıcı adayları) `users.permissions`'a bakar, role değil. Yazan: giriş (belirteçteki
+izinler), UsersService (rol değişince Keycloak'tan), `kc-sync-realms` (uzlaştırma). `users.groups` portal / SSO
+grupları.
 
 ## Kiracılar arası dizin (ADR-014)
 
@@ -564,7 +567,7 @@ Yazılan olaylar (security Z12):
 | `tenant.suspended` / `tenant.reactivated` | Askıya alma | — |
 | `auth.login` / `auth.logout` | Kiracıya giriş/çıkış (`detail.ip`); Keycloak arka kanal çıkışı `detail.via = backchannel` (Y11) | kullanıcı |
 | `user.invited` / `user.updated` / `user.removed` | Kullanıcı yönetimi; `user.updated` eski rolü `detail.from_role` (Y11) | işlemi yapan (`detail.by` da) |
-| `user.role_reconciled` | `users.role` izdüşümü Keycloak'taki sistem rolüne göre düzeltildi (`kc-sync-realms`; YT1) | sistem |
+| `user.role_reconciled` | `users.role` izdüşümü Keycloak'taki sistem rolüne göre düzeltildi (`kc-sync-realms`; YT1; izin farkı rapora yazılır, denetime değil) | sistem |
 | `api_key.created` / `api_key.deleted` | Anahtar yönetimi | işlemi yapan (`detail.by` da) |
 | `task.result_emailed` | Görev sonucu sahibine e-postayla gitti (`run_id`, `chars`; metin yok, TB3) | — |
 | `assistant.eval_set_saved` / `assistant.eval_started` | Değerlendirme seti kaydı (soru sayısı) / koşu (`run_id`, taslak mı) — içerik yazılmaz | — (`detail.by`) |

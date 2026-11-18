@@ -214,9 +214,11 @@ class KeycloakRealms(RealmUserOps):
                 await self._call("DELETE", path, json=drop)
             if add or drop:
                 changes.append(f"{name}: +{len(add)} -{len(drop)}")
+        # Varsayılan rol (SSO'yla katılan, davetsiz gelen): ilk kurulumda rol:member; kurum kendi rolünü varsayılan
+        # yaptıysa (YT2, ör. misafir) eşitleme ona dokunmaz — yalnızca hiç `rol:*` varsayılan yoksa ekler
         default = f"default-roles-{realm}"
         dpath = f"/realms/{realm}/roles/{default}/composites"
-        if f"{SYSTEM_ROLE_PREFIX}member" not in {r["name"] for r in (await self._call("GET", dpath)).json()}:
+        if not any(r["name"].startswith(SYSTEM_ROLE_PREFIX) for r in (await self._call("GET", dpath)).json()):
             await self._call("POST", dpath, json=[roles[f"{SYSTEM_ROLE_PREFIX}member"]])
             changes.append("varsayılan rol: rol:member")
         return changes

@@ -15,6 +15,7 @@ from collections.abc import Awaitable, Callable
 import httpx
 
 from hisar_core.errors import AppError
+from hisar_core.permissions import ALL
 
 log = logging.getLogger(__name__)
 PORTAL_CLIENT = "hisar-portal"
@@ -95,6 +96,16 @@ class RealmUserOps:
         if changed:
             await self.logout(slug, subject)
         return changed
+
+    async def effective_permissions(self, slug: str, subject: str) -> frozenset[str]:
+        """Kişinin realm'deki etkin izinleri (doğrudan, bileşik, varsayılan ve grup rolleri; Keycloak çözer). Yalnızca
+        katalogdaki izinler; bileşik rol adları (`rol:*`) düşer."""
+        realm = realm_of(slug)
+        cid = await self._portal_client(realm)
+        page = await self._admin(realm, "GET", f"/realms/{realm}/users/{subject}/role-mappings/clients/{cid}/composite",
+                                 ok=(200, 404))
+        names = {r["name"] for r in page.json()} if page.status_code == 200 else set()
+        return frozenset(names & ALL)
 
     async def logout(self, slug: str, subject: str) -> None:
         realm = realm_of(slug)

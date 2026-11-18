@@ -7,7 +7,7 @@ from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
-from hisar_core.permissions import Perm, role_can
+from hisar_core.permissions import Perm
 from modules.platform.contract import (
     ApprovalRules,
     ChangeRequest,
@@ -236,7 +236,7 @@ class AssistantPublishingService:
                                            **({"four_eyes_bypass": True} if four_eyes.any else {})})
             if four_eyes.any:                # diğer yöneticilere e-posta, geri dönüşle aynı transaction'da
                 for u in await uow.users.list():
-                    if role_can(u.role, Perm.APPROVALS_REVIEW) and u.subject != actor.subject:
+                    if u.can(Perm.APPROVALS_REVIEW) and u.subject != actor.subject:
                         await uow.jobs.enqueue(notify_job(actor.tenant_id, Notice.RESTORE_NOTICE,
                                                           f"{assistant_id}:{version}", u.id))
             restored = found(await uow.assistants.get(assistant_id))

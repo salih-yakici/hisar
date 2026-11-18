@@ -1,5 +1,6 @@
 """YT1 §6: üyeler aynı kimlikle kurum realm'ine taşınır; yedek silmeden önce; yeniden uygulanabilir; geri alma."""
 from hisar_core.identity import Role
+from hisar_core.permissions import Perm, permissions_for_role
 from modules.platform.services.realm_migration import RealmMigration, portable
 from tests.portal_api.fakes import FakeWorld
 
@@ -25,6 +26,9 @@ class FakeRealms:
     async def import_user(self, slug, rep):
         assert (slug, rep["id"]) not in self.users
         self.users[(slug, rep["id"])] = rep
+
+    async def effective_permissions(self, slug, subject):
+        return permissions_for_role(self.roles.get(subject)) | getattr(self, "extra", {}).get(subject, frozenset())
 
     async def set_role(self, slug, subject, role):
         self.roles[subject] = role
@@ -122,13 +126,33 @@ async def test_role_projection_follows_keycloak_and_skips_unmigrated():
 
     async def system_roles(slug, order):
         assert order[0] == "owner"
-        return {"kc-owner": "owner", "kc-member": "admin"}           # rol Keycloak'ta değiştirilmiş
+        return dict(realms.roles)
     realms.system_roles = system_roles
+    realms.roles = {"kc-owner": "owner", "kc-member": "admin"}         # rol Keycloak'ta değiştirilmiş
+    gained = len(permissions_for_role("admin") - permissions_for_role("member"))
     changes = await RoleProjection(world, realms).reconcile(t.id, "acme")
     users = world.users[t.id]
-    assert changes == ["rol: member → admin"] and users["kc-member"].role is Role.ADMIN
-    assert users["kc-eski"].role is Role.ADMIN and world.audit[-1][1] == "user.role_reconciled"
+    assert changes == ["rol: member → admin", f"izin: +{gained} -0"] and users["kc-member"].role is Role.ADMIN
+    assert users["kc-member"].can(Perm.APPROVALS_REVIEW)
+    assert users["kc-eski"].role is Role.ADMIN and users["kc-eski"].permissions is None     # dokunulmadı
+    assert world.audit[-1][1] == "user.role_reconciled"
     assert await RoleProjection(world, realms).reconcile(t.id, "acme") == []
+
+
+async def test_permission_projection_follows_tenant_roles():
+    """Kurum rolüyle (YT2) gelen izin rol adı değişmeden izdüşüme geçer; kod izne bakar."""
+    from modules.platform.services.realm_migration import RoleProjection
+
+    world, t, realms, legacy, m = _setup()
+
+    async def system_roles(slug, order):
+        return {"kc-member": "member"}
+    realms.system_roles = system_roles
+    realms.roles = {"kc-member": "member"}
+    realms.extra = {"kc-member": frozenset({Perm.ANALYTICS_VIEW.value})}
+    assert await RoleProjection(world, realms).reconcile(t.id, "acme") == ["izin: +1 -0"]
+    user = world.users[t.id]["kc-member"]
+    assert user.role is Role.MEMBER and user.can(Perm.ANALYTICS_VIEW) and not user.can(Perm.USERS_VIEW)
 
 
 async def test_live_sso_outside_realm_is_reported_for_reapproval():

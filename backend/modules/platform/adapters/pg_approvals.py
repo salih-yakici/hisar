@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from hisar_core.errors import AppError
 from hisar_core.jobs import Jobs
+from hisar_core.permissions import Perm
 from modules.platform.contract import (
     TTL_DAYS,
     ApprovalRules,
@@ -28,7 +29,8 @@ from modules.platform.contract import (
 
 _COLS = ("id, kind, target, target_label, payload, fingerprint, summary, note, requested_by, requester_email, status, "
          "decided_by, decision_note, created_at, decided_at, expires_at")
-_ADMINS = ("owner", "admin")
+# Onaylayıcılar: onay isteklerini inceleme izni olanlar (etkin izinler, users.permissions — rol adı değil, YT)
+_REVIEWER = Perm.APPROVALS_REVIEW.value
 
 
 def _json(v):
@@ -57,7 +59,7 @@ class PgApprovals:
         new = current.flags() | {k: bool(v) for k, v in flags.items() if k in current.flags()}
         if any(new.values()) and not current.any and len(await self._admins()) < 2:
             raise AppError("four_eyes_needs_two_admins", 409,
-                           "Dört göz için kurumda en az iki yönetici (owner/admin) olmalı")
+                           "Dört göz için kurumda onay yetkisi olan en az iki kişi olmalı")
         await self._s.execute(text("""
             INSERT INTO tenant_approval_rules (tenant_id, publish, write, skills, rules, changed_by, changed_at)
             VALUES (:t, :publish, :write, :skills, :rules, :by, now())
@@ -139,8 +141,8 @@ class PgApprovals:
 
     async def _admins(self) -> list[tuple[UUID, str, str]]:
         rows = await self._s.execute(text(
-            "SELECT id, idp_subject, email FROM users WHERE tenant_id = :t AND role = ANY(:r)"),
-            {"t": self._t, "r": list(_ADMINS)})
+            "SELECT id, idp_subject, email FROM users WHERE tenant_id = :t AND :p = ANY(permissions)"),
+            {"t": self._t, "p": _REVIEWER})
         return [(r.id, r.idp_subject, r.email) for r in rows]
 
     async def _email(self, subject: str) -> str | None:

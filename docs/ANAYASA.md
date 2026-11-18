@@ -420,8 +420,9 @@ ve Agent Protocol biçimindedir (Ç6).
     önce gereken izin durur; kaynağa göre değişen denetim serviste kalır (başka kurumun kaynağı önce 404).
     **Yeni rol kod istemez** (TL 2026-11-18): rol Keycloak'ta izin kümesidir; kod yalnızca yeni işlevle değişir
     (katalogda izin + haritada uç). Bunun için üyenin işleri de izindir (`*.use`, `*.view`), yönetme okumayı kapsar
-    (`IMPLIES`), kod ve arayüz rol adıyla karar vermez; sistem rolleri kurumca değiştirilmeyen şablondur. `users.role`
-    Keycloak'ın izdüşümüdür (yalnızca UsersService yazar, `kc-sync-realms` uzlaştırır).
+    (`IMPLIES`), kod ve arayüz rol adıyla karar vermez; sistem rolleri kurumca değiştirilmeyen şablondur.
+    `users.role` ve `users.permissions` Keycloak'ın izdüşümüdür (giriş, UsersService, `kc-sync-realms` yazar);
+    oturumu olmayan karar (görev sahibi, onaylayıcı) `users.permissions`'a bakar.
 
 ---
 

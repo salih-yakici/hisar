@@ -1009,14 +1009,22 @@ class _FakeUsers:
     async def with_role(self, role: Role) -> list[User]:
         return [u for u in self._mine().values() if u.role is role]
 
+    async def with_permission(self, permission) -> list[User]:
+        return [u for u in self._mine().values() if u.can(permission)]
+
+    async def set_permissions(self, user_id: UUID, permissions) -> None:
+        u = await self.get(user_id)
+        self._mine()[u.subject] = replace(u, permissions=frozenset(permissions))
+
     async def lock_owners(self) -> int:
         return len(await self.with_role(Role.OWNER))
 
-    async def touch_login(self, subject: str, email: str) -> User | None:
+    async def touch_login(self, subject: str, email: str, permissions=None) -> User | None:
         u = self._mine().get(subject)
         if u is None:
             return None              # ADR-015: satır oluşturmaz
-        self._mine()[subject] = replace(u, email=email)
+        self._mine()[subject] = replace(u, email=email, **({"permissions": frozenset(permissions)}
+                                                           if permissions is not None else {}))
         return self._mine()[subject]
 
 
@@ -1622,6 +1630,7 @@ class FakeIdentityUsers:
         self.accounts: dict[tuple[str, str], str] = {}      # (kısa ad, e-posta) → sub
         self.with_password: set[str] = set()
         self.roles: dict[str, str] = {}                      # sub → sistem rolü
+        self.extra_permissions: dict[str, frozenset[str]] = {}   # sub → kurum rolünden gelen izinler (YT2)
         self.logouts: list[str] = []
         self.removed: list[str] = []
         self.emails_sent: list[str] = []
@@ -1642,6 +1651,10 @@ class FakeIdentityUsers:
         if changed:
             self.logouts.append(subject)
         return changed
+
+    async def effective_permissions(self, slug: str, subject: str) -> frozenset[str]:
+        from hisar_core.permissions import permissions_for_role
+        return self.extra_permissions.get(subject, frozenset()) | permissions_for_role(self.roles.get(subject))
 
     async def send_setup_email(self, slug: str, subject: str) -> None:
         self.emails_sent.append(subject)

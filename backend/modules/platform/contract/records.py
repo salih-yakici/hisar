@@ -8,6 +8,7 @@ from typing import ClassVar, Protocol
 from uuid import UUID
 
 from hisar_core.identity import Role
+from hisar_core.permissions import Perm, expand, permissions_for_role
 
 PORTAL_CHAT_PURPOSE = "portal-chat"
 TASK_PURPOSE = "task"                 # otonom görev anahtarı (OT O1): sahibinin kimliğiyle, yazmasız
@@ -52,6 +53,16 @@ class User:
     email: str
     role: Role
     groups: tuple[str, ...]
+    # Etkin izinler (YT; Keycloak'ın izdüşümü, kapsananlar dahil). Oturumu olmayan kararlar buna bakar, role değil.
+    permissions: frozenset[str] | None = None
+
+    @property
+    def effective_permissions(self) -> frozenset[str]:
+        """İzdüşüm yoksa (henüz yazılmamış) sistem rolünün varsayılanı."""
+        return expand(self.permissions) if self.permissions is not None else permissions_for_role(self.role.value)
+
+    def can(self, permission: Perm) -> bool:
+        return permission.value in self.effective_permissions
 
 
 @dataclass(frozen=True)

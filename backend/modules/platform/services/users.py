@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
+from hisar_core.permissions import expand
 from modules.platform.contract import User, UserRemoved, normalize_groups
 from modules.platform.domain.users import ensure_not_last_owner, require_can_assign
 from modules.platform.ports import IdentityUsers, PlatformScope, RateLimiter
@@ -37,9 +39,11 @@ class UsersService:
         slug = await self._slug(actor)
         keycloak_id, needs_setup = await self._identities.ensure_user(slug, email, verified=False)
         await self._identities.set_role(slug, keycloak_id, role.value)
+        permissions = await self._identities.effective_permissions(slug, keycloak_id)
         try:
             async with self._scope(actor.tenant_id) as uow:
                 user = await uow.users.create(keycloak_id, email, role, groups_)
+                await uow.users.set_permissions(user.id, permissions)
                 await uow.audit.append("user.invited", resource=str(user.id), actor_type="user",
                                        user_id=await actor_user_id(uow, actor),
                                        detail={"by": actor.subject, "role": role.value, "setup_email": needs_setup})
@@ -57,11 +61,15 @@ class UsersService:
             new_role = role or user.role
             require_can_assign(actor, new_role, user.role)
             ensure_not_last_owner(await uow.users.lock_owners(), user.role, new_role)
-            if new_role is not user.role:   # Keycloak önce: başarısızsa işlem geri alınır, iki taraf ayrışmaz
-                await self._identities.set_role((await uow.tenants.get()).slug, user.subject, new_role.value)
             updated = await uow.users.update(
                 user_id, new_role, normalize_groups(groups) if groups is not None else user.groups
             )
+            if new_role is not user.role:   # Keycloak önce: başarısızsa işlem geri alınır, iki taraf ayrışmaz
+                slug = (await uow.tenants.get()).slug
+                await self._identities.set_role(slug, user.subject, new_role.value)
+                permissions = await self._identities.effective_permissions(slug, user.subject)
+                await uow.users.set_permissions(user_id, permissions)
+                updated = replace(updated, permissions=expand(permissions))
             await uow.audit.append("user.updated", resource=str(user_id), actor_type="user",
                                    user_id=await actor_user_id(uow, actor),
                                    detail={"by": actor.subject, "role": new_role.value, "from_role": user.role.value,
