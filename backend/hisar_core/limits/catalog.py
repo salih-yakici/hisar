@@ -20,6 +20,7 @@ class Limit(StrEnum):
     ARCHIVE_MAX_MEMBERS = "archive_max_members"
     DBOS_RETENTION_DAYS = "dbos_retention_days"                   # H17: biten DBOS iş kayıtlarının saklaması
     AGENT_PROTOCOL_PAGE_MAX = "agent_protocol_page_max"           # AP: Agent Protocol listelerinde sayfa üst sınırı
+    IDENTITY_OUTAGE_GRACE_S = "identity_outage_grace_s"           # SG F2: Keycloak kesintisinde izinlerin ek süresi
     # tenant
     COLLECTIONS_PER_TENANT = "collections_per_tenant"
     DOCUMENTS_PER_COLLECTION = "documents_per_collection"
@@ -196,6 +197,7 @@ _GLOBAL = {
     Limit.ARCHIVE_MAX_MEMBERS,
     Limit.DBOS_RETENTION_DAYS,
     Limit.AGENT_PROTOCOL_PAGE_MAX,
+    Limit.IDENTITY_OUTAGE_GRACE_S,
     Limit.VOICE_BATCH_CONCURRENCY,
     Limit.VOICE_BATCH_WINDOW_START,
     Limit.VOICE_BATCH_WINDOW_END,
@@ -214,6 +216,7 @@ FLAGS = frozenset({Limit.AGENT_FALLBACK_ENABLED, Limit.MARKETPLACE_ENABLED, Limi
 # tekrar koruması) ya da üst sınır varsayılan (kararsızlık, ölçüm yaşı).
 BOUNDS: dict[Limit, tuple[int, int]] = {
     Limit.TASK_FAILURES_TO_PAUSE: (1, 5),
+    Limit.IDENTITY_OUTAGE_GRACE_S: (0, 3600),     # eskimiş izin en çok 1 saat daha (geri alınan yetki geç düşer)
     Limit.VOICE_BATCH_WINDOW_START: (0, 23), Limit.VOICE_BATCH_WINDOW_END: (0, 23),
     Limit.TASK_AUTO_WRITES_PER_RUN: (1, 20), Limit.TASK_AUTO_WRITES_PER_DAY: (1, 500),
     Limit.TASK_AUTO_DEDUPE_H: (24, 168), Limit.TASK_AUTO_FAILURES_TO_LOWER: (1, 5),

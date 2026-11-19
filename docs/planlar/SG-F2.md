@@ -196,6 +196,11 @@ Geri dönüş: 3. adımdan önce önceki commit'e dönmek yeterli. 3. adımdan s
 
 ## 9. Riskler
 
+- **Keycloak kesintisi (§10.4, TL 2026-11-19):** izinler 5 dk'da bir Keycloak'tan tazelendiğinden Keycloak'a
+  ulaşılamazsa portal ekranları durur. Telafi: `identity_outage_grace_s` (varsayılan 900 sn, 0–3600) boyunca son bilinen
+  izinler geçerli; bedeli, kesinti sırasında geri alınan yetkinin en çok bu kadar geç düşmesi. Bitmiş Keycloak oturumu
+  ek süre almaz; sohbet (kurum belirteci) Keycloak'sız basılamadığından kesintide yine durur.
+
 - **Kurum bulma (§10, YT1.d):** `/auth/login?email=` girişsiz; kayıtlı adres kurumun realm'ine yönlenir, yani bir adresin
   müşteri hesabı olup olmadığını ve hangi kuruma ait olduğunu sızdırır. Telafi: IP başına hız sınırı. Kabul edilen risk
   (TL: "e-posta ile bul"); tek tip yanıt kurum seçimini bozar.

@@ -3,8 +3,10 @@
 Kurum realm'inde oturumun yenileme belirteciyle Keycloak'tan taze erişim belirteci alınır: iç servislere kurum belirteci
 olarak gider (hedef kitle `hisar-internal`, 5 dk) ve içindeki izinler oturuma yazılır. Portal izin kararını oturumdan
 verdiğinden izinler en geç `PERMISSIONS_MAX_AGE_S`'de bir tazelenir: Keycloak'taki rol / grup değişikliği ve Keycloak
-oturumunun kapanması o süre içinde portala yansır. Belirteç süresince oturuma bağlı önbellekte; oturum düşünce
-önbellek de düşer (depo).
+oturumunun kapanması o süre içinde portala yansır. Keycloak'a ulaşılamıyorsa (kesinti) oturumdaki izinler
+`grace_s` kadar daha geçerli sayılır (TL 2026-11-19; kısıt `identity_outage_grace_s`, 0 = ek süre yok); bitmiş
+Keycloak oturumu (401) ek süre almaz. Kurum belirteci ek süre almaz: yeni belirteç Keycloak'sız basılamaz.
+Belirteç süresince oturuma bağlı önbellekte; oturum düşünce önbellek de düşer (depo).
 """
 from __future__ import annotations
 
@@ -22,17 +24,24 @@ from modules.platform.ports import IdentityProviders, SessionStore
 # süresinden (agent_timeout_s, 180 sn) uzun pay → 5 dakikalık belirteç ~100 sn önbellekte kalır
 EXPIRY_MARGIN_S = 200
 PERMISSIONS_MAX_AGE_S = 300      # K7: Keycloak'taki değişiklik en geç belirteç ömründe geçerli
+UNAVAILABLE = "identity_unavailable"
 
 
 class OrgTokens:
-    def __init__(self, sessions: SessionStore, idps: IdentityProviders, clock=time.time) -> None:
-        self._sessions, self._idps, self._clock = sessions, idps, clock
+    def __init__(self, sessions: SessionStore, idps: IdentityProviders, grace_s: int = 0, clock=time.time) -> None:
+        self._sessions, self._idps, self._grace, self._clock = sessions, idps, grace_s, clock
 
     async def current(self, session_id: str, session: SessionData) -> SessionData:
         """İzinleri güncel oturum: kurum realm'inde izinler eskiyse Keycloak'tan tazelenir (bitmiş oturum 401)."""
-        if not _tenant_realm(session) or self._clock() - session.permissions_at < PERMISSIONS_MAX_AGE_S:
+        age = self._clock() - session.permissions_at
+        if not _tenant_realm(session) or age < PERMISSIONS_MAX_AGE_S:
             return session
-        return (await self._refresh(session_id, session))[0]
+        try:
+            return (await self._refresh(session_id, session))[0]
+        except AppError as exc:
+            if exc.code == UNAVAILABLE and age < PERMISSIONS_MAX_AGE_S + self._grace:
+                return session            # Keycloak kesintisi: son bilinen izinler ek süre boyunca
+            raise
 
     async def for_session(self, session_id: str, session: SessionData) -> str | None:
         """Kurum belirteci; kurum realm'i olmayan oturumda (taşınmamış kurum, geçiş) None."""

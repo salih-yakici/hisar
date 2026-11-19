@@ -124,13 +124,15 @@ def _n(token: str) -> int:
 
 class Idps:
     def __init__(self, perms=("conversations.chat.use",)):
-        self.calls, self.perms, self.ended = [], perms, False
+        self.calls, self.perms, self.ended, self.down = [], perms, False, False
 
     def for_realm(self, realm):
         idps = self
 
         class Idp:
             async def session_token(self, refresh_token):
+                if idps.down:
+                    raise AppError("identity_unavailable", 502, "x")
                 if idps.ended:
                     raise AppError("not_authenticated", 401, "x")
                 idps.calls.append((realm, refresh_token))
@@ -170,6 +172,31 @@ async def test_session_permissions_follow_keycloak_within_five_minutes_and_end_w
     assert e.value.status == 401
     assert (await tokens.current("y", _session(realm="", permissions_at=0))).realm == ""   # eski yol: dokunulmaz
 
+
+
+async def test_keycloak_outage_keeps_last_permissions_for_grace_then_fails():
+    """TL 2026-11-19: Keycloak'a ulaşılamazsa izinler `identity_outage_grace_s` kadar daha geçerli; bitmiş oturum değil."""
+    now = [1000.0]
+    store = RedisSessionStore(MemRedis(), 600, 3600, crypto=CRYPTO)
+    idps = Idps()
+    tokens = OrgTokens(store, idps, grace_s=900, clock=lambda: now[0])
+    sid = await store.create(_session(permissions=("conversations.chat.use",), permissions_at=1000.0))
+    idps.down = True
+    now[0] += 301
+    kept = await tokens.current(sid, await store.get(sid))
+    assert kept.permissions == ("conversations.chat.use",) and kept.permissions_at == 1000.0   # tazelenmiş sayılmaz
+    now[0] = 1000.0 + 300 + 900
+    with pytest.raises(AppError) as e:                                              # ek süre bitti
+        await tokens.current(sid, await store.get(sid))
+    assert e.value.status == 502
+    idps.down, idps.ended = False, True
+    now[0] = 1000.0 + 301
+    with pytest.raises(AppError) as e:                                              # bitmiş oturum ek süre almaz
+        await tokens.current(sid, await store.get(sid))
+    assert e.value.status == 401
+    idps.ended, idps.down = False, True
+    with pytest.raises(AppError):                                                    # 0 = ek süre yok
+        await OrgTokens(store, idps, clock=lambda: now[0]).current(sid, await store.get(sid))
 
 def _oidc(handler, assertion=True):
     async def sign(claims):

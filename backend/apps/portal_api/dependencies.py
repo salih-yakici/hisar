@@ -13,6 +13,7 @@ from hisar_core.crypto import Crypto, make_crypto, make_signer
 from hisar_core.durable import DbosJobs
 from hisar_core.errors import AppError
 from hisar_core.jobs import JobEvents
+from hisar_core.limits.catalog import Limit
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.ratelimit import RedisRateLimiter
 from modules.connections.adapters.bridge_client import HttpApiBridge
@@ -130,7 +131,8 @@ def get_session_store(request: Request) -> SessionStore:
 
 def get_org_tokens(request: Request) -> OrgTokens:
     """Oturumdan kurum belirteci (SG F2, ADR-092): iç servislere giden kullanıcı trafiği taşır."""
-    return OrgTokens(get_session_store(request), get_identity_provider(request))
+    return OrgTokens(get_session_store(request), get_identity_provider(request),
+                     request.app.state.limit_defaults[Limit.IDENTITY_OUTAGE_GRACE_S])
 
 
 def get_login_state_store(request: Request) -> LoginStateStore:
