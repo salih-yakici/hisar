@@ -96,7 +96,7 @@ def test_no_junk_modules():
 # --- Sır ayrımı (security Z4): sır, kendisine ihtiyaç duyan sürecin dışında yüklenmez ---
 
 _SECRETS_FORBIDDEN_IN_AGENT = {"litellm_master_key", "kc_portal_client_secret", "kc_admin_client_secret",
-                               "kc_users_client_secret", "ops_database_url", "redis_url"}
+                               "ops_database_url", "redis_url"}
 _SECRETS_FORBIDDEN_IN_PORTAL_WEB = {"kc_admin_client_secret", "ops_database_url"}
 
 

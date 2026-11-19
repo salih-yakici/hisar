@@ -5,10 +5,16 @@ import uuid
 import httpx
 import pytest
 
+from hisar_core.permissions import permissions_for_role
+
 from .db_helpers import drop_tenant, owner_exec
 from .keycloak_helpers import admin_client, create_org, create_user
 
 PASSWORD = "Canli-Test-" + secrets.token_hex(6)
+# Etkin izinler izdüşümüyle (YT1.l): canlı tohum da sahibin varsayılanını yazar
+_OWNER_PERMS = sorted(permissions_for_role("owner"))
+_OWNER_SQL = ("INSERT INTO users (tenant_id, idp_subject, email, role, permissions) "
+              "VALUES (:t, :sub, :e, 'owner', :p)")
 
 
 def pytest_collection_modifyitems(config, items):
@@ -40,8 +46,7 @@ async def two_tenants():
                           {"n": slug, "s": slug})
         org = await create_org(admin, slug)
         uid = await create_user(admin, email, PASSWORD, org)
-        await owner_exec(tid, "INSERT INTO users (tenant_id, idp_subject, email, role) VALUES (:t, :sub, :e, 'owner')",
-                          {"sub": uid, "e": email})
+        await owner_exec(tid, _OWNER_SQL, {"sub": uid, "e": email, "p": _OWNER_PERMS})
         made.append({"tenant_id": tid, "slug": slug, "email": email, "org": org, "uid": uid})
     yield made
     for m in made:
@@ -69,8 +74,7 @@ async def provisioned_tenant():
     uid = await create_user(admin, email, PASSWORD, org_id=None)
     await owner_exec(tid, "INSERT INTO tenants (id, name, slug, requested_by) VALUES (:t, :n, :s, :sub)",
                      {"n": f"Anahtar {run}", "s": slug, "sub": uid})
-    await owner_exec(tid, "INSERT INTO users (tenant_id, idp_subject, email, role) VALUES (:t, :sub, :e, 'owner')",
-                     {"sub": uid, "e": email})
+    await owner_exec(tid, _OWNER_SQL, {"sub": uid, "e": email, "p": _OWNER_PERMS})
     engine = make_engine()
     http = httpx.AsyncClient(timeout=20)
     provisioning = build_provisioning(http, engine)

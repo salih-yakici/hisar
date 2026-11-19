@@ -126,6 +126,13 @@ alan adına göre `kc_idp_hint` ile doğrudan sağlayıcıya; başvuru realm'ind
 "SSO YENİDEN ONAY GEREKİR" der (OIDC sırrı saklanmadığından sağlayıcı kopyalanamaz). Yeniden uygulanabilir (taşınan atlanır); geri alma
 `make kc-restore-realms f=<yedek>`. Kurumun `hisar` organizasyonu taşıma doğrulandıktan sonra silinir (TL onayıyla).
 
+**Eski yolun kaldırılması (sunucu geçişinden sonra; TL 2026-11-19: "hepsi bitince komple sunucuda büyük bir
+güncelleme").** Taşıma bitmeden kaldırılırsa taşınmamış kurumlar giriş yapamaz (yerelde `acme`, sunucudaki kurumlar).
+Kalanlar: kurulumda organizasyon yolu (`OrganizationAdmin`, `realms=None` dalı) ve `tenants.idp_org_id` (göç);
+oturumda "izin yoksa rolden türet" geri dönüşü; SSO'daki organizasyon dalı; başvuru realm'inden kuruma giriş;
+canlı Keycloak'taki `hisar-users` istemcisi (kod ve yapılandırmadan 2026-11-19'da çıktı); canlı testlerin kurum
+realm'ine ve kasadaki sırlara göre yenilenmesi (F1'den beri konak tarafında Redis kimliği yok).
+
 ## 7. Riskler
 
 - Realm şablonu değişince N realm'e uygulanmalı: `make kc-sync-realms` (yeniden uygulanabilir, kurum başına fark

@@ -81,8 +81,8 @@ groups:
           summary: "Keycloak önyükleme yöneticisi: {{ $labels.op }} {{ $labels.rtype }}"
           description: "master realm'den yönetim işlemi (kcadm / make kc-*). Planlı bir operatör işlemi değilse bootstrap yönetici parolası sızmış olabilir; Keycloak yönetim olaylarına bak."
 
-      # 3) Portal servis hesabıyla kullanıcı güncelleme patlaması: meşru UPDATE yalnızca doğrulanmamış hesabı
-      #    sıfırlarken (davet). Çok sayıda = servis hesabı kötüye kullanımı (e-posta değiştirip parola sıfırlatma).
+      # 3) Başvuru realm'inde kullanıcı güncelleme patlaması: davet ve rol işleri kurum realm'lerinde (YT1); burada
+      #    toplu UPDATE beklenmez. Çok sayıda = servis hesabı kötüye kullanımı (e-posta değiştirip parola sıfırlatma).
       - alert: KeycloakUserUpdateBurst
         expr: |
           sum(count_over_time(
@@ -94,8 +94,8 @@ groups:
             [10m])) > 5
         labels: {severity: warning, service: keycloak}
         annotations:
-          summary: "10 dakikada {{ $value }} kullanıcı güncellemesi (portal servis hesabı)"
-          description: "Davet akışı bu kadar güncelleme yapmaz. hisar-users istemcisinin sırrı sızmış olabilir; Keycloak yönetim olaylarına bak, gerekirse sırrı döndür."
+          summary: "10 dakikada {{ $value }} kullanıcı güncellemesi (başvuru realm'i)"
+          description: "Başvuru realm'inde bu kadar güncelleme beklenmez. hisar-admin istemcisinin sırrı sızmış olabilir; Keycloak yönetim olaylarına bak, gerekirse sırrı döndür."
 
       # AK (ADR-025 b'): koruma modeli yanıt vermeyince istek korumasız geçer (K2) — desen katmanı sürer ama
       # nefret / tehdit cevap engeli devre dışıdır. Tek tük zaman aşımı normal; sürerse GPU'daki model düşmüştür.

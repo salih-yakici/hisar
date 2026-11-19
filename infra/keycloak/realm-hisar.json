@@ -112,19 +112,6 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true
-    },
-    {
-      "clientId": "hisar-users",
-      "name": "Hisar kullanıcı yönetimi (portal-api web)",
-      "description": "Yalnızca davet: kullanıcı oluştur, e-posta gönder. Organizasyon yönetemez (ADR-015)",
-      "enabled": true,
-      "protocol": "openid-connect",
-      "publicClient": false,
-      "secret": "${KC_USERS_CLIENT_SECRET}",
-      "standardFlowEnabled": false,
-      "implicitFlowEnabled": false,
-      "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": true
     }
   ],
   "users": [
@@ -138,18 +125,6 @@
           "manage-identity-providers",
           "view-identity-providers",
           "manage-users"
-        ]
-      }
-    },
-    {
-      "username": "service-account-hisar-users",
-      "enabled": true,
-      "serviceAccountClientId": "hisar-users",
-      "clientRoles": {
-        "realm-management": [
-          "manage-users",
-          "view-users",
-          "query-users"
         ]
       }
     }

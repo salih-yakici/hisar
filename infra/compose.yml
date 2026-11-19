@@ -352,7 +352,6 @@ services:
       # realm-hisar.json ve realm-hisar-ops.json yer tutucuları
       KC_PORTAL_CLIENT_SECRET: ${KC_PORTAL_CLIENT_SECRET}
       KC_ADMIN_CLIENT_SECRET: ${KC_ADMIN_CLIENT_SECRET}
-      KC_USERS_CLIENT_SECRET: ${KC_USERS_CLIENT_SECRET}
       KC_GRAFANA_CLIENT_SECRET: ${KC_GRAFANA_CLIENT_SECRET}      # hisar-ops realm'i, Grafana istemcisi (ADR-016)
       KC_OPS_CLIENT_SECRET: ${KC_OPS_CLIENT_SECRET}              # hisar-ops realm'i, konsol istemcisi (ADR-029)
       KC_OPS_CONTAINER_URL: ${OPS_ORIGIN:-http://${OPS_HOST:-ops.localhost}:${PROXY_PORT:-8088}}

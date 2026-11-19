@@ -1,7 +1,7 @@
 """1.1.4 uçtan uca (ADR-015): davet → Keycloak e-postası → parola belirleme → giriş → üye.
 
-Silme erişimi anında keser; kişi tek kiracıda olabilir. Gerçek Keycloak (hisar-users
-istemcisi, yalnızca manage-users), Mailpit, Redis, Postgres.
+Silme erişimi anında keser; kişi tek kiracıda olabilir. Gerçek Keycloak (kurum realm'i,
+hisar-realm-admin), Mailpit, Redis, Postgres.
 """
 import re
 import secrets

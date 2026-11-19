@@ -333,8 +333,7 @@ Realm'de kullanıcı ve yönetim olayları açık (`eventsEnabled`, `adminEvents
 ayrıntılı, 90 gün). 1.9'da izleme kurulurken alarm:
 
 - `hisar-admin`'in onay akışı (organizasyon oluşturma, üye ekleme) **dışındaki** her işlem
-- `hisar-users`'ın davet akışı **dışındaki** her işlem: `reset-password`, `credentials`
-  (davetteki doğrulanmamış hesap sıfırlaması hariç), `role-mapping`, kullanıcı silme (ADR-015, Y3)
+- Başvuru realm'inde toplu kullanıcı güncellemesi (davet ve rol işleri kurum realm'lerinde, YT1)
 - **Kimlik sağlayıcı (IdP) oluşturma/değiştirme** ve IdP mapper'ları (security Y9)
 - client scope, protocol mapper, kimlik doğrulama akışı, realm ayarı değişiklikleri
 
@@ -365,7 +364,6 @@ alanlarını tanımlar (`hisar_core/config.py`), `tests/test_architecture.py` de
 |---|---|---|---|---|
 | `LITELLM_MASTER_KEY` | ✅ | ❌ | ✅ | litellm |
 | `KC_PORTAL_CLIENT_SECRET` | ✅ | ❌ | — | keycloak |
-| `KC_USERS_CLIENT_SECRET` (`manage-users`) | ✅ | ❌ | — | keycloak |
 | `KC_ADMIN_CLIENT_SECRET` (`manage-realm`) | ❌ (ADR-015) | ❌ | ✅ | keycloak |
 | `OPS_DATABASE_URL` (hisar_ops — yalnızca dizin) | ❌ | ❌ | ✅ | — |
 | `DATABASE_URL` (hisar_app) | ✅ | ✅ | ✅ | — |

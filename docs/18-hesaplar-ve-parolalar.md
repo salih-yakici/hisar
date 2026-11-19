@@ -223,7 +223,6 @@ Langfuse'un ayrı Redis'i: `LANGFUSE_REDIS_PASSWORD`.
 | İstemci | Realm | Sır değişkeni | Kim | Ne için |
 |---|---|---|---|---|
 | `hisar-portal` | hisar | `KC_PORTAL_CLIENT_SECRET` | portal-api | kullanıcı girişi |
-| `hisar-users` | hisar | `KC_USERS_CLIENT_SECRET` | — | eski davet istemcisi; YT1'de kullanılmıyor, taşıma (kc-migrate-realms) sonrası kaldırılır |
 | `hisar-realm-admin` | her kurum realm'i (`t-<kısa ad>`) | yok — kasada imzalı JWT (`portal-client` anahtarı) | portal-api | davet, sistem rolü, çıkarma (yalnızca o realm; YT1) |
 | `hisar-admin` | hisar | `KC_ADMIN_CLIENT_SECRET` | yalnızca ops-api ve operatör komutları | organizasyon, SSO kurulumu (geniş yetki, ADR-015) |
 | `hisar-ops-console` | hisar-ops | `KC_OPS_CLIENT_SECRET` | ops-api | operatör girişi |
