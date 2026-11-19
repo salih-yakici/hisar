@@ -10,7 +10,9 @@ from hisar_core.org_token import AUDIENCE
 from modules.platform.domain.session import SessionData
 from modules.platform.ports import IdentityProviders, SessionStore
 
-EXPIRY_MARGIN_S = 30          # süresi dolmak üzereyken taşınan belirteç yolda düşmesin
+# Taşınan belirteç koşu boyunca geçerli kalsın: koşu sırasında rag ve sandbox aynı belirteçle çağrılır; portal sohbet
+# koşusunun üst süresinden (agent_timeout_s, 180 sn) uzun pay → 5 dakikalık belirteç ~100 sn önbellekte kalır
+EXPIRY_MARGIN_S = 200
 
 
 class OrgTokens:

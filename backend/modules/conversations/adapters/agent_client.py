@@ -14,6 +14,7 @@ import httpx
 
 from hisar_core.errors import REQUEST_ID_HEADER, AppError
 from hisar_core.log import request_id_var
+from hisar_core.org_token import org_token_headers
 from modules.conversations.contract import (
     ActionResult,
     ChatAnswer,
@@ -146,7 +147,7 @@ class ModelChatClient:
     async def ask(self, api_key: str, model: str, messages: list[ChatMessage], system: str | None = None,
                   temperature: float | None = None) -> ChatAnswer:
         try:
-            r = await self._http.post(f"{self._url}/v1/chat/completions", headers=_headers(api_key),
+            r = await self._http.post(f"{self._url}/v1/chat/completions", headers=await _headers(api_key),
                                       json=_body(model, messages, {}, system, temperature), timeout=self._timeout)
         except httpx.HTTPError as exc:
             raise AppError(*_UNAVAILABLE, f"Asistan servisine ulaşılamadı: {type(exc).__name__}") from None
@@ -160,7 +161,7 @@ class ModelChatClient:
         body = _body(model, messages, {}, system, temperature) | {
             "stream": True, "stream_options": {"include_usage": True}}
         request = self._http.build_request("POST", f"{self._url}/v1/chat/completions", json=body, timeout=self._timeout,
-                                           headers=_headers(api_key))
+                                           headers=await _headers(api_key))
         try:
             r = await self._http.send(request, stream=True)
         except httpx.HTTPError as exc:
@@ -205,10 +206,10 @@ def _body(model: str, messages: list[ChatMessage], metadata: dict, system: str |
     return body
 
 
-def _headers(api_key: str) -> dict[str, str]:
+async def _headers(api_key: str) -> dict[str, str]:
     """Kullanıcının gördüğü istek kimliği agent-service'e geçer: iki servisin logu ve koşu özeti aynı referansı
     taşır (ADR-031)."""
-    headers = {"Authorization": f"Bearer {api_key}"}
+    headers = {"Authorization": f"Bearer {api_key}", **(await org_token_headers())}     # SG F2
     if rid := request_id_var.get():
         headers[REQUEST_ID_HEADER] = rid
     return headers

@@ -68,6 +68,7 @@ from modules.platform.contract.records import (  # noqa: F401
     EMBED_PURPOSE,
     INTERNAL_PURPOSES,
     PORTAL_CHAT_PURPOSE,
+    PORTAL_JOB_PURPOSE,
     TASK_PURPOSE,
     DirectoryEntry,
     Members,

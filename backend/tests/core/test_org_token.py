@@ -109,3 +109,24 @@ async def test_fastapi_dependency_reads_header():
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
         assert (await c.get("/x", headers={ORG_TOKEN_HEADER: _token()})).json() == {"tenant": str(TID)}
         assert (await c.get("/x")).status_code == 401
+
+
+async def test_outgoing_token_is_lazy_once_per_context_and_absent_by_default():
+    import asyncio
+    import contextvars
+
+    from hisar_core.org_token import org_token_headers, provide_org_token
+
+    calls = []
+
+    async def run():
+        assert await org_token_headers() == {}                     # arka plan işi: kaynak yok, başlık yok
+
+        async def source():
+            calls.append(1)
+            return "belirtec"
+        provide_org_token(source)
+        assert calls == []                                         # iç servise gidilmedikçe alınmaz
+        assert await org_token_headers() == {ORG_TOKEN_HEADER: "belirtec"}
+        assert await org_token_headers() == {ORG_TOKEN_HEADER: "belirtec"} and calls == [1]
+    await asyncio.get_running_loop().create_task(run(), context=contextvars.copy_context())

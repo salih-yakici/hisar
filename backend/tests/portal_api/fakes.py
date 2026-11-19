@@ -1741,14 +1741,15 @@ class FakeApiKeyGateway:
         return key.id, secret
 
     async def create_chat_key(self, team_id, tenant_id, slug, groups, ttl_s, user=None, manager=False,
-                              task_id=None, task_level=0, tpm_limit=0, max_budget=None):
+                              task_id=None, task_level=0, tpm_limit=0, max_budget=None, background=False):
         self.__dict__.setdefault("key_budgets", []).append((tpm_limit, max_budget))
+        self.__dict__.setdefault("background_keys", []).append(background)
         secret = ("sk-task-" if task_id else "sk-chat-") + secrets.token_urlsafe(8)
         self.__dict__.setdefault("chat_managers", {})[secret] = manager
         if task_id:                                            # OT O1: görev anahtarı (kim, hangi görev)
             self.__dict__.setdefault("task_keys", {})[secret] = (user, tuple(groups), manager, task_id)
         key = ApiKey(secrets.token_hex(16), team_id, f"portal-sohbet-{len(self.keys)}", "sk-...chat", None, None,
-                     0.0, False, datetime.now(UTC), purpose="portal-chat")
+                     0.0, False, datetime.now(UTC), purpose="portal-job" if background else "portal-chat")
         self.keys[key.id] = key
         self.chat_secrets[secret] = (key.id, tuple(groups), ttl_s)
         return key.id, secret

@@ -59,6 +59,7 @@ def build_eval_runner(state) -> EvalRunner:
     store = RedisChatKeyStore(state.redis, make_crypto("call-keys", None))     # Redis'te şifreli (SG F1.7)
     sender = CallSender(PlatformCallKeys(issuer, store, RedisRateLimiter(state.redis)),
                         AgentServiceClient(HttpRuns(state.agent_http)),
-                        ModelChatClient(state.http, s.agent_service_url, s.agent_timeout_s), streaming=False)
+                        ModelChatClient(state.http, s.agent_service_url, s.agent_timeout_s), streaming=False,
+                        background=True)
     return EvalRunner(eval_scope(scope, StudioAssistantFacts),
                       RunsAssistantProbe(chat_calls(state.skills, scope), sender))

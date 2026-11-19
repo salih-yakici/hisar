@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 import time
 from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -23,7 +24,7 @@ from fastapi import Request
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal
-from hisar_core.permissions import ALL, expand
+from hisar_core.permissions import ALL, Perm, expand
 
 ORG_TOKEN_HEADER = "x-hisar-org-token"
 AUDIENCE = "hisar-internal"
@@ -50,6 +51,16 @@ class OrgToken:
     @property
     def slug(self) -> str:
         return self.realm.removeprefix(TENANT_REALM_PREFIX)
+
+    @property
+    def manager(self) -> bool:
+        """Kurumdaki bütün içeriği görür (`content.view_all`)."""
+        return Perm.CONTENT_VIEW_ALL.value in self.permissions
+
+    def groups_with(self, asserted: tuple[str, ...]) -> tuple[str, ...]:
+        """Erişim grupları: kişinin belirteçteki grupları. Yönetici zaten her şeyi gördüğünden portalın asistanın
+        koleksiyonlarına göre genişlettiği gruplar (anahtarda) yalnızca ona eklenir; üyeye eklenmez."""
+        return tuple(dict.fromkeys((*self.groups, *asserted))) if self.manager else self.groups
 
     def principal(self) -> Principal:
         return Principal(self.tenant_id, Actor.USER, self.subject, groups=self.groups, permissions=self.permissions)
@@ -121,12 +132,43 @@ class OrgTokenVerifier:
         return jwt.PyJWKSet.from_dict(r.json())
 
 
+# Giden çağrılar (request_id_var deseni): istek bağlamında tembel kaynak; portal oturumu ya da doğrulanmış gelen
+# belirteç kurar, iç servis istemcileri başlığa ekler. Arka plan işinde (oturum yok) boş kalır.
+_outgoing: ContextVar[Callable[[], Awaitable[str | None]] | None] = ContextVar("hisar_org_token", default=None)
+
+
+def provide_org_token(source: Callable[[], Awaitable[str | None]]) -> None:
+    """Bu istek bağlamındaki giden çağrılara kurum belirteci; kaynak ilk ihtiyaçta bir kez çağrılır."""
+    memo: list[str | None] = []
+
+    async def once() -> str | None:
+        if not memo:
+            memo.append(await source())
+        return memo[0]
+    _outgoing.set(once)
+
+
+async def outgoing_org_token() -> str | None:
+    source = _outgoing.get()
+    return await source() if source is not None else None
+
+
+async def org_token_headers() -> dict[str, str]:
+    token = await outgoing_org_token()
+    return {ORG_TOKEN_HEADER: token} if token else {}
+
+
 def org_token_dependency(verifier: Callable[[Request], OrgTokenVerifier]
                          ) -> Callable[[Request], Awaitable[OrgToken]]:
     """FastAPI bağımlılığı: başlıktaki belirteci doğrular, `request.state.org_token`'a koyar."""
     async def org_token(request: Request) -> OrgToken:
-        token = await verifier(request).verify(request.headers.get(ORG_TOKEN_HEADER))
+        raw = request.headers.get(ORG_TOKEN_HEADER)
+        token = await verifier(request).verify(raw)
         request.state.org_token = token
+
+        async def same() -> str | None:
+            return raw
+        provide_org_token(same)           # aşağı akış (rag, sandbox) aynı belirteci taşır
         return token
     return org_token
 

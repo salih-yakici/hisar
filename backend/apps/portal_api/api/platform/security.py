@@ -5,13 +5,15 @@ from fastapi import Depends, Request
 
 from apps.portal_api.api.platform.access_map import ACCESS
 from apps.portal_api.config import get_portal_settings
-from apps.portal_api.dependencies import get_session_store
+from apps.portal_api.dependencies import get_org_tokens, get_session_store
 from apps.portal_api.wiring.platform import get_access_service
 from hisar_core.errors import AppError, bind_tenant
 from hisar_core.identity import Principal
+from hisar_core.org_token import provide_org_token
 from modules.platform.domain.session import SessionData
 from modules.platform.ports import SessionStore
 from modules.platform.services.access import AccessService
+from modules.platform.services.org_tokens import OrgTokens
 
 _SESSION = "hisar_session"
 log = logging.getLogger(__name__)
@@ -64,10 +66,16 @@ async def current_principal(
     request: Request,
     session: SessionData = Depends(current_session),
     access: AccessService = Depends(get_access_service),
+    tokens: OrgTokens = Depends(get_org_tokens),
 ) -> Principal:
     principal = await access.principal(session)
     bind_tenant(request, principal.tenant_id)
     enforce_access(request, principal)
+    sid = session_id(request) or ""
+
+    async def org_token() -> str | None:          # yalnızca iç servise gidilirse alınır (SG F2)
+        return await tokens.for_session(sid, session)
+    provide_org_token(org_token)
     return principal
 
 

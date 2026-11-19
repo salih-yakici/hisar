@@ -11,13 +11,15 @@ from hisar_core.identity import Role
 from hisar_core.permissions import Perm, expand, permissions_for_role
 
 PORTAL_CHAT_PURPOSE = "portal-chat"
+# Portalın kullanıcısız işi (değerlendirme koşusu; SG F2 K3): sohbet anahtarı gibi, kurum belirteci istenmez
+PORTAL_JOB_PURPOSE = "portal-job"
 TASK_PURPOSE = "task"                 # otonom görev anahtarı (OT O1): sahibinin kimliğiyle, yazmasız
 
 
 EMBED_PURPOSE = "embed"                 # gömme oturumunun kısa ömürlü anahtarı (ADR-020); listede görünmez
 
 
-INTERNAL_PURPOSES = frozenset({PORTAL_CHAT_PURPOSE, EMBED_PURPOSE, "system-ingest"})
+INTERNAL_PURPOSES = frozenset({PORTAL_CHAT_PURPOSE, PORTAL_JOB_PURPOSE, EMBED_PURPOSE, "system-ingest"})
 
 
 class TenantStatus(StrEnum):

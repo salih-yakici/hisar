@@ -17,7 +17,7 @@ class HttpTaskRuns:
 
     async def start(self, key: str, assistant_slug: str, instructions: str) -> UUID:
         try:
-            r = await self._http.post("/v1/runs", headers=_headers(key), json={
+            r = await self._http.post("/v1/runs", headers=await _headers(key), json={
                 "model": f"assistant:{assistant_slug}", "background": True, "input": instructions})
         except httpx.HTTPError as exc:
             raise AppError("assistant_unavailable", 502, f"Asistan servisine ulaşılamadı: {type(exc).__name__}") \
@@ -28,7 +28,7 @@ class HttpTaskRuns:
 
     async def act(self, key: str, run_id: UUID, action_id: UUID, decision: dict) -> None:
         try:
-            r = await self._http.post(f"/v1/runs/{run_id}/actions/{action_id}", headers=_headers(key),
+            r = await self._http.post(f"/v1/runs/{run_id}/actions/{action_id}", headers=await _headers(key),
                                       json={**decision, "background": True})
         except httpx.HTTPError as exc:
             raise AppError("assistant_unavailable", 502, f"Asistan servisine ulaşılamadı: {type(exc).__name__}") \

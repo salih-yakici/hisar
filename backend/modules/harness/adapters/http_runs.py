@@ -16,6 +16,7 @@ from langgraph_sdk.schema import Command, StreamPart
 
 from hisar_core.errors import REQUEST_ID_HEADER, AppError
 from hisar_core.log import request_id_var
+from hisar_core.org_token import org_token_headers
 from modules.harness.contract import STREAM_MODES, RunContext, RunValues
 
 
@@ -28,7 +29,7 @@ class HttpRuns:
                    command: Command | None = None) -> RunValues:
         try:
             return await self._runs.wait(None, assistant_id, input={"messages": messages}, context=dict(context),
-                                         command=command, headers=_headers(key))
+                                         command=command, headers=await _headers(key))
         except httpx.HTTPStatusError as exc:             # wait: httpx hatası, gövde okunmuş
             raise _error(exc.response.status_code, _json(exc.response)) from None
         except APIStatusError as exc:
@@ -42,7 +43,7 @@ class HttpRuns:
         try:
             async for part in self._runs.stream(None, assistant_id, input={"messages": messages},
                                                 context=dict(context), command=command,
-                                                stream_mode=list(STREAM_MODES), headers=_headers(key)):
+                                                stream_mode=list(STREAM_MODES), headers=await _headers(key)):
                 yield part
         except APIStatusError as exc:                    # stream: akış başlamadan HTTP durumu
             raise _error(exc.status_code, exc.body) from None
@@ -52,8 +53,9 @@ class HttpRuns:
             raise AppError("assistant_unavailable", 502, f"Akış kesildi: {type(exc).__name__}") from None
 
 
-def _headers(key: str) -> dict[str, str]:
-    headers = {"Authorization": f"Bearer {key}"}
+async def _headers(key: str) -> dict[str, str]:
+    """Portal kullanıcı trafiğinde kurum belirteci de (SG F2); arka planda (oturum yok) yalnızca anahtar."""
+    headers = {"Authorization": f"Bearer {key}", **(await org_token_headers())}
     if rid := request_id_var.get():
         headers[REQUEST_ID_HEADER] = rid
     return headers

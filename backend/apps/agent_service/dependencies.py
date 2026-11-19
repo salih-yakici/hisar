@@ -10,6 +10,7 @@ from hisar_core.crypto import make_crypto
 from hisar_core.durable import DbosJobs
 from hisar_core.jobs import JobEvents
 from hisar_core.objectstore import S3Bucket, S3Config
+from hisar_core.org_token import OrgTokenVerifier
 from hisar_core.sealedbox import SealedBoxOpener
 from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
 from modules.conversations.adapters.pg_threads import PgThreads
@@ -335,6 +336,16 @@ def get_thread_run_service(
     jobs = getattr(state, "jobs_client", None)
     return ThreadRunService(threads, DbRunStore(state.sessions, jobs), build_run_service(state, runner.handle),
                             runner.handle, limits, DbWebhooks(state.sessions, PgAuditLog, jobs))
+
+
+def get_org_token_verifier(request: Request) -> OrgTokenVerifier:
+    """Süreç ömrü boyunca tek doğrulayıcı (realm başına JWKS önbelleği; SG F2)."""
+    if getattr(request.app.state, "org_tokens", None) is None:
+        s = get_agent_settings()
+        request.app.state.org_tokens = OrgTokenVerifier(
+            request.app.state.http, public_url=s.keycloak_public_url,
+            internal_url=s.keycloak_internal_url or s.keycloak_public_url)
+    return request.app.state.org_tokens
 
 
 def get_caller_service(

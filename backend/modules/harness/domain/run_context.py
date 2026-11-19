@@ -66,7 +66,7 @@ def run_context(caller: CallerKey, body: dict, *, approvals_possible: bool, run_
         recovering and durable and run_id is not None, thread,
         end_user_if_valid(body.get("user")) if channel == "api" else None,
         conversation_summary(caller, body) if channel == "portal" else None,
-        channel == "portal" and caller.is_portal_chat and meta.get("hisar_memory_admin") is True)
+        channel == "portal" and caller.is_portal_chat and caller.manager)     # yönetici: belirteçten (SG F2)
 
 
 SUMMARY_MAX_CHARS = 12000          # saklı özetin modele giden tavanı (özet tavanı token × karakter, pay ile)

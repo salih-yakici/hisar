@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from uuid import UUID
 
 
@@ -27,10 +27,26 @@ class CallerKey:
     task_id: str | None = None
     # metadata.task_level: 0 salt okunur · 1 taslak (yazma kuru) · 2 onaylı · 3 kurala uyan onaysız (OT O2–O3)
     task_level: int = 0
+    # SG F2: portalın kullanıcısız işi (değerlendirme koşusu; purpose "portal-job") — kimlik iş kaydından (K3),
+    # kurum belirteci istenmez. Etkileşimli portal sohbetinde kimlik, gruplar ve izinler kurum belirtecinden.
+    background: bool = False
+    permissions: frozenset[str] | None = None
+    org_token: str | None = field(default=None, repr=False)
 
     @property
     def is_portal_chat(self) -> bool:
         return self.purpose == "portal-chat"
+
+    @property
+    def needs_org_token(self) -> bool:
+        """Etkileşimli portal trafiği: kişi, gruplar ve izinler anahtardan değil Keycloak'ın belirtecinden (SG F2)."""
+        return self.is_portal_chat and not self.background
+
+    def bound(self, *, subject: str, groups: tuple[str, ...], permissions: frozenset[str], manager: bool,
+              raw_token: str) -> "CallerKey":
+        """Doğrulanmış kurum belirteciyle: anahtar meta verisindeki kişi / grup / yönetici iddiası yerine belirteç."""
+        return replace(self, user=subject, user_groups=groups, permissions=permissions, manager=manager,
+                       org_token=raw_token)
 
     @property
     def is_embed(self) -> bool:

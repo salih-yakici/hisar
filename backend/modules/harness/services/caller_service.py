@@ -15,6 +15,8 @@ class CallerService:
         identity = await self._keys.authenticate(key)
         meta = identity.metadata
         purpose = _purpose(meta.get("purpose"))
+        background = purpose == "portal-job"            # kullanıcısız portal işi: sohbet gibi, belirteçsiz (K3)
+        purpose = "portal-chat" if background else purpose
         embed = meta.get("embed") if purpose == "embed" and isinstance(meta.get("embed"), dict) else {}
         assistant = embed.get("assistant") if isinstance(embed.get("assistant"), str) else None
         if purpose == "embed" and not assistant:        # bozuk gömme anahtarı hiçbir şey çağırmaz
@@ -25,7 +27,8 @@ class CallerService:
                          user=_user(meta.get("user")) if purpose in ("portal-chat", "task") else None,
                          manager=purpose in ("portal-chat", "task") and meta.get("manager") is True,
                          task_id=_task(meta.get("task_id")) if purpose == "task" else None,
-                         task_level=_level(meta.get("task_level")) if purpose == "task" else 0)
+                         task_level=_level(meta.get("task_level")) if purpose == "task" else 0,
+                         background=background)
 
 
 def _user(raw: object) -> str | None:
@@ -33,7 +36,7 @@ def _user(raw: object) -> str | None:
 
 
 def _purpose(raw: object) -> str | None:
-    return raw if raw in ("portal-chat", "embed", "task") else None
+    return raw if raw in ("portal-chat", "portal-job", "embed", "task") else None
 
 
 def _level(raw: object) -> int:

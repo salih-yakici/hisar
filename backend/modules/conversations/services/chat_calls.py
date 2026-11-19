@@ -98,9 +98,8 @@ class ChatCalls:
             team, slug, per_minute = await _tenant_context(uow)
         groups = _assistant_groups(actor, collections)
         if definition is None:
-            # Asistan belleği önerisi yalnızca düzenleyebilene (AM5): gövdeyi portal kurar
-            return Call(actor, team, slug, per_minute, groups, f"assistant:{assistant.slug}", messages,
-                        {"hisar_memory_admin": True} if is_manager(actor) else {},
+            # Asistan belleği önerisi yalnızca düzenleyebilene (AM5): agent-service kurum belirtecinden okur (SG F2)
+            return Call(actor, team, slug, per_minute, groups, f"assistant:{assistant.slug}", messages, {},
                         stream=assistant.definition.stream)
         metadata = {"draft": {"definition": definition.to_dict(), "collection_ids": [str(c.id) for c in collections]}}
         return Call(actor, team, slug, per_minute, groups, f"assistant:{DRAFT_SLUG}", messages, metadata,
@@ -165,9 +164,11 @@ class ChatCalls:
 
 class CallSender:
     def __init__(self, call_keys: CallKeys, assistants: AssistantGateway, models: ModelGateway,
-                 streaming: bool = True) -> None:
-        """`assistants`: asistan koşusu (harness `Runs`); `models`: düz model. `streaming`: platform anahtarı."""
+                 streaming: bool = True, background: bool = False) -> None:
+        """`assistants`: asistan koşusu (harness `Runs`); `models`: düz model. `streaming`: platform anahtarı.
+        `background`: oturumsuz işçi (değerlendirme koşusu): kurum belirteci yok, anahtar ayrı amaçla (SG F2 K3)."""
         self._keys, self._assistants, self._models, self._streaming = call_keys, assistants, models, streaming
+        self._background = background
 
     async def send(self, call: Call) -> ChatAnswer:
         await self._keys.admit(call.actor.tenant_id, call.per_minute)
@@ -178,7 +179,8 @@ class CallSender:
             if exc.code != "invalid_api_key":
                 raise
             # Anahtar LiteLLM'de düşmüş (silinmiş/süresi dolmuş): bir kez yenisiyle dene
-            await self._keys.renew(call.actor.tenant_id, call.actor.subject, call.groups, is_manager(call.actor))
+            await self._keys.renew(call.actor.tenant_id, call.actor.subject, call.groups, is_manager(call.actor),
+                                   self._background)
             answer = await self._ask(await self._key(call), call)
         return replace(answer, duration_ms=round((time.monotonic() - started) * 1000))
 
@@ -199,7 +201,8 @@ class CallSender:
         except AppError as exc:
             if exc.code != "invalid_api_key" or emitted:
                 raise
-        await self._keys.renew(call.actor.tenant_id, call.actor.subject, call.groups, is_manager(call.actor))
+        await self._keys.renew(call.actor.tenant_id, call.actor.subject, call.groups, is_manager(call.actor),
+                               self._background)
         async for event in self._stream(await self._key(call), call):
             yield _timed(event, started)
 
@@ -216,7 +219,7 @@ class CallSender:
     async def _key(self, call: Call) -> str:
         """(kullanıcı, gruplar) başına kısa ömürlü anahtar; gruplar anahtar metadata'sında."""
         return await self._keys.key(call.actor.tenant_id, call.team, call.slug, call.actor.subject, call.groups,
-                                    is_manager(call.actor))
+                                    is_manager(call.actor), self._background)
 
 
 def with_extras(call: Call, attachments: list[dict] | None = None, action: dict | None = None,

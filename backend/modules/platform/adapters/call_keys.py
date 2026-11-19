@@ -45,13 +45,14 @@ class PlatformCallKeys:
             raise AppError("rate_limited", 429, "Dakikalık asistan sınırı doldu")
 
     async def key(self, tenant_id: UUID, team: str, slug: str, subject: str, groups: tuple[str, ...],
-                  manager: bool = False) -> str:
-        variant = _variant(groups, manager)         # rol değişince önbellekteki eski anahtar kullanılmaz
+                  manager: bool = False, background: bool = False) -> str:
+        """`background`: kullanıcısız portal işi (değerlendirme koşusu; SG F2 K3) — ayrı amaç, ayrı önbellek."""
+        variant = _variant(groups, manager, background)   # rol değişince önbellekteki eski anahtar kullanılmaz
         cached = await self._cache.get(tenant_id, subject, variant)
         if cached:
             return cached
         key_id, secret = await self._issuer.create_chat_key(team, tenant_id, slug, groups, CALL_KEY_TTL_S,
-                                                            user=subject, manager=manager)
+                                                            user=subject, manager=manager, background=background)
         previous = await self._cache.put(tenant_id, subject, variant, key_id, secret, CALL_KEY_CACHE_S)
         if previous and previous != key_id:
             try:
@@ -81,10 +82,11 @@ class PlatformCallKeys:
         _, secret = await self._issuer.create_chat_key(team, tenant_id, slug, (), BATCH_KEY_TTL_S, user=subject)
         return secret
 
-    async def renew(self, tenant_id: UUID, subject: str, groups: tuple[str, ...], manager: bool = False) -> None:
-        await self._cache.drop(tenant_id, subject, _variant(groups, manager))
+    async def renew(self, tenant_id: UUID, subject: str, groups: tuple[str, ...], manager: bool = False,
+                    background: bool = False) -> None:
+        await self._cache.drop(tenant_id, subject, _variant(groups, manager, background))
 
 
-def _variant(groups: tuple[str, ...], manager: bool) -> tuple[str, ...]:
-    """Önbellek anahtarı: gruplar + rol işareti (grup biçimine uymayan, çakışmaz)."""
-    return (*groups, "@yonetici") if manager else groups
+def _variant(groups: tuple[str, ...], manager: bool, background: bool = False) -> tuple[str, ...]:
+    """Önbellek anahtarı: gruplar + rol ve iş işareti (grup biçimine uymayan, çakışmaz)."""
+    return (*groups, *(("@yonetici",) if manager else ()), *(("@is",) if background else ()))

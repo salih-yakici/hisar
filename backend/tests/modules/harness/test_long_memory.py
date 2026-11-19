@@ -1,5 +1,6 @@
 """Kullanıcı ve asistan belleği (AM5, ADR-084): açılma koşulları, araçlar, bağlam, onay kartı, sınırlar. Depo bellek içi."""
 import uuid
+from dataclasses import replace
 
 from langchain_core.messages import HumanMessage, ToolMessage
 from langgraph.store.memory import InMemoryStore
@@ -20,6 +21,9 @@ from modules.studio.contract import Definition
 from tests.agent_service.fakes import checkpoints_of
 from tests.modules.harness.test_agent_runner import Library, Limits, ScriptedModel, Search, Store, answer, tool_call
 from tests.modules.harness.test_mcp_write import PORTAL, SAVER, Client, Dir, Pending, ask
+
+# Yönetici (asistan belleği önerebilir): kurum belirtecinin izninden (SG F2), istek gövdesinden değil
+MANAGER = replace(PORTAL, manager=True)
 
 TENANT = uuid.uuid4()
 
@@ -219,8 +223,11 @@ async def test_assistant_note_waits_for_card_and_only_editor_gets_the_tool():
     await _runner(member, definition, store).handle(PORTAL, ask("Merhaba"))
     assert "propose_memory" not in _names(member.calls[0])
     body = {**ask("Ankara VPN kapatılamaz, not al"), "metadata": {"hisar_memory_admin": True}}
+    assert "propose_memory" not in _names(member.calls[0])
+    await _runner(member, definition, store).handle(PORTAL, body)       # gövdedeki iddia yetki vermez
+    assert all("propose_memory" not in _names(c) for c in member.calls)
     editor = ScriptedModel(tool_call("propose_memory", {"note": "Ankara VPN kapatılamaz"}))
-    out = await _runner(editor, definition, store).handle(PORTAL, body)
+    out = await _runner(editor, definition, store).handle(MANAGER, ask("Ankara VPN kapatılamaz, not al"))
     assert out.body["metadata"]["pending_action"]["connection"] == "Asistan belleği"
     ns = assistant_namespace(PORTAL.tenant_id, "jira-asistani")
     assert await store.aget(ns, note_key(ns, "Ankara VPN kapatılamaz")) is None      # onaysız yazılmaz
@@ -252,14 +259,13 @@ async def test_approval_writes_for_manager_and_rechecks_role_on_decision():
     async def proposed(store):
         model = ScriptedModel(tool_call("propose_memory", {"note": "Ankara VPN"}), answer("Kaydedildi."))
         runner = _runner(model, definition, store)
-        body = {**ask("not al"), "metadata": {"hisar_memory_admin": True}}
-        out = await runner.handle(PORTAL, body)
+        out = await runner.handle(MANAGER, ask("not al"))
         return runner, out.body["metadata"]["pending_action"]["id"]
 
     store = _store()
     runner, action = await proposed(store)
-    await runner.handle(PORTAL, {**ask("not al"), "metadata": {
-        "hisar_memory_admin": True, "hisar_action": {"id": action, "decision": "approve"}}})
+    await runner.handle(MANAGER, {**ask("not al"), "metadata": {
+        "hisar_action": {"id": action, "decision": "approve"}}})
     assert await store.aget(ns, note_key(ns, "Ankara VPN")) is not None
 
     store = _store()

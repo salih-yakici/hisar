@@ -79,6 +79,10 @@ class CoreSettings(BaseSettings):
     # LangGraph checkpoint havuzu, kurum ve süreç başına bağlantı (ADR-064): kurumda 10 eşzamanlı koşunun yazımı
     checkpoint_pool_max: int = 5
 
+    # Kurum belirteci (SG F2): iss'in tabanı Keycloak'ın genel adresi, JWKS arka kanaldan (iç adres)
+    keycloak_public_url: str = "http://localhost:8180"
+    keycloak_internal_url: str | None = None
+
     # Gateway adresi. Anahtar alanı bilinçli olarak YOK: servisler müşterinin
     # anahtarını aşağıya geçirir (ADR-009).
     litellm_base_url: str = "http://localhost:4000"

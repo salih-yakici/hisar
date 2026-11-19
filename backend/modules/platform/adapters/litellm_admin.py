@@ -10,7 +10,7 @@ import httpx
 
 from hisar_core.errors import AppError
 from modules.inference.contract import ModelCatalog
-from modules.platform.contract import EMBED_PURPOSE, PORTAL_CHAT_PURPOSE, TASK_PURPOSE
+from modules.platform.contract import EMBED_PURPOSE, PORTAL_CHAT_PURPOSE, PORTAL_JOB_PURPOSE, TASK_PURPOSE
 from modules.platform.domain.api_key import ApiKey, VerifiedKey
 from modules.platform.domain.billing import BUDGET_DURATION
 
@@ -187,12 +187,13 @@ class LiteLLMAdmin:
     async def create_chat_key(self, team_id: str, tenant_id: UUID, slug: str, groups: tuple[str, ...],
                               ttl_s: int, user: str | None = None, manager: bool = False,
                               task_id: UUID | None = None, task_level: int = 0, tpm_limit: int = 0,
-                              max_budget: float | None = None) -> tuple[str, str]:
+                              max_budget: float | None = None, background: bool = False) -> tuple[str, str]:
         """Portal "Asistana sor" anahtarı: kiracı takımında (harcama kiracıya, ADR-009), kısa ömürlü,
         kullanıcının grupları ve kimliği metadata'da (agent-service yalnızca bunu güvenilir kaynak sayar;
         kimlik onaylı yazmada işlemi öneren kişiyi bağlar, ADR-040). `user_id` aynı kimlik: geçit kullanıcı başına
         MCP belirtecini buna bağlar (ADR-072; takım üyeliği ve LiteLLM kullanıcı kaydı gerekmez, KK0)."""
-        meta = {"tenant_id": str(tenant_id), "purpose": TASK_PURPOSE if task_id else PORTAL_CHAT_PURPOSE,
+        purpose = TASK_PURPOSE if task_id else PORTAL_JOB_PURPOSE if background else PORTAL_CHAT_PURPOSE
+        meta = {"tenant_id": str(tenant_id), "purpose": purpose,
                 "user_groups": list(groups)}
         if task_id:                     # OT O1: görev anahtarı — harness yazma araçlarını vermez (kanal task)
             meta["task_id"] = str(task_id)
