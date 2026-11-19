@@ -9,10 +9,15 @@ class RagSettings(CoreSettings):
     rag_token_portal: str | None = None        # portal-api
     rag_token_agent: str | None = None         # agent-service
     rag_token_runs: str | None = None          # runs-worker
+    # Döndürme örtüşmesi (SG F2 P2): kasa önceki değeri bir süre burada tutar (make secret-retire siler)
+    rag_token_portal_previous: str | None = None
+    rag_token_agent_previous: str | None = None
+    rag_token_runs_previous: str | None = None
 
-    def service_tokens(self) -> dict[str, str | None]:
-        return {"portal-api": self.rag_token_portal, "agent-service": self.rag_token_agent,
-                "runs-worker": self.rag_token_runs}
+    def service_tokens(self) -> dict[str, tuple[str | None, ...]]:
+        return {"portal-api": (self.rag_token_portal, self.rag_token_portal_previous),
+                "agent-service": (self.rag_token_agent, self.rag_token_agent_previous),
+                "runs-worker": (self.rag_token_runs, self.rag_token_runs_previous)}
     embedding_dimensions: int = 1024
     # none: yerel (Ollama'da yeniden sıralayıcı yok, docs/04); litellm: sunucu, `reranker` rolü (RR)
     reranker: str = "none"

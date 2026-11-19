@@ -52,7 +52,8 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
 
     app = FastAPI(title="Hisar api-bridge", lifespan=lifespan, **docs_urls(settings.expose_api_docs))
     app.state.bridge_secret = settings.api_bridge_secret          # uçların bağımlılıkları (modules/connections/api)
-    app.state.service_tokens = {"portal-api": settings.api_bridge_token_portal}
+    app.state.service_tokens = {"portal-api": (settings.api_bridge_token_portal,
+                                               settings.api_bridge_token_portal_previous)}
     app.state.spec_fetch_max_bytes = settings.spec_fetch_max_bytes
     app.state.mcp = bridge_mcp.session_manager(h.strip() for h in settings.api_bridge_hosts.split(",") if h.strip())
     errors.install(app, "api-bridge", settings.metrics_port)

@@ -7,6 +7,7 @@ from hisar_core.config import CoreSettings
 class AdminGateSettings(CoreSettings):
     litellm_master_key: str | None = None
     litellm_admin_token_portal: str | None = None     # portal-api → litellm-admin (çift başına belirteç, SG F1.4)
+    litellm_admin_token_portal_previous: str | None = None    # döndürme örtüşmesi (SG F2 P2)
 
 
 @lru_cache

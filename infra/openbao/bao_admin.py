@@ -414,9 +414,23 @@ def seed_shared(current: dict[str, str], names: list[str], env: dict[str, str]) 
     return out, added
 
 
+PREVIOUS = "_PREVIOUS"
+
+
+def with_previous(templates: dict[str, str], values: dict[str, str], rendered: dict[str, str]) -> dict[str, str]:
+    """Döndürme örtüşmesi (SG F2 P2): çağrılan servis belirteci kendi adıyla tutar (`RAG_TOKEN_PORTAL =
+    "${RAG_TOKEN_PORTAL}"`); önceki değer varsa yanına `<AD>_PREVIOUS` yazılır, çağrılan ikisini de kabul eder.
+    Çağıranın alanı başka adla tutar (`RAG_SERVICE_TOKEN`), ona yalnızca yeni değer gider."""
+    out = dict(rendered)
+    for field, template in templates.items():
+        if template == f"${{{field}}}" and values.get(field + PREVIOUS):
+            out[field + PREVIOUS] = values[field + PREVIOUS]
+    return out
+
+
 def _write_services(bao: Bao, settings: dict, services: dict, values: dict[str, str]) -> None:
     for service, spec in services.items():
-        rendered = render_env(spec.get("env", {}), values)
+        rendered = with_previous(spec.get("env", {}), values, render_env(spec.get("env", {}), values))
         bao.run("kv", "put", f"-mount={settings['mount']}", service, "-", stdin=json.dumps(rendered))
         print(f"   {service}: {len(rendered)} alan")
 
@@ -446,11 +460,28 @@ def rotate(name: str) -> None:
     bao = _writer()
     settings, services = load_services()
     shared = _read_shared(bao, settings["mount"])
+    overlap = "_TOKEN_" in name and bool(shared.get(name))
+    if overlap:                 # servis belirteci: eski değer bir süre geçerli kalır (P2), şifreleme sırrında değil
+        shared[name + PREVIOUS] = shared[name]
     shared[name] = secrets.token_hex(32)
     bao.run("kv", "put", f"-mount={settings['mount']}", SHARED, "-", stdin=json.dumps(shared))
     _write_services(bao, settings, services, {**read_env(), **shared})
     users = sorted(s for s, spec in services.items() if any(f"${{{name}" in v for v in spec.get("env", {}).values()))
     print(f">> {name} yenilendi (değer basılmadı). Etkilenen servisler: {', '.join(users)} — make up-app")
+    if overlap:
+        print(f">> Eski değer de geçerli (örtüşme). Servisler yenisiyle açılınca: make secret-retire name={name}")
+
+
+def retire(name: str) -> None:
+    """Örtüşmeyi bitirir (SG F2 P2): önceki değer kasadan ve servis kayıtlarından silinir."""
+    bao = _writer()
+    settings, services = load_services()
+    shared = _read_shared(bao, settings["mount"])
+    if shared.pop(name + PREVIOUS, None) is None:
+        raise SystemExit(f"HATA: {name} için eski değer yok (örtüşme zaten bitmiş)")
+    bao.run("kv", "put", f"-mount={settings['mount']}", SHARED, "-", stdin=json.dumps(shared))
+    _write_services(bao, settings, services, {**read_env(), **shared})
+    print(f">> {name}: eski değer silindi. Çağrılan servis yeniden başlayınca yalnızca yenisi geçer — make up-app")
 
 
 def set_optional(name: str) -> None:
@@ -673,7 +704,7 @@ def restore_verify() -> None:
 COMMANDS = {"init": init, "bootstrap": bootstrap, "root-revoke": root_revoke, "root-generate": root_generate,
             "import": import_secrets, "identities": identities, "snapshot": snapshot, "seal-export": seal_export,
             "restore-verify": restore_verify, "env-prune": env_prune}
-NAMED = {"rotate": rotate, "set": set_optional, "jwks": jwks}           # ad alan komutlar
+NAMED = {"rotate": rotate, "retire": retire, "set": set_optional, "jwks": jwks}           # ad alan komutlar
 
 if __name__ == "__main__":
     if len(sys.argv) >= 3 and sys.argv[1] in NAMED and (sys.argv[1] == "jwks" or len(sys.argv) == 3):

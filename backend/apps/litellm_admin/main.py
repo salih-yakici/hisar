@@ -63,7 +63,8 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     async def gate(path: str, request: Request) -> Response:
         path = "/" + path
         bearer = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
-        caller = match_service_token(bearer, {"portal-api": settings.litellm_admin_token_portal})
+        caller = match_service_token(bearer, {"portal-api": (settings.litellm_admin_token_portal,
+                                                             settings.litellm_admin_token_portal_previous)})
         raw = await request.body()
         if caller is None:
             if not (MCP_PATH.match(path) and bearer.startswith("sk-")):   # kullanıcı anahtarlı MCP keşfi

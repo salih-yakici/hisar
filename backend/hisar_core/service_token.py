@@ -16,16 +16,18 @@ from hisar_core.errors import AppError
 SERVICE_TOKEN_HEADER = "x-hisar-service-token"
 
 
-def match_service_token(given: str, tokens: Mapping[str, str | None]) -> str | None:
-    """Belirteci taşıyan çağıranın adı; eşleşme yoksa None. Erken çıkmaz (eşleşen girdinin sırası sızmaz)."""
+def match_service_token(given: str, tokens: Mapping[str, str | None | tuple[str | None, ...]]) -> str | None:
+    """Belirteci taşıyan çağıranın adı; eşleşme yoksa None. Erken çıkmaz (eşleşen girdinin sırası sızmaz). Değer bir
+    demet olabilir (yeni, önceki): döndürme örtüşmesinde ikisi de geçer (SG F2 P2)."""
     caller = None
-    for name, token in tokens.items():
-        if token and hmac.compare_digest(given.encode(), token.encode()) and caller is None:
-            caller = name
+    for name, value in tokens.items():
+        for token in (value if isinstance(value, tuple) else (value,)):
+            if token and hmac.compare_digest(given.encode(), token.encode()) and caller is None:
+                caller = name
     return caller
 
 
-def require_service_token(tokens: Callable[[], Mapping[str, str | None]]
+def require_service_token(tokens: Callable[[], Mapping[str, str | None | tuple[str | None, ...]]]
                           ) -> Callable[[Request], Awaitable[None]]:
     """FastAPI bağımlılığı üretir; `tokens` her çağrıda okunur (ayar testlerde değişebilir)."""
     async def require_service(request: Request) -> None:

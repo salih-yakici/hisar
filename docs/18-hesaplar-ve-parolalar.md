@@ -67,7 +67,9 @@ Hangi servisin hangi alanı aldığı `infra/openbao/services.toml` › `env` ş
   eski şifreleme anahtarları `API_SECRETS_KEY` / `RUNS_KEY_SECRET` / `VOICE_BATCH_KEY_SECRET`, pazaryeri mühür
   anahtarı, sistem indeksleme anahtarı): **yalnızca kasada** (`hisar/shared`), `.env`'de yok. `make bao-import`
   eksik olanı bir kez üretir, var olanı **asla** yeniden üretmez. Bilinçli değişim: `make secret-rotate name=<AD>`
-  → `make up-app`. Pazaryeri ve indeksleme anahtarını kendi komutları yazar (`make marketplace-keys`,
+  → `make up-app`. İç servis belirteçlerinde (`*_TOKEN_*`) döndürme kesintisizdir (SG F2 P2): eski değer
+  `<AD>_PREVIOUS` olarak kalır, çağrılan servis ikisini de kabul eder; servisler yenisiyle açılınca
+  `make secret-retire name=<AD>` → `make up-app` eskisini geçersiz kılar. Pazaryeri ve indeksleme anahtarını kendi komutları yazar (`make marketplace-keys`,
   `make ingest-key`; değer ekrana basılmaz).
 - **Üçüncü taraf bileşenlerin değerleri** (Postgres, Redis, Keycloak, LiteLLM, nesne deposu, SMTP; kasa dışı
   tüketicisi olan filigran ve sandbox belirteçleri): `.env`'de (F3'e kadar). Değişince `make bao-import` → ilgili

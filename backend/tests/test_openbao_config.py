@@ -181,3 +181,30 @@ def test_master_key_only_in_litellm_admin_and_ops():
     assert holders == ["litellm-admin", "ops-api"]
     assert "litellm_master_key" not in PortalSettings.model_fields
     assert services["portal-api"]["env"]["LITELLM_ADMIN_TOKEN"] == "${LITELLM_ADMIN_TOKEN_PORTAL}"
+
+
+def test_rotation_previous_goes_only_to_the_callee():
+    """SG F2 P2: önceki değer yalnızca belirteci kendi adıyla tutan çağrılana yazılır; çağırana yalnızca yenisi."""
+    values = {"RAG_TOKEN_PORTAL": "yeni", "RAG_TOKEN_PORTAL_PREVIOUS": "eski"}
+    callee = {"RAG_TOKEN_PORTAL": "${RAG_TOKEN_PORTAL}"}
+    caller = {"RAG_SERVICE_TOKEN": "${RAG_TOKEN_PORTAL}"}
+    assert bao_admin.with_previous(callee, values, bao_admin.render_env(callee, values)) == {
+        "RAG_TOKEN_PORTAL": "yeni", "RAG_TOKEN_PORTAL_PREVIOUS": "eski"}
+    assert bao_admin.with_previous(caller, values, bao_admin.render_env(caller, values)) == {
+        "RAG_SERVICE_TOKEN": "yeni"}
+    del values["RAG_TOKEN_PORTAL_PREVIOUS"]
+    assert "RAG_TOKEN_PORTAL_PREVIOUS" not in bao_admin.with_previous(callee, values, {"RAG_TOKEN_PORTAL": "yeni"})
+
+
+def test_callee_settings_have_previous_fields_for_every_rotatable_token():
+    """Kasa `<AD>_PREVIOUS` yazdığında çağrılanın ayarı onu okur (alan yoksa sessizce yok sayılırdı)."""
+    from apps.api_bridge.config import BridgeSettings
+    from apps.litellm_admin.config import AdminGateSettings
+    from apps.rag_service.config import RagSettings
+    _, services = bao_admin.load_services()
+    names, _ = bao_admin.load_shared()
+    settings = {"rag-service": RagSettings, "api-bridge": BridgeSettings, "litellm-admin": AdminGateSettings}
+    for service, spec in services.items():
+        for field, template in spec.get("env", {}).items():
+            if field in names and "_TOKEN_" in field and template == f"${{{field}}}":
+                assert f"{field.lower()}_previous" in settings[service].model_fields, (service, field)

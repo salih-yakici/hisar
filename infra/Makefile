@@ -8,7 +8,7 @@ OPS_EXEC = $(COMPOSE) exec -T -e HISAR_OPERATOR="operator:$$(id -un)@$$(hostname
 OPS_CLI = $(OPS_EXEC) apps.ops_api.cli
 OPS_LIMITS = $(OPS_EXEC) apps.ops_api.commands.limits
 
-.PHONY: help lint init check-env bao-init bao-bootstrap bao-import bao-identities secret-rotate bao-env-prune bao-status bao-snapshot bao-seal-export bao-restore-verify bao-root-revoke bao-root gpu-targets sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness eval-patterns eval-tool-design eval-tool-catalog eval-fabrication eval-skills proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate db-module-roles crypto-rewrap kc-provisioner kc-sync-realms clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help lint init check-env bao-init bao-bootstrap bao-import bao-identities secret-rotate secret-retire bao-env-prune bao-status bao-snapshot bao-seal-export bao-restore-verify bao-root-revoke bao-root gpu-targets sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness eval-patterns eval-tool-design eval-tool-catalog eval-fabrication eval-skills proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate db-module-roles crypto-rewrap kc-provisioner kc-sync-realms clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -358,6 +358,10 @@ bao-import: ## SG F1: servis sırlarını openbao/services.toml şablonlarıyla 
 secret-rotate: ## SG F1: uygulama sırrını yenile (make secret-rotate name=<AD>; services.toml [shared]); sonra make up-app
 	@test -n "$(name)" || { echo "kullanım: make secret-rotate name=<AD>"; exit 2; }
 	@COMPOSE="$(COMPOSE)" python3 openbao/bao_admin.py rotate $(name)
+
+secret-retire: ## SG F2 P2: döndürme örtüşmesini bitir — eski servis belirteci geçersiz (make secret-retire name=<AD>)
+	@test -n "$(name)" || { echo "kullanım: make secret-retire name=<AD>"; exit 2; }
+	@COMPOSE="$(COMPOSE)" python3 openbao/bao_admin.py retire $(name)
 
 bao-env-prune: ## SG F1: uygulama sırlarını .env'den sil (önce kasada olduklarını doğrular)
 	@COMPOSE="$(COMPOSE)" python3 openbao/bao_admin.py env-prune
