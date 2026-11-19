@@ -137,6 +137,12 @@ modülde, router modülün servisini çağırır.
 - **B6 — Paylaşılan çekirdek iş kavramı taşımaz.** `hisar_core` yalnızca altyapı yardımcılarıdır: yapılandırma,
   veritabanı oturumu ve kiracı bağlamı, hata biçimi, kimlik ilkelleri (Principal), log, metrik, kısıt okuyucu, sır
   kutusu. Asistan tanımı, skill, araç kuralı gibi iş kavramları sahibi modülün sözleşmesine taşınır.
+  **İstisna — katalog (TL 2026-11-19):** bütün süreçlerin ortak sözlüğü olan, davranış taşımayan kataloglar çekirdekte
+  durur: kısıt kataloğu (`hisar_core/limits/catalog.py`; değerler `limits.toml`) ve izin kataloğu
+  (`hisar_core/permissions.py`: izin adları, sistem rollerinin varsayılan içeriği, kapsama ilişkisi `IMPLIES`).
+  Gerekçe: izin denetimi (`Principal.require`) ve kurum belirteci doğrulaması çekirdekte, her serviste çalışır;
+  katalog bir modülde dursa çekirdek modüle bağımlı olurdu. Sınır: katalog yalnızca ad ve varsayılan tutar; hangi ucun
+  hangi izni istediği ve izin kararı modülün işidir; rol adıyla karar yasak (CI). Yeni katalog TL onayıyla eklenir.
 - **B7 — Bağımsız çalışma.** knowledge ve harness, yalnızca platform sözleşmesine (kimlik, kiracı, kısıt) bağımlı
   olarak tek başına ayağa kalkabilir ve kendi API'siyle kullanılabilir.
 - **B8 — Sözleşme geriye uyumlu değişir.** Sözleşme, onu kullanan modüllere verilmiş bir sözdür. Değişiklik
