@@ -178,3 +178,25 @@ def test_voice_agent_face_is_only_the_websocket():
     block = text[text.index("    voice-agent:\n"): text.index("    portal:\n")]
     assert set(re.findall(r"\bPath\(`([^`]+)`\)", block)) == {"/voice-agent/ws"}
     assert "PathPrefix" not in block and 'Host(`{{ env "PORTAL_HOST" }}`)' in block and "service: voice-agent" in block
+
+
+def test_login_host_routes_tenant_realms_but_not_admin_or_master():
+    """YT1: kurum realm'leri (t-<kısa ad>) giriş sunucusundan geçer; desen kurum realm'i tanımıyla aynı. Yönetim
+    konsolu ve master kapalı (sunucuda kurum realm'ine giriş 403 veriyordu: yalnızca hisar / hisar-ops geçiyordu)."""
+    from hisar_core.org_token import _REALM
+
+    text = DYNAMIC.read_text()
+    block = text[text.index("    keycloak-login:\n"): text.index("    keycloak-closed:")]
+    regex = re.search(r"PathRegexp\(`([^`]+)`\)", block).group(1)
+    assert regex.removeprefix("^/realms/").removesuffix("/") == _REALM.pattern.removeprefix("^").removesuffix("$")
+    pattern = re.compile(regex)
+    prefixes = re.findall(r"PathPrefix\(`([^`]+)`\)", block)
+
+    def routed(path: str) -> bool:
+        return bool(pattern.match(path)) or any(path.startswith(p) for p in prefixes)
+    for ok in ("/realms/t-acme-corp-salih/protocol/openid-connect/auth", "/realms/t-yazgan/.well-known/x",
+               "/realms/hisar/account", "/resources/x.css"):
+        assert routed(ok), ok
+    for bad in ("/admin/", "/admin/realms/t-acme/users", "/realms/master/protocol/openid-connect/token",
+                "/realms/t-/x", "/realms/tacme/x", "/realms/t-acme", "/realms/T-ACME/x"):
+        assert not routed(bad), bad

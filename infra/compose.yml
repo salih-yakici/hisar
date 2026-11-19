@@ -489,7 +489,7 @@ services:
       PORTAL_HOST: ${PORTAL_HOST:-portal.localhost}
       API_HOST: ${API_HOST:-api.localhost}
       OPS_HOST: ${OPS_HOST:-ops.localhost}
-      KC_HOST: ${KC_HOST:-giris.localhost}     # Keycloak giriş sayfaları (yalnızca hisar / hisar-ops realm'i)
+      KC_HOST: ${KC_HOST:-giris.localhost}     # Keycloak giriş sayfaları (hisar, hisar-ops ve kurum realm'leri t-*)
       # Operatör konsoluna izinli kaynaklar (virgülle CIDR). Sunucuda yalnızca VPN / yönetim ağı
       OPS_ALLOWED_IPS: ${OPS_ALLOWED_IPS:-127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
       # Öndeki WAF (SG F0.4): varsa konsol izin listesi istemciyi X-Forwarded-For'dan okur (dynamic.yml)

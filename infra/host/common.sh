@@ -114,6 +114,8 @@ kontroller() {  # sunucunun kendisinden; staging sertifikasında da çalışsın
   echo "  HSTS             : $(curl -skI --resolve "$PORTAL:443:$APP_IP" "https://$PORTAL/" | grep -i strict-transport | tr -d '\r')"
   echo "  API anahtarsız   : $(c $API /v1/models)   (401)"
   echo "  giriş sayfası    : $(c $GIRIS /realms/hisar/.well-known/openid-configuration)   (200)"
+  local kurum; kurum=$(dc exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d hisar -tAc "SELECT slug FROM tenants WHERE status = '"'"'active'"'"' ORDER BY created_at LIMIT 1"' 2>/dev/null | tr -d '\r')
+  [[ -n "$kurum" ]] && echo "  kurum realm'i    : $(c $GIRIS /realms/t-$kurum/.well-known/openid-configuration)   (200; t-$kurum)"
   echo "  Keycloak yönetimi: $(c $GIRIS /admin/)   (403)"
   echo "  master realm     : $(c $GIRIS /realms/master/.well-known/openid-configuration)   (403)"
   echo "  operatör konsolu : $(c $OPS /)   (200)"
