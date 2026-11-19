@@ -847,9 +847,14 @@ yine kırılır.
     LiteLLM ana anahtarı portal-api'de yok (`litellm-admin`); DBOS da geçici kullanıcıyla (istisna gerekmedi). Açık:
     sunucuya geçiş (`docs/planlar/SG-F2.md` §5, F2 ile birlikte); eski `v1.` şifreli metin okuma yolu `make
     crypto-rewrap check=1` temiz çıkınca kalkar.
-29. **Kurum belirteci ve Keycloak'ta yetki** (SG F2, YT, ADR-092) — açık: iç uçlar kurumu ve kullanıcıyı belirteçten
-    (§7.17), kurum başına realm, `require_role` → `require(izin)`, `users.role` Keycloak izdüşümü (§7.18). Kapanış: SG-F2 ve
-    YT1 sonu; kurum rolleri, kaynak düzeyi ve anahtar kapsamı YT2–YT4.
+29. **Kurum belirteci ve Keycloak'ta yetki** (SG F2, YT, ADR-092) — yerelde tamam (iç uçlar kurumu ve kullanıcıyı
+    belirteçten §7.17, kurum başına realm, `require(izin)`, izdüşüm §7.18). **Geçiş kodu (eski yol), kaldırma koşulu:
+    sunucuda bütün kurumlar kurum realm'ine taşındıktan sonra (`make kc-migrate-realms`, SG-F2 §5)** —
+    kurulumda organizasyon yolu (`ProvisioningService` `realms=None` dalı, `OrganizationAdmin`, `tenants.idp_org_id`),
+    oturumda / `Principal.perms`'te "izin yoksa rolden türet" geri dönüşü (`AccessService`, `/auth/me`), SSO'daki
+    organizasyon dalı (`domain/sso.py`), başvuru realm'inden kuruma giriş, taşıma araçları (`KeycloakLegacyUsers`,
+    `kc-migrate-realms`, `kc-restore-realms`), canlı Keycloak'taki `hisar-users` istemcisi; canlı testler kurum realm'ine
+    göre yenilenir (`docs/planlar/YT.md` §6). Kurum rolleri, kaynak düzeyi ve anahtar kapsamı YT2–YT4.
 
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
 madde 5).

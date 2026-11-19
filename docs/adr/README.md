@@ -3900,10 +3900,11 @@ düzeyi yönetim yok. Bütün kurumlar tek realm'de, organizasyon olarak.
 - **Yetkinin kaynağı Keycloak:** ince izinler `hisar-portal` istemci rolleri (izin kataloğundan), sistem ve kurum
   rolleri bileşik rol, gruba rol ve SSO grup eşlemesi Keycloak'ta. Uygulamada yetki matrisi yok; izin kataloğu
   kodda, kaynak bağları kaydın yanında. Kurum yöneticisi rolleri portaldan yönetir (realm yönetim istemcisi).
-- **Kurum belirteci:** portal-api kullanıcının oturumundan kurum realm'inde standart belirteç değişimiyle
-  `hisar-internal` hedef kitleli, 5 dakikalık belirteç alır (kimlik + izin rolleri + gruplar). İç servisler
-  çevrimdışı doğrular (realm başına JWKS). Kullanıcısız trafikte müşteri anahtarı ve iş kaydı; sandbox'a arka plan
-  çağrısı kasada (transit) imzalı iş belirteciyle.
+- **Kurum belirteci:** portal-api kullanıcının oturumunun yenileme belirteciyle kurum realm'inden `hisar-internal`
+  hedef kitleli, 5 dakikalık erişim belirteci alır (kimlik + izinler + gruplar; SG-F2 §10.3: değişim kaldırıldı). İç
+  servisler çevrimdışı doğrular (realm başına JWKS); portal oturumdaki izinleri en geç 5 dk'da tazeler. Kullanıcısız
+  trafikte müşteri anahtarı ve iş kaydı (`task`, değerlendirmede `portal-job`); sandbox'a bütün çağrılar kasada
+  (transit) imzalı iş belirteciyle (agent-service, runs-worker ayrı anahtar).
 - **Reddedilen:** Keycloak Authorization Services (her kaynağı Keycloak'a eşitleme, her kararda ağ çağrısı, arama
   süzgecinde kullanılamaz); uygulama içi rol tabloları, Casbin, OpenFGA (Keycloak'ın yığındaki rol yeteneğini
   tekrar eder); tek realm + ad önekli roller (yalıtım tamamen bizim kodumuzda); belirteci portal-api'nin
@@ -3911,7 +3912,10 @@ düzeyi yönetim yok. Bütün kurumlar tek realm'de, organizasyon olarak.
 
 **Sonuçlar.** Giriş akışına kurum bulma adımı; N realm'e şablon uygulama (`make kc-sync-realms`); var olan kurumlar
 taşınır (parola özeti taşınmaz, parola belirleme e-postası). Realm sayısı yüzleri aşarsa Keycloak kümesi
-parçalanır (F3). Organizasyon modeli kalkar.
+parçalanır (F3). Organizasyon modeli kalkar. **Kapsam sınırı:** portal-api yönetim düzlemidir — `portal-client` imzası
+her kurum realm'inde kullanıcı yönetimi yetkisi taşır; ele geçen portal-api her kurumda hesap ve rol yönetebilir ve
+kullanıcısız iş anahtarı basabilir. Kurum belirteci etkileşimli trafikte portalın kimlik iddiasını kaldırır, portalın
+kendisinin ele geçmesini değil (yönetimi ayırmak F3 / F4; SG-F2 §6).
 
 **Geri dönüş.** Doğrulama `org_token` modülünde ve izin kararı `require(izin)` tek kapısında; kimlik sağlayıcı
 değişirse yalnızca doğrulama ve yönetim bağdaştırıcısı değişir.

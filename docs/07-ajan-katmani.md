@@ -214,12 +214,14 @@ teslim edilir (nesne deposu + `generated_files`). Tek satırlık `python …` ko
 kabukta çalışır (küçük model hatası). Kod ve çıktı loglanmaz; adımda yalnızca portal kullanıcısına gösterilir.
 
 **Kurum belirteci (SG F2, ADR-092).** Portal kullanıcısının çağrısı (`portal-chat` anahtarı) `x-hisar-org-token`
-taşımak zorunda: Keycloak'ın kurum realm'inde imzaladığı, `hisar-internal` hedef kitleli 5 dk'lık belirteç
+taşımak zorunda: Keycloak'ın kurum realm'inde imzaladığı, `hisar-internal` hedef kitleli 5 dk'lık erişim belirteci
+(portal oturumun yenileme belirteciyle alır)
 (`hisar_core/org_token.py`). agent-service kişiyi, grupları, izinleri ve yöneticiliği anahtardan değil bundan okur
 (`CallerKey.bound`); belirtecin kurumu anahtarın kurumu olmalı. Aşağı akışa (rag-service) aynı belirteç gider.
 Yöneticinin asistan koleksiyonlarına göre genişletilmiş grupları yalnızca belirteç `content.view_all` taşıyorsa
 kabul edilir. Belirteçsiz yollar: müşteri API anahtarı, gömme, görev (`task`) ve portalın kullanıcısız işleri
-(`portal-job`: değerlendirme koşusu, toplu ses) — kimlik anahtar / iş kaydından (K3). Sesli görüşme belirteci
+(`portal-job`: yalnızca değerlendirme kanalında, yazma kuru; toplu ses iç servise gitmez) — kimlik anahtar / iş
+kaydından (K3). Sesli görüşme belirteci
 biletle yeniler (voice-agent → portal-api `/voice/agent/org-token`).
 
 **İş belirteci (SG F2 K3; F0.2'nin HS256 bildiriminin yerine).** sandbox-service'e her istek servis belirtecinin yanında

@@ -323,6 +323,13 @@ bileşen ağının istemcileri birbirine ulaşır (ör. `db`'de keycloak ve iş�
 Geçişte ağ ayarı değiştiği için yığın bir kez bütünüyle durdurulup kaldırılır (veri korunur; geçiş sırası
 `docs/planlar/SG-F2.md` §5).
 
+### Kurum realm'ine taşıma yedeği (YT1 §6)
+
+`make kc-migrate-realms` her hesabı silmeden önce `infra/backups/kc-migrate-<zaman>.jsonl`'a yazar: e-posta, ad, federe
+bağlantı gibi **kişisel veri düz metindir** (parola özeti yok). Dosya yalnızca geri alma içindir: geri alma
+(`make kc-restore-realms`) hesabı aynı kimlikle geri koyar ama parolayı geri getiremez (kişi parolasını yeniden
+belirler). Taşıma doğrulanınca yedek sunucudan çevrimdışı ortama alınır, sunucudan silinir.
+
 ### Ters proxy kuralları (security Z11, Ö12)
 
 Dışarıya yalnızca müşteriye gereken yollar açılır; yönetim yüzeyleri iç ağda kalır.

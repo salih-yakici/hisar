@@ -27,13 +27,16 @@ kiracı bağlamı servisin elinde. F2'nin hedefi (a)'yı kimlik sağlayıcının
   kullanıcı ve kurum belirteçten) okur; böylece grup iddiası da kimseden alınmaz.
 - **İç uçlar** kurumu ve kullanıcıyı yalnızca belirteçten ya da müşteri anahtarından okur; gövdedeki kurum alanları
   kalkar. Doğrulama çevrimdışı: Keycloak'un JWKS'i önbellekte (`PyJWT` zaten yığında), istek başına Keycloak çağrısı yok.
-- **sandbox-service:** HS256 kurum bildirimi kalkar; agent-service kullanıcının belirtecini (ya da arka plan işinde
+- **sandbox-service:** *(Güncellendi: TL kararı d5ccbade — kullanıcı trafiği dahil kasada imzalı iş belirteci, §6.)*
+  HS256 kurum bildirimi kalkar; agent-service kullanıcının belirtecini (ya da arka plan işinde
   iş belirtecini, K3) aynen iletir. Ele geçen agent-service artık yalnızca o an elinde belirteci olan kurumların
   sandbox'ına girebilir.
 
 ## 3. Kararlar (TL)
 
-**K1 — Belirteci kim üretir.** Öneri: **Keycloak standart belirteç değişimi** (RFC 8693, Keycloak 26.2'den beri
+**K1 — Belirteci kim üretir.** *(Güncellendi §10.3: değişim kaldırıldı; kurum belirteci, oturumun yenileme
+belirteciyle Keycloak'tan alınan erişim belirtecidir — hedef kitle eşleyicisiyle doğrulayıcıdan aynen geçtiği için değişim
+dar kapsam üretmiyordu.)* İlk öneri: **Keycloak standart belirteç değişimi** (RFC 8693, Keycloak 26.2'den beri
 yerleşik, sürümümüz 26.7.5; ölçümde `TOKEN_EXCHANGE_STANDARD_V2` etkin). portal-api kullanıcının oturumundaki
 erişim belirtecini **kullanıcının kurum realm'inde** `hisar-internal` hedef kitleli, dar kapsamlı belirteçle değiştirir. Bunun için portal oturumu yenileme belirtecini **saklamaya başlar** (bugün yalnızca
 `id_token`); Redis'te transit'le şifreli (`call-keys` anahtarı, F1.7 deseni). Reddedilen: (b) belirteci portal-api
@@ -154,8 +157,19 @@ Geri dönüş: 3. adımdan önce önceki commit'e dönmek yeterli. 3. adımdan s
 
 - Kurum API'si ve arka plan işlerinde Keycloak belirteci yok (K3): kanıt müşteri anahtarı ve iş kaydı.
 - Veritabanı kiracı bağlamı servisin elinde (K5 a).
-- Ele geçen portal-api, o an oturumu açık kullanıcılar adına belirteç alabilir (yenileme belirteçleri onda); bütün
-  kurumlar adına değil. Keycloak'u ele geçirmek ayrı tehdit (F4: HSM, ayrıcalıklı erişim).
+- **portal-api yönetim düzlemidir (§10.2).** Ele geçen portal-api oturumu açık kullanıcılar adına belirteç alabilir;
+  ayrıca `portal-client` imzası her kurum realm'inde `hisar-realm-admin` (manage-users) olarak geçtiğinden **her kurumda**
+  kullanıcı açıp rol atayabilir, kullanıcısız iş anahtarı (`task`, `portal-job`) basabilir. F2'nin kapattığı: etkileşimli
+  portal trafiğinde kişi / grup / izin iddiasının portaldan alınması (iç servisler Keycloak'ın imzasına bakar) ve
+  sandbox'ın ortak sırrı. Kapatmadığı: portal-api'nin kendisinin ele geçmesi — yönetimi ayrı bir servise almak ve iş
+  kanıtını ayrı imzalayıcıya bağlamak F3 / F4. Keycloak'u ele geçirmek ayrı tehdit (F4: HSM, ayrıcalıklı erişim).
+- **Kullanıcısız portal işi (§10.1):** `portal-job` anahtarı belirteçsizdir, kişi / grup / yönetici iddiası portalın;
+  yalnızca değerlendirme kanalında geçer (yazma kuru), okumalar bu iddiayla yapılır.
+- **Sandbox (TL kararı, d5ccbade):** kullanıcı trafiği dahil kurum bildirimi kasada imzalı iş belirteciyle; agent-service
+  ve runs-worker kendi anahtarıyla imzalar, sandbox servis belirtecinin sahibini imzalayanla eşleştirir. İmzalayabilen
+  servis ele geçerse her kurum adına imzalayabilir (F3, iş yükü kimliği); her imza kasanın denetim kaydında.
+- **Kurum belirteci = yenilemeyle alınan erişim belirteci (§10.3):** ayrı dar kapsam yok; ses yenileme yetkisiyle alınan
+  belirteç de kullanıcının olağan belirtecidir (kapsamı görüşmeyle sınırlı değil, ömrü oturuma bağlı).
 - Üçüncü taraf sırları `.env`'de (P4 ertelenirse).
 
 ## 7. Doğrulama
@@ -179,6 +193,10 @@ Geri dönüş: 3. adımdan önce önceki commit'e dönmek yeterli. 3. adımdan s
 - API anahtarı yolunda F2 değişiklik yapmaz; YT4 anahtar kapsamını ekler.
 
 ## 9. Riskler
+
+- **Kurum bulma (§10, YT1.d):** `/auth/login?email=` girişsiz; kayıtlı adres kurumun realm'ine yönlenir, yani bir adresin
+  müşteri hesabı olup olmadığını ve hangi kuruma ait olduğunu sızdırır. Telafi: IP başına hız sınırı. Kabul edilen risk
+  (TL: "e-posta ile bul"); tek tip yanıt kurum seçimini bozar.
 
 - ~~Kurum realm'inde standart belirteç değişiminin izinleri ve grupları hedef kitleli belirtece taşıması ölçülmeli.~~
   **Ölçüldü (2026-11-19, `t-yt-deneme`):** değişim, hedef kitle kullanıcının belirtecinde yoksa reddedilir
