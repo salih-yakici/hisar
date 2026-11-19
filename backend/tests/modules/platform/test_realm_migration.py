@@ -1,4 +1,7 @@
 """YT1 §6: üyeler aynı kimlikle kurum realm'ine taşınır; yedek silmeden önce; yeniden uygulanabilir; geri alma."""
+import pytest
+
+from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.permissions import Perm, permissions_for_role
 from modules.platform.services.realm_migration import RealmMigration, portable
@@ -35,6 +38,8 @@ class FakeRealms:
         return True
 
     async def send_setup_email(self, slug, subject):
+        if subject in getattr(self, "smtp_down", ()):
+            raise AppError("smtp_unavailable", 502, "x")
         self.emails.append(subject)
 
     async def remove(self, slug, subject):
@@ -102,6 +107,22 @@ async def test_federated_link_kept_only_if_provider_exists_and_skips_password_em
     assert realms.users[("acme", "kc-member")]["federatedIdentities"][0]["identityProvider"] == "acme-entra"
     assert "federatedIdentities" not in realms.users[("acme", "kc-owner")]
     assert realms.emails == ["kc-owner"]
+
+
+async def test_email_failure_does_not_stop_migration_and_is_reported_then_resent():
+    """TL 2026-11-19: SMTP gönderemezse taşıma sürer; rapor kimlere gitmediğini söyler, sonra yeniden gönderilir."""
+    world, t, realms, legacy, m = _setup()
+    realms.smtp_down = {"kc-owner"}
+    rep = await m.migrate(t.id, lambda e: None)
+    assert (rep.moved, rep.setup_emails, rep.email_failed) == (2, 1, ["kc-owner@test"])
+    assert set(realms.users) == {("acme", "kc-owner"), ("acme", "kc-member")} and realms.roles["kc-owner"] == "owner"
+    realms.smtp_down = set()
+    await m.resend_setup_email(t.id, "KC-OWNER@test ")
+    assert realms.emails == ["kc-member", "kc-owner"]
+    world.add_user(t, "kc-yok", role=Role.MEMBER)
+    with pytest.raises(AppError) as e:                                   # taşınmamış üye
+        await m.resend_setup_email(t.id, "kc-yok@test")
+    assert e.value.status == 404
 
 
 async def test_restore_puts_account_back_with_same_identity():

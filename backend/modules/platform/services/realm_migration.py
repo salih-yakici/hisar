@@ -3,8 +3,10 @@ belirleme e-postası").
 
 Her üye için: hesap başvuru realm'inden (`hisar`) okunur, yedek çağırana verilir, oradan silinir ve **aynı kimlikle**
 (`sub`) kurum realm'ine içeri alınır — kişi kimliğini tutan hiçbir tablo değişmez. Sistem rolü veritabanındaki rolden
-(`rol:<rol>`); parola özeti taşınmaz, federe (SSO) bağlantısı yoksa parola belirleme e-postası gider. Yeniden
-uygulanabilir: kurum realm'inde zaten olan hesap atlanır. Silmeden önce yedek dışarı yazılır; geri alma `restore`.
+(`rol:<rol>`); parola özeti taşınmaz, federe (SSO) bağlantısı yoksa parola belirleme e-postası gider. E-posta
+gönderilemezse (SMTP) taşıma durmaz: hesap taşınmış kalır, rapor kimlere gitmediğini söyler; sonra
+`resend_setup_email` (TL 2026-11-19). Yeniden uygulanabilir: kurum realm'inde zaten olan hesap atlanır. Silmeden
+önce yedek dışarı yazılır; geri alma `restore`.
 """
 from __future__ import annotations
 
@@ -13,6 +15,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from uuid import UUID
 
+from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.permissions import expand
 from modules.platform.domain.sso import idp_alias
@@ -30,6 +33,7 @@ class MigrationReport:
     already: int = 0
     missing: list[str] = field(default_factory=list)      # kayıtta olup başvuru realm'inde bulunmayan (kimlik)
     setup_emails: int = 0
+    email_failed: list[str] = field(default_factory=list)  # parola e-postası gönderilemeyen (adres; taşıma tamam)
     sso_reapproval: bool = False      # canlı SSO başvuru realm'inde: kurum bilgileri yeniden gönderip onaylatmalı
 
 
@@ -76,11 +80,26 @@ class RealmMigration:
             target = portable(rep, providers)
             await self._realms.import_user(tenant.slug, target)
             await self._realms.set_role(tenant.slug, user.subject, user.role.value)
-            if not target.get("federatedIdentities"):
-                await self._realms.send_setup_email(tenant.slug, user.subject)
-                report.setup_emails += 1
             report.moved += 1
+            if not target.get("federatedIdentities"):
+                try:
+                    await self._realms.send_setup_email(tenant.slug, user.subject)
+                    report.setup_emails += 1
+                except AppError as exc:
+                    log.warning("realm_migration.setup_email_failed", extra={"tenant": tenant.slug, "code": exc.code})
+                    report.email_failed.append(user.email)
         return report
+
+    async def resend_setup_email(self, tenant_id: UUID, email: str) -> None:
+        """Parola belirleme e-postasını yeniden gönder (taşımada gitmediyse, kullanıcı "gelmedi" derse). Üye kurum
+        realm'inde olmalı; değilse 404 (önce taşıma)."""
+        async with self._scope(tenant_id) as uow:
+            tenant = await uow.tenants.get()
+            users = await uow.users.list()
+        user = next((u for u in users if (u.email or "").lower() == email.strip().lower()), None)
+        if user is None or not await self._realms.has_user(tenant.slug, user.subject):
+            raise AppError("not_found", 404, "Üye kurum realm'inde bulunamadı")
+        await self._realms.send_setup_email(tenant.slug, user.subject)
 
     async def restore(self, entry: dict) -> None:
         """Yedek satırından geri alma: kurum realm'indeki kopya silinir, hesap aynı kimlikle başvuru realm'ine döner."""

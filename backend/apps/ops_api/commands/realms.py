@@ -13,7 +13,7 @@ from apps.ops_api.dependencies import build_realm_migration, build_realms, build
 from modules.platform.adapters.pg_ops import PgOpsDirectory
 from modules.platform.contract import TenantStatus
 
-REALM_COMMANDS = ("realms-sync", "realms-migrate", "realms-restore")
+REALM_COMMANDS = ("realms-sync", "realms-migrate", "realms-restore", "realms-setup-email")
 
 
 async def _tenants(ro_engine: AsyncEngine, tenant: str | None) -> list[dict]:
@@ -47,7 +47,18 @@ async def run_realm_command(args, http: httpx.AsyncClient, app_engine: AsyncEngi
             missing += "  SSO YENİDEN ONAY GEREKİR" if rep.sso_reapproval else ""
             print(f"{rep.slug:<28} taşındı {rep.moved:>3}  zaten {rep.already:>3}  "
                   f"e-posta {rep.setup_emails:>3}{missing}", file=sys.stderr)
+            if rep.email_failed:
+                print(f"  E-POSTA GİTMEDİ {len(rep.email_failed)}: {', '.join(rep.email_failed)} "
+                      f"(sonra: make kc-setup-email t={rep.slug} u=<e-posta>)", file=sys.stderr)
         print(f"{len(rows)} kurum işlendi", file=sys.stderr)
+        return 0
+    if args.command == "realms-setup-email":
+        rows = await _tenants(ro_engine, args.tenant)
+        if len(rows) != 1:
+            print(f"kurum bulunamadı: {args.tenant}", file=sys.stderr)
+            return 2
+        await migration.resend_setup_email(rows[0]["tenant_id"], args.user)
+        print(f"parola belirleme e-postası gönderildi: {args.user}", file=sys.stderr)
         return 0
     lines = [json.loads(line) for line in sys.stdin if line.strip()]
     for entry in lines:

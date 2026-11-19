@@ -89,8 +89,10 @@ make kc-sync-realms 2>&1 | tee -a ~/gecis.log    # izin rolleri, hedef kitle / i
 make kc-sync-realms 2>&1 | tee -a ~/gecis.log    # ikinci koşu: "değişiklik yok" beklenir
 ```
 
-Bak: her kurum için `t-<kısa ad>` realm'i; taşınan üye sayısı kurumdaki üye sayısına eşit; parola e-postaları
-gidiyor (M365 bağlayıcısı). **Takılırsa:** `make kc-restore-realms f=backups/kc-migrate-<zaman>.jsonl`.
+Bak: her kurum için `t-<kısa ad>` realm'i; taşınan üye sayısı kurumdaki üye sayısına eşit. Bütün kurumlar taşınır:
+taşınmamış kurumda giriş olur ama sohbet olmaz (kurum belirteci yok). Parola e-postası gönderilemezse taşıma durmaz,
+rapor `E-POSTA GİTMEDİ` satırında listeler; parola o zaman komutla (`kcadm set-password -r t-<kısa ad>`) ya da SMTP
+düzelince `make kc-setup-email t=<kurum> u=<e-posta>`. **Takılırsa:** `make kc-restore-realms f=backups/kc-migrate-<zaman>.jsonl`.
 
 ## 7. İzleme, Langfuse, şifreli kayıtlar
 
