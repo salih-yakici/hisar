@@ -35,7 +35,7 @@ def _token(key=_KEY, kid="k1", **over):
                       headers={"kid": kid})
 
 
-def _verifier(tenant_of=None, jwks=None, calls=None):
+def _verifier(jwks=None, calls=None):
     def handler(request: httpx.Request) -> httpx.Response:
         if calls is not None:
             calls.append(request.url.path)
@@ -43,7 +43,7 @@ def _verifier(tenant_of=None, jwks=None, calls=None):
             return httpx.Response(404)
         return httpx.Response(200, json=jwks or _jwks())
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    return OrgTokenVerifier(client, public_url=PUB, internal_url="http://kc:8080", tenant_of=tenant_of)
+    return OrgTokenVerifier(client, public_url=PUB, internal_url="http://kc:8080")
 
 
 async def test_valid_token_carries_identity_permissions_and_groups():
@@ -80,35 +80,6 @@ async def test_rejects_foreign_signature_missing_token_and_deleted_realm():
     with pytest.raises(AppError) as e:
         await v.verify(_token(iss=f"{PUB}/realms/t-yok"))
     assert e.value.status == 401
-
-
-async def test_directory_must_agree_with_realm_claim():
-    async def directory(slug):
-        return TID if slug == "acme" else None
-    assert (await _verifier(tenant_of=directory).verify(_token())).tenant_id == TID
-
-    async def other(slug):
-        return uuid.uuid4()
-    with pytest.raises(AppError):
-        await _verifier(tenant_of=other).verify(_token())
-
-
-async def test_fastapi_dependency_reads_header():
-    from fastapi import Depends, FastAPI
-
-    from hisar_core.errors import install
-    from hisar_core.org_token import OrgToken, org_token_dependency
-
-    verifier = _verifier()
-    app = FastAPI()
-    install(app, "test")
-
-    @app.get("/x")
-    async def x(tok: OrgToken = Depends(org_token_dependency(lambda r: verifier))):
-        return {"tenant": str(tok.tenant_id)}
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
-        assert (await c.get("/x", headers={ORG_TOKEN_HEADER: _token()})).json() == {"tenant": str(TID)}
-        assert (await c.get("/x")).status_code == 401
 
 
 async def test_outgoing_token_is_lazy_once_per_context_and_absent_by_default():

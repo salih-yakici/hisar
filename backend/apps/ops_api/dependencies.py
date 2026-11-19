@@ -57,7 +57,7 @@ from modules.platform.adapters.pg_ops import PgOpsDirectory, PgProvisioningLock
 from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
 from modules.platform.adapters.redis_sessions import RedisLoginStateStore, RedisSessionStore
 from modules.platform.services.guardrail_reconciler import GuardrailReconciler
-from modules.platform.services.login import LoginService
+from modules.platform.services.login import LoginService, SingleRealm
 from modules.platform.services.login_policies import OperatorOnly
 from modules.platform.services.ops_console import OpsConsoleService
 from modules.platform.services.ops_limits import OpsLimitsService
@@ -206,7 +206,7 @@ def get_ops_auth_service(request: Request) -> LoginService:
     """Operatör girişi (M6: tek giriş servisi, operatör politikası — rol + ikinci etken)."""
     s, state = get_ops_settings(), request.app.state
     return LoginService(
-        _oidc(request),
+        SingleRealm(_oidc(request)),
         RedisSessionStore(state.redis, s.ops_session_idle_s, s.ops_session_max_s, prefix=OPS_KEY_PREFIX),
         RedisLoginStateStore(state.redis, s.login_state_ttl_s, prefix=OPS_KEY_PREFIX),
         RedisRateLimiter(state.redis, prefix=OPS_KEY_PREFIX),

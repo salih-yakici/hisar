@@ -7,7 +7,13 @@ from typing import Protocol
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from modules.platform.contract import BATCH_KEY_TTL_S, CALL_KEY_CACHE_S, CALL_KEY_TTL_S
+from modules.platform.contract import (
+    BATCH_KEY_TTL_S,
+    CALL_KEY_CACHE_S,
+    CALL_KEY_TTL_S,
+    PORTAL_CHAT_PURPOSE,
+    PORTAL_JOB_PURPOSE,
+)
 
 log = logging.getLogger("hisar.platform")
 
@@ -18,7 +24,8 @@ class KeyIssuer(Protocol):
     async def create_chat_key(self, team_id: str, tenant_id: UUID, slug: str, groups: tuple[str, ...],
                               ttl_s: int, user: str | None = None, manager: bool = False,
                               task_id: UUID | None = None, task_level: int = 0, tpm_limit: int = 0,
-                              max_budget: float | None = None) -> tuple[str, str]: ...
+                              max_budget: float | None = None, purpose: str = PORTAL_CHAT_PURPOSE
+                              ) -> tuple[str, str]: ...
 
     async def delete_key(self, key_id: str) -> None: ...
 
@@ -37,22 +44,25 @@ class Limiter(Protocol):
 
 
 class PlatformCallKeys:
-    def __init__(self, issuer: KeyIssuer, cache: KeyCache, limiter: Limiter) -> None:
+    def __init__(self, issuer: KeyIssuer, cache: KeyCache, limiter: Limiter,
+                 purpose: str = PORTAL_CHAT_PURPOSE) -> None:
+        """`purpose`: etkileşimli portal (kurum belirteci ister) ya da kullanıcısız portal işi (`portal-job`,
+        değerlendirme koşusu; SG F2 K3, §10.1) — bileşim seçer, çağıran bilmez."""
         self._issuer, self._cache, self._limiter = issuer, cache, limiter
+        self._purpose = purpose
 
     async def admit(self, tenant_id: UUID, per_minute: int) -> None:
         if not await self._limiter.hit(f"agent:{tenant_id}", per_minute, 60):
             raise AppError("rate_limited", 429, "Dakikalık asistan sınırı doldu")
 
     async def key(self, tenant_id: UUID, team: str, slug: str, subject: str, groups: tuple[str, ...],
-                  manager: bool = False, background: bool = False) -> str:
-        """`background`: kullanıcısız portal işi (değerlendirme koşusu; SG F2 K3) — ayrı amaç, ayrı önbellek."""
-        variant = _variant(groups, manager, background)   # rol değişince önbellekteki eski anahtar kullanılmaz
+                  manager: bool = False) -> str:
+        variant = self._variant(groups, manager)         # rol değişince önbellekteki eski anahtar kullanılmaz
         cached = await self._cache.get(tenant_id, subject, variant)
         if cached:
             return cached
         key_id, secret = await self._issuer.create_chat_key(team, tenant_id, slug, groups, CALL_KEY_TTL_S,
-                                                            user=subject, manager=manager, background=background)
+                                                            user=subject, manager=manager, purpose=self._purpose)
         previous = await self._cache.put(tenant_id, subject, variant, key_id, secret, CALL_KEY_CACHE_S)
         if previous and previous != key_id:
             try:
@@ -81,14 +91,13 @@ class PlatformCallKeys:
     async def batch_key(self, tenant_id: UUID, team: str, slug: str, subject: str) -> str:
         # Kullanıcısız iş (toplu ses, SG F2 K3): oturum yokken de geçerli, kurum belirteci istenmez
         _, secret = await self._issuer.create_chat_key(team, tenant_id, slug, (), BATCH_KEY_TTL_S, user=subject,
-                                                       background=True)
+                                                       purpose=PORTAL_JOB_PURPOSE)
         return secret
 
-    async def renew(self, tenant_id: UUID, subject: str, groups: tuple[str, ...], manager: bool = False,
-                    background: bool = False) -> None:
-        await self._cache.drop(tenant_id, subject, _variant(groups, manager, background))
+    async def renew(self, tenant_id: UUID, subject: str, groups: tuple[str, ...], manager: bool = False) -> None:
+        await self._cache.drop(tenant_id, subject, self._variant(groups, manager))
 
-
-def _variant(groups: tuple[str, ...], manager: bool, background: bool = False) -> tuple[str, ...]:
-    """Önbellek anahtarı: gruplar + rol ve iş işareti (grup biçimine uymayan, çakışmaz)."""
-    return (*groups, *(("@yonetici",) if manager else ()), *(("@is",) if background else ()))
+    def _variant(self, groups: tuple[str, ...], manager: bool) -> tuple[str, ...]:
+        """Önbellek anahtarı: gruplar + rol ve amaç işareti (grup biçimine uymayan, çakışmaz)."""
+        job = ("@is",) if self._purpose == PORTAL_JOB_PURPOSE else ()
+        return (*groups, *(("@yonetici",) if manager else ()), *job)

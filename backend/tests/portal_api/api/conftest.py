@@ -8,6 +8,7 @@ from apps.portal_api import dependencies as deps
 from apps.portal_api.main import create_app
 from hisar_core.crypto import LocalCrypto
 from hisar_core.secretbox import SecretBox
+from modules.platform.services.login import SingleRealm
 
 from ..fakes import (
     FakeApiKeyGateway,
@@ -188,7 +189,7 @@ async def client(world, idp, sessions, identities, gateway, store, queue, search
     app = create_app()
     login_states = FakeLoginStateStore()
     app.dependency_overrides.update({
-        deps.get_identity_provider: lambda: idp,
+        deps.get_identity_provider: lambda: SingleRealm(idp),        # portalda realm başına; testte tek sahte realm
         deps.get_session_store: lambda: sessions,
         deps.get_login_state_store: lambda: login_states,
         deps.get_rate_limiter: lambda: limiter,

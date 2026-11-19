@@ -12,7 +12,7 @@ from modules.inference.adapters.toml_catalog import catalog
 from modules.inference.services.pricing_service import PricingService
 from modules.platform.contract import TenantStatus
 from modules.platform.domain.login import IdentityClaims
-from modules.platform.services.login import LoginService
+from modules.platform.services.login import LoginService, SingleRealm
 from modules.platform.services.login_policies import OperatorOnly
 from modules.platform.services.ops_console import OpsConsoleService
 from modules.platform.services.provisioning import ProvisioningService
@@ -123,7 +123,7 @@ async def client(parts, monkeypatch):
 
     world, teams, idp, sessions = parts
     app = create_ops_app(sync_models=False)
-    auth = LoginService(idp, sessions, FakeLoginStateStore(), FakeRateLimiter(), 10, OperatorOnly())
+    auth = LoginService(SingleRealm(idp), sessions, FakeLoginStateStore(), FakeRateLimiter(), 10, OperatorOnly())
     provisioning = ProvisioningService(world, world, FakeOrgs(), teams, FakeLock(),
                                        {Limit.ACTIVE_TENANTS: 50})
     keys = FakeApiKeyGateway()

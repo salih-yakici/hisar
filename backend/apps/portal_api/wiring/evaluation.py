@@ -32,7 +32,7 @@ from modules.knowledge.contract import Library
 from modules.platform.adapters.call_keys import PlatformCallKeys
 from modules.platform.adapters.litellm_admin import LiteLLMAdmin
 from modules.platform.adapters.redis_call_keys import RedisChatKeyStore
-from modules.platform.contract import CallKeys
+from modules.platform.contract import PORTAL_JOB_PURPOSE, CallKeys
 from modules.studio.adapters.assistant_facts import StudioAssistantFacts
 
 
@@ -57,9 +57,9 @@ def build_eval_runner(state) -> EvalRunner:
     issuer = LiteLLMAdmin(state.http, **s.litellm_admin_kwargs(),
                           models=get_model_catalog())
     store = RedisChatKeyStore(state.redis, make_crypto("call-keys", None))     # Redis'te şifreli (SG F1.7)
-    sender = CallSender(PlatformCallKeys(issuer, store, RedisRateLimiter(state.redis)),
+    # Oturumsuz işçi: kullanıcısız portal işi anahtarı (portal-job; yalnızca değerlendirme kanalı, SG F2 §10.1)
+    sender = CallSender(PlatformCallKeys(issuer, store, RedisRateLimiter(state.redis), purpose=PORTAL_JOB_PURPOSE),
                         AgentServiceClient(HttpRuns(state.agent_http)),
-                        ModelChatClient(state.http, s.agent_service_url, s.agent_timeout_s), streaming=False,
-                        background=True)
+                        ModelChatClient(state.http, s.agent_service_url, s.agent_timeout_s), streaming=False)
     return EvalRunner(eval_scope(scope, StudioAssistantFacts),
                       RunsAssistantProbe(chat_calls(state.skills, scope), sender))

@@ -51,6 +51,10 @@ def run_context(caller: CallerKey, body: dict, *, approvals_possible: bool, run_
     """İstek gövdesinden bağlam. Çağıranın onaylayan öznesi (ADR-046) bağlamdaki `caller.user`'a yazılır."""
     slug = str(body.get("model", "")).partition(":")[2]
     channel = channel_of(caller, body)
+    if caller.background and channel != "eval":
+        # SG F2 §10.1: kullanıcısız portal işi (belirteçsiz, kimlik iş kaydından) yalnızca değerlendirme kanalında —
+        # yazma kuru çalışır; sohbet / ses / araçla gerçek yazma kurum belirteci ister
+        raise AppError("forbidden", 403, "Bu anahtar yalnızca değerlendirme koşusu içindir")
     meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
     # Değerlendirme (ADR-047): bağlı sisteme gidilmez, kayıtlı yanıtlar; kayıt kipinde okumalar canlı, çıktı döner
     record_mode = channel == "eval" and meta.get("hisar_record") is True

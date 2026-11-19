@@ -4,7 +4,6 @@ Kurum başına realm (YT1, ADR-092): `RealmIdentityProviders` realm başına bir
 başına). Kurum realm'lerinde istemci kimliği kasada imzalı JWT'dir (private_key_jwt; saklanan sır yok), başvuru
 realm'inde istemci sırrı. Kurum realm'inin belirteci kurumu (`tenant_id`) ve izin rollerini taşır.
 """
-import re
 import time
 import uuid
 from collections.abc import Awaitable, Callable
@@ -14,6 +13,7 @@ import httpx
 import jwt
 
 from hisar_core.errors import AppError
+from hisar_core.org_token import is_tenant_realm, issuer_realm
 from modules.platform.domain.login import IdentityClaims, LoginState, LogoutClaims, SessionToken
 
 _UNAVAILABLE = ("identity_unavailable", 502, "Kimlik sağlayıcıya ulaşılamıyor")
@@ -220,7 +220,6 @@ def _strings(value) -> tuple[str, ...]:
     return tuple(v for v in value if isinstance(v, str)) if isinstance(value, list) else ()
 
 
-_TENANT_REALM = re.compile(r"^t-[a-z0-9][a-z0-9-]{1,62}$")
 
 
 class RealmIdentityProviders:
@@ -233,7 +232,7 @@ class RealmIdentityProviders:
         self._cache: dict[str, KeycloakOIDC] = {}
 
     def allowed(self, realm: str) -> bool:
-        return realm == self.base_realm or bool(_TENANT_REALM.match(realm))
+        return realm == self.base_realm or is_tenant_realm(realm)
 
     def for_realm(self, realm: str) -> KeycloakOIDC:
         if not realm or realm == self.base_realm:
@@ -245,11 +244,7 @@ class RealmIdentityProviders:
         return self._cache[realm]
 
     def realm_of_token(self, token: str) -> str:
-        try:
-            iss = jwt.decode(token, options={"verify_signature": False}).get("iss") or ""
-        except jwt.PyJWTError as exc:
-            raise AppError(*_INVALID) from exc
-        realm = iss.rstrip("/").rsplit("/realms/", 1)[-1] if "/realms/" in iss else ""
+        realm = issuer_realm(token)
         if not self.allowed(realm):
             raise AppError(*_INVALID)
         return realm

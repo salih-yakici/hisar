@@ -19,7 +19,7 @@ from modules.platform.domain.sso import (
     slug_of_alias,
     status_label,
 )
-from modules.platform.services.login import LoginService
+from modules.platform.services.login import LoginService, SingleRealm
 from modules.platform.services.login_policies import TenantMembership
 from modules.platform.services.ops_sso import OpsSsoService
 from modules.platform.services.sso import SsoService
@@ -245,7 +245,7 @@ def _sso_claims(subject, email, alias="sso-acme", groups=()):
 
 async def _login(world, who):
     idp, sessions = FakeIdP(), FakeSessionStore()
-    auth = LoginService(idp, sessions, FakeLoginStateStore(), FakeRateLimiter(), PLATFORM_LIMITS[_Limit.LOGIN_PER_MINUTE_PER_IP],
+    auth = LoginService(SingleRealm(idp), sessions, FakeLoginStateStore(), FakeRateLimiter(), PLATFORM_LIMITS[_Limit.LOGIN_PER_MINUTE_PER_IP],
                         TenantMembership(world, world))
     await auth.begin_login("/", register=False, client_ip="1.1.1.1")
     login, _ = idp.authorized[-1]

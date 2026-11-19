@@ -6,6 +6,7 @@ import pytest
 from apps.portal_api.config import get_ops_settings as get_settings
 from hisar_core.identity import Role
 from modules.platform.contract import TenantStatus
+from modules.platform.services.login import SingleRealm
 
 from ..fakes import claims
 from .conftest import CSRF
@@ -71,7 +72,7 @@ async def test_login_csrf_callback_from_other_browser_rejected(world, idp, sessi
     app = create_app()
     states = FakeLoginStateStore()
     app.dependency_overrides.update({
-        deps.get_identity_provider: lambda: idp, deps.get_session_store: lambda: sessions,
+        deps.get_identity_provider: lambda: SingleRealm(idp), deps.get_session_store: lambda: sessions,
         deps.get_login_state_store: lambda: states, deps.get_rate_limiter: lambda: FakeRateLimiter(),
         deps.get_directory: lambda: world, deps.get_scope: lambda: world,
     })

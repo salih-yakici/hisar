@@ -15,6 +15,7 @@ from collections.abc import Awaitable, Callable
 import httpx
 
 from hisar_core.errors import AppError
+from hisar_core.org_token import realm_of_slug
 from hisar_core.permissions import ALL
 
 log = logging.getLogger(__name__)
@@ -24,9 +25,7 @@ _UNAVAILABLE = ("identity_unavailable", 502, "Kimlik sağlayıcıya ulaşılamı
 SETUP_LIFESPAN_S = 7 * 86400
 
 
-def realm_of(slug: str) -> str:
-    """Kurumun realm adı: kısa ad değişmez (ADR-034), realm adı da."""
-    return f"t-{slug}"
+realm_of = realm_of_slug       # kurumun realm adı (tek tanım: hisar_core.org_token)
 
 
 class RealmUserOps:

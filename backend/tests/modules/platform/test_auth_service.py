@@ -5,7 +5,7 @@ from hisar_core.identity import Role
 from hisar_core.limits import Limit
 from hisar_core.limits import Limit as _Limit
 from modules.platform.contract import TenantStatus
-from modules.platform.services.login import LoginService
+from modules.platform.services.login import LoginService, SingleRealm
 from modules.platform.services.login_policies import TenantMembership
 from tests.portal_api.fakes import (
     PLATFORM_LIMITS,
@@ -35,7 +35,7 @@ def sessions():
 
 @pytest.fixture
 def auth(world, idp, sessions):
-    return LoginService(idp, sessions, FakeLoginStateStore(), FakeRateLimiter(), PLATFORM_LIMITS[_Limit.LOGIN_PER_MINUTE_PER_IP],
+    return LoginService(SingleRealm(idp), sessions, FakeLoginStateStore(), FakeRateLimiter(), PLATFORM_LIMITS[_Limit.LOGIN_PER_MINUTE_PER_IP],
                         TenantMembership(world, world))
 
 

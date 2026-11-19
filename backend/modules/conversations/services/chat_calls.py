@@ -164,11 +164,9 @@ class ChatCalls:
 
 class CallSender:
     def __init__(self, call_keys: CallKeys, assistants: AssistantGateway, models: ModelGateway,
-                 streaming: bool = True, background: bool = False) -> None:
-        """`assistants`: asistan koşusu (harness `Runs`); `models`: düz model. `streaming`: platform anahtarı.
-        `background`: oturumsuz işçi (değerlendirme koşusu): kurum belirteci yok, anahtar ayrı amaçla (SG F2 K3)."""
+                 streaming: bool = True) -> None:
+        """`assistants`: asistan koşusu (harness `Runs`); `models`: düz model. `streaming`: platform anahtarı."""
         self._keys, self._assistants, self._models, self._streaming = call_keys, assistants, models, streaming
-        self._background = background
 
     async def send(self, call: Call) -> ChatAnswer:
         await self._keys.admit(call.actor.tenant_id, call.per_minute)
@@ -179,8 +177,7 @@ class CallSender:
             if exc.code != "invalid_api_key":
                 raise
             # Anahtar LiteLLM'de düşmüş (silinmiş/süresi dolmuş): bir kez yenisiyle dene
-            await self._keys.renew(call.actor.tenant_id, call.actor.subject, call.groups, is_manager(call.actor),
-                                   self._background)
+            await self._keys.renew(call.actor.tenant_id, call.actor.subject, call.groups, is_manager(call.actor))
             answer = await self._ask(await self._key(call), call)
         return replace(answer, duration_ms=round((time.monotonic() - started) * 1000))
 
@@ -201,8 +198,7 @@ class CallSender:
         except AppError as exc:
             if exc.code != "invalid_api_key" or emitted:
                 raise
-        await self._keys.renew(call.actor.tenant_id, call.actor.subject, call.groups, is_manager(call.actor),
-                               self._background)
+        await self._keys.renew(call.actor.tenant_id, call.actor.subject, call.groups, is_manager(call.actor))
         async for event in self._stream(await self._key(call), call):
             yield _timed(event, started)
 
@@ -219,7 +215,7 @@ class CallSender:
     async def _key(self, call: Call) -> str:
         """(kullanıcı, gruplar) başına kısa ömürlü anahtar; gruplar anahtar metadata'sında."""
         return await self._keys.key(call.actor.tenant_id, call.team, call.slug, call.actor.subject, call.groups,
-                                    is_manager(call.actor), self._background)
+                                    is_manager(call.actor))
 
 
 def with_extras(call: Call, attachments: list[dict] | None = None, action: dict | None = None,

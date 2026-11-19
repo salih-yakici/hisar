@@ -18,13 +18,16 @@ async def require_service(request: Request) -> None:
 
 
 AUDIENCE = "sandbox-service"
-JOB_ISSUERS = frozenset({"sandbox-agent", "sandbox-runs"})     # kasa imza anahtarları: agent-service, runs-worker
+# Çağıran (servis belirteci) → imzalayabildiği kasa anahtarı: bir servisin belirteci başkasının imzasıyla geçmez
+SIGNER_OF = {"agent-service": "sandbox-agent", "runs-worker": "sandbox-runs"}
+JOB_ISSUERS = frozenset(SIGNER_OF.values())
 
 
 async def get_tenant(request: Request) -> UUID:
     """Kurum, çağıranın kasada imzalı iş belirtecinden (SG F2 K3); gövdedeki ya da sorgudaki `tenant_id` yalnızca
     eşleşme denetimine girer."""
-    tenant = request.app.state.job_tokens.verify(request.headers.get(JOB_TOKEN_HEADER))
+    signer = SIGNER_OF.get(getattr(request.state, "service_caller", ""), "")
+    tenant = request.app.state.job_tokens.verify(request.headers.get(JOB_TOKEN_HEADER), signer)
     if tenant is None:
         raise AppError("not_authenticated", 401, "İş belirteci geçersiz")
     return tenant

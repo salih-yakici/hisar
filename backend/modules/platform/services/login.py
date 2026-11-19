@@ -12,17 +12,16 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from hisar_core.errors import AppError
+from hisar_core.org_token import realm_of_slug
 from modules.platform.domain.client_ip import rate_bucket
 from modules.platform.domain.login import IdentityClaims, LoginState
 from modules.platform.domain.session import SessionData
 from modules.platform.domain.sso import idp_alias
 from modules.platform.ports import IdentityProvider, IdentityProviders, LoginStateStore, RateLimiter, SessionStore
 
-TENANT_REALM_PREFIX = "t-"     # kurum realm'i: t-<kısa ad> (YT1, ADR-092)
 
-
-class _SingleRealm:
-    """Tek realm'li giriş (operatör konsolu): bütün akış aynı sağlayıcıda."""
+class SingleRealm:
+    """Tek realm'li giriş (operatör konsolu): bütün akış aynı sağlayıcıda; bileşim kurar (LoginService tek tür alır)."""
 
     def __init__(self, idp: IdentityProvider) -> None:
         self._idp, self.base_realm = idp, ""
@@ -53,13 +52,13 @@ class LoginPolicy(Protocol):
 
 
 class LoginService:
-    def __init__(self, idp: IdentityProvider | IdentityProviders, sessions: SessionStore,
+    def __init__(self, idp: IdentityProviders, sessions: SessionStore,
                  login_states: LoginStateStore, limiter: RateLimiter, login_per_minute: int, policy: LoginPolicy,
                  resolve_realm: Callable[[str], Awaitable[str | None]] | None = None,
                  resolve_sso: Callable[[str], Awaitable[str | None]] | None = None) -> None:
-        """`idp`: tek sağlayıcı (operatör) ya da realm başına sağlayıcılar (portal, YT1). `resolve_realm`: e-postadan
+        """`idp`: realm başına sağlayıcılar (portal, YT1; operatörde `SingleRealm`). `resolve_realm`: e-postadan
         kurumun kısa adı (girişte kurum bulma; bulamazsa başvuru realm'i)."""
-        self._idps = idp if hasattr(idp, "for_realm") else _SingleRealm(idp)
+        self._idps = idp
         self._sessions, self._login_states = sessions, login_states
         self._limiter, self._login_limit, self._policy = limiter, login_per_minute, policy
         self._resolve, self._resolve_sso = resolve_realm, resolve_sso
@@ -72,7 +71,7 @@ class LoginService:
             address = email.strip().lower()
             slug = await self._resolve(address)
             if slug:
-                realm = f"{TENANT_REALM_PREFIX}{slug}"
+                realm = realm_of_slug(slug)
                 # Alan adı kurumun canlı SSO'suysa doğrudan kurumun sağlayıcısına (kurum realm'inde organizasyon yok)
                 if self._resolve_sso is not None and await self._resolve_sso(address) == slug:
                     idp_hint = idp_alias(slug)

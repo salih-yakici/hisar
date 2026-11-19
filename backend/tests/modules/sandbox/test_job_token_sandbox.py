@@ -55,6 +55,18 @@ async def test_service_reads_tenant_from_job_token_not_from_body():
     assert svc.calls == [(TENANT, "s1"), (TENANT, "s1")]
 
 
+async def test_service_token_owner_must_match_job_token_signer():
+    """agent-service'in servis belirteci runs-worker'ın imzasıyla (ya da tersi) geçmez."""
+    app = _app()
+    app.state.service_tokens = {"agent-service": "a" * 32, "runs-worker": "r" * 32}
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://s") as c:
+        for token, signer, ok in (("a" * 32, "sandbox-agent", 200), ("a" * 32, "sandbox-runs", 401),
+                                  ("r" * 32, "sandbox-runs", 200), ("r" * 32, "sandbox-agent", 401)):
+            h = {SERVICE_TOKEN_HEADER: token, JOB_TOKEN_HEADER: await jobs(signer).for_tenant(TENANT)}
+            r = await c.post("/v1/sessions/s1/exec", json={"argv": ["ls"]}, headers=h)
+            assert r.status_code == ok, (token[0], signer)
+
+
 async def test_client_sends_job_token_of_each_tenant():
     seen = []
 

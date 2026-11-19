@@ -48,8 +48,9 @@ class JobTokenVerifier:
         self._audience, self._issuers = audience, issuers
         self._keys = {k.key_id: k for k in jwt.PyJWKSet.from_dict(jwks).keys} if jwks.get("keys") else {}
 
-    def verify(self, token: str | None) -> UUID | None:
-        """Geçerli imza, süre, hedef ve imzalayan → kurum; aksi hâlde None (nedeni çağırana söylenmez)."""
+    def verify(self, token: str | None, issuer: str | None = None) -> UUID | None:
+        """Geçerli imza, süre, hedef ve imzalayan → kurum; aksi hâlde None (nedeni çağırana söylenmez). `issuer`
+        verilirse belirteci yalnızca o anahtar imzalamış olmalı (servis belirtecinin sahibiyle eşleşme)."""
         if not token:
             return None
         try:
@@ -60,6 +61,8 @@ class JobTokenVerifier:
             claims = jwt.decode(token, key.key, algorithms=["RS256"], audience=self._audience,
                                 options={"require": ["exp", "iat", "iss", "tid"]})
             if claims["iss"] not in self._issuers or kid.rsplit("-v", 1)[0] != claims["iss"]:
+                return None
+            if issuer is not None and claims["iss"] != issuer:
                 return None
             return UUID(str(claims["tid"]))
         except (jwt.PyJWTError, ValueError):

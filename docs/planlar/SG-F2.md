@@ -199,8 +199,9 @@ Denetim (f2b0328e..0ae42e83, UYGUN DEĞİL) bulguları ve seçilen yol:
 
 1. **portal-job anahtarı belirteçsiz kimlik taşıyordu.** Kullanıcısız portal işinin kanıtı iş kaydıdır (K3) ve portalın
    bastığı anahtarda durur; bu tek sunucuda kapatılamaz (ayrı imzalayıcı F3). Daraltma: agent-service `portal-job`
-   anahtarını yalnızca değerlendirme kanalında (`hisar_channel=eval`) kabul eder, yönetici iddiasını yok sayar; toplu ses
-   anahtarı iç servislere hiç gitmez (LiteLLM). Sınır §6'ya açık yazılır.
+   anahtarını yalnızca değerlendirme kanalında (`hisar_channel=eval`; yazma kuru) kabul eder; toplu ses anahtarı iç
+   servislere hiç gitmez (LiteLLM). Yönetici iddiası korunur (gruba kısıtlı asistanın değerlendirmesi bozulmasın; portal
+   yetkiyi kuyruğa almadan denetler) — kalan risk (okumalar) §6'da açık.
 2. **§6 sınır cümlesi yanlıştı.** portal-api'nin `portal-client` imzası her kurum realm'inde `hisar-realm-admin`
    (manage-users) olarak da geçer: ele geçen portal-api her kurumda kullanıcı açıp rol atayabilir (yönetim düzlemi). Doğru
    metin §6 ve ADR-092'ye; kurum başına anahtar portal-api tüm kurumları yönettiği için güvence katmaz (kasa politikası
