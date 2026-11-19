@@ -8,7 +8,7 @@ OPS_EXEC = $(COMPOSE) exec -T -e HISAR_OPERATOR="operator:$$(id -un)@$$(hostname
 OPS_CLI = $(OPS_EXEC) apps.ops_api.cli
 OPS_LIMITS = $(OPS_EXEC) apps.ops_api.commands.limits
 
-.PHONY: help lint init check-env bao-init bao-bootstrap bao-import bao-identities secret-rotate secret-retire bao-env-prune bao-status bao-snapshot bao-seal-export bao-restore-verify bao-root-revoke bao-root gpu-targets sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness eval-patterns eval-tool-design eval-tool-catalog eval-fabrication eval-skills proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate db-module-roles crypto-rewrap kc-provisioner kc-sync-realms clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help lint init check-env bao-init bao-bootstrap bao-import bao-identities secret-rotate secret-retire bao-env-prune bao-status bao-snapshot bao-seal-export bao-restore-verify bao-root-revoke bao-root gpu-targets sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check drill-restart up up-obs up-mon up-all alarm-test alarm-fire kc-ops-cleanup kc-smtp kc-password-policy kc-operator up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness eval-patterns eval-tool-design eval-tool-catalog eval-fabrication eval-skills proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate db-module-roles crypto-rewrap kc-provisioner kc-sync-realms clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -133,6 +133,10 @@ security-scan: ## Güvenlik taraması (GT, ADR-079): pip-audit, npm audit, Trivy
 
 sandbox-cluster-down: ## Sandbox kümesini durdurur (durum korunur); silmek için: docker volume rm <proje>_sandboxk8s
 	$(COMPOSE) --profile app stop sandbox-k8s
+
+drill-restart: ## SG F2 P3: yeniden başlatma tatbikatı — koşu sürerken işçi + agent-service, sonra kasa (make drill-restart t=<kurum> a=<asistan>)
+	@test -n "$(t)" -a -n "$(a)" || { echo "kullanım: make drill-restart t=<kurum kısa adı> a=<yayımlanmış asistan>"; exit 2; }
+	python3 drill/restart_drill.py $(t) $(a)
 
 sandbox-check: ## Sandbox kaçış, ağ ve kalıcı alan denemeleri (ADR-042, M1); make up-app sonrası, sunucuda gVisor ile de
 	python3 sandbox/k8s_escape_check.py $${SANDBOX_IMAGE:-hisar-sandbox:2}

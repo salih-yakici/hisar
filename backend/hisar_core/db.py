@@ -19,6 +19,15 @@ def _dynamic(url: str) -> DbCredentials | None:
     return db_credentials() if same else None
 
 
+def dynamic_credentials(url: str | None) -> DbCredentials | None:
+    """Adres kasanın geçici kullanıcısıyla açılıyorsa kimlik kaynağı (yenileme iş parçacığı başlamış); değilse None.
+    SQLAlchemy dışındaki havuzlar (LangGraph checkpoint, psycopg) bağlantı başına bundan okur."""
+    creds = _dynamic(url) if url else None
+    if creds:
+        creds.start()
+    return creds
+
+
 def _use_credentials(engine: Engine, creds: DbCredentials) -> None:
     """Her yeni bağlantı güncel kullanıcıyla (SG F1.6); yenileme iş parçacığı süreçte bir kez başlar."""
     creds.start()

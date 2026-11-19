@@ -4,7 +4,9 @@
 Kiracı başına küçük bir bağlantı havuzu: her bağlantı açılırken kiracı bağlamı (`app.tenant_id`) bir kez kurulur
 (havuzun `configure` geri çağrısı), bağlantı ömrü boyunca değişmez. Paketin sorguları bu bağlantılarla RLS altında
 çalışır; eklediği satırın `tenant_id`'si bağlantının kiracısıdır. Paketin içine dokunulmaz (yalnızca açık API).
-Havuz boşta kalınca bağlantıları kapanır; süreç kapanırken hepsi kapatılır.
+Havuz boşta kalınca bağlantıları kapanır; süreç kapanırken hepsi kapatılır. Kasanın geçici veritabanı kullanıcısıyla
+(SG F1.6) her yeni bağlantı güncel kullanıcıyı alır (`psycopg_pool`'un çağrılabilir `kwargs`'ı), bağlantı ömrü kimlik
+yenileme süresini aşmaz (yeniden başlatma tatbikatı, SG F2 P3).
 """
 from __future__ import annotations
 
@@ -18,6 +20,8 @@ from psycopg import AsyncConnection
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 from sqlalchemy.engine import make_url
+
+from hisar_core.vault import DbCredentials
 
 POOL_IDLE_S = 60.0        # boşta kalan bağlantı kapanır
 
@@ -33,10 +37,14 @@ def conninfo(database_url: str) -> str:
     return make_url(database_url).set(drivername="postgresql").render_as_string(hide_password=False)
 
 
+_KWARGS = {"autocommit": True, "row_factory": dict_row, "prepare_threshold": 0}
+
+
 class TenantCheckpointers:
-    def __init__(self, conninfo: str, pool_max: int = 5) -> None:
-        """`pool_max`: kiracı başına bağlantı (checkpoint işlemleri kısa; eşzamanlılık kapısı ayrıca sınırlar)."""
-        self._conninfo, self._pool_max = conninfo, pool_max
+    def __init__(self, conninfo: str, pool_max: int = 5, credentials: DbCredentials | None = None) -> None:
+        """`pool_max`: kiracı başına bağlantı (checkpoint işlemleri kısa; eşzamanlılık kapısı ayrıca sınırlar).
+        `credentials`: kasanın geçici kullanıcısı (adres kullanıcısız); verilmezse adresteki kimlik."""
+        self._conninfo, self._pool_max, self._creds = conninfo, pool_max, credentials
         self._pools: dict[UUID, AsyncConnectionPool] = {}
         self._lock = asyncio.Lock()
 
@@ -54,13 +62,18 @@ class TenantCheckpointers:
             async with self._lock:
                 pool = self._pools.get(tenant_id)
                 if pool is None:
+                    lifetime = {"max_lifetime": float(self._creds.recycle_s)} if self._creds else {}
                     pool = AsyncConnectionPool(
                         self._conninfo, min_size=0, max_size=self._pool_max, max_idle=POOL_IDLE_S, open=False,
                         configure=partial(_bind, tenant_id), name=f"checkpoint-{tenant_id}",
-                        kwargs={"autocommit": True, "row_factory": dict_row, "prepare_threshold": 0})
+                        kwargs=self._kwargs if self._creds else dict(_KWARGS), **lifetime)
                     await pool.open()
                     self._pools[tenant_id] = pool
         return pool
+
+    def _kwargs(self) -> dict:
+        user, password = self._creds.current()
+        return {**_KWARGS, "user": user, "password": password}
 
     async def close(self) -> None:
         pools, self._pools = list(self._pools.values()), {}
