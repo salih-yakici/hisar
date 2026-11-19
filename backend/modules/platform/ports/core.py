@@ -50,6 +50,8 @@ class IdentityProvider(Protocol):
         """Arka kanal çıkış token'ı: imza, iss, aud, iat, events, nonce YOK. Geçersizse AppError."""
         ...
 
+    async def org_token(self, refresh_token: str, audience: str) -> tuple[str, int, str]: ...   # SG F2
+
 
 class IdentityProviders(Protocol):
     """Realm başına kimlik sağlayıcı (YT1, ADR-092): başvuru realm'i + kurum realm'leri."""
@@ -77,6 +79,13 @@ class SessionStore(Protocol):
     async def revoke(self, *, idp_session_id: str | None = None, subject: str | None = None) -> list[SessionData]:
         """Keycloak oturumuna veya kullanıcıya bağlı tüm portal oturumlarını siler (Z2); silinenleri döner (Y11)."""
         ...
+
+    # Kurum belirteci (SG F2): yenilenen yenileme belirteci ve oturuma bağlı belirteç önbelleği
+    async def set_refresh(self, session_id: str, refresh_token: str) -> None: ...
+
+    async def org_token(self, session_id: str) -> str | None: ...
+
+    async def put_org_token(self, session_id: str, token: str, ttl_s: int) -> None: ...
 
 
 class LoginStateStore(Protocol):

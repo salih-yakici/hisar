@@ -41,7 +41,8 @@ class TenantMembership:
                                            user_id=user.id, detail={"ip": client_ip})
         return SessionData(claims.subject, claims.email, claims.email_verified, tenant_id,
                            idp_session_id=claims.idp_session_id, id_token=claims.id_token, realm=claims.realm,
-                           permissions=claims.permissions if claims.realm and tenant_id else ())
+                           permissions=claims.permissions if claims.realm and tenant_id else (),
+                           refresh_token=claims.refresh_token if claims.realm and tenant_id else "")
 
     async def on_logout(self, session: SessionData, *, backchannel: bool = False) -> None:
         if not session.tenant_id:

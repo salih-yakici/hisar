@@ -52,6 +52,8 @@ class IdentityClaims:
     realm: str = ""
     tenant_id: str | None = None
     permissions: tuple[str, ...] = ()
+    # Kurum realm'inde yenileme belirteci: kurum belirteci bundan alınır (SG F2); oturumda kasayla şifreli
+    refresh_token: str = ""
 
 
 @dataclass(frozen=True)

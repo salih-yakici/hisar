@@ -1133,6 +1133,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | Kod | HTTP | Ne zaman |
 |---|---|---|
 | `not_authenticated` | 401 | Oturum yok veya süresi dolmuş |
+| `invalid_org_token` | 401 | İç uç: kurum belirteci geçersiz (imza, realm, hedef kitle, süre; SG F2) — portal kullanıcısı görmez |
 | `csrf_required` | 403 | GET dışı istekte `X-Hisar-CSRF` yok |
 | `no_tenant` | 403 | Kiracısı olmayan oturum kiracı ucuna geldi |
 | `tenant_not_active` | 403 | Kiracı `active` değil (onay bekliyor, askıda) |

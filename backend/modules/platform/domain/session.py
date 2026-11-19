@@ -24,6 +24,9 @@ class SessionData:
     # Boşsa (başvuru realm'i / taşınmamış kurum) izinler veritabanındaki rolden türetilir.
     realm: str = ""
     permissions: tuple[str, ...] = ()
+    # Kurum belirteci için Keycloak yenileme belirteci (SG F2): yalnızca kurum realm'inde; Redis'te kasanın
+    # şifrelemesiyle (depo açar / mühürler), tarayıcıya ve loga gitmez.
+    refresh_token: str = field(default="", repr=False)
 
     def expired(self, now: float, max_age_s: int) -> bool:
         return now - self.created_at >= max_age_s
@@ -48,4 +51,5 @@ class SessionData:
             roles=tuple(d.get("roles") or ()),          # alan yoksa (eski oturum): rol yok → yeniden giriş
             realm=d.get("realm") or "",
             permissions=tuple(d.get("permissions") or ()),
+            refresh_token=d.get("refresh_token") or "",
         )

@@ -4,9 +4,11 @@ import hashlib
 import json
 import secrets
 import time
+from dataclasses import replace
 
 from redis.asyncio import Redis
 
+from hisar_core.crypto import Crypto, CryptoError
 from modules.platform.domain.login import LoginState
 from modules.platform.domain.session import SessionData
 
@@ -18,17 +20,41 @@ def _digest(value: str) -> str:
 
 class RedisSessionStore:
     """Oturum: sess:<özet>. Boşta kalma = TTL (her istekte yenilenir), mutlak üst sınır =
-    created_at (yenilenmez). Arka kanal çıkışı için dizinler: sess:sid:<sid>, sess:sub:<sub>."""
+    created_at (yenilenmez). Arka kanal çıkışı için dizinler: sess:sid:<sid>, sess:sub:<sub>.
 
-    def __init__(self, redis: Redis, idle_s: int, max_age_s: int, prefix: str = "") -> None:
+    Kurum belirteci (SG F2): yenileme belirteci oturum kaydında kasayla şifreli (`refresh_sealed`, bağlam kişinin
+    kimliği); kurum belirteci süresince sess:otk:<özet>'te şifreli önbellek. Oturum silinince ikisi de gider.
+    Şifreleme yoksa yenileme belirteci hiç saklanmaz (kurum belirteci alınamaz)."""
+
+    def __init__(self, redis: Redis, idle_s: int, max_age_s: int, prefix: str = "",
+                 crypto: Crypto | None = None) -> None:
         """`prefix`: operatör konsolu `ops:` ile ayrı ACL kullanıcısının anahtar alanında tutar (ADR-029)."""
         self._redis, self._idle, self._max, self._p = redis, idle_s, max_age_s, prefix
+        self._crypto = crypto
+
+    async def _dump(self, data: SessionData) -> str:
+        d = data.to_dict()
+        refresh = d.pop("refresh_token", "")
+        if refresh and self._crypto is not None:
+            d["refresh_sealed"] = await self._crypto.seal(refresh, f"sess-refresh:{data.subject}")
+        return json.dumps(d)
+
+    async def _load(self, raw) -> SessionData:
+        d = json.loads(raw)
+        sealed = d.pop("refresh_sealed", None)
+        d.pop("refresh_token", None)
+        if sealed and self._crypto is not None:
+            try:
+                d["refresh_token"] = await self._crypto.open(sealed, f"sess-refresh:{d['subject']}")
+            except CryptoError:           # çözülemeyen: kurum belirteci alınamaz → yeniden giriş
+                d["refresh_token"] = ""
+        return SessionData.from_dict(d)
 
     async def create(self, data: SessionData) -> str:
         session_id = secrets.token_urlsafe(32)
         digest = _digest(session_id)
         async with self._redis.pipeline(transaction=True) as pipe:
-            pipe.set(f"{self._p}sess:{digest}", json.dumps(data.to_dict()), ex=self._idle)
+            pipe.set(f"{self._p}sess:{digest}", await self._dump(data), ex=self._idle)
             for index in self._indexes(data):
                 pipe.sadd(index, digest)
                 pipe.expire(index, self._max)
@@ -40,15 +66,42 @@ class RedisSessionStore:
         raw = await self._redis.get(key)
         if raw is None:
             return None
-        data = SessionData.from_dict(json.loads(raw))
+        data = await self._load(raw)
         if data.expired(time.time(), self._max):
-            await self._redis.delete(key)
+            await self._redis.delete(key, f"{self._p}sess:otk:{_digest(session_id)}")
             return None
         await self._redis.expire(key, self._idle)   # boşta kalma süresi kayar, mutlak süre kaymaz
         return data
 
     async def delete(self, session_id: str) -> None:
-        await self._redis.delete(f"{self._p}sess:{_digest(session_id)}")
+        digest = _digest(session_id)
+        await self._redis.delete(f"{self._p}sess:{digest}", f"{self._p}sess:otk:{digest}")
+
+    async def set_refresh(self, session_id: str, refresh_token: str) -> None:
+        """Keycloak'ın döndürdüğü yeni yenileme belirteci; kalan TTL korunur. Oturum yoksa (çıkış) yazılmaz."""
+        key = f"{self._p}sess:{_digest(session_id)}"
+        raw = await self._redis.get(key)
+        if raw is None:
+            return
+        data = await self._load(raw)
+        await self._redis.set(key, await self._dump(replace(data, refresh_token=refresh_token)),
+                              keepttl=True, xx=True)
+
+    async def org_token(self, session_id: str) -> str | None:
+        key = f"{self._p}sess:otk:{_digest(session_id)}"
+        raw = await self._redis.get(key)
+        if raw is None or self._crypto is None:
+            return None
+        try:
+            return await self._crypto.open(raw.decode() if isinstance(raw, bytes) else raw, key)
+        except CryptoError:
+            return None
+
+    async def put_org_token(self, session_id: str, token: str, ttl_s: int) -> None:
+        if self._crypto is None or ttl_s <= 0:
+            return
+        key = f"{self._p}sess:otk:{_digest(session_id)}"
+        await self._redis.set(key, await self._crypto.seal(token, key), ex=ttl_s)
 
     async def revoke(self, *, idp_session_id: str | None = None, subject: str | None = None) -> list[SessionData]:
         indexes = [i for i in (f"{self._p}sess:sid:{idp_session_id}" if idp_session_id else None,
@@ -58,8 +111,10 @@ class RedisSessionStore:
             digests |= await self._redis.smembers(index)
         revoked = []
         for d in digests:       # GETDEL: silinen oturumun kurumu denetim kaydına (Y11); süresi dolmuşsa None
+            await self._redis.delete(f"{self._p}sess:otk:{d}")
             if raw := await self._redis.getdel(f"{self._p}sess:{d}"):
-                revoked.append(SessionData.from_dict(json.loads(raw)))
+                revoked.append(SessionData.from_dict({k: v for k, v in json.loads(raw).items()
+                                                      if k != "refresh_sealed"}))
         if indexes:
             await self._redis.delete(*indexes)
         return revoked

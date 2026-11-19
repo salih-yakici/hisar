@@ -75,6 +75,7 @@ from modules.platform.ports import (
     TxtResolver,
     UsageSource,
 )
+from modules.platform.services.org_tokens import OrgTokens
 from modules.sandbox.adapters.pg_domains import PgDomainStore
 from modules.sandbox.adapters.s3_files import S3SandboxFiles
 from modules.sandbox.contract import SandboxDomains, SandboxFiles
@@ -121,8 +122,15 @@ def build_identity_provider(http) -> KeycloakOIDC:
 
 
 def get_session_store(request: Request) -> SessionStore:
+    """Yenileme belirteci ve kurum belirteci önbelleği kasanın şifrelemesiyle (SG F2; call-keys anahtarı)."""
     s = get_portal_settings()
-    return RedisSessionStore(request.app.state.redis, s.session_idle_s, s.session_max_s)
+    return RedisSessionStore(request.app.state.redis, s.session_idle_s, s.session_max_s,
+                             crypto=make_crypto("call-keys", None))
+
+
+def get_org_tokens(request: Request) -> OrgTokens:
+    """Oturumdan kurum belirteci (SG F2, ADR-092): iç servislere giden kullanıcı trafiği taşır."""
+    return OrgTokens(get_session_store(request), get_identity_provider(request))
 
 
 def get_login_state_store(request: Request) -> LoginStateStore:

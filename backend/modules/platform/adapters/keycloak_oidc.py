@@ -18,6 +18,7 @@ from modules.platform.domain.login import IdentityClaims, LoginState, LogoutClai
 
 _UNAVAILABLE = ("identity_unavailable", 502, "Kimlik sağlayıcıya ulaşılamıyor")
 _INVALID = ("invalid_login_state", 400, "Giriş doğrulanamadı; yeniden dene")
+_SESSION_ENDED = ("not_authenticated", 401, "Oturumun süresi doldu; yeniden giriş yap")
 _ALGORITHMS = ["RS256"]
 _JWKS_MIN_REFRESH_S = 30.0     # bilinmeyen kid ile Keycloak'a yük bindirilmesin (security Y6)
 _BACKCHANNEL_EVENT = "http://schemas.openid.net/event/backchannel-logout"
@@ -136,7 +137,33 @@ class KeycloakOIDC:
             realm=self.realm,
             tenant_id=claims.get("tenant_id") or None,
             permissions=await self._permissions(body.get("access_token", "")),
+            refresh_token=body.get("refresh_token", "") if self._assertion is not None else "",
         )
+
+    async def org_token(self, refresh_token: str, audience: str) -> tuple[str, int, str]:
+        """Kurum belirteci (SG F2, ölçüldü): yenileme → erişim belirteci → standart belirteç değişimi (RFC 8693) ile
+        `audience` hedef kitleli belirteç. Döner: belirteç, ömrü (sn), Keycloak'ın verdiği yeni yenileme belirteci
+        (her kullanımda yenilenir). Keycloak oturumu bitmişse 401 (yeniden giriş)."""
+        if self._assertion is None or not refresh_token:
+            raise AppError(*_SESSION_ENDED)
+        r = await self._post_token({"grant_type": "refresh_token", "refresh_token": refresh_token,
+                                    **(await self._client_auth())})
+        if r.status_code in (400, 401):       # invalid_grant: oturum kapandı, kullanıcı çıkarıldı / devre dışı
+            raise AppError(*_SESSION_ENDED)
+        if r.status_code != 200:
+            raise AppError(*_UNAVAILABLE)
+        body = r.json()
+        r = await self._post_token({
+            "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+            "subject_token": body.get("access_token", ""),
+            "subject_token_type": "urn:ietf:params:oauth:token-type:access_token",
+            "requested_token_type": "urn:ietf:params:oauth:token-type:access_token",
+            "audience": audience, **(await self._client_auth())})
+        if r.status_code != 200:
+            raise AppError(*_UNAVAILABLE)
+        exchanged = r.json()
+        return (exchanged["access_token"], int(exchanged.get("expires_in") or 300),
+                body.get("refresh_token") or refresh_token)
 
     async def _permissions(self, access_token: str) -> tuple[str, ...]:
         """Erişim belirtecindeki hisar-portal istemci rolleri (bileşikler açılmış; YT1). İmza ve yayımcı doğrulanır,
