@@ -1,6 +1,6 @@
 # SG F2 — Kurum belirteci ve tek sunucuda sertleştirme (F1 ile birlikte sunucuya)
 
-**Durum: onaylandı (TL, 2026-11-17: "uygundur commit et ve başla").** Kararlar (TL, 2026-11-17): K1–K6 önerileri uygun; yetki Keycloak'ta, kurum
+**Durum: tamamlandı (yerelde, 2026-11-19; sunucuya F1 ve YT1 ile birlikte tek güncellemede — TL: "hepsi bitince komple sunucuda büyük bir güncelleme yaparız"). Onay: TL, 2026-11-17: "uygundur commit et ve başla".** Kararlar (TL, 2026-11-17): K1–K6 önerileri uygun; yetki Keycloak'ta, kurum
 başına realm (`docs/planlar/YT.md`, ölçüm §3). F2 ile YT0–YT1 aynı geçişte. TL (2026-11-17): "sunucuya f2 ile birlikte geçebilir miyiz? planı
 yaz geliştirelim daha büyük geçelim". Üst plan: `docs/planlar/SG.md` (F2). F1 tamamlandı (`docs/planlar/SG-F1.md`).
 Çalışma biçimi: plan → TL onayı → adımlar durmadan, adım başı commit, faz sonunda tek rapor; sapmada sorulur.
@@ -131,13 +131,19 @@ giriyor, gruptan çıkınca sonraki belirteçte düşüyor (YT §3).
 
 Tek bakım penceresi; sıra:
 
-1. `git pull --ff-only` → `make check-env`.
-2. `make up` (kasa, yeni ağlar).
-3. `make bao-init` → `make migrate` → `make bao-bootstrap` → `make bao-import` (şifreli veri okunur kalsın diye
-   `.env`'deki mevcut değerler kasaya taşınır).
-4. `make kc-migrate-realms` (kurum realm'leri; kullanıcılara parola belirleme e-postası) → `make kc-sync-realms`.
-5. `make up-app` → `make crypto-rewrap` → `make crypto-rewrap check=1`.
-6. Kabul: `make drill-restart`; portalda sohbet, RAG, sandbox, ses, bağlantı akışı (ekran görüntüsü).
+1. Yedek (`make backup`) → `git pull --ff-only` → `make env-sync` (yeni sır: `PORTAL_TOKEN_VOICE_AGENT`) →
+   `make check-env`.
+2. Ağ ayarı değiştiği için (P1) yığın bütünüyle durdurulur: `docker compose --profile app --profile monitoring
+   --profile observability down` (birimler kalır) → `make up`.
+3. `make bao-init` → `make migrate` (0098–0101) → `make bao-bootstrap` (iş belirteci anahtarları `sandbox-agent`,
+   `sandbox-runs` dahil) → `make bao-import` (şifreli veri okunur kalsın diye `.env`'deki mevcut değerler kasaya).
+4. `make kc-provisioner` → `make kc-migrate-realms` (kurum realm'leri, yedekli; kullanıcılara parola belirleme
+   e-postası) → `make kc-sync-realms` (şablon: izin rolleri, hedef kitle ve izin eşleyicileri).
+5. `make up-app` (sandbox-service'e iş belirteci açık anahtarları dahil) → `make up-obs` / `make up-mon` →
+   `make crypto-rewrap` → `make crypto-rewrap check=1`. Kullanıcılar yeniden giriş yapar (oturumdaki izinler girişte
+   alınır, eski oturumda kurum belirteci yok).
+6. Kabul: `make drill-restart t=<kurum> a=<asistan>` (7/7); `make sandbox-check`; portalda sohbet, RAG, sandbox,
+   ses (uzun görüşmede belirteç yenilenir), bağlantı akışı (ekran görüntüsü).
 7. `make bao-env-prune` → `make bao-snapshot` → `make bao-seal-export` (çevrimdışına) → `make bao-restore-verify`.
 8. `make bao-root-revoke`; `infra/secrets/openbao-init.json` çevrimdışına, sunucudan silinir.
 

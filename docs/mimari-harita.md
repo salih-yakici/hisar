@@ -206,11 +206,13 @@ sequenceDiagram
   participant L as LiteLLM
   participant M as vLLM
   participant R as rag-service
+  participant K as Keycloak (kurum realm'i)
   P->>PA: mesaj (oturum + CSRF)
-  PA->>PA: kısa ömürlü portal anahtarı (kullanıcının grupları, kimliği)
-  PA->>AS: /v1/chat/completions (akış)
-  AS->>AS: asistan tanımı, kurum talimatı, kurallar, bütçe denetimi
-  AS->>R: belge araması (izinli koleksiyonlar)
+  PA->>PA: kısa ömürlü portal anahtarı (faturalama: kurumun takımı)
+  PA->>K: kurum belirteci (yenileme + standart değişim; ~100 sn önbellek)
+  PA->>AS: /v1/chat/completions (akış) + x-hisar-org-token
+  AS->>AS: belirteci doğrula (JWKS): kişi, gruplar, izinler belirteçten; asistan, kurallar, bütçe
+  AS->>R: belge araması (izinli koleksiyonlar; aynı belirteç)
   AS->>L: model çağrısı (kurumun takımı, anahtar)
   L->>M: çıkarım
   AS-->>P: akış: adımlar, cevap, kaynaklar, onay kartı
@@ -293,24 +295,41 @@ onaylı · göçsüz şema yok · kısıtlar yapılandırmadan (`limits.toml` �
 
 ## 8b. Servis güvenliği (SG)
 
-Ayrıntı `docs/planlar/SG.md`, `docs/planlar/SG-F1.md`; etkileşimli harita "Güvenlik" sekmesi.
+Ayrıntı `docs/planlar/SG.md`, `SG-F1.md`, `SG-F2.md`, `YT.md`; etkileşimli harita "Güvenlik" sekmesi.
 
 - **Yapıldı (F0, F1 — tek sunucu):**
   - **Kasa:** OpenBao (static seal ile kendiliğinden açılır; denetim kaydı; yedek, kilit anahtarı emaneti, geri
     yükleme tatbikatı). Servis başına AppRole kimliği, `vault` ağına bağlı.
   - **Sırlar:** Uygulama sırları yalnızca kasada (`hisar/shared`, `make secret-rotate`), servis sırları servis
-    başına yolda. İç belirteçler çağıran-çağrılan çifti başına; sandbox kurumu imzalı bildirimden okur.
+    başına yolda. İç belirteçler çağıran-çağrılan çifti başına, döndürmede eski değer bir süre geçerli
+    (`make secret-rotate` → `make secret-retire`).
   - **Veritabanı:** Servis başına geçici kullanıcı (1 sa kira), yalnızca sürecin modül rolleri (`hisar_m_*`,
     koddan türetilir). `hisar_app` girişsiz.
   - **Şifreleme:** Transit'te (anahtar uygulamaya girmez; webhook sırrı ve Redis'teki sohbet anahtarı dahil).
   - **LiteLLM ana anahtarı:** portal-api'de yok; `litellm-admin` geçidi var.
-- **Kalan:** F2 kurum belirteci (Keycloak belirteç değişimi) · F3 kimlik ve ağ (küme: servis hesabı / SPIFFE, mTLS,
+- **Yapıldı (F2 + YT0–YT1 — tek sunucu, sunucuya F1 ile birlikte):**
+  - **Kurum başına realm:** her kurum kendi Keycloak realm'inde (`t-<kısa ad>`); giriş e-postadan kurumu bulur,
+    SSO kurumun realm'inde. Sistem rolleri (sahip, yönetici, üye) sabit şablon, kurum kendi rolünü açabilir (YT2).
+  - **İzin modeli:** `modül.kaynak.eylem` kataloğu (54 izin), yönetme okumayı kapsar; uç düzeyi kapı (erişim haritası,
+    kapalı varsayılan); kod ve arayüz rol adına değil izne bakar; etkin izinler `users.permissions` izdüşümünde.
+  - **Kurum belirteci:** portal oturumu kurum realm'inde standart belirteç değişimiyle `hisar-internal` hedef kitleli,
+    5 dk'lık belirtece çevrilir (yenileme belirteci Redis'te kasayla şifreli). agent-service, rag-service ve
+    voice-service portal kullanıcısının kişisini, gruplarını ve izinlerini anahtardan değil bu belirteçten okur.
+    Sesli görüşme biletle taze belirteç alır; kullanıcısız işler (değerlendirme, toplu ses) `portal-job` anahtarıyla.
+  - **Sandbox:** kasada imzalı iş belirteci (agent-service `sandbox-agent`, runs-worker `sandbox-runs`; RS256), HS256
+    ortak sır kalktı.
+  - **Ağ ayrımı:** varsayılan Compose ağı yok; bileşen başına iç ağ (`db`, `cache`, `objects`, `llm`, `app`, `iam`,
+    `obs`, `metrics`); işçiler internete çıkamaz.
+  - **Tatbikat:** `make drill-restart` (koşu sürerken işçi yeniden başlar, kasa yeniden başlar).
+- **Kalan:** F3 kimlik ve ağ (küme: servis hesabı / SPIFFE, mTLS,
   varsayılan ret; üçüncü taraf bileşenlerin sırları kasadan) · F4 banka kurulumları (müşterinin kasası).
 
 ## 9. Son eklenenler
 
 | Commit | Ne | Nereye dokundu |
 |---|---|---|
+| SG F2 (2026-11-19) | **Kurum belirteci ve tek sunucuda sertleştirme** (ADR-092): kurum realm'inde belirteç değişimi, agent / rag / voice kimliği belirteçten, ses biletle taze belirteç, sandbox kasada imzalı iş belirteci, ağ ayrımı (bileşen başına iç ağ), kesintisiz belirteç döndürme, yeniden başlatma tatbikatı (checkpoint havuzu kasa kimliğiyle) | hisar_core (org_token, job_token), platform (OrgTokens, oturum), harness, knowledge, voice, sandbox, voice-agent, compose ağları, kasa |
+| YT0–YT1 (2026-11-17/19) | **Kurum içi yetkilendirme** (ADR-092): izin kataloğu ve uç kapısı, kurum başına realm, rolün kaynağı Keycloak (`users.role` / `users.permissions` izdüşüm), esnek izin (yeni rol kod istemez), arayüz izinle karar verir | platform, bütün portal uçları, ön yüz, Keycloak şablonu, ops CLI (`kc-*`) |
 | SG F1 (2026-11-17) | **Kasa ve servis kimliği** (ADR-091): OpenBao, AppRole, sırlar kasada (`.env`'de uygulama sırrı yok), çift başına iç belirteç, geçici veritabanı kullanıcıları ve modül rolleri (`hisar_app` girişsiz), transit şifreleme (`make crypto-rewrap`), `litellm-admin` geçidi (portal-api'de ana anahtar yok), operatör komutları ops-api kapsayıcısında | hisar_core (vault, crypto, db), bütün uygulama servisleri, compose, Makefile, postgres rolleri |
 | SG F0 (2026-11-16) | rag-service kurumu çağıranın anahtarından, sandbox imzalı kurum bildirimi, filigran ve vLLM anahtarlı, ops IP izni WAF arkasında | knowledge, sandbox, voice, Traefik, GPU compose |
 | Bekleme deneyimi (2026-11-16) | Bekleme ifadeleri kataloğu (studio, göç 0096; merkezi + kurum), harness `step_started` olayı (yazı modu durum satırı, seste ara cümle), voice-agent ara cümle / uzun bekleme / sessizlikte sorma ve veda; bekleme kırılımı (göç 0095), hedef 2,5 sn | studio, harness, conversations, voice-agent, portal, ops konsolu |
