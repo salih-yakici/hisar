@@ -192,3 +192,29 @@ Geri dönüş: 3. adımdan önce önceki commit'e dönmek yeterli. 3. adımdan s
   oturum kapatma ve iptal akışı test edilir.
 - Ağ ayrımı (P1) bütün servislerin bağlantılarını değiştirir; bir eksik ağ servisi açılışta düşürür (test ve
   yerelde tam kurulumla yakalanır).
+
+## 10. Teslim denetimi düzeltmeleri (2026-11-19; TL: "açık kalan konuları ele onları da düzelt")
+
+Denetim (f2b0328e..0ae42e83, UYGUN DEĞİL) bulguları ve seçilen yol:
+
+1. **portal-job anahtarı belirteçsiz kimlik taşıyordu.** Kullanıcısız portal işinin kanıtı iş kaydıdır (K3) ve portalın
+   bastığı anahtarda durur; bu tek sunucuda kapatılamaz (ayrı imzalayıcı F3). Daraltma: agent-service `portal-job`
+   anahtarını yalnızca değerlendirme kanalında (`hisar_channel=eval`) kabul eder, yönetici iddiasını yok sayar; toplu ses
+   anahtarı iç servislere hiç gitmez (LiteLLM). Sınır §6'ya açık yazılır.
+2. **§6 sınır cümlesi yanlıştı.** portal-api'nin `portal-client` imzası her kurum realm'inde `hisar-realm-admin`
+   (manage-users) olarak da geçer: ele geçen portal-api her kurumda kullanıcı açıp rol atayabilir (yönetim düzlemi). Doğru
+   metin §6 ve ADR-092'ye; kurum başına anahtar portal-api tüm kurumları yönettiği için güvence katmaz (kasa politikası
+   yine hepsine izin verir), daraltma F3 / F4 (ayrı yönetim servisi).
+3. **Değişim fiilen dar kapsam üretmiyordu.** Hedef kitle eşleyicisiyle portalın erişim belirteci doğrulayıcıdan aynen
+   geçiyor. Yol: değişim kaldırılır, kurum belirteci yenilemeyle alınan erişim belirtecidir (tek Keycloak çağrısı);
+   `standard.token.exchange.enabled` kapatılır. K1 bu yönde güncellenir; `purpose` talebi uygulanmaz (plandan çıkar).
+4. **Oturumdaki izinler 24 saat donuktu.** Portal her istekte izin kararını oturumdan verir; oturum izinleri en geç
+   5 dakikada bir yenileme belirteciyle Keycloak'tan tazelenir (aynı çağrı kurum belirtecini de önbelleğe koyar);
+   Keycloak oturumu bittiyse 401. K7'deki 5 dk sözü portal için de geçerli olur.
+
+Küçükler: sandbox iş belirteci kararı (kullanıcı trafiği dahil, agent-service de imzalar) K3 / §6 / ADR-092'ye;
+sandbox'ta servis belirteci ile iş belirtecinin imzalayanı eşleşmeli; `tenant_of` kancası bağlanmadığı için kaldırılır
+(kurum = anahtarın takımı denetimi yerinde); `/auth/login?email=` kurum bulma riski §9'a; eski giriş yolları ANAYASA
+§15.29'a kaldırma koşuluyla; temizlik: kullanılmayan `org_token_dependency`, realm ayrıştırma tek yerde, `background`
+bayrağı yerine `job_key`, LoginService tür dallanması, adsız sabit, ses yenilemesi `expires_in` döner, voice-agent testi
+iç alana dokunmaz.
