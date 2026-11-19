@@ -162,8 +162,12 @@ Geri dönüş: 3. adımdan önce önceki commit'e dönmek yeterli. 3. adımdan s
 
 ## 9. Riskler
 
-- Kurum realm'inde standart belirteç değişiminin izinleri ve grupları hedef kitleli belirtece taşıması ölçülmeli
-  (2. adımın ilk işi; uymazsa sapma olarak TL'ye).
+- ~~Kurum realm'inde standart belirteç değişiminin izinleri ve grupları hedef kitleli belirtece taşıması ölçülmeli.~~
+  **Ölçüldü (2026-11-19, `t-yt-deneme`):** değişim, hedef kitle kullanıcının belirtecinde yoksa reddedilir
+  ("Requested audience not available") → `hisar-portal`'a `hisar-internal` hedef kitle eşleyicisi. Değişen belirteçte
+  `resource_access` boşalır (Keycloak rolleri hedef kitlenin rolleriyle sınırlar) → izinler ayrı `permissions` talebinde
+  (istemci rolü eşleyicisi); gruplar, `tenant_id`, `azp` = `hisar-portal`, 5 dk ömür kalır. Yenileme belirteci her
+  kullanımda yenisiyle döner.
 - Kurum başına realm: giriş akışı değişir (kurum bulma), N realm'e şablon uygulama (`kc-sync-realms`), realm sayısı
   yüzleri aşarsa Keycloak kümesi parçalanır (YT §7).
 - Yenileme belirtecini saklamak yeni bir sır sınıfı: Redis'te transit'le şifreli, oturumla aynı ömür; Keycloak'ta

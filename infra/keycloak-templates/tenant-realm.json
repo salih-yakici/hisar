@@ -66,7 +66,14 @@
                     "access.token.claim": "true", "id.token.claim": "true", "introspection.token.claim": "true"}},
         {"name": "groups", "protocol": "openid-connect", "protocolMapper": "oidc-group-membership-mapper",
          "config": {"claim.name": "groups", "full.path": "false", "access.token.claim": "true",
-                    "id.token.claim": "true", "introspection.token.claim": "true"}}
+                    "id.token.claim": "true", "introspection.token.claim": "true"}},
+        {"name": "permissions", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-client-role-mapper",
+         "config": {"usermodel.clientRoleMapping.clientId": "hisar-portal", "claim.name": "permissions",
+                    "multivalued": "true", "jsonType.label": "String", "access.token.claim": "true",
+                    "id.token.claim": "false", "introspection.token.claim": "true"}},
+        {"name": "aud-hisar-internal", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+         "config": {"included.client.audience": "hisar-internal", "access.token.claim": "true",
+                    "id.token.claim": "false", "introspection.token.claim": "true"}}
       ]
     },
     {

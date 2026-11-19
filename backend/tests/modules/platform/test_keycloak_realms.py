@@ -31,6 +31,11 @@ def test_template_renders_tenant_and_portal_key():
     assert json.loads(portal["attributes"]["jwks.string"])["keys"][0]["kid"] == "portal-client-v1"
     claim = next(m for m in portal["protocolMappers"] if m["name"] == "tenant_id")["config"]["claim.value"]
     assert claim == str(tid) and rep["registrationAllowed"] is False and rep["organizationsEnabled"] is False
+    # Kurum belirteci (SG F2, ölçüldü): değişim hedef kitleyi ister; izinler değişimde kalan ayrı talepte
+    mappers = {m["name"]: m["config"] for m in portal["protocolMappers"]}
+    assert mappers["aud-hisar-internal"]["included.client.audience"] == "hisar-internal"
+    assert mappers["permissions"]["usermodel.clientRoleMapping.clientId"] == "hisar-portal"
+    assert portal["attributes"]["standard.token.exchange.enabled"] == "true"
 
 
 def test_render_keeps_types_and_drops_comments():
