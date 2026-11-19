@@ -92,7 +92,7 @@ def test_grafana_reaches_keycloak_only_over_idp_network():
     services, networks = COMPOSE["services"], COMPOSE["networks"]
     assert services["grafana"]["networks"] == ["monitoring", "idp"]
     assert "monitoring" not in services["keycloak"].get("networks", ["default"])
-    assert "idp" in services["keycloak"]["networks"] and "default" in services["keycloak"]["networks"]
+    assert "idp" in services["keycloak"]["networks"] and "iam" in services["keycloak"]["networks"]   # P1: uygulama iam'dan
     assert networks["idp"] == {"internal": True}
     members = {n for n, s in services.items() if "idp" in (s.get("networks") or [])}
     assert members == {"keycloak", "grafana"}

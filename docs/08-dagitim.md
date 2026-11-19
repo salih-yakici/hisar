@@ -298,6 +298,31 @@ değişikliğin ona geçmesi için asistan yeniden yayınlanır.
 - **Araç kataloğu**: portal-api saatte bir süresi dolan bağlantıları (`mcp_catalog_refresh_h`) listeler; ingest-worker
   dakikada bir gömmesi eksik araçları gömer.
 
+### Ağlar: tek sunucuda ayrım (SG F2 P1)
+
+Varsayılan Compose ağı yok: her servis yalnızca bağlandığı bileşenin ağında; iç ağlarda (`internal: true`) dışarı
+rota yok. Tablo `tests/test_compose_networks.py`'de sabit; yeni servis ya da bağlantı tabloyu bilinçli değiştirir.
+
+| Ağ | Bileşen | İstemciler |
+|---|---|---|
+| `db` | postgres | keycloak, litellm, langfuse (+işçi), portal-api, ops-api, agent-service, runs-worker, webhook-worker, api-bridge, rag-service, voice-service, voice-worker, ingest-worker, postgres-exporter |
+| `cache` | redis | portal-api, ops-api, agent-service, runs-worker, rag-service, voice-agent, redis-exporter |
+| `objects` | nesne deposu | objectstore-init, backup-objectstore, langfuse (+işçi), portal-api, agent-service, runs-worker, rag-service, voice-service, voice-worker, ingest-worker |
+| `llm` | litellm | litellm-admin, portal-api, ops-api, agent-service, runs-worker, rag-service, voice-service, voice-worker, ingest-worker |
+| `app` | uygulama arası HTTP | portal-api, ops-api, agent-service, runs-worker, rag-service, litellm-admin, api-bridge, voice-service, voice-agent, mailpit |
+| `iam` | keycloak | portal-api, ops-api, agent-service, rag-service, voice-service (kurum belirteci JWKS), mailpit |
+| `obs` | Langfuse yığını | litellm (iz) |
+| `metrics` | Prometheus kazıması | kazınan servisler (iç ağ: üyesine dış rota açmaz) |
+| `pub-db`, `pub-cache`, `pub-objects`, `pub-langfuse` | tek üyeli dış ağ | yalnızca 127.0.0.1 port yayını için (iç ağda yayın çalışmaz) |
+| `gpu` | dış ağ | ingest-worker (vLLM `/metrics`) |
+
+Değişmeyenler: `edge` (Traefik), `vault`, `vaultdb`, `egress`, `hookegress`, `outbound`, `sandboxk8s`, `watermark`,
+`idp` (yalnızca Keycloak ↔ Grafana), `monitoring`, `dockerapi`. Dışarı çıkan işçi yok (runs-worker, voice-worker,
+webhook-worker, litellm-admin, api-bridge yalnızca iç ağlarda; dış çağrılar vekillerden). **Bilinçli sınır:** bir
+bileşen ağının istemcileri birbirine ulaşır (ör. `db`'de keycloak ve işçiler); tam ayrım F3'te NetworkPolicy ile.
+Geçişte ağ ayarı değiştiği için yığın bir kez bütünüyle durdurulup kaldırılır (veri korunur; geçiş sırası
+`docs/planlar/SG-F2.md` §5).
+
 ### Ters proxy kuralları (security Z11, Ö12)
 
 Dışarıya yalnızca müşteriye gereken yollar açılır; yönetim yüzeyleri iç ağda kalır.

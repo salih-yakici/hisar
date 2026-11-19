@@ -76,7 +76,7 @@ services:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
       interval: 10s
       retries: 10
-    networks: [default, vaultdb]   # vaultdb: yalnızca kasanın veritabanı motoru (SG F1.6)
+    networks: [db, vaultdb, pub-db]   # vaultdb: yalnızca kasanın veritabanı motoru (SG F1.6)
 
   # Platform Redis'i: oturum, giriş durumu, hız sınırı, kiracı kapısı. ACL ile servis başına
   # kullanıcı (security Z6); varsayılan kullanıcı kapalı. Langfuse burada DEĞİL (redis-langfuse).
@@ -126,6 +126,7 @@ services:
 
   # S3 uyumlu nesne deposu (ADR-028): RustFS — Apache-2.0, IAM politikaları (en az yetki matrisi ölçüldü).
   # Yönetici kimliği yalnızca objectstore-init ve yedek içindir; servisler kısıtlı kullanıcıyla bağlanır.
+    networks: [cache, pub-cache]
   objectstore:
     <<: *restart
     image: rustfs/rustfs:1.0.1@sha256:1803faef57627e2d9c2e7d89d655d712ddded5389040054987163043fecb6a3c
@@ -143,6 +144,7 @@ services:
 
   # ---------- Yedekleme (docs/08 › Yedekleme): yalnızca make backup / backup-verify çağırır (ops profili) ----------
   # Nesne deposunun kovalarını dosya olarak infra/backups/<zaman>/objectstore altına kopyalar; çağıranın kullanıcısıyla
+    networks: [objects, pub-objects]
   backup-objectstore:
     profiles: ["ops"]
     image: &rc-image rustfs/rc:v0.1.36@sha256:ab024bfebee49a750ce886b4c70963ccd9ddaa03f491704a90710641d7a26699  # RustFS CLI (ADR-028)
@@ -157,6 +159,7 @@ services:
     entrypoint: ["/bin/sh", "-c"]
 
   # Geri yükleme denemesi: canlı veritabanına dokunmadan, bellekte geçici Postgres (port yok, veri diske yazılmaz)
+    networks: [objects]
   restore-test-db:
     profiles: ["ops"]
     image: pgvector/pgvector:0.8.6-pg16@sha256:ccc6e83d6e35e931dc7c5def2022729d5a6c370318d099181995567ff1fb4d6b
@@ -168,6 +171,7 @@ services:
 
   # Tek seferlik, idempotent (rc: var olan kova / kullanıcı / politika güncellenir): kovalar + servis başına kısıtlı
   # kullanıcı (security Z7), sonra çıkar
+    network_mode: none                    # yalnızca imaj / yerel deneme: ağ gerekmez (P1)
   objectstore-init:
     image: *rc-image
     depends_on:
@@ -217,6 +221,7 @@ services:
 
   # Sır kasası (SG F1, ADR-091): OpenBao, tek düğüm gömülü depolama. Kilit static seal ile kendiliğinden açılır
   # (anahtar `baoseal` volume'unda, salt okunur). İlk kurulum: make bao-init → make bao-bootstrap.
+    networks: [objects]
   openbao-seal-init:
     image: &openbao-image openbao/openbao:2.7.1@sha256:6d2b93856e3fcf7b18ad855a0b51eaba474dc8b79cf554379ea32034797d2acf
     user: "0"
@@ -284,7 +289,7 @@ services:
     command: ["--config", "/app/config/config.${MODEL_BACKEND:-ollama}.yaml", "--port", "4000"]
     ports: ["127.0.0.1:4000:4000"]
     # metrics/monitoring ağlarında DEĞİL: MCP istemcisi izleme API'lerine ulaşamaz (3. tur Y4, ADR-021)
-    networks: [default, edge, egress]
+    networks: [db, llm, obs, edge, egress]
     # gpu-server: GPU sunucusunun özel ağ adresi (models.toml'dan eşitlenen vLLM adresleri bu adı kullanır, ADR-026)
     extra_hosts: ["host.docker.internal:host-gateway", "gpu-server:${GPU_HOST_IP:-127.0.0.1}"]
     healthcheck:
@@ -382,7 +387,7 @@ services:
       retries: 10
     # idp: Grafana'nın sunucudan sunucuya token/userinfo çağrısı (Grafana yalnızca monitoring + idp'de, Y4)
     # edge: Traefik giriş sayfalarını buradan sunar (KC_HOST; /admin ve master kapalı)
-    networks: [default, idp, edge]
+    networks: [db, iam, idp, edge]
 
   # ---------- profil: dev ----------
   # E-posta yakalayıcı: Keycloak doğrulama/davet e-postaları http://localhost:8025 (ADR-014).
@@ -394,7 +399,7 @@ services:
     ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]   # arayüz, SMTP (host'taki portal-api)
     # monitoring: Alertmanager yalnızca o ağda (Y4); yerel alarm e-postası buraya gelsin. Sunucuda Mailpit yok,
     # Alertmanager kurumun SMTP'sine dışarıdan ulaşır.
-    networks: [default, monitoring]
+    networks: [app, iam, monitoring]
     healthcheck:
       test: ["CMD", "/mailpit", "readyz"]
       interval: 15s
@@ -420,6 +425,7 @@ services:
 
   # Langfuse'un kuyruğu kendi Redis'inde: ACL veritabanı numarasıyla ayrım yapamaz ve
   # anahtar deseninde dışlama yok; platform oturumlarına erişememesi için ayrı örnek (Z6).
+    networks: [obs]
   redis-langfuse:
     <<: *restart
     profiles: [observability]
@@ -431,6 +437,7 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "REDISCLI_AUTH=\"$${LANGFUSE_REDIS_PASSWORD}\" redis-cli ping | grep -q PONG"]
       interval: 10s
+    networks: [obs]
 
   langfuse-worker:
     <<: *restart
@@ -449,6 +456,7 @@ services:
       test: ["CMD-SHELL", "wget -qO- http://$$(hostname):3030/api/health || exit 1"]
       interval: 15s
       start_period: 60s
+    networks: [obs, db, objects]
 
   langfuse:
     <<: *restart
@@ -468,6 +476,7 @@ services:
 
   # ---------- profil: app (1.2c, docs/08 › Uygulama konteynerleri) ----------
   # env_file YOK (Z4): her servise yalnızca kendi değişkenleri; iç adresler servis adıyla.
+    networks: [obs, db, objects, pub-langfuse]
   traefik:
     <<: [*restart, *hardened]
     profiles: [app]
@@ -566,7 +575,7 @@ services:
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog:/etc/hisar/catalog:ro
     secrets: [{source: approle-portal-api, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
-    networks: [vault, default, edge, metrics, egress, watermark]   # watermark: stüdyo seslendirmesi ve iz okuma (SES S4b)
+    networks: [vault, db, cache, objects, llm, iam, app, edge, metrics, egress, watermark]   # watermark: SES S4b
     depends_on:
       openbao: {condition: service_healthy}
       postgres: {condition: service_healthy}
@@ -625,7 +634,7 @@ services:
       - ../catalog:/etc/hisar/catalog:ro
       - ./keycloak-templates:/etc/hisar/keycloak:ro   # kurum realm şablonu (YT1, make kc-sync-realms)
     secrets: [{source: approle-ops-api, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
-    networks: [vault, default, edge, metrics]
+    networks: [vault, db, cache, llm, iam, app, edge, metrics]
     depends_on:
       openbao: {condition: service_healthy}
       postgres: {condition: service_healthy}
@@ -673,7 +682,7 @@ services:
       - ../catalog:/etc/hisar/catalog:ro
     # edge: dış API'nin /v1/chat/completions yolu traefik'ten buraya gelir (docs/08); sandbox: kod çalıştırma (ADR-042)
     secrets: [{source: approle-agent-service, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
-    networks: [vault, default, edge, metrics, sandboxk8s]
+    networks: [vault, db, cache, objects, llm, iam, app, edge, metrics, sandboxk8s]
     depends_on:
       openbao: {condition: service_healthy}
       portal-api: {condition: service_started}           # imajı portal-api derler
@@ -718,7 +727,7 @@ services:
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog:/etc/hisar/catalog:ro
     secrets: [{source: approle-runs-worker, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
-    networks: [vault, default, sandboxk8s]
+    networks: [vault, db, cache, objects, llm, app, sandboxk8s]
     depends_on:
       openbao: {condition: service_healthy}
       portal-api: {condition: service_started}           # imajı portal-api derler
@@ -756,7 +765,7 @@ services:
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog:/etc/hisar/catalog:ro
     secrets: [{source: approle-webhook-worker, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
-    networks: [vault, default, hookegress, metrics]
+    networks: [vault, db, hookegress, metrics]
     depends_on:
       openbao: {condition: service_healthy}
       portal-api: {condition: service_started}
@@ -789,7 +798,7 @@ services:
     volumes:
       - ./limits.toml:/etc/hisar/limits.toml:ro
     secrets: [{source: approle-api-bridge, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
-    networks: [vault, default, egress, metrics]
+    networks: [vault, db, app, egress, metrics]
     depends_on:
       openbao: {condition: service_healthy}
       postgres: {condition: service_healthy}
@@ -843,7 +852,7 @@ services:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ./models.toml:/etc/hisar/models.toml:ro
     secrets: [{source: approle-rag-service, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
-    networks: [vault, default, edge, metrics]    # edge: genel RAG API'si Traefik'ten (M2); metrics: Prometheus (:9464)
+    networks: [vault, db, cache, objects, llm, iam, app, edge, metrics]   # edge: genel RAG API (M2)
     depends_on:
       openbao: {condition: service_healthy}
       portal-api: {condition: service_started}           # imajı portal-api derler
@@ -876,7 +885,7 @@ services:
     volumes:
       - ./models.toml:/etc/hisar/models.toml:ro
     secrets: [{source: approle-litellm-admin, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
-    networks: [vault, default]
+    networks: [vault, llm, app]
     depends_on:
       openbao: {condition: service_healthy}
       portal-api: {condition: service_started}           # imajı portal-api derler
@@ -916,7 +925,7 @@ services:
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog/voices:/etc/hisar/catalog/voices:ro
     secrets: [{source: approle-voice-service, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
-    networks: [vault, default, edge, metrics, watermark]    # edge: genel ses API'si Traefik'ten; metrics: Prometheus (:9464)
+    networks: [vault, db, objects, llm, iam, app, edge, metrics, watermark]   # edge: genel ses API
     depends_on:
       openbao: {condition: service_healthy}
       portal-api: {condition: service_started}           # imajı portal-api derler
@@ -953,7 +962,7 @@ services:
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog/voices:/etc/hisar/catalog/voices:ro
     secrets: [{source: approle-voice-worker, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
-    networks: [vault, default, metrics]
+    networks: [vault, db, objects, llm, metrics]
     depends_on:
       openbao: {condition: service_healthy}
       portal-api: {condition: service_started}           # imajı portal-api derler
@@ -982,7 +991,7 @@ services:
       VOICE_AGENT_MAX_SESSIONS: ${VOICE_AGENT_MAX_SESSIONS:-8}
       VOICE_AGENT_DENOISE: ${VOICE_AGENT_DENOISE:-0}       # DPDFNet; ölçümle karar (ADR-089)
       ORT_DISABLE_TELEMETRY: "1"                           # ONNX Runtime telemetrisi kapalı (imajda da)
-    networks: [default, edge]
+    networks: [cache, app, edge]
     depends_on:
       redis: {condition: service_healthy}
       voice-service: {condition: service_started}
@@ -1019,6 +1028,7 @@ services:
 
   # Sandbox tarayıcısı (yalnızca derleme, TA / ADR-078): Playwright MCP + Chromium; tarayıcılı sandbox pod'unda
   # sandboxd'nin yanındaki konteyner. make sandbox-image ikisini de kurar.
+    network_mode: none                    # yalnızca imaj / yerel deneme: ağ gerekmez (P1)
   sandbox-browser-image:
     profiles: [build]
     image: ${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:1}
@@ -1027,6 +1037,7 @@ services:
   # agent-sandbox'ın sandbox içi daemon'ı (M1 K9): komut + dosya (gRPC / REST). Sürümlü resmî imaj yok (yalnızca
   # staging `latest-main`); v1.0.6 etiketinin commit'inden projenin kendi Dockerfile'ıyla derlenir. Kümeye make
   # sandbox-cluster-images yükler; sandbox pod'una initContainer ile ikili olarak girer.
+    network_mode: none                    # yalnızca imaj / yerel deneme: ağ gerekmez (P1)
   sandboxd-image:
     profiles: [build]
     image: hisar-sandboxd:v1.0.6
@@ -1039,6 +1050,7 @@ services:
   # sandbox'lar) agent-sandbox ile burada koşar. k3d'nin yaptığı gibi privileged konteyner (kendi containerd'si;
   # Docker soketi yok). Temel nesneler ve agent-sandbox manifesti açılışta uygulanır (k3s auto-deploy); servisler
   # make up-app'te (sandbox-cluster-service). API yalnızca 127.0.0.1.
+    network_mode: none                    # yalnızca imaj / yerel deneme: ağ gerekmez (P1)
   sandbox-k8s:
     <<: *restart
     profiles: [app]
@@ -1101,7 +1113,7 @@ services:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ./models.toml:/etc/hisar/models.toml:ro
     secrets: [{source: approle-ingest-worker, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
-    networks: [vault, default, metrics]
+    networks: [vault, db, objects, llm, gpu, metrics]
     depends_on:
       openbao: {condition: service_healthy}
       portal-api: {condition: service_started}           # imajı portal-api derler
@@ -1302,7 +1314,7 @@ services:
     <<: *restart
     profiles: [monitoring]
     image: prometheuscommunity/postgres-exporter:v0.20.1@sha256:ac5ec343104fae0e2d84a27bb8d69b38430a11910c5382cad85d478d2bab713e
-    networks: [default, metrics]
+    networks: [db, metrics]
     depends_on:
       postgres: {condition: service_healthy}
     environment:
@@ -1318,7 +1330,7 @@ services:
     <<: *restart
     profiles: [monitoring]
     image: oliver006/redis_exporter:v1.93.0@sha256:6ca518a72f30f7f576ef92963de1b91d3c3f5fd3aeac949f878bfda183587820
-    networks: [default, metrics]
+    networks: [cache, metrics]
     environment:
       REDIS_ADDR: redis://redis:6379
       REDIS_USER: monitor
@@ -1329,6 +1341,22 @@ services:
 # edge: yalnızca traefik ve arkasındaki servisler. Sabit alt ağ: portal-api X-Forwarded-For'a
 # yalnızca traefik'in adresinden güvenir.
 networks:
+  # P1 (SG F2, F3'ün ara adımı): varsayılan ağ yok; her servis yalnızca bağlandığı bileşenin ağında. İç ağlarda
+  # dışarı rota yok. Tablo ve gerekçe: docs/08 › Ağlar; test: tests/test_compose_networks.py
+  db: {internal: true}          # postgres ve istemcileri
+  cache: {internal: true}       # redis ve istemcileri
+  objects: {internal: true}     # nesne deposu ve istemcileri
+  llm: {internal: true}         # LiteLLM ve model istemcileri (litellm-admin dahil)
+  app: {internal: true}         # uygulama servisleri arası HTTP (portal → agent / rag / litellm-admin / köprü …)
+  iam: {internal: true}         # Keycloak'a uygulama erişimi (giriş, kurum belirteci JWKS, arka kanal çıkışı)
+  obs: {internal: true}         # Langfuse yığını (ClickHouse, Redis) ve LiteLLM'in iz gönderimi
+  # Port yayını (127.0.0.1; yerel araçlar, testler) iç ağda çalışmaz: her veri servisine kendi tek üyeli ağı (ortak
+  # olsa veri servisleri birbirine ulaşırdı)
+  pub-db: {}
+  pub-cache: {}
+  pub-objects: {}
+  pub-langfuse: {}
+  gpu: {}                       # GPU sunucusuna doğrudan erişen işçi (vLLM /metrics kuyruk ölçüsü)
   edge:
     ipam:
       config: [{subnet: 172.30.240.0/24, ip_range: 172.30.240.0/25}]   # dinamik adresler .0–.127; traefik .250
@@ -1348,7 +1376,7 @@ networks:
     ipam:
       config: [{subnet: 172.30.242.0/24}]   # squid dev_net: izin ad + bu alt ağ birlikte
   # Y4: izleme. Uygulama konteynerleri yalnızca metrics'te (Prometheus kazısı); monitoring'e erişemez
-  metrics: {}
+  metrics: {internal: true}     # Prometheus kazıması; dışarı rota yok (P1: üyesi işçiler internete çıkmaz)
   monitoring: {}
   idp:                 # yalnızca Keycloak ↔ Grafana (OIDC sunucu çağrıları); dışarı rota yok
     internal: true
