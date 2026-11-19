@@ -10,6 +10,7 @@ import { k, translate } from "@/lib/i18n"
 export const ERROR_MESSAGES: Record<string, string> = {
   // oturum ve kimlik
   not_authenticated: k("Oturumun sona erdi. Devam etmek için yeniden giriş yap."),
+  invalid_org_token: k("Oturumun sona erdi. Devam etmek için yeniden giriş yap."), // iç uç (SG F2); kullanıcıya oturum düşmüş gibi
   csrf_required: k("İstek doğrulanamadı. Sayfayı yenileyip tekrar dene."),
   invalid_login_state: k("Giriş tamamlanamadı. Giriş sayfasından yeniden başla."),
   identity_unavailable: k("Kimlik servisine şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene."),
