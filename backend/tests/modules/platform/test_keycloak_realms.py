@@ -3,6 +3,8 @@ değil (yoksa `--import-realm` onu `{{realm}}` adlı realm olarak içeri alır).
 import json
 import uuid
 
+import httpx
+
 from hisar_core.config import INFRA_DIR
 from hisar_core.permissions import CATALOG, permissions_for_role
 from modules.platform.adapters.keycloak_realms import KeycloakRealms, realm_of, render, system_roles
@@ -61,3 +63,28 @@ def test_provisioner_uses_lightweight_token():
     # Realm başına yönetici rolü belirtece girerse ~130 realm'de üstbilgi sınırı aşılır (HTTP 431, ölçüldü)
     script = (INFRA_DIR / "keycloak" / "ensure-provisioner.sh").read_text()
     assert '"client.use.lightweight.access.token.enabled":"true"' in script
+
+
+async def test_realm_user_ops_reach_keycloak_with_provisioner_token():
+    """RealmUserOps'un bütün alt sınıfları yönetim çağrısını gerçekten yapar (temizlikte silinen `_admin` gerilemesi:
+    kc-migrate-realms sunucuda NotImplementedError verdi)."""
+    from modules.platform.adapters.keycloak_realm_users import KeycloakRealmUsers, RealmUserOps
+
+    for cls in (KeycloakRealms, KeycloakRealmUsers):
+        assert cls._admin is not RealmUserOps._admin, cls
+    seen = []
+
+    def handler(request):
+        if request.url.path.endswith("/token"):
+            return httpx.Response(200, json={"access_token": "prov", "expires_in": 60})
+        seen.append((request.url.path, request.headers["authorization"]))
+        return httpx.Response(200, json=[{"alias": "acme-entra"}])
+
+    async def sign(claims):
+        return "imzali"
+    realms = KeycloakRealms(httpx.AsyncClient(transport=httpx.MockTransport(handler)), internal_url="http://kc:8080",
+                            public_url="http://kc.test", template=TEMPLATE, sign_assertion=sign,
+                            portal_jwks=lambda: {"keys": []}, portal_url="https://portal.test",
+                            backchannel_logout="http://portal-api/bl")
+    assert await realms.identity_providers("acme") == {"acme-entra"}
+    assert seen == [("/admin/realms/t-acme/identity-provider/instances", "Bearer prov")]

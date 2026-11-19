@@ -105,6 +105,12 @@ class KeycloakRealms(RealmUserOps):
             raise AppError(*_UNAVAILABLE)
         return r
 
+    async def _admin(self, realm: str, method: str, path: str, ok: tuple[int, ...] = (200, 201, 204),
+                     **kw) -> httpx.Response:
+        """RealmUserOps'un yönetim çağrısı: provisioner kendi açtığı bütün kurum realm'lerini yönetir (kurulum,
+        taşıma, uzlaştırma — ops)."""
+        return await self._call(method, path, ok, **kw)
+
     # --- realm ---------------------------------------------------------------------------------------------------
     def desired(self, slug: str, tenant_id: UUID, display_name: str) -> dict:
         rep = render(self._template, {
