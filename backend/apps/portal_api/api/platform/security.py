@@ -63,14 +63,19 @@ async def current_session(request: Request, store: SessionStore = Depends(get_se
     return data
 
 
+async def fresh_session(request: Request, session: SessionData = Depends(current_session),
+                        tokens: OrgTokens = Depends(get_org_tokens)) -> SessionData:
+    """İzinleri güncel oturum: kurum realm'inde en geç 5 dk'da bir Keycloak'tan (SG F2 §10.4; bitmiş oturum 401)."""
+    return await tokens.current(session_id(request) or "", session)
+
+
 async def current_principal(
     request: Request,
-    session: SessionData = Depends(current_session),
+    session: SessionData = Depends(fresh_session),
     access: AccessService = Depends(get_access_service),
     tokens: OrgTokens = Depends(get_org_tokens),
 ) -> Principal:
     sid = session_id(request) or ""
-    session = await tokens.current(sid, session)          # izinler en geç 5 dk'da bir Keycloak'tan (SG F2 §10)
     principal = await access.principal(session)
     bind_tenant(request, principal.tenant_id)
     enforce_access(request, principal)

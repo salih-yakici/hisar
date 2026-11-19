@@ -21,16 +21,16 @@ kiracı bağlamı servisin elinde. F2'nin hedefi (a)'yı kimlik sağlayıcının
 
 ## 2. Hedef
 
-- **Kurum belirteci:** Keycloak'un imzaladığı (RS256), kısa ömürlü (≤ 5 dk), hedef kitlesi iç servisler olan JWT.
-  İçerik: `sub` (kullanıcı), `tenant_id`, `org` (kurum kısa adı), `aud`, `exp`, `azp`, `purpose` (sohbet, önizleme,
-  ses). Gruplar belirteçte **değil**: ACL'yi uygulayan servis grupları kendi veritabanından (`tenant_members`,
-  kullanıcı ve kurum belirteçten) okur; böylece grup iddiası da kimseden alınmaz.
+- **Kurum belirteci:** Keycloak'un imzaladığı (RS256), kısa ömürlü (≤ 5 dk), hedef kitlesi iç servisler olan JWT
+  (portalın oturumunun yenileme belirteciyle aldığı erişim belirteci, §10.3). İçerik: `sub` (kullanıcı), `iss` (kurum
+  realm'i), `tenant_id`, `aud` (`hisar-internal` dahil), `exp`, `azp` = `hisar-portal`, `permissions` (izinler),
+  `groups` (kurum realm'indeki gruplar; K7). `org` ve `purpose` talepleri uygulanmadı (§10.3).
 - **İç uçlar** kurumu ve kullanıcıyı yalnızca belirteçten ya da müşteri anahtarından okur; gövdedeki kurum alanları
   kalkar. Doğrulama çevrimdışı: Keycloak'un JWKS'i önbellekte (`PyJWT` zaten yığında), istek başına Keycloak çağrısı yok.
-- **sandbox-service:** *(Güncellendi: TL kararı d5ccbade — kullanıcı trafiği dahil kasada imzalı iş belirteci, §6.)*
-  HS256 kurum bildirimi kalkar; agent-service kullanıcının belirtecini (ya da arka plan işinde
-  iş belirtecini, K3) aynen iletir. Ele geçen agent-service artık yalnızca o an elinde belirteci olan kurumların
-  sandbox'ına girebilir.
+- **sandbox-service:** HS256 kurum bildirimi kalkar; yerine bütün çağrılarda (kullanıcı trafiği dahil; TL kararı
+  d5ccbade) kasada imzalı iş belirteci: agent-service `sandbox-agent`, runs-worker `sandbox-runs` anahtarıyla imzalar,
+  sandbox servis belirtecinin sahibini imzalayanla eşleştirir. İmzalayabilen servis ele geçerse her kurum adına
+  imzalayabilir (§6; F3, iş yükü kimliği).
 
 ## 3. Kararlar (TL)
 
@@ -52,7 +52,8 @@ reddedilir. Organizasyon modeli kalkar (YT §4).
 trafiğinde.** Kurum API'sinde müşteri anahtarı zaten uçtan uca kanıt (bugünkü gibi, aşağı geçer). Arka plan işinde
 kanıt DBOS iş kaydı; sandbox'a giden arka plan çağrısı için agent-service/runs-worker işin kurumuyla **kasadan
 (transit `sign`) imzalanmış kısa iş belirteci** kullanır: imza anahtarı kasadan çıkmaz, imzalama kasanın denetim
-kaydına düşer, yalnızca runs-worker'ın politikası `sign` yapabilir. Reddedilen: Keycloak'ta kurum başına istemci
+kaydına düşer. *(Güncellendi: agent-service de kendi anahtarıyla — `sandbox-agent` — imzalar, çünkü müşteri API'si
+ve gömme sohbetleri kodu eşzamanlı çalıştırır ve sandbox anahtarı doğrulayamaz; TL kararı d5ccbade, §6.)* Reddedilen: Keycloak'ta kurum başına istemci
 (yönetim yükü, sırlar çoğalır, servis yine istediği kurumun istemcisini seçer).
 
 **K4 — Geçiş biçimi.** Öneri: iki kip yok, **tek seferde** (TL: kesinti kabul, açık kullanan yok). Eski HS256 bildirim
@@ -163,8 +164,9 @@ Geri dönüş: 3. adımdan önce önceki commit'e dönmek yeterli. 3. adımdan s
   portal trafiğinde kişi / grup / izin iddiasının portaldan alınması (iç servisler Keycloak'ın imzasına bakar) ve
   sandbox'ın ortak sırrı. Kapatmadığı: portal-api'nin kendisinin ele geçmesi — yönetimi ayrı bir servise almak ve iş
   kanıtını ayrı imzalayıcıya bağlamak F3 / F4. Keycloak'u ele geçirmek ayrı tehdit (F4: HSM, ayrıcalıklı erişim).
-- **Kullanıcısız portal işi (§10.1):** `portal-job` anahtarı belirteçsizdir, kişi / grup / yönetici iddiası portalın;
-  yalnızca değerlendirme kanalında geçer (yazma kuru), okumalar bu iddiayla yapılır.
+- **Kullanıcısız portal işi (§10.1):** `portal-job` anahtarı belirteçsizdir, kişi / grup / yönetici iddiası portalın.
+  agent-service'te yalnızca değerlendirme kanalında geçer (yazma kuru); rag-service ve voice-service bu anahtarla gelen
+  isteği iddiadaki gruplarla okur (kanal denetimi yok) — ele geçen portal-api bu yolla kurumun dokümanlarını arayabilir.
 - **Sandbox (TL kararı, d5ccbade):** kullanıcı trafiği dahil kurum bildirimi kasada imzalı iş belirteciyle; agent-service
   ve runs-worker kendi anahtarıyla imzalar, sandbox servis belirtecinin sahibini imzalayanla eşleştirir. İmzalayabilen
   servis ele geçerse her kurum adına imzalayabilir (F3, iş yükü kimliği); her imza kasanın denetim kaydında.

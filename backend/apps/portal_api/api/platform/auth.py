@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from apps.portal_api.api.platform.schemas import FeaturesOut, MeOut, SignupOut, TenantOut
 from apps.portal_api.api.platform.security import (
     client_ip,
-    current_session,
+    fresh_session,
     login_cookie,
     session_cookie,
     session_id,
@@ -102,7 +102,7 @@ async def backchannel_logout(request: Request, auth: LoginService = Depends(get_
 
 
 @router.get("/me", response_model=MeOut)
-async def me(session: SessionData = Depends(current_session), svc: MeService = Depends(get_me_service),
+async def me(session: SessionData = Depends(fresh_session), svc: MeService = Depends(get_me_service),
              features: dict[str, bool] = Depends(get_features)):
     view = await svc.describe(session)
     return MeOut(
