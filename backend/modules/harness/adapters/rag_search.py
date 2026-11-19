@@ -6,6 +6,7 @@ from uuid import UUID
 import httpx
 
 from hisar_core.errors import AppError
+from hisar_core.org_token import ORG_TOKEN_HEADER
 from modules.harness.domain.caller import CallerKey
 from modules.harness.ports import SearchHit
 
@@ -20,7 +21,8 @@ class RagSearch:
             r = await self._http.post(
                 f"{self._url}/search",
                 # Çağıranın anahtarı: sorgu gömmesinin harcaması kiracıya yazılır (ADR-009)
-                headers={"x-hisar-service-token": self._token, "x-hisar-caller-key": caller.key},
+                headers={"x-hisar-service-token": self._token, "x-hisar-caller-key": caller.key,
+                         **({ORG_TOKEN_HEADER: caller.org_token} if caller.org_token else {})},   # SG F2
                 # Kurum ve gruplar rag-service'te anahtardan çözülür (SG F0); gövdede yok
                 json={"collection_ids": [str(c) for c in collection_ids], "query": query, "top_k": top_k},
                 timeout=30.0,

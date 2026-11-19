@@ -1,4 +1,5 @@
-"""Ayarlar ortamdan. Sır yok: kişinin kısa ömürlü anahtarı oturum biletiyle (Redis) gelir."""
+"""Ayarlar ortamdan. Kişinin kısa ömürlü anahtarı ve yenileme yetkisi oturum biletiyle (Redis) gelir; tek sır
+portal-api servis belirteci (SG F2)."""
 from __future__ import annotations
 
 import os
@@ -10,6 +11,9 @@ class Settings:
     redis_url: str = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
     voice_url: str = os.environ.get("VOICE_SERVICE_URL", "http://voice-service:8400")
     agent_url: str = os.environ.get("AGENT_SERVICE_URL", "http://agent-service:8300")
+    portal_url: str = os.environ.get("PORTAL_API_URL", "http://portal-api:8100")
+    # voice-agent → portal-api servis belirteci (SG F2): görüşmede kurum belirtecini yeniler; yerelde boş olabilir
+    portal_token: str = os.environ.get("PORTAL_TOKEN_VOICE_AGENT", "")
     max_sessions: int = int(os.environ.get("VOICE_AGENT_MAX_SESSIONS", "8"))        # bu süreçte aynı anda görüşme
     denoise: bool = os.environ.get("VOICE_AGENT_DENOISE", "0") == "1"                # DPDFNet (ölçümle karar)
     denoise_model: str = os.environ.get("VOICE_AGENT_DENOISE_MODEL", "/app/models/dpdfnet2.onnx")

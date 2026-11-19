@@ -22,7 +22,8 @@ CSRF_HEADER = "x-hisar-csrf"
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 # Tarayıcıdan değil Keycloak'tan gelir; imzalı logout_token ile doğrulanır
 # Çerezsiz uçlar (ADR-020): kimlik Authorization başlığında (API anahtarı / gömme belirteci), çerez okunmaz
-_CSRF_EXEMPT = {"/auth/backchannel-logout", "/v1/embed/sessions", "/embed/v1/chat", "/embed/v1/chat/stream"}
+_CSRF_EXEMPT = {"/auth/backchannel-logout", "/v1/embed/sessions", "/embed/v1/chat", "/embed/v1/chat/stream",
+                "/voice/agent/org-token"}       # voice-agent: servis belirteci + görüşme yetkisi (SG F2)
 # Önekle çerezsiz uçlar: görev olay tetiği (OT O2) — kimlik imza ya da gizli adres; önek "/" ile biter (segmentsiz
 # önek atlatması yok)
 _CSRF_EXEMPT_PREFIXES = ("/v1/tasks/",)

@@ -3,7 +3,9 @@ voice-service'ten (kurum sözlüğü, filigran, kayıt orada), cevap agent-servi
 kanal `voice` — yazma araçları yok). İçerik loglanmaz."""
 from __future__ import annotations
 
+import base64
 import json
+import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 
@@ -68,14 +70,45 @@ def _error(r: httpx.Response) -> HisarError:
     return HisarError(code, r.status_code)
 
 
+ORG_TOKEN_HEADER = "x-hisar-org-token"
+_RENEW_BEFORE_S = 60            # belirteç bitmeden yenilenir (yolda düşmesin)
+
+
+def _expiry(token: str) -> float:
+    """Kurum belirtecinin `exp`'i (yalnızca ne zaman yenileneceği için; imzayı alan servis doğrular)."""
+    try:
+        part = token.split(".")[1]
+        return float(json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))["exp"])
+    except (IndexError, ValueError, KeyError, TypeError):
+        return 0.0
+
+
 class HisarClient:
-    def __init__(self, http: httpx.AsyncClient, voice_url: str, agent_url: str, key: str) -> None:
+    def __init__(self, http: httpx.AsyncClient, voice_url: str, agent_url: str, key: str,
+                 renew: str | None = None, portal_url: str = "", portal_token: str = "") -> None:
+        """`renew` (SG F2): biletin yenileme yetkisi — kurum belirteci (5 dk) bitince portal-api'den taze belirteç
+        alınır (servis belirteciyle); kişinin oturumu kapandıysa 401 ve görüşme biter."""
         self._http, self._voice, self._agent = http, voice_url.rstrip("/"), agent_url.rstrip("/")
         self._auth = {"Authorization": f"Bearer {key}"}
+        self._renew, self._portal, self._portal_token = renew, portal_url.rstrip("/"), portal_token
+        self._org_token, self._org_exp = "", 0.0
+
+    async def _headers(self) -> dict[str, str]:
+        if not self._renew:
+            return self._auth
+        if time.time() > self._org_exp - _RENEW_BEFORE_S:
+            r = await self._http.post(f"{self._portal}/voice/agent/org-token", json={"renew": self._renew},
+                                      headers={"x-hisar-service-token": self._portal_token}, timeout=10)
+            if r.status_code != 200:
+                raise _error(r)
+            self._org_token = str(r.json()["token"])
+            self._org_exp = _expiry(self._org_token)
+        return {**self._auth, ORG_TOKEN_HEADER: self._org_token}
 
     async def transcribe(self, wav: bytes, language: str | None = "tr") -> str:
         data = {"response_format": "json", **({"language": language} if language else {})}
-        r = await self._http.post(f"{self._voice}/v1/audio/transcriptions", headers=self._auth, data=data,
+        r = await self._http.post(f"{self._voice}/v1/audio/transcriptions", headers=await self._headers(),
+                                  data=data,
                                   files={"file": ("tur.wav", wav, "audio/wav")}, timeout=60)
         if r.status_code != 200:
             raise _error(r)
@@ -83,7 +116,7 @@ class HisarClient:
 
     async def speak(self, text: str, voice: str) -> bytes:
         """Ham PCM (16 bit, 48 kHz, tek kanal), filigranlı."""
-        r = await self._http.post(f"{self._voice}/v1/audio/speech", headers=self._auth, timeout=60,
+        r = await self._http.post(f"{self._voice}/v1/audio/speech", headers=await self._headers(), timeout=60,
                                   json={"input": text, "voice": voice, "response_format": "pcm"})
         if r.status_code != 200:
             raise _error(r)
@@ -92,8 +125,8 @@ class HisarClient:
     async def speak_stream(self, text: str, voice: str) -> AsyncIterator[bytes]:
         """Akışlı seslendirme (ADR-089 ek 4): filigranlı PCM parçaları ilk parça hemen; 16 bit örnek sınırında
         verilir. Kurulumda akış yoksa HisarError(streaming_unavailable)."""
-        request = self._http.build_request("POST", f"{self._voice}/v1/audio/speech", headers=self._auth, timeout=60,
-                                           json={"input": text, "voice": voice, "response_format": "pcm",
+        request = self._http.build_request("POST", f"{self._voice}/v1/audio/speech", headers=await self._headers(),
+                                           timeout=60, json={"input": text, "voice": voice, "response_format": "pcm",
                                                  "stream": True})
         r = await self._http.send(request, stream=True)
         try:
@@ -117,7 +150,7 @@ class HisarClient:
         body = {"model": f"assistant:{assistant}", "messages": messages, "stream": True,
                 "metadata": {"hisar_channel": "voice"}}
         request = self._http.build_request("POST", f"{self._agent}/v1/chat/completions", json=body, timeout=120,
-                                           headers=self._auth)
+                                           headers=await self._headers())
         r = await self._http.send(request, stream=True)
         try:
             if r.status_code != 200:
@@ -152,6 +185,7 @@ class HisarClient:
 
     async def record_call(self, summary: dict) -> None:
         """Görüşmenin kaydı (üst veri, ölçüler, turlar) voice-service'e; iç uç, Traefik'ten açılmaz."""
-        r = await self._http.post(f"{self._voice}/internal/voice/calls", headers=self._auth, json=summary, timeout=10)
+        r = await self._http.post(f"{self._voice}/internal/voice/calls", headers=await self._headers(), json=summary,
+                                  timeout=10)
         if r.status_code not in (200, 201, 204):
             raise _error(r)

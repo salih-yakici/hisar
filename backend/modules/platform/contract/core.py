@@ -10,7 +10,7 @@ import hashlib
 import json
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any, Protocol
 from uuid import UUID
@@ -18,6 +18,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.jobs import Job, Jobs
 from hisar_core.limits import Limit
+from hisar_core.org_token import OrgToken
 
 _GROUP = re.compile(r"[a-z0-9][a-z0-9_-]{0,40}")     # ACL grup adı (anahtar üst verisi)
 
@@ -56,6 +57,19 @@ class ApiKeyIdentity:
         if not isinstance(raw, list):
             return ()
         return tuple(g for g in raw if isinstance(g, str) and _GROUP.fullmatch(g))[:20]
+
+    @property
+    def needs_org_token(self) -> bool:
+        """Etkileşimli portal anahtarı: kişi ve gruplar Keycloak'ın kurum belirtecinden (SG F2)."""
+        return self.metadata.get("purpose") == "portal-chat"
+
+    def bound_to(self, token: OrgToken) -> ApiKeyIdentity:
+        """Doğrulanmış kurum belirteciyle: kurum aynı olmalı; kişi, gruplar ve yönetici belirteçten (anahtardaki iddia
+        yok sayılır, yöneticinin genişletilmiş grupları dışında)."""
+        if token.tenant_id != self.tenant_id:
+            raise AppError("invalid_org_token", 401, "Kurum belirteci geçersiz")
+        return replace(self, metadata={**self.metadata, "user": token.subject, "manager": token.manager,
+                                       "user_groups": list(token.groups_with(self.user_groups))})
 
 
 class ApiKeys(Protocol):

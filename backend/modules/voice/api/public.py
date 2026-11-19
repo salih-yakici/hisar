@@ -11,6 +11,7 @@ from starlette.background import BackgroundTask
 from starlette.datastructures import UploadFile
 
 from hisar_core.errors import AppError, bind_tenant
+from hisar_core.org_token import ORG_TOKEN_HEADER
 from modules.platform.contract import ApiKeyIdentity
 from modules.voice.contract import DEFAULT_VOICE, Detection, Speech, SpeechRequest, TranscriptionRequest
 
@@ -24,6 +25,8 @@ async def api_key(request: Request) -> ApiKeyIdentity:
     if not header.lower().startswith("bearer ") or not header[7:].strip():
         raise AppError("not_authenticated", 401, "Authorization: Bearer <API anahtarı> gerekli")
     identity = await request.app.state.api_keys.authenticate(header[7:].strip())
+    if identity.needs_org_token:        # portal kullanıcısı (sesli görüşme): kişi Keycloak'ın belirtecinden (SG F2)
+        identity = identity.bound_to(await request.app.state.org_tokens.verify(request.headers.get(ORG_TOKEN_HEADER)))
     bind_tenant(request, identity.tenant_id)
     return identity
 

@@ -79,7 +79,9 @@ class PlatformCallKeys:
         return secret
 
     async def batch_key(self, tenant_id: UUID, team: str, slug: str, subject: str) -> str:
-        _, secret = await self._issuer.create_chat_key(team, tenant_id, slug, (), BATCH_KEY_TTL_S, user=subject)
+        # Kullanıcısız iş (toplu ses, SG F2 K3): oturum yokken de geçerli, kurum belirteci istenmez
+        _, secret = await self._issuer.create_chat_key(team, tenant_id, slug, (), BATCH_KEY_TTL_S, user=subject,
+                                                       background=True)
         return secret
 
     async def renew(self, tenant_id: UUID, subject: str, groups: tuple[str, ...], manager: bool = False,

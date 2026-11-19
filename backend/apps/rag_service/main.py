@@ -16,6 +16,7 @@ from hisar_core.db import make_engine
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.log import configure_logging
 from hisar_core.objectstore import S3Bucket, S3Config
+from hisar_core.org_token import OrgTokenVerifier
 from modules.knowledge.api import health, public, search
 from modules.platform.adapters.litellm_keys import LiteLLMApiKeys
 from modules.platform.adapters.pg_limits import PgTenantLimits
@@ -54,6 +55,9 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                 if settings.reranker == "none":
                     log.warning("search.reranker_disabled")     # docs/04: yerelde beklenen durum
                 app.state.api_keys = LiteLLMApiKeys(client, PgTenantGuard(app.state.sessions))
+                app.state.org_tokens = OrgTokenVerifier(        # SG F2: realm başına JWKS önbelleği
+                    client, public_url=settings.keycloak_public_url,
+                    internal_url=settings.keycloak_internal_url or settings.keycloak_public_url)
                 app.state.upload_ceiling = upload_ceiling
                 app.state.rag_api = build_public_api(app.state, settings)
                 with metrics.serve(settings.metrics_port):

@@ -28,4 +28,4 @@ async def test_batch_key_is_fresh_long_lived_and_personal():
     t = uuid.uuid4()
     assert await keys.batch_key(t, "team-1", "acme", "u-1") == "sk-1"
     assert await keys.batch_key(t, "team-1", "acme", "u-1") == "sk-2"
-    assert issuer.calls[0] == ("team-1", "acme", (), BATCH_KEY_TTL_S, {"user": "u-1"}) and BATCH_KEY_TTL_S == 86400
+    assert issuer.calls[0] == ("team-1", "acme", (), BATCH_KEY_TTL_S, {"user": "u-1", "background": True}) and BATCH_KEY_TTL_S == 86400

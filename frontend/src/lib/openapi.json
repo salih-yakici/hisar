@@ -9185,6 +9185,32 @@
         "title": "ReliabilityOut",
         "type": "object"
       },
+      "RenewIn": {
+        "properties": {
+          "renew": {
+            "title": "Renew",
+            "type": "string"
+          }
+        },
+        "required": [
+          "renew"
+        ],
+        "title": "RenewIn",
+        "type": "object"
+      },
+      "RenewOut": {
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "RenewOut",
+        "type": "object"
+      },
       "RestoreIn": {
         "properties": {
           "note": {
@@ -23784,6 +23810,45 @@
           }
         },
         "summary": "Trigger By Url"
+      }
+    },
+    "/voice/agent/org-token": {
+      "post": {
+        "description": "voice-agent: görüşmenin yenileme yetkisiyle taze kurum belirteci (oturumsuz, çerezsiz; servis belirteci).",
+        "operationId": "org_token_voice_agent_org_token_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Org Token"
       }
     },
     "/voice/agent/sessions": {

@@ -6,6 +6,9 @@ yeni yenileme belirteci oturuma yazılır. Oturum düşünce (çıkış, arka ka
 """
 from __future__ import annotations
 
+import secrets
+
+from hisar_core.errors import AppError
 from hisar_core.org_token import AUDIENCE
 from modules.platform.domain.session import SessionData
 from modules.platform.ports import IdentityProviders, SessionStore
@@ -29,4 +32,22 @@ class OrgTokens:
         if refresh != session.refresh_token:
             await self._sessions.set_refresh(session_id, refresh)
         await self._sessions.put_org_token(session_id, token, ttl_s - EXPIRY_MARGIN_S)
+        return token
+
+    async def renewal(self, session_id: str, session: SessionData, ttl_s: int) -> str | None:
+        """Belirteçten uzun süren iş (sesli görüşme; TL 2026-11-19 "biletle taze belirteç") için yenileme yetkisi:
+        tek iş için gizli değer; sahibi süre boyunca bu oturumun belirtecini ister. Kurum realm'i yoksa None."""
+        if not session.realm or session.tenant_id is None:
+            return None
+        secret = secrets.token_urlsafe(32)
+        await self._sessions.put_renewal(secret, session_id, ttl_s)
+        return secret
+
+    async def renew(self, secret: str) -> str:
+        """Yenileme yetkisiyle taze belirteç; yetki ya da oturum bitmişse 401 (görüşme kapanır)."""
+        session_id = await self._sessions.renewal_session(secret) if secret else None
+        session = await self._sessions.get(session_id) if session_id else None
+        token = await self.for_session(session_id, session) if session_id and session else None
+        if token is None:
+            raise AppError("not_authenticated", 401, "Oturum sona erdi")
         return token

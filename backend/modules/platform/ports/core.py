@@ -87,6 +87,9 @@ class SessionStore(Protocol):
 
     async def put_org_token(self, session_id: str, token: str, ttl_s: int) -> None: ...
 
+    async def put_renewal(self, secret: str, session_id: str, ttl_s: int) -> None: ...   # uzun iş: biletle yenileme
+    async def renewal_session(self, secret: str) -> str | None: ...
+
 
 class LoginStateStore(Protocol):
     async def put(self, login: LoginState) -> None: ...

@@ -170,3 +170,20 @@ async def test_keycloak_ended_session_or_outage(status, code):
     with pytest.raises(AppError) as e:          # başvuru realm'i (istemci sırrı) / boş yenileme: kurum belirteci yok
         await _oidc(lambda r: httpx.Response(200), assertion=False).org_token("y", "hisar-internal")
     assert e.value.status == 401
+
+
+async def test_voice_renewal_gives_fresh_token_until_session_ends():
+    """TL 2026-11-19 "biletle taze belirteç": görüşme yetkisi oturuma bağlı; oturum düşünce 401."""
+    store = RedisSessionStore(MemRedis(), 600, 3600, crypto=CRYPTO)
+    tokens = OrgTokens(store, Idps())
+    sid = await store.create(_session())
+    secret = await tokens.renewal(sid, await store.get(sid), 720)
+    assert secret and await tokens.renew(secret) == "belirtec-1"
+    assert await tokens.renewal("x", _session(realm=""), 720) is None
+    for bad in ("", "uydurma"):
+        with pytest.raises(AppError) as e:
+            await tokens.renew(bad)
+        assert e.value.status == 401
+    await store.delete(sid)
+    with pytest.raises(AppError):
+        await tokens.renew(secret)

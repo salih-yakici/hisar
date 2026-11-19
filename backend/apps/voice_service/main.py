@@ -14,6 +14,7 @@ from hisar_core.config import docs_urls
 from hisar_core.db import make_engine
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.log import configure_logging
+from hisar_core.org_token import OrgTokenVerifier
 from modules.platform.adapters.litellm_keys import LiteLLMApiKeys
 from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.adapters.pg_tenant_guard import PgTenantGuard
@@ -38,6 +39,9 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
             async with httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=30.0,
                                          transport=transport) as client:
                 app.state.api_keys = LiteLLMApiKeys(client, PgTenantGuard(sessions))
+                app.state.org_tokens = OrgTokenVerifier(        # SG F2: sesli görüşmede kişinin belirteci
+                    client, public_url=settings.keycloak_public_url,
+                    internal_url=settings.keycloak_internal_url or settings.keycloak_public_url)
                 app.state.speech = build_speech(settings, client, limits, sessions)
                 app.state.models = model_names(settings)
                 app.state.stt_ceiling = stt_ceiling

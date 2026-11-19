@@ -103,6 +103,24 @@ class RedisSessionStore:
         key = f"{self._p}sess:otk:{_digest(session_id)}"
         await self._redis.set(key, await self._crypto.seal(token, key), ex=ttl_s)
 
+    async def put_renewal(self, secret: str, session_id: str, ttl_s: int) -> None:
+        """Uzun görüşmenin belirteç yenileme yetkisi (SG F2, ses): gizli değer → oturum (şifreli); oturum düşünce
+        yetki de işe yaramaz (oturum okunamaz)."""
+        if self._crypto is None:
+            return
+        key = f"{self._p}sess:renew:{_digest(secret)}"
+        await self._redis.set(key, await self._crypto.seal(session_id, key), ex=ttl_s)
+
+    async def renewal_session(self, secret: str) -> str | None:
+        key = f"{self._p}sess:renew:{_digest(secret)}"
+        raw = await self._redis.get(key)
+        if raw is None or self._crypto is None:
+            return None
+        try:
+            return await self._crypto.open(raw.decode() if isinstance(raw, bytes) else raw, key)
+        except CryptoError:
+            return None
+
     async def revoke(self, *, idp_session_id: str | None = None, subject: str | None = None) -> list[SessionData]:
         indexes = [i for i in (f"{self._p}sess:sid:{idp_session_id}" if idp_session_id else None,
                                f"{self._p}sess:sub:{subject}" if subject else None) if i]

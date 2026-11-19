@@ -57,6 +57,7 @@ class Ticket:
     waiting: tuple[str, ...] = ()          # kurumun cümleleri (portal biletle verir): uzun bekleme · sessizlik · veda
     silence: tuple[str, ...] = ()
     farewell: tuple[str, ...] = ()
+    renew: str | None = None               # SG F2: kurum belirtecini yenileme yetkisi (portal verir)
 
 
 class TicketError(Exception):
@@ -76,7 +77,8 @@ def parse_ticket(raw: bytes | str | None) -> Ticket:
                       tuple(str(x) for x in (v.get("checklist") or [])[:10] if isinstance(x, str)),
                       bool(v.get("filler", True)), bool(v.get("silence_check", True)),
                       max(0.0, min(float(v.get("filler_after_s", 2.0)), 10.0)),
-                      *(_phrases(w.get(k)) for k in ("waiting", "silence", "farewell")))
+                      *(_phrases(w.get(k)) for k in ("waiting", "silence", "farewell")),
+                      str(d["renew"]) if isinstance(d.get("renew"), str) and d["renew"] else None)
     except (ValueError, KeyError, TypeError):
         raise TicketError("invalid") from None
 
@@ -168,7 +170,8 @@ def observers(stats: CallStats) -> list:
 async def run_call(websocket, ticket: Ticket, settings: Settings, http: httpx.AsyncClient) -> dict:
     """Görüşmeyi yürütür; bitince kayıt özetini (ölçüler ve turlar) döner."""
     stats, started, reason = CallStats(), time.time(), {"value": "client_left"}
-    client = HisarClient(http, settings.voice_url, settings.agent_url, ticket.key)
+    client = HisarClient(http, settings.voice_url, settings.agent_url, ticket.key, ticket.renew,
+                         settings.portal_url, settings.portal_token)
     transport = FastAPIWebsocketTransport(websocket=websocket, params=FastAPIWebsocketParams(
         audio_in_enabled=True, audio_out_enabled=True, add_wav_header=False,
         audio_in_sample_rate=settings.sample_rate_in, audio_out_sample_rate=settings.sample_rate_out,

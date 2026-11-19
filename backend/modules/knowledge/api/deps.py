@@ -3,6 +3,7 @@ yalnızca portal-api, agent-service ve runs-worker çağırır (çağıran baş�
 from fastapi import Request
 
 from hisar_core.errors import AppError
+from hisar_core.org_token import ORG_TOKEN_HEADER
 from hisar_core.service_token import require_service_token
 from modules.knowledge.services.search_service import SearchService
 from modules.platform.contract import ApiKeyIdentity
@@ -20,7 +21,10 @@ async def get_caller(request: Request) -> ApiKeyIdentity:
     key = request.headers.get(CALLER_KEY_HEADER, "").strip()
     if not key:
         raise AppError("validation_error", 422, "Çağıranın anahtarı (X-Hisar-Caller-Key) gerekli")
-    return await request.app.state.api_keys.authenticate(key)
+    identity = await request.app.state.api_keys.authenticate(key)
+    if identity.needs_org_token:        # portal kullanıcısı: gruplar Keycloak'ın belirtecinden (SG F2)
+        identity = identity.bound_to(await request.app.state.org_tokens.verify(request.headers.get(ORG_TOKEN_HEADER)))
+    return identity
 
 
 def get_search_service(request: Request) -> SearchService:

@@ -97,6 +97,12 @@ class FakeSessionStore:
     async def put_org_token(self, session_id: str, token: str, ttl_s: int) -> None:
         self.org_tokens[session_id] = token
 
+    async def put_renewal(self, secret: str, session_id: str, ttl_s: int) -> None:
+        self.__dict__.setdefault("renewals", {})[secret] = session_id
+
+    async def renewal_session(self, secret: str) -> str | None:
+        return self.__dict__.get("renewals", {}).get(secret)
+
 
 class FakeLoginStateStore:
     def __init__(self) -> None:

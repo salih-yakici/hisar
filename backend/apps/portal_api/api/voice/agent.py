@@ -1,17 +1,22 @@
 """Sesli dene (SES S6, ADR-089): görüşme bileti. Portal kişinin asistana erişimini denetler, görüşme boyunca geçerli
 taze bir çağrı anahtarı basar ve bileti Redis'e yazar (`vt:<bilet>`, 60 sn, tek kullanım); tarayıcı WebSocket'le
-voice-agent'a bu biletle bağlanır. Anahtar tarayıcıya gitmez."""
+voice-agent'a bu biletle bağlanır. Anahtar tarayıcıya gitmez.
+
+Kurum belirteci (SG F2; TL 2026-11-19 "biletle taze belirteç"): görüşme belirteçten (5 dk) uzun sürer; bilet bir
+yenileme yetkisi taşır, voice-agent belirteci bitince `/voice/agent/org-token`'dan (servis belirteciyle) yenisini
+alır — portal onu kişinin oturumundan Keycloak'tan alır. Oturum kapanınca yenileme 401, görüşme biter."""
 from __future__ import annotations
 
 import json
 import secrets
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
-from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.dependencies import get_call_keys, get_scope
+from apps.portal_api.api.platform.security import current_principal, current_session, session_id
+from apps.portal_api.config import get_portal_settings
+from apps.portal_api.dependencies import get_call_keys, get_org_tokens, get_scope
 from apps.portal_api.wiring.studio import get_assistants_service, get_wait_phrase_source
 from apps.portal_api.wiring.transaction import PgTenantScope
 from apps.portal_api.wiring.voice import get_voice_limits, get_voice_tickets
@@ -19,7 +24,10 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
+from hisar_core.service_token import SERVICE_TOKEN_HEADER, match_service_token
 from modules.platform.contract import CallKeys, TenantLimits
+from modules.platform.domain.session import SessionData
+from modules.platform.services.org_tokens import OrgTokens
 from modules.studio.contract import VOICE_KINDS, WaitPhraseSource
 
 router = APIRouter(prefix="/voice/agent")
@@ -31,6 +39,14 @@ class SessionIn(BaseModel):
     assistant_id: UUID
 
 
+class RenewIn(BaseModel):
+    renew: str
+
+
+class RenewOut(BaseModel):
+    token: str
+
+
 class SessionOut(BaseModel):
     token: str                  # tek kullanımlık bilet (60 sn)
     path: str                   # WebSocket yolu (portal ana makinesinde)
@@ -39,7 +55,8 @@ class SessionOut(BaseModel):
 
 
 @router.post("/sessions", response_model=SessionOut)
-async def start(body: SessionIn, principal: Principal = Depends(current_principal),
+async def start(body: SessionIn, request: Request, principal: Principal = Depends(current_principal),
+                session: SessionData = Depends(current_session), tokens: OrgTokens = Depends(get_org_tokens),
                 assistants=Depends(get_assistants_service), scope: PgTenantScope = Depends(get_scope),
                 keys: CallKeys = Depends(get_call_keys), tickets=Depends(get_voice_tickets),
                 limits: TenantLimits = Depends(get_voice_limits),
@@ -61,10 +78,23 @@ async def start(body: SessionIn, principal: Principal = Depends(current_principa
               "voice": {**voice.to_dict(), "max_minutes": min(voice.max_minutes, await limits.get(
                   principal.tenant_id, Limit.VOICE_CALL_MAX_MINUTES))},
               "wait": await _voice_phrases(phrases, principal.tenant_id)}
+    renew = await tokens.renewal(session_id(request) or "", session, ticket["voice"]["max_minutes"] * 60 + 120)
+    if renew:
+        ticket["renew"] = renew
     token = secrets.token_urlsafe(32)
     await tickets.put(token, json.dumps(ticket), TICKET_TTL_S)
     return SessionOut(token=token, path="/voice-agent/ws", sample_rate_in=SAMPLE_RATE_IN,
                       sample_rate_out=SAMPLE_RATE_OUT)
+
+
+@router.post("/org-token", response_model=RenewOut)
+async def org_token(body: RenewIn, request: Request, tokens: OrgTokens = Depends(get_org_tokens)) -> RenewOut:
+    """voice-agent: görüşmenin yenileme yetkisiyle taze kurum belirteci (oturumsuz, çerezsiz; servis belirteci)."""
+    caller = match_service_token(request.headers.get(SERVICE_TOKEN_HEADER, ""),
+                                 {"voice-agent": get_portal_settings().portal_token_voice_agent})
+    if caller is None:
+        raise AppError("not_authenticated", 401, "Servis belirteci geçersiz")
+    return RenewOut(token=await tokens.renew(body.renew))
 
 
 async def _voice_phrases(source: WaitPhraseSource, tenant_id: UUID) -> dict[str, list[str]]:

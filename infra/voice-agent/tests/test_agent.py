@@ -480,3 +480,44 @@ async def test_agent_is_busy_only_while_preparing_the_answer():
     assert agent.busy is False
     await _answer(agent)
     assert seen == [True] and agent.busy is False
+
+
+async def test_org_token_renewed_from_portal_before_expiry_and_ends_with_session():
+    """SG F2: görüşme belirteçten uzun; bilet yenileme yetkisi taşır, belirteç bitmeden portal'dan yenisi alınır."""
+    import base64 as b64
+    import time as tm
+
+    from agent.clients import ORG_TOKEN_HEADER
+    js = json
+
+    def tok(exp):
+        body = b64.urlsafe_b64encode(js.dumps({"exp": exp}).encode()).decode().rstrip("=")
+        return f"h.{body}.s"
+    issued, seen, state = [], [], {"exp": tm.time() + 300, "status": 200}
+
+    def handler(request):
+        if request.url.path == "/voice/agent/org-token":
+            assert request.headers["x-hisar-service-token"] == "servis" and js.loads(request.content)["renew"] == "y"
+            issued.append(tok(state["exp"]))
+            return httpx.Response(state["status"], json={"token": issued[-1]} if state["status"] == 200 else
+                                  {"error": {"code": "not_authenticated"}})
+        seen.append(request.headers.get(ORG_TOKEN_HEADER))
+        return httpx.Response(204)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        c = HisarClient(http, "http://voice", "http://agent", "sk", "y", "http://portal", "servis")
+        await c.record_call({})
+        await c.record_call({})
+        assert len(issued) == 1 and seen == [issued[0], issued[0]]          # süresince önbellekte
+        state["exp"] = tm.time() + 30                                        # bitmek üzere → yenilenir
+        c._org_exp = tm.time() + 30
+        await c.record_call({})
+        assert len(issued) == 2
+        state["status"], c._org_exp = 401, 0                                 # oturum kapandı → görüşme biter
+        try:
+            await c.record_call({})
+            raise AssertionError("beklenmedi")
+        except HisarError as e:
+            assert e.status == 401
+        plain = HisarClient(http, "http://voice", "http://agent", "sk")      # yetki yoksa başlık yok
+        await plain.record_call({})
+        assert seen[-1] is None

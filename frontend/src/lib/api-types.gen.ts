@@ -3529,6 +3529,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/voice/agent/org-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Org Token
+         * @description voice-agent: görüşmenin yenileme yetkisiyle taze kurum belirteci (oturumsuz, çerezsiz; servis belirteci).
+         */
+        post: operations["org_token_voice_agent_org_token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/voice/agent/sessions": {
         parameters: {
             query?: never;
@@ -7495,6 +7515,16 @@ export interface components {
             count: number;
             /** Reason */
             reason: string;
+        };
+        /** RenewIn */
+        RenewIn: {
+            /** Renew */
+            renew: string;
+        };
+        /** RenewOut */
+        RenewOut: {
+            /** Token */
+            token: string;
         };
         /** RestoreIn */
         RestoreIn: {
@@ -16423,6 +16453,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskEventOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    org_token_voice_agent_org_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenewOut"];
                 };
             };
             /** @description Validation Error */

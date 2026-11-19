@@ -87,6 +87,18 @@ belirteç ömründe (5 dk) geçerli olur. Belirtece **girmeyenler:** kaynak bağ
 açık; uygulamada, kaydın yanında) ve rol tanımlarının kendisi. Ölçüldü: grup → bileşik rol → izin rolleri belirtece
 giriyor, gruptan çıkınca sonraki belirteçte düşüyor (YT §3).
 
+**K8 — Uygulamada netleşenler (2026-11-19).**
+- **Ses (TL: "biletle taze belirteç"):** görüşme belirteçten (5 dk) uzun sürer (en çok 10 dk). Bilet görüşme süresince
+  geçerli bir yenileme yetkisi taşır (portalda `sess:renew:<özet>` → oturum, şifreli); voice-agent belirteç bitmeden
+  `/voice/agent/org-token`'dan (servis belirteci `PORTAL_TOKEN_VOICE_AGENT`) taze belirteç alır, portal onu kişinin
+  oturumundan Keycloak'tan alır. Oturum kapanınca 401, görüşme biter.
+- **Kullanıcısız portal işleri (K3):** değerlendirme koşusu ve toplu ses ayrı amaçlı anahtar basar (`portal-job`):
+  belirteç istenmez, kimlik iş kaydından (görev anahtarı gibi).
+- **Yönetici grupları:** portal yöneticinin grubunu asistanın koleksiyonlarına göre genişletir; belirteç
+  `content.view_all` taşıyorsa anahtardaki genişletilmiş gruplar kabul edilir, üyede yalnızca belirteçteki gruplar.
+- **Önbellek payı:** portal sohbet koşusunun üst süresinden (180 sn) uzun (200 sn): koşu sırasında aşağı akışa giden
+  belirteç düşmez.
+
 ## 4. Adımlar (adım başı commit)
 
 1. **ADR-092 + ANAYASA §7.** Kurum belirteci; §7'ye "iç uçlar kurumu yalnızca belirteçten ya da müşteri
