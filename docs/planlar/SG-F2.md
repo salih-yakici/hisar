@@ -133,7 +133,7 @@ giriyor, gruptan çıkınca sonraki belirteçte düşüyor (YT §3).
 
 ## 5. Sunucuya birlikte geçiş (F1 + F2)
 
-Tek bakım penceresi; sıra:
+Tek bakım penceresi; komut komut adımlar, kontrol noktaları ve geri dönüş: `SG-F2-sunucu.md`. Sıra:
 
 1. Yedek (`make backup`) → `git pull --ff-only` → `make env-sync` (yeni sır: `PORTAL_TOKEN_VOICE_AGENT`) →
    `make check-env`.
