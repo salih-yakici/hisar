@@ -1,5 +1,5 @@
 """`Sandboxes` sözleşmesinin HTTP uygulaması (harness → sandbox-service; M1 adım 3): iç ağ, servis belirteci ve her
-istekte imzalı kurum bildirimi (SG F0.2). İçerik loglanmaz (ANAYASA §7.7)."""
+istekte kasada imzalı iş belirteci (SG F2 K3, `hisar_core.job_token`). İçerik loglanmaz (ANAYASA §7.7)."""
 from __future__ import annotations
 
 import base64
@@ -8,8 +8,8 @@ from uuid import UUID
 
 import httpx
 
-from hisar_core import tenant_assertion
 from hisar_core.errors import AppError
+from hisar_core.job_token import JOB_TOKEN_HEADER, JobTokens
 from modules.sandbox.contract import ExecOutcome, SandboxSession, WorkspaceSpec
 
 TOKEN_HEADER = "x-hisar-service-token"
@@ -17,17 +17,16 @@ AUDIENCE = "sandbox-service"
 
 
 class HttpSandboxes:
-    def __init__(self, client: httpx.AsyncClient, base_url: str, token: str, tenant_key: str) -> None:
-        self._c, self._base, self._token, self._key = client, base_url.rstrip("/"), token, tenant_key
+    def __init__(self, client: httpx.AsyncClient, base_url: str, token: str, jobs: JobTokens) -> None:
+        self._c, self._base, self._token, self._jobs = client, base_url.rstrip("/"), token, jobs
 
-    def _headers(self, tenant_id: UUID) -> dict[str, str]:
-        """Servis belirteci + o kurumun kısa ömürlü bildirimi; her istekte yeniden imzalanır (süre dolmaz)."""
-        return {TOKEN_HEADER: self._token,
-                tenant_assertion.TENANT_ASSERTION_HEADER: tenant_assertion.sign(self._key, tenant_id, AUDIENCE)}
+    async def _headers(self, tenant_id: UUID) -> dict[str, str]:
+        """Servis belirteci + o kurumun kasada imzalı iş belirteci (süresince önbellekte, bitmeden yenilenir)."""
+        return {TOKEN_HEADER: self._token, JOB_TOKEN_HEADER: await self._jobs.for_tenant(tenant_id)}
 
     async def _call(self, method: str, path: str, tenant_id: UUID, wait_s: float = 30.0, **kw) -> httpx.Response:
         try:
-            r = await self._c.request(method, self._base + path, headers=self._headers(tenant_id), timeout=wait_s,
+            r = await self._c.request(method, self._base + path, headers=await self._headers(tenant_id), timeout=wait_s,
                                       **kw)
         except httpx.HTTPError:
             raise AppError("sandbox_unavailable", 503, "Kod çalıştırma ortamına ulaşılamadı") from None
@@ -50,8 +49,8 @@ class HttpSandboxes:
         body = (await self._call("POST", "/v1/sessions", tenant_id, wait_s=180.0, json=payload)).json()
         return SandboxSession(body["id"], body["isolation"], bool(body.get("persistent")), bool(body.get("resumed")))
 
-    def browser_endpoint(self, tenant_id: UUID, session_id: str) -> tuple[str, dict[str, str]]:
-        return f"{self._base}/v1/sessions/{session_id}/mcp?tenant_id={tenant_id}", self._headers(tenant_id)
+    async def browser_endpoint(self, tenant_id: UUID, session_id: str) -> tuple[str, dict[str, str]]:
+        return f"{self._base}/v1/sessions/{session_id}/mcp?tenant_id={tenant_id}", await self._headers(tenant_id)
 
     async def exec(self, tenant_id: UUID, session_id: str, argv: list[str],
                    timeout_s: int | None = None) -> ExecOutcome:

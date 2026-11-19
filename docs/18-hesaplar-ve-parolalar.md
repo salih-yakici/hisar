@@ -247,7 +247,8 @@ agent-service kendi anahtarını kullanmaz; müşterinin anahtarını aşağıya
 | `RAG_TOKEN_PORTAL` / `RAG_TOKEN_AGENT` / `RAG_TOKEN_RUNS` | çağıran (portal-api / agent-service / runs-worker) ve rag-service | servisler arası başlık, çift başına (SG F1.4) |
 | `SANDBOX_TOKEN_AGENT` / `SANDBOX_TOKEN_RUNS` | agent-service / runs-worker ve sandbox-service (kümede Secret `hisar-sandbox/sandbox-service`, anahtarlar `token-agent`, `token-runs`) | servisler arası başlık, çift başına (ADR-042, SG F1.4) |
 | `SANDBOX_EGRESS_SECRET` | sandbox-service, sandbox-egress (kümede Secret'lar) | sandbox ağ çıkışı oturum belirtecinin HMAC anahtarı (ADR-053) |
-| `SANDBOX_TENANT_KEY` | agent-service, runs-worker, sandbox-service (kümede Secret `hisar-sandbox/sandbox-service`, anahtar `tenant`) | kurum bildiriminin imza anahtarı: sandbox-service kurumu yalnızca bundan okur (SG F0.2) |
+| kasa `transit/keys/sandbox-agent`, `sandbox-runs` | imza: agent-service / runs-worker (kasa politikası); açık anahtar: sandbox-service (ConfigMap `hisar-sandbox/sandbox-service`, `job_jwks`) | iş belirtecinin imza anahtarı (RS256, özel anahtar kasadan çıkmaz; SG F2 K3) — `SANDBOX_TENANT_KEY`'in yerine |
+| `PORTAL_TOKEN_VOICE_AGENT` | voice-agent ve portal-api | görüşmede kurum belirtecini yenileme ucu, çift başına (SG F2) |
 | `WATERMARK_TOKEN_PORTAL` / `WATERMARK_TOKEN_VOICE` | portal-api / voice-service ve watermark | filigran servisinin servis belirteci, çift başına (SG F0.4, F1.4) |
 | `VLLM_API_KEY` | LiteLLM, portal-api, voice-service (`.env`); GPU sunucusunda vLLM (`.env.gpu`, aynı değer) | vLLM `/v1` uçlarının anahtarı (SG F0.4); `/health`, `/metrics` anahtarsız |
 | `SANDBOX_RUNTIME_CLASS` | sandbox-service (kümede ConfigMap) | sır değil; sunucuda `gvisor` zorunlu (`make check-env`), yerelde boş = runc (M1) |
@@ -282,7 +283,7 @@ Oturum çerezleri için imzalama sırrı yoktur: çerezde rastgele bir değer, R
 | `RAG_TOKEN_*` | **elle:** `.env`'de çiftin satırı → `make bao-import` → çağıran ve rag-service yeniden başlatılır (`make up-app`) |
 | `SANDBOX_TOKEN_*` | **elle:** `.env`'de çiftin satırı → `make bao-import` → `make up-app` (kümedeki Secret ve servis de yenilenir) |
 | `SANDBOX_EGRESS_SECRET` | **elle:** `.env` → `make sandbox-cluster-service` (sandbox-service ve vekil birlikte); açık ağlı oturumların belirteci geçersiz olur (en çok oturum süresi kadar etki) |
-| `SANDBOX_TENANT_KEY` | **elle:** `.env` → `make sandbox-cluster-service` ve agent-service, runs-worker yeniden başlatılır; arada sandbox çağrıları 401 (bildirim 5 dk geçerli, uçuştaki istekler etkilenir) |
+| iş anahtarları (`sandbox-agent`, `sandbox-runs`) | kasada döndürülür (`transit/keys/<ad>/rotate`) → `make sandbox-cluster-service` (yeni açık anahtar; eskiler de JWKS'te kalır, uçuştaki belirteçler geçerli) |
 | `VLLM_API_KEY` | **elle:** önce uygulama sunucusu (`.env` → litellm, portal-api, voice-service yeniden başlatılır, `make models-sync`; anahtarsız vLLM fazla başlığı yok sayar), sonra GPU (`.env.gpu` → `make models && make gpu-up`) |
 | `WATERMARK_TOKEN_*` | **elle:** `.env`'de çiftin satırı → `make bao-import` → watermark ve çağıran yeniden başlatılır (arada seslendirme `watermark_unavailable`) |
 | `API_BRIDGE_TOKEN_PORTAL` | **elle:** `.env` → `make bao-import` → portal-api ve api-bridge yeniden başlatılır; LiteLLM'deki bağlantılar etkilenmez |

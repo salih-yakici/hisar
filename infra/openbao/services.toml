@@ -41,6 +41,9 @@ voice-worker = ["voice-batch"]
 [transit_sign]
 portal-api = ["portal-client"]
 ops-api = ["ops-provisioner"]       # kurum realm'lerini açan master istemcisinin kimliği (hisar-provisioner)
+# İş belirteci (SG F2 K3): sandbox-service'e kurum bildirimi; çağıran başına ayrı anahtar, açık anahtarı sandbox'ta
+agent-service = ["sandbox-agent"]
+runs-worker = ["sandbox-runs"]
 
 # Açık anahtarını okuyabilenler (kurum realm'ini kuran ops-api şablona yazar)
 [transit_public]
@@ -49,6 +52,8 @@ ops-api = ["portal-client"]
 [transit_key_types]
 portal-client = "rsa-2048"
 ops-provisioner = "rsa-2048"
+sandbox-agent = "rsa-2048"
+sandbox-runs = "rsa-2048"
 
 [services.portal-api.env]
 DATABASE_URL = "postgresql+psycopg://postgres:5432/${POSTGRES_DB}"
@@ -84,7 +89,6 @@ DATABASE_URL = "postgresql+psycopg://postgres:5432/${POSTGRES_DB}"
 DATABASE_ROLE = "agent-service"
 RAG_SERVICE_TOKEN = "${RAG_TOKEN_AGENT}"
 SANDBOX_SERVICE_TOKEN = "${SANDBOX_TOKEN_AGENT}"
-SANDBOX_TENANT_KEY = "${SANDBOX_TENANT_KEY}"
 SANDBOX_FILES_SECRET = "${OBJECTSTORE_AGENT_FILES_SECRET}"
 AGENT_REDIS_URL = "redis://agent:${REDIS_AGENT_PASSWORD}@redis:6379/0"
 RUNS_KEY_SECRET = "${RUNS_KEY_SECRET}"
@@ -95,7 +99,6 @@ DATABASE_URL = "postgresql+psycopg://postgres:5432/${POSTGRES_DB}"
 DATABASE_ROLE = "runs-worker"
 RAG_SERVICE_TOKEN = "${RAG_TOKEN_RUNS}"
 SANDBOX_SERVICE_TOKEN = "${SANDBOX_TOKEN_RUNS}"
-SANDBOX_TENANT_KEY = "${SANDBOX_TENANT_KEY}"
 SANDBOX_FILES_SECRET = "${OBJECTSTORE_AGENT_FILES_SECRET}"
 AGENT_REDIS_URL = "redis://agent:${REDIS_AGENT_PASSWORD}@redis:6379/0"
 RUNS_KEY_SECRET = "${RUNS_KEY_SECRET}"

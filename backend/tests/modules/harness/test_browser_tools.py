@@ -33,7 +33,7 @@ class Sandbox:
         self.live.add(name)
         return SandboxSession(name, "runc-dev", resumed=resumed)
 
-    def browser_endpoint(self, tenant_id, session_id):
+    async def browser_endpoint(self, tenant_id, session_id):
         return f"http://sandbox/v1/sessions/{session_id}/mcp?tenant_id={tenant_id}", {"x-hisar-service-token": "t"}
 
     async def close(self, tenant_id, session_id):

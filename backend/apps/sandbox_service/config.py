@@ -13,7 +13,8 @@ class SandboxSettings(CoreSettings):
     sandbox_warm_pool: int = 1                 # kurum başına hazır bekleyen sandbox
     sandbox_token_agent: str | None = None     # agent-service → sandbox-service (SG F1.4: çift başına)
     sandbox_token_runs: str | None = None      # runs-worker → sandbox-service
-    sandbox_tenant_key: str | None = None      # kurum bildiriminin doğrulama anahtarı (SG F0.2)
+    # İş belirtecinin açık anahtarları (SG F2 K3; JWKS, sır değil): agent-service ve runs-worker kasa anahtarları
+    sandbox_job_jwks: str | None = None
     # Platform tavanları: kiracı kısıtı (limits.toml) bunları aşamaz
     max_memory_mb: int = 2048
     max_cpu_millis: int = 2000

@@ -1364,16 +1364,17 @@ def test_output_content_types_are_known_without_system_mime_db():
     assert content_type("x.bilinmez") == "application/octet-stream"
 
 
-def test_sandbox_switch_off_gives_no_code_tools():
+def test_sandbox_switch_off_gives_no_code_tools(monkeypatch):
     """DP K1 b: SANDBOX_ENABLED=false iken küme adresi ve belirteç olsa da sandbox bağlanmaz (kod araçları yok)."""
     from types import SimpleNamespace
 
-    from apps.agent_service.dependencies import build_sandbox
+    from apps.agent_service import dependencies
 
+    monkeypatch.setattr(dependencies, "make_signer", lambda key: SimpleNamespace(sign_jwt=None))   # kasa var
     on = SimpleNamespace(sandbox_enabled=True, sandbox_service_url="http://sandbox-k8s:30840",
-                         sandbox_service_token="t", sandbox_tenant_key="k" * 32)
-    assert build_sandbox(on, None) is not None
-    assert build_sandbox(SimpleNamespace(**{**vars(on), "sandbox_enabled": False}), None) is None
+                         sandbox_service_token="t")
+    assert dependencies.build_sandbox(on, None) is not None
+    assert dependencies.build_sandbox(SimpleNamespace(**{**vars(on), "sandbox_enabled": False}), None) is None
 
 
 # --- bağlam özeti (AM2) ----------------------------------------------------------------------------------------

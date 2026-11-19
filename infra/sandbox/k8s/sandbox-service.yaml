@@ -33,7 +33,8 @@ spec:
             # Çağıran başına servis belirteci (SG F1.4): agent-service ve runs-worker ayrı
             - {name: SANDBOX_TOKEN_AGENT, valueFrom: {secretKeyRef: {name: sandbox-service, key: token-agent}}}
             - {name: SANDBOX_TOKEN_RUNS, valueFrom: {secretKeyRef: {name: sandbox-service, key: token-runs}}}
-            - {name: SANDBOX_TENANT_KEY, valueFrom: {secretKeyRef: {name: sandbox-service, key: tenant}}}  # SG F0.2
+            # İş belirtecinin açık anahtarları (SG F2 K3; sır değil): kasadaki sandbox-agent / sandbox-runs
+            - {name: SANDBOX_JOB_JWKS, valueFrom: {configMapKeyRef: {name: sandbox-service, key: job_jwks}}}
             # Ağ çıkışı (M1 adım 4): vekilin sabit küme IP'si + belirteç anahtarı (vekille aynı)
             - {name: SANDBOX_EGRESS_ADDR, value: "10.43.200.53:3128"}
             - {name: SANDBOX_EGRESS_SECRET, valueFrom: {secretKeyRef: {name: sandbox-service, key: egress}}}

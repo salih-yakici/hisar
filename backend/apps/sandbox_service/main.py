@@ -1,4 +1,5 @@
 """sandbox-service süreci (ADR-042; M1: ilk `apps/` bileşimi): oturum servisi + uçlar `modules/sandbox`'ta."""
+import json
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -10,10 +11,11 @@ from apps.sandbox_service.backends import agent_sandbox
 from apps.sandbox_service.config import get_sandbox_settings
 from hisar_core import errors, metrics
 from hisar_core.config import docs_urls
+from hisar_core.job_token import JobTokenVerifier
 from hisar_core.log import configure_logging
-from hisar_core.tenant_assertion import MIN_KEY_LEN
 from modules.sandbox.adapters.mcp_relay import HttpMcpRelay
 from modules.sandbox.api import health, sessions
+from modules.sandbox.api.deps import AUDIENCE, JOB_ISSUERS
 from modules.sandbox.domain.spec import Limits
 
 log = logging.getLogger("hisar.sandbox")
@@ -26,11 +28,13 @@ def create_app() -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if not all(settings.service_tokens().values()):
             raise RuntimeError("SANDBOX_TOKEN_AGENT / SANDBOX_TOKEN_RUNS tanımlı değil (make sandbox-cluster-service)")
-        if len(settings.sandbox_tenant_key or "") < MIN_KEY_LEN:
-            raise RuntimeError("SANDBOX_TENANT_KEY tanımlı değil ya da kısa (infra/.env; make env-sync)")
+        jwks = json.loads(settings.sandbox_job_jwks or "{}")
+        if not jwks.get("keys"):
+            raise RuntimeError("SANDBOX_JOB_JWKS tanımlı değil (make sandbox-cluster-service; kasadaki iş anahtarları)")
         caps = Limits(settings.max_cpu_millis, settings.max_memory_mb, settings.max_pids, settings.max_disk_mb,
                       settings.max_exec_timeout_s, settings.max_session_ttl_s)
-        app.state.service_tokens, app.state.tenant_key = settings.service_tokens(), settings.sandbox_tenant_key
+        app.state.service_tokens = settings.service_tokens()
+        app.state.job_tokens = JobTokenVerifier(jwks, AUDIENCE, JOB_ISSUERS)
         # Tarayıcı MCP geçidi (TA): bağlantı kısa, okuma tarayıcı işleminin süresi kadar (gezinme 30 sn + pay)
         async with agent_sandbox(settings, caps) as svc, httpx.AsyncClient(
                 timeout=httpx.Timeout(120, connect=5)) as relay_client:

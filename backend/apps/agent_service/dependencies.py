@@ -6,8 +6,9 @@ from fastapi import Depends, Request
 
 from apps.agent_service.config import get_agent_settings
 from hisar_core.config import INFRA_DIR
-from hisar_core.crypto import make_crypto
+from hisar_core.crypto import make_crypto, make_signer
 from hisar_core.durable import DbosJobs
+from hisar_core.job_token import JobTokens
 from hisar_core.jobs import JobEvents
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.org_token import OrgTokenVerifier
@@ -256,14 +257,14 @@ def build_webhook_deliverer(state, settings) -> WebhookDeliverer:
                             make_crypto("webhook", None))                # imza sırrı kasada şifreli (SG F1.7)
 
 
-def build_sandbox(settings, client: httpx.AsyncClient):
-    """Kod çalıştırma (ADR-042): açıksa ve adres, belirteç, kurum bildirimi anahtarı (SG F0.2) verilmişse; yoksa kod
-    araçları hiç verilmez."""
-    if not (settings.sandbox_enabled and settings.sandbox_service_url and settings.sandbox_service_token
-            and settings.sandbox_tenant_key):
+def build_sandbox(settings, client: httpx.AsyncClient, job_key: str = "sandbox-agent"):
+    """Kod çalıştırma (ADR-042): açıksa ve adres, belirteç ve kasa (iş belirteci imzası, SG F2 K3; `job_key` sürecin
+    kasa anahtarı: agent-service `sandbox-agent`, runs-worker `sandbox-runs`) varsa; yoksa kod araçları verilmez."""
+    signer = make_signer(job_key)
+    if not (settings.sandbox_enabled and settings.sandbox_service_url and settings.sandbox_service_token and signer):
         return None
     return HttpSandboxes(client, settings.sandbox_service_url, settings.sandbox_service_token,
-                         settings.sandbox_tenant_key)
+                         JobTokens(signer.sign_jwt, job_key, "sandbox-service"))
 
 
 def build_browser(settings, sandbox) -> HttpBrowserMcp | None:

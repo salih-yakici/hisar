@@ -213,8 +213,10 @@ dosyaları `skills/<slug>/`, ham sohbet ekleri `input/<ad>` (yalnızca kiracın�
 teslim edilir (nesne deposu + `generated_files`). Tek satırlık `python …` komutu Python kodu olarak gönderilirse
 kabukta çalışır (küçük model hatası). Kod ve çıktı loglanmaz; adımda yalnızca portal kullanıcısına gösterilir.
 
-**Kurum bildirimi (SG F0.2).** sandbox-service'e her istek servis belirtecinin yanında agent-service'in imzaladığı
-kısa ömürlü kurum bildirimini taşır (`hisar_core/tenant_assertion.py`; `x-hisar-tenant`, 5 dk, `SANDBOX_TENANT_KEY`).
+**İş belirteci (SG F2 K3; F0.2'nin HS256 bildiriminin yerine).** sandbox-service'e her istek servis belirtecinin yanında
+kasada imzalanmış kısa ömürlü iş belirtecini taşır (`hisar_core/job_token.py`; `x-hisar-job-token`, RS256, 5 dk;
+agent-service `sandbox-agent`, runs-worker `sandbox-runs` kasa anahtarıyla imzalar, sandbox yalnızca açık anahtarları
+taşır). Bilinçli sınır: imzalayabilen servis ele geçerse her kurum adına imzalayabilir (F3, iş yükü kimliği).
 sandbox-service kurumu yalnızca bundan okur; gövdedeki `tenant_id` çelişirse 404. Sızan servis belirteciyle başka kurumun
 oturumu açılamaz. Tarayıcı geçidinin başlıkları her çağrıda yeniden imzalanır.
 

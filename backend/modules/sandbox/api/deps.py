@@ -4,8 +4,8 @@ from uuid import UUID
 
 from fastapi import Request
 
-from hisar_core import tenant_assertion
 from hisar_core.errors import AppError
+from hisar_core.job_token import JOB_TOKEN_HEADER
 from hisar_core.service_token import require_service_token
 from modules.sandbox.ports import McpRelay
 from modules.sandbox.services.agent_sessions import AgentSandboxSessions
@@ -18,15 +18,15 @@ async def require_service(request: Request) -> None:
 
 
 AUDIENCE = "sandbox-service"
+JOB_ISSUERS = frozenset({"sandbox-agent", "sandbox-runs"})     # kasa imza anahtarları: agent-service, runs-worker
 
 
 async def get_tenant(request: Request) -> UUID:
-    """Kurum, çağıranın imzalı bildiriminden (SG F0.2); gövdedeki ya da sorgudaki `tenant_id` yalnızca eşleşme
-    denetimine girer."""
-    tenant = tenant_assertion.verify(request.app.state.tenant_key,
-                                     request.headers.get(tenant_assertion.TENANT_ASSERTION_HEADER, ""), AUDIENCE)
+    """Kurum, çağıranın kasada imzalı iş belirtecinden (SG F2 K3); gövdedeki ya da sorgudaki `tenant_id` yalnızca
+    eşleşme denetimine girer."""
+    tenant = request.app.state.job_tokens.verify(request.headers.get(JOB_TOKEN_HEADER))
     if tenant is None:
-        raise AppError("not_authenticated", 401, "Kurum bildirimi geçersiz")
+        raise AppError("not_authenticated", 401, "İş belirteci geçersiz")
     return tenant
 
 

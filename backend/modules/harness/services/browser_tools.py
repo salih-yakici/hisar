@@ -97,15 +97,15 @@ class BrowserTools:
         self.key = hashlib.sha256(f"{self._tenant}:{thread}".encode()).hexdigest()[:24] if thread else None
 
     async def _ensure(self) -> tuple[str, dict[str, str]]:
-        if self._endpoint is not None:     # başlıklar her çağrıda taze (kurum bildirimi kısa ömürlü; SG F0.2)
-            return self._sandbox.browser_endpoint(self._tenant, self._session)
+        if self._endpoint is not None:     # başlıklar her çağrıda taze (iş belirteci kısa ömürlü; SG F2)
+            return await self._sandbox.browser_endpoint(self._tenant, self._session)
         try:
             opened = await self._sandbox.open(self._tenant, self._limits, self._concurrency, self._domains,
                                               browser=True, key=self.key)
         except AppError as exc:
             raise BrowserToolError(exc.message) from None
         self._session = opened.id
-        url, headers = self._sandbox.browser_endpoint(self._tenant, opened.id)
+        url, headers = await self._sandbox.browser_endpoint(self._tenant, opened.id)
         if not opened.resumed:
             try:
                 await self._mcp.start(url, headers)

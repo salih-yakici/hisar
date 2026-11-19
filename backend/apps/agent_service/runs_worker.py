@@ -63,7 +63,7 @@ async def main() -> None:
     state.marketplace_source = build_marketplace_source(settings, state)
     state.http = httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=settings.litellm_timeout_s)
     state.sandbox_http = httpx.AsyncClient(timeout=60.0)
-    state.sandbox = build_sandbox(settings, state.sandbox_http)
+    state.sandbox = build_sandbox(settings, state.sandbox_http, "sandbox-runs")
     build_scaling(state, settings)
     state.jobs_client = durable.make_client()          # webhook teslim işleri kayıtla aynı transaction'da (H17)
     runs.bind(lambda: build_run_service(state, build_runner(state).handle))   # koşu başına çalıştırıcı

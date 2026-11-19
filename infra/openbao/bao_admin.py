@@ -469,19 +469,20 @@ def set_optional(name: str) -> None:
     print(f">> {name} kasada (değer basılmadı) — make up-app")
 
 
-def jwks(key: str) -> None:
-    """İmza anahtarının açık anahtarları JWKS olarak (sır değil; Keycloak istemcisine yazılır). `cryptography` ister:
-    Makefile backend ortamıyla çalıştırır."""
+def jwks(*names: str) -> None:
+    """İmza anahtarlarının açık anahtarları tek JWKS olarak (sır değil; Keycloak istemcisine ya da sandbox-service'e
+    yazılır; birden çok anahtar birleşir, SG F2 K3). `cryptography` ister: Makefile backend ortamıyla çalıştırır."""
     from cryptography.hazmat.primitives.serialization import load_pem_public_key
-    data = json.loads(_writer().run("read", "-format=json", f"{TRANSIT_MOUNT}/keys/{key}"))["data"]
 
     def b64(i: int) -> str:
         return base64.urlsafe_b64encode(i.to_bytes((i.bit_length() + 7) // 8, "big")).decode().rstrip("=")
     keys = []
-    for version, info in sorted(data["keys"].items(), key=lambda kv: int(kv[0])):
-        n = load_pem_public_key(info["public_key"].encode()).public_numbers()
-        keys.append({"kty": "RSA", "n": b64(n.n), "e": b64(n.e), "kid": f"{key}-v{version}", "use": "sig",
-                     "alg": "RS256"})
+    for key in names:
+        data = json.loads(_writer().run("read", "-format=json", f"{TRANSIT_MOUNT}/keys/{key}"))["data"]
+        for version, info in sorted(data["keys"].items(), key=lambda kv: int(kv[0])):
+            n = load_pem_public_key(info["public_key"].encode()).public_numbers()
+            keys.append({"kty": "RSA", "n": b64(n.n), "e": b64(n.e), "kid": f"{key}-v{version}", "use": "sig",
+                         "alg": "RS256"})
     sys.stdout.write(json.dumps({"keys": keys}, separators=(",", ":")))
 
 
@@ -675,8 +676,8 @@ COMMANDS = {"init": init, "bootstrap": bootstrap, "root-revoke": root_revoke, "r
 NAMED = {"rotate": rotate, "set": set_optional, "jwks": jwks}           # ad alan komutlar
 
 if __name__ == "__main__":
-    if len(sys.argv) == 3 and sys.argv[1] in NAMED:
-        NAMED[sys.argv[1]](sys.argv[2])
+    if len(sys.argv) >= 3 and sys.argv[1] in NAMED and (sys.argv[1] == "jwks" or len(sys.argv) == 3):
+        NAMED[sys.argv[1]](*sys.argv[2:])
     elif len(sys.argv) == 2 and sys.argv[1] in COMMANDS:
         COMMANDS[sys.argv[1]]()
     else:

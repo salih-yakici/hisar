@@ -3,6 +3,7 @@
 Kubernetes'e özgü olanlar. Beklenen her satır karşılaştırılır; sapma varsa çıkış kodu 1. İnternet gerektirir
 (example.com). Oturumlar sonda kapanır.
 """
+import asyncio
 import os
 import sys
 import uuid
@@ -10,17 +11,28 @@ import uuid
 import httpx
 
 from apps.agent_service.config import get_agent_settings
-from hisar_core import tenant_assertion
+from hisar_core.crypto import make_signer
+from hisar_core.job_token import JOB_TOKEN_HEADER, JobTokens
 
 # agent-service'in ayarları (SG F1.4: belirteç ve imza anahtarı kasadan, ortamda yok)
 _S = get_agent_settings().model_dump()
+
+
+def _job(tenant: str) -> str:
+    """SG F2 K3: agent-service'in kasa anahtarıyla (sandbox-agent) imzalı iş belirteci, denemenin süresi kadar."""
+    signer = make_signer("sandbox-agent")
+    if signer is None:
+        raise SystemExit("kasa yok: iş belirteci imzalanamaz (make bao-bootstrap)")
+    return asyncio.run(JobTokens(signer.sign_jwt, "sandbox-agent", "sandbox-service", ttl_s=1800)
+                       .for_tenant(uuid.UUID(tenant)))
+
+
 URL = os.environ.get("SANDBOX_K8S_URL", "http://sandbox-k8s:30840")
 PROXY = "10.43.200.53:3128"
 T = sys.argv[1] if len(sys.argv) > 1 else str(uuid.uuid4())       # make sandbox-check verir ve sonda siler
-c = httpx.Client(base_url=URL, timeout=180, headers={   # SG F0.2: kurum imzalı bildirimden
+c = httpx.Client(base_url=URL, timeout=180, headers={   # SG F2 K3: kurum kasada imzalı iş belirtecinden
     "x-hisar-service-token": _S["sandbox_service_token"],
-    tenant_assertion.TENANT_ASSERTION_HEADER: tenant_assertion.sign(
-        _S["sandbox_tenant_key"], uuid.UUID(T), "sandbox-service", ttl_s=1800)})
+    JOB_TOKEN_HEADER: _job(T)})
 LIM = {"cpu_millis": 1000, "memory_mb": 256, "pids": 64, "disk_mb": 64, "exec_timeout_s": 20, "ttl_s": 300}
 results = []
 
