@@ -62,7 +62,7 @@ Bak: postgres, redis, nesne deposu, litellm, keycloak, openbao `healthy` / `runn
 
 ```bash
 make bao-init 2>&1 | tee -a ~/gecis.log          # kurtarma anahtarları + kök belirteci → infra/secrets/openbao-init.json (600)
-make migrate 2>&1 | tee -a ~/gecis.log           # 0098–0101 + DBOS + modül rolleri
+make migrate 2>&1 | tee -a ~/gecis.log           # 0097–0101 + DBOS + modül rolleri
 make bao-bootstrap 2>&1 | tee -a ~/gecis.log     # motorlar, denetim kaydı, politikalar, AppRole, iş belirteci anahtarları
 make bao-import 2>&1 | tee -a ~/gecis.log        # .env'deki mevcut sırlar kasaya (şifreli veri okunur kalsın)
 make bao-status

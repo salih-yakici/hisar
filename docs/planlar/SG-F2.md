@@ -139,7 +139,7 @@ Tek bakım penceresi; komut komut adımlar, kontrol noktaları ve geri dönüş:
    `make check-env`.
 2. Ağ ayarı değiştiği için (P1) yığın bütünüyle durdurulur: `docker compose --profile app --profile monitoring
    --profile observability down` (birimler kalır) → `make up`.
-3. `make bao-init` → `make migrate` (0098–0101) → `make bao-bootstrap` (iş belirteci anahtarları `sandbox-agent`,
+3. `make bao-init` → `make migrate` (0097–0101) → `make bao-bootstrap` (iş belirteci anahtarları `sandbox-agent`,
    `sandbox-runs` dahil) → `make bao-import` (şifreli veri okunur kalsın diye `.env`'deki mevcut değerler kasaya).
 4. `make kc-provisioner` → `make kc-migrate-realms` (kurum realm'leri, yedekli; kullanıcılara parola belirleme
    e-postası) → `make kc-sync-realms` (şablon: izin rolleri, hedef kitle ve izin eşleyicileri).
