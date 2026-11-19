@@ -484,40 +484,32 @@ async def test_agent_is_busy_only_while_preparing_the_answer():
 
 async def test_org_token_renewed_from_portal_before_expiry_and_ends_with_session():
     """SG F2: görüşme belirteçten uzun; bilet yenileme yetkisi taşır, belirteç bitmeden portal'dan yenisi alınır."""
-    import base64 as b64
-    import time as tm
-
     from agent.clients import ORG_TOKEN_HEADER
-    js = json
 
-    def tok(exp):
-        body = b64.urlsafe_b64encode(js.dumps({"exp": exp}).encode()).decode().rstrip("=")
-        return f"h.{body}.s"
-    issued, seen, state = [], [], {"exp": tm.time() + 300, "status": 200}
+    issued, seen, state, now = [], [], {"status": 200}, [0.0]
 
     def handler(request):
         if request.url.path == "/voice/agent/org-token":
-            assert request.headers["x-hisar-service-token"] == "servis" and js.loads(request.content)["renew"] == "y"
-            issued.append(tok(state["exp"]))
-            return httpx.Response(state["status"], json={"token": issued[-1]} if state["status"] == 200 else
-                                  {"error": {"code": "not_authenticated"}})
+            assert request.headers["x-hisar-service-token"] == "servis" and json.loads(request.content)["renew"] == "y"
+            issued.append(f"belirtec-{len(issued) + 1}")
+            if state["status"] != 200:
+                return httpx.Response(401, json={"error": {"code": "not_authenticated"}})
+            return httpx.Response(200, json={"token": issued[-1], "expires_in": 300})
         seen.append(request.headers.get(ORG_TOKEN_HEADER))
         return httpx.Response(204)
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
-        c = HisarClient(http, "http://voice", "http://agent", "sk", "y", "http://portal", "servis")
+        c = HisarClient(http, "http://voice", "http://agent", "sk", "y", "http://portal", "servis",
+                        clock=lambda: now[0])
         await c.record_call({})
+        now[0] = 100
         await c.record_call({})
-        assert len(issued) == 1 and seen == [issued[0], issued[0]]          # süresince önbellekte
-        state["exp"] = tm.time() + 30                                        # bitmek üzere → yenilenir
-        c._org_exp = tm.time() + 30
+        assert issued == ["belirtec-1"] and seen == ["belirtec-1", "belirtec-1"]        # süresince önbellekte
+        now[0] = 250                                                                     # 50 sn kaldı → yenilenir
         await c.record_call({})
-        assert len(issued) == 2
-        state["status"], c._org_exp = 401, 0                                 # oturum kapandı → görüşme biter
-        try:
+        assert seen[-1] == "belirtec-2"
+        state["status"], now[0] = 401, 600                                                # oturum kapandı → biter
+        with pytest.raises(HisarError) as e:
             await c.record_call({})
-            raise AssertionError("beklenmedi")
-        except HisarError as e:
-            assert e.status == 401
-        plain = HisarClient(http, "http://voice", "http://agent", "sk")      # yetki yoksa başlık yok
-        await plain.record_call({})
+        assert e.value.status == 401
+        await HisarClient(http, "http://voice", "http://agent", "sk").record_call({})     # yetki yoksa başlık yok
         assert seen[-1] is None

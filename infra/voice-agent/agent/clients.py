@@ -3,10 +3,9 @@ voice-service'ten (kurum sözlüğü, filigran, kayıt orada), cevap agent-servi
 kanal `voice` — yazma araçları yok). İçerik loglanmaz."""
 from __future__ import annotations
 
-import base64
 import json
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 
 import httpx
@@ -74,35 +73,28 @@ ORG_TOKEN_HEADER = "x-hisar-org-token"
 _RENEW_BEFORE_S = 60            # belirteç bitmeden yenilenir (yolda düşmesin)
 
 
-def _expiry(token: str) -> float:
-    """Kurum belirtecinin `exp`'i (yalnızca ne zaman yenileneceği için; imzayı alan servis doğrular)."""
-    try:
-        part = token.split(".")[1]
-        return float(json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))["exp"])
-    except (IndexError, ValueError, KeyError, TypeError):
-        return 0.0
-
-
 class HisarClient:
     def __init__(self, http: httpx.AsyncClient, voice_url: str, agent_url: str, key: str,
-                 renew: str | None = None, portal_url: str = "", portal_token: str = "") -> None:
+                 renew: str | None = None, portal_url: str = "", portal_token: str = "",
+                 clock: Callable[[], float] = time.monotonic) -> None:
         """`renew` (SG F2): biletin yenileme yetkisi — kurum belirteci (5 dk) bitince portal-api'den taze belirteç
         alınır (servis belirteciyle); kişinin oturumu kapandıysa 401 ve görüşme biter."""
         self._http, self._voice, self._agent = http, voice_url.rstrip("/"), agent_url.rstrip("/")
         self._auth = {"Authorization": f"Bearer {key}"}
         self._renew, self._portal, self._portal_token = renew, portal_url.rstrip("/"), portal_token
-        self._org_token, self._org_exp = "", 0.0
+        self._org_token, self._org_exp, self._clock = "", 0.0, clock
 
     async def _headers(self) -> dict[str, str]:
         if not self._renew:
             return self._auth
-        if time.time() > self._org_exp - _RENEW_BEFORE_S:
+        if self._clock() > self._org_exp - _RENEW_BEFORE_S:
             r = await self._http.post(f"{self._portal}/voice/agent/org-token", json={"renew": self._renew},
                                       headers={"x-hisar-service-token": self._portal_token}, timeout=10)
             if r.status_code != 200:
                 raise _error(r)
-            self._org_token = str(r.json()["token"])
-            self._org_exp = _expiry(self._org_token)
+            body = r.json()
+            self._org_token = str(body["token"])
+            self._org_exp = self._clock() + int(body.get("expires_in") or 0)     # portal kalan ömrü söyler
         return {**self._auth, ORG_TOKEN_HEADER: self._org_token}
 
     async def transcribe(self, wav: bytes, language: str | None = "tr") -> str:
