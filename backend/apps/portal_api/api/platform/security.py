@@ -69,10 +69,11 @@ async def current_principal(
     access: AccessService = Depends(get_access_service),
     tokens: OrgTokens = Depends(get_org_tokens),
 ) -> Principal:
+    sid = session_id(request) or ""
+    session = await tokens.current(sid, session)          # izinler en geç 5 dk'da bir Keycloak'tan (SG F2 §10)
     principal = await access.principal(session)
     bind_tenant(request, principal.tenant_id)
     enforce_access(request, principal)
-    sid = session_id(request) or ""
 
     async def org_token() -> str | None:          # yalnızca iç servise gidilirse alınır (SG F2)
         return await tokens.for_session(sid, session)

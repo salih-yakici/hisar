@@ -4,7 +4,6 @@ import hashlib
 import json
 import secrets
 import time
-from dataclasses import replace
 
 from redis.asyncio import Redis
 
@@ -77,15 +76,11 @@ class RedisSessionStore:
         digest = _digest(session_id)
         await self._redis.delete(f"{self._p}sess:{digest}", f"{self._p}sess:otk:{digest}")
 
-    async def set_refresh(self, session_id: str, refresh_token: str) -> None:
-        """Keycloak'ın döndürdüğü yeni yenileme belirteci; kalan TTL korunur. Oturum yoksa (çıkış) yazılmaz."""
+    async def refreshed(self, session_id: str, data: SessionData) -> None:
+        """Tazelenen oturum (yeni yenileme belirteci, izinler ve zamanı); kalan TTL korunur. Oturum silinmişse (çıkış,
+        arka kanal çıkışı) yeniden yazılmaz."""
         key = f"{self._p}sess:{_digest(session_id)}"
-        raw = await self._redis.get(key)
-        if raw is None:
-            return
-        data = await self._load(raw)
-        await self._redis.set(key, await self._dump(replace(data, refresh_token=refresh_token)),
-                              keepttl=True, xx=True)
+        await self._redis.set(key, await self._dump(data), keepttl=True, xx=True)
 
     async def org_token(self, session_id: str) -> str | None:
         key = f"{self._p}sess:otk:{_digest(session_id)}"
@@ -103,13 +98,14 @@ class RedisSessionStore:
         key = f"{self._p}sess:otk:{_digest(session_id)}"
         await self._redis.set(key, await self._crypto.seal(token, key), ex=ttl_s)
 
-    async def put_renewal(self, secret: str, session_id: str, ttl_s: int) -> None:
+    async def put_renewal(self, secret: str, session_id: str, ttl_s: int) -> bool:
         """Uzun görüşmenin belirteç yenileme yetkisi (SG F2, ses): gizli değer → oturum (şifreli); oturum düşünce
-        yetki de işe yaramaz (oturum okunamaz)."""
+        yetki de işe yaramaz (oturum okunamaz). Şifreleme yoksa saklanmaz (False)."""
         if self._crypto is None:
-            return
+            return False
         key = f"{self._p}sess:renew:{_digest(secret)}"
         await self._redis.set(key, await self._crypto.seal(session_id, key), ex=ttl_s)
+        return True
 
     async def renewal_session(self, secret: str) -> str | None:
         key = f"{self._p}sess:renew:{_digest(secret)}"

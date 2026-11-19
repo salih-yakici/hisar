@@ -7523,6 +7523,8 @@ export interface components {
         };
         /** RenewOut */
         RenewOut: {
+            /** Expires In */
+            expires_in: number;
             /** Token */
             token: string;
         };

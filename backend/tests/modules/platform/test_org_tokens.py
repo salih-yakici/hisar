@@ -1,9 +1,12 @@
 """Kurum belirteci, portal tarafı (SG F2): yenileme belirteci oturumda şifreli, değişim akışı, önbellek, düşme."""
 import json
+import time
 import uuid
+from dataclasses import replace
 from urllib.parse import parse_qs
 
 import httpx
+import jwt
 import pytest
 
 from hisar_core.crypto import LocalCrypto
@@ -11,6 +14,7 @@ from hisar_core.errors import AppError
 from hisar_core.secretbox import SecretBox
 from modules.platform.adapters.keycloak_oidc import KeycloakOIDC
 from modules.platform.adapters.redis_sessions import RedisSessionStore
+from modules.platform.domain.login import SessionToken
 from modules.platform.domain.session import SessionData
 from modules.platform.services.org_tokens import OrgTokens
 
@@ -85,7 +89,7 @@ async def test_refresh_token_sealed_in_redis_and_dropped_without_crypto():
     raw = next(v for k, v in redis.data.items() if k.startswith("sess:") and k.count(":") == 1)
     assert "yenileme-1" not in raw and json.loads(raw)["refresh_sealed"]
     assert (await store.get(sid)).refresh_token == "yenileme-1"
-    await store.set_refresh(sid, "yenileme-2")
+    await store.refreshed(sid, replace(await store.get(sid), refresh_token="yenileme-2"))
     assert (await store.get(sid)).refresh_token == "yenileme-2"
     assert "yenileme-1" not in repr(_session())                  # loga düşmez
 
@@ -110,30 +114,61 @@ async def test_org_token_cache_sealed_and_cleared_with_session():
     assert len(revoked) == 1 and await store.org_token(sid) is None and revoked[0].refresh_token == ""
 
 
+def _jwt(n: int, exp: float) -> str:
+    return jwt.encode({"exp": int(exp), "n": n}, "k" * 32, algorithm="HS256")
+
+
+def _n(token: str) -> int:
+    return jwt.decode(token, options={"verify_signature": False})["n"]
+
+
 class Idps:
-    def __init__(self):
-        self.calls = []
+    def __init__(self, perms=("conversations.chat.use",)):
+        self.calls, self.perms, self.ended = [], perms, False
 
     def for_realm(self, realm):
         idps = self
 
         class Idp:
-            async def org_token(self, refresh_token, audience):
-                idps.calls.append((realm, refresh_token, audience))
-                return f"belirtec-{len(idps.calls)}", 300, f"yenileme-{len(idps.calls) + 1}"
+            async def session_token(self, refresh_token):
+                if idps.ended:
+                    raise AppError("not_authenticated", 401, "x")
+                idps.calls.append((realm, refresh_token))
+                n = len(idps.calls)
+                return SessionToken(_jwt(n, time.time() + 300), 300, f"yenileme-{n + 1}", tuple(idps.perms))
         return Idp()
 
 
-async def test_org_tokens_exchange_once_rotate_refresh_and_skip_unmigrated():
+async def test_org_token_is_the_refreshed_access_token_cached_and_refresh_rotates():
     store = RedisSessionStore(MemRedis(), 600, 3600, crypto=CRYPTO)
     idps = Idps()
     tokens = OrgTokens(store, idps)
     sid = await store.create(_session())
-    assert await tokens.for_session(sid, await store.get(sid)) == "belirtec-1"
-    assert await tokens.for_session(sid, await store.get(sid)) == "belirtec-1"      # önbellekten
-    assert idps.calls == [("t-acme", "yenileme-1", "hisar-internal")]
-    assert (await store.get(sid)).refresh_token == "yenileme-2"                     # Keycloak'ın yenisi
-    assert await tokens.for_session("x", _session(realm="")) is None                # taşınmamış kurum
+    first = await tokens.for_session(sid, await store.get(sid))
+    assert _n(first) == 1 and await tokens.for_session(sid, await store.get(sid)) == first   # önbellek
+    assert idps.calls == [("t-acme", "yenileme-1")]
+    assert (await store.get(sid)).refresh_token == "yenileme-2"                    # Keycloak'ın yenisi
+    assert await tokens.for_session("x", _session(realm="")) is None               # taşınmamış kurum
+
+
+async def test_session_permissions_follow_keycloak_within_five_minutes_and_end_with_it():
+    """K7 / §10: portal izin kararını oturumdan verir; Keycloak'taki değişiklik en geç 5 dk'da yansır."""
+    now = [1000.0]
+    store = RedisSessionStore(MemRedis(), 600, 3600, crypto=CRYPTO)
+    idps = Idps(perms=("platform.users.view",))
+    tokens = OrgTokens(store, idps, clock=lambda: now[0])
+    sid = await store.create(_session(permissions=("conversations.chat.use",), permissions_at=1000.0))
+    same = await tokens.current(sid, await store.get(sid))
+    assert same.permissions == ("conversations.chat.use",) and idps.calls == []    # taze: Keycloak'a gidilmez
+    now[0] += 301
+    fresh = await tokens.current(sid, await store.get(sid))
+    assert fresh.permissions == ("platform.users.view",) and (await store.get(sid)).permissions_at == now[0]
+    now[0] += 301
+    idps.ended = True                                                               # Keycloak oturumu kapandı
+    with pytest.raises(AppError) as e:
+        await tokens.current(sid, await store.get(sid))
+    assert e.value.status == 401
+    assert (await tokens.current("y", _session(realm="", permissions_at=0))).realm == ""   # eski yol: dokunulmaz
 
 
 def _oidc(handler, assertion=True):
@@ -145,30 +180,26 @@ def _oidc(handler, assertion=True):
                         client_assertion=sign if assertion else None)
 
 
-async def test_keycloak_refresh_then_standard_exchange():
+async def test_keycloak_single_refresh_call_no_exchange():
     forms = []
 
     def handler(request):
         form = {k: v[0] for k, v in parse_qs(request.content.decode()).items()}
         forms.append(form)
-        if form["grant_type"] == "refresh_token":
-            return httpx.Response(200, json={"access_token": "erisim", "refresh_token": "yeni-yenileme"})
-        return httpx.Response(200, json={"access_token": "kurum", "expires_in": 300})
-    assert await _oidc(handler).org_token("yenileme", "hisar-internal") == ("kurum", 300, "yeni-yenileme")
-    refresh, exchange = forms
-    assert refresh["refresh_token"] == "yenileme" and refresh["client_assertion"] == "imzali-istemci-kimligi"
-    assert exchange["grant_type"] == "urn:ietf:params:oauth:grant-type:token-exchange"
-    assert (exchange["subject_token"], exchange["audience"]) == ("erisim", "hisar-internal")
-    assert exchange["client_assertion"] == "imzali-istemci-kimligi" and "client_secret" not in exchange
+        return httpx.Response(200, json={"access_token": "", "refresh_token": "yeni-yenileme", "expires_in": 300})
+    got = await _oidc(handler).session_token("yenileme")
+    assert (got.ttl_s, got.refresh_token) == (300, "yeni-yenileme") and "yeni" not in repr(got)
+    (refresh,) = forms                                                             # değişim yok: tek çağrı
+    assert refresh["grant_type"] == "refresh_token" and refresh["client_assertion"] == "imzali-istemci-kimligi"
 
 
 @pytest.mark.parametrize("status,code", [(400, 401), (503, 502)])
 async def test_keycloak_ended_session_or_outage(status, code):
     with pytest.raises(AppError) as e:
-        await _oidc(lambda r: httpx.Response(status, json={"error": "x"})).org_token("y", "hisar-internal")
+        await _oidc(lambda r: httpx.Response(status, json={"error": "x"})).session_token("y")
     assert e.value.status == code
     with pytest.raises(AppError) as e:          # başvuru realm'i (istemci sırrı) / boş yenileme: kurum belirteci yok
-        await _oidc(lambda r: httpx.Response(200), assertion=False).org_token("y", "hisar-internal")
+        await _oidc(lambda r: httpx.Response(200), assertion=False).session_token("y")
     assert e.value.status == 401
 
 
@@ -178,7 +209,8 @@ async def test_voice_renewal_gives_fresh_token_until_session_ends():
     tokens = OrgTokens(store, Idps())
     sid = await store.create(_session())
     secret = await tokens.renewal(sid, await store.get(sid), 720)
-    assert secret and await tokens.renew(secret) == "belirtec-1"
+    token, left = await tokens.renew(secret)
+    assert _n(token) == 1 and 290 <= left <= 300
     assert await tokens.renewal("x", _session(realm=""), 720) is None
     for bad in ("", "uydurma"):
         with pytest.raises(AppError) as e:

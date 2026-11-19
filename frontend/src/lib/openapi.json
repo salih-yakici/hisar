@@ -9200,13 +9200,18 @@
       },
       "RenewOut": {
         "properties": {
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          },
           "token": {
             "title": "Token",
             "type": "string"
           }
         },
         "required": [
-          "token"
+          "token",
+          "expires_in"
         ],
         "title": "RenewOut",
         "type": "object"

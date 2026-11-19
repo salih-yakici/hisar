@@ -27,6 +27,8 @@ class SessionData:
     # Kurum belirteci için Keycloak yenileme belirteci (SG F2): yalnızca kurum realm'inde; Redis'te kasanın
     # şifrelemesiyle (depo açar / mühürler), tarayıcıya ve loga gitmez.
     refresh_token: str = field(default="", repr=False)
+    # İzinlerin Keycloak'tan en son alındığı an (SG F2 §10): portal en geç PERMISSIONS_MAX_AGE_S'de bir tazeler
+    permissions_at: float = field(default_factory=time)
 
     def expired(self, now: float, max_age_s: int) -> bool:
         return now - self.created_at >= max_age_s
@@ -52,4 +54,5 @@ class SessionData:
             realm=d.get("realm") or "",
             permissions=tuple(d.get("permissions") or ()),
             refresh_token=d.get("refresh_token") or "",
+            permissions_at=float(d.get("permissions_at") or d.get("created_at") or 0),
         )

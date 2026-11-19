@@ -27,7 +27,7 @@ from modules.platform.contract import (
 )
 from modules.platform.domain.api_key import ApiKey, VerifiedKey
 from modules.platform.domain.billing import Billing
-from modules.platform.domain.login import IdentityClaims, LoginState, LogoutClaims
+from modules.platform.domain.login import IdentityClaims, LoginState, LogoutClaims, SessionToken
 from modules.platform.domain.session import SessionData
 from modules.platform.domain.sso import SsoConfig, SsoDraft
 from modules.studio.contract import AssistantLookup, GeneralAssistantLookup
@@ -50,7 +50,7 @@ class IdentityProvider(Protocol):
         """Arka kanal çıkış token'ı: imza, iss, aud, iat, events, nonce YOK. Geçersizse AppError."""
         ...
 
-    async def org_token(self, refresh_token: str, audience: str) -> tuple[str, int, str]: ...   # SG F2
+    async def session_token(self, refresh_token: str) -> SessionToken: ...   # SG F2 §10; bitmiş oturum 401
 
 
 class IdentityProviders(Protocol):
@@ -81,13 +81,13 @@ class SessionStore(Protocol):
         ...
 
     # Kurum belirteci (SG F2): yenilenen yenileme belirteci ve oturuma bağlı belirteç önbelleği
-    async def set_refresh(self, session_id: str, refresh_token: str) -> None: ...
+    async def refreshed(self, session_id: str, data: SessionData) -> None: ...   # yenileme belirteci + izinler
 
     async def org_token(self, session_id: str) -> str | None: ...
 
     async def put_org_token(self, session_id: str, token: str, ttl_s: int) -> None: ...
 
-    async def put_renewal(self, secret: str, session_id: str, ttl_s: int) -> None: ...   # uzun iş: biletle yenileme
+    async def put_renewal(self, secret: str, session_id: str, ttl_s: int) -> bool: ...   # uzun iş: biletle yenileme
     async def renewal_session(self, secret: str) -> str | None: ...
 
 

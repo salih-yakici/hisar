@@ -32,6 +32,7 @@ from modules.studio.contract import VOICE_KINDS, WaitPhraseSource
 
 router = APIRouter(prefix="/voice/agent")
 TICKET_TTL_S = 60
+RENEWAL_SLACK_S = 120           # yenileme yetkisi görüşme üst süresinden biraz uzun (bağlanma, kapanış kaydı)
 SAMPLE_RATE_IN, SAMPLE_RATE_OUT = 16_000, 48_000
 
 
@@ -45,6 +46,7 @@ class RenewIn(BaseModel):
 
 class RenewOut(BaseModel):
     token: str
+    expires_in: int             # sn; voice-agent bitmeden yeniler
 
 
 class SessionOut(BaseModel):
@@ -78,7 +80,8 @@ async def start(body: SessionIn, request: Request, principal: Principal = Depend
               "voice": {**voice.to_dict(), "max_minutes": min(voice.max_minutes, await limits.get(
                   principal.tenant_id, Limit.VOICE_CALL_MAX_MINUTES))},
               "wait": await _voice_phrases(phrases, principal.tenant_id)}
-    renew = await tokens.renewal(session_id(request) or "", session, ticket["voice"]["max_minutes"] * 60 + 120)
+    renew = await tokens.renewal(session_id(request) or "", session,
+                                 ticket["voice"]["max_minutes"] * 60 + RENEWAL_SLACK_S)
     if renew:
         ticket["renew"] = renew
     token = secrets.token_urlsafe(32)
@@ -94,7 +97,8 @@ async def org_token(body: RenewIn, request: Request, tokens: OrgTokens = Depends
                                  {"voice-agent": get_portal_settings().portal_token_voice_agent})
     if caller is None:
         raise AppError("not_authenticated", 401, "Servis belirteci geçersiz")
-    return RenewOut(token=await tokens.renew(body.renew))
+    token, expires_in = await tokens.renew(body.renew)
+    return RenewOut(token=token, expires_in=expires_in)
 
 
 async def _voice_phrases(source: WaitPhraseSource, tenant_id: UUID) -> dict[str, list[str]]:

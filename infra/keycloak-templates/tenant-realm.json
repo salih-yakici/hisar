@@ -51,7 +51,7 @@
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "{{post_logout}}",
         "backchannel.logout.url": "{{backchannel_logout}}",
-        "standard.token.exchange.enabled": "true"
+        "standard.token.exchange.enabled": "false"
       },
       "protocolMappers": [
         {"name": "identity_provider", "protocol": "openid-connect", "protocolMapper": "oidc-usersessionmodel-note-mapper",

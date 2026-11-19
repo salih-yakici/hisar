@@ -2,7 +2,7 @@
 import base64
 import hashlib
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 DEFAULT_NEXT = "/"
 
@@ -54,6 +54,16 @@ class IdentityClaims:
     permissions: tuple[str, ...] = ()
     # Kurum realm'inde yenileme belirteci: kurum belirteci bundan alınır (SG F2); oturumda kasayla şifreli
     refresh_token: str = ""
+
+
+@dataclass(frozen=True)
+class SessionToken:
+    """Yenilemeyle alınan erişim belirteci (SG F2 §10): iç servislere kurum belirteci olarak gider; izinler oturuma."""
+
+    access_token: str = field(repr=False)
+    ttl_s: int
+    refresh_token: str = field(repr=False)
+    permissions: tuple[str, ...]
 
 
 @dataclass(frozen=True)
