@@ -1,7 +1,11 @@
-"""Kurum realm'inin grupları (YT2 K1, ADR-092): grupların kaynağı Keycloak realm grupları (üst düzey, ad realm'de
-tekil). Grup aç / sil, üyelik, gruba kurum rolü, grubun etkin izinleri, SSO grup eşlemesi (K7: kurum sağlayıcısının
-Keycloak IdP eşleyicileri, biçim `domain/sso.py`). `users.groups` bunun izdüşümüdür (servis ve giriş yazar); kurallar
-(YT2 K4) servis katmanında.
+"""Kurum realm'inin grupları (YT2 K1, ADR-092): grupların kaynağı Keycloak realm grupları. Grup aç / sil, üyelik,
+gruba kurum rolü, grubun etkin izinleri, SSO grup eşlemesi (K7: kurum sağlayıcısının Keycloak IdP eşleyicileri, biçim
+`domain/sso.py`). `users.groups` bunun izdüşümüdür (servis ve giriş yazar); kurallar (YT2 K4) servis katmanında.
+
+Grup ağacı (YT3 K4): Keycloak alt grupları; grubun adı baştaki `/` olmadan tam yolu (`departman/finans`). Yol
+`group-by-path` ile çözülür, alt grup üst grubun `children`'ına açılır; silinen grubun alt grupları Keycloak'ta
+birlikte gider. Var olan düz gruplar kök gruptur (yolu adıyla aynı). Üst grubun rolü alt grubun üyelerine iner
+(Keycloak: grubun bileşik rol eşlemesi üst grupları da kapsar). Yeniden adlandırma / taşıma yok.
 """
 from __future__ import annotations
 
@@ -27,9 +31,9 @@ class RealmGroupOps(RealmUserOps):
     """Grup işlemleri; `_admin` alt sınıftan (portalda `hisar-realm-admin`, operatörde `hisar-provisioner`)."""
 
     async def _find_group(self, realm: str, name: str) -> dict | None:
-        found = (await self._admin(realm, "GET", f"/realms/{realm}/groups", params={
-            "search": name, "exact": "true", "briefRepresentation": "false"})).json()
-        return next((g for g in found if g["name"] == name), None)
+        """Yolla (tam temsil: rolleri dahil); yoksa None."""
+        r = await self._admin(realm, "GET", f"/realms/{realm}/group-by-path/{name.strip('/')}", ok=(200, 404))
+        return r.json() if r.status_code == 200 else None
 
     async def _group_id(self, realm: str, name: str) -> str:
         group = await self._find_group(realm, name)
@@ -38,13 +42,24 @@ class RealmGroupOps(RealmUserOps):
         return group["id"]
 
     async def list_groups(self, slug: str) -> list[TenantGroup]:
-        realm, out, first = realm_of(slug), [], 0
+        """Ağacın bütün grupları (kök + alt gruplar), yola göre sıralı."""
+        realm, out = realm_of(slug), []
+        pending = [f"/realms/{realm}/groups"]
+        while pending:
+            for rep in await self._pages(realm, pending.pop()):
+                out.append(_group(rep))
+                if rep.get("subGroupCount"):
+                    pending.append(f"/realms/{realm}/groups/{rep['id']}/children")
+        return sorted(out, key=lambda g: g.name)
+
+    async def _pages(self, realm: str, path: str) -> list[dict]:
+        out, first = [], 0
         while True:
-            page = (await self._admin(realm, "GET", f"/realms/{realm}/groups", params={
+            page = (await self._admin(realm, "GET", path, params={
                 "first": first, "max": PAGE, "briefRepresentation": "false"})).json()
-            out += [_group(g) for g in page]
+            out += page
             if len(page) < PAGE:
-                return sorted(out, key=lambda g: g.name)
+                return out
             first += PAGE
 
     async def group(self, slug: str, name: str) -> TenantGroup | None:
@@ -52,8 +67,16 @@ class RealmGroupOps(RealmUserOps):
         return _group(found) if found else None
 
     async def create_group(self, slug: str, name: str) -> None:
+        """Kök grup ya da üst grubun altında (yolun son segmenti ad); üst grup yoksa group_not_found."""
         realm = realm_of(slug)
-        created = await self._admin(realm, "POST", f"/realms/{realm}/groups", ok=(201, 409), json={"name": name})
+        parent, _, leaf = name.rpartition("/")
+        path = f"/realms/{realm}/groups"
+        if parent:
+            found = await self._find_group(realm, parent)
+            if found is None:
+                raise AppError("group_not_found", 404, "Üst grup bulunamadı")
+            path = f"{path}/{found['id']}/children"
+        created = await self._admin(realm, "POST", path, ok=(201, 409), json={"name": leaf})
         if created.status_code == 409:
             raise AppError("group_exists", 409, "Bu adla bir grup zaten var")
 
@@ -89,7 +112,7 @@ class RealmGroupOps(RealmUserOps):
         realm = realm_of(slug)
         found = (await self._admin(realm, "GET", f"/realms/{realm}/users/{subject}/groups",
                                    params={"briefRepresentation": "true"})).json()
-        return tuple(sorted(g["name"] for g in found))
+        return tuple(sorted(_path(g) for g in found))
 
     async def set_group_roles(self, slug: str, name: str, roles: tuple[str, ...]) -> None:
         """Grubun bileşik rolleri tam olarak `roles` olur; grubun başka istemci rollerine dokunulmaz."""
@@ -147,6 +170,11 @@ class RealmGroupOps(RealmUserOps):
             await self._admin(realm, "POST", path, json=m)
 
 
+def _path(rep: dict) -> str:
+    """Grubun adı: baştaki / olmadan tam yol (eski temsilde yol yoksa ad: kök grup)."""
+    return str(rep.get("path") or rep["name"]).lstrip("/")
+
+
 def _group(rep: dict) -> TenantGroup:
     roles = (rep.get("clientRoles") or {}).get(PORTAL_CLIENT) or []
-    return TenantGroup(rep["name"], tuple(sorted(r for r in roles if is_role(r))))
+    return TenantGroup(_path(rep), tuple(sorted(r for r in roles if is_role(r))))

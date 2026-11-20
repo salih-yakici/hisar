@@ -105,7 +105,8 @@ const detail = (error: unknown, field: string) =>
 
 /**
  * K8: önce onaysız silinir; üyesi ya da rolü varsa sunucu sayıları döner (`group_in_use`) ve ekran onay ister
- * (`force`). Erişim listesinde adı geçen grup hiç silinmez (`group_in_acl`): ne yapılacağı sayılarla söylenir.
+ * (`force`). Bazı kaynakların tek erişim grubu hiç silinmez (`group_sole_access`, YT3: silinse kaynak herkese
+ * açılırdı): ne yapılacağı sayılarla söylenir.
  */
 export function DeleteGroupDialog({
   group,
@@ -118,7 +119,7 @@ export function DeleteGroupDialog({
   const remove = useDeleteGroup()
   const code = remove.error instanceof ApiError ? remove.error.code : null
   const inUse = code === "group_in_use"
-  const inAcl = code === "group_in_acl"
+  const inAcl = code === "group_sole_access"
 
   const confirm = () => {
     if (!group) return
@@ -162,7 +163,7 @@ export function DeleteGroupDialog({
         {inAcl && (
           <p role="alert" className="text-sm text-destructive">
             {t(
-              "Bu grup {{assistants}} asistanın ve {{collections}} koleksiyonun erişim listesinde. Önce o listelerden çıkar, sonra sil.",
+              "Bu grup {{assistants}} asistanın ve {{collections}} koleksiyonun tek erişim grubu; silinirse onlar herkese açılır. Önce erişimlerini değiştir.",
               { assistants: detail(remove.error, "assistants"), collections: detail(remove.error, "collections") }
             )}
           </p>

@@ -125,17 +125,22 @@ async def test_sync_gives_realm_admin_client_role_management():
 
 
 async def test_sync_keeps_client_mappers_to_the_template():
-    """YT2 K7: şablondan çıkan istemci eşleyicisi (`idp_groups`) var olan realm'den silinir, eksik olan eklenir;
-    var olanın ayarına dokunulmaz. Şablonda eşleyici listesi olmayan istemcinin eşleyicileri olduğu gibi kalır."""
-    calls = []
+    """YT2 K7: şablondan çıkan istemci eşleyicisi (`idp_groups`) var olan realm'den silinir, eksik olan eklenir.
+    YT3 K4: şablondan ayrışan eşleyici (`groups` `full.path=false`) şablona döner, şablonda olmayan ayarı korunur;
+    şablonla aynı olana dokunulmaz."""
+    calls, puts = [], []
 
     def handler(request):
         if request.url.path.endswith("/token"):
             return httpx.Response(200, json={"access_token": "prov", "expires_in": 60})
         calls.append((request.method, request.url.path.rsplit("/", 1)[-1]))
+        if request.method == "PUT":
+            puts.append(json.loads(request.content))
         if request.method != "GET":
-            return httpx.Response(204 if request.method == "DELETE" else 201)
-        return httpx.Response(200, json=[{"id": "m1", "name": "groups"}, {"id": "m2", "name": "idp_groups"}])
+            return httpx.Response(204 if request.method in ("DELETE", "PUT") else 201)
+        same = {**permissions, "id": "m3"}
+        old = {**groups, "id": "m1", "config": {**groups["config"], "full.path": "false", "yerel": "x"}}
+        return httpx.Response(200, json=[old, {"id": "m2", "name": "idp_groups"}, same])
 
     async def sign(claims):
         return "imzali"
@@ -145,7 +150,12 @@ async def test_sync_keeps_client_mappers_to_the_template():
                             backchannel_logout="http://portal-api/bl")
     portal = next(c for c in realms.desired("acme", uuid.uuid4(), "Acme")["clients"] if c["clientId"] == "hisar-portal")
     assert "idp_groups" not in {m["name"] for m in portal["protocolMappers"]}
+    groups, permissions = (next(m for m in portal["protocolMappers"] if m["name"] == n) for n in ("groups", "permissions"))
     changes = await realms._sync_mappers("t-acme", "c1", portal)
     assert "eşleyici kalktı: hisar-portal/idp_groups" in changes
     assert ("DELETE", "m2") in calls and ("DELETE", "m1") not in calls
-    assert sum(1 for m, _ in calls if m == "POST") == len(portal["protocolMappers"]) - 1     # groups zaten var
+    assert "eşleyici güncellendi: hisar-portal/groups" in changes and ("PUT", "m1") in calls
+    assert puts == [{**groups, "id": "m1", "config": {**groups["config"], "yerel": "x"}}]
+    assert puts[0]["config"]["full.path"] == "true"
+    assert ("PUT", "m3") not in calls                                                        # şablonla aynı
+    assert sum(1 for m, _ in calls if m == "POST") == len(portal["protocolMappers"]) - 2     # groups, permissions var

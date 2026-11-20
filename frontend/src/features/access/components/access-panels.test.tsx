@@ -27,7 +27,7 @@ const USERS: User[] = [
   { id: "00000000-0000-0000-0000-000000000001", email: "ben@kurum.test", role: "owner", groups: [], permissions: [] },
   { id: "00000000-0000-0000-0000-000000000002", email: "ayse@kurum.test", role: "member", groups: [], permissions: [] },
 ]
-const GROUPS: TenantGroup[] = [{ name: "finans", roles: ["editor"] }]
+const GROUPS: TenantGroup[] = [{ name: "finans", parent: null, roles: ["editor"] }]
 
 function json(status: number, body: unknown) {
   return new Response(status === 204 ? null : JSON.stringify(body), {
@@ -126,7 +126,7 @@ describe("Ayarlar › Gruplar", () => {
           { field: "members", issue: "3" },
           { field: "roles", issue: "1" },
         ])
-      return url.includes("force=true") ? json(204, null) : apiError(409, "group_in_acl")
+      return url.includes("force=true") ? json(204, null) : apiError(409, "group_sole_access")
     })
     const user = userEvent.setup()
     wrap(<GroupsPanel actorPerms={[...VIEWER, "platform.groups.manage"]} actorEmail="ben@kurum.test" />)
@@ -139,9 +139,9 @@ describe("Ayarlar › Gruplar", () => {
     expect(deletes).toEqual(["/api/settings/groups/finans", "/api/settings/groups/finans?force=true"])
   })
 
-  it("erişim listesindeki grup silinmez: Türkçe yönlendirme, sil düğmesi yok", async () => {
+  it("kaynağın tek erişim grubu silinmez: Türkçe yönlendirme, sil düğmesi yok", async () => {
     stubApi(() =>
-      apiError(409, "group_in_acl", [
+      apiError(409, "group_sole_access", [
         { field: "assistants", issue: "2" },
         { field: "collections", issue: "0" },
       ])
@@ -150,7 +150,7 @@ describe("Ayarlar › Gruplar", () => {
     wrap(<GroupsPanel actorPerms={[...VIEWER, "platform.groups.manage"]} actorEmail="ben@kurum.test" />)
     await user.click(within(await screen.findByRole("table")).getByRole("button", { name: "“finans” grubunu sil" }))
     await user.click(screen.getByRole("button", { name: "Grubu sil" }))
-    expect(await screen.findByText(/2 asistanın ve 0 koleksiyonun erişim listesinde/)).toBeInTheDocument()
+    expect(await screen.findByText(/2 asistanın ve 0 koleksiyonun tek erişim grubu/)).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /sil$/i })).toBeNull()
   })
 

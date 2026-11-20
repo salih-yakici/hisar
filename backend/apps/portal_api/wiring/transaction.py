@@ -62,6 +62,8 @@ class PgTenantUnitOfWork:
         # studio tabloları studio sözleşmesinden (M4): asistan, sürüm, skill, yayın kuralı, kurum ayarları, gömme
         studio_tables = studio(session, tenant_id)
         self.assistants, self.embeds = studio_tables.assistants, studio_tables.embeds
+        # Grup silmede kayıtlardaki yollar (YT3 K6): her tablo sahibinin uygulaması, aynı işlemde (B1)
+        self.group_references = (studio_tables.group_refs, knowledge_tables.group_refs)
         self.catalog_templates = studio_tables.catalog_templates        # operatör şablonları (SK)
         self.guardrails = PgGuardrailRepository(session, tenant_id)
         # bağlantı tabloları connections sözleşmesinden (M3): MCP, REST API, kurum kuralları

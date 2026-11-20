@@ -179,15 +179,22 @@ class KeycloakRealms(RealmGroupOps):
         return changes
 
     async def _sync_mappers(self, realm: str, cid: str, wanted: dict) -> list[str]:
-        """İstemcinin eşleyicileri şablondakiler: eksik eklenir, şablondan çıkan silinir (ör. YT2 K7'de `idp_groups`).
-        Var olanın ayarına dokunulmaz (adla eşlenir)."""
+        """İstemcinin eşleyicileri şablondakiler (adla eşlenir): eksik eklenir, şablondan çıkan silinir (ör. YT2 K7'de
+        `idp_groups`), türü ya da şablondaki ayarı farklı olan şablona döner (ör. YT3 K4: `groups` eşleyicisi
+        `full.path=true`; şablonda olmayan ayar anahtarına dokunulmaz)."""
         path, changes = f"/realms/{realm}/clients/{cid}/protocol-mappers/models", []
         have = {m["name"]: m for m in (await self._call("GET", path)).json()}
         names = {m["name"] for m in wanted["protocolMappers"]}
         for mapper in wanted["protocolMappers"]:
-            if mapper["name"] not in have:
+            current = have.get(mapper["name"])
+            if current is None:
                 await self._call("POST", path, json=mapper)
                 changes.append(f"eşleyici: {wanted['clientId']}/{mapper['name']}")
+            elif _mapper_drift(current, mapper):
+                config = {**(current.get("config") or {}), **mapper.get("config", {})}
+                await self._call("PUT", f"{path}/{current['id']}", json={**mapper, "id": current["id"],
+                                                                         "config": config})
+                changes.append(f"eşleyici güncellendi: {wanted['clientId']}/{mapper['name']}")
         for name, mapper in have.items():
             if name not in names:
                 await self._call("DELETE", f"{path}/{mapper['id']}", ok=(204, 404))
@@ -268,3 +275,11 @@ class KeycloakRealms(RealmGroupOps):
 
     async def delete(self, slug: str) -> None:
         await self._call("DELETE", f"/realms/{realm_of(slug)}", ok=(204, 404))
+
+
+def _mapper_drift(current: dict, wanted: dict) -> bool:
+    """Var olan eşleyici şablondakinden farklı mı: tür, protokol ya da şablondaki ayar değerlerinden biri."""
+    config = current.get("config") or {}
+    return (current.get("protocolMapper") != wanted.get("protocolMapper")
+            or current.get("protocol") != wanted.get("protocol")
+            or any(config.get(k) != v for k, v in wanted.get("config", {}).items()))

@@ -83,13 +83,13 @@ async def test_groups_members_roles_and_access(client, idp, world, acme):
     await sign_in(client, idp, claims("kc-admin"))
     assert (await client.post("/settings/groups", json={"name": "finans"}, headers=CSRF)).status_code == 201
     r = await client.put("/settings/groups/finans/roles", json={"roles": ["analiz"]}, headers=CSRF)
-    assert r.json() == {"name": "finans", "roles": ["analiz"]}
+    assert r.json() == {"name": "finans", "parent": None, "roles": ["analiz"]}
     member = world.users[acme.id]["kc-member"]
     r = await client.put(f"/settings/groups/finans/members/{member.id}", headers=CSRF)
     assert r.status_code == 200 and r.json()["groups"] == ["finans"]
     assert Perm.ANALYTICS_VIEW.value in r.json()["permissions"]
     assert [u["email"] for u in (await client.get("/settings/groups/finans/members")).json()] == ["kc-member@test"]
-    assert (await client.get("/settings/groups")).json() == [{"name": "finans", "roles": ["analiz"]}]
+    assert (await client.get("/settings/groups")).json() == [{"name": "finans", "parent": None, "roles": ["analiz"]}]
     access = (await client.get(f"/users/{member.id}/access")).json()
     assert {"role": "rol:k-analiz", "key": "analiz", "group": "finans", "default": False} in access["roles"]
     analytics = next(p for p in access["permissions"] if p["name"] == Perm.ANALYTICS_VIEW.value)
@@ -100,6 +100,32 @@ async def test_groups_members_roles_and_access(client, idp, world, acme):
     r = await client.delete(f"/settings/groups/finans/members/{member.id}", headers=CSRF)
     assert r.json()["groups"] == []
     assert (await client.delete("/settings/groups/finans", params={"force": "true"}, headers=CSRF)).status_code == 204
+
+
+async def test_subgroup_paths_route_to_group_endpoints(client, idp, world, acme):
+    """YT3 K4: grup adresi yol (`/settings/groups/departman/finans/...`); eylem uçları genel silmeden önce eşleşir."""
+    await sign_in(client, idp, claims("kc-admin"))
+    assert (await client.post("/settings/groups", json={"name": "departman"}, headers=CSRF)).status_code == 201
+    r = await client.post("/settings/groups", json={"name": "finans", "parent": "departman"}, headers=CSRF)
+    assert (r.status_code, r.json()) == (201, {"name": "departman/finans", "parent": "departman", "roles": []})
+    r = await client.post("/settings/groups", json={"name": "a/b"}, headers=CSRF)
+    assert r.status_code == 422
+    member = world.users[acme.id]["kc-member"]
+    r = await client.put(f"/settings/groups/departman/finans/members/{member.id}", headers=CSRF)
+    assert r.json()["groups"] == ["departman/finans"]
+    members = (await client.get("/settings/groups/departman/finans/members")).json()
+    assert [u["email"] for u in members] == ["kc-member@test"]
+    assert (await client.get("/settings/groups/departman/members")).json() == []
+    assert (await client.put("/settings/groups/departman/finans/roles", json={"roles": []},
+                             headers=CSRF)).json()["name"] == "departman/finans"
+    r = await client.delete("/settings/groups/departman", headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "group_in_use")
+    details = {d["field"]: d["issue"] for d in r.json()["error"]["details"]}
+    assert (details["subgroups"], details["members"]) == ("1", "1")
+    assert (await client.delete("/settings/groups/departman", params={"force": "true"},
+                                headers=CSRF)).status_code == 204
+    assert (await client.get("/settings/groups")).json() == []
+    assert world.users[acme.id]["kc-member"].groups == ()
 
 
 async def test_group_writes_require_csrf(client, idp, acme):

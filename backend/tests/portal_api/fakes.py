@@ -553,6 +553,7 @@ class _FakeUoW:
         self.collections = _FakeCollections(world, tenant_id)
         self.documents = _FakeDocuments(world, tenant_id)
         self.assistants = _FakeAssistants(world, tenant_id)
+        self.group_references = (_FakeAssistantGroupRefs(world, tenant_id), _FakeCollectionGroupRefs(world, tenant_id))
         self.guardrails = _FakeGuardrails(world, tenant_id)
         self.embeds = _FakeEmbeds(world, tenant_id)
         self.catalog_templates = _FakeCatalogTemplates(world, tenant_id)
@@ -895,6 +896,52 @@ class FakeGuardrailGateway:
         self.applied.pop(tenant_id, None)
         self.loaded.pop(tenant_id, None)
         self.removed.append(tenant_id)
+
+
+def _tree(g: str, path: str) -> bool:
+    return g == path or g.startswith(f"{path}/")
+
+
+class _FakeGroupRefs:
+    """GroupReferences (YT3 K6): kayıtların kullanır listesinde grup yolu ve alt yolları; sayar, temizler."""
+
+    kind = ""
+
+    def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
+        self._w, self._t = world, tenant_id
+
+    async def count(self, path):
+        return sum(any(_tree(g, path) for g in r.allowed_groups) for r in self._records().values())
+
+    async def sole_use(self, path):
+        return sum(bool(r.allowed_groups) and all(_tree(g, path) for g in r.allowed_groups)
+                   for r in self._records().values())
+
+    async def remove(self, path):
+        changed = {k: replace(r, allowed_groups=tuple(g for g in r.allowed_groups if not _tree(g, path)))
+                   for k, r in self._records().items() if any(_tree(g, path) for g in r.allowed_groups)}
+        self._store(changed)
+        return len(changed)
+
+
+class _FakeAssistantGroupRefs(_FakeGroupRefs):
+    kind = "assistant"
+
+    def _records(self):
+        return {i: a for i, (t, a) in self._w.assistants.items() if t == self._t}
+
+    def _store(self, changed):
+        self._w.assistants.update({i: (self._t, a) for i, a in changed.items()})
+
+
+class _FakeCollectionGroupRefs(_FakeGroupRefs):
+    kind = "collection"
+
+    def _records(self):
+        return {i: c for i, c in self._w.collections.items() if c.tenant_id == self._t}
+
+    def _store(self, changed):
+        self._w.collections.update(changed)
 
 
 class _FakeAssistants:
@@ -1784,6 +1831,7 @@ class FakeIdentityUsers:
 
     # --- YT2: gruplar ---
     async def list_groups(self, slug):
+        """Ağacın bütün grupları (yol); alt grup Keycloak'taki gibi üst grubun rollerini ayrıca taşımaz."""
         return [TenantGroup(g, tuple(sorted(r))) for (s, g), r in sorted(self.group_roles.items()) if s == slug]
 
     async def group(self, slug, name):
@@ -1796,11 +1844,16 @@ class FakeIdentityUsers:
     async def create_group(self, slug, name):
         if (slug, name) in self.group_roles:
             raise AppError("group_exists", 409, "x")
+        parent = name.rpartition("/")[0]
+        if parent and (slug, parent) not in self.group_roles:
+            raise AppError("group_not_found", 404, "x")
         self.group_roles[(slug, name)] = set()
 
     async def delete_group(self, slug, name):
-        self.group_roles.pop((slug, name), None)
-        self.members.pop((slug, name), None)
+        """Alt gruplarıyla birlikte (Keycloak)."""
+        for s, g in [k for k in self.group_roles if k[0] == slug and (k[1] == name or k[1].startswith(f"{name}/"))]:
+            self.group_roles.pop((s, g), None)
+            self.members.pop((s, g), None)
 
     async def group_members(self, slug, name):
         self._require_group(slug, name)
@@ -1822,10 +1875,13 @@ class FakeIdentityUsers:
         self.group_roles[(slug, name)] = set(roles)
 
     async def group_permissions(self, slug, name):
+        """Üst grupların rolleri de (Keycloak'ın grup bileşik eşlemesi gibi)."""
         self._require_group(slug, name)
         out: frozenset[str] = frozenset()
-        for role in self.group_roles[(slug, name)]:
-            out |= self._role_perms(slug, role)
+        parts = name.split("/")
+        for path in ("/".join(parts[:i]) for i in range(1, len(parts) + 1)):
+            for role in self.group_roles.get((slug, path), ()):
+                out |= self._role_perms(slug, role)
         return out
 
     # --- YT2 K7: SSO grup eşlemesi ---

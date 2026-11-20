@@ -10,7 +10,7 @@ from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm, expand
 from modules.platform.contract import User, UserRemoved, normalize_groups
-from modules.platform.domain.roles import require_holds, require_not_self
+from modules.platform.domain.roles import group_path, require_holds, require_not_self
 from modules.platform.domain.users import ensure_not_last_owner, require_can_assign
 from modules.platform.ports import PlatformScope, RateLimiter, RealmAdmin
 
@@ -123,7 +123,7 @@ class UsersService:
     async def _prepare_groups(self, actor: Principal, slug: str, limits: Mapping[Limit, int], current: tuple[str, ...],
                               wanted: tuple[str, ...]) -> None:
         """Eklenen / çıkarılan grupların izinleri kişide olmalı (K4). Realm'de olmayan grup, grup yönetimi izni
-        olana açılır (`tenant_groups_max` içinde); olmayana group_not_found."""
+        olana açılır (`tenant_groups_max`, `group_depth_max` içinde); olmayana group_not_found."""
         changed = set(wanted) ^ set(current)
         if not changed:
             return
@@ -133,8 +133,10 @@ class UsersService:
                 raise AppError("group_not_found", 404, f"Grup bulunamadı: {missing[0]}")
             if len(existing) + len(missing) > limits[Limit.TENANT_GROUPS_MAX]:
                 raise AppError("group_limit_reached", 409, f"Grup sınırı ({limits[Limit.TENANT_GROUPS_MAX]}) dolu")
-            for group in missing:
-                await self._identities.create_group(slug, group)
+            for group in missing:          # üst grup yoksa Keycloak'ta group_not_found (YT3 K4: ağaç elle kurulur)
+                parent, _, leaf = group.rpartition("/")
+                await self._identities.create_group(slug, group_path(parent or None, leaf,
+                                                                     limits[Limit.GROUP_DEPTH_MAX]))
         permissions: set[str] = set()
         for group in sorted(changed & existing):
             permissions |= await self._identities.group_permissions(slug, group)

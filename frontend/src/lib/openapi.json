@@ -6411,9 +6411,24 @@
       "GroupCreateIn": {
         "properties": {
           "name": {
+            "description": "Tek segment; alt grup için `parent`",
             "pattern": "^[a-z0-9][a-z0-9_-]{0,40}$",
             "title": "Name",
             "type": "string"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "pattern": "^[a-z0-9][a-z0-9_-]{0,40}(/[a-z0-9][a-z0-9_-]{0,40}){0,7}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Üst grubun yolu; verilirse grup onun altında açılır (group_depth_max)",
+            "title": "Parent"
           }
         },
         "required": [
@@ -6425,11 +6440,24 @@
       "GroupOut": {
         "properties": {
           "name": {
+            "description": "Grubun ağaçtaki yolu (departman/finans); kök grupta adı",
             "title": "Name",
             "type": "string"
           },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Üst grubun yolu; kök grupta yok",
+            "title": "Parent"
+          },
           "roles": {
-            "description": "Gruba verilen kurum rollerinin anahtarları",
+            "description": "Gruba verilen kurum rollerinin anahtarları (üst grubun rolleri de iner)",
             "items": {
               "type": "string"
             },
@@ -6439,6 +6467,7 @@
         },
         "required": [
           "name",
+          "parent",
           "roles"
         ],
         "title": "GroupOut",
@@ -20536,6 +20565,7 @@
     },
     "/settings/groups": {
       "get": {
+        "description": "Ağacın bütün grupları, yola göre sıralı (üst grup alt gruplarından önce).",
         "operationId": "list_groups_settings_groups_get",
         "responses": {
           "200": {
@@ -20594,6 +20624,7 @@
     },
     "/settings/groups/{name}": {
       "delete": {
+        "description": "Grup alt gruplarıyla birlikte silinir; asistan ve koleksiyonların kademe listelerinden yolu ve alt yolları\naynı işlemde çıkar. Kaynağın tek kullanır grubuysa 409 `group_sole_access` (silme kaynağı herkese açardı).",
         "operationId": "delete_group_settings_groups__name__delete",
         "parameters": [
           {
@@ -20606,13 +20637,13 @@
             }
           },
           {
-            "description": "Üyesi / rolü olan grubu da sil (K8 onayı)",
+            "description": "Üyesi, rolü, alt grubu ya da kaynak kullanımı olan grubu da sil (onay; kayıtlardaki yollar temizlenir)",
             "in": "query",
             "name": "force",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Üyesi / rolü olan grubu da sil (K8 onayı)",
+              "description": "Üyesi, rolü, alt grubu ya da kaynak kullanımı olan grubu da sil (onay; kayıtlardaki yollar temizlenir)",
               "title": "Force",
               "type": "boolean"
             }

@@ -60,6 +60,13 @@ async def test_valid_token_carries_identity_permissions_and_groups():
     assert ORG_TOKEN_HEADER == "x-hisar-org-token"
 
 
+async def test_full_group_paths_are_expanded_with_ancestors():
+    """YT3 K4: belirteçte tam yol (`full.path=true`); baştaki / atılır, üst yollar eklenir (etkin gruplar)."""
+    tok = await _verifier().verify(_token(groups=["/departman/finans/muhasebe", "/ik"]))
+    assert tok.groups == ("departman", "departman/finans", "departman/finans/muhasebe", "ik")
+    assert tok.principal().groups == tok.groups
+
+
 @pytest.mark.parametrize("over", [
     {"aud": "account"}, {"azp": "baska-istemci"}, {"exp": int(time.time()) - 10}, {"tenant_id": None},
     {"tenant_id": "uuid-degil"}, {"iss": f"{PUB}/realms/hisar"}, {"iss": "https://kotu.test/realms/t-acme"},

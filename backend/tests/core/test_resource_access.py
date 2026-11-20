@@ -68,3 +68,4 @@ def test_registry_columns_follow_level_order():
         assert resource.columns[0] == "allowed_groups"
         assert len(resource.columns) in (1, 4)
     assert RESOURCES["assistant"].columns == ("allowed_groups", "view_groups", "edit_groups", "delete_groups")
+

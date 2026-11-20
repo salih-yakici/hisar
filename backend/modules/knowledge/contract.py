@@ -22,7 +22,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal
 from hisar_core.jobs import Job
 from hisar_core.permissions import Perm
-from hisar_core.resource_access import Grants, Level, level
+from hisar_core.resource_access import Grants, GroupReferences, Level, level
 
 # --- İndeksleme işi (ANAYASA §5, §8; H17): portal-api kuyruğa koyar, ingest-worker yürütür ----------------------
 # İş kimliği deterministik: aynı sürüm iki kez kuyruğa girmez. Kuyruk kiracı başına bölümlü: bir kurumun toplu
@@ -319,6 +319,7 @@ class DocumentRepository(Protocol):
 class KnowledgeTables(Protocol):
     collections: CollectionRepository
     documents: DocumentRepository
+    group_refs: GroupReferences             # YT3 K6: grup silmede sayım ve temizlik (platform aynı işlemde)
 
 
 # (açık transaction, kiracı) → KnowledgeTables. Transaction çağıranın veritabanı oturumudur.
@@ -364,13 +365,6 @@ class CollectionSearch(Protocol):
     """Koleksiyonda arama denemesi: asistanın bu koleksiyondan neyi bulacağını gösterir."""
 
     async def search(self, actor: Principal, collection_id: UUID, query: str, top_k: int) -> list[SearchHit]: ...
-
-
-class CollectionListing(Protocol):
-    """Aynı işlemde kiracının koleksiyonları (M6 K3): platform, erişim listesinde adı geçen grubun silinmesini engeller
-    (YT2 K8). Portalın kiracı işleminde `uow.collections` sağlar."""
-
-    async def list(self) -> list[Collection]: ...
 
 
 class CollectionLookup(Protocol):

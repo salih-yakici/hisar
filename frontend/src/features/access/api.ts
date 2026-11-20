@@ -13,6 +13,8 @@ import type {
 } from "./types"
 
 const enc = encodeURIComponent
+/** Grup adı ağaçtaki yolu (YT3): segmentler ayrı kodlanır, `/` kalır (uç yolu `{name:path}`). */
+const groupPath = (name: string) => name.split("/").map(enc).join("/")
 
 /** `users` anahtarı Kullanıcılar ekranıyla ortak: rol / grup değişikliği kişinin izin izdüşümünü değiştirir. */
 export const accessKeys = {
@@ -50,13 +52,13 @@ export const groupsQueryOptions = queryOptions({
 export const membersQueryOptions = (name: string) =>
   queryOptions({
     queryKey: accessKeys.members(name),
-    queryFn: ({ signal }) => api.get<User[]>(`/settings/groups/${enc(name)}/members`, { signal }),
+    queryFn: ({ signal }) => api.get<User[]>(`/settings/groups/${groupPath(name)}/members`, { signal }),
   })
 
 export const groupSsoQueryOptions = (name: string) =>
   queryOptions({
     queryKey: accessKeys.sso(name),
-    queryFn: ({ signal }) => api.get<GroupSso>(`/settings/groups/${enc(name)}/sso`, { signal }),
+    queryFn: ({ signal }) => api.get<GroupSso>(`/settings/groups/${groupPath(name)}/sso`, { signal }),
   })
 
 export const usersQueryOptions = queryOptions({
@@ -76,12 +78,12 @@ export const revokeRole = ({ key, userId }: { key: string; userId: string }) =>
 
 export const createGroup = (name: string) => api.post<TenantGroup>("/settings/groups", { name })
 export const deleteGroup = ({ name, force }: { name: string; force: boolean }) =>
-  api.delete<void>(`/settings/groups/${enc(name)}${force ? "?force=true" : ""}`)
+  api.delete<void>(`/settings/groups/${groupPath(name)}${force ? "?force=true" : ""}`)
 export const addMember = ({ name, userId }: { name: string; userId: string }) =>
-  api.put<User>(`/settings/groups/${enc(name)}/members/${enc(userId)}`)
+  api.put<User>(`/settings/groups/${groupPath(name)}/members/${enc(userId)}`)
 export const removeMember = ({ name, userId }: { name: string; userId: string }) =>
-  api.delete<User>(`/settings/groups/${enc(name)}/members/${enc(userId)}`)
+  api.delete<User>(`/settings/groups/${groupPath(name)}/members/${enc(userId)}`)
 export const setGroupRoles = ({ name, roles }: { name: string; roles: string[] }) =>
-  api.put<TenantGroup>(`/settings/groups/${enc(name)}/roles`, { roles })
+  api.put<TenantGroup>(`/settings/groups/${groupPath(name)}/roles`, { roles })
 export const setGroupSso = ({ name, values }: { name: string; values: string[] }) =>
-  api.put<GroupSso>(`/settings/groups/${enc(name)}/sso`, { values })
+  api.put<GroupSso>(`/settings/groups/${groupPath(name)}/sso`, { values })

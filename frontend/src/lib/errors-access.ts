@@ -13,5 +13,8 @@ export const ACCESS_ERRORS: Record<string, string> = {
   group_limit_reached: k("Grup sınırına ulaştın. Kullanılmayan bir grubu silip tekrar dene."),
   role_in_use: k("Bu rol kişilere ya da gruplara verilmiş. Silmeyi onaylarsan onlardan da kalkar."),
   group_in_use: k("Grupta üye ya da rol var. Silmeyi onaylarsan üyeler bu gruptan gelen izinleri kaybeder."),
-  group_in_acl: k("Grup bir asistanın ya da koleksiyonun erişim listesinde. Önce o listeden çıkar, sonra sil."),
+  group_sole_access: k(
+    "Grup bazı asistan ya da koleksiyonların tek erişim grubu; silinirse onlar herkese açılır. Önce erişimlerini değiştir."
+  ),
+  group_too_deep: k("Grup ağacı bu kadar derin olamaz. Daha üst bir grubun altında aç."),
 }

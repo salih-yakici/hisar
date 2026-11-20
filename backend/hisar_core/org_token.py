@@ -24,6 +24,7 @@ import jwt
 from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal
 from hisar_core.permissions import ALL, Perm, expand
+from hisar_core.resource_access import effective_groups
 
 ORG_TOKEN_HEADER = "x-hisar-org-token"
 AUDIENCE = "hisar-internal"
@@ -61,7 +62,7 @@ class OrgToken:
     subject: str
     realm: str
     permissions: frozenset[str]
-    groups: tuple[str, ...]
+    groups: tuple[str, ...]           # etkin gruplar: belirteçteki tam yollar üst yollarıyla açılmış (YT3 K4)
     expires_at: int
 
     @property
@@ -113,7 +114,7 @@ class OrgTokenVerifier:
         if claims["azp"] != REQUESTER:
             raise AppError(*_INVALID)
         return OrgToken(tenant_id, str(claims["sub"]), realm, expand(_strings(claims.get("permissions")) & ALL),
-                        tuple(sorted(set(_strings(claims.get("groups"))))), int(claims["exp"]))
+                        effective_groups(_strings(claims.get("groups"))), int(claims["exp"]))
 
     async def _key(self, realm: str, kid: str | None):
         cached = self._jwks.get(realm)

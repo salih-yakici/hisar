@@ -26,6 +26,6 @@ class AccessService:
             actor=Actor.USER,
             subject=session.subject,
             role=user.role,
-            groups=user.groups,
+            groups=user.access_groups,                      # üyelikler üst yollarıyla (YT3 K4)
             permissions=frozenset(session.permissions),     # Keycloak belirtecinden (ANAYASA §7.18)
         )

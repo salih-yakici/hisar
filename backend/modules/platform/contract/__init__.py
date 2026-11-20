@@ -5,7 +5,9 @@ from modules.platform.contract.core import (  # noqa: F401
     BATCH_KEY_TTL_S,
     CALL_KEY_CACHE_S,
     CALL_KEY_TTL_S,
+    GROUP_PATH_MAX,
     GROUP_PATTERN,
+    GROUP_SEGMENT,
     KINDS,
     MAX_GROUPS,
     NOTIFY_APP,
@@ -35,6 +37,7 @@ from modules.platform.contract.core import (  # noqa: F401
     change,
     decided_audit,
     digest,
+    is_group_path,
     normalize_groups,
     notify_job,
 )

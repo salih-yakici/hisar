@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from apps.portal_api.api.schemas import GuardrailAction, SsoConfigOut
 from hisar_core.identity import Role
-from modules.platform.contract import TenantStatus
+from modules.platform.contract import GROUP_PATH_MAX, GROUP_PATTERN, GROUP_SEGMENT, TenantStatus
 from modules.platform.domain.tenant import SLUG_PATTERN
 
 
@@ -233,7 +233,7 @@ class SsoEnabledIn(BaseModel):
 
 # --- Kurum rolleri, grupları ve "neden yetkili" (YT2) ---------------------------------------------------------------
 ROLE_KEY = r"^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
-GROUP_NAME = r"^[a-z0-9][a-z0-9_-]{0,40}$"
+GROUP_NAME = rf"^{GROUP_SEGMENT}$"
 
 
 class PermissionOut(BaseModel):
@@ -271,12 +271,15 @@ class RoleAssignmentsOut(BaseModel):
 
 
 class GroupOut(BaseModel):
-    name: str
-    roles: list[str] = Field(description="Gruba verilen kurum rollerinin anahtarları")
+    name: str = Field(description="Grubun ağaçtaki yolu (departman/finans); kök grupta adı")
+    parent: str | None = Field(description="Üst grubun yolu; kök grupta yok")
+    roles: list[str] = Field(description="Gruba verilen kurum rollerinin anahtarları (üst grubun rolleri de iner)")
 
 
 class GroupCreateIn(BaseModel):
-    name: str = Field(pattern=GROUP_NAME)
+    name: str = Field(pattern=GROUP_NAME, description="Tek segment; alt grup için `parent`")
+    parent: str | None = Field(default=None, pattern=GROUP_PATTERN, max_length=GROUP_PATH_MAX,
+                               description="Üst grubun yolu; verilirse grup onun altında açılır (group_depth_max)")
 
 
 class GroupRolesIn(BaseModel):

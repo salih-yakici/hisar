@@ -1,8 +1,11 @@
 """Kurum grupları (YT2 K1, ADR-092): Ayarlar › Gruplar. Grupların kaynağı kurum realm'i (Keycloak); `users.groups`
 izdüşümdür. Gruba üye ve kurum rolü verilir; kurallar `domain/roles.py`'de (K4: grubun izinlerini taşımayan grubu
 kimseye veremez / alamaz, kendi üyeliğini ve üyesi olduğu grubun rollerini değiştiremez), sınır `tenant_groups_max`
-(K6). Silme (K8): asistan ya da koleksiyon erişim listesinde adı geçen grup silinmez (önce listeden çıkarılır; listeler
-studio ve knowledge'da — sözleşmeyle okunur), kullanılan grup yalnızca onayla; SSO eşlemesi grupla birlikte kalkar.
+(K6). Grup ağacı (YT3 K4): ad yol, alt grup üst grubun altında açılır (derinlik `group_depth_max`); yeniden
+adlandırma / taşıma yok. Silme alt gruplarla birlikte (YT3; YT2 K8'in yerine): kişi, rol ve kaynak kullanımı
+(`RESOURCES`, sahip modüllerin `GroupReferences`'ı) sayılır, kullanılan grup yalnızca onayla; kayıtlardaki yollar aynı
+işlemde önekle temizlenir; kullanır listesi yalnızca bu ağaçtan oluşan kaynak varsa (temizlik onu herkese açardı)
+silinmez. SSO eşlemesi grupla birlikte kalkar.
 SSO grup eşlemesi (K7): kurum sağlayıcısının grup talebindeki değer → bu grup, Keycloak'ın IdP eşleyicisiyle (girişte
 Keycloak uygular); yalnızca canlı SSO'da, K4 gereği grubun izinlerini taşıyan yazar. Denetim kaydı `group.*`.
 """
@@ -18,6 +21,8 @@ from hisar_core.permissions import Perm
 from modules.platform.contract import User, normalize_groups
 from modules.platform.domain.roles import (
     TenantGroup,
+    group_path,
+    in_tree,
     require_can_change_group,
     require_mutable,
     require_not_member,
@@ -43,38 +48,54 @@ class GroupsService:
             slug = (await uow.tenants.get()).slug
         return await self._groups.list_groups(slug)
 
-    async def create(self, actor: Principal, name: str) -> TenantGroup:
+    async def create(self, actor: Principal, name: str, parent: str | None = None) -> TenantGroup:
+        """Kök grup ya da `parent`'ın alt grubu (YT3 K4); ad tek segment, yol en çok `group_depth_max` düzey. Alt grup
+        açmak üst grubun rollerini yeni gruba indirir ama üye vermez: üye eklerken K4 o izinleri ister."""
         require_can_change_group(actor, ())
-        (name,) = normalize_groups([name])
         async with self._scope(actor.tenant_id) as uow:
             slug, limits = (await uow.tenants.get()).slug, await uow.effective_limits()
+            (path,) = normalize_groups([group_path(parent, name, limits[Limit.GROUP_DEPTH_MAX])])
             require_within(len(await self._groups.list_groups(slug)), limits[Limit.TENANT_GROUPS_MAX],
                            "group_limit_reached", "Grup")
-            await self._groups.create_group(slug, name)
-            await uow.audit.append("group.created", resource=name, actor_type="user",
+            await self._groups.create_group(slug, path)
+            await uow.audit.append("group.created", resource=path, actor_type="user",
                                    user_id=await actor_user_id(uow, actor), detail={"by": actor.subject})
-        return TenantGroup(name)
+        return TenantGroup(path)
 
     async def delete(self, actor: Principal, name: str, force: bool) -> None:
+        """Grup alt gruplarıyla birlikte gider (Keycloak). K4: ağaçtaki bütün grupların izinleri kişide olmalı, kişi
+        ağaçtaki bir grubun üyesiyse silemez."""
         async with self._scope(actor.tenant_id) as uow:
             slug = (await uow.tenants.get()).slug
-            group = await self._get(slug, name)
-            members = await self._groups.group_members(slug, name)
-            require_can_change_group(actor, await self._groups.group_permissions(slug, name))
+            tree = [g for g in await self._groups.list_groups(slug) if in_tree(g.name, name)]
+            if not tree:
+                raise AppError(*GROUP_NOT_FOUND)
+            members, permissions = await self._tree_members(slug, tree), set()
+            for g in tree:
+                permissions |= await self._groups.group_permissions(slug, g.name)
+            require_can_change_group(actor, permissions)
             require_not_member(actor, members)
-            await self._refuse_if_in_acl(uow, name)
-            if (members or group.roles) and not force:
+            await self._refuse_sole_use(uow, name)
+            roles = sorted({r for g in tree for r in g.roles})
+            used = {ref.kind: await ref.count(name) for ref in uow.group_references}
+            if (members or roles or len(tree) > 1 or any(used.values())) and not force:
                 raise AppError("group_in_use", 409,
-                               f"Grupta {len(members)} kişi ve {len(group.roles)} rol var",
+                               f"Grupta {len(members)} kişi, {len(roles)} rol ve {len(tree) - 1} alt grup var",
                                details=[{"field": "members", "issue": str(len(members))},
-                                        {"field": "roles", "issue": str(len(group.roles))}])
-            # Eşleyici grup yoluyla bağlı: aynı adla açılacak yeni grup eski SSO eşlemesini devralmasın
-            await self._groups.set_group_sso_values(slug, name, None, ())
+                                        {"field": "roles", "issue": str(len(roles))},
+                                        {"field": "subgroups", "issue": str(len(tree) - 1)},
+                                        *({"field": f"{kind}s", "issue": str(n)} for kind, n in used.items())])
+            for ref in uow.group_references:      # aynı işlemde: Keycloak silmesi başarısızsa geri alınır
+                await ref.remove(name)
+            # Eşleyici grup yoluyla bağlı: aynı yolla açılacak yeni grup eski SSO eşlemesini devralmasın
+            for g in tree:
+                await self._groups.set_group_sso_values(slug, g.name, None, ())
             await self._groups.delete_group(slug, name)
             await self._projection.write_subjects(uow, slug, members)
             await uow.audit.append("group.deleted", resource=name, actor_type="user",
                                    user_id=await actor_user_id(uow, actor),
-                                   detail={"by": actor.subject, "members": len(members), "roles": list(group.roles)})
+                                   detail={"by": actor.subject, "members": len(members), "roles": roles,
+                                           "subgroups": [g.name for g in tree if g.name != name], "resources": used})
 
     async def members(self, actor: Principal, name: str) -> list[User]:
         actor.require(Perm.USERS_VIEW)
@@ -116,7 +137,9 @@ class GroupsService:
                     raise AppError("not_found", 404, "Rol bulunamadı")
                 require_mutable(found)              # sistem rolü gruba verilmez (kişi başına tek, Kullanıcılar)
                 permissions |= found.permissions
-            members = await self._groups.group_members(slug, name)
+            # Üst grubun rolü alt gruplara da iner (Keycloak): etkilenen kişiler ağacın bütün üyeleri
+            tree = [g for g in await self._groups.list_groups(slug) if in_tree(g.name, name)]
+            members = await self._tree_members(slug, tree)
             require_can_change_group(actor, permissions)
             require_not_member(actor, members)
             await self._groups.set_group_roles(slug, name, wanted)
@@ -175,14 +198,20 @@ class GroupsService:
             raise AppError("not_found", 404, "Kullanıcı bulunamadı")
         return user
 
+    async def _tree_members(self, slug: str, tree: list[TenantGroup]) -> list[str]:
+        """Ağacın (grup + alt grupları) doğrudan üyelerinin birleşimi."""
+        out: set[str] = set()
+        for g in tree:
+            out.update(await self._groups.group_members(slug, g.name))
+        return sorted(out)
+
     @staticmethod
-    async def _refuse_if_in_acl(uow: PlatformUnit, name: str) -> None:
-        """K8: erişim listeleri grup adıyla çalışır (YT3'e kadar); silinen grubun adı listede kalırsa aynı adla açılan
-        yeni grup eski erişimi devralırdı."""
-        assistants = sum(1 for a in await uow.assistants.list() if name in a.allowed_groups)
-        collections = sum(1 for c in await uow.collections.list() if name in c.allowed_groups)
-        if assistants or collections:
-            raise AppError("group_in_acl", 409,
-                           f"Grup {assistants} asistanın ve {collections} koleksiyonun erişim listesinde",
-                           details=[{"field": "assistants", "issue": str(assistants)},
-                                    {"field": "collections", "issue": str(collections)}])
+    async def _refuse_sole_use(uow: PlatformUnit, name: str) -> None:
+        """Kullanır listesi yalnızca bu ağacın gruplarından oluşan kaynak: temizlik listeyi boşaltır, boş liste
+        kurumdaki herkes demektir — silme erişimi genişletmesin; önce kaynağın erişimi değiştirilir (onayla da
+        geçmez)."""
+        sole = {ref.kind: await ref.sole_use(name) for ref in uow.group_references}
+        if any(sole.values()):
+            raise AppError("group_sole_access", 409,
+                           "Grup bazı kaynakların tek erişim grubu; silinirse kaynak herkese açılır",
+                           details=[{"field": f"{kind}s", "issue": str(n)} for kind, n in sole.items()])

@@ -1,5 +1,6 @@
-"""YT2 adım 3: GroupsService — grup aç / sil, üyelik, gruba rol; K4 (grubun izinleri, kendi üyeliği), K6, K8 (erişim
-listesinde adı geçen grup silinmez, kullanılan grup onayla), izdüşüm (`users.groups`, `users.permissions`)."""
+"""YT2 adım 3: GroupsService — grup aç / sil, üyelik, gruba rol; K4 (grubun izinleri, kendi üyeliği), K6, K8
+(kullanılan grup onayla), izdüşüm (`users.groups`, `users.permissions`). YT3 adım 2: grup ağacı (alt grup, derinlik,
+ayrılmış ad), silmede alt gruplar ve kayıtlardaki yolların önekle temizliği, tek erişim grubu korunur."""
 from dataclasses import replace
 
 import pytest
@@ -106,19 +107,78 @@ async def test_cannot_change_own_membership_or_own_groups_roles(svc, world, kc, 
     assert await _code(svc.delete(admin, "ekip", force=True)) == "self_access_change"
 
 
-async def test_group_named_in_an_acl_is_not_deleted(svc, world, acme):
-    admin = _as(acme, "kc-admin", Role.ADMIN)
-    await svc.create(admin, "hukuk")
+async def _assistant(world, acme, groups):
     async with world(acme.id) as uow:
-        await uow.collections.create("Sözleşmeler", None, ("hukuk",))
         aid = await uow.assistants.create("a", "A", None, None, None, {}, None)
     tenant, assistant = world.assistants[aid]
-    world.assistants[aid] = (tenant, replace(assistant, allowed_groups=("hukuk",)))
+    world.assistants[aid] = (tenant, replace(assistant, allowed_groups=groups))
+    return aid
+
+
+async def test_sole_access_group_is_not_deleted_even_with_force(svc, world, acme):
+    """YT3: kullanır listesi yalnızca bu ağaçtan oluşan kaynak — temizlik onu herkese açardı."""
+    admin = _as(acme, "kc-admin", Role.ADMIN)
+    await svc.create(admin, "hukuk")
+    await svc.create(admin, "sozlesme", parent="hukuk")
+    async with world(acme.id) as uow:
+        await uow.collections.create("Sözleşmeler", None, ("hukuk/sozlesme",))
+    await _assistant(world, acme, ("hukuk",))
     with pytest.raises(AppError) as exc:
         await svc.delete(admin, "hukuk", force=True)
-    assert exc.value.code == "group_in_acl"
+    assert exc.value.code == "group_sole_access"
     assert {"field": "assistants", "issue": "1"} in exc.value.details
     assert {"field": "collections", "issue": "1"} in exc.value.details
+    assert await svc._groups.group("acme", "hukuk/sozlesme") is not None
+
+
+async def test_delete_removes_tree_paths_from_resources_after_confirmation(svc, world, kc, acme):
+    admin = _as(acme, "kc-admin", Role.ADMIN)
+    member = world.users[acme.id]["kc-member"]
+    await svc.create(admin, "departman")
+    await svc.create(admin, "finans", parent="departman")
+    await svc.create(admin, "muhasebe", parent="departman/finans")
+    await svc.create(admin, "departmanlar")                          # önek değil yol: dokunulmaz
+    await svc.add_member(admin, "departman/finans/muhasebe", member.id)
+    aid = await _assistant(world, acme, ("departman/finans/muhasebe", "departmanlar"))
+    async with world(acme.id) as uow:
+        cid = await uow.collections.create("Bütçe", None, ("departman", "satis"))
+    with pytest.raises(AppError) as exc:
+        await svc.delete(admin, "departman/finans", force=False)
+    assert exc.value.code == "group_in_use"
+    assert {"field": "subgroups", "issue": "1"} in exc.value.details
+    assert {"field": "members", "issue": "1"} in exc.value.details
+    assert {"field": "assistants", "issue": "1"} in exc.value.details
+    assert {"field": "collections", "issue": "0"} in exc.value.details
+    await svc.delete(admin, "departman/finans", force=True)
+    assert [g.name for g in await svc.list(admin)] == ["departman", "departmanlar"]
+    assert world.assistants[aid][1].allowed_groups == ("departmanlar",)
+    assert world.collections[cid].allowed_groups == ("departman", "satis")
+    assert world.users[acme.id]["kc-member"].groups == ()
+    assert world.audit[-1][3]["subgroups"] == ["departman/finans/muhasebe"]
+
+
+async def test_subgroup_path_depth_and_reserved_names(svc, world, kc, acme):
+    admin = _as(acme, "kc-admin", Role.ADMIN)
+    world.group_depth_max = 2
+    await svc.create(admin, "lokasyon")
+    assert (await svc.create(admin, "istanbul", parent="lokasyon")).name == "lokasyon/istanbul"
+    assert [(g.name, g.parent) for g in await svc.list(admin)] == [("lokasyon", None),
+                                                                  ("lokasyon/istanbul", "lokasyon")]
+    assert await _code(svc.create(admin, "kadikoy", parent="lokasyon/istanbul")) == "group_too_deep"
+    assert await _code(svc.create(admin, "ankara", parent="yok")) == "group_not_found"
+    assert await _code(svc.create(admin, "members", parent="lokasyon")) == "validation_error"
+    assert await _code(svc.create(admin, "a/b")) == "validation_error"
+    assert await _code(svc.create(admin, "istanbul", parent="lokasyon")) == "group_exists"
+
+
+async def test_parent_role_change_counts_subgroup_members(svc, world, kc, acme):
+    """Üst grubun rolü alt gruba iner: kişi alt gruptaysa üst grubun rollerini değiştiremez (K4)."""
+    admin = _as(acme, "kc-admin", Role.ADMIN)
+    await svc.create(admin, "ekip")
+    await svc.create(admin, "alt", parent="ekip")
+    await kc.add_member("acme", "ekip/alt", "kc-admin")
+    await _role(kc, "ekip", Perm.CHAT_USE)
+    assert await _code(svc.set_roles(admin, "ekip", ["ekip"])) == "self_access_change"
 
 
 async def test_delete_in_use_group_needs_confirmation_and_clears_projection(svc, world, kc, acme):

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import type { GroupSso } from "../types"
 import { GroupSsoSection } from "./group-sso"
 
-const GROUP = { name: "finans", roles: [] }
+const GROUP = { name: "finans", parent: null, roles: [] }
 const MAPPER = ["platform.sso.view", "platform.sso.groups", "platform.groups.manage", "platform.users.view"]
 
 function stub(

@@ -46,9 +46,16 @@ class FakeKeycloak:
         rep.pop("attributes")
         return rep
 
+    def _path(self, gid: str) -> str:
+        g = self.groups[gid]
+        return f"{self._path(g['parent'])}/{g['name']}" if g.get("parent") else f"/{g['name']}"
+
+    def _children(self, parent: str | None) -> list[str]:
+        return [g for g, rep in self.groups.items() if rep.get("parent") == parent]
+
     def _group_rep(self, gid: str, full: bool) -> dict:
-        g = {"id": gid, "name": self.groups[gid]["name"], "path": f"/{self.groups[gid]['name']}",
-             "subGroupCount": 0, "subGroups": []}
+        g = {"id": gid, "name": self.groups[gid]["name"], "path": self._path(gid),
+             "subGroupCount": len(self._children(gid)), "subGroups": []}
         if full:
             g |= {"attributes": {}, "realmRoles": [], "clientRoles": (
                 {"hisar-portal": sorted(self.group_roles.get(gid, ()))} if self.group_roles.get(gid) else {})}
@@ -106,20 +113,27 @@ class FakeKeycloak:
             if tail == "groups":
                 return httpx.Response(200, json=[self._group_rep(g, False) for g, rs in self.group_roles.items()
                                                  if name in rs])
-        if rest == "/groups" and method == "GET":
+        if rest.startswith("/group-by-path/"):
+            wanted = "/" + rest.removeprefix("/group-by-path/")
+            found = next((g for g in self.groups if self._path(g) == wanted), None)
+            if found is None:
+                return httpx.Response(404, json={"error": "Group path does not exist"})
+            return httpx.Response(200, json=self._group_rep(found, True))
+        if rest == "/groups" and method == "GET":              # yalnızca kök gruplar (alt gruplar children'da)
             full = params.get("briefRepresentation") == "false"
-            found = [g for g in self.groups if "search" not in params or self.groups[g]["name"] == params["search"]]
-            return httpx.Response(200, json=[self._group_rep(g, full) for g in found])
+            return httpx.Response(200, json=[self._group_rep(g, full) for g in self._children(None)])
         if rest == "/groups" and method == "POST":
-            if any(g["name"] == body["name"] for g in self.groups.values()):
-                return httpx.Response(409, json={"errorMessage": "Top level group named exists."})
-            gid = str(uuid.uuid4())
-            self.groups[gid] = {"name": body["name"]}
-            return httpx.Response(201, headers={"Location": f"{request.url}/{gid}"})
+            return self._create_group(None, body["name"], request)
         if rest.startswith("/groups/"):
             gid, _, tail = rest.removeprefix("/groups/").partition("/")
-            if tail == "" and method == "DELETE":
-                self.groups.pop(gid), self.members.pop(gid, None), self.group_roles.pop(gid, None)
+            if tail == "children" and method == "GET":
+                return httpx.Response(200, json=[self._group_rep(g, True) for g in self._children(gid)])
+            if tail == "children" and method == "POST":
+                return self._create_group(gid, body["name"], request)
+            if tail == "" and method == "DELETE":                # alt gruplarıyla birlikte (Keycloak)
+                doomed = [g for g in self.groups if self._path(g).startswith(self._path(gid) + "/")] + [gid]
+                for g in doomed:
+                    self.groups.pop(g), self.members.pop(g, None), self.group_roles.pop(g, None)
                 return httpx.Response(204)
             if tail == "members":
                 return httpx.Response(200, json=[{"id": u, "username": u} for u in sorted(self.members.get(gid, ()))])
@@ -164,6 +178,13 @@ class FakeKeycloak:
         if rest.startswith("/identity-provider/instances/sso-acme"):
             return self._idp(method, rest.removeprefix("/identity-provider/instances/sso-acme"), body)
         return httpx.Response(500, json={"error": f"beklenmeyen çağrı {method} {rest}"})
+
+    def _create_group(self, parent: str | None, name: str, request: httpx.Request) -> httpx.Response:
+        if any(self.groups[g]["name"] == name for g in self._children(parent)):
+            return httpx.Response(409, json={"errorMessage": "Sibling group named exists."})
+        gid = str(uuid.uuid4())
+        self.groups[gid] = {"name": name, "parent": parent}
+        return httpx.Response(201, headers={"Location": f"{request.url}/{gid}"})
 
     def _idp(self, method: str, tail: str, body) -> httpx.Response:
         if self.idp is None:
@@ -263,6 +284,29 @@ async def test_group_crud_membership_and_roles(ops, kc):
     assert await ops.user_groups("acme", "kc-ayse") == ()
     await ops.delete_group("acme", "finans")
     assert await ops.group("acme", "finans") is None and await ops.list_groups("acme") == []
+
+
+async def test_group_tree_by_path(ops, kc):
+    """YT3 K4: alt grup üst grubun children'ına, ad tam yol (baştaki / yok); silme alt gruplarla."""
+    await ops.create_group("acme", "departman")
+    await ops.create_group("acme", "departman/finans")
+    await ops.create_group("acme", "departman/finans/muhasebe")
+    await ops.create_group("acme", "finans")                               # kökte aynı ad: ayrı grup
+    with pytest.raises(AppError) as exc:
+        await ops.create_group("acme", "yok/alt")
+    assert exc.value.code == "group_not_found"
+    with pytest.raises(AppError) as exc:
+        await ops.create_group("acme", "departman/finans")
+    assert exc.value.code == "group_exists"
+    assert [g.name for g in await ops.list_groups("acme")] == [
+        "departman", "departman/finans", "departman/finans/muhasebe", "finans"]
+    assert (await ops.group("acme", "departman/finans")).parent == "departman"
+    await ops.add_member("acme", "departman/finans/muhasebe", "kc-ayse")
+    assert await ops.user_groups("acme", "kc-ayse") == ("departman/finans/muhasebe",)
+    assert await ops.group_members("acme", "departman/finans") == []          # doğrudan üyeler
+    await ops.delete_group("acme", "departman/finans")
+    assert [g.name for g in await ops.list_groups("acme")] == ["departman", "finans"]
+    assert await ops.user_groups("acme", "kc-ayse") == ()
 
 
 async def test_unknown_group_is_404(ops):

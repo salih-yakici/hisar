@@ -14,9 +14,10 @@ from datetime import datetime
 from uuid import UUID
 
 from hisar_core.errors import AppError
+from hisar_core.resource_access import effective_groups
+from modules.platform.contract import is_group_path
 
 TOKEN_PREFIX = "hes_"
-_GROUP = re.compile(r"[a-z0-9][a-z0-9_-]{0,40}")
 
 
 @dataclass(frozen=True)
@@ -55,13 +56,15 @@ def clean_visitor(user_id: str | None, name: str | None) -> tuple[str | None, st
 
 def clean_groups(groups: list[str] | None) -> tuple[tuple[str, ...], bool]:
     """Müşteri arka ucunun verdiği kullanıcı grupları. None → kısıtsız (API anahtarı gibi: bağlı
-    koleksiyonların hepsi); liste (boş dahil) → yalnızca bu grupların gördüğü bağlı koleksiyonlar."""
+    koleksiyonların hepsi); liste (boş dahil) → yalnızca bu grupların gördüğü bağlı koleksiyonlar. Grup adı yol
+    (`departman/finans`); oturum üst yollarıyla açılmış hâlini taşır (YT3 K4: kurumun imzaladığı grup da ağaçta)."""
     if groups is None:
         return (), False
-    cleaned = tuple(dict.fromkeys(g.strip().lower() for g in groups))
-    if len(cleaned) > 20 or not all(_GROUP.fullmatch(g) for g in cleaned):
-        raise AppError("validation_error", 422, "Gruplar küçük harf, rakam, - ve _ ile; en fazla 20")
-    return cleaned, True
+    cleaned = tuple(dict.fromkeys(g.strip().lower().strip("/") for g in groups))
+    if len(cleaned) > 20 or not all(is_group_path(g) for g in cleaned):
+        raise AppError("validation_error", 422,
+                       "Gruplar küçük harf, rakam, - ve _ ile; alt grup / ile (departman/finans); en fazla 20")
+    return effective_groups(cleaned), True
 
 
 def clean_ttl(ttl_s: int | None, max_ttl_s: int) -> int:

@@ -2122,7 +2122,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Groups */
+        /**
+         * List Groups
+         * @description Ağacın bütün grupları, yola göre sıralı (üst grup alt gruplarından önce).
+         */
         get: operations["list_groups_settings_groups_get"];
         put?: never;
         /** Create Group */
@@ -2143,7 +2146,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Group */
+        /**
+         * Delete Group
+         * @description Grup alt gruplarıyla birlikte silinir; asistan ve koleksiyonların kademe listelerinden yolu ve alt yolları
+         *     aynı işlemde çıkar. Kaynağın tek kullanır grubuysa 409 `group_sole_access` (silme kaynağı herkese açardı).
+         */
         delete: operations["delete_group_settings_groups__name__delete"];
         options?: never;
         head?: never;
@@ -6687,16 +6694,32 @@ export interface components {
         };
         /** GroupCreateIn */
         GroupCreateIn: {
-            /** Name */
+            /**
+             * Name
+             * @description Tek segment; alt grup için `parent`
+             */
             name: string;
+            /**
+             * Parent
+             * @description Üst grubun yolu; verilirse grup onun altında açılır (group_depth_max)
+             */
+            parent?: string | null;
         };
         /** GroupOut */
         GroupOut: {
-            /** Name */
+            /**
+             * Name
+             * @description Grubun ağaçtaki yolu (departman/finans); kök grupta adı
+             */
             name: string;
             /**
+             * Parent
+             * @description Üst grubun yolu; kök grupta yok
+             */
+            parent: string | null;
+            /**
              * Roles
-             * @description Gruba verilen kurum rollerinin anahtarları
+             * @description Gruba verilen kurum rollerinin anahtarları (üst grubun rolleri de iner)
              */
             roles: string[];
         };
@@ -14206,7 +14229,7 @@ export interface operations {
     delete_group_settings_groups__name__delete: {
         parameters: {
             query?: {
-                /** @description Üyesi / rolü olan grubu da sil (K8 onayı) */
+                /** @description Üyesi, rolü, alt grubu ya da kaynak kullanımı olan grubu da sil (onay; kayıtlardaki yollar temizlenir) */
                 force?: boolean;
             };
             header?: never;

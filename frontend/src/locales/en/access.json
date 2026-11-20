@@ -17,7 +17,7 @@
   "“{{name}}” grubu silinsin mi?": "Delete the “{{name}}” group?",
   "Grup Keycloak'tan silinir; üyeler bu gruptan gelen izinleri en geç 5 dakikada kaybeder.": "The group is deleted from Keycloak; members lose the permissions it granted within 5 minutes.",
   "Grupta {{members}} üye ve {{roles}} rol var. Yine de silmek için onayla.": "The group has {{members}} members and {{roles}} roles. Confirm to delete it anyway.",
-  "Bu grup {{assistants}} asistanın ve {{collections}} koleksiyonun erişim listesinde. Önce o listelerden çıkar, sonra sil.": "This group is on the access list of {{assistants}} agents and {{collections}} collections. Remove it from those lists first, then delete it.",
+  "Bu grup {{assistants}} asistanın ve {{collections}} koleksiyonun tek erişim grubu; silinirse onlar herkese açılır. Önce erişimlerini değiştir.": "This group is the only access group of {{assistants}} agents and {{collections}} collections; deleting it would open them to everyone. Change their access first.",
   "Grubu sil": "Delete group",
   "Gruptaki herkes gruba verilen rollerin izinlerini alır.": "Everyone in the group gets the permissions of the group's roles.",
   "Üye eklemek ya da çıkarmak için grupları yönetme yetkin olmalı.": "You need permission to manage groups to add or remove members.",

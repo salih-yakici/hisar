@@ -18,6 +18,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import IntEnum
+from typing import Protocol
 
 GROUP_SEPARATOR = "/"
 
@@ -92,3 +93,23 @@ RESOURCES: dict[str, Resource] = {
     "connection": Resource("connections", "mcp_connections", ("allowed_groups",)),
     "voice": Resource("voice", "voice_profiles", ("allowed_groups",)),
 }
+
+
+class GroupReferences(Protocol):
+    """Bir kaynak türünün kayıtlarındaki grup yolları (K6, grup silme): sahibi modül kendi tablosunda uygular (B1),
+    platform aynı işlemde çağırır. `path` silinen grup; alt yolları (`path/…`) da kapsar."""
+
+    kind: str                           # RESOURCES anahtarı
+
+    async def count(self, path: str) -> int:
+        """Herhangi bir kademesinde ağaçtan bir grup geçen kayıt sayısı."""
+        ...
+
+    async def sole_use(self, path: str) -> int:
+        """Kullanır listesi yalnızca bu ağacın gruplarından oluşan kayıt: temizlikte liste boşalır, boş liste
+        kurumdaki herkes demektir (erişim genişler) — grup silinmeden önce kaydın erişimi değiştirilmeli."""
+        ...
+
+    async def remove(self, path: str) -> int:
+        """Ağacın yollarını bütün kademelerden çıkarır; değişen kayıt sayısı."""
+        ...

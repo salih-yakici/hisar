@@ -40,7 +40,7 @@ describe("K4 arayüz karşılığı (karar sunucuda)", () => {
   })
 
   it("grubun izinleri rollerinden gelir", () => {
-    const g = { name: "finans", roles: ["finans", "yok"] }
+    const g = { name: "finans", parent: null, roles: ["finans", "yok"] }
     expect(groupPermissions(g, [role()]).sort()).toEqual(role().permissions.sort())
   })
 })

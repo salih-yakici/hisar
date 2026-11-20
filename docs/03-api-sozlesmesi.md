@@ -160,8 +160,8 @@ GET    /settings/roles/{key}/assignments         → {users: [User], groups: [ad
 PUT    /settings/roles/{key}/users/{user_id}     → User (kurum rolü kişiye)                     (users.manage)
 DELETE /settings/roles/{key}/users/{user_id}     → User                                         (users.manage)
 
-GET    /settings/groups                          → [{name, roles: [anahtar]}]                   (users.view)
-POST   /settings/groups  {name}                  → 201 Group                                    (groups.manage)
+GET    /settings/groups                          → [{name, parent, roles: [anahtar]}]           (users.view)
+POST   /settings/groups  {name, parent?}         → 201 Group                                    (groups.manage)
 DELETE /settings/groups/{name}?force=false       → 204                                          (groups.manage)
 GET    /settings/groups/{name}/members           → [User]                                       (users.view)
 PUT    /settings/groups/{name}/members/{user_id} → User                                         (groups.manage)
@@ -181,17 +181,25 @@ GET    /users/{id}/access                        → {roles, groups, permissions
   `role_permissions_max` (`role_permission_limit`). Kurumda en çok `tenant_roles_max` kurum rolü
   (`role_limit_reached`). Aynı `key` → `role_exists`. Role: `{key, name, display_name, description, system,
   permissions}`.
-- Grup adı `^[a-z0-9][a-z0-9_-]{0,40}$`, realm'de tekil (`group_exists`); en çok `tenant_groups_max`
-  (`group_limit_reached`). Olmayan grup `group_not_found`; olmayan rol ya da kişi `not_found`.
+- **Grup ağacı (YT3 K4):** grup Keycloak alt grubudur; `name` baştaki `/` olmadan tam yol (`departman/finans`),
+  uçlarda `{name}` bu yol (`/settings/groups/departman/finans/members`; `/` kodlanmaz). Oluştururken `name` tek
+  segment `^[a-z0-9][a-z0-9_-]{0,40}$`, `parent` üst grubun yolu (yoksa kök grup; üst grup yoksa
+  `group_not_found`); alt grupta `members`, `roles`, `sso` ayrılmış ad (`validation_error`); tam yol en çok 200
+  karakter, en çok `group_depth_max` düzey (`group_too_deep`, 422). Aynı üst grupta aynı ad `group_exists`; kurumda en
+  çok `tenant_groups_max` grup, alt gruplar dahil (`group_limit_reached`). Üst gruba verilen rol ve kaynak kademesi
+  alt gruplara iner (kişinin etkin grupları üst yollarıyla açılır). Yeniden adlandırma / taşıma yok. Var olan düz
+  gruplar kök gruptur. Olmayan grup `group_not_found`; olmayan rol ya da kişi `not_found`.
 - **Yetki yükseltme yasağı (K4):** konan / çıkarılan izinler, verilen / alınan rolün ya da grubun izinleri
   (kapsadıklarıyla) işlemi yapanın etkin izinlerinde olmalı (`permission_not_held`, `details[].issue` =
   izin). Kişi kendi kurum rolünü, grup üyeliğini ve üyesi olduğu grubun rollerini değiştiremez, o grubu
   silemez (`self_access_change`).
 - **Silme (K8):** kişide ya da grupta kullanılan rol `force=true` olmadan silinmez (`role_in_use`,
-  `details`: `users`, `groups` sayıları; ekran sayıyı gösterip onay ister). Üyesi ya da rolü olan grup
-  aynı şekilde (`group_in_use`, `details`: `members`, `roles`). Asistan ya da koleksiyon erişim listesinde
-  adı geçen grup `force` ile de silinmez (`group_in_acl`, `details`: `assistants`, `collections`): önce
-  listeden çıkarılır (erişim listeleri YT3'e kadar grup adıyla çalışır).
+  `details`: `users`, `groups` sayıları; ekran sayıyı gösterip onay ister). Grup alt gruplarıyla birlikte silinir
+  (YT3): ağaçta üye, rol, alt grup ya da kaynak kullanımı varsa `force=true` olmadan silinmez (`group_in_use`,
+  `details`: `members`, `roles`, `subgroups`, `assistants`, `collections`); onaylanınca asistan ve koleksiyonların
+  kademe listelerinden yolu ve alt yolları aynı işlemde çıkar. Kullanır listesi yalnızca bu ağacın gruplarından
+  oluşan kaynak varsa `force` ile de silinmez (`group_sole_access`, `details` aynı alanlarla): liste boşalınca
+  kaynak kurumdaki herkese açılırdı; önce kaynağın erişimi değiştirilir. K4 ağacın bütün gruplarına uygulanır.
 - **Etkisi (K5):** değişiklik kişinin oturumuna en geç 5 dakikada (belirteç yenilenince), yeni girişte hemen
   yansır; `users.permissions` / `users.groups` izdüşümü işlemle yazılır. Her değişiklik denetim kaydında
   (`role.created|updated|deleted|granted|revoked`, `group.created|deleted|member_added|member_removed|
@@ -1285,8 +1293,9 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `role_limit_reached` | 409 | Kurumun rol sınırı (`tenant_roles_max`) dolu (YT2 K6) |
 | `group_limit_reached` | 409 | Kurumun grup sınırı (`tenant_groups_max`) dolu (YT2 K6) |
 | `role_in_use` | 409 | Silinmek istenen rol kişilerde / gruplarda; onayla (`force=true`) silinir (`details`: `users`, `groups` sayıları; YT2 K8) |
-| `group_in_use` | 409 | Silinmek istenen grupta üye ya da rol var; onayla (`force=true`) silinir (`details`: `members`, `roles` sayıları; YT2 K8) |
-| `group_in_acl` | 409 | Grup bir asistanın ya da koleksiyonun erişim listesinde; önce listeden çıkarılır (`details`: `assistants`, `collections` sayıları; YT2 K8) |
+| `group_in_use` | 409 | Silinmek istenen grubun ağacında üye, rol, alt grup ya da kaynak kullanımı var; onayla (`force=true`) silinir, kayıtlardaki yollar temizlenir (`details`: `members`, `roles`, `subgroups`, `assistants`, `collections` sayıları; YT2 K8, YT3) |
+| `group_sole_access` | 409 | Grup (ya da alt grubu) bazı asistan / koleksiyonların tek kullanır grubu; silinirse kaynak herkese açılırdı, `force` ile de silinmez — önce kaynağın erişimi değiştirilir (`details`: `assistants`, `collections` sayıları; YT3) |
+| `group_too_deep` | 422 | Yeni grubun yolu `group_depth_max` düzeyi aşıyor (YT3 K4, K11) |
 | `collection_name_taken` | 409 | Kiracıda aynı adlı koleksiyon var |
 | `collection_limit_reached` | 409 | `collections_per_tenant` dolu |
 | `assistant_limit_reached` | 409 | `assistants_per_tenant` dolu |

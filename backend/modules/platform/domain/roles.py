@@ -44,10 +44,39 @@ class TenantRole:
 
 @dataclass(frozen=True)
 class TenantGroup:
-    """Kurum realm'inin grubu; `roles` gruba verilmiş bileşik roller (yalnızca kurum rolleri)."""
+    """Kurum realm'inin grubu; `name` ağaçtaki yolu (YT3 K4), `roles` gruba verilmiş bileşik roller (yalnızca kurum
+    rolleri; üst grubun rolleri Keycloak'ta alt gruba da iner)."""
 
     name: str
     roles: tuple[str, ...] = ()
+
+    @property
+    def parent(self) -> str | None:
+        return self.name.rpartition("/")[0] or None
+
+
+# Alt grup segmentinde ayrılmış adlar: grup yolu uç adresinde (`/settings/groups/{yol}/members/...`) karışmasın
+RESERVED_SEGMENTS = frozenset({"members", "roles", "sso"})
+
+
+def in_tree(name: str, root: str) -> bool:
+    """`name` kökü `root` olan ağaçta mı (kendisi ya da alt grubu; önek değil, yol segmenti)."""
+    return name == root or name.startswith(f"{root}/")
+
+
+def group_path(parent: str | None, name: str, depth_max: int) -> str:
+    """Yeni grubun yolu: ad tek segment (bugünkü desen), üst grubun altında; derinlik `group_depth_max` (YT3 K11),
+    tam yol biçimi ve uzunluğu sözleşmede (`normalize_groups`)."""
+    if "/" in name or (parent and name in RESERVED_SEGMENTS):
+        raise AppError("validation_error", 422, "Grup adı tek parça olmalı; alt grup için üst grubu seç")
+    path = f"{parent.strip('/')}/{name}" if parent else name
+    require_group_depth(path, depth_max)
+    return path
+
+
+def require_group_depth(path: str, depth_max: int) -> None:
+    if path.count("/") + 1 > depth_max:
+        raise AppError("group_too_deep", 422, f"Grup ağacı en fazla {depth_max} düzey")
 
 
 @dataclass(frozen=True)

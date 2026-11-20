@@ -19,8 +19,7 @@ from hisar_core.errors import AppError
 from hisar_core.jobs import Job, Jobs
 from hisar_core.limits import Limit
 from hisar_core.org_token import OrgToken
-
-_GROUP = re.compile(r"[a-z0-9][a-z0-9_-]{0,40}")     # ACL grup adı (anahtar üst verisi)
+from hisar_core.resource_access import effective_groups
 
 
 class TenantLimits(Protocol):
@@ -51,12 +50,13 @@ class ApiKeyIdentity:
     @property
     def user_groups(self) -> tuple[str, ...]:
         """Anahtarın kullanıcı grupları (ACL): `metadata.user_groups` yalnızca master key'le yazılır (portal sohbet,
-        görev, "Arama dene" anahtarı); biçim denetlenir, en çok 20. Grubu olmayan anahtar: boş (yalnızca herkese açık
+        görev, gömme, "Arama dene" anahtarı); biçim denetlenir, en çok KEY_GROUPS_MAX, üst yollarıyla açılır (YT3 K4:
+        harness çağıranı ve arama süzgeci etkin gruplarla). Grubu olmayan anahtar: boş (yalnızca herkese açık
         belgeler). Kurum ve gruplar iç uçlarda istek gövdesinden değil buradan okunur (SG F0)."""
         raw = self.metadata.get("user_groups")
         if not isinstance(raw, list):
             return ()
-        return tuple(g for g in raw if isinstance(g, str) and _GROUP.fullmatch(g))[:20]
+        return effective_groups(g for g in raw[:KEY_GROUPS_MAX] if isinstance(g, str) and is_group_path(g))
 
     @property
     def needs_org_token(self) -> bool:
@@ -304,15 +304,26 @@ def notify_job(tenant_id: UUID, kind: str, ref: str, user_id: UUID | None = None
 
 
 # --- Kullanıcı grupları (ADR-015): koleksiyon erişimi ve SSO eşlemesi de aynı kuralı kullanır -----------------
-GROUP_PATTERN = r"^[a-z0-9][a-z0-9_-]{0,40}$"
+# Grup adı ağaçtaki yoludur (YT3 K4): segment başına bugünkü desen, en çok 8 segment (group_depth_max tavanı), tam yol
+# en çok GROUP_PATH_MAX karakter, baştaki `/` yok (Keycloak tam yolundan atılır). Var olan düz gruplar kök gruptur.
+GROUP_SEGMENT = r"[a-z0-9][a-z0-9_-]{0,40}"
+GROUP_PATTERN = rf"^{GROUP_SEGMENT}(/{GROUP_SEGMENT}){{0,7}}$"
+GROUP_PATH_MAX = 200
 MAX_GROUPS = 20
+# Anahtar üst verisindeki gruplar: kişinin grupları + yöneticinin genişlettiği koleksiyon grupları (açılmadan önce)
+KEY_GROUPS_MAX = 200
+
+
+def is_group_path(name: str) -> bool:
+    return len(name) <= GROUP_PATH_MAX and re.fullmatch(GROUP_PATTERN, name) is not None
 
 
 def normalize_groups(groups: list[str] | tuple[str, ...], max_count: int = MAX_GROUPS) -> tuple[str, ...]:
     """Biçim ve sayı: kaynağın kademe listesinde `resource_groups_max` (YT3 K11), kişinin gruplarında MAX_GROUPS."""
     unique = tuple(dict.fromkeys(groups))
-    if len(unique) > max_count or any(not re.fullmatch(GROUP_PATTERN, g) for g in unique):
-        raise AppError("validation_error", 422, f"Gruplar en fazla {max_count}, biçim {GROUP_PATTERN}")
+    if len(unique) > max_count or not all(is_group_path(g) for g in unique):
+        raise AppError("validation_error", 422,
+                       f"Gruplar en fazla {max_count}; yol en fazla {GROUP_PATH_MAX} karakter, biçim {GROUP_PATTERN}")
     return unique
 
 

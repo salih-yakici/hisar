@@ -3,7 +3,7 @@ LiteLLM yönetimi / kullanım / koruma, e-posta, DNS, kendi tabloları ve kirac�
 bilir."""
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from datetime import date, datetime
 from typing import Any, Protocol
@@ -13,8 +13,8 @@ from hisar_core.identity import Role
 from hisar_core.jobs import Events, Jobs
 from hisar_core.limits import Limit, LimitsService
 from hisar_core.permissions import Perm
+from hisar_core.resource_access import GroupReferences
 from modules.conversations.contract import QuestionSettings
-from modules.knowledge.contract import CollectionListing
 from modules.platform.contract import (
     Approvals,
     DayUsage,
@@ -390,7 +390,7 @@ class PlatformUnit(Protocol):
     jobs: Jobs
     events: Events
     assistants: AssistantLookup
-    collections: CollectionListing          # YT2 K8: erişim listesinde adı geçen grup silinmez
+    group_references: Sequence[GroupReferences]     # YT3 K6: grup silmede sayım / temizlik (RESOURCES sahipleri)
     general_assistant: GeneralAssistantLookup
     questions: QuestionSettings
 

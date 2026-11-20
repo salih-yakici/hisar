@@ -9,6 +9,7 @@ from uuid import UUID
 
 from hisar_core.identity import Role
 from hisar_core.permissions import Perm, expand, permissions_for_role
+from hisar_core.resource_access import effective_groups
 
 PORTAL_CHAT_PURPOSE = "portal-chat"
 # Portalın kullanıcısız işi (değerlendirme koşusu; SG F2 K3): sohbet anahtarı gibi, kurum belirteci istenmez
@@ -54,7 +55,7 @@ class User:
     subject: str
     email: str
     role: Role
-    groups: tuple[str, ...]
+    groups: tuple[str, ...]           # doğrudan üyelikler (grup yolu; Keycloak izdüşümü, YT3 K4)
     # Etkin izinler (YT; Keycloak'ın izdüşümü, kapsananlar dahil). Oturumu olmayan kararlar buna bakar, role değil.
     permissions: frozenset[str] | None = None
 
@@ -65,6 +66,12 @@ class User:
 
     def can(self, permission: Perm) -> bool:
         return permission.value in self.effective_permissions
+
+    @property
+    def access_groups(self) -> tuple[str, ...]:
+        """Erişim kararının grupları (YT3 K4): üyelikler üst yollarıyla açılmış. Oturumu olmayan kararlar (görev
+        sahibi) bunu kullanır; oturumdakiler kurum belirtecinden aynı açmayla gelir."""
+        return effective_groups(self.groups)
 
 
 @dataclass(frozen=True)

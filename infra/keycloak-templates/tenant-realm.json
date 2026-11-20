@@ -61,7 +61,7 @@
          "config": {"claim.name": "tenant_id", "claim.value": "{{tenant_id}}", "jsonType.label": "String",
                     "access.token.claim": "true", "id.token.claim": "true", "introspection.token.claim": "true"}},
         {"name": "groups", "protocol": "openid-connect", "protocolMapper": "oidc-group-membership-mapper",
-         "config": {"claim.name": "groups", "full.path": "false", "access.token.claim": "true",
+         "config": {"claim.name": "groups", "full.path": "true", "access.token.claim": "true",
                     "id.token.claim": "true", "introspection.token.claim": "true"}},
         {"name": "permissions", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-client-role-mapper",
          "config": {"usermodel.clientRoleMapping.clientId": "hisar-portal", "claim.name": "permissions",
