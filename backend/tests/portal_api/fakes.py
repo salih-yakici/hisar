@@ -553,7 +553,9 @@ class _FakeUoW:
         self.collections = _FakeCollections(world, tenant_id)
         self.documents = _FakeDocuments(world, tenant_id)
         self.assistants = _FakeAssistants(world, tenant_id)
-        self.group_references = (_FakeAssistantGroupRefs(world, tenant_id), _FakeCollectionGroupRefs(world, tenant_id))
+        self.group_references = (_FakeAssistantGroupRefs(world, tenant_id), _FakeCollectionGroupRefs(world, tenant_id),
+                                 _FakeConnectionGroupRefs(world, tenant_id))
+        self.voices = _FakeVoiceAccess(world, tenant_id)
         self.guardrails = _FakeGuardrails(world, tenant_id)
         self.embeds = _FakeEmbeds(world, tenant_id)
         self.catalog_templates = _FakeCatalogTemplates(world, tenant_id)
@@ -756,6 +758,11 @@ class _FakeMcp:
         t, c = self._w.mcp[connection_id]
         self._w.mcp[connection_id] = (t, replace(c, status=status, review_note=note, reviewed_at=_now()))
 
+    async def set_allowed_groups(self, connection_id, groups):
+        from dataclasses import replace
+        t, c = self._w.mcp[connection_id]
+        self._w.mcp[connection_id] = (t, replace(c, allowed_groups=tuple(groups)))
+
     async def set_server_id(self, connection_id, server_id):
         from dataclasses import replace
         t, c = self._w.mcp[connection_id]
@@ -942,6 +949,26 @@ class _FakeCollectionGroupRefs(_FakeGroupRefs):
 
     def _store(self, changed):
         self._w.collections.update(changed)
+
+
+class _FakeConnectionGroupRefs(_FakeGroupRefs):
+    kind = "connection"
+
+    def _records(self):
+        return {i: c for i, (t, c) in self._w.mcp.items() if t == self._t}
+
+    def _store(self, changed):
+        self._w.mcp.update({i: (self._t, c) for i, c in changed.items()})
+
+
+class _FakeVoiceAccess:
+    """VoiceAccess (YT3 K9): testin koyduğu gruba kısıtlı sesler (`world.voice_groups`: kimlik → gruplar)."""
+
+    def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
+        self._w, self._t = world, tenant_id
+
+    async def groups(self):
+        return dict(self._w.__dict__.get("voice_groups", {}).get(self._t, {}))
 
 
 class _FakeAssistants:

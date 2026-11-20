@@ -337,3 +337,23 @@ def test_sealed_rules_join_platform_section_only_for_sealed():
     env = Environment(date(2026, 10, 14), "api")
     assert "Gizli içerik" in compose(harness, "", "Görev.", env, sealed=True)
     assert "Gizli içerik" not in compose(harness, "", "Görev.", env)
+
+
+# --- YT3 K9: gruba kısıtlı kurulu ajan -------------------------------------------------------------------------
+async def test_restricted_agent_resolves_only_for_its_group_and_is_hidden_from_catalog():
+    agent = replace(_installed({"imza": "Hisar"}), allowed_groups=("destek",))
+    got = await _source(agent).resolve(TENANT, "destek", None)
+    assert got.allowed_groups == ("destek",)                             # çözümleme kuralı çağırana uygular
+    assert await _source(agent).describe(TENANT, "destek") is None       # katalogda yok (studio gibi)
+    sources = AgentSources((_source(agent),))
+    member = replace(PORTAL_USER, user_groups=("destek", "destek/ikinci-hat"))
+    for caller, ok in ((member, True), (replace(PORTAL_USER, user_groups=("satis",)), False),
+                       (replace(PORTAL_USER, manager=True), True), (CALLER, False)):     # CALLER: API anahtarı
+        runner = AgentRunner(ScriptedModel(answer("Merhaba.")), Limits(), Search(), Library(), ConcurrencyGate(),
+                             Store(), PLATFORM, sources=sources, model_context=lambda role: 16384)
+        if ok:
+            assert (await runner.handle(caller, body(model="agent:destek"))).body["model"] == "agent:destek"
+        else:
+            with pytest.raises(AppError) as e:
+                await runner.handle(caller, body(model="agent:destek"))
+            assert e.value.code == "assistant_not_found", caller

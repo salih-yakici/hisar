@@ -70,6 +70,10 @@ class MarketplaceStore(Protocol):
 
     async def remove_installation(self, tenant_id: UUID, slug: str) -> bool: ...
 
+    async def set_access(self, tenant_id: UUID, slug: str, groups: tuple[str, ...], actor: str) -> Installation:
+        """Kullanır grupları + denetim `installation.access` aynı transaction'da (değiştiyse). Yoksa not_found."""
+        ...
+
     # Harness'in yüzü (MP adım 4): kurulu ajan + mühürlü içerik (pazaryeri bayrağı serviste)
     async def agents(self, tenant_id: UUID, *, name: str | None, sort: str, descending: bool, limit: int,
                      offset: int) -> list[InstalledAgent]: ...

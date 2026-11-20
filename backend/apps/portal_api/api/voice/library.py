@@ -1,6 +1,7 @@
-"""Ses kütüphanesi (SES S4a, ADR-088 eki): kurum sesleri. Okuma kurum üyesi; oluşturma, rıza bağlantısı, onay, askı,
-geri çekme ve kullanım geçmişi (S4b) owner/admin. Kurallar voice modülünde (`VoiceLibrary`; dört göz orada).
-Önizleme onay bekleyen sesi de seslendirir (yalnızca yönetici, yalnızca portal)."""
+"""Ses kütüphanesi (SES S4a, ADR-088 eki): kurum sesleri. Okuma kurum üyesi (yalnızca kullanabildiği sesler, YT3 K9);
+oluşturma, rıza bağlantısı, onay, askı, geri çekme, erişim ve kullanım geçmişi (S4b) owner/admin. Kurallar voice
+modülünde (`VoiceLibrary`, `may_use_voice`; dört göz orada). Önizleme onay bekleyen sesi de seslendirir (yalnızca
+yönetici, yalnızca portal)."""
 from __future__ import annotations
 
 from datetime import datetime
@@ -12,14 +13,16 @@ from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
 from apps.portal_api.api.platform.security import current_principal
+from apps.portal_api.api.schemas import UseAccessIn
 from apps.portal_api.api.voice.detect import SynthesisOut, people, synthesis_out
 from apps.portal_api.dependencies import get_scope
 from apps.portal_api.wiring.transaction import PgTenantScope
-from apps.portal_api.wiring.voice import get_library, get_speech, get_voice_caller
+from apps.portal_api.wiring.voice import get_library, get_speech, get_voice_caller, voice_identity
+from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
 from modules.platform.contract import ApiKeyIdentity
-from modules.voice.contract import Speech, SpeechRequest, VoiceDraft, VoiceLibrary, VoiceProfile
+from modules.voice.contract import Speech, SpeechRequest, VoiceDraft, VoiceLibrary, VoiceProfile, may_use_voice
 
 router = APIRouter(prefix="/voice/library")
 
@@ -56,6 +59,7 @@ class VoiceProfileOut(BaseModel):
     requested_by_me: bool       # dört göz: oluşturan onaylayamaz (ekranda düğme yerine açıklama)
     kind: str = "clone"         # clone (rızalı kişi sesi) · designed (tasarlanmış yapay ses)
     gender: str | None = None   # tasarlanmış seste kadin · erkek
+    allowed_groups: list[str] = Field(default_factory=list)   # portalda kullanabilen gruplar (YT3 K9); boş = herkes
 
 
 class LinkOut(BaseModel):
@@ -74,7 +78,8 @@ def _out(v: VoiceProfile, principal: Principal) -> VoiceProfileOut:
                            allowed_keys=list(v.allowed_keys), requested_by=v.requested_by, approved_by=v.approved_by,
                            sample_seconds=v.sample_seconds, created_at=v.created_at, updated_at=v.updated_at,
                            approved_at=v.approved_at, revoked_at=v.revoked_at, consent=consent,
-                           requested_by_me=v.requested_by == principal.subject, kind=v.kind, gender=v.gender)
+                           requested_by_me=v.requested_by == principal.subject, kind=v.kind, gender=v.gender,
+                           allowed_groups=list(v.allowed_groups))
 
 
 def _draft(body: VoiceIn) -> VoiceDraft:
@@ -86,9 +91,14 @@ def _admin(principal: Principal) -> Principal:
     return principal
 
 
+def _usable(principal: Principal, v: VoiceProfile) -> bool:
+    """Kişinin kullanabildiği ses (YT3 K9); yönetici bütün sesleri görür."""
+    return may_use_voice(v.allowed_groups, v.allowed_keys, voice_identity(principal, ""))
+
+
 @router.get("", response_model=list[VoiceProfileOut])
 async def list_voices(principal: Principal = Depends(current_principal), library: VoiceLibrary = Depends(get_library)):
-    return [_out(v, principal) for v in await library.list(principal.tenant_id)]
+    return [_out(v, principal) for v in await library.list(principal.tenant_id) if _usable(principal, v)]
 
 
 @router.post("", response_model=VoiceProfileOut, status_code=201)
@@ -100,13 +110,25 @@ async def create(body: VoiceIn, principal: Principal = Depends(current_principal
 @router.get("/{voice_id}", response_model=VoiceProfileOut)
 async def get(voice_id: UUID, principal: Principal = Depends(current_principal),
               library: VoiceLibrary = Depends(get_library)):
-    return _out(await library.get(principal.tenant_id, voice_id), principal)
+    voice = await library.get(principal.tenant_id, voice_id)
+    if not _usable(principal, voice):
+        raise AppError("not_found", 404, "Ses bulunamadı")      # varlığı sızmaz
+    return _out(voice, principal)
 
 
 @router.put("/{voice_id}", response_model=VoiceProfileOut)
 async def update(voice_id: UUID, body: VoiceIn, principal: Principal = Depends(current_principal),
                  library: VoiceLibrary = Depends(get_library)):
     updated = await library.update(_admin(principal).tenant_id, voice_id, _draft(body), principal.subject)
+    return _out(updated, principal)
+
+
+@router.put("/{voice_id}/access", response_model=VoiceProfileOut)
+async def set_access(voice_id: UUID, body: UseAccessIn, principal: Principal = Depends(current_principal),
+                     library: VoiceLibrary = Depends(get_library)):
+    """Kullanabilen gruplar (YT3 K9): grubu dışındaki kişi sesi seçemez, seslendiremez, sesli görüşmede kullanamaz;
+    API anahtarı yalnızca adı listede açıkça yazılıysa. Boş = voice.use taşıyan herkes."""
+    updated = await library.set_access(_admin(principal).tenant_id, voice_id, body.allowed_groups, principal.subject)
     return _out(updated, principal)
 
 

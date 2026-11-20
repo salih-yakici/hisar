@@ -22,6 +22,7 @@ from hisar_core.errors import AppError
 from modules.connections.adapters.litellm_mcp import LiteLLMMcp
 from modules.connections.ports import ApiBridge, McpGateway, OAuthFlows, OAuthServer
 from modules.connections.services.api_connections_service import ApiConnectionsService
+from modules.connections.services.connection_access import ConnectionAccessService
 from modules.connections.services.mcp_service import McpService
 from modules.connections.services.oauth_flow import McpOAuthFlow
 from modules.connections.services.tool_rules_service import ToolRulesService
@@ -84,6 +85,10 @@ def get_mcp_service(request: Request, scope: PgTenantScope = Depends(get_scope),
     s = get_portal_settings()
     return McpService(scope, gateway, resolver, request.app.state.mcp_catalog, s.mcp_dev_host_set,
                       oauth, box, s.mcp_oauth_redirect_uri)
+
+
+def get_connection_access(scope: PgTenantScope = Depends(get_scope)) -> ConnectionAccessService:
+    return ConnectionAccessService(scope)
 
 
 def get_mcp_links(scope: PgTenantScope = Depends(get_scope),

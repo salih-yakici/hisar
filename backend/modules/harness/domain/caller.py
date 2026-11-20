@@ -1,6 +1,8 @@
 from dataclasses import dataclass, field, replace
 from uuid import UUID
 
+from hisar_core.resource_access import Grants, Level, level
+
 
 @dataclass(frozen=True)
 class CallerKey:
@@ -66,6 +68,21 @@ class CallerKey:
     def narrows_by_groups(self) -> bool:
         """Bağlı koleksiyonlar çağıranın gruplarıyla kesişir: portal kullanıcısı (ve görevi), grup verilmiş gömme."""
         return self.acts_as_user or (self.is_embed and self.embed_restricted)
+
+    def may_use(self, allowed_groups: tuple[str, ...]) -> bool:
+        """Gruba kısıtlı ürünün kullanır kuralı (AY; YT3 K1, K9): asistan, kurulu ajan, bağlantı. Boş liste herkes.
+        Portal sohbeti ve kullanıcının görevi: grubu (etkin, alt gruplar dahil) kesişen kişi ya da yönetici
+        (`content.view_all`); gömmede kurumun imzaladığı oturumun grubu; API anahtarında kapalı (K1 a: anahtarın
+        kullanıcısı yok — çözümlemenin anahtara eklediği koleksiyon grupları burada sayılmaz). Alt asistan
+        çağıranın (son kullanıcının) anahtarıyla aynı kurala girer."""
+        if not allowed_groups:
+            return True
+        grants = Grants(allowed_groups)
+        if self.acts_as_user:                # portal sohbeti ve kullanıcının görevi (OT O1)
+            return level(self.user_groups, grants, Level.USE if self.manager else None) is not None
+        if self.is_embed:
+            return self.embed_restricted and level(self.user_groups, grants) is not None
+        return False
 
     def __repr__(self) -> str:  # anahtar loglara/izlere sızmasın
         return f"CallerKey(tenant_id={self.tenant_id}, team_id={self.team_id}, alias={self.alias!r})"

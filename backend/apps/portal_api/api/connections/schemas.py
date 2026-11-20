@@ -136,6 +136,7 @@ class McpConnectionOut(BaseModel):
     kind: Literal["mcp", "api"] = "mcp"                    # api: REST API, köprü üzerinden (ADR-051)
     identity_mode: Literal["tenant", "user", "mixed"] = "tenant"   # ADR-072
     linked_users: int | None = None                                # kullanıcı / karma kipte bağlı kişi sayısı
+    allowed_groups: list[str] = Field(default_factory=list)        # kullanabilen gruplar (YT3 K9); boş = herkes
 
 
 class ApiParamIn(BaseModel):

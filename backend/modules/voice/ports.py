@@ -142,6 +142,10 @@ class VoiceStore(Protocol):
 
     async def delete(self, tenant_id: UUID, voice_id: UUID, expected: tuple[str, ...], actor: str) -> None: ...
 
+    async def set_access(self, tenant_id: UUID, voice_id: UUID, groups: tuple[str, ...], actor: str) -> VoiceProfile:
+        """Kullanır grupları + denetim `voice.access` (değiştiyse) aynı transaction'da. Yoksa not_found."""
+        ...
+
     async def open_consent(self, tenant_id: UUID, voice_id: UUID, consent_id: UUID, secret_hash: bytes,
                            phrase: str, version: str, expires_at: datetime, actor: str) -> None:
         """Öncekiler expired; ses consent_pending."""

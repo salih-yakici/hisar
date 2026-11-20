@@ -273,3 +273,27 @@ async def test_sso_attribute_rules_and_values_keep_each_other(svc, world, kc, ac
     assert await _code(svc.set_sso(admin, "satis", rules=[[]])) == "validation_error"
     assert await _code(svc.set_sso(admin, "satis")) == "validation_error"
     assert await _code(svc.set_sso(admin, "satis", rules=[], values=[])) == "validation_error"
+
+
+async def _connection(world, acme, groups):
+    async with world(acme.id) as uow:
+        cid = await uow.mcp.create("crm", "CRM", None, "https://crm.example.com", "cloud", "h_crm", None, None)
+        await uow.mcp.set_allowed_groups(cid, groups)
+    return cid
+
+
+async def test_connection_groups_are_counted_guarded_and_cleaned(svc, world, acme):
+    """YT3 adım 7: bağlantının kullanır grupları da sayılır; tek erişim grubuysa silinmez, değilse onayla temizlenir."""
+    admin = _as(acme, "kc-admin", Role.ADMIN)
+    await svc.create(admin, "satis")
+    await svc.create(admin, "bolge", parent="satis")
+    cid = await _connection(world, acme, ("satis/bolge",))
+    assert await _code(svc.delete(admin, "satis", force=True)) == "group_sole_access"
+    async with world(acme.id) as uow:
+        await uow.mcp.set_allowed_groups(cid, ("satis/bolge", "destek"))
+    with pytest.raises(AppError) as exc:
+        await svc.delete(admin, "satis", force=False)
+    assert exc.value.code == "group_in_use" and {"field": "connections", "issue": "1"} in exc.value.details
+    await svc.delete(admin, "satis", force=True)
+    async with world(acme.id) as uow:
+        assert (await uow.mcp.get(cid)).allowed_groups == ("destek",)

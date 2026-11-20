@@ -223,6 +223,7 @@ class VoiceProfile:
     consent: ConsentState | None = None
     kind: str = "clone"                      # clone (rızalı kişi sesi) · designed (modelin ürettiği yapay ses)
     gender: str | None = None                # tasarlanmış seste kadin · erkek
+    allowed_groups: tuple[str, ...] = ()     # portalda kullanabilen gruplar (YT3 K9); boş = voice.use taşıyan herkes
 
 
 @dataclass(frozen=True)
@@ -299,6 +300,11 @@ class VoiceLibrary(Protocol):
         """Sesin son seslendirmeleri (S4b; yeniden eskiye). Ses yoksa not_found."""
         ...
 
+    async def set_access(self, tenant_id: UUID, voice_id: UUID, groups: list[str], actor: str) -> VoiceProfile:
+        """Kullanır grupları (YT3 K9; çağıranda voice.library.manage): boş = herkes, en çok `resource_groups_max`;
+        denetim `voice.access`. Kural `may_use_voice`."""
+        ...
+
 
 @dataclass(frozen=True)
 class DesignCandidate:
@@ -352,6 +358,11 @@ class Speech(Protocol):
 
     async def voices(self, caller: ApiKeyIdentity) -> list[Voice]:
         """Hazır sesler + çağıranın kullanabileceği onaylı kurum sesleri (S4)."""
+        ...
+
+    async def usable(self, caller: ApiKeyIdentity, voice: str) -> bool:
+        """Ses çağırana açık mı (YT3 K9): hazır ses (katalog adı) her zaman; kurum sesi (kimlik) `may_use_voice`,
+        yoksa False. Geçerlilik ve durum (onay, askı) seslendirmede ayrıca denetlenir."""
         ...
 
     async def normalize(self, caller: ApiKeyIdentity, text: str) -> Normalized:

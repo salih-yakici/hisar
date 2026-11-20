@@ -18,6 +18,7 @@ from modules.harness.contract import ConfigSchema
 from modules.marketplace.contract import Installation, InstallationRemoved, InstalledAgent, PackageCard
 from modules.marketplace.domain.package import schema_from
 from modules.marketplace.ports import CatalogRow
+from modules.platform.contract import AuditLogFor
 
 _LATEST = """
     SELECT DISTINCT ON (p.id) p.id, p.slug, p.visibility, p.kind, pub.name AS publisher, v.version, v.name,
@@ -29,18 +30,20 @@ _LATEST = """
      WHERE (CAST(:slug AS text) IS NULL OR p.slug = :slug)
      ORDER BY p.id, v.version DESC"""
 _INSTALL = ("i.id, i.slug, p.slug AS package, i.version, i.config, i.status, i.installed_by, i.created_at, "
-            "i.updated_at")
+            "i.updated_at, i.allowed_groups")
 
 
 _AGENTS = """
     SELECT i.id, i.slug, v.name, v.description, p.slug AS package, i.version, p.kind, p.hide_tools, i.config, i.status,
-           v.config_schema, v.sealed_content, i.created_at, i.updated_at
+           v.config_schema, v.sealed_content, i.created_at, i.updated_at, i.allowed_groups
       FROM installations i
       JOIN agent_packages p ON p.id = i.package_id
       JOIN package_versions v ON v.package_id = i.package_id AND v.version = i.version
      WHERE i.tenant_id = :t AND (CAST(:slug AS text) IS NULL OR i.slug = :slug)
        AND (CAST(:name AS text) IS NULL
             OR strpos(translate(lower(v.name), 'ı', 'i'), translate(lower(:name), 'ı', 'i')) > 0)"""
+# Harness kataloğu (Agent Protocol arama / sayım): gruba kısıtlı kurulu ajan listelenmez (YT3 K9; studio gibi)
+_CATALOG = " AND cardinality(i.allowed_groups) = 0"
 _AGENT_SORT = {"name": "v.name", "created_at": "i.created_at", "updated_at": "i.updated_at"}
 
 
@@ -56,20 +59,21 @@ def _row(r) -> CatalogRow:
 
 def _installation(r) -> Installation:
     return Installation(r.id, r.slug, r.package, r.version, _json(r.config), r.status, r.installed_by, r.created_at,
-                        r.updated_at)
+                        r.updated_at, tuple(r.allowed_groups))
 
 
 def _agent(r) -> InstalledAgent:
     return InstalledAgent(r.id, r.slug, r.name, r.description, r.package, r.version, r.kind, bool(r.hide_tools),
                           _json(r.config), r.status, schema_from(_json(r.config_schema)), r.sealed_content,
-                          r.created_at, r.updated_at)
+                          r.created_at, r.updated_at, tuple(r.allowed_groups))
 
 
 class PgMarketplaceStore:
     def __init__(self, sessions: async_sessionmaker[AsyncSession],
-                 events: Callable[[AsyncSession], Events] | None = None) -> None:
+                 events: Callable[[AsyncSession], Events] | None = None, audit: AuditLogFor | None = None) -> None:
         # events: oturuma bağlı olay yayımcısı (kaldırma olayı veriyle aynı transaction'da; MP adım 4b)
-        self._sessions, self._events = sessions, events
+        # audit: denetim kaydı (erişim değişikliği veriyle aynı transaction'da; platform sözleşmesi)
+        self._sessions, self._events, self._audit = sessions, events, audit
 
     async def packages(self, tenant_id: UUID) -> list[CatalogRow]:
         async with tenant_session(self._sessions, tenant_id) as s:
@@ -143,17 +147,38 @@ class PgMarketplaceStore:
                 await self._events(s).publish(InstallationRemoved(tenant_id, removed, slug))
         return removed is not None
 
+    async def set_access(self, tenant_id: UUID, slug: str, groups: tuple[str, ...], actor: str) -> Installation:
+        if self._audit is None:
+            raise RuntimeError("denetim kaydı bağlanmadı (PgMarketplaceStore audit)")
+        async with tenant_session(self._sessions, tenant_id) as s:
+            row = (await s.execute(text("""
+                UPDATE installations i SET allowed_groups = :g, updated_at = now()
+                  FROM installations old
+                 WHERE i.tenant_id = :t AND i.slug = :s AND old.tenant_id = i.tenant_id AND old.id = i.id
+                RETURNING i.id, old.allowed_groups AS before"""),
+                {"t": tenant_id, "s": slug, "g": list(groups)})).first()
+            if row is None:
+                raise AppError("not_found", 404, "Bulunamadı")
+            if tuple(row.before) != groups:
+                await self._audit(s, tenant_id).append("installation.access", resource=str(row.id),
+                                                       actor_type="user",
+                                                       detail={"by": actor, "old_groups": list(row.before),
+                                                               "groups": list(groups)})
+        found = await self.installation(tenant_id, slug)
+        assert found is not None
+        return found
+
     async def agents(self, tenant_id: UUID, *, name: str | None, sort: str, descending: bool, limit: int,
                      offset: int) -> list[InstalledAgent]:
         order = f"{_AGENT_SORT[sort]} {'DESC' if descending else 'ASC'}, i.slug"
         async with tenant_session(self._sessions, tenant_id) as s:
-            rows = await s.execute(text(f"{_AGENTS} ORDER BY {order} LIMIT :lim OFFSET :off"),
+            rows = await s.execute(text(f"{_AGENTS}{_CATALOG} ORDER BY {order} LIMIT :lim OFFSET :off"),
                                    {"t": tenant_id, "slug": None, "name": name, "lim": limit, "off": offset})
             return [_agent(r) for r in rows]
 
     async def count_agents(self, tenant_id: UUID, name: str | None) -> int:
         async with tenant_session(self._sessions, tenant_id) as s:
-            return int((await s.execute(text(f"SELECT count(*) FROM ({_AGENTS}) x"),
+            return int((await s.execute(text(f"SELECT count(*) FROM ({_AGENTS}{_CATALOG}) x"),
                                         {"t": tenant_id, "slug": None, "name": name})).scalar_one())
 
     async def agent(self, tenant_id: UUID, slug: str) -> InstalledAgent | None:

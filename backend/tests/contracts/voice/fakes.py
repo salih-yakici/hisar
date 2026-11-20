@@ -64,7 +64,7 @@ class FakeVoiceStore:
         return VoiceProfile(v["id"], v["name"], v["description"], v["owner_name"], v["status"],
                             tuple(v["allowed_keys"]), v["requested_by"], v["approved_by"], v["sample_seconds"],
                             v["created_at"], v["updated_at"], v["approved_at"], v["revoked_at"], consent,
-                            v.get("kind", "clone"), v.get("gender"))
+                            v.get("kind", "clone"), v.get("gender"), tuple(v.get("allowed_groups", ())))
 
     def _record(self, tenant_id, v):
         from modules.voice.ports import VoiceRecord
@@ -155,6 +155,13 @@ class FakeVoiceStore:
         del self.voices[(tenant_id, voice_id)]
         self.consents = {k: c for k, c in self.consents.items() if not (k[0] == tenant_id
                                                                          and c["voice_id"] == voice_id)}
+
+    async def set_access(self, tenant_id, voice_id, groups, actor):
+        v = self._get(tenant_id, voice_id)
+        if tuple(v.get("allowed_groups", ())) != tuple(groups):
+            self.audit.append(("voice.access", voice_id, actor))
+        v["allowed_groups"] = tuple(groups)
+        return self._profile(tenant_id, v)
 
     async def open_consent(self, tenant_id, voice_id, consent_id, secret_hash, phrase, version, expires_at, actor):
         v = self._get(tenant_id, voice_id)

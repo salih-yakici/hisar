@@ -32,6 +32,7 @@ from modules.studio.contract import (
     TenantSkill,
     WaitPhrase,
 )
+from modules.voice.contract import VoiceAccess
 
 
 class AssistantRepository(Protocol):
@@ -212,7 +213,7 @@ class StudioUnit(Protocol):
     """Kiracı bağlamlı tek transaction: studio tabloları + denetim / onay / iş kuyruğu / olaylar (platform) + kısıtlar.
     Bileşimin kiracı işlemi sağlar (M6 K3: aynı transaction, modül yalnızca bunu görür). Diğer modüllerin verisi
     sahiplerinin dar okuma sözleşmeleriyle: `collections` (knowledge), `mcp` (connections), `evals` (evaluation),
-    `users` (platform)."""
+    `users` (platform), `voices` (voice: kurum seslerinin kullanır grupları)."""
     assistants: AssistantRepository
     skills: SkillRepository
     publish_rules: PublishRulesRepository
@@ -229,6 +230,7 @@ class StudioUnit(Protocol):
     evals: EvalRecords
     users: Members
     workload: AssistantWorkload
+    voices: VoiceAccess
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 

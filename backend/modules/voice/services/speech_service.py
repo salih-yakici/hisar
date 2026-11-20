@@ -22,6 +22,7 @@ from modules.voice.contract import (
     Transcript,
     TranscriptionRequest,
     Voice,
+    may_use_voice,
 )
 from modules.voice.domain.lexicon import whisper_prompt
 from modules.voice.domain.normalize import normalize as to_spoken
@@ -70,6 +71,14 @@ class SpeechService:
             return presets
         clones = [_clone(r) for r in await self._library.approved(caller.tenant_id) if _allowed(r, caller)]
         return presets + clones
+
+    async def usable(self, caller: ApiKeyIdentity, voice: str) -> bool:
+        try:
+            voice_id = UUID(voice)
+        except ValueError:
+            return True             # hazır ses (katalog adı): grup kısıtı yok; geçerliliği seslendirmede
+        record = await self._library.record(caller.tenant_id, voice_id) if self._library else None
+        return record is not None and _allowed(record, caller)
 
     async def normalize(self, caller: ApiKeyIdentity, text: str) -> Normalized:
         check_text(text, await self._limits.get(caller.tenant_id, Limit.TTS_INPUT_CHARS))
@@ -184,11 +193,9 @@ class SpeechService:
 
 
 def _allowed(record: VoiceRecord, caller: ApiKeyIdentity) -> bool:
-    """Portal üyesi (anahtar meta verisinde kişi; yalnızca master key yazar) her zaman; API anahtarı, liste doluysa
-    yalnızca listedeki adla (portalda görünen ad: LiteLLM takma adı "<kurum>/<ad>"ın ad kısmı)."""
-    keys = record.profile.allowed_keys
-    alias = caller.alias or ""
-    return not keys or bool(caller.metadata.get("user")) or alias.split("/", 1)[-1] in keys
+    """Kullanır kuralı (YT3 K9, `may_use_voice`): portal kişisi ses grupsuzsa ya da grubu kesişiyorsa; API anahtarı
+    anahtar listesiyle (gruplu seste yalnızca adı açıkça listedeyse)."""
+    return may_use_voice(record.profile.allowed_groups, record.profile.allowed_keys, caller)
 
 
 def _clone(record: VoiceRecord) -> Voice:

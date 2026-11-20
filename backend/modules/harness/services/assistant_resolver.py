@@ -7,7 +7,6 @@ from dataclasses import replace
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
-from hisar_core.resource_access import Grants, Level, level
 from modules.harness.contract import ResolvedAgent
 from modules.harness.domain.agent import requested_collections
 from modules.harness.domain.assistant import (
@@ -81,7 +80,7 @@ class AssistantResolver:
                 await self._sources.resolve(tenant, slug, None)
         else:
             stored = await self._studio(tenant, slug, channel, delegate, environment)
-        if stored is None or not _may_use(caller, stored.allowed_groups):
+        if stored is None or not caller.may_use(stored.allowed_groups):
             raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
         if stored.archived:                      # AR: arşivdeki asistan hiçbir kanalda (alt asistan dahil) çalışmaz
             raise AppError("assistant_archived", 409, "Bu asistan arşivde")
@@ -142,17 +141,3 @@ class AssistantResolver:
         wanted = tuple(s for s in dict.fromkeys(selected) if s not in self._skills)
         return {**self._skills, **(await self._store.tenant_skills(tenant, wanted) if wanted else {})}
 
-
-def _may_use(caller: CallerKey, allowed_groups: tuple[str, ...]) -> bool:
-    """Gruba kısıtlı asistan (AY; YT3 kademe kuralı): portal sohbet anahtarında yönetici ya da grubu kesişen
-    kullanıcı; gömmede kurumun imzaladığı oturumun grubu; API anahtarında kapalı (K1 a: anahtarın kullanıcısı yok).
-    Alt asistan da bu kuralla çağıranın (son kullanıcının) anahtarıyla çözülür; değerlendirme yöneticinin portal
-    anahtarıyla gelir."""
-    if not allowed_groups:
-        return True
-    grants = Grants(allowed_groups)
-    if caller.acts_as_user:                  # portal sohbeti ve kullanıcının görevi (OT O1)
-        return level(caller.user_groups, grants, Level.USE if caller.manager else None) is not None
-    if caller.is_embed:
-        return caller.embed_restricted and level(caller.user_groups, grants) is not None
-    return False

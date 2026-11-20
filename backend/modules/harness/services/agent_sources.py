@@ -136,7 +136,8 @@ class MarketplaceAgentSource:
         if canary:                                  # cevapta görülürse talimat sızmış demektir (çıktı denetimi)
             definition = replace(definition, system_prompt=f"{definition.system_prompt}\n\n[iç işaret: {canary}]")
         return ResolvedAgent(f"{self.prefix}:{got.slug}", got.name, None, definition, collections, snapshot,
-                             values, got.config_schema, sealed=sealed, hide_tools=got.hide_tools, canary=canary)
+                             values, got.config_schema, sealed=sealed, hide_tools=got.hide_tools, canary=canary,
+                             allowed_groups=got.allowed_groups)
 
     def _snapshot(self, package: str, selected: tuple[str, ...], own: Mapping[str, dict]) -> dict:
         """Paketin skill'leri (mühürlü içerikten) + seçili platform skill'leri: yayın sürümü gibi sabit kopya."""
@@ -158,8 +159,9 @@ class MarketplaceAgentSource:
         return await self._agents.count(tenant_id, name)
 
     async def describe(self, tenant_id: UUID, ident: str) -> AgentInfo | None:
+        """Katalogdaki gibi (YT3 K9): gruba kısıtlı kurulu ajan katalogda yok — studio asistanıyla aynı."""
         got = await self._agents.get(tenant_id, ident)
-        return self._info(got) if got else None
+        return self._info(got) if got and not got.allowed_groups else None
 
     def _info(self, a: InstalledAgent) -> AgentInfo:
         return AgentInfo(f"{self.prefix}:{a.slug}", a.name, a.description, a.version, a.created_at, a.updated_at,

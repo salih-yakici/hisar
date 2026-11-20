@@ -22,7 +22,7 @@ class DependenciesService:
         connections = {}
         for c in await uow.mcp.list():
             tools = {t.name: t.schema_hash for t in await uow.mcp.catalog(c.id)}
-            connections[c.slug] = Connection(c.status, tuple(c.write_tools), tools)
+            connections[c.slug] = Connection(c.status, tuple(c.write_tools), tools, tuple(c.allowed_groups))
         peers = {}
         for a in assistants:
             published = (await uow.assistants.version(a.id, a.published_version)
@@ -30,7 +30,8 @@ class DependenciesService:
             peers[a.slug] = Peer(published is not None,
                                  tuple(d.assistant for d in published.definition.delegates) if published else (),
                                  use_groups(a.grants))
-        return TenantState(connections, frozenset(await available_skills(uow, self._skills)), peers)
+        return TenantState(connections, frozenset(await available_skills(uow, self._skills)), peers,
+                           dict(await uow.voices.groups()))
 
     async def _issues(self, uow, a: Assistant, state: TenantState, with_evals: bool) -> list[Issue]:
         audience = use_groups(a.grants)

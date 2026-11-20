@@ -27,6 +27,7 @@ def _row(slug, visibility="public", in_audience=False, version=1, schema=SCHEMA)
 class Store:
     def __init__(self, rows):
         self.rows, self.items, self.schemas = {r.card.slug: r for r in rows}, {}, {}
+        self.owners, self.audit = {}, []         # kurulum → kurum (RLS gibi); erişim denetimi
         for r in rows:
             self.schemas[(r.card.slug, r.card.version)] = r.card.config_schema
 
@@ -43,7 +44,7 @@ class Store:
         return list(self.items.values())
 
     async def installation(self, tenant_id, slug):
-        return self.items.get(slug)
+        return self.items.get(slug) if self.owners.get(slug, tenant_id) == tenant_id else None
 
     async def count_installations(self, tenant_id):
         return len(self.items)
@@ -53,6 +54,16 @@ class Store:
             raise AppError("installation_exists", 409, "x")
         package = next(r.card.slug for r in self.rows.values() if r.package_id == package_id)
         self.items[slug] = Installation(uuid4(), slug, package, version, config, "active", actor)
+        self.owners[slug] = tenant_id
+        return self.items[slug]
+
+    async def set_access(self, tenant_id, slug, groups, actor):
+        cur = await self.installation(tenant_id, slug)
+        if cur is None:
+            raise AppError("not_found", 404, "Bulunamadı")
+        if cur.allowed_groups != groups:
+            self.audit.append(("installation.access", slug, actor, groups))
+        self.items[slug] = replace(cur, allowed_groups=groups)
         return self.items[slug]
 
     async def update_installation(self, tenant_id, slug, *, version=None, config=None, status=None):
@@ -67,7 +78,8 @@ class Store:
 
 class Limits:
     def __init__(self, enabled=1, cap=20):
-        self.values = {Limit.MARKETPLACE_ENABLED: enabled, Limit.INSTALLATIONS_PER_TENANT: cap}
+        self.values = {Limit.MARKETPLACE_ENABLED: enabled, Limit.INSTALLATIONS_PER_TENANT: cap,
+                       Limit.RESOURCE_GROUPS_MAX: 20}
 
     async def get(self, tenant_id, limit):
         return self.values[limit]

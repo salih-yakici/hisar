@@ -15,7 +15,7 @@ from hisar_core.limits import Limit
 from modules.harness.contract import ContextValidator
 from modules.marketplace.contract import Installation, InstalledAgent, PackageCard
 from modules.marketplace.ports import CatalogRow, MarketplaceStore
-from modules.platform.contract import TenantLimits
+from modules.platform.contract import TenantLimits, normalize_groups
 
 SLUG = re.compile(r"[a-z0-9][a-z0-9-]{1,62}")
 _MISSING = ("not_found", 404, "Bulunamadı")
@@ -78,6 +78,11 @@ class MarketplaceService:
         await self._require_enabled(tenant_id)
         if not await self._store.remove_installation(tenant_id, slug):
             raise AppError(*_MISSING)
+
+    async def set_access(self, tenant_id: UUID, slug: str, groups: list[str], actor: str) -> Installation:
+        await self._require_enabled(tenant_id)
+        clean = normalize_groups(groups, await self._limits.get(tenant_id, Limit.RESOURCE_GROUPS_MAX))
+        return await self._store.set_access(tenant_id, slug, clean, actor)
 
     # --- iç ------------------------------------------------------------------------------------------------
     async def _enabled(self, tenant_id: UUID) -> bool:

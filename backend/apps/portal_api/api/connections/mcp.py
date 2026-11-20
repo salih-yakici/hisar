@@ -33,8 +33,10 @@ from apps.portal_api.api.connections.schemas import (
     ToolRuleTestOut,
 )
 from apps.portal_api.api.platform.security import current_principal
+from apps.portal_api.api.schemas import UseAccessIn
 from apps.portal_api.wiring.connections import (
     get_api_connections_service,
+    get_connection_access,
     get_mcp_links,
     get_mcp_oauth,
     get_mcp_service,
@@ -46,6 +48,7 @@ from modules.connections.contract import (
     ApiConnections,
     ApiSource,
     Condition,
+    ConnectionAccess,
     McpConnection,
     McpConnections,
     McpOAuthLinks,
@@ -63,7 +66,8 @@ def _out(c: McpConnection, linked: int | None = None) -> McpConnectionOut:
                             enabled_tools=list(c.enabled_tools), write_tools=list(c.write_tools),
                             context=c.context, created_at=c.created_at, reviewed_at=c.reviewed_at,
                             kind=c.kind, identity_mode=c.identity_mode,  # type: ignore[arg-type]
-                            linked_users=linked if c.identity_mode != "tenant" else None)
+                            linked_users=linked if c.identity_mode != "tenant" else None,
+                            allowed_groups=list(c.allowed_groups))
 
 
 @router.get("/catalog", response_model=list[McpCatalogOut])
@@ -165,6 +169,14 @@ async def set_tools(connection_id: UUID, body: McpToolsIn, principal: Principal 
 async def set_context(connection_id: UUID, body: McpContextIn, principal: Principal = Depends(current_principal),
                       svc: McpConnections = Depends(get_mcp_service)):
     return _out(await svc.set_context(principal, connection_id, body.context))
+
+
+@router.put("/connections/{connection_id}/access", response_model=McpConnectionOut)
+async def set_access(connection_id: UUID, body: UseAccessIn, principal: Principal = Depends(current_principal),
+                     svc: ConnectionAccess = Depends(get_connection_access)):
+    """Kullanabilen gruplar (YT3 K9): grubu dışındaki kişinin sohbetinde / görevinde / sesli görüşmesinde bu
+    bağlantının araçları ajana verilmez; API anahtarı kanalında gruplu bağlantı kapalı. Boş = herkes."""
+    return _out(await svc.set_access(principal, connection_id, body.allowed_groups))
 
 
 @router.put("/connections/{connection_id}/credentials", response_model=McpConnectionOut)

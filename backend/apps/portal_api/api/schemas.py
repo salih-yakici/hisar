@@ -2,7 +2,7 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class EvalScoreOut(BaseModel):
@@ -189,3 +189,9 @@ class SsoConfigOut(BaseModel):
 AssistantInsightsOut.model_rebuild()
 
 
+
+
+class UseAccessIn(BaseModel):
+    """Yalnızca kullanır kademesi olan ürünlerin grupları (YT3 K1, K9: kurulu ajan, bağlantı, ses): boş liste =
+    kurumdaki herkes. Sınır `resource_groups_max` (serviste); grup yolu biçimi koleksiyon / asistan kuralıyla aynı."""
+    allowed_groups: list[str] = Field(default_factory=list, max_length=200)

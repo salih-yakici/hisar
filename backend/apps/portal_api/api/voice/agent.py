@@ -19,7 +19,7 @@ from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import get_call_keys, get_org_tokens, get_scope
 from apps.portal_api.wiring.studio import get_assistants_service, get_wait_phrase_source
 from apps.portal_api.wiring.transaction import PgTenantScope
-from apps.portal_api.wiring.voice import get_voice_limits, get_voice_tickets
+from apps.portal_api.wiring.voice import get_speech, get_voice_limits, get_voice_tickets, voice_identity
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
@@ -29,6 +29,7 @@ from modules.platform.contract import CallKeys, TenantLimits
 from modules.platform.domain.session import SessionData
 from modules.platform.services.org_tokens import OrgTokens
 from modules.studio.contract import VOICE_KINDS, WaitPhraseSource
+from modules.voice.contract import Speech
 
 router = APIRouter(prefix="/voice/agent")
 TICKET_TTL_S = 60
@@ -62,13 +63,17 @@ async def start(body: SessionIn, request: Request, principal: Principal = Depend
                 assistants=Depends(get_assistants_service), scope: PgTenantScope = Depends(get_scope),
                 keys: CallKeys = Depends(get_call_keys), tickets=Depends(get_voice_tickets),
                 limits: TenantLimits = Depends(get_voice_limits),
-                phrases: WaitPhraseSource = Depends(get_wait_phrase_source)):
+                phrases: WaitPhraseSource = Depends(get_wait_phrase_source), speech: Speech = Depends(get_speech)):
     assistant = await assistants.get(principal, body.assistant_id)          # erişemediği asistan not_found
     voice = assistant.definition.voice
     if voice is None:
         raise AppError("voice_channel_off", 409, "Bu asistanda ses kanalı kapalı; sihirbazın Yetenekler adımından aç")
     if assistant.published_version is None:
         raise AppError("assistant_not_published", 409, "Asistan henüz yayınlanmadı; sesli denemek için önce yayınla")
+    # Asistanın sesi kişiye açık olmalı (YT3 K9): yedeğe (varsayılan ses) düşmez, görüşme açılmaz
+    if not await speech.usable(voice_identity(principal, ""), voice.voice):
+        raise AppError("voice_not_allowed", 403, "Bu asistanın sesi senin grubuna açık değil; yöneticinden sesin "
+                                                 "erişimini ya da asistanın sesini değiştirmesini iste")
     async with scope(principal.tenant_id) as uow:
         tenant, team = await uow.tenants.get(), await uow.tenants.litellm_team()
     if tenant is None or team is None:

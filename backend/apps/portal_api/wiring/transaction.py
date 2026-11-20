@@ -16,6 +16,7 @@ from modules.conversations.contract import ConversationsTablesFor
 from modules.evaluation.contract import EvalRecordsFor
 from modules.harness.contract import HarnessTablesFor
 from modules.knowledge.contract import KnowledgeTablesFor
+from modules.marketplace.contract import MarketplaceTablesFor
 from modules.platform.adapters.pg_billing import PgBillingRepository
 from modules.platform.adapters.pg_guardrails import PgGuardrailRepository
 from modules.platform.adapters.pg_limit_history import PgLimitHistory
@@ -24,6 +25,7 @@ from modules.platform.adapters.pg_tenants import PgTenantRepository
 from modules.platform.adapters.pg_users import PgUserRepository
 from modules.platform.contract import ApprovalsFor, AuditLogFor, IdempotencyFor
 from modules.studio.contract import StudioTablesFor
+from modules.voice.contract import VoiceTablesFor
 
 
 class _NoJobs:
@@ -40,12 +42,20 @@ class _NoEvals:
         raise RuntimeError("değerlendirme deposu bağlanmadı (PgTenantScope evals)")
 
 
+class _NoVoices:
+    """Ses tabloları bağlanmamış kapsam (ör. depo testleri): kullanmak hatadır, sessizce düşmez."""
+
+    async def groups(self):
+        raise RuntimeError("ses tabloları bağlanmadı (PgTenantScope voice)")
+
+
 class PgTenantUnitOfWork:
     def __init__(self, session: AsyncSession, tenant_id: UUID, defaults: Mapping[Limit, int],
                  jobs_client: DBOSClient | None = None, *, audit: AuditLogFor,
                  approvals: ApprovalsFor, idempotency: IdempotencyFor, harness: HarnessTablesFor,
                  knowledge: KnowledgeTablesFor, connections: ConnectionsTablesFor, studio: StudioTablesFor,
-                 conversations: ConversationsTablesFor, evals: EvalRecordsFor | None = None) -> None:
+                 conversations: ConversationsTablesFor, evals: EvalRecordsFor | None = None,
+                 marketplace: MarketplaceTablesFor | None = None, voice: VoiceTablesFor | None = None) -> None:
         # İş, verisiyle aynı transaction'da kuyruğa girer (H17, ANAYASA §8)
         self.jobs = DbosJobs(session, jobs_client) if jobs_client is not None else _NoJobs()
         # Modüller arası olaylar (HS): her abone için bir iş, verisiyle aynı transaction'da
@@ -62,13 +72,19 @@ class PgTenantUnitOfWork:
         # studio tabloları studio sözleşmesinden (M4): asistan, sürüm, skill, yayın kuralı, kurum ayarları, gömme
         studio_tables = studio(session, tenant_id)
         self.assistants, self.embeds = studio_tables.assistants, studio_tables.embeds
-        # Grup silmede kayıtlardaki yollar (YT3 K6): her tablo sahibinin uygulaması, aynı işlemde (B1)
-        self.group_references = (studio_tables.group_refs, knowledge_tables.group_refs)
         self.catalog_templates = studio_tables.catalog_templates        # operatör şablonları (SK)
         self.guardrails = PgGuardrailRepository(session, tenant_id)
         # bağlantı tabloları connections sözleşmesinden (M3): MCP, REST API, kurum kuralları
         connections_tables = connections(session, tenant_id)
         self.mcp = connections_tables.mcp
+        # Kurum seslerinin kullanır grupları (voice sözleşmesi; studio bağımlılık uyarısı, YT3 K9)
+        voice_tables = voice(session, tenant_id) if voice is not None else None
+        self.voices = voice_tables.access if voice_tables is not None else _NoVoices()
+        # Grup silmede kayıtlardaki yollar (YT3 K6): her tablo sahibinin uygulaması, aynı işlemde (B1). Pazaryeri ve
+        # ses tabloları portalın bileşiminde bağlanır (grup silme portalda); bağlanmamış kapsamda sayılmaz.
+        self.group_references = (studio_tables.group_refs, knowledge_tables.group_refs, connections_tables.group_refs,
+                                 *((marketplace(session, tenant_id).group_refs,) if marketplace is not None else ()),
+                                 *((voice_tables.group_refs,) if voice_tables is not None else ()))
         # değerlendirme: evaluation modülü (H19), aynı transaction'da
         self.evals = evals(session, tenant_id) if evals is not None else _NoEvals()
         self.billing = PgBillingRepository(session, tenant_id)
@@ -107,8 +123,10 @@ class PgTenantScope:
                  jobs_client: DBOSClient | None = None, *, audit: AuditLogFor, approvals: ApprovalsFor,
                  idempotency: IdempotencyFor, harness: HarnessTablesFor, knowledge: KnowledgeTablesFor,
                  connections: ConnectionsTablesFor, studio: StudioTablesFor,
-                 conversations: ConversationsTablesFor, evals: EvalRecordsFor | None = None) -> None:
+                 conversations: ConversationsTablesFor, evals: EvalRecordsFor | None = None,
+                 marketplace: MarketplaceTablesFor | None = None, voice: VoiceTablesFor | None = None) -> None:
         self._sessions, self._defaults, self._jobs_client = sessions, defaults, jobs_client
+        self._marketplace, self._voice = marketplace, voice
         self._audit, self._approvals, self._evals = audit, approvals, evals
         self._idempotency, self._harness, self._knowledge = idempotency, harness, knowledge
         self._connections, self._studio, self._conversations = connections, studio, conversations
@@ -120,4 +138,5 @@ class PgTenantScope:
                                      approvals=self._approvals, idempotency=self._idempotency,
                                      harness=self._harness, knowledge=self._knowledge,
                                      connections=self._connections, studio=self._studio,
-                                     conversations=self._conversations, evals=self._evals)
+                                     conversations=self._conversations, evals=self._evals,
+                                     marketplace=self._marketplace, voice=self._voice)

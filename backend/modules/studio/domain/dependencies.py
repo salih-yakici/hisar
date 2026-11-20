@@ -23,6 +23,7 @@ class Connection:
     status: str
     write_tools: tuple[str, ...]
     tools: dict[str, str] = field(default_factory=dict)    # katalog: araç → şema özeti
+    allowed_groups: tuple[str, ...] = ()                   # kullanabilen gruplar (YT3 K9): boş = herkes
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,7 @@ class TenantState:
     connections: dict[str, Connection]
     skills: frozenset[str]                # şu an seçilebilen: platform + kurumun yayınlanmış skill'leri
     assistants: dict[str, Peer]
+    voices: dict[str, tuple[str, ...]] = field(default_factory=dict)   # gruba kısıtlı kurum sesleri (YT3 K9)
 
 
 def mock_hash(description: str | None, schema: dict | None) -> str:
@@ -47,8 +49,8 @@ def mock_hash(description: str | None, schema: dict | None) -> str:
 
 def definition_issues(own_slug: str, d: Definition, state: TenantState, target: str,
                       version: int | None = None, own_groups: tuple[str, ...] = ()) -> list[Issue]:
-    """`own_groups`: bu asistanı kullanabilen gruplar (AY; YT3 kademe birleşimi) — alt asistan daha dar gruba
-    açıksa uyarı (K3)."""
+    """`own_groups`: bu asistanı kullanabilen gruplar (AY; YT3 kademe birleşimi) — alt asistan, bağlantı ya da ses
+    daha dar gruba açıksa uyarı (K3, K9; engel değil: çalışmada kural son kullanıcıya uygulanır)."""
     out: list[Issue] = []
 
     def add(kind: str, subject: str, message: str, severity: str = WARNING) -> None:
@@ -60,6 +62,15 @@ def definition_issues(own_slug: str, d: Definition, state: TenantState, target: 
             add("connection_missing", slug, f"“{slug}” bağlantısı silinmiş; asistan bu sistemi kullanamıyor")
         elif conn.status != "approved":
             add("connection_unapproved", slug, f"“{slug}” bağlantısı onaylı değil ({conn.status})")
+        elif narrower(own_groups, conn.allowed_groups):
+            add("connection_narrower_access", slug,
+                f"“{slug}” bağlantısı yalnızca {', '.join(conn.allowed_groups)} grubuna açık; bu asistanı kullanan "
+                "diğer kişilerin sohbetinde bu sistemin araçları olmaz")
+    voice = d.voice.voice if d.voice is not None else None
+    if voice is not None and narrower(own_groups, state.voices.get(voice, ())):
+        add("voice_narrower_access", voice,
+            f"Asistanın sesi yalnızca {', '.join(state.voices[voice])} grubuna açık; diğer kişiler sesli görüşme "
+            "başlatamaz")
     live = [state.connections[s] for s in d.mcp if s in state.connections and
             state.connections[s].status == "approved"]
     writable = {t for c in live for t in c.write_tools}

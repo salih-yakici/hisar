@@ -12,10 +12,10 @@ taşımaz: mühürlü içerik yalnızca harness'in kaynağında açılır (MP ad
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import ClassVar, Protocol
+from typing import Any, ClassVar, Protocol
 from uuid import UUID
 
 from modules.harness.contract import ConfigSchema
@@ -54,6 +54,7 @@ class Installation:
     installed_by: str = ""
     created_at: datetime | None = None
     updated_at: datetime | None = None
+    allowed_groups: tuple[str, ...] = ()     # kullanabilen gruplar (YT3 K9): boş = herkes; marketplace.manage yazar
 
 
 @dataclass(frozen=True)
@@ -104,6 +105,17 @@ class Installations(Protocol):
 
     async def remove(self, tenant_id: UUID, slug: str) -> None: ...
 
+    async def set_access(self, tenant_id: UUID, slug: str, groups: list[str], actor: str) -> Installation:
+        """Kullanır grupları (YT3 K9; çağıranda marketplace.manage): boş = kurumdaki herkes, en çok
+        `resource_groups_max`. Denetim `installation.access`. Gruba kısıtlı kurulu ajan katalogda (Agent Protocol)
+        görünmez, çağrısı grubu dışındakine 404; API anahtarı kanalında kapalı."""
+        ...
+
+
+# (açık transaction, kiracı) → MarketplaceTables (.group_refs: grup silmede sayım / temizlik, YT3 K6). SQL
+# modülün adaptörlerinde; bileşimin kiracı işlemi kurar (platform grup silerken aynı işlemde).
+MarketplaceTablesFor = Callable[[Any, UUID], Any]
+
 
 class Marketplace(Catalog, Installations, Protocol):
     """Portalın pazaryeri uçlarının gördüğü tek yüzey (katalog + kurulumlar)."""
@@ -131,6 +143,7 @@ class InstalledAgent:
     sealed_content: str                # SealedBox metni; bağlamı `seal_context`
     created_at: datetime
     updated_at: datetime
+    allowed_groups: tuple[str, ...] = ()   # kullanabilen gruplar (YT3 K9); harness `CallerKey.may_use` uygular
 
     @property
     def seal_context(self) -> str:
@@ -145,4 +158,6 @@ class InstalledAgents(Protocol):
 
     async def count(self, tenant_id: UUID, name: str | None) -> int: ...
 
-    async def get(self, tenant_id: UUID, slug: str) -> InstalledAgent | None: ...
+    async def get(self, tenant_id: UUID, slug: str) -> InstalledAgent | None:
+        """Gruplu olanlar dahil (çözümleme kuralı çağırana uygular); `search` / `count` yalnızca grupsuzlar."""
+        ...

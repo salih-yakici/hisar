@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
-from modules.platform.contract import TenantLimits
+from modules.platform.contract import TenantLimits, normalize_groups
 from modules.voice.contract import ConsentLink, Synthesis, VoiceDraft, VoiceProfile
 from modules.voice.domain.library import ACTIONS, CONSENT_VERSION, clean_draft, make_token, new_phrase, require
 from modules.voice.ports import AudioObjects, SynthesisLog, VoiceStore
@@ -81,6 +81,11 @@ class VoiceLibraryService:
         keys = await self._store.media_keys(tenant_id, voice_id)
         await self._store.delete(tenant_id, voice_id, ACTIONS["delete"], actor)
         await self._objects.delete(keys)
+
+    async def set_access(self, tenant_id: UUID, voice_id: UUID, groups: list[str], actor: str) -> VoiceProfile:
+        clean = normalize_groups(groups, await self._limits.get(tenant_id, Limit.RESOURCE_GROUPS_MAX))
+        await self._record(tenant_id, voice_id)                 # yoksa not_found
+        return await self._store.set_access(tenant_id, voice_id, clean, actor)
 
     async def _move(self, tenant_id: UUID, voice_id: UUID, action: str, status: str, actor: str) -> VoiceProfile:
         return await self._store.transition(tenant_id, voice_id, ACTIONS[action], status, actor, f"voice.{status}")

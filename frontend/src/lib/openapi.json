@@ -7448,6 +7448,14 @@
       },
       "InstallationOut": {
         "properties": {
+          "allowed_groups": {
+            "description": "Kullanabilen gruplar (YT3); boş = herkes",
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Groups",
+            "type": "array"
+          },
           "assistant_id": {
             "description": "Çağrı kimliği: `agent:<kısa ad>` (sohbet, /v1/runs, Agent Protocol)",
             "title": "Assistant Id",
@@ -7958,6 +7966,13 @@
       },
       "McpConnectionOut": {
         "properties": {
+          "allowed_groups": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Groups",
+            "type": "array"
+          },
           "catalog_slug": {
             "anyOf": [
               {
@@ -14190,6 +14205,21 @@
         "title": "UsagePatternsOut",
         "type": "object"
       },
+      "UseAccessIn": {
+        "description": "Yalnızca kullanır kademesi olan ürünlerin grupları (YT3 K1, K9: kurulu ajan, bağlantı, ses): boş liste =\nkurumdaki herkes. Sınır `resource_groups_max` (serviste); grup yolu biçimi koleksiyon / asistan kuralıyla aynı.",
+        "properties": {
+          "allowed_groups": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Allowed Groups",
+            "type": "array"
+          }
+        },
+        "title": "UseAccessIn",
+        "type": "object"
+      },
       "UserAccessOut": {
         "properties": {
           "groups": {
@@ -14802,6 +14832,13 @@
       },
       "VoiceProfileOut": {
         "properties": {
+          "allowed_groups": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Groups",
+            "type": "array"
+          },
           "allowed_keys": {
             "items": {
               "type": "string"
@@ -20098,6 +20135,56 @@
         "summary": "Installation"
       }
     },
+    "/marketplace/installations/{slug}/access": {
+      "put": {
+        "description": "Kullanabilen gruplar (YT3 K9): grubu dışındaki kişi kurulu ajanı çağıramaz (404), gruplu ajan katalogda\n(Agent Protocol) görünmez, API anahtarı kanalında kapalı. Boş = herkes.",
+        "operationId": "set_access_marketplace_installations__slug__access_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UseAccessIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstallationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Access"
+      }
+    },
     "/marketplace/installations/{slug}/config": {
       "put": {
         "operationId": "configure_marketplace_installations__slug__config_put",
@@ -20635,6 +20722,57 @@
           }
         },
         "summary": "Set Context"
+      }
+    },
+    "/mcp/connections/{connection_id}/access": {
+      "put": {
+        "description": "Kullanabilen gruplar (YT3 K9): grubu dışındaki kişinin sohbetinde / görevinde / sesli görüşmesinde bu\nbağlantının araçları ajana verilmez; API anahtarı kanalında gruplu bağlantı kapalı. Boş = herkes.",
+        "operationId": "set_access_mcp_connections__connection_id__access_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UseAccessIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpConnectionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Access"
       }
     },
     "/mcp/connections/{connection_id}/credentials": {
@@ -27213,6 +27351,57 @@
           }
         },
         "summary": "Update"
+      }
+    },
+    "/voice/library/{voice_id}/access": {
+      "put": {
+        "description": "Kullanabilen gruplar (YT3 K9): grubu dışındaki kişi sesi seçemez, seslendiremez, sesli görüşmede kullanamaz;\nAPI anahtarı yalnızca adı listede açıkça yazılıysa. Boş = voice.use taşıyan herkes.",
+        "operationId": "set_access_voice_library__voice_id__access_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "voice_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Voice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UseAccessIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Access"
       }
     },
     "/voice/library/{voice_id}/approve": {

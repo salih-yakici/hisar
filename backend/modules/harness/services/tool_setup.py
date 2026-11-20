@@ -150,12 +150,15 @@ class ToolSetup:
                            question: str = "") -> tuple[dict[str, McpBinding], dict[str, McpBinding]]:
         """Asistanın onaylı bağlantılarında kurumca açılmış araçlar, **katalogdan** (ADR-048; canlı listeleme yok).
         Yazma araçları (ADR-040) yalnızca `allow_write` iken. Dönüş: (modele verilenler, yedek — `search_tools` ile
-        açılır). Araç sayısı `tools_selected_per_run`'ı aşarsa soruya anlamsal yakınlıkla seçilir."""
+        açılır). Araç sayısı `tools_selected_per_run`'ı aşarsa soruya anlamsal yakınlıkla seçilir.
+        Ajan kullanıcıyı aşmaz (YT3 K9): çağıranın kullanamadığı (grubu dışındaki) bağlantının araçları modele hiç
+        verilmez — yedekte de, aramada da yok. Her koşuda güncel kayıttan (görevde sahibin o anki grupları)."""
         if not assistant.mcp or self._mcp_directory is None or self._mcp_tools is None:
             return {}, {}
         caller = ctx.caller
         tenant = caller.tenant_id
-        servers = await self._mcp_directory.approved(tenant, assistant.mcp)
+        servers = [s for s in await self._mcp_directory.approved(tenant, assistant.mcp)
+                   if caller.may_use(s.allowed_groups)]
         if not servers:
             return {}, {}
         by_slug = {s.slug: s for s in servers}

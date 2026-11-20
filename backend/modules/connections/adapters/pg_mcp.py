@@ -14,14 +14,14 @@ from modules.connections.domain.oauth import OAuthClient
 
 _COLS = ("id, slug, name, catalog_slug, url, hosting, status, review_note, server_id, server_name, enabled_tools, "
          "created_at, reviewed_at, write_tools, context, kind, identity_mode, user_server_id, user_server_name, "
-         "catalog_subject")
+         "catalog_subject, allowed_groups")
 
 
 def _row(r) -> McpConnection:
     return McpConnection(r.id, r.slug, r.name, r.catalog_slug, r.url, r.hosting, r.status, r.review_note,
                          r.server_id, r.server_name, tuple(r.enabled_tools), r.created_at, r.reviewed_at,
                          tuple(r.write_tools), r.context, r.kind, r.identity_mode, r.user_server_id,
-                         r.user_server_name, r.catalog_subject)
+                         r.user_server_name, r.catalog_subject, tuple(r.allowed_groups))
 
 
 class PgMcpRepository:
@@ -69,6 +69,11 @@ class PgMcpRepository:
             UPDATE mcp_connections SET enabled_tools = :tools, write_tools = :w, updated_at = now()
              WHERE tenant_id = :t AND id = :i"""),
             {"t": self._t, "i": connection_id, "tools": list(tools), "w": list(write_tools)})
+
+    async def set_allowed_groups(self, connection_id: UUID, groups: tuple[str, ...]) -> None:
+        await self._s.execute(text("""
+            UPDATE mcp_connections SET allowed_groups = :g, updated_at = now() WHERE tenant_id = :t AND id = :i"""),
+            {"t": self._t, "i": connection_id, "g": list(groups)})
 
     async def set_server_id(self, connection_id: UUID, server_id: str) -> None:
         await self._s.execute(text("""

@@ -8,6 +8,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
+from hisar_core.resource_access import Grants, Level, level
 from modules.connections.contract import McpConnection
 from modules.connections.ports import ConnectionsScope, McpGateway
 from modules.connections.services.oauth_flow import user_server
@@ -19,9 +20,12 @@ class McpLinks:
 
     async def mine(self, actor: Principal) -> list[tuple[McpConnection, datetime | None]]:
         """Bağlı hesaplarım (KK3, her rol): onaylı kullanıcı / karma kip bağlantılar ve kullanıcının bağlanma
-        zamanı (bağlı değilse None). Belirteç ve süresi görünmez (geçit yeniler)."""
+        zamanı (bağlı değilse None). Belirteç ve süresi görünmez (geçit yeniler). Kullanamadığı (grubu dışındaki,
+        YT3 K9) bağlantı listede yok: aracı ona hiç verilmez, hesap bağlamak anlamsız."""
+        manager = Level.USE if actor.can(Perm.CONTENT_VIEW_ALL) else None
         async with self._scope(actor.tenant_id) as uow:
-            connections = [c for c in await uow.mcp.list() if c.identity_mode != "tenant" and c.status == "approved"]
+            connections = [c for c in await uow.mcp.list() if c.identity_mode != "tenant" and c.status == "approved"
+                           and level(actor.groups, Grants(c.allowed_groups), manager) is not None]
             links = await uow.mcp.links_of(actor.subject)
         return [(c, links.get(c.id)) for c in connections]
 

@@ -129,6 +129,7 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "GET /marketplace/installations/{slug}": (Perm.MARKETPLACE_VIEW,),
     "PUT /marketplace/installations/{slug}/config": (Perm.MARKETPLACE_MANAGE,),
     "POST /marketplace/installations/{slug}/upgrade": (Perm.MARKETPLACE_MANAGE,),
+    "PUT /marketplace/installations/{slug}/access": (Perm.MARKETPLACE_MANAGE,),
     "GET /marketplace/packages": (Perm.MARKETPLACE_VIEW,),
     "GET /marketplace/packages/{package}": (Perm.MARKETPLACE_VIEW,),
     # /mcp
@@ -142,6 +143,7 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "POST /mcp/connections": (Perm.CONNECTIONS_MANAGE,),
     "DELETE /mcp/connections/{connection_id}": (Perm.CONNECTIONS_MANAGE,),
     "PATCH /mcp/connections/{connection_id}": (Perm.CONNECTIONS_MANAGE,),
+    "PUT /mcp/connections/{connection_id}/access": (Perm.CONNECTIONS_MANAGE,),
     "PUT /mcp/connections/{connection_id}/credentials": (Perm.CONNECTIONS_MANAGE,),
     "DELETE /mcp/connections/{connection_id}/oauth": (Perm.CONNECTIONS_LINK,),
     "POST /mcp/connections/{connection_id}/oauth/revoke-all": (Perm.CONNECTIONS_MANAGE,),
@@ -308,6 +310,7 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "DELETE /voice/library/{voice_id}": (Perm.VOICE_LIBRARY_MANAGE,),
     "GET /voice/library/{voice_id}": (Perm.VOICE_USE,),
     "PUT /voice/library/{voice_id}": (Perm.VOICE_LIBRARY_MANAGE,),
+    "PUT /voice/library/{voice_id}/access": (Perm.VOICE_LIBRARY_MANAGE,),
     "POST /voice/library/{voice_id}/approve": (Perm.VOICE_LIBRARY_MANAGE,),
     "POST /voice/library/{voice_id}/invite": (Perm.VOICE_LIBRARY_MANAGE,),
     "POST /voice/library/{voice_id}/preview": (Perm.VOICE_LIBRARY_MANAGE,),

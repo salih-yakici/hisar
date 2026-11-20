@@ -12,7 +12,8 @@ from modules.connections.contract import CatalogTool, Condition, McpServer, Tool
 from modules.platform.contract import AuditLogFor
 
 _APPROVED = text("""
-    SELECT slug, name, server_name, write_tools, context, catalog_slug, identity_mode, user_server_name
+    SELECT slug, name, server_name, write_tools, context, catalog_slug, identity_mode, user_server_name,
+           allowed_groups
       FROM mcp_connections
      WHERE tenant_id = :t AND status = 'approved' AND slug = ANY(:slugs)
      ORDER BY slug
@@ -50,7 +51,7 @@ class PgToolCatalog:
         async with tenant_session(self._sessions, tenant_id) as s:
             rows = await s.execute(_APPROVED, {"t": tenant_id, "slugs": list(slugs)})
         return [McpServer(r.slug, r.name, r.server_name, tuple(r.write_tools), r.context, r.catalog_slug,
-                          r.identity_mode, r.user_server_name) for r in rows]
+                          r.identity_mode, r.user_server_name, tuple(r.allowed_groups)) for r in rows]
 
     async def tools(self, tenant_id: UUID, slugs: tuple[str, ...]) -> list[CatalogTool]:
         if not slugs:

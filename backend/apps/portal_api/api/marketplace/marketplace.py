@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 
 from apps.portal_api.api.platform.security import current_principal
+from apps.portal_api.api.schemas import UseAccessIn
 from apps.portal_api.dependencies import get_marketplace
 from hisar_core.identity import Principal
 from modules.marketplace.contract import Installation, Marketplace, PackageCard
@@ -42,6 +43,7 @@ class InstallationOut(BaseModel):
     installed_by: str
     created_at: datetime | None
     updated_at: datetime | None
+    allowed_groups: list[str] = Field(default_factory=list, description="Kullanabilen gruplar (YT3); boş = herkes")
 
 
 class InstallIn(BaseModel):
@@ -68,7 +70,7 @@ def _package(c: PackageCard) -> PackageOut:
 def _installation(i: Installation) -> InstallationOut:
     return InstallationOut(id=i.id, slug=i.slug, assistant_id=f"agent:{i.slug}", package=i.package,
                            version=i.version, config=dict(i.config), status=i.status, installed_by=i.installed_by,
-                           created_at=i.created_at, updated_at=i.updated_at)
+                           created_at=i.created_at, updated_at=i.updated_at, allowed_groups=list(i.allowed_groups))
 
 
 @router.get("/packages", response_model=list[PackageOut])
@@ -113,6 +115,14 @@ async def upgrade(slug: str, body: UpgradeIn, principal: Principal = Depends(cur
                   svc: Marketplace = Depends(get_marketplace)):
     """Son görünür sürüme; değerler yeni şemayla doğrulanır, geçersizse hiçbir şey değişmez (`config_invalid`)."""
     return _installation(await svc.upgrade(principal.tenant_id, slug, body.config))
+
+
+@router.put("/installations/{slug}/access", response_model=InstallationOut)
+async def set_access(slug: str, body: UseAccessIn, principal: Principal = Depends(current_principal),
+                     svc: Marketplace = Depends(get_marketplace)):
+    """Kullanabilen gruplar (YT3 K9): grubu dışındaki kişi kurulu ajanı çağıramaz (404), gruplu ajan katalogda
+    (Agent Protocol) görünmez, API anahtarı kanalında kapalı. Boş = herkes."""
+    return _installation(await svc.set_access(principal.tenant_id, slug, body.allowed_groups, principal.subject))
 
 
 @router.delete("/installations/{slug}", status_code=204)

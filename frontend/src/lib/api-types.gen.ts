@@ -1711,6 +1711,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/marketplace/installations/{slug}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Access
+         * @description Kullanabilen gruplar (YT3 K9): grubu dışındaki kişi kurulu ajanı çağıramaz (404), gruplu ajan katalogda
+         *     (Agent Protocol) görünmez, API anahtarı kanalında kapalı. Boş = herkes.
+         */
+        put: operations["set_access_marketplace_installations__slug__access_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/marketplace/installations/{slug}/config": {
         parameters: {
             query?: never;
@@ -1924,6 +1945,27 @@ export interface paths {
         head?: never;
         /** Set Context */
         patch: operations["set_context_mcp_connections__connection_id__patch"];
+        trace?: never;
+    };
+    "/mcp/connections/{connection_id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Access
+         * @description Kullanabilen gruplar (YT3 K9): grubu dışındaki kişinin sohbetinde / görevinde / sesli görüşmesinde bu
+         *     bağlantının araçları ajana verilmez; API anahtarı kanalında gruplu bağlantı kapalı. Boş = herkes.
+         */
+        put: operations["set_access_mcp_connections__connection_id__access_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/mcp/connections/{connection_id}/credentials": {
@@ -4291,6 +4333,27 @@ export interface paths {
         post?: never;
         /** Delete */
         delete: operations["delete_voice_library__voice_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice/library/{voice_id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Access
+         * @description Kullanabilen gruplar (YT3 K9): grubu dışındaki kişi sesi seçemez, seslendiremez, sesli görüşmede kullanamaz;
+         *     API anahtarı yalnızca adı listede açıkça yazılıysa. Boş = voice.use taşıyan herkes.
+         */
+        put: operations["set_access_voice_library__voice_id__access_put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -7180,6 +7243,11 @@ export interface components {
         /** InstallationOut */
         InstallationOut: {
             /**
+             * Allowed Groups
+             * @description Kullanabilen gruplar (YT3); boş = herkes
+             */
+            allowed_groups?: string[];
+            /**
              * Assistant Id
              * @description Çağrı kimliği: `agent:<kısa ad>` (sohbet, /v1/runs, Agent Protocol)
              */
@@ -7350,6 +7418,8 @@ export interface components {
         };
         /** McpConnectionOut */
         McpConnectionOut: {
+            /** Allowed Groups */
+            allowed_groups?: string[];
             /** Catalog Slug */
             catalog_slug: string | null;
             /** Context */
@@ -9754,6 +9824,15 @@ export interface components {
             /** Topics Enabled */
             topics_enabled: boolean;
         };
+        /**
+         * UseAccessIn
+         * @description Yalnızca kullanır kademesi olan ürünlerin grupları (YT3 K1, K9: kurulu ajan, bağlantı, ses): boş liste =
+         *     kurumdaki herkes. Sınır `resource_groups_max` (serviste); grup yolu biçimi koleksiyon / asistan kuralıyla aynı.
+         */
+        UseAccessIn: {
+            /** Allowed Groups */
+            allowed_groups?: string[];
+        };
         /** UserAccessOut */
         UserAccessOut: {
             /** Groups */
@@ -10009,6 +10088,8 @@ export interface components {
         };
         /** VoiceProfileOut */
         VoiceProfileOut: {
+            /** Allowed Groups */
+            allowed_groups?: string[];
             /** Allowed Keys */
             allowed_keys: string[];
             /** Approved At */
@@ -13571,6 +13652,41 @@ export interface operations {
             };
         };
     };
+    set_access_marketplace_installations__slug__access_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseAccessIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     configure_marketplace_installations__slug__config_put: {
         parameters: {
             query?: never;
@@ -13973,6 +14089,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["McpContextIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpConnectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_access_mcp_connections__connection_id__access_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseAccessIn"];
             };
         };
         responses: {
@@ -18802,6 +18953,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_access_voice_library__voice_id__access_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                voice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseAccessIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceProfileOut"];
+                };
             };
             /** @description Validation Error */
             422: {

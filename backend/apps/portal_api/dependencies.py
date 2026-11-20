@@ -43,6 +43,7 @@ from modules.knowledge.adapters.s3_raw import S3ObjectStore
 from modules.knowledge.contract import Library
 from modules.knowledge.ports import IngestQueue, RawDocuments, SearchGateway
 from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore
+from modules.marketplace.adapters.pg_tables import PgMarketplaceTables
 from modules.marketplace.contract import Marketplace
 from modules.marketplace.services.catalog import MarketplaceService
 from modules.platform.adapters.call_keys import PlatformCallKeys
@@ -82,6 +83,7 @@ from modules.sandbox.adapters.s3_files import S3SandboxFiles
 from modules.sandbox.contract import SandboxDomains, SandboxFiles
 from modules.sandbox.services.domains import SandboxDomainsService
 from modules.studio.adapters.pg_tables import PgStudioTables
+from modules.voice.adapters.pg_tables import PgVoiceTables
 
 log = logging.getLogger("hisar.portal")
 
@@ -163,7 +165,8 @@ def tenant_scope(state) -> PgTenantScope:
     return PgTenantScope(state.sessions, state.limit_defaults, state.jobs_client, audit=PgAuditLog,
                          approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables,
                          knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables,
-                         conversations=PgConversationsTables, evals=PgEvalStore)
+                         conversations=PgConversationsTables, evals=PgEvalStore, marketplace=PgMarketplaceTables,
+                         voice=PgVoiceTables)
 
 
 def get_scope(request: Request) -> PgTenantScope:
@@ -254,7 +257,7 @@ def get_marketplace(request: Request) -> Marketplace:
     def events(session):                       # kaldırma olayı kurulumla aynı transaction'da (MP adım 4b)
         return JobEvents(DbosJobs(session, state.jobs_client), EVENT_SUBSCRIPTIONS)
 
-    return MarketplaceService(PgMarketplaceStore(state.sessions, events),
+    return MarketplaceService(PgMarketplaceStore(state.sessions, events, PgAuditLog),
                               PgTenantLimits(state.sessions, state.limit_defaults),
                               PydanticContextValidator(PgLibrary(state.sessions), PgToolCatalog(state.sessions,
                                                                                                    PgAuditLog)))

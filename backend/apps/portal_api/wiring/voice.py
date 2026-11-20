@@ -17,6 +17,7 @@ from hisar_core.durable import DbosJobs
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.objectstore import S3Bucket, S3Config
+from hisar_core.permissions import Perm
 from modules.inference.adapters.litellm_audio import LiteLLMAudio
 from modules.inference.adapters.omni_speakers import speaker_registry
 from modules.inference.adapters.toml_catalog import catalog
@@ -137,11 +138,19 @@ def get_consent(request: Request, scope: PgTenantScope = Depends(get_scope),
                           PortalTenantCaller(scope, call_keys), _limits(state))
 
 
+def voice_identity(principal: Principal, key: str) -> ApiKeyIdentity:
+    """Portal kişisinin ses çağıranı: kişi, etkin grupları ve yöneticiliği (ses kütüphanesinin kullanır kuralı, YT3 K9:
+    `content.view_all` ya da `voice.library.manage` bütün sesleri kullanır)."""
+    manager = principal.can(Perm.CONTENT_VIEW_ALL) or principal.can(Perm.VOICE_LIBRARY_MANAGE)
+    return ApiKeyIdentity(key, principal.tenant_id, "", None, {"user": principal.subject, "manager": manager,
+                                                               "user_groups": list(principal.groups)})
+
+
 async def get_voice_caller(principal: Principal = Depends(current_principal),
                            scope: PgTenantScope = Depends(get_scope),
                            call_keys: CallKeys = Depends(get_call_keys)) -> ApiKeyIdentity:
     key = await PortalSearchKeys(scope, call_keys).key(principal, principal.groups)
-    return ApiKeyIdentity(key, principal.tenant_id, "", None, {"user": principal.subject})
+    return voice_identity(principal, key)
 
 
 def get_batches(request: Request) -> Batches:

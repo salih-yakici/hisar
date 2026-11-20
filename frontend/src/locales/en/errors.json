@@ -223,6 +223,7 @@
   "Ses bu durumda bu işleme açık değil. Sayfayı yenileyip durumu kontrol et.": "This voice's status doesn't allow this action. Refresh the page and check its status.",
   "Sesi oluşturan kişi onaylayamaz. Başka bir yöneticiden onay iste.": "The person who created the voice can't approve it. Ask another admin to approve.",
   "Bu ses şu an kullanıma kapalı (onay bekliyor, askıda ya da geri çekildi). Başka bir ses seç.": "This voice is not available (awaiting approval, suspended or revoked). Choose another voice.",
+  "Bu asistanın sesi senin grubuna açık değil. Yöneticinden sesin erişimini ya da asistanın sesini değiştirmesini iste.": "This assistant's voice is not open to your group. Ask an administrator to change the voice's access or the assistant's voice.",
   "Ses modeline şu an ulaşılamıyor. Biraz sonra tekrar dene.": "The voice model can't be reached right now. Try again shortly.",
   "Ses filigran servisine ulaşılamıyor; ses filigransız verilmez. Biraz sonra tekrar dene.": "The audio watermark service can't be reached; audio is never delivered without a watermark. Try again shortly.",
   "Ses dosyası okunamadı. WAV, FLAC, MP3 ya da OGG dosyası yükle.": "The audio file couldn't be read. Upload a WAV, FLAC, MP3 or OGG file.",

@@ -28,7 +28,7 @@ from modules.voice.services.speakers import SpeakerSync
 from tests.contracts.voice.fakes import FakeObjects, FakeRegistry, FakeVoiceStore
 
 LIMITS = {Limit.VOICE_PROFILES_PER_TENANT: 3, Limit.VOICE_SAMPLE_MIN_SECONDS: 8,
-          Limit.VOICE_SAMPLE_MAX_SECONDS: 60, Limit.VOICE_CONSENT_LINK_HOURS: 72}
+          Limit.VOICE_SAMPLE_MAX_SECONDS: 60, Limit.VOICE_CONSENT_LINK_HOURS: 72, Limit.RESOURCE_GROUPS_MAX: 3}
 
 
 class Limits:
@@ -228,3 +228,21 @@ async def test_revoking_while_awaiting_approval_closes_the_link_and_media(voices
     await library.revoke(a, voice.id, "mehmet")
     assert objects.data == {}
     assert replace(await library.get(a, voice.id), updated_at=None).status == "revoked"
+
+
+async def test_access_groups_are_set_by_tenant_and_validated(voices):
+    """YT3 K9: kullanır grupları; boş = herkes; biçim ve `resource_groups_max`; başka kurumun sesi not_found."""
+    library, _, _, _, _, a, b, _ = voices
+    voice = await library.create(a, VoiceDraft("Erişim", "Ayşe"), "ayse")
+    assert voice.allowed_groups == ()
+    updated = await library.set_access(a, voice.id, ["departman/finans", "satis", "satis"], "ayse")
+    assert updated.allowed_groups == ("departman/finans", "satis")
+    assert (await library.get(a, voice.id)).allowed_groups == ("departman/finans", "satis")
+    for bad in (["Büyük Harf"], ["a", "b", "c", "d"]):
+        with pytest.raises(AppError) as e:
+            await library.set_access(a, voice.id, bad, "ayse")
+        assert e.value.code == "validation_error"
+    with pytest.raises(AppError) as e:
+        await library.set_access(b, voice.id, ["satis"], "ali")
+    assert e.value.code == "not_found"
+    assert (await library.set_access(a, voice.id, [], "ayse")).allowed_groups == ()

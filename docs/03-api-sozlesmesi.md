@@ -830,6 +830,10 @@ PUT    /mcp/connections/{id}/tools {tools[], write_tools[]?}   → tools: yalnı
 PUT    /mcp/connections/{id}/credentials {auth?, secret}  → kimlik bilgisini yenile (auth yalnızca özel bağlantıda;
        kartta karttan). Belirteç kırpılır; yanıtta ve denetim kaydında yok (mcp.credentials_updated)
 PATCH  /mcp/connections/{id} {context}    → bağlantı bilgisi (≤ 1000; kartta context_required ise boş olamaz)
+PUT    /mcp/connections/{id}/access {allowed_groups[]} → McpConnection (connections.manage; YT3 K9): kullanabilen
+       gruplar, boş = herkes, en çok resource_groups_max; denetim connection.access. Grubu dışındaki kişinin sohbet /
+       görev / sesli görüşme / alt asistan koşusunda bu bağlantının araçları ajana hiç verilmez; gömmede imzalı
+       oturumun grubu; API anahtarı kanalında gruplu bağlantı kapalı. `my-links` kullanamadığı bağlantıyı listelemez
 DELETE /mcp/connections/{id}              → 204 (LiteLLM sunucusu hemen; takım izni iş akışıyla, M3)
 POST   /mcp/oauth/start {connection_id? | connection_slug?, return_to?}  → {authorize_url}   (her rol, kendi adına)
 GET    /mcp/oauth/callback?state&code|error → 303 return_to?hesap=baglandi | hesap=hata&kod=<hata kodu>
@@ -1072,11 +1076,14 @@ GET    /marketplace/packages                     → [{slug, publisher, kind, ve
                                                      release_note, config_schema, published_at}]  (son sürüm)
 GET    /marketplace/packages/{package}           → aynı kart
 GET    /marketplace/installations                → [{id, slug, assistant_id, package, version, config, status,
-                                                     installed_by, created_at, updated_at}]
+                                                     installed_by, created_at, updated_at, allowed_groups}]
 POST   /marketplace/installations {package, slug, config} → 201
 GET    /marketplace/installations/{slug}
 PUT    /marketplace/installations/{slug}/config {config}
 POST   /marketplace/installations/{slug}/upgrade {config?}   → paketin son sürümüne
+PUT    /marketplace/installations/{slug}/access {allowed_groups[]} → kurulum (marketplace.manage; YT3 K9): boş =
+                                                 herkes; denetim installation.access. Gruplu kurulu ajan Agent
+                                                 Protocol kataloğunda yok, grubu dışındakine ve API anahtarına 404
 DELETE /marketplace/installations/{slug}         → 204
 ```
 
@@ -1405,6 +1412,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `invalid_voice_state` | 409 | Ses kütüphanesi: işlem sesin durumuna uygun değil ya da durum bu arada değişti (ör. onaylı ses silinmez, önce geri çekilir) |
 | `four_eyes_required` | 409 | Ses kütüphanesi: sesi oluşturan yönetici onaylayamaz; başka bir owner/admin onaylar |
 | `voice_unavailable` | 409 | Seslendirme: kurum sesi onay bekliyor, askıda ya da geri çekildi; örnek kaydı yoksa da |
+| `voice_not_allowed` | 403 | Sesli görüşme: asistanın sesi (kurum sesi) kişinin gruplarına açık değil (YT3 K9); varsayılan sese düşülmez |
 | `voice_engine_unavailable` | 503 | TTS modelinin ses kayıt defterine (vLLM-Omni) ulaşılamadı |
 | `watermark_unavailable` | 503 | Ses filigran servisine ulaşılamadı ya da tanımlı değil; ses filigransız verilmez (SES S4b) |
 | `design_limit` | 429 | Ses tasarlama: kurumun saatlik aday sınırı (`voice_design_candidates_per_hour`) dolu |
@@ -1663,16 +1671,22 @@ Portal işi kişi adına basılan 24 saatlik anahtarla (`CallKeys.batch_key`) y�
 ### Portal: ses kütüphanesi ve rıza sayfası (SES S4a)
 
 ```
-GET    /api/voice/library                 → [VoiceProfile]   (üye)
+GET    /api/voice/library                 → [VoiceProfile]   (üye: yalnızca kullanabildiği sesler; diğerine 404)
 POST   /api/voice/library {name, owner_name, description?, allowed_keys?[]} → VoiceProfile   (owner/admin)
 GET    /api/voice/library/{id}            → VoiceProfile
 PUT    /api/voice/library/{id} {…}        → VoiceProfile   (owner/admin; geri çekilmiş ses değişmez)
+PUT    /api/voice/library/{id}/access {allowed_groups[]} → VoiceProfile   (owner/admin; YT3 K9; denetim voice.access)
 POST   /api/voice/library/{id}/invite     → {token, expires_at}   (owner/admin; sır bir kez; önceki bağlantı geçersiz)
 POST   /api/voice/library/{id}/approve | suspend | resume | revoke → VoiceProfile   (owner/admin; onay: oluşturan değil)
 DELETE /api/voice/library/{id}            → 204   (taslak, rıza bekleyen ya da geri çekilmiş)
 POST   /api/voice/library/{id}/preview {input ≤ 400} → audio/wav   (owner/admin; onay bekleyen ses de)
-VoiceProfile = {id, name, description, owner_name, status, allowed_keys, requested_by, approved_by, sample_seconds,
-                created_at, updated_at, approved_at, revoked_at, consent: {status, expires_at, score, decided_at}?}
+VoiceProfile = {id, name, description, owner_name, status, allowed_keys, allowed_groups, requested_by, approved_by,
+                sample_seconds, created_at, updated_at, approved_at, revoked_at,
+                consent: {status, expires_at, score, decided_at}?}
+# Kullanır kuralı (YT3 K9, `may_use_voice`): allowed_groups boşsa voice.use taşıyan herkes; doluysa grubu (alt gruplar
+# dahil) kesişen kişi ya da yönetici (content.view_all / voice.library.manage). API anahtarı: grupsuz seste
+# allowed_keys (boş = hepsi); gruplu seste yalnızca adı allowed_keys'te açıkça yazılıysa. Sesler listesi, seslendirme
+# ve sesli görüşme bileti (asistanın sesi açık değilse voice_not_allowed 403; varsayılan sese düşülmez) aynı kuraldan.
 
 # Girişsiz (ses sahibi); sır başlıkta: X-Voice-Consent: <token>  (portal sayfası /voice-consent#<token>)
 GET    /api/voice/consent                 → {tenant_name, voice_name, owner_name, consent_text, consent_version,

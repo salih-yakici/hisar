@@ -36,6 +36,7 @@ class McpServer:
     catalog_slug: str | None = None       # katalog kartı: araç sonucu ipuçları
     identity_mode: str = "tenant"         # tenant | user | mixed (ADR-072)
     user_server_name: str | None = None   # karma kipte yazma araçlarının sunucusu (kullanıcı kimliği)
+    allowed_groups: tuple[str, ...] = ()  # kullanabilen gruplar (YT3 K9): boş = herkes; dışındakine araç verilmez
 
     def server_for(self, write: bool) -> str:
         """Aracın çağrıldığı LiteLLM sunucusu: karma kipte yazma kullanıcı kimliğiyle ikinci sunucudan."""
@@ -161,6 +162,7 @@ class McpConnection:
     user_server_id: str | None = None      # karma kipte kullanıcı kimlikli ikinci sunucu
     user_server_name: str | None = None
     catalog_subject: str | None = None     # araç listesini kendi hesabıyla okuyan yönetici (kullanıcı / karma kip)
+    allowed_groups: tuple[str, ...] = ()   # kullanabilen gruplar (YT3 K9); yönetim connections.manage'de
 
 
 @dataclass(frozen=True)
@@ -248,6 +250,13 @@ class McpConnections(Protocol):
 
     async def review(self, tenant_id: UUID, connection_id: UUID, approve: bool, actor: str,
                      note: str | None = None) -> McpConnection: ...
+
+
+class ConnectionAccess(Protocol):
+    """Bağlantının kullanır grupları (YT3 K9): yalnızca `connections.manage`; boş = kurumdaki herkes. Grubu dışındaki
+    kişinin koşusunda bağlantının araçları ajana verilmez (harness); API anahtarı kanalında gruplu bağlantı kapalı."""
+
+    async def set_access(self, actor: Any, connection_id: UUID, groups: list[str]) -> McpConnection: ...
 
 
 class McpOAuthLinks(Protocol):

@@ -19,7 +19,7 @@ from modules.voice.ports import ConsentRecord, VoiceRecord
 
 _COLS = """p.id, p.name, p.description, p.owner_name, p.status, p.allowed_keys, p.requested_by, p.approved_by,
            p.sample_seconds, p.created_at, p.updated_at, p.approved_at, p.revoked_at, p.engine_voice, p.sample_key,
-           p.kind, p.gender, c.status AS c_status, c.expires_at AS c_expires, c.score AS c_score,
+           p.kind, p.gender, p.allowed_groups, c.status AS c_status, c.expires_at AS c_expires, c.score AS c_score,
            c.decided_at AS c_decided"""
 # Son rıza bağlantısıyla birlikte (portal durumu)
 _SELECT = f"""SELECT {_COLS} FROM voice_profiles p LEFT JOIN LATERAL (
@@ -33,7 +33,7 @@ def _record(r) -> VoiceRecord:
     consent = ConsentState(r.c_status, r.c_expires, r.c_score, r.c_decided) if r.c_status else None
     profile = VoiceProfile(r.id, r.name, r.description, r.owner_name, r.status, tuple(r.allowed_keys),
                            r.requested_by, r.approved_by, r.sample_seconds, r.created_at, r.updated_at,
-                           r.approved_at, r.revoked_at, consent, r.kind, r.gender)
+                           r.approved_at, r.revoked_at, consent, r.kind, r.gender, tuple(r.allowed_groups))
     return VoiceRecord(profile, r.engine_voice, r.sample_key)
 
 
@@ -152,6 +152,17 @@ class PgVoiceStore:
                 await self._one(s, tenant_id, voice_id)
                 raise AppError("invalid_voice_state", 409, "Onaylı ya da askıdaki ses silinmez; önce geri çek")
             await self._log(s, tenant_id, "voice.deleted", voice_id, actor)
+
+    async def set_access(self, tenant_id: UUID, voice_id: UUID, groups: tuple[str, ...], actor: str) -> VoiceProfile:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            before = (await self._one(s, tenant_id, voice_id)).profile.allowed_groups
+            await s.execute(text("UPDATE voice_profiles SET allowed_groups = :g, updated_at = now() "
+                                 "WHERE tenant_id = :t AND id = :i"),
+                            {"t": tenant_id, "i": voice_id, "g": list(groups)})
+            if before != groups:
+                await self._log(s, tenant_id, "voice.access", voice_id, actor, old_groups=list(before),
+                                groups=list(groups))
+            return (await self._one(s, tenant_id, voice_id)).profile
 
     async def open_consent(self, tenant_id: UUID, voice_id: UUID, consent_id: UUID, secret_hash: bytes,
                            phrase: str, version: str, expires_at: datetime, actor: str) -> None:

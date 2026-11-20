@@ -80,6 +80,28 @@ async def test_clone_is_listed_for_allowed_callers_and_synthesized_by_engine_nam
     assert e.value.code == "unknown_voice"                                        # varlığı sızmaz
 
 
+async def test_group_restricted_voice_follows_the_use_rule():
+    """YT3 K9: gruplu kurum sesi — portal kişisi grubu (alt grup dahil) kesişirse ya da yöneticiyse; API anahtarı
+    yalnızca adı listede açıkça yazılıysa (boş liste gruplu seste anahtarlara açmaz). Hazır ses her zaman."""
+    from dataclasses import replace
+    open_keys, listed = _record(keys=()), _record(keys=("ivr",))
+    open_keys = replace(open_keys, profile=replace(open_keys.profile, allowed_groups=("finans",)))
+    listed = replace(listed, profile=replace(listed.profile, name="Listeli", allowed_groups=("finans",)))
+    svc, _, _ = _service(open_keys, listed)
+    inside = ApiKeyIdentity("sk-p", T, "team", None, {"user": "ayse", "user_groups": ["finans/muhasebe"]})
+    outside = ApiKeyIdentity("sk-p", T, "team", None, {"user": "ali", "user_groups": ["satis"]})
+    manager = ApiKeyIdentity("sk-p", T, "team", None, {"user": "yonetici", "manager": True})
+    a, b = str(open_keys.profile.id), str(listed.profile.id)
+    for caller, expected in ((inside, {a, b}), (outside, set()), (manager, {a, b}), (IVR, {b}), (OTHER, set())):
+        assert {v.id for v in await svc.voices(caller) if v.kind == "clone"} == expected, caller.metadata
+        assert {x for x in (a, b) if await svc.usable(caller, x)} == expected
+    assert await svc.usable(outside, "varsayilan") and not await svc.usable(outside, str(uuid.uuid4()))
+    with pytest.raises(AppError) as e:
+        await svc.synthesize(outside, SpeechRequest("Merhaba", a))
+    assert e.value.code == "unknown_voice"                                        # varlığı sızmaz
+    await svc.synthesize(inside, SpeechRequest("Merhaba", a))
+
+
 @pytest.mark.parametrize(("status", "preview", "code"), [
     ("suspended", False, "voice_unavailable"), ("revoked", False, "voice_unavailable"),
     ("approval_pending", False, "voice_unavailable"), ("draft", True, "unknown_voice"),
