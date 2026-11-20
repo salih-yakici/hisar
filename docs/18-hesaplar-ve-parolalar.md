@@ -238,7 +238,7 @@ Langfuse'un ayrı Redis'i: `LANGFUSE_REDIS_PASSWORD`.
 | İstemci | Realm | Sır değişkeni | Kim | Ne için |
 |---|---|---|---|---|
 | `hisar-portal` | hisar | `KC_PORTAL_CLIENT_SECRET` | portal-api | kullanıcı girişi |
-| `hisar-realm-admin` | her kurum realm'i (`t-<kısa ad>`) | yok — kasada imzalı JWT (`portal-client` anahtarı) | portal-api | davet, sistem rolü, çıkarma (yalnızca o realm; YT1) |
+| `hisar-realm-admin` | her kurum realm'i (`t-<kısa ad>`) | yok — kasada imzalı JWT (`portal-client` anahtarı) | portal-api | davet, sistem rolü, çıkarma (YT1); kurum rolü, grup, üyelik, gruba rol, SSO grup eşlemesi (YT2). Yalnızca o realm; `realm-management` rolleri `manage-users`, `view-users`, `query-users`, `query-groups`, `view-clients`, `manage-clients`, `manage-identity-providers` (`ADMIN_CLIENT_ROLES`, `kc-sync-realms` ekler; `realm-admin` yok). Sağlayıcının kendisini operatör onayıyla ops-api (`hisar-provisioner`) kurar; portal yalnızca grup eşleyicisine yazar |
 | ~~`hisar-admin`~~ | hisar | ~~`KC_ADMIN_CLIENT_SECRET`~~ | **kaldırıldı** (2026-11-20) | eski organizasyon yolu ve realm taşıması içindi. İstemci realm dosyasından ve Keycloak'tan, sır kasa yapılandırmasından (`services.toml`) ve `.env.example`'dan kalktı; `make bao-env-prune` `.env`'deki kopyayı siler |
 | `hisar-ops-console` | hisar-ops | `KC_OPS_CLIENT_SECRET` | ops-api | operatör girişi |
 | `hisar-grafana` | hisar-ops | `KC_GRAFANA_CLIENT_SECRET` | Grafana | operatör girişi |

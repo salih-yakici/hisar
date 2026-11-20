@@ -402,13 +402,35 @@ Cevapta başlık, tablo ve kod bloğu çizilir (Sohbet'te de). **Özet kartları
 `/settings` (kenar çubuğunda Kurum › **Ayarlar**; herkes açar, bölümler role göre): kurumun ayarları tek sayfada.
 Bölümler **Asistanlar** (owner/admin: Kurum talimatı, Yayın ve dört göz kuralları, Genel asistan), **Görevler** (Tam
 otonomi, Görev ayarları; üye salt okunur), **Güvenlik** (Koruma kuralları — üye salt okunur; İnternet erişimi —
-owner/admin), **Kurum** (Kurumsal giriş — owner/admin; Kullanıcılar ve Onay istekleri bağlantı kartı), **Entegrasyon**
+owner/admin), **Kurum** (Kurumsal giriş — owner/admin; Kullanıcılar ve Onay istekleri bağlantı kartı), **Roller** ve
+**Gruplar** (YT2; aşağıda), **Entegrasyon**
 (MCP, API anahtarları ve webhook'lar bağlantı kartı). Geniş ekranda solda bölüm listesi (yapışkan), dar ekranda üstte
 seçici; bölüm URL'de (`?bolum=`). Üstte **arama** (`/` ile odak; `?q=`): ayar dizini `app/settings-index.ts` (ad,
 açıklama, anahtar sözcükler; iki dilde, Türkçe harf ve aksan duyarsız); asistana ve göreve özgü ayarlar (Web tarayıcısı,
 Kod çalıştırma, Soru içgörüleri) da çıkar, bağlantıyla. Sonuca tıklayınca bölüm açılır, ayara kayar ve kısa süre
 vurgulanır (`#kimlik`); sonuç yoksa önerilen sözcükler. Eski adresler yönlenir: `/guardrails` → Güvenlik, `/sso`
 → Kurum, `/assistants?sekme=ayarlar` → Asistanlar. Görevler sayfasının başlığında "Görev ayarları" bağlantısı.
+
+### Ayarlar › Roller ve Gruplar (YT2, ADR-092)
+Kaynak Keycloak (kurum realm'i); ekranlar `features/access/`. Her değişiklikte "en geç 5 dakikada etkinleşir" notu
+(K5: oturuma belirteç yenilenince, yeni girişte hemen).
+- **Roller** (`platform.roles.view`; düzenleme yalnızca `platform.roles.manage`, sahip): liste — sistem rolleri
+  (Sahip, Yönetici, Üye) kilitli rozetle, kurum rolleri ad, açıklama, izin sayısı ve atama sayısı ("1 kişi, 1 grup").
+  Oluştur / düzenle çekmecesi: anahtar (değişmez), görünen ad, açıklama, izinler modüle göre gruplu onay kutuları,
+  aranabilir (Türkçe harf duyarsız); kişinin taşımadığı izin devre dışı ve gerekçeli (K4). Atamalar çekmecesi: rolü
+  kişiye ver / al (`platform.users.manage`), rolün verildiği gruplar. Silmede kullanılan rol için sayılar ve ikinci onay
+  (K8).
+- **Gruplar** (`platform.users.view`; yazma `platform.groups.manage`): liste (ad, roller), grup aç, sil (kullanımdaysa
+  sayılarla ikinci onay; asistan / koleksiyon erişim listesindeyse silinmez, nereden çıkarılacağı yazılı). Grup
+  çekmecesi: **Üyeler** (ekle / çıkar; grubun izinlerini taşımayan ve kendi üyeliği için devre dışı, gerekçeli),
+  **Roller** (kurum rolleri onay kutusu, tek kaydet; üyesi olduğun grupta kilitli), **SSO eşlemesi**
+  (`platform.sso.view` görür, `platform.sso.groups` + `platform.groups.manage` yazar): sağlayıcının onaylı grup talebi
+  etikette, satır başına bir değer (en çok 20); "bu değerlerden biri olan kişi SSO girişinde gruba girer, olmayan
+  çıkar" notu. Kurumun canlı SSO'su yoksa alan devre dışı ve nedeni yazılı. Kurumsal giriş kartında Ayarlar › Gruplar
+  bağlantısı.
+- **Kişinin Erişim sekmesi** (Kullanıcılar › kişi ayrıntısı, `platform.roles.view`): her izin ve kaynağı — doğrudan
+  rol, grup üzerinden (grup adıyla) ya da realm'in varsayılan rolü; kapsanan izinde kapsayan izin.
+Dört durum (yükleniyor / boş / hata / dolu), hata kodları Türkçe (`lib/errors.ts`), dar ekranda kart listesi.
 
 ### Koruma kuralları (1.10.6)
 Ana menüde **Koruma** (`/guardrails`; ayarlardan çıktı, eski `/settings?section=security` buraya yönlenir, çapa korunur). Üstte durum kartı (açık/kapalı anahtarı, kural sayısı, son uygulama);
@@ -701,7 +723,8 @@ Dönem seçici, anahtar/model/asistan bazında kırılım, token ve istek grafi�
 CSV dışa aktarma. Veri LiteLLM `/spend/logs`'tan gelir.
 
 ### Kullanıcılar
-Tablo: e-posta, rol, gruplar, son giriş. Ekleme ve grup atama (admin).
+Tablo: e-posta, rol, gruplar, son giriş. Ekleme ve grup atama (admin). Kişi ayrıntısında Özet ve **Erişim** sekmesi
+(neden yetkili; yukarıda, Ayarlar › Roller ve Gruplar).
 (1.2'de son giriş yok — bkz. docs/09. Kişi kendini çıkaramaz; dar ekranda tablo yerine kart listesi.)
 Gruplar koleksiyon erişimini belirler; ilişki ekranda açıklanmalı.
 

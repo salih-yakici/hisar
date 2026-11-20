@@ -26,7 +26,7 @@ CREATE TABLE users (
   idp_subject   text NOT NULL,                    -- Keycloak token `sub` (ADR-013)
   email         text NOT NULL,
   role          text NOT NULL DEFAULT 'member',   -- owner | admin | member; Keycloak'ın izdüşümü (YT1)
-  groups        text[] NOT NULL DEFAULT '{}',     -- girişte Keycloak'tan senkron önbellek
+  groups        text[] NOT NULL DEFAULT '{}',     -- kurum realm gruplarının izdüşümü (YT2 K1)
   last_login_at timestamptz,
   created_at    timestamptz NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, email),
@@ -96,8 +96,11 @@ olunca silinir.
 Parola tutulmaz — kimlik Keycloak'ta (ADR-013). Rol ve izin Keycloak'ta (YT, ADR-092): `users.role` (sistem rolü)
 ve `users.permissions` (etkin izinler, kapsananlar dahil; göç 0101) onun izdüşümüdür. Oturumu olmayan kararlar
 (görev sahibinin yetkisi, onaylayıcı adayları) `users.permissions`'a bakar, role değil. Yazan: giriş (belirteçteki
-izinler), UsersService (rol değişince Keycloak'tan), `kc-sync-realms` (uzlaştırma). `users.groups` portal / SSO
-grupları.
+izinler), UsersService (rol değişince Keycloak'tan), `kc-sync-realms` (uzlaştırma). Gruplar da Keycloak'ta (YT2 K1,
+kurum realm grupları): `users.groups` izdüşümdür — yazan giriş (belirteçteki `groups` talebi; SSO girişinde
+Keycloak'ın IdP eşleyicisi grupları belirteçten önce uygular, K7), UsersService / GroupsService (önce Keycloak) ve
+`kc-sync-realms` (uzlaştırma). Uygulamada rol, grup ya da gruba-rol tablosu yok; erişim listeleri (koleksiyon,
+asistan) YT3'e kadar grup adıyla.
 
 ## Kiracılar arası dizin (ADR-014)
 
@@ -453,7 +456,9 @@ CREATE TABLE question_topics (tenant_id, assistant_slug, rank, label, questions,
 CREATE TABLE tenant_sso (                       -- kurum başına tek satır; RLS + FORCE; hisar_ro okuyamaz
   tenant_id PK, protocol oidc|saml, provider entra|adfs|google|okta|other, metadata_url (https, genel),
   client_id, client_secret (YALNIZCA onay beklerken; onay/retle NULL), domain (kurumlar arası UNIQUE),
-  domain_token, domain_verified_at, email_claim, group_claim, group_map jsonb {sağlayıcı grubu: hisar grubu},
+  domain_token, domain_verified_at, email_claim, group_claim,
+  group_map jsonb                               -- geçiş (ANAYASA §15.30): YT2 öncesi eşleme, kc-sync-realms taşır
+                                                --   ve boşaltır; sonra göçle düşer. Eşleme Keycloak'ta (YT2 K7)
   status draft|submitted|approved|rejected, live bool (Keycloak'ta kurulu), enabled bool (sahip kapatabilir),
   submitted_by/at, reviewed_by/at, review_note, updated_at
 );
@@ -559,6 +564,8 @@ Yazılan olaylar (security Z12):
 | `tenant.suspended` / `tenant.reactivated` | Askıya alma | — |
 | `auth.login` / `auth.logout` | Kiracıya giriş/çıkış (`detail.ip`); Keycloak arka kanal çıkışı `detail.via = backchannel` (Y11) | kullanıcı |
 | `user.invited` / `user.updated` / `user.removed` | Kullanıcı yönetimi; `user.updated` eski rolü `detail.from_role` (Y11) | işlemi yapan (`detail.by` da) |
+| `role.created` / `role.updated` / `role.deleted` / `role.granted` / `role.revoked` | Kurum rolü (YT2; Keycloak'ta bileşik rol; izin listesi, atama sayısı — `detail.by`) | işlemi yapan |
+| `group.created` / `group.deleted` / `group.member_added` / `group.member_removed` / `group.roles_set` / `group.sso_set` | Kurum grubu (YT2; Keycloak realm grubu; eklenen / çıkarılan rol, SSO eşlemesinde değer sayısı — değer yok) | işlemi yapan |
 | `user.role_reconciled` | `users.role` izdüşümü Keycloak'taki sistem rolüne göre düzeltildi (`kc-sync-realms`; YT1; izin farkı rapora yazılır, denetime değil) | sistem |
 | `api_key.created` / `api_key.deleted` | Anahtar yönetimi | işlemi yapan (`detail.by` da) |
 | `task.result_emailed` | Görev sonucu sahibine e-postayla gitti (`run_id`, `chars`; metin yok, TB3) | — |
@@ -571,9 +578,10 @@ Yazılan olaylar (security Z12):
 | `skill.created` / `updated` / `published` / `restored` / `deleted` | Kurum skill'i (kısa ad, sürüm, tarama uyarı sayısı; içerik yazılmaz, ADR-045) | — (`detail.by`) |
 | `file.generated` / `file.downloaded` | Sandbox'ın ürettiği dosya teslim edildi / indirildi (boyut, asistan; içerik yok, ADR-042) | — (`detail.by`) |
 | `limit.changed` | Kısıt değişikliği (eski, yeni, gerekçe; varsayılana dönüşte `reset: true`) | — |
-| `sso.saved` / `sso.domain_verified` / `sso.submitted` / `sso.groups_changed` / `sso.enabled` / `sso.disabled` / `sso.withdrawn` | Kurum SSO sihirbazı (ADR-034; alan, kural sayısı — sır yok) | — |
+| `sso.saved` / `sso.domain_verified` / `sso.submitted` / `sso.enabled` / `sso.disabled` / `sso.withdrawn` | Kurum SSO sihirbazı (ADR-034; alan — sır yok). Eski `sso.groups_changed` YT2'de kalktı (eşleme grup başına: `group.sso_set`) | — |
+| `sso.groups_migrated` | YT2 öncesi SSO grup eşlemesi Keycloak IdP eşleyicisine taşındı (`kc-sync-realms`; kural sayısı) | sistem |
 | `sso.approved` / `sso.rejected` / `sso.removed` | Operatör kararı (`detail.by` operatör, gerekçe) | — |
-| `user.sso_joined` / `user.sso_groups_synced` | SSO ile ilk giriş / gruplar sağlayıcıdan güncellendi | kullanıcı |
+| `user.sso_joined` | SSO ile ilk giriş (grupları Keycloak'ın IdP eşleyicisinden; eski `user.sso_groups_synced` YT2'de kalktı) | kullanıcı |
 | `auth.sso_refused` | Kurum sağlayıcısından gelen giriş bağlanmadı (`reason`: alan dışı e-posta, kullanıcı sınırı) | — |
 
 Operatör kimliği `operator:<os kullanıcısı>@<makine>`; makineye erişimi olan biri

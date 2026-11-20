@@ -309,7 +309,11 @@ Ayrıntı `docs/planlar/SG.md`, `SG-F1.md`, `SG-F2.md`, `YT.md`; etkileşimli ha
   - **LiteLLM ana anahtarı:** portal-api'de yok; `litellm-admin` geçidi var.
 - **Yapıldı (F2 + YT0–YT1 — tek sunucu, sunucuya F1 ile birlikte):**
   - **Kurum başına realm:** her kurum kendi Keycloak realm'inde (`t-<kısa ad>`); giriş e-postadan kurumu bulur,
-    SSO kurumun realm'inde. Sistem rolleri (sahip, yönetici, üye) sabit şablon, kurum kendi rolünü açabilir (YT2).
+    SSO kurumun realm'inde. Sistem rolleri (sahip, yönetici, üye) sabit şablon.
+  - **Kurum rolleri ve gruplar (YT2):** kurum kendi rolünü tanımlar (Keycloak bileşik rol `rol:k-*`), gruplar Keycloak
+    realm gruplarında, gruba rol verilir; kurum SSO'sundaki grup Keycloak'ın IdP eşleyicisiyle kurum grubuna eşlenir.
+    Uygulamada rol / grup tablosu yok: `users.groups` / `users.permissions` izdüşüm; yükseltme yasağı (K4) platform
+    domain'inde tek yerde.
   - **İzin modeli:** `modül.kaynak.eylem` kataloğu (54 izin), yönetme okumayı kapsar; uç düzeyi kapı (erişim haritası,
     kapalı varsayılan); kod ve arayüz rol adına değil izne bakar; etkin izinler `users.permissions` izdüşümünde.
   - **Kurum belirteci:** portal oturumu kurum realm'inde standart belirteç değişimiyle `hisar-internal` hedef kitleli,
@@ -328,6 +332,7 @@ Ayrıntı `docs/planlar/SG.md`, `SG-F1.md`, `SG-F2.md`, `YT.md`; etkileşimli ha
 
 | Commit | Ne | Nereye dokundu |
 |---|---|---|
+| YT2 (2026-11-20) | **Kurum rolleri, gruplar, gruba rol, SSO grup eşlemesi** (ADR-092): Keycloak tek kaynak (bileşik rol, realm grubu, IdP eşleyicisi), Ayarlar › Roller / Gruplar, kişinin Erişim sekmesi ("neden yetkili"), `kc-sync-realms` taşımaları | platform (RolesService, GroupsService, Keycloak adaptörleri), portal uçları `/settings/*`, ön yüz `features/access`, Keycloak şablonu |
 | SG F2 (2026-11-19) | **Kurum belirteci ve tek sunucuda sertleştirme** (ADR-092): kurum realm'inde belirteç değişimi, agent / rag / voice kimliği belirteçten, ses biletle taze belirteç, sandbox kasada imzalı iş belirteci, ağ ayrımı (bileşen başına iç ağ), kesintisiz belirteç döndürme, yeniden başlatma tatbikatı (checkpoint havuzu kasa kimliğiyle) | hisar_core (org_token, job_token), platform (OrgTokens, oturum), harness, knowledge, voice, sandbox, voice-agent, compose ağları, kasa |
 | YT0–YT1 (2026-11-17/19) | **Kurum içi yetkilendirme** (ADR-092): izin kataloğu ve uç kapısı, kurum başına realm, rolün kaynağı Keycloak (`users.role` / `users.permissions` izdüşüm), esnek izin (yeni rol kod istemez), arayüz izinle karar verir | platform, bütün portal uçları, ön yüz, Keycloak şablonu, ops CLI (`kc-*`) |
 | SG F1 (2026-11-17) | **Kasa ve servis kimliği** (ADR-091): OpenBao, AppRole, sırlar kasada (`.env`'de uygulama sırrı yok), çift başına iç belirteç, geçici veritabanı kullanıcıları ve modül rolleri (`hisar_app` girişsiz), transit şifreleme (`make crypto-rewrap`), `litellm-admin` geçidi (portal-api'de ana anahtar yok), operatör komutları ops-api kapsayıcısında | hisar_core (vault, crypto, db), bütün uygulama servisleri, compose, Makefile, postgres rolleri |

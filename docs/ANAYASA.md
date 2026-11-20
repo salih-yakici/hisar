@@ -857,8 +857,10 @@ yine kırılır.
     bütün kurumlar kurum realm'inde; organizasyon yolu ve `tenants.idp_org_id` (göç 0102), oturumda rolden türetme,
     SSO'daki organizasyon dalı, başvuru realm'inden kuruma giriş ve taşıma araçları koddan çıktı; canlı testler kurum
     realm'ine göre (`docs/planlar/YT.md` §6). `hisar-admin` istemcisi realm dosyasından ve Keycloak'tan, sırrı
-    (`KC_ADMIN_CLIENT_SECRET`) kasa yapılandırmasından ve `.env.example`'dan kalktı. Kurum rolleri,
-    kaynak düzeyi ve anahtar kapsamı YT2–YT4.
+    (`KC_ADMIN_CLIENT_SECRET`) kasa yapılandırmasından ve `.env.example`'dan kalktı. **YT2 tamam (2026-11-20):**
+    kurum rolleri, gruplar, gruba rol ve SSO grup eşlemesi Keycloak'ta (uygulamada rol / grup tablosu yok,
+    `users.groups` izdüşüm), K4 yükseltme yasağı `modules/platform/domain/roles.py`'de tek yerde; geçiş kodu madde 30.
+    Kaynak düzeyi ve anahtar kapsamı YT3–YT4.
 30. **YT2 taşımaları** (geçiş kodu, `docs/planlar/YT2.md` §5.4, §5.7): `kc-sync-realms` bir kez (a) `users.groups`
     adlarını Keycloak grubuna ve üyeliğine (`GroupProjection`, yalnızca ekler), (b) uygulamadaki SSO grup eşlemesini
     (`tenant_sso.group_map`) Keycloak IdP eşleyicisine taşır, sağlayıcıya onaylı grup talebi kaydını ekler ve eski

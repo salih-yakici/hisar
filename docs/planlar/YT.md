@@ -108,7 +108,10 @@ Keycloak
   (TL 2026-11-17: kaynak Keycloak, yalnızca UsersService yazar, `kc-sync-realms` uzlaştırır), `require_role` →
   `require(izin)`. Var olan kurumların taşınması (§6). SG-F2'yle aynı geçiş (belirteç zaten realm başına).
 - **YT2 — Kurum rolleri ve gruba rol.** Ayarlar › Roller ekranı (rol tanımı, kullanıcıya / gruba atama, SSO grup
-  eşlemesi, "neden yetkili" görünümü), denetim kaydı.
+  eşlemesi, "neden yetkili" görünümü), denetim kaydı. **Yapıldı (2026-11-20, `docs/planlar/YT2.md`):** kurum rolü
+  `hisar-portal`'da bileşik rol `rol:k-*`, gruplar Keycloak realm gruplarında (`users.groups` izdüşüm), gruba rol,
+  SSO grup eşlemesi Keycloak IdP eşleyicisiyle, K4 yükseltme yasağı tek yerde (`domain/roles.py`), Ayarlar › Roller /
+  Gruplar ve kişinin Erişim sekmesi, canlı senaryo `tests/live/test_roles_groups_live.py`. Kalan geçiş: ANAYASA §15.30.
 - **YT3 — Kaynak düzeyi.** Asistan / koleksiyon / bağlantı / görev için görme, kullanma, yönetme; mevcut
   `allowed_groups` / `acl_groups` taşınır; harness'ta kullanıcıyı aşmama.
 - **YT4 — API anahtarı kapsamı ve dört göz onaylayıcıları izinle.**

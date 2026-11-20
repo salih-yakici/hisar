@@ -218,6 +218,10 @@ taşımak zorunda: Keycloak'ın kurum realm'inde imzaladığı, `hisar-internal`
 (portal oturumun yenileme belirteciyle alır)
 (`hisar_core/org_token.py`). agent-service kişiyi, grupları, izinleri ve yöneticiliği anahtardan değil bundan okur
 (`CallerKey.bound`); belirtecin kurumu anahtarın kurumu olmalı. Aşağı akışa (rag-service) aynı belirteç gider.
+Belirteçteki `groups` kurum realm'inin grupları (YT2 K1; kurum SSO'sundan gelenler Keycloak'ın IdP eşleyicisiyle, K7),
+`permissions` etkin izinler — sistem rolü, kişiye ve gruba verilen kurum rolleri birlikte (YT2); ajan katmanında
+değişiklik yok, kurum rolü tanımlamak kod istemez. Belirteçsiz kanallar (görev) aynı kaynağın izdüşümünü
+(`users.groups`, `users.permissions`) kullanır.
 Yöneticinin asistan koleksiyonlarına göre genişletilmiş grupları yalnızca belirteç `content.view_all` taşıyorsa
 kabul edilir. Belirteçsiz yollar: müşteri API anahtarı, gömme, görev (`task`) ve portalın kullanıcısız işleri
 (`portal-job`: yalnızca değerlendirme kanalında, yazma kuru; toplu ses iç servise gitmez) — kimlik anahtar / iş

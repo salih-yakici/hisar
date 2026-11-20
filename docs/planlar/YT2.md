@@ -1,6 +1,8 @@
 # YT2 — Kurum rolleri, gruplar ve gruba rol
 
-**Durum: onaylandı (TL, 2026-11-20: "uygundur başla").** Üst plan `YT.md` (onaylı, 2026-11-17) §2 kararları ve §5 YT2 maddesi. YT0
+**Durum: yapıldı (adım 1–8, 2026-11-20); onay TL, 2026-11-20: "uygundur başla".** Sunucuda `update.sh`
+(`kc-sync-realms`) yeni izinleri, yönetim kimliği yetkilerini ve iki taşımayı (gruplar, SSO grup eşlemesi) uygular;
+kalan geçiş kodu ve kaldırma koşulu ANAYASA §15.30. Uygulamadaki sapmalar §9. Üst plan `YT.md` (onaylı, 2026-11-17) §2 kararları ve §5 YT2 maddesi. YT0
 (izin kataloğu, uç düzeyi kapı) ve YT1 (kurum başına realm, sistem rolleri bileşik rol, izinler belirteçte) bitti;
 eski yol kaldırıldı (2026-11-20).
 
@@ -107,3 +109,22 @@ ruff, pytest (pipefail), tsc -b, eslint, prettier, vitest; e2e yalnızca TL iste
 Kasa yapılandırması değişmez (yeni sır yok). Göç yok (Keycloak'ta). Sunucuda: `update.sh` (kc-sync-realms her
 güncellemede koşuyor: yeni izinler, yönetim kimliği yetkileri ve grup taşıması kendiliğinden) — kontrol: rapor,
 Ayarlar › Roller ekranı.
+
+## 9. Uygulamadaki sapmalar ve notlar (adım 7–8)
+
+- **Onaylı grup talebi Keycloak'ta** (K7): eşleyici, sağlayıcının çalışan (operatör onaylı) grup talebiyle yazılmalı;
+  kurumun onaylanmamış taslağı farklı olabilir. Talep sağlayıcı ayarında `hisar.groupClaim` olarak tutulur (onay
+  yazar); yeniden onay grup eşleyicilerini yeni protokol / talep ile yeniden yazar. Yeni tablo ya da sütun yok.
+- **FORCE senkron:** Keycloak'ın grup eşleyicisi uyan gruba ekler, uymayanın grubundan çıkarır — eşlenmiş grubun SSO'lu
+  üyeliğini sağlayıcı yönetir (portalda elle eklenen SSO'lu kişi sonraki girişte çıkabilir); ekranda yazılı.
+- **Değer başına bir eşleyici:** "Advanced" eşleyicide çiftler VE ile bağlanır; aynı gruba birden çok eşleyici VEYA
+  (Keycloak `hasMapperAssignedGroup`). Grup başına en çok 20 değer (girdi doğrulaması; `MAX_GROUP_VALUES`).
+- **Yönetim kimliği:** `manage-identity-providers` eklendi (eşleyici yazmanın en dar yerleşik rolü; gerekçe
+  `adapters/keycloak_realms.py`).
+- **Eski eşleme taşınır:** `tenant_sso.group_map` → IdP eşleyicisi `kc-sync-realms`'te (§15.30); `group_map` sütunu
+  taşıma sunucuda koştuktan sonra göçle düşer. Canlı olmayan SSO'nun eşlemesi taşınamaz (raporlanır).
+- **İstemci eşleyicileri şablona eşitlenir:** `kc-sync-realms` şablondan çıkan `hisar-portal` eşleyicisini (`idp_groups`)
+  var olan realm'lerden siler. Kullanıcılarda kalan eski `idp_groups` özniteliği silinmez (yalnızca yöneticiye görünür).
+- **Canlı senaryo:** yetki yükseltme reddi, yöneticinin rol tanımlayamaması (403) ve sahibin iznini taşıyan rolü gruba
+  verememesi (`permission_not_held`) olarak; gruptan çıkarınca düşüş yeni girişte doğrulanır (K5 tazeleme süresi
+  beklenmez).
