@@ -32,9 +32,11 @@ class CollectionsService:
     async def create(self, actor: Principal, name: str, description: str | None, groups: list[str],
                      api_access: bool = False) -> Collection:
         actor.require(Perm.COLLECTIONS_MANAGE)
-        name, description, groups_ = clean_name(name), clean_description(description), clean_groups(groups)
+        name, description = clean_name(name), clean_description(description)
         async with self._scope(actor.tenant_id) as uow:
-            limit = (await uow.effective_limits())[Limit.COLLECTIONS_PER_TENANT]
+            limits = await uow.effective_limits()
+            groups_ = clean_groups(groups, limits[Limit.RESOURCE_GROUPS_MAX])
+            limit = limits[Limit.COLLECTIONS_PER_TENANT]
             if await uow.collections.count() >= limit:
                 raise AppError("collection_limit_reached", 409, f"Koleksiyon sınırı ({limit}) dolu")
             collection_id = await uow.collections.create(name, description, groups_, api_access)
@@ -49,7 +51,8 @@ class CollectionsService:
         actor.require(Perm.COLLECTIONS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             current = _visible(actor, await uow.collections.get(collection_id))
-            new_groups = clean_groups(groups) if groups is not None else current.allowed_groups
+            new_groups = (clean_groups(groups, (await uow.effective_limits())[Limit.RESOURCE_GROUPS_MAX])
+                          if groups is not None else current.allowed_groups)
             await uow.collections.update(
                 collection_id,
                 clean_name(name) if name is not None else current.name,

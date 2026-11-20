@@ -22,14 +22,14 @@ class CollectionOut(BaseModel):
 class CollectionCreateIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     description: str | None = Field(default=None, max_length=500)
-    allowed_groups: list[str] = Field(default_factory=list, max_length=20)
+    allowed_groups: list[str] = Field(default_factory=list, max_length=200)
     api_access: bool = False
 
 
 class CollectionUpdateIn(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=80)
     description: str | None = Field(default=None, max_length=500)
-    allowed_groups: list[str] | None = Field(default=None, max_length=20)
+    allowed_groups: list[str] | None = Field(default=None, max_length=200)
     api_access: bool | None = None
 
 

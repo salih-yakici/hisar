@@ -49,6 +49,7 @@ CORE_INFRA = {"__init__.py", "archive.py", "body_limit.py", "config.py", "db.py"
               "org_token.py",                                     # SG F2: kurum belirteci doğrulaması (ADR-092)
               "vault.py", "crypto.py",                            # SG F1: sır kasası ve şifreleme portları (ADR-091)
               "permissions.py",                                   # YT0: izin kataloğu (kısıt kataloğu deseni, ADR-092)
+              "resource_access.py",                               # YT3 K6: kademe kuralı + kaynak kayıt defteri (katalog)
               "objectstore.py",
               "limits", "log.py", "frontmatter.py", "metrics.py", "ratelimit.py", "secretbox.py", "text.py", "urls.py",
               "sealedbox.py",                                     # MP MK2: secretbox'ın asimetrik eşi (altyapı)

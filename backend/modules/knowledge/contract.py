@@ -22,6 +22,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal
 from hisar_core.jobs import Job
 from hisar_core.permissions import Perm
+from hisar_core.resource_access import Grants, Level, level
 
 # --- İndeksleme işi (ANAYASA §5, §8; H17): portal-api kuyruğa koyar, ingest-worker yürütür ----------------------
 # İş kimliği deterministik: aynı sürüm iki kez kuyruğa girmez. Kuyruk kiracı başına bölümlü: bir kurumun toplu
@@ -230,10 +231,10 @@ def is_manager(principal: Principal) -> bool:
 
 
 def can_view(principal: Principal, collection: Collection) -> bool:
-    """owner/admin hepsini; member yalnızca grupsuz veya grubu kesişen koleksiyonu görür."""
-    if is_manager(principal):
-        return True
-    return not collection.allowed_groups or bool(set(collection.allowed_groups) & set(principal.groups))
+    """Koleksiyonu kim kullanabilir (YT3 kademe kuralı `hisar_core.resource_access`): `content.view_all` hepsini;
+    diğerleri kullanır listesi boşsa ya da (etkin) grubu kesişirse."""
+    module = Level.USE if is_manager(principal) else None
+    return level(principal.groups, Grants(collection.allowed_groups), module) is not None
 
 
 def search_groups(principal: Principal, collection: Collection) -> tuple[str, ...]:

@@ -290,7 +290,7 @@ class PublishRulesOut(PublishRulesIn):
 
 class AssistantAccessIn(BaseModel):
     """Kimler kullanabilir (AY): boş liste = kurumdaki herkes. Koleksiyon grup kuralıyla aynı biçim."""
-    allowed_groups: list[str] = Field(default_factory=list, max_length=20)
+    allowed_groups: list[str] = Field(default_factory=list, max_length=200)
 
 
 class AvatarPresetIn(BaseModel):

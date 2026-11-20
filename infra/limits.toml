@@ -142,6 +142,10 @@ users_per_tenant = 50                # security Y5
 tenant_roles_max = 50                # YT2: kurumun kendi rolleri (Ayarlar › Roller; sistem rolleri sayılmaz)
 tenant_groups_max = 200              # YT2: kurumun grupları (Ayarlar › Gruplar; Keycloak realm grupları)
 group_sso_values_max = 20           # YT2: grup başına SSO grup değeri (her değer bir Keycloak IdP eşleyicisi)
+group_sso_rules_max = 5              # YT3: grubun SSO kuralında koşul (öznitelik + değer, VE); 0 = kural yazılamaz
+group_depth_max = 4                  # YT3: grup ağacının derinliği (departman/finans/muhasebe = 3)
+resource_groups_max = 20             # YT3: kaynak başına kademe başına grup (kullanır / görür / düzenler / siler)
+deleted_retention_days = 30          # YT3: Silinenler'deki doküman bu kadar gün geri alınabilir, sonra kalıcı silinir
 role_permissions_max = 57            # YT2: kurum rolündeki en çok izin; önerilen katalog boyu (izin kataloğu)
 eval_cases_per_assistant = 100       # altın set (ADR-024): yerelde soru başına ~40 sn → 100 soru ~1 saat
 eval_runs_per_day = 10               # kiracı başına günlük değerlendirme koşusu (token kiracının bütçesinden)

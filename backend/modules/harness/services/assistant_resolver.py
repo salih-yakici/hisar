@@ -7,6 +7,7 @@ from dataclasses import replace
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
+from hisar_core.resource_access import Grants, Level, level
 from modules.harness.contract import ResolvedAgent
 from modules.harness.domain.agent import requested_collections
 from modules.harness.domain.assistant import (
@@ -22,7 +23,7 @@ from modules.harness.domain.policy import Decision, write_mode
 from modules.harness.domain.run_context import RunContext, split_version
 from modules.harness.ports import AssistantCatalog, Library, TenantLimits
 from modules.harness.services.agent_sources import AgentSources
-from modules.studio.contract import DRAFT_SLUG, Definition, Skill, can_use
+from modules.studio.contract import DRAFT_SLUG, Definition, Skill
 
 MAX_DELEGATE_DEPTH = 2               # platform tavanı (ADR-054); kurum kısıtı `delegate_depth_max` bunu aşamaz
 
@@ -143,13 +144,15 @@ class AssistantResolver:
 
 
 def _may_use(caller: CallerKey, allowed_groups: tuple[str, ...]) -> bool:
-    """Gruba kısıtlı asistan (AY): portal sohbet anahtarında yönetici ya da grubu kesişen kullanıcı; gömmede kurumun
-    imzaladığı oturumun grubu; API anahtarında kapalı (K1 a: anahtarın kullanıcısı yok). Alt asistan da bu kuralla
-    çağıranın (son kullanıcının) anahtarıyla çözülür; değerlendirme yöneticinin portal anahtarıyla gelir."""
+    """Gruba kısıtlı asistan (AY; YT3 kademe kuralı): portal sohbet anahtarında yönetici ya da grubu kesişen
+    kullanıcı; gömmede kurumun imzaladığı oturumun grubu; API anahtarında kapalı (K1 a: anahtarın kullanıcısı yok).
+    Alt asistan da bu kuralla çağıranın (son kullanıcının) anahtarıyla çözülür; değerlendirme yöneticinin portal
+    anahtarıyla gelir."""
     if not allowed_groups:
         return True
+    grants = Grants(allowed_groups)
     if caller.acts_as_user:                  # portal sohbeti ve kullanıcının görevi (OT O1)
-        return can_use(caller.manager, caller.user_groups, allowed_groups)
+        return level(caller.user_groups, grants, Level.USE if caller.manager else None) is not None
     if caller.is_embed:
-        return caller.embed_restricted and can_use(False, caller.user_groups, allowed_groups)
+        return caller.embed_restricted and level(caller.user_groups, grants) is not None
     return False

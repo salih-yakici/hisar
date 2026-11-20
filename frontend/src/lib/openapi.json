@@ -940,7 +940,7 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 20,
+            "maxItems": 200,
             "title": "Allowed Groups",
             "type": "array"
           }
@@ -3769,7 +3769,7 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 20,
+            "maxItems": 200,
             "title": "Allowed Groups",
             "type": "array"
           },
@@ -3887,7 +3887,7 @@
                 "items": {
                   "type": "string"
                 },
-                "maxItems": 20,
+                "maxItems": 200,
                 "type": "array"
               },
               {

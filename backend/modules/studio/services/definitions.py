@@ -91,8 +91,8 @@ class AssistantDefinitionsService:
     async def set_access(self, actor: Principal, assistant_id: UUID, groups: list[str]) -> Assistant:
         """Kimler kullanabilir (AY): boş = herkes. Yayın gerektirmez, hemen geçerli; denetime yazılır."""
         actor.require(Perm.ASSISTANTS_MANAGE)
-        cleaned = normalize_groups(groups)
         async with self._scope(actor.tenant_id) as uow:
+            cleaned = normalize_groups(groups, (await uow.effective_limits())[Limit.RESOURCE_GROUPS_MAX])
             before = found(await uow.assistants.get(assistant_id)).allowed_groups
             await uow.assistants.set_access(assistant_id, cleaned)
             await uow.audit.append("assistant.access_changed", resource=str(assistant_id), actor_type="user",

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from hisar_core.errors import AppError
+from hisar_core.resource_access import Grants, Level, level
 from modules.studio.contract.definition import Definition, fingerprint
 from modules.studio.contract.templates import Template
 
@@ -54,9 +55,10 @@ class Assistant:
 
 
 def can_use(manager: bool, groups: tuple[str, ...] | list[str], allowed_groups: tuple[str, ...]) -> bool:
-    """Asistanı kim kullanabilir (AY; koleksiyon kuralıyla aynı): yönetici hepsini; üye grupsuz ya da grubu
-    kesişeni. Bütün kanallar bu kuralı kullanır (portal, gömme, alt asistan; API anahtarında kısıtlı asistan kapalı)."""
-    return manager or not allowed_groups or bool(set(allowed_groups) & set(groups))
+    """Asistanı kim kullanabilir (AY; YT3 kademe kuralı `hisar_core.resource_access`): yönetici (`content.view_all`)
+    hepsini; üye kullanır listesi boşsa ya da (etkin) grubu kesişirse. Bütün kanallar bu kuralı kullanır (portal,
+    gömme, alt asistan; API anahtarında kısıtlı asistan kapalı)."""
+    return level(groups, Grants(allowed_groups), Level.USE if manager else None) is not None
 
 
 def available_update(assistant: Assistant, template: Template | None) -> int | None:

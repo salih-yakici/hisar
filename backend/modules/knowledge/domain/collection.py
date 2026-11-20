@@ -47,5 +47,6 @@ def clean_description(raw: str | None) -> str | None:
     return text or None
 
 
-def clean_groups(groups: list[str] | tuple[str, ...] | None) -> tuple[str, ...]:
-    return normalize_groups(list(groups or []))
+def clean_groups(groups: list[str] | tuple[str, ...] | None, max_count: int) -> tuple[str, ...]:
+    """Kademe listesi; sayı `resource_groups_max` (YT3 K11)."""
+    return normalize_groups(list(groups or []), max_count)

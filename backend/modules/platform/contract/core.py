@@ -308,10 +308,11 @@ GROUP_PATTERN = r"^[a-z0-9][a-z0-9_-]{0,40}$"
 MAX_GROUPS = 20
 
 
-def normalize_groups(groups: list[str] | tuple[str, ...]) -> tuple[str, ...]:
+def normalize_groups(groups: list[str] | tuple[str, ...], max_count: int = MAX_GROUPS) -> tuple[str, ...]:
+    """Biçim ve sayı: kaynağın kademe listesinde `resource_groups_max` (YT3 K11), kişinin gruplarında MAX_GROUPS."""
     unique = tuple(dict.fromkeys(groups))
-    if len(unique) > MAX_GROUPS or any(not re.fullmatch(GROUP_PATTERN, g) for g in unique):
-        raise AppError("validation_error", 422, f"Gruplar en fazla {MAX_GROUPS}, biçim {GROUP_PATTERN}")
+    if len(unique) > max_count or any(not re.fullmatch(GROUP_PATTERN, g) for g in unique):
+        raise AppError("validation_error", 422, f"Gruplar en fazla {max_count}, biçim {GROUP_PATTERN}")
     return unique
 
 
