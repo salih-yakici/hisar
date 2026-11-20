@@ -27,6 +27,7 @@ const KINDS: Record<ChangeRequest["kind"], string> = {
   publish_rules: k("Yayın kuralları"),
   task_autonomy: k("Görev kendisi yapsın (kademe 3–4)"),
   agent_action: k("Asistan işlemi (ikinci onay)"),
+  resource_delete: k("Kalıcı silme (kaynak yetkisiyle)"),
 }
 const STATUSES: Record<ChangeRequest["status"], { label: string; tone: "success" | "warning" | "danger" | "neutral" }> =
   {

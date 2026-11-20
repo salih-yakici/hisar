@@ -12,8 +12,11 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
-from modules.studio.contract import AssistantDeleted, AssistantSlugRetired
+from hisar_core.resource_access import Level, level
+from modules.platform.contract import ChangeRequest, Proposal, change, decided_audit, digest
+from modules.studio.contract import Assistant, AssistantDeleted, AssistantSlugRetired
 from modules.studio.domain.assistant import found
+from modules.studio.domain.publish import require_fresh
 from modules.studio.ports import StudioScope
 
 API_WINDOW_DAYS = 30
@@ -67,13 +70,23 @@ class AssistantArchive:
             await uow.audit.append("assistant.unarchived", resource=str(assistant_id), actor_type="user",
                                    detail={"by": actor.subject, "slug": a.slug})
 
-    async def delete(self, actor: Principal, assistant_id: UUID) -> None:
-        """Kalıcı silme (K1): yalnızca owner, yalnızca arşivdeki asistan; süren koşu, görev ya da onu alt asistan
-        olarak kullanan asistan varsa engellenir."""
-        actor.require(Perm.ASSISTANTS_MANAGE)
+    async def delete(self, actor: Principal, assistant_id: UUID, approved: ChangeRequest | None = None) -> None:
+        """Kalıcı silme (K1; YT3 K12 a): yalnızca arşivdeki asistan; `studio.assistants.delete` (sahip) ya da asistanda
+        `siler` kademesi. Süren koşu, görev ya da onu alt asistan olarak kullanan asistan varsa engellenir. Kademeyle
+        gelen silme kurumda dört göz açıksa istek olur (`resource_delete`); `approved` onaylanmış istek."""
+        module = actor.can(Perm.ASSISTANTS_DELETE)
+        pending = None
         async with self._scope(actor.tenant_id) as uow:
-            a = found(await uow.assistants.get(assistant_id))       # başka kurumunki 404 (varlığı sızmaz)
-            actor.require(Perm.ASSISTANTS_DELETE)
+            a = await uow.assistants.get(assistant_id)                 # başka kurumunki 404 (varlığı sızmaz)
+            if approved is None:
+                found_level = _level(actor, a) if a is not None else None
+                if a is None or found_level is None:
+                    raise AppError("not_found", 404, "Asistan bulunamadı")
+                if found_level < Level.DELETE:
+                    raise AppError("forbidden", 403, "Bu asistanı kalıcı silme yetkin yok")
+            else:
+                a = found(a)
+                require_fresh(approved, _fingerprint(a))
             if a.archived_at is None:
                 raise AppError("assistant_not_archived", 409, "Önce arşivle; kalıcı silme yalnızca arşivden")
             blockers = [("busy_runs", str(n)) for n in [await uow.workload.busy_runs(a.slug)] if n]
@@ -82,9 +95,31 @@ class AssistantArchive:
             if blockers:
                 raise AppError("assistant_delete_blocked", 409, "Asistan hâlâ kullanılıyor; önce bağları kaldır",
                                [{"field": f, "issue": v} for f, v in blockers])
-            await uow.assistants.delete(assistant_id)
-            # Konuşmalar ve geri bildirimler (conversations) olayla, aynı transaction'da (FK yerine, HS)
-            await uow.events.publish(AssistantDeleted(actor.tenant_id, assistant_id))
-            await uow.events.publish(AssistantSlugRetired(actor.tenant_id, assistant_id, a.slug))
-            await uow.audit.append("assistant.deleted", resource=str(assistant_id), actor_type="user",
-                                   detail={"by": actor.subject, "slug": a.slug})
+            if approved is None and not module and (await uow.approvals.rules()).any:
+                pending = await uow.approvals.propose(actor.subject, Proposal(
+                    "resource_delete", str(assistant_id), a.name, {"resource": "assistant", "id": str(assistant_id)},
+                    _fingerprint(a), [change("assistant", a.slug, None)]))
+            else:
+                await uow.assistants.delete(assistant_id)
+                # Konuşmalar ve geri bildirimler (conversations) olayla, aynı transaction'da (FK yerine, HS)
+                await uow.events.publish(AssistantDeleted(actor.tenant_id, assistant_id))
+                await uow.events.publish(AssistantSlugRetired(actor.tenant_id, assistant_id, a.slug))
+                who = decided_audit(actor, approved) if approved is not None else {"by": actor.subject}
+                await uow.audit.append("assistant.deleted", resource=str(assistant_id), actor_type="user",
+                                       detail={**who, "slug": a.slug, "name": a.name,
+                                               "via": "module" if module else "resource"})
+        if pending is not None:
+            raise pending
+
+
+def _level(actor: Principal, a: Assistant) -> Level | None:
+    """Kişinin asistandaki kademesi (YT3): modül izni bütün asistanları kapsar (silme → siler, yönetme → düzenler,
+    content.view_all → kullanır), kaynak bağı ek yetki verir."""
+    module = Level.DELETE if actor.can(Perm.ASSISTANTS_DELETE) else Level.EDIT if actor.can(Perm.ASSISTANTS_MANAGE) \
+        else Level.USE if actor.can(Perm.CONTENT_VIEW_ALL) else None
+    return level(actor.groups, a.grants, module)
+
+
+def _fingerprint(a: Assistant) -> str:
+    """Dört göz: onay anında asistan istek anındakiyle aynı mı (arşiv, siler grubu, son değişiklik)."""
+    return digest({"archived_at": a.archived_at, "delete_groups": list(a.delete_groups), "updated_at": a.updated_at})

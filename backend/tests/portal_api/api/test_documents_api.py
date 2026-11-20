@@ -42,7 +42,13 @@ async def test_create_list_upload_list_delete(client, idp, world, store, queue):
     assert again.status_code == 200 and again.json()["unchanged"] is True
 
     assert (await client.delete(f"/documents/{doc['id']}", headers=CSRF)).status_code == 204
-    assert (await client.get(f"/collections/{col['id']}/documents")).json() == [] and not store.objects
+    assert (await client.get(f"/collections/{col['id']}/documents")).json() == [] and store.objects   # Silinenler
+    trash = (await client.get(f"/collections/{col['id']}/trash")).json()
+    assert trash["retention_days"] == 30 and trash["documents"][0]["deleted_at"] is not None
+    r = await client.post(f"/documents/{doc['id']}/restore", headers=CSRF)
+    assert r.status_code == 200 and r.json()["deleted_at"] is None
+    r = await client.delete(f"/documents/{doc['id']}?purge=true", headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (403, "forbidden")      # yönetici: hemen imha yok
 
 
 async def test_upload_errors(client, idp, world):

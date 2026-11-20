@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 import pytest
 
 from hisar_core.limits import Limit
-from modules.knowledge.ports import ClaimedDocument, EmbeddingUnavailable
+from modules.knowledge.ports import ClaimedDocument, EmbeddingUnavailable, LockedDocument
 from modules.knowledge.services.ingest_service import IngestService, Outcome, Throttle
 from tests.modules.knowledge.pdf_builder import scanned_pdf
 
@@ -42,9 +42,9 @@ class FakeJobs:
         return self.other_chunks
 
     async def lock_processing(self, doc):
-        return None if self.supersede else doc.acl_groups
+        return None if self.supersede else LockedDocument(doc.acl_groups, True)
 
-    async def replace(self, document_id, collection_id, version, acl_groups, chunks, embeddings, model):
+    async def replace(self, document_id, collection_id, version, acl_groups, chunks, embeddings, model, active=True):
         self.completed.append((document_id, chunks, embeddings, model))
 
     async def mark_ready(self, doc, page_count, chunk_count):

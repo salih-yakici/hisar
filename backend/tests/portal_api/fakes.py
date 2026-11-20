@@ -596,12 +596,12 @@ class _FakeUoW:
                 Limit.INVITES_PER_DAY: 20, Limit.USERS_PER_TENANT: self._w.users_per_tenant,
                 Limit.TENANT_ROLES_MAX: getattr(self._w, "tenant_roles_max", 50),
                 Limit.TENANT_GROUPS_MAX: getattr(self._w, "tenant_groups_max", 200),
-                Limit.ROLE_PERMISSIONS_MAX: getattr(self._w, "role_permissions_max", 57),
+                Limit.ROLE_PERMISSIONS_MAX: getattr(self._w, "role_permissions_max", 58),
                 Limit.GROUP_SSO_VALUES_MAX: getattr(self._w, "group_sso_values_max", 20),
                 Limit.GROUP_SSO_RULES_MAX: getattr(self._w, "group_sso_rules_max", 5),
                 Limit.GROUP_DEPTH_MAX: getattr(self._w, "group_depth_max", 4),
                 Limit.RESOURCE_GROUPS_MAX: getattr(self._w, "resource_groups_max", 20),
-                Limit.DELETED_RETENTION_DAYS: 30,
+                Limit.DELETED_RETENTION_DAYS: getattr(self._w, "deleted_retention_days", 30),
                 Limit.COLLECTIONS_PER_TENANT: self._w.collections_per_tenant,
                 Limit.DOCUMENTS_PER_COLLECTION: self._w.documents_per_collection,
                 Limit.DOCUMENT_MAX_BYTES: self._w.document_max_bytes, Limit.UPLOAD_PER_HOUR: 20,
@@ -1992,7 +1992,7 @@ class _FakeCollections:
         self._w, self._t = world, tenant_id
 
     def _with_counts(self, c: Collection) -> Collection:
-        docs = [d for d in self._w.documents.values() if d.collection_id == c.id]
+        docs = [d for d in self._w.documents.values() if d.collection_id == c.id and d.deleted_at is None]
         return replace(c, document_count=len(docs), ready_count=sum(d.status is DocumentStatus.READY for d in docs),
                        failed_count=sum(d.status is DocumentStatus.FAILED for d in docs),
                        total_bytes=sum(d.size_bytes for d in docs))
@@ -2032,6 +2032,10 @@ class _FakeCollections:
         self._w.collections[collection_id] = c
         self._w.chunk_acl[collection_id] = acl_groups(c)
 
+    async def set_archived(self, collection_id, actor):
+        c = self._w.collections[collection_id]
+        self._w.collections[collection_id] = replace(c, archived_at=_now() if actor else None, updated_at=_now())
+
     async def delete(self, collection_id):
         if (c := self._w.collections.get(collection_id)) and c.tenant_id == self._t:
             del self._w.collections[collection_id]
@@ -2047,7 +2051,21 @@ class _FakeDocuments:
         return [d for d in self._w.documents.values() if d.tenant_id == self._t]
 
     async def list(self, collection_id):
-        return [d for d in self._mine() if d.collection_id == collection_id]
+        return [d for d in self._mine() if d.collection_id == collection_id and d.deleted_at is None]
+
+    async def trash(self, collection_id):
+        return sorted((d for d in self._mine() if d.collection_id == collection_id and d.deleted_at is not None),
+                      key=lambda d: d.deleted_at, reverse=True)
+
+    async def soft_delete(self, document_id, actor):
+        d = await self.get(document_id)
+        if d and d.deleted_at is None:
+            self._w.documents[document_id] = replace(d, deleted_at=_now())
+
+    async def restore(self, document_id):
+        d = await self.get(document_id)
+        if d and d.deleted_at is not None:
+            self._w.documents[document_id] = replace(d, deleted_at=None)
 
     async def get(self, document_id):
         d = self._w.documents.get(document_id)
@@ -2080,7 +2098,7 @@ class _FakeDocuments:
 
     async def sections(self, document_id, groups, limit):
         d = await self.get(document_id)
-        rows = self._w.document_sections.get(document_id, []) if d else []
+        rows = self._w.document_sections.get(document_id, []) if d and d.deleted_at is None else []
         return [r for r, acl in rows if groups is None or not acl or set(acl) & set(groups)][:limit]
 
 

@@ -26,7 +26,7 @@ async def test_api_key_creates_api_visible_collection_with_system_audit(app_engi
     acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
     scope = PgKnowledgeScope(async_sessionmaker(app_engine, expire_on_commit=False), DEFAULTS, None,
                              audit=PgAuditLog, idempotency=PgIdempotency)
-    svc = CollectionsService(scope, _Store())
+    svc = CollectionsService(scope)
     actor = api_principal(ApiKeyIdentity("sk-x", acme, "team", "uygulama", {}))
     created = await svc.create(actor, "API derlemi", None, [], api_access=True)
     assert created.api_access and api_visible(created)

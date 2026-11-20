@@ -70,7 +70,7 @@ async def main() -> dict:
     store = S3ObjectStore(bucket)
     tenant = await _active_tenant(sessions)
     actor = Principal(tenant, Actor.USER, "yuk-denemesi", Role.OWNER, ())
-    collections = CollectionsService(scope, store)
+    collections = CollectionsService(scope)
     documents = DocumentsService(scope, store, DbosIngestQueue(client), _NoLimit())
     collection = await collections.create(actor, f"yük-{uuid.uuid4().hex[:6]}", None, ())
     try:

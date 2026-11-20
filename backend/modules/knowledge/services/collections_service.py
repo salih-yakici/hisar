@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -10,29 +9,26 @@ from hisar_core.permissions import Perm
 from hisar_core.resource_access import Level
 from modules.knowledge.contract import (
     Collection,
-    CollectionDeleted,
     LevelGroups,
+    access_level,
     audit_actor,
     can_change_access,
-    can_view,
     require_level,
 )
 from modules.knowledge.domain.collection import clean_description, clean_groups, clean_name
-from modules.knowledge.domain.documents.keys import collection_prefix
-from modules.knowledge.ports import KnowledgeScope, RawDocuments
-
-log = logging.getLogger("hisar.collections")
+from modules.knowledge.ports import KnowledgeScope
 
 
 class CollectionsService:
-    """`Collections` sözleşmesinin uygulaması (docs/03); görünürlük kuralı sözleşmede (`can_view`)."""
+    """`Collections` sözleşmesinin uygulaması (docs/03); görünürlük kuralı sözleşmede (`access_level`). Arşivdeki
+    koleksiyonu yalnızca arşivden çıkarabilen (`düzenler`) görür; arşiv ve kalıcı silme `CollectionArchive`."""
 
-    def __init__(self, scope: KnowledgeScope, store: RawDocuments) -> None:
-        self._scope, self._store = scope, store
+    def __init__(self, scope: KnowledgeScope) -> None:
+        self._scope = scope
 
     async def list(self, actor: Principal) -> list[Collection]:
         async with self._scope(actor.tenant_id) as uow:
-            return [c for c in await uow.collections.list() if can_view(actor, c)]
+            return [c for c in await uow.collections.list() if _listed(actor, c)]
 
     async def get(self, actor: Principal, collection_id: UUID) -> Collection:
         async with self._scope(actor.tenant_id) as uow:
@@ -98,23 +94,13 @@ class CollectionsService:
         assert updated is not None
         return updated
 
-    async def delete(self, actor: Principal, collection_id: UUID) -> None:
-        actor.require(Perm.COLLECTIONS_MANAGE)
-        async with self._scope(actor.tenant_id) as uow:
-            current = _visible(actor, await uow.collections.get(collection_id))
-            await uow.collections.delete(collection_id)        # dokümanlar + parçalar aynı işlemde
-            # Başka modüllerdeki bağlar (asistan, konuşma) olayla, aynı transaction'da (FK yerine, HS)
-            await uow.events.publish(CollectionDeleted(actor.tenant_id, collection_id))
-            await uow.audit.append("collection.deleted", resource=str(collection_id), actor_type=audit_actor(actor),
-                                   detail={"by": actor.subject, "documents": current.document_count})
-        # Ham dosyalar işlem sonrası; başarısızsa süpürücü toplar (docs/02 › Silme davranışı)
-        try:
-            await self._store.delete_prefix(collection_prefix(actor.tenant_id, collection_id))
-        except AppError:
-            log.warning("storage.delete_deferred", extra={"collection_id": str(collection_id)})
+
+def _listed(actor: Principal, collection: Collection) -> bool:
+    found = access_level(actor, collection)
+    return found is not None and (collection.archived_at is None or found >= Level.EDIT)
 
 
 def _visible(actor: Principal, collection: Collection | None) -> Collection:
-    if collection is None or not can_view(actor, collection):
+    if collection is None or not _listed(actor, collection):
         raise AppError("not_found", 404, "Koleksiyon bulunamadı")
     return collection

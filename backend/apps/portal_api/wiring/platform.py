@@ -21,7 +21,8 @@ from apps.portal_api.dependencies import (
     tenant_scope,
 )
 from apps.portal_api.wiring.connections import get_mcp_service, get_tool_rules_service
-from apps.portal_api.wiring.studio import get_publishing_service, get_skills_service
+from apps.portal_api.wiring.knowledge import get_collection_archive
+from apps.portal_api.wiring.studio import get_archive_service, get_publishing_service, get_skills_service
 from apps.portal_api.wiring.tasks import get_action_approvals, get_task_autonomy
 from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core.limits import Limit
@@ -29,6 +30,7 @@ from modules.connections.services.mcp_service import McpService
 from modules.connections.services.tool_rules_service import ToolRulesService
 from modules.harness.services.action_approvals import ActionApprovalsService
 from modules.harness.services.task_autonomy import TaskAutonomyService
+from modules.knowledge.services.collection_archive import CollectionArchive
 from modules.platform.adapters.storage_masker import GuardrailStorageMasker
 from modules.platform.ports import (
     ApiKeyGateway,
@@ -56,6 +58,7 @@ from modules.platform.services.signup import SignupService
 from modules.platform.services.sso import SsoService
 from modules.platform.services.tenant import TenantService
 from modules.platform.services.users import UsersService
+from modules.studio.services.archive import AssistantArchive
 from modules.studio.services.publishing import AssistantPublishingService
 from modules.studio.services.skills import SkillsService
 
@@ -155,11 +158,17 @@ def get_change_requests_service(scope: PgTenantScope = Depends(get_scope),
                                 mcp: McpService = Depends(get_mcp_service),
                                 rules: ToolRulesService = Depends(get_tool_rules_service),
                                 autonomy: TaskAutonomyService = Depends(get_task_autonomy),
-                                actions: ActionApprovalsService = Depends(get_action_approvals)
+                                actions: ActionApprovalsService = Depends(get_action_approvals),
+                                collections: CollectionArchive = Depends(get_collection_archive),
+                                archive: AssistantArchive = Depends(get_archive_service),
                                 ) -> ChangeRequestsService:
     """Dört göz (ADR-052): onaylanan istek, işlemin sahibi servise döner."""
     def payload_id(cr, key):
         return UUID(cr.payload[key])
+    def resource_delete(a, cr):
+        """YT3 K13: kaynak düzeyinde istenen kalıcı silme; aynı servis çağrısı, onaylayanın adıyla."""
+        delete = collections.delete if cr.payload["resource"] == "collection" else archive.delete
+        return delete(a, payload_id(cr, "id"), approved=cr)
     appliers = {
         "assistant_publish": lambda a, cr: assistants.publish(a, payload_id(cr, "assistant_id"), cr.payload.get("note"),
                                                               cr.payload.get("target", "all"), approved=cr),
@@ -170,6 +179,7 @@ def get_change_requests_service(scope: PgTenantScope = Depends(get_scope),
         "tool_rules": rules.apply_change,
         "task_autonomy": autonomy.apply,                    # OT O3: görev kademe 3
         "agent_action": actions.apply,                      # KK-B: asistan işlemine ikinci onay
+        "resource_delete": resource_delete,                 # YT3 K13: kaynak düzeyinde kalıcı silme
         "publish_rules": lambda a, cr: assistants.save_publish_rules(
             a, cr.payload["min_eval_score"], cr.payload["require_eval"],
             {k: v for k, v in cr.payload.items() if k in ("publish", "write", "skills", "rules")}, approved=cr),

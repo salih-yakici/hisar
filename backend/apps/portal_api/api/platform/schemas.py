@@ -115,7 +115,7 @@ class ChangeRequestOut(BaseModel):
     onaylanacak işlemin kendisi `action`'da (onaylayan neyi onayladığını tam görmeli)."""
     id: UUID
     kind: Literal["assistant_publish", "assistant_promote", "mcp_write_tools", "skill_publish", "tool_rules",
-                  "publish_rules", "task_autonomy", "agent_action"]
+                  "publish_rules", "task_autonomy", "agent_action", "resource_delete"]
     target: str
     target_label: str
     summary: list[ChangeItemOut]

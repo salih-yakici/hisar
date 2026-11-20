@@ -13,7 +13,7 @@ from modules.studio.contract import Assistant, AssistantVersion, Definition
 _SELECT = """
     SELECT a.id, a.slug, a.name, a.description, a.template_slug, a.template_version, a.definition,
            a.created_at, a.updated_at, a.published_version, a.draft_changed_at, a.test_version, a.allowed_groups,
-           a.archived_at, a.template_dismissed_version,
+           a.archived_at, a.template_dismissed_version, a.view_groups, a.edit_groups, a.delete_groups,
            pv.fingerprint AS published_fingerprint, pv.published_at,
            CASE WHEN a.avatar = 'upload' THEN 'upload:' || left(av.sha256, 12) ELSE a.avatar END AS avatar,
            coalesce(array_agg(ac.collection_id ORDER BY ac.collection_id)
@@ -33,7 +33,8 @@ def _assistant(r) -> Assistant:
     return Assistant(r.id, r.slug, r.name, r.description, r.template_slug, r.template_version,
                      Definition.from_dict(definition), tuple(r.collection_ids), r.created_at, r.updated_at,
                      r.avatar, r.published_version, r.published_fingerprint, r.published_at, r.draft_changed_at,
-                     r.test_version, tuple(r.allowed_groups or ()), r.archived_at, r.template_dismissed_version)
+                     r.test_version, tuple(r.allowed_groups or ()), r.archived_at, r.template_dismissed_version,
+                     tuple(r.view_groups or ()), tuple(r.edit_groups or ()), tuple(r.delete_groups or ()))
 
 
 class PgAssistantRepository:

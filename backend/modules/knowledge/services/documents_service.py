@@ -9,8 +9,10 @@ from hisar_core.archive import ArchiveTooLarge, bounds_from, check_archive
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from hisar_core.permissions import Perm
 from hisar_core.resource_access import Level
 from modules.knowledge.contract import (
+    Document,
     DocumentContent,
     DocumentStatus,
     ListedDocument,
@@ -18,6 +20,7 @@ from modules.knowledge.contract import (
     audit_actor,
     clean_filename,
     ingest_job,
+    require_active,
     require_level,
 )
 from modules.knowledge.domain.collection import without_overlap
@@ -73,12 +76,15 @@ class DocumentsService:
         digest = sha256_of(file)
 
         async with self._scope(actor.tenant_id) as uow:
-            require_level(actor, await uow.collections.get(collection_id), Level.EDIT)       # YT3: düzenler
+            require_active(require_level(actor, await uow.collections.get(collection_id), Level.EDIT))   # düzenler
             limits = await uow.effective_limits()
             if size > limits[Limit.DOCUMENT_MAX_BYTES]:
                 raise AppError("document_too_large", 413, f"Dosya en fazla {limits[Limit.DOCUMENT_MAX_BYTES]} bayt")
             _check_archive(file, limits)
             existing = await uow.documents.get_by_filename(collection_id, filename)
+            if existing is not None and existing.deleted_at is not None:
+                raise AppError("document_in_trash", 409,
+                               "Bu adla bir doküman Silinenler'de; önce geri al ya da kalıcı sil")
             if existing is not None and existing.sha256 == digest:
                 return UploadResult(existing, replaced=False, unchanged=True)
             if existing is None and await uow.documents.count_in_collection(collection_id) >= \
@@ -141,24 +147,63 @@ class DocumentsService:
             collection = await uow.collections.get(document.collection_id) if document else None
             require_level(actor, collection, Level.VIEW, "Doküman")
             assert document is not None
+            if document.deleted_at is not None:
+                raise AppError("not_found", 404, "Doküman bulunamadı")
             rows = await uow.documents.sections(document_id, None, self._view_max + 1)
         return DocumentContent(document, tuple(without_overlap(rows[:self._view_max])),
                                truncated=len(rows) > self._view_max)
 
-    async def delete(self, actor: Principal, document_id: UUID) -> None:
+    async def delete(self, actor: Principal, document_id: UUID, purge: bool = False) -> None:
+        """Varsayılan Silinenler'e (YT3 K12 c, `düzenler`): parçalar aramadan hemen çıkar, kayıt ve ham dosya
+        `deleted_retention_days` gün durur, geri alınır. `purge`: hemen kalıcı (KVKK imhası, K13) — yalnızca modül
+        izni `knowledge.collections.delete`; doküman, parçalar ve ham dosya gider ("indeksten de silindi")."""
         async with self._scope(actor.tenant_id) as uow:
             document = await uow.documents.get(document_id)
             collection = await uow.collections.get(document.collection_id) if document else None
-            require_level(actor, collection, Level.EDIT, "Doküman")                         # YT3: düzenler
+            if not purge:
+                require_level(actor, collection, Level.EDIT, "Doküman")                      # düzenler
+                assert document is not None
+                if document.deleted_at is not None:
+                    return
+                await uow.documents.soft_delete(document_id, actor.subject)
+                await uow.audit.append("document.trashed", resource=str(document_id), actor_type=audit_actor(actor),
+                                       detail={"by": actor.subject, "collection_id": str(document.collection_id),
+                                               "version": document.version})
+                return
+            require_level(actor, collection, Level.USE, "Doküman")                            # 404 önce
+            actor.require(Perm.COLLECTIONS_DELETE)
             assert document is not None
             await uow.documents.delete(document_id)          # parçalar aynı işlemde: aramadan hemen çıkar
             await uow.audit.append("document.deleted", resource=str(document_id), actor_type=audit_actor(actor),
                                    detail={"by": actor.subject, "collection_id": str(document.collection_id),
-                                           "version": document.version})
+                                           "version": document.version, "purged": True,
+                                           "from_trash": document.deleted_at is not None})
         try:
             await self._store.delete_prefix(document_prefix(actor.tenant_id, document.collection_id, document_id))
         except AppError:
             log.warning("storage.delete_deferred", extra={"document_id": str(document_id)})
+
+    async def trash(self, actor: Principal, collection_id: UUID) -> tuple[list[Document], int]:
+        async with self._scope(actor.tenant_id) as uow:
+            require_level(actor, await uow.collections.get(collection_id), Level.VIEW)
+            return await uow.documents.trash(collection_id), \
+                (await uow.effective_limits())[Limit.DELETED_RETENTION_DAYS]
+
+    async def restore(self, actor: Principal, document_id: UUID) -> Document:
+        async with self._scope(actor.tenant_id) as uow:
+            document = await uow.documents.get(document_id)
+            collection = await uow.collections.get(document.collection_id) if document else None
+            require_level(actor, collection, Level.EDIT, "Doküman")
+            assert document is not None
+            if document.deleted_at is not None:
+                await uow.documents.restore(document_id)
+                await uow.audit.append("document.restored", resource=str(document_id),
+                                       actor_type=audit_actor(actor),
+                                       detail={"by": actor.subject, "collection_id": str(document.collection_id),
+                                               "version": document.version})
+            restored = await uow.documents.get(document_id)
+        assert restored is not None
+        return restored
 
     async def _release(self, actor: Principal, idempotency_key: str | None) -> None:
         if idempotency_key:

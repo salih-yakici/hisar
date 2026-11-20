@@ -2,12 +2,14 @@
 + anahtar; tekrar çalıştırılırsa var olanı kullanır, anahtar bir kez gösterilir; `remove` hepsini siler."""
 from dataclasses import replace
 
+from apps.portal_api.adapters.collection_usage import StudioCollectionUsage
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import assistant_roles, get_model_catalog
 from apps.portal_api.views import eval_setup_service
 from apps.portal_api.views.eval_setup_service import EvalSetupService
 from hisar_core.identity import Actor, Principal, Role
 from modules.knowledge.contract import DocumentStatus
+from modules.knowledge.services.collection_archive import CollectionArchive
 from modules.knowledge.services.collections_service import CollectionsService
 from modules.knowledge.services.documents_service import DocumentsService
 from modules.platform.services.api_keys import ApiKeysService
@@ -38,11 +40,11 @@ class _Indexed(DocumentsService):
 def _service(world, store, queue, limiter, gateway) -> EvalSetupService:
     s = get_portal_settings()
     skills = load_skills(s.catalog_dir / "skills")
-    return EvalSetupService(CollectionsService(world, store), _Indexed(world, store, queue, limiter),
+    return EvalSetupService(CollectionsService(world), _Indexed(world, store, queue, limiter),
                             AssistantDefinitionsService(world, load_catalog(s.catalog_dir, 25), skills,
                                                         assistant_models=assistant_roles(get_model_catalog())),
                             AssistantPublishingService(world, skills), ApiKeysService(world, gateway, limiter),
-                            AssistantArchive(world))
+                            AssistantArchive(world), CollectionArchive(world, store, StudioCollectionUsage(world)))
 
 
 async def test_setup_is_idempotent_shows_key_once_and_removes(client, idp, world, store, queue, limiter, gateway,

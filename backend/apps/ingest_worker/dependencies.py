@@ -30,6 +30,7 @@ from modules.knowledge.adapters.pg_jobs import PgTenantJobScope
 from modules.knowledge.adapters.s3_documents import S3ObjectStore
 from modules.knowledge.services.ingest_service import IngestService, Throttle
 from modules.knowledge.workflows.objects import DocumentObjectSweep
+from modules.knowledge.workflows.trash import DeletedDocumentPurge
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_directory import PgTenantIds
 from modules.platform.adapters.pg_limits import PgTenantLimits
@@ -82,6 +83,8 @@ def wire(settings: IngestSettings) -> Wired:
     schedules = [
         Schedule("knowledge.sweep_objects", "*/5 * * * *",
                  DocumentObjectSweep(directory, PgTenantJobScope(sessions, PgAuditLog), store).run),
+        Schedule("knowledge.purge_deleted", "25 * * * *",
+                 DeletedDocumentPurge(directory, PgTenantJobScope(sessions, PgAuditLog), limits).run),
         Schedule("connections.embed_tools", "* * * * *",
                  ToolCatalogJob(directory, PgToolCatalogScope(sessions), embedder).run),
         Schedule("conversations.question_topics", "15 3 * * *", _count(topics.run)),

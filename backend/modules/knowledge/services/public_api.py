@@ -54,11 +54,12 @@ class RagApi:
         async with self._scope(identity.tenant_id) as unit:
             document = await unit.documents.get(document_id)
             collection = await unit.collections.get(document.collection_id) if document else None
-        if document is None or collection is None or not api_visible(collection):
+        if document is None or document.deleted_at is not None or collection is None or not api_visible(collection):
             raise AppError("not_found", 404, "Doküman bulunamadı")
         return document
 
     async def delete_document(self, identity: ApiKeyIdentity, document_id: UUID) -> None:
+        """Silinenler'e (YT3 K12 c): portalda geri alınabilir, süre dolunca kalıcı silinir."""
         await self.get_document(identity, document_id)
         await self._documents.delete(api_principal(identity), document_id)
 

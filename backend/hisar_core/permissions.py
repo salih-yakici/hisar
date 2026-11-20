@@ -50,6 +50,7 @@ class Perm(StrEnum):
     # knowledge
     COLLECTIONS_VIEW = "knowledge.collections.view"
     COLLECTIONS_MANAGE = "knowledge.collections.manage"
+    COLLECTIONS_DELETE = "knowledge.collections.delete"
     # connections
     CONNECTIONS_LINK = "connections.links.own"
     CONNECTIONS_VIEW = "connections.view"
@@ -128,7 +129,9 @@ CATALOG: dict[Perm, PermInfo] = {
     Perm.SKILLS_VIEW: PermInfo("Kurum skill'lerini gör", _A),
     Perm.SKILLS_MANAGE: PermInfo("Kurum skill'lerini yönet", _A),
     Perm.COLLECTIONS_VIEW: PermInfo("Koleksiyonları ve dokümanları gör, ara (erişebildiklerini)", _M),
-    Perm.COLLECTIONS_MANAGE: PermInfo("Koleksiyon oluştur, düzenle, sil; doküman yükle, sil", _A),
+    Perm.COLLECTIONS_MANAGE: PermInfo("Koleksiyon oluştur, düzenle, erişim, arşiv; doküman yükle, Silinenler'e taşı",
+                                      _A),
+    Perm.COLLECTIONS_DELETE: PermInfo("Arşivdeki koleksiyonu ve dokümanı kalıcı sil (hemen imha)", _O),
     Perm.CONNECTIONS_LINK: PermInfo("Bağlantılara kendi hesabını bağla (OAuth)", _M),
     Perm.CONNECTIONS_VIEW: PermInfo("MCP ve REST API bağlantılarını, araç kurallarını gör", _A),
     Perm.CONNECTIONS_MANAGE: PermInfo("MCP ve REST API bağlantılarını yönet", _A),
@@ -179,6 +182,7 @@ IMPLIES: dict[Perm, tuple[Perm, ...]] = {
     Perm.ASSISTANTS_DELETE: (Perm.ASSISTANTS_VIEW,),
     Perm.SKILLS_MANAGE: (Perm.SKILLS_VIEW,),
     Perm.COLLECTIONS_MANAGE: (Perm.COLLECTIONS_VIEW,),
+    Perm.COLLECTIONS_DELETE: (Perm.COLLECTIONS_VIEW,),
     Perm.CONNECTIONS_MANAGE: (Perm.CONNECTIONS_VIEW,),
     Perm.TOOL_RULES_MANAGE: (Perm.CONNECTIONS_VIEW,),
     Perm.CHAT_DRAFT: (Perm.CHAT_USE,),

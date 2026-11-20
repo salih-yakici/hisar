@@ -22,7 +22,7 @@ _FROM = """
 """
 _WHERE = """
    WHERE c.tenant_id = :t AND col.tenant_id = :t
-     AND c.collection_id = ANY(:cids) AND c.is_active
+     AND c.collection_id = ANY(:cids) AND c.is_active AND col.archived_at IS NULL
      AND (cardinality(col.allowed_groups) = 0
           OR (col.allowed_groups || col.view_groups || col.edit_groups || col.delete_groups) && CAST(:groups AS text[]))
      AND (cardinality(c.acl_groups) = 0 OR c.acl_groups && CAST(:groups AS text[]))
@@ -71,8 +71,8 @@ def _vector(values: list[float]) -> str:
 
 _INSERT = text("""
     INSERT INTO chunks (tenant_id, collection_id, document_id, document_version, ordinal, content,
-                        heading_path, page_from, page_to, acl_groups, embedding, embedding_model)
-    VALUES (:t, :c, :d, :v, :o, :content, :hp, :pf, :pt, :acl, CAST(:e AS vector), :m)
+                        heading_path, page_from, page_to, acl_groups, embedding, embedding_model, is_active)
+    VALUES (:t, :c, :d, :v, :o, :content, :hp, :pf, :pt, :acl, CAST(:e AS vector), :m, :active)
 """)
 
 
@@ -107,22 +107,29 @@ class PgVectorIndex:
 
     # --- yazma (alma hattı, koleksiyon erişimi) ---------------------------------------------------------------
     async def replace(self, document_id: UUID, collection_id: UUID, version: int, acl_groups: Sequence[str],
-                      chunks: list[Chunk], embeddings: list[list[float]], model: str) -> None:
+                      chunks: list[Chunk], embeddings: list[list[float]], model: str, active: bool = True) -> None:
         """Dokümanın bütün parçaları yeni sürümünkilerle aynı işlemde yer değiştirir: aramada boşluk veya karışım
-        olmaz."""
+        olmaz. `active=False`: doküman bu arada Silinenler'e taşındı, parçalar aranmaz (geri alınınca açılır)."""
         await self._s.execute(text("DELETE FROM chunks WHERE tenant_id = :t AND document_id = :d"),
                               {"t": self._t, "d": document_id})
         if chunks:
             await self._s.execute(_INSERT, [
                 {"t": self._t, "c": collection_id, "d": document_id, "v": version, "o": i, "content": ch.content,
                  "hp": list(ch.heading_path) or None, "pf": ch.page_from, "pt": ch.page_to, "acl": list(acl_groups),
-                 "e": _vector(emb), "m": model}
+                 "e": _vector(emb), "m": model, "active": active}
                 for i, (ch, emb) in enumerate(zip(chunks, embeddings, strict=True))])
 
     async def count_active(self, exclude_document: UUID) -> int:
         return (await self._s.execute(text(
             "SELECT count(*) FROM chunks WHERE tenant_id = :t AND is_active AND document_id <> :d"),
             {"t": self._t, "d": exclude_document})).scalar_one()
+
+    async def set_active(self, document_id: UUID, active: bool, version: int | None = None) -> None:
+        """Silinenler (YT3 K12 c): dokümanın parçaları aramadan çıkar / geri gelir; geri alırken yalnızca `version`."""
+        await self._s.execute(text("""
+            UPDATE chunks SET is_active = :a
+             WHERE tenant_id = :t AND document_id = :d AND (CAST(:v AS int) IS NULL OR document_version = :v)"""),
+            {"t": self._t, "d": document_id, "a": active, "v": version})
 
     async def set_acl(self, collection_id: UUID, groups: Sequence[str]) -> None:
         """Parçalardaki erişim grubu kopyası koleksiyonla aynı işlemde (docs/03): arama süzgeci tutarlı kalır."""

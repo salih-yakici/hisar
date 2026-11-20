@@ -28,7 +28,7 @@ from modules.conversations.contract import (
     clean_messages,
 )
 from modules.conversations.ports import ConversationsScope
-from modules.knowledge.contract import Collection, can_view, is_manager, search_groups
+from modules.knowledge.contract import Collection, can_view, is_manager, require_active, search_groups
 from modules.platform.contract import CallKeys
 from modules.studio.contract import DRAFT_SLUG, GENERAL_MODEL, Definition, can_use, clean_collection_ids
 
@@ -67,6 +67,7 @@ class ChatCalls:
             collection = await uow.collections.get(collection_id)
             if collection is None or not can_view(actor, collection):
                 raise AppError("not_found", 404, "Koleksiyon bulunamadı")
+            require_active(collection)                  # YT3 K12 b: arşivdeki koleksiyonla sohbet yok
             team, slug, per_minute = await _tenant_context(uow)
         return Call(actor, team, slug, per_minute, search_groups(actor, collection), PORTAL_ASSISTANT, messages,
                     {"collection_ids": [str(collection.id)]})

@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from hisar_core.db import tenant_session
 from hisar_core.resource_access import Grants, use_groups
 from modules.knowledge.adapters.pg_vector_index import PgVectorIndex
-from modules.knowledge.ports import ClaimedDocument
+from modules.knowledge.ports import ClaimedDocument, LockedDocument
 from modules.platform.contract import AuditLogFor
 
 
@@ -49,16 +49,16 @@ class PgDocumentJobs:
         return ClaimedDocument(row.id, row.collection_id, row.filename, row.object_key, row.version,
                                _acl(row), row.attempts)
 
-    async def lock_processing(self, doc: ClaimedDocument) -> tuple[str, ...] | None:
+    async def lock_processing(self, doc: ClaimedDocument) -> LockedDocument | None:
         state = (await self._s.execute(text("""
-            SELECT d.version, d.status, c.allowed_groups, c.view_groups, c.edit_groups, c.delete_groups
+            SELECT d.version, d.status, d.deleted_at, c.allowed_groups, c.view_groups, c.edit_groups, c.delete_groups
               FROM documents d
               JOIN collections c ON c.tenant_id = d.tenant_id AND c.id = d.collection_id
              WHERE d.tenant_id = :t AND d.id = :id FOR UPDATE OF d
         """), {"t": self._t, "id": doc.id})).first()
         if state is None or state.version != doc.version or state.status != "processing":
             return None
-        return _acl(state)
+        return LockedDocument(_acl(state), state.deleted_at is None)
 
     async def mark_ready(self, doc: ClaimedDocument, page_count: int | None, chunk_count: int) -> None:
         await self._s.execute(text("""
@@ -81,6 +81,16 @@ class PgDocumentJobs:
             "SELECT id, version, status FROM documents WHERE tenant_id = :t AND id = ANY(:ids)"),
             {"t": self._t, "ids": document_ids})
         return {r.id: (r.version, r.status) for r in rows}
+
+    async def purge_deleted(self, retention_days: int) -> int:
+        rows = (await self._s.execute(text("""
+            DELETE FROM documents
+             WHERE tenant_id = :t AND deleted_at IS NOT NULL AND deleted_at < now() - make_interval(days => :d)
+         RETURNING id, collection_id, version"""), {"t": self._t, "d": retention_days})).all()
+        for r in rows:                     # parçalar bileşik FK CASCADE ile aynı işlemde
+            await self._audit("document.purged", r.id, {"collection_id": str(r.collection_id), "version": r.version,
+                                                        "reason": "retention", "retention_days": retention_days})
+        return len(rows)
 
     async def _audit(self, action: str, document_id: UUID, detail: dict) -> None:
         await self._log.append(action, str(document_id), detail)

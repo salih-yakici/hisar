@@ -16,6 +16,7 @@ from modules.knowledge.contract import CollectionRepository, DocumentRepository,
 from modules.knowledge.domain.chunking import Chunk
 from modules.knowledge.domain.search import Hit, RankList, SearchQuery
 from modules.platform.contract import (  # noqa: F401 — platform sözleşmesi (HS)
+    Approvals,
     AuditLog,
     Idempotency,
     TenantDirectory,
@@ -40,8 +41,8 @@ class VectorIndex(Protocol):
     async def load(self, query: SearchQuery, chunk_ids: list[UUID]) -> dict[UUID, Hit]: ...
 
     async def replace(self, document_id: UUID, collection_id: UUID, version: int, acl_groups: Sequence[str],
-                      chunks: list[Chunk], embeddings: list[list[float]], model: str) -> None:
-        """Dokümanın parçaları yeni sürümünkilerle değişir (aynı işlemde)."""
+                      chunks: list[Chunk], embeddings: list[list[float]], model: str, active: bool = True) -> None:
+        """Dokümanın parçaları yeni sürümünkilerle değişir (aynı işlemde); `active=False` Silinenler'deki doküman."""
         ...
 
     async def count_active(self, exclude_document: UUID) -> int:
@@ -49,6 +50,10 @@ class VectorIndex(Protocol):
         ...
 
     async def set_acl(self, collection_id: UUID, groups: Sequence[str]) -> None: ...
+
+    async def set_active(self, document_id: UUID, active: bool, version: int | None = None) -> None:
+        """Silinenler: dokümanın parçaları aramadan çıkar / geri gelir (geri alırken yalnızca `version`)."""
+        ...
 
 
 IndexScope = Callable[[UUID], AbstractAsyncContextManager[VectorIndex]]
@@ -59,6 +64,13 @@ class Reranker(Protocol):
 
 
 # --- Alma hattı (ingest-worker) ---------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class LockedDocument:
+    """İndeksin yazılacağı an: koleksiyonun parça ACL'i ve doküman Silinenler'de değil mi."""
+    acl_groups: tuple[str, ...]
+    active: bool
 
 
 @dataclass(frozen=True)
@@ -88,9 +100,9 @@ class DocumentJobs(Protocol):
         """Aynı transaction'daki parça indeksi."""
         ...
 
-    async def lock_processing(self, doc: ClaimedDocument) -> tuple[str, ...] | None:
-        """Sürüm hâlâ processing'deyse satırı kilitler ve koleksiyonun erişim gruplarını döner; bu arada doküman
-        silindiyse veya sürüm değiştiyse None (iş sessizce biter)."""
+    async def lock_processing(self, doc: ClaimedDocument) -> LockedDocument | None:
+        """Sürüm hâlâ processing'deyse satırı kilitler; parça ACL'i ve etkinlik (Silinenler'deyse parçalar aranmaz).
+        Bu arada doküman kalıcı silindiyse veya sürüm değiştiyse None (iş sessizce biter)."""
         ...
 
     async def mark_ready(self, doc: ClaimedDocument, page_count: int | None, chunk_count: int) -> None: ...
@@ -99,6 +111,11 @@ class DocumentJobs(Protocol):
 
     async def existing(self, document_ids: list[UUID]) -> dict[UUID, tuple[int, str]]:
         """Var olanların (sürüm, durum) eşlemesi."""
+        ...
+
+    async def purge_deleted(self, retention_days: int) -> int:
+        """Silinenler'de `retention_days`'ten uzun duranları kalıcı siler (parçalar aynı işlemde, denetim kaydıyla);
+        ham dosyaları nesne süpürmesi toplar. Silinen sayısı."""
         ...
 
 
@@ -145,6 +162,23 @@ class KnowledgeUnit(Protocol):
 
 
 KnowledgeScope = Callable[[UUID], AbstractAsyncContextManager[KnowledgeUnit]]
+
+
+class ArchiveUnit(KnowledgeUnit, Protocol):
+    """Koleksiyon arşivi ve kalıcı silme: kiracı işlemi + dört göz (platform onay sözleşmesi, ADR-052)."""
+    approvals: Approvals
+
+
+ArchiveScope = Callable[[UUID], AbstractAsyncContextManager[ArchiveUnit]]
+
+
+class CollectionUsage(Protocol):
+    """Koleksiyonu kullanan asistanlar (etki ekranı, denetim kaydı): bağ başka modülün tablosunda (studio); knowledge
+    yalnızca bu portu bilir (B7), uygulaması bileşimde."""
+
+    async def assistants(self, tenant_id: UUID, collection_id: UUID) -> tuple[str, ...]:
+        """Taslağında ya da yayın / test sürümünde koleksiyonu bağlı asistanların adları."""
+        ...
 
 
 class RawDocuments(Protocol):

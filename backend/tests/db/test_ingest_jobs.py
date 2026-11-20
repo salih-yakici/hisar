@@ -40,10 +40,11 @@ async def _doc(app_engine, tenant_id, groups=("ik",)):
 
 async def _complete(j, doc, chunks, embeddings, pages, model) -> bool:
     """Alma servisinin tamamlama adımı (M2 adım 3): kilit + parça indeksi (port) + ready, tek işlemde."""
-    acl = await j.lock_processing(doc)
-    if acl is None:
+    locked = await j.lock_processing(doc)
+    if locked is None:
         return False
-    await j.index.replace(doc.id, doc.collection_id, doc.version, acl, chunks, embeddings, model)
+    await j.index.replace(doc.id, doc.collection_id, doc.version, locked.acl_groups, chunks, embeddings, model,
+                          active=locked.active)
     await j.mark_ready(doc, pages, len(chunks))
     return True
 

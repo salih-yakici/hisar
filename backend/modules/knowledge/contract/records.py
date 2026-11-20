@@ -42,6 +42,8 @@ class Collection:
     view_groups: tuple[str, ...] = ()
     edit_groups: tuple[str, ...] = ()
     delete_groups: tuple[str, ...] = ()
+    # Arşiv (YT3 K12 b): aramada, asistanlarda ve sohbette kullanılmaz, alım durur; kalıcı silme yalnızca arşivden
+    archived_at: datetime | None = None
 
     @property
     def grants(self) -> Grants:
@@ -65,6 +67,8 @@ class Document:
     chunk_count: int
     created_at: datetime
     updated_at: datetime
+    # Silinenler (YT3 K12 c): parçalar aramadan çıkmış; deleted_retention_days sonra süpürücü kalıcı siler
+    deleted_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -117,7 +121,9 @@ def is_manager(principal: Principal) -> bool:
 
 def module_level(principal: Principal) -> Level | None:
     """Modül izninin kademe karşılığı (YT3): bütün koleksiyonları kapsar, kaynak bağı eksiltmez.
-    `knowledge.collections.manage` → düzenler; `content.view_all` → kullanır."""
+    `knowledge.collections.delete` → siler; `knowledge.collections.manage` → düzenler; `content.view_all` → kullanır."""
+    if principal.can(Perm.COLLECTIONS_DELETE):
+        return Level.DELETE
     if principal.can(Perm.COLLECTIONS_MANAGE):
         return Level.EDIT
     return Level.USE if is_manager(principal) else None
@@ -150,6 +156,13 @@ def require_level(principal: Principal, collection: Collection | None, needed: L
     return collection
 
 
+def require_active(collection: Collection) -> Collection:
+    """Arşivdeki koleksiyon kullanılmaz (arama, sohbet, yükleme): 409 `collection_archived`."""
+    if collection.archived_at is not None:
+        raise AppError("collection_archived", 409, "Koleksiyon arşivde; önce arşivden çıkar")
+    return collection
+
+
 def acl_groups(collection: Collection) -> tuple[str, ...]:
     """Parçalardaki erişim grubu kopyası (`chunks.acl_groups`): kullanabilen grupların birleşimi, kullanır boşsa
     boş (herkes)."""
@@ -174,7 +187,7 @@ def audit_actor(principal: Principal) -> str:
 def api_visible(collection: Collection) -> bool:
     """Genel RAG API'si (M2, K1 a): müşterinin API anahtarının kullanıcısı / grubu yok — yalnızca API'ye açık ve
     erişim grubu olmayan koleksiyon görünür (grup ACL'si delinmez; adları bile dönmez)."""
-    return collection.api_access and not collection.allowed_groups
+    return collection.api_access and not collection.allowed_groups and collection.archived_at is None
 
 
 def clean_filename(raw: str | None) -> str:

@@ -13,13 +13,13 @@ from modules.knowledge.contract import Collection
 
 _SELECT = """
     SELECT c.id, c.tenant_id, c.name, c.description, c.allowed_groups, c.created_at, c.updated_at, c.api_access,
-           c.view_groups, c.edit_groups, c.delete_groups,
+           c.view_groups, c.edit_groups, c.delete_groups, c.archived_at,
            count(d.id) AS document_count,
            count(d.id) FILTER (WHERE d.status = 'ready') AS ready_count,
            count(d.id) FILTER (WHERE d.status = 'failed') AS failed_count,
            coalesce(sum(d.size_bytes), 0) AS total_bytes
       FROM collections c
-      LEFT JOIN documents d ON d.tenant_id = c.tenant_id AND d.collection_id = c.id
+      LEFT JOIN documents d ON d.tenant_id = c.tenant_id AND d.collection_id = c.id AND d.deleted_at IS NULL
      WHERE c.tenant_id = :t {where}
      GROUP BY c.id
 """
@@ -28,7 +28,7 @@ _SELECT = """
 def _collection(r) -> Collection:
     return Collection(r.id, r.tenant_id, r.name, r.description, tuple(r.allowed_groups), r.created_at,
                       r.updated_at, r.document_count, r.ready_count, int(r.total_bytes), r.failed_count, r.api_access,
-                      tuple(r.view_groups), tuple(r.edit_groups), tuple(r.delete_groups))
+                      tuple(r.view_groups), tuple(r.edit_groups), tuple(r.delete_groups), r.archived_at)
 
 
 class PgCollectionRepository:
@@ -91,6 +91,13 @@ class PgCollectionRepository:
         if row is not None:
             # Parçalardaki erişim grubu kopyası aynı işlemde (docs/03): arama filtresi tutarlı kalır
             await PgVectorIndex(self._s, self._t).set_acl(collection_id, use_groups(_grants(row)))
+
+    async def set_archived(self, collection_id: UUID, actor: str | None) -> None:
+        """Arşive al (`actor` = kim) ya da arşivden çıkar (None)."""
+        await self._s.execute(text("""
+            UPDATE collections SET archived_at = CASE WHEN CAST(:a AS text) IS NULL THEN NULL ELSE now() END,
+                   archived_by = :a, updated_at = now()
+             WHERE tenant_id = :t AND id = :id"""), {"t": self._t, "id": collection_id, "a": actor})
 
     async def delete(self, collection_id: UUID) -> None:
         """Dokümanlar ve parçalar bileşik FK ON DELETE CASCADE ile aynı işlemde gider."""

@@ -72,7 +72,7 @@ def build_public_api(state, settings) -> RagApi:
         return SearchService(PgVectorIndexScope(state.sessions), embedder, state.reranker(key), limits,
                              settings.candidates_per_list, settings.fts_weight)
 
-    return RagApi(scope, CollectionsService(scope, store),
+    return RagApi(scope, CollectionsService(scope),
                   DocumentsService(scope, store, DbosIngestQueue(state.jobs_client), limiter,
                                    settings.document_view_max_sections),
                   search, limiter)

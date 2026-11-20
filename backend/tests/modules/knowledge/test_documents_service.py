@@ -43,7 +43,7 @@ def _as(tenant, role=Role.ADMIN, groups=()):
 
 @pytest.fixture
 async def col(world, store, acme):
-    return await CollectionsService(world, store).create(_as(acme), "Sözleşmeler", None, [])
+    return await CollectionsService(world).create(_as(acme), "Sözleşmeler", None, [])
 
 
 async def _up(svc, acme, col, name="sozlesme.pdf", data=PDF, key=None, actor=None):
@@ -117,12 +117,28 @@ async def test_member_cannot_upload_or_delete(svc, acme, col):
     assert e.value.code == "forbidden"
 
 
-async def test_delete_removes_row_and_all_versions(svc, world, store, acme, col):
+async def test_delete_moves_to_trash_then_restore_or_purge(svc, world, store, acme, col):
+    """YT3 K12 c: silme Silinenler'e (kayıt ve ham dosya durur, geri alınır); hemen imha yalnızca sahip izniyle."""
     d = (await _up(svc, acme, col)).document
     await _up(svc, acme, col, data=PDF + b"v2")
     assert len(store.objects) == 2
-    await svc.delete(_as(acme), d.id)
+    await svc.delete(_as(acme), d.id)                                   # yönetici (düzenler): Silinenler'e
+    assert world.documents[d.id].deleted_at is not None and len(store.objects) == 2
+    assert [x.document.id for x in await svc.list(_as(acme), col.id)] == []
+    trashed, days = await svc.trash(_as(acme), col.id)
+    assert [x.id for x in trashed] == [d.id] and days == 30
+    with pytest.raises(AppError) as e:                                  # Silinenler'deki adla yükleme
+        await _up(svc, acme, col, data=PDF + b"v3")
+    assert e.value.code == "document_in_trash"
+    restored = await svc.restore(_as(acme), d.id)
+    assert restored.deleted_at is None and [x.document.id for x in await svc.list(_as(acme), col.id)] == [d.id]
+    with pytest.raises(AppError) as e:
+        await svc.delete(_as(acme), d.id, purge=True)                   # admin: modül silme izni yok
+    assert (e.value.status, e.value.code) == (403, "forbidden")
+    await svc.delete(_as(acme, Role.OWNER), d.id, purge=True)          # sahip: hemen imha (KVKK)
     assert d.id not in world.documents and not store.objects
+    actions = [a for _, a, _, _ in world.audit]
+    assert {"document.trashed", "document.restored", "document.deleted"} <= set(actions)
 
 
 async def test_queue_position_only_for_pending(svc, world, acme, col):

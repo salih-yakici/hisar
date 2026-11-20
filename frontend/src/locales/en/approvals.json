@@ -46,5 +46,6 @@
   "Dört göz açıkken yayın, onaylı yazma, skill ve kural değişiklikleri başka bir yöneticinin onayıyla yürürlüğe girer. Onay istekteki hâli uygular; hedef bu arada değiştiyse istek geçersiz olur.": "With four-eyes on, publishes, approved writes, skills and rule changes take effect after another admin approves. Approval applies the requested version; if the target changed meanwhile, the request becomes stale.",
   "Onay isteklerini kurum yöneticileri görür.": "Approval requests are visible to organization admins.",
   "Görev kendisi yapsın (kademe 3–4)": "Task acts on its own (levels 3–4)",
-  "Asistan işlemi (ikinci onay)": "Assistant action (second approval)"
+  "Asistan işlemi (ikinci onay)": "Assistant action (second approval)",
+  "Kalıcı silme (kaynak yetkisiyle)": "Permanent deletion (resource permission)"
 }

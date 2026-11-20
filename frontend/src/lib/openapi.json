@@ -3036,7 +3036,8 @@
               "tool_rules",
               "publish_rules",
               "task_autonomy",
-              "agent_action"
+              "agent_action",
+              "resource_delete"
             ],
             "title": "Kind",
             "type": "string"
@@ -3848,6 +3849,50 @@
         "title": "CollectionCreateIn",
         "type": "object"
       },
+      "CollectionImpactOut": {
+        "description": "Arşivlemeden / kalıcı silmeden önce etki (YT3 K12 b). `searches_30d` tutulmuyor (arama kaydı yok): null.",
+        "properties": {
+          "assistants": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Assistants",
+            "type": "array"
+          },
+          "busy_documents": {
+            "title": "Busy Documents",
+            "type": "integer"
+          },
+          "documents": {
+            "title": "Documents",
+            "type": "integer"
+          },
+          "searches_30d": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Searches 30D"
+          },
+          "trashed_documents": {
+            "title": "Trashed Documents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "assistants",
+          "documents",
+          "busy_documents",
+          "trashed_documents",
+          "searches_30d"
+        ],
+        "title": "CollectionImpactOut",
+        "type": "object"
+      },
       "CollectionOut": {
         "properties": {
           "access": {
@@ -3870,6 +3915,18 @@
           "api_access": {
             "title": "Api Access",
             "type": "boolean"
+          },
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
           },
           "created_at": {
             "format": "date-time",
@@ -4817,6 +4874,18 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
           },
           "error": {
             "anyOf": [
@@ -13558,6 +13627,28 @@
         "title": "ToolRulesOrderIn",
         "type": "object"
       },
+      "TrashOut": {
+        "description": "Silinenler: süre (`deleted_retention_days`) dolunca süpürücü kalıcı siler.",
+        "properties": {
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentOut"
+            },
+            "title": "Documents",
+            "type": "array"
+          },
+          "retention_days": {
+            "title": "Retention Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "retention_days",
+          "documents"
+        ],
+        "title": "TrashOut",
+        "type": "object"
+      },
       "TurnOut": {
         "properties": {
           "at_ms": {
@@ -18348,6 +18439,7 @@
     },
     "/collections/{collection_id}": {
       "delete": {
+        "description": "Kalıcı silme: yalnızca arşivden; knowledge.collections.delete ya da siler kademesi. Kademeyle ve kurumda dört\ngöz açıksa 202 + istek (`resource_delete`).",
         "operationId": "delete_collections__collection_id__delete",
         "parameters": [
           {
@@ -18426,6 +18518,80 @@
           }
         },
         "summary": "Update"
+      }
+    },
+    "/collections/{collection_id}/archive": {
+      "post": {
+        "description": "Arşivle (düzenler): aramada, asistanlarda ve sohbette kullanılmaz; alım süren doküman varsa 409.",
+        "operationId": "archive_collections__collection_id__archive_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Collection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive"
+      }
+    },
+    "/collections/{collection_id}/archive-impact": {
+      "get": {
+        "operationId": "archive_impact_collections__collection_id__archive_impact_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Collection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionImpactOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Impact"
       }
     },
     "/collections/{collection_id}/chat": {
@@ -18693,6 +18859,80 @@
           }
         },
         "summary": "Search"
+      }
+    },
+    "/collections/{collection_id}/trash": {
+      "get": {
+        "description": "Silinenler (görür): süre dolunca kalıcı silinir.",
+        "operationId": "trash_collections__collection_id__trash_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Collection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrashOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Trash"
+      }
+    },
+    "/collections/{collection_id}/unarchive": {
+      "post": {
+        "operationId": "unarchive_collections__collection_id__unarchive_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Collection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unarchive"
       }
     },
     "/conversations": {
@@ -18972,6 +19212,7 @@
     },
     "/documents/{document_id}": {
       "delete": {
+        "description": "Silinenler'e taşı (düzenler, geri alınır). `purge=true`: hemen kalıcı imha (KVKK, collections.delete).",
         "operationId": "delete_documents__document_id__delete",
         "parameters": [
           {
@@ -18982,6 +19223,16 @@
               "format": "uuid",
               "title": "Document Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "purge",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Purge",
+              "type": "boolean"
             }
           }
         ],
@@ -19042,6 +19293,47 @@
           }
         },
         "summary": "Content"
+      }
+    },
+    "/documents/{document_id}/restore": {
+      "post": {
+        "description": "Silinenler'den geri al (düzenler): parçalar yeniden aranır.",
+        "operationId": "restore_documents__document_id__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore"
       }
     },
     "/embed/v1/chat": {

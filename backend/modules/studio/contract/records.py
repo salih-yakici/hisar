@@ -44,6 +44,14 @@ class Assistant:
     archived_at: datetime | None = None
     # Şablon güncellemesi (SK, göç 0073): kurumun "şimdilik değil" dediği şablon sürümü
     template_dismissed_version: int | None = None
+    # YT3 kademeleri (göç 0104): görür / düzenler / siler grupları (allowed_groups kullanır)
+    view_groups: tuple[str, ...] = ()
+    edit_groups: tuple[str, ...] = ()
+    delete_groups: tuple[str, ...] = ()
+
+    @property
+    def grants(self) -> Grants:
+        return Grants(self.allowed_groups, self.view_groups, self.edit_groups, self.delete_groups)
 
     @property
     def draft_fingerprint(self) -> str:

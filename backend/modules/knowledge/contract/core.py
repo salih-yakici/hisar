@@ -156,11 +156,17 @@ class CollectionRepository(Protocol):
         """Kademe None → değişmez. Parça ACL'i (`acl_groups`) aynı işlemde yenilenir."""
         ...
 
+    async def set_archived(self, collection_id: UUID, actor: str | None) -> None: ...
+
     async def delete(self, collection_id: UUID) -> None: ...
 
 
 class DocumentRepository(Protocol):
-    async def list(self, collection_id: UUID) -> list[Document]: ...
+    async def list(self, collection_id: UUID) -> list[Document]:
+        """Silinenler hariç."""
+        ...
+
+    async def trash(self, collection_id: UUID) -> list[Document]: ...
 
     async def get(self, document_id: UUID) -> Document | None: ...
 
@@ -173,6 +179,14 @@ class DocumentRepository(Protocol):
 
     async def new_version(self, document_id: UUID, expected_version: int, mime_type: str, object_key: str,
                           size_bytes: int, sha256: str, uploaded_by: UUID | None) -> None: ...
+
+    async def soft_delete(self, document_id: UUID, actor: str) -> None:
+        """Silinenler'e; parçalar aynı işlemde aramadan çıkar."""
+        ...
+
+    async def restore(self, document_id: UUID) -> None:
+        """Silinenler'den geri; yalnızca güncel sürümün parçaları yeniden aranır."""
+        ...
 
     async def delete(self, document_id: UUID) -> None: ...
 
@@ -219,7 +233,33 @@ class Collections(Protocol):
         """Ad / açıklama `düzenler`; kademe grupları ve genel API yalnızca modül izni (değişiyorsa)."""
         ...
 
-    async def delete(self, actor: Principal, collection_id: UUID) -> None: ...
+
+
+@dataclass(frozen=True)
+class CollectionImpact:
+    """Arşivlemeden / kalıcı silmeden önce gösterilen etki (YT3 K12 b). Son 30 gün arama sayısı tutulmuyor
+    (arama kaydı yok); `searches_30d` bu yüzden None."""
+    assistants: tuple[str, ...]          # bağlı asistanlar (taslak, yayın ya da test sürümü)
+    documents: int
+    busy_documents: int                  # alım süren (pending / processing): arşivi ve kalıcı silmeyi engeller
+    trashed_documents: int
+    searches_30d: int | None = None
+
+
+class CollectionArchiving(Protocol):
+    """Koleksiyon arşivi (asistan arşivinin eşi, AR): arşiv / arşivden çıkarma `düzenler`; kalıcı silme yalnızca
+    arşivden, `knowledge.collections.delete` ya da `siler` kademesiyle (kaynak düzeyinde ve kurumda dört göz açıksa
+    onaya düşer, `resource_delete`)."""
+
+    async def impact(self, actor: Principal, collection_id: UUID) -> CollectionImpact: ...
+
+    async def archive(self, actor: Principal, collection_id: UUID) -> None: ...
+
+    async def unarchive(self, actor: Principal, collection_id: UUID) -> None: ...
+
+    async def delete(self, actor: Principal, collection_id: UUID, approved: Any = None) -> None:
+        """`approved`: onaylanmış değişiklik isteği (platform `ChangeRequest`); onaylayanın yetkisiyle uygulanır."""
+        ...
 
 
 class Documents(Protocol):
@@ -234,7 +274,16 @@ class Documents(Protocol):
 
     async def content(self, actor: Principal, document_id: UUID) -> DocumentContent: ...
 
-    async def delete(self, actor: Principal, document_id: UUID) -> None: ...
+    async def delete(self, actor: Principal, document_id: UUID, purge: bool = False) -> None:
+        """Varsayılan Silinenler'e (`düzenler`, geri alınır); `purge` hemen kalıcı (KVKK, yalnızca
+        `knowledge.collections.delete`)."""
+        ...
+
+    async def trash(self, actor: Principal, collection_id: UUID) -> tuple[list[Document], int]:
+        """Silinenler ve bekleme süresi (`deleted_retention_days`)."""
+        ...
+
+    async def restore(self, actor: Principal, document_id: UUID) -> Document: ...
 
 
 class CollectionSearch(Protocol):

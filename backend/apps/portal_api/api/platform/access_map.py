@@ -31,7 +31,7 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "GET /assistants/dependency-issues": (Perm.ASSISTANTS_MANAGE,),
     "POST /assistants/preview/chat": (Perm.CHAT_DRAFT,),
     "POST /assistants/preview/chat/stream": (Perm.CHAT_DRAFT,),
-    "DELETE /assistants/{assistant_id}": (Perm.ASSISTANTS_MANAGE,),   # DELETE izni serviste (404 önce)
+    "DELETE /assistants/{assistant_id}": (Perm.ASSISTANTS_VIEW,),   # YT3: silme izni ya da siler serviste (404 önce)
     "GET /assistants/{assistant_id}": (Perm.ASSISTANTS_VIEW,),
     "PUT /assistants/{assistant_id}": (Perm.ASSISTANTS_MANAGE,),
     "PUT /assistants/{assistant_id}/access": (Perm.ASSISTANTS_MANAGE,),
@@ -94,13 +94,17 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     # /collections
     "GET /collections": (Perm.COLLECTIONS_VIEW,),
     "POST /collections": (Perm.COLLECTIONS_MANAGE,),
-    "DELETE /collections/{collection_id}": (Perm.COLLECTIONS_MANAGE,),
+    "DELETE /collections/{collection_id}": (Perm.COLLECTIONS_VIEW,),   # YT3: silme izni ya da siler serviste
     "PATCH /collections/{collection_id}": (Perm.COLLECTIONS_VIEW,),   # YT3: düzenler / erişim serviste
+    "POST /collections/{collection_id}/archive": (Perm.COLLECTIONS_VIEW,),
+    "GET /collections/{collection_id}/archive-impact": (Perm.COLLECTIONS_VIEW,),
     "POST /collections/{collection_id}/chat": (Perm.CHAT_USE,),
     "POST /collections/{collection_id}/chat/stream": (Perm.CHAT_USE,),
     "GET /collections/{collection_id}/documents": (Perm.COLLECTIONS_VIEW,),
     "POST /collections/{collection_id}/documents": (Perm.COLLECTIONS_VIEW,),   # YT3: düzenler serviste
     "POST /collections/{collection_id}/search": (Perm.COLLECTIONS_VIEW,),
+    "GET /collections/{collection_id}/trash": (Perm.COLLECTIONS_VIEW,),
+    "POST /collections/{collection_id}/unarchive": (Perm.COLLECTIONS_VIEW,),
     # /conversations
     "DELETE /conversations": (Perm.CHAT_USE,),
     "GET /conversations": (Perm.CHAT_USE,),
@@ -111,6 +115,7 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     # /documents
     "DELETE /documents/{document_id}": (Perm.COLLECTIONS_VIEW,),     # YT3: düzenler serviste
     "GET /documents/{document_id}/content": (Perm.COLLECTIONS_VIEW,),
+    "POST /documents/{document_id}/restore": (Perm.COLLECTIONS_VIEW,),
     # /files
     "GET /files/{file_id}": (Perm.CHAT_USE,),
     # /guardrails
@@ -324,4 +329,11 @@ RESOURCE_LEVEL: frozenset[str] = frozenset({
     "POST /collections/{collection_id}/documents",
     "GET /documents/{document_id}/content",
     "DELETE /documents/{document_id}",
+    "POST /collections/{collection_id}/archive",
+    "POST /collections/{collection_id}/unarchive",
+    "GET /collections/{collection_id}/archive-impact",
+    "DELETE /collections/{collection_id}",
+    "GET /collections/{collection_id}/trash",
+    "POST /documents/{document_id}/restore",
+    "DELETE /assistants/{assistant_id}",
 })

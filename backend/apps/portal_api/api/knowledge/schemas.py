@@ -24,8 +24,18 @@ class CollectionOut(BaseModel):
     failed_count: int
     total_bytes: int
     api_access: bool                     # genel RAG API'si (M2): müşterinin API anahtarı görür
+    archived_at: datetime | None = None  # YT3 K12 b: arşivde (aramada / asistanlarda yok; yalnızca düzenleyen görür)
     created_at: datetime
     updated_at: datetime
+
+
+class CollectionImpactOut(BaseModel):
+    """Arşivlemeden / kalıcı silmeden önce etki (YT3 K12 b). `searches_30d` tutulmuyor (arama kaydı yok): null."""
+    assistants: list[str]
+    documents: int
+    busy_documents: int                  # alım süren: arşivi ve kalıcı silmeyi engeller
+    trashed_documents: int
+    searches_30d: int | None
 
 
 class CollectionCreateIn(BaseModel):
@@ -81,6 +91,7 @@ class DocumentOut(BaseModel):
     queue_position: int | None
     created_at: datetime
     updated_at: datetime
+    deleted_at: datetime | None = None   # YT3 K12 c: Silinenler'de (geri alınır)
 
 
 class DocumentSectionOut(BaseModel):
@@ -100,3 +111,9 @@ class DocumentUploadOut(BaseModel):
     document: DocumentOut
     replaced: bool
     unchanged: bool
+
+
+class TrashOut(BaseModel):
+    """Silinenler: süre (`deleted_retention_days`) dolunca süpürücü kalıcı siler."""
+    retention_days: int
+    documents: list[DocumentOut]

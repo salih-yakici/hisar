@@ -241,7 +241,11 @@ POST   /collections   {name, description?, allowed_groups?, view_groups?, edit_g
                        api_access?}                                 (manage) → 201
 PATCH  /collections/{id} {name?, description?, allowed_groups?, view_groups?, edit_groups?, delete_groups?,
                           api_access?}          (düzenler; erişim alanları değişiyorsa manage) → 200
-DELETE /collections/{id}                                          (admin) → 204
+GET    /collections/{id}/archive-impact   (düzenler) → {assistants, documents, busy_documents, trashed_documents,
+                                              searches_30d: null}
+POST   /collections/{id}/archive          (düzenler) → 204
+POST   /collections/{id}/unarchive        (düzenler) → 204
+DELETE /collections/{id}     (yalnızca arşivden; collections.delete ya da siler) → 204 | 202 {request}
 
 GET    /collections/{id}/documents       (görür) → [{id, filename, mime_type, size_bytes, version, status,
                                               error, page_count, chunk_count, queue_position,
@@ -249,7 +253,10 @@ GET    /collections/{id}/documents       (görür) → [{id, filename, mime_type
 POST   /collections/{id}/documents       (düzenler) multipart `file` → 202 {document, replaced, unchanged}
 GET    /documents/{id}/content           (görür) → {document, sections: [{heading_path, page_from, page_to,
                                               content}], truncated}
-DELETE /documents/{id}                   (düzenler) → 204
+DELETE /documents/{id}                   (düzenler) → 204   Silinenler'e (geri alınır)
+DELETE /documents/{id}?purge=true        (collections.delete) → 204   hemen kalıcı imha (KVKK)
+GET    /collections/{id}/trash           (görür) → {retention_days, documents: [... deleted_at]}
+POST   /documents/{id}/restore           (düzenler) → 200 doküman
 
 POST   /collections/{id}/search {query, top_k?}   (1.4) → {chunks: [{content, document_id, filename,
                                               heading_path, page_from, page_to, score}]}
@@ -264,6 +271,17 @@ POST   /collections/{id}/chat {messages}          (1.5) → {answer, sources, st
   değiştirebilene (`manage`), diğerlerine `null`. Kullanamadığı koleksiyon → 404, kademesi yetmeyen → 403
   `forbidden`. Kademe grupları ve `api_access` yalnızca `manage` ile değişir (değer aynıysa düzenleyen de formu
   kaydeder). Her kademe en çok `resource_groups_max` grup.
+- **Arşiv ve kalıcı silme (YT3 K12, K13):** arşivdeki koleksiyon (`archived_at`) aramada, asistanlarda, sohbette
+  ve genel API'de kullanılmaz, yükleme `collection_archived` (409); yalnızca düzenleyen ve üstü listede görür.
+  Alım süren doküman varken arşivlenmez (`collection_busy`) ve kalıcı silinmez (`collection_delete_blocked`).
+  Kalıcı silme yalnızca arşivden (`collection_not_archived`), `knowledge.collections.delete` (sahip) ya da `siler`
+  kademesiyle; kademeyle gelen silme kurumda dört göz açıksa (herhangi bir bayrak) 202 + değişiklik isteği
+  (`resource_delete`), onaylanınca aynı çağrı. Denetim kaydında etki özeti (doküman, Silinenler, bağlı asistanlar).
+  Etki ekranında son 30 gün arama sayısı yok (arama kaydı tutulmuyor; `searches_30d: null`).
+- **Silinenler:** doküman silme varsayılan yumuşak — parçalar aramadan hemen çıkar, kayıt ve ham dosya
+  `deleted_retention_days` gün durur, geri alınır (yalnızca güncel sürümün parçaları yeniden aranır); süre dolunca
+  zamanlanmış iş kalıcı siler. `purge=true` hemen kalıcı (yalnızca `knowledge.collections.delete`). Silinenler'deki
+  adla yükleme `document_in_trash` (409). Genel API'nin `DELETE /v1/documents/{id}` da Silinenler'e taşır.
 - **Doküman içeriği:** indekslenmiş metin (arama ve asistanın gördüğü hâli), parça sırasıyla; ham dosya
   indirilmez. Doküman düzeyi ACL yok: görebilen dokümanın tamamını görür. En çok
   `document_view_max_sections` parça (yapılandırma); fazlasında `truncated: true`.
@@ -899,8 +917,10 @@ GET    /tenants/me/webhooks/{id}/deliveries      → son 20 teslim [{id, event, 
 GET    /assistants/{id}/archive-impact  (owner/admin) → {busy_runs, tasks, delegated_by[], embed_enabled, api_calls_30d}
 POST   /assistants/{id}/archive {cancel_runs?} → 204   süren iş varsa 409 assistant_busy (cancel_runs ile iptal edilir)
 POST   /assistants/{id}/unarchive       → 204
-DELETE /assistants/{id}                 (owner) → 204  yalnızca arşivden (assistant_not_archived); kullanılıyorsa
-                                                       409 assistant_delete_blocked {details: [{field, issue}]}
+DELETE /assistants/{id}  (studio.assistants.delete ya da siler kademesi) → 204  yalnızca arşivden
+                                                       (assistant_not_archived); kullanılıyorsa
+                                                       409 assistant_delete_blocked {details: [{field, issue}]};
+                                                       kademeyle + dört göz açık → 202 {request} (resource_delete)
 ```
 
 `AssistantOut.archived_at`. Arşivdeki asistanla sohbet / API / gömme / alt asistan / görev: 409 `assistant_archived`.
@@ -1317,6 +1337,11 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `group_too_deep` | 422 | Yeni grubun yolu `group_depth_max` düzeyi aşıyor (YT3 K4, K11) |
 | `collection_name_taken` | 409 | Kiracıda aynı adlı koleksiyon var |
 | `collection_limit_reached` | 409 | `collections_per_tenant` dolu |
+| `collection_archived` | 409 | Koleksiyon arşivde: arama, sohbet ve yükleme yok; önce arşivden çıkar (YT3) |
+| `collection_busy` | 409 | Koleksiyonda alımı süren doküman var; arşivlenmez (`details`: `busy_documents`) |
+| `collection_not_archived` | 409 | Kalıcı silme yalnızca arşivdeki koleksiyonda |
+| `collection_delete_blocked` | 409 | Alımı süren doküman varken koleksiyon kalıcı silinmez (`details`: `busy_documents`) |
+| `document_in_trash` | 409 | Aynı adlı doküman Silinenler'de; geri al ya da kalıcı sil |
 | `assistant_limit_reached` | 409 | `assistants_per_tenant` dolu |
 | `tool_limit_reached` | 409 | Asistanda `tools_per_assistant`'tan fazla araç |
 | `assistant_not_published` | 409 | Hiç yayınlanmamış asistanla sohbet ya da gömmeyi açma (ADR-043) |

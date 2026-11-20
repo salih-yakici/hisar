@@ -7,11 +7,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hisar_core.errors import AppError
+from modules.knowledge.adapters.pg_vector_index import PgVectorIndex
 from modules.knowledge.contract import Document, DocumentSection, DocumentStatus
 
 _SELECT = """
     SELECT d.id, d.tenant_id, d.collection_id, d.filename, d.mime_type, d.object_key, d.size_bytes, d.sha256,
-           d.version, d.status, d.error, d.page_count, d.created_at, d.updated_at,
+           d.version, d.status, d.error, d.page_count, d.created_at, d.updated_at, d.deleted_at,
            (SELECT count(*) FROM chunks k WHERE k.tenant_id = d.tenant_id AND k.document_id = d.id
               AND k.document_version = d.version) AS chunk_count
       FROM documents d
@@ -22,7 +23,7 @@ _SELECT = """
 def _document(r) -> Document:
     return Document(r.id, r.tenant_id, r.collection_id, r.filename, r.mime_type, r.object_key, r.size_bytes,
                     r.sha256, r.version, DocumentStatus(r.status), r.error, r.page_count, r.chunk_count,
-                    r.created_at, r.updated_at)
+                    r.created_at, r.updated_at, r.deleted_at)
 
 
 class PgDocumentRepository:
@@ -32,8 +33,15 @@ class PgDocumentRepository:
         self._s, self._t = session, tenant_id
 
     async def list(self, collection_id: UUID) -> list[Document]:
-        rows = await self._s.execute(text(_SELECT.format(where="AND d.collection_id = :c") + " ORDER BY d.created_at"),
-                                     {"t": self._t, "c": collection_id})
+        """Silinenler hariç."""
+        rows = await self._s.execute(text(_SELECT.format(where="AND d.collection_id = :c AND d.deleted_at IS NULL")
+                                          + " ORDER BY d.created_at"), {"t": self._t, "c": collection_id})
+        return [_document(r) for r in rows]
+
+    async def trash(self, collection_id: UUID) -> list[Document]:
+        """Silinenler, en yeni silinen önce."""
+        rows = await self._s.execute(text(_SELECT.format(where="AND d.collection_id = :c AND d.deleted_at IS NOT NULL")
+                                          + " ORDER BY d.deleted_at DESC"), {"t": self._t, "c": collection_id})
         return [_document(r) for r in rows]
 
     async def get(self, document_id: UUID) -> Document | None:
@@ -50,7 +58,7 @@ class PgDocumentRepository:
 
     async def count_in_collection(self, collection_id: UUID) -> int:
         return (await self._s.execute(
-            text("SELECT count(*) FROM documents WHERE tenant_id = :t AND collection_id = :c"),
+            text("SELECT count(*) FROM documents WHERE tenant_id = :t AND collection_id = :c AND deleted_at IS NULL"),
             {"t": self._t, "c": collection_id},
         )).scalar_one()
 
@@ -83,6 +91,22 @@ class PgDocumentRepository:
         )
         if result.rowcount != 1:
             raise AppError("document_conflict", 409, "Doküman bu sırada değişti; tekrar dene")
+
+    async def soft_delete(self, document_id: UUID, actor: str) -> None:
+        """Silinenler'e: parçalar aynı işlemde aramadan çıkar (VectorIndex, is_active)."""
+        await self._s.execute(text("""UPDATE documents SET deleted_at = now(), deleted_by = :a, updated_at = now()
+                                        WHERE tenant_id = :t AND id = :id AND deleted_at IS NULL"""),
+                              {"t": self._t, "id": document_id, "a": actor})
+        await PgVectorIndex(self._s, self._t).set_active(document_id, False)
+
+    async def restore(self, document_id: UUID) -> None:
+        """Silinenler'den geri: yalnızca güncel sürümün parçaları yeniden aranır."""
+        version = (await self._s.execute(text("""
+            UPDATE documents SET deleted_at = NULL, deleted_by = NULL, updated_at = now()
+             WHERE tenant_id = :t AND id = :id AND deleted_at IS NOT NULL RETURNING version"""),
+                                         {"t": self._t, "id": document_id})).scalar_one_or_none()
+        if version is not None:
+            await PgVectorIndex(self._s, self._t).set_active(document_id, True, version)
 
     async def delete(self, document_id: UUID) -> None:
         """Parçalar bileşik FK ON DELETE CASCADE ile aynı işlemde silinir (aramadan hemen çıkar)."""

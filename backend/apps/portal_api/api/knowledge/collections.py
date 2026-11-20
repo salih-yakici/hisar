@@ -7,6 +7,7 @@ from apps.portal_api.api.conversations.chat_io import chat_out, sse_response
 from apps.portal_api.api.conversations.schemas import ChatOut, PortalChatIn
 from apps.portal_api.api.knowledge.schemas import (
     CollectionCreateIn,
+    CollectionImpactOut,
     CollectionOut,
     CollectionUpdateIn,
     SearchChunkOut,
@@ -15,11 +16,12 @@ from apps.portal_api.api.knowledge.schemas import (
 )
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.wiring.conversations import get_chat_service, get_conversation_service
-from apps.portal_api.wiring.knowledge import get_collections_service, get_search_service
+from apps.portal_api.wiring.knowledge import get_collection_archive, get_collections_service, get_search_service
 from hisar_core.identity import Principal
 from modules.conversations.contract import Chat, ChatMessage, Conversations, Target
 from modules.knowledge.contract import (
     Collection,
+    CollectionArchiving,
     Collections,
     CollectionSearch,
     LevelGroups,
@@ -40,7 +42,7 @@ def collection_out(c: Collection, principal: Principal) -> CollectionOut:
                          edit_groups=list(c.edit_groups) if groups else None,
                          delete_groups=list(c.delete_groups) if groups else None,
                          document_count=c.document_count, ready_count=c.ready_count, failed_count=c.failed_count,
-                         total_bytes=c.total_bytes, api_access=c.api_access,
+                         total_bytes=c.total_bytes, api_access=c.api_access, archived_at=c.archived_at,
                          created_at=c.created_at, updated_at=c.updated_at)
 
 
@@ -71,9 +73,35 @@ async def update(collection_id: UUID, body: CollectionUpdateIn, principal: Princ
     ), principal)
 
 
+# --- arşiv ve kalıcı silme (YT3 K12 b, K13; asistan arşivinin eşi) -------------------------------------------
+@router.get("/{collection_id}/archive-impact", response_model=CollectionImpactOut)
+async def archive_impact(collection_id: UUID, principal: Principal = Depends(current_principal),
+                         svc: CollectionArchiving = Depends(get_collection_archive)):
+    i = await svc.impact(principal, collection_id)
+    return CollectionImpactOut(assistants=list(i.assistants), documents=i.documents, busy_documents=i.busy_documents,
+                               trashed_documents=i.trashed_documents, searches_30d=i.searches_30d)
+
+
+@router.post("/{collection_id}/archive", status_code=204)
+async def archive(collection_id: UUID, principal: Principal = Depends(current_principal),
+                  svc: CollectionArchiving = Depends(get_collection_archive)):
+    """Arşivle (düzenler): aramada, asistanlarda ve sohbette kullanılmaz; alım süren doküman varsa 409."""
+    await svc.archive(principal, collection_id)
+    return Response(status_code=204)
+
+
+@router.post("/{collection_id}/unarchive", status_code=204)
+async def unarchive(collection_id: UUID, principal: Principal = Depends(current_principal),
+                    svc: CollectionArchiving = Depends(get_collection_archive)):
+    await svc.unarchive(principal, collection_id)
+    return Response(status_code=204)
+
+
 @router.delete("/{collection_id}", status_code=204)
 async def delete(collection_id: UUID, principal: Principal = Depends(current_principal),
-                 svc: Collections = Depends(get_collections_service)):
+                 svc: CollectionArchiving = Depends(get_collection_archive)):
+    """Kalıcı silme: yalnızca arşivden; knowledge.collections.delete ya da siler kademesi. Kademeyle ve kurumda dört
+    göz açıksa 202 + istek (`resource_delete`)."""
     await svc.delete(principal, collection_id)
     return Response(status_code=204)
 

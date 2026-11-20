@@ -16,14 +16,14 @@ _COLLECTION_ACL = ("(cardinality(c.allowed_groups) = 0 OR (c.allowed_groups || c
 
 _VISIBLE = text(f"""
     SELECT c.id FROM collections c
-     WHERE c.tenant_id = :t AND {_COLLECTION_ACL}
+     WHERE c.tenant_id = :t AND c.archived_at IS NULL AND {_COLLECTION_ACL}
        AND (CAST(:requested AS uuid[]) IS NULL OR c.id = ANY(CAST(:requested AS uuid[])))
      ORDER BY c.name
 """)
 
 _GRANTS = text("""
     SELECT c.id, c.allowed_groups, c.view_groups, c.edit_groups, c.delete_groups FROM collections c
-     WHERE c.tenant_id = :t AND c.id = ANY(CAST(:ids AS uuid[]))
+     WHERE c.tenant_id = :t AND c.id = ANY(CAST(:ids AS uuid[])) AND c.archived_at IS NULL
      ORDER BY c.name
 """)
 
@@ -32,7 +32,7 @@ _LIST = text("""
            (SELECT count(*) FROM chunks ch WHERE ch.tenant_id = d.tenant_id AND ch.document_id = d.id
                                              AND ch.is_active) AS chunk_count
       FROM documents d
-     WHERE d.tenant_id = :t AND d.collection_id = ANY(:cids) AND d.status = 'ready'
+     WHERE d.tenant_id = :t AND d.collection_id = ANY(:cids) AND d.status = 'ready' AND d.deleted_at IS NULL
      ORDER BY d.filename
      LIMIT 200
 """)
@@ -40,6 +40,7 @@ _LIST = text("""
 _DOC = text("""
     SELECT d.id, d.collection_id, d.filename, d.page_count FROM documents d
      WHERE d.tenant_id = :t AND d.id = :id AND d.collection_id = ANY(:cids) AND d.status = 'ready'
+       AND d.deleted_at IS NULL
 """)
 
 _CHUNKS = text("""

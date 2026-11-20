@@ -36,6 +36,7 @@ from apps.ops_api.dependencies import (
     build_package_publisher,
     build_provisioning,
 )
+from apps.portal_api.adapters.collection_usage import StudioCollectionUsage
 from apps.portal_api.api.studio.template_export import render
 from apps.portal_api.config import get_ops_settings, get_portal_settings
 from apps.portal_api.dependencies import assistant_roles, get_model_catalog, tenant_scope
@@ -52,6 +53,7 @@ from modules.connections.adapters.pg_review_queue import PgOpsMcpQueue
 from modules.inference.adapters.toml_catalog import catalog
 from modules.knowledge.adapters.dbos_ingest_queue import DbosIngestQueue
 from modules.knowledge.adapters.s3_raw import S3ObjectStore
+from modules.knowledge.services.collection_archive import CollectionArchive
 from modules.knowledge.services.collections_service import CollectionsService
 from modules.knowledge.services.documents_service import DocumentsService
 from modules.marketplace.adapters.package_files import load_package
@@ -128,11 +130,12 @@ async def _eval_setup(args: argparse.Namespace) -> int:
             skills = load_skills(s.catalog_dir / "skills")
             admin = LiteLLMAdmin(http, **s.litellm_admin_kwargs(), models=get_model_catalog())   # geçitten (F1.8)
             svc = EvalSetupService(
-                CollectionsService(scope, store), DocumentsService(scope, store, DbosIngestQueue(jobs), limiter),
+                CollectionsService(scope), DocumentsService(scope, store, DbosIngestQueue(jobs), limiter),
                 AssistantDefinitionsService(scope, load_catalog(s.catalog_dir, defaults[Limit.TOOLS_PER_ASSISTANT]),
                                             skills, assistant_models=assistant_roles(get_model_catalog())),
                 AssistantPublishingService(scope, skills),
-                ApiKeysService(scope, admin, limiter), AssistantArchive(scope))
+                ApiKeysService(scope, admin, limiter), AssistantArchive(scope),
+                CollectionArchive(scope, store, StudioCollectionUsage(scope)))
             actor = Principal(entry.tenant_id, Actor.USER, operator_identity(), Role.OWNER, ())
             if args.remove:
                 print(f"{await svc.remove(actor, args.template)} kayıt silindi")

@@ -1234,7 +1234,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete */
+        /**
+         * Delete
+         * @description Kalıcı silme: yalnızca arşivden; knowledge.collections.delete ya da siler kademesi. Kademeyle ve kurumda dört
+         *     göz açıksa 202 + istek (`resource_delete`).
+         */
         delete: operations["delete_collections__collection_id__delete"];
         options?: never;
         head?: never;
@@ -1243,6 +1247,43 @@ export interface paths {
          * @description Ad / açıklama `düzenler` kademesiyle; kademe grupları ve genel API yalnızca modül izniyle (YT3).
          */
         patch: operations["update_collections__collection_id__patch"];
+        trace?: never;
+    };
+    "/collections/{collection_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive
+         * @description Arşivle (düzenler): aramada, asistanlarda ve sohbette kullanılmaz; alım süren doküman varsa 409.
+         */
+        post: operations["archive_collections__collection_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collections/{collection_id}/archive-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Archive Impact */
+        get: operations["archive_impact_collections__collection_id__archive_impact_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/collections/{collection_id}/chat": {
@@ -1314,6 +1355,43 @@ export interface paths {
         put?: never;
         /** Search */
         post: operations["search_collections__collection_id__search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collections/{collection_id}/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Trash
+         * @description Silinenler (görür): süre dolunca kalıcı silinir.
+         */
+        get: operations["trash_collections__collection_id__trash_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collections/{collection_id}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unarchive */
+        post: operations["unarchive_collections__collection_id__unarchive_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1398,7 +1476,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete */
+        /**
+         * Delete
+         * @description Silinenler'e taşı (düzenler, geri alınır). `purge=true`: hemen kalıcı imha (KVKK, collections.delete).
+         */
         delete: operations["delete_documents__document_id__delete"];
         options?: never;
         head?: never;
@@ -1419,6 +1500,26 @@ export interface paths {
         get: operations["content_documents__document_id__content_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/{document_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore
+         * @description Silinenler'den geri al (düzenler): parçalar yeniden aranır.
+         */
+        post: operations["restore_documents__document_id__restore_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5423,7 +5524,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "assistant_publish" | "assistant_promote" | "mcp_write_tools" | "skill_publish" | "tool_rules" | "publish_rules" | "task_autonomy" | "agent_action";
+            kind: "assistant_publish" | "assistant_promote" | "mcp_write_tools" | "skill_publish" | "tool_rules" | "publish_rules" | "task_autonomy" | "agent_action" | "resource_delete";
             /**
              * Mine
              * @default false
@@ -5702,6 +5803,22 @@ export interface components {
             /** View Groups */
             view_groups?: string[] | null;
         };
+        /**
+         * CollectionImpactOut
+         * @description Arşivlemeden / kalıcı silmeden önce etki (YT3 K12 b). `searches_30d` tutulmuyor (arama kaydı yok): null.
+         */
+        CollectionImpactOut: {
+            /** Assistants */
+            assistants: string[];
+            /** Busy Documents */
+            busy_documents: number;
+            /** Documents */
+            documents: number;
+            /** Searches 30D */
+            searches_30d: number | null;
+            /** Trashed Documents */
+            trashed_documents: number;
+        };
         /** CollectionOut */
         CollectionOut: {
             /**
@@ -5713,6 +5830,8 @@ export interface components {
             allowed_groups: string[];
             /** Api Access */
             api_access: boolean;
+            /** Archived At */
+            archived_at?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -6092,6 +6211,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Deleted At */
+            deleted_at?: string | null;
             /** Error */
             error: string | null;
             /** Filename */
@@ -9417,6 +9538,16 @@ export interface components {
             /** Ids */
             ids: string[];
         };
+        /**
+         * TrashOut
+         * @description Silinenler: süre (`deleted_retention_days`) dolunca süpürücü kalıcı siler.
+         */
+        TrashOut: {
+            /** Documents */
+            documents: components["schemas"]["DocumentOut"][];
+            /** Retention Days */
+            retention_days: number;
+        };
         /** TurnOut */
         TurnOut: {
             /** At Ms */
@@ -12401,6 +12532,66 @@ export interface operations {
             };
         };
     };
+    archive_collections__collection_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_impact_collections__collection_id__archive_impact_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionImpactOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     chat_collections__collection_id__chat_post: {
         parameters: {
             query?: never;
@@ -12565,6 +12756,66 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SearchOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trash_collections__collection_id__trash_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unarchive_collections__collection_id__unarchive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -12758,7 +13009,9 @@ export interface operations {
     };
     delete_documents__document_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                purge?: boolean;
+            };
             header?: never;
             path: {
                 document_id: string;
@@ -12803,6 +13056,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentContentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_documents__document_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentOut"];
                 };
             };
             /** @description Validation Error */

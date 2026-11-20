@@ -26,6 +26,7 @@ export const PERMISSIONS = [
   "studio.skills.manage",
   "knowledge.collections.view",
   "knowledge.collections.manage",
+  "knowledge.collections.delete",
   "connections.links.own",
   "connections.view",
   "connections.manage",

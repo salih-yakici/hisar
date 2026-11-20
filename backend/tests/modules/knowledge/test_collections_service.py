@@ -18,7 +18,7 @@ def store():
 
 @pytest.fixture
 def svc(world, store):
-    return CollectionsService(world, store)
+    return CollectionsService(world)
 
 
 @pytest.fixture
@@ -70,24 +70,3 @@ async def test_group_change_propagates_to_chunks_and_audits_old_value(svc, world
     assert updated.allowed_groups == ("ik",) and world.chunk_acl[c.id] == ("ik",)
     action, detail = world.audit[-1][1], world.audit[-1][3]
     assert action == "collection.updated" and detail["old_groups"] == [] and detail["groups"] == ["ik"]
-
-
-async def test_delete_removes_objects_even_if_storage_fails_later(svc, world, store, acme):
-    admin = _as(acme, Role.ADMIN)
-    c = await svc.create(admin, "Silinecek", None, [])
-    store.objects[f"t/{acme.id}/c/{c.id}/d/x/v1"] = b"pdf"
-    await svc.delete(admin, c.id)
-    assert c.id not in world.collections and not store.objects
-    c2 = await svc.create(admin, "Depo kapalı", None, [])
-    store.fail = True
-    await svc.delete(admin, c2.id)              # DB silindi, nesne süpürücüye kalır; hata dönmez
-    assert c2.id not in world.collections
-
-
-async def test_other_tenants_collection_is_invisible(svc, world, acme):
-    other = world.add_tenant("baska")
-    theirs = await svc.create(_as(other, Role.ADMIN), "Gizli", None, [])
-    with pytest.raises(AppError) as e:
-        await svc.delete(_as(acme, Role.OWNER), theirs.id)
-    assert e.value.code == "not_found"
-    assert theirs.id in world.collections

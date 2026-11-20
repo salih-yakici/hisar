@@ -98,12 +98,12 @@ class IngestService:
 
         # Parçalar, eski sürümünkilerin silinmesi ve durum ready — TEK işlemde
         async with self._scope(tenant_id) as jobs:
-            acl = await jobs.lock_processing(doc)
-            if acl is not None:
-                await jobs.index.replace(doc.id, doc.collection_id, doc.version, acl, chunks, embeddings,
-                                         self._embedder.model)
+            locked = await jobs.lock_processing(doc)
+            if locked is not None:
+                await jobs.index.replace(doc.id, doc.collection_id, doc.version, locked.acl_groups, chunks,
+                                         embeddings, self._embedder.model, active=locked.active)
                 await jobs.mark_ready(doc, parsed.page_count, len(chunks))
-        if acl is None:
+        if locked is None:
             log.info("ingest.superseded", extra={"document_id": str(doc.id), "version": doc.version})
             return Outcome.SKIPPED
         await self._drop_old_versions(tenant_id, doc)

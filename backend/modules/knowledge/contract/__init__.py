@@ -13,7 +13,9 @@ from modules.knowledge.contract.core import (  # noqa: F401
     INGEST_APP,
     INGEST_QUEUE,
     INGEST_WORKFLOW,
+    CollectionArchiving,
     CollectionDeleted,
+    CollectionImpact,
     CollectionLookup,
     CollectionRepository,
     Collections,
@@ -51,6 +53,7 @@ from modules.knowledge.contract.records import (  # noqa: F401
     clean_filename,
     is_manager,
     module_level,
+    require_active,
     require_level,
     search_groups,
 )

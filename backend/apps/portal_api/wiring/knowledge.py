@@ -2,6 +2,7 @@
 `apps/portal_api/dependencies.py`'de."""
 from fastapi import Depends
 
+from apps.portal_api.adapters.collection_usage import StudioCollectionUsage
 from apps.portal_api.adapters.search_key import PortalSearchKeys
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import (
@@ -14,6 +15,7 @@ from apps.portal_api.dependencies import (
 )
 from apps.portal_api.wiring.transaction import PgTenantScope
 from modules.knowledge.ports import IngestQueue, RawDocuments, SearchGateway
+from modules.knowledge.services.collection_archive import CollectionArchive
 from modules.knowledge.services.collection_search import CollectionSearchService
 from modules.knowledge.services.collections_service import CollectionsService
 from modules.knowledge.services.documents_service import DocumentsService
@@ -23,10 +25,15 @@ from modules.platform.ports import (
 )
 
 
-def get_collections_service(
+def get_collections_service(scope: PgTenantScope = Depends(get_scope)) -> CollectionsService:
+    return CollectionsService(scope)
+
+
+def get_collection_archive(
     scope: PgTenantScope = Depends(get_scope), store: RawDocuments = Depends(get_object_store)
-) -> CollectionsService:
-    return CollectionsService(scope, store)
+) -> CollectionArchive:
+    """Koleksiyon arşivi ve kalıcı silme (YT3 K12 b); bağlı asistanlar studio sözleşmesinden."""
+    return CollectionArchive(scope, store, StudioCollectionUsage(scope))
 
 
 def get_documents_service(
