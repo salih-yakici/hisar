@@ -82,5 +82,10 @@ for key in $(sed -n 's/^\(nesne\.[^=]*\)=.*/\1/p' "$M"); do
   check "objectstore/$b" "$(man "$key")" "$(find "$DIR/objectstore/$b" -type f | wc -l | tr -d ' ')"
 done
 
+# Kasa görüntüsü: varlık ve boyut (açılışı ayrı tatbikat: make bao-restore-verify, kilit anahtarı emanetiyle)
+if [ "$(man kasa.bayt)" != "" ] && [ "$(man kasa.bayt)" != yok ]; then
+  check "kasa anlık görüntüsü (bayt)" "$(man kasa.bayt)" "$(wc -c < "$DIR/openbao.snap" 2>/dev/null | tr -d ' ')"
+fi
+
 [ "$ERR" = 0 ] || fail "sayılar tutmuyor"
 log "DOĞRULANDI: $NAME geri yüklenebilir"

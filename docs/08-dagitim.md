@@ -670,6 +670,7 @@ Aynı alarm gruplanır; çözülünce "çözüldü" iletisi gider.
 |---|---|---|
 | PostgreSQL (hisar, keycloak, litellm, langfuse) | Roller (`pg_dumpall --globals-only`) + her veritabanı ayrı `pg_dump -Fc` | Günlük (cron) |
 | Nesne deposu — RustFS (tüm kovalar) | `mc mirror` → dosya; kaynaktaki nesne sayısı = kopya sayısı, tutmazsa yedek başarısız | Günlük |
+| Kasa (OpenBao, SG F1) | Raft anlık görüntüsü (yerel yedek kimliğiyle, kök gerekmez); `backups/openbao-<zaman>.snap` olarak da kalır (son `BACKUP_KEEP`), `make bao-restore-verify` onu açar. Kasa kurulu ama görüntü alınamazsa yedek başarısız. Kilit anahtarı yedekte **yok** (emaneti çevrimdışı, docs/18) | Günlük |
 | Manifest + `SHA256SUMS` | Göç sürümü, ana tablo satır sayıları, nesne sayıları; her dosyanın özeti | Her yedekte |
 | Yapılandırma, kod | Git (GitHub, özel depo) | Her değişiklikte |
 | Model ağırlıkları | **YEDEKLENMEZ** | Yeniden indirilebilir |
@@ -688,7 +689,7 @@ uyarır. Parola `.env` dışında da (parola yöneticisi) saklanır: kaybolursa 
 
 **Doğrulama:** `make backup-verify [b=<zaman>]` canlı veritabanına dokunmadan bellekteki geçici Postgres'e
 (`restore-test-db`) roller + her veritabanını geri yükler; göç sürümü, satır ve nesne sayıları manifestle,
-dosyalar özetle karşılaştırılır. Bozuk dosya, eksik nesne, tutmayan sayı, yanlış parola → çıkış kodu 1.
+dosyalar özetle, kasa görüntüsü boyutla karşılaştırılır (açılışı ayrı tatbikat: `make bao-restore-verify`). Bozuk dosya, eksik nesne, tutmayan sayı, yanlış parola → çıkış kodu 1.
 Geri yüklenemeyen yedek, yedek değildir: doğrulama haftada en az bir kez koşar.
 
 **Zamanlama (uygulama sunucusu, `crontab -e`):**

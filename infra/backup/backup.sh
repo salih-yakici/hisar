@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Hisar yedeği (docs/08 › Yedekleme): Postgres (roller + her veritabanı ayrı, pg_dump -Fc) + nesne deposu (tüm kovalar, rc ile;
-# dosya olarak) + manifest (sayılar, göç sürümü) + SHA256SUMS. BACKUP_PASSPHRASE varsa tek dosyada AES-256
+# dosya olarak) + kasanın anlık görüntüsü (OpenBao raft; kilit anahtarı olmadan açılmaz) + manifest (sayılar, göç sürümü)
+# + SHA256SUMS. BACKUP_PASSPHRASE varsa tek dosyada AES-256
 # şifreli (KVKK: yedekte müşteri verisi var; sunucuda zorunlu). Son BACKUP_KEEP (varsayılan 7) yedek tutulur.
 #
 #   cd infra && make backup            # doğrulama: make backup-verify
@@ -62,12 +63,28 @@ while read -r b; do
   rm -f "$OUT/objectstore.liste.$b"
 done < "$OUT/objectstore.kaynak"
 
+# Kasa (SG F1): kurulmuşsa anlık görüntü yedeğe girer (kök gerekmez, yerel yedek kimliği). Kasa kurulu ama görüntü
+# alınamıyorsa yedek BAŞARISIZ. Görüntü backups/openbao-<zaman>.snap olarak da kalır (make bao-restore-verify onu açar);
+# bunlardan da son KEEP tanesi tutulur. Kilit anahtarı yedekte YOK (emaneti çevrimdışı, docs/18).
+KASA=yok
+if [ -f secrets/openbao-local.json ]; then
+  log "kasa: anlık görüntü"
+  python3 openbao/bao_admin.py snapshot >/dev/null
+  SNAP=$(ls -1t backups/openbao-*.snap | head -1)
+  cp -p "$SNAP" "$OUT/openbao.snap"
+  KASA=$(wc -c < "$OUT/openbao.snap" | tr -d ' ')
+  ls -1t backups/openbao-*.snap | tail -n +$((KEEP + 1)) | while read -r old; do rm -f "$old"; done
+else
+  log "kasa kurulu değil (secrets/openbao-local.json yok): anlık görüntü atlandı"
+fi
+
 # Manifest: geri yükleme denemesi bu sayılarla karşılaştırır (süper kullanıcı RLS'e tabi değil: tüm kiracılar)
 {
   echo "zaman=$TS"
   echo "git=$(git rev-parse --short HEAD 2>/dev/null || echo yok)"
   echo "veritabanlari=$(echo $DBS)"
   echo "goc=$(psql_at -d hisar -c 'select version_num from alembic_version')"
+  echo "kasa.bayt=$KASA"
   for t in tenants users documents chunks assistants eval_cases audit_log; do
     echo "satir.hisar.$t=$(psql_at -d hisar -c "select count(*) from $t")"
   done
