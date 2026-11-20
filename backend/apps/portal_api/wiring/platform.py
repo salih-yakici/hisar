@@ -45,11 +45,13 @@ from modules.platform.ports import (
 from modules.platform.services.access import AccessService
 from modules.platform.services.api_keys import ApiKeysService
 from modules.platform.services.change_requests import ChangeRequestsService
+from modules.platform.services.groups import GroupsService
 from modules.platform.services.guardrails import GuardrailsService
 from modules.platform.services.login import LoginService
 from modules.platform.services.login_policies import TenantMembership
 from modules.platform.services.me import MeService
 from modules.platform.services.notification import NotificationService
+from modules.platform.services.roles import RolesService
 from modules.platform.services.signup import SignupService
 from modules.platform.services.sso import SsoService
 from modules.platform.services.tenant import TenantService
@@ -108,6 +110,18 @@ def get_users_service(
     limiter: RateLimiter = Depends(get_rate_limiter),
 ) -> UsersService:
     return UsersService(scope, identities, limiter)
+
+
+def get_roles_service(scope: PgTenantScope = Depends(get_scope),
+                      identities: RealmAdmin = Depends(get_identity_users)) -> RolesService:
+    """Kurum rolleri (YT2): portalın kurum realm'i yönetim kimliği."""
+    return RolesService(scope, identities, identities)
+
+
+def get_groups_service(scope: PgTenantScope = Depends(get_scope),
+                       identities: RealmAdmin = Depends(get_identity_users)) -> GroupsService:
+    """Kurum grupları (YT2 K1): kaynak kurum realm'i."""
+    return GroupsService(scope, identities, identities)
 
 
 def get_api_keys_service(

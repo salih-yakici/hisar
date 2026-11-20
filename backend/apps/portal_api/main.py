@@ -16,6 +16,8 @@ from apps.portal_api.api.inference import models
 from apps.portal_api.api.knowledge import collections, documents
 from apps.portal_api.api.marketplace import marketplace
 from apps.portal_api.api.platform import api_keys, auth, change_requests, guardrails, signup, sso, tenants, users
+from apps.portal_api.api.platform import groups as tenant_groups
+from apps.portal_api.api.platform import roles as tenant_roles
 from apps.portal_api.api.platform.security import require_csrf
 from apps.portal_api.api.sandbox import sandbox_domains
 from apps.portal_api.api.studio import (
@@ -170,6 +172,8 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     app.include_router(tenant_settings.router)
     app.include_router(sso.router)
     app.include_router(users.router)
+    app.include_router(tenant_roles.router)
+    app.include_router(tenant_groups.router)
     app.include_router(api_keys.router)
     app.include_router(collections.router)
     app.include_router(voice_lexicon.router)

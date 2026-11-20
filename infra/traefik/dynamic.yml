@@ -71,6 +71,7 @@ http:
         || Path(`/api/chat/attachments`) || PathPrefix(`/api/chat/attachments/`)
         || Path(`/api/tenants/me/sso`) || PathPrefix(`/api/tenants/me/sso/`)
         || Path(`/api/users`) || PathPrefix(`/api/users/`)
+        || Path(`/api/settings/permissions`) || Path(`/api/settings/roles`) || PathPrefix(`/api/settings/roles/`) || Path(`/api/settings/groups`) || PathPrefix(`/api/settings/groups/`)
         || Path(`/api/api-keys`) || PathPrefix(`/api/api-keys/`)
         || Path(`/api/collections`) || PathPrefix(`/api/collections/`)
         || PathPrefix(`/api/voice/`)

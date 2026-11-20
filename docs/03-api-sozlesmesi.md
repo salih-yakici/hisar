@@ -142,6 +142,66 @@ DELETE /api-keys/{id}                        (admin)
   davet eden neden kişinin gelmediğini bilemez. Toplu tarama günlük sınırla pratik değil.
   Realm başına ayrı hesapla kural e-postayla korunur (`tenant_members.email_lower` tekil,
   göç 0099); bu durumda kurum realm'inde açılan hesap silinir.
+- **Gruplar Keycloak'ta** (YT2 K1): `groups` kurum realm'inin gruplarına yazılır (önce Keycloak, sonra
+  `users.groups` izdüşümü). Realm'de olmayan grup `platform.groups.manage` taşıyana açılır
+  (`tenant_groups_max` içinde, `group_limit_reached`); taşımayana `group_not_found`. Eklenen / çıkarılan
+  grubun rollerinden gelen izinler işlemi yapanda olmalı (`permission_not_held`). Kişi kendi rolünü ve
+  grubunu değiştiremez (`self_access_change`; aynı değerle kayıt serbest).
+
+### Kurum rolleri ve grupları (YT2, ADR-092)
+
+```
+GET    /settings/permissions                     → [{name, module, description, system_roles}]   (roles.view)
+GET    /settings/roles                           → [Role]                                        (roles.view)
+POST   /settings/roles   {key, display_name, description?, permissions}  → 201 Role               (roles.manage)
+PUT    /settings/roles/{key} {display_name, description?, permissions}   → Role                   (roles.manage)
+DELETE /settings/roles/{key}?force=false         → 204                                          (roles.manage)
+GET    /settings/roles/{key}/assignments         → {users: [User], groups: [ad]}                (roles.view)
+PUT    /settings/roles/{key}/users/{user_id}     → User (kurum rolü kişiye)                     (users.manage)
+DELETE /settings/roles/{key}/users/{user_id}     → User                                         (users.manage)
+
+GET    /settings/groups                          → [{name, roles: [anahtar]}]                   (users.view)
+POST   /settings/groups  {name}                  → 201 Group                                    (groups.manage)
+DELETE /settings/groups/{name}?force=false       → 204                                          (groups.manage)
+GET    /settings/groups/{name}/members           → [User]                                       (users.view)
+PUT    /settings/groups/{name}/members/{user_id} → User                                         (groups.manage)
+DELETE /settings/groups/{name}/members/{user_id} → User                                         (groups.manage)
+PUT    /settings/groups/{name}/roles {roles: [anahtar]} → Group (rolleri tam olarak bunlar)     (groups.manage)
+
+GET    /users/{id}/access                        → {roles, groups, permissions}                 (roles.view)
+```
+
+- **Kaynak Keycloak** (YT.md §2): rol kurum realm'inde `hisar-portal` istemcisinin bileşik rolü. Sistem
+  rolleri `rol:owner|admin|member` (`key` = `owner` …, `system: true`; kurum değiştiremez, silemez, gruba /
+  kişiye bu uçlarla veremez — `system_role_locked`; sistem rolü kişiye `PATCH /users/{id}` ile, tek).
+  Kurum rolü `rol:k-<key>`; `key` `^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$`, değişmez; `display_name` 1–80,
+  `description` en çok 300 karakter; `permissions` yalnızca katalog izinleri (rol içinde rol yok), en çok
+  `role_permissions_max` (`role_permission_limit`). Kurumda en çok `tenant_roles_max` kurum rolü
+  (`role_limit_reached`). Aynı `key` → `role_exists`. Role: `{key, name, display_name, description, system,
+  permissions}`.
+- Grup adı `^[a-z0-9][a-z0-9_-]{0,40}$`, realm'de tekil (`group_exists`); en çok `tenant_groups_max`
+  (`group_limit_reached`). Olmayan grup `group_not_found`; olmayan rol ya da kişi `not_found`.
+- **Yetki yükseltme yasağı (K4):** konan / çıkarılan izinler, verilen / alınan rolün ya da grubun izinleri
+  (kapsadıklarıyla) işlemi yapanın etkin izinlerinde olmalı (`permission_not_held`, `details[].issue` =
+  izin). Kişi kendi kurum rolünü, grup üyeliğini ve üyesi olduğu grubun rollerini değiştiremez, o grubu
+  silemez (`self_access_change`).
+- **Silme (K8):** kişide ya da grupta kullanılan rol `force=true` olmadan silinmez (`role_in_use`,
+  `details`: `users`, `groups` sayıları; ekran sayıyı gösterip onay ister). Üyesi ya da rolü olan grup
+  aynı şekilde (`group_in_use`, `details`: `members`, `roles`). Asistan ya da koleksiyon erişim listesinde
+  adı geçen grup `force` ile de silinmez (`group_in_acl`, `details`: `assistants`, `collections`): önce
+  listeden çıkarılır (erişim listeleri YT3'e kadar grup adıyla çalışır).
+- **Etkisi (K5):** değişiklik kişinin oturumuna en geç 5 dakikada (belirteç yenilenince), yeni girişte hemen
+  yansır; `users.permissions` / `users.groups` izdüşümü işlemle yazılır. Her değişiklik denetim kaydında
+  (`role.created|updated|deleted|granted|revoked`, `group.created|deleted|member_added|member_removed|
+  roles_set`).
+- **Neden yetkili:** `roles`: `[{role, key, group, default}]` — bileşik rol ve geliş yolu (doğrudan, `group`
+  üzerinden ya da realm'in varsayılan rolünden `default: true`); `permissions`: `[{name, sources: [{role,
+  group, default, implied_by}]}]` — `implied_by` kapsayan izin (ör. `x.manage` → `x.view`). Keycloak'tan,
+  önbelleksiz.
+- İzin kataloğunda `description` Türkçe metindir ve arayüzde çeviri anahtarıdır (ADR-023); `module` adın
+  ilk parçası.
+- Yazma uçları Keycloak'ta adlı kaynak açar; tekrar eden istek çoğalmaz, çakışma döner (`role_exists`,
+  `group_exists`), bu yüzden `Idempotency-Key` almaz. Başka kurumun kişisi 404.
 
 ### Koleksiyonlar ve dokümanlar (1.3)
 

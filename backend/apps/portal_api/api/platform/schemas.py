@@ -233,3 +233,80 @@ class SsoGroupsIn(BaseModel):
 
 class SsoEnabledIn(BaseModel):
     enabled: bool
+
+
+# --- Kurum rolleri, grupları ve "neden yetkili" (YT2) ---------------------------------------------------------------
+ROLE_KEY = r"^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+GROUP_NAME = r"^[a-z0-9][a-z0-9_-]{0,40}$"
+
+
+class PermissionOut(BaseModel):
+    name: str
+    module: str = Field(description="İznin modülü (adın ilk parçası); ekranda gruplama")
+    description: str = Field(description="Türkçe açıklama; arayüzde çeviri anahtarı")
+    system_roles: list[str] = Field(description="Bu izni varsayılan olarak taşıyan sistem rolleri")
+
+
+class RoleOut(BaseModel):
+    key: str = Field(description="Sistem rolünde owner | admin | member, kurum rolünde anahtar")
+    name: str = Field(description="Keycloak adı: rol:owner, rol:k-<anahtar>")
+    display_name: str
+    description: str
+    system: bool = Field(description="Sistem rolü: değiştirilemez, silinemez")
+    permissions: list[str]
+
+
+class RoleCreateIn(BaseModel):
+    key: str = Field(pattern=ROLE_KEY)
+    display_name: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=300)
+    permissions: list[str] = Field(default_factory=list, max_length=200)
+
+
+class RoleUpdateIn(BaseModel):
+    display_name: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=300)
+    permissions: list[str] = Field(default_factory=list, max_length=200)
+
+
+class RoleAssignmentsOut(BaseModel):
+    users: list[UserOut]
+    groups: list[str]
+
+
+class GroupOut(BaseModel):
+    name: str
+    roles: list[str] = Field(description="Gruba verilen kurum rollerinin anahtarları")
+
+
+class GroupCreateIn(BaseModel):
+    name: str = Field(pattern=GROUP_NAME)
+
+
+class GroupRolesIn(BaseModel):
+    roles: list[str] = Field(max_length=100, description="Kurum rolü anahtarları; grubun rolleri bunlar olur")
+
+
+class GrantOut(BaseModel):
+    role: str = Field(description="Bileşik rolün Keycloak adı")
+    key: str
+    group: str | None = Field(description="Grup üzerinden geldiyse grubun adı")
+    default: bool = Field(description="Realm'in varsayılan rolünden")
+
+
+class PermissionSourceOut(BaseModel):
+    role: str = Field(description="İzni veren rol (ya da doğrudan verilmiş izin rolü)")
+    group: str | None
+    default: bool
+    implied_by: str | None = Field(description="Kapsayan izin (ör. x.manage → x.view)")
+
+
+class PermissionAccessOut(BaseModel):
+    name: str
+    sources: list[PermissionSourceOut]
+
+
+class UserAccessOut(BaseModel):
+    roles: list[GrantOut]
+    groups: list[str]
+    permissions: list[PermissionAccessOut]

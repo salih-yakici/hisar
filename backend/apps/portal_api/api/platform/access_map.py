@@ -163,6 +163,22 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "GET /models": (Perm.CATALOG_VIEW,),
     # /playground
     "GET /playground/models": (Perm.CATALOG_VIEW,),
+    # /settings (YT2: kurum rolleri ve grupları; K4 ayrıntısı — rolün izinleri, kendi erişimi — serviste)
+    "GET /settings/groups": (Perm.USERS_VIEW,),
+    "POST /settings/groups": (Perm.GROUPS_MANAGE,),
+    "DELETE /settings/groups/{name}": (Perm.GROUPS_MANAGE,),
+    "GET /settings/groups/{name}/members": (Perm.USERS_VIEW,),
+    "DELETE /settings/groups/{name}/members/{user_id}": (Perm.GROUPS_MANAGE,),
+    "PUT /settings/groups/{name}/members/{user_id}": (Perm.GROUPS_MANAGE,),
+    "PUT /settings/groups/{name}/roles": (Perm.GROUPS_MANAGE,),
+    "GET /settings/permissions": (Perm.ROLES_VIEW,),
+    "GET /settings/roles": (Perm.ROLES_VIEW,),
+    "POST /settings/roles": (Perm.ROLES_MANAGE,),
+    "DELETE /settings/roles/{key}": (Perm.ROLES_MANAGE,),
+    "PUT /settings/roles/{key}": (Perm.ROLES_MANAGE,),
+    "GET /settings/roles/{key}/assignments": (Perm.ROLES_VIEW,),
+    "DELETE /settings/roles/{key}/users/{user_id}": (Perm.USERS_MANAGE,),
+    "PUT /settings/roles/{key}/users/{user_id}": (Perm.USERS_MANAGE,),
     # /skills
     "GET /skills": (Perm.SKILLS_VIEW,),
     "POST /skills": (Perm.SKILLS_MANAGE,),
@@ -257,6 +273,7 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "POST /users": (Perm.USERS_MANAGE,),
     "DELETE /users/{user_id}": (Perm.USERS_MANAGE,),
     "PATCH /users/{user_id}": (Perm.USERS_MANAGE,),
+    "GET /users/{user_id}/access": (Perm.ROLES_VIEW,),
     # /voice
     "POST /voice/agent/sessions": (Perm.VOICE_USE,),
     "GET /voice/availability": (Perm.VOICE_USE,),
