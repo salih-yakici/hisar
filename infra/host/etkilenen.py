@@ -24,7 +24,10 @@ APP = ("backend/", "catalog/", "infra/limits.toml", "infra/models.toml", "infra/
        "infra/voice-agent/", "infra/compose.yml", "infra/postgres/", "infra/objectstore/", "infra/mcp-egress/",
        "infra/webhook-egress/", "infra/traefik/", "infra/keycloak/", "infra/mcp-demo/", "infra/compose.gvisor.yml")
 PORTAL = ("frontend/",)
-MODELS = ("infra/litellm/", "infra/models.toml")
+# Model kaydını üreten kod da (ör. model_info alanı) — models-sync özetle karşılaştırır, değişmeyeni yeniden yazmaz
+MODELS = ("infra/litellm/", "infra/models.toml", "backend/modules/inference/")
+# Kasa yapılandırması (politikalar, servis kimlikleri, veritabanı rolleri): bao-bootstrap kök belirteci ister
+VAULT = ("infra/openbao/",)
 MONITORING = ("infra/observability/", "infra/compose.yml")       # compose değişince izleme servisleri de güncellenir
 OBSERVABILITY = ("infra/clickhouse/", "infra/compose.yml")      # Langfuse (ClickHouse ayarı compose'tan ve buradan)
 TEAM_RATE = re.compile(r"^[+-]\s*team_(tpm|rpm)\s*=", re.M)
@@ -39,6 +42,7 @@ class Plan:
     monitoring: bool = False      # izleme (make up-mon)
     observability: bool = False   # Langfuse (make up-obs)
     limits_sync: bool = False     # kurum takımlarının hız sınırı (team_tpm / team_rpm)
+    vault: bool = False           # kasa kurulumu tazelenir (bao-bootstrap; kök belirteci gerekir) + uygulama
     unknown: list[str] = field(default_factory=list)
 
 
@@ -58,6 +62,8 @@ def plan(paths: list[str], limits_diff: str = "") -> Plan:
             p.monitoring = known = True
         if path.startswith(OBSERVABILITY):
             p.observability = known = True
+        if path.startswith(VAULT):
+            p.vault = p.app = known = True
         if not known:
             p.unknown.append(path)
     if p.unknown:
@@ -68,7 +74,7 @@ def plan(paths: list[str], limits_diff: str = "") -> Plan:
 
 def shell(p: Plan) -> str:
     flags = {"TAM": p.full, "UYGULAMA": p.app, "PORTAL": p.portal, "MODELLER": p.models, "IZLEME": p.monitoring,
-             "LANGFUSE": p.observability, "KISIT_SYNC": p.limits_sync}
+             "LANGFUSE": p.observability, "KISIT_SYNC": p.limits_sync, "KASA": p.vault}
     lines = [f"PLAN_{k}={int(v)}" for k, v in flags.items()]
     lines.append("PLAN_BILINMEYEN=" + _quote(" ".join(p.unknown[:5])))
     return "\n".join(lines)

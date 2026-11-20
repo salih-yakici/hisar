@@ -98,20 +98,28 @@ bash ~/hisar/infra/host/update.sh --temiz 2>&1 | tee ~/hisar-guncelle.log    # B
 "Plan" adımında ekrana yazar. Yalnızca değişikliğe bağlı adımlar seçilir: uygulama servisleri (`backend/`, `catalog/`,
 `limits.toml`, `models.toml`, `compose.yml`, sandbox → `up-app`; yalnızca `frontend/` → yalnızca portal), izleme
 (`observability/`, `compose.yml` → `up-mon`), Langfuse (`clickhouse/`, `compose.yml` → `up-obs`), model senkronu
-(`litellm/`, `models.toml`), kurum takım hızı (`team_tpm` / `team_rpm` değişince `limits-sync`), sandbox denetimleri
+(`litellm/`, `models.toml`, model kaydını üreten `backend/modules/inference/`), kasa (`openbao/` → kurulum + uygulama;
+aşağıda), kurum takım hızı (`team_tpm` / `team_rpm` değişince `limits-sync`), sandbox denetimleri
 (uygulama değiştiyse). **Her güncellemede atlanmaz:** `.env` senkronu ve denetimi, yedek, çekirdek (`make up`; compose
-yalnızca ayarı değişeni yeniden kurar), `db-service-roles` + `migrate`, `kc-portal`, `kc-smtp`, `guardrails-sync`,
-`host-firewall`, kontroller. Belge, test ve geliştirme araçları servis etkilemez; tanınmayan bir yol değiştiyse
+yalnızca ayarı değişeni yeniden kurar), `db-service-roles` + `migrate`, kasa kurulumu (`bao-bootstrap`, yalnızca kök belirteci varsa), `kc-portal`,
+`kc-smtp`, `kc-sync-realms`, `guardrails-sync`, `host-firewall`, `crypto-rewrap check=1` (eski biçimde şifreli kayıt
+kalmışsa güncelleme durmaz, Sıradaki'de uyarı), kontroller. Belge, test ve geliştirme araçları servis etkilemez; tanınmayan bir yol değiştiyse
 kendiliğinden tam güncelleme.
 
 Sıra: `.env` yedeği + önceki commit (geri dönüş komutu ekrana) → `git pull --ff-only` → `env-sync` (eksik sırlar ve
 compose'un varsayılansız kullandığı ayarlar) → üretim ayarları, eksikse sorulanlar, `SANDBOX_ENABLED` yoksa `false` →
 `check-env` → Plan → `make backup` (`--temiz`'de alınamazsa `YEDEKSIZ` onayı) → (`--temiz`: `SIL` onayı, bütün profillerin
 hacimleri silinir) →
-`traefik-config` → `up` → (`db-service-roles`) → `migrate` → (plana göre `up-app` ya da portal, `up-mon`,
-`up-obs`) → `kc-portal`, `kc-smtp`, (plana göre `models-sync`), `guardrails-sync`, (plana göre `limits-sync`) →
-`host-firewall` → kontroller → sandbox denetimleri (GD: kod çalıştırma açıksa
+`traefik-config` → `up` → (`db-service-roles`) → `migrate` → (kök varsa `bao-bootstrap`) → (plana göre `up-app` ya da
+portal, `up-mon`, `up-obs`) → `kc-portal`, `kc-smtp`, `kc-sync-realms`, (plana göre `models-sync`), `guardrails-sync`,
+(plana göre `limits-sync`) → `host-firewall` → `crypto-rewrap check=1` → kontroller → sandbox denetimleri (GD: kod çalıştırma açıksa
 `make sandbox-check`, tarayıcı da açıksa `make sandbox-browser-check`; birkaç dakika; çıktı `/tmp/hisar-<hedef>-<zaman>.log`).
+
+**Kasa yapılandırması değişince (`infra/openbao/`):** kasa kurulumu kök belirteci ister; sunucuda kök iptal edilmiş ve
+kurulum dosyası çevrimdışındadır (SG F1). `update.sh` bunu Plan adımında görür ve **hiçbir servis değişmeden durur**,
+ekrana şu sırayı yazar: kurulum dosyasının çevrimdışı kopyası `infra/secrets/openbao-init.json` (600) → `make bao-root`
+→ `update.sh --tam` (kök varken kasa kurulumu kendiliğinden) → `make bao-root-revoke && shred -u
+secrets/openbao-init.json`.
 
 **Geçti:** kontroller ilk geçişteki gibi (301 → https, portal 200, HSTS, API 401, giriş 200, yönetim 403, master 403,
 konsol 200), sağlıksız konteyner yok, sandbox denetimleri "tamam" (geçmeyen varsa güncelleme durmaz; Sıradaki'de

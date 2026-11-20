@@ -5,7 +5,8 @@
 #   bash ~/hisar/infra/host/update.sh --temiz 2>&1 | tee ~/hisar-guncelle.log    # BÜTÜN VERİ SİLİNİR
 # Etkilenen kip (host/etkilenen.py): değişen dosyalara göre uygulama / portal / izleme / Langfuse / model ve kısıt
 # senkronu. HER güncellemede atlanmaz: .env, yedek, çekirdek (make up), veritabanı göçleri, Keycloak ve koruma
-# senkronu, güvenlik duvarı, denetimler. Tanınmayan dosya değiştiyse kendiliğinden tam güncelleme.
+# ve kurum realm senkronu, kasa kurulumu (kök belirteci varsa), şifreli kayıt denetimi, güvenlik duvarı, denetimler.
+# Tanınmayan dosya değiştiyse kendiliğinden tam güncelleme.
 # Üretim ayarları (alan adları, SMTP, WAF, sertifika) .env'de kalır, yeniden sorulmaz. Sır ekrana basılmaz.
 set -euo pipefail
 INFRA=$(cd "$(dirname "$0")/.." && pwd)
@@ -90,6 +91,19 @@ if [[ $PLAN_TAM == 1 ]]; then
   TAM=1
 fi
 yap() { [[ $TAM == 1 || $1 == 1 ]]; }
+# Kasa kurulumu (bao-bootstrap) kök belirteci ister; sunucuda kök iptal (SG F1) ve kurulum dosyası çevrimdışında.
+# Kasa yapılandırması değiştiyse ve kök yoksa hiçbir şey değişmeden durulur: yeni servis kimliği olmadan açılmaz.
+kok_var() {
+  [[ -f secrets/openbao-init.json ]] && python3 -c 'import json,sys; sys.exit(0 if json.load(open("secrets/openbao-init.json")).get("root_token") else 1)'
+}
+if [[ $PLAN_KASA == 1 ]] && ! kok_var; then
+  echo "  Kasa yapılandırması değişti (infra/openbao): kasa kurulumu kök belirteci ister. Hiçbir servis değişmedi."
+  echo "  1) Kurulum dosyasının çevrimdışı kopyasını infra/secrets/openbao-init.json olarak koy (chmod 600)"
+  echo "  2) make bao-root          (kurtarma anahtarlarıyla yeni kök belirteci)"
+  echo "  3) bash ~/hisar/infra/host/update.sh --tam"
+  echo "  4) make bao-root-revoke && shred -u secrets/openbao-init.json"
+  exit 1
+fi
 if [[ $TAM == 1 ]]; then
   echo "  Tam güncelleme: bütün servisler yeniden kurulur."
 elif [[ "$PREV" == "$(git -C .. rev-parse --short HEAD)" ]]; then
@@ -98,7 +112,8 @@ else
   echo "  Değişikliğe göre: uygulama=$PLAN_UYGULAMA portal=$PLAN_PORTAL izleme=$PLAN_IZLEME langfuse=$PLAN_LANGFUSE" \
        "modeller=$PLAN_MODELLER kısıt-senkronu=$PLAN_KISIT_SYNC (1 = yapılır)"
 fi
-echo "  Her güncellemede: .env, yedek, çekirdek, veritabanı göçleri, Keycloak / koruma senkronu, güvenlik duvarı, denetim."
+echo "  Her güncellemede: .env, yedek, çekirdek, veritabanı göçleri, Keycloak / kurum realm'i / koruma senkronu," \
+     "şifreli kayıt denetimi, güvenlik duvarı, denetim. Kasa kurulumu: kök belirteci varsa."
 
 adim "Yedek"
 if dc ps postgres --format '{{.Status}}' 2>/dev/null | grep -q healthy && make backup; then
@@ -143,6 +158,13 @@ adim "Veritabanı göçleri"
 [[ $TEMIZ == 1 ]] || make db-service-roles
 make migrate
 
+adim "Kasa kurulumu (politikalar, servis kimlikleri, anahtarlar)"
+if kok_var; then
+  make bao-bootstrap                                  # yeniden uygulanabilir; değişmeyene dokunmaz
+else
+  echo "  Kök belirteci yok (iptal edilmiş): atlandı. Kasa yapılandırması değişmedi."
+fi
+
 adim "Uygulama, izleme, Langfuse"
 if yap "$PLAN_UYGULAMA"; then
   make up-app                                         # bütün uygulama servisleri, sandbox imajı ve kümesi
@@ -157,6 +179,7 @@ if yap "$PLAN_LANGFUSE"; then make up-obs; else echo "  Langfuse değişmedi: at
 adim "Keycloak adresleri, SMTP; LiteLLM modelleri ve koruma kuralları"
 make kc-portal
 make kc-smtp
+make kc-sync-realms                                   # kurum realm'lerine şablon ve izin kataloğu (değişiklik raporu)
 if yap "$PLAN_MODELLER"; then make models-sync; else echo "  Model kataloğu değişmedi: models-sync atlandı."; fi
 make guardrails-sync || echo "  UYARI: koruma uzlaştırması tamamlanamadı (GuardrailsNotLoaded alarmına bak)"
 if yap "$PLAN_KISIT_SYNC"; then
@@ -166,6 +189,11 @@ fi
 
 adim "Sunucu güvenlik duvarı (Docker portları)"
 make host-firewall
+
+adim "Şifreli kayıtlar (eski biçimde kalan var mı)"
+# Yalnızca sayar; eski biçim kalmışsa güncelleme durmaz, Sıradaki'de uyarı (çevirme: make crypto-rewrap)
+REWRAP_UYARI=""
+make crypto-rewrap check=1 || REWRAP_UYARI="Eski biçimde şifreli kayıt var: make crypto-rewrap && make crypto-rewrap check=1"
 
 kontroller
 
@@ -198,6 +226,7 @@ fi
 
 adim "Sıradaki"
 for u in ${SANDBOX_UYARI[@]+"${SANDBOX_UYARI[@]}"}; do echo "  UYARI: $u"; done
+[[ -z "$REWRAP_UYARI" ]] || echo "  UYARI: $REWRAP_UYARI"
 echo "  1) Dışarıdan https://$PORTAL açılıyor mu; girişte https://$GIRIS geliyor mu."
 echo "  2) Uygulama sunucusunda: make gpu-check (modeller SAĞLIKLI)."
 if [[ $TEMIZ == 1 ]]; then

@@ -35,6 +35,17 @@ def test_compose_change_updates_app_monitoring_and_langfuse():
     assert p.app and p.monitoring and p.observability and not p.full
 
 
+def test_model_registration_code_syncs_models():
+    p = plan(["backend/modules/inference/adapters/litellm_deployments.py"])
+    assert p.models and p.app and not p.full
+
+
+def test_vault_configuration_refreshes_vault_and_app_without_full_update():
+    p = plan(["infra/openbao/services.toml"])
+    assert p.vault and p.app and not p.full
+    assert not plan(["backend/modules/harness/services/engine.py"]).vault
+
+
 def test_model_catalog_syncs_models_and_team_rate_change_syncs_limits():
     assert plan(["infra/litellm/config.vllm.yaml"]).models
     assert plan(["infra/models.toml"]).models and plan(["infra/models.toml"]).app
