@@ -134,7 +134,8 @@ realm'iyle (`hisar`) giriş kurum oturumu açmaz, yalnızca başvuru; taşıma a
 `kc-restore-realms`) kaldırıldı — parola e-postasını yeniden gönderme (`make kc-setup-email`) kaldı; canlı testler
 kurum realm'ine göre yenilendi (koşmak kasa ister; konak tarafında Redis kimliği yok, F1). `hisar-admin`
 istemcisi realm dosyasından ve canlı Keycloak'tan kalktı (2026-11-20); `hisar` realm'indeki eski organizasyonlar
-silindi ve organizasyon özelliği kapandı (TL onayıyla). Açık: `KC_ADMIN_CLIENT_SECRET`'ın kasa yapılandırmasından
+silindi ve organizasyon özelliği kapandı (TL onayıyla). Başvuru realm'inin giriş hatası realm başına metinle (`make kc-portal`) portalın e-posta
+adımını gösterir: kurum üyesinin hesabı orada yok, "parola yanlış" yanıltıcıydı. Açık: `KC_ADMIN_CLIENT_SECRET`'ın kasa yapılandırmasından
 (`infra/openbao/services.toml`) ve `.env.example`'dan kalkması — kasa kurulumu kök ister, kasaya bir sonraki gidişte.
 
 ## 7. Riskler

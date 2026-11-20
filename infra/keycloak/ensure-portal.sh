@@ -32,6 +32,12 @@ fi
   -s displayName=Fabreon -s displayNameHtml=Fabreon   # ADR-027; kamuya açık ad (ADR-090 eki): giriş başlığı ve e-postalar
 echo "hisar-portal: konteyner adresleri ($U) + arka kanal portal-api; SSO oturumu ${KC_SSO_IDLE_S:-86400}/${KC_SSO_MAX_S:-86400} sn"
 
+# Başvuru realm'inin giriş hatası (realm başına metin; tema bütün realm'lerde ortak): kurum üyesi buraya düşerse hesabı
+# burada yok — "parola yanlış" yerine portalın e-posta adımına yönlendir (kurum realm'i e-postadan bulunur, YT1)
+"$K" create realms/hisar/localization/tr "${C[@]}" -b "{\"invalidUserMessage\": \"E-posta ya da parola hatalı. Kurum hesabınla girmek için portalda e-postanı yazarak başla: $U/login\"}"
+"$K" create realms/hisar/localization/en "${C[@]}" -b "{\"invalidUserMessage\": \"Invalid email or password. To sign in with your organization account, start by entering your email on the portal: $U/login\"}"
+echo "başvuru realm'i: giriş hatası portalın e-posta adımını gösterir ($U/login)"
+
 # Operatör konsolu istemcisi (hisar-ops realm'i): adresler yalnızca ilk içe aktarmada yazılıyordu; OPS_HOST /
 # PROXY_PORT değişince (ör. VLAN'a açılınca) burada güncellenir.
 : "${KC_OPS_CONTAINER_URL:?}"
