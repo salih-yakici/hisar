@@ -1,5 +1,6 @@
-"""Kurum realm'indeki üyeler için operatör işleri (YT1, ADR-092): rol / izin izdüşümünün uzlaştırması
-(`kc-sync-realms`) ve parola belirleme e-postasının yeniden gönderilmesi (`kc-setup-email`)."""
+"""Kurum realm'indeki üyeler için operatör işleri (YT1, YT2, ADR-092): grupların Keycloak'a taşınması ve grup /
+rol / izin izdüşümünün uzlaştırması (`kc-sync-realms`), parola belirleme e-postasının yeniden gönderilmesi
+(`kc-setup-email`)."""
 from __future__ import annotations
 
 from uuid import UUID
@@ -7,7 +8,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.permissions import expand
-from modules.platform.ports import PlatformScope, TenantRealms
+from modules.platform.ports import PlatformScope, RealmGroupSync, TenantRealms
 
 
 class SetupEmails:
@@ -58,4 +59,40 @@ class RoleProjection:
                 if permissions != before:
                     await uow.users.set_permissions(user.id, permissions)
                     changes.append(f"izin: +{len(permissions - before)} -{len(before - permissions)}")
+        return changes
+
+
+class GroupProjection:
+    """Gruplar Keycloak realm gruplarında (YT2 K1). Taşıma (§5.4): `users.groups`'taki her ad realm'de grup açılır
+    (yoksa), üyelik yazılır (eksikse); sonra `users.groups` Keycloak'taki üyeliğin izdüşümü olur. Yalnızca ekler, hiçbir
+    grubu ya da üyeliği silmez: yeniden uygulanabilir ve tablo Keycloak'ın alt kümesi kaldıkça değişiklik üretmez (yazma
+    yolları önce Keycloak'a yazar). Realm'de hesabı olmayan üye atlanır. Rapor sayı ve grup adı taşır, kişi değil."""
+
+    def __init__(self, scope: PlatformScope, realms: RealmGroupSync) -> None:
+        self._scope, self._realms = scope, realms
+
+    async def reconcile(self, tenant_id: UUID, slug: str) -> list[str]:
+        changes: list[str] = []
+        async with self._scope(tenant_id) as uow:
+            users = await uow.users.list()
+            existing = {g.name for g in await self._realms.list_groups(slug)}
+            for name in sorted({g for u in users for g in u.groups} - existing):
+                await self._realms.create_group(slug, name)
+                changes.append(f"grup açıldı: {name}")
+            joined = projected = 0
+            for user in users:
+                if not await self._realms.has_user(slug, user.subject):
+                    continue
+                have = set(await self._realms.user_groups(slug, user.subject))
+                for name in sorted(set(user.groups) - have):
+                    await self._realms.add_member(slug, name, user.subject)
+                    joined += 1
+                groups = tuple(sorted(have | set(user.groups)))
+                if groups != tuple(sorted(user.groups)):
+                    await uow.users.update(user.id, user.role, groups)
+                    projected += 1
+            if joined:
+                changes.append(f"grup üyeliği: +{joined}")
+            if projected:
+                changes.append(f"grup izdüşümü: {projected} kişi")
         return changes

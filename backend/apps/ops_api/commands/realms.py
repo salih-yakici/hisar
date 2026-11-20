@@ -4,7 +4,7 @@ import sys
 import httpx
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from apps.ops_api.dependencies import build_realms, build_role_projection, build_setup_emails
+from apps.ops_api.dependencies import build_group_projection, build_realms, build_role_projection, build_setup_emails
 from modules.platform.adapters.pg_ops import PgOpsDirectory
 from modules.platform.contract import TenantStatus
 
@@ -19,12 +19,15 @@ async def _tenants(ro_engine: AsyncEngine, tenant: str | None) -> list[dict]:
 
 async def run_realm_command(args, http: httpx.AsyncClient, app_engine: AsyncEngine, ro_engine: AsyncEngine) -> int:
     if args.command == "realms-sync":
-        # Şablon + izin kataloğu; yoksa açılır. Değişiklik raporu, değer yok.
-        # ve users.role izdüşümü Keycloak'taki sistem rolüne göre (fark düzeltilir, raporlanır)
+        # Şablon + izin kataloğu; yoksa açılır. Değişiklik raporu, değer yok. Gruplar Keycloak'a taşınır ve
+        # users.groups izdüşümü Keycloak'taki üyeliğe göre (YT2 §5.4); sonra users.role / izinler Keycloak'a göre
+        # (gruba verilen roller de izne girer) — fark düzeltilir, raporlanır
         realms, projection = build_realms(http), build_role_projection(http, app_engine)
+        groups = build_group_projection(http, app_engine)
         rows = await _tenants(ro_engine, args.tenant)
         for r in rows:
             changes = await realms.ensure(r["slug"], r["tenant_id"], r["name"] or r["slug"])
+            changes += await groups.reconcile(r["tenant_id"], r["slug"])
             changes += await projection.reconcile(r["tenant_id"], r["slug"])
             print(f"{r['slug']:<28} {len(changes):>3} değişiklik  {'; '.join(changes[:4])}")
         print(f"{len(rows)} kurum realm'i eşitlendi")

@@ -32,6 +32,7 @@ from modules.platform.ports.operator import (  # noqa: F401
     ProvisioningLock,
     RealmAdmin,
     RealmGroups,
+    RealmGroupSync,
     RealmRoles,
     SsoIdentityAdmin,
     TeamAdmin,

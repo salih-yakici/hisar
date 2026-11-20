@@ -184,6 +184,12 @@ class RealmGroups(Protocol):
         ...
 
 
+class RealmGroupSync(RealmGroups, Protocol):
+    """Grupların Keycloak'a taşınması ve izdüşüm uzlaştırması (YT2 §5.4; ops `kc-sync-realms`, `hisar-provisioner`)."""
+
+    async def has_user(self, slug: str, subject: str) -> bool: ...
+
+
 class RealmAdmin(IdentityUsers, RealmRoles, RealmGroups, Protocol):
     """Portalın kurum realm'i yönetim kimliği (`hisar-realm-admin`): üç işlem kümesi tek istemcide."""
 

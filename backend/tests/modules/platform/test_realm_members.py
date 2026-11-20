@@ -4,8 +4,8 @@ import pytest
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.permissions import Perm, permissions_for_role
-from modules.platform.services.realm_members import RoleProjection, SetupEmails
-from tests.portal_api.fakes import FakeWorld
+from modules.platform.services.realm_members import GroupProjection, RoleProjection, SetupEmails
+from tests.portal_api.fakes import FakeIdentityUsers, FakeWorld
 
 
 class FakeRealms:
@@ -73,3 +73,33 @@ async def test_permission_projection_follows_tenant_roles():
     assert await RoleProjection(world, realms).reconcile(t.id, "acme") == ["izin: +1 -0"]
     user = world.users[t.id]["kc-member"]
     assert user.role is Role.MEMBER and user.can(Perm.ANALYTICS_VIEW) and not user.can(Perm.USERS_VIEW)
+
+
+class FakeGroupRealm(FakeIdentityUsers):
+    """RealmGroupSync: kurum realm'inin grupları + hesabı olanlar."""
+
+    def __init__(self, users: set[str]) -> None:
+        super().__init__()
+        self.realm_users = users
+
+    async def has_user(self, slug, subject):
+        return subject in self.realm_users
+
+
+async def test_group_migration_moves_groups_to_keycloak_and_is_rerunnable():
+    """YT2 §5.4: users.groups'taki adlar realm grubu olur, üyelik yazılır; Keycloak'ta portaldan eklenmiş üyelik
+    izdüşüme geçer; hiçbir şey silinmez; ikinci koşu değişiklik üretmez; realm'de hesabı olmayan atlanır."""
+    world = FakeWorld()
+    t = world.add_tenant("acme")
+    world.add_user(t, "kc-a", groups=("finans", "hukuk"))
+    world.add_user(t, "kc-b", groups=("finans",))
+    world.add_user(t, "kc-yok", groups=("arsiv",))                  # realm'de hesabı yok
+    realm = FakeGroupRealm({"kc-a", "kc-b"})
+    await realm.create_group("acme", "ik")
+    await realm.add_member("acme", "ik", "kc-b")                     # Keycloak'ta zaten var (portaldan)
+    changes = await GroupProjection(world, realm).reconcile(t.id, "acme")
+    assert changes == ["grup açıldı: arsiv", "grup açıldı: finans", "grup açıldı: hukuk", "grup üyeliği: +3",
+                       "grup izdüşümü: 1 kişi"]
+    assert await realm.user_groups("acme", "kc-a") == ("finans", "hukuk")
+    assert world.users[t.id]["kc-b"].groups == ("finans", "ik") and world.users[t.id]["kc-yok"].groups == ("arsiv",)
+    assert await GroupProjection(world, realm).reconcile(t.id, "acme") == []

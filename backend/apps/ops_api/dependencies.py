@@ -63,7 +63,7 @@ from modules.platform.services.ops_console import OpsConsoleService
 from modules.platform.services.ops_limits import OpsLimitsService
 from modules.platform.services.ops_sso import OpsSsoService
 from modules.platform.services.provisioning import ProvisioningService
-from modules.platform.services.realm_members import RoleProjection, SetupEmails
+from modules.platform.services.realm_members import GroupProjection, RoleProjection, SetupEmails
 from modules.studio.adapters.pg_catalog_store import PgTemplateCatalogStore
 from modules.studio.adapters.pg_tables import PgStudioTables
 from modules.studio.adapters.pg_wait_phrases import PgCentralWaitPhrases
@@ -128,6 +128,12 @@ def build_setup_emails(http: httpx.AsyncClient, app_engine: AsyncEngine) -> Setu
     """Parola belirleme e-postasının yeniden gönderilmesi (`make kc-setup-email`)."""
     _, scope = _tenant_scope(app_engine)
     return SetupEmails(scope, build_realms(http))
+
+
+def build_group_projection(http: httpx.AsyncClient, app_engine: AsyncEngine) -> GroupProjection:
+    """Grupların Keycloak'a taşınması ve users.groups izdüşümü (YT2 §5.4)."""
+    _, scope = _tenant_scope(app_engine)
+    return GroupProjection(scope, build_realms(http))
 
 
 def build_role_projection(http: httpx.AsyncClient, app_engine: AsyncEngine) -> RoleProjection:

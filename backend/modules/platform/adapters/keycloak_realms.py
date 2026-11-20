@@ -22,7 +22,8 @@ import httpx
 
 from hisar_core.errors import AppError
 from hisar_core.permissions import CATALOG, SYSTEM_ROLES
-from modules.platform.adapters.keycloak_realm_users import PORTAL_CLIENT, SYSTEM_ROLE_PREFIX, RealmUserOps, realm_of
+from modules.platform.adapters.keycloak_realm_groups import RealmGroupOps
+from modules.platform.adapters.keycloak_realm_users import PORTAL_CLIENT, SYSTEM_ROLE_PREFIX, realm_of
 
 log = logging.getLogger(__name__)
 ADMIN_CLIENT = "hisar-realm-admin"
@@ -64,7 +65,9 @@ def render(template: dict, values: dict[str, Any]) -> dict:
     return walk(template)
 
 
-class KeycloakRealms(RealmUserOps):
+class KeycloakRealms(RealmGroupOps):
+    """TenantRealms ve RealmGroupSync (grupların taşınması, YT2 §5.4) — `hisar-provisioner` kimliğiyle."""
+
     def __init__(self, client: httpx.AsyncClient, *, internal_url: str, public_url: str, template: Path,
                  sign_assertion: Callable[[dict], Awaitable[str]], portal_jwks: Callable[[], dict],
                  portal_url: str, backchannel_logout: str, smtp: dict | None = None,
