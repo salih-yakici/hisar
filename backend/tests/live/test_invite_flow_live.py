@@ -1,7 +1,8 @@
 """1.1.4 uçtan uca (ADR-015): davet → Keycloak e-postası → parola belirleme → giriş → üye.
 
 Silme erişimi anında keser; kişi tek kiracıda olabilir. Gerçek Keycloak (kurum realm'i,
-hisar-realm-admin), Mailpit, Redis, Postgres.
+hisar-realm-admin), Mailpit, Redis, Postgres. Kurum realm'inde kendi kendine kayıt kapalı: başvuru realm'inde
+önceden açılmış hesapla devralma (eski security Y1 senaryosu) artık yapısal olarak yok.
 """
 import re
 import secrets
@@ -10,10 +11,11 @@ import httpx
 import pytest
 
 from apps.portal_api.main import create_app
+from hisar_core.org_token import realm_of_slug
 
 from .conftest import PASSWORD
 from .db_helpers import fresh_client_ip
-from .keycloak_helpers import Browser, admin_client, browser_login, create_user, mailpit_link
+from .keycloak_helpers import Browser, admin_client, browser_login, mailpit_link
 
 pytestmark = pytest.mark.live
 CSRF = {"X-Hisar-CSRF": "1"}
@@ -27,7 +29,7 @@ def _client(app) -> httpx.AsyncClient:
 
 async def _sign_in(app, email: str, password: str) -> httpx.AsyncClient:
     client = _client(app)
-    r = await client.get("/auth/login")
+    r = await client.get("/auth/login", params={"email": email})        # kurum bulma → kurum realm'i (YT1)
     r = await client.get("/auth/callback", params=await browser_login(r.headers["location"], email, password))
     assert r.status_code == 302, r.text
     return client
@@ -94,44 +96,8 @@ async def test_invite_accept_login_remove(two_tenants):
     finally:
         for c in clients:
             await c.aclose()
-        admin = await admin_client()
-        for u in (await admin.get("/users", params={"email": invited, "exact": "true"})).json():
-            await admin.delete(f"/users/{u['id']}")
-        await admin.aclose()
-
-
-async def test_preregistered_unverified_account_is_reclaimed(two_tenants):
-    """security Y1: saldırgan kurbanın adresiyle önceden (doğrulanmamış) hesap açar ve
-    parolasını belirler. Kurum o adresi davet edince hesap sıfırlanır; saldırganın parolası
-    işe yaramaz, gerçek kişi e-postadaki bağlantıyla kendi parolasını belirler."""
-    a, _ = two_tenants
-    victim = f"kurban-{secrets.token_hex(3)}@davet.test"
-    attacker_pw = "Saldirgan-Parola-" + secrets.token_hex(4)
-    victim_pw = "Gercek-Parola-" + secrets.token_hex(4)
-    admin = await admin_client()
-    uid = await create_user(admin, victim, attacker_pw, None, verified=False)
-    assert (await admin.get(f"/users/{uid}/credentials")).json()      # saldırganın parolası var
-    app = create_app()
-    clients = []
-    try:
-        async with app.router.lifespan_context(app):
-            owner = await _sign_in(app, a["email"], PASSWORD)
-            clients.append(owner)
-            r = await owner.post("/users", json={"email": victim, "role": "admin"}, headers=CSRF)
-            assert r.status_code == 201, r.text
-
-            assert (await admin.get(f"/users/{uid}/credentials")).json() == []   # parola silindi
-            user = (await admin.get(f"/users/{uid}")).json()
-            assert not user["emailVerified"] and "UPDATE_PASSWORD" in user["requiredActions"]
-
-            await _accept_invite(victim, victim_pw)                   # gerçek kişi, e-postadan
-            member = await _sign_in(app, victim, victim_pw)
-            clients.append(member)
-            assert (await member.get("/auth/me")).json()["role"] == "admin"
-            with pytest.raises(AssertionError):                       # saldırganın parolası artık geçmez
-                await _sign_in(app, victim, attacker_pw)
-    finally:
-        for c in clients:
-            await c.aclose()
-        await admin.delete(f"/users/{uid}")
-        await admin.aclose()
+        for t in (a, b):
+            admin = await admin_client(realm_of_slug(t["slug"]))
+            for u in (await admin.get("/users", params={"email": invited, "exact": "true"})).json():
+                await admin.delete(f"/users/{u['id']}")
+            await admin.aclose()

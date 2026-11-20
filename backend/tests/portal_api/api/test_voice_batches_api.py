@@ -29,7 +29,7 @@ async def test_member_creates_and_runs_own_batch_others_read_only(client, idp, w
     store = _wire(client)
     t = await _setup(client, idp, world)
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     r = await client.post("/voice/batches", headers=CSRF, json={"name": "Ekim", "night": False})
     assert r.status_code == 201 and r.json()["mine"] is True
     bid = r.json()["id"]
@@ -42,13 +42,13 @@ async def test_member_creates_and_runs_own_batch_others_read_only(client, idp, w
     assert [(b["created_by"], b["mine"]) for b in listed] == [("u-uye@test", True)]
 
     world.add_user(t, "u-baska", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-baska", "acme"))
+    await sign_in(client, idp, claims("u-baska"))
     detail = (await client.get(f"/voice/batches/{bid}")).json()
     assert detail["mine"] is False and detail["created_by"] == "u-uye@test" and len(detail["items"]) == 1
     assert (await client.post(f"/voice/batches/{bid}/cancel", headers=CSRF)).status_code == 403
     assert (await client.get(f"/voice/batches/{bid}/results.csv")).status_code == 200
 
-    await sign_in(client, idp, claims("u-acme", "acme"))                         # yönetici
+    await sign_in(client, idp, claims("u-acme"))                         # yönetici
     assert (await client.post(f"/voice/batches/{bid}/cancel", headers=CSRF)).json()["status"] == "canceled"
     assert (await client.delete(f"/voice/batches/{bid}", headers=CSRF)).status_code == 204
     client.cookies.clear()

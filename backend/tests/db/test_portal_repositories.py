@@ -29,14 +29,15 @@ async def test_touch_login_never_creates_member(app_engine, tenants):
     """ADR-015: üyelik yalnızca davetle; giriş satır oluşturmaz."""
     scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables, conversations=PgConversationsTables)
     async with scope(tenants["acme"]["tenant"]) as uow:
-        assert await uow.users.touch_login("kc-davetsiz", "x@acme.test") is None
+        assert await uow.users.touch_login("kc-davetsiz", "x@acme.test", frozenset()) is None
         assert await uow.users.get_by_subject("kc-davetsiz") is None
 
 
 async def test_touch_login_keeps_existing_role(app_engine, tenants):
     scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables, conversations=PgConversationsTables)
     async with scope(tenants["acme"]["tenant"]) as uow:
-        assert (await uow.users.touch_login("kc-acme", "admin@acme.test")).role is Role.OWNER
+        user = await uow.users.touch_login("kc-acme", "admin@acme.test", frozenset({"analytics.view"}))
+        assert user.role is Role.OWNER and user.permissions == {"analytics.view"}
 
 
 async def test_tenant_repository_sees_only_own_row(app_engine, tenants):

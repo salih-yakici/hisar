@@ -75,7 +75,7 @@ async def test_customer_account_cannot_enter_console():
     email = f"musteri-{uuid.uuid4().hex[:8]}@kurum.test"
     admin = await admin_client()
     try:
-        await create_user(admin, email, PASSWORD, None)
+        await create_user(admin, email, PASSWORD)
         async with httpx.AsyncClient(base_url=PROXY) as client:
             r = await client.get("/api/auth/login", headers=OPS)
             browser = Browser(CALLBACK)

@@ -245,13 +245,11 @@ def status_label(cfg: SsoConfig | None) -> str:
 # --- Keycloak ayarı (ops-api uygular) -----------------------------------------------------------------------
 
 def idp_representation(slug: str, display_name: str, cfg: SsoConfig, imported: dict[str, str],
-                       client_secret: str | None, organization: bool = False) -> dict:
+                       client_secret: str | None) -> dict:
     """Keycloak kimlik sağlayıcısı. `imported`: Keycloak'ın meta veri adresinden çıkardığı ayar (import-config).
     E-posta güvenilir (trustEmail): alan adı DNS ile kanıtlandı ve uygulama girişte alanı yeniden denetler."""
     config = {k: str(v) for k, v in imported.items()}
     config.update({"syncMode": "FORCE", "guiOrder": ""})
-    if organization:      # eski düzen (başvuru realm'inde organizasyon); kurum realm'inde yönlendirme kc_idp_hint ile
-        config.update({"kc.org.domain": cfg.domain, "kc.org.broker.redirect.mode.email-matches": "true"})
     if cfg.protocol is Protocol.OIDC:
         config.update({"clientId": cfg.client_id or "", "clientAuthMethod": "client_secret_post",
                        "defaultScope": "openid email profile", "pkceEnabled": "true", "pkceMethod": "S256",

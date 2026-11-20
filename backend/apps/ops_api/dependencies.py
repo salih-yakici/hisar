@@ -1,7 +1,8 @@
 """Operatör süreçlerinin bağlaması (ADR-029): CLI (apps.ops_api.cli) ve konsol (apps.ops_api.main).
 
-Yalnızca operatör süreçleri yükler: Keycloak yönetim sırrı (kurum organizasyonu), hisar_ops veritabanı rolü,
-operatör realm'i istemci sırrı. Müşteriye açık portal-api bu modülü içe aktarmaz (tests/test_architecture.py).
+Yalnızca operatör süreçleri yükler: kurum realm'lerini açan kimlik (kasada imzalı `ops-provisioner`), hisar_ops
+veritabanı rolü, operatör realm'i istemci sırrı. Müşteriye açık portal-api bu modülü içe aktarmaz
+(tests/test_architecture.py).
 """
 from __future__ import annotations
 
@@ -44,7 +45,6 @@ from modules.marketplace.adapters.pg_catalog_writer import PgCatalogWriter
 from modules.marketplace.services.publishing import PackagePublisher
 from modules.platform.adapters.dns_resolver import SystemResolver
 from modules.platform.adapters.guardrail_pack import load_pack
-from modules.platform.adapters.keycloak_admin import KeycloakAdmin, KeycloakLegacyUsers
 from modules.platform.adapters.keycloak_oidc import KeycloakOIDC
 from modules.platform.adapters.keycloak_realm_sso import KeycloakRealmSso
 from modules.platform.adapters.keycloak_realms import KeycloakRealms
@@ -63,7 +63,7 @@ from modules.platform.services.ops_console import OpsConsoleService
 from modules.platform.services.ops_limits import OpsLimitsService
 from modules.platform.services.ops_sso import OpsSsoService
 from modules.platform.services.provisioning import ProvisioningService
-from modules.platform.services.realm_migration import RealmMigration, RoleProjection
+from modules.platform.services.realm_members import RoleProjection, SetupEmails
 from modules.studio.adapters.pg_catalog_store import PgTemplateCatalogStore
 from modules.studio.adapters.pg_tables import PgStudioTables
 from modules.studio.adapters.pg_wait_phrases import PgCentralWaitPhrases
@@ -98,13 +98,10 @@ def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> Prov
     return ProvisioningService(
         PgTenantDirectory(sessions),
         scope,
-        KeycloakAdmin(http, internal_url=s.keycloak_backchannel_url,
-                      realm=s.keycloak_realm, client_id=s.kc_admin_client_id,
-                      client_secret=s.kc_admin_client_secret),
+        build_realms(http),                                     # YT1: kurum realm'i
         LiteLLMAdmin(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key,
                      models=catalog(s.models_file, s.model_backend)),
         PgProvisioningLock(app_engine), load_defaults(s.limits_file),
-        realms=build_realms(http) if make_signer("ops-provisioner") is not None else None,   # YT1: kurum realm'i
     )
 
 
@@ -127,13 +124,10 @@ def build_realms(http: httpx.AsyncClient) -> KeycloakRealms:
                           smtp=smtp)
 
 
-def build_realm_migration(http: httpx.AsyncClient, app_engine: AsyncEngine) -> RealmMigration:
-    """YT1 §6 taşıma: başvuru realm'indeki eski hesaplar (hisar-admin) → kurum realm'leri (hisar-provisioner)."""
-    s = get_ops_settings()
+def build_setup_emails(http: httpx.AsyncClient, app_engine: AsyncEngine) -> SetupEmails:
+    """Parola belirleme e-postasının yeniden gönderilmesi (`make kc-setup-email`)."""
     _, scope = _tenant_scope(app_engine)
-    legacy = KeycloakLegacyUsers(http, internal_url=s.keycloak_backchannel_url, realm=s.keycloak_realm,
-                                 client_id=s.kc_admin_client_id, client_secret=s.kc_admin_client_secret)
-    return RealmMigration(scope, build_realms(http), legacy)
+    return SetupEmails(scope, build_realms(http))
 
 
 def build_role_projection(http: httpx.AsyncClient, app_engine: AsyncEngine) -> RoleProjection:

@@ -53,7 +53,7 @@ async def test_member_hidden_collection_and_cross_tenant_are_404(client, idp, wo
     t = await _setup(client, idp, world)
     gizli = await _collection(client, "Hukuk", ["hukuk"])
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     r = await client.post(f"/collections/{gizli['id']}/chat", json=ASK, headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (404, "not_found")
     await _setup(client, idp, world, "rakip")

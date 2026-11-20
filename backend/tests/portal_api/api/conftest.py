@@ -50,8 +50,8 @@ def world():
 
 
 @pytest.fixture
-def idp():
-    return FakeIdP()
+def idp(world):
+    return FakeIdP(world)          # kurum üyesi kurum realm'inden girer (YT1)
 
 
 @pytest.fixture

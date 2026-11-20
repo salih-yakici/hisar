@@ -44,7 +44,7 @@ class OrgTokens:
             raise
 
     async def for_session(self, session_id: str, session: SessionData) -> str | None:
-        """Kurum belirteci; kurum realm'i olmayan oturumda (taşınmamış kurum, geçiş) None."""
+        """Kurum belirteci; kurumsuz oturumda (başvuru realm'i) None."""
         if not _tenant_realm(session):
             return None
         if cached := await self._sessions.org_token(session_id):

@@ -162,9 +162,6 @@ class OpsSettings(PortalSettings):
     def litellm_admin(self) -> tuple[str, str]:
         return self.litellm_base_url, self.litellm_master_key or ""
 
-    # hisar-admin servis hesabı: manage-realm (ADR-013 bilinen risk, security Z11)
-    kc_admin_client_id: str = "hisar-admin"
-    kc_admin_client_secret: str | None = None
     # Kiracılar arası dizini salt okunur rolle okur (ADR-014)
     ops_database_url: str | None = None
     # Operatör konsolu (ADR-029): ayrı realm + istemci, ayrı ana makine, ayrı Redis ACL kullanıcısı (ops:*)

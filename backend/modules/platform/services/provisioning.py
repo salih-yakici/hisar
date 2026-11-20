@@ -5,15 +5,9 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
+from hisar_core.org_token import realm_of_slug
 from modules.platform.contract import Notice, Tenant, TenantStatus, notify_job
-from modules.platform.ports import (
-    OrganizationAdmin,
-    PlatformScope,
-    ProvisioningLock,
-    TeamAdmin,
-    TenantDirectory,
-    TenantRealms,
-)
+from modules.platform.ports import PlatformScope, ProvisioningLock, TeamAdmin, TenantDirectory, TenantRealms
 
 log = logging.getLogger(__name__)
 
@@ -21,18 +15,14 @@ log = logging.getLogger(__name__)
 class ProvisioningService:
     """Kiracı onayı ve kurulumu — saga / süreç yöneticisi (ANAYASA §5, ADR-014).
 
-    pending_approval → provisioning → [kurum realm'i + sahip hesabı (YT1) ya da eski Keycloak organizasyonu,
-    LiteLLM takımı] → active.
+    pending_approval → provisioning → [kurum realm'i + sahip hesabı (YT1, ADR-092), LiteLLM takımı] → active.
     Her dış adım idempotent; yarıda kalan `resume` ile kaldığı yerden tamamlanır.
     Tüm akış tek kilit altında: kapasite yarışı ve çift kaynak yok.
     """
 
-    def __init__(self, directory: TenantDirectory, scope: PlatformScope, orgs: OrganizationAdmin,
-                 teams: TeamAdmin, lock: ProvisioningLock, platform_limits: Mapping[Limit, int],
-                 realms: TenantRealms | None = None) -> None:
-        """`realms` verilirse kurum kendi realm'inde kurulur (YT1, ADR-092); organizasyon yolu geçiş için."""
-        self._directory, self._scope, self._orgs, self._teams = directory, scope, orgs, teams
-        self._realms = realms
+    def __init__(self, directory: TenantDirectory, scope: PlatformScope, realms: TenantRealms,
+                 teams: TeamAdmin, lock: ProvisioningLock, platform_limits: Mapping[Limit, int]) -> None:
+        self._directory, self._scope, self._realms, self._teams = directory, scope, realms, teams
         self._lock = lock
         self._capacity = platform_limits[Limit.ACTIVE_TENANTS]
 
@@ -108,17 +98,8 @@ class ProvisioningService:
         async with self._scope(tenant_id) as uow:
             tenant = await uow.tenants.get()
             owners = await uow.users.with_role(Role.OWNER)
-            known_org = await uow.tenants.idp_org()
 
-        if self._realms is not None:
-            org_id = await self._provision_realm(tenant_id, tenant.slug, tenant.name, owners)
-        else:
-            org_id = await self._orgs.ensure_org(tenant.slug, tenant.name, tenant_id, known_org)
-            if org_id != known_org:     # kimlik hemen kayda: yarıda kalırsa resume aynı organizasyonu tanır
-                async with self._scope(tenant_id) as uow:
-                    await uow.tenants.set_idp_org(org_id)
-            for owner in owners:
-                await self._orgs.ensure_member(org_id, owner.subject)
+        await self._provision_realm(tenant_id, tenant.slug, tenant.name, owners)
         team_id = await self._teams.ensure_team(tenant_id, tenant.slug)
         await self._sync_rate(tenant_id, team_id)
 
@@ -127,18 +108,18 @@ class ProvisioningService:
             if not await uow.tenants.transition({TenantStatus.PROVISIONING}, TenantStatus.ACTIVE):
                 raise AppError("invalid_tenant_status", 409, "Kurulum sırasında kiracı durumu değişti")
             await uow.audit.append("tenant.activated", resource=tenant.slug,
-                                   detail={"by": actor, "idp_org_id": org_id, "litellm_team_id": team_id})
+                                   detail={"by": actor, "realm": realm_of_slug(tenant.slug),
+                                           "litellm_team_id": team_id})
             for owner in owners:   # onay e-postası etkinleşmeyle aynı transaction'da kuyrukta (H17)
                 await uow.jobs.enqueue(notify_job(tenant_id, Notice.TENANT_APPROVED, str(tenant_id), owner.id))
             tenant = await uow.tenants.get()
         return tenant
 
-    async def _provision_realm(self, tenant_id: UUID, slug: str, name: str, owners: list) -> str:
+    async def _provision_realm(self, tenant_id: UUID, slug: str, name: str, owners: list) -> None:
         """Kurum realm'i (YT1): realm açılır, başvuran sahipler o realm'de rol:owner ile oluşturulur ve parola
         belirleme e-postası alır; kayıttaki kimlik yeni hesaba taşınır (başvuru hesabı hisar realm'inde kalır,
         sonra silinir). Her adım idempotent: yarıda kalırsa resume aynı hesabı bulur; parolası olmayan hesaba
         e-posta yeniden gider (ilk gönderim düştüyse sahip parolasız kalmaz)."""
-        assert self._realms is not None
         await self._realms.ensure(slug, tenant_id, name)
         for owner in owners:
             subject, needs_setup = await self._realms.ensure_user(slug, owner.email, ("rol:owner",))
@@ -147,7 +128,6 @@ class ProvisioningService:
                     await uow.users.set_subject(owner.id, subject)
             if needs_setup:
                 await self._realms.send_setup_email(slug, subject)
-        return f"realm:{slug}"
 
     async def sync_team_limits(self, tenant_id: UUID) -> bool:
         """Kurumun etkin team_tpm / team_rpm kısıtlarını LiteLLM takımına yazar (Y12). Takım yoksa False."""

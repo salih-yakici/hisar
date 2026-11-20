@@ -3,15 +3,18 @@ asistan sohbette çalışmaz (konuşma okunur), üye görmez, kalıcı silme yal
 from dataclasses import replace
 
 from hisar_core.identity import Role
+from hisar_core.permissions import permissions_for_role
 
 from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _create, _setup
 
 
-async def _owner(world, t):
+async def _owner(client, idp, world, t):
+    """Rol Keycloak'ta sahibe çevrildi: izdüşüm güncellenir, yeni oturum yeni izinleri taşır (YT1)."""
     u = next(iter(world.users[t.id].values()))
-    world.users[t.id][u.subject] = replace(u, role=Role.OWNER)
+    world.users[t.id][u.subject] = replace(u, role=Role.OWNER, permissions=permissions_for_role("owner"))
+    await sign_in(client, idp, claims(u.subject))
 
 
 async def test_archive_blocks_chat_hides_from_members_and_unarchive_restores(client, idp, world):
@@ -26,9 +29,9 @@ async def test_archive_blocks_chat_hides_from_members_and_unarchive_restores(cli
     assert r.status_code == 409 and r.json()["error"]["code"] == "assistant_archived"
     assert any(act == "assistant.archived" for tid, act, _, _ in world.audit if tid == t.id)
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert a["id"] not in {x["id"] for x in (await client.get("/assistants")).json()}
-    await sign_in(client, idp, claims("u-acme", "acme"))
+    await sign_in(client, idp, claims("u-acme"))
     assert (await client.post(f"/assistants/{a['id']}/unarchive", headers=CSRF)).status_code == 204
     assert (await client.get(f"/assistants/{a['id']}")).json()["archived_at"] is None
 
@@ -53,7 +56,7 @@ async def test_delete_only_archived_by_owner_and_not_while_used(client, idp, wor
     a = await _create(client, [])
     r = await client.delete(f"/assistants/{a['id']}", headers=CSRF)
     assert r.status_code == 403                                                # yönetici kalıcı silemez (K1)
-    await _owner(world, t)
+    await _owner(client, idp, world, t)
     r = await client.delete(f"/assistants/{a['id']}", headers=CSRF)
     assert r.json()["error"]["code"] == "assistant_not_archived"
     await client.post(f"/assistants/{a['id']}/archive", json={}, headers=CSRF)

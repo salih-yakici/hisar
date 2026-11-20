@@ -158,9 +158,6 @@ export const ERROR_MESSAGES: Record<string, string> = {
   ),
   sso_not_submitted: k("Onay bekleyen SSO isteği yok. Listeyi yenile."),
   sso_changed: k("Kurum isteği inceleme sırasında değiştirdi. Listeyi yenileyip yeniden incele."),
-  identity_conflict: k(
-    "Kimlik servisinde kayıt çakıştı. Keycloak'ta kurumun organizasyonunu kontrol edip tekrar dene."
-  ),
   mcp_url_not_public: k(
     "MCP adresi genel internetten erişilebilir bir https adresi olmalı (iç ağ adresleri kullanılamaz)."
   ),

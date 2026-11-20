@@ -53,7 +53,7 @@ async def test_runs_list_filters_and_detail_timeline(client, idp, world):
 async def test_runs_admin_only(client, idp, world):
     t = await _setup(client, idp, world)
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get("/usage/runs")).json()["error"]["code"] == "forbidden"
 
 
@@ -67,5 +67,5 @@ async def test_end_user_breakdown_admin_only(client, idp, world):
     assert r.status_code == 200, r.text
     assert r.json() == [{**row, "last_at": "2026-10-11T09:05:00Z"}]
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get("/usage/end-users")).json()["error"]["code"] == "forbidden"

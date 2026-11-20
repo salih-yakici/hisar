@@ -49,7 +49,7 @@ async def test_member_and_other_tenant_cannot_see(client, idp, world):
     r = await client.post("/tenants/me/webhooks", json={"url": URL, "events": ["run.failed"]}, headers=CSRF)
     webhook_id = r.json()["id"]
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get("/tenants/me/webhooks")).json()["error"]["code"] == "forbidden"
     await _setup(client, idp, world, slug="globex")
     assert (await client.get("/tenants/me/webhooks")).json() == []

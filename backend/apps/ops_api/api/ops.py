@@ -335,7 +335,7 @@ async def tenant_sso(slug: str, _: SessionData = Depends(platform_operator),
 @router.post("/tenants/{slug}/sso/approve", status_code=204)
 async def approve_sso(slug: str, body: OpsSsoNoteIn, op: SessionData = Depends(platform_operator),
                       svc: OpsSsoService = Depends(get_ops_sso)):
-    """Keycloak'ta kimlik sağlayıcıyı kurar, organizasyona alanıyla bağlar; istemci sırrı veritabanından silinir."""
+    """Kimlik sağlayıcıyı kurumun Keycloak realm'ine kurar; istemci sırrı veritabanından silinir."""
     await svc.approve(slug, _actor(op), body.note)
     return Response(status_code=204)
 

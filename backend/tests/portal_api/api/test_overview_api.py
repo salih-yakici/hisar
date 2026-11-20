@@ -24,5 +24,5 @@ async def test_activity_is_tenant_scoped_manager_only_and_hides_auth(client, idp
     await _setup(client, idp, world, "rakip")
     assert (await client.get("/activity")).json() == []                  # başka kurumun olayı görünmez
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get("/activity")).json()["error"]["code"] == "forbidden"

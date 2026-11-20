@@ -88,7 +88,7 @@ async def test_request_four_eyes_and_apply(client, idp, world, mcp_gw, resolver,
     cr = r.json()["change_request"]
     assert cr["kind"] == "task_autonomy" and (await client.get(f"/tasks/{task['id']}")).json()["level"] == 2
     assert (await client.post(f"/change-requests/{cr['id']}/approve", headers=CSRF)).status_code == 403   # kendisi
-    await sign_in(client, idp, claims("u-ikinci", "acme"))
+    await sign_in(client, idp, claims("u-ikinci"))
     r = await client.post(f"/change-requests/{cr['id']}/approve", headers=CSRF)
     assert r.status_code == 200 and r.json()["status"] == "approved"
     assert (await client.get(f"/tasks/{task['id']}")).json()["level"] == 3
@@ -102,10 +102,10 @@ async def test_request_goes_stale_when_task_changes(client, idp, world, mcp_gw, 
     cr = (await client.post(f"/tasks/{task['id']}/autonomy", json={}, headers=CSRF)).json()["change_request"]
     changed = {**_body(assistant["id"], level=2), "instructions": "Başka bir şey yap."}
     assert (await client.put(f"/tasks/{task['id']}", json=changed, headers=CSRF)).status_code == 200
-    await sign_in(client, idp, claims("u-ikinci", "acme"))
+    await sign_in(client, idp, claims("u-ikinci"))
     r = await client.post(f"/change-requests/{cr['id']}/approve", headers=CSRF)
     assert r.json()["error"]["code"] == "change_request_stale"
-    await sign_in(client, idp, claims("u-acme", "acme"))
+    await sign_in(client, idp, claims("u-acme"))
     assert (await client.get(f"/tasks/{task['id']}")).json()["level"] == 2
 
 
@@ -149,18 +149,18 @@ async def test_member_requests_and_withdraws_own_request(client, idp, world, mcp
     _eval(world, t, assistant)
     world.add_user(t, "u-uye", role=Role.MEMBER)
     world.add_user(t, "u-diger", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     task = (await client.post("/tasks", json=_body(assistant["id"], name="Üyenin görevi", level=2),
                               headers=CSRF)).json()
     r = await client.post(f"/tasks/{task['id']}/autonomy", json={}, headers=CSRF)
     assert r.status_code == 202, r.text
     cr = r.json()["change_request"]["id"]
     assert (await _gate(client, task))["pending_request_id"] == cr
-    await sign_in(client, idp, claims("u-diger", "acme"))
+    await sign_in(client, idp, claims("u-diger"))
     assert (await client.post(f"/change-requests/{cr}/withdraw", headers=CSRF)).status_code == 404
-    await sign_in(client, idp, claims("u-acme", "acme"))
+    await sign_in(client, idp, claims("u-acme"))
     assert (await client.post(f"/change-requests/{cr}/withdraw", headers=CSRF)).status_code == 403   # yönetici
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     r = await client.post(f"/change-requests/{cr}/withdraw", headers=CSRF)
     assert r.status_code == 200 and r.json()["status"] == "withdrawn"
     assert (await _gate(client, task))["pending_request_id"] is None

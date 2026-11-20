@@ -581,7 +581,7 @@ export interface paths {
         put?: never;
         /**
          * Approve Sso
-         * @description Keycloak'ta kimlik sağlayıcıyı kurar, organizasyona alanıyla bağlar; istemci sırrı veritabanından silinir.
+         * @description Kimlik sağlayıcıyı kurumun Keycloak realm'ine kurar; istemci sırrı veritabanından silinir.
          */
         post: operations["approve_sso_ops_tenants__slug__sso_approve_post"];
         delete?: never;

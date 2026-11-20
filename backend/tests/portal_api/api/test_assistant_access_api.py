@@ -15,14 +15,14 @@ async def test_member_sees_only_assistants_of_their_groups(client, idp, world):
     assert any(a == "assistant.access_changed" and d["after"] == ["finans"] for _, a, _, d in world.audit)
 
     world.add_user(t, "u-ik", role=Role.MEMBER, groups=("ik",))
-    await sign_in(client, idp, claims("u-ik", "acme"))
+    await sign_in(client, idp, claims("u-ik"))
     names = {a["name"] for a in (await client.get("/assistants")).json()}
     assert names == {"Herkese açık"}
     assert (await client.get(f"/assistants/{finance['id']}")).status_code == 404       # varlığı sızmaz
     assert (await client.get(f"/assistants/{open_['id']}")).status_code == 200
 
     world.add_user(t, "u-fin", role=Role.MEMBER, groups=("finans",))
-    await sign_in(client, idp, claims("u-fin", "acme"))
+    await sign_in(client, idp, claims("u-fin"))
     assert {a["name"] for a in (await client.get("/assistants")).json()} == {"Herkese açık", "Muhasebe"}
 
 
@@ -35,7 +35,7 @@ async def test_only_managers_change_access_and_groups_are_validated(client, idp,
     assert cleared.json()["allowed_groups"] == []                                       # boş = herkes
 
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     r = await client.put(f"/assistants/{a['id']}/access", json={"allowed_groups": ["x"]}, headers=CSRF)
     assert r.status_code == 403
 
@@ -47,15 +47,15 @@ async def test_member_losing_access_reads_old_chat_but_cannot_send(client, idp, 
     t = await chat_setup(client, idp, world)
     a = await _create(client, [])
     world.add_user(t, "u-fin", role=Role.MEMBER, groups=("finans",))
-    await sign_in(client, idp, claims("u-fin", "acme"))
+    await sign_in(client, idp, claims("u-fin"))
     r = await client.post(f"/assistants/{a['id']}/chat", json={"message": "Bütçe?"}, headers=CSRF)
     assert r.status_code == 200, r.text
     cid = r.json()["conversation_id"]
 
-    await sign_in(client, idp, claims("u-acme", "acme"))                    # yönetici kısıtlar
+    await sign_in(client, idp, claims("u-acme"))                    # yönetici kısıtlar
     await client.put(f"/assistants/{a['id']}/access", json={"allowed_groups": ["ik"]}, headers=CSRF)
 
-    await sign_in(client, idp, claims("u-fin", "acme"))
+    await sign_in(client, idp, claims("u-fin"))
     assert (await client.get(f"/conversations/{cid}")).status_code == 200    # geçmiş okunur
     r = await client.post(f"/assistants/{a['id']}/chat", json={"message": "Devam", "conversation_id": cid},
                           headers=CSRF)

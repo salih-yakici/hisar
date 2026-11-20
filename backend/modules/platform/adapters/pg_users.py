@@ -111,13 +111,7 @@ class PgUserRepository:
         await self._s.execute(text("DELETE FROM users WHERE tenant_id = :t AND id = :id"),
                               {"t": self._tenant_id, "id": user_id})
 
-    async def touch_login(self, subject: str, email: str, permissions: frozenset[str] | None = None) -> User | None:
-        if permissions is None:
-            return await self._one(
-                f"""UPDATE users SET email = :e, last_login_at = now()
-                    WHERE tenant_id = :t AND idp_subject = :s RETURNING {_COLUMNS}""",
-                s=subject, e=email,
-            )
+    async def touch_login(self, subject: str, email: str, permissions: frozenset[str]) -> User | None:
         return await self._one(
             f"""UPDATE users SET email = :e, last_login_at = now(), permissions = :p
                 WHERE tenant_id = :t AND idp_subject = :s RETURNING {_COLUMNS}""",

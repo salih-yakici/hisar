@@ -240,9 +240,8 @@ async def _run(args: argparse.Namespace) -> int:
     if args.command == "package-publish":
         return await _package_publish(args)
     s = get_ops_settings()
-    if not (s.ops_database_url and s.litellm_master_key and s.kc_admin_client_secret):
-        print("HATA: OPS_DATABASE_URL, LITELLM_MASTER_KEY, KC_ADMIN_CLIENT_SECRET gerekli (infra/.env)",
-              file=sys.stderr)
+    if not (s.ops_database_url and s.litellm_master_key):
+        print("HATA: OPS_DATABASE_URL, LITELLM_MASTER_KEY gerekli (infra/.env)", file=sys.stderr)
         return 2
     app_engine, ro_engine = make_engine(), make_engine(s.ops_database_url)
     try:
@@ -297,7 +296,7 @@ async def _run(args: argparse.Namespace) -> int:
                 return 0
             if args.command == "approve":
                 t = await svc.approve(args.slug, actor)
-                print(f"{t.slug}: {t.status} (Keycloak organizasyonu + LiteLLM takımı hazır, başvurana e-posta)")
+                print(f"{t.slug}: {t.status} (kurum realm'i + LiteLLM takımı hazır, sahibe parola e-postası)")
             elif args.command == "resume":
                 t = await svc.resume(args.slug, actor)
                 print(f"{t.slug}: {t.status}")
@@ -336,10 +335,7 @@ def main() -> int:
     sub.add_parser("guardrails-sync", help="Koruma kuralları: kayıtlı ayar → LiteLLM; etkin olmayan kurumun "
                                            "koruyucusu silinir (KR)")
     sub.add_parser("models-sync", help="models.toml değişince takım model izinleri + indeksleme anahtarı (ADR-026)")
-    rm = sub.add_parser("realms-migrate", help="üyeleri aynı kimlikle kurum realm'ine taşı; yedek stdout'a (YT1 §6)")
-    rm.add_argument("--tenant", help="tek kurum (kısa ad ya da kimlik)")
-    sub.add_parser("realms-restore", help="realms-migrate yedeğini (stdin) başvuru realm'ine geri al")
-    se = sub.add_parser("realms-setup-email", help="parola e-postasını yeniden gönder (YT1 §6)")
+    se = sub.add_parser("realms-setup-email", help="parola belirleme e-postasını yeniden gönder (YT1)")
     se.add_argument("--tenant", required=True, help="kurum (kısa ad ya da kimlik)")
     se.add_argument("--user", required=True, help="üyenin e-posta adresi")
     rs = sub.add_parser("realms-sync", help="kurum realm'lerine şablonu ve izin kataloğunu uygula (YT1)")

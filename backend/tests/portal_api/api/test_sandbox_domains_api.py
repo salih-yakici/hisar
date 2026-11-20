@@ -41,7 +41,7 @@ async def test_member_and_other_tenant_cannot_see(client, idp, world):
     t = await _setup(client, idp, world)
     domain_id = (await client.post(URL, json={"domain": "pypi.org"}, headers=CSRF)).json()["id"]
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get(URL)).json()["error"]["code"] == "forbidden"
     assert (await client.post(URL, json={"domain": "a.com"}, headers=CSRF)).json()["error"]["code"] == "forbidden"
     await _setup(client, idp, world, slug="globex")
@@ -69,7 +69,7 @@ async def test_bulk_add_reports_skipped_and_audits_each(client, idp, world, sand
     assert len((await client.get(URL)).json()) == 3
     assert (await client.post(f"{URL}/bulk", json={"domains": []}, headers=CSRF)).status_code == 422
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     r = await client.post(f"{URL}/bulk", json={"domains": ["d.com"]}, headers=CSRF)
     assert r.json()["error"]["code"] == "forbidden"
 
@@ -91,6 +91,6 @@ async def test_internet_mode_and_block_list(client, idp, world, sandbox_store):
         ("allow", "reklam.com"), ("block", "*.izci.net"), ("block", "reklam.com")]
     assert (t.id, "sandbox.internet_mode_changed", "allowlist->open") in sandbox_store.audit
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get(mode)).json()["error"]["code"] == "forbidden"
     assert (await client.put(mode, json={"mode": "allowlist"}, headers=CSRF)).json()["error"]["code"] == "forbidden"

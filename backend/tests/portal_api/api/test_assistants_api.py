@@ -118,7 +118,7 @@ async def test_member_can_list_and_chat_but_not_manage(client, idp, world, assis
     t = await _setup(client, idp, world)
     a = await _create(client, [])
     world.add_user(t, "u-uye", role=Role.MEMBER, groups=("ik",))
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert len((await client.get("/assistants")).json()) == 1
     r = await client.post(f"/assistants/{a['id']}/chat", json={"messages": [{"role": "user", "content": "izin?"}]},
                           headers=CSRF)
@@ -201,7 +201,7 @@ async def test_preview_chat_without_saved_assistant(client, idp, world, assistan
     assert call["assistant"] == "assistant:draft" and call["metadata"]["draft"]["definition"]["skills"] == ["bullet-points"]
     assert call["groups"] == ("ik",)
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     r = await client.post("/assistants/preview/chat", json={"messages": [{"role": "user", "content": "x"}],
                                                              "draft": draft}, headers=CSRF)
     assert r.json()["error"]["code"] == "forbidden"
@@ -268,5 +268,5 @@ async def test_template_update_notice_diff_apply_and_dismiss(client, idp, world)
     actions = [x for _, x, _, _ in world.audit if x.startswith("assistant.template_")]
     assert actions == ["assistant.template_applied", "assistant.template_update_dismissed"]
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get(f"/assistants/{a['id']}/template-update")).status_code == 403

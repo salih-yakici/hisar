@@ -18,7 +18,7 @@ def test_frontend_openapi_snapshot_is_current(app_name, snapshot, monkeypatch):
     from apps.portal_api.config import get_ops_settings
 
     if app_name == "ops":       # ops-api açılış denetimi sır ister: yalnızca şema için, test sonunda geri alınır
-        for name in ("KC_OPS_CLIENT_SECRET", "KC_ADMIN_CLIENT_SECRET", "LITELLM_MASTER_KEY"):
+        for name in ("KC_OPS_CLIENT_SECRET", "LITELLM_MASTER_KEY"):
             monkeypatch.setenv(name, "openapi")
         monkeypatch.setenv("OPS_DATABASE_URL", "postgresql+psycopg://openapi:x@localhost:1/x")
         monkeypatch.setenv("OPS_REDIS_URL", "redis://openapi@localhost:1/0")

@@ -26,10 +26,10 @@ async def _ready(client, idp, world, mcp_gw, resolver):
     _eval(world, t, assistant)
     _level(world, task, 3)
     world.add_user(t, "u-sahip", role=Role.OWNER)
-    await sign_in(client, idp, claims("u-sahip", "acme"))
+    await sign_in(client, idp, claims("u-sahip"))
     r = await client.put("/tasks/settings", json={"full_autonomy": True}, headers=CSRF)
     assert r.status_code == 200 and r.json()["full_autonomy"] is True
-    await sign_in(client, idp, claims("u-acme", "acme"))
+    await sign_in(client, idp, claims("u-acme"))
     return t, assistant, task
 
 
@@ -63,9 +63,9 @@ async def test_request_needs_owner_approval(client, idp, world, mcp_gw, resolver
     r = await client.post(f"/tasks/{task['id']}/autonomy", json={"level": 4}, headers=CSRF)
     assert r.status_code == 202, r.text
     cr = r.json()["change_request"]["id"]
-    await sign_in(client, idp, claims("u-yonetici", "acme"))
+    await sign_in(client, idp, claims("u-yonetici"))
     assert (await client.post(f"/change-requests/{cr}/approve", headers=CSRF)).status_code == 403    # admin değil
-    await sign_in(client, idp, claims("u-sahip", "acme"))
+    await sign_in(client, idp, claims("u-sahip"))
     r = await client.post(f"/change-requests/{cr}/approve", headers=CSRF)
     assert r.status_code == 200 and r.json()["status"] == "approved"
     assert (await client.get(f"/tasks/{task['id']}")).json()["level"] == 4
@@ -77,7 +77,7 @@ async def test_owner_turning_off_and_stop_lower_to_three(client, idp, world, mcp
     assert (await client.post("/tasks/full-autonomy/stop", headers=CSRF)).json() == {"count": 1}
     assert (await client.get(f"/tasks/{task['id']}")).json()["level"] == 3
     _level(world, task, 4)
-    await sign_in(client, idp, claims("u-sahip", "acme"))
+    await sign_in(client, idp, claims("u-sahip"))
     r = await client.put("/tasks/settings", json={"full_autonomy": False}, headers=CSRF)
     assert r.json()["lowered"] == 1 and (await client.get(f"/tasks/{task['id']}")).json()["level"] == 3
 
@@ -115,5 +115,5 @@ async def test_weekly_digest_numbers_only_and_summary(client, idp, world, mcp_gw
     assert all(await deliver_notices(world, notifier))
     assert notifier.digests == [("u-acme@test", 12, 1, 0)]
     assert (await client.get("/tasks/weekly")).json() == {"auto_writes": 12, "failed": 1, "lowered": 0}
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get("/tasks/weekly")).json() == {"auto_writes": 0, "failed": 0, "lowered": 0}

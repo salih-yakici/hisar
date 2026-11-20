@@ -173,7 +173,7 @@ async def test_members_and_other_tenants_cannot_manage(client, idp, world):
     t = await _setup(client, idp, world)
     c = await _connect(client)
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get("/mcp/connections")).status_code == 403
     assert (await client.post("/mcp/connections", json=CUSTOM, headers=CSRF)).status_code == 403
     await _setup(client, idp, world, "rakip")

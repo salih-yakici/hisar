@@ -17,7 +17,7 @@ SESSION_COOKIE = "hisar_session"     # yerel (http): düz ad; Secure'da __Host- 
 
 async def test_callback_sets_hardened_cookie_and_redirects_to_portal(client, idp, world):
     world.add_tenant("acme")
-    r = await _sign_in(client, idp, claims("u1", "acme"))
+    r = await _sign_in(client, idp, claims("u1"))
     assert r.status_code == 302
     assert r.headers["location"] == f"{get_settings().portal_url}/panel"
     cookie = r.headers["set-cookie"].lower()
@@ -52,7 +52,7 @@ async def test_secure_cookies_use_host_prefix(client, world, idp, monkeypatch):
         client.cookies.set("__Host-hisar_login", r.cookies["__Host-hisar_login"])   # http istemci Secure göndermez
         state = parse_qs(urlparse(r.headers["location"]).query)["state"][0]
         login_req, _ = idp.authorized[-1]
-        r = await client.get("/auth/callback", params={"code": idp.issue(claims("u1", "acme"), login_req.nonce),
+        r = await client.get("/auth/callback", params={"code": idp.issue(claims("u1"), login_req.nonce),
                                                        "state": state})
         session = next(h for h in r.headers.get_list("set-cookie") if h.startswith("__Host-hisar_session="))
         assert "secure" in session.lower() and "domain=" not in session.lower()
@@ -84,7 +84,7 @@ async def test_login_csrf_callback_from_other_browser_rejected(world, idp, sessi
             r = await attacker.get("/auth/login")
             state = parse_qs(urlparse(r.headers["location"]).query)["state"][0]
             login, _ = idp.authorized[-1]
-            code = idp.issue(claims("saldirgan", "saldirgan-kiracisi"), login.nonce)
+            code = idp.issue(claims("saldirgan"), login.nonce)
 
             r = await victim.get("/auth/callback", params={"code": code, "state": state})
             assert (r.status_code, r.json()["error"]["code"]) == (400, "invalid_login_state")
@@ -106,7 +106,7 @@ async def test_forged_cookie_rejected(client):
 async def test_me_with_active_tenant(client, idp, world):
     acme = world.add_tenant("acme")
     world.add_user(acme, "u1", role=Role.ADMIN)
-    await _sign_in(client, idp, claims("u1", "acme"))
+    await _sign_in(client, idp, claims("u1"))
     body = (await client.get("/auth/me")).json()
     assert body["tenant"]["slug"] == "acme" and body["role"] == "admin" and body["signup"] is None
 
@@ -122,7 +122,7 @@ async def test_me_without_tenant_shows_pending_signup(client, idp, world):
 async def test_tenants_me_for_active_tenant(client, idp, world):
     acme = world.add_tenant("acme")
     world.add_user(acme, "u1", role=Role.OWNER)
-    await _sign_in(client, idp, claims("u1", "acme"))
+    await _sign_in(client, idp, claims("u1"))
     body = (await client.get("/tenants/me")).json()
     assert body["id"] == str(acme.id) and body["limits"]["request_output_tokens"] == 8000
 

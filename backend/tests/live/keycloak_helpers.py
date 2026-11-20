@@ -1,6 +1,7 @@
-"""Canlı testler için: Keycloak yönetimi (master admin) ve gerçek giriş formunu dolduran 'tarayıcı'.
+"""Canlı testler için: Keycloak yönetimi (master admin), kurum realm'i ve gerçek giriş formunu dolduran 'tarayıcı'.
 
-Yalnızca test kurulumu; uygulama kodu bunları kullanmaz.
+Yalnızca test kurulumu; uygulama kodu bunları kullanmaz. Kurum üyesi yalnızca kurum realm'inde (`t-<kısa ad>`, YT1);
+başvuru realm'i (`hisar`) yalnızca kayıt / başvuru içindir.
 """
 import asyncio
 import html
@@ -12,38 +13,60 @@ from dotenv import dotenv_values
 
 from apps.portal_api.config import get_ops_settings as get_settings
 from hisar_core.config import ENV_FILE
+from hisar_core.org_token import realm_of_slug
 
 ENV = dotenv_values(ENV_FILE)
 KC = get_settings().keycloak_public_url
-REALM_ADMIN = f"{KC}/admin/realms/{get_settings().keycloak_realm}"
 
 
-async def admin_client() -> httpx.AsyncClient:
+async def admin_client(realm: str | None = None) -> httpx.AsyncClient:
+    """Master yöneticisiyle realm yönetimi; varsayılan başvuru realm'i."""
     async with httpx.AsyncClient() as http:
         r = await http.post(f"{KC}/realms/master/protocol/openid-connect/token", data={
             "grant_type": "password", "client_id": "admin-cli",
             "username": ENV["KC_BOOTSTRAP_ADMIN_USERNAME"], "password": ENV["KC_BOOTSTRAP_ADMIN_PASSWORD"],
         })
     r.raise_for_status()
-    return httpx.AsyncClient(base_url=REALM_ADMIN, headers={"Authorization": f"Bearer {r.json()['access_token']}"})
+    return httpx.AsyncClient(base_url=f"{KC}/admin/realms/{realm or get_settings().keycloak_realm}",
+                             headers={"Authorization": f"Bearer {r.json()['access_token']}"})
 
 
-async def create_org(admin: httpx.AsyncClient, alias: str) -> str:
-    (await admin.post("/organizations", json={"name": alias, "alias": alias})).raise_for_status()
-    return (await admin.get("/organizations", params={"search": alias, "exact": "true"})).json()[0]["id"]
+def tenant_realms(http: httpx.AsyncClient):
+    """Kurum realm'leri üretimdeki adaptörle (kasadaki hisar-provisioner kimliği: BAO_* ortamı gerekir)."""
+    from apps.ops_api.dependencies import build_realms
+
+    return build_realms(http)
 
 
-async def create_user(admin: httpx.AsyncClient, email: str, password: str, org_id: str | None,
-                      verified: bool = True) -> str:
+async def realm_member(http: httpx.AsyncClient, slug: str, tenant_id, email: str, password: str,
+                       role: str = "owner") -> str:
+    """Kurum realm'i (yoksa açılır) + sistem rolüyle parolalı üye; kimliği (`sub`) döner."""
+    realms = tenant_realms(http)
+    await realms.ensure(slug, tenant_id, slug)
+    subject, _ = await realms.ensure_user(slug, email, (f"rol:{role}",))
+    await set_password(slug, subject, email, password)
+    return subject
+
+
+async def set_password(slug: str, subject: str, email: str, password: str) -> None:
+    """Kurum realm'indeki hesaba kalıcı parola (kurulum e-postasının yerine; Keycloak 26 profili ad/soyad ister)."""
+    admin = await admin_client(realm_of_slug(slug))
+    try:
+        (await admin.put(f"/users/{subject}", json={"email": email, "emailVerified": True,
+                                                         "firstName": "Canlı", "lastName": "Test"})).raise_for_status()
+        (await admin.put(f"/users/{subject}/reset-password",
+                         json={"type": "password", "value": password, "temporary": False})).raise_for_status()
+    finally:
+        await admin.aclose()
+
+
+async def create_user(admin: httpx.AsyncClient, email: str, password: str, verified: bool = True) -> str:
     (await admin.post("/users", json={
         "username": email, "email": email, "enabled": True, "emailVerified": verified,
         "firstName": "Canlı", "lastName": "Test",   # Keycloak 26 profili ad/soyad ister
         "credentials": [{"type": "password", "value": password, "temporary": False}],
     })).raise_for_status()
-    uid = (await admin.get("/users", params={"email": email, "exact": "true"})).json()[0]["id"]
-    if org_id:
-        (await admin.post(f"/organizations/{org_id}/members", json=uid)).raise_for_status()
-    return uid
+    return (await admin.get("/users", params={"email": email, "exact": "true"})).json()[0]["id"]
 
 
 class Browser:
@@ -91,7 +114,7 @@ class Browser:
 
 async def browser_login(authorize_url: str, email: str, password: str,
                         redirect_prefix: str = "http://localhost:8100/auth/callback") -> dict[str, str]:
-    """Organizations açıkken giriş identity-first: önce e-posta, sonra parola sayfası."""
+    """Giriş formu: e-posta ve parola aynı sayfada ya da (identity-first) ardışık sayfalarda."""
     browser = Browser(redirect_prefix)
     try:
         page = await browser.open(authorize_url)
@@ -115,12 +138,11 @@ def _title(page) -> str:
 
 
 async def mailpit_link(to: str, contains: str) -> str:
-    """Mailpit'teki son e-postadan bağlantıyı çıkarır (doğrulama, davet)."""
+    """Mailpit'te kişiye giden en yeni, `contains` geçen bağlantı (doğrulama, davet, parola belirleme)."""
     async with httpx.AsyncClient(base_url="http://localhost:8025/api/v1") as mp:
         for _ in range(20):
-            msgs = (await mp.get("/search", params={"query": f"to:{to}"})).json()["messages"]
-            if msgs:
-                body = (await mp.get(f"/message/{msgs[0]['ID']}")).json()["Text"]
+            for msg in (await mp.get("/search", params={"query": f"to:{to}"})).json()["messages"]:   # yeniden eskiye
+                body = (await mp.get(f"/message/{msg['ID']}")).json()["Text"]
                 links = [u for u in re.findall(r"https?://\S+", body) if contains in u]
                 if links:
                     return links[0]

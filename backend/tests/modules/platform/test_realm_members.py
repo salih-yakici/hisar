@@ -1,0 +1,75 @@
+"""Kurum realm'i üyeleri: parola belirleme e-postasının yeniden gönderilmesi ve rol / izin izdüşümü (YT1)."""
+import pytest
+
+from hisar_core.errors import AppError
+from hisar_core.identity import Role
+from hisar_core.permissions import Perm, permissions_for_role
+from modules.platform.services.realm_members import RoleProjection, SetupEmails
+from tests.portal_api.fakes import FakeWorld
+
+
+class FakeRealms:
+    def __init__(self):
+        self.users: set[tuple[str, str]] = set()
+        self.roles: dict[str, str] = {}
+        self.emails: list[str] = []
+        self.extra: dict[str, frozenset[str]] = {}
+
+    async def has_user(self, slug, subject):
+        return (slug, subject) in self.users
+
+    async def effective_permissions(self, slug, subject):
+        return permissions_for_role(self.roles.get(subject)) | self.extra.get(subject, frozenset())
+
+    async def system_roles(self, slug, order):
+        assert order[0] == "owner"
+        return dict(self.roles)
+
+    async def send_setup_email(self, slug, subject):
+        self.emails.append(subject)
+
+
+def _setup():
+    world, realms = FakeWorld(), FakeRealms()
+    t = world.add_tenant("acme")
+    world.add_user(t, "kc-owner", role=Role.OWNER)
+    world.add_user(t, "kc-member", role=Role.MEMBER)
+    realms.users = {("acme", "kc-owner"), ("acme", "kc-member")}
+    return world, t, realms
+
+
+async def test_setup_email_resent_to_realm_member_only():
+    """TL 2026-11-19: e-posta gitmediyse ya da kullanıcı "gelmedi" derse yeniden gönderilir."""
+    world, t, realms = _setup()
+    await SetupEmails(world, realms).resend(t.id, "KC-OWNER@test ")
+    assert realms.emails == ["kc-owner"]
+    world.add_user(t, "kc-yok", role=Role.MEMBER)                   # kurumda var, realm'de hesabı yok
+    for email in ("kc-yok@test", "kimse@test"):
+        with pytest.raises(AppError) as e:
+            await SetupEmails(world, realms).resend(t.id, email)
+        assert e.value.status == 404
+    assert realms.emails == ["kc-owner"]
+
+
+async def test_role_projection_follows_keycloak_and_skips_members_without_system_role():
+    world, t, realms = _setup()
+    world.add_user(t, "kc-rolsuz", role=Role.ADMIN)                  # Keycloak'ta sistem rolü yok
+    realms.roles = {"kc-owner": "owner", "kc-member": "admin"}         # rol Keycloak'ta değiştirilmiş
+    gained = len(permissions_for_role("admin") - permissions_for_role("member"))
+    changes = await RoleProjection(world, realms).reconcile(t.id, "acme")
+    users = world.users[t.id]
+    assert changes == ["rol: member → admin", f"izin: +{gained} -0"] and users["kc-member"].role is Role.ADMIN
+    assert users["kc-member"].can(Perm.APPROVALS_REVIEW)
+    assert users["kc-rolsuz"].role is Role.ADMIN and users["kc-rolsuz"].permissions is None     # dokunulmadı
+    assert world.audit[-1][1] == "user.role_reconciled"
+    assert await RoleProjection(world, realms).reconcile(t.id, "acme") == []
+
+
+async def test_permission_projection_follows_tenant_roles():
+    """Kurum rolüyle (YT2) gelen izin rol adı değişmeden izdüşüme geçer; kod izne bakar."""
+    world, t, realms = _setup()
+    realms.roles = {"kc-member": "member"}
+    realms.extra = {"kc-member": frozenset({Perm.ANALYTICS_VIEW.value})}
+    assert await RoleProjection(world, realms).reconcile(t.id, "acme") == ["izin: +1 -0"]
+    user = world.users[t.id]["kc-member"]
+    assert user.role is Role.MEMBER and user.can(Perm.ANALYTICS_VIEW) and not user.can(Perm.USERS_VIEW)

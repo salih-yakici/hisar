@@ -66,8 +66,8 @@ def test_provisioner_uses_lightweight_token():
 
 
 async def test_realm_user_ops_reach_keycloak_with_provisioner_token():
-    """RealmUserOps'un bütün alt sınıfları yönetim çağrısını gerçekten yapar (temizlikte silinen `_admin` gerilemesi:
-    kc-migrate-realms sunucuda NotImplementedError verdi)."""
+    """RealmUserOps'un bütün alt sınıfları yönetim çağrısını gerçekten yapar (temizlikte silinen `_admin` gerilemesi
+    sunucuda NotImplementedError vermişti)."""
     from modules.platform.adapters.keycloak_realm_users import KeycloakRealmUsers, RealmUserOps
 
     for cls in (KeycloakRealms, KeycloakRealmUsers):
@@ -78,7 +78,7 @@ async def test_realm_user_ops_reach_keycloak_with_provisioner_token():
         if request.url.path.endswith("/token"):
             return httpx.Response(200, json={"access_token": "prov", "expires_in": 60})
         seen.append((request.url.path, request.headers["authorization"]))
-        return httpx.Response(200, json=[{"alias": "acme-entra"}])
+        return httpx.Response(200, json={"id": "kc-1"})
 
     async def sign(claims):
         return "imzali"
@@ -86,5 +86,5 @@ async def test_realm_user_ops_reach_keycloak_with_provisioner_token():
                             public_url="http://kc.test", template=TEMPLATE, sign_assertion=sign,
                             portal_jwks=lambda: {"keys": []}, portal_url="https://portal.test",
                             backchannel_logout="http://portal-api/bl")
-    assert await realms.identity_providers("acme") == {"acme-entra"}
-    assert seen == [("/admin/realms/t-acme/identity-provider/instances", "Bearer prov")]
+    assert await realms.has_user("acme", "kc-1") is True
+    assert seen == [("/admin/realms/t-acme/users/kc-1", "Bearer prov")]

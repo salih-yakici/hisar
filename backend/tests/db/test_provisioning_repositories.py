@@ -64,7 +64,6 @@ async def test_transition_is_conditional(scope, tenants):
     async with scope(t.id) as uow:
         assert await uow.tenants.transition({TenantStatus.PENDING_APPROVAL}, TenantStatus.PROVISIONING)
         assert not await uow.tenants.transition({TenantStatus.PENDING_APPROVAL}, TenantStatus.ACTIVE)
-        await uow.tenants.set_idp_org("org-b")
         await uow.tenants.set_litellm_team("team-b")
         assert await uow.tenants.litellm_team() == "team-b"
 

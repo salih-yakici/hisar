@@ -111,7 +111,7 @@ giriyor, gruptan çıkınca sonraki belirteçte düşüyor (YT §3).
    katalogdan, sistem bileşik rolleri), `hisar-internal` hedef kitle istemcisi, belirteç değişimi izni yalnızca
    portal istemcisine, `tenant_id` sabit eşleyicisi, grup eşleyicisi, ömür 5 dk, realm yönetim istemcisi; kurum
    kurulumu realm açar (`tenants.idp_realm`, göç); `make kc-sync-realms` (yeniden uygulanabilir), var olan kurumlar
-   için `make kc-migrate-realms` (YT §6).
+   için taşıma aracı (YT §6; taşıma bitti, araç 2026-11-20'de kaldırıldı).
 3. **portal-api.** Oturum yenileme belirtecini transit'le şifreli saklar; `InternalTokens` portu ve Keycloak
    bağdaştırıcısı (değişim, belirteç süresince önbellek, süre dolmadan yenileme); sohbet, önizleme, değerlendirme,
    ses bileti çağrıları belirteci taşır. Oturum düşünce belirteç de düşer.
@@ -141,8 +141,8 @@ Tek bakım penceresi; komut komut adımlar, kontrol noktaları ve geri dönüş:
    --profile observability down` (birimler kalır) → `make up`.
 3. `make bao-init` → `make migrate` (0097–0101) → `make bao-bootstrap` (iş belirteci anahtarları `sandbox-agent`,
    `sandbox-runs` dahil) → `make bao-import` (şifreli veri okunur kalsın diye `.env`'deki mevcut değerler kasaya).
-4. `make kc-provisioner` → `make kc-migrate-realms` (kurum realm'leri, yedekli; kullanıcılara parola belirleme
-   e-postası) → `make kc-sync-realms` (şablon: izin rolleri, hedef kitle ve izin eşleyicileri).
+4. `make kc-provisioner` → kurum realm'lerine taşıma (yapıldı; araç 2026-11-20'de kaldırıldı, ANAYASA §15.29) →
+   `make kc-sync-realms` (şablon: izin rolleri, hedef kitle ve izin eşleyicileri).
 5. `make up-app` (sandbox-service'e iş belirteci açık anahtarları dahil) → `make up-obs` / `make up-mon` →
    `make crypto-rewrap` → `make crypto-rewrap check=1`. Kullanıcılar yeniden giriş yapar (oturumdaki izinler girişte
    alınır, eski oturumda kurum belirteci yok).

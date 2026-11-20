@@ -42,7 +42,7 @@ async def test_studio_requires_a_signed_in_member(client):
 async def test_member_synthesizes_with_the_portal_key_and_turkish_reading(client, idp, world):
     t = await _setup(client, idp, world)
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     gateway = _speech(client)
     assert (await client.get("/voice/availability")).json() == {"stt": True, "tts": True}
     assert [v["id"] for v in (await client.get("/voice/voices")).json()] == ["varsayilan"]
@@ -103,7 +103,7 @@ async def test_lexicon_members_read_admins_write(client, idp, world):
                          headers=CSRF)
     assert r.json()["reading"] == "maksı"
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert [e["term"] for e in (await client.get("/voice/lexicon?kind=tts")).json()] == ["Maxi"]
     r = await client.post("/voice/lexicon", json={"kind": "stt", "term": "KVKK"}, headers=CSRF)
     assert r.status_code == 403

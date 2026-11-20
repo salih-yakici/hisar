@@ -10,6 +10,7 @@ from prometheus_client import REGISTRY
 from apps.portal_api import dependencies as deps
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
+from hisar_core.permissions import permissions_for_role
 from modules.harness.services.tasks import TaskFire
 from modules.platform.contract import Notice
 
@@ -74,7 +75,7 @@ async def test_unpublished_assistant_limit_and_member_forbidden(client, idp, wor
     r = await client.post("/tasks", json=_body(published["id"]), headers=CSRF)
     assert r.json()["error"]["code"] == "tasks_disabled"
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get("/tasks")).json() == []                           # O2: üye yalnızca kendi görevleri
 
 
@@ -195,7 +196,8 @@ async def test_fire_respects_owner_access_and_missing_task(client, idp, world, s
     aid = uuid.UUID(assistant["id"])
     tenant_id, stored = world.assistants[aid]
     world.assistants[aid] = (tenant_id, replace(stored, allowed_groups=("finans",)))
-    world.users[t.id]["u-acme"] = replace(world.users[t.id]["u-acme"], role=Role.MEMBER)
+    world.users[t.id]["u-acme"] = replace(world.users[t.id]["u-acme"], role=Role.MEMBER,     # izdüşüm de (YT1)
+                                          permissions=permissions_for_role("member"))
     fire = TaskFire(world, scheduler, _Keys(), _Runs())
     assert await fire.fire(t.id, tid) == "paused"                            # sahibi bu asistanı kullanamıyor
     ghost = uuid.uuid4()
@@ -222,7 +224,7 @@ async def test_member_owns_tasks_admin_sees_all_only_owner_edits(client, idp, wo
     hepsini görür ve durdurur ama düzenleyemez."""
     t, assistant, admin_task = await _task(client, world, idp, scheduler)
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get(f"/tasks/{admin_task['id']}")).status_code == 404
     r = await client.post("/tasks", json=_body(assistant["id"], name="Benim özetim", level=2), headers=CSRF)
     assert r.status_code == 201 and r.json()["owner_subject"] == "u-uye" and r.json()["level"] == 2
@@ -231,7 +233,7 @@ async def test_member_owns_tasks_admin_sees_all_only_owner_edits(client, idp, wo
     world.tasks_per_user = 1
     r = await client.post("/tasks", json=_body(assistant["id"], name="İkinci"), headers=CSRF)
     assert r.json()["error"]["code"] == "task_limit_reached"
-    await sign_in(client, idp, claims("u-acme", "acme"))
+    await sign_in(client, idp, claims("u-acme"))
     assert {x["id"]: x["mine"] for x in (await client.get("/tasks")).json()} == {admin_task["id"]: True,
                                                                                  mine["id"]: False}
     r = await client.put(f"/tasks/{mine['id']}", json=_body(assistant["id"]), headers=CSRF)
@@ -279,7 +281,7 @@ async def test_approval_inbox_is_owners_and_decision_uses_fresh_task_key(client,
     r = await client.post(f"/tasks/approvals/{run_id}/{uuid.uuid4()}", json={"decision": "approve"}, headers=CSRF)
     assert r.status_code == 404
     t2 = world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims(t2.subject, "acme"))
+    await sign_in(client, idp, claims(t2.subject))
     assert (await client.get("/tasks/approvals")).json() == []                # başkasının onayı görünmez
 
 

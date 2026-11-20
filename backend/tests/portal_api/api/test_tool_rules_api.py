@@ -88,7 +88,7 @@ async def test_member_and_other_tenant_cannot_see(client, idp, world, mcp_gw, re
     t, c = await _ready(client, idp, world, mcp_gw, resolver)
     rule_id = (await client.post("/mcp/rules", json=_rule(c), headers=CSRF)).json()["id"]
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get("/mcp/rules")).json()["error"]["code"] == "forbidden"
     await _setup(client, idp, world, slug="globex")
     assert (await client.get("/mcp/rules")).json() == []

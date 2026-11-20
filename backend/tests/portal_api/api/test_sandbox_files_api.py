@@ -63,7 +63,7 @@ async def test_download_only_owner_or_admin_unexpired_as_attachment(client, idp,
     sandbox_files.generated[html.object_key] = b"<script>"
     old = _file(world, t.id, "u-uye", expires_in=timedelta(seconds=-1))
     sandbox_files.generated[old.object_key] = b"OLD"
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     r = await client.get(f"/files/{mine.id}")
     assert r.status_code == 200 and r.content == b"XLSX"
     assert r.headers["content-disposition"].startswith("attachment;") and "filename*=UTF-8''B%C3%B6lge" in \
@@ -72,9 +72,9 @@ async def test_download_only_owner_or_admin_unexpired_as_attachment(client, idp,
     r = await client.get(f"/files/{html.id}")
     assert r.headers["content-type"] == "application/octet-stream"                 # html satır içi açılmaz
     assert (await client.get(f"/files/{old.id}")).json()["error"]["code"] == "file_not_found"
-    await sign_in(client, idp, claims("u-diger", "acme"))
+    await sign_in(client, idp, claims("u-diger"))
     assert (await client.get(f"/files/{mine.id}")).status_code == 404               # başkasının dosyası
-    await sign_in(client, idp, claims("u-acme", "acme"))
+    await sign_in(client, idp, claims("u-acme"))
     assert (await client.get(f"/files/{mine.id}")).status_code == 200                # kurum yöneticisi
     await _setup(client, idp, world, slug="rakip")
     assert (await client.get(f"/files/{mine.id}")).status_code == 404                # başka kurum

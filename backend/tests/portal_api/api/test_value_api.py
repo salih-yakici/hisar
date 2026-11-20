@@ -34,6 +34,6 @@ async def test_value_report_and_minutes(client, idp, world):
     assert (await client.get("/usage/value")).json()["assistants"][0]["custom"] is False
 
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get("/usage/value")).json()["error"]["code"] == "forbidden"
     assert (await client.put(url, json={"minutes": 5}, headers=CSRF)).json()["error"]["code"] == "forbidden"

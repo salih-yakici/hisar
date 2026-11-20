@@ -44,7 +44,7 @@ async def test_attachment_with_assistant_and_owner_only(client, idp, world, assi
     a = await _create(client, [col["id"]])
     att = (await _attach(client)).json()
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     r = await client.post(f"/assistants/{a['id']}/chat", json={"message": "x", "attachment_ids": [att["id"]]},
                           headers=CSRF)
     assert r.status_code == 404                                                     # başkasının eki
@@ -89,6 +89,6 @@ async def test_draft_trial_takes_attachments_without_saving(client, idp, world, 
     assert (await client.delete(f"/chat/attachments/{att['id']}", headers=CSRF)).status_code == 204   # hâlâ bekliyor
     world.add_user(t, "u-yonetici", role=Role.ADMIN)
     other = (await _attach(client)).json()
-    await sign_in(client, idp, claims("u-yonetici", "acme"))
+    await sign_in(client, idp, claims("u-yonetici"))
     r = await client.post(f"/assistants/{a['id']}/chat", json={**body, "attachment_ids": [other["id"]]}, headers=CSRF)
     assert r.status_code == 404

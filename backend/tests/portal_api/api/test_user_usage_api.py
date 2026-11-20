@@ -33,7 +33,7 @@ async def test_users_breakdown_with_email_month_and_spend(client, idp, world, us
     assert first["user_id"] == str(ayse.id) and first["email"] == "u-ayse@test" and first["role"] == "member"
     assert (first["tokens"], first["month_tokens"], first["spend"]) == (10000, 4000, 2.0)
     assert gone["email"] is None and gone["month_tokens"] == 0                # üyelerde yok: kimlik gösterilmez
-    await sign_in(client, idp, claims("u-ayse", "acme"))
+    await sign_in(client, idp, claims("u-ayse"))
     assert (await client.get("/usage/users")).json()["error"]["code"] == "forbidden"
 
 
@@ -42,11 +42,11 @@ async def test_owner_sets_monthly_budget_and_member_sees_own_usage(client, idp, 
     world.add_user(t, "u-sahip", role=Role.OWNER)
     world.add_user(t, "u-ayse", role=Role.MEMBER)
     world.run_stats = {t.id: {"month_tokens": {"u-ayse": 85000, "u-baska": 1}}}
-    await sign_in(client, idp, claims("u-ayse", "acme"))
+    await sign_in(client, idp, claims("u-ayse"))
     assert (await client.get("/usage/me")).json() == {"month_tokens": 0, "monthly_tokens": 0, "warn_pct": 80}
     assert (await client.get("/usage/limits")).json()["error"]["code"] == "forbidden"
 
-    await sign_in(client, idp, claims("u-sahip", "acme"))
+    await sign_in(client, idp, claims("u-sahip"))
     rows = {r["key"]: r for r in (await client.get("/usage/limits")).json()}
     assert set(rows) == {"user_monthly_tokens", "user_budget_warn_pct"}
     assert rows["user_monthly_tokens"]["editable"] and rows["user_monthly_tokens"]["group"] == "user_budget"
@@ -56,6 +56,6 @@ async def test_owner_sets_monthly_budget_and_member_sees_own_usage(client, idp, 
     assert r.json()["error"]["code"] == "limit_invalid_value"                 # aralık 50–100
     assert (await client.put("/usage/limits/task_tpm", json={"value": 1}, headers=CSRF)).status_code == 403
 
-    await sign_in(client, idp, claims("u-ayse", "acme"))
+    await sign_in(client, idp, claims("u-ayse"))
     assert (await client.get("/usage/me")).json() == {"month_tokens": 85000, "monthly_tokens": 100000,
                                                       "warn_pct": 80}

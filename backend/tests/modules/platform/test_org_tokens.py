@@ -150,7 +150,7 @@ async def test_org_token_is_the_refreshed_access_token_cached_and_refresh_rotate
     assert _n(first) == 1 and await tokens.for_session(sid, await store.get(sid)) == first   # önbellek
     assert idps.calls == [("t-acme", "yenileme-1")]
     assert (await store.get(sid)).refresh_token == "yenileme-2"                    # Keycloak'ın yenisi
-    assert await tokens.for_session("x", _session(realm="")) is None               # taşınmamış kurum
+    assert await tokens.for_session("x", _session(realm="")) is None               # kurum realm'i yok
 
 
 async def test_session_permissions_follow_keycloak_within_five_minutes_and_end_with_it():
@@ -170,7 +170,7 @@ async def test_session_permissions_follow_keycloak_within_five_minutes_and_end_w
     with pytest.raises(AppError) as e:
         await tokens.current(sid, await store.get(sid))
     assert e.value.status == 401
-    assert (await tokens.current("y", _session(realm="", permissions_at=0))).realm == ""   # eski yol: dokunulmaz
+    assert (await tokens.current("y", _session(realm="", permissions_at=0))).realm == ""   # realm'siz: dokunulmaz
 
 
 

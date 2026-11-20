@@ -80,7 +80,7 @@ async def test_admin_reads_calls_member_cannot(client, idp, world):
     assert (await client.get("/voice/calls?start=2026-11-10&end=2026-11-01")).status_code == 422
 
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     for path in ("/voice/calls", "/voice/calls/summary", f"/voice/calls/{CALL.id}"):
         assert (await client.get(path)).status_code == 403
     assert insights.viewed == ["u-acme"]

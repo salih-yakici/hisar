@@ -15,17 +15,17 @@ async def test_wizard_flow_and_roles(client, idp, world, txt):
     world.add_user(t, "yon", role=Role.ADMIN)
     world.add_user(t, "uye", role=Role.MEMBER)
 
-    await sign_in(client, idp, claims("uye", "acme"))
+    await sign_in(client, idp, claims("uye"))
     assert (await client.get("/tenants/me/sso")).status_code == 403
 
-    await sign_in(client, idp, claims("yon", "acme"))
+    await sign_in(client, idp, claims("yon"))
     r = await client.get("/tenants/me/sso")
     assert r.status_code == 200 and r.json()["status"] == "none"
     assert r.json()["service_provider"]["redirect_uri"].endswith("/realms/hisar/broker/sso-acme/endpoint")
     assert r.json()["claim_defaults"]["saml/adfs"]["group"].endswith("/Group")
     assert (await client.put("/tenants/me/sso", json=BODY, headers=CSRF)).status_code == 403   # yalnızca sahip
 
-    await sign_in(client, idp, claims("sahip", "acme"))
+    await sign_in(client, idp, claims("sahip"))
     assert (await client.put("/tenants/me/sso", json=BODY)).status_code == 403                  # CSRF
     r = await client.put("/tenants/me/sso", json=BODY, headers=CSRF)
     assert r.status_code == 200, r.text
@@ -40,13 +40,13 @@ async def test_wizard_flow_and_roles(client, idp, world, txt):
     r = await client.post("/tenants/me/sso/submit", headers=CSRF)
     assert r.json()["status"] == "submitted"
 
-    await sign_in(client, idp, claims("yon", "acme"))
+    await sign_in(client, idp, claims("yon"))
     r = await client.put("/tenants/me/sso/groups", json={"group_map": {"Finans": "finans"}}, headers=CSRF)
     assert r.status_code == 200 and r.json()["config"]["group_map"] == {"Finans": "finans"}
     r = await client.put("/tenants/me/sso/enabled", json={"enabled": False}, headers=CSRF)
     assert r.status_code == 403                                                                   # yalnızca sahip
 
-    await sign_in(client, idp, claims("sahip", "acme"))
+    await sign_in(client, idp, claims("sahip"))
     r = await client.put("/tenants/me/sso/enabled", json={"enabled": False}, headers=CSRF)
     assert r.json()["error"]["code"] == "sso_not_live"
     assert (await client.delete("/tenants/me/sso", headers=CSRF)).status_code == 204

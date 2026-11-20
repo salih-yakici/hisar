@@ -1,7 +1,9 @@
 """Giriş politikaları (ADR-013, ADR-015, ADR-029, ADR-034): doğrulanmış kimliğe kimin, hangi oturumla gireceği.
 
-- `TenantMembership` (portal): üyelik `users` tablosundan; kurum SSO'su ile gelen kişi kurumuna bağlanır (ilk
-  girişte üye olarak oluşturulur, grupları eşlemeden). Giriş ve çıkış denetim kaydına yazılır.
+- `TenantMembership` (portal): kurum oturumu yalnızca kurum realm'inden (YT1, ADR-092); üyelik `users` tablosundan,
+  realm'in kurum iddiasıyla uyuşmalı. Kurum SSO'su ile gelen kişi kurumuna bağlanır (ilk girişte üye olarak
+  oluşturulur, grupları eşlemeden). Başvuru realm'i (`hisar`) yalnızca başvuru içindir: kurumsuz oturum. Giriş ve
+  çıkış denetim kaydına yazılır.
 - `OperatorOnly` (operatör konsolu): token'da konsol rolü (platform-operator ya da catalog-editor) ve ikinci etken
   (amr) şart; kiracısız oturum, konsol rolleri oturumda.
 """
@@ -26,14 +28,13 @@ class TenantMembership:
         self._directory, self._scope = directory, scope
 
     async def open_session(self, claims: IdentityClaims, client_ip: str) -> SessionData:
-        tenant_id = await self._resolve_tenant(claims)
-        if claims.realm and tenant_id is not None and str(tenant_id) != (claims.tenant_id or ""):
+        tenant_id = await self._resolve_tenant(claims) if claims.realm else None    # başvuru realm'i: kurum yok
+        if tenant_id is not None and str(tenant_id) != (claims.tenant_id or ""):
             tenant_id = None     # kurum realm'inin iddiası üyelikle uyuşmuyor: hiçbir kuruma bağlanmaz (YT1)
         if tenant_id is not None:
             async with self._scope(tenant_id) as uow:
-                # Kurum realm'iyle girişte belirteçteki etkin izinler izdüşüme (oturumu olmayan kararlar için)
-                user = await uow.users.touch_login(claims.subject, claims.email,
-                                                   frozenset(claims.permissions) if claims.realm else None)
+                # Belirteçteki etkin izinler izdüşüme (oturumu olmayan kararlar için)
+                user = await uow.users.touch_login(claims.subject, claims.email, frozenset(claims.permissions))
                 if user is None:
                     tenant_id = None   # izdüşüm ile tablo ayrışmışsa güvenli taraf: kiracısız
                 else:
@@ -41,8 +42,8 @@ class TenantMembership:
                                            user_id=user.id, detail={"ip": client_ip})
         return SessionData(claims.subject, claims.email, claims.email_verified, tenant_id,
                            idp_session_id=claims.idp_session_id, id_token=claims.id_token, realm=claims.realm,
-                           permissions=claims.permissions if claims.realm and tenant_id else (),
-                           refresh_token=claims.refresh_token if claims.realm and tenant_id else "")
+                           permissions=claims.permissions if tenant_id else (),
+                           refresh_token=claims.refresh_token if tenant_id else "")
 
     async def on_logout(self, session: SessionData, *, backchannel: bool = False) -> None:
         if not session.tenant_id:
@@ -54,8 +55,8 @@ class TenantMembership:
                                        detail={"via": "backchannel"} if backchannel else None)
 
     async def _resolve_tenant(self, claims: IdentityClaims) -> UUID | None:
-        """Üyelik users tablosundan (ADR-015); token'daki organizasyon talebi üyelik vermez.
-        Askıdaki kiracı da bağlanır; erişim kararı (tenant_not_active) istekte verilir.
+        """Üyelik users tablosundan (ADR-015). Askıdaki kiracı da bağlanır; erişim kararı (tenant_not_active)
+        istekte verilir.
 
         Kurum SSO'su (ADR-034): giriş kurumun kendi sağlayıcısından geldiyse (Keycloak'ın `identity_provider`
         notu) kişi o kuruma bağlanır — ilk girişte üye olarak oluşturulur, grupları eşlemeden gelir."""

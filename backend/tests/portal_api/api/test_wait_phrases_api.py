@@ -23,7 +23,7 @@ async def test_tenant_reads_overrides_and_resets_wait_phrases(client, idp, world
     r = await client.delete("/tenants/me/wait-phrases/silence", headers=CSRF)
     assert r.json()["phrases"] is None and store.rows == {}
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get("/tenants/me/wait-phrases")).status_code == 200
     r = await client.put("/tenants/me/wait-phrases/silence", json={"phrases": ["x"]}, headers=CSRF)
     assert r.status_code == 403

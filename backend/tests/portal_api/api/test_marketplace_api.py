@@ -40,7 +40,7 @@ async def test_member_forbidden_and_closed_marketplace_hides(client, idp, world,
     t = await _setup(client, idp, world)
     _publish(market[0])
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get("/marketplace/packages")).json()["error"]["code"] == "forbidden"
     await _setup(client, idp, world, slug="globex")
     market[1].values[Limit.MARKETPLACE_ENABLED] = 0

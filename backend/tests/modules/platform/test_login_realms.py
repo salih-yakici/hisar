@@ -46,7 +46,7 @@ async def test_email_routes_to_tenant_realm_and_session_carries_permissions(setu
     t = world.add_tenant("acme")
     world.add_user(t, "kc-ayse")
     world.realm_emails = {"ayse@acme.test": "acme"}
-    claims = IdentityClaims("kc-ayse", "ayse@acme.test", True, (), realm="t-acme", tenant_id=str(t.id),
+    claims = IdentityClaims("kc-ayse", "ayse@acme.test", True, realm="t-acme", tenant_id=str(t.id),
                             permissions=("knowledge.collections.manage",))
     sid, _ = await _login(svc, idps, "t-acme", claims, email="Ayse@acme.test")
     data = await sessions.get(sid)
@@ -59,7 +59,7 @@ async def test_tenant_claim_mismatch_does_not_bind_tenant(setup):
     acme, other = world.add_tenant("acme"), world.add_tenant("baska")
     world.add_user(acme, "kc-ayse")
     world.realm_emails = {"ayse@acme.test": "acme"}
-    claims = IdentityClaims("kc-ayse", "ayse@acme.test", True, (), realm="t-acme", tenant_id=str(other.id),
+    claims = IdentityClaims("kc-ayse", "ayse@acme.test", True, realm="t-acme", tenant_id=str(other.id),
                             permissions=("platform.users.manage",))
     data = await sessions.get((await _login(svc, idps, "t-acme", claims, email="ayse@acme.test"))[0])
     assert data.tenant_id is None and data.permissions == ()

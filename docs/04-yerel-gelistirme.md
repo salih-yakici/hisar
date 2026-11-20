@@ -106,8 +106,9 @@ cd backend && uv run uvicorn apps.portal_api.main:app --reload --port 8100
 open "http://localhost:8100/auth/login"     # Keycloak'a yönlenir; kayıt: /auth/register
 ```
 
-Keycloak'ta Organizations açık olduğundan giriş iki adımlıdır (önce e-posta,
-sonra parola). Yerel e-postalar (doğrulama, davet) http://localhost:8025.
+Portal önce e-postayı sorar (`/auth/login?email=…`), kurumu bulur ve kurumun realm'ine (`t-<kısa ad>`) gider;
+e-postasız giriş başvuru realm'idir (yalnızca kayıt / başvuru). Yerel e-postalar (doğrulama, davet)
+http://localhost:8025.
 Portal arayüzü 1.2'de; o zamana kadar callback sonrası `PORTAL_URL`'e yönlenir.
 
 ## Kiracı başvuruları (ADR-014)

@@ -1,6 +1,7 @@
-"""Gerçek Keycloak + Redis + Postgres: giriş formu → callback → oturum → kiracı izolasyonu.
+"""Gerçek Keycloak + Redis + Postgres: kurum bulma → kurum realm'inin giriş formu → callback → oturum → kiracı
+izolasyonu. Başvuru realm'iyle giren kurum üyesi kurum oturumu almaz (ANAYASA §15.29).
 
-make up gerekir (keycloak dahil). 1.1.3'te kiracı kurulumu gerçek kayıt + onay akışına geçer.
+make up gerekir (keycloak dahil); kurum realm'i kasadaki hisar-provisioner kimliğiyle açılır (BAO_*).
 """
 
 import httpx
@@ -18,8 +19,8 @@ pytestmark = pytest.mark.live
 async def _login(app, who) -> httpx.AsyncClient:
     client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app, client=fresh_client_ip()),
                                base_url="http://localhost:8100")
-    r = await client.get("/auth/login", params={"next": "/panel"})
-    assert r.status_code == 302
+    r = await client.get("/auth/login", params={"next": "/panel", "email": who["email"]})
+    assert r.status_code == 302 and f"/realms/t-{who['slug']}/" in r.headers["location"]
     params = await browser_login(r.headers["location"], who["email"], PASSWORD)
     r = await client.get("/auth/callback", params=params)
     assert r.status_code == 302, r.text
@@ -34,6 +35,7 @@ async def test_real_keycloak_login_and_tenant_isolation(two_tenants):
         try:
             me_a = (await ca.get("/auth/me")).json()
             assert me_a["tenant"]["slug"] == a["slug"] and me_a["role"] == "owner" and me_a["email_verified"]
+            assert "platform.users.manage" in me_a["permissions"]          # izinler kurum belirtecinden
 
             ta, tb = (await ca.get("/tenants/me")).json(), (await cb.get("/tenants/me")).json()
             assert ta["id"] == str(a["tenant_id"]) and tb["id"] == str(b["tenant_id"])

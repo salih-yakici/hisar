@@ -24,7 +24,7 @@ class PgOpsDirectory:
         self._engine = ro_engine
 
     async def list(self, status: TenantStatus | None = None) -> list[dict]:
-        sql = ("SELECT tenant_id, slug, status, idp_org_id, created_at, name, requester_email_domain "
+        sql = ("SELECT tenant_id, slug, status, created_at, name, requester_email_domain "
                "FROM tenant_directory")
         params = {}
         if status is not None:

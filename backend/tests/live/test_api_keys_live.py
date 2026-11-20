@@ -37,7 +37,7 @@ async def test_key_lifecycle_and_instant_suspension(provisioned_tenant):
                                          timeout=120)
         direct = httpx.AsyncClient(base_url=str(t["llm"].base_url))
         try:
-            r = await owner.get("/auth/login")
+            r = await owner.get("/auth/login", params={"email": t["email"]})       # kurum realm'i (YT1)
             r = await owner.get("/auth/callback", params=await browser_login(r.headers["location"], t["email"], PASSWORD))
             assert r.status_code == 302
 

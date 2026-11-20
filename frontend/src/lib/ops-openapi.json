@@ -3741,7 +3741,7 @@
     },
     "/ops/tenants/{slug}/sso/approve": {
       "post": {
-        "description": "Keycloak'ta kimlik sağlayıcıyı kurar, organizasyona alanıyla bağlar; istemci sırrı veritabanından silinir.",
+        "description": "Kimlik sağlayıcıyı kurumun Keycloak realm'ine kurar; istemci sırrı veritabanından silinir.",
         "operationId": "approve_sso_ops_tenants__slug__sso_approve_post",
         "parameters": [
           {

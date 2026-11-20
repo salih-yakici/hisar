@@ -84,15 +84,13 @@ Bak: uygulama servislerinin hepsi `healthy`; sandbox-service ve vekil `rollout s
 
 ```bash
 make kc-provisioner 2>&1 | tee -a ~/gecis.log
-make kc-migrate-realms 2>&1 | tee -a ~/gecis.log # yedek dosyasının adını not al: backups/kc-migrate-<zaman>.jsonl
 make kc-sync-realms 2>&1 | tee -a ~/gecis.log    # izin rolleri, hedef kitle / izin eşleyicileri; değişim kapalı
 make kc-sync-realms 2>&1 | tee -a ~/gecis.log    # ikinci koşu: "değişiklik yok" beklenir
 ```
 
-Bak: her kurum için `t-<kısa ad>` realm'i; taşınan üye sayısı kurumdaki üye sayısına eşit. Bütün kurumlar taşınır:
-taşınmamış kurumda giriş olur ama sohbet olmaz (kurum belirteci yok). Parola e-postası gönderilemezse taşıma durmaz,
-rapor `E-POSTA GİTMEDİ` satırında listeler; parola o zaman komutla (`kcadm set-password -r t-<kısa ad>`) ya da SMTP
-düzelince `make kc-setup-email t=<kurum> u=<e-posta>`. **Takılırsa:** `make kc-restore-realms f=backups/kc-migrate-<zaman>.jsonl`.
+Bak: her kurum için `t-<kısa ad>` realm'i. Üyelerin taşınması (eski `kc-migrate-realms`) 2026-11'de yapıldı; araç
+eski yolla birlikte kaldırıldı (ANAYASA §15.29). Parola e-postası gitmeyen üyeye SMTP düzelince
+`make kc-setup-email t=<kurum> u=<e-posta>` (ya da `kcadm set-password -r t-<kısa ad>`).
 
 ## 7. İzleme, Langfuse, şifreli kayıtlar
 
@@ -141,8 +139,8 @@ silinir (silmeden önce kopyanın açıldığı doğrulanır).
 - **Adım 4'ten sonra:** yukarıdakine ek olarak veritabanları adım 1'deki yedekten geri yüklenir (docs/08 › Canlıya
   geri yükleme; `hisar keycloak litellm langfuse`) — realm taşıması ve göçler bununla geri gider. Kasa birimi kalır,
   eski kod kullanmaz.
-- **Yalnızca realm taşıması bozulduysa:** `make kc-restore-realms f=<adım 6 yedeği>`.
 
 ## Sonra (ayrı iş, TL onayıyla)
 
-Eski yolun kaldırılması (ANAYASA §15.29, `YT.md` §6), yerel kasada `make bao-root-revoke`.
+~~Eski yolun kaldırılması (ANAYASA §15.29, `YT.md` §6)~~ **yapıldı (2026-11-20)**; yerel kasada
+`make bao-root-revoke`.

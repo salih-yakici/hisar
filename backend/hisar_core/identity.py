@@ -31,8 +31,8 @@ class Principal:
     subject: str
     role: Role | None = None
     groups: tuple[str, ...] = ()
-    # İzinler (YT, ADR-092): Keycloak belirtecinden (YT1). Verilmemişse geçişte rolün varsayılan izinleri
-    # (`hisar_core.permissions.CATALOG`) — davranış rol denetimiyle birebir aynı.
+    # İzinler (YT, ADR-092): portal oturumunda Keycloak belirtecinden (YT1). Verilmemişse (API anahtarı, operatör
+    # aracı, kullanıcısız iş) sistem rolünün varsayılan izinleri (`hisar_core.permissions.CATALOG`).
     permissions: frozenset[str] | None = None
 
     @cached_property

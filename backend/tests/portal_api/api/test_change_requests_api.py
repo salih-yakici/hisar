@@ -23,7 +23,7 @@ async def _two_admins(client, idp, world):
 
 
 async def _as(client, idp, subject):
-    await sign_in(client, idp, claims(subject, "acme"))
+    await sign_in(client, idp, claims(subject))
 
 
 async def test_flags_need_two_admins_and_then_changes_need_approval(client, idp, world, notifier):

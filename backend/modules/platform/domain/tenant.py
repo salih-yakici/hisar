@@ -1,6 +1,6 @@
 import unicodedata
 
-# Keycloak organizasyon kısa adı olur; ikisi de değişmez (ADR-013, docs/03)
+# kurumun Keycloak realm'i `t-<kısa ad>` olur; ikisi de değişmez (YT1, docs/03)
 SLUG_PATTERN = r"^[a-z][a-z0-9-]{2,30}$"
 
 

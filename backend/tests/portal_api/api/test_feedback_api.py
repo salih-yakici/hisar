@@ -26,7 +26,7 @@ async def test_feedback_counts_reach_admin_but_content_only_when_shared(client, 
     col = await _collection(client, "İK", [])
     a = await _create(client, [col["id"]])
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     private = await _conversation(client, a["id"], "Benim maaşım neden düştü?")
     shared = await _conversation(client, a["id"], "İzin için kime yazmalıyım, ayse.yilmaz@ornek.com uygun mu?")
 
@@ -39,7 +39,7 @@ async def test_feedback_counts_reach_admin_but_content_only_when_shared(client, 
     detail = (await client.get(f"/conversations/{shared}")).json()
     assert [m["seq"] for m in detail["messages"]] == [0, 1] and detail["messages"][1]["feedback"]["rating"] == -1
 
-    await sign_in(client, idp, claims("u-acme", "acme"))                              # kurum yöneticisi
+    await sign_in(client, idp, claims("u-acme"))                              # kurum yöneticisi
     assert (await _feedback(client, private, 1, rating=1)).status_code == 404         # başkasının konuşması
     insights = (await client.get(f"/assistants/{a['id']}/insights")).json()
     assert insights["satisfaction"] == {"up": 0, "down": 2, "reasons": {"incomplete": 1, "wrong": 1},
@@ -52,7 +52,7 @@ async def test_feedback_counts_reach_admin_but_content_only_when_shared(client, 
     assert c["sources"][0]["filename"] == "izin.md"
 
     world.add_user(t, "u-uye2", role=Role.MEMBER)                                     # üye aday göremez
-    await sign_in(client, idp, claims("u-uye2", "acme"))
+    await sign_in(client, idp, claims("u-uye2"))
     assert (await client.get(f"/assistants/{a['id']}/eval/candidates")).status_code == 403
 
 

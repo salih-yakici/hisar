@@ -130,8 +130,8 @@ async def _seed_tenant(sessions, slug: str) -> dict:
     ids = {"tenant": uuid.uuid4(), "user": uuid.uuid4(), "collection": uuid.uuid4(), "document": uuid.uuid4()}
     async with tenant_session(sessions, ids["tenant"]) as s:
         await s.execute(
-            text("INSERT INTO tenants (id, name, slug, idp_org_id) VALUES (:id, :slug, :slug, :org)"),
-            {"id": ids["tenant"], "slug": slug, "org": f"org-{slug}"},
+            text("INSERT INTO tenants (id, name, slug) VALUES (:id, :slug, :slug)"),
+            {"id": ids["tenant"], "slug": slug},
         )
         await s.execute(
             text("INSERT INTO users (id, tenant_id, idp_subject, email, role, permissions) "

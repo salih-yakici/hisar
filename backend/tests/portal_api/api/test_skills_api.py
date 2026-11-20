@@ -138,7 +138,7 @@ async def test_member_cannot_manage_and_tenants_are_isolated(client, idp, world)
     t = await _setup(client, idp, world)
     await _skill(client)
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     for r in (await client.get("/skills"), await client.post("/skills", json=SKILL | {"slug": "y"}, headers=CSRF),
               await client.post("/skills/kurum-jql/publish", json={"note": "x"}, headers=CSRF)):
         assert r.json()["error"]["code"] == "forbidden"

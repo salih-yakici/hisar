@@ -13,7 +13,7 @@ import sys
 def schema(app_name: str) -> dict:
     if app_name == "ops":
         # Şema için süreç kurulmaz; ops-api'nin açılış denetimi sır ister → yalnızca yer tutucu
-        for name in ("KC_OPS_CLIENT_SECRET", "KC_ADMIN_CLIENT_SECRET", "LITELLM_MASTER_KEY"):
+        for name in ("KC_OPS_CLIENT_SECRET", "LITELLM_MASTER_KEY"):
             os.environ.setdefault(name, "openapi")
         os.environ.setdefault("OPS_DATABASE_URL", "postgresql+psycopg://openapi:x@localhost:1/x")
         os.environ.setdefault("OPS_REDIS_URL", "redis://openapi@localhost:1/0")

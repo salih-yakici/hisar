@@ -96,7 +96,7 @@ async def test_secret_url_manager_only_and_disable(client, idp, world, scheduler
     assert (await _post(client, path, b"{}")).status_code == 401
 
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     r = await client.post(f"/tasks/{task['id']}/trigger", json={"mode": "secret_url"}, headers=CSRF)
     assert r.status_code == 403
     r = await client.post(f"/tasks/{task['id']}/trigger", json={"mode": "signed"}, headers=CSRF)

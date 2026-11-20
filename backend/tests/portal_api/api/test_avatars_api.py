@@ -56,12 +56,12 @@ async def test_preset_upload_reset_and_permissions(client, idp, world):
     assert any(e[1] == "assistant.avatar_changed" for e in world.audit)
 
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get(f"/assistants/{a['id']}/avatar.webp")).status_code == 200      # üye görür
     r = await client.put(f"/assistants/{a['id']}/avatar", json={"preset": "bot-purple"}, headers=CSRF)
     assert r.status_code == 403                                                              # değiştiremez
 
-    await sign_in(client, idp, claims("u-acme", "acme"))
+    await sign_in(client, idp, claims("u-acme"))
     r = await client.delete(f"/assistants/{a['id']}/avatar", headers=CSRF)
     assert r.json()["avatar"] is None
     assert (await client.get(f"/assistants/{a['id']}/avatar.webp")).status_code == 404

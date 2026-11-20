@@ -38,7 +38,7 @@ async def test_members_and_other_tenants_cannot_export(client, idp, world):
     t = await _setup(client, idp, world)
     assistant = await _create(client, [])
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get(f"/assistants/{assistant['id']}/template-export")).status_code == 403
     await _setup(client, idp, world, "rakip")
     assert (await client.get(f"/assistants/{assistant['id']}/template-export")).status_code == 404

@@ -13,7 +13,7 @@ from .test_documents_api import _collection
 async def test_general_chat_saves_conversation_without_collections(client, idp, world, assistants):
     t = await _setup(client, idp, world)
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     r = await client.post("/chat", json={"message": "Bir e-posta taslağı yaz"}, headers=CSRF)
     assert r.status_code == 200, r.text
     cid = r.json()["conversation_id"]
@@ -26,10 +26,10 @@ async def test_general_chat_saves_conversation_without_collections(client, idp, 
     assert [(c["id"], c["target_kind"], c["target_id"], c["target_name"]) for c in listed] == [
         (cid, "general", None, "Genel asistan")]
     # Genel konuşma asistan uçlarından sürdürülemez
-    await sign_in(client, idp, claims("u-acme", "acme"))
+    await sign_in(client, idp, claims("u-acme"))
     col = await _collection(client, "İK", [])
     a = await _create(client, [col["id"]])
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     r = await client.post(f"/assistants/{a['id']}/chat", json={"message": "x", "conversation_id": cid}, headers=CSRF)
     assert r.status_code == 404
     # Geri bildirim var, paylaşım yok
@@ -37,7 +37,7 @@ async def test_general_chat_saves_conversation_without_collections(client, idp, 
                                                                            "share": True}, headers=CSRF)
     assert r.status_code == 200 and r.json()["shared"] is False
     # Başkası göremez (kurum yöneticisi dahil)
-    await sign_in(client, idp, claims("u-acme", "acme"))
+    await sign_in(client, idp, claims("u-acme"))
     assert (await client.get(f"/conversations/{cid}")).status_code == 404
 
 
@@ -68,12 +68,12 @@ async def test_tenant_can_disable_and_instruct_general_assistant(client, idp, wo
     assert any(e[1] == "general_assistant.changed" and "Resmi" not in str(e) for e in world.audit)
 
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get("/tenants/me/general-assistant")).status_code == 200            # üye görür
     r = await client.put("/tenants/me/general-assistant", json={"enabled": True}, headers=CSRF)
     assert r.status_code == 403                                                            # değiştiremez
     long = {"enabled": True, "instructions": "x" * 4001}
-    await sign_in(client, idp, claims("u-acme", "acme"))
+    await sign_in(client, idp, claims("u-acme"))
     assert (await client.put("/tenants/me/general-assistant", json=long, headers=CSRF)).status_code == 422
 
 
@@ -112,7 +112,7 @@ async def test_analytics_view_for_builtin_assistant(client, idp, world, assistan
     assert report["daily"][0]["slug"] == "general-assistant" and report["pending_candidates"] == 0
     assert (await client.get("/usage/assistants/yok")).status_code == 404
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get("/usage/assistants/general-assistant")).status_code == 403
 
 
@@ -127,6 +127,6 @@ async def test_tenant_agent_instructions_apply_to_all_assistants(client, idp, wo
     assert (await client.put("/tenants/me/agent-settings", json={"instructions": "x" * 4001},
                              headers=CSRF)).status_code == 422
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get("/tenants/me/agent-settings")).status_code == 200
     assert (await client.put("/tenants/me/agent-settings", json={"instructions": "y"}, headers=CSRF)).status_code == 403

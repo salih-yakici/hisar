@@ -34,7 +34,7 @@ async def test_insights_combine_usage_health_eval_and_are_admin_only(client, idp
     assert body["topics_enabled"] is False and body["topics"] == []
 
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get(f"/assistants/{a['id']}/insights")).json()["error"]["code"] == "forbidden"
 
 
@@ -47,7 +47,7 @@ async def test_question_capture_is_opt_in_masked_pseudonymous_and_wiped_on_disab
 
     assert (await client.put("/tenants/me/question-insights", json={"enabled": True}, headers=CSRF)).status_code == 403
     world.add_user(t, "u-sahip", role=Role.OWNER)
-    await sign_in(client, idp, claims("u-sahip", "acme"))
+    await sign_in(client, idp, claims("u-sahip"))
     r = await client.put("/tenants/me/question-insights", json={"enabled": True}, headers=CSRF)
     assert r.status_code == 200 and r.json()["enabled"] is True and r.json()["min_people"] == 5
     assert (await client.get("/tenants/me")).json()["question_insights"] is True     # sohbet notu için

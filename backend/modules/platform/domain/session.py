@@ -20,8 +20,8 @@ class SessionData:
     id_token: str = ""
     created_at: float = field(default_factory=time)
     roles: tuple[str, ...] = ()
-    # Kurum realm'iyle girişte (YT1): realm ve belirteçteki izinler — izinlerin kaynağı Keycloak (ANAYASA §7.18).
-    # Boşsa (başvuru realm'i / taşınmamış kurum) izinler veritabanındaki rolden türetilir.
+    # Kurum oturumu yalnızca kurum realm'inden (YT1): realm ve belirteçteki izinler — izinlerin kaynağı Keycloak
+    # (ANAYASA §7.18). Başvuru realm'inde (`hisar`) realm boş, kurum ve izin yok.
     realm: str = ""
     permissions: tuple[str, ...] = ()
     # Kurum belirteci için Keycloak yenileme belirteci (SG F2): yalnızca kurum realm'inde; Redis'te kasanın

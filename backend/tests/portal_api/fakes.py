@@ -12,10 +12,11 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.jobs import JobEvents
 from hisar_core.limits import Limit
+from hisar_core.org_token import realm_of_slug
 from modules.knowledge.contract import Collection, Document, DocumentStatus
 from modules.platform.contract import DirectoryEntry, Tenant, TenantStatus, User
 from modules.platform.domain.api_key import ApiKey
-from modules.platform.domain.login import IdentityClaims, LoginState, LogoutClaims
+from modules.platform.domain.login import IdentityClaims, LoginState, LogoutClaims, SessionToken
 from modules.platform.domain.session import SessionData
 from modules.studio.contract import Assistant
 from tests.contracts.evaluation.fakes import FakeEvalStore
@@ -27,11 +28,16 @@ PLATFORM_LIMITS = {Limit.LOGIN_PER_MINUTE_PER_IP: 10, Limit.REQUEST_OUTPUT_TOKEN
 
 
 class FakeIdP:
-    """Kod → kimlik eşlemesi. `issue` ile bir kod üretilir, Keycloak'ın döndüreceği kimliği taşır."""
+    """Kod → kimlik eşlemesi. `issue` ile bir kod üretilir, Keycloak'ın döndüreceği kimliği taşır.
 
-    def __init__(self) -> None:
+    `members` (FakeWorld) verilirse kurum üyesi kurumunun realm'inden girmiş gibi döner (YT1): realm, realm'in kurum
+    iddiası ve izinler (Keycloak'taki sistem rolünün izinleri; `users.permissions` izdüşümü). Verilmezse ya da kişi
+    üye değilse kimlik olduğu gibi (başvuru realm'i)."""
+
+    def __init__(self, members: FakeWorld | None = None) -> None:
         self._codes: dict[str, tuple[IdentityClaims, str]] = {}
         self.authorized: list[tuple[LoginState, bool]] = []
+        self._members = members
 
     def authorization_url(self, login: LoginState, register: bool, lang: str = "tr", login_hint: str | None = None,
                           idp_hint: str | None = None) -> str:
@@ -48,7 +54,27 @@ class FakeIdP:
         claims, nonce = self._codes.pop(code, (None, None))
         if claims is None or nonce != login.nonce:
             raise AppError("invalid_login_state", 400, "x")
-        return claims
+        return await self._tenant_realm(claims)
+
+    async def _tenant_realm(self, claims: IdentityClaims) -> IdentityClaims:
+        if self._members is None or claims.realm:
+            return claims
+        entry = await self._members.tenant_for_subject(claims.subject)
+        if entry is None:
+            return claims
+        user = self._members.users[entry.tenant_id][claims.subject]
+        return replace(claims, realm=realm_of_slug(self._members.tenants[entry.tenant_id].slug),
+                       tenant_id=str(entry.tenant_id), permissions=tuple(sorted(user.effective_permissions)),
+                       refresh_token=f"rt-{claims.subject}")
+
+    async def session_token(self, refresh_token: str) -> SessionToken:
+        """Kurum belirteci: kişinin güncel izinleriyle (Keycloak'taki rol değişikliği yenilemede gelir)."""
+        subject = refresh_token.removeprefix("rt-")
+        entry = await self._members.tenant_for_subject(subject) if self._members else None
+        if entry is None:
+            raise AppError("not_authenticated", 401, "Oturum sona erdi")
+        user = self._members.users[entry.tenant_id][subject]
+        return SessionToken(f"org-{subject}", 300, refresh_token, tuple(sorted(user.effective_permissions)))
 
     def logout_url(self, id_token_hint: str | None) -> str:
         return "https://idp.test/logout" + (f"?id_token_hint={id_token_hint}" if id_token_hint else "")
@@ -152,7 +178,6 @@ class FakeWorld:
         self.collections_per_tenant = 10
         self.documents_per_collection = 500
         self.document_max_bytes = 52428800
-        self.org_ids: dict[UUID, str] = {}
         self.team_ids: dict[UUID, str] = {}
         self.assistants: dict[UUID, tuple[UUID, Assistant]] = {}   # id → (tenant_id, asistan)
         self.assistants_per_tenant = 20
@@ -229,7 +254,7 @@ class FakeWorld:
     @asynccontextmanager
     async def __call__(self, tenant_id: UUID):
         snapshot = (dict(self.tenants), {k: dict(v) for k, v in self.users.items()},
-                    dict(self.requested_by), list(self.audit), dict(self.org_ids), dict(self.team_ids),
+                    dict(self.requested_by), list(self.audit), dict(self.team_ids),
                     dict(self.idempotency), dict(self.collections), dict(self.documents), dict(self.chunk_acl),
                     dict(self.assistants), dict(self.guardrails), dict(self.embeds), dict(self.mcp),
                     dict(self.eval_cases), dict(self.eval_runs), dict(self.eval_results),
@@ -240,7 +265,7 @@ class FakeWorld:
             yield _FakeUoW(self, tenant_id)
         except BaseException:
             self.agent_tasks = tasks
-            (self.tenants, self.users, self.requested_by, self.audit, self.org_ids, self.team_ids,
+            (self.tenants, self.users, self.requested_by, self.audit, self.team_ids,
              self.idempotency, self.collections, self.documents, self.chunk_acl, self.assistants,
              self.guardrails, self.embeds, self.mcp, self.eval_cases, self.eval_runs, self.eval_results,
              self.conversations, self.sso, self.jobs) = snapshot
@@ -1040,12 +1065,11 @@ class _FakeUsers:
     async def lock_owners(self) -> int:
         return len(await self.with_role(Role.OWNER))
 
-    async def touch_login(self, subject: str, email: str, permissions=None) -> User | None:
+    async def touch_login(self, subject: str, email: str, permissions) -> User | None:
         u = self._mine().get(subject)
         if u is None:
             return None              # ADR-015: satır oluşturmaz
-        self._mine()[subject] = replace(u, email=email, **({"permissions": frozenset(permissions)}
-                                                           if permissions is not None else {}))
+        self._mine()[subject] = replace(u, email=email, permissions=frozenset(permissions))
         return self._mine()[subject]
 
 
@@ -1076,18 +1100,12 @@ class _FakeTenants:
         self._w.tenants[self._t] = replace(t, status=to)
         return True
 
-    async def set_idp_org(self, org_id: str) -> None:
-        self._w.org_ids[self._t] = org_id
-
     async def release_slug(self) -> None:
         t = self._w.tenants[self._t]
         self._w.tenants[self._t] = replace(t, slug=f"{t.slug}~reddedildi~{str(t.id)[:8]}")
 
     async def set_litellm_team(self, team_id: str) -> None:
         self._w.team_ids[self._t] = team_id
-
-    async def idp_org(self) -> str | None:
-        return self._w.org_ids.get(self._t)
 
     async def litellm_team(self) -> str | None:
         return self._w.team_ids.get(self._t)
@@ -1462,10 +1480,10 @@ class FakeSsoIdentity:
         self.imported.append((protocol, metadata_url))
         return {"issuer": "https://login.example.com/x"} if protocol == "oidc" else {"entityId": "urn:x"}
 
-    async def ensure_idp(self, org_alias, representation, mappers, domain):
-        self.idps[representation["alias"]] = (org_alias, representation, mappers, domain)
+    async def ensure_idp(self, slug, representation, mappers):
+        self.idps[representation["alias"]] = (slug, representation, mappers)
 
-    async def remove_idp(self, org_alias, idp_alias, domain):
+    async def remove_idp(self, slug, idp_alias):
         self.idps.pop(idp_alias, None)
 
 
@@ -1530,27 +1548,26 @@ class _FakeAudit:
         return [(a, _now()) for a in reversed(mine)][:limit]
 
 
-class FakeOrgs:
-    """OrganizationAdmin: idempotentliği gerçekçi taklit eder; `fail_once` ile yarıda keser."""
+class FakeTenantRealms:
+    """TenantRealms (YT1): realm başına e-posta → kimlik; e-posta gönderimleri sayılır; `fail_after_user` ilk
+    e-postada keser."""
+    def __init__(self, fail_after_user=False):
+        self.realms, self.users, self.emails, self.fail = {}, {}, [], fail_after_user
 
-    def __init__(self) -> None:
-        self.orgs: dict[str, str] = {}
-        self.owner: dict[str, UUID | None] = {}     # organizasyonun kurum özniteliği (None: elle açılmış)
-        self.members: dict[str, set[str]] = {}
-        self.create_calls = 0
+    async def ensure(self, slug, tenant_id, display_name):
+        self.realms[slug] = tenant_id
+        return []
 
-    async def ensure_org(self, alias: str, name: str, tenant_id: UUID, known: str | None) -> str:
-        if alias in self.orgs:
-            if self.orgs[alias] != known and self.owner[alias] != tenant_id:
-                raise AppError("identity_conflict", 409, f"Organizasyon başka bir kayda ait: {alias}")
-            return self.orgs[alias]
-        self.create_calls += 1
-        self.orgs[alias], self.owner[alias] = f"org-{alias}", tenant_id
-        self.members[self.orgs[alias]] = set()
-        return self.orgs[alias]
+    async def ensure_user(self, slug, email, roles):
+        key = (slug, email)
+        self.users.setdefault(key, (f"t-{slug}-{len(self.users)}", roles))
+        return self.users[key][0], True             # parola henüz belirlenmedi
 
-    async def ensure_member(self, org_id: str, user_id: str) -> None:
-        self.members[org_id].add(user_id)
+    async def send_setup_email(self, slug, subject):
+        if self.fail:
+            self.fail = False
+            raise AppError("identity_unavailable", 502, "Kimlik sağlayıcıya ulaşılamıyor")
+        self.emails.append((slug, subject))
 
 
 class FakeTeams:
@@ -1639,8 +1656,8 @@ class FakeLock:
             self.held = False
 
 
-def claims(subject: str, *orgs: str, verified: bool = True, sid: str | None = None) -> IdentityClaims:
-    return IdentityClaims(subject, f"{subject}@test", verified, tuple(orgs),
+def claims(subject: str, verified: bool = True, sid: str | None = None) -> IdentityClaims:
+    return IdentityClaims(subject, f"{subject}@test", verified,
                           idp_session_id=sid or f"sid-{subject}", id_token=f"idtok-{subject}")
 
 

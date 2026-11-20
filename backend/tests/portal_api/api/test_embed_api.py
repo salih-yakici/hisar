@@ -52,7 +52,7 @@ async def test_settings_admin_only_and_tenant_scoped(client, idp, world):
     t = await _setup(client, idp, world)
     a = await _create(client, [])
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get(f"/assistants/{a['id']}/embed")).status_code == 403
     await _setup(client, idp, world, "rakip")
     r = await client.put(f"/assistants/{a['id']}/embed", json={"enabled": False}, headers=CSRF)
@@ -267,7 +267,7 @@ async def test_portal_preview_frames_only_in_portal_even_when_disabled(client, i
     assert chat.status_code == 200, chat.text
 
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.post(f"/assistants/{a['id']}/embed/preview", headers=CSRF)).status_code == 403
 
 

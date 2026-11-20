@@ -15,7 +15,7 @@ def _row(body, key):
 async def _owner(client, idp, world):
     t = await _setup(client, idp, world)
     world.add_user(t, "u-sahip", role=Role.OWNER)
-    await sign_in(client, idp, claims("u-sahip", "acme"))
+    await sign_in(client, idp, claims("u-sahip"))
     return t
 
 
@@ -29,7 +29,7 @@ async def test_read_by_everyone_edit_by_owner(client, idp, world):
     r = await client.put("/tasks/limits/task_full_min_days", json={"value": 7}, headers=CSRF)
     assert r.status_code == 403                                       # admin değiştiremez
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get("/tasks/limits")).status_code == 200     # üye okur
 
 

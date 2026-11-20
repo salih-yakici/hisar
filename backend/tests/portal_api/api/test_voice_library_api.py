@@ -46,16 +46,16 @@ async def test_admin_flow_member_reads_and_four_eyes(client, idp, world):
     assert r.status_code == 204
     assert (await client.get("/voice/consent", headers=head)).json()["error"]["code"] == "consent_link_invalid"
 
-    await sign_in(client, idp, claims("u-acme", "acme"))
+    await sign_in(client, idp, claims("u-acme"))
     r = await client.post(f"/voice/library/{voice}/approve", headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (409, "four_eyes_required")
     world.add_user(t, "u-yonetici2", role=Role.ADMIN)
-    await sign_in(client, idp, claims("u-yonetici2", "acme"))
+    await sign_in(client, idp, claims("u-yonetici2"))
     r = await client.post(f"/voice/library/{voice}/approve", headers=CSRF)
     assert r.status_code == 200 and r.json()["status"] == "approved"
 
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     listed = (await client.get("/voice/library")).json()
     assert [(v["name"], v["status"], v["consent"]["status"]) for v in listed] == [("Duyuru", "approved", "accepted")]
     for method, path in (("post", "/voice/library"), ("post", f"/voice/library/{voice}/revoke"),

@@ -149,7 +149,8 @@ geçerli.
    ```bash
    cd infra && make tenant-approve s=<kurum-kisa-adi>
    ```
-   Onay; Keycloak organizasyonunu, LiteLLM takımını kurar ve sahibine e-posta gönderir.
+   Onay; kurumun Keycloak realm'ini (`t-<kısa ad>`) ve sahip hesabını, LiteLLM takımını kurar; sahibine parola
+   belirleme ve onay e-postası gider.
 5. Kurum sahibi (`owner`) portala girer; **Kullanıcılar** ekranından yönetici / üye davet eder.
 
 ### Davet
@@ -226,7 +227,7 @@ Langfuse'un ayrı Redis'i: `LANGFUSE_REDIS_PASSWORD`.
 |---|---|---|---|---|
 | `hisar-portal` | hisar | `KC_PORTAL_CLIENT_SECRET` | portal-api | kullanıcı girişi |
 | `hisar-realm-admin` | her kurum realm'i (`t-<kısa ad>`) | yok — kasada imzalı JWT (`portal-client` anahtarı) | portal-api | davet, sistem rolü, çıkarma (yalnızca o realm; YT1) |
-| `hisar-admin` | hisar | `KC_ADMIN_CLIENT_SECRET` | yalnızca ops-api ve operatör komutları | organizasyon, SSO kurulumu (geniş yetki, ADR-015) |
+| `hisar-admin` | hisar | `KC_ADMIN_CLIENT_SECRET` | **kullanılmıyor** (2026-11-20) | eski organizasyon yolu ve realm taşıması içindi; kod okumaz. İstemcinin ve sırrın Keycloak / kasa / compose'tan kaldırılması ayrı iş (ANAYASA §15.29) |
 | `hisar-ops-console` | hisar-ops | `KC_OPS_CLIENT_SECRET` | ops-api | operatör girişi |
 | `hisar-grafana` | hisar-ops | `KC_GRAFANA_CLIENT_SECRET` | Grafana | operatör girişi |
 
@@ -277,7 +278,7 @@ Oturum çerezleri için imzalama sırrı yoktur: çerezde rastgele bir değer, R
 |---|---|
 | `kc_user`, `litellm_user`, `langfuse_user`, `hisar_ops`, `hisar_monitor` | `.env`'de değiştir → `make db-service-roles` → ilgili servisi yeniden başlat |
 | Redis kullanıcıları | `.env`'de değiştir → redis ve onu kullanan servisler yeniden başlatılır (ACL açılışta kurulur) |
-| Keycloak istemci sırları | Keycloak'ta yeni sır üret → `.env` → servisi yeniden başlat (docs/08; `hisar-admin` 90 günde bir) |
+| Keycloak istemci sırları | Keycloak'ta yeni sır üret → `.env` → servisi yeniden başlat (docs/08) |
 | `SYSTEM_INGEST_KEY` | `make ingest-key` → `.env` → ingest-worker ve rag-service yeniden başlatılır |
 | `hisar_app`, `hisar_owner`, `hisar_ro`, `hisar` | **komut yok, elle:** `ALTER ROLE … PASSWORD` → `.env` → uygulama servisleri yeniden başlatılır |
 | `LITELLM_MASTER_KEY` | **komut yok, elle:** `.env` → `make bao-import` → litellm, litellm-admin, ops-api yeniden başlatılır |
@@ -375,7 +376,7 @@ Kasa seçimi:
 
 1. Müşteri portaldan kaydolur; gerçek e-postasına gelen bağlantıyla doğrular.
 2. Başvuru operatör konsolunda **Başvurular**'a düşer; operatör inceler ve onaylar (ya da reddeder).
-3. Onayla Keycloak organizasyonu ve LiteLLM takımı kurulur, sahibine e-posta gider.
+3. Onayla kurumun Keycloak realm'i, sahip hesabı ve LiteLLM takımı kurulur; sahibine parola belirleme e-postası gider.
 4. Kurum sahibi kendi kullanıcılarını davet eder; her kişi kendi parolasını koyar.
 5. Kurum SSO isterse sihirbazı doldurur, operatör onaylar (ADR-034); o kurumun kullanıcıları kendi
    sistemleriyle girer.
@@ -393,7 +394,7 @@ Kasa seçimi:
 
 | Sıklık | Sırlar |
 |---|---|
-| **90 günde bir** | `hisar-admin` istemci sırrı (`KC_ADMIN_CLIENT_SECRET`), `LITELLM_MASTER_KEY`, Keycloak yönetici parolası, Grafana ve Langfuse yönetici parolaları |
+| **90 günde bir** | `LITELLM_MASTER_KEY`, Keycloak yönetici parolası, Grafana ve Langfuse yönetici parolaları |
 | **Yılda bir** | Postgres servis rolleri, Redis kullanıcıları, nesne deposu kullanıcıları, öteki Keycloak istemci sırları, iç servis belirteçleri (`RAG_TOKEN_*`, `SANDBOX_TOKEN_*`, `WATERMARK_TOKEN_*`, `API_BRIDGE_TOKEN_PORTAL`), `SYSTEM_INGEST_KEY`, `CLICKHOUSE_PASSWORD` |
 | Kurumun kuralına göre | `SMTP_PASSWORD` (kurumun e-posta hesabı) |
 | **Değiştirilmez** | `LANGFUSE_SALT`, `LANGFUSE_ENCRYPTION_KEY`, `NEXTAUTH_SECRET` — değişirse kayıtlı veri ve anahtarlar okunamaz |

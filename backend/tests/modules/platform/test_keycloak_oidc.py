@@ -53,8 +53,7 @@ class FakeKeycloak:
 def _token(login: LoginState, key=KEY1, kid="k1", alg="RS256", **override) -> str:
     now = int(time.time())
     claims = {"iss": ISSUER, "aud": CLIENT, "sub": "kc-1", "iat": now, "exp": now + 300,
-              "nonce": login.nonce, "email": "a@acme.test", "email_verified": True,
-              "organization": ["acme"], **override}
+              "nonce": login.nonce, "email": "a@acme.test", "email_verified": True, **override}
     claims = {k: v for k, v in claims.items() if v is not None}
     return jwt.encode(claims, key, algorithm=alg, headers={"kid": kid})
 
@@ -80,7 +79,7 @@ def login():
 async def test_valid_token(oidc, kc, login):
     kc.id_token = _token(login)
     c = await oidc.exchange_code("kod", login)
-    assert (c.subject, c.email, c.email_verified, c.org_aliases) == ("kc-1", "a@acme.test", True, ("acme",))
+    assert (c.subject, c.email, c.email_verified) == ("kc-1", "a@acme.test", True)
 
 
 async def test_code_exchange_sends_pkce_verifier_and_secret(oidc, kc, login):
@@ -98,7 +97,7 @@ def test_authorization_url_uses_pkce_s256_and_public_host(oidc, login):
     assert url.netloc == "kc.test"     # tarayıcı genel adrese gider, iç adrese değil
     assert q["code_challenge"] == login.code_challenge and q["code_challenge_method"] == "S256"
     assert q["state"] == login.state and q["nonce"] == login.nonce
-    assert "organization" in q["scope"].split() and q["prompt"] == "create"
+    assert q["scope"] == "openid email profile" and q["prompt"] == "create"
     assert q["ui_locales"] == "tr"
     q = parse_qs(urlparse(oidc.authorization_url(login, register=False, lang="en")).query)
     assert q["ui_locales"] == ["en"] and "prompt" not in q

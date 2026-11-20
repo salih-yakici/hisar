@@ -75,7 +75,7 @@ class OpsSsoService:
             resolved_public(await self._hosts.resolve(host))      # Keycloak iç ağa istek atmasın (yeniden denetim)
         imported = await self._idp.import_idp_config(slug, cfg.protocol.value, cfg.metadata_url)
         await self._idp.ensure_idp(slug, idp_representation(slug, tenant.name, cfg, imported, secret),
-                                   idp_mappers(slug, cfg), cfg.domain)
+                                   idp_mappers(slug, cfg))
         async with self._scope(tenant_id) as uow:
             current = await uow.sso.get(lock=True)
             if current is None or current.updated_at != cfg.updated_at:
@@ -107,7 +107,7 @@ class OpsSsoService:
             cfg = await uow.sso.get()
         if cfg is None or not cfg.live:
             raise AppError("sso_not_live", 409, "Kurumun etkin SSO bağlantısı yok")
-        await self._idp.remove_idp(slug, idp_alias(slug), cfg.domain)
+        await self._idp.remove_idp(slug, idp_alias(slug))
         async with self._scope(tenant_id) as uow:
             await uow.sso.unlink(actor, reason)
             await uow.audit.append("sso.removed", actor_type="system", detail={"by": actor, "reason": reason})

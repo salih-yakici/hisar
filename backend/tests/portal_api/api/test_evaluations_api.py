@@ -63,7 +63,7 @@ async def test_cases_roundtrip_validation_and_admin_only(client, idp, world):
     r = await client.put(url, json=CASES, headers=CSRF)
     assert r.json()["error"]["code"] == "eval_case_limit_reached"
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get(url)).json()["error"]["code"] == "forbidden"
 
 
@@ -162,7 +162,10 @@ async def test_fatal_error_fails_run_and_empty_set_and_cross_tenant(client, idp,
     await client.post(f"/assistants/{a['id']}/archive", json={"cancel_runs": True}, headers=CSRF)
     from dataclasses import replace as _replace
     owner = next(iter(world.users[t.id].values()))
-    world.users[t.id][owner.subject] = _replace(owner, role=Role.OWNER)    # AR K1: kalıcı silme sahibin
+    from hisar_core.permissions import permissions_for_role
+    world.users[t.id][owner.subject] = _replace(owner, role=Role.OWNER,          # AR K1: kalıcı silme sahibin
+                                                permissions=permissions_for_role("owner"))
+    await sign_in(client, idp, claims(owner.subject))                           # yeni izinler yeni oturumda
     r = await client.delete(f"/assistants/{a['id']}", headers=CSRF)  # asistan silindi → koşu düşer
     assert r.status_code == 204, r.text
     assert await runner.execute(t.id, UUID(second["id"])) in (RunStatus.FAILED, RunStatus.CANCELLED)

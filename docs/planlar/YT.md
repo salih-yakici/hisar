@@ -115,6 +115,7 @@ Keycloak
 
 ## 6. Var olan kurumların taşınması
 
+**Tamamlandı (yerel ve sunucu, 2026-11); taşıma aracı 2026-11-20'de kaldırıldı.** Aşağısı tarihçedir.
 Açık kullanan yok (TL); yerelde ve sunucuda deneme kurumları var. `make kc-migrate-realms [t=<kurum>]`: her kurum
 için realm açar (yoksa), üyeleri **aynı kimlikle** (`sub`) taşır, rolü bileşik role eşler. **TL kararı (2026-11-17):
 "kimliği koru", "parola belirleme e-postası".** Kimlik iki realm'de aynı anda olamadığı için hesap `hisar`
@@ -126,12 +127,14 @@ alan adına göre `kc_idp_hint` ile doğrudan sağlayıcıya; başvuru realm'ind
 "SSO YENİDEN ONAY GEREKİR" der (OIDC sırrı saklanmadığından sağlayıcı kopyalanamaz). Yeniden uygulanabilir (taşınan atlanır); geri alma
 `make kc-restore-realms f=<yedek>`. Kurumun `hisar` organizasyonu taşıma doğrulandıktan sonra silinir (TL onayıyla).
 
-**Eski yolun kaldırılması (sunucu geçişinden sonra; TL 2026-11-19: "hepsi bitince komple sunucuda büyük bir
-güncelleme").** Taşıma bitmeden kaldırılırsa taşınmamış kurumlar giriş yapamaz (yerelde `acme`, sunucudaki kurumlar).
-Kalanlar: kurulumda organizasyon yolu (`OrganizationAdmin`, `realms=None` dalı) ve `tenants.idp_org_id` (göç);
-oturumda "izin yoksa rolden türet" geri dönüşü; SSO'daki organizasyon dalı; başvuru realm'inden kuruma giriş;
-canlı Keycloak'taki `hisar-users` istemcisi (kod ve yapılandırmadan 2026-11-19'da çıktı); canlı testlerin kurum
-realm'ine ve kasadaki sırlara göre yenilenmesi (F1'den beri konak tarafında Redis kimliği yok).
+**Eski yolun kaldırılması — tamamlandı (2026-11-20; TL onayı, bütün kurumlar kurum realm'inde).** Kurulum yalnızca
+kurum realm'i (organizasyon yolu ve `hisar-admin` kullanımı koddan çıktı; `tenants.idp_org_id` göç 0102 ile düştü);
+oturum izinleri yalnızca belirteçten (rolden türetme geri dönüşü yok); SSO'da organizasyon dalı yok; başvuru
+realm'iyle (`hisar`) giriş kurum oturumu açmaz, yalnızca başvuru; taşıma araçları (`kc-migrate-realms`,
+`kc-restore-realms`) kaldırıldı — parola e-postasını yeniden gönderme (`make kc-setup-email`) kaldı; canlı testler
+kurum realm'ine göre yenilendi (koşmak kasa ister; konak tarafında Redis kimliği yok, F1). Açık: canlı Keycloak'taki
+`hisar-admin` istemcisinin ve `KC_ADMIN_CLIENT_SECRET`'ın kaldırılması, `hisar` realm'indeki eski organizasyonların
+silinmesi (TL onayıyla).
 
 ## 7. Riskler
 

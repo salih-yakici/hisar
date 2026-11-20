@@ -38,7 +38,7 @@ async def test_member_checks_a_file_and_sees_matches_with_people_names(client, i
     await log.record(t.id, SynthesisEntry("varsayilan", None, "Varsayılan", "studio", "u-acme", 12, 4_100))
     await log.record(t.id, SynthesisEntry("varsayilan", None, "Varsayılan", "api", "ivr", 12, 3_900))
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     r = await client.post("/voice/detect", headers=CSRF, files={"file": ("a.mp3", b"ID3", "audio/mpeg")})
     assert r.status_code == 200, r.text
     body = r.json()
@@ -62,5 +62,5 @@ async def test_voice_usage_is_for_admins(client, idp, world):
     assert [(u["actor"], u["channel"], u["chars"]) for u in r.json()] == [("u-acme@test", "preview", 7)]
     assert (await client.get(f"/voice/library/{voice}/usage", params={"limit": 500})).status_code == 422
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get(f"/voice/library/{voice}/usage")).status_code == 403

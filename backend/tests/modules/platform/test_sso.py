@@ -203,9 +203,9 @@ async def test_operator_approval_applies_to_keycloak_and_drops_secret(world, svc
     tenant, owner = await _submitted(world, svc, txt)
     assert [r.tenant_slug for r in await ops.queue()] == ["acme"]
     await ops.approve("acme", "ops:nobetci@hisar.test", None)
-    org, rep, mappers, domain = kc.idps["sso-acme"]
-    assert (org, domain) == ("acme", "acme.com.tr")
-    assert rep["config"]["clientSecret"] == "s3cret" and "kc.org.domain" not in rep["config"]   # kurum realm'i (YT1)
+    slug, rep, mappers = kc.idps["sso-acme"]
+    assert slug == "acme"                                                   # kurumun realm'ine (YT1)
+    assert rep["config"]["clientSecret"] == "s3cret" and "kc.org.domain" not in rep["config"]
     assert rep["trustEmail"] and rep["config"]["pkceEnabled"] == "true"
     assert {m["config"]["user.attribute"] for m in mappers} == {"email", "idp_groups"}
     cfg = (await svc.view(owner)).config
@@ -238,9 +238,11 @@ async def test_unreadable_metadata_leaves_request_pending(world, svc, txt, ops, 
 
 # --- giriş -----------------------------------------------------------------------------------------------------
 
-def _sso_claims(subject, email, alias="sso-acme", groups=()):
-    return IdentityClaims(subject, email, True, ("acme",), idp_session_id=f"sid-{subject}",
-                          id_token=f"idtok-{subject}", idp_alias=alias, idp_groups=tuple(groups))
+def _sso_claims(tenant, subject, email, alias="sso-acme", groups=()):
+    """Kurumun sağlayıcısıyla kurum realm'inden giriş (YT1): realm'in kurum iddiası ve varsayılan üye izinleri."""
+    return IdentityClaims(subject, email, True, idp_session_id=f"sid-{subject}",
+                          id_token=f"idtok-{subject}", idp_alias=alias, idp_groups=tuple(groups),
+                          realm=f"t-{tenant.slug}", tenant_id=str(tenant.id), permissions=("conversations.chat.use",))
 
 
 async def _login(world, who):
@@ -263,33 +265,34 @@ async def live(world, svc, txt, ops):
 
 async def test_first_sso_login_joins_as_member_with_mapped_groups(world, live):
     tenant, _ = live
-    assert await _login(world, _sso_claims("kc-ayse", "ayse@acme.com.tr", groups=["Finans", "Diger"])) == tenant.id
+    assert await _login(world, _sso_claims(tenant, "kc-ayse", "ayse@acme.com.tr", groups=["Finans", "Diger"])) == tenant.id
     user = world.users[tenant.id]["kc-ayse"]
     assert user.role is Role.MEMBER and user.groups == ("finans",)
     # sonraki girişte gruplar sağlayıcıdan güncellenir
-    await _login(world, _sso_claims("kc-ayse", "ayse@acme.com.tr", groups=[]))
+    await _login(world, _sso_claims(tenant, "kc-ayse", "ayse@acme.com.tr", groups=[]))
     assert world.users[tenant.id]["kc-ayse"].groups == ()
     assert any(a == "user.sso_joined" for _, a, _, _ in world.audit)
 
 
 async def test_sso_login_refused_outside_domain_or_when_disabled(world, live):
     tenant, owner = live
-    assert await _login(world, _sso_claims("kc-x", "x@baska.com")) is None          # alan dışı e-posta
+    assert await _login(world, _sso_claims(tenant, "kc-x", "x@baska.com")) is None          # alan dışı e-posta
     assert "kc-x" not in world.users[tenant.id]
-    assert await _login(world, _sso_claims("kc-y", "y@acme.com.tr", alias="sso-yok")) is None   # bilinmeyen kurum
+    assert await _login(world, _sso_claims(tenant, "kc-y", "y@acme.com.tr", alias="sso-yok")) is None   # bilinmeyen kurum
     svc = SsoService(world, FakeTxt(), FakeResolver(), keycloak_public_url="https://k", realm="hisar")
     await svc.set_enabled(owner, False)
-    assert await _login(world, _sso_claims("kc-z", "z@acme.com.tr")) is None
+    assert await _login(world, _sso_claims(tenant, "kc-z", "z@acme.com.tr")) is None
 
 
 async def test_member_of_other_tenant_is_not_moved_by_sso(world, live):
+    tenant, _ = live
     other = world.add_tenant("baska")
     world.add_user(other, "kc-iki")
-    assert await _login(world, _sso_claims("kc-iki", "iki@acme.com.tr")) is None
+    assert await _login(world, _sso_claims(tenant, "kc-iki", "iki@acme.com.tr")) is None
     assert "kc-iki" in world.users[other.id]
 
 
 async def test_sso_join_respects_user_limit(world, live):
     tenant, _ = live
     world.users_per_tenant = len(world.users[tenant.id])
-    assert await _login(world, _sso_claims("kc-fazla", "fazla@acme.com.tr")) is None
+    assert await _login(world, _sso_claims(tenant, "kc-fazla", "fazla@acme.com.tr")) is None

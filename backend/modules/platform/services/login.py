@@ -72,7 +72,7 @@ class LoginService:
             slug = await self._resolve(address)
             if slug:
                 realm = realm_of_slug(slug)
-                # Alan adı kurumun canlı SSO'suysa doğrudan kurumun sağlayıcısına (kurum realm'inde organizasyon yok)
+                # Alan adı kurumun canlı SSO'suysa doğrudan kurumun sağlayıcısına (kurum realm'inde, kc_idp_hint)
                 if self._resolve_sso is not None and await self._resolve_sso(address) == slug:
                     idp_hint = idp_alias(slug)
         login = LoginState.new(next_path, realm)

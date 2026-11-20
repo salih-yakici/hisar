@@ -5,7 +5,7 @@ from hisar_core.identity import Role
 from hisar_core.limits import Limit
 from modules.platform.contract import TenantStatus
 from modules.platform.services.provisioning import ProvisioningService
-from tests.portal_api.fakes import FakeLock, FakeOrgs, FakeTeams, FakeWorld, notices
+from tests.portal_api.fakes import FakeLock, FakeTeams, FakeTenantRealms, FakeWorld, notices
 
 CAPACITY = {Limit.ACTIVE_TENANTS: 2}
 
@@ -17,13 +17,13 @@ def world():
 
 @pytest.fixture
 def parts():
-    return FakeOrgs(), FakeTeams(), FakeLock()
+    return FakeTenantRealms(), FakeTeams(), FakeLock()
 
 
 @pytest.fixture
 def svc(world, parts):
-    orgs, teams, lock = parts
-    return ProvisioningService(world, world, orgs, teams, lock, CAPACITY)
+    realms, teams, lock = parts
+    return ProvisioningService(world, world, realms, teams, lock, CAPACITY)
 
 
 def _applicant(world, slug="kurum"):
@@ -33,16 +33,16 @@ def _applicant(world, slug="kurum"):
 
 
 async def test_approve_provisions_everything(svc, world, parts):
-    orgs, teams, _ = parts
+    realms, teams, _ = parts
     t = _applicant(world)
     result = await svc.approve("kurum", "op")
     assert result.status is TenantStatus.ACTIVE
-    assert world.org_ids[t.id] == "org-kurum" and "kc-kurum" in orgs.members["org-kurum"]
-    assert world.team_ids[t.id] == "team-kurum"
+    assert realms.realms["kurum"] == t.id and world.team_ids[t.id] == "team-kurum"
     owner = next(iter(world.users[t.id].values()))
     # Onay e-postası etkinleşmeyle aynı transaction'da kuyrukta (H17); gönderimi bildirim işi yapar
     assert notices(world) == [("tenant_approved", str(t.id), str(owner.id))]
     assert [a[1] for a in world.audit] == ["tenant.approved", "tenant.activated"]
+    assert world.audit[-1][3]["realm"] == "t-kurum"
 
 
 async def test_capacity_full_keeps_application_pending(svc, world):
@@ -55,30 +55,18 @@ async def test_capacity_full_keeps_application_pending(svc, world):
 
 
 async def test_failure_midway_then_resume_without_duplicates(svc, world, parts):
-    orgs, teams, _ = parts
+    realms, teams, _ = parts
     t = _applicant(world)
     teams.fail_next = True
     with pytest.raises(AppError):
         await svc.approve("kurum", "op")
     assert world.tenants[t.id].status is TenantStatus.PROVISIONING   # yarıda kaldı, işaretli
-    assert world.org_ids[t.id] == "org-kurum"                         # organizasyon kimliği hemen kayıtta (Ö2)
+    assert len(realms.users) == 1                                     # sahip hesabı realm'de açıldı
 
     assert [a[1] for a in world.audit if a[1].startswith("tenant.")][-1] == "tenant.provisioning_failed"  # Z12
     result = await svc.resume("kurum", "op")
     assert result.status is TenantStatus.ACTIVE
-    assert (orgs.create_calls, teams.create_calls) == (1, 1)          # kopya kaynak yok
-
-
-async def test_foreign_org_with_same_alias_is_not_adopted(svc, world, parts):
-    """Ö2: aynı kısa adlı, başka kayda ait ya da elle açılmış organizasyon körce benimsenmez."""
-    orgs, _, _ = parts
-    orgs.orgs["kurum"], orgs.owner["kurum"], orgs.members["org-yabanci"] = "org-yabanci", None, set()
-    t = _applicant(world)
-    with pytest.raises(AppError) as exc:
-        await svc.approve("kurum", "op")
-    assert exc.value.code == "identity_conflict"
-    assert world.tenants[t.id].status is TenantStatus.PROVISIONING
-    assert t.id not in world.org_ids and orgs.members["org-yabanci"] == set()   # üye eklenmedi
+    assert (len(realms.users), teams.create_calls) == (1, 1)          # kopya kaynak yok
 
 
 async def test_approve_on_provisioning_also_resumes(svc, world, parts):
@@ -174,50 +162,27 @@ async def test_approval_applies_team_rate_limits(svc, world, parts):
 
 async def test_zero_capacity_means_unlimited(world, parts):
     """active_tenants = 0 → sınırsız (karar 2026-10-06); >0 tavan olarak kalır."""
-    orgs, teams, lock = parts
-    svc = ProvisioningService(world, world, orgs, teams, lock, {Limit.ACTIVE_TENANTS: 0})
+    realms, teams, lock = parts
+    svc = ProvisioningService(world, world, realms, teams, lock, {Limit.ACTIVE_TENANTS: 0})
     for i in range(5):
         _applicant(world, f"kurum-{i}")
         assert (await svc.approve(f"kurum-{i}", "op")).status is TenantStatus.ACTIVE
 
 
-class FakeRealms:
-    """Kurum realm'leri (YT1): realm başına e-posta → kimlik; e-posta gönderimleri sayılır."""
-    def __init__(self, fail_after_user=False):
-        self.realms, self.users, self.emails, self.fail = {}, {}, [], fail_after_user
-
-    async def ensure(self, slug, tenant_id, display_name):
-        self.realms[slug] = tenant_id
-        return []
-
-    async def ensure_user(self, slug, email, roles):
-        key = (slug, email)
-        self.users.setdefault(key, (f"t-{slug}-{len(self.users)}", roles))
-        return self.users[key][0], True             # parola henüz belirlenmedi
-
-    async def send_setup_email(self, slug, subject):
-        if self.fail:
-            self.fail = False
-            raise AppError("identity_unavailable", 502, "Kimlik sağlayıcıya ulaşılamıyor")
-        self.emails.append((slug, subject))
-
-
-async def test_realm_path_creates_realm_owner_and_moves_subject(world, parts):
-    orgs, teams, lock = parts
-    realms = FakeRealms()
-    svc = ProvisioningService(world, world, orgs, teams, lock, CAPACITY, realms=realms)
+async def test_realm_creates_owner_and_moves_subject(svc, world, parts):
+    realms, _, _ = parts
     t = _applicant(world)
     assert (await svc.approve("kurum", "op")).status is TenantStatus.ACTIVE
     subject, roles = realms.users[("kurum", next(iter(world.users[t.id].values())).email)]
     assert realms.realms["kurum"] == t.id and roles == ("rol:owner",)
     assert list(world.users[t.id]) == [subject]                 # kimlik kurum realm'indeki hesaba taşındı
-    assert realms.emails == [("kurum", subject)] and orgs.members == {}     # organizasyon yolu kullanılmadı
+    assert realms.emails == [("kurum", subject)]
 
 
-async def test_realm_path_resume_resends_setup_email_until_password_set(world, parts):
-    orgs, teams, lock = parts
-    realms = FakeRealms(fail_after_user=True)
-    svc = ProvisioningService(world, world, orgs, teams, lock, CAPACITY, realms=realms)
+async def test_resume_resends_setup_email_until_password_set(world, parts):
+    _, teams, lock = parts
+    realms = FakeTenantRealms(fail_after_user=True)
+    svc = ProvisioningService(world, world, realms, teams, lock, CAPACITY)
     _applicant(world)
     with pytest.raises(AppError):
         await svc.approve("kurum", "op")                         # hesap açıldı, e-posta gönderilemedi

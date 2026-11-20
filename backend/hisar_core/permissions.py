@@ -196,7 +196,7 @@ def expand(perms: Iterable[str]) -> frozenset[str]:
 
 
 def permissions_for_role(role: str | None) -> frozenset[str]:
-    """Sistem rolünün varsayılan izinleri (geçiş: veritabanındaki rolden; YT1'de belirteçten gelir)."""
+    """Sistem rolünün varsayılan izinleri (realm şablonundaki bileşik rol; belirteç taşımayan kimlikler)."""
     if not role:
         return frozenset()
     return expand(p.value for p, info in CATALOG.items() if role in info.roles)

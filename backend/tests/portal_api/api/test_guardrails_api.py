@@ -106,7 +106,7 @@ async def test_member_cannot_read_change_or_preview(client, idp, world):
     """Kurallar `platform.guardrails.view` (TL 2026-11-18: üye görmez)."""
     t = await _setup(client, idp, world)
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get("/guardrails")).status_code == 403
     assert (await client.put("/guardrails", json=_body(), headers=CSRF)).status_code == 403
     r = await client.post("/guardrails/preview", json={"settings": _body(), "text": "x"}, headers=CSRF)

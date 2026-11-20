@@ -61,7 +61,7 @@ async def test_ticket_for_voice_enabled_published_assistant(client, idp, world):
     a = await _assistant(client)
     assert a["definition"]["voice"]["voice"] == "ebru"
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     r = await client.post("/voice/agent/sessions", headers=CSRF, json={"assistant_id": a["id"]})
     assert r.status_code == 200, r.text
     body = r.json()

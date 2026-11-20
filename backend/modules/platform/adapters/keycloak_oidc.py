@@ -36,7 +36,7 @@ class KeycloakOIDC:
         client_secret: str,
         redirect_uri: str,
         post_logout_uri: str,
-        scope: str = "openid email profile organization",
+        scope: str = "openid email profile",
         prompt: str | None = None,
         client_assertion: Callable[[dict], Awaitable[str]] | None = None,
     ) -> None:
@@ -127,7 +127,6 @@ class KeycloakOIDC:
             subject=claims["sub"],
             email=claims.get("email", ""),
             email_verified=bool(claims.get("email_verified", False)),
-            org_aliases=tuple(claims.get("organization") or ()),
             idp_session_id=claims.get("sid"),
             id_token=id_token,
             roles=tuple((claims.get("realm_access") or {}).get("roles") or ()),

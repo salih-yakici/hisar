@@ -51,8 +51,8 @@ GET  /auth/me                   → {email, email_verified, tenant|null, role|nu
 
 `/auth/me` portalın yönlendirme kararı içindir: kiracı yok + başvuru yok →
 başvuru formu; başvuru `pending_approval` → bekleme ekranı; başvuru `active` ama
-oturumda kiracı yok → portal `/auth/login`'e gider (Keycloak oturumu açık olduğu
-için parola sorulmaz, yeni token organizasyonu taşır); kiracı var → panel.
+oturumda kiracı yok → portal `/auth/login?email=…` ile kurumun realm'ine gider (sahip hesabı orada; parola
+belirleme e-postasıyla). Başvuru realm'iyle (`hisar`) açılan oturum kurum oturumu olmaz; kiracı var → panel.
 
 `next` yalnızca göreli yol kabul eder (açık yönlendirme yok).
 
@@ -69,7 +69,7 @@ POST /signup   {company_name, slug}  → 201 {tenant_id, slug, status: "pending_
 GET  /signup                         → kendi başvurunun durumu | 404
 ```
 
-`slug`: `^[a-z][a-z0-9-]{2,30}$` (Keycloak organizasyon kısa adı olur, değişmez).
+`slug`: `^[a-z][a-z0-9-]{2,30}$` (kurumun Keycloak realm'i `t-<slug>` olur, değişmez).
 `company_name`: 2–120 karakter, NFKC'ye normalize edilir, boşluklar sadeleşir
 (CR/LF dahil); kontrol ve biçim karakterleri (sıfır genişlikli, yön çevirici)
 reddedilir. Ayrılmış kısa adlar (`admin`, `api`, `auth`, `hisar`, `hisar-*`, `www`
@@ -1125,7 +1125,6 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `sso_not_submitted` | 409 | Onay bekleyen SSO isteği yok |
 | `sso_changed` | 409 | Kurum isteği inceleme sırasında değiştirdi (Keycloak'a uygulanan eski hâl; yeniden onay) |
 | `sso_metadata_unreadable` | 422 | Keycloak meta veri adresini okuyamadı |
-| `identity_conflict` | 409 | Keycloak'ta organizasyon yok ya da sağlayıcı kaydedilemedi |
 | `central_term_exists` | 409 | Merkezi sözlükte aynı yazılış var (harf duyarsız; ikisi de harf duyarlıysa harfleri farklı olabilir) |
 
 ### portal-api hata kodları

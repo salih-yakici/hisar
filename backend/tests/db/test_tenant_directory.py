@@ -37,7 +37,7 @@ async def test_trigger_projects_inserts_and_updates(app_sessions, app_engine, te
 
     async with tenant_session(app_sessions, tid) as s:                   # operatör akışı: geçerli geçişler (0016)
         for sql in ("UPDATE tenants SET status = 'provisioning' WHERE id = :t",
-                    "UPDATE tenants SET idp_org_id = 'org-x' WHERE id = :t",
+                    "UPDATE tenants SET litellm_team_id = 'team-x' WHERE id = :t",
                     "UPDATE tenants SET status = 'active' WHERE id = :t"):
             await s.execute(text(sql), {"t": tid})
 

@@ -45,7 +45,7 @@ async def test_signup_insert_cannot_choose_status_or_bindings(app):
 async def test_operator_flow_writes_still_work(app):
     tid = await _signup(app)
     assert await _run(app, tid, "UPDATE tenants SET status = 'provisioning' WHERE id = :t") == 1
-    assert await _run(app, tid, "UPDATE tenants SET idp_org_id = 'org-o4', litellm_team_id = :m WHERE id = :t",
+    assert await _run(app, tid, "UPDATE tenants SET litellm_team_id = :m WHERE id = :t",
                       m=f"team-{tid}") == 1
     for to in ("active", "suspended", "active"):
         assert await _run(app, tid, "UPDATE tenants SET status = :to WHERE id = :t", to=to) == 1

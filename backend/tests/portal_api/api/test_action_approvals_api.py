@@ -25,7 +25,7 @@ def _action(t, world, approvers=(), **kw):
 
 
 async def _as(client, idp, subject):
-    await sign_in(client, idp, claims(subject, "acme"))
+    await sign_in(client, idp, claims(subject))
 
 
 async def test_request_then_other_admin_approves(client, idp, world):

@@ -27,6 +27,5 @@ class AccessService:
             subject=session.subject,
             role=user.role,
             groups=user.groups,
-            # Kurum realm'iyle girişte izinler Keycloak'tan (belirteç; ANAYASA §7.18), yoksa rolden (geçiş)
-            permissions=frozenset(session.permissions) if session.realm else None,
+            permissions=frozenset(session.permissions),     # Keycloak belirtecinden (ANAYASA §7.18)
         )

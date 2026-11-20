@@ -24,8 +24,8 @@ def world():
 
 
 @pytest.fixture
-def idp():
-    return FakeIdP()
+def idp(world):
+    return FakeIdP(world)          # kurum üyesi kurum realm'inden girer (YT1)
 
 
 @pytest.fixture
@@ -48,15 +48,28 @@ async def _login(auth, idp, who, next_path="/x"):
 async def test_login_binds_tenant_from_membership(auth, idp, sessions, world):
     acme = world.add_tenant("acme")
     world.add_user(acme, "u1")
-    sid, next_path = await _login(auth, idp, claims("u1"))         # organizasyon talebi yok
+    sid, next_path = await _login(auth, idp, claims("u1"))
     assert next_path == "/x"
-    assert sessions.data[sid].tenant_id == acme.id
+    session = sessions.data[sid]
+    assert session.tenant_id == acme.id and session.realm == "t-acme" and session.permissions   # izinler belirteçten
 
 
-async def test_org_claim_alone_grants_no_membership(auth, idp, sessions, world):
-    """ADR-015 / security Z11: token'daki organizasyon kiracıya sokmaz; ilk girişte üye oluşmaz."""
+async def test_application_realm_login_opens_no_tenant_session(world, sessions):
+    """ANAYASA §15.29: başvuru realm'iyle (`hisar`) giren kurum üyesi kurum oturumu almaz; yalnızca başvuru."""
     acme = world.add_tenant("acme")
-    sid, _ = await _login(auth, idp, claims("yabanci", "acme"))
+    world.add_user(acme, "u1", role=Role.OWNER)
+    idp = FakeIdP()                                                  # kurum realm'i değil
+    auth = LoginService(SingleRealm(idp), sessions, FakeLoginStateStore(), FakeRateLimiter(), 100,
+                        TenantMembership(world, world))
+    sid, _ = await _login(auth, idp, claims("u1"))
+    assert (sessions.data[sid].tenant_id, sessions.data[sid].permissions) == (None, ())
+    assert world.audit == []
+
+
+async def test_non_member_gets_no_tenant(auth, idp, sessions, world):
+    """ADR-015 / security Z11: üye olmayan kiracıya girmez; ilk girişte üye oluşmaz."""
+    acme = world.add_tenant("acme")
+    sid, _ = await _login(auth, idp, claims("yabanci"))
     assert sessions.data[sid].tenant_id is None
     assert "yabanci" not in world.users[acme.id]
 
@@ -64,7 +77,7 @@ async def test_org_claim_alone_grants_no_membership(auth, idp, sessions, world):
 async def test_existing_role_kept_on_login(auth, idp, world):
     acme = world.add_tenant("acme")
     world.add_user(acme, "u1", role=Role.OWNER)
-    await _login(auth, idp, claims("u1", "acme"))
+    await _login(auth, idp, claims("u1"))
     assert world.users[acme.id]["u1"].role is Role.OWNER
 
 

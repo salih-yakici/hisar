@@ -1,8 +1,9 @@
 """1.1.3 bitti kriteri, uçtan uca ve gerçek bileşenlerle (ADR-014):
 
-Keycloak kayıt formu → Mailpit doğrulama bağlantısı → POST /signup → operatör onayı
-(gerçek Keycloak org + LiteLLM takımı + onay e-postası) → yeniden giriş → /tenants/me.
-İki kiracı: her biri yalnızca kendini görür.
+Başvuru realm'inde kayıt formu → Mailpit doğrulama bağlantısı → POST /signup → operatör onayı (gerçek kurum
+realm'i + sahip hesabı + LiteLLM takımı + onay e-postası) → kurum realm'inin parola belirleme e-postası → kurum
+realm'inden giriş → /tenants/me. İki kiracı: her biri yalnızca kendini görür. Başvuru realm'indeki oturum kurum
+oturumu olmaz (ANAYASA §15.29).
 """
 import asyncio
 import re
@@ -15,9 +16,10 @@ from apps.ops_api.cli import build_provisioning
 from apps.portal_api.config import get_ops_settings as get_settings
 from apps.portal_api.main import create_app
 from hisar_core.db import make_engine
+from hisar_core.org_token import realm_of_slug
 
 from .db_helpers import drop_tenant, fresh_client_ip
-from .keycloak_helpers import Browser, admin_client, mailpit_link
+from .keycloak_helpers import Browser, admin_client, browser_login, mailpit_link, tenant_realms
 
 pytestmark = pytest.mark.live
 CSRF = {"X-Hisar-CSRF": "1"}
@@ -70,10 +72,30 @@ async def _onboard(app, slug: str) -> dict:
     return who
 
 
+async def _set_password(email: str, slug: str, password: str) -> None:
+    """Kurum realm'inin parola belirleme e-postası (onayda sahibe gider): bağlantı → yeni parola."""
+    browser = Browser(CALLBACK)
+    try:
+        page = await browser.open(await mailpit_link(email, f"/realms/{realm_of_slug(slug)}/"))
+        for _ in range(4):
+            if isinstance(page, dict) or "kc-passwd-update-form" in page.text:
+                break
+            proceed = re.search(r'href="([^"]*(?:action-token|login-actions)[^"]*)"', page.text)
+            if not proceed:
+                break
+            page = await browser.open(proceed.group(1).replace("&amp;", "&"))
+        if not isinstance(page, dict) and "kc-passwd-update-form" in page.text:
+            await browser.submit(page, "kc-passwd-update-form", {"password-new": password, "password-confirm": password})
+    finally:
+        await browser.close()
+
+
 async def _relogin(who: dict) -> None:
-    """Keycloak oturumu açık: parola sorulmadan yeni token organizasyonu taşır (docs/03)."""
-    authorize = (await who["client"].get("/auth/login")).headers["location"]
-    await _callback(who["client"], await who["browser"].open(authorize))
+    """Kurum bulma (e-posta) → kurum realm'i: sahip hesabı orada, parolasını e-postadaki bağlantıyla belirler."""
+    await _set_password(who["email"], who["slug"], who["password"])
+    authorize = (await who["client"].get("/auth/login", params={"email": who["email"]})).headers["location"]
+    assert f"/realms/{realm_of_slug(who['slug'])}/" in authorize
+    await _callback(who["client"], await browser_login(authorize, who["email"], who["password"], CALLBACK))
 
 
 async def _cleanup(made: list[dict]) -> None:
@@ -85,9 +107,8 @@ async def _cleanup(made: list[dict]) -> None:
         for who in made:
             for u in (await admin.get("/users", params={"email": who["email"], "exact": "true"})).json():
                 await admin.delete(f"/users/{u['id']}")
-            for o in (await admin.get("/organizations", params={"search": who["slug"]})).json():
-                if o.get("alias") == who["slug"]:
-                    await admin.delete(f"/organizations/{o['id']}")
+            async with httpx.AsyncClient(timeout=20) as http:
+                await tenant_realms(http).delete(who["slug"])
             ids = [t["team_id"] for t in teams if (t.get("metadata") or {}).get("tenant_id") == who.get("tenant_id")]
             if ids:
                 await llm.post("/team/delete", json={"team_ids": ids})
@@ -122,7 +143,7 @@ async def test_signup_approval_login_two_tenants():
                 assert tenant.status == "active"
                 assert "onaylandı" in (await mailpit_link_subject(who["email"]))
 
-                # onaydan sonra eski oturum: başvuru "active", kiracı henüz bağlı değil
+                # başvuru realm'indeki oturum kurum oturumu olmaz: başvuru "active", kiracı bağlı değil
                 assert (await who["client"].get("/auth/me")).json()["signup"]["status"] == "active"
                 await _relogin(who)
 

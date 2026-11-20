@@ -14,7 +14,6 @@ CREATE TABLE tenants (
   slug          text UNIQUE NOT NULL,
   status        text NOT NULL DEFAULT 'pending_approval',
                 -- pending_approval | provisioning | active | suspended | rejected (ADR-014)
-  idp_org_id    text UNIQUE,                    -- Keycloak Organization id (ADR-013)
   litellm_team_id text UNIQUE,                  -- kiracının LiteLLM takımı (bütçe, anahtarlar)
   requested_by  text,                           -- başvuranın Keycloak `sub`'ı
   requester_email text,                         -- operatör onayında alan adı görünür (Z10)
@@ -107,7 +106,6 @@ CREATE TABLE tenant_directory (          -- RLS YOK; hisar_app doğrudan okuyama
   tenant_id     uuid PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,
   slug          text UNIQUE NOT NULL,
   status        text NOT NULL,
-  idp_org_id    text UNIQUE,
   requested_by  text,
   created_at    timestamptz NOT NULL,
   name          text,                    -- kurum adı (Z10: kör onay yok)
@@ -151,24 +149,18 @@ kuralını (ADR-015) e-posta tekilliği taşır, ihlal `user_in_other_tenant`.
 
 `users` üzerindeki tetikleyici (SECURITY DEFINER) besler; elle yazılmaz.
 `tenant_for_subject(sub)` → `(tenant_id, status)`, yalnızca `active`,
-`provisioning`, `suspended` kiracılar. Girişte kiracı buradan çözülür.
+`provisioning`, `suspended` kiracılar. Girişte kiracı buradan çözülür; kurum oturumu yalnızca kurum realm'inden
+açılır ve realm'in kurum iddiası (`tenant_id`) üyelikle uyuşmalıdır (başvuru realm'i `hisar` kurum oturumu açmaz).
 
-Aşağıdaki organizasyon notu SSO içindir; üyeliği belirlemez.
-
-Keycloak'ın `organization` talebi organizasyon **kısa adlarının** listesidir
-(`["acme"]`). Organizasyon kısa adı = kiracı `slug`'ı; ikisi de değiştirilemez.
-`idp_org_id` yönetim API'si çağrıları için saklanır; kurulumda organizasyon açılır açılmaz yazılır. Organizasyon
-Keycloak'ta `hisar_tenant_id` özniteliği taşır; aynı kısa adlı ama bu kuruma ait olmayan organizasyon benimsenmez
-(`identity_conflict`, Ö2).
+Kurumun Keycloak bağı kısa addan türer: realm `t-<slug>` (kısa ad değiştirilemez). Ayrı kimlik tutulmaz;
+başvuru realm'indeki organizasyon düzeni ve `tenants.idp_org_id` göç 0102 ile kalktı (ANAYASA §15.29).
 
 Operatör aracı (`make tenant-*`) dizini **`hisar_ops`** rolüyle okur
 (`OPS_DATABASE_URL`): bu rol yalnızca `tenant_directory`'yi görür, kiracı
 tablolarına hiç yetkisi yoktur (security 2. tur Ö3 — `hisar_ro` her tabloyu okur
 ve `app.tenant_id`'yi ayarlayabildiği için tüm kiracı verisini görebilirdi).
-Uygulama rolüne listeleme fonksiyonu verilmez. Bir kullanıcı birden fazla
-organizasyondaysa giriş `multiple_tenants` ile reddedilir (kiracı seçici ileride).
-*(ADR-015: üyelik `users`'tan çözülür; bir kullanıcı tek kiracıda olduğu için bu
-durum oluşmaz.)*
+Uygulama rolüne listeleme fonksiyonu verilmez. *(ADR-015: üyelik `users`'tan çözülür; bir kişi tek kiracıda
+olduğu için çoklu kurum durumu oluşmaz.)*
 
 ## İndeksler
 
@@ -210,12 +202,12 @@ yazmalarının sütunlarına dokunur:
 ```sql
 REVOKE INSERT, UPDATE, DELETE ON tenants FROM hisar_app;
 GRANT INSERT (id, name, slug, requested_by, requester_email) ON tenants TO hisar_app;   -- kayıt
-GRANT UPDATE (status, idp_org_id, litellm_team_id, slug) ON tenants TO hisar_app;       -- operatör akışı
+GRANT UPDATE (status, litellm_team_id, slug) ON tenants TO hisar_app;                   -- operatör akışı
 ```
 
 `tenants_app_guard` tetikleyicisi (sahip `hisar_owner` ve süper kullanıcı dışındaki herkes için; göç 0097) yeni kurumu `pending_approval` dışında açtırmaz;
 durum geçişleri provisioning_service ile aynıdır (pending_approval → provisioning | rejected, provisioning →
-active, active ↔ suspended); `idp_org_id` / `litellm_team_id` yalnızca `provisioning` sırasında, kısa ad yalnızca
+active, active ↔ suspended); `litellm_team_id` yalnızca `provisioning` sırasında, kısa ad yalnızca
 retten sonra (`~reddedildi~`) değişir. SQL enjeksiyonu ya da hatalı kod onaysız kurum açamaz, takımı başka kuruma
 bağlayamaz, kurumu (ve CASCADE ile verisini) silemez.
 

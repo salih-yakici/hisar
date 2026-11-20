@@ -34,5 +34,5 @@ async def test_admin_designs_voice_member_cannot(client, idp, world):
     bad = await client.post("/voice/design", headers=CSRF, json={"candidate_id": ids[1], "name": "X", "gender": "?"})
     assert bad.status_code == 422
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.post("/voice/design/candidates", headers=CSRF, json={})).status_code == 403

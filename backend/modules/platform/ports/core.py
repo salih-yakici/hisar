@@ -158,8 +158,8 @@ class UserRepository(Protocol):
         """Owner satırlarını işlem sonuna dek kilitler, sayıyı döner (son owner yarışı, Y4)."""
         ...
 
-    async def touch_login(self, subject: str, email: str, permissions: frozenset[str] | None = None) -> User | None:
-        """Giriş anını (ve kurum realm'iyle girişte belirteçteki etkin izinleri) yazar. Satır yoksa OLUŞTURMAZ:
+    async def touch_login(self, subject: str, email: str, permissions: frozenset[str]) -> User | None:
+        """Giriş anını ve belirteçteki etkin izinleri (izdüşüm) yazar. Satır yoksa OLUŞTURMAZ:
         üyelik yalnızca davetle (ADR-015)."""
         ...
 
@@ -175,8 +175,6 @@ class TenantRepository(Protocol):
         """Koşullu durum geçişi; mevcut durum izinli değilse False (yarış yok)."""
         ...
 
-    async def set_idp_org(self, org_id: str) -> None: ...
-    async def idp_org(self) -> str | None: ...
     async def release_slug(self) -> None:
         """Reddedilen başvurunun kısa adını serbest bırakır (Z10)."""
         ...

@@ -47,9 +47,9 @@ async def test_only_owner_sees_conversation_not_even_admin(client, idp, world):
     t = await _setup(client, idp, world)
     col = await _collection(client, "Genel", [])
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     cid = (await _ask(client, f"/collections/{col['id']}/chat", "Özel sorum"))["conversation_id"]
-    await sign_in(client, idp, claims("u-acme", "acme"))                     # aynı kurumun yöneticisi
+    await sign_in(client, idp, claims("u-acme"))                     # aynı kurumun yöneticisi
     assert (await client.get(f"/conversations/{cid}")).status_code == 404
     assert (await client.get("/conversations", params={"collection_id": col["id"]})).json() == []
     assert (await client.delete(f"/conversations/{cid}", headers=CSRF)).status_code == 404

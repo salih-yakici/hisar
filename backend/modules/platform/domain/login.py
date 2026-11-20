@@ -40,7 +40,6 @@ class IdentityClaims:
     subject: str
     email: str
     email_verified: bool
-    org_aliases: tuple[str, ...]
     idp_session_id: str | None = None    # Keycloak `sid`: arka kanal çıkışında eşleşme (Z2)
     id_token: str = ""                   # çıkışta id_token_hint (Z3); tarayıcıya verilmez
     roles: tuple[str, ...] = ()          # realm rolleri (operatör konsolu: platform-operator, ADR-029)

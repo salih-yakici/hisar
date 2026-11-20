@@ -44,6 +44,6 @@ async def test_member_cannot_read_and_unknown_assistant(client, idp, world, mcp_
     _, a = await _assistant(client, world, mcp_gw, resolver, t)
     assert (await client.get("/assistants/00000000-0000-0000-0000-000000000000/dependencies")).status_code == 404
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     for url in (f"/assistants/{a['id']}/dependencies", "/assistants/dependency-issues"):
         assert (await client.get(url)).json()["error"]["code"] == "forbidden"

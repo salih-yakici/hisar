@@ -325,10 +325,9 @@ Geçişte ağ ayarı değiştiği için yığın bir kez bütünüyle durdurulup
 
 ### Kurum realm'ine taşıma yedeği (YT1 §6)
 
-`make kc-migrate-realms` her hesabı silmeden önce `infra/backups/kc-migrate-<zaman>.jsonl`'a yazar: e-posta, ad, federe
-bağlantı gibi **kişisel veri düz metindir** (parola özeti yok). Dosya yalnızca geri alma içindir: geri alma
-(`make kc-restore-realms`) hesabı aynı kimlikle geri koyar ama parolayı geri getiremez (kişi parolasını yeniden
-belirler). Taşıma doğrulanınca yedek sunucudan çevrimdışı ortama alınır, sunucudan silinir.
+Taşıma 2026-11'de bitti, araç kaldırıldı (ANAYASA §15.29). Sunucuda kalan `infra/backups/kc-migrate-*.jsonl`
+dosyaları **düz metin kişisel veri** içerir (e-posta, ad, federe bağlantı; parola özeti yok): çevrimdışı ortama
+alınır, sunucudan silinir.
 
 ### Ters proxy kuralları (security Z11, Ö12)
 
@@ -364,7 +363,7 @@ olan bir dosyadan okur.
 Realm'de kullanıcı ve yönetim olayları açık (`eventsEnabled`, `adminEventsEnabled`,
 ayrıntılı, 90 gün). 1.9'da izleme kurulurken alarm:
 
-- `hisar-admin`'in onay akışı (organizasyon oluşturma, üye ekleme) **dışındaki** her işlem
+- `hisar-admin`'in her işlemi (2026-11-20'den beri kod kullanmaz; istemci kaldırılana dek beklenmeyen olay)
 - Başvuru realm'inde toplu kullanıcı güncellemesi (davet ve rol işleri kurum realm'lerinde, YT1)
 - **Kimlik sağlayıcı (IdP) oluşturma/değiştirme** ve IdP mapper'ları (security Y9)
 - client scope, protocol mapper, kimlik doğrulama akışı, realm ayarı değişiklikleri

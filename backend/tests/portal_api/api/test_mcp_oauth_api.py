@@ -126,7 +126,7 @@ async def test_state_is_single_use_and_bound_to_the_user(client, idp, world, mcp
     r = await client.post("/mcp/oauth/start", json={"connection_id": body["id"]}, headers=CSRF)
     state = parse_qs(urlsplit(r.json()["authorize_url"]).query)["state"][0]
     world.add_user(t, "u-baska", role=Role.ADMIN)
-    await sign_in(client, idp, claims("u-baska", "acme"))
+    await sign_in(client, idp, claims("u-baska"))
     r = await client.get("/mcp/oauth/callback", params={"state": state, "code": "c"})
     assert r.headers["location"] == "/?account=error&code=mcp_oauth_state_invalid"      # başkasının akışı
     assert mcp_gw.__dict__.get("user_tokens", {}) == {}
@@ -150,7 +150,7 @@ async def test_member_links_only_approved_connection_by_slug(client, idp, world,
     body = await _connect(client, USER_MODE)
     await _link(client, body["id"])
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     r = await client.post("/mcp/oauth/start", json={"connection_slug": body["slug"]}, headers=CSRF)
     assert r.status_code == 404                                                   # bekleyen: üyeye görünmez
     catalog = client._transport.app.state.mcp_catalog  # type: ignore[attr-defined]
@@ -228,7 +228,7 @@ async def test_my_links_counts_and_revoke_all(client, idp, world, mcp_gw, resolv
     catalog = client._transport.app.state.mcp_catalog  # type: ignore[attr-defined]
     await McpService(world, mcp_gw, resolver, catalog).review(t.id, UUID(body["id"]), True, "operator:test")
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     mine = (await client.get("/mcp/my-links")).json()
     assert [(m["slug"], m["linked_at"]) for m in mine] == [(body["slug"], None)]
     await _link(client, body["id"], code="uye")
@@ -236,7 +236,7 @@ async def test_my_links_counts_and_revoke_all(client, idp, world, mcp_gw, resolv
     assert mine[0]["linked_at"] and "token" not in str(mine)
     r = await client.post(f"/mcp/connections/{body['id']}/oauth/revoke-all", headers=CSRF)
     assert r.status_code == 403
-    await sign_in(client, idp, claims("u-acme", "acme"))
+    await sign_in(client, idp, claims("u-acme"))
     listed = {c["id"]: c for c in (await client.get("/mcp/connections")).json()}
     assert listed[body["id"]]["linked_users"] == 2
     r = await client.post(f"/mcp/connections/{body['id']}/oauth/revoke-all", headers=CSRF)

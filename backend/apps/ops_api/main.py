@@ -39,7 +39,6 @@ async def _sync_models(http: httpx.AsyncClient, ops_engine) -> None:
 def create_ops_app(http_transport: httpx.AsyncBaseTransport | None = None, sync_models: bool = True) -> FastAPI:
     settings = get_ops_settings()
     missing = [n for n, v in (("KC_OPS_CLIENT_SECRET", settings.kc_ops_client_secret),
-                              ("KC_ADMIN_CLIENT_SECRET", settings.kc_admin_client_secret),
                               ("OPS_DATABASE_URL", settings.ops_database_url),
                               ("OPS_REDIS_URL", settings.ops_redis_url),
                               ("LITELLM_MASTER_KEY", settings.litellm_master_key)) if not v]

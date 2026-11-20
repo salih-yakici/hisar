@@ -4,7 +4,7 @@
 #   bash ~/hisar/infra/host/update.sh --tam 2>&1 | tee ~/hisar-guncelle.log      # her şeyi yeniden kur
 #   bash ~/hisar/infra/host/update.sh --temiz 2>&1 | tee ~/hisar-guncelle.log    # BÜTÜN VERİ SİLİNİR
 # Etkilenen kip (host/etkilenen.py): değişen dosyalara göre uygulama / portal / izleme / Langfuse / model ve kısıt
-# senkronu. HER güncellemede atlanmaz: .env, yedek, çekirdek (make up), veritabanı göçleri, Keycloak ve koruma
+# senkronu. HER güncellemede atlanmaz: .env, yedek, çekirdek (make up), veritabanı göçleri, Keycloak, koruma
 # ve kurum realm senkronu, kasa kurulumu (kök belirteci varsa), şifreli kayıt denetimi, güvenlik duvarı, denetimler.
 # Tanınmayan dosya değiştiyse kendiliğinden tam güncelleme.
 # Üretim ayarları (alan adları, SMTP, WAF, sertifika) .env'de kalır, yeniden sorulmaz. Sır ekrana basılmaz.

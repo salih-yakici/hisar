@@ -107,7 +107,7 @@ async def test_member_cannot_and_other_tenant_cannot_see(client, idp, world):
     c = (await client.post("/mcp/api/connections", json={**BASE, "source": {"kind": "openapi", "spec_text": SPEC}},
                            headers=CSRF)).json()
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     r = await client.post("/mcp/api/preview", json={"kind": "openapi", "spec_text": SPEC}, headers=CSRF)
     assert r.json()["error"]["code"] == "forbidden"
     await _setup(client, idp, world, slug="globex")

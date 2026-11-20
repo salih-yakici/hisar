@@ -37,7 +37,7 @@ async def test_new_assistant_is_draft_until_published(client, idp, world, assist
                          headers=CSRF)
     assert r.json()["error"]["code"] == "assistant_not_published"
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get("/assistants")).json() == []                   # üye taslağı görmez
 
 
@@ -95,7 +95,7 @@ async def test_member_cannot_publish_or_change_rules(client, idp, world, assista
     t = await _setup(client, idp, world)
     a = await _create(client, [], publish=False)
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     for r in (await client.post(f"/assistants/{a['id']}/publish", json={"note": "x"}, headers=CSRF),
               await client.get(f"/assistants/{a['id']}/versions"),
               await client.put("/tenants/me/publish-rules", json={"require_eval": True}, headers=CSRF)):

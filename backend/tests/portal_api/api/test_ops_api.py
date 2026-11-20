@@ -22,12 +22,12 @@ from ..fakes import (
     FakeIdP,
     FakeLock,
     FakeLoginStateStore,
-    FakeOrgs,
     FakeRateLimiter,
     FakeResolver,
     FakeSessionStore,
     FakeSsoIdentity,
     FakeTeams,
+    FakeTenantRealms,
     FakeUsageSource,
     FakeWorld,
 )
@@ -42,7 +42,7 @@ class FakeOpsDirectory:
         self._w, self._teams = world, teams
 
     async def list(self, status=None):
-        return [{"tenant_id": t.id, "slug": t.slug, "status": t.status.value, "name": t.name, "idp_org_id": None,
+        return [{"tenant_id": t.id, "slug": t.slug, "status": t.status.value, "name": t.name,
                  "requester_email_domain": "kurum.test", "created_at": datetime(2026, 10, 1, tzinfo=UTC)}
                 for t in self._w.tenants.values() if status is None or t.status is status]
 
@@ -113,7 +113,7 @@ async def client(parts, monkeypatch):
     from apps.ops_api import dependencies as deps
     from apps.portal_api.config import get_ops_settings
 
-    for name in ("KC_OPS_CLIENT_SECRET", "KC_ADMIN_CLIENT_SECRET", "LITELLM_MASTER_KEY"):
+    for name in ("KC_OPS_CLIENT_SECRET", "LITELLM_MASTER_KEY"):
         monkeypatch.setenv(name, "test")
     monkeypatch.setenv("OPS_DATABASE_URL", "postgresql+psycopg://x:y@localhost:1/x")
     monkeypatch.setenv("OPS_REDIS_URL", "redis://ops:x@localhost:1/0")
@@ -124,7 +124,7 @@ async def client(parts, monkeypatch):
     world, teams, idp, sessions = parts
     app = create_ops_app(sync_models=False)
     auth = LoginService(SingleRealm(idp), sessions, FakeLoginStateStore(), FakeRateLimiter(), 10, OperatorOnly())
-    provisioning = ProvisioningService(world, world, FakeOrgs(), teams, FakeLock(),
+    provisioning = ProvisioningService(world, world, FakeTenantRealms(), teams, FakeLock(),
                                        {Limit.ACTIVE_TENANTS: 50})
     keys = FakeApiKeyGateway()
     keys.month_spend = 10.0
@@ -181,7 +181,7 @@ class FakeGateProbe:
 
 
 def _operator(roles=("platform-operator",), amr=("pwd", "otp")) -> IdentityClaims:
-    return IdentityClaims("kc-op", "nobetci@hisar.test", True, (), idp_session_id="sid-op", id_token="idtok-op",
+    return IdentityClaims("kc-op", "nobetci@hisar.test", True, idp_session_id="sid-op", id_token="idtok-op",
                           roles=roles, amr=amr)
 
 

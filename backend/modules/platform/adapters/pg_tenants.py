@@ -50,10 +50,6 @@ class PgTenantRepository:
         )
         return result.rowcount == 1
 
-    async def set_idp_org(self, org_id: str) -> None:
-        await self._s.execute(text("UPDATE tenants SET idp_org_id = :o WHERE id = :t"),
-                              {"t": self._tenant_id, "o": org_id})
-
     async def release_slug(self) -> None:
         tenant = await self.get()
         if tenant is not None:
@@ -63,11 +59,6 @@ class PgTenantRepository:
     async def set_litellm_team(self, team_id: str) -> None:
         await self._s.execute(text("UPDATE tenants SET litellm_team_id = :m WHERE id = :t"),
                               {"t": self._tenant_id, "m": team_id})
-
-    async def idp_org(self) -> str | None:
-        return (await self._s.execute(
-            text("SELECT idp_org_id FROM tenants WHERE id = :t"), {"t": self._tenant_id}
-        )).scalar_one_or_none()
 
     async def litellm_team(self) -> str | None:
         return (await self._s.execute(

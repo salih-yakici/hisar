@@ -29,7 +29,7 @@ async def test_member_cannot_see_usage_and_range_validated(client, idp, world):
     r = await client.get("/usage", params={"start": "2026-10-05", "end": "2026-10-01"})
     assert r.json()["error"]["code"] == "validation_error"
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get("/usage")).json()["error"]["code"] == "forbidden"
     assert CSRF  # GET'te CSRF gerekmez
 
@@ -87,7 +87,7 @@ async def test_assistant_health_is_contentless_named_and_admin_only(client, idp,
     assert body["recent_errors"][0]["request_id"] == "ab" * 16 and body["retention_days"] == 90
 
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get("/usage/assistant-health")).json()["error"]["code"] == "forbidden"
 
 
@@ -116,5 +116,5 @@ async def test_usage_patterns_activity_channels_topics_events_admin_only(client,
     assert isinstance(body["events"], list)
 
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert (await client.get("/usage/patterns")).json()["error"]["code"] == "forbidden"

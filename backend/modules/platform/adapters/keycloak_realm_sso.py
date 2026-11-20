@@ -1,6 +1,6 @@
 """SsoIdentityAdmin'in kurum realm'i uygulaması (YT1, ADR-034 + ADR-092): kurumun kimlik sağlayıcısı kendi realm'inde.
 
-Organizasyon yok: alan adına göre yönlendirmeyi portal yapar (`kc_idp_hint`, göç 0100). Sağlayıcı `hideOnLogin`;
+Alan adına göre yönlendirmeyi portal yapar (`kc_idp_hint`, göç 0100). Sağlayıcı `hideOnLogin`;
 parola / davetle giren üyeler sürer. Yönetim kimliği realm'i açan `hisar-provisioner` (KeycloakRealms).
 İlk sağlayıcı girişi realm'de hesap açar; kuruma üyelik portalda alan adı ve kısıt denetimiyle verilir
 (TenantMembership); varsayılan rol `rol:member`.
@@ -29,9 +29,9 @@ class KeycloakRealmSso:
                            "Sağlayıcının meta veri adresi okunamadı; adresi ve erişimi kontrol et")
         return {k: str(v) for k, v in body.items()}
 
-    async def ensure_idp(self, org_alias: str, representation: dict, mappers: list[dict], domain: str) -> None:
-        """`org_alias` = kurumun kısa adı (realm). Var olan sağlayıcı güncellenir, eşleyiciler yeniden yazılır."""
-        slug, alias = org_alias, representation["alias"]
+    async def ensure_idp(self, slug: str, representation: dict, mappers: list[dict]) -> None:
+        """`slug` = kurumun kısa adı (realm). Var olan sağlayıcı güncellenir, eşleyiciler yeniden yazılır."""
+        alias = representation["alias"]
         path = f"/identity-provider/instances/{alias}"
         current = await self._call(slug, "GET", path, ok=(200, 404))
         if current.status_code == 200:
@@ -44,5 +44,5 @@ class KeycloakRealmSso:
         for m in mappers:
             await self._call(slug, "POST", f"{path}/mappers", json=m)
 
-    async def remove_idp(self, org_alias: str, idp_alias: str, domain: str) -> None:
-        await self._call(org_alias, "DELETE", f"/identity-provider/instances/{idp_alias}", ok=(204, 404))
+    async def remove_idp(self, slug: str, idp_alias: str) -> None:
+        await self._call(slug, "DELETE", f"/identity-provider/instances/{idp_alias}", ok=(204, 404))

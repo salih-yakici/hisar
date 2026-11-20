@@ -17,6 +17,8 @@ from pathlib import Path
 import httpx
 import pytest
 
+from hisar_core.org_token import realm_of_slug
+
 from .conftest import PASSWORD
 from .keycloak_helpers import Browser, admin_client, browser_login
 
@@ -61,7 +63,7 @@ async def _fresh_login_budget():
 
 
 async def _sign_in(client: httpx.AsyncClient, email: str) -> None:
-    r = await client.get("/auth/login")
+    r = await client.get("/auth/login", params={"email": email})        # kurum realm'i (YT1)
     r = await client.get("/auth/callback", params=await browser_login(r.headers["location"], email, PASSWORD))
     assert r.status_code == 302, r.text
 
@@ -72,7 +74,7 @@ async def test_keycloak_logout_revokes_portal_session(portal_server, two_tenants
         await _sign_in(client, a["email"])
         assert (await client.get("/tenants/me")).status_code == 200
 
-        admin = await admin_client()
+        admin = await admin_client(realm_of_slug(a["slug"]))
         assert (await admin.post(f"/users/{a['uid']}/logout")).status_code == 204   # tüm oturumları kapat
         await admin.aclose()
 
@@ -90,10 +92,10 @@ async def test_portal_logout_ends_keycloak_session_without_prompt(portal_server,
     portal_url = get_portal_settings().portal_url
     browser = Browser(f"{API}/auth/callback", stop_at=(portal_url,))
     async with httpx.AsyncClient(base_url=API) as client:
-        r = await client.get("/auth/login")
+        r = await client.get("/auth/login", params={"email": a["email"]})
         page = await browser.open(r.headers["location"])
-        page = await browser.submit(page, "kc-form-login", {"username": a["email"]})
-        result = await browser.submit(page, "kc-form-login", {"password": PASSWORD, "credentialId": ""})
+        result = await browser.submit(page, "kc-form-login",
+                                      {"username": a["email"], "password": PASSWORD, "credentialId": ""})
         assert (await client.get("/auth/callback", params=result)).status_code == 302
 
         logout_url = (await client.post("/auth/logout", headers={"X-Hisar-CSRF": "1"})).json()["logout_url"]
@@ -103,7 +105,7 @@ async def test_portal_logout_ends_keycloak_session_without_prompt(portal_server,
         assert isinstance(page, dict) and page.get("stopped_at", "").startswith(portal_url), page
 
         # Keycloak oturumu kapandı: yeni giriş parola sorar (SSO ile sessizce girmez)
-        r = await client.get("/auth/login")
+        r = await client.get("/auth/login", params={"email": a["email"]})
         page = await browser.open(r.headers["location"])
         assert not isinstance(page, dict), "Keycloak oturumu açık kaldı (parola sorulmadan girildi)"
         assert "kc-form-login" in page.text

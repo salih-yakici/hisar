@@ -1,4 +1,4 @@
-"""platform modülünün operatör tarafı bağımlılıkları (ADR-029): Keycloak organizasyon / kimlik sağlayıcı yönetimi,
+"""platform modülünün operatör tarafı bağımlılıkları (ADR-029): kurum realm'leri ve kimlik sağlayıcı yönetimi,
 LiteLLM takımları ve anahtarları, kiracılar arası dizin, onay kilidi, kullanıcı daveti, MCP onay kuyruğu."""
 from __future__ import annotations
 
@@ -11,17 +11,6 @@ from modules.platform.contract import (
     TenantStatus,
 )
 from modules.platform.domain.billing import Billing
-
-
-class OrganizationAdmin(Protocol):
-    """Keycloak Organizations — hepsi idempotent (saga adımları, ANAYASA §5)."""
-
-    async def ensure_org(self, alias: str, name: str, tenant_id: UUID, known: str | None) -> str:
-        """Kısa adla bulur, yoksa kuruma bağlı oluşturur; organizasyon id'sini döner. Var olan organizasyon yalnızca
-        bu kurumunsa (kayıttaki `known` ya da organizasyondaki kurum kimliği) benimsenir, değilse identity_conflict."""
-        ...
-
-    async def ensure_member(self, org_id: str, user_id: str) -> None: ...
 
 
 class TenantRealms(Protocol):
@@ -54,44 +43,20 @@ class TenantRealms(Protocol):
         """Sistem rolü olan hesaplar: `sub` → rol; `roles` en yetkiliden başlar (çakışmada o kazanır)."""
         ...
 
-    async def remove(self, slug: str, subject: str) -> None: ...
-
-    async def import_user(self, slug: str, representation: dict) -> None:
-        """Hesabı kimliğiyle (`id`) içeri alır (Keycloak kısmi içe aktarma; taşıma, YT1 §6)."""
-        ...
-
-    async def identity_providers(self, slug: str) -> set[str]:
-        """Realm'deki kimlik sağlayıcı takma adları (federe bağlantı yalnızca sağlayıcı varsa taşınır)."""
-        ...
-
-
-class LegacyIdentityUsers(Protocol):
-    """Başvuru realm'indeki (`hisar`) eski kurum hesapları — yalnızca taşıma (YT1 §6), ops-api."""
-
-    async def export_user(self, subject: str) -> dict | None:
-        """Hesabın temsili (federe bağlantılarla); yoksa None. Parola özeti yönetim API'sinden gelmez."""
-        ...
-
-    async def delete_user(self, subject: str) -> None: ...
-
-    async def restore_user(self, representation: dict) -> None:
-        """Yedekten aynı kimlikle geri alma (kısmi içe aktarma)."""
-        ...
-
 
 class SsoIdentityAdmin(Protocol):
     """Kurum kimlik sağlayıcısı kurumun Keycloak realm'inde (ADR-034, YT1) — yalnızca ops-api; hepsi idempotent.
-    `org_alias` kurumun kısa adıdır (realm `t-<kısa ad>`)."""
+    `slug` kurumun kısa adıdır (realm `t-<kısa ad>`)."""
 
     async def import_idp_config(self, slug: str, protocol: str, metadata_url: str) -> dict[str, str]:
         """Keycloak meta veri adresini okur, sağlayıcı ayarını döner; okunamazsa AppError."""
         ...
 
-    async def ensure_idp(self, org_alias: str, representation: dict, mappers: list[dict], domain: str) -> None:
-        """Sağlayıcıyı kurar ya da günceller, eşleyicileri yeniler, organizasyona bağlar, alanı doğrulanmış ekler."""
+    async def ensure_idp(self, slug: str, representation: dict, mappers: list[dict]) -> None:
+        """Sağlayıcıyı kurum realm'ine kurar ya da günceller, eşleyicileri yeniler."""
         ...
 
-    async def remove_idp(self, org_alias: str, idp_alias: str, domain: str) -> None: ...
+    async def remove_idp(self, slug: str, idp_alias: str) -> None: ...
 
 
 class TeamAdmin(Protocol):

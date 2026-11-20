@@ -14,7 +14,7 @@ PDF = b"%PDF-1.7\n" + b"x" * 200
 async def _admin(client, idp, world, slug="acme", role=Role.ADMIN, groups=()):
     t = world.add_tenant(slug)
     world.add_user(t, f"u-{slug}", role=role, groups=groups)
-    await sign_in(client, idp, claims(f"u-{slug}", slug))
+    await sign_in(client, idp, claims(f"u-{slug}"))
     return t
 
 
@@ -63,7 +63,7 @@ async def test_member_reads_only_visible_and_cannot_write(client, idp, world):
     hukuk = await _collection(client, "Hukuk", ["hukuk"])
     await _collection(client, "Genel")
     world.add_user(t, "u-uye", role=Role.MEMBER)
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     assert [c["name"] for c in (await client.get("/collections")).json()] == ["Genel"]
     r = await client.get(f"/collections/{hukuk['id']}/documents")
     assert (r.status_code, r.json()["error"]["code"]) == (404, "not_found")
@@ -113,7 +113,7 @@ async def test_document_content_sections_follow_group_rules(client, idp, world, 
     assert len(body["sections"]) == 1 and body["truncated"] is True
     monkeypatch.undo()
     world.add_user(t, "u-uye", role=Role.MEMBER)                                   # grup dışı üye
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     body = (await client.get(f"/documents/{doc['id']}/content")).json()
     assert [s["content"] for s in body["sections"]] == ["On dört gün."]
     assert (await client.get("/documents/00000000-0000-0000-0000-000000000000/content")).status_code == 404

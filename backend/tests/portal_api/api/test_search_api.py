@@ -28,7 +28,7 @@ async def test_member_searches_with_own_groups_and_hidden_is_404(client, idp, wo
     gizli = await _collection(client, "Hukuk", ["hukuk"])
     genel = await _collection(client, "Genel")
     world.add_user(t, "u-uye", role=Role.MEMBER, groups=("ik",))
-    await sign_in(client, idp, claims("u-uye", "acme"))
+    await sign_in(client, idp, claims("u-uye"))
     r = await client.post(f"/collections/{gizli['id']}/search", json={"query": "fesih"}, headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (404, "not_found")
     r = await client.post(f"/collections/{genel['id']}/search", json={"query": "fesih"}, headers=CSRF)
