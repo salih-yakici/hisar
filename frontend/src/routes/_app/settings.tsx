@@ -22,6 +22,8 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
 import { useMe } from "@/features/auth/hooks/use-me"
 import type { Perm } from "@/lib/permissions"
+import { GroupsPanel } from "@/features/access/components/groups-panel"
+import { RolesPanel } from "@/features/access/components/roles-panel"
 import { MyMemory } from "@/features/memory/components/my-memory"
 import { TaskLimits } from "@/features/tasks/components/task-limits"
 import { TaskOrg } from "@/features/tasks/components/task-org"
@@ -159,7 +161,7 @@ function SettingsPage() {
             </ul>
           </nav>
           <div className="flex min-w-0 flex-col gap-6">
-            <Section section={section} perms={perms} />
+            <Section section={section} perms={perms} email={me.email} />
           </div>
         </div>
       )}
@@ -167,7 +169,7 @@ function SettingsPage() {
   )
 }
 
-function Section({ section, perms }: { section: SettingsSection; perms: readonly string[] }) {
+function Section({ section, perms, email }: { section: SettingsSection; perms: readonly string[]; email: string }) {
   const { t } = useTranslation()
   const allowed = (perm: Perm) => perms.includes(perm)
   const links = SETTINGS.filter((e) => e.section === section && e.to && visibleTo(e, perms))
@@ -211,6 +213,18 @@ function Section({ section, perms }: { section: SettingsSection; perms: readonly
     body = (
       <Anchor id="my-memory">
         <MyMemory />
+      </Anchor>
+    )
+  else if (section === "roles" && allowed("platform.roles.view"))
+    body = (
+      <Anchor id="tenant-roles">
+        <RolesPanel actorPerms={perms} actorEmail={email} />
+      </Anchor>
+    )
+  else if (section === "groups" && allowed("platform.users.view"))
+    body = (
+      <Anchor id="tenant-groups">
+        <GroupsPanel actorPerms={perms} actorEmail={email} />
       </Anchor>
     )
   else if (section === "org" && allowed("platform.sso.view"))

@@ -1,0 +1,182 @@
+import { useState } from "react"
+import { useTranslation } from "react-i18next"
+
+import { EmptyState } from "@/components/shared/empty-state"
+import { ErrorState } from "@/components/shared/error-state"
+import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
+import { StatusBadge } from "@/components/shared/status-badge"
+import { Button } from "@/components/ui/button"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { useGroups, useRoles } from "../hooks/use-access"
+import { canManageGroups, canViewRoles } from "../rules"
+import type { TenantGroup, TenantRole } from "../types"
+import { CreateGroupDialog, DeleteGroupDialog } from "./group-dialogs"
+import { GroupSheet } from "./group-sheet"
+import { AccessChangeNote, RoleName } from "./role-name"
+
+/**
+ * Ayarlar › Gruplar (YT2 K1): kurum realm'inin grupları. Liste `platform.users.view`, değişiklik
+ * `platform.groups.manage`. Grup adı koleksiyon ve asistan erişim listelerinde de geçer.
+ */
+export function GroupsPanel({ actorPerms, actorEmail }: { actorPerms: readonly string[]; actorEmail: string }) {
+  const { t } = useTranslation()
+  const groups = useGroups()
+  const roles = useRoles(canViewRoles(actorPerms))
+  const manage = canManageGroups(actorPerms)
+  const [createOpen, setCreateOpen] = useState(false)
+  // Ad tutulur, grup güncel listeden okunur: rol kaydı sonrası çekmece tazelenmiş grubu görür
+  const [openName, setOpenName] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState<TenantGroup | null>(null)
+  const open = groups.data?.find((g) => g.name === openName) ?? null
+  const createButton = manage ? <Button onClick={() => setCreateOpen(true)}>{t("Grup aç")}</Button> : undefined
+
+  let content
+  if (groups.isPending) content = <LoadingSkeleton rows={4} />
+  else if (groups.isError) content = <ErrorState error={groups.error} onRetry={() => groups.refetch()} />
+  else if (groups.data.length === 0)
+    content = (
+      <EmptyState
+        description={
+          manage
+            ? t("İlk grubunu aç: ekipleri gruplayıp rolü bir kerede ver, koleksiyon erişimini grupla kısıtla.")
+            : t("Kurumda henüz grup yok. Grup açmak için yöneticinden yetki iste.")
+        }
+        action={createButton}
+      />
+    )
+  else
+    content = (
+      <GroupsTable
+        groups={groups.data}
+        roles={roles.data ?? []}
+        manage={manage}
+        onOpen={(g) => setOpenName(g.name)}
+        onDelete={setDeleting}
+      />
+    )
+
+  return (
+    <section className="flex flex-col gap-4" aria-labelledby="groups-title">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex max-w-3xl flex-col gap-1">
+          <h2 id="groups-title" className="text-lg font-semibold">
+            {t("Gruplar")}
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {t(
+              "Gruba verilen roller gruptaki herkese geçer. Bir koleksiyona ya da asistana grup atanırsa onu yalnızca o gruptakiler görür."
+            )}
+          </p>
+          {!manage && <p className="text-sm text-muted-foreground">{t("Grupları yalnızca görüntüleyebilirsin.")}</p>}
+        </div>
+        {groups.data && groups.data.length > 0 && createButton}
+      </div>
+      <AccessChangeNote />
+      {content}
+      {manage && <CreateGroupDialog open={createOpen} onOpenChange={setCreateOpen} />}
+      <GroupSheet
+        group={open}
+        onOpenChange={(o) => !o && setOpenName(null)}
+        actorPerms={actorPerms}
+        actorEmail={actorEmail}
+      />
+      {manage && <DeleteGroupDialog group={deleting} onOpenChange={(o) => !o && setDeleting(null)} />}
+    </section>
+  )
+}
+
+function GroupsTable({
+  groups,
+  roles,
+  manage,
+  onOpen,
+  onDelete,
+}: {
+  groups: TenantGroup[]
+  roles: TenantRole[]
+  manage: boolean
+  onOpen: (g: TenantGroup) => void
+  onDelete: (g: TenantGroup) => void
+}) {
+  const { t } = useTranslation()
+  const actions = (g: TenantGroup) => (
+    <>
+      <Button variant="ghost" size="sm" onClick={() => onOpen(g)}>
+        <span aria-hidden="true">{manage ? t("Üyeler ve roller") : t("Ayrıntı")}</span>
+        <span className="sr-only">{t("“{{name}}” grubunun üyeleri ve rolleri", { name: g.name })}</span>
+      </Button>
+      {manage && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-destructive hover:text-destructive"
+          onClick={() => onDelete(g)}
+        >
+          <span aria-hidden="true">{t("Sil")}</span>
+          <span className="sr-only">{t("“{{name}}” grubunu sil", { name: g.name })}</span>
+        </Button>
+      )}
+    </>
+  )
+  return (
+    <>
+      <ul className="flex flex-col divide-y rounded-lg border bg-card md:hidden" aria-label={t("Gruplar")}>
+        {groups.map((g) => (
+          <li key={g.name} className="flex flex-col gap-2 p-4">
+            <span className="truncate font-mono text-sm" translate="no">
+              {g.name}
+            </span>
+            <div className="flex flex-wrap gap-1">
+              <GroupRoleBadges group={g} roles={roles} />
+            </div>
+            <div className="-ml-2.5 flex flex-wrap gap-1">{actions(g)}</div>
+          </li>
+        ))}
+      </ul>
+      <div className="hidden rounded-lg border bg-card md:block">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("Grup")}</TableHead>
+              <TableHead>{t("Roller")}</TableHead>
+              <TableHead>
+                <span className="sr-only">{t("İşlemler")}</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {groups.map((g) => (
+              <TableRow key={g.name}>
+                <TableCell>
+                  <span className="font-mono" translate="no">
+                    {g.name}
+                  </span>
+                </TableCell>
+                <TableCell className="whitespace-normal">
+                  <span className="flex flex-wrap gap-1">
+                    <GroupRoleBadges group={g} roles={roles} />
+                  </span>
+                </TableCell>
+                <TableCell className="text-right whitespace-nowrap">{actions(g)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </>
+  )
+}
+
+function GroupRoleBadges({ group, roles }: { group: TenantGroup; roles: TenantRole[] }) {
+  const { t } = useTranslation()
+  if (!group.roles.length) return <span className="text-[13px] text-muted-foreground">{t("Rol verilmemiş")}</span>
+  const byKey = new Map(roles.map((r) => [r.key, r]))
+  return group.roles.map((key) => {
+    const role = byKey.get(key)
+    return (
+      <StatusBadge key={key} tone="neutral">
+        {role ? <RoleName role={role} /> : key}
+      </StatusBadge>
+    )
+  })
+}

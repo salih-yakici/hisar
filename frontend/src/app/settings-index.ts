@@ -10,6 +10,8 @@ export const SETTINGS_SECTIONS = [
   { id: "memory", label: k("Belleğim") },
   { id: "tasks", label: k("Görevler") },
   { id: "org", label: k("Kurum") },
+  { id: "roles", label: k("Roller") },
+  { id: "groups", label: k("Gruplar") },
   { id: "integration", label: k("Entegrasyon") },
 ] as const
 
@@ -113,6 +115,22 @@ export const SETTINGS: SettingEntry[] = [
     title: k("Kurumsal giriş (SSO)"),
     description: k("Entra ID, AD FS, Google Workspace ya da Okta ile giriş."),
     keywords: ["sso", "saml", "oidc", "entra", "azure", "okta", "google", "giriş", "login"],
+  },
+  {
+    id: "tenant-roles",
+    perm: "platform.roles.view",
+    section: "roles",
+    title: k("Roller"),
+    description: k("Kurum rolleri ve izinleri; rolü kişiye ya da gruba ver."),
+    keywords: ["roles", "rol", "izin", "permission", "yetki", "rbac", "erişim", "access"],
+  },
+  {
+    id: "tenant-groups",
+    perm: "platform.users.view",
+    section: "groups",
+    title: k("Gruplar"),
+    description: k("Grup aç, üye ekle, gruba rol ver."),
+    keywords: ["groups", "grup", "ekip", "team", "üye", "member", "rol", "role"],
   },
   {
     id: "users",

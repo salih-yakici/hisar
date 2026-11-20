@@ -1,13 +1,17 @@
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { StatusBadge } from "@/components/shared/status-badge"
+import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { canEditUser, canManageUsers, roleLabel } from "../roles"
 import type { User } from "../types"
 import { EditUserButton } from "./edit-user-dialog"
 import { RemoveUserButton } from "./remove-user-dialog"
+import { UserDetailSheet } from "./user-detail-sheet"
 
-/** Sunum. Kişi kendini çıkaramaz (kilitlenmeyi önler); rol/grup düzenleyebilir. */
+/** Sunum. Kişi kendini çıkaramaz (kilitlenmeyi önler); rol/grup düzenleyebilir. `platform.roles.view` taşıyan kişi
+ * ayrıntısında Erişim sekmesini görür (izin → kaynak, YT2). */
 export function UsersTable({
   users,
   actorPerms,
@@ -19,13 +23,23 @@ export function UsersTable({
 }) {
   const { t } = useTranslation()
   const manage = canManageUsers(actorPerms)
+  const canViewAccess = actorPerms.includes("platform.roles.view")
+  const actions = manage || canViewAccess
+  const [detail, setDetail] = useState<User | null>(null)
+  const detailButton = (u: User) =>
+    canViewAccess && (
+      <Button variant="ghost" size="sm" onClick={() => setDetail(u)}>
+        <span aria-hidden="true">{t("Erişim")}</span>
+        <span className="sr-only">{t("{{email}} kişisinin erişimi", { email: u.email })}</span>
+      </Button>
+    )
   const rows = users.map((u) => {
     const self = u.email.toLowerCase() === actorEmail.toLowerCase()
     return { user: u, self, editable: canEditUser(actorPerms, u.role) }
   })
   return (
     <>
-      <UsersList rows={rows} actorPerms={actorPerms} />
+      <UsersList rows={rows} actorPerms={actorPerms} detailButton={detailButton} />
       <div className="hidden rounded-lg border bg-card md:block">
         <Table>
           <TableHeader>
@@ -33,7 +47,7 @@ export function UsersTable({
               <TableHead>{t("E-posta")}</TableHead>
               <TableHead>{t("Rol")}</TableHead>
               <TableHead>{t("Gruplar")}</TableHead>
-              {manage && (
+              {actions && (
                 <TableHead>
                   <span className="sr-only">{t("İşlemler")}</span>
                 </TableHead>
@@ -60,8 +74,9 @@ export function UsersTable({
                       <span className="text-muted-foreground">—</span>
                     )}
                   </TableCell>
-                  {manage && (
+                  {actions && (
                     <TableCell className="text-right whitespace-nowrap">
+                      {detailButton(u)}
                       {editable && <EditUserButton user={u} actorPerms={actorPerms} />}
                       {editable && !self && <RemoveUserButton user={u} />}
                     </TableCell>
@@ -72,6 +87,7 @@ export function UsersTable({
           </TableBody>
         </Table>
       </div>
+      <UserDetailSheet user={detail} onOpenChange={(o) => !o && setDetail(null)} canViewAccess={canViewAccess} />
     </>
   )
 }
@@ -79,7 +95,15 @@ export function UsersTable({
 type Row = { user: User; self: boolean; editable: boolean }
 
 /** Dar ekran (< md): tablo yerine kart listesi; işlemler yatay kaydırmanın arkasında kalmaz. */
-function UsersList({ rows, actorPerms }: { rows: Row[]; actorPerms: readonly string[] }) {
+function UsersList({
+  rows,
+  actorPerms,
+  detailButton,
+}: {
+  rows: Row[]
+  actorPerms: readonly string[]
+  detailButton: (u: User) => React.ReactNode
+}) {
   const { t } = useTranslation()
   return (
     <ul className="flex flex-col divide-y rounded-lg border bg-card md:hidden">
@@ -93,12 +117,11 @@ function UsersList({ rows, actorPerms }: { rows: Row[]; actorPerms: readonly str
             <span className="mr-1">{t(roleLabel(u.role))}</span>
             <Groups groups={u.groups} />
           </div>
-          {editable && (
-            <div className="-ml-2.5 flex gap-1">
-              <EditUserButton user={u} actorPerms={actorPerms} />
-              {!self && <RemoveUserButton user={u} />}
-            </div>
-          )}
+          <div className="-ml-2.5 flex gap-1 empty:hidden">
+            {detailButton(u)}
+            {editable && <EditUserButton user={u} actorPerms={actorPerms} />}
+            {editable && !self && <RemoveUserButton user={u} />}
+          </div>
         </li>
       ))}
     </ul>
