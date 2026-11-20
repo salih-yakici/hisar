@@ -1,4 +1,4 @@
-"""Kurum SSO'su (ADR-034) — saf kurallar: sihirbaz doğrulaması, DNS kanıtı, grup eşlemesi, Keycloak ayarı.
+"""Kurum SSO'su (ADR-034) — saf kurallar: sihirbaz doğrulaması, DNS kanıtı, Keycloak ayarı, grup eşleyicileri.
 
 Akış: kurum sahibi sihirbazı doldurur (taslak) → alan adını DNS TXT ile kanıtlar → gönderir → operatör onaylar,
 ops-api Keycloak'ta kimlik sağlayıcıyı kurar (`live`). Girişte yalnızca Keycloak'ın kendi koyduğu
@@ -6,19 +6,23 @@ ops-api Keycloak'ta kimlik sağlayıcıyı kurar (`live`). Girişte yalnızca Ke
 """
 from __future__ import annotations
 
+import json
 import re
 import secrets
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
 from hisar_core.errors import AppError
 from hisar_core.urls import check_resolved, clean_url
-from modules.platform.contract import normalize_groups
 
 ALIAS_PREFIX = "sso-"
 DNS_LABEL = "_hisar-sso"
-MAX_GROUP_RULES = 50
+# Grup başına SSO değeri (Ayarlar › Gruplar, YT2 K7): girdi doğrulaması — biçim sınırı, iş kısıtı değil
+MAX_GROUP_VALUES = 20
+# Onaylı (Keycloak'a uygulanmış) grup talebi sağlayıcının kendi ayarında: eşleme ekranı, kurumun henüz onaylanmamış
+# taslağıyla değil Keycloak'ta çalışan ayarla yazar; onayda (ops-api) yenilenir
+GROUP_CLAIM_KEY = "hisar.groupClaim"
 _DOMAIN = re.compile(r"^(?=.{3,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 # Herkese açık e-posta alanları kurum alanı olamaz (bir kurum gmail.com'u sahiplenip herkesi yönlendirmesin)
 _PUBLIC_MAIL = frozenset({
@@ -77,7 +81,6 @@ class SsoConfig:
     domain_verified_at: datetime | None
     email_claim: str
     group_claim: str
-    group_map: dict[str, str] = field(default_factory=dict)   # IdP grup değeri → Hisar grubu
     status: SsoStatus = SsoStatus.DRAFT
     live: bool = False
     enabled: bool = True
@@ -198,23 +201,6 @@ def resolved_public(addresses: list[str]) -> None:
                        "Meta veri adresinin alan adı çözülemedi ya da iç bir adrese çözülüyor") from None
 
 
-def clean_group_map(raw: dict[str, str]) -> dict[str, str]:
-    if len(raw) > MAX_GROUP_RULES:
-        raise AppError("validation_error", 422, f"En fazla {MAX_GROUP_RULES} grup eşlemesi")
-    out: dict[str, str] = {}
-    for idp_value, group in raw.items():
-        key = idp_value.strip()
-        if not 1 <= len(key) <= 200:
-            raise AppError("validation_error", 422, "Sağlayıcı grup değeri 1–200 karakter olmalı")
-        out[key] = normalize_groups([group.strip()])[0]
-    return out
-
-
-def mapped_groups(idp_groups: tuple[str, ...], group_map: dict[str, str]) -> tuple[str, ...]:
-    """Sağlayıcının gönderdiği gruplardan eşlenenler (sıralı, tekil). Eşlenmeyen değerler yok sayılır."""
-    return tuple(sorted({group_map[g] for g in idp_groups if g in group_map}))
-
-
 def email_domain(email: str) -> str:
     return email.rsplit("@", 1)[-1].lower() if "@" in email else ""
 
@@ -249,7 +235,7 @@ def idp_representation(slug: str, display_name: str, cfg: SsoConfig, imported: d
     """Keycloak kimlik sağlayıcısı. `imported`: Keycloak'ın meta veri adresinden çıkardığı ayar (import-config).
     E-posta güvenilir (trustEmail): alan adı DNS ile kanıtlandı ve uygulama girişte alanı yeniden denetler."""
     config = {k: str(v) for k, v in imported.items()}
-    config.update({"syncMode": "FORCE", "guiOrder": ""})
+    config.update({"syncMode": "FORCE", "guiOrder": "", GROUP_CLAIM_KEY: cfg.group_claim})
     if cfg.protocol is Protocol.OIDC:
         config.update({"clientId": cfg.client_id or "", "clientAuthMethod": "client_secret_post",
                        "defaultScope": "openid email profile", "pkceEnabled": "true", "pkceMethod": "S256",
@@ -267,15 +253,93 @@ def idp_representation(slug: str, display_name: str, cfg: SsoConfig, imported: d
 
 
 def idp_mappers(slug: str, cfg: SsoConfig) -> list[dict]:
-    """E-posta ve grup talebi → kullanıcı özniteliği. `idp_groups` portal istemcisinde token'a eşlenir."""
-    alias = idp_alias(slug)
+    """E-posta talebi → kullanıcı e-postası. Gruplar grup başına eşleyicide (`group_mappers`, Ayarlar › Gruplar)."""
     if cfg.protocol is Protocol.OIDC:
         kind, key = "oidc-user-attribute-idp-mapper", "claim"
     else:
         kind, key = "saml-user-attribute-idp-mapper", "attribute.name"
-    return [
-        {"name": "email", "identityProviderAlias": alias, "identityProviderMapper": kind,
-         "config": {"syncMode": "FORCE", key: cfg.email_claim, "user.attribute": "email"}},
-        {"name": "groups", "identityProviderAlias": alias, "identityProviderMapper": kind,
-         "config": {"syncMode": "FORCE", key: cfg.group_claim, "user.attribute": "idp_groups"}},
-    ]
+    return [{"name": "email", "identityProviderAlias": idp_alias(slug), "identityProviderMapper": kind,
+             "config": {"syncMode": "FORCE", key: cfg.email_claim, "user.attribute": "email"}}]
+
+
+# --- SSO grup eşlemesi (YT2 K7): Keycloak'ın kendi IdP eşleyicisi ------------------------------------------------
+#
+# OIDC "Advanced Claim to Group" (`oidc-advanced-group-idp-mapper`), SAML "Advanced Attribute to Group"
+# (`saml-advanced-group-idp-mapper`); Keycloak 26.7.5 kaynağında doğrulandı (services/.../broker/oidc/mappers/
+# AdvancedClaimToGroupMapper.java, .../saml/mappers/AdvancedAttributeToGroupMapper.java, AbstractClaimToGroupMapper):
+# - talep / öznitelik dizi ise öğelerden biri eşleşirse uyar (`AbstractClaimMapper.valueEquals` List dalı);
+# - grup yolu `group` ayarında (`ConfigConstants.GROUP`), `findGroupByPath` ile çözülür;
+# - eşleşme listesi `[{key, value}]` JSON'u (`MapperTypeSerializer`); bir eşleyicideki bütün çiftler uymalı (VE) —
+#   bu yüzden değer başına ayrı eşleyici: aynı gruba birden çok eşleyici VEYA'dır (`context.hasMapperAssignedGroup`);
+# - senkron kipi sağlayıcıdan (FORCE): her girişte uyan gruba girer, uymayan eşleyicinin grubundan çıkar — SSO
+#   eşlemesi olan grubun SSO'lu üyeliğini sağlayıcı yönetir.
+
+_GROUP_MAPPERS = {Protocol.OIDC: ("oidc-advanced-group-idp-mapper", "claims", "are.claim.values.regex"),
+                  Protocol.SAML: ("saml-advanced-group-idp-mapper", "attributes", "are.attribute.values.regex")}
+_GROUP_KINDS = {kind: key for kind, key, _ in _GROUP_MAPPERS.values()}
+
+
+@dataclass(frozen=True)
+class SsoLink:
+    """Keycloak'ta çalışan kurum sağlayıcısının grup eşlemesi için gerekeni: protokol ve onaylı grup talebi."""
+
+    protocol: Protocol
+    claim: str
+
+
+@dataclass(frozen=True)
+class GroupSso:
+    """Bir grubun SSO eşlemesi: `available` = kurumun canlı SSO'su Keycloak'ta (değilse eşleme yazılamaz)."""
+
+    available: bool
+    claim: str | None
+    values: tuple[str, ...]
+
+
+def sso_link(idp: dict) -> SsoLink | None:
+    """Keycloak sağlayıcı temsilinden; onaylı grup talebi kaydı yoksa None (eşleme yazılamaz)."""
+    try:
+        protocol = Protocol(idp.get("providerId"))
+    except ValueError:
+        return None
+    claim = (idp.get("config") or {}).get(GROUP_CLAIM_KEY)
+    return SsoLink(protocol, claim) if claim else None
+
+
+def clean_group_values(raw: list[str]) -> tuple[str, ...]:
+    """Sağlayıcının grup değerleri (ör. Entra grup kimliği, AD grup adı): sıralı, tekil."""
+    values = tuple(sorted({v.strip() for v in raw if v.strip()}))
+    if len(values) > MAX_GROUP_VALUES:
+        raise AppError("validation_error", 422, f"Grup başına en fazla {MAX_GROUP_VALUES} SSO değeri")
+    if any(len(v) > 200 or any(ord(c) < 0x20 for c in v) for v in values):
+        raise AppError("validation_error", 422, "SSO değeri en fazla 200 karakter olmalı")
+    return values
+
+
+def is_group_mapper(mapper: dict) -> bool:
+    return mapper.get("identityProviderMapper") in _GROUP_KINDS
+
+
+def mapper_group(mapper: dict) -> str:
+    return str((mapper.get("config") or {}).get("group", "")).removeprefix("/")
+
+
+def group_rules(mappers: list[dict]) -> dict[str, tuple[str, ...]]:
+    """Sağlayıcının eşleyicilerinden grup → SSO değerleri (bizim yazdığımız biçim: eşleyici başına tek çift)."""
+    out: dict[str, set[str]] = {}
+    for m in mappers:
+        if not is_group_mapper(m):
+            continue
+        raw = (m.get("config") or {}).get(_GROUP_KINDS[m["identityProviderMapper"]]) or "[]"
+        pairs = json.loads(raw) if isinstance(raw, str) else raw
+        out.setdefault(mapper_group(m), set()).update(str(p.get("value", "")) for p in pairs if p.get("value"))
+    return {g: tuple(sorted(v)) for g, v in out.items()}
+
+
+def group_mappers(alias: str, link: SsoLink, rules: dict[str, tuple[str, ...]]) -> list[dict]:
+    """Grup başına, değer başına bir eşleyici; senkron kipi sağlayıcıdan (INHERIT → FORCE)."""
+    kind, key, regex = _GROUP_MAPPERS[link.protocol]
+    return [{"name": f"grup:{group}:{i}", "identityProviderAlias": alias, "identityProviderMapper": kind,
+             "config": {"syncMode": "INHERIT", "group": f"/{group}", regex: "false",
+                        key: json.dumps([{"key": link.claim, "value": value}], ensure_ascii=False)}}
+            for group, values in sorted(rules.items()) for i, value in enumerate(values)]

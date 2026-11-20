@@ -6462,6 +6462,60 @@
         "title": "GroupRolesIn",
         "type": "object"
       },
+      "GroupSsoIn": {
+        "properties": {
+          "values": {
+            "description": "Sağlayıcının grup değerleri; grubun eşlemesi bunlar olur",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "title": "GroupSsoIn",
+        "type": "object"
+      },
+      "GroupSsoOut": {
+        "properties": {
+          "available": {
+            "description": "Kurumun canlı SSO'su Keycloak'ta; değilse eşleme yazılamaz",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "claim": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sağlayıcının onaylı grup talebi (eşleşen değerin arandığı talep)",
+            "title": "Claim"
+          },
+          "values": {
+            "description": "Bu talepte değerlerden biri olan SSO girişi gruba girer",
+            "items": {
+              "type": "string"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "available",
+          "claim",
+          "values"
+        ],
+        "title": "GroupSsoOut",
+        "type": "object"
+      },
       "GuardBlocksOut": {
         "properties": {
           "count": {
@@ -11185,13 +11239,6 @@
             "title": "Group Claim",
             "type": "string"
           },
-          "group_map": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Group Map",
-            "type": "object"
-          },
           "has_secret": {
             "title": "Has Secret",
             "type": "boolean"
@@ -11276,7 +11323,6 @@
           "domain_verified",
           "email_claim",
           "group_claim",
-          "group_map",
           "submitted_by",
           "submitted_at",
           "reviewed_at",
@@ -11296,22 +11342,6 @@
           "enabled"
         ],
         "title": "SsoEnabledIn",
-        "type": "object"
-      },
-      "SsoGroupsIn": {
-        "properties": {
-          "group_map": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Group Map",
-            "type": "object"
-          }
-        },
-        "required": [
-          "group_map"
-        ],
-        "title": "SsoGroupsIn",
         "type": "object"
       },
       "SsoIn": {
@@ -20788,6 +20818,94 @@
         "summary": "Set Roles"
       }
     },
+    "/settings/groups/{name}/sso": {
+      "get": {
+        "description": "Grubun SSO eşlemesi: kurum sağlayıcısının grup talebinde bu değerlerden biri olan kişi girişte gruba girer.",
+        "operationId": "get_sso_settings_groups__name__sso_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupSsoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Sso"
+      },
+      "put": {
+        "description": "Eşleme tam olarak `values` olur (boş = eşleme yok). Kişinin bir sonraki SSO girişinde uygulanır.",
+        "operationId": "set_sso_settings_groups__name__sso_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupSsoIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupSsoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Sso"
+      }
+    },
     "/settings/permissions": {
       "get": {
         "operationId": "permissions_settings_permissions_get",
@@ -23160,45 +23278,6 @@
           }
         },
         "summary": "Set Enabled"
-      }
-    },
-    "/tenants/me/sso/groups": {
-      "put": {
-        "description": "Owner/admin: sağlayıcı grubu → Hisar grubu. Onay gerekmez; bir sonraki girişte uygulanır.",
-        "operationId": "set_groups_tenants_me_sso_groups_put",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SsoGroupsIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SsoOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Set Groups"
       }
     },
     "/tenants/me/sso/submit": {

@@ -46,7 +46,6 @@ class IdentityClaims:
     amr: tuple[str, ...] = ()            # kimlik doğrulama yöntemleri (pwd, otp …): ikinci etken denetimi
     # Kurum SSO'su (ADR-034): Keycloak'ın oturum notu — dış sağlayıcı yazamaz; yalnızca bu güvenilir
     idp_alias: str | None = None
-    idp_groups: tuple[str, ...] = ()     # kurum sağlayıcısının grup talebi (eşleme kurumun ayarında)
     # Kurum realm'i (YT1, ADR-092): realm'in sabit kurum iddiası ve hisar-portal izin rolleri (bileşiklerden açılmış)
     realm: str = ""
     tenant_id: str | None = None

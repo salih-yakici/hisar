@@ -4,7 +4,7 @@ import pytest
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.permissions import Perm, permissions_for_role
-from modules.platform.services.realm_members import GroupProjection, RoleProjection, SetupEmails
+from modules.platform.services.realm_members import GroupProjection, RoleProjection, SetupEmails, SsoGroupMigration
 from tests.portal_api.fakes import FakeIdentityUsers, FakeWorld
 
 
@@ -103,3 +103,23 @@ async def test_group_migration_moves_groups_to_keycloak_and_is_rerunnable():
     assert await realm.user_groups("acme", "kc-a") == ("finans", "hukuk")
     assert world.users[t.id]["kc-b"].groups == ("finans", "ik") and world.users[t.id]["kc-yok"].groups == ("arsiv",)
     assert await GroupProjection(world, realm).reconcile(t.id, "acme") == []
+
+
+async def test_sso_group_map_migrates_once_for_live_sso_only():
+    """YT2 K7 (geçiş, ANAYASA §15.30): canlı SSO'lu kurumun uygulamadaki eşlemesi Keycloak'a taşınır ve boşaltılır;
+    canlı olmayanınki taşınamaz, raporlanır ve durur; SSO'suz kurumda iş yok."""
+    from modules.platform.domain.sso import Protocol, Provider, SsoConfig, SsoLink, SsoStatus
+    from tests.portal_api.fakes import FakeSsoIdentity
+    world, idp = FakeWorld(), FakeSsoIdentity()
+    live, draft, none = world.add_tenant("acme"), world.add_tenant("globex"), world.add_tenant("initech")
+    for t, is_live in ((live, True), (draft, False)):
+        world.sso[t.id] = (SsoConfig(Protocol.SAML, Provider.ADFS, "https://adfs.example.com", None, False, "x.com",
+                                     "tok", None, "email", "Group", SsoStatus.APPROVED, live=is_live), None)
+        world.sso_legacy_group_map[t.id] = {"Finans": "finans"}
+    migration = SsoGroupMigration(world, idp)
+    assert await migration.reconcile(live.id, "acme") == ["SSO grup eşlemesi taşındı: 1 değer"]
+    assert idp.migrated == [("acme", SsoLink(Protocol.SAML, "Group"), {"Finans": "finans"})]
+    assert live.id not in world.sso_legacy_group_map and world.audit[-1][1] == "sso.groups_migrated"
+    assert await migration.reconcile(draft.id, "globex") == ["SSO grup eşlemesi taşınamadı (SSO canlı değil): 1 kural"]
+    assert world.sso_legacy_group_map[draft.id] == {"Finans": "finans"}
+    assert await migration.reconcile(none.id, "initech") == []

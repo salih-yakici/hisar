@@ -1,14 +1,23 @@
-"""Ayarlar › Gruplar (YT2 K1): kurum realm'inin grupları, üyeler, gruba kurum rolü. Kurallar serviste."""
+"""Ayarlar › Gruplar (YT2 K1, K7): kurum realm'inin grupları, üyeler, gruba kurum rolü, SSO grup eşlemesi. Kurallar
+serviste."""
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response
 
-from apps.portal_api.api.platform.schemas import GroupCreateIn, GroupOut, GroupRolesIn, UserOut
+from apps.portal_api.api.platform.schemas import (
+    GroupCreateIn,
+    GroupOut,
+    GroupRolesIn,
+    GroupSsoIn,
+    GroupSsoOut,
+    UserOut,
+)
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.platform.users import user_out
 from apps.portal_api.wiring.platform import get_groups_service
 from hisar_core.identity import Principal
 from modules.platform.domain.roles import TenantGroup, TenantRole
+from modules.platform.domain.sso import GroupSso
 from modules.platform.services.groups import GroupsService
 
 router = APIRouter(prefix="/settings/groups")
@@ -60,3 +69,21 @@ async def remove_member(name: str, user_id: UUID, principal: Principal = Depends
 async def set_roles(name: str, body: GroupRolesIn, principal: Principal = Depends(current_principal),
                     svc: GroupsService = Depends(get_groups_service)):
     return group_out(await svc.set_roles(principal, name, body.roles))
+
+
+def sso_out(s: GroupSso) -> GroupSsoOut:
+    return GroupSsoOut(available=s.available, claim=s.claim, values=list(s.values))
+
+
+@router.get("/{name}/sso", response_model=GroupSsoOut)
+async def get_sso(name: str, principal: Principal = Depends(current_principal),
+                  svc: GroupsService = Depends(get_groups_service)):
+    """Grubun SSO eşlemesi: kurum sağlayıcısının grup talebinde bu değerlerden biri olan kişi girişte gruba girer."""
+    return sso_out(await svc.sso(principal, name))
+
+
+@router.put("/{name}/sso", response_model=GroupSsoOut)
+async def set_sso(name: str, body: GroupSsoIn, principal: Principal = Depends(current_principal),
+                  svc: GroupsService = Depends(get_groups_service)):
+    """Eşleme tam olarak `values` olur (boş = eşleme yok). Kişinin bir sonraki SSO girişinde uygulanır."""
+    return sso_out(await svc.set_sso(principal, name, body.values))

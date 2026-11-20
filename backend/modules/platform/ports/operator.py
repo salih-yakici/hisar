@@ -12,6 +12,7 @@ from modules.platform.contract import (
 )
 from modules.platform.domain.billing import Billing
 from modules.platform.domain.roles import AccessSources, TenantGroup, TenantRole
+from modules.platform.domain.sso import SsoLink
 
 
 class TenantRealms(Protocol):
@@ -54,10 +55,15 @@ class SsoIdentityAdmin(Protocol):
         ...
 
     async def ensure_idp(self, slug: str, representation: dict, mappers: list[dict]) -> None:
-        """Sağlayıcıyı kurum realm'ine kurar ya da günceller, eşleyicileri yeniler."""
+        """Sağlayıcıyı kurum realm'ine kurar ya da günceller, eşleyicileri yeniler (var olan grup eşlemesi korunur,
+        yeni protokol / grup talebiyle yeniden yazılır; YT2 K7)."""
         ...
 
     async def remove_idp(self, slug: str, idp_alias: str) -> None: ...
+
+    async def migrate_group_map(self, slug: str, link: SsoLink, legacy: dict[str, str]) -> list[str]:
+        """Geçiş (ANAYASA §15.30): YT2 öncesi uygulamadaki grup eşlemesini Keycloak IdP eşleyicisine taşır."""
+        ...
 
 
 class TeamAdmin(Protocol):
@@ -181,6 +187,17 @@ class RealmGroups(Protocol):
 
     async def group_permissions(self, slug: str, name: str) -> frozenset[str]:
         """Grubun rollerinden gelen etkin izinler."""
+        ...
+
+    async def sso_link(self, slug: str) -> SsoLink | None:
+        """Keycloak'ta çalışan kurum sağlayıcısı (protokol, onaylı grup talebi); yoksa None (YT2 K7)."""
+        ...
+
+    async def group_sso_values(self, slug: str, name: str) -> tuple[str, ...]: ...
+
+    async def set_group_sso_values(self, slug: str, name: str, link: SsoLink | None,
+                                   values: tuple[str, ...]) -> None:
+        """Grubun SSO eşlemesi tam olarak `values` olur; sağlayıcı yokken değer yazmak AppError(sso_not_live)."""
         ...
 
 

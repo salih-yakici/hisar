@@ -14,7 +14,6 @@ import {
   saveSso,
   setQuestionInsights,
   setSsoEnabled,
-  setSsoGroups,
   ssoQueryOptions,
   submitSso,
   tenantQueryOptions,
@@ -89,7 +88,6 @@ function useSsoMutation<TVars>(fn: (vars: TVars) => Promise<Sso | void>) {
 export const useSaveSso = () => useSsoMutation(saveSso)
 export const useVerifySsoDomain = () => useSsoMutation(verifySsoDomain)
 export const useSubmitSso = () => useSsoMutation(submitSso)
-export const useSetSsoGroups = () => useSsoMutation(setSsoGroups)
 export const useSetSsoEnabled = () => useSsoMutation(setSsoEnabled)
 export const useWithdrawSso = () => useSsoMutation(withdrawSso)
 

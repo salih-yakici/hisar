@@ -1,8 +1,8 @@
-"""Kurum SSO sihirbazı (ADR-034): sahibi kurar ve gönderir, yöneticisi görür ve grup eşler. Keycloak'a operatör
-onayıyla ops-api uygular; bu süreçte Keycloak yönetim sırrı yoktur."""
+"""Kurum SSO sihirbazı (ADR-034): sahibi kurar ve gönderir, yöneticisi görür. Keycloak'a operatör onayıyla ops-api
+uygular. Grup eşlemesi grup başına: `/settings/groups/{name}/sso` (YT2 K7)."""
 from fastapi import APIRouter, Depends, Response
 
-from apps.portal_api.api.platform.schemas import SsoEnabledIn, SsoGroupsIn, SsoIn, SsoOut, SsoServiceProviderOut
+from apps.portal_api.api.platform.schemas import SsoEnabledIn, SsoIn, SsoOut, SsoServiceProviderOut
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.schemas import SsoConfigOut
 from apps.portal_api.wiring.platform import get_sso_service
@@ -19,7 +19,7 @@ def config_out(cfg: SsoConfig | None) -> SsoConfigOut | None:
     return SsoConfigOut(protocol=cfg.protocol.value, provider=cfg.provider.value, metadata_url=cfg.metadata_url,
                         client_id=cfg.client_id, has_secret=cfg.has_secret, domain=cfg.domain,
                         domain_verified=cfg.domain_verified, email_claim=cfg.email_claim,
-                        group_claim=cfg.group_claim, group_map=cfg.group_map, submitted_by=cfg.submitted_by,
+                        group_claim=cfg.group_claim, submitted_by=cfg.submitted_by,
                         submitted_at=cfg.submitted_at, reviewed_at=cfg.reviewed_at, review_note=cfg.review_note)
 
 
@@ -55,13 +55,6 @@ async def verify_domain(principal: Principal = Depends(current_principal),
 async def submit(principal: Principal = Depends(current_principal), svc: SsoService = Depends(get_sso_service)):
     """Owner: operatör onayına gönder (alan adı doğrulanmış olmalı)."""
     return _out(await svc.submit(principal))
-
-
-@router.put("/groups", response_model=SsoOut)
-async def set_groups(body: SsoGroupsIn, principal: Principal = Depends(current_principal),
-                     svc: SsoService = Depends(get_sso_service)):
-    """Owner/admin: sağlayıcı grubu → Hisar grubu. Onay gerekmez; bir sonraki girişte uygulanır."""
-    return _out(await svc.set_groups(principal, body.group_map))
 
 
 @router.put("/enabled", response_model=SsoOut)

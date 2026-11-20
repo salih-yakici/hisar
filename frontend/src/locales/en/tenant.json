@@ -36,18 +36,6 @@
   "Alan adı": "Domain",
   "Doğrulanmadı": "Not verified",
   "İstemci kimliği": "Client ID",
-  "Grup eşlemesi": "Group mapping",
-  "Grup eşlemesi kaydedildi. Bir sonraki girişte uygulanır.": "Group mapping saved. It applies at the next sign-in.",
-  "Sağlayıcının gönderdiği grup ({{claim}}) → Fabreon grubu. Eşleme varsa SSO ile girenlerin grupları her girişte buradan gelir; eşleşmeyen gruplar yok sayılır. Entra ID grup kimliği (GUID) gönderir.": "Group sent by the provider ({{claim}}) → Fabreon group. With a mapping, SSO users get their groups from here at every sign-in; unmatched groups are ignored. Entra ID sends group IDs (GUIDs).",
-  "Eşleme yok: SSO ile girenler grupsuz üye olur, grupları Kullanıcılar sayfasından verirsin.": "No mapping: SSO users join without groups; assign groups on the Users page.",
-  "Eşleme kuralları": "Mapping rules",
-  "{{n}}. kural: sağlayıcı grubu": "Rule {{n}}: provider group",
-  "Sağlayıcı grubu": "Provider group",
-  "{{n}}. kural: Fabreon grubu": "Rule {{n}}: Fabreon group",
-  "hisar grubu, ör. finans": "hisar group, e.g. finance",
-  "{{n}}. kuralı sil": "Delete rule {{n}}",
-  "Aynı sağlayıcı grubu iki kez yazılmış. Birini sil.": "The same provider group appears twice. Delete one.",
-  "Her satırda sağlayıcı grubunu ve küçük harf, rakam, - ya da _ içeren bir Fabreon grubunu gir.": "On each row, enter the provider group and a Fabreon group using lowercase letters, digits, - or _.",
   "Kural ekle": "Add rule",
   "Eşlemeyi kaydet": "Save mapping",
   "Sağlayıcı": "Provider",
@@ -179,5 +167,7 @@
   "En çok 10 cümle; sırayla söylenir.": "Up to 10 phrases; spoken in turn.",
   "Yazı:": "Text:",
   "Ses:": "Voice:",
-  "Asistan belgelerde ararken ya da bir sisteme bakarken sohbette durum satırı görünür, sesli görüşmede kısa bir ara cümle söylenir. Varsayılanları kendi ifadelerinle değiştirebilirsin.": "While the assistant searches documents or checks a system, a status line appears in chat and a short filler phrase is spoken in voice calls. You can replace the defaults with your own phrases."
+  "Asistan belgelerde ararken ya da bir sisteme bakarken sohbette durum satırı görünür, sesli görüşmede kısa bir ara cümle söylenir. Varsayılanları kendi ifadelerinle değiştirebilirsin.": "While the assistant searches documents or checks a system, a status line appears in chat and a short filler phrase is spoken in voice calls. You can replace the defaults with your own phrases.",
+  "Sağlayıcının gruplarını Fabreon gruplarına grup başına eşlersin:": "You map the provider's groups to Fabreon groups per group:",
+  "Ayarlar › Gruplar": "Settings › Groups"
 }

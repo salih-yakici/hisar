@@ -2,7 +2,9 @@
 izdüşümdür. Gruba üye ve kurum rolü verilir; kurallar `domain/roles.py`'de (K4: grubun izinlerini taşımayan grubu
 kimseye veremez / alamaz, kendi üyeliğini ve üyesi olduğu grubun rollerini değiştiremez), sınır `tenant_groups_max`
 (K6). Silme (K8): asistan ya da koleksiyon erişim listesinde adı geçen grup silinmez (önce listeden çıkarılır; listeler
-studio ve knowledge'da — sözleşmeyle okunur), kullanılan grup yalnızca onayla. Denetim kaydı `group.*`.
+studio ve knowledge'da — sözleşmeyle okunur), kullanılan grup yalnızca onayla; SSO eşlemesi grupla birlikte kalkar.
+SSO grup eşlemesi (K7): kurum sağlayıcısının grup talebindeki değer → bu grup, Keycloak'ın IdP eşleyicisiyle (girişte
+Keycloak uygular); yalnızca canlı SSO'da, K4 gereği grubun izinlerini taşıyan yazar. Denetim kaydı `group.*`.
 """
 from __future__ import annotations
 
@@ -22,6 +24,7 @@ from modules.platform.domain.roles import (
     require_within,
     role_name,
 )
+from modules.platform.domain.sso import GroupSso, SsoLink, clean_group_values
 from modules.platform.ports import PlatformScope, PlatformUnit, RealmGroups, RealmRoles
 from modules.platform.services.access_projection import AccessProjection
 from modules.platform.services.users import actor_user_id
@@ -65,6 +68,8 @@ class GroupsService:
                                f"Grupta {len(members)} kişi ve {len(group.roles)} rol var",
                                details=[{"field": "members", "issue": str(len(members))},
                                         {"field": "roles", "issue": str(len(group.roles))}])
+            # Eşleyici grup yoluyla bağlı: aynı adla açılacak yeni grup eski SSO eşlemesini devralmasın
+            await self._groups.set_group_sso_values(slug, name, None, ())
             await self._groups.delete_group(slug, name)
             await self._projection.write_subjects(uow, slug, members)
             await uow.audit.append("group.deleted", resource=name, actor_type="user",
@@ -122,6 +127,38 @@ class GroupsService:
                                    detail={"by": actor.subject, "added": sorted(set(wanted) - set(group.roles)),
                                            "removed": sorted(set(group.roles) - set(wanted))})
         return TenantGroup(name, wanted)
+
+    async def sso(self, actor: Principal, name: str) -> GroupSso:
+        actor.require(Perm.SSO_VIEW)
+        async with self._scope(actor.tenant_id) as uow:
+            slug, link = await self._sso_link(uow)
+            await self._get(slug, name)
+        values = await self._groups.group_sso_values(slug, name) if link else ()
+        return GroupSso(link is not None, link.claim if link else None, values)
+
+    async def set_sso(self, actor: Principal, name: str, values: list[str]) -> GroupSso:
+        """Grubun SSO eşlemesi tam olarak `values` olur; kişinin bir sonraki SSO girişinde uygulanır. K4: eşleme
+        gruba üye vermektir — grubun izinlerini taşımayan yazamaz."""
+        actor.require(Perm.SSO_GROUPS)
+        cleaned = clean_group_values(values)
+        async with self._scope(actor.tenant_id) as uow:
+            slug, link = await self._sso_link(uow)
+            await self._get(slug, name)
+            require_can_change_group(actor, await self._groups.group_permissions(slug, name))
+            if link is None:
+                raise AppError("sso_not_live", 409, "Kurumun etkin SSO bağlantısı yok")
+            before = set(await self._groups.group_sso_values(slug, name))
+            await self._groups.set_group_sso_values(slug, name, link, cleaned)
+            await uow.audit.append("group.sso_set", resource=name, actor_type="user",
+                                   user_id=await actor_user_id(uow, actor),
+                                   detail={"by": actor.subject, "added": len(set(cleaned) - before),
+                                           "removed": len(before - set(cleaned))})
+        return GroupSso(True, link.claim, cleaned)
+
+    async def _sso_link(self, uow: PlatformUnit) -> tuple[str, SsoLink | None]:
+        """Kurumun kısa adı ve canlı SSO bağlantısı (uygulamada canlı ve Keycloak'ta kurulu)."""
+        slug, cfg = (await uow.tenants.get()).slug, await uow.sso.get()
+        return slug, (await self._groups.sso_link(slug) if cfg is not None and cfg.live else None)
 
     async def _get(self, slug: str, name: str) -> TenantGroup:
         group = await self._groups.group(slug, name)

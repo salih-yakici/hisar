@@ -180,7 +180,6 @@ class SsoConfigOut(BaseModel):
     domain_verified: bool
     email_claim: str
     group_claim: str
-    group_map: dict[str, str]
     submitted_by: str | None
     submitted_at: datetime | None
     reviewed_at: datetime | None

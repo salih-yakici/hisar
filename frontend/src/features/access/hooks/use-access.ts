@@ -9,6 +9,7 @@ import {
   deleteGroup,
   deleteRole,
   grantRole,
+  groupSsoQueryOptions,
   groupsQueryOptions,
   membersQueryOptions,
   permissionsQueryOptions,
@@ -16,6 +17,7 @@ import {
   revokeRole,
   rolesQueryOptions,
   setGroupRoles,
+  setGroupSso,
   updateRole,
   usersQueryOptions,
 } from "../api"
@@ -28,6 +30,7 @@ export const useRoleAssignments = (key: string | null) =>
   useQuery({ ...assignmentsQueryOptions(key ?? ""), enabled: !!key })
 export const useGroupMembers = (name: string | null) =>
   useQuery({ ...membersQueryOptions(name ?? ""), enabled: !!name })
+export const useGroupSso = (name: string, enabled: boolean) => useQuery({ ...groupSsoQueryOptions(name), enabled })
 
 /** Listede rol başına atama sayısı (kurum rolleri; en çok `tenant_roles_max` istek, önbellekli). */
 export function useAssignmentCounts(keys: string[]) {
@@ -67,3 +70,12 @@ export const useDeleteGroup = () => useAccessMutation(deleteGroup)
 export const useAddMember = () => useAccessMutation(addMember)
 export const useRemoveMember = () => useAccessMutation(removeMember)
 export const useSetGroupRoles = () => useAccessMutation(setGroupRoles)
+
+/** SSO eşlemesi yalnızca o grubun eşlemesini değiştirir (üyelik bir sonraki SSO girişinde, Keycloak'ta). */
+export function useSetGroupSso() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: setGroupSso,
+    onSuccess: (data, { name }) => queryClient.setQueryData(accessKeys.sso(name), data),
+  })
+}

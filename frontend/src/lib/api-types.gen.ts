@@ -2202,6 +2202,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/groups/{name}/sso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sso
+         * @description Grubun SSO eşlemesi: kurum sağlayıcısının grup talebinde bu değerlerden biri olan kişi girişte gruba girer.
+         */
+        get: operations["get_sso_settings_groups__name__sso_get"];
+        /**
+         * Set Sso
+         * @description Eşleme tam olarak `values` olur (boş = eşleme yok). Kişinin bir sonraki SSO girişinde uygulanır.
+         */
+        put: operations["set_sso_settings_groups__name__sso_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/permissions": {
         parameters: {
             query?: never;
@@ -3117,26 +3141,6 @@ export interface paths {
          * @description Owner: etkin SSO'yu kapat / aç (kapalıyken sağlayıcıdan gelen girişler kuruma bağlanmaz).
          */
         put: operations["set_enabled_tenants_me_sso_enabled_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/tenants/me/sso/groups": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Set Groups
-         * @description Owner/admin: sağlayıcı grubu → Hisar grubu. Onay gerekmez; bir sonraki girişte uygulanır.
-         */
-        put: operations["set_groups_tenants_me_sso_groups_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6704,6 +6708,32 @@ export interface components {
              */
             roles: string[];
         };
+        /** GroupSsoIn */
+        GroupSsoIn: {
+            /**
+             * Values
+             * @description Sağlayıcının grup değerleri; grubun eşlemesi bunlar olur
+             */
+            values: string[];
+        };
+        /** GroupSsoOut */
+        GroupSsoOut: {
+            /**
+             * Available
+             * @description Kurumun canlı SSO'su Keycloak'ta; değilse eşleme yazılamaz
+             */
+            available: boolean;
+            /**
+             * Claim
+             * @description Sağlayıcının onaylı grup talebi (eşleşen değerin arandığı talep)
+             */
+            claim: string | null;
+            /**
+             * Values
+             * @description Bu talepte değerlerden biri olan SSO girişi gruba girer
+             */
+            values: string[];
+        };
         /** GuardBlocksOut */
         GuardBlocksOut: {
             /** Count */
@@ -8488,10 +8518,6 @@ export interface components {
             email_claim: string;
             /** Group Claim */
             group_claim: string;
-            /** Group Map */
-            group_map: {
-                [key: string]: string;
-            };
             /** Has Secret */
             has_secret: boolean;
             /** Metadata Url */
@@ -8519,13 +8545,6 @@ export interface components {
         SsoEnabledIn: {
             /** Enabled */
             enabled: boolean;
-        };
-        /** SsoGroupsIn */
-        SsoGroupsIn: {
-            /** Group Map */
-            group_map: {
-                [key: string]: string;
-            };
         };
         /** SsoIn */
         SsoIn: {
@@ -14341,6 +14360,72 @@ export interface operations {
             };
         };
     };
+    get_sso_settings_groups__name__sso_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupSsoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_sso_settings_groups__name__sso_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupSsoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupSsoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     permissions_settings_permissions_get: {
         parameters: {
             query?: never;
@@ -16228,39 +16313,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SsoEnabledIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SsoOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    set_groups_tenants_me_sso_groups_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SsoGroupsIn"];
             };
         };
         responses: {

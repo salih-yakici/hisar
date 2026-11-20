@@ -82,20 +82,6 @@
             "access.token.claim": "false",
             "userinfo.token.claim": "false"
           }
-        },
-        {
-          "name": "idp_groups",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-usermodel-attribute-mapper",
-          "config": {
-            "user.attribute": "idp_groups",
-            "claim.name": "idp_groups",
-            "jsonType.label": "String",
-            "multivalued": "true",
-            "id.token.claim": "true",
-            "access.token.claim": "false",
-            "userinfo.token.claim": "false"
-          }
         }
       ]
     }

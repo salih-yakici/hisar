@@ -30,6 +30,8 @@ class FakeKeycloak:
         self.user_roles: dict[str, set[str]] = {"kc-ali": set(), "kc-ayse": set()}
         self.group_roles: dict[str, set[str]] = {}
         self.calls: list[tuple[str, str]] = []
+        self.idp: dict | None = None                          # kurum sağlayıcısı (IdentityProviderRepresentation)
+        self.idp_mappers: dict[str, dict] = {}                # id → IdentityProviderMapperRepresentation
         for name in (P1, P2, P3):
             self._add_role(name, composite=False)
         self._add_role("rol:member", composite=True)
@@ -156,7 +158,31 @@ class FakeKeycloak:
                     if sub in m:
                         names |= self.group_roles.get(gid, set())
                 return httpx.Response(200, json=[self._brief(n) for n in sorted(self._effective(names))])
+        if rest == "/identity-provider/instances" and method == "POST":
+            self.idp = body
+            return httpx.Response(201)
+        if rest.startswith("/identity-provider/instances/sso-acme"):
+            return self._idp(method, rest.removeprefix("/identity-provider/instances/sso-acme"), body)
         return httpx.Response(500, json={"error": f"beklenmeyen çağrı {method} {rest}"})
+
+    def _idp(self, method: str, tail: str, body) -> httpx.Response:
+        if self.idp is None:
+            return httpx.Response(404, json={"error": "Could not find identity provider"})
+        if tail == "" and method == "PUT":
+            self.idp = body
+            return httpx.Response(204)
+        if tail == "":
+            return httpx.Response(200, json=self.idp)
+        if tail == "/mappers" and method == "GET":
+            return httpx.Response(200, json=list(self.idp_mappers.values()))
+        if tail == "/mappers" and method == "POST":
+            mid = str(uuid.uuid4())
+            self.idp_mappers[mid] = {**body, "id": mid}
+            return httpx.Response(201)
+        if tail.startswith("/mappers/") and method == "DELETE":
+            self.idp_mappers.pop(tail.removeprefix("/mappers/"), None)
+            return httpx.Response(204)
+        return httpx.Response(500, json={"error": f"beklenmeyen çağrı {method} {tail}"})
 
 
 @pytest.fixture
@@ -257,3 +283,31 @@ async def test_access_sources_read_direct_group_and_default_roles(ops, kc):
     assert src.direct == (P1,) and [(g.name, g.roles) for g in src.groups] == [("finans", ("rol:k-a",))]
     assert {"rol:member", "rol:k-a", P1, P2, P3} <= src.effective
     assert src.role_permissions == {"rol:k-a": {P3}, "rol:member": {P1, P2}}
+
+
+async def test_sso_group_mapping_writes_keycloak_advanced_group_mappers(ops, kc):
+    """YT2 K7: grup başına, değer başına bir Keycloak "Advanced Claim to Group" eşleyicisi; sağlayıcının e-posta
+    eşleyicisine ve başka grupların eşleyicisine dokunulmaz; grup talebi sağlayıcının onaylı kaydından."""
+    from modules.platform.domain.sso import SsoLink
+    assert await ops.sso_link("acme") is None                                    # sağlayıcı yok
+    with pytest.raises(AppError) as exc:
+        await ops.set_group_sso_values("acme", "finans", SsoLink("oidc", "groups"), ("x",))
+    assert exc.value.code == "sso_not_live"
+    await ops.set_group_sso_values("acme", "finans", None, ())                   # grup silinirken: sessiz
+    kc.idp = {"alias": "sso-acme", "providerId": "oidc", "config": {"hisar.groupClaim": "groups"}}
+    kc.idp_mappers["e"] = {"id": "e", "name": "email", "identityProviderMapper": "oidc-user-attribute-idp-mapper",
+                           "config": {"claim": "email", "user.attribute": "email"}}
+    link = await ops.sso_link("acme")
+    assert link is not None and link.claim == "groups" and link.protocol == "oidc"
+    await ops.set_group_sso_values("acme", "finans", link, ("Finans", "abc-1"))
+    await ops.set_group_sso_values("acme", "ik", link, ("HR",))
+    mappers = [m for m in kc.idp_mappers.values() if m["name"] != "email"]
+    assert {m["identityProviderMapper"] for m in mappers} == {"oidc-advanced-group-idp-mapper"}
+    finans = sorted((m for m in mappers if m["config"]["group"] == "/finans"), key=lambda m: m["name"])
+    assert [json.loads(m["config"]["claims"]) for m in finans] == [[{"key": "groups", "value": "Finans"}],
+                                                                  [{"key": "groups", "value": "abc-1"}]]
+    assert finans[0]["config"]["are.claim.values.regex"] == "false" and finans[0]["config"]["syncMode"] == "INHERIT"
+    assert await ops.group_sso_values("acme", "finans") == ("Finans", "abc-1")
+    await ops.set_group_sso_values("acme", "finans", link, ())
+    assert await ops.group_sso_values("acme", "finans") == () and await ops.group_sso_values("acme", "ik") == ("HR",)
+    assert "e" in kc.idp_mappers

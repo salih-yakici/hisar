@@ -1,6 +1,7 @@
 """Kurum realm'inin grupları (YT2 K1, ADR-092): grupların kaynağı Keycloak realm grupları (üst düzey, ad realm'de
-tekil). Grup aç / sil, üyelik, gruba kurum rolü, grubun etkin izinleri. `users.groups` bunun izdüşümüdür (servis ve
-giriş yazar); kurallar (YT2 K4) servis katmanında.
+tekil). Grup aç / sil, üyelik, gruba kurum rolü, grubun etkin izinleri, SSO grup eşlemesi (K7: kurum sağlayıcısının
+Keycloak IdP eşleyicileri, biçim `domain/sso.py`). `users.groups` bunun izdüşümüdür (servis ve giriş yazar); kurallar
+(YT2 K4) servis katmanında.
 """
 from __future__ import annotations
 
@@ -8,6 +9,15 @@ from hisar_core.errors import AppError
 from hisar_core.permissions import ALL
 from modules.platform.adapters.keycloak_realm_users import PORTAL_CLIENT, RealmUserOps, realm_of
 from modules.platform.domain.roles import TenantGroup, is_role
+from modules.platform.domain.sso import (
+    SsoLink,
+    group_mappers,
+    group_rules,
+    idp_alias,
+    is_group_mapper,
+    mapper_group,
+    sso_link,
+)
 
 PAGE = 200
 GROUP_NOT_FOUND = ("group_not_found", 404, "Grup bulunamadı")
@@ -103,6 +113,38 @@ class RealmGroupOps(RealmUserOps):
         found = (await self._admin(realm, "GET",
                                    f"/realms/{realm}/groups/{gid}/role-mappings/clients/{cid}/composite")).json()
         return frozenset(r["name"] for r in found) & ALL
+
+    # --- SSO grup eşlemesi (K7) -------------------------------------------------------------------------------
+    def _idp_path(self, slug: str) -> str:
+        return f"/realms/{realm_of(slug)}/identity-provider/instances/{idp_alias(slug)}"
+
+    async def sso_link(self, slug: str) -> SsoLink | None:
+        """Kurum sağlayıcısı Keycloak'ta değilse ya da onaylı grup talebi kaydı yoksa None."""
+        r = await self._admin(realm_of(slug), "GET", self._idp_path(slug), ok=(200, 404))
+        return sso_link(r.json()) if r.status_code == 200 else None
+
+    async def _idp_mappers(self, slug: str) -> list[dict] | None:
+        r = await self._admin(realm_of(slug), "GET", f"{self._idp_path(slug)}/mappers", ok=(200, 404))
+        return r.json() if r.status_code == 200 else None
+
+    async def group_sso_values(self, slug: str, name: str) -> tuple[str, ...]:
+        return group_rules(await self._idp_mappers(slug) or []).get(name, ())
+
+    async def set_group_sso_values(self, slug: str, name: str, link: SsoLink | None,
+                                   values: tuple[str, ...]) -> None:
+        """Grubun eşleyicileri tam olarak `values` olur; başka grupların ve sağlayıcının kendi eşleyicilerine
+        dokunulmaz. Sağlayıcı yoksa yalnızca boşaltma (grup silinirken) sessizce geçer."""
+        mappers = await self._idp_mappers(slug)
+        if values and (mappers is None or link is None):
+            raise AppError("sso_not_live", 409, "Kurumun etkin SSO bağlantısı yok")
+        if mappers is None:
+            return
+        realm, path = realm_of(slug), f"{self._idp_path(slug)}/mappers"
+        for m in mappers:
+            if is_group_mapper(m) and mapper_group(m) == name:
+                await self._admin(realm, "DELETE", f"{path}/{m['id']}", ok=(204, 404))
+        for m in group_mappers(idp_alias(slug), link, {name: values}) if link and values else ():
+            await self._admin(realm, "POST", path, json=m)
 
 
 def _group(rep: dict) -> TenantGroup:

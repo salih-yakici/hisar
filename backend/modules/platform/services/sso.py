@@ -1,5 +1,6 @@
 """Kurum SSO sihirbazı (ADR-034): sahibi kurar, yöneticisi görür. Keycloak'a dokunmaz — operatör onaylar, ops-api
-uygular. Grup eşlemesi ve aç/kapa onaysızdır (uygulamada; Keycloak değişmez)."""
+uygular. Aç/kapa onaysızdır (uygulamada; Keycloak değişmez). Grup eşlemesi grup başına Ayarlar › Gruplar'da
+(GroupsService, Keycloak IdP eşleyicisi; YT2 K7)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -12,7 +13,6 @@ from modules.platform.domain.sso import (
     SsoConfig,
     check_submittable,
     clean_draft,
-    clean_group_map,
     dns_record,
     domain_proven,
     idp_alias,
@@ -100,15 +100,6 @@ class SsoService:
             who = await self._who(uow, actor)
             await uow.sso.submit(who)
             await uow.audit.append("sso.submitted", actor_type="user", detail={"domain": cfg.domain})
-        return await self.view(actor)
-
-    async def set_groups(self, actor: Principal, group_map: dict[str, str]) -> SsoView:
-        actor.require(Perm.SSO_GROUPS)
-        cleaned = clean_group_map(group_map)
-        await self._require(actor)
-        async with self._scope(actor.tenant_id) as uow:
-            await uow.sso.set_group_map(cleaned)
-            await uow.audit.append("sso.groups_changed", actor_type="user", detail={"rules": len(cleaned)})
         return await self.view(actor)
 
     async def set_enabled(self, actor: Principal, enabled: bool) -> SsoView:

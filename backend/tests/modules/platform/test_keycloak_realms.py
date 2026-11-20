@@ -96,6 +96,7 @@ async def test_sync_gives_realm_admin_client_role_management():
     olan realm'de kc-sync-realms eksik yetkiyi ekler, olanı yeniden eklemez."""
     from modules.platform.adapters.keycloak_realms import ADMIN_CLIENT_ROLES
     assert {"manage-users", "view-clients", "manage-clients"} <= set(ADMIN_CLIENT_ROLES)
+    assert "manage-identity-providers" in ADMIN_CLIENT_ROLES and "realm-admin" not in ADMIN_CLIENT_ROLES   # YT2 K7
     added = []
 
     def handler(request):
@@ -121,3 +122,30 @@ async def test_sync_gives_realm_admin_client_role_management():
                             backchannel_logout="http://portal-api/bl")
     assert await realms._sync_admin_client("t-acme") == [f"yönetim istemcisi: +{len(ADMIN_CLIENT_ROLES) - 1}"]
     assert set(added) == set(ADMIN_CLIENT_ROLES) - {"manage-users"} and "realm-admin" not in added
+
+
+async def test_sync_keeps_client_mappers_to_the_template():
+    """YT2 K7: şablondan çıkan istemci eşleyicisi (`idp_groups`) var olan realm'den silinir, eksik olan eklenir;
+    var olanın ayarına dokunulmaz. Şablonda eşleyici listesi olmayan istemcinin eşleyicileri olduğu gibi kalır."""
+    calls = []
+
+    def handler(request):
+        if request.url.path.endswith("/token"):
+            return httpx.Response(200, json={"access_token": "prov", "expires_in": 60})
+        calls.append((request.method, request.url.path.rsplit("/", 1)[-1]))
+        if request.method != "GET":
+            return httpx.Response(204 if request.method == "DELETE" else 201)
+        return httpx.Response(200, json=[{"id": "m1", "name": "groups"}, {"id": "m2", "name": "idp_groups"}])
+
+    async def sign(claims):
+        return "imzali"
+    realms = KeycloakRealms(httpx.AsyncClient(transport=httpx.MockTransport(handler)), internal_url="http://kc:8080",
+                            public_url="http://kc.test", template=TEMPLATE, sign_assertion=sign,
+                            portal_jwks=lambda: {"keys": []}, portal_url="https://portal.test",
+                            backchannel_logout="http://portal-api/bl")
+    portal = next(c for c in realms.desired("acme", uuid.uuid4(), "Acme")["clients"] if c["clientId"] == "hisar-portal")
+    assert "idp_groups" not in {m["name"] for m in portal["protocolMappers"]}
+    changes = await realms._sync_mappers("t-acme", "c1", portal)
+    assert "eşleyici kalktı: hisar-portal/idp_groups" in changes
+    assert ("DELETE", "m2") in calls and ("DELETE", "m1") not in calls
+    assert sum(1 for m, _ in calls if m == "POST") == len(portal["protocolMappers"]) - 1     # groups zaten var

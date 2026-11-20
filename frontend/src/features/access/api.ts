@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
 import type {
+  GroupSso,
   PermissionInfo,
   RoleAssignments,
   RoleCreateIn,
@@ -20,6 +21,7 @@ export const accessKeys = {
   assignments: (key: string) => ["settings", "roles", key, "assignments"] as const,
   groups: ["settings", "groups"] as const,
   members: (name: string) => ["settings", "groups", name, "members"] as const,
+  sso: (name: string) => ["settings", "groups", name, "sso"] as const,
   users: ["users"] as const,
 }
 
@@ -51,6 +53,12 @@ export const membersQueryOptions = (name: string) =>
     queryFn: ({ signal }) => api.get<User[]>(`/settings/groups/${enc(name)}/members`, { signal }),
   })
 
+export const groupSsoQueryOptions = (name: string) =>
+  queryOptions({
+    queryKey: accessKeys.sso(name),
+    queryFn: ({ signal }) => api.get<GroupSso>(`/settings/groups/${enc(name)}/sso`, { signal }),
+  })
+
 export const usersQueryOptions = queryOptions({
   queryKey: accessKeys.users,
   queryFn: ({ signal }) => api.get<User[]>("/users", { signal }),
@@ -75,3 +83,5 @@ export const removeMember = ({ name, userId }: { name: string; userId: string })
   api.delete<User>(`/settings/groups/${enc(name)}/members/${enc(userId)}`)
 export const setGroupRoles = ({ name, roles }: { name: string; roles: string[] }) =>
   api.put<TenantGroup>(`/settings/groups/${enc(name)}/roles`, { roles })
+export const setGroupSso = ({ name, values }: { name: string; values: string[] }) =>
+  api.put<GroupSso>(`/settings/groups/${enc(name)}/sso`, { values })

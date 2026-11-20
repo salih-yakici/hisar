@@ -47,8 +47,10 @@ async def test_sso_lifecycle_isolation_and_queue(app_engine, ops_engine, tenants
         await repo.review(True, "ops:x", None)
         cfg = await repo.get()
         assert cfg.live and not cfg.has_secret and await repo.secret() is None
-        await repo.set_group_map({"Finans": "finans"})
-        assert (await repo.get()).group_map == {"Finans": "finans"}
+        await s.execute(text("""UPDATE tenant_sso SET group_map = '{"Finans": "finans"}'::jsonb"""))
+        assert await repo.legacy_group_map() == {"Finans": "finans"}        # geçiş (ANAYASA §15.30)
+        await repo.clear_legacy_group_map()
+        assert await repo.legacy_group_map() == {}
         await repo.delete()
 
 

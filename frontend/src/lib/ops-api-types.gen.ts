@@ -1600,10 +1600,6 @@ export interface components {
             email_claim: string;
             /** Group Claim */
             group_claim: string;
-            /** Group Map */
-            group_map: {
-                [key: string]: string;
-            };
             /** Has Secret */
             has_secret: boolean;
             /** Metadata Url */

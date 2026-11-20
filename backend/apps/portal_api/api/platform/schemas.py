@@ -227,10 +227,6 @@ class SsoIn(BaseModel):
     group_claim: str | None = Field(default=None, max_length=200)
 
 
-class SsoGroupsIn(BaseModel):
-    group_map: dict[str, str]
-
-
 class SsoEnabledIn(BaseModel):
     enabled: bool
 
@@ -285,6 +281,16 @@ class GroupCreateIn(BaseModel):
 
 class GroupRolesIn(BaseModel):
     roles: list[str] = Field(max_length=100, description="Kurum rolü anahtarları; grubun rolleri bunlar olur")
+
+
+class GroupSsoOut(BaseModel):
+    available: bool = Field(description="Kurumun canlı SSO'su Keycloak'ta; değilse eşleme yazılamaz")
+    claim: str | None = Field(description="Sağlayıcının onaylı grup talebi (eşleşen değerin arandığı talep)")
+    values: list[str] = Field(description="Bu talepte değerlerden biri olan SSO girişi gruba girer")
+
+
+class GroupSsoIn(BaseModel):
+    values: list[str] = Field(max_length=50, description="Sağlayıcının grup değerleri; grubun eşlemesi bunlar olur")
 
 
 class GrantOut(BaseModel):

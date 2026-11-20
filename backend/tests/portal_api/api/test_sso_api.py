@@ -41,8 +41,7 @@ async def test_wizard_flow_and_roles(client, idp, world, txt):
     assert r.json()["status"] == "submitted"
 
     await sign_in(client, idp, claims("yon"))
-    r = await client.put("/tenants/me/sso/groups", json={"group_map": {"Finans": "finans"}}, headers=CSRF)
-    assert r.status_code == 200 and r.json()["config"]["group_map"] == {"Finans": "finans"}
+    assert "group_map" not in (await client.get("/tenants/me/sso")).json()["config"]   # grup başına (YT2 K7)
     r = await client.put("/tenants/me/sso/enabled", json={"enabled": False}, headers=CSRF)
     assert r.status_code == 403                                                                   # yalnızca sahip
 
@@ -52,4 +51,4 @@ async def test_wizard_flow_and_roles(client, idp, world, txt):
     assert (await client.delete("/tenants/me/sso", headers=CSRF)).status_code == 204
     assert (await client.get("/tenants/me/sso")).json()["status"] == "none"
     assert {a for _, a, _, _ in world.audit} >= {"sso.saved", "sso.domain_verified", "sso.submitted",
-                                                  "sso.groups_changed", "sso.withdrawn"}
+                                                  "sso.withdrawn"}

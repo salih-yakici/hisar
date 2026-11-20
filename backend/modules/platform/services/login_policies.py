@@ -2,8 +2,8 @@
 
 - `TenantMembership` (portal): kurum oturumu yalnızca kurum realm'inden (YT1, ADR-092); üyelik `users` tablosundan,
   realm'in kurum iddiasıyla uyuşmalı. Kurum SSO'su ile gelen kişi kurumuna bağlanır (ilk girişte üye olarak
-  oluşturulur, grupları eşlemeden). Başvuru realm'i (`hisar`) yalnızca başvuru içindir: kurumsuz oturum. Giriş ve
-  çıkış denetim kaydına yazılır.
+  oluşturulur; grupları Keycloak'ın IdP eşleyicisi girişte yazar, YT2 K7). Başvuru realm'i (`hisar`) yalnızca
+  başvuru içindir: kurumsuz oturum. Giriş ve çıkış denetim kaydına yazılır.
 - `OperatorOnly` (operatör konsolu): token'da konsol rolü (platform-operator ya da catalog-editor) ve ikinci etken
   (amr) şart; kiracısız oturum, konsol rolleri oturumda.
 """
@@ -17,7 +17,7 @@ from hisar_core.limits import Limit
 from modules.platform.domain.login import IdentityClaims
 from modules.platform.domain.operator import require_operator
 from modules.platform.domain.session import SessionData
-from modules.platform.domain.sso import email_domain, mapped_groups, slug_of_alias
+from modules.platform.domain.sso import email_domain, slug_of_alias
 from modules.platform.ports import PlatformScope, TenantDirectory
 
 
@@ -34,10 +34,9 @@ class TenantMembership:
         if tenant_id is not None:
             async with self._scope(tenant_id) as uow:
                 # Belirteçteki etkin izinler ve gruplar izdüşüme (oturumu olmayan kararlar, grup süzgeci; YT2 K1).
-                # Kurum SSO'suyla gelen girişte grupları bugün SSO eşlemesi yazar (_sso_member); Keycloak IdP
-                # eşleyicisine geçişte (YT2 §5.7) o yol kalkar ve gruplar burada talepten gelir
-                groups = None if claims.idp_alias else claims.groups
-                user = await uow.users.touch_login(claims.subject, claims.email, frozenset(claims.permissions), groups)
+                # Kurum SSO'suyla gelende de: SSO grup eşlemesini Keycloak'ın IdP eşleyicisi belirteçten önce uygular
+                user = await uow.users.touch_login(claims.subject, claims.email, frozenset(claims.permissions),
+                                                   claims.groups)
                 if user is None:
                     tenant_id = None   # izdüşüm ile tablo ayrışmışsa güvenli taraf: kiracısız
                 else:
@@ -62,7 +61,7 @@ class TenantMembership:
         istekte verilir.
 
         Kurum SSO'su (ADR-034): giriş kurumun kendi sağlayıcısından geldiyse (Keycloak'ın `identity_provider`
-        notu) kişi o kuruma bağlanır — ilk girişte üye olarak oluşturulur, grupları eşlemeden gelir."""
+        notu) kişi o kuruma bağlanır — ilk girişte üye olarak oluşturulur; grupları belirteçten (open_session)."""
         if not claims.email_verified:
             return None   # Y1 ek savunma: realm ayarı kapansa bile doğrulanmamış e-posta kiracıya girmez
         entry = await self._directory.tenant_for_subject(claims.subject)
@@ -83,7 +82,6 @@ class TenantMembership:
                 await uow.audit.append("auth.sso_refused", actor_type="system",
                                        detail={"reason": "domain", "domain": email_domain(claims.email)})
                 return None
-            groups = mapped_groups(claims.idp_groups, cfg.group_map) if cfg.group_map else None
             user = await uow.users.get_by_subject(claims.subject)
             if user is None:
                 limits = await uow.effective_limits()
@@ -91,15 +89,11 @@ class TenantMembership:
                     await uow.audit.append("auth.sso_refused", actor_type="system", detail={"reason": "user_limit"})
                     return None
                 try:
-                    user = await uow.users.create(claims.subject, claims.email, Role.MEMBER, groups or ())
+                    user = await uow.users.create(claims.subject, claims.email, Role.MEMBER, ())
                 except AppError:
                     return None    # e-posta başka bir hesapla kurumda ya da başka kurumda üye
                 await uow.audit.append("user.sso_joined", resource=str(user.id), actor_type="system",
-                                       user_id=user.id, detail={"groups": list(user.groups)})
-            elif groups is not None and user.groups != groups:
-                await uow.users.update(user.id, user.role, groups)
-                await uow.audit.append("user.sso_groups_synced", resource=str(user.id), actor_type="system",
-                                       user_id=user.id, detail={"groups": list(groups)})
+                                       user_id=user.id, detail={"groups": list(claims.groups or ())})
         return tenant_id
 
 

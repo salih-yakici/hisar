@@ -1,6 +1,6 @@
-"""Kurum realm'indeki üyeler için operatör işleri (YT1, YT2, ADR-092): grupların Keycloak'a taşınması ve grup /
-rol / izin izdüşümünün uzlaştırması (`kc-sync-realms`), parola belirleme e-postasının yeniden gönderilmesi
-(`kc-setup-email`)."""
+"""Kurum realm'indeki üyeler için operatör işleri (YT1, YT2, ADR-092): grupların ve SSO grup eşlemesinin Keycloak'a
+taşınması, grup / rol / izin izdüşümünün uzlaştırması (`kc-sync-realms`), parola belirleme e-postasının yeniden
+gönderilmesi (`kc-setup-email`)."""
 from __future__ import annotations
 
 from uuid import UUID
@@ -8,7 +8,8 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.permissions import expand
-from modules.platform.ports import PlatformScope, RealmGroupSync, TenantRealms
+from modules.platform.domain.sso import SsoLink
+from modules.platform.ports import PlatformScope, RealmGroupSync, SsoIdentityAdmin, TenantRealms
 
 
 class SetupEmails:
@@ -95,4 +96,28 @@ class GroupProjection:
                 changes.append(f"grup üyeliği: +{joined}")
             if projected:
                 changes.append(f"grup izdüşümü: {projected} kişi")
+        return changes
+
+
+class SsoGroupMigration:
+    """Geçiş (ANAYASA §15.30, YT2 K7): YT2 öncesi SSO grup eşlemesi uygulamada (`tenant_sso.group_map`) ve sağlayıcının
+    grupları `idp_groups` özniteliğine kopyalanıyordu. Canlı SSO'lu kurumda eşleme grup başına Keycloak IdP
+    eşleyicisine taşınır, eski eşleyici kalkar, uygulamadaki eşleme boşaltılır. Canlı olmayan kurumun eşlemesi
+    taşınamaz (sağlayıcı Keycloak'ta yok): raporlanır, sütun düşene kadar durur. Yeniden uygulanabilir."""
+
+    def __init__(self, scope: PlatformScope, idp: SsoIdentityAdmin) -> None:
+        self._scope, self._idp = scope, idp
+
+    async def reconcile(self, tenant_id: UUID, slug: str) -> list[str]:
+        async with self._scope(tenant_id) as uow:
+            cfg, legacy = await uow.sso.get(), await uow.sso.legacy_group_map()
+        if cfg is None:
+            return []
+        if not cfg.live:
+            return [f"SSO grup eşlemesi taşınamadı (SSO canlı değil): {len(legacy)} kural"] if legacy else []
+        changes = await self._idp.migrate_group_map(slug, SsoLink(cfg.protocol, cfg.group_claim), legacy)
+        if legacy:
+            async with self._scope(tenant_id) as uow:
+                await uow.sso.clear_legacy_group_map()
+                await uow.audit.append("sso.groups_migrated", actor_type="system", detail={"rules": len(legacy)})
         return changes

@@ -2205,13 +2205,6 @@
             "title": "Group Claim",
             "type": "string"
           },
-          "group_map": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Group Map",
-            "type": "object"
-          },
           "has_secret": {
             "title": "Has Secret",
             "type": "boolean"
@@ -2296,7 +2289,6 @@
           "domain_verified",
           "email_claim",
           "group_claim",
-          "group_map",
           "submitted_by",
           "submitted_at",
           "reviewed_at",

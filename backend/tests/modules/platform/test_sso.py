@@ -11,11 +11,9 @@ from modules.platform.domain.sso import (
     SsoStatus,
     clean_domain,
     clean_draft,
-    clean_group_map,
     dns_record,
     domain_proven,
     idp_alias,
-    mapped_groups,
     slug_of_alias,
     status_label,
 )
@@ -71,12 +69,7 @@ def test_draft_requires_oidc_client_and_public_https_metadata():
     assert dev.metadata_url.startswith("http://keycloak")
 
 
-def test_group_mapping_and_alias():
-    m = clean_group_map({" Finans-Ekibi ": "finans", "HR": "ik"})
-    assert m == {"Finans-Ekibi": "finans", "HR": "ik"}
-    with pytest.raises(AppError):
-        clean_group_map({"x": "Büyük Harf"})
-    assert mapped_groups(("HR", "Finans-Ekibi", "bilinmeyen"), m) == ("finans", "ik")
+def test_alias_and_dns_record():
     assert slug_of_alias(idp_alias("acme")) == "acme" and slug_of_alias("google") is None
     name, value = dns_record("acme.com.tr", "tok")
     assert name == "_hisar-sso.acme.com.tr" and domain_proven(["v=spf1", value], "tok")
@@ -207,7 +200,8 @@ async def test_operator_approval_applies_to_keycloak_and_drops_secret(world, svc
     assert slug == "acme"                                                   # kurumun realm'ine (YT1)
     assert rep["config"]["clientSecret"] == "s3cret" and "kc.org.domain" not in rep["config"]
     assert rep["trustEmail"] and rep["config"]["pkceEnabled"] == "true"
-    assert {m["config"]["user.attribute"] for m in mappers} == {"email", "idp_groups"}
+    assert [m["config"]["user.attribute"] for m in mappers] == ["email"]      # gruplar grup başına (YT2 K7)
+    assert rep["config"]["hisar.groupClaim"] == "groups"                    # onaylı grup talebi Keycloak'ta
     cfg = (await svc.view(owner)).config
     assert cfg.live and cfg.status is SsoStatus.APPROVED and not cfg.has_secret
     assert world.sso[tenant.id][1] is None                                  # sır veritabanında kalmaz
@@ -239,9 +233,10 @@ async def test_unreadable_metadata_leaves_request_pending(world, svc, txt, ops, 
 # --- giriş -----------------------------------------------------------------------------------------------------
 
 def _sso_claims(tenant, subject, email, alias="sso-acme", groups=()):
-    """Kurumun sağlayıcısıyla kurum realm'inden giriş (YT1): realm'in kurum iddiası ve varsayılan üye izinleri."""
+    """Kurumun sağlayıcısıyla kurum realm'inden giriş (YT1): realm'in kurum iddiası ve varsayılan üye izinleri;
+    `groups` kurum realm'inin grupları (SSO eşlemesini Keycloak'ın IdP eşleyicisi belirteçten önce uygular, YT2 K7)."""
     return IdentityClaims(subject, email, True, idp_session_id=f"sid-{subject}",
-                          id_token=f"idtok-{subject}", idp_alias=alias, idp_groups=tuple(groups),
+                          id_token=f"idtok-{subject}", idp_alias=alias, groups=tuple(groups),
                           realm=f"t-{tenant.slug}", tenant_id=str(tenant.id), permissions=("conversations.chat.use",))
 
 
@@ -259,16 +254,15 @@ async def _login(world, who):
 async def live(world, svc, txt, ops):
     tenant, owner = await _submitted(world, svc, txt)
     await ops.approve("acme", "ops:x", None)
-    await svc.set_groups(owner, {"Finans": "finans"})
     return tenant, owner
 
 
-async def test_first_sso_login_joins_as_member_with_mapped_groups(world, live):
+async def test_first_sso_login_joins_as_member_with_realm_groups(world, live):
     tenant, _ = live
-    assert await _login(world, _sso_claims(tenant, "kc-ayse", "ayse@acme.com.tr", groups=["Finans", "Diger"])) == tenant.id
+    assert await _login(world, _sso_claims(tenant, "kc-ayse", "ayse@acme.com.tr", groups=["finans"])) == tenant.id
     user = world.users[tenant.id]["kc-ayse"]
     assert user.role is Role.MEMBER and user.groups == ("finans",)
-    # sonraki girişte gruplar sağlayıcıdan güncellenir
+    # sonraki girişte gruplar belirteçten (Keycloak'ın eşleyicisi sağlayıcıya göre günceller)
     await _login(world, _sso_claims(tenant, "kc-ayse", "ayse@acme.com.tr", groups=[]))
     assert world.users[tenant.id]["kc-ayse"].groups == ()
     assert any(a == "user.sso_joined" for _, a, _, _ in world.audit)
@@ -296,3 +290,29 @@ async def test_sso_join_respects_user_limit(world, live):
     tenant, _ = live
     world.users_per_tenant = len(world.users[tenant.id])
     assert await _login(world, _sso_claims(tenant, "kc-fazla", "fazla@acme.com.tr")) is None
+
+
+def test_group_mappers_round_trip_and_value_rules():
+    """YT2 K7: Keycloak eşleyici biçimi (değer başına bir eşleyici, VEYA) ve geri okuma; e-posta eşleyicisi grup değil."""
+    from modules.platform.domain.sso import (
+        MAX_GROUP_VALUES,
+        Protocol,
+        SsoLink,
+        clean_group_values,
+        group_mappers,
+        group_rules,
+        sso_link,
+    )
+    rules = {"finans": ("Finans", "Ğ-grubu"), "ik": ("HR",)}
+    for proto in Protocol:
+        mappers = group_mappers("sso-acme", SsoLink(proto, "groups"), rules)
+        assert len(mappers) == 3 and len({m["name"] for m in mappers}) == 3
+        assert group_rules(mappers + [{"identityProviderMapper": "oidc-user-attribute-idp-mapper",
+                                       "config": {"user.attribute": "email"}}]) == rules
+    assert clean_group_values([" b ", "a", "a", ""]) == ("a", "b")
+    with pytest.raises(AppError):
+        clean_group_values([f"g{i}" for i in range(MAX_GROUP_VALUES + 1)])
+    with pytest.raises(AppError):
+        clean_group_values(["x" * 201])
+    assert sso_link({"providerId": "saml", "config": {"hisar.groupClaim": "G"}}) == SsoLink(Protocol.SAML, "G")
+    assert sso_link({"providerId": "oidc", "config": {}}) is None and sso_link({"providerId": "google"}) is None

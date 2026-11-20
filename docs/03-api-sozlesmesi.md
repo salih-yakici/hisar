@@ -167,6 +167,8 @@ GET    /settings/groups/{name}/members           → [User]                     
 PUT    /settings/groups/{name}/members/{user_id} → User                                         (groups.manage)
 DELETE /settings/groups/{name}/members/{user_id} → User                                         (groups.manage)
 PUT    /settings/groups/{name}/roles {roles: [anahtar]} → Group (rolleri tam olarak bunlar)     (groups.manage)
+GET    /settings/groups/{name}/sso               → {available, claim, values}                   (sso.view)
+PUT    /settings/groups/{name}/sso {values: [ad]} → {available, claim, values} (tam olarak bunlar)  (sso.groups + groups.manage)
 
 GET    /users/{id}/access                        → {roles, groups, permissions}                 (roles.view)
 ```
@@ -193,7 +195,15 @@ GET    /users/{id}/access                        → {roles, groups, permissions
 - **Etkisi (K5):** değişiklik kişinin oturumuna en geç 5 dakikada (belirteç yenilenince), yeni girişte hemen
   yansır; `users.permissions` / `users.groups` izdüşümü işlemle yazılır. Her değişiklik denetim kaydında
   (`role.created|updated|deleted|granted|revoked`, `group.created|deleted|member_added|member_removed|
-  roles_set`).
+  roles_set|sso_set`).
+- **SSO grup eşlemesi (K7):** kurum sağlayıcısının grup talebinde (`claim` = Keycloak'ta çalışan, operatör onaylı
+  `group_claim`; onaylanmamış taslak değil) `values`'tan biri olan kişi SSO girişinde gruba girer, olmayan çıkar.
+  Keycloak'ın kendi IdP eşleyicisiyle (OIDC "Advanced Claim to Group", SAML "Advanced Attribute to Group"; değer
+  başına bir eşleyici) — uygulama girişte grup kopyalamaz, `groups` talebi zaten eşlenmiş gelir. `available:
+  false` = kurumun canlı SSO'su yok: okunur (boş), yazmak `sso_not_live`. Değer 1–200 karakter, grup başına en
+  çok 20 (`validation_error`). Eşleme gruba üye vermektir: grubun izinleri yazanda olmalı (`permission_not_held`).
+  Grup silinince eşlemesi de kalkar; operatör sağlayıcıyı yeniden onaylarsa eşleme yeni protokol / taleple
+  yeniden yazılır, kaldırırsa eşleme de gider. Denetim `group.sso_set` (eklenen / çıkarılan sayısı, değer yok).
 - **Neden yetkili:** `roles`: `[{role, key, group, default}]` — bileşik rol ve geliş yolu (doğrudan, `group`
   üzerinden ya da realm'in varsayılan rolünden `default: true`); `permissions`: `[{name, sources: [{role,
   group, default, implied_by}]}]` — `implied_by` kapsayan izin (ör. `x.manage` → `x.view`). Keycloak'tan,
@@ -378,16 +388,17 @@ PUT    /tenants/me/sso                {protocol oidc|saml, provider entra|adfs|g
                                        client_id?, client_secret? (boş = koru), domain, email_claim?, group_claim?}
 POST   /tenants/me/sso/verify-domain  → SSO   (`_hisar-sso.<alan>` TXT `hisar-sso=<değer>`)
 POST   /tenants/me/sso/submit         → SSO   (operatör onayına)
-PUT    /tenants/me/sso/groups         {group_map: {sağlayıcı grubu: hisar grubu}} → SSO  (owner/admin, onaysız)
 PUT    /tenants/me/sso/enabled        {enabled} → SSO   (owner; yalnızca etkin bağlantıda)
 DELETE /tenants/me/sso                → 204 (owner; canlı olmayan istek)
 ```
 
-- Kurma, doğrulama, gönderme, aç/kapa yalnızca owner; admin görür ve grup eşler; üye `forbidden`.
+- Kurma, doğrulama, gönderme, aç/kapa yalnızca owner; admin görür; üye `forbidden`. Grup eşlemesi grup başına:
+  `/settings/groups/{name}/sso` (YT2 K7; eski `PUT /tenants/me/sso/groups` ve `config.group_map` kalktı).
 - `status`: `none | draft | submitted | rejected | live | live_pending | live_draft | disabled`. İstemci sırrı hiçbir
   uçta dönmez (`has_secret`); onay ya da retle veritabanından silinir.
 - Girişte kurumun sağlayıcısından gelen kişi (Keycloak `identity_provider` notu `sso-<kurum>`) e-posta alanı kurumun
-  doğrulanmış alanıysa ilk girişte `member` olarak eklenir; eşleme tanımlıysa grupları her girişte sağlayıcıdan gelir.
+  doğrulanmış alanıysa ilk girişte `member` olarak eklenir; grupları Keycloak'ın IdP eşleyicisi her girişte sağlayıcıya
+  göre yazar (eşlenen gruplar), `users.groups` belirteçteki `groups`'tan.
 
 ### Akış (ADR-022)
 

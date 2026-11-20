@@ -75,7 +75,6 @@ export const ssoQueryOptions = queryOptions({
 export const saveSso = (body: SsoInput) => api.put<Sso>("/tenants/me/sso", body)
 export const verifySsoDomain = () => api.post<Sso>("/tenants/me/sso/verify-domain")
 export const submitSso = () => api.post<Sso>("/tenants/me/sso/submit")
-export const setSsoGroups = (group_map: Record<string, string>) => api.put<Sso>("/tenants/me/sso/groups", { group_map })
 export const setSsoEnabled = (enabled: boolean) => api.put<Sso>("/tenants/me/sso/enabled", { enabled })
 export const withdrawSso = () => api.delete<void>("/tenants/me/sso")
 

@@ -35,8 +35,14 @@ ADMIN_CLIENT = "hisar-realm-admin"
 # - manage-clients (YT2): kurum rolü = hisar-portal'da bileşik istemci rolü; istemci rolü açma / düzenleme / silme ve
 #   bileşik içeriği Keycloak'ta istemci yönetimi yetkisi ister (rol yönetimi istemcinin yapılandırmasıdır). Daha dar
 #   bir yerleşik rol yok; yetki yalnızca bu realm'de, kimlik kasada imzalı JWT, kurallar (YT2 K4) portal katmanında.
-# Kimlik sağlayıcı yönetimi (SSO grup eşlemesi, YT2 §5.7) bu listede yok: o adımda gerekirse eklenir.
-ADMIN_CLIENT_ROLES = ("manage-users", "view-users", "query-users", "query-groups", "view-clients", "manage-clients")
+# - manage-identity-providers (YT2 K7): SSO grup eşlemesi = kurum sağlayıcısında IdP eşleyicisi. Keycloak 26.7.5'te
+#   eşleyici ekleme / güncelleme / silme `requireManageIdentityProviders` (IdentityProviderResource), okuma
+#   `requireViewIdentityProviders`; manage rolü view'i kapsar (fgap/RealmPermissions.canViewIdentityProvidersDefault).
+#   Eşleyiciye yazan daha dar bir yerleşik rol yok; ince taneli yetki (FGAP v2) kaynak türleri kullanıcı, grup,
+#   istemci, rol — sağlayıcı değil. Sağlayıcının kendisini kurmak / değiştirmek yine operatör onayıyla ops-api'de
+#   (`hisar-provisioner`); portal adaptörü yalnızca grup eşleyicilerine yazar (`RealmGroupOps.set_group_sso_values`).
+ADMIN_CLIENT_ROLES = ("manage-users", "view-users", "query-users", "query-groups", "view-clients", "manage-clients",
+                      "manage-identity-providers")
 OPTIONAL_PROFILE = ("firstName", "lastName")
 _UNAVAILABLE = ("identity_unavailable", 502, "Kimlik sağlayıcıya ulaşılamıyor")
 
@@ -165,22 +171,33 @@ class KeycloakRealms(RealmGroupOps):
                 merged = {**current, **{k: v for k, v in wanted.items() if k != "protocolMappers"},
                           "attributes": {**current.get("attributes", {}), **wanted.get("attributes", {})}}
                 await self._call("PUT", f"/realms/{realm}/clients/{current['id']}", json=merged)
-                have = {m["name"] for m in (await self._call(
-                    "GET", f"/realms/{realm}/clients/{current['id']}/protocol-mappers/models")).json()}
-                for mapper in wanted.get("protocolMappers", []):
-                    if mapper["name"] not in have:
-                        await self._call("POST", f"/realms/{realm}/clients/{current['id']}/protocol-mappers/models",
-                                         json=mapper)
-                        changes.append(f"eşleyici: {wanted['clientId']}/{mapper['name']}")
+                if "protocolMappers" in wanted:
+                    changes += await self._sync_mappers(realm, current["id"], wanted)
         changes += await self._sync_roles(realm)
         changes += await self._sync_admin_client(realm)
         changes += await self._sync_profile(realm)
         return changes
 
+    async def _sync_mappers(self, realm: str, cid: str, wanted: dict) -> list[str]:
+        """İstemcinin eşleyicileri şablondakiler: eksik eklenir, şablondan çıkan silinir (ör. YT2 K7'de `idp_groups`).
+        Var olanın ayarına dokunulmaz (adla eşlenir)."""
+        path, changes = f"/realms/{realm}/clients/{cid}/protocol-mappers/models", []
+        have = {m["name"]: m for m in (await self._call("GET", path)).json()}
+        names = {m["name"] for m in wanted["protocolMappers"]}
+        for mapper in wanted["protocolMappers"]:
+            if mapper["name"] not in have:
+                await self._call("POST", path, json=mapper)
+                changes.append(f"eşleyici: {wanted['clientId']}/{mapper['name']}")
+        for name, mapper in have.items():
+            if name not in names:
+                await self._call("DELETE", f"{path}/{mapper['id']}", ok=(204, 404))
+                changes.append(f"eşleyici kalktı: {wanted['clientId']}/{name}")
+        return changes
+
     async def _sync_profile(self, realm: str) -> list[str]:
         """Ad ve soyad zorunlu değil: kurulumda ve davette yalnızca e-posta bilinir; zorunlu olunca ilk girişte
-        Keycloak profil formu çıkar (ölçüldü). Tanımsız öznitelikler yalnızca yöneticiye görünür (ADMIN_VIEW): SSO'dan
-        gelen `idp_groups` saklanır, kullanıcı kendi grubunu değiştiremez (ADR-034)."""
+        Keycloak profil formu çıkar (ölçüldü). Tanımsız öznitelikler yalnızca yöneticiye görünür (ADMIN_VIEW): kullanıcı
+        hesap konsolunda kendi özniteliklerini değiştiremez (ADR-034)."""
         path = f"/realms/{realm}/users/profile"
         config = (await self._call("GET", path)).json()
         changes = []

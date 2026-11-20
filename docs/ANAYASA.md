@@ -859,6 +859,13 @@ yine kırılır.
     realm'ine göre (`docs/planlar/YT.md` §6). `hisar-admin` istemcisi realm dosyasından ve Keycloak'tan, sırrı
     (`KC_ADMIN_CLIENT_SECRET`) kasa yapılandırmasından ve `.env.example`'dan kalktı. Kurum rolleri,
     kaynak düzeyi ve anahtar kapsamı YT2–YT4.
+30. **YT2 taşımaları** (geçiş kodu, `docs/planlar/YT2.md` §5.4, §5.7): `kc-sync-realms` bir kez (a) `users.groups`
+    adlarını Keycloak grubuna ve üyeliğine (`GroupProjection`, yalnızca ekler), (b) uygulamadaki SSO grup eşlemesini
+    (`tenant_sso.group_map`) Keycloak IdP eşleyicisine taşır, sağlayıcıya onaylı grup talebi kaydını ekler ve eski
+    `idp_groups` özniteliği eşleyicisini kaldırır (`SsoGroupMigration`, `KeycloakRealmSso.migrate_group_map`,
+    `SsoRepository.legacy_group_map`). Yeni kullanım yasak. **Kaldırma koşulu:** sunucuda YT2 sürümüyle
+    `kc-sync-realms` raporu (b) için "taşındı" / boş verdikten sonra — `group_map` sütunu göçle düşer, (b) kodu ve
+    (a)'nın `users.groups → Keycloak` ekleme kısmı kalkar (izdüşüm uzlaştırması kalır).
 
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
 madde 5).

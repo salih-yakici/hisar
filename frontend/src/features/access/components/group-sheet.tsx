@@ -19,11 +19,19 @@ import {
   useRoles,
   useSetGroupRoles,
 } from "../hooks/use-access"
-import { canManageGroups, canViewRoles, groupPermissions, missingPermissions, sameEmail } from "../rules"
+import {
+  canManageGroups,
+  canViewGroupSso,
+  canViewRoles,
+  groupPermissions,
+  missingPermissions,
+  sameEmail,
+} from "../rules"
 import type { TenantGroup, TenantRole, User } from "../types"
+import { GroupSsoSection } from "./group-sso"
 import { AccessChangeNote, RoleName } from "./role-name"
 
-/** Grup ayrıntısı: üyeler (ekle / çıkar) ve gruba verilen kurum rolleri (tek kaydetmeyle). */
+/** Grup ayrıntısı: üyeler (ekle / çıkar), gruba verilen kurum rolleri (tek kaydetmeyle), SSO eşlemesi. */
 export function GroupSheet({
   group,
   onOpenChange,
@@ -84,6 +92,7 @@ function GroupBody({
           actorPerms={actorPerms}
         />
       )}
+      {canViewGroupSso(actorPerms) && <GroupSsoSection group={group} actorPerms={actorPerms} missing={missing} />}
     </>
   )
 }

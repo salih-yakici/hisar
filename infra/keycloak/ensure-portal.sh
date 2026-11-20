@@ -50,8 +50,8 @@ if [[ -n "$OPS_ID" ]]; then
   echo "hisar-ops-console: $KC_OPS_CONTAINER_URL"
 fi
 
-# Kurum SSO'su (ADR-034): portal token'ına Keycloak'ın `identity_provider` notu ve kurum sağlayıcısının grupları
-# (idp_groups özniteliği); idempotent.
+# Kurum SSO'su (ADR-034): portal token'ına Keycloak'ın `identity_provider` notu; idempotent. (Kurum sağlayıcısının
+# grupları YT2 K7'den beri kurum realm'inde IdP eşleyicisiyle Keycloak grubuna; `idp_groups` özniteliği kalktı.)
 MAPPERS=$("$K" get "clients/$ID/protocol-mappers/models" "${C[@]}" -r hisar --fields name --format csv --noquotes)
 if ! grep -qx identity_provider <<<"$MAPPERS"; then
   "$K" create "clients/$ID/protocol-mappers/models" "${C[@]}" -r hisar -s name=identity_provider \
@@ -59,10 +59,4 @@ if ! grep -qx identity_provider <<<"$MAPPERS"; then
     -s 'config."user.session.note"=identity_provider' -s 'config."claim.name"=identity_provider' \
     -s 'config."jsonType.label"=String' -s 'config."id.token.claim"=true' -s 'config."access.token.claim"=false'
 fi
-if ! grep -qx idp_groups <<<"$MAPPERS"; then
-  "$K" create "clients/$ID/protocol-mappers/models" "${C[@]}" -r hisar -s name=idp_groups \
-    -s protocol=openid-connect -s protocolMapper=oidc-usermodel-attribute-mapper \
-    -s 'config."user.attribute"=idp_groups' -s 'config."claim.name"=idp_groups' -s 'config.multivalued=true' \
-    -s 'config."jsonType.label"=String' -s 'config."id.token.claim"=true' -s 'config."access.token.claim"=false'
-fi
-echo "kurum SSO'su: portal token talepleri (identity_provider, idp_groups)"
+echo "kurum SSO'su: portal token talebi (identity_provider)"

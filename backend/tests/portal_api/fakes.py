@@ -198,6 +198,7 @@ class FakeWorld:
         self.eval_passages: dict[UUID, list] = {}                  # tenant → [Passage] (knowledge `Library`)
         self.eval_runs_per_day = 10
         self.sso: dict[UUID, tuple] = {}                           # tenant → (SsoConfig, sır)
+        self.sso_legacy_group_map: dict[UUID, dict[str, str]] = {}   # YT2 öncesi uygulamadaki SSO eşlemesi (geçiş)
 
     def add_tenant(self, slug: str, status=TenantStatus.ACTIVE, requested_by: str | None = None) -> Tenant:
         t = Tenant(uuid4(), slug.title(), slug, status)
@@ -1426,7 +1427,7 @@ class _FakeSso:
         secret = None if d.protocol is Protocol.SAML else (d.client_secret or secret)
         new = SsoConfig(d.protocol, d.provider, d.metadata_url, d.client_id, secret is not None, d.domain,
                         cfg.domain_token if same else new_domain_token(), cfg.domain_verified_at if same else None,
-                        d.email_claim, d.group_claim, cfg.group_map if cfg else {}, SsoStatus.DRAFT,
+                        d.email_claim, d.group_claim, SsoStatus.DRAFT,
                         cfg.live if cfg else False, cfg.enabled if cfg else True, updated_at=_now())
         self._w.sso[self._t] = (new, secret)
         return new
@@ -1453,8 +1454,11 @@ class _FakeSso:
         row = self._w.sso.get(self._t)
         return row[1] if row else None
 
-    async def set_group_map(self, group_map):
-        self._put(group_map=dict(group_map))
+    async def legacy_group_map(self):
+        return dict(self._w.sso_legacy_group_map.get(self._t, {}))
+
+    async def clear_legacy_group_map(self):
+        self._w.sso_legacy_group_map.pop(self._t, None)
 
     async def set_enabled(self, enabled):
         self._put(enabled=enabled)
@@ -1490,6 +1494,10 @@ class FakeSsoIdentity:
 
     async def remove_idp(self, slug, idp_alias):
         self.idps.pop(idp_alias, None)
+
+    async def migrate_group_map(self, slug, link, legacy):
+        self.migrated = getattr(self, "migrated", []) + [(slug, link, dict(legacy))]
+        return [f"SSO grup eşlemesi taşındı: {len(legacy)} değer"] if legacy else []
 
 
 class _FakeQuestions:
@@ -1682,6 +1690,8 @@ class FakeIdentityUsers:
         self.grants: dict[tuple[str, str], set[str]] = {}            # (kısa ad, sub) → kurum rolleri
         self.group_roles: dict[tuple[str, str], set[str]] = {}       # (kısa ad, grup) → gruba verilen roller
         self.members: dict[tuple[str, str], set[str]] = {}           # (kısa ad, grup) → üyeler
+        self.sso_links: dict[str, object] = {}                       # kısa ad → SsoLink (Keycloak'taki sağlayıcı)
+        self.sso_values: dict[tuple[str, str], tuple[str, ...]] = {}  # (kısa ad, grup) → SSO değerleri (YT2 K7)
 
     def existing(self, slug: str, email: str) -> str:
         """Kurum realm'inde parolasını belirlemiş hesap."""
@@ -1812,6 +1822,21 @@ class FakeIdentityUsers:
         for role in self.group_roles[(slug, name)]:
             out |= self._role_perms(slug, role)
         return out
+
+    # --- YT2 K7: SSO grup eşlemesi ---
+    async def sso_link(self, slug):
+        return self.sso_links.get(slug)
+
+    async def group_sso_values(self, slug, name):
+        return self.sso_values.get((slug, name), ())
+
+    async def set_group_sso_values(self, slug, name, link, values):
+        if values and (slug not in self.sso_links or link is None):
+            raise AppError("sso_not_live", 409, "x")
+        if values:
+            self.sso_values[(slug, name)] = tuple(values)
+        else:
+            self.sso_values.pop((slug, name), None)
 
 class FakeApiKeyGateway:
     """ApiKeyGateway: LiteLLM'in davranışını taklit eder (ad tüm sistemde benzersiz, özetle erişim)."""

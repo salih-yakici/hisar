@@ -1,7 +1,6 @@
 """Kurum SSO'su (göç 0025, ADR-034): RLS + açık tenant_id (ANAYASA §7.1). İstemci sırrı yalnız onay beklerken."""
 from __future__ import annotations
 
-import json
 from uuid import UUID
 
 from sqlalchemy import text
@@ -12,14 +11,14 @@ from hisar_core.errors import AppError
 from modules.platform.domain.sso import Protocol, Provider, SsoConfig, SsoDraft, SsoStatus, new_domain_token
 
 _COLUMNS = """protocol, provider, metadata_url, client_id, client_secret IS NOT NULL AS has_secret, domain,
-              domain_token, domain_verified_at, email_claim, group_claim, group_map, status, live, enabled,
+              domain_token, domain_verified_at, email_claim, group_claim, status, live, enabled,
               submitted_by, submitted_at, reviewed_by, reviewed_at, review_note, updated_at"""
 
 
 def _config(row) -> SsoConfig:
     return SsoConfig(Protocol(row.protocol), Provider(row.provider), row.metadata_url, row.client_id,
                      bool(row.has_secret), row.domain, row.domain_token, row.domain_verified_at, row.email_claim,
-                     row.group_claim, dict(row.group_map or {}), SsoStatus(row.status), row.live, row.enabled,
+                     row.group_claim, SsoStatus(row.status), row.live, row.enabled,
                      row.submitted_by, row.submitted_at, row.reviewed_by, row.reviewed_at, row.review_note,
                      row.updated_at)
 
@@ -85,8 +84,16 @@ class PgSsoRepository:
         return (await self._s.execute(text("SELECT client_secret FROM tenant_sso WHERE tenant_id = :t"),
                                       {"t": self._t})).scalar_one_or_none()
 
-    async def set_group_map(self, group_map: dict[str, str]) -> None:
-        await self._set("group_map = CAST(:gm AS jsonb)", gm=json.dumps(group_map))
+    async def legacy_group_map(self) -> dict[str, str]:
+        """Geçiş (ANAYASA §15.30): `group_map` sütunu yalnızca taşıma için okunur; taşıma sunucuda koşunca göçle
+        düşer. Grup eşlemesi Keycloak'ta (YT2 K7)."""
+        row = (await self._s.execute(text("SELECT group_map FROM tenant_sso WHERE tenant_id = :t"),
+                                     {"t": self._t})).scalar_one_or_none()
+        return dict(row or {})
+
+    async def clear_legacy_group_map(self) -> None:
+        await self._s.execute(text("UPDATE tenant_sso SET group_map = '{}'::jsonb WHERE tenant_id = :t"),
+                              {"t": self._t})
 
     async def set_enabled(self, enabled: bool) -> None:
         await self._set("enabled = :e", e=enabled)

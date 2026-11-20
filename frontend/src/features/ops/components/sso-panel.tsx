@@ -218,8 +218,6 @@ function SsoRow({ row }: { row: OpsSsoRow }) {
             <dd className="font-mono break-all" translate="no">
               {cfg.email_claim} · {cfg.group_claim}
             </dd>
-            <dt className="text-muted-foreground">{t("Grup eşlemesi")}</dt>
-            <dd>{t("{{count}} kural", { count: Object.keys(cfg.group_map).length })}</dd>
             {cfg.review_note && (
               <>
                 <dt className="text-muted-foreground">{t("Son not")}</dt>

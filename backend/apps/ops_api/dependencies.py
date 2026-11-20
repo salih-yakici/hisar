@@ -63,7 +63,7 @@ from modules.platform.services.ops_console import OpsConsoleService
 from modules.platform.services.ops_limits import OpsLimitsService
 from modules.platform.services.ops_sso import OpsSsoService
 from modules.platform.services.provisioning import ProvisioningService
-from modules.platform.services.realm_members import GroupProjection, RoleProjection, SetupEmails
+from modules.platform.services.realm_members import GroupProjection, RoleProjection, SetupEmails, SsoGroupMigration
 from modules.studio.adapters.pg_catalog_store import PgTemplateCatalogStore
 from modules.studio.adapters.pg_tables import PgStudioTables
 from modules.studio.adapters.pg_wait_phrases import PgCentralWaitPhrases
@@ -134,6 +134,12 @@ def build_group_projection(http: httpx.AsyncClient, app_engine: AsyncEngine) -> 
     """Grupların Keycloak'a taşınması ve users.groups izdüşümü (YT2 §5.4)."""
     _, scope = _tenant_scope(app_engine)
     return GroupProjection(scope, build_realms(http))
+
+
+def build_sso_group_migration(http: httpx.AsyncClient, app_engine: AsyncEngine) -> SsoGroupMigration:
+    """SSO grup eşlemesinin Keycloak IdP eşleyicisine taşınması (YT2 K7; geçiş, ANAYASA §15.30)."""
+    _, scope = _tenant_scope(app_engine)
+    return SsoGroupMigration(scope, KeycloakRealmSso(build_realms(http)))
 
 
 def build_role_projection(http: httpx.AsyncClient, app_engine: AsyncEngine) -> RoleProjection:

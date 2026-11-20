@@ -179,5 +179,16 @@
   "Kurum içeriği": "Organization content",
   "Asistanlar ve skill'ler": "Agents and skills",
   "Görevler ve bellek": "Tasks and memory",
-  "Pazaryeri": "Marketplace"
+  "Pazaryeri": "Marketplace",
+  "SSO eşlemesi": "SSO mapping",
+  "Kurumun etkin SSO bağlantısı yok. Kurumsal giriş onaylanınca sağlayıcının gruplarını buradan eşlersin.": "Your organization has no active SSO connection. Once enterprise sign-in is approved, you map the provider's groups here.",
+  "SSO eşlemesini değiştirmek için SSO grup eşlemesi ve grup yönetme yetkin olmalı.": "To change the SSO mapping you need the SSO group mapping and group management permissions.",
+  "Bu grubun rollerinde senin taşımadığın izinler var; SSO eşlemesini değiştiremezsin.": "This group's roles carry permissions you don't hold; you can't change its SSO mapping.",
+  "SSO eşlemesi kaydedildi. Kişinin bir sonraki SSO girişinde uygulanır.": "SSO mapping saved. It applies at the person's next SSO sign-in.",
+  "Sağlayıcının “{{claim}}” talebindeki değerler (satır başına bir)": "Values in the provider's “{{claim}}” claim (one per line)",
+  "Sağlayıcının grup değerleri (satır başına bir)": "Provider group values (one per line)",
+  "ör. Finans-Ekibi ya da Entra grup kimliği…": "e.g. Finance-Team or an Entra group ID…",
+  "Grup başına en fazla {{max}} değer.": "At most {{max}} values per group.",
+  "Bu değerlerden biri olan kişi SSO girişinde gruba girer, olmayan çıkar: eşlenen grubun SSO'lu üyeliğini sağlayıcı yönetir. Entra ID grup kimliği (GUID) gönderir.": "A person with one of these values joins the group at SSO sign-in, and anyone without one leaves it: the provider manages SSO membership of a mapped group. Entra ID sends the group ID (GUID).",
+  "Eşlemeyi kaydet": "Save mapping"
 }

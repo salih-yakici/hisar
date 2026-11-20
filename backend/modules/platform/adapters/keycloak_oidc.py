@@ -132,7 +132,6 @@ class KeycloakOIDC:
             roles=tuple((claims.get("realm_access") or {}).get("roles") or ()),
             amr=tuple(claims.get("amr") or ()),
             idp_alias=claims.get("identity_provider") or None,
-            idp_groups=_strings(claims.get("idp_groups")),
             realm=self.realm,
             tenant_id=claims.get("tenant_id") or None,
             permissions=await self._permissions(body.get("access_token", "")),

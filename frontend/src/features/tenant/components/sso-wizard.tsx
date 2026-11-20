@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
@@ -11,7 +12,6 @@ import { k } from "@/lib/i18n"
 import { ssoStatus } from "@/lib/sso"
 import { useSso } from "../hooks/use-tenant"
 import type { Sso } from "../types"
-import { SsoGroupMap } from "./sso-group-map"
 import { ConnectionForm } from "./sso-wizard/connection-form"
 import { DomainStep, SubmitStep } from "./sso-wizard/steps"
 import { ConfigSummary, EnableToggle } from "./sso-wizard/summary"
@@ -84,7 +84,14 @@ export function SsoWizard({ isOwner }: { isOwner: boolean }) {
         <EmptyState description={t("Kurumsal girişi kurum sahibi kurar. Kurmak için kurum sahibine başvur.")} />
       )}
       {showWizard && <Wizard sso={data} onDone={() => setEditing(false)} />}
-      {data.config && <SsoGroupMap sso={data} />}
+      {data.config && (
+        <p className="text-[13px] text-muted-foreground">
+          {t("Sağlayıcının gruplarını Fabreon gruplarına grup başına eşlersin:")}{" "}
+          <Link to="/settings" search={{ section: "groups" }} hash="tenant-groups" className="underline">
+            {t("Ayarlar › Gruplar")}
+          </Link>
+        </p>
+      )}
     </div>
   )
 }

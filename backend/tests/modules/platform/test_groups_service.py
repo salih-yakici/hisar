@@ -139,3 +139,54 @@ async def test_other_tenants_user_and_unknown_group(svc, world, acme):
     assert await _code(svc.add_member(admin, "ekip", stranger.id)) == "not_found"
     assert await _code(svc.add_member(admin, "yok", world.users[acme.id]["kc-member"].id)) == "group_not_found"
     assert await _code(svc.delete(admin, "yok", force=True)) == "group_not_found"
+
+
+# --- SSO grup eşlemesi (YT2 K7) ----------------------------------------------------------------------------------
+
+def _live_sso(world, kc, tenant, live=True):
+    from modules.platform.domain.sso import Protocol, Provider, SsoConfig, SsoLink, SsoStatus
+    world.sso[tenant.id] = (SsoConfig(Protocol.OIDC, Provider.ENTRA, "https://login.example.com", "app", False,
+                                      "acme.com.tr", "tok", None, "email", "groups-taslak", SsoStatus.DRAFT,
+                                      live=live), None)
+    if live:
+        kc.sso_links[tenant.slug] = SsoLink(Protocol.OIDC, "groups")       # Keycloak'ta onaylı talep
+
+
+async def test_sso_mapping_needs_live_sso_and_uses_the_applied_claim(svc, world, kc, acme):
+    admin = _as(acme, "kc-admin", Role.ADMIN)
+    await svc.create(admin, "finans")
+    view = await svc.sso(admin, "finans")
+    assert not view.available and view.claim is None and view.values == ()
+    assert await _code(svc.set_sso(admin, "finans", ["Finans-Ekibi"])) == "sso_not_live"
+    _live_sso(world, kc, acme)
+    out = await svc.set_sso(admin, "finans", [" Finans-Ekibi ", "abc-123", "abc-123", ""])
+    assert out.available and out.claim == "groups" and out.values == ("Finans-Ekibi", "abc-123")   # taslak değil
+    assert (await svc.sso(admin, "finans")).values == ("Finans-Ekibi", "abc-123")
+    assert world.audit[-1][1] == "group.sso_set" and world.audit[-1][3]["added"] == 2
+    await svc.set_sso(admin, "finans", [])
+    assert (await svc.sso(admin, "finans")).values == ()
+    assert await _code(svc.sso(admin, "yok")) == "group_not_found"
+    assert await _code(svc.set_sso(admin, "finans", [f"g{i}" for i in range(21)])) == "validation_error"
+
+
+async def test_sso_mapping_permissions_and_k4(svc, world, kc, acme):
+    owner, admin = _as(acme, "kc-owner", Role.OWNER), _as(acme, "kc-admin", Role.ADMIN)
+    member = _as(acme, "kc-member", Role.MEMBER)
+    _live_sso(world, kc, acme)
+    await svc.create(owner, "sso")
+    assert await _code(svc.sso(member, "sso")) == "forbidden"
+    assert await _code(svc.set_sso(member, "sso", ["x"])) == "forbidden"
+    await _role(kc, "sso", Perm.SSO_MANAGE)
+    await svc.set_roles(owner, "sso", ["sso"])
+    # eşleme gruba üye vermektir: grubun izinlerini taşımayan yazamaz
+    assert await _code(svc.set_sso(admin, "sso", ["Yoneticiler"])) == "permission_not_held"
+    assert (await svc.set_sso(owner, "sso", ["Yoneticiler"])).values == ("Yoneticiler",)
+
+
+async def test_deleting_a_group_drops_its_sso_mapping(svc, world, kc, acme):
+    admin = _as(acme, "kc-admin", Role.ADMIN)
+    _live_sso(world, kc, acme)
+    await svc.create(admin, "ekip")
+    await svc.set_sso(admin, "ekip", ["Ekip"])
+    await svc.delete(admin, "ekip", force=False)
+    assert ("acme", "ekip") not in kc.sso_values
