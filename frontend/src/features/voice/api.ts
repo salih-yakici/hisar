@@ -107,6 +107,10 @@ export const actOnVoice = ({ id, action }: { id: string; action: VoiceAction }) 
 
 export const deleteVoice = (id: string) => api.delete<void>(voicePath(id))
 
+/** Kullananlar (YT3 K9): boş = `voice.use` taşıyan herkes; doluysa yalnızca bu gruplar (alt gruplar dahil). */
+export const setVoiceAccess = ({ id, groups }: { id: string; groups: string[] }) =>
+  api.put<VoiceProfile>(`${voicePath(id)}/access`, { allowed_groups: groups })
+
 export const previewVoice = ({ id, input }: { id: string; input: string }) =>
   apiBlob(`${voicePath(id)}/preview`, { input })
 

@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { CornerDownRightIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { EmptyState } from "@/components/shared/empty-state"
@@ -15,20 +16,22 @@ import { GroupSheet } from "./group-sheet"
 import { AccessChangeNote, RoleName } from "./role-name"
 
 /**
- * Ayarlar › Gruplar (YT2 K1): kurum realm'inin grupları. Liste `platform.users.view`, değişiklik
- * `platform.groups.manage`. Grup adı koleksiyon ve asistan erişim listelerinde de geçer.
+ * Ayarlar › Gruplar (YT2 K1, YT3 K4): kurum realm'inin grup ağacı. Grup adı yoldur (`departman/finans/muhasebe`);
+ * alt grup üst grubun altında açılır, yeniden adlandırma / taşıma yok. Liste `platform.users.view`, değişiklik
+ * `platform.groups.manage`. Üst gruba verilen rol ve kaynak erişimi alt gruplara iner.
  */
 export function GroupsPanel({ actorPerms, actorEmail }: { actorPerms: readonly string[]; actorEmail: string }) {
   const { t } = useTranslation()
   const groups = useGroups()
   const roles = useRoles(canViewRoles(actorPerms))
   const manage = canManageGroups(actorPerms)
-  const [createOpen, setCreateOpen] = useState(false)
+  // Açık oluşturma penceresi: null kapalı, "" kök grup, yol o grubun altında
+  const [createParent, setCreateParent] = useState<string | null>(null)
   // Ad tutulur, grup güncel listeden okunur: rol kaydı sonrası çekmece tazelenmiş grubu görür
   const [openName, setOpenName] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<TenantGroup | null>(null)
   const open = groups.data?.find((g) => g.name === openName) ?? null
-  const createButton = manage ? <Button onClick={() => setCreateOpen(true)}>{t("Grup aç")}</Button> : undefined
+  const createButton = manage ? <Button onClick={() => setCreateParent("")}>{t("Grup aç")}</Button> : undefined
 
   let content
   if (groups.isPending) content = <LoadingSkeleton rows={4} />
@@ -38,7 +41,9 @@ export function GroupsPanel({ actorPerms, actorEmail }: { actorPerms: readonly s
       <EmptyState
         description={
           manage
-            ? t("İlk grubunu aç: ekipleri gruplayıp rolü bir kerede ver, koleksiyon erişimini grupla kısıtla.")
+            ? t(
+                "İlk grubunu aç: ekipleri gruplayıp rolü bir kerede ver, asistan ve koleksiyon erişimini grupla aç. Departmanları alt grupla kur (departman/finans)."
+              )
             : t("Kurumda henüz grup yok. Grup açmak için yöneticinden yetki iste.")
         }
         action={createButton}
@@ -52,6 +57,7 @@ export function GroupsPanel({ actorPerms, actorEmail }: { actorPerms: readonly s
         manage={manage}
         onOpen={(g) => setOpenName(g.name)}
         onDelete={setDeleting}
+        onAddChild={(g) => setCreateParent(g.name)}
       />
     )
 
@@ -64,7 +70,7 @@ export function GroupsPanel({ actorPerms, actorEmail }: { actorPerms: readonly s
           </h2>
           <p className="text-sm text-muted-foreground">
             {t(
-              "Gruba verilen roller gruptaki herkese geçer. Bir koleksiyona ya da asistana grup atanırsa onu yalnızca o gruptakiler görür."
+              "Gruba verilen roller gruptaki herkese geçer. Gruplar iç içedir: üst gruba verilen rol ve asistan / koleksiyon erişimi alt gruplarına da iner."
             )}
           </p>
           {!manage && <p className="text-sm text-muted-foreground">{t("Grupları yalnızca görüntüleyebilirsin.")}</p>}
@@ -73,7 +79,13 @@ export function GroupsPanel({ actorPerms, actorEmail }: { actorPerms: readonly s
       </div>
       <AccessChangeNote />
       {content}
-      {manage && <CreateGroupDialog open={createOpen} onOpenChange={setCreateOpen} />}
+      {manage && (
+        <CreateGroupDialog
+          open={createParent !== null}
+          parent={createParent || null}
+          onOpenChange={(o) => !o && setCreateParent(null)}
+        />
+      )}
       <GroupSheet
         group={open}
         onOpenChange={(o) => !o && setOpenName(null)}
@@ -91,12 +103,14 @@ function GroupsTable({
   manage,
   onOpen,
   onDelete,
+  onAddChild,
 }: {
   groups: TenantGroup[]
   roles: TenantRole[]
   manage: boolean
   onOpen: (g: TenantGroup) => void
   onDelete: (g: TenantGroup) => void
+  onAddChild: (g: TenantGroup) => void
 }) {
   const { t } = useTranslation()
   const actions = (g: TenantGroup) => (
@@ -105,6 +119,12 @@ function GroupsTable({
         <span aria-hidden="true">{manage ? t("Üyeler ve roller") : t("Ayrıntı")}</span>
         <span className="sr-only">{t("“{{name}}” grubunun üyeleri ve rolleri", { name: g.name })}</span>
       </Button>
+      {manage && (
+        <Button variant="ghost" size="sm" onClick={() => onAddChild(g)}>
+          <span aria-hidden="true">{t("Alt grup")}</span>
+          <span className="sr-only">{t("“{{name}}” altında grup aç", { name: g.name })}</span>
+        </Button>
+      )}
       {manage && (
         <Button
           variant="ghost"
@@ -122,10 +142,8 @@ function GroupsTable({
     <>
       <ul className="flex flex-col divide-y rounded-lg border bg-card md:hidden" aria-label={t("Gruplar")}>
         {groups.map((g) => (
-          <li key={g.name} className="flex flex-col gap-2 p-4">
-            <span className="truncate font-mono text-sm" translate="no">
-              {g.name}
-            </span>
+          <li key={g.name} className="flex flex-col gap-2 p-4" style={{ paddingLeft: `${1 + depth(g) * 1.25}rem` }}>
+            <GroupName group={g} />
             <div className="flex flex-wrap gap-1">
               <GroupRoleBadges group={g} roles={roles} />
             </div>
@@ -148,8 +166,8 @@ function GroupsTable({
             {groups.map((g) => (
               <TableRow key={g.name}>
                 <TableCell>
-                  <span className="font-mono" translate="no">
-                    {g.name}
+                  <span className="flex" style={{ paddingLeft: `${depth(g) * 1.5}rem` }}>
+                    <GroupName group={g} />
                   </span>
                 </TableCell>
                 <TableCell className="whitespace-normal">
@@ -164,6 +182,22 @@ function GroupsTable({
         </Table>
       </div>
     </>
+  )
+}
+
+const depth = (g: TenantGroup) => g.name.split("/").length - 1
+
+/** Ağaçta yalnızca son segment; tam yol ekran okuyucuya ve ipucuna (erişim listelerinde yol yazılır). */
+function GroupName({ group }: { group: TenantGroup }) {
+  const leaf = group.name.split("/").pop() ?? group.name
+  return (
+    <span className="flex min-w-0 items-center gap-1.5" title={group.name}>
+      {group.parent && <CornerDownRightIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />}
+      <span className="truncate font-mono text-sm" translate="no">
+        <span aria-hidden="true">{leaf}</span>
+        <span className="sr-only">{group.name}</span>
+      </span>
+    </span>
   )
 }
 

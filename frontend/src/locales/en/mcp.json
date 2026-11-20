@@ -129,5 +129,9 @@
   "Bağlanırken istenir": "Asked when connecting",
   "Önerilen skill'ler": "Suggested skills",
   "Kurumunda {{count}} bağlantı var.": "Your organization has {{count}} connections.",
-  "Bir bağlantı daha ekle": "Add another connection"
+  "Bir bağlantı daha ekle": "Add another connection",
+  "{{name}} bağlantısını kullananlar": "Users of the {{name}} connection",
+  "“{{name}}” bağlantısını kullananlar": "Users of the “{{name}}” connection",
+  "Seçtiğin grupların dışındaki kişilerin sohbetinde, görevinde ve sesli görüşmesinde bu bağlantının araçları asistana verilmez. Gruba açık bağlantı API anahtarıyla kullanılmaz.": "In chats, tasks and voice calls of people outside the selected groups, the agent doesn't get this connection's tools. A connection restricted to groups can't be used with an API key.",
+  "Kullananlar: kurumdaki herkes": "Users: everyone in the organization"
 }

@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router"
 import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -53,9 +54,18 @@ function stubApi(write: (url: string, init: RequestInit) => Response = () => jso
   return fetch
 }
 
+/** Silme penceresi kaynak ekranlarına bağlantı verir (YT3): yönlendirici bağlamı gerekir. */
 function wrap(ui: React.ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>)
+  const router = createRouter({
+    routeTree: createRootRoute({ component: () => ui }),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  })
+  return render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  )
 }
 
 const VIEWER = ["platform.roles.view", "platform.users.view"]
@@ -133,7 +143,9 @@ describe("Ayarlar › Gruplar", () => {
     const table = await screen.findByRole("table")
     await user.click(within(table).getByRole("button", { name: "“finans” grubunu sil" }))
     await user.click(screen.getByRole("button", { name: "Grubu sil" }))
-    expect(await screen.findByText("Grupta 3 üye ve 1 rol var. Yine de silmek için onayla.")).toBeInTheDocument()
+    expect(await screen.findByText("Grup ağacı kullanılıyor:")).toBeInTheDocument()
+    expect(screen.getByText("3 üye")).toBeInTheDocument()
+    expect(screen.getByText("1 rol")).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Yine de sil" }))
     const deletes = fetch.mock.calls.filter(([, init]) => init?.method === "DELETE").map(([url]) => url)
     expect(deletes).toEqual(["/api/settings/groups/finans", "/api/settings/groups/finans?force=true"])
@@ -150,8 +162,30 @@ describe("Ayarlar › Gruplar", () => {
     wrap(<GroupsPanel actorPerms={[...VIEWER, "platform.groups.manage"]} actorEmail="ben@kurum.test" />)
     await user.click(within(await screen.findByRole("table")).getByRole("button", { name: "“finans” grubunu sil" }))
     await user.click(screen.getByRole("button", { name: "Grubu sil" }))
-    expect(await screen.findByText(/2 asistanın ve 0 koleksiyonun tek erişim grubu/)).toBeInTheDocument()
+    expect(await screen.findByText(/kaynak kurumdaki herkese açılır/)).toBeInTheDocument()
+    expect(screen.getByText("2 asistan")).toBeInTheDocument()
+    expect(screen.queryByText(/koleksiyon$/)).toBeNull() // sıfır sayılar yazılmaz
+    expect(screen.getByRole("link", { name: "Asistanlara git" })).toHaveAttribute("href", "/assistants")
     expect(screen.queryByRole("button", { name: /sil$/i })).toBeNull()
+  })
+
+  it("ağaç: alt grup girintili, alt grup açma üst yolu gönderir", async () => {
+    const fetch = stubApi(() => json(201, { name: "finans/butce", parent: "finans", roles: [] }))
+    GROUPS.push({ name: "finans/muhasebe", parent: "finans", roles: [] })
+    try {
+      const user = userEvent.setup()
+      wrap(<GroupsPanel actorPerms={[...VIEWER, "platform.groups.manage"]} actorEmail="ben@kurum.test" />)
+      const table = await screen.findByRole("table")
+      expect(within(table).getByText("muhasebe")).toBeInTheDocument()
+      await user.click(within(table).getByRole("button", { name: "“finans” altında grup aç" }))
+      expect(await screen.findByRole("heading", { name: "“finans” altında grup aç" })).toBeInTheDocument()
+      await user.type(screen.getByLabelText("Ad"), "butce")
+      await user.click(screen.getByRole("button", { name: "Grubu aç" }))
+      const post = fetch.mock.calls.find(([, init]) => init?.method === "POST")
+      expect(JSON.parse(String(post?.[1]?.body))).toEqual({ name: "butce", parent: "finans" })
+    } finally {
+      GROUPS.pop()
+    }
   })
 
   it("yönetme izni olmayan: grup açamaz, silemez", async () => {

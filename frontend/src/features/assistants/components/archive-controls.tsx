@@ -1,6 +1,7 @@
 /**
  * Asistan arşivi (AR, ADR-074): "Sil" yerine "Arşivle". Arşivdeki asistan hiçbir kanalda çalışmaz, konuşmaları okunur
- * kalır, geri alınabilir. Kalıcı silme yalnızca arşivden ve yalnızca kurum sahibi; kullanılıyorsa engellenir.
+ * kalır, geri alınabilir. Kalıcı silme yalnızca arşivden, `siler` kademesine (YT3) ve ad yazarak onayla; kullanılıyorsa
+ * engellenir, kademeyle silmede dört göz açıksa istek onaya gider.
  */
 import { useState } from "react"
 import { ArchiveIcon, ArchiveRestoreIcon } from "lucide-react"
@@ -17,8 +18,10 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+import { TypeToConfirm, confirmsName } from "@/components/shared/type-to-confirm"
 import { Button } from "@/components/ui/button"
 import { ApiError } from "@/lib/api-error"
+import { isPendingApproval, pendingApprovalMessage } from "@/lib/change-request"
 import { errorMessage } from "@/lib/errors"
 import { k } from "@/lib/i18n"
 import {
@@ -31,18 +34,18 @@ import type { Assistant } from "../types"
 
 export function ArchiveControls({
   assistant,
-  isOwner,
+  canDelete,
   onDeleted,
 }: {
   assistant: Assistant
-  isOwner: boolean
+  canDelete: boolean
   onDeleted: () => void
 }) {
   if (!assistant.archived_at) return <ArchiveButton assistant={assistant} />
   return (
     <div className="flex flex-wrap items-center gap-2">
       <UnarchiveButton assistant={assistant} />
-      {isOwner && <DeleteForeverButton assistant={assistant} onDeleted={onDeleted} />}
+      {canDelete && <DeleteForeverButton assistant={assistant} onDeleted={onDeleted} />}
     </div>
   )
 }
@@ -179,11 +182,18 @@ const BLOCKER: Record<string, string> = {
 function DeleteForeverButton({ assistant, onDeleted }: { assistant: Assistant; onDeleted: () => void }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  const [typed, setTyped] = useState("")
   const remove = useDeleteAssistant()
   const confirm = async () => {
+    let result
     try {
-      await remove.mutateAsync(assistant.id)
+      result = await remove.mutateAsync(assistant.id)
     } catch {
+      return
+    }
+    setOpen(false)
+    if (isPendingApproval(result)) {
+      toast.info(pendingApprovalMessage())
       return
     }
     toast.success(t("“{{name}}” kalıcı olarak silindi.", { name: assistant.name }))
@@ -197,7 +207,10 @@ function DeleteForeverButton({ assistant, onDeleted }: { assistant: Assistant; o
       onOpenChange={(next) => {
         if (remove.isPending) return
         setOpen(next)
-        if (!next) remove.reset()
+        if (!next) {
+          remove.reset()
+          setTyped("")
+        }
       }}
     >
       <AlertDialogTrigger asChild>
@@ -216,6 +229,7 @@ function DeleteForeverButton({ assistant, onDeleted }: { assistant: Assistant; o
             )}
           </AlertDialogDescription>
         </AlertDialogHeader>
+        <TypeToConfirm name={assistant.name} value={typed} onChange={setTyped} disabled={remove.isPending} />
         {remove.isError && (
           <div role="alert" className="flex flex-col gap-1 text-sm text-destructive">
             <p>{errorMessage(remove.error)}</p>
@@ -232,7 +246,11 @@ function DeleteForeverButton({ assistant, onDeleted }: { assistant: Assistant; o
         )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={remove.isPending}>{t("Vazgeç")}</AlertDialogCancel>
-          <Button variant="destructive" onClick={() => void confirm()} disabled={remove.isPending}>
+          <Button
+            variant="destructive"
+            onClick={() => void confirm()}
+            disabled={remove.isPending || !confirmsName(typed, assistant.name)}
+          >
             {remove.isPending ? t("Siliniyor…") : t("Kalıcı olarak sil")}
           </Button>
         </AlertDialogFooter>

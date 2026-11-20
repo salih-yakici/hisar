@@ -1,18 +1,36 @@
-/** Erişim grupları: kullanıcılar ve koleksiyonlar aynı kural (docs/03). */
+/** Erişim grupları: kullanıcılar, koleksiyonlar ve asistanlar aynı kural (docs/03). */
 import { z } from "zod"
 
 import { translate } from "@/lib/i18n"
 
-/** Backend ile hizalı: grup ^[a-z0-9][a-z0-9_-]{0,40}$, en fazla 20 (docs/03). */
-export const GROUP_PATTERN = /^[a-z0-9][a-z0-9_-]{0,40}$/
+/** Grup ağacında tek segment (yeni grubun adı): backend `GROUP_SEGMENT` ^[a-z0-9][a-z0-9_-]{0,40}$. */
+export const GROUP_SEGMENT_PATTERN = /^[a-z0-9][a-z0-9_-]{0,40}$/
+/** Grubun adı ağaçtaki yoludur (YT3 K4): `departman/finans/muhasebe`, en çok 8 segment, en çok 200 karakter. */
+export const GROUP_PATTERN = /^[a-z0-9][a-z0-9_-]{0,40}(\/[a-z0-9][a-z0-9_-]{0,40}){0,7}$/
+export const GROUP_PATH_MAX = 200
+/** Kaynak başına kademe başına grup: sunucu `resource_groups_max` (önerilen 20) ile ayrıca denetler. */
 export const MAX_GROUPS = 20
+
+/** Kaynak kademeleri (YT3 K1): kullanır ⊂ görür ⊂ düzenler ⊂ siler; her biri grup yolu listesi. */
+export type AccessLevels = { allowed: string[]; view: string[]; edit: string[]; delete: string[] }
+
+export const isGroupPath = (name: string) => name.length <= GROUP_PATH_MAX && GROUP_PATTERN.test(name)
+
+/** Yolun üst yolları dahil hepsi (`a/b` → `a`, `a/b`): üst gruba verilen erişim alt gruplara iner. */
+export function groupAncestors(path: string): string[] {
+  const parts = path.split("/")
+  return parts.map((_, i) => parts.slice(0, i + 1).join("/"))
+}
 
 /** "Finans, ik ,  finans" → ["finans", "ik"]: virgülle ayrılır, küçük harfe çevrilir, tekrar atılır. */
 export function parseGroups(text: string): string[] {
   const seen = new Set<string>()
   for (const raw of text.split(",")) {
     // Yerelden bağımsız: grup adı ASCII tanımlayıcı. tr-TR kuralı "IK" → "ık" yapardı ve desen reddederdi
-    const g = raw.trim().toLowerCase()
+    const g = raw
+      .trim()
+      .toLowerCase()
+      .replace(/^\/+|\/+$/g, "")
     if (g) seen.add(g)
   }
   return [...seen]
@@ -20,12 +38,12 @@ export function parseGroups(text: string): string[] {
 
 export const groupsField = z.string().transform((text, ctx) => {
   const groups = parseGroups(text)
-  const bad = groups.find((g) => !GROUP_PATTERN.test(g))
+  const bad = groups.find((g) => !isGroupPath(g))
   if (bad) {
     ctx.addIssue({
       code: "custom",
       message: translate(
-        "“{{bad}}” geçersiz: küçük harf, rakam, - ve _ kullan (Türkçe karakter yok), en fazla 41 karakter.",
+        "“{{bad}}” geçersiz: küçük harf, rakam, - ve _ kullan (Türkçe karakter yok); alt grubu / ile yaz (departman/finans).",
         { bad }
       ),
     })

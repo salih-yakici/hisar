@@ -19,6 +19,7 @@ import {
   myLinksQueryOptions,
   reorderRules,
   revokeAllLinks,
+  setConnectionAccess,
   unlinkAccount,
   rulesQueryOptions,
   testRules,
@@ -52,6 +53,7 @@ export function useUnlinkAccount() {
   })
 }
 export const useRevokeAllLinks = () => useInvalidating(revokeAllLinks)
+export const useSetConnectionAccess = () => useInvalidating(setConnectionAccess)
 // REST API bağlantısı (ADR-051)
 export const usePreviewApi = () => useMutation({ mutationFn: previewApi })
 export const useConnectApi = () => useInvalidating(connectApi)

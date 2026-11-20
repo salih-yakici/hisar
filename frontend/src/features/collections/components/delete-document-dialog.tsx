@@ -30,7 +30,7 @@ export function DeleteDocumentButton({ document: d }: { document: DocumentItem }
       return // hata diyalogda gösterilir (remove.isError)
     }
     setOpen(false)
-    toast.success(t("“{{name}}” silindi.", { name: d.filename }))
+    toast.success(t("“{{name}}” Silinenler'e taşındı; oradan geri alabilirsin.", { name: d.filename }))
   }
   return (
     <AlertDialog
@@ -51,7 +51,9 @@ export function DeleteDocumentButton({ document: d }: { document: DocumentItem }
         <AlertDialogHeader>
           <AlertDialogTitle className="break-all">{t("{{name}} silinsin mi?", { name: d.filename })}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t("Doküman ve tüm sürümleri aramadan hemen çıkar; asistanlar bu bilgiyi artık kullanamaz.")}
+            {t(
+              "Doküman aramadan hemen çıkar ve Silinenler'e taşınır; süre dolana kadar oradan geri alabilirsin. Sonra kalıcı silinir."
+            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {remove.isError && (
@@ -62,7 +64,7 @@ export function DeleteDocumentButton({ document: d }: { document: DocumentItem }
         <AlertDialogFooter>
           <AlertDialogCancel disabled={remove.isPending}>{t("Vazgeç")}</AlertDialogCancel>
           <Button variant="destructive" onClick={confirm} disabled={remove.isPending}>
-            {remove.isPending ? t("Siliniyor…") : t("Dokümanı sil")}
+            {remove.isPending ? t("Taşınıyor…") : t("Silinenler'e taşı")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -43,6 +43,7 @@ export function CollectionsPanel({
   const [dialog, setDialog] = useState(() => ({ open: openCreate && canManage, session: 0 }))
   const [query, setQuery] = useSessionState("koleksiyonlar:ara", "")
   const [sort, setSort] = useState<SortKey>("updated")
+  const [archived, setArchived] = useState(false) // YT3: arşivdekiler ayrı görünüm (yalnızca düzenleyen görür)
   const createButtonRef = useRef<HTMLButtonElement>(null)
   const openDialog = () => setDialog((d) => ({ open: true, session: d.session + 1 }))
   useEffect(() => {
@@ -68,7 +69,9 @@ export function CollectionsPanel({
       />
     )
   else {
+    const archivedCount = collections.data.filter((c) => c.archived_at).length
     const shown = collections.data
+      .filter((c) => Boolean(c.archived_at) === archived)
       .filter((c) => matches(query, c.name, c.description, ...c.allowed_groups))
       .sort(SORTERS[sort])
     content = (
@@ -90,8 +93,27 @@ export function CollectionsPanel({
           sorts={SORTS}
           searchLabel={t("Koleksiyonlarda ara…")}
         />
+        {(archivedCount > 0 || archived) && (
+          <label className="flex w-fit items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="size-4 accent-[var(--primary)]"
+              checked={archived}
+              onChange={(e) => setArchived(e.target.checked)}
+            />
+            {t("Arşivdekileri göster ({{count}})", { count: archivedCount })}
+          </label>
+        )}
         {shown.length === 0 ? (
-          <EmptyState description={t("“{{query}}” ile eşleşen koleksiyon yok.", { query })} />
+          <EmptyState
+            description={
+              query
+                ? t("“{{query}}” ile eşleşen koleksiyon yok.", { query })
+                : archived
+                  ? t("Arşivde koleksiyon yok.")
+                  : t("Etkin koleksiyon yok. Arşivdekileri göstermek için yukarıdaki kutuyu işaretle.")
+            }
+          />
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {shown.map((c) => (

@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import {
+  archiveCollection,
+  collectionImpactQueryOptions,
   collectionKeys,
   collectionsQueryOptions,
   createCollection,
@@ -8,7 +10,11 @@ import {
   deleteDocument,
   documentContentQueryOptions,
   documentsQueryOptions,
+  purgeDocument,
+  restoreDocument,
   searchCollection,
+  trashQueryOptions,
+  unarchiveCollection,
   updateCollection,
   uploadDocument,
 } from "../api"
@@ -26,8 +32,9 @@ export function useDocumentContent(documentId: string, version: number, enabled:
   return useQuery({ ...documentContentQueryOptions(documentId, version), enabled })
 }
 
-export function useDocuments(collectionId: string) {
-  return useQuery(documentsQueryOptions(collectionId))
+/** Doküman listesi görür ve üstüne (YT3); kullananda istenmez. */
+export function useDocuments(collectionId: string, enabled = true) {
+  return useQuery({ ...documentsQueryOptions(collectionId), enabled })
 }
 
 function useInvalidatingMutation<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
@@ -44,3 +51,18 @@ export const useUpdateCollection = () => useInvalidatingMutation(updateCollectio
 export const useDeleteCollection = () => useInvalidatingMutation(deleteCollection)
 export const useUploadDocument = () => useInvalidatingMutation(uploadDocument)
 export const useDeleteDocument = () => useInvalidatingMutation(deleteDocument)
+
+export const useArchiveCollection = () => useInvalidatingMutation(archiveCollection)
+export const useUnarchiveCollection = () => useInvalidatingMutation(unarchiveCollection)
+export const useRestoreDocument = () => useInvalidatingMutation(restoreDocument)
+export const usePurgeDocument = () => useInvalidatingMutation(purgeDocument)
+
+/** Etki yalnızca pencere açılınca istenir (her açılışta güncel). */
+export function useCollectionImpact(id: string, enabled: boolean) {
+  return useQuery({ ...collectionImpactQueryOptions(id), enabled })
+}
+
+/** Silinenler sekmesi açılınca (görür ve üstü). */
+export function useTrash(id: string, enabled: boolean) {
+  return useQuery({ ...trashQueryOptions(id), enabled })
+}

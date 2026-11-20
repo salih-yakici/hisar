@@ -13,13 +13,11 @@ import { Stepper } from "@/components/shared/stepper"
 import { UnsavedGuard } from "@/components/shared/unsaved-guard"
 import { Button } from "@/components/ui/button"
 import { applyServerError } from "@/lib/form-errors"
-import { parseGroups } from "@/lib/groups"
 import { clearSession, readSession, writeSession } from "@/lib/session-state"
 import {
   useCatalog,
   useCreateAssistant,
   useResetAssistantAvatar,
-  useSetAssistantAccess,
   useSetAssistantAvatar,
   useUploadAssistantAvatar,
   useUpdateAssistant,
@@ -27,8 +25,6 @@ import {
 import { PROMPT_MAX_DEFAULT, VOICE_OFF, WIZARD_STEPS, wizardSchemaFor } from "../schemas"
 import type { WizardValues } from "../schemas"
 import type { Assistant, AssistantDraft, Template } from "../types"
-import { ArchiveControls } from "./archive-controls"
-import { ExportTemplateButton } from "./lifecycle/export-template"
 import { TemplateUpdateBanner } from "./lifecycle/template-update"
 import { LifecycleStrip } from "./lifecycle"
 import { StepBasics, StepKnowledge } from "./wizard/step-basics"
@@ -46,9 +42,10 @@ type WizardProps = {
   initialTemplate?: string
   step: number
   onStep: (index: number) => void
+  /** Taslağı düzenleyebilir mi: kişinin kademesi `düzenler` ve üstü (YT3; `access`'ten, rol adından değil) */
   canManage: boolean
-  /** Kalıcı silme yalnızca kurum sahibinde (AR K1) */
-  isOwner?: boolean
+  /** Başlıktaki işlemler (erişim, şablon dışa aktarma, arşiv / kalıcı silme): kademeye göre rota katmanı verir */
+  actions?: ReactNode
   /** "Koruma" adımının içeriği (koruma kuralları özeti); rota katmanı verir — özellikler birbirini import etmez */
   guard?: ReactNode
   /** "Dene ve yayınla" adımındaki değerlendirme sekmesi (rota katmanı verir); taslak: kaydedilmemiş ayarlar */
@@ -78,7 +75,7 @@ function WizardBody({
   step,
   onStep,
   canManage,
-  isOwner = false,
+  actions,
   guard,
   evaluation,
   openEvaluation,
@@ -95,7 +92,6 @@ function WizardBody({
   const create = useCreateAssistant()
   const update = useUpdateAssistant()
   const setAvatar = useSetAssistantAvatar()
-  const setAccess = useSetAssistantAccess()
   const uploadAvatar = useUploadAssistantAvatar()
   const resetAvatar = useResetAssistantAvatar()
   // Yeni asistanda avatar seçimi bekler; oluşturulunca uygulanır (ADR-039)
@@ -113,7 +109,6 @@ function WizardBody({
         template_slug: "",
         name: template?.name ?? "",
         description: "",
-        allowed_groups: "",
         collection_ids: [],
         tools: [],
         skills: [],
@@ -179,14 +174,8 @@ function WizardBody({
               collection_ids: v.collection_ids,
             },
           })
-          const groups = parseGroups(v.allowed_groups)
-          // Erişim tanımın parçası değil (AY): değiştiyse ayrı uçla, yayın beklemeden geçerli
-          const final =
-            groups.join(",") !== (saved.allowed_groups ?? []).join(",")
-              ? await setAccess.mutateAsync({ id: saved.id, groups })
-              : saved
           toast.success(t("“{{name}}” taslağı kaydedildi; yayınlayınca kanallara geçer.", { name: saved.name }))
-          form.reset(fromAssistant(final))
+          form.reset(fromAssistant(saved))
         } else {
           const created = await create.mutateAsync({
             template_slug: v.template_slug || null,
@@ -195,8 +184,6 @@ function WizardBody({
             collection_ids: v.collection_ids,
             definition: definitionOf(v),
           })
-          const groups = parseGroups(v.allowed_groups)
-          if (groups.length) await setAccess.mutateAsync({ id: created.id, groups })
           if (pendingAvatar?.preset) await setAvatar.mutateAsync({ id: created.id, preset: pendingAvatar.preset })
           else if (pendingAvatar?.file) await uploadAvatar.mutateAsync({ id: created.id, file: pendingAvatar.file })
           if (draftKey) clearSession(draftKey)
@@ -242,16 +229,7 @@ function WizardBody({
                 : t("Altı adımda kendi asistanını kur.")}
             </p>
           </div>
-          {editing && canManage && (
-            <div className="flex flex-wrap items-center gap-2">
-              {!assistant.archived_at && <ExportTemplateButton id={assistant.id} slug={assistant.slug} />}
-              <ArchiveControls
-                assistant={assistant}
-                isOwner={isOwner}
-                onDeleted={() => navigate({ to: "/assistants" })}
-              />
-            </div>
-          )}
+          {editing && actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
         {editing && assistant.archived_at && (
           <p role="status" className="rounded-lg border border-warning/30 bg-warning/5 px-3 py-2 text-sm">

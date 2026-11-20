@@ -3,26 +3,16 @@ import { useEffect, useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
-import { CopyButton } from "@/components/shared/copy-button"
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { formatDateTime } from "@/lib/format"
 import { errorMessage } from "@/lib/errors"
+import { formatDateTime } from "@/lib/format"
 import { k } from "@/lib/i18n"
-import { consentUrl } from "../api"
 import {
   useCreateVoice,
   useDeleteVoice,
@@ -33,6 +23,8 @@ import {
   useVoiceAction,
 } from "../hooks/use-library"
 import type { ConsentLink, VoiceAction, VoiceProfile, VoiceStatus } from "../types"
+import { LinkDialog } from "./consent-link-dialog"
+import { VoiceAccessButton } from "./voice-access"
 import { VoiceDesignPanel } from "./voice-design-panel"
 import { VoiceProfileFormView } from "./voice-profile-form"
 import { VoiceUsage } from "./voice-usage"
@@ -191,6 +183,11 @@ function VoiceRow({
           {t("API anahtarları: {{keys}}", { keys: v.allowed_keys.join(", ") })}
         </p>
       )}
+      {!!v.allowed_groups?.length && (
+        <p className="text-xs text-muted-foreground">
+          {t("Kullananlar: {{groups}}", { groups: v.allowed_groups.join(", ") })}
+        </p>
+      )}
       {status === "approval_pending" && canManage && <PreviewBox voiceId={v.id} />}
       {canManage && (
         <div className="flex flex-wrap items-center gap-2">
@@ -244,6 +241,7 @@ function VoiceRow({
               {t("Düzenle")}
             </Button>
           )}
+          {status !== "revoked" && <VoiceAccessButton voice={v} />}
           {["approval_pending", "approved", "suspended"].includes(status) && (
             <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setConfirm("revoke")}>
               {t("Geri çek")}
@@ -355,38 +353,5 @@ function PreviewBox({ voiceId }: { voiceId: string }) {
         {preview.isPending ? t("Hazırlanıyor…") : t("Dinle")}
       </Button>
     </div>
-  )
-}
-
-function LinkDialog({ value, onClose }: { value: { name: string; link: ConsentLink } | null; onClose: () => void }) {
-  const { t } = useTranslation()
-  const url = value ? consentUrl(value.link.token) : ""
-  return (
-    <Dialog open={value !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t("Rıza bağlantısı: {{name}}", { name: value?.name ?? "" })}</DialogTitle>
-          <DialogDescription>
-            {t(
-              "Bağlantıyı ses sahibine kendin ilet (e-posta, kurum içi mesaj). Bir kez gösterilir; kaybolursa yeni bağlantı oluştur, eskisi geçersiz olur."
-            )}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-2">
-          <Input readOnly value={url} aria-label={t("Bağlantı")} translate="no" onFocus={(e) => e.target.select()} />
-          {value && (
-            <p className="text-xs text-muted-foreground">
-              {t("{{date}} tarihine kadar geçerli, tek kullanımlık.", { date: formatDateTime(value.link.expires_at) })}
-            </p>
-          )}
-        </div>
-        <DialogFooter>
-          <CopyButton value={url} label={t("Bağlantıyı kopyala")} />
-          <Button variant="ghost" onClick={onClose}>
-            {t("Kapat")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   )
 }

@@ -39,7 +39,6 @@ export function fromAssistant(a: Assistant): WizardValues {
     template_slug: a.template_slug ?? "",
     name: a.name,
     description: a.description ?? "",
-    allowed_groups: (a.allowed_groups ?? []).join(", "),
     collection_ids: a.collection_ids,
     tools: d.tools,
     skills: d.skills ?? [],

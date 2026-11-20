@@ -19,7 +19,7 @@ function CollectionPage() {
   return (
     <CollectionDetail
       collectionId={collectionId}
-      canManage={can(me, "knowledge.collections.manage")}
+      canPurge={can(me, "knowledge.collections.delete")}
       chatNotice={tenant.data?.question_insights ? t(QUESTION_NOTICE) : undefined}
     />
   )

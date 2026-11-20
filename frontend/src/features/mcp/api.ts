@@ -135,3 +135,7 @@ export const reorderRules = (ids: string[]) => api.put<ToolRule[]>("/mcp/rules/o
 export const testRules = (body: ToolRuleTestInput) => api.post<ToolRuleTestResult>("/mcp/rules/test", body)
 
 export const deleteConnection = (id: string) => api.delete<void>(`/mcp/connections/${encodeURIComponent(id)}`)
+
+/** Kullananlar (YT3 K9): boş = herkes; grubu dışındaki kişinin koşusunda bu bağlantının araçları ajana verilmez. */
+export const setConnectionAccess = ({ id, groups }: { id: string; groups: string[] }) =>
+  api.put<McpConnection>(`/mcp/connections/${encodeURIComponent(id)}/access`, { allowed_groups: groups })

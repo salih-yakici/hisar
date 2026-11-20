@@ -14,6 +14,7 @@ import {
 } from "@/lib/permission-labels"
 import { useTenantRoles, useUserAccess } from "../hooks/use-users"
 import type { PermissionSource, TenantRole } from "../types"
+import { UserResources } from "./user-resources"
 
 /**
  * Kişinin Erişim sekmesi (YT2 "neden yetkili"): her izin ve kaynağı — doğrudan rol, grup üzerinden ya da realm'in
@@ -73,6 +74,7 @@ export function UserAccess({ userId }: { userId: string }) {
       <p className="text-xs text-muted-foreground">
         {t("İzin değişikliği kişinin oturumuna en geç 5 dakikada yansır; burada Keycloak'taki güncel durum görünür.")}
       </p>
+      <UserResources resources={access.data.resources ?? []} />
       {groupByModule(permissions, (p) => moduleOf(p.name)).map(([module, items]) => (
         <section key={module} aria-label={t(moduleLabel(module))} className="flex flex-col rounded-lg border">
           <h3 className="flex items-center justify-between gap-2 border-b bg-muted/40 px-3 py-2 text-sm font-medium">

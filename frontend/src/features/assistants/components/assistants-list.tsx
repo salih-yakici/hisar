@@ -18,6 +18,9 @@ import { useAssistants, useCollectionChoices, useDependencyIssues } from "../hoo
 import { type Assistant, hasDefinition } from "../types"
 import { useSessionState } from "@/lib/session-state"
 
+/** Kişinin kademesi kartta (modül yöneticisi hepsini düzenler; rozet yalnızca kaynak bağlı kademede). */
+const ACCESS_LABEL: Record<string, string> = { view: k("Görür"), edit: k("Düzenler"), delete: k("Siler") }
+
 type SortKey = "updated" | "name"
 const SORTS = [
   { value: "updated", label: k("Son güncellenen") },
@@ -85,6 +88,24 @@ export function AssistantsList({
   const warnings = new Map((issues.data ?? []).map((x) => [x.assistant_id, x.warnings]))
   // YT3 K7: Studio listesi tanımı görebildiklerini gösterir; yalnızca kullanılanlar sohbet ekranında (vitrin)
   const editable = assistants.data.filter(hasDefinition)
+  if (editable.length === 0) {
+    // Yalnızca kullanabildiği asistanlar var (vitrin): Studio'da ayarlarını görebildiği yok, kullanmak sohbette
+    return (
+      <EmptyState
+        art="asistanlar"
+        description={t(
+          "Sana açık {{count}} asistan var; onları Sohbet ekranından kullanırsın. Burada yalnızca ayarlarını görebildiğin asistanlar listelenir.",
+          { count: assistants.data.length }
+        )}
+        action={
+          <Button asChild>
+            <Link to="/chat">{t("Sohbete git")}</Link>
+          </Button>
+        }
+      />
+    )
+  }
+  const canArchive = canManage || editable.some((a) => a.access === "edit" || a.access === "delete")
   const archivedCount = editable.filter((a) => a.archived_at).length
   const voiceCount = editable.filter((a) => !a.archived_at && a.definition.voice).length
   const shown = visibleAssistants(editable, { archived, query, voiceOnly }).sort(SORTERS[sort])
@@ -100,7 +121,7 @@ export function AssistantsList({
         sorts={SORTS}
         searchLabel={t("Asistanlarda ara…")}
       />
-      {((canManage && (archivedCount > 0 || archived)) || (onVoiceOnly && (voiceCount > 0 || voiceOnly))) && (
+      {((canArchive && (archivedCount > 0 || archived)) || (onVoiceOnly && (voiceCount > 0 || voiceOnly))) && (
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           {onVoiceOnly && (voiceCount > 0 || voiceOnly) && (
             <label className="flex w-fit items-center gap-2 text-sm">
@@ -114,7 +135,7 @@ export function AssistantsList({
               {t("Yalnızca sesli asistanlar ({{count}})", { count: voiceCount })}
             </label>
           )}
-          {canManage && (archivedCount > 0 || archived) && (
+          {canArchive && (archivedCount > 0 || archived) && (
             <label className="flex w-fit items-center gap-2 text-sm">
               <input
                 type="checkbox"
@@ -195,6 +216,7 @@ export function AssistantsList({
                           {t("{{groups}} grubuna açık", { groups: a.allowed_groups.join(", ") })}
                         </GlassBadge>
                       )}
+                      {!canManage && <GlassBadge>{t(ACCESS_LABEL[a.access] ?? "")}</GlassBadge>}
                       {(warnings.get(a.id) ?? 0) > 0 && (
                         <GlassBadge tone="warning">
                           <TriangleAlertIcon aria-hidden className="size-3" />{" "}

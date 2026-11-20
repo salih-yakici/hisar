@@ -260,5 +260,9 @@
   "Yaygın kısaltma ve okunuşlar (KDV, POS, Dr., Mah. gibi) zaten tanımlı; yalnızca yanlış okunanı ekle.": "Common abbreviations and readings (such as KDV, POS, Dr., Mah.) are already defined; add only what is read wrong.",
   "Harf harf okunacak kısaltmayı büyük harf ve boşlukla yaz: EFT → E F T. Küçük harf (e fe te) ya da bitişik yazım (efete) kötü okunur.": "Write an abbreviation to be spelled out in capitals with spaces: EFT → E F T. Lowercase (e fe te) or joined (efete) sounds bad.",
   "Model c harfini k okuyabilir; c sesi için dj yaz: rica → ridja.": "The model may read the letter c as k; write dj for the c sound: rica → ridja.",
-  "Kaydettikten sonra Dinle ile dene; beğenmezsen düzenle.": "After saving, try it with Listen; edit it if you don't like it."
+  "Kaydettikten sonra Dinle ile dene; beğenmezsen düzenle.": "After saving, try it with Listen; edit it if you don't like it.",
+  "“{{name}}” erişimi kaydedildi.": "Access for “{{name}}” saved.",
+  "{{name}} sesini kullananlar": "Users of the {{name}} voice",
+  "“{{name}}” sesini kullananlar": "Users of the “{{name}}” voice",
+  "Seçtiğin grupların dışındaki kişiler bu sesle seslendiremez; bu sesi kullanan sesli asistanla görüşemez (varsayılan sese düşülmez).": "People outside the selected groups can't synthesize speech with this voice or call a voice agent that uses it (there's no fallback to the default voice)."
 }

@@ -11,33 +11,33 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { formatNumber } from "@/lib/format"
+import { collectionLevels } from "../access"
 import { useCollections, useDocuments } from "../hooks/use-collections"
 import { hasActiveDocuments } from "../status"
+import type { Collection } from "../types"
 import { ApiPanel } from "./api-panel"
 import { ChatPanel } from "./chat-panel"
+import { CollectionArchiveControls } from "./collection-archive"
 import { CollectionFormDialog } from "./collection-form-dialog"
-import { DeleteCollectionButton } from "./delete-collection-dialog"
 import { DocumentsTable } from "./documents-table"
 import { SearchPanel } from "./search-panel"
+import { TrashPanel } from "./trash-panel"
 import { UploadArea } from "./upload-area"
 
-/** Koleksiyon detayı: başlık, erişim grupları; sekmeler: dokümanlar (yükleme + liste), asistana sor, arama denemesi
- * ve yöneticiye API kullanımı. */
+/** Koleksiyon detayı: başlık, erişim; sekmeler: dokümanlar ve Silinenler (görür ve üstü), asistana sor, arama
+ * denemesi, erişimi yönetene API. Düğmeler kişinin kademesine göre (`access`, YT3), rol adına bakılmaz. */
 export function CollectionDetail({
   collectionId,
-  canManage,
+  canPurge,
   chatNotice,
 }: {
   collectionId: string
-  canManage: boolean
+  /** Silinenler'deki dokümanı hemen kalıcı silmek (KVKK): `knowledge.collections.delete` */
+  canPurge: boolean
   chatNotice?: string
 }) {
   const collections = useCollections()
-  const documents = useDocuments(collectionId)
-  const navigate = useNavigate()
-  const [editing, setEditing] = useState(false)
   const { t } = useTranslation()
-
   const back = (
     <Link
       to="/collections"
@@ -64,9 +64,31 @@ export function CollectionDetail({
       </div>
     )
   }
+  return <Detail collection={collection} back={back} canPurge={canPurge} chatNotice={chatNotice} />
+}
 
+function Detail({
+  collection,
+  back,
+  canPurge,
+  chatNotice,
+}: {
+  collection: Collection
+  back: React.ReactNode
+  canPurge: boolean
+  chatNotice?: string
+}) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const [editing, setEditing] = useState(false)
+  const level = collectionLevels(collection)
+  const archived = !!collection.archived_at
+  // Doküman listesi görür ve üstüne (kullanana 403): kullanan yalnızca sorar ve arar
+  const documents = useDocuments(collection.id, level.view)
   const docs = documents.data ?? []
   const ready = docs.filter((d) => d.status === "ready").length
+  const readyCount = documents.isSuccess ? ready : collection.ready_count
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
@@ -75,18 +97,29 @@ export function CollectionDetail({
           title={collection.name}
           description={collection.description ?? undefined}
           actions={
-            canManage ? (
+            level.edit ? (
               <>
-                <Button variant="outline" onClick={() => setEditing(true)}>
-                  {t("Düzenle")}
-                </Button>
-                <DeleteCollectionButton collection={collection} onDeleted={() => navigate({ to: "/collections" })} />
+                {!archived && (
+                  <Button variant="outline" onClick={() => setEditing(true)}>
+                    {t("Düzenle")}
+                  </Button>
+                )}
+                <CollectionArchiveControls
+                  collection={collection}
+                  canDelete={level.delete}
+                  onDeleted={() => navigate({ to: "/collections" })}
+                />
               </>
             ) : undefined
           }
         />
+        {archived && (
+          <p role="status" className="rounded-lg border border-warning/30 bg-warning/5 px-3 py-2 text-sm">
+            {t("Bu koleksiyon arşivde: aramada, asistanlarda ve sohbette kullanılmaz; yükleme kapalı.")}
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
-          <span>{t("Erişim:")}</span>
+          <span>{t("Kullananlar:")}</span>
           {collection.allowed_groups.length ? (
             collection.allowed_groups.map((g) => (
               <StatusBadge key={g} tone="neutral">
@@ -110,63 +143,59 @@ export function CollectionDetail({
         </div>
       </div>
 
-      <Tabs defaultValue="documents" className="gap-4">
-        <TabsList>
-          <TabsTrigger value="documents">{t("Dokümanlar")}</TabsTrigger>
-          <TabsTrigger value="chat">{t("Asistana sor")}</TabsTrigger>
-          <TabsTrigger value="search">{t("Arama dene")}</TabsTrigger>
-          {canManage && <TabsTrigger value="api">API</TabsTrigger>}
+      <Tabs defaultValue={level.view ? "documents" : archived ? "none" : "chat"} className="gap-4">
+        <TabsList className="flex-wrap">
+          {level.view && <TabsTrigger value="documents">{t("Dokümanlar")}</TabsTrigger>}
+          {level.view && <TabsTrigger value="trash">{t("Silinenler")}</TabsTrigger>}
+          {!archived && <TabsTrigger value="chat">{t("Asistana sor")}</TabsTrigger>}
+          {!archived && <TabsTrigger value="search">{t("Arama dene")}</TabsTrigger>}
+          {level.changeAccess && <TabsTrigger value="api">API</TabsTrigger>}
         </TabsList>
-        <TabsContent value="documents" className="flex flex-col gap-6">
-          {canManage && <UploadArea collectionId={collectionId} />}
-
-          {documents.isPending ? (
-            <LoadingSkeleton rows={3} />
-          ) : documents.isError ? (
-            <ErrorState error={documents.error} onRetry={() => documents.refetch()} />
-          ) : docs.length === 0 ? (
-            <EmptyState
-              description={
-                canManage
-                  ? t(
-                      "Henüz doküman yok. Yukarıya dosya sürükle; işlenince asistanlar bu koleksiyondan yanıt verebilir."
-                    )
-                  : t("Bu koleksiyonda henüz doküman yok.")
-              }
-            />
-          ) : (
-            <DocumentsTable documents={docs} canManage={canManage} />
-          )}
-        </TabsContent>
-        <TabsContent value="chat">
-          {documents.isPending ? (
-            <LoadingSkeleton rows={2} />
-          ) : (
-            <ChatPanel
-              collectionId={collectionId}
-              readyCount={documents.isSuccess ? ready : collection.ready_count}
-              notice={chatNotice}
-            />
-          )}
-        </TabsContent>
-        <TabsContent value="search">
-          {documents.isPending ? (
-            <LoadingSkeleton rows={2} />
-          ) : (
-            <SearchPanel
-              collectionId={collectionId}
-              readyCount={documents.isSuccess ? ready : collection.ready_count}
-            />
-          )}
-        </TabsContent>
-        {canManage && (
+        {level.view && (
+          <TabsContent value="documents" className="flex flex-col gap-6">
+            {level.edit && !archived && <UploadArea collectionId={collection.id} />}
+            {documents.isPending ? (
+              <LoadingSkeleton rows={3} />
+            ) : documents.isError ? (
+              <ErrorState error={documents.error} onRetry={() => documents.refetch()} />
+            ) : docs.length === 0 ? (
+              <EmptyState
+                description={
+                  level.edit && !archived
+                    ? t(
+                        "Henüz doküman yok. Yukarıya dosya sürükle; işlenince asistanlar bu koleksiyondan yanıt verebilir."
+                      )
+                    : t("Bu koleksiyonda henüz doküman yok.")
+                }
+              />
+            ) : (
+              <DocumentsTable documents={docs} canManage={level.edit} />
+            )}
+          </TabsContent>
+        )}
+        {level.view && (
+          <TabsContent value="trash">
+            <TrashPanel collectionId={collection.id} canRestore={level.edit} canPurge={canPurge} />
+          </TabsContent>
+        )}
+        {!archived && (
+          <TabsContent value="chat">
+            <ChatPanel collectionId={collection.id} readyCount={readyCount} notice={chatNotice} />
+          </TabsContent>
+        )}
+        {!archived && (
+          <TabsContent value="search">
+            <SearchPanel collectionId={collection.id} readyCount={readyCount} />
+          </TabsContent>
+        )}
+        {level.changeAccess && (
           <TabsContent value="api">
             <ApiPanel collection={collection} onEdit={() => setEditing(true)} />
           </TabsContent>
         )}
       </Tabs>
 
-      {canManage && editing && (
+      {level.edit && editing && (
         <CollectionFormDialog open={editing} onOpenChange={setEditing} collection={collection} />
       )}
     </div>

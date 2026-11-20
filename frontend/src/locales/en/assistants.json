@@ -363,9 +363,6 @@
   "Henüz yayında bir asistanın yok. Katalogdan bir şablonla oluştur; genel asistanla Sohbet'te konuşabilirsin.": "You don't have a published agent yet. Create one from a catalog template; you can talk to the general assistant in Chat.",
   "Kod çalıştırma bu kurulumda henüz kapalı (yalıtım doğrulaması bekleniyor). Ayar saklanır; açılınca asistan kod çalıştırabilir.": "Code execution isn't enabled in this installation yet (isolation check pending). The setting is kept; once enabled, the agent can run code.",
   "En fazla {{max}} karakter.": "At most {{max}} characters.",
-  "Kimler kullanabilir": "Who can use it",
-  "Boş bırakırsan kurumundaki herkes kullanır. Grup yazarsan (örnek: finans, ik) yalnızca o gruplardakiler ve yöneticiler görür ve sohbet eder; gruba açık asistan API'den çağrılamaz. Yayın beklemeden geçerli olur.": "Leave empty and everyone in your organization can use it. Enter groups (e.g. finance, hr) and only those groups and administrators can see and chat with it; a group-restricted assistant can't be called from the API. Takes effect without publishing.",
-  "herkes": "everyone",
   "{{groups}} grubuna açık": "Open to {{groups}}",
   "Alt asistan olarak kullanan: {{value}}": "Used as a sub-assistant by: {{value}}",
   "Alt asistan olarak kullananlar: {{names}}. Onlar bu asistanı çağıramaz.": "Used as a sub-assistant by: {{names}}. They won't be able to call it.",
@@ -544,5 +541,15 @@
   "Cümleler kurumun bekleme ifadelerinden gelir: Ayarlar › Asistanlar › Bekleme ifadeleri.": "Phrases come from your organization's wait phrases: Settings › Assistants › Wait phrases.",
   "Ara cümle gecikmesi (sn)": "Filler delay (s)",
   "Araç başladıktan sonra bu süre içinde cevap gelmezse söylenir; hızlı cevapta duyulmaz.": "Spoken if no answer arrives within this time after a tool starts; not heard when the answer is quick.",
-  "0 ile 10 arasında, 0,5'lik adımla bir sayı yaz.": "Enter a number between 0 and 10 in steps of 0.5."
+  "0 ile 10 arasında, 0,5'lik adımla bir sayı yaz.": "Enter a number between 0 and 10 in steps of 0.5.",
+  "Ses kütüphanesine git": "Go to the voice library",
+  "“{{name}}” erişimi kaydedildi; hemen geçerli.": "Access for “{{name}}” saved; effective immediately.",
+  "“{{name}}” erişimi": "Access for “{{name}}”",
+  "Gruplara kademe ver. Yayın beklemeden geçerli olur; gruba açık asistan API anahtarıyla çağrılamaz, gömülü pencerede imzalı oturumun grubu bakılır.": "Give groups a level. It takes effect without publishing; an agent restricted to groups can't be called with an API key, and the embedded window checks the signed session's group.",
+  "Kullananlar boş: kurumdaki herkes sohbet eder. Görenler ve düzenleyenler yine yalnızca seçtiğin gruplar.": "Users is empty: everyone in the organization can chat. Viewers and editors are still only the groups you choose.",
+  "Erişimi kaydet": "Save access",
+  "Sana açık {{count}} asistan var; onları Sohbet ekranından kullanırsın. Burada yalnızca ayarlarını görebildiğin asistanlar listelenir._one": "{{count}} agent is available to you; you use it from the Chat screen. Only agents whose settings you can view are listed here.",
+  "Sana açık {{count}} asistan var; onları Sohbet ekranından kullanırsın. Burada yalnızca ayarlarını görebildiğin asistanlar listelenir._other": "{{count}} agents are available to you; you use them from the Chat screen. Only agents whose settings you can view are listed here.",
+  "“{{subject}}” bağlantısı bu asistandan daha dar bir gruba açık; bağlantının grubu dışındaki kişilerin sohbetinde bu sistemin araçları olmaz.": "The “{{subject}}” connection is open to a narrower group than this agent; people outside the connection's group won't get this system's tools in their chats.",
+  "Asistanın sesi bu asistandan daha dar bir gruba açık; sesin grubu dışındaki kişiler sesli görüşme başlatamaz.": "The agent's voice is open to a narrower group than this agent; people outside the voice's group can't start a voice call."
 }

@@ -1,4 +1,4 @@
-import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
+import { Link, Navigate, createFileRoute, useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
 
@@ -6,7 +6,10 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
+import { AccessButton, canChangeAccess } from "@/features/assistants/components/access-panel"
+import { ArchiveControls } from "@/features/assistants/components/archive-controls"
 import { AssistantWizard } from "@/features/assistants/components/assistant-wizard"
+import { ExportTemplateButton } from "@/features/assistants/components/lifecycle/export-template"
 import { DependencyStrip } from "@/features/assistants/components/dependency-issues"
 import { SetupStrip } from "@/features/assistants/components/template-readiness"
 import { EvalPanel } from "@/features/evaluations/components/eval-panel"
@@ -43,6 +46,8 @@ function AssistantPage() {
   const tenant = useTenant()
   const assistant = useAssistant(assistantId)
   useDocumentTitle(assistant.data?.name ?? t("Asistan"))
+  // Modül yöneticisi: kurum geneli ayarlar (tarayıcı izin listesi, koruma kuralları, bellek); asistanın düğmeleri
+  // ise kişinin bu asistandaki kademesinden (`access`, YT3) — rol adına bakılmaz
   const canManage = can(me, "studio.assistants.manage")
   // Tarayıcı izin listesi (TA): yalnızca yönetici okur; boşsa sihirbaz uyarır
   const networkClosed = useNetworkClosed(canManage && (me.features?.browser ?? false))
@@ -63,29 +68,17 @@ function AssistantPage() {
     return <ErrorState error={assistant.error} onRetry={() => assistant.refetch()} />
   }
   if (!hasDefinition(assistant.data)) {
-    // YT3 K7: yalnızca kullanana vitrin; Studio düzenleyicisi açılmaz, asistan sohbet ekranından kullanılır
-    return (
-      <EmptyState
-        description={t("Bu asistanı kullanabilirsin; ayarlarını görme yetkin yok.")}
-        action={
-          <Button asChild>
-            <Link to="/chat" search={{ assistant: assistant.data.id }}>
-              {t("Sohbette aç")}
-            </Link>
-          </Button>
-        }
-      />
-    )
+    // YT3 K7: yalnızca kullanana vitrin; Studio düzenleyicisi açılmaz, asistan doğrudan sohbet ekranında açılır
+    return <Navigate to="/chat" search={{ assistant: assistant.data.id }} replace />
   }
   const current = assistant.data
-  // Üye yalnızca dener: doğrudan son adım
-  const fallback = canManage ? 0 : WIZARD_STEPS.length - 1
+  const canEdit = current.access === "edit" || current.access === "delete"
+  // Görür kademesi yalnızca dener ve okur: doğrudan son adım
+  const fallback = canEdit ? 0 : WIZARD_STEPS.length - 1
   const index = WIZARD_STEPS.findIndex((s) => s.id === step)
   return (
     <>
-      {canManage && (
-        <DependencyStrip assistantId={assistant.data.id} onStep={(id) => navigate({ search: { step: id } })} />
-      )}
+      <DependencyStrip assistantId={current.id} onStep={(id) => navigate({ search: { step: id } })} />
       {canManage && (
         <SetupStrip
           assistant={assistant.data}
@@ -98,7 +91,21 @@ function AssistantPage() {
       )}
       <AssistantWizard
         guard={<GuardrailSummary canManage={canManage} />}
-        isOwner={can(me, "studio.assistants.delete")}
+        actions={
+          <>
+            {canChangeAccess(current) && <AccessButton assistant={current} />}
+            {can(me, "studio.assistants.publish") && !current.archived_at && (
+              <ExportTemplateButton id={current.id} slug={current.slug} />
+            )}
+            {canEdit && (
+              <ArchiveControls
+                assistant={current}
+                canDelete={current.access === "delete"}
+                onDeleted={() => navigate({ to: "/assistants" })}
+              />
+            )}
+          </>
+        }
         codeExecAvailable={me.features?.code_exec ?? true}
         browserAvailable={me.features?.browser ?? false}
         browserNoDomains={networkClosed}
@@ -119,7 +126,7 @@ function AssistantPage() {
         assistant={assistant.data}
         step={index >= 0 ? index : fallback}
         onStep={(i) => navigate({ search: { step: WIZARD_STEPS[i].id } })}
-        canManage={canManage}
+        canManage={canEdit}
       />
       {canManage && assistant.data.definition.assistant_memory && <AssistantMemory assistantId={assistant.data.id} />}
     </>

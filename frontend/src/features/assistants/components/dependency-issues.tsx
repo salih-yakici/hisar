@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next"
 
 import type { DependencyIssue } from "../api"
 import { useAssistantDependencies } from "../hooks/use-assistants"
+import { k } from "@/lib/i18n"
 import type { WizardStepId } from "../schemas"
 
 /** Sorunun bulunduğu yer: taslak, üretim / test sürümü ya da değerlendirme seti. */
@@ -31,8 +32,20 @@ const STEP: Partial<Record<DependencyIssue["kind"], WizardStepId>> = {
   delegate_unpublished: "capabilities",
   delegate_cycle: "capabilities",
   delegate_narrower_access: "capabilities",
+  connection_narrower_access: "capabilities",
+  voice_narrower_access: "capabilities",
   eval_tool_missing: "try",
   eval_schema_changed: "try",
+}
+
+/** Erişim daralması uyarıları (YT3 K9) arayüz dilinde; diğer türlerde sunucunun iletisi. */
+const MESSAGE: Partial<Record<string, string>> = {
+  connection_narrower_access: k(
+    "“{{subject}}” bağlantısı bu asistandan daha dar bir gruba açık; bağlantının grubu dışındaki kişilerin sohbetinde bu sistemin araçları olmaz."
+  ),
+  voice_narrower_access: k(
+    "Asistanın sesi bu asistandan daha dar bir gruba açık; sesin grubu dışındaki kişiler sesli görüşme başlatamaz."
+  ),
 }
 
 export function DependencyList({
@@ -55,7 +68,9 @@ export function DependencyList({
               className={`mt-0.5 size-4 shrink-0 ${issue.severity === "warning" ? "text-warning" : "text-muted-foreground"}`}
             />
             <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="break-words">{issue.message}</span>
+              <span className="break-words">
+                {MESSAGE[issue.kind] ? t(MESSAGE[issue.kind]!, { subject: issue.subject }) : issue.message}
+              </span>
               <span className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
                 <span>{where(issue, t)}</span>
                 {onStep && step && (
@@ -66,6 +81,14 @@ export function DependencyList({
                   >
                     {step === "try" ? t("Değerlendirmeye git") : t("Yeteneklere git")}
                   </button>
+                )}
+                {issue.kind === "voice_narrower_access" && (
+                  <Link
+                    to="/voice/library"
+                    className="rounded-sm font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                  >
+                    {t("Ses kütüphanesine git")}
+                  </Link>
                 )}
                 {issue.kind.startsWith("connection_") && (
                   <Link

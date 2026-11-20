@@ -23,5 +23,10 @@
   "{{email}} kurumdan çıkarıldı.": "{{email}} was removed from the organization.",
   "{{email}} kurumdan çıkarılsın mı?": "Remove {{email}} from the organization?",
   "Çıkar": "Remove",
-  "Çıkarılıyor…": "Removing…"
+  "Çıkarılıyor…": "Removing…",
+  "Kurulu ajan": "Installed agent",
+  "Kullanır": "Uses",
+  "Grupları üzerinden açılmış asistan, koleksiyon, bağlantı ya da ses yok. Kaynağın erişimine kişinin bir grubunu ekleyince burada görünür.": "No agent, collection, connection or voice is open to this person through their groups. It appears here once one of their groups is added to a resource's access.",
+  "{{groups}} grubu üzerinden": "via {{groups}}",
+  "Üst gruba verilen erişim alt gruplara iner; herkese açık kaynaklar ve modül izniyle gelen erişim burada listelenmez.": "Access given to a parent group reaches its subgroups; resources open to everyone and access from module permissions aren't listed here."
 }

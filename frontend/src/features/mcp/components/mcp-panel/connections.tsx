@@ -26,6 +26,7 @@ import { useConnectionImpact, useDeleteConnection, useMcpConnections, useRevokeA
 import type { McpConnection } from "../../types"
 import { AffectedAssistants } from "../affected-assistants"
 import { ApiCredentialsForm, ApiTryForm } from "../api-connection/credentials"
+import { ConnectionAccessButton } from "./connection-access"
 import { CredentialsForm } from "./credentials-form"
 import { STATUS } from "./status"
 import { ToolsForm } from "./tools-form"
@@ -74,6 +75,11 @@ export function Connections({ onAdd }: { onAdd: () => void }) {
                   {t("{{count}} kişi kendi hesabını bağladı", { count: c.linked_users })}
                 </span>
               )}
+              <span className="text-xs text-muted-foreground">
+                {c.allowed_groups?.length
+                  ? t("Kullananlar: {{groups}}", { groups: c.allowed_groups.join(", ") })
+                  : t("Kullananlar: kurumdaki herkes")}
+              </span>
               {c.context && (
                 <span className="text-xs break-words whitespace-pre-line text-muted-foreground">
                   {t("Bağlam: {{context}}", { context: c.context })}
@@ -129,6 +135,7 @@ export function Connections({ onAdd }: { onAdd: () => void }) {
                   <KeyRoundIcon aria-hidden /> {t("Kimlik bilgisi")}
                 </Button>
               )}
+              {c.status !== "rejected" && <ConnectionAccessButton connection={c} />}
               <DeleteButton connection={c} />
             </div>
           </li>

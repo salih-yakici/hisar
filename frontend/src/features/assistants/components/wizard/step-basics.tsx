@@ -56,27 +56,6 @@ export function StepBasics({
         {(aria) => <Input id="wz-name" autoComplete="off" {...aria} {...form.register("name")} />}
       </FormField>
       <FormField
-        id="wz-groups"
-        label={t("Kimler kullanabilir")}
-        error={errors.allowed_groups?.message}
-        help={t(
-          "Boş bırakırsan kurumundaki herkes kullanır. Grup yazarsan (örnek: finans, ik) yalnızca o gruplardakiler ve yöneticiler görür ve sohbet eder; gruba açık asistan API'den çağrılamaz. Yayın beklemeden geçerli olur."
-        )}
-      >
-        {(aria) => (
-          <Input
-            id="wz-groups"
-            autoComplete="off"
-            spellCheck={false}
-            translate="no"
-            className="font-mono"
-            placeholder={t("herkes")}
-            {...aria}
-            {...form.register("allowed_groups")}
-          />
-        )}
-      </FormField>
-      <FormField
         id="wz-desc"
         label={t("Açıklama (isteğe bağlı)")}
         error={errors.description?.message}

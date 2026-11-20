@@ -7,6 +7,7 @@ import type {
   RoleAssignments,
   RoleCreateIn,
   RoleUpdateIn,
+  SsoRule,
   TenantGroup,
   TenantRole,
   User,
@@ -76,7 +77,9 @@ export const grantRole = ({ key, userId }: { key: string; userId: string }) =>
 export const revokeRole = ({ key, userId }: { key: string; userId: string }) =>
   api.delete<User>(`/settings/roles/${enc(key)}/users/${enc(userId)}`)
 
-export const createGroup = (name: string) => api.post<TenantGroup>("/settings/groups", { name })
+/** Kök grup ya da `parent`'ın alt grubu (YT3 K4). */
+export const createGroup = ({ name, parent }: { name: string; parent: string | null }) =>
+  api.post<TenantGroup>("/settings/groups", parent ? { name, parent } : { name })
 export const deleteGroup = ({ name, force }: { name: string; force: boolean }) =>
   api.delete<void>(`/settings/groups/${groupPath(name)}${force ? "?force=true" : ""}`)
 export const addMember = ({ name, userId }: { name: string; userId: string }) =>
@@ -85,5 +88,6 @@ export const removeMember = ({ name, userId }: { name: string; userId: string })
   api.delete<User>(`/settings/groups/${groupPath(name)}/members/${enc(userId)}`)
 export const setGroupRoles = ({ name, roles }: { name: string; roles: string[] }) =>
   api.put<TenantGroup>(`/settings/groups/${groupPath(name)}/roles`, { roles })
-export const setGroupSso = ({ name, values }: { name: string; values: string[] }) =>
-  api.put<GroupSso>(`/settings/groups/${groupPath(name)}/sso`, { values })
+/** SSO kuralları (YT3 K5): kurallar VEYA, kural içindeki koşullar VE; eşlemenin tamamı. */
+export const setGroupSso = ({ name, rules }: { name: string; rules: SsoRule[] }) =>
+  api.put<GroupSso>(`/settings/groups/${groupPath(name)}/sso`, { rules })

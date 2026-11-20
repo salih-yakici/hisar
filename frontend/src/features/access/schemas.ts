@@ -1,7 +1,7 @@
 /** Rol ve grup formları; backend Pydantic (`RoleCreateIn`, `RoleUpdateIn`, `GroupCreateIn`) ve docs/03 ile hizalı. */
 import { z } from "zod"
 
-import { GROUP_PATTERN } from "@/lib/groups"
+import { GROUP_SEGMENT_PATTERN } from "@/lib/groups"
 import { k } from "@/lib/i18n"
 
 /** docs/03: rol anahtarı `^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$`, değişmez. */
@@ -32,7 +32,7 @@ export const groupSchema = z.object({
     .trim()
     .toLowerCase()
     .min(1, k("Grubun adını gir."))
-    .regex(GROUP_PATTERN, k("Küçük harf, rakam, - ve _ kullan (Türkçe karakter yok), en çok 41 karakter.")),
+    .regex(GROUP_SEGMENT_PATTERN, k("Küçük harf, rakam, - ve _ kullan (Türkçe karakter yok), en çok 41 karakter.")),
 })
 
 export type GroupFormValues = z.infer<typeof groupSchema>

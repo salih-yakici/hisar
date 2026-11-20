@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router"
 import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -52,9 +53,16 @@ function renderTable(perms: string[], access: () => Response = () => json(200, A
     vi.fn((url: string) => Promise.resolve(url.endsWith("/access") ? access() : json(200, ROLES)))
   )
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  // Kaynaklar bölümü kaynağa bağlantı verir (YT3): yönlendirici bağlamı
+  const router = createRouter({
+    routeTree: createRootRoute({
+      component: () => <UsersTable users={[AYSE]} actorPerms={perms} actorEmail="ben@kurum.test" />,
+    }),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  })
   return render(
     <QueryClientProvider client={client}>
-      <UsersTable users={[AYSE]} actorPerms={perms} actorEmail="ben@kurum.test" />
+      <RouterProvider router={router} />
     </QueryClientProvider>
   )
 }
@@ -66,7 +74,7 @@ describe("Kişi › Erişim (neden yetkili)", () => {
     const user = userEvent.setup()
     renderTable(["platform.users.view", "platform.roles.view"])
     await user.click(
-      within(screen.getByRole("table")).getByRole("button", { name: "ayse@kurum.test kişisinin erişimi" })
+      await within(await screen.findByRole("table")).findByRole("button", { name: "ayse@kurum.test kişisinin erişimi" })
     )
     const knowledge = await screen.findByRole("region", { name: "Bilgi tabanı" })
     expect(within(knowledge).getAllByText("Bilgi editörü · finans grubu")).toHaveLength(1)
@@ -76,8 +84,26 @@ describe("Kişi › Erişim (neden yetkili)", () => {
     expect(within(screen.getByRole("region", { name: "Ses" })).getByText("Üye (doğrudan)")).toBeInTheDocument()
   })
 
-  it("roles.view yoksa Erişim düğmesi yok", () => {
+  it("Kaynaklar: grup üzerinden kademe ve veren grup (YT3)", async () => {
+    const user = userEvent.setup()
+    const resources = [
+      { kind: "assistant", id: "a1", name: "Bütçe", level: "edit", via: ["departman"] },
+      { kind: "voice", id: "v1", name: "Ayşe'nin sesi", level: "use", via: ["departman/finans"] },
+    ]
+    renderTable(["platform.users.view", "platform.roles.view"], () => json(200, { ...ACCESS, resources }))
+    await user.click(
+      await within(await screen.findByRole("table")).findByRole("button", { name: "ayse@kurum.test kişisinin erişimi" })
+    )
+    const section = await screen.findByRole("region", { name: /Kaynaklar/ })
+    expect(within(section).getByRole("link", { name: "Bütçe" })).toHaveAttribute("href", "/assistants/a1")
+    expect(within(section).getByText("Düzenler")).toBeInTheDocument()
+    expect(within(section).getByText("departman grubu üzerinden")).toBeInTheDocument()
+    expect(within(section).getByText("Ayşe'nin sesi")).toBeInTheDocument()
+  })
+
+  it("roles.view yoksa Erişim düğmesi yok", async () => {
     renderTable(["platform.users.view"])
+    await screen.findByRole("table")
     expect(screen.queryByRole("button", { name: /erişimi/ })).toBeNull()
   })
 
@@ -87,7 +113,7 @@ describe("Kişi › Erişim (neden yetkili)", () => {
       json(403, { error: { code: "forbidden", message: "x", request_id: "r" } })
     )
     await user.click(
-      within(screen.getByRole("table")).getByRole("button", { name: "ayse@kurum.test kişisinin erişimi" })
+      await within(await screen.findByRole("table")).findByRole("button", { name: "ayse@kurum.test kişisinin erişimi" })
     )
     expect(await screen.findByText("Bu işlem için yetkin yok. Kurum yöneticinden yetki iste.")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Tekrar dene" })).toBeInTheDocument()

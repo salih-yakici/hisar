@@ -4,28 +4,29 @@ import { collectionSchema, isAcceptedFile } from "./schemas"
 import { statusDetail } from "./status"
 
 describe("koleksiyon formu", () => {
-  it("boş açıklama null, gruplar ayrıştırılır", () => {
+  const levels = { allowed_groups: [], view_groups: [], edit_groups: [], delete_groups: [] }
+
+  it("boş açıklama null, kademe listeleri yol olarak kalır (YT3)", () => {
     const r = collectionSchema.safeParse({
+      ...levels,
       name: " İK ",
       description: "  ",
-      allowed_groups: "IK, hukuk",
+      allowed_groups: ["ik", "departman/hukuk"],
       api_access: true,
     })
     expect(r.success && r.data).toEqual({
+      ...levels,
       name: "İK",
       description: null,
-      allowed_groups: ["ik", "hukuk"],
+      allowed_groups: ["ik", "departman/hukuk"],
       api_access: true,
     })
   })
 
-  it("ad zorunlu, grup kuralı", () => {
-    expect(
-      collectionSchema.safeParse({ name: "", description: "", allowed_groups: "", api_access: false }).success
-    ).toBe(false)
-    expect(
-      collectionSchema.safeParse({ name: "a", description: "", allowed_groups: "çağrı", api_access: false }).success
-    ).toBe(false)
+  it("ad zorunlu, grup yolu kuralı", () => {
+    expect(collectionSchema.safeParse({ ...levels, name: "", description: "", api_access: false }).success).toBe(false)
+    const bad = { ...levels, name: "a", description: "", edit_groups: ["çağrı"], api_access: false }
+    expect(collectionSchema.safeParse(bad).success).toBe(false)
   })
 })
 

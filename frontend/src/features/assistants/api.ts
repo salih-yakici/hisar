@@ -2,6 +2,8 @@ import { queryOptions } from "@tanstack/react-query"
 
 import { api, apiText, apiUpload } from "@/lib/api-client"
 import type { components } from "@/lib/api-types.gen"
+import type { PendingApproval } from "@/lib/change-request"
+import type { AccessLevels } from "@/lib/groups"
 import type { ChatMessageIn, ChatProgress, ChatReply } from "@/lib/chat/types"
 import { streamChat } from "@/lib/chat/api"
 import type {
@@ -102,7 +104,9 @@ export const applyTemplateUpdate = ({ id, version }: { id: string; version: numb
 export const dismissTemplateUpdate = ({ id, version }: { id: string; version: number }) =>
   api.post<void>(`/assistants/${encodeURIComponent(id)}/template-update/dismiss`, { version })
 
-export const deleteAssistant = (id: string) => api.delete<void>(`/assistants/${encodeURIComponent(id)}`)
+/** Kalıcı silme yalnızca arşivden; kademeyle silmede dört göz açıksa 202 + istek (onaya gider). */
+export const deleteAssistant = (id: string) =>
+  api.delete<void | PendingApproval>(`/assistants/${encodeURIComponent(id)}`)
 // Arşiv (AR, ADR-074): kalıcı silme yalnızca arşivden
 export type ArchiveImpact = components["schemas"]["ArchiveImpactOut"]
 export const archiveImpactQueryOptions = (id: string) =>
@@ -114,9 +118,14 @@ export const archiveAssistant = ({ id, cancel_runs }: { id: string; cancel_runs:
   api.post<void>(`/assistants/${encodeURIComponent(id)}/archive`, { cancel_runs })
 export const unarchiveAssistant = (id: string) => api.post<void>(`/assistants/${encodeURIComponent(id)}/unarchive`)
 
-/** Kimler kullanabilir (AY): boş = kurumdaki herkes; yayın gerektirmez, hemen geçerli. */
-export const setAssistantAccess = ({ id, groups }: { id: string; groups: string[] }) =>
-  api.put<Assistant>(`/assistants/${encodeURIComponent(id)}/access`, { allowed_groups: groups })
+/** Erişim (AY, YT3): dört kademe — kullanır boş = kurumdaki herkes; yalnızca modül izniyle, yayın gerektirmez. */
+export const setAssistantAccess = ({ id, levels }: { id: string; levels: AccessLevels }) =>
+  api.put<Assistant>(`/assistants/${encodeURIComponent(id)}/access`, {
+    allowed_groups: levels.allowed,
+    view_groups: levels.view,
+    edit_groups: levels.edit,
+    delete_groups: levels.delete,
+  })
 
 /** Avatar (ADR-039): hazır YZ avatarı, kendi görseli (sunucu 256×256 WebP'ye çevirir) ya da varsayılan. */
 export const setAssistantAvatar = ({ id, preset }: { id: string; preset: string }) =>
