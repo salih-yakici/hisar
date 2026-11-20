@@ -6,13 +6,13 @@ from datetime import date
 
 import httpx
 import pytest
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from apps.agent_service.main import create_app
 from hisar_core.db import make_engine, tenant_session
 from modules.harness.adapters.pg_run_stats import PgAssistantRunRepository
 
-from .db_helpers import owner_exec
 from .test_agent_spend_live import tenant_key  # noqa: F401 — fixture
 
 pytestmark = pytest.mark.live
@@ -35,16 +35,15 @@ async def test_assistant_run_is_recorded_with_reference_and_no_content(tenant_ke
         assert r.json()["metadata"]["not_found"] == {"reason": "no_collections", "collections": []}
 
     tid = uuid.UUID(tenant_id)
-    rows = await owner_exec(tid, "SELECT * FROM runs WHERE tenant_id = :t")
-    assert len(rows) == 1
-    row = rows[0]._mapping
-    assert (row["assistant_slug"], row["outcome"], row["channel"], row["request_id"]) == (
-        "document-assistant", "not_found", "api", rid)
-    assert "gizli-soru-izi" not in json.dumps({k: str(v) for k, v in row.items()})            # içerik yok
-
-    engine = make_engine()
+    engine = make_engine()                     # uygulama kullanıcısı (RLS'e tabi), kiracı bağlamında
     try:
         async with tenant_session(async_sessionmaker(engine), tid) as s:
+            rows = (await s.execute(text("SELECT * FROM runs"))).all()
+            assert len(rows) == 1
+            row = rows[0]._mapping
+            assert (row["assistant_slug"], row["outcome"], row["channel"], row["request_id"]) == (
+                "document-assistant", "not_found", "api", rid)
+            assert "gizli-soru-izi" not in json.dumps({k: str(v) for k, v in row.items()})    # içerik yok
             (stats,) = await PgAssistantRunRepository(s, tid).per_assistant(date.today(), date.today())
         assert (stats["runs"], stats["not_found"]) == (1, 1)
     finally:

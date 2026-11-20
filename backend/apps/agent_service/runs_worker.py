@@ -31,6 +31,7 @@ from apps.agent_service.dependencies import (  # noqa: E402
 )
 from hisar_core import durable, metrics  # noqa: E402
 from hisar_core.config import get_settings  # noqa: E402
+from hisar_core.crypto import make_crypto  # noqa: E402
 from hisar_core.db import (
     dynamic_credentials,
     make_engine,  # noqa: E402
@@ -51,8 +52,8 @@ from modules.studio.adapters.catalog_files import load_skills  # noqa: E402
 async def main() -> None:
     configure_logging("runs-worker")
     settings = get_agent_settings()
-    if not settings.runs_key_secret:
-        raise RuntimeError("runs-worker: RUNS_KEY_SECRET gerekli (ADR-048)")
+    if make_crypto("runs-key", settings.runs_key_secret) is None:     # kasada transit; kasasız RUNS_KEY_SECRET
+        raise RuntimeError("runs-worker: kasa ya da RUNS_KEY_SECRET gerekli (ADR-048)")
     state = SimpleNamespace(limit_defaults=load_defaults(settings.limits_file),
                             skills=load_skills(settings.catalog_dir / "skills"),
                             harness=load_harness(settings.catalog_dir / "harness" / "system.md"),

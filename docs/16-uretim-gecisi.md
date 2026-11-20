@@ -121,6 +121,13 @@ ekrana şu sırayı yazar: kurulum dosyasının çevrimdışı kopyası `infra/s
 → `update.sh --tam` (kök varken kasa kurulumu kendiliğinden) → `make bao-root-revoke && shred -u
 secrets/openbao-init.json`.
 
+*2026-11-20 sürümü (kasa temizliği, canlı test kimliği):* `infra/openbao/` değiştiği için `update.sh` yukarıdaki
+gibi durur; sıra aynı. Sunucuda `bao-bootstrap` canlı test kimliğini (`live-tests`) kurmaz (`HISAR_ENV=local`
+değil). Servis sırlarından eski SecretBox anahtarları (`API_SECRETS_KEY`, `RUNS_KEY_SECRET`,
+`VOICE_BATCH_KEY_SECRET`) ve `KC_ADMIN_CLIENT_SECRET` `update.sh` ile değil, ardından `make bao-import` ile kalkar
+(sır yazıcı kimliği, kök gerekmez; yeni imajlar açıldıktan sonra — yeni kod bu değerleri kasa varken okumaz);
+`.env`'deki kopyaları `make bao-env-prune` siler. `hisar/shared`'de kalan eski değerler zararsızdır.
+
 **Geçti:** kontroller ilk geçişteki gibi (301 → https, portal 200, HSTS, API 401, giriş 200, yönetim 403, master 403,
 konsol 200), sağlıksız konteyner yok, sandbox denetimleri "tamam" (geçmeyen varsa güncelleme durmaz; Sıradaki'de
 uyarı ve kapatma yolu: `.env`'de ilgili anahtar `false`, sonra `make up-app`), `make gpu-check` modeller `SAĞLIKLI`. `--temiz`'den sonra operatör hesapları

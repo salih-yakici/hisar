@@ -16,9 +16,8 @@ import httpx
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from apps.voice_service.config import get_voice_settings
-from apps.voice_service.dependencies import batch_objects, build_speech
+from apps.voice_service.dependencies import batch_objects, build_speech, voice_crypto
 from hisar_core import durable, metrics
-from hisar_core.crypto import Crypto, make_crypto
 from hisar_core.db import make_engine
 from hisar_core.jobs import Queue, Schedule
 from hisar_core.limits import Limit, load_defaults
@@ -41,19 +40,12 @@ from modules.voice.services.design_service import DesignRetention
 from modules.voice.workflows import batch, call
 
 
-def _voice_crypto(legacy: str | None) -> Crypto:
-    """Toplu ses ve görüşme anahtarının şifresi: kasada transit `voice-batch` (SG F1.7)."""
-    crypto = make_crypto("voice-batch", legacy)
-    if crypto is None:
-        raise RuntimeError("VOICE_BATCH_KEY_SECRET ya da kasa gerekli")
-    return crypto
-
-
 async def main() -> None:
     configure_logging("voice-worker")
     settings = get_voice_settings()
-    if not settings.voice_batch_key_secret:
-        raise RuntimeError("voice-worker: VOICE_BATCH_KEY_SECRET gerekli (SES S5)")
+    crypto = voice_crypto(settings)                     # kasada transit; kasasız VOICE_BATCH_KEY_SECRET
+    if crypto is None:
+        raise RuntimeError("voice-worker: kasa ya da VOICE_BATCH_KEY_SECRET gerekli (SES S5)")
     defaults = load_defaults(settings.limits_file)
     engine = make_engine()
     sessions = async_sessionmaker(engine, expire_on_commit=False)
@@ -66,10 +58,10 @@ async def main() -> None:
     batch.bind(BatchRunner(store, objects, build_speech(settings, http, limits, sessions),
                            LiteLLMChat(http, settings.batch_analysis_timeout_s),
                            strong,
-                           keys.authenticate, _voice_crypto(settings.voice_batch_key_secret), limits))
+                           keys.authenticate, crypto, limits))
     call_log = PgCallLog(sessions)
     call.bind(CallAnalyzer(call_log, LiteLLMChat(http, settings.batch_analysis_timeout_s), strong, keys.authenticate,
-                           _voice_crypto(settings.voice_batch_key_secret), limits))
+                           crypto, limits))
     retention = BatchRetention(PgTenantIds(sessions), store, objects, limits)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()

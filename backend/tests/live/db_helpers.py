@@ -1,4 +1,5 @@
-"""Canlı testler için operatör düzeyi DB kurulumu (hisar_owner, kiracı bağlamında)."""
+"""Canlı testlerin tohum ve temizliği (hisar_owner, kiracı bağlamında). Test akışının kendisi uygulama kullanıcısıyla
+(kasanın geçici kullanıcısı, RLS'e tabi); bu yardımcı yalnızca kurulum ve silme içindir."""
 from uuid import UUID
 
 from sqlalchemy import text
@@ -23,8 +24,3 @@ async def drop_tenant(tenant_id: UUID) -> None:
     await owner_exec(tenant_id, "DELETE FROM audit_log WHERE tenant_id = :t")
     await owner_exec(tenant_id, "DELETE FROM tenants WHERE id = :t")
 
-
-def fresh_client_ip() -> tuple[str, int]:
-    """Her test istemcisine ayrı IP: giriş/kayıt hız sınırı testler arasında birikmesin."""
-    import secrets
-    return (f"10.{secrets.randbelow(250)}.{secrets.randbelow(250)}.{secrets.randbelow(250) + 1}", 40000)

@@ -3,7 +3,7 @@
 Başvuru realm'inde kayıt formu → Mailpit doğrulama bağlantısı → POST /signup → operatör onayı (gerçek kurum
 realm'i + sahip hesabı + LiteLLM takımı + onay e-postası) → kurum realm'inin parola belirleme e-postası → kurum
 realm'inden giriş → /tenants/me. İki kiracı: her biri yalnızca kendini görür. Başvuru realm'indeki oturum kurum
-oturumu olmaz (ANAYASA §15.29).
+oturumu olmaz (ANAYASA §15.29). Portal çalışan konteynerden (Traefik), onay ops-api CLI'ıyla.
 """
 import asyncio
 import re
@@ -12,18 +12,14 @@ import secrets
 import httpx
 import pytest
 
-from apps.ops_api.cli import build_provisioning
 from apps.portal_api.config import get_ops_settings as get_settings
-from apps.portal_api.main import create_app
-from hisar_core.db import make_engine
 from hisar_core.org_token import realm_of_slug
 
-from .db_helpers import drop_tenant, fresh_client_ip
-from .keycloak_helpers import Browser, admin_client, browser_login, mailpit_link, tenant_realms
+from .conftest import ops_cli, purge
+from .keycloak_helpers import CALLBACK, MAILPIT, Browser, browser_login, mailpit_link, portal_client
 
 pytestmark = pytest.mark.live
 CSRF = {"X-Hisar-CSRF": "1"}
-CALLBACK = f"{get_settings().portal_api_url}/auth/callback"
 
 
 async def _callback(client: httpx.AsyncClient, result) -> None:
@@ -52,14 +48,13 @@ async def _register(client: httpx.AsyncClient, browser: Browser, email: str, pas
     await _callback(client, result)
 
 
-async def _onboard(app, slug: str) -> dict:
+async def _onboard(slug: str, made: list[dict]) -> dict:
+    """Kayıt kaydı önce `made`'e girer: yarıda kalırsa da temizlenir."""
     run = secrets.token_hex(3)
-    who = {"slug": f"{slug}-{run}", "email": f"{slug}-{run}@kayit.test",
-           "password": "Kayit-Test-" + secrets.token_hex(6)}
-    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app, client=fresh_client_ip()),
-                               base_url=get_settings().portal_api_url)
-    browser = Browser(CALLBACK)
-    who.update(client=client, browser=browser)
+    who = {"slug": f"canli-{slug}-{run}", "email": f"canli-{slug}-{run}@canli.test",
+           "password": "Kayit-Test-" + secrets.token_hex(6), "client": portal_client(), "browser": Browser(CALLBACK)}
+    made.append(who)
+    client, browser = who["client"], who["browser"]
 
     await _register(client, browser, who["email"], who["password"])
     me = (await client.get("/auth/me")).json()
@@ -99,69 +94,50 @@ async def _relogin(who: dict) -> None:
 
 
 async def _cleanup(made: list[dict]) -> None:
-    s = get_settings()
-    admin = await admin_client()
-    async with httpx.AsyncClient(base_url=s.litellm_base_url,
-                                 headers={"Authorization": f"Bearer {s.litellm_master_key}"}) as llm:
-        teams = (await llm.get("/team/list")).json()
-        for who in made:
-            for u in (await admin.get("/users", params={"email": who["email"], "exact": "true"})).json():
-                await admin.delete(f"/users/{u['id']}")
-            async with httpx.AsyncClient(timeout=20) as http:
-                await tenant_realms(http).delete(who["slug"])
-            ids = [t["team_id"] for t in teams if (t.get("metadata") or {}).get("tenant_id") == who.get("tenant_id")]
-            if ids:
-                await llm.post("/team/delete", json={"team_ids": ids})
-            if who.get("tenant_id"):
-                await drop_tenant(who["tenant_id"])
-            await who["client"].aclose()
-            await who["browser"].close()
-    await admin.aclose()
+    for who in made:
+        await who["client"].aclose()
+        await who["browser"].close()
+    await purge(made)
 
 
-async def test_signup_approval_login_two_tenants():
+async def test_signup_approval_login_two_tenants(portal_limits):
     try:
         async with httpx.AsyncClient(timeout=3) as http:
             await http.get(f"{get_settings().keycloak_public_url}/realms/hisar")
-            await http.get("http://localhost:8025/api/v1/info")
+            await http.get(f"{MAILPIT}/api/v1/info")
     except httpx.HTTPError:
         pytest.skip("Keycloak / Mailpit çalışmıyor (make up)")
 
-    app = create_app()
     made: list[dict] = []
-    engine = make_engine()
     try:
-        async with app.router.lifespan_context(app), httpx.AsyncClient(timeout=20) as http:
-            for slug in ("anadolu", "ege"):
-                made.append(await _onboard(app, slug))
+        for slug in ("anadolu", "ege"):
+            await _onboard(slug, made)
 
-            provisioning = build_provisioning(http, engine)
-            for who in made:
-                me = (await who["client"].get("/auth/me")).json()
-                assert me["signup"]["status"] == "pending_approval"
-                tenant = await provisioning.approve(who["slug"], "canli-test")
-                assert tenant.status == "active"
-                assert "onaylandı" in (await mailpit_link_subject(who["email"]))
+        for who in made:
+            me = (await who["client"].get("/auth/me")).json()
+            assert me["signup"]["status"] == "pending_approval"
+            out = await ops_cli("approve", who["slug"])
+            assert f"{who['slug']}: active" in out, out
+            assert "onaylandı" in (await mailpit_link_subject(who["email"]))
 
-                # başvuru realm'indeki oturum kurum oturumu olmaz: başvuru "active", kiracı bağlı değil
-                assert (await who["client"].get("/auth/me")).json()["signup"]["status"] == "active"
-                await _relogin(who)
+            # başvuru realm'indeki oturum kurum oturumu olmaz: başvuru "active", kiracı bağlı değil
+            assert (await who["client"].get("/auth/me")).json()["signup"]["status"] == "active"
+            await _relogin(who)
 
-            a, b = made
-            ta = (await a["client"].get("/tenants/me")).json()
-            tb = (await b["client"].get("/tenants/me")).json()
-            assert ta["id"] == a["tenant_id"] and ta["status"] == "active"
-            assert tb["id"] == b["tenant_id"] and ta["id"] != tb["id"]
-            assert (await a["client"].get("/auth/me")).json()["role"] == "owner"
+        a, b = made
+        ta = (await a["client"].get("/tenants/me")).json()
+        tb = (await b["client"].get("/tenants/me")).json()
+        assert ta["id"] == a["tenant_id"] and ta["status"] == "active"
+        assert tb["id"] == b["tenant_id"] and ta["id"] != tb["id"]
+        assert (await a["client"].get("/auth/me")).json()["role"] == "owner"
     finally:
-        await engine.dispose()
         await _cleanup(made)
 
 
 async def mailpit_link_subject(to: str, timeout_s: float = 30.0) -> str:
     """Onay e-postasını portal-api'nin bildirim işi (DBOS) gönderir: posta kutusu bir süre yoklanır."""
     deadline = asyncio.get_running_loop().time() + timeout_s
-    async with httpx.AsyncClient(base_url="http://localhost:8025/api/v1") as mp:
+    async with httpx.AsyncClient(base_url=f"{MAILPIT}/api/v1") as mp:
         while True:
             msgs = (await mp.get("/search", params={"query": f"to:{to} subject:onaylandı"})).json()["messages"]
             if msgs or asyncio.get_running_loop().time() > deadline:

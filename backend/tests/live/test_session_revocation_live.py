@@ -5,14 +5,9 @@
 - Portal çıkışı id_token_hint taşır: Keycloak onay sormadan kendi oturumunu da kapatır,
   sonraki girişte parola yeniden sorulur (ortak bilgisayar senaryosu).
 
-Keycloak konteynerden host.docker.internal:8100'e ulaşabilmeli, bu yüzden portal-api
-gerçek bir süreç olarak 8100'de başlatılır.
+Çalışan portal-api'ye Traefik üzerinden gidilir; Keycloak'ın arka kanal çıkışı konteyner ağında portal-api:8100'e.
 """
 import asyncio
-import socket
-import subprocess
-import time
-from pathlib import Path
 
 import httpx
 import pytest
@@ -20,46 +15,9 @@ import pytest
 from hisar_core.org_token import realm_of_slug
 
 from .conftest import PASSWORD
-from .keycloak_helpers import Browser, admin_client, browser_login
+from .keycloak_helpers import CALLBACK, PORTAL, Browser, admin_client, browser_login, portal_client
 
 pytestmark = pytest.mark.live
-API = "http://localhost:8100"
-BACKEND = Path(__file__).resolve().parents[2]
-
-
-@pytest.fixture(scope="module")
-def portal_server():
-    with socket.socket() as s:
-        if s.connect_ex(("127.0.0.1", 8100)) == 0:
-            pytest.skip("8100 portu dolu (çalışan bir portal-api var)")
-    proc = subprocess.Popen(["uv", "run", "uvicorn", "apps.portal_api.main:app", "--port", "8100"],
-                            cwd=BACKEND, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    try:
-        for _ in range(50):
-            try:
-                if httpx.get(f"{API}/health", timeout=1).status_code == 200:
-                    break
-            except httpx.HTTPError:
-                time.sleep(0.2)
-        else:
-            pytest.fail("portal-api başlamadı")
-        yield
-    finally:
-        proc.terminate()
-        proc.wait(timeout=10)
-
-
-@pytest.fixture(autouse=True)
-async def _fresh_login_budget():
-    """Gerçek sunucuda tüm istekler 127.0.0.1'den: giriş sınırı (10/dk) testler arasında
-    birikmesin diye sayaç bakım kullanıcısıyla sıfırlanır. Sınırın kendisi değişmez."""
-    from redis.asyncio import Redis
-
-    from .keycloak_helpers import ENV
-
-    r = Redis(host="localhost", username="admin", password=ENV["REDIS_ADMIN_PASSWORD"])
-    await r.delete("rl:login:127.0.0.1")
-    await r.aclose()
 
 
 async def _sign_in(client: httpx.AsyncClient, email: str) -> None:
@@ -68,9 +26,9 @@ async def _sign_in(client: httpx.AsyncClient, email: str) -> None:
     assert r.status_code == 302, r.text
 
 
-async def test_keycloak_logout_revokes_portal_session(portal_server, two_tenants):
+async def test_keycloak_logout_revokes_portal_session(two_tenants):
     a, _ = two_tenants
-    async with httpx.AsyncClient(base_url=API) as client:
+    async with portal_client() as client:
         await _sign_in(client, a["email"])
         assert (await client.get("/tenants/me")).status_code == 200
 
@@ -85,13 +43,10 @@ async def test_keycloak_logout_revokes_portal_session(portal_server, two_tenants
         assert (await client.get("/tenants/me")).status_code == 401
 
 
-async def test_portal_logout_ends_keycloak_session_without_prompt(portal_server, two_tenants):
+async def test_portal_logout_ends_keycloak_session_without_prompt(two_tenants):
     a, _ = two_tenants
-    from apps.portal_api.config import get_portal_settings
-
-    portal_url = get_portal_settings().portal_url
-    browser = Browser(f"{API}/auth/callback", stop_at=(portal_url,))
-    async with httpx.AsyncClient(base_url=API) as client:
+    browser = Browser(CALLBACK, stop_at=(PORTAL,))
+    async with portal_client() as client:
         r = await client.get("/auth/login", params={"email": a["email"]})
         page = await browser.open(r.headers["location"])
         result = await browser.submit(page, "kc-form-login",
@@ -102,7 +57,7 @@ async def test_portal_logout_ends_keycloak_session_without_prompt(portal_server,
         assert "id_token_hint=" in logout_url
         page = await browser.open(logout_url)
         # onay ekranı yok: Keycloak doğrudan portal dönüş adresine yönlendirir
-        assert isinstance(page, dict) and page.get("stopped_at", "").startswith(portal_url), page
+        assert isinstance(page, dict) and page.get("stopped_at", "").startswith(PORTAL), page
 
         # Keycloak oturumu kapandı: yeni giriş parola sorar (SSO ile sessizce girmez)
         r = await client.get("/auth/login", params={"email": a["email"]})

@@ -1,7 +1,7 @@
 """1.1.4 uçtan uca (ADR-015): davet → Keycloak e-postası → parola belirleme → giriş → üye.
 
 Silme erişimi anında keser; kişi tek kiracıda olabilir. Gerçek Keycloak (kurum realm'i,
-hisar-realm-admin), Mailpit, Redis, Postgres. Kurum realm'inde kendi kendine kayıt kapalı: başvuru realm'inde
+hisar-realm-admin), Mailpit, Redis, Postgres, çalışan portal-api (Traefik). Kurum realm'inde kendi kendine kayıt kapalı: başvuru realm'inde
 önceden açılmış hesapla devralma (eski security Y1 senaryosu) artık yapısal olarak yok.
 """
 import re
@@ -10,25 +10,15 @@ import secrets
 import httpx
 import pytest
 
-from apps.portal_api.main import create_app
-from hisar_core.org_token import realm_of_slug
-
 from .conftest import PASSWORD
-from .db_helpers import fresh_client_ip
-from .keycloak_helpers import Browser, admin_client, browser_login, mailpit_link
+from .keycloak_helpers import CALLBACK, Browser, browser_login, mailpit_link, portal_client
 
 pytestmark = pytest.mark.live
 CSRF = {"X-Hisar-CSRF": "1"}
-CALLBACK = "http://localhost:8100/auth/callback"
 
 
-def _client(app) -> httpx.AsyncClient:
-    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app, client=fresh_client_ip()),
-                             base_url="http://localhost:8100")
-
-
-async def _sign_in(app, email: str, password: str) -> httpx.AsyncClient:
-    client = _client(app)
+async def _sign_in(email: str, password: str) -> httpx.AsyncClient:
+    client = portal_client()
     r = await client.get("/auth/login", params={"email": email})        # kurum bulma → kurum realm'i (YT1)
     r = await client.get("/auth/callback", params=await browser_login(r.headers["location"], email, password))
     assert r.status_code == 302, r.text
@@ -60,44 +50,37 @@ async def _accept_invite(email: str, password: str) -> None:
 
 async def test_invite_accept_login_remove(two_tenants):
     a, b = two_tenants
-    invited = f"davetli-{secrets.token_hex(3)}@davet.test"
+    invited = f"davetli-{secrets.token_hex(3)}@canli.test"
     invited_pw = "Davet-Parola-" + secrets.token_hex(6)
-    app = create_app()
     clients = []
     try:
-        async with app.router.lifespan_context(app):
-            owner_a = await _sign_in(app, a["email"], PASSWORD)
-            clients.append(owner_a)
+        owner_a = await _sign_in(a["email"], PASSWORD)
+        clients.append(owner_a)
 
-            r = await owner_a.post("/users", json={"email": invited, "role": "member", "groups": ["hukuk"]},
-                                   headers=CSRF)
-            assert r.status_code == 201, r.text
-            invited_id = r.json()["id"]
+        r = await owner_a.post("/users", json={"email": invited, "role": "member", "groups": ["hukuk"]},
+                               headers=CSRF)
+        assert r.status_code == 201, r.text
+        invited_id = r.json()["id"]
 
-            await _accept_invite(invited, invited_pw)
-            member = await _sign_in(app, invited, invited_pw)
-            clients.append(member)
-            me = (await member.get("/auth/me")).json()
-            assert me["tenant"]["slug"] == a["slug"] and me["role"] == "member"
-            assert (await member.post("/users", json={"email": "x@y.test"}, headers=CSRF)).status_code == 403
+        await _accept_invite(invited, invited_pw)
+        member = await _sign_in(invited, invited_pw)
+        clients.append(member)
+        me = (await member.get("/auth/me")).json()
+        assert me["tenant"]["slug"] == a["slug"] and me["role"] == "member"
+        assert (await member.post("/users", json={"email": "x@y.test"}, headers=CSRF)).status_code == 403
 
-            # B'nin sahibi, A'nın üyesini davet edemez; A'nın kullanıcısını da göremez
-            owner_b = await _sign_in(app, b["email"], PASSWORD)
-            clients.append(owner_b)
-            r = await owner_b.post("/users", json={"email": invited}, headers=CSRF)
-            assert (r.status_code, r.json()["error"]["code"]) == (409, "user_in_other_tenant")
-            r = await owner_b.delete(f"/users/{invited_id}", headers=CSRF)
-            assert r.status_code == 404
+        # B'nin sahibi, A'nın üyesini davet edemez; A'nın kullanıcısını da göremez
+        owner_b = await _sign_in(b["email"], PASSWORD)
+        clients.append(owner_b)
+        r = await owner_b.post("/users", json={"email": invited}, headers=CSRF)
+        assert (r.status_code, r.json()["error"]["code"]) == (409, "user_in_other_tenant")
+        r = await owner_b.delete(f"/users/{invited_id}", headers=CSRF)
+        assert r.status_code == 404
 
-            # A siler → üyenin açık oturumu bir sonraki istekte düşer; B artık davet edebilir
-            assert (await owner_a.delete(f"/users/{invited_id}", headers=CSRF)).status_code == 204
-            assert (await member.get("/tenants/me")).status_code == 401
-            assert (await owner_b.post("/users", json={"email": invited}, headers=CSRF)).status_code == 201
+        # A siler → üyenin açık oturumu bir sonraki istekte düşer; B artık davet edebilir
+        assert (await owner_a.delete(f"/users/{invited_id}", headers=CSRF)).status_code == 204
+        assert (await member.get("/tenants/me")).status_code == 401
+        assert (await owner_b.post("/users", json={"email": invited}, headers=CSRF)).status_code == 201
     finally:
-        for c in clients:
+        for c in clients:                  # davetli kurum realm'inde: realm'le birlikte silinir (conftest)
             await c.aclose()
-        for t in (a, b):
-            admin = await admin_client(realm_of_slug(t["slug"]))
-            for u in (await admin.get("/users", params={"email": invited, "exact": "true"})).json():
-                await admin.delete(f"/users/{u['id']}")
-            await admin.aclose()

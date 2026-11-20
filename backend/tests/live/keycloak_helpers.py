@@ -1,7 +1,9 @@
-"""Canlı testler için: Keycloak yönetimi (master admin), kurum realm'i ve gerçek giriş formunu dolduran 'tarayıcı'.
+"""Canlı testler için: Keycloak yönetimi (master admin), çalışan portal-api'ye (Traefik) istemci ve gerçek giriş
+formunu dolduran 'tarayıcı'.
 
 Yalnızca test kurulumu; uygulama kodu bunları kullanmaz. Kurum üyesi yalnızca kurum realm'inde (`t-<kısa ad>`, YT1);
-başvuru realm'i (`hisar`) yalnızca kayıt / başvuru içindir.
+başvuru realm'i (`hisar`) yalnızca kayıt / başvuru içindir. Kurum realm'ini ops-api açar (kasadaki imza anahtarı);
+testler realm'i yalnızca master yöneticisiyle okur, parola atar ve siler.
 """
 import asyncio
 import html
@@ -17,35 +19,60 @@ from hisar_core.org_token import realm_of_slug
 
 ENV = dotenv_values(ENV_FILE)
 KC = get_settings().keycloak_public_url
+MAILPIT = "http://localhost:8025"
+# Çalışan portal-api, Traefik üzerinden (konaktan 127.0.0.1; ad Host başlığıyla: *.localhost IPv6'ya çözülebilir,
+# Traefik yalnızca 127.0.0.1'e bağlı). Keycloak'ın döndüğü adres portalın kendi adresi.
+_PORT = ENV.get("PROXY_PORT") or "8088"
+PROXY = f"http://127.0.0.1:{_PORT}"
+PORTAL_HOST = ENV.get("PORTAL_HOST") or "portal.localhost"
+PORTAL = f"http://{PORTAL_HOST}:{_PORT}"
+CALLBACK = f"{PORTAL}/api/auth/callback"
 
 
-async def admin_client(realm: str | None = None) -> httpx.AsyncClient:
-    """Master yöneticisiyle realm yönetimi; varsayılan başvuru realm'i."""
+def portal_client() -> httpx.AsyncClient:
+    """Çalışan portal-api (`/api` öneki Traefik'te); çerezler istemcide kalır (yerelde Secure değil)."""
+    return httpx.AsyncClient(base_url=f"{PROXY}/api", headers={"Host": PORTAL_HOST}, timeout=60)
+
+
+async def _admin_token() -> str:
     async with httpx.AsyncClient() as http:
         r = await http.post(f"{KC}/realms/master/protocol/openid-connect/token", data={
             "grant_type": "password", "client_id": "admin-cli",
             "username": ENV["KC_BOOTSTRAP_ADMIN_USERNAME"], "password": ENV["KC_BOOTSTRAP_ADMIN_PASSWORD"],
         })
     r.raise_for_status()
+    return r.json()["access_token"]
+
+
+async def admin_client(realm: str | None = None) -> httpx.AsyncClient:
+    """Master yöneticisiyle realm yönetimi; varsayılan başvuru realm'i."""
     return httpx.AsyncClient(base_url=f"{KC}/admin/realms/{realm or get_settings().keycloak_realm}",
-                             headers={"Authorization": f"Bearer {r.json()['access_token']}"})
+                             headers={"Authorization": f"Bearer {await _admin_token()}"}, timeout=30)
 
 
-def tenant_realms(http: httpx.AsyncClient):
-    """Kurum realm'leri üretimdeki adaptörle (kasadaki hisar-provisioner kimliği: BAO_* ortamı gerekir)."""
-    from apps.ops_api.dependencies import build_realms
+async def realm_names() -> list[str]:
+    async with httpx.AsyncClient(headers={"Authorization": f"Bearer {await _admin_token()}"}, timeout=30) as http:
+        r = await http.get(f"{KC}/admin/realms")
+    r.raise_for_status()
+    return [realm["realm"] for realm in r.json()]
 
-    return build_realms(http)
+
+async def delete_realm(slug: str) -> None:
+    """Kurum realm'ini siler (master yöneticisi; üretimdeki adaptörün yaptığı tek çağrı, kasa gerekmez)."""
+    async with httpx.AsyncClient(headers={"Authorization": f"Bearer {await _admin_token()}"}, timeout=30) as http:
+        r = await http.delete(f"{KC}/admin/realms/{realm_of_slug(slug)}")
+    assert r.status_code in (204, 404), f"realm silinemedi: {r.status_code}"
 
 
-async def realm_member(http: httpx.AsyncClient, slug: str, tenant_id, email: str, password: str,
-                       role: str = "owner") -> str:
-    """Kurum realm'i (yoksa açılır) + sistem rolüyle parolalı üye; kimliği (`sub`) döner."""
-    realms = tenant_realms(http)
-    await realms.ensure(slug, tenant_id, slug)
-    subject, _ = await realms.ensure_user(slug, email, (f"rol:{role}",))
-    await set_password(slug, subject, email, password)
-    return subject
+async def realm_subject(slug: str, email: str) -> str:
+    """Kurum realm'indeki hesabın kimliği (`sub`): onay sahibi orada oluşturur."""
+    admin = await admin_client(realm_of_slug(slug))
+    try:
+        users = (await admin.get("/users", params={"email": email, "exact": "true"})).json()
+    finally:
+        await admin.aclose()
+    assert len(users) == 1, f"kurum realm'inde hesap yok: {email}"
+    return users[0]["id"]
 
 
 async def set_password(slug: str, subject: str, email: str, password: str) -> None:
@@ -98,12 +125,12 @@ class Browser:
             if r.status_code not in (302, 303):
                 return r
             url, data = r.headers["location"], None
-            if self._stop_at and url.startswith(self._stop_at):
-                return {"stopped_at": url}
-            if url.startswith(self._redirect_prefix):
+            if url.startswith(self._redirect_prefix):          # önce callback: portal adresinin altında olabilir
                 query = parse_qs(urlparse(url).query)
                 assert "code" in query, f"kod yok: {url[:200]}"
                 return {"code": query["code"][0], "state": query["state"][0]}
+            if self._stop_at and url.startswith(self._stop_at):
+                return {"stopped_at": url}
         raise AssertionError("çok fazla yönlendirme")
 
     async def submit(self, page: httpx.Response, form_id: str, fields: dict) -> httpx.Response | dict:
@@ -113,7 +140,7 @@ class Browser:
 
 
 async def browser_login(authorize_url: str, email: str, password: str,
-                        redirect_prefix: str = "http://localhost:8100/auth/callback") -> dict[str, str]:
+                        redirect_prefix: str = CALLBACK) -> dict[str, str]:
     """Giriş formu: e-posta ve parola aynı sayfada ya da (identity-first) ardışık sayfalarda."""
     browser = Browser(redirect_prefix)
     try:
@@ -139,7 +166,7 @@ def _title(page) -> str:
 
 async def mailpit_link(to: str, contains: str) -> str:
     """Mailpit'te kişiye giden en yeni, `contains` geçen bağlantı (doğrulama, davet, parola belirleme)."""
-    async with httpx.AsyncClient(base_url="http://localhost:8025/api/v1") as mp:
+    async with httpx.AsyncClient(base_url=f"{MAILPIT}/api/v1") as mp:
         for _ in range(20):
             for msg in (await mp.get("/search", params={"query": f"to:{to}"})).json()["messages"]:   # yeniden eskiye
                 body = (await mp.get(f"/message/{msg['ID']}")).json()["Text"]

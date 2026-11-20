@@ -15,6 +15,10 @@
   snapshot       gömülü depolamanın anlık görüntüsü → infra/backups/openbao-<zaman>.snap
   seal-export    kilit anahtarının parolayla şifreli emaneti → infra/secrets/openbao-seal-<tarih>.enc (çevrimdışına)
   restore-verify son anlık görüntüyü emanetteki anahtarla geçici kasada açar (tatbikat; canlıya dokunmaz)
+  with-db-creds -- KOMUT
+                 yalnızca yerel (HISAR_ENV=local): `live-tests` kimliğiyle geçici veritabanı kullanıcısı alır, KOMUT'u
+                 DATABASE_URL ortamıyla çalıştırır (parola basılmaz), bitince belirteci ve kullanıcıyı iptal eder
+                 (make test-live)
 
 seal-export / restore-verify `cryptography` ister: Makefile backend ortamıyla çalıştırır (uv run). Parola
 `BAO_SEAL_PASSPHRASE`'ten ya da sorulur; ekrana basılmaz.
@@ -286,8 +290,11 @@ def bootstrap() -> None:
     for old in ("backup", "writer"):                                    # eski yer: kurulum dosyası
         data.pop(old, None)
     _write_init(data)
-    _write_local({"backup": _local_identity(bao, BACKUP),               # make bao-snapshot kök olmadan
-                  "writer": _local_identity(bao, WRITER)})              # make env-sync / bao-import kök olmadan
+    local = {"backup": _local_identity(bao, BACKUP),                    # make bao-snapshot kök olmadan
+             "writer": _local_identity(bao, WRITER)}                    # make env-sync / bao-import kök olmadan
+    if wants_live_tests(read_env()):                                    # make test-live; sunucuda kurulmaz
+        local["live_tests"] = _local_identity(bao, LIVE_TESTS, ttl=LIVE_TESTS_TTL, max_ttl=LIVE_TESTS_TTL)
+    _write_local(local)
     print(f">> Kasa hazır: {len(services)} servis politikası ve AppRole; KV `{settings['mount']}/`, transit "
           f"({len(transit_keys(services))} anahtar), veritabanı motoru ({len(db_roles)} geçici kullanıcı rolü), "
           f"denetim kaydı. Yeni kimlik dosyası: {', '.join(written) or 'yok'}.")
@@ -329,14 +336,35 @@ path "sys/internal/ui/mounts/@MOUNT@" {
   capabilities = ["read"]
 }
 """
-LOCAL_ROLES = {BREAK_GLASS: BREAK_GLASS_POLICY, BACKUP: BACKUP_POLICY, WRITER: WRITER_POLICY}  # yalnızca kapsayıcıdan
+# Canlı testler (yalnızca yerel, HISAR_ENV=local): portal-api'nin geçici veritabanı kullanıcısını alır (RLS'e tabi,
+# süper kullanıcı değil); başka hiçbir yol yok. Belirteç en çok 1 saat yaşar; kasa, belirteç düşünce onun aldığı
+# kullanıcıyı da düşürür. revoke-self: iş bitince belirteç ve kullanıcı hemen iptal edilir (varsayılan politika yok).
+# Sunucuda kurulmaz; LOCAL_ROLES'ta olması yalnızca bootstrap'ın var olan rolü silmeye kalkmaması içindir.
+LIVE_TESTS = "live-tests"
+LIVE_TESTS_TTL = "1h"
+LIVE_TESTS_DB_ROLE = "portal-api"
+LIVE_TESTS_POLICY = f"""# Üretildi: bao_admin.py (canlı testler, yalnızca yerel: tek geçici veritabanı kullanıcısı)
+path "{DB_MOUNT}/creds/{LIVE_TESTS_DB_ROLE}" {{
+  capabilities = ["read"]
+}}
+path "auth/token/revoke-self" {{
+  capabilities = ["update"]
+}}
+"""
+LOCAL_ROLES = {BREAK_GLASS: BREAK_GLASS_POLICY, BACKUP: BACKUP_POLICY, WRITER: WRITER_POLICY,  # yalnızca kapsayıcıdan
+               LIVE_TESTS: LIVE_TESTS_POLICY}
 
 
-def _local_identity(bao: Bao, name: str) -> dict:
+def wants_live_tests(env: dict[str, str]) -> bool:
+    """Canlı test kimliği yalnızca `.env`'de açıkça HISAR_ENV=local ise (varsayılana güvenilmez)."""
+    return env.get("HISAR_ENV") == "local"
+
+
+def _local_identity(bao: Bao, name: str, ttl: str = "15m", max_ttl: str = "1h") -> dict:
     mount = load_services()[0]["mount"]
     bao.run("policy", "write", name, "-", stdin=LOCAL_ROLES[name].replace("@MOUNT@", mount))
-    bao.run("write", f"auth/approle/role/{name}", f"token_policies={name}", "token_ttl=15m",
-            "token_max_ttl=1h", "secret_id_ttl=0", "secret_id_bound_cidrs=127.0.0.1/32",
+    bao.run("write", f"auth/approle/role/{name}", f"token_policies={name}", f"token_ttl={ttl}",
+            f"token_max_ttl={max_ttl}", "secret_id_ttl=0", "secret_id_bound_cidrs=127.0.0.1/32",
             "token_bound_cidrs=127.0.0.1/32", "token_no_default_policy=true")
     role_id = bao.json("read", f"auth/approle/role/{name}/role-id")["data"]["role_id"]
     secret_id = bao.json("write", "-f", f"auth/approle/role/{name}/secret-id")["data"]["secret_id"]
@@ -385,7 +413,9 @@ def _writer() -> Bao:
 
 SHARED = "shared"
 LEGACY_ENV = ("RAG_SERVICE_TOKEN", "SANDBOX_SERVICE_TOKEN", "WATERMARK_TOKEN",   # F1.4 öncesi
-              "DATABASE_URL", "HISAR_APP_PASSWORD")                              # hisar_app girişsiz (F1.6)
+              "DATABASE_URL", "HISAR_APP_PASSWORD",                              # hisar_app girişsiz (F1.6)
+              "KC_ADMIN_CLIENT_SECRET",                                          # kod okumuyor (YT1)
+              "API_SECRETS_KEY", "RUNS_KEY_SECRET", "VOICE_BATCH_KEY_SECRET")    # kasada transit (F1.7)
 
 
 def load_shared(path: Path = SERVICES) -> tuple[list[str], list[str]]:
@@ -701,15 +731,41 @@ def restore_verify() -> None:
         _verify("down", "-v", "--remove-orphans", check=False)
 
 
+def with_db_creds(*command: str) -> int:
+    """Canlı testler (yalnızca yerel): `live-tests` kimliğiyle portal-api'nin geçici veritabanı kullanıcısını alır,
+    komutu DATABASE_URL ortamıyla çalıştırır; değer hiçbir yere basılmaz. Bitince belirteç iptal edilir, kasa
+    kullanıcıyı düşürür (kira belirtece bağlı)."""
+    from urllib.parse import quote
+
+    env = read_env()
+    if not wants_live_tests(env):
+        raise SystemExit("HATA: yalnızca yerel yığında (.env HISAR_ENV=local)")
+    identity = _read_local().get("live_tests")
+    if not identity:
+        raise SystemExit(f"HATA: live-tests kimliği yok ({LOCAL_FILE.name}; make bao-root, make bao-bootstrap, "
+                         "make bao-root-revoke)")
+    bao = _login(identity)
+    try:
+        creds = bao.json("read", f"{DB_MOUNT}/creds/{LIVE_TESTS_DB_ROLE}")["data"]
+        url = (f"postgresql+psycopg://{quote(creds['username'], safe='')}:{quote(creds['password'], safe='')}"
+               f"@localhost:5432/{env['POSTGRES_DB']}")
+        return subprocess.run(command, env={**os.environ, "DATABASE_URL": url}, check=False).returncode
+    finally:
+        bao.run("token", "revoke", "-self", check=False)
+
+
 COMMANDS = {"init": init, "bootstrap": bootstrap, "root-revoke": root_revoke, "root-generate": root_generate,
             "import": import_secrets, "identities": identities, "snapshot": snapshot, "seal-export": seal_export,
             "restore-verify": restore_verify, "env-prune": env_prune}
 NAMED = {"rotate": rotate, "retire": retire, "set": set_optional, "jwks": jwks}           # ad alan komutlar
 
 if __name__ == "__main__":
+    if len(sys.argv) >= 4 and sys.argv[1] == "with-db-creds" and sys.argv[2] == "--":
+        sys.exit(with_db_creds(*sys.argv[3:]))
     if len(sys.argv) >= 3 and sys.argv[1] in NAMED and (sys.argv[1] == "jwks" or len(sys.argv) == 3):
         NAMED[sys.argv[1]](*sys.argv[2:])
     elif len(sys.argv) == 2 and sys.argv[1] in COMMANDS:
         COMMANDS[sys.argv[1]]()
     else:
-        raise SystemExit(f"kullanım: bao_admin.py {{{'|'.join(COMMANDS)}}} | {{{'|'.join(NAMED)}}} <AD>")
+        raise SystemExit(f"kullanım: bao_admin.py {{{'|'.join(COMMANDS)}}} | {{{'|'.join(NAMED)}}} <AD> | "
+                         "with-db-creds -- KOMUT")

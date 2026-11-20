@@ -131,7 +131,7 @@ Alt alan adları: `api.` → litellm + agent-service + gömme, `portal.` → por
 | `rag-service` | `hisar-backend` | `uvicorn apps.rag_service.main:app` (8200); iç `/search` servis belirteciyle (yalnızca iç ağ). Genel RAG API'si (M2, ADR-061): Traefik `api.*` altında yalnızca `/v1/collections`, `/v1/documents`, `/v1/search`, müşteri anahtarıyla; yükleme kendi nesne deposu kullanıcısıyla (`rag-docs`), hız sınırı kendi Redis kullanıcısıyla (`rag`, `rag:rl:*`), indeksleme işi DBOS kuyruğuna |
 | `voice-service` | `hisar-backend` | `uvicorn apps.voice_service.main:app` (8400). Genel ses API'si (ADR-088): Traefik `api.*` altında yalnızca `/v1/audio/transcriptions`, `/v1/audio/speech`, `/v1/audio/voices`, müşteri anahtarıyla; çağrı kurum anahtarıyla LiteLLM'in ses uçlarına (stt / tts rolü). Ses kataloğu `catalog/voices` salt okunur; yerelde ses rolü yok (503) |
 | `watermark` | `hisar-watermark` (`infra/watermark`) | Filigran (SES S4b, ADR-088 eki): AudioSeal 0.2.0 CPU'da (torch CPU, ağırlıklar Hugging Face commit + SHA-256 ile imajda; çalışırken ağ yok), `POST /embed` · `POST /detect` (8600). Veri tutmaz, içerik loglanmaz. Yalnızca `watermark` ağı (dışarı rota yok): voice-service ve portal-api erişir. `WATERMARK_CPUS` (2), `WATERMARK_MEM_LIMIT` (1g); servis yoksa seslendirme `watermark_unavailable` (filigransız ses verilmez) |
-| `voice-worker` | `hisar-backend` | `python -m apps.voice_service.worker`. Toplu transkripsiyon ve analiz (SES S5): DBOS kuyruğu `voice-batch` (kurum başına bölümlü, global `voice_batch_concurrency`), gece penceresi; işin anahtarı `VOICE_BATCH_KEY_SECRET` ile şifreli satırda. Nesne deposuna `voice-worker` kullanıcısıyla (yalnızca `voice/*/batches/*`). Toplu iş saklama işi (günlük). Port yayımlamaz |
+| `voice-worker` | `hisar-backend` | `python -m apps.voice_service.worker`. Toplu transkripsiyon ve analiz (SES S5): DBOS kuyruğu `voice-batch` (kurum başına bölümlü, global `voice_batch_concurrency`), gece penceresi; işin anahtarı şifreli satırda (transit `voice-batch`; kasasız `VOICE_BATCH_KEY_SECRET`). Nesne deposuna `voice-worker` kullanıcısıyla (yalnızca `voice/*/batches/*`). Toplu iş saklama işi (günlük). Port yayımlamaz |
 | `voice-agent` | `hisar-voice-agent` (`infra/voice-agent`) | Sesli görüşme (SES S6, ADR-089 eki): Pipecat 1.14 + Silero VAD + DPDFNet (sherpa-onnx; model SHA-256 ile imajda), kendi `uv.lock`'u (Pipecat `protobuf<7`). `WS /voice-agent/ws` (8700; Traefik portal ana makinesinde yalnızca bu yol). İş kuralı yok: STT / TTS voice-service'ten, cevap agent-service'ten görüşmenin anahtarıyla. Redis kullanıcısı `voiceagent` (`vt:*` bilet, `vc:*` sayaç). `VOICE_AGENT_MAX_SESSIONS` (8), `VOICE_AGENT_DENOISE` (0; ölçümle), `VOICE_AGENT_MEM_LIMIT` (1g). `ORT_DISABLE_TELEMETRY=1`. İçerik ve bilet loglanmaz |
 | `ingest-worker` | `hisar-backend` | `python -m ingest_worker.main` (DBOS işçisi, H17): `ingest` kuyruğu (kiracı başına bölümlü, `concurrent_ingest_jobs` eşzamanlı) ve zamanlanmış işler (knowledge, connections, conversations, sandbox); `DBOS__VMID`; sağlık: iç `/metrics` (9464) |
 | `portal` | `hisar-portal` | Vite derlemesi + root olmayan nginx; SPA geri dönüşü, güvenlik başlıkları |
@@ -256,7 +256,7 @@ değişikliğin ona geçmesi için asistan yeniden yayınlanır.
   `default` (Postgres, portal-api), `egress` (LiteLLM buradan gelir; `NO_PROXY: api-bridge`) ve `metrics`. Dış
   istekler yalnızca **mcp-egress** vekilinden (`EGRESS_PROXY`). DB: `hisar_app` (RLS). Sırlar `API_BRIDGE_SECRET`
   (LiteLLM bağlantı belirteçlerinin türetme anahtarı), `API_BRIDGE_TOKEN_PORTAL` (portal servis belirteci, SG F1.4)
-  ve `API_SECRETS_KEY` (müşteri sırrı, AES-GCM).
+  ve müşteri sırrının şifresi kasada transit `api-secrets` (kasasız kurulumda `API_SECRETS_KEY`).
 - Geliştirmede demo REST uçları: `http://mcp-demo:8000/rest` (OpenAPI `/rest/openapi.json`, `X-API-Key: demo-anahtar`).
 
 ### İş kuyruğu ve işçiler: DBOS (H17, ADR-056)
@@ -284,8 +284,8 @@ değişikliğin ona geçmesi için asistan yeniden yayınlanır.
 - **runs-worker**: `python -m apps.agent_service.runs_worker`; `/v1/runs` arka plan koşuları DBOS işçisi (`agent-runs`
   kuyruğu, bölüm = koşunun thread'i; H20 adım 7b), agent-service imajı ve ağları (sandbox dahil, edge yok). Kopya
   eklerken her birine ayrı `DBOS__VMID`. Düşen kopyanın işi kurtarılır, grafik checkpointer'dan sürer (en çok 3
-  kurtarma). Müşteri anahtarı koşu satırında `RUNS_KEY_SECRET` ile şifreli; değer değişirse kuyruktaki koşular
-  `failed`. Sağlık denetimi iç metrik ucu (9464).
+  kurtarma). Müşteri anahtarı koşu satırında şifreli (kasada transit `runs-key`; kasasız kurulumda `RUNS_KEY_SECRET`,
+  değer değişirse kuyruktaki koşular `failed`). Sağlık denetimi iç metrik ucu (9464).
 - **Pazaryeri mühürü** (MP, ADR-062): `MARKETPLACE_SEAL_KEY` yalnızca agent-service ve runs-worker'a verilir
   (compose mimari testi); kurulu ajanın içeriği yalnızca bu süreçlerin belleğinde açılır. Anahtar yoksa `agent:`
   kaynağı kurulmaz. Operatörün yayım aracı yalnızca açık anahtarı (`MARKETPLACE_SEAL_PUBLIC_KEY`) okur; yayım
@@ -447,8 +447,8 @@ anahtarı) kasanın transit motorunda şifrelenir; anahtar uygulamaya girmez (AN
 (`api-secrets`, `runs-key`, `voice-batch`, `webhook`, `call-keys`; servis → anahtar `infra/openbao/services.toml`
 › `[transit]`), bağlam kayıt kimliği (başka kayda taşınmaz), şifreli metin `bao:v<sürüm>:…`. Eski `v1.` (SecretBox)
 metni okuma yolu 2026-11-20'de kalktı (`crypto-rewrap check=1` sunucuda ve yerelde 0); `API_SECRETS_KEY`,
-`RUNS_KEY_SECRET`, `VOICE_BATCH_KEY_SECRET` yalnızca kasasız kurulumda (`LocalCrypto`, SecretBox) kullanılır — kasadaki
-kopyaları kasaya bir sonraki gidişte (kök) kaldırılabilir. Anahtar döndürme: `bao write -f
+`RUNS_KEY_SECRET`, `VOICE_BATCH_KEY_SECRET` yalnızca kasasız kurulumda (`LocalCrypto`, SecretBox) kullanılır; kasaya
+yazılmaz (2026-11-20, `services.toml`), özellikler değere değil şifreleme hizmetine bakar (`make_crypto` sonucu). Anahtar döndürme: `bao write -f
 transit/keys/<anahtar>/rotate` (kök) → `make crypto-rewrap` (güncel sürüme çevirir), `make crypto-rewrap check=1`
 her güncellemede (`update.sh`).
 
@@ -735,4 +735,4 @@ volume'u ve araçları kaldırıldı (ADR-028 eki).
 **Kullanıcı başına OAuth (ADR-072).** portal-api `egress` ağına da bağlıdır ve yetki sunucusu çağrılarını (keşif,
 DCR, kod değişimi) yalnızca `EGRESS_PROXY` (mcp-egress) üzerinden yapar; ortamdaki vekile güvenilmez. Redis'te
 `portal` kullanıcısına `oauth:*` öneki eklendi (akış durumu, 10 dk, GETDEL). Yeni sır yok: OAuth istemci sırrı
-`API_SECRETS_KEY` ile şifrelenir.
+`api-secrets` (transit; kasasız `API_SECRETS_KEY`) ile şifrelenir.

@@ -1,19 +1,20 @@
 """1.1.5 + security Z8/Z9, gerçek LiteLLM'e karşı:
 
-portal'dan anahtar → doğrudan LiteLLM ve agent-service üzerinden çalışır → askıya alma
-doğrudan LiteLLM çağrısını ANINDA keser → geri alma → silme.
+portal'dan (çalışan konteyner) anahtar → doğrudan LiteLLM ve agent-service (süreç içi, uygulama veritabanı
+kullanıcısıyla) üzerinden çalışır → askıya alma (ops-api CLI) doğrudan LiteLLM çağrısını ANINDA keser → geri alma →
+silme.
 """
+import re
+
 import httpx
 import pytest
 
 from apps.agent_service.main import create_app as create_agent
-from apps.portal_api.main import create_app as create_portal
 from hisar_core.config import CoreSettings
 from modules.inference.adapters.toml_catalog import load
 
-from .conftest import PASSWORD
-from .db_helpers import fresh_client_ip
-from .keycloak_helpers import browser_login
+from .conftest import PASSWORD, ops_cli
+from .keycloak_helpers import browser_login, portal_client
 
 MEDIUM = load(CoreSettings().models_file, CoreSettings().model_backend).name("medium")   # models.toml
 
@@ -29,10 +30,9 @@ async def _direct(llm: httpx.AsyncClient, secret: str) -> int:
 
 async def test_key_lifecycle_and_instant_suspension(provisioned_tenant):
     t = provisioned_tenant
-    portal, agent = create_portal(), create_agent()
-    async with portal.router.lifespan_context(portal), agent.router.lifespan_context(agent):
-        owner = httpx.AsyncClient(transport=httpx.ASGITransport(app=portal, client=fresh_client_ip()),
-                                  base_url="http://localhost:8100")
+    agent = create_agent()
+    async with agent.router.lifespan_context(agent):
+        owner = portal_client()
         agent_client = httpx.AsyncClient(transport=httpx.ASGITransport(app=agent), base_url="http://agent",
                                          timeout=120)
         direct = httpx.AsyncClient(base_url=str(t["llm"].base_url))
@@ -55,15 +55,15 @@ async def test_key_lifecycle_and_instant_suspension(provisioned_tenant):
             r = await agent_client.post("/v1/chat/completions", json=BODY, headers={"Authorization": f"Bearer {secret}"})
             assert r.status_code == 200, r.text            # Z9: takım ↔ kiracı bağı doğrulandı
 
-            blocked = await t["provisioning"].suspend(t["slug"], "canli-test", "test")
-            assert blocked == 1
+            out = await ops_cli("suspend", t["slug"], "--reason", "canli-test")
+            assert re.search(r"\((\d+) anahtar", out).group(1) == "1", out
             assert await _direct(direct, secret) == 401      # Z8: beklemeden
             r = await agent_client.post("/v1/chat/completions", json=BODY, headers={"Authorization": f"Bearer {secret}"})
             assert r.status_code in (401, 403)
             r = await owner.post("/api-keys", json={"name": "yeni"}, headers=CSRF)
             assert r.json()["error"]["code"] == "tenant_not_active"
 
-            await t["provisioning"].reactivate(t["slug"], "canli-test")
+            await ops_cli("reactivate", t["slug"])
             assert await _direct(direct, secret) == 200
 
             assert (await owner.delete(f"/api-keys/{created['id']}", headers=CSRF)).status_code == 204

@@ -64,8 +64,7 @@ Hangi servisin hangi alanı aldığı `infra/openbao/services.toml` › `env` ş
 
 **Kasa asıl kaynak (TL 2026-11-17).** İki tür değer var:
 - **Uygulamanın kendi sırları** (iç belirteçler `RAG_TOKEN_*`, `API_BRIDGE_TOKEN_PORTAL`, `API_BRIDGE_SECRET`,
-  eski şifreleme anahtarları `API_SECRETS_KEY` / `RUNS_KEY_SECRET` / `VOICE_BATCH_KEY_SECRET`, pazaryeri mühür
-  anahtarı, sistem indeksleme anahtarı): **yalnızca kasada** (`hisar/shared`), `.env`'de yok. `make bao-import`
+  pazaryeri mühür anahtarı, sistem indeksleme anahtarı): **yalnızca kasada** (`hisar/shared`), `.env`'de yok. `make bao-import`
   eksik olanı bir kez üretir, var olanı **asla** yeniden üretmez. Bilinçli değişim: `make secret-rotate name=<AD>`
   → `make up-app`. İç servis belirteçlerinde (`*_TOKEN_*`) döndürme kesintisizdir (SG F2 P2): eski değer
   `<AD>_PREVIOUS` olarak kalır, çağrılan servis ikisini de kabul eder; servisler yenisiyle açılınca
@@ -78,6 +77,19 @@ Hangi servisin hangi alanı aldığı `infra/openbao/services.toml` › `env` ş
 Yazma kök belirteci gerektirmez: `infra/secrets/openbao-local.json`'daki **sır yazıcı** kimliği (`secrets-writer`;
 servis sırlarını yazar ama okuyamaz, yalnızca `hisar/shared`'i okur; yalnızca kapsayıcının içinden) kullanılır.
 Geçişte `make bao-env-prune` uygulama sırlarını `.env`'den siler (önce kasada olduklarını doğrular).
+
+**Şifreleme anahtarları kasadan çıkmaz** (SG F1.7, transit `api-secrets`, `runs-key`, `voice-batch`, `call-keys`,
+`webhook`). Eski SecretBox anahtarları `API_SECRETS_KEY` / `RUNS_KEY_SECRET` / `VOICE_BATCH_KEY_SECRET` artık kasaya
+yazılmaz (2026-11-20): yalnızca **kasasız** kurulumda (CI, kasası kurulmamış yerel yığın; `.env`) okunur. Özellikler
+değere değil şifreleme hizmetine bakar: kasa varsa açık, kasa da değer de yoksa kapalı. `hisar/shared`'de duran eski
+değerler zararsızdır (servis sırlarına artık yazılmaz); `make bao-env-prune` `.env`'deki kopyaları siler.
+
+**Canlı testlerin kimliği (`live-tests`, yalnızca yerel).** `make bao-bootstrap` yalnızca `.env`'de açıkça
+`HISAR_ENV=local` ise kurar (sunucuda kurulmaz; varsa silinmez). Tek yetkisi portal-api'nin geçici veritabanı
+kullanıcısını almak (`database/creds/portal-api`; RLS'e tabi, süper kullanıcı değil) ve kendi belirtecini iptal
+etmek; belirteç en çok 1 saat, `127.0.0.1`'e bağlı (yalnızca kapsayıcının içinden), denetim kaydında `live-tests`
+rolüyle görünür. `make test-live` bu kimlikle kullanıcıyı alır, testleri `DATABASE_URL` ortamıyla çalıştırır (değer
+basılmaz) ve bitince belirteci iptal eder; kasa kullanıcıyı düşürür. Kimlik `infra/secrets/openbao-local.json`'da.
 
 İç servis belirteçleri **çağıran-çağrılan çifti başına** (SG F1.4): `RAG_TOKEN_PORTAL` / `_AGENT` / `_RUNS`,
 `SANDBOX_TOKEN_AGENT` / `_RUNS`, `WATERMARK_TOKEN_PORTAL` / `_VOICE`, `API_BRIDGE_TOKEN_PORTAL`. Çağıranın ayar
@@ -227,7 +239,7 @@ Langfuse'un ayrı Redis'i: `LANGFUSE_REDIS_PASSWORD`.
 |---|---|---|---|---|
 | `hisar-portal` | hisar | `KC_PORTAL_CLIENT_SECRET` | portal-api | kullanıcı girişi |
 | `hisar-realm-admin` | her kurum realm'i (`t-<kısa ad>`) | yok — kasada imzalı JWT (`portal-client` anahtarı) | portal-api | davet, sistem rolü, çıkarma (yalnızca o realm; YT1) |
-| ~~`hisar-admin`~~ | hisar | `KC_ADMIN_CLIENT_SECRET` | **kaldırıldı** (2026-11-20) | eski organizasyon yolu ve realm taşıması içindi. İstemci realm dosyasından ve Keycloak'tan kalktı; sırrın kasa yapılandırmasından (`services.toml`) ve `.env.example`'dan kalkması kasaya bir sonraki gidişte (kök gerekir) |
+| ~~`hisar-admin`~~ | hisar | ~~`KC_ADMIN_CLIENT_SECRET`~~ | **kaldırıldı** (2026-11-20) | eski organizasyon yolu ve realm taşıması içindi. İstemci realm dosyasından ve Keycloak'tan, sır kasa yapılandırmasından (`services.toml`) ve `.env.example`'dan kalktı; `make bao-env-prune` `.env`'deki kopyayı siler |
 | `hisar-ops-console` | hisar-ops | `KC_OPS_CLIENT_SECRET` | ops-api | operatör girişi |
 | `hisar-grafana` | hisar-ops | `KC_GRAFANA_CLIENT_SECRET` | Grafana | operatör girişi |
 
@@ -256,12 +268,12 @@ agent-service kendi anahtarını kullanmaz; müşterinin anahtarını aşağıya
 | `VLLM_API_KEY` | LiteLLM, portal-api, voice-service (`.env`); GPU sunucusunda vLLM (`.env.gpu`, aynı değer) | vLLM `/v1` uçlarının anahtarı (SG F0.4); `/health`, `/metrics` anahtarsız |
 | `SANDBOX_RUNTIME_CLASS` | sandbox-service (kümede ConfigMap) | sır değil; sunucuda `gvisor` zorunlu (`make check-env`), yerelde boş = runc (M1) |
 | (Prometheus küme belirteci) | Prometheus | `.env`'de değil: kümenin salt okunur servis hesabı `hisar-monitoring/prometheus` (Secret `prometheus-token`); `make sandbox-cluster-up` `sandboxk8sscrape` volume'una yazar, değer basılmaz (M1 adım 6) |
-| `RUNS_KEY_SECRET` | agent-service, runs-worker, webhook-worker | kuyruktaki müşteri anahtarının şifresi (AES-GCM, ADR-048); en az 32 karakter |
+| `RUNS_KEY_SECRET` | agent-service, runs-worker (yalnızca kasasız kurulumda) | kuyruktaki müşteri anahtarının şifresi (AES-GCM, ADR-048); en az 32 karakter. Kasa varken transit `runs-key`, değer kasaya yazılmaz |
 | `MARKETPLACE_SEAL_KEY` | agent-service, runs-worker (MP adım 4'ten) | pazaryeri paketlerinin mühürünü açan gizli anahtar (X25519; MP MK2); `make marketplace-keys` üretir, ekrana yazmaz. portal-api ve operatör aracı bu değişkeni okumaz (mimari test) |
 | `MARKETPLACE_SEAL_PUBLIC_KEY` | operatör aracı (`make package-publish`) | açık anahtar, **sır değil**: gizli anahtardan türetilir; yalnızca mühürler |
 | `API_BRIDGE_SECRET` | portal-api, api-bridge | yalnızca LiteLLM → köprü bağlantı belirteçlerinin türetme anahtarı (HMAC, ADR-051) |
 | `API_BRIDGE_TOKEN_PORTAL` | portal-api, api-bridge | portal → köprü servis belirteci (SG F1.4: eskiden `API_BRIDGE_SECRET`'in ikinci işiydi) |
-| `API_SECRETS_KEY` | portal-api, api-bridge | müşterinin REST API sırrının şifresi (AES-GCM, bağlam bağlantı kimliği; ADR-051); en az 32 karakter |
+| `API_SECRETS_KEY` | portal-api, api-bridge (yalnızca kasasız kurulumda) | müşterinin REST API sırrının şifresi (AES-GCM, bağlam bağlantı kimliği; ADR-051); en az 32 karakter. Kasa varken transit `api-secrets`, değer kasaya yazılmaz |
 | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` | LiteLLM → Langfuse | iz gönderimi |
 | `LANGFUSE_SALT`, `LANGFUSE_ENCRYPTION_KEY`, `NEXTAUTH_SECRET` | Langfuse | **değiştirilmez**; değişirse kayıtlı veri / anahtarlar okunamaz |
 | `CLICKHOUSE_PASSWORD` | Langfuse | |
@@ -292,9 +304,9 @@ Oturum çerezleri için imzalama sırrı yoktur: çerezde rastgele bir değer, R
 | `API_BRIDGE_TOKEN_PORTAL` | **elle:** `.env` → `make bao-import` → portal-api ve api-bridge yeniden başlatılır; LiteLLM'deki bağlantılar etkilenmez |
 | Prometheus küme belirteci | `kubectl -n hisar-monitoring delete secret prometheus-token` → k3s yeniden uygular (auto-deploy) → `make sandbox-cluster-up` |
 | `API_BRIDGE_SECRET` | **elle:** `.env` → portal-api ve api-bridge yeniden başlatılır; LiteLLM'deki API bağlantılarının belirteci eski kalır → bağlantılar yeniden kurulmalı (sonra: `make api-bridge-rekey`) |
-| `API_SECRETS_KEY` | **elle:** değişirse kayıtlı müşteri sırları çözülemez (`api_secret_unreadable`); kurumlar REST API kimliklerini yeniden girer |
+| `API_SECRETS_KEY` (kasasız kurulum) | **elle:** değişirse kayıtlı müşteri sırları çözülemez (`api_secret_unreadable`); kurumlar REST API kimliklerini yeniden girer |
 | `MARKETPLACE_SEAL_KEY` | **değiştirme:** yayımlanmış her paket sürümü bu anahtarla mühürlü; değişirse kurulu ajanlar açılamaz. Sızarsa: yeni anahtar (`make marketplace-keys` öncesi satırı sil) + bütün paketleri yeni sürümle yeniden yayımla + kurulumları yükselt |
-| `RUNS_KEY_SECRET` | **elle:** kuyrukta koşu yokken değiştir (`runs` satırlarında `key_sealed` boş); agent-service ve runs-worker birlikte yeniden başlatılır. Kuyruktaki koşular yeni anahtarla açılamaz → `failed` |
+| `RUNS_KEY_SECRET` (kasasız kurulum) | **elle:** kuyrukta koşu yokken değiştir (`runs` satırlarında `key_sealed` boş); agent-service ve runs-worker birlikte yeniden başlatılır. Kuyruktaki koşular yeni anahtarla açılamaz → `failed` |
 
 Sır bir log'a ya da yanlış yere sızarsa: docs/08 › "Loga sır sızarsa".
 

@@ -29,10 +29,8 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        if not (settings.api_bridge_secret and settings.api_bridge_token_portal and settings.api_secrets_key
-                and settings.database_url):
-            raise RuntimeError("API_BRIDGE_SECRET, API_BRIDGE_TOKEN_PORTAL, API_SECRETS_KEY ve DATABASE_URL gerekli "
-                               "(kasa; make env-sync)")
+        if not (settings.api_bridge_secret and settings.api_bridge_token_portal and settings.database_url):
+            raise RuntimeError("API_BRIDGE_SECRET, API_BRIDGE_TOKEN_PORTAL ve DATABASE_URL gerekli (kasa)")
         if transport is None and not settings.egress_proxy:
             log.warning("api_bridge.no_egress_proxy")            # yalnızca yerel; sunucuda check-env yakalar
         crypto = make_crypto("api-secrets", settings.api_secrets_key)   # kasada transit (SG F1.7)

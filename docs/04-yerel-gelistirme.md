@@ -158,11 +158,29 @@ anahtarını bakım kullanıcısıyla sıfırlar; sınırın kendisi değişmez.
 
 ```bash
 cd infra && make test        # birim + RLS (geçici Postgres konteyneri, canlı DB'ye dokunmaz)
-cd infra && make test-live   # canlı yığına karşı uçtan uca (make up + Ollama gerekir)
+cd infra && make test-live   # canlı yığına karşı uçtan uca (make up + make up-app + Ollama gerekir)
 ```
 
 `test-live` gerçek bir kiracı anahtarı üretir, agent-service üzerinden çağırır ve
 harcamanın o anahtara yazıldığını LiteLLM kayıtlarından doğrular (ADR-009).
+
+**Canlı testler nasıl koşar (yalnızca yerel, `HISAR_ENV=local`).** Kasa konağa kapalıdır; testler kasaya hiç
+gitmez:
+- Kurum onayı, askı ve geri alma çalışan **ops-api** konteynerindeki CLI'la (`make tenant-approve` ile aynı komut);
+  kurum realm'ini açan imza anahtarı kasada kalır. Giriş yapan testler çalışan **portal-api**'ye Traefik üzerinden
+  gider (`127.0.0.1:8088`, `Host: portal.localhost`; callback `http://portal.localhost:8088/api/auth/callback`).
+  Kurum realm'ine parola atama ve realm silme Keycloak master yöneticisiyle (`localhost:8180`).
+- Süreç içinde koşan kod (agent-service, depolar) **uygulama veritabanı kullanıcısıyla**: `make test-live`, kasanın
+  yalnızca yerelde kurulan `live-tests` kimliğiyle portal-api'nin geçici kullanıcısını alır (RLS'e tabi), testleri
+  `DATABASE_URL` ortamıyla çalıştırır (değer basılmaz), bitince belirteci iptal eder; kullanıcı düşer. Kimlik
+  `make bao-bootstrap` ile kurulur (kök gerekir): `make bao-root && make bao-bootstrap && make bao-root-revoke`.
+  `hisar_owner` yalnızca tohum ve temizlik içindir.
+- Yalıtım: her koşu benzersiz kısa ad (`canli-…`) ve `@canli.test` e-postası; her fikstür kurduğu kurumu, realm'i,
+  LiteLLM takımını / anahtarlarını ve başvuru hesabını hata olsa da siler; oturum başında yarıda kalmış eski
+  artıklar (yalnızca bu önekler) temizlenir. Giriş ve kayıt hız sınırı sayaçları (Traefik arkasında tek istemci
+  adresi) her test öncesi bakım kullanıcısıyla sıfırlanır; sınırın kendisi değişmez.
+- Koruma: `HISAR_ENV=local` değilse ya da adreslerden biri (Keycloak, LiteLLM, Postgres, Traefik, Mailpit) yerel
+  değilse koşu başlamaz; `DATABASE_URL` kasadan gelmediyse (`uv run pytest -m live` doğrudan) "make test-live" der.
 
 ## Kısıtlar
 

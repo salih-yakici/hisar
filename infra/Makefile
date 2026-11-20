@@ -267,8 +267,8 @@ lint: ## Python kod denetimi (ruff: backend + evals; kurallar backend/pyproject.
 
 test: ## Backend testleri (geçici Postgres konteyneri, canlı DB'ye dokunmaz)
 	cd ../backend && uv run pytest -q
-test-live: ## Canlı yığına karşı uçtan uca testler (make up + Ollama gerekir)
-	cd ../backend && uv run pytest -q -m live
+test-live: ## Canlı yığına karşı uçtan uca testler (yalnızca yerel: make up + up-app, kasada live-tests kimliği)
+	@cd ../backend && COMPOSE="$(COMPOSE)" python3 ../infra/openbao/bao_admin.py with-db-creds -- uv run pytest -q -m live
 limits: ## Kiracının etkin kısıtları (make limits t=<tenant_id>)
 	$(OPS_LIMITS) show $(t)
 

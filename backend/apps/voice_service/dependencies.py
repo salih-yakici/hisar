@@ -30,12 +30,10 @@ from modules.voice.services.speakers import SpeakerSync
 from modules.voice.services.speech_service import SpeechService
 
 
-def _voice_crypto(legacy: str | None) -> Crypto:
-    """Toplu ses ve görüşme anahtarının şifresi: kasada transit `voice-batch` (SG F1.7)."""
-    crypto = make_crypto("voice-batch", legacy)
-    if crypto is None:
-        raise RuntimeError("VOICE_BATCH_KEY_SECRET ya da kasa gerekli")
-    return crypto
+def voice_crypto(settings: VoiceSettings) -> Crypto | None:
+    """Toplu ses ve görüşme anahtarının şifresi: kasada transit `voice-batch` (SG F1.7); kasasız kurulumda
+    VOICE_BATCH_KEY_SECRET ile; ikisi de yoksa None (özellik kapalı)."""
+    return make_crypto("voice-batch", settings.voice_batch_key_secret)
 
 
 def build_speech(settings: VoiceSettings, http: httpx.AsyncClient, limits: TenantLimits, sessions) -> SpeechService:
@@ -72,9 +70,10 @@ def batch_objects(settings: VoiceSettings) -> tuple[S3AudioObjects, S3Bucket]:
 
 
 def build_batches(settings: VoiceSettings, sessions, limits: TenantLimits):
-    """Toplu iş (SES S5): `voice` kovasının sırrı ve VOICE_BATCH_KEY_SECRET yoksa kapalı (None, uçlar 503).
+    """Toplu iş (SES S5): `voice` kovasının sırrı ya da şifreleme (`voice_crypto`) yoksa kapalı (None, uçlar 503).
     Kuyruğa koyma satırla aynı transaction'da (DBOS istemcisi). (servis, kapatıcılar)."""
-    if not (settings.voice_files_secret and settings.voice_batch_key_secret):
+    crypto = voice_crypto(settings)
+    if not settings.voice_files_secret or crypto is None:
         return None, []
     objects, bucket = batch_objects(settings)
     client = durable.make_client()
@@ -82,18 +81,17 @@ def build_batches(settings: VoiceSettings, sessions, limits: TenantLimits):
     async def close_client() -> None:
         client.destroy()
     store = PgBatchStore(sessions, PgAuditLog, lambda s: DbosJobs(s, client))
-    return BatchService(store, objects, limits, _voice_crypto(settings.voice_batch_key_secret)), [bucket.aclose,
-                                                                                             close_client]
+    return BatchService(store, objects, limits, crypto), [bucket.aclose, close_client]
 
 
 def build_calls(settings: VoiceSettings, sessions, limits: TenantLimits):
-    """Sesli görüşme kaydı (S6, S6b): her zaman açık; VOICE_BATCH_KEY_SECRET varsa görüşme analizi de (çağrı anahtarı
-    satırda şifreli, iş kayıtla aynı transaction'da kuyruğa). (servis, kapatıcılar)."""
-    if not settings.voice_batch_key_secret:
+    """Sesli görüşme kaydı (S6, S6b): her zaman açık; şifreleme (`voice_crypto`) varsa görüşme analizi de (çağrı
+    anahtarı satırda şifreli, iş kayıtla aynı transaction'da kuyruğa). (servis, kapatıcılar)."""
+    crypto = voice_crypto(settings)
+    if crypto is None:
         return CallRecorder(PgCallLog(sessions), limits), []
     client = durable.make_client()
 
     async def close_client() -> None:
         client.destroy()
-    return (CallRecorder(PgCallLog(sessions, lambda s: DbosJobs(s, client)), limits,
-                         _voice_crypto(settings.voice_batch_key_secret)), [close_client])
+    return CallRecorder(PgCallLog(sessions, lambda s: DbosJobs(s, client)), limits, crypto), [close_client]

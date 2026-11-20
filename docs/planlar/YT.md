@@ -132,11 +132,15 @@ kurum realm'i (organizasyon yolu ve `hisar-admin` kullanımı koddan çıktı; `
 oturum izinleri yalnızca belirteçten (rolden türetme geri dönüşü yok); SSO'da organizasyon dalı yok; başvuru
 realm'iyle (`hisar`) giriş kurum oturumu açmaz, yalnızca başvuru; taşıma araçları (`kc-migrate-realms`,
 `kc-restore-realms`) kaldırıldı — parola e-postasını yeniden gönderme (`make kc-setup-email`) kaldı; canlı testler
-kurum realm'ine göre yenilendi (koşmak kasa ister; konak tarafında Redis kimliği yok, F1). `hisar-admin`
+kurum realm'ine göre yenilendi ve kasasız koşar (2026-11-20): kurum ops-api CLI'ıyla onaylanır (`approve`,
+`suspend`, `reactivate`), giriş yapan testler çalışan portal-api'ye Traefik üzerinden gider, realm master
+yöneticisiyle silinir; süreç içi kod kasanın yalnızca yerel `live-tests` kimliğiyle alınan geçici veritabanı
+kullanıcısıyla (`make test-live`, docs/04). `hisar-admin`
 istemcisi realm dosyasından ve canlı Keycloak'tan kalktı (2026-11-20); `hisar` realm'indeki eski organizasyonlar
 silindi ve organizasyon özelliği kapandı (TL onayıyla). Başvuru realm'inin giriş hatası realm başına metinle (`make kc-portal`) portalın e-posta
-adımını gösterir: kurum üyesinin hesabı orada yok, "parola yanlış" yanıltıcıydı. Açık: `KC_ADMIN_CLIENT_SECRET`'ın kasa yapılandırmasından
-(`infra/openbao/services.toml`) ve `.env.example`'dan kalkması — kasa kurulumu kök ister, kasaya bir sonraki gidişte.
+adımını gösterir: kurum üyesinin hesabı orada yok, "parola yanlış" yanıltıcıydı. `KC_ADMIN_CLIENT_SECRET` kasa
+yapılandırmasından (`infra/openbao/services.toml`) ve `.env.example`'dan kalktı (2026-11-20; kasadaki kopya
+`make bao-import`, `.env`'deki `make bao-env-prune` ile gider).
 
 ## 7. Riskler
 

@@ -12,7 +12,7 @@ from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import get_call_keys, get_scope
 from apps.portal_api.wiring.transaction import PgTenantScope
-from hisar_core.crypto import Crypto, make_crypto
+from hisar_core.crypto import make_crypto
 from hisar_core.durable import DbosJobs
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
@@ -57,14 +57,6 @@ class _NoObjects:
 
     async def delete(self, keys):
         return None
-
-
-def _voice_crypto(legacy: str | None) -> Crypto:
-    """Toplu ses ve görüşme anahtarının şifresi: kasada transit `voice-batch` (SG F1.7)."""
-    crypto = make_crypto("voice-batch", legacy)
-    if crypto is None:
-        raise RuntimeError("VOICE_BATCH_KEY_SECRET ya da kasa gerekli")
-    return crypto
 
 
 def _objects(state):
@@ -153,12 +145,14 @@ async def get_voice_caller(principal: Principal = Depends(current_principal),
 
 
 def get_batches(request: Request) -> Batches:
-    """Toplu iş (SES S5): `voice` kovasının sırrı ve VOICE_BATCH_KEY_SECRET yoksa kapalı (queue_unavailable)."""
+    """Toplu iş (SES S5): `voice` kovasının sırrı ya da şifreleme (kasada transit `voice-batch`; kasasız
+    VOICE_BATCH_KEY_SECRET) yoksa kapalı (queue_unavailable)."""
     state, s = request.app.state, get_portal_settings()
-    if not (s.voice_files_secret and s.voice_batch_key_secret):
+    crypto = make_crypto("voice-batch", s.voice_batch_key_secret)
+    if not s.voice_files_secret or crypto is None:
         raise AppError("queue_unavailable", 503, "Toplu iş bu kurulumda kapalı")
     store = PgBatchStore(state.sessions, PgAuditLog, lambda session: DbosJobs(session, state.jobs_client))
-    return BatchService(store, _objects(state), _limits(state), _voice_crypto(s.voice_batch_key_secret))
+    return BatchService(store, _objects(state), _limits(state), crypto)
 
 
 async def batch_key(principal: Principal, scope: PgTenantScope, keys: CallKeys) -> str:
