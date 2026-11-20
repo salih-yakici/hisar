@@ -40,6 +40,16 @@ async def test_touch_login_keeps_existing_role(app_engine, tenants):
         assert user.role is Role.OWNER and user.permissions == {"analytics.view"}
 
 
+async def test_touch_login_projects_groups_from_token(app_engine, tenants):
+    """YT2 K1: gruplar Keycloak'ın izdüşümü — talep varsa yazılır, yoksa (None) dokunulmaz."""
+    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables, conversations=PgConversationsTables)
+    async with scope(tenants["acme"]["tenant"]) as uow:
+        user = await uow.users.touch_login("kc-acme", "admin@acme.test", frozenset(), ("ik", "finans"))
+        assert user.groups == ("finans", "ik")
+        assert (await uow.users.touch_login("kc-acme", "admin@acme.test", frozenset())).groups == ("finans", "ik")
+        assert (await uow.users.touch_login("kc-acme", "admin@acme.test", frozenset(), ())).groups == ()
+
+
 async def test_tenant_repository_sees_only_own_row(app_engine, tenants):
     scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables, conversations=PgConversationsTables)
     async with scope(tenants["globex"]["tenant"]) as uow:

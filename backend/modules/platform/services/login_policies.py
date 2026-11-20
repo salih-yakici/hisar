@@ -33,8 +33,11 @@ class TenantMembership:
             tenant_id = None     # kurum realm'inin iddiası üyelikle uyuşmuyor: hiçbir kuruma bağlanmaz (YT1)
         if tenant_id is not None:
             async with self._scope(tenant_id) as uow:
-                # Belirteçteki etkin izinler izdüşüme (oturumu olmayan kararlar için)
-                user = await uow.users.touch_login(claims.subject, claims.email, frozenset(claims.permissions))
+                # Belirteçteki etkin izinler ve gruplar izdüşüme (oturumu olmayan kararlar, grup süzgeci; YT2 K1).
+                # Kurum SSO'suyla gelen girişte grupları bugün SSO eşlemesi yazar (_sso_member); Keycloak IdP
+                # eşleyicisine geçişte (YT2 §5.7) o yol kalkar ve gruplar burada talepten gelir
+                groups = None if claims.idp_alias else claims.groups
+                user = await uow.users.touch_login(claims.subject, claims.email, frozenset(claims.permissions), groups)
                 if user is None:
                     tenant_id = None   # izdüşüm ile tablo ayrışmışsa güvenli taraf: kiracısız
                 else:

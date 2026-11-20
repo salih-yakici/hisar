@@ -69,6 +69,12 @@ def is_role(name: str) -> bool:
     return name in SYSTEM_ROLE_NAMES or is_custom_role(name)
 
 
+def role_name(key: str) -> str:
+    """API'deki rol anahtarı → Keycloak adı: sistem rolü (`owner` …) ya da kurum rolü (`rol:k-<anahtar>`). Sistem
+    anahtarları kurum rolüne verilemez (karışmasın)."""
+    return f"{ROLE_PREFIX}{key}" if key in SYSTEM_ROLES else custom_role_name(key)
+
+
 def custom_role_name(key: str) -> str:
     if not re.fullmatch(ROLE_KEY_PATTERN, key):
         raise AppError("validation_error", 422, f"Rol anahtarı biçimi {ROLE_KEY_PATTERN}")
@@ -112,6 +118,12 @@ def require_not_self(actor: Principal, subject: str) -> None:
     """K4: kişi kendi rolünü ve grubunu değiştiremez (kendini yükseltemez, son yetkisini de kazayla bırakamaz)."""
     if actor.subject == subject:
         raise AppError("self_access_change", 403, "Kendi rolünü ya da grubunu değiştiremezsin")
+
+
+def require_not_member(actor: Principal, members: Iterable[str]) -> None:
+    """K4: üyesi olduğu grubun rollerini değiştirmek ya da grubu silmek kendi erişimini değiştirir."""
+    if actor.subject in set(members):
+        require_not_self(actor, actor.subject)
 
 
 def require_can_view(actor: Principal) -> None:

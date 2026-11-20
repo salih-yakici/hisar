@@ -2,6 +2,7 @@ import pytest
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
+from hisar_core.permissions import Perm
 from modules.platform.services.users import UsersService
 from tests.portal_api.fakes import FakeIdentityUsers, FakeRateLimiter, FakeWorld
 
@@ -38,6 +39,7 @@ async def test_invite_new_account_sends_setup_email(svc, world, ids, acme):
     u = await svc.invite(_as(acme, "kc-admin", Role.ADMIN), " Yeni@Acme.Test ", Role.MEMBER, ["hukuk"])
     assert u.email == "yeni@acme.test" and u.groups == ("hukuk",)
     assert ids.accounts[("acme", "yeni@acme.test")] == u.subject           # kurumun realm'inde (YT1)
+    assert await ids.user_groups("acme", u.subject) == ("hukuk",)          # grup Keycloak'ta (YT2 K1)
     assert ids.roles[u.subject] == "member" and ids.emails_sent == [u.subject]
     assert world.audit[-1][1] == "user.invited"
     assert world.audit_users[len(world.audit) - 1] == world.users[acme.id]["kc-admin"].id     # yapan (Y11)
@@ -84,12 +86,63 @@ async def test_invalid_groups(svc, acme, groups):
 
 
 async def test_last_owner_cannot_be_demoted_or_removed(svc, world, acme):
+    """Sahip rolünü yönetme izni kurum rolüyle verilmiş biri de son sahibi düşüremez; sahip kendini çıkaramaz."""
     owner = world.users[acme.id]["kc-owner"]
-    for call in (svc.update(_as(acme, "kc-owner", Role.OWNER), owner.id, Role.ADMIN, None),
+    delegate = Principal(acme.id, Actor.USER, "kc-member", Role.MEMBER, permissions=frozenset(
+        {Perm.USERS_MANAGE.value, Perm.USERS_OWNER.value}))
+    for call in (svc.update(delegate, owner.id, Role.ADMIN, None),
                  svc.remove(_as(acme, "kc-owner", Role.OWNER), owner.id)):
         with pytest.raises(AppError) as exc:
             await call
         assert exc.value.code == "last_owner"
+
+
+async def test_no_one_changes_own_role_or_groups(svc, world, acme):
+    """YT2 K4: kişi kendi rolünü / grubunu değiştiremez (aynı değerle kayıt serbest)."""
+    owner = world.users[acme.id]["kc-owner"]
+    world.add_user(acme, "kc-owner2", role=Role.OWNER)
+    me = _as(acme, "kc-owner", Role.OWNER)
+    for call in (svc.update(me, owner.id, Role.ADMIN, None), svc.update(me, owner.id, None, ["ik"])):
+        with pytest.raises(AppError) as exc:
+            await call
+        assert exc.value.code == "self_access_change"
+    assert (await svc.update(me, owner.id, Role.OWNER, [])).role is Role.OWNER
+
+
+async def test_groups_are_written_to_keycloak(svc, world, ids, acme):
+    """YT2 K1: grup Keycloak grubu; yoksa grup yönetimi izni olan açar, izdüşüm users.groups."""
+    member = world.users[acme.id]["kc-member"]
+    u = await svc.update(_as(acme, "kc-admin", Role.ADMIN), member.id, None, ["ik", "finans"])
+    assert await ids.user_groups("acme", "kc-member") == ("finans", "ik") and set(u.groups) == {"ik", "finans"}
+    await svc.update(_as(acme, "kc-admin", Role.ADMIN), member.id, None, ["ik"])
+    assert await ids.user_groups("acme", "kc-member") == ("ik",)
+
+
+async def test_new_group_needs_group_permission(svc, world, ids, acme):
+    member = world.users[acme.id]["kc-member"]
+    only_users = Principal(acme.id, Actor.USER, "kc-admin", Role.ADMIN, permissions=frozenset(
+        {Perm.USERS_MANAGE.value}))
+    with pytest.raises(AppError) as exc:
+        await svc.update(only_users, member.id, None, ["yeni"])
+    assert exc.value.code == "group_not_found" and await ids.group("acme", "yeni") is None
+    await ids.create_group("acme", "yeni")
+    assert (await svc.update(only_users, member.id, None, ["yeni"])).groups == ("yeni",)
+
+
+async def test_group_carrying_permissions_beyond_actor_is_refused(svc, world, ids, acme):
+    from modules.platform.domain.roles import TenantRole
+    await ids.create_role("acme", TenantRole("rol:k-sso", "SSO", "", frozenset({Perm.SSO_MANAGE.value})))
+    await ids.create_group("acme", "sso")
+    await ids.set_group_roles("acme", "sso", ("rol:k-sso",))
+    member = world.users[acme.id]["kc-member"]
+    with pytest.raises(AppError) as exc:
+        await svc.update(_as(acme, "kc-admin", Role.ADMIN), member.id, None, ["sso"])
+    assert exc.value.code == "permission_not_held"
+    with pytest.raises(AppError) as exc:
+        await svc.invite(_as(acme, "kc-admin", Role.ADMIN), "x@acme.test", Role.MEMBER, ["sso"])
+    assert exc.value.code == "permission_not_held" and ("acme", "x@acme.test") not in ids.accounts
+    u = await svc.update(_as(acme, "kc-owner", Role.OWNER), member.id, None, ["sso"])
+    assert u.can(Perm.SSO_MANAGE)                                # grup rolünden gelen izin izdüşümde
 
 
 async def test_admin_cannot_touch_owner(svc, world, acme):

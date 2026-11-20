@@ -365,6 +365,13 @@ class CollectionSearch(Protocol):
     async def search(self, actor: Principal, collection_id: UUID, query: str, top_k: int) -> list[SearchHit]: ...
 
 
+class CollectionListing(Protocol):
+    """Aynı işlemde kiracının koleksiyonları (M6 K3): platform, erişim listesinde adı geçen grubun silinmesini engeller
+    (YT2 K8). Portalın kiracı işleminde `uow.collections` sağlar."""
+
+    async def list(self) -> list[Collection]: ...
+
+
 class CollectionLookup(Protocol):
     """Aynı işlemde koleksiyon (M6 K3): başka modülün hedefi / bağı var mı (studio, conversations)."""
 

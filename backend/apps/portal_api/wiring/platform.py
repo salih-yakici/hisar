@@ -35,9 +35,9 @@ from modules.platform.ports import (
     GuardrailGateway,
     HostResolver,
     IdentityProviders,
-    IdentityUsers,
     LoginStateStore,
     RateLimiter,
+    RealmAdmin,
     SessionStore,
     TenantDirectory,
     TxtResolver,
@@ -104,7 +104,7 @@ def get_signup_service(
 
 def get_users_service(
     scope: PgTenantScope = Depends(get_scope),
-    identities: IdentityUsers = Depends(get_identity_users),
+    identities: RealmAdmin = Depends(get_identity_users),
     limiter: RateLimiter = Depends(get_rate_limiter),
 ) -> UsersService:
     return UsersService(scope, identities, limiter)

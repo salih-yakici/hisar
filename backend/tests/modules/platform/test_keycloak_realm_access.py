@@ -180,7 +180,7 @@ async def test_role_crud_keeps_display_name_and_permissions(ops, kc):
     assert (role.display_name, role.description, role.permissions) == ("Finans", "Raporları okur", {P1, P2})
     await ops.update_role("acme", TenantRole("rol:k-finans", "Finans ekibi", "", frozenset({P2, P3})))
     assert kc.composites["rol:k-finans"] == {P2, P3}
-    listed = {r.name: r for r in await ops.roles("acme")}
+    listed = {r.name: r for r in await ops.list_roles("acme")}
     assert set(listed) == {"rol:member", "rol:k-finans"}               # izin rolleri rol listesinde değil
     assert listed["rol:k-finans"].display_name == "Finans ekibi" and listed["rol:member"].system
     await ops.delete_role("acme", "rol:k-finans")
@@ -226,7 +226,7 @@ async def test_group_crud_membership_and_roles(ops, kc):
     await ops.create_role("acme", TenantRole("rol:k-a", "A", "", frozenset({P3})))
     await ops.set_group_roles("acme", "finans", ("rol:k-a",))
     await ops.add_member("acme", "finans", "kc-ayse")
-    assert [g.name for g in await ops.groups("acme")] == ["finans"]
+    assert [g.name for g in await ops.list_groups("acme")] == ["finans"]
     assert (await ops.group("acme", "finans")).roles == ("rol:k-a",)
     assert await ops.group_members("acme", "finans") == ["kc-ayse"]
     assert await ops.user_groups("acme", "kc-ayse") == ("finans",)
@@ -236,7 +236,7 @@ async def test_group_crud_membership_and_roles(ops, kc):
     await ops.remove_member("acme", "finans", "kc-ayse")
     assert await ops.user_groups("acme", "kc-ayse") == ()
     await ops.delete_group("acme", "finans")
-    assert await ops.group("acme", "finans") is None and await ops.groups("acme") == []
+    assert await ops.group("acme", "finans") is None and await ops.list_groups("acme") == []
 
 
 async def test_unknown_group_is_404(ops):

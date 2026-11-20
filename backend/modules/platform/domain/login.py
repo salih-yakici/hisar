@@ -51,6 +51,8 @@ class IdentityClaims:
     realm: str = ""
     tenant_id: str | None = None
     permissions: tuple[str, ...] = ()
+    # Kurum realm'inin grupları (YT2 K1): `groups` talebi; None = talep yok (izdüşüm yazılmaz)
+    groups: tuple[str, ...] | None = None
     # Kurum realm'inde yenileme belirteci: kurum belirteci bundan alınır (SG F2); oturumda kasayla şifreli
     refresh_token: str = ""
 

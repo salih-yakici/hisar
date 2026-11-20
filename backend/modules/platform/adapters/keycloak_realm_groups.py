@@ -27,7 +27,7 @@ class RealmGroupOps(RealmUserOps):
             raise AppError(*GROUP_NOT_FOUND)
         return group["id"]
 
-    async def groups(self, slug: str) -> list[TenantGroup]:
+    async def list_groups(self, slug: str) -> list[TenantGroup]:
         realm, out, first = realm_of(slug), [], 0
         while True:
             page = (await self._admin(realm, "GET", f"/realms/{realm}/groups", params={

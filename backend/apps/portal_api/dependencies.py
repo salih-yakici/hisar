@@ -67,10 +67,10 @@ from modules.platform.ports import (
     ChatKeyStore,
     GuardrailGateway,
     HostResolver,
-    IdentityUsers,
     LoginStateStore,
     Notifier,
     RateLimiter,
+    RealmAdmin,
     SessionStore,
     TenantDirectory,
     TxtResolver,
@@ -180,7 +180,7 @@ def get_notifier() -> Notifier:
     return SmtpNotifier(s.smtp_host, s.smtp_port, s.smtp_from, s.portal_url, s.ops_console_url, smtp_security(s))
 
 
-def get_identity_users(request: Request) -> IdentityUsers:
+def get_identity_users(request: Request) -> RealmAdmin:
     """Kurum realm'inin kullanıcıları (YT1): uygulama ömrü boyunca tek nesne, realm başına belirteç önbelleği."""
     if getattr(request.app.state, "realm_users", None) is None:
         s = get_portal_settings()

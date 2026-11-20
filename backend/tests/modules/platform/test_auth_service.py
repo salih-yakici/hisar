@@ -222,3 +222,14 @@ async def test_unverified_email_never_bound_to_tenant(auth, idp, sessions, world
     world.add_user(acme, "u1")
     sid, _ = await _login(auth, idp, claims("u1", verified=False))
     assert sessions.data[sid].tenant_id is None
+
+
+async def test_login_projects_groups_from_token(auth, idp, world):
+    """YT2 K1: gruplar Keycloak'tan — belirteçteki `groups` talebi users.groups'a yazılır; talep yoksa dokunulmaz."""
+    from dataclasses import replace
+    acme = world.add_tenant("acme")
+    world.add_user(acme, "u1", groups=("eski",))
+    await _login(auth, idp, claims("u1"))
+    assert world.users[acme.id]["u1"].groups == ("eski",)
+    await _login(auth, idp, replace(claims("u1"), groups=("ik", "finans")))
+    assert world.users[acme.id]["u1"].groups == ("finans", "ik")

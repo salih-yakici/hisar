@@ -14,6 +14,7 @@ from hisar_core.jobs import Events, Jobs
 from hisar_core.limits import Limit, LimitsService
 from hisar_core.permissions import Perm
 from modules.conversations.contract import QuestionSettings
+from modules.knowledge.contract import CollectionListing
 from modules.platform.contract import (
     Approvals,
     DayUsage,
@@ -158,9 +159,9 @@ class UserRepository(Protocol):
         """Owner satırlarını işlem sonuna dek kilitler, sayıyı döner (son owner yarışı, Y4)."""
         ...
 
-    async def touch_login(self, subject: str, email: str, permissions: frozenset[str]) -> User | None:
-        """Giriş anını ve belirteçteki etkin izinleri (izdüşüm) yazar. Satır yoksa OLUŞTURMAZ:
-        üyelik yalnızca davetle (ADR-015)."""
+    async def touch_login(self, subject: str, email: str, permissions: frozenset[str],
+                          groups: tuple[str, ...] | None = None) -> User | None:
+        """Giriş anı, belirteçteki izinler ve gruplar (izdüşüm, YT2 K1; None → gruplar kalır); satır açmaz."""
         ...
 
 
@@ -387,6 +388,7 @@ class PlatformUnit(Protocol):
     jobs: Jobs
     events: Events
     assistants: AssistantLookup
+    collections: CollectionListing          # YT2 K8: erişim listesinde adı geçen grup silinmez
     general_assistant: GeneralAssistantLookup
     questions: QuestionSettings
 
@@ -394,5 +396,3 @@ class PlatformUnit(Protocol):
 
 
 PlatformScope = Callable[[UUID], AbstractAsyncContextManager[PlatformUnit]]
-
-

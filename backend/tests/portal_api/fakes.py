@@ -17,6 +17,7 @@ from modules.knowledge.contract import Collection, Document, DocumentStatus
 from modules.platform.contract import DirectoryEntry, Tenant, TenantStatus, User
 from modules.platform.domain.api_key import ApiKey
 from modules.platform.domain.login import IdentityClaims, LoginState, LogoutClaims, SessionToken
+from modules.platform.domain.roles import AccessSources, TenantGroup, TenantRole
 from modules.platform.domain.session import SessionData
 from modules.studio.contract import Assistant
 from tests.contracts.evaluation.fakes import FakeEvalStore
@@ -591,6 +592,9 @@ class _FakeUoW:
                 Limit.USER_BUDGET_WARN_PCT: budget[Limit.USER_BUDGET_WARN_PCT],
                 Limit.VALUE_MINUTES_PER_RUN: budget[Limit.VALUE_MINUTES_PER_RUN], Limit.KEY_CREATE_PER_DAY: 10, Limit.KEYS_PER_TENANT: self._w.keys_per_tenant,
                 Limit.INVITES_PER_DAY: 20, Limit.USERS_PER_TENANT: self._w.users_per_tenant,
+                Limit.TENANT_ROLES_MAX: getattr(self._w, "tenant_roles_max", 50),
+                Limit.TENANT_GROUPS_MAX: getattr(self._w, "tenant_groups_max", 200),
+                Limit.ROLE_PERMISSIONS_MAX: getattr(self._w, "role_permissions_max", 57),
                 Limit.COLLECTIONS_PER_TENANT: self._w.collections_per_tenant,
                 Limit.DOCUMENTS_PER_COLLECTION: self._w.documents_per_collection,
                 Limit.DOCUMENT_MAX_BYTES: self._w.document_max_bytes, Limit.UPLOAD_PER_HOUR: 20,
@@ -1065,11 +1069,12 @@ class _FakeUsers:
     async def lock_owners(self) -> int:
         return len(await self.with_role(Role.OWNER))
 
-    async def touch_login(self, subject: str, email: str, permissions) -> User | None:
+    async def touch_login(self, subject: str, email: str, permissions, groups=None) -> User | None:
         u = self._mine().get(subject)
         if u is None:
             return None              # ADR-015: satır oluşturmaz
-        self._mine()[subject] = replace(u, email=email, permissions=frozenset(permissions))
+        self._mine()[subject] = replace(u, email=email, permissions=frozenset(permissions),
+                                        groups=tuple(sorted(groups)) if groups is not None else u.groups)
         return self._mine()[subject]
 
 
@@ -1662,7 +1667,8 @@ def claims(subject: str, verified: bool = True, sid: str | None = None) -> Ident
 
 
 class FakeIdentityUsers:
-    """IdentityUsers (YT1): kurum realm'i başına hesaplar; rol, çıkış, silme ve kurulum e-postası kaydedilir."""
+    """RealmAdmin (YT1, YT2): kurum realm'i başına hesaplar; rol, çıkış, silme ve kurulum e-postası kaydedilir; kurum
+    rolleri, gruplar, üyelik ve gruba rol Keycloak gibi (etkin izinler doğrudan + grup + sistem rolü)."""
 
     def __init__(self) -> None:
         self.accounts: dict[tuple[str, str], str] = {}      # (kısa ad, e-posta) → sub
@@ -1672,6 +1678,10 @@ class FakeIdentityUsers:
         self.logouts: list[str] = []
         self.removed: list[str] = []
         self.emails_sent: list[str] = []
+        self.custom_roles: dict[tuple[str, str], TenantRole] = {}    # (kısa ad, rol adı) → rol
+        self.grants: dict[tuple[str, str], set[str]] = {}            # (kısa ad, sub) → kurum rolleri
+        self.group_roles: dict[tuple[str, str], set[str]] = {}       # (kısa ad, grup) → gruba verilen roller
+        self.members: dict[tuple[str, str], set[str]] = {}           # (kısa ad, grup) → üyeler
 
     def existing(self, slug: str, email: str) -> str:
         """Kurum realm'inde parolasını belirlemiş hesap."""
@@ -1690,17 +1700,118 @@ class FakeIdentityUsers:
             self.logouts.append(subject)
         return changed
 
+    def _role_perms(self, slug: str, name: str) -> frozenset[str]:
+        from hisar_core.permissions import CATALOG
+        if name.startswith("rol:k-"):
+            return self.custom_roles[(slug, name)].permissions if (slug, name) in self.custom_roles else frozenset()
+        system = name.removeprefix("rol:")
+        return frozenset(p.value for p, info in CATALOG.items() if system in info.roles)
+
     async def effective_permissions(self, slug: str, subject: str) -> frozenset[str]:
         from hisar_core.permissions import permissions_for_role
-        return self.extra_permissions.get(subject, frozenset()) | permissions_for_role(self.roles.get(subject))
+        out = self.extra_permissions.get(subject, frozenset()) | permissions_for_role(self.roles.get(subject))
+        for role in self.grants.get((slug, subject), set()):
+            out |= self._role_perms(slug, role)
+        for group in await self.user_groups(slug, subject):
+            out |= await self.group_permissions(slug, group)
+        return out
 
     async def send_setup_email(self, slug: str, subject: str) -> None:
         self.emails_sent.append(subject)
 
     async def remove(self, slug: str, subject: str) -> None:
         self.removed.append(subject)
-        self.accounts = {k: v for k, v in self.accounts.items() if v != subject}
 
+    # --- YT2: kurum rolleri ---
+    async def list_roles(self, slug):
+        system = [TenantRole(f"rol:{r}", "", "Sistem rolü", self._role_perms(slug, f"rol:{r}"))
+                  for r in ("owner", "admin", "member")]
+        return system + sorted((r for (s, _), r in self.custom_roles.items() if s == slug), key=lambda r: r.name)
+
+    async def role(self, slug, name):
+        if name.startswith("rol:k-"):
+            return self.custom_roles.get((slug, name))
+        return next((r for r in await self.list_roles(slug) if r.name == name), None)
+
+    async def create_role(self, slug, role):
+        if (slug, role.name) in self.custom_roles:
+            raise AppError("role_exists", 409, "x")
+        self.custom_roles[(slug, role.name)] = role
+
+    async def update_role(self, slug, role):
+        self.custom_roles[(slug, role.name)] = role
+
+    async def delete_role(self, slug, name):
+        self.custom_roles.pop((slug, name), None)
+        for (s, _), held in [*self.grants.items(), *self.group_roles.items()]:
+            if s == slug:
+                held.discard(name)
+
+    async def role_holders(self, slug, name):
+        users = sorted(sub for (s, sub), held in self.grants.items() if s == slug and name in held)
+        groups = sorted(g for (s, g), held in self.group_roles.items() if s == slug and name in held)
+        return users, groups
+
+    async def grant_role(self, slug, subject, name):
+        self.grants.setdefault((slug, subject), set()).add(name)
+
+    async def revoke_role(self, slug, subject, name):
+        self.grants.get((slug, subject), set()).discard(name)
+
+    async def access_sources(self, slug, subject):
+        direct = sorted(self.grants.get((slug, subject), set()) | (
+            {f"rol:{self.roles[subject]}"} if subject in self.roles else set()))
+        groups = tuple(TenantGroup(g, tuple(sorted(self.group_roles[(slug, g)])))
+                       for g in await self.user_groups(slug, subject))
+        named = {*direct, *(r for g in groups for r in g.roles)}
+        effective = frozenset(named) | await self.effective_permissions(slug, subject)
+        return AccessSources(tuple(direct), groups, effective, {n: self._role_perms(slug, n) for n in named})
+
+    # --- YT2: gruplar ---
+    async def list_groups(self, slug):
+        return [TenantGroup(g, tuple(sorted(r))) for (s, g), r in sorted(self.group_roles.items()) if s == slug]
+
+    async def group(self, slug, name):
+        return TenantGroup(name, tuple(sorted(self.group_roles[(slug, name)]))) if (slug, name) in self.group_roles else None
+
+    def _require_group(self, slug, name):
+        if (slug, name) not in self.group_roles:
+            raise AppError("group_not_found", 404, "x")
+
+    async def create_group(self, slug, name):
+        if (slug, name) in self.group_roles:
+            raise AppError("group_exists", 409, "x")
+        self.group_roles[(slug, name)] = set()
+
+    async def delete_group(self, slug, name):
+        self.group_roles.pop((slug, name), None)
+        self.members.pop((slug, name), None)
+
+    async def group_members(self, slug, name):
+        self._require_group(slug, name)
+        return sorted(self.members.get((slug, name), set()))
+
+    async def add_member(self, slug, name, subject):
+        self._require_group(slug, name)
+        self.members.setdefault((slug, name), set()).add(subject)
+
+    async def remove_member(self, slug, name, subject):
+        self._require_group(slug, name)
+        self.members.get((slug, name), set()).discard(subject)
+
+    async def user_groups(self, slug, subject):
+        return tuple(sorted(g for (s, g), m in self.members.items() if s == slug and subject in m))
+
+    async def set_group_roles(self, slug, name, roles):
+        self._require_group(slug, name)
+        self.group_roles[(slug, name)] = set(roles)
+
+    async def group_permissions(self, slug, name):
+        self._require_group(slug, name)
+        out: frozenset[str] = frozenset()
+        for role in self.group_roles[(slug, name)]:
+            out |= self._role_perms(slug, role)
+        return out
 
 class FakeApiKeyGateway:
     """ApiKeyGateway: LiteLLM'in davranışını taklit eder (ad tüm sistemde benzersiz, özetle erişim)."""

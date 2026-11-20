@@ -1,16 +1,18 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from dataclasses import replace
 from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
-from hisar_core.permissions import expand
+from hisar_core.permissions import Perm, expand
 from modules.platform.contract import User, UserRemoved, normalize_groups
+from modules.platform.domain.roles import require_holds, require_not_self
 from modules.platform.domain.users import ensure_not_last_owner, require_can_assign
-from modules.platform.ports import IdentityUsers, PlatformScope, RateLimiter
+from modules.platform.ports import PlatformScope, RateLimiter, RealmAdmin
 
 log = logging.getLogger(__name__)
 
@@ -21,10 +23,12 @@ async def actor_user_id(uow, actor: Principal) -> UUID | None:
     return me.id if me else None
 
 class UsersService:
-    """Kiracı üyeleri (ADR-015): üyelik yalnızca davetle. Hesap ve sistem rolü kurumun Keycloak realm'inde (YT1,
-    ADR-092; izinlerin kaynağı), üyelik ve gruplar users tablosunda; rol değişikliği önce Keycloak'a yazılır."""
+    """Kiracı üyeleri (ADR-015): üyelik yalnızca davetle. Hesap, sistem rolü ve gruplar kurumun Keycloak realm'inde
+    (YT1, YT2 K1, ADR-092; izinlerin kaynağı), üyelik users tablosunda; `users.role`, `users.groups` ve
+    `users.permissions` izdüşüm — değişiklik önce Keycloak'a yazılır. Kişi kendi rolünü ve grubunu değiştiremez,
+    taşımadığı izinleri veren gruba kimseyi koyamaz (YT2 K4)."""
 
-    def __init__(self, scope: PlatformScope, identities: IdentityUsers, limiter: RateLimiter) -> None:
+    def __init__(self, scope: PlatformScope, identities: RealmAdmin, limiter: RateLimiter) -> None:
         self._scope, self._identities, self._limiter = scope, identities, limiter
 
     async def list(self, actor: Principal) -> list[User]:
@@ -35,10 +39,13 @@ class UsersService:
         require_can_assign(actor, role)
         groups_ = normalize_groups(groups)
         email = email.strip().lower()
-        await self._check_invite_limits(actor)   # Keycloak'tan ÖNCE: reddedilen davet hesap açmaz, e-posta atmaz
+        limits = await self._check_invite_limits(actor)   # Keycloak'tan ÖNCE: reddedilen davet hesap açmaz
         slug = await self._slug(actor)
+        await self._prepare_groups(actor, slug, limits, (), groups_)
         keycloak_id, needs_setup = await self._identities.ensure_user(slug, email, verified=False)
         await self._identities.set_role(slug, keycloak_id, role.value)
+        for group in groups_:
+            await self._identities.add_member(slug, group, keycloak_id)
         permissions = await self._identities.effective_permissions(slug, keycloak_id)
         try:
             async with self._scope(actor.tenant_id) as uow:
@@ -59,14 +66,17 @@ class UsersService:
         async with self._scope(actor.tenant_id) as uow:
             user = await self._get(uow, user_id)
             new_role = role or user.role
+            new_groups = normalize_groups(groups) if groups is not None else user.groups
             require_can_assign(actor, new_role, user.role)
+            if new_role is not user.role or set(new_groups) != set(user.groups):
+                require_not_self(actor, user.subject)
             ensure_not_last_owner(await uow.users.lock_owners(), user.role, new_role)
-            updated = await uow.users.update(
-                user_id, new_role, normalize_groups(groups) if groups is not None else user.groups
-            )
+            slug = (await uow.tenants.get()).slug
+            groups_changed = await self._write_groups(actor, uow, slug, user.subject, new_groups)
+            updated = await uow.users.update(user_id, new_role, new_groups)
             if new_role is not user.role:   # Keycloak önce: başarısızsa işlem geri alınır, iki taraf ayrışmaz
-                slug = (await uow.tenants.get()).slug
                 await self._identities.set_role(slug, user.subject, new_role.value)
+            if new_role is not user.role or groups_changed:
                 permissions = await self._identities.effective_permissions(slug, user.subject)
                 await uow.users.set_permissions(user_id, permissions)
                 updated = replace(updated, permissions=expand(permissions))
@@ -98,7 +108,39 @@ class UsersService:
         async with self._scope(actor.tenant_id) as uow:
             return (await uow.tenants.get()).slug
 
-    async def _check_invite_limits(self, actor: Principal) -> None:
+    async def _write_groups(self, actor: Principal, uow, slug: str, subject: str, wanted: tuple[str, ...]) -> bool:
+        """Kişinin Keycloak gruplarını `wanted`'a eşitler; değişti mi."""
+        current = await self._identities.user_groups(slug, subject)
+        if set(current) == set(wanted):
+            return False
+        await self._prepare_groups(actor, slug, await uow.effective_limits(), current, wanted)
+        for group in sorted(set(wanted) - set(current)):
+            await self._identities.add_member(slug, group, subject)
+        for group in sorted(set(current) - set(wanted)):
+            await self._identities.remove_member(slug, group, subject)
+        return True
+
+    async def _prepare_groups(self, actor: Principal, slug: str, limits: Mapping[Limit, int], current: tuple[str, ...],
+                              wanted: tuple[str, ...]) -> None:
+        """Eklenen / çıkarılan grupların izinleri kişide olmalı (K4). Realm'de olmayan grup, grup yönetimi izni
+        olana açılır (`tenant_groups_max` içinde); olmayana group_not_found."""
+        changed = set(wanted) ^ set(current)
+        if not changed:
+            return
+        existing = {g.name for g in await self._identities.list_groups(slug)}
+        if missing := sorted(changed - existing):
+            if not actor.can(Perm.GROUPS_MANAGE):
+                raise AppError("group_not_found", 404, f"Grup bulunamadı: {missing[0]}")
+            if len(existing) + len(missing) > limits[Limit.TENANT_GROUPS_MAX]:
+                raise AppError("group_limit_reached", 409, f"Grup sınırı ({limits[Limit.TENANT_GROUPS_MAX]}) dolu")
+            for group in missing:
+                await self._identities.create_group(slug, group)
+        permissions: set[str] = set()
+        for group in sorted(changed & existing):
+            permissions |= await self._identities.group_permissions(slug, group)
+        require_holds(actor, permissions)
+
+    async def _check_invite_limits(self, actor: Principal) -> Mapping[Limit, int]:
         """security Y5 (docs/03, docs/11). Toplam sayı yarışa açık bir üst sınırdır; kesinlik gerekmez."""
         async with self._scope(actor.tenant_id) as uow:
             limits = await uow.effective_limits()
@@ -108,6 +150,7 @@ class UsersService:
             raise AppError("user_limit_reached", 409, f"Kullanıcı sınırı ({max_users}) dolu")
         if not await self._limiter.hit(f"invite:{actor.tenant_id}", per_day, 86400):
             raise AppError("rate_limited", 429, "Günlük davet sınırı doldu")
+        return limits
 
     @staticmethod
     async def _get(uow, user_id: UUID) -> User:

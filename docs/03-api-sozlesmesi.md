@@ -1211,6 +1211,11 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `role_exists` | 409 | Kurum realm'inde aynı anahtarlı rol var (YT2) |
 | `group_exists` | 409 | Kurum realm'inde aynı adlı grup var (YT2) |
 | `group_not_found` | 404 | Grup kurum realm'inde yok (YT2) |
+| `role_limit_reached` | 409 | Kurumun rol sınırı (`tenant_roles_max`) dolu (YT2 K6) |
+| `group_limit_reached` | 409 | Kurumun grup sınırı (`tenant_groups_max`) dolu (YT2 K6) |
+| `role_in_use` | 409 | Silinmek istenen rol kişilerde / gruplarda; onayla (`force=true`) silinir (`details`: `users`, `groups` sayıları; YT2 K8) |
+| `group_in_use` | 409 | Silinmek istenen grupta üye ya da rol var; onayla (`force=true`) silinir (`details`: `members`, `roles` sayıları; YT2 K8) |
+| `group_in_acl` | 409 | Grup bir asistanın ya da koleksiyonun erişim listesinde; önce listeden çıkarılır (`details`: `assistants`, `collections` sayıları; YT2 K8) |
 | `collection_name_taken` | 409 | Kiracıda aynı adlı koleksiyon var |
 | `collection_limit_reached` | 409 | `collections_per_tenant` dolu |
 | `assistant_limit_reached` | 409 | `assistants_per_tenant` dolu |

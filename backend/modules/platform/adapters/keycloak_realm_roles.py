@@ -34,7 +34,7 @@ class RealmRoleOps(RealmUserOps):
         found = (await self._admin(realm, "GET", f"{roles_path}/{name}/composites")).json()
         return frozenset(r["name"] for r in found) & ALL
 
-    async def roles(self, slug: str) -> list[TenantRole]:
+    async def list_roles(self, slug: str) -> list[TenantRole]:
         """Sistem ve kurum rolleri (izin rolleri değil), izin içerikleriyle."""
         realm = realm_of(slug)
         path = await self._roles_path(realm)

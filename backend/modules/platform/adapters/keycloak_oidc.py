@@ -136,6 +136,7 @@ class KeycloakOIDC:
             realm=self.realm,
             tenant_id=claims.get("tenant_id") or None,
             permissions=await self._permissions(body.get("access_token", "")),
+            groups=_strings(claims["groups"]) if "groups" in claims else None,
             refresh_token=body.get("refresh_token", "") if self._assertion is not None else "",
         )
 
