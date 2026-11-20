@@ -363,7 +363,6 @@ olan bir dosyadan okur.
 Realm'de kullanıcı ve yönetim olayları açık (`eventsEnabled`, `adminEventsEnabled`,
 ayrıntılı, 90 gün). 1.9'da izleme kurulurken alarm:
 
-- `hisar-admin`'in her işlemi (2026-11-20'den beri kod kullanmaz; istemci kaldırılana dek beklenmeyen olay)
 - Başvuru realm'inde toplu kullanıcı güncellemesi (davet ve rol işleri kurum realm'lerinde, YT1)
 - **Kimlik sağlayıcı (IdP) oluşturma/değiştirme** ve IdP mapper'ları (security Y9)
 - client scope, protocol mapper, kimlik doğrulama akışı, realm ayarı değişiklikleri
@@ -381,7 +380,7 @@ rota ve hata dağılımı dışarıdan görünmemeli.
 **Sır dönüşümü.** Realm `IGNORE_EXISTING` ile içe aktarıldığından `.env`'deki istemci
 sırrını değiştirmek Keycloak'taki sırrı değiştirmez. Dönüşüm: yönetim API'si
 (`POST /admin/realms/hisar/clients/<id>/client-secret`) → yeni değer `.env` / sır
-deposu → ilgili servis yeniden başlatılır. Takvim: `hisar-admin` 90 günde bir.
+deposu → ilgili servis yeniden başlatılır.
 
 ### Sırlar — servis başına (security Z4)
 
@@ -395,7 +394,6 @@ alanlarını tanımlar (`hisar_core/config.py`), `tests/test_architecture.py` de
 |---|---|---|---|---|
 | `LITELLM_MASTER_KEY` | ✅ | ❌ | ✅ | litellm |
 | `KC_PORTAL_CLIENT_SECRET` | ✅ | ❌ | — | keycloak |
-| `KC_ADMIN_CLIENT_SECRET` (`manage-realm`) | ❌ (ADR-015) | ❌ | ✅ | keycloak |
 | `OPS_DATABASE_URL` (hisar_ops — yalnızca dizin) | ❌ | ❌ | ✅ | — |
 | `DATABASE_URL` (hisar_app) | ✅ | ✅ | ✅ | — |
 | `MIGRATION_DATABASE_URL` (hisar_owner) | ❌ | ❌ | yalnızca göç adımı | — |

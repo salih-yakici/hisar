@@ -857,7 +857,9 @@ yine kırılır.
     belirteçten §7.17, kurum başına realm, `require(izin)`, izdüşüm §7.18). **Eski yol kaldırıldı (2026-11-20):**
     bütün kurumlar kurum realm'inde; organizasyon yolu ve `tenants.idp_org_id` (göç 0102), oturumda rolden türetme,
     SSO'daki organizasyon dalı, başvuru realm'inden kuruma giriş ve taşıma araçları koddan çıktı; canlı testler kurum
-    realm'ine göre (`docs/planlar/YT.md` §6). Açık: canlı `hisar-admin` istemcisinin kaldırılması. Kurum rolleri,
+    realm'ine göre (`docs/planlar/YT.md` §6). `hisar-admin` istemcisi realm dosyasından ve Keycloak'tan kalktı; sırrı
+    (`KC_ADMIN_CLIENT_SECRET`) kasa yapılandırmasında ve `.env.example`'da, kasaya bir sonraki gidişte (kök gerekir)
+    kalkar. Kurum rolleri,
     kaynak düzeyi ve anahtar kapsamı YT2–YT4.
 
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1

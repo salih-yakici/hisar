@@ -132,9 +132,10 @@ kurum realm'i (organizasyon yolu ve `hisar-admin` kullanımı koddan çıktı; `
 oturum izinleri yalnızca belirteçten (rolden türetme geri dönüşü yok); SSO'da organizasyon dalı yok; başvuru
 realm'iyle (`hisar`) giriş kurum oturumu açmaz, yalnızca başvuru; taşıma araçları (`kc-migrate-realms`,
 `kc-restore-realms`) kaldırıldı — parola e-postasını yeniden gönderme (`make kc-setup-email`) kaldı; canlı testler
-kurum realm'ine göre yenilendi (koşmak kasa ister; konak tarafında Redis kimliği yok, F1). Açık: canlı Keycloak'taki
-`hisar-admin` istemcisinin ve `KC_ADMIN_CLIENT_SECRET`'ın kaldırılması, `hisar` realm'indeki eski organizasyonların
-silinmesi (TL onayıyla).
+kurum realm'ine göre yenilendi (koşmak kasa ister; konak tarafında Redis kimliği yok, F1). `hisar-admin`
+istemcisi realm dosyasından ve canlı Keycloak'tan kalktı (2026-11-20); `hisar` realm'indeki eski organizasyonlar
+silindi ve organizasyon özelliği kapandı (TL onayıyla). Açık: `KC_ADMIN_CLIENT_SECRET`'ın kasa yapılandırmasından
+(`infra/openbao/services.toml`) ve `.env.example`'dan kalkması — kasa kurulumu kök ister, kasaya bir sonraki gidişte.
 
 ## 7. Riskler
 

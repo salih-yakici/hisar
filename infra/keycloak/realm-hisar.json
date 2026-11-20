@@ -99,34 +99,6 @@
           }
         }
       ]
-    },
-    {
-      "clientId": "hisar-admin",
-      "name": "Hisar yönetim servis hesabı",
-      "description": "YALNIZCA operatör aracı: organizasyon kurulumu ve kurum SSO sağlayıcıları, manage-realm + manage-identity-providers (ADR-015, ADR-034, security Z11)",
-      "enabled": true,
-      "protocol": "openid-connect",
-      "publicClient": false,
-      "secret": "${KC_ADMIN_CLIENT_SECRET}",
-      "standardFlowEnabled": false,
-      "implicitFlowEnabled": false,
-      "directAccessGrantsEnabled": false,
-      "serviceAccountsEnabled": true
-    }
-  ],
-  "users": [
-    {
-      "username": "service-account-hisar-admin",
-      "enabled": true,
-      "serviceAccountClientId": "hisar-admin",
-      "clientRoles": {
-        "realm-management": [
-          "manage-realm",
-          "manage-identity-providers",
-          "view-identity-providers",
-          "manage-users"
-        ]
-      }
     }
   ],
   "eventsEnabled": true,

@@ -45,7 +45,7 @@ if [[ -n "$OPS_ID" ]]; then
 fi
 
 # Kurum SSO'su (ADR-034): portal token'ına Keycloak'ın `identity_provider` notu ve kurum sağlayıcısının grupları
-# (idp_groups özniteliği); hisar-admin servis hesabına kimlik sağlayıcı yönetimi. İkisi de idempotent.
+# (idp_groups özniteliği); idempotent.
 MAPPERS=$("$K" get "clients/$ID/protocol-mappers/models" "${C[@]}" -r hisar --fields name --format csv --noquotes)
 if ! grep -qx identity_provider <<<"$MAPPERS"; then
   "$K" create "clients/$ID/protocol-mappers/models" "${C[@]}" -r hisar -s name=identity_provider \
@@ -59,8 +59,4 @@ if ! grep -qx idp_groups <<<"$MAPPERS"; then
     -s 'config."user.attribute"=idp_groups' -s 'config."claim.name"=idp_groups' -s 'config.multivalued=true' \
     -s 'config."jsonType.label"=String' -s 'config."id.token.claim"=true' -s 'config."access.token.claim"=false'
 fi
-# manage-users: Keycloak 26.7'den beri organizasyona üye eklemek kullanıcı yönetimi de ister (kurulum sagası,
-# ADR-015 eki 2026-10-25); hisar-admin yalnızca operatör süreçlerinde (ops-api, CLI)
-"$K" add-roles "${C[@]}" -r hisar --uusername service-account-hisar-admin --cclientid realm-management \
-  --rolename manage-identity-providers --rolename view-identity-providers --rolename manage-users
-echo "kurum SSO'su: portal token talepleri (identity_provider, idp_groups) + hisar-admin kimlik sağlayıcı ve üyelik yetkisi"
+echo "kurum SSO'su: portal token talepleri (identity_provider, idp_groups)"

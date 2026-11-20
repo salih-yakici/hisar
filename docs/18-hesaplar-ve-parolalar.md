@@ -227,7 +227,7 @@ Langfuse'un ayrı Redis'i: `LANGFUSE_REDIS_PASSWORD`.
 |---|---|---|---|---|
 | `hisar-portal` | hisar | `KC_PORTAL_CLIENT_SECRET` | portal-api | kullanıcı girişi |
 | `hisar-realm-admin` | her kurum realm'i (`t-<kısa ad>`) | yok — kasada imzalı JWT (`portal-client` anahtarı) | portal-api | davet, sistem rolü, çıkarma (yalnızca o realm; YT1) |
-| `hisar-admin` | hisar | `KC_ADMIN_CLIENT_SECRET` | **kullanılmıyor** (2026-11-20) | eski organizasyon yolu ve realm taşıması içindi; kod okumaz. İstemcinin ve sırrın Keycloak / kasa / compose'tan kaldırılması ayrı iş (ANAYASA §15.29) |
+| ~~`hisar-admin`~~ | hisar | `KC_ADMIN_CLIENT_SECRET` | **kaldırıldı** (2026-11-20) | eski organizasyon yolu ve realm taşıması içindi. İstemci realm dosyasından ve Keycloak'tan kalktı; sırrın kasa yapılandırmasından (`services.toml`) ve `.env.example`'dan kalkması kasaya bir sonraki gidişte (kök gerekir) |
 | `hisar-ops-console` | hisar-ops | `KC_OPS_CLIENT_SECRET` | ops-api | operatör girişi |
 | `hisar-grafana` | hisar-ops | `KC_GRAFANA_CLIENT_SECRET` | Grafana | operatör girişi |
 
