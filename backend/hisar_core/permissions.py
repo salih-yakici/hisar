@@ -26,6 +26,9 @@ class Perm(StrEnum):
     USERS_VIEW = "platform.users.view"
     USERS_MANAGE = "platform.users.manage"
     USERS_OWNER = "platform.users.owner"
+    ROLES_VIEW = "platform.roles.view"
+    ROLES_MANAGE = "platform.roles.manage"
+    GROUPS_MANAGE = "platform.groups.manage"
     API_KEYS_VIEW = "platform.api_keys.view"
     API_KEYS_MANAGE = "platform.api_keys.manage"
     APPROVALS_REVIEW = "platform.approvals.review"
@@ -105,6 +108,9 @@ CATALOG: dict[Perm, PermInfo] = {
     Perm.USERS_VIEW: PermInfo("Kullanıcıları ve rollerini gör", _A),
     Perm.USERS_MANAGE: PermInfo("Kullanıcı davet et, rol ver, kaldır", _A),
     Perm.USERS_OWNER: PermInfo("Sahip rolünü ver ya da al", _O),
+    Perm.ROLES_VIEW: PermInfo("Kurum rollerini, izin kataloğunu ve kişinin neden yetkili olduğunu gör", _A),
+    Perm.ROLES_MANAGE: PermInfo("Kurum rolü tanımla, düzenle, sil", _O),
+    Perm.GROUPS_MANAGE: PermInfo("Grup aç, sil; gruba üye ve rol ver", _A),
     Perm.API_KEYS_VIEW: PermInfo("Kurum API anahtarlarını gör", _A),
     Perm.API_KEYS_MANAGE: PermInfo("Kurum API anahtarı oluştur, sil", _A),
     Perm.APPROVALS_REVIEW: PermInfo("Onay isteklerini gör, onayla, reddet; dört göz bildirimleri", _A),
@@ -162,6 +168,8 @@ SYSTEM_ROLES = ("owner", "admin", "member")
 IMPLIES: dict[Perm, tuple[Perm, ...]] = {
     Perm.USERS_MANAGE: (Perm.USERS_VIEW,),
     Perm.USERS_OWNER: (Perm.USERS_VIEW,),
+    Perm.ROLES_MANAGE: (Perm.ROLES_VIEW,),
+    Perm.GROUPS_MANAGE: (Perm.USERS_VIEW,),      # üye eklemek için kişileri görmek gerekir
     Perm.API_KEYS_MANAGE: (Perm.API_KEYS_VIEW,),
     Perm.GUARDRAILS_MANAGE: (Perm.GUARDRAILS_VIEW,),
     Perm.SSO_MANAGE: (Perm.SSO_VIEW,),

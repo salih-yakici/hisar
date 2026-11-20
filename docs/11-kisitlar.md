@@ -136,6 +136,9 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `keys_per_tenant` | tenant | 50 | portal-api `POST /api-keys` (security Y2) | 1.1 |
 | `invites_per_day` | tenant | 20 | portal-api `POST /users` (security Y5) | 1.2 |
 | `users_per_tenant` | tenant | 50 | portal-api `POST /users` (security Y5) | 1.2 |
+| `tenant_roles_max` | tenant | 50 | portal-api `POST /settings/roles` (`role_limit_reached`): kurumun kendi rolleri (Keycloak bileşik istemci rolü `rol:k-*`); sistem rolleri sayılmaz; aralık 0–500, 0 = kurum rolü açılamaz | **YT2 — uygulanıyor** |
+| `tenant_groups_max` | tenant | 200 | portal-api `POST /settings/groups` ve davette / kullanıcı düzenlemede yeni grup (`group_limit_reached`): kurum realm'inin grupları; aralık 0–2000 | **YT2 — uygulanıyor** |
+| `role_permissions_max` | tenant | 57 | portal-api `POST`/`PUT /settings/roles` (`role_permission_limit`): kurum rolündeki izin sayısı; önerilen değer izin kataloğunun boyu, üst sınır katalog boyu | **YT2 — uygulanıyor** |
 | `eval_cases_per_assistant` | tenant | 100 | portal-api `PUT /assistants/{id}/eval/cases` (`eval_case_limit_reached`); yerelde soru başına ~1 dk | **ADR-024 — uygulanıyor** |
 | `eval_repeats_max` | tenant | 5 | portal-api `POST /assistants/{id}/eval/runs` `repeats` üst sınırı (platform tavanı 10); token tekrar sayısıyla çarpılır | **DG — uygulanıyor** |
 | `tasks_per_tenant` | tenant | 20 | portal-api `POST /tasks`; 0 = kurumda otonom görevler kapalı (tetikte de görev durur) | **OT O1 — uygulanıyor** |

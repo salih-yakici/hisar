@@ -26,8 +26,16 @@ from modules.platform.adapters.keycloak_realm_users import PORTAL_CLIENT, SYSTEM
 
 log = logging.getLogger(__name__)
 ADMIN_CLIENT = "hisar-realm-admin"
-# Kurum yönetim istemcisinin bu realm'deki yetkisi (realm-management istemci rolleri)
-ADMIN_CLIENT_ROLES = ("manage-users", "view-users", "query-users", "query-groups", "view-clients")
+# Kurum yönetim istemcisinin bu realm'deki yetkisi (realm-management istemci rolleri; Keycloak 26 yönetim yetkileri):
+# - manage-users: kullanıcı, grup (aç, sil, üyelik) ve rol ataması — Keycloak'ta grup yönetimi kullanıcı yönetimi
+#   yetkisine bağlı; kullanıcıya / gruba rol eşlemek de (yönetim rolleri hariç: onları eşlemek için sahip olmak gerekir)
+# - view-users, query-users, query-groups: kişi ve grup okuma, grup üyeleri, kişinin etkin rolleri
+# - view-clients: hisar-portal istemci rollerini ve bileşik içeriklerini okuma
+# - manage-clients (YT2): kurum rolü = hisar-portal'da bileşik istemci rolü; istemci rolü açma / düzenleme / silme ve
+#   bileşik içeriği Keycloak'ta istemci yönetimi yetkisi ister (rol yönetimi istemcinin yapılandırmasıdır). Daha dar
+#   bir yerleşik rol yok; yetki yalnızca bu realm'de, kimlik kasada imzalı JWT, kurallar (YT2 K4) portal katmanında.
+# Kimlik sağlayıcı yönetimi (SSO grup eşlemesi, YT2 §5.7) bu listede yok: o adımda gerekirse eklenir.
+ADMIN_CLIENT_ROLES = ("manage-users", "view-users", "query-users", "query-groups", "view-clients", "manage-clients")
 OPTIONAL_PROFILE = ("firstName", "lastName")
 _UNAVAILABLE = ("identity_unavailable", 502, "Kimlik sağlayıcıya ulaşılamıyor")
 

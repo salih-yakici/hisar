@@ -1,6 +1,8 @@
 """Kısıt anahtarları ve kapsamları. Değerler burada DEĞİL (ANAYASA §7.10): infra/limits.toml."""
 from enum import StrEnum
 
+from hisar_core.permissions import Perm
+
 
 class Scope(StrEnum):
     TENANT = "tenant"   # kiracı bazında değiştirilebilir
@@ -146,6 +148,9 @@ class Limit(StrEnum):
     KEYS_PER_TENANT = "keys_per_tenant"
     INVITES_PER_DAY = "invites_per_day"
     USERS_PER_TENANT = "users_per_tenant"
+    TENANT_ROLES_MAX = "tenant_roles_max"                 # YT2 K6: kurumun kendi rolleri (sistem rolleri hariç)
+    TENANT_GROUPS_MAX = "tenant_groups_max"               # YT2 K6: kurumun Keycloak grupları
+    ROLE_PERMISSIONS_MAX = "role_permissions_max"         # YT2 K6: kurum rolündeki izin (katalog boyu)
     EVAL_CASES_PER_ASSISTANT = "eval_cases_per_assistant"
     EVAL_RUNS_PER_DAY = "eval_runs_per_day"
     CONVERSATION_RETENTION_DAYS = "conversation_retention_days"   # ADR-032: portal konuşma geçmişi saklama
@@ -232,6 +237,9 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     Limit.USER_MONTHLY_TOKENS: (0, 1_000_000_000), Limit.USER_BUDGET_WARN_PCT: (50, 100),
     # SES S6b: görüşme metni denetim izi; operatör uzatır (TL: ileride daha uzun saklanacak), 7 günden kısa olmaz
     Limit.VOICE_CALL_RETENTION_DAYS: (7, 3650),
+    # YT2 K6: Keycloak'ta realm başına rol / grup; 0 = kurum rolü / grubu açılamaz. Roldeki izin katalogdan büyük olamaz
+    Limit.TENANT_ROLES_MAX: (0, 500), Limit.TENANT_GROUPS_MAX: (0, 2000),
+    Limit.ROLE_PERMISSIONS_MAX: (1, len(Perm)),
 }
 
 KNOWN_KEYS = frozenset(limit.value for limit in Limit)

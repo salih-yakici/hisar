@@ -88,3 +88,35 @@ async def test_realm_user_ops_reach_keycloak_with_provisioner_token():
                             backchannel_logout="http://portal-api/bl")
     assert await realms.has_user("acme", "kc-1") is True
     assert seen == [("/admin/realms/t-acme/users/kc-1", "Bearer prov")]
+
+
+async def test_sync_gives_realm_admin_client_role_management():
+    """YT2: kurum rolü bileşik istemci rolü — yönetim kimliği istemci rollerini yönetebilmeli (manage-clients); var
+    olan realm'de kc-sync-realms eksik yetkiyi ekler, olanı yeniden eklemez."""
+    from modules.platform.adapters.keycloak_realms import ADMIN_CLIENT_ROLES
+    assert {"manage-users", "view-clients", "manage-clients"} <= set(ADMIN_CLIENT_ROLES)
+    added = []
+
+    def handler(request):
+        path = request.url.path
+        if path.endswith("/token"):
+            return httpx.Response(200, json={"access_token": "prov", "expires_in": 60})
+        if path.endswith("/clients"):
+            return httpx.Response(200, json=[{"id": request.url.params["clientId"] + "-id"}])
+        if path.endswith("/service-account-user"):
+            return httpx.Response(200, json={"id": "sa-1"})
+        if path.endswith("/clients/realm-management-id/roles"):
+            return httpx.Response(200, json=[{"id": f"r-{n}", "name": n} for n in (*ADMIN_CLIENT_ROLES, "realm-admin")])
+        if path.endswith("/role-mappings/clients/realm-management-id") and request.method == "GET":
+            return httpx.Response(200, json=[{"id": "r-manage-users", "name": "manage-users"}])
+        added.extend(r["name"] for r in json.loads(request.content))
+        return httpx.Response(204)
+
+    async def sign(claims):
+        return "imzali"
+    realms = KeycloakRealms(httpx.AsyncClient(transport=httpx.MockTransport(handler)), internal_url="http://kc:8080",
+                            public_url="http://kc.test", template=TEMPLATE, sign_assertion=sign,
+                            portal_jwks=lambda: {"keys": []}, portal_url="https://portal.test",
+                            backchannel_logout="http://portal-api/bl")
+    assert await realms._sync_admin_client("t-acme") == [f"yönetim istemcisi: +{len(ADMIN_CLIENT_ROLES) - 1}"]
+    assert set(added) == set(ADMIN_CLIENT_ROLES) - {"manage-users"} and "realm-admin" not in added

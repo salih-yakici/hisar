@@ -1,0 +1,136 @@
+"""Kurum rolleri ve grupları — saf kurallar (YT2, ADR-092; docs/planlar/YT2.md K2, K4, K6).
+
+Rol Keycloak'ta `hisar-portal` istemcisinin bileşik rolüdür: sistem rolleri `rol:<owner|admin|member>` (şablon, kurum
+değiştiremez), kurumun kendi rolleri `rol:k-<anahtar>` (düz izin listesi; rol içinde rol yok). Yetki yükseltme
+yasağı (K4) burada tek yerde: kimse kendi etkin izninde olmayanı role koyamaz, taşımadığı izinleri içeren rolü / grubu
+kimseye veremez ya da alamaz, kendi rolünü / grubunu değiştiremez.
+"""
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable
+from dataclasses import dataclass
+
+from hisar_core.errors import AppError
+from hisar_core.identity import Principal
+from hisar_core.permissions import ALL, SYSTEM_ROLES, Perm, expand
+
+ROLE_PREFIX = "rol:"
+CUSTOM_ROLE_PREFIX = "rol:k-"
+SYSTEM_ROLE_NAMES = frozenset(f"{ROLE_PREFIX}{r}" for r in SYSTEM_ROLES)
+ROLE_KEY_PATTERN = r"^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+DISPLAY_NAME_MAX = 80
+DESCRIPTION_MAX = 300
+
+
+@dataclass(frozen=True)
+class TenantRole:
+    """Kurum realm'indeki bileşik rol. `permissions` bileşiğin doğrudan içeriği (katalog izinleri)."""
+
+    name: str                       # Keycloak adı: rol:owner | rol:k-<anahtar>
+    display_name: str = ""
+    description: str = ""
+    permissions: frozenset[str] = frozenset()
+
+    @property
+    def system(self) -> bool:
+        return self.name in SYSTEM_ROLE_NAMES
+
+    @property
+    def key(self) -> str:
+        return self.name.removeprefix(CUSTOM_ROLE_PREFIX) if is_custom_role(self.name) else \
+            self.name.removeprefix(ROLE_PREFIX)
+
+
+@dataclass(frozen=True)
+class TenantGroup:
+    """Kurum realm'inin grubu; `roles` gruba verilmiş bileşik roller (yalnızca kurum rolleri)."""
+
+    name: str
+    roles: tuple[str, ...] = ()
+
+
+def is_custom_role(name: str) -> bool:
+    return name.startswith(CUSTOM_ROLE_PREFIX)
+
+
+def is_role(name: str) -> bool:
+    """Bileşik rol mü (sistem ya da kurum); değilse katalog izni ya da yabancı istemci rolü."""
+    return name in SYSTEM_ROLE_NAMES or is_custom_role(name)
+
+
+def custom_role_name(key: str) -> str:
+    if not re.fullmatch(ROLE_KEY_PATTERN, key):
+        raise AppError("validation_error", 422, f"Rol anahtarı biçimi {ROLE_KEY_PATTERN}")
+    return f"{CUSTOM_ROLE_PREFIX}{key}"
+
+
+def check_role_text(display_name: str, description: str) -> tuple[str, str]:
+    display_name, description = display_name.strip(), description.strip()
+    if not display_name or len(display_name) > DISPLAY_NAME_MAX or len(description) > DESCRIPTION_MAX:
+        raise AppError("validation_error", 422,
+                       f"Rol adı 1–{DISPLAY_NAME_MAX}, açıklama en çok {DESCRIPTION_MAX} karakter")
+    return display_name, description
+
+
+def check_permissions(permissions: Iterable[str], max_permissions: int) -> frozenset[str]:
+    """Yalnızca katalog izinleri (rol içinde rol yok, K2); sayı kurumun sınırında (K6)."""
+    chosen = frozenset(permissions)
+    if unknown := sorted(chosen - ALL):
+        raise AppError("validation_error", 422, "Katalogda olmayan izin",
+                       details=[{"field": "permissions", "issue": p} for p in unknown[:10]])
+    if len(chosen) > max_permissions:
+        raise AppError("role_permission_limit", 409, f"Bir rolde en çok {max_permissions} izin olabilir")
+    return chosen
+
+
+def require_mutable(role: TenantRole) -> None:
+    """Sistem rolleri şablondur (kc-sync-realms katalogla eşitler): değiştirilemez, silinemez, gruba / kişiye bu yoldan
+    verilemez (sistem rolü kullanıcı ekranında, kişi başına tek)."""
+    if not is_custom_role(role.name):
+        raise AppError("system_role_locked", 409, "Sistem rolleri değiştirilemez")
+
+
+def require_holds(actor: Principal, permissions: Iterable[str]) -> None:
+    """K4: verilen / konan izinlerin (kapsadıklarıyla) hepsi kişinin etkin izinlerinde olmalı."""
+    if missing := sorted(expand(permissions) - actor.perms):
+        raise AppError("permission_not_held", 403, "Sahip olmadığın bir izni veremezsin",
+                       details=[{"field": "permissions", "issue": p} for p in missing[:10]])
+
+
+def require_not_self(actor: Principal, subject: str) -> None:
+    """K4: kişi kendi rolünü ve grubunu değiştiremez (kendini yükseltemez, son yetkisini de kazayla bırakamaz)."""
+    if actor.subject == subject:
+        raise AppError("self_access_change", 403, "Kendi rolünü ya da grubunu değiştiremezsin")
+
+
+def require_can_view(actor: Principal) -> None:
+    actor.require(Perm.ROLES_VIEW)
+
+
+def require_can_define(actor: Principal, added: Iterable[str]) -> None:
+    """Rol tanımı (K3: varsayılanı yalnızca sahip); eklenen izinler kişinin kendi izinlerinde (K4)."""
+    actor.require(Perm.ROLES_MANAGE)
+    require_holds(actor, added)
+
+
+def require_can_grant_to_user(actor: Principal, subject: str, permissions: Iterable[str]) -> None:
+    """Kişiye kurum rolü vermek / almak: kullanıcı yönetimi + rolün izinleri kişide + kendisi değil."""
+    actor.require(Perm.USERS_MANAGE)
+    require_not_self(actor, subject)
+    require_holds(actor, permissions)
+
+
+def require_can_change_group(actor: Principal, permissions: Iterable[str], subject: str | None = None) -> None:
+    """Gruba üye / rol vermek, almak ya da grubu silmek: grup yönetimi + grubun (yeni ve eski) izinleri kişide;
+    üyelik değişiyorsa kendisi değil."""
+    actor.require(Perm.GROUPS_MANAGE)
+    if subject is not None:
+        require_not_self(actor, subject)
+    require_holds(actor, permissions)
+
+
+def require_within(count: int, limit: int, code: str, label: str) -> None:
+    """K6: kurumun sınırı (limits.toml, panelden)."""
+    if count >= limit:
+        raise AppError(code, 409, f"{label} sınırı ({limit}) dolu")

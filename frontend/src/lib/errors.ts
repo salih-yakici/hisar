@@ -4,6 +4,7 @@
  * docs/03'teki her kodun burada olduğunu errors.test.ts denetler.
  */
 import { ApiError } from "@/lib/api-error"
+import { ACCESS_ERRORS } from "@/lib/errors-access"
 import { VOICE_ERRORS } from "@/lib/errors-voice"
 import { k, translate } from "@/lib/i18n"
 
@@ -53,6 +54,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   document_limit_reached: k("Bu koleksiyonun doküman sınırı doldu. Eski dokümanları silip tekrar dene."),
   document_too_large: k("Dosya çok büyük. Sınırın altındaki bir dosya yükle."),
   ...VOICE_ERRORS,
+  ...ACCESS_ERRORS,
   unsupported_document_type: k("Bu dosya türü desteklenmiyor. PDF, DOCX, XLSX, PPTX, HTML, MD veya TXT yükle."),
   document_conflict: k("Doküman aynı anda değişti. Birkaç saniye sonra tekrar dene."),
   storage_unavailable: k("Dosya deposuna şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene."),

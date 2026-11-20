@@ -41,7 +41,7 @@ def test_system_role_defaults_match_todays_behaviour():
         Perm.MEMORY_PERSONAL, Perm.VOICE_USE, Perm.CONNECTIONS_LINK)}
     owner_only = {p for p, i in CATALOG.items() if i.roles == ("owner",)}
     assert owner_only == {Perm.USERS_OWNER, Perm.SSO_MANAGE, Perm.ASSISTANTS_DELETE, Perm.INSIGHTS_MANAGE,
-                          Perm.TASK_FULL_AUTONOMY, Perm.TASK_LIMITS}
+                          Perm.TASK_FULL_AUTONOMY, Perm.TASK_LIMITS, Perm.ROLES_MANAGE}      # YT2 K3: rol tanımı sahipte
     assert permissions_for_role("owner") == frozenset(p.value for p in Perm)
 
 

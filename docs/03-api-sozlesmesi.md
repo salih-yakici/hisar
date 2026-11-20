@@ -1204,6 +1204,10 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `model_not_allowed` | 403 | Gömme anahtarı başka model/asistan çağırdı (agent-service) |
 | `content_blocked` | 400 | İleti kurumun koruma kuralına takıldı (sohbet uçları; agent-service'ten) |
 | `user_limit_reached` | 409 | Kiracının kullanıcı sınırı (`users_per_tenant`) dolu |
+| `role_permission_limit` | 409 | Kurum rolündeki izin sayısı `role_permissions_max`'ı aşıyor (YT2) |
+| `system_role_locked` | 409 | Sistem rolü (`rol:owner`, `rol:admin`, `rol:member`) değiştirilemez, silinemez, gruba / kişiye bu yoldan verilemez (YT2 K4) |
+| `permission_not_held` | 403 | Kişinin kendi etkin izinlerinde olmayan izni role koyma ya da o izni taşıyan rolü / grubu verme, alma (YT2 K4; `details[].issue` = izin) |
+| `self_access_change` | 403 | Kişi kendi rolünü ya da grup üyeliğini değiştiremez (YT2 K4) |
 | `collection_name_taken` | 409 | Kiracıda aynı adlı koleksiyon var |
 | `collection_limit_reached` | 409 | `collections_per_tenant` dolu |
 | `assistant_limit_reached` | 409 | `assistants_per_tenant` dolu |
