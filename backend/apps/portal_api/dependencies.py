@@ -49,7 +49,7 @@ from modules.platform.adapters.call_keys import PlatformCallKeys
 from modules.platform.adapters.dns_resolver import SystemResolver
 from modules.platform.adapters.dns_txt import SystemTxtResolver
 from modules.platform.adapters.keycloak_oidc import KeycloakOIDC, RealmIdentityProviders
-from modules.platform.adapters.keycloak_realm_users import KeycloakRealmUsers
+from modules.platform.adapters.keycloak_realm_admin import KeycloakRealmUsers
 from modules.platform.adapters.litellm_admin import LiteLLMAdmin
 from modules.platform.adapters.litellm_guardrails import LiteLLMGuardrails
 from modules.platform.adapters.litellm_usage import LiteLLMUsage

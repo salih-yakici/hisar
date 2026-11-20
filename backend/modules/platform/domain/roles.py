@@ -8,7 +8,7 @@ kimseye veremez ya da alamaz, kendi rolünü / grubunu değiştiremez.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from hisar_core.errors import AppError
@@ -48,6 +48,16 @@ class TenantGroup:
 
     name: str
     roles: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class AccessSources:
+    """Kişinin yetkisinin Keycloak'taki kaynakları ("neden yetkili", YT2 §4)."""
+
+    direct: tuple[str, ...]                      # kişiye doğrudan verilen istemci rolleri (sistem, kurum, izin)
+    groups: tuple[TenantGroup, ...]              # kişinin grupları ve grupların rolleri
+    effective: frozenset[str]                    # Keycloak'ın çözdüğü etkin istemci rolleri (varsayılan rol dahil)
+    role_permissions: Mapping[str, frozenset[str]]   # karşılaşılan her bileşik rolün izinleri
 
 
 def is_custom_role(name: str) -> bool:

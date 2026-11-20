@@ -68,7 +68,8 @@ def test_provisioner_uses_lightweight_token():
 async def test_realm_user_ops_reach_keycloak_with_provisioner_token():
     """RealmUserOps'un bütün alt sınıfları yönetim çağrısını gerçekten yapar (temizlikte silinen `_admin` gerilemesi
     sunucuda NotImplementedError vermişti)."""
-    from modules.platform.adapters.keycloak_realm_users import KeycloakRealmUsers, RealmUserOps
+    from modules.platform.adapters.keycloak_realm_admin import KeycloakRealmUsers
+    from modules.platform.adapters.keycloak_realm_users import RealmUserOps
 
     for cls in (KeycloakRealms, KeycloakRealmUsers):
         assert cls._admin is not RealmUserOps._admin, cls

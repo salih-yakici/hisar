@@ -1208,6 +1208,9 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `system_role_locked` | 409 | Sistem rolü (`rol:owner`, `rol:admin`, `rol:member`) değiştirilemez, silinemez, gruba / kişiye bu yoldan verilemez (YT2 K4) |
 | `permission_not_held` | 403 | Kişinin kendi etkin izinlerinde olmayan izni role koyma ya da o izni taşıyan rolü / grubu verme, alma (YT2 K4; `details[].issue` = izin) |
 | `self_access_change` | 403 | Kişi kendi rolünü ya da grup üyeliğini değiştiremez (YT2 K4) |
+| `role_exists` | 409 | Kurum realm'inde aynı anahtarlı rol var (YT2) |
+| `group_exists` | 409 | Kurum realm'inde aynı adlı grup var (YT2) |
+| `group_not_found` | 404 | Grup kurum realm'inde yok (YT2) |
 | `collection_name_taken` | 409 | Kiracıda aynı adlı koleksiyon var |
 | `collection_limit_reached` | 409 | `collections_per_tenant` dolu |
 | `assistant_limit_reached` | 409 | `assistants_per_tenant` dolu |
