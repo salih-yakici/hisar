@@ -41,16 +41,12 @@ async def test_transit_seals_with_context_and_bao_prefix():
         await crypto.open("bozuk", "bag-1")
 
 
-async def test_legacy_secretbox_text_is_read_and_rewrapped():
-    legacy = SecretBox("e" * 40)
-    old = legacy.seal("eski-sir", "bag-1")
-    crypto = TransitCrypto(FakeTransit(), "api-secrets", legacy)
-    assert await crypto.open(old, "bag-1") == "eski-sir"
-    new = await crypto.rewrap(old, "bag-1")
-    assert new.startswith("bao:") and await crypto.open(new, "bag-1") == "eski-sir"
-    assert (await crypto.rewrap(new, "bag-1")).startswith("bao:v2:")
+async def test_rewrap_moves_to_current_key_version_and_old_format_is_not_read():
+    crypto = TransitCrypto(FakeTransit(), "api-secrets")
+    token = await crypto.seal("sir", "bag-1")
+    assert (await crypto.rewrap(token, "bag-1")).startswith("bao:v2:")
     with pytest.raises(CryptoError):
-        await TransitCrypto(FakeTransit(), "api-secrets").open(old, "bag-1")      # eski anahtar yoksa okunmaz
+        await crypto.open(SecretBox("e" * 40).seal("eski-sir", "bag-1"), "bag-1")      # v1. okuma yolu kalktı
 
 
 async def test_local_crypto_keeps_secretbox_format():

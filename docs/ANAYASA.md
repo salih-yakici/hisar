@@ -84,7 +84,7 @@ kurulmaz; TL "sil" ya da "plana bağla" kararı verir.
 | **knowledge** (bilgi) | Koleksiyon, doküman, alma hattı (ayrıştır → normalize → parçala → göm → indeksle), arama, ileride kaynak senkronu | `collections` `documents` `chunks` | **Evet** — kendi API'si ve anahtarıyla "RAG as a Service" |
 | **studio** (asistan stüdyosu) | Asistan tanımı, sürüm, yayın kuralı (eşik karşılaştırması dahil), kurum skill'i, gömme ayarı, kurum talimatı, genel asistan ayarı, şablon kataloğu (ADR-080), bekleme ifadeleri | `assistants` `assistant_versions` `assistant_collections` `assistant_avatars` `assistant_embeds` `tenant_publish_rules` `tenant_skills` `tenant_skill_versions` `tenant_agent_settings` `tenant_general_assistant` `catalog_templates` `catalog_template_versions` `catalog_template_audience` `catalog_template_events` `wait_phrases` `tenant_wait_phrases` | portal içinde |
 | **evaluation** (değerlendirme; H19) | Asistanın altın seti, kayıtlı araç yanıtları, değerlendirme koşusu ve puanlama (yargıç `judge` rolüyle), yayın kapısına son sonuç (`LastEval`) | `eval_cases` `eval_runs` `eval_results` `assistant_mock_tools` | portal içinde (iş akışı portal-api süreç içi; ayırma koşulu §16) |
-| **harness** (ajan çalışma zamanı) | Çalıştırma, checkpoint, onay, araç yürütme, alt asistan, çalıştırma bildirimi (webhook), üretilen dosya | `runs` `api_runs` `assistant_runs` (eski iki tablo, sonraki göçte silinir) `checkpoints` `checkpoint_blobs` `checkpoint_writes` `checkpoint_migrations` `mcp_pending_actions` `generated_files` `tenant_webhooks` `webhook_deliveries` `agent_tasks` `task_events` `task_auto_writes` `task_level_changes` `task_settings` `store` `store_vectors` `store_migrations` | **Evet** — yayındaki asistan şartnamesi (spec) + port'larla |
+| **harness** (ajan çalışma zamanı) | Çalıştırma, checkpoint, onay, araç yürütme, alt asistan, çalıştırma bildirimi (webhook), üretilen dosya | `runs` `checkpoints` `checkpoint_blobs` `checkpoint_writes` `checkpoint_migrations` `mcp_pending_actions` `generated_files` `tenant_webhooks` `webhook_deliveries` `agent_tasks` `task_events` `task_auto_writes` `task_level_changes` `task_settings` `store` `store_vectors` `store_migrations` | **Evet** — yayındaki asistan şartnamesi (spec) + port'larla |
 | **connections** (bağlantılar) | MCP ve REST API bağlantıları, araç kataloğu, kurum araç kuralları, operatör onay kuyruğu | `mcp_connections` `mcp_tools` `mcp_review_queue` `api_connections` `api_operations` `tool_rules` `mcp_oauth_clients` `mcp_user_links` | evet |
 | **sandbox** | Yalıtılmış kod çalıştırma, ağ çıkışı, çalışma alanı | `tenant_sandbox_domains`, `tenant_sandbox_internet` | evet |
 | **conversations** (sohbet) | Portal konuşmaları, ekler, geri bildirim, soru içgörüleri | `conversations` `conversation_messages` `conversation_summaries` `conversation_attachments` `message_feedback` `assistant_questions` `question_topics` `question_insights` | portal içinde |
@@ -793,7 +793,7 @@ yine kırılır.
 8. **Kapandı (H20, ADR-059):** ajan çalıştırıcısı çerçevenin üzerinde — motor, tipli bağlam (`RunContext`), araç
    katmanları (`wrap_tool_call`), bağlam bütçesi (`ContextEditingMiddleware`), iç içe grafik onayı, akış olayları
    (`get_stream_writer`); tek koşu tablosu (`runs`), DBOS'ta dayanıklı arka plan koşusu ve kurtarma; Agent Protocol
-   thread koşuları. Eski `api_runs` / `assistant_runs` tabloları sonraki aşamanın göçünde silinir (madde 25).
+   thread koşuları. Eski `api_runs` / `assistant_runs` tabloları silindi (madde 25, göç 0069).
 9. **Kapandı (M1–M7, ADR-069, ADR-070):** iş kodu `backend/modules/`'te; bütün süreçler bileşimde (`apps/`), kökte süreç
    paketi yok. M6'daki kapanış eksikti: harness'in iş kodu `agent_service`'te kalmıştı (M7'de `modules/harness`'a).
    Kalan taban: `ops-api` portal bileşiminin ortak parçalarını kullanıyor (ertelendi, `docs/planlar/BS.md`).
@@ -850,9 +850,8 @@ yine kırılır.
 
 28. **Sır kasasına geçiş** (SG F1, ADR-091) — **kod kapandı (2026-11-17):** uygulama sırları yalnızca kasada (§7.4),
     süreçler geçici modül kullanıcılarıyla, `hisar_app` girişsiz yetki şablonu (§7.2), şifreleme transit'te (§7.16),
-    LiteLLM ana anahtarı portal-api'de yok (`litellm-admin`); DBOS da geçici kullanıcıyla (istisna gerekmedi). Açık:
-    sunucuya geçiş (`docs/planlar/SG-F2.md` §5, F2 ile birlikte); eski `v1.` şifreli metin okuma yolu `make
-    crypto-rewrap check=1` temiz çıkınca kalkar.
+    LiteLLM ana anahtarı portal-api'de yok (`litellm-admin`); DBOS da geçici kullanıcıyla (istisna gerekmedi). Sunucuya
+    geçti (2026-11-20, F2 ile birlikte); eski `v1.` şifreli metin okuma yolu kalktı (`crypto-rewrap check=1` 0).
 29. **Kurum belirteci ve Keycloak'ta yetki** (SG F2, YT, ADR-092) — tamam (iç uçlar kurumu ve kullanıcıyı
     belirteçten §7.17, kurum başına realm, `require(izin)`, izdüşüm §7.18). **Eski yol kaldırıldı (2026-11-20):**
     bütün kurumlar kurum realm'inde; organizasyon yolu ve `tenants.idp_org_id` (göç 0102), oturumda rolden türetme,

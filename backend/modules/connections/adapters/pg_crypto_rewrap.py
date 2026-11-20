@@ -20,7 +20,7 @@ _OAUTH_SET = text("UPDATE mcp_oauth_clients SET client_secret_enc = :v WHERE ten
 
 async def rewrap(sessions: async_sessionmaker[AsyncSession], tenant_id: UUID, crypto: TransitCrypto,
                  check: bool) -> tuple[int, int]:
-    """(eski biçimde kalan, çevrilen)."""
+    """(güncel biçimde olmayan, çevrilen)."""
     left = done = 0
     for select, update, context in ((_API, _API_SET, "{id}"), (_OAUTH, _OAUTH_SET, "oauth:{id}")):
         async with tenant_session(sessions, tenant_id) as s:

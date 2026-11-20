@@ -445,11 +445,12 @@ reddi `litellm_admin.denied` logu. Bağdaştırıcıya yeni bir LiteLLM yönetim
 sırrı, webhook imza sırrı, kuyruktaki koşu / toplu ses / görüşme analizi anahtarı, Redis'teki kısa ömürlü sohbet
 anahtarı) kasanın transit motorunda şifrelenir; anahtar uygulamaya girmez (ANAYASA §7.16). Amaç başına anahtar
 (`api-secrets`, `runs-key`, `voice-batch`, `webhook`, `call-keys`; servis → anahtar `infra/openbao/services.toml`
-› `[transit]`), bağlam kayıt kimliği (başka kayda taşınmaz), şifreli metin `bao:v<sürüm>:…`. Geçişte eski `v1.`
-(SecretBox) metinler okunur. Geçiş sırası: `make bao-bootstrap` (anahtarlar) → `make up-app` → `make crypto-rewrap`
-(kalıcı kayıtlar güncel biçime; webhook sırları şifrelenir) → `make crypto-rewrap check=1` temiz ve kuyruklar boş →
-eski anahtarlar (`API_SECRETS_KEY`, `RUNS_KEY_SECRET`, `VOICE_BATCH_KEY_SECRET`) kaldırılabilir. Anahtar döndürme:
-`bao write -f transit/keys/<anahtar>/rotate` (kök) → `make crypto-rewrap`.
+› `[transit]`), bağlam kayıt kimliği (başka kayda taşınmaz), şifreli metin `bao:v<sürüm>:…`. Eski `v1.` (SecretBox)
+metni okuma yolu 2026-11-20'de kalktı (`crypto-rewrap check=1` sunucuda ve yerelde 0); `API_SECRETS_KEY`,
+`RUNS_KEY_SECRET`, `VOICE_BATCH_KEY_SECRET` yalnızca kasasız kurulumda (`LocalCrypto`, SecretBox) kullanılır — kasadaki
+kopyaları kasaya bir sonraki gidişte (kök) kaldırılabilir. Anahtar döndürme: `bao write -f
+transit/keys/<anahtar>/rotate` (kök) → `make crypto-rewrap` (güncel sürüme çevirir), `make crypto-rewrap check=1`
+her güncellemede (`update.sh`).
 
 **Kilit (static seal, otomatik).** Kasa her açılışta `baoseal`'daki 32 baytlık anahtarla kendiliğinden açılır.
 Sınır: sunucuda kök yetkisi alan anahtara da ulaşır; koruma yedeğin / diskin çalınmasına karşı. `baoseal` volume'u

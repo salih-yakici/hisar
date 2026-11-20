@@ -1,13 +1,12 @@
-"""portal-api bakım komutları (kapsayıcıda): kalıcı şifreli kayıtları kasanın güncel biçimine çevirir (SG F1.7).
+"""portal-api bakım komutları (kapsayıcıda): kalıcı şifreli kayıtları kasadaki anahtarın güncel sürümüne çevirir
+(SG F1.7; kasada anahtar döndürüldükten sonra).
 
-  python -m apps.portal_api.cli crypto-rewrap            çevir (yeniden uygulanabilir; çevrilmişleri yalnızca güncel
-                                                         anahtar sürümüne taşır) — make crypto-rewrap
-  python -m apps.portal_api.cli crypto-rewrap --check    yalnızca say: eski biçim / düz kalan var mı (çıkış 1)
+  python -m apps.portal_api.cli crypto-rewrap            çevir (yeniden uygulanabilir) — make crypto-rewrap
+  python -m apps.portal_api.cli crypto-rewrap --check    yalnızca say: kasa biçiminde olmayan kayıt var mı (çıkış 1)
 
 Kapsam (her tablo kendi modülünün bağdaştırıcısında): connections — REST API ve OAuth istemci sırrı; harness — görev
-tetikleyici sırrı ve webhook imza sırrı (eskiden düz). Kısa ömürlü kayıtlar (kuyruktaki koşu, toplu ses, görüşme
-analizi anahtarı) iş bitince silinir; eski anahtarlar (`API_SECRETS_KEY`, `RUNS_KEY_SECRET`, `VOICE_BATCH_KEY_SECRET`)
-`--check` temiz çıkıp kuyruklar boşalınca kaldırılır (docs/08). Değer basılmaz, yalnızca sayılar.
+tetikleyici sırrı ve webhook imza sırrı. Eski `v1.` / düz biçimi okuma ve çevirme 2026-11-20'de kalktı (sunucuda ve
+yerelde --check 0). Değer basılmaz, yalnızca sayılar.
 """
 from __future__ import annotations
 
@@ -40,9 +39,9 @@ async def crypto_rewrap(check: bool) -> int:
     finally:
         await engine.dispose()
     if check:
-        print(f">> eski biçimde / düz kalan kayıt: {left}")
+        print(f">> kasa biçiminde olmayan kayıt: {left}")
         return 1 if left else 0
-    print(f">> güncel biçime çevrilen kayıt: {done}")
+    print(f">> güncel anahtar sürümüne çevrilen kayıt: {done}")
     return 0
 
 

@@ -4,7 +4,7 @@ Anahtar uygulamaya hiç girmez: şifreleme / çözme kasada, amaç başına ayr�
 `api-secrets`, `webhook`). Bağlam (`aad`: iş, bağlantı, parti kimliği …) transit'in türetilmiş anahtar bağlamıdır —
 bir kaydın şifreli metni başka kayda taşınamaz (SecretBox'taki AAD'nin eşi). Şifreli metin `bao:v<sürüm>:…`; anahtar
 kasada döndürülünce yeni metinler yeni sürümle yazılır, eskiler okunur (`make crypto-rewrap` yeniye çevirir).
-Geçişte okuma iki biçimi de tanır: `v1.` eski SecretBox metni (anahtarı kasada KV'de) — rewrap bitince kalkar.
+Eski `v1.` SecretBox metnini okuma yolu kalktı (2026-11-20: `crypto-rewrap check=1` sunucuda ve yerelde 0).
 Kasa yapılandırılmamışsa (yerel test, CI) `LocalCrypto` aynı arayüzle SecretBox'ı kullanır.
 hvac eşzamanlıdır: çağrılar `asyncio.to_thread` ile (olay döngüsü beklemez). Değerler loglanmaz.
 """
@@ -19,7 +19,6 @@ from hisar_core.vault import OpenBaoSecrets
 
 CryptoError = SecretBoxError          # çağıranlar tek hata türünü yakalar (eski adı da geçerli)
 PREFIX = "bao:"
-LEGACY = "v1."
 TRANSIT_MOUNT = "transit"
 
 
@@ -47,9 +46,8 @@ class LocalCrypto:
 
 
 class TransitCrypto:
-    def __init__(self, secrets: OpenBaoSecrets, key: str, legacy: SecretBox | None = None,
-                 mount: str = TRANSIT_MOUNT) -> None:
-        self._secrets, self._key, self._legacy, self._mount = secrets, key, legacy, mount
+    def __init__(self, secrets: OpenBaoSecrets, key: str, mount: str = TRANSIT_MOUNT) -> None:
+        self._secrets, self._key, self._mount = secrets, key, mount
 
     def _encrypt(self, plain: str, aad: str) -> str:
         out = self._secrets.client().secrets.transit.encrypt_data(name=self._key, plaintext=_b64(plain),
@@ -69,10 +67,6 @@ class TransitCrypto:
             raise CryptoError(f"şifrelenemedi ({self._key}: {type(exc).__name__})") from exc
 
     async def open(self, token: str, aad: str) -> str:
-        if token.startswith(LEGACY):
-            if self._legacy is None:
-                raise CryptoError("eski biçim: anahtar yok (make crypto-rewrap)")
-            return self._legacy.open(token, aad)
         if not token.startswith(PREFIX):
             raise CryptoError("çözülemedi")
         try:
@@ -81,11 +75,7 @@ class TransitCrypto:
             raise CryptoError(f"çözülemedi ({self._key}: {type(exc).__name__})") from exc
 
     async def rewrap(self, token: str, aad: str) -> str:
-        """Eski biçimi ya da eski anahtar sürümünü güncel sürüme çevirir (düz metin kasadan çıkmaz yalnız eski
-        biçimde: SecretBox metni süreçte çözülüp transit'le şifrelenir)."""
-        if token.startswith(LEGACY):
-            return await self.seal(await self.open(token, aad), aad)
-
+        """Eski anahtar sürümünü güncel sürüme çevirir (kasa döndürmesinden sonra; düz metin kasadan çıkmaz)."""
         def call() -> str:
             out = self._secrets.client().secrets.transit.rewrap_data(
                 name=self._key, ciphertext="vault:" + token.removeprefix(PREFIX), context=_b64(aad),
@@ -97,24 +87,19 @@ class TransitCrypto:
             raise CryptoError(f"yeniden şifrelenemedi ({self._key}: {type(exc).__name__})") from exc
 
 
-def make_crypto(key: str, legacy_secret: str | None) -> Crypto | None:
-    """Kasa açıksa transit (eski metinler için SecretBox anahtarı varsa okuma yolu); değilse SecretBox; ikisi de
-    yoksa None (özellik kapalı)."""
+def make_crypto(key: str, local_secret: str | None) -> Crypto | None:
+    """Kasa açıksa transit; değilse (yerel test, CI) `local_secret` ile SecretBox; ikisi de yoksa None (özellik
+    kapalı)."""
     from hisar_core.config import vault_secrets
-    legacy = SecretBox(legacy_secret) if legacy_secret else None
     secrets = vault_secrets()
     if secrets is not None:
-        return TransitCrypto(secrets, key, legacy)
-    return LocalCrypto(legacy) if legacy else None
+        return TransitCrypto(secrets, key)
+    return LocalCrypto(SecretBox(local_secret)) if local_secret else None
 
 
-async def rewrap_value(crypto: TransitCrypto, value: str, aad: str, plain_legacy: bool = False) -> str | None:
-    """Tek değeri güncel biçime çevirir (`make crypto-rewrap`): güncel değilse yeni metin, değilse None. Düz eski
-    kayıt (`plain_legacy`, webhook sırrı) şifrelenir; `v1.` SecretBox metni ve eski anahtar sürümü yeniden sarılır."""
-    if value.startswith(PREFIX) or not plain_legacy:
-        new = await crypto.rewrap(value, aad)
-    else:
-        new = await crypto.seal(value, aad)
+async def rewrap_value(crypto: TransitCrypto, value: str, aad: str) -> str | None:
+    """Tek değeri güncel anahtar sürümüne çevirir (`make crypto-rewrap`): değiştiyse yeni metin, değilse None."""
+    new = await crypto.rewrap(value, aad)
     return new if new != value else None
 
 
