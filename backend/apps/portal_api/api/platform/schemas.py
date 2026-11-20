@@ -332,7 +332,18 @@ class PermissionAccessOut(BaseModel):
     sources: list[PermissionSourceOut]
 
 
+class ResourceAccessOut(BaseModel):
+    kind: Literal["assistant", "collection", "installation", "connection", "voice"]
+    id: str = Field(description="Kaydın kimliği (kurulu ajanda kısa ad)")
+    name: str
+    level: Literal["use", "view", "edit", "delete"] = Field(description="Grup üzerinden en yüksek kademe")
+    via: list[str] = Field(description="Kademeyi veren gruplar (kişinin etkin grupları; üst grup alt gruba iner)")
+
+
 class UserAccessOut(BaseModel):
     roles: list[GrantOut]
     groups: list[str]
     permissions: list[PermissionAccessOut]
+    resources: list[ResourceAccessOut] = Field(default_factory=list, description=(
+        "YT3: grup üzerinden kullandığı / gördüğü / düzenlediği / sildiği kaynaklar; modül izni ve herkese açık "
+        "kaynaklar burada yok"))

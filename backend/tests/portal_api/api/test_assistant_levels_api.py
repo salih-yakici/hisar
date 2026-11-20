@@ -169,3 +169,36 @@ async def test_publisher_module_sees_and_publishes_eval_outsider_gets_404(client
         r = await client.get(path)
         assert (r.status_code, r.json()["error"]["code"]) == (404, "not_found"), path   # modül izni var, asistan yok
     assert UUID(a["id"]) in world.assistants
+
+
+async def test_dependencies_need_view_level(client, idp, world):
+    """YT3 adım 8a: uyarı paneli `görür` ve üstüne (düzenleyen de görür); kullanana 403, grup dışına 404."""
+    t = await _setup(client, idp, world)
+    a = await _leveled(client)
+    url = f"/assistants/{a['id']}/dependencies"
+    await _as(client, idp, world, t, "u-denetci", ("denetim",))
+    assert (await client.get(url)).status_code == 200
+    await _as(client, idp, world, t, "u-butce", ("finans/yonetim",))
+    assert (await client.get(url)).status_code == 200
+    await _as(client, idp, world, t, "u-finans", ("finans",))
+    assert (await client.get(url)).json()["error"]["code"] == "forbidden"
+    await _as(client, idp, world, t, "u-satis", ("satis",))
+    assert (await client.get(url)).status_code == 404
+
+
+async def test_showcase_buttons_follow_published_version_not_draft(client, idp, world):
+    """YT3 adım 8a: vitrinin `voice` / `code_exec`'i sohbetin çalıştırdığı yayın sürümünden."""
+    t = await _setup(client, idp, world)
+    a = await _leveled(client)
+    voice = {"voice": "varsayilan", "greeting": "Merhaba", "interruptions": True, "silence_s": 15}
+    body = _definition(a)
+    body["definition"] = body["definition"] | {"voice": voice}
+    r = await client.put(f"/assistants/{a['id']}", json=body, headers=CSRF)
+    assert r.status_code == 200, r.text
+    await _as(client, idp, world, t, "u-finans", ("finans",))
+    assert (await client.get(f"/assistants/{a['id']}")).json()["voice"] is False         # taslakta, yayında değil
+    await sign_in(client, idp, claims("u-acme"))
+    assert (await client.post(f"/assistants/{a['id']}/publish", json={"note": "Sesli"}, headers=CSRF)).status_code \
+        == 200
+    await sign_in(client, idp, claims("u-finans"))
+    assert (await client.get(f"/assistants/{a['id']}")).json()["voice"] is True

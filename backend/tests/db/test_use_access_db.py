@@ -100,3 +100,16 @@ async def test_catalog_carries_connection_groups_and_access_writes_audit(app_eng
                                  {"t": tenant})).all()
     assert [a.action for a in audit] == ["installation.access", "voice.access"]
     assert audit[0].detail["groups"] == ["satis"] and audit[0].detail["old_groups"] == []
+
+
+async def test_granted_lists_use_only_records_of_the_groups(app_engine, owner_engine, ops_engine):
+    """YT3 adım 8 (Erişim sekmesi › Kaynaklar): kullanır grubunda etkin gruplardan biri geçen kayıtlar."""
+    ids = await _tenant(owner_engine, ops_engine)
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    groups = ("departman", "departman/finans")
+    async with tenant_session(sessions, ids["tenant"]) as s:
+        assert [r.name for r in await PgConnectionGroupRefs(s, ids["tenant"]).granted(groups)] == ["jira"]
+        voices = await PgVoiceTables(s, ids["tenant"]).group_refs.granted(groups)
+        assert [(r.kind, r.id, r.name) for r in voices] == [("voice", str(ids["v1"]), "Ses v1")]
+        market = await PgMarketplaceTables(s, ids["tenant"]).group_refs.granted(groups)
+        assert [(r.kind, r.id, r.grants.allowed) for r in market] == [("installation", "destek", ("departman",))]

@@ -117,7 +117,7 @@ class _AssistantCard(BaseModel):
     published_version: int | None = None     # None: hiç yayınlanmadı (kanallarda görünmez)
     published_at: datetime | None = None
     archived_at: datetime | None = None      # AR: arşivde (hiçbir kanalda çalışmaz, konuşmaları okunur)
-    # Sohbet ekranının düğmeleri (tanımdan türetilir, bugünkü gibi taslaktan): sesli görüşme, ham dosya (kod çalıştırma)
+    # Sohbet ekranının düğmeleri, yayın sürümünden (sohbetin çalıştırdığı; taslak değil): sesli görüşme, kod çalıştırma
     voice: bool = False
     code_exec: bool = False
 

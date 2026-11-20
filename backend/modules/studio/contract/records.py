@@ -50,6 +50,9 @@ class Assistant:
     view_groups: tuple[str, ...] = ()
     edit_groups: tuple[str, ...] = ()
     delete_groups: tuple[str, ...] = ()
+    # Vitrin (YT3 adım 8a): kanalların çalıştırdığı yayın sürümünde sesli kanal / kod çalıştırma var mı (taslak değil)
+    published_voice: bool = False
+    published_code_exec: bool = False
 
     @property
     def grants(self) -> Grants:

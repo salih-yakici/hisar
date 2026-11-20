@@ -8187,6 +8187,32 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** ResourceAccessOut */
+        ResourceAccessOut: {
+            /**
+             * Id
+             * @description Kaydın kimliği (kurulu ajanda kısa ad)
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "assistant" | "collection" | "installation" | "connection" | "voice";
+            /**
+             * Level
+             * @description Grup üzerinden en yüksek kademe
+             * @enum {string}
+             */
+            level: "use" | "view" | "edit" | "delete";
+            /** Name */
+            name: string;
+            /**
+             * Via
+             * @description Kademeyi veren gruplar (kişinin etkin grupları; üst grup alt gruba iner)
+             */
+            via: string[];
+        };
         /** RestoreIn */
         RestoreIn: {
             /** Note */
@@ -9839,6 +9865,11 @@ export interface components {
             groups: string[];
             /** Permissions */
             permissions: components["schemas"]["PermissionAccessOut"][];
+            /**
+             * Resources
+             * @description YT3: grup üzerinden kullandığı / gördüğü / düzenlediği / sildiği kaynaklar; modül izni ve herkese açık kaynaklar burada yok
+             */
+            resources?: components["schemas"]["ResourceAccessOut"][];
             /** Roles */
             roles: components["schemas"]["GrantOut"][];
         };

@@ -43,7 +43,7 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "POST /assistants/{assistant_id}/avatar/upload": (Perm.ASSISTANTS_VIEW,),
     "POST /assistants/{assistant_id}/chat": (Perm.CHAT_USE,),  # taslakla sohbette CHAT_DRAFT serviste (koşullu)
     "POST /assistants/{assistant_id}/chat/stream": (Perm.CHAT_USE,),
-    "GET /assistants/{assistant_id}/dependencies": (Perm.ASSISTANTS_MANAGE,),
+    "GET /assistants/{assistant_id}/dependencies": (Perm.ASSISTANTS_VIEW,),   # YT3 8a: görür serviste
     "GET /assistants/{assistant_id}/embed": (Perm.ASSISTANTS_VIEW,),
     "PUT /assistants/{assistant_id}/embed": (Perm.ASSISTANTS_VIEW,),
     "POST /assistants/{assistant_id}/embed/preview": (Perm.ASSISTANTS_VIEW,),
@@ -341,6 +341,7 @@ RESOURCE_LEVEL: frozenset[str] = frozenset({
     "POST /documents/{document_id}/restore",
     "DELETE /assistants/{assistant_id}",
     "GET /assistants/{assistant_id}",
+    "GET /assistants/{assistant_id}/dependencies",
     *(f"{m} /assistants/{{assistant_id}}{p}" for m, p in (
         ("PUT", ""), ("POST", "/archive"), ("POST", "/unarchive"), ("GET", "/archive-impact"),
         ("PUT", "/avatar"), ("DELETE", "/avatar"), ("POST", "/avatar/upload"), ("GET", "/avatar.webp"),

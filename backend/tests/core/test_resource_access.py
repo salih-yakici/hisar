@@ -1,7 +1,7 @@
 """YT3 kademe kuralı (saf): kapsama sırası, boş / dolu kullanır listesi, modül izni, etkin grupların açılması."""
 import pytest
 
-from hisar_core.resource_access import RESOURCES, Grants, Level, effective_groups, level, use_groups
+from hisar_core.resource_access import RESOURCES, Grants, Level, effective_groups, granted_level, level, use_groups
 
 U, V, E, D = Level.USE, Level.VIEW, Level.EDIT, Level.DELETE
 FULL = Grants(allowed=("satis",), view=("denetim",), edit=("studio",), delete=("sahipler",))
@@ -69,3 +69,10 @@ def test_registry_columns_follow_level_order():
         assert len(resource.columns) in (1, 4)
     assert RESOURCES["assistant"].columns == ("allowed_groups", "view_groups", "edit_groups", "delete_groups")
 
+
+def test_granted_level_is_the_highest_level_reached_through_groups():
+    """YT3 adım 8 (Kaynaklar): grup üzerinden en yüksek kademe ve onu veren gruplar; boş kullanır "herkes" bağ değil."""
+    grants = Grants(allowed=("departman/finans",), view=("satis",), edit=("departman",))
+    assert granted_level(("departman", "departman/finans"), grants) == (Level.EDIT, ("departman",))
+    assert granted_level(("satis",), grants) == (Level.VIEW, ("satis",))
+    assert granted_level(("ik",), Grants()) is None                    # herkese açık: grup bağı yok

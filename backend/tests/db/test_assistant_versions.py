@@ -141,3 +141,22 @@ async def test_test_environment_pointer_and_embed_environment(app_sessions, tena
         await embeds.save(acme["assistant"], EmbedSettings(True, ("https://x.test",), False, "test"))
         assert (await embeds.get(acme["assistant"])).environment == "test"
         await embeds.save(acme["assistant"], original)                 # tohum verisi diğer testler için
+
+
+async def test_showcase_flags_come_from_published_version(app_sessions, tenants):
+    """YT3 adım 8a: vitrinin sesli / kod çalıştırma bayrakları yayın sürümünden (taslaktan değil)."""
+    from modules.studio.adapters.pg_assistants import PgAssistantRepository
+    from modules.studio.contract import Definition, VoiceChannel
+    t, aid = tenants["acme"]["tenant"], uuid.uuid4()
+    async with tenant_session(app_sessions, t) as s:
+        await s.execute(text("INSERT INTO assistants (id, tenant_id, slug, name, definition) "
+                             "VALUES (:id, :t, 'vitrin-bayrak', 'Vitrin', '{\"code_exec\": true}'::jsonb)"),
+                        {"id": aid, "t": t})
+        repo = PgAssistantRepository(s, t)
+        a = await repo.get(aid)
+        assert (a.definition.code_exec, a.published_voice, a.published_code_exec) == (True, False, False)
+        await repo.add_version(aid, Definition("strong", "x", (), code_exec=True, voice=VoiceChannel()), (), {},
+                               "c" * 64, "Sesli", "u")
+        a = await repo.get(aid)
+        assert (a.published_voice, a.published_code_exec) == (True, True)
+        await s.execute(text("DELETE FROM assistants WHERE tenant_id = :t AND id = :a"), {"t": t, "a": aid})

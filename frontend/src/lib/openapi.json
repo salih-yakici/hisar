@@ -9999,6 +9999,58 @@
         "title": "RenewOut",
         "type": "object"
       },
+      "ResourceAccessOut": {
+        "properties": {
+          "id": {
+            "description": "Kaydın kimliği (kurulu ajanda kısa ad)",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "assistant",
+              "collection",
+              "installation",
+              "connection",
+              "voice"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "level": {
+            "description": "Grup üzerinden en yüksek kademe",
+            "enum": [
+              "use",
+              "view",
+              "edit",
+              "delete"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "via": {
+            "description": "Kademeyi veren gruplar (kişinin etkin grupları; üst grup alt gruba iner)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Via",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "level",
+          "via"
+        ],
+        "title": "ResourceAccessOut",
+        "type": "object"
+      },
       "RestoreIn": {
         "properties": {
           "note": {
@@ -14234,6 +14286,14 @@
               "$ref": "#/components/schemas/PermissionAccessOut"
             },
             "title": "Permissions",
+            "type": "array"
+          },
+          "resources": {
+            "description": "YT3: grup üzerinden kullandığı / gördüğü / düzenlediği / sildiği kaynaklar; modül izni ve herkese açık kaynaklar burada yok",
+            "items": {
+              "$ref": "#/components/schemas/ResourceAccessOut"
+            },
+            "title": "Resources",
             "type": "array"
           },
           "roles": {

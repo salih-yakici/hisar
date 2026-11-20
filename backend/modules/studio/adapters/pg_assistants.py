@@ -16,6 +16,8 @@ _SELECT = """
            a.created_at, a.updated_at, a.published_version, a.draft_changed_at, a.test_version, a.allowed_groups,
            a.archived_at, a.template_dismissed_version, a.view_groups, a.edit_groups, a.delete_groups,
            pv.fingerprint AS published_fingerprint, pv.published_at,
+           jsonb_typeof(pv.definition -> 'voice') = 'object' AS published_voice,
+           coalesce(pv.definition ->> 'code_exec' = 'true', false) AS published_code_exec,
            CASE WHEN a.avatar = 'upload' THEN 'upload:' || left(av.sha256, 12) ELSE a.avatar END AS avatar,
            coalesce(array_agg(ac.collection_id ORDER BY ac.collection_id)
                     FILTER (WHERE ac.collection_id IS NOT NULL), '{{}}') AS collection_ids
@@ -25,7 +27,7 @@ _SELECT = """
       LEFT JOIN assistant_versions pv ON pv.tenant_id = a.tenant_id AND pv.assistant_id = a.id
                                      AND pv.version = a.published_version
      WHERE a.tenant_id = :t {where}
-     GROUP BY a.id, av.sha256, pv.fingerprint, pv.published_at
+     GROUP BY a.id, av.sha256, pv.fingerprint, pv.published_at, pv.definition
 """
 
 
@@ -35,7 +37,8 @@ def _assistant(r) -> Assistant:
                      Definition.from_dict(definition), tuple(r.collection_ids), r.created_at, r.updated_at,
                      r.avatar, r.published_version, r.published_fingerprint, r.published_at, r.draft_changed_at,
                      r.test_version, tuple(r.allowed_groups or ()), r.archived_at, r.template_dismissed_version,
-                     tuple(r.view_groups or ()), tuple(r.edit_groups or ()), tuple(r.delete_groups or ()))
+                     tuple(r.view_groups or ()), tuple(r.edit_groups or ()), tuple(r.delete_groups or ()),
+                     bool(r.published_voice), bool(r.published_code_exec))
 
 
 class PgAssistantRepository:

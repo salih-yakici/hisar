@@ -1,5 +1,6 @@
-"""Asistan bağımlılık uyarıları (ADR-049, owner/admin): asistan başına sorunlar, kurum geneli sayılar ve silme /
-kapatma öncesi etkilenecek asistanlar. Hesap saf (`domain/dependencies`); burada yalnızca güncel durum toplanır."""
+"""Asistan bağımlılık uyarıları (ADR-049): asistan başına sorunlar (`görür`, YT3), kurum geneli sayılar ve silme /
+kapatma öncesi etkilenecek asistanlar (owner/admin). Hesap saf (`domain/dependencies`); burada yalnızca güncel
+durum toplanır."""
 from __future__ import annotations
 
 from uuid import UUID
@@ -7,8 +8,8 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
-from hisar_core.resource_access import use_groups
-from modules.studio.contract import Assistant, AssistantIssues, Issue, Skill
+from hisar_core.resource_access import Level, use_groups
+from modules.studio.contract import Assistant, AssistantIssues, Issue, Skill, require_level
 from modules.studio.domain.dependencies import Connection, Peer, TenantState, definition_issues, eval_issues, uses
 from modules.studio.ports import StudioScope
 from modules.studio.services.skills import available_skills
@@ -49,11 +50,9 @@ class DependenciesService:
         return issues
 
     async def for_assistant(self, actor: Principal, assistant_id: UUID) -> list[Issue]:
-        actor.require(Perm.ASSISTANTS_MANAGE)
+        """Asistanın uyarı paneli: `görür` ve üstü (YT3 adım 8a; düzenleyen de uyarıları görsün). Kullanamıyorsa 404."""
         async with self._scope(actor.tenant_id) as uow:
-            assistant = await uow.assistants.get(assistant_id)
-            if assistant is None:
-                raise AppError("not_found", 404, "Asistan bulunamadı")
+            assistant = require_level(actor, await uow.assistants.get(assistant_id), Level.VIEW)
             state = await self._state(uow, await uow.assistants.list())
             return await self._issues(uow, assistant, state, with_evals=True)
 

@@ -8,7 +8,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from hisar_core.resource_access import Grants, use_groups
+from hisar_core.resource_access import GrantedRecord, Grants, use_groups
 from modules.knowledge.adapters.pg_vector_index import PgVectorIndex
 
 _IN_TREE = "(g = :p OR starts_with(g, :pre))"
@@ -50,3 +50,13 @@ class PgCollectionGroupRefs:
             await index.set_acl(row.id, use_groups(Grants(tuple(row.allowed_groups), tuple(row.view_groups),
                                                           tuple(row.edit_groups), tuple(row.delete_groups))))
         return len(changed)
+
+    async def granted(self, groups: tuple[str, ...]) -> list[GrantedRecord]:
+        rows = await self._s.execute(text("""
+            SELECT id::text AS id, name AS name, allowed_groups, view_groups, edit_groups, delete_groups
+              FROM collections
+             WHERE tenant_id = :t AND (allowed_groups || view_groups || edit_groups || delete_groups) && :g
+             ORDER BY name"""), {"t": self._t, "g": list(groups)})
+        return [GrantedRecord(self.kind, r.id, r.name, Grants(tuple(r.allowed_groups), tuple(r.view_groups),
+                                                              tuple(r.edit_groups), tuple(r.delete_groups)))
+                for r in rows]

@@ -2,9 +2,11 @@
 listesi. Yönetme okumayı kapsar (`IMPLIES`): kapsanan izin, kapsayanın kaynaklarıyla `implied_by` işaretli gelir."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Iterable
+from dataclasses import dataclass, field
 
 from hisar_core.permissions import ALL, IMPLIES, Perm
+from hisar_core.resource_access import GrantedRecord, effective_groups, granted_level
 from modules.platform.domain.roles import AccessSources, is_role
 
 
@@ -28,6 +30,30 @@ class UserAccess:
     roles: tuple[Grant, ...]                                         # bileşik roller ve geliş yolları
     groups: tuple[str, ...]
     permissions: tuple[tuple[str, tuple[PermissionSource, ...]], ...]   # izin → kaynakları (ada göre sıralı)
+    resources: tuple[ResourceAccess, ...] = field(default=())          # YT3: grup üzerinden kaynak kademeleri
+
+
+@dataclass(frozen=True)
+class ResourceAccess:
+    """Kişinin bir kaynaktaki grup bağlı kademesi (Erişim sekmesi › Kaynaklar, YT3 adım 8)."""
+
+    kind: str                       # RESOURCES anahtarı (assistant, collection, installation, connection, voice)
+    id: str
+    name: str
+    level: str                      # use | view | edit | delete
+    via: tuple[str, ...]            # kademeyi veren gruplar (kişinin etkin grupları; üst grup alt gruba iner)
+
+
+def resource_access(groups: Iterable[str], records: Iterable[GrantedRecord]) -> tuple[ResourceAccess, ...]:
+    """Kişinin (doğrudan) gruplarından açılan etkin gruplarla kayıtların verdiği en yüksek kademe. Modül izniyle gelen
+    erişim (bütün kaynaklar) ve kullanır listesi boş kaydın "herkes" erişimi burada değil: izinler listesinde."""
+    have = effective_groups(groups)
+    out = []
+    for r in records:
+        found = granted_level(have, r.grants)
+        if found is not None:
+            out.append(ResourceAccess(r.kind, r.id, r.name, found[0].name.lower(), found[1]))
+    return tuple(out)
 
 
 def explain(src: AccessSources) -> UserAccess:

@@ -106,8 +106,8 @@ def _card(a: Assistant, catalog: dict[str, Template]) -> dict:
     return dict(id=a.id, slug=a.slug, model_name=f"assistant:{a.slug}", name=a.name, description=a.description,
                 template_slug=a.template_slug, template_name=template.name if template else None,
                 verified=is_verified(a, catalog), avatar=a.avatar, published_version=a.published_version,
-                published_at=a.published_at, archived_at=a.archived_at, voice=a.definition.voice is not None,
-                code_exec=a.definition.code_exec)
+                published_at=a.published_at, archived_at=a.archived_at, voice=a.published_voice,
+                code_exec=a.published_code_exec)          # vitrin: sohbetin çalıştırdığı yayın sürümü (taslak değil)
 
 
 def assistant_view(a: Assistant, catalog: dict[str, Template],

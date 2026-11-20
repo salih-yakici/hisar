@@ -930,6 +930,16 @@ class _FakeGroupRefs:
         self._store(changed)
         return len(changed)
 
+    async def granted(self, groups):
+        from hisar_core.resource_access import GrantedRecord, Grants
+        out = []
+        for k, r in self._records().items():
+            grants = Grants(*(tuple(getattr(r, c, ())) for c in
+                              ("allowed_groups", "view_groups", "edit_groups", "delete_groups")))
+            if set(groups) & {*grants.allowed, *grants.view, *grants.edit, *grants.delete}:
+                out.append(GrantedRecord(self.kind, str(k), getattr(r, "name", str(k)), grants))
+        return out
+
 
 class _FakeAssistantGroupRefs(_FakeGroupRefs):
     kind = "assistant"
@@ -1081,7 +1091,8 @@ class _FakeAssistants:
         t, a = self._w.assistants[assistant_id]
         v = next(x for x in self._versions(assistant_id) if x.version == version)
         if production:
-            a = replace(a, published_version=version, published_fingerprint=v.fingerprint, published_at=v.published_at)
+            a = replace(a, published_version=version, published_fingerprint=v.fingerprint, published_at=v.published_at,
+                        published_voice=v.definition.voice is not None, published_code_exec=v.definition.code_exec)
         if test:
             a = replace(a, test_version=version)
         self._w.assistants[assistant_id] = (t, a)

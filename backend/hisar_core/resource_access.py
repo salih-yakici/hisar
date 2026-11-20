@@ -95,6 +95,29 @@ RESOURCES: dict[str, Resource] = {
 }
 
 
+@dataclass(frozen=True)
+class GrantedRecord:
+    """Kişinin Erişim sekmesi › Kaynaklar (YT3 adım 8): bir kaydın adı ve kademe grupları. `id` kaydın adresi
+    (kurulu ajanda kısa ad)."""
+
+    kind: str                           # RESOURCES anahtarı
+    id: str
+    name: str
+    grants: Grants
+
+
+def granted_level(groups: Iterable[str], grants: Grants) -> tuple[Level, tuple[str, ...]] | None:
+    """Kaydın kişiye **grup üzerinden** verdiği en yüksek kademe ve onu veren (etkin) gruplar; grubu hiçbir kademede
+    geçmiyorsa None (kullanır listesi boş olan kaydın "herkes" erişimi grup bağı sayılmaz)."""
+    have = set(groups)
+    for found, column in ((Level.DELETE, grants.delete), (Level.EDIT, grants.edit), (Level.VIEW, grants.view),
+                          (Level.USE, grants.allowed)):
+        hit = have & set(column)
+        if hit:
+            return found, tuple(sorted(hit))
+    return None
+
+
 class GroupReferences(Protocol):
     """Bir kaynak türünün kayıtlarındaki grup yolları (K6, grup silme): sahibi modül kendi tablosunda uygular (B1),
     platform aynı işlemde çağırır. `path` silinen grup; alt yolları (`path/…`) da kapsar."""
@@ -112,4 +135,8 @@ class GroupReferences(Protocol):
 
     async def remove(self, path: str) -> int:
         """Ağacın yollarını bütün kademelerden çıkarır; değişen kayıt sayısı."""
+        ...
+
+    async def granted(self, groups: tuple[str, ...]) -> list[GrantedRecord]:
+        """Herhangi bir kademesinde `groups`'tan (kişinin etkin grupları) biri geçen kayıtlar (Kaynaklar)."""
         ...

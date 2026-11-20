@@ -6,15 +6,16 @@ etkilenen kişilerin izin izdüşümü Keycloak'tan yeniden yazılır.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import CATALOG
+from hisar_core.resource_access import effective_groups
 from modules.platform.contract import User
-from modules.platform.domain.access import UserAccess, explain
+from modules.platform.domain.access import UserAccess, explain, resource_access
 from modules.platform.domain.roles import (
     TenantRole,
     check_permissions,
@@ -155,7 +156,12 @@ class RolesService:
         require_can_view(actor)
         async with self._scope(actor.tenant_id) as uow:
             slug, user = (await uow.tenants.get()).slug, await self._user(uow, user_id)
-        return explain(await self._roles.access_sources(slug, user.subject))
+        found = explain(await self._roles.access_sources(slug, user.subject))
+        # YT3: grup üzerinden kaynaklar — tabloları sahibi modüller okur (`GroupReferences`, B1)
+        groups = effective_groups(found.groups)
+        async with self._scope(actor.tenant_id) as uow:
+            records = [r for ref in uow.group_references for r in await ref.granted(groups)] if groups else []
+        return replace(found, resources=resource_access(found.groups, records))
 
     async def _get(self, slug: str, key: str) -> TenantRole:
         role = await self._roles.role(slug, role_name(key))

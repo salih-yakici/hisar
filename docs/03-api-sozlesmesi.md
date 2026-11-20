@@ -170,8 +170,14 @@ PUT    /settings/groups/{name}/roles {roles: [anahtar]} → Group (rolleri tam o
 GET    /settings/groups/{name}/sso               → GroupSso {available, claim, values, max_values, rules, max_conditions}  (sso.view)
 PUT    /settings/groups/{name}/sso {rules: [{conditions: [{claim, value}]}]} | {values: [ad]} → GroupSso  (sso.groups + groups.manage)
 
-GET    /users/{id}/access                        → {roles, groups, permissions}                 (roles.view)
+GET    /users/{id}/access                        → {roles, groups, permissions, resources}      (roles.view)
 ```
+
+- **Kaynaklar (YT3 adım 8):** `resources` = `[{kind: assistant|collection|installation|connection|voice, id, name,
+  level: use|view|edit|delete, via: [grup]}]` — kişinin grupları (üst yollarıyla açılmış) üzerinden kademe verilen
+  kayıtlar, kayıt başına grup üzerinden en yüksek kademe ve onu veren gruplar (kurulu ajanda `id` kısa ad). Modül
+  izniyle gelen erişim ve kullanır listesi boş (herkese açık) kayıtlar burada yok. Tabloları sahibi modüller okur
+  (`GroupReferences.granted`).
 
 - **Kaynak Keycloak** (YT.md §2): rol kurum realm'inde `hisar-portal` istemcisinin bileşik rolü. Sistem
   rolleri `rol:owner|admin|member` (`key` = `owner` …, `system: true`; kurum değiştiremez, silemez, gruba /
@@ -504,6 +510,7 @@ GET    /assistants                      → [AssistantOut | AssistantShowcaseOut
                                             vitrin: {id, slug, model_name, name, description, template_slug,
                                             template_name, verified, avatar, published_version, published_at,
                                             archived_at, voice, code_exec, access: "use"}
+                                            (`voice` / `code_exec` yayın sürümünden: sohbetin çalıştırdığı)
                                             tanım: vitrin + {definition, collection_ids, allowed_groups,
                                             view_groups?, edit_groups?, delete_groups?, ..., access: view|edit|delete}
 POST   /assistants  {template_slug?, name, collection_ids?, description?, definition?}  (admin) → 201
@@ -906,10 +913,10 @@ kendiliğinden `task` olur (başka kanal `tool_rule_invalid`). Değerlendirmede 
 - `test`: kaydetmeden dener; `draft` verilirse düzenlenen kural `draft_id`'nin sırasında (yeni kuralsa sonda) yer alır.
 - `GET /mcp/connections/{id}/tools` araç başına `input_schema` döner (kural düzenleyicisinde alan önerisi).
 
-**Bağımlılık uyarıları (ADR-049, owner/admin)**
+**Bağımlılık uyarıları (ADR-049; asistan başına `görür` kademesi, kurum geneli owner/admin)**
 
 ```
-GET /assistants/{id}/dependencies                → [{kind, severity: warning|info, target: draft|production|test|eval, subject, message, version?, case?}]
+GET /assistants/{id}/dependencies   (görür; kullanamayana 404, kullanana 403) → [{kind, severity: warning|info, target: draft|production|test|eval, subject, message, version?, case?}]
 GET /assistants/dependency-issues                → sorunlu asistanlar [{assistant_id, slug, name, warnings, infos}]
 GET /assistants/dependency-impact?connection=|skill=  → bunu kullanan asistanlar [{id, slug, name}] (silmeden önce)
 ```

@@ -61,3 +61,15 @@ async def test_count_sole_use_and_remove_by_path_prefix(app_engine, owner_engine
         assert groups == acl == ["satis"]
     async with tenant_session(sessions, other["tenant"]) as s:          # başka kiracı etkilenmedi
         assert await PgAssistantGroupRefs(s, other["tenant"]).count("departman/finans") == 2
+
+
+async def test_granted_lists_records_whose_levels_name_the_groups(app_engine, owner_engine):
+    """YT3 adım 8 (Erişim sekmesi › Kaynaklar): kademelerinden birinde etkin gruplardan biri geçen kayıtlar."""
+    ids = await _tenant(owner_engine)
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    async with tenant_session(sessions, ids["tenant"]) as s:
+        found = await PgAssistantGroupRefs(s, ids["tenant"]).granted(("departman",))
+        assert [(r.kind, r.id, r.grants.edit) for r in found] == [("assistant", str(ids["a1"]), ("departman",))]
+        cols = await PgCollectionGroupRefs(s, ids["tenant"]).granted(("satis",))
+        assert sorted(r.name for r in cols) == ["c1", "c2"] and cols[0].grants.allowed
+        assert await PgCollectionGroupRefs(s, ids["tenant"]).granted(()) == []

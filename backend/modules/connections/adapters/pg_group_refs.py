@@ -8,6 +8,8 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from hisar_core.resource_access import GrantedRecord, Grants
+
 _IN_TREE = "(g = :p OR starts_with(g, :pre))"
 _ANY = f"EXISTS (SELECT 1 FROM unnest(allowed_groups) g WHERE {_IN_TREE})"
 
@@ -38,3 +40,9 @@ class PgConnectionGroupRefs:
                SET allowed_groups = ARRAY(SELECT g FROM unnest(allowed_groups) g WHERE NOT {_IN_TREE})
              WHERE tenant_id = :t AND {_ANY}"""), self._params(path))
         return result.rowcount
+
+    async def granted(self, groups: tuple[str, ...]) -> list[GrantedRecord]:
+        rows = await self._s.execute(text("""
+            SELECT id::text AS id, name AS name, allowed_groups FROM mcp_connections
+             WHERE tenant_id = :t AND allowed_groups && :g ORDER BY name"""), {"t": self._t, "g": list(groups)})
+        return [GrantedRecord(self.kind, r.id, r.name, Grants(tuple(r.allowed_groups))) for r in rows]
