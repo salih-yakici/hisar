@@ -106,3 +106,29 @@ async def test_embed_settings_cannot_point_to_other_tenants_assistant(superuser_
                 await conn.execute(text("INSERT INTO assistant_embeds (tenant_id, assistant_id) VALUES (:a, :x)"),
                                    {"a": a, "x": asst_b})
         await conn.rollback()
+
+
+_CASCADE_FKS = text("""
+SELECT k.conrelid::regclass::text AS child, k.confrelid::regclass::text AS parent
+FROM pg_constraint k WHERE k.contype = 'f' AND k.confdeltype = 'c'
+  AND k.connamespace = 'public'::regnamespace""")
+_TENANT_TABLES = text("""
+SELECT c.table_name FROM information_schema.columns c
+JOIN information_schema.tables t USING (table_schema, table_name)
+WHERE c.table_schema = 'public' AND c.column_name = 'tenant_id' AND t.table_type = 'BASE TABLE'""")
+# Bilerek kurumla silinmeyen: denetim kaydı yalnızca eklenir (ANAYASA, security Z12); dizin kopyası tetikleyiciyle
+_NOT_CASCADED = {"audit_log", "tenant_directory"}
+
+
+async def test_every_tenant_table_is_deleted_with_its_tenant(superuser_engine):
+    """Kurum silinince satırı kalan tablo yok (göç 0103: evaluation'ın üç tablosu yetim kalıyordu). Kaskat doğrudan
+    `tenants` FK'sıyla ya da kurumla kaskatlanan bir üst tablo üzerinden."""
+    async with superuser_engine.connect() as conn:
+        edges = (await conn.execute(_CASCADE_FKS)).all()
+        tables = set((await conn.execute(_TENANT_TABLES)).scalars())
+    cascaded, changed = {"tenants"}, True
+    while changed:
+        new = {child for child, parent in edges if parent in cascaded} - cascaded
+        cascaded |= new
+        changed = bool(new)
+    assert sorted(tables - cascaded - _NOT_CASCADED) == []
