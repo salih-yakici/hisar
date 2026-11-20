@@ -13,7 +13,7 @@ from hisar_core.identity import Role
 from hisar_core.jobs import JobEvents
 from hisar_core.limits import Limit
 from hisar_core.org_token import realm_of_slug
-from modules.knowledge.contract import Collection, Document, DocumentStatus
+from modules.knowledge.contract import Collection, Document, DocumentStatus, acl_groups
 from modules.platform.contract import DirectoryEntry, Tenant, TenantStatus, User
 from modules.platform.domain.api_key import ApiKey
 from modules.platform.domain.login import IdentityClaims, LoginState, LogoutClaims, SessionToken
@@ -2010,21 +2010,27 @@ class _FakeCollections:
     def _taken(self, name, except_id=None):
         return any(c.tenant_id == self._t and c.name == name and c.id != except_id for c in self._w.collections.values())
 
-    async def create(self, name, description, groups, api_access=False):
+    async def create(self, name, description, groups, api_access=False, *, view=(), edit=(), delete=()):
         if self._taken(name):
             raise AppError("collection_name_taken", 409, "x")
-        c = Collection(uuid4(), self._t, name, description, tuple(groups), _now(), _now(), api_access=api_access)
+        c = Collection(uuid4(), self._t, name, description, tuple(groups), _now(), _now(), api_access=api_access,
+                       view_groups=tuple(view), edit_groups=tuple(edit), delete_groups=tuple(delete))
         self._w.collections[c.id] = c
         return c.id
 
-    async def update(self, collection_id, name, description, groups, api_access=None):
+    async def update(self, collection_id, name, description, groups, api_access=None, *, view=None, edit=None,
+                     delete=None):
         if self._taken(name, collection_id):
             raise AppError("collection_name_taken", 409, "x")
         c = self._w.collections[collection_id]
-        self._w.collections[collection_id] = replace(
+        c = replace(
             c, name=name, description=description, allowed_groups=tuple(groups), updated_at=_now(),
-            api_access=c.api_access if api_access is None else api_access)
-        self._w.chunk_acl[collection_id] = tuple(groups)
+            api_access=c.api_access if api_access is None else api_access,
+            view_groups=c.view_groups if view is None else tuple(view),
+            edit_groups=c.edit_groups if edit is None else tuple(edit),
+            delete_groups=c.delete_groups if delete is None else tuple(delete))
+        self._w.collections[collection_id] = c
+        self._w.chunk_acl[collection_id] = acl_groups(c)
 
     async def delete(self, collection_id):
         if (c := self._w.collections.get(collection_id)) and c.tenant_id == self._t:

@@ -130,7 +130,7 @@ async def test_queue_position_only_for_pending(svc, world, acme, col):
     b = (await _up(svc, acme, col, name="b.pdf")).document
     world.documents[a.id] = world.documents[a.id].__class__(**{**world.documents[a.id].__dict__,
                                                               "status": DocumentStatus.READY})
-    listed = {i.document.id: i.queue_position for i in await svc.list(_as(acme, Role.MEMBER), col.id)}
+    listed = {i.document.id: i.queue_position for i in await svc.list(_as(acme), col.id)}
     assert listed == {a.id: None, b.id: 2}
 
 

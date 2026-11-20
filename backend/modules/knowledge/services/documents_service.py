@@ -9,17 +9,16 @@ from hisar_core.archive import ArchiveTooLarge, bounds_from, check_archive
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
-from hisar_core.permissions import Perm
+from hisar_core.resource_access import Level
 from modules.knowledge.contract import (
     DocumentContent,
     DocumentStatus,
     ListedDocument,
     UploadResult,
     audit_actor,
-    can_view,
     clean_filename,
     ingest_job,
-    is_manager,
+    require_level,
 )
 from modules.knowledge.domain.collection import without_overlap
 from modules.knowledge.domain.documents.keys import document_prefix, object_key
@@ -51,9 +50,7 @@ class DocumentsService:
 
     async def list(self, actor: Principal, collection_id: UUID) -> list[ListedDocument]:
         async with self._scope(actor.tenant_id) as uow:
-            collection = await uow.collections.get(collection_id)
-            if collection is None or not can_view(actor, collection):
-                raise AppError("not_found", 404, "Koleksiyon bulunamadı")
+            require_level(actor, await uow.collections.get(collection_id), Level.VIEW)       # YT3: görür
             documents = await uow.documents.list(collection_id)
         pending = [(d.id, d.version) for d in documents if d.status is DocumentStatus.PENDING]
         try:
@@ -68,7 +65,6 @@ class DocumentsService:
 
     async def upload(self, actor: Principal, collection_id: UUID, raw_filename: str | None, file: BinaryIO,
                      size: int, idempotency_key: str | None) -> UploadResult:
-        actor.require(Perm.COLLECTIONS_MANAGE)
         filename = clean_filename(raw_filename)
         doc_type = detect(filename, file)
         if doc_type is None:
@@ -77,9 +73,7 @@ class DocumentsService:
         digest = sha256_of(file)
 
         async with self._scope(actor.tenant_id) as uow:
-            collection = await uow.collections.get(collection_id)
-            if collection is None or not can_view(actor, collection):
-                raise AppError("not_found", 404, "Koleksiyon bulunamadı")
+            require_level(actor, await uow.collections.get(collection_id), Level.EDIT)       # YT3: düzenler
             limits = await uow.effective_limits()
             if size > limits[Limit.DOCUMENT_MAX_BYTES]:
                 raise AppError("document_too_large", 413, f"Dosya en fazla {limits[Limit.DOCUMENT_MAX_BYTES]} bayt")
@@ -140,24 +134,23 @@ class DocumentsService:
         return UploadResult(document, replaced=existing is not None, unchanged=False)
 
     async def content(self, actor: Principal, document_id: UUID) -> DocumentContent:
-        """İndekslenmiş metin (başlık + sayfa). Koleksiyonu göremeyen için yok; member yalnızca kendi
-        gruplarının görebildiği parçaları görür — arama ve asistanla aynı kural."""
+        """İndekslenmiş metin (başlık + sayfa): `görür` kademesi (YT3). Doküman düzeyi ACL yok — parçalar
+        koleksiyonun kademelerini taşır, görebilen dokümanın tamamını görür."""
         async with self._scope(actor.tenant_id) as uow:
             document = await uow.documents.get(document_id)
             collection = await uow.collections.get(document.collection_id) if document else None
-            if document is None or collection is None or not can_view(actor, collection):
-                raise AppError("not_found", 404, "Doküman bulunamadı")
-            groups = None if is_manager(actor) else actor.groups
-            rows = await uow.documents.sections(document_id, groups, self._view_max + 1)
+            require_level(actor, collection, Level.VIEW, "Doküman")
+            assert document is not None
+            rows = await uow.documents.sections(document_id, None, self._view_max + 1)
         return DocumentContent(document, tuple(without_overlap(rows[:self._view_max])),
                                truncated=len(rows) > self._view_max)
 
     async def delete(self, actor: Principal, document_id: UUID) -> None:
-        actor.require(Perm.COLLECTIONS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             document = await uow.documents.get(document_id)
-            if document is None:
-                raise AppError("not_found", 404, "Doküman bulunamadı")
+            collection = await uow.collections.get(document.collection_id) if document else None
+            require_level(actor, collection, Level.EDIT, "Doküman")                         # YT3: düzenler
+            assert document is not None
             await uow.documents.delete(document_id)          # parçalar aynı işlemde: aramadan hemen çıkar
             await uow.audit.append("document.deleted", resource=str(document_id), actor_type=audit_actor(actor),
                                    detail={"by": actor.subject, "collection_id": str(document.collection_id),

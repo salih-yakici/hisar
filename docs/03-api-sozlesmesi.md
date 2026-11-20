@@ -234,34 +234,43 @@ GET    /users/{id}/access                        → {roles, groups, permissions
 ### Koleksiyonlar ve dokümanlar (1.3)
 
 ```
-GET    /collections                      → [{id, name, description, allowed_groups, document_count,
-                                              ready_count, failed_count, total_bytes, api_access, created_at,
-                                              updated_at}]
-POST   /collections   {name, description?, allowed_groups?, api_access?}      (admin) → 201
-PATCH  /collections/{id} {name?, description?, allowed_groups?, api_access?}  (admin) → 200
+GET    /collections                      → [{id, name, description, allowed_groups, access, view_groups?,
+                                              edit_groups?, delete_groups?, document_count, ready_count,
+                                              failed_count, total_bytes, api_access, created_at, updated_at}]
+POST   /collections   {name, description?, allowed_groups?, view_groups?, edit_groups?, delete_groups?,
+                       api_access?}                                 (manage) → 201
+PATCH  /collections/{id} {name?, description?, allowed_groups?, view_groups?, edit_groups?, delete_groups?,
+                          api_access?}          (düzenler; erişim alanları değişiyorsa manage) → 200
 DELETE /collections/{id}                                          (admin) → 204
 
-GET    /collections/{id}/documents       → [{id, filename, mime_type, size_bytes, version, status,
+GET    /collections/{id}/documents       (görür) → [{id, filename, mime_type, size_bytes, version, status,
                                               error, page_count, chunk_count, queue_position,
                                               created_at, updated_at}]
-POST   /collections/{id}/documents       (admin) multipart `file` → 202 {document, replaced, unchanged}
-GET    /documents/{id}/content           → {document, sections: [{heading_path, page_from, page_to, content}],
-                                              truncated}
-DELETE /documents/{id}                   (admin) → 204
+POST   /collections/{id}/documents       (düzenler) multipart `file` → 202 {document, replaced, unchanged}
+GET    /documents/{id}/content           (görür) → {document, sections: [{heading_path, page_from, page_to,
+                                              content}], truncated}
+DELETE /documents/{id}                   (düzenler) → 204
 
 POST   /collections/{id}/search {query, top_k?}   (1.4) → {chunks: [{content, document_id, filename,
                                               heading_path, page_from, page_to, score}]}
 POST   /collections/{id}/chat {messages}          (1.5) → {answer, sources, steps}
 ```
 
-- **Görünürlük:** owner/admin kiracının tüm koleksiyonlarını görür; member yalnızca
-  `allowed_groups` boş olanları veya grubu kesişenleri. Görmediği koleksiyon → 404.
+- **Kademeler (YT3, `hisar_core/resource_access.py`):** kullanır (`allowed_groups`; boş = herkes) ⊂ görür
+  (`view_groups`: doküman listesi ve içeriği) ⊂ düzenler (`edit_groups`: ad / açıklama, doküman yükleme ve silme)
+  ⊂ siler (`delete_groups`). Grup ağacında üst gruba verilen kademe alt gruba iner. Modül izni bütün koleksiyonları
+  kapsar: `knowledge.collections.manage` → düzenler, `content.view_all` → kullanır. Çıktıda kişinin kademesi
+  `access` (`use` | `view` | `edit` | `delete`); `view_groups` / `edit_groups` / `delete_groups` yalnızca erişimi
+  değiştirebilene (`manage`), diğerlerine `null`. Kullanamadığı koleksiyon → 404, kademesi yetmeyen → 403
+  `forbidden`. Kademe grupları ve `api_access` yalnızca `manage` ile değişir (değer aynıysa düzenleyen de formu
+  kaydeder). Her kademe en çok `resource_groups_max` grup.
 - **Doküman içeriği:** indekslenmiş metin (arama ve asistanın gördüğü hâli), parça sırasıyla; ham dosya
-  indirilmez. member yalnızca kendi gruplarının görebildiği parçaları alır. En çok
+  indirilmez. Doküman düzeyi ACL yok: görebilen dokümanın tamamını görür. En çok
   `document_view_max_sections` parça (yapılandırma); fazlasında `truncated: true`.
 - **Ad:** 1–80 karakter, kiracıda benzersiz (`collection_name_taken`); açıklama ≤ 500;
   `allowed_groups` kullanıcı gruplarıyla aynı kural (≤ 20, `^[a-z0-9][a-z0-9_-]{0,40}$`).
-  Gruplar değişince koleksiyonun tüm parçalarının `acl_groups`'u aynı işlemde güncellenir.
+  Gruplar değişince koleksiyonun tüm parçalarının `acl_groups`'u (kademelerin birleşimi; kullanır boşsa boş)
+  aynı işlemde güncellenir.
 - **Kısıtlar (docs/11):** `collections_per_tenant` (`collection_limit_reached`),
   `documents_per_collection` (`document_limit_reached`), `document_max_bytes`
   (`document_too_large`, 413 — gövde okunurken sınır aşılınca kesilir, tamamı belleğe

@@ -253,11 +253,9 @@ async def _tenant_context(uow) -> tuple[str, str, int]:
 
 
 def _assistant_groups(actor: Principal, collections: list[Collection]) -> tuple[str, ...]:
-    """Koleksiyon kuralıyla aynı: yönetici bağlı koleksiyonların tamamını görür; üye kendi gruplarıyla."""
-    if not is_manager(actor):
-        return actor.groups
-    extra = (g for c in collections for g in c.allowed_groups)
-    return tuple(dict.fromkeys((*actor.groups, *extra)))
+    """Koleksiyon kuralıyla aynı (`search_groups`): modül izni olan bağlı koleksiyonların tamamını görür; diğerleri
+    kendi gruplarıyla."""
+    return tuple(dict.fromkeys((*actor.groups, *(g for c in collections for g in search_groups(actor, c)))))
 
 
 async def _approved_mcp(uow) -> frozenset[str]:

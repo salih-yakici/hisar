@@ -3778,6 +3778,21 @@
             "title": "Api Access",
             "type": "boolean"
           },
+          "delete_groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delete Groups"
+          },
           "description": {
             "anyOf": [
               {
@@ -3790,11 +3805,41 @@
             ],
             "title": "Description"
           },
+          "edit_groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edit Groups"
+          },
           "name": {
             "maxLength": 80,
             "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "view_groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "View Groups"
           }
         },
         "required": [
@@ -3805,6 +3850,16 @@
       },
       "CollectionOut": {
         "properties": {
+          "access": {
+            "enum": [
+              "use",
+              "view",
+              "edit",
+              "delete"
+            ],
+            "title": "Access",
+            "type": "string"
+          },
           "allowed_groups": {
             "items": {
               "type": "string"
@@ -3821,6 +3876,20 @@
             "title": "Created At",
             "type": "string"
           },
+          "delete_groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delete Groups"
+          },
           "description": {
             "anyOf": [
               {
@@ -3835,6 +3904,20 @@
           "document_count": {
             "title": "Document Count",
             "type": "integer"
+          },
+          "edit_groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edit Groups"
           },
           "failed_count": {
             "title": "Failed Count",
@@ -3861,6 +3944,20 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "view_groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "View Groups"
           }
         },
         "required": [
@@ -3868,6 +3965,7 @@
           "name",
           "description",
           "allowed_groups",
+          "access",
           "document_count",
           "ready_count",
           "failed_count",
@@ -3907,6 +4005,21 @@
             ],
             "title": "Api Access"
           },
+          "delete_groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delete Groups"
+          },
           "description": {
             "anyOf": [
               {
@@ -3918,6 +4031,21 @@
               }
             ],
             "title": "Description"
+          },
+          "edit_groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edit Groups"
           },
           "name": {
             "anyOf": [
@@ -3931,6 +4059,21 @@
               }
             ],
             "title": "Name"
+          },
+          "view_groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "View Groups"
           }
         },
         "title": "CollectionUpdateIn",
@@ -18236,6 +18379,7 @@
         "summary": "Delete"
       },
       "patch": {
+        "description": "Ad / açıklama `düzenler` kademesiyle; kademe grupları ve genel API yalnızca modül izniyle (YT3).",
         "operationId": "update_collections__collection_id__patch",
         "parameters": [
           {

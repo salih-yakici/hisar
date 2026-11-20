@@ -1,28 +1,23 @@
-"""knowledge sözleşmesi (ANAYASA §2, B2; HS, M2): koleksiyon, doküman, arama.
-
-M2: koleksiyon / doküman tipleri, erişim kuralları ve portalın kullandığı servis sözleşmeleri (`Collections`,
-`Documents`, `CollectionSearch`) burada; uygulamaları modülün `services/`'inde. Portalın kiracı işlemine tablolar
-`KnowledgeTablesFor` ile bağlanır (SQL modülün adaptörlerinde).
-
-Olaylar FK yerine (HS adım 3, K2): tüketiciler kendi tablolarındaki bağı kendileri temizler (B1, B4).
-Okuma sözleşmesi `Library`: harness'in koleksiyon ve dokümanları okuduğu tek yol (HS 4a); evaluation'ın soru
-önerisi pasajları (H19).
-"""
+"""knowledge sözleşmesi — iş, olay, okuma sözleşmesi, tablolar ve servis sözleşmeleri."""
 from __future__ import annotations
 
-import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
-from enum import StrEnum
 from typing import Any, BinaryIO, ClassVar, Protocol
 from uuid import UUID
 
-from hisar_core.errors import AppError
-from hisar_core.identity import Actor, Principal
+from hisar_core.identity import Principal
 from hisar_core.jobs import Job
-from hisar_core.permissions import Perm
-from hisar_core.resource_access import Grants, GroupReferences, Level, level
+from hisar_core.resource_access import GroupReferences
+from modules.knowledge.contract.records import (
+    Collection,
+    Document,
+    DocumentContent,
+    DocumentSection,
+    ListedDocument,
+    SearchHit,
+    UploadResult,
+)
 
 # --- İndeksleme işi (ANAYASA §5, §8; H17): portal-api kuyruğa koyar, ingest-worker yürütür ----------------------
 # İş kimliği deterministik: aynı sürüm iki kez kuyruğa girmez. Kuyruk kiracı başına bölümlü: bir kurumun toplu
@@ -136,140 +131,6 @@ class Library(Protocol):
         ...
 
 
-# --- Koleksiyon ve doküman (docs/03 › Koleksiyonlar ve dokümanlar) ---------------------------------------------
-FILENAME_MAX = 200
-
-
-class DocumentStatus(StrEnum):
-    PENDING = "pending"
-    PROCESSING = "processing"
-    READY = "ready"
-    FAILED = "failed"
-
-
-@dataclass(frozen=True)
-class Collection:
-    id: UUID
-    tenant_id: UUID
-    name: str
-    description: str | None
-    allowed_groups: tuple[str, ...]
-    created_at: datetime
-    updated_at: datetime
-    document_count: int = 0
-    ready_count: int = 0
-    total_bytes: int = 0
-    failed_count: int = 0          # kalıcı hata (taranmış PDF vb.) — "işleniyor" sayılmaz
-    api_access: bool = False       # genel API (M2, K1 a): müşterinin API anahtarı görür; varsayılan kapalı
-
-
-@dataclass(frozen=True)
-class Document:
-    id: UUID
-    tenant_id: UUID
-    collection_id: UUID
-    filename: str
-    mime_type: str
-    object_key: str
-    size_bytes: int
-    sha256: str
-    version: int
-    status: DocumentStatus
-    error: str | None
-    page_count: int | None
-    chunk_count: int
-    created_at: datetime
-    updated_at: datetime
-
-
-@dataclass(frozen=True)
-class DocumentSection:
-    """Dokümanın indekslenmiş bir parçası (başlık yolu + sayfa + metin), okuma görünümü için."""
-    heading_path: tuple[str, ...]
-    page_from: int | None
-    page_to: int | None
-    content: str
-
-
-@dataclass(frozen=True)
-class DocumentContent:
-    document: Document
-    sections: tuple[DocumentSection, ...]
-    truncated: bool
-
-
-@dataclass(frozen=True)
-class SearchHit:
-    """Bulunan parça: içerik ve kaynağı (docs/06 › Bağlam derleme biçimi)."""
-    content: str
-    document_id: UUID
-    filename: str
-    heading_path: tuple[str, ...]
-    page_from: int | None
-    page_to: int | None
-    score: float
-
-
-@dataclass(frozen=True)
-class UploadResult:
-    document: Document
-    replaced: bool
-    unchanged: bool
-
-
-@dataclass(frozen=True)
-class ListedDocument:
-    document: Document
-    queue_position: int | None
-
-
-# --- Erişim kuralları (saf; konuşma ve harness de kullanır) -----------------------------------------------------
-
-
-def is_manager(principal: Principal) -> bool:
-    return principal.can(Perm.CONTENT_VIEW_ALL)
-
-
-def can_view(principal: Principal, collection: Collection) -> bool:
-    """Koleksiyonu kim kullanabilir (YT3 kademe kuralı `hisar_core.resource_access`): `content.view_all` hepsini;
-    diğerleri kullanır listesi boşsa ya da (etkin) grubu kesişirse."""
-    module = Level.USE if is_manager(principal) else None
-    return level(principal.groups, Grants(collection.allowed_groups), module) is not None
-
-
-def search_groups(principal: Principal, collection: Collection) -> tuple[str, ...]:
-    """Aramada rag-service'e giden gruplar. owner/admin koleksiyonun tüm dokümanlarını zaten görür
-    (doküman listesi); aramada da aynısını görsün diye koleksiyonun grupları eklenir. member yalnızca kendi
-    gruplarıyla arar — asistanın ona vereceği cevabın kaynağı da bu olur."""
-    if is_manager(principal):
-        return tuple(dict.fromkeys((*principal.groups, *collection.allowed_groups)))
-    return principal.groups
-
-
-def audit_actor(principal: Principal) -> str:
-    """Denetim kaydının `actor_type`'ı (audit_log kısıtı: user | assistant | system): API anahtarı → system,
-    kim olduğu `detail.by`'da (agent-service'in API işlemleriyle aynı)."""
-    return "user" if principal.actor is Actor.USER else "system"
-
-
-def api_visible(collection: Collection) -> bool:
-    """Genel RAG API'si (M2, K1 a): müşterinin API anahtarının kullanıcısı / grubu yok — yalnızca API'ye açık ve
-    erişim grubu olmayan koleksiyon görünür (grup ACL'si delinmez; adları bile dönmez)."""
-    return collection.api_access and not collection.allowed_groups
-
-
-def clean_filename(raw: str | None) -> str:
-    """Yalnızca görüntü adı (anahtar değil): yol parçaları ve kontrol karakterleri atılır (doküman ve sohbet eki)."""
-    name = unicodedata.normalize("NFC", (raw or "").replace("\\", "/").rsplit("/", 1)[-1])
-    name = "".join(ch for ch in name if unicodedata.category(ch)[0] != "C").strip()
-    if not name or name in (".", ".."):
-        raise AppError("validation_error", 422, "Dosya adı geçersiz")
-    if len(name) > FILENAME_MAX:
-        stem, dot, ext = name.rpartition(".")
-        name = (stem[: FILENAME_MAX - len(ext) - 1] + dot + ext) if dot else name[:FILENAME_MAX]
-    return name
-
-
 # --- Tablolar: portalın kiracı işlemine bağlanır (SQL modülde) ---------------------------------------------------
 
 
@@ -285,10 +146,15 @@ class CollectionRepository(Protocol):
     async def count(self) -> int: ...
 
     async def create(self, name: str, description: str | None, groups: tuple[str, ...],
-                     api_access: bool = False) -> UUID: ...
+                     api_access: bool = False, *, view: tuple[str, ...] = (), edit: tuple[str, ...] = (),
+                     delete: tuple[str, ...] = ()) -> UUID: ...
 
     async def update(self, collection_id: UUID, name: str, description: str | None,
-                     groups: tuple[str, ...], api_access: bool | None = None) -> None: ...
+                     groups: tuple[str, ...], api_access: bool | None = None, *,
+                     view: tuple[str, ...] | None = None, edit: tuple[str, ...] | None = None,
+                     delete: tuple[str, ...] | None = None) -> None:
+        """Kademe None → değişmez. Parça ACL'i (`acl_groups`) aynı işlemde yenilenir."""
+        ...
 
     async def delete(self, collection_id: UUID) -> None: ...
 
@@ -329,6 +195,14 @@ KnowledgeTablesFor = Callable[[Any, UUID], KnowledgeTables]
 # --- Servis sözleşmeleri (portal router'ları ve genel API çağırır) ---------------------------------------------
 
 
+@dataclass(frozen=True)
+class LevelGroups:
+    """Görür / düzenler / siler grupları (YT3); None → değişmez."""
+    view: list[str] | None = None
+    edit: list[str] | None = None
+    delete: list[str] | None = None
+
+
 class Collections(Protocol):
     """member yalnızca görebildiğini görür; görmediği → 404 (varlık sızmaz)."""
 
@@ -337,10 +211,12 @@ class Collections(Protocol):
     async def get(self, actor: Principal, collection_id: UUID) -> Collection: ...
 
     async def create(self, actor: Principal, name: str, description: str | None, groups: list[str],
-                     api_access: bool = False) -> Collection: ...
+                     api_access: bool = False, levels: LevelGroups | None = None) -> Collection: ...
 
     async def update(self, actor: Principal, collection_id: UUID, name: str | None, description: str | None,
-                     groups: list[str] | None, *, description_set: bool, api_access: bool | None = None) -> Collection:
+                     groups: list[str] | None, *, description_set: bool, api_access: bool | None = None,
+                     levels: LevelGroups | None = None) -> Collection:
+        """Ad / açıklama `düzenler`; kademe grupları ve genel API yalnızca modül izni (değişiyorsa)."""
         ...
 
     async def delete(self, actor: Principal, collection_id: UUID) -> None: ...

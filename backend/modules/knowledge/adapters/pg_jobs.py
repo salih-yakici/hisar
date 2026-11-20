@@ -10,6 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
+from hisar_core.resource_access import Grants, use_groups
 from modules.knowledge.adapters.pg_vector_index import PgVectorIndex
 from modules.knowledge.ports import ClaimedDocument
 from modules.platform.contract import AuditLogFor
@@ -27,16 +28,18 @@ class PgDocumentJobs:
               FROM collections c
              WHERE d.tenant_id = :t AND d.id = :id AND d.version = :v AND d.status = 'pending'
                AND c.tenant_id = d.tenant_id AND c.id = d.collection_id
-         RETURNING d.id, d.collection_id, d.filename, d.object_key, d.version, c.allowed_groups, d.attempts
+         RETURNING d.id, d.collection_id, d.filename, d.object_key, d.version, d.attempts,
+                   c.allowed_groups, c.view_groups, c.edit_groups, c.delete_groups
         """), {"t": self._t, "id": document_id, "v": version})).first()
         if row is None:
             return None
         return ClaimedDocument(row.id, row.collection_id, row.filename, row.object_key, row.version,
-                               tuple(row.allowed_groups), row.attempts)
+                               _acl(row), row.attempts)
 
     async def claimed(self, document_id: UUID, version: int) -> ClaimedDocument | None:
         row = (await self._s.execute(text("""
-            SELECT d.id, d.collection_id, d.filename, d.object_key, d.version, c.allowed_groups, d.attempts
+            SELECT d.id, d.collection_id, d.filename, d.object_key, d.version, d.attempts,
+                   c.allowed_groups, c.view_groups, c.edit_groups, c.delete_groups
               FROM documents d
               JOIN collections c ON c.tenant_id = d.tenant_id AND c.id = d.collection_id
              WHERE d.tenant_id = :t AND d.id = :id AND d.version = :v AND d.status = 'processing'
@@ -44,17 +47,18 @@ class PgDocumentJobs:
         if row is None:
             return None
         return ClaimedDocument(row.id, row.collection_id, row.filename, row.object_key, row.version,
-                               tuple(row.allowed_groups), row.attempts)
+                               _acl(row), row.attempts)
 
     async def lock_processing(self, doc: ClaimedDocument) -> tuple[str, ...] | None:
         state = (await self._s.execute(text("""
-            SELECT d.version, d.status, c.allowed_groups FROM documents d
+            SELECT d.version, d.status, c.allowed_groups, c.view_groups, c.edit_groups, c.delete_groups
+              FROM documents d
               JOIN collections c ON c.tenant_id = d.tenant_id AND c.id = d.collection_id
              WHERE d.tenant_id = :t AND d.id = :id FOR UPDATE OF d
         """), {"t": self._t, "id": doc.id})).first()
         if state is None or state.version != doc.version or state.status != "processing":
             return None
-        return tuple(state.allowed_groups)
+        return _acl(state)
 
     async def mark_ready(self, doc: ClaimedDocument, page_count: int | None, chunk_count: int) -> None:
         await self._s.execute(text("""
@@ -80,6 +84,12 @@ class PgDocumentJobs:
 
     async def _audit(self, action: str, document_id: UUID, detail: dict) -> None:
         await self._log.append(action, str(document_id), detail)
+
+
+def _acl(row) -> tuple[str, ...]:
+    """Parça ACL'i = koleksiyonu kullanabilen grupların birleşimi (YT3 §4); kullanır boşsa boş."""
+    return use_groups(Grants(tuple(row.allowed_groups), tuple(row.view_groups), tuple(row.edit_groups),
+                             tuple(row.delete_groups)))
 
 
 class PgTenantJobScope:

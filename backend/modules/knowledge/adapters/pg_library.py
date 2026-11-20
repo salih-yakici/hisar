@@ -7,9 +7,12 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
+from hisar_core.resource_access import Grants, use_groups
 from modules.knowledge.contract import DocumentInfo, DocumentText, Passage
 
-_COLLECTION_ACL = "(cardinality(c.allowed_groups) = 0 OR c.allowed_groups && CAST(:groups AS text[]))"
+# Kullanır listesi boşsa herkes; doluysa kullanır ∪ görür ∪ düzenler ∪ siler (YT3 kademe kuralı, parça ACL'iyle aynı)
+_COLLECTION_ACL = ("(cardinality(c.allowed_groups) = 0 OR (c.allowed_groups || c.view_groups || c.edit_groups "
+                   "|| c.delete_groups) && CAST(:groups AS text[]))")
 
 _VISIBLE = text(f"""
     SELECT c.id FROM collections c
@@ -19,7 +22,7 @@ _VISIBLE = text(f"""
 """)
 
 _GRANTS = text("""
-    SELECT c.id, c.allowed_groups FROM collections c
+    SELECT c.id, c.allowed_groups, c.view_groups, c.edit_groups, c.delete_groups FROM collections c
      WHERE c.tenant_id = :t AND c.id = ANY(CAST(:ids AS uuid[]))
      ORDER BY c.name
 """)
@@ -78,7 +81,9 @@ class PgLibrary:
             return (), ()
         async with tenant_session(self._sessions, tenant_id) as s:
             rows = (await s.execute(_GRANTS, {"t": tenant_id, "ids": list(collection_ids)})).all()
-        return tuple(r.id for r in rows), tuple(dict.fromkeys(g for r in rows for g in r.allowed_groups))
+        return tuple(r.id for r in rows), tuple(dict.fromkeys(
+            g for r in rows for g in use_groups(Grants(tuple(r.allowed_groups), tuple(r.view_groups),
+                                                       tuple(r.edit_groups), tuple(r.delete_groups)))))
 
     async def collection_names(self, tenant_id: UUID, collection_ids: tuple[UUID, ...]) -> tuple[str, ...]:
         if not collection_ids:

@@ -1238,7 +1238,10 @@ export interface paths {
         delete: operations["delete_collections__collection_id__delete"];
         options?: never;
         head?: never;
-        /** Update */
+        /**
+         * Update
+         * @description Ad / açıklama `düzenler` kademesiyle; kademe grupları ve genel API yalnızca modül izniyle (YT3).
+         */
         patch: operations["update_collections__collection_id__patch"];
         trace?: never;
     };
@@ -5688,13 +5691,24 @@ export interface components {
              * @default false
              */
             api_access: boolean;
+            /** Delete Groups */
+            delete_groups?: string[] | null;
             /** Description */
             description?: string | null;
+            /** Edit Groups */
+            edit_groups?: string[] | null;
             /** Name */
             name: string;
+            /** View Groups */
+            view_groups?: string[] | null;
         };
         /** CollectionOut */
         CollectionOut: {
+            /**
+             * Access
+             * @enum {string}
+             */
+            access: "use" | "view" | "edit" | "delete";
             /** Allowed Groups */
             allowed_groups: string[];
             /** Api Access */
@@ -5704,10 +5718,14 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Delete Groups */
+            delete_groups?: string[] | null;
             /** Description */
             description: string | null;
             /** Document Count */
             document_count: number;
+            /** Edit Groups */
+            edit_groups?: string[] | null;
             /** Failed Count */
             failed_count: number;
             /**
@@ -5726,6 +5744,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** View Groups */
+            view_groups?: string[] | null;
         };
         /** CollectionUpdateIn */
         CollectionUpdateIn: {
@@ -5733,10 +5753,16 @@ export interface components {
             allowed_groups?: string[] | null;
             /** Api Access */
             api_access?: boolean | null;
+            /** Delete Groups */
+            delete_groups?: string[] | null;
             /** Description */
             description?: string | null;
+            /** Edit Groups */
+            edit_groups?: string[] | null;
             /** Name */
             name?: string | null;
+            /** View Groups */
+            view_groups?: string[] | null;
         };
         /** ConfigIn */
         ConfigIn: {

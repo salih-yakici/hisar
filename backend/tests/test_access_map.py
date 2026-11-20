@@ -59,3 +59,13 @@ def test_member_keeps_todays_member_routes():
     for key in ("POST /chat/stream", "GET /assistants", "POST /tasks", "POST /voice/speech", "GET /memory",
                 "POST /mcp/oauth/start", "GET /collections", "GET /models"):
         assert key not in closed, key
+
+
+def test_resource_level_routes_are_gated_by_module_view_only():
+    """YT3 §4: kaynak kademeli uçlar adıyla listede; kapıda yalnızca modülün görme izni (karar serviste)."""
+    from apps.portal_api.api.platform.access_map import RESOURCE_LEVEL
+    from hisar_core.permissions import Perm
+
+    assert ACCESS.keys() >= RESOURCE_LEVEL
+    views = {Perm.COLLECTIONS_VIEW, Perm.ASSISTANTS_VIEW}
+    assert {k: v for k, v in ACCESS.items() if k in RESOURCE_LEVEL and not (len(v) == 1 and v[0] in views)} == {}

@@ -1,8 +1,12 @@
 """knowledge router'larının şemaları (M6 adım 6; ortak olanlar `apps/portal_api/api/schemas.py`)."""
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
+
+Access = Literal["use", "view", "edit", "delete"]
+_GROUPS = Field(default=None, max_length=200)          # kademe başına; sınır resource_groups_max (serviste)
 
 
 class CollectionOut(BaseModel):
@@ -10,6 +14,11 @@ class CollectionOut(BaseModel):
     name: str
     description: str | None
     allowed_groups: list[str]
+    access: Access                       # YT3: kişinin kademesi (düğmeler buna göre; rol adına bakılmaz)
+    # Yalnızca erişimi değiştirebilene (knowledge.collections.manage); diğerlerine null
+    view_groups: list[str] | None = None
+    edit_groups: list[str] | None = None
+    delete_groups: list[str] | None = None
     document_count: int
     ready_count: int
     failed_count: int
@@ -23,6 +32,9 @@ class CollectionCreateIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     description: str | None = Field(default=None, max_length=500)
     allowed_groups: list[str] = Field(default_factory=list, max_length=200)
+    view_groups: list[str] | None = _GROUPS
+    edit_groups: list[str] | None = _GROUPS
+    delete_groups: list[str] | None = _GROUPS
     api_access: bool = False
 
 
@@ -30,6 +42,9 @@ class CollectionUpdateIn(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=80)
     description: str | None = Field(default=None, max_length=500)
     allowed_groups: list[str] | None = Field(default=None, max_length=200)
+    view_groups: list[str] | None = _GROUPS
+    edit_groups: list[str] | None = _GROUPS
+    delete_groups: list[str] | None = _GROUPS
     api_access: bool | None = None
 
 

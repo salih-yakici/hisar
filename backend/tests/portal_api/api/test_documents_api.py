@@ -112,10 +112,16 @@ async def test_document_content_sections_follow_group_rules(client, idp, world, 
     body = (await client.get(f"/documents/{doc['id']}/content")).json()
     assert len(body["sections"]) == 1 and body["truncated"] is True
     monkeypatch.undo()
-    world.add_user(t, "u-uye", role=Role.MEMBER)                                   # grup dışı üye
+    assert (await client.patch(f"/collections/{col['id']}", json={"view_groups": ["ik/uzman"]},
+                               headers=CSRF)).status_code == 200
+    world.add_user(t, "u-uye", role=Role.MEMBER)                                   # YT3: kullanır, görmez
     await sign_in(client, idp, claims("u-uye"))
+    r = await client.get(f"/documents/{doc['id']}/content")
+    assert (r.status_code, r.json()["error"]["code"]) == (403, "forbidden")
+    world.add_user(t, "u-uzman", role=Role.MEMBER, groups=("ik/uzman",))           # görür: dokümanın tamamı
+    await sign_in(client, idp, claims("u-uzman"))
     body = (await client.get(f"/documents/{doc['id']}/content")).json()
-    assert [s["content"] for s in body["sections"]] == ["On dört gün."]
+    assert [s["content"] for s in body["sections"]] == ["On dört gün.", "Gizli tablo."]
     assert (await client.get("/documents/00000000-0000-0000-0000-000000000000/content")).status_code == 404
 
 

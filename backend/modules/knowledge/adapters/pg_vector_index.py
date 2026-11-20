@@ -23,7 +23,8 @@ _FROM = """
 _WHERE = """
    WHERE c.tenant_id = :t AND col.tenant_id = :t
      AND c.collection_id = ANY(:cids) AND c.is_active
-     AND (cardinality(col.allowed_groups) = 0 OR col.allowed_groups && CAST(:groups AS text[]))
+     AND (cardinality(col.allowed_groups) = 0
+          OR (col.allowed_groups || col.view_groups || col.edit_groups || col.delete_groups) && CAST(:groups AS text[]))
      AND (cardinality(c.acl_groups) = 0 OR c.acl_groups && CAST(:groups AS text[]))
 """
 

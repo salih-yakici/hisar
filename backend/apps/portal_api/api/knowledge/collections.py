@@ -18,38 +18,57 @@ from apps.portal_api.wiring.conversations import get_chat_service, get_conversat
 from apps.portal_api.wiring.knowledge import get_collections_service, get_search_service
 from hisar_core.identity import Principal
 from modules.conversations.contract import Chat, ChatMessage, Conversations, Target
-from modules.knowledge.contract import Collection, Collections, CollectionSearch
+from modules.knowledge.contract import (
+    Collection,
+    Collections,
+    CollectionSearch,
+    LevelGroups,
+    access_level,
+    can_change_access,
+)
 
 router = APIRouter(prefix="/collections")
 
 
-def collection_out(c: Collection) -> CollectionOut:
+def collection_out(c: Collection, principal: Principal) -> CollectionOut:
+    level = access_level(principal, c)
+    assert level is not None                     # servis yalnızca kullanabildiğini döner
+    groups = can_change_access(principal)        # kademe grupları yalnızca erişimi değiştirebilene
     return CollectionOut(id=c.id, name=c.name, description=c.description, allowed_groups=list(c.allowed_groups),
+                         access=level.name.lower(),  # type: ignore[arg-type]
+                         view_groups=list(c.view_groups) if groups else None,
+                         edit_groups=list(c.edit_groups) if groups else None,
+                         delete_groups=list(c.delete_groups) if groups else None,
                          document_count=c.document_count, ready_count=c.ready_count, failed_count=c.failed_count,
                          total_bytes=c.total_bytes, api_access=c.api_access,
                          created_at=c.created_at, updated_at=c.updated_at)
 
 
+def _levels(body: CollectionCreateIn | CollectionUpdateIn) -> LevelGroups:
+    return LevelGroups(body.view_groups, body.edit_groups, body.delete_groups)
+
+
 @router.get("", response_model=list[CollectionOut])
 async def list_collections(principal: Principal = Depends(current_principal),
                            svc: Collections = Depends(get_collections_service)):
-    return [collection_out(c) for c in await svc.list(principal)]
+    return [collection_out(c, principal) for c in await svc.list(principal)]
 
 
 @router.post("", response_model=CollectionOut, status_code=201)
 async def create(body: CollectionCreateIn, principal: Principal = Depends(current_principal),
                  svc: Collections = Depends(get_collections_service)):
     return collection_out(await svc.create(principal, body.name, body.description, body.allowed_groups,
-                                           body.api_access))
+                                           body.api_access, _levels(body)), principal)
 
 
 @router.patch("/{collection_id}", response_model=CollectionOut)
 async def update(collection_id: UUID, body: CollectionUpdateIn, principal: Principal = Depends(current_principal),
                  svc: Collections = Depends(get_collections_service)):
+    """Ad / açıklama `düzenler` kademesiyle; kademe grupları ve genel API yalnızca modül izniyle (YT3)."""
     return collection_out(await svc.update(
         principal, collection_id, body.name, body.description, body.allowed_groups,
-        description_set="description" in body.model_fields_set, api_access=body.api_access,
-    ))
+        description_set="description" in body.model_fields_set, api_access=body.api_access, levels=_levels(body),
+    ), principal)
 
 
 @router.delete("/{collection_id}", status_code=204)

@@ -95,11 +95,11 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "GET /collections": (Perm.COLLECTIONS_VIEW,),
     "POST /collections": (Perm.COLLECTIONS_MANAGE,),
     "DELETE /collections/{collection_id}": (Perm.COLLECTIONS_MANAGE,),
-    "PATCH /collections/{collection_id}": (Perm.COLLECTIONS_MANAGE,),
+    "PATCH /collections/{collection_id}": (Perm.COLLECTIONS_VIEW,),   # YT3: düzenler / erişim serviste
     "POST /collections/{collection_id}/chat": (Perm.CHAT_USE,),
     "POST /collections/{collection_id}/chat/stream": (Perm.CHAT_USE,),
     "GET /collections/{collection_id}/documents": (Perm.COLLECTIONS_VIEW,),
-    "POST /collections/{collection_id}/documents": (Perm.COLLECTIONS_MANAGE,),
+    "POST /collections/{collection_id}/documents": (Perm.COLLECTIONS_VIEW,),   # YT3: düzenler serviste
     "POST /collections/{collection_id}/search": (Perm.COLLECTIONS_VIEW,),
     # /conversations
     "DELETE /conversations": (Perm.CHAT_USE,),
@@ -109,7 +109,7 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "DELETE /conversations/{conversation_id}/messages/{seq}/feedback": (Perm.CHAT_USE,),
     "PUT /conversations/{conversation_id}/messages/{seq}/feedback": (Perm.CHAT_USE,),
     # /documents
-    "DELETE /documents/{document_id}": (Perm.COLLECTIONS_MANAGE,),
+    "DELETE /documents/{document_id}": (Perm.COLLECTIONS_VIEW,),     # YT3: düzenler serviste
     "GET /documents/{document_id}/content": (Perm.COLLECTIONS_VIEW,),
     # /files
     "GET /files/{file_id}": (Perm.CHAT_USE,),
@@ -315,3 +315,13 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "POST /voice/transcriptions": (Perm.VOICE_USE,),
     "GET /voice/voices": (Perm.VOICE_USE,),
 }
+
+# Kaynak kademeli uçlar (YT3 §4): kapıda modülün `*.view` izni durur, kaynak başına karar serviste — kullanamıyorsa
+# 404 (varlık sızmaz), kullanıp kademesi yetmiyorsa 403. Oluşturma ve erişim değiştirme `*.manage`'da kalır.
+RESOURCE_LEVEL: frozenset[str] = frozenset({
+    "PATCH /collections/{collection_id}",
+    "GET /collections/{collection_id}/documents",
+    "POST /collections/{collection_id}/documents",
+    "GET /documents/{document_id}/content",
+    "DELETE /documents/{document_id}",
+})

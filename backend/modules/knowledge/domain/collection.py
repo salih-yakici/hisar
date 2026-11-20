@@ -1,5 +1,5 @@
 """Koleksiyon ve doküman kuralları — saf (docs/03 › Koleksiyonlar ve dokümanlar). Tipler ve erişim kuralları
-sözleşmede (`modules/knowledge/contract.py`)."""
+sözleşmede (`modules/knowledge/contract/`)."""
 from __future__ import annotations
 
 import unicodedata

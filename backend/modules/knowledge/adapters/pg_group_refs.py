@@ -8,6 +8,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from hisar_core.resource_access import Grants, use_groups
 from modules.knowledge.adapters.pg_vector_index import PgVectorIndex
 
 _IN_TREE = "(g = :p OR starts_with(g, :pre))"
@@ -43,8 +44,9 @@ class PgCollectionGroupRefs:
         columns = ", ".join(_drop(c) for c in ("allowed_groups", "view_groups", "edit_groups", "delete_groups"))
         changed = (await self._s.execute(text(f"""
             UPDATE collections SET {columns}, updated_at = now() WHERE tenant_id = :t AND {_ANY}
-            RETURNING id, allowed_groups"""), self._params(path))).all()
+            RETURNING id, allowed_groups, view_groups, edit_groups, delete_groups"""), self._params(path))).all()
         index = PgVectorIndex(self._s, self._t)       # parça süzgeci koleksiyon güncellemesindeki gibi port üzerinden
         for row in changed:
-            await index.set_acl(row.id, tuple(row.allowed_groups))
+            await index.set_acl(row.id, use_groups(Grants(tuple(row.allowed_groups), tuple(row.view_groups),
+                                                          tuple(row.edit_groups), tuple(row.delete_groups))))
         return len(changed)
