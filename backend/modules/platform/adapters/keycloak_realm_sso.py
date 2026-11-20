@@ -11,14 +11,16 @@ from __future__ import annotations
 from hisar_core.errors import AppError
 from modules.platform.adapters.keycloak_realm_users import realm_of
 from modules.platform.adapters.keycloak_realms import KeycloakRealms
-from modules.platform.domain.sso import (
-    GROUP_CLAIM_KEY,
+from modules.platform.domain.sso import GROUP_CLAIM_KEY, idp_alias
+from modules.platform.domain.sso_groups import (
     SsoLink,
+    SsoRule,
     group_mappers,
     group_rules,
-    idp_alias,
     is_group_mapper,
+    relink,
     sso_link,
+    value_rules,
 )
 
 
@@ -52,9 +54,13 @@ class KeycloakRealmSso:
             await self._call(slug, "POST", "/identity-provider/instances", json=representation)
         existing = (await self._call(slug, "GET", f"{path}/mappers")).json()
         link = sso_link(representation)
+        before = sso_link(current.json()) if current.status_code == 200 else None
+        # Grup talebi değiştiyse onun koşulları yeni talebe geçer; başka özniteliklerin koşulları aynen (YT3 K5)
+        rules = {g: relink(r, before.claim if before else None, link.claim)
+                 for g, r in group_rules(existing).items()} if link else {}
         for m in existing:
             await self._call(slug, "DELETE", f"{path}/mappers/{m['id']}", ok=(204, 404))
-        for m in mappers + (group_mappers(alias, link, group_rules(existing)) if link else []):
+        for m in mappers + (group_mappers(alias, link, rules) if link else []):
             await self._call(slug, "POST", f"{path}/mappers", json=m)
 
     async def migrate_group_map(self, slug: str, link: SsoLink, legacy: dict[str, str]) -> list[str]:
@@ -77,18 +83,19 @@ class KeycloakRealmSso:
                 await self._call(slug, "DELETE", f"{path}/mappers/{m['id']}", ok=(204, 404))
                 changes.append("SSO: eski grup özniteliği eşleyicisi kalktı")
         rules = group_rules([m for m in mappers if is_group_mapper(m)])
-        wanted: dict[str, set[str]] = {}
+        wanted: dict[str, set[SsoRule]] = {}
         added = 0
         for value, group in legacy.items():
-            if value not in rules.get(group, ()):
-                wanted.setdefault(group, set(rules.get(group, ()))).add(value)
+            (rule,) = value_rules(link.claim, (value,))
+            if rule not in rules.get(group, ()):
+                wanted.setdefault(group, set(rules.get(group, ()))).add(rule)
                 added += 1
         existing = {g.name for g in await self._realms.list_groups(slug)}
-        for group, values in sorted(wanted.items()):
+        for group, group_rules_ in sorted(wanted.items()):
             if group not in existing:
                 await self._realms.create_group(slug, group)
                 changes.append(f"grup açıldı: {group}")
-            await self._realms.set_group_sso_values(slug, group, link, tuple(sorted(values)))
+            await self._realms.set_group_sso_rules(slug, group, link, tuple(sorted(group_rules_)))
         if added:
             changes.append(f"SSO grup eşlemesi taşındı: {added} değer")
         return changes

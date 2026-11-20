@@ -13,11 +13,12 @@ from hisar_core.errors import AppError
 from hisar_core.permissions import ALL
 from modules.platform.adapters.keycloak_realm_users import PORTAL_CLIENT, RealmUserOps, realm_of
 from modules.platform.domain.roles import TenantGroup, is_role
-from modules.platform.domain.sso import (
+from modules.platform.domain.sso import idp_alias
+from modules.platform.domain.sso_groups import (
     SsoLink,
+    SsoRule,
     group_mappers,
     group_rules,
-    idp_alias,
     is_group_mapper,
     mapper_group,
     sso_link,
@@ -150,15 +151,15 @@ class RealmGroupOps(RealmUserOps):
         r = await self._admin(realm_of(slug), "GET", f"{self._idp_path(slug)}/mappers", ok=(200, 404))
         return r.json() if r.status_code == 200 else None
 
-    async def group_sso_values(self, slug: str, name: str) -> tuple[str, ...]:
+    async def group_sso_rules(self, slug: str, name: str) -> tuple[SsoRule, ...]:
         return group_rules(await self._idp_mappers(slug) or []).get(name, ())
 
-    async def set_group_sso_values(self, slug: str, name: str, link: SsoLink | None,
-                                   values: tuple[str, ...]) -> None:
-        """Grubun eşleyicileri tam olarak `values` olur; başka grupların ve sağlayıcının kendi eşleyicilerine
-        dokunulmaz. Sağlayıcı yoksa yalnızca boşaltma (grup silinirken) sessizce geçer."""
+    async def set_group_sso_rules(self, slug: str, name: str, link: SsoLink | None,
+                                  rules: tuple[SsoRule, ...]) -> None:
+        """Grubun eşleyicileri tam olarak `rules` olur (kural başına bir eşleyici, YT3 K5); başka grupların ve
+        sağlayıcının kendi eşleyicilerine dokunulmaz. Sağlayıcı yoksa yalnızca boşaltma (grup silinirken) geçer."""
         mappers = await self._idp_mappers(slug)
-        if values and (mappers is None or link is None):
+        if rules and (mappers is None or link is None):
             raise AppError("sso_not_live", 409, "Kurumun etkin SSO bağlantısı yok")
         if mappers is None:
             return
@@ -166,7 +167,7 @@ class RealmGroupOps(RealmUserOps):
         for m in mappers:
             if is_group_mapper(m) and mapper_group(m) == name:
                 await self._admin(realm, "DELETE", f"{path}/{m['id']}", ok=(204, 404))
-        for m in group_mappers(idp_alias(slug), link, {name: values}) if link and values else ():
+        for m in group_mappers(idp_alias(slug), link, {name: rules}) if link and rules else ():
             await self._admin(realm, "POST", path, json=m)
 
 

@@ -286,15 +286,31 @@ class GroupRolesIn(BaseModel):
     roles: list[str] = Field(max_length=100, description="Kurum rolü anahtarları; grubun rolleri bunlar olur")
 
 
+class SsoConditionIO(BaseModel):
+    claim: str = Field(min_length=1, max_length=200, description=(
+        "Sağlayıcının talebi / özniteliği (department, title, onaylı grup talebi …); OIDC'de `.` iç içe talep"))
+    value: str = Field(min_length=1, max_length=200, description="Tam eşleşme; `*` joker (Finans*, *@kurum.com)")
+
+
+class SsoRuleIO(BaseModel):
+    conditions: list[SsoConditionIO] = Field(min_length=1, max_length=20, description=(
+        "Hepsi uymalı (VE); en çok group_sso_rules_max"))
+
+
 class GroupSsoOut(BaseModel):
     available: bool = Field(description="Kurumun canlı SSO'su Keycloak'ta; değilse eşleme yazılamaz")
     claim: str | None = Field(description="Sağlayıcının onaylı grup talebi (eşleşen değerin arandığı talep)")
-    values: list[str] = Field(description="Bu talepte değerlerden biri olan SSO girişi gruba girer")
-    max_values: int = Field(description="Grup başına en çok SSO değeri (kısıt group_sso_values_max)")
+    values: list[str] = Field(description="Onaylı grup talebinde tek koşullu, jokersiz kuralların değerleri (YT2)")
+    max_values: int = Field(description="Grup başına en çok SSO kuralı (kısıt group_sso_values_max)")
+    rules: list[SsoRuleIO] = Field(description="Bütün kurallar: birine uyan SSO girişi gruba girer (VEYA)")
+    max_conditions: int = Field(description="Kuralda en çok koşul (kısıt group_sso_rules_max)")
 
 
 class GroupSsoIn(BaseModel):
-    values: list[str] = Field(max_length=50, description="Sağlayıcının grup değerleri; grubun eşlemesi bunlar olur")
+    """`rules` ya da `values`'tan biri: `rules` eşlemenin tamamı; `values` (YT2) yalnızca onaylı grup talebindeki tek
+    koşullu kuralları değiştirir, öznitelik kurallarına dokunmaz."""
+    rules: list[SsoRuleIO] | None = Field(default=None, max_length=200)
+    values: list[str] | None = Field(default=None, max_length=200, description="Sağlayıcının grup değerleri (YT2)")
 
 
 class GrantOut(BaseModel):

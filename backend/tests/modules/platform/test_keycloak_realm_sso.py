@@ -7,15 +7,8 @@ import pytest
 
 from modules.platform.adapters.keycloak_realm_sso import KeycloakRealmSso
 from modules.platform.adapters.keycloak_realms import KeycloakRealms
-from modules.platform.domain.sso import (
-    Protocol,
-    Provider,
-    SsoConfig,
-    SsoLink,
-    SsoStatus,
-    idp_mappers,
-    idp_representation,
-)
+from modules.platform.domain.sso import Protocol, Provider, SsoConfig, SsoStatus, idp_mappers, idp_representation
+from modules.platform.domain.sso_groups import SsoCondition, SsoLink, value_rules
 from tests.modules.platform.test_keycloak_realm_access import FakeKeycloak
 from tests.modules.platform.test_keycloak_realms import TEMPLATE
 
@@ -49,14 +42,19 @@ async def test_reapproval_rewrites_group_mappers_with_new_protocol_and_claim(sso
     cfg = _cfg(Protocol.OIDC, "groups")
     await sso.ensure_idp("acme", idp_representation("acme", "Acme", cfg, {}, "s"), idp_mappers("acme", cfg))
     assert kc.idp["config"]["hisar.groupClaim"] == "groups"
-    await sso._realms.set_group_sso_values("acme", "finans", SsoLink(Protocol.OIDC, "groups"), ("Finans",))
+    await sso._realms.set_group_sso_rules("acme", "finans", SsoLink(Protocol.OIDC, "groups"), (
+        (SsoCondition("groups", "Finans"),), (SsoCondition("department", "Fin*"), SsoCondition("groups", "x"))))
     # kurum SAML'a geçti, grup özniteliği değişti; operatör yeniden onayladı
     cfg = _cfg(Protocol.SAML, "http://schemas.xmlsoap.org/claims/Group")
     await sso.ensure_idp("acme", idp_representation("acme", "Acme", cfg, {}, None), idp_mappers("acme", cfg))
-    (m,) = _group_mappers(kc)
+    # grup talebinin koşulları yeni özniteliğe geçer, başka özniteliğin koşulu (department) aynen kalır
+    group = "http://schemas.xmlsoap.org/claims/Group"
+    attr, m = sorted(_group_mappers(kc), key=lambda x: len(json.loads(x["config"]["attributes"])), reverse=True)
     assert m["identityProviderMapper"] == "saml-advanced-group-idp-mapper" and m["config"]["group"] == "/finans"
-    assert json.loads(m["config"]["attributes"]) == [{"key": "http://schemas.xmlsoap.org/claims/Group",
-                                                      "value": "Finans"}]
+    assert json.loads(m["config"]["attributes"]) == [{"key": group, "value": "Finans"}]
+    assert json.loads(attr["config"]["attributes"]) == [{"key": "department", "value": "Fin.*"},
+                                                        {"key": group, "value": "x"}]
+    assert attr["config"]["are.attribute.values.regex"] == "true"
     assert [x["name"] for x in kc.idp_mappers.values()].count("email") == 1
 
 
@@ -71,7 +69,7 @@ async def test_legacy_group_map_moves_to_keycloak_and_is_rerunnable(sso, kc):
                        "grup açıldı: ik", "SSO grup eşlemesi taşındı: 3 değer"]
     assert kc.idp["config"] == {"clientId": "app", "hisar.groupClaim": "grp"}
     assert "old" not in kc.idp_mappers
-    assert await sso._realms.group_sso_values("acme", "finans") == ("Fin-2", "Finans")
+    assert await sso._realms.group_sso_rules("acme", "finans") == value_rules("grp", ("Fin-2", "Finans"))
     assert await sso.migrate_group_map("acme", link, {"Finans": "finans"}) == []
     kc.idp = None
     assert await sso.migrate_group_map("acme", link, {"Finans": "finans"}) == []      # sağlayıcı Keycloak'ta yok

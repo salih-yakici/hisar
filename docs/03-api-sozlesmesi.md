@@ -167,8 +167,8 @@ GET    /settings/groups/{name}/members           → [User]                     
 PUT    /settings/groups/{name}/members/{user_id} → User                                         (groups.manage)
 DELETE /settings/groups/{name}/members/{user_id} → User                                         (groups.manage)
 PUT    /settings/groups/{name}/roles {roles: [anahtar]} → Group (rolleri tam olarak bunlar)     (groups.manage)
-GET    /settings/groups/{name}/sso               → {available, claim, values, max_values}       (sso.view)
-PUT    /settings/groups/{name}/sso {values: [ad]} → {available, claim, values, max_values} (tam olarak bunlar; en çok group_sso_values_max)  (sso.groups + groups.manage)
+GET    /settings/groups/{name}/sso               → GroupSso {available, claim, values, max_values, rules, max_conditions}  (sso.view)
+PUT    /settings/groups/{name}/sso {rules: [{conditions: [{claim, value}]}]} | {values: [ad]} → GroupSso  (sso.groups + groups.manage)
 
 GET    /users/{id}/access                        → {roles, groups, permissions}                 (roles.view)
 ```
@@ -210,6 +210,16 @@ GET    /users/{id}/access                        → {roles, groups, permissions
   başına bir eşleyici) — uygulama girişte grup kopyalamaz, `groups` talebi zaten eşlenmiş gelir. `available:
   false` = kurumun canlı SSO'su yok: okunur (boş), yazmak `sso_not_live`. Değer 1–200 karakter, grup başına en
   çok 20 (`validation_error`). Eşleme gruba üye vermektir: grubun izinleri yazanda olmalı (`permission_not_held`).
+  **Öznitelik kuralı (YT3 K5):** eşleme `rules` listesidir; kural koşulları (`claim` = sağlayıcının talebi /
+  özniteliği: `department`, `title`, onaylı grup talebi …; `value` tam eşleşme, `*` joker) VE ile, kurallar VEYA
+  ile bağlanır; kural başına bir Keycloak eşleyicisi (jokerli kuralda değerler düzenli ifade, tam eşleşme). OIDC'de
+  talep adındaki `.` iç içe talebi gösterir (`address.locality`; düz nokta `\.`), SAML'da öznitelik adı ya da kolay
+  adı. Grup başına en çok `group_sso_values_max` kural, kuralda en çok `group_sso_rules_max` koşul; ad ve değer 1–200
+  karakter (`validation_error`). PUT'ta `rules` ya da `values`'tan biri (ikisi / hiçbiri 422): `rules` eşlemenin
+  tamamı; `values` (YT2 uyumu) yalnızca onaylı grup talebindeki tek koşullu, jokersiz kuralları değiştirir, öznitelik
+  kurallarına dokunmaz. Yanıtta `values` bu tek koşullu kuralların değerleri, `rules` hepsi. YT2'de yazılmış
+  eşleyiciler aynı biçimdedir (grup talebinde tek koşullu kural). Yeniden onayda grup talebi değişirse onun
+  koşulları yeni talebe geçer, başka özniteliklerin koşulları aynen kalır.
   Grup silinince eşlemesi de kalkar; operatör sağlayıcıyı yeniden onaylarsa eşleme yeni protokol / taleple
   yeniden yazılır, kaldırırsa eşleme de gider. Denetim `group.sso_set` (eklenen / çıkarılan sayısı, değer yok).
 - **Neden yetkili:** `roles`: `[{role, key, group, default}]` — bileşik rol ve geliş yolu (doğrudan, `group`

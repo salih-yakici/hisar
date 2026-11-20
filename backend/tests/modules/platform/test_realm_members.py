@@ -108,7 +108,8 @@ async def test_group_migration_moves_groups_to_keycloak_and_is_rerunnable():
 async def test_sso_group_map_migrates_once_for_live_sso_only():
     """YT2 K7 (geçiş, ANAYASA §15.30): canlı SSO'lu kurumun uygulamadaki eşlemesi Keycloak'a taşınır ve boşaltılır;
     canlı olmayanınki taşınamaz, raporlanır ve durur; SSO'suz kurumda iş yok."""
-    from modules.platform.domain.sso import Protocol, Provider, SsoConfig, SsoLink, SsoStatus
+    from modules.platform.domain.sso import Protocol, Provider, SsoConfig, SsoStatus
+    from modules.platform.domain.sso_groups import SsoLink
     from tests.portal_api.fakes import FakeSsoIdentity
     world, idp = FakeWorld(), FakeSsoIdentity()
     live, draft, none = world.add_tenant("acme"), world.add_tenant("globex"), world.add_tenant("initech")

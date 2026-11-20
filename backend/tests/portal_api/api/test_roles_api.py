@@ -159,19 +159,30 @@ async def test_unknown_user_role_and_group_are_404(client, idp, acme):
 async def test_group_sso_mapping(client, idp, world, identities, acme):
     """YT2 K7: grubun SSO eşlemesi — canlı SSO yokken okunur ama yazılamaz; yazınca Keycloak'a (sahte) gider; üye
     göremez."""
-    from modules.platform.domain.sso import Protocol, Provider, SsoConfig, SsoLink, SsoStatus
+    from modules.platform.domain.sso import Protocol, Provider, SsoConfig, SsoStatus
+    from modules.platform.domain.sso_groups import SsoLink
     await sign_in(client, idp, claims("kc-admin"))
     await client.post("/settings/groups", json={"name": "finans"}, headers=CSRF)
     assert (await client.get("/settings/groups/finans/sso")).json() == {"available": False, "claim": None,
-                                                                        "values": [], "max_values": 20}
+                                                                        "values": [], "max_values": 20,
+                                                                        "rules": [], "max_conditions": 5}
     r = await client.put("/settings/groups/finans/sso", json={"values": ["Finans"]}, headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (409, "sso_not_live")
     world.sso[acme.id] = (SsoConfig(Protocol.OIDC, Provider.ENTRA, "https://login.example.com", "app", False,
                                     "acme.com.tr", "tok", None, "email", "groups", SsoStatus.APPROVED, live=True), None)
     identities.sso_links["acme"] = SsoLink(Protocol.OIDC, "groups")
     r = await client.put("/settings/groups/finans/sso", json={"values": ["Finans", "abc"]}, headers=CSRF)
+    as_rules = [{"conditions": [{"claim": "groups", "value": v}]} for v in ("Finans", "abc")]
     assert r.status_code == 200 and r.json() == {"available": True, "claim": "groups", "values": ["Finans", "abc"],
-                                         "max_values": 20}
+                                                 "max_values": 20, "rules": as_rules, "max_conditions": 5}
+    # YT3 K5: öznitelik kuralı (VE, joker); `values` onu silmez
+    rule = {"conditions": [{"claim": "department", "value": "Finans*"}, {"claim": "office", "value": "İstanbul"}]}
+    r = await client.put("/settings/groups/finans/sso", json={"rules": [rule]}, headers=CSRF)
+    assert r.status_code == 200 and r.json()["rules"] == [rule] and r.json()["values"] == []
+    r = await client.put("/settings/groups/finans/sso", json={"values": ["abc"]}, headers=CSRF)
+    assert r.json()["rules"] == [rule, as_rules[1]]
+    r = await client.put("/settings/groups/finans/sso", json={}, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error")
     assert (await client.put("/settings/groups/finans/sso", json={"values": ["x"]})).status_code == 403   # CSRF
     assert (await client.get("/settings/groups/yok/sso")).json()["error"]["code"] == "group_not_found"
     await sign_in(client, idp, claims("kc-member"))

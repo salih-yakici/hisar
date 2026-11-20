@@ -6492,20 +6492,40 @@
         "type": "object"
       },
       "GroupSsoIn": {
+        "description": "`rules` ya da `values`'tan biri: `rules` eşlemenin tamamı; `values` (YT2) yalnızca onaylı grup talebindeki tek\nkoşullu kuralları değiştirir, öznitelik kurallarına dokunmaz.",
         "properties": {
+          "rules": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SsoRuleIO"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules"
+          },
           "values": {
-            "description": "Sağlayıcının grup değerleri; grubun eşlemesi bunlar olur",
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 50,
-            "title": "Values",
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sağlayıcının grup değerleri (YT2)",
+            "title": "Values"
           }
         },
-        "required": [
-          "values"
-        ],
         "title": "GroupSsoIn",
         "type": "object"
       },
@@ -6528,13 +6548,26 @@
             "description": "Sağlayıcının onaylı grup talebi (eşleşen değerin arandığı talep)",
             "title": "Claim"
           },
+          "max_conditions": {
+            "description": "Kuralda en çok koşul (kısıt group_sso_rules_max)",
+            "title": "Max Conditions",
+            "type": "integer"
+          },
           "max_values": {
-            "description": "Grup başına en çok SSO değeri (kısıt group_sso_values_max)",
+            "description": "Grup başına en çok SSO kuralı (kısıt group_sso_values_max)",
             "title": "Max Values",
             "type": "integer"
           },
+          "rules": {
+            "description": "Bütün kurallar: birine uyan SSO girişi gruba girer (VEYA)",
+            "items": {
+              "$ref": "#/components/schemas/SsoRuleIO"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
           "values": {
-            "description": "Bu talepte değerlerden biri olan SSO girişi gruba girer",
+            "description": "Onaylı grup talebinde tek koşullu, jokersiz kuralların değerleri (YT2)",
             "items": {
               "type": "string"
             },
@@ -6546,7 +6579,9 @@
           "available",
           "claim",
           "values",
-          "max_values"
+          "max_values",
+          "rules",
+          "max_conditions"
         ],
         "title": "GroupSsoOut",
         "type": "object"
@@ -11245,6 +11280,30 @@
         "title": "SpeechIn",
         "type": "object"
       },
+      "SsoConditionIO": {
+        "properties": {
+          "claim": {
+            "description": "Sağlayıcının talebi / özniteliği (department, title, onaylı grup talebi …); OIDC'de `.` iç içe talep",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Claim",
+            "type": "string"
+          },
+          "value": {
+            "description": "Tam eşleşme; `*` joker (Finans*, *@kurum.com)",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim",
+          "value"
+        ],
+        "title": "SsoConditionIO",
+        "type": "object"
+      },
       "SsoConfigOut": {
         "properties": {
           "client_id": {
@@ -11529,6 +11588,25 @@
           "claim_defaults"
         ],
         "title": "SsoOut",
+        "type": "object"
+      },
+      "SsoRuleIO": {
+        "properties": {
+          "conditions": {
+            "description": "Hepsi uymalı (VE); en çok group_sso_rules_max",
+            "items": {
+              "$ref": "#/components/schemas/SsoConditionIO"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Conditions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "conditions"
+        ],
+        "title": "SsoRuleIO",
         "type": "object"
       },
       "SsoServiceProviderOut": {
@@ -20857,7 +20935,7 @@
     },
     "/settings/groups/{name}/sso": {
       "get": {
-        "description": "Grubun SSO eşlemesi: kurum sağlayıcısının grup talebinde bu değerlerden biri olan kişi girişte gruba girer.",
+        "description": "Grubun SSO eşlemesi: kurallardan birine (koşulları VE) uyan kişi SSO girişinde gruba girer, uymayan çıkar.",
         "operationId": "get_sso_settings_groups__name__sso_get",
         "parameters": [
           {
@@ -20895,7 +20973,7 @@
         "summary": "Get Sso"
       },
       "put": {
-        "description": "Eşleme tam olarak `values` olur (boş = eşleme yok). Kişinin bir sonraki SSO girişinde uygulanır.",
+        "description": "`rules` eşlemenin tamamı olur (boş = eşleme yok); `values` yalnızca grup talebi değerlerini değiştirir. Kişinin\nbir sonraki SSO girişinde uygulanır.",
         "operationId": "set_sso_settings_groups__name__sso_put",
         "parameters": [
           {

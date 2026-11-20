@@ -1,5 +1,8 @@
 """Kurum SSO'su (ADR-034): sihirbaz kuralları, DNS kanıtı, operatör onayı, girişte kuruma bağlama."""
 
+import json
+import re
+
 import pytest
 
 from hisar_core.errors import AppError
@@ -293,16 +296,18 @@ async def test_sso_join_respects_user_limit(world, live):
 
 
 def test_group_mappers_round_trip_and_value_rules():
-    """YT2 K7: Keycloak eşleyici biçimi (değer başına bir eşleyici, VEYA) ve geri okuma; e-posta eşleyicisi grup değil."""
-    from modules.platform.domain.sso import (
-        Protocol,
+    """YT2 K7: Keycloak eşleyici biçimi (değer başına bir eşleyici, VEYA) ve geri okuma; e-posta eşleyicisi grup değil.
+    YT3 K5: değer listesi grup talebinde tek koşullu kurallardır (saklanan biçim aynı)."""
+    from modules.platform.domain.sso import Protocol
+    from modules.platform.domain.sso_groups import (
         SsoLink,
         clean_group_values,
         group_mappers,
         group_rules,
         sso_link,
+        value_rules,
     )
-    rules = {"finans": ("Finans", "Ğ-grubu"), "ik": ("HR",)}
+    rules = {"finans": value_rules("groups", ("Finans", "Ğ-grubu")), "ik": value_rules("groups", ("HR",))}
     for proto in Protocol:
         mappers = group_mappers("sso-acme", SsoLink(proto, "groups"), rules)
         assert len(mappers) == 3 and len({m["name"] for m in mappers}) == 3
@@ -315,3 +320,40 @@ def test_group_mappers_round_trip_and_value_rules():
         clean_group_values(["x" * 201], 20)
     assert sso_link({"providerId": "saml", "config": {"hisar.groupClaim": "G"}}) == SsoLink(Protocol.SAML, "G")
     assert sso_link({"providerId": "oidc", "config": {}}) is None and sso_link({"providerId": "google"}) is None
+
+
+def test_attribute_rules_wildcards_and_yt2_mapper_shape():
+    """YT3 K5: kural = eşleyici (koşullar VE), joker → Java düzenli ifadesi (tam eşleşme, kaçışlı) ve geri; YT2'nin
+    saklanmış eşleyicisi (tek çift, regex kapalı) kural olarak okunur; sınırlar ve grup talebi değişince yeniden bağlama."""
+    from modules.platform.domain.sso import Protocol
+    from modules.platform.domain.sso_groups import (
+        SsoCondition,
+        SsoLink,
+        clean_rules,
+        group_mappers,
+        group_rules,
+        is_value_rule,
+        relink,
+    )
+    yt2 = {"name": "grup:finans:0", "identityProviderMapper": "oidc-advanced-group-idp-mapper",
+           "config": {"syncMode": "INHERIT", "group": "/finans", "are.claim.values.regex": "false",
+                      "claims": '[{"key": "groups", "value": "a.b*"}]'}}
+    assert group_rules([yt2]) == {"finans": ((SsoCondition("groups", "a.b*"),),)}       # regex kapalı: düz değer
+    tricky = (SsoCondition("mail", "*@kurum.com.tr"), SsoCondition("title", "Müdür (Satış) [İst]"))
+    for proto in Protocol:
+        (m,) = group_mappers("sso-acme", SsoLink(proto, "groups"), {"satis/mudur": (tricky,)})
+        key = "claims" if proto is Protocol.OIDC else "attributes"
+        pairs = json.loads(m["config"][key])
+        assert pairs[0]["value"] == r".*@kurum\.com\.tr"
+        assert re.fullmatch(pairs[0]["value"], "ayse@kurum.com.tr") and not re.fullmatch(pairs[0]["value"], "a@kurumXcom.tr")
+        assert re.fullmatch(pairs[1]["value"], "Müdür (Satış) [İst]")
+        assert group_rules([m]) == {"satis/mudur": (tricky,)}
+    raw = [[(" department ", "Satış"), ("department", "Satış")], [("groups", "x")], [("groups", "x")]]
+    cleaned = clean_rules(raw, 20, 5)
+    assert cleaned == ((SsoCondition("department", "Satış"),), (SsoCondition("groups", "x"),))
+    assert [is_value_rule(r, "groups") for r in cleaned] == [False, True]
+    for bad, limits in (([[]], (20, 5)), ([[("a", "1"), ("b", "2")]], (20, 1)), ([[("a", "1")], [("b", "2")]], (1, 5)),
+                        ([[("a", "x" * 201)]], (20, 5)), ([[("", "x")]], (20, 5))):
+        with pytest.raises(AppError):
+            clean_rules(bad, *limits)
+    assert relink(cleaned, "groups", "G") == ((SsoCondition("department", "Satış"),), (SsoCondition("G", "x"),))

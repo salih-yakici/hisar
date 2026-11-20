@@ -1888,14 +1888,15 @@ class FakeIdentityUsers:
     async def sso_link(self, slug):
         return self.sso_links.get(slug)
 
-    async def group_sso_values(self, slug, name):
+    async def group_sso_rules(self, slug, name):
         return self.sso_values.get((slug, name), ())
 
-    async def set_group_sso_values(self, slug, name, link, values):
-        if values and (slug not in self.sso_links or link is None):
+    async def set_group_sso_rules(self, slug, name, link, rules):
+        """YT3 K5: kural listesi (kural = koşullar VE); saklanan tam olarak budur."""
+        if rules and (slug not in self.sso_links or link is None):
             raise AppError("sso_not_live", 409, "x")
-        if values:
-            self.sso_values[(slug, name)] = tuple(values)
+        if rules:
+            self.sso_values[(slug, name)] = tuple(rules)
         else:
             self.sso_values.pop((slug, name), None)
 

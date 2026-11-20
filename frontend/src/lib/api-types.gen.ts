@@ -2218,12 +2218,13 @@ export interface paths {
         };
         /**
          * Get Sso
-         * @description Grubun SSO eşlemesi: kurum sağlayıcısının grup talebinde bu değerlerden biri olan kişi girişte gruba girer.
+         * @description Grubun SSO eşlemesi: kurallardan birine (koşulları VE) uyan kişi SSO girişinde gruba girer, uymayan çıkar.
          */
         get: operations["get_sso_settings_groups__name__sso_get"];
         /**
          * Set Sso
-         * @description Eşleme tam olarak `values` olur (boş = eşleme yok). Kişinin bir sonraki SSO girişinde uygulanır.
+         * @description `rules` eşlemenin tamamı olur (boş = eşleme yok); `values` yalnızca grup talebi değerlerini değiştirir. Kişinin
+         *     bir sonraki SSO girişinde uygulanır.
          */
         put: operations["set_sso_settings_groups__name__sso_put"];
         post?: never;
@@ -6731,13 +6732,19 @@ export interface components {
              */
             roles: string[];
         };
-        /** GroupSsoIn */
+        /**
+         * GroupSsoIn
+         * @description `rules` ya da `values`'tan biri: `rules` eşlemenin tamamı; `values` (YT2) yalnızca onaylı grup talebindeki tek
+         *     koşullu kuralları değiştirir, öznitelik kurallarına dokunmaz.
+         */
         GroupSsoIn: {
+            /** Rules */
+            rules?: components["schemas"]["SsoRuleIO"][] | null;
             /**
              * Values
-             * @description Sağlayıcının grup değerleri; grubun eşlemesi bunlar olur
+             * @description Sağlayıcının grup değerleri (YT2)
              */
-            values: string[];
+            values?: string[] | null;
         };
         /** GroupSsoOut */
         GroupSsoOut: {
@@ -6752,13 +6759,23 @@ export interface components {
              */
             claim: string | null;
             /**
+             * Max Conditions
+             * @description Kuralda en çok koşul (kısıt group_sso_rules_max)
+             */
+            max_conditions: number;
+            /**
              * Max Values
-             * @description Grup başına en çok SSO değeri (kısıt group_sso_values_max)
+             * @description Grup başına en çok SSO kuralı (kısıt group_sso_values_max)
              */
             max_values: number;
             /**
+             * Rules
+             * @description Bütün kurallar: birine uyan SSO girişi gruba girer (VEYA)
+             */
+            rules: components["schemas"]["SsoRuleIO"][];
+            /**
              * Values
-             * @description Bu talepte değerlerden biri olan SSO girişi gruba girer
+             * @description Onaylı grup talebinde tek koşullu, jokersiz kuralların değerleri (YT2)
              */
             values: string[];
         };
@@ -8534,6 +8551,19 @@ export interface components {
              */
             voice: string;
         };
+        /** SsoConditionIO */
+        SsoConditionIO: {
+            /**
+             * Claim
+             * @description Sağlayıcının talebi / özniteliği (department, title, onaylı grup talebi …); OIDC'de `.` iç içe talep
+             */
+            claim: string;
+            /**
+             * Value
+             * @description Tam eşleşme; `*` joker (Finans*, *@kurum.com)
+             */
+            value: string;
+        };
         /** SsoConfigOut */
         SsoConfigOut: {
             /** Client Id */
@@ -8615,6 +8645,14 @@ export interface components {
             service_provider: components["schemas"]["SsoServiceProviderOut"];
             /** Status */
             status: string;
+        };
+        /** SsoRuleIO */
+        SsoRuleIO: {
+            /**
+             * Conditions
+             * @description Hepsi uymalı (VE); en çok group_sso_rules_max
+             */
+            conditions: components["schemas"]["SsoConditionIO"][];
         };
         /** SsoServiceProviderOut */
         SsoServiceProviderOut: {

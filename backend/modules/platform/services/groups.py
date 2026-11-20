@@ -6,8 +6,9 @@ adlandırma / taşıma yok. Silme alt gruplarla birlikte (YT3; YT2 K8'in yerine)
 (`RESOURCES`, sahip modüllerin `GroupReferences`'ı) sayılır, kullanılan grup yalnızca onayla; kayıtlardaki yollar aynı
 işlemde önekle temizlenir; kullanır listesi yalnızca bu ağaçtan oluşan kaynak varsa (temizlik onu herkese açardı)
 silinmez. SSO eşlemesi grupla birlikte kalkar.
-SSO grup eşlemesi (K7): kurum sağlayıcısının grup talebindeki değer → bu grup, Keycloak'ın IdP eşleyicisiyle (girişte
-Keycloak uygular); yalnızca canlı SSO'da, K4 gereği grubun izinlerini taşıyan yazar. Denetim kaydı `group.*`.
+SSO grup eşlemesi (K7, YT3 K5): kural listesi — kural koşulları (öznitelik + değer, `*` joker) VE, kurallar VEYA;
+kural başına bir Keycloak IdP eşleyicisi (girişte Keycloak uygular); YT2'nin değer listesi onaylı grup talebinde tek
+koşullu kurallardır. Yalnızca canlı SSO'da, K4 gereği grubun izinlerini taşıyan yazar. Denetim kaydı `group.*`.
 """
 from __future__ import annotations
 
@@ -29,7 +30,14 @@ from modules.platform.domain.roles import (
     require_within,
     role_name,
 )
-from modules.platform.domain.sso import GroupSso, SsoLink, clean_group_values
+from modules.platform.domain.sso_groups import (
+    GroupSso,
+    SsoLink,
+    SsoRule,
+    clean_group_values,
+    clean_rules,
+    is_value_rule,
+)
 from modules.platform.ports import PlatformScope, PlatformUnit, RealmGroups, RealmRoles
 from modules.platform.services.access_projection import AccessProjection
 from modules.platform.services.users import actor_user_id
@@ -89,7 +97,7 @@ class GroupsService:
                 await ref.remove(name)
             # Eşleyici grup yoluyla bağlı: aynı yolla açılacak yeni grup eski SSO eşlemesini devralmasın
             for g in tree:
-                await self._groups.set_group_sso_values(slug, g.name, None, ())
+                await self._groups.set_group_sso_rules(slug, g.name, None, ())
             await self._groups.delete_group(slug, name)
             await self._projection.write_subjects(uow, slug, members)
             await uow.audit.append("group.deleted", resource=name, actor_type="user",
@@ -155,30 +163,38 @@ class GroupsService:
         actor.require(Perm.SSO_VIEW)
         async with self._scope(actor.tenant_id) as uow:
             slug, link = await self._sso_link(uow)
-            limit = (await uow.effective_limits())[Limit.GROUP_SSO_VALUES_MAX]
+            limits = await uow.effective_limits()
             await self._get(slug, name)
-        values = await self._groups.group_sso_values(slug, name) if link else ()
-        return GroupSso(link is not None, link.claim if link else None, values, limit)
+        rules = await self._groups.group_sso_rules(slug, name) if link else ()
+        return _group_sso(link, rules, limits)
 
-    async def set_sso(self, actor: Principal, name: str, values: list[str]) -> GroupSso:
-        """Grubun SSO eşlemesi tam olarak `values` olur; kişinin bir sonraki SSO girişinde uygulanır. K4: eşleme
-        gruba üye vermektir — grubun izinlerini taşımayan yazamaz."""
+    async def set_sso(self, actor: Principal, name: str, rules: list[list[tuple[str, str]]] | None = None,
+                      values: list[str] | None = None) -> GroupSso:
+        """Grubun SSO eşlemesi; kişinin bir sonraki SSO girişinde uygulanır. `rules` verilirse eşleme tam olarak
+        budur; `values` (YT2) yalnızca onaylı grup talebindeki tek koşullu kuralları değiştirir, öznitelik
+        kurallarına dokunmaz. K4: eşleme gruba üye vermektir — grubun izinlerini taşımayan yazamaz."""
         actor.require(Perm.SSO_GROUPS)
+        if (rules is None) == (values is None):
+            raise AppError("validation_error", 422, "SSO eşlemesi için `rules` ya da `values`'tan biri gerekli")
         async with self._scope(actor.tenant_id) as uow:
-            limit = (await uow.effective_limits())[Limit.GROUP_SSO_VALUES_MAX]
-            cleaned = clean_group_values(values, limit)
+            limits = await uow.effective_limits()
             slug, link = await self._sso_link(uow)
             await self._get(slug, name)
             require_can_change_group(actor, await self._groups.group_permissions(slug, name))
             if link is None:
                 raise AppError("sso_not_live", 409, "Kurumun etkin SSO bağlantısı yok")
-            before = set(await self._groups.group_sso_values(slug, name))
-            await self._groups.set_group_sso_values(slug, name, link, cleaned)
+            before = await self._groups.group_sso_rules(slug, name)
+            if values is not None:
+                kept = [[(c.claim, c.value) for c in r] for r in before if not is_value_rule(r, link.claim)]
+                cleaned_values = clean_group_values(values, limits[Limit.GROUP_SSO_VALUES_MAX])
+                rules = kept + [[(link.claim, v)] for v in cleaned_values]
+            cleaned = clean_rules(rules or [], limits[Limit.GROUP_SSO_VALUES_MAX], limits[Limit.GROUP_SSO_RULES_MAX])
+            await self._groups.set_group_sso_rules(slug, name, link, cleaned)
             await uow.audit.append("group.sso_set", resource=name, actor_type="user",
                                    user_id=await actor_user_id(uow, actor),
-                                   detail={"by": actor.subject, "added": len(set(cleaned) - before),
-                                           "removed": len(before - set(cleaned))})
-        return GroupSso(True, link.claim, cleaned, limit)
+                                   detail={"by": actor.subject, "added": len(set(cleaned) - set(before)),
+                                           "removed": len(set(before) - set(cleaned))})
+        return _group_sso(link, cleaned, limits)
 
     async def _sso_link(self, uow: PlatformUnit) -> tuple[str, SsoLink | None]:
         """Kurumun kısa adı ve canlı SSO bağlantısı (uygulamada canlı ve Keycloak'ta kurulu)."""
@@ -215,3 +231,10 @@ class GroupsService:
             raise AppError("group_sole_access", 409,
                            "Grup bazı kaynakların tek erişim grubu; silinirse kaynak herkese açılır",
                            details=[{"field": f"{kind}s", "issue": str(n)} for kind, n in sole.items()])
+
+
+def _group_sso(link: SsoLink | None, rules: tuple[SsoRule, ...], limits) -> GroupSso:
+    claim = link.claim if link else None
+    values = tuple(sorted(r[0].value for r in rules if claim and is_value_rule(r, claim)))
+    return GroupSso(link is not None, claim, values, limits[Limit.GROUP_SSO_VALUES_MAX], rules,
+                    limits[Limit.GROUP_SSO_RULES_MAX])

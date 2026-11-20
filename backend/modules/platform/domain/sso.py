@@ -6,7 +6,6 @@ ops-api Keycloak'ta kimlik sağlayıcıyı kurar (`live`). Girişte yalnızca Ke
 """
 from __future__ import annotations
 
-import json
 import re
 import secrets
 from dataclasses import dataclass
@@ -259,88 +258,3 @@ def idp_mappers(slug: str, cfg: SsoConfig) -> list[dict]:
         kind, key = "saml-user-attribute-idp-mapper", "attribute.name"
     return [{"name": "email", "identityProviderAlias": idp_alias(slug), "identityProviderMapper": kind,
              "config": {"syncMode": "FORCE", key: cfg.email_claim, "user.attribute": "email"}}]
-
-
-# --- SSO grup eşlemesi (YT2 K7): Keycloak'ın kendi IdP eşleyicisi ------------------------------------------------
-#
-# OIDC "Advanced Claim to Group" (`oidc-advanced-group-idp-mapper`), SAML "Advanced Attribute to Group"
-# (`saml-advanced-group-idp-mapper`); Keycloak 26.7.5 kaynağında doğrulandı (services/.../broker/oidc/mappers/
-# AdvancedClaimToGroupMapper.java, .../saml/mappers/AdvancedAttributeToGroupMapper.java, AbstractClaimToGroupMapper):
-# - talep / öznitelik dizi ise öğelerden biri eşleşirse uyar (`AbstractClaimMapper.valueEquals` List dalı);
-# - grup yolu `group` ayarında (`ConfigConstants.GROUP`), `findGroupByPath` ile çözülür;
-# - eşleşme listesi `[{key, value}]` JSON'u (`MapperTypeSerializer`); bir eşleyicideki bütün çiftler uymalı (VE) —
-#   bu yüzden değer başına ayrı eşleyici: aynı gruba birden çok eşleyici VEYA'dır (`context.hasMapperAssignedGroup`);
-# - senkron kipi sağlayıcıdan (FORCE): her girişte uyan gruba girer, uymayan eşleyicinin grubundan çıkar — SSO
-#   eşlemesi olan grubun SSO'lu üyeliğini sağlayıcı yönetir.
-
-_GROUP_MAPPERS = {Protocol.OIDC: ("oidc-advanced-group-idp-mapper", "claims", "are.claim.values.regex"),
-                  Protocol.SAML: ("saml-advanced-group-idp-mapper", "attributes", "are.attribute.values.regex")}
-_GROUP_KINDS = {kind: key for kind, key, _ in _GROUP_MAPPERS.values()}
-
-
-@dataclass(frozen=True)
-class SsoLink:
-    """Keycloak'ta çalışan kurum sağlayıcısının grup eşlemesi için gerekeni: protokol ve onaylı grup talebi."""
-
-    protocol: Protocol
-    claim: str
-
-
-@dataclass(frozen=True)
-class GroupSso:
-    """Bir grubun SSO eşlemesi: `available` = kurumun canlı SSO'su Keycloak'ta (değilse eşleme yazılamaz)."""
-
-    available: bool
-    claim: str | None
-    values: tuple[str, ...]
-    max_values: int                  # group_sso_values_max (kurumun etkin kısıtı)
-
-
-def sso_link(idp: dict) -> SsoLink | None:
-    """Keycloak sağlayıcı temsilinden; onaylı grup talebi kaydı yoksa None (eşleme yazılamaz)."""
-    try:
-        protocol = Protocol(idp.get("providerId"))
-    except ValueError:
-        return None
-    claim = (idp.get("config") or {}).get(GROUP_CLAIM_KEY)
-    return SsoLink(protocol, claim) if claim else None
-
-
-def clean_group_values(raw: list[str], max_values: int) -> tuple[str, ...]:
-    """Sağlayıcının grup değerleri (ör. Entra grup kimliği, AD grup adı): sıralı, tekil; en çok `max_values`
-    (`group_sso_values_max`)."""
-    values = tuple(sorted({v.strip() for v in raw if v.strip()}))
-    if len(values) > max_values:
-        raise AppError("validation_error", 422, f"Grup başına en fazla {max_values} SSO değeri")
-    if any(len(v) > 200 or any(ord(c) < 0x20 for c in v) for v in values):
-        raise AppError("validation_error", 422, "SSO değeri en fazla 200 karakter olmalı")
-    return values
-
-
-def is_group_mapper(mapper: dict) -> bool:
-    return mapper.get("identityProviderMapper") in _GROUP_KINDS
-
-
-def mapper_group(mapper: dict) -> str:
-    return str((mapper.get("config") or {}).get("group", "")).removeprefix("/")
-
-
-def group_rules(mappers: list[dict]) -> dict[str, tuple[str, ...]]:
-    """Sağlayıcının eşleyicilerinden grup → SSO değerleri (bizim yazdığımız biçim: eşleyici başına tek çift)."""
-    out: dict[str, set[str]] = {}
-    for m in mappers:
-        if not is_group_mapper(m):
-            continue
-        raw = (m.get("config") or {}).get(_GROUP_KINDS[m["identityProviderMapper"]]) or "[]"
-        pairs = json.loads(raw) if isinstance(raw, str) else raw
-        out.setdefault(mapper_group(m), set()).update(str(p.get("value", "")) for p in pairs if p.get("value"))
-    return {g: tuple(sorted(v)) for g, v in out.items()}
-
-
-def group_mappers(alias: str, link: SsoLink, rules: dict[str, tuple[str, ...]]) -> list[dict]:
-    """Grup başına, değer başına bir eşleyici; senkron kipi sağlayıcıdan (INHERIT → FORCE)."""
-    kind, key, regex = _GROUP_MAPPERS[link.protocol]
-    return [{"name": f"grup:{group}:{i}", "identityProviderAlias": alias, "identityProviderMapper": kind,
-             "config": {"syncMode": "INHERIT", "group": f"/{group}", regex: "false",
-                        key: json.dumps([{"key": link.claim, "value": value}], ensure_ascii=False)}}
-            for group, values in sorted(rules.items()) for i, value in enumerate(values)]

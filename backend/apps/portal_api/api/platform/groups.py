@@ -14,6 +14,8 @@ from apps.portal_api.api.platform.schemas import (
     GroupRolesIn,
     GroupSsoIn,
     GroupSsoOut,
+    SsoConditionIO,
+    SsoRuleIO,
     UserOut,
 )
 from apps.portal_api.api.platform.security import current_principal
@@ -21,7 +23,7 @@ from apps.portal_api.api.platform.users import user_out
 from apps.portal_api.wiring.platform import get_groups_service
 from hisar_core.identity import Principal
 from modules.platform.domain.roles import TenantGroup, TenantRole
-from modules.platform.domain.sso import GroupSso
+from modules.platform.domain.sso_groups import GroupSso
 from modules.platform.services.groups import GroupsService
 
 router = APIRouter(prefix="/settings/groups")
@@ -69,21 +71,25 @@ async def set_roles(name: str, body: GroupRolesIn, principal: Principal = Depend
 
 
 def sso_out(s: GroupSso) -> GroupSsoOut:
-    return GroupSsoOut(available=s.available, claim=s.claim, values=list(s.values), max_values=s.max_values)
+    rules = [SsoRuleIO(conditions=[SsoConditionIO(claim=c.claim, value=c.value) for c in r]) for r in s.rules]
+    return GroupSsoOut(available=s.available, claim=s.claim, values=list(s.values), max_values=s.max_values,
+                       rules=rules, max_conditions=s.max_conditions)
 
 
 @router.get("/{name:path}/sso", response_model=GroupSsoOut)
 async def get_sso(name: str, principal: Principal = Depends(current_principal),
                   svc: GroupsService = Depends(get_groups_service)):
-    """Grubun SSO eşlemesi: kurum sağlayıcısının grup talebinde bu değerlerden biri olan kişi girişte gruba girer."""
+    """Grubun SSO eşlemesi: kurallardan birine (koşulları VE) uyan kişi SSO girişinde gruba girer, uymayan çıkar."""
     return sso_out(await svc.sso(principal, name))
 
 
 @router.put("/{name:path}/sso", response_model=GroupSsoOut)
 async def set_sso(name: str, body: GroupSsoIn, principal: Principal = Depends(current_principal),
                   svc: GroupsService = Depends(get_groups_service)):
-    """Eşleme tam olarak `values` olur (boş = eşleme yok). Kişinin bir sonraki SSO girişinde uygulanır."""
-    return sso_out(await svc.set_sso(principal, name, body.values))
+    """`rules` eşlemenin tamamı olur (boş = eşleme yok); `values` yalnızca grup talebi değerlerini değiştirir. Kişinin
+    bir sonraki SSO girişinde uygulanır."""
+    rules = [[(c.claim, c.value) for c in r.conditions] for r in body.rules] if body.rules is not None else None
+    return sso_out(await svc.set_sso(principal, name, rules=rules, values=body.values))
 
 
 @router.delete("/{name:path}", status_code=204)

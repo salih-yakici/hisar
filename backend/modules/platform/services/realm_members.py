@@ -8,7 +8,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.permissions import expand
-from modules.platform.domain.sso import SsoLink
+from modules.platform.domain.sso_groups import SsoLink
 from modules.platform.ports import PlatformScope, RealmGroupSync, SsoIdentityAdmin, TenantRealms
 
 

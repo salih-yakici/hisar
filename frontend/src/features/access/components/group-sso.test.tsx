@@ -11,7 +11,13 @@ const MAPPER = ["platform.sso.view", "platform.sso.groups", "platform.groups.man
 
 function stub(
   sso: GroupSso,
-  put = vi.fn((body: { values: string[] }) => ({ ...sso, values: body.values, max_values: 20 }))
+  put = vi.fn((body: { values: string[] }) => ({
+    ...sso,
+    values: body.values,
+    max_values: 20,
+    rules: [],
+    max_conditions: 5,
+  }))
 ) {
   const fetch = vi.fn((url: string, init?: RequestInit) => {
     expect(url).toBe("/api/settings/groups/finans/sso")
@@ -31,7 +37,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe("Grup › SSO eşlemesi (YT2 K7)", () => {
   it("canlı SSO yok: alan devre dışı, nedeni yazılı, kaydet yok", async () => {
-    stub({ available: false, claim: null, values: [], max_values: 20 })
+    stub({ available: false, claim: null, values: [], max_values: 20, rules: [], max_conditions: 5 })
     wrap(<GroupSsoSection group={GROUP} actorPerms={MAPPER} missing={[]} />)
     const field = await screen.findByRole("textbox")
     expect(field).toBeDisabled()
@@ -45,8 +51,10 @@ describe("Grup › SSO eşlemesi (YT2 K7)", () => {
       claim: "groups",
       values: body.values,
       max_values: 20,
+      rules: [],
+      max_conditions: 5,
     }))
-    stub({ available: true, claim: "groups", values: ["Finans"], max_values: 20 }, put)
+    stub({ available: true, claim: "groups", values: ["Finans"], max_values: 20, rules: [], max_conditions: 5 }, put)
     const user = userEvent.setup()
     wrap(<GroupSsoSection group={GROUP} actorPerms={MAPPER} missing={[]} />)
     const field = await screen.findByLabelText("Sağlayıcının “groups” talebindeki değerler (satır başına bir)")
@@ -57,7 +65,7 @@ describe("Grup › SSO eşlemesi (YT2 K7)", () => {
   })
 
   it("yetkisi olmayan ve grubun izinlerini taşımayan değiştiremez", async () => {
-    stub({ available: true, claim: "groups", values: [], max_values: 20 })
+    stub({ available: true, claim: "groups", values: [], max_values: 20, rules: [], max_conditions: 5 })
     const { unmount } = wrap(<GroupSsoSection group={GROUP} actorPerms={["platform.sso.view"]} missing={[]} />)
     expect(await screen.findByRole("textbox")).toBeDisabled()
     expect(screen.getByText(/SSO grup eşlemesi ve grup yönetme yetkin olmalı/)).toBeInTheDocument()

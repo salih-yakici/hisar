@@ -204,7 +204,8 @@ async def test_other_tenants_user_and_unknown_group(svc, world, acme):
 # --- SSO grup eşlemesi (YT2 K7) ----------------------------------------------------------------------------------
 
 def _live_sso(world, kc, tenant, live=True):
-    from modules.platform.domain.sso import Protocol, Provider, SsoConfig, SsoLink, SsoStatus
+    from modules.platform.domain.sso import Protocol, Provider, SsoConfig, SsoStatus
+    from modules.platform.domain.sso_groups import SsoLink
     world.sso[tenant.id] = (SsoConfig(Protocol.OIDC, Provider.ENTRA, "https://login.example.com", "app", False,
                                       "acme.com.tr", "tok", None, "email", "groups-taslak", SsoStatus.DRAFT,
                                       live=live), None)
@@ -217,16 +218,16 @@ async def test_sso_mapping_needs_live_sso_and_uses_the_applied_claim(svc, world,
     await svc.create(admin, "finans")
     view = await svc.sso(admin, "finans")
     assert not view.available and view.claim is None and view.values == ()
-    assert await _code(svc.set_sso(admin, "finans", ["Finans-Ekibi"])) == "sso_not_live"
+    assert await _code(svc.set_sso(admin, "finans", values=["Finans-Ekibi"])) == "sso_not_live"
     _live_sso(world, kc, acme)
-    out = await svc.set_sso(admin, "finans", [" Finans-Ekibi ", "abc-123", "abc-123", ""])
+    out = await svc.set_sso(admin, "finans", values=[" Finans-Ekibi ", "abc-123", "abc-123", ""])
     assert out.available and out.claim == "groups" and out.values == ("Finans-Ekibi", "abc-123")   # taslak değil
     assert (await svc.sso(admin, "finans")).values == ("Finans-Ekibi", "abc-123")
     assert world.audit[-1][1] == "group.sso_set" and world.audit[-1][3]["added"] == 2
-    await svc.set_sso(admin, "finans", [])
+    await svc.set_sso(admin, "finans", values=[])
     assert (await svc.sso(admin, "finans")).values == ()
     assert await _code(svc.sso(admin, "yok")) == "group_not_found"
-    assert await _code(svc.set_sso(admin, "finans", [f"g{i}" for i in range(21)])) == "validation_error"
+    assert await _code(svc.set_sso(admin, "finans", values=[f"g{i}" for i in range(21)])) == "validation_error"
 
 
 async def test_sso_mapping_permissions_and_k4(svc, world, kc, acme):
@@ -235,18 +236,40 @@ async def test_sso_mapping_permissions_and_k4(svc, world, kc, acme):
     _live_sso(world, kc, acme)
     await svc.create(owner, "sso")
     assert await _code(svc.sso(member, "sso")) == "forbidden"
-    assert await _code(svc.set_sso(member, "sso", ["x"])) == "forbidden"
+    assert await _code(svc.set_sso(member, "sso", values=["x"])) == "forbidden"
     await _role(kc, "sso", Perm.SSO_MANAGE)
     await svc.set_roles(owner, "sso", ["sso"])
     # eşleme gruba üye vermektir: grubun izinlerini taşımayan yazamaz
-    assert await _code(svc.set_sso(admin, "sso", ["Yoneticiler"])) == "permission_not_held"
-    assert (await svc.set_sso(owner, "sso", ["Yoneticiler"])).values == ("Yoneticiler",)
+    assert await _code(svc.set_sso(admin, "sso", values=["Yoneticiler"])) == "permission_not_held"
+    assert (await svc.set_sso(owner, "sso", values=["Yoneticiler"])).values == ("Yoneticiler",)
 
 
 async def test_deleting_a_group_drops_its_sso_mapping(svc, world, kc, acme):
     admin = _as(acme, "kc-admin", Role.ADMIN)
     _live_sso(world, kc, acme)
     await svc.create(admin, "ekip")
-    await svc.set_sso(admin, "ekip", ["Ekip"])
+    await svc.set_sso(admin, "ekip", values=["Ekip"])
     await svc.delete(admin, "ekip", force=False)
     assert ("acme", "ekip") not in kc.sso_values
+
+
+async def test_sso_attribute_rules_and_values_keep_each_other(svc, world, kc, acme):
+    """YT3 K5: kural = koşullar VE (öznitelik + değer, joker); `values` yalnızca grup talebi kurallarını değiştirir."""
+    from modules.platform.domain.sso_groups import SsoCondition
+    admin = _as(acme, "kc-admin", Role.ADMIN)
+    _live_sso(world, kc, acme)
+    await svc.create(admin, "satis")
+    await svc.create(admin, "istanbul-mudurler", parent="satis")
+    rule = [("department", "Satış"), ("office", "İstanbul*"), ("department", "Satış")]
+    out = await svc.set_sso(admin, "satis/istanbul-mudurler", rules=[rule, [("groups", "abc-1")]])
+    assert out.rules == ((SsoCondition("department", "Satış"), SsoCondition("office", "İstanbul*")),
+                         (SsoCondition("groups", "abc-1"),))
+    assert out.values == ("abc-1",) and out.max_conditions == 5
+    out = await svc.set_sso(admin, "satis/istanbul-mudurler", values=["xyz"])         # öznitelik kuralı kalır
+    assert out.values == ("xyz",) and len(out.rules) == 2
+    assert (await svc.sso(admin, "satis/istanbul-mudurler")).rules == out.rules
+    world.group_sso_rules_max = 1
+    assert await _code(svc.set_sso(admin, "satis", rules=[rule])) == "validation_error"
+    assert await _code(svc.set_sso(admin, "satis", rules=[[]])) == "validation_error"
+    assert await _code(svc.set_sso(admin, "satis")) == "validation_error"
+    assert await _code(svc.set_sso(admin, "satis", rules=[], values=[])) == "validation_error"

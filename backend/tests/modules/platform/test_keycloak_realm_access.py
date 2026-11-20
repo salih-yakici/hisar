@@ -332,26 +332,41 @@ async def test_access_sources_read_direct_group_and_default_roles(ops, kc):
 async def test_sso_group_mapping_writes_keycloak_advanced_group_mappers(ops, kc):
     """YT2 K7: grup başına, değer başına bir Keycloak "Advanced Claim to Group" eşleyicisi; sağlayıcının e-posta
     eşleyicisine ve başka grupların eşleyicisine dokunulmaz; grup talebi sağlayıcının onaylı kaydından."""
-    from modules.platform.domain.sso import SsoLink
+    from modules.platform.domain.sso_groups import SsoLink, value_rules
     assert await ops.sso_link("acme") is None                                    # sağlayıcı yok
     with pytest.raises(AppError) as exc:
-        await ops.set_group_sso_values("acme", "finans", SsoLink("oidc", "groups"), ("x",))
+        await ops.set_group_sso_rules("acme", "finans", SsoLink("oidc", "groups"), value_rules("groups", ("x",)))
     assert exc.value.code == "sso_not_live"
-    await ops.set_group_sso_values("acme", "finans", None, ())                   # grup silinirken: sessiz
+    await ops.set_group_sso_rules("acme", "finans", None, ())                   # grup silinirken: sessiz
     kc.idp = {"alias": "sso-acme", "providerId": "oidc", "config": {"hisar.groupClaim": "groups"}}
     kc.idp_mappers["e"] = {"id": "e", "name": "email", "identityProviderMapper": "oidc-user-attribute-idp-mapper",
                            "config": {"claim": "email", "user.attribute": "email"}}
     link = await ops.sso_link("acme")
     assert link is not None and link.claim == "groups" and link.protocol == "oidc"
-    await ops.set_group_sso_values("acme", "finans", link, ("Finans", "abc-1"))
-    await ops.set_group_sso_values("acme", "ik", link, ("HR",))
+    await ops.set_group_sso_rules("acme", "finans", link, value_rules("groups", ("Finans", "abc-1")))
+    await ops.set_group_sso_rules("acme", "ik", link, value_rules("groups", ("HR",)))
     mappers = [m for m in kc.idp_mappers.values() if m["name"] != "email"]
     assert {m["identityProviderMapper"] for m in mappers} == {"oidc-advanced-group-idp-mapper"}
     finans = sorted((m for m in mappers if m["config"]["group"] == "/finans"), key=lambda m: m["name"])
     assert [json.loads(m["config"]["claims"]) for m in finans] == [[{"key": "groups", "value": "Finans"}],
                                                                   [{"key": "groups", "value": "abc-1"}]]
     assert finans[0]["config"]["are.claim.values.regex"] == "false" and finans[0]["config"]["syncMode"] == "INHERIT"
-    assert await ops.group_sso_values("acme", "finans") == ("Finans", "abc-1")
-    await ops.set_group_sso_values("acme", "finans", link, ())
-    assert await ops.group_sso_values("acme", "finans") == () and await ops.group_sso_values("acme", "ik") == ("HR",)
+    assert await ops.group_sso_rules("acme", "finans") == value_rules("groups", ("Finans", "abc-1"))
+    await ops.set_group_sso_rules("acme", "finans", link, ())
+    assert await ops.group_sso_rules("acme", "finans") == ()
+    assert await ops.group_sso_rules("acme", "ik") == value_rules("groups", ("HR",))
     assert "e" in kc.idp_mappers
+
+
+async def test_sso_attribute_rule_is_one_advanced_mapper_with_regex_for_wildcards(ops, kc):
+    """YT3 K5: kural başına bir eşleyici, koşullar aynı eşleyicide (VE); jokerli kuralda değerler düzenli ifade."""
+    from modules.platform.domain.sso_groups import SsoCondition
+    kc.idp = {"alias": "sso-acme", "providerId": "oidc", "config": {"hisar.groupClaim": "groups"}}
+    link = await ops.sso_link("acme")
+    rule = (SsoCondition("department", "Satış"), SsoCondition("office", "İstanbul*"))
+    await ops.set_group_sso_rules("acme", "satis/mudurler", link, (rule,))
+    (m,) = kc.idp_mappers.values()
+    assert m["config"]["group"] == "/satis/mudurler" and m["config"]["are.claim.values.regex"] == "true"
+    assert json.loads(m["config"]["claims"]) == [{"key": "department", "value": "Satış"},
+                                                 {"key": "office", "value": "İstanbul.*"}]
+    assert await ops.group_sso_rules("acme", "satis/mudurler") == (rule,)

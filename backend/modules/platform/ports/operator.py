@@ -12,7 +12,7 @@ from modules.platform.contract import (
 )
 from modules.platform.domain.billing import Billing
 from modules.platform.domain.roles import AccessSources, TenantGroup, TenantRole
-from modules.platform.domain.sso import SsoLink
+from modules.platform.domain.sso_groups import SsoLink, SsoRule
 
 
 class TenantRealms(Protocol):
@@ -193,11 +193,12 @@ class RealmGroups(Protocol):
         """Keycloak'ta çalışan kurum sağlayıcısı (protokol, onaylı grup talebi); yoksa None (YT2 K7)."""
         ...
 
-    async def group_sso_values(self, slug: str, name: str) -> tuple[str, ...]: ...
+    async def group_sso_rules(self, slug: str, name: str) -> tuple[SsoRule, ...]: ...
 
-    async def set_group_sso_values(self, slug: str, name: str, link: SsoLink | None,
-                                   values: tuple[str, ...]) -> None:
-        """Grubun SSO eşlemesi tam olarak `values` olur; sağlayıcı yokken değer yazmak AppError(sso_not_live)."""
+    async def set_group_sso_rules(self, slug: str, name: str, link: SsoLink | None,
+                                  rules: tuple[SsoRule, ...]) -> None:
+        """Grubun SSO eşlemesi tam olarak `rules` olur (YT3 K5); sağlayıcı yokken kural yazmak
+        AppError(sso_not_live)."""
         ...
 
 
