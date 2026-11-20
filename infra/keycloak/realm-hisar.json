@@ -4,7 +4,7 @@
   "loginTheme": "hisar",
   "emailTheme": "hisar",
   "enabled": true,
-  "organizationsEnabled": true,
+  "organizationsEnabled": false,
   "registrationAllowed": true,
   "registrationEmailAsUsername": true,
   "verifyEmail": true,
@@ -67,8 +67,7 @@
       "defaultClientScopes": [
         "basic",
         "profile",
-        "email",
-        "organization"
+        "email"
       ],
       "protocolMappers": [
         {
