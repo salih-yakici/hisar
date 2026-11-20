@@ -214,6 +214,8 @@ def test_audio_roles_are_optional_customer_models_priced_per_minute_and_characte
     assert "input_cost_per_token" not in entries[tts.name]["litellm_params"]
     assert entries[stt.name]["model_info"]["mode"] == "audio_transcription"
     assert entries[tts.name]["model_info"]["mode"] == "audio_speech"
+    assert entries[tts.name]["model_info"]["health_check_voice"] == "default"     # LiteLLM'in "alloy"u modelde yok
+    assert "health_check_voice" not in entries[stt.name]["model_info"]
     assert entries[tts.name]["litellm_params"]["model"].startswith("openai/")          # speech: OpenAI uyumlu yol
     assert entries[stt.name]["litellm_params"]["model"].startswith("hosted_vllm/")
 

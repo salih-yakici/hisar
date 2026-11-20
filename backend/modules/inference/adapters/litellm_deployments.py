@@ -9,6 +9,9 @@ from modules.inference.domain.providers import PROVIDERS
 DEPLOYMENT_PREFIX = "hisar-"      # LiteLLM veritabanındaki model kimliği: hisar-<ad>; eşitleme yalnızca bunlara dokunur
 # LiteLLM model modu (model_info.mode): sohbet varsayılan
 MODES = {"embedding": "embedding", "rerank": "rerank", "transcription": "audio_transcription", "speech": "audio_speech"}
+# Ses modelinin sağlık sınaması (model_info.health_check_voice): verilmezse LiteLLM "alloy" ister, modelde yok.
+# Aile → modelin kayıt gerektirmeyen kendi sesi (catalog/voices/varsayilan.yaml ile aynı)
+HEALTH_CHECK_VOICES = {"voxcpm": "default"}
 
 
 def _cost(kind: str, price_in: float, price_out: float) -> dict:
@@ -37,6 +40,8 @@ def deployments(cat: ModelCatalog, prices: Mapping[str, tuple[float, float]] | N
             info: dict = {"id": f"{DEPLOYMENT_PREFIX}{name}"}
             if m.kind != "chat":
                 info["mode"] = MODES[m.kind]
+            if m.kind == "speech" and (voice := HEALTH_CHECK_VOICES.get(m.spec.get("family", ""))):
+                info["health_check_voice"] = voice
             out.append({"model_name": name, "litellm_params": dict(params), "model_info": info})
     return out
 
