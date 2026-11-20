@@ -16,7 +16,8 @@ class StudioAssistantFacts:
         a = await self._repo.get(assistant_id)
         if a is None:
             return None
-        return EvalAssistant(a.id, tuple(a.collection_ids), a.draft_fingerprint, a.test_version, a.published_version)
+        return EvalAssistant(a.id, tuple(a.collection_ids), a.draft_fingerprint, a.test_version, a.published_version,
+                             a.grants)
 
     async def version_fingerprint(self, assistant_id: UUID, version: int) -> str | None:
         found = await self._repo.version(assistant_id, version)

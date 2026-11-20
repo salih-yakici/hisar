@@ -14,9 +14,11 @@ from apps.portal_api.views.usage_service import assistant_tag
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
+from hisar_core.resource_access import Level
 from modules.evaluation.contract import RunStatus
 from modules.platform.contract import clean_range, fill_days, price_days, total
 from modules.platform.ports import UsageSource
+from modules.studio.contract import require_level
 
 _NOT_FOUND = ("not_found", 404, "Asistan bulunamadı")
 
@@ -29,9 +31,8 @@ class AssistantInsightsService:
                        today: date) -> AssistantInsights:
         actor.require(Perm.ANALYTICS_VIEW)
         async with self._scope(actor.tenant_id) as uow:
-            assistant = await uow.assistants.get(assistant_id)
-        if assistant is None:
-            raise AppError(*_NOT_FOUND)
+            # Modül izninde (YT3 kapsam dışı) ama kullanamadığı asistan kişiye yok (404)
+            assistant = require_level(actor, await uow.assistants.get(assistant_id), Level.USE)
         return await self.by_slug(actor, assistant.slug, start, end, today)
 
     async def by_slug(self, actor: Principal, slug: str, start: date | None, end: date | None,

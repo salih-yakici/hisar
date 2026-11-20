@@ -1,5 +1,6 @@
-"""studio router'larının şemaları (M4 adım 4): asistan, şablon, yayın, sürüm, skill, bağımlılık uyarısı, kurum
-ayarları, gömme ayarı. Portalın geri kalanı `schemas.py`'de (M6'da `apps/portal_api`'ye taşınırken bölünür)."""
+"""studio router'larının şemaları (M4 adım 4): asistan, şablon, yayın, sürüm, bağımlılık uyarısı, kurum ayarları,
+gömme ayarı; skill şemaları `skill_schemas.py`. Portalın geri kalanı `schemas.py`'de (M6'da `apps/portal_api`'ye
+taşınırken bölünür)."""
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
@@ -81,92 +82,6 @@ class DelegateIO(BaseModel):
     when: str = Field(min_length=1, max_length=300)
 
 
-ToolScope = Literal["documents", "code", "browser", "browser_write", "connections", "connections_write"]
-
-
-class SkillOut(BaseModel):
-    """Asistan formunun skill listesi: platform + kurumun yayınlanmış skill'leri (ADR-045)."""
-    slug: str
-    name: str
-    category: str
-    description: str
-    kind: Literal["format", "task"] = "format"
-    source: Literal["platform", "org"] = "platform"
-    version: int = 1
-    allowed_tools: list[str] = []
-    tool_scope: list[str] = []                 # alt görevin araç grupları (AM3)
-    files: list[str] = []                      # ek dosyaların yolları (içerik ayrı)
-    suggested_for: list[str] = []              # önerildiği MCP katalog kartları
-
-
-class PlatformSkillOut(SkillOut):
-    body: str
-    scripts: list[str] = []                    # H5'e (sandbox) kadar çalıştırılmayan betikler
-
-
-class SkillIn(BaseModel):
-    title: str = Field(min_length=1, max_length=80)
-    description: str = Field(min_length=1, max_length=1024)
-    kind: Literal["format", "task"]
-    category: str = Field(default="", max_length=40)
-    body: str = Field(min_length=1, max_length=200_000)
-    files: dict[str, str] = {}
-    tool_scope: list[ToolScope] = []
-
-
-class SkillCreateIn(SkillIn):
-    slug: str = Field(min_length=1, max_length=64)
-
-
-class TenantSkillOut(BaseModel):
-    slug: str
-    title: str
-    description: str
-    kind: Literal["format", "task"]
-    category: str
-    body: str
-    files: dict[str, str]
-    tool_scope: list[str] = []
-    published_version: int | None
-    has_unpublished_changes: bool
-    created_by: str | None
-    created_at: datetime
-    changed_by: str | None
-    changed_at: datetime
-
-
-class SkillVersionOut(BaseModel):
-    version: int
-    note: str
-    warnings: int
-    published_by: str | None
-    published_at: datetime
-    active: bool
-
-
-class SkillVersionDetailOut(SkillVersionOut):
-    title: str
-    description: str
-    kind: Literal["format", "task"]
-    category: str
-    body: str
-    files: dict[str, str]
-    tool_scope: list[str] = []
-
-
-class ScanWarningOut(BaseModel):
-    rule: Literal["override", "role", "hidden", "url", "tools", "secret"]
-    where: str
-    excerpt: str
-
-
-class SkillUsageOut(BaseModel):
-    assistant_id: str
-    name: str
-    in_draft: bool
-    published_skill_version: int | None
-
-
 class EvaluationOut(BaseModel):
     passed: int
     total: int
@@ -188,7 +103,8 @@ class TemplateOut(BaseModel):
     published_at: datetime | None = None    # operatörün yayımladığı şablon (SK): "yeni" rozeti
 
 
-class AssistantOut(BaseModel):
+class _AssistantCard(BaseModel):
+    """Asistanın vitrini (YT3 K7): kullanan da görür — ad, açıklama, görünüm, sohbet ekranının ihtiyacı."""
     id: UUID
     slug: str
     model_name: str                 # API'de kullanılacak ad: assistant:<slug>
@@ -197,20 +113,41 @@ class AssistantOut(BaseModel):
     template_slug: str | None
     template_name: str | None
     verified: bool
+    avatar: str | None = None       # preset:<ikon>-<ton> | upload:<kısa sha> (görsel: …/avatar.webp) | None
+    published_version: int | None = None     # None: hiç yayınlanmadı (kanallarda görünmez)
+    published_at: datetime | None = None
+    archived_at: datetime | None = None      # AR: arşivde (hiçbir kanalda çalışmaz, konuşmaları okunur)
+    # Sohbet ekranının düğmeleri (tanımdan türetilir, bugünkü gibi taslaktan): sesli görüşme, ham dosya (kod çalıştırma)
+    voice: bool = False
+    code_exec: bool = False
+
+
+class AssistantShowcaseOut(_AssistantCard):
+    """Yalnızca kullanana (YT3 K7): talimat, araçlar, koleksiyonlar, sürümler ve erişim grupları yok."""
+    access: Literal["use"]
+
+
+class AssistantOut(_AssistantCard):
+    """Tanımın tamamı: `görür` ve üstüne (ya da asistan modül iznine, K7)."""
+    access: Literal["view", "edit", "delete"]     # YT3: kişinin kademesi (düğmeler buna göre; rol adına bakılmaz)
     definition: DefinitionIO
     collection_ids: list[UUID]
     created_at: datetime
     updated_at: datetime
-    avatar: str | None = None       # preset:<ikon>-<ton> | upload:<kısa sha> (görsel: …/avatar.webp) | None
     # Yaşam döngüsü (ADR-043): `definition` / `collection_ids` TASLAKTIR; kanallar `published_version`'ı çalıştırır
-    published_version: int | None = None     # None: hiç yayınlanmadı (kanallarda görünmez)
-    published_at: datetime | None = None
     has_unpublished_changes: bool = False
     draft_changed_at: datetime | None = None
     test_version: int | None = None          # test ortamının sürümü (ADR-047); `assistant:<ad>@test`
     allowed_groups: list[str] = []           # AY: boş = kurumdaki herkes; dolu = yalnızca bu gruplar (+ yöneticiler)
-    archived_at: datetime | None = None      # AR: arşivde (hiçbir kanalda çalışmaz, konuşmaları okunur)
+    # YT3 kademeleri: yalnızca erişimi değiştirebilene (studio.assistants.manage); diğerlerine null
+    view_groups: list[str] | None = None
+    edit_groups: list[str] | None = None
+    delete_groups: list[str] | None = None
     template_update: int | None = None      # şablonun kurumun görmesi gereken yeni sürümü (SK)
+
+
+# GET /assistants ve /assistants/{id}: kademeye göre vitrin ya da tanım (K7); `access` ayırır
+AssistantView = Annotated[AssistantOut | AssistantShowcaseOut, Field(discriminator="access")]
 
 
 class PublishIn(BaseModel):
@@ -289,8 +226,12 @@ class PublishRulesOut(PublishRulesIn):
 
 
 class AssistantAccessIn(BaseModel):
-    """Kimler kullanabilir (AY): boş liste = kurumdaki herkes. Koleksiyon grup kuralıyla aynı biçim."""
+    """Kademe grupları (AY; YT3 K1): kullanır boş liste = kurumdaki herkes; görür / düzenler / siler verilmezse
+    değişmez. Kademe başına sınır `resource_groups_max` (serviste). Koleksiyon grup kuralıyla aynı biçim."""
     allowed_groups: list[str] = Field(default_factory=list, max_length=200)
+    view_groups: list[str] | None = Field(default=None, max_length=200)
+    edit_groups: list[str] | None = Field(default=None, max_length=200)
+    delete_groups: list[str] | None = Field(default=None, max_length=200)
 
 
 class AvatarPresetIn(BaseModel):

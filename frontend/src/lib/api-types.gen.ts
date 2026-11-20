@@ -90,7 +90,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Assistants */
+        /**
+         * List Assistants
+         * @description Kullanabildikleri: kademe başına vitrin (`access: use`) ya da tanım (YT3 K7).
+         */
         get: operations["list_assistants_assistants_get"];
         put?: never;
         /** Create */
@@ -188,7 +191,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get */
+        /**
+         * Get
+         * @description Kullanana vitrin, `görür` ve üstüne tanım (YT3 K7); kullanamayana 404.
+         */
         get: operations["get_assistants__assistant_id__get"];
         /** Update */
         put: operations["update_assistants__assistant_id__put"];
@@ -214,7 +220,7 @@ export interface paths {
         get?: never;
         /**
          * Set Access
-         * @description Kimler kullanabilir (AY, owner/admin): yayın gerektirmez, hemen bütün kanallarda geçerli.
+         * @description Kademe grupları (AY; YT3, yalnızca studio.assistants.manage): yayın gerektirmez, hemen bütün kanallarda.
          */
         put: operations["set_access_assistants__assistant_id__access_put"];
         post?: never;
@@ -4804,11 +4810,18 @@ export interface components {
         };
         /**
          * AssistantAccessIn
-         * @description Kimler kullanabilir (AY): boş liste = kurumdaki herkes. Koleksiyon grup kuralıyla aynı biçim.
+         * @description Kademe grupları (AY; YT3 K1): kullanır boş liste = kurumdaki herkes; görür / düzenler / siler verilmezse
+         *     değişmez. Kademe başına sınır `resource_groups_max` (serviste). Koleksiyon grup kuralıyla aynı biçim.
          */
         AssistantAccessIn: {
             /** Allowed Groups */
             allowed_groups?: string[];
+            /** Delete Groups */
+            delete_groups?: string[] | null;
+            /** Edit Groups */
+            edit_groups?: string[] | null;
+            /** View Groups */
+            view_groups?: string[] | null;
         };
         /** AssistantChatIn */
         AssistantChatIn: {
@@ -4992,8 +5005,16 @@ export interface components {
             /** Warnings */
             warnings: number;
         };
-        /** AssistantOut */
+        /**
+         * AssistantOut
+         * @description Tanımın tamamı: `görür` ve üstüne (ya da asistan modül iznine, K7).
+         */
         AssistantOut: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            access: "delete" | "edit" | "view";
             /**
              * Allowed Groups
              * @default []
@@ -5003,6 +5024,11 @@ export interface components {
             archived_at?: string | null;
             /** Avatar */
             avatar?: string | null;
+            /**
+             * Code Exec
+             * @default false
+             */
+            code_exec: boolean;
             /** Collection Ids */
             collection_ids: string[];
             /**
@@ -5011,10 +5037,14 @@ export interface components {
              */
             created_at: string;
             definition: components["schemas"]["DefinitionIO"];
+            /** Delete Groups */
+            delete_groups?: string[] | null;
             /** Description */
             description: string | null;
             /** Draft Changed At */
             draft_changed_at?: string | null;
+            /** Edit Groups */
+            edit_groups?: string[] | null;
             /**
              * Has Unpublished Changes
              * @default false
@@ -5050,6 +5080,13 @@ export interface components {
             updated_at: string;
             /** Verified */
             verified: boolean;
+            /** View Groups */
+            view_groups?: string[] | null;
+            /**
+             * Voice
+             * @default false
+             */
+            voice: boolean;
         };
         /** AssistantPreviewChatIn */
         AssistantPreviewChatIn: {
@@ -5057,6 +5094,54 @@ export interface components {
             draft: components["schemas"]["AssistantDraftIn"];
             /** Messages */
             messages: components["schemas"]["ChatMessageIn"][];
+        };
+        /**
+         * AssistantShowcaseOut
+         * @description Yalnızca kullanana (YT3 K7): talimat, araçlar, koleksiyonlar, sürümler ve erişim grupları yok.
+         */
+        AssistantShowcaseOut: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            access: "use";
+            /** Archived At */
+            archived_at?: string | null;
+            /** Avatar */
+            avatar?: string | null;
+            /**
+             * Code Exec
+             * @default false
+             */
+            code_exec: boolean;
+            /** Description */
+            description: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Model Name */
+            model_name: string;
+            /** Name */
+            name: string;
+            /** Published At */
+            published_at?: string | null;
+            /** Published Version */
+            published_version?: number | null;
+            /** Slug */
+            slug: string;
+            /** Template Name */
+            template_name: string | null;
+            /** Template Slug */
+            template_slug: string | null;
+            /** Verified */
+            verified: boolean;
+            /**
+             * Voice
+             * @default false
+             */
+            voice: boolean;
         };
         /** AssistantUpdateIn */
         AssistantUpdateIn: {
@@ -10294,7 +10379,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantOut"][];
+                    "application/json": (components["schemas"]["AssistantOut"] | components["schemas"]["AssistantShowcaseOut"])[];
                 };
             };
         };
@@ -10467,7 +10552,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantOut"];
+                    "application/json": components["schemas"]["AssistantOut"] | components["schemas"]["AssistantShowcaseOut"];
                 };
             };
             /** @description Validation Error */

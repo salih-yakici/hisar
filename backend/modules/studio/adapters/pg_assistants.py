@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hisar_core.errors import AppError
+from hisar_core.resource_access import Grants
 from modules.studio.contract import Assistant, AssistantVersion, Definition
 
 _SELECT = """
@@ -145,10 +146,13 @@ class PgAssistantRepository:
              ORDER BY a.name"""), {"t": self._t, "slug": slug, "n": needle})
         return [r.name for r in rows]
 
-    async def set_access(self, assistant_id: UUID, groups: tuple[str, ...]) -> None:
+    async def set_access(self, assistant_id: UUID, grants: Grants) -> None:
         await self._s.execute(text(
-            "UPDATE assistants SET allowed_groups = :g, updated_at = now() WHERE tenant_id = :t AND id = :id"),
-            {"t": self._t, "id": assistant_id, "g": list(groups)})
+            """UPDATE assistants SET allowed_groups = :g, view_groups = :v, edit_groups = :e, delete_groups = :x,
+                                     updated_at = now()
+                WHERE tenant_id = :t AND id = :id"""),
+            {"t": self._t, "id": assistant_id, "g": list(grants.allowed), "v": list(grants.view),
+             "e": list(grants.edit), "x": list(grants.delete)})
 
     async def set_avatar(self, assistant_id: UUID, avatar: str | None) -> None:
         """`preset:…` | `upload` | None (varsayılan). Hazır avatara ya da varsayılana dönünce görsel silinir."""

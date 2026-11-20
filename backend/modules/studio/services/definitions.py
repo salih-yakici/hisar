@@ -1,5 +1,6 @@
-"""Asistan tanımı ve taslağı (docs/03 › Asistanlar): katalog, liste, oluşturma, güncelleme, silme. Herkes listeler ve
-sohbet eder; oluşturma, düzenleme, silme owner/admin. Şablon kopyalanır: şablon sonradan değişse de asistan değişmez.
+"""Asistan tanımı ve taslağı (docs/03 › Asistanlar): katalog, liste, oluşturma, güncelleme, erişim. Kaynak kademesi
+(YT3): kullanan listeler ve sohbet eder, `görür` tanımı okur, `düzenler` taslağı değiştirir; oluşturma ve erişim
+(kademe grupları) yalnızca `studio.assistants.manage`. Şablon kopyalanır: şablon sonradan değişse de asistan değişmez.
 Yayın ve sürümler `publishing`, avatar ve gömme ayarı `appearance` (M4: `assistants_service` üçe bölündü)."""
 from __future__ import annotations
 
@@ -12,16 +13,19 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
+from hisar_core.resource_access import Grants, Level
 from modules.platform.contract import normalize_groups
 from modules.studio.contract import (
     Assistant,
+    AssistantLevels,
     Definition,
     Skill,
     Template,
     TemplateUpdate,
+    access_level,
     available_update,
-    can_use,
     clean_collection_ids,
+    require_level,
 )
 from modules.studio.domain.assistant import clean_description, clean_name, found, slug_base, unique_slug
 from modules.studio.domain.template_rules import parse_template
@@ -74,29 +78,37 @@ class AssistantDefinitionsService:
         return merged
 
     async def list(self, actor: Principal) -> list[Assistant]:
+        """Kullanabildikleri (YT3): `görür` ve üstü taslağı ve arşivdekini de görür (yapan taraf); yalnızca
+        kullanan yayındaki, arşivde olmayanı (ADR-043, AY)."""
         async with self._scope(actor.tenant_id) as uow:
             found_ = await uow.assistants.list()
-        if actor.can(Perm.CONTENT_VIEW_ALL):
-            return found_
-        # Üye yalnızca yayındakini (ADR-043) ve erişebildiğini (AY) görür
-        return [a for a in found_ if a.published_version is not None and a.archived_at is None
-                and can_use(False, actor.groups, a.allowed_groups)]
+        return [a for a in found_ if _listed(actor, a)]
 
     async def get(self, actor: Principal, assistant_id: UUID) -> Assistant:
+        """Kullanabildiği asistan (kullanır yeter; vitrin mi tanım mı portal şemasında `access`'e göre, K7).
+        Kullanamadığı yok gibi görünür (404, varlığı sızmaz)."""
         async with self._scope(actor.tenant_id) as uow:
-            assistant = found(await uow.assistants.get(assistant_id))
-        # Erişemediği asistan üyeye yok gibi görünür (AY; koleksiyon kuralı, varlığı sızmaz)
-        return found(assistant if can_use(_manager(actor), actor.groups, assistant.allowed_groups) else None)
+            return require_level(actor, await uow.assistants.get(assistant_id), Level.USE)
 
-    async def set_access(self, actor: Principal, assistant_id: UUID, groups: list[str]) -> Assistant:
-        """Kimler kullanabilir (AY): boş = herkes. Yayın gerektirmez, hemen geçerli; denetime yazılır."""
+    async def set_access(self, actor: Principal, assistant_id: UUID, levels: AssistantLevels) -> Assistant:
+        """Kademe grupları (AY; YT3 K1): kullanır boş = herkes; görür / düzenler / siler verilmezse değişmez.
+        Yalnızca modül izni (kaynak üzerinden genişleme yok); her kademe `resource_groups_max`. Yayın gerektirmez,
+        hemen geçerli; denetime değişen kademeler yazılır."""
         actor.require(Perm.ASSISTANTS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
-            cleaned = normalize_groups(groups, (await uow.effective_limits())[Limit.RESOURCE_GROUPS_MAX])
-            before = found(await uow.assistants.get(assistant_id)).allowed_groups
-            await uow.assistants.set_access(assistant_id, cleaned)
+            cap = (await uow.effective_limits())[Limit.RESOURCE_GROUPS_MAX]
+            current = require_level(actor, await uow.assistants.get(assistant_id), Level.USE)
+            before = (current.allowed_groups, current.view_groups, current.edit_groups, current.delete_groups)
+            after = tuple(normalize_groups(new, cap) if new is not None else old for new, old in
+                          zip((levels.allowed, levels.view, levels.edit, levels.delete), before, strict=True))
+            await uow.assistants.set_access(assistant_id, Grants(*after))
+            detail: dict = {"by": actor.subject}
+            for key, old, new in zip(("groups", "view_groups", "edit_groups", "delete_groups"), before, after,
+                                     strict=True):
+                if old != new:
+                    detail[f"old_{key}"], detail[key] = list(old), list(new)
             await uow.audit.append("assistant.access_changed", resource=str(assistant_id), actor_type="user",
-                                   detail={"by": actor.subject, "before": list(before), "after": list(cleaned)})
+                                   detail=detail)
             return found(await uow.assistants.get(assistant_id))
 
     async def create(self, actor: Principal, template_slug: str | None, name: str, collection_ids: list[UUID],
@@ -136,11 +148,11 @@ class AssistantDefinitionsService:
 
     async def update(self, actor: Principal, assistant_id: UUID, name: str, description: str | None,
                      definition: Definition, collection_ids: list[UUID]) -> Assistant:
-        actor.require(Perm.ASSISTANTS_MANAGE)
+        """Taslağı düzenle: `düzenler` kademesi ya da `studio.assistants.manage` (YT3)."""
         name, description = clean_name(name), clean_description(description)
         ids = clean_collection_ids(collection_ids)
         async with self._scope(actor.tenant_id) as uow:
-            current = found(await uow.assistants.get(assistant_id))
+            current = require_level(actor, await uow.assistants.get(assistant_id), Level.EDIT)
             definition = await self._validated(uow, actor, definition)
             await check_auto_tools(uow, definition)
             await check_delegates(uow, definition, current.slug)
@@ -156,17 +168,16 @@ class AssistantDefinitionsService:
 
     # --- şablon güncellemesi (SK adım 5) -----------------------------------------------------------------------
     async def template_update(self, actor: Principal, assistant_id: UUID) -> TemplateUpdate:
-        """Şablonun yeni sürümü (owner/admin): bugünkü taslak ↔ uygulanınca olacak tanım. Yoksa 404."""
-        actor.require(Perm.ASSISTANTS_MANAGE)
+        """Şablonun yeni sürümü (`görür`): bugünkü taslak ↔ uygulanınca olacak tanım. Yoksa 404."""
         async with self._scope(actor.tenant_id) as uow:
-            assistant = found(await uow.assistants.get(assistant_id))
+            assistant = require_level(actor, await uow.assistants.get(assistant_id), Level.VIEW)
             return self._update_of(assistant, await self._templates(uow))
 
     async def apply_template_update(self, actor: Principal, assistant_id: UUID, version: int) -> Assistant:
-        """Taslağa uygula: yalnızca şablondan gelen alanlar değişir; yayın kurumun kuralıyla ayrı (ADR-043)."""
-        actor.require(Perm.ASSISTANTS_MANAGE)
+        """Taslağa uygula (`düzenler`): yalnızca şablondan gelen alanlar değişir; yayın kurumun kuralıyla ayrı
+        (ADR-043)."""
         async with self._scope(actor.tenant_id) as uow:
-            assistant = found(await uow.assistants.get(assistant_id))
+            assistant = require_level(actor, await uow.assistants.get(assistant_id), Level.EDIT)
             update = self._update_of(assistant, await self._templates(uow))
             if update.to_version != version:
                 raise AppError("template_update_stale", 409, "Şablonun daha yeni sürümü var; farkı yeniden aç")
@@ -180,10 +191,9 @@ class AssistantDefinitionsService:
             return found(await uow.assistants.get(assistant_id))
 
     async def dismiss_template_update(self, actor: Principal, assistant_id: UUID, version: int) -> None:
-        """"Şimdilik değil": o sürüm için bildirim kapanır; daha yeni sürümde yeniden çıkar."""
-        actor.require(Perm.ASSISTANTS_MANAGE)
+        """"Şimdilik değil" (`düzenler`): o sürüm için bildirim kapanır; daha yeni sürümde yeniden çıkar."""
         async with self._scope(actor.tenant_id) as uow:
-            assistant = found(await uow.assistants.get(assistant_id))
+            assistant = require_level(actor, await uow.assistants.get(assistant_id), Level.EDIT)
             update = self._update_of(assistant, await self._templates(uow))
             if update.to_version != version:
                 raise AppError("template_update_stale", 409, "Şablonun daha yeni sürümü var; farkı yeniden aç")
@@ -209,5 +219,8 @@ class AssistantDefinitionsService:
                                     max_skills=limits[Limit.SKILLS_PER_ASSISTANT])
 
 
-def _manager(actor: Principal) -> bool:
-    return actor.can(Perm.CONTENT_VIEW_ALL)
+def _listed(actor: Principal, a: Assistant) -> bool:
+    found_level = access_level(actor, a)
+    if found_level is None:
+        return False
+    return found_level >= Level.VIEW or (a.published_version is not None and a.archived_at is None)

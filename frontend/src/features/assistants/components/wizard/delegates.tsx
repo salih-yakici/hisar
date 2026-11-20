@@ -4,7 +4,7 @@ import { UsersIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Input } from "@/components/ui/input"
 import { useAssistants } from "../../hooks/use-assistants"
-import type { Definition } from "../../types"
+import { type Definition, hasDefinition } from "../../types"
 import { CapabilitySection } from "./parts"
 import type { Form } from "./parts"
 
@@ -64,7 +64,7 @@ export function DelegatesCard({ form, self }: { form: Form; self?: string }) {
                         />
                         {a.name}
                       </label>
-                      <DelegateFacts assistant={a} self={self} />
+                      {hasDefinition(a) && <DelegateFacts assistant={a} self={self} />}
                       {on && (
                         <div className="flex flex-col gap-1 pl-6">
                           <label htmlFor={`wz-alt-${a.slug}`} className="text-xs text-muted-foreground">

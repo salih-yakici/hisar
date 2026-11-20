@@ -15,6 +15,7 @@ from modules.studio.contract.records import (
     AgentSettings,
     Assistant,
     AssistantIssues,
+    AssistantLevels,
     AssistantVersion,
     GeneralAssistantSettings,
     Issue,
@@ -30,7 +31,8 @@ StudioTablesFor = Callable[[Any, UUID], Any]
 
 
 class AssistantDefinitions(Protocol):
-    """Katalog ve kiracının asistanları: herkes listeler (üye yalnızca yayındakini); yazma owner/admin."""
+    """Katalog ve kiracının asistanları: kullanabildiğini listeler (yalnızca kullanan yayındakini); düzenleme
+    `düzenler` kademesi, oluşturma ve erişim modül izniyle (YT3)."""
 
     async def catalog(self, actor: Principal) -> list[Template]: ...
 
@@ -50,8 +52,8 @@ class AssistantDefinitions(Protocol):
 
     async def get(self, actor: Principal, assistant_id: UUID) -> Assistant: ...
 
-    async def set_access(self, actor: Principal, assistant_id: UUID, groups: list[str]) -> Assistant:
-        """Kimler kullanabilir (AY): boş = herkes; owner/admin; yayın gerektirmez."""
+    async def set_access(self, actor: Principal, assistant_id: UUID, levels: AssistantLevels) -> Assistant:
+        """Kademe grupları (AY; YT3): kullanır boş = herkes; yalnızca `studio.assistants.manage`; yayın gerektirmez."""
         ...
 
     async def create(self, actor: Principal, template_slug: str | None, name: str, collection_ids: list[UUID],

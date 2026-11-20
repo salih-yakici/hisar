@@ -11,7 +11,7 @@ from apps.portal_api.views.ports import EmbedSessionStore, ViewScope
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
-from hisar_core.permissions import Perm
+from hisar_core.resource_access import Level
 from modules.conversations.contract import (
     AssistantGateway,
     ChatAnswer,
@@ -23,7 +23,7 @@ from modules.conversations.contract import (
 from modules.platform.contract import CALL_KEY_CACHE_S, CALL_KEY_TTL_S, INTERNAL_PURPOSES, TenantStatus
 from modules.platform.ports import ApiKeyGateway, ChatKeyStore, RateLimiter
 from modules.sandbox.contract import SandboxFiles
-from modules.studio.contract import clean_environment, clean_origin, default_preset
+from modules.studio.contract import clean_environment, clean_origin, default_preset, require_level
 
 log = logging.getLogger("hisar.embed")
 
@@ -98,13 +98,13 @@ class EmbedService:
                              ) -> tuple[str, EmbedSession]:
         """Portalda pencere önizlemesi (owner/admin): müşterinin göreceği pencerenin aynısı, kısa ömürlü.
         Yalnızca portalın kendi adresinde çerçevelenir; gömme kapalıyken de açılır (açmadan önce görülsün).
-        Gruplar müşterinin varsayılanı gibi verilmez (yalnızca grupsuz koleksiyonlar); harcama kiracıya."""
-        actor.require(Perm.ASSISTANTS_MANAGE)
+        Gruplar müşterinin varsayılanı gibi verilmez (yalnızca grupsuz koleksiyonlar); harcama kiracıya.
+        Asistanda `düzenler` kademesi ya da `studio.assistants.manage` (YT3; kullanamayana 404)."""
         origin = clean_origin(portal_origin)
         if not await self._limiter.hit(f"embed-session:{actor.tenant_id}", self._sessions_per_minute, 60):
             raise AppError("rate_limited", 429, "Dakikalık oturum sınırı doldu")
         async with self._scope(actor.tenant_id) as uow:
-            assistant = await _assistant(uow, assistant_id)
+            assistant = require_level(actor, await uow.assistants.get(assistant_id), Level.EDIT)
         ttl = min(PREVIEW_TTL_S, self._max_ttl)
         token = new_token()
         session = EmbedSession(actor.tenant_id, assistant.id, assistant.slug, assistant.name, (), False, (origin,),
@@ -257,13 +257,6 @@ def _require_active(tenant) -> None:
 
 def _subject(session: EmbedSession) -> str:
     return f"embed:{session.assistant_slug}:{'kisitli' if session.restricted else 'acik'}"
-
-
-async def _assistant(uow, assistant_id: UUID):
-    assistant = await uow.assistants.get(assistant_id)
-    if assistant is None:
-        raise AppError("not_found", 404, "Asistan bulunamadı")
-    return assistant
 
 
 async def _single(answer: ChatAnswer) -> AsyncIterator[ChatEvent]:

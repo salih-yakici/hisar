@@ -25,7 +25,7 @@ import {
   useVoiceSession,
 } from "../hooks/use-assistants"
 import { useModelLabel } from "@/lib/models/hooks"
-import type { Assistant, AssistantDraft } from "../types"
+import { type Assistant, type AssistantDraft, hasDefinition } from "../types"
 import { AssistantBadge } from "./assistant-badge"
 import { ModelSelect, TemperatureRange, CodeDialog } from "@/components/shared/playground/controls"
 import { PlaygroundLayout } from "@/components/shared/playground/layout"
@@ -57,7 +57,8 @@ export function AssistantMode({
   const { t } = useTranslation()
   if (assistants.isPending) return <LoadingSkeleton rows={4} />
   if (assistants.isError) return <ErrorState error={assistants.error} onRetry={() => assistants.refetch()} />
-  const list = assistants.data.filter((a) => a.published_version != null) // yalnızca yayındakiler (ADR-043)
+  // Yalnızca yayındakiler (ADR-043) ve tanımı görülebilenler (YT3 K7: deneme ayarları tanımdan)
+  const list = assistants.data.filter(hasDefinition).filter((a) => a.published_version != null)
   const assistant = list.find((a) => a.id === assistantId) ?? list[0]
   if (!assistant) {
     return (

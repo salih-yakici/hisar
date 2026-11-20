@@ -23,6 +23,7 @@ from apps.portal_api.api.sandbox import sandbox_domains
 from apps.portal_api.api.studio import (
     assistant_dependencies,
     assistants,
+    lifecycle,
     skills,
     template_export,
     template_updates,
@@ -190,6 +191,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     app.include_router(files.router)
     app.include_router(assistant_dependencies.router)     # /assistants/{id} kalıbından önce
     app.include_router(assistants.router)
+    app.include_router(lifecycle.router)
     app.include_router(template_export.router)
     app.include_router(template_updates.router)
     app.include_router(conversations.router)

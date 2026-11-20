@@ -82,7 +82,7 @@ class ChatCalls:
             if assistant.archived_at is not None:
                 # AR: arşivdeki asistanın konuşması okunur (konuşma uçları), yeni ileti yok
                 raise AppError("assistant_archived", 409, "Bu asistan arşivde")
-            if not can_use(is_manager(actor), actor.groups, assistant.allowed_groups):
+            if not can_use(is_manager(actor), actor.groups, assistant.grants):
                 # AY K2: erişimi kalkan kullanıcı eski sohbetini okur (konuşma uçları) ama yeni ileti gönderemez
                 raise AppError("assistant_access_removed", 403, "Bu asistana erişimin yok")
             # Yaşam döngüsü (ADR-043): kanallar yayın sürümünü çalıştırır; hiç yayınlanmamış asistanla sohbet yok

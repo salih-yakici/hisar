@@ -76,7 +76,7 @@ class TaskFire:
                                          "assistant_unpublished")
             if assistant.archived_at is not None:
                 return await self._pause(uow, task, "Asistan arşivde", "assistant_archived")
-            if not can_use(owner.can(Perm.CONTENT_VIEW_ALL), owner.access_groups, assistant.allowed_groups):
+            if not can_use(owner.can(Perm.CONTENT_VIEW_ALL), owner.access_groups, assistant.grants):
                 return await self._pause(uow, task, "Görevin sahibi bu asistanı artık kullanamıyor",
                                          "access_lost")
             if [a for a in await uow.tasks.awaiting(task.owner_subject) if a.task_id == task.id]:

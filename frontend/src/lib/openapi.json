@@ -934,7 +934,7 @@
         "type": "object"
       },
       "AssistantAccessIn": {
-        "description": "Kimler kullanabilir (AY): boş liste = kurumdaki herkes. Koleksiyon grup kuralıyla aynı biçim.",
+        "description": "Kademe grupları (AY; YT3 K1): kullanır boş liste = kurumdaki herkes; görür / düzenler / siler verilmezse\ndeğişmez. Kademe başına sınır `resource_groups_max` (serviste). Koleksiyon grup kuralıyla aynı biçim.",
         "properties": {
           "allowed_groups": {
             "items": {
@@ -943,6 +943,51 @@
             "maxItems": 200,
             "title": "Allowed Groups",
             "type": "array"
+          },
+          "delete_groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delete Groups"
+          },
+          "edit_groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edit Groups"
+          },
+          "view_groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "View Groups"
           }
         },
         "title": "AssistantAccessIn",
@@ -1455,7 +1500,17 @@
         "type": "object"
       },
       "AssistantOut": {
+        "description": "Tanımın tamamı: `görür` ve üstüne (ya da asistan modül iznine, K7).",
         "properties": {
+          "access": {
+            "enum": [
+              "view",
+              "edit",
+              "delete"
+            ],
+            "title": "Access",
+            "type": "string"
+          },
           "allowed_groups": {
             "default": [],
             "items": {
@@ -1487,6 +1542,11 @@
             ],
             "title": "Avatar"
           },
+          "code_exec": {
+            "default": false,
+            "title": "Code Exec",
+            "type": "boolean"
+          },
           "collection_ids": {
             "items": {
               "format": "uuid",
@@ -1502,6 +1562,20 @@
           },
           "definition": {
             "$ref": "#/components/schemas/DefinitionIO"
+          },
+          "delete_groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delete Groups"
           },
           "description": {
             "anyOf": [
@@ -1525,6 +1599,20 @@
               }
             ],
             "title": "Draft Changed At"
+          },
+          "edit_groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edit Groups"
           },
           "has_unpublished_changes": {
             "default": false,
@@ -1623,6 +1711,25 @@
           "verified": {
             "title": "Verified",
             "type": "boolean"
+          },
+          "view_groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "View Groups"
+          },
+          "voice": {
+            "default": false,
+            "title": "Voice",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1634,6 +1741,7 @@
           "template_slug",
           "template_name",
           "verified",
+          "access",
           "definition",
           "collection_ids",
           "created_at",
@@ -1672,6 +1780,139 @@
           "draft"
         ],
         "title": "AssistantPreviewChatIn",
+        "type": "object"
+      },
+      "AssistantShowcaseOut": {
+        "description": "Yalnızca kullanana (YT3 K7): talimat, araçlar, koleksiyonlar, sürümler ve erişim grupları yok.",
+        "properties": {
+          "access": {
+            "const": "use",
+            "title": "Access",
+            "type": "string"
+          },
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
+          "avatar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar"
+          },
+          "code_exec": {
+            "default": false,
+            "title": "Code Exec",
+            "type": "boolean"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "model_name": {
+            "title": "Model Name",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "published_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Version"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "template_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Name"
+          },
+          "template_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Slug"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "boolean"
+          },
+          "voice": {
+            "default": false,
+            "title": "Voice",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "model_name",
+          "name",
+          "description",
+          "template_slug",
+          "template_name",
+          "verified",
+          "access"
+        ],
+        "title": "AssistantShowcaseOut",
         "type": "object"
       },
       "AssistantUpdateIn": {
@@ -15349,6 +15590,7 @@
     },
     "/assistants": {
       "get": {
+        "description": "Kullanabildikleri: kademe başına vitrin (`access: use`) ya da tanım (YT3 K7).",
         "operationId": "list_assistants_assistants_get",
         "responses": {
           "200": {
@@ -15356,7 +15598,23 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/AssistantOut"
+                    "discriminator": {
+                      "mapping": {
+                        "delete": "#/components/schemas/AssistantOut",
+                        "edit": "#/components/schemas/AssistantOut",
+                        "use": "#/components/schemas/AssistantShowcaseOut",
+                        "view": "#/components/schemas/AssistantOut"
+                      },
+                      "propertyName": "access"
+                    },
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/AssistantOut"
+                      },
+                      {
+                        "$ref": "#/components/schemas/AssistantShowcaseOut"
+                      }
+                    ]
                   },
                   "title": "Response List Assistants Assistants Get",
                   "type": "array"
@@ -15603,6 +15861,7 @@
         "summary": "Delete"
       },
       "get": {
+        "description": "Kullanana vitrin, `görür` ve üstüne tanım (YT3 K7); kullanamayana 404.",
         "operationId": "get_assistants__assistant_id__get",
         "parameters": [
           {
@@ -15621,7 +15880,24 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AssistantOut"
+                  "discriminator": {
+                    "mapping": {
+                      "delete": "#/components/schemas/AssistantOut",
+                      "edit": "#/components/schemas/AssistantOut",
+                      "use": "#/components/schemas/AssistantShowcaseOut",
+                      "view": "#/components/schemas/AssistantOut"
+                    },
+                    "propertyName": "access"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AssistantOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AssistantShowcaseOut"
+                    }
+                  ],
+                  "title": "Response Get Assistants  Assistant Id  Get"
                 }
               }
             },
@@ -15691,7 +15967,7 @@
     },
     "/assistants/{assistant_id}/access": {
       "put": {
-        "description": "Kimler kullanabilir (AY, owner/admin): yayın gerektirmez, hemen bütün kanallarda geçerli.",
+        "description": "Kademe grupları (AY; YT3, yalnızca studio.assistants.manage): yayın gerektirmez, hemen bütün kanallarda.",
         "operationId": "set_access_assistants__assistant_id__access_put",
         "parameters": [
           {

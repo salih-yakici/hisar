@@ -8,10 +8,12 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
+from hisar_core.resource_access import Grants, use_groups
 from modules.studio.contract import AssistantSummary, Definition, Skill, StoredAssistant
 
 _GET = text("""
-    SELECT a.slug, a.name, a.definition, a.allowed_groups, a.archived_at IS NOT NULL AS archived,
+    SELECT a.slug, a.name, a.definition, a.allowed_groups, a.view_groups, a.edit_groups, a.delete_groups,
+           a.archived_at IS NOT NULL AS archived,
            coalesce(array_agg(ac.collection_id) FILTER (WHERE ac.collection_id IS NOT NULL), '{}') AS collection_ids
       FROM assistants a
       LEFT JOIN assistant_collections ac ON ac.tenant_id = a.tenant_id AND ac.assistant_id = a.id
@@ -21,7 +23,8 @@ _GET = text("""
 
 
 _PUBLISHED = text("""
-    SELECT a.slug, a.name, a.allowed_groups, v.definition, v.collection_ids, v.skills_snapshot,
+    SELECT a.slug, a.name, a.allowed_groups, a.view_groups, a.edit_groups, a.delete_groups,
+           v.definition, v.collection_ids, v.skills_snapshot,
            a.archived_at IS NOT NULL AS archived
       FROM assistants a
       JOIN assistant_versions v ON v.tenant_id = a.tenant_id AND v.assistant_id = a.id
@@ -29,7 +32,8 @@ _PUBLISHED = text("""
 """)
 # Test ortamı (ADR-047): `assistant:<ad>@test` test etiketindeki sürüm
 _TEST = text("""
-    SELECT a.slug, a.name, a.allowed_groups, v.definition, v.collection_ids, v.skills_snapshot,
+    SELECT a.slug, a.name, a.allowed_groups, a.view_groups, a.edit_groups, a.delete_groups,
+           v.definition, v.collection_ids, v.skills_snapshot,
            a.archived_at IS NOT NULL AS archived
       FROM assistants a
       JOIN assistant_versions v ON v.tenant_id = a.tenant_id AND v.assistant_id = a.id
@@ -58,6 +62,11 @@ _TENANT_SKILLS = text("""
 """)
 
 
+def _grants(row) -> Grants:
+    return Grants(*(tuple(getattr(row, c) or ()) for c in ("allowed_groups", "view_groups", "edit_groups",
+                                                            "delete_groups")))
+
+
 class PgAssistantCatalog:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
@@ -79,7 +88,7 @@ class PgAssistantCatalog:
         if isinstance(snapshot, str):
             snapshot = json.loads(snapshot)
         return StoredAssistant(row.slug, row.name, Definition.from_dict(definition), tuple(row.collection_ids),
-                               snapshot, tuple(row.allowed_groups or ()), bool(row.archived))
+                               snapshot, use_groups(_grants(row)), bool(row.archived))
 
     async def published(self, tenant_id: UUID, *, name: str | None = None, slug: str | None = None,
                         sort: str = "name", descending: bool = False, limit: int = 10,

@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 from uuid import UUID
 
 from hisar_core.errors import AppError
+from hisar_core.identity import Principal
+from hisar_core.permissions import Perm
 from hisar_core.resource_access import Grants, Level, level
 from modules.studio.contract.definition import Definition, fingerprint
 from modules.studio.contract.templates import Template
@@ -62,11 +64,64 @@ class Assistant:
         return self.published_fingerprint != self.draft_fingerprint
 
 
-def can_use(manager: bool, groups: tuple[str, ...] | list[str], allowed_groups: tuple[str, ...]) -> bool:
+class Granted(Protocol):
+    """Kademe grupları taşıyan asistan kaydı (studio `Assistant`, evaluation `EvalAssistant`)."""
+
+    @property
+    def grants(self) -> Grants: ...
+
+
+@dataclass(frozen=True)
+class AssistantLevels:
+    """Erişim değişikliği (YT3): dört kademenin grupları; yalnızca `studio.assistants.manage` değiştirir."""
+    allowed: list[str]
+    view: list[str] | None = None       # None: değişmez
+    edit: list[str] | None = None
+    delete: list[str] | None = None
+
+
+def can_use(manager: bool, groups: tuple[str, ...] | list[str], grants: Grants) -> bool:
     """Asistanı kim kullanabilir (AY; YT3 kademe kuralı `hisar_core.resource_access`): yönetici (`content.view_all`)
-    hepsini; üye kullanır listesi boşsa ya da (etkin) grubu kesişirse. Bütün kanallar bu kuralı kullanır (portal,
-    gömme, alt asistan; API anahtarında kısıtlı asistan kapalı)."""
-    return level(groups, Grants(allowed_groups), Level.USE if manager else None) is not None
+    hepsini; üye kullanır listesi boşsa ya da (etkin) grubu herhangi bir kademeyle kesişirse (görür / düzenler /
+    siler kullanmayı kapsar). Bütün kanallar bu kuralı kullanır (portal, görev, gömme, alt asistan, sesli görüşme;
+    API anahtarında kısıtlı asistan kapalı)."""
+    return level(groups, grants, Level.USE if manager else None) is not None
+
+
+def module_level(principal: Principal) -> Level | None:
+    """Modül izninin kademe karşılığı (YT3): bütün asistanları kapsar, kaynak bağı eksiltmez.
+    `studio.assistants.delete` → siler; `.manage` → düzenler; `.publish` → görür (yayınladığını görür, yayın
+    kademe kuralında ayrıca açık, K8); `content.view_all` → kullanır."""
+    if principal.can(Perm.ASSISTANTS_DELETE):
+        return Level.DELETE
+    if principal.can(Perm.ASSISTANTS_MANAGE):
+        return Level.EDIT
+    if principal.can(Perm.ASSISTANTS_PUBLISH):
+        return Level.VIEW
+    return Level.USE if principal.can(Perm.CONTENT_VIEW_ALL) else None
+
+
+def access_level(principal: Principal, assistant: Granted) -> Level | None:
+    """Kişinin asistandaki kademesi (`hisar_core.resource_access.level`); hiçbiri değilse None."""
+    return level(principal.groups, assistant.grants, module_level(principal))
+
+
+def can_change_access(principal: Principal) -> bool:
+    """Kademe gruplarını yalnızca modül izni değiştirir (YT3: kaynak üzerinden genişleme yok)."""
+    return principal.can(Perm.ASSISTANTS_MANAGE)
+
+
+def require_level[A: Granted](principal: Principal, assistant: A | None, needed: Level, *,
+                              publish: bool = False) -> A:
+    """Kaynak kapısı (YT3 §4): kullanamıyorsa 404 (varlık sızmaz), kullanıp kademesi yetmiyorsa 403.
+    `publish`: yayın işlemi — `düzenler` ya da `studio.assistants.publish` (K8)."""
+    found = access_level(principal, assistant) if assistant is not None else None
+    if assistant is None or found is None:
+        raise AppError("not_found", 404, "Asistan bulunamadı")
+    if found < needed and not (publish and principal.can(Perm.ASSISTANTS_PUBLISH)):
+        raise AppError("forbidden", 403, "Bu asistanda yetkin yetmiyor",
+                       [{"field": "access", "issue": needed.name.lower()}])
+    return assistant
 
 
 def available_update(assistant: Assistant, template: Template | None) -> int | None:

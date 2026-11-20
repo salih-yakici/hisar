@@ -6,6 +6,7 @@ import type { ChatMessageIn, ChatProgress, ChatReply } from "@/lib/chat/types"
 import { streamChat } from "@/lib/chat/api"
 import type {
   Assistant,
+  AssistantCard,
   AssistantCreateIn,
   AssistantDraft,
   AssistantUpdateIn,
@@ -48,13 +49,13 @@ export const catalogQueryOptions = queryOptions({
 
 export const assistantsQueryOptions = queryOptions({
   queryKey: assistantKeys.all,
-  queryFn: ({ signal }) => api.get<Assistant[]>("/assistants", { signal }),
+  queryFn: ({ signal }) => api.get<AssistantCard[]>("/assistants", { signal }),
 })
 
 export const assistantQueryOptions = (id: string) =>
   queryOptions({
     queryKey: assistantKeys.one(id),
-    queryFn: ({ signal }) => api.get<Assistant>(`/assistants/${encodeURIComponent(id)}`, { signal }),
+    queryFn: ({ signal }) => api.get<AssistantCard>(`/assistants/${encodeURIComponent(id)}`, { signal }),
   })
 
 /** Bilgi tabanı seçimi için koleksiyonlar. Anahtar koleksiyon ekranıyla aynı: önbellek ortak. */

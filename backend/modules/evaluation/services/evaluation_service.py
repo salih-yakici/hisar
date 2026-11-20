@@ -13,6 +13,7 @@ from hisar_core.identity import Principal
 from hisar_core.jobs import Job
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
+from hisar_core.resource_access import Level
 from modules.evaluation.contract import (
     ACTIVE,
     EVAL_QUEUE,
@@ -40,7 +41,7 @@ from modules.evaluation.domain.suggest import (
 )
 from modules.evaluation.ports import CaseImporter, EvalScope
 from modules.knowledge.contract import Library
-from modules.studio.contract import Definition, fingerprint
+from modules.studio.contract import Definition, fingerprint, require_level
 
 RUN_HISTORY = 20
 
@@ -66,13 +67,13 @@ class EvaluationService:
     async def cases(self, actor: Principal, assistant_id: UUID) -> list[EvalCase]:
         actor.require(Perm.EVALUATION_VIEW)
         async with self._scope(actor.tenant_id) as unit:
-            await _assistant(unit, assistant_id)
+            await _assistant(unit, actor, assistant_id)
             return await unit.evals.cases(assistant_id)
 
     async def replace_cases(self, actor: Principal, assistant_id: UUID, raw: list[EvalCase]) -> list[EvalCase]:
         actor.require(Perm.EVALUATION_MANAGE)
         async with self._scope(actor.tenant_id) as unit:
-            await _assistant(unit, assistant_id)
+            await _assistant(unit, actor, assistant_id)
             limits = await unit.limits()
             cases = clean_cases(raw, limits[Limit.EVAL_CASES_PER_ASSISTANT], rules=agent_rules(limits))
             await unit.evals.replace_cases(assistant_id, cases)
@@ -85,7 +86,7 @@ class EvaluationService:
         düzenleyicide satırın yanında gösterilir, kayıtta burada yeniden denetlenir (replace_cases)."""
         actor.require(Perm.EVALUATION_MANAGE)
         async with self._scope(actor.tenant_id) as unit:
-            await _assistant(unit, assistant_id)
+            await _assistant(unit, actor, assistant_id)
         return self._importer.parse(filename, data)
 
     async def suggest(self, actor: Principal, assistant_id: UUID, existing: list[str]) -> list[EvalCase]:
@@ -93,7 +94,7 @@ class EvaluationService:
         henüz kaydedilmemiş sorular da elensin diye. Harcama kiracının portal anahtarına."""
         actor.require(Perm.EVALUATION_MANAGE)
         async with self._scope(actor.tenant_id) as unit:
-            assistant = await _assistant(unit, assistant_id)
+            assistant = await _assistant(unit, actor, assistant_id)
             saved = [c.question for c in await unit.evals.cases(assistant_id)]
         pool = [Passage(p.document_id, p.filename, p.heading_path, p.content)
                 for p in await self._library.sample_passages(actor.tenant_id, assistant.collection_ids,
@@ -118,7 +119,7 @@ class EvaluationService:
         if target not in TARGETS:
             raise AppError("validation_error", 422, "Hedef: draft, test ya da production")
         async with self._scope(actor.tenant_id) as unit:
-            assistant = await _assistant(unit, assistant_id)
+            assistant = await _assistant(unit, actor, assistant_id)
             version = None
             if target != "draft":
                 draft = None
@@ -162,7 +163,7 @@ class EvaluationService:
         if not question:
             raise AppError("validation_error", 422, "Soru boş olamaz")
         async with self._scope(actor.tenant_id) as unit:
-            await _assistant(unit, assistant_id)
+            await _assistant(unit, actor, assistant_id)
             limits = await unit.limits()
         reply = await self._probe.ask(actor, assistant_id, question, record=True)
         case, tools, truncated = suggest_record(question, reply.recorded, list(reply.steps), reply.tokens,
@@ -176,18 +177,19 @@ class EvaluationService:
     async def mock_tools(self, actor: Principal, assistant_id: UUID) -> list[dict]:
         actor.require(Perm.EVALUATION_VIEW)
         async with self._scope(actor.tenant_id) as unit:
-            await _assistant(unit, assistant_id)
+            await _assistant(unit, actor, assistant_id)
             return await unit.evals.mock_tools(assistant_id)
 
     async def runs(self, actor: Principal, assistant_id: UUID) -> list[EvalRun]:
         actor.require(Perm.EVALUATION_VIEW)
         async with self._scope(actor.tenant_id) as unit:
-            await _assistant(unit, assistant_id)
+            await _assistant(unit, actor, assistant_id)
             return await unit.evals.runs(assistant_id, RUN_HISTORY)
 
     async def detail(self, actor: Principal, assistant_id: UUID, run_id: UUID) -> RunDetail:
         actor.require(Perm.EVALUATION_VIEW)
         async with self._scope(actor.tenant_id) as unit:
+            await _assistant(unit, actor, assistant_id)
             run = await unit.evals.run(run_id)
             if run is None or run.assistant_id != assistant_id:
                 raise AppError("not_found", 404, "Değerlendirme bulunamadı")
@@ -196,6 +198,7 @@ class EvaluationService:
     async def cancel(self, actor: Principal, assistant_id: UUID, run_id: UUID) -> EvalRun:
         actor.require(Perm.EVALUATION_MANAGE)
         async with self._scope(actor.tenant_id) as unit:
+            await _assistant(unit, actor, assistant_id)
             run = await unit.evals.run(run_id, lock=True)
             if run is None or run.assistant_id != assistant_id:
                 raise AppError("not_found", 404, "Değerlendirme bulunamadı")
@@ -206,8 +209,6 @@ class EvaluationService:
         return updated
 
 
-async def _assistant(unit, assistant_id: UUID) -> EvalAssistant:
-    assistant = await unit.assistants.get(assistant_id)
-    if assistant is None:
-        raise AppError("not_found", 404, "Asistan bulunamadı")
-    return assistant
+async def _assistant(unit, actor: Principal, assistant_id: UUID) -> EvalAssistant:
+    """Değerlendirme uçları modül izninde (YT3 kapsam dışı) ama kullanamadığı asistan kişiye yok (404)."""
+    return require_level(actor, await unit.assistants.get(assistant_id), Level.USE)

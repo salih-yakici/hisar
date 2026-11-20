@@ -1,5 +1,6 @@
 """Şablon güncellemesi (SK adım 5, ADR-080): asistanın şablonunun yeni sürümü — fark, "Taslağa uygula", "Şimdilik
-değil". Yalnızca owner / admin; uygulama taslağı değiştirir, yayın kurumun kuralıyla ayrı (docs/03 › Asistanlar)."""
+değil". Fark `görür`, uygulama ve "şimdilik değil" `düzenler` kademesiyle (YT3); uygulama taslağı değiştirir, yayın
+kurumun kuralıyla ayrı (docs/03 › Asistanlar)."""
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
@@ -29,7 +30,7 @@ async def apply(assistant_id: UUID, body: TemplateVersionIn, principal: Principa
     """Taslağa uygula: şablondan gelen alanlar değişir; bağlantılar, alt asistanlar, kurumun skill'leri,
     koleksiyonlar ve erişim grupları korunur."""
     updated = await svc.apply_template_update(principal, assistant_id, body.version)
-    return assistant_out(updated, await svc.templates(principal))
+    return assistant_out(updated, await svc.templates(principal), principal)
 
 
 @router.post("/assistants/{assistant_id}/template-update/dismiss", status_code=204)

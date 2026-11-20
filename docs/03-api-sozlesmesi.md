@@ -387,11 +387,13 @@ GET /assistants/{id}/insights?start&end   → {assistant_id, slug, name, start, 
                                               topics_computed_at, satisfaction}
 GET /tenants/me/question-insights          → {enabled, changed_by, changed_at, retention_days, min_people}
 PUT /tenants/me/question-insights          {enabled}  (yalnızca owner; kapatınca sorular ve konular silinir)
-PUT    /assistants/{id}/access {allowed_groups}  → Assistant   (owner/admin; AY: boş = herkes; yayın gerektirmez)
-PUT    /assistants/{id}/avatar {preset}          → Assistant   (owner/admin; 40 hazır YZ avatarı, ADR-039)
+PUT    /assistants/{id}/access {allowed_groups, view_groups?, edit_groups?, delete_groups?}  → Assistant
+                                                 (studio.assistants.manage; AY: kullanır boş = herkes; verilmeyen kademe
+                                                 değişmez; kademe başına resource_groups_max; yayın gerektirmez)
+PUT    /assistants/{id}/avatar {preset}          → Assistant   (düzenler; 40 hazır YZ avatarı, ADR-039)
 POST   /assistants/{id}/avatar/upload multipart → Assistant   (PNG/JPEG/WebP ≤ 1 MB, ≥ 256², kareye yakın)
 DELETE /assistants/{id}/avatar                   → Assistant   (varsayılana dön)
-GET    /assistants/{id}/avatar.webp              → image/webp  (kurumun herkesi; ETag)
+GET    /assistants/{id}/avatar.webp              → image/webp  (asistanı kullanabilen; ETag)
 GET /tenants/me/general-assistant          → {enabled, instructions, changed_by, changed_at}   (herkes)
 PUT /tenants/me/general-assistant          {enabled, instructions ≤ 4000}  (owner/admin; ADR-037)
 ```
@@ -498,13 +500,17 @@ Uçlar ve biçimler değişmedi.
 GET    /catalog/assistants              → [{slug, version, name, description, document_types,
                                             example_questions, verified, evaluation, definition}]
 GET    /catalog/skills                  → [{slug, name, category, description}]
-GET    /assistants                      → [{id, slug, model_name, name, description, template_slug,
-                                            template_name, verified, definition, collection_ids, ...}]
+GET    /assistants                      → [AssistantOut | AssistantShowcaseOut]  (`access` ayırır; YT3 K7)
+                                            vitrin: {id, slug, model_name, name, description, template_slug,
+                                            template_name, verified, avatar, published_version, published_at,
+                                            archived_at, voice, code_exec, access: "use"}
+                                            tanım: vitrin + {definition, collection_ids, allowed_groups,
+                                            view_groups?, edit_groups?, delete_groups?, ..., access: view|edit|delete}
 POST   /assistants  {template_slug?, name, collection_ids?, description?, definition?}  (admin) → 201
        template_slug yoksa şablonsuz (boş asistan): definition şart (yoksa 422 validation_error)
-GET    /assistants/{id}
-PUT    /assistants/{id} {name, description?, definition, collection_ids}   (admin)
-DELETE /assistants/{id}                                                    (admin) → 204
+GET    /assistants/{id}                                                    (kullanır: vitrin; görür ve üstü: tanım)
+PUT    /assistants/{id} {name, description?, definition, collection_ids}   (düzenler)
+DELETE /assistants/{id}                                                    (siler ya da studio.assistants.delete) → 204
 POST   /assistants/{id}/chat {messages, draft?: {definition, collection_ids}} → {answer, sources, steps}
 POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}}  (admin) → {answer, sources, steps}
 ```
@@ -525,7 +531,17 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   (kayıt yok; ayrılmış `taslak` asistanıyla portal sohbet anahtarı üzerinden çalışır).
 - **Bilgi tabanı** her zaman değiştirilebilir (tek kaydetme, docs/10); kiracıda olmayan koleksiyon →
   `collection_not_found` (bileşik FK da engeller). Kısıt `assistants_per_tenant` (`assistant_limit_reached`).
-- **Erişim:** listeleme ve sohbet herkes; oluşturma/düzenleme/silme owner/admin. **Bağlama yetkidir:**
+- **Kademeler (YT3, `hisar_core/resource_access.py`; koleksiyonla aynı kural):** kullanır (`allowed_groups`; boş =
+  herkes) ⊂ görür (`view_groups`: tanım, sürümler, gömme ayarı, şablon farkı) ⊂ düzenler (`edit_groups`: taslak,
+  görünüm, gömme, yayın, üretime alma, geri dönüş, arşiv) ⊂ siler (`delete_groups`: arşivdekini kalıcı siler). Üst
+  gruba verilen kademe alt gruba iner. Modül izni bütün asistanları kapsar: `studio.assistants.delete` → siler,
+  `.manage` → düzenler, `.publish` → görür (yayın uçları ayrıca açık, K8), `content.view_all` → kullanır.
+  Kullanana **vitrin** (K7): talimat, araçlar, koleksiyonlar, sürümler, erişim grupları dönmez; listede yalnızca
+  yayındaki ve arşivde olmayan; görür ve üstü taslağı ve arşivdekini de görür. Kademe grupları yalnızca erişimi
+  değiştirebilene (`manage`), diğerlerine `null`. Uç kapısında `studio.assistants.view`, kaynak kararı serviste:
+  kullanamadığı asistan → 404 (varlık sızmaz; değerlendirme, aday ve istatistik uçlarında da), kademesi yetmeyen →
+  403 `forbidden`. Oluşturma ve erişim (`PUT /assistants/{id}/access`) yalnızca `studio.assistants.manage`; dört göz
+  açıkken yayın bugünkü gibi onaya düşer. **Bağlama yetkidir:**
   API anahtarıyla çağrılan asistan bağlı koleksiyonların hepsinde arar (grubu olsa da). Portalda
   kullanıcı yalnızca kendi gruplarının gördüğü bağlı koleksiyonlarda; yönetici hepsinde.
 - **Test sohbeti** kayıtlı asistanla ya da `draft` ile (yalnızca owner/admin): kaydedilmemiş tanım
@@ -580,12 +596,12 @@ GET    /skills/{slug}/usage                              (owner/admin) → [{ass
 ### Asistan yaşam döngüsü: taslak, yayın, sürümler (H3, ADR-043)
 
 ```
-GET  /assistants/{id}/publish-check                      (owner/admin) → {has_changes, can_publish, last_eval, rules[]}
-POST /assistants/{id}/publish {note, target?: all|test}  (owner/admin) → AssistantOut
-GET  /assistants/{id}/promote-check                      (owner/admin) → {has_changes, can_publish, last_eval, rules[]}
-POST /assistants/{id}/promote                            (owner/admin) → AssistantOut   (test sürümü → üretim)
-GET  /assistants/{id}/versions                           (owner/admin) → [{version, note, published_by, published_at, fingerprint, active}]
-GET  /assistants/{id}/versions/{v}                       (owner/admin) → {…, definition, collection_ids}
+GET  /assistants/{id}/publish-check                      (düzenler / publish) → {has_changes, can_publish, last_eval, rules[]}
+POST /assistants/{id}/publish {note, target?: all|test}  (düzenler / publish) → AssistantOut
+GET  /assistants/{id}/promote-check                      (düzenler / publish) → {has_changes, can_publish, last_eval, rules[]}
+POST /assistants/{id}/promote                            (düzenler / publish) → AssistantOut   (test sürümü → üretim)
+GET  /assistants/{id}/versions                           (görür) → [{version, note, published_by, published_at, fingerprint, active}]
+GET  /assistants/{id}/versions/{v}                       (görür) → {…, definition, collection_ids}
 GET  /assistants/{id}/template-export?version=           (owner/admin) → text/yaml, katalog şablonu (SD): sürüm
                                                           yoksa yayındaki, o da yoksa taslak; koleksiyon, bağlantı,
                                                           alt asistan, grup, kurumun skill'leri çıkarılır (başta yorum:
@@ -597,7 +613,7 @@ POST /assistants/{id}/template-update {version}          (owner/admin) → Assis
 POST /assistants/{id}/template-update/dismiss {version}  (owner/admin) → 204   ("şimdilik değil": o sürüm için)
                                                           AssistantOut.template_update: görülmesi gereken yeni sürüm
                                                           (yoksa null; liste rozeti, asistan sayfasında şerit)
-POST /assistants/{id}/versions/{v}/restore {note?}       (owner/admin) → AssistantOut
+POST /assistants/{id}/versions/{v}/restore {note?}       (düzenler / publish) → AssistantOut
 GET  /tenants/me/publish-rules                           (owner/admin) → {min_eval_score, require_eval, four_eyes_publish,
                                                            four_eyes_write, four_eyes_skills, four_eyes_rules, changed_by, changed_at}
 PUT  /tenants/me/publish-rules {min_eval_score?, require_eval, four_eyes_*} (owner/admin)  dört göz açıkken 202

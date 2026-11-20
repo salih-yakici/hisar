@@ -15,6 +15,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
+from hisar_core.resource_access import Level
 from modules.conversations.contract import Candidate, Feedback, StorageMasker
 from modules.conversations.domain.feedback import (
     CANDIDATE_TAG,
@@ -26,6 +27,7 @@ from modules.conversations.domain.feedback import (
 )
 from modules.conversations.ports import ConversationsScope
 from modules.evaluation.contract import EvalCase
+from modules.studio.contract import require_level
 
 _NOT_FOUND = ("not_found", 404, "Konuşma ya da ileti bulunamadı")
 _CANDIDATE_NOT_FOUND = ("not_found", 404, "Aday bulunamadı")
@@ -85,7 +87,7 @@ class FeedbackService:
     async def candidates(self, actor: Principal, assistant_id: UUID) -> list[Candidate]:
         actor.require(Perm.FEEDBACK_REVIEW)
         async with self._scope(actor.tenant_id) as uow:
-            await _assistant(uow, assistant_id)
+            await _assistant(uow, actor, assistant_id)
             return await uow.feedback.candidates(assistant_id, CANDIDATES_LIMIT)
 
     async def accept(self, actor: Principal, assistant_id: UUID, candidate_id: UUID,
@@ -93,7 +95,7 @@ class FeedbackService:
         """Adayı (yöneticinin düzelttiği soru / beklenen cevapla) asistanın değerlendirme setine ekler."""
         actor.require(Perm.FEEDBACK_REVIEW)
         async with self._scope(actor.tenant_id) as uow:
-            await self._open_candidate(uow, assistant_id, candidate_id)
+            await self._open_candidate(uow, actor, assistant_id, candidate_id)
             cases = await uow.evals.add_case(assistant_id, replace(case, id=None, tag=case.tag or CANDIDATE_TAG),
                                              (await uow.effective_limits())[Limit.EVAL_CASES_PER_ASSISTANT])
             await uow.feedback.set_candidate_status(candidate_id, "accepted")
@@ -104,18 +106,18 @@ class FeedbackService:
     async def dismiss(self, actor: Principal, assistant_id: UUID, candidate_id: UUID) -> None:
         actor.require(Perm.FEEDBACK_REVIEW)
         async with self._scope(actor.tenant_id) as uow:
-            await self._open_candidate(uow, assistant_id, candidate_id)
+            await self._open_candidate(uow, actor, assistant_id, candidate_id)
             await uow.feedback.set_candidate_status(candidate_id, "dismissed")
             await uow.audit.append("eval_candidate.dismissed", resource=str(assistant_id), actor_type="user")
 
     @staticmethod
-    async def _open_candidate(uow, assistant_id: UUID, candidate_id: UUID) -> None:
+    async def _open_candidate(uow, actor: Principal, assistant_id: UUID, candidate_id: UUID) -> None:
+        await _assistant(uow, actor, assistant_id)
         found = await uow.feedback.candidate(candidate_id, lock=True)
         if found is None or found[0] != assistant_id:
             raise AppError(*_CANDIDATE_NOT_FOUND)
         if found[1].status != "pending":
             raise AppError("eval_candidate_closed", 409, "Bu aday zaten değerlendirildi")
-        await _assistant(uow, assistant_id)
 
 
 def _mask(mask: Callable[[str, int], str] | None, text: str, limit: int) -> str:
@@ -129,6 +131,6 @@ async def _user_id(uow, actor: Principal) -> UUID:
     return user.id
 
 
-async def _assistant(uow, assistant_id: UUID) -> None:
-    if await uow.assistants.get(assistant_id) is None:
-        raise AppError("not_found", 404, "Asistan bulunamadı")
+async def _assistant(uow, actor: Principal, assistant_id: UUID) -> None:
+    """Aday uçları modül izninde (YT3 kapsam dışı) ama kullanamadığı asistan kişiye yok (404)."""
+    require_level(actor, await uow.assistants.get(assistant_id), Level.USE)

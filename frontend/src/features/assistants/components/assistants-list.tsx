@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button"
 import { compareText, formatDate } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { useAssistants, useCollectionChoices, useDependencyIssues } from "../hooks/use-assistants"
-import type { Assistant } from "../types"
+import { type Assistant, hasDefinition } from "../types"
 import { useSessionState } from "@/lib/session-state"
 
 type SortKey = "updated" | "name"
@@ -83,9 +83,11 @@ export function AssistantsList({
   }
   const names = new Map((collections.data ?? []).map((c) => [c.id, c.name]))
   const warnings = new Map((issues.data ?? []).map((x) => [x.assistant_id, x.warnings]))
-  const archivedCount = assistants.data.filter((a) => a.archived_at).length
-  const voiceCount = assistants.data.filter((a) => !a.archived_at && a.definition.voice).length
-  const shown = visibleAssistants(assistants.data, { archived, query, voiceOnly }).sort(SORTERS[sort])
+  // YT3 K7: Studio listesi tanımı görebildiklerini gösterir; yalnızca kullanılanlar sohbet ekranında (vitrin)
+  const editable = assistants.data.filter(hasDefinition)
+  const archivedCount = editable.filter((a) => a.archived_at).length
+  const voiceCount = editable.filter((a) => !a.archived_at && a.definition.voice).length
+  const shown = visibleAssistants(editable, { archived, query, voiceOnly }).sort(SORTERS[sort])
   return (
     <div className="flex flex-col gap-4">
       <GridToolbar

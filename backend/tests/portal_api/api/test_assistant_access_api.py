@@ -12,7 +12,7 @@ async def test_member_sees_only_assistants_of_their_groups(client, idp, world):
     finance = await _create(client, [], name="Muhasebe")
     r = await client.put(f"/assistants/{finance['id']}/access", json={"allowed_groups": ["finans"]}, headers=CSRF)
     assert r.status_code == 200 and r.json()["allowed_groups"] == ["finans"]
-    assert any(a == "assistant.access_changed" and d["after"] == ["finans"] for _, a, _, d in world.audit)
+    assert any(a == "assistant.access_changed" and d["groups"] == ["finans"] for _, a, _, d in world.audit)
 
     world.add_user(t, "u-ik", role=Role.MEMBER, groups=("ik",))
     await sign_in(client, idp, claims("u-ik"))

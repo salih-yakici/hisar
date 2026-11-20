@@ -2,10 +2,9 @@
 from fastapi import APIRouter, Depends, Request, Response
 
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.api.studio.schemas import (
+from apps.portal_api.api.studio.schemas import PublishIn, RestoreIn
+from apps.portal_api.api.studio.skill_schemas import (
     PlatformSkillOut,
-    PublishIn,
-    RestoreIn,
     ScanWarningOut,
     SkillCreateIn,
     SkillIn,

@@ -12,9 +12,9 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
-from hisar_core.resource_access import Level, level
+from hisar_core.resource_access import Level
 from modules.platform.contract import ChangeRequest, Proposal, change, decided_audit, digest
-from modules.studio.contract import Assistant, AssistantDeleted, AssistantSlugRetired
+from modules.studio.contract import Assistant, AssistantDeleted, AssistantSlugRetired, require_level
 from modules.studio.domain.assistant import found
 from modules.studio.domain.publish import require_fresh
 from modules.studio.ports import StudioScope
@@ -37,18 +37,18 @@ class AssistantArchive:
         self._scope = scope
 
     async def impact(self, actor: Principal, assistant_id: UUID) -> ArchiveImpact:
-        actor.require(Perm.ASSISTANTS_MANAGE)
+        """Arşiv ve silme öncesi etki: `düzenler` (YT3)."""
         async with self._scope(actor.tenant_id) as uow:
-            a = found(await uow.assistants.get(assistant_id))
+            a = require_level(actor, await uow.assistants.get(assistant_id), Level.EDIT)
             return ArchiveImpact(await uow.workload.busy_runs(a.slug), await uow.workload.tasks_for(a.id),
                                  tuple(await uow.assistants.delegated_by(a.slug)),
                                  (await uow.embeds.get(a.id)).enabled,
                                  await uow.workload.api_calls(a.slug, API_WINDOW_DAYS))
 
     async def archive(self, actor: Principal, assistant_id: UUID, cancel_runs: bool = False) -> None:
-        actor.require(Perm.ASSISTANTS_MANAGE)
+        """Arşivle: `düzenler` ya da `studio.assistants.manage` (YT3)."""
         async with self._scope(actor.tenant_id) as uow:
-            a = found(await uow.assistants.get(assistant_id))
+            a = require_level(actor, await uow.assistants.get(assistant_id), Level.EDIT)
             if a.archived_at is not None:
                 return
             busy = await uow.workload.busy_runs(a.slug)
@@ -61,9 +61,8 @@ class AssistantArchive:
                                    detail={"by": actor.subject, "slug": a.slug, "cancelled_runs": cancelled})
 
     async def unarchive(self, actor: Principal, assistant_id: UUID) -> None:
-        actor.require(Perm.ASSISTANTS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
-            a = found(await uow.assistants.get(assistant_id))
+            a = require_level(actor, await uow.assistants.get(assistant_id), Level.EDIT)
             if a.archived_at is None:
                 return
             await uow.assistants.set_archived(assistant_id, None)
@@ -79,11 +78,7 @@ class AssistantArchive:
         async with self._scope(actor.tenant_id) as uow:
             a = await uow.assistants.get(assistant_id)                 # başka kurumunki 404 (varlığı sızmaz)
             if approved is None:
-                found_level = _level(actor, a) if a is not None else None
-                if a is None or found_level is None:
-                    raise AppError("not_found", 404, "Asistan bulunamadı")
-                if found_level < Level.DELETE:
-                    raise AppError("forbidden", 403, "Bu asistanı kalıcı silme yetkin yok")
+                a = require_level(actor, a, Level.DELETE)
             else:
                 a = found(a)
                 require_fresh(approved, _fingerprint(a))
@@ -110,14 +105,6 @@ class AssistantArchive:
                                                "via": "module" if module else "resource"})
         if pending is not None:
             raise pending
-
-
-def _level(actor: Principal, a: Assistant) -> Level | None:
-    """Kişinin asistandaki kademesi (YT3): modül izni bütün asistanları kapsar (silme → siler, yönetme → düzenler,
-    content.view_all → kullanır), kaynak bağı ek yetki verir."""
-    module = Level.DELETE if actor.can(Perm.ASSISTANTS_DELETE) else Level.EDIT if actor.can(Perm.ASSISTANTS_MANAGE) \
-        else Level.USE if actor.can(Perm.CONTENT_VIEW_ALL) else None
-    return level(actor.groups, a.grants, module)
 
 
 def _fingerprint(a: Assistant) -> str:

@@ -1001,9 +1001,10 @@ class _FakeAssistants:
         self._w.assistants.pop(assistant_id, None)
         getattr(self._w, "avatars", {}).pop(assistant_id, None)
 
-    async def set_access(self, assistant_id, groups):
+    async def set_access(self, assistant_id, grants):
         t, a = self._w.assistants[assistant_id]
-        self._w.assistants[assistant_id] = (t, replace(a, allowed_groups=tuple(groups)))
+        self._w.assistants[assistant_id] = (t, replace(a, allowed_groups=grants.allowed, view_groups=grants.view,
+                                                       edit_groups=grants.edit, delete_groups=grants.delete))
 
     async def set_archived(self, assistant_id, by):
         t, a = self._w.assistants[assistant_id]

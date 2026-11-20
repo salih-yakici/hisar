@@ -12,6 +12,7 @@ import { SetupStrip } from "@/features/assistants/components/template-readiness"
 import { EvalPanel } from "@/features/evaluations/components/eval-panel"
 import { GuardrailSummary } from "@/features/guardrails/components/guardrail-summary"
 import { useAssistant } from "@/features/assistants/hooks/use-assistants"
+import { hasDefinition } from "@/features/assistants/types"
 import { WIZARD_STEPS } from "@/features/assistants/schemas"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { AssistantMemory } from "@/features/memory/components/assistant-memory"
@@ -61,6 +62,22 @@ function AssistantPage() {
     }
     return <ErrorState error={assistant.error} onRetry={() => assistant.refetch()} />
   }
+  if (!hasDefinition(assistant.data)) {
+    // YT3 K7: yalnızca kullanana vitrin; Studio düzenleyicisi açılmaz, asistan sohbet ekranından kullanılır
+    return (
+      <EmptyState
+        description={t("Bu asistanı kullanabilirsin; ayarlarını görme yetkin yok.")}
+        action={
+          <Button asChild>
+            <Link to="/chat" search={{ assistant: assistant.data.id }}>
+              {t("Sohbette aç")}
+            </Link>
+          </Button>
+        }
+      />
+    )
+  }
+  const current = assistant.data
   // Üye yalnızca dener: doğrudan son adım
   const fallback = canManage ? 0 : WIZARD_STEPS.length - 1
   const index = WIZARD_STEPS.findIndex((s) => s.id === step)
@@ -88,12 +105,12 @@ function AssistantPage() {
         promptMax={tenant.data?.limits.assistant_prompt_max_chars}
         evaluation={(draft) => (
           <EvalPanel
-            assistantId={assistant.data.id}
+            assistantId={current.id}
             draft={draft}
             initialTab={tab}
             environments={{
-              test: assistant.data.test_version ?? null,
-              production: assistant.data.published_version ?? null,
+              test: current.test_version ?? null,
+              production: current.published_version ?? null,
             }}
           />
         )}

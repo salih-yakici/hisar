@@ -1,6 +1,9 @@
 """Asistan yaşam döngüsü (ADR-043, ADR-047): taslak → sürüm → yayın (üretim / test), üretime alma, sürümler, geri
 dönüş ve kurumun yayın kuralları. Dört göz (ADR-052) platformun onay sözleşmesiyle: bayrak açıksa (ya da yayın yazma
-iznini genişletiyorsa) işlem uygulanmaz, istek olur; onaylanan istek buraya `approved` ile döner."""
+iznini genişletiyorsa) işlem uygulanmaz, istek olur; onaylanan istek buraya `approved` ile döner.
+
+Kaynak kademesi (YT3 K8): yayın, üretime alma ve geri dönüş `düzenler` kademesi ya da `studio.assistants.publish`;
+sürümleri okumak `görür`. Kullanamayan için asistan yok (404). Dört göz akışı aynen."""
 from __future__ import annotations
 
 from uuid import UUID
@@ -8,6 +11,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
+from hisar_core.resource_access import Level
 from modules.platform.contract import (
     ApprovalRules,
     ChangeRequest,
@@ -26,6 +30,7 @@ from modules.studio.contract import (
     PublishRules,
     Skill,
     SkillUpdate,
+    require_level,
 )
 from modules.studio.domain.assistant import found
 from modules.studio.domain.four_eyes import definition_changes, widens_write
@@ -51,9 +56,8 @@ class AssistantPublishingService:
     # --- yaşam döngüsü (ADR-043): taslak → sürüm → yayın; geri dönüş; kurumun yayın kuralları -----------------
     async def publish_check(self, actor: Principal, assistant_id: UUID) -> PublishCheck:
         """Yayın penceresi: değişiklik var mı, son değerlendirme bu taslakla mı, kurallar geçiyor mu."""
-        actor.require(Perm.ASSISTANTS_PUBLISH)
         async with self._scope(actor.tenant_id) as uow:
-            assistant = found(await uow.assistants.get(assistant_id))
+            assistant = require_level(actor, await uow.assistants.get(assistant_id), Level.EDIT, publish=True)
             last = await uow.evals.latest_done(assistant_id)
             rules = await uow.publish_rules.get()
             four_eyes = await uow.approvals.rules()
@@ -73,13 +77,12 @@ class AssistantPublishingService:
         ve test (kurumun yayın kuralları uygulanır); test → yalnızca test ortamı (kural "Üretime al"da).
         Dört göz (ADR-052): bayrak açıksa (ya da yazma iznini genişletiyorsa) istek olur; `approved` onaylanmış
         istektir — taslak istekten sonra değiştiyse geçersiz."""
-        actor.require(Perm.ASSISTANTS_PUBLISH)
         if target not in ("all", "test"):
             raise AppError("validation_error", 422, "Yayın hedefi: all ya da test")
         note = clean_note(note)
         pending = None
         async with self._scope(actor.tenant_id) as uow:
-            assistant = found(await uow.assistants.get(assistant_id))
+            assistant = require_level(actor, await uow.assistants.get(assistant_id), Level.EDIT, publish=True)
             updates = await self._skill_updates(uow, assistant)
             current_version = assistant.test_version if target == "test" else assistant.published_version
             current = await uow.assistants.version(assistant_id, current_version) if current_version else None
@@ -118,9 +121,8 @@ class AssistantPublishingService:
 
     async def promote_check(self, actor: Principal, assistant_id: UUID) -> PublishCheck:
         """"Üretime al" penceresi (ADR-047): test sürümü üretimden farklı mı, kurallar test sürümüyle geçiyor mu."""
-        actor.require(Perm.ASSISTANTS_PUBLISH)
         async with self._scope(actor.tenant_id) as uow:
-            assistant = found(await uow.assistants.get(assistant_id))
+            assistant = require_level(actor, await uow.assistants.get(assistant_id), Level.EDIT, publish=True)
             tested = await uow.assistants.version(assistant_id, assistant.test_version) \
                 if assistant.test_version else None
             last = await uow.evals.latest_done(assistant_id)
@@ -138,10 +140,9 @@ class AssistantPublishingService:
     async def promote(self, actor: Principal, assistant_id: UUID, approved: ChangeRequest | None = None) -> Assistant:
         """Test sürümünü üretime alır (yeni sürüm açmaz); kurumun yayın kuralları test sürümüyle denetlenir.
         Dört göz (ADR-052): `publish` ile aynı."""
-        actor.require(Perm.ASSISTANTS_PUBLISH)
         pending = None
         async with self._scope(actor.tenant_id) as uow:
-            assistant = found(await uow.assistants.get(assistant_id))
+            assistant = require_level(actor, await uow.assistants.get(assistant_id), Level.EDIT, publish=True)
             if assistant.test_version is None:
                 raise AppError("environment_empty", 409, "Test ortamında sürüm yok; önce teste yayınla")
             if assistant.test_version == assistant.published_version:
@@ -177,15 +178,13 @@ class AssistantPublishingService:
         return result
 
     async def versions(self, actor: Principal, assistant_id: UUID) -> tuple[Assistant, list[AssistantVersion]]:
-        actor.require(Perm.ASSISTANTS_PUBLISH)
         async with self._scope(actor.tenant_id) as uow:
-            assistant = found(await uow.assistants.get(assistant_id))
+            assistant = require_level(actor, await uow.assistants.get(assistant_id), Level.VIEW)
             return assistant, await uow.assistants.versions(assistant_id)
 
     async def version(self, actor: Principal, assistant_id: UUID, version: int) -> AssistantVersion:
-        actor.require(Perm.ASSISTANTS_PUBLISH)
         async with self._scope(actor.tenant_id) as uow:
-            found(await uow.assistants.get(assistant_id))
+            require_level(actor, await uow.assistants.get(assistant_id), Level.VIEW)
             result = await uow.assistants.version(assistant_id, version)
         if result is None:
             raise AppError("not_found", 404, "Sürüm bulunamadı")
@@ -214,9 +213,8 @@ class AssistantPublishingService:
     async def restore(self, actor: Principal, assistant_id: UUID, version: int, note: str | None) -> Assistant:
         """Eski sürüme dönüş: o sürümün içeriği YENİ sürüm olarak yayınlanır (geçmiş doğrusal) ve taslak da ona
         eşitlenir. Acil geri dönüş olduğu için yayın kuralları uygulanmaz (içerik zaten bir kez yayınlanmıştı)."""
-        actor.require(Perm.ASSISTANTS_PUBLISH)
         async with self._scope(actor.tenant_id) as uow:
-            assistant = found(await uow.assistants.get(assistant_id))
+            assistant = require_level(actor, await uow.assistants.get(assistant_id), Level.EDIT, publish=True)
             old = await uow.assistants.version(assistant_id, version)
             if old is None:
                 raise AppError("not_found", 404, "Sürüm bulunamadı")

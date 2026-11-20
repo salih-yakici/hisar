@@ -9,6 +9,7 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 
+from hisar_core.resource_access import effective_groups
 from modules.evaluation.contract import tool_matches
 from modules.studio.contract import BUILTIN_TOOLS, INFO, WARNING, Definition, Issue
 
@@ -28,7 +29,7 @@ class Connection:
 class Peer:
     published: bool
     delegates: tuple[str, ...] = ()       # yayındaki sürümün alt asistanları (döngü denetimi)
-    allowed_groups: tuple[str, ...] = ()  # erişim (AY): boş = herkes
+    allowed_groups: tuple[str, ...] = ()  # kullanabilen gruplar (AY; YT3 kademe birleşimi): boş = herkes
 
 
 @dataclass(frozen=True)
@@ -46,7 +47,8 @@ def mock_hash(description: str | None, schema: dict | None) -> str:
 
 def definition_issues(own_slug: str, d: Definition, state: TenantState, target: str,
                       version: int | None = None, own_groups: tuple[str, ...] = ()) -> list[Issue]:
-    """`own_groups`: bu asistanın erişimi (AY) — alt asistan daha dar gruba açıksa uyarı (K3)."""
+    """`own_groups`: bu asistanı kullanabilen gruplar (AY; YT3 kademe birleşimi) — alt asistan daha dar gruba
+    açıksa uyarı (K3)."""
     out: list[Issue] = []
 
     def add(kind: str, subject: str, message: str, severity: str = WARNING) -> None:
@@ -82,12 +84,21 @@ def definition_issues(own_slug: str, d: Definition, state: TenantState, target: 
             add("delegate_unpublished", delegate.assistant, f"Alt asistan “{delegate.assistant}” yayında değil")
         elif own_slug in peer.delegates:
             add("delegate_cycle", delegate.assistant, f"“{delegate.assistant}” de bu asistana soruyor (iki yönlü bağ)")
-        elif peer.allowed_groups and (not own_groups or not set(own_groups) <= set(peer.allowed_groups)):
+        elif narrower(own_groups, peer.allowed_groups):
             # AY K3: engel değil; çalışmada kural son kullanıcıya uygulanır, grubu dışındaki kişi alt asistana soramaz
             add("delegate_narrower_access", delegate.assistant,
                 f"Alt asistan “{delegate.assistant}” yalnızca {', '.join(peer.allowed_groups)} grubuna açık; bu "
                 "asistanı kullanan diğer kişiler ona soramaz")
     return out
+
+
+def narrower(own: tuple[str, ...], peer: tuple[str, ...]) -> bool:
+    """Alt asistanın kitlesi bu asistanınkinden dar mı (YT3 kademe kuralı, grup ağacı): kendi kitlesi herkesse ya da
+    bir grubu ne kendisi ne üst yolu alt asistanın gruplarında değilse — üst gruba açık alt asistan alt grubu
+    kapsar (`departman` → `departman/finans`)."""
+    if not peer:
+        return False
+    return not own or any(not set(effective_groups((g,))) & set(peer) for g in own)
 
 
 def _known(expected: str, d: Definition, state: TenantState) -> bool:

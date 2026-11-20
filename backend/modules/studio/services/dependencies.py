@@ -7,6 +7,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
+from hisar_core.resource_access import use_groups
 from modules.studio.contract import Assistant, AssistantIssues, Issue, Skill
 from modules.studio.domain.dependencies import Connection, Peer, TenantState, definition_issues, eval_issues, uses
 from modules.studio.ports import StudioScope
@@ -28,11 +29,12 @@ class DependenciesService:
                          if a.published_version is not None else None)
             peers[a.slug] = Peer(published is not None,
                                  tuple(d.assistant for d in published.definition.delegates) if published else (),
-                                 a.allowed_groups)
+                                 use_groups(a.grants))
         return TenantState(connections, frozenset(await available_skills(uow, self._skills)), peers)
 
     async def _issues(self, uow, a: Assistant, state: TenantState, with_evals: bool) -> list[Issue]:
-        issues = definition_issues(a.slug, a.definition, state, "draft", own_groups=a.allowed_groups)
+        audience = use_groups(a.grants)
+        issues = definition_issues(a.slug, a.definition, state, "draft", own_groups=audience)
         seen: set[int] = set()
         for target, version in (("production", a.published_version), ("test", a.test_version)):
             if version is None or version in seen:
@@ -40,7 +42,7 @@ class DependenciesService:
             seen.add(version)
             v = await uow.assistants.version(a.id, version)
             if v is not None:
-                issues += definition_issues(a.slug, v.definition, state, target, version, a.allowed_groups)
+                issues += definition_issues(a.slug, v.definition, state, target, version, audience)
         if with_evals:
             issues += eval_issues(a.definition, await uow.evals.cases(a.id), await uow.evals.mock_tools(a.id), state)
         return issues

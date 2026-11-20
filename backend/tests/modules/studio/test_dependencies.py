@@ -83,3 +83,9 @@ def test_delegate_open_to_fewer_people_warns():
     assert _kinds(definition_issues("ana", d, state, "draft", own_groups=("ik",))) == [
         ("delegate_narrower_access", "warning", "muhasebe")]                             # farklı grup
     assert definition_issues("ana", d, state, "draft", own_groups=("finans",)) == []     # aynı kitle
+    # YT3 grup ağacı: üst gruba açık alt asistan alt grubu kapsar; alt gruba açık olan üst grubu kapsamaz
+    assert definition_issues("ana", d, state, "draft", own_groups=("finans/muhasebe",)) == []
+    deeper = replace(state, assistants={**state.assistants, "muhasebe": Peer(True, (), ("finans/muhasebe",))})
+    assert _kinds(definition_issues("ana", d, deeper, "draft", own_groups=("finans",))) == [
+        ("delegate_narrower_access", "warning", "muhasebe")]
+

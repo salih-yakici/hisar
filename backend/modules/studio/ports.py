@@ -10,6 +10,7 @@ from uuid import UUID
 
 from hisar_core.jobs import Events, Jobs
 from hisar_core.limits import Limit
+from hisar_core.resource_access import Grants
 from modules.connections.contract import McpLookup
 from modules.evaluation.contract import EvalRecords
 from modules.knowledge.contract import CollectionLookup
@@ -76,7 +77,9 @@ class AssistantRepository(Protocol):
 
     async def delete(self, assistant_id: UUID) -> None: ...
 
-    async def set_access(self, assistant_id: UUID, groups: tuple[str, ...]) -> None: ...
+    async def set_access(self, assistant_id: UUID, grants: Grants) -> None:
+        """Dört kademenin grupları (YT3) birlikte."""
+        ...
     async def set_archived(self, assistant_id: UUID, by: str | None) -> None: ...
 
     async def delegated_by(self, slug: str) -> list[str]:

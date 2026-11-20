@@ -66,7 +66,7 @@ function CallsPage() {
       sentiment?: "olumlu" | "notr" | "olumsuz"
     } = {}
   ) => void navigate({ to: "/analytics/calls/list", search: { range, assistant: search.assistant, ...extra } })
-  const voiceAssistants = (assistants.data ?? []).filter((a) => a.definition.voice || a.slug === search.assistant)
+  const voiceAssistants = (assistants.data ?? []).filter((a) => a.voice || a.slug === search.assistant)
   const header = (
     <PageHeader
       title={t("Sesli görüşmeler")}
