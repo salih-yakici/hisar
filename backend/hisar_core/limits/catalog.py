@@ -151,6 +151,7 @@ class Limit(StrEnum):
     TENANT_ROLES_MAX = "tenant_roles_max"                 # YT2 K6: kurumun kendi rolleri (sistem rolleri hariç)
     TENANT_GROUPS_MAX = "tenant_groups_max"               # YT2 K6: kurumun Keycloak grupları
     ROLE_PERMISSIONS_MAX = "role_permissions_max"         # YT2 K6: kurum rolündeki izin (katalog boyu)
+    GROUP_SSO_VALUES_MAX = "group_sso_values_max"         # YT2 K7: grup başına SSO grup değeri (IdP eşleyicisi)
     EVAL_CASES_PER_ASSISTANT = "eval_cases_per_assistant"
     EVAL_RUNS_PER_DAY = "eval_runs_per_day"
     CONVERSATION_RETENTION_DAYS = "conversation_retention_days"   # ADR-032: portal konuşma geçmişi saklama
@@ -239,6 +240,7 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     Limit.VOICE_CALL_RETENTION_DAYS: (7, 3650),
     # YT2 K6: Keycloak'ta realm başına rol / grup; 0 = kurum rolü / grubu açılamaz. Roldeki izin katalogdan büyük olamaz
     Limit.TENANT_ROLES_MAX: (0, 500), Limit.TENANT_GROUPS_MAX: (0, 2000),
+    Limit.GROUP_SSO_VALUES_MAX: (0, 200),
     Limit.ROLE_PERMISSIONS_MAX: (1, len(Perm)),
 }
 

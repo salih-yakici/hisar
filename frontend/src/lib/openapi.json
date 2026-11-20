@@ -6499,6 +6499,11 @@
             "description": "Sağlayıcının onaylı grup talebi (eşleşen değerin arandığı talep)",
             "title": "Claim"
           },
+          "max_values": {
+            "description": "Grup başına en çok SSO değeri (kısıt group_sso_values_max)",
+            "title": "Max Values",
+            "type": "integer"
+          },
           "values": {
             "description": "Bu talepte değerlerden biri olan SSO girişi gruba girer",
             "items": {
@@ -6511,7 +6516,8 @@
         "required": [
           "available",
           "claim",
-          "values"
+          "values",
+          "max_values"
         ],
         "title": "GroupSsoOut",
         "type": "object"

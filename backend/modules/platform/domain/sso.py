@@ -19,7 +19,6 @@ from hisar_core.urls import check_resolved, clean_url
 ALIAS_PREFIX = "sso-"
 DNS_LABEL = "_hisar-sso"
 # Grup başına SSO değeri (Ayarlar › Gruplar, YT2 K7): girdi doğrulaması — biçim sınırı, iş kısıtı değil
-MAX_GROUP_VALUES = 20
 # Onaylı (Keycloak'a uygulanmış) grup talebi sağlayıcının kendi ayarında: eşleme ekranı, kurumun henüz onaylanmamış
 # taslağıyla değil Keycloak'ta çalışan ayarla yazar; onayda (ops-api) yenilenir
 GROUP_CLAIM_KEY = "hisar.groupClaim"
@@ -294,6 +293,7 @@ class GroupSso:
     available: bool
     claim: str | None
     values: tuple[str, ...]
+    max_values: int                  # group_sso_values_max (kurumun etkin kısıtı)
 
 
 def sso_link(idp: dict) -> SsoLink | None:
@@ -306,11 +306,12 @@ def sso_link(idp: dict) -> SsoLink | None:
     return SsoLink(protocol, claim) if claim else None
 
 
-def clean_group_values(raw: list[str]) -> tuple[str, ...]:
-    """Sağlayıcının grup değerleri (ör. Entra grup kimliği, AD grup adı): sıralı, tekil."""
+def clean_group_values(raw: list[str], max_values: int) -> tuple[str, ...]:
+    """Sağlayıcının grup değerleri (ör. Entra grup kimliği, AD grup adı): sıralı, tekil; en çok `max_values`
+    (`group_sso_values_max`)."""
     values = tuple(sorted({v.strip() for v in raw if v.strip()}))
-    if len(values) > MAX_GROUP_VALUES:
-        raise AppError("validation_error", 422, f"Grup başına en fazla {MAX_GROUP_VALUES} SSO değeri")
+    if len(values) > max_values:
+        raise AppError("validation_error", 422, f"Grup başına en fazla {max_values} SSO değeri")
     if any(len(v) > 200 or any(ord(c) < 0x20 for c in v) for v in values):
         raise AppError("validation_error", 422, "SSO değeri en fazla 200 karakter olmalı")
     return values

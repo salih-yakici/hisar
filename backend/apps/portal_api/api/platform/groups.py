@@ -72,7 +72,7 @@ async def set_roles(name: str, body: GroupRolesIn, principal: Principal = Depend
 
 
 def sso_out(s: GroupSso) -> GroupSsoOut:
-    return GroupSsoOut(available=s.available, claim=s.claim, values=list(s.values))
+    return GroupSsoOut(available=s.available, claim=s.claim, values=list(s.values), max_values=s.max_values)
 
 
 @router.get("/{name}/sso", response_model=GroupSsoOut)

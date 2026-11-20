@@ -287,6 +287,7 @@ class GroupSsoOut(BaseModel):
     available: bool = Field(description="Kurumun canlı SSO'su Keycloak'ta; değilse eşleme yazılamaz")
     claim: str | None = Field(description="Sağlayıcının onaylı grup talebi (eşleşen değerin arandığı talep)")
     values: list[str] = Field(description="Bu talepte değerlerden biri olan SSO girişi gruba girer")
+    max_values: int = Field(description="Grup başına en çok SSO değeri (kısıt group_sso_values_max)")
 
 
 class GroupSsoIn(BaseModel):

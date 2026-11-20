@@ -167,8 +167,8 @@ GET    /settings/groups/{name}/members           → [User]                     
 PUT    /settings/groups/{name}/members/{user_id} → User                                         (groups.manage)
 DELETE /settings/groups/{name}/members/{user_id} → User                                         (groups.manage)
 PUT    /settings/groups/{name}/roles {roles: [anahtar]} → Group (rolleri tam olarak bunlar)     (groups.manage)
-GET    /settings/groups/{name}/sso               → {available, claim, values}                   (sso.view)
-PUT    /settings/groups/{name}/sso {values: [ad]} → {available, claim, values} (tam olarak bunlar)  (sso.groups + groups.manage)
+GET    /settings/groups/{name}/sso               → {available, claim, values, max_values}       (sso.view)
+PUT    /settings/groups/{name}/sso {values: [ad]} → {available, claim, values, max_values} (tam olarak bunlar; en çok group_sso_values_max)  (sso.groups + groups.manage)
 
 GET    /users/{id}/access                        → {roles, groups, permissions}                 (roles.view)
 ```

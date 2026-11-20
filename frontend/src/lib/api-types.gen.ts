@@ -6729,6 +6729,11 @@ export interface components {
              */
             claim: string | null;
             /**
+             * Max Values
+             * @description Grup başına en çok SSO değeri (kısıt group_sso_values_max)
+             */
+            max_values: number;
+            /**
              * Values
              * @description Bu talepte değerlerden biri olan SSO girişi gruba girer
              */

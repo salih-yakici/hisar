@@ -295,7 +295,6 @@ async def test_sso_join_respects_user_limit(world, live):
 def test_group_mappers_round_trip_and_value_rules():
     """YT2 K7: Keycloak eşleyici biçimi (değer başına bir eşleyici, VEYA) ve geri okuma; e-posta eşleyicisi grup değil."""
     from modules.platform.domain.sso import (
-        MAX_GROUP_VALUES,
         Protocol,
         SsoLink,
         clean_group_values,
@@ -309,10 +308,10 @@ def test_group_mappers_round_trip_and_value_rules():
         assert len(mappers) == 3 and len({m["name"] for m in mappers}) == 3
         assert group_rules(mappers + [{"identityProviderMapper": "oidc-user-attribute-idp-mapper",
                                        "config": {"user.attribute": "email"}}]) == rules
-    assert clean_group_values([" b ", "a", "a", ""]) == ("a", "b")
+    assert clean_group_values([" b ", "a", "a", ""], 20) == ("a", "b")
     with pytest.raises(AppError):
-        clean_group_values([f"g{i}" for i in range(MAX_GROUP_VALUES + 1)])
+        clean_group_values([f"g{i}" for i in range(4)], 3)              # sınır group_sso_values_max'tan
     with pytest.raises(AppError):
-        clean_group_values(["x" * 201])
+        clean_group_values(["x" * 201], 20)
     assert sso_link({"providerId": "saml", "config": {"hisar.groupClaim": "G"}}) == SsoLink(Protocol.SAML, "G")
     assert sso_link({"providerId": "oidc", "config": {}}) is None and sso_link({"providerId": "google"}) is None

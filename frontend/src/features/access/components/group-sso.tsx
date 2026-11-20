@@ -12,8 +12,6 @@ import { useGroupSso, useSetGroupSso } from "../hooks/use-access"
 import { canMapGroupSso } from "../rules"
 import type { GroupSso, TenantGroup } from "../types"
 
-const MAX_VALUES = 20 // backend `MAX_GROUP_VALUES`
-
 const parse = (text: string) => [...new Set(text.split("\n").map((v) => v.trim()))].filter(Boolean).sort()
 
 /**
@@ -66,7 +64,7 @@ function GroupSsoForm({
       : missing.length
         ? t("Bu grubun rollerinde senin taşımadığın izinler var; SSO eşlemesini değiştiremezsin.")
         : null
-  const tooMany = values.length > MAX_VALUES
+  const tooMany = values.length > sso.max_values
   const dirty = values.join("\n") !== [...sso.values].sort().join("\n")
 
   const onSave = () =>
@@ -104,7 +102,7 @@ function GroupSsoForm({
         <p id={`${id}-help`} className="text-xs text-muted-foreground">
           {block ??
             (tooMany
-              ? t("Grup başına en fazla {{max}} değer.", { max: MAX_VALUES })
+              ? t("Grup başına en fazla {{max}} değer.", { max: sso.max_values })
               : t(
                   "Bu değerlerden biri olan kişi SSO girişinde gruba girer, olmayan çıkar: eşlenen grubun SSO'lu üyeliğini sağlayıcı yönetir. Entra ID grup kimliği (GUID) gönderir."
                 ))}

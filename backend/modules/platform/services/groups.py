@@ -132,16 +132,18 @@ class GroupsService:
         actor.require(Perm.SSO_VIEW)
         async with self._scope(actor.tenant_id) as uow:
             slug, link = await self._sso_link(uow)
+            limit = (await uow.effective_limits())[Limit.GROUP_SSO_VALUES_MAX]
             await self._get(slug, name)
         values = await self._groups.group_sso_values(slug, name) if link else ()
-        return GroupSso(link is not None, link.claim if link else None, values)
+        return GroupSso(link is not None, link.claim if link else None, values, limit)
 
     async def set_sso(self, actor: Principal, name: str, values: list[str]) -> GroupSso:
         """Grubun SSO eşlemesi tam olarak `values` olur; kişinin bir sonraki SSO girişinde uygulanır. K4: eşleme
         gruba üye vermektir — grubun izinlerini taşımayan yazamaz."""
         actor.require(Perm.SSO_GROUPS)
-        cleaned = clean_group_values(values)
         async with self._scope(actor.tenant_id) as uow:
+            limit = (await uow.effective_limits())[Limit.GROUP_SSO_VALUES_MAX]
+            cleaned = clean_group_values(values, limit)
             slug, link = await self._sso_link(uow)
             await self._get(slug, name)
             require_can_change_group(actor, await self._groups.group_permissions(slug, name))
@@ -153,7 +155,7 @@ class GroupsService:
                                    user_id=await actor_user_id(uow, actor),
                                    detail={"by": actor.subject, "added": len(set(cleaned) - before),
                                            "removed": len(before - set(cleaned))})
-        return GroupSso(True, link.claim, cleaned)
+        return GroupSso(True, link.claim, cleaned, limit)
 
     async def _sso_link(self, uow: PlatformUnit) -> tuple[str, SsoLink | None]:
         """Kurumun kısa adı ve canlı SSO bağlantısı (uygulamada canlı ve Keycloak'ta kurulu)."""

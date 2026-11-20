@@ -596,6 +596,7 @@ class _FakeUoW:
                 Limit.TENANT_ROLES_MAX: getattr(self._w, "tenant_roles_max", 50),
                 Limit.TENANT_GROUPS_MAX: getattr(self._w, "tenant_groups_max", 200),
                 Limit.ROLE_PERMISSIONS_MAX: getattr(self._w, "role_permissions_max", 57),
+                Limit.GROUP_SSO_VALUES_MAX: getattr(self._w, "group_sso_values_max", 20),
                 Limit.COLLECTIONS_PER_TENANT: self._w.collections_per_tenant,
                 Limit.DOCUMENTS_PER_COLLECTION: self._w.documents_per_collection,
                 Limit.DOCUMENT_MAX_BYTES: self._w.document_max_bytes, Limit.UPLOAD_PER_HOUR: 20,

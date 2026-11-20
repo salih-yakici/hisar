@@ -141,6 +141,7 @@ invites_per_day = 20                 # security Y5: davet taraması / e-posta bo
 users_per_tenant = 50                # security Y5
 tenant_roles_max = 50                # YT2: kurumun kendi rolleri (Ayarlar › Roller; sistem rolleri sayılmaz)
 tenant_groups_max = 200              # YT2: kurumun grupları (Ayarlar › Gruplar; Keycloak realm grupları)
+group_sso_values_max = 20           # YT2: grup başına SSO grup değeri (her değer bir Keycloak IdP eşleyicisi)
 role_permissions_max = 57            # YT2: kurum rolündeki en çok izin; önerilen katalog boyu (izin kataloğu)
 eval_cases_per_assistant = 100       # altın set (ADR-024): yerelde soru başına ~40 sn → 100 soru ~1 saat
 eval_runs_per_day = 10               # kiracı başına günlük değerlendirme koşusu (token kiracının bütçesinden)

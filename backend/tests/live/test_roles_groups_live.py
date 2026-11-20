@@ -3,6 +3,8 @@ girişte yok; yetki yükseltme reddi (K4). Gerçek Keycloak (kurum realm'i, `his
 (Traefik), sahip ve yönetici oturumuyla API üzerinden; temizlik `provisioned_tenant` (realm silinir: rol ve grup da).
 """
 import secrets
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 import httpx
 import pytest
@@ -18,13 +20,14 @@ GRANTED = Perm.ANALYTICS_VIEW.value          # üyede yok, sahipte var: rolün g
 OWNER_ONLY = Perm.SSO_MANAGE.value           # yöneticide yok: yükseltme reddi
 
 
-async def _sign_in(email: str) -> httpx.AsyncClient:
-    """Yeni giriş (yeni belirteç): izinler belirteçten oturuma (YT1, SG F2)."""
-    client = portal_client()
-    r = await client.get("/auth/login", params={"email": email})
-    r = await client.get("/auth/callback", params=await browser_login(r.headers["location"], email, PASSWORD))
-    assert r.status_code == 302, r.text
-    return client
+@asynccontextmanager
+async def _sign_in(email: str) -> AsyncIterator[httpx.AsyncClient]:
+    """Yeni giriş (yeni belirteç): izinler belirteçten oturuma (YT1, SG F2). İstemci bağlamda bir kez açılır."""
+    async with portal_client() as client:
+        r = await client.get("/auth/login", params={"email": email})
+        r = await client.get("/auth/callback", params=await browser_login(r.headers["location"], email, PASSWORD))
+        assert r.status_code == 302, r.text
+        yield client
 
 
 async def _invite(owner: httpx.AsyncClient, slug: str, role: str) -> tuple[str, str]:
@@ -37,14 +40,14 @@ async def _invite(owner: httpx.AsyncClient, slug: str, role: str) -> tuple[str, 
 
 
 async def _permissions(email: str) -> set[str]:
-    async with await _sign_in(email) as client:
+    async with _sign_in(email) as client:
         return set((await client.get("/auth/me")).json()["permissions"])
 
 
 async def test_role_through_group_reaches_token_and_leaves_with_membership(provisioned_tenant):
     t = provisioned_tenant
     assert GRANTED not in permissions_for_role("member") and OWNER_ONLY not in permissions_for_role("admin")
-    async with await _sign_in(t["email"]) as owner:
+    async with _sign_in(t["email"]) as owner:
         member_id, member_email = await _invite(owner, t["slug"], "member")
         assert GRANTED not in await _permissions(member_email)
 
@@ -72,13 +75,13 @@ async def test_role_through_group_reaches_token_and_leaves_with_membership(provi
 async def test_admin_cannot_escalate_through_roles_or_groups(provisioned_tenant):
     """K4: yönetici rol tanımlayamaz (sahibin işi) ve sahibin iznini taşıyan rolü gruba veremez."""
     t = provisioned_tenant
-    async with await _sign_in(t["email"]) as owner:
+    async with _sign_in(t["email"]) as owner:
         _, admin_email = await _invite(owner, t["slug"], "admin")
         r = await owner.post("/settings/roles", json={"key": "sso-yonetimi", "display_name": "SSO yönetimi",
                                                       "permissions": [OWNER_ONLY]}, headers=CSRF)
         assert r.status_code == 201, r.text
         assert (await owner.post("/settings/groups", json={"name": "canli-sso"}, headers=CSRF)).status_code == 201
-    async with await _sign_in(admin_email) as admin:
+    async with _sign_in(admin_email) as admin:
         r = await admin.post("/settings/roles", json={"key": "kacak", "display_name": "Kaçak",
                                                       "permissions": [OWNER_ONLY]}, headers=CSRF)
         assert r.status_code == 403, r.text

@@ -137,14 +137,15 @@ async def test_group_sso_mapping(client, idp, world, identities, acme):
     await sign_in(client, idp, claims("kc-admin"))
     await client.post("/settings/groups", json={"name": "finans"}, headers=CSRF)
     assert (await client.get("/settings/groups/finans/sso")).json() == {"available": False, "claim": None,
-                                                                        "values": []}
+                                                                        "values": [], "max_values": 20}
     r = await client.put("/settings/groups/finans/sso", json={"values": ["Finans"]}, headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (409, "sso_not_live")
     world.sso[acme.id] = (SsoConfig(Protocol.OIDC, Provider.ENTRA, "https://login.example.com", "app", False,
                                     "acme.com.tr", "tok", None, "email", "groups", SsoStatus.APPROVED, live=True), None)
     identities.sso_links["acme"] = SsoLink(Protocol.OIDC, "groups")
     r = await client.put("/settings/groups/finans/sso", json={"values": ["Finans", "abc"]}, headers=CSRF)
-    assert r.status_code == 200 and r.json() == {"available": True, "claim": "groups", "values": ["Finans", "abc"]}
+    assert r.status_code == 200 and r.json() == {"available": True, "claim": "groups", "values": ["Finans", "abc"],
+                                         "max_values": 20}
     assert (await client.put("/settings/groups/finans/sso", json={"values": ["x"]})).status_code == 403   # CSRF
     assert (await client.get("/settings/groups/yok/sso")).json()["error"]["code"] == "group_not_found"
     await sign_in(client, idp, claims("kc-member"))
