@@ -219,6 +219,8 @@ async def _seed_tenant(sessions, slug: str) -> dict:
         await s.execute(text("INSERT INTO tenant_approval_rules (tenant_id) VALUES (:t)"), {"t": ids["tenant"]})
         await s.execute(text("INSERT INTO tenant_sandbox_domains (tenant_id, domain) VALUES (:t, :d)"),
                         {"t": ids["tenant"], "d": f"api.{slug}.example.com"})
+        await s.execute(text("INSERT INTO tenant_sandbox_internet (tenant_id, mode) VALUES (:t, 'allowlist')"),
+                        {"t": ids["tenant"]})
         await s.execute(text("INSERT INTO voice_lexicon_entries (tenant_id, kind, term, created_by) "
                              "VALUES (:t, 'stt', :term, 'tohum')"), {"t": ids["tenant"], "term": slug.upper()})
         voice = (await s.execute(text("INSERT INTO voice_profiles (tenant_id, name, owner_name, status, requested_by) "
