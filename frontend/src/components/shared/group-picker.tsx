@@ -7,11 +7,13 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useGroupChoices } from "@/lib/group-choices/hooks"
-import { MAX_GROUPS, isGroupPath } from "@/lib/groups"
+import { isGroupPath } from "@/lib/groups"
+import { useGroupLimits } from "@/lib/tenant-limits/hooks"
 
 /**
  * Grup seçici (YT3): Ayarlar › Gruplar'daki yollardan seçilir (yazdıkça öneri), seçilenler çıkarılabilir çip.
- * Grup listesi okunamazsa (yetki yok) yol elle yazılır; biçim burada, varlık ve sınır sunucuda denetlenir.
+ * Grup listesi okunamazsa (yetki yok) yol elle yazılır; biçim burada, varlık sunucuda denetlenir. Sınır kurumun
+ * `resource_groups_max` kısıtı (sunucu da uygular); `max` verilirse o.
  */
 export function GroupPicker({
   id,
@@ -20,7 +22,7 @@ export function GroupPicker({
   value,
   onChange,
   disabled = false,
-  max = MAX_GROUPS,
+  max: maxProp,
   error,
 }: {
   id: string
@@ -33,6 +35,8 @@ export function GroupPicker({
   error?: string
 }) {
   const { t } = useTranslation()
+  const limits = useGroupLimits()
+  const max = maxProp ?? limits.resourceGroupsMax
   const choices = useGroupChoices(!disabled)
   const [text, setText] = useState("")
   const [problem, setProblem] = useState<string | null>(null)

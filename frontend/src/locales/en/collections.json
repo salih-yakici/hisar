@@ -112,7 +112,7 @@
   "politika": "policy",
   "Yanıt 202: document.id ve status (pending). Aynı ad yeni içerikle yeni sürüm olur.": "Response 202: document.id and status (pending). The same name with new content becomes a new version.",
   "status: pending → processing → ready | failed (failed ise error alanında neden)": "status: pending → processing → ready | failed (if failed, the reason is in error)",
-  "Bir listede en fazla 20 grup olabilir.": "A list can have at most 20 groups.",
+  "Bir listede en fazla {{n}} grup olabilir.": "A list can have at most {{n}} groups.",
   "Grup yolu geçersiz; listeden seç.": "Invalid group path; pick from the list.",
   "Silinen doküman aramada kullanılmaz; {{days}} gün içinde geri alınabilir, sonra kalıcı silinir.": "Deleted documents aren't used in search; they can be restored within {{days}} days, then they're permanently deleted.",
   "Silinenler boş. Dokümanlar sekmesinde sildiğin dosyalar burada bekler.": "Deleted items is empty. Files you delete on the Documents tab wait here.",

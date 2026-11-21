@@ -73,6 +73,8 @@ function AssistantPage() {
   }
   const current = assistant.data
   const canEdit = current.access === "edit" || current.access === "delete"
+  // Yayın `düzenler` kademesi ya da yayın izniyle (YT3 K8): yayıncı taslağı düzenlemeden yayınlar ve sürüme döner
+  const canPublish = canEdit || can(me, "studio.assistants.publish")
   // Görür kademesi yalnızca dener ve okur: doğrudan son adım
   const fallback = canEdit ? 0 : WIZARD_STEPS.length - 1
   const index = WIZARD_STEPS.findIndex((s) => s.id === step)
@@ -127,6 +129,7 @@ function AssistantPage() {
         step={index >= 0 ? index : fallback}
         onStep={(i) => navigate({ search: { step: WIZARD_STEPS[i].id } })}
         canManage={canEdit}
+        canPublish={canPublish}
       />
       {canManage && assistant.data.definition.assistant_memory && <AssistantMemory assistantId={assistant.data.id} />}
     </>

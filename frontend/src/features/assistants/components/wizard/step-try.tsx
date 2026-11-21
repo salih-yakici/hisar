@@ -27,6 +27,7 @@ export function StepTry({
   values,
   dirty,
   canManage,
+  canPublish = canManage,
   evaluation,
   openEvaluation,
 }: {
@@ -34,6 +35,8 @@ export function StepTry({
   values: WizardValues
   dirty: boolean
   canManage: boolean
+  /** Sürümler sekmesi ve "Bu sürüme dön" yayın işlemidir: `düzenler` ya da `studio.assistants.publish` (YT3 K8) */
+  canPublish?: boolean
   evaluation?: (draft: AssistantDraft | null) => ReactNode
   openEvaluation?: boolean
 }) {
@@ -58,6 +61,7 @@ export function StepTry({
     )
   }
   const manage = canManage && !!evaluation
+  const versions = canPublish && !!evaluation
   // Ses kanalı kayıtlı tanımda açıksa (SES S6); görüşme yayındaki sürümle
   const voice = !!assistant.definition.voice
   return (
@@ -79,7 +83,7 @@ export function StepTry({
           {voice && <TabsTrigger value="sesli">{t("Sesli dene")}</TabsTrigger>}
           <TabsTrigger value="api">{t("API ile kullan")}</TabsTrigger>
           {manage && <TabsTrigger value="gom">{t("Sitene göm")}</TabsTrigger>}
-          {manage && <TabsTrigger value="versions">{t("Sürümler")}</TabsTrigger>}
+          {versions && <TabsTrigger value="versions">{t("Sürümler")}</TabsTrigger>}
         </TabsList>
         {manage && (
           <TabsContent value="onizleme">
@@ -165,7 +169,7 @@ curl -OJ ${PUBLIC_API_URL}/runs/<run_id>/files/<file_id> -H "Authorization: Bear
             <EmbedPanel assistant={assistant} />
           </TabsContent>
         )}
-        {manage && (
+        {versions && (
           <TabsContent value="versions">
             <VersionsPanel assistant={assistant} />
           </TabsContent>

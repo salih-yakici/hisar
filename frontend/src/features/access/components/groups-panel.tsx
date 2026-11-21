@@ -8,6 +8,8 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { canAddSubgroup } from "@/lib/groups"
+import { useGroupLimits } from "@/lib/tenant-limits/hooks"
 import { useGroups, useRoles } from "../hooks/use-access"
 import { canManageGroups, canViewRoles } from "../rules"
 import type { TenantGroup, TenantRole } from "../types"
@@ -18,13 +20,15 @@ import { AccessChangeNote, RoleName } from "./role-name"
 /**
  * Ayarlar › Gruplar (YT2 K1, YT3 K4): kurum realm'inin grup ağacı. Grup adı yoldur (`departman/finans/muhasebe`);
  * alt grup üst grubun altında açılır, yeniden adlandırma / taşıma yok. Liste `platform.users.view`, değişiklik
- * `platform.groups.manage`. Üst gruba verilen rol ve kaynak erişimi alt gruplara iner.
+ * `platform.groups.manage`. Üst gruba verilen rol ve kaynak erişimi alt gruplara iner. Ağacın derinliği kurumun
+ * `group_depth_max` kısıtı: en alt düzeydeki gruba alt grup açılmaz (sunucu da uygular, `group_too_deep`).
  */
 export function GroupsPanel({ actorPerms, actorEmail }: { actorPerms: readonly string[]; actorEmail: string }) {
   const { t } = useTranslation()
   const groups = useGroups()
   const roles = useRoles(canViewRoles(actorPerms))
   const manage = canManageGroups(actorPerms)
+  const { groupDepthMax } = useGroupLimits()
   // Açık oluşturma penceresi: null kapalı, "" kök grup, yol o grubun altında
   const [createParent, setCreateParent] = useState<string | null>(null)
   // Ad tutulur, grup güncel listeden okunur: rol kaydı sonrası çekmece tazelenmiş grubu görür
@@ -55,6 +59,7 @@ export function GroupsPanel({ actorPerms, actorEmail }: { actorPerms: readonly s
         groups={groups.data}
         roles={roles.data ?? []}
         manage={manage}
+        depthMax={groupDepthMax}
         onOpen={(g) => setOpenName(g.name)}
         onDelete={setDeleting}
         onAddChild={(g) => setCreateParent(g.name)}
@@ -73,6 +78,13 @@ export function GroupsPanel({ actorPerms, actorEmail }: { actorPerms: readonly s
               "Gruba verilen roller gruptaki herkese geçer. Gruplar iç içedir: üst gruba verilen rol ve asistan / koleksiyon erişimi alt gruplarına da iner."
             )}
           </p>
+          {manage && (
+            <p className="text-sm text-muted-foreground">
+              {t("Grup ağacı en çok {{n}} düzey olabilir; en alt düzeydeki gruba alt grup açılmaz.", {
+                n: groupDepthMax,
+              })}
+            </p>
+          )}
           {!manage && <p className="text-sm text-muted-foreground">{t("Grupları yalnızca görüntüleyebilirsin.")}</p>}
         </div>
         {groups.data && groups.data.length > 0 && createButton}
@@ -101,6 +113,7 @@ function GroupsTable({
   groups,
   roles,
   manage,
+  depthMax,
   onOpen,
   onDelete,
   onAddChild,
@@ -108,6 +121,7 @@ function GroupsTable({
   groups: TenantGroup[]
   roles: TenantRole[]
   manage: boolean
+  depthMax: number
   onOpen: (g: TenantGroup) => void
   onDelete: (g: TenantGroup) => void
   onAddChild: (g: TenantGroup) => void
@@ -119,7 +133,7 @@ function GroupsTable({
         <span aria-hidden="true">{manage ? t("Üyeler ve roller") : t("Ayrıntı")}</span>
         <span className="sr-only">{t("“{{name}}” grubunun üyeleri ve rolleri", { name: g.name })}</span>
       </Button>
-      {manage && (
+      {manage && canAddSubgroup(g.name, depthMax) && (
         <Button variant="ghost" size="sm" onClick={() => onAddChild(g)}>
           <span aria-hidden="true">{t("Alt grup")}</span>
           <span className="sr-only">{t("“{{name}}” altında grup aç", { name: g.name })}</span>

@@ -4,24 +4,28 @@ import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { tenantQueryOptions, type TenantMe } from "@/lib/tenant-limits/api"
 import { GroupPicker } from "./group-picker"
 
-function Harness({ initial = [] as string[] }) {
-  const [value, setValue] = useState(initial)
-  return <GroupPicker id="g" label="Kullananlar" value={value} onChange={setValue} max={2} />
+function Harness({ max }: { max?: number }) {
+  const [value, setValue] = useState<string[]>([])
+  return <GroupPicker id="g" label="Kullananlar" value={value} onChange={setValue} max={max} />
 }
 
-function wrap(groups: unknown, status = 200) {
+const json = (body: unknown, status = 200) =>
+  Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }))
+
+function wrap(groups: unknown, status = 200, { max = 2 as number | null, limits = {} } = {}) {
   vi.stubGlobal(
     "fetch",
-    vi.fn(() =>
-      Promise.resolve(new Response(JSON.stringify(groups), { status, headers: { "content-type": "application/json" } }))
-    )
+    vi.fn((url: string) => (url.endsWith("/tenants/me") ? json({ limits }) : json(groups, status)))
   )
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
+  // Kurum bilgisi önbellekte (Ayarlar › Kurum ile aynı anahtar): kısıt ilk çizimde hazır
+  client.setQueryData(tenantQueryOptions.queryKey, { limits } as TenantMe)
   return render(
     <QueryClientProvider client={client}>
-      <Harness />
+      <Harness max={max ?? undefined} />
     </QueryClientProvider>
   )
 }
@@ -47,6 +51,16 @@ describe("grup seçici (YT3)", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("En fazla 2 grup.")
     await user.click(screen.getByRole("button", { name: "“ik” grubunu çıkar" }))
     expect(screen.queryByText(/olmayan grup/)).toBeNull()
+  })
+
+  it("sınır verilmezse kurumun resource_groups_max kısıtı", async () => {
+    wrap([], 200, { max: null, limits: { resource_groups_max: 1 } })
+    const user = userEvent.setup()
+    const input = screen.getByLabelText("Kullananlar")
+    await user.type(input, "ik{Enter}")
+    expect(screen.getByText("ik")).toBeInTheDocument()
+    await user.type(input, "hukuk{Enter}")
+    expect(screen.getByRole("alert")).toHaveTextContent("En fazla 1 grup.")
   })
 
   it("grup listesi okunamazsa (yetki yok) yol elle yazılır", async () => {

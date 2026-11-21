@@ -1,6 +1,6 @@
 import type { components } from "@/lib/api-types.gen"
 
-export type TenantMe = components["schemas"]["TenantMeOut"]
+export type { TenantMe } from "@/lib/tenant-limits/api"
 export type QuestionInsights = components["schemas"]["QuestionInsightsOut"]
 export type GeneralAssistant = components["schemas"]["GeneralAssistantOut"]
 export type GeneralAssistantInput = components["schemas"]["GeneralAssistantIn"]

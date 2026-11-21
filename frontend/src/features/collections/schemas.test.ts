@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { collectionSchema, isAcceptedFile } from "./schemas"
+import { collectionSchema, collectionSchemaFor, isAcceptedFile } from "./schemas"
 import { statusDetail } from "./status"
 
 describe("koleksiyon formu", () => {
@@ -27,6 +27,14 @@ describe("koleksiyon formu", () => {
     expect(collectionSchema.safeParse({ ...levels, name: "", description: "", api_access: false }).success).toBe(false)
     const bad = { ...levels, name: "a", description: "", edit_groups: ["çağrı"], api_access: false }
     expect(collectionSchema.safeParse(bad).success).toBe(false)
+  })
+
+  it("kademe başına grup sınırı kurumun kısıtından (resource_groups_max)", () => {
+    const value = { ...levels, name: "a", description: "", view_groups: ["a", "b", "c"], api_access: false }
+    expect(collectionSchemaFor(3).safeParse(value).success).toBe(true)
+    const r = collectionSchemaFor(2).safeParse(value)
+    expect(r.success).toBe(false)
+    expect(r.error?.issues[0].message).toBe("Bir listede en fazla 2 grup olabilir.")
   })
 })
 

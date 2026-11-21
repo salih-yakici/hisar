@@ -12,13 +12,9 @@ import type {
   QuestionInsights,
   Sso,
   SsoInput,
-  TenantMe,
 } from "./types"
 
-export const tenantQueryOptions = queryOptions({
-  queryKey: ["tenant", "me"] as const,
-  queryFn: ({ signal }) => api.get<TenantMe>("/tenants/me", { signal }),
-})
+export { tenantQueryOptions } from "@/lib/tenant-limits/api"
 
 /** Soru konuları ayarı (ADR-033): owner/admin görür, yalnızca owner değiştirir. */
 export const questionInsightsQueryOptions = queryOptions({

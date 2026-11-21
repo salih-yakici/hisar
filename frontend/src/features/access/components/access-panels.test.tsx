@@ -29,6 +29,7 @@ const USERS: User[] = [
   { id: "00000000-0000-0000-0000-000000000002", email: "ayse@kurum.test", role: "member", groups: [], permissions: [] },
 ]
 const GROUPS: TenantGroup[] = [{ name: "finans", parent: null, roles: ["editor"] }]
+let LIMITS: Record<string, number> = {}
 
 function json(status: number, body: unknown) {
   return new Response(status === 204 ? null : JSON.stringify(body), {
@@ -46,6 +47,7 @@ function stubApi(write: (url: string, init: RequestInit) => Response = () => jso
     if (url.endsWith("/settings/roles")) return Promise.resolve(json(200, ROLES))
     if (url.includes("/assignments")) return Promise.resolve(json(200, { users: [USERS[1]], groups: ["finans"] }))
     if (url.endsWith("/settings/groups")) return Promise.resolve(json(200, GROUPS))
+    if (url.endsWith("/tenants/me")) return Promise.resolve(json(200, { limits: LIMITS }))
     if (url.endsWith("/members")) return Promise.resolve(json(200, []))
     if (url.endsWith("/users")) return Promise.resolve(json(200, USERS))
     return Promise.resolve(json(404, {}))
@@ -185,6 +187,22 @@ describe("Ayarlar › Gruplar", () => {
       expect(JSON.parse(String(post?.[1]?.body))).toEqual({ name: "butce", parent: "finans" })
     } finally {
       GROUPS.pop()
+    }
+  })
+
+  it("derinlik kurumun kısıtından: en alt düzeydeki gruba alt grup açılmaz, sınır söylenir", async () => {
+    stubApi()
+    GROUPS.push({ name: "finans/muhasebe", parent: "finans", roles: [] })
+    LIMITS = { group_depth_max: 2 }
+    try {
+      wrap(<GroupsPanel actorPerms={[...VIEWER, "platform.groups.manage"]} actorEmail="ben@kurum.test" />)
+      const table = await screen.findByRole("table")
+      expect(await screen.findByText(/Grup ağacı en çok 2 düzey/)).toBeInTheDocument()
+      expect(within(table).getByRole("button", { name: "“finans” altında grup aç" })).toBeInTheDocument()
+      expect(within(table).queryByRole("button", { name: "“finans/muhasebe” altında grup aç" })).toBeNull()
+    } finally {
+      GROUPS.pop()
+      LIMITS = {}
     }
   })
 

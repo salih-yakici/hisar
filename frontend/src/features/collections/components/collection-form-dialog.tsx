@@ -1,4 +1,4 @@
-import { useId } from "react"
+import { useId, useMemo } from "react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useTranslation } from "react-i18next"
@@ -14,8 +14,9 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { applyServerError } from "@/lib/form-errors"
+import { useGroupLimits } from "@/lib/tenant-limits/hooks"
 import { useCreateCollection, useUpdateCollection } from "../hooks/use-collections"
-import { collectionSchema, type CollectionFormInput, type CollectionFormValues } from "../schemas"
+import { collectionSchemaFor, type CollectionFormInput, type CollectionFormValues } from "../schemas"
 import type { Collection } from "../types"
 
 const FIELDS = ["name", "description", "allowed_groups", "view_groups", "edit_groups", "delete_groups"] as const
@@ -50,8 +51,10 @@ function CollectionForm({ collection, onDone }: { collection?: Collection; onDon
   const pending = create.isPending || update.isPending
   // Oluşturan modül izniyle gelir; düzenlemede erişim alanları yalnızca erişimi değiştirebilene döner
   const canChangeAccess = !collection || collection.view_groups != null
+  const { resourceGroupsMax } = useGroupLimits()
+  const resolver = useMemo(() => zodResolver(collectionSchemaFor(resourceGroupsMax)), [resourceGroupsMax])
   const form = useForm<CollectionFormInput, unknown, CollectionFormValues>({
-    resolver: zodResolver(collectionSchema),
+    resolver,
     defaultValues: {
       name: collection?.name ?? "",
       description: collection?.description ?? "",

@@ -226,5 +226,6 @@
   "VE koşulu ekle": "Add AND condition",
   "VEYA kuralı ekle": "Add OR rule",
   "En çok {{rules}} kural, kuralda en çok {{conditions}} koşul.": "At most {{rules}} rules, at most {{conditions}} conditions per rule.",
-  "Kuralları kaydet": "Save rules"
+  "Kuralları kaydet": "Save rules",
+  "Grup ağacı en çok {{n}} düzey olabilir; en alt düzeydeki gruba alt grup açılmaz.": "The group tree can be at most {{n}} levels deep; groups on the lowest level cannot have subgroups."
 }

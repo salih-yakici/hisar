@@ -11,15 +11,17 @@ import { PublishDialog } from "./lifecycle/publish-dialog"
 
 /**
  * Yaşam döngüsü şeridi (ADR-043): kanallar (Sohbet, API, gömülü pencere) yayındaki sürümü çalıştırır; formda
- * kaydedilen taslaktır. Şerit hangisinin nerede olduğunu söyler, yayını başlatır.
+ * kaydedilen taslaktır. Şerit hangisinin nerede olduğunu söyler, yayını başlatır. Yayın düğmeleri (Yayınla, Teste
+ * yayınla, Üretime al) `canPublish` ile: `düzenler` kademesi ya da `studio.assistants.publish` izni (YT3 K8).
  */
 export function LifecycleStrip({
   assistant,
-  canManage,
+  canPublish,
   formDirty,
 }: {
   assistant: Assistant
-  canManage: boolean
+  /** Yayınlayabilir mi: rota kademe ve izinden hesaplar (rol adına bakılmaz) */
+  canPublish: boolean
   formDirty: boolean
 }) {
   const { t } = useTranslation()
@@ -29,7 +31,7 @@ export function LifecycleStrip({
   // Test ortamı (ADR-047): test etiketi üretimden farklı sürümdeyse şeritte görünür, üretime alınabilir
   const testAhead = assistant.test_version != null && assistant.test_version !== assistant.published_version
   // Tanım aynı olsa da seçili skill'in yeni sürümü yayına çıkabilir (ADR-045): karar yayın kontrolünden
-  const check = usePublishCheck(assistant.id, canManage && published)
+  const check = usePublishCheck(assistant.id, canPublish && published)
   const changed = assistant.has_unpublished_changes || !!check.data?.has_changes
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-4 py-3 shadow-xs">
@@ -59,7 +61,7 @@ export function LifecycleStrip({
           </StatusBadge>
         )
       )}
-      {canManage && (
+      {canPublish && (
         <div className="ml-auto flex items-center gap-3">
           {formDirty && (
             <span className="text-[13px] text-muted-foreground">{t("Yayınlamak için önce taslağı kaydet.")}</span>
@@ -83,7 +85,7 @@ export function LifecycleStrip({
           </Button>
         </div>
       )}
-      {canManage && (
+      {canPublish && (
         <PublishDialog
           assistant={assistant}
           target={open ?? "all"}
@@ -91,7 +93,7 @@ export function LifecycleStrip({
           onOpenChange={(next) => !next && setOpen(null)}
         />
       )}
-      {canManage && testAhead && <PromoteDialog assistant={assistant} open={promoting} onOpenChange={setPromoting} />}
+      {canPublish && testAhead && <PromoteDialog assistant={assistant} open={promoting} onOpenChange={setPromoting} />}
     </div>
   )
 }

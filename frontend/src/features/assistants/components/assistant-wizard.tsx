@@ -44,6 +44,9 @@ type WizardProps = {
   onStep: (index: number) => void
   /** Taslağı düzenleyebilir mi: kişinin kademesi `düzenler` ve üstü (YT3; `access`'ten, rol adından değil) */
   canManage: boolean
+  /** Yayınlayabilir mi (Yayınla / Teste yayınla / Üretime al / Bu sürüme dön): `düzenler` kademesi ya da
+   * `studio.assistants.publish` izni (YT3 K8; backend `require_level(publish=True)`); verilmezse `canManage` */
+  canPublish?: boolean
   /** Başlıktaki işlemler (erişim, şablon dışa aktarma, arşiv / kalıcı silme): kademeye göre rota katmanı verir */
   actions?: ReactNode
   /** "Koruma" adımının içeriği (koruma kuralları özeti); rota katmanı verir — özellikler birbirini import etmez */
@@ -75,6 +78,7 @@ function WizardBody({
   step,
   onStep,
   canManage,
+  canPublish = canManage,
   actions,
   guard,
   evaluation,
@@ -243,7 +247,7 @@ function WizardBody({
             onApplied={(updated) => form.reset(fromAssistant(updated))}
           />
         )}
-        {editing && <LifecycleStrip assistant={assistant} canManage={canManage} formDirty={isDirty} />}
+        {editing && <LifecycleStrip assistant={assistant} canPublish={canPublish} formDirty={isDirty} />}
       </div>
 
       <Stepper
@@ -333,6 +337,7 @@ function WizardBody({
               values={values}
               dirty={isDirty}
               canManage={canManage}
+              canPublish={canPublish}
               evaluation={evaluation}
               openEvaluation={openEvaluation}
             />
