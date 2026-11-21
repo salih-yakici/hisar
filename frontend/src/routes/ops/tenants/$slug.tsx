@@ -38,7 +38,7 @@ function TenantPage() {
       slug={slug}
       body={(d, billing) => (
         <Tabs value={tab} onValueChange={(v) => void navigate({ search: { tab: v as Tab }, replace: true })}>
-          <TabsList className="flex-wrap">
+          <TabsList className="max-w-full justify-start overflow-x-auto">
             <TabsTrigger value="ozet">{t("Özet")}</TabsTrigger>
             <TabsTrigger value="saglik">{t("Sağlık")}</TabsTrigger>
             <TabsTrigger value="ayarlar">{t("Ayarlar")}</TabsTrigger>

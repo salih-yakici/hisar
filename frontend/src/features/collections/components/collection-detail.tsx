@@ -144,7 +144,7 @@ function Detail({
       </div>
 
       <Tabs defaultValue={level.view ? "documents" : archived ? "none" : "chat"} className="gap-4">
-        <TabsList className="flex-wrap">
+        <TabsList className="max-w-full justify-start overflow-x-auto">
           {level.view && <TabsTrigger value="documents">{t("Dokümanlar")}</TabsTrigger>}
           {level.view && <TabsTrigger value="trash">{t("Silinenler")}</TabsTrigger>}
           {!archived && <TabsTrigger value="chat">{t("Asistana sor")}</TabsTrigger>}

@@ -77,7 +77,7 @@ export function StepTry({
         }
       />
       <Tabs defaultValue={openEvaluation && manage ? "degerlendir" : manage ? "onizleme" : "api"} className="gap-4">
-        <TabsList className="flex-wrap">
+        <TabsList className="max-w-full justify-start overflow-x-auto">
           {manage && <TabsTrigger value="onizleme">{t("Önizleme")}</TabsTrigger>}
           {manage && <TabsTrigger value="degerlendir">{t("Değerlendir")}</TabsTrigger>}
           {voice && <TabsTrigger value="sesli">{t("Sesli dene")}</TabsTrigger>}
