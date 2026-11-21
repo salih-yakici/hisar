@@ -1,6 +1,9 @@
 """YT3 adım 4 — koleksiyon kademeleri HTTP'de: kullanır / görür / düzenler / siler; erişimi yalnızca modül izni
 değiştirir; kullanamayan 404 (varlık sızmaz), kademesi yetmeyen 403; alt grup üyesi üst grubun kademesini alır."""
+from dataclasses import replace
+
 from hisar_core.identity import Role
+from hisar_core.permissions import permissions_for_role
 
 from ..fakes import claims
 from .conftest import CSRF, sign_in
@@ -81,3 +84,21 @@ async def test_level_lists_are_bounded_and_audited(client, idp, world):
     assert r.status_code == 200 and r.json()["edit_groups"] == ["b"]
     updated = [d for tid, a, _, d in world.audit if tid == t.id and a == "collection.updated"][-1]
     assert updated["old_edit_groups"] == [] and updated["edit_groups"] == ["b"] and "view_groups" not in updated
+
+
+async def test_delete_permission_alone_cannot_edit_but_purges_archived(client, idp, world):
+    """Karar 10 (TL 2026-11-21): silme izni düzenleme vermez; bütün koleksiyonları ve arşivdekini görür, kalıcı siler."""
+    t = await _admin(client, idp, world)
+    r = await client.post("/collections", json={"name": "Eski", "allowed_groups": ["finans"]}, headers=CSRF)
+    url = f"/collections/{r.json()['id']}"
+    assert (await client.post(f"{url}/archive", headers=CSRF)).status_code == 204
+    u = world.add_user(t, "u-silici", role=Role.MEMBER, groups=("satis",))
+    world.users[t.id]["u-silici"] = replace(u, permissions=permissions_for_role("member") | {"knowledge.collections.delete"})
+    await sign_in(client, idp, claims("u-silici"))
+    [got] = (await client.get("/collections")).json()
+    assert got["access"] == "view" and got["archived_at"]                # arşivdekini görür
+    for method, path, kw in [("patch", url, {"json": {"name": "x"}}), ("post", f"{url}/unarchive", {})]:
+        r = await getattr(client, method)(path, headers=CSRF, **kw)
+        assert (r.status_code, r.json()["error"]["code"]) == (403, "forbidden"), path
+    assert (await client.delete(url, headers=CSRF)).status_code == 204
+    assert (await client.get("/collections")).json() == []

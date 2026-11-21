@@ -34,17 +34,19 @@ import type { Collection, CollectionImpact } from "../types"
 /** Kademeye göre: düzenleyen arşivler / arşivden çıkarır, silebilen arşivdekini kalıcı siler. */
 export function CollectionArchiveControls({
   collection,
+  canArchive = true,
   canDelete,
   onDeleted,
 }: {
   collection: Collection
+  canArchive?: boolean
   canDelete: boolean
   onDeleted: () => void
 }) {
-  if (!collection.archived_at) return <ArchiveButton collection={collection} />
+  if (!collection.archived_at) return canArchive ? <ArchiveButton collection={collection} /> : null
   return (
     <>
-      <UnarchiveButton collection={collection} />
+      {canArchive && <UnarchiveButton collection={collection} />}
       {canDelete && <DeleteForeverButton collection={collection} onDeleted={onDeleted} />}
     </>
   )

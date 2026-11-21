@@ -48,6 +48,8 @@ export interface ChatAssistant {
   code_exec?: boolean
   /** Ses kanalı açık (SES S6): sohbette mikrofon düğmesi */
   voice?: boolean
+  /** Açılış soruları (YT3 K7): şablonun örnek soruları, boş sohbette öneri */
+  example_questions?: string[]
 }
 
 /** URL değeri (`assistant`) ↔ konuşma hedefi: genel | <asistan kimliği> | collection:<kimlik>. */
@@ -227,7 +229,7 @@ export function ChatHome({
           onActive={(id) => onNavigate({ assistant: value, conversation: id })}
           onNew={startNew}
           intro={introOf(t, target, assistants)}
-          examples={target.kind === "general" ? GENERAL_EXAMPLES.map((e) => t(e)) : []}
+          examples={target.kind === "general" ? GENERAL_EXAMPLES.map((e) => t(e)) : (current?.example_questions ?? [])}
           notice={target.kind === "general" ? undefined : notice}
           attachmentMax={attachmentMax}
           rawUpload={!!current?.code_exec}

@@ -78,7 +78,7 @@ class AssistantArchive:
         async with self._scope(actor.tenant_id) as uow:
             a = await uow.assistants.get(assistant_id)                 # başka kurumunki 404 (varlığı sızmaz)
             if approved is None:
-                a = require_level(actor, a, Level.DELETE)
+                a = require_level(actor, a, Level.VIEW if module else Level.DELETE)   # izin: görür + kalıcı silme
             else:
                 a = found(a)
                 require_fresh(approved, _fingerprint(a))

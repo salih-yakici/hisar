@@ -1614,6 +1614,14 @@
             ],
             "title": "Edit Groups"
           },
+          "example_questions": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Example Questions",
+            "type": "array"
+          },
           "has_unpublished_changes": {
             "default": false,
             "title": "Has Unpublished Changes",
@@ -1828,6 +1836,14 @@
               }
             ],
             "title": "Description"
+          },
+          "example_questions": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Example Questions",
+            "type": "array"
           },
           "id": {
             "format": "uuid",

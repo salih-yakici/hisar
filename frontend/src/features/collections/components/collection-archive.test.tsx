@@ -39,7 +39,7 @@ function json(status: number, body: unknown) {
   })
 }
 
-function setup(collection: Collection, deleteResponse = () => json(204, null)) {
+function setup(collection: Collection, deleteResponse = () => json(204, null), canArchive = true) {
   const fetch = vi.fn((url: string, init?: RequestInit) =>
     Promise.resolve(
       init?.method === "DELETE"
@@ -56,6 +56,7 @@ function setup(collection: Collection, deleteResponse = () => json(204, null)) {
     <QueryClientProvider client={client}>
       <CollectionArchiveControls
         collection={collection}
+        canArchive={canArchive}
         canDelete={collection.access === "delete"}
         onDeleted={onDeleted}
       />
@@ -67,6 +68,17 @@ function setup(collection: Collection, deleteResponse = () => json(204, null)) {
 afterEach(() => vi.unstubAllGlobals())
 
 describe("koleksiyon arşivi ve kalıcı silme (YT3 K12, K13)", () => {
+  it("yalnızca silme izni: arşivden çıkar yok, kalıcı sil var (karar 10)", () => {
+    setup(BASE, undefined, false)
+    expect(screen.queryByRole("button", { name: /Arşivden çıkar/ })).toBeNull()
+    expect(screen.getByRole("button", { name: /Kalıcı sil/ })).toBeTruthy()
+  })
+
+  it("silme izniyle arşivde olmayan koleksiyonda düğme çizilmez", () => {
+    setup({ ...BASE, archived_at: null }, undefined, false)
+    expect(screen.queryByRole("button")).toBeNull()
+  })
+
   it("arşivde değilse yalnızca Arşivle; etki listesi gösterilir", async () => {
     const { fetch } = setup({ ...BASE, archived_at: null })
     const user = userEvent.setup()

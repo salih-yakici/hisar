@@ -107,7 +107,8 @@ def _card(a: Assistant, catalog: dict[str, Template]) -> dict:
                 template_slug=a.template_slug, template_name=template.name if template else None,
                 verified=is_verified(a, catalog), avatar=a.avatar, published_version=a.published_version,
                 published_at=a.published_at, archived_at=a.archived_at, voice=a.published_voice,
-                code_exec=a.published_code_exec)          # vitrin: sohbetin çalıştırdığı yayın sürümü (taslak değil)
+                code_exec=a.published_code_exec,          # vitrin: sohbetin çalıştırdığı yayın sürümü (taslak değil)
+                example_questions=list(template.example_questions) if template else [])
 
 
 def assistant_view(a: Assistant, catalog: dict[str, Template],

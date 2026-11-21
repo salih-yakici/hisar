@@ -75,6 +75,8 @@ function AssistantPage() {
   const canEdit = current.access === "edit" || current.access === "delete"
   // Yayın `düzenler` kademesi ya da yayın izniyle (YT3 K8): yayıncı taslağı düzenlemeden yayınlar ve sürüme döner
   const canPublish = canEdit || can(me, "studio.assistants.publish")
+  // Kalıcı silme: `siler` kademesi ya da silme izni (karar 10: izin düzenleme vermez, yalnızca arşivdekini siler)
+  const canDelete = current.access === "delete" || can(me, "studio.assistants.delete")
   // Görür kademesi yalnızca dener ve okur: doğrudan son adım
   const fallback = canEdit ? 0 : WIZARD_STEPS.length - 1
   const index = WIZARD_STEPS.findIndex((s) => s.id === step)
@@ -99,10 +101,11 @@ function AssistantPage() {
             {can(me, "studio.assistants.publish") && !current.archived_at && (
               <ExportTemplateButton id={current.id} slug={current.slug} />
             )}
-            {canEdit && (
+            {(canEdit || (canDelete && current.archived_at)) && (
               <ArchiveControls
                 assistant={current}
-                canDelete={current.access === "delete"}
+                canArchive={canEdit}
+                canDelete={canDelete}
                 onDeleted={() => navigate({ to: "/assistants" })}
               />
             )}

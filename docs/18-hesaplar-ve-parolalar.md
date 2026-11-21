@@ -190,7 +190,8 @@ izdüşüm. Ayrıntı ANAYASA §7.18, uçlar docs/03.
 - **Tek erişim kuralı:** bir kaynağın kullanır listesi yalnızca silinecek grubun (ve alt gruplarının) yollarından
   oluşuyorsa grup silinmez, `force` ile de (`group_sole_access`): liste boşalınca kaynak herkese açılırdı. Önce kaynağın erişimi değiştirilir.
 - **Kalıcı silme izni:** `studio.assistants.delete` ve `knowledge.collections.delete` (YT3; sahip varsayılanı) ya da
-  siler kademesi. Kademeyle silme kurumda dört göz açıksa onaya düşer (`resource_delete`).
+  siler kademesi. Silme izni tek başına düzenleme vermez: bütün kaynakları görür (arşivdekiler dahil) ve arşivdekini
+  kalıcı siler (karar 10, TL 2026-11-21). Kademeyle silme kurumda dört göz açıksa onaya düşer (`resource_delete`).
 - **SSO öznitelikten grup:** grubun SSO kuralı Keycloak'ın gelişmiş grup eşleyicisidir (OIDC / SAML; kural başına bir
   eşleyici, kuralın koşulları VE, kurallar VEYA, `*` joker). FORCE eşitleme: kişi sonraki SSO girişinde uymadığı
   gruptan çıkar. Kendi kural motorumuz yok.

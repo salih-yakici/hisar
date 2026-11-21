@@ -93,13 +93,12 @@ def can_use(manager: bool, groups: tuple[str, ...] | list[str], grants: Grants) 
 
 def module_level(principal: Principal) -> Level | None:
     """Modül izninin kademe karşılığı (YT3): bütün asistanları kapsar, kaynak bağı eksiltmez.
-    `studio.assistants.delete` → siler; `.manage` → düzenler; `.publish` → görür (yayınladığını görür, yayın
-    kademe kuralında ayrıca açık, K8); `content.view_all` → kullanır."""
-    if principal.can(Perm.ASSISTANTS_DELETE):
-        return Level.DELETE
+    `.manage` → düzenler; `.publish` → görür (yayınladığını görür, yayın kademe kuralında ayrıca açık, K8);
+    `studio.assistants.delete` → görür (arşivdekini kalıcı silmeyi ayrıca açar, düzenleme vermez — karar 10);
+    `content.view_all` → kullanır."""
     if principal.can(Perm.ASSISTANTS_MANAGE):
         return Level.EDIT
-    if principal.can(Perm.ASSISTANTS_PUBLISH):
+    if principal.can(Perm.ASSISTANTS_PUBLISH) or principal.can(Perm.ASSISTANTS_DELETE):
         return Level.VIEW
     return Level.USE if principal.can(Perm.CONTENT_VIEW_ALL) else None
 

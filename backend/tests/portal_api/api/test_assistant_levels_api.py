@@ -75,7 +75,7 @@ async def test_use_level_sees_showcase_and_cannot_edit(client, idp, world):
     for card in (listed[0], got):                                       # K7: vitrin, tanım yok
         assert card["access"] == "use" and card["name"] == a["name"] and card["published_version"] == 1
         assert not DEFINITION_FIELDS & card.keys(), card.keys()
-        assert {"voice", "code_exec", "avatar", "description"} <= card.keys()
+        assert {"voice", "code_exec", "avatar", "description", "example_questions"} <= card.keys()   # açılış soruları
     for method, path, body in [("put", url, _definition(a)), ("get", f"{url}/versions", None),
                                ("post", f"{url}/publish", {"note": "x"}), ("get", f"{url}/embed", None),
                                ("post", f"{url}/archive", {}), ("put", f"{url}/avatar", {"preset": "bot-graphite"}),
@@ -169,6 +169,23 @@ async def test_publisher_module_sees_and_publishes_eval_outsider_gets_404(client
         r = await client.get(path)
         assert (r.status_code, r.json()["error"]["code"]) == (404, "not_found"), path   # modül izni var, asistan yok
     assert UUID(a["id"]) in world.assistants
+
+
+async def test_delete_permission_alone_cannot_edit_but_purges_archived(client, idp, world):
+    """Karar 10 (TL 2026-11-21): silme izni düzenleme vermez; bütün asistanları görür, arşivdekini kalıcı siler."""
+    t = await _setup(client, idp, world)
+    a = await _leveled(client)
+    url = f"/assistants/{a['id']}"
+    assert (await client.post(f"{url}/archive", json={}, headers=CSRF)).status_code == 204
+    await _as(client, idp, world, t, "u-silici", ("satis",), extra=("studio.assistants.delete",))
+    got = (await client.get(url)).json()
+    assert got["access"] == "view" and got["archived_at"]               # arşivdekini görür
+    for method, path, body in [("put", url, _definition(a)), ("post", f"{url}/unarchive", None)]:
+        kw = {"headers": CSRF} | ({"json": body} if body is not None else {})
+        r = await getattr(client, method)(path, **kw)
+        assert (r.status_code, r.json()["error"]["code"]) == (403, "forbidden"), path
+    assert (await client.delete(url, headers=CSRF)).status_code == 204
+    assert UUID(a["id"]) not in world.assistants
 
 
 async def test_dependencies_need_view_level(client, idp, world):

@@ -253,5 +253,10 @@ kurumda denenir (YT2'deki açık madde ile birlikte).
 - **Kişinin grup sayısı kodda sabit** (`MAX_GROUPS` = 20); `resource_groups_max` yalnızca kaynağın kademe listesi.
 - **Grup kısıtları `/tenants/me`'de:** `resource_groups_max`, `group_depth_max`, `group_sso_rules_max` ön yüze kurumun
   kısıtlarından (grup seçici, derinlik, SSO düzenleyicisi).
+- **Silme izni düzenleme vermez** (karar 10, TL 2026-11-21): `studio.assistants.delete` /
+  `knowledge.collections.delete` modül karşılığı siler değil görür; bütün kaynakları (arşivdekiler dahil) görür ve
+  arşivdekini kalıcı siler, düzenleyemez, arşivden çıkaramaz. Kaynakta siler kademesi düzenlemeyi kapsamaya devam eder.
+- **Vitrinde açılış soruları** (karar 11, K7): `example_questions` asistanın şablonundan; sohbet ekranı asistan
+  seçilince bunları öneri olarak gösterir (şablonsuz asistanda boş).
 - **`studio.assistants.publish` → görür:** yayın izni olan, kademesi olmasa da tanımı görür ve yayınlar / sürüme
   döner (K8); ön yüzde yayın düğmeleri düzenler ya da yayın izniyle.

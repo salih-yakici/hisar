@@ -120,6 +120,7 @@ class _AssistantCard(BaseModel):
     # Sohbet ekranının düğmeleri, yayın sürümünden (sohbetin çalıştırdığı; taslak değil): sesli görüşme, kod çalıştırma
     voice: bool = False
     code_exec: bool = False
+    example_questions: list[str] = []        # açılış soruları (K7): şablonun örnek soruları; sohbet ekranında öneri
 
 
 class AssistantShowcaseOut(_AssistantCard):

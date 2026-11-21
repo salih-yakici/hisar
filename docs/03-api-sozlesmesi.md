@@ -545,9 +545,10 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
 - **Kademeler (YT3, `hisar_core/resource_access.py`; koleksiyonla aynı kural):** kullanır (`allowed_groups`; boş =
   herkes) ⊂ görür (`view_groups`: tanım, sürümler, gömme ayarı, şablon farkı) ⊂ düzenler (`edit_groups`: taslak,
   görünüm, gömme, yayın, üretime alma, geri dönüş, arşiv) ⊂ siler (`delete_groups`: arşivdekini kalıcı siler). Üst
-  gruba verilen kademe alt gruba iner. Modül izni bütün asistanları kapsar: `studio.assistants.delete` → siler,
-  `.manage` → düzenler, `.publish` → görür (yayın uçları ayrıca açık, K8), `content.view_all` → kullanır.
-  Kullanana **vitrin** (K7): talimat, araçlar, koleksiyonlar, sürümler, erişim grupları dönmez; listede yalnızca
+  gruba verilen kademe alt gruba iner. Modül izni bütün asistanları kapsar: `.manage` → düzenler, `.publish` → görür
+  (yayın uçları ayrıca açık, K8), `studio.assistants.delete` → görür (arşivdekini kalıcı silmeyi ayrıca açar,
+  düzenleme vermez; koleksiyonda `knowledge.collections.delete` aynı), `content.view_all` → kullanır.
+  Kullanana **vitrin** (K7; açılış soruları `example_questions`, şablonun örnek soruları, sohbet ekranında öneri): talimat, araçlar, koleksiyonlar, sürümler, erişim grupları dönmez; listede yalnızca
   yayındaki ve arşivde olmayan; görür ve üstü taslağı ve arşivdekini de görür. Kademe grupları yalnızca erişimi
   değiştirebilene (`manage`), diğerlerine `null`. Uç kapısında `studio.assistants.view`, kaynak kararı serviste:
   kullanamadığı asistan → 404 (varlık sızmaz; değerlendirme, aday ve istatistik uçlarında da), kademesi yetmeyen →

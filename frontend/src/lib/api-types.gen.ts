@@ -5109,6 +5109,11 @@ export interface components {
             /** Edit Groups */
             edit_groups?: string[] | null;
             /**
+             * Example Questions
+             * @default []
+             */
+            example_questions: string[];
+            /**
              * Has Unpublished Changes
              * @default false
              */
@@ -5179,6 +5184,11 @@ export interface components {
             code_exec: boolean;
             /** Description */
             description: string | null;
+            /**
+             * Example Questions
+             * @default []
+             */
+            example_questions: string[];
             /**
              * Id
              * Format: uuid

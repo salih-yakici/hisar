@@ -73,7 +73,7 @@ class CollectionArchive:
         async with self._scope(actor.tenant_id) as uow:
             current = await uow.collections.get(collection_id)
             if approved is None:
-                c = require_level(actor, current, Level.DELETE)          # 404 önce, sonra 403
+                c = require_level(actor, current, Level.VIEW if module else Level.DELETE)  # 404 önce, sonra 403
             else:
                 if current is None:
                     raise AppError("not_found", 404, "Koleksiyon bulunamadı")

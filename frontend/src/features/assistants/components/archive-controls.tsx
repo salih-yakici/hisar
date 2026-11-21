@@ -1,7 +1,7 @@
 /**
  * Asistan arşivi (AR, ADR-074): "Sil" yerine "Arşivle". Arşivdeki asistan hiçbir kanalda çalışmaz, konuşmaları okunur
- * kalır, geri alınabilir. Kalıcı silme yalnızca arşivden, `siler` kademesine (YT3) ve ad yazarak onayla; kullanılıyorsa
- * engellenir, kademeyle silmede dört göz açıksa istek onaya gider.
+ * kalır, geri alınabilir. Kalıcı silme yalnızca arşivden, `siler` kademesi (YT3) ya da silme izniyle (düzenleme
+ * vermez) ve ad yazarak onayla; kullanılıyorsa engellenir, kademeyle silmede dört göz açıksa istek onaya gider.
  */
 import { useState } from "react"
 import { ArchiveIcon, ArchiveRestoreIcon } from "lucide-react"
@@ -34,17 +34,19 @@ import type { Assistant } from "../types"
 
 export function ArchiveControls({
   assistant,
+  canArchive = true,
   canDelete,
   onDeleted,
 }: {
   assistant: Assistant
+  canArchive?: boolean
   canDelete: boolean
   onDeleted: () => void
 }) {
-  if (!assistant.archived_at) return <ArchiveButton assistant={assistant} />
+  if (!assistant.archived_at) return canArchive ? <ArchiveButton assistant={assistant} /> : null
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <UnarchiveButton assistant={assistant} />
+      {canArchive && <UnarchiveButton assistant={assistant} />}
       {canDelete && <DeleteForeverButton assistant={assistant} onDeleted={onDeleted} />}
     </div>
   )

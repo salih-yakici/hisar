@@ -121,11 +121,12 @@ def is_manager(principal: Principal) -> bool:
 
 def module_level(principal: Principal) -> Level | None:
     """Modül izninin kademe karşılığı (YT3): bütün koleksiyonları kapsar, kaynak bağı eksiltmez.
-    `knowledge.collections.delete` → siler; `knowledge.collections.manage` → düzenler; `content.view_all` → kullanır."""
-    if principal.can(Perm.COLLECTIONS_DELETE):
-        return Level.DELETE
+    `knowledge.collections.manage` → düzenler; `knowledge.collections.delete` → görür (arşivdekini kalıcı silmeyi
+    ayrıca açar, düzenleme vermez — karar 10); `content.view_all` → kullanır."""
     if principal.can(Perm.COLLECTIONS_MANAGE):
         return Level.EDIT
+    if principal.can(Perm.COLLECTIONS_DELETE):
+        return Level.VIEW
     return Level.USE if is_manager(principal) else None
 
 

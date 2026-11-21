@@ -59,6 +59,16 @@ def test_access_level_table(role, groups, expected):
     assert access_level(_p(role, groups), col) == expected
 
 
+def test_delete_permission_alone_sees_but_does_not_edit():
+    """Karar 10 (TL 2026-11-21): modül silme izni düzenleme vermez; bütün koleksiyonları görür, kalıcı silme ayrıca."""
+    deleter = Principal(T, Actor.USER, "s", Role.MEMBER, (), permissions=frozenset({"knowledge.collections.delete"}))
+    col = _levels(("finans",), ("denetim",), ("finans/yonetim",), ("kurul",))
+    assert access_level(deleter, col) == Level.VIEW
+    with pytest.raises(AppError) as e:
+        require_level(deleter, col, Level.EDIT)
+    assert e.value.status == 403
+
+
 def test_require_level_hides_then_forbids_and_acl_is_union():
     col = _levels(("finans",), ("denetim",), ("finans/yonetim",))
     with pytest.raises(AppError) as e:

@@ -83,6 +83,8 @@ function Detail({
   const [editing, setEditing] = useState(false)
   const level = collectionLevels(collection)
   const archived = !!collection.archived_at
+  // Kalıcı silme: kaynakta `siler` ya da modül silme izni (karar 10: izin düzenleme vermez, yalnızca siler)
+  const canDelete = level.delete || canPurge
   // Doküman listesi görür ve üstüne (kullanana 403): kullanan yalnızca sorar ve arar
   const documents = useDocuments(collection.id, level.view)
   const docs = documents.data ?? []
@@ -97,16 +99,17 @@ function Detail({
           title={collection.name}
           description={collection.description ?? undefined}
           actions={
-            level.edit ? (
+            level.edit || (archived && canDelete) ? (
               <>
-                {!archived && (
+                {level.edit && !archived && (
                   <Button variant="outline" onClick={() => setEditing(true)}>
                     {t("Düzenle")}
                   </Button>
                 )}
                 <CollectionArchiveControls
                   collection={collection}
-                  canDelete={level.delete}
+                  canArchive={level.edit}
+                  canDelete={canDelete}
                   onDeleted={() => navigate({ to: "/collections" })}
                 />
               </>
