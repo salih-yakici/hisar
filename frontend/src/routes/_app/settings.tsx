@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
 import { useMe } from "@/features/auth/hooks/use-me"
 import type { Perm } from "@/lib/permissions"
+import { AccessHistoryPanel } from "@/features/access/components/access-history-panel"
 import { GroupsPanel } from "@/features/access/components/groups-panel"
 import { RolesPanel } from "@/features/access/components/roles-panel"
 import { MyMemory } from "@/features/memory/components/my-memory"
@@ -219,6 +220,12 @@ function Section({ section, perms, email }: { section: SettingsSection; perms: r
     body = (
       <Anchor id="tenant-roles">
         <RolesPanel actorPerms={perms} actorEmail={email} />
+      </Anchor>
+    )
+  else if (section === "access-history" && allowed("platform.roles.view"))
+    body = (
+      <Anchor id="tenant-access-history">
+        <AccessHistoryPanel />
       </Anchor>
     )
   else if (section === "groups" && allowed("platform.users.view"))

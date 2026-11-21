@@ -12,6 +12,7 @@ export const SETTINGS_SECTIONS = [
   { id: "org", label: k("Kurum") },
   { id: "roles", label: k("Roller") },
   { id: "groups", label: k("Gruplar") },
+  { id: "access-history", label: k("Erişim geçmişi") },
   { id: "integration", label: k("Entegrasyon") },
 ] as const
 
@@ -131,6 +132,14 @@ export const SETTINGS: SettingEntry[] = [
     title: k("Gruplar"),
     description: k("Grup aç, üye ekle, gruba rol ver."),
     keywords: ["groups", "grup", "ekip", "team", "üye", "member", "rol", "role"],
+  },
+  {
+    id: "tenant-access-history",
+    perm: "platform.roles.view",
+    section: "access-history",
+    title: k("Erişim geçmişi"),
+    description: k("Kim kime hangi rolü verdi; kişilerin kazandığı ve kaybettiği izinler."),
+    keywords: ["history", "geçmiş", "audit", "denetim", "log", "rol", "role", "izin", "permission", "yetki"],
   },
   {
     id: "users",
