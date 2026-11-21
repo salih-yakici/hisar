@@ -45,9 +45,20 @@ class TenantRealms(Protocol):
         """Sistem rolü olan hesaplar: `sub` → rol; `roles` en yetkiliden başlar (çakışmada o kazanır)."""
         ...
 
-    async def seed_roles(self, slug: str, roles: tuple[TenantRole, ...], marker: str, version: str) -> list[str]:
-        """Hazır rolleri bir kez açar (RS): realm'de `marker` varsa hiçbir şey; yoksa kurumda adı olmayan rolleri açar
-        (aynı adlı kurum rolüne dokunmaz) ve işareti yazar. Açılan rol adları."""
+    async def list_roles(self, slug: str) -> list[TenantRole]:
+        """Sistem ve kurum rolleri (hazır rol açılışı, RS)."""
+        ...
+
+    async def create_role(self, slug: str, role: TenantRole) -> None:
+        """Aynı adlı rol varsa AppError(role_exists)."""
+        ...
+
+    async def realm_attribute(self, slug: str, key: str) -> str | None:
+        """Realm özniteliği (RS: hazır rol işareti); yoksa None."""
+        ...
+
+    async def set_realm_attribute(self, slug: str, key: str, value: str) -> None:
+        """Realm özniteliğini yazar; diğer öznitelikler korunur."""
         ...
 
 

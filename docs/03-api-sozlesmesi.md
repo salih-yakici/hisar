@@ -189,6 +189,8 @@ GET    /users/{id}/access                        → {roles, groups, permissions
   `role_permissions_max` (`role_permission_limit`). Kurumda en çok `tenant_roles_max` kurum rolü
   (`role_limit_reached`). Aynı `key` → `role_exists`. Role: `{key, name, display_name, description, system,
   permissions}`.
+- **Hazır roller (RS):** yedi kurum rolü (docs/18) kurumda bir kez açılır ve sıradan kurum rolüdür: listede ayrı
+  işaret yok (`system: false`), aynı uçlarla değişir, silinir, verilir. Kurumun sınırlarına sığmayan açılmaz.
 - **Grup ağacı (YT3 K4):** grup Keycloak alt grubudur; `name` baştaki `/` olmadan tam yol (`departman/finans`),
   uçlarda `{name}` bu yol (`/settings/groups/departman/finans/members`; `/` kodlanmaz). Oluştururken `name` tek
   segment `^[a-z0-9][a-z0-9_-]{0,40}$`, `parent` üst grubun yolu (yoksa kök grup; üst grup yoksa
@@ -281,7 +283,7 @@ POST   /collections/{id}/chat {messages}          (1.5) → {answer, sources, st
   `forbidden`. Kademe grupları ve `api_access` yalnızca `manage` ile değişir (değer aynıysa düzenleyen de formu
   kaydeder). Her kademe en çok `resource_groups_max` grup.
 - **Arşiv ve kalıcı silme (YT3 K12, K13):** arşivdeki koleksiyon (`archived_at`) aramada, asistanlarda, sohbette
-  ve genel API'de kullanılmaz, yükleme `collection_archived` (409); yalnızca düzenleyen ve üstü listede görür.
+  ve genel API'de kullanılmaz, yükleme `collection_archived` (409); görür ve üstü listede görür (asistanla aynı).
   Alım süren doküman varken arşivlenmez (`collection_busy`) ve kalıcı silinmez (`collection_delete_blocked`).
   Kalıcı silme yalnızca arşivden (`collection_not_archived`), `knowledge.collections.delete` (sahip) ya da `siler`
   kademesiyle; kademeyle gelen silme kurumda dört göz açıksa (herhangi bir bayrak) 202 + değişiklik isteği

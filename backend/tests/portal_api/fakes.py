@@ -1660,14 +1660,17 @@ class FakeTenantRealms:
         self.roles: dict[str, dict] = {}            # slug → ad → TenantRole (hazır roller, RS)
         self.markers: dict[str, dict] = {}          # slug → realm öznitelikleri
 
-    async def seed_roles(self, slug, roles, marker, version):
-        if marker in self.markers.setdefault(slug, {}):
-            return []
-        have = self.roles.setdefault(slug, {})
-        created = [r.name for r in roles if r.name not in have]
-        have.update({r.name: r for r in roles if r.name in created})
-        self.markers[slug][marker] = version
-        return created
+    async def list_roles(self, slug):
+        return list(self.roles.setdefault(slug, {}).values())
+
+    async def create_role(self, slug, role):
+        self.roles.setdefault(slug, {})[role.name] = role
+
+    async def realm_attribute(self, slug, key):
+        return self.markers.get(slug, {}).get(key)
+
+    async def set_realm_attribute(self, slug, key, value):
+        self.markers.setdefault(slug, {})[key] = value
 
     async def ensure(self, slug, tenant_id, display_name):
         self.realms[slug] = tenant_id

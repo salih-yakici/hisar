@@ -171,42 +171,25 @@ def _realms_with(handler):
                           backchannel_logout="http://portal-api/bl")
 
 
-async def test_seed_roles_once_with_realm_marker():
-    """RS: işaret yoksa kurumda adı olmayan roller açılır, işaret realm özniteliklerine eklenir (var olanlar korunur);
-    işaret varsa hiçbir rol çağrısı yapılmaz."""
-    from modules.platform.domain.roles import TenantRole
-    attributes, posted, puts = {"hisar.tenant_id": "t1"}, [], []
+async def test_realm_attribute_read_and_merged_write():
+    """RS: işaret realm özniteliğinde; yazarken var olan öznitelikler korunur (Keycloak gönderilmeyeni siler)."""
+    attributes, puts = {"hisar.tenant_id": "t1"}, []
 
     def handler(request):
-        path, method = request.url.path, request.method
-        if path.endswith("/token"):
+        if request.url.path.endswith("/token"):
             return httpx.Response(200, json={"access_token": "prov", "expires_in": 60})
-        if path == "/admin/realms/t-acme":
-            if method == "PUT":
-                puts.append(json.loads(request.content))
-                return httpx.Response(204)
-            return httpx.Response(200, json={"realm": "t-acme", "attributes": attributes})
-        if path.endswith("/clients"):
-            return httpx.Response(200, json=[{"id": "portal-id"}])
-        if path.endswith("/clients/portal-id/roles") and method == "GET":
-            return httpx.Response(200, json=[{"name": "rol:owner"}, {"name": "rol:k-var"}])
-        if path.endswith("/clients/portal-id/roles") and method == "POST":
-            posted.append(json.loads(request.content)["name"])
-            return httpx.Response(201)
-        if path.endswith("/composites") and method == "GET":
-            return httpx.Response(200, json=[])
-        return httpx.Response(200, json=[{"id": "p", "name": "conversations.chat.use"}]) if method == "GET" \
-            else httpx.Response(204)
+        assert request.url.path == "/admin/realms/t-acme"
+        if request.method == "PUT":
+            puts.append(json.loads(request.content))
+            return httpx.Response(204)
+        return httpx.Response(200, json={"realm": "t-acme", "attributes": attributes})
 
     realms = _realms_with(handler)
-    roles = (TenantRole("rol:k-var", "Var", "", frozenset({"conversations.chat.use"})),
-             TenantRole("rol:k-yeni", "Yeni", "", frozenset({"conversations.chat.use"})))
-    assert await realms.seed_roles("acme", roles, "hisar.default_roles", "1") == ["rol:k-yeni"]
-    assert posted == ["rol:k-yeni"]
+    assert await realms.realm_attribute("acme", "hisar.default_roles") is None
+    await realms.set_realm_attribute("acme", "hisar.default_roles", "1")
     assert puts == [{"realm": "t-acme", "attributes": {"hisar.tenant_id": "t1", "hisar.default_roles": "1"}}]
     attributes["hisar.default_roles"] = "1"
-    posted.clear()
-    assert await realms.seed_roles("acme", roles, "hisar.default_roles", "1") == [] and posted == []
+    assert await realms.realm_attribute("acme", "hisar.default_roles") == "1"
 
 
 async def test_sync_keeps_realm_attributes_not_in_template():

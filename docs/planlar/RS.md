@@ -56,3 +56,17 @@ açıklama bir cümle.
 
 ruff, pytest (pipefail); ön yüz değişmez. E2E yalnızca TL isterse. Sunucuda: güncelleme + bir kez
 `make kc-sync-realms` (var olan kurumlara yedi rol açılır); göç ve kısıt yok.
+
+## 6. Teslim denetimi sonrası (2026-11-21, ŞARTLI UYGUN → düzeltmeler; TL: "Uygundur yap")
+
+Kayıt: `docs/denetim/2026-11-21-RS-teslim.md`.
+1. **Kısıtlar:** açılış kurumun etkin `tenant_roles_max` ve `role_permissions_max` değerlerine uyar; sığmayan rol
+   açılmaz (`role_limit_reached` / `role_permission_limit`), rapor ve denetim kaydında görünür, bir daha denenmez.
+2. **Katman:** kural serviste (`seed_default_roles` + saf `plan_seed`); port yalnızca `list_roles`, `create_role`,
+   `realm_attribute`, `set_realm_attribute`.
+3. **Sıra:** açılış → denetim kaydı → işaret; kayıt yazılamazsa işaret yazılmaz, sonraki eşitleme tamamlar.
+4. **docs/03** notu eklendi.
+5. **Arşiv görünürlüğü:** koleksiyonda da görür ve üstü (YT3 §9).
+6. **Denetçi izinleri açık liste** (`AUDITOR_VIEWS`); katalogdaki her `.view` izni ya listede ya `AUDITOR_EXCLUDED`'da
+   (test).
+

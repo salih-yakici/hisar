@@ -7,8 +7,10 @@ from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
+from hisar_core.limits import Limit
 from hisar_core.permissions import expand
-from modules.platform.domain.default_roles import DEFAULT_ROLES, DEFAULT_ROLES_MARKER, DEFAULT_ROLES_VERSION
+from modules.platform.domain.default_roles import DEFAULT_ROLES_MARKER, DEFAULT_ROLES_VERSION, plan_seed
+from modules.platform.domain.roles import is_custom_role
 from modules.platform.domain.sso_groups import SsoLink
 from modules.platform.ports import PlatformScope, RealmGroupSync, SsoIdentityAdmin, TenantRealms
 
@@ -32,14 +34,26 @@ class SetupEmails:
 
 
 async def seed_default_roles(scope: PlatformScope, realms: TenantRealms, tenant_id: UUID, slug: str) -> list[str]:
-    """Hazır roller (RS): kurum realm'inde bir kez açılır (kurum onayı ve `kc-sync-realms`); açıldıysa denetimde.
-    Kurum sonra değiştirir ya da siler; işaret yazıldığı için eşitleme geri getirmez."""
-    created = await realms.seed_roles(slug, DEFAULT_ROLES, DEFAULT_ROLES_MARKER, DEFAULT_ROLES_VERSION)
-    if created:
-        async with scope(tenant_id) as uow:
-            await uow.audit.append("tenant.default_roles_seeded", resource=slug, actor_type="system",
-                                   detail={"roles": created, "version": DEFAULT_ROLES_VERSION})
-    return [f"hazır rol: {name}" for name in created]
+    """Hazır roller (RS): kurum realm'inde bir kez açılır (kurum onayı ve `kc-sync-realms`). Kural burada (denetim
+    bulgusu 2): işaret varsa hiçbir şey; aynı adlı kurum rolüne dokunulmaz; kurumun rol ve rol başına izin
+    sınırlarına sığmayan açılmaz (bulgu 1). Sıra açılış → denetim kaydı → işaret (bulgu 3): kayıt yazılamazsa
+    işaret de yazılmaz, sonraki eşitleme kalanı tamamlar. Kurum sonra değiştirir ya da siler; işaret geri getirmez."""
+    if await realms.realm_attribute(slug, DEFAULT_ROLES_MARKER) is not None:
+        return []
+    async with scope(tenant_id) as uow:
+        limits = await uow.effective_limits()
+    roles = await realms.list_roles(slug)
+    create, skipped = plan_seed((r.name for r in roles), sum(is_custom_role(r.name) for r in roles),
+                                limits[Limit.TENANT_ROLES_MAX], limits[Limit.ROLE_PERMISSIONS_MAX])
+    for role in create:
+        await realms.create_role(slug, role)
+    async with scope(tenant_id) as uow:
+        await uow.audit.append("tenant.default_roles_seeded", resource=slug, actor_type="system",
+                               detail={"roles": [r.name for r in create], "version": DEFAULT_ROLES_VERSION,
+                                       "skipped": [{"role": n, "reason": why} for n, why in skipped]})
+    await realms.set_realm_attribute(slug, DEFAULT_ROLES_MARKER, DEFAULT_ROLES_VERSION)
+    return [f"hazır rol: {r.name}" for r in create] + \
+        [f"hazır rol açılmadı ({why}): {n}" for n, why in skipped if why != "exists"]
 
 
 class DefaultRoles:

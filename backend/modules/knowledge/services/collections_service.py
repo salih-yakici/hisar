@@ -97,8 +97,8 @@ class CollectionsService:
 
 def _listed(actor: Principal, collection: Collection) -> bool:
     found = access_level(actor, collection)
-    return found is not None and (collection.archived_at is None or found >= Level.EDIT
-                                  or actor.can(Perm.COLLECTIONS_DELETE))      # arşivi silme izni de görür
+    # Arşivdeki koleksiyon görür ve üstüne (asistanla aynı kural; silme izni modülde görür, karar 10)
+    return found is not None and (collection.archived_at is None or found >= Level.VIEW)
 
 
 def _visible(actor: Principal, collection: Collection | None) -> Collection:

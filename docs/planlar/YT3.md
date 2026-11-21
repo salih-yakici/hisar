@@ -256,6 +256,8 @@ kurumda denenir (YT2'deki açık madde ile birlikte).
 - **Silme izni düzenleme vermez** (karar 10, TL 2026-11-21): `studio.assistants.delete` /
   `knowledge.collections.delete` modül karşılığı siler değil görür; bütün kaynakları (arşivdekiler dahil) görür ve
   arşivdekini kalıcı siler, düzenleyemez, arşivden çıkaramaz. Kaynakta siler kademesi düzenlemeyi kapsamaya devam eder.
+- **Arşiv görünürlüğü iki modülde aynı** (denetim 2026-11-21 bulgu 5, TL "Uygundur yap"): arşivdeki koleksiyon da
+  asistan gibi görür ve üstüne listelenir (önce düzenler); silme izni için ayrı dal kalktı.
 - **Vitrinde açılış soruları** (karar 11, K7): `example_questions` asistanın şablonundan; sohbet ekranı asistan
   seçilince bunları öneri olarak gösterir (şablonsuz asistanda boş).
 - **`studio.assistants.publish` → görür:** yayın izni olan, kademesi olmasa da tanımı görür ve yayınlar / sürüme

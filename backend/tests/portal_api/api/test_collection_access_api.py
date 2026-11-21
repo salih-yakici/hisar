@@ -102,3 +102,18 @@ async def test_delete_permission_alone_cannot_edit_but_purges_archived(client, i
         assert (r.status_code, r.json()["error"]["code"]) == (403, "forbidden"), path
     assert (await client.delete(url, headers=CSRF)).status_code == 204
     assert (await client.get("/collections")).json() == []
+
+
+async def test_view_level_sees_archived_collection_like_assistant(client, idp, world):
+    """Denetim bulgusu 5 (TL 2026-11-21): arşivdeki koleksiyon görür ve üstüne listelenir (asistanla aynı kural);
+    kullanır kademesi arşivdekini görmez."""
+    t = await _admin(client, idp, world)
+    r = await client.post("/collections", json={"name": "Arşiv", "allowed_groups": ["finans"],
+                                                "view_groups": ["denetim"]}, headers=CSRF)
+    url = f"/collections/{r.json()['id']}"
+    assert (await client.post(f"{url}/archive", headers=CSRF)).status_code == 204
+    await _as(client, idp, world, t, "u-goren", ("denetim",))
+    [got] = (await client.get("/collections")).json()
+    assert got["access"] == "view" and got["archived_at"]
+    await _as(client, idp, world, t, "u-kullanan", ("finans",))
+    assert (await client.get("/collections")).json() == []

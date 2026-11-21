@@ -6,6 +6,8 @@ Silme izinleri (`*.delete`) ve sahiplik hiçbirinde yok; sohbet hepsinde.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 from hisar_core.permissions import Perm
 from modules.platform.domain.roles import TenantRole, custom_role_name
 
@@ -13,8 +15,14 @@ DEFAULT_ROLES_VERSION = "1"         # realm işaretine yazılır; işaret varsa 
 DEFAULT_ROLES_MARKER = "hisar.default_roles"
 
 _CHAT = (Perm.CHAT_USE,)
-# Denetçi: kurumun salt okunur görünümü — `.view` ile biten izinler (geniş içerik erişimi veren `view_all` dahil değil)
-_VIEWS = tuple(sorted((p for p in Perm if p.value.endswith(".view")), key=lambda p: p.value))
+# Denetçi: kurumun salt okunur görünümü. Açık liste (denetim önerisi): katalogdaki her `.view` izni ya buradadır ya
+# AUDITOR_EXCLUDED'da — yeni `.view` izni bilinçli karar ister (test). Geniş içerik veren `view_all` izinleri yok.
+AUDITOR_VIEWS: tuple[Perm, ...] = (
+    Perm.USERS_VIEW, Perm.ROLES_VIEW, Perm.API_KEYS_VIEW, Perm.GUARDRAILS_VIEW, Perm.CATALOG_VIEW, Perm.SSO_VIEW,
+    Perm.ASSISTANTS_VIEW, Perm.SKILLS_VIEW, Perm.COLLECTIONS_VIEW, Perm.CONNECTIONS_VIEW, Perm.INSIGHTS_VIEW,
+    Perm.EVALUATION_VIEW, Perm.WEBHOOKS_VIEW, Perm.ANALYTICS_VIEW, Perm.VOICE_CALLS_VIEW, Perm.MARKETPLACE_VIEW,
+    Perm.SANDBOX_DOMAINS_VIEW)
+AUDITOR_EXCLUDED: frozenset[Perm] = frozenset()       # bilerek dışarıda bırakılan `.view` izinleri (bugün yok)
 
 _SPEC: tuple[tuple[str, str, str, tuple[Perm, ...]], ...] = (
     ("asistan-tasarimcisi", "Asistan tasarımcısı",
@@ -40,10 +48,30 @@ _SPEC: tuple[tuple[str, str, str, tuple[Perm, ...]], ...] = (
      (Perm.TASKS_CREATE, Perm.TASKS_MANAGE_ALL, Perm.TASK_AUTONOMY)),
     ("denetci", "Denetçi",
      "Kurumdaki ayarları, kişileri, rolleri, asistanları ve analitiği salt okunur görür; hiçbir şeyi değiştiremez.",
-     _VIEWS),
+     AUDITOR_VIEWS),
 )
 
 DEFAULT_ROLES: tuple[TenantRole, ...] = tuple(
     TenantRole(custom_role_name(key), name, description, frozenset(p.value for p in (*perms, *_CHAT)))
     for key, name, description, perms in _SPEC)
 
+
+
+def plan_seed(existing: Iterable[str], custom_count: int, roles_max: int,
+              permissions_max: int) -> tuple[list[TenantRole], list[tuple[str, str]]]:
+    """Açılacak hazır roller ve açılmayanlar (ad, neden): aynı adlı kurum rolü varsa `exists` (dokunulmaz), rol
+    başına izin sınırına sığmıyorsa `role_permission_limit`, kurumun rol sınırı dolduysa `role_limit_reached`
+    (denetim bulgusu 1: açılış kurum kısıtlarını aşmaz; açılmayan bir daha denenmez, kurum isterse elle açar)."""
+    have, room = set(existing), roles_max - custom_count
+    create: list[TenantRole] = []
+    skipped: list[tuple[str, str]] = []
+    for role in DEFAULT_ROLES:
+        if role.name in have:
+            skipped.append((role.name, "exists"))
+        elif len(role.permissions) > permissions_max:
+            skipped.append((role.name, "role_permission_limit"))
+        elif len(create) >= room:
+            skipped.append((role.name, "role_limit_reached"))
+        else:
+            create.append(role)
+    return create, skipped

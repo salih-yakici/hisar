@@ -25,7 +25,6 @@ from hisar_core.permissions import CATALOG, SYSTEM_ROLES
 from modules.platform.adapters.keycloak_realm_groups import RealmGroupOps
 from modules.platform.adapters.keycloak_realm_roles import RealmRoleOps
 from modules.platform.adapters.keycloak_realm_users import PORTAL_CLIENT, SYSTEM_ROLE_PREFIX, realm_of
-from modules.platform.domain.roles import TenantRole
 
 log = logging.getLogger(__name__)
 ADMIN_CLIENT = "hisar-realm-admin"
@@ -74,8 +73,8 @@ def render(template: dict, values: dict[str, Any]) -> dict:
 
 
 class KeycloakRealms(RealmGroupOps, RealmRoleOps):
-    """TenantRealms ve RealmGroupSync (grupların taşınması, YT2 §5.4), hazır rollerin açılışı (RS) —
-    `hisar-provisioner` kimliğiyle."""
+    """TenantRealms ve RealmGroupSync (grupların taşınması, YT2 §5.4); hazır rollerin açılışı için rol işlemleri ve
+    realm özniteliği (RS; kural serviste) — `hisar-provisioner` kimliğiyle."""
 
     def __init__(self, client: httpx.AsyncClient, *, internal_url: str, public_url: str, template: Path,
                  sign_assertion: Callable[[dict], Awaitable[str]], portal_jwks: Callable[[], dict],
@@ -185,21 +184,15 @@ class KeycloakRealms(RealmGroupOps, RealmRoleOps):
         changes += await self._sync_profile(realm)
         return changes
 
-    async def seed_roles(self, slug: str, roles: tuple[TenantRole, ...], marker: str, version: str) -> list[str]:
-        """Hazır rolleri bir kez açar (RS): realm'de `marker` özniteliği varsa hiçbir şey yapmaz; yoksa kurumda adı
-        olmayan rolleri açar (aynı adlı kurum rolüne dokunmaz), sonra işareti yazar. Açılan rol adları döner."""
+    async def realm_attribute(self, slug: str, key: str) -> str | None:
+        attributes = (await self._call("GET", f"/realms/{realm_of(slug)}")).json().get("attributes") or {}
+        return attributes.get(key)
+
+    async def set_realm_attribute(self, slug: str, key: str, value: str) -> None:
+        """Realm özniteliği; Keycloak gönderilmeyen öznitelikleri sildiği için var olanlarla birleştirilir."""
         realm = realm_of(slug)
         attributes = (await self._call("GET", f"/realms/{realm}")).json().get("attributes") or {}
-        if marker in attributes:
-            return []
-        existing = {r.name for r in await self.list_roles(slug)}
-        created = [r.name for r in roles if r.name not in existing]
-        for role in roles:
-            if role.name in created:
-                await self.create_role(slug, role)
-        await self._call("PUT", f"/realms/{realm}",
-                         json={"realm": realm, "attributes": {**attributes, marker: version}})
-        return created
+        await self._call("PUT", f"/realms/{realm}", json={"realm": realm, "attributes": {**attributes, key: value}})
 
     async def _sync_mappers(self, realm: str, cid: str, wanted: dict) -> list[str]:
         """İstemcinin eşleyicileri şablondakiler (adla eşlenir): eksik eklenir, şablondan çıkan silinir (ör. YT2 K7'de

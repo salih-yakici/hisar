@@ -181,7 +181,9 @@ izdüşüm. Ayrıntı ANAYASA §7.18, uçlar docs/03.
   denetçi (salt okunur). Tanım `modules/platform/domain/default_roles.py`; silme, sahiplik ve `view_all` yok, sohbet
   hepsinde. Kurum onayında açılır; var olan kurumlarda bir kez `make kc-sync-realms`. Realm'e `hisar.default_roles`
   işareti yazılır: kurum rolü değiştirir ya da siler, eşitleme geri getirmez / ezmez; aynı adlı kurum rolüne
-  dokunulmaz. Yeni izin hazır role kendiliğinden eklenmez. Rol sınırını (`tenant_roles_max`) sayar.
+  dokunulmaz. Yeni izin hazır role kendiliğinden eklenmez. Kurumun rol (`tenant_roles_max`) ve rol başına izin
+  (`role_permissions_max`) sınırlarına sığmayan açılmaz, eşitleme raporunda ve denetim kaydında görünür; bir daha
+  denenmez. Denetçinin izinleri açık liste: yeni `.view` izni ona kendiliğinden girmez.
 - **Kaynak kademesi** (YT3): asistan ve koleksiyonda gruba verilir, kapsayan sırayla **kullanır < görür < düzenler <
   siler**. Kullanır ürünü kullanır (vitrin; tanımı görmez), görür tanımı / dokümanları salt okunur görür, düzenler
   taslak, yayın, arşiv, yükleme, Silinenler'e taşıma yapar, siler arşivdekini kalıcı siler. Kurulu ajan, bağlantı ve
