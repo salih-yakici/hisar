@@ -255,3 +255,34 @@ async def test_tenant_connection_has_no_link_count(client, idp, world, mcp_gw):
     assert r.status_code == 201
     (listed,) = (await client.get("/mcp/connections")).json()
     assert listed["linked_users"] is None and listed["identity_mode"] == "tenant"
+
+
+async def test_restricted_connection_links_only_for_its_users(client, idp, world, mcp_gw, resolver, oauth):
+    """YT3 karar 5: kullanır grubu dışındaki kişi hesap bağlamayı başlatamaz — 404, görünmeyen bağlantı gibi (varlık
+    sızmaz); "Bağlı hesaplarım"da da yok. Alt grup üyesi bağlar; akış sürerken erişim kalkarsa geri dönüş tamamlanmaz."""
+    t = await _setup(client, idp, world)
+    body = await _connect(client, USER_MODE)
+    await _link(client, body["id"])                                               # yönetici kataloğu okur
+    catalog = client._transport.app.state.mcp_catalog  # type: ignore[attr-defined]
+    await McpService(world, mcp_gw, resolver, catalog).review(t.id, UUID(body["id"]), True, "operator:test")
+    access = f"/mcp/connections/{body['id']}/access"
+    assert (await client.put(access, json={"allowed_groups": ["ik"]}, headers=CSRF)).status_code == 200
+    world.add_user(t, "u-satis", role=Role.MEMBER, groups=("satis",))
+    world.add_user(t, "u-ik", role=Role.MEMBER, groups=("ik/bordro",))
+
+    await sign_in(client, idp, claims("u-satis"))
+    for ref in ({"connection_id": body["id"]}, {"connection_slug": body["slug"]}):
+        r = await client.post("/mcp/oauth/start", json=ref, headers=CSRF)
+        assert (r.status_code, r.json()["error"]["code"]) == (404, "not_found")
+    assert (await client.get("/mcp/my-links")).json() == []
+
+    await sign_in(client, idp, claims("u-ik"))
+    assert [m["slug"] for m in (await client.get("/mcp/my-links")).json()] == [body["slug"]]
+    r = await client.post("/mcp/oauth/start", json={"connection_id": body["id"], "return_to": "/chat"}, headers=CSRF)
+    state = parse_qs(urlsplit(r.json()["authorize_url"]).query)["state"][0]
+    await sign_in(client, idp, claims("u-acme"))
+    assert (await client.put(access, json={"allowed_groups": ["finans"]}, headers=CSRF)).status_code == 200
+    await sign_in(client, idp, claims("u-ik"))
+    r = await client.get("/mcp/oauth/callback", params={"state": state, "code": "ik"})
+    assert r.headers["location"] == "/chat?account=error&code=not_found"
+    assert not any(sub == "u-ik" for _, sub in mcp_gw.__dict__.get("user_tokens", {}))

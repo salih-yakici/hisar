@@ -59,17 +59,25 @@ class ApiKeyIdentity:
         return effective_groups(g for g in raw[:KEY_GROUPS_MAX] if isinstance(g, str) and is_group_path(g))
 
     @property
+    def permissions(self) -> frozenset[str]:
+        """Kişinin etkin izinleri: kurum belirtecinden (`bound_to`) ya da portalın kendi kimliğinden (ses kütüphanesinin
+        kullanır kuralı, YT3 K9). Anahtar meta verisi izin taşımaz (master key yazmaz); yoksa boş."""
+        raw = self.metadata.get("permissions")
+        return frozenset(p for p in raw if isinstance(p, str)) if isinstance(raw, list) else frozenset()
+
+    @property
     def needs_org_token(self) -> bool:
         """Etkileşimli portal anahtarı: kişi ve gruplar Keycloak'ın kurum belirtecinden (SG F2)."""
         return self.metadata.get("purpose") == "portal-chat"
 
     def bound_to(self, token: OrgToken) -> ApiKeyIdentity:
-        """Doğrulanmış kurum belirteciyle: kurum aynı olmalı; kişi, gruplar ve yönetici belirteçten (anahtardaki iddia
-        yok sayılır, yöneticinin genişletilmiş grupları dışında)."""
+        """Doğrulanmış kurum belirteciyle: kurum aynı olmalı; kişi, gruplar, izinler ve yönetici belirteçten
+        (anahtardaki iddia yok sayılır, yöneticinin genişletilmiş grupları dışında)."""
         if token.tenant_id != self.tenant_id:
             raise AppError("invalid_org_token", 401, "Kurum belirteci geçersiz")
         return replace(self, metadata={**self.metadata, "user": token.subject, "manager": token.manager,
-                                       "user_groups": list(token.groups_with(self.user_groups))})
+                                       "user_groups": list(token.groups_with(self.user_groups)),
+                                       "permissions": sorted(token.permissions)})
 
 
 class ApiKeys(Protocol):

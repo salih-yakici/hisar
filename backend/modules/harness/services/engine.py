@@ -146,9 +146,9 @@ class AgentEngine:
         # Bağlı sistemlerin araç şemaları büyük olabilir (Atlassian: araç başına 1–6 bin karakter): bütçenin
         # en çok yarısı; sığmayan araç bu koşuda verilmez, istek düşmez
         # Araç kataloğu ve anlamsal seçim (ADR-048): soruya en yakın araçlar verilir, kalanlar `search_tools` ile açılır
-        chosen, spare = await self._setup.mcp_bindings(ctx, assistant, write != "deny" and assistant.mcp_write
-                                                       and not assistant.subtasks,
-                                                       current_question(messages))
+        chosen, spare, blocked = await self._setup.mcp_bindings(ctx, assistant, write != "deny" and assistant.mcp_write
+                                                                and not assistant.subtasks,
+                                                                current_question(messages))
         mcp, result.mcp_tools_dropped = fit_tool_schemas(chosen, int(budget * MCP_SCHEMA_SHARE))
         spare = {**spare, **{k: v for k, v in chosen.items() if k not in mcp}}
         if result.mcp_tools_dropped:
@@ -183,8 +183,8 @@ class AgentEngine:
                 (READ_ONLY_HINT,) if browser is not None and assistant.browser_read_only else ()) + (
                 (VOICE_HINT,) if channel == "voice" else ())
                 + (await memory_context(long_memory, messages)),
-            # Bağlı sisteme ulaşılamadı: dokümansız asistanda kaynak koruması yok, uydurmasın diye açıkça söylenir
-            unreachable=bool(assistant.mcp) and not mcp)
+            # Ulaşılamadı / erişim yok (YT3 K9) ayrı: dokümansız asistanda kaynak koruması yok, uydurmasın diye söylenir
+            unreachable=bool(assistant.mcp) and not mcp and blocked != "all", access_blocked=blocked != "none")
         system_prompt = compose(self._harness, await self._store.tenant_instructions(tenant),
                                 assistant.system_prompt, env,
                                 tuple((k.slug, k.name, k.description) for k in assistant.skills),

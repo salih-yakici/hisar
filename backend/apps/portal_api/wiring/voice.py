@@ -139,11 +139,11 @@ def get_consent(request: Request, scope: PgTenantScope = Depends(get_scope),
 
 
 def voice_identity(principal: Principal, key: str) -> ApiKeyIdentity:
-    """Portal kişisinin ses çağıranı: kişi, etkin grupları ve yöneticiliği (ses kütüphanesinin kullanır kuralı, YT3 K9:
-    `content.view_all` ya da `voice.library.manage` bütün sesleri kullanır)."""
-    manager = principal.can(Perm.CONTENT_VIEW_ALL) or principal.can(Perm.VOICE_LIBRARY_MANAGE)
-    return ApiKeyIdentity(key, principal.tenant_id, "", None, {"user": principal.subject, "manager": manager,
-                                                               "user_groups": list(principal.groups)})
+    """Portal kişisinin ses çağıranı: kişi, etkin grupları, yöneticiliği (`content.view_all`) ve izinleri —
+    voice-service kurum belirtecinden aynı girdiyi kurar (`ApiKeyIdentity.bound_to`); kural `may_use_voice` (YT3 K9)."""
+    return ApiKeyIdentity(key, principal.tenant_id, "", None, {
+        "user": principal.subject, "manager": principal.can(Perm.CONTENT_VIEW_ALL),
+        "user_groups": list(principal.groups), "permissions": sorted(principal.perms)})
 
 
 async def get_voice_caller(principal: Principal = Depends(current_principal),

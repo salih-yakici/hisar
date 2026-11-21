@@ -65,6 +65,7 @@ class Environment:
     write_tools: tuple[str, ...] = ()              # bu çalıştırmada modele verilen onaylı yazma araçları
     write_blocked: bool = False                    # asistanda onaylı yazma açık ama bu kanalda kapalı
     unreachable: bool = False                      # asistanın bağlı sistemleri var ama hiçbirine ulaşılamadı
+    access_blocked: bool = False                   # bağlı sistemlerden en az biri bu kişiye erişim izniyle kapalı
     extra: tuple[str, ...] = field(default_factory=tuple)
 
 
@@ -107,6 +108,10 @@ def environment_text(env: Environment) -> str:
     if env.unreachable:
         lines.append("- Bağlı sistemlere şu an ulaşılamıyor. O sistemlerdeki bilgiyle ilgili sorularda cevap "
                      "uydurma; sisteme şu an ulaşılamadığını söyle.")
+    if env.access_blocked:
+        lines.append("- Bağlı sistemlerin bir kısmı erişim izinleri nedeniyle bu kullanıcıya açık değil. O "
+                     "sistemlerdeki bilgiyle ilgili sorularda cevap uydurma; bu bilgiye erişim izni olmadığını, "
+                     "gerekirse kurum yöneticisinden erişim isteyebileceğini söyle.")
     lines.extend(f"- {x}" for x in env.extra)
     return "\n".join(lines)
 

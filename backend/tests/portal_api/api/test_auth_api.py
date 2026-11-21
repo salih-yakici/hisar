@@ -125,6 +125,17 @@ async def test_tenants_me_for_active_tenant(client, idp, world):
     await _sign_in(client, idp, claims("u1"))
     body = (await client.get("/tenants/me")).json()
     assert body["id"] == str(acme.id) and body["limits"]["request_output_tokens"] == 8000
+    # Ön yüzün okuduğu kısıtlar adıyla sözleşmede (grup seçici, grup ağacı, SSO kuralı; YT3 K11) — limits.toml'dan
+    limits = body["limits"]
+    assert (limits["assistant_prompt_max_chars"], limits["resource_groups_max"], limits["group_depth_max"],
+            limits["group_sso_rules_max"]) == (20000, 20, 4, 5)
+
+
+def test_tenants_me_limits_named_in_openapi():
+    from scripts.openapi import schema
+    out = schema("portal")["components"]["schemas"]["TenantLimitsOut"]
+    named = {"assistant_prompt_max_chars", "resource_groups_max", "group_depth_max", "group_sso_rules_max"}
+    assert named <= set(out["required"]) and out["additionalProperties"] == {"type": "integer"}
 
 
 async def test_tenants_me_without_tenant(client, idp):

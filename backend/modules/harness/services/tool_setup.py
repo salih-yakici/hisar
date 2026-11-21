@@ -8,6 +8,7 @@ import logging
 import re
 import uuid
 from dataclasses import replace
+from typing import Literal
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
@@ -45,6 +46,7 @@ CODE_ENVIRONMENT = ("Kod çalıştırabilirsin (run_code; Python ya da bash) —
 DELEGATE_TOOL = "ask_assistant"      # alt asistan (ADR-047)
 SEARCH_TOOLS = "search_tools"           # araç kataloğunda arama (ADR-048)
 SEARCH_TOOLS_LIMIT = 5
+Blocked = Literal["none", "some", "all"]   # erişimle (YT3 K9) düşen bağlantı: hiçbiri · bir kısmı · hepsi
 SEARCH_TOOLS_SCHEMA = {"type": "function", "function": {
     "name": SEARCH_TOOLS,
     "description": ("Bağlı sistemlerde, elindeki araçlarla yapamadığın iş için araç arar (ör. 'izin talebi oluştur', "
@@ -147,20 +149,23 @@ class ToolSetup:
         return save
 
     async def mcp_bindings(self, ctx: RunContext, assistant: AssistantDefinition, allow_write: bool = False,
-                           question: str = "") -> tuple[dict[str, McpBinding], dict[str, McpBinding]]:
+                           question: str = "") -> tuple[dict[str, McpBinding], dict[str, McpBinding], Blocked]:
         """Asistanın onaylı bağlantılarında kurumca açılmış araçlar, **katalogdan** (ADR-048; canlı listeleme yok).
         Yazma araçları (ADR-040) yalnızca `allow_write` iken. Dönüş: (modele verilenler, yedek — `search_tools` ile
-        açılır). Araç sayısı `tools_selected_per_run`'ı aşarsa soruya anlamsal yakınlıkla seçilir.
+        açılır, erişimle düşen bağlantı: `none` | `some` | `all`). Araç sayısı `tools_selected_per_run`'ı aşarsa soruya
+        anlamsal yakınlıkla seçilir.
         Ajan kullanıcıyı aşmaz (YT3 K9): çağıranın kullanamadığı (grubu dışındaki) bağlantının araçları modele hiç
-        verilmez — yedekte de, aramada da yok. Her koşuda güncel kayıttan (görevde sahibin o anki grupları)."""
+        verilmez — yedekte de, aramada da yok; ortam bölümü bunu ulaşılamayan sistemden ayrı söyler (ad vermeden).
+        Her koşuda güncel kayıttan (görevde sahibin o anki grupları)."""
         if not assistant.mcp or self._mcp_directory is None or self._mcp_tools is None:
-            return {}, {}
+            return {}, {}, "none"
         caller = ctx.caller
         tenant = caller.tenant_id
-        servers = [s for s in await self._mcp_directory.approved(tenant, assistant.mcp)
-                   if caller.may_use(s.allowed_groups)]
+        approved = await self._mcp_directory.approved(tenant, assistant.mcp)
+        servers = [s for s in approved if caller.may_use(s.allowed_groups)]
+        blocked: Blocked = "none" if len(servers) == len(approved) else "some" if servers else "all"
         if not servers:
-            return {}, {}
+            return {}, {}, blocked
         by_slug = {s.slug: s for s in servers}
         catalog = list(await self._mcp_directory.tools(tenant, assistant.mcp))
         recorded = ctx.recorded
@@ -191,13 +196,13 @@ class ToolSetup:
                 embedded.add(short)
         cap = await self._limits.get(tenant, Limit.TOOLS_SELECTED_PER_RUN)
         if len(bindings) <= cap:
-            return bindings, {}
+            return bindings, {}, blocked
         order = await self.rank(caller, assistant, bindings, question, cap)
         # Gömmesi henüz olmayan (yeni) araçlar sıralanamaz: kalan yere eklenir
         order += [k for k in bindings if k not in embedded and k not in order][:max(0, cap - len(order))]
         chosen = {k: bindings[k] for k in order[:cap]}
         log.info("agent.tools_selected", extra={"total": len(bindings), "selected": len(chosen)})
-        return chosen, {k: v for k, v in bindings.items() if k not in chosen}
+        return chosen, {k: v for k, v in bindings.items() if k not in chosen}, blocked
 
     async def rank(self, caller: CallerKey, assistant: AssistantDefinition, bindings: dict[str, McpBinding],
                     query: str, limit: int, floor: bool = True) -> list[str]:

@@ -13273,6 +13273,38 @@
         "title": "TemplateVersionIn",
         "type": "object"
       },
+      "TenantLimitsOut": {
+        "additionalProperties": {
+          "type": "integer"
+        },
+        "description": "Kurumun etkin kısıtlarının tamamı (`limits.toml` + kurum istisnası; anahtar = kısıt adı). Ön yüzün okuduğu\nkısıtlar adıyla sözleşmede; kalanlar aynı nesnede ek alan.",
+        "properties": {
+          "assistant_prompt_max_chars": {
+            "title": "Assistant Prompt Max Chars",
+            "type": "integer"
+          },
+          "group_depth_max": {
+            "title": "Group Depth Max",
+            "type": "integer"
+          },
+          "group_sso_rules_max": {
+            "title": "Group Sso Rules Max",
+            "type": "integer"
+          },
+          "resource_groups_max": {
+            "title": "Resource Groups Max",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "assistant_prompt_max_chars",
+          "resource_groups_max",
+          "group_depth_max",
+          "group_sso_rules_max"
+        ],
+        "title": "TenantLimitsOut",
+        "type": "object"
+      },
       "TenantMeOut": {
         "properties": {
           "general_assistant": {
@@ -13286,11 +13318,7 @@
             "type": "string"
           },
           "limits": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "Limits",
-            "type": "object"
+            "$ref": "#/components/schemas/TenantLimitsOut"
           },
           "name": {
             "title": "Name",

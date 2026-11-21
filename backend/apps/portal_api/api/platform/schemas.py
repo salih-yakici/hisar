@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from apps.portal_api.api.schemas import GuardrailAction, SsoConfigOut
 from hisar_core.identity import Role
@@ -47,8 +47,19 @@ class MeOut(BaseModel):
     currency: str = "TRY"             # fiyat, bütçe ve harcama birimi (models.toml [pricing], ADR-030)
 
 
+class TenantLimitsOut(BaseModel):
+    """Kurumun etkin kısıtlarının tamamı (`limits.toml` + kurum istisnası; anahtar = kısıt adı). Ön yüzün okuduğu
+    kısıtlar adıyla sözleşmede; kalanlar aynı nesnede ek alan."""
+    model_config = ConfigDict(extra="allow")
+    __pydantic_extra__: dict[str, int]
+    assistant_prompt_max_chars: int     # asistan sihirbazının talimat sınırı
+    resource_groups_max: int            # YT3 K11: kaynak başına kademe başına grup (grup seçici)
+    group_depth_max: int                # YT3 K11: grup ağacının derinliği (Ayarlar › Gruplar)
+    group_sso_rules_max: int            # YT3 K11: grubun SSO kuralında koşul (VE)
+
+
 class TenantMeOut(TenantOut):
-    limits: dict[str, int]
+    limits: TenantLimitsOut
     question_insights: bool = False   # soru konuları açık (ADR-033): sohbette çalışana bilgi notu
     general_assistant: bool = True    # genel asistan açık (ADR-037): Sohbet ekranında seçilebilir
 

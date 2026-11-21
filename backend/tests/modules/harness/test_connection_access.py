@@ -106,3 +106,21 @@ async def test_sub_assistant_runs_with_end_user_key_and_same_filter():
                              checkpoints=checkpoints_of(None), model_context=lambda role: 16384)
         await runner.handle(portal(groups), ask("Sor", model="assistant:yonetici"))
         assert ("jira__searchJiraIssuesUsingJql" in tool_names(model, 1)) is visible, groups
+
+
+async def _system_prompt(caller: CallerKey, servers) -> str:
+    model = ScriptedModel(answer("Tamam."))
+    await mcp_runner(model, McpDir(servers=servers, tools=(IZIN,)), McpClient()).handle(
+        caller, body(model="assistant:ik"))
+    return model.calls[0][1]["messages"][0]["content"]
+
+
+async def test_access_blocked_is_told_apart_from_unreachable_without_names():
+    """YT3 karar 6: erişimle düşen bağlantı ajana "ulaşılamıyor" diye söylenmez; ayrı cümle, bağlantı ve grup adı
+    vermeden."""
+    text = await _system_prompt(portal(("satis",)), (RESTRICTED,))
+    assert "erişim izinleri nedeniyle bu kullanıcıya açık değil" in text and "ulaşılamıyor" not in text
+    env = text.split("# Ortam", 1)[1]
+    assert "İK sistemi" not in env and "ik-sistemi" not in env and "ik" not in env.lower().split()
+    member = await _system_prompt(portal(("ik",)), (RESTRICTED,))
+    assert "erişim izinleri" not in member and "ulaşılamıyor" not in member

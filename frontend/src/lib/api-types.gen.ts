@@ -9471,6 +9471,23 @@ export interface components {
             /** Version */
             version: number;
         };
+        /**
+         * TenantLimitsOut
+         * @description Kurumun etkin kısıtlarının tamamı (`limits.toml` + kurum istisnası; anahtar = kısıt adı). Ön yüzün okuduğu
+         *     kısıtlar adıyla sözleşmede; kalanlar aynı nesnede ek alan.
+         */
+        TenantLimitsOut: {
+            /** Assistant Prompt Max Chars */
+            assistant_prompt_max_chars: number;
+            /** Group Depth Max */
+            group_depth_max: number;
+            /** Group Sso Rules Max */
+            group_sso_rules_max: number;
+            /** Resource Groups Max */
+            resource_groups_max: number;
+        } & {
+            [key: string]: number;
+        };
         /** TenantMeOut */
         TenantMeOut: {
             /**
@@ -9483,10 +9500,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /** Limits */
-            limits: {
-                [key: string]: number;
-            };
+            limits: components["schemas"]["TenantLimitsOut"];
             /** Name */
             name: string;
             /**

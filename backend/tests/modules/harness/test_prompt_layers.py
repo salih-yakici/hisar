@@ -40,6 +40,9 @@ def test_channel_limits_and_unreachable_are_environment_facts():
     text = compose(None, "", "x", Environment(date(2026, 1, 1), "embed", write_blocked=True, unreachable=True))
     assert "Kanal: gömülü pencere" in text
     assert "yalnızca kurum portalının Sohbet ekranında" in text and "şu an ulaşılamıyor" in text
+    assert "erişim izinleri" not in text
+    blocked = compose(None, "", "x", Environment(date(2026, 1, 1), "portal", access_blocked=True))
+    assert "erişim izinleri nedeniyle bu kullanıcıya açık değil" in blocked and "ulaşılamıyor" not in blocked
 
 
 def test_harness_file_is_versioned_and_loaded():

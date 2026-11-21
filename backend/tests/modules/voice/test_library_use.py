@@ -102,6 +102,30 @@ async def test_group_restricted_voice_follows_the_use_rule():
     await svc.synthesize(inside, SpeechRequest("Merhaba", a))
 
 
+async def test_voice_service_applies_module_permissions_from_the_org_token():
+    """YT3 §2: modül izni bütün kaynakları kapsar, hiç eksiltmez — voice-service'te (sesli görüşmenin seslendirmesi)
+    kişi kurum belirteciyle bağlanır; `voice.library.manage` (düzenleme modül izninde, kullanmayı kapsar) ya da
+    `content.view_all` gruplu sesi kullandırır; ikisi de yoksa grup kesişmeli. Portalın kararıyla aynı kural."""
+    from dataclasses import replace
+
+    from hisar_core.org_token import OrgToken
+    voice = _record(keys=())
+    voice = replace(voice, profile=replace(voice.profile, allowed_groups=("finans",)))
+    svc, _, _ = _service(voice)
+    key = ApiKeyIdentity("sk-p", T, "team", None, {"purpose": "portal-chat", "user": "iddia", "manager": True})
+
+    def bound(*perms: str) -> ApiKeyIdentity:
+        return key.bound_to(OrgToken(T, "kisi", "t-acme", frozenset(perms), ("satis",), 0))
+    vid = str(voice.profile.id)
+    assert await svc.usable(bound("voice.library.manage"), vid)
+    assert await svc.usable(bound("content.view_all"), vid)
+    assert not await svc.usable(bound("voice.use"), vid)                          # anahtardaki manager iddiası yok sayılır
+    await svc.synthesize(bound("voice.library.manage"), SpeechRequest("Merhaba", vid))
+    with pytest.raises(AppError) as e:
+        await svc.synthesize(bound(), SpeechRequest("Merhaba", vid))
+    assert e.value.code == "unknown_voice"
+
+
 @pytest.mark.parametrize(("status", "preview", "code"), [
     ("suspended", False, "voice_unavailable"), ("revoked", False, "voice_unavailable"),
     ("approval_pending", False, "voice_unavailable"), ("draft", True, "unknown_voice"),

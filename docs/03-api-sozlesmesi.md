@@ -89,7 +89,9 @@ Doğrulama hataları dahil tüm hatalar standart biçimdedir (`validation_error`
 ### Kiracı, kullanıcı, anahtar
 
 ```
-GET    /tenants/me                      → {id, name, slug, status, limits}
+GET    /tenants/me                      → {id, name, slug, status, limits}   (limits: etkin kısıtların tamamı;
+                                          adıyla: assistant_prompt_max_chars, resource_groups_max,
+                                          group_depth_max, group_sso_rules_max)
 
 GET    /users                           → kiracının kullanıcıları
 POST   /users      {email, role, groups}     (admin) → 201; yeni hesapsa Keycloak e-postası
