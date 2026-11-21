@@ -176,6 +176,12 @@ Rol, grup ve üyelik kurumun Keycloak realm'inde; uygulamada `users.role` / `use
 izdüşüm. Ayrıntı ANAYASA §7.18, uçlar docs/03.
 
 - **Modül izni** (`*.manage`, `*.delete`, `content.view_all` …): rolle gelir, kurumun **bütün** kaynaklarını kapsar.
+- **Hazır roller** (RS, TL 2026-11-21): her kurumda bir kez açılan yedi kurum rolü (`rol:k-<anahtar>`) — asistan
+  tasarımcısı, ses editörü, bilgi tabanı yöneticisi, entegrasyon yöneticisi, kalite sorumlusu, görev operatörü,
+  denetçi (salt okunur). Tanım `modules/platform/domain/default_roles.py`; silme, sahiplik ve `view_all` yok, sohbet
+  hepsinde. Kurum onayında açılır; var olan kurumlarda bir kez `make kc-sync-realms`. Realm'e `hisar.default_roles`
+  işareti yazılır: kurum rolü değiştirir ya da siler, eşitleme geri getirmez / ezmez; aynı adlı kurum rolüne
+  dokunulmaz. Yeni izin hazır role kendiliğinden eklenmez. Rol sınırını (`tenant_roles_max`) sayar.
 - **Kaynak kademesi** (YT3): asistan ve koleksiyonda gruba verilir, kapsayan sırayla **kullanır < görür < düzenler <
   siler**. Kullanır ürünü kullanır (vitrin; tanımı görmez), görür tanımı / dokümanları salt okunur görür, düzenler
   taslak, yayın, arşiv, yükleme, Silinenler'e taşıma yapar, siler arşivdekini kalıcı siler. Kurulu ajan, bağlantı ve

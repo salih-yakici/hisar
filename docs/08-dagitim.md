@@ -329,6 +329,12 @@ Taşıma 2026-11'de bitti, araç kaldırıldı (ANAYASA §15.29). Sunucuda kalan
 dosyaları **düz metin kişisel veri** içerir (e-posta, ad, federe bağlantı; parola özeti yok): çevrimdışı ortama
 alınır, sunucudan silinir.
 
+### Hazır roller (RS)
+
+Yedi hazır kurum rolü (docs/18) yeni kurumda onayla açılır. Var olan kurumlar için güncellemeden sonra bir kez
+`make kc-sync-realms` (tek kurum: `t=<kısa ad>`); realm işareti (`hisar.default_roles`) sonraki eşitlemelerde yeniden
+açılışı engeller. Rapor satırı: `hazır rol: rol:k-…`.
+
 ### Ters proxy kuralları (security Z11, Ö12)
 
 Dışarıya yalnızca müşteriye gereken yollar açılır; yönetim yüzeyleri iç ağda kalır.

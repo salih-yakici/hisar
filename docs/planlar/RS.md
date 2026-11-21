@@ -1,6 +1,6 @@
 # RS — Hazır roller: her kurumda açılan, kurumun değiştirebildiği roller
 
-**Durum: plan, TL onayı bekliyor.** TL (2026-11-21): "sisteme default olarak agent designer, voice designer gibi
+**Durum: uygulanıyor; onay TL, 2026-11-21: "bu 7 uygundur başla".** TL (2026-11-21): "sisteme default olarak agent designer, voice designer gibi
 hazır roller de koyalım derim" · "şablona gerek yok … direkt agent designer, voice editor, kb admin gibi roller her
 kurum için ortak olsun. Sonra isterse değiştirsin bu rolleri, bir şablon önermek istemiyorum."
 
