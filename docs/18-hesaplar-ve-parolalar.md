@@ -170,6 +170,31 @@ geçerli.
 Davet edilen kişiye Keycloak e-postası gider (Mailpit). Kişi bağlantıyla e-postasını doğrular ve **kendi
 parolasını kendisi koyar**; kimse onun parolasını görmez.
 
+### Kurum içinde yetki: rol, grup, kaynak kademesi (YT2–YT3, ADR-092)
+
+Rol, grup ve üyelik kurumun Keycloak realm'inde; uygulamada `users.role` / `users.permissions` / `users.groups`
+izdüşüm. Ayrıntı ANAYASA §7.18, uçlar docs/03.
+
+- **Modül izni** (`*.manage`, `*.delete`, `content.view_all` …): rolle gelir, kurumun **bütün** kaynaklarını kapsar.
+- **Kaynak kademesi** (YT3): asistan ve koleksiyonda gruba verilir, kapsayan sırayla **kullanır < görür < düzenler <
+  siler**. Kullanır ürünü kullanır (vitrin; tanımı görmez), görür tanımı / dokümanları salt okunur görür, düzenler
+  taslak, yayın, arşiv, yükleme, Silinenler'e taşıma yapar, siler arşivdekini kalıcı siler. Kurulu ajan, bağlantı ve
+  seste yalnızca kullanır. Kullanır listesi boşsa kurumdaki herkes. Kural tek yerde: `hisar_core/resource_access.py`.
+- **Kaynak bağı genişletir, eksiltmez:** kişinin kademesi modül izninin karşılığı ile grup kademesinin büyüğüdür.
+  Oluşturma ve erişimi (grupları) değiştirme yalnızca modül izniyle; kaynak kademesiyle kimse kendini ya da başkasını
+  genişletemez (YT2 K4'ün kaynak karşılığı).
+- **Grup ağacı:** grup Keycloak alt grubudur; adı baştaki `/` olmadan tam yol (`departman/finans/muhasebe`), belirteçte
+  `full.path=true`. Kişinin etkin grupları üst yollarıyla açılır (giriş, oturum, harness anahtarı, gömme, görev
+  sahibi): üst gruba verilen rol ve kademe alt gruba iner. Yeniden adlandırma / taşıma yok; derinlik
+  `group_depth_max`.
+- **Tek erişim kuralı:** bir kaynağın kullanır listesi yalnızca silinecek grubun (ve alt gruplarının) yollarından
+  oluşuyorsa grup silinmez, `force` ile de (`group_sole_access`): liste boşalınca kaynak herkese açılırdı. Önce kaynağın erişimi değiştirilir.
+- **Kalıcı silme izni:** `studio.assistants.delete` ve `knowledge.collections.delete` (YT3; sahip varsayılanı) ya da
+  siler kademesi. Kademeyle silme kurumda dört göz açıksa onaya düşer (`resource_delete`).
+- **SSO öznitelikten grup:** grubun SSO kuralı Keycloak'ın gelişmiş grup eşleyicisidir (OIDC / SAML; kural başına bir
+  eşleyici, kuralın koşulları VE, kurallar VEYA, `*` joker). FORCE eşitleme: kişi sonraki SSO girişinde uymadığı
+  gruptan çıkar. Kendi kural motorumuz yok.
+
 ### Parola kaybı
 
 - **Kurum kullanıcısı:** giriş ekranında "Parolamı unuttum" → e-posta (Mailpit).
@@ -238,7 +263,7 @@ Langfuse'un ayrı Redis'i: `LANGFUSE_REDIS_PASSWORD`.
 | İstemci | Realm | Sır değişkeni | Kim | Ne için |
 |---|---|---|---|---|
 | `hisar-portal` | hisar | `KC_PORTAL_CLIENT_SECRET` | portal-api | kullanıcı girişi |
-| `hisar-realm-admin` | her kurum realm'i (`t-<kısa ad>`) | yok — kasada imzalı JWT (`portal-client` anahtarı) | portal-api | davet, sistem rolü, çıkarma (YT1); kurum rolü, grup, üyelik, gruba rol, SSO grup eşlemesi (YT2). Yalnızca o realm; `realm-management` rolleri `manage-users`, `view-users`, `query-users`, `query-groups`, `view-clients`, `manage-clients`, `manage-identity-providers` (`ADMIN_CLIENT_ROLES`, `kc-sync-realms` ekler; `realm-admin` yok). Sağlayıcının kendisini operatör onayıyla ops-api (`hisar-provisioner`) kurar; portal yalnızca grup eşleyicisine yazar |
+| `hisar-realm-admin` | her kurum realm'i (`t-<kısa ad>`) | yok — kasada imzalı JWT (`portal-client` anahtarı) | portal-api | davet, sistem rolü, çıkarma (YT1); kurum rolü, grup, üyelik, gruba rol, SSO grup eşlemesi (YT2); alt grup, SSO öznitelik kuralı (YT3). Yalnızca o realm; `realm-management` rolleri `manage-users`, `view-users`, `query-users`, `query-groups`, `view-clients`, `manage-clients`, `manage-identity-providers` (`ADMIN_CLIENT_ROLES`, `kc-sync-realms` ekler; `realm-admin` yok). Sağlayıcının kendisini operatör onayıyla ops-api (`hisar-provisioner`) kurar; portal yalnızca grup eşleyicisine yazar |
 | ~~`hisar-admin`~~ | hisar | ~~`KC_ADMIN_CLIENT_SECRET`~~ | **kaldırıldı** (2026-11-20) | eski organizasyon yolu ve realm taşıması içindi. İstemci realm dosyasından ve Keycloak'tan, sır kasa yapılandırmasından (`services.toml`) ve `.env.example`'dan kalktı; `make bao-env-prune` `.env`'deki kopyayı siler |
 | `hisar-ops-console` | hisar-ops | `KC_OPS_CLIENT_SECRET` | ops-api | operatör girişi |
 | `hisar-grafana` | hisar-ops | `KC_GRAFANA_CLIENT_SECRET` | Grafana | operatör girişi |

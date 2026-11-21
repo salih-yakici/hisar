@@ -139,7 +139,9 @@ modülde, router modülün servisini çağırır.
   kutusu. Asistan tanımı, skill, araç kuralı gibi iş kavramları sahibi modülün sözleşmesine taşınır.
   **İstisna — katalog (TL 2026-11-19):** bütün süreçlerin ortak sözlüğü olan, davranış taşımayan kataloglar çekirdekte
   durur: kısıt kataloğu (`hisar_core/limits/catalog.py`; değerler `limits.toml`) ve izin kataloğu
-  (`hisar_core/permissions.py`: izin adları, sistem rollerinin varsayılan içeriği, kapsama ilişkisi `IMPLIES`).
+  (`hisar_core/permissions.py`: izin adları, sistem rollerinin varsayılan içeriği, kapsama ilişkisi `IMPLIES`);
+  kaynak kademe sözlüğü (`hisar_core/resource_access.py`, YT3 K6, TL 2026-11-20: kademe adları, saf kademe kuralı,
+  etkin grup açma, kaynak kayıt defteri `RESOURCES`; veritabanına dokunmaz, her tabloyu sahibi modül yazar).
   Gerekçe: izin denetimi (`Principal.require`) ve kurum belirteci doğrulaması çekirdekte, her serviste çalışır;
   katalog bir modülde dursa çekirdek modüle bağımlı olurdu. Sınır: katalog yalnızca ad ve varsayılan tutar; hangi ucun
   hangi izni istediği ve izin kararı modülün işidir; rol adıyla karar yasak (CI). Yeni katalog TL onayıyla eklenir.
@@ -419,8 +421,9 @@ ve Agent Protocol biçimindedir (Ç6).
     kaydıdır; sandbox'a giden arka plan çağrısı kasada imzalı iş belirteci taşır.
 18. **Yetkinin kaynağı Keycloak'tır (ADR-092).** Rol, grup ve atama kurumun Keycloak realm'indedir; ince izin
     istemci rolüdür, sistem ve kurum rolleri bileşik roldür. Uygulamada yetki matrisi yoktur: her uç koddaki izin
-    kataloğundan bir izne bağlıdır (`require(izin)`; CI denetler), kaynak bağları (kim görür / kullanır / yönetir)
-    kaydın yanındadır. Kurumlar realm düzeyinde ayrılır (kurum başına realm). Uç düzeyi kapı: her kurum ucu erişim
+    kataloğundan bir izne bağlıdır (`require(izin)`; CI denetler), kaynak bağları kaydın yanındadır (YT3: grup
+    dizileri, kademe kullanır < görür < düzenler < siler; modül izni bütün kaynakları kapsar, kaynak bağı ek yetki
+    verir, hiçbir zaman eksiltmez; erişimi değiştirmek yalnızca modül izniyle). Kurumlar realm düzeyinde ayrılır (kurum başına realm). Uç düzeyi kapı: her kurum ucu erişim
     haritasında (`apps/portal_api/api/platform/access_map.py`) izinlere bağlıdır; rolsüz açık yalnızca kimlik uçları
     (CI listesi). Kapı ucu çalıştırmadan uygular, haritada olmayan uç reddedilir. Kapıda yalnızca kaynağa bakmadan
     önce gereken izin durur; kaynağa göre değişen denetim serviste kalır (başka kurumun kaynağı önce 404).

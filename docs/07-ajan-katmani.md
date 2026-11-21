@@ -153,6 +153,19 @@ işe yarar. Araç kalitesini belirleyen tek alan budur.
 
 Müşteri kötü bir asistan kurabilir ama sistemine zarar veremez. Sınırı siz çizdiniz.
 
+**Ajan kullanıcıyı aşmaz (YT3 K9).** Gruba kısıtlı asistan, kurulu ajan ve bağlantı aynı kullanır kuralından geçer:
+`CallerKey.may_use(allowed_groups)` (`modules/harness/domain/caller.py`, kademe kuralı `hisar_core/resource_access.py`).
+Boş liste herkes; portal sohbeti ve görevde (`acts_as_user`) kişinin etkin grupları kesişmeli ya da `content.view_all`;
+gömmede kurumun imzaladığı oturumun grubu; API anahtarında gruplu ürün kapalı; alt asistan son kullanıcının
+anahtarıyla aynı kurala girer. `ToolSetup.mcp_bindings` kullanılamayan bağlantının araçlarını modele hiç vermez
+(yedekte ve `search_tools`'ta da yok) ve düşen bağlantıyı bildirir (`none` | `some` | `all`); en az biri düştüyse
+ortam bölümüne ayrı cümle girer (`access_blocked`: bilgiye erişim izni yok, yöneticiden istenebilir; bağlantı adı
+verilmez), ulaşılamayan sistem cümlesi yalnızca erişimle düşmeyen bağlantılar için. Görevde her koşuda sahibin güncel
+gruplarıyla denetlenir (K10). Gruplu kurulu ajan çözümlemede aynı kuralla, Agent Protocol kataloğunda görünmez.
+Ses kütüphanesindeki sesin kullanır kuralı `voice.contract.may_use_voice` (portal kişisi: grup, `content.view_all` ya da
+`voice.library.manage`; API anahtarı gruplu seste yalnızca adı sesin anahtar listesindeyse); portal ve voice-service
+aynı girdiyle uygular.
+
 ## Otonomi kademeleri
 
 Yazma yetkisine kademeli geçilir, asla doğrudan değil:
@@ -218,7 +231,9 @@ taşımak zorunda: Keycloak'ın kurum realm'inde imzaladığı, `hisar-internal`
 (portal oturumun yenileme belirteciyle alır)
 (`hisar_core/org_token.py`). agent-service kişiyi, grupları, izinleri ve yöneticiliği anahtardan değil bundan okur
 (`CallerKey.bound`); belirtecin kurumu anahtarın kurumu olmalı. Aşağı akışa (rag-service) aynı belirteç gider.
-Belirteçteki `groups` kurum realm'inin grupları (YT2 K1; kurum SSO'sundan gelenler Keycloak'ın IdP eşleyicisiyle, K7),
+Belirteçteki `groups` kurum realm'inin grupları, tam yolla (YT2 K1, YT3 K4: `full.path=true`; kurum SSO'sundan
+gelenler Keycloak'ın IdP eşleyicisiyle, K7); anahtar kurulurken üst yollarıyla açılır (`effective_groups`: alt gruba
+üst grubun erişimi iner),
 `permissions` etkin izinler — sistem rolü, kişiye ve gruba verilen kurum rolleri birlikte (YT2); ajan katmanında
 değişiklik yok, kurum rolü tanımlamak kod istemez. Belirteçsiz kanallar (görev) aynı kaynağın izdüşümünü
 (`users.groups`, `users.permissions`) kullanır.

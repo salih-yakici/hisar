@@ -99,8 +99,9 @@ ve `users.permissions` (etkin izinler, kapsananlar dahil; göç 0101) onun izdü
 izinler), UsersService (rol değişince Keycloak'tan), `kc-sync-realms` (uzlaştırma). Gruplar da Keycloak'ta (YT2 K1,
 kurum realm grupları): `users.groups` izdüşümdür — yazan giriş (belirteçteki `groups` talebi; SSO girişinde
 Keycloak'ın IdP eşleyicisi grupları belirteçten önce uygular, K7), UsersService / GroupsService (önce Keycloak) ve
-`kc-sync-realms` (uzlaştırma). Uygulamada rol, grup ya da gruba-rol tablosu yok; erişim listeleri (koleksiyon,
-asistan) YT3'e kadar grup adıyla.
+`kc-sync-realms` (uzlaştırma). Uygulamada rol, grup ya da gruba-rol tablosu yok; kaynakların kademe listeleri grup
+yoluyla (YT3, aşağıda "Kaynak düzeyinde yetki"). `users.groups` doğrudan üyelikleri baştaki `/` olmadan tam yolla
+tutar (`departman/finans/muhasebe`); üst yollara açma saklanmaz, denetim anında yapılır (`effective_groups`).
 
 ## Kiracılar arası dizin (ADR-014)
 
@@ -593,8 +594,10 @@ değişmezlik garantisi yoktur. Müşteriye gösterilecek denetim izi burada tut
 
 ## Silme davranışı
 
-Müşteri doküman silerse:
-1. `chunks` ve `documents` satırları aynı işlemde **hemen** silinir (indeksten çıkar)
+Müşteri doküman silerse (YT3 K12): önce **Silinenler**'e gider — parçalar aynı işlemde `is_active = false`
+(aramadan hemen çıkar), kayıt ve ham dosya `deleted_retention_days` gün durur, geri alınır. Süre dolunca
+(`knowledge.purge_deleted`) ya da sahibin hemen imhasında (`purge=true`, KVKK) kalıcı silme:
+1. `chunks` ve `documents` satırları aynı işlemde silinir
 2. `audit_log`'a silme kaydı düşer (aynı işlem)
 3. Nesne deposundaki nesneler (tüm sürümler, `t/<t>/c/<c>/d/<d>/` öneki) işlem sonrası silinir;
    başarısız olursa **süpürücü** (ingest-worker'da periyodik iş) DB'de karşılığı olmayan
@@ -963,7 +966,7 @@ denetim kaydı yazar (`voice.call_viewed`, `detail.by`).
 ALTER TABLE tenant_publish_rules ADD four_eyes_publish, four_eyes_write, four_eyes_skills, four_eyes_rules boolean;
 CREATE TABLE change_requests (                        -- RLS + FORCE, hisar_ro kapalı
   tenant_id, id, kind (assistant_publish | assistant_promote | mcp_write_tools | skill_publish | tool_rules |
-                       publish_rules), target, target_label, payload jsonb (dondurulmuş işlem), fingerprint (hedefin
+                       publish_rules | task_autonomy | agent_action | resource_delete), target, target_label, payload jsonb (dondurulmuş işlem), fingerprint (hedefin
   istek anındaki parmak izi), summary jsonb [{field, before, after}], note, requested_by, requester_email,
   status (pending | approved | rejected | stale | withdrawn | expired), decided_by, decision_note, created_at,
   decided_at, expires_at,
@@ -1170,7 +1173,8 @@ değerlendirme senaryolarından hesaplanır.
 ALTER TABLE collections ADD COLUMN api_access boolean NOT NULL DEFAULT false;
 ```
 
-Müşterinin API anahtarı (genel RAG API'si) yalnızca `api_access` açık **ve** `allowed_groups` boş koleksiyonu görür.
+Müşterinin API anahtarı (genel RAG API'si) yalnızca `api_access` açık **ve** `allowed_groups` boş, arşivde olmayan
+koleksiyonu görür.
 Parça tablosuna yazan tek yer `VectorIndex`'in pgvector adaptörüdür (`modules/knowledge/adapters/pg_vector_index.py`).
 
 ## studio modülü (M4, ADR-067; göç yok)
@@ -1312,3 +1316,35 @@ skill'leri, koleksiyonlar ve erişim grupları korunur.
 ```sql
 ALTER TABLE assistants ADD archived_at timestamptz, ADD archived_by text;   -- arşivde: hiçbir kanalda çalışmaz
 ```
+
+## Kaynak düzeyinde yetki (göç 0104–0105, YT3, ADR-092)
+
+```sql
+ALTER TABLE assistants  ADD view_groups, edit_groups, delete_groups text[] NOT NULL DEFAULT '{}';   -- studio
+ALTER TABLE collections ADD view_groups, edit_groups, delete_groups text[] NOT NULL DEFAULT '{}',   -- knowledge
+                        ADD archived_at timestamptz, ADD archived_by text CHECK (length(archived_by) <= 200);
+ALTER TABLE documents   ADD deleted_at timestamptz, ADD deleted_by text CHECK (length(deleted_by) <= 200);
+CREATE INDEX documents_deleted_idx ON documents (tenant_id, deleted_at) WHERE deleted_at IS NOT NULL;
+ALTER TABLE installations   ADD allowed_groups text[] NOT NULL DEFAULT '{}';   -- marketplace
+ALTER TABLE mcp_connections ADD allowed_groups text[] NOT NULL DEFAULT '{}';   -- connections
+ALTER TABLE voice_profiles  ADD allowed_groups text[] NOT NULL DEFAULT '{}';   -- voice
+change_requests.kind += 'resource_delete'                                      -- göç 0105
+```
+
+- **Kademe sütunları** kaydın yanında dizi (K6; ayrı bağ tablosu yok): `allowed_groups` kullanır (var olan sütun,
+  anlamı aynen; boş = kurumdaki herkes), `view_groups` görür, `edit_groups` düzenler, `delete_groups` siler. Kurulu
+  ajan, bağlantı ve seste yalnızca `allowed_groups`. Değerler grup yolu (`departman/finans`). Hangi tablonun hangi
+  sütunu tek kayıt defterinde: `hisar_core/resource_access.py` `RESOURCES`; kural da orada (saf, veritabanına
+  dokunmaz). Grup silmede sayım ve temizlik (yol ve alt yolları) her tabloda sahibi modülün `GroupReferences`
+  adaptörüyle (`modules/<modül>/adapters/pg_group_refs.py`), platformun işleminde.
+- **Parça süzgeci:** `chunks.acl_groups` = koleksiyonun dört kademesinin birleşimi (`allowed_groups` boşsa boş).
+  Yazan yer tek (`VectorIndex`: koleksiyon güncellemesi, grup silme temizliği, alım işi). Arama SQL'i değişmedi;
+  arayanın grupları üst yollarıyla açılmış gelir.
+- **Koleksiyon arşivi** (`archived_at`, `archived_by` = kimlik `sub`'ı): arşivdeki koleksiyon aramada, asistanlarda,
+  sohbette ve genel API'de kullanılmaz; kalıcı silme yalnızca arşivden.
+- **Silinenler** (`documents.deleted_at`, `deleted_by`): silinen dokümanın parçaları aynı işlemde `is_active = false`
+  (aramadan çıkar); geri alınınca güncel sürümün parçaları açılır. Kurumun `deleted_retention_days` süresini aşanı
+  ingest-worker'ın zamanlanmış işi (`knowledge.purge_deleted`) kalıcı siler; ham dosyaları nesne süpürmesi toplar.
+- **Dört göz:** kurumda dört göz açıkken `siler` kademesiyle (modül izni olmadan) istenen kalıcı silme
+  `resource_delete` isteği olur; onaylanınca aynı servis çağrısı.
+- Göç yalnızca sütun ekler; var olan kayıtlar etkin ve bugünkü erişimiyle kalır. RLS politikaları aynen.

@@ -1,6 +1,7 @@
 # YT3 — Kaynak düzeyinde yetki: ürün başına kullanır / görür / düzenler / siler, grup ağacı, SSO öznitelikten grup
 
-**Durum: onaylandı (TL, 2026-11-20: "uygundur başla"); uygulanıyor.** TL (2026-11-20): "görmek asistanı kullanmak değil mi … bir asistan
+**Durum: yapıldı (adım 1–9, 2026-11-21); onay TL, 2026-11-20: "uygundur başla"; kararlar 4–6 TL, 2026-11-21: "hepsi
+uygundur".** Uygulamadaki sapmalar §9. TL (2026-11-20): "görmek asistanı kullanmak değil mi … bir asistan
 create edilebilir, read edilebilir, edit edilebilir. Bir de üretilen ürünü kullanan insanlar olur" · "pazaryeri
 içinde bunu ekle, ayrıca daha karmaşık organizasyonlar olacak, grup dışında departman vs … kullandırma senaryoları
 için nasıl yapacağız" · "evet planı güncelle" · "silme kuralını da eklemek lazım sanki, ama bunu dikkatli yapmak
@@ -209,3 +210,48 @@ Normal `update.sh`: göç 0104 (yalnızca sütun ekler; var olan doküman ve kol
 kurulur, `kc-sync-realms` grup eşleyicisini `full.path=true` yapar (var olan düz gruplarda belirteç değeri değişmez:
 kök grubun yolu adıyla aynı, baştaki `/` atılır). Kasa değişmez. SSO öznitelik kuralı gerçek IdP'yle ilk SSO'lu
 kurumda denenir (YT2'deki açık madde ile birlikte).
+
+## 9. Uygulamadaki sapmalar ve notlar
+
+- **Tek erişim kuralı** (§4 grup silme): bir kaynağın kullanır listesi yalnızca silinecek grubun (ve alt gruplarının)
+  yollarından oluşuyorsa grup `force` ile de silinmez (`group_sole_access`): temizlik listeyi boşaltır, boş liste
+  kurumdaki herkes demektir. Önce kaynağın erişimi değiştirilir. Bu denetim kullanım sayımından önce yapılır.
+- **Grup silmede modül başına adaptör:** `RESOURCES` yalnızca kayıt defteri; sayım, temizlik ve Kaynaklar okuması her
+  tabloda sahibi modülün `GroupReferences` adaptörüyle (`modules/<modül>/adapters/pg_group_refs.py`; B1), platformun
+  işleminde. Koleksiyonda parça kopyası `VectorIndex` üzerinden.
+- **`users.groups` açılmadan saklanır** (§4 "etkin gruplar"): izdüşüm doğrudan üyelikleri (yol) tutar; üst yollara
+  açma denetim anında (`effective_groups`: Principal, harness anahtarı, görev sahibi, gömme oturumu).
+- **SSO'da `values` kalır:** `PUT /settings/groups/{name}/sso` hem `rules` (eşlemenin tamamı) hem YT2'nin `values`
+  biçimini alır; `values` yalnızca onaylı grup talebindeki tek koşullu kuralları değiştirir, öznitelik kurallarına
+  dokunmaz. YT2'nin saklı eşleyicileri tek koşullu kural olarak okunur.
+- **`group_sso_rules_max` kural başına koşul** (K11'de "grup başına koşul"): grup başına kural sayısı YT2'nin
+  `group_sso_values_max`'ı (kural başına bir Keycloak eşleyicisi).
+- **Arama süzgeci kademelerin birleşimiyle** (§4 "arama SQL'i değişmez"): parça ACL'i gibi koleksiyon ACL'i de arama
+  ve harness süzgecinde dört kademenin birleşimi (görür / düzenler / siler grubu kullanır sayılır).
+- **Yalnızca kullanan doküman listesini görmez:** doküman listesi ve içeriği görür kademesinden (K1 tablosunun
+  sonucu; bugün kullanabilen listeyi görüyordu). Doküman içeriğinde parça süzmesi kalktı (doküman düzeyi ACL yok).
+- **Arşiv alım sürerken engelli:** alım süren doküman varken koleksiyon arşivlenmez (`collection_busy`) ve kalıcı
+  silinmez (`collection_delete_blocked`; K12 d yalnızca kalıcı silmeyi sayıyordu).
+- **Etki ekranında `searches_30d: null`:** son 30 gün arama sayısı tutulmuyor (arama kaydı yok); alan boş döner,
+  ekran göstermez.
+- **Sihirbazda erişim alanı yok:** Temel adımındaki serbest metin "Kimler kullanabilir" kalktı; erişim oluşturduktan
+  sonra asistanın Erişim panelinden (dört kademe, grup seçici).
+- **Bağımlılık uyarısı grup adı vermez:** `connection_narrower_access` / `voice_narrower_access` bağlantının ya da
+  sesin daha dar gruba açık olduğunu söyler, grup adlarını yazmaz; uyarı görür kademesine açık.
+- **Kurulu ajan için portal ekranı yok:** erişim yalnızca API'de (`PUT /marketplace/installations/{slug}/access`);
+  §5 adım 8'deki "kurulu ajan ayrıntısında Kullananlar" yapılmadı (bağlantı ve seste var).
+- **Sözleşme paketleri** (400 satır sınırı): `modules/knowledge/contract` (core + records) ve
+  `modules/evaluation/contract` (core + patterns) pakete ayrıldı; studio'da yaşam döngüsü uçları `lifecycle.py`,
+  skill şemaları `skill_schemas.py`; SSO grup kuralları `domain/sso_groups.py`.
+- **`voice.library.manage` kullanmayı kapsar:** ses kuralında (`may_use_voice`) modül izninin karşılığı düzenler
+  (kullanır dahil); `content.view_all` kullanır. Portal ve voice-service aynı girdiyi verir.
+- **Kısıtlı bağlantıya OAuth kapalı:** kullanamadığı bağlantıda `POST /mcp/oauth/start` 404 (varlık sızmaz), akış
+  sürerken gruptan çıkılırsa geri dönüş tamamlanmaz; "Bağlı hesaplarım" listelemez. Kendi bağlı hesabını kaldırma
+  açık kalır.
+- **Erişim için ayrı ajan cümlesi:** erişimle düşen bağlantı varsa ortam bölümüne "erişim izni yok, yöneticiden
+  istenebilir" cümlesi (ad vermeden); "ulaşılamıyor" cümlesi yalnızca erişimle düşmeyen bağlantılar için.
+- **Kişinin grup sayısı kodda sabit** (`MAX_GROUPS` = 20); `resource_groups_max` yalnızca kaynağın kademe listesi.
+- **Grup kısıtları `/tenants/me`'de:** `resource_groups_max`, `group_depth_max`, `group_sso_rules_max` ön yüze kurumun
+  kısıtlarından (grup seçici, derinlik, SSO düzenleyicisi).
+- **`studio.assistants.publish` → görür:** yayın izni olan, kademesi olmasa da tanımı görür ve yayınlar / sürüme
+  döner (K8); ön yüzde yayın düğmeleri düzenler ya da yayın izniyle.

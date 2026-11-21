@@ -204,8 +204,9 @@ GET    /users/{id}/access                        → {roles, groups, permissions
 - **Silme (K8):** kişide ya da grupta kullanılan rol `force=true` olmadan silinmez (`role_in_use`,
   `details`: `users`, `groups` sayıları; ekran sayıyı gösterip onay ister). Grup alt gruplarıyla birlikte silinir
   (YT3): ağaçta üye, rol, alt grup ya da kaynak kullanımı varsa `force=true` olmadan silinmez (`group_in_use`,
-  `details`: `members`, `roles`, `subgroups`, `assistants`, `collections`); onaylanınca asistan ve koleksiyonların
-  kademe listelerinden yolu ve alt yolları aynı işlemde çıkar. Kullanır listesi yalnızca bu ağacın gruplarından
+  `details`: `members`, `roles`, `subgroups`, `assistants`, `collections`, `installations`, `connections`,
+  `voices`); onaylanınca bu kaynakların kademe listelerinden yolu ve alt yolları aynı işlemde çıkar (her tabloyu
+  sahibi modül yazar) ve ağacın SSO eşleyicileri silinir. Kullanır listesi yalnızca bu ağacın gruplarından
   oluşan kaynak varsa `force` ile de silinmez (`group_sole_access`, `details` aynı alanlarla): liste boşalınca
   kaynak kurumdaki herkese açılırdı; önce kaynağın erişimi değiştirilir. K4 ağacın bütün gruplarına uygulanır.
 - **Etkisi (K5):** değişiklik kişinin oturumuna en geç 5 dakikada (belirteç yenilenince), yeni girişte hemen
@@ -294,7 +295,8 @@ POST   /collections/{id}/chat {messages}          (1.5) → {answer, sources, st
   indirilmez. Doküman düzeyi ACL yok: görebilen dokümanın tamamını görür. En çok
   `document_view_max_sections` parça (yapılandırma); fazlasında `truncated: true`.
 - **Ad:** 1–80 karakter, kiracıda benzersiz (`collection_name_taken`); açıklama ≤ 500;
-  `allowed_groups` kullanıcı gruplarıyla aynı kural (≤ 20, `^[a-z0-9][a-z0-9_-]{0,40}$`).
+  kademe grupları grup yolu kuralıyla (segment `^[a-z0-9][a-z0-9_-]{0,40}$`, en çok 8 segment, yol ≤ 200;
+  kademe başına en çok `resource_groups_max`).
   Gruplar değişince koleksiyonun tüm parçalarının `acl_groups`'u (kademelerin birleşimi; kullanır boşsa boş)
   aynı işlemde güncellenir.
 - **Kısıtlar (docs/11):** `collections_per_tenant` (`collection_limit_reached`),
@@ -842,7 +844,9 @@ PATCH  /mcp/connections/{id} {context}    → bağlantı bilgisi (≤ 1000; kart
 PUT    /mcp/connections/{id}/access {allowed_groups[]} → McpConnection (connections.manage; YT3 K9): kullanabilen
        gruplar, boş = herkes, en çok resource_groups_max; denetim connection.access. Grubu dışındaki kişinin sohbet /
        görev / sesli görüşme / alt asistan koşusunda bu bağlantının araçları ajana hiç verilmez; gömmede imzalı
-       oturumun grubu; API anahtarı kanalında gruplu bağlantı kapalı. `my-links` kullanamadığı bağlantıyı listelemez
+       oturumun grubu; API anahtarı kanalında gruplu bağlantı kapalı. `my-links` kullanamadığı bağlantıyı listelemez;
+       `oauth/start` ona 404 `not_found` döner, akış sürerken gruptan çıkılırsa geri dönüş tamamlanmaz (hesap
+       bağlanmaz); kendi bağlı hesabını kaldırma (`DELETE …/oauth`) açık kalır
 DELETE /mcp/connections/{id}              → 204 (LiteLLM sunucusu hemen; takım izni iş akışıyla, M3)
 POST   /mcp/oauth/start {connection_id? | connection_slug?, return_to?}  → {authorize_url}   (her rol, kendi adına)
 GET    /mcp/oauth/callback?state&code|error → 303 return_to?hesap=baglandi | hesap=hata&kod=<hata kodu>
@@ -943,9 +947,9 @@ GET    /tenants/me/webhooks/{id}/deliveries      → son 20 teslim [{id, event, 
 ### Asistan arşivi (AR, ADR-074)
 
 ```
-GET    /assistants/{id}/archive-impact  (owner/admin) → {busy_runs, tasks, delegated_by[], embed_enabled, api_calls_30d}
-POST   /assistants/{id}/archive {cancel_runs?} → 204   süren iş varsa 409 assistant_busy (cancel_runs ile iptal edilir)
-POST   /assistants/{id}/unarchive       → 204
+GET    /assistants/{id}/archive-impact  (düzenler) → {busy_runs, tasks, delegated_by[], embed_enabled, api_calls_30d}
+POST   /assistants/{id}/archive {cancel_runs?} (düzenler) → 204   süren iş varsa 409 assistant_busy (cancel_runs ile iptal edilir)
+POST   /assistants/{id}/unarchive       (düzenler) → 204
 DELETE /assistants/{id}  (studio.assistants.delete ya da siler kademesi) → 204  yalnızca arşivden
                                                        (assistant_not_archived); kullanılıyorsa
                                                        409 assistant_delete_blocked {details: [{field, issue}]};

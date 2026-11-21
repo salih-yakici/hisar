@@ -113,7 +113,12 @@ Keycloak
   SSO grup eşlemesi Keycloak IdP eşleyicisiyle, K4 yükseltme yasağı tek yerde (`domain/roles.py`), Ayarlar › Roller /
   Gruplar ve kişinin Erişim sekmesi, canlı senaryo `tests/live/test_roles_groups_live.py`. Kalan geçiş: ANAYASA §15.30.
 - **YT3 — Kaynak düzeyi.** Asistan / koleksiyon / bağlantı / görev için görme, kullanma, yönetme; mevcut
-  `allowed_groups` / `acl_groups` taşınır; harness'ta kullanıcıyı aşmama.
+  `allowed_groups` / `acl_groups` taşınır; harness'ta kullanıcıyı aşmama. **Yapıldı (2026-11-21,
+  `docs/planlar/YT3.md`):** dört kademe kullanır < görür < düzenler < siler (asistan, koleksiyon; kurulu ajan, bağlantı,
+  ses yalnızca kullanır), kural ve kayıt defteri `hisar_core/resource_access.py` (B6 katalog istisnası), göç 0104–0105,
+  grup ağacı (Keycloak alt grupları, ad = yol, etkin gruplar), SSO öznitelik kuralı (gelişmiş grup eşleyicisi),
+  koleksiyon arşivi ve doküman Silinenler'i, kademeyle kalıcı silmede dört göz (`resource_delete`), harness araç
+  süzgeci, portal ekranları; görev kişisel kaldı (K10). Sapmalar YT3.md §9.
 - **YT4 — API anahtarı kapsamı ve dört göz onaylayıcıları izinle.**
 
 ## 6. Var olan kurumların taşınması

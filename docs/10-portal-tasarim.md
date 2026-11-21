@@ -201,6 +201,18 @@ Başarısız dokümanda hata sebebi görünür olmalı — "işlenemedi" yetmez.
 
 Erişim grupları buradan yönetilir. Boş liste = kiracıdaki herkes.
 
+**Kademeler ve silme (YT3).** Koleksiyon formunda dört grup seçici: **Kullananlar** (soru sorar, asistanlarda
+kullanır; dokümanları görmez; boş = herkes) · **Görenler** (doküman listesi ve içeriği) · **Düzenleyenler** (yükler,
+Silinenler'e taşır, arşivler) · **Silebilenler** (arşivdekini kalıcı siler; "seyrek ver"). Her seçicide "alt grupları da
+kapsar" notu; erişim ve API ayarını yalnızca koleksiyon yöneticisi (`knowledge.collections.manage`) değiştirir,
+diğerine salt okunur. Düğmeler ve sekmeler kişinin kademesinden (`access`), rol adına bakılmaz: Dokümanlar ve
+**Silinenler** sekmeleri görür ve üstüne; Silinenler'de silinme tarihi, kalan gün, **Geri al** (düzenler) ve **Hemen
+sil** (yalnızca `knowledge.collections.delete`; KVKK notuyla onay). Doküman silme "Silinenler'e taşı" (geri alınır).
+**Arşivle** (düzenler): onay penceresi etkileri listeler (bağlı asistanlar, doküman ve Silinenler sayısı; işlenen
+doküman varken düğme kapalı); arşivdeki koleksiyonda uyarı satırı, **Arşivden çıkar** ve kalıcı silme
+(`knowledge.collections.delete` ya da siler kademesi): koleksiyonun adını yazarak onay (`type-to-confirm`); kurumda
+dört göz açıkken kademeyle silme "onaya gönderildi" der. Listede arşivdekiler gizli, kutuyla görünür.
+
 Uygulama (1.3): `/collections` kart ızgarası, `/collections/$id` detay. Yükleme
 sürükle-bırak + dosya seç, birden çok dosya **sırayla** (ilerleme çubuğu; desteklenmeyen tür
 istemcide reddedilir, sunucu yine denetler). İşlenen doküman varken liste 2 sn'de bir yenilenir;
@@ -261,9 +273,17 @@ asistanlar için geçerli Kurum talimatı, Yayın kuralları (dört göz dahil) 
 `?sekme=ayarlar` oraya yönlenir.
 
 Liste: ad, kaynak şablon, bağlı koleksiyonlar, son kullanım, rozet
-(**doğrulanmış şablon** / **özel asistan**; gruba kısıtlıysa kilitli "<gruplar> grubuna açık"). Sihirbaz › Temel
-adımında **Kimler kullanabilir** (virgüllü grup; boş = herkes; yayın beklemeden geçerli, AY). Üye yalnızca
-erişebildiği yayındaki asistanları görür.
+(**doğrulanmış şablon** / **özel asistan**; gruba kısıtlıysa kilitli "<gruplar> grubuna açık"). Liste yalnızca
+tanımını görebildiği (görür ve üstü) asistanları gösterir; yalnızca kullanabildiği asistan sayısı notla ("Sohbet
+ekranından kullanırsın"). Yalnızca kullanan asistan ayrıntısına girerse doğrudan sohbete yönlenir (YT3 K7).
+**Erişim paneli** (YT3; asistan başlığında "Erişim", yalnızca `studio.assistants.manage`): dört grup seçici —
+**Kullananlar** (sohbet, sesli görüşme, görev; ayarları görmez; boş = herkes) · **Görenler** (talimat, ayarlar,
+sürümler salt okunur) · **Düzenleyenler** (taslak, deneme, yayın, arşiv) · **Silebilenler** (arşivdekini kalıcı siler);
+yayın beklemeden geçerli, "alt grupları da kapsar" notu. Sihirbazdaki serbest metin "Kimler kullanabilir" alanı
+kalktı: erişim oluşturduktan sonra bu panelden. Düğmeler kademeden: düzenleme ve arşiv düzenler; **Yayınla**, teste
+yayınla, üretime al, Sürümler sekmesi ve "Bu sürüme dön" düzenler ya da `studio.assistants.publish` (K8); görür
+yalnızca son adımda dener ve okur. Bağımlılık şeridi görür ve üstüne; asistandan dar gruba açık bağlantı ya da ses
+için uyarı (engel değil, grup adı yazmaz).
 
 **Yeni asistan** (`/assistants/new`): önce **başlangıç seçimi** — "Sıfırdan başla" (`?baslangic=bos`) ve "Şablondan
 başla" (`?baslangic=sablon`) iki büyük kart. Şablon seçimi çok şablon için tasarlandı: arama, kategori çipleri
@@ -420,16 +440,25 @@ Kaynak Keycloak (kurum realm'i); ekranlar `features/access/`. Her değişiklikte
   aranabilir (Türkçe harf duyarsız); kişinin taşımadığı izin devre dışı ve gerekçeli (K4). Atamalar çekmecesi: rolü
   kişiye ver / al (`platform.users.manage`), rolün verildiği gruplar. Silmede kullanılan rol için sayılar ve ikinci onay
   (K8).
-- **Gruplar** (`platform.users.view`; yazma `platform.groups.manage`): liste (ad, roller), grup aç, sil (kullanımdaysa
-  sayılarla ikinci onay; asistan / koleksiyon erişim listesindeyse silinmez, nereden çıkarılacağı yazılı). Grup
-  çekmecesi: **Üyeler** (ekle / çıkar; grubun izinlerini taşımayan ve kendi üyeliği için devre dışı, gerekçeli),
-  **Roller** (kurum rolleri onay kutusu, tek kaydet; üyesi olduğun grupta kilitli), **SSO eşlemesi**
-  (`platform.sso.view` görür, `platform.sso.groups` + `platform.groups.manage` yazar): sağlayıcının onaylı grup talebi
-  etikette, satır başına bir değer (en çok 20); "bu değerlerden biri olan kişi SSO girişinde gruba girer, olmayan
-  çıkar" notu. Kurumun canlı SSO'su yoksa alan devre dışı ve nedeni yazılı. Kurumsal giriş kartında Ayarlar › Gruplar
+- **Gruplar** (`platform.users.view`; yazma `platform.groups.manage`): **ağaç** (YT3 K4; ad, roller, girintili alt
+  gruplar), grup aç, satırda **Alt grup** ("üst grubun rollerini ve erişimini devralır"; yol `üst/ad`, yeniden
+  adlandırma / taşıma yok; en alt düzeyde `group_depth_max` — kurumun `/tenants/me` sınırı — gerekçesiyle kapalı),
+  sil: ağacın kullanımı sayılarla (üye, rol, alt grup, asistan, koleksiyon, bağlantı, kurulu ajan, ses) ikinci onay;
+  grup bir kaynağın tek "Kullananlar" grubuysa silinmez, nedeni ve kaynağa bağlantı yazılı. Grup çekmecesi:
+  **Üyeler** (ekle / çıkar; grubun izinlerini taşımayan ve kendi üyeliği için devre dışı, gerekçeli), **Roller**
+  (kurum rolleri onay kutusu, tek kaydet; üyesi olduğun grupta kilitli), **SSO kuralı** (`platform.sso.view` görür,
+  `platform.sso.groups` + `platform.groups.manage` yazar; YT3 K5): kurallar VEYA, kuraldaki koşullar (öznitelik +
+  değer) VE; öznitelik serbest (onaylı grup talebi etikette, `department`, `title` gibi başkaları da), değerde `*`
+  joker; "kurallardan birine uyan SSO girişinde gruba girer, hiçbirine uymayan çıkar" notu; kural ve koşul sınırı
+  sunucudan. Kurumun canlı SSO'su yoksa alan devre dışı ve nedeni yazılı. Kurumsal giriş kartında Ayarlar › Gruplar
   bağlantısı.
 - **Kişinin Erişim sekmesi** (Kullanıcılar › kişi ayrıntısı, `platform.roles.view`): her izin ve kaynağı — doğrudan
-  rol, grup üzerinden (grup adıyla) ya da realm'in varsayılan rolü; kapsanan izinde kapsayan izin.
+  rol, grup üzerinden (grup adıyla) ya da realm'in varsayılan rolü; kapsanan izinde kapsayan izin. **Kaynaklar**
+  (YT3): grupları üzerinden açılmış asistan, koleksiyon, kurulu ajan, bağlantı ve ses; kademe (kullanır / görür /
+  düzenler / siler) ve "<grup> grubu üzerinden". Herkese açık kaynaklar ve modül izniyle gelen erişim listelenmez.
+- **Grup seçici** (`components/shared/group-picker.tsx`, bütün kademe alanlarında): kurumun gruplarından seç ya da
+  yolu yaz; Ayarlar › Gruplar'da olmayan yol için "grup açılana kadar kimseyi kapsamaz" uyarısı; liste başına sınır
+  kurumun `resource_groups_max`'ı (`/tenants/me`).
 Dört durum (yükleniyor / boş / hata / dolu), hata kodları Türkçe (`lib/errors.ts`), dar ekranda kart listesi.
 
 ### Koruma kuralları (1.10.6)
@@ -462,7 +491,8 @@ Yakında) süzgeci; kart: logo, ad, satıcı · kategori, barındırma rozeti, b
 bağlanırken istenen bilgi, önerilen skill'ler, kurumdaki bağlantı sayısı; **Bağla** o kartın formunu açar (formdan
 "Hazır sistemler"e geri). Katalogdaki "kendi MCP sunucusu" kartı listede tekrar edilmez, "Kendi MCP sunucun" seçeneğidir.
 **Bağlantılarım** (durum rozeti: Onay bekliyor / Onaylandı / Reddedildi + gerekçe; açık araçlar ve onaylı yazma
-araçları; Araçlar, Sil). Bağla penceresi: ad, adres (karttaysa sabit), kimlik türü, belirteç (parola alanı;
+araçları; Araçlar, **Kullananlar** (YT3 K9, `connections.manage`: grup seçici; grubu dışındakinin sohbet, görev ve
+sesli görüşmesinde araçlar asistana verilmez, API anahtarıyla kullanılmaz; kartta "Kullananlar: …"), Sil). Bağla penceresi: ad, adres (karttaysa sabit), kimlik türü, belirteç (parola alanı;
 `basic` kartında e-posta + API anahtarı, örn. Atlassian Cloud), bulutta açık onay kutusu. Araçlar penceresi iki
 grup: **Okuma araçları** ve **Onaylı yazma araçları** (uyarı notuyla; yıkıcı araçlar kilitli ve gerekçeli); her
 aracın yaklaşık token boyutu ve seçilenlerin toplamı. Bağla ve Araçlar pencerelerinde **Bağlam** alanı (kartın
@@ -620,7 +650,9 @@ anahtarlarından onay kutuları; boşsa bütün anahtarlar, portal üyeleri her 
 penceresi: adres bir kez gösterilir, kopyala, bitiş tarihi; kaybolursa yeni bağlantı (eskisi geçersiz). Onay bekleyen
 seste deneme cümlesi + "Dinle" (önizleme) ve "Onayla"; sesi oluşturan yöneticiye düğme yerine "başka bir yönetici
 onaylamalı". Askıya al / Sürdür, Geri çek (satır içi onay: "her yerde hemen kapanır, örnek silinir"), Sil (taslak,
-rıza bekleyen, geri çekilmiş). Rıza bekleyen ses varken liste 10 sn'de bir yenilenir. Okuma herkes, yazma owner/admin.
+rıza bekleyen, geri çekilmiş). Kartta **Kullananlar** (YT3 K9, `voice.library.manage`: grup seçici; grubu
+dışındaki bu sesle seslendiremez, sesi kullanan sesli asistanla görüşemez, varsayılan sese düşülmez). Rıza bekleyen
+ses varken liste 10 sn'de bir yenilenir. Okuma kullanabildiği sesler, yazma owner/admin.
 Stüdyonun ses seçicisinde onaylı kurum sesleri "(kurum sesi)" etiketiyle.
 
 Rıza sayfası (`/voice-consent#<sır>`, GİRİŞSİZ; sır # kısmında, API'ye `X-Voice-Consent` başlığıyla): kurum adı,
@@ -726,7 +758,8 @@ CSV dışa aktarma. Veri LiteLLM `/spend/logs`'tan gelir.
 Tablo: e-posta, rol, gruplar, son giriş. Ekleme ve grup atama (admin). Kişi ayrıntısında Özet ve **Erişim** sekmesi
 (neden yetkili; yukarıda, Ayarlar › Roller ve Gruplar).
 (1.2'de son giriş yok — bkz. docs/09. Kişi kendini çıkaramaz; dar ekranda tablo yerine kart listesi.)
-Gruplar koleksiyon erişimini belirler; ilişki ekranda açıklanmalı.
+Gruplar asistan, koleksiyon, bağlantı ve ses erişimini belirler (YT3; kişinin Erişim › Kaynaklar'ı).
+Pazaryeri kurulu ajanının erişimi yalnızca API'de (`PUT /marketplace/installations/{slug}/access`), portal ekranı yok.
 
 ## Tasarım kuralları
 
@@ -822,8 +855,9 @@ Gruplar koleksiyon erişimini belirler; ilişki ekranda açıklanmalı.
 
 - Asistan ayrıntısında "Sil" yerine **"Arşivle"**: onay penceresi etkileri listeler (görevler, alt asistan olarak
   kullananlar, gömme, API çağrıları); süren iş varsa "İptal edip arşivle" kutusu işaretlenmeden düğme kapalı.
-- Arşivdeki asistanda uyarı satırı, **"Arşivden çıkar"** ve (yalnızca kurum sahibi) **"Kalıcı sil"**; engeller
-  pencerede listelenir.
+- Arşivdeki asistanda uyarı satırı, **"Arşivden çıkar"** ve **"Kalıcı sil"** (YT3: `studio.assistants.delete` ya da
+  siler kademesi); engeller pencerede listelenir, onay asistanın adını yazarak; kurumda dört göz açıkken kademeyle
+  silme onaya gider. Arşiv düğmeleri düzenler kademesine.
 - Listede arşivdekiler gizli; **"Arşivdekileri göster (n)"** ile görünür, kartta "Arşivde" rozeti.
 
 ## Bellek (AM5)

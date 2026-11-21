@@ -314,7 +314,14 @@ Ayrıntı `docs/planlar/SG.md`, `SG-F1.md`, `SG-F2.md`, `YT.md`; etkileşimli ha
     realm gruplarında, gruba rol verilir; kurum SSO'sundaki grup Keycloak'ın IdP eşleyicisiyle kurum grubuna eşlenir.
     Uygulamada rol / grup tablosu yok: `users.groups` / `users.permissions` izdüşüm; yükseltme yasağı (K4) platform
     domain'inde tek yerde.
-  - **İzin modeli:** `modül.kaynak.eylem` kataloğu (54 izin), yönetme okumayı kapsar; uç düzeyi kapı (erişim haritası,
+  - **Kaynak düzeyinde yetki (YT3):** ürün başına dört kademe `kullanır < görür < düzenler < siler` (asistan,
+    koleksiyon; kurulu ajan, bağlantı ve seste yalnızca `kullanır`), boş liste herkese açık; modül izni erişimi
+    genişletir, daraltmaz. Kural tek yerde (`hisar_core/resource_access.py`). Gruplar Keycloak alt grupları (yol
+    belirteçte, `full.path`), etkin gruplar ataları kapsar; SSO öznitelik kuralı (kurallar VEYA, koşullar VE).
+    Silme iki aşamalı: arşiv → etki ekranı → kalıcı silme (`siler` kademesi ya da modül silme izni, kurumda dört
+    göz); doküman Silinenler'e düşer, DBOS süpürücüsü saklama süresi sonunda siler. harness kişinin kullanamadığı
+    bağlantının araçlarını düşürür.
+  - **İzin modeli:** `modül.kaynak.eylem` kataloğu (YT3'te `knowledge.collections.delete` eklendi), yönetme okumayı kapsar; uç düzeyi kapı (erişim haritası,
     kapalı varsayılan); kod ve arayüz rol adına değil izne bakar; etkin izinler `users.permissions` izdüşümünde.
   - **Kurum belirteci:** portal oturumu kurum realm'inde standart belirteç değişimiyle `hisar-internal` hedef kitleli,
     5 dk'lık belirtece çevrilir (yenileme belirteci Redis'te kasayla şifreli). agent-service, rag-service ve
@@ -332,6 +339,7 @@ Ayrıntı `docs/planlar/SG.md`, `SG-F1.md`, `SG-F2.md`, `YT.md`; etkileşimli ha
 
 | Commit | Ne | Nereye dokundu |
 |---|---|---|
+| YT3 (2026-11-21) | **Kaynak düzeyinde yetki** (YT3 planı): dört kademe (asistan, koleksiyon), kullanır grubu (kurulu ajan, bağlantı, ses), grup ağacı, SSO öznitelik kuralı, vitrin şeması, iki aşamalı silme (arşiv, etki, Silinenler, süpürücü, dört göz `resource_delete`), harness araç süzgeci, göç 0104–0105 | hisar_core (resource_access), platform (gruplar, SSO), studio, knowledge, connections, marketplace, voice, harness, portal uçları, ön yüz (`features/access`, Erişim paneli) |
 | YT2 (2026-11-20) | **Kurum rolleri, gruplar, gruba rol, SSO grup eşlemesi** (ADR-092): Keycloak tek kaynak (bileşik rol, realm grubu, IdP eşleyicisi), Ayarlar › Roller / Gruplar, kişinin Erişim sekmesi ("neden yetkili"), `kc-sync-realms` taşımaları | platform (RolesService, GroupsService, Keycloak adaptörleri), portal uçları `/settings/*`, ön yüz `features/access`, Keycloak şablonu |
 | SG F2 (2026-11-19) | **Kurum belirteci ve tek sunucuda sertleştirme** (ADR-092): kurum realm'inde belirteç değişimi, agent / rag / voice kimliği belirteçten, ses biletle taze belirteç, sandbox kasada imzalı iş belirteci, ağ ayrımı (bileşen başına iç ağ), kesintisiz belirteç döndürme, yeniden başlatma tatbikatı (checkpoint havuzu kasa kimliğiyle) | hisar_core (org_token, job_token), platform (OrgTokens, oturum), harness, knowledge, voice, sandbox, voice-agent, compose ağları, kasa |
 | YT0–YT1 (2026-11-17/19) | **Kurum içi yetkilendirme** (ADR-092): izin kataloğu ve uç kapısı, kurum başına realm, rolün kaynağı Keycloak (`users.role` / `users.permissions` izdüşüm), esnek izin (yeni rol kod istemez), arayüz izinle karar verir | platform, bütün portal uçları, ön yüz, Keycloak şablonu, ops CLI (`kc-*`) |
