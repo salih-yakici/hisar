@@ -20,6 +20,7 @@ from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
 from modules.platform.contract import User, normalize_groups
+from modules.platform.domain.access_history import AccessCause
 from modules.platform.domain.roles import (
     TenantGroup,
     group_path,
@@ -99,7 +100,8 @@ class GroupsService:
             for g in tree:
                 await self._groups.set_group_sso_rules(slug, g.name, None, ())
             await self._groups.delete_group(slug, name)
-            await self._projection.write_subjects(uow, slug, members)
+            await self._projection.write_subjects(uow, slug, members, AccessCause(
+                "group.deleted", actor.subject, await actor_user_id(uow, actor), name))
             await uow.audit.append("group.deleted", resource=name, actor_type="user",
                                    user_id=await actor_user_id(uow, actor),
                                    detail={"by": actor.subject, "members": len(members), "roles": roles,
@@ -125,7 +127,8 @@ class GroupsService:
             await self._get(slug, name)
             require_can_change_group(actor, await self._groups.group_permissions(slug, name), user.subject)
             await apply(slug, name, user.subject)
-            updated = await self._projection.write(uow, slug, user)
+            updated = await self._projection.write(uow, slug, user, AccessCause(
+                action, actor.subject, await actor_user_id(uow, actor), name))
             await uow.audit.append(action, resource=name, actor_type="user", user_id=await actor_user_id(uow, actor),
                                    detail={"by": actor.subject, "user": str(user.id)})
         return updated
@@ -152,7 +155,8 @@ class GroupsService:
             require_not_member(actor, members)
             await self._groups.set_group_roles(slug, name, wanted)
             if changed:
-                await self._projection.write_subjects(uow, slug, members)
+                await self._projection.write_subjects(uow, slug, members, AccessCause(
+                    "group.roles_set", actor.subject, await actor_user_id(uow, actor), name))
             await uow.audit.append("group.roles_set", resource=name, actor_type="user",
                                    user_id=await actor_user_id(uow, actor),
                                    detail={"by": actor.subject, "added": sorted(set(wanted) - set(group.roles)),

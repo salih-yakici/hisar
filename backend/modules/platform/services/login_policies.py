@@ -14,11 +14,13 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
+from modules.platform.domain.access_history import AccessCause
 from modules.platform.domain.login import IdentityClaims
 from modules.platform.domain.operator import require_operator
 from modules.platform.domain.session import SessionData
 from modules.platform.domain.sso import email_domain, slug_of_alias
 from modules.platform.ports import PlatformScope, TenantDirectory
+from modules.platform.services.access_projection import record_access
 
 
 class TenantMembership:
@@ -35,6 +37,11 @@ class TenantMembership:
             async with self._scope(tenant_id) as uow:
                 # Belirteçteki etkin izinler ve gruplar izdüşüme (oturumu olmayan kararlar, grup süzgeci; YT2 K1).
                 # Kurum SSO'suyla gelende de: SSO grup eşlemesini Keycloak'ın IdP eşleyicisi belirteçten önce uygular
+                before = await uow.users.get_by_subject(claims.subject)
+                if before is not None:      # EG: belirteçteki fark (SSO eşleyicisi, Keycloak'ta elle değişiklik)
+                    await record_access(uow, before, before.groups if claims.groups is None else claims.groups,
+                                        claims.permissions, AccessCause(
+                                            "sso_login" if claims.idp_alias else "login", claims.subject, before.id))
                 user = await uow.users.touch_login(claims.subject, claims.email, frozenset(claims.permissions),
                                                    claims.groups)
                 if user is None:

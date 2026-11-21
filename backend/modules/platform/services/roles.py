@@ -16,6 +16,7 @@ from hisar_core.permissions import CATALOG
 from hisar_core.resource_access import effective_groups
 from modules.platform.contract import User
 from modules.platform.domain.access import UserAccess, explain, resource_access
+from modules.platform.domain.access_history import AccessCause
 from modules.platform.domain.roles import (
     TenantRole,
     check_permissions,
@@ -97,7 +98,8 @@ class RolesService:
             role = TenantRole(current.name, display_name, description, chosen)
             await self._roles.update_role(slug, role)
             if added or removed:
-                await self._project_holders(uow, slug, current.name)
+                await self._project_holders(uow, slug, current.name, AccessCause(
+                    "role.updated", actor.subject, await actor_user_id(uow, actor), current.name))
             await uow.audit.append("role.updated", resource=current.name, actor_type="user",
                                    user_id=await actor_user_id(uow, actor),
                                    detail={"by": actor.subject, "added": sorted(added), "removed": sorted(removed)})
@@ -117,7 +119,8 @@ class RolesService:
                                         {"field": "groups", "issue": str(len(groups))}])
             affected = await self._group_members(slug, groups) | set(users)
             await self._roles.delete_role(slug, current.name)
-            await self._projection.write_subjects(uow, slug, affected)
+            await self._projection.write_subjects(uow, slug, affected, AccessCause(
+                "role.deleted", actor.subject, await actor_user_id(uow, actor), current.name))
             await uow.audit.append("role.deleted", resource=current.name, actor_type="user",
                                    user_id=await actor_user_id(uow, actor),
                                    detail={"by": actor.subject, "users": len(users), "groups": len(groups)})
@@ -145,7 +148,8 @@ class RolesService:
             require_mutable(role)                    # sistem rolü kişiye Kullanıcılar ekranından, tek
             require_can_grant_to_user(actor, user.subject, role.permissions)
             await apply(slug, user.subject, role.name)
-            updated = await self._projection.write(uow, slug, user)
+            updated = await self._projection.write(uow, slug, user, AccessCause(
+                action, actor.subject, await actor_user_id(uow, actor), role.name))
             await uow.audit.append(action, resource=role.name, actor_type="user",
                                    user_id=await actor_user_id(uow, actor),
                                    detail={"by": actor.subject, "user": str(user.id)})
@@ -176,9 +180,9 @@ class RolesService:
             raise AppError(*USER_NOT_FOUND)
         return user
 
-    async def _project_holders(self, uow, slug: str, name: str) -> None:
+    async def _project_holders(self, uow, slug: str, name: str, why: AccessCause) -> None:
         users, groups = await self._roles.role_holders(slug, name)
-        await self._projection.write_subjects(uow, slug, await self._group_members(slug, groups) | set(users))
+        await self._projection.write_subjects(uow, slug, await self._group_members(slug, groups) | set(users), why)
 
     async def _group_members(self, slug: str, groups: list[str]) -> set[str]:
         members: set[str] = set()

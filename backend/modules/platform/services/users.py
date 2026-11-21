@@ -10,9 +10,11 @@ from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm, expand
 from modules.platform.contract import User, UserRemoved, normalize_groups
+from modules.platform.domain.access_history import AccessCause
 from modules.platform.domain.roles import group_path, require_holds, require_not_self
 from modules.platform.domain.users import ensure_not_last_owner, require_can_assign
 from modules.platform.ports import PlatformScope, RateLimiter, RealmAdmin
+from modules.platform.services.access_projection import record_access
 
 log = logging.getLogger(__name__)
 
@@ -50,6 +52,8 @@ class UsersService:
         try:
             async with self._scope(actor.tenant_id) as uow:
                 user = await uow.users.create(keycloak_id, email, role, groups_)
+                await record_access(uow, user, groups_, permissions, AccessCause(
+                    "user.invited", actor.subject, await actor_user_id(uow, actor)), new=True)
                 await uow.users.set_permissions(user.id, permissions)
                 await uow.audit.append("user.invited", resource=str(user.id), actor_type="user",
                                        user_id=await actor_user_id(uow, actor),
@@ -78,6 +82,8 @@ class UsersService:
                 await self._identities.set_role(slug, user.subject, new_role.value)
             if new_role is not user.role or groups_changed:
                 permissions = await self._identities.effective_permissions(slug, user.subject)
+                await record_access(uow, user, updated.groups, permissions, AccessCause(
+                    "user.updated", actor.subject, await actor_user_id(uow, actor)))
                 await uow.users.set_permissions(user_id, permissions)
                 updated = replace(updated, permissions=expand(permissions))
             await uow.audit.append("user.updated", resource=str(user_id), actor_type="user",

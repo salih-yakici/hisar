@@ -61,7 +61,9 @@ async def test_role_projection_follows_keycloak_and_skips_members_without_system
     assert changes == ["rol: member → admin", f"izin: +{gained} -0"] and users["kc-member"].role is Role.ADMIN
     assert users["kc-member"].can(Perm.APPROVALS_REVIEW)
     assert users["kc-rolsuz"].role is Role.ADMIN and users["kc-rolsuz"].permissions is None     # dokunulmadı
-    assert world.audit[-1][1] == "user.role_reconciled"
+    assert [a[1] for a in world.audit][-2:] == ["user.role_reconciled", "user.access_changed"]
+    detail = world.audit[-1][3]                                          # EG: eşitlemenin düzelttiği fark
+    assert detail["cause"] == "reconcile" and detail["by"] == "system" and len(detail["permissions_added"]) == gained
     assert await RoleProjection(world, realms).reconcile(t.id, "acme") == []
 
 

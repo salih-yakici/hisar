@@ -9,10 +9,12 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
 from hisar_core.permissions import expand
+from modules.platform.domain.access_history import AccessCause
 from modules.platform.domain.default_roles import DEFAULT_ROLES_MARKER, DEFAULT_ROLES_VERSION, plan_seed
 from modules.platform.domain.roles import is_custom_role
 from modules.platform.domain.sso_groups import SsoLink
 from modules.platform.ports import PlatformScope, RealmGroupSync, SsoIdentityAdmin, TenantRealms
+from modules.platform.services.access_projection import record_access
 
 
 class SetupEmails:
@@ -94,6 +96,7 @@ class RoleProjection:
                 permissions, before = expand(await self._realms.effective_permissions(slug, user.subject)), \
                     user.effective_permissions
                 if permissions != before:
+                    await record_access(uow, user, user.groups, permissions, AccessCause("reconcile"))
                     await uow.users.set_permissions(user.id, permissions)
                     changes.append(f"izin: +{len(permissions - before)} -{len(before - permissions)}")
         return changes
@@ -126,6 +129,7 @@ class GroupProjection:
                     joined += 1
                 groups = tuple(sorted(have | set(user.groups)))
                 if groups != tuple(sorted(user.groups)):
+                    await record_access(uow, user, groups, user.effective_permissions, AccessCause("reconcile"))
                     await uow.users.update(user.id, user.role, groups)
                     projected += 1
             if joined:
