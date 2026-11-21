@@ -1,6 +1,174 @@
 {
   "components": {
     "schemas": {
+      "AccessEventOut": {
+        "description": "Erişim geçmişi satırı (EG). `action` olay adı; `user.access_changed`'de `cause` nedeni (role.granted, login,\nsso_login, reconcile …), izin / grup farkı. `via` rol (`rol:…`) ya da grup adı.",
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccessPersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "İşlemi yapan; sistemse boş"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "cause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cause"
+          },
+          "from_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Role"
+          },
+          "groups_added": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Groups Added",
+            "type": "array"
+          },
+          "groups_removed": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Groups Removed",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "permissions_added": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Permissions Added",
+            "type": "array"
+          },
+          "permissions_removed": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Permissions Removed",
+            "type": "array"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "roles_added": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles Added",
+            "type": "array"
+          },
+          "roles_removed": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles Removed",
+            "type": "array"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccessPersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Etkilenen kişi; rol / grup olayında boş olabilir"
+          },
+          "via": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Via"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "action",
+          "actor",
+          "target"
+        ],
+        "title": "AccessEventOut",
+        "type": "object"
+      },
+      "AccessPersonOut": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Kurumdan çıkmış kişide boş",
+            "title": "Email"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email"
+        ],
+        "title": "AccessPersonOut",
+        "type": "object"
+      },
       "ActivityCellOut": {
         "properties": {
           "dow": {
@@ -21593,6 +21761,137 @@
           }
         },
         "summary": "Models"
+      }
+    },
+    "/settings/access-history": {
+      "get": {
+        "description": "Erişim geçmişi (EG): rol ve yetki olayları, yeniden eskiye.",
+        "operationId": "access_history_settings_access_history_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "user",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User"
+            }
+          },
+          {
+            "in": "query",
+            "name": "role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Role"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Group"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "description": "İmleç: son görülen satırın id'si",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "İmleç: son görülen satırın id'si",
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AccessEventOut"
+                  },
+                  "title": "Response Access History Settings Access History Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Access History"
       }
     },
     "/settings/groups": {

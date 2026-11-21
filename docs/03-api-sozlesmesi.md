@@ -173,7 +173,16 @@ GET    /settings/groups/{name}/sso               → GroupSso {available, claim,
 PUT    /settings/groups/{name}/sso {rules: [{conditions: [{claim, value}]}]} | {values: [ad]} → GroupSso  (sso.groups + groups.manage)
 
 GET    /users/{id}/access                        → {roles, groups, permissions, resources}      (roles.view)
+GET    /settings/access-history?user=&role=&group=&since=&before=&limit=  → [AccessEvent]       (roles.view)
 ```
+
+- **Erişim geçmişi (EG):** merkezi denetim kaydından yalnızca rol ve yetki olayları (`role.*`, `group.*`,
+  `user.invited|updated|removed|role_reconciled|sso_joined`, `user.access_changed`), yeniden eskiye; `before` imleç
+  (son görülen `id`), `limit` 1–100 (varsayılan 50). `user` kişinin kaydı ya da rol / grup olayındaki kişi; `role`
+  anahtar (`tasarim`, `owner`), `group` yol — olayın kendisi ya da `via`. AccessEvent: `{id, at, action, cause,
+  actor: {id, email}|null, target: {id, email}|null, via, permissions_added, permissions_removed, groups_added,
+  groups_removed, roles_added, roles_removed, role, from_role}`. `user.access_changed` kişinin etkin izin / grup
+  farkıdır; `cause` = tetikleyen olay ya da `login` / `sso_login` / `reconcile` (izdüşüm yazımında, aynı işlemde).
 
 - **Kaynaklar (YT3 adım 8):** `resources` = `[{kind: assistant|collection|installation|connection|voice, id, name,
   level: use|view|edit|delete, via: [grup]}]` — kişinin grupları (üst yollarıyla açılmış) üzerinden kademe verilen

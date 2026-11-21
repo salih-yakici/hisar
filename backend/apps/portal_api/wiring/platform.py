@@ -45,6 +45,7 @@ from modules.platform.ports import (
     TxtResolver,
 )
 from modules.platform.services.access import AccessService
+from modules.platform.services.access_history import AccessHistoryService
 from modules.platform.services.api_keys import ApiKeysService
 from modules.platform.services.change_requests import ChangeRequestsService
 from modules.platform.services.groups import GroupsService
@@ -119,6 +120,11 @@ def get_roles_service(scope: PgTenantScope = Depends(get_scope),
                       identities: RealmAdmin = Depends(get_identity_users)) -> RolesService:
     """Kurum rolleri (YT2): portalın kurum realm'i yönetim kimliği."""
     return RolesService(scope, identities, identities)
+
+
+def get_access_history_service(scope: PgTenantScope = Depends(get_scope)) -> AccessHistoryService:
+    """Erişim geçmişi (EG): merkezi denetim kaydından rol ve yetki olayları."""
+    return AccessHistoryService(scope)
 
 
 def get_groups_service(scope: PgTenantScope = Depends(get_scope),

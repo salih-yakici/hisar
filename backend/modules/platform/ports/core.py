@@ -31,6 +31,7 @@ from modules.platform.domain.billing import Billing
 from modules.platform.domain.login import IdentityClaims, LoginState, LogoutClaims, SessionToken
 from modules.platform.domain.session import SessionData
 from modules.platform.domain.sso import SsoConfig, SsoDraft
+from modules.platform.ports.audit import AuditLog
 from modules.studio.contract import AssistantLookup, GeneralAssistantLookup
 
 
@@ -181,15 +182,6 @@ class TenantRepository(Protocol):
         ...
     async def set_litellm_team(self, team_id: str) -> None: ...
     async def litellm_team(self) -> str | None: ...
-
-
-class AuditLog(Protocol):
-    """audit_log yalnızca ekleme (docs/02)."""
-
-    async def append(self, action: str, resource: str | None = None, detail: dict[str, Any] | None = None,
-                     actor_type: str = "system", user_id: UUID | None = None) -> None: ...
-
-    async def recent(self, limit: int, exclude_prefixes: tuple[str, ...] = ()) -> list[tuple[str, datetime]]: ...
 
 
 class GuardrailRepository(Protocol):

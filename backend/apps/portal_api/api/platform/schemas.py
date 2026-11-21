@@ -276,6 +276,31 @@ class RoleUpdateIn(BaseModel):
     permissions: list[str] = Field(default_factory=list, max_length=200)
 
 
+class AccessPersonOut(BaseModel):
+    id: UUID
+    email: str | None = Field(description="Kurumdan çıkmış kişide boş")
+
+
+class AccessEventOut(BaseModel):
+    """Erişim geçmişi satırı (EG). `action` olay adı; `user.access_changed`'de `cause` nedeni (role.granted, login,
+    sso_login, reconcile …), izin / grup farkı. `via` rol (`rol:…`) ya da grup adı."""
+    id: int
+    at: datetime
+    action: str
+    cause: str | None = None
+    actor: AccessPersonOut | None = Field(description="İşlemi yapan; sistemse boş")
+    target: AccessPersonOut | None = Field(description="Etkilenen kişi; rol / grup olayında boş olabilir")
+    via: str | None = None
+    permissions_added: list[str] = []
+    permissions_removed: list[str] = []
+    groups_added: list[str] = []
+    groups_removed: list[str] = []
+    roles_added: list[str] = []
+    roles_removed: list[str] = []
+    role: str | None = None
+    from_role: str | None = None
+
+
 class RoleAssignmentsOut(BaseModel):
     users: list[UserOut]
     groups: list[str]

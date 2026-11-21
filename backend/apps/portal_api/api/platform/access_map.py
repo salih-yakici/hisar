@@ -180,6 +180,7 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "PUT /settings/groups/{name:path}/roles": (Perm.GROUPS_MANAGE,),
     "GET /settings/groups/{name:path}/sso": (Perm.SSO_VIEW,),
     "PUT /settings/groups/{name:path}/sso": (Perm.SSO_GROUPS, Perm.GROUPS_MANAGE),
+    "GET /settings/access-history": (Perm.ROLES_VIEW,),
     "GET /settings/permissions": (Perm.ROLES_VIEW,),
     "GET /settings/roles": (Perm.ROLES_VIEW,),
     "POST /settings/roles": (Perm.ROLES_MANAGE,),

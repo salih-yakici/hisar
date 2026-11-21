@@ -2267,6 +2267,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/access-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Access History
+         * @description Erişim geçmişi (EG): rol ve yetki olayları, yeniden eskiye.
+         */
+        get: operations["access_history_settings_access_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/groups": {
         parameters: {
             query?: never;
@@ -4562,6 +4582,77 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AccessEventOut
+         * @description Erişim geçmişi satırı (EG). `action` olay adı; `user.access_changed`'de `cause` nedeni (role.granted, login,
+         *     sso_login, reconcile …), izin / grup farkı. `via` rol (`rol:…`) ya da grup adı.
+         */
+        AccessEventOut: {
+            /** Action */
+            action: string;
+            /** @description İşlemi yapan; sistemse boş */
+            actor: components["schemas"]["AccessPersonOut"] | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Cause */
+            cause?: string | null;
+            /** From Role */
+            from_role?: string | null;
+            /**
+             * Groups Added
+             * @default []
+             */
+            groups_added: string[];
+            /**
+             * Groups Removed
+             * @default []
+             */
+            groups_removed: string[];
+            /** Id */
+            id: number;
+            /**
+             * Permissions Added
+             * @default []
+             */
+            permissions_added: string[];
+            /**
+             * Permissions Removed
+             * @default []
+             */
+            permissions_removed: string[];
+            /** Role */
+            role?: string | null;
+            /**
+             * Roles Added
+             * @default []
+             */
+            roles_added: string[];
+            /**
+             * Roles Removed
+             * @default []
+             */
+            roles_removed: string[];
+            /** @description Etkilenen kişi; rol / grup olayında boş olabilir */
+            target: components["schemas"]["AccessPersonOut"] | null;
+            /** Via */
+            via?: string | null;
+        };
+        /** AccessPersonOut */
+        AccessPersonOut: {
+            /**
+             * Email
+             * @description Kurumdan çıkmış kişide boş
+             */
+            email: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /** ActivityCellOut */
         ActivityCellOut: {
             /** Dow */
@@ -14808,6 +14899,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelOut"][];
+                };
+            };
+        };
+    };
+    access_history_settings_access_history_get: {
+        parameters: {
+            query?: {
+                user?: string | null;
+                role?: string | null;
+                group?: string | null;
+                since?: string | null;
+                /** @description İmleç: son görülen satırın id'si */
+                before?: number | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessEventOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
