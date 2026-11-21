@@ -5,6 +5,7 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from apps.ops_api.dependencies import (
+    build_default_roles,
     build_group_projection,
     build_realms,
     build_role_projection,
@@ -30,9 +31,11 @@ async def run_realm_command(args, http: httpx.AsyncClient, app_engine: AsyncEngi
         # sonra users.role / izinler Keycloak'a göre (gruba verilen roller de izne girer) — fark düzeltilir, raporlanır
         realms, projection = build_realms(http), build_role_projection(http, app_engine)
         groups, sso_groups = build_group_projection(http, app_engine), build_sso_group_migration(http, app_engine)
+        default_roles = build_default_roles(http, app_engine)
         rows = await _tenants(ro_engine, args.tenant)
         for r in rows:
             changes = await realms.ensure(r["slug"], r["tenant_id"], r["name"] or r["slug"])
+            changes += await default_roles.seed(r["tenant_id"], r["slug"])                   # RS: bir kez
             changes += await groups.reconcile(r["tenant_id"], r["slug"])
             changes += await sso_groups.reconcile(r["tenant_id"], r["slug"])
             changes += await projection.reconcile(r["tenant_id"], r["slug"])

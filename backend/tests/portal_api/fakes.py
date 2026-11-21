@@ -1657,6 +1657,17 @@ class FakeTenantRealms:
     e-postada keser."""
     def __init__(self, fail_after_user=False):
         self.realms, self.users, self.emails, self.fail = {}, {}, [], fail_after_user
+        self.roles: dict[str, dict] = {}            # slug → ad → TenantRole (hazır roller, RS)
+        self.markers: dict[str, dict] = {}          # slug → realm öznitelikleri
+
+    async def seed_roles(self, slug, roles, marker, version):
+        if marker in self.markers.setdefault(slug, {}):
+            return []
+        have = self.roles.setdefault(slug, {})
+        created = [r.name for r in roles if r.name not in have]
+        have.update({r.name: r for r in roles if r.name in created})
+        self.markers[slug][marker] = version
+        return created
 
     async def ensure(self, slug, tenant_id, display_name):
         self.realms[slug] = tenant_id

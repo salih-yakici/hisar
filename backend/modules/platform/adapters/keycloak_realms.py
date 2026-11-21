@@ -23,7 +23,9 @@ import httpx
 from hisar_core.errors import AppError
 from hisar_core.permissions import CATALOG, SYSTEM_ROLES
 from modules.platform.adapters.keycloak_realm_groups import RealmGroupOps
+from modules.platform.adapters.keycloak_realm_roles import RealmRoleOps
 from modules.platform.adapters.keycloak_realm_users import PORTAL_CLIENT, SYSTEM_ROLE_PREFIX, realm_of
+from modules.platform.domain.roles import TenantRole
 
 log = logging.getLogger(__name__)
 ADMIN_CLIENT = "hisar-realm-admin"
@@ -71,8 +73,9 @@ def render(template: dict, values: dict[str, Any]) -> dict:
     return walk(template)
 
 
-class KeycloakRealms(RealmGroupOps):
-    """TenantRealms ve RealmGroupSync (grupların taşınması, YT2 §5.4) — `hisar-provisioner` kimliğiyle."""
+class KeycloakRealms(RealmGroupOps, RealmRoleOps):
+    """TenantRealms ve RealmGroupSync (grupların taşınması, YT2 §5.4), hazır rollerin açılışı (RS) —
+    `hisar-provisioner` kimliğiyle."""
 
     def __init__(self, client: httpx.AsyncClient, *, internal_url: str, public_url: str, template: Path,
                  sign_assertion: Callable[[dict], Awaitable[str]], portal_jwks: Callable[[], dict],
@@ -160,7 +163,11 @@ class KeycloakRealms(RealmGroupOps):
 
     async def _sync(self, rep: dict) -> list[str]:
         realm, changes = rep["realm"], []
-        await self._call("PUT", f"/realms/{realm}", json={k: v for k, v in rep.items() if k != "clients"})
+        # Realm öznitelikleri birleştirilir: şablondakiler yazılır, şablonda olmayanlar (ör. hazır rol işareti) kalır
+        current = (await self._call("GET", f"/realms/{realm}")).json().get("attributes") or {}
+        body = {k: v for k, v in rep.items() if k != "clients"}
+        body["attributes"] = {**current, **rep.get("attributes", {})}
+        await self._call("PUT", f"/realms/{realm}", json=body)
         clients = {c["clientId"]: c for c in (await self._call("GET", f"/realms/{realm}/clients")).json()}
         for wanted in rep["clients"]:
             current = clients.get(wanted["clientId"])
@@ -177,6 +184,22 @@ class KeycloakRealms(RealmGroupOps):
         changes += await self._sync_admin_client(realm)
         changes += await self._sync_profile(realm)
         return changes
+
+    async def seed_roles(self, slug: str, roles: tuple[TenantRole, ...], marker: str, version: str) -> list[str]:
+        """Hazır rolleri bir kez açar (RS): realm'de `marker` özniteliği varsa hiçbir şey yapmaz; yoksa kurumda adı
+        olmayan rolleri açar (aynı adlı kurum rolüne dokunmaz), sonra işareti yazar. Açılan rol adları döner."""
+        realm = realm_of(slug)
+        attributes = (await self._call("GET", f"/realms/{realm}")).json().get("attributes") or {}
+        if marker in attributes:
+            return []
+        existing = {r.name for r in await self.list_roles(slug)}
+        created = [r.name for r in roles if r.name not in existing]
+        for role in roles:
+            if role.name in created:
+                await self.create_role(slug, role)
+        await self._call("PUT", f"/realms/{realm}",
+                         json={"realm": realm, "attributes": {**attributes, marker: version}})
+        return created
 
     async def _sync_mappers(self, realm: str, cid: str, wanted: dict) -> list[str]:
         """İstemcinin eşleyicileri şablondakiler (adla eşlenir): eksik eklenir, şablondan çıkan silinir (ör. YT2 K7'de

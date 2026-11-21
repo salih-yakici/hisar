@@ -41,8 +41,9 @@ async def test_approve_provisions_everything(svc, world, parts):
     owner = next(iter(world.users[t.id].values()))
     # Onay e-postası etkinleşmeyle aynı transaction'da kuyrukta (H17); gönderimi bildirim işi yapar
     assert notices(world) == [("tenant_approved", str(t.id), str(owner.id))]
-    assert [a[1] for a in world.audit] == ["tenant.approved", "tenant.activated"]
+    assert [a[1] for a in world.audit] == ["tenant.approved", "tenant.default_roles_seeded", "tenant.activated"]
     assert world.audit[-1][3]["realm"] == "t-kurum"
+    assert len(realms.roles["kurum"]) == 7 and realms.markers["kurum"]["hisar.default_roles"] == "1"   # RS
 
 
 async def test_capacity_full_keeps_application_pending(svc, world):

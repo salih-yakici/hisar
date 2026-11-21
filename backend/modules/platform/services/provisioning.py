@@ -8,6 +8,7 @@ from hisar_core.limits import Limit
 from hisar_core.org_token import realm_of_slug
 from modules.platform.contract import Notice, Tenant, TenantStatus, notify_job
 from modules.platform.ports import PlatformScope, ProvisioningLock, TeamAdmin, TenantDirectory, TenantRealms
+from modules.platform.services.realm_members import seed_default_roles
 
 log = logging.getLogger(__name__)
 
@@ -121,6 +122,7 @@ class ProvisioningService:
         sonra silinir). Her adım idempotent: yarıda kalırsa resume aynı hesabı bulur; parolası olmayan hesaba
         e-posta yeniden gider (ilk gönderim düştüyse sahip parolasız kalmaz)."""
         await self._realms.ensure(slug, tenant_id, name)
+        await seed_default_roles(self._scope, self._realms, tenant_id, slug)      # RS: hazır roller (bir kez)
         for owner in owners:
             subject, needs_setup = await self._realms.ensure_user(slug, owner.email, ("rol:owner",))
             if subject != owner.subject:

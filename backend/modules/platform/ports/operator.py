@@ -45,6 +45,11 @@ class TenantRealms(Protocol):
         """Sistem rolü olan hesaplar: `sub` → rol; `roles` en yetkiliden başlar (çakışmada o kazanır)."""
         ...
 
+    async def seed_roles(self, slug: str, roles: tuple[TenantRole, ...], marker: str, version: str) -> list[str]:
+        """Hazır rolleri bir kez açar (RS): realm'de `marker` varsa hiçbir şey; yoksa kurumda adı olmayan rolleri açar
+        (aynı adlı kurum rolüne dokunmaz) ve işareti yazar. Açılan rol adları."""
+        ...
+
 
 class SsoIdentityAdmin(Protocol):
     """Kurum kimlik sağlayıcısı kurumun Keycloak realm'inde (ADR-034, YT1) — yalnızca ops-api; hepsi idempotent.

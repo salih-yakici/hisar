@@ -8,6 +8,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.permissions import expand
+from modules.platform.domain.default_roles import DEFAULT_ROLES, DEFAULT_ROLES_MARKER, DEFAULT_ROLES_VERSION
 from modules.platform.domain.sso_groups import SsoLink
 from modules.platform.ports import PlatformScope, RealmGroupSync, SsoIdentityAdmin, TenantRealms
 
@@ -28,6 +29,27 @@ class SetupEmails:
         if user is None or not await self._realms.has_user(tenant.slug, user.subject):
             raise AppError("not_found", 404, "Üye kurum realm'inde bulunamadı")
         await self._realms.send_setup_email(tenant.slug, user.subject)
+
+
+async def seed_default_roles(scope: PlatformScope, realms: TenantRealms, tenant_id: UUID, slug: str) -> list[str]:
+    """Hazır roller (RS): kurum realm'inde bir kez açılır (kurum onayı ve `kc-sync-realms`); açıldıysa denetimde.
+    Kurum sonra değiştirir ya da siler; işaret yazıldığı için eşitleme geri getirmez."""
+    created = await realms.seed_roles(slug, DEFAULT_ROLES, DEFAULT_ROLES_MARKER, DEFAULT_ROLES_VERSION)
+    if created:
+        async with scope(tenant_id) as uow:
+            await uow.audit.append("tenant.default_roles_seeded", resource=slug, actor_type="system",
+                                   detail={"roles": created, "version": DEFAULT_ROLES_VERSION})
+    return [f"hazır rol: {name}" for name in created]
+
+
+class DefaultRoles:
+    """`kc-sync-realms` için hazır rol açılışı (RS): var olan kurumlarda bir kez."""
+
+    def __init__(self, scope: PlatformScope, realms: TenantRealms) -> None:
+        self._scope, self._realms = scope, realms
+
+    async def seed(self, tenant_id: UUID, slug: str) -> list[str]:
+        return await seed_default_roles(self._scope, self._realms, tenant_id, slug)
 
 
 class RoleProjection:

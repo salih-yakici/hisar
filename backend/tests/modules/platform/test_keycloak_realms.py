@@ -4,6 +4,7 @@ import json
 import uuid
 
 import httpx
+import pytest
 
 from hisar_core.config import INFRA_DIR
 from hisar_core.permissions import CATALOG, permissions_for_role
@@ -159,3 +160,71 @@ async def test_sync_keeps_client_mappers_to_the_template():
     assert puts[0]["config"]["full.path"] == "true"
     assert ("PUT", "m3") not in calls                                                        # şablonla aynı
     assert sum(1 for m, _ in calls if m == "POST") == len(portal["protocolMappers"]) - 2     # groups, permissions var
+
+
+def _realms_with(handler):
+    async def sign(claims):
+        return "imzali"
+    return KeycloakRealms(httpx.AsyncClient(transport=httpx.MockTransport(handler)), internal_url="http://kc:8080",
+                          public_url="http://kc.test", template=TEMPLATE, sign_assertion=sign,
+                          portal_jwks=lambda: {"keys": []}, portal_url="https://portal.test",
+                          backchannel_logout="http://portal-api/bl")
+
+
+async def test_seed_roles_once_with_realm_marker():
+    """RS: işaret yoksa kurumda adı olmayan roller açılır, işaret realm özniteliklerine eklenir (var olanlar korunur);
+    işaret varsa hiçbir rol çağrısı yapılmaz."""
+    from modules.platform.domain.roles import TenantRole
+    attributes, posted, puts = {"hisar.tenant_id": "t1"}, [], []
+
+    def handler(request):
+        path, method = request.url.path, request.method
+        if path.endswith("/token"):
+            return httpx.Response(200, json={"access_token": "prov", "expires_in": 60})
+        if path == "/admin/realms/t-acme":
+            if method == "PUT":
+                puts.append(json.loads(request.content))
+                return httpx.Response(204)
+            return httpx.Response(200, json={"realm": "t-acme", "attributes": attributes})
+        if path.endswith("/clients"):
+            return httpx.Response(200, json=[{"id": "portal-id"}])
+        if path.endswith("/clients/portal-id/roles") and method == "GET":
+            return httpx.Response(200, json=[{"name": "rol:owner"}, {"name": "rol:k-var"}])
+        if path.endswith("/clients/portal-id/roles") and method == "POST":
+            posted.append(json.loads(request.content)["name"])
+            return httpx.Response(201)
+        if path.endswith("/composites") and method == "GET":
+            return httpx.Response(200, json=[])
+        return httpx.Response(200, json=[{"id": "p", "name": "conversations.chat.use"}]) if method == "GET" \
+            else httpx.Response(204)
+
+    realms = _realms_with(handler)
+    roles = (TenantRole("rol:k-var", "Var", "", frozenset({"conversations.chat.use"})),
+             TenantRole("rol:k-yeni", "Yeni", "", frozenset({"conversations.chat.use"})))
+    assert await realms.seed_roles("acme", roles, "hisar.default_roles", "1") == ["rol:k-yeni"]
+    assert posted == ["rol:k-yeni"]
+    assert puts == [{"realm": "t-acme", "attributes": {"hisar.tenant_id": "t1", "hisar.default_roles": "1"}}]
+    attributes["hisar.default_roles"] = "1"
+    posted.clear()
+    assert await realms.seed_roles("acme", roles, "hisar.default_roles", "1") == [] and posted == []
+
+
+async def test_sync_keeps_realm_attributes_not_in_template():
+    """RS: şablon eşitlemesi realm özniteliklerini birleştirir — hazır rol işareti kc-sync-realms'te kaybolmaz."""
+    puts = []
+
+    def handler(request):
+        if request.url.path.endswith("/token"):
+            return httpx.Response(200, json={"access_token": "prov", "expires_in": 60})
+        if request.url.path == "/admin/realms/t-acme":
+            if request.method == "PUT":
+                puts.append(json.loads(request.content))
+                raise RuntimeError("yeter")
+            return httpx.Response(200, json={"attributes": {"hisar.default_roles": "1", "hisar.tenant_id": "eski"}})
+        return httpx.Response(404)
+
+    realms = _realms_with(handler)
+    tid = uuid.uuid4()
+    with pytest.raises(RuntimeError):                    # PUT'tan sonrası bu testin konusu değil
+        await realms._sync(realms.desired("acme", tid, "Acme"))
+    assert puts[0]["attributes"] == {"hisar.default_roles": "1", "hisar.tenant_id": str(tid)}
