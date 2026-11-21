@@ -1,6 +1,6 @@
 # EG — Erişim geçmişi: verilen ve alınan yetkilerin izi
 
-**Durum: uygulanıyor; onay TL, 2026-11-22: "Başla".** TL (2026-11-22): "şimdi sadece rol ve yetkiye odaklanalım, burada geçmişi tutmak
+**Durum: yapıldı (adım 1–4, 2026-11-22); onay TL, 2026-11-22: "Başla".** TL (2026-11-22): "şimdi sadece rol ve yetkiye odaklanalım, burada geçmişi tutmak
 lazım verilen alınan yetkileri" → öneri (etkin izin farkı tek noktadan, SSO grup değişikliği, ekran) → "Uygundur".
 
 ## 1. Bugün
@@ -74,3 +74,13 @@ görünür, izin farkı olmadan).
 
 ruff, pytest (pipefail), tsc -b, eslint, prettier, vitest; tarayıcıda (yerel demo kurumu: rol ver / al, gruba ekle,
 eşitleme) ekran görüntüsü. E2E yalnızca TL isterse. Sunucuda göç, kısıt, Keycloak değişikliği yok.
+
+## 7. Uygulamadaki sapmalar
+
+- **Süzgeçler sayfa içi durumda** (§3'te "URL'de, `nuqs`"): projede `nuqs` kullanılmıyor (yığında yok); Ayarlar
+  sayfasının arama şeması bölümü taşıyor. Süzgeç bağlantıyla paylaşılamaz; gerekirse ayrı iş.
+- **Denetim portu ayrı dosyada** (`ports/audit.py`): `ports/core.py` 400 satır sınırındaydı.
+- **Ortak parçalar `lib/access-history` ve `components/shared`**: özellikler birbirini içe aktarmaz (mimari testi);
+  Ayarlar (access) ve kişi ayrıntısı (users) ikisi de kullanır.
+- **Traefik izin listesi**: yeni uç `infra/traefik/dynamic.yml`'e eklendi (proxy testi).
+

@@ -324,6 +324,7 @@ Ayrıntı `docs/planlar/SG.md`, `SG-F1.md`, `SG-F2.md`, `YT.md`; etkileşimli ha
   - **İzin modeli:** `modül.kaynak.eylem` kataloğu (YT3'te `knowledge.collections.delete` eklendi), yönetme okumayı kapsar; uç düzeyi kapı (erişim haritası,
     kapalı varsayılan); kod ve arayüz rol adına değil izne bakar; etkin izinler `users.permissions` izdüşümünde.
     Hazır roller (RS): yedi kurum rolü her kurumda bir kez açılır (realm işareti `hisar.default_roles`), sonra kurumun.
+    Erişim geçmişi (EG): etkin izin / grup farkı izdüşüm yazımında `audit_log`'a (`user.access_changed`), tek noktadan.
   - **Kurum belirteci:** portal oturumu kurum realm'inde standart belirteç değişimiyle `hisar-internal` hedef kitleli,
     5 dk'lık belirtece çevrilir (yenileme belirteci Redis'te kasayla şifreli). agent-service, rag-service ve
     voice-service portal kullanıcısının kişisini, gruplarını ve izinlerini anahtardan değil bu belirteçten okur.
@@ -340,6 +341,7 @@ Ayrıntı `docs/planlar/SG.md`, `SG-F1.md`, `SG-F2.md`, `YT.md`; etkileşimli ha
 
 | Commit | Ne | Nereye dokundu |
 |---|---|---|
+| EG (2026-11-22) | **Erişim geçmişi**: izdüşüm yazımında etkin izin / grup farkı `user.access_changed` (rol / grup işlemleri, giriş, SSO, eşitleme); Ayarlar › Erişim geçmişi, kişinin Geçmiş sekmesi | platform (access_history, record_access, PgAuditLog.history, ports/audit), portal `/settings/access-history`, ön yüz `lib/access-history`, traefik |
 | RS (2026-11-21) | **Hazır roller**: yedi kurum rolü her kurumda bir kez (onay, `kc-sync-realms`), realm işaretiyle; kurum değiştirir / siler | platform (default_roles, KeycloakRealms.seed_roles, provisioning, realms-sync) |
 | YT3 (2026-11-21) | **Kaynak düzeyinde yetki** (YT3 planı): dört kademe (asistan, koleksiyon), kullanır grubu (kurulu ajan, bağlantı, ses), grup ağacı, SSO öznitelik kuralı, vitrin şeması, iki aşamalı silme (arşiv, etki, Silinenler, süpürücü, dört göz `resource_delete`), harness araç süzgeci, göç 0104–0105 | hisar_core (resource_access), platform (gruplar, SSO), studio, knowledge, connections, marketplace, voice, harness, portal uçları, ön yüz (`features/access`, Erişim paneli) |
 | YT2 (2026-11-20) | **Kurum rolleri, gruplar, gruba rol, SSO grup eşlemesi** (ADR-092): Keycloak tek kaynak (bileşik rol, realm grubu, IdP eşleyicisi), Ayarlar › Roller / Gruplar, kişinin Erişim sekmesi ("neden yetkili"), `kc-sync-realms` taşımaları | platform (RolesService, GroupsService, Keycloak adaptörleri), portal uçları `/settings/*`, ön yüz `features/access`, Keycloak şablonu |

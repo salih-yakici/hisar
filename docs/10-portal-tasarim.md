@@ -456,6 +456,12 @@ Kaynak Keycloak (kurum realm'i); ekranlar `features/access/`. Her değişiklikte
   rol, grup üzerinden (grup adıyla) ya da realm'in varsayılan rolü; kapsanan izinde kapsayan izin. **Kaynaklar**
   (YT3): grupları üzerinden açılmış asistan, koleksiyon, kurulu ajan, bağlantı ve ses; kademe (kullanır / görür /
   düzenler / siler) ve "<grup> grubu üzerinden". Herkese açık kaynaklar ve modül izniyle gelen erişim listelenmez.
+- **Erişim geçmişi** (EG; Ayarlar › Erişim geçmişi ve kişinin **Geçmiş** sekmesi, `platform.roles.view`): rol ve
+  yetki olayları yeniden eskiye, okunur cümleyle ("Ayşe, Mehmet kişisine Asistan tasarımcısı rolünü verdi"), sağda
+  "+N izin / −M izin"; **Ayrıntı** kazanılan / kaybedilen izin, grup ve rol adlarını açar. Süzgeç kişi, rol, grup,
+  başlangıç tarihi (sayfa içi durum); "Daha fazla" imleçli. Erişim farkı satırında neden (rol verildi, girişte fark,
+  kurumsal girişte fark, eşitleme …). Ortak bileşen `components/shared/access-history-list.tsx`, veri
+  `lib/access-history/`.
 - **Grup seçici** (`components/shared/group-picker.tsx`, bütün kademe alanlarında): kurumun gruplarından seç ya da
   yolu yaz; Ayarlar › Gruplar'da olmayan yol için "grup açılana kadar kimseyi kapsamaz" uyarısı; liste başına sınır
   kurumun `resource_groups_max`'ı (`/tenants/me`).

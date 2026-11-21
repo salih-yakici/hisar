@@ -176,6 +176,11 @@ Rol, grup ve üyelik kurumun Keycloak realm'inde; uygulamada `users.role` / `use
 izdüşüm. Ayrıntı ANAYASA §7.18, uçlar docs/03.
 
 - **Modül izni** (`*.manage`, `*.delete`, `content.view_all` …): rolle gelir, kurumun **bütün** kaynaklarını kapsar.
+- **Erişim geçmişi** (EG, TL 2026-11-22): verilen / alınan yetkilerin izi merkezi denetim kaydında (`audit_log`).
+  "Kim ne yaptı" olaylarına (`role.granted`, `group.member_added` …) ek olarak kişinin etkin izin / grup farkı
+  `user.access_changed`: rol / grup işlemleri, davet, kişi güncelleme, giriş (SSO eşleyicisi ve Keycloak konsolundaki
+  elle değişiklik ilk girişte yakalanır) ve `kc-sync-realms` eşitlemesi. Okuma Ayarlar › Erişim geçmişi ve kişinin
+  Geçmiş sekmesi (`GET /settings/access-history`). Saklama süresi ve kurcalanma kanıtı ayrı karar.
 - **Hazır roller** (RS, TL 2026-11-21): her kurumda bir kez açılan yedi kurum rolü (`rol:k-<anahtar>`) — asistan
   tasarımcısı, ses editörü, bilgi tabanı yöneticisi, entegrasyon yöneticisi, kalite sorumlusu, görev operatörü,
   denetçi (salt okunur). Tanım `modules/platform/domain/default_roles.py`; silme, sahiplik ve `view_all` yok, sohbet

@@ -567,6 +567,7 @@ Yazılan olaylar (security Z12):
 | `user.invited` / `user.updated` / `user.removed` | Kullanıcı yönetimi; `user.updated` eski rolü `detail.from_role` (Y11) | işlemi yapan (`detail.by` da) |
 | `role.created` / `role.updated` / `role.deleted` / `role.granted` / `role.revoked` | Kurum rolü (YT2; Keycloak'ta bileşik rol; izin listesi, atama sayısı — `detail.by`) | işlemi yapan |
 | `group.created` / `group.deleted` / `group.member_added` / `group.member_removed` / `group.roles_set` / `group.sso_set` | Kurum grubu (YT2; Keycloak realm grubu; eklenen / çıkarılan rol, SSO eşlemesinde değer sayısı — değer yok) | işlemi yapan |
+| `user.access_changed` | Kişinin etkin izinleri ya da grupları değişti (EG): izdüşüm yazımında eski / yeni farkı, aynı işlemde — `detail.cause` tetikleyen olay ya da `login` / `sso_login` / `reconcile`, `by`, `via` (rol / grup), `permissions_added|removed`, `groups_added|removed`; fark yoksa kayıt yok. `resource` etkilenen kişi | işlemi yapan (sistemse boş) |
 | `user.role_reconciled` | `users.role` izdüşümü Keycloak'taki sistem rolüne göre düzeltildi (`kc-sync-realms`; YT1; izin farkı rapora yazılır, denetime değil) | sistem |
 | `api_key.created` / `api_key.deleted` | Anahtar yönetimi | işlemi yapan (`detail.by` da) |
 | `task.result_emailed` | Görev sonucu sahibine e-postayla gitti (`run_id`, `chars`; metin yok, TB3) | — |
