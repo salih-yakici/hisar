@@ -309,7 +309,8 @@ Ayrıntı `docs/planlar/SG.md`, `SG-F1.md`, `SG-F2.md`, `YT.md`; etkileşimli ha
     yükleme tatbikatı). Servis başına AppRole kimliği, `vault` ağına bağlı.
   - **Sırlar:** Uygulama sırları yalnızca kasada (`hisar/shared`, `make secret-rotate`), servis sırları servis
     başına yolda. İç belirteçler çağıran-çağrılan çifti başına, döndürmede eski değer bir süre geçerli
-    (`make secret-rotate` → `make secret-retire`).
+    (`make secret-rotate` → `make secret-retire`). Kasaya kendisi gitmeyen voice-agent ve watermark sırlarını kasa
+    okuyucu yan konteynerden (`secrets-<servis>`, backend imajı) bellekteki birimde dosya olarak alır (DZ3 C8).
   - **Veritabanı:** Servis başına kalıcı kullanıcı `hisar_svc_*` (parolası kasada, 24 saatte bir döndürülür; SR),
     yalnızca sürecin modül rolleri (`hisar_m_*`, koddan türetilir). `hisar_app` girişsiz.
   - **Şifreleme:** Transit'te (anahtar uygulamaya girmez; webhook sırrı ve Redis'teki sohbet anahtarı dahil).
@@ -348,6 +349,7 @@ Ayrıntı `docs/planlar/SG.md`, `SG-F1.md`, `SG-F2.md`, `YT.md`; etkileşimli ha
 
 | Commit | Ne | Nereye dokundu |
 |---|---|---|
+| DZ3 C8–C9 (2026-11-23) | **Sırlar kasaya, sabit sürümler, CI güvenlik taraması**: voice-agent / watermark sırları kasa okuyucu yan konteynerden (tmpfs, `<ALAN>_FILE`); voxcpm özetli kilit, dcgm `etiket@özet`, tek Python özeti, doğrudan import edilen geçişli paketler açık bağımlılık; CI'da pip-audit (üç kilit, istisna dosyası) ve npm audit, gecelik Trivy | hisar_core (vault_files), infra (compose, services.toml, gpu/voxcpm, security), .github/workflows |
 | DZ2 (2026-11-23) | **Koruma testleri ve kod standardı** (ADR-094): domain / services açık listesi, `apps/` alt katmanları, süreç listesi `apps/*/main.py`'den; ruff kod standardı kuralları (kapsam `evals/`, `infra/`), backend S2–S12, pyright (`tools/pyright/`, tek kapı `test_type_checking.py`), ön yüz katman ve S1–S17 kuralları; taban listeleri tam eşitlikle, izin listeleri ADR-094 eklerinde | backend `tests/` (mimari, kod standardı, tür), `pyproject.toml`, `tools/pyright`, CI, ön yüz `architecture.test.ts` / `code-standard.test.ts` / `src/baselines/`, ANAYASA §4 / §4.2 / §15 |
 | EG (2026-11-22) | **Erişim geçmişi**: izdüşüm yazımında etkin izin / grup farkı `user.access_changed` (rol / grup işlemleri, giriş, SSO, eşitleme); Ayarlar › Erişim geçmişi, kişinin Geçmiş sekmesi | platform (access_history, record_access, PgAuditLog.history, ports/audit), portal `/settings/access-history`, ön yüz `lib/access-history`, traefik |
 | SR (2026-11-22) | **Veritabanı kimliği sabit rol** (ADR-091 eki): servis başına kalıcı `hisar_svc_*`, kasa parolayı döndürür (24 sa); geçici kullanıcının saatlik silinmesi ve `permission denied for schema dbos` döngüsü kalktı | platform (hisar_core), infra |
