@@ -42,6 +42,15 @@ const searchSchema = z.object({
     .optional()
     .catch(undefined),
   q: z.string().max(100).optional().catch(undefined),
+  // Erişim geçmişi süzgeçleri (EG): bağlantıyla paylaşılır
+  historyUser: z.string().uuid().optional().catch(undefined),
+  historyRole: z.string().max(40).optional().catch(undefined),
+  historyGroup: z.string().max(200).optional().catch(undefined),
+  historySince: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional()
+    .catch(undefined),
 })
 
 export const Route = createFileRoute("/_app/settings")({
@@ -172,6 +181,8 @@ function SettingsPage() {
 
 function Section({ section, perms, email }: { section: SettingsSection; perms: readonly string[]; email: string }) {
   const { t } = useTranslation()
+  const history = Route.useSearch()
+  const navigate = useNavigate({ from: Route.fullPath })
   const allowed = (perm: Perm) => perms.includes(perm)
   const links = SETTINGS.filter((e) => e.section === section && e.to && visibleTo(e, perms))
   let body: ReactNode = null
@@ -225,7 +236,26 @@ function Section({ section, perms, email }: { section: SettingsSection; perms: r
   else if (section === "access-history" && allowed("platform.roles.view"))
     body = (
       <Anchor id="tenant-access-history">
-        <AccessHistoryPanel />
+        <AccessHistoryPanel
+          filters={{
+            user: history.historyUser,
+            role: history.historyRole,
+            group: history.historyGroup,
+            since: history.historySince,
+          }}
+          onFilters={(f) =>
+            void navigate({
+              search: (s) => ({
+                ...s,
+                historyUser: f.user,
+                historyRole: f.role,
+                historyGroup: f.group,
+                historySince: f.since,
+              }),
+              replace: true,
+            })
+          }
+        />
       </Anchor>
     )
   else if (section === "groups" && allowed("platform.users.view"))

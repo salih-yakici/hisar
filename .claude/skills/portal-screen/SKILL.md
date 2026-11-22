@@ -28,7 +28,8 @@ rastgele örnek arama — DNA dosyası ve llms.txt yeterli.
 birleştir. Yeni bağımlılık eklemek son çare ve gerekçe ister.
 
 **Veri.** Sunucu durumu TanStack Query, yerel durum `useState`. Liste ekranlarında
-URL durumu `nuqs` ile (arama, filtre, sayfa) — kullanıcı linki paylaşabilsin.
+URL durumu TanStack Router arama parametreleriyle (`validateSearch` + zod; arama, filtre, sayfa) — kullanıcı
+linki paylaşabilsin. Yığında olmayan kütüphane plana yazılmaz, TL'ye sorulur.
 
 **Form.** react-hook-form + zod. Şema backend Pydantic modeliyle hizalı.
 

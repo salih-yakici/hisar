@@ -12,7 +12,7 @@ description: React portal arayüzü. Ekran, form, tablo, durum yönetimi işleri
 
 ## Yığın
 React 19, TypeScript, Vite, TanStack Router, TanStack Query, TanStack Table,
-shadcn/ui (Tailwind + Radix/Base UI), react-hook-form + zod, Recharts, nuqs, Sonner.
+shadcn/ui (Tailwind + Radix/Base UI), react-hook-form + zod, Recharts, Sonner; URL durumu TanStack Router arama parametreleri.
 
 **Layout kabuğu:** `satnaing/shadcn-admin` (MIT, Vite + TanStack Router) referans
 alınır — kenar çubuğu, başlık, komut paleti. Ekranlar kendimiz yazılır.

@@ -50,7 +50,7 @@ güncelleme, davet, giriş, eşitleme) bu satırı yazıyor. Yazımdan önce esk
   (kurum başına kayıt az; büyürse ayrı iş).
 - **Portal:** Ayarlar › **Erişim geçmişi** (yeni bölüm, `platform.roles.view`): tarih, kim, kime, ne (Türkçe cümle:
   "Ayşe, Mehmet'e Asistan tasarımcısı rolünü verdi — +8 izin"), açılınca izin / grup farkı; süzgeç kişi, rol, grup,
-  tarih (URL'de, `nuqs`); dört durum (iskelet, boş, hata, dolu); daha fazla yükle. Kişinin **Erişim** sekmesine
+  tarih (URL'de, TanStack Router arama parametreleri); dört durum (iskelet, boş, hata, dolu); daha fazla yükle. Kişinin **Erişim** sekmesine
   "Geçmiş" listesi (aynı uç, `user=`). Masaüstü + mobil ekran görüntüsü.
 
 ## 4. Adımlar (adım başı commit)
@@ -77,8 +77,11 @@ eşitleme) ekran görüntüsü. E2E yalnızca TL isterse. Sunucuda göç, kısı
 
 ## 7. Uygulamadaki sapmalar
 
-- **Süzgeçler sayfa içi durumda** (§3'te "URL'de, `nuqs`"): projede `nuqs` kullanılmıyor (yığında yok); Ayarlar
-  sayfasının arama şeması bölümü taşıyor. Süzgeç bağlantıyla paylaşılamaz; gerekirse ayrı iş.
+- **Süzgeçler TanStack Router arama parametrelerinde** (§3'te "URL'de, `nuqs`"): `nuqs` yığında yok, plana yanlışlıkla
+  yazılmıştı; ilk uygulamada süzgeçler TL'ye sorulmadan sayfa içi duruma alındı, TL (2026-11-22): "nuqs'u kaldır. Bir
+  daha kafana göre kütüphane ekleme. Tanstack ile yap" — Ayarlar rotasının `validateSearch` şemasında
+  `historyUser|historyRole|historyGroup|historySince`; docs/10, portal-screen skill'i ve frontend rolündeki `nuqs`
+  satırları düzeltildi.
 - **Denetim portu ayrı dosyada** (`ports/audit.py`): `ports/core.py` 400 satır sınırındaydı.
 - **Ortak parçalar `lib/access-history` ve `components/shared`**: özellikler birbirini içe aktarmaz (mimari testi);
   Ayarlar (access) ve kişi ayrıntısı (users) ikisi de kullanır.

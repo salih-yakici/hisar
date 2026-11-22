@@ -14,7 +14,7 @@ açılmaz; portal onun API'sini çağırır ve kendi yüzünü gösterir.
 | Tablo | TanStack Table |
 | Form | react-hook-form + zod |
 | Grafik | Recharts |
-| URL durumu | nuqs |
+| URL durumu | TanStack Router arama parametreleri (`validateSearch` + zod) |
 | Bildirim | Sonner |
 | Yazı tipi | @fontsource (Inter, JetBrains Mono) — kendi sunucumuzdan; Google Fonts'a kullanıcı IP'si gitmez (ADR-005, KVKK) |
 | API tipleri | openapi-typescript — portal-api `openapi.json`'dan üretilir, elle yazılmaz |

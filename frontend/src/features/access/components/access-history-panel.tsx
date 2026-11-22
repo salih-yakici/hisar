@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { AccessHistoryList } from "@/components/shared/access-history-list"
@@ -13,14 +12,20 @@ import { useAccessUsers, useGroups, useRoles } from "../hooks/use-access"
  * Ayarlar › Erişim geçmişi (EG): kim kime hangi rolü / grubu verdi, kişinin etkin erişimi nasıl değişti (giriş ve
  * eşitlemede yakalanan farklar dahil). Kaynak merkezi denetim kaydı; okuma `platform.roles.view`.
  */
-export function AccessHistoryPanel() {
+export function AccessHistoryPanel({
+  filters,
+  onFilters,
+}: {
+  /** Süzgeçler rotanın arama parametrelerinde (TanStack Router): bağlantıyla paylaşılır, yenilemede kalır */
+  filters: AccessHistoryFilters
+  onFilters: (filters: AccessHistoryFilters) => void
+}) {
   const { t } = useTranslation()
-  const [filters, setFilters] = useState<AccessHistoryFilters>({})
   const users = useAccessUsers()
   const roles = useRoles()
   const groups = useGroups()
   const set = (key: keyof AccessHistoryFilters) => (value: string) =>
-    setFilters((f) => ({ ...f, [key]: value || undefined }))
+    onFilters({ ...filters, [key]: value || undefined })
   const roleName = (key: string) => roles.data?.find((r) => r.key === key)?.display_name
 
   return (
