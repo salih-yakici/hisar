@@ -3,7 +3,8 @@
 **Durum: sürüm 6 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN:
 `docs/denetim/2026-11-22-dz4-tasarim.md`, `docs/denetim/2026-11-22-dz4-v2-tasarim.md`; sürüm 3 @ dce8a99a ŞARTLI UYGUN:
 `docs/denetim/2026-11-22-dz4-v3-tasarim.md`; sürüm 4 @ 4d9ad785 UYGUN, `-dz4-v4-tasarim.md`, sürüm 5 @ 8f308a37
-ŞARTLI UYGUN ve sürüm 4 kararını düşürdü: `-dz4-v5-tasarim.md`).
+ŞARTLI UYGUN ve sürüm 4 kararını düşürdü: `-dz4-v5-tasarim.md`; sürüm 6 @ d0907573 ŞARTLI UYGUN:
+`-dz4-v6-tasarim.md`).
 TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ." TL kararları
 (2026-11-22; §H'deki önerilerin hepsi): K1 hata kodu tablosu ve 502/503/504 kuralı önerildiği gibi (browser_disabled
 503 ayrılır, sandbox_unavailable 502, speech_disabled 503 / speech_unavailable 502, sso_url_not_public ayrı,
@@ -346,11 +347,15 @@ parametresine geçer; `limits()` bağlam yöneticisi kalkar.
        jobs drain`. Konteyner ops-api'nin ağını, AppRole'ünü ve kasa kimliğini kullanır. İki aşamalı dağıtım
        (önce komut, sonra dönüşüm) seçilmedi (uygulayanın seçimi, plan onayında TL'ye gösterilir).
      - **Paylaşılan etiket geri alınır (v3 bulgu 1, yol b):** dokuz backend servisi `hisar-backend:local`
-       etiketini paylaşır; `dc build ops-api` bu etiketi yeni imaja taşır. Build'den önce eski imaj kimliği
-       (`docker image inspect --format '{{.Id}}' hisar-backend:local`) durum dosyasına yazılır; `drain_restore`
+       etiketini paylaşır; `dc build ops-api` bu etiketi yeni imaja taşır. Eski imaj kimliği için **tek kayıt:** güncellemede ilk derlemeden (DZ5 12a-1 madde 1'deki
+       `dc --profile app build` ya da bu adımdaki `dc build ops-api`, hangisi önceyse) **önce bir kez**
+       `docker image inspect --format '{{.Id}}' hisar-backend:local` ortak durum dosyasına (`infra/.drain-state.json`)
+       yazılır; sonraki derlemeler bu kaydın üzerine yazmaz (DZ4 sürüm 6 kaydı); `drain_restore`
        başarısız yolda `docker tag <eski kimlik> hisar-backend:local` ile etiketi geri alır. Böylece sonraki
        `compose up` (`make up-app-nobuild`, elle yeniden yaratma, `sandbox-image` içindeki `docker save`) boşaltma
        olmadan yeni kodu devreye almaz. Etiket yalnızca boşaltma başarılı olunca `make up-app` ile yeni kodda kalır.
+       `tests/test_update_plan.py`: `PLAN_DRAIN=1` yolunda boşaltma başarısız kılınır; `docker tag` argümanı
+       `dc --profile app build`'den önce okunan kimliktir.
      - **Hata dalı (v2 bulgu 1-b):** adım bir `trap` içinde koşar:
        `trap 'drain_restore' ERR EXIT` (adım bitince kaldırılır). `drain_restore` her koşulda çalışır: süre dolması,
        bilinmeyen alt komut, bağlantı hatası, `set -e` çıkışı, Ctrl-C. Durum dosyası varsa zamanlamaları

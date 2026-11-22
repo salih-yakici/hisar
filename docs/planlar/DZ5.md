@@ -1,10 +1,10 @@
 # DZ5 — Düzenli denetim düzeltmeleri, 5. dalga: ön yüz kod düzeni (token, paylaşılan bileşen, tip, tekrar)
 
-**Durum: sürüm 7 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN;
+**Durum: sürüm 8 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN;
 `docs/denetim/2026-11-22-dz5-tasarim.md`, `docs/denetim/2026-11-22-dz5-v2-tasarim.md`; sürüm 3 @ acad9a07 ve sürüm 4 @
 e590580a ŞARTLI UYGUN: `-dz5-v3-tasarim.md`, `-dz5-v4-tasarim.md`; sürüm 5 @ 8f308a37 UYGUN, ardından DZ4 sürüm 5
 kaydına göre Traefik gerekçesi düzeltildi ve boşaltmanın pencereyi açtığı yazıldı; sürüm 6 @ d0907573 ŞARTLI UYGUN:
-`-dz5-v6-tasarim.md`). TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ." TL kararları
+`-dz5-v6-tasarim.md`; sürüm 7 @ dea2f45b, DZ4 sürüm 6 kaydına göre tek imaj kaydı). TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ." TL kararları
 (2026-11-22): Türkçe depolama anahtarları ve URL değerleri için geçiş kodu yazılmaz, bir kez sıfırlanır (tema / dil
 tercihi bir kez varsayılana döner, eski URL varsayılan sekmeye düşer; §15 kaydı gerekmez, docs/10'a not);
 `@tanstack/react-table` eklenir. TL kararları (2026-11-22, ikinci tur): K1 `cn` için Vite
@@ -411,10 +411,13 @@ Yeni bağımlılık: yalnızca `@tanstack/react-table` **9.3.1** (TL 2026-11-22 
            `up-app` sandbox imajını ve küme adımlarını da içerir — `up-app-nobuild` bunları atlardı) → Traefik
            açılır; boşaltma da yapıldıysa zamanlamalar DZ4'teki gibi sürdürülür. Bakım yolunda normal "Uygulama"
            adımı ayrıca çalışmaz (açılış bu maddedir).
-        5. **Hata dalı (denetmen sürüm 3 kaydı, bulgu 1-b):** 1. maddeden önce eski imaj kimliği
-           (`docker image inspect --format '{{.Id}}' hisar-backend:local`) durum dosyasına yazılır.
-           - Durdurmadan (3. madde) önceki hatada hiçbir şey değişmez; DZ4'ün boşaltma geri yüklemesi kendi kapsamında
-             çalışır (etiket, Traefik, zamanlamalar).
+        5. **Hata dalı (denetmen sürüm 3 kaydı, bulgu 1-b):** eski imaj kimliği DZ4 adım 9'daki **tek kayıttan**
+           gelir: 1. maddeden önce bir kez ortak durum dosyasına (`infra/.drain-state.json`) yazılır, sonraki
+           derlemeler üzerine yazmaz (DZ4 sürüm 6 kaydı).
+           - Durdurmadan (3. madde) önceki hatada (1. maddedeki derleme etiketi zaten değiştirmiştir) etiket bu tek
+             kayda geri alınır; boşaltma yolundaysa DZ4'ün `drain_restore`'u aynı kaydı kullanır ve Traefik ile
+             zamanlamaları da geri açar; boşaltma yoksa yalnızca etiket geri alınır (servisler eski kodla çalışmayı
+             sürdürür).
            - Durdurmadan sonraki her hatada (yedek, göç, açılış) `maintenance_restore` çalışır: etiket
              `docker tag <eski kimlik> hisar-backend:local` ile geri alınır, ardından `dc --profile app stop` ile
              servisler **kapalı tutulur** (Traefik de app profilinde; `make up-app`'in `compose up` kısmı geçip sandbox
@@ -426,8 +429,11 @@ Yeni bağımlılık: yalnızca `@tanstack/react-table` **9.3.1** (TL 2026-11-22 
              kurulmaz); 4. madde başarıyla bitince kaldırılır.
       - Süren DBOS iş akışları durdurmada kesilir, açılışta yeni kodla kurtarılır. DZ5 sınıf / iş akışı adı
         değiştirmez; adı değiştiren bir iş varsa boşaltma (DZ4) zaten aynı güncellemede önce çalışır.
-      - **Test (sıra):** sahte `dc` / `make` çağrı günlüğüyle: `dc stop traefik` ile `make up-app` arasında
-        `dc start traefik` ya da `make up` yok; `bao-bootstrap` `up-app`'ten önce; pencere `make up`'tan sonra.
+      - **Test (sıra):** sahte `dc` / `make` çağrı günlüğüyle (DZ4 adım 9 ile aynı ölçüt): `make up-app`'ten önce
+        `dc --profile app stop` var; Traefik'i başlatan ilk çağrı (`make up-app` dahil) uygulama servisleri
+        durdurulduktan sonra; `dc stop traefik` ile `make up-app` arasında `dc start traefik` ya da `make up` yok;
+        `bao-bootstrap` `up-app`'ten önce; durdurma öncesi hatada `docker tag` argümanı 1. maddeden önce okunan
+        kimlik.
       - **Test:** `backend/tests/test_update_plan.py`: işaret dosyası değişince `PLAN_MAINTENANCE=1`, değişmeyince 0;
         `--clean`'de atlandığı; sahte `dc` / `make` / `docker` ile yedek hatası verdirildiğinde `dc start traefik` ve
         `resume-schedules` çağrılmaz, `docker tag <eski kimlik>` çağrılır, çıkış ≠ 0; aynı ölçüm "`make up-app` hata
