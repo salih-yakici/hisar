@@ -1,6 +1,6 @@
 # DZ5 — Düzenli denetim düzeltmeleri, 5. dalga: ön yüz kod düzeni (token, paylaşılan bileşen, tip, tekrar)
 
-**Durum: sürüm 3 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN;
+**Durum: sürüm 4 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN;
 `docs/denetim/2026-11-22-dz5-tasarim.md`, `docs/denetim/2026-11-22-dz5-v2-tasarim.md`). TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ." TL kararları
 (2026-11-22): Türkçe depolama anahtarları ve URL değerleri için geçiş kodu yazılmaz, bir kez sıfırlanır (tema / dil
 tercihi bir kez varsayılana döner, eski URL varsayılan sekmeye düşer; §15 kaydı gerekmez, docs/10'a not);
@@ -395,16 +395,30 @@ Yeni bağımlılık: yalnızca `@tanstack/react-table` **9.3.1** (TL 2026-11-22 
         3. "Bakım penceresi" adımı: Traefik kapalı değilse `dc stop traefik`; ardından `dc --profile app stop`
            (portal-api, ops-api, işçiler, voice-agent …; Postgres, Redis, Keycloak, OpenBao açık kalır).
            "Uygulama servisleri durdu; göç eski kod çalışmadan uygulanacak" yazılır.
-        4. Yedek → `make migrate` → `make up-app-nobuild` (1. maddede derlenen yeni kod) → Traefik açılır;
-           boşaltma da yapıldıysa zamanlamalar DZ4'teki gibi sürdürülür.
-        5. Göç hata verirse betik durur, servisler kapalı kalır ve "geri alma: docs/08 › Geri alma" yazılır
-           (downgrade + önceki imaj, yine pencere içinde).
+        4. Yedek → `make migrate` → `make up-app` (1. maddedeki imajlar önbellekten gelir, pencereyi uzatmaz;
+           `up-app` sandbox imajını ve küme adımlarını da içerir — `up-app-nobuild` bunları atlardı) → Traefik
+           açılır; boşaltma da yapıldıysa zamanlamalar DZ4'teki gibi sürdürülür. Bakım yolunda normal "Uygulama"
+           adımı ayrıca çalışmaz (açılış bu maddedir).
+        5. **Hata dalı (denetmen sürüm 3 kaydı, bulgu 1-b):** 1. maddeden önce eski imaj kimliği
+           (`docker image inspect --format '{{.Id}}' hisar-backend:local`) durum dosyasına yazılır.
+           - Durdurmadan (3. madde) önceki hatada hiçbir şey değişmez; DZ4'ün boşaltma geri yüklemesi kendi kapsamında
+             çalışır (etiket, Traefik, zamanlamalar).
+           - Durdurmadan sonraki her hatada (yedek, göç, açılış) `maintenance_restore` çalışır: etiket
+             `docker tag <eski kimlik> hisar-backend:local` ile geri alınır, servisler **kapalı kalır**, Traefik ve
+             zamanlamalar **açılmaz** (yarım göçlü veritabanında iş yürümesin), "geri alma: docs/08 › Geri alma"
+             yazılır (downgrade + önceki imaj, yine pencere içinde).
+           - `trap` sırası: 3. maddeden itibaren `trap 'maintenance_restore' ERR EXIT` DZ4'ün boşaltma `trap`'inin
+             yerini alır (boşaltma o noktada başarıyla bitmiştir; DZ4'ün `up-app` sonrası ikinci `trap`'i bu yolda
+             kurulmaz); 4. madde başarıyla bitince kaldırılır.
       - Süren DBOS iş akışları durdurmada kesilir, açılışta yeni kodla kurtarılır. DZ5 sınıf / iş akışı adı
         değiştirmez; adı değiştiren bir iş varsa boşaltma (DZ4) zaten aynı güncellemede önce çalışır.
       - **Test:** `backend/tests/test_update_plan.py`: işaret dosyası değişince `PLAN_MAINTENANCE=1`, değişmeyince 0;
-        `--clean`'de atlandığı. `bash -n update.sh`; yerelde `update.sh` kuru akışıyla adım sırası.
+        `--clean`'de atlandığı; sahte `dc` / `make` / `docker` ile yedek hatası verdirildiğinde `dc start traefik` ve
+        `resume-schedules` çağrılmaz, `docker tag <eski kimlik>` çağrılır, çıkış ≠ 0; durdurmadan önceki hatada
+        `dc --profile app stop` çağrılmamıştır. `bash -n update.sh`; yerelde `update.sh` kuru akışıyla adım sırası.
       - **Belge:** docs/08 › Dağıtım akışı ve › Geri alma: bakım penceresi adımı, ne zaman açıldığı (işaret dosyası),
-        süre (derleme hariç: durdurma + yedek + göç + açılış), kullanıcıya etkisi (portal ve ops erişilemez);
+        süre (derleme hariç: durdurma + yedek + göç + açılış), kullanıcıya etkisi (`dc stop traefik` dış girişin hepsini kapatır: portal, ops, Keycloak giriş sayfaları,
+        genel `/v1` API ve gömülü sohbet erişilemez);
         docs/16 "Sürüm yükseltme".
     - **12a-2 — yalnızca portal / ops API değerleri (bu planda):**
       - Koruma kuralı türü `"kelime" | "kalip"` → `"keyword" | "pattern"`. Yerleri:
