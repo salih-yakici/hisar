@@ -249,6 +249,9 @@ make gpu-models-up m="voxcpm2"              && sleep 120 && make gpu-ps   # ilk 
 make gpu-ps
 ```
 Her adımda `make gpu-ps` servisin durumunu (`starting` → `healthy`) ve GPU bellek kullanımını gösterir.
+voxcpm imajının paketleri özetli kilitten kurulur (`infra/gpu/voxcpm/requirements.txt`, DZ3 C8): taban imaj ya da
+`requirements.in` değişince `infra/gpu/voxcpm/lock.sh` (Docker + uv; taban imajın kurulu paketleri kısıt) yeniden
+koşulur, üç dosya birlikte commit edilir. Yeniden derleme paket indirir: çıkış erişimi açıkken.
 Ana modelin ilk açılışı 5–10 dk sürer (ağırlık yükleme + CUDA graph derleme); logda
 `Application startup complete` görünce hazır.
 

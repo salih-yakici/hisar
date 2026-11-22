@@ -51,11 +51,34 @@ def test_floating_pattern_catches_channel_suffixes():
     assert not FLOATING.search("x/y:1.2.3@sha256:" + "0" * 64)
 
 
-@pytest.mark.parametrize("dockerfile", ["backend/Dockerfile", "frontend/Dockerfile", "infra/sandbox/Dockerfile",
-                                        "infra/sandbox/browser/Dockerfile", "infra/watermark/Dockerfile",
-                                        "infra/voice-agent/Dockerfile"])
+DOCKERFILES = ["backend/Dockerfile", "frontend/Dockerfile", "infra/sandbox/Dockerfile", "infra/sandbox/browser/Dockerfile",
+               "infra/watermark/Dockerfile", "infra/voice-agent/Dockerfile", "infra/gpu/voxcpm/Dockerfile"]
+
+
+@pytest.mark.parametrize("dockerfile", DOCKERFILES)
 def test_dockerfile_bases_use_exact_version_and_digest(dockerfile):
     """ANAYASA §7.14: Dockerfile taban imajı da sürüm + özet."""
     text = (INFRA_DIR.parent / dockerfile).read_text(encoding="utf-8")
     for base in re.findall(r"^FROM\s+(\S+)", text, re.M):
         assert PINNED.match(base) and re.search(r":[\w.-]*\d+\.\d+", base), f"{dockerfile}: {base} — ad:sürüm@sha256:…"
+
+
+@pytest.mark.parametrize("dockerfile", DOCKERFILES)
+def test_python_packages_install_from_a_lock_with_hashes(dockerfile):
+    """§7.14 (DZ3 C8, yığın 6): paketler kilitten — `uv sync --frozen` ya da `pip install --require-hashes -r`;
+    sürüm aralığıyla ya da adıyla doğrudan kurulum yok."""
+    text = (INFRA_DIR.parent / dockerfile).read_text(encoding="utf-8").replace("\\\n", " ")
+    for line in re.findall(r"pip install[^&\n]*", text):
+        assert "--require-hashes" in line and re.search(r"\s-r\s", line), f"{dockerfile}: {line}"
+    for line in re.findall(r"uv sync[^&\n]*", text):
+        assert "--frozen" in line, f"{dockerfile}: {line}"
+
+
+def test_voxcpm_lock_holds_voxcpm_and_hashes_for_every_package():
+    lock = (INFRA_DIR / "gpu" / "voxcpm" / "requirements.txt").read_text(encoding="utf-8")
+    packages = re.findall(r"^([A-Za-z0-9_.-]+)==\S+ \\$", lock, re.M)
+    assert "voxcpm" in packages and len(packages) == len(set(packages))
+    for block in re.split(r"\n(?=[A-Za-z])", lock.split("\n", 1)[1]):
+        if re.match(r"[A-Za-z]", block):
+            assert "--hash=sha256:" in block, block.splitlines()[0]
+

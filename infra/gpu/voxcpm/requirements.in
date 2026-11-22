@@ -1,0 +1,7 @@
+# voxcpm'in çalışma yolunda kullanıp taban imajda olmayabilenler (torch'a bağlı olmayan sürümler). voxcpm'in kendisi
+# bağımlılıksız ayrı çözülür (lock.sh); tam bağımlılık listesi imajın CUDA torch'unu değiştirebilir.
+einops>=0.8,<0.9
+librosa>=0.10,<1
+regex>=2024.1
+inflect==7.5.0
+wetext==0.1.8
