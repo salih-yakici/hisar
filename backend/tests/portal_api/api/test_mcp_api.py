@@ -2,8 +2,8 @@
 from hisar_core.identity import Role
 from modules.connections.contract import TEAM_SYNC_WORKFLOW
 from modules.connections.services.mcp_service import McpService
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _setup
 

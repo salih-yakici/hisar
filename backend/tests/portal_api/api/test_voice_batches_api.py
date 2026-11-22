@@ -6,10 +6,10 @@ from hisar_core.crypto import LocalCrypto
 from hisar_core.identity import Role
 from hisar_core.secretbox import SecretBox
 from modules.voice.services.batch_service import BatchService
+from tests.contracts.platform.fakes import claims
 from tests.contracts.voice.fakes import FakeBatchStore, FakeJobs, FakeObjects
 from tests.contracts.voice.test_batches import ZONES, Limits
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_chat_api import _setup
 

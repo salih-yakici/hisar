@@ -5,8 +5,8 @@ from uuid import UUID, uuid4
 
 from hisar_core.identity import Role
 from modules.evaluation.contract import EvalRun, RunActor, RunStatus
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _create
 from .test_chat_api import _setup

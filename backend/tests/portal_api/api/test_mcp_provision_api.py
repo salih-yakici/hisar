@@ -9,8 +9,8 @@ import pytest
 
 from modules.connections.contract import PROVISION_WORKFLOW
 from modules.connections.domain.mcp import user_server_id
+from tests.contracts.connections.fakes import run_provision
 
-from ..fakes import run_provision
 from .conftest import CSRF, SECRET_BOX
 from .test_assistants_api import _setup
 from .test_mcp_api import CUSTOM

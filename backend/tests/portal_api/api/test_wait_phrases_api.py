@@ -3,9 +3,9 @@ değiştirir ya da varsayılana döner; bilinmeyen tür 422."""
 from apps.portal_api.wiring.studio import get_wait_phrases_service
 from hisar_core.identity import Role
 from modules.studio.services.wait_phrases import TenantWaitPhrasesService
+from tests.contracts.platform.fakes import claims
 from tests.modules.studio.test_wait_phrases import Store
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_chat_api import _setup
 

@@ -2,10 +2,10 @@
 üretir, dinler, birini kurum sesi yapar; ses tasarlanmış ve onay bekler; üye tasarlayamaz."""
 from hisar_core.identity import Role
 from modules.voice.services.design_service import DesignService
+from tests.contracts.platform.fakes import claims
 from tests.contracts.voice.fakes import FakeDesignCandidates, FakeObjects, FakeVoiceStore
 from tests.contracts.voice.test_design import Limits, Speech
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_chat_api import _setup
 

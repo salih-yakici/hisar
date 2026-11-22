@@ -9,10 +9,10 @@ from modules.inference.domain.catalog import parse
 from modules.voice.adapters.engines import build_engines
 from modules.voice.adapters.yaml_voices import load_voices
 from modules.voice.services.speech_service import SpeechService
+from tests.contracts.platform.fakes import claims
 from tests.contracts.voice.fakes import FakeSynthesisLog, FakeWatermarker
 from tests.modules.voice.test_engines import Gateway
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_chat_api import _setup
 

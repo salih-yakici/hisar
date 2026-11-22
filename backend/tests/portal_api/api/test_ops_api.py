@@ -16,21 +16,20 @@ from modules.platform.services.login import LoginService, SingleRealm
 from modules.platform.services.login_policies import OperatorOnly
 from modules.platform.services.ops_console import OpsConsoleService
 from modules.platform.services.provisioning import ProvisioningService
-
-from ..fakes import (
+from tests.contracts.platform.fakes import (
     FakeApiKeyGateway,
     FakeIdP,
     FakeLock,
     FakeLoginStateStore,
     FakeRateLimiter,
-    FakeResolver,
     FakeSessionStore,
     FakeSsoIdentity,
     FakeTeams,
     FakeTenantRealms,
     FakeUsageSource,
-    FakeWorld,
 )
+
+from ..fakes import FakeResolver, FakeWorld
 
 CSRF = {"X-Hisar-CSRF": "1"}
 

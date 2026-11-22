@@ -7,8 +7,8 @@ from apps.portal_api.config import get_ops_settings as get_settings
 from hisar_core.identity import Role
 from modules.platform.contract import TenantStatus
 from modules.platform.services.login import SingleRealm
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF
 from .conftest import sign_in as _sign_in
 
@@ -66,8 +66,7 @@ async def test_login_csrf_callback_from_other_browser_rejected(world, idp, sessi
 
     from apps.portal_api import dependencies as deps
     from apps.portal_api.main import create_app
-
-    from ..fakes import FakeLoginStateStore, FakeRateLimiter
+    from tests.contracts.platform.fakes import FakeLoginStateStore, FakeRateLimiter
 
     app = create_app()
     states = FakeLoginStateStore()

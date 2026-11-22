@@ -4,8 +4,8 @@ from datetime import UTC, datetime
 
 from hisar_core.identity import Role
 from modules.platform.contract import DayUsage, Metrics
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _setup
 

@@ -7,15 +7,8 @@ from hisar_core.limits import Limit as _Limit
 from modules.platform.contract import TenantStatus
 from modules.platform.services.login import LoginService, SingleRealm
 from modules.platform.services.login_policies import TenantMembership
-from tests.portal_api.fakes import (
-    PLATFORM_LIMITS,
-    FakeIdP,
-    FakeLoginStateStore,
-    FakeRateLimiter,
-    FakeSessionStore,
-    FakeWorld,
-    claims,
-)
+from tests.contracts.platform.fakes import FakeIdP, FakeLoginStateStore, FakeRateLimiter, FakeSessionStore, claims
+from tests.portal_api.fakes import PLATFORM_LIMITS, FakeWorld
 
 
 @pytest.fixture

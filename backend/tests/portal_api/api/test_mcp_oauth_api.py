@@ -12,8 +12,8 @@ from hisar_core.identity import Role
 from hisar_core.secretbox import SecretBox
 from modules.connections.domain.oauth import AuthServer, Tokens
 from modules.connections.services.mcp_service import McpService
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _setup
 from .test_mcp_api import _run_team_sync

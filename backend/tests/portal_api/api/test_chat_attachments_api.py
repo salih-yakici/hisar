@@ -1,8 +1,8 @@
 """HTTP sözleşmesi: sohbete dosya ekleme (ADR-038) — metin çıkarılır (dosya saklanmaz), iletiyle gönderilince
 konuşmaya bağlanır ve sonraki sorularda da modele gider; yalnızca sahibi kullanır; sınırlar kısıtlardan."""
 from hisar_core.identity import Role
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _create
 from .test_chat_api import _setup

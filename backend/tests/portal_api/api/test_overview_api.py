@@ -1,7 +1,7 @@
 """Panel uçları: servis durumu ve son etkinlikler (yalnızca eylem/zaman; kurum içi)."""
 from hisar_core.identity import Role
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import sign_in
 from .test_assistants_api import _create, _setup
 

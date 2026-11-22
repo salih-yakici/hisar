@@ -4,8 +4,9 @@ kural / yazma aracı / skill / yayın kuralı istekleri, acil geri dönüş muaf
 from uuid import UUID
 
 from hisar_core.identity import Role
+from tests.contracts.core.fakes import deliver_notices
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims, deliver_notices
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _create, _setup
 from .test_mcp_api import _approve, _connect

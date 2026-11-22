@@ -6,10 +6,10 @@ from hisar_core.identity import Role
 from modules.voice.services.library_service import VoiceLibraryService
 from modules.voice.services.speakers import SpeakerSync
 from modules.voice.services.speech_service import SpeechService
+from tests.contracts.platform.fakes import claims
 from tests.contracts.voice.fakes import FakeObjects, FakeRegistry, FakeVoiceStore
 from tests.contracts.voice.test_library import Limits as VoiceLimits
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _setup
 from .test_marketplace_api import _publish

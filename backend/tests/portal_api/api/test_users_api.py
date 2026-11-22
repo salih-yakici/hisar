@@ -4,8 +4,8 @@ import uuid
 import pytest
 
 from hisar_core.identity import Role
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 
 

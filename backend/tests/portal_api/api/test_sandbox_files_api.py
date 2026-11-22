@@ -6,8 +6,9 @@ from uuid import UUID, uuid4
 from hisar_core.identity import Role
 from modules.conversations.contract import ChatAnswer, ChatFile, ChatStep, ChatUsage
 from modules.harness.contract import GeneratedFile
+from tests.contracts.core.fakes import now
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import _now, claims
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _create
 from .test_chat_api import _setup
@@ -34,7 +35,7 @@ async def test_raw_attachment_kept_only_when_asked_and_reaches_agent(client, idp
     # Süresi dolmuş ham dosya gönderilmez
     entry = world.attachments[UUID(att["id"])]
     from dataclasses import replace
-    entry["att"] = replace(entry["att"], raw_expires_at=_now() - timedelta(hours=1))
+    entry["att"] = replace(entry["att"], raw_expires_at=now() - timedelta(hours=1))
     await client.post(f"/assistants/{a['id']}/chat", json={"message": "Tekrar", "conversation_id":
                                                             r.json()["conversation_id"]}, headers=CSRF)
     assert all("raw_key" not in x for x in assistants.calls[-1]["metadata"]["attachments"])
@@ -48,7 +49,7 @@ async def test_raw_attachment_kept_only_when_asked_and_reaches_agent(client, idp
 def _file(world, tenant_id, subject, name="rapor.xlsx", ctype="application/vnd.openxmlformats-officedocument."
           "spreadsheetml.sheet", expires_in=timedelta(days=7)):
     fid = uuid4()
-    f = GeneratedFile(fid, subject, "veri", name, 4, ctype, f"generated/{tenant_id}/{fid}", _now(), _now() + expires_in)
+    f = GeneratedFile(fid, subject, "veri", name, 4, ctype, f"generated/{tenant_id}/{fid}", now(), now() + expires_in)
     world.__dict__.setdefault("generated_files", {})[fid] = (tenant_id, f)
     return f
 

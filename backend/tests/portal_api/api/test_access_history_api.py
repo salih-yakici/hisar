@@ -4,8 +4,8 @@ import pytest
 
 from hisar_core.identity import Role
 from hisar_core.permissions import Perm
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 
 

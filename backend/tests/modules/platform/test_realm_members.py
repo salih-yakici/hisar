@@ -5,7 +5,8 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.permissions import Perm, permissions_for_role
 from modules.platform.services.realm_members import GroupProjection, RoleProjection, SetupEmails, SsoGroupMigration
-from tests.portal_api.fakes import FakeIdentityUsers, FakeWorld
+from tests.contracts.platform.fakes import FakeIdentityUsers
+from tests.portal_api.fakes import FakeWorld
 
 
 class FakeRealms:
@@ -112,7 +113,7 @@ async def test_sso_group_map_migrates_once_for_live_sso_only():
     canlı olmayanınki taşınamaz, raporlanır ve durur; SSO'suz kurumda iş yok."""
     from modules.platform.domain.sso import Protocol, Provider, SsoConfig, SsoStatus
     from modules.platform.domain.sso_groups import SsoLink
-    from tests.portal_api.fakes import FakeSsoIdentity
+    from tests.contracts.platform.fakes import FakeSsoIdentity
     world, idp = FakeWorld(), FakeSsoIdentity()
     live, draft, none = world.add_tenant("acme"), world.add_tenant("globex"), world.add_tenant("initech")
     for t, is_live in ((live, True), (draft, False)):

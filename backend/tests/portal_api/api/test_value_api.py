@@ -1,8 +1,8 @@
 """KK-C HTTP sözleşmesi: değer raporu — asistan başına iş, yazma, görev, beğeni; tahmini süre (iş × dakika), dakika
 kurumun girdiği ya da önerilen varsayılan; önceki dönem; yalnızca owner/admin; dakika 0–600, boş = varsayılana dön."""
 from hisar_core.identity import Role
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _create, _setup
 

@@ -3,7 +3,8 @@ import pytest
 from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
 from modules.platform.services.api_keys import ApiKeysService
-from tests.portal_api.fakes import FakeApiKeyGateway, FakeRateLimiter, FakeWorld
+from tests.contracts.platform.fakes import FakeApiKeyGateway, FakeRateLimiter
+from tests.portal_api.fakes import FakeWorld
 
 
 @pytest.fixture

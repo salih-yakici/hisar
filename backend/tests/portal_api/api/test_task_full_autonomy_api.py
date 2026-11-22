@@ -7,8 +7,8 @@ from datetime import UTC, datetime, timedelta
 
 from hisar_core.identity import Role
 from modules.harness.services.tasks import TaskFire
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_task_autonomy_api import _eval, _gate, _setup
 from .test_tasks_api import _Keys, _Runs, scheduler  # noqa: F401 (fikstür)
@@ -106,8 +106,7 @@ async def test_weekly_digest_numbers_only_and_summary(client, idp, world, mcp_gw
                                                       notifier):
     """Haftalık özet (OT O4): sahibine yalnızca sayılar; işi olmayan sahibe gitmez; portal özeti rolüne göre."""
     from modules.harness.services.task_digest import TaskDigest
-
-    from ..fakes import deliver_notices
+    from tests.contracts.core.fakes import deliver_notices
     t, _, _ = await _setup(client, idp, world, mcp_gw, resolver)
     world.add_user(t, "u-uye", role=Role.MEMBER)
     world.task_weekly = {t.id: [("u-acme", 12, 1, 0), ("u-uye", 0, 0, 0)]}

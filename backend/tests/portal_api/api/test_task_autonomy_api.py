@@ -8,8 +8,8 @@ from datetime import UTC, datetime, timedelta
 from hisar_core.identity import Role
 from modules.evaluation.contract import EvalCase, EvalRun, RunActor, RunStatus, ToolExpectation
 from modules.harness.services.tasks import TaskFire
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_tasks_api import _body, _Keys, _Runs, scheduler  # noqa: F401 (fikstür)
 from .test_tool_rules_api import _ready

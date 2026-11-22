@@ -13,8 +13,9 @@ from modules.evaluation.services.runner import EvalRunner
 from modules.knowledge.contract import Passage
 from modules.platform.adapters.call_keys import PlatformCallKeys
 from modules.studio.adapters.assistant_facts import StudioAssistantFacts
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import FakeModelGateway, claims
+from ..fakes import FakeModelGateway
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _create, _setup
 

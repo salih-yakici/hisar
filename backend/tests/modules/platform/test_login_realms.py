@@ -9,7 +9,8 @@ from modules.platform.adapters.keycloak_oidc import RealmIdentityProviders
 from modules.platform.domain.login import IdentityClaims
 from modules.platform.services.login import LoginService
 from modules.platform.services.login_policies import TenantMembership
-from tests.portal_api.fakes import FakeIdP, FakeLoginStateStore, FakeRateLimiter, FakeSessionStore, FakeWorld
+from tests.contracts.platform.fakes import FakeIdP, FakeLoginStateStore, FakeRateLimiter, FakeSessionStore
+from tests.portal_api.fakes import FakeWorld
 
 
 class Providers:

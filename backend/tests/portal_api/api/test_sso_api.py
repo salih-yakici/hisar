@@ -1,7 +1,7 @@
 """HTTP sözleşmesi: kurum SSO sihirbazı (ADR-034) — sahibi kurar, yöneticisi görür, üye göremez; sır hiç dönmez."""
 from hisar_core.identity import Role
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 
 BODY = {"protocol": "oidc", "provider": "entra",

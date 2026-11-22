@@ -1,8 +1,8 @@
 """H13 (ADR-053) HTTP sözleşmesi: sandbox ağ izin listesi — biçim, tekillik, sınır, denetim, yalnızca owner/admin,
 kiracı ayrımı."""
 from hisar_core.identity import Role
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _setup
 

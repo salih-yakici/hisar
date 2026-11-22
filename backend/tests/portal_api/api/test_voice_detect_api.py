@@ -7,11 +7,11 @@ from modules.voice.ports import Reading, SynthesisEntry
 from modules.voice.services.library_service import VoiceLibraryService
 from modules.voice.services.speakers import SpeakerSync
 from modules.voice.services.speech_service import SpeechService
+from tests.contracts.platform.fakes import claims
 from tests.contracts.voice.fakes import FakeObjects, FakeRegistry, FakeSynthesisLog, FakeVoiceStore, FakeWatermarker
 from tests.contracts.voice.test_library import Limits as LibraryLimits
 from tests.portal_api.api.test_voice_studio_api import RAW, Limits
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_chat_api import _setup
 

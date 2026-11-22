@@ -7,8 +7,8 @@ from datetime import UTC, date, datetime
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
 from modules.voice.contract import CallDay, CallDetail, CallFunnel, CallRow, CallStatsView, CallTurnView, CallWeek
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import sign_in
 from .test_chat_api import _setup
 

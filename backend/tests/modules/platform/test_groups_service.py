@@ -10,7 +10,8 @@ from hisar_core.identity import Actor, Principal, Role
 from hisar_core.permissions import Perm, permissions_for_role
 from modules.platform.domain.roles import TenantRole
 from modules.platform.services.groups import GroupsService
-from tests.portal_api.fakes import FakeIdentityUsers, FakeWorld
+from tests.contracts.platform.fakes import FakeIdentityUsers
+from tests.portal_api.fakes import FakeWorld
 
 
 @pytest.fixture

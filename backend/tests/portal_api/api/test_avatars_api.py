@@ -8,8 +8,8 @@ from PIL import Image
 
 from hisar_core.identity import Role
 from modules.studio.contract.avatar import ICONS, PRESETS, TONES
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _create
 from .test_chat_api import _setup

@@ -35,7 +35,7 @@ from modules.platform.contract import NOTIFY_QUEUE, Notice, notify_job
 from modules.platform.services.notification import NotificationService
 from modules.platform.workflows import notify as notify_workflow
 from modules.studio.adapters.pg_tables import PgStudioTables
-from tests.portal_api.fakes import FakeNotifier
+from tests.contracts.platform.fakes import FakeNotifier
 
 DEFAULTS = load_defaults(get_settings().limits_file)
 SECRET_TEXT = "gizli sözleşme maddesi 4711"

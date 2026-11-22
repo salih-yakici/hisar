@@ -9,8 +9,8 @@ from hisar_core.limits import Limit
 from modules.platform.adapters.guardrail_pack import load_pack
 from modules.platform.adapters.storage_masker import GuardrailStorageMasker
 from modules.platform.contract import Notice, notify_job
+from tests.contracts.core.fakes import deliver_notices
 
-from ..fakes import deliver_notices
 from .conftest import CSRF
 from .test_tasks_api import _body, _task, scheduler  # noqa: F401 — fikstür
 

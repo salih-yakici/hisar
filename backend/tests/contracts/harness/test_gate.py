@@ -1,28 +1,20 @@
 """harness `Gate` portu (ANAYASA §9 sözleşme testi, §5 kira + yaşam sinyali; DZ3 A2). Aynı testler süreç içi
-uygulamaya (`ConcurrencyGate`, sahte) ve gerçek Redis'e (`RedisGate`, compose'taki özetli imaj, testcontainers).
+uygulamaya (`ConcurrencyGate`, sahte) ve gerçek Redis'e (`RedisGate`, `tests/fixtures/redis.py`).
 
 Sağlayıcı tarafı: giriş kimlikli kira döner; tazelenen kira durur, yaşam sinyali kesilen kira `LEASE_S` sonra düşer ve
 yeri açılır; çıkış yalnızca kendi kirasını siler (başka girişin kirası etkilenmez, ikinci çıkış zararsız); sıradan
 giren kişinin kira kimliği bileti; çıkış iptal edilmiş kapsamda da tamamlanır (istemci koptu, ADR-050). Saat enjekte
 edilir: süre beklemeden ilerletilir.
 """
-import asyncio
-import re
 import time
 import uuid
 
 import anyio
 import pytest
-from redis.asyncio import Redis
-from redis.exceptions import ConnectionError as RedisDown
-from testcontainers.core.container import DockerContainer
 
-from hisar_core.config import INFRA_DIR
 from modules.harness.adapters.redis_gate import RedisGate
 from modules.harness.domain.gate import HEARTBEAT_S, LEASE_S
 from modules.harness.services.agent_runner import ConcurrencyGate
-
-IMAGE = re.search(r"image:\s*(redis:\S+)", (INFRA_DIR / "compose.yml").read_text()).group(1)
 
 
 class Clock:
@@ -33,27 +25,12 @@ class Clock:
         return self.now
 
 
-@pytest.fixture(scope="module")
-def redis_url():
-    with DockerContainer(IMAGE).with_exposed_ports(6379) as container:
-        yield f"redis://{container.get_container_host_ip()}:{container.get_exposed_port(6379)}/0"
-
-
 @pytest.fixture(params=["sahte", "redis"])
-async def gate(request):
+def gate(request):
     clock = Clock()
     if request.param == "sahte":
-        yield ConcurrencyGate(clock), clock
-        return
-    redis = Redis.from_url(request.getfixturevalue("redis_url"))
-    for _ in range(100):                                    # konteyner ayağa kalkana kadar
-        try:
-            await redis.ping()
-            break
-        except RedisDown:
-            await asyncio.sleep(0.1)
-    yield RedisGate(redis, clock), clock
-    await redis.aclose()
+        return ConcurrencyGate(clock), clock
+    return RedisGate(request.getfixturevalue("redis"), clock), clock
 
 
 async def test_heartbeat_keeps_lease_and_silent_lease_drops_after_its_term(gate):

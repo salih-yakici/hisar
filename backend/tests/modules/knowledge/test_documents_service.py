@@ -7,7 +7,8 @@ from hisar_core.identity import Actor, Principal, Role
 from modules.knowledge.contract import DocumentStatus
 from modules.knowledge.services.collections_service import CollectionsService
 from modules.knowledge.services.documents_service import DocumentsService
-from tests.portal_api.fakes import FakeIngestQueue, FakeObjectStore, FakeRateLimiter, FakeWorld
+from tests.contracts.platform.fakes import FakeRateLimiter
+from tests.portal_api.fakes import FakeIngestQueue, FakeObjectStore, FakeWorld
 
 PDF = b"%PDF-1.7\n" + b"x" * 100
 

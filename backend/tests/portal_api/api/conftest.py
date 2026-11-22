@@ -9,30 +9,32 @@ from apps.portal_api.main import create_app
 from hisar_core.crypto import LocalCrypto
 from hisar_core.secretbox import SecretBox
 from modules.platform.services.login import SingleRealm
-
-from ..fakes import (
+from tests.contracts.connections.fakes import FakeJobResults
+from tests.contracts.platform.fakes import (
     FakeApiKeyGateway,
-    FakeAssistantGateway,
     FakeChatKeyStore,
-    FakeEmbedSessionStore,
-    FakeEvalQueue,
     FakeGuardrailGateway,
     FakeIdentityUsers,
     FakeIdP,
-    FakeIngestQueue,
-    FakeJobResults,
     FakeLoginStateStore,
-    FakeMcpGateway,
-    FakeModelGateway,
     FakeNotifier,
-    FakeObjectStore,
     FakeRateLimiter,
-    FakeResolver,
-    FakeSearchGateway,
-    FakeServiceProbe,
     FakeSessionStore,
     FakeTxt,
     FakeUsageSource,
+)
+
+from ..fakes import (
+    FakeAssistantGateway,
+    FakeEmbedSessionStore,
+    FakeEvalQueue,
+    FakeIngestQueue,
+    FakeMcpGateway,
+    FakeModelGateway,
+    FakeObjectStore,
+    FakeResolver,
+    FakeSearchGateway,
+    FakeServiceProbe,
     FakeWebhookQueue,
     FakeWorld,
 )

@@ -1,7 +1,9 @@
 """POST/GET /signup HTTP sözleşmesi (docs/03 › Kayıt, ADR-014)."""
 import pytest
 
-from ..fakes import claims, deliver_notices
+from tests.contracts.core.fakes import deliver_notices
+from tests.contracts.platform.fakes import claims
+
 from .conftest import CSRF, sign_in
 
 BODY = {"company_name": "Kurum AŞ", "slug": "kurum"}

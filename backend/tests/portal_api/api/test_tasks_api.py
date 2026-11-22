@@ -14,8 +14,9 @@ from hisar_core.identity import Role
 from hisar_core.permissions import permissions_for_role
 from modules.harness.services.tasks import TaskFire
 from modules.platform.contract import Notice
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import FakeTaskScheduler, claims
+from ..fakes import FakeTaskScheduler
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _create, _setup
 
@@ -210,8 +211,7 @@ async def test_fire_respects_owner_access_and_missing_task(client, idp, world, s
 async def test_task_notices_reach_owner_without_content(client, idp, world, scheduler, notifier):
     """Koşu bitti bildirimi (runs-worker kuyruğa koyar, sahibinin kimliğiyle) sahibine gider; içerik yok."""
     from modules.platform.contract import notify_job
-
-    from ..fakes import deliver_notices
+    from tests.contracts.core.fakes import deliver_notices
     t, _, task = await _task(client, world, idp, scheduler)
     tid = uuid.UUID(task["id"])
     world.jobs.append(notify_job(t.id, Notice.TASK_RUN, f"{tid}:{uuid.uuid4()}:failed:u-acme"))

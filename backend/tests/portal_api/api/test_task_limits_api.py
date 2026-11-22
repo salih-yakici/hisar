@@ -2,8 +2,8 @@
 (`BOUNDS`) dışı reddedilir, iki kat kuralı yok; operatörün anahtarları kurumca değiştirilemez; varsayılana dönüş yalnızca
 kurumun koyduğu değerde; geçmişte "kurum" işareti; kademe 3–4'teki görev sayısı (sıkılaşma uyarısı)."""
 from hisar_core.identity import Role
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _setup
 

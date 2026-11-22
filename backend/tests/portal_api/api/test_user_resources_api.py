@@ -1,8 +1,8 @@
 """YT3 adım 8: kişinin Erişim sekmesi › Kaynaklar — `GET /users/{id}/access` `resources`: grup üzerinden (üst grup alt
 gruba iner) en yüksek kademe ve onu veren gruplar; herkese açık kayıt ve grubu geçmeyen kayıt listede yok."""
 from hisar_core.identity import Role
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _create, _setup
 from .test_documents_api import _collection

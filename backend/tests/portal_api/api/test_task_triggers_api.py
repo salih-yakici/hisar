@@ -6,8 +6,8 @@ import uuid
 
 from hisar_core.identity import Role
 from modules.harness.domain.webhook_delivery import sign
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_tasks_api import _task, scheduler  # noqa: F401 (fikstür)
 

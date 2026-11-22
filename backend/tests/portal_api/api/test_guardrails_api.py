@@ -1,7 +1,7 @@
 """HTTP sözleşmesi: Koruma kuralları (docs/03 › Koruma kuralları, ADR-019)."""
 from hisar_core.identity import Role
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_chat_api import _setup
 

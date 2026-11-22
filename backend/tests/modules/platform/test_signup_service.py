@@ -9,7 +9,9 @@ from modules.platform.contract import TenantStatus
 from modules.platform.domain.session import SessionData
 from modules.platform.services.notification import NoticeUndelivered
 from modules.platform.services.signup import SignupService
-from tests.portal_api.fakes import FakeNotifier, FakeRateLimiter, FakeWorld, deliver_notices, notices
+from tests.contracts.core.fakes import deliver_notices, notices
+from tests.contracts.platform.fakes import FakeNotifier, FakeRateLimiter
+from tests.portal_api.fakes import FakeWorld
 
 LIMITS = {Limit.SIGNUP_PER_HOUR_PER_IP: 3}
 

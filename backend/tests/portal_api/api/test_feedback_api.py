@@ -2,8 +2,8 @@
 yöneticiye varsayılan olarak yalnızca sayı gider; açıkça paylaşılırsa maskeli soru + cevap değerlendirme adayı olur;
 aday yöneticinin düzeltmesiyle altın sete eklenir; geri çekme ve konuşma silme içeriği de siler."""
 from hisar_core.identity import Role
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _create
 from .test_chat_api import _setup

@@ -1,8 +1,8 @@
 """HTTP sözleşmesi: Belleğim ve asistan belleği (AM5, ADR-084): kişi ayrımı, yönetici yetkisi, içeriksiz denetim."""
 from hisar_core.identity import Role
 from modules.harness.services.long_memory import assistant_namespace, user_namespace
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _create, _setup
 

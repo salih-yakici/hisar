@@ -5,10 +5,10 @@ from hisar_core.identity import Role
 from modules.voice.services.consent_service import ConsentService
 from modules.voice.services.library_service import VoiceLibraryService
 from modules.voice.services.speakers import SpeakerSync
+from tests.contracts.platform.fakes import claims
 from tests.contracts.voice.fakes import FakeObjects, FakeRegistry, FakeVoiceStore
 from tests.contracts.voice.test_library import Limits, Speech, Tenants, wav
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_chat_api import _setup
 

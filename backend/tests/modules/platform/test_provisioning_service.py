@@ -5,7 +5,9 @@ from hisar_core.identity import Role
 from hisar_core.limits import Limit
 from modules.platform.contract import TenantStatus
 from modules.platform.services.provisioning import ProvisioningService
-from tests.portal_api.fakes import FakeLock, FakeTeams, FakeTenantRealms, FakeWorld, notices
+from tests.contracts.core.fakes import notices
+from tests.contracts.platform.fakes import FakeLock, FakeTeams, FakeTenantRealms
+from tests.portal_api.fakes import FakeWorld
 
 CAPACITY = {Limit.ACTIVE_TENANTS: 2}
 

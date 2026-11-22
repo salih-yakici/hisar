@@ -7,8 +7,8 @@ from uuid import UUID
 from hisar_core.identity import Role
 from hisar_core.permissions import permissions_for_role
 from modules.platform.contract import ApprovalRules
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _create, _setup
 

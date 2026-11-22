@@ -14,7 +14,8 @@ from modules.platform.domain.default_roles import (
 )
 from modules.platform.domain.roles import ROLE_KEY_PATTERN, TenantRole
 from modules.platform.services.realm_members import seed_default_roles
-from tests.portal_api.fakes import FakeTenantRealms, FakeWorld
+from tests.contracts.platform.fakes import FakeTenantRealms
+from tests.portal_api.fakes import FakeWorld
 
 WRITE = re.compile(r"\.(manage|create|delete|owner|publish|own|use|draft|autonomy|full_autonomy|limits|review|groups|"
                    r"personal|shared|manage_all)$")
@@ -89,18 +90,18 @@ async def test_seed_other_tenant_independent():
 
 async def test_marker_written_after_audit_so_failure_retries(monkeypatch):
     """Denetim bulgusu 3: denetim kaydı yazılamazsa işaret yazılmaz; sonraki eşitleme kalanı tamamlar ve kaydeder."""
-    from tests.portal_api import fakes
+    from tests.contracts.platform import fakes
     world, realms = FakeWorld(), FakeTenantRealms()
     t = world.add_tenant("acme")
-    original = fakes._FakeAudit.append
+    original = fakes.FakeAudit.append
 
     async def failing(self, action, *a, **kw):
         raise RuntimeError("db")
-    monkeypatch.setattr(fakes._FakeAudit, "append", failing)
+    monkeypatch.setattr(fakes.FakeAudit, "append", failing)
     with pytest.raises(RuntimeError):
         await seed_default_roles(world, realms, t.id, "acme")
     assert DEFAULT_ROLES_MARKER not in realms.markers.get("acme", {}) and len(realms.roles["acme"]) == 7
-    monkeypatch.setattr(fakes._FakeAudit, "append", original)
+    monkeypatch.setattr(fakes.FakeAudit, "append", original)
     assert await seed_default_roles(world, realms, t.id, "acme") == []            # roller var: yeniden açılmaz
     assert realms.markers["acme"][DEFAULT_ROLES_MARKER] == "1"
     [entry] = [a for a in world.audit if a[1] == "tenant.default_roles_seeded"]

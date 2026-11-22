@@ -4,8 +4,8 @@ from uuid import UUID
 from apps.portal_api import dependencies as deps
 from hisar_core.identity import Role
 from modules.knowledge.contract import DocumentSection
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 
 PDF = b"%PDF-1.7\n" + b"x" * 200

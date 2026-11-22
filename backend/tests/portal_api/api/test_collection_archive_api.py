@@ -8,8 +8,8 @@ from uuid import UUID
 from hisar_core.identity import Role
 from modules.knowledge.contract import DocumentStatus
 from modules.platform.contract import ApprovalRules
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_archive_api import _owner
 from .test_assistants_api import _create, _setup

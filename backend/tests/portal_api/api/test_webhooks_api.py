@@ -1,8 +1,8 @@
 """H8 (ADR-048) HTTP sözleşmesi: kurumun webhook ayarı — https / iç adres reddi, sır bir kez, sınır, deneme olayı,
 yalnızca owner/admin, kiracı ayrımı."""
 from hisar_core.identity import Role
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _setup
 

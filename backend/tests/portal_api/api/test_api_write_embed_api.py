@@ -3,8 +3,8 @@ pencerede onay iletimi ve üretilen dosyayı indirme."""
 from uuid import uuid4
 
 from modules.conversations.contract import ChatAnswer, ChatFile, ChatUsage, PendingActionInfo
+from tests.contracts.core.fakes import now
 
-from ..fakes import _now
 from .conftest import CSRF
 from .test_assistants_api import _setup
 from .test_embed_api import ORIGIN, _session
@@ -58,7 +58,7 @@ async def test_embed_write_needs_assistant_write_and_visitor(client, idp, world,
 
     aid = uuid4()
     assistants.next_answers = [ChatAnswer("Onayın gerekiyor.", (), (), ChatUsage(1, 1), pending_action=PendingActionInfo(
-        aid, "İK sistemi", "izin_talebi_olustur", {"gun": 3}, _now()))]
+        aid, "İK sistemi", "izin_talebi_olustur", {"gun": 3}, now()))]
     r = await client.post("/embed/v1/chat", json={"messages": [{"role": "user", "content": "izin aç"}]},
                           headers={"Authorization": f"Bearer {named}"})
     meta = assistants.calls[-1]["metadata"]
@@ -95,7 +95,7 @@ async def test_embed_file_download_only_for_its_session_or_visitor(client, idp, 
     fid = uuid4()
     f = GeneratedFile(fid, f"embedsess:{sid}", a["slug"], "rapor.xlsx", 4,
                       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", f"generated/{t.id}/{fid}",
-                      _now(), _now() + timedelta(days=7))
+                      now(), now() + timedelta(days=7))
     world.__dict__.setdefault("generated_files", {})[fid] = (t.id, f)
     sandbox_files.generated[f.object_key] = b"XLSX"
     r = await client.get(f"/embed/v1/files/{fid}", headers={"Authorization": f"Bearer {token}"})

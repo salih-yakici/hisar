@@ -7,8 +7,8 @@ from uuid import uuid4
 
 from hisar_core.identity import Role
 from modules.harness.domain.four_eyes import FourEyesAction
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _setup
 from .test_tasks_api import scheduler  # noqa: F401 — görev zamanlayıcısı sahtesi

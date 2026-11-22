@@ -24,19 +24,17 @@ from modules.platform.services.login import LoginService, SingleRealm
 from modules.platform.services.login_policies import TenantMembership
 from modules.platform.services.ops_sso import OpsSsoService
 from modules.platform.services.sso import SsoService
-from tests.portal_api.api.test_ops_api import FakeOpsDirectory
-from tests.portal_api.fakes import (
-    PLATFORM_LIMITS,
+from tests.contracts.platform.fakes import (
     FakeIdP,
     FakeLoginStateStore,
     FakeRateLimiter,
-    FakeResolver,
     FakeSessionStore,
     FakeSsoIdentity,
     FakeTeams,
     FakeTxt,
-    FakeWorld,
 )
+from tests.portal_api.api.test_ops_api import FakeOpsDirectory
+from tests.portal_api.fakes import PLATFORM_LIMITS, FakeResolver, FakeWorld
 
 OIDC = {"protocol": "oidc", "provider": "entra",
         "metadata_url": "https://login.microsoftonline.com/abc/v2.0/.well-known/openid-configuration",

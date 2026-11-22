@@ -1,7 +1,7 @@
 """HTTP sözleşmesi: katalog ve asistanlar (docs/03 › Asistanlar, 1.6)."""
 from hisar_core.identity import Role
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_documents_api import _admin, _collection
 

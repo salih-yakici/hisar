@@ -1,8 +1,8 @@
 """H9 (ADR-049) HTTP sözleşmesi: bağımlılık uyarıları — bağlantı silinince taslak ve yayındaki sürüm uyarı verir,
 kurum geneli sayı, silme öncesi etkilenecek asistanlar, yalnızca owner/admin."""
 from hisar_core.identity import Role
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _setup
 from .test_mcp_api import _approve, _connect

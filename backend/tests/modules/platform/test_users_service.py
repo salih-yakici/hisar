@@ -4,7 +4,8 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
 from hisar_core.permissions import Perm
 from modules.platform.services.users import UsersService
-from tests.portal_api.fakes import FakeIdentityUsers, FakeRateLimiter, FakeWorld
+from tests.contracts.platform.fakes import FakeIdentityUsers, FakeRateLimiter
+from tests.portal_api.fakes import FakeWorld
 
 
 @pytest.fixture

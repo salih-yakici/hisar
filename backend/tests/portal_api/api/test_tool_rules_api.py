@@ -2,8 +2,8 @@
 sıra, deneme ucu (kaydetmeden), sınır, yalnızca owner/admin, kiracı ayrımı, bağlantı silinince kurallar gider."""
 from hisar_core.identity import Role
 from modules.connections.contract import McpTool
+from tests.contracts.platform.fakes import claims
 
-from ..fakes import claims
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _setup
 from .test_mcp_api import _approve, _connect
