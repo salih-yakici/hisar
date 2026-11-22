@@ -4213,3 +4213,45 @@ TL kararları (2026-11-22; tavanlar ve izin listeleri TL onaylı DZ4 / DZ5 planl
   listeyi değiştirmek (`DOMAIN_CORE`'a ekleme, `SERVICES_DENIED_CORE`'dan çıkarma, `SERVICES_EXTRA`, `APPS_LAYERS`)
   anayasa değişikliğidir (bu ADR'ye ek). Madde 2'deki "Liste `tests/arch_rules.py`'de tek kaynak" bu ekle geçersiz.
 - **§4.2 tablosu (bulgu 7):** S11'in otomatik kısmı ve S13 ön yüz satırına eklendi.
+
+**Ek 2 (2026-11-23, DZ2 sürüm 5 — B3 ve C3; plan `docs/planlar/DZ2.md` @ `eb95ddf1`, denetmen UYGUN:
+`docs/denetim/2026-11-23-dz2-v5-tasarim.md`).** TL kararları (2026-11-23): "Hatalı dosyalar tabanda", "DZ4 adım
+10'a ekle", "Daralt", "İzin listesine al".
+
+- **pyright taban yöntemi (B3).** Karar: satır bastırma (`# pyright: ignore`) ve dosya düzeyi `# pyright: basic`
+  yazılmaz; hata veren dosyalar tam eşitlikli `backend/tests/baselines/pyright_errors.json` tabanındadır, anahtar
+  §15 ile aynı: dosya → (kapsayan tanımın adı + kural) → sayı (pyright satır verir, kapsayan ad AST ile kurulur).
+  Eski dosyalar standart kipte (`pyright_standard.json` dosya listesi), yeni dosyalar `strict` listesinde. Tek CI
+  kapısı `tests/test_type_checking.py`: pyright'ı `--outputjson` ile koşturur, çıkış koduna değil tabana bakar;
+  tabanda olmayan dosyada hata, sayı artışı ve düşüp güncellenmeyen taban kırmızıdır.
+  Gerekçe: ölçüm (2026-11-22) standart kipte 740 dosyada 486 hata (150 dosya); basic kip baskın kuralları
+  düşürmediği için (478) "basic + satır bastırma" yolu plandaki 100 satır sınırını aştı. Reddedilenler: basic + satır
+  bastırma (yüzlerce bastırma yorumu, sınırı aşar); hatalı dosyaları denetim dışı bırakmak (TL'nin öbür seçeneği;
+  dosyalar denetimsiz kalır). Geri dönüş: DZ4 adım 11 dosyaları düzelttikçe taban boşalır; pyright taban özelliği
+  kazanırsa yöntem ona geçer (ek). Madde 7 ve §15'teki "pyright standart kip listesi" ifadesi bu ekle bu yönteme
+  göre okunur; anayasa §15 girişi ve §15.32 güncellendi, "basic kip" ifadesi kalktı.
+- **Kaynağa dönüş (C3; kural tanımının daraltılması, izin değil).** Kaynak tanım
+  `docs/denetim/2026-11-22-duzenli-kod-standardi-onyuz.md:156-166`. Her kalem "Yama değildir, çünkü …":
+  - **S2 logo dosyası** (`components/shared/fabreon-mark.tsx`): kaynak renk literalini "izinli logo dosyalarında"
+    serbest bırakır, DZ2 C2 de "izinli logolar" der; izin listesi eksik kurulmuştu, giderilen uygulama hatasıdır.
+  - **S11 otomatik kısım:** kaynağın otomatik kısmı `k("…(en çok|en fazla|en az) \d…")` kalıbıdır; sürüm 3'ün "rakam
+    yasak" tanımı kaynaktan genişti. Yalnızca `t("…")` / zod mesajında "en fazla / en çok / en az <sayı>" ve
+    `schemas.ts`'te `.max(<sayı>)` sayılır; `.min(0)` / `.min(1)` ve kısıtla ilgisiz rakamlı metin §7.10 konusu
+    değildir.
+  - **S6 harf katlama** (`toLocaleLowerCase` / `toLocaleUpperCase`): kuralın dayandığı docs/10 tasarım kuralı 7 tarih ve
+    sayı biçimini konu alır; harf katlama (arama) konusu değildir. Sabit `"tr-TR"` alt kuralı sayılmaya devam eder.
+  - **S12 ad kalıpları:** kaynak "ad kalıbı izin listesi (`parts`, `sections`, `fields`)" der; `*-parts.tsx`,
+    `*-sections.tsx`, `*-fields.tsx` kural içidir.
+  Geri dönüş: kaynak tanım değişirse (düzenli denetim + TL) kurallar ona göre; tabanlar yeni tanımla yeniden ölçülür,
+  yalnızca küçülür.
+- **§1.1 yazılı izin kalemleri (kaynakta olmayan genişletmeler; TL "Daralt" / "İzin listesine al").** İzin kaydı
+  `docs/denetim/2026-11-23-dz2-izin.md`; anayasa §15.34; kodda yerinde `YAMA(TL izni: docs/denetim/2026-11-23-dz2-izin.md)`
+  işareti (DZ2 adım 7b).
+  | Kalem | Gerekçe | Tavan | Geri dönüş (kaldırma) |
+  |---|---|---|---|
+  | S12 `*-charts.tsx` | tek ekranın dört küçük grafik bileşenini (`FunnelBars`, `LatencyBudget`, `DailyOutcome`, `WeeklyMood`) birlikte dışa aktarır; `charts` kaynak kalıp listesinde yok | 1 dosya (`features/analytics/components/voice-charts.tsx`) | DZ5 adım 11 kaynak ad kalıbına taşır |
+  | S12 `features/landing/components/sections/*.tsx` | her dosya karşılama sayfasının birden çok bölümünü (ör. `trust.tsx`: dört bölüm) ya da ortak parçaları (`kit.tsx`) dışa aktarır; kaynak kalıp `sections` dosya adı içindir, dizin adı değil | 6 dosya | DZ5 adım 11 `*-sections.tsx` kalıbına taşır |
+  | S5 `components/shared/playground/layout.tsx`, `run-details.tsx` (`sheet`) | playground iki dosyada da tetikleyicili sağ panel (`SheetTrigger`) kullanır; `SidePanel` denetimli (`open` / `onOpenChange`) form paneli iskeletidir, bu kullanımı karşılamıyor | S5 tavanı 1'den 3'e (`unsaved-guard` + bu iki dosya) | DZ5 adım 3 `side-panel`'e taşır |
+  Kaldırma tarihi: DZ5 teslim kapısı, en geç 2027-01-31 (§1.1 "kaldırma koşulu ve tarihi"); kalkmamışsa TL karar
+  verir. Yeni kullanımı yasak: tavan büyümez, kalıba yeni dosya giremez. Reddedilen: bu dosyaları kaynak tanımı
+  genişleterek kural içine almak (kuralı görünmez kılar, §1.1 madde 5); tabanda bırakmak (TL "İzin listesine al").

@@ -841,8 +841,10 @@ güncel, sır yok.
 ## §15 Geçiş durumu
 
 Mevcut kod bu anayasadan önce yazıldı. Bilinen ihlaller **taban listesi** olarak durur: `backend/tests/baselines/*.json`,
-`frontend/src/baselines/*.json`, ruff `noqa` yorumları (`DZ2 taban (ADR-094)` gerekçeli) ve pyright standart kip
-listesi; hepsi tam eşitlikle denetlenir. Taban yalnızca küçülebilir (cırcır kuralı): yeni ihlal testi kırar; giderilen
+`frontend/src/baselines/*.json`, ruff `noqa` yorumları (`DZ2 taban (ADR-094)` gerekçeli) ve pyright tabanı
+(`backend/tests/baselines/pyright_errors.json`: dosya → kapsayan tanımın adı + kural → hata sayısı; standart kip dosya
+listesi `pyright_standard.json`; yeni dosyanın girdiği `strict` yol listesi `[tool.pyright]`'ta); hepsi tam eşitlikle
+denetlenir. Taban yalnızca küçülebilir (cırcır kuralı): yeni ihlal testi kırar; giderilen
 ihlal listeden silinmezse test yine kırılır. Anahtar dosya → öğedir (kapsayan tanımın adı + kural + gerekiyorsa
 değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya boyutu, rota inceliği) dosyadır.
 
@@ -876,8 +878,8 @@ değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya b
       tablosu → DZ4 adım 10 (`docs/planlar/DZ4.md` §E); süreçler arası `apps/ops_api → apps/portal_api` → madde 9.
     - **Backend kod standardı** (DZ4 §E): ruff PLR2004 → DZ4 adım 2, 6; PLW0603 → 9; FBT001 / FBT002 → 10; C901 /
       PLR0915 (ürün kodu) → 10. `tests/test_code_standard.py`: S2, S3 → 1; S4 → 2; S5 → 6 (ve 4: `PAGE`); S6 → 5;
-      S7 → 8; S8, S12 → 6; S9 → 6, 11; S10 → 4; S11 → 10. pyright standart / basic kip listeleri → 11 (modül modül
-      `strict`); `type: ignore` → 4, 5, 11. Saat dilimi değişmezi → DZ3 adım 5.
+      S7 → 8; S8, S12 → 6; S9 → 6, 11; S10 → 4; S11 → 10. pyright `pyright_errors.json` ve standart kip dosya
+      listesi → 11 (dosyalar düzeltildikçe ve modül modül `strict` listesine alındıkça boşalır); `type: ignore` → 4, 5, 11. Saat dilimi değişmezi → DZ3 adım 5.
     - **Ön yüz** (`frontend/src/baselines/*.json`; `docs/planlar/DZ5.md`): `cn` tek yol → DZ5 adım 0; S11 → 1, 6;
       S1–S3 → 2; S4, S5 → 3; S17 → 3, 9, 11; S6 → 4; S9, S10 (S15 belgesi), izin denetimi, elle API tipi → 5; S7,
       S8 → 6; S14 (satır içi `queryKey`), ince rota → 7; veri girişi formu → 8; sıralanan tablo → 10; S12, S13, S16,
@@ -980,6 +982,15 @@ değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya b
     `modules`, `apps`, `scripts`); `tests` ve `migrations` dışarıdadır. Gerekçe: §4.2.10 ürün kodunu hedefler,
     testlerin sahte ve parametreli yapısı ilk turda gürültü. Testlerin tür denetimine alınması ayrı karardır (TL);
     karar verilene kadar bu madde açık kalır.
+
+34. **TL yazılı izinli izin listesi girdileri (§1.1)** — izin kaydı `docs/denetim/2026-11-23-dz2-izin.md`, ADR-094
+    ek 2. Kaynak tanımda olmayan dört girdi: S12 `*-charts.tsx` (bugün `features/analytics/components/voice-charts.tsx`)
+    ve `features/landing/components/sections/*.tsx` (6 dosya); S5 `components/shared/playground/layout.tsx` ve
+    `run-details.tsx` (`sheet` içe aktarımı; S5 tavanı 1'den 3'e). Kodda yerinde
+    `YAMA(TL izni: docs/denetim/2026-11-23-dz2-izin.md)` işareti (DZ2 adım 7b ile). Yeni kullanımı yasak: tavan
+    büyümez, kalıba yeni dosya giremez. **Kaldırma koşulu:** DZ5 adım 3 / 11 bu dosyaları `side-panel`'e ve kaynak ad
+    kalıbına (`parts`, `sections`, `fields`) taşıyınca girdi, işaret ve bu madde silinir. **Tarih:** DZ5 teslim
+    kapısında, en geç 2027-01-31; o tarihte kalkmamışsa TL karar verir.
 
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
 madde 5).
