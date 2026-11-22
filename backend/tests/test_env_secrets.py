@@ -87,6 +87,21 @@ def test_production_requires_tls_and_no_dev_escape_hatches():
     assert set(env_secrets.SECURE_IN_PRODUCTION) <= set(_env(EXAMPLE))      # örnekte tanımlı
 
 
+def test_production_requires_vault_identities(tmp_path):
+    """DZ3 A5 (ANAYASA §7.16): kasasız üretim yok. check-env compose'un kasa kimliği dosyalarına bakar; yerelde serbest."""
+    compose = ("secrets:\n  approle-portal-api:\n    file: ./secrets/approle/portal-api.json\n"
+               "  approle-ops-api:   # not\n    file: ./secrets/approle/ops-api.json   # yorum\n")
+    (tmp_path / "secrets" / "approle").mkdir(parents=True)
+    (tmp_path / "secrets" / "approle" / "ops-api.json").write_text("{}")
+    missing = env_secrets.missing_approles(compose, tmp_path)
+    assert missing == ["portal-api"]
+    assert env_secrets.production_problems({"HISAR_ENV": "prod", **SECURE}, missing) == [
+        "kasa kimliği yok: portal-api (make bao-bootstrap)"]
+    assert env_secrets.production_problems({"HISAR_ENV": "local"}, missing) == []
+    real = (env_secrets.HERE / "compose.yml").read_text(encoding="utf-8")
+    assert "portal-api" in env_secrets._APPROLE.findall(real)          # örüntü gerçek compose'u okuyor
+
+
 def test_gvisor_required_only_while_code_execution_is_on():
     """DP K1 b: sunucuda gVisor doğrulanana kadar kod çalıştırma kapalı yükseltme; açıkken gVisor şart kalır."""
     off = {"HISAR_ENV": "prod", **SECURE, "SANDBOX_RUNTIME_CLASS": "", "SANDBOX_ENABLED": "false"}

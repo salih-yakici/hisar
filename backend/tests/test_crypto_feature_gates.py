@@ -7,7 +7,7 @@ import pytest
 
 from apps.voice_service import dependencies as voice
 from hisar_core import config
-from hisar_core.crypto import LocalCrypto, TransitCrypto, make_crypto
+from hisar_core.crypto import LocalCrypto, TransitCrypto, VaultRequiredError, make_crypto
 
 LOCAL_KEY = "k" * 32
 
@@ -32,6 +32,32 @@ def test_without_vault_legacy_key_still_works(no_vault):
 
 def test_without_vault_or_key_feature_is_off(no_vault):
     assert make_crypto("runs-key", None) is None
+
+
+@pytest.mark.parametrize("env", ["prod", "staging", ""])
+def test_production_without_vault_does_not_start(no_vault, monkeypatch, env):
+    """ANAYASA §7.16, DZ3 A5: gevşek olmayan ortamda kasasız yerel şifreleme yok, anahtar verilse de; süreç açılmaz."""
+    monkeypatch.setattr(config, "get_settings", lambda: SimpleNamespace(hisar_env=env))
+    for local_key in (LOCAL_KEY, None):
+        with pytest.raises(VaultRequiredError):
+            make_crypto("api-secrets", local_key)
+
+
+@pytest.mark.parametrize("env", ["local", "test"])
+def test_relaxed_envs_keep_local_crypto(no_vault, monkeypatch, env):
+    monkeypatch.setattr(config, "get_settings", lambda: SimpleNamespace(hisar_env=env))
+    assert isinstance(make_crypto("api-secrets", LOCAL_KEY), LocalCrypto)
+
+
+def test_production_with_vault_uses_transit(vault, monkeypatch):
+    monkeypatch.setattr(config, "get_settings", lambda: SimpleNamespace(hisar_env="prod"))
+    assert isinstance(make_crypto("api-secrets", None), TransitCrypto)
+
+
+def test_relaxed_envs_match_check_env():
+    """Ölçüt tek: `make check-env` (infra/env_secrets.py) ile süreçlerin açılış denetimi aynı ortamları gevşek sayar."""
+    from tests.test_env_secrets import env_secrets
+    assert config.RELAXED_ENVS == env_secrets.RELAXED_ENVS
 
 
 @pytest.fixture

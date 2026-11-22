@@ -50,11 +50,26 @@ ORIGINS = ("PORTAL_ORIGIN", "API_ORIGIN", "OPS_ORIGIN", "KC_HOSTNAME")
 DEV_ONLY = ("MCP_DEV_HOSTS", "SSO_DEV_HOSTS", "SSO_DEV_DOMAINS")
 
 
-def production_problems(values: dict[str, str]) -> list[str]:
+_APPROLE = re.compile(r"^\s+file:\s*\./secrets/approle/([\w.-]+)\.json\s*(?:#.*)?$", re.M)
+
+
+def missing_approles(compose: str, root: Path = HERE) -> list[str]:
+    """Compose'un kasa kimliği dosyalarından (`secrets: approle-*`) diskte olmayanlar (`make bao-bootstrap` yazar)."""
+    return [name for name in _APPROLE.findall(compose)
+            if not (root / "secrets" / "approle" / f"{name}.json").is_file()]
+
+
+def _vault_problems(approles_missing: list[str]) -> list[str]:
+    return [f"kasa kimliği yok: {', '.join(approles_missing)} (make bao-bootstrap)"] if approles_missing else []
+
+
+def production_problems(values: dict[str, str], approles_missing: list[str] | None = None) -> list[str]:
+    """`approles_missing`: kasa kimliği yazılmamış servisler. Kasasız üretim yok (ANAYASA §7.16, DZ3 A5): süreç
+    açılışta (`hisar_core.crypto.make_crypto`) aynı ölçütle durur; burada kurulum öncesi yakalanır."""
     if values.get("HISAR_ENV", "local") in RELAXED_ENVS:
         return []
     on = lambda k: values.get(k, "").lower() == "true"          # noqa: E731
-    problems = [k for k in SECURE_IN_PRODUCTION if not on(k)]
+    problems = [k for k in SECURE_IN_PRODUCTION if not on(k)] + _vault_problems(approles_missing or [])
     # TLS Traefik'te (ADR-035): dış adresler https, üretim statik ayarı, Keycloak üretim kipi
     problems += [f"{k}=https://…" for k in ORIGINS if not values.get(k, "").startswith("https://")]
     # GEÇİCİ (DP, 2026-10-16): WAF arka uç SSL'i kapalıyken wafhttp — yalnızca güvenilen WAF tanımlıysa
@@ -203,8 +218,10 @@ def main(argv: list[str]) -> int:  # noqa: C901, PLR0915 DZ2 taban (ADR-094)
         print(f"  yer tutucu kalan: {', '.join(placeholders(text)) or 'yok'}")
         print(f"  örnekte olup .env'de olmayan ayar (compose varsayılanı geçer): "
               f"{', '.join(k for k in keys if k not in values) or 'yok'}")
+        compose = HERE / "compose.yml"
+        approles = missing_approles(compose.read_text(encoding="utf-8")) if compose.exists() else []
         print(f"  HISAR_ENV={values.get('HISAR_ENV', '?')}; üretim sorunları: "
-              f"{', '.join(production_problems(values)) or 'yok'}")
+              f"{', '.join(production_problems(values, approles)) or 'yok'}")
         return 0
     if command == "check":
         if not env.exists():
@@ -224,7 +241,8 @@ def main(argv: list[str]) -> int:  # noqa: C901, PLR0915 DZ2 taban (ADR-094)
             return 1
         values = {m.group(1): m.group(2) for line in env.read_text(encoding="utf-8").splitlines()
                   if (m := _LINE.match(line))}
-        insecure = production_problems(values)
+        insecure = production_problems(values, missing_approles(compose.read_text(encoding="utf-8"))
+                                       if compose.exists() else [])
         if insecure:
             print(f"HATA: HISAR_ENV={values.get('HISAR_ENV')} için ayarlanmalı: {', '.join(insecure)}",
                   file=sys.stderr)

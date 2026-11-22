@@ -87,13 +87,20 @@ class TransitCrypto:
             raise CryptoError(f"yeniden şifrelenemedi ({self._key}: {type(exc).__name__})") from exc
 
 
+class VaultRequiredError(RuntimeError):
+    """Gevşek olmayan ortamda (staging, prod) kasa yapılandırılmamış: süreç açılmaz (ANAYASA §7.16, DZ3 A5)."""
+
+
 def make_crypto(key: str, local_secret: str | None) -> Crypto | None:
-    """Kasa açıksa transit; değilse (yerel test, CI) `local_secret` ile SecretBox; ikisi de yoksa None (özellik
-    kapalı)."""
-    from hisar_core.config import vault_secrets
+    """Kasa açıksa transit; değilse yalnızca yerel / test kurulumunda (`HISAR_ENV` local | test) `local_secret` ile
+    SecretBox, ikisi de yoksa None (özellik kapalı). Başka ortamda kasasız şifreleme yoktur: `VaultRequiredError`
+    (bileşimler açılışta kurar, süreç başlamaz). Denetim tek yerde, burada; `make check-env` aynı koşulu bakar."""
+    from hisar_core.config import relaxed_env, vault_secrets
     secrets = vault_secrets()
     if secrets is not None:
         return TransitCrypto(secrets, key)
+    if not relaxed_env():
+        raise VaultRequiredError(f"kasa yapılandırılmamış ({key}); HISAR_ENV yerel ya da test değil")
     return LocalCrypto(SecretBox(local_secret)) if local_secret else None
 
 

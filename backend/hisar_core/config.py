@@ -17,6 +17,9 @@ from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, Settings
 
 from hisar_core.vault import DbCredentials, OpenBaoSecrets, VaultConfig
 
+# Gevşek ortamlar: yerel geliştirme ve VLAN'da deneme; başka her değer (staging, prod) sıkı denetlenir. Ölçüt
+# `infra/env_secrets.py` `RELAXED_ENVS` ile aynı (`tests/test_crypto_feature_gates.py` denetler; DZ3 A5).
+RELAXED_ENVS = ("local", "test")
 # Yerelde tek .env kaynağı infra/ altında; ortam değişkenleri her zaman önceliklidir.
 INFRA_DIR = Path(__file__).resolve().parents[2] / "infra"
 ENV_FILE = INFRA_DIR / ".env"
@@ -95,6 +98,10 @@ class CoreSettings(BaseSettings):
     metrics_port: int | None = None
     expose_api_docs: bool = True
 
+    # Kurulum ortamı (HISAR_ENV, compose uygulama servislerine verir): gevşek olmayan ortamda kasasız açılış yok
+    # (ANAYASA §7.16, DZ3 A5; `hisar_core.crypto.make_crypto`)
+    hisar_env: str = "local"
+
     # Platform varsayılan kısıtları (docs/11-kisitlar.md)
     limits_file: Path = INFRA_DIR / "limits.toml"
 
@@ -111,3 +118,8 @@ def docs_urls(expose: bool) -> dict:  # noqa: FBT001 DZ2 taban (ADR-094)
 @lru_cache
 def get_settings() -> CoreSettings:
     return CoreSettings()
+
+
+def relaxed_env() -> bool:
+    """Yerel geliştirme ya da test kurulumu mu (kasasız yerel şifreleme yalnızca burada)."""
+    return get_settings().hisar_env in RELAXED_ENVS
