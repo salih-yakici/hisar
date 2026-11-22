@@ -10,6 +10,7 @@ import hmac
 import io
 import os
 from math import gcd
+from pathlib import Path
 
 import numpy as np
 import soundfile as sf
@@ -38,10 +39,20 @@ _generator = AudioSeal.load_generator(f"{WEIGHTS}/generator_base.pth", nbits=NBI
 _detector = AudioSeal.load_detector(f"{WEIGHTS}/detector_base.pth", nbits=NBITS).eval()
 
 app = FastAPI(title="Hisar watermark", docs_url=None, redoc_url=None, openapi_url=None)
+
+
+def _secret(name: str) -> str:
+    """Kasadan (DZ3 C8): kasa okuyucu yan konteyner tmpfs'e yazar, `<AD>_FILE` açılışta okunur (dosya yoksa servis
+    başlamaz, konteyner yeniden başlar); `_FILE` yoksa ortam değişkeni (yerel deneme)."""
+    if path := os.environ.get(f"{name}_FILE"):
+        return Path(path).read_text(encoding="utf-8").strip()
+    return os.environ.get(name, "")
+
+
 # Servis belirteçleri (SG F0.4, F1.4): çağıran başına — voice-service ve portal-api; tanımsızsa servis başlamaz
-TOKENS = {name: os.environ.get(f"WATERMARK_TOKEN_{name.upper()}", "") for name in ("portal", "voice")}
+TOKENS = {name: _secret(f"WATERMARK_TOKEN_{name.upper()}") for name in ("portal", "voice")}
 if any(len(t) < 32 for t in TOKENS.values()):  # noqa: PLR2004 DZ2 taban (ADR-094)
-    raise RuntimeError("WATERMARK_TOKEN_PORTAL / WATERMARK_TOKEN_VOICE tanımlı değil ya da kısa (make env-sync)")
+    raise RuntimeError("WATERMARK_TOKEN_PORTAL / WATERMARK_TOKEN_VOICE tanımlı değil ya da kısa (make bao-import)")
 
 
 @app.middleware("http")

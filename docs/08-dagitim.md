@@ -435,6 +435,19 @@ belirteç bu alt ağa bağlı). Kasa yapılandırılmış ama ulaşılamıyorsa 
 `infra/secrets/openbao-local.json` (600) yalnızca yedek alma ve sır yazma kimliklerini taşır (`make bao-snapshot`,
 `make env-sync`); ikisi de yalnızca kapsayıcının içinden geçerli, sır okuyamaz.
 
+**Kasa okuyucu yan konteyner (DZ3 C8).** Kendi kodumuz olup kasaya kendisi erişmeyen iki servis (voice-agent,
+watermark; ayrı kilitli, `hvac` yok) sırlarını `secrets-voice-agent` / `secrets-watermark` yan konteynerinden alır.
+Yan konteyner backend imajıyla `python -m hisar_core.vault_files /run/hisar-secrets` koşar, yalnızca `vault` ağında;
+servisin AppRole kimliğiyle (`infra/secrets/approle/<servis>.json`) yalnızca onun KV sırrını okur, her alanı
+paylaşımlı **tmpfs** birimine (`voiceagentsecrets`, `watermarksecrets`; diskte sır yok) `<ALAN>` dosyası olarak yazar,
+`ready` işaretini koyar ve ayakta kalır (Docker'ın yerel birim sürücüsü tmpfs'i son kullanan konteyner çıkınca ayırır;
+yan konteyner birimi tutar). 60 sn'de bir yeniden okur. Servis yan konteyner sağlıklı olunca açılır
+(`depends_on: service_healthy`), `<ALAN>_FILE`'ı (salt okunur bağlı) **yalnızca açılışta** okur; dosya yoksa açılmaz
+ve yeniden başlar. Servisin kendisi `vault` ağında değildir. Hangi alanın gittiği `services.toml` › `voice-agent` /
+`watermark` (`reader` anahtarı yan konteyneri adlandırır; `tests/test_openbao_config.py` biçimi denetler). Servis tek
+başına yeniden başlarsa birim yan konteynerde durur; `docker compose restart` hepsini durdurursa birim boşalır, yan
+konteyner açılışta yeniden yazar, servis dosya gelene kadar yeniden başlar. Döndürme: docs/18 › Değiştirme.
+
 **Veritabanı kullanıcıları (F1.6, SR; ADR-091 eki).** Uygulama servisleri Postgres'e statik `hisar_app` ile değil,
 kendi kalıcı kullanıcılarıyla bağlanır: `hisar_svc_<servis>` (`make db-module-roles` kurar; yalnızca sürecin modül
 rolleri `hisar_m_<modül>` + `hisar_m_core`, `infra/openbao/db-roles.toml`; koddan türetilir, CI denetler; RLS aynen).

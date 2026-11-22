@@ -58,9 +58,12 @@ Değeri sohbet, bilet ya da log'a yapıştırmayın.
 
 `.env` üretim ve üçüncü taraf bileşenler (Postgres, Redis, Keycloak, LiteLLM, nesne deposu …) için **tohum** olarak
 kalır. Uygulama servisleri (portal-api, ops-api, agent-service, runs-worker, rag-service, ingest-worker, webhook-worker,
-api-bridge, voice-service, voice-worker) sırlarını artık compose'dan değil kasadan alır: her servis yalnızca kendi
-`hisar/<servis>` sırrını, kendi AppRole kimliğiyle (`infra/secrets/approle/<servis>.json`, dizin 700) okur.
-Hangi servisin hangi alanı aldığı `infra/openbao/services.toml` › `env` şablonlarında.
+api-bridge, voice-service, voice-worker, voice-agent, watermark) sırlarını artık compose'dan değil kasadan alır: her
+servis yalnızca kendi `hisar/<servis>` sırrını, kendi AppRole kimliğiyle (`infra/secrets/approle/<servis>.json`, dizin
+700) okur. voice-agent ve watermark kasaya kendileri gitmez (DZ3 C8): kimlik `secrets-voice-agent` /
+`secrets-watermark` yan konteynerinde, sırlar bellekteki (tmpfs) birimde dosya, servis `<ALAN>_FILE`'ı açılışta okur
+(docs/08 › Kasa okuyucu yan konteyner). Hangi servisin hangi alanı aldığı `infra/openbao/services.toml` › `env`
+şablonlarında.
 
 **Kasa asıl kaynak (TL 2026-11-17).** İki tür değer var:
 - **Uygulamanın kendi sırları** (iç belirteçler `RAG_TOKEN_*`, `API_BRIDGE_TOKEN_PORTAL`, `API_BRIDGE_SECRET`,
@@ -71,8 +74,8 @@ Hangi servisin hangi alanı aldığı `infra/openbao/services.toml` › `env` ş
   `make secret-retire name=<AD>` → `make up-app` eskisini geçersiz kılar. Pazaryeri ve indeksleme anahtarını kendi komutları yazar (`make marketplace-keys`,
   `make ingest-key`; değer ekrana basılmaz).
 - **Üçüncü taraf bileşenlerin değerleri** (Postgres, Redis, Keycloak, LiteLLM, nesne deposu, SMTP; kasa dışı
-  tüketicisi olan filigran ve sandbox belirteçleri): `.env`'de (F3'e kadar). Değişince `make bao-import` → ilgili
-  servisler yeniden başlatılır.
+  tüketicisi olan sandbox belirteçleri; filigran ve voice-agent belirteçlerinin kaynağı — servislere kasadan gider,
+  DZ3 C8): `.env`'de (F3'e kadar). Değişince `make bao-import` → ilgili servisler yeniden başlatılır.
 
 Yazma kök belirteci gerektirmez: `infra/secrets/openbao-local.json`'daki **sır yazıcı** kimliği (`secrets-writer`;
 servis sırlarını yazar ama okuyamaz, yalnızca `hisar/shared`'i okur; yalnızca kapsayıcının içinden) kullanılır.
@@ -96,8 +99,8 @@ basılmaz) ve bitince belirteci iptal eder. Kimlik `infra/secrets/openbao-local.
 alanı aynı adla kalır (`RAG_SERVICE_TOKEN` …), değeri kasada çiftin sırrıdır; çağrılan hepsini ayrı tutar ve
 kimin çağırdığını bilir. Bir belirteç sızarsa yalnızca o çift döndürülür.
 Kasadaki değeri görmek: `make bao-root` sonrası `docker compose exec -e BAO_TOKEN openbao bao kv get -mount=hisar <servis>`
-(kök belirteci değişkende; iş bitince `make bao-root-revoke`). voice-agent ve sandbox-service (k3s) henüz ortamdan /
-Kubernetes Secret'ından okur (SG-F1 §5).
+(kök belirteci değişkende; iş bitince `make bao-root-revoke`). sandbox-service (k3s) henüz Kubernetes Secret'ından
+okur (SG-F1 §5).
 
 Uygulama servisleri veritabanına kendi kalıcı kullanıcılarıyla bağlanır (`hisar_svc_<servis>`; SR, docs/08 ›
 Veritabanı kullanıcıları): kasadaki `DATABASE_URL`'de kullanıcı yoktur, `DATABASE_ROLE` kasanın sabit rolünü söyler;
@@ -340,7 +343,9 @@ Oturum çerezleri için imzalama sırrı yoktur: çerezde rastgele bir değer, R
 | `SANDBOX_EGRESS_SECRET` | **elle:** `.env` → `make sandbox-cluster-service` (sandbox-service ve vekil birlikte); açık ağlı oturumların belirteci geçersiz olur (en çok oturum süresi kadar etki) |
 | iş anahtarları (`sandbox-agent`, `sandbox-runs`) | kasada döndürülür (`transit/keys/<ad>/rotate`) → `make sandbox-cluster-service` (yeni açık anahtar; eskiler de JWKS'te kalır, uçuştaki belirteçler geçerli) |
 | `VLLM_API_KEY` | **elle:** önce uygulama sunucusu (`.env` → litellm, portal-api, voice-service yeniden başlatılır, `make models-sync`; anahtarsız vLLM fazla başlığı yok sayar), sonra GPU (`.env.gpu` → `make models && make gpu-up`) |
-| `WATERMARK_TOKEN_*` | **elle:** `.env`'de çiftin satırı → `make bao-import` → watermark ve çağıran yeniden başlatılır (arada seslendirme `watermark_unavailable`) |
+| `WATERMARK_TOKEN_*` | **elle:** `.env`'de çiftin satırı → `make bao-import` → yan konteyner `secrets-watermark` değeri en geç 60 sn'de tmpfs dosyasına yazar (hemen: `docker compose restart secrets-watermark`) → **watermark ve çağıran yeniden başlatılır** (`docker compose restart watermark <çağıran>`; watermark dosyayı yalnızca açılışta okur; arada seslendirme `watermark_unavailable`) |
+| `PORTAL_TOKEN_VOICE_AGENT` | **elle:** `.env` → `make bao-import` → yan konteyner `secrets-voice-agent` en geç 60 sn'de dosyaya yazar (hemen: `docker compose restart secrets-voice-agent`) → **voice-agent ve portal-api yeniden başlatılır** (voice-agent dosyayı yalnızca açılışta okur; açık görüşmeler düşer) |
+| `REDIS_VOICE_AGENT_PASSWORD` | Redis kullanıcıları satırı; ayrıca `make bao-import` (voice-agent'ın `REDIS_URL`'i kasada) → yan konteyner dosyayı yeniler → voice-agent yeniden başlatılır |
 | `API_BRIDGE_TOKEN_PORTAL` | **elle:** `.env` → `make bao-import` → portal-api ve api-bridge yeniden başlatılır; LiteLLM'deki bağlantılar etkilenmez |
 | Prometheus küme belirteci | `kubectl -n hisar-monitoring delete secret prometheus-token` → k3s yeniden uygular (auto-deploy) → `make sandbox-cluster-up` |
 | `API_BRIDGE_SECRET` | **elle:** `.env` → portal-api ve api-bridge yeniden başlatılır; LiteLLM'deki API bağlantılarının belirteci eski kalır → bağlantılar yeniden kurulmalı (sonra: `make api-bridge-rekey`) |

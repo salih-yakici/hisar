@@ -102,19 +102,61 @@ def _secret_names() -> set[str]:
     return names | {"SMTP_PASSWORD", "SYSTEM_INGEST_KEY"}
 
 
-def test_app_services_get_secrets_only_from_the_vault():
-    """F1.4: uygulama servislerine compose sır vermez; kasa kimliği, `bao` adresi ve vault ağı bağlıdır."""
-    _, services = bao_admin.load_services()
+def _leaked(svc: dict) -> list[str]:
     secrets = _secret_names()
-    for name in services:
-        svc = COMPOSE["services"][name]
-        env = svc["environment"]
-        leaked = [k for k, v in env.items() if set(re.findall(r"\$\{([A-Z0-9_]+)", str(v))) & secrets]
-        assert not leaked, f"{name}: compose sır veriyor {leaked}"
+    return [k for k, v in svc["environment"].items() if set(re.findall(r"\$\{([A-Z0-9_]+)", str(v))) & secrets]
+
+
+def test_app_services_get_secrets_only_from_the_vault():
+    """F1.4: uygulama servislerine compose sır vermez; kasa kimliği, `bao` adresi ve vault ağı kimliği tutan
+    konteynere bağlıdır (servisin kendisi ya da DZ3 C8 kasa okuyucu yan konteyneri)."""
+    _, services = bao_admin.load_services()
+    for name, spec_ in services.items():
+        holder = COMPOSE["services"][spec_.get("reader", name)]
+        assert not _leaked(COMPOSE["services"][name]), f"{name}: compose sır veriyor {_leaked(COMPOSE['services'][name])}"
+        env = holder["environment"]
         assert env["BAO_SERVICE"] == name and env["BAO_ADDR"] == "http://bao:8200"
-        assert {"source": f"approle-{name}", "target": "approle"} in svc["secrets"]
-        assert "vault" in svc["networks"] and "openbao" in svc["depends_on"]
+        assert {"source": f"approle-{name}", "target": "approle"} in holder["secrets"]
+        assert "vault" in holder["networks"] and "openbao" in holder["depends_on"]
         assert COMPOSE["secrets"][f"approle-{name}"]["file"] == f"./secrets/approle/{name}.json"
+
+
+SECRETS_DIR = "/run/hisar-secrets"
+
+
+def _volume_at(svc: dict, target: str) -> tuple[str, str]:
+    source, mounted, *mode = next(v for v in svc["volumes"] if v.split(":")[1] == target).split(":")
+    assert mounted == target
+    return source, (mode or ["rw"])[0]
+
+
+def test_reader_sidecar_holds_the_identity_and_shares_secrets_through_tmpfs():
+    """DZ3 C8 (c1): kasaya kendisi erişmeyen servisin (voice-agent, watermark) sırları yan konteynerden. Yan konteyner
+    backend imajıyla `hisar_core.vault_files` koşar, yalnızca vault ağında; birim tmpfs (diskte sır yok), yan
+    konteynerde yazılabilir, serviste salt okunur. Sağlık = `ready` dosyası; servis sağlıklı yan konteyneri bekler,
+    ikisi de yeniden başlatma politikalı. Servis kasaya erişmez; her kasa alanını `<ALAN>_FILE`'dan okur."""
+    _, services = bao_admin.load_services()
+    readers = {name: spec_["reader"] for name, spec_ in services.items() if "reader" in spec_}
+    assert readers == {"voice-agent": "secrets-voice-agent", "watermark": "secrets-watermark"}
+    for name, reader in readers.items():
+        svc, side = COMPOSE["services"][name], COMPOSE["services"][reader]
+        assert side["image"] == COMPOSE["services"]["portal-api"]["image"]
+        assert side["command"] == ["python", "-m", "hisar_core.vault_files", SECRETS_DIR]
+        assert side["networks"] == ["vault"] and "ports" not in side
+        assert side["healthcheck"]["test"] == ["CMD", "test", "-f", f"{SECRETS_DIR}/ready"]
+        assert side["restart"] == svc["restart"] == "unless-stopped" and side["read_only"] is True
+        volume, mode = _volume_at(side, SECRETS_DIR)
+        assert mode == "rw" and _volume_at(svc, SECRETS_DIR) == (volume, "ro")
+        assert COMPOSE["volumes"][volume]["driver_opts"]["type"] == "tmpfs"
+        assert svc["depends_on"][reader] == {"condition": "service_healthy"}
+        assert "vault" not in svc["networks"] and "secrets" not in svc
+        assert not {k for k in svc["environment"] if k.startswith("BAO_")}
+        fields = set(services[name]["env"])
+        assert {k: v for k, v in svc["environment"].items() if k.endswith("_FILE")} == {
+            f"{f}_FILE": f"{SECRETS_DIR}/{f}" for f in fields}
+        assert not fields & set(svc["environment"]), name
+    holders = {n for n, s in COMPOSE["services"].items() if s.get("command", [])[2:3] == ["hisar_core.vault_files"]}
+    assert holders == set(readers.values())
 
 
 def test_secret_templates_render_from_env_example():
@@ -124,7 +166,7 @@ def test_secret_templates_render_from_env_example():
     for name, spec in services.items():
         rendered = bao_admin.render_env(spec.get("env", {}), example)
         assert "${" not in json.dumps(rendered), name
-        assert "DATABASE_URL" in rendered or name == "litellm-admin", name      # litellm-admin: veritabanı yok
+        assert "DATABASE_URL" in rendered or name == "litellm-admin" or "reader" in spec, name   # veritabanı yok
 
 
 def test_render_env_rejects_missing_and_skips_empty():

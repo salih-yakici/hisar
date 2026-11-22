@@ -68,7 +68,7 @@ pythonVersion = "3.12"
 venvPath = "."
 venv = ".venv"
 typeCheckingMode = "standard"
-strict = []
+strict = ["hisar_core/vault_files.py"]
 reportUnnecessaryTypeIgnoreComment = "error"
 
 [tool.ruff]

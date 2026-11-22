@@ -142,3 +142,20 @@ VOICE_FILES_SECRET = "${OBJECTSTORE_VOICE_WORKER_SECRET}"
 [services.litellm-admin.env]                         # F1.8: ana anahtar burada (ve ops-api'de); veritabanı yok
 LITELLM_MASTER_KEY = "${LITELLM_MASTER_KEY}"
 LITELLM_ADMIN_TOKEN_PORTAL = "${LITELLM_ADMIN_TOKEN_PORTAL}"
+
+# Kasaya kendisi erişmeyen servisler (DZ3 C8): AppRole kimliği `reader` yan konteynerinde (backend imajı,
+# hisar_core/vault_files.py). Yan konteyner servisin sırrını okur, her alanı paylaşımlı tmpfs birimine `<ALAN>` dosyası
+# olarak yazar ve ayakta kalır; servis değeri `<ALAN>_FILE`'dan açılışta okur, vault ağında değildir.
+[services.voice-agent]
+reader = "secrets-voice-agent"
+
+[services.voice-agent.env]
+REDIS_URL = "redis://voiceagent:${REDIS_VOICE_AGENT_PASSWORD}@redis:6379/0"
+PORTAL_TOKEN_VOICE_AGENT = "${PORTAL_TOKEN_VOICE_AGENT}"   # voice-agent → portal-api (SG F2)
+
+[services.watermark]
+reader = "secrets-watermark"
+
+[services.watermark.env]
+WATERMARK_TOKEN_PORTAL = "${WATERMARK_TOKEN_PORTAL}"       # çağıran başına servis belirteci (SG F0.4, F1.4)
+WATERMARK_TOKEN_VOICE = "${WATERMARK_TOKEN_VOICE}"

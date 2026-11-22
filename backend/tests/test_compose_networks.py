@@ -55,6 +55,6 @@ def test_workers_have_no_outbound_route_except_named_ones():
     outbound = {n for n, v in NETWORKS.items() if not (v or {}).get("internal")}
     assert NETWORKS["metrics"] == {"internal": True}            # kazıma ağı işçilere dış rota açmaz
     for worker in ("runs-worker", "voice-worker", "webhook-worker", "litellm-admin", "api-bridge", "openbao",
-                   "postgres-exporter", "redis-exporter"):
+                   "postgres-exporter", "redis-exporter", "secrets-voice-agent", "secrets-watermark"):
         assert not set(SERVICES[worker]["networks"]) & outbound, worker
     assert set(SERVICES["ingest-worker"]["networks"]) & outbound == {"gpu"}

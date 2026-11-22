@@ -16,7 +16,7 @@ def test_api_docs_closed_in_containers(name):
 
 
 HARDENED = ["traefik", "portal", "portal-api", "agent-service", "rag-service", "ingest-worker", "voice-service",
-            "watermark", "voice-worker", "voice-agent"]
+            "watermark", "voice-worker", "voice-agent", "secrets-voice-agent", "secrets-watermark"]
 
 
 @pytest.mark.parametrize("name", HARDENED)

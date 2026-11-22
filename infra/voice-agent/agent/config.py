@@ -1,19 +1,28 @@
-"""Ayarlar ortamdan. Kişinin kısa ömürlü anahtarı ve yenileme yetkisi oturum biletiyle (Redis) gelir; tek sır
-portal-api servis belirteci (SG F2)."""
+"""Ayarlar ortamdan. Kişinin kısa ömürlü anahtarı ve yenileme yetkisi oturum biletiyle (Redis) gelir; sırlar portal-api
+servis belirteci (SG F2) ve Redis adresi (ACL parolası). Sırlar kasadan: kasa okuyucu yan konteyner tmpfs'e yazar,
+burada `<AD>_FILE`'dan açılışta okunur (DZ3 C8); dosya henüz yoksa süreç açılmaz, konteyner yeniden başlar."""
 from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from pathlib import Path
+
+
+def secret(name: str, default: str = "") -> str:
+    """`<AD>_FILE` verilmişse dosyadan (yoksa hata), verilmemişse `<AD>` ortam değişkeninden (yerel test)."""
+    if path := os.environ.get(f"{name}_FILE"):
+        return Path(path).read_text(encoding="utf-8").strip()
+    return os.environ.get(name, default)
 
 
 @dataclass(frozen=True)
 class Settings:
-    redis_url: str = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
+    redis_url: str = secret("REDIS_URL", "redis://localhost:6379/0")
     voice_url: str = os.environ.get("VOICE_SERVICE_URL", "http://voice-service:8400")
     agent_url: str = os.environ.get("AGENT_SERVICE_URL", "http://agent-service:8300")
     portal_url: str = os.environ.get("PORTAL_API_URL", "http://portal-api:8100")
     # voice-agent → portal-api servis belirteci (SG F2): görüşmede kurum belirtecini yeniler; yerelde boş olabilir
-    portal_token: str = os.environ.get("PORTAL_TOKEN_VOICE_AGENT", "")
+    portal_token: str = secret("PORTAL_TOKEN_VOICE_AGENT")
     max_sessions: int = int(os.environ.get("VOICE_AGENT_MAX_SESSIONS", "8"))        # bu süreçte aynı anda görüşme
     denoise: bool = os.environ.get("VOICE_AGENT_DENOISE", "0") == "1"                # DPDFNet (ölçümle karar)
     denoise_model: str = os.environ.get("VOICE_AGENT_DENOISE_MODEL", "/app/models/dpdfnet2.onnx")

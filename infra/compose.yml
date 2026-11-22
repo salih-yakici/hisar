@@ -983,16 +983,19 @@ services:
     image: hisar-voice-agent:1
     mem_limit: ${VOICE_AGENT_MEM_LIMIT:-1g}
     environment:
-      REDIS_URL: redis://voiceagent:${REDIS_VOICE_AGENT_PASSWORD}@redis:6379/0
+      # Sırlar kasadan, yan konteynerin tmpfs dosyalarıyla (DZ3 C8; services.toml › voice-agent): yalnızca açılışta okunur
+      REDIS_URL_FILE: /run/hisar-secrets/REDIS_URL
+      PORTAL_TOKEN_VOICE_AGENT_FILE: /run/hisar-secrets/PORTAL_TOKEN_VOICE_AGENT
       VOICE_SERVICE_URL: http://voice-service:8400
       AGENT_SERVICE_URL: http://agent-service:8300
       PORTAL_API_URL: http://portal-api:8100               # görüşmenin kurum belirteci yenilemesi (SG F2)
-      PORTAL_TOKEN_VOICE_AGENT: ${PORTAL_TOKEN_VOICE_AGENT}
       VOICE_AGENT_MAX_SESSIONS: ${VOICE_AGENT_MAX_SESSIONS:-8}
       VOICE_AGENT_DENOISE: ${VOICE_AGENT_DENOISE:-0}       # DPDFNet; ölçümle karar (ADR-089)
       ORT_DISABLE_TELEMETRY: "1"                           # ONNX Runtime telemetrisi kapalı (imajda da)
+    volumes: ["voiceagentsecrets:/run/hisar-secrets:ro"]
     networks: [cache, app, edge]
     depends_on:
+      secrets-voice-agent: {condition: service_healthy}
       redis: {condition: service_healthy}
       voice-service: {condition: service_started}
     healthcheck:
@@ -1011,13 +1014,65 @@ services:
     cpus: ${WATERMARK_CPUS:-2}
     environment:
       WATERMARK_THREADS: ${WATERMARK_CPUS:-2}
-      WATERMARK_TOKEN_PORTAL: ${WATERMARK_TOKEN_PORTAL}   # çağıran başına servis belirteci (SG F0.4, F1.4)
-      WATERMARK_TOKEN_VOICE: ${WATERMARK_TOKEN_VOICE}
+      # Çağıran başına servis belirteci (SG F0.4, F1.4), kasadan yan konteynerin tmpfs dosyalarıyla (DZ3 C8)
+      WATERMARK_TOKEN_PORTAL_FILE: /run/hisar-secrets/WATERMARK_TOKEN_PORTAL
+      WATERMARK_TOKEN_VOICE_FILE: /run/hisar-secrets/WATERMARK_TOKEN_VOICE
+    volumes: ["watermarksecrets:/run/hisar-secrets:ro"]
     networks: [watermark]
+    depends_on:
+      secrets-watermark: {condition: service_healthy}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8600/health')"]
       interval: 15s
       start_period: 30s
+
+  # Kasa okuyucu yan konteynerler (DZ3 C8, ADR-091): kasaya kendisi erişmeyen voice-agent ve watermark'ın sırları.
+  # Backend imajı (hisar_core/vault_files.py) servisin AppRole kimliğiyle yalnızca onun KV sırrını okur, alanları
+  # paylaşımlı tmpfs birimine dosya olarak yazar (diskte sır yok) ve ayakta kalır: birimi tutar (yerel sürücü son
+  # konteyner çıkınca tmpfs'i ayırır), 60 sn'de bir yeniden okur. Sağlıklı = `ready` dosyası var; servis bekler.
+  secrets-voice-agent:
+    <<: [*restart, *hardened]
+    profiles: [app]
+    mem_limit: 128m
+    image: hisar-backend:local
+    command: ["python", "-m", "hisar_core.vault_files", "/run/hisar-secrets"]
+    environment:
+      BAO_ADDR: http://bao:8200
+      BAO_SERVICE: voice-agent
+      BAO_APPROLE_FILE: /run/secrets/approle
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes: ["voiceagentsecrets:/run/hisar-secrets"]
+    secrets: [{source: approle-voice-agent, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
+    networks: [vault]
+    depends_on:
+      openbao: {condition: service_healthy}
+      portal-api: {condition: service_started}           # imajı portal-api derler
+    healthcheck:
+      test: ["CMD", "test", "-f", "/run/hisar-secrets/ready"]
+      interval: 10s
+      start_period: 10s
+
+  secrets-watermark:
+    <<: [*restart, *hardened]
+    profiles: [app]
+    mem_limit: 128m
+    image: hisar-backend:local
+    command: ["python", "-m", "hisar_core.vault_files", "/run/hisar-secrets"]
+    environment:
+      BAO_ADDR: http://bao:8200
+      BAO_SERVICE: watermark
+      BAO_APPROLE_FILE: /run/secrets/approle
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes: ["watermarksecrets:/run/hisar-secrets"]
+    secrets: [{source: approle-watermark, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
+    networks: [vault]
+    depends_on:
+      openbao: {condition: service_healthy}
+      portal-api: {condition: service_started}           # imajı portal-api derler
+    healthcheck:
+      test: ["CMD", "test", "-f", "/run/hisar-secrets/ready"]
+      interval: 10s
+      start_period: 10s
 
   # Doküman işleme (DBOS, H17). Tek eşzamanlı iş (docs/11); gömme sistem anahtarıyla (ADR-009 istisnası)
   # Sandbox imajı (yalnızca derleme): make sandbox-image; kümeye make sandbox-cluster-images yükler.
@@ -1443,6 +1498,10 @@ secrets:
     file: ./secrets/approle/voice-worker.json
   approle-litellm-admin:
     file: ./secrets/approle/litellm-admin.json
+  approle-voice-agent:                             # DZ3 C8: yan konteyner secrets-voice-agent
+    file: ./secrets/approle/voice-agent.json
+  approle-watermark:                               # DZ3 C8: yan konteyner secrets-watermark
+    file: ./secrets/approle/watermark.json
 
 volumes:
   baodata:             # SG F1: kasanın gömülü depolaması (şifreli; kilit anahtarı olmadan açılmaz)
@@ -1460,3 +1519,9 @@ volumes:
   lokidata:
   alloydata:
   alertmanagerdata:
+  # DZ3 C8: kasa okuyucu yan konteynerin yazdığı sır dosyaları; bellekte (tmpfs), diskte değil; son kullanan
+  # konteyner çıkınca boşalır, yan konteyner açılışta yeniden yazar
+  voiceagentsecrets:
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m,uid=10001,gid=10001,mode=0700"}
+  watermarksecrets:
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m,uid=10001,gid=10001,mode=0700"}
