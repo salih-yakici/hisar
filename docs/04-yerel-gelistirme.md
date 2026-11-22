@@ -171,8 +171,8 @@ gitmez:
   gider (`127.0.0.1:8088`, `Host: portal.localhost`; callback `http://portal.localhost:8088/api/auth/callback`).
   Kurum realm'ine parola atama ve realm silme Keycloak master yöneticisiyle (`localhost:8180`).
 - Süreç içinde koşan kod (agent-service, depolar) **uygulama veritabanı kullanıcısıyla**: `make test-live`, kasanın
-  yalnızca yerelde kurulan `live-tests` kimliğiyle portal-api'nin geçici kullanıcısını alır (RLS'e tabi), testleri
-  `DATABASE_URL` ortamıyla çalıştırır (değer basılmaz), bitince belirteci iptal eder; kullanıcı düşer. Kimlik
+  yalnızca yerelde kurulan `live-tests` kimliğiyle portal-api'nin veritabanı kullanıcısının parolasını okur (RLS'e
+  tabi), testleri `DATABASE_URL` ortamıyla çalıştırır (değer basılmaz), bitince belirteci iptal eder. Kimlik
   `make bao-bootstrap` ile kurulur (kök gerekir): `make bao-root && make bao-bootstrap && make bao-root-revoke`.
   `hisar_owner` yalnızca tohum ve temizlik içindir.
 - Yalıtım: her koşu benzersiz kısa ad (`canli-…`) ve `@canli.test` e-postası; her fikstür kurduğu kurumu, realm'i,

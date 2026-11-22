@@ -413,7 +413,7 @@ veya tek seferlik konteyner) çalışır.
 
 ### Sır kasası: OpenBao (SG F1, ADR-091)
 
-Uygulama sırlarının kaynağı, servis kimlikleri, geçici veritabanı kullanıcıları ve şifreleme hizmeti. Kapsayıcı
+Uygulama sırlarının kaynağı, servis kimlikleri, veritabanı parolaları ve şifreleme hizmeti. Kapsayıcı
 `openbao` (2.7.1, özetle sabit), yalnızca `vault` (iç, `172.30.246.0/24`), `vaultdb` (iç; yalnızca postgres) ve
 `metrics` ağlarında; host'a port yok.
 Yapılandırma `infra/openbao/bao.hcl`, servis yetkileri `infra/openbao/services.toml` (politikalar buradan üretilir).
@@ -429,14 +429,18 @@ belirteç bu alt ağa bağlı). Kasa yapılandırılmış ama ulaşılamıyorsa 
 `infra/secrets/openbao-local.json` (600) yalnızca yedek alma ve sır yazma kimliklerini taşır (`make bao-snapshot`,
 `make env-sync`); ikisi de yalnızca kapsayıcının içinden geçerli, sır okuyamaz.
 
-**Geçici veritabanı kullanıcıları (F1.6).** Uygulama servisleri Postgres'e statik `hisar_app` ile değil, kasanın
-veritabanı motorundan aldığı geçici kullanıcıyla bağlanır (`database/creds/<servis>`, kira 1 sa, en çok 24 sa). Kullanıcı
-yalnızca sürecin modül rollerini alır (`hisar_m_<modül>` + `hisar_m_core`, `infra/openbao/db-roles.toml`; koddan
-türetilir, CI denetler); RLS aynen. Kira süresinin üçte birinde yenilenir, en çok süreye yaklaşınca yeni kullanıcı
-alınır; havuz bağlantıları kiranın yarısında yenilenir; DBOS'un sistem motoru da aynı kimlik kaynağını kullanır.
-Kasanın yönetim rolü `hisar_vault` (`make db-module-roles` kurar; modül rollerini verebilir, yetkilerini kullanamaz):
-parolası `make bao-bootstrap`'ta bir kez üretilir ve kasa hemen döndürür — parolayı yalnızca kasa bilir. Kasa
-düşerse açık bağlantılar kira bitene kadar çalışır, yeni kullanıcı alınamaz (alarm `OpenBaoDown`). Göçler `hisar_owner`,
+**Veritabanı kullanıcıları (F1.6, SR; ADR-091 eki).** Uygulama servisleri Postgres'e statik `hisar_app` ile değil,
+kendi kalıcı kullanıcılarıyla bağlanır: `hisar_svc_<servis>` (`make db-module-roles` kurar; yalnızca sürecin modül
+rolleri `hisar_m_<modül>` + `hisar_m_core`, `infra/openbao/db-roles.toml`; koddan türetilir, CI denetler; RLS aynen).
+Parolayı kasanın veritabanı motoru sabit rolle (`database/static-roles/<servis>`) `db_rotation_period`'da bir
+döndürür (24 sa, `infra/openbao/services.toml`); kullanıcı silinmez, açık bağlantılar düşmez. Servis güncel parolayı
+`database/static-creds/<servis>`'ten okur, döndürme zamanına kadar önbellekte tutar, hemen sonra yeniden okur;
+döndürme anında reddedilen yeni bağlantı parolayı yeniden okuyup bir kez daha dener. DBOS'un sistem motoru ve LangGraph
+checkpoint havuzu da aynı kaynaktan. Kasanın yönetim rolü `hisar_vault` (süreç rollerinin parolasını değiştirebilir,
+yetkilerini kullanamaz): parolası `make bao-bootstrap`'ta bir kez üretilir ve kasa hemen döndürür — parolayı yalnızca
+kasa bilir. Kasa düşerse servisler eldeki parolayla çalışır (döndürme de durur; alarm `OpenBaoDown`). Geçici
+kullanıcıdan geçiş (bir kez, kök gerekir): `make bao-root` → `make db-module-roles` → `make bao-bootstrap` →
+`make up-app` → `make bao-root-revoke`; eski geçici kullanıcılar kiraları dolunca düşer. Göçler `hisar_owner`,
 operatör konsolunun dizin okuması `hisar_ops` ile (statik) kalır. `hisar_app` girişsizdir (yetki şablonu; `make
 db-module-roles` var olan kurulumda da kapatır); operatör komutları ops-api kapsayıcısında çalışır (`make tenant-*`,
 `limits*`, `mcp-*` …). Uygulamanın kendi sırları yalnızca kasada (`hisar/shared`; docs/18 › Kasa asıl kaynak).

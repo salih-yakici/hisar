@@ -3859,7 +3859,7 @@ ortamda ve döndürme yolu yok; LiteLLM ana anahtarı internete açık portal-ap
 
 **Karar.**
 - **OpenBao** (Linux Foundation, MPL-2.0; Vault 1.14 çatalı, API'si Vault ile aynı): KV v2 (uygulama sırları), transit
-  (şifreleme hizmeti), veritabanı motoru (süreç başına geçici kullanıcı), AppRole (servis kimliği; kümede servis
+  (şifreleme hizmeti), veritabanı motoru (süreç başına kullanıcı; SR ekiyle sabit rol, parolası döndürülür), AppRole (servis kimliği; kümede servis
   hesabı, F3), denetim kaydı (Loki). Tek düğüm, gömülü depolama; kümede aynı depolama çok düğüme çıkar.
 - **Kilit otomatik açılır: static seal** (OpenBao 2.4.4+, yerleşik). Anahtar dosyası sunucuda, veri volume'undan ve
   `.env`'den ayrı, kök sahipli. Sınır: sunucuda kök yetkisi alan kilit anahtarına da ulaşır; kazanç yedeğin / diskin
@@ -3880,6 +3880,17 @@ da üçüncü taraf destek alınır.
 
 **Geri dönüş.** Portlar arkasında: başka Vault API'li kasa yalnızca adres ve kimlik; farklı API'li kasa yeni adaptör.
 Geçiş boyunca ortam değişkeni önceliklidir; kasa kaldırılırsa sırlar `make bao-export` ile `.env`'e döner.
+
+**Ek (2026-11-22, SR — veritabanı kimliği sabit role).** TL: "1 ile ilerle", "Plan uygun" (`docs/planlar/SR.md`).
+Geçici kullanıcının kirası onu alan belirtece bağlıydı; servis belirteci yenilenmeyip yeniden giriş yapıldığından
+eski belirteç saatte bir düşünce kasa veritabanı kullanıcısını da siliyordu. Postgres silinen kullanıcının açık
+bağlantılarını kapatmadığı, havuz yoklaması (`SELECT 1`) şema yetkisi istemediği için servisler saatte bir
+`permission denied for schema dbos` veriyordu (sunucuda 72 saatte 182.969). Karar: aynı veritabanı motorunun **sabit
+rol** kipi — süreç başına kalıcı `hisar_svc_<süreç>` (yalnızca `hisar_m_core` + kendi modül rolleri, NOBYPASSRLS;
+`make db-module-roles`), kasa yalnızca parolasını döndürür (`database/static-roles/<süreç>`, `db_rotation_period`
+24 sa, `services.toml`); servis `static-creds/<süreç>`'ten okur. Kullanıcı silinmez, döndürme açık bağlantıyı
+düşürmez; kira yenileme kodu kalktı; kasaya ulaşılamazsa eldeki parolayla sürer. Reddedilen: geçici kullanıcıda kalıp
+belirteç yenileme + silmede bağlantı kesme (çalışır, karmaşıklık kalır); kasasız düz parola (F1'den geri adım).
 
 ## ADR-092 — Kurum belirteci ve yetkinin kaynağı Keycloak; kurum başına realm (2026-11-17)
 

@@ -13,6 +13,9 @@ koşması yerine gerçek Postgres'te geçici kullanıcı kurma / erişim testi; 
 geçerlilik ve yeniden başlatma tatbikatı yapılmadı (TL kesintiyi kabul etti); zamanlanmış ajanlarda kaçırılan tur
 politikası ayrı iş.
 
+**Sonraki değişiklik (2026-11-22, SR):** F1.6'nın geçici kullanıcıları, kiranın yenilenmeyen servis belirtecine bağlı
+olması yüzünden saatte bir siliniyordu; kasanın sabit rol kipine geçildi (`docs/planlar/SR.md`, ADR-091 eki).
+
 ## 1. Bugün
 
 - Sırlar `infra/.env`'de düz; aynı dosya bütün servislere yüklenir (yalnızca `Settings` sınıfı alanı sınırlar, Z4).

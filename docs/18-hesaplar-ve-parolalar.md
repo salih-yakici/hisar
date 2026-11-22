@@ -85,11 +85,11 @@ değere değil şifreleme hizmetine bakar: kasa varsa açık, kasa da değer de 
 değerler zararsızdır (servis sırlarına artık yazılmaz); `make bao-env-prune` `.env`'deki kopyaları siler.
 
 **Canlı testlerin kimliği (`live-tests`, yalnızca yerel).** `make bao-bootstrap` yalnızca `.env`'de açıkça
-`HISAR_ENV=local` ise kurar (sunucuda kurulmaz; varsa silinmez). Tek yetkisi portal-api'nin geçici veritabanı
-kullanıcısını almak (`database/creds/portal-api`; RLS'e tabi, süper kullanıcı değil) ve kendi belirtecini iptal
-etmek; belirteç en çok 1 saat, `127.0.0.1`'e bağlı (yalnızca kapsayıcının içinden), denetim kaydında `live-tests`
-rolüyle görünür. `make test-live` bu kimlikle kullanıcıyı alır, testleri `DATABASE_URL` ortamıyla çalıştırır (değer
-basılmaz) ve bitince belirteci iptal eder; kasa kullanıcıyı düşürür. Kimlik `infra/secrets/openbao-local.json`'da.
+`HISAR_ENV=local` ise kurar (sunucuda kurulmaz; varsa silinmez). Tek yetkisi portal-api'nin veritabanı
+kullanıcısının güncel parolasını okumak (`database/static-creds/portal-api`; RLS'e tabi, süper kullanıcı değil) ve
+kendi belirtecini iptal etmek; belirteç en çok 1 saat, `127.0.0.1`'e bağlı (yalnızca kapsayıcının içinden), denetim kaydında `live-tests`
+rolüyle görünür. `make test-live` bu kimlikle parolayı okur, testleri `DATABASE_URL` ortamıyla çalıştırır (değer
+basılmaz) ve bitince belirteci iptal eder. Kimlik `infra/secrets/openbao-local.json`'da.
 
 İç servis belirteçleri **çağıran-çağrılan çifti başına** (SG F1.4): `RAG_TOKEN_PORTAL` / `_AGENT` / `_RUNS`,
 `SANDBOX_TOKEN_AGENT` / `_RUNS`, `WATERMARK_TOKEN_PORTAL` / `_VOICE`, `API_BRIDGE_TOKEN_PORTAL`. Çağıranın ayar
@@ -99,8 +99,9 @@ Kasadaki değeri görmek: `make bao-root` sonrası `docker compose exec -e BAO_T
 (kök belirteci değişkende; iş bitince `make bao-root-revoke`). voice-agent ve sandbox-service (k3s) henüz ortamdan /
 Kubernetes Secret'ından okur (SG-F1 §5).
 
-Uygulama servisleri veritabanına geçici kullanıcıyla bağlanır (SG F1.6; docs/08 › Geçici veritabanı kullanıcıları):
-kasadaki `DATABASE_URL`'de kullanıcı yoktur, `DATABASE_ROLE` kasanın rolünü söyler. **`hisar_app` giriş yapmaz**
+Uygulama servisleri veritabanına kendi kalıcı kullanıcılarıyla bağlanır (`hisar_svc_<servis>`; SR, docs/08 ›
+Veritabanı kullanıcıları): kasadaki `DATABASE_URL`'de kullanıcı yoktur, `DATABASE_ROLE` kasanın sabit rolünü söyler;
+parolayı kasa `db_rotation_period`'da bir döndürür (24 sa), kimse bilmez. **`hisar_app` giriş yapmaz**
 (NOLOGIN, parolasız): yalnızca uygulamanın yetki şablonu (göçler ona verir, modül rolleri ondan kopyalar).
 Operatör komutları (`make tenant-*`, `limits*`, `mcp-*`, `ingest-key`, `package-publish`, `assistant-export` …)
 ops-api kapsayıcısında çalışır; denetim kaydına makinedeki kullanıcı yazılır. `hisar_vault`'un parolası `.env`'de

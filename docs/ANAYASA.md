@@ -472,7 +472,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Gürültü bastırma | DPDFNet (Ceva, Apache-2.0; ağırlık sabit + SHA-256) + sherpa-onnx 2.0.0 (Apache-2.0, ONNX, CPU) | yürürlükte (SES S6, ADR-089) | Pipecat ses filtresi (`BaseAudioFilter`) bağdaştırıcısı; varsayılan kapalı |
 | | Ses filigranı | AudioSeal 0.2.0 (Meta, MIT — kod ve ağırlık; 16 bit ileti), ayrı CPU konteyneri `infra/watermark` (torch CPU, scipy, soundfile yalnızca bu imajda; kilit `uv.lock`, ağırlık commit + SHA-256) | yürürlükte (SES S4b, ADR-088 eki) | voice `Watermarker` portu; başka filigran modeli bağdaştırıcıyla |
 | | Kimlik sağlayıcı, yetki kaynağı | Keycloak; kurum başına realm (`t-<kısa ad>`, şablondan), standart belirteç değişimi (RFC 8693) ile kurum belirteci, roller / gruplar / izinler Keycloak'ta (ADR-092) | yürürlükte; kurum başına realm ve belirteç geçişte (SG F2, YT) | OIDC (standart), `org_token` doğrulaması, izin kataloğu |
-| | Sır kasası, şifreleme hizmeti | **OpenBao** (Linux Foundation, MPL-2.0; Vault API'si; imaj özetle sabit): KV v2, transit, veritabanı motoru (geçici kullanıcı), AppRole; tek düğüm gömülü depolama; kilit **static seal** ile otomatik (anahtar dosyası sunucuda, sınırı ADR-091) | karar (SG F1, ADR-091) | `Secrets` / `Crypto` portları (`hisar_core`); başka Vault API'li kasa ya da kurumun kasası (CyberArk / Conjur, F4) adaptörle |
+| | Sır kasası, şifreleme hizmeti | **OpenBao** (Linux Foundation, MPL-2.0; Vault API'si; imaj özetle sabit): KV v2, transit, veritabanı motoru (sabit rol: süreç kullanıcısının parolası döndürülür, ADR-091 eki), AppRole; tek düğüm gömülü depolama; kilit **static seal** ile otomatik (anahtar dosyası sunucuda, sınırı ADR-091) | karar (SG F1, ADR-091) | `Secrets` / `Crypto` portları (`hisar_core`); başka Vault API'li kasa ya da kurumun kasası (CyberArk / Conjur, F4) adaptörle |
 | | E-posta, sır kutusu | SMTP, AES-GCM (`cryptography`) | yürürlükte; `SecretBox` geçişte (transit'e, §15.28) | `Notifier`, `SecretBox` → `Crypto` |
 | | Asimetrik mühür (pazaryeri paketi) | X25519 + HKDF-SHA256 + AES-GCM (`cryptography`); gizli anahtar yalnızca harness süreçlerinde, kurulum kanaryası aynı sırla HMAC | yürürlükte (MP, ADR-062) | `SealedBox` / `SealedBoxOpener` (`hisar_core/sealedbox.py`) |
 | **Kütüphane** (sürüm sabit; gerekirse port arkasına alınır) | HTTP istemcisi | httpx | yürürlükte | — |
@@ -852,8 +852,8 @@ yine kırılır.
     `make check-env` sunucuda kod çalıştırma açıkken `SANDBOX_RUNTIME_CLASS=gvisor` ister.
 
 28. **Sır kasasına geçiş** (SG F1, ADR-091) — **kod kapandı (2026-11-17):** uygulama sırları yalnızca kasada (§7.4),
-    süreçler geçici modül kullanıcılarıyla, `hisar_app` girişsiz yetki şablonu (§7.2), şifreleme transit'te (§7.16),
-    LiteLLM ana anahtarı portal-api'de yok (`litellm-admin`); DBOS da geçici kullanıcıyla (istisna gerekmedi). Sunucuya
+    süreçler modül rollü kendi kullanıcılarıyla (2026-11-22 SR: geçici kullanıcıdan kasanın döndürdüğü sabit role), `hisar_app` girişsiz yetki şablonu (§7.2), şifreleme transit'te (§7.16),
+    LiteLLM ana anahtarı portal-api'de yok (`litellm-admin`); DBOS da aynı kullanıcıyla (istisna gerekmedi). Sunucuya
     geçti (2026-11-20, F2 ile birlikte); eski `v1.` şifreli metin okuma yolu kalktı (`crypto-rewrap check=1` 0).
 29. **Kurum belirteci ve Keycloak'ta yetki** (SG F2, YT, ADR-092) — tamam (iç uçlar kurumu ve kullanıcıyı
     belirteçten §7.17, kurum başına realm, `require(izin)`, izdüşüm §7.18). **Eski yol kaldırıldı (2026-11-20):**

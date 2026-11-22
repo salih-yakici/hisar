@@ -1,6 +1,6 @@
 # SR — Veritabanı kimliği: kasanın geçici kullanıcısından sabit role
 
-**Durum: TL onaylı (2026-11-22, "Plan uygun"), uygulamada.** TL: döndürmede servis düşerse aralık aylık olsun
+**Durum: TL onaylı (2026-11-22, "Plan uygun"); kod tamam, sunucuya geçiş TL'de.** TL: döndürmede servis düşerse aralık aylık olsun
 ("İki de bir servisler düşmesin"); sabit rolde açık bağlantı düşmez, §3.4'te ölçülür, düşme görülürse TL'ye sorulur. TL (2026-11-22): sunucu Postgres günlüğünde 72 saatte 182.969
 `permission denied for schema dbos`; "bu kasa işi over engineering olmadı değil mi ?" → seçenekler → "1 ile ilerle"
 (kasanın sabit rol kipi).
@@ -56,10 +56,22 @@ kasasız düz parola (SG F1'den geri adım).
 ## 4. Sunucuya geçiş (TL koşar)
 
 Kasa politikası ve rol yazımı kök belirteç ister (bugünkü düzen): çevrimdışı init.json → `make bao-root` →
-`make db-module-roles` → `make bao-import` (sabit roller, politikalar) → `update.sh --tam` → `make bao-root-revoke`.
+`make db-module-roles` (süreç kullanıcıları) → `make bao-bootstrap` (sabit roller, politikalar; önce eski geçici rol
+şablonları silinir, sabit rol aynı adı alamaz) → `update.sh --tam` → `make bao-root-revoke`.
+**Sapma (uygulamada):** planda `bao-import` yazıyordu; politikayı ve veritabanı rollerini `bao-bootstrap` yazar.
 Eski geçici kullanıcılar kiraları dolunca kasa tarafından silinir (≤ 1 saat). Kesinti: uygulama servislerinin yeniden
 kurulumu kadar.
 
 ## 5. Doğrulama
 
 ruff, pytest (pipefail), gerçek Postgres testleri; yerel döndürme denemesi (§3.4). E2E yalnızca TL isterse.
+
+## 6. Uygulama (2026-11-22)
+
+Commit'ler: adım 1 cf4d21ee · adım 2 9adb4428 (+ 48017c66: eski geçici rol şablonları sabit rollerden önce silinir;
+yerel geçişte yakalandı) · adım 3 b3bbc921 · adım 5 belgeler.
+Yerel doğrulama (§3.4): döndürme 2 dakikaya indirildi, 9 dakikalık trafik (giriş istekleri + DBOS işçileri);
+10 servisin her biri 4 döndürmeyi okudu (`vault.db_password_rotated`), parola okuma hatası 0, Postgres `ERROR` /
+`FATAL` 0; bütün oturumlar `hisar_svc_*` kullanıcılarıyla, silinmiş kullanıcılı oturum yok. Sonra 24 saate geri
+(`make bao-bootstrap`), kök iptal. Sapma: ANAYASA §8 ve §15.28'de "geçici kullanıcı" ifadesi sabit role güncellendi
+(planda yoktu, TL'ye raporlandı).

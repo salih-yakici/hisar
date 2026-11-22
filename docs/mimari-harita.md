@@ -82,7 +82,7 @@ flowchart TB
   LLM --> BR
   PAPI -- "yönetim API'si (kendi belirteci)" --> LADM -- "ana anahtar" --> LLM
   Uygulama -. "AppRole: sır, geçici DB kullanıcısı, şifreleme" .-> BAO
-  BAO -- "geçici kullanıcı kur / düşür (hisar_vault)" --> PG
+  BAO -- "süreç parolasını döndür (hisar_vault)" --> PG
   Uygulama --> PG
   PAPI & AGENT --> RD
   PAPI & ING & AGENT --> OBJ
@@ -270,7 +270,7 @@ puanlar → yayın kuralı eşiğiyle karşılaştırılır → yayın kapısı;
 
 ## 7. Değişmezler (her akışta geçerli)
 
-Kiracı süzgeci + RLS (servis başına geçici veritabanı kullanıcısı, yalnızca sürecin modül rolleri; `hisar_app`
+Kiracı süzgeci + RLS (servis başına kalıcı veritabanı kullanıcısı, parolası kasada döndürülür, yalnızca sürecin modül rolleri; `hisar_app`
 girişsiz yetki şablonu) · sırlar kasada (OpenBao; `.env`'de uygulama sırrı yok), şifreleme kasada (transit) · model adı değil **rol** (`strong`, `embedding`, `judge`)
 · müşteri anahtarı aşağıya geçer (harcama kiracıya) · içerik loglanmaz (DBOS'ta yalnızca kimlik) · yazma araçları
 onaylı · göçsüz şema yok · kısıtlar yapılandırmadan (`limits.toml` → kurum değeri → panel) · yama yok.
@@ -303,8 +303,8 @@ Ayrıntı `docs/planlar/SG.md`, `SG-F1.md`, `SG-F2.md`, `YT.md`; etkileşimli ha
   - **Sırlar:** Uygulama sırları yalnızca kasada (`hisar/shared`, `make secret-rotate`), servis sırları servis
     başına yolda. İç belirteçler çağıran-çağrılan çifti başına, döndürmede eski değer bir süre geçerli
     (`make secret-rotate` → `make secret-retire`).
-  - **Veritabanı:** Servis başına geçici kullanıcı (1 sa kira), yalnızca sürecin modül rolleri (`hisar_m_*`,
-    koddan türetilir). `hisar_app` girişsiz.
+  - **Veritabanı:** Servis başına kalıcı kullanıcı `hisar_svc_*` (parolası kasada, 24 saatte bir döndürülür; SR),
+    yalnızca sürecin modül rolleri (`hisar_m_*`, koddan türetilir). `hisar_app` girişsiz.
   - **Şifreleme:** Transit'te (anahtar uygulamaya girmez; webhook sırrı ve Redis'teki sohbet anahtarı dahil).
   - **LiteLLM ana anahtarı:** portal-api'de yok; `litellm-admin` geçidi var.
 - **Yapıldı (F2 + YT0–YT1 — tek sunucu, sunucuya F1 ile birlikte):**
@@ -342,6 +342,7 @@ Ayrıntı `docs/planlar/SG.md`, `SG-F1.md`, `SG-F2.md`, `YT.md`; etkileşimli ha
 | Commit | Ne | Nereye dokundu |
 |---|---|---|
 | EG (2026-11-22) | **Erişim geçmişi**: izdüşüm yazımında etkin izin / grup farkı `user.access_changed` (rol / grup işlemleri, giriş, SSO, eşitleme); Ayarlar › Erişim geçmişi, kişinin Geçmiş sekmesi | platform (access_history, record_access, PgAuditLog.history, ports/audit), portal `/settings/access-history`, ön yüz `lib/access-history`, traefik |
+| SR (2026-11-22) | **Veritabanı kimliği sabit rol** (ADR-091 eki): servis başına kalıcı `hisar_svc_*`, kasa parolayı döndürür (24 sa); geçici kullanıcının saatlik silinmesi ve `permission denied for schema dbos` döngüsü kalktı | platform (hisar_core), infra |
 | RS (2026-11-21) | **Hazır roller**: yedi kurum rolü her kurumda bir kez (onay, `kc-sync-realms`), realm işaretiyle; kurum değiştirir / siler | platform (default_roles, KeycloakRealms.seed_roles, provisioning, realms-sync) |
 | YT3 (2026-11-21) | **Kaynak düzeyinde yetki** (YT3 planı): dört kademe (asistan, koleksiyon), kullanır grubu (kurulu ajan, bağlantı, ses), grup ağacı, SSO öznitelik kuralı, vitrin şeması, iki aşamalı silme (arşiv, etki, Silinenler, süpürücü, dört göz `resource_delete`), harness araç süzgeci, göç 0104–0105 | hisar_core (resource_access), platform (gruplar, SSO), studio, knowledge, connections, marketplace, voice, harness, portal uçları, ön yüz (`features/access`, Erişim paneli) |
 | YT2 (2026-11-20) | **Kurum rolleri, gruplar, gruba rol, SSO grup eşlemesi** (ADR-092): Keycloak tek kaynak (bileşik rol, realm grubu, IdP eşleyicisi), Ayarlar › Roller / Gruplar, kişinin Erişim sekmesi ("neden yetkili"), `kc-sync-realms` taşımaları | platform (RolesService, GroupsService, Keycloak adaptörleri), portal uçları `/settings/*`, ön yüz `features/access`, Keycloak şablonu |
@@ -396,8 +397,8 @@ portal-api -> postgres | SQL (RLS) | platform, studio, conversations, evaluation
 portal-api -> agent-service | HTTP | sohbet akışı, önizleme, değerlendirme koşusu
 portal-api -> litellm-admin | HTTP (yönetim, kendi belirteci) | kurum takımı, anahtar basımı, bütçe, tpm, model / koruma uzlaştırma, MCP kaydı
 litellm-admin -> litellm | HTTP (ana anahtar) | kural denetiminden geçen yönetim istekleri
-uygulama-süreçleri -> openbao | HTTP (AppRole, vault ağı) | servis sırrı, geçici veritabanı kullanıcısı, transit şifreleme
-openbao -> postgres | SQL (hisar_vault, vaultdb ağı) | geçici kullanıcı kur / yenile / düşür
+uygulama-süreçleri -> openbao | HTTP (AppRole, vault ağı) | servis sırrı, veritabanı parolası (sabit rol), transit şifreleme
+openbao -> postgres | SQL (hisar_vault, vaultdb ağı) | süreç kullanıcısının parolasını döndür
 portal-api -> redis | Redis (ACL) | oturum, hız sınırı
 portal-api -> objectstore | S3 | yükleme, ekler, dosyalar
 portal-api -> dbos | Postgres | iş kuyruklama (outbox), görev zamanlayıcı

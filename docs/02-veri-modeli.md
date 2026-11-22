@@ -191,12 +191,13 @@ CREATE ROLE hisar_app   NOLOGIN NOBYPASSRLS;   -- yetki şablonu (SG F1): kimse 
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO hisar_app;
 ```
 
-**Servisler nasıl bağlanır (SG F1.6).** Her servis kasadan (OpenBao veritabanı motoru) kira süreli **geçici
-kullanıcı** alır; kullanıcı yalnızca sürecin kullandığı modüllerin rollerine üyedir: `hisar_m_<modül>` (NOLOGIN,
+**Servisler nasıl bağlanır (SG F1.6, SR).** Her servisin **kalıcı giriş rolü** `hisar_svc_<süreç>` vardır; parolasını
+kasa (OpenBao veritabanı motoru, sabit rol) belirli aralıkla döndürür, servis güncel parolayı kasadan okur. Rol
+yalnızca sürecin kullandığı modüllerin rollerine üyedir: `hisar_m_<modül>` (NOLOGIN,
 NOBYPASSRLS; kendi tablolarında `hisar_app`'in yetkisinin aynısı, sütun düzeyi dahil) + `hisar_m_core` (çekirdeğin
 kısıt tabloları, `hisar_app`'in yürütebildiği işlevler, DBOS şeması). Süreç → modül kümesi koddan türetilir
 (`infra/openbao/db-roles.toml`, CI denetler); roller her `make migrate` sonunda `hisar_app`'ten yeniden kopyalanır
-(`make db-module-roles`). Kasanın yönetim rolü `hisar_vault` modül rollerini verebilir ama yetkilerini kullanamaz.
+(`make db-module-roles`). Kasanın yönetim rolü `hisar_vault` süreç rollerinin parolasını değiştirebilir ama yetkilerini kullanamaz.
 Yeni göç yetkiyi yine `hisar_app`'e verir; modül rolleri onu kendiliğinden alır. Kural tetikleyicileri belirli bir
 rol adına değil, "sahip ve süper kullanıcı dışındaki herkes"e bakar (göç 0097).
 
