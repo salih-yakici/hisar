@@ -1,8 +1,11 @@
 """SR: servisin kalıcı veritabanı kullanıcısının parolası kasanın sabit rolünden; döndürme zamanına kadar önbellekte,
-sonra yeniden okunur; yeni bağlantı reddedilirse parola yeniden okunup bir kez daha denenir; kasa yokken eldeki parola.
+sonra yeniden okunur; bağlantı kurulamazsa (`OperationalError`) parola yeniden okunur, yalnızca değiştiyse bir kez daha
+denenir ve uyarı loglanır; kasa yokken eldeki parola.
 Yalnızca uygulama adresi (DATABASE_URL) kasadaki parolayla açılır, hisar_ops ve göç adresi statik kalır."""
+import logging
 from types import SimpleNamespace
 
+import psycopg
 import pytest
 from sqlalchemy import create_engine
 
@@ -86,9 +89,8 @@ def test_first_read_failure_is_a_vault_error_without_values():
         DbCredentials(Secrets(Denied()), "rag-service").current()
 
 
-def test_rejected_connection_retries_once_with_the_rotated_password(monkeypatch):
-    """Döndürme anında eski parolayla açılan bağlantı reddedilir: parola yeniden okunur, bir kez daha denenir."""
-    vault, _, creds = _creds()
+def _listener(monkeypatch, creds, vault, error=psycopg.OperationalError):
+    """`do_connect` dinleyicisi; sahte sürücü kasadaki güncel parolayla açılır, eskisini `error` ile reddeder."""
     monkeypatch.setattr(creds, "start", lambda: None)
     engine = create_engine("sqlite://")
     seen = []
@@ -96,21 +98,50 @@ def test_rejected_connection_retries_once_with_the_rotated_password(monkeypatch)
     def connect(*args, **kwargs):
         seen.append(kwargs["password"])
         if kwargs["password"] != vault.password:
-            raise RuntimeError("password authentication failed")
+            raise error("password authentication failed")
         return "conn"
     monkeypatch.setattr(engine.dialect, "connect", connect)
     core_db._use_credentials(engine, creds)
     [listener] = list(engine.dialect.dispatch.do_connect)       # SQLAlchemy dönen bağlantıyı kullanır
     creds.current()
+    return (lambda: listener(engine.dialect, None, [], {})), seen
+
+
+def test_rotated_password_is_retried_once_and_logged(monkeypatch, caplog):
+    """Döndürme anında eski parolayla açılan bağlantı reddedilir: parola değiştiyse bir kez daha denenir, uyarı
+    loglanır (yalnızca servis adı)."""
+    vault, _, creds = _creds()
+    connect, seen = _listener(monkeypatch, creds, vault)
     vault.password = "p2"
-    assert listener(engine.dialect, None, [], {}) == "conn"
+    with caplog.at_level(logging.WARNING, logger="hisar.db"):
+        assert connect() == "conn"
     assert seen == ["p1", "p2"]
-    seen.clear()
-    with pytest.raises(RuntimeError):                           # parola değişmediyse yeniden denenmez
-        vault.password = "p3"
-        monkeypatch.setattr(creds, "reread", lambda: False)
-        listener(engine.dialect, None, [], {})
-    assert seen == ["p2"]
+    [record] = [r for r in caplog.records if r.name == "hisar.db"]
+    assert record.levelno == logging.WARNING and record.getMessage() == "db.connect_retried_rotated_password"
+    assert record.service == "rag-service" and "p1" not in str(record.__dict__) and "p2" not in str(record.__dict__)
+
+
+def test_unchanged_password_raises_the_connection_error_as_is(monkeypatch, caplog):
+    vault, _, creds = _creds()
+    connect, seen = _listener(monkeypatch, creds, vault)
+    vault.password = "p2"                                       # sunucu reddediyor, kasa ise hâlâ p1 veriyor
+    monkeypatch.setattr(vault, "get_static_credentials",
+                        lambda name, mount_point: {"data": {"username": "hisar_svc_rag_service", "password": "p1",
+                                                            "ttl": 3600}})
+    with pytest.raises(psycopg.OperationalError), caplog.at_level(logging.WARNING, logger="hisar.db"):
+        connect()
+    assert seen == ["p1"] and not [r for r in caplog.records if r.name == "hisar.db"]
+
+
+def test_other_errors_are_not_retried(monkeypatch):
+    vault, _, creds = _creds()
+    connect, seen = _listener(monkeypatch, creds, vault, error=RuntimeError)
+    vault.password = "p2"                                       # parola değişmiş olsa da yalnızca bağlantı hatası
+    rereads = []
+    monkeypatch.setattr(creds, "reread", lambda: rereads.append(1) or True)
+    with pytest.raises(RuntimeError):
+        connect()
+    assert seen == ["p1"] and rereads == []
 
 
 def test_only_the_app_url_uses_vault_credentials(monkeypatch):

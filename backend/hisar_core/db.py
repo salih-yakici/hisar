@@ -1,7 +1,9 @@
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from uuid import UUID
 
+import psycopg
 from sqlalchemy import Engine, create_engine, event, make_url, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 
@@ -9,6 +11,7 @@ from hisar_core.config import db_credentials, get_settings
 from hisar_core.vault import DbCredentials
 
 _SET_TENANT = text("SELECT set_config('app.tenant_id', :t, true)")
+log = logging.getLogger("hisar.db")
 
 
 def _dynamic(url: str) -> DbCredentials | None:
@@ -19,7 +22,7 @@ def _dynamic(url: str) -> DbCredentials | None:
     return db_credentials() if same else None
 
 
-def dynamic_credentials(url: str | None) -> DbCredentials | None:
+def vault_credentials(url: str | None) -> DbCredentials | None:
     """Adres kasadaki parolayla açılıyorsa kimlik kaynağı (okuma iş parçacığı başlamış); değilse None. SQLAlchemy
     dışındaki havuzlar (LangGraph checkpoint, psycopg) bağlantı başına bundan okur."""
     creds = _dynamic(url) if url else None
@@ -29,8 +32,10 @@ def dynamic_credentials(url: str | None) -> DbCredentials | None:
 
 
 def _use_credentials(engine: Engine, creds: DbCredentials) -> None:
-    """Her yeni bağlantı güncel parolayla (SR). Döndürme anında eski parolayla reddedilirse parola yeniden okunur,
-    değiştiyse bir kez daha denenir; açık bağlantılar döndürmeden etkilenmez."""
+    """Her yeni bağlantı güncel parolayla (SR). Bağlantı kurulamazsa (`psycopg.OperationalError`; bağlantı hatasında
+    SQLSTATE gelmez) parola yeniden okunur; yalnızca gerçekten değiştiyse (döndürme anında eski parola) bir kez daha
+    denenir ve uyarı loglanır. Başka hata ve değişmemiş parola olduğu gibi yükselir; açık bağlantılar döndürmeden
+    etkilenmez."""
     creds.start()
 
     @event.listens_for(engine, "do_connect")
@@ -38,9 +43,10 @@ def _use_credentials(engine: Engine, creds: DbCredentials) -> None:
         cparams["user"], cparams["password"] = creds.current()
         try:
             return dialect.connect(*cargs, **cparams)
-        except Exception:
+        except psycopg.OperationalError:
             if not creds.reread():
                 raise
+            log.warning("db.connect_retried_rotated_password", extra={"service": creds.role})
             cparams["user"], cparams["password"] = creds.current()
             return dialect.connect(*cargs, **cparams)
 

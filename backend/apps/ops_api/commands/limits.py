@@ -4,7 +4,7 @@
   make limit-set t=<tenant_id> k=<anahtar> v=<değer> r="<kanıt>"   python -m apps.ops_api.commands.limits ...)
   make limit-reset t=<tenant_id> k=<anahtar> r="<gerekçe>"         # varsayılana dön
 
-ops-api'nin geçici veritabanı kullanıcısıyla (SG F1.6), kiracı bağlamında çalışır (RLS). Kurallar LimitsService'te:
+ops-api'nin kalıcı veritabanı kullanıcısıyla (SG F1.6, SR), kiracı bağlamında çalışır (RLS). Kurallar LimitsService'te:
 2× sınırı, zorunlu gerekçe, audit_log. Platform varsayılanı burada DEĞİŞMEZ —
 infra/limits.toml üzerinden PR ile.
 """

@@ -438,9 +438,9 @@ döndürür (24 sa, `infra/openbao/services.toml`); kullanıcı silinmez, açık
 döndürme anında reddedilen yeni bağlantı parolayı yeniden okuyup bir kez daha dener. DBOS'un sistem motoru ve LangGraph
 checkpoint havuzu da aynı kaynaktan. Kasanın yönetim rolü `hisar_vault` (süreç rollerinin parolasını değiştirebilir,
 yetkilerini kullanamaz): parolası `make bao-bootstrap`'ta bir kez üretilir ve kasa hemen döndürür — parolayı yalnızca
-kasa bilir. Kasa düşerse servisler eldeki parolayla çalışır (döndürme de durur; alarm `OpenBaoDown`). Geçici
-kullanıcıdan geçiş (bir kez, kök gerekir): `make bao-root` → `make db-module-roles` → `make bao-bootstrap` →
-`make up-app` → `make bao-root-revoke`; eski geçici kullanıcılar kiraları dolunca düşer. Göçler `hisar_owner`,
+kasa bilir. Kasa düşerse servisler eldeki parolayla çalışır (döndürme de durur; alarm `OpenBaoDown`). Kasa
+politikası ya da süreç rolü değişince (kök gerekir): `make bao-root` → `make db-module-roles` → `make bao-bootstrap` →
+`make up-app` → `make bao-root-revoke` (geçici kullanıcıdan sabit role geçiş sunucuda 2026-11-22'de yapıldı, SR). Göçler `hisar_owner`,
 operatör konsolunun dizin okuması `hisar_ops` ile (statik) kalır. `hisar_app` girişsizdir (yetki şablonu; `make
 db-module-roles` var olan kurulumda da kapatır); operatör komutları ops-api kapsayıcısında çalışır (`make tenant-*`,
 `limits*`, `mcp-*` …). Uygulamanın kendi sırları yalnızca kasada (`hisar/shared`; docs/18 › Kasa asıl kaynak).

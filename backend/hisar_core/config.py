@@ -70,7 +70,8 @@ class CoreSettings(BaseSettings):
 
     # Uygulama: hisar_app (RLS'e tabi, tablo sahibi değil — ADR-010)
     database_url: str | None = None
-    # Kasanın veritabanı rolü (SG F1.6): tanımlıysa DATABASE_URL'de kullanıcı yok, geçici kullanıcı kasadan gelir
+    # Kasanın veritabanı rolü (SG F1.6, SR): tanımlıysa DATABASE_URL'de kullanıcı yok; süreç kullanıcısı ve döndürülen
+    # parolası kasanın sabit rolünden gelir
     database_role: str | None = None
     # Göçler: hisar_owner (tablo sahibi, DDL)
     migration_database_url: str | None = None

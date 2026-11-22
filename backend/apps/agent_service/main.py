@@ -23,8 +23,8 @@ from hisar_core import durable, errors, metrics  # noqa: E402
 from hisar_core.body_limit import BodyLimitMiddleware
 from hisar_core.config import docs_urls, get_settings  # noqa: E402
 from hisar_core.db import (
-    dynamic_credentials,
     make_engine,  # noqa: E402
+    vault_credentials,
 )
 from hisar_core.limits import load_defaults  # noqa: E402
 from hisar_core.log import configure_logging  # noqa: E402
@@ -50,7 +50,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         # ADR-064
         app.state.checkpointers = TenantCheckpointers(conninfo(get_settings().database_url),
                                                       get_settings().checkpoint_pool_max,
-                                                      dynamic_credentials(get_settings().database_url))
+                                                      vault_credentials(get_settings().database_url))
         app.state.file_store = build_file_store(settings, app.state.sessions)     # ADR-042; yoksa None
         app.state.marketplace_source = build_marketplace_source(settings, app.state)   # MP adım 4; yoksa None
         app.state.jobs_client = durable.make_client()  # webhook teslim işi kayıtla aynı transaction'da (H17)

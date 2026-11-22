@@ -179,7 +179,7 @@ async def launch(app: str, engine: AsyncEngine, queues: Sequence[Queue] = (),
         "application_version": app,
         "enable_otlp": False,
     }
-    # Geçici veritabanı kullanıcısı (SG F1.6): DBOS'un sistem motoru da aynı kimlik kaynağından
+    # Süreç kullanıcısının kasadaki parolası (SG F1.6, SR): DBOS'un sistem motoru da aynı kimlik kaynağından
     system_engine = make_sync_engine(engine.url.render_as_string(hide_password=False),
                                      pool_size=get_settings().dbos_sys_db_pool_size)
     if system_engine is not None:

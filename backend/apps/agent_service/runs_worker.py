@@ -33,8 +33,8 @@ from hisar_core import durable, metrics  # noqa: E402
 from hisar_core.config import get_settings  # noqa: E402
 from hisar_core.crypto import make_crypto  # noqa: E402
 from hisar_core.db import (
-    dynamic_credentials,
     make_engine,  # noqa: E402
+    vault_credentials,
 )
 from hisar_core.jobs import Queue, Schedule  # noqa: E402
 from hisar_core.limits import load_defaults  # noqa: E402
@@ -63,7 +63,7 @@ async def main() -> None:
     # ADR-064
     state.checkpointers = TenantCheckpointers(conninfo(get_settings().database_url),
                                               get_settings().checkpoint_pool_max,
-                                              dynamic_credentials(get_settings().database_url))
+                                              vault_credentials(get_settings().database_url))
     state.file_store = build_file_store(settings, state.sessions)
     state.marketplace_source = build_marketplace_source(settings, state)
     state.http = httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=settings.litellm_timeout_s)

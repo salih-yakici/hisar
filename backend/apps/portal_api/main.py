@@ -49,7 +49,7 @@ from apps.portal_api.wiring.tasks import build_task_fire
 from hisar_core import durable, errors, metrics
 from hisar_core.body_limit import BodyLimitMiddleware
 from hisar_core.config import docs_urls
-from hisar_core.db import dynamic_credentials, make_engine
+from hisar_core.db import make_engine, vault_credentials
 from hisar_core.jobs import Queue
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.log import configure_logging
@@ -102,7 +102,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
         app.state.redis = Redis.from_url(settings.redis_url, decode_responses=True)
         # görev koşusu dökümü (GK)
         app.state.checkpointers = TenantCheckpointers(conninfo(settings.database_url), settings.checkpoint_pool_max,
-                                                      dynamic_credentials(settings.database_url))
+                                                      vault_credentials(settings.database_url))
         # İş kuyruğu (DBOS, H17): üretici istemci; bağlantıyı ilk kullanımda açar
         app.state.jobs_client = durable.make_client()
         app.state.documents_bucket = None     # nesne deposu: ilk kullanımda kurulur (dependencies.get_object_store)

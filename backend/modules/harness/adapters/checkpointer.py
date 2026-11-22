@@ -4,9 +4,9 @@
 Kiracı başına küçük bir bağlantı havuzu: her bağlantı açılırken kiracı bağlamı (`app.tenant_id`) bir kez kurulur
 (havuzun `configure` geri çağrısı), bağlantı ömrü boyunca değişmez. Paketin sorguları bu bağlantılarla RLS altında
 çalışır; eklediği satırın `tenant_id`'si bağlantının kiracısıdır. Paketin içine dokunulmaz (yalnızca açık API).
-Havuz boşta kalınca bağlantıları kapanır; süreç kapanırken hepsi kapatılır. Kasanın geçici veritabanı kullanıcısıyla
-(SG F1.6) her yeni bağlantı güncel kullanıcıyı alır (`psycopg_pool`'un çağrılabilir `kwargs`'ı), bağlantı ömrü kimlik
-yenileme süresini aşmaz (yeniden başlatma tatbikatı, SG F2 P3).
+Havuz boşta kalınca bağlantıları kapanır; süreç kapanırken hepsi kapatılır. Süreç kullanıcısının parolası kasada
+döndürüldüğü için (SG F1.6, SR) her yeni bağlantı güncel parolayı alır (`psycopg_pool`'un çağrılabilir `kwargs`'ı);
+açık bağlantılar döndürmeden etkilenmez.
 """
 from __future__ import annotations
 
