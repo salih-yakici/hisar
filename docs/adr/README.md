@@ -4245,13 +4245,32 @@ TL kararları (2026-11-22; tavanlar ve izin listeleri TL onaylı DZ4 / DZ5 planl
   Geri dönüş: kaynak tanım değişirse (düzenli denetim + TL) kurallar ona göre; tabanlar yeni tanımla yeniden ölçülür,
   yalnızca küçülür.
 - **§1.1 yazılı izin kalemleri (kaynakta olmayan genişletmeler; TL "Daralt" / "İzin listesine al").** İzin kaydı
-  `docs/denetim/2026-11-23-dz2-izin.md`; anayasa §15.34; kodda yerinde `YAMA(TL izni: docs/denetim/2026-11-23-dz2-izin.md)`
+  `docs/denetim/2026-11-23-yama-izni-dz2-izin-listesi.md`; anayasa §15.34; kodda yerinde `YAMA(TL izni: docs/denetim/2026-11-23-yama-izni-dz2-izin-listesi.md)`
   işareti (DZ2 adım 7b).
   | Kalem | Gerekçe | Tavan | Geri dönüş (kaldırma) |
   |---|---|---|---|
   | S12 `*-charts.tsx` | tek ekranın dört küçük grafik bileşenini (`FunnelBars`, `LatencyBudget`, `DailyOutcome`, `WeeklyMood`) birlikte dışa aktarır; `charts` kaynak kalıp listesinde yok | 1 dosya (`features/analytics/components/voice-charts.tsx`) | DZ5 adım 11 kaynak ad kalıbına taşır |
   | S12 `features/landing/components/sections/*.tsx` | her dosya karşılama sayfasının birden çok bölümünü (ör. `trust.tsx`: dört bölüm) ya da ortak parçaları (`kit.tsx`) dışa aktarır; kaynak kalıp `sections` dosya adı içindir, dizin adı değil | 6 dosya | DZ5 adım 11 `*-sections.tsx` kalıbına taşır |
-  | S5 `components/shared/playground/layout.tsx`, `run-details.tsx` (`sheet`) | playground iki dosyada da tetikleyicili sağ panel (`SheetTrigger`) kullanır; `SidePanel` denetimli (`open` / `onOpenChange`) form paneli iskeletidir, bu kullanımı karşılamıyor | S5 tavanı 1'den 3'e (`unsaved-guard` + bu iki dosya) | DZ5 adım 3 `side-panel`'e taşır |
+  | S5 `components/shared/playground/layout.tsx`, `run-details.tsx` (`sheet`) — **ek 3 ile kaynağa dönüşe taşındı, izin kalemi değil** | playground iki dosyada da tetikleyicili sağ panel (`SheetTrigger`) kullanır; `SidePanel` denetimli (`open` / `onOpenChange`) form paneli iskeletidir, bu kullanımı karşılamıyor | S5 tavanı 1'den 3'e (`unsaved-guard` + bu iki dosya) | DZ5 adım 3 `side-panel`'e taşır |
   Kaldırma tarihi: DZ5 teslim kapısı, en geç 2027-01-31 (§1.1 "kaldırma koşulu ve tarihi"); kalkmamışsa TL karar
   verir. Yeni kullanımı yasak: tavan büyümez, kalıba yeni dosya giremez. Reddedilen: bu dosyaları kaynak tanımı
   genişleterek kural içine almak (kuralı görünmez kılar, §1.1 madde 5); tabanda bırakmak (TL "İzin listesine al").
+
+**Ek 3 (2026-11-23, adım 4b anayasa incelemesi — `docs/denetim/2026-11-23-dz2-4b-anayasa-incelemesi.md`, ŞARTLI
+UYGUN).** TL kararları (2026-11-23):
+- **S5 playground kaynağa dönüş (bulgu 1, TL seçeneği b).** `components/shared/playground/layout.tsx` ve
+  `run-details.tsx`'in `sheet` içe aktarımı kalıcı izin listesi girdisidir, §1.1 izni değil. Yama değildir, çünkü
+  kaynak tanım (`docs/denetim/2026-11-22-duzenli-kod-standardi-onyuz.md`, S5) `sheet`'i "`side-panel` ve izinli
+  playground"da serbest bırakır; onaylı DZ2 sürüm 3 C2 bunu eksik yazmıştı. S5 izin listesi tavanı 1 → 3
+  (`unsaved-guard` + bu iki dosya) bu ekte kalır (§4.2 › İzin listesi). Ek 2'deki S5 satırının "DZ5 adım 3
+  `side-panel`'e taşır" kaldırma koşulu bu ekle geçersiz (gerekçesiyle çelişiyordu: `SidePanel` tetikleyicili kipi
+  karşılamaz). Geri dönüş: kaynak tanım değişirse ya da `SidePanel` tetikleyicili kip kazanırsa girdi silinir (ek).
+  Anayasa §15.34'ten ve izin kaydından çıktı; §15.34 artık "onaylı tanımda (DZ2 sürüm 3 C2) olmayan girdiler" der.
+- **Kaldırma koşulu planda (bulgu 2).** S12 girdilerinin kaldırılması `docs/planlar/DZ5.md` sürüm 10 @ `546ee33d` adım 11'de yazılıdır ("DZ2 izin listesi
+  girdilerinin kaldırılması"); ek 2'deki "DZ5 adım 11 … taşır" satırları bu işe atıftır.
+- **S11 anayasa metni (bulgu 3).** §4.2 tablosu ek 2'deki daraltılmış tanıma çekildi.
+- **Sahipsiz ruff tabanları (bulgu 4; TL "DZ4 adım 10'a ekle").** §15.32: boşaltanı DZ4 adım 10 (sürüm 12 @
+  `b0b65134`); DZ4'te yazılı olmayan `infra/` E501 / E741 girdileri "boşaltan plan yok".
+- **İzin kaydının adı (bulgu 5).** `docs/denetim/README.md` biçimine göre `docs/denetim/2026-11-23-yama-izni-dz2-izin-listesi.md`; ek 2'deki atıflar güncellendi.
+- **§4.2 pyright satırı (öneri).** Tek CI kapısı `tests/test_type_checking.py`; pyright çıkış kodu 2–4'te (ölümcül
+  hata, yapılandırma, parametre) tabana bakmadan kırmızı.

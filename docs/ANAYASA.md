@@ -307,11 +307,11 @@ görünmez kılmak) sayılır. Ruff'ta izin listesi girdisi taban etiketinden ay
 | Alan | Kural | Gerekçe | Denetleyen |
 |---|---|---|---|
 | Backend | Bayrak parametresi yok (FBT001 / FBT002), sihirli değer yok (PLR2004), global durum yok (PLW0603), adlandırma (N), geniş yakalama (BLE001), karmaşıklık (C901, eşik 12) ve uzunluk (PLR0915, eşik 60); kullanılmayan bastırma yasak (RUF100) | §4.2.2, §4.2.3, §4.2.6 | ruff (`backend/pyproject.toml`; kapsam backend, `evals/`, `infra/`); taban `noqa` yorumları `tests/test_ruff_baseline.py` ile sayılır |
-| Backend | Tipler zorunlu: pyright standart kip, yeni dosya `strict`; gereksiz `type: ignore` yasak | §4.2.10 | pyright (`[tool.pyright]`, CI), `tests/test_type_checking.py` |
+| Backend | Tipler zorunlu: pyright standart kip, yeni dosya `strict`; gereksiz `type: ignore` yasak | §4.2.10 | tek CI kapısı `tests/test_type_checking.py` (pyright `--outputjson`, `pyright_errors.json` ile tam eşitlik; pyright çıkış kodu 2–4'te kırmızı); yapılandırma `[tool.pyright]` |
 | Backend | Süreçler arası adlar (DBOS uygulama / kuyruk / iş akışı adı, Keycloak istemcisi) ve `x-hisar-*` başlıkları tek yerde; hata kodu tek HTTP durumlu, docs/03 ile aynı, tek dosyada; aynı sabit tek dosyada; değer kümesi alanı çıplak `str` değil; üç ve daha çok yerde kopya blok yok; işletim sayıları adlı; ortam değişkeni yalnızca ayar katmanında; adaptör adı dosyasıyla aynı; hız sınırı `RateBucket` ile (S2–S12); saat dilimi değişmezi yalnızca ayar tanımında | §4.2.3, §4.2.5, §4.2.7, §7.10, §13 Uç nokta | `tests/test_code_standard.py` |
 | Backend | Domain ve services açık listesi, `apps/` alt katman tablosu, süreç listesinin `apps/*/main.py`'den türemesi | §4 | `tests/test_architecture.py`, `tests/test_modules.py` (`tests/arch_rules.py`) |
 | Ön yüz | Katman (`components/shared` → `features` / `routes` yasak), ince rota, ham `fetch` yalnızca `api-client`, tek tuş kısayolu yok, satır içi `queryKey` yok, izin denetimi `can()` ile, elle API tipi yok, gerekçesiz `exhaustive-deps` bastırması yok, `cn` tek yoldan | §4.1 | `frontend/src/architecture.test.ts`, eslint |
-| Ön yüz | Tasarım değişmezleri, renk ve palet, uyarı ve diyalog tek bileşende, biçim ve depolama tek yardımcıda, zamanlayıcı sayısı adlı, değer kümesi tipli, kısıt mesajında sayı gömülmez (`t("…")` ve zod mesajlarında rakam yok, yer tutucu `{{max}}`; `schemas.ts`'te `.max(<sayı>)` / `.min(<sayı>)` değişmezi taban listeli — S11 otomatik kısmı), dosya adı = bileşen, `features/<x>/` kök adları (S13), kullanılmayan dışa aktarım yok, kopya blok, veri girişi formu react-hook-form ile, saat dilimi ayardan, sıralanan tablo TanStack Table ile (S1–S17) | §4.1, §4.2, docs/design-dna | `frontend/src/code-standard.test.ts` |
+| Ön yüz | Tasarım değişmezleri, renk ve palet, uyarı ve diyalog tek bileşende, biçim ve depolama tek yardımcıda, zamanlayıcı sayısı adlı, değer kümesi tipli, kısıt mesajında sayı gömülmez (`t("…")` / zod mesajında "en fazla / en çok / en az <sayı>" yasak, yer tutucu `{{max}}`; `schemas.ts`'te `.max(<sayı>)` taban listeli — S11 otomatik kısmı, ADR-094 ek 2), dosya adı = bileşen, `features/<x>/` kök adları (S13), kullanılmayan dışa aktarım yok, kopya blok, veri girişi formu react-hook-form ile, saat dilimi ayardan, sıralanan tablo TanStack Table ile (S1–S17) | §4.1, §4.2, docs/design-dna | `frontend/src/code-standard.test.ts` |
 | Her iki taraf | Rol adıyla karar yok: aktörün rolüyle karar yasak; hedef kaydın rol değeri ön yüzde yalnızca `features/users/roles.ts`'te, arka uçta `Role` enum'uyla veri olarak (§7.18) | §7.18 | `backend/tests/test_permissions.py` (`ROLE_DATA` / `ROLE_AUTH` arka uç; ön yüz rol adı değişmezi karşılaştırması DZ2 adım 6 / 7 ile kurulur) |
 | Ön yüz | Kısıt kaynaklı sayının `useTenantLimits()`'ten gelmesi (S11 anlamsal kısmı) | §7.10 | inceleme kapısı (reviewer, denetmen teslim kapısı; docs/10 kontrol listesi) |
 
@@ -884,10 +884,11 @@ değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya b
       S1–S3 → 2; S4, S5 → 3; S17 → 3, 9, 11; S6 → 4; S9, S10 (S15 belgesi), izin denetimi, elle API tipi → 5; S7,
       S8 → 6; S14 (satır içi `queryKey`), ince rota → 7; veri girişi formu → 8; sıralanan tablo → 10; S12, S13, S16,
       tek tuş kısayolu, `exhaustive-deps` bastırması → 11.
-    - **Boşaltan planı olmayan tabanlar:** ruff `N` (N818 / N806 / N803) ve `BLE001`; `evals/` `noqa` tabanının
-      tamamı (18); `infra/` `noqa` tabanının tamamı (43; mevcut kurallardaki E501, E741, B006, B904 dahil);
-      `tests/` altındaki C901 / PLR0915 / BLE001 girdileri. **Boşaltan plan yok — DZ2 teslim raporunda TL'ye; karar
-      verilene kadar açık.**
+    - **Sahipsiz ruff tabanları** → DZ4 adım 10 (`docs/planlar/DZ4.md` sürüm 12 @ `b0b65134`, "Sahipsiz ruff
+      tabanları", TL 2026-11-23): ruff `N` (backend N818, tests N801, infra N806 / N803), `BLE001` (backend, tests,
+      infra), `evals/` 18, `infra/` DZ2 kuralları 43, `tests/` altındaki C901 / PLR0915.
+    - **Boşaltan plan yok:** `infra/`'nın DZ2 öncesi kurallardaki taban girdileri (E501 16, E741 1; DZ2 B1 "mevcut
+      kurallardaki ihlaller") — DZ2 teslim raporunda TL'ye; karar verilene kadar açık.
 
 **Elle izlenen** (henüz testi yok; denetmen düzenli denetimde bakar):
 6. **Kapandı (M2 adım 3, ADR-061):** parça arama ve yazımı `VectorIndex` portunda (`PgVectorIndex`); `chunks`'a
@@ -983,14 +984,14 @@ değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya b
     testlerin sahte ve parametreli yapısı ilk turda gürültü. Testlerin tür denetimine alınması ayrı karardır (TL);
     karar verilene kadar bu madde açık kalır.
 
-34. **TL yazılı izinli izin listesi girdileri (§1.1)** — izin kaydı `docs/denetim/2026-11-23-dz2-izin.md`, ADR-094
-    ek 2. Kaynak tanımda olmayan dört girdi: S12 `*-charts.tsx` (bugün `features/analytics/components/voice-charts.tsx`)
-    ve `features/landing/components/sections/*.tsx` (6 dosya); S5 `components/shared/playground/layout.tsx` ve
-    `run-details.tsx` (`sheet` içe aktarımı; S5 tavanı 1'den 3'e). Kodda yerinde
-    `YAMA(TL izni: docs/denetim/2026-11-23-dz2-izin.md)` işareti (DZ2 adım 7b ile). Yeni kullanımı yasak: tavan
-    büyümez, kalıba yeni dosya giremez. **Kaldırma koşulu:** DZ5 adım 3 / 11 bu dosyaları `side-panel`'e ve kaynak ad
-    kalıbına (`parts`, `sections`, `fields`) taşıyınca girdi, işaret ve bu madde silinir. **Tarih:** DZ5 teslim
-    kapısında, en geç 2027-01-31; o tarihte kalkmamışsa TL karar verir.
+34. **TL yazılı izinli izin listesi girdileri (§1.1)** — izin kaydı `docs/denetim/2026-11-23-yama-izni-dz2-izin-listesi.md`, ADR-094
+    ek 2 ve ek 3. Onaylı tanımda (DZ2 sürüm 3 C2) olmayan girdiler: S12 `*-charts.tsx` (bugün
+    `features/analytics/components/voice-charts.tsx`) ve `features/landing/components/sections/*.tsx` (6 dosya). Kodda
+    yerinde `YAMA(TL izni: docs/denetim/2026-11-23-yama-izni-dz2-izin-listesi.md)` işareti (DZ2 adım 7b ile). Yeni kullanımı
+    yasak: tavan büyümez, kalıba yeni dosya giremez. **Kaldırma koşulu:** DZ5 adım 11 "DZ2 izin listesi girdilerinin
+    kaldırılması" (`docs/planlar/DZ5.md` sürüm 10 @ `546ee33d`) bu dosyaları kaynak ad kalıbına (`parts`, `sections`, `fields`) ya da dosya
+    başına tek bileşene bölünce girdi, işaret ve bu madde silinir. **Tarih:** DZ5 teslim kapısında, en geç
+    2027-01-31; o tarihte kalkmamışsa TL karar verir.
 
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
 madde 5).
