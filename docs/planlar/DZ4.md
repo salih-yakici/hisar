@@ -1,10 +1,11 @@
 # DZ4 — Düzenli denetim düzeltmeleri, 4. dalga: backend kod düzeni (sabitler, tekrar, soyutlama)
 
-**Durum: sürüm 8 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN:
+**Durum: sürüm 9 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN:
 `docs/denetim/2026-11-22-dz4-tasarim.md`, `docs/denetim/2026-11-22-dz4-v2-tasarim.md`; sürüm 3 @ dce8a99a ŞARTLI UYGUN:
 `docs/denetim/2026-11-22-dz4-v3-tasarim.md`; sürüm 4 @ 4d9ad785 UYGUN, `-dz4-v4-tasarim.md`, sürüm 5 @ 8f308a37
 ŞARTLI UYGUN ve sürüm 4 kararını düşürdü: `-dz4-v5-tasarim.md`; sürüm 6 @ d0907573 ve sürüm 7 @ 2c1057ce ŞARTLI UYGUN:
-`-dz4-v6-tasarim.md`, `-dz4-v7-tasarim.md`).
+`-dz4-v6-tasarim.md`, `-dz4-v7-tasarim.md`; sürüm 8 @ 658805a1 ŞARTLI UYGUN: `-dz4-v8-tasarim.md`, bakım penceresi
+mekanizmasının tamamı adım 9'a taşındı, yol a).
 TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ." TL kararları
 (2026-11-22; §H'deki önerilerin hepsi): K1 hata kodu tablosu ve 502/503/504 kuralı önerildiği gibi (browser_disabled
 503 ayrılır, sandbox_unavailable 502, speech_disabled 503 / speech_unavailable 502, sso_url_not_public ayrı,
@@ -36,7 +37,11 @@ satırlar yeniden okunup doğrulandı).
   DZ3'ün `tests/contracts/<modül>/fakes.py` sahtelerinde ve sözleşme testlerinde aynı commit'te güncellenir. DZ3 A3'ün
   bağlantı `status` alanı (`provisioning | ready | failed`) adım 5'te enum'a girer. DZ3 A2'nin `LEASE_S` /
   `HEARTBEAT_S` / `JOIN_MAX_S` sabitlerine ve A5'in saat dilimine dokunulmaz.
-- DZ5 sonra gelir. DZ4'ün `frontend/src/lib/errors.ts`'e eklediği kodları DZ5 adım 11'in kayıt defterine taşıması
+- DZ5 sonra gelir. Bakım penceresi mekanizması (`PLAN_MAINTENANCE`, `maintenance-required`, `--maintenance`,
+  `maintenance_restore`, `tag_restore`) adım 9'a aittir (denetmen sürüm 8 kaydı, yol a). DZ5 12a-1 yalnızca bu
+  mekanizmayı kullanır: 12a-2'nin commit'i `maintenance-required`'ı değiştirir. Böylece iki plan arasında döngüsel
+  bağımlılık kalmaz.
+-  DZ4'ün `frontend/src/lib/errors.ts`'e eklediği kodları DZ5 adım 11'in kayıt defterine taşıması
   beklenir. Adım 5'in ürettiği tip daralmaları için ön yüzde yalnızca `tsc -b`'yi geçirecek en küçük değişiklik
   yapılır; tip düzeni DZ5 adım 5'in işidir.
 - ADR numaraları: ADR-095 (hata kodu kuralı, değişiklik notu ve dış API duyurusu boşluğu), ADR-096 (iş akışı
@@ -327,18 +332,13 @@ parametresine geçer; `limits()` bağlam yöneticisi kalkar.
      (veri silinir). Adım 9'un commit'i bu dosyayı değiştirir.
   2. `update.sh` **"Çekirdek"ten (`make up`) sonra ve "Veritabanı göçleri"nden önce**, hiçbir **çalışan** uygulama
      konteyneri değişmeden "Kuyruk boşaltma" adımını çalıştırır (gerekçe: göçten önce). `traefik` `profiles: [app]`
-     taşır ve `depends_on` yalnızca `portal`, `portal-api`, `ops-api`'dir; `make up-app` durdurulmuş Traefik'i de
-     başlatır ve bu, agent-service / rag-service / voice-service / voice-agent'ın eski konteynerleri yenilenmeden dış
-     girişi açabilir (denetmen DZ4 sürüm 5 kaydı). Bu yüzden **`PLAN_DRAIN=1` iken açılış her zaman DZ5 12a-1'in
-     bakım penceresinden geçer** (`PLAN_DRAIN=1` → `PLAN_MAINTENANCE=1` kabul edilir): boşaltmadan sonra
-     `dc --profile app stop` → pencere içinde yedek → `db-service-roles` + `migrate` → `bao-bootstrap` →
-     `make up-app` (eski uygulama konteyneri kalmadığından Traefik başladığında yalnızca yeni kod vardır) →
-     zamanlamalar sürdürülür. Sıra: Plan → Yedek → Traefik üretim ayarı → Çekirdek → **Kuyruk boşaltma** →
+     taşır ve `depends_on` yalnızca `portal`, `portal-api`, `ops-api`'dir. `make up-app` durdurulmuş Traefik'i de
+     başlatır; bu, agent-service / rag-service / voice-service / voice-agent'ın eski konteynerleri yenilenmeden dış
+     girişi açabilir (denetmen DZ4 sürüm 5 kaydı). Bu yüzden **`PLAN_DRAIN=1` iken açılış her zaman aynı adımdaki
+     bakım penceresinden geçer** (`PLAN_DRAIN=1` → `PLAN_MAINTENANCE=1`; mekanizma aşağıda "(b′) Bakım penceresi",
+     denetmen DZ4 sürüm 8 kaydı, yol a). Sıra: Plan → Yedek → Traefik üretim ayarı → Çekirdek → **Kuyruk boşaltma** →
      **Bakım penceresi** → göçler → kasa → `make up-app` → zamanlamalar. Boşaltma sırasında biten işlerin sonuçları
-     pencere içindeki yedekte bulunur. `test_update_plan.py` sahte `dc` / `make` çağrı günlüğüyle ölçer:
-     `PLAN_DRAIN=1` yolunda `make up-app`'ten önce `dc --profile app stop` var; Traefik'i başlatan ilk çağrı
-     (`make up-app` dahil) uygulama servisleri durdurulduktan sonra; `dc stop traefik` ile `make up-app` arasında
-     `dc start traefik` ya da `make up` yok.
+     pencere içindeki yedekte bulunur.
      - **Komut yeni imajdan koşar (v2 bulgu 1-a, tek sunucu güncellemesi):** çalışan ops-api eski koddur ve
        `jobs drain`'i tanımaz. Bu yüzden önce yalnızca backend imajı kurulur (`dc build ops-api` →
        `hisar-backend:local`). Çalışan konteynerler yeniden yaratılmadığı için eski imaj kimliğiyle çalışmayı
@@ -347,7 +347,7 @@ parametresine geçer; `limits()` bağlam yöneticisi kalkar.
        jobs drain`. Konteyner ops-api'nin ağını, AppRole'ünü ve kasa kimliğini kullanır. İki aşamalı dağıtım
        (önce komut, sonra dönüşüm) seçilmedi (uygulayanın seçimi, plan onayında TL'ye gösterilir).
      - **Paylaşılan etiket geri alınır (v3 bulgu 1, yol b):** dokuz backend servisi `hisar-backend:local`
-       etiketini paylaşır; `dc build ops-api` bu etiketi yeni imaja taşır. Eski imaj kimliği için **tek kayıt:** güncellemede ilk derlemeden (DZ5 12a-1 madde 1'deki
+       etiketini paylaşır; `dc build ops-api` bu etiketi yeni imaja taşır. Eski imaj kimliği için **tek kayıt:** güncellemede ilk derlemeden ((b′) madde 1'deki
        `dc --profile app build` ya da bu adımdaki `dc build ops-api`, hangisi önceyse) **önce bir kez**
        `docker image inspect --format '{{.Id}}' hisar-backend:local` ortak durum dosyasına (`infra/.drain-state.json`)
        yazılır; sonraki derlemeler bu kaydın üzerine yazmaz (DZ4 sürüm 6 kaydı); `drain_restore`
@@ -356,7 +356,7 @@ parametresine geçer; `limits()` bağlam yöneticisi kalkar.
        olmadan yeni kodu devreye almaz. Etiket yalnızca boşaltma başarılı olunca `make up-app` ile yeni kodda kalır.
        `tests/test_update_plan.py`: `PLAN_DRAIN=1` yolunda boşaltma başarısız kılınır; `docker tag` argümanı
        `dc --profile app build`'den önce okunan kimliktir.
-     - **Durum dosyasının yaşam döngüsü (denetmen sürüm 7 kaydı; boşaltma ve DZ5 12a-1 bakım penceresi yollarının
+     - **Durum dosyasının yaşam döngüsü (denetmen sürüm 7 kaydı; boşaltma ve (b′) bakım penceresi yollarının
        ortak kaydı):** (a) `infra/.drain-state.json`, `PLAN_DRAIN=1` ya da `PLAN_MAINTENANCE=1` yolunun başında, ilk
        derlemeden önce oluşturulur. (b) Güncelleme başarıyla bitince — `make up-app`, zamanlamaların sürdürülmesi ve
        `list_schedules` doğrulamasından sonra — silinir. (c) Güncellemenin başında dosya zaten varsa önceki bir
@@ -369,9 +369,9 @@ parametresine geçer; `limits()` bağlam yöneticisi kalkar.
        `trap 'drain_restore' ERR EXIT` (adım bitince kaldırılır). `drain_restore` her koşulda çalışır: süre dolması,
        bilinmeyen alt komut, bağlantı hatası, `set -e` çıkışı, Ctrl-C. Durum dosyası varsa zamanlamaları
        `jobs resume-schedules` ile (yine `compose run --rm`) sürdürür, `dc start traefik` ile dış girişi açar ve
-       sıfırdan farklı çıkışı korur. Başarılı boşaltmada `trap` kaldırılır; Traefik ve zamanlamalar 4. maddede
-       güncelleme sonunda açılır. Güncellemenin sonraki adımları başarısız olursa da aynı geri yükleme çalışır:
-       ikinci `trap`, `make up-app` ve sonrasını kapsar.
+       sıfırdan farklı çıkışı korur. Boşaltma başarıyla bitince `trap`, (b′) madde 3'ün başında tek deyimle
+       `maintenance_restore`'a devredilir (arada `trap`'siz an yok). `PLAN_DRAIN=1` her zaman pencereyi açtığı için
+       eski "`make up-app` sonrası ikinci `trap`" kurulmaz; durdurmadan sonraki hatalar `maintenance_restore`'undur.
      - Önce `dc stop traefik` ile dış giriş kapanır: kullanıcı isteği, gelen tetik ve genel API yeni iş açamaz.
      - Sonra `jobs drain` komutu (`DBOSClient`, public API) çalışır:
        - `list_schedules` ile zamanlamaları okur, `pause_schedule` ile her birini duraklatır; listeyi
@@ -387,6 +387,93 @@ parametresine geçer; `limits()` bağlam yöneticisi kalkar.
      açılır. Denetim adımı `list_schedules` ile hepsinin etkin olduğunu doğrular. Duraklatılmış zamanlama yeniden
      açılışta duraklı kalır (`apply_schedules` upsert'i durumu korur, `_sys_db.py:6695`); sürdürme bu yüzden açık
      bir adımdır.
+- **(b′) Bakım penceresi mekanizması (denetmen DZ4 sürüm 8 kaydı, yol a; TL kararı 2026-11-22 "12a bakım
+  penceresi"; DZ5 sürüm 8'in 12a-1 metninden taşındı).** Göçten önce bütün uygulama servisleri durur, sonra göç ve
+  yeni kod gelir. Bu mekanizma adım 9'a aittir; DZ5 12a-2 yalnızca kendi işaret dosyası değişikliğiyle kullanır.
+  - **Dağıtımda var olma koşulu:** adım 9'un commit'i `infra/host/drain-required`'ı değiştirir ve pencere kodu
+    (`affected.py`, `update.sh`, testler) **aynı commit'te** gelir. Sunucu `PREV..HEAD`'i çekip `update.sh`'i yeni
+    sürümüyle baştan çalıştırdığı için (`exec … update.sh`, bugünkü `GUNCELLE_PREV` yolu), işaret dosyasının
+    değiştiği güncellemede pencere kodu zaten mevcuttur. Koşul: `drain-required` ya da `maintenance-required`
+    değişikliği, pencere kodunu içeren commit'ten önce olamaz. `test_update_plan.py` bunu depoda denetler: işaret
+    dosyalarını değiştiren ilk commit, `update.sh`'te `PLAN_MAINTENANCE` dalını içeren commit'ten eski değildir.
+  - **Adlar:** adım 9 yeni değişkenleri İngilizce adla ekler (`PLAN_DRAIN`, `PLAN_MAINTENANCE`, `drain_restore`,
+    `maintenance_restore`, `tag_restore`). Mevcut Türkçe adlar (`TAM`, `TEMIZ`, `kok_var`, `PLAN_UYGULAMA` …) adım
+    10'da çevrilir; adım 9 onlara dokunmaz.
+  - **İşaret dosyası** `infra/host/maintenance-required` (tek satır gerekçe). `infra/host/affected.py`, `PREV..HEAD`
+    aralığında bu dosya değiştiyse `PLAN_MAINTENANCE=1` verir; `drain-required` değiştiyse `PLAN_DRAIN=1` ile birlikte
+    `PLAN_MAINTENANCE=1` de verir. `update.sh --maintenance` aynı adımı elle zorlar; `--clean`'de atlanır (veri
+    zaten sıfırdan).
+  - **`update.sh` içindeki yer:**
+    - Plan → Yedek (pencere dışı, ek güvence olarak kalır) → Traefik üretim ayarı → Çekirdek.
+    - Pencere `make up`'tan sonra, göçten önce açılır. `traefik` `profiles: [app]` taşır, `make up` onu başlatmaz.
+      Traefik'i yeniden başlatan `make up-app`'tir; pencerede bütün uygulama servisleri durdurulduğu için Traefik
+      açıldığında yalnızca yeni kod vardır (denetmen DZ4 sürüm 5 kaydı).
+    - Sonrası: (boşaltma, `PLAN_DRAIN=1` ise) → **Bakım penceresi** → `db-service-roles` + `migrate` →
+      `bao-bootstrap` → `make up-app` → Traefik açılır → (boşaltma varsa) zamanlamalar sürdürülür.
+    - Normal "Uygulama" adımı bakım yolunda ayrıca çalışmaz.
+  - **Adımlar, `PLAN_MAINTENANCE=1` iken:**
+    1. **Ön derleme.** Eski imaj kimliği ortak durum dosyasına yazıldıktan sonra (tek kayıt, yukarıda), yeni uygulama
+       imajları ve sandbox imajı eski kod çalışırken derlenir (`dc --profile app build`, `make sandbox-image`).
+       Böylece pencere derleme süresi kadar uzamaz.
+    2. `PLAN_DRAIN=1` de varsa önce "Kuyruk boşaltma" çalışır (işçiler açıkken). Boşaltma Traefik'i zaten kapatır.
+    3. **Durdurma.** Traefik kapalı değilse `dc stop traefik`, ardından `dc --profile app stop` (portal-api, ops-api,
+       işçiler, voice-agent …). Postgres, Redis, Keycloak ve OpenBao açık kalır. "Uygulama servisleri durdu; göç eski
+       kod çalışmadan uygulanacak" yazılır.
+    4. **Pencere içinde yedek** (durdurmadan sonraki yazımsız an) → `db-service-roles` + `make migrate` →
+       `bao-bootstrap` → `make up-app` → Traefik açılır. Boşaltma da yapıldıysa zamanlamalar sürdürülür ve
+       `list_schedules` ile doğrulanır.
+       - Uygulama imajları 1. maddeden önbellekten gelir. Sandbox imajı da 1. maddede, pencere dışında
+         `make sandbox-image` ile kurulur.
+       - `up-app` sandbox imajını ve küme adımlarını da içerir; `up-app-nobuild` bunları atlardı.
+       - `bao-bootstrap` bugünkü koşuluyla çalışır: yalnızca kök belirteci varsa (`kok_var`, adım 10 sonrası
+         İngilizce adıyla). Kasa yapılandırması değiştiyse ve kök yoksa betik "Plan"da, hiçbir şey değişmeden zaten
+         durur (`PLAN_KASA` dalı); pencere hiç açılmaz.
+  - **Hata dalları ve `trap` devri:** eski imaj kimliği her yolda ortak durum dosyasındaki tek kayıttan gelir.
+    - **1.–3. madde arası, boşaltma yoksa:** adlı `trap 'tag_restore' ERR EXIT`. `tag_restore` yalnızca etiketi geri
+      alır (`docker tag <eski kimlik> hisar-backend:local`). Servisler eski kodla çalışmayı sürdürür; Traefik ve
+      zamanlamalara dokunulmaz, çünkü hiçbiri kapatılmamıştır.
+    - **1.–3. madde arası, boşaltma yolunda:** `drain_restore` (etiket + Traefik + zamanlamalar, aynı kayıt).
+    - **3. maddeden itibaren** (durdurma, yedek, göç, kasa, açılış): `trap 'maintenance_restore' ERR EXIT`, tek
+      deyimle `tag_restore`'un ya da `drain_restore`'un yerini alır; 4. madde başarıyla bitince kaldırılır.
+      `maintenance_restore` şunları yapar:
+      - Etiketi tek kayda geri alır.
+      - `dc --profile app stop` ile servisleri **kapalı tutar** (Traefik de app profilinde). `make up-app`'in
+        `compose up` kısmı geçip sandbox küme adımı başarısız olduysa açılmış olan yeni konteynerler de durur; çalışan
+        konteyner ile etiket ayrışmaz.
+      - Traefik ve zamanlamalar **açılmaz** (yarım göçlü veritabanında iş yürümesin).
+      - "geri alma: docs/08 › Geri alma" yazar (downgrade + önceki imaj, yine pencere içinde).
+  - **Durum dosyası:** `infra/.drain-state.json` boşaltma ve bakım penceresi yollarının ortak kaydıdır. Yaşam
+    döngüsü (a)–(d) yukarıda: `PLAN_MAINTENANCE=1` yolunda da ilk derlemeden önce oluşturulur, başarıda silinir,
+    başta varsa betik durur (`--resume-drain-state`), `--clean` siler.
+  - Süren DBOS iş akışları durdurmada kesilir, açılışta yeni kodla kurtarılır. Sınıf / iş akışı adı değiştiren
+    güncellemede (bu adımın kendisi) boşaltma aynı güncellemede önce çalışır.
+  - **Testler** (`backend/tests/test_update_plan.py`; sahte `dc` / `make` / `docker` çağrı günlüğüyle):
+    - **Sıra:**
+      - `make up-app`'ten önce `dc --profile app stop` var.
+      - Traefik'i başlatan ilk çağrı (`make up-app` dahil) uygulama servisleri durdurulduktan sonra.
+      - `dc stop traefik` ile `make up-app` arasında `dc start traefik` ya da `make up` yok.
+      - `bao-bootstrap` `up-app`'ten önce.
+      - Hem `PLAN_DRAIN=1` hem yalnızca `PLAN_MAINTENANCE=1` yolunda ölçülür.
+    - **İşaret dosyaları:**
+      - `maintenance-required` değişince `PLAN_MAINTENANCE=1`, değişmeyince 0.
+      - `drain-required` değişince ikisi de 1.
+      - `--clean`'de atlanır.
+      - Commit sırası koşulu (yukarıda).
+    - **Hata dalları:**
+      - Durdurmadan önce, boşaltma yokken hata: yalnızca `docker tag <1. maddeden önce okunan kimlik>` çağrılır;
+        `dc --profile app stop`, `dc start traefik`, `resume-schedules` çağrılmaz.
+      - Yedek hatası: `docker tag <eski kimlik>` çağrılır, ardından `dc --profile app stop`; `dc start traefik` ve
+        `resume-schedules` çağrılmaz; çıkış ≠ 0.
+      - Aynı ölçüm "`make up-app` hata verince" dalında da yapılır.
+      - Durum dosyası başarıda silinmiş, hatada korunmuş.
+    - `bash -n update.sh`; yerelde `update.sh` kuru akışıyla adım sırası.
+  - **Belge:** docs/08 › Dağıtım akışı ve › Geri alma; docs/16 "Sürüm yükseltme". İçerik:
+    - bakım penceresi adımı ve ne zaman açıldığı (işaret dosyaları; `drain-required` pencereyi de açar);
+    - süre: derleme hariç durdurma + yedek + göç + açılış;
+    - kullanıcıya etkisi: `dc stop traefik` dış girişin hepsini kapatır; portal, ops, Keycloak giriş sayfaları, genel
+      `/v1` API ve gömülü sohbet erişilemez;
+    - `bao-bootstrap`'ın `kok_var` koşulu;
+    - `.drain-state.json`'ın iki yolun ortak kaydı olduğu ve yaşam döngüsü.
   - **Gecikmeli ve uzun bekleyen işler:** gece penceresini bekleyen toplu ses işi (`DELAYED`,
     `batch_service.py:114-115`) ve dayanıklı uykudaki webhook yeniden denemesi (`webhook.py:48`) boşaltmayı uzatır.
     Süre içinde bitmezlerse 3. maddedeki ret yolu işler. Operatör pencere dışında yeniden dener (K7).
@@ -417,12 +504,14 @@ parametresine geçer; `limits()` bağlam yöneticisi kalkar.
     davranışı sabitler ve boşaltmanın gerekçesidir. `jobs drain` bu satırı "boş değil" olarak raporlar ve süre
     dolunca sıfırdan farklı çıkış verir.
   - Eşlemesiz iş akışı adında `DbosJobs.enqueue` → `LookupError`.
-  - `tests/test_update_plan.py`: işaret dosyası değişince `PLAN_DRAIN=1`, değişmeyince 0.
+  - `tests/test_update_plan.py`: işaret dosyası değişince `PLAN_DRAIN=1` (ve `PLAN_MAINTENANCE=1`), değişmeyince 0;
+    bakım penceresi testleri (b′)'de.
   - `tests/test_update_plan.py` (v3 bulgu 1): başarısız dalda `hisar-backend:local` etiketinin eski imaj kimliğine
     geri alındığı (sahte `docker tag` çağrısı) ölçülür.
   - `tests/test_update_plan.py` (v2 bulgu 1-c): boşaltma adımı sahte `dc` / `make` ile koşar ve komut başlarken
     hata verir (bilinmeyen alt komut). Beklenen: `dc start traefik` çağrıldı, `resume-schedules` çağrıldı, çıkış ≠ 0.
-    Aynı test süre dolması ve `up-app` hatası dallarında da Traefik'in açıldığını ölçer.
+    Aynı test süre dolması dalında da Traefik'in açıldığını ölçer. `up-app` hatası dalı (b′)'nin
+    `maintenance_restore`'una düşer: Traefik açılmaz (yukarıda).
   - `jobs drain` birim testi: zamanlamalar duraklatılır ve süre dolunca sürdürülür; `DELAYED` işin başlama zamanı
     raporda.
   - Örneğin `launch`'tan önce kayıtlı olduğu testte doğrulanır (`instance_info_map`, yalnızca test).
@@ -777,3 +866,4 @@ Yeni kısıt kapsamı: öneri kurum kapsamı, çünkü bağlam bütçesi kurumun
 | v2 öneri: 401 notu | §C değişiklik notu |
 | v2 öneri: group-refs ayrı dosya | §F (`hisar_core/group_refs_sql.py`) |
 | v2 öneri: adım 5 422 iddiası alan başına | Adım 5 "OpenAPI beklentisi" |
+| v8-1 döngüsel bağımlılık (DZ4 adım 9 ↔ DZ5 12a-1) | Yol (a): Adım 9 (b′) bakım penceresi mekanizmasının tamamı (işaret dosyası, `--maintenance`, `update.sh` içindeki yer, ön derleme, durdurma, pencere içinde yedek, `maintenance_restore`, `tag_restore`, `trap` devri, testler, durum dosyası, docs/08); `PLAN_DRAIN=1` → `PLAN_MAINTENANCE=1`; dağıtımda var olma koşulu (işaret dosyası pencere kodunu içeren commit'ten önce değişemez); §0 DZ5 maddesi. DZ5 12a-1 kullanan maddeye indi (DZ5 sürüm 9). |

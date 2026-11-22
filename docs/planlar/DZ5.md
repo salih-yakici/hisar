@@ -1,10 +1,12 @@
 # DZ5 — Düzenli denetim düzeltmeleri, 5. dalga: ön yüz kod düzeni (token, paylaşılan bileşen, tip, tekrar)
 
-**Durum: sürüm 8 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN;
+**Durum: sürüm 9 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN;
 `docs/denetim/2026-11-22-dz5-tasarim.md`, `docs/denetim/2026-11-22-dz5-v2-tasarim.md`; sürüm 3 @ acad9a07 ve sürüm 4 @
 e590580a ŞARTLI UYGUN: `-dz5-v3-tasarim.md`, `-dz5-v4-tasarim.md`; sürüm 5 @ 8f308a37 UYGUN, ardından DZ4 sürüm 5
 kaydına göre Traefik gerekçesi düzeltildi ve boşaltmanın pencereyi açtığı yazıldı; sürüm 6 @ d0907573 ŞARTLI UYGUN:
-`-dz5-v6-tasarim.md`; sürüm 7 @ dea2f45b, DZ4 sürüm 6 kaydına göre tek imaj kaydı). TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ." TL kararları
+`-dz5-v6-tasarim.md`; sürüm 7 @ dea2f45b, DZ4 sürüm 6 kaydına göre tek imaj kaydı; sürüm 8 @ 658805a1 UYGUN:
+`-dz5-v8-tasarim.md`, ardından DZ4 sürüm 8 kaydına (`-dz4-v8-tasarim.md`, döngüsel bağımlılık, yol a) göre bakım
+penceresi mekanizması DZ4 adım 9'a taşındı, 12a-1 kullanan maddeye indi; bu değişiklikle yeniden kapı). TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ." TL kararları
 (2026-11-22): Türkçe depolama anahtarları ve URL değerleri için geçiş kodu yazılmaz, bir kez sıfırlanır (tema / dil
 tercihi bir kez varsayılana döner, eski URL varsayılan sekmeye düşer; §15 kaydı gerekmez, docs/10'a not);
 `@tanstack/react-table` eklenir. TL kararları (2026-11-22, ikinci tur): K1 `cn` için Vite
@@ -29,8 +31,11 @@ tarayıcıda ekran görüntüsüyle (1440×900, 390×844; açık / koyu) doğrul
   DZ5 adım 3'te yoktur.
 - DZ4 adım 2 (hata kataloğu ve ön yüz eşlemesi), adım 5 (`StrEnum` / `Literal` durum alanları). DZ5 adım 5 ve 11
   bunların sonucunu kullanır; `TaskTranscriptOut.status` DZ4 5'te `Literal` olduysa DZ5 yalnızca listeleri tipler.
-  DZ4 adım 9'un `infra/host/drain-required` işaret dosyası + `affected.py` + `update.sh` "Kuyruk boşaltma" adımı ve
-  adım 10'un `update.sh` değişken adları (İngilizce) DZ5 adım 12a-1'in temelidir; 12a-1 aynı mekanizmayı kullanır.
+  Bakım penceresi mekanizmasının tamamı DZ4 adım 9'dadır: `infra/host/maintenance-required` işaret dosyası,
+  `affected.py` `PLAN_MAINTENANCE`, `update.sh --maintenance`, `update.sh` içindeki yer, durdurma, pencere içinde
+  yedek, `maintenance_restore` / `tag_restore`, `trap` devri, testler ve docs/08 (denetmen DZ4 sürüm 8 kaydı, yol a).
+  DZ4 önce uygulanır; DZ5 adım 12a-1 bu mekanizmayı yalnızca kullanır. `update.sh` değişken adları DZ4 adım 10
+  sonrası İngilizcedir.
 - DZ1 §E'deki "`cn` → DZ5 11" eşlemesi bu sürümde **adım 0**'a geçti (bulgu 1).
 
 Yeni bağımlılık: yalnızca `@tanstack/react-table` **9.3.1** (TL 2026-11-22 "Ekle ve taşı"; ayrıntı adım 10).
@@ -384,65 +389,12 @@ Yeni bağımlılık: yalnızca `@tanstack/react-table` **9.3.1** (TL 2026-11-22 
 
 12. **Backend sözleşmesi kaynaklı Türkçe değerler (kod standardı 13, ön yüz 13'ün backend kısmı; denetmen 7; v2
     bulgu 3).** §4.2.1 (JSON değeri, katalog kısa adı, betik bayrağı İngilizce).
-    - **12a-1 — Bakım penceresi mekanizması (TL kararı 2026-11-22; 12a-2'den önce, ayrı commit).** DZ4 adım 9'un
-      boşaltma mekanizmasıyla aynı kalıp; değişken adları DZ4 adım 10 sonrası İngilizce hâliyle:
-      - İşaret dosyası `infra/host/maintenance-required` (tek satır gerekçe). `infra/host/affected.py`, `PREV..HEAD`
-        aralığında bu dosya değiştiyse `PLAN_MAINTENANCE=1` verir (`drain-required` → `PLAN_DRAIN` ile aynı yol).
-        `update.sh --maintenance` aynı adımı elle zorlar; `--clean`'de atlanır (veri zaten sıfırdan). 12a-2'nin
-        commit'i bu dosyayı değiştirir.
-      - `update.sh` içindeki yer (denetmen sürüm 4 kaydı): Plan → Yedek (pencere dışı, ek güvence olarak kalır) →
-        Traefik üretim ayarı → Çekirdek (`make up`; pencere bundan sonra, göçten önce açılır. Not: `traefik`
-        `profiles: [app]` taşır, `make up` onu başlatmaz; Traefik'i yeniden başlatan `make up-app`'tir ve pencerede
-        bütün uygulama servisleri durdurulduğu için Traefik açıldığında yalnızca yeni kod vardır — denetmen DZ4
-        sürüm 5 kaydı) → (DZ4 boşaltması, varsa; `PLAN_DRAIN=1` her zaman bu
-        pencereyi de açar) → **Bakım penceresi** → `db-service-roles` + `migrate` → `bao-bootstrap` → `make up-app` → Traefik açılır →
-        (boşaltma varsa) zamanlamalar sürdürülür. Normal "Uygulama" adımı bakım yolunda ayrıca çalışmaz.
-      - Adımlar, `PLAN_MAINTENANCE=1` iken:
-        1. Yeni uygulama imajları ve sandbox imajı eski kod çalışırken derlenir (`dc --profile app build`,
-           `make sandbox-image`), böylece pencere derleme süresi kadar uzamaz.
-        2. `PLAN_DRAIN=1` de varsa önce DZ4'ün "Kuyruk boşaltma" adımı çalışır (işçiler açıkken). Boşaltma
-           Traefik'i zaten kapatır.
-        3. "Bakım penceresi" adımı: Traefik kapalı değilse `dc stop traefik`; ardından `dc --profile app stop`
-           (portal-api, ops-api, işçiler, voice-agent …; Postgres, Redis, Keycloak, OpenBao açık kalır).
-           "Uygulama servisleri durdu; göç eski kod çalışmadan uygulanacak" yazılır.
-        4. Pencere içinde yedek (durdurmadan sonraki yazımsız an) → `db-service-roles` + `make migrate` →
-           `bao-bootstrap` → `make up-app` (1. maddedeki uygulama imajları önbellekten gelir; sandbox imajı da 1.
-           maddede pencere dışında `make sandbox-image` ile kurulur;
-           `up-app` sandbox imajını ve küme adımlarını da içerir — `up-app-nobuild` bunları atlardı) → Traefik
-           açılır; boşaltma da yapıldıysa zamanlamalar DZ4'teki gibi sürdürülür. Bakım yolunda normal "Uygulama"
-           adımı ayrıca çalışmaz (açılış bu maddedir).
-        5. **Hata dalı (denetmen sürüm 3 kaydı, bulgu 1-b):** eski imaj kimliği DZ4 adım 9'daki **tek kayıttan**
-           gelir: 1. maddeden önce bir kez ortak durum dosyasına (`infra/.drain-state.json`) yazılır, sonraki
-           derlemeler üzerine yazmaz (DZ4 sürüm 6 kaydı).
-           - Durdurmadan (3. madde) önceki hatada (1. maddedeki derleme etiketi zaten değiştirmiştir) etiket bu tek
-             kayda geri alınır; boşaltma yolundaysa DZ4'ün `drain_restore`'u aynı kaydı kullanır ve Traefik ile
-             zamanlamaları da geri açar; boşaltma yoksa yalnızca etiket geri alınır (servisler eski kodla çalışmayı
-             sürdürür).
-           - Durdurmadan sonraki her hatada (yedek, göç, açılış) `maintenance_restore` çalışır: etiket
-             `docker tag <eski kimlik> hisar-backend:local` ile geri alınır, ardından `dc --profile app stop` ile
-             servisler **kapalı tutulur** (Traefik de app profilinde; `make up-app`'in `compose up` kısmı geçip sandbox
-             küme adımı başarısız olduysa açılmış olan yeni konteynerler de durur — çalışan konteyner ile etiket
-             ayrışmaz), Traefik ve zamanlamalar **açılmaz** (yarım göçlü veritabanında iş yürümesin), "geri alma: docs/08 › Geri alma"
-             yazılır (downgrade + önceki imaj, yine pencere içinde).
-           - `trap` sırası: 3. maddeden itibaren `trap 'maintenance_restore' ERR EXIT` DZ4'ün boşaltma `trap`'inin
-             yerini alır (boşaltma o noktada başarıyla bitmiştir; DZ4'ün `up-app` sonrası ikinci `trap`'i bu yolda
-             kurulmaz); 4. madde başarıyla bitince kaldırılır.
-      - Süren DBOS iş akışları durdurmada kesilir, açılışta yeni kodla kurtarılır. DZ5 sınıf / iş akışı adı
-        değiştirmez; adı değiştiren bir iş varsa boşaltma (DZ4) zaten aynı güncellemede önce çalışır.
-      - **Test (sıra):** sahte `dc` / `make` çağrı günlüğüyle (DZ4 adım 9 ile aynı ölçüt): `make up-app`'ten önce
-        `dc --profile app stop` var; Traefik'i başlatan ilk çağrı (`make up-app` dahil) uygulama servisleri
-        durdurulduktan sonra; `dc stop traefik` ile `make up-app` arasında `dc start traefik` ya da `make up` yok;
-        `bao-bootstrap` `up-app`'ten önce; durdurma öncesi hatada `docker tag` argümanı 1. maddeden önce okunan
-        kimlik.
-      - **Test:** `backend/tests/test_update_plan.py`: işaret dosyası değişince `PLAN_MAINTENANCE=1`, değişmeyince 0;
-        `--clean`'de atlandığı; sahte `dc` / `make` / `docker` ile yedek hatası verdirildiğinde `dc start traefik` ve
-        `resume-schedules` çağrılmaz, `docker tag <eski kimlik>` çağrılır, çıkış ≠ 0; aynı ölçüm "`make up-app` hata
-        verince" dalında da yapılır ve `docker tag`'den sonra `dc --profile app stop` çağrıldığı doğrulanır; durdurmadan önceki hatada
-        `dc --profile app stop` çağrılmamıştır. `bash -n update.sh`; yerelde `update.sh` kuru akışıyla adım sırası.
-      - **Belge:** docs/08 › Dağıtım akışı ve › Geri alma: bakım penceresi adımı, ne zaman açıldığı (işaret dosyası),
-        süre (derleme hariç: durdurma + yedek + göç + açılış), kullanıcıya etkisi (`dc stop traefik` dış girişin hepsini kapatır: portal, ops, Keycloak giriş sayfaları,
-        genel `/v1` API ve gömülü sohbet erişilemez);
-        docs/16 "Sürüm yükseltme".
+    - **12a-1 — Bakım penceresinin kullanımı (TL kararı 2026-11-22; mekanizma DZ4 adım 9 (b′)).**
+      - DZ4 adım 9'daki bakım penceresi mekanizmasını kullanır; bu planda pencere kodu yazılmaz.
+      - 12a-2'nin commit'i `infra/host/maintenance-required` dosyasını değiştirir (tek satır gerekçe). Bu commit DZ4
+        adım 9'dan sonra geldiği için pencere kodu o dağıtımda mevcuttur (DZ4'teki "dağıtımda var olma koşulu").
+      - N ve N+1 göçleri aynı pencerede uygulanır; gerekçe 12a-2'deki §7.9 maddesidir. Eski kod göçten önce durur,
+        yeni kod göçten sonra başlar.
     - **12a-2 — yalnızca portal / ops API değerleri (bu planda):**
       - Koruma kuralı türü `"kelime" | "kalip"` → `"keyword" | "pattern"`. Yerleri:
         - `platform/contract/guardrails.py` `RuleKind`, `portal_api/api/platform/schemas.py:156`;
@@ -493,8 +445,8 @@ Yeni bağımlılık: yalnızca `@tanstack/react-table` **9.3.1** (TL 2026-11-22 
   (`architecture.test.ts` ve DZ2 taban listeleri dahil; liste yalnızca kısalır).
 - Görsel adımlarda (0, 2, 3, 7, 9, 10, 11) tarayıcıda ekran görüntüsü ve temiz konsol.
 - Backend dokunan adımlarda (1, 5, 12): `uv run ruff check . ../evals`, `API_SECRETS_KEY= uv run pytest -q`
-  (pipefail), `npm run gen:api` + `test_openapi_contract`. 12a-1'de ayrıca `bash -n infra/host/update.sh` ve
-  `test_update_plan.py`.
+  (pipefail), `npm run gen:api` + `test_openapi_contract`. 12a-2'de ayrıca `test_update_plan.py` (işaret dosyası
+  → `PLAN_MAINTENANCE=1`; pencere testleri DZ4 adım 9'da).
 - Sunucu: 12a-2'yi içeren güncelleme bakım penceresiyle çalışır (işaret dosyası); TL'nin sunucu güncellemesi.
 - Teslimde denetmen teslim kapısı. E2E yalnızca TL isterse (K5).
 
@@ -531,11 +483,12 @@ Yeni bağımlılık: yalnızca `@tanstack/react-table` **9.3.1** (TL 2026-11-22 
 |---|---|
 | 1 DZ5 adım 0 ile DZ2 C1 `cn` yönü zıt | TL kararı yol (b): adım 0 (b) her yer `from "cn"`, takma ad tek giriş, 4 dosya `"cn"`e döner; "Sıra ve çakışma" DZ2 kuralı; K1. DZ2 metni ve §15.12 atfı koordinatörce DZ2'de düzeltilir |
 | 2 Form tabanında sınıflanmamış 4 dosya; K6 sayısı | Adım 8 "`onSubmit=` prop'u geçiren 4 dosya" (3'ü alt formda `useForm`'lu; `ActionEdit` forma geçer, `ActionNote` kapsam dışı); K6 gerçek sayıyla (14 → 3, kural `<form` öğesini sayar) |
-| 3 12a göç sırası §7.9'u karşılamıyor | TL kararı bakım penceresi: adım 12a-1 (`maintenance-required` işareti, `affected.py` `PLAN_MAINTENANCE`, `update.sh` sırası, DZ4 boşaltmasıyla birlikte, docs/08 / docs/16), 12a-2 §7.9 gerekçesi; eski adım 13 (ayrı sürümde N+1) kalktı |
+| 3 12a göç sırası §7.9'u karşılamıyor | TL kararı bakım penceresi: adım 12a-1 (sürüm 9: mekanizma DZ4 adım 9 (b′)'de; 12a-2 `maintenance-required` işaretini değiştirir), 12a-2 §7.9 gerekçesi; eski adım 13 (ayrı sürümde N+1) kalktı |
 | 4 `TaskStepOut` `auto` alanı | Adım 5: `auto: bool = False`; sohbet tarafında `ChatStep` / `chat_io.step_out` `auto` taşımıyor, `ChatStepOut` değişmez; test `step_out()` anahtarlarını ölçer |
 | 5 `lib/chat/hooks.ts:65` `yeni-` | Adım 7 koşu anahtarları → `new-${Date.now()}` |
 | Öneri: "K. TL kararları" başlığı | K bölümü başlığı ve içeriği karar olarak |
 | Öneri: `run_eval.py:320` ve README | Adım 12a-2 (sınıflandırıcı adı `keyword`, `infra/Makefile:200`, `evals/guardrails/README.md`) |
+| DZ4 v8-1 (`2026-11-22-dz4-v8-tasarim.md`) döngüsel bağımlılık | Yol (a): bakım penceresi mekanizması DZ4 adım 9 (b′)'ye taşındı; 12a-1 kullanan maddeye indi (`maintenance-required` 12a-2'nin commit'inde, N ve N+1 aynı pencerede, §7.9); §0 "temelidir" cümlesi düzeltildi; Doğrulama satırı |
 
 Ek bulgu (bu sürümde ölçüldü): `lib/account-link/api.ts:5` `RESULT_KEYS = ["hesap","kod"]` backend'in yazdığı
 `account` / `code` ile uyuşmuyor; dönüş sorgusu temizlenmiyor. Adım 7'de düzelir, backend değişmez.
