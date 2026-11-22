@@ -1,0 +1,63 @@
+{
+  "apps/agent_service/main.py": {
+    "create_app.lifespan timeout=60.0": 1
+  },
+  "apps/agent_service/runs_worker.py": {
+    "main timeout=60.0": 1
+  },
+  "apps/ingest_worker/adapters/gauges.py": {
+    "VllmQueueGauge.queue_depth timeout=3.0": 1
+  },
+  "apps/ops_api/cli.py": {
+    "_eval_setup timeout=60.0": 1,
+    "_mcp timeout=60.0": 1,
+    "_run timeout=20.0": 1
+  },
+  "apps/ops_api/main.py": {
+    "create_ops_app.lifespan timeout=60.0": 1
+  },
+  "apps/portal_api/adapters/status_probe.py": {
+    "HttpServiceProbe._ok timeout=3.0": 1
+  },
+  "apps/portal_api/main.py": {
+    "create_app.lifespan timeout=10.0": 1,
+    "create_app.lifespan timeout=15.0": 1
+  },
+  "apps/rag_service/main.py": {
+    "create_app.lifespan timeout=30.0": 1
+  },
+  "apps/voice_service/main.py": {
+    "create_app.lifespan timeout=30.0": 1
+  },
+  "hisar_core/metrics.py": {
+    "serve timeout=5": 1
+  },
+  "hisar_core/vault.py": {
+    "OpenBaoSecrets._login timeout=10": 1
+  },
+  "modules/connections/adapters/bridge_client.py": {
+    "HttpApiBridge._post timeout=30.0": 1
+  },
+  "modules/connections/adapters/http_caller.py": {
+    "HttpApiCaller.fetch timeout=20.0": 1
+  },
+  "modules/connections/adapters/litellm_mcp.py": {
+    "LiteLLMMcp._call timeout=40": 1
+  },
+  "modules/harness/adapters/rag_search.py": {
+    "RagSearch.search timeout=30.0": 1
+  },
+  "modules/knowledge/adapters/rag_client.py": {
+    "RagServiceClient.search timeout=30.0": 1
+  },
+  "modules/platform/adapters/litellm_usage.py": {
+    "LiteLLMUsage._pages timeout=20.0": 1
+  },
+  "modules/platform/adapters/smtp_notifier.py": {
+    "SmtpNotifier._send timeout=10": 2
+  },
+  "modules/sandbox/adapters/k8s_cluster.py": {
+    "K8sSandboxCluster.read timeout=120": 1,
+    "K8sSandboxCluster.write timeout=120": 1
+  }
+}

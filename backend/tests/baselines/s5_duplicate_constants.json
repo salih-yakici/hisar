@@ -1,0 +1,197 @@
+{
+  "apps/portal_api/adapters/status_probe.py": {
+    "_SCAN = 10000": 1
+  },
+  "apps/portal_api/api/voice/batches.py": {
+    "_UPLOAD = <35181e619adb>": 1
+  },
+  "apps/portal_api/api/voice/consent.py": {
+    "_UPLOAD = <35181e619adb>": 1
+  },
+  "hisar_core/durable.py": {
+    "APP_ROLE = 'hisar_app'": 1,
+    "_SCAN = 10000": 1
+  },
+  "hisar_core/org_token.py": {
+    "_ALGORITHMS = ['RS256']": 1
+  },
+  "hisar_core/service_token.py": {
+    "SERVICE_TOKEN_HEADER = 'x-hisar-service-token'": 1
+  },
+  "modules/connections/adapters/bridge_client.py": {
+    "SERVICE_TOKEN_HEADER = 'x-hisar-service-token'": 1
+  },
+  "modules/connections/adapters/litellm_mcp.py": {
+    "_USER_AUTH = ('mcp_user_auth_required', 409, 'Bu bağlantı için önce kendi hesabını bağla')": 1
+  },
+  "modules/connections/adapters/pg_group_refs.py": {
+    "_IN_TREE = '(g = :p OR starts_with(g, :pre))'": 1
+  },
+  "modules/connections/contract/rules.py": {
+    "NAME_MAX = 80": 1
+  },
+  "modules/conversations/domain/conversation.py": {
+    "TITLE_MAX = 80": 1
+  },
+  "modules/conversations/domain/feedback.py": {
+    "NOTE_MAX = 500": 1
+  },
+  "modules/conversations/domain/question_insights.py": {
+    "TOPIC_LIMIT = 20": 1
+  },
+  "modules/conversations/services/question_topics.py": {
+    "TOPIC_LIMIT = 20": 1
+  },
+  "modules/harness/adapters/litellm.py": {
+    "_TIMEOUT = ('model_timeout', 504, 'Model zamanında yanıt vermedi')": 1,
+    "_UNAVAILABLE = ('gateway_unavailable', 502, \"Model gateway'i yanıt vermiyor\")": 1
+  },
+  "modules/harness/adapters/litellm_mcp.py": {
+    "_USER_AUTH = ('mcp_user_auth_required', 409, 'Bu bağlantı için önce kendi hesabını bağla')": 1
+  },
+  "modules/harness/domain/agent.py": {
+    "MAX_COLLECTIONS = 20": 1
+  },
+  "modules/harness/domain/decision.py": {
+    "NOTE_MAX = 500": 1
+  },
+  "modules/harness/domain/tasks.py": {
+    "INSTRUCTIONS_MAX = 4000": 1,
+    "NAME_MAX = 80": 1
+  },
+  "modules/harness/domain/webhook.py": {
+    "EVENTS = ('run.requires_action', 'run.completed', 'run.failed')": 1
+  },
+  "modules/harness/domain/webhook_delivery.py": {
+    "EVENTS = ('run.requires_action', 'run.completed', 'run.failed')": 1
+  },
+  "modules/harness/workflows/runs.py": {
+    "RECOVERY_MAX = 3": 1
+  },
+  "modules/inference/adapters/litellm_audio.py": {
+    "_UNAVAILABLE = ('gateway_unavailable', 502, 'Model geçidi yanıt vermiyor')": 1
+  },
+  "modules/inference/adapters/litellm_chat.py": {
+    "_TIMEOUT = ('model_timeout', 504, 'Model zamanında yanıt vermedi')": 1,
+    "_UNAVAILABLE = ('gateway_unavailable', 502, 'Model geçidi yanıt vermiyor')": 1
+  },
+  "modules/inference/adapters/litellm_models.py": {
+    "_UNAVAILABLE = ('gateway_unavailable', 502, \"Model gateway'ine ulaşılamıyor\")": 1
+  },
+  "modules/knowledge/adapters/dbos_ingest_queue.py": {
+    "_SCAN = 10000": 1
+  },
+  "modules/knowledge/adapters/pg_group_refs.py": {
+    "_ALL = 'allowed_groups || view_groups || edit_groups || delete_groups'": 1,
+    "_IN_TREE = '(g = :p OR starts_with(g, :pre))'": 1
+  },
+  "modules/knowledge/domain/collection.py": {
+    "DESCRIPTION_MAX = 500": 1,
+    "NAME_MAX = 80": 1
+  },
+  "modules/knowledge/domain/search.py": {
+    "MAX_COLLECTIONS = 20": 1
+  },
+  "modules/knowledge/workflows/ingest.py": {
+    "MAX_ATTEMPTS = 5": 1
+  },
+  "modules/marketplace/adapters/pg_tables.py": {
+    "_IN_TREE = '(g = :p OR starts_with(g, :pre))'": 1
+  },
+  "modules/platform/adapters/keycloak_oidc.py": {
+    "_ALGORITHMS = ['RS256']": 1,
+    "_UNAVAILABLE = ('identity_unavailable', 502, 'Kimlik sağlayıcıya ulaşılamıyor')": 1
+  },
+  "modules/platform/adapters/keycloak_realm_admin.py": {
+    "_UNAVAILABLE = ('identity_unavailable', 502, 'Kimlik sağlayıcıya ulaşılamıyor')": 1
+  },
+  "modules/platform/adapters/keycloak_realm_groups.py": {
+    "GROUP_NOT_FOUND = ('group_not_found', 404, 'Grup bulunamadı')": 1,
+    "PAGE = 200": 1
+  },
+  "modules/platform/adapters/keycloak_realm_roles.py": {
+    "PAGE = 200": 1
+  },
+  "modules/platform/adapters/keycloak_realm_users.py": {
+    "_UNAVAILABLE = ('identity_unavailable', 502, 'Kimlik sağlayıcıya ulaşılamıyor')": 1
+  },
+  "modules/platform/adapters/keycloak_realms.py": {
+    "_UNAVAILABLE = ('identity_unavailable', 502, 'Kimlik sağlayıcıya ulaşılamıyor')": 1
+  },
+  "modules/platform/adapters/litellm_admin.py": {
+    "_PAGE = 100": 1,
+    "_UNAVAILABLE = ('gateway_unavailable', 502, \"Model gateway'ine ulaşılamıyor\")": 1
+  },
+  "modules/platform/adapters/litellm_keys.py": {
+    "_UNAVAILABLE = ('gateway_unavailable', 502, \"Model gateway'i yanıt vermiyor\")": 1
+  },
+  "modules/platform/adapters/litellm_usage.py": {
+    "_PAGE = 100": 1
+  },
+  "modules/platform/services/groups.py": {
+    "GROUP_NOT_FOUND = ('group_not_found', 404, 'Grup bulunamadı')": 1
+  },
+  "modules/sandbox/adapters/http_sandboxes.py": {
+    "AUDIENCE = 'sandbox-service'": 1
+  },
+  "modules/sandbox/api/deps.py": {
+    "AUDIENCE = 'sandbox-service'": 1
+  },
+  "modules/sandbox/services/domains.py": {
+    "NOTE_MAX = 200": 1
+  },
+  "modules/studio/adapters/pg_group_refs.py": {
+    "_ALL = 'allowed_groups || view_groups || edit_groups || delete_groups'": 1,
+    "_IN_TREE = '(g = :p OR starts_with(g, :pre))'": 1
+  },
+  "modules/studio/contract/definition.py": {
+    "DESCRIPTION_MAX = 500": 1,
+    "NAME_MAX = 80": 1
+  },
+  "modules/studio/contract/records.py": {
+    "MAX_COLLECTIONS = 20": 1
+  },
+  "modules/studio/contract/skills.py": {
+    "TITLE_MAX = 80": 1
+  },
+  "modules/studio/domain/publish.py": {
+    "NOTE_MAX = 500": 1
+  },
+  "modules/studio/domain/settings.py": {
+    "INSTRUCTIONS_MAX = 4000": 1
+  },
+  "modules/voice/adapters/pg_central_lexicon.py": {
+    "_EXISTS = ('central_term_exists', 409, 'Bu yazılış merkezi sözlükte zaten var')": 1
+  },
+  "modules/voice/adapters/pg_tables.py": {
+    "_IN_TREE = '(g = :p OR starts_with(g, :pre))'": 1
+  },
+  "modules/voice/api/batches.py": {
+    "_UPLOAD = <35181e619adb>": 1
+  },
+  "modules/voice/domain/batches.py": {
+    "NAME_MAX = 80": 1,
+    "SUMMARY_MAX = 1200": 1
+  },
+  "modules/voice/domain/call_analysis.py": {
+    "SUMMARY_MAX = 1200": 1
+  },
+  "modules/voice/domain/lexicon.py": {
+    "NOTE_MAX = 200": 1
+  },
+  "modules/voice/domain/library.py": {
+    "MAX_ATTEMPTS = 5": 1
+  },
+  "modules/voice/services/central_lexicon_service.py": {
+    "_EXISTS = ('central_term_exists', 409, 'Bu yazılış merkezi sözlükte zaten var')": 1
+  },
+  "modules/voice/workflows/batch.py": {
+    "RECOVERY_MAX = 3": 1
+  },
+  "modules/voice/workflows/call.py": {
+    "RECOVERY_MAX = 3": 1
+  },
+  "scripts/db_roles.py": {
+    "APP_ROLE = 'hisar_app'": 1
+  }
+}

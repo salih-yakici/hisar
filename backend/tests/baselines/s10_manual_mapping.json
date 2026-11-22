@@ -1,0 +1,116 @@
+{
+  "apps/portal_api/api/connections/mcp.py": {
+    "x=v.x": 75
+  },
+  "apps/portal_api/api/conversations/chat_io.py": {
+    "x=v.x": 34
+  },
+  "apps/portal_api/api/conversations/conversations.py": {
+    "x=v.x": 17
+  },
+  "apps/portal_api/api/conversations/general_chat.py": {
+    "x=v.x": 4
+  },
+  "apps/portal_api/api/conversations/playground.py": {
+    "x=v.x": 1
+  },
+  "apps/portal_api/api/evaluation/evaluations.py": {
+    "x=v.x": 58
+  },
+  "apps/portal_api/api/harness/memory.py": {
+    "x=v.x": 1
+  },
+  "apps/portal_api/api/harness/tasks.py": {
+    "x=v.x": 4
+  },
+  "apps/portal_api/api/harness/webhooks.py": {
+    "x=v.x": 15
+  },
+  "apps/portal_api/api/inference/models.py": {
+    "x=v.x": 3
+  },
+  "apps/portal_api/api/knowledge/collections.py": {
+    "x=v.x": 22
+  },
+  "apps/portal_api/api/knowledge/documents.py": {
+    "x=v.x": 19
+  },
+  "apps/portal_api/api/marketplace/marketplace.py": {
+    "x=v.x": 17
+  },
+  "apps/portal_api/api/platform/auth.py": {
+    "x=v.x": 7
+  },
+  "apps/portal_api/api/platform/change_requests.py": {
+    "x=v.x": 13
+  },
+  "apps/portal_api/api/platform/groups.py": {
+    "x=v.x": 9
+  },
+  "apps/portal_api/api/platform/guardrails.py": {
+    "x=v.x": 27
+  },
+  "apps/portal_api/api/platform/roles.py": {
+    "x=v.x": 15
+  },
+  "apps/portal_api/api/platform/signup.py": {
+    "x=v.x": 6
+  },
+  "apps/portal_api/api/platform/sso.py": {
+    "x=v.x": 13
+  },
+  "apps/portal_api/api/platform/tenants.py": {
+    "x=v.x": 2
+  },
+  "apps/portal_api/api/platform/users.py": {
+    "x=v.x": 15
+  },
+  "apps/portal_api/api/sandbox/sandbox_domains.py": {
+    "x=v.x": 7
+  },
+  "apps/portal_api/api/studio/assistant_dependencies.py": {
+    "x=v.x": 13
+  },
+  "apps/portal_api/api/studio/assistants.py": {
+    "x=v.x": 58
+  },
+  "apps/portal_api/api/studio/lifecycle.py": {
+    "x=v.x": 29
+  },
+  "apps/portal_api/api/studio/skills.py": {
+    "x=v.x": 36
+  },
+  "apps/portal_api/api/studio/template_updates.py": {
+    "x=v.x": 4
+  },
+  "apps/portal_api/api/studio/tenant_settings.py": {
+    "x=v.x": 4
+  },
+  "apps/portal_api/api/views/embed.py": {
+    "x=v.x": 17
+  },
+  "apps/portal_api/api/views/usage.py": {
+    "x=v.x": 43
+  },
+  "apps/portal_api/api/voice/calls.py": {
+    "x=v.x": 48
+  },
+  "apps/portal_api/api/voice/consent.py": {
+    "x=v.x": 15
+  },
+  "apps/portal_api/api/voice/design.py": {
+    "x=v.x": 2
+  },
+  "apps/portal_api/api/voice/detect.py": {
+    "x=v.x": 10
+  },
+  "apps/portal_api/api/voice/lexicon.py": {
+    "x=v.x": 8
+  },
+  "apps/portal_api/api/voice/library.py": {
+    "x=v.x": 21
+  },
+  "apps/portal_api/api/voice/studio.py": {
+    "x=v.x": 16
+  }
+}

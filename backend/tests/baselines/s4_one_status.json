@@ -1,0 +1,27 @@
+{
+  "api_bridge_unavailable": {
+    "HTTP 502": 1,
+    "HTTP 503": 1
+  },
+  "api_call_invalid": {
+    "HTTP 403": 1,
+    "HTTP 422": 1
+  },
+  "browser_unavailable": {
+    "HTTP 409": 1,
+    "HTTP 502": 1
+  },
+  "gateway_rejected": {
+    "HTTP 400": 1,
+    "HTTP 502": 1
+  },
+  "queue_unavailable": {
+    "HTTP 502": 1,
+    "HTTP 503": 1
+  },
+  "validation_error": {
+    "HTTP 409": 1,
+    "HTTP 413": 1,
+    "HTTP 422": 1
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "apps/portal_api/api/uploads.py": {
+    "single_file": 1
+  },
+  "modules/connections/adapters/bridge_client.py": {
+    "HttpApiBridge._post": 1
+  },
+  "modules/conversations/adapters/agent_client.py": {
+    "_mapped": 2
+  },
+  "modules/conversations/services/attachments.py": {
+    "AttachmentService._extract": 1
+  },
+  "modules/harness/adapters/http_runs.py": {
+    "_error": 1
+  },
+  "modules/platform/domain/roles.py": {
+    "require_within": 1
+  },
+  "modules/sandbox/adapters/http_sandboxes.py": {
+    "HttpSandboxes._call": 1
+  },
+  "modules/studio/services/template_catalog.py": {
+    "_invalid": 1
+  }
+}

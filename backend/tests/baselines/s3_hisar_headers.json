@@ -1,0 +1,36 @@
+{
+  "apps/portal_api/api/harness/tasks.py": {
+    "_receive 'x-hisar-signature'": 1
+  },
+  "apps/portal_api/api/platform/security.py": {
+    "<module> 'x-hisar-csrf'": 1
+  },
+  "modules/connections/adapters/bridge_client.py": {
+    "<module> 'x-hisar-service-token'": 1
+  },
+  "modules/harness/adapters/context_config.py": {
+    "<module> 'x-hisar-ref'": 2
+  },
+  "modules/harness/adapters/rag_search.py": {
+    "RagSearch.search 'x-hisar-caller-key'": 1,
+    "RagSearch.search 'x-hisar-service-token'": 1
+  },
+  "modules/harness/services/webhook_service.py": {
+    "WebhookDeliverer.deliver 'X-Hisar-Event'": 1,
+    "WebhookDeliverer.deliver 'X-Hisar-Signature'": 1
+  },
+  "modules/knowledge/adapters/rag_client.py": {
+    "RagServiceClient.search 'x-hisar-caller-key'": 1,
+    "RagServiceClient.search 'x-hisar-service-token'": 1
+  },
+  "modules/knowledge/api/deps.py": {
+    "<module> 'x-hisar-caller-key'": 1
+  },
+  "modules/sandbox/adapters/http_sandboxes.py": {
+    "<module> 'x-hisar-service-token'": 1
+  },
+  "modules/voice/api/public.py": {
+    "synthesize 'X-Hisar-Model'": 1,
+    "transcribe 'X-Hisar-Model'": 1
+  }
+}

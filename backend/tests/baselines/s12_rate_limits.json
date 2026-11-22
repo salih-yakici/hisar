@@ -1,0 +1,50 @@
+{
+  "apps/portal_api/views/embed_service.py": {
+    "EmbedService._prepare kova RateBucket değil": 2,
+    "EmbedService._prepare pencere sayı değişmezi": 2,
+    "EmbedService.create_preview kova RateBucket değil": 1,
+    "EmbedService.create_preview pencere sayı değişmezi": 1,
+    "EmbedService.create_session kova RateBucket değil": 1,
+    "EmbedService.create_session pencere sayı değişmezi": 1
+  },
+  "modules/conversations/services/attachments.py": {
+    "AttachmentService._extract kova RateBucket değil": 1,
+    "AttachmentService._extract pencere sayı değişmezi": 1
+  },
+  "modules/harness/services/task_triggers.py": {
+    "TaskTriggers.receive kova RateBucket değil": 1,
+    "TaskTriggers.receive pencere sayı değişmezi": 1
+  },
+  "modules/knowledge/services/collection_search.py": {
+    "CollectionSearchService.search kova RateBucket değil": 1,
+    "CollectionSearchService.search pencere sayı değişmezi": 1
+  },
+  "modules/knowledge/services/documents_service.py": {
+    "DocumentsService.upload kova RateBucket değil": 1,
+    "DocumentsService.upload pencere sayı değişmezi": 1
+  },
+  "modules/knowledge/services/public_api.py": {
+    "RagApi.search kova RateBucket değil": 1,
+    "RagApi.search pencere sayı değişmezi": 1
+  },
+  "modules/platform/adapters/call_keys.py": {
+    "PlatformCallKeys.admit kova RateBucket değil": 1,
+    "PlatformCallKeys.admit pencere sayı değişmezi": 1
+  },
+  "modules/platform/services/api_keys.py": {
+    "ApiKeysService.create kova RateBucket değil": 1,
+    "ApiKeysService.create pencere sayı değişmezi": 1
+  },
+  "modules/platform/services/login.py": {
+    "LoginService._throttle kova RateBucket değil": 1,
+    "LoginService._throttle pencere sayı değişmezi": 1
+  },
+  "modules/platform/services/signup.py": {
+    "SignupService.submit kova RateBucket değil": 1,
+    "SignupService.submit pencere sayı değişmezi": 1
+  },
+  "modules/platform/services/users.py": {
+    "UsersService._check_invite_limits kova RateBucket değil": 1,
+    "UsersService._check_invite_limits pencere sayı değişmezi": 1
+  }
+}

@@ -1,0 +1,131 @@
+{
+  "apps/ingest_worker/adapters/gauges.py": {
+    "NoGauge (dosya öneki 'gauges')": 1,
+    "VllmQueueGauge (dosya öneki 'gauges')": 1
+  },
+  "apps/portal_api/adapters/collection_usage.py": {
+    "StudioCollectionUsage (dosya öneki 'collection')": 1
+  },
+  "apps/portal_api/adapters/search_key.py": {
+    "PortalSearchKeys (dosya öneki 'search')": 1
+  },
+  "apps/portal_api/adapters/status_probe.py": {
+    "HttpServiceProbe (dosya öneki 'status')": 1
+  },
+  "modules/connections/adapters/bridge_client.py": {
+    "HttpApiBridge (dosya öneki 'bridge')": 1
+  },
+  "modules/connections/adapters/oauth_http.py": {
+    "HttpOAuthServer (dosya öneki 'oauth')": 1
+  },
+  "modules/connections/adapters/pg_api_connections.py": {
+    "ApiConnectionInfo (dosya öneki 'pg')": 1
+  },
+  "modules/connections/adapters/pg_bridge_store.py": {
+    "DbApiStore (Db öneki)": 1
+  },
+  "modules/conversations/adapters/agent_client.py": {
+    "ModelChatClient (dosya öneki 'agent')": 1
+  },
+  "modules/evaluation/adapters/case_import.py": {
+    "SpreadsheetCaseImporter (dosya öneki 'case')": 1
+  },
+  "modules/evaluation/adapters/probe.py": {
+    "RunsAssistantProbe (dosya öneki 'probe')": 1
+  },
+  "modules/harness/adapters/browser_mcp.py": {
+    "HttpBrowserMcp (dosya öneki 'browser')": 1
+  },
+  "modules/harness/adapters/checkpointer.py": {
+    "TenantCheckpointers (dosya öneki 'checkpointer')": 1
+  },
+  "modules/harness/adapters/context_config.py": {
+    "PydanticContextValidator (dosya öneki 'context')": 1
+  },
+  "modules/harness/adapters/expression.py": {
+    "SimpleEvalCalculator (dosya öneki 'expression')": 1
+  },
+  "modules/harness/adapters/file_store.py": {
+    "S3FileStore (dosya öneki 'file')": 1
+  },
+  "modules/harness/adapters/idempotency_db.py": {
+    "DbRunIdempotency (Db öneki)": 1
+  },
+  "modules/harness/adapters/pending_actions_db.py": {
+    "DbPendingActions (Db öneki)": 1
+  },
+  "modules/harness/adapters/run_log_db.py": {
+    "DbRunLog (Db öneki)": 1
+  },
+  "modules/harness/adapters/runs_db.py": {
+    "DbRunStore (Db öneki)": 1
+  },
+  "modules/harness/adapters/task_autonomy_db.py": {
+    "DbTaskAutonomy (Db öneki)": 1
+  },
+  "modules/harness/adapters/task_notices_db.py": {
+    "DbTaskNotices (Db öneki)": 1
+  },
+  "modules/harness/adapters/webhook_http.py": {
+    "HttpWebhookSender (dosya öneki 'webhook')": 1
+  },
+  "modules/harness/adapters/webhooks_db.py": {
+    "DbWebhooks (Db öneki)": 1
+  },
+  "modules/knowledge/adapters/document_reader.py": {
+    "ParsingDocumentReader (dosya öneki 'document')": 1
+  },
+  "modules/knowledge/adapters/query_embedder.py": {
+    "LiteLLMQueryEmbedder (dosya öneki 'query')": 1
+  },
+  "modules/knowledge/adapters/rerankers.py": {
+    "GatewayReranker (dosya öneki 'rerankers')": 1,
+    "NoReranker (dosya öneki 'rerankers')": 1
+  },
+  "modules/platform/adapters/call_keys.py": {
+    "KeyCache (dosya öneki 'call')": 1,
+    "KeyIssuer (dosya öneki 'call')": 1,
+    "Limiter (dosya öneki 'call')": 1,
+    "PlatformCallKeys (dosya öneki 'call')": 1
+  },
+  "modules/platform/adapters/dns_resolver.py": {
+    "SystemResolver (dosya öneki 'dns')": 1
+  },
+  "modules/platform/adapters/dns_txt.py": {
+    "SystemTxtResolver (dosya öneki 'dns')": 1
+  },
+  "modules/platform/adapters/keycloak_oidc.py": {
+    "RealmIdentityProviders (dosya öneki 'keycloak')": 1
+  },
+  "modules/platform/adapters/keycloak_realm_groups.py": {
+    "RealmGroupOps (dosya öneki 'keycloak')": 1
+  },
+  "modules/platform/adapters/keycloak_realm_roles.py": {
+    "RealmRoleOps (dosya öneki 'keycloak')": 1
+  },
+  "modules/platform/adapters/keycloak_realm_users.py": {
+    "RealmUserOps (dosya öneki 'keycloak')": 1
+  },
+  "modules/platform/adapters/storage_masker.py": {
+    "GuardrailStorageMasker (dosya öneki 'storage')": 1
+  },
+  "modules/sandbox/adapters/mcp_relay.py": {
+    "HttpMcpRelay (dosya öneki 'mcp')": 1
+  },
+  "modules/studio/adapters/assistant_facts.py": {
+    "StudioAssistantFacts (dosya öneki 'assistant')": 1
+  },
+  "modules/studio/adapters/pg_wait_phrases.py": {
+    "CachedWaitPhrases (dosya öneki 'pg')": 1
+  },
+  "modules/voice/adapters/engines.py": {
+    "VoxCpmSynthesizer (dosya öneki 'engines')": 1,
+    "WhisperTranscriber (dosya öneki 'engines')": 1
+  },
+  "modules/voice/adapters/pg_central_lexicon.py": {
+    "CachedCentralLexicon (dosya öneki 'pg')": 1
+  },
+  "modules/voice/adapters/pg_lexicon.py": {
+    "CachedLexicon (dosya öneki 'pg')": 1
+  }
+}
