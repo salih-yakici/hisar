@@ -1,11 +1,11 @@
 # DZ2 — Düzenli denetim düzeltmeleri, 2. dalga: koruma testleri ve kod standardı kuralları
 
-**Durum: sürüm 3 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911 UYGUN DEĞİL, sürüm 2 @ d71a1af0 ŞARTLI UYGUN:
+**Durum: sürüm 4 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911 UYGUN DEĞİL, sürüm 2 @ d71a1af0 ŞARTLI UYGUN:
 `docs/denetim/2026-11-22-dz2-tasarim.md`, `-dz2-v2-tasarim.md`).
 TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ." TL kararları
 (2026-11-22): (1) pyright `tools/pyright/` (kendi `package.json` + `package-lock.json`; CLAUDE.md dizin düzeni
 güncellenir), (2) kod eylemi yapanın rol adına göre karar vermez; hedef kaydın rol değeri veri olarak yalnızca
-`features/users/roles.ts`'te (§7.18'e yazılır), (3) veri girişi formu kuralı eklenir (§C2). Denetmen tasarım kapısı bekliyor.**
+`features/users/roles.ts`'te (§7.18'e yazılır), (3) veri girişi formu kuralı eklenir (§C2). TL kararları (2026-11-23): pyright hata veren dosyalar tam eşitlikli tabanda (B3); S11 / S6 / S12 daraltılır ve S2 / S5 izin girdileri (C3); sahipsiz ruff tabanları DZ4 adım 10'a. Sürüm 3 @ e85e17c7 UYGUN (`-dz2-v3-tasarim.md`); adım 2–4 ve 6–7 bu sürüme göre uygulandı, değişiklik yalnızca B3 ve C3. Denetmen tasarım kapısı bekliyor.**
 
 Kaynak: `docs/denetim/2026-11-22-duzenli-{backend,onyuz,yigin-altyapi}.md`,
 `docs/denetim/2026-11-22-duzenli-kod-standardi-{backend,onyuz}.md`; dalga eşlemesi `docs/planlar/DZ1.md` §E.
@@ -256,11 +256,14 @@ tespit yöntemini değiştirmez.
   `.py` ya `strict` listesindeki bir yolun altında ya da `pyright_standard.json` tabanında (bugünkü 740 dosya);
   taban tam eşitlik (silinen ya da strict'e geçen dosya tabandan çıkar). Yeni dosya tabana giremez → strict.
   DZ4 adım 11'in "modül modül strict"i bu düzende `strict` listesine modül yolu eklemek demektir.
-- **Başlangıç hata sayısı:** adım başında standart kipte ölçülür ve teslim raporuna yazılır. Hatalı eski dosya
-  pyright'ın kendi dosya düzeyi yorumuyla `# pyright: basic`'e düşer (comments.md) ve `pyright_basic.json`'a
-  girer; basic'te kalan satır `# pyright: ignore[<kural>]  # DZ2 taban (ADR-094)` ile bastırılır ve aşağıdaki
-  taban dosyasında sayılır. Ölçüm planın öngördüğünü aşarsa (basic kipte 100'den çok satır bastırma) durulur ve
-  TL'ye sorulur (§10 plan dışı).
+- **Başlangıç hata sayısı (ölçüldü, 2026-11-22):** standart kipte 740 dosyada 486 hata (150 dosya, ~415 satır);
+  basic kip baskın kuralları düşürmediği için (478) planlanan "basic + satır bastırma" yolu 100 satır sınırını aştı
+  ve TL'ye soruldu. **TL kararı (2026-11-23, "Hatalı dosyalar tabanda"):** satır bastırma ve `# pyright: basic`
+  yazılmaz; hata veren dosyalar tam eşitlikli taban `pyright_errors.json`'da (dosya → kural → sayı) tutulur.
+  `tests/test_type_checking.py` pyright'ı (`--outputjson`) koşturur, dosya başına kural sayılarını tabanla tam
+  eşitlikte karşılaştırır: tabanda olmayan dosyada hata, tabandaki dosyada sayının artması ya da düşüp tabanın
+  güncellenmemesi kırmızıdır (TL'nin "denetim dışı" seçeneğinden sıkı: dosyalar denetlenmeye devam eder, yalnızca
+  bugünkü hatalar sayılı). DZ4 adım 11 dosyaları düzelttikçe taban boşalır; `pyright_basic.json` yok.
 - **36 `type: ignore` (kod):** gereksiz olanlar `reportUnnecessaryTypeIgnoreComment` ile bu adımda silinir;
   kalanlar `type_ignore.json` (dosya, kapsayan ad) tabanında. Yeni `type: ignore` / `pyright: ignore` tabana
   giremez. Boşaltan DZ4 adım 11.
@@ -330,9 +333,28 @@ Bu planda değil. pip-audit, npm audit ve gecelik Trivy DZ3 adım 9'da (eşikler
 kırmızı, istisna yalnızca gerekçeli `--ignore-vuln`; `npm audit --omit=dev --audit-level=high`); §8 satırı zaten
 "yürürlükte" (ADR-079). DZ2 yalnızca pyright kilidinin Trivy kapsamına girmesini DZ3 uygulamasına not eder (B3).
 
+### C3. Kural tanımlarının daraltılması ve izin listesi (adım 7b) — TL kararı 2026-11-23
+
+Adım 7 ölçümü üç kuralın DZ5 bitince de boşalmayacak kadar geniş olduğunu gösterdi; TL "Daralt" ve "İzin listesine
+al" dedi:
+- **S11 (otomatik kısım):** yalnızca `t("…")` / zod mesajında "en fazla / en çok / en az <sayı>" kalıbı ve
+  `schemas.ts`'te `.max(<sayı>)` sayılır; `.min(0)` / `.min(1)` (boş olamaz) ve kısıtla ilgisiz rakamlı metin
+  ("Son 30 gün", tarih aralığı) sayılmaz.
+- **S6:** `toLocaleLowerCase` / `toLocaleUpperCase` (arama katlama) kapsam dışı; kalan `toLocale…`, `new Intl.`,
+  `"tr-TR"`, yüzde / saniye biçimi ve `createObjectURL` aynen.
+- **S12:** çok bileşenli dosya ad kalıbı izinli (`*-parts.tsx`, `*-fields.tsx`, `*-sections.tsx`, `*-charts.tsx`
+  ve `features/landing` bölüm dosyaları); kalıp izin listesi olarak ADR-094'te.
+- **İzin listesi girdileri:** S2 için `components/shared/fabreon-mark.tsx` (marka logosunun sabit renkleri); S5
+  için `features/assistants/components/playground/layout.tsx` ve `run-details.tsx` (playground'un kendi sheet
+  düzeni). Tabandan izin listesine taşıma TL onaylıdır (§1.1 madde 5'in istisnası değil, ADR eki ile kural
+  değişikliği).
+- Testler (`code-standard.test.ts` kural tanımları ve kırmızı örnekleri) güncellenir, tabanlar yeni tanımla yeniden
+  ölçülür (yalnızca küçülür); ADR-094 ek 2 (adım 8) kural tanımı değişikliğini ve izin girdilerini gerekçe, tavan,
+  geri dönüşle yazar.
+
 ## D. Belge (adım 8)
 
-docs/10 "Kod standardı" bölümü (her ön yüz kuralı, gerekçe, test; S11 inceleme listesi); docs/08 CI bölümü
+ADR-094 ek 2 (C3: S11 / S6 / S12 tanımı, S2 / S5 izin girdileri; pyright taban yöntemi B3); docs/10 "Kod standardı" bölümü (her ön yüz kuralı, gerekçe, test; S11 inceleme listesi); docs/08 CI bölümü
 (ruff kapsamı `infra/`, pyright adımı); docs/04 yerel komut (`npm ci --prefix tools/pyright`, pyright çalıştırma);
 mimari harita (`docs/mimari-harita.md` + etkileşimli harita artifact'i): koruma katmanı satırı. Anayasa metni
 adım 1'de yazıldı; burada yalnızca sayılar §15 maddesiyle çelişiyorsa TL onaylı ayrı commit.

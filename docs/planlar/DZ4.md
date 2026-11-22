@@ -1,11 +1,12 @@
 # DZ4 — Düzenli denetim düzeltmeleri, 4. dalga: backend kod düzeni (sabitler, tekrar, soyutlama)
 
-**Durum: sürüm 10 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN:
+**Durum: sürüm 11 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN:
 `docs/denetim/2026-11-22-dz4-tasarim.md`, `docs/denetim/2026-11-22-dz4-v2-tasarim.md`; sürüm 3 @ dce8a99a ŞARTLI UYGUN:
 `docs/denetim/2026-11-22-dz4-v3-tasarim.md`; sürüm 4 @ 4d9ad785 UYGUN, `-dz4-v4-tasarim.md`, sürüm 5 @ 8f308a37
 ŞARTLI UYGUN ve sürüm 4 kararını düşürdü: `-dz4-v5-tasarim.md`; sürüm 6 @ d0907573 ve sürüm 7 @ 2c1057ce ŞARTLI UYGUN:
 `-dz4-v6-tasarim.md`, `-dz4-v7-tasarim.md`; sürüm 8 @ 658805a1 ŞARTLI UYGUN: `-dz4-v8-tasarim.md`, bakım penceresi
-mekanizmasının tamamı adım 9'a taşındı, yol a; sürüm 9 @ d105c835 ŞARTLI UYGUN: `-dz4-v9-tasarim.md`, CI'da tam geçmiş).
+mekanizmasının tamamı adım 9'a taşındı, yol a; sürüm 9 @ d105c835 ŞARTLI UYGUN: `-dz4-v9-tasarim.md`, CI'da tam geçmiş; sürüm 10 @ 57e7844b UYGUN: `-dz4-v10-tasarim.md`. Sürüm 11: TL kararlarıyla (2026-11-23) adım 10'a
+sahipsiz ruff tabanları ve services tabanı girdileri, adım 11'e pyright taban boşaltma).
 TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ." TL kararları
 (2026-11-22; §H'deki önerilerin hepsi): K1 hata kodu tablosu ve 502/503/504 kuralı önerildiği gibi (browser_disabled
 503 ayrılır, sandbox_unavailable 502, speech_disabled 503 / speech_unavailable 502, sso_url_not_public ayrı,
@@ -566,10 +567,19 @@ parametresine geçer; `limits()` bağlam yöneticisi kalkar.
 - **FBT (kod standardı 12):** konumsal bool parametreleri anahtar-sözcüğe (`*,`) çevrilir. Bu, veri taşıyan bool'ları
   da kapsar; anahtar-sözcük biçimi FBT001 / FBT002'yi karşılar. FastAPI uçlarında da `*` kullanılır.
 - **C901 / PLR0915** hedefi §E'de.
+- **Sahipsiz ruff tabanları (TL kararı 2026-11-23, "DZ4 adım 10'a ekle"; DZ2 adım 3 ölçümü):** adlandırma `N`
+  (backend N818 10 — istisna sınıfı adları `…Error` sonekine; tests N801 2; infra N806 6 + N803 1), geniş yakalama
+  `BLE001` (backend 6, tests 3, infra 1 — belirli istisnaya daraltılır ya da `exc_info` ile loglanıp yeniden
+  yükseltilir), `evals/` 18 ve `infra/` 43 işaretli satır (PLR2004 → adlı sabit, FBT → anahtar sözcük, E501 / E741 /
+  B006 / B904 düzeltilir), `tests/` altındaki C901 2 / PLR0915 1 (test yardımcısı bölünür). Hepsi ruff tabanından
+  düşer; davranış değişmez, ilgili testler yeşil kalır. Ayrıca DZ2 adım 2'nin services tabanındaki
+  `platform/services/{login,provisioning}.py` → `hisar_core.org_token` ve `org_tokens.py` → `jwt` girdileri:
+  doğrulama çağrısı bir porta alınır, adaptör bağlamada enjekte edilir.
 
 ### 11. Tür denetimi ve LangSmith (backend 8, kod standardı 13)
 
-- pyright (DZ2 C2 ile CI'da) modül modül strict'e alınır, sıra: `hisar_core` → platform → studio → knowledge →
+- pyright (DZ2 B3 ile CI'da; hata veren dosyalar `pyright_errors.json` tam eşitlikli tabanında, TL 2026-11-23) önce
+  taban dosyalarındaki hatalar düzeltilir (taban boşalır), ardından modül modül strict'e alınır, sıra: `hisar_core` → platform → studio → knowledge →
   connections → harness → conversations → evaluation → voice → marketplace → sandbox / inference → `apps/`. Her
   modül ayrı commit. Düzeltildikçe `type: ignore` kalkar (36 → 0; adım 4 / 5'te kalkanlar düşülür).
 - LangSmith kapatma tek yerde: Compose'da backend imajını kullanan her servisin ortak ortam bloğu (`LANGSMITH_TRACING`,
