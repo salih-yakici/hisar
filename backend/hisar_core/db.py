@@ -12,7 +12,7 @@ _SET_TENANT = text("SELECT set_config('app.tenant_id', :t, true)")
 
 
 def _dynamic(url: str) -> DbCredentials | None:
-    """Uygulama adresi (DATABASE_URL) kasanın geçici kullanıcısıyla mı açılır; başka adres (hisar_ops, göç) statik."""
+    """Uygulama adresi (DATABASE_URL) kasadaki parolayla mı açılır (SR); başka adres (hisar_ops, göç) statik."""
     app = get_settings().database_url
     same = bool(app) and make_url(url).render_as_string(hide_password=False) == make_url(app).render_as_string(
         hide_password=False)
@@ -20,8 +20,8 @@ def _dynamic(url: str) -> DbCredentials | None:
 
 
 def dynamic_credentials(url: str | None) -> DbCredentials | None:
-    """Adres kasanın geçici kullanıcısıyla açılıyorsa kimlik kaynağı (yenileme iş parçacığı başlamış); değilse None.
-    SQLAlchemy dışındaki havuzlar (LangGraph checkpoint, psycopg) bağlantı başına bundan okur."""
+    """Adres kasadaki parolayla açılıyorsa kimlik kaynağı (okuma iş parçacığı başlamış); değilse None. SQLAlchemy
+    dışındaki havuzlar (LangGraph checkpoint, psycopg) bağlantı başına bundan okur."""
     creds = _dynamic(url) if url else None
     if creds:
         creds.start()
@@ -29,12 +29,20 @@ def dynamic_credentials(url: str | None) -> DbCredentials | None:
 
 
 def _use_credentials(engine: Engine, creds: DbCredentials) -> None:
-    """Her yeni bağlantı güncel kullanıcıyla (SG F1.6); yenileme iş parçacığı süreçte bir kez başlar."""
+    """Her yeni bağlantı güncel parolayla (SR). Döndürme anında eski parolayla reddedilirse parola yeniden okunur,
+    değiştiyse bir kez daha denenir; açık bağlantılar döndürmeden etkilenmez."""
     creds.start()
 
     @event.listens_for(engine, "do_connect")
-    def _connect(dialect, conn_rec, cargs, cparams) -> None:  # noqa: ANN001
+    def _connect(dialect, conn_rec, cargs, cparams):  # noqa: ANN001, ANN202
         cparams["user"], cparams["password"] = creds.current()
+        try:
+            return dialect.connect(*cargs, **cparams)
+        except Exception:
+            if not creds.reread():
+                raise
+            cparams["user"], cparams["password"] = creds.current()
+            return dialect.connect(*cargs, **cparams)
 
 
 def make_engine(url: str | None = None, **kwargs) -> AsyncEngine:
@@ -44,8 +52,6 @@ def make_engine(url: str | None = None, **kwargs) -> AsyncEngine:
     # 3. tur Z2: hata mesajında SQL parametreleri (e-posta, 1.3'te doküman metni) olmasın
     kwargs.setdefault("hide_parameters", True)
     creds = _dynamic(url)
-    if creds:
-        kwargs.setdefault("pool_recycle", creds.recycle_s)
     engine = create_async_engine(url, **kwargs)
     if creds:
         _use_credentials(engine.sync_engine, creds)
@@ -53,13 +59,13 @@ def make_engine(url: str | None = None, **kwargs) -> AsyncEngine:
 
 
 def make_sync_engine(url: str, **kwargs) -> Engine | None:
-    """DBOS sistem veritabanı (eşzamanlı, psycopg) için aynı kimlik kaynağı; geçici kullanıcı yoksa None (DBOS
-    adresten kendi motorunu kurar)."""
+    """DBOS sistem veritabanı (eşzamanlı, psycopg) için aynı kimlik kaynağı; kasa parolası yoksa None (DBOS adresten
+    kendi motorunu kurar)."""
     creds = _dynamic(url)
     if not creds:
         return None
     engine = create_engine(make_url(url).set(drivername="postgresql+psycopg"), hide_parameters=True,
-                           pool_recycle=creds.recycle_s, pool_pre_ping=True, **kwargs)
+                           pool_pre_ping=True, **kwargs)
     _use_credentials(engine, creds)
     return engine
 

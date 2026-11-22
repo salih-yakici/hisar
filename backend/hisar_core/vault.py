@@ -2,7 +2,7 @@
 
 Servis kasaya kendi AppRole kimliğiyle girer (`BAO_APPROLE_FILE`: `{"role_id", "secret_id"}`, compose `secrets:`),
 yalnızca kendi KV sırrını (`<mount>/data/<BAO_SERVICE>`) okur. Belirteç kısa ömürlü; süresi dolmadan yeniden girilir
-(belirteç için arka plan iş parçacığı yok, kullanımda denetlenir; veritabanı kirası `DbCredentials`'ta). hvac
+(belirteç için arka plan iş parçacığı yok, kullanımda denetlenir; veritabanı parolası `DbCredentials`'ta). hvac
 eşzamanlıdır: açılışta, yenileme iş parçacığında ya da `asyncio.to_thread` ile. Değerler loglanmaz; hata iletisinde
 yalnızca yol ve neden.
 """
@@ -110,80 +110,85 @@ class OpenBaoSecrets:
 
 
 class DbCredentials:
-    """Kasanın veritabanı motorundan servisin geçici kullanıcısı (SG F1.6, ADR-091).
+    """Servisin kalıcı veritabanı kullanıcısının güncel parolası (SR; kasanın sabit rolü `static-creds/<servis>`).
 
-    Kullanıcı kira süresince geçerli (`VALID UNTIL`); arka plan iş parçacığı kirayı süresinin üçte birinde yeniler,
-    kira en çok süreye yaklaşınca (yenileme istenenden kısa dönerse) yeni kullanıcı alır. Bağlantılar her açılışta
-    `current()`'i okur; havuz bağlantıları kiranın yarısında yenilenir (`recycle_s`), eski kullanıcı düşmeden önce
-    bütün bağlantılar yeni kullanıcıya geçer. Kullanıcı adı ve parola loglanmaz.
+    Kasa parolayı belirli aralıkla döndürür (`ALTER ROLE … PASSWORD`), kullanıcıyı silmez: açık bağlantılar düşmez,
+    yalnızca yeni bağlantı güncel parolayı ister. Parola bir sonraki döndürmeye kadar (kasanın bildirdiği `ttl`,
+    gerçek saat) önbellekte; süre geçince `current()` yeniden okur, arka plan iş parçacığı döndürmeden hemen sonra
+    okur. Yeni bağlantı reddedilirse (`reread()`) parola yeniden okunur, değiştiyse bir kez daha denenir. Kasaya
+    ulaşılamazsa eldeki parola kullanılır (döndürmeyi kasa yaptığı için o da durmuştur). Değerler loglanmaz.
     """
 
+    MIN_WAIT_S = 5.0          # döndürme anında okunan eski parola: kasayı sıkıştırmadan kısa aralıkla yeniden
+
     def __init__(self, secrets: OpenBaoSecrets, role: str, mount: str = "database",
-                 clock: Callable[[], float] = time.monotonic) -> None:
+                 clock: Callable[[], float] = time.time) -> None:
         self._secrets, self._role, self._mount, self._clock = secrets, role, mount, clock
         self._lock = threading.Lock()
-        self._user = self._password = self._lease_id = ""
-        self._full = 0.0
+        self._user = self._password = ""
+        self._next = 0.0
         self._thread: threading.Thread | None = None
 
     @property
     def role(self) -> str:
         return self._role
 
-    @property
-    def recycle_s(self) -> int:
-        """Havuz bağlantısının en uzun ömrü: kiranın yarısı."""
-        if not self._full:
-            self.fetch()
-        return max(60, int(self._full / 2))
-
-    def fetch(self) -> None:
+    def fetch(self) -> bool:
+        """Kasadan okur; parola değiştiyse True."""
         try:
-            got = self._secrets.client().secrets.database.generate_credentials(name=self._role,
-                                                                                mount_point=self._mount)
+            got = self._secrets.client().secrets.database.get_static_credentials(name=self._role,
+                                                                                  mount_point=self._mount)
         except hvac_errors.VaultError as exc:
-            raise VaultError(f"geçici veritabanı kullanıcısı alınamadı: {self._role} ({type(exc).__name__})") from exc
+            raise VaultError(f"veritabanı parolası okunamadı: {self._role} ({type(exc).__name__})") from exc
         except VaultError:
             raise
         except Exception as exc:  # noqa: BLE001
             raise VaultError(f"kasaya ulaşılamadı ({type(exc).__name__})") from exc
+        data = got["data"]
         with self._lock:
-            self._user, self._password = got["data"]["username"], got["data"]["password"]
-            self._lease_id, self._full = got["lease_id"], float(got["lease_duration"])
-        log.info("vault.db_credentials_issued", extra={"role": self._role, "lease_s": int(self._full)})
+            changed = bool(self._password) and data["password"] != self._password
+            self._user, self._password = data["username"], data["password"]
+            self._next = self._clock() + max(float(data.get("ttl") or 0), self.MIN_WAIT_S)
+        if changed:
+            log.info("vault.db_password_rotated", extra={"role": self._role})
+        return changed
 
     def current(self) -> tuple[str, str]:
-        if not self._user:
-            self.fetch()
+        if not self._user or self._clock() >= self._next:
+            try:
+                self.fetch()
+            except VaultError as exc:
+                if not self._user:
+                    raise
+                log.warning("vault.db_password_read_failed", extra={"role": self._role, "error": str(exc)})
         with self._lock:
             return self._user, self._password
 
-    def refresh(self) -> float:
-        """Kirayı yeniler ya da yeni kullanıcı alır; bir sonraki denemeye kadar beklenecek saniye."""
+    def reread(self) -> bool:
+        """Bağlantı reddedildi: parola yeniden okunur; değiştiyse True (bir kez daha denenir)."""
         try:
-            got = self._secrets.client().sys.renew_lease(lease_id=self._lease_id, increment=int(self._full))
-            renewed = float(got.get("lease_duration") or 0)
-        except Exception:  # noqa: BLE001 — kira bulunamadı / süresi doldu: yeni kullanıcı
-            log.warning("vault.db_lease_renew_failed", extra={"role": self._role}, exc_info=True)
-            renewed = 0.0
-        if renewed < self._full * 0.9:          # en çok süreye yaklaştı: eski kullanıcı en az recycle_s daha geçerli
-            self.fetch()
-        return self._full / 3
+            return self.fetch()
+        except VaultError as exc:
+            log.warning("vault.db_password_read_failed", extra={"role": self._role, "error": str(exc)})
+            return False
+
+    def wait_s(self) -> float:
+        """Arka plan okumasına kadar: döndürmeden hemen sonra."""
+        return max(self._next - self._clock(), 0.0) + self.MIN_WAIT_S
 
     def start(self) -> None:
-        """Yenileme iş parçacığı (süreç başına bir kez). Hata loglanır, kısa aralıkla yeniden denenir."""
+        """Okuma iş parçacığı (süreç başına bir kez). Hata loglanır, kısa aralıkla yeniden denenir."""
         if self._thread is not None:
             return
         self.current()
 
         def loop() -> None:
-            wait = self._full / 3
             while True:
-                time.sleep(wait)
+                time.sleep(self.wait_s())
                 try:
-                    wait = self.refresh()
+                    self.fetch()
                 except VaultError as exc:
-                    log.warning("vault.db_credentials_refresh_failed", extra={"role": self._role, "error": str(exc)})
-                    wait = 30.0
+                    log.warning("vault.db_password_read_failed", extra={"role": self._role, "error": str(exc)})
+                    time.sleep(30.0)
         self._thread = threading.Thread(target=loop, name=f"vault-db-{self._role}", daemon=True)
         self._thread.start()

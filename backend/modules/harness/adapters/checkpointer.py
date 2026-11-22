@@ -43,7 +43,8 @@ _KWARGS = {"autocommit": True, "row_factory": dict_row, "prepare_threshold": 0}
 class TenantCheckpointers:
     def __init__(self, conninfo: str, pool_max: int = 5, credentials: DbCredentials | None = None) -> None:
         """`pool_max`: kiracı başına bağlantı (checkpoint işlemleri kısa; eşzamanlılık kapısı ayrıca sınırlar).
-        `credentials`: kasanın geçici kullanıcısı (adres kullanıcısız); verilmezse adresteki kimlik."""
+        `credentials`: kasadaki güncel parola (SR; adres kullanıcısız), yeni bağlantı başına okunur; verilmezse
+        adresteki kimlik."""
         self._conninfo, self._pool_max, self._creds = conninfo, pool_max, credentials
         self._pools: dict[UUID, AsyncConnectionPool] = {}
         self._lock = asyncio.Lock()
@@ -62,11 +63,10 @@ class TenantCheckpointers:
             async with self._lock:
                 pool = self._pools.get(tenant_id)
                 if pool is None:
-                    lifetime = {"max_lifetime": float(self._creds.recycle_s)} if self._creds else {}
                     pool = AsyncConnectionPool(
                         self._conninfo, min_size=0, max_size=self._pool_max, max_idle=POOL_IDLE_S, open=False,
                         configure=partial(_bind, tenant_id), name=f"checkpoint-{tenant_id}",
-                        kwargs=self._kwargs if self._creds else dict(_KWARGS), **lifetime)
+                        kwargs=self._kwargs if self._creds else dict(_KWARGS))
                     await pool.open()
                     self._pools[tenant_id] = pool
         return pool

@@ -730,9 +730,9 @@ def restore_verify() -> None:
 
 
 def with_db_creds(*command: str) -> int:
-    """Canlı testler (yalnızca yerel): `live-tests` kimliğiyle portal-api'nin geçici veritabanı kullanıcısını alır,
-    komutu DATABASE_URL ortamıyla çalıştırır; değer hiçbir yere basılmaz. Bitince belirteç iptal edilir, kasa
-    kullanıcıyı düşürür (kira belirtece bağlı)."""
+    """Canlı testler (yalnızca yerel): `live-tests` kimliğiyle portal-api'nin veritabanı kullanıcısının güncel
+    parolasını okur, komutu DATABASE_URL ortamıyla çalıştırır; değer hiçbir yere basılmaz. Bitince belirteç iptal
+    edilir."""
     from urllib.parse import quote
 
     env = read_env()
@@ -744,7 +744,7 @@ def with_db_creds(*command: str) -> int:
                          "make bao-root-revoke)")
     bao = _login(identity)
     try:
-        creds = bao.json("read", f"{DB_MOUNT}/creds/{LIVE_TESTS_DB_ROLE}")["data"]
+        creds = bao.json("read", f"{DB_MOUNT}/static-creds/{LIVE_TESTS_DB_ROLE}")["data"]
         url = (f"postgresql+psycopg://{quote(creds['username'], safe='')}:{quote(creds['password'], safe='')}"
                f"@localhost:5432/{env['POSTGRES_DB']}")
         return subprocess.run(command, env={**os.environ, "DATABASE_URL": url}, check=False).returncode

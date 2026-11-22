@@ -39,8 +39,8 @@ def vault_values() -> dict[str, str]:
 
 @lru_cache
 def db_credentials() -> DbCredentials | None:
-    """Geçici veritabanı kullanıcısı (SG F1.6): kasa açık ve `DATABASE_ROLE` tanımlıysa; değilse `DATABASE_URL`'deki
-    statik kullanıcı (yerel test, CI, kasa öncesi kurulum)."""
+    """Servisin veritabanı kullanıcısı ve kasadaki parolası (SR): kasa açık ve `DATABASE_ROLE` tanımlıysa; değilse
+    `DATABASE_URL`'deki statik kullanıcı (yerel test, CI, kasa öncesi kurulum)."""
     role, secrets = get_settings().database_role, vault_secrets()
     return DbCredentials(secrets, role) if role and secrets else None
 

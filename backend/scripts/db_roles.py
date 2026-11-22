@@ -106,7 +106,8 @@ def derive() -> dict[str, list[str]]:
 def render_toml(processes: dict[str, list[str]]) -> str:
     lines = ["# Üretildi: python -m scripts.db_roles toml (elle düzenleme; CI koddan türetilenle karşılaştırır).",
              "# Süreç → kullandığı modüller (SG F1.5). Sürecin kalıcı kullanıcısı hisar_svc_<süreç> (SR) bu modül",
-             f"# rollerinin üyesidir: hisar_m_<modül> + hisar_m_{CORE} (ortak taban); parolasını kasa döndürür.", "", "[processes]"]
+             f"# rollerinin üyesidir: hisar_m_<modül> + hisar_m_{CORE} (ortak taban); parolasını kasa döndürür.",
+             "", "[processes]"]
     lines += [f'{proc} = [{", ".join(f"{chr(34)}{m}{chr(34)}" for m in mods)}]' for proc, mods in processes.items()]
     return "\n".join(lines) + "\n"
 
