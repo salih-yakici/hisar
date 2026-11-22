@@ -31,7 +31,7 @@ def _number(f: ConfigField) -> tuple[Any, dict]:
 
 
 def _select(f: ConfigField) -> tuple[Any, dict]:
-    return Literal[f.options], {}                                    # type: ignore[valid-type]
+    return Literal[f.options], {}
 
 
 # Alan türü → (Python türü, Field kısıtları). Yeni tür: contract.FIELD_TYPES + buraya bir satır.

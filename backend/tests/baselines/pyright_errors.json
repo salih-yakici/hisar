@@ -1,0 +1,636 @@
+{
+  "apps/agent_service/api/runs.py": {
+    "<module> [reportArgumentType]": 2
+  },
+  "apps/agent_service/dependencies.py": {
+    "build_eval_runner [reportArgumentType]": 1
+  },
+  "apps/agent_service/main.py": {
+    "create_app.lifespan [reportArgumentType]": 1
+  },
+  "apps/agent_service/runs_worker.py": {
+    "main [reportArgumentType]": 1
+  },
+  "apps/ops_api/api/wait_phrases.py": {
+    "_out [reportArgumentType]": 1
+  },
+  "apps/ops_api/cli.py": {
+    "_eval_setup [reportArgumentType]": 7,
+    "_mcp [reportArgumentType]": 1,
+    "assistant_export [reportArgumentType]": 1
+  },
+  "apps/ops_api/dependencies.py": {
+    "_scope [reportArgumentType]": 2,
+    "_tenant_scope [reportArgumentType]": 2,
+    "build_default_roles [reportArgumentType]": 1,
+    "build_group_projection [reportArgumentType]": 1,
+    "build_mcp [reportArgumentType]": 4,
+    "build_provisioning [reportArgumentType]": 2,
+    "build_role_projection [reportArgumentType]": 1,
+    "build_setup_emails [reportArgumentType]": 1,
+    "build_sso_group_migration [reportArgumentType]": 1,
+    "get_ops_capacity [reportArgumentType]": 1,
+    "get_ops_health [reportArgumentType]": 1,
+    "get_ops_limits [reportArgumentType]": 1,
+    "get_ops_sso [reportArgumentType]": 1
+  },
+  "apps/ops_api/main.py": {
+    "create_ops_app.lifespan [reportArgumentType]": 1
+  },
+  "apps/portal_api/adapters/search_key.py": {
+    "PortalSearchKeys.key [reportOptionalMemberAccess]": 1
+  },
+  "apps/portal_api/adapters/status_probe.py": {
+    "HttpServiceProbe.check [reportArgumentType]": 1,
+    "HttpServiceProbe.check [reportAssignmentType]": 1
+  },
+  "apps/portal_api/api/connections/mcp.py": {
+    "_rule_out [reportArgumentType]": 1
+  },
+  "apps/portal_api/api/conversations/chat_io.py": {
+    "sse_response.body [reportArgumentType]": 1
+  },
+  "apps/portal_api/api/conversations/conversations.py": {
+    "get_conversation [reportArgumentType]": 1
+  },
+  "apps/portal_api/api/conversations/general_chat.py": {
+    "upload_attachment [reportArgumentType]": 1
+  },
+  "apps/portal_api/api/conversations/playground.py": {
+    "models [reportArgumentType]": 1
+  },
+  "apps/portal_api/api/evaluation/evaluations.py": {
+    "run_out [reportArgumentType]": 1
+  },
+  "apps/portal_api/api/harness/tasks.py": {
+    "autonomy_gate [reportArgumentType]": 2,
+    "task_limits [reportArgumentType]": 1,
+    "task_memory [reportArgumentType]": 1
+  },
+  "apps/portal_api/api/knowledge/collections.py": {
+    "chat [reportOptionalIterable]": 1,
+    "chat_stream [reportOptionalIterable]": 1
+  },
+  "apps/portal_api/api/knowledge/documents.py": {
+    "upload [reportArgumentType]": 1
+  },
+  "apps/portal_api/api/platform/schemas.py": {
+    "TenantLimitsOut [reportIncompatibleVariableOverride]": 1
+  },
+  "apps/portal_api/api/platform/tenants.py": {
+    "me [reportArgumentType]": 1
+  },
+  "apps/portal_api/api/sandbox/sandbox_domains.py": {
+    "_out [reportArgumentType]": 1,
+    "add_many [reportArgumentType]": 1,
+    "get_mode [reportArgumentType]": 1,
+    "set_mode [reportArgumentType]": 1
+  },
+  "apps/portal_api/api/studio/assistants.py": {
+    "chat [reportOptionalIterable]": 1,
+    "chat_stream [reportOptionalIterable]": 1
+  },
+  "apps/portal_api/api/studio/tenant_settings.py": {
+    "_phrase_out [reportArgumentType]": 1
+  },
+  "apps/portal_api/api/views/overview.py": {
+    "activity [reportAttributeAccessIssue]": 1
+  },
+  "apps/portal_api/api/views/usage.py": {
+    "value [reportArgumentType]": 3
+  },
+  "apps/portal_api/api/voice/batches.py": {
+    "add_file [reportArgumentType]": 3
+  },
+  "apps/portal_api/api/voice/calls.py": {
+    "call_detail [reportArgumentType]": 1
+  },
+  "apps/portal_api/dependencies.py": {
+    "get_call_keys [reportArgumentType]": 1,
+    "tenant_scope [reportArgumentType]": 2
+  },
+  "apps/portal_api/main.py": {
+    "create_app.lifespan [reportArgumentType]": 1,
+    "create_app.lifespan [reportGeneralTypeIssues]": 1,
+    "create_app.lifespan [reportOptionalMemberAccess]": 1
+  },
+  "apps/portal_api/views/embed_service.py": {
+    "EmbedService._prepare [reportOptionalMemberAccess]": 1,
+    "EmbedService.avatar [reportOptionalSubscript]": 1
+  },
+  "apps/portal_api/views/integrity_service.py": {
+    "DanglingReferences.run [reportArgumentType]": 3
+  },
+  "apps/portal_api/wiring/connections.py": {
+    "_catalog_refresher [reportArgumentType]": 1,
+    "build_team_sync [reportArgumentType]": 1,
+    "get_api_connections_service [reportArgumentType]": 2,
+    "get_connection_access [reportArgumentType]": 1,
+    "get_mcp_links [reportArgumentType]": 1,
+    "get_mcp_oauth [reportArgumentType]": 1,
+    "get_mcp_service [reportArgumentType]": 1,
+    "get_tool_rules_service [reportArgumentType]": 1
+  },
+  "apps/portal_api/wiring/conversations.py": {
+    "chat_calls [reportArgumentType]": 1,
+    "get_attachment_service [reportArgumentType]": 1,
+    "get_chat_service [reportArgumentType]": 1,
+    "get_conversation_service [reportArgumentType]": 1,
+    "get_feedback_service [reportArgumentType]": 1,
+    "get_question_insights_service [reportArgumentType]": 1
+  },
+  "apps/portal_api/wiring/harness.py": {
+    "get_files_service [reportArgumentType]": 1,
+    "get_webhooks_service [reportArgumentType]": 1
+  },
+  "apps/portal_api/wiring/jobs.py": {
+    "build_schedules [reportArgumentType]": 3
+  },
+  "apps/portal_api/wiring/knowledge.py": {
+    "get_collection_archive [reportArgumentType]": 1,
+    "get_collections_service [reportArgumentType]": 1,
+    "get_documents_service [reportArgumentType]": 1,
+    "get_search_service [reportArgumentType]": 1
+  },
+  "apps/portal_api/wiring/platform.py": {
+    "build_notifications [reportArgumentType]": 1,
+    "get_access_history_service [reportArgumentType]": 1,
+    "get_access_service [reportArgumentType]": 1,
+    "get_api_keys_service [reportArgumentType]": 1,
+    "get_auth_service [reportArgumentType]": 1,
+    "get_change_requests_service [reportArgumentType]": 1,
+    "get_groups_service [reportArgumentType]": 1,
+    "get_guardrails_service [reportArgumentType]": 1,
+    "get_me_service [reportArgumentType]": 1,
+    "get_roles_service [reportArgumentType]": 1,
+    "get_signup_service [reportArgumentType]": 1,
+    "get_sso_service [reportArgumentType]": 1,
+    "get_tenant_service [reportArgumentType]": 1,
+    "get_users_service [reportArgumentType]": 1
+  },
+  "apps/portal_api/wiring/studio.py": {
+    "get_agent_settings_service [reportArgumentType]": 1,
+    "get_appearance_service [reportArgumentType]": 1,
+    "get_archive_service [reportArgumentType]": 1,
+    "get_assistants_service [reportArgumentType]": 1,
+    "get_dependencies_service [reportArgumentType]": 1,
+    "get_general_assistant_service [reportArgumentType]": 1,
+    "get_publishing_service [reportArgumentType]": 1,
+    "get_skills_service [reportArgumentType]": 1
+  },
+  "apps/portal_api/wiring/tasks.py": {
+    "build_task_fire [reportArgumentType]": 1,
+    "get_action_approvals [reportArgumentType]": 1,
+    "get_task_autonomy [reportArgumentType]": 1,
+    "get_task_limits [reportArgumentType]": 1,
+    "get_task_service [reportArgumentType]": 1,
+    "get_task_service.steps [reportOptionalCall]": 1,
+    "get_task_triggers [reportArgumentType]": 1,
+    "get_usage_limits [reportArgumentType]": 1
+  },
+  "apps/portal_api/wiring/transaction.py": {
+    "PgTenantUnitOfWork.__init__ [reportAttributeAccessIssue]": 1
+  },
+  "apps/portal_api/wiring/views.py": {
+    "get_assistant_health_service [reportArgumentType]": 1,
+    "get_assistant_insights_service [reportArgumentType]": 2,
+    "get_embed_service [reportArgumentType]": 1,
+    "get_run_trace_service [reportArgumentType]": 1,
+    "get_usage_patterns_service [reportArgumentType]": 1,
+    "get_usage_service [reportArgumentType]": 1,
+    "get_value_service [reportArgumentType]": 1
+  },
+  "apps/rag_service/dependencies.py": {
+    "build_public_api [reportArgumentType]": 3,
+    "eval_search [reportArgumentType]": 1
+  },
+  "apps/sandbox_service/dependencies.py": {
+    "<module> [reportPrivateImportUsage]": 1
+  },
+  "hisar_core/crypto.py": {
+    "_pem_to_jwk [reportAttributeAccessIssue]": 15
+  },
+  "modules/connections/adapters/http_caller.py": {
+    "HttpApiCaller.send [reportArgumentType]": 1
+  },
+  "modules/connections/adapters/oauth_http.py": {
+    "HttpOAuthServer.register [reportArgumentType]": 1
+  },
+  "modules/connections/adapters/pg_group_refs.py": {
+    "PgConnectionGroupRefs.remove [reportAttributeAccessIssue]": 1
+  },
+  "modules/connections/contract/__init__.py": {
+    "team_sync_job [reportArgumentType]": 1
+  },
+  "modules/connections/domain/api_tools.py": {
+    "parse_spec [reportArgumentType]": 2,
+    "parse_spec [reportAttributeAccessIssue]": 1
+  },
+  "modules/connections/domain/tool_labels.py": {
+    "parse_tool_labels [reportOptionalMemberAccess]": 3,
+    "parse_tool_labels [reportOptionalSubscript]": 1
+  },
+  "modules/connections/services/api_connections_service.py": {
+    "ApiConnectionsService.connect [reportArgumentType]": 1,
+    "ApiConnectionsService.connect [reportAttributeAccessIssue]": 1
+  },
+  "modules/connections/services/mcp_service.py": {
+    "McpService._probe [reportAttributeAccessIssue]": 1,
+    "McpService.after_link [reportAttributeAccessIssue]": 1,
+    "McpService.refresh_catalog [reportAttributeAccessIssue]": 2,
+    "McpService.review [reportAttributeAccessIssue]": 1,
+    "McpService.set_context [reportAttributeAccessIssue]": 1,
+    "McpService.set_tools [reportArgumentType]": 1,
+    "McpService.set_tools [reportAttributeAccessIssue]": 1,
+    "McpService.tools [reportAttributeAccessIssue]": 1
+  },
+  "modules/connections/services/tool_rules_service.py": {
+    "ToolRulesService.create [reportPossiblyUnboundVariable]": 1,
+    "ToolRulesService.create [reportUnboundVariable]": 1,
+    "ToolRulesService.reorder [reportPossiblyUnboundVariable]": 1,
+    "ToolRulesService.update [reportPossiblyUnboundVariable]": 1,
+    "ToolRulesService.update [reportUnboundVariable]": 1
+  },
+  "modules/conversations/adapters/agent_client.py": {
+    "AgentServiceClient.ask [reportArgumentType]": 2,
+    "AgentServiceClient.stream [reportArgumentType]": 1,
+    "_answer [reportArgumentType]": 7,
+    "_answer [reportOptionalMemberAccess]": 2,
+    "_not_found [reportOptionalSubscript]": 1,
+    "_problems [reportOptionalMemberAccess]": 2,
+    "_problems [reportOptionalSubscript]": 1,
+    "_summary [reportOptionalMemberAccess]": 4
+  },
+  "modules/conversations/adapters/pg_conversations.py": {
+    "PgConversationRepository.delete [reportAttributeAccessIssue]": 1,
+    "PgConversationRepository.delete_all [reportAttributeAccessIssue]": 1
+  },
+  "modules/conversations/adapters/pg_feedback.py": {
+    "PgFeedbackRepository.delete [reportAttributeAccessIssue]": 1
+  },
+  "modules/conversations/adapters/pg_question_jobs.py": {
+    "PgQuestionStore.purge [reportAttributeAccessIssue]": 1
+  },
+  "modules/conversations/adapters/pg_retention.py": {
+    "PgConversationRetention.clear_expired_raw [reportAttributeAccessIssue]": 1,
+    "PgConversationRetention.purge_pending_attachments [reportAttributeAccessIssue]": 1
+  },
+  "modules/conversations/adapters/pg_threads.py": {
+    "PgThreads.delete [reportAttributeAccessIssue]": 2
+  },
+  "modules/conversations/services/conversations.py": {
+    "ConversationService._save [reportArgumentType]": 2,
+    "ConversationService.ask [reportCallIssue]": 3,
+    "ConversationService.list [reportArgumentType]": 1,
+    "ConversationService.stream [reportCallIssue]": 3
+  },
+  "modules/conversations/workflows/events.py": {
+    "_purge_assistant [reportAttributeAccessIssue]": 1,
+    "_purge_collection [reportAttributeAccessIssue]": 1
+  },
+  "modules/evaluation/adapters/pg_evals.py": {
+    "PgEvalStore.add_result [reportAttributeAccessIssue]": 1,
+    "PgEvalStore.replace_cases [reportAttributeAccessIssue]": 1
+  },
+  "modules/evaluation/services/evaluation_service.py": {
+    "EvaluationService.start [reportCallIssue]": 1,
+    "eval_job [reportArgumentType]": 1
+  },
+  "modules/evaluation/workflows/events.py": {
+    "_purge_assistant [reportAttributeAccessIssue]": 1
+  },
+  "modules/harness/adapters/checkpointer.py": {
+    "TenantCheckpointers.__call__ [reportArgumentType]": 1,
+    "TenantCheckpointers._kwargs [reportOptionalMemberAccess]": 1,
+    "TenantCheckpointers._pool [reportArgumentType]": 1,
+    "TenantCheckpointers._pool [reportReturnType]": 1,
+    "TenantCheckpointers.store [reportArgumentType]": 2
+  },
+  "modules/harness/adapters/http_runs.py": {
+    "HttpRuns.stream [reportArgumentType]": 3,
+    "HttpRuns.wait [reportArgumentType]": 2,
+    "HttpRuns.wait [reportCallIssue]": 1,
+    "HttpRuns.wait [reportUnusedExcept]": 1
+  },
+  "modules/harness/adapters/pg_assistant_workload.py": {
+    "PgAssistantWorkload.cancel_runs [reportAttributeAccessIssue]": 1
+  },
+  "modules/harness/adapters/pg_memory.py": {
+    "PgMemoryRepository.edit [reportAttributeAccessIssue]": 1,
+    "PgMemoryRepository.forget [reportAttributeAccessIssue]": 1,
+    "PgMemoryRepository.forget_under [reportAttributeAccessIssue]": 1
+  },
+  "modules/harness/adapters/pg_tasks.py": {
+    "PgTaskRepository.forget [reportAttributeAccessIssue]": 1,
+    "PgTaskRepository.history [reportArgumentType]": 1,
+    "PgTaskRepository.run_record [reportArgumentType]": 1
+  },
+  "modules/harness/adapters/run_log_db.py": {
+    "DbRunLog.record [reportAttributeAccessIssue]": 1
+  },
+  "modules/harness/adapters/runs_db.py": {
+    "_run [reportArgumentType]": 1
+  },
+  "modules/harness/contract.py": {
+    "webhook_job [reportArgumentType]": 1
+  },
+  "modules/harness/domain/policy.py": {
+    "decide [reportReturnType]": 1
+  },
+  "modules/harness/domain/recorded.py": {
+    "parse [reportArgumentType]": 1
+  },
+  "modules/harness/domain/run.py": {
+    "parse_request [reportOptionalMemberAccess]": 2
+  },
+  "modules/harness/domain/run_context.py": {
+    "action [reportOptionalMemberAccess]": 1,
+    "approver [reportOptionalMemberAccess]": 1,
+    "channel_of [reportOptionalMemberAccess]": 3,
+    "conversation_summary [reportOptionalMemberAccess]": 1,
+    "embed_session [reportOptionalMemberAccess]": 1,
+    "embed_write [reportOptionalMemberAccess]": 1,
+    "run_context [reportOptionalMemberAccess]": 3,
+    "workspace [reportOptionalMemberAccess]": 2
+  },
+  "modules/harness/domain/run_stream.py": {
+    "chat_body [reportArgumentType]": 3,
+    "chat_body [reportCallIssue]": 1,
+    "chat_body [reportOptionalMemberAccess]": 1
+  },
+  "modules/harness/domain/thread_run.py": {
+    "_decision [reportArgumentType]": 1,
+    "_messages [reportArgumentType]": 1
+  },
+  "modules/harness/ports/core.py": {
+    "run_job [reportArgumentType]": 1
+  },
+  "modules/harness/services/action_approvals.py": {
+    "ActionApprovalsService.request [reportArgumentType]": 1
+  },
+  "modules/harness/services/agent_runner.py": {
+    "AgentRunner._stream_events [reportAttributeAccessIssue]": 1,
+    "AgentRunner._stream_events [reportOptionalIterable]": 1
+  },
+  "modules/harness/services/browser_tools.py": {
+    "BrowserTools._ensure [reportArgumentType]": 1,
+    "BrowserTools._ensure [reportGeneralTypeIssues]": 2
+  },
+  "modules/harness/services/caller_service.py": {
+    "CallerService.authenticate [reportOptionalMemberAccess]": 3
+  },
+  "modules/harness/services/chat_service.py": {
+    "ChatService._passthrough [reportOptionalIterable]": 1
+  },
+  "modules/harness/services/context_summary.py": {
+    "context_summary [reportArgumentType]": 1
+  },
+  "modules/harness/services/engine.py": {
+    "AgentEngine.run [reportArgumentType]": 7,
+    "AgentEngine.run [reportAttributeAccessIssue]": 4,
+    "AgentEngine.run [reportOptionalMemberAccess]": 1,
+    "AgentEngine.run [reportOptionalSubscript]": 3,
+    "AgentEngine.run.grounded [reportOptionalMemberAccess]": 2,
+    "AgentEngine.run.measured [reportOptionalMemberAccess]": 2
+  },
+  "modules/harness/services/gateway_model.py": {
+    "GatewayChatModel._body [reportArgumentType]": 1
+  },
+  "modules/harness/services/harness.py": {
+    "context_budget [reportArgumentType]": 1
+  },
+  "modules/harness/services/harness_tools.py": {
+    "SearchTool.__call__ [reportOptionalMemberAccess]": 1
+  },
+  "modules/harness/services/run_layers.py": {
+    "limit_layer [reportReturnType]": 1,
+    "plan_layer [reportReturnType]": 1
+  },
+  "modules/harness/services/run_service.py": {
+    "RunService.start [reportOptionalMemberAccess]": 1
+  },
+  "modules/harness/services/task_autonomy.py": {
+    "TaskAutonomyService.set_full_autonomy [reportAttributeAccessIssue]": 1,
+    "TaskAutonomyService.settings [reportAttributeAccessIssue]": 1
+  },
+  "modules/harness/services/task_transcript.py": {
+    "_in_flight [reportReturnType]": 1
+  },
+  "modules/harness/services/tasks.py": {
+    "TaskService.memory [reportReturnType]": 1,
+    "task_job [reportArgumentType]": 1
+  },
+  "modules/harness/services/thread_runs.py": {
+    "ThreadRunService._follow [reportArgumentType]": 1,
+    "ThreadRunService._prepare [reportOptionalMemberAccess]": 2,
+    "ThreadRunService._prepare [reportOptionalSubscript]": 1,
+    "ThreadRunService._stream_here [reportAttributeAccessIssue]": 4
+  },
+  "modules/harness/services/tool_middleware.py": {
+    "ToolRules.awrap_tool_call [reportOptionalMemberAccess]": 5,
+    "_ctx [reportReturnType]": 1,
+    "plan_items [reportOptionalSubscript]": 1
+  },
+  "modules/harness/services/toolbox.py": {
+    "Toolbox._search_documents [reportArgumentType]": 1
+  },
+  "modules/harness/workflows/events.py": {
+    "_drop_installation_approvals [reportAttributeAccessIssue]": 1,
+    "_forget_assistant_memory [reportAttributeAccessIssue]": 1,
+    "_forget_user_memory [reportAttributeAccessIssue]": 1,
+    "_purge_thread [reportAttributeAccessIssue]": 1
+  },
+  "modules/harness/workflows/retention.py": {
+    "PgHarnessRetention._delete [reportAttributeAccessIssue]": 1
+  },
+  "modules/knowledge/adapters/pg_documents.py": {
+    "PgDocumentRepository.new_version [reportAttributeAccessIssue]": 1
+  },
+  "modules/knowledge/adapters/pg_vector_index.py": {
+    "_fts_sql [reportGeneralTypeIssues]": 1
+  },
+  "modules/knowledge/contract/core.py": {
+    "ingest_job [reportArgumentType]": 1
+  },
+  "modules/knowledge/domain/documents/parsers/office.py": {
+    "parse_docx [reportArgumentType]": 1,
+    "parse_docx [reportCallIssue]": 1,
+    "parse_docx [reportOptionalMemberAccess]": 1,
+    "parse_pptx [reportAttributeAccessIssue]": 2
+  },
+  "modules/knowledge/domain/documents/parsers/text.py": {
+    "_paragraphs [reportArgumentType]": 1
+  },
+  "modules/marketplace/adapters/pg_marketplace.py": {
+    "PgMarketplaceStore.add_installation [reportReturnType]": 1,
+    "PgMarketplaceStore.update_installation [reportReturnType]": 1
+  },
+  "modules/marketplace/adapters/pg_tables.py": {
+    "PgInstallationGroupRefs.remove [reportAttributeAccessIssue]": 1
+  },
+  "modules/platform/adapters/dns_resolver.py": {
+    "SystemResolver.resolve [reportReturnType]": 1
+  },
+  "modules/platform/adapters/litellm_admin.py": {
+    "_key [reportArgumentType]": 1
+  },
+  "modules/platform/adapters/pg_approvals.py": {
+    "_row [reportArgumentType]": 2
+  },
+  "modules/platform/adapters/pg_idempotency.py": {
+    "PgIdempotency.purge_expired [reportAttributeAccessIssue]": 1
+  },
+  "modules/platform/adapters/pg_tenants.py": {
+    "PgTenantRepository.transition [reportAttributeAccessIssue]": 1
+  },
+  "modules/platform/adapters/redis_sessions.py": {
+    "RedisSessionStore.revoke [reportGeneralTypeIssues]": 1
+  },
+  "modules/platform/contract/core.py": {
+    "notify_job [reportArgumentType]": 1
+  },
+  "modules/platform/domain/litellm_gate.py": {
+    "_fields [reportArgumentType]": 1
+  },
+  "modules/platform/services/api_keys.py": {
+    "ApiKeysService.create [reportOptionalMemberAccess]": 1
+  },
+  "modules/platform/services/groups.py": {
+    "GroupsService._change_member [reportOptionalMemberAccess]": 1,
+    "GroupsService._sso_link [reportOptionalMemberAccess]": 1,
+    "GroupsService.create [reportOptionalMemberAccess]": 1,
+    "GroupsService.delete [reportOptionalMemberAccess]": 1,
+    "GroupsService.list [reportOptionalMemberAccess]": 1,
+    "GroupsService.members [reportOptionalMemberAccess]": 1,
+    "GroupsService.set_roles [reportOptionalMemberAccess]": 1
+  },
+  "modules/platform/services/guardrail_reconciler.py": {
+    "GuardrailReconciler.run [reportOptionalMemberAccess]": 1
+  },
+  "modules/platform/services/guardrails.py": {
+    "GuardrailsService.save [reportOptionalMemberAccess]": 1
+  },
+  "modules/platform/services/notification.py": {
+    "NotificationService._task_result [reportOptionalMemberAccess]": 1,
+    "NotificationService.send [reportArgumentType]": 1,
+    "NotificationService.send [reportOptionalMemberAccess]": 1
+  },
+  "modules/platform/services/ops_console.py": {
+    "OpsConsoleService.mcp_review [reportArgumentType]": 1
+  },
+  "modules/platform/services/provisioning.py": {
+    "ProvisioningService._move [reportOptionalMemberAccess]": 1,
+    "ProvisioningService._provision_steps [reportOptionalMemberAccess]": 5,
+    "ProvisioningService._provision_steps [reportReturnType]": 1
+  },
+  "modules/platform/services/realm_members.py": {
+    "SetupEmails.resend [reportOptionalMemberAccess]": 2
+  },
+  "modules/platform/services/roles.py": {
+    "RolesService._change_user_role [reportOptionalMemberAccess]": 1,
+    "RolesService._slug [reportOptionalMemberAccess]": 1,
+    "RolesService.access [reportOptionalMemberAccess]": 1,
+    "RolesService.assignments [reportOptionalMemberAccess]": 1,
+    "RolesService.create [reportOptionalMemberAccess]": 1,
+    "RolesService.delete [reportOptionalMemberAccess]": 1,
+    "RolesService.update [reportOptionalMemberAccess]": 1
+  },
+  "modules/platform/services/users.py": {
+    "UsersService._slug [reportOptionalMemberAccess]": 1,
+    "UsersService.remove [reportOptionalMemberAccess]": 1,
+    "UsersService.update [reportOptionalMemberAccess]": 1
+  },
+  "modules/sandbox/adapters/egress_proxy.py": {
+    "_resolve [reportReturnType]": 1
+  },
+  "modules/sandbox/adapters/k8s_cluster.py": {
+    "<module> [reportPrivateImportUsage]": 1,
+    "K8sSandboxCluster._apply [reportGeneralTypeIssues]": 3,
+    "K8sSandboxCluster._claim_and_box [reportAttributeAccessIssue]": 10,
+    "K8sSandboxCluster._claim_and_box [reportGeneralTypeIssues]": 2,
+    "K8sSandboxCluster._claim_and_box [reportOptionalMemberAccess]": 1,
+    "K8sSandboxCluster._claim_and_box [reportReturnType]": 2,
+    "K8sSandboxCluster.resume [reportAttributeAccessIssue]": 10,
+    "K8sSandboxCluster.resume [reportGeneralTypeIssues]": 1,
+    "K8sSandboxCluster.resume [reportOptionalMemberAccess]": 1
+  },
+  "modules/sandbox/services/agent_sessions.py": {
+    "AgentSandboxSessions._proxy_env [reportOptionalMemberAccess]": 2,
+    "AgentSandboxSessions._space [reportArgumentType]": 1,
+    "AgentSandboxSessions.open [reportArgumentType]": 1
+  },
+  "modules/studio/adapters/avatar_image.py": {
+    "normalize_avatar [reportAttributeAccessIssue]": 1
+  },
+  "modules/studio/adapters/pg_group_refs.py": {
+    "PgAssistantGroupRefs.remove [reportAttributeAccessIssue]": 1
+  },
+  "modules/studio/services/dependencies.py": {
+    "DependenciesService.impact [reportArgumentType]": 1
+  },
+  "modules/studio/services/publishing.py": {
+    "AssistantPublishingService.promote [reportPossiblyUnboundVariable]": 1,
+    "AssistantPublishingService.publish [reportPossiblyUnboundVariable]": 1,
+    "AssistantPublishingService.save_publish_rules [reportPossiblyUnboundVariable]": 1
+  },
+  "modules/studio/services/skills.py": {
+    "SkillsService.publish [reportPossiblyUnboundVariable]": 1
+  },
+  "modules/studio/services/wait_phrases.py": {
+    "CentralWaitPhrasesService.update [reportArgumentType]": 1
+  },
+  "modules/studio/workflows/events.py": {
+    "_unlink [reportAttributeAccessIssue]": 1
+  },
+  "modules/voice/adapters/pg_calls.py": {
+    "PgCallLog.record [reportOptionalCall]": 1,
+    "PgCallLog.record [reportReturnType]": 1
+  },
+  "modules/voice/adapters/pg_syntheses.py": {
+    "PgSynthesisLog.purge [reportAttributeAccessIssue]": 1
+  },
+  "modules/voice/adapters/pg_tables.py": {
+    "PgVoiceGroupRefs.remove [reportAttributeAccessIssue]": 1
+  },
+  "modules/voice/api/batches.py": {
+    "add_file [reportArgumentType]": 3
+  },
+  "modules/voice/api/public.py": {
+    "detect [reportArgumentType]": 1
+  },
+  "modules/voice/domain/call_analysis.py": {
+    "parse_analysis [reportArgumentType]": 1
+  },
+  "modules/voice/domain/calls.py": {
+    "parse_summary [reportArgumentType]": 1,
+    "parse_summary [reportOptionalMemberAccess]": 4
+  },
+  "modules/voice/domain/voices.py": {
+    "parse_voices [reportGeneralTypeIssues]": 1
+  },
+  "modules/voice/services/batch_service.py": {
+    "BatchService.start [reportArgumentType]": 1
+  },
+  "modules/voice/services/call_service.py": {
+    "CallRecorder.record [reportArgumentType]": 1
+  },
+  "modules/voice/services/speakers.py": {
+    "SpeakerSync._upload [reportOptionalMemberAccess]": 1
+  },
+  "modules/voice/services/speech_service.py": {
+    "SpeechService._prepare [reportArgumentType]": 1,
+    "SpeechService._prepare [reportOptionalMemberAccess]": 6,
+    "SpeechService.synthesize [reportArgumentType]": 1,
+    "SpeechService.synthesize [reportOptionalMemberAccess]": 3,
+    "SpeechService.synthesize_stream.chunks [reportArgumentType]": 1,
+    "SpeechService.synthesize_stream.chunks [reportOptionalMemberAccess]": 2
+  },
+  "scripts/load_documents.py": {
+    "main [reportArgumentType]": 5,
+    "main [reportAttributeAccessIssue]": 1,
+    "main [reportCallIssue]": 1
+  },
+  "scripts/load_jobs.py": {
+    "<module> [reportOptionalMemberAccess]": 1
+  }
+}

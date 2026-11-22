@@ -58,6 +58,19 @@ testpaths = ["tests"]
 markers = ["live: canlı yerel yığın (LiteLLM + Ollama) gerektirir; make test-live"]
 addopts = "-m 'not live'"
 
+[tool.pyright]
+# Tür denetleyicisi (ANAYASA §4.2.10, §8; ADR-094): npm `pyright` 1.1.414, kilitli `tools/pyright/`. Ürün kodu;
+# tests ve migrations dışarıda (§15.33). Eski dosyalar standart kipte (`tests/baselines/pyright_standard.json`),
+# bugünkü hataları `pyright_errors.json` tabanında; yeni dosya `strict` listesindeki bir yolun altında olmalı.
+# Tek CI kapısı `tests/test_type_checking.py` (satır bastırma ve `# pyright: basic` yok; TL 2026-11-23).
+include = ["hisar_core", "modules", "apps", "scripts"]
+pythonVersion = "3.12"
+venvPath = "."
+venv = ".venv"
+typeCheckingMode = "standard"
+strict = []
+reportUnnecessaryTypeIgnoreComment = "error"
+
 [tool.ruff]
 line-length = 120
 target-version = "py312"

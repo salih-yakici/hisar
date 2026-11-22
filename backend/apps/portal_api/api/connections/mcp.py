@@ -263,7 +263,7 @@ def _source(body: ApiSourceIn) -> ApiSource:
 
 def _op_out(op) -> ApiOperationOut:          # connections'ın işlemi (ApiDetail.operations)
     return ApiOperationOut(name=op.name, method=op.method, path=op.path, description=op.description,
-                           kind=op.kind, params=[p.name for p in op.params],  # type: ignore[arg-type]
+                           kind=op.kind, params=[p.name for p in op.params],
                            has_body=op.body is not None)
 
 

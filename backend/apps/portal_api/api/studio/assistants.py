@@ -60,7 +60,7 @@ router = APIRouter()
 
 
 def definition_out(d: Definition) -> DefinitionIO:
-    return DefinitionIO(model=d.model, system_prompt=d.system_prompt, tools=list(d.tools),  # type: ignore[arg-type]
+    return DefinitionIO(model=d.model, system_prompt=d.system_prompt, tools=list(d.tools),
                         temperature=d.temperature, output_format=d.output_format,  # type: ignore[arg-type]
                         max_tool_calls=d.max_tool_calls, skills=list(d.skills), mcp=list(d.mcp),
                         stream=d.stream, mcp_write=d.mcp_write, code_exec=d.code_exec,

@@ -1,0 +1,63 @@
+{
+  "apps/ops_api/cli.py": {
+    "_corpus [type]": 1
+  },
+  "apps/portal_api/api/connections/mcp.py": {
+    "_out [type]": 1,
+    "_rule_out [type]": 3,
+    "api_detail [type]": 2,
+    "my_links [type]": 1,
+    "test_rules [type]": 1
+  },
+  "apps/portal_api/api/evaluation/evaluations.py": {
+    "case_out [type]": 1
+  },
+  "apps/portal_api/api/knowledge/collections.py": {
+    "collection_out [type]": 1
+  },
+  "apps/portal_api/api/platform/change_requests.py": {
+    "change_out [type]": 2
+  },
+  "apps/portal_api/api/platform/users.py": {
+    "access [type]": 1
+  },
+  "apps/portal_api/api/studio/assistant_dependencies.py": {
+    "_issue [type]": 1
+  },
+  "apps/portal_api/api/studio/assistants.py": {
+    "assistant_out [type]": 1,
+    "definition_out [type]": 2
+  },
+  "apps/portal_api/api/studio/lifecycle.py": {
+    "promote_check [type]": 1,
+    "publish_check [type]": 1,
+    "version [type]": 1
+  },
+  "apps/portal_api/api/studio/skills.py": {
+    "_skill_out [type]": 1,
+    "_tenant_out [type]": 1,
+    "scan [type]": 1,
+    "version [type]": 1
+  },
+  "apps/portal_api/api/views/embed.py": {
+    "chat [type]": 1
+  },
+  "modules/conversations/adapters/agent_client.py": {
+    "_context [type]": 1
+  },
+  "modules/harness/adapters/context_config.py": {
+    "validate_context.exists [type]": 1
+  },
+  "modules/harness/services/toolbox.py": {
+    "_int [type]": 1
+  },
+  "modules/inference/adapters/litellm_models.py": {
+    "LiteLLMModels.apply [type]": 1
+  },
+  "modules/inference/adapters/litellm_rerank.py": {
+    "LiteLLMRerank.rerank [type]": 1
+  },
+  "modules/studio/services/template_catalog.py": {
+    "_event [type]": 1
+  }
+}

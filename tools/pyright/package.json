@@ -1,0 +1,8 @@
+{
+  "name": "hisar-pyright",
+  "private": true,
+  "description": "Backend tür denetleyicisi (ANAYASA §8, ADR-094): yalnızca pyright, tam sürüm, kilitli. Yapılandırma backend/pyproject.toml [tool.pyright].",
+  "devDependencies": {
+    "pyright": "1.1.414"
+  }
+}

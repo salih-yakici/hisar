@@ -45,6 +45,13 @@ jobs:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
       - run: uv sync --frozen
+      # Tür denetleyicisi (ADR-094): kilitli npm paketi tools/pyright; tek kapı tests/test_type_checking.py (pytest içinde)
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: tools/pyright/package-lock.json
+      - run: npm ci --prefix ../tools/pyright --no-audit --no-fund
       # Kapsam backend, evals ve infra (DZ2 yığın 19; voice-agent kendi adımında, pyproject extend-exclude); kod
       # standardı tabanı satırdaki noqa'da, tests/test_ruff_baseline.py sayar (ADR-094)
       - name: Kod denetimi (ruff)

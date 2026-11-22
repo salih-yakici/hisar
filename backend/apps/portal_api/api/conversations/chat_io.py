@@ -50,7 +50,7 @@ def chat_out(result) -> ChatOut:
         conversation_id=getattr(result, "conversation_id", None),
         message_seq=getattr(result, "message_seq", None),
         pending_action=pending_out(getattr(result, "pending_action", None)),
-        action=ChatActionOut(id=a.id, status=a.status) if (a := getattr(result, "action", None)) else None,  # type: ignore[arg-type]
+        action=ChatActionOut(id=a.id, status=a.status) if (a := getattr(result, "action", None)) else None,
         files=[ChatFileOut(id=f.id, name=f.name, size=f.size, content_type=f.content_type)
                for f in getattr(result, "files", ())],
     )
