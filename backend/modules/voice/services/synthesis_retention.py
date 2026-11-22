@@ -23,7 +23,7 @@ class SynthesisRetention:
                 days = await self._limits.get(tenant_id, Limit.VOICE_SYNTHESIS_RETENTION_DAYS)
                 if days > 0:
                     purged += await self._syntheses.purge(tenant_id, days)
-            except Exception:  # noqa: BLE001 — bir kiracının hatası diğerlerini durdurmaz
+            except Exception:
                 log.warning("voice.retention_failed", extra={"tenant_id": str(tenant_id)}, exc_info=True)
         if purged:
             log.info("voice.retention", extra={"purged": purged})

@@ -59,8 +59,8 @@ class DbWebhooks:
         return {"event": row.event, "payload": payload, "attempts": row.attempts, "status": row.status,
                 "webhook_id": row.webhook_id, "url": row.url, "secret": row.secret, "webhook_status": row.w_status}
 
-    async def record(self, tenant_id: UUID, delivery_id: UUID, ok: bool, attempts: int, error: str | None,
-                     final: bool, suspend_after: int) -> bool:
+    async def record(self, tenant_id: UUID, delivery_id: UUID, ok: bool, attempts: int, error: str | None,  # noqa: FBT001 DZ2 taban (ADR-094)
+                     final: bool, suspend_after: int) -> bool:  # noqa: FBT001 DZ2 taban (ADR-094)
         status = "delivered" if ok else ("failed" if final else "pending")
         async with tenant_session(self._sessions, tenant_id) as s:
             webhook_id = (await s.execute(text("""

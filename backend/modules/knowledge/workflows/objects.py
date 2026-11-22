@@ -23,7 +23,7 @@ class DocumentObjectSweep:
         for tenant_id in await self._dir.tenant_ids():
             try:
                 deleted += await self._sweep_tenant(tenant_id)
-            except Exception:  # noqa: BLE001 — bir kiracının hatası diğerlerini durdurmaz
+            except Exception:
                 log.warning("sweeper.tenant_failed", extra={"tenant_id": str(tenant_id)}, exc_info=True)
         if deleted:
             log.info("sweeper.done", extra={"orphan_objects": deleted})

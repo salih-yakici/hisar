@@ -57,7 +57,7 @@ def _langfuse():
     try:
         if client.auth_check():
             return client
-    except Exception:  # noqa: BLE001 — Langfuse kapalıysa koşu yerelde sürer
+    except Exception:
         log.warning("eval.langfuse_unreachable", exc_info=True)     # make up-obs? koşu yerelde, yalnızca .md özet
     return None
 
@@ -98,7 +98,7 @@ async def run(dataset: str, description: str, run_name: str, items: list[dict], 
         return await task(by_id[item.id])
 
     def lf_evaluator(ev: Evaluator):
-        def wrapped(*, input, output, expected_output=None, metadata=None, **_):    # noqa: A002 — Langfuse imzası
+        def wrapped(*, input, output, expected_output=None, metadata=None, **_):
             it = by_id[f"{dataset}/{metadata['id']}"]
             found = ev(it, output)
             if on_done:

@@ -21,7 +21,7 @@ class PgAttachmentRepository:
     def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:
         self._s, self._t = session, tenant_id
 
-    async def create(self, user_id: UUID, filename: str, doc_type: str, content: str, truncated: bool) -> Attachment:
+    async def create(self, user_id: UUID, filename: str, doc_type: str, content: str, truncated: bool) -> Attachment:  # noqa: FBT001 DZ2 taban (ADR-094)
         row = (await self._s.execute(text(f"""
             INSERT INTO conversation_attachments (tenant_id, user_id, filename, doc_type, chars, truncated, content)
             VALUES (:t, :u, :f, :d, :c, :tr, :content) RETURNING {_COLUMNS}"""),

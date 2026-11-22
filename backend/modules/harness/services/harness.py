@@ -69,7 +69,7 @@ class _SubTaskArgs(BaseModel):
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
-def delegate_tool(schema: dict, run: Callable[[dict, str], Awaitable[str]], subtask: bool = False) -> BaseTool:
+def delegate_tool(schema: dict, run: Callable[[dict, str], Awaitable[str]], subtask: bool = False) -> BaseTool:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
     """`ask_assistant` (ADR-047), `sub_task` (AM3): şema aynen modele, çağrı kimliği enjekte (`InjectedToolCallId`)."""
     fn = schema["function"]
 
@@ -151,8 +151,8 @@ def produced_file(messages: Sequence[BaseMessage]) -> bool:
     return any(isinstance(m, ToolMessage) and m.name in _FILE_TOOLS and m.status != "error" for m in messages)
 
 
-def response_problem(message: AIMessage | None, limited: bool, file_made: bool = True,
-                     proposed: bool = False) -> str | None:
+def response_problem(message: AIMessage | None, limited: bool, file_made: bool = True,  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                     proposed: bool = False) -> str | None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
     """Modelin cevabı kullanılabilir mi: boş (metin yok, araç çağrısı yok), geçersiz araç argümanı ya da üretilmemiş
     dosyaya bağlantı (`file_made`: bu koşuda dosya üreten başarılı adım var mı)."""
     if message is None:
@@ -198,7 +198,7 @@ class HisarMiddleware(AgentMiddleware):
         """Çalıştırma içinde izin listesini genişlet (`search_tools`, ADR-048): bir sonraki model turunda görünür."""
         self._allowed.update(names)
 
-    async def awrap_model_call(self, request: ModelRequest, handler: Callable[[ModelRequest], Awaitable[ModelResponse]]
+    async def awrap_model_call(self, request: ModelRequest, handler: Callable[[ModelRequest], Awaitable[ModelResponse]]  # noqa: C901 DZ2 taban (ADR-094)
                                ) -> ModelResponse:
         rounds = max(_tool_rounds(request.messages), self._rounds_seen)
         limited = rounds >= self._max_turns

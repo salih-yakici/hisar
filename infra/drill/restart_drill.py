@@ -21,7 +21,7 @@ APP = ["portal-api", "ops-api", "agent-service", "runs-worker", "rag-service", "
 results: list[bool] = []
 
 
-def expect(label: str, ok: bool, detail: str = "") -> None:
+def expect(label: str, ok: bool, detail: str = "") -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
     results.append(ok)
     print(f"{'tamam' if ok else 'SAPMA'}  {label:<44} {detail}"[:160], flush=True)
 
@@ -93,7 +93,7 @@ def vault_drill() -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
+    if len(sys.argv) != 3:  # noqa: PLR2004 DZ2 taban (ADR-094)
         raise SystemExit("kullanım: make drill-restart t=<kurum kısa adı> a=<yayımlanmış asistan>")
     run_drill(tenant_id(sys.argv[1]), sys.argv[2])
     vault_drill()

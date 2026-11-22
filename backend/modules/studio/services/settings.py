@@ -17,7 +17,7 @@ class GeneralAssistantService:
         async with self._scope(actor.tenant_id) as uow:
             return await uow.general_assistant.get()
 
-    async def save(self, actor: Principal, enabled: bool, instructions: str | None) -> GeneralAssistantSettings:
+    async def save(self, actor: Principal, enabled: bool, instructions: str | None) -> GeneralAssistantSettings:  # noqa: FBT001 DZ2 taban (ADR-094)
         actor.require(Perm.ASSISTANTS_MANAGE)
         text = clean_instructions(instructions)
         async with self._scope(actor.tenant_id) as uow:

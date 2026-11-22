@@ -144,7 +144,7 @@ class Toolbox:
         """`search_tools` ile açılan araçlar (ADR-048): bu çalıştırmada çağrılabilir."""
         self._mcp.update(bindings)
 
-    async def run(self, name: str, args: dict, confirmed: bool = False) -> str:
+    async def run(self, name: str, args: dict, confirmed: bool = False) -> str:  # noqa: C901, FBT001, FBT002 DZ2 taban (ADR-094)
         if name in self._mcp and self._mcp[name].write and not confirmed:
             raise ToolError("yazma aracı yalnızca kullanıcı onayıyla çalışır")     # emniyet: ajan önce önerir
         if name in self._mcp and self._mcp_client is not None:

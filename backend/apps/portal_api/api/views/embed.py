@@ -146,7 +146,7 @@ async def chat(body: ChatIn, authorization: str | None = Header(default=None),
 
 @router.post("/embed/v1/chat/stream", response_class=StreamingResponse,
              responses={200: {"content": {"text/event-stream": {}}}})
-async def chat_stream(body: ChatIn, authorization: str | None = Header(default=None),
+async def chat_stream(body: ChatIn, authorization: str | None = Header(default=None),  # noqa: C901 DZ2 taban (ADR-094)
                       svc: EmbedService = Depends(get_embed_service)):
     """Akışlı pencere sohbeti (SSE, ADR-022): delta / step / status / done / error. `done` iç kimlik taşımaz."""
     events = await svc.chat_stream(_bearer(authorization), [ChatMessage(m.role, m.content) for m in body.messages],

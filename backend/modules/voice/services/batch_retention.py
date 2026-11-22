@@ -26,7 +26,7 @@ class BatchRetention:
                         await self._objects.delete(keys)
                     await self._store.purge(tenant_id, batch_id)
                     purged += 1
-            except Exception:  # noqa: BLE001 — bir kiracının hatası diğerlerini durdurmaz
+            except Exception:
                 log.warning("voice.batch_retention_failed", extra={"tenant_id": str(tenant_id)}, exc_info=True)
         if purged:
             log.info("voice.batch_retention", extra={"purged": purged})

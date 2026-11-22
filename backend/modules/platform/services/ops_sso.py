@@ -123,6 +123,6 @@ def _note(note: str | None) -> str | None:
     text = " ".join((note or "").split())
     if not text:
         return None
-    if not 3 <= len(text) <= 300:
+    if not 3 <= len(text) <= 300:  # noqa: PLR2004 DZ2 taban (ADR-094)
         raise AppError("validation_error", 422, "Not 3–300 karakter olmalı")
     return text

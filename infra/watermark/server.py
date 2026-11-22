@@ -40,7 +40,7 @@ _detector = AudioSeal.load_detector(f"{WEIGHTS}/detector_base.pth", nbits=NBITS)
 app = FastAPI(title="Hisar watermark", docs_url=None, redoc_url=None, openapi_url=None)
 # Servis belirteçleri (SG F0.4, F1.4): çağıran başına — voice-service ve portal-api; tanımsızsa servis başlamaz
 TOKENS = {name: os.environ.get(f"WATERMARK_TOKEN_{name.upper()}", "") for name in ("portal", "voice")}
-if any(len(t) < 32 for t in TOKENS.values()):
+if any(len(t) < 32 for t in TOKENS.values()):  # noqa: PLR2004 DZ2 taban (ADR-094)
     raise RuntimeError("WATERMARK_TOKEN_PORTAL / WATERMARK_TOKEN_VOICE tanımlı değil ya da kısa (make env-sync)")
 
 
@@ -122,9 +122,9 @@ async def detect(request: Request) -> dict[str, float | int]:
     with torch.inference_mode():
         low = torch.from_numpy(_resample(x, rate, MODEL_RATE)).view(1, 1, -1)
         result, bits = _detector(low)                 # detect_watermark 0.2.0'da kullanılamıyor (bağlam yöneticisi)
-    probability = float((result[:, 1, :] > 0.5).float().mean())
+    probability = float((result[:, 1, :] > 0.5).float().mean())  # noqa: PLR2004 DZ2 taban (ADR-094)
     value = 0
-    for bit in (bits.view(-1) > 0.5).tolist():
+    for bit in (bits.view(-1) > 0.5).tolist():  # noqa: PLR2004 DZ2 taban (ADR-094)
         value = (value << 1) | int(bit)
     return {"probability": round(probability, 4), "message": value,
             "duration_ms": int(_duration_ms(x.size, rate))}

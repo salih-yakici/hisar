@@ -65,7 +65,7 @@ class K8sSandboxCluster:
             else:
                 await self._custom.create_namespaced_custom_object(GROUP, VERSION, namespace, _PLURALS[kind], obj)
         except ApiException as exc:
-            if exc.status != 409:
+            if exc.status != 409:  # noqa: PLR2004 DZ2 taban (ADR-094)
                 raise
             if kind == "ResourceQuota":                                   # sınır değişmiş olabilir
                 await self._core.patch_namespaced_resource_quota(name, namespace, {"spec": obj["spec"]},
@@ -80,7 +80,8 @@ class K8sSandboxCluster:
             claims = await self._custom.list_namespaced_custom_object(GROUP, VERSION, namespace, "sandboxclaims")
             boxes = await self._custom.list_namespaced_custom_object(CORE_GROUP, VERSION, namespace, "sandboxes")
         except ApiException as exc:
-            if exc.status == 404:                                         # alan henüz yok
+            # alan henüz yok
+            if exc.status == 404:  # noqa: PLR2004 DZ2 taban (ADR-094)
                 return 0
             raise AppError(*_UNAVAILABLE) from None
         suspended = {b["metadata"]["name"] for b in boxes.get("items", [])
@@ -129,7 +130,7 @@ class K8sSandboxCluster:
         try:
             return await handle.files.read(path, timeout=120)
         except SandboxRequestError as exc:
-            if exc.status_code == 404:
+            if exc.status_code == 404:  # noqa: PLR2004 DZ2 taban (ADR-094)
                 return None
             raise AppError(*_UNAVAILABLE) from None
 
@@ -166,7 +167,7 @@ class K8sSandboxCluster:
         try:
             claim = await self._custom.get_namespaced_custom_object(GROUP, VERSION, namespace, "sandboxclaims", name)
         except ApiException as exc:
-            if exc.status == 404:
+            if exc.status == 404:  # noqa: PLR2004 DZ2 taban (ADR-094)
                 return None
             raise AppError(*_UNAVAILABLE) from None
         box_name = (claim.get("status") or {}).get("sandbox", {}).get("name")

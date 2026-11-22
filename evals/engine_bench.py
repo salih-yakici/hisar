@@ -70,7 +70,7 @@ class Client:
     def __init__(self, respond) -> None:
         self._respond, self.calls = respond, []
 
-    async def call(self, caller, name, arguments, per_user=False):
+    async def call(self, caller, name, arguments, per_user=False):  # noqa: FBT002 DZ2 taban (ADR-094)
         tool = name.removeprefix("hx_bench-")
         self.calls.append((tool, arguments))
         out = await self._respond(tool, arguments)
@@ -119,7 +119,7 @@ def _caller(key: str) -> CallerKey:
 
 
 async def run_scenario(http, key: str, model: str, context: int, limits_path: Path, schemas: list[dict],
-                       instructions: str, content: str, respond, orchestrator: bool) -> dict:
+                       instructions: str, content: str, respond, orchestrator: bool) -> dict:  # noqa: FBT001 DZ2 taban (ADR-094)
     """Bir senaryo koşusu: (araç çağrıları, cevap, alt görev sayısı, jeton, süre, hata)."""
     definition = Definition("strong", instructions, (), 0.2, max_tool_calls=12, mcp=(CONNECTION,), mcp_write=True,
                             stream=False, planning=True, subtasks=orchestrator,
@@ -198,7 +198,7 @@ class MemoryLimits(Limits):
 
 async def run_memory_turn(http, key: str, model: str, context: int, limits_path: Path, schemas: list[dict],
                           instructions: str, content: str, respond, store, tenant: uuid.UUID, user: str,
-                          admin: bool = False) -> dict:
+                          admin: bool = False) -> dict:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
     """Bellek senaryosunun bir sohbeti (AM5): aynı depo, yeni konuşma; `store` sohbetler arasında kalır."""
     definition = Definition("strong", instructions, (), 0.2, max_tool_calls=12, mcp=(CONNECTION,), mcp_write=True,
                             stream=False, user_memory=True, assistant_memory=True)

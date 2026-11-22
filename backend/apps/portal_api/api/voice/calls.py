@@ -171,7 +171,7 @@ def _out(c: CallRow, names: dict[str, str]) -> dict:
 async def list_calls(start: date | None = None, end: date | None = None,
                      assistant: str | None = Query(default=None, max_length=80),
                      end_reason: Literal["client_left", "silence", "max_duration", "error"] | None = None,
-                     sentiment: Literal["olumlu", "notr", "olumsuz"] | None = None, errors: bool = False,
+                     sentiment: Literal["olumlu", "notr", "olumsuz"] | None = None, errors: bool = False,  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
                      check: str | None = Query(default=None, max_length=200),
                      check_result: Literal["uydu", "uymadi", "gecersiz"] | None = None,
                      limit: int = Query(default=50, ge=1, le=200), offset: int = Query(default=0, ge=0, le=100_000),

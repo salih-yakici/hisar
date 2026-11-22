@@ -38,7 +38,7 @@ def _unb64(text: str) -> bytes:
 
 
 def _private(secret: str) -> X25519PrivateKey:
-    if len(secret) < 32:
+    if len(secret) < 32:  # noqa: PLR2004 DZ2 taban (ADR-094)
         raise ValueError("mühür sırrı en az 32 karakter olmalı")
     return X25519PrivateKey.from_private_bytes(hashlib.sha256(secret.encode()).digest())
 

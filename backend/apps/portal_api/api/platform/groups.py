@@ -94,7 +94,7 @@ async def set_sso(name: str, body: GroupSsoIn, principal: Principal = Depends(cu
 
 @router.delete("/{name:path}", status_code=204)
 async def delete_group(name: str,
-                       force: bool = Query(False, description="Üyesi, rolü, alt grubu ya da kaynak kullanımı olan "
+                       force: bool = Query(False, description="Üyesi, rolü, alt grubu ya da kaynak kullanımı olan "  # noqa: FBT001 DZ2 taban (ADR-094)
                                                               "grubu da sil (onay; kayıtlardaki yollar temizlenir)"),
                        principal: Principal = Depends(current_principal),
                        svc: GroupsService = Depends(get_groups_service)):

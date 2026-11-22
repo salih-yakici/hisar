@@ -47,7 +47,7 @@ def mock_hash(description: str | None, schema: dict | None) -> str:
     return hashlib.sha256(payload.encode()).hexdigest()[:32]
 
 
-def definition_issues(own_slug: str, d: Definition, state: TenantState, target: str,
+def definition_issues(own_slug: str, d: Definition, state: TenantState, target: str,  # noqa: C901 DZ2 taban (ADR-094)
                       version: int | None = None, own_groups: tuple[str, ...] = ()) -> list[Issue]:
     """`own_groups`: bu asistanı kullanabilen gruplar (AY; YT3 kademe birleşimi) — alt asistan, bağlantı ya da ses
     daha dar gruba açıksa uyarı (K3, K9; engel değil: çalışmada kural son kullanıcıya uygulanır)."""

@@ -28,7 +28,7 @@ _service: Callable[[], RunService] | None = None
 def bind(service: Callable[[], RunService]) -> None:
     """Süreç açılışında bağlanır (apps.agent_service.runs_worker). Servis koşu başına kurulur (istek bağlamı
     örnekte)."""
-    global _service
+    global _service  # noqa: PLW0603 DZ2 taban (ADR-094)
     _service = service
 
 

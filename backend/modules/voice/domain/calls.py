@@ -49,14 +49,14 @@ def _pair(raw: object) -> tuple[int | None, int | None]:
     d = raw if isinstance(raw, dict) else {}
 
     def ms(v: object) -> int | None:
-        return int(v) if isinstance(v, int | float) and 0 <= v < 600_000 else None
+        return int(v) if isinstance(v, int | float) and 0 <= v < 600_000 else None  # noqa: PLR2004 DZ2 taban (ADR-094)
     return ms(d.get("avg_ms")), ms(d.get("max_ms"))
 
 
 def _total(raw: object) -> int | None:
     """Aşamanın görüşme boyunca toplam süresi (ms); en çok iki saat."""
     v = raw.get("total_ms") if isinstance(raw, dict) else None
-    return int(v) if isinstance(v, int | float) and not isinstance(v, bool) and 0 <= v <= 7_200_000 else None
+    return int(v) if isinstance(v, int | float) and not isinstance(v, bool) and 0 <= v <= 7_200_000 else None  # noqa: PLR2004 DZ2 taban (ADR-094)
 
 
 def _seconds(v: object, ceiling: float) -> float | None:
@@ -74,7 +74,7 @@ def parse_turns(raw: object, turns_max: int, chars_max: int) -> tuple[Turn, ...]
             continue
         text = " ".join(t["text"].split())[: chars_max - used]
         at = t.get("at_ms")
-        if not text or not isinstance(at, int) or isinstance(at, bool) or not 0 <= at <= 7_200_000:
+        if not text or not isinstance(at, int) or isinstance(at, bool) or not 0 <= at <= 7_200_000:  # noqa: PLR2004 DZ2 taban (ADR-094)
             continue
         used += len(text)
         out.append(Turn(t["role"], text, at, t.get("interrupted") is True))
@@ -88,7 +88,7 @@ def parse_summary(raw: dict, turns_max: int = TURNS_MAX, chars_max: int = TRANSC
         duration, turns = float(raw.get("duration_s", -1)), int(raw.get("turns", -1))
     except (TypeError, ValueError):
         duration, turns = -1.0, -1
-    valid = 1 <= len(assistant) <= 80 and reason in END_REASONS and 0 <= duration <= 7200 and 0 <= turns <= 10_000
+    valid = 1 <= len(assistant) <= 80 and reason in END_REASONS and 0 <= duration <= 7200 and 0 <= turns <= 10_000  # noqa: PLR2004 DZ2 taban (ADR-094)
     if not valid:
         raise AppError("validation_error", 422, "Görüşme özeti geçersiz")
     errors = tuple(e for e in (raw.get("errors") or [])[:20] if isinstance(e, str) and _CODE.fullmatch(e))
@@ -99,7 +99,7 @@ def parse_summary(raw: dict, turns_max: int = TURNS_MAX, chars_max: int = TRANSC
         assistant, round(duration, 1), turns, _pair(raw.get("stt")), _pair(raw.get("llm")), _pair(raw.get("tts")),
         reason, errors, _seconds(talk.get("user_s"), 7200), _seconds(talk.get("bot_s"), 7200),
         interruptions if isinstance(interruptions, int) and not isinstance(interruptions, bool)
-        and 0 <= interruptions <= 10_000 else 0,
+        and 0 <= interruptions <= 10_000 else 0,  # noqa: PLR2004 DZ2 taban (ADR-094)
         _pair({"avg_ms": latency.get("avg_ms"), "max_ms": latency.get("p95_ms")}),
         parse_turns(raw.get("transcript"), turns_max, chars_max), parse_checklist(raw.get("checklist")),
         (_total(raw.get("stt")), _total(raw.get("llm")), _total(raw.get("tts"))),
@@ -110,7 +110,7 @@ def parse_latency_parts(raw: object) -> dict[str, int] | None:
     """Bilinen parçalar, 0–600 000 ms tam sayı; hiçbiri yoksa None (eski voice-agent ya da ölçülmemiş)."""
     d = raw if isinstance(raw, dict) else {}
     out = {k: int(v) for k, v in d.items() if k in LATENCY_PARTS and isinstance(v, int | float)
-           and not isinstance(v, bool) and 0 <= v < 600_000}
+           and not isinstance(v, bool) and 0 <= v < 600_000}  # noqa: PLR2004 DZ2 taban (ADR-094)
     return {k: out[k] for k in LATENCY_PARTS if k in out} or None
 
 

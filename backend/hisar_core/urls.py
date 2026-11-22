@@ -24,7 +24,7 @@ def clean_url(raw: str, dev_hosts: frozenset[str] = frozenset()) -> str:
         port = parts.port
     except ValueError:
         raise AppError("validation_error", 422, "Geçersiz port") from None
-    if parts.username or parts.password or parts.query or parts.fragment or not host or len(value) > 300:
+    if parts.username or parts.password or parts.query or parts.fragment or not host or len(value) > 300:  # noqa: PLR2004 DZ2 taban (ADR-094)
         raise AppError("validation_error", 422,
                        "Adres https://alan/yol biçiminde olmalı (sorgu ve kullanıcı bilgisi yok)")
     if host in dev_hosts and parts.scheme in ("http", "https"):

@@ -141,7 +141,7 @@ async def search_eval(path: Path, questions: list[dict]) -> int:
                     took.append((time.perf_counter() - started) * 1000)
                     rank = next((n for n, h in enumerate(hits, 1) if evidence in norm(h.content)), None)
                     if rank:
-                        at8, at3, rr = at8 + 1, at3 + (rank <= 3), rr + 1 / rank
+                        at8, at3, rr = at8 + 1, at3 + (rank <= 3), rr + 1 / rank  # noqa: PLR2004 DZ2 taban (ADR-094)
                     elif name == target:
                         top = " › ".join(hits[0].heading_path) if hits else "—"
                         misses.append(f"- {item['q']!r}: ilk sıradaki {top!r}")
@@ -162,7 +162,7 @@ def main() -> int:
     parser.add_argument("--max-token", type=int, default=None, help="deney: parça üst sınırı (varsayılan üretimdeki)")
     args = parser.parse_args()
     if args.max_token:
-        global MAX_TOKENS
+        global MAX_TOKENS  # noqa: PLW0603 DZ2 taban (ADR-094)
         MAX_TOKENS = args.max_token
         print(f"Deney: MAX_TOKENS={MAX_TOKENS}, OVERLAP_TOKENS={max(40, MAX_TOKENS // 8)}\n")
     path, questions = load()

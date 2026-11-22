@@ -133,7 +133,7 @@ def _register(schedule: Schedule) -> Callable[[datetime, Any], Coroutine[Any, An
     async def step() -> int:
         try:
             return await run()
-        except Exception:  # noqa: BLE001 — bir turun hatası işi durdurmaz; ayrıntı logda
+        except Exception:
             log.exception("job.failed", extra={"job": schedule.name})
             return -1
 
@@ -277,7 +277,7 @@ class JobsCollector:
                 counts[w.name] = counts.get(w.name, 0) + 1
             for name, n in counts.items():
                 failed.add_metric([name], n)
-        except Exception:  # noqa: BLE001 — kazıma düşmez; gösterge eksik kalır, ayrıntı logda
+        except Exception:
             log.warning("jobs.metrics_failed", exc_info=True)
         yield from (queued, wait, failed)
 

@@ -70,6 +70,6 @@ class OpsLimitsService:
 
 def _reason(reason: str) -> str:
     reason = " ".join((reason or "").split())
-    if not 3 <= len(reason) <= 300:
+    if not 3 <= len(reason) <= 300:  # noqa: PLR2004 DZ2 taban (ADR-094)
         raise AppError("validation_error", 422, "Gerekçe 3–300 karakter olmalı")
     return reason

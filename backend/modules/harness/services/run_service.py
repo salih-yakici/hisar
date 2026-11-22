@@ -138,7 +138,7 @@ class RunService:
         return await self._run_here(caller, run, run_chat_body(run, command), {}, b.get("stream") is True)
 
     async def _run_here(self, caller: CallerKey, run: Run, chat: dict, files: dict[str, bytes],
-                        stream: bool) -> Done | Events:
+                        stream: bool) -> Done | Events:  # noqa: FBT001 DZ2 taban (ADR-094)
         """Senkron ya da akış: bu istek sürecinde."""
         if stream:
             return Events(self._stream(caller, run, chat, files))
@@ -207,7 +207,7 @@ class RunService:
         return run
 
     async def execute(self, caller: CallerKey, run: Run, chat: dict, files: dict[str, bytes],
-                      raise_errors: bool = False, durable: bool = False, recovering: bool = False) -> Run:
+                      raise_errors: bool = False, durable: bool = False, recovering: bool = False) -> Run:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         """Koşuyu bu süreçte yürütür ve sonucunu yazar (senkron, işçi ya da thread koşusu)."""
         extra: dict = {"durable": True, "recovering": recovering} if durable else {}
         if run.thread_id is not None:
@@ -223,7 +223,7 @@ class RunService:
             if raise_errors:
                 raise
             return run
-        except Exception as exc:  # noqa: BLE001 — arka planda düşen çalıştırma kayıtta görünür
+        except Exception as exc:
             log.exception("runs.failed", exc_info=exc)
             return await self.settle(await self._store.update(run.tenant_id, run.id, "failed",
                                                                error_code="internal_error"))

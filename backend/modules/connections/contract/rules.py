@@ -87,7 +87,7 @@ def _lookup(arguments: dict, path: str) -> object:
     return current
 
 
-def condition_holds(c: Condition, arguments: dict) -> bool:
+def condition_holds(c: Condition, arguments: dict) -> bool:  # noqa: C901 DZ2 taban (ADR-094)
     value = _lookup(arguments, c.field)
     if c.op == "exists":
         return value is not _MISSING and value not in (None, "", [], {})
@@ -133,7 +133,7 @@ def _second_in(channel: str) -> str:
 
 
 def evaluate(rules: list[ToolRule] | tuple[ToolRule, ...], connection: str, tool: str, arguments: dict,
-             assistant: str, channel: str, write: bool) -> Verdict:
+             assistant: str, channel: str, write: bool) -> Verdict:  # noqa: FBT001 DZ2 taban (ADR-094)
     """Sıraya göre ilk eşleşen kural. Okuma aracında `approve` / `second` (onay akışı yok) `deny` sayılmaz, atlanır;
     `second` kanala göre (`_second_in`). `auto`
     ikinci turda: daraltan bir kural (`deny` / `approve`) eşleştiyse o geçerlidir; yalnızca yazma aracında ve

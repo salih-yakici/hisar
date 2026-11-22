@@ -30,7 +30,7 @@ class HttpSandboxes:
                                       **kw)
         except httpx.HTTPError:
             raise AppError("sandbox_unavailable", 503, "Kod çalıştırma ortamına ulaşılamadı") from None
-        if r.status_code >= 400:
+        if r.status_code >= 400:  # noqa: PLR2004 DZ2 taban (ADR-094)
             try:
                 err = r.json()["error"]
             except (ValueError, KeyError, TypeError):
@@ -40,7 +40,7 @@ class HttpSandboxes:
 
     async def open(self, tenant_id: UUID, limits: dict[str, int], concurrency: int,
                    domains: tuple[str, ...] = (), workspace: WorkspaceSpec | None = None,
-                   browser: bool = False, key: str | None = None) -> SandboxSession:
+                   browser: bool = False, key: str | None = None) -> SandboxSession:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         payload: dict = {"tenant_id": str(tenant_id), "limits": limits, "concurrency": concurrency,
                          "domains": list(domains), "browser": browser, "key": key}
         if workspace is not None:

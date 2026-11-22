@@ -18,7 +18,7 @@ MAX_TOOLS_PER_CONNECTION = 200     # göç 0041 CHECK ile aynı; modele gideni s
 def connection_slug(name: str) -> str:
     """Bağlantının kısa adı: addan, en çok 32 karakter; çok kısaysa önekli."""
     slug = slugify(name)[:32].strip("-")
-    return slug if len(slug) >= 3 else f"baglanti-{slug}".strip("-")
+    return slug if len(slug) >= 3 else f"baglanti-{slug}".strip("-")  # noqa: PLR2004 DZ2 taban (ADR-094)
 
 
 CONTEXT_MAX = 1000

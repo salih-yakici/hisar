@@ -231,7 +231,7 @@ class EmbedService:
         return secret
 
 
-def _meta(session: EmbedSession, write_enabled: bool = False, sid: str | None = None) -> dict:
+def _meta(session: EmbedSession, write_enabled: bool = False, sid: str | None = None) -> dict:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
     """Gövdeyi portal-api kurar (ziyaretçi değiştiremez). Önizleme: yazma kuru çalışır, sağlık ölçüsüne girmez
     (ADR-044). Yazma (ADR-046): kurum açtıysa ve oturuma ziyaretçi kimliği verildiyse; onaylayan o ziyaretçi.
     Oturum izi: kimliksiz pencerede üretilen dosyanın sahibi (yalnızca o oturum indirir)."""

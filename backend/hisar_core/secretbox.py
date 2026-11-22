@@ -20,7 +20,7 @@ class SecretBoxError(Exception):
 
 class SecretBox:
     def __init__(self, secret: str) -> None:
-        if len(secret) < 32:
+        if len(secret) < 32:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise ValueError("RUNS_KEY_SECRET en az 32 karakter olmalı")
         self._aead = AESGCM(hashlib.sha256(secret.encode()).digest())
 

@@ -59,7 +59,7 @@ def test_structured_fields_are_redacted_too():
 def _format_exc(exc: BaseException) -> dict:
     try:
         raise exc
-    except BaseException:
+    except BaseException:  # noqa: BLE001 DZ2 taban (ADR-094)
         import sys
 
         record = logging.LogRecord("hisar.http", logging.ERROR, __file__, 1, "http.unhandled_error", None, sys.exc_info())
@@ -100,7 +100,7 @@ def test_pydantic_input_value_is_hidden():
 
     try:
         M(n=SECRET)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 DZ2 taban (ADR-094)
         line = _format_exc(exc)
     assert SECRET not in json.dumps(line, ensure_ascii=False)
 

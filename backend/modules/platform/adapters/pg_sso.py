@@ -69,7 +69,7 @@ class PgSsoRepository:
     async def submit(self, actor: str) -> None:
         await self._set("status = 'submitted', submitted_by = :by, submitted_at = now(), review_note = NULL", by=actor)
 
-    async def review(self, approved: bool, actor: str, note: str | None) -> None:
+    async def review(self, approved: bool, actor: str, note: str | None) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
         """Onay: canlı, sır silinir. Ret: sır silinir, var olan canlı bağlantı (önceki onay) sürer."""
         await self._set("""status = :st, reviewed_by = :by, reviewed_at = now(), review_note = :note,
                            client_secret = NULL, live = (live OR :ok)""",
@@ -95,7 +95,7 @@ class PgSsoRepository:
         await self._s.execute(text("UPDATE tenant_sso SET group_map = '{}'::jsonb WHERE tenant_id = :t"),
                               {"t": self._t})
 
-    async def set_enabled(self, enabled: bool) -> None:
+    async def set_enabled(self, enabled: bool) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
         await self._set("enabled = :e", e=enabled)
 
     async def delete(self) -> None:

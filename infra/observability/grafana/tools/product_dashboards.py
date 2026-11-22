@@ -21,7 +21,7 @@ def container_stat(title, svc):
 
 
 def overview():
-    L = Layout()
+    L = Layout()  # noqa: N806 DZ2 taban (ADR-094)
     L.row("Uygulama servisleri")
     for svc in ["portal-api", "ops-api", "agent-service", "rag-service", "ingest-worker", "webhook-worker",
                 "api-bridge", "traefik"]:
@@ -61,7 +61,7 @@ def overview():
 
 
 def product():
-    L = Layout()
+    L = Layout()  # noqa: N806 DZ2 taban (ADR-094)
     L.row("Asistanlar")
     L.add(timeseries("Koşu / dk (kanala göre)",
                      [("sum by (channel) (rate(hisar_assistant_runs_total[5m])) * 60", "{{channel}}")]), 8, 8)
@@ -114,7 +114,7 @@ def product():
 
 
 def sandbox():
-    L = Layout()
+    L = Layout()  # noqa: N806 DZ2 taban (ADR-094)
     kurum = 'namespace=~"kurum-.*"'
     L.row("Durum")
     L.add(up_stat("sandbox-service", "sandbox-service"), 4, 4)

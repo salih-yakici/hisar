@@ -26,7 +26,7 @@ class ChatService:
     def __init__(self, scope: ConversationsScope, call_keys: CallKeys, assistants: AssistantGateway,
                  models: ModelGateway,
                  known_skills: frozenset[str] | None = None,
-                 streaming: bool = True, model_name: Callable[[str], str] = str,
+                 streaming: bool = True, model_name: Callable[[str], str] = str,  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
                  assistant_models: Callable[[UUID], frozenset[str]] | None = None) -> None:
         """`assistants`: asistan koşusu; `models`: düz model (playground, yargıç). `model_name`: rol (strong,
         medium, judge) → LiteLLM'deki model adı (models.toml, ANAYASA §7.5)."""

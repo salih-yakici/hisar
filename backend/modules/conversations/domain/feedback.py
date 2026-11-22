@@ -16,7 +16,7 @@ CANDIDATE_TAG = "geri-bildirim"
 CANDIDATES_LIMIT = 100
 
 
-def clean_feedback(rating: int, reason: str | None, note: str | None, share: bool) -> FeedbackInput:
+def clean_feedback(rating: int, reason: str | None, note: str | None, share: bool) -> FeedbackInput:  # noqa: FBT001 DZ2 taban (ADR-094)
     if rating not in (1, -1):
         raise AppError("validation_error", 422, "Puan 1 (beğendim) ya da -1 (beğenmedim) olmalı")
     reason = (reason or "").strip() or None

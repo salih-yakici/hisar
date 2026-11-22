@@ -83,9 +83,9 @@ class VoiceChannel:
         gecikmesi 0–10 sn (0,5'lik adım)."""
         voice = self.voice.strip()
         greeting, handoff = (" ".join(unicodedata.normalize("NFC", x).split()) for x in (self.greeting, self.handoff))
-        if not 1 <= len(voice) <= 40 or len(greeting) > 300 or len(handoff) > 300:
+        if not 1 <= len(voice) <= 40 or len(greeting) > 300 or len(handoff) > 300:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError("validation_error", 422, "Ses kanalı: ses 1–40, cümleler en çok 300 karakter")
-        if not 5 <= self.silence_s <= 120 or not 1 <= self.max_minutes <= 30:
+        if not 5 <= self.silence_s <= 120 or not 1 <= self.max_minutes <= 30:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError("validation_error", 422, "Ses kanalı: sessizlik 5–120 sn, süre 1–30 dk")
         if not 0 <= self.filler_after_s <= FILLER_AFTER_MAX or (self.filler_after_s * 2) % 1:
             raise AppError("validation_error", 422, "Ses kanalı: ara cümle gecikmesi 0–10 sn, 0,5 sn adımla")
@@ -181,7 +181,7 @@ class Definition:
                    assistant_memory=bool(d.get("assistant_memory", False)),
                    voice=VoiceChannel.from_dict(d["voice"]) if isinstance(d.get("voice"), dict) else None)
 
-    def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,
+    def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,  # noqa: C901 DZ2 taban (ADR-094)
                   known_mcp: frozenset[str] | set[str] | None = None, max_mcp: int = MAX_MCP,
                   models: frozenset[str] | None = None, max_prompt: int = PROMPT_MAX,
                   max_skills: int = MAX_SKILLS) -> Definition:

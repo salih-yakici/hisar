@@ -62,7 +62,7 @@ class QuestionTopicsJob:
         for tenant_id in await self._dir.tenant_ids():
             try:
                 await self._tenant(tenant_id, report)
-            except Exception as exc:  # noqa: BLE001 — bir kurumun hatası diğerlerini durdurmaz
+            except Exception as exc:
                 report.errors.append(type(exc).__name__)
                 log.warning("question_topics.tenant_failed", extra={"tenant_id": str(tenant_id)}, exc_info=True)
         log.info("question_topics.done", extra={"tenants": report.tenants, "purged": report.purged,

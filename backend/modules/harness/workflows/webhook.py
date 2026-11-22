@@ -21,7 +21,7 @@ ERROR_RETRY_S, MAX_ERRORS = 60, 10         # beklenmeyen hata kalıcıysa iş so
 
 def bind(deliverer: WebhookDeliverer) -> None:
     """Süreç açılışında bağlanır (apps.agent_service.webhook_worker)."""
-    global _deliverer
+    global _deliverer  # noqa: PLW0603 DZ2 taban (ADR-094)
     _deliverer = deliverer
 
 
@@ -31,7 +31,7 @@ async def _attempt(tenant_id: str, delivery_id: str) -> list:
         raise RuntimeError("webhook iş akışı bağlanmadı (apps.agent_service.webhook_worker)")
     try:
         status, wait_s = await _deliverer.deliver(UUID(tenant_id), UUID(delivery_id))
-    except Exception:  # noqa: BLE001 — hata metni DBOS'a yazılmaz (§2); kayıt pending kalır, sonra yeniden
+    except Exception:
         log.exception("webhook.error", extra={"delivery_id": delivery_id})
         return ["error", ERROR_RETRY_S]
     return [status, wait_s]

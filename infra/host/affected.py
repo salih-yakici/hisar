@@ -92,7 +92,7 @@ def main(argv: list[str]) -> int:
     if len(argv) not in (2, 3):
         print("kullanım: affected.py <önceki-commit> [<yeni-commit>]", file=sys.stderr)
         return 2
-    old, new = argv[1], argv[2] if len(argv) == 3 else "HEAD"
+    old, new = argv[1], argv[2] if len(argv) == 3 else "HEAD"  # noqa: PLR2004 DZ2 taban (ADR-094)
     paths = [line for line in _git("diff", "--name-only", old, new).splitlines() if line]
     print(shell(plan(paths, _git("diff", old, new, "--", "infra/limits.toml"))))
     return 0

@@ -55,7 +55,7 @@ class ObjectInfo:
     last_modified: datetime
 
 
-class _Missing(Exception):
+class _Missing(Exception):  # noqa: N818 DZ2 taban (ADR-094)
     pass
 
 

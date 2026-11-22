@@ -23,7 +23,7 @@ from modules.harness.adapters import pg_crypto_rewrap as harness_rewrap
 from modules.platform.adapters.pg_directory import PgTenantIds
 
 
-async def crypto_rewrap(check: bool) -> int:
+async def crypto_rewrap(check: bool) -> int:  # noqa: FBT001 DZ2 taban (ADR-094)
     api, hook = make_crypto("api-secrets", get_portal_settings().api_secrets_key), make_crypto("webhook", None)
     if not (isinstance(api, TransitCrypto) and isinstance(hook, TransitCrypto)):
         print("HATA: kasa yapılandırılmamış (BAO_*); yeniden şifreleme yalnızca kasayla", file=sys.stderr)

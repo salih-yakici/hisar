@@ -234,7 +234,7 @@ def _write(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
-async def _run(args: argparse.Namespace) -> int:
+async def _run(args: argparse.Namespace) -> int:  # noqa: C901 DZ2 taban (ADR-094)
     if args.command == "assistant-export":
         return await assistant_export(args.slug, args.assistant, args.reason, args.version,
                                       Path(args.out), operator_identity())

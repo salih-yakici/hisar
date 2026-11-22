@@ -19,7 +19,7 @@ def clean_price(price_in: float, price_out: float, reason: str) -> tuple[float, 
         if not 0 <= value <= MAX_PRICE:
             raise AppError("validation_error", 422, f"Fiyat 0 ile {MAX_PRICE:,.0f} arasında olmalı (1M token)")
     reason = " ".join((reason or "").split())
-    if not 3 <= len(reason) <= 300:
+    if not 3 <= len(reason) <= 300:  # noqa: PLR2004 DZ2 taban (ADR-094)
         raise AppError("validation_error", 422, "Gerekçe 3–300 karakter olmalı")
     return round(price_in, 4), round(price_out, 4), reason
 

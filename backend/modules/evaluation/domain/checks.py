@@ -59,7 +59,7 @@ def checks(case: EvalCase, answer: str, sources: list[dict]) -> Checks:
     return Checks(must, source_ok, refuse_ok, notes)
 
 
-def passed(verdict: Verdict, c: Checks, refuse: bool, agent: AgentChecks | None = None) -> bool:
+def passed(verdict: Verdict, c: Checks, refuse: bool, agent: AgentChecks | None = None) -> bool:  # noqa: FBT001 DZ2 taban (ADR-094)
     if agent is not None and False in (agent.tools_ok, agent.behavior_ok, agent.budget_ok):
         return False
     if refuse:
@@ -94,7 +94,7 @@ def _is_write(step: dict) -> bool:
     return bool(step.get("pending") or step.get("dry_run"))
 
 
-def agent_checks(case: EvalCase, steps: list[dict] | tuple[dict, ...], answer: str,
+def agent_checks(case: EvalCase, steps: list[dict] | tuple[dict, ...], answer: str,  # noqa: C901 DZ2 taban (ADR-094)
                  tokens: int | None) -> AgentChecks:
     """Adımlar ve cevap üzerinden: beklenen / yasak araçlar, davranış, bütçe. Tanımsız kontrol None."""
     flat, notes = flat_steps(steps), []

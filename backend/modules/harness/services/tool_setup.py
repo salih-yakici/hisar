@@ -114,7 +114,7 @@ class ToolSetup:
                          limits["exec_timeout_s"], domains, workspace)
 
     async def browser_tools(self, ctx: RunContext, assistant: AssistantDefinition,
-                            write: bool) -> BrowserTools | None:
+                            write: bool) -> BrowserTools | None:  # noqa: FBT001 DZ2 taban (ADR-094)
         """Web tarayıcısı (TA, ADR-078): asistanda açık, kanal izinli, sandbox ve MCP istemcisi bağlı ve kurumun izin
         listesi boş değilse (tarayıcı ağsız açılmaz). Oturum ilk tarayıcı aracında açılır."""
         if self._sandbox is None or self._browser is None or self._sandbox_domains is None \
@@ -148,7 +148,7 @@ class ToolSetup:
                                               run_id=run_id)
         return save
 
-    async def mcp_bindings(self, ctx: RunContext, assistant: AssistantDefinition, allow_write: bool = False,
+    async def mcp_bindings(self, ctx: RunContext, assistant: AssistantDefinition, allow_write: bool = False,  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
                            question: str = "") -> tuple[dict[str, McpBinding], dict[str, McpBinding], Blocked]:
         """Asistanın onaylı bağlantılarında kurumca açılmış araçlar, **katalogdan** (ADR-048; canlı listeleme yok).
         Yazma araçları (ADR-040) yalnızca `allow_write` iken. Dönüş: (modele verilenler, yedek — `search_tools` ile
@@ -205,7 +205,7 @@ class ToolSetup:
         return chosen, {k: v for k, v in bindings.items() if k not in chosen}, blocked
 
     async def rank(self, caller: CallerKey, assistant: AssistantDefinition, bindings: dict[str, McpBinding],
-                    query: str, limit: int, floor: bool = True) -> list[str]:
+                    query: str, limit: int, floor: bool = True) -> list[str]:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         """Sorgu gömmesi (müşterinin anahtarı) + katalogda kosinüs sırası; eşik altı elenir. Gömme yoksa boş."""
         if not query.strip() or self._mcp_directory is None:
             return []
@@ -226,7 +226,7 @@ class ToolSetup:
         found = await self.rank(caller, assistant, reserve, query, SEARCH_TOOLS_LIMIT, floor=False)
         if found:
             return found
-        words = [w for w in re.split(r"\W+", query.lower()) if len(w) > 2]
+        words = [w for w in re.split(r"\W+", query.lower()) if len(w) > 2]  # noqa: PLR2004 DZ2 taban (ADR-094)
         hits = [k for k, b in reserve.items() if any(w in f"{b.tool} {b.description}".lower() for w in words)]
         return hits[:SEARCH_TOOLS_LIMIT]
 

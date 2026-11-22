@@ -27,9 +27,9 @@ class RagServiceClient:
             )
         except httpx.HTTPError as exc:
             raise AppError("search_unavailable", 502, f"Arama servisine ulaşılamadı: {type(exc).__name__}") from None
-        if r.status_code == 422:
+        if r.status_code == 422:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError("validation_error", 422, "Arama metni geçersiz")
-        if r.status_code >= 400:
+        if r.status_code >= 400:  # noqa: PLR2004 DZ2 taban (ADR-094)
             # Gömme modeli düştü (embedding_unavailable) dahil: kullanıcıya tek anlam — arama şu an yok
             raise AppError("search_unavailable", 502, f"Arama servisi HTTP {r.status_code}")
         return [SearchHit(c["content"], UUID(c["document_id"]), c["filename"], tuple(c["heading_path"]),

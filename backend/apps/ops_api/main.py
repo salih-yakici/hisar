@@ -32,11 +32,11 @@ async def _sync_models(http: httpx.AsyncClient, ops_engine) -> None:
     try:
         added, updated, deleted = await build_pricing(http, ops_engine).sync()
         log.info("models.synced", extra={"added": added, "updated": updated, "deleted": deleted})
-    except Exception:          # noqa: BLE001 — açılışı düşürmemek bilinçli
+    except Exception:
         log.warning("models.sync_failed", exc_info=True)
 
 
-def create_ops_app(http_transport: httpx.AsyncBaseTransport | None = None, sync_models: bool = True) -> FastAPI:
+def create_ops_app(http_transport: httpx.AsyncBaseTransport | None = None, sync_models: bool = True) -> FastAPI:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
     settings = get_ops_settings()
     missing = [n for n, v in (("KC_OPS_CLIENT_SECRET", settings.kc_ops_client_secret),
                               ("OPS_DATABASE_URL", settings.ops_database_url),

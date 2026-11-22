@@ -32,7 +32,7 @@ class CallerService:
 
 
 def _user(raw: object) -> str | None:
-    return raw if isinstance(raw, str) and 0 < len(raw) <= 200 else None
+    return raw if isinstance(raw, str) and 0 < len(raw) <= 200 else None  # noqa: PLR2004 DZ2 taban (ADR-094)
 
 
 def _purpose(raw: object) -> str | None:
@@ -40,7 +40,7 @@ def _purpose(raw: object) -> str | None:
 
 
 def _level(raw: object) -> int:
-    return raw if isinstance(raw, int) and not isinstance(raw, bool) and 0 <= raw <= 4 else 0
+    return raw if isinstance(raw, int) and not isinstance(raw, bool) and 0 <= raw <= 4 else 0  # noqa: PLR2004 DZ2 taban (ADR-094)
 
 
 def _task(raw: object) -> str | None:

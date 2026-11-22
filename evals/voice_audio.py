@@ -35,7 +35,7 @@ def write_wav(path: Path, pcm: bytes, rate: int) -> None:
 
 def read_wav(path: Path) -> tuple[bytes, int]:
     with wave.open(str(path), "rb") as w:
-        if w.getnchannels() != 1 or w.getsampwidth() != 2:
+        if w.getnchannels() != 1 or w.getsampwidth() != 2:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise ValueError(f"{path}: tek kanal 16 bit bekleniyor")
         return w.readframes(w.getnframes()), w.getframerate()
 

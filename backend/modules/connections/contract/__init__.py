@@ -38,11 +38,11 @@ class McpServer:
     user_server_name: str | None = None   # karma kipte yazma araçlarının sunucusu (kullanıcı kimliği)
     allowed_groups: tuple[str, ...] = ()  # kullanabilen gruplar (YT3 K9): boş = herkes; dışındakine araç verilmez
 
-    def server_for(self, write: bool) -> str:
+    def server_for(self, write: bool) -> str:  # noqa: FBT001 DZ2 taban (ADR-094)
         """Aracın çağrıldığı LiteLLM sunucusu: karma kipte yazma kullanıcı kimliğiyle ikinci sunucudan."""
         return self.user_server_name if write and self.user_server_name else self.server_name
 
-    def per_user(self, write: bool) -> bool:
+    def per_user(self, write: bool) -> bool:  # noqa: FBT001 DZ2 taban (ADR-094)
         """Çağrı kullanıcının kendi belirteciyle mi (bağlı değilse "hesabını bağla")."""
         return self.identity_mode == "user" or (self.identity_mode == "mixed" and write)
 
@@ -248,7 +248,7 @@ class McpConnections(Protocol):
 
     async def delete(self, actor: Any, connection_id: UUID) -> None: ...
 
-    async def review(self, tenant_id: UUID, connection_id: UUID, approve: bool, actor: str,
+    async def review(self, tenant_id: UUID, connection_id: UUID, approve: bool, actor: str,  # noqa: FBT001 DZ2 taban (ADR-094)
                      note: str | None = None) -> McpConnection: ...
 
 

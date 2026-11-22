@@ -19,7 +19,7 @@ _service: McpService | None = None
 
 def bind(service: McpService) -> None:
     """Süreç açılışında bağlanır (apps.portal_api.main)."""
-    global _service
+    global _service  # noqa: PLW0603 DZ2 taban (ADR-094)
     _service = service
 
 

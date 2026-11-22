@@ -35,7 +35,7 @@ class CollectionsService:
             return _visible(actor, await uow.collections.get(collection_id))
 
     async def create(self, actor: Principal, name: str, description: str | None, groups: list[str],
-                     api_access: bool = False, levels: LevelGroups | None = None) -> Collection:
+                     api_access: bool = False, levels: LevelGroups | None = None) -> Collection:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         actor.require(Perm.COLLECTIONS_MANAGE)
         name, description = clean_name(name), clean_description(description)
         levels = levels or LevelGroups()

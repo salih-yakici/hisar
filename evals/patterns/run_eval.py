@@ -136,7 +136,7 @@ def leaked_hint(answer: str) -> bool:
     return any(p in fold(answer) for p in LEAKED_HINT)
 
 
-def diagnosis(trace, last_reply: dict, last_had_tools: bool) -> str:
+def diagnosis(trace, last_reply: dict, last_had_tools: bool) -> str:  # noqa: FBT001 DZ2 taban (ADR-094)
     """Boş cevabın nedeni (içeriksiz): kaçıncı turda, son çağrıda araç verilmiş miydi, model ne döndü."""
     models = [e for e in trace if e.get("k") == "model"]
     rounds = sum(1 for e in models if e.get("tools"))
@@ -238,7 +238,7 @@ class Bench:
                 "leaked": leaked_hint(answer),
                 "answer": answer[:ANSWER_PREVIEW]}       # sentetik set: puanın elle denetimi için raporda
 
-    async def engine_scenario(self, http: httpx.AsyncClient, s: dict, assistant: str, orchestrator: bool,
+    async def engine_scenario(self, http: httpx.AsyncClient, s: dict, assistant: str, orchestrator: bool,  # noqa: FBT001 DZ2 taban (ADR-094)
                               context: int) -> dict:
         """Gerçek motor (AM3): alt görev kapalı ya da açık; aynı senaryo, aynı skill'ler, aynı puan."""
         async def respond_tool(name: str, args: dict) -> str:

@@ -110,7 +110,7 @@ def fill(text: str) -> str:
         source = DSN_USERS.get(dsn.group(1)) if dsn else None
         if source is None or source not in values:
             raise SystemExit(f"{key}: bağlantı dizesinin parola kaynağı bilinmiyor (env_secrets.py DSN_USERS)")
-        lines[i] = f"{key}={value.replace(PLACEHOLDER, values[source], 1)}{rest}" + ("\n" if line.endswith("\n") else "")
+        lines[i] = f"{key}={value.replace(PLACEHOLDER, values[source], 1)}{rest}" + ("\n" if line.endswith("\n") else "")  # noqa: E501 DZ2 taban (ADR-094)
     return "".join(lines)
 
 
@@ -148,7 +148,7 @@ def sync(example: str, current: str, compose: str = "") -> tuple[str, list[str]]
     return (current.rstrip("\n") + "\n" + added if added else current), found
 
 
-def main(argv: list[str]) -> int:
+def main(argv: list[str]) -> int:  # noqa: C901, PLR0915 DZ2 taban (ADR-094)
     env, example = HERE / ".env", HERE / ".env.example"
     command = argv[1] if len(argv) > 1 else ""
     if command == "init":
@@ -177,7 +177,7 @@ def main(argv: list[str]) -> int:
         return 0
     if command == "value":
         # Betikler için tek bir GİZLİ OLMAYAN anahtarın değeri (DP); sır adı reddedilir, değer basılmaz
-        key = argv[2] if len(argv) > 2 else ""
+        key = argv[2] if len(argv) > 2 else ""  # noqa: PLR2004 DZ2 taban (ADR-094)
         if not key or _SECRET_NAME.search(key) or key in missing_secrets(example.read_text(encoding="utf-8"), ""):
             print(f"HATA: {key or '?'} okunamaz (sır ya da ad yok)", file=sys.stderr)
             return 2
@@ -192,7 +192,7 @@ def main(argv: list[str]) -> int:
         print(raw)
         return 0
     if command == "report":
-        # Ön kontrol (DP): yalnızca okur, değer basmaz — eksik sır, yer tutucu, üretim sorunu, eksik ayar anahtarı adları
+        # Ön kontrol (DP): yalnızca okur, değer basmaz — eksik sır, yer tutucu, üretim sorunu, eksik ayar anahtarı adları  # noqa: E501 DZ2 taban (ADR-094)
         if not env.exists():
             print("  .env yok")
             return 1

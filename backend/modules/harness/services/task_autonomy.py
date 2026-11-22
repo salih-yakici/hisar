@@ -93,7 +93,7 @@ class TaskAutonomyService:
             limits = await uow.effective_limits()
             return await uow.tasks.full_autonomy(), bool(limits[Limit.TASK_FULL_AUTONOMY_ALLOWED])
 
-    async def set_full_autonomy(self, actor: Principal, on: bool) -> int:
+    async def set_full_autonomy(self, actor: Principal, on: bool) -> int:  # noqa: FBT001 DZ2 taban (ADR-094)
         """Yalnızca owner (§7.8 istisnası kurum kararıdır). Kapatınca kademe 4 görevler 3'e iner (sayısı döner)."""
         actor.require(Perm.TASK_FULL_AUTONOMY)
         async with self._scope(actor.tenant_id) as uow:

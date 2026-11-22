@@ -105,14 +105,14 @@ _RETURN = re.compile(r"^/[A-Za-z0-9\-._~/?=&%]*$")
 def safe_return(path: str | None) -> str:
     """Akış sonrası dönülecek portal yolu: yalnızca göreli yol (açık yönlendirme yok)."""
     value = (path or "").strip()
-    if not value or not _RETURN.fullmatch(value) or value.startswith("//") or len(value) > 300:
+    if not value or not _RETURN.fullmatch(value) or value.startswith("//") or len(value) > 300:  # noqa: PLR2004 DZ2 taban (ADR-094)
         return "/"
     return value
 
 
 def clean_scopes(raw: list[str] | tuple[str, ...] | None) -> tuple[str, ...]:
     scopes = tuple(dict.fromkeys(s.strip() for s in (raw or ()) if s and s.strip()))
-    if len(scopes) > SCOPES_MAX or any(len(s) > 200 or not re.fullmatch(r"[\x21\x23-\x5b\x5d-\x7e]+", s)
+    if len(scopes) > SCOPES_MAX or any(len(s) > 200 or not re.fullmatch(r"[\x21\x23-\x5b\x5d-\x7e]+", s)  # noqa: PLR2004 DZ2 taban (ADR-094)
                                        for s in scopes):
         raise AppError("validation_error", 422, "Kapsamlar geçersiz")
     return scopes

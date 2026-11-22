@@ -3,7 +3,7 @@
 (MODEL_BACKEND≠vllm ya da adres yok) boş liste yazılır. Prometheus dosyayı kendiliğinden yeniden okur.
 
 Çalıştır: make gpu-targets (make up-mon da çağırır). Değer basılmaz; yalnızca hedef sayısı.
-"""
+"""  # noqa: E501 DZ2 taban (ADR-094)
 import sys
 import tomllib
 from pathlib import Path

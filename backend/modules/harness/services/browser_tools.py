@@ -30,7 +30,7 @@ class BrowserToolError(Exception):
 class ScopedBrowser:
     """Aynı tarayıcı oturumunun kapsamlı görünümü (AM3). Yazan araçlar `write` ise görünür."""
 
-    def __init__(self, browser: BrowserTools, write: bool) -> None:
+    def __init__(self, browser: BrowserTools, write: bool) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
         self._browser, self._write = browser, write
 
     def tools(self) -> dict[str, dict]:
@@ -49,7 +49,7 @@ class ScopedBrowser:
 class BrowserTools:
     def __init__(self, sandbox: Sandbox, mcp: BrowserMcp, tenant_id: UUID, limits: dict[str, int],
                  concurrency: int, domains: tuple[str, ...], result_chars: int, steps_max: int,
-                 write: bool = True) -> None:
+                 write: bool = True) -> None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         """`write`: bu çalıştırmada yazma mümkün mü (kanal / kademe); değilse yazan araçlar verilmez."""
         self._sandbox, self._mcp, self._tenant = sandbox, mcp, tenant_id
         self._limits, self._concurrency, self._domains = limits, concurrency, domains
@@ -88,7 +88,7 @@ class BrowserTools:
             text = text[:self._chars] + "\n(kısaltıldı: sayfa uzun; browser_snapshot'a target vererek bir bölümü iste)"
         return text or "Sonuç boş."
 
-    def scoped(self, write: bool) -> ScopedBrowser:
+    def scoped(self, write: bool) -> ScopedBrowser:  # noqa: FBT001 DZ2 taban (ADR-094)
         """Alt görevin ya da orkestratörün görünümü (AM3): aynı oturum, araçlar kapsama göre."""
         return ScopedBrowser(self, write)
 
@@ -116,7 +116,7 @@ class BrowserTools:
         log.info("agent.browser_opened", extra={"domains": len(self._domains), "resumed": opened.resumed})
         return self._endpoint
 
-    async def finish(self, keep: bool = False) -> None:
+    async def finish(self, keep: bool = False) -> None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         """Koşu bitince oturum kapanır (pod silinir; tarayıcı durumu gider). `keep`: koşu onayda durdu — konuşmaya
         bağlı tarayıcı süresi (sandbox oturum ömrü) dolana kadar açık kalır, karar gelince aynı sayfadan sürer."""
         if self._session is not None and not (keep and self.key):

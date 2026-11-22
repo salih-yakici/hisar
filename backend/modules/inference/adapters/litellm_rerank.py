@@ -27,7 +27,7 @@ class LiteLLMRerank:
             )
         except httpx.HTTPError as exc:
             raise RerankUnavailable(type(exc).__name__) from None
-        if response.status_code >= 400:
+        if response.status_code >= 400:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise RerankUnavailable(f"HTTP {response.status_code}")
         scores: list[float | None] = [None] * len(documents)
         try:

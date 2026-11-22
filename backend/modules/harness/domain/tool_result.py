@@ -22,7 +22,7 @@ class ToolOutcome:
     count: int | None = None    # tanınan liste uzunluğu (ör. Jira kayıt sayısı)
 
 
-def classify(text: str, failed: bool = False) -> ToolOutcome:
+def classify(text: str, failed: bool = False) -> ToolOutcome:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
     if failed:
         return ToolOutcome("error")
     stripped = (text or "").strip()
@@ -57,7 +57,7 @@ def _list_length(value: object, depth: int) -> int | None:
     """Bilinen liste alanı (issues, results…) ya da üst düzey liste → uzunluk; tanınmazsa None."""
     if isinstance(value, list):
         return len(value)
-    if not isinstance(value, dict) or depth > 3:
+    if not isinstance(value, dict) or depth > 3:  # noqa: PLR2004 DZ2 taban (ADR-094)
         return None
     for key in _LIST_KEYS:
         if key in value:

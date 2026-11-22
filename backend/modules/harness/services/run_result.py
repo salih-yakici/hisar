@@ -29,7 +29,7 @@ log = logging.getLogger("hisar.agent")
 DELEGATE_ANSWER_MAX = 6000          # alt asistan cevabının üst asistana giden kısmı (karakter)
 
 
-class EmptyAnswer(AppError):
+class EmptyAnswer(AppError):  # noqa: N818 DZ2 taban (ADR-094)
     """Model denemelere ve yedeğe rağmen cevap üretmedi (ADR-050). Koşu izi kayda geçsin diye sonucu taşır."""
 
     def __init__(self, result: AgentResult) -> None:
@@ -132,7 +132,7 @@ def finish(exc: BaseException | None, result: AgentResult | None) -> str:
 
 
 async def finish_answer(result: AgentResult, answer: str, assistant: AssistantDefinition, sources: list,
-                        collections: tuple[uuid.UUID, ...], attached: bool, caller: CallerKey,
+                        collections: tuple[uuid.UUID, ...], attached: bool, caller: CallerKey,  # noqa: FBT001 DZ2 taban (ADR-094)
                         library: Library) -> AgentResult:
     """Cevabın son hâli: atıf onarımı, kaynak koruması (dayanak yoksa sabit "bulunamadı"), boş cevapta dürüst hata
     (ADR-050)."""
@@ -151,7 +151,7 @@ async def finish_answer(result: AgentResult, answer: str, assistant: AssistantDe
         if caller.is_portal_chat:     # aranan koleksiyonların adı: yalnızca portal kullanıcısına (zaten görür)
             try:
                 result.searched_collections = await library.collection_names(caller.tenant_id, collections)
-            except Exception:  # noqa: BLE001 — ad yoksa cevap yine gider
+            except Exception:
                 log.warning("agent.collection_names_failed", exc_info=True)
         log.info("agent.ungrounded_answer_replaced", extra={"collections": len(collections)})
     if not result.answer.strip() and result.pending_action is None and not result.files:

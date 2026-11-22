@@ -22,7 +22,7 @@ class LiteLLMEmbeddings:
             )
         except httpx.HTTPError as exc:
             raise EmbeddingUnavailable(type(exc).__name__) from None
-        if response.status_code >= 400:
+        if response.status_code >= 400:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise EmbeddingUnavailable(f"HTTP {response.status_code}")
         data = sorted(response.json()["data"], key=lambda d: d["index"])
         vectors = [d["embedding"] for d in data]

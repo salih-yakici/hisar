@@ -22,7 +22,7 @@ def normalize_company_name(raw: str) -> str:
     name = " ".join(unicodedata.normalize("NFKC", raw).split())
     if any(unicodedata.category(c) in ("Cc", "Cf", "Cs", "Co") for c in name):
         raise ValueError("kontrol karakteri")
-    if not 2 <= len(name) <= 120:
+    if not 2 <= len(name) <= 120:  # noqa: PLR2004 DZ2 taban (ADR-094)
         raise ValueError("uzunluk")
     return name
 

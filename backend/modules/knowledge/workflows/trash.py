@@ -23,7 +23,7 @@ class DeletedDocumentPurge:
                 days = await self._limits.get(tenant_id, Limit.DELETED_RETENTION_DAYS)
                 async with self._scope(tenant_id) as jobs:
                     purged += await jobs.purge_deleted(days)
-            except Exception:  # noqa: BLE001 — bir kiracının hatası diğerlerini durdurmaz
+            except Exception:
                 log.warning("sweeper.trash_failed", extra={"tenant_id": str(tenant_id)}, exc_info=True)
         if purged:
             log.info("sweeper.trash", extra={"purged_documents": purged})

@@ -39,7 +39,7 @@ def _use_credentials(engine: Engine, creds: DbCredentials) -> None:
     creds.start()
 
     @event.listens_for(engine, "do_connect")
-    def _connect(dialect, conn_rec, cargs, cparams):  # noqa: ANN001, ANN202
+    def _connect(dialect, conn_rec, cargs, cparams):
         cparams["user"], cparams["password"] = creds.current()
         try:
             return dialect.connect(*cargs, **cparams)

@@ -91,7 +91,7 @@ def modules_of(files: set[Path], owners: dict[str, str]) -> set[str]:
     for f in files:
         rel = f.relative_to(BACKEND)
         text = f.read_text(encoding="utf-8")
-        if rel.parts[0] == "modules" and len(rel.parts) > 2 and rel.parts[2] in DATA_LAYERS and DB_USE.search(text):
+        if rel.parts[0] == "modules" and len(rel.parts) > 2 and rel.parts[2] in DATA_LAYERS and DB_USE.search(text):  # noqa: PLR2004 DZ2 taban (ADR-094)
             used.add(rel.parts[1])
         tables = {t for t in SQL.findall(text) if t in owners} | DYNAMIC_SQL.get(str(rel), set())
         used |= {owners[t] for t in tables}

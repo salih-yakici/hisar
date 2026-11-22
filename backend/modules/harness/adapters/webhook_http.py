@@ -14,7 +14,7 @@ class HttpWebhookSender:
             r = await self._client.post(url, content=body, headers=headers)
         except httpx.HTTPError as exc:
             return False, type(exc).__name__
-        if 200 <= r.status_code < 300:
+        if 200 <= r.status_code < 300:  # noqa: PLR2004 DZ2 taban (ADR-094)
             return True, None
         return False, f"HTTP {r.status_code}"
 

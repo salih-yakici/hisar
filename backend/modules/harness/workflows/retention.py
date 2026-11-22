@@ -121,7 +121,7 @@ class HarnessRetention:
                     purged += await store.purge_task_auto_writes()
                     purged += await store.purge_agent_checkpoints()
                     purged += await store.purge_expired_memory()
-            except Exception:  # noqa: BLE001 — bir kiracının hatası diğerlerini durdurmaz
+            except Exception:
                 log.warning("harness.retention_failed", extra={"tenant_id": str(tenant_id)}, exc_info=True)
         if purged:
             log.info("harness.retention", extra={"purged": purged})

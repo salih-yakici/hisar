@@ -5,7 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "evals" / "assistants"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "evals"))
 
-from run_eval import score  # noqa: E402
+from run_eval import score
 
 SRC = [{"n": 1, "heading_path": ["İzin Yönetmeliği", "Madde 2 — Yıllık ücretli izin süreleri"]},
        {"n": 2, "heading_path": ["Madde 5 — Mazeret izinleri"]}]

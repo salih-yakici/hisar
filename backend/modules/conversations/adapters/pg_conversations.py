@@ -47,7 +47,7 @@ class PgConversationRepository:
              ORDER BY c.updated_at DESC LIMIT :n"""), params)
         return [_conversation(r) for r in rows]
 
-    async def get(self, user_id: UUID, conversation_id: UUID, lock: bool = False) -> Conversation | None:
+    async def get(self, user_id: UUID, conversation_id: UUID, lock: bool = False) -> Conversation | None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         row = (await self._s.execute(text(f"""
             SELECT {_COLUMNS} FROM conversations WHERE tenant_id = :t AND user_id = :u AND id = :id
             {"FOR UPDATE" if lock else ""}"""), {"t": self._t, "u": user_id, "id": conversation_id})).first()

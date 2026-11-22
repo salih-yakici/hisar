@@ -21,7 +21,7 @@ class IdempotencyRetention:
             try:
                 async with self._scope(tenant_id) as uow:
                     purged += await uow.idempotency.purge_expired()
-            except Exception:  # noqa: BLE001
+            except Exception:
                 log.warning("idempotency.purge_failed", extra={"tenant_id": str(tenant_id)}, exc_info=True)
         if purged:
             log.info("idempotency.purged", extra={"keys": purged})

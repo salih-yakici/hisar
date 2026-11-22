@@ -38,7 +38,7 @@ class BodyLimitMiddleware:
             await _reject(send)
 
 
-class _TooLarge(Exception):
+class _TooLarge(Exception):  # noqa: N818 DZ2 taban (ADR-094)
     pass
 
 

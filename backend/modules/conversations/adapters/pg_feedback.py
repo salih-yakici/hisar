@@ -25,7 +25,7 @@ _BUILTIN_SCOPE = {DOCUMENT_SLUG: "f.assistant_id IS NULL AND f.collection_id IS 
                   GENERAL_SLUG: "f.assistant_id IS NULL AND f.collection_id IS NULL"}
 
 
-def _slug_of(assistant_id: UUID | None, in_collection: bool, slugs: Mapping[UUID, str]) -> str:
+def _slug_of(assistant_id: UUID | None, in_collection: bool, slugs: Mapping[UUID, str]) -> str:  # noqa: FBT001 DZ2 taban (ADR-094)
     return (slugs.get(assistant_id) if assistant_id else None) or (DOCUMENT_SLUG if in_collection else GENERAL_SLUG)
 
 

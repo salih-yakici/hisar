@@ -55,7 +55,7 @@ class LiteLLMAdmin:
         if self._models:
             body["models"] = self._models.customer_names()
         r = await self._request("POST", "/team/new", json=body)
-        if r.status_code != 200:
+        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError(*_UNAVAILABLE)
         return r.json()["team_id"]
 
@@ -89,7 +89,7 @@ class LiteLLMAdmin:
 
     async def _find_team(self, tenant_id: UUID) -> str | None:
         r = await self._request("GET", "/team/list")
-        if r.status_code != 200:
+        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError(*_UNAVAILABLE)
         return next((t["team_id"] for t in r.json()
                      if (t.get("metadata") or {}).get("tenant_id") == str(tenant_id)), None)
@@ -166,7 +166,7 @@ class LiteLLMAdmin:
             "key_alias": SYSTEM_INGEST_ALIAS, "models": [self._embedding_name()],
             "metadata": {"purpose": "system-ingest"},
         })
-        if r.status_code == 400 and "already exists" in r.text:
+        if r.status_code == 400 and "already exists" in r.text:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError("key_name_taken", 409, f"{SYSTEM_INGEST_ALIAS} zaten var; döndürmek için önce eskisini sil")
         await self._ok(r)
         return r.json()["key"]
@@ -178,14 +178,14 @@ class LiteLLMAdmin:
             "max_budget": max_budget, "rpm_limit": rpm_limit,
             "metadata": {"tenant_id": str(tenant_id)},      # yalnızca raporlama; bağ team_id (Z9)
         })
-        if r.status_code == 400 and "already exists" in r.text:
+        if r.status_code == 400 and "already exists" in r.text:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError("key_name_taken", 409, "Bu adla bir anahtar zaten var")
         await self._ok(r)
         body = r.json()
         return _key(body), body["key"]
 
     async def create_chat_key(self, team_id: str, tenant_id: UUID, slug: str, groups: tuple[str, ...],
-                              ttl_s: int, user: str | None = None, manager: bool = False,
+                              ttl_s: int, user: str | None = None, manager: bool = False,  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
                               task_id: UUID | None = None, task_level: int = 0, tpm_limit: int = 0,
                               max_budget: float | None = None,
                               purpose: str = PORTAL_CHAT_PURPOSE) -> tuple[str, str]:
@@ -229,7 +229,7 @@ class LiteLLMAdmin:
                            purpose=meta.get("purpose"))
 
     async def create_embed_key(self, team_id: str, tenant_id: UUID, slug: str, assistant_slug: str,
-                               groups: tuple[str, ...], restricted: bool, ttl_s: int) -> tuple[str, str]:
+                               groups: tuple[str, ...], restricted: bool, ttl_s: int) -> tuple[str, str]:  # noqa: FBT001 DZ2 taban (ADR-094)
         r = await self._request("POST", "/key/generate", json={
             "team_id": team_id, "duration": f"{ttl_s}s",
             "key_alias": f"{slug}/gomme-{assistant_slug}-{secrets.token_hex(4)}",
@@ -245,5 +245,5 @@ class LiteLLMAdmin:
 
     @staticmethod
     async def _ok(r: httpx.Response) -> None:
-        if r.status_code != 200:
+        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError(*_UNAVAILABLE)

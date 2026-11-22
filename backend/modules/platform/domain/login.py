@@ -78,6 +78,7 @@ def safe_next(path: str | None) -> str:
     """Yalnızca göreli yol: açık yönlendirme yok (docs/03)."""
     if not path or not path.startswith("/") or path.startswith("//") or "\\" in path:
         return DEFAULT_NEXT
-    if any(ord(c) < 0x20 or ord(c) == 0x7F for c in path) or "://" in path:   # kontrol karakterleri (Ö8)
+    # kontrol karakterleri (Ö8)
+    if any(ord(c) < 0x20 or ord(c) == 0x7F for c in path) or "://" in path:  # noqa: PLR2004 DZ2 taban (ADR-094)
         return DEFAULT_NEXT
     return path

@@ -121,6 +121,6 @@ class DesignRetention:
                     await self._objects.delete([key])
                     await self._candidates.drop(tenant_id, candidate_id)
                     purged += 1
-            except Exception:  # noqa: BLE001 — bir kiracının hatası diğerlerini durdurmaz
+            except Exception:
                 log.warning("voice.design_retention_failed", extra={"tenant_id": str(tenant_id)}, exc_info=True)
         return purged

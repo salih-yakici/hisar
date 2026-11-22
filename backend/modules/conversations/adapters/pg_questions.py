@@ -24,7 +24,7 @@ class PgQuestionInsightRepository:
     async def enabled(self) -> bool:
         return (await self.setting())[0]
 
-    async def set_enabled(self, enabled: bool, actor: str) -> None:
+    async def set_enabled(self, enabled: bool, actor: str) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
         """Kapatınca saklanan sorular ve konular hemen silinir; açınca yeni tuz (eski sayımlarla bağ kurulmaz)."""
         await self._s.execute(text("""
             INSERT INTO question_insights (tenant_id, enabled, salt, changed_by, changed_at)
@@ -37,7 +37,7 @@ class PgQuestionInsightRepository:
             await self._s.execute(text("DELETE FROM assistant_questions WHERE tenant_id = :t"), {"t": self._t})
             await self._s.execute(text("DELETE FROM question_topics WHERE tenant_id = :t"), {"t": self._t})
 
-    async def capture(self, assistant_slug: str, person: str, question: str, not_found: bool) -> None:
+    async def capture(self, assistant_slug: str, person: str, question: str, not_found: bool) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
         await self._s.execute(text("""
             INSERT INTO assistant_questions (tenant_id, assistant_slug, person, question, not_found)
             VALUES (:t, :a, :p, :q, :nf)"""),

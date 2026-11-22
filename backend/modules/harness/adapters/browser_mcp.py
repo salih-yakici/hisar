@@ -31,7 +31,7 @@ class HttpBrowserMcp:
                 sid = session_id()
         except asyncio.CancelledError:
             raise
-        except Exception as exc:  # noqa: BLE001 — taşıma / protokol hatası: tarayıcıya ulaşılamadı
+        except Exception as exc:
             log.warning("agent.browser_unreachable", extra={"error": type(exc).__name__})
             raise AppError(*_UNAVAILABLE) from exc
         if not sid:
@@ -45,7 +45,7 @@ class HttpBrowserMcp:
                 result = await session.call_tool(tool, arguments)
         except asyncio.CancelledError:
             raise
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             log.warning("agent.browser_unreachable", extra={"error": type(exc).__name__})
             raise AppError(*_UNAVAILABLE) from exc
         text = "\n".join(c.text for c in result.content if isinstance(c, TextContent))

@@ -119,12 +119,12 @@ class AgentEngine:
         self._calculator, self._autonomy, self._stores = calculator, autonomy, stores
         self._members = members
 
-    async def run(self, ctx: RunContext, assistant: AssistantDefinition, messages: list[dict],
+    async def run(self, ctx: RunContext, assistant: AssistantDefinition, messages: list[dict],  # noqa: C901, PLR0915 DZ2 taban (ADR-094)
                   collections: tuple[uuid.UUID, ...], max_tokens: int | None, sink=None,
                   attachments: list[Attachment] | None = None, write: Decision = "deny",
                   action: ApprovalDecision | None = None, depth: int = 0, chain: tuple[str, ...] = (),
                   deadline: float | None = None, scope: ApprovalScope | None = None,
-                  result: AgentResult | None = None, resuming: bool = False,
+                  result: AgentResult | None = None, resuming: bool = False,  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
                   shared: SharedSessions | None = None, response_format: Any = None) -> AgentResult:
         """Alt asistan çalıştırması (ADR-047, ADR-054; H20 adım 5): `depth` zincirdeki yeri, `chain` üstteki
         asistanlar (döngü), `deadline` zincirin ortak süresi (monotonic), `scope` kökün onay kapsamı (bekleyen işlem
@@ -303,7 +303,7 @@ class AgentEngine:
                                      fallback=fallback, on_event=partial(trace_event, result),
                                      proposed=lambda: result.pending_action is not None, now=self._now)
 
-        def execute(name: str, confirmed: bool = False):
+        def execute(name: str, confirmed: bool = False):  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
             async def call(args: dict) -> str:
                 return await toolbox.run(name, args, confirmed=confirmed)
             return call

@@ -53,7 +53,7 @@ class KeycloakOIDC:
         self._jwks: jwt.PyJWKSet | None = None
         self._jwks_fetched_at = 0.0
 
-    def authorization_url(self, login: LoginState, register: bool, lang: str = "tr",
+    def authorization_url(self, login: LoginState, register: bool, lang: str = "tr",  # noqa: FBT001 DZ2 taban (ADR-094)
                           login_hint: str | None = None, idp_hint: str | None = None) -> str:
         params = {
             "client_id": self._client_id,
@@ -111,9 +111,10 @@ class KeycloakOIDC:
             "code_verifier": login.code_verifier,
             **(await self._client_auth()),
         })
-        if r.status_code == 400:      # invalid_grant: kod kullanılmış/süresi geçmiş/verifier yanlış
+        # invalid_grant: kod kullanılmış/süresi geçmiş/verifier yanlış
+        if r.status_code == 400:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError(*_INVALID)
-        if r.status_code != 200:
+        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError(*_UNAVAILABLE)
         body = r.json()
         id_token = body.get("id_token", "")
@@ -150,7 +151,7 @@ class KeycloakOIDC:
                                     **(await self._client_auth())})
         if r.status_code in (400, 401):       # invalid_grant: oturum kapandı, kullanıcı çıkarıldı / devre dışı
             raise AppError(*_SESSION_ENDED)
-        if r.status_code != 200:
+        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError(*_UNAVAILABLE)
         body = r.json()
         access = body.get("access_token", "")
@@ -202,7 +203,7 @@ class KeycloakOIDC:
             r = await self._client.get(f"{self._oidc_internal}/certs")
         except httpx.HTTPError as exc:
             raise AppError(*_UNAVAILABLE) from exc
-        if r.status_code != 200:
+        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError(*_UNAVAILABLE)
         return jwt.PyJWKSet.from_dict(r.json())
 

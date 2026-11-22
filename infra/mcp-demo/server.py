@@ -86,7 +86,7 @@ TOOLS = [
 ]
 
 
-def handle(msg: dict, genis: bool = False) -> dict | None:
+def handle(msg: dict, genis: bool = False) -> dict | None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
     method, mid = msg.get("method"), msg.get("id")
     if mid is None:                                      # bildirim (notifications/initialized)
         return None
@@ -166,7 +166,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("X-API-Key") != "demo-anahtar":
             return self._send(401, {"hata": "geçersiz anahtar"})
         parts = path.strip("/").split("/")
-        if method == "GET" and len(parts) == 3 and parts[1] == "izin":
+        if method == "GET" and len(parts) == 3 and parts[1] == "izin":  # noqa: PLR2004 DZ2 taban (ADR-094)
             gun = BAKIYE.get(parts[2])
             if gun is None:
                 return self._send(404, {"hata": "personel bulunamadı"})
@@ -178,7 +178,7 @@ class Handler(BaseHTTPRequestHandler):
             talep = {"id": str(len(TALEPLER) + 1), "durum": "onay bekliyor", **body}
             TALEPLER.append(talep)
             return self._send(201, talep)
-        if method == "DELETE" and len(parts) == 3 and parts[1] == "talepler":
+        if method == "DELETE" and len(parts) == 3 and parts[1] == "talepler":  # noqa: PLR2004 DZ2 taban (ADR-094)
             return self._send(200, {"silindi": parts[2]})
         return self._send(404, {"hata": "yok"})
 

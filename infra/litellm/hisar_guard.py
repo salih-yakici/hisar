@@ -135,7 +135,8 @@ class HisarGuard(CustomGuardrail):
             messages = [{"role": "user", "content": question or "-"}, {"role": "assistant", "content": answer}]
         try:
             raw = await self._classify(messages)
-        except Exception as exc:                        # K2: model düşerse istek geçer, desen katmanı çalışır
+        # K2: model düşerse istek geçer, desen katmanı çalışır
+        except Exception as exc:  # noqa: BLE001 DZ2 taban (ADR-094)
             log.warning(json.dumps({"event": "guard.unavailable", "side": input_type, "reason": type(exc).__name__,
                                     **_who(request_data)}))
             return inputs

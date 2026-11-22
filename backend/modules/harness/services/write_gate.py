@@ -59,7 +59,7 @@ def needs_plan_approval(request: ToolCallRequest, run: ToolRun) -> bool:
     """Asistan ayarı açık, bu kanalda onay mümkün ve bu koşunun ilk planı (ilerleme güncellemeleri sorulmaz)."""
     ctx = _ctx(request)
     if not run.assistant.plan_approval or not ctx.approvals_ready or run.pending is None or run.thread is None \
-            or (ctx.channel == "task" and ctx.caller.task_level >= 3):
+            or (ctx.channel == "task" and ctx.caller.task_level >= 3):  # noqa: PLR2004 DZ2 taban (ADR-094)
         return False
     this = request.tool_call.get("id")
     return not any(isinstance(m, AIMessage) and any(c["name"] == PLAN_TOOL and c.get("id") != this
@@ -74,7 +74,7 @@ class WriteGate(AgentMiddleware):
         super().__init__()
         self._run, self._rules, self._confirmed = run, rules, confirmed
 
-    async def awrap_tool_call(self, request: ToolCallRequest, handler: Handler) -> Any:
+    async def awrap_tool_call(self, request: ToolCallRequest, handler: Handler) -> Any:  # noqa: C901 DZ2 taban (ADR-094)
         run, binding = self._run, self._run.binding(request)
         if request.tool_call["name"] == PLAN_TOOL and needs_plan_approval(request, run):
             return await self._card_approval(PLAN_BINDING, request, handler)

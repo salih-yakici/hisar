@@ -54,7 +54,7 @@ class DbTaskAutonomy:
                 "run": str(run_id)}, "system")
         return write_id
 
-    async def finish(self, tenant_id: UUID, task_id: UUID, write_id: UUID, ok: bool, failures_to_lower: int) -> bool:
+    async def finish(self, tenant_id: UUID, task_id: UUID, write_id: UUID, ok: bool, failures_to_lower: int) -> bool:  # noqa: FBT001 DZ2 taban (ADR-094)
         """Sonuç yazılır; başarısızsa son 24 saatteki başarısız otomatik yazma sınıra ulaştıysa görev bir kademe iner
         (4 → 3, 3 → 2; neden + kademe geçmişi + denetim + sahibine bildirim). İndiyse True."""
         async with tenant_session(self._sessions, tenant_id) as s:
@@ -70,7 +70,7 @@ class DbTaskAutonomy:
             row = (await s.execute(text("""
                 SELECT level, owner_subject FROM agent_tasks WHERE tenant_id = :t AND id = :i FOR UPDATE"""),
                 {"t": tenant_id, "i": task_id})).first()
-            if row is None or row.level < 3:       # zaten inmiş
+            if row is None or row.level < 3:       # zaten inmiş  # noqa: PLR2004 DZ2 taban (ADR-094)
                 return False
             owner = row.owner_subject
             await s.execute(text("""

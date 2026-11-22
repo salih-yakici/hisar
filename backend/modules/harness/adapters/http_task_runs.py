@@ -22,7 +22,7 @@ class HttpTaskRuns:
         except httpx.HTTPError as exc:
             raise AppError("assistant_unavailable", 502, f"Asistan servisine ulaşılamadı: {type(exc).__name__}") \
                 from None
-        if r.status_code != 202:
+        if r.status_code != 202:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise _error(r.status_code, _json(r))
         return UUID(r.json()["id"])
 

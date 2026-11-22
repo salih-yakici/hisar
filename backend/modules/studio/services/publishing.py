@@ -247,7 +247,7 @@ class AssistantPublishingService:
             return await uow.publish_rules.get(), await uow.approvals.rules()
 
     async def save_publish_rules(self, actor: Principal, min_eval_score: int | None,
-                                 require_eval: bool, flags: dict[str, bool] | None = None,
+                                 require_eval: bool, flags: dict[str, bool] | None = None,  # noqa: FBT001 DZ2 taban (ADR-094)
                                  approved: ChangeRequest | None = None) -> tuple[PublishRules, ApprovalRules]:
         """Dört göz bayrakları (ADR-052) platformun onay sözleşmesinde; açmak için kurumda en az iki owner/admin olmalı
         (sözleşme denetler). Herhangi bir bayrak açıkken kuralların kendisini değiştirmek de onaya gider (tek yönetici

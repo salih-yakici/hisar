@@ -49,7 +49,7 @@ def session(domains):
 
 
 def run(sid, code):
-    r = c.post(f"/v1/sessions/{sid}/exec", json={"tenant_id": T, "argv": ["python", "-c", code], "timeout_s": 20}).json()
+    r = c.post(f"/v1/sessions/{sid}/exec", json={"tenant_id": T, "argv": ["python", "-c", code], "timeout_s": 20}).json()  # noqa: E501 DZ2 taban (ADR-094)
     return r["exit_code"], (r["stdout"] + r["stderr"]).strip().splitlines()[-1:] or [""]
 
 

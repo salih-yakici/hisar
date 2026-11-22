@@ -138,7 +138,7 @@ class LongMemory:
         try:
             mine = await self._search(user_namespace(self.tenant, self.user, self.slug), query) if self.user_on else []
             shared = await self._search(assistant_namespace(self.tenant, self.slug), query) if self.assistant_on else []
-        except Exception:  # noqa: BLE001 — gömme ya da veritabanı: bu koşu belleksiz sürer
+        except Exception:
             log.warning("agent.memory_recall_failed", exc_info=True)
             return ""
         if not mine and not shared:
@@ -162,7 +162,7 @@ class LongMemory:
                 return f"Araç başarısız: bellek dolu (en çok {self.items_max} not). Kullanıcı Belleğim'den silebilir."
             await self.store.aput(namespace, key, {"note": note, "assistant": self.assistant_name},
                                    ttl=self.ttl_minutes)
-        except Exception:  # noqa: BLE001 — bellek yazılamadı diye cevap düşmez, model dürüstçe söyler
+        except Exception:
             log.warning("agent.memory_write_failed", exc_info=True)
             await self._step(step, note, False)
             return "Araç başarısız: not kaydedilemedi. Kullanıcıya kaydedilemediğini söyle."
@@ -170,7 +170,7 @@ class LongMemory:
         log.info("agent.tool", extra={"tool": step, "ok": True})
         return "Kaydedildi."
 
-    async def _step(self, step: str, note: str, ok: bool) -> None:
+    async def _step(self, step: str, note: str, ok: bool) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
         if self.add_step is not None:
             await self.add_step(Step(step, {"note": note}, ok, None if ok else "failed"))
 
@@ -246,7 +246,7 @@ async def open_memory(ctx: Any, assistant: Any, limits: Any, stores: Any, embed:
             return None
         store = await stores(tenant, memory_index(embed))
         off = await store.aget(settings_namespace(tenant, caller.user), SETTINGS_KEY)
-    except Exception:  # noqa: BLE001 — bellek yoksa koşu sürer
+    except Exception:
         log.warning("agent.memory_open_failed", exc_info=True)
         return None
     user_on = assistant.user_memory and not (off is not None and (off.value or {}).get("off"))
@@ -281,7 +281,7 @@ async def _task_memory(ctx: Any, assistant: Any, limits: Any, stores: Any) -> Lo
         return None
     try:
         store = await stores(tenant)
-    except Exception:  # noqa: BLE001 — bellek yoksa koşu sürer
+    except Exception:
         log.warning("agent.memory_open_failed", exc_info=True)
         return None
     return LongMemory(store, tenant, ctx.caller.user or "", assistant.slug, False, False, False, 0,

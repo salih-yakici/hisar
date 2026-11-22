@@ -46,5 +46,5 @@ class DbTaskNotices:
                     return
                 await jobs.enqueue(notify_job(
                     run.tenant_id, Notice.TASK_RUN, f"{run.task_id}:{run.id}:{outcome}:{row.owner_subject}"))
-        except Exception:  # noqa: BLE001 — bildirim koşuyu bozmaz; ayrıntı logda
+        except Exception:
             log.warning("task.notify_enqueue_failed", exc_info=True)

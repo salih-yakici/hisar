@@ -35,7 +35,7 @@ class SandboxObjectSweep:
                         f"generated/{tenant_id}/", timedelta(days=limits[Limit.SANDBOX_OUTPUT_RETENTION_DAYS]))]
                 await self._objects.delete(doomed)
                 deleted += len(doomed)
-            except Exception:  # noqa: BLE001 — bir kiracının hatası diğerlerini durdurmaz
+            except Exception:
                 log.warning("sandbox.sweep_failed", extra={"tenant_id": str(tenant_id)}, exc_info=True)
         if deleted:
             log.info("sandbox.swept", extra={"objects": deleted})

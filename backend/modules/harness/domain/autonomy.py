@@ -63,7 +63,7 @@ class FullThresholds:
 
 
 def check(tools: list[AutoTool], facts: EvalFacts | None, limits: Thresholds, now: datetime,
-          full: bool = False) -> list[GateCheck]:
+          full: bool = False) -> list[GateCheck]:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
     """Kapının satırları (portal listesi ve tetikteki denetim aynı). `full`: kademe 4 — araçlar kuraldan değil
     asistanın onaylı yazma listesinden (her biri için soru ve kullanıcı kimliği)."""
     if full:
@@ -95,10 +95,10 @@ def check(tools: list[AutoTool], facts: EvalFacts | None, limits: Thresholds, no
     return out
 
 
-def check_full(history: History, limits: FullThresholds, org_on: bool, platform_on: bool,
+def check_full(history: History, limits: FullThresholds, org_on: bool, platform_on: bool,  # noqa: FBT001 DZ2 taban (ADR-094)
                now: datetime) -> list[GateCheck]:
     """Kademe 4'ün ek satırları: kademe 3'teki gerçek geçmiş ve kurumun izni."""
-    if history.level < 3 or history.since is None:
+    if history.level < 3 or history.since is None:  # noqa: PLR2004 DZ2 taban (ADR-094)
         past = GateCheck("history", False, "Görev kademe 3'te değil")
     else:
         days = (now - history.since).days

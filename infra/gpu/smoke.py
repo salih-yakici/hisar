@@ -112,7 +112,7 @@ def test_embedding(port: int, name: str) -> None:
         texts = ["Yıllık izin süresi on dört gündür.", "Çalışanın yıllık izni kaç gün?", "Borsa bugün düştü."]
         out, dt = call(port, "/v1/embeddings", {"model": name, "input": texts})
         v = [d["embedding"] for d in out["data"]]
-        assert len(v[0]) == 1024, f"boyut {len(v[0])} (pgvector 1024 bekler)"
+        assert len(v[0]) == 1024, f"boyut {len(v[0])} (pgvector 1024 bekler)"  # noqa: PLR2004 DZ2 taban (ADR-094)
         cos = lambda a, b: sum(x * y for x, y in zip(a, b, strict=True)) / (math.hypot(*a) * math.hypot(*b))  # noqa: E731
         near, far = cos(v[0], v[1]), cos(v[0], v[2])
         assert near > far, f"benzerlik sırası yanlış ({near:.3f} ≤ {far:.3f})"
@@ -166,7 +166,7 @@ def speak(port: int, name: str) -> tuple[bytes, float]:
 def test_speech(port: int, name: str) -> None:
     def audio():
         wav, dt = speak(port, name)
-        assert wav[:4] == b"RIFF" and len(wav) > 16_000, f"WAV değil ya da boş ({len(wav)} bayt)"
+        assert wav[:4] == b"RIFF" and len(wav) > 16_000, f"WAV değil ya da boş ({len(wav)} bayt)"  # noqa: PLR2004 DZ2 taban (ADR-094)
         return f"{dt:.2f} sn, {len(wav) // 1024} KB WAV"
 
     check(name, "seslendirme", audio)

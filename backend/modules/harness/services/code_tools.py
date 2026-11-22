@@ -177,7 +177,7 @@ class CodeTools:
         """Kalıcı alan: önceki turun çıktıları previous/ altına (geri yüklemedeki düzen). Hata cevabı bozmaz."""
         try:
             return (await self._sandbox.exec(self._t, session, ["bash", "-c", ROTATE_SCRIPT], 60)).exit_code == 0
-        except Exception:  # noqa: BLE001
+        except Exception:
             log.warning("agent.workspace_restore_failed", exc_info=True)
             return False
 
@@ -185,7 +185,7 @@ class CodeTools:
         """Geçici oturum: teslim klasörü output/ açılır. Hata cevabı bozmaz (model klasörü kendisi de açabilir)."""
         try:
             await self._sandbox.exec(self._t, session, PREPARE_ARGV, 15)
-        except Exception:  # noqa: BLE001
+        except Exception:
             log.warning("agent.workspace_prepare_failed", exc_info=True)
         return False
 
@@ -196,7 +196,7 @@ class CodeTools:
             return
         try:
             await self._sandbox.exec(self._t, session, TIDY_ARGV, 60)
-        except Exception:  # noqa: BLE001 — temizlenemeyen alan cevabı düşürmez
+        except Exception:
             log.warning("agent.workspace_save_failed", exc_info=True)
 
     async def finish(self, save: Callable[[str, bytes, str], Awaitable[GeneratedFile]] | None,
@@ -216,7 +216,7 @@ class CodeTools:
                         continue
                     name = posixpath.basename(path)
                     saved.append(await save(name, data, content_type(name)))
-        except Exception:  # noqa: BLE001 — teslim edilemeyen dosya cevabı düşürmez
+        except Exception:
             log.warning("agent.sandbox_outputs_failed", exc_info=True)
         finally:
             await self._persist(session)
@@ -259,4 +259,4 @@ def _rel(path: object) -> str:
 
 
 def _size(n: int) -> str:
-    return f"{n} B" if n < 1024 else f"{n / 1024:.1f} KB" if n < 1024 * 1024 else f"{n / 1024 / 1024:.1f} MB"
+    return f"{n} B" if n < 1024 else f"{n / 1024:.1f} KB" if n < 1024 * 1024 else f"{n / 1024 / 1024:.1f} MB"  # noqa: PLR2004 DZ2 taban (ADR-094)

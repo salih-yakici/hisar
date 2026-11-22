@@ -45,7 +45,7 @@ class AssistantArchive:
                                  (await uow.embeds.get(a.id)).enabled,
                                  await uow.workload.api_calls(a.slug, API_WINDOW_DAYS))
 
-    async def archive(self, actor: Principal, assistant_id: UUID, cancel_runs: bool = False) -> None:
+    async def archive(self, actor: Principal, assistant_id: UUID, cancel_runs: bool = False) -> None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         """Arşivle: `düzenler` ya da `studio.assistants.manage` (YT3)."""
         async with self._scope(actor.tenant_id) as uow:
             a = require_level(actor, await uow.assistants.get(assistant_id), Level.EDIT)

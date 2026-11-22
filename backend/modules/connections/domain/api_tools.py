@@ -150,7 +150,7 @@ def _schema_of(param: dict) -> dict:
     return {k: param[k] for k in ("type", "format", "enum", "items", "default", "minimum", "maximum") if k in param}
 
 
-def parse_spec(document: object) -> ParseResult:
+def parse_spec(document: object) -> ParseResult:  # noqa: C901, PLR0915 DZ2 taban (ADR-094)
     doc = check_document(document)
     refs = _Refs(doc)
     out = ParseResult(title=str((doc.get("info") or {}).get("title") or "")[:120] or None,
@@ -241,7 +241,7 @@ def manual_operation(raw: dict) -> Operation:
     if method not in METHODS:
         raise AppError("api_spec_invalid", 422, f"Yöntem: {', '.join(m.upper() for m in METHODS)}")
     path = str(raw.get("path") or "").strip()
-    if not path.startswith("/") or len(path) > 300 or any(c in path for c in "?# \\"):
+    if not path.startswith("/") or len(path) > 300 or any(c in path for c in "?# \\"):  # noqa: PLR2004 DZ2 taban (ADR-094)
         raise AppError("api_spec_invalid", 422, "Yol / ile başlamalı; sorgu ve boşluk içermemeli (≤ 300)")
     description = " ".join(str(raw.get("description") or "").split())
     if not DESCRIPTION_MIN <= len(description) <= DESCRIPTION_MAX:
@@ -316,7 +316,7 @@ def _scalar(value: object) -> str:
 
 def render_response(status: int, content_type: str, body: bytes, max_chars: int = 8000) -> tuple[str, bool]:
     """Yanıt → modele giden metin. 2xx değilse hata. JSON düzenlenir; ikili içerik yalnızca türü ve boyutuyla."""
-    error = not 200 <= status < 300
+    error = not 200 <= status < 300  # noqa: PLR2004 DZ2 taban (ADR-094)
     head = f"HTTP {status}" if error else ""
     ctype = (content_type or "").split(";")[0].strip().lower()
     if "json" in ctype or (not ctype and body[:1] in (b"{", b"[")):

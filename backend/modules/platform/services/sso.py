@@ -102,7 +102,7 @@ class SsoService:
             await uow.audit.append("sso.submitted", actor_type="user", detail={"domain": cfg.domain})
         return await self.view(actor)
 
-    async def set_enabled(self, actor: Principal, enabled: bool) -> SsoView:
+    async def set_enabled(self, actor: Principal, enabled: bool) -> SsoView:  # noqa: FBT001 DZ2 taban (ADR-094)
         """Kapatınca kurumun sağlayıcısından gelen girişler kuruma bağlanmaz (Keycloak kaydı operatörde kalır)."""
         actor.require(Perm.SSO_MANAGE)
         cfg = await self._require(actor)

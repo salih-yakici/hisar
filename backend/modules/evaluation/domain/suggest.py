@@ -114,7 +114,7 @@ def _arg_patterns(args: dict, limit: int) -> dict[str, str]:
     sayısını geçmesin); en çok 3 alan."""
     out: dict[str, str] = {}
     for key, value in args.items():
-        if len(out) >= 3:
+        if len(out) >= 3:  # noqa: PLR2004 DZ2 taban (ADR-094)
             break
         if isinstance(value, bool):
             out[str(key)[:60]] = f"mantıksal:={str(value).lower()}"

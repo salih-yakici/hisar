@@ -64,7 +64,7 @@ async def test_audit_recent_hides_detail_and_filters(app_engine, tenants):
 async def test_apply_and_dismiss_template_version(app_engine, tenants):
     """SK adım 5: şablon sürümü taslağa uygulanır (tanım + sürüm), kapatılan sürüm saklanır; başka kiracı yazamaz."""
     acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
-    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables, conversations=PgConversationsTables)  # noqa: E501
+    scope = PgTenantScope(async_sessionmaker(app_engine), DEFAULTS, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables, conversations=PgConversationsTables)
     async with scope(acme) as uow:
         aid = await uow.assistants.create(f"sk-{uuid.uuid4().hex[:6]}", "Şablonlu", None, "satin-alma", 1, DEF, None)
     try:

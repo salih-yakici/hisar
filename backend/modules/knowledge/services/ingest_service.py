@@ -130,5 +130,5 @@ class IngestService:
             keys = [k for k in objects.get(doc.id, (None, []))[1] if k != doc.object_key]
             if keys:
                 await self._store.delete(keys)
-        except Exception:  # noqa: BLE001 — temizlik işi ana sonucu bozmaz
+        except Exception:
             log.warning("storage.cleanup_deferred", extra={"document_id": str(doc.id)}, exc_info=True)

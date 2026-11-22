@@ -197,7 +197,7 @@ class PgVoiceStore:
             return ConsentRecord(r.id, r.voice_id, bytes(r.secret_hash), r.status, r.phrase, r.consent_version,
                                  r.attempts, r.expires_at, r.name, r.owner_name, r.voice_status, r.evidence_key)
 
-    async def record_attempt(self, tenant_id: UUID, consent_id: UUID, score: float, passed: bool,
+    async def record_attempt(self, tenant_id: UUID, consent_id: UUID, score: float, passed: bool,  # noqa: FBT001 DZ2 taban (ADR-094)
                              evidence_key: str | None) -> int:
         async with tenant_session(self._sessions, tenant_id) as s:
             r = (await s.execute(text("""

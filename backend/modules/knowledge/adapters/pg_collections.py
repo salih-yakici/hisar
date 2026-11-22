@@ -56,7 +56,7 @@ class PgCollectionRepository:
                                       {"t": self._t})).scalar_one()
 
     async def create(self, name: str, description: str | None, groups: tuple[str, ...],
-                     api_access: bool = False, *, view: tuple[str, ...] = (), edit: tuple[str, ...] = (),
+                     api_access: bool = False, *, view: tuple[str, ...] = (), edit: tuple[str, ...] = (),  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
                      delete: tuple[str, ...] = ()) -> UUID:
         try:
             async with self._s.begin_nested():
@@ -71,7 +71,7 @@ class PgCollectionRepository:
             raise _name_taken(exc) from None
 
     async def update(self, collection_id: UUID, name: str, description: str | None, groups: tuple[str, ...],
-                     api_access: bool | None = None, *, view: tuple[str, ...] | None = None,
+                     api_access: bool | None = None, *, view: tuple[str, ...] | None = None,  # noqa: FBT001 DZ2 taban (ADR-094)
                      edit: tuple[str, ...] | None = None, delete: tuple[str, ...] | None = None) -> None:
         try:
             async with self._s.begin_nested():

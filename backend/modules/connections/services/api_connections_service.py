@@ -86,7 +86,7 @@ class ApiConnectionsService:
             check_resolved(await self._resolver.resolve(host))
         name = " ".join(name.split())[:60]
         slug = connection_slug(name)
-        if len(name) < 2 or len(slug) < 3:
+        if len(name) < 2 or len(slug) < 3:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError("validation_error", 422, "Ad en az 3 harf ya da rakam içermeli")
         context = clean_context(context)
         async with self._scope(actor.tenant_id) as uow:

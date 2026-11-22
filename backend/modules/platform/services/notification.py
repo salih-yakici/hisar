@@ -30,7 +30,7 @@ class NotificationService:
         """`masker` yoksa (desen paketi yüklenmedi) görev sonucu metni gönderilmez, yalnızca bağlantı (TB3)."""
         self._scope, self._notifier, self._ops_email, self._masker = scope, notifier, ops_email, masker
 
-    async def send(self, tenant_id: UUID, kind: str, ref: str, user_id: UUID | None) -> bool:
+    async def send(self, tenant_id: UUID, kind: str, ref: str, user_id: UUID | None) -> bool:  # noqa: C901 DZ2 taban (ADR-094)
         """Gönderir; gönderilecek bir şey kalmadıysa (kayıt silinmiş, alıcı yok) False."""
         emailed = None
         async with self._scope(tenant_id) as uow:

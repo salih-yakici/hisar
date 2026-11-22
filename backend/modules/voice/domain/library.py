@@ -58,13 +58,13 @@ def clean_draft(draft: VoiceDraft) -> VoiceDraft:
     description = " ".join(draft.description.split())
     keys = tuple(dict.fromkeys(k.strip() for k in draft.allowed_keys if k.strip()))
     problems = []
-    if not 1 <= len(name) <= 60:
+    if not 1 <= len(name) <= 60:  # noqa: PLR2004 DZ2 taban (ADR-094)
         problems.append({"field": "name", "issue": "length"})
-    if not 1 <= len(owner) <= 80:
+    if not 1 <= len(owner) <= 80:  # noqa: PLR2004 DZ2 taban (ADR-094)
         problems.append({"field": "owner_name", "issue": "length"})
-    if len(description) > 200:
+    if len(description) > 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
         problems.append({"field": "description", "issue": "length"})
-    if len(keys) > 20 or any(len(k) > 120 for k in keys):
+    if len(keys) > 20 or any(len(k) > 120 for k in keys):  # noqa: PLR2004 DZ2 taban (ADR-094)
         problems.append({"field": "allowed_keys", "issue": "length"})
     if problems:
         raise AppError("validation_error", 422, "Ses bilgileri geçersiz", details=problems)
@@ -125,7 +125,7 @@ def parse_token(token: str) -> tuple[UUID, UUID, bytes]:
         raw = base64.urlsafe_b64decode(token + "=" * (-len(token) % 4))
     except (ValueError, TypeError):
         raise AppError(*_INVALID) from None
-    if len(raw) != 64:
+    if len(raw) != 64:  # noqa: PLR2004 DZ2 taban (ADR-094)
         raise AppError(*_INVALID)
     return UUID(bytes=raw[:16]), UUID(bytes=raw[16:32]), hashlib.sha256(raw[32:]).digest()
 

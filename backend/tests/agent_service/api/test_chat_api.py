@@ -61,7 +61,7 @@ class FakeLiteLLM:
         self.calls: list[tuple[str, str]] = []
         self.down = down
 
-    def __call__(self, request: httpx.Request) -> httpx.Response:
+    def __call__(self, request: httpx.Request) -> httpx.Response:  # noqa: C901 DZ2 taban (ADR-094)
         if self.down:
             raise httpx.ConnectError("bağlantı reddedildi")
         key = request.headers.get("authorization", "").removeprefix("Bearer ")

@@ -26,7 +26,7 @@ class LiteLLMApiKeys:
             raise AppError(*_UNAVAILABLE) from exc
         if r.status_code in (401, 403, 404):
             raise AppError(*_INVALID)
-        if r.status_code != 200:
+        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError(*_UNAVAILABLE)
         info = r.json().get("info") or {}
         if info.get("blocked"):

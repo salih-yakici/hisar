@@ -12,7 +12,7 @@ def check_kind(kind: str) -> str:
     return kind
 
 
-def clean_status(kind: str, status: str | None, required: bool) -> str | None:
+def clean_status(kind: str, status: str | None, required: bool) -> str | None:  # noqa: FBT001 DZ2 taban (ADR-094)
     text = " ".join((status or "").split()).rstrip(".…") or None
     if kind not in TOOL_KINDS:
         return None                             # ses türlerinde yazı satırı yok
@@ -25,7 +25,7 @@ def clean_status(kind: str, status: str | None, required: bool) -> str | None:
     return text
 
 
-def clean_phrases(phrases: list[str] | None, required: bool) -> tuple[str, ...] | None:
+def clean_phrases(phrases: list[str] | None, required: bool) -> tuple[str, ...] | None:  # noqa: FBT001 DZ2 taban (ADR-094)
     out = tuple(dict.fromkeys(t for t in (" ".join(p.split()) for p in (phrases or [])) if t))
     if not out:
         if required:

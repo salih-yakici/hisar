@@ -43,7 +43,7 @@ def _body(code: str, message: str, request_id: str, details: list[dict[str, str]
     return body
 
 
-def install(app: FastAPI, service: str, metrics_port: int | None = None, adopt_request_id: bool = False) -> None:
+def install(app: FastAPI, service: str, metrics_port: int | None = None, adopt_request_id: bool = False) -> None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
     """İstek kimliği + istek logu + metrik ara katmanı ve hata işleyicileri.
 
     `adopt_request_id`: gelen `x-request-id` (32 küçük onaltılık) korunur — portal-api'nin kimliği agent-service'e

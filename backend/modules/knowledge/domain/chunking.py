@@ -139,7 +139,7 @@ class _Section:
         self.items: list[tuple[str, int | None, int | None, bool]] = []     # (metin, sayfa, son sayfa, tablo mu)
 
 
-def chunk(blocks: list[Block]) -> list[Chunk]:
+def chunk(blocks: list[Block]) -> list[Chunk]:  # noqa: C901 DZ2 taban (ADR-094)
     sections: list[_Section] = []
     stack: list[tuple[int, str]] = []
     current = _Section(())

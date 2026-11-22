@@ -131,7 +131,7 @@ def _problems(meta: dict) -> tuple[str, ...]:
 
 def _portal_error(exc: AppError) -> AppError:
     """agent-service kodu → portalın gösterdiği kod (müşterinin bir şey yapabileceği hatalar kendi koduyla)."""
-    if exc.status == 401 or exc.code == "invalid_api_key":
+    if exc.status == 401 or exc.code == "invalid_api_key":  # noqa: PLR2004 DZ2 taban (ADR-094)
         return AppError("invalid_api_key", 401, "Sohbet anahtarı geçersiz")
     if exc.code == "assistant_unavailable":
         return exc
@@ -169,7 +169,7 @@ class ModelChatClient:
         text: list[str] = []
         usage = None
         try:
-            if r.status_code != 200:
+            if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
                 await r.aread()
                 _raise_for(r)
             async for line in r.aiter_lines():
@@ -237,7 +237,7 @@ def _mapped(code: str, message: str, details: object, fallback: str) -> AppError
         rule = [{"field": "rule", "issue": str(d["issue"])} for d in details or []
                 if isinstance(d, dict) and d.get("field") == "rule"
                 and isinstance(d.get("issue"), str) and d["issue"].isalnum() and len(d["issue"]) <= 24] \
-            if code == "content_blocked" and isinstance(details, list) else []
+            if code == "content_blocked" and isinstance(details, list) else []  # noqa: PLR2004 DZ2 taban (ADR-094)
         # Koruma mesajı bizim (ADR-019): ham LiteLLM metni değil; diğerlerinde sabit metin
         text = (message[:200] or default) if code == "content_blocked" else default
         return AppError(code, status, text, rule[:1])
@@ -246,9 +246,9 @@ def _mapped(code: str, message: str, details: object, fallback: str) -> AppError
 
 def _raise_for(r: httpx.Response) -> None:
     code = _error_code(r)
-    if r.status_code == 401:
+    if r.status_code == 401:  # noqa: PLR2004 DZ2 taban (ADR-094)
         raise AppError("invalid_api_key", 401, "Sohbet anahtarı geçersiz")
-    if r.status_code >= 400:
+    if r.status_code >= 400:  # noqa: PLR2004 DZ2 taban (ADR-094)
         try:
             err = r.json().get("error") or {}
         except ValueError:

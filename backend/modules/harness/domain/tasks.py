@@ -117,7 +117,7 @@ def clean(draft: TaskDraft) -> TaskDraft:
         raise AppError("validation_error", 422, f"Talimat 1–{INSTRUCTIONS_MAX} karakter olmalı")
     fields = draft.cron.split()
     # 5 alan (saniye yok) ve dakika tek sayı: en sık saatte bir. Alanların geri kalanını DBOS doğrular.
-    if len(fields) != 5 or not _MINUTE.fullmatch(fields[0]):
+    if len(fields) != 5 or not _MINUTE.fullmatch(fields[0]):  # noqa: PLR2004 DZ2 taban (ADR-094)
         raise AppError("task_schedule_invalid", 422,
                        "Zamanlama en sık saatte bir olabilir (dakika tek sayı, ör. “30 8 * * 1-5”)")
     if draft.notify not in NOTIFY:

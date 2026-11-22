@@ -53,7 +53,7 @@ class HttpApiCaller:
         try:
             async with self._client.stream("GET", url, headers={"User-Agent": USER_AGENT}, timeout=20.0,
                                            follow_redirects=False) as r:
-                if r.status_code != 200:
+                if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
                     raise AppError("api_spec_fetch_failed", 422, f"Spec indirilemedi (HTTP {r.status_code})")
                 return await _read(r, max_bytes)
         except httpx.HTTPError:

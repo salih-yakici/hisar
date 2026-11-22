@@ -68,7 +68,7 @@ def render(env: dict[str, str], template: str) -> str:
         raise ValueError(f"ACME_CA staging ya da production olmalı (verilen: {ca!r})")
     block = trusted_block(env.get("TRUSTED_PROXY_IPS", ""), env.get("TRUSTED_PROXY_MODE", "headers") or "headers")
     port = env.get("PROXY_TLS_PORT", "443") or "443"
-    if not port.isdigit() or not 0 < int(port) < 65536:
+    if not port.isdigit() or not 0 < int(port) < 65536:  # noqa: PLR2004 DZ2 taban (ADR-094)
         raise ValueError(f"PROXY_TLS_PORT geçerli bir port olmalı (verilen: {port!r})")
     return Template(template).substitute(acme_email=email, ca_server=CA[ca], trusted=block, https_port=port,
                                          waf_http=waf_http_block(env, block))

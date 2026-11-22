@@ -124,7 +124,7 @@ class AgentRunner:
     def __init__(self, models: ModelGateway, limits: TenantLimits, search: DocumentSearch,
                  library: Library, gate: Gate, store: AssistantCatalog,
                  skills: dict | None = None, mcp_directory: ToolCatalog | None = None,
-                 mcp_tools: McpTools | None = None, streaming: bool = True,
+                 mcp_tools: McpTools | None = None, streaming: bool = True,  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
                  model_name: Callable[[str], str] = str, run_log: RunLog | None = None,
                  model_context: Callable[[str], int] | None = None,
                  pending: PendingActions | None = None, harness: HarnessPrompt | None = None,
@@ -248,7 +248,7 @@ class AgentRunner:
             return Completion(body_out)
         return Stream(single_parts(body_out) if protocol == "agent" else as_sse(body_out))
 
-    async def _check_budget(self, caller: CallerKey, resuming: bool) -> None:
+    async def _check_budget(self, caller: CallerKey, resuming: bool) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
         """KK: kişinin aylık token sınırı (0 = sınırsız; ay Europe/Istanbul). Onay kararıyla devam engellenmez:
         başlamış iş biter. Yalnızca portal üyesini temsil eden anahtar (sohbet, önizleme, görev)."""
         if self._user_tokens is None or resuming or not caller.acts_as_user or not caller.user:
@@ -262,7 +262,7 @@ class AgentRunner:
                            "Bu ayki kullanım sınırın doldu; yeni ay başında açılır ya da kurum yöneticin artırır")
 
     async def _record(self, ctx: RunContext, assistant: AssistantDefinition, started: float,
-                      result: AgentResult | None, exc: BaseException | None, cancelled: bool = False) -> None:
+                      result: AgentResult | None, exc: BaseException | None, cancelled: bool = False) -> None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         """Koşu özeti (ADR-031): içeriksiz. Taslak (deneme) kaydedilmez. Yazılamazsa cevap etkilenmez."""
         if assistant.slug == DRAFT_SLUG:
             return
@@ -300,10 +300,10 @@ class AgentRunner:
             return
         try:
             await self._run_log.record(caller.tenant_id, record)
-        except Exception:  # noqa: BLE001 — özet yazılamadı diye müşteriye hata dönmez
+        except Exception:
             log.warning("agent.run_record_failed", exc_info=True)
 
-    async def _stream_events(self, ctx: RunContext, assistant: AssistantDefinition, messages: list[dict],
+    async def _stream_events(self, ctx: RunContext, assistant: AssistantDefinition, messages: list[dict],  # noqa: C901, PLR0915 DZ2 taban (ADR-094)
                              collections: tuple[uuid.UUID, ...], max_tokens: int | None,
                              started: float | None = None,
                              attachments: list[Attachment] | None = None, write: Decision = "deny",
@@ -327,7 +327,7 @@ class AgentRunner:
                 # İstemci durdurdu ya da koptu: koşu özeti `cancelled` (hata sayılmaz), iptal sürer
                 await self._record(ctx, assistant, begun, None, None, cancelled=True)
                 raise
-            except Exception as exc:  # noqa: BLE001 — istemciye hata parçası olarak gider
+            except Exception as exc:
                 log.warning("agent.stream_failed", exc_info=True)
                 await self._record(ctx, assistant, begun, None, exc)
                 await queue.put(("error", exc))

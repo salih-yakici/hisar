@@ -45,7 +45,7 @@ class TaskFire:
                  runs: TaskRunStarter) -> None:
         self._scope, self._scheduler, self._task_key, self._runs = scope, scheduler, task_key, runs
 
-    async def fire(self, tenant_id: UUID, task_id: UUID, level: int | None = None,
+    async def fire(self, tenant_id: UUID, task_id: UUID, level: int | None = None,  # noqa: C901 DZ2 taban (ADR-094)
                    event_id: UUID | None = None) -> str:
         """Sonuç: started | paused | skipped | missing (iş akışı adımının dönüşü; içerik yok). `level`: tek seferlik
         kademe ("Uygula": kademe 1 önerilerini onaylı çalıştırma); `event_id`: olay tetiği."""

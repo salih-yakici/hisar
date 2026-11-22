@@ -39,7 +39,7 @@ FREE_WRITES = [
 ]
 
 
-class Denied(Exception):
+class Denied(Exception):  # noqa: N818 DZ2 taban (ADR-094)
     """Geçidin reddi (değer içermez, yalnızca neden)."""
 
 
@@ -92,13 +92,13 @@ def _key_generate(body: Any) -> None:
         raise Denied("anahtar bir takıma bağlı olmalı")
 
 
-def _model_write(body: Any, rules: GateRules, update: bool) -> None:
+def _model_write(body: Any, rules: GateRules, update: bool) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
     body = _fields(body, {"model_name", "litellm_params", "model_info"}, {"model_name", "litellm_params"})
     if canonical(body["model_name"], body["litellm_params"]) not in rules.deployments:
         raise Denied("model kaydı katalogdaki dağıtımla aynı değil")
 
 
-def check(method: str, path: str, body: Any, rules: GateRules) -> None:
+def check(method: str, path: str, body: Any, rules: GateRules) -> None:  # noqa: C901 DZ2 taban (ADR-094)
     """Portalın isteği geçer mi; geçmezse `Denied`."""
     method = method.upper()
     if MCP_PATH.match(path):

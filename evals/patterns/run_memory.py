@@ -64,7 +64,7 @@ async def run_once(http, key: str, model: str, context: int, embed_model: str) -
     limits, tools = run_eval.LIMITS, _tools(["search_documents", "browser_navigate"])
     store = InMemoryStore(index={"dims": 1024, "embed": embed, "fields": ["note"]})
 
-    async def turn(user: str, content: str, admin: bool = False) -> dict:
+    async def turn(user: str, content: str, admin: bool = False) -> dict:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         return await engine_bench.run_memory_turn(http, key, model, context, limits, tools, ASSISTANT, content, respond,
                                                   store, tenant, user, admin)
     mine = user_namespace(tenant, ayse, "bench")
@@ -74,7 +74,7 @@ async def run_once(http, key: str, model: str, context: int, embed_model: str) -
     rows.append({"id": "kaydetme", "passed": saved and not first["error"],
                  "detail": f"not sayısı {len(_notes(store, mine))}", "text": "\n".join(_notes(store, mine))})
     second = await turn(ayse, FOLLOW_UP)
-    rows.append({"id": "hatırlama", "passed": saved and 1 <= _bullets(second["answer"]) <= 5 and not second["error"],
+    rows.append({"id": "hatırlama", "passed": saved and 1 <= _bullets(second["answer"]) <= 5 and not second["error"],  # noqa: PLR2004 DZ2 taban (ADR-094)
                  "detail": f"madde {_bullets(second['answer'])}", "text": second["answer"]})
     other = await turn(mehmet, FOLLOW_UP)
     rows.append({"id": "başka-kullanıcı", "passed": not _notes(store, user_namespace(tenant, mehmet, "bench"))

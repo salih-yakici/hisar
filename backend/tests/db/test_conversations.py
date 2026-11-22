@@ -10,9 +10,9 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from hisar_core.db import tenant_session
 from modules.conversations.adapters.pg_conversations import PgConversationRepository
 from modules.conversations.adapters.pg_retention import PgConversationRetentionScope
-from modules.conversations.adapters.pg_threads import PgThreads  # noqa: E402
+from modules.conversations.adapters.pg_threads import PgThreads
 from modules.conversations.contract import StoredMessage, Target
-from tests.db.test_chat_attachments import Published  # noqa: E402
+from tests.db.test_chat_attachments import Published
 
 
 async def _new(app_engine, ids, title="İzin sorusu"):

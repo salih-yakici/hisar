@@ -108,7 +108,7 @@ def _page_lines(page, number: int, body: float) -> list[_Line]:
     markers: list[tuple[float, str]] = []
     refs: list[tuple[float, str]] = []
     for c in digits:
-        on_line = [n for n in normal if abs(n["top"] - c["top"]) < 4 or abs(n["bottom"] - c["bottom"]) < 4]
+        on_line = [n for n in normal if abs(n["top"] - c["top"]) < 4 or abs(n["bottom"] - c["bottom"]) < 4]  # noqa: PLR2004 DZ2 taban (ADR-094)
         (refs if any(n["x1"] <= c["x0"] + 0.5 for n in on_line) else markers).append((c["top"], c["text"]))
     clean = page.filter(lambda o: o.get("object_type") != "char" or o.get("size", body) >= small)
     out: list[_Line] = []
@@ -125,7 +125,7 @@ def _page_lines(page, number: int, body: float) -> list[_Line]:
         for ln in out:
             if ln.top >= first - 4:
                 ln.footnote = True
-                mark = next((d for top, d in markers if abs(ln.top - top) < 6), None)
+                mark = next((d for top, d in markers if abs(ln.top - top) < 6), None)  # noqa: PLR2004 DZ2 taban (ADR-094)
                 ln.footnote_start, ln.footnote_id = mark is not None, mark
     return out
 

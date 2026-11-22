@@ -57,7 +57,7 @@ class McpService:
         async with self._scope(actor.tenant_id) as uow:
             return await uow.mcp.list()
 
-    async def connect(self, actor: Principal, *, name: str, catalog_slug: str | None, url: str | None,
+    async def connect(self, actor: Principal, *, name: str, catalog_slug: str | None, url: str | None,  # noqa: C901, PLR0915 DZ2 taban (ADR-094)
                       auth: str, secret: str | None, user_id: UUID | None,
                       context: str | None = None, identity_mode: str = "tenant",
                       oauth_client: dict | None = None) -> McpConnection:
@@ -92,7 +92,7 @@ class McpService:
             check_resolved(await self._resolver.resolve(host))
         name = " ".join(name.split())[:60]
         slug = connection_slug(name)
-        if len(name) < 2 or len(slug) < 3:
+        if len(name) < 2 or len(slug) < 3:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError("validation_error", 422, "Ad en az 3 harf ya da rakam içermeli")
         hosting = card.hosting if card else "on-prem"
         async with self._scope(actor.tenant_id) as uow:
@@ -142,11 +142,11 @@ class McpService:
             return noted or created
         return await self._probe(actor, created, auto_approvable(card))
 
-    async def probe(self, actor: Principal, connection: McpConnection, auto: bool) -> McpConnection:
+    async def probe(self, actor: Principal, connection: McpConnection, auto: bool) -> McpConnection:  # noqa: FBT001 DZ2 taban (ADR-094)
         """API bağlantısı da aynı denemeden geçer (ADR-051)."""
         return await self._probe(actor, connection, auto)
 
-    async def _probe(self, actor: Principal, connection: McpConnection, auto: bool) -> McpConnection:
+    async def _probe(self, actor: Principal, connection: McpConnection, auto: bool) -> McpConnection:  # noqa: FBT001 DZ2 taban (ADR-094)
         """Bağlanırken sunucu hemen denenir (yalnızca araç listesi; kurum verisi gitmez):
         - kimlik reddedildi → bağlantı oluşturulmaz, hata kullanıcıya döner (yanlış anahtar sessizce kalmasın)
         - ulaşılamadı → bekliyor kalır, nedeni not olarak bağlantıda görünür
@@ -308,7 +308,7 @@ class McpService:
             await uow.audit.append("mcp.deleted", resource=str(connection_id), actor_type="user",
                                    detail={"by": actor.subject})
 
-    async def review(self, tenant_id: UUID, connection_id: UUID, approve: bool, actor: str,
+    async def review(self, tenant_id: UUID, connection_id: UUID, approve: bool, actor: str,  # noqa: FBT001 DZ2 taban (ADR-094)
                      note: str | None = None) -> McpConnection:
         """Operatör (CLI). Onay tek başına araç açmaz: kurum salt okunur araçları ayrıca seçer."""
         async with self._scope(tenant_id) as uow:

@@ -35,16 +35,16 @@ class OmniSpeakers:
     async def delete(self, name: str) -> None:
         await self._call("DELETE", f"/v1/audio/voices/{name}", missing_ok=True)
 
-    async def _call(self, method: str, path: str, missing_ok: bool = False, **kwargs) -> httpx.Response:
+    async def _call(self, method: str, path: str, missing_ok: bool = False, **kwargs) -> httpx.Response:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         try:
             r = await self._http.request(method, f"{self._base}{path}", timeout=self._timeout, headers=self._auth,
                                          **kwargs)
         except httpx.HTTPError as exc:
             log.warning("voice.registry_error", extra={"operation": method, "error_code": type(exc).__name__})
             raise AppError(*_UNAVAILABLE) from exc
-        if r.status_code == 404 and missing_ok:
+        if r.status_code == 404 and missing_ok:  # noqa: PLR2004 DZ2 taban (ADR-094)
             return r
-        if r.status_code >= 400:
+        if r.status_code >= 400:  # noqa: PLR2004 DZ2 taban (ADR-094)
             log.warning("voice.registry_error", extra={"operation": method, "status": r.status_code})
             raise AppError(*_UNAVAILABLE)
         return r

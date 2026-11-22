@@ -34,7 +34,7 @@ class RealmGroupOps(RealmUserOps):
     async def _find_group(self, realm: str, name: str) -> dict | None:
         """Yolla (tam temsil: rolleri dahil); yoksa None."""
         r = await self._admin(realm, "GET", f"/realms/{realm}/group-by-path/{name.strip('/')}", ok=(200, 404))
-        return r.json() if r.status_code == 200 else None
+        return r.json() if r.status_code == 200 else None  # noqa: PLR2004 DZ2 taban (ADR-094)
 
     async def _group_id(self, realm: str, name: str) -> str:
         group = await self._find_group(realm, name)
@@ -78,7 +78,7 @@ class RealmGroupOps(RealmUserOps):
                 raise AppError("group_not_found", 404, "Üst grup bulunamadı")
             path = f"{path}/{found['id']}/children"
         created = await self._admin(realm, "POST", path, ok=(201, 409), json={"name": leaf})
-        if created.status_code == 409:
+        if created.status_code == 409:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError("group_exists", 409, "Bu adla bir grup zaten var")
 
     async def delete_group(self, slug: str, name: str) -> None:
@@ -145,11 +145,11 @@ class RealmGroupOps(RealmUserOps):
     async def sso_link(self, slug: str) -> SsoLink | None:
         """Kurum sağlayıcısı Keycloak'ta değilse ya da onaylı grup talebi kaydı yoksa None."""
         r = await self._admin(realm_of(slug), "GET", self._idp_path(slug), ok=(200, 404))
-        return sso_link(r.json()) if r.status_code == 200 else None
+        return sso_link(r.json()) if r.status_code == 200 else None  # noqa: PLR2004 DZ2 taban (ADR-094)
 
     async def _idp_mappers(self, slug: str) -> list[dict] | None:
         r = await self._admin(realm_of(slug), "GET", f"{self._idp_path(slug)}/mappers", ok=(200, 404))
-        return r.json() if r.status_code == 200 else None
+        return r.json() if r.status_code == 200 else None  # noqa: PLR2004 DZ2 taban (ADR-094)
 
     async def group_sso_rules(self, slug: str, name: str) -> tuple[SsoRule, ...]:
         return group_rules(await self._idp_mappers(slug) or []).get(name, ())

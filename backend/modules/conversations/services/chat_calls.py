@@ -73,7 +73,7 @@ class ChatCalls:
                     {"collection_ids": [str(collection.id)]})
 
     async def assistant(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
-                        draft: tuple[Definition, list[UUID]] | None, published_only: bool = True) -> Call:
+                        draft: tuple[Definition, list[UUID]] | None, published_only: bool = True) -> Call:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         messages = clean_messages(messages)
         async with self._scope(actor.tenant_id) as uow:
             assistant = await uow.assistants.get(assistant_id)
@@ -108,7 +108,7 @@ class ChatCalls:
 
     async def evaluation(self, actor: Principal, assistant_id: UUID, question: str,
                          draft: tuple[Definition, list[UUID]] | None = None, version: int | None = None,
-                         eval_data: dict | None = None, record: bool = False) -> Call:
+                         eval_data: dict | None = None, record: bool = False) -> Call:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         """Değerlendirme koşusu (ADR-047): asistan sağlığına girmez; `version` o yayın sürümü, `eval_data` kayıtlı
         bağlı sistem yanıtları (dış sisteme gidilmez), `record` kayıt kipi (okumalar canlı, yanıtlar döner)."""
         call = await self.assistant(actor, assistant_id, [ChatMessage("user", question)], draft, published_only=False)
@@ -165,7 +165,7 @@ class ChatCalls:
 
 class CallSender:
     def __init__(self, call_keys: CallKeys, assistants: AssistantGateway, models: ModelGateway,
-                 streaming: bool = True) -> None:
+                 streaming: bool = True) -> None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         """`assistants`: asistan koşusu (harness `Runs`); `models`: düz model. `streaming`: platform anahtarı."""
         self._keys, self._assistants, self._models, self._streaming = call_keys, assistants, models, streaming
 

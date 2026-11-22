@@ -21,7 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))     # evals/: ortak ses yardımcıları
 
-from voice_audio import percentile, sentences, wer  # noqa: E402
+from voice_audio import percentile, sentences, wer
 
 HERE = Path(__file__).resolve().parent
 

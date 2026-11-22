@@ -57,7 +57,7 @@ class PgApprovals:
     async def save_rules(self, flags: Mapping[str, bool], actor: str) -> ApprovalRules:
         current = await self.rules()
         new = current.flags() | {k: bool(v) for k, v in flags.items() if k in current.flags()}
-        if any(new.values()) and not current.any and len(await self._admins()) < 2:
+        if any(new.values()) and not current.any and len(await self._admins()) < 2:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError("four_eyes_needs_two_admins", 409,
                            "Dört göz için kurumda onay yetkisi olan en az iki kişi olmalı")
         await self._s.execute(text("""
@@ -105,7 +105,7 @@ class PgApprovals:
                                      {"t": self._t, "i": request_id})).first()
         return _row(row) if row else None
 
-    async def list(self, pending: bool, limit: int = 100) -> list[ChangeRequest]:
+    async def list(self, pending: bool, limit: int = 100) -> list[ChangeRequest]:  # noqa: FBT001 DZ2 taban (ADR-094)
         await self._expire()
         rows = await self._s.execute(text(f"""
             SELECT {_COLS} FROM change_requests

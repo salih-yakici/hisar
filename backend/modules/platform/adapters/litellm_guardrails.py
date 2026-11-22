@@ -71,9 +71,9 @@ class LiteLLMGuardrails:
                                             json=body)
             except httpx.HTTPError:
                 raise AppError(*_UNAVAILABLE) from None
-            if r.status_code == 404:
+            if r.status_code == 404:  # noqa: PLR2004 DZ2 taban (ADR-094)
                 out.append(suffix)
-            elif r.status_code != 200:
+            elif r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
                 raise AppError(*_UNAVAILABLE)
         return out
 
@@ -130,6 +130,6 @@ class LiteLLMGuardrails:
             r = await self._client.request(method, f"{self._base}{path}", headers=self._headers, **kwargs)
         except httpx.HTTPError:
             raise AppError(*_UNAVAILABLE) from None
-        if r.status_code != 200:
+        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError(*_UNAVAILABLE)
         return r

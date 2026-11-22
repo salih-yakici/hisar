@@ -20,7 +20,7 @@ _service: NotificationService | None = None
 
 def bind(service: NotificationService) -> None:
     """Süreç açılışında bağlanır (apps.portal_api.main)."""
-    global _service
+    global _service  # noqa: PLW0603 DZ2 taban (ADR-094)
     _service = service
 
 
@@ -33,7 +33,7 @@ async def _send(tenant_id: str, kind: str, ref: str, user_id: str) -> bool:
         return await _service.send(UUID(tenant_id), kind, ref, UUID(user_id) if user_id else None)
     except NoticeUndelivered:
         raise                                         # DBOS yeniden dener
-    except Exception:  # noqa: BLE001 — hata metni DBOS'a yazılmaz (§2); ayrıntı logda
+    except Exception:
         log.exception("notify.error", extra={"kind": kind})
         return False
 

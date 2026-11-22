@@ -36,7 +36,7 @@ class TaskLimitsService:
     kişi bütçesi aynı mekanizmayla `USAGE_GROUPS`)."""
 
     def __init__(self, scope: TaskScope, groups: dict[str, tuple[Limit, ...]] = TENANT_GROUPS,
-                 platform: tuple[Limit, ...] = PLATFORM, count_autonomous: bool = True) -> None:
+                 platform: tuple[Limit, ...] = PLATFORM, count_autonomous: bool = True) -> None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         self._scope, self._groups, self._platform = scope, groups, platform
         self._editable_keys = frozenset(k for keys in groups.values() for k in keys)
         self._count_autonomous = count_autonomous

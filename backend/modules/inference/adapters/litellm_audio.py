@@ -34,7 +34,7 @@ class LiteLLMAudio:
         request = self._http.build_request("POST", f"{self._base}/v1/audio/speech", headers=_auth(key),
                                            timeout=self._timeout, json={"model": model, **body})
         response = await _send(self._http, request, stream=True)
-        if response.status_code != 200:
+        if response.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
             await response.aread()
             await response.aclose()
             _raise_for_status(response)
@@ -42,7 +42,7 @@ class LiteLLMAudio:
                            response.aclose)
 
 
-async def _send(http: httpx.AsyncClient, request: httpx.Request, stream: bool = False) -> httpx.Response:
+async def _send(http: httpx.AsyncClient, request: httpx.Request, stream: bool = False) -> httpx.Response:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
     try:
         return await http.send(request, stream=stream)
     except httpx.TimeoutException as exc:
@@ -54,17 +54,17 @@ async def _send(http: httpx.AsyncClient, request: httpx.Request, stream: bool = 
 def _raise_for_status(r: httpx.Response) -> None:
     """LiteLLM yanıtı → AppError (docs/03 hata kodları). Anahtar voice-service'te doğrulandı: geçidin 401 / 403'ü
     anahtarın bu modele izni olmadığı demektir."""
-    if r.status_code == 200:
+    if r.status_code == 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
         return
     if r.status_code in (401, 403):
         raise AppError("voice_model_not_allowed", 403, "Bu anahtarın ses modeline erişim izni yok")
-    if r.status_code == 429:
+    if r.status_code == 429:  # noqa: PLR2004 DZ2 taban (ADR-094)
         if _is_budget(r):
             raise AppError("budget_exceeded", 429, "Bütçe doldu; dönem başında yenilenir")
         raise AppError("quota_exceeded", 429, "Hız sınırı aşıldı")
     if r.status_code in (408, 504):
         raise AppError(*_TIMEOUT)
-    if r.status_code >= 500:
+    if r.status_code >= 500:  # noqa: PLR2004 DZ2 taban (ADR-094)
         raise AppError(*_UNAVAILABLE)
     if _is_budget(r):           # LiteLLM bütçe aşımını 400 ile de döndürebiliyor
         raise AppError("budget_exceeded", 429, "Bütçe doldu; dönem başında yenilenir")

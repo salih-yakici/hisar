@@ -35,7 +35,7 @@ class KeycloakRealmSso:
     async def import_idp_config(self, slug: str, protocol: str, metadata_url: str) -> dict[str, str]:
         r = await self._call(slug, "POST", "/identity-provider/import-config", ok=(200, 400, 500),
                              json={"providerId": protocol, "fromUrl": metadata_url})
-        body = r.json() if r.status_code == 200 else None
+        body = r.json() if r.status_code == 200 else None  # noqa: PLR2004 DZ2 taban (ADR-094)
         if not isinstance(body, dict) or not body:
             raise AppError("sso_metadata_unreadable", 422,
                            "Sağlayıcının meta veri adresi okunamadı; adresi ve erişimi kontrol et")
@@ -47,14 +47,14 @@ class KeycloakRealmSso:
         alias = representation["alias"]
         path = f"/identity-provider/instances/{alias}"
         current = await self._call(slug, "GET", path, ok=(200, 404))
-        if current.status_code == 200:
+        if current.status_code == 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
             await self._call(slug, "PUT", path, json={**current.json(), **representation,
                                                       "config": representation["config"]})
         else:
             await self._call(slug, "POST", "/identity-provider/instances", json=representation)
         existing = (await self._call(slug, "GET", f"{path}/mappers")).json()
         link = sso_link(representation)
-        before = sso_link(current.json()) if current.status_code == 200 else None
+        before = sso_link(current.json()) if current.status_code == 200 else None  # noqa: PLR2004 DZ2 taban (ADR-094)
         # Grup talebi değiştiyse onun koşulları yeni talebe geçer; başka özniteliklerin koşulları aynen (YT3 K5)
         rules = {g: relink(r, before.claim if before else None, link.claim)
                  for g, r in group_rules(existing).items()} if link else {}
@@ -69,7 +69,7 @@ class KeycloakRealmSso:
         eşleyicisine taşınır (grup yoksa açılır). Yeniden uygulanabilir; rapor sayı taşır, değer değil."""
         path = f"/identity-provider/instances/{idp_alias(slug)}"
         current = await self._call(slug, "GET", path, ok=(200, 404))
-        if current.status_code == 404:
+        if current.status_code == 404:  # noqa: PLR2004 DZ2 taban (ADR-094)
             return []
         changes, idp = [], current.json()
         if not (idp.get("config") or {}).get(GROUP_CLAIM_KEY):

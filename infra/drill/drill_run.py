@@ -42,7 +42,7 @@ async def main(tenant_id: UUID, assistant: str) -> None:
             agent, headers = s.agent_service_url.rstrip("/"), {"Authorization": f"Bearer {key}"}
             r = await http.post(f"{agent}/v1/runs", headers=headers,
                                 json={"model": f"assistant:{assistant}", "input": PROMPT, "background": True})
-            if r.status_code != 202:
+            if r.status_code != 202:  # noqa: PLR2004 DZ2 taban (ADR-094)
                 print("SONUÇ başlatılamadı", r.status_code, (r.json().get("error") or {}).get("code"), flush=True)
                 return
             run = r.json()["id"]

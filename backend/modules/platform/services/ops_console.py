@@ -109,7 +109,7 @@ class OpsConsoleService:
         slugs = {r["tenant_id"]: r["slug"] for r in await self._directory.list()}
         return [{**q, "tenant_slug": slugs.get(q["tenant_id"])} for q in await self._mcp_queue.pending()]
 
-    async def mcp_review(self, connection_id: UUID, approve: bool, actor: str, note: str | None) -> McpConnection:
+    async def mcp_review(self, connection_id: UUID, approve: bool, actor: str, note: str | None) -> McpConnection:  # noqa: FBT001 DZ2 taban (ADR-094)
         tenant_id = await self._mcp_queue.tenant_of(connection_id)
         if tenant_id is None:
             raise AppError("not_found", 404, "Bağlantı bulunamadı")
@@ -133,7 +133,7 @@ class OpsConsoleService:
 
 def _reason(reason: str) -> str:
     reason = " ".join((reason or "").split())
-    if not 3 <= len(reason) <= 500:
+    if not 3 <= len(reason) <= 500:  # noqa: PLR2004 DZ2 taban (ADR-094)
         raise AppError("validation_error", 422, "Gerekçe 3–500 karakter olmalı")
     return reason
 

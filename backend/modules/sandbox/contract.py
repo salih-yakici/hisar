@@ -126,7 +126,7 @@ class Sandboxes(Protocol):
 
     async def open(self, tenant_id: UUID, limits: dict[str, int], concurrency: int,
                    domains: tuple[str, ...] = (), workspace: WorkspaceSpec | None = None,
-                   browser: bool = False, key: str | None = None) -> SandboxSession:
+                   browser: bool = False, key: str | None = None) -> SandboxSession:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         """`domains`: ağ izin listesi (ADR-053); boş = ağsız. `workspace`: konuşmanın kalıcı alanı; destekleniyorsa
         oturum o alanda açılır (`persistent`), kapanınca askıya alınır. Konuşmanın alanı başka çalıştırmada açıksa
         `sandbox_busy`. `browser` (TA, ADR-078): tarayıcılı oturum — izin listesi şart (`browser_unavailable`);
@@ -186,7 +186,7 @@ def clean_domain(raw: str) -> str:
     except UnicodeError:
         raise DomainError("Alan adı geçersiz") from None
     labels = host.split(".")
-    if len(labels) < 2 or not all(_LABEL.match(x) for x in labels) or labels[-1].isdigit():
+    if len(labels) < 2 or not all(_LABEL.match(x) for x in labels) or labels[-1].isdigit():  # noqa: PLR2004 DZ2 taban (ADR-094)
         raise DomainError("Alan adı geçersiz (ör. api.firma.com.tr)")
     if len(host) > MAX_DOMAIN:
         raise DomainError("Alan adı çok uzun")

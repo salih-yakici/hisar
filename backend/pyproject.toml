@@ -61,18 +61,37 @@ addopts = "-m 'not live'"
 [tool.ruff]
 line-length = 120
 target-version = "py312"
+# CI `ruff check --config pyproject.toml ../evals ../infra` (DZ2, yığın 19): --config verilince iç içe yapılandırma
+# kullanılmaz; voice-agent kendi yapılandırması ve CI adımıyla denetlenir
+extend-exclude = ["../infra/voice-agent"]
 
 [tool.ruff.lint]
 # E/W biçim, F hata, I içe alma sırası, UP 3.12 sözdizimi, B hata kalıpları, ASYNC async'te bloklayan çağrı,
 # SIM sadeleştirme. Bilerek dışarıda: RUF001-003 (Türkçe harfleri "belirsiz" sayar), B008 (FastAPI Depends()
 # kalıbı), S (güvenlik): ilk taramada 24 S608'in hepsi sabit sütun listesi, değerler bağlı parametre — elle
 # incelendi; testlerdeki assert'ler (S101) gürültü.
-select = ["E", "W", "F", "I", "UP", "B", "ASYNC", "SIM"]
+# Kod standardı (ANAYASA §4.2 › Kod standardı, ADR-094): bayrak parametresi (FBT001 / FBT002; çağrı tarafı FBT003
+# seçilmez: tanım düzeltilince çağrı da değişir, iki kez sayılmasın), sihirli değer (PLR2004), global durum
+# (PLW0603), adlandırma (N), geniş yakalama (BLE), karmaşıklık (C901) ve uzunluk (PLR0915); kullanılmayan bastırma
+# yasak (RUF100: cırcır). Bugünkü ihlaller satırda `noqa: <kod> DZ2 taban (ADR-094)` (tests/test_ruff_baseline.py).
+select = ["E", "W", "F", "I", "UP", "B", "ASYNC", "SIM",
+          "PLR2004", "FBT001", "FBT002", "PLW0603", "N", "BLE", "C901", "PLR0915", "RUF100"]
 ignore = ["B008"]
 
+[tool.ruff.lint.mccabe]
+# Tek işli fonksiyon (§4.2.6): varsayılan 10'da 34, 12'de 25 fonksiyon; 12 sınırın hemen üstündeki 9 fonksiyonu
+# tabana yığmadan yeni kodda bölmeyi zorlar (DZ2 B1)
+max-complexity = 12
+
+[tool.ruff.lint.pylint]
+# Varsayılan 50'de 9, 60'ta 6 fonksiyon (değerler 52 … 151); aynı gerekçe (DZ2 B1)
+max-statements = 60
+
 [tool.ruff.lint.per-file-ignores]
-# Testlerde uzun satırlar çoğunlukla sahte yanıt / SQL verisi: bölmek okunurluğu düşürür. Diğer kurallar geçerli.
-"tests/**" = ["E501"]
+# Testlerde uzun satırlar çoğunlukla sahte yanıt / SQL verisi: bölmek okunurluğu düşürür. Test beklenen değeri
+# yerinde yazar (PLR2004), parametreli test bayrak alır (FBT). Diğer kurallar geçerli; bu kodlar için başka girdi
+# eklenemez (tests/test_ruff_baseline.py).
+"tests/**" = ["E501", "PLR2004", "FBT"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["hisar_core", "modules", "apps",

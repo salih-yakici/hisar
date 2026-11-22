@@ -37,7 +37,7 @@ def _check(item: str | None, result: str | None) -> str | None:
 
 
 def _where(f_assistant: str | None, end_reason: str | None = None, sentiment: str | None = None,
-           errors_only: bool = False, check: str | None = None) -> str:
+           errors_only: bool = False, check: str | None = None) -> str:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
     parts = ["tenant_id = :t", f"{_DAY} BETWEEN :s AND :e"]
     if check:
         parts.append("checklist @> CAST(:chk AS jsonb)")

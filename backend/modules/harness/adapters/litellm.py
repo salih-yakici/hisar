@@ -32,7 +32,7 @@ class LiteLLMGateway:
 
     async def open_stream(self, caller: CallerKey, body: dict) -> AsyncIterator[bytes]:
         r = await _send(self._client, self._chat_request(caller, body), stream=True)
-        if r.status_code != 200:
+        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
             await r.aread()
             await r.aclose()
             _raise_for_status(r)
@@ -55,7 +55,7 @@ class LiteLLMGateway:
         return self._client.build_request("POST", "/v1/chat/completions", json=body, headers=_auth(caller.key))
 
 
-async def _send(client: httpx.AsyncClient, request: httpx.Request, stream: bool = False) -> httpx.Response:
+async def _send(client: httpx.AsyncClient, request: httpx.Request, stream: bool = False) -> httpx.Response:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
     try:
         return await client.send(request, stream=stream)
     except httpx.TimeoutException as exc:
@@ -66,9 +66,9 @@ async def _send(client: httpx.AsyncClient, request: httpx.Request, stream: bool 
 
 def _raise_for_status(r: httpx.Response) -> None:
     """LiteLLM yanıtı → AppError. Eşlemenin tek yeri (docs/03 hata kodları)."""
-    if r.status_code == 200:
+    if r.status_code == 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
         return
-    if r.status_code == 429:
+    if r.status_code == 429:  # noqa: PLR2004 DZ2 taban (ADR-094)
         if _is_budget(r):        # takım/anahtar bütçesi (ADR-030): ham mesaj takım kimliği taşır, aktarılmaz
             raise AppError("budget_exceeded", 429, "Bütçe doldu; dönem başında yenilenir")
         raise AppError("quota_exceeded", 429, "Hız sınırı aşıldı")
@@ -76,7 +76,7 @@ def _raise_for_status(r: httpx.Response) -> None:
         raise AppError(*_TIMEOUT)
     if _CONTEXT_HINT.search(_error_text(r)):
         raise AppError(*_CONTEXT)
-    if r.status_code >= 500:
+    if r.status_code >= 500:  # noqa: PLR2004 DZ2 taban (ADR-094)
         raise AppError(*_UNAVAILABLE)
     blocked = _guardrail_block(r)
     if blocked is not None:
@@ -141,7 +141,7 @@ async def _relay_checked(r: httpx.Response) -> AsyncIterator[bytes]:
     return _relay(head, raw, r)
 
 
-def _scan(head: bytes, seen: int, marked: bool | str) -> tuple[bool, int, bool | str, str | None]:
+def _scan(head: bytes, seen: int, marked: bool | str) -> tuple[bool, int, bool | str, str | None]:  # noqa: FBT001 DZ2 taban (ADR-094)
     """Tamamlanmış SSE olaylarını sırayla inceler. Döner: (karar verildi, incelenen olay sayısı, işaret, bitiş)."""
     complete = head.split(b"\n\n")[:-1]
     finish = None
@@ -179,7 +179,7 @@ async def _relay(head: bytes, rest: AsyncIterator[bytes], r: httpx.Response) -> 
         await r.aclose()
 
 
-async def _chunks(stream: AsyncIterator[bytes]) -> AsyncIterator[dict]:
+async def _chunks(stream: AsyncIterator[bytes]) -> AsyncIterator[dict]:  # noqa: C901 DZ2 taban (ADR-094)
     """SSE baytları → JSON parçalar. Akış ortasındaki hata (ör. çıktı koruma kuralı) AppError olur."""
     # İlk içerik işaretse bitişe kadar tutulur (sentetik engel); değilse parçalar aynen akar
     buffer, marked, first, held = b"", None, True, []
@@ -237,7 +237,7 @@ def _is_budget(r: httpx.Response) -> bool:
 def _guardrail_block(r: httpx.Response) -> str | None:
     """Koruma kuralı engeli (ADR-019): LiteLLM içerik filtresi 400 "Content blocked". Desen etiketi
     (TCKN, IBAN…) döner; kelime engelinde boş — kurumun gizli kelimesi yanıta yazılmaz."""
-    if r.status_code != 400:
+    if r.status_code != 400:  # noqa: PLR2004 DZ2 taban (ADR-094)
         return None
     try:
         error = r.json().get("error") or {}

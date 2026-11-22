@@ -134,9 +134,9 @@ class OrgTokenVerifier:
             r = await self._client.get(f"{self._internal}/realms/{realm}/protocol/openid-connect/certs")
         except httpx.HTTPError as exc:
             raise AppError(*_UNAVAILABLE) from exc
-        if r.status_code == 404:          # realm yok (silinmiş kurum)
+        if r.status_code == 404:          # realm yok (silinmiş kurum)  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError(*_INVALID)
-        if r.status_code != 200:
+        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError(*_UNAVAILABLE)
         return jwt.PyJWKSet.from_dict(r.json())
 

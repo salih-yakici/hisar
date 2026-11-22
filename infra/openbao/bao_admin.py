@@ -253,7 +253,7 @@ def init() -> None:
           f"infra/secrets/openbao-init.json (600). Anahtarları çevrimdışı sakla; sonra make bao-bootstrap.")
 
 
-def bootstrap() -> None:
+def bootstrap() -> None:  # noqa: C901 DZ2 taban (ADR-094)
     bao = Bao(_root())
     settings, services = load_services()
     if "to-stdout/" not in bao.json("audit", "list"):                     # bao.hcl'de tanımlı (2.x API'yi reddeder)
@@ -379,7 +379,7 @@ def _login(identity: dict) -> Bao:
     return Bao(login["auth"]["client_token"])
 
 
-def _identities(bao: Bao, services: dict, only_missing: bool) -> list[str]:
+def _identities(bao: Bao, services: dict, only_missing: bool) -> list[str]:  # noqa: FBT001 DZ2 taban (ADR-094)
     """Servis kimlik dosyaları (compose `secrets:` → /run/secrets/approle). Dizin 700 (host'ta yalnızca sahibi),
     dosya 644 (kapsayıcının kullanıcısı okuyabilsin; bağlama dizin iznini aşar)."""
     APPROLE_DIR.mkdir(parents=True, mode=0o700, exist_ok=True)
@@ -611,7 +611,7 @@ def snapshot() -> None:
         subprocess.run([*compose, "exec", "-T", "openbao", "cat", "/tmp/hisar.snap"], stdout=f, check=True, cwd=INFRA)
     subprocess.run([*compose, "exec", "-T", "openbao", "rm", "-f", "/tmp/hisar.snap"], check=True, cwd=INFRA)
     os.chmod(out, 0o600)
-    if out.stat().st_size < 1024:
+    if out.stat().st_size < 1024:  # noqa: PLR2004 DZ2 taban (ADR-094)
         raise SystemExit(f"HATA: anlık görüntü boş ya da eksik: {out.name}")
     print(f">> Anlık görüntü: {out.relative_to(INFRA)} (şifreli; kilit anahtarı OLMADAN açılmaz — anahtarı ayrı sakla)")
 
@@ -620,12 +620,12 @@ SEAL_KEY_ID = "hisar-seal-1"              # bao.hcl current_key_id ile aynı
 VERIFY = ["docker", "compose", "-f", str(HERE / "verify.compose.yml")]
 
 
-def _passphrase(confirm: bool) -> str:
+def _passphrase(confirm: bool) -> str:  # noqa: FBT001 DZ2 taban (ADR-094)
     import getpass
     value = os.environ.get("BAO_SEAL_PASSPHRASE") or getpass.getpass("Emanet parolası: ")
     if confirm and not os.environ.get("BAO_SEAL_PASSPHRASE") and getpass.getpass("Tekrar: ") != value:
         raise SystemExit("HATA: parolalar uyuşmadı")
-    if len(value) < 16:
+    if len(value) < 16:  # noqa: PLR2004 DZ2 taban (ADR-094)
         raise SystemExit("HATA: emanet parolası en az 16 karakter olmalı")
     return value
 
@@ -668,7 +668,7 @@ def _live_seal_key() -> bytes:
     compose = shlex.split(os.environ.get("COMPOSE", "docker compose --env-file .env -f compose.yml"))
     r = subprocess.run([*compose, "run", "--rm", "--no-deps", "-T", "--entrypoint", "cat", "openbao-seal-init",
                         "/openbao/seal/key"], capture_output=True, check=False, cwd=INFRA)
-    if r.returncode != 0 or len(r.stdout) != 32:
+    if r.returncode != 0 or len(r.stdout) != 32:  # noqa: PLR2004 DZ2 taban (ADR-094)
         raise SystemExit("HATA: kilit anahtarı okunamadı (baoseal volume'u; make up)")
     return r.stdout
 
@@ -758,11 +758,11 @@ COMMANDS = {"init": init, "bootstrap": bootstrap, "root-revoke": root_revoke, "r
 NAMED = {"rotate": rotate, "retire": retire, "set": set_optional, "jwks": jwks}           # ad alan komutlar
 
 if __name__ == "__main__":
-    if len(sys.argv) >= 4 and sys.argv[1] == "with-db-creds" and sys.argv[2] == "--":
+    if len(sys.argv) >= 4 and sys.argv[1] == "with-db-creds" and sys.argv[2] == "--":  # noqa: PLR2004 DZ2 taban (ADR-094)
         sys.exit(with_db_creds(*sys.argv[3:]))
-    if len(sys.argv) >= 3 and sys.argv[1] in NAMED and (sys.argv[1] == "jwks" or len(sys.argv) == 3):
+    if len(sys.argv) >= 3 and sys.argv[1] in NAMED and (sys.argv[1] == "jwks" or len(sys.argv) == 3):  # noqa: PLR2004 DZ2 taban (ADR-094)
         NAMED[sys.argv[1]](*sys.argv[2:])
-    elif len(sys.argv) == 2 and sys.argv[1] in COMMANDS:
+    elif len(sys.argv) == 2 and sys.argv[1] in COMMANDS:  # noqa: PLR2004 DZ2 taban (ADR-094)
         COMMANDS[sys.argv[1]]()
     else:
         raise SystemExit(f"kullanım: bao_admin.py {{{'|'.join(COMMANDS)}}} | {{{'|'.join(NAMED)}}} <AD> | "

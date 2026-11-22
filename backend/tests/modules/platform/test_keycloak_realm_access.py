@@ -67,7 +67,7 @@ class FakeKeycloak:
             out |= self.composites.get(n, set())
         return out
 
-    def __call__(self, request: httpx.Request) -> httpx.Response:     # noqa: C901 — tek yönlendirme tablosu
+    def __call__(self, request: httpx.Request) -> httpx.Response:     # noqa: C901, PLR0915 DZ2 taban (ADR-094) — tek yönlendirme tablosu
         method, path = request.method, request.url.path
         self.calls.append((method, path))
         if path.endswith("/token"):

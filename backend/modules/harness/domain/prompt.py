@@ -141,7 +141,7 @@ VOICE_HINT = ("Bu görüşme sesli: cevabın seslendirilecek. Kısa yaz (bir iki
 
 
 def compose(harness: HarnessPrompt | None, tenant_instructions: str, assistant_prompt: str,
-            env: Environment, skills: tuple[tuple[str, str, str], ...] = (), sealed: bool = False) -> str:
+            env: Environment, skills: tuple[tuple[str, str, str], ...] = (), sealed: bool = False) -> str:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
     sections: list[tuple[str, str]] = []
     if harness is not None:
         platform = f"{harness.text}\n\n{harness.sealed}" if sealed and harness.sealed else harness.text

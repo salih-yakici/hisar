@@ -30,7 +30,7 @@ def tolerance_ms(duration_ms: int) -> int:
     return max(1_000, round(duration_ms * MATCH_TOLERANCE))
 
 
-def channel(caller: ApiKeyIdentity, preview: bool) -> str:
+def channel(caller: ApiKeyIdentity, preview: bool) -> str:  # noqa: FBT001 DZ2 taban (ADR-094)
     """Portal üyesi (anahtar meta verisinde kişi) → studio; önizleme → preview; diğer → api."""
     if preview:
         return "preview"

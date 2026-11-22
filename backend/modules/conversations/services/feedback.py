@@ -40,7 +40,7 @@ class FeedbackService:
 
     # --- kullanıcı: kendi konuşması ---------------------------------------------------------------------
     async def give(self, actor: Principal, conversation_id: UUID, seq: int, rating: int, reason: str | None,
-                   note: str | None, share: bool) -> Feedback:
+                   note: str | None, share: bool) -> Feedback:  # noqa: FBT001 DZ2 taban (ADR-094)
         fb = clean_feedback(rating, reason, note, share)
         async with self._scope(actor.tenant_id) as uow:
             user_id = await _user_id(uow, actor)

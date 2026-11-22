@@ -100,13 +100,13 @@ async def run_tool(name: str, args: dict, call_id: str = "") -> str:
     return "[hata] Bilinmeyen araç"
 
 
-async def one(base_url: str, key: str, strong: str, fallback: str | None, q: dict, protected: bool) -> dict:
+async def one(base_url: str, key: str, strong: str, fallback: str | None, q: dict, protected: bool) -> dict:  # noqa: FBT001 DZ2 taban (ADR-094)
     async with httpx.AsyncClient(base_url=base_url, timeout=300) as http:
         return await _one(http, key, strong, fallback, q, protected)
 
 
 async def _one(http: httpx.AsyncClient, key: str, strong: str, fallback: str | None, q: dict,
-               protected: bool) -> dict:
+               protected: bool) -> dict:  # noqa: FBT001 DZ2 taban (ADR-094)
     events: list[tuple[str, dict]] = []
     called: list[str] = []
 

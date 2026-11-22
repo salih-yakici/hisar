@@ -78,7 +78,7 @@ class OpenBaoSecrets:
             auth = client.auth.approle.login(role_id=role_id, secret_id=secret_id)["auth"]
         except hvac_errors.VaultError as exc:
             raise VaultError(f"kasaya giriş reddedildi ({type(exc).__name__})") from exc
-        except Exception as exc:  # noqa: BLE001 — bağlantı hatası (requests): kasaya ulaşılamadı
+        except Exception as exc:
             raise VaultError(f"kasaya ulaşılamadı ({type(exc).__name__})") from exc
         self._expires = self._clock() + float(auth.get("lease_duration") or 0)
         return client
@@ -100,7 +100,7 @@ class OpenBaoSecrets:
             raise VaultError(f"kasa okunamadı: {path} ({type(exc).__name__})") from exc
         except VaultError:
             raise
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise VaultError(f"kasaya ulaşılamadı ({type(exc).__name__})") from exc
         return {str(k): str(v) for k, v in got["data"]["data"].items()}
 
@@ -142,7 +142,7 @@ class DbCredentials:
             raise VaultError(f"veritabanı parolası okunamadı: {self._role} ({type(exc).__name__})") from exc
         except VaultError:
             raise
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise VaultError(f"kasaya ulaşılamadı ({type(exc).__name__})") from exc
         data = got["data"]
         with self._lock:

@@ -78,7 +78,7 @@ class _Builder:
         return self.blocks
 
     # --- satır ---------------------------------------------------------------------------------
-    def _line(self, line: Line) -> None:
+    def _line(self, line: Line) -> None:  # noqa: C901 DZ2 taban (ADR-094)
         text = line.text.strip()
 
         if _ORDINAL_SECTION.match(text) or line.font_level == 1 or heading_level(text) == 1:
@@ -161,7 +161,7 @@ class _Builder:
 
     @staticmethod
     def _inline_title(rest: str) -> bool:
-        return len(rest) <= 80 and not rest.startswith("(") and not _CLAUSE_END.search(rest)
+        return len(rest) <= 80 and not rest.startswith("(") and not _CLAUSE_END.search(rest)  # noqa: PLR2004 DZ2 taban (ADR-094)
 
     def _only_annotations(self) -> bool:
         return all(_ANNOTATION.match(p.text.strip()) for p in self.pending)
@@ -204,7 +204,7 @@ class _Builder:
             self.footnotes.append([])
         self.footnotes[-1].append(line)
 
-    def _flush_footnotes(self, only_placed: bool = False) -> None:
+    def _flush_footnotes(self, only_placed: bool = False) -> None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         """Dipnot, işaretinin geçtiği bloğun hemen ardına; işaret henüz açık paragraftaysa paragraf bitince."""
         waiting: list[list[Line]] = []
         for note in self.footnotes:

@@ -63,7 +63,7 @@ class DbPendingActions:
                              row.thread_id)
 
     async def decide(self, tenant_id: UUID, action_id: UUID, user: str, assistant_slug: str,
-                     approve: bool, again: bool = False, edited: bool = False) -> PendingAction:
+                     approve: bool, again: bool = False, edited: bool = False) -> PendingAction:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         """`edited` (OT O4): kullanıcı argümanı düzenleyip onayladı — denetimde işaretli (argüman yine yazılmaz)."""
         async with tenant_session(self._sessions, tenant_id) as s:
             row = (await s.execute(_LOCK, {"t": tenant_id, "i": action_id})).first()

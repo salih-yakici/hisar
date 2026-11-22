@@ -134,7 +134,7 @@ class TaskService:
                                    detail={"by": actor.subject})
             await self._scheduler.delete(task_id)
 
-    async def set_enabled(self, actor: Principal, task_id: UUID, enabled: bool) -> AgentTask:
+    async def set_enabled(self, actor: Principal, task_id: UUID, enabled: bool) -> AgentTask:  # noqa: FBT001 DZ2 taban (ADR-094)
         """Durdur / başlat (görev düzeyinde anında; çalışan koşu kendi sınırlarıyla biter)."""
         async with self._scope(actor.tenant_id) as uow:
             visible(actor, await uow.tasks.get(task_id))
@@ -157,7 +157,7 @@ class TaskService:
                                    detail={"by": actor.subject, "count": len(running)})
         return len(running)
 
-    async def run_now(self, actor: Principal, task_id: UUID, apply: bool = False) -> None:
+    async def run_now(self, actor: Principal, task_id: UUID, apply: bool = False) -> None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         """Elle tetikleme: zamanlamanın aynı yolu (aynı denetimler). `apply`: kademe 1 görevin önerilerini bu kez
         onaylı (kademe 2) çalıştır — yazma işlemleri sahibinin onay kutusuna düşer."""
         async with self._scope(actor.tenant_id) as uow:

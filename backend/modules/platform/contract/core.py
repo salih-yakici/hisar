@@ -133,18 +133,18 @@ class CallKeys(Protocol):
         ...
 
     async def key(self, tenant_id: UUID, team: str, slug: str, subject: str, groups: tuple[str, ...],
-                  manager: bool = False) -> str:
+                  manager: bool = False) -> str:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         """Geçerli anahtar (önbellekten ya da yeni); yenisi üretilince öncekinin LiteLLM kaydı silinir."""
         ...
 
     async def task_key(self, tenant_id: UUID, team: str, slug: str, subject: str, groups: tuple[str, ...],
-                       manager: bool, task_id: UUID, level: int = 0, tpm: int = 0, max_spend_cents: int = 0) -> str:
+                       manager: bool, task_id: UUID, level: int = 0, tpm: int = 0, max_spend_cents: int = 0) -> str:  # noqa: FBT001 DZ2 taban (ADR-094)
         """Otonom görev anahtarı (OT O1): sahibinin kimliğiyle, görev kimlikli ve kademeli, önbelleksiz. `tpm` /
         `max_spend_cents` (OT O4): LiteLLM'in anahtar sınırları (`tpm_limit`, `max_budget`); 0 = yok."""
         ...
 
     async def fresh_key(self, tenant_id: UUID, team: str, slug: str, subject: str, groups: tuple[str, ...],
-                        manager: bool = False) -> str:
+                        manager: bool = False) -> str:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         """Önbelleğe girmeyen, tam ömürlü (`CALL_KEY_TTL_S`) çağrı anahtarı (SES S6 sesli görüşme: görüşme boyunca
         geçerli kalsın; önbellekteki anahtarın ömrünün sonu olabilir)."""
         ...
@@ -154,7 +154,7 @@ class CallKeys(Protocol):
         (iş kuyrukta şifreli saklanır; harcama kurum takımına, kişiyle)."""
         ...
 
-    async def renew(self, tenant_id: UUID, subject: str, groups: tuple[str, ...], manager: bool = False) -> None:
+    async def renew(self, tenant_id: UUID, subject: str, groups: tuple[str, ...], manager: bool = False) -> None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         """Anahtar LiteLLM'de düşmüş (`invalid_api_key`): önbellek boşalır, sonraki `key` yenisini üretir."""
         ...
 
@@ -273,7 +273,7 @@ class Approvals(Protocol):
         """Süresi dolan bekleyen istek okurken `expired` olur."""
         ...
 
-    async def list(self, pending: bool) -> list[ChangeRequest]: ...
+    async def list(self, pending: bool) -> list[ChangeRequest]: ...  # noqa: FBT001 DZ2 taban (ADR-094)
 
     async def admins(self) -> list[tuple[UUID, str, str]]:
         """Kurumun owner/admin'leri: (kullanıcı kimliği, subject, e-posta) — onaylayıcı seçimi ve denetimi."""

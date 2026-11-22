@@ -89,7 +89,7 @@ class AgentSandboxSessions:
 
     async def open(self, tenant_id: UUID, limits: Limits, concurrency: int,
                    domains: list[str] | None = None, workspace: WorkspaceSpec | None = None,
-                   browser: bool = False, key: str | None = None) -> Opened:
+                   browser: bool = False, key: str | None = None) -> Opened:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         clamped, tenant = limits.clamped(self._caps), str(tenant_id)
         namespace, concurrency = k8s.namespace_of(tenant), max(1, concurrency)
         await self._space(tenant, clamped, concurrency, workspace)
@@ -123,7 +123,7 @@ class AgentSandboxSessions:
                                           "persistent": opened.persistent, "browser": browser})
         return opened
 
-    async def _resume_browser(self, namespace: str, name: str, network: bool, ttl_s: int) -> Opened | None:
+    async def _resume_browser(self, namespace: str, name: str, network: bool, ttl_s: int) -> Opened | None:  # noqa: FBT001 DZ2 taban (ADR-094)
         state = await self._cluster.state(namespace, name)
         if state is None:
             return None
@@ -151,7 +151,7 @@ class AgentSandboxSessions:
         token = sign(self._egress.secret, list(domains), int(self._clock()) + ttl_s + 60, tenant_id.hex[:8])
         return dict(e.split("=", 1) for e in Network(self._egress.proxy_addr, token).env())
 
-    async def _workspace(self, namespace: str, tenant: str, limits: Limits, network: bool,
+    async def _workspace(self, namespace: str, tenant: str, limits: Limits, network: bool,  # noqa: FBT001 DZ2 taban (ADR-094)
                          env: dict[str, str] | None, ws: WorkspaceSpec) -> Opened | None:
         """Konuşmanın alanı: yoksa kalıcı alanlı şablondan açılır, askıdaysa sürdürülür (aynı disk). Kurumun alan
         sayısı doluysa None: oturum geçici açılır (cevap düşmez; çağıran alanı saklamaz)."""
@@ -204,7 +204,7 @@ class AgentSandboxSessions:
                                                             shlex.join(argv), timeout)
         stdout, cut1 = clip(out.encode(), self._max_output)
         stderr, cut2 = clip(err.encode(), self._max_output // 2)
-        if code == 137 and not timed_out:
+        if code == 137 and not timed_out:  # noqa: PLR2004 DZ2 taban (ADR-094)
             stderr += "\n(süreç öldürüldü: büyük olasılıkla bellek sınırı aşıldı)"
         duration = int((time.monotonic() - started) * 1000)
         log.info("sandbox.exec", extra={"exit_code": code, "duration_ms": duration, "timed_out": timed_out})
@@ -268,8 +268,8 @@ class AgentSandboxSessions:
 
     @staticmethod
     def _ns(tenant_id: UUID, session_id: str) -> str:
-        transient = session_id.startswith(("s-", BROWSER_PREFIX)) and len(session_id) == 26
-        persistent = session_id.startswith(WORKSPACE_PREFIX) and len(session_id) == 34
+        transient = session_id.startswith(("s-", BROWSER_PREFIX)) and len(session_id) == 26  # noqa: PLR2004 DZ2 taban (ADR-094)
+        persistent = session_id.startswith(WORKSPACE_PREFIX) and len(session_id) == 34  # noqa: PLR2004 DZ2 taban (ADR-094)
         if not (transient or persistent) or not session_id[2:].isalnum():
             raise AppError("sandbox_session_not_found", 404, "Sandbox oturumu yok ya da süresi doldu")
         return k8s.namespace_of(str(tenant_id))                 # başka kurumun oturumu kendi alanında aranır: yok

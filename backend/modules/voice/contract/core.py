@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
-from modules.inference.contract import AudioStream  # noqa: F401 — sözleşmenin parçası (TTS çıktısı)
+from modules.inference.contract import AudioStream
 from modules.platform.contract import ApiKeyIdentity
 
 TRANSCRIPT_FORMATS = ("json", "text", "srt", "verbose_json", "vtt")      # OpenAI biçimleri (model ailesi daraltır)
@@ -371,7 +371,7 @@ class Speech(Protocol):
 
     async def transcribe(self, caller: ApiKeyIdentity, request: TranscriptionRequest) -> Transcript: ...
 
-    async def synthesize(self, caller: ApiKeyIdentity, request: SpeechRequest, preview: bool = False) -> AudioStream:
+    async def synthesize(self, caller: ApiKeyIdentity, request: SpeechRequest, preview: bool = False) -> AudioStream:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         """`preview`: onay bekleyen kurum sesi de (yalnızca portalın yönetici önizlemesi; genel API geçmez). Çıktıya
         kurumun filigranı gömülür ve seslendirme kaydı yazılır (S4b); ses tamamı hazır olunca tek parça döner."""
         ...

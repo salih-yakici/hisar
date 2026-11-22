@@ -15,7 +15,7 @@ from modules.connections.domain.oauth import OAuthClient, clean_scopes
 from modules.connections.ports import HostResolver, OAuthServer
 
 
-async def resolve_client(oauth: OAuthServer | None, can_seal: bool, redirect_uri: str, resolver: HostResolver,
+async def resolve_client(oauth: OAuthServer | None, can_seal: bool, redirect_uri: str, resolver: HostResolver,  # noqa: FBT001 DZ2 taban (ADR-094)
                          dev_hosts: frozenset[str], url: str, name: str,
                          manual: dict) -> tuple[OAuthClient, str | None]:
     """(istemci, sır ya da None). `manual`: client_id, client_secret, authorization_endpoint, token_endpoint,

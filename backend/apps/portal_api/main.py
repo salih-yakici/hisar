@@ -77,7 +77,7 @@ EVENT_JOBS = 4           # aynı anda koşan olay tüketicisi (kısa DB transact
 JOB_QUEUES = (INGEST_QUEUE, EVAL_QUEUE, NOTIFY_QUEUE, EVENTS_QUEUE, WEBHOOK_QUEUE, TEAM_SYNC_QUEUE, TASK_QUEUE)
 
 
-def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
+def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:  # noqa: PLR0915 DZ2 taban (ADR-094)
     """`http_transport` yalnızca testlerde sahte Keycloak vermek için."""
     settings = get_portal_settings()
     if settings.portal_url.startswith("https://") and not settings.session_cookie_secure:

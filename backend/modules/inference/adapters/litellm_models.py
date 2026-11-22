@@ -88,6 +88,6 @@ class LiteLLMModels:
             r = await self._client.request(method, f"{self._base}{path}", headers=self._headers, **kwargs)
         except httpx.HTTPError as exc:
             raise AppError(*_UNAVAILABLE) from exc
-        if r.status_code != 200:
+        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError(*_UNAVAILABLE)
         return r

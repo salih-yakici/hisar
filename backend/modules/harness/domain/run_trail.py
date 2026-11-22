@@ -43,7 +43,7 @@ def unpack(artifact: Any, run: str | None = None) -> tuple[list[Step], list[Sour
     return steps, sources, [t for t in data.get("trace") or [] if isinstance(t, dict)]
 
 
-def seal_step(step: Step, sealed: bool, hide_tools: bool = False) -> Step:
+def seal_step(step: Step, sealed: bool, hide_tools: bool = False) -> Step:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
     """Mühürlü ajanın adımı (MP adım 4b): argüman, bağlı sistem iletisi ve kod çıktısı yok (yalnızca kodun dili);
     skill adı paketin içeriğidir; paket işaretlerse (MK4) bağlı sistem aracının adı da yok. Mühürsüzde aynısı."""
     if not sealed:

@@ -24,8 +24,8 @@ import httpx
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import experiments  # noqa: E402
-from experiments import env  # noqa: E402
+import experiments
+from experiments import env
 
 HERE = Path(__file__).resolve().parent
 REPORTS = HERE.parent / "reports"
@@ -54,7 +54,7 @@ class Score:
     notes: list[str] = field(default_factory=list)
 
 
-def score(s: dict, answer: str, sources: list[dict], steps: list[dict], not_found: bool = False) -> Score:
+def score(s: dict, answer: str, sources: list[dict], steps: list[dict], not_found: bool = False) -> Score:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
     a, notes = norm(answer), []
     facts_ok = all(any(norm(alt) in a for alt in group) for group in s.get("expect", []))
     if not facts_ok:
@@ -84,7 +84,7 @@ async def ask(http: httpx.AsyncClient, model: str, question: str) -> dict:
     """Genel API; cevap, kaynaklar, adımlar ve "bulunamadı" işareti `metadata`'da (docs/03)."""
     r = await http.post("/v1/chat/completions", json={"model": model, "messages": [{"role": "user",
                                                                                       "content": question}]})
-    if r.status_code != 200:
+    if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
         code = (r.json().get("error") or {}).get("code") if r.headers.get("content-type", "").startswith(
             "application/json") else None
         raise RuntimeError(f"HTTP {r.status_code} {code or ''}".strip())

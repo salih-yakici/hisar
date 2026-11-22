@@ -19,7 +19,7 @@ _analyzer: CallAnalyzer | None = None
 
 def bind(analyzer: CallAnalyzer) -> None:
     """Süreç açılışında bağlanır (apps.voice_service.worker)."""
-    global _analyzer
+    global _analyzer  # noqa: PLW0603 DZ2 taban (ADR-094)
     _analyzer = analyzer
 
 
@@ -36,7 +36,7 @@ async def _analyze(tenant_id: str, call_id: str) -> str:
         return await _get().analyze(UUID(tenant_id), UUID(call_id))
     except TransientCallError:
         raise
-    except Exception:  # noqa: BLE001 — hata metni DBOS'a yazılmaz; ayrıntı logda
+    except Exception:
         log.exception("voice.call_analysis_error", extra={"call_id": call_id})
         return await _get().fail(UUID(tenant_id), UUID(call_id), "call_analysis_error")
 

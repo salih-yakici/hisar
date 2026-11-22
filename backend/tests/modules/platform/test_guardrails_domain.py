@@ -171,7 +171,7 @@ def _run_custom_code(code: str, texts: list[str]) -> dict:
         "block": lambda reason: {"action": "block", "reason": reason},
         "modify": lambda texts: {"action": "modify", "texts": texts},
     }
-    exec(compile(code, "custom_code", "exec"), env)  # noqa: S102 — kendi ürettiğimiz kod
+    exec(compile(code, "custom_code", "exec"), env)
     return env["apply_guardrail"]({"texts": texts}, {}, "request")
 
 

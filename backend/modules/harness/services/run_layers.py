@@ -17,7 +17,7 @@ from modules.harness.domain.prompt import PLAN_PROMPT, PLAN_TOOL_DESCRIPTION
 from modules.harness.services.tool_middleware import PLAN_TOOL
 
 
-def plan_layer(enabled: bool) -> list[AgentMiddleware]:
+def plan_layer(enabled: bool) -> list[AgentMiddleware]:  # noqa: FBT001 DZ2 taban (ADR-094)
     """`write_todos`; çerçevenin varsayılan metni çağrı başına yaklaşık 2 bin jeton (ölçüm 2026-10-31)."""
     return [TodoListMiddleware(system_prompt=PLAN_PROMPT, tool_description=PLAN_TOOL_DESCRIPTION)] if enabled else []
 

@@ -23,7 +23,7 @@ _fire: TaskFire | None = None
 
 def bind(fire: TaskFire) -> None:
     """Süreç açılışında bağlanır (apps.portal_api.main)."""
-    global _fire
+    global _fire  # noqa: PLW0603 DZ2 taban (ADR-094)
     _fire = fire
 
 

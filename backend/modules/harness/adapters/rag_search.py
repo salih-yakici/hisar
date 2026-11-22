@@ -29,7 +29,7 @@ class RagSearch:
             )
         except httpx.HTTPError as exc:
             raise AppError("search_unavailable", 502, f"Arama servisine ulaşılamadı: {type(exc).__name__}") from None
-        if r.status_code >= 400:
+        if r.status_code >= 400:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError("search_unavailable", 502, f"Arama servisi HTTP {r.status_code}")
         return [SearchHit(c["content"], UUID(c["document_id"]), c["filename"], tuple(c["heading_path"]),
                           c["page_from"]) for c in r.json()["chunks"]]

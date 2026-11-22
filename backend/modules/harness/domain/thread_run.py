@@ -45,7 +45,7 @@ def parse_thread_run(payload: object) -> ThreadRunRequest:
     if unsupported:
         raise AppError("validation_error", 422, f"Desteklenmeyen alan: {sorted(unsupported)[0]}")
     assistant = payload.get("assistant_id")
-    if not isinstance(assistant, str) or not assistant.startswith(AGENT_ID_PREFIXES) or len(assistant) > 120:
+    if not isinstance(assistant, str) or not assistant.startswith(AGENT_ID_PREFIXES) or len(assistant) > 120:  # noqa: PLR2004 DZ2 taban (ADR-094)
         raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
     strategy = payload.get("multitask_strategy") or "reject"
     if strategy not in STRATEGIES:
@@ -55,7 +55,7 @@ def parse_thread_run(payload: object) -> ThreadRunRequest:
         raise AppError("validation_error", 422, "metadata ve context nesne olmalı")
     end_user = end_user_of(metadata.get("user_id"))
     webhook = payload.get("webhook")
-    if webhook is not None and (not isinstance(webhook, str) or not 0 < len(webhook) <= 2000):
+    if webhook is not None and (not isinstance(webhook, str) or not 0 < len(webhook) <= 2000):  # noqa: PLR2004 DZ2 taban (ADR-094)
         raise AppError("validation_error", 422, "webhook: adres")
     command = payload.get("command")
     decision = _decision(command) if command is not None else None

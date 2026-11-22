@@ -45,8 +45,10 @@ jobs:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
       - run: uv sync --frozen
+      # Kapsam backend, evals ve infra (DZ2 yığın 19; voice-agent kendi adımında, pyproject extend-exclude); kod
+      # standardı tabanı satırdaki noqa'da, tests/test_ruff_baseline.py sayar (ADR-094)
       - name: Kod denetimi (ruff)
-        run: uv run --frozen ruff check . && uv run --frozen ruff check --config pyproject.toml ../evals
+        run: uv run --frozen ruff check . && uv run --frozen ruff check --config pyproject.toml ../evals ../infra
       # Mimari, OpenAPI anlık görüntüsü, ters vekil izin listesi, models.toml üretilmiş dosyalar dahil;
       # canlı testler pyproject'te hariç (-m 'not live')
       - run: uv run --frozen pytest -q

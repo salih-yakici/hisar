@@ -57,7 +57,7 @@ _RULE_PATTERN = re.compile(rf"(?:{_RULES})" + _SUFFIX)
 def _lexicon_pattern(terms: tuple[tuple[str, bool, bool], ...]) -> re.Pattern:
     """Sözlük terimleri uzundan kısaya, her biri kendi harf duyarlılığıyla (kökse ardından gelen harflerle); kurum
     başına önbellekte."""
-    def alt(term: str, exact: bool, stem: bool) -> str:
+    def alt(term: str, exact: bool, stem: bool) -> str:  # noqa: FBT001 DZ2 taban (ADR-094)
         body = re.escape(term) + (f"[{_L}]*" if stem else "")
         return body if exact else f"(?i:{body})"
     alts = "|".join(alt(*t) for t in sorted(terms, key=lambda x: -len(x[0])))
@@ -136,7 +136,7 @@ def _change(m: re.Match, spoken: str, source: str) -> Change:
     return Change(m.start(), m.end(), m.group(0), spoken, source)
 
 
-def _speak(kind: str, raw: str) -> str | None:
+def _speak(kind: str, raw: str) -> str | None:  # noqa: C901 DZ2 taban (ADR-094)
     """None: dokunma (ör. okunabilen kısaltma, geçersiz tarih)."""
     match kind:
         case "ip":
@@ -163,7 +163,7 @@ def _speak(kind: str, raw: str) -> str | None:
         case "abbr":
             if raw in READINGS:
                 return READINGS[raw]
-            if len(raw) > 3 and VOWELS & set(raw):
+            if len(raw) > 3 and VOWELS & set(raw):  # noqa: PLR2004 DZ2 taban (ADR-094)
                 return None             # NATO, TÜBİTAK: kelime gibi okunur
             return " ".join(raw)        # büyük harf, boşluklu: model harfi kendisi doğru okur ("E F T")
     return None
@@ -171,7 +171,7 @@ def _speak(kind: str, raw: str) -> str | None:
 
 def _date(day: str, month: str, year: str) -> str | None:
     d, m = int(day), int(month)
-    if not (1 <= m <= 12 and 1 <= d <= 31):
+    if not (1 <= m <= 12 and 1 <= d <= 31):  # noqa: PLR2004 DZ2 taban (ADR-094)
         return None
     return f"{cardinal(d)} {MONTHS[m - 1]} {cardinal(int(year))}"
 

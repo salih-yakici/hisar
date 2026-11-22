@@ -65,7 +65,7 @@ class HttpOAuthServer:
             json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
                 "protocolVersion": "2025-06-18", "capabilities": {},
                 "clientInfo": {"name": "hisar", "version": "1"}}}))
-        if probe.status_code == 401:
+        if probe.status_code == 401:  # noqa: PLR2004 DZ2 taban (ADR-094)
             www = extract_resource_metadata_from_www_auth(probe)
         resource = auth_url = None
         scopes: tuple[str, ...] = ()
@@ -118,7 +118,7 @@ class HttpOAuthServer:
             form["resource"] = resource
         response = await self._send(httpx.Request("POST", client.token_endpoint, data=form,
                                                   headers={"User-Agent": USER_AGENT, "Accept": "application/json"}))
-        if response.status_code != 200:
+        if response.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
             log.warning("mcp.oauth_exchange_failed", extra={"status": response.status_code})
             raise AppError(*_EXCHANGE)
         try:

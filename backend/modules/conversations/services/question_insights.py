@@ -17,7 +17,7 @@ class QuestionInsightsService:
             enabled, _, by, at = await uow.questions.setting()
         return QuestionInsightsView(enabled, by, at, self._retention, self._min_people)
 
-    async def set(self, actor: Principal, enabled: bool) -> QuestionInsightsView:
+    async def set(self, actor: Principal, enabled: bool) -> QuestionInsightsView:  # noqa: FBT001 DZ2 taban (ADR-094)
         actor.require(Perm.INSIGHTS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             user = await uow.users.get_by_subject(actor.subject)

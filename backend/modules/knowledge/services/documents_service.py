@@ -66,7 +66,7 @@ class DocumentsService:
         async with self._scope(actor.tenant_id) as uow:
             return (await uow.effective_limits())[Limit.DOCUMENT_MAX_BYTES]
 
-    async def upload(self, actor: Principal, collection_id: UUID, raw_filename: str | None, file: BinaryIO,
+    async def upload(self, actor: Principal, collection_id: UUID, raw_filename: str | None, file: BinaryIO,  # noqa: C901 DZ2 taban (ADR-094)
                      size: int, idempotency_key: str | None) -> UploadResult:
         filename = clean_filename(raw_filename)
         doc_type = detect(filename, file)
@@ -153,7 +153,7 @@ class DocumentsService:
         return DocumentContent(document, tuple(without_overlap(rows[:self._view_max])),
                                truncated=len(rows) > self._view_max)
 
-    async def delete(self, actor: Principal, document_id: UUID, purge: bool = False) -> None:
+    async def delete(self, actor: Principal, document_id: UUID, purge: bool = False) -> None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         """Varsayılan Silinenler'e (YT3 K12 c, `düzenler`): parçalar aramadan hemen çıkar, kayıt ve ham dosya
         `deleted_retention_days` gün durur, geri alınır. `purge`: hemen kalıcı (KVKK imhası, K13) — yalnızca modül
         izni `knowledge.collections.delete`; doküman, parçalar ve ham dosya gider ("indeksten de silindi")."""

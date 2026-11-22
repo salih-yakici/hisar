@@ -54,20 +54,20 @@ def decide(request: PolicyInput) -> Decision:
     return decision
 
 
-def write_mode(channel: str, assistant_write: bool, has_user: bool, approvals_available: bool,
-               api_write: str = "off", embed_write: bool = False, task_level: int = 0) -> Decision:
+def write_mode(channel: str, assistant_write: bool, has_user: bool, approvals_available: bool,  # noqa: FBT001 DZ2 taban (ADR-094)
+               api_write: str = "off", embed_write: bool = False, task_level: int = 0) -> Decision:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
     """Bu çalıştırmada yazma araçlarının kaderi: `deny` ise modele hiç verilmez."""
     return decide(PolicyInput("write", channel, assistant_write, has_user, approvals_available, api_write, embed_write,
                               task_level))
 
 
-def task_auto(channel: str, task_level: int, rule_auto: bool, per_user: bool) -> bool:
+def task_auto(channel: str, task_level: int, rule_auto: bool, per_user: bool) -> bool:  # noqa: FBT001 DZ2 taban (ADR-094)
     """OT O3–O4 (ADR-075/076): görevde onaysız yazma — kademe 3'te `auto` kuralına uyan, kademe 4'te onaylı yazma
     listesindeki her araç; ikisinde de yalnızca kullanıcı kimlikli bağlantıda (sahibinin belirteci; ADR-072 K1).
     `deny` / `approve` kuralı eşleştiyse buraya gelinmez (çağıran). Bütçe ve tekrar koruması çağıranda."""
     if channel != "task" or not per_user:
         return False
-    return task_level == 4 or (task_level == 3 and rule_auto)
+    return task_level == 4 or (task_level == 3 and rule_auto)  # noqa: PLR2004 DZ2 taban (ADR-094)
 
 
 def auto_approved(channel: str, api_write: str, auto_tools: tuple[str, ...], tool: str) -> bool:
@@ -81,11 +81,11 @@ def auto_approved(channel: str, api_write: str, auto_tools: tuple[str, ...], too
 BROWSER_CHANNELS = frozenset({"portal", "preview", "eval", "api", "task"})
 
 
-def browser_tools_allowed(channel: str, assistant_browser: bool) -> bool:
+def browser_tools_allowed(channel: str, assistant_browser: bool) -> bool:  # noqa: FBT001 DZ2 taban (ADR-094)
     return assistant_browser and channel in BROWSER_CHANNELS
 
 
-def code_tools_allowed(assistant_code_exec: bool) -> bool:
+def code_tools_allowed(assistant_code_exec: bool) -> bool:  # noqa: FBT001 DZ2 taban (ADR-094)
     """Kod çalıştırma (ADR-042): yan etkisi sandbox'ta kalır; asistanın ayarıyla her kanalda — görevde de (ADR-086:
     görev asistanı tetikler, yeteneğini değiştirmez). API ve gömülü pencerede dosya teslimi ADR-046 ile."""
     return assistant_code_exec

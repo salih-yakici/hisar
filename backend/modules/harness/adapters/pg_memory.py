@@ -57,7 +57,7 @@ class PgMemoryRepository:
             {"t": self._t, "p": prefix, "k": key})).first()
         return row is not None and row.off == "true"
 
-    async def set_off(self, prefix: str, key: str, off: bool) -> None:
+    async def set_off(self, prefix: str, key: str, off: bool) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
         await self._s.execute(text("""
             INSERT INTO store (prefix, key, value) VALUES (:p, :k, CAST(:v AS jsonb))
             ON CONFLICT (prefix, key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()"""),

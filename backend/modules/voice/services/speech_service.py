@@ -92,7 +92,7 @@ class SpeechService:
         prompt = whisper_prompt(await self._entries(caller), request.prompt, PROMPT_MAX_CHARS)
         return await self._transcriber.transcribe(caller.key, replace(request, prompt=prompt))
 
-    async def synthesize(self, caller: ApiKeyIdentity, request: SpeechRequest, preview: bool = False) -> AudioStream:
+    async def synthesize(self, caller: ApiKeyIdentity, request: SpeechRequest, preview: bool = False) -> AudioStream:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         request, chars, engine_voice, name, voice_id = await self._prepare(caller, request, preview)
         audio = await _collect(await self._synthesizer.synthesize(
             caller.key, replace(request, response_format="wav"), engine_voice))
@@ -126,7 +126,7 @@ class SpeechService:
                 round(total / 2 * 1000 / rate)))
         return AudioStream("audio/pcm", chunks(), _nothing)
 
-    async def _prepare(self, caller: ApiKeyIdentity, request: SpeechRequest, preview: bool):
+    async def _prepare(self, caller: ApiKeyIdentity, request: SpeechRequest, preview: bool):  # noqa: FBT001 DZ2 taban (ADR-094)
         """Ortak hazırlık: ses (hazır / kurum sesi), sınır, okunuş, modelin kayıt defteri. Döner: (istek, özgün
         karakter sayısı, modelin ses adı, görünen ad, kurum sesi kimliği)."""
         if self._synthesizer is None:
@@ -167,7 +167,7 @@ class SpeechService:
                 caller.tenant_id, reading.duration_ms, tolerance_ms(reading.duration_ms), MATCH_LIMIT))
         return Detection(where != "none", round(reading.probability, 2), where, reading.duration_ms, matches)
 
-    async def _clone_record(self, caller: ApiKeyIdentity, voice: str, preview: bool) -> VoiceRecord:
+    async def _clone_record(self, caller: ApiKeyIdentity, voice: str, preview: bool) -> VoiceRecord:  # noqa: FBT001 DZ2 taban (ADR-094)
         """Kurum sesi (S4): kimliği UUID. Çağıranın izni yoksa ya da ses yoksa unknown_voice (varlığı sızmaz);
         askıda / geri çekilmişse voice_unavailable. Önizleme onay bekleyeni de kabul eder (yalnızca portal)."""
         unknown = AppError("unknown_voice", 422, f"Ses bulunamadı: {voice!r} — GET /v1/audio/voices",
@@ -225,7 +225,7 @@ async def rechunk(parts: AsyncIterator[bytes], rate: int, first_s: float = FIRST
             yield bytes(buf[:target])
             del buf[:target]
             target = _bytes(next_s, rate)
-    if len(buf) >= 2:
+    if len(buf) >= 2:  # noqa: PLR2004 DZ2 taban (ADR-094)
         yield bytes(buf[: len(buf) - len(buf) % 2])
 
 

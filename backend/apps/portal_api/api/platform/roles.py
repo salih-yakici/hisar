@@ -75,7 +75,7 @@ async def update_role(key: str, body: RoleUpdateIn, principal: Principal = Depen
 
 
 @router.delete("/roles/{key}", status_code=204)
-async def delete_role(key: str, force: bool = Query(False, description="Kullanılan rolü de sil (K8 onayı)"),
+async def delete_role(key: str, force: bool = Query(False, description="Kullanılan rolü de sil (K8 onayı)"),  # noqa: FBT001 DZ2 taban (ADR-094)
                       principal: Principal = Depends(current_principal),
                       svc: RolesService = Depends(get_roles_service)):
     await svc.delete(principal, key, force)

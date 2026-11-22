@@ -81,7 +81,7 @@ class MemoryService:
         async with self._scope(actor.tenant_id) as uow:
             return await uow.memory.is_off(_prefix(settings_namespace(actor.tenant_id, actor.subject)), SETTINGS_KEY)
 
-    async def set_off(self, actor: Principal, off: bool) -> None:
+    async def set_off(self, actor: Principal, off: bool) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
         async with self._scope(actor.tenant_id) as uow:
             await uow.memory.set_off(_prefix(settings_namespace(actor.tenant_id, actor.subject)), SETTINGS_KEY, off)
             await uow.audit.append("memory.user_setting", resource="settings", actor_type="user",

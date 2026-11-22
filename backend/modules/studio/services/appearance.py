@@ -72,8 +72,8 @@ class AssistantAppearanceService:
             require_level(actor, await uow.assistants.get(assistant_id), Level.VIEW)
             return await uow.embeds.get(assistant_id)
 
-    async def save_embed_settings(self, actor: Principal, assistant_id: UUID, enabled: bool,
-                                  origins: list[str], write_enabled: bool = False,
+    async def save_embed_settings(self, actor: Principal, assistant_id: UUID, enabled: bool,  # noqa: FBT001 DZ2 taban (ADR-094)
+                                  origins: list[str], write_enabled: bool = False,  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
                                   environment: str = "production") -> EmbedSettings:
         settings = clean_settings(enabled, origins, write_enabled, environment)
         async with self._scope(actor.tenant_id) as uow:

@@ -185,7 +185,7 @@ async def detect(request: Request, identity: ApiKeyIdentity = Depends(api_key), 
     return detection_out(await service.detect(identity, audio))
 
 
-async def read_upload(request: Request, ceiling: int, with_meta: bool = False):
+async def read_upload(request: Request, ceiling: int, with_meta: bool = False):  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
     """Çok parçalı gövdedeki tek `file` alanı; boyut önce Content-Length'ten (gövde okunmadan) denetlenir.
     `with_meta`: (dosya adı, içerik türü, gövde)."""
     length = request.headers.get("content-length")

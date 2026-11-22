@@ -107,7 +107,7 @@ class CallRetention:
             try:
                 days = await self._limits.get(tenant_id, Limit.VOICE_CALL_RETENTION_DAYS)
                 purged += await self._calls.purge_transcripts(tenant_id, max(days, 1))
-            except Exception:  # noqa: BLE001 — bir kiracının hatası diğerlerini durdurmaz
+            except Exception:
                 log.warning("voice.call_retention_failed", extra={"tenant_id": str(tenant_id)}, exc_info=True)
         if purged:
             log.info("voice.call_retention", extra={"purged": purged})

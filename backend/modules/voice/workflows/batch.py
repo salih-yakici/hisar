@@ -25,7 +25,7 @@ _runner: BatchRunner | None = None
 
 def bind(runner: BatchRunner) -> None:
     """Süreç açılışında bağlanır (apps.voice_service.worker)."""
-    global _runner
+    global _runner  # noqa: PLW0603 DZ2 taban (ADR-094)
     _runner = runner
 
 
@@ -48,7 +48,7 @@ async def _process(tenant_id: str, batch_id: str, item_id: str) -> str:
         return await _get().process(UUID(tenant_id), UUID(batch_id), UUID(item_id))
     except TransientBatchError:
         raise
-    except Exception:  # noqa: BLE001 — hata metni DBOS'a yazılmaz; ayrıntı logda
+    except Exception:
         log.exception("voice.batch_item_error", extra={"batch_id": batch_id, "item_id": item_id})
         await _get().fail_item(UUID(tenant_id), UUID(item_id), "batch_item_error")
         return "failed"

@@ -14,7 +14,7 @@ import sys
 import time
 
 COMPOSE = ["docker", "compose", "--env-file", ".env", "-f", "compose.yml", "exec", "-T", "sandbox-k8s"]
-RUN = __import__("uuid").uuid4().hex[:6]               # her koşuda ayrı adlar: önceki koşunun sonlanan nesnesine çarpmaz
+RUN = __import__("uuid").uuid4().hex[:6]               # her koşuda ayrı adlar: önceki koşunun sonlanan nesnesine çarpmaz  # noqa: E501 DZ2 taban (ADR-094)
 NS, OTHER = f"kurum-kacis-{RUN}", f"kurum-kacis-baska-{RUN}"
 PROBE = f"kacis-servis-{RUN}"
 SA = "system:serviceaccount:hisar-sandbox:sandbox-service"
@@ -109,7 +109,7 @@ def probe_pod(ns: str, name: str, labels: dict) -> dict:
 results: list[tuple[str, bool, str]] = []
 
 
-def expect(label: str, ok: bool, detail: str) -> None:
+def expect(label: str, ok: bool, detail: str) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
     results.append((label, ok, detail))
     print(f"{'tamam' if ok else 'SAPMA'}  {label:<34} {detail[:110]}")
 
@@ -136,7 +136,7 @@ def py(pod: str, code: str, t: int = 10) -> tuple[int, str]:
     return run(pod, "timeout", "-s", "KILL", str(t), "python", "-c", code)
 
 
-def main() -> int:
+def main() -> int:  # noqa: PLR0915 DZ2 taban (ADR-094)
     for ns in (NS, OTHER):
         apply(namespace(ns))
     for obj in (template(NS), pool(NS)):
@@ -177,14 +177,14 @@ def main() -> int:
     ok, out = back(pod)
     expect("bellek taşması sonrası oturum + dosya", ok, f"çıkış {code}; yeniden başlama {restarts(pod)}")
     code, out = run(pod, "timeout", "-s", "KILL", "3", "sleep", "30")
-    expect("süre sınırı", code == 137, f"çıkış {code}")
+    expect("süre sınırı", code == 137, f"çıkış {code}")  # noqa: PLR2004 DZ2 taban (ADR-094)
     code, out = py(pod, "import pandas,openpyxl,matplotlib,reportlab,docx;print('paketler tamam')", 60)
     expect("paketler", "paketler tamam" in out, out.splitlines()[-1] if out else "")
     expect("yeniden başlama (bilgi)", True, restarts(pod))
 
     # sandboxd: yalnızca sandbox-service'ten erişilir
     for port in (8080, 9090):
-        code, out = kubectl("-n", OTHER, "exec", "kacis-baska", "-c", "p", "--", "timeout", "-s", "KILL", "8", "python", "-c",
+        code, out = kubectl("-n", OTHER, "exec", "kacis-baska", "-c", "p", "--", "timeout", "-s", "KILL", "8", "python", "-c",  # noqa: E501 DZ2 taban (ADR-094)
                             connect.format(ip, port))
         expect(f"başka kurum → sandboxd :{port}", "BAĞLANDI" not in out, out.splitlines()[-1] if out else "")
         code, out = kubectl("-n", "hisar-sandbox", "exec", PROBE, "-c", "p", "--", "timeout", "-s", "KILL", "8",

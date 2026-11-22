@@ -47,15 +47,15 @@ class LiteLLMChat:
 
 
 def _raise_for_status(r: httpx.Response) -> None:
-    if r.status_code == 200:
+    if r.status_code == 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
         return
     if r.status_code in (401, 403):
         raise AppError("chat_model_not_allowed", 403, "Kurumun bu modele erişim izni yok")
-    if r.status_code == 429:
+    if r.status_code == 429:  # noqa: PLR2004 DZ2 taban (ADR-094)
         raise AppError(*_BUDGET) if _is_budget(r) else AppError("quota_exceeded", 429, "Hız sınırı aşıldı")
     if r.status_code in (408, 504):
         raise AppError(*_TIMEOUT)
-    if r.status_code >= 500:
+    if r.status_code >= 500:  # noqa: PLR2004 DZ2 taban (ADR-094)
         raise AppError(*_UNAVAILABLE)
     if _is_budget(r):
         raise AppError(*_BUDGET)

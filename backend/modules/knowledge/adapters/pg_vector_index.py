@@ -107,7 +107,7 @@ class PgVectorIndex:
 
     # --- yazma (alma hattı, koleksiyon erişimi) ---------------------------------------------------------------
     async def replace(self, document_id: UUID, collection_id: UUID, version: int, acl_groups: Sequence[str],
-                      chunks: list[Chunk], embeddings: list[list[float]], model: str, active: bool = True) -> None:
+                      chunks: list[Chunk], embeddings: list[list[float]], model: str, active: bool = True) -> None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         """Dokümanın bütün parçaları yeni sürümünkilerle aynı işlemde yer değiştirir: aramada boşluk veya karışım
         olmaz. `active=False`: doküman bu arada Silinenler'e taşındı, parçalar aranmaz (geri alınınca açılır)."""
         await self._s.execute(text("DELETE FROM chunks WHERE tenant_id = :t AND document_id = :d"),
@@ -124,7 +124,7 @@ class PgVectorIndex:
             "SELECT count(*) FROM chunks WHERE tenant_id = :t AND is_active AND document_id <> :d"),
             {"t": self._t, "d": exclude_document})).scalar_one()
 
-    async def set_active(self, document_id: UUID, active: bool, version: int | None = None) -> None:
+    async def set_active(self, document_id: UUID, active: bool, version: int | None = None) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
         """Silinenler (YT3 K12 c): dokümanın parçaları aramadan çıkar / geri gelir; geri alırken yalnızca `version`."""
         await self._s.execute(text("""
             UPDATE chunks SET is_active = :a

@@ -47,7 +47,7 @@ class RealmUserOps:
         return next((u for u in found if (u.get("email") or "").lower() == email), None)
 
     async def ensure_user(self, slug: str, email: str, roles: tuple[str, ...] = (),
-                          verified: bool = True) -> tuple[str, bool]:
+                          verified: bool = True) -> tuple[str, bool]:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         """E-postayla bulur, yoksa açar; verilen rolleri ekler. (`sub`, parolası yok mu → kurulum e-postası)."""
         realm, email = realm_of(slug), email.strip().lower()
         user = await self._find(realm, email)
@@ -99,7 +99,7 @@ class RealmUserOps:
         cid = await self._portal_client(realm)
         page = await self._admin(realm, "GET", f"/realms/{realm}/users/{subject}/role-mappings/clients/{cid}/composite",
                                  ok=(200, 404))
-        names = {r["name"] for r in page.json()} if page.status_code == 200 else set()
+        names = {r["name"] for r in page.json()} if page.status_code == 200 else set()  # noqa: PLR2004 DZ2 taban (ADR-094)
         return frozenset(names & ALL)
 
     async def logout(self, slug: str, subject: str) -> None:
@@ -125,16 +125,16 @@ class RealmUserOps:
                                           f"/realms/{realm}/clients/{cid}/roles/{SYSTEM_ROLE_PREFIX}{role}/users",
                                           ok=(200, 404), params={"first": first, "max": 200,
                                                                  "briefRepresentation": "true"}))
-                users = page.json() if page.status_code == 200 else []
+                users = page.json() if page.status_code == 200 else []  # noqa: PLR2004 DZ2 taban (ADR-094)
                 out.update({u["id"]: role for u in users})
-                if len(users) < 200:
+                if len(users) < 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
                     break
                 first += 200
         return out
 
     async def has_user(self, slug: str, subject: str) -> bool:
         realm = realm_of(slug)
-        return (await self._admin(realm, "GET", f"/realms/{realm}/users/{subject}", ok=(200, 404))).status_code == 200
+        return (await self._admin(realm, "GET", f"/realms/{realm}/users/{subject}", ok=(200, 404))).status_code == 200  # noqa: PLR2004 DZ2 taban (ADR-094)
 
     async def remove(self, slug: str, subject: str) -> None:
         """Kurumdan çıkarma: hesap yalnızca bu kurumun realm'inde olduğu için silinir (oturumlar da kapanır)."""

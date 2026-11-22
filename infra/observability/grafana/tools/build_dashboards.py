@@ -32,7 +32,7 @@ class Layout:
             self.x = self.row_h = 0
 
     def add(self, panel, w, h):
-        if self.x + w > 24:
+        if self.x + w > 24:  # noqa: PLR2004 DZ2 taban (ADR-094)
             self.newline()
         panel["id"] = self._id()
         panel["gridPos"] = {"x": self.x, "y": self.y, "w": w, "h": h}
@@ -45,7 +45,7 @@ class Layout:
         return self.next_id
 
 
-def target(expr, legend="", ds=PROM, instant=False):
+def target(expr, legend="", ds=PROM, instant=False):  # noqa: FBT002 DZ2 taban (ADR-094)
     t = {"datasource": ds, "expr": expr, "refId": "A", "legendFormat": legend}
     if instant:
         t["instant"] = True
@@ -54,7 +54,7 @@ def target(expr, legend="", ds=PROM, instant=False):
 
 def timeseries(title, exprs, unit="short", desc="", ds=PROM):
     return {"type": "timeseries", "title": title, "description": desc, "datasource": ds,
-            "targets": [dict(target(e, l, ds), refId=chr(65 + i)) for i, (e, l) in enumerate(exprs)],
+            "targets": [dict(target(e, l, ds), refId=chr(65 + i)) for i, (e, l) in enumerate(exprs)],  # noqa: E741 DZ2 taban (ADR-094)
             "fieldConfig": {"defaults": {"unit": unit, "custom": {"fillOpacity": 10, "lineWidth": 1}},
                             "overrides": []},
             "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}}}
@@ -87,7 +87,7 @@ def up_stat(title, svc):
     return stat(title, f'max(up{{service="{svc}"}})', thresholds=RED_IF_DOWN, mappings=UP_MAP, no_value="YOK")
 
 
-def vllm_stats(L):
+def vllm_stats(L):  # noqa: N803 DZ2 taban (ADR-094)
     """GPU sunucusu durumu: model başına vLLM, dcgm, makine (hedefler make gpu-targets)."""
     L.add(stat("vLLM modelleri", 'max by (model) (up{service="vllm"})', thresholds=RED_IF_DOWN, mappings=UP_MAP,
                legend="{{model}}", no_value="hedef yok (make gpu-targets)"), 12, 3)
@@ -96,7 +96,7 @@ def vllm_stats(L):
 
 
 def system():
-    L = Layout()
+    L = Layout()  # noqa: N806 DZ2 taban (ADR-094)
     L.row("Servisler")
     for svc in ["portal-api", "agent-service", "postgres", "redis", "loki", "alertmanager"]:
         L.add(stat(svc, f'max(up{{service="{svc}"}})', thresholds=RED_IF_DOWN, mappings=UP_MAP), 4, 3)
@@ -112,22 +112,22 @@ def system():
                        '{route!~"/v1/chat/.*"}[5m])))', "{{service}}")], "s"), 8, 8)
     L.add(timeseries("En yavaş rotalar (p95)",
                      [('topk(5, histogram_quantile(0.95, sum by (service, route, le) '
-                       '(rate(hisar_http_request_duration_seconds_bucket[15m]))))', "{{service}} {{route}}")], "s"), 12, 8)
+                       '(rate(hisar_http_request_duration_seconds_bucket[15m]))))', "{{service}} {{route}}")], "s"), 12, 8)  # noqa: E501 DZ2 taban (ADR-094)
     L.add(timeseries("Hata kodları (4xx/5xx, istek/sn)",
-                     [('sum by (service, status) (rate(hisar_http_request_duration_seconds_count{status=~"[45].."}[5m]))',
+                     [('sum by (service, status) (rate(hisar_http_request_duration_seconds_count{status=~"[45].."}[5m]))',  # noqa: E501 DZ2 taban (ADR-094)
                        "{{service}} {{status}}")], "reqps"), 12, 8)
     L.row("Konteynerler")
     L.add(timeseries("Bellek (çalışma kümesi)",
-                     [('sum by (name) (container_memory_working_set_bytes * on(container_id) group_left(name) docker_container_info)', "{{name}}")], "bytes"), 12, 9)
+                     [('sum by (name) (container_memory_working_set_bytes * on(container_id) group_left(name) docker_container_info)', "{{name}}")], "bytes"), 12, 9)  # noqa: E501 DZ2 taban (ADR-094)
     L.add(timeseries("CPU (çekirdek)",
-                     [('sum by (name) (rate(container_cpu_usage_seconds_total[5m]) * on(container_id) group_left(name) docker_container_info)', "{{name}}")],
+                     [('sum by (name) (rate(container_cpu_usage_seconds_total[5m]) * on(container_id) group_left(name) docker_container_info)', "{{name}}")],  # noqa: E501 DZ2 taban (ADR-094)
                      "short"), 12, 9)
     L.row("Veri katmanı")
     L.add(timeseries("Postgres bağlantıları",
                      [("sum by (datname) (pg_stat_activity_count)", "{{datname}}"),
                       ("max(pg_settings_max_connections)", "azami")]), 8, 8)
     L.add(timeseries("Postgres işlem / sn",
-                     [('sum by (datname) (rate(pg_stat_database_xact_commit{datname!~"template.*"}[5m]))', "{{datname}}")],
+                     [('sum by (datname) (rate(pg_stat_database_xact_commit{datname!~"template.*"}[5m]))', "{{datname}}")],  # noqa: E501 DZ2 taban (ADR-094)
                      "ops"), 8, 8)
     L.add(timeseries("Redis bellek ve bağlantı",
                      [("redis_memory_used_bytes", "bellek"), ("redis_connected_clients", "bağlantı")]), 8, 8)
@@ -141,7 +141,7 @@ def system():
 
 
 def logs():
-    L = Layout()
+    L = Layout()  # noqa: N806 DZ2 taban (ADR-094)
     svc = {"type": "query", "name": "service", "label": "Servis", "datasource": LOKI,
            "query": {"label": "service", "stream": "", "type": 1}, "refresh": 2,
            "includeAll": True, "multi": True, "current": {"text": "All", "value": "$__all"}}
@@ -162,11 +162,11 @@ def logs():
                        "enableLogDetails": True, "prettifyLogMessage": False, "dedupStrategy": "none"}}, 24, 18)
     # ANAYASA §4.3: olay adı sabit `alan.olay` alanı; hangi olayın hata/uyarı ürettiği tek bakışta (içerik yok)
     L.add(timeseries("Olaya göre hata ve uyarı (uygulama)",
-                     [('topk(15, sum by (service, event) (count_over_time({service=~"$service", level=~"error|warn|warning"}'
+                     [('topk(15, sum by (service, event) (count_over_time({service=~"$service", level=~"error|warn|warning"}'  # noqa: E501 DZ2 taban (ADR-094)
                        ' | json | __error__="" [$__auto])))', "{{service}} · {{event}}")],
-                     ds=LOKI, desc="Uygulama servislerinin olay adına göre hata ve uyarı sayısı (ANAYASA §4.3)."), 24, 8)
+                     ds=LOKI, desc="Uygulama servislerinin olay adına göre hata ve uyarı sayısı (ANAYASA §4.3)."), 24, 8)  # noqa: E501 DZ2 taban (ADR-094)
     L.add(timeseries("Keycloak olayları (giriş hatası, yönetim)",
-                     [('sum(count_over_time({service="keycloak"} |= `type=\\"LOGIN_ERROR\\"` [$__auto]))', "LOGIN_ERROR"),
+                     [('sum(count_over_time({service="keycloak"} |= `type=\\"LOGIN_ERROR\\"` [$__auto]))', "LOGIN_ERROR"),  # noqa: E501 DZ2 taban (ADR-094)
                       ('sum(count_over_time({service="keycloak"} |= "operationType=" [$__auto]))', "yönetim olayı")],
                      ds=LOKI), 24, 7)
     return dashboard("hisar-logs", "Hisar — Loglar", L.panels, variables=[svc, level, rid, text],
@@ -174,7 +174,7 @@ def logs():
 
 
 def gpu():
-    L = Layout()
+    L = Layout()  # noqa: N806 DZ2 taban (ADR-094)
     L.row("Durum")
     vllm_stats(L)
     L.row("vLLM")
@@ -182,7 +182,7 @@ def gpu():
                      [("sum by (model_name) (vllm:num_requests_waiting)", "bekleyen {{model_name}}"),
                       ("sum by (model_name) (vllm:num_requests_running)", "çalışan {{model_name}}")]), 12, 8)
     L.add(timeseries("KV cache doluluğu (alarm: > %90)",
-                     [("max by (model_name) (vllm:kv_cache_usage_perc or vllm:gpu_cache_usage_perc)", "{{model_name}}")],
+                     [("max by (model_name) (vllm:kv_cache_usage_perc or vllm:gpu_cache_usage_perc)", "{{model_name}}")],  # noqa: E501 DZ2 taban (ADR-094)
                      "percentunit"), 12, 8)
     L.add(timeseries("İlk token süresi p95 (TTFT)",
                      [("histogram_quantile(0.95, sum by (model_name, le) "
@@ -201,7 +201,7 @@ def gpu():
     L.row("Makine (node-exporter)")
     L.add(timeseries("Disk doluluğu (alarm: > %85)",
                      [('1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"} '
-                       '/ node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"}', "{{instance}} {{mountpoint}}")],
+                       '/ node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"}', "{{instance}} {{mountpoint}}")],  # noqa: E501 DZ2 taban (ADR-094)
                      "percentunit"), 12, 8)
     L.add(timeseries("CPU ve bellek",
                      [('1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))', "CPU {{instance}}"),

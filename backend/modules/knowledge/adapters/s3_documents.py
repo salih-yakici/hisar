@@ -22,7 +22,7 @@ class S3ObjectStore:
         found: dict[UUID, tuple[UUID, list[str]]] = {}
         async for obj in self._docs.list(tenant_prefix(tenant_id)):
             parts = obj.key.split("/")                          # t/<t>/c/<c>/d/<d>/v<n>
-            if len(parts) != 7 or parts[4] != "d":
+            if len(parts) != 7 or parts[4] != "d":  # noqa: PLR2004 DZ2 taban (ADR-094)
                 continue
             try:
                 collection_id, document_id = UUID(parts[3]), UUID(parts[5])

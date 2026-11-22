@@ -20,7 +20,7 @@ _PREFIX = re.compile(r"[a-z][a-z0-9]{0,15}")
 _KEY = re.compile(r"[a-z0-9][a-z0-9.\-]{0,47}")
 
 
-def parse(raw: dict, backend: str) -> ModelCatalog:
+def parse(raw: dict, backend: str) -> ModelCatalog:  # noqa: C901, PLR0915 DZ2 taban (ADR-094)
     prefix = str(raw.get("prefix", ""))
     if not _PREFIX.fullmatch(prefix):
         raise ModelCatalogError(f"önek küçük harf/rakam, harfle başlayan 1–16 karakter olmalı: {prefix!r}")
@@ -52,7 +52,7 @@ def parse(raw: dict, backend: str) -> ModelCatalog:
         if any(v is not None and (isinstance(v, bool) or not isinstance(v, int | float) or v < 0) for v in prices):
             raise ModelCatalogError(f"{key}: fiyat negatif olmayan sayı olmalı")
         context = 0 if audio else spec.get("context")
-        if not audio and (isinstance(context, bool) or not isinstance(context, int) or not 512 <= context <= 1_048_576):
+        if not audio and (isinstance(context, bool) or not isinstance(context, int) or not 512 <= context <= 1_048_576):  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise ModelCatalogError(f"{key}: context (bağlam, token) 512–1048576 tam sayı olmalı")
         if "--max-model-len" in [str(a) for a in spec.get("args", [])]:
             raise ModelCatalogError(f"{key}: --max-model-len args'ta değil, context alanında (tek kaynak)")
@@ -102,7 +102,7 @@ def parse(raw: dict, backend: str) -> ModelCatalog:
     return ModelCatalog(prefix, backend, models, roles, aliases, currency, fallbacks, tuple(previous))
 
 
-def _audio_spec(key: str, spec: dict, customer: bool) -> None:
+def _audio_spec(key: str, spec: dict, customer: bool) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
     """Ses modeli (ADR-088): `family` bağdaştırıcıyı seçer; tek fiyat (price_in) — transcription 1 dakika, speech
     1M karakter; bağlam ve çıktı fiyatı yok."""
     if not isinstance(spec.get("family"), str) or not _KEY.fullmatch(spec["family"]):

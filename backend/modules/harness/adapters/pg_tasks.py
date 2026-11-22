@@ -74,7 +74,7 @@ class PgTaskRepository:
         await self.reset_thread(task_id, runs=True)
         await self.forget(task_id)
 
-    async def reset_thread(self, task_id: UUID, runs: bool = False) -> None:
+    async def reset_thread(self, task_id: UUID, runs: bool = False) -> None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         """Görevin eski ortak thread'i (OT O3 K5: thread kimliği görev kimliği; AM2'den beri yazılmaz) ve `runs` ise
         koşularının kendi thread'leri (AM2; koşu dökümü) — görev silinince hepsi, asistanı değişince yalnızca eski
         ortak thread gider."""
@@ -86,7 +86,7 @@ class PgTaskRepository:
         await self._s.execute(text(f"DELETE FROM checkpoint_blobs WHERE tenant_id = :t AND ({threads})"), params)
         await self._s.execute(text(f"DELETE FROM checkpoints WHERE tenant_id = :t AND ({threads})"), params)
 
-    async def set_enabled(self, task_id: UUID, enabled: bool, reason: str | None) -> None:
+    async def set_enabled(self, task_id: UUID, enabled: bool, reason: str | None) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
         await self._s.execute(text("""
             UPDATE agent_tasks SET enabled = :e, paused_reason = :r, updated_at = now()
              WHERE tenant_id = :t AND id = :i"""),
@@ -257,7 +257,7 @@ class PgTaskRepository:
         return bool((await self._s.execute(text("SELECT full_autonomy FROM task_settings WHERE tenant_id = :t"),
                                            {"t": self._t})).scalar_one_or_none())
 
-    async def set_full_autonomy(self, on: bool, actor: str) -> None:
+    async def set_full_autonomy(self, on: bool, actor: str) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
         await self._s.execute(text("""
             INSERT INTO task_settings (tenant_id, full_autonomy, changed_by) VALUES (:t, :on, :by)
             ON CONFLICT (tenant_id) DO UPDATE SET full_autonomy = :on, changed_by = :by, changed_at = now()"""),

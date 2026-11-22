@@ -63,7 +63,7 @@ class TransitCrypto:
     async def seal(self, plain: str, aad: str) -> str:
         try:
             return await asyncio.to_thread(self._encrypt, plain, aad)
-        except Exception as exc:  # noqa: BLE001 — kasa hatası değer içermez; çağıran tek türü yakalar
+        except Exception as exc:
             raise CryptoError(f"şifrelenemedi ({self._key}: {type(exc).__name__})") from exc
 
     async def open(self, token: str, aad: str) -> str:
@@ -71,7 +71,7 @@ class TransitCrypto:
             raise CryptoError("çözülemedi")
         try:
             return await asyncio.to_thread(self._decrypt, token, aad)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise CryptoError(f"çözülemedi ({self._key}: {type(exc).__name__})") from exc
 
     async def rewrap(self, token: str, aad: str) -> str:
@@ -83,7 +83,7 @@ class TransitCrypto:
             return PREFIX + out["data"]["ciphertext"].removeprefix("vault:")
         try:
             return await asyncio.to_thread(call)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise CryptoError(f"yeniden şifrelenemedi ({self._key}: {type(exc).__name__})") from exc
 
 
@@ -136,7 +136,7 @@ class TransitSigner:
     async def sign_jwt(self, claims: dict) -> str:
         try:
             return await asyncio.to_thread(self._build, claims)
-        except Exception as exc:  # noqa: BLE001 — kasa hatası değer içermez
+        except Exception as exc:
             raise CryptoError(f"imzalanamadı ({self._key}: {type(exc).__name__})") from exc
 
 

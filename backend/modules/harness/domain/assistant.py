@@ -60,7 +60,7 @@ class AssistantDefinition:
     def from_definition(cls, slug: str, name: str, d: Definition,
                         skills: Mapping[str, Skill] | None = None,
                         skills_snapshot: Mapping[str, object] | None = None,
-                        sealed: bool = False, hide_tools: bool = False,
+                        sealed: bool = False, hide_tools: bool = False,  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
                         canary: str | None = None) -> AssistantDefinition:
         """Kiracının asistanı (tablo) veya taslak → çalıştırılabilir tanım. Talimat + seçili skill
         yönergeleri; ön arama yalnızca arama aracı verilmişse; kaynak koruması her zaman (docs/07)."""

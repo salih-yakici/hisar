@@ -62,7 +62,7 @@ async def _index(tenant_id: str, document_id: str, version: int) -> str:
         return (await _service.index(UUID(tenant_id), UUID(document_id), version)).value
     except EmbeddingUnavailable:
         raise                                         # DBOS yeniden dener
-    except Exception:  # noqa: BLE001 — hata metni DBOS'a yazılmaz (yalnızca kimlik, §2); ayrıntı logda
+    except Exception:
         log.exception("ingest.error", extra={"document_id": document_id, "version": version})
         return PROCESSING_FAILED
 

@@ -29,7 +29,7 @@ _runner: Runner | None = None
 
 def bind(runner: Runner) -> None:
     """Süreç açılışında bağlanır (apps.portal_api.main)."""
-    global _runner
+    global _runner  # noqa: PLW0603 DZ2 taban (ADR-094)
     _runner = runner
 
 
@@ -39,7 +39,7 @@ async def _execute(tenant_id: str, run_id: str) -> str:
         raise RuntimeError("değerlendirme iş akışı bağlanmadı (apps.portal_api.main)")
     try:
         return (await _runner.execute(UUID(tenant_id), UUID(run_id))).value
-    except Exception:  # noqa: BLE001 — hata metni DBOS'a yazılmaz (§2); ayrıntı logda
+    except Exception:
         log.exception("eval.error", extra={"run_id": run_id})
         await _runner.abort(UUID(tenant_id), UUID(run_id))
         return "failed"

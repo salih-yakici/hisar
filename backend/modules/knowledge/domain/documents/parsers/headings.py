@@ -19,7 +19,7 @@ def heading_level(line: str) -> int | None:
         return None
     for pattern, level in _PATTERNS:
         if pattern.match(line):
-            if level == 3:
+            if level == 3:  # noqa: PLR2004 DZ2 taban (ADR-094)
                 return 2 + line.split()[0].rstrip(".").count(".")
             return level
     return None

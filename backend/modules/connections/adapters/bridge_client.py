@@ -30,12 +30,12 @@ class HttpApiBridge:
                                         headers={SERVICE_TOKEN_HEADER: self._service_token})
         except httpx.HTTPError:
             raise AppError("api_bridge_unavailable", 502, "API köprüsüne ulaşılamadı") from None
-        if r.status_code >= 400:
+        if r.status_code >= 400:  # noqa: PLR2004 DZ2 taban (ADR-094)
             try:
                 err = r.json().get("error") or {}
             except ValueError:
                 err = {}
-            raise AppError(err.get("code") or "api_bridge_unavailable", r.status_code if r.status_code < 500 else 502,
+            raise AppError(err.get("code") or "api_bridge_unavailable", r.status_code if r.status_code < 500 else 502,  # noqa: PLR2004 DZ2 taban (ADR-094)
                            err.get("message") or "API köprüsü hata döndü")
         return r.json()
 

@@ -153,7 +153,7 @@ class VoiceStore(Protocol):
 
     async def consent(self, tenant_id: UUID, consent_id: UUID) -> ConsentRecord | None: ...
 
-    async def record_attempt(self, tenant_id: UUID, consent_id: UUID, score: float, passed: bool,
+    async def record_attempt(self, tenant_id: UUID, consent_id: UUID, score: float, passed: bool,  # noqa: FBT001 DZ2 taban (ADR-094)
                              evidence_key: str | None) -> int:
         """Denemeyi sayar (geçtiyse verified); kalan deneme."""
         ...

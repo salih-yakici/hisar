@@ -32,7 +32,7 @@ class ConversationRetention:
                     purged += await store.purge_conversations(keep)
                     purged += await store.purge_pending_attachments(PENDING_ATTACHMENT_TTL)
                     purged += await store.clear_expired_raw()
-            except Exception:  # noqa: BLE001 — bir kiracının hatası diğerlerini durdurmaz
+            except Exception:
                 log.warning("conversations.retention_failed", extra={"tenant_id": str(tenant_id)}, exc_info=True)
         if purged:
             log.info("conversations.retention", extra={"purged": purged})

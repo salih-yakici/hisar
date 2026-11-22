@@ -131,14 +131,14 @@ def _clean_rule(c: CustomRule) -> CustomRule:
     if c.action not in ACTIONS:
         raise AppError("validation_error", 422, "Eylem MASK ya da BLOCK olmalı")
     label = " ".join(c.label.split())
-    if not 2 <= len(label) <= 24 or not pattern_name(label):
+    if not 2 <= len(label) <= 24 or not pattern_name(label):  # noqa: PLR2004 DZ2 taban (ADR-094)
         raise AppError("validation_error", 422, "Etiket 2–24 karakter, en az bir harf ya da rakam içermeli")
     value = " ".join(c.value.split())
     if c.kind == "kelime":
-        if not 2 <= len(value) <= 80 or "*" in value:
+        if not 2 <= len(value) <= 80 or "*" in value:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError("validation_error", 422, "Kelime 2–80 karakter olmalı, * içeremez")
     else:
-        if not 3 <= len(value) <= 40 or not any(ch in "#?" for ch in value):
+        if not 3 <= len(value) <= 40 or not any(ch in "#?" for ch in value):  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError("validation_error", 422,
                            "Kalıp 3–40 karakter olmalı ve en az bir # (rakam) ya da ? (harf) içermeli")
     return CustomRule(c.kind, label, value, c.action)
@@ -186,7 +186,7 @@ def _enabled(settings: GuardrailSettings, pack: Pack) -> list[Entity]:
 def tckn_valid(digits: str) -> bool:
     """T.C. kimlik no algoritması: 10. hane tek/çift hane toplamlarından, 11. hane ilk onun toplamından."""
     d = [int(c) for c in digits]
-    if len(d) != 11 or d[0] == 0:
+    if len(d) != 11 or d[0] == 0:  # noqa: PLR2004 DZ2 taban (ADR-094)
         return False
     if ((d[0] + d[2] + d[4] + d[6] + d[8]) * 7 - (d[1] + d[3] + d[5] + d[7])) % 10 != d[9]:
         return False
@@ -199,12 +199,12 @@ _IBAN_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 def iban_valid(iban: str) -> bool:
     """ISO 13616 mod-97: ilk dört karakter sona, harf → 10..35, kalan 1 olmalı (parça parça, büyük sayı yok)."""
     s = iban.replace(" ", "").upper()
-    if len(s) < 5 or any(c not in _IBAN_ALPHABET for c in s):
+    if len(s) < 5 or any(c not in _IBAN_ALPHABET for c in s):  # noqa: PLR2004 DZ2 taban (ADR-094)
         return False
     n = 0
     for c in s[4:] + s[:4]:
         v = _IBAN_ALPHABET.index(c)
-        n = (n * 100 + v) % 97 if v > 9 else (n * 10 + v) % 97
+        n = (n * 100 + v) % 97 if v > 9 else (n * 10 + v) % 97  # noqa: PLR2004 DZ2 taban (ADR-094)
     return n == 1
 
 
@@ -313,7 +313,7 @@ class Preview:
     findings: tuple[Finding, ...]
 
 
-def preview(settings: GuardrailSettings, pack: Pack, text: str) -> Preview:
+def preview(settings: GuardrailSettings, pack: Pack, text: str) -> Preview:  # noqa: C901 DZ2 taban (ADR-094)
     """LiteLLM içerik filtresinin sırası: desenler (paket sırası, sonra kalıplar), sonra kelimeler.
     BLOCK eşleşmesi metni değiştirmez, ilk engelleyen kural döner. Kapalıysa metin aynen."""
     if len(text) > PREVIEW_MAX:

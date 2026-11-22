@@ -32,7 +32,7 @@ class AgentRules:
     pattern_max: int = 200
 
 
-def _text(value: object, limit: int, what: str, row: int, multiline: bool = False) -> str:
+def _text(value: object, limit: int, what: str, row: int, multiline: bool = False) -> str:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
     """Boşluklar sadeleşir; yalnızca beklenen cevapta satır sonları korunur."""
     raw = unicodedata.normalize("NFC", str(value or ""))
     if multiline:

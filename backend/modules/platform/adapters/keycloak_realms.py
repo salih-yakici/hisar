@@ -105,7 +105,7 @@ class KeycloakRealms(RealmGroupOps, RealmRoleOps):
                 "client_assertion": assertion})
         except httpx.HTTPError as exc:
             raise AppError(*_UNAVAILABLE) from exc
-        if r.status_code != 200:
+        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
             log.warning("keycloak.provisioner_token_failed", extra={"status": r.status_code})
             raise AppError(*_UNAVAILABLE)
         body = r.json()
@@ -149,7 +149,7 @@ class KeycloakRealms(RealmGroupOps, RealmRoleOps):
 
     async def exists(self, slug: str) -> bool:
         r = await self._call("GET", f"/realms/{realm_of(slug)}", ok=(200, 404, 403))
-        return r.status_code == 200
+        return r.status_code == 200  # noqa: PLR2004 DZ2 taban (ADR-094)
 
     async def ensure(self, slug: str, tenant_id: UUID, display_name: str) -> list[str]:
         """Realm yoksa açar; her durumda eşitler. Yapılan değişikliklerin listesi döner (değer yok)."""

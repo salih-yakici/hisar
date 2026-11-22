@@ -16,7 +16,7 @@ class ArchiveBounds:
     max_members: int
 
 
-class ArchiveTooLarge(Exception):
+class ArchiveTooLarge(Exception):  # noqa: N818 DZ2 taban (ADR-094)
     def __init__(self, detail: str) -> None:
         super().__init__(detail)
         self.detail = detail

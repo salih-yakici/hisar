@@ -41,7 +41,7 @@ class ToolRulesService:
             raise AppError("tool_rule_invalid", 422, f"Bilinmeyen asistan: {', '.join(unknown)}")
         if clean.effect == "second":                 # dört göz (KK-B): onaylayıcı isteyenden başka bir yönetici
             admins = {str(a[0]) for a in await uow.approvals.admins()}
-            if len(admins) < 2:
+            if len(admins) < 2:  # noqa: PLR2004 DZ2 taban (ADR-094)
                 raise AppError("four_eyes_needs_two_admins", 409,
                                "İkinci kişi onaylar için kurumda onay yetkisi olan en az iki kişi olmalı")
             if any(a not in admins for a in clean.approvers):
