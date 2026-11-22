@@ -346,7 +346,10 @@ POST   /collections/{id}/chat {messages}          (1.5) → {answer, sources, st
   alınınca diğerleriyle engellenir. Kısıt `agent_calls_per_minute` (`rate_limited`). Hatalar:
   `assistant_unavailable` (502, agent-service / model yanıt vermiyor), `agent_busy` (429).
 
-**Doküman hata kodları** (`documents.error`, `status = failed`):
+### Belge durumu kodları (HTTP yanıtı değil)
+
+Doküman kaydının `documents.error` alanı (`status = failed`); HTTP yanıtıyla dönmez, bu yüzden HTTP
+sütunu yok (hata kataloğu denetimi bu başlığı dışarıda tutar, `backend/tests/test_code_standard.py` S4).
 
 | Kod | Ne zaman |
 |---|---|
