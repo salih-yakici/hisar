@@ -37,15 +37,18 @@ lacivert…); `avatar-presets.json` göç 0077'den beri İngilizce → 40 hazır
      commit iletisinde `Denetim: docs/denetim/<kayıt>.md @ <plan-sha>` satırı taşır. **Muaf:** (i) yalnızca
      anayasa / ADR / `CLAUDE.md` / `.claude/` / plan / kayıt değiştiren commit (§10: TL onaylı commit'le yürürlük,
      inceleme sonra), (ii) `Acil:` satırlı commit (kapılar 24 saatte sonradan), (iii) `Kapı muafı: yazım`.
-   - **Karar okuma:** kayıtta tam eşleşme `^KARAR: \**UYGUN\**( |$|—|\.)`; ŞARTLI UYGUN ve UYGUN DEĞİL reddedilir.
-   - **Kayıt–SHA bağı:** atıf yapılan SHA kaydın `PLAN SÜRÜMÜ` satırında geçer (kısa / tam önek eşleşmesi), SHA
+   - **Karar okuma:** kayıtta `^KARAR: \**UYGUN(?!\**\s*DEĞİL)\b` (`re.M`); ŞARTLI UYGUN ve UYGUN DEĞİL reddedilir
+     (denetmen ölçtü).
+   - **Kayıt–SHA bağı:** atıf yapılan SHA kaydın `PLAN SÜRÜMÜ` satırında geçer (en az 7 hex önek ya da tam SHA), SHA
      commit'in atasıdır ve kayıttaki plan yolu için `git diff <sha> <commit> -- <plan>` boştur (plan değişirse
      karar düşer, §10).
    - Yalnızca bu denetimin eklendiği commit'ten sonrası denetlenir (geçmiş yeniden yazılmaz).
    - **Belge:** §10 "Otomatik denetim" paragrafı yeni denetimi anlatır; `docs/denetim/README.md`'ye `Denetim:`
      satırı biçimi.
    - Birim testleri her dalı ölçer: kapsam içi / muaf yollar, üç muafiyet, UYGUN / ŞARTLI UYGUN / UYGUN DEĞİL,
-     SHA kayıtta yok, SHA ata değil, plan değişmiş.
+     SHA kayıtta yok, 7 hex'ten kısa SHA, SHA ata değil, plan değişmiş.
+   - Plan dosyası kod commit'leri sürerken değişmez: yedek yol seçimleri (B2, B4, B5) ve sapmalar teslim kaydına /
+     raporuna yazılır; Durum satırı son kod commit'inden sonra güncellenir.
    - **Açık nokta (TL'ye raporda):** aşama içi adım commit'lerinin teslim kapısından önce `main`'e girmesi §10'da
      açık değil; bugünkü uygulama (adım başı commit, aşama sonunda teslim kapısı, push TL isteyince) sürer ve
      §10'a bu biçimde yazılması TL'ye önerilir.
