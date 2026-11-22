@@ -1,9 +1,10 @@
 # DZ5 — Düzenli denetim düzeltmeleri, 5. dalga: ön yüz kod düzeni (token, paylaşılan bileşen, tip, tekrar)
 
-**Durum: sürüm 6 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN;
+**Durum: sürüm 7 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN;
 `docs/denetim/2026-11-22-dz5-tasarim.md`, `docs/denetim/2026-11-22-dz5-v2-tasarim.md`; sürüm 3 @ acad9a07 ve sürüm 4 @
 e590580a ŞARTLI UYGUN: `-dz5-v3-tasarim.md`, `-dz5-v4-tasarim.md`; sürüm 5 @ 8f308a37 UYGUN, ardından DZ4 sürüm 5
-kaydına göre Traefik gerekçesi düzeltildi ve boşaltmanın pencereyi açtığı yazıldı). TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ." TL kararları
+kaydına göre Traefik gerekçesi düzeltildi ve boşaltmanın pencereyi açtığı yazıldı; sürüm 6 @ d0907573 ŞARTLI UYGUN:
+`-dz5-v6-tasarim.md`). TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ." TL kararları
 (2026-11-22): Türkçe depolama anahtarları ve URL değerleri için geçiş kodu yazılmaz, bir kez sıfırlanır (tema / dil
 tercihi bir kez varsayılana döner, eski URL varsayılan sekmeye düşer; §15 kaydı gerekmez, docs/10'a not);
 `@tanstack/react-table` eklenir. TL kararları (2026-11-22, ikinci tur): K1 `cn` için Vite
@@ -415,8 +416,10 @@ Yeni bağımlılık: yalnızca `@tanstack/react-table` **9.3.1** (TL 2026-11-22 
            - Durdurmadan (3. madde) önceki hatada hiçbir şey değişmez; DZ4'ün boşaltma geri yüklemesi kendi kapsamında
              çalışır (etiket, Traefik, zamanlamalar).
            - Durdurmadan sonraki her hatada (yedek, göç, açılış) `maintenance_restore` çalışır: etiket
-             `docker tag <eski kimlik> hisar-backend:local` ile geri alınır, servisler **kapalı kalır**, Traefik ve
-             zamanlamalar **açılmaz** (yarım göçlü veritabanında iş yürümesin), "geri alma: docs/08 › Geri alma"
+             `docker tag <eski kimlik> hisar-backend:local` ile geri alınır, ardından `dc --profile app stop` ile
+             servisler **kapalı tutulur** (Traefik de app profilinde; `make up-app`'in `compose up` kısmı geçip sandbox
+             küme adımı başarısız olduysa açılmış olan yeni konteynerler de durur — çalışan konteyner ile etiket
+             ayrışmaz), Traefik ve zamanlamalar **açılmaz** (yarım göçlü veritabanında iş yürümesin), "geri alma: docs/08 › Geri alma"
              yazılır (downgrade + önceki imaj, yine pencere içinde).
            - `trap` sırası: 3. maddeden itibaren `trap 'maintenance_restore' ERR EXIT` DZ4'ün boşaltma `trap`'inin
              yerini alır (boşaltma o noktada başarıyla bitmiştir; DZ4'ün `up-app` sonrası ikinci `trap`'i bu yolda
@@ -427,7 +430,8 @@ Yeni bağımlılık: yalnızca `@tanstack/react-table` **9.3.1** (TL 2026-11-22 
         `dc start traefik` ya da `make up` yok; `bao-bootstrap` `up-app`'ten önce; pencere `make up`'tan sonra.
       - **Test:** `backend/tests/test_update_plan.py`: işaret dosyası değişince `PLAN_MAINTENANCE=1`, değişmeyince 0;
         `--clean`'de atlandığı; sahte `dc` / `make` / `docker` ile yedek hatası verdirildiğinde `dc start traefik` ve
-        `resume-schedules` çağrılmaz, `docker tag <eski kimlik>` çağrılır, çıkış ≠ 0; durdurmadan önceki hatada
+        `resume-schedules` çağrılmaz, `docker tag <eski kimlik>` çağrılır, çıkış ≠ 0; aynı ölçüm "`make up-app` hata
+        verince" dalında da yapılır ve `docker tag`'den sonra `dc --profile app stop` çağrıldığı doğrulanır; durdurmadan önceki hatada
         `dc --profile app stop` çağrılmamıştır. `bash -n update.sh`; yerelde `update.sh` kuru akışıyla adım sırası.
       - **Belge:** docs/08 › Dağıtım akışı ve › Geri alma: bakım penceresi adımı, ne zaman açıldığı (işaret dosyası),
         süre (derleme hariç: durdurma + yedek + göç + açılış), kullanıcıya etkisi (`dc stop traefik` dış girişin hepsini kapatır: portal, ops, Keycloak giriş sayfaları,
