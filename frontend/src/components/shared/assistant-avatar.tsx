@@ -21,26 +21,31 @@ import { API_BASE } from "@/lib/auth-urls"
 /**
  * Asistan avatarı (ADR-039): 40 hazır YZ avatarı (ikon × ton; biçim tona bağlı) ya da kurumun yüklediği görsel.
  * Erişilebilir ad her zaman "<ad> (yapay zekâ asistanı)"; hazır avatarların hepsi YZ ikonu taşır. Liste backend'deki `modules/studio/contract/avatar.py` ile aynı (test denetler).
+ * ICONS / TONES anahtarları `avatar-presets.json` ile birebir aynıdır (test denetler; JSON içe aktarımı tipi daraltmaz).
  */
-const ICONS: Record<string, LucideIcon> = {
+export const ICONS: Record<string, LucideIcon> = {
   bot: BotIcon,
   "bot-message": BotMessageSquareIcon,
-  kivilcim: SparklesIcon,
-  beyin: BrainCircuitIcon,
-  islemci: CpuIcon,
+  spark: SparklesIcon,
+  brain: BrainCircuitIcon,
+  cpu: CpuIcon,
   atom: AtomIcon,
-  yorunge: OrbitIcon,
-  mesaj: MessageSquareTextIcon,
-  ag: WaypointsIcon,
-  tarama: ScanSearchIcon,
+  orbit: OrbitIcon,
+  message: MessageSquareTextIcon,
+  network: WaypointsIcon,
+  scan: ScanSearchIcon,
 }
 
 /** Kurumsal tonlar ve tona bağlı biçim (daire, yuvarlak kare, altıgen, damla). */
-const TONES: Record<string, { from: string; to: string; shape: string }> = {
-  lacivert: { from: "#1e3a8a", to: "#3b82f6", shape: "rounded-full" },
-  turkuaz: { from: "#115e59", to: "#14b8a6", shape: "rounded-[28%]" },
-  mor: { from: "#4c1d95", to: "#a855f7", shape: "[clip-path:polygon(25%_4%,75%_4%,100%_50%,75%_96%,25%_96%,0_50%)]" },
-  grafit: { from: "#1f2937", to: "#64748b", shape: "rounded-[50%_50%_50%_14%]" },
+export const TONES: Record<string, { from: string; to: string; shape: string }> = {
+  navy: { from: "#1e3a8a", to: "#3b82f6", shape: "rounded-full" },
+  teal: { from: "#115e59", to: "#14b8a6", shape: "rounded-[28%]" },
+  purple: {
+    from: "#4c1d95",
+    to: "#a855f7",
+    shape: "[clip-path:polygon(25%_4%,75%_4%,100%_50%,75%_96%,25%_96%,0_50%)]",
+  },
+  graphite: { from: "#1f2937", to: "#64748b", shape: "rounded-[50%_50%_50%_14%]" },
 }
 
 export const PRESET_AVATARS: string[] = presets.icons.flatMap((icon) => presets.tones.map((tone) => `${icon}-${tone}`))
@@ -80,10 +85,12 @@ export function AssistantAvatar({
   const s = SIZES[size]
   const label = t("{{name}} (yapay zekâ asistanı)", { name })
   const upload = avatar?.startsWith("upload:") && assistantId ? avatar.slice(7) : null
-  const preset = avatar?.startsWith("preset:") ? avatar.slice(7) : defaultAvatar(seed)
+  const chosen = avatar?.startsWith("preset:") ? avatar.slice(7) : null
+  // Alan dışı değer (sınırdan gelen bozuk ya da bilinmeyen preset) varsayılan avatara düşer
+  const preset = chosen && PRESET_AVATARS.includes(chosen) ? chosen : defaultAvatar(seed)
   const [icon, tone] = splitPreset(preset)
-  const Icon = ICONS[icon] ?? BotIcon
-  const colors = TONES[tone] ?? TONES.lacivert
+  const Icon = ICONS[icon]
+  const colors = TONES[tone]
   return (
     <span role="img" aria-label={label} title={label} className={cn("relative inline-flex shrink-0", s.box, className)}>
       {upload ? (
@@ -107,7 +114,8 @@ export function AssistantAvatar({
   )
 }
 
+/** Yalnızca `PRESET_AVATARS` üyesiyle çağrılır; ton her zaman bulunur. */
 function splitPreset(preset: string): [string, string] {
-  const tone = presets.tones.find((x) => preset.endsWith(`-${x}`)) ?? "navy"
+  const tone = presets.tones.find((x) => preset.endsWith(`-${x}`))!
   return [preset.slice(0, preset.length - tone.length - 1), tone]
 }
