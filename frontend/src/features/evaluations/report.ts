@@ -27,12 +27,6 @@ export function changes(current: EvalResult[], previous: EvalResult[] | undefine
 
 const key = (q: string) => q.trim().toLocaleLowerCase("tr").replace(/\s+/g, " ")
 
-/** İçe aktarma şablonu: Excel'in Türkçe yerelinde açılsın diye ; ayraç ve UTF-8 BOM. */
-export function templateCsv(headers: string[], example: string[][]): string {
-  const cell = (v: string) => (/[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
-  return "﻿" + [headers, ...example].map((row) => row.map(cell).join(";")).join("\r\n") + "\r\n"
-}
-
 /** Satır sorunları (sunucuyla aynı kural, satırın yanında gösterilir): sıra → çeviri anahtarı. */
 export function rowProblems(
   cases: Pick<

@@ -1,6 +1,7 @@
+import { toCsv } from "@/lib/csv"
 import type { Usage } from "./types"
 
-/** Günlük kullanım CSV'si (Excel Türkçe yerelinde açılsın diye ; ayraç ve UTF-8 BOM). */
+/** Günlük kullanım CSV'si (biçim lib/csv). */
 export function usageCsv(u: Usage): string {
   const models = [...new Set(u.daily.flatMap((d) => Object.keys(d.by_model)))].sort()
   const head = [
@@ -21,5 +22,5 @@ export function usageCsv(u: Usage): string {
     d.metrics.spend.toFixed(4).replace(".", ","),
     ...models.map((m) => d.by_model[m] ?? 0),
   ])
-  return "﻿" + [head, ...rows].map((r) => r.join(";")).join("\r\n") + "\r\n"
+  return toCsv(head, rows)
 }

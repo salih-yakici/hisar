@@ -13,6 +13,7 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { toCsv } from "@/lib/csv"
 import { useFormatSpend } from "@/lib/currency"
 import { formatDateTime } from "@/lib/format"
 import { k } from "@/lib/i18n"
@@ -214,7 +215,7 @@ function EndUsers({ rows }: { rows: EndUserUsage[] }) {
   )
 }
 
-/** Kişi kırılımı CSV'si (Excel Türkçe yereli: ; ayraç ve UTF-8 BOM). */
+/** Kişi kırılımı CSV'si (biçim lib/csv). */
 export function usersCsv(d: UsersUsage): string {
   const head = ["eposta", "rol", "kosu", "girdi_token", "cikti_token", "harcama_yaklasik", "hata", "bu_ay_token"]
   const rows = d.users.map((u) => [
@@ -227,5 +228,5 @@ export function usersCsv(d: UsersUsage): string {
     u.errors,
     u.month_tokens,
   ])
-  return "﻿" + [head, ...rows].map((r) => r.join(";")).join("\r\n") + "\r\n"
+  return toCsv(head, rows)
 }

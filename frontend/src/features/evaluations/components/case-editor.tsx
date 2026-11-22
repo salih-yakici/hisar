@@ -7,9 +7,10 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { toCsv } from "@/lib/csv"
 import { errorMessage } from "@/lib/errors"
 import { useImportEvalCases, useSaveEvalCases } from "../hooks/use-evaluations"
-import { rowProblems, templateCsv } from "../report"
+import { rowProblems } from "../report"
 import type { EvalCase } from "../types"
 import { AgentExpectations } from "./agent-expectations"
 import { RecordPanel } from "./record-panel"
@@ -89,7 +90,7 @@ export function CaseEditor({
   }
 
   function downloadTemplate() {
-    const csv = templateCsv(
+    const csv = toCsv(
       [t("Soru"), t("Beklenen cevap"), t("Olmazsa olmaz"), t("Kaynak"), t("Cevabı yok"), t("Etiket")],
       [
         [

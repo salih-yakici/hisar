@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { changes, previousDone, rowProblems, score, templateCsv } from "./report"
+import { changes, previousDone, rowProblems, score } from "./report"
 import type { EvalResult, EvalRun } from "./types"
 
 const run = (id: string, created_at: string, status = "done", passed = 1, total = 2) =>
@@ -41,10 +41,5 @@ describe("değerlendirme raporu", () => {
       { question: "D?", expected: "", must_include: [], refuse: true },
     ])
     expect([...problems.keys()]).toEqual([1, 2, 3])
-  })
-
-  it("şablon CSV: BOM, ; ayraç, gerekirse tırnak", () => {
-    const csv = templateCsv(["Soru", "Olmazsa olmaz"], [["Kaç gün?", "14; 20"]])
-    expect(csv).toBe('﻿Soru;Olmazsa olmaz\r\nKaç gün?;"14; 20"\r\n')
   })
 })

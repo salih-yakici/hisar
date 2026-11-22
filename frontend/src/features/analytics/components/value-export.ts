@@ -1,7 +1,8 @@
-/** Değer raporunun dışa aktarımı (KK-C): CSV (Excel Türkçe yereli: ; ayraç, UTF-8 BOM) ve yazdır / PDF — yeni
+/** Değer raporunun dışa aktarımı (KK-C): CSV (lib/csv) ve yazdır / PDF — yeni
  * bağımlılık yok; tarayıcının kendi yazdırma penceresi (PDF olarak kaydet). Metinler DOM'a `textContent` ile girer. */
 import type { TFunction } from "i18next"
 
+import { toCsv } from "@/lib/csv"
 import { numberFormat } from "@/lib/format"
 import type { ValueReport } from "../types"
 
@@ -10,7 +11,7 @@ const num = (v: number) => numberFormat({ maximumFractionDigits: 1 }).format(v)
 export function valueCsv(v: ValueReport): string {
   const head = ["asistan", "is", "yazma", "vazgecilen", "gorev_kosusu", "kisi", "begeni", "begenmeme", "dk_is", "saat"]
   const rows = v.assistants.map((a) => [
-    a.name.replaceAll(";", ","),
+    a.name,
     a.done,
     a.writes,
     a.rejected,
@@ -19,9 +20,9 @@ export function valueCsv(v: ValueReport): string {
     a.liked,
     a.disliked,
     a.minutes,
-    String(a.hours).replace(".", ","),
+    a.hours,
   ])
-  return "﻿" + [head, ...rows].map((r) => r.join(";")).join("\r\n") + "\r\n"
+  return toCsv(head, rows)
 }
 
 export function printValue(v: ValueReport, t: TFunction) {
