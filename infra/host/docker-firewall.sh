@@ -11,7 +11,8 @@
 #
 # app (infra/.env):     PROXY_PORT, PROXY_TLS_PORT → yalnızca TRUSTED_PROXY_IPS (WAF/LB; boşsa herkese açık)
 #                       3100 (Loki) → yalnızca GPU_HOST_IP
-# gpu (infra/.env.gpu): vLLM + izleme portları → yalnızca APP_HOST_IP
+# gpu (infra/.env.gpu): vLLM + izleme portları (9100 node, 9400 dcgm, 12345 Alloy — hata ayıklama arayüzü de
+#                       burada, daraltma yalnızca bu kuralla) → yalnızca APP_HOST_IP
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 CHAIN=HISAR-FW
@@ -59,7 +60,7 @@ apply() {
       local app; app=$(env_get "$env" APP_HOST_IP)
       [[ -n "$app" ]] || die ".env.gpu içinde APP_HOST_IP yok (uygulama sunucusunun IP'si)"
       local port
-      for port in $(python3 -c "import tomllib; print(' '.join(str(m['port']) for m in tomllib.load(open('$HERE/models.toml','rb'))['vllm']['models'].values()))") 9100 9400; do
+      for port in $(python3 -c "import tomllib; print(' '.join(str(m['port']) for m in tomllib.load(open('$HERE/models.toml','rb'))['vllm']['models'].values()))") 9100 9400 12345; do
         allow_only "$port" "$app"
       done
       ;;

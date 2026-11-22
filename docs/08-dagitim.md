@@ -608,6 +608,11 @@ makinesidir); sunucu biçimi değişmez.
 **GPU hedefleri:** Prometheus GPU sunucusunu `targets/gpu*.yml`'den kazır. `make gpu-targets` (`make up-mon` de
 çağırır) `.env`'deki `GPU_HOST_IP` ve `models.toml`'daki vLLM portlarından `gpu.local.yml`'i üretir (git'te
 izlenmez; GPU yoksa boş liste). GPU sunucusunun güvenlik duvarı bu portları yalnızca uygulama sunucusuna açar.
+Hedefler: vLLM portları, dcgm-exporter (9400), node-exporter (9100) ve GPU'daki Alloy (12345, DZ1 B6; log gönderimi
+durursa `ServiceDown`). Alloy `${HOST_IP}:12345`'te yayımlanır ve uygulama sunucusundaki kalıpla `bash` / `/dev/tcp`
+healthcheck taşır (imajda wget / curl yok). **12345 Alloy'un hata ayıklama arayüzünü de sunar; daraltma yalnızca
+güvenlik duvarıyladır** (`host/docker-firewall.sh gpu`: 12345 yalnızca `APP_HOST_IP`). Sunucuda: `make gpu-up`,
+`make gpu-firewall` (GPU sunucusunda), `make gpu-targets` (uygulama sunucusunda).
 
 ### Panolar (Grafana, kod olarak)
 

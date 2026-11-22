@@ -1,5 +1,5 @@
 """GPU sunucusunun Prometheus hedefleri (ADR-016): .env'deki GPU_HOST_IP + models.toml'daki vLLM portları, dcgm-exporter
-(9400) ve node-exporter (9100). Çıktı targets/gpu.local.yml (git'te izlenmez; sunucuya özgü). GPU yoksa
+(9400), node-exporter (9100) ve log toplayıcı Alloy (12345; DZ1 B6, düşerse ServiceDown). Çıktı targets/gpu.local.yml (git'te izlenmez; sunucuya özgü). GPU yoksa
 (MODEL_BACKEND≠vllm ya da adres yok) boş liste yazılır. Prometheus dosyayı kendiliğinden yeniden okur.
 
 Çalıştır: make gpu-targets (make up-mon da çağırır). Değer basılmaz; yalnızca hedef sayısı.
@@ -33,9 +33,10 @@ def main() -> int:
     for key, model in models.items():
         lines += [f'- targets: ["{host}:{model["port"]}"]', f'  labels: {{service: vllm, model: "{key}"}}']
     lines += [f'- targets: ["{host}:9400"]', "  labels: {service: dcgm}",
-              f'- targets: ["{host}:9100"]', "  labels: {service: node, host: gpu-1}"]
+              f'- targets: ["{host}:9100"]', "  labels: {service: node, host: gpu-1}",
+              f'- targets: ["{host}:12345"]', "  labels: {service: alloy, host: gpu-1}"]
     OUT.write_text("\n".join(lines) + "\n")
-    print(f"gpu-targets: {len(models)} vLLM + dcgm + node → {OUT.name}")
+    print(f"gpu-targets: {len(models)} vLLM + dcgm + node + alloy → {OUT.name}")
     return 0
 
 

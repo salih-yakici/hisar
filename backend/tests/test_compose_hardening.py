@@ -139,8 +139,9 @@ def test_bucket_listing_policies_allow_bucket_location():
 GPU_MODELS = yaml.safe_load((INFRA_DIR / "compose.gpu.models.yml").read_text(encoding="utf-8"))["services"]
 ONE_SHOT = {"objectstore-init", "openbao-seal-init", "backup-objectstore", "restore-test-db", "sandbox-image", "sandbox-browser-image", "sandboxd-image", "gpu-test",
             "model-tools"}                       # tek seferlik / derleme / araç: çalışıp çıkar
-NO_SHELL_SCRAPED = {"loki", "redis-exporter", "alloy", "dcgm-exporter"}   # kabuk ve HTTP aracı yok; Prometheus `up`
-                                                                          # + ServiceDown alarmı izler (P0 T3)
+NO_SHELL_SCRAPED = {"loki", "redis-exporter", "dcgm-exporter"}   # kabuk ve HTTP aracı yok; Prometheus `up`
+                                                                 # + ServiceDown alarmı izler (P0 T3). Alloy (iki
+                                                                 # sunucuda) bash /dev/tcp ile denetlenir (DZ1 B6)
 
 
 @pytest.mark.parametrize("name", sorted({**SERVICES, **GPU, **GPU_MODELS}))

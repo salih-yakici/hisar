@@ -64,7 +64,9 @@ services:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:2375/_ping"]
       interval: 30s
 
-  # vLLM ve makine logları → uygulama sunucusundaki Loki (observability/alloy/gpu.alloy)
+  # vLLM ve makine logları → uygulama sunucusundaki Loki (observability/alloy/gpu.alloy). DZ1 B6: uygulama
+  # sunucusundaki Prometheus 12345'i kazır (gpu_targets.py; düşerse ServiceDown, log gönderimi sessizce durmasın).
+  # 12345 Alloy'un hata ayıklama arayüzünü de sunar: yalnızca uygulama sunucusuna açık (host/docker-firewall.sh gpu).
   alloy:
     image: grafana/alloy:v1.20.1@sha256:2aa2099af76c0098d4af7a4d6e48f86cb66dc1a000222ad927a1c67c6542d13f
     restart: unless-stopped
@@ -73,7 +75,12 @@ services:
     security_opt: ["no-new-privileges:true"]
     read_only: true
     tmpfs: ["/tmp:size=64m,mode=1777"]
-    command: ["run", "--storage.path=/var/lib/alloy", "/etc/alloy/config.alloy"]
+    command: ["run", "--server.http.listen-addr=0.0.0.0:12345", "--storage.path=/var/lib/alloy", "/etc/alloy/config.alloy"]
+    ports: ["${HOST_IP}:12345:12345"]
+    # İmajda wget / curl yok: uygulama sunucusundaki kalıpla bash /dev/tcp
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/12345 && printf 'GET /-/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+      interval: 30s
     environment:
       LOKI_PUSH_URL: ${LOKI_PUSH_URL}
       HISAR_ENV: ${HISAR_ENV:-prod}

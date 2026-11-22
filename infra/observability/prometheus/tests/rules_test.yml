@@ -27,6 +27,21 @@ tests:
               description: "pa:8100 adresi 2 dakikadır kazınamıyor."
               runbook: docs/08-dagitim.md#izleme-adr-016
 
+  # --- ServiceDown, GPU sunucusundaki Alloy (DZ1 B6): gpu işi, gpu_targets.py etiketleriyle
+  - interval: 1m
+    input_series:
+      - series: 'up{job="gpu", service="alloy", host="gpu-1", instance="10.0.10.21:12345"}'
+        values: "1 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: gpu, service: alloy, host: gpu-1, instance: "10.0.10.21:12345"}
+            exp_annotations:
+              summary: "alloy yanıt vermiyor"
+              description: "10.0.10.21:12345 adresi 2 dakikadır kazınamıyor."
+              runbook: docs/08-dagitim.md#izleme-adr-016
+
   # --- HighErrorRate: %5 hata, yeterli trafik → alarm; düşük trafikte tek hata → yok
   - interval: 1m
     input_series:
