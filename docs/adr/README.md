@@ -4010,16 +4010,33 @@ düzeltilir. `LocalCrypto` §15.31'deki koşulla kalkar.
 TL kararları (2026-11-22):
 - **`LocalCrypto` geçiş kodu değil, `Crypto` portunun kalıcı test / CI bağdaştırıcısıdır.** §15.31 silindi (yukarıdaki
   "kaldırma koşulu yeni §15.31" ve son cümle bu ekle geçersiz); §8 sır kutusu satırı ve §7.16 "Geçiş §15.28 kapandı;
-  üretimde kasasız açılış DZ3 A5 ile engellenir" der. Gerekçe: testler şifrelemeyi port üzerinden bu bağdaştırıcıyla
+  üretimde kasasız açılış DZ3 A5 ile engellenir" der (2. tur ekiyle "engellenecek" olarak düzeltildi). Gerekçe: testler şifrelemeyi port üzerinden bu bağdaştırıcıyla
   sınar, kaldırma koşulu süresizdi; üretim yoluna düşmeyi engelleyen mekanizma DZ3 A5'tir. **Geri dönüş:** testler
   kasayla (transit) koşabilir hâle gelirse bağdaştırıcı kaldırılabilir; bu ayrı bir plandır.
 - **Adım commit'leri ve teslim kapısı (bugünkü uygulama yazıldı):** aşama içindeki adım commit'leri tasarım kaydıyla
   (`Denetim:` satırı) yerel `main`'e girer; teslim kapısı aşama sonunda, push'tan önce; push TL isteyince. §10 sıra
-  5, 8 ve 9 ile §12 › Teslim kapısı buna göre. Teslim kapısı UYGUN değilse push edilmez, düzeltme yeni adım
-  commit'iyle. Gerekçe: CI adım commit'lerini tasarım kaydıyla zaten kabul ediyordu; yazılı sıra ile CI ayrışıyordu.
+  5, 8 ve 9 ile §12 › Teslim kapısı buna göre. (Teslim kapısı sonucunun ele alınışı 2. tur ekiyle yeniden yazıldı.) Gerekçe: CI adım commit'lerini tasarım kaydıyla zaten kabul ediyordu; yazılı sıra ile CI ayrışıyordu.
   **Geri dönüş:** adım commit'lerinin main'de birikmesi sorun olursa aşama dalına geçilir (TL kararı).
 - **Kayıt bütünlüğü:** yazım muafiyeti ADR ve kayıtlarda da geçmez (anayasa, ADR, plan ve kayıtlar hariç); betik
   kaydın eklendiği commit'ten beri değişmediğini denetler (değiştiyse karar düşer) ve `PLAN SÜRÜMÜ` satırındaki
   yalnızca ilk SHA'yı kabul eder (`docs/denetim/README.md` biçimi).
 - docs/08 alarm tablosuna `JobsWaitingTooLong`, `JobsFailing`, `OpenBaoDown`, `OpenBaoSealed`; §2'de `rag-service`
   yolu `apps/rag_service`; Bağlam'daki plan sayısı ölçülerek düzeltildi.
+
+**Ek (2026-11-22, anayasa incelemesi 2. tur — `docs/denetim/2026-11-22-dz1-anayasa-incelemesi-2.md`, ŞARTLI UYGUN).**
+TL kararı (2026-11-22):
+- **Aynı anda tek aşama kodu:** bir aşamanın kodu teslim kapısından geçmeden sonraki aşamanın kod commit'i atılmaz;
+  öteki aşamalarda yalnızca plan / kayıt commit'i. Push edilen aralıktaki her adım commit'inin aşaması teslim
+  kapısından UYGUN almış olmalıdır; değilse push edilmez. Gerekçe: push `origin/main..HEAD` aralığının hepsini
+  götürür; birden çok aşamanın kodu iç içe olursa teslim kapısından geçmemiş kod da uzak depoya girer ve CI bunu
+  ayırt edemez. Reddedilenler: aşama dalı (bugünkü akışı değiştirir; geri dönüş olarak kalır), yalnızca push öncesi
+  liste (mekanizma değil, disiplin). **Geri dönüş:** paralel aşama ihtiyacı doğarsa aşama dalına geçilir (TL kararı).
+- **Teslim kapısı sonucu:** ŞARTLI UYGUN ise şartlar UYGUN planın kapsamında yeni adım commit'leriyle karşılanır ve
+  teslim kapısı yeniden yapılır (yeni kayıt dosyası). UYGUN DEĞİL ise iş durur ve TL karar verir; plan değişecekse
+  yeni plan sürümü, TL onayı ve tasarım kapısı gerekir; geri alma revert commit'iyle, geçmiş yeniden yazılmaz. Önceki
+  ekteki "UYGUN değilse … düzeltme yeni adım commit'iyle" cümlesi bununla geçersizdir.
+- **§7.16 ve §8:** kasasız üretim açılışının reddi henüz kodda yok; ifade "DZ3 A5 ile engellenecek (o zamana kadar
+  üretimde kasa yapılandırması `make check-env` ve dağıtımla güvencede)" oldu. DZ3 teslim kapısında ifadenin kodla
+  tuttuğu denetlenir.
+- §10 sıra 8: push öncesi yerelde `python3 .github/scripts/tl_approval.py origin/main HEAD` yeşil olmalı.
+  `docs/denetim/README.md`: kayıtlar yeniden adlandırılmaz (betik kaydın değişmediğini yol geçmişiyle denetler).

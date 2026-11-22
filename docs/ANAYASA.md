@@ -415,8 +415,8 @@ ve Agent Protocol biçimindedir (Ç6).
     yapılandırmadandır. Böylece aynı yığın kurum içinde, ayrılmış kapasitede ya da başka bölgede kurulabilir.
 16. **Şifreleme anahtarı uygulamaya girmez.** Müşteri sırları ve kuyruktaki anahtarlar kasanın şifreleme hizmetiyle
     (transit, `Crypto` portu) şifrelenir; anahtar kasadan çıkmaz, döndürme kasada (ADR-091). Geçiş §15.28 kapandı;
-    `LocalCrypto` portun kalıcı test / CI bağdaştırıcısıdır, üretimde kasasız açılış DZ3 A5 ile engellenir (ADR-093
-    eki).
+    `LocalCrypto` portun kalıcı test / CI bağdaştırıcısıdır; üretimde kasasız açılış DZ3 A5 ile engellenecek (o zamana
+    kadar üretimde kasa yapılandırması `make check-env` ve dağıtımla güvencede; ADR-093 eki).
 17. **Kurum ve kullanıcı kanıttan okunur (ADR-092).** İç uçlar kurumu, kullanıcıyı ve yetkiyi yalnızca kurum
     belirtecinden (Keycloak'ın kurum realm'inde imzaladığı, hedef kitleli, kısa ömürlü) ya da müşteri anahtarından
     (LiteLLM'de doğrulanan) okur; istek gövdesindeki kurum / grup / rol alanına güvenilmez. Arka plan işinde kanıt iş
@@ -475,7 +475,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Ses filigranı | AudioSeal 0.2.0 (Meta, MIT — kod ve ağırlık; 16 bit ileti), ayrı CPU konteyneri `infra/watermark` (torch CPU, scipy, soundfile yalnızca bu imajda; kilit `uv.lock`, ağırlık commit + SHA-256) | yürürlükte (SES S4b, ADR-088 eki) | voice `Watermarker` portu; başka filigran modeli bağdaştırıcıyla |
 | | Kimlik sağlayıcı, yetki kaynağı | Keycloak; kurum başına realm (`t-<kısa ad>`, şablondan), standart belirteç değişimi (RFC 8693) ile kurum belirteci, roller / gruplar / izinler Keycloak'ta (ADR-092) | yürürlükte (SG F2, YT; eski yol kaldırıldı, §15.29) | OIDC (standart), `org_token` doğrulaması, izin kataloğu |
 | | Sır kasası, şifreleme hizmeti | **OpenBao** (Linux Foundation, MPL-2.0; Vault API'si; imaj özetle sabit): KV v2, transit, veritabanı motoru (sabit rol: süreç kullanıcısının parolası döndürülür, ADR-091 eki), AppRole; tek düğüm gömülü depolama; kilit **static seal** ile otomatik (anahtar dosyası sunucuda, sınırı ADR-091) | karar (SG F1, ADR-091) | `Secrets` / `Crypto` portları (`hisar_core`); başka Vault API'li kasa ya da kurumun kasası (CyberArk / Conjur, F4) adaptörle |
-| | E-posta, sır kutusu | SMTP, AES-GCM (`cryptography`) | yürürlükte; şifreleme kasada (transit; geçiş §15.28 kapandı); `LocalCrypto` (yerel AES-GCM) `Crypto` portunun kalıcı test / CI bağdaştırıcısı, üretimde kasasız açılış DZ3 A5 ile engellenir (ADR-093 eki) | `Notifier`, `SecretBox` → `Crypto` |
+| | E-posta, sır kutusu | SMTP, AES-GCM (`cryptography`) | yürürlükte; şifreleme kasada (transit; geçiş §15.28 kapandı); `LocalCrypto` (yerel AES-GCM) `Crypto` portunun kalıcı test / CI bağdaştırıcısı, üretimde kasasız açılış DZ3 A5 ile engellenecek (o zamana kadar üretimde kasa yapılandırması `make check-env` ve dağıtımla güvencede; ADR-093 eki) | `Notifier`, `SecretBox` → `Crypto` |
 | | Asimetrik mühür (pazaryeri paketi) | X25519 + HKDF-SHA256 + AES-GCM (`cryptography`); gizli anahtar yalnızca harness süreçlerinde, kurulum kanaryası aynı sırla HMAC | yürürlükte (MP, ADR-062) | `SealedBox` / `SealedBoxOpener` (`hisar_core/sealedbox.py`) |
 | **Kütüphane** (sürüm sabit; gerekirse port arkasına alınır) | HTTP istemcisi | httpx | yürürlükte | — |
 | | Belge ayrıştırma | pdfplumber, python-docx, openpyxl, python-pptx, Pillow | yürürlükte | ayrıştırıcı kayıt defteri |
@@ -587,7 +587,8 @@ Sıra değişmez:
                               başı commit, tasarım kaydına atıfla (`Denetim:` satırı) main'e girer, push edilmez
 6. Öz-kontrol   (uygulayan) → bitti tanımı (§13)
 7. Kod incelemesi (reviewer) ve veto alanındaysa security / ai-quality (§11)
-8. Teslim kapısı (denetmen) → aşama sonunda, push'tan önce
+8. Teslim kapısı (denetmen) → aşama sonunda, push'tan önce; push öncesi yerelde
+                              `python3 .github/scripts/tl_approval.py origin/main HEAD` yeşil
 9. TL onayı     (TL)        → push (TL isteyince)
 ```
 
@@ -602,7 +603,12 @@ Sıra değişmez:
   commit'i → denetmen yeniden denetler.
 - **Adım commit'leri ve teslim kapısı (ADR-093 eki):** aşama içindeki adım commit'leri tasarım kaydına atıfla
   (`Denetim:` satırı) yerel `main`'e girer; teslim kapısı aşama sonunda, push'tan önce yapılır; push TL isteyince.
-  Teslim kapısı UYGUN değilse push edilmez; düzeltme yeni adım commit'iyle yapılır, geçmiş yeniden yazılmaz.
+  **Aynı anda tek aşama kodu:** bir aşamanın kodu teslim kapısından geçmeden sonraki aşamanın kod commit'i atılmaz;
+  öteki aşamalarda yalnızca plan / kayıt commit'i. Push edilen aralıktaki her adım commit'inin aşaması teslim
+  kapısından UYGUN almış olmalıdır; değilse push edilmez. Teslim kapısı ŞARTLI UYGUN ise şartlar, UYGUN planın
+  kapsamında yeni adım commit'leriyle karşılanır ve teslim kapısı yeniden yapılır (yeni kayıt dosyası). UYGUN DEĞİL
+  ise iş durur ve TL karar verir; plan değişecekse yeni plan sürümü, TL onayı ve tasarım kapısı gerekir. Geri alma
+  revert commit'iyle yapılır; geçmiş yeniden yazılmaz.
 - **ŞARTLI UYGUN kod izni değildir.** Şartlar plana işlenir, değişen plan TL'ye gösterilir, denetmen şartların
   karşılandığını doğrulayıp UYGUN verir; ancak ondan sonra kod yazılır.
 - **UYGUN DEĞİL** ise iş durur; anlaşmazlıkta TL karar verir. Uygulayan ajan denetmen kararını kendi başına geçersiz

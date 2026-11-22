@@ -7,7 +7,8 @@ uygulama commit'i kayda atıf verir.
 - İçerik: denetmen çıktısı **değiştirilmeden** (PLAN SÜRÜMÜ = TL onaylı plan commit'inin SHA'sı, KARAR, ÖZET,
   BULGULAR, ÖNERİLER). Kaydı uygulayan ajan
   yazar; denetmen dosya yazmaz.
-- ŞARTLI UYGUN'dan sonraki yeniden denetim yeni dosyadır (`-2`, `-3`); önceki dosya değiştirilmez.
+- ŞARTLI UYGUN'dan sonraki yeniden denetim yeni dosyadır (`-2`, `-3`); önceki dosya değiştirilmez ve yeniden adlandırılmaz
+  (CI kaydın değişmediğini yol geçmişiyle denetler).
 - TL onayı plan commit'inin iletisinde durur: `TL onayı: <tarih> — "<TL'nin sözü>"`.
 - Uygulama commit'i kayda atıf satırı taşır (§10 › Otomatik denetim, ADR-093):
   `Denetim: docs/denetim/<kayıt>.md @ <plan-sha>`. `<plan-sha>` kaydın `PLAN SÜRÜMÜ` satırındaki SHA'dır (tam ya da
