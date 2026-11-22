@@ -1,9 +1,9 @@
 #!/bin/bash
 # Sürüm yükseltme (DP, docs/16 › Sürüm yükseltme). UYGULAMA SUNUCUSUNDA, önce preflight.sh:
 #   bash ~/hisar/infra/host/update.sh 2>&1 | tee ~/hisar-guncelle.log            # veri korunur, yalnızca etkilenen
-#   bash ~/hisar/infra/host/update.sh --tam 2>&1 | tee ~/hisar-guncelle.log      # her şeyi yeniden kur
-#   bash ~/hisar/infra/host/update.sh --temiz 2>&1 | tee ~/hisar-guncelle.log    # BÜTÜN VERİ SİLİNİR
-# Etkilenen kip (host/etkilenen.py): değişen dosyalara göre uygulama / portal / izleme / Langfuse / model ve kısıt
+#   bash ~/hisar/infra/host/update.sh --full 2>&1 | tee ~/hisar-guncelle.log     # her şeyi yeniden kur
+#   bash ~/hisar/infra/host/update.sh --clean 2>&1 | tee ~/hisar-guncelle.log    # BÜTÜN VERİ SİLİNİR
+# Etkilenen kip (host/affected.py): değişen dosyalara göre uygulama / portal / izleme / Langfuse / model ve kısıt
 # senkronu. HER güncellemede atlanmaz: .env, yedek, çekirdek (make up), veritabanı göçleri, Keycloak, koruma
 # ve kurum realm senkronu, kasa kurulumu (kök belirteci varsa), şifreli kayıt denetimi, güvenlik duvarı, denetimler.
 # Tanınmayan dosya değiştiyse kendiliğinden tam güncelleme.
@@ -17,10 +17,10 @@ ALL=(--profile app --profile monitoring --profile observability --profile dev --
 TEMIZ=0
 TAM=0
 case "${1:-}" in
-  --temiz) TEMIZ=1; TAM=1 ;;
-  --tam) TAM=1 ;;
+  --clean) TEMIZ=1; TAM=1 ;;
+  --full) TAM=1 ;;
   "") ;;
-  *) echo "kullanım: update.sh [--tam | --temiz]" >&2; exit 2 ;;
+  *) echo "kullanım: update.sh [--full | --clean]" >&2; exit 2 ;;
 esac
 # Kod çekildikten sonra betik yeni sürümüyle baştan çalışır (common.sh ve bu dosya eski hâliyle kalmasın)
 if [[ -z "${GUNCELLE_PREV:-}" ]]; then
@@ -85,9 +85,9 @@ fi
 python3 env_secrets.py check
 
 adim "Plan"
-eval "$(python3 host/etkilenen.py "$PREV" HEAD)"
-if [[ $PLAN_TAM == 1 ]]; then
-  echo "  Tanınmayan değişiklik ($PLAN_BILINMEYEN): tam güncelleme."
+eval "$(python3 host/affected.py "$PREV" HEAD)"
+if [[ $PLAN_FULL == 1 ]]; then
+  echo "  Tanınmayan değişiklik ($PLAN_UNKNOWN): tam güncelleme."
   TAM=1
 fi
 yap() { [[ $TAM == 1 || $1 == 1 ]]; }
@@ -100,7 +100,7 @@ if [[ $PLAN_KASA == 1 ]] && ! kok_var; then
   echo "  Kasa yapılandırması değişti (infra/openbao): kasa kurulumu kök belirteci ister. Hiçbir servis değişmedi."
   echo "  1) Kurulum dosyasının çevrimdışı kopyasını infra/secrets/openbao-init.json olarak koy (chmod 600)"
   echo "  2) make bao-root          (kurtarma anahtarlarıyla yeni kök belirteci)"
-  echo "  3) bash ~/hisar/infra/host/update.sh --tam"
+  echo "  3) bash ~/hisar/infra/host/update.sh --full"
   echo "  4) make bao-root-revoke && shred -u secrets/openbao-init.json"
   exit 1
 fi
@@ -214,7 +214,7 @@ denetle() {  # ad, make hedefi, kapatma anahtarı
 if [[ "$(v SANDBOX_ENABLED)" == false ]]; then
   echo "  Kod çalıştırma kapalı: denetimler atlandı."
 elif ! yap "$PLAN_UYGULAMA"; then
-  echo "  Uygulama ve sandbox değişmedi: denetimler atlandı (zorlamak: update.sh --tam)."
+  echo "  Uygulama ve sandbox değişmedi: denetimler atlandı (zorlamak: update.sh --full)."
 else
   denetle "Kod çalıştırma" sandbox-check SANDBOX_ENABLED
   if [[ "$(v BROWSER_ENABLED)" == true ]]; then

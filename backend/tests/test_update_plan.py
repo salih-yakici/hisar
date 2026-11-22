@@ -1,15 +1,15 @@
-"""Sürüm yükseltme planı (infra/host/etkilenen.py): değişen dosyaya göre yalnızca etkilenen adımlar; tanınmayan yol
+"""Sürüm yükseltme planı (infra/host/affected.py): değişen dosyaya göre yalnızca etkilenen adımlar; tanınmayan yol
 tam güncelleme. Her güncellemede koşan adımlar (yedek, göç, senkron, denetim) update.sh'ta koşulsuz."""
 import importlib.util
 import sys
 
 from hisar_core.config import INFRA_DIR
 
-_spec = importlib.util.spec_from_file_location("etkilenen", INFRA_DIR / "host" / "etkilenen.py")
-etkilenen = importlib.util.module_from_spec(_spec)
-sys.modules["etkilenen"] = etkilenen          # dataclass modülünü sys.modules'ta arar
-_spec.loader.exec_module(etkilenen)
-plan = etkilenen.plan
+_spec = importlib.util.spec_from_file_location("affected", INFRA_DIR / "host" / "affected.py")
+affected = importlib.util.module_from_spec(_spec)
+sys.modules["affected"] = affected            # dataclass modülünü sys.modules'ta arar
+_spec.loader.exec_module(affected)
+plan = affected.plan
 
 
 def test_documents_and_tests_need_no_service():
@@ -56,4 +56,4 @@ def test_model_catalog_syncs_models_and_team_rate_change_syncs_limits():
 def test_unknown_path_falls_back_to_full_update():
     p = plan(["infra/yeni-bilesen/ayar.yml"])
     assert p.full and p.unknown == ["infra/yeni-bilesen/ayar.yml"]
-    assert "PLAN_TAM=1" in etkilenen.shell(p) and "PLAN_BILINMEYEN='infra/yeni-bilesen/ayar.yml'" in etkilenen.shell(p)
+    assert "PLAN_FULL=1" in affected.shell(p) and "PLAN_UNKNOWN='infra/yeni-bilesen/ayar.yml'" in affected.shell(p)

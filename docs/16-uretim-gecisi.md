@@ -90,11 +90,11 @@ model varsa önce GPU sunucusunda `make gpu-fetch` + `make gpu-up` (docs/15).
 
 ```bash
 bash ~/hisar/infra/host/update.sh 2>&1 | tee ~/hisar-guncelle.log            # veri korunur, yalnızca etkilenen
-bash ~/hisar/infra/host/update.sh --tam 2>&1 | tee ~/hisar-guncelle.log      # her şeyi yeniden kur
-bash ~/hisar/infra/host/update.sh --temiz 2>&1 | tee ~/hisar-guncelle.log    # BÜTÜN VERİ SİLİNİR (yalnızca deneme verisi)
+bash ~/hisar/infra/host/update.sh --full 2>&1 | tee ~/hisar-guncelle.log     # her şeyi yeniden kur
+bash ~/hisar/infra/host/update.sh --clean 2>&1 | tee ~/hisar-guncelle.log    # BÜTÜN VERİ SİLİNİR (yalnızca deneme verisi)
 ```
 
-**Etkilenen kip (varsayılan):** `host/etkilenen.py` önceki ve yeni commit arasındaki değişen dosyalardan planı çıkarır,
+**Etkilenen kip (varsayılan):** `host/affected.py` önceki ve yeni commit arasındaki değişen dosyalardan planı çıkarır,
 "Plan" adımında ekrana yazar. Yalnızca değişikliğe bağlı adımlar seçilir: uygulama servisleri (`backend/`, `catalog/`,
 `limits.toml`, `models.toml`, `compose.yml`, sandbox → `up-app`; yalnızca `frontend/` → yalnızca portal), izleme
 (`observability/`, `compose.yml` → `up-mon`), Langfuse (`clickhouse/`, `compose.yml` → `up-obs`), model senkronu
@@ -108,7 +108,7 @@ kendiliğinden tam güncelleme.
 
 Sıra: `.env` yedeği + önceki commit (geri dönüş komutu ekrana) → `git pull --ff-only` → `env-sync` (eksik sırlar ve
 compose'un varsayılansız kullandığı ayarlar) → üretim ayarları, eksikse sorulanlar, `SANDBOX_ENABLED` yoksa `false` →
-`check-env` → Plan → `make backup` (`--temiz`'de alınamazsa `YEDEKSIZ` onayı) → (`--temiz`: `SIL` onayı, bütün profillerin
+`check-env` → Plan → `make backup` (`--clean`'de alınamazsa `YEDEKSIZ` onayı) → (`--clean`: `SIL` onayı, bütün profillerin
 hacimleri silinir) →
 `traefik-config` → `up` → (`db-service-roles`) → `migrate` → (kök varsa `bao-bootstrap`) → (plana göre `up-app` ya da
 portal, `up-mon`, `up-obs`) → `kc-portal`, `kc-smtp`, `kc-sync-realms`, (plana göre `models-sync`), `guardrails-sync`,
@@ -118,7 +118,7 @@ portal, `up-mon`, `up-obs`) → `kc-portal`, `kc-smtp`, `kc-sync-realms`, (plana
 **Kasa yapılandırması değişince (`infra/openbao/`):** kasa kurulumu kök belirteci ister; sunucuda kök iptal edilmiş ve
 kurulum dosyası çevrimdışındadır (SG F1). `update.sh` bunu Plan adımında görür ve **hiçbir servis değişmeden durur**,
 ekrana şu sırayı yazar: kurulum dosyasının çevrimdışı kopyası `infra/secrets/openbao-init.json` (600) → `make bao-root`
-→ `update.sh --tam` (kök varken kasa kurulumu kendiliğinden) → `make bao-root-revoke && shred -u
+→ `update.sh --full` (kök varken kasa kurulumu kendiliğinden) → `make bao-root-revoke && shred -u
 secrets/openbao-init.json`.
 
 *2026-11-20 sürümü (kasa temizliği, canlı test kimliği):* `infra/openbao/` değiştiği için `update.sh` yukarıdaki
@@ -130,7 +130,7 @@ değil). Servis sırlarından eski SecretBox anahtarları (`API_SECRETS_KEY`, `R
 
 **Geçti:** kontroller ilk geçişteki gibi (301 → https, portal 200, HSTS, API 401, giriş 200, yönetim 403, master 403,
 konsol 200), sağlıksız konteyner yok, sandbox denetimleri "tamam" (geçmeyen varsa güncelleme durmaz; Sıradaki'de
-uyarı ve kapatma yolu: `.env`'de ilgili anahtar `false`, sonra `make up-app`), `make gpu-check` modeller `SAĞLIKLI`. `--temiz`'den sonra operatör hesapları
+uyarı ve kapatma yolu: `.env`'de ilgili anahtar `false`, sonra `make up-app`), `make gpu-check` modeller `SAĞLIKLI`. `--clean`'den sonra operatör hesapları
 yeniden (`make kc-operator`, Adım 5) ve sertifika yeniden alınır (staging ise Adım 3).
 
 **Eksik ayarlar:** sabit üretim ayarları (alan adları, `PROXY_BIND=0.0.0.0` — WAF/NAT trafiği sunucunun VLAN IP'si dışında bir hedef adresle teslim ediyor, belirli IP'ye bağlanınca Docker iletmiyor; süzme `host-firewall`'da — `LOKI_BIND`, kipler) her
@@ -148,7 +148,7 @@ Açma sırası (docs/08 › Sandbox): `sudo make sandbox-init` → `.env`'de `SA
 `make up-app`.
 
 **Geri dönüş:** betiğin başında yazdığı komut (önceki commit + `.env` yedeği); veri için `make backup`'ın aldığı yedek
-(docs/08 › Yedekleme). `--temiz` geri alınamaz.
+(docs/08 › Yedekleme). `--clean` geri alınamaz.
 
 ## Durum ve kurallar
 

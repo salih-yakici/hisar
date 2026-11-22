@@ -18,7 +18,7 @@ evals/reports/guvenlik/
 
 # Kurumdan alınan şablon taslakları (SD): gözden geçirilip catalog/<ad>.yaml olarak eklenir
 catalog/gelen/
-# hazır ses denemeleri (infra/scripts/hazir-sesler.py); seçilen kataloğa girer
-hazir-sesler/
+# hazır ses denemeleri (infra/scripts/preset-voices.py); seçilen kataloğa girer
+preset-voices/
 # SG F1: kasa kurulum dosyası (kurtarma anahtarları), AppRole kimlikleri
 infra/secrets/

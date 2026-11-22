@@ -5,11 +5,11 @@ YAML). Sesler yapay, kimsenin sesi değil; rıza gerekmez. Yalnızca standart k�
 
   # 1) Denemeleri üret (Hisar'ın kendi ses API'sinden; anahtar ortamdan, ekrana yazılmaz):
   export HISAR_TTS_KEY=...           # kurumun API anahtarı (tts izinli)
-  python3 infra/scripts/hazir-sesler.py uret --api https://api.bulutpark.cloud --deneme 3
-  #    → hazir-sesler/<ad>-<n>.wav  (dinle: hangisi iyi?)
+  python3 infra/scripts/preset-voices.py generate --api https://api.bulutpark.cloud --deneme 3
+  #    → preset-voices/<ad>-<n>.wav  (dinle: hangisi iyi?)
 
   # 2) Seçilenleri kataloğa al (WAV + YAML yazar; commit ve güncelleme sonra):
-  python3 infra/scripts/hazir-sesler.py sec ebru=2 emre=1 duru=3
+  python3 infra/scripts/preset-voices.py select ebru=2 emre=1 duru=3
 
 Parantez okunuyorsa (ses tarifi seslendiriliyorsa) tarif modele ulaşmıyor demektir: seçim yapma, TL'ye bildir.
 Türkçe tarif işe yaramazsa `--ingilizce` ile İngilizce tarif denenir; okunan metin Türkçe kalır.
@@ -28,7 +28,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG = ROOT / "catalog" / "voices"
-OUT = Path("hazir-sesler")
+OUT = Path("preset-voices")
 
 # ad → (görünen ad, tını, etiketler, açıklama, Türkçe tarif, İngilizce tarif)
 VOICES = {
@@ -73,7 +73,7 @@ def generate(args: argparse.Namespace) -> None:
             except urllib.error.HTTPError as exc:
                 sys.exit(f"{label} {n}: HTTP {exc.code} — {exc.read()[:300].decode(errors='replace')}")
             print(f"{label} {n}: {OUT / f'{name}-{n}.wav'}")
-    print("\nDinle, her ses için en iyi denemeyi seç:  python3 infra/scripts/hazir-sesler.py sec ebru=2 emre=1 …")
+    print("\nDinle, her ses için en iyi denemeyi seç:  python3 infra/scripts/preset-voices.py select ebru=2 emre=1 …")
 
 
 def pick(args: argparse.Namespace) -> None:
@@ -90,7 +90,7 @@ def pick(args: argparse.Namespace) -> None:
         shutil.copyfile(source, CATALOG / "samples" / f"{name}.wav")
         (CATALOG / f"{name}.yaml").write_text(
             "# Hazır ses (SES): VoxCPM2 ses tasarımıyla üretilmiş yapay ses; örnek ilk kullanımda modelin ses kayıt\n"
-            "# defterine yüklenir (infra/scripts/hazir-sesler.py).\n"
+            "# defterine yüklenir (infra/scripts/preset-voices.py).\n"
             f"id: {name}\nname: {label}\ndescription: {description}\ntags: [{', '.join(tags)}]\nlanguage: tr\n"
             f"family: voxcpm\nengine_voice: hp{name}\ngender: {gender}\nsample: samples/{name}.wav\n",
             encoding="utf-8")
@@ -101,12 +101,12 @@ def pick(args: argparse.Namespace) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="komut", required=True)
-    gen = sub.add_parser("uret", help="her ses için denemeleri üret")
+    gen = sub.add_parser("generate", help="her ses için denemeleri üret")
     gen.add_argument("--api", default=os.environ.get("HISAR_API_URL", "https://api.bulutpark.cloud"))
     gen.add_argument("--deneme", type=int, default=3)
     gen.add_argument("--ingilizce", action="store_true", help="tarif İngilizce (metin yine Türkçe)")
     gen.set_defaults(run=generate)
-    sel = sub.add_parser("sec", help="seçilen denemeleri kataloğa al")
+    sel = sub.add_parser("select", help="seçilen denemeleri kataloğa al")
     sel.add_argument("secim", nargs="+", help="ad=deneme, ör. ebru=2")
     sel.set_defaults(run=pick)
     args = parser.parse_args()

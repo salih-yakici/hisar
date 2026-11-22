@@ -4,7 +4,7 @@ Yalnızca **değişikliğe bağlı** adımlara karar verir; her güncellemede ko
 `make up`, veritabanı göçleri, Keycloak / koruma senkronu, güvenlik duvarı, denetimler) update.sh'ta koşulsuz.
 Tanınmayan bir yol değiştiyse güvenli taraf: tam güncelleme. Çıktı kabuk ataması (update.sh `eval` eder):
 
-    python3 host/etkilenen.py <önceki-commit> [<yeni-commit>]
+    python3 host/affected.py <önceki-commit> [<yeni-commit>]
 """
 from __future__ import annotations
 
@@ -73,10 +73,10 @@ def plan(paths: list[str], limits_diff: str = "") -> Plan:
 
 
 def shell(p: Plan) -> str:
-    flags = {"TAM": p.full, "UYGULAMA": p.app, "PORTAL": p.portal, "MODELLER": p.models, "IZLEME": p.monitoring,
+    flags = {"FULL": p.full, "UYGULAMA": p.app, "PORTAL": p.portal, "MODELLER": p.models, "IZLEME": p.monitoring,
              "LANGFUSE": p.observability, "KISIT_SYNC": p.limits_sync, "KASA": p.vault}
     lines = [f"PLAN_{k}={int(v)}" for k, v in flags.items()]
-    lines.append("PLAN_BILINMEYEN=" + _quote(" ".join(p.unknown[:5])))
+    lines.append("PLAN_UNKNOWN=" + _quote(" ".join(p.unknown[:5])))
     return "\n".join(lines)
 
 
@@ -90,7 +90,7 @@ def _git(*args: str) -> str:
 
 def main(argv: list[str]) -> int:
     if len(argv) not in (2, 3):
-        print("kullanım: etkilenen.py <önceki-commit> [<yeni-commit>]", file=sys.stderr)
+        print("kullanım: affected.py <önceki-commit> [<yeni-commit>]", file=sys.stderr)
         return 2
     old, new = argv[1], argv[2] if len(argv) == 3 else "HEAD"
     paths = [line for line in _git("diff", "--name-only", old, new).splitlines() if line]
