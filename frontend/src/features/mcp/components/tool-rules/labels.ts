@@ -37,3 +37,23 @@ export const CHANNELS: Record<RuleChannel, string> = {
 }
 export const ALL = "*"
 export const valueText = (v: ToolRuleCondition["value"]) => (Array.isArray(v) ? v.join(", ") : (v ?? ""))
+
+const SCHEMA_DEPTH = 3 // koşul alanı önerisinde en çok iç içe düzey
+
+/** Girdi şemasındaki alanlar (iç içe olanlar noktayla): koşul alanına öneri. */
+export function schemaFields(schema: unknown, prefix = "", depth = 0): string[] {
+  const props = (schema as { properties?: Record<string, unknown> } | null)?.properties
+  if (!props || typeof props !== "object" || depth > SCHEMA_DEPTH) return []
+  return Object.entries(props).flatMap(([name, sub]) => [
+    prefix + name,
+    ...schemaFields(sub, `${prefix}${name}.`, depth + 1),
+  ])
+}
+
+/** "en çok / en az" koşulunda değer sayı olmalı (ondalık virgül kabul). */
+export const badNumber = (c: ToolRuleCondition) =>
+  (c.op === "lte" || c.op === "gte") && Number.isNaN(Number(String(c.value ?? "").replace(",", ".")))
+
+/** Koşul eksik ya da hatalı mı: alan boş, değer isteyen işleçte değer boş, sayı isteyen işleçte sayı değil. */
+export const conditionInvalid = (c: ToolRuleCondition) =>
+  !c.field.trim() || (!NO_VALUE.includes(c.op) && !String(c.value ?? "").trim()) || badNumber(c)

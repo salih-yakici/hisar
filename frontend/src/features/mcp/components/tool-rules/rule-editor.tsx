@@ -14,20 +14,11 @@ import { isPendingApproval, pendingApprovalMessage } from "@/lib/change-request"
 import { errorMessage } from "@/lib/errors"
 import { useCreateRule, useMcpTools, useRuleApprovers, useRuleAssistants, useUpdateRule } from "../../hooks/use-mcp"
 import type { McpConnection, RuleChannel, ToolRule, ToolRuleCondition, ToolRuleInput } from "../../types"
-import { EFFECTS, OPS, NO_VALUE, CHANNELS, ALL, valueText } from "./labels"
+import { EFFECTS, OPS, NO_VALUE, CHANNELS, ALL, badNumber, conditionInvalid, schemaFields, valueText } from "./labels"
 import type { Effect, Op } from "./labels"
 import { ApproverPicker } from "./approver-picker"
 import { TryRule } from "./try-rule"
 
-/** Girdi şemasındaki alanlar (iç içe olanlar noktayla): koşul alanına öneri. */
-function schemaFields(schema: unknown, prefix = "", depth = 0): string[] {
-  const props = (schema as { properties?: Record<string, unknown> } | null)?.properties
-  if (!props || typeof props !== "object" || depth > 3) return []
-  return Object.entries(props).flatMap(([name, sub]) => [
-    prefix + name,
-    ...schemaFields(sub, `${prefix}${name}.`, depth + 1),
-  ])
-}
 export function RuleEditor({
   rule,
   connections,
@@ -81,12 +72,7 @@ export function RuleEditor({
   const invalid =
     !name.trim() ||
     !connection ||
-    conditions.some(
-      (c) =>
-        !c.field.trim() ||
-        (!NO_VALUE.includes(c.op) && !String(c.value ?? "").trim()) ||
-        ((c.op === "lte" || c.op === "gte") && Number.isNaN(Number(String(c.value).replace(",", "."))))
-    ) ||
+    conditions.some(conditionInvalid) ||
     ((effect === "approve" || effect === "second") && !writable) ||
     (effect === "auto" && !autoable)
 
@@ -183,8 +169,6 @@ export function RuleEditor({
         <ul className="flex flex-col gap-2">
           {conditions.map((c, i) => {
             const n = i + 1
-            const badNumber =
-              (c.op === "lte" || c.op === "gte") && Number.isNaN(Number(String(c.value ?? "").replace(",", ".")))
             return (
               <li key={i} className="flex flex-wrap items-center gap-2 rounded-lg border p-2">
                 <Input
@@ -218,7 +202,7 @@ export function RuleEditor({
                     value={String(c.value ?? "")}
                     maxLength={c.op === "in" || c.op === "not_in" ? 2000 : 200}
                     onChange={(e) => setCondition(i, { value: e.target.value })}
-                    aria-invalid={touched && (!String(c.value ?? "").trim() || badNumber)}
+                    aria-invalid={touched && (!String(c.value ?? "").trim() || badNumber(c))}
                     className="min-w-32 flex-1"
                   />
                 )}

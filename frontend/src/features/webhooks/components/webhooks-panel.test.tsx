@@ -1,0 +1,92 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { render, screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+import type { Webhook } from "../api"
+import { WebhooksPanel } from "./webhooks-panel"
+
+const HOOK = {
+  id: "w-1",
+  url: "https://app.kurum.test/hook",
+  events: ["run.completed"],
+  status: "active",
+  failures: 0,
+  last_status: null,
+  last_error: null,
+  last_at: null,
+  created_at: "2026-11-20T10:00:00Z",
+} as unknown as Webhook
+
+function json(status: number, body: unknown) {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
+}
+
+function stubApi(list: Webhook[] = []) {
+  const created: { url: string; events: string[] }[] = []
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === "POST" && url.endsWith("/tenants/me/webhooks")) {
+        const body = JSON.parse(String(init.body)) as { url: string; events: string[] }
+        created.push(body)
+        return Promise.resolve(json(201, { ...HOOK, ...body, id: "w-2", secret: "whsec_tek_sefer" }))
+      }
+      if (url.endsWith("/tenants/me/webhooks")) return Promise.resolve(json(200, list))
+      return Promise.resolve(json(404, {}))
+    })
+  )
+  return created
+}
+
+function renderPanel() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <WebhooksPanel />
+    </QueryClientProvider>
+  )
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe("WebhooksPanel › olay seçimi", () => {
+  it("üç olay varsayılan seçili; seçimden çıkarılan olay gövdeye girmez; imza sırrı bir kez görünür", async () => {
+    const created = stubApi()
+    renderPanel()
+    const events = await screen.findByRole("group", { name: "Olaylar" })
+    expect(events).toBeInTheDocument()
+    for (const name of ["Onay bekliyor", "Tamamlandı", "Başarısız"])
+      expect(screen.getByRole("checkbox", { name })).toBeChecked()
+    await userEvent.type(screen.getByLabelText("Adres"), "https://app.kurum.test/yeni")
+    await userEvent.click(screen.getByRole("checkbox", { name: "Tamamlandı" }))
+    await userEvent.click(screen.getByRole("button", { name: "Webhook ekle" }))
+    await vi.waitFor(() => expect(created).toHaveLength(1))
+    expect(created[0]).toEqual({ url: "https://app.kurum.test/yeni", events: ["run.requires_action", "run.failed"] })
+    expect(await screen.findByText("whsec_tek_sefer")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Kaydettim" }))
+    expect(screen.queryByText("whsec_tek_sefer")).not.toBeInTheDocument()
+  })
+
+  it("hiç olay seçili değilken ya da adres boşken eklenemez", async () => {
+    const created = stubApi()
+    renderPanel()
+    const add = await screen.findByRole("button", { name: "Webhook ekle" })
+    expect(add).toBeDisabled()
+    await userEvent.type(screen.getByLabelText("Adres"), "https://app.kurum.test/yeni")
+    expect(add).toBeEnabled()
+    for (const name of ["Onay bekliyor", "Tamamlandı", "Başarısız"])
+      await userEvent.click(screen.getByRole("checkbox", { name }))
+    expect(add).toBeDisabled()
+    expect(created).toHaveLength(0)
+  })
+
+  it("kayıtlı adresin olayları okunur adla listelenir", async () => {
+    stubApi([HOOK])
+    renderPanel()
+    const list = await screen.findByRole("list", { name: "Webhook adresleri" })
+    expect(list).toHaveTextContent("https://app.kurum.test/hook")
+    expect(list).toHaveTextContent("Tamamlandı")
+    expect(list).not.toHaveTextContent("run.completed")
+  })
+})

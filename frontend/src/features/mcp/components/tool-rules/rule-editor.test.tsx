@@ -121,3 +121,97 @@ describe("RuleEditor › ikinci kişi onaylar", () => {
     expect(saved[0]).toMatchObject({ effect: "second", approvers: ["u-1"] })
   })
 })
+
+describe("RuleEditor › koşul, etki, kanal", () => {
+  async function startRule(name = "Tutar sınırı") {
+    renderEditor(null)
+    await userEvent.type(screen.getByLabelText("Kural adı"), name)
+    await screen.findByRole("option", { name: "update_record" })
+  }
+
+  it("ad boşken ve sayı isteyen koşulda sayı yokken kaydedilmez; düzeltilince koşul gövdede", async () => {
+    const { saved } = stubApi()
+    const onDone = renderEditor(null)
+    await userEvent.click(screen.getByRole("button", { name: "Kuralı ekle" }))
+    expect(await screen.findByText("Kurala bir ad ver.")).toBeInTheDocument()
+
+    await userEvent.type(screen.getByLabelText("Kural adı"), "Tutar sınırı")
+    await userEvent.selectOptions(await screen.findByLabelText("Araç"), "update_record")
+    await userEvent.click(screen.getByRole("button", { name: "Koşul ekle" }))
+    const field = screen.getByLabelText("1. koşulun alanı")
+    expect(field).toHaveValue("amount") // şemadan ilk alan önerilir
+    await userEvent.selectOptions(screen.getByLabelText("1. koşulun işlemi"), "gte")
+    await userEvent.type(screen.getByLabelText("1. koşulun değeri"), "beş")
+    await userEvent.click(screen.getByRole("button", { name: "Kuralı ekle" }))
+    expect(screen.getByLabelText("1. koşulun değeri")).toHaveAttribute("aria-invalid", "true")
+    expect(saved).toHaveLength(0)
+
+    await userEvent.clear(screen.getByLabelText("1. koşulun değeri"))
+    await userEvent.type(screen.getByLabelText("1. koşulun değeri"), "5000,5")
+    await userEvent.click(screen.getByRole("button", { name: "Kuralı ekle" }))
+    await vi.waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(saved[0]).toMatchObject({
+      name: "Tutar sınırı",
+      connection: "crm",
+      tool: "update_record",
+      effect: "deny",
+      conditions: [{ field: "amount", op: "gte", value: "5000,5" }],
+      approvers: [],
+    })
+  })
+
+  it("değersiz işleçte değer alanı gizlenir ve değer null gider; koşul kaldırılabilir", async () => {
+    const { saved } = stubApi()
+    await startRule()
+    await userEvent.click(screen.getByRole("button", { name: "Koşul ekle" }))
+    await userEvent.click(screen.getByRole("button", { name: "Koşul ekle" }))
+    await userEvent.type(screen.getByLabelText("1. koşulun alanı"), "owner")
+    await userEvent.selectOptions(screen.getByLabelText("1. koşulun işlemi"), "exists")
+    expect(screen.queryByLabelText("1. koşulun değeri")).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "2. koşulu kaldır" }))
+    await userEvent.click(screen.getByRole("button", { name: "Kuralı ekle" }))
+    await vi.waitFor(() => expect(saved).toHaveLength(1))
+    expect(saved[0].conditions).toEqual([{ field: "owner", op: "exists", value: null }])
+  })
+
+  it("onay isteyen etkiler yalnızca onaylı yazma aracında seçilebilir; otomatik yalnızca tek araçta", async () => {
+    stubApi()
+    await startRule()
+    // Bütün araçlar: onay iste / ikinci kişi seçilebilir (araç bazında değil), kendisi yapsın seçilemez
+    expect(screen.getByRole("radio", { name: "Görevde kendisi yapsın" })).toBeDisabled()
+    await userEvent.selectOptions(screen.getByLabelText("Araç"), "read_record")
+    expect(screen.getByRole("radio", { name: "Onay iste" })).toBeDisabled()
+    expect(screen.getByRole("radio", { name: "İkinci kişi onaylar" })).toBeDisabled()
+    expect(screen.getByRole("radio", { name: "Görevde kendisi yapsın" })).toBeDisabled()
+    expect(screen.getByText(/Onay iste yalnızca onaylı yazma için açılmış araçlarda/)).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText("Araç"), "update_record")
+    expect(screen.getByRole("radio", { name: "Onay iste" })).toBeEnabled()
+    expect(screen.getByRole("radio", { name: "Görevde kendisi yapsın" })).toBeEnabled()
+  })
+
+  it("onay iste kuralında seçilen kanallar gövdede gider", async () => {
+    const { saved } = stubApi()
+    await startRule()
+    await userEvent.selectOptions(screen.getByLabelText("Araç"), "update_record")
+    await userEvent.click(screen.getByRole("radio", { name: "Onay iste" }))
+    await userEvent.click(screen.getByRole("checkbox", { name: "API" }))
+    await userEvent.click(screen.getByRole("checkbox", { name: "Gömülü pencere" }))
+    await userEvent.click(screen.getByRole("button", { name: "Kuralı ekle" }))
+    await vi.waitFor(() => expect(saved).toHaveLength(1))
+    expect(saved[0]).toMatchObject({ effect: "approve", channels: ["api", "embed"] })
+  })
+
+  it("kendisi yapsın seçilince kanallar kilitli ve yalnızca görev kanalı gider", async () => {
+    const { saved } = stubApi()
+    await startRule()
+    await userEvent.selectOptions(screen.getByLabelText("Araç"), "update_record")
+    await userEvent.click(screen.getByRole("checkbox", { name: "API" }))
+    await userEvent.click(screen.getByRole("radio", { name: "Görevde kendisi yapsın" }))
+    expect(screen.getByRole("checkbox", { name: "Otonom görev" })).toBeChecked()
+    expect(screen.getByRole("checkbox", { name: "API" })).toBeDisabled()
+    expect(screen.getByRole("checkbox", { name: "API" })).not.toBeChecked()
+    await userEvent.click(screen.getByRole("button", { name: "Kuralı ekle" }))
+    await vi.waitFor(() => expect(saved).toHaveLength(1))
+    expect(saved[0]).toMatchObject({ effect: "auto", channels: ["task"] })
+  })
+})
