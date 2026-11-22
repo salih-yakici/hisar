@@ -18,6 +18,10 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
     },
+    // Kullanılmayan bastırma hata (ADR-094); gerekçe zorunluluğu src/architecture.test.ts'te
+    linterOptions: {
+      reportUnusedDisableDirectives: 'error',
+    },
     rules: {
       'react-refresh/only-export-components': 'off',
     },

@@ -1,0 +1,29 @@
+{
+  "routes/_app.tsx": {
+    "<file>": 1
+  },
+  "routes/_app/analytics_.calls.index.tsx": {
+    "<file>": 1
+  },
+  "routes/_app/analytics_.calls.list.tsx": {
+    "<file>": 1
+  },
+  "routes/_app/analytics_.outcome.$kind.tsx": {
+    "<file>": 1
+  },
+  "routes/_app/analytics_.records.tsx": {
+    "<file>": 1
+  },
+  "routes/_app/analytics.tsx": {
+    "<file>": 1
+  },
+  "routes/_app/assistants/$assistantId.tsx": {
+    "<file>": 1
+  },
+  "routes/_app/index.tsx": {
+    "<file>": 1
+  },
+  "routes/_app/settings.tsx": {
+    "<file>": 1
+  }
+}
