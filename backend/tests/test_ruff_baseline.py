@@ -196,6 +196,24 @@ def test_ruff_config_has_no_other_ignore_for_selected_codes():
     assert config_problems(tomllib.loads((BACKEND / "pyproject.toml").read_text(encoding="utf-8"))) == []
 
 
+def nested_ruff_configs(root: Path) -> list[str]:
+    """`ruff check .` alt dizindeki yapılandırmayı kullanır ve `select`'i daraltabilir: kökten başka ruff
+    yapılandırması (`ruff.toml`, `.ruff.toml`, `[tool.ruff]`'lı `pyproject.toml`) yok."""
+    found = []
+    for f in sorted(root.rglob("*.toml")):
+        rel = f.relative_to(root)
+        if SKIP_PARTS.intersection(f.parts) or rel == Path("pyproject.toml"):
+            continue
+        if f.name in ("ruff.toml", ".ruff.toml") or (
+                f.name == "pyproject.toml" and "ruff" in tomllib.loads(f.read_text(encoding="utf-8")).get("tool", {})):
+            found.append(rel.as_posix())
+    return found
+
+
+def test_backend_has_a_single_ruff_config():
+    assert nested_ruff_configs(BACKEND) == []
+
+
 # --- Kırmızı örnekler (geçici dizinde) ------------------------------------------------------------------------------
 
 def test_every_suppression_form_is_counted(tmp_path):
@@ -249,3 +267,12 @@ def test_unlabelled_allow_is_a_baseline_entry(tmp_path):
 ])
 def test_config_rule_catches_other_ignores(config, expected):
     assert config_problems(config) == expected
+
+
+def test_nested_ruff_config_is_red(tmp_path):
+    (tmp_path / "pyproject.toml").write_text("[tool.ruff]\n")
+    for rel, body in {"a/ruff.toml": "", "b/.ruff.toml": "", "c/pyproject.toml": "[tool.ruff.lint]\nselect = ['E']\n",
+                      "d/pyproject.toml": "[project]\nname = 'x'\n"}.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(body)
+    assert nested_ruff_configs(tmp_path) == ["a/ruff.toml", "b/.ruff.toml", "c/pyproject.toml"]

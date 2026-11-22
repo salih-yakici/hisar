@@ -172,3 +172,15 @@ def test_timezone_literal_only_in_settings(tmp_path):
     assert rules.timezone_literals(root) == Counter({
         ("modules/m/a.py", "<module> ZoneInfo('Europe/Istanbul')"): 1,
         ("modules/m/a.py", "<module> \"AT TIME ZONE 'UTC'\""): 1})
+
+
+def test_rules_catch_keyword_alias_and_folded_forms(tmp_path):
+    """Sızıntı kapama (teslim kapısı önerisi): anahtar argümanlı `hit`, `import os as o`, sabit ifade."""
+    root = _tree(tmp_path, {"modules/m/a.py": ("import os as o\n"
+                                               "async def f(l, t):\n    await l.hit(bucket=f'k:{t}', limit=5, window_s=2 * 60)\n"
+                                               "    c(timeout=2 * 60, retries=-(1))\n    return o.getenv('X')\n")})
+    assert rules.s12_rate_limits(root) == Counter({("modules/m/a.py", "f kova RateBucket değil"): 1,
+                                                   ("modules/m/a.py", "f pencere sayı değişmezi"): 1})
+    assert rules.s9_environment(root) == Counter({("modules/m/a.py", "f os.getenv"): 1})
+    assert rules.s8_operational_numbers(root) == Counter({("modules/m/a.py", "f timeout=2 * 60"): 1,
+                                                          ("modules/m/a.py", "f retries=-1"): 1})

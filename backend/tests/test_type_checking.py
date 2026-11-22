@@ -33,7 +33,11 @@ PYRIGHT_TIMEOUT_S = 600
 TOOL_FAILURE = (2, 3, 4)          # pyright: 2 ölümcül hata, 3 yapılandırma hatası, 4 geçersiz komut satırı
 INCLUDE = ["hisar_core", "modules", "apps", "scripts"]
 IGNORE_COMMENT = re.compile(r"#\s*(type|pyright)\s*:\s*ignore\b")
-MODE_COMMENT = re.compile(r"#\s*pyright\s*:\s*(basic|off|standard)\b")
+# Dosya düzeyi pyright yorumu: kip düşürme (`basic`, `off`, `standard`) ve kural ayarı (`reportX=false|none|warning|
+# information`) hatayı tabandan gizler (pyright docs/comments.md). Yalnızca tek başına `# pyright: strict` serbest;
+# `# pyright: ignore` ayrıca `type_ignore.json`'da sayılır.
+PYRIGHT_COMMENT = re.compile(r"#\s*pyright\s*:\s*(?P<body>.*)$")
+SKIP_PARTS = frozenset({".venv", "node_modules", "__pycache__"})
 
 
 def config(root: Path) -> dict:
@@ -84,6 +88,25 @@ def comments(root: Path, rels: list[str], pattern: re.Pattern) -> Counter[tuple[
     return found
 
 
+def pyright_directives(root: Path, rels: list[str]) -> Counter[tuple[str, str]]:
+    """`include` altında `strict` dışındaki her `# pyright:` yorumu (kural ayarı, kip düşürme, satır bastırma)."""
+    found: Counter[tuple[str, str]] = Counter()
+    for rel in rels:
+        source = (root / rel).read_text(encoding="utf-8")
+        for tok in tokenize.generate_tokens(io.StringIO(source).readline):
+            if tok.type == tokenize.COMMENT and (m := PYRIGHT_COMMENT.search(tok.string)):
+                body = m["body"].split("#")[0].strip()
+                if body != "strict":
+                    found[(rel, body)] += 1
+    return found
+
+
+def pyright_configs(root: Path) -> list[str]:
+    """`pyrightconfig.json` pyproject'teki `[tool.pyright]`'ı geçersiz kılar; yapılandırma tek kaynaklı."""
+    return sorted(f.relative_to(root).as_posix() for f in root.rglob("pyrightconfig.json")
+                  if not SKIP_PARTS.intersection(f.parts))
+
+
 def standard_files(root: Path) -> Counter[tuple[str, str]]:
     strict = config(root).get("strict", [])
     return Counter({(rel, "standart"): 1 for rel in included(root) if not _under(rel, strict)})
@@ -111,7 +134,8 @@ def test_pyright_config_and_no_mode_downgrade():
     assert cfg["include"] == INCLUDE
     assert cfg["typeCheckingMode"] == "standard" and cfg["reportUnnecessaryTypeIgnoreComment"] == "error"
     assert not {"exclude", "ignore"} & set(cfg), "denetim dışı yol yok; hata tabanda (TL 2026-11-23)"
-    assert comments(BACKEND, included(BACKEND), MODE_COMMENT) == Counter(), "# pyright: basic yazılmaz"
+    assert pyright_directives(BACKEND, included(BACKEND)) == Counter(), "dosya düzeyi pyright yorumu yazılmaz"
+    assert pyright_configs(BACKEND) == [], "pyrightconfig.json yok; yapılandırma pyproject.toml [tool.pyright]"
 
 
 # --- Kırmızı örnekler (geçici dizinde) ------------------------------------------------------------------------------
@@ -145,3 +169,15 @@ def test_pyright_tool_failure_is_red(tmp_path):
     (tmp_path / "pyrightconfig.json").write_text("{ bozuk", encoding="utf-8")
     with pytest.raises(AssertionError, match="pyright çalışamadı"):
         run_pyright(tmp_path)
+
+
+def test_pyright_directives_and_config_files_are_red(tmp_path):
+    root = _project(tmp_path, {"pkg/a.py": ("# pyright: strict\n# pyright: basic\n"
+                                            "# pyright: reportArgumentType=false, reportReturnType=warning\n"
+                                            "x: int = 'a'  # pyright: ignore[reportAssignmentType]\n"
+                                            "s = '# pyright: off'\n"),
+                               "pkg/sub/pyrightconfig.json": "{}"})
+    assert pyright_directives(root, included(root)) == Counter({
+        ("pkg/a.py", "basic"): 1, ("pkg/a.py", "reportArgumentType=false, reportReturnType=warning"): 1,
+        ("pkg/a.py", "ignore[reportAssignmentType]"): 1})
+    assert pyright_configs(root) == ["pkg/sub/pyrightconfig.json"]

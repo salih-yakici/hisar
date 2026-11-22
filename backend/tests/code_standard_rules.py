@@ -41,9 +41,15 @@ def _str(node: ast.AST | None) -> str | None:
     return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
 
 
+ARITHMETIC = (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Pow)
+
+
 def _num(node: ast.AST | None) -> bool:
-    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
-        node = node.operand
+    """Sayı değişmezi ya da yalnızca sayılardan kurulan sabit ifade (`-1`, `2 * 60`, `0.5 + 1`)."""
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub | ast.UAdd):
+        return _num(node.operand)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ARITHMETIC):
+        return _num(node.left) and _num(node.right)
     return isinstance(node, ast.Constant) and isinstance(node.value, int | float) and not isinstance(node.value, bool)
 
 
@@ -356,9 +362,11 @@ def s9_environment(root: Path) -> Found:
     for rel, tree in code_files(root):
         if rel.startswith(ENV_ALLOWED):
             continue
+        aliases = {"os"} | {a.asname for n in ast.walk(tree) if isinstance(n, ast.Import)
+                            for a in n.names if a.name == "os" and a.asname}       # `import os as o`
         for node, scope, _ in walk(tree):
             hit = None
-            if isinstance(node, ast.Attribute) and _ref(node.value) == "os" and node.attr in ("environ", "getenv"):
+            if isinstance(node, ast.Attribute) and _ref(node.value) in aliases and node.attr in ("environ", "getenv"):
                 hit = f"os.{node.attr}"
             elif isinstance(node, ast.ImportFrom) and node.module == "os":
                 hit = next((f"os.{a.name}" for a in node.names if a.name in ("environ", "getenv")), None)
@@ -401,9 +409,11 @@ def s12_rate_limits(root: Path) -> Found:
     found: Found = Counter()
     for rel, tree in code_files(root):
         for node, scope, _ in walk(tree):
-            if not (isinstance(node, ast.Call) and _call_name(node) == "hit" and node.args):
+            if not (isinstance(node, ast.Call) and _call_name(node) == "hit"):
                 continue
-            bucket = node.args[0]
+            bucket = node.args[0] if node.args else next((k.value for k in node.keywords if k.arg == "bucket"), None)
+            if bucket is None:
+                continue
             target = bucket.func if isinstance(bucket, ast.Call) else bucket
             owner = target.value if isinstance(target, ast.Attribute) else target
             if _ref(owner) != "RateBucket":
