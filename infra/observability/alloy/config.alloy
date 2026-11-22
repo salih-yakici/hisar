@@ -62,6 +62,12 @@ loki.process "pipeline" {
     expression = "(?i)(?:^|[^A-Za-z0-9_-])(?:[A-Za-z0-9-]*[_-])?(?:password|passwd|pwd|secret|token|api[_-]?key|code_verifier|cookie|authorization)\\\\?\"?\\s*[:=]\\s*\\\\?\"?([^\\s\"&,;}\\\\]+)"
     replace    = "***"
   }
+  // RustFS IAM uyarısı gizli anahtarı baş / son harf ve uzunlukla yazar (`secret_key: m***W|32`): parça da kalmasın
+  // (DZ3 A5). Yukarıdaki kural adı `secret` ile biten alanı yakalar; `secret_key` ayrı.
+  stage.replace {
+    expression = "(?i)secret_key\\\\?\"?\\s*[:=]\\s*\\\\?\"?([^\\s\"&,;}\\\\]+)"
+    replace    = "***"
+  }
   // Sorgu dizesindeki sırlar (Traefik erişim logu RequestPath'i sorguyla yazar: /api/auth/callback?code=…,
   // /embed/v1/frame?t=…)
   stage.replace {

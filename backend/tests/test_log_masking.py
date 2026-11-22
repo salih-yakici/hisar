@@ -33,7 +33,7 @@ def mask(line: str) -> str:
 
 
 def test_rules_are_found():
-    assert len(_rules()) >= 7
+    assert len(_rules()) >= 8
 
 
 @pytest.mark.parametrize(("line", "secret"), [
@@ -50,6 +50,10 @@ def test_rules_are_found():
      'error=\\"user_not_found\\", username=\\"Gizli.Parola123\\", auth_method=\\"openid-connect\\""}',
      "Gizli.Parola123"),
     ('type="LOGIN_ERROR", error="user_not_found", username="ali@firma.com"', "ali@firma.com"),
+    # RustFS IAM uyarısı (DZ3 A5): gizli anahtarın baş / son harfi ve uzunluğu da gitmesin
+    ('{"level":"WARN","error":"Credentials { access_key: \\"portal-docs\\", secret_key: A***H|32, '
+     'session_token: , status: \\"on\\" }"}', "A***H|32"),
+    ("secret_key: m***W|64, session_token: ,", "W|64"),
 ])
 def test_secrets_are_masked(line, secret):
     masked = mask(line)
@@ -61,6 +65,17 @@ def test_secrets_are_masked(line, secret):
     '{"error_code":"archive_too_large","max_tokens":8000}',
     "GET /assistants?tab=ayarlar 200",           # t ile başlayan başka parametre maskelenmez
     'type="LOGIN_ERROR", userId="3f1c", error="invalid_user_credentials"',   # olay türü ve userId kalır
+    'Credentials { access_key: \\"portal-docs\\", status: \\"on\\" }',    # erişim anahtarı (kullanıcı adı) kalır
 ])
 def test_operational_fields_survive(line):
     assert mask(line) == line
+
+
+def test_postgres_logs_no_values_or_failing_statements():
+    """DZ3 A5 (ANAYASA §7.7): Postgres hata satırı kısıt ihlalindeki değeri (DETAIL) ve hatalı ifadeyi (STATEMENT)
+    yazmaz — `terse` DETAIL / HINT / QUERY / CONTEXT'i, `panic` STATEMENT'ı kaldırır (PostgreSQL 16 belgesi)."""
+    import yaml
+    command = yaml.safe_load((INFRA_DIR / "compose.yml").read_text(encoding="utf-8"))["services"]["postgres"]["command"]
+    flags = {command[i + 1] for i, part in enumerate(command[:-1]) if part == "-c"}
+    assert {"log_error_verbosity=terse", "log_min_error_statement=panic"} <= flags
+

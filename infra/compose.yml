@@ -54,7 +54,10 @@ services:
     <<: *restart
     image: pgvector/pgvector:0.8.6-pg16@sha256:ccc6e83d6e35e931dc7c5def2022729d5a6c370318d099181995567ff1fb4d6b
     # Kurum başına 10 eşzamanlı koşu: süreç havuzları + checkpoint havuzları + LiteLLM / Keycloak / Langfuse (100 dar)
-    command: ["postgres", "-c", "max_connections=200"]
+    # Günlükte değer sızıntısı yok (DZ3 A5, ANAYASA §7.7; PostgreSQL 16 belgesi): terse DETAIL / HINT / QUERY /
+    # CONTEXT satırlarını (kısıt ihlalindeki değerler), panic hatalı ifadenin STATEMENT satırını kaldırır
+    command: ["postgres", "-c", "max_connections=200", "-c", "log_error_verbosity=terse",
+              "-c", "log_min_error_statement=panic"]
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
