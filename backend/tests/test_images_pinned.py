@@ -105,3 +105,10 @@ def test_voxcpm_lock_holds_voxcpm_and_hashes_for_every_package():
         if re.match(r"[A-Za-z]", block):
             assert "--hash=sha256:" in block, block.splitlines()[0]
 
+
+def test_python_base_is_one_digest_everywhere():
+    """DZ3 C8 (yığın 7): aynı Python tabanı (compose ve Dockerfile'lar) tek özette; ikinci özet ikinci imaj demektir."""
+    texts = [(INFRA_DIR / f).read_text(encoding="utf-8") for f in FILES]
+    texts += [(INFRA_DIR.parent / f).read_text(encoding="utf-8") for f in DOCKERFILES]
+    refs = {m for t in texts for m in re.findall(r"python:3\.12[\w.-]*@sha256:[0-9a-f]{64}", t)}
+    assert len(refs) == 1, sorted(refs)
