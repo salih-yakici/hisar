@@ -1,10 +1,10 @@
 # DZ4 — Düzenli denetim düzeltmeleri, 4. dalga: backend kod düzeni (sabitler, tekrar, soyutlama)
 
-**Durum: sürüm 6 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN:
+**Durum: sürüm 8 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN:
 `docs/denetim/2026-11-22-dz4-tasarim.md`, `docs/denetim/2026-11-22-dz4-v2-tasarim.md`; sürüm 3 @ dce8a99a ŞARTLI UYGUN:
 `docs/denetim/2026-11-22-dz4-v3-tasarim.md`; sürüm 4 @ 4d9ad785 UYGUN, `-dz4-v4-tasarim.md`, sürüm 5 @ 8f308a37
-ŞARTLI UYGUN ve sürüm 4 kararını düşürdü: `-dz4-v5-tasarim.md`; sürüm 6 @ d0907573 ŞARTLI UYGUN:
-`-dz4-v6-tasarim.md`).
+ŞARTLI UYGUN ve sürüm 4 kararını düşürdü: `-dz4-v5-tasarim.md`; sürüm 6 @ d0907573 ve sürüm 7 @ 2c1057ce ŞARTLI UYGUN:
+`-dz4-v6-tasarim.md`, `-dz4-v7-tasarim.md`).
 TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ." TL kararları
 (2026-11-22; §H'deki önerilerin hepsi): K1 hata kodu tablosu ve 502/503/504 kuralı önerildiği gibi (browser_disabled
 503 ayrılır, sandbox_unavailable 502, speech_disabled 503 / speech_unavailable 502, sso_url_not_public ayrı,
@@ -356,6 +356,15 @@ parametresine geçer; `limits()` bağlam yöneticisi kalkar.
        olmadan yeni kodu devreye almaz. Etiket yalnızca boşaltma başarılı olunca `make up-app` ile yeni kodda kalır.
        `tests/test_update_plan.py`: `PLAN_DRAIN=1` yolunda boşaltma başarısız kılınır; `docker tag` argümanı
        `dc --profile app build`'den önce okunan kimliktir.
+     - **Durum dosyasının yaşam döngüsü (denetmen sürüm 7 kaydı; boşaltma ve DZ5 12a-1 bakım penceresi yollarının
+       ortak kaydı):** (a) `infra/.drain-state.json`, `PLAN_DRAIN=1` ya da `PLAN_MAINTENANCE=1` yolunun başında, ilk
+       derlemeden önce oluşturulur. (b) Güncelleme başarıyla bitince — `make up-app`, zamanlamaların sürdürülmesi ve
+       `list_schedules` doğrulamasından sonra — silinir. (c) Güncellemenin başında dosya zaten varsa önceki bir
+       güncelleme yarım kalmıştır: betik hiçbir şey değiştirmeden çıkış ≠ 0 ile durur, dosyadaki imaj kimliğini ve
+       duraklatılmış zamanlamaları gösterir; operatör ya önce geri yüklemeyi tamamlar ya da `update.sh
+       --resume-drain-state` ile aynı kaydı bilerek kullanır. (d) `update.sh --clean` (temiz kurulum) dosyayı siler.
+       `tests/test_update_plan.py` ölçer: başarılı yolda dosya silinmiş; başta dosya varken çıkış ≠ 0 ve hiçbir
+       `dc` / `docker` / `make` çağrısı yok; başarısız yolda dosya korunmuş; `--clean`'de silinmiş.
      - **Hata dalı (v2 bulgu 1-b):** adım bir `trap` içinde koşar:
        `trap 'drain_restore' ERR EXIT` (adım bitince kaldırılır). `drain_restore` her koşulda çalışır: süre dolması,
        bilinmeyen alt komut, bağlantı hatası, `set -e` çıkışı, Ctrl-C. Durum dosyası varsa zamanlamaları
