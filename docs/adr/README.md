@@ -3961,12 +3961,13 @@ kadar tüm planı uygula ."). Plan: `docs/planlar/DZ1.md` §A (sürüm 4 @ `7905
 **Bağlam.** ANAYASA §10'daki dönüşüm notu (2026-10-12) denetmeni `docs/20-donusum-plani.md` bitene kadar pasif
 bırakıyordu. docs/20'nin aşamaları 2026-10-16'da kapandı (`3aee8691`; M1–M7, F1), ama belge "taslak" kaldığı için not
 ölçülebilir bir bitiş olmadan sürdü: docs/20'de olmayan yeni yapı taşlarını (SES, OT, YT, SG F1 / F2, SR, TA, AM …) da
-kapsadı; son 30 günde 64 plana karşılık 2 denetmen kaydı. ADR-077 kayıt ve plan SHA'sı denetimini "denetmen kapısı
+kapsadı; son 30 günde 34 plan dosyası (117 plan commit'i) / 2 denetmen kapı kaydı (`git log --since=2026-10-23
+10a14aad~1 -- docs/planlar/`; aynı sürede ayrıca 3 düzenli denetim kaydı). ADR-077 kayıt ve plan SHA'sı denetimini "denetmen kapısı
 açılınca" eklemeyi ertelemişti. Aynı denetim §8 ve §2'de gerçeği yansıtmayan satırlar buldu.
 
 **Karar.**
 1. **§10 dönüşüm notu kalkar;** tasarım ve teslim kapıları, `docs/denetim/` kaydı ve reviewer turu yeniden zorunlu.
-   docs/20 "tamamlandı"; açık maddeleri §15.9, §15.30, §15.31 ve §17.10'da izlenir. CLAUDE.md'deki "Dönüşüm dönemi"
+   docs/20 "tamamlandı"; açık maddeleri §15.9, §15.30 ve §17.10'da izlenir. CLAUDE.md'deki "Dönüşüm dönemi"
    satırı kalkar.
 2. **CI › Kapı kaydı genişler** (`.github/scripts/tl_approval.py`, yalnızca standart kütüphane, yeni bağımlılık yok):
    - Kapsam: `backend/`, `frontend/`, `infra/`, `catalog/`, `evals/`, `.github/` ya da alan belgelerinden (`docs/`
@@ -4004,3 +4005,21 @@ bitti). Denetimi geçmiş commit'lere uygulamak (geçmiş yeniden yazılmaz; esk
 kayıt biçimini okuyamayan yeni bir plan türü) muafiyet ya da okuma kuralı TL onayıyla daraltılır; denetim
 kaldırılmaz, denetmen kapıları pasife dönmez. Belge düzeltmelerinde geri dönüş yok: gerçekle çelişirse yeniden
 düzeltilir. `LocalCrypto` §15.31'deki koşulla kalkar.
+
+**Ek (2026-11-22, anayasa incelemesi şartları — `docs/denetim/2026-11-22-dz1-anayasa-incelemesi.md`, ŞARTLI UYGUN).**
+TL kararları (2026-11-22):
+- **`LocalCrypto` geçiş kodu değil, `Crypto` portunun kalıcı test / CI bağdaştırıcısıdır.** §15.31 silindi (yukarıdaki
+  "kaldırma koşulu yeni §15.31" ve son cümle bu ekle geçersiz); §8 sır kutusu satırı ve §7.16 "Geçiş §15.28 kapandı;
+  üretimde kasasız açılış DZ3 A5 ile engellenir" der. Gerekçe: testler şifrelemeyi port üzerinden bu bağdaştırıcıyla
+  sınar, kaldırma koşulu süresizdi; üretim yoluna düşmeyi engelleyen mekanizma DZ3 A5'tir. **Geri dönüş:** testler
+  kasayla (transit) koşabilir hâle gelirse bağdaştırıcı kaldırılabilir; bu ayrı bir plandır.
+- **Adım commit'leri ve teslim kapısı (bugünkü uygulama yazıldı):** aşama içindeki adım commit'leri tasarım kaydıyla
+  (`Denetim:` satırı) yerel `main`'e girer; teslim kapısı aşama sonunda, push'tan önce; push TL isteyince. §10 sıra
+  5, 8 ve 9 ile §12 › Teslim kapısı buna göre. Teslim kapısı UYGUN değilse push edilmez, düzeltme yeni adım
+  commit'iyle. Gerekçe: CI adım commit'lerini tasarım kaydıyla zaten kabul ediyordu; yazılı sıra ile CI ayrışıyordu.
+  **Geri dönüş:** adım commit'lerinin main'de birikmesi sorun olursa aşama dalına geçilir (TL kararı).
+- **Kayıt bütünlüğü:** yazım muafiyeti ADR ve kayıtlarda da geçmez (anayasa, ADR, plan ve kayıtlar hariç); betik
+  kaydın eklendiği commit'ten beri değişmediğini denetler (değiştiyse karar düşer) ve `PLAN SÜRÜMÜ` satırındaki
+  yalnızca ilk SHA'yı kabul eder (`docs/denetim/README.md` biçimi).
+- docs/08 alarm tablosuna `JobsWaitingTooLong`, `JobsFailing`, `OpenBaoDown`, `OpenBaoSealed`; §2'de `rag-service`
+  yolu `apps/rag_service`; Bağlam'daki plan sayısı ölçülerek düzeltildi.

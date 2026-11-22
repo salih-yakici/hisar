@@ -3,7 +3,7 @@
 **Durum: tamamlandı.** Aşamalar 2026-10-16'da kapandı (M1–M7, F1); belge 2026-11-22'de ADR-093 ile kapatıldı ve
 ANAYASA §10 dönüşüm notu kalktı (denetmen kapıları yeniden zorunlu). "Plan bittiğinde" ölçütünde açık kalan maddeler
 anayasada izlenir: §15.9 (ops-api'nin portal bileşimi parçaları, `docs/planlar/BS.md`), §15.30 (YT2 taşıma kodu),
-§15.31 (`LocalCrypto`), §17.10 (geri gelmeyen işçinin işlerinin devri). Bu belge artık tarihçedir; yeni iş §10
+§17.10 (geri gelmeyen işçinin işlerinin devri). Bu belge artık tarihçedir; yeni iş §10
 sırasıyla kendi planında yapılır.
 
 Önceki durum notu: Sürüm 2 (`cad0a30`, 16 bulgu), sürüm 3 (`85fa2ad`, 7 bulgu) ve sürüm 4

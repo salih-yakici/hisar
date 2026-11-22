@@ -12,7 +12,8 @@ uygulama commit'i kayda atıf verir.
 - Uygulama commit'i kayda atıf satırı taşır (§10 › Otomatik denetim, ADR-093):
   `Denetim: docs/denetim/<kayıt>.md @ <plan-sha>`. `<plan-sha>` kaydın `PLAN SÜRÜMÜ` satırındaki SHA'dır (tam ya da
   en az 7 hex önek); kaydın `KARAR:` satırı UYGUN olmalı, SHA commit'in atası olmalı ve kayıttaki plan dosyası o
-  SHA'dan beri değişmemiş olmalı. CI (`.github/scripts/tl_approval.py`) bunu kod alanlarını ya da alan belgelerini
+  SHA'dan beri değişmemiş olmalı. Kayıt da eklendiği commit'ten sonra değişmemiş olmalı (değiştiyse karar düşer);
+  kayıtlarda `Kapı muafı: yazım` geçmez. SHA, `PLAN SÜRÜMÜ` satırındaki ilk SHA'dır. CI (`.github/scripts/tl_approval.py`) bunu kod alanlarını ya da alan belgelerini
   değiştiren her commit'te denetler. `PLAN SÜRÜMÜ` satırı plan SHA'sını ve plan yolunu (`docs/planlar/<ad>.md`)
   taşır, ör. ``PLAN SÜRÜMÜ: `<sha>` — `docs/planlar/<ad>.md` ``.
 - TL yama izni (§1.1) ADR + burada kayıt olur: `<tarih>-yama-izni-<konu>.md` (kapsam, gerekçe, kaldırma koşulu ve tarihi).

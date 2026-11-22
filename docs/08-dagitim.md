@@ -637,7 +637,11 @@ Eşik değiştirmek = kural dosyası + test PR'ı.
 | `TaskAutoBudgetExceeded` | Onaysız yazma denemelerinin > %30'u koşu ya da gün bütçesine takılıp onaya düştü (1 sa, en az 5; OT O3) | 15 dk | uyarı |
 | `TaskFullAutonomyFailures` | Kademe 4 görevlerin onaysız yazmalarının > %5'i başarısız (1 sa, en az 5; OT O4); Görevler › Tam otonomiyi durdur hepsini kademe 3'e indirir | 15 dk | uyarı |
 | `TaskFullAutonomyEnabled` | Bir kurum sahibi "Tam otonomiye izin ver"i açtı (son 15 dk; OT O4, operatörün bilgisi için); kurum denetim kaydında `task.full_autonomy_enabled` | — | uyarı |
+| `JobsWaitingTooLong` | Bir DBOS kuyruğunda bekleyen işlerin p95 yaşı > 30 dk (`hisar_jobs_wait_p95_seconds`, H17): işçi durmuş ya da kuyruk taşıyor; derinlik `hisar_jobs_queued` | 15 dk | uyarı |
+| `JobsFailing` | Bir iş akışında son bir saatte 3'ten fazla iş denemelere rağmen hatayla bitti (`hisar_jobs_failed_recent`); ayrıntı yalnızca logda (Loki'de `level=error` ve `job_id`) | 5 dk | uyarı |
 | `GuardrailsNotLoaded` | Koruması açık kurumun koruyucusu model geçidinde yüklü değil (koruma uzlaştırıcısı, 10 dk; KR): istekleri korumasız geçer. `LITELLM_MAX_CALLBACKS`'i yükselt, litellm'i yeniden başlat, `make guardrails-sync` | — | kritik |
+| `OpenBaoDown` | Sır kasasına ulaşılamıyor (`up{job="openbao"} == 0`): servisler eldeki parolayla sürer, döndürme durur; `make bao-status`, Loki'de openbao logları | 2 dk | kritik |
+| `OpenBaoSealed` | Sır kasası kilitli (`vault_core_unsealed{job="openbao"} == 0`): kilit kendiliğinden açılmadı; baoseal volume'unda anahtar ve `current_key_id` (docs/08 › Sır kasası) | 2 dk | kritik |
 | `ModelCatalogDrift` | LiteLLM'e `models.toml` dışında model eklenmiş, uzlaştırıcı sildi (son 15 dk; H18, `model_reconcile_log`); dış model açmak §7.13 kararı ister | — | uyarı |
 | `DanglingReferences` | Başka modüldeki silinmiş kayda işaret eden yetim bağ var (`hisar_dangling_references`, ANAYASA §2 K2); olay tüketicisinin işlerine bak, kök neden bulunmadan elle silme | 30 dk | uyarı |
 | `PostgresConnectionsHigh` | Bağlantı > azami değerin %80'i | 5 dk | uyarı |

@@ -109,7 +109,7 @@ tabidir.
 
 **Süreçler (dağıtım birimleri) modül değildir.** Bugünkü süreçler: `portal-api` (`apps/portal_api`, M6: platform, studio,
 conversations, evaluation; connections, knowledge ve inference yönetim uçları), `ops-api` (`apps/ops_api`, M6: operatör
-konsolu ve CLI — platform ve inference, fiyat, kiracı onayı), `litellm` (inference veri düzlemi), `litellm-admin` (`apps/litellm_admin`; inference: LiteLLM ana anahtarını tutan iç yönetim geçidi, ADR-091), `agent-service` + `runs-worker` + `webhook-worker` (`apps/agent_service`, M7: harness), `rag-service` + `ingest-worker` (`apps/ingest_worker`, M7)
+konsolu ve CLI — platform ve inference, fiyat, kiracı onayı), `litellm` (inference veri düzlemi), `litellm-admin` (`apps/litellm_admin`; inference: LiteLLM ana anahtarını tutan iç yönetim geçidi, ADR-091), `agent-service` + `runs-worker` + `webhook-worker` (`apps/agent_service`, M7: harness), `rag-service` (`apps/rag_service`) + `ingest-worker` (`apps/ingest_worker`, M7)
 (knowledge; rag-service genel RAG API'sini de sunar, M2; ingest-worker conversations'ın soru konusu gömmesini ve
 saklamasını, connections'ın araç kataloğu gömmesini de bağlar — kodları modüllerde), `api-bridge` (connections; `apps/api_bridge`, M3), `voice-service` + `voice-worker` (voice; `apps/voice_service`, ADR-088: genel ses API'si, toplu transkripsiyon işçisi), `voice-agent` (ses görüşmesinin medya geçidi; ayrı imaj `infra/voice-agent`, iş kuralı yok — voice-service ve agent-service'i HTTP ile çağırır, ADR-089 eki), `watermark` (voice: ses filigranı, ayrı CPU imajı `infra/watermark`, iş kuralı yok — portal-api ve voice-service HTTP ile çağırır, ADR-088 eki), `sandbox-service` + `sandbox-egress` (sandbox; sandbox kümesinde, M1). Bir süreç birden çok modülü
 barındırabilir; bir modülün kodu birden çok süreçte koşabilir. **Bileşim (M6):** portalın router'ları ve şemaları
@@ -414,7 +414,9 @@ ve Agent Protocol biçimindedir (Ç6).
     kataloğu) açıkça işaretlenir ve tek bölgeye bağlı varsayım taşımaz. Bölge, kurulum yeri ve uç adresleri
     yapılandırmadandır. Böylece aynı yığın kurum içinde, ayrılmış kapasitede ya da başka bölgede kurulabilir.
 16. **Şifreleme anahtarı uygulamaya girmez.** Müşteri sırları ve kuyruktaki anahtarlar kasanın şifreleme hizmetiyle
-    (transit, `Crypto` portu) şifrelenir; anahtar kasadan çıkmaz, döndürme kasada (ADR-091). Geçiş §15.28.
+    (transit, `Crypto` portu) şifrelenir; anahtar kasadan çıkmaz, döndürme kasada (ADR-091). Geçiş §15.28 kapandı;
+    `LocalCrypto` portun kalıcı test / CI bağdaştırıcısıdır, üretimde kasasız açılış DZ3 A5 ile engellenir (ADR-093
+    eki).
 17. **Kurum ve kullanıcı kanıttan okunur (ADR-092).** İç uçlar kurumu, kullanıcıyı ve yetkiyi yalnızca kurum
     belirtecinden (Keycloak'ın kurum realm'inde imzaladığı, hedef kitleli, kısa ömürlü) ya da müşteri anahtarından
     (LiteLLM'de doğrulanan) okur; istek gövdesindeki kurum / grup / rol alanına güvenilmez. Arka plan işinde kanıt iş
@@ -473,7 +475,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Ses filigranı | AudioSeal 0.2.0 (Meta, MIT — kod ve ağırlık; 16 bit ileti), ayrı CPU konteyneri `infra/watermark` (torch CPU, scipy, soundfile yalnızca bu imajda; kilit `uv.lock`, ağırlık commit + SHA-256) | yürürlükte (SES S4b, ADR-088 eki) | voice `Watermarker` portu; başka filigran modeli bağdaştırıcıyla |
 | | Kimlik sağlayıcı, yetki kaynağı | Keycloak; kurum başına realm (`t-<kısa ad>`, şablondan), standart belirteç değişimi (RFC 8693) ile kurum belirteci, roller / gruplar / izinler Keycloak'ta (ADR-092) | yürürlükte (SG F2, YT; eski yol kaldırıldı, §15.29) | OIDC (standart), `org_token` doğrulaması, izin kataloğu |
 | | Sır kasası, şifreleme hizmeti | **OpenBao** (Linux Foundation, MPL-2.0; Vault API'si; imaj özetle sabit): KV v2, transit, veritabanı motoru (sabit rol: süreç kullanıcısının parolası döndürülür, ADR-091 eki), AppRole; tek düğüm gömülü depolama; kilit **static seal** ile otomatik (anahtar dosyası sunucuda, sınırı ADR-091) | karar (SG F1, ADR-091) | `Secrets` / `Crypto` portları (`hisar_core`); başka Vault API'li kasa ya da kurumun kasası (CyberArk / Conjur, F4) adaptörle |
-| | E-posta, sır kutusu | SMTP, AES-GCM (`cryptography`) | yürürlükte; şifreleme kasada (transit, §15.28); `LocalCrypto` (yerel AES-GCM) yalnızca kasasız test / CI'da, kaldırma koşulu §15.31 | `Notifier`, `SecretBox` → `Crypto` |
+| | E-posta, sır kutusu | SMTP, AES-GCM (`cryptography`) | yürürlükte; şifreleme kasada (transit; geçiş §15.28 kapandı); `LocalCrypto` (yerel AES-GCM) `Crypto` portunun kalıcı test / CI bağdaştırıcısı, üretimde kasasız açılış DZ3 A5 ile engellenir (ADR-093 eki) | `Notifier`, `SecretBox` → `Crypto` |
 | | Asimetrik mühür (pazaryeri paketi) | X25519 + HKDF-SHA256 + AES-GCM (`cryptography`); gizli anahtar yalnızca harness süreçlerinde, kurulum kanaryası aynı sırla HMAC | yürürlükte (MP, ADR-062) | `SealedBox` / `SealedBoxOpener` (`hisar_core/sealedbox.py`) |
 | **Kütüphane** (sürüm sabit; gerekirse port arkasına alınır) | HTTP istemcisi | httpx | yürürlükte | — |
 | | Belge ayrıştırma | pdfplumber, python-docx, openpyxl, python-pptx, Pillow | yürürlükte | ayrıştırıcı kayıt defteri |
@@ -581,11 +583,12 @@ Sıra değişmez:
 3. TL onayı     (TL)        → planı onaylar, düzeltir ya da reddeder; onaylanan plan commit edilir (onay kanıtıyla)
 4. Tasarım kapısı (denetmen) → o commit'teki planı kendisi okur ve denetler; kayıt docs/denetim/
    ── DUR: karar UYGUN değilse kod yok ──
-5. Uygulama     (uygulayan) → yalnızca UYGUN planın kapsamı; küçük, geri alınabilir adımlar; testler yeşil
+5. Uygulama     (uygulayan) → yalnızca UYGUN planın kapsamı; küçük, geri alınabilir adımlar; testler yeşil; adım
+                              başı commit, tasarım kaydına atıfla (`Denetim:` satırı) main'e girer, push edilmez
 6. Öz-kontrol   (uygulayan) → bitti tanımı (§13)
 7. Kod incelemesi (reviewer) ve veto alanındaysa security / ai-quality (§11)
-8. Teslim kapısı (denetmen) → aşama sonunda, commit'ten önce
-9. TL onayı     (TL)        → commit / push
+8. Teslim kapısı (denetmen) → aşama sonunda, push'tan önce
+9. TL onayı     (TL)        → push (TL isteyince)
 ```
 
 **Kurallar:**
@@ -597,6 +600,9 @@ Sıra değişmez:
 - **Karar plan sürümüne bağlıdır.** Plan sürümü = TL onaylı plan commit'inin SHA'sı; kayda yazılır. Teslim kapısında
   `git diff <SHA> -- <plan>` boş olmalıdır; değilse karar düşmüştür. Plan değişirse: TL'ye gösterilir → yeni onay
   commit'i → denetmen yeniden denetler.
+- **Adım commit'leri ve teslim kapısı (ADR-093 eki):** aşama içindeki adım commit'leri tasarım kaydına atıfla
+  (`Denetim:` satırı) yerel `main`'e girer; teslim kapısı aşama sonunda, push'tan önce yapılır; push TL isteyince.
+  Teslim kapısı UYGUN değilse push edilmez; düzeltme yeni adım commit'iyle yapılır, geçmiş yeniden yazılmaz.
 - **ŞARTLI UYGUN kod izni değildir.** Şartlar plana işlenir, değişen plan TL'ye gösterilir, denetmen şartların
   karşılandığını doğrulayıp UYGUN verir; ancak ondan sonra kod yazılır.
 - **UYGUN DEĞİL** ise iş durur; anlaşmazlıkta TL karar verir. Uygulayan ajan denetmen kararını kendi başına geçersiz
@@ -612,13 +618,15 @@ Sıra değişmez:
   Kesinti dışındaki "acele" işler acil değildir, tam sıra geçerlidir (ADR-077).
 - **Otomatik denetim (CI › Kapı kaydı, `.github/scripts/tl_approval.py`):** itilen her commit'in (birleştirmeler
   hariç) iletisinde `TL onayı:` satırı aranır; yoksa CI kırılır. Yazım muafiyeti `Kapı muafı: yazım` satırıyla ve
-  yalnızca `docs/` altındaki Markdown düzeltmesinde geçer (anayasa ve planlar hariç). **Denetmen kaydı (ADR-093):**
+  yalnızca `docs/` altındaki Markdown düzeltmesinde geçer (anayasa, ADR, plan ve kayıtlar hariç). **Denetmen kaydı (ADR-093):**
   `backend/`, `frontend/`, `infra/`, `catalog/`, `evals/`, `.github/` ya da alan belgelerinden (`docs/` altında;
   `docs/ANAYASA.md`, `docs/adr/`, `docs/planlar/`, `docs/denetim/` dışı) birini değiştiren commit iletisinde ayrıca
   `Denetim: docs/denetim/<kayıt>.md @ <plan-sha>` satırı taşır. Betik kaydın `KARAR:` satırında yalnızca UYGUN'u kabul
   eder (ŞARTLI UYGUN ve UYGUN DEĞİL reddedilir), atıf yapılan SHA'nın (en az 7 hex önek ya da tam SHA) kaydın `PLAN
   SÜRÜMÜ` satırında geçtiğini, commit'in atası olduğunu ve kayıttaki plan dosyasının o SHA'dan bu commit'e
-  değişmediğini (`git diff <sha> <commit> -- <plan>` boş) denetler. Muaf: yalnızca anayasa / ADR / `CLAUDE.md` /
+  değişmediğini (`git diff <sha> <commit> -- <plan>` boş) denetler; kayıt da eklendiği commit'ten beri değişmemiş
+  olmalıdır (değiştiyse karar düşer; ŞARTLI UYGUN sonrası yeniden denetim yeni dosyadır). SHA, `PLAN SÜRÜMÜ`
+  satırındaki ilk SHA'dır. Muaf: yalnızca anayasa / ADR / `CLAUDE.md` /
   `.claude/` / plan / kayıt değiştiren commit (yürürlük TL onaylı commit'le, inceleme sonra), `Acil:` satırlı commit
   (kapılar 24 saatte sonradan) ve `Kapı muafı: yazım`. Denetim, eklendiği commit'ten sonrasına uygulanır; geçmiş
   yeniden yazılmaz.
@@ -684,7 +692,7 @@ nereye bakacağını söyler.
 **Ne zaman çağrılır (zorunlu):**
 - **Tasarım kapısı:** her kod değişikliğinin, TL'nin onayladığı planı üzerinde, koddan önce (§10 adım 4).
   ŞARTLI UYGUN sonrası şartların doğrulanması da tasarım kapısıdır.
-- **Teslim kapısı:** her aşamanın sonunda, commit'ten önce.
+- **Teslim kapısı:** her aşamanın sonunda, push'tan önce (adım commit'leri tasarım kaydıyla main'de, §10).
 - **Anayasa ve §8 değişikliği:** ADR ile birlikte inceleme.
 - **Düzenli denetim:** her üç aşamada bir ya da TL istediğinde, bütün kod tabanında sapma taraması.
 
@@ -873,10 +881,6 @@ yine kırılır.
     `SsoRepository.legacy_group_map`). Yeni kullanım yasak. **Kaldırma koşulu:** sunucuda YT2 sürümüyle
     `kc-sync-realms` raporu (b) için "taşındı" / boş verdikten sonra — `group_map` sütunu göçle düşer, (b) kodu ve
     (a)'nın `users.groups → Keycloak` ekleme kısmı kalkar (izdüşüm uzlaştırması kalır).
-31. **Yerel şifreleme yedeği** (geçiş kodu, ADR-093): `LocalCrypto` (`hisar_core/crypto.py`, `SecretBox` ile yerel
-    AES-GCM) yalnızca kasası yapılandırılmamış yerel test ve CI içindir; üretimde şifreleme kasada (transit, §7.16).
-    Yeni kullanım yasak. **Kaldırma koşulu:** testler ve CI kasayla (transit) koşabildiğinde `LocalCrypto` ve
-    `SecretBox`'ın şifreleme yolu kalkar; §8 sır kutusu satırı `Crypto` olarak güncellenir.
 
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
 madde 5).
