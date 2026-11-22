@@ -138,7 +138,10 @@ def _database(bao: Bao, settings: dict, services: dict) -> list[str]:
     missing = [s for s in wanted if s not in processes]
     if missing:
         raise SystemExit(f"HATA: db-roles.toml'da yok: {', '.join(missing)} (python -m scripts.db_roles toml)")
-    period = settings["db_rotation_period"]
+    listed = bao.run("list", "-format=json", f"{DB_MOUNT}/roles", check=False)
+    for role in (json.loads(listed) if listed.strip() else []):    # eski geçici kullanıcı şablonları (F1.6): sabit
+        bao.run("delete", f"{DB_MOUNT}/roles/{role}")              # rol aynı adı alamaz; verilmiş kullanıcılar
+    period = settings["db_rotation_period"]                         # kiraları dolunca düşer
     for service in wanted:                       # SR: kalıcı kullanıcı, parolasını kasa döndürür (yazınca hemen)
         bao.run("write", f"{DB_MOUNT}/static-roles/{service}", f"db_name={DB_CONFIG}",
                 f"username={db_user(service)}", f"rotation_period={period}")
@@ -146,9 +149,6 @@ def _database(bao: Bao, settings: dict, services: dict) -> list[str]:
     for role in (json.loads(listed) if listed.strip() else []):
         if role not in wanted:
             bao.run("delete", f"{DB_MOUNT}/static-roles/{role}")
-    listed = bao.run("list", "-format=json", f"{DB_MOUNT}/roles", check=False)
-    for role in (json.loads(listed) if listed.strip() else []):    # eski geçici kullanıcı şablonları (F1.6)
-        bao.run("delete", f"{DB_MOUNT}/roles/{role}")
     return wanted
 
 
