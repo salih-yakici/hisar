@@ -466,6 +466,8 @@ gpu-tunnel: ## YERELDE: GPU portlarını SSH tüneliyle 127.0.0.1'e aç (make gp
 
 gpu-up: ## GPU SUNUCUSUNDA (üretim): model servisleri + izleme (alloy, dcgm, node-exporter); .env.gpu tam dolu
 	@test -f .env.gpu || { echo "HATA: .env.gpu yok. cp .env.gpu.example .env.gpu ve doldur."; exit 1; }
+	@grep -qE '^DCGM_EXPORTER_TAG=[0-9][A-Za-z0-9._-]*@sha256:[0-9a-f]{64}$$' .env.gpu || { \
+	  echo "HATA: .env.gpu DCGM_EXPORTER_TAG etiket@sha256:özet olmalı (§7.14; .env.gpu.example)"; exit 1; }
 	@for d in $$(grep -oE '/models/[^ ]+$$' compose.gpu.models.yml | grep -v '^/models:' | sed 's#^/models/##'); do \
 	  test -d /data/models/$$d || { echo "HATA: /data/models/$$d yok (docs/15 › Aşama 2)"; exit 1; }; done
 	$(GPU_COMPOSE) up -d

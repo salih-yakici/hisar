@@ -9,7 +9,7 @@
 #
 # Kurulum (adım adım: docs/08-dagitim.md › GPU sunucusu):
 #   1. Sürücü + NVIDIA Container Toolkit; ağırlıklar /data/models altına ELLE (resmî Hugging Face depoları)
-#   2. .env.gpu.example → .env.gpu (HOST_IP, LOKI_PUSH_URL, DCGM_EXPORTER_TAG)
+#   2. .env.gpu.example → .env.gpu (HOST_IP, LOKI_PUSH_URL, DCGM_EXPORTER_TAG = etiket@özet)
 #   3. make gpu-up && make gpu-ps         (uygulama sunucusundan: make gpu-check)
 #
 # Bellek: vLLM --gpu-memory-utilization değerini TOPLAM bellekten alır; payların toplamı 0,92'yi geçmez
@@ -30,7 +30,8 @@ services:
       interval: 30s
 
   # GPU kullanım, bellek, sıcaklık, güç (GpuTemperatureHigh, GpuSaturated). node-exporter GPU VERMEZ.
-  # Sürüm sunucudaki sürücü/CUDA ile uyumlu seçilir (nvidia-smi → DCGM_EXPORTER_TAG, .env.gpu)
+  # Sürüm sunucudaki sürücü/CUDA ile uyumlu seçilir; .env.gpu'da `etiket@sha256:özet` (§7.14, DZ3 C8; make gpu-up
+  # biçimi denetler, testler .env.gpu.example'daki değerle)
   dcgm-exporter:
     image: nvcr.io/nvidia/k8s/dcgm-exporter:${DCGM_EXPORTER_TAG}
     restart: unless-stopped

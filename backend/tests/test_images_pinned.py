@@ -21,7 +21,6 @@ EXEMPT = {
                          "commit + SHA-256 ile, SES S4b)",
     "hisar-voxcpm2:2.0.3": "kendi derlememiz (infra/gpu/voxcpm; taban vLLM-Omni özetle sabit, voxcpm sürüme sabit, ADR-088)",
     "hisar-sandboxd:v1.0.6": "agent-sandbox kaynağından derleme, commit'e sabit (M1 K9; sürümlü resmî imaj yok)",
-    "nvcr.io/nvidia/k8s/dcgm-exporter:${DCGM_EXPORTER_TAG}": "sürüm GPU sürücüsüne göre kurulumda seçilir (.env.gpu)",
 }
 IMAGE = re.compile(r"^\s*image:\s*(?:&\S+\s+)?(?!\*)(\S+)", re.M)   # YAML çapası atlanır, takma ad (*) sayılmaz
 PINNED = re.compile(r"^[\w./-]+:[\w.-]+@sha256:[0-9a-f]{64}$")
@@ -33,8 +32,32 @@ CHANNEL_EXEMPT = {
 }
 
 
+# Sürümü kurulumda seçilen imaj (dcgm-exporter: GPU sürücüsüne göre): değişken `etiket@özet` taşır; örnek ortamdaki
+# değerle denetlenir, gerçek değerin biçimini make gpu-up denetler (DZ3 C8)
+ENV_EXAMPLES = {"compose.gpu.yml": ".env.gpu.example"}
+VARIABLE = re.compile(r"\$\{([A-Z][A-Z0-9_]*)\}")
+
+
+def _example_env(file: str) -> dict[str, str]:
+    text = (INFRA_DIR / ENV_EXAMPLES[file]).read_text(encoding="utf-8")
+    return dict(re.findall(r"^([A-Z][A-Z0-9_]*)=(\S*)", text, re.M))
+
+
+def _expand(file: str, image: str) -> str:
+    return VARIABLE.sub(lambda m: _example_env(file)[m.group(1)], image) if file in ENV_EXAMPLES else image
+
+
 def _images() -> list[tuple[str, str]]:
-    return [(f, m.group(1)) for f in FILES for m in IMAGE.finditer((INFRA_DIR / f).read_text(encoding="utf-8"))]
+    return [(f, _expand(f, m.group(1))) for f in FILES for m in IMAGE.finditer((INFRA_DIR / f).read_text(encoding="utf-8"))]
+
+
+def test_deploy_checks_that_dcgm_tag_carries_a_digest():
+    target = (INFRA_DIR / "Makefile").read_text(encoding="utf-8").split("\ngpu-up:", 1)[1].split("\n\n", 1)[0]
+    check = re.search(r"grep -qE '\^DCGM_EXPORTER_TAG=(\S+)\$\$' \.env\.gpu", target)
+    assert check, "make gpu-up DCGM_EXPORTER_TAG biçimini denetlemeli"
+    pattern = re.compile(check.group(1) + "$")
+    assert pattern.match(_example_env("compose.gpu.yml")["DCGM_EXPORTER_TAG"])
+    assert not pattern.match("4.5.2-4.8.1-ubuntu22.04") and not pattern.match("latest@sha256:" + "0" * 64)
 
 
 @pytest.mark.parametrize(("file", "image"), _images(), ids=lambda v: str(v))

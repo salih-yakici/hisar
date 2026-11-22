@@ -118,7 +118,7 @@ jobs:
       - name: Compose dosyaları örnek ortamla geçerli (make init → make up kırılmasın)
         run: |
           docker compose --env-file .env.example -f compose.yml --profile '*' config -q
-          DCGM_EXPORTER_TAG=ci DOCKER_GID=999 VLLM_API_KEY=ci docker compose --env-file .env.gpu.example -f compose.gpu.yml -f compose.gpu.models.yml config -q
+          DOCKER_GID=999 VLLM_API_KEY=ci docker compose --env-file .env.gpu.example -f compose.gpu.yml -f compose.gpu.models.yml config -q
       - name: Sunucu betikleri (sözdizimi, shellcheck hata düzeyi; DP)
         run: |
           for f in host/*.sh; do bash -n "$f"; done

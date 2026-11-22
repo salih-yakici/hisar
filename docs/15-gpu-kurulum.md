@@ -416,7 +416,9 @@ Ayrıca not et:
 ## §11 Üretime hazırlık (uygulama sunucusu kurulurken)
 
 1. `.env.gpu`: `HOST_IP=<GPU sunucusunun özel IP'si>`, `LOKI_PUSH_URL`, `DCGM_EXPORTER_TAG` (sürücüyle
-   uyumlu), `DOCKER_GID` (`stat -c %g /var/run/docker.sock`).
+   uyumlu, özetiyle `etiket@sha256:…`; `make gpu-up` biçimi denetler; sunucudaki imajın özeti `docker image inspect
+   --format '{{index .RepoDigests 0}}' nvcr.io/nvidia/k8s/dcgm-exporter:<etiket>`), `DOCKER_GID`
+   (`stat -c %g /var/run/docker.sock`).
 2. Güvenlik duvarı: 8001–8005, 9100, 9400 **yalnızca uygulama sunucusunun IP'sine**; 22 yalnızca yönetim
    ağına. İnternete çıkış kapatılabilir (`HF_HUB_OFFLINE=1`, ağırlıklar diskte).
 3. `make gpu-down && make gpu-up` (modeller + izleme), `make gpu-ps`; uygulama sunucusundan `make gpu-check`.
