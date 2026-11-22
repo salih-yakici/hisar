@@ -12,7 +12,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import { isPendingApproval, pendingApprovalMessage } from "@/lib/change-request"
 import { errorMessage } from "@/lib/errors"
-import { useCreateRule, useMcpTools, useRuleAssistants, useUpdateRule } from "../../hooks/use-mcp"
+import { useCreateRule, useMcpTools, useRuleApprovers, useRuleAssistants, useUpdateRule } from "../../hooks/use-mcp"
 import type { McpConnection, RuleChannel, ToolRule, ToolRuleCondition, ToolRuleInput } from "../../types"
 import { EFFECTS, OPS, NO_VALUE, CHANNELS, ALL, valueText } from "./labels"
 import type { Effect, Op } from "./labels"
@@ -62,6 +62,9 @@ export function RuleEditor({
   // "Görevde kendisi yapsın" (ADR-049 eki): tek onaylı yazma aracı, yalnızca görev kanalı
   const autoable = tool !== ALL && !!selected?.write_enabled
   const save = rule ? update : create
+  // Onaylayıcı listesi yüklenemediyse kaydetme engellenir: seçim görünmeden "herkes onaylar"a düşülmez
+  const approverList = useRuleApprovers(effect === "second")
+  const approversMissing = effect === "second" && approverList.isError
 
   const body = (): ToolRuleInput => ({
     name: name.trim(),
@@ -90,7 +93,7 @@ export function RuleEditor({
   async function submit(e: FormEvent) {
     e.preventDefault()
     setTouched(true)
-    if (invalid) return
+    if (invalid || approversMissing) return
     let saved: ToolRule
     try {
       saved = rule ? await update.mutateAsync({ id: rule.id, body: body() }) : await create.mutateAsync(body())
@@ -355,7 +358,7 @@ export function RuleEditor({
           {t("Ad, koşul alanları ve değerleri dolu olmalı; “en çok / en az” için sayı gir.")}
         </p>
       )}
-      <Button type="submit" disabled={save.isPending}>
+      <Button type="submit" disabled={save.isPending || approversMissing}>
         {save.isPending ? t("Kaydediliyor…") : rule ? t("Kuralı kaydet") : t("Kuralı ekle")}
       </Button>
     </form>
