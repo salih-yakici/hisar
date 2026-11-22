@@ -1,0 +1,15 @@
+<!-- Günlük stdout'a, JSON (DZ1 B4): Alloy Docker çıktısını okur; dosyaya giden günlük Loki'ye hiç ulaşmıyordu ve
+     ErrorLogBurst ClickHouse hatasını görmüyordu. Seviye warning: debug / trace executeQuery satırları sorgu metnini
+     (Langfuse arama terimleri) taşır, içerik loglanmaz (§7.7). Dosya günlüğü kapalı (log / errorlog boş): aynı
+     içerik Loki'de, disk iki kez dolmaz. JSON'da seviye alanı `level` (Warning, Error …); Alloy ortak stage.json okur. -->
+<clickhouse>
+    <logger>
+        <level>warning</level>
+        <console>1</console>
+        <log></log>
+        <errorlog></errorlog>
+        <formatting>
+            <type>json</type>
+        </formatting>
+    </logger>
+</clickhouse>

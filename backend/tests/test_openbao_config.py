@@ -71,6 +71,7 @@ def test_services_in_vault_table_exist_in_compose():
 def test_vault_uses_static_seal_and_keeps_key_out_of_data():
     hcl = (INFRA_DIR / "openbao" / "bao.hcl").read_text(encoding="utf-8")
     assert 'seal "static"' in hcl and "file:///openbao/seal/key" in hcl and 'audit "file"' in hcl
+    assert 'log_format    = "json"' in hcl          # DZ1 B4: Alloy seviyeyi @level'dan okur
     svc = COMPOSE["services"]["openbao"]
     assert "baoseal:/openbao/seal:ro" in svc["volumes"] and "ports" not in svc
     assert set(svc["networks"]) == {"vault", "metrics", "vaultdb"} and svc["networks"]["vault"]["aliases"] == ["bao"]

@@ -5,6 +5,7 @@
 ui            = false
 disable_mlock = true          # gömülü depolama (raft) mmap kullanır; belgelerin önerisi
 log_level     = "info"
+log_format    = "json"        # DZ1 B4: seviye alanı @level; Alloy ondan level etiketi çıkarır (ErrorLogBurst görür)
 
 api_addr     = "http://openbao:8200"
 cluster_addr = "http://openbao:8201"

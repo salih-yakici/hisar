@@ -200,6 +200,17 @@ def test_clickhouse_keeps_query_log_for_langfuse_v4():
     assert "<ttl>event_date + INTERVAL 1 DAY DELETE</ttl>" in xml
 
 
+def test_clickhouse_logs_to_stdout_as_json_without_query_text():
+    """DZ1 B4: günlük Docker çıktısına (Alloy okur) JSON; seviye warning (debug / trace executeQuery sorgu metni taşır,
+    §7.7); dosya günlüğü kapalı (aynı içerik Loki'de)."""
+    xml = (INFRA_DIR / "clickhouse" / "logging.xml").read_text(encoding="utf-8")
+    for part in ("<level>warning</level>", "<console>1</console>", "<log></log>", "<errorlog></errorlog>",
+                 "<type>json</type>"):
+        assert part in xml, part
+    assert ("./clickhouse/logging.xml:/etc/clickhouse-server/config.d/logging.xml:ro"
+            in SERVICES["clickhouse"]["volumes"])
+
+
 def test_langfuse_v4_write_mode_is_explicit():
     env = COMPOSE["x-langfuse-env"]
     assert env["LANGFUSE_MIGRATION_V4_WRITE_MODE"] == "events_only"

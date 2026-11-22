@@ -621,8 +621,19 @@ Grafana açılışta **Genel durum**'u gösterir. Erişim SSH tüneliyle (`ssh -
 
 Kurallar dosyada (`infra/observability/prometheus/rules/`, `loki/rules/`). Metrik
 kuralları `make alarm-test` (promtool birim testi, tetiklenir/tetiklenmez durumu ve
-Türkçe metin), log kuralları `make alarm-fire` (sentetik log → e-posta) ile denenir.
-Eşik değiştirmek = kural dosyası + test PR'ı.
+Türkçe metin), log kuralları `make log-alarm-test` (her kural için örnek satırlar yerel Loki'ye, ardından ruler'ın
+`GET /prometheus/api/v1/alerts` ucunda beklenen alarm pending / firing, olmaması gereken yok; `make up-mon`) ve
+`make alarm-fire` (sentetik log → e-posta) ile denenir. Loki'nin `-verify-config`'i kural dosyalarını yüklemediği için
+CI'da kullanılmaz. Eşik değiştirmek = kural dosyası + test PR'ı.
+
+**Seviye etiketi (`level`, DZ1 B4).** JSON yazanlarda ortak `stage.json` (`level` alanı: uygulama, Keycloak, LiteLLM,
+RustFS, ClickHouse). Düz metin ya da başka alan adıyla yazanlar Alloy'da servis başına: Postgres regex (`WARNING` →
+warn, `ERROR | FATAL | PANIC` → error, diğerleri info; `jsonlog` yalnızca `logging_collector` ile dosyaya yazar),
+Redis işaret karakteri (`#` → warn, diğerleri info), OpenBao `log_format = "json"` ile `@level`, voice-agent loguru
+`serialize=True` (`diagnose=False`) ile `record.level.name`. ClickHouse günlüğü stdout'a JSON ve `warning` seviyesinde
+(`infra/clickhouse/logging.xml`; debug / trace sorgu metni taşır, dosya günlüğü kapalı). Ortak şablon tek kümeye
+indirir: debug | info | warn | error (panic → error; log, information, notice → info). Denetim kaydı satırları
+(OpenBao) ve biçim dışı açılış satırları etiketsiz kalır.
 
 | Alarm | Koşul | Süre | Önem |
 |---|---|---|---|
@@ -652,7 +663,8 @@ Eşik değiştirmek = kural dosyası + test PR'ı.
 | `VllmKvCacheFull` | KV cache > %90 | 5 dk | uyarı |
 | `GpuTemperatureHigh` | GPU > 85 °C | 5 dk | kritik |
 | `GpuSaturated` | GPU kullanımı > %95 | 15 dk | uyarı (darboğaz) |
-| `ErrorLogBurst` | Bir serviste 5 dk'da 20+ `error` satırı | — | uyarı |
+| `ErrorLogBurst` | Bir serviste 5 dk'da 20+ `error` satırı (Postgres hariç: ayrı eşik) | — | uyarı |
+| `PostgresErrorBurst` | Postgres'te 5 dk'da 50+ `error` satırı (`ERROR`, `FATAL`, `PANIC`): parola reddi dalgası (kasa döndürmesi), yetki reddi (rol / göç), kısıt ihlali yağmuru. Eşik olağan hatanın (yerel ölçüm 2026-11-22: 5 dk'da en çok 25) iki katı (DZ1 B4) | — | uyarı |
 | `LoginFailureSpike` | Keycloak `LOGIN_ERROR` 5 dk'da 20+ | — | uyarı |
 | `OperatorLoginFailure` | Operatör realm'inde (`hisar-ops`) 10 dk'da 3+ başarısız giriş (`LOGIN_ERROR`, `CODE_TO_TOKEN_ERROR`); konsol internete açık (ADR-035) | — | kritik |
 | `KeycloakAdminEventOutsideFlow` | Yapı değişikliği (realm, istemci, akış, rol, grup üyeliği, anonim istemci kaydı, kaba kuvvet kilidi kaldırma, impersonation, parola sıfırlama, kullanıcı silme; Z11/Y9, 3. tur Y3) | anında | kritik |

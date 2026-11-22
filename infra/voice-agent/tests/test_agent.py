@@ -254,6 +254,29 @@ def test_library_content_logs_are_filtered():
     assert [m.strip() for m in seen] == ["uyarı", "voice.call_ended"]
 
 
+def test_log_lines_are_json_without_local_values():
+    """DZ1 B4: satır JSON, seviye record.level.name'de (Alloy etiketi); hata izinde yerel değişken değeri yok (§7.7)."""
+    import io
+    import json
+
+    from loguru import logger
+
+    import agent
+    out = io.StringIO()
+    sink = logger.add(out, **agent.SINK_OPTIONS)
+    try:
+        try:
+            gizli_metin = "kisinin-sozu-123"           # diagnose açık olsaydı izde değeriyle görünürdü
+            raise ValueError(len(gizli_metin))
+        except ValueError:
+            logger.patch(lambda r: r.update(name="agent.main")).exception("voice.call_failed")
+    finally:
+        logger.remove(sink)
+    record = json.loads(out.getvalue().splitlines()[0])
+    assert record["record"]["level"]["name"] == "ERROR" and record["record"]["message"] == "voice.call_failed"
+    assert "kisinin-sozu-123" not in out.getvalue()
+
+
 def test_services_initialise_pipecat_settings():
     """Pipecat her görüşmede ayarları denetler; eksik alan ERROR yazar (alarm gürültüsü). Hepsi açıkça verilir."""
     from loguru import logger

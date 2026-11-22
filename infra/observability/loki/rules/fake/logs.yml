@@ -1,16 +1,29 @@
 # Log tabanlı alarmlar (docs/08 › Alarmlar). Loki ruler → Alertmanager.
-# promtool Loki kurallarını test edemez: make alarm-test bunları canlı tetikler.
+# promtool Loki kurallarını test edemez: make log-alarm-test örnek satırları yerel Loki'ye itip ruler'da pending /
+# firing bekler (observability/loki/log_alarm_test.py; her yeni / değişen kural için bir durum).
 # ("fake" = auth_enabled: false iken Loki'nin tek kiracı dizini.)
 groups:
   - name: logs
     interval: 1m
     rules:
+      # Postgres ayrı eşikle (PostgresErrorBurst): olağan hatası (yetki / kısıt reddi, istemcinin yanlış sorgusu) 5 dk'da
+      # 20'yi aşıyor (DZ1 B4, yerel ölçüm 2026-11-22: geçiş gürültüsü dışında 5 dk'lık pencerede en çok 25).
       - alert: ErrorLogBurst
-        expr: sum by (service) (count_over_time({level="error"}[5m])) > 20
+        expr: sum by (service) (count_over_time({level="error", service!="postgres"}[5m])) > 20
         labels: {severity: warning}
         annotations:
           summary: "{{ $labels.service }} 5 dakikada {{ $value }} hata satırı"
           description: 'Grafana › Explore › Loki: {service="{{ $labels.service }}", level="error"}'
+
+      # DZ1 B4: Postgres düz metin yazar; seviye Alloy'da regex ile (ERROR | FATAL | PANIC → error). Eşik olağan hatanın
+      # (yerelde 5 dk'da en çok 25) iki katı; parola reddi dalgası (kasa döndürmesi takıldı) ya da yetki reddi yağmuru
+      # (rol / göç hatası) yakalanır.
+      - alert: PostgresErrorBurst
+        expr: sum(count_over_time({service="postgres", level="error"}[5m])) > 50
+        labels: {severity: warning, service: postgres}
+        annotations:
+          summary: "Postgres 5 dakikada {{ $value }} hata satırı"
+          description: 'Parola reddi (kasa döndürmesi), yetki reddi (rol / göç) ya da kısıt ihlali yağmuru. Grafana › Explore › Loki: {service="postgres", level="error"}'
 
       - alert: LoginFailureSpike
         # Ters tırnak (ham dize): satır ham JSON, mesajdaki tırnaklar \" olarak durur. "…\"…" yazımı bu ters

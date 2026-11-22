@@ -416,6 +416,7 @@ services:
     volumes:
       - chdata:/var/lib/clickhouse
       - ./clickhouse/low-memory.xml:/etc/clickhouse-server/config.d/low-memory.xml:ro
+      - ./clickhouse/logging.xml:/etc/clickhouse-server/config.d/logging.xml:ro   # stdout, JSON, warning (DZ1 B4)
     mem_limit: ${CLICKHOUSE_MEM_LIMIT:-1536m}     # taşarsa yalnızca kendisi düşer, yığının geri kalanı değil
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8123/ping || exit 1"]   # localhost → ::1, CH yalnızca IPv4

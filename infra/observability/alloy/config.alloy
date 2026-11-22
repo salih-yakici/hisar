@@ -85,15 +85,57 @@ loki.process "pipeline" {
     replace    = "jwt-***"
   }
 
-  // JSON satırlarından seviye etiketi (portal-api, agent-service, Keycloak, LiteLLM).
+  // JSON satırlarından seviye etiketi (portal-api, agent-service, Keycloak, LiteLLM, RustFS, ClickHouse).
   // JSON olmayan satırlar olduğu gibi geçer.
   stage.json {
     expressions = {level = "level"}
   }
+
+  // Düz metin ya da başka alan adıyla yazanlar (DZ1 B4): servis başına seviye. Sonuç aşağıdaki ortak şablondan geçer.
+  // Postgres: "2026-11-22 10:00:00.000 UTC [26] LOG:  …". jsonlog yalnızca logging_collector ile dosyaya yazar (Docker
+  // stdout'una değil), bu yüzden regex. Açık eşleme: WARNING → warn, ERROR | FATAL | PANIC → error, diğerleri (LOG,
+  // DETAIL, STATEMENT, HINT, CONTEXT, NOTICE …) → info. Biçim dışı satır (açılış betiği) etiketsiz kalır.
+  stage.match {
+    selector = "{service=\"postgres\"}"
+    stage.regex {
+      expression = "^\\d{4}-\\d\\d-\\d\\d [\\d:.]+ \\S+ \\[\\d+\\] (?P<pg_severity>[A-Z][A-Z0-9]*):"
+    }
+    stage.template {
+      source   = "level"
+      template = "{{ with .pg_severity }}{{ if eq . \"WARNING\" }}warn{{ else if or (eq . \"ERROR\") (eq . \"FATAL\") (eq . \"PANIC\") }}error{{ else }}info{{ end }}{{ end }}"
+    }
+  }
+  // Redis: "1:M 22 Nov 2026 19:43:20.146 * …"; işaret . debug, - verbose, * notice, # warning → # warn, diğerleri info
+  stage.match {
+    selector = "{service=\"redis\"}"
+    stage.regex {
+      expression = "^\\d+:[A-Z] \\d+ \\w+ \\d{4} [\\d:.]+ (?P<redis_mark>[.*#-]) "
+    }
+    stage.template {
+      source   = "level"
+      template = "{{ with .redis_mark }}{{ if eq . \"#\" }}warn{{ else }}info{{ end }}{{ end }}"
+    }
+  }
+  // OpenBao: log_format = "json" (bao.hcl), seviye @level'da. Denetim kaydı satırlarında seviye yok (etiketsiz).
+  stage.match {
+    selector = "{service=\"openbao\"}"
+    stage.json {
+      expressions = {level = "\"@level\""}
+    }
+  }
+  // voice-agent: loguru serialize=True; seviye record.level.name'de
+  stage.match {
+    selector = "{service=\"voice-agent\"}"
+    stage.json {
+      expressions = {level = "record.level.name"}
+    }
+  }
+
   stage.template {
     source   = "level"
-    // Tek küme: debug | info | warn | error | unknown (alarm sorguları sade kalsın)
-    template = "{{ $l := ToLower .level }}{{ if not .level }}unknown{{ else if eq $l \"warning\" }}warn{{ else if or (eq $l \"critical\") (eq $l \"fatal\") (eq $l \"severe\") }}error{{ else }}{{ $l }}{{ end }}"
+    // Tek küme: debug | info | warn | error | unknown (alarm sorguları sade kalsın). panic (Postgres, Go) → error;
+    // log (Postgres), information / notice (ClickHouse, Redis) → info.
+    template = "{{ $l := ToLower .level }}{{ if not .level }}unknown{{ else if eq $l \"warning\" }}warn{{ else if or (eq $l \"critical\") (eq $l \"fatal\") (eq $l \"severe\") (eq $l \"panic\") }}error{{ else if or (eq $l \"log\") (eq $l \"information\") (eq $l \"notice\") }}info{{ else }}{{ $l }}{{ end }}"
   }
   stage.labels {
     values = {level = ""}
