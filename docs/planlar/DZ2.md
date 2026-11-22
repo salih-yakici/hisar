@@ -1,6 +1,7 @@
 # DZ2 — Düzenli denetim düzeltmeleri, 2. dalga: koruma testleri ve kod standardı kuralları
 
-**Durum: sürüm 2 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911 UYGUN DEĞİL, `docs/denetim/2026-11-22-dz2-tasarim.md`).
+**Durum: sürüm 3 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911 UYGUN DEĞİL, sürüm 2 @ d71a1af0 ŞARTLI UYGUN:
+`docs/denetim/2026-11-22-dz2-tasarim.md`, `-dz2-v2-tasarim.md`).
 TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ." TL kararları
 (2026-11-22): (1) pyright `tools/pyright/` (kendi `package.json` + `package-lock.json`; CLAUDE.md dizin düzeni
 güncellenir), (2) kod eylemi yapanın rol adına göre karar vermez; hedef kaydın rol değeri veri olarak yalnızca
@@ -99,9 +100,9 @@ dönüş koşuluyla yazar:
    **§15.9'a kaldırma aşaması:** `apps/ops_api → apps/portal_api` tabanı `(dosya, import)` düzeyinde (bugün 8
    dosyada 26 import satırı); kaldırma `docs/planlar/BS.md` ile, tetikleyici BS'deki gibi "ops-api ayrı imaja ya
    da ağ bölgesine alınırken"; o planın her adımı tabanı küçültür.
-8. **§17 / §7.18 — sahip rolü** (TL kararı bekleyen 2): TL plan onayında karar verirse §7.18'e yazılır; vermezse
-   §17'ye 12. satır olarak açık boşluk girer (etkilediği aşama: DZ2 C1, DZ5 adım 5).
-9. **CLAUDE.md dizin düzeni:** `tools/` satırı (yalnızca TL kararı 1 öneriyle onaylanırsa).
+8. **§7.18 — sahip rolü** (TL kararı 2026-11-22): kod eylemi yapanın rol adına göre karar vermez; hedef kaydın rol
+   değeri veri olarak yalnızca `features/users/roles.ts`'te karşılaştırılır — §7.18'e yazılır.
+9. **CLAUDE.md dizin düzeni:** `tools/` satırı (TL kararı 2026-11-22: `tools/pyright/`).
 
 `hisar_core` dosya başına üçüncü taraf import'u (domain listesinin dayanağı; AST, `sys.stdlib_module_names`
 dışı):
@@ -153,9 +154,18 @@ cırcırdır (düzeltilen ihlalin yorumu "Unused noqa directive" ile kırar; den
 karşılaştırıcısı **reddedildi** (kurallar editörde görünmez, CI'daki `ruff check` dışında kalır, seçili olmayan
 kuralın `noqa`'sı RUF100'le çakışır). Ruff'ın bastırmayla ilgili kuralları (`ruff rule --all`: PGH004, RUF028,
 RUF100, RUF101, RUF103–RUF106) arasında **yeni** `noqa` eklenmesini sınırlayan kural yok; bu yüzden tek küçük
-koruma testi eklenir: `test_ruff_baseline.py`, `DZ2 taban (ADR-094)` gerekçeli `noqa` yorumlarını (dosya,
-kapsayan ad, kural) anahtarıyla sayar ve `ruff_noqa.json`'la tam eşitlik ister (yeni kodda taban yorumu
-yazılamaz; ruff'ın kendi bastırma biçimi aynen kullanılır, sayım yalnızca dosya metninden).
+koruma testi eklenir: `test_ruff_baseline.py`, DZ2'nin seçtiği kural kodlarının (PLR2004, FBT001/002, PLW0603,
+`N*`, BLE001, C901, PLR0915) **bütün bastırma biçimlerini etiketten bağımsız** sayar — satır `# noqa: <kod>`,
+dosya düzeyi `# ruff: noqa: <kod>`, `# ruff: ignore[...]`, `# ruff: file-ignore`, `# ruff: disable` / `enable`
+(ruff 0.16.10 RUF105 / RUF106'nın saydığı biçimler) — anahtar (dosya, kapsayan ad, kural), `ruff_noqa.json`'la
+tam eşitlik; `pyproject.toml` `per-file-ignores`'ta bu kodlar için yalnızca planda yazılı `"tests/**"` girdisi
+bulunabilir (test denetler). `DZ2 taban (ADR-094)` etiketi tabandaki yorumun kaynağını gösteren açıklama olarak
+kalır; etiketsiz yeni bastırma da kırmızıdır.
+
+**Uygulama sırası:** önce `ruff check --select RUF100 --fix` (kullanılmayan `noqa`'lar silinir), sonra
+`--add-noqa` — aksi hâlde `--add-noqa` kullanılmayan yorumlu satıra `RUF100`'ü de bastırma olarak yazar
+(denetmen ölçtü). `--add-noqa` mevcut yorumla birleştirirken gerekçe metnini siler; çakışan tek satır
+(`backend/tests/modules/platform/test_keycloak_realm_access.py:70`) elle korunur.
 
 **Yapılandırma** (`backend/pyproject.toml`):
 - `select`'e: `PLR2004`, `FBT001`, `FBT002`, `PLW0603`, `N`, `BLE`, `C901`, `PLR0915`, `RUF100`.
@@ -189,7 +199,9 @@ yazılamaz; ruff'ın kendi bastırma biçimi aynen kullanılır, sayım yalnızc
   ile loglanan yakalamayı saymıyor), 44 `E402`, 5 `F401`, 4 seçili olmayan kural (`S102`, `E501`, `ANN001/202`,
   `A002`). Bu adımda `ruff check --select RUF100 --fix` ile silinir (davranış değişmez); RUF100 temiz başlar.
 - **Yığın 19:** CI ruff adımı `../infra`'yı da kapsar (`ruff check --config pyproject.toml ../evals ../infra`,
-  `infra/voice-agent` hariç: kendi yapılandırması ve CI adımı var; `infra/watermark` zaten backend yapılandırmasıyla).
+  `infra/voice-agent` hariç: kendi yapılandırması ve CI adımı var; `--config` verildiğinde ruff iç içe yapılandırmayı
+  kullanmadığı için dışlama `extend-exclude = ["../infra/voice-agent"]` ile açıkça yazılır; `infra/watermark` zaten
+  backend yapılandırmasıyla).
   İnfra'nın mevcut kurallardaki 20 ihlali (E501 16, E741, B006, B904, F401) davranışa dokunmamak için aynı
   `--add-noqa` tabanına girer; F401 ruff `--fix` ile silinir.
 - E501 notu: ruff E501, satırı yalnızca eklenen pragma uzatıyorsa saymaz (`ruff rule E501` madde 3); kodu tam 120
@@ -226,8 +238,8 @@ tespit yöntemini değiştirmez.
 
 ### B3. pyright (adım 5) — TL kararı
 
-- **Kurulum (§7.14):** npm paketi `pyright`, tam sürüm `1.1.414`, kilit dosyasıyla. **Önerilen yer (TL kararı
-  bekleyen 1): `tools/pyright/package.json` + `package-lock.json`** (yalnızca bu bağımlılık, `"private": true`).
+- **Kurulum (§7.14):** npm paketi `pyright`, tam sürüm `1.1.414`, kilit dosyasıyla. **Yer (TL kararı
+  2026-11-22): `tools/pyright/package.json` + `package-lock.json`** (yalnızca bu bağımlılık, `"private": true`).
   Gerekçe: Python aracını ön yüzün yaşam döngüsünden ayırır (ön yüz `npm ci`'ı ve Docker derleme aşaması pyright
   indirmez, ön yüz bağımlılık yükseltmesi backend CI'ını etkilemez); backend CI işi `actions/setup-node` (ön yüz
   işindeki sabit sürüm) + `npm ci --prefix ../tools/pyright` + `../tools/pyright/node_modules/.bin/pyright` ile
@@ -236,7 +248,7 @@ tespit yöntemini değiştirmez.
   uygulamasına not, DZ3 planı bu sürümde değişmez.
 - **Yapılandırma** (`backend/pyproject.toml` `[tool.pyright]`): `include = ["hisar_core", "modules", "apps",
   "scripts"]`; `tests`, `migrations` dışarıda (§4.2.10 ürün kodunu hedefler; testlerin sahte ve parametreli yapısı
-  ilk turda gürültü — ileride ayrı karar); `pythonVersion = "3.12"`, `venvPath = "."`, `venv = ".venv"` (CI'da
+  ilk turda gürültü — ileride ayrı karar; bu dışlama §15'e "açık konu" olarak yazılır, adım 1); `pythonVersion = "3.12"`, `venvPath = "."`, `venv = ".venv"` (CI'da
   `uv sync --frozen` ile kurulan ortam); **`typeCheckingMode = "standard"` + `strict = [...]` yol listesi**
   (denetmenin (b) seçeneği); `reportUnnecessaryTypeIgnoreComment = "error"`.
 - **Açılma düzeni:** pyright'ın taban özelliği yok; `strict` yalnızca katılma listesidir (configuration.md).
@@ -271,14 +283,14 @@ gereken yerde `typescript` derleyici API'si (`ts.createSourceFile`; kurulu) — 
 | İzin denetimi yalnızca `can()` / `hasPerm` | ham `includes("platform.` | 11 | DZ5 5 |
 | Elle yazılmış API tipi yasak (§4.1.4) | (a) satır içi tip: `api\.(get\|post\|put\|patch\|delete)<\{`; (b) `api.<fiil><T>`'deki `T` üretilmiş şema takma adı olmalı: `T` yerel `interface` / `type T = {` ise ihlal | (a) 16, (b) 4 ad (`BatchTranscript`, `ChatReply`, `RuleApprover`, `RunSummary`) + `lib/chat/types.ts` | DZ5 5 |
 | `exhaustive-deps` bastırması gerekçeli | regex: `eslint-disable(-next-line)?\s+react-hooks/exhaustive-deps` ardından `--` ile başlayan açıklama yoksa ihlal. eslint 10.11.0 çekirdeğinde açıklama zorunlu kılan kural yok, `eslint-comments` eklentisi kurulu değil (denetmen ölçtü); yeni eklenti eklenmez. Ek olarak çekirdeğin `linterOptions.reportUnusedDisableDirectives: "error"`'ı açılır | 2: `features/assistants/components/playground.tsx:152`, `components/shared/chat/use-chat-run.ts:138` | DZ5 11 |
-| `cn` tek içe aktarma yolu | `cn` yalnızca `"cn"` paketinden (§15.12) | `@/lib/utils` 4 dosya | DZ5 11 |
+| `cn` tek içe aktarma yolu | `cn` yalnızca `"cn"` adından; Vite `resolve.alias` + tsconfig `paths` onu `src/lib/utils.ts`'teki yapılandırılmış `createCn`'e yönlendirir (DZ5 K1-A) | `@/lib/utils` 4 dosya | DZ5 0 |
 
-**Sahip rolü (TL kararı bekleyen 2; §17 boşluğu).** `features/users/roles.ts:24,28` hedef kaydın rolünü
+**Sahip rolü (TL kararı 2026-11-22, §7.18).** `features/users/roles.ts:24,28` hedef kaydın rolünü
 (`r.value !== "owner"`, `target !== "owner"`) karşılaştırıyor; backend aynası `modules/platform/domain/users.py`
-(`Role.OWNER`). `backend/tests/test_permissions.py:101` regex'i bunu yakalamıyor. **Öneri:** aktörün rol adıyla
+(`Role.OWNER`). `backend/tests/test_permissions.py:101` regex'i bunu yakalamıyor. **Karar:** aktörün rol adıyla
 karar yasağı sürer; hedef kaydın rol değeri veri olarak karşılaştırılabilir, ama yalnızca `features/users/roles.ts`'te
 (tek yer, backend aynası); regex `!==|===` ile `"owner"|"admin"|"member"` değişmezine her karşılaştırmayı yakalar,
-izinli tek dosya gerekçesiyle listede. TL karar verene kadar §17 satırı (0.8) ve kural bugünkü haliyle kalır.
+izinli tek dosya gerekçesiyle listede.
 
 ### C2. Ön yüz kod standardı S1–S17 (adım 7)
 
@@ -299,10 +311,10 @@ izinli tek dosya gerekçesiyle listede. TL karar verene kadar §17 satırı (0.8
 - **S17** kopya blok: normalleştirilmiş **8 satırlık** pencere **3 ya da daha çok** yerde (§4.2.7); TSX'te tek
   öznitelik satırları kısa olduğu için pencere backend'in (6) üstünde. Ön ölçüm 8 grup / 28 dosya (6 satırda 36
   grup). Boşaltan DZ5 3 / 9 / 11.
-- **Veri girişi formu (TL kararı bekleyen 3; DZ5 denetim önerisi):** `<form` / `onSubmit=` içerip `useForm`
-  import etmeyen `features/**` / `components/**` / `routes/**` dosyası taban listeli (bugün 18; 18 dosya
-  `useForm` kullanıyor). DZ5 adım 8'in tek alanlı arama ayrımı izin listesine gerekçeyle girer. Öneri: evet (ucuz,
-  14 formluk sapmanın yeniden birikmesini önler).
+- **Veri girişi formu (TL kararı 2026-11-22: eklenir; DZ5 denetim önerisi):** `<form` **öğesi** içerip `useForm`
+  import etmeyen `features/**` / `components/**` / `routes/**` dosyası taban listeli. Alt bileşene `onSubmit=`
+  prop'u geçiren dosya sayılmaz (formun kendisi alt bileşende; DZ5 denetimi 4 dosyada ölçtü); taban sayısı
+  adım 7'de bu tanımla yeniden ölçülür. DZ5 adım 8'in tek alanlı arama ayrımı izin listesine gerekçeyle girer.
 - **TL kararlarının yeni koda bağlanması:**
   - **Saat dilimi:** `Europe/Istanbul` / `ZoneInfo("…")` / `AT TIME ZONE '…'` değişmezi yalnızca ayar
     tanımında (`hisar_core/config.py` `default_timezone`, DZ3 A5) — backend AST + regex, ön yüz regex. Bugün
@@ -330,12 +342,12 @@ adım 1'de yazıldı; burada yalnızca sayılar §15 maddesiyle çelişiyorsa TL
 | Karar | Durum |
 |---|---|
 | Tür denetleyicisi | **karar verildi: pyright** (TL, 2026-11-22); açılma düzeni (b) standart + strict listesi (bu plan) |
-| pyright kurulum yeri | **TL kararı bekliyor** — öneri `tools/pyright/` (B3) |
+| pyright kurulum yeri | **karar verildi:** `tools/pyright/` (TL, 2026-11-22; B3) |
 | Domain / services açık listesi, harness istisnası (pydantic dahil), `apps/` alt katman tablosu, `worker` giriş noktası | plan kararı; anayasa değişikliği ADR-094 (adım 1) |
 | Ruff tabanı | (a) yolu: `select` + `--add-noqa` + RUF100 + taban yorumu sayım testi (B1) |
 | 400 satır sınırı testlere | hayır; §4'e yazılır (0.5), `fakes.py` sözleşme başına bölünür (DZ3 A1) |
-| Sahip rolü karşılaştırması | **TL kararı bekliyor** — öneri C1 |
-| Veri girişi formu kuralı | **TL kararı bekliyor** — öneri evet (C2) |
+| Sahip rolü karşılaştırması | **karar verildi:** C1 (TL, 2026-11-22; §7.18) |
+| Veri girişi formu kuralı | **karar verildi:** eklenir (TL, 2026-11-22; C2) |
 | knip / jscpd | hayır; kendi kısa taramalarımız (S16, S17, backend S7) |
 | Güvenlik taraması | DZ3 adım 9 (C3) |
 
