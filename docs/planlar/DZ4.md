@@ -1,11 +1,11 @@
 # DZ4 — Düzenli denetim düzeltmeleri, 4. dalga: backend kod düzeni (sabitler, tekrar, soyutlama)
 
-**Durum: sürüm 9 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN:
+**Durum: sürüm 10 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN:
 `docs/denetim/2026-11-22-dz4-tasarim.md`, `docs/denetim/2026-11-22-dz4-v2-tasarim.md`; sürüm 3 @ dce8a99a ŞARTLI UYGUN:
 `docs/denetim/2026-11-22-dz4-v3-tasarim.md`; sürüm 4 @ 4d9ad785 UYGUN, `-dz4-v4-tasarim.md`, sürüm 5 @ 8f308a37
 ŞARTLI UYGUN ve sürüm 4 kararını düşürdü: `-dz4-v5-tasarim.md`; sürüm 6 @ d0907573 ve sürüm 7 @ 2c1057ce ŞARTLI UYGUN:
 `-dz4-v6-tasarim.md`, `-dz4-v7-tasarim.md`; sürüm 8 @ 658805a1 ŞARTLI UYGUN: `-dz4-v8-tasarim.md`, bakım penceresi
-mekanizmasının tamamı adım 9'a taşındı, yol a).
+mekanizmasının tamamı adım 9'a taşındı, yol a; sürüm 9 @ d105c835 ŞARTLI UYGUN: `-dz4-v9-tasarim.md`, CI'da tam geçmiş).
 TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ." TL kararları
 (2026-11-22; §H'deki önerilerin hepsi): K1 hata kodu tablosu ve 502/503/504 kuralı önerildiği gibi (browser_disabled
 503 ayrılır, sandbox_unavailable 502, speech_disabled 503 / speech_unavailable 502, sso_url_not_public ayrı,
@@ -458,10 +458,14 @@ parametresine geçer; `limits()` bağlam yöneticisi kalkar.
       - `maintenance-required` değişince `PLAN_MAINTENANCE=1`, değişmeyince 0.
       - `drain-required` değişince ikisi de 1.
       - `--clean`'de atlanır.
-      - Commit sırası koşulu (yukarıda).
+      - Commit sırası koşulu (yukarıda). CI'da ölçülebilmesi için backend pytest işinin checkout adımına
+        `fetch-depth: 0` eklenir (`.github/workflows/`); test sığ klonda (`git rev-parse --is-shallow-repository`
+        → `true`) atlanmaz, hata verir (denetmen DZ4 sürüm 9 kaydı).
     - **Hata dalları:**
       - Durdurmadan önce, boşaltma yokken hata: yalnızca `docker tag <1. maddeden önce okunan kimlik>` çağrılır;
         `dc --profile app stop`, `dc start traefik`, `resume-schedules` çağrılmaz.
+        Bu yolda hiçbir servis kapatılmadığı için `tag_restore` sonunda durum dosyası silinir (sonraki güncelleme
+        `--resume-drain-state` istemez); test dosyanın silindiğini ölçer.
       - Yedek hatası: `docker tag <eski kimlik>` çağrılır, ardından `dc --profile app stop`; `dc start traefik` ve
         `resume-schedules` çağrılmaz; çıkış ≠ 0.
       - Aynı ölçüm "`make up-app` hata verince" dalında da yapılır.
