@@ -1,84 +1,124 @@
-# DZ1 — Düzenli denetim düzeltmeleri, 1. dalga: izleme kör noktaları ve belge / anayasa tutarlılığı
+# DZ1 — Düzenli denetim düzeltmeleri, 1. dalga: avatar hatası, anayasa / belge, izleme kör noktaları
 
-**Durum: TL onaylı (2026-11-22 — "Tüm hepsini düzelt ya baya kod kalitesinde problem oluşmuş"), denetmen tasarım
-kapısı bekliyor.** Kaynak: `docs/denetim/2026-11-22-duzenli-{backend,onyuz,yigin-altyapi}.md` (üçü ŞARTLI UYGUN) ve
-`docs/denetim/2026-11-22-duzenli-kod-standardi-onyuz.md` (yalnızca avatar hatası, adım 0). TL (2026-11-22): "Hepsi uygun" — sıra: önce belge düzeltmeleri + izleme (bu plan), sonra koruma
-testleri (DZ2), sonra güvenlik / sağlamlık (DZ3); test borcu ve kod düzeni ilgili modüle dokunuldukça. Denetmen
-muafiyetinin kalkması da onaylandı (aşağıda A1); bu yüzden bu plan TL onayından sonra **denetmen tasarım kapısından**
-geçer, kod ondan sonra.
+**Durum: sürüm 2 — denetmen şartları işlendi (`docs/denetim/2026-11-22-dz1-tasarim.md`, sürüm 1 @ 10a14aad
+ŞARTLI UYGUN), TL onaylı (2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ."), denetmen tasarım kapısı bekliyor.** Sürüm 1 TL onayı: 2026-11-22 — "Tüm hepsini düzelt ya baya kod kalitesinde
+problem oluşmuş". Kaynak: `docs/denetim/2026-11-22-duzenli-{backend,onyuz,yigin-altyapi}.md` ve
+`-kod-standardi-{backend,onyuz}.md`. Dalgalar: **DZ1** (bu) → DZ2 koruma testleri ve kod standardı kuralları →
+DZ3 güvenlik / sağlamlık → DZ4 backend düzeni → DZ5 ön yüz düzeni. Her bulgunun dalgası §E tablosunda.
 
-Yeni teknoloji yok: node-exporter (GPU sunucusunda zaten yığında, aynı özetle sabit imaj), Alloy / Loki / Prometheus
-yerleşik yetenekleri, OpenBao yapılandırma anahtarı.
+TL kararları (2026-11-22, bu planı etkilemez, DZ2–DZ5'te): tür denetleyicisi pyright; TanStack Table eklenir;
+saat dilimi kurum ayarı + kurulum varsayılanı; CI'da pip-audit + npm audit, Trivy gecelik.
+
+Yeni teknoloji yok: node-exporter (GPU sunucusunda zaten yığında, aynı özetle sabit imaj), Alloy / Loki /
+Prometheus yerleşik yetenekleri, OpenBao ve ClickHouse yapılandırma anahtarları, loguru'nun kendi seçeneği.
 
 ## 0. Canlı hata: avatar görünümleri (adım 0)
 
-`frontend/src/components/shared/assistant-avatar.tsx` ICONS / TONES sözlükleri hâlâ Türkçe anahtarlı
-(kivilcim…, lacivert…); `avatar-presets.json` İngilizce anahtara geçti → 40 hazır avatar 3 görünüme düşüyor.
-Düzeltme: sözlüklerin anahtar tipi `avatar-presets.json`'dan türetilir (`Record<PresetIcon, …>`,
-`Record<PresetTone, …>`; eksik anahtar derlemede hata), sessiz geri düşüş kalkar (bilinmeyen değer yalnızca eski
-kayıt için tek açık varsayılan). Davranış testi: her hazır ayarın simgesi ve tonu birbirinden ayrı çizilir. Seçicide
-tarayıcıda ekran görüntüsüyle doğrulama.
+`frontend/src/components/shared/assistant-avatar.tsx` ICONS / TONES sözlükleri Türkçe anahtarlı (kivilcim…,
+lacivert…); `avatar-presets.json` göç 0077'den beri İngilizce → 40 hazır avatar 3 görünüme düşüyor.
 
-## A. Anayasa ve belge (adım 1)
+- JSON tek kaynak kalır (backend eşlik testi okuyor, `test_avatars_api.py:31`). TypeScript JSON içe aktarımını
+  `as const` daraltmadığı için (TS #32063; denetmen ölçtü) derleme zamanı güvencesi yerine **vitest küme
+  eşitliği**: `Object.keys(ICONS)` = `presets.icons`, `Object.keys(TONES)` = `presets.tones`.
+- Sözlük anahtarları İngilizceye. Alan dışı değer (API tipi `string`, sınırdan gelen bozuk değer) için ayrı
+  sabit yok: mevcut `defaultAvatar(seed)` kullanılır; bu dal testle ölçülür.
+- Davranış testi: her hazır avatarın simge + ton bileşimi ayrı çizilir. Seçicide tarayıcıda ekran görüntüsü.
 
-1. **§10 dönüşüm notu kalkar** (TL kararı): denetmen kapıları ve `docs/denetim/` kaydı yeniden zorunlu; ADR-093
-   (kapıların yeniden açılması, gerekçe: docs/20 aşamaları 2026-10-16'da kapandı, son 30 günde 64 plan / 2 kayıt).
-   `docs/20-donusum-plani.md` durumu "tamamlandı" olur; açık kalan maddeler (§15.9, §15.30, §17.10, §8 "geçişte"
-   satırları) §15 / §17'de zaten kayıtlı, docs/20'den atıf verilir. CLAUDE.md'deki "Dönüşüm dönemi" satırı kalkar.
+## A. Anayasa, belge ve küçük kod artıkları (adım 1)
+
+1. **§10 dönüşüm notu kalkar** (TL kararı, "Hepsi uygun"): denetmen kapıları ve `docs/denetim/` kaydı yeniden
+   zorunlu; ADR-093 (gerekçe: docs/20 aşamaları 2026-10-16'da kapandı, son 30 günde 64 plan / 2 kayıt).
+   `docs/20-donusum-plani.md` durumu "tamamlandı"; açık maddeler §15 / §17'ye atıfla. CLAUDE.md "Dönüşüm dönemi"
+   satırı kalkar. **§10 CI yükümlülüğü:** `.github/scripts/tl_approval.py` genişler — kod commit'i (plan / kayıt
+   dışı dosya değiştiren) iletisinde `Denetim: docs/denetim/<kayıt>.md @ <plan-sha>` satırı taşır; betik kaydın
+   depoda olduğunu, kararın UYGUN olduğunu ve plan SHA'sının atadan geldiğini denetler. Yalnızca bu satırın
+   eklendiği commit'ten sonrası denetlenir (geçmiş yeniden yazılmaz). Betiğin birim testi.
 2. **§7.2** "geçici kullanıcı" → süreç başına kalıcı kullanıcı, parolası kasada döndürülür (ADR-091 eki SR).
 3. **§8 eskimiş satırlar:** Keycloak "geçişte" → yürürlükte (§15.29); SecretBox satırı (LocalCrypto yalnızca
-   kasasız test / CI; §15'e kaldırma koşulu); dnspython 2.9.0, checkpoint-postgres 3.1.3 (kilitle uyum); §2 süreç
-   listesine `litellm-admin`, `watermark`; §15.20 modül sayısı.
-4. **ADR-092 eki:** B6 kaynak kademe sözlüğü istisnası (`hisar_core/resource_access.py`, fe4aa8e8) ve §15.30 taşıma
-   kodu — gerekçe ve geri dönüş koşulu.
-5. **CLAUDE.md** modül listesi (evaluation, voice, marketplace) ve docs/08 alarm tablosu (8 eksik alarm).
+   kasasız test / CI; §15'e kaldırma koşulu); dnspython 2.9.0, checkpoint-postgres 3.1.3; **Gözlem satırı
+   "uygulama ve GPU sunucusunda node-exporter"**; §2 süreç listesine `litellm-admin`, `watermark`; §15.20 modül
+   sayısı.
+4. **ADR-092 eki:** B6 kaynak kademe sözlüğü istisnası (`hisar_core/resource_access.py`, fe4aa8e8) ve §15.30
+   taşıma kodu — gerekçe ve geri dönüş koşulu.
+5. **CLAUDE.md** modül listesi (evaluation, voice, marketplace); docs/08 alarm tablosu (8 eksik alarm).
 6. **SR artığı (kod):** eskimiş yorumlar (`hisar_core/config.py`, `durable.py`, `checkpointer.py`,
    `apps/ops_api/commands/{__init__,limits}.py`, docs/08:443); `dynamic_credentials` → `vault_credentials`
-   (ad artık yanlış); `hisar_core/db.py` bağlantı yeniden denemesi yalnızca kimlik doğrulama reddinde
-   (psycopg `OperationalError` + SQLSTATE 28P01 / ileti) ve `warning` ile loglanır, başka bağlantı hatası olduğu gibi
-   yükselir. Birim testi güncellenir.
+   (3 süreç kökü dahil aynı adımda). `hisar_core/db.py` yeniden denemesi yalnızca `psycopg.OperationalError`
+   (bağlantı kurma hatası) **ve** `creds.reread()` True (parola gerçekten değişti) iken; yeniden deneme `warning`
+   ile loglanır (içerik yok, yalnızca servis adı). SQLSTATE / ileti eşleştirmesi yok (bağlantı hatasında SQLSTATE
+   gelmiyor; denetmen ölçtü). Birim testi: parola değişmediyse hata olduğu gibi yükselir; `OperationalError`
+   dışındaki hata yeniden denenmez; değiştiyse bir kez denenir ve uyarı loglanır.
+7. **Türkçe betik adları (yığın 18):** `infra/host/etkilenen.py` → `affected.py`; `update.sh --tam/--temiz` →
+   `--full/--clean` (docs/08, bellek notu ve TL komutları güncellenir; TL'ye bildirilir);
+   `infra/scripts/hazir-sesler.py` → `preset-voices.py` (`generate`, `select`); `infra/scripts/jira-mcp-dene.py`
+   silinir (deneme betiği, §10 depo dışı). İzlenmeyen `infra/scripts/` içeriği gözden geçirilir: araç olan commit
+   edilir, kalan silinir (silme öncesi TL'ye liste).
 
-## B. İzleme (adım 2–5)
+## B. İzleme (adım 2–6)
 
-2. **Kazınmayan servisler.** `prometheus/targets/app.yml`'e runs-worker:9464, voice-worker:9464 ve compose'da
-   `METRICS_PORT` taşıyan diğer eksikler. `tests/test_compose_hardening.py`: "METRICS_PORT taşıyan her uygulama
-   servisi app.yml'de" testi (bundan sonra unutulamaz). Görev alarmlarının promtool testleri runs-worker
-   etiketiyle. Kazındığı yerelde Prometheus `up{service="runs-worker"}` ile doğrulanır.
-3. **Uygulama sunucusunun diski.** `compose.yml`'e monitoring profilinde node-exporter (GPU'dakiyle aynı imaj +
-   özet; `--path.rootfs=/host`, `/:/host:ro,rslave`, yalnızca `monitoring` ağı, porta host'ta yayın yok,
+2. **Kazınmayan servisler (yığın 1).** `prometheus/targets/app.yml`'e runs-worker:9464, voice-worker:9464,
+   litellm-admin (compose'daki `METRICS_PORT`). voice-agent ve watermark'ın metrik ucu yok: ServiceDown kapsamı
+   için compose healthcheck + cAdvisor konteyner sayısı yeterli mi yerelde bakılır; değilse metrik ucu açmak ayrı
+   plan maddesi olarak TL'ye sorulur (bu adımda yeni uç yazılmaz). `tests/test_compose_hardening.py`:
+   "`METRICS_PORT` taşıyan her uygulama servisi app.yml'de, port eşleşerek" testi. Görev alarmlarının promtool
+   testleri runs-worker etiketiyle. Yerelde `up{service="runs-worker"} == 1`.
+3. **Uygulama sunucusunun diski (yığın 2).** `compose.yml`'e monitoring profilinde node-exporter (GPU'dakiyle
+   aynı imaj + özet; `--path.rootfs=/host`, `/:/host:ro,rslave`, yalnızca `monitoring` ağı, host'ta port yok,
    healthcheck). Prometheus `node` işi; DiskAlmostFull'a uygulama sunucusu için promtool testi. Reddedilen: Alloy
-   `prometheus.exporter.unix` (Alloy konteynerine host kökünü bağlamak gerekir; Alloy zaten Docker API vekiline
-   bağlı, yetkisini büyütmemek için ayrı salt okur exporter).
-4. **Düz metin günlüklerin seviyesi.** Alloy'da JSON aşamasından sonra servis başına `stage.match` + `stage.regex`:
-   postgres (`ERROR|FATAL|PANIC|WARNING|LOG`), gerekirse redis; OpenBao `bao.hcl`'de `log_format = "json"`;
-   voice-agent loguru `serialize=True` (yığındaki kitaplığın kendi seçeneği). Önce yerelde son 24 saatin postgres
-   ERROR satırı sayılır: olağan çalışmada beklenen hata (ör. benzersizlik çakışması) ErrorLogBurst eşiğini aşıyorsa
-   postgres için ayrı eşikli kural (`PostgresErrorBurst`) yazılır, gürültü ErrorLogBurst'e katılmaz. Loki kuralları
-   için örnek satırlı doğrulama (`make alarm-fire` benzeri `make log-alarm-test`, yerel).
-5. **Keycloak alarmları.** Kural 1 (KeycloakAdminEventOutsideFlow): kurum realm'lerinde (`t-*`) portal istemcisinin
-   olağan işlemleri (rol eşleme, grup üyeliği, kurum rolü) hariç; kural yine her yapı değişikliğini ve kurum
-   realm'i dışındaki her işlemi yakalar. Kural 3 (KeycloakUserUpdateBurst): `realm=~"t-.*|hisar"`, realm başına.
-   Günlük satırındaki istemci alanı önce yerel Loki'den doğrulanır (alan yoksa ayrım realm + işlem türüyle yapılır
-   ve plana sapma olarak yazılır). OpenBaoSealed: yerelde kasa kilitlenip (`bao operator seal`, ardından yeniden
-   başlatma ile kendiliğinden açılır) metrik ucunun davranışı ölçülür; kilitliyken seri gelmiyorsa kural
-   `up == 1` iken `absent(vault_core_unsealed)` / `== 0` olur, promtool testi eklenir.
+   `prometheus.exporter.unix` (Alloy'a host kökü bağlamak gerekir; yetkisi büyümesin). Docker Desktop `rslave`'i
+   reddederse yerel kip için not düşülür, sunucu biçimi değişmez.
+4. **Düz metin günlüklerin seviyesi (yığın 10).** Alloy'da servis başına `stage.match`:
+   - **postgres:** `stage.regex` + açık eşleme `LOG`→info, `WARNING`→warn, `ERROR|FATAL|PANIC`→error. Hazır çözüm
+     notu: Postgres `log_destination='jsonlog'` `logging_collector` ister ve dosyaya yazar, Docker stdout'una
+     yazmaz; bu yüzden regex gerekçeli.
+   - **redis:** satır biçimi `pid:rol tarih <işaret>` (`.` debug, `-` verbose, `*` notice, `#` warning) →
+     `stage.regex` + eşleme (`#`→warn, diğerleri info).
+   - **clickhouse:** yerleşik JSON biçimi (`<logger><formatting><type>json</type>`) açılır, ortak JSON aşaması
+     okur; alan adı yerelde örnek satırla doğrulanır.
+   - **rustfs:** önce yerelde örnek satır alınır; JSON seçeneği varsa o, yoksa seviye sözcüğü için `stage.regex`.
+     Hiçbiri seviye taşımıyorsa gerekçeyle kapsam dışı yazılır (plana sapma notu).
+   - **OpenBao:** `bao.hcl`'de `log_format = "json"` (resmî yapılandırma anahtarı).
+   - **voice-agent:** loguru `serialize=True`, **`diagnose=False`** (hata izinde yerel değişken basılmaz, §7.7);
+     Alloy'da `{service="voice-agent"}` için `level = "record.level.name"`.
+   - Şablonun `panic` / `log` değerlerini de normalize ettiği doğrulanır. Önce yerelde son 24 saatin postgres
+     ERROR sayısı: olağan hata ErrorLogBurst eşiğini aşıyorsa ayrı eşikli `PostgresErrorBurst`. Loki kuralları
+     için örnek satırlı yerel doğrulama (`make log-alarm-test`) ve **CI'da sözdizimi denetimi** (Loki imajıyla
+     `-verify-config`; yeni araç yok).
+5. **Keycloak alarmları (yığın 3).** Kural 1: kurum realm'lerinde (`t-*`) portal istemcisinin olağan işlemleri
+   (rol eşleme, grup üyeliği, kurum rolü) hariç; yapı değişikliği ve kurum realm'i dışındaki her işlem yine
+   yakalanır. Muafiyetin karşılığı olarak **portal istemcisi rol / grup eşleme patlaması** eşikli kuralı (istemci
+   sırrı çalınırsa sessiz kalmasın). Kural 3: `realm=~"t-.*|hisar"`, realm başına. İstemci alanı önce yerel
+   Loki'den doğrulanır (yoksa realm + işlem türüyle, sapma notu). **OpenBaoSealed (yığın 15):** yerelde
+   `bao operator seal` (static seal yeniden başlatmada kendiliğinden açar) ile metrik ucu ölçülür; kilitliyken seri
+   gelmiyorsa kural `up == 1` iken `absent(vault_core_unsealed)` / `== 0` olur, promtool testi.
+6. **GPU sunucusundaki Alloy (yığın 11).** `compose.gpu.yml` Alloy'a healthcheck ve kazıma hedefi (GPU Prometheus
+   hedefleri); ServiceDown kapsamına girer. promtool testi.
 
-## C. Kapsam dışı (sonraki dalgalar)
+## C. Kapsam dışı
 
-DZ2 koruma testleri (backend süreç taraması, açık liste domain kuralı, services→adapters, apps/ B2, ports/*,
-taban listesi import düzeyi; ön yüz ince rota, fetch, tek tuş). DZ3 güvenlik / sağlamlık (bağlantı saga +
-idempotency, kira yaşam sinyali, çıkışta taslak temizliği, CSV formül, onaylayıcı seçici hata durumu, CI güvenlik
-taraması, voice-agent / watermark sırları kasaya). Kod standardı ek denetimi (sabitler, adlandırma, soyutlama,
-yeniden kullanım) sonucu ayrı plan.
-
-**TL kararı bekleyenler (bu planı etkilemez, ilgili dalgada sorulur):** tür denetleyicisi (mypy / pyright),
-TanStack Table (ekle / §8'den çıkar), saat dilimi kaynağı (kurum / kurulum ayarı), domain katmanı kuralının
-genişletilmesi, 400 satır sınırının test dosyalarına uygulanması.
+DZ2–DZ5 planları ayrı dosyalarda (`docs/planlar/DZ2.md` … `DZ5.md`); her bulgunun yeri §E.
 
 ## D. Doğrulama
 
-Adım başı commit. ruff (backend + evals), pytest (pipefail), `make alarm-test` (promtool), Loki kural örnek testi;
-yerelde `make up-mon` ile Prometheus hedefleri (`up`) ve bir sentetik postgres hatasıyla ErrorLogBurst /
-PostgresErrorBurst tetiklenmesi; Keycloak kuralı yerelde bir rol atamasıyla (alarm yok) ve bir yapı değişikliğiyle
-(alarm var). Teslimde denetmen teslim kapısı. Sunucuya geçiş: `update.sh --tam` (monitoring profili + node-exporter);
-kasa yapılandırma değişikliği (log_format) OpenBao'nun yeniden başlatılmasını ister — kök gerekmez.
+Adım başı commit; kod commit'lerinde §A1'deki `Denetim:` satırı.
+- backend: `uv run ruff check . ../evals`, `API_SECRETS_KEY= uv run pytest -q` (pipefail); adıyla
+  `tests/test_compose_hardening.py`, `test_images_pinned.py`, `test_openbao_config.py`, `tests/core/test_db_credentials.py`.
+- ön yüz: `prettier --check src e2e`, `npx tsc -b --noEmit`, `eslint src --quiet`, `npx vitest run`
+  (`src/architecture.test.ts` dahil); avatar seçicisi tarayıcıda ekran görüntüsü.
+- voice-agent: ruff + pytest.
+- `.github/scripts/tl_approval.py` birim testi; `python3 .github/scripts/tl_approval.py origin/main HEAD`.
+- izleme: `make alarm-test` (promtool), `make log-alarm-test`, Loki `-verify-config`; yerelde `make up-mon` ile
+  `up` hedefleri, sentetik postgres hatasıyla ErrorLogBurst / PostgresErrorBurst, Keycloak'ta rol ataması (alarm
+  yok) ve yapı değişikliği (alarm var), kasa kilitleme tatbikatı.
+- Teslimde denetmen teslim kapısı. Sunucu: `update.sh --full` (monitoring profili + node-exporter); OpenBao
+  `log_format` yeniden başlatma ister, kök gerekmez; GPU sunucusunda `make gpu-up`.
+
+## E. Bulgu → dalga tablosu
+
+| Kayıt | Bulgu → dalga / adım |
+|---|---|
+| backend (genel) | 1→DZ2 A1 · 2→DZ2 A2 + DZ4 10 · 3→DZ3 1 · 4→DZ3 5 · 5→DZ2 A3 + DZ4 10 · 6→DZ2 A4 · 7→DZ4 10 · 8→DZ2 B + DZ4 11 · 9→DZ3 2 · 10→DZ3 3 · 11→DZ3 4 · 12→DZ2 B (RUF100) · 13→DZ1 A6 (db.py) + DZ3 5 (soket / egress_proxy `OSError`, test_logging) · 14→DZ1 A6 · 15→DZ4 10 · 16→DZ2 A5 · notlar: §7.2→DZ1 A2; 400 satır→DZ2 E; harness LangChain istisnası→DZ2 A6; conversations / studio test oranı→DZ3 1; §15.30→DZ1 A4; `create_app`→DZ4 10 |
+| ön yüz (genel) | 1→DZ5 5 · 2→DZ5 7 · 3→DZ5 8 · 4→DZ3 7 · 5→DZ2 C + DZ5 11 · 6→DZ5 7 · 7→DZ5 5 · 8→DZ5 10 · 9→DZ5 6 · 10→DZ3 6 · 11→DZ5 4 · 12→DZ3 6 + DZ5 3 · 13→DZ5 7 · 14→DZ5 7 · 15→DZ5 11 · 16→DZ5 11 · 17→DZ2 C · 18→DZ3 6 · 19→DZ5 5 · notlar: oturum taslakları→DZ3 6; `mutateAsync` + boş catch, `cn`, `useEffectEvent`, bağımlılıksız `useEffect`, e2e sabit bekleme, `index.css:272`, Vitest havuzu→DZ5 11 |
+| yığın-altyapı | 1→DZ1 B2 · 2→DZ1 B3 · 3→DZ1 B5 · 4→DZ2 A1 · 5→DZ1 A1 · 6, 7, 8→DZ3 8 · 9→DZ1 A2 · 10→DZ1 B4 · 11→DZ1 B6 · 12→DZ1 A4 · 13→DZ3 9 · 14→DZ3 D · 15→DZ1 B5 · 16→DZ1 A5 · 17→DZ1 A3 · 18→DZ1 A7 · 19→DZ2 B · 20→DZ1 A5 · notlar: geçişli bağımlılıklar, tek Python özeti→DZ3 8; LocalCrypto→DZ3 5; izlenmeyen `infra/scripts`→DZ1 A7; Loki CI→DZ1 B4 |
+| kod standardı backend | 1→DZ4 1 · 2→DZ4 2 · 3→DZ4 3 · 4→DZ4 4 · 5→DZ4 5 · 6→DZ4 6 · 7→DZ4 7 · 8→DZ4 8 · 9→DZ4 9 · 10→DZ4 6 · 11, 12→DZ4 10 · 13→DZ4 11 · S1–S12→DZ2 B · sayfalama notu→DZ4 4 (ortak `Page` şeması değerlendirmesi) |
+| kod standardı ön yüz | 1→DZ1 0 · 2→DZ5 1 · 3→DZ5 2 · 4→DZ5 3 · 5→DZ5 4 · 6→DZ5 5 · 7, 8, 9→DZ5 6 · 10, 11→DZ5 9 · 12, 13, 14→DZ5 11 · 15→DZ5 2 · S1–S17→DZ2 C |
