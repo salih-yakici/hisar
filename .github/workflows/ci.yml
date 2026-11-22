@@ -83,6 +83,7 @@ jobs:
 
   # Bağımlılık zafiyetleri (DZ3 C9, ADR-079): pip-audit üç kilitte (önem süzgeci yok, her bulgu kırmızı; istisna
   # infra/security/pip-audit-ignore.txt, gerekçe + bitiş tarihi), npm audit üretim bağımlılıklarında HIGH ve üstü.
+  # Trivy (imaj, kilit) gecelik: security-nightly.yml
   security:
     name: Güvenlik taraması (pip-audit, npm audit)
     runs-on: ubuntu-24.04

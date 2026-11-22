@@ -1,5 +1,5 @@
 """DZ3 C9: pip-audit istisnaları depoda gerekçe ve bitiş tarihiyle; bitiş tarihi geçmiş, gerekçesiz ya da biçimsiz
-satır kırmızı. CI işi betiği (infra/security/pip-audit.sh) üç kilitle çağırır; npm audit aynı işte."""
+satır kırmızı. CI işi ve scan.sh aynı betiği (infra/security/pip-audit.sh) üç kilitle çağırır."""
 import datetime as dt
 import importlib.util
 import sys
@@ -36,6 +36,24 @@ def test_expired_and_malformed_lines_are_caught():
 def test_ci_audits_three_locks_and_npm_with_the_shared_script():
     script = (INFRA_DIR / "security" / "pip-audit.sh").read_text(encoding="utf-8")
     assert "for project in backend infra/voice-agent infra/watermark" in script and "pip_audit_ignore.py" in script
+    assert "infra/security/pip-audit.sh" in (INFRA_DIR / "security" / "scan.sh").read_text(encoding="utf-8")
     ci = yaml.safe_load((INFRA_DIR.parent / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
     steps = " ".join(str(s.get("run", "")) for s in ci["jobs"]["security"]["steps"])
     assert "infra/security/pip-audit.sh" in steps and "npm audit --omit=dev --audit-level=high" in steps
+
+
+def test_nightly_trivy_covers_images_locks_and_own_builds():
+    """C9: gecelik Trivy zamanlanmış; scan.sh ile aynı özetli imaj; HIGH / CRITICAL'de kırmızı; beş kilit ve gece
+    derlenen watermark + sandbox imajları kapsamda."""
+    text = (INFRA_DIR.parent / ".github" / "workflows" / "security-nightly.yml").read_text(encoding="utf-8")
+    flow = yaml.safe_load(text)
+    assert flow[True]["schedule"] and "workflow_dispatch" in flow[True]          # YAML 1.1: `on` anahtarı True
+    scan = (INFRA_DIR / "security" / "scan.sh").read_text(encoding="utf-8")
+    trivy = flow["env"]["TRIVY"]
+    assert f"TRIVY={trivy}" in scan and "@sha256:" in trivy
+    assert "--severity HIGH,CRITICAL --exit-code 1" in flow["env"]["TRIVY_ARGS"]
+    for lock in ("backend/uv.lock", "infra/voice-agent/uv.lock", "infra/watermark/uv.lock",
+                 "frontend/package-lock.json", "tools/pyright/package-lock.json"):
+        assert lock in text, lock
+    for image in ("hisar-watermark:1", "hisar-sandbox:2", "hisar-sandbox-browser:1"):
+        assert image in text, image

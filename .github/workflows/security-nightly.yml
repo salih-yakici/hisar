@@ -1,0 +1,77 @@
+# Gecelik güvenlik taraması (DZ3 C9, ADR-079): Trivy, yalnızca HIGH / CRITICAL; bulgu varsa iş kırmızı. Başarısız
+# zamanlanmış iş GitHub'ın kendi bildirimiyle (iş akışını son değiştirene e-posta) duyurulur. Her push'ta koşan
+# pip-audit + npm audit ci.yml › security'de. Kaynak kodu dışarı gitmez: Trivy yalnızca açık zafiyet veritabanını indirir.
+# Kapsam: compose.yml + compose.gpu.yml'deki dış imajlar (özetle), üç uv.lock ve iki package-lock.json, gece derlenen
+# watermark ve sandbox imajları. voice-agent imajı (torch'lu, büyük) kilit taramasıyla kapsanır; vLLM model imajları
+# (compose.gpu.models.yml, onlarca GB) runner diskine sığmaz: kapsam dışı (özetle sabit; yükseltmede taranır, docs/08).
+name: Gecelik güvenlik taraması
+
+on:
+  schedule:
+    - cron: "30 1 * * *"          # 04:30 TSİ
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TRIVY: aquasec/trivy:0.75.0@sha256:af6acf9a6b85dfe389a1941505c0ce9efef52a4719635e1a962f022a3d855daa
+  TRIVY_ARGS: --quiet --scanners vuln --severity HIGH,CRITICAL --exit-code 1
+
+jobs:
+  locks:
+    name: Kilit dosyaları (trivy fs)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: trivy fs (uv.lock ×3, package-lock.json ×2)
+        run: |
+          rc=0
+          for f in backend/uv.lock infra/voice-agent/uv.lock infra/watermark/uv.lock frontend/package-lock.json \
+                   tools/pyright/package-lock.json; do
+            echo ">> $f"
+            docker run --rm -v "$PWD:/src:ro" -v trivy-cache:/root/.cache "$TRIVY" fs $TRIVY_ARGS "/src/$f" || rc=1
+          done
+          exit $rc
+
+  images:
+    name: Dış imajlar (trivy image)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Düzeltmesi olmayan taban paketi bulgusu eyleme dönüşmez (--ignore-unfixed); kendi imajlarımız ayrı işte
+      - name: trivy image (compose.yml, compose.gpu.yml)
+        working-directory: infra
+        run: |
+          images=$( { docker compose --env-file .env.example -f compose.yml --profile '*' config --images
+                      DOCKER_GID=999 VLLM_API_KEY=ci docker compose --env-file .env.gpu.example -f compose.gpu.yml config --images
+                    } | grep -v '^hisar-' | sort -u)
+          rc=0
+          for img in $images; do
+            echo ">> $img"
+            docker run --rm -v trivy-cache:/root/.cache "$TRIVY" image $TRIVY_ARGS --ignore-unfixed "$img" || rc=1
+          done
+          exit $rc
+
+  own-images:
+    name: Kendi imajlarımız (watermark, sandbox)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Derle (compose tanımlarıyla)
+        working-directory: infra
+        run: |
+          docker compose --env-file .env.example -f compose.yml --profile app build watermark
+          docker compose --env-file .env.example -f compose.yml --profile build build sandbox-image sandbox-browser-image
+      - name: trivy image
+        run: |
+          rc=0
+          for img in hisar-watermark:1 hisar-sandbox:2 hisar-sandbox-browser:1; do
+            echo ">> $img"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro -v trivy-cache:/root/.cache "$TRIVY" image \
+              $TRIVY_ARGS --ignore-unfixed "$img" || rc=1
+          done
+          exit $rc

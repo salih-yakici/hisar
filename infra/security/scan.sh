@@ -3,6 +3,9 @@
 # evals/reports/guvenlik/<tarih>/ altına (commit edilmez). Araçlar sabit sürüm + özet (en az iki haftalık).
 # Kaynak kodu dışarı gitmez: Semgrep yalnızca yerel kurallarla ve telemetri kapalı; Trivy yalnızca açık zafiyet
 # veritabanını indirir. .env taranmaz (sırlar check-env'in işi).
+# Sürekli tarama (DZ3 C9): pip-audit (üç kilit, aynı betik) + npm audit her push'ta (ci.yml › security), Trivy gecelik
+# (security-nightly.yml: dış imajlar, kilitler, watermark ve sandbox imajları; HIGH / CRITICAL). Bu betik tam raporu
+# elle üretir; Semgrep yalnızca burada (CI'da yok, TL 2026-11-22).
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 ROOT=$PWD
@@ -14,11 +17,9 @@ CACHE=hisar-trivy-cache
 rc=0
 step() { echo ">> $1"; }
 
-step "pip-audit (backend/uv.lock)"
-(cd backend && uv export --frozen --no-hashes --all-groups --no-emit-project -q > "$OUT/requirements.txt" &&
- uv run --frozen pip-audit -r "$OUT/requirements.txt" --no-deps --disable-pip -f json -o "$OUT/pip-audit.json") \
-  || rc=1
-step "npm audit (frontend)"
+step "pip-audit (backend, voice-agent, watermark; istisnalar infra/security/pip-audit-ignore.txt)"
+infra/security/pip-audit.sh "$OUT" || rc=1
+step "npm audit (frontend; CI eşiği: --omit=dev --audit-level=high)"
 (cd frontend && npm audit --json > "$OUT/npm-audit.json"; npm audit --omit=dev --json > "$OUT/npm-audit-prod.json") \
   || true      # bulgu varken sıfırdan farklı döner; sonuç JSON'da
 

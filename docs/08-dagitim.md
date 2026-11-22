@@ -600,6 +600,7 @@ sonra kod dağıt, sonra eski sütunu kaldır).
 | Ayrı servisler | `infra/voice-agent` kendi ruff + pytest'i; `infra/watermark` ruff (backend yapılandırmasıyla) |
 | Ön yüz denetimleri | `npm ci`; API tipleri `openapi.json` ile aynı; `tsc -b --noEmit`; eslint; `prettier --check src e2e`; `vitest run` |
 | Altyapı yapılandırması | compose dosyaları örnek ortamla; sunucu betikleri (shellcheck); alarm kuralları (promtool) |
+| Güvenlik taraması (DZ3 C9) | `infra/security/pip-audit.sh`: üç kilit (backend, voice-agent, watermark), her bulguda kırmızı; `npm audit --omit=dev --audit-level=high` (ön yüz) |
 
 **Ruff kapsamı (DZ2, yığın 19):** `ruff check .` (backend) ve `ruff check --config pyproject.toml ../evals ../infra`.
 `--config` verilince ruff iç içe yapılandırmayı okumadığı için `infra/voice-agent` `extend-exclude` ile açıkça
@@ -613,6 +614,22 @@ tam eşitlik ve izin tavanı denetler.
 araç ya da yapılandırma hatası: kırmızı). Tabanlar `backend/tests/baselines/`: `pyright_errors.json` (dosya →
 kapsayan ad [kural] → sayı), `pyright_standard.json` (standart kipteki eski dosyalar; yeni dosya `[tool.pyright]`
 `strict` listesinde olmalı), `type_ignore.json`. Yapılandırma `backend/pyproject.toml` `[tool.pyright]`.
+
+**Güvenlik taraması (DZ3 C9, ADR-079).** pip-audit önem süzgeci tanımaz: her bulgu işi kırar. pip-audit `uv.lock`
+okumadığı için betik kilidi `uv export` ile sabit sürüm listesine çevirir (`--no-deps --disable-pip`; pip-audit backend
+kilidinin geliştirme grubundan). Düzeltme kurulamıyorsa (ör. düzeltilmiş sürüm iki haftalık değil, §7.14) bulgu
+`infra/security/pip-audit-ignore.txt`'e kimlik, bitiş tarihi ve gerekçeyle yazılır (`--ignore-vuln`); bitiş tarihi
+geçen satır `tests/test_pip_audit_ignore.py`'yi ve taramayı kırar (uzatmak TL kararı). npm audit üretim
+bağımlılıklarında HIGH ve üstünde kırar.
+**Gecelik Trivy** (`.github/workflows/security-nightly.yml`, 04:30 TSİ ve elle): Trivy 0.75.0 (özetle), yalnızca HIGH /
+CRITICAL, bulguda iş kırmızı; başarısız zamanlanmış iş GitHub bildirimiyle (iş akışını son değiştirene e-posta)
+duyurulur. Kapsam: `compose.yml` ve `compose.gpu.yml`'deki dış imajlar (özetiyle, `--ignore-unfixed`); `trivy fs` ile
+üç `uv.lock`, `frontend/package-lock.json` ve `tools/pyright/package-lock.json`; gece derlenen `hisar-watermark`,
+`hisar-sandbox`, `hisar-sandbox-browser`. voice-agent imajı (torch'lu) kilit taramasıyla kapsanır; vLLM model
+imajları (`compose.gpu.models.yml`, onlarca GB) runner diskine sığmaz, gecelik kapsamın dışında (özetle sabit;
+yükseltmede yayın notu ve taramayla). Semgrep
+CI'da yok (TL 2026-11-22); `make security-scan` (`infra/security/scan.sh`) tam raporu elle üretir, pip-audit adımı
+aynı betikle.
 
 **Süre (yerel ölçüm, 2026-11-23):** `test_type_checking.py` ~10 sn (pyright tam tarama); backend mimari ve kod
 standardı testleri (`test_architecture`, `test_modules`, `test_code_standard`, `test_ruff_baseline`) ~17 sn; ön yüz
