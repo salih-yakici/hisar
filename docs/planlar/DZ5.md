@@ -1,8 +1,9 @@
 # DZ5 — Düzenli denetim düzeltmeleri, 5. dalga: ön yüz kod düzeni (token, paylaşılan bileşen, tip, tekrar)
 
-**Durum: sürüm 5 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN;
+**Durum: sürüm 6 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN;
 `docs/denetim/2026-11-22-dz5-tasarim.md`, `docs/denetim/2026-11-22-dz5-v2-tasarim.md`; sürüm 3 @ acad9a07 ve sürüm 4 @
-e590580a ŞARTLI UYGUN: `-dz5-v3-tasarim.md`, `-dz5-v4-tasarim.md`). TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ." TL kararları
+e590580a ŞARTLI UYGUN: `-dz5-v3-tasarim.md`, `-dz5-v4-tasarim.md`; sürüm 5 @ 8f308a37 UYGUN, ardından DZ4 sürüm 5
+kaydına göre Traefik gerekçesi düzeltildi ve boşaltmanın pencereyi açtığı yazıldı). TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ." TL kararları
 (2026-11-22): Türkçe depolama anahtarları ve URL değerleri için geçiş kodu yazılmaz, bir kez sıfırlanır (tema / dil
 tercihi bir kez varsayılana döner, eski URL varsayılan sekmeye düşer; §15 kaydı gerekmez, docs/10'a not);
 `@tanstack/react-table` eklenir. TL kararları (2026-11-22, ikinci tur): K1 `cn` için Vite
@@ -389,9 +390,11 @@ Yeni bağımlılık: yalnızca `@tanstack/react-table` **9.3.1** (TL 2026-11-22 
         `update.sh --maintenance` aynı adımı elle zorlar; `--clean`'de atlanır (veri zaten sıfırdan). 12a-2'nin
         commit'i bu dosyayı değiştirir.
       - `update.sh` içindeki yer (denetmen sürüm 4 kaydı): Plan → Yedek (pencere dışı, ek güvence olarak kalır) →
-        Traefik üretim ayarı → Çekirdek (`make up`; Traefik profilsiz çekirdek servisi olduğu için pencere bundan
-        **sonra** açılır, yoksa `make up` Traefik'i göçten önce yeniden başlatırdı) → (DZ4 boşaltması, varsa) →
-        **Bakım penceresi** → `db-service-roles` + `migrate` → `bao-bootstrap` → `make up-app` → Traefik açılır →
+        Traefik üretim ayarı → Çekirdek (`make up`; pencere bundan sonra, göçten önce açılır. Not: `traefik`
+        `profiles: [app]` taşır, `make up` onu başlatmaz; Traefik'i yeniden başlatan `make up-app`'tir ve pencerede
+        bütün uygulama servisleri durdurulduğu için Traefik açıldığında yalnızca yeni kod vardır — denetmen DZ4
+        sürüm 5 kaydı) → (DZ4 boşaltması, varsa; `PLAN_DRAIN=1` her zaman bu
+        pencereyi de açar) → **Bakım penceresi** → `db-service-roles` + `migrate` → `bao-bootstrap` → `make up-app` → Traefik açılır →
         (boşaltma varsa) zamanlamalar sürdürülür. Normal "Uygulama" adımı bakım yolunda ayrıca çalışmaz.
       - Adımlar, `PLAN_MAINTENANCE=1` iken:
         1. Yeni uygulama imajları ve sandbox imajı eski kod çalışırken derlenir (`dc --profile app build`,

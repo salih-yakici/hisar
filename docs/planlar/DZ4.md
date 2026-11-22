@@ -1,9 +1,9 @@
 # DZ4 — Düzenli denetim düzeltmeleri, 4. dalga: backend kod düzeni (sabitler, tekrar, soyutlama)
 
-**Durum: sürüm 5 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN:
+**Durum: sürüm 6 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN:
 `docs/denetim/2026-11-22-dz4-tasarim.md`, `docs/denetim/2026-11-22-dz4-v2-tasarim.md`; sürüm 3 @ dce8a99a ŞARTLI UYGUN:
-`docs/denetim/2026-11-22-dz4-v3-tasarim.md`; sürüm 4 @ 4d9ad785 UYGUN, `-dz4-v4-tasarim.md`, ardından DZ5
-sürüm 4 kaydının önerisiyle boşaltmanın `update.sh` içindeki yeri düzeltildi).
+`docs/denetim/2026-11-22-dz4-v3-tasarim.md`; sürüm 4 @ 4d9ad785 UYGUN, `-dz4-v4-tasarim.md`, sürüm 5 @ 8f308a37
+ŞARTLI UYGUN ve sürüm 4 kararını düşürdü: `-dz4-v5-tasarim.md`).
 TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ." TL kararları
 (2026-11-22; §H'deki önerilerin hepsi): K1 hata kodu tablosu ve 502/503/504 kuralı önerildiği gibi (browser_disabled
 503 ayrılır, sandbox_unavailable 502, speech_disabled 503 / speech_unavailable 502, sso_url_not_public ayrı,
@@ -325,14 +325,19 @@ parametresine geçer; `limits()` bağlam yöneticisi kalkar.
      gerekçe) değiştiyse `PLAN_DRAIN=1` verir. `update.sh --drain` aynı adımı elle zorlar; `--clean`'de atlanır
      (veri silinir). Adım 9'un commit'i bu dosyayı değiştirir.
   2. `update.sh` **"Çekirdek"ten (`make up`) sonra ve "Veritabanı göçleri"nden önce**, hiçbir **çalışan** uygulama
-     konteyneri değişmeden "Kuyruk boşaltma" adımını çalıştırır. Gerekçe (DZ5 sürüm 4 kaydı önerisi): `traefik`
-     profilsiz çekirdek servisidir ve `make up` (`$(COMPOSE) up -d`) durdurulmuş Traefik'i yeniden başlatır;
-     boşaltma "Çekirdek"ten önce olsaydı dış giriş göçten ve yeni koddan önce yeniden açılır, eski kod yeni iş
-     kabul ederdi. "Yedek" (pencere dışı) bugünkü yerinde kalır. Sıra: Plan → Yedek → Traefik üretim ayarı →
-     Çekirdek → **Kuyruk boşaltma** → (DZ5 12a-1 bakım penceresi, varsa) → `db-service-roles` + `migrate` →
-     `bao-bootstrap` → `make up-app` → Traefik açılır → zamanlamalar sürdürülür. `test_update_plan.py` sahte
-     `dc` / `make` çağrı günlüğüyle ölçer: `dc stop traefik` ile güncelleme sonu arasında `dc start traefik` ya da
-     `make up` yok (başarılı yolda).
+     konteyneri değişmeden "Kuyruk boşaltma" adımını çalıştırır (gerekçe: göçten önce). `traefik` `profiles: [app]`
+     taşır ve `depends_on` yalnızca `portal`, `portal-api`, `ops-api`'dir; `make up-app` durdurulmuş Traefik'i de
+     başlatır ve bu, agent-service / rag-service / voice-service / voice-agent'ın eski konteynerleri yenilenmeden dış
+     girişi açabilir (denetmen DZ4 sürüm 5 kaydı). Bu yüzden **`PLAN_DRAIN=1` iken açılış her zaman DZ5 12a-1'in
+     bakım penceresinden geçer** (`PLAN_DRAIN=1` → `PLAN_MAINTENANCE=1` kabul edilir): boşaltmadan sonra
+     `dc --profile app stop` → pencere içinde yedek → `db-service-roles` + `migrate` → `bao-bootstrap` →
+     `make up-app` (eski uygulama konteyneri kalmadığından Traefik başladığında yalnızca yeni kod vardır) →
+     zamanlamalar sürdürülür. Sıra: Plan → Yedek → Traefik üretim ayarı → Çekirdek → **Kuyruk boşaltma** →
+     **Bakım penceresi** → göçler → kasa → `make up-app` → zamanlamalar. Boşaltma sırasında biten işlerin sonuçları
+     pencere içindeki yedekte bulunur. `test_update_plan.py` sahte `dc` / `make` çağrı günlüğüyle ölçer:
+     `PLAN_DRAIN=1` yolunda `make up-app`'ten önce `dc --profile app stop` var; Traefik'i başlatan ilk çağrı
+     (`make up-app` dahil) uygulama servisleri durdurulduktan sonra; `dc stop traefik` ile `make up-app` arasında
+     `dc start traefik` ya da `make up` yok.
      - **Komut yeni imajdan koşar (v2 bulgu 1-a, tek sunucu güncellemesi):** çalışan ops-api eski koddur ve
        `jobs drain`'i tanımaz. Bu yüzden önce yalnızca backend imajı kurulur (`dc build ops-api` →
        `hisar-backend:local`). Çalışan konteynerler yeniden yaratılmadığı için eski imaj kimliğiyle çalışmayı
