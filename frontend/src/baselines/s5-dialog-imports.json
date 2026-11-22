@@ -1,0 +1,99 @@
+{
+  "components/shared/chat/conversation-bar.tsx": {
+    "<module> @/components/ui/alert-dialog": 1,
+    "<module> @/components/ui/sheet": 1
+  },
+  "components/shared/playground/layout.tsx": {
+    "<module> @/components/ui/sheet": 1
+  },
+  "components/shared/playground/run-details.tsx": {
+    "<module> @/components/ui/sheet": 1
+  },
+  "features/access/components/delete-role-dialog.tsx": {
+    "<module> @/components/ui/alert-dialog": 1
+  },
+  "features/access/components/group-dialogs.tsx": {
+    "<module> @/components/ui/alert-dialog": 1
+  },
+  "features/api-keys/components/delete-key-dialog.tsx": {
+    "<module> @/components/ui/alert-dialog": 1
+  },
+  "features/assistants/components/archive-controls.tsx": {
+    "<module> @/components/ui/alert-dialog": 1
+  },
+  "features/assistants/components/template-picker.tsx": {
+    "<module> @/components/ui/sheet": 1
+  },
+  "features/collections/components/collection-archive.tsx": {
+    "<module> @/components/ui/alert-dialog": 1
+  },
+  "features/collections/components/delete-document-dialog.tsx": {
+    "<module> @/components/ui/alert-dialog": 1
+  },
+  "features/collections/components/document-viewer.tsx": {
+    "<module> @/components/ui/sheet": 1
+  },
+  "features/collections/components/trash-panel.tsx": {
+    "<module> @/components/ui/alert-dialog": 1
+  },
+  "features/conversations/components/chat-home.tsx": {
+    "<module> @/components/ui/sheet": 1
+  },
+  "features/conversations/components/conversation-list.tsx": {
+    "<module> @/components/ui/alert-dialog": 1
+  },
+  "features/guardrails/components/guardrail-summary.tsx": {
+    "<module> @/components/ui/sheet": 1
+  },
+  "features/mcp/components/mcp-panel/catalog.tsx": {
+    "<module> @/components/ui/sheet": 1
+  },
+  "features/mcp/components/mcp-panel/connections.tsx": {
+    "<module> @/components/ui/alert-dialog": 1
+  },
+  "features/mcp/components/tool-rules/rule-row.tsx": {
+    "<module> @/components/ui/alert-dialog": 1
+  },
+  "features/memory/components/my-memory.tsx": {
+    "<module> @/components/ui/alert-dialog": 1
+  },
+  "features/ops/components/applications-panel.tsx": {
+    "<module> @/components/ui/alert-dialog": 1
+  },
+  "features/ops/components/reason-dialog.tsx": {
+    "<module> @/components/ui/alert-dialog": 1
+  },
+  "features/ops/components/sso-panel.tsx": {
+    "<module> @/components/ui/alert-dialog": 1
+  },
+  "features/ops/components/tenant-detail.tsx": {
+    "<module> @/components/ui/alert-dialog": 1
+  },
+  "features/sandbox/components/internet-mode.tsx": {
+    "<module> @/components/ui/alert-dialog": 1
+  },
+  "features/skills/components/skill-editor/usage.tsx": {
+    "<module> @/components/ui/alert-dialog": 1
+  },
+  "features/skills/components/skills-panel.tsx": {
+    "<module> @/components/ui/sheet": 1
+  },
+  "features/tasks/components/task-detail.tsx": {
+    "<module> @/components/ui/alert-dialog": 1
+  },
+  "features/tasks/components/tasks-panel.tsx": {
+    "<module> @/components/ui/alert-dialog": 1
+  },
+  "features/tenant/components/question-insights-toggle.tsx": {
+    "<module> @/components/ui/alert-dialog": 1
+  },
+  "features/tenant/components/sso-wizard/steps.tsx": {
+    "<module> @/components/ui/alert-dialog": 1
+  },
+  "features/tenant/components/sso-wizard/summary.tsx": {
+    "<module> @/components/ui/alert-dialog": 1
+  },
+  "features/users/components/remove-user-dialog.tsx": {
+    "<module> @/components/ui/alert-dialog": 1
+  }
+}

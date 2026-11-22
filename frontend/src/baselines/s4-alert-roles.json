@@ -1,0 +1,276 @@
+{
+  "features/access/components/delete-role-dialog.tsx": {
+    "DeleteRoleDialog role=\"alert\"": 1
+  },
+  "features/access/components/group-dialogs.tsx": {
+    "CreateGroupForm role=\"alert\"": 1,
+    "DeleteGroupDialog role=\"alert\"": 3
+  },
+  "features/access/components/group-sheet.tsx": {
+    "GroupRoles role=\"alert\"": 1,
+    "Members role=\"alert\"": 1
+  },
+  "features/access/components/group-sso.tsx": {
+    "GroupSsoForm role=\"alert\"": 2
+  },
+  "features/access/components/role-assignments-sheet.tsx": {
+    "GroupsSection role=\"alert\"": 1,
+    "UsersSection role=\"alert\"": 1
+  },
+  "features/access/components/role-sheet.tsx": {
+    "RoleForm role=\"alert\"": 1
+  },
+  "features/api-keys/components/create-key-dialog.tsx": {
+    "CreateKeyDialog role=\"alert\"": 1
+  },
+  "features/api-keys/components/delete-key-dialog.tsx": {
+    "DeleteKeyButton role=\"alert\"": 1
+  },
+  "features/approvals/components/approvals-panel.tsx": {
+    "RequestCard role=\"alert\"": 1
+  },
+  "features/assistants/components/access-panel.tsx": {
+    "AccessForm role=\"alert\"": 1
+  },
+  "features/assistants/components/archive-controls.tsx": {
+    "ArchiveButton role=\"alert\"": 1,
+    "DeleteForeverButton role=\"alert\"": 1
+  },
+  "features/assistants/components/assistant-wizard.tsx": {
+    "WizardBody role=\"alert\"": 1
+  },
+  "features/assistants/components/avatar-picker.tsx": {
+    "AvatarPicker role=\"alert\"": 1
+  },
+  "features/assistants/components/fork-dialog.tsx": {
+    "ForkForm role=\"alert\"": 1
+  },
+  "features/assistants/components/lifecycle/promote-dialog.tsx": {
+    "PromoteDialog role=\"alert\"": 1
+  },
+  "features/assistants/components/lifecycle/publish-dialog.tsx": {
+    "PublishDialog role=\"alert\"": 1
+  },
+  "features/assistants/components/lifecycle/template-update.tsx": {
+    "TemplateUpdateDiff role=\"alert\"": 1
+  },
+  "features/assistants/components/lifecycle/versions.tsx": {
+    "VersionDetail role=\"alert\"": 1
+  },
+  "features/assistants/components/wizard/browser.tsx": {
+    "BrowserCard role=\"alert\"": 1
+  },
+  "features/assistants/components/wizard/code-exec.tsx": {
+    "CodeExecCard role=\"alert\"": 1
+  },
+  "features/assistants/components/wizard/connections.tsx": {
+    "ApiWritePicker role=\"alert\"": 1
+  },
+  "features/assistants/components/wizard/step-capabilities.tsx": {
+    "StepCapabilities role=\"alert\"": 1
+  },
+  "features/auth/components/signup-form.tsx": {
+    "SignupForm role=\"alert\"": 1
+  },
+  "features/collections/components/collection-archive.tsx": {
+    "ArchiveButton role=\"alert\"": 2,
+    "DeleteForeverButton role=\"alert\"": 1
+  },
+  "features/collections/components/collection-form-dialog.tsx": {
+    "CollectionForm role=\"alert\"": 2
+  },
+  "features/collections/components/delete-document-dialog.tsx": {
+    "DeleteDocumentButton role=\"alert\"": 1
+  },
+  "features/collections/components/trash-panel.tsx": {
+    "PurgeButton role=\"alert\"": 1
+  },
+  "features/evaluations/components/candidate-list.tsx": {
+    "AcceptDialog role=\"alert\"": 1,
+    "CandidateRow role=\"alert\"": 1
+  },
+  "features/evaluations/components/case-editor.tsx": {
+    "CaseEditor role=\"alert\"": 1
+  },
+  "features/evaluations/components/eval-panel.tsx": {
+    "RunReport role=\"alert\"": 1
+  },
+  "features/evaluations/components/record-panel.tsx": {
+    "RecordPanel role=\"alert\"": 1
+  },
+  "features/evaluations/components/run-bar.tsx": {
+    "RunBar role=\"alert\"": 1
+  },
+  "features/evaluations/components/suggestion-panel.tsx": {
+    "SuggestionPanel role=\"alert\"": 2
+  },
+  "features/mcp/components/api-connection.tsx": {
+    "ApiConnectForm role=\"alert\"": 2
+  },
+  "features/mcp/components/api-connection/credentials.tsx": {
+    "ApiCredentialsForm role=\"alert\"": 1
+  },
+  "features/mcp/components/mcp-panel/connect-form.tsx": {
+    "ConnectForm role=\"alert\"": 1
+  },
+  "features/mcp/components/mcp-panel/connections.tsx": {
+    "DeleteButton role=\"alert\"": 1,
+    "RevokeAllButton role=\"alert\"": 1
+  },
+  "features/mcp/components/mcp-panel/credentials-form.tsx": {
+    "CredentialsForm role=\"alert\"": 1
+  },
+  "features/mcp/components/mcp-panel/tools-form.tsx": {
+    "ToolsForm role=\"alert\"": 1
+  },
+  "features/mcp/components/tool-rules/rule-editor.tsx": {
+    "RuleEditor role=\"alert\"": 2
+  },
+  "features/mcp/components/tool-rules/rule-row.tsx": {
+    "DeleteRule role=\"alert\"": 1
+  },
+  "features/ops/components/applications-panel.tsx": {
+    "ApproveButton role=\"alert\"": 1
+  },
+  "features/ops/components/billing-form.tsx": {
+    "BillingForm role=\"alert\"": 1
+  },
+  "features/ops/components/central-lexicon-panel.tsx": {
+    "CentralTermForm role=\"alert\"": 1
+  },
+  "features/ops/components/limit-dialog.tsx": {
+    "LimitDialog role=\"alert\"": 1
+  },
+  "features/ops/components/mcp-panel.tsx": {
+    "McpRow role=\"alert\"": 1
+  },
+  "features/ops/components/prices-panel.tsx": {
+    "PriceDialog role=\"alert\"": 1
+  },
+  "features/ops/components/reason-dialog.tsx": {
+    "ReasonDialog role=\"alert\"": 1
+  },
+  "features/ops/components/sso-panel.tsx": {
+    "SsoRow role=\"alert\"": 1
+  },
+  "features/ops/components/template-audience-dialog.tsx": {
+    "TemplateAudienceDialog role=\"alert\"": 1
+  },
+  "features/ops/components/template-detail.tsx": {
+    "TemplateDetail role=\"alert\"": 1
+  },
+  "features/ops/components/template-draft-editor.tsx": {
+    "TemplateDraftEditor role=\"alert\"": 1
+  },
+  "features/ops/components/tenant-detail.tsx": {
+    "ReactivateButton role=\"alert\"": 1
+  },
+  "features/sandbox/components/bulk-domains-dialog.tsx": {
+    "BulkDomainsDialog role=\"alert\"": 1
+  },
+  "features/sandbox/components/internet-mode.tsx": {
+    "InternetModeChooser role=\"alert\"": 1
+  },
+  "features/sandbox/components/sandbox-domains-panel.tsx": {
+    "AddDomain role=\"alert\"": 1,
+    "DomainRow role=\"alert\"": 1
+  },
+  "features/skills/components/skill-editor.tsx": {
+    "SkillEditor role=\"alert\"": 1
+  },
+  "features/skills/components/skill-editor/fields.tsx": {
+    "FilesField role=\"alert\"": 1
+  },
+  "features/skills/components/skill-editor/lifecycle.tsx": {
+    "PublishSkillDialog role=\"alert\"": 1
+  },
+  "features/skills/components/skill-editor/usage.tsx": {
+    "DeleteSkillButton role=\"alert\"": 1
+  },
+  "features/skills/components/skill-editor/versions.tsx": {
+    "SkillVersionDetail role=\"alert\"": 1
+  },
+  "features/tasks/components/task-autonomy.tsx": {
+    "TaskAutonomySection role=\"alert\"": 1
+  },
+  "features/tasks/components/task-detail.tsx": {
+    "DeleteTask role=\"alert\"": 1
+  },
+  "features/tasks/components/task-form.tsx": {
+    "TaskForm role=\"alert\"": 1
+  },
+  "features/tasks/components/task-health.tsx": {
+    "PausedNotice role=\"alert\"": 1
+  },
+  "features/tasks/components/task-limits.tsx": {
+    "TaskLimits role=\"alert\"": 1
+  },
+  "features/tasks/components/task-trigger.tsx": {
+    "TaskTriggerSection role=\"alert\"": 1
+  },
+  "features/tasks/components/tasks-panel.tsx": {
+    "StopAll role=\"alert\"": 1
+  },
+  "features/tenant/components/agent-instructions-settings.tsx": {
+    "AgentInstructionsForm role=\"alert\"": 1
+  },
+  "features/tenant/components/general-assistant-settings.tsx": {
+    "GeneralAssistantForm role=\"alert\"": 1
+  },
+  "features/tenant/components/publish-rules-settings.tsx": {
+    "PublishRulesForm role=\"alert\"": 2
+  },
+  "features/tenant/components/sso-wizard/connection-form.tsx": {
+    "ConnectionForm role=\"alert\"": 1
+  },
+  "features/tenant/components/sso-wizard/steps.tsx": {
+    "DomainStep role=\"alert\"": 1,
+    "SubmitStep role=\"alert\"": 1
+  },
+  "features/users/components/edit-user-dialog.tsx": {
+    "EditForm role=\"alert\"": 1
+  },
+  "features/users/components/invite-user-dialog.tsx": {
+    "InviteForm role=\"alert\"": 1
+  },
+  "features/users/components/remove-user-dialog.tsx": {
+    "RemoveUserButton role=\"alert\"": 1
+  },
+  "features/voice/components/batch-detail.tsx": {
+    "Loaded role=\"alert\"": 1
+  },
+  "features/voice/components/batch-form.tsx": {
+    "BatchFormView role=\"alert\"": 1
+  },
+  "features/voice/components/batch-items.tsx": {
+    "ItemDetail role=\"alert\"": 1
+  },
+  "features/voice/components/consent-page.tsx": {
+    "ConsentPage role=\"alert\"": 1,
+    "MicProblem role=\"alert\"": 2,
+    "PhraseStep role=\"alert\"": 1,
+    "SampleStep role=\"alert\"": 1
+  },
+  "features/voice/components/detect-panel.tsx": {
+    "DetectPanel role=\"alert\"": 1
+  },
+  "features/voice/components/lexicon-entry-form.tsx": {
+    "LexiconEntryForm role=\"alert\"": 1
+  },
+  "features/voice/components/stt-panel.tsx": {
+    "SttPanel role=\"alert\"": 2
+  },
+  "features/voice/components/tts-panel.tsx": {
+    "TtsPanel role=\"alert\"": 1
+  },
+  "features/voice/components/voice-profile-form.tsx": {
+    "VoiceProfileFormView role=\"alert\"": 1
+  },
+  "features/webhooks/components/webhooks-panel.tsx": {
+    "AddWebhook role=\"alert\"": 1,
+    "WebhookRow role=\"alert\"": 1
+  },
+  "routes/ops_.login.tsx": {
+    "OpsLoginPage role=\"alert\"": 1
+  }
+}

@@ -1,0 +1,122 @@
+{
+  "components/shared/assistant-avatar.tsx": {
+    "<module> defaultAvatar": 1,
+    "<module> ICONS": 1,
+    "<module> TONES": 1
+  },
+  "components/shared/browse/browse.tsx": {
+    "<module> BrowseFilter": 1,
+    "<module> PAGE": 1
+  },
+  "components/shared/chat/chat-conversation.tsx": {
+    "<module> ChatAttachments": 1,
+    "<module> ChatFeedback": 1
+  },
+  "components/shared/chat/use-chat-run.ts": {
+    "<module> clearChatRuns": 1,
+    "<module> Live": 1,
+    "<module> RunState": 1
+  },
+  "components/shared/playground/run-details-model.ts": {
+    "<module> RunSummary": 1,
+    "<module> StepFilter": 1
+  },
+  "components/shared/stepper.tsx": {
+    "<module> StepDef": 1
+  },
+  "components/shared/voice-call/use-voice-call.ts": {
+    "<module> VoiceLevels": 1,
+    "<module> VoicePhase": 1,
+    "<module> VoiceSpeaker": 1
+  },
+  "components/shared/voice-call/voice-call-view.tsx": {
+    "<module> VoiceCallStatus": 1
+  },
+  "components/shared/voice-call/voice-orb.tsx": {
+    "<module> orbState": 1,
+    "<module> OrbState": 1
+  },
+  "components/shared/wait-phrases/wait-phrase-row.tsx": {
+    "<module> isVoiceOnly": 1,
+    "<module> WAIT_KIND_LABELS": 1,
+    "<module> WAIT_KINDS": 1
+  },
+  "lib/access-history/describe.ts": {
+    "<module> CAUSE_LABELS": 1,
+    "<module> personText": 1
+  },
+  "lib/account-link/api.ts": {
+    "<module> RESULT_KEYS": 1
+  },
+  "lib/answer-format.ts": {
+    "<module> parseInline": 1
+  },
+  "lib/api-client.ts": {
+    "<module> ApiError": 1,
+    "<module> apiRequest": 1,
+    "<module> RequestOptions": 1
+  },
+  "lib/browser-notifications.ts": {
+    "<module> newItems": 1,
+    "<module> NoticeItem": 1
+  },
+  "lib/chat/api.ts": {
+    "<module> ConversationDetail": 1,
+    "<module> MyUsage": 1,
+    "<module> SecondApproval": 1
+  },
+  "lib/chat/types.ts": {
+    "<module> ChatNotFound": 1
+  },
+  "lib/errors.ts": {
+    "<module> ERROR_MESSAGES": 1
+  },
+  "lib/group-choices/api.ts": {
+    "<module> GroupChoice": 1
+  },
+  "lib/groups.ts": {
+    "<module> GROUP_PATH_MAX": 1,
+    "<module> GROUP_PATTERN": 1,
+    "<module> groupAncestors": 1,
+    "<module> parseGroups": 1,
+    "<module> USER_GROUPS_MAX": 1
+  },
+  "lib/i18n.ts": {
+    "<module> i18next": 1
+  },
+  "lib/models/api.ts": {
+    "<module> ModelInfo": 1
+  },
+  "lib/permission-labels.ts": {
+    "<module> MODULE_LABELS": 1,
+    "<module> PERMISSION_LABELS": 1
+  },
+  "lib/permissions.ts": {
+    "<module> PERMISSIONS": 1
+  },
+  "lib/playground-snippets.ts": {
+    "<module> Snippets": 1
+  },
+  "lib/series.ts": {
+    "<module> bucket": 1,
+    "<module> Granularity": 1
+  },
+  "lib/sso.ts": {
+    "<module> SSO_STATUS": 1,
+    "<module> SsoStatus": 1,
+    "<module> SsoTone": 1
+  },
+  "lib/tenant-limits/hooks.ts": {
+    "<module> GROUP_DEPTH_MAX_DEFAULT": 1,
+    "<module> GroupLimits": 1,
+    "<module> groupLimitsOf": 1
+  },
+  "lib/voice-call/frames.ts": {
+    "<module> Incoming": 1
+  },
+  "lib/voice-call/transport.ts": {
+    "<module> CLOSE_CODES": 1,
+    "<module> MIC_RATE": 1,
+    "<module> VoiceConnectParams": 1
+  }
+}
