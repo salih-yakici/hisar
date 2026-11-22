@@ -188,15 +188,19 @@ Katman yönü (modül içi):
 | `workflows/` | services, domain, repositories, ports, DBOS | api; başka modülün iç paketi |
 | bağlama (`dependencies.py`, süreç kökündeki bağlama dosyaları, `apps/<süreç>/wiring/`) | hepsi | — |
 
-Açık listeler `tests/arch_rules.py`'de tek kaynaktır (`DOMAIN_CORE`, `SERVICES_DENIED_CORE`, `SERVICES_EXTRA`,
-`APPS_LAYERS`); bu tablo onlara atıf verir. **Domain:** listedeki çekirdek modüller IO'suzdur; IO taşıyan çekirdek
+**Bağlayıcı liste bu tablodadır** (ve aşağıdaki `apps/` alt katman tablosu); `tests/arch_rules.py` onun makine
+kopyasıdır (`DOMAIN_CORE`, `SERVICES_DENIED_CORE`, `SERVICES_EXTRA`, `APPS_LAYERS`). Listeyi değiştirmek
+(`DOMAIN_CORE`'a ekleme, `SERVICES_DENIED_CORE`'dan çıkarma, `SERVICES_EXTRA`, `APPS_LAYERS`) anayasa değişikliğidir
+(ADR-094 eki); kopya yalnızca onunla birlikte değişir. **Domain:** listedeki çekirdek modüller IO'suzdur; IO taşıyan çekirdek
 modülleri (`db`, `durable`, `objectstore`, `vault`, `ratelimit`, `org_token`, `metrics`, `crypto`, `secretbox`,
 `sealedbox`, `job_token`, `service_token`, `config`, `frontmatter`, `limits.pg_store`, `limits.defaults`) ve
 `hisar_core.limits` paketinin `load_defaults` / `load_hints`'i (dosya okur) domain'e giremez. **Services:**
 `SERVICES_DENIED_CORE` = `db`, `durable`, `objectstore`, `vault`, `ratelimit`, `org_token`, `limits.pg_store`;
-`services → adapters / repositories` bu listenin sonucu olarak yasaktır. Harness istisnasının gerekçesi §6 madde 1:
-LangChain araç şeması (`args_schema`) Pydantic modeli ister, araç şeması çerçevenin kendi mekanizmasıdır. Başka
-modülde çerçeve istisnası yoktur (ör. platform'daki `jwt` taban listesindedir, §15).
+`services → adapters / repositories` bu listenin sonucu olarak yasaktır. Harness istisnasının gerekçesi §6 madde 1
+(çerçevenin kendi mekanizması): LangChain `BaseChatModel` bir Pydantic modelidir, alt sınıf yapılandırması
+`ConfigDict` ister (`gateway_model.py`); tipli doğrulanan araç argümanları Pydantic modelidir (`harness.py`;
+`args_schema` JSON şema sözlüğünü de kabul eder) — `langchain-core` 1.6.9, `langchain_core/tools/base.py`
+`ArgsSchema`. Başka modülde çerçeve istisnası yoktur (ör. platform'daki `jwt` taban listesindedir, §15).
 
 Kurallar:
 - Router girdiyi alır, servise devreder, döner; iş kararı vermez.
@@ -291,7 +295,13 @@ frontend/src/
 
 Yukarıdaki maddeler aşağıdaki kurallarla makineyle denetlenir. Her kural bugünkü ihlalleri bir taban listesine yazar
 ve tam eşitlikle denetlenir (§15); yeni ihlal ve tabandan silinmemiş giderilmiş ihlal testi kırar. Her kural testi
-geçici dizinde ihlalli bir örnekle kırmızıyı da ölçer. Ön yüz kurallarının ayrıntısı ve S11 inceleme listesi docs/10
+geçici dizinde ihlalli bir örnekle kırmızıyı da ölçer.
+
+**İzin listesi kuralın parçasıdır, taban değildir** (§1.1 madde 5'teki dinamik SQL listesi emsali). Her girdi
+gerekçesiyle, adıyla yazılır; kural başına tavanı ADR-094'te (ya da ekinde) yazılıdır. İzin listesine girdi eklemek
+ya da tavanı büyütmek ADR eki ve TL onayıyla yapılır; taban girdisini izin listesine taşımak §1.1 madde 5 (kuralı
+görünmez kılmak) sayılır. Ruff'ta izin listesi girdisi taban etiketinden ayrı bir etiket taşır
+(`izin (ADR-094): <gerekçe>`); `tests/test_ruff_baseline.py` tabanı ve izin listesini ayrı sayar ve tavanı denetler. Ön yüz kurallarının ayrıntısı ve S11 inceleme listesi docs/10
 "Kod standardı"nda, eşikler ve tespit yöntemleri testlerde.
 
 | Alan | Kural | Gerekçe | Denetleyen |
@@ -301,7 +311,8 @@ geçici dizinde ihlalli bir örnekle kırmızıyı da ölçer. Ön yüz kurallar
 | Backend | Süreçler arası adlar (DBOS uygulama / kuyruk / iş akışı adı, Keycloak istemcisi) ve `x-hisar-*` başlıkları tek yerde; hata kodu tek HTTP durumlu, docs/03 ile aynı, tek dosyada; aynı sabit tek dosyada; değer kümesi alanı çıplak `str` değil; üç ve daha çok yerde kopya blok yok; işletim sayıları adlı; ortam değişkeni yalnızca ayar katmanında; adaptör adı dosyasıyla aynı; hız sınırı `RateBucket` ile (S2–S12); saat dilimi değişmezi yalnızca ayar tanımında | §4.2.3, §4.2.5, §4.2.7, §7.10, §13 Uç nokta | `tests/test_code_standard.py` |
 | Backend | Domain ve services açık listesi, `apps/` alt katman tablosu, süreç listesinin `apps/*/main.py`'den türemesi | §4 | `tests/test_architecture.py`, `tests/test_modules.py` (`tests/arch_rules.py`) |
 | Ön yüz | Katman (`components/shared` → `features` / `routes` yasak), ince rota, ham `fetch` yalnızca `api-client`, tek tuş kısayolu yok, satır içi `queryKey` yok, izin denetimi `can()` ile, elle API tipi yok, gerekçesiz `exhaustive-deps` bastırması yok, `cn` tek yoldan | §4.1 | `frontend/src/architecture.test.ts`, eslint |
-| Ön yüz | Tasarım değişmezleri, renk ve palet, uyarı ve diyalog tek bileşende, biçim ve depolama tek yardımcıda, zamanlayıcı sayısı adlı, değer kümesi tipli, dosya adı = bileşen, kullanılmayan dışa aktarım yok, kopya blok, veri girişi formu react-hook-form ile, saat dilimi ayardan, sıralanan tablo TanStack Table ile (S1–S17) | §4.1, §4.2, docs/design-dna | `frontend/src/code-standard.test.ts` |
+| Ön yüz | Tasarım değişmezleri, renk ve palet, uyarı ve diyalog tek bileşende, biçim ve depolama tek yardımcıda, zamanlayıcı sayısı adlı, değer kümesi tipli, kısıt mesajında sayı gömülmez (`t("…")` ve zod mesajlarında rakam yok, yer tutucu `{{max}}`; `schemas.ts`'te `.max(<sayı>)` / `.min(<sayı>)` değişmezi taban listeli — S11 otomatik kısmı), dosya adı = bileşen, `features/<x>/` kök adları (S13), kullanılmayan dışa aktarım yok, kopya blok, veri girişi formu react-hook-form ile, saat dilimi ayardan, sıralanan tablo TanStack Table ile (S1–S17) | §4.1, §4.2, docs/design-dna | `frontend/src/code-standard.test.ts` |
+| Her iki taraf | Rol adıyla karar yok: aktörün rolüyle karar yasak; hedef kaydın rol değeri ön yüzde yalnızca `features/users/roles.ts`'te, arka uçta `Role` enum'uyla veri olarak (§7.18) | §7.18 | `backend/tests/test_permissions.py` (`ROLE_DATA` / `ROLE_AUTH` arka uç; ön yüz rol adı değişmezi karşılaştırması DZ2 adım 6 / 7 ile kurulur) |
 | Ön yüz | Kısıt kaynaklı sayının `useTenantLimits()`'ten gelmesi (S11 anlamsal kısmı) | §7.10 | inceleme kapısı (reviewer, denetmen teslim kapısı; docs/10 kontrol listesi) |
 
 ### §4.3 Sistem logları
@@ -474,9 +485,12 @@ ve Agent Protocol biçimindedir (Ç6).
     (katalogda izin + haritada uç). Bunun için üyenin işleri de izindir (`*.use`, `*.view`), yönetme okumayı kapsar
     (`IMPLIES`), kod ve arayüz rol adıyla karar vermez; sistem rolleri kurumca değiştirilmeyen şablondur.
     **Sahip rolü (TL 2026-11-22, ADR-094):** kod, eylemi yapanın rol adına göre karar vermez; hedef kaydın rol değeri
-    veri olarak karşılaştırılabilir, ama yalnızca `features/users/roles.ts`'te (tek yer; backend aynası
-    `modules/platform/domain/users.py`, `Role.OWNER`). Rol adı değişmezine (`"owner"`, `"admin"`, `"member"`) her
-    karşılaştırmayı CI yakalar; izinli tek dosya gerekçesiyle listededir.
+    veri olarak kullanılabilir. **Ön yüzde** hedef kaydın rol değeri yalnızca `features/users/roles.ts`'te
+    karşılaştırılır (izin listesinde tek dosya, gerekçeli); öteki dosyalarda rol adı değişmezine (`"owner"`,
+    `"admin"`, `"member"`) her karşılaştırmayı DZ2 adım 6 / 7 ile kurulan test yakalar (bugünkü
+    `backend/tests/test_permissions.py` regex'i yalnızca `role ===` biçimini yakalıyor). **Arka uçta** hedef kaydın
+    rolü `Role` enum'uyla veri olarak kullanılır (sahip koruması `modules/platform/domain/users.py`, rol sorgusu
+    `with_role`); aktörün rolüyle karar yasağını `test_permissions.py` `ROLE_DATA` / `ROLE_AUTH` denetler.
     `users.role` ve `users.permissions` Keycloak'ın izdüşümüdür (giriş, UsersService, `kc-sync-realms` yazar);
     oturumu olmayan karar (görev sahibi, onaylayıcı) `users.permissions`'a bakar.
 
@@ -855,18 +869,23 @@ değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya b
    (H18):** `modules/inference/` (sözleşme `ModelCatalog`, `EmbeddingGateway`).
 
 32. **Kod standardı ve koruma kurallarının tabanları** (DZ2, ADR-094; 31 numarası ADR-093 ekiyle silindi, yeniden
-    kullanılmaz). Her taban, onu boşaltacak adımla aşağıdadır; **boşalınca kural tam yasaktır**. Taban dosyalarının
-    ilk hâli ve sayıları DZ2 teslim raporunda.
+    kullanılmaz). Kurallar ve tabanları DZ2 adım 2–7 ile kurulur. Her taban, onu boşaltacak adımla aşağıdadır;
+    **boşalınca kural, izin listesi (§4.2 › Kod standardı; tavanlar ADR-094'te) dışında tam yasaktır**. Taban
+    dosyalarının ilk hâli ve sayıları DZ2 teslim raporunda.
     - **Backend mimari** (`tests/arch_rules.py`): domain açık listesi, services açık listesi, `apps/` alt katman
       tablosu → DZ4 adım 10 (`docs/planlar/DZ4.md` §E); süreçler arası `apps/ops_api → apps/portal_api` → madde 9.
-    - **Backend kod standardı:** ruff `noqa` tabanı (PLR2004 → DZ4 adım 2, 6; PLW0603 → 9; FBT001 / FBT002, C901,
-      PLR0915 → 10), `tests/test_code_standard.py` S2–S12 (S2, S3 → DZ4 adım 1; S4 → 2; S5, S8, S9, S12 → 6; S6 → 5;
-      S7 → 8; S10 → 4; S11 → 10), pyright standart / basic kip listeleri ve `type: ignore` → DZ4 adım 11 (modül modül
-      `strict`; `type: ignore` 4, 5, 11), saat dilimi değişmezi → DZ3 adım 5.
-    - **Ön yüz** (`frontend/src/baselines/*.json`): ince rota ve satır içi `queryKey` → DZ5 adım 7; izin denetimi ve
-      elle API tipi → 5; tek tuş kısayolu ve `exhaustive-deps` bastırması → 11; `cn` tek yol → 0; sıralanan tablo →
-      10; kopya blok (S17) → 3, 9, 11; S1–S16 ve veri girişi formu → DZ5'in ilgili adımları (`docs/planlar/DZ5.md`;
-      tek alanlı arama ayrımı izin listesinde gerekçeli).
+    - **Backend kod standardı** (DZ4 §E): ruff PLR2004 → DZ4 adım 2, 6; PLW0603 → 9; FBT001 / FBT002 → 10; C901 /
+      PLR0915 (ürün kodu) → 10. `tests/test_code_standard.py`: S2, S3 → 1; S4 → 2; S5 → 6 (ve 4: `PAGE`); S6 → 5;
+      S7 → 8; S8, S12 → 6; S9 → 6, 11; S10 → 4; S11 → 10. pyright standart / basic kip listeleri → 11 (modül modül
+      `strict`); `type: ignore` → 4, 5, 11. Saat dilimi değişmezi → DZ3 adım 5.
+    - **Ön yüz** (`frontend/src/baselines/*.json`; `docs/planlar/DZ5.md`): `cn` tek yol → DZ5 adım 0; S11 → 1, 6;
+      S1–S3 → 2; S4, S5 → 3; S17 → 3, 9, 11; S6 → 4; S9, S10 (S15 belgesi), izin denetimi, elle API tipi → 5; S7,
+      S8 → 6; S14 (satır içi `queryKey`), ince rota → 7; veri girişi formu → 8; sıralanan tablo → 10; S12, S13, S16,
+      tek tuş kısayolu, `exhaustive-deps` bastırması → 11.
+    - **Boşaltan planı olmayan tabanlar:** ruff `N` (N818 / N806 / N803) ve `BLE001`; `evals/` `noqa` tabanının
+      tamamı (18); `infra/` `noqa` tabanının tamamı (43; mevcut kurallardaki E501, E741, B006, B904 dahil);
+      `tests/` altındaki C901 / PLR0915 / BLE001 girdileri. **Boşaltan plan yok — DZ2 teslim raporunda TL'ye; karar
+      verilene kadar açık.**
 
 **Elle izlenen** (henüz testi yok; denetmen düzenli denetimde bakar):
 6. **Kapandı (M2 adım 3, ADR-061):** parça arama ve yazımı `VectorIndex` portunda (`PgVectorIndex`); `chunks`'a

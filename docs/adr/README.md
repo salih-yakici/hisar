@@ -4078,7 +4078,7 @@ ihlaller taban listesine girer, temizlik DZ4 / DZ5'tedir. Davranış değişmez.
      ön yüzün yaşam döngüsünden ayırır (ön yüz `npm ci`'ı ve Docker derlemesi pyright indirmez, ön yüz yükseltmesi
      backend CI'ını etkilemez).
    - Reddedilenler: PyPI `pyright` sarmalayıcısı (npm paketini çalışma anında indirir, kilit dışı, §7.14);
-     `pyright[nodejs]` (nodeenv ile Node indirir; aynı sorun); basedpyright (taban özelliği var ama TL seçimi pyright,
+     `pyright[nodejs]` (nodeenv ile Node indirir; aynı sorun — mekanizma yanlış yazıldı, ekle düzeltildi); basedpyright (taban özelliği var ama TL seçimi pyright,
      §8'de yok); mypy (TL kararı); `frontend` devDependency (tek kilit, ama iki yığın birbirine bağlanır).
    - Geri dönüş: denetim yalnızca `[tool.pyright]` ve tek CI adımında; araç değişirse yapılandırma ve o adım değişir.
 2. **§4 katman tablosu — domain açık listesi:** stdlib + `DOMAIN_CORE` (`hisar_core.errors`, `.permissions`,
@@ -4095,13 +4095,14 @@ ihlaller taban listesine girer, temizlik DZ4 / DZ5'tedir. Davranış değişmez.
    - Reddedilen: kapalı liste (`FRAMEWORKS`; listede olmayan yeni çerçeve ve IO'lu çekirdek modülü sessizce geçer);
      `hisar_core`'un tamamı (IO taşıyan modülleri domain'e açar).
    - Geri dönüş: yeni IO'suz çekirdek modülü gerekirse listeye adıyla eklenir (bu ADR'ye ek); liste kapalıya dönmez.
+     Bağlayıcı liste anayasa §4 tablosundadır, `tests/arch_rules.py` makine kopyasıdır (ek).
 3. **§4 katman tablosu — services açık listesi:** stdlib + `hisar_core` (IO adaptörleri hariç: `SERVICES_DENIED_CORE`
    = `db`, `durable`, `objectstore`, `vault`, `ratelimit`, `org_token`, `limits.pg_store`) + `modules.*.contract` +
    kendi `domain` / `ports` / `services`; `services → adapters / repositories` bunun sonucu olarak yasak. **Harness
    istisnası (§6.1):** yalnızca `modules/harness/services/` için `langchain`, `langchain_core`, `langgraph`,
    `pydantic`.
    - Gerekçe: pydantic — LangChain araç şeması `args_schema` Pydantic modeli ister (`gateway_model.py`,
-     `harness.py`); araç şeması çerçevenin kendi mekanizması (§6 madde 1). Platform'daki `jwt`
+     `harness.py`); araç şeması çerçevenin kendi mekanizması (§6 madde 1). (Yanlış gerekçe, ekle düzeltildi.) Platform'daki `jwt`
      (`services/org_tokens.py`) istisna değil, taban listesinde (DZ4 adım 10).
    - Reddedilen: kapalı liste (fastapi, httpx, sqlalchemy dışındaki IO kütüphaneleri geçiyordu); harness istisnasını
      bütün modüllere açmak (çerçeve harness'ındır, §6.1).
@@ -4168,3 +4169,47 @@ ihlaller taban listesine girer, temizlik DZ4 / DZ5'tedir. Davranış değişmez.
 
 **Geri dönüş koşulu (genel).** Kalemlerin kendi geri dönüşleri yukarıda. Tabanlar yalnızca küçülür; bir kural
 kaldırılacaksa (ör. araç değişimi) bu ADR'ye ekle ve anayasa değişikliğiyle yapılır, taban büyütülerek değil.
+
+**Ek (2026-11-22, anayasa incelemesi — `docs/denetim/2026-11-22-dz2-anayasa-incelemesi.md`, ŞARTLI UYGUN).**
+TL kararları (2026-11-22; tavanlar ve izin listeleri TL onaylı DZ4 / DZ5 planlarında yazılı, yeni karar değil):
+- **İzin listesi (bulgu 1).** İzin listesi kuralın parçasıdır, taban değildir; her girdi gerekçesiyle adıyla
+  yazılır, kural başına tavanı bu ADR'de. Ekleme ya da tavanı büyütme ADR eki + TL onayıyla; taban girdisini izin
+  listesine taşımak §1.1 madde 5. Ruff'ta ayrı etiket `izin (ADR-094): <gerekçe>`; `test_ruff_baseline.py` tabanı ve
+  izin listesini ayrı sayar, tavanı denetler. §15.32: boşalınca kural, izin listesi dışında tam yasaktır.
+  Gerekçe: onaylı planlar boşalmayacak gerekçeli istisnalar öngörüyordu; tanımsız kalırsa taban ile ayırt
+  edilemez ve tabandan izin listesine taşıma kapıyı atlatırdı. Reddedilen: istisnaları taban saymak (taban hiç
+  boşalmaz). Geri dönüş: tavan ya da liste yalnızca ADR ekiyle değişir; izin listesi kaldırılırsa kural tam yasak.
+  **Tavanlar ve izin listeleri:**
+  | Kural | İzin listesi / tavan | Kaynak |
+  |---|---|---|
+  | FBT001 / FBT002 | en çok 10; yalnızca imzası dışarıdan dayatılan geri çağırma (LangChain, DBOS, Starlette), gerekçeli `noqa`, teslimde liste | `docs/planlar/DZ4.md` §E |
+  | C901 / PLR0915 | en çok 4; tek geçişli tarayıcılar (`voice/domain/normalize.py`, `knowledge/domain/documents/parsers/text.py`, `parsers/structure.py`, `knowledge/domain/chunking.py`) | DZ4 §E |
+  | S7 (backend kopya blok) | en çok 5 dosya; tablo adı taşıyan SQL metinleri (`pg_group_refs` / `pg_tables`) pencereye girerse | DZ4 §E |
+  | Ön yüz veri girişi formu | 3 dosya (`collections/components/search-panel.tsx`, `evaluations/components/record-panel.tsx`, `components/shared/chat/chat-conversation.tsx`) + `ActionNote` (tek alanlı not); ölçüt tek alanlı denetim, sohbet girişi | `docs/planlar/DZ5.md` adım 8 |
+  | Ön yüz S5 (`alert-dialog` yalnızca `confirm-dialog`) | `unsaved-guard` | DZ5 adım 3 |
+  | S9 ortam okuma | `hisar_core/config.py`, `vault.py`, `scripts/` (kuralın tanımı) | `docs/planlar/DZ2.md` B2 |
+  | §7.18 rol adı karşılaştırması (ön yüz) | `features/users/roles.ts` (tek dosya) | DZ2 C1 |
+- **Harness pydantic gerekçesi (bulgu 2).** Madde 3'teki "`args_schema` Pydantic modeli ister" yanlıştır:
+  `langchain-core` 1.6.9 (`backend/uv.lock`) `langchain_core/tools/base.py` `ArgsSchema = TypeBaseModel | dict[str,
+  Any]`, docstring "A subclass of pydantic.BaseModel … or A JSON schema dict"
+  (https://github.com/langchain-ai/langchain/blob/master/libs/core/langchain_core/tools/base.py);
+  `harness.py:52` zaten sözlük kullanıyor. Doğru gerekçe: LangChain `BaseChatModel` bir Pydantic modelidir, alt
+  sınıf yapılandırması `ConfigDict` ister (`gateway_model.py:29`); tipli doğrulanan araç argümanları Pydantic
+  modelidir (`harness.py:33,80` `_SubTaskArgs`, `_DelegateArgs`). İstisna değişmez; anayasa §4 paragrafı buna göre.
+- **`pyright[nodejs]` gerekçesi (bulgu 3).** Doğrusu: PyPI `pyright` (ekli ya da eksiz) pyright npm paketini çalışma
+  anında `npm` ile önbelleğe indirir, kilit dışıdır (§7.14); Node'u eksiz kurulumda nodeenv, `[nodejs]` ekiyle
+  nodejs-wheel getirir (https://github.com/RobertCraigie/pyright-python/blob/main/README.md, 2026-11-22'de okundu).
+  Ret sonucu değişmez.
+- **§15.32 boşaltan adımlar (bulgu 4):** DZ4 §E ve DZ5 adım numaralarıyla; boşaltan planı olmayan tabanlar (ruff `N`,
+  `BLE001`, `evals/` 18, `infra/` 43, `tests/` altındaki C901 / PLR0915 / BLE001) adıyla "boşaltan plan yok — DZ2
+  teslim raporunda TL'ye; karar verilene kadar açık". Kurallar DZ2 adım 2–7 ile kurulur.
+- **§7.18 kapsamı (bulgu 5; TL'nin "kod eylemi yapanın rol adına göre karar vermez" kararının kapsamı):** ön yüzde
+  hedef kaydın rol değeri yalnızca `features/users/roles.ts`'te; arka uçta hedef kaydın rolü `Role` enum'uyla veri
+  olarak (sahip koruması `modules/platform/domain/users.py`, rol sorgusu `with_role`), aktörün rolüyle karar yasağı
+  `test_permissions.py` `ROLE_DATA` / `ROLE_AUTH`. Ön yüz denetimi DZ2 adım 6 / 7 ile kurulur (bugünkü regex
+  `roles.ts`'teki biçimi yakalamıyor); §4.2 tablosuna satır. Madde 8'deki "CI regex'i … yakalar" şimdiki zamanla
+  yazılmıştı; bu ekle "adım 6 / 7 ile kurulur" olarak okunur.
+- **Bağlayıcı kaynak (bulgu 6):** bağlayıcı liste anayasa §4 tablosundadır; `tests/arch_rules.py` makine kopyasıdır;
+  listeyi değiştirmek (`DOMAIN_CORE`'a ekleme, `SERVICES_DENIED_CORE`'dan çıkarma, `SERVICES_EXTRA`, `APPS_LAYERS`)
+  anayasa değişikliğidir (bu ADR'ye ek). Madde 2'deki "Liste `tests/arch_rules.py`'de tek kaynak" bu ekle geçersiz.
+- **§4.2 tablosu (bulgu 7):** S11'in otomatik kısmı ve S13 ön yüz satırına eklendi.
