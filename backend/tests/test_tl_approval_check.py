@@ -1,6 +1,7 @@
 """Kapı kaydı denetimi (.github/scripts/tl_approval.py, ANAYASA §10, TB5.5, ADR-093): onay satırı biçimi, yazım
 muafiyeti ve denetmen kaydı (kayıt, karar, plan SHA'sı; gerçek git deposu tmp_path'te)."""
 import importlib.util
+import itertools
 import subprocess
 
 import pytest
@@ -29,6 +30,8 @@ def test_typo_exemption_only_for_domain_docs():
     assert tl_approval.problem(typo, ["docs/03-api-sozlesmesi.md", *CODE])
     assert tl_approval.problem(typo, ["docs/ANAYASA.md"])
     assert tl_approval.problem(typo, ["docs/planlar/TB.md"])
+    assert tl_approval.problem(typo, ["docs/adr/README.md"])                     # ADR ve kayıt da TL onayı ister
+    assert tl_approval.problem(typo, ["docs/denetim/2026-11-22-dz2-tasarim.md"])
     assert tl_approval.problem(typo, [])
 
 
@@ -73,9 +76,15 @@ def repo(tmp_path, monkeypatch):
     return tmp_path, base, plan
 
 
-def code_commit(path, plan_sha: str, rec: str, ref: str | None = None) -> tuple[str, str]:
-    message = code_message(ref or f"{REC} @ {plan_sha}")
-    sha = commit(path, {REC: rec, "backend/a.py": "x = 1\n"}, message)
+_records = itertools.count()
+
+
+def code_commit(path, plan_sha: str, rec: str, ref_sha: str | None = None,
+                ref_path: str | None = None) -> tuple[str, str]:
+    """Kod commit'i, kendi yeni kaydıyla (kayıt eklendiği commit'ten sonra değişmez)."""
+    record_path = f"docs/denetim/2026-11-22-x{next(_records)}-tasarim.md"
+    message = code_message(f"{ref_path or record_path} @ {ref_sha or plan_sha}")
+    sha = commit(path, {record_path: rec, "backend/a.py": "x = 1\n"}, message)
     return message, sha
 
 
@@ -93,7 +102,7 @@ def test_record_accepted_for_approved_unchanged_plan(repo):
     for style in ("dash", "at"):                                        # iki PLAN SÜRÜMÜ biçimi
         message, sha = code_commit(path, plan, record(plan, style=style))
         assert tl_approval.problem(message, ["backend/a.py"], sha) is None
-        message, sha = code_commit(path, plan, record(plan, style=style), ref=f"{REC} @ {plan[:7]}")   # 7 hex önek
+        message, sha = code_commit(path, plan, record(plan, style=style), ref_sha=plan[:7])               # 7 hex önek
         assert tl_approval.problem(message, ["backend/a.py"], sha) is None
 
 
@@ -124,11 +133,11 @@ def test_record_line_required_unless_exempt(repo):
 
 def test_record_sha_must_be_in_record_and_long_enough(repo):
     path, base, plan = repo
-    message, sha = code_commit(path, plan, record(plan), ref=f"{REC} @ {base}")           # kayıtta başka SHA
-    assert "PLAN SÜRÜMÜ satırında yok" in tl_approval.problem(message, ["backend/a.py"], sha)
-    message, sha = code_commit(path, plan, record(plan), ref=f"{REC} @ {plan[:6]}")       # 6 hex
+    message, sha = code_commit(path, plan, record(plan), ref_sha=base)                   # kayıtta başka SHA
+    assert "ilk SHA değil" in tl_approval.problem(message, ["backend/a.py"], sha)
+    message, sha = code_commit(path, plan, record(plan), ref_sha=plan[:6])               # 6 hex
     assert "en az 7 hex" in tl_approval.problem(message, ["backend/a.py"], sha)
-    message, sha = code_commit(path, plan, record(plan), ref=f"docs/denetim/yok.md @ {plan}")
+    message, sha = code_commit(path, plan, record(plan), ref_path="docs/denetim/yok.md")
     assert "kayıt bu commit'te yok" in tl_approval.problem(message, ["backend/a.py"], sha)
 
 
@@ -159,3 +168,23 @@ def test_main_checks_records_only_after_start(repo, capsys):
     assert tl_approval.main(base, "HEAD", start=old) == 0
     with pytest.raises(subprocess.CalledProcessError):                                   # başlangıç yoksa sessiz geçmez
         tl_approval.main(base, "HEAD", start="0" * 40)
+
+
+def test_record_falls_when_record_changed_after_it_was_added(repo):
+    """UYGUN DEĞİL kaydının KARAR satırı sonradan UYGUN'a çevrilirse karar düşer (kapı atlatma yolu kapalı)."""
+    path, _, plan = repo
+    rec = "docs/denetim/2026-11-22-y-tasarim.md"
+    commit(path, {rec: record(plan, "**UYGUN DEĞİL**")}, f"kayıt\n\n{APPROVAL_LINE}")
+    commit(path, {rec: record(plan)}, f"kayıt düzeltmesi\n\n{APPROVAL_LINE}")
+    message = code_message(f"{rec} @ {plan}")
+    sha = commit(path, {"backend/a.py": "z = 1\n"}, message)
+    assert "değişmiş; karar düştü" in tl_approval.problem(message, ["backend/a.py"], sha)
+
+
+def test_only_the_first_sha_of_the_plan_version_line_counts(repo):
+    path, base, plan = repo
+    rec = f"PLAN SÜRÜMÜ: `{plan}` — `{PLAN}`. Önceki sürüm `{base}`.\n\nKARAR: **UYGUN**\n"
+    message, sha = code_commit(path, plan, rec)
+    assert tl_approval.problem(message, ["backend/a.py"], sha) is None
+    message, sha = code_commit(path, plan, rec, ref_sha=base)                      # satırda geçiyor ama ilk değil
+    assert "ilk SHA değil" in tl_approval.problem(message, ["backend/a.py"], sha)

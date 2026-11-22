@@ -3,13 +3,14 @@
     python .github/scripts/tl_approval.py <taban> <uç>      # taban..uç aralığındaki commit'ler (birleştirmeler hariç)
 
 1. **TL onayı:** her commit'te `TL onayı: <tarih> — "<söz>"` satırı. Muaf olan yalnızca belgedeki yazım hatası ve
-   kırık bağlantı: commit yalnızca `docs/` altındaki (anayasa ve planlar dışı) Markdown dosyalarını değiştiriyorsa
-   `Kapı muafı: yazım` satırı yeter.
+   kırık bağlantı: commit yalnızca `docs/` altındaki (anayasa, ADR, plan ve kayıt dışı) Markdown dosyalarını
+   değiştiriyorsa `Kapı muafı: yazım` satırı yeter.
 2. **Denetmen kaydı (ADR-093):** kod alanlarından (`backend/`, `frontend/`, `infra/`, `catalog/`, `evals/`, `.github/`)
    ya da alan belgelerinden (`docs/` altında; anayasa, ADR, plan ve kayıt dışı) birini değiştiren commit ayrıca
-   `Denetim: docs/denetim/<kayıt>.md @ <plan-sha>` satırı taşır. Kaydın `KARAR:` satırı UYGUN olmalı (ŞARTLI UYGUN ve
-   UYGUN DEĞİL reddedilir); SHA (en az 7 hex) kaydın `PLAN SÜRÜMÜ` satırında geçmeli, commit'in atası olmalı ve
-   kayıttaki plan dosyası o SHA'dan bu commit'e değişmemiş olmalı. Muaf: `Acil:` satırlı commit (kapılar 24 saatte
+   `Denetim: docs/denetim/<kayıt>.md @ <plan-sha>` satırı taşır. Kayıt eklendiği commit'ten beri değişmemiş olmalı;
+   `KARAR:` satırı UYGUN olmalı (ŞARTLI UYGUN ve UYGUN DEĞİL reddedilir); SHA (en az 7 hex) kaydın `PLAN SÜRÜMÜ`
+   satırındaki ilk SHA olmalı, commit'in atası olmalı ve kayıttaki plan dosyası o SHA'dan bu commit'e değişmemiş
+   olmalı. Muaf: `Acil:` satırlı commit (kapılar 24 saatte
    sonradan) ve `Kapı muafı: yazım`; yalnızca anayasa / ADR / `CLAUDE.md` / `.claude/` / plan / kayıt değiştiren
    commit kapsam dışıdır (§10: TL onaylı commit'le yürürlük, inceleme sonra).
    Yalnızca `RECORD_CHECK_AFTER`'ın torunları denetlenir (geçmiş yeniden yazılmaz). Sabit, bu denetimi ekleyen
@@ -31,8 +32,8 @@ PLAN_VERSION = re.compile(r"^PLAN SÜRÜMÜ:.*$", re.M)
 HEX = re.compile(r"\b[0-9a-f]{7,40}\b")
 PLAN_PATH = re.compile(r"docs/planlar/[\w.-]+\.md")
 RECORD_PATH = re.compile(r"docs/denetim/[\w.-]+\.md")
-# Yazım muafiyeti bu belgelerde geçmez: anayasa ve planlar her zaman TL onayı ister (§10)
-NEVER_EXEMPT = ("docs/ANAYASA.md", "docs/planlar/")
+# Yazım muafiyeti bu belgelerde geçmez: anayasa, ADR, plan ve kayıtlar her zaman TL onayı ister (§10)
+NEVER_EXEMPT = ("docs/ANAYASA.md", "docs/adr/", "docs/planlar/", "docs/denetim/")
 # Denetmen kaydı isteyen yollar (§10 › Kapsam); docs/ altında anayasa, ADR, plan ve kayıt hariç
 CODE_AREAS = ("backend/", "frontend/", "infra/", "catalog/", "evals/", ".github/")
 NOT_DOMAIN_DOCS = ("docs/ANAYASA.md", "docs/adr/", "docs/planlar/", "docs/denetim/")
@@ -83,6 +84,8 @@ def _one_record(path: str, sha: str, commit: str) -> str | None:
     record = _git_ok("show", f"{commit}:{path}")
     if record is None:
         return "kayıt bu commit'te yok"
+    if len(_git("log", "--format=%H", commit, "--", path).split()) != 1:
+        return "kayıt eklendiği commit'ten sonra değişmiş; karar düştü (yeniden denetim yeni dosyadır)"
     if not DECISION.search(record):
         return "kayıtta `KARAR: UYGUN` yok (ŞARTLI UYGUN ve UYGUN DEĞİL kod izni değildir)"
     version = PLAN_VERSION.search(record)
@@ -91,8 +94,9 @@ def _one_record(path: str, sha: str, commit: str) -> str | None:
     full = (_git_ok("rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}") or "").strip()
     if not full:
         return f"plan SHA'sı {sha} depoda bir commit değil"
-    if not any(full.startswith(token) and full.startswith(sha) for token in HEX.findall(version.group())):
-        return f"plan SHA'sı {sha} kaydın PLAN SÜRÜMÜ satırında yok"
+    first = HEX.search(version.group())               # yalnızca ilk SHA (docs/denetim/README.md biçimi)
+    if first is None or not (full.startswith(first.group()) and full.startswith(sha)):
+        return f"plan SHA'sı {sha} kaydın PLAN SÜRÜMÜ satırındaki ilk SHA değil"
     plan = PLAN_PATH.search(version.group())
     if plan is None:
         return "kaydın PLAN SÜRÜMÜ satırında plan yolu (docs/planlar/<ad>.md) yok"
