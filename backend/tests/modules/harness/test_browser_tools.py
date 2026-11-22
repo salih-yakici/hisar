@@ -1,6 +1,7 @@
 """Tarayıcı ajanı (TA, ADR-078): Playwright MCP araçları tarayıcılı sandbox oturumunda. Okuma serbest; yazan araç
 (tıklama, form) onaya düşer, karar gelince AYNI tarayıcıda (konuşmaya bağlı oturum) bir kez çalışır. İzin listesi
 yoksa, kanal izinli değilse ya da platform kapalıysa araç verilmez."""
+import json
 import uuid
 
 import pytest
@@ -149,20 +150,34 @@ async def test_no_browser_without_allowlist_flag_platform_or_in_embed(case):
     assert not any(n.startswith("browser_") for n in tool_names(model)) and sandbox.opened == []
 
 
-async def test_step_limit_truncation_and_read_only_mode():
+async def test_truncation_and_read_only_mode():
     class Long(Mcp):
         async def call(self, url, headers, tool, arguments):
             return "x" * 50, False
-    tools = BrowserTools(Sandbox(), Long(), uuid.uuid4(), {}, 1, ("a.com",), result_chars=10, steps_max=2,
-                         write=False)
+    tools = BrowserTools(Sandbox(), Long(), uuid.uuid4(), {}, 1, ("a.com",), result_chars=10, write=False)
     assert not set(tools.tools()) & WRITE                                       # yazma kapalı: yazan araç yok
     assert (await tools.run("browser_snapshot", {})).startswith("x" * 10 + "\n(kısaltıldı")
-    await tools.run("browser_snapshot", {})
-    with pytest.raises(BrowserToolError):
-        await tools.run("browser_snapshot", {})                                 # adım sınırı
     with pytest.raises(BrowserToolError):
         await tools.run("browser_click", {"target": "e1"})                      # verilmeyen araç
-    assert Limit.BROWSER_STEPS_PER_RUN.value == "browser_steps_per_run"
+    assert not hasattr(tools, "steps")                                         # sayaç durumda (DZ3 A4)
+
+
+async def test_step_limit_is_counted_in_graph_state():
+    """TA, DZ3 A4: koşu başına tarayıcı adımı grafiğin durumunda sayılır; sınırı aşan çağrı (aynı turdaki paralel
+    çağrılar dahil) yürütülmez, modele hata döner."""
+    urls = [f"https://form.firma.com.tr/{i}" for i in range(3)]
+    parallel = {"role": "assistant", "content": None, "tool_calls": [
+        {"id": f"p{i}", "type": "function", "function": {"name": "browser_navigate",
+                                                         "arguments": json.dumps({"url": u})}}
+        for i, u in enumerate(urls[1:])]}
+    model = ScriptedModel(tool_call("browser_navigate", {"url": urls[0]}, cid="c0"), parallel, answer("Bitti."))
+    mcp = Mcp()
+    agent = runner(model, Sandbox(), mcp)
+    agent._limits.values[Limit.BROWSER_STEPS_PER_RUN] = 2
+    await agent.handle(PORTAL, form_ask())
+    assert [c[1] for c in mcp.calls] == ["browser_navigate", "browser_navigate"]   # üçüncüsü yürütülmedi
+    tools = [m["content"] for m in model.calls[-1][1]["messages"] if m["role"] == "tool"]
+    assert sum("adım sınırı doldu (2)" in t for t in tools) == 1
 
 
 async def test_snapshot_file_link_becomes_an_instruction():

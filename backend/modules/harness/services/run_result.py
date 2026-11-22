@@ -176,8 +176,6 @@ def add_usage(result: AgentResult, message: Any) -> None:
 def trace_event(result: AgentResult, kind: str, data: dict) -> None:
     if kind == "retry":
         result.retries += 1
-    elif kind == "fallback":
-        result.fallback_used = True
     elif kind == "model" and data.get("problem") == "empty_final":
         result.turn_limited = True
     if len(result.trace) < TRACE_MAX:

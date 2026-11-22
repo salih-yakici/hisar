@@ -3,33 +3,40 @@
 Döngü, durum ve araç yürütme çerçevesi LangChain'in (`create_agent` → LangGraph). Hisar'a özgü olan her şey
 `HisarMiddleware`'de:
 - **araç izin listesi**: modele yalnızca bu çalıştırmaya verilen araçlar gider (model uydurduğu bir araç adını
-  çağırsa da çerçeveye düşmez),
+  çağırsa da çerçeveye düşmez); `search_tools`'la açılanlar durumda,
 - **tur sınırı**: `max_turns` araç turundan sonra model araçsız çağrılır, cevap vermek zorunda kalır,
 - **bağlam bütçesi** ve **kullanım** (çağıranın kancalarıyla, ADR-032),
 - araç yürütme ToolNode'da; kesişen kaygılar (politika, kurum kuralı, onay, adım, iz) `tool_middleware`'de (H20),
 - **cevap denetimi** (ADR-050): boş cevap ya da geçersiz araç argümanı aynı turda düzeltme ipucuyla yeniden istenir;
   denemeler tükenir ya da model geçidi düşerse bir kez yedek model denenir.
+İstek durumu (tur sayısı, yedek model kararı, açılan araçlar) nesnede değil, grafiğin durumunda (`HisarState`,
+ANAYASA §6.1 Ç3; DZ3 A4): checkpoint'li koşu onayda durup sürünce korunur.
 """
 from __future__ import annotations
 
 import logging
+import operator
 import re
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, NotRequired
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import (
     AgentMiddleware,
+    AgentState,
     ClearToolUsesEdit,
     ContextEditingMiddleware,
     ModelRequest,
     ModelResponse,
 )
+from langchain.agents.middleware.types import ExtendedModelResponse
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool, InjectedToolCallId, StructuredTool
+from langgraph.runtime import Runtime
+from langgraph.types import Command, Overwrite
 from pydantic import BaseModel
 
 from hisar_core.errors import AppError
@@ -61,6 +68,12 @@ class _DelegateArgs(BaseModel):
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
+class _SearchArgs(BaseModel):
+    """`search_tools` girdisi (ADR-048); çağrı kimliği ToolNode'dan (açılan araçlar `Command` ile duruma yazılır)."""
+    query: Any = ""
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
 class _SubTaskArgs(BaseModel):
     """`sub_task` girdisi (AM3); tür aracın içinde doğrulanır, çağrı kimliği ToolNode'dan."""
     skill: Any = ""
@@ -79,6 +92,27 @@ def delegate_tool(schema: dict, run: Callable[[dict, str], Awaitable[str]], subt
     return StructuredTool(name=fn["name"], description=fn.get("description") or "",
                           args_schema=_SubTaskArgs if subtask else _DelegateArgs,
                           coroutine=_call, metadata={"openai": schema})
+
+
+def search_tool(schema: dict, run: Callable[[dict, str], Awaitable[str | Command]]) -> BaseTool:
+    """`search_tools` (ADR-048): şema aynen modele; sonuç `Command` ise açılan araçlar duruma yazılır."""
+    fn = schema["function"]
+
+    async def _call(tool_call_id: str, **args: Any) -> str | Command:
+        return await run(args, tool_call_id)
+
+    return StructuredTool(name=fn["name"], description=fn.get("description") or "", args_schema=_SearchArgs,
+                          coroutine=_call, metadata={"openai": schema})
+
+
+class HisarState(AgentState):
+    """Koşunun Hisar durumu (Ç3; DZ3 A4): checkpoint'te, onaydan devamda korunur; yeni girdiyle başlayan koşuda
+    `before_agent` sıfırlar (thread'in önceki koşusundan taşınmaz)."""
+    # Görülen araç turu: bağlam özeti (AM2) eski turları özet iletisine katlayınca iletilerden sayım eksik kalır
+    hisar_rounds: NotRequired[int]
+    hisar_fallback: NotRequired[bool]                                   # yedek modele geçildi (ADR-050)
+    # `search_tools`'la açılan araçlar (ADR-048); aynı turdaki paralel aramalar birleşir
+    hisar_opened: NotRequired[Annotated[list[str], operator.add]]
 
 
 # Model geçidinin geçici hataları: yedek model bir kez denenir (ADR-050)
@@ -176,6 +210,8 @@ def _text(message: AIMessage) -> str:
 
 
 class HisarMiddleware(AgentMiddleware):
+    state_schema = HisarState
+
     def __init__(self, *, allowed: Sequence[str], max_turns: int,
                  on_response: Callable[[AIMessage], None], retries: int = 0, fallback: Any = None,
                  on_event: Callable[[str, dict], None] = lambda kind, data: None,
@@ -185,24 +221,26 @@ class HisarMiddleware(AgentMiddleware):
         koşuda onaya sunulmuş yazma işlemi var mı (varsa onay istemek sahte değil); `now`: verilirse her model
         çağrısına saat notu eklenir, duruma yazılmaz."""
         super().__init__()
-        self._allowed, self._max_turns = set(allowed), max_turns
+        self._allowed, self._max_turns = frozenset(allowed), max_turns
         self._on_response = on_response
         self._retries, self._fallback, self._on_event = retries, fallback, on_event
         self._proposed, self._now = proposed, now
-        self.fallback_used = False
-        # Bu koşuda görülen araç turları: bağlam özeti (AM2) eski turları özet iletisine katlayınca durumdan sayım
-        # eksik kalır; tur sınırı ikisinin büyüğüyle
-        self._rounds_seen = 0
 
-    def allow(self, names: Sequence[str]) -> None:
-        """Çalıştırma içinde izin listesini genişlet (`search_tools`, ADR-048): bir sonraki model turunda görünür."""
-        self._allowed.update(names)
+    async def abefore_agent(self, state: AgentState[Any], runtime: Runtime[None]) -> dict[str, Any] | None:
+        """Yeni girdiyle başlayan koşu (onaydan devam ve kurtarma bu düğümden geçmez): durum sıfırdan."""
+        return {"hisar_rounds": 0, "hisar_fallback": False, "hisar_opened": Overwrite([])}
 
     async def awrap_model_call(self, request: ModelRequest, handler: Callable[[ModelRequest], Awaitable[ModelResponse]]  # noqa: C901 DZ2 taban (ADR-094)
-                               ) -> ModelResponse:
-        rounds = max(_tool_rounds(request.messages), self._rounds_seen)
+                               ) -> ExtendedModelResponse:
+        """Durum (`HisarState`) çağrının girdisinden okunur, güncellemesi `Command` ile döner (Ç3)."""
+        state = request.state
+        # Tur sınırı iletilerden sayılanla durumdakinin büyüğüyle; yedek karar ve açılan araçlar durumdan
+        rounds = max(_tool_rounds(request.messages), state.get("hisar_rounds") or 0)
+        fallback_used = bool(state.get("hisar_fallback"))
+        allowed = self._allowed | set(state.get("hisar_opened") or ())
+        seen = rounds
         limited = rounds >= self._max_turns
-        tools = [] if limited else [t for t in request.tools if _tool_name(t) in self._allowed]
+        tools = [] if limited else [t for t in request.tools if _tool_name(t) in allowed]
         messages = list(request.messages)
         if self._now is not None:
             messages.append(HumanMessage(content=time_note(self._now()), id=f"{INJECTED_PREFIX}time"))
@@ -211,14 +249,14 @@ class HisarMiddleware(AgentMiddleware):
         while True:
             req = base if hint is None else base.override(
                 messages=[*messages, HumanMessage(content=_HINT_NOTE + hint, id=f"{INJECTED_PREFIX}hint-{attempt}")])
-            if self.fallback_used:
+            if fallback_used:
                 req = req.override(model=self._fallback)
             started = time.monotonic()
             try:
                 response = await handler(req)
             except AppError as exc:
-                if exc.code in TRANSIENT and self._fallback is not None and not self.fallback_used:
-                    self.fallback_used = True
+                if exc.code in TRANSIENT and self._fallback is not None and not fallback_used:
+                    fallback_used = True
                     self._on_event("fallback", {"reason": exc.code})
                     continue
                 raise
@@ -229,18 +267,18 @@ class HisarMiddleware(AgentMiddleware):
             usage = (last.usage_metadata or {}) if last is not None else {}
             problem = response_problem(last, limited, produced_file(request.messages), self._proposed())
             self._on_event("model", {"ms": int((time.monotonic() - started) * 1000),
-                                     "tokens": int(usage.get("total_tokens") or 0), "fallback": self.fallback_used,
+                                     "tokens": int(usage.get("total_tokens") or 0), "fallback": fallback_used,
                                      "tools": len(last.tool_calls) if last is not None else 0,
                                      **({"problem": problem} if problem else {})})
             if problem is None:
                 if last is not None and last.tool_calls and not limited:
-                    self._rounds_seen = rounds + 1
+                    seen = rounds + 1
                 break
             if attempt < self._retries:
                 attempt += 1
                 self._on_event("retry", {"reason": problem})
-            elif self._fallback is not None and not self.fallback_used:
-                self.fallback_used = True
+            elif self._fallback is not None and not fallback_used:
+                fallback_used = True
                 self._on_event("fallback", {"reason": problem})
             else:
                 break                                     # çağıran boş cevabı dürüstçe hata sayar
@@ -255,7 +293,8 @@ class HisarMiddleware(AgentMiddleware):
                 message = AIMessage(content=message.content, usage_metadata=message.usage_metadata,
                                     tool_calls=[] if limited else message.tool_calls)
             out.append(message)
-        return ModelResponse(result=out, structured_response=response.structured_response)
+        return ExtendedModelResponse(ModelResponse(result=out, structured_response=response.structured_response),
+                                     Command(update={"hisar_rounds": seen, "hisar_fallback": fallback_used}))
 
 
 @dataclass

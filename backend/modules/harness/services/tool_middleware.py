@@ -26,6 +26,7 @@ from typing import Any
 from langchain.agents.middleware import AgentMiddleware, ToolCallRequest
 from langchain_core.messages import ToolMessage
 from langgraph.config import get_stream_writer
+from langgraph.types import Command
 
 from hisar_core.errors import AppError
 from modules.connections.contract import evaluate as evaluate_rules
@@ -193,11 +194,21 @@ class ToolTrace(AgentMiddleware):
                                      **({"error": s.error} if s.error else {}),
                                      **({"count": s.count} if s.count is not None else {}),
                                      **({"pending": True} if s.pending else {})})
-        if isinstance(out, ToolMessage) and out.artifact is None:
+        message = _tool_message(out)
+        if message is not None and message.artifact is None:
             run_id = _ctx(request).run_id
-            out.artifact = run_trail.pack(result.steps[before:], toolbox.sources[cited:], result.trace[traced:],
-                                          str(run_id) if run_id else None)
+            message.artifact = run_trail.pack(result.steps[before:], toolbox.sources[cited:], result.trace[traced:],
+                                              str(run_id) if run_id else None)
         return out
+
+
+def _tool_message(out: Any) -> ToolMessage | None:
+    """Aracın iletisi: doğrudan ya da durumu da güncelleyen `Command`'ın içinde (`search_tools`, plan aracı)."""
+    if isinstance(out, ToolMessage):
+        return out
+    if isinstance(out, Command) and isinstance(out.update, dict):
+        return next((m for m in out.update.get("messages") or () if isinstance(m, ToolMessage)), None)
+    return None
 
 
 def restore_trail(messages: list, result: AgentResult, toolbox: Toolbox, run: str) -> None:
@@ -278,7 +289,6 @@ class ToolSteps(AgentMiddleware):
             return response
         args = _args(request)
         step, binding = run.toolbox.step_name(name, args), run.binding(request)
-        run.toolbox.last_exec = None
         error: str | None = None
         message: str | None = None
         link: str | None = None

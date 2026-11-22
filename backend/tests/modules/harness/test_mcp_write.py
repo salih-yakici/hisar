@@ -270,3 +270,50 @@ async def test_write_channel_limit_is_explained_to_model():
     model = ScriptedModel(answer("x"))
     await runner(model).handle(PORTAL, ask("Kaydın adını değiştir"))
     assert "yalnızca kurum portalının Sohbet ekranında" not in model.calls[0][1]["messages"][0]["content"]
+
+
+async def test_run_state_lives_in_graph_state_and_survives_approval():
+    """Ç3, DZ3 A4: tur sayısı, yedek model kararı ve `search_tools`'la açılan araçlar nesnede değil grafiğin
+    durumunda (checkpoint); onayda durup sürünce korunur: yedek modelle devam edilir, açılan araç izinli ve araç
+    kutusunda (devamda çağrılınca yürür). Koşucunun `fallback_used`'ı son durumdan."""
+    from modules.harness.services.harness import HisarMiddleware
+    from modules.harness.services.toolbox import Toolbox
+
+    class Reserve(Dir):                    # gömmesi olmayan yazma aracı seçilir, okuma aracı yedekte kalır
+        async def tools(self, tenant_id, slugs):
+            return [SPECS[0], replace(SPECS[1], embedded=False)]
+
+    saver, pending, client = InMemorySaver(), Pending(), Client()
+
+    def make(model):
+        limits = Limits(mcp_action_ttl_s=900, tools_selected_per_run=1, agent_fallback_enabled=1)
+        return AgentRunner(model, limits, Search(), Library(), ConcurrencyGate(),
+                           Store(StoredAssistant("jira-asistani", "Jira", WRITE_DEF, ())), {}, Reserve(), client,
+                           pending=pending, checkpoints=checkpoints_of(saver), model_context=lambda role: 16384,
+                           model_fallback=lambda role: "hisar-yedek")
+
+    first = ScriptedModel({"role": "assistant", "content": ""}, tool_call("search_tools", {"query": "ara"}),
+                          tool_call("jira__createJiraIssue", ARGS, cid="c2"))
+    out = await make(first).handle(PORTAL, ask())
+    action = out.body["metadata"]["pending_action"]
+    assert tool_names(first) == ["jira__createJiraIssue", "search_tools"]
+    assert first.calls[1][1]["model"] == "hisar-yedek"                       # boş cevap: yedek model
+    assert "jira__searchJiraIssuesUsingJql" in tool_names(first, 2)           # açılan araç izin listesinde
+    thread = pending.rows[uuid.UUID(action["id"])][2].thread_id
+    values = (await saver.aget_tuple({"configurable": {"thread_id": thread}})).checkpoint["channel_values"]
+    assert values["hisar_fallback"] is True and values["hisar_opened"] == ["jira__searchJiraIssuesUsingJql"]
+    assert values["hisar_rounds"] == 2
+
+    second = ScriptedModel(tool_call("jira__searchJiraIssuesUsingJql", {"jql": "key = SCRUM-12"}, cid="c3"),
+                           answer("SCRUM-12 açıldı."))
+    done = await make(second).handle(PORTAL, ask("Onaylıyorum", hisar_action={"id": action["id"],
+                                                                             "decision": "approve"}))
+    assert [c[1] for c in client.calls] == ["hx_jira-createJiraIssue", "hx_jira-searchJiraIssuesUsingJql"]
+    assert second.calls[0][1]["model"] == "hisar-yedek"                     # yedek kararı korundu
+    assert "jira__searchJiraIssuesUsingJql" in tool_names(second)            # açılan araç devamda da izinli
+    assert done.body["metadata"]["action"]["status"] == "approved"
+    assert done.body["choices"][0]["message"]["content"] == "SCRUM-12 açıldı."
+
+    layer = HisarMiddleware(allowed=["x"], max_turns=1, on_response=lambda message: None)
+    assert not {"fallback_used", "_rounds_seen"} & set(vars(layer)) and not hasattr(layer, "allow")
+    assert "last_exec" not in vars(Toolbox(PORTAL, (), (), Search(), Library()))

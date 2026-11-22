@@ -75,6 +75,25 @@ async def test_framework_tools_never_reach_model_and_body_shape_is_unchanged():
     assert out["messages"][-1].content == "2"
 
 
+async def test_run_state_is_in_graph_state_and_a_new_run_in_the_thread_starts_fresh():
+    """Ç3, DZ3 A4: yedek kararı ve tur sayısı grafiğin durumunda (son durumda okunur); aynı thread'in yeni koşusu
+    `before_agent`'ta sıfırdan başlar (önceki koşunun yedek kararı taşınmaz)."""
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    gw = Gateway(EMPTY, {"role": "assistant", "content": "Asıl"})
+    fb = Gateway({"role": "assistant", "content": "Yedekten"})
+    model = GatewayChatModel(gateway=gw, caller=CALLER, model_name="hisar-x")
+    backup = GatewayChatModel(gateway=fb, caller=CALLER, model_name="hisar-yedek")
+    agent = build_agent(model, [], "SİSTEM", HisarMiddleware(allowed=[], max_turns=8, on_response=lambda m: None,
+                                                              fallback=backup), checkpointer=InMemorySaver())
+    config = {"configurable": {"thread_id": "t-1"}}
+    out = await agent.ainvoke({"messages": [HumanMessage("x")]}, config)
+    assert out["messages"][-1].content == "Yedekten" and out["hisar_fallback"] is True and out["hisar_rounds"] == 0
+    out = await agent.ainvoke({"messages": [HumanMessage("y")]}, config)
+    assert out["messages"][-1].content == "Asıl" and out["hisar_fallback"] is False      # yeni koşu: asıl model
+    assert len(fb.bodies) == 1
+
+
 async def test_turn_limit_forces_answer_without_tools():
     endless = [_call({"expression": str(i)}) for i in range(5)]
     gw, ran = Gateway(*endless), []

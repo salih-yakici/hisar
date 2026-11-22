@@ -65,7 +65,7 @@ from modules.harness.services.harness import (
     delegate_tool,
     hisar_tool,
 )
-from modules.harness.services.harness_tools import DelegateTool, SearchTool
+from modules.harness.services.harness_tools import DelegateTool, SearchTool, reopened
 from modules.harness.services.long_memory import (
     PROPOSE_MEMORY,
     RECALL,
@@ -320,8 +320,7 @@ class AgentEngine:
                 saver is not None, chain, deadline, resuming or action is not None or recovered,
                 SharedSessions(code, own_browser)), subtask=True)
         if spare:
-            tools[SEARCH_TOOLS] = hisar_tool(SEARCH_TOOLS_SCHEMA, SearchTool(ctx, tool_run, self._setup, spare,
-                                                                              middleware.allow))
+            tools[SEARCH_TOOLS] = SearchTool(ctx, tool_run, self._setup, spare).as_tool(SEARCH_TOOLS_SCHEMA)
         if long_memory is not None:
             long_memory.add_step = tool_run.add_step
             tools.update({n: hisar_tool(schema, call) for n, (schema, call) in long_memory.tools().items()})
@@ -329,10 +328,10 @@ class AgentEngine:
         # Bağlam özeti (AM2): bütçe aşılmadan önce eski kısım özetlenir (portal konuşmasında geçmiş eşiğiyle)
         summary = await summary_layer(model, self._limits, tenant, room, history_cap if summarize_history else None)
         pages = await page_cleanup(self._limits, tenant, tools) if browser is not None else None
-        agent = build_agent(model, list(tools.values()), system_prompt,
-                            [middleware, *([summary] if summary else []), context_budget(room, measured, pages),
-                             *plan_layer(plan_on), *await limit_layer(self._limits, tenant, shared, allowed), *layers],
-                            checkpointer=saver, context_schema=RunContext, response_format=response_format)
+        agent = build_agent(model, list(tools.values()), system_prompt, [
+            middleware, *([summary] if summary else []), context_budget(room, measured, pages), *plan_layer(plan_on),
+            *await limit_layer(self._limits, tenant, shared, allowed, browser), *layers],
+            checkpointer=saver, context_schema=RunContext, response_format=response_format)
         config: dict = {"recursion_limit": recursion_limit(agent, max_turns)}
         if saver is not None:                  # kök: kendi thread'i; alt asistan kökünkini iç içe kullanır
             config["configurable"] = {"thread_id": thread}
@@ -345,9 +344,9 @@ class AgentEngine:
             if assistant.sealed or (ctx.thread is not None and await sealed_thread(saver, thread)):
                 config.setdefault("metadata", {})[SEALED_KEY] = True
         graph_input: Any = resume if resume is not None else {"messages": history}
-        if recovered:
+        snapshot = await reopened(agent, config, toolbox, spare, resumed=resume is not None or recovered)
+        if recovered and snapshot is not None:
             # Karar uygulanmadan düştüyse onay hâlâ bekliyor: karar yeniden verilir; yoksa son süper adımdan sürer
-            snapshot = await agent.aget_state(config)
             graph_input = resume if resume is not None and snapshot.interrupts else None
             if action is None:     # ilk çalıştırma: düşmeden önceki adımlar ve kaynaklar araç iletilerinden
                 restore_trail(snapshot.values.get("messages") or [], result, toolbox, str(ctx.run_id))
@@ -382,6 +381,7 @@ class AgentEngine:
                 result.sandbox = code.isolation
         if summarize_history:
             result.summary, result.summary_covered = new_summary(final.get("messages") or [], history_count)
+        result.fallback_used = isinstance(final, dict) and bool(final.get("hisar_fallback"))   # son durumdan (Ç3)
         last = (final.get("messages") or [None])[-1]
         answer = last.content if isinstance(last, AIMessage) and isinstance(last.content, str) else ""
         result.structured = final.get("structured_response")

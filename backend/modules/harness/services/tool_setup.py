@@ -131,8 +131,7 @@ class ToolSetup:
                   "exec_timeout_s": await get(tenant, Limit.SANDBOX_EXEC_TIMEOUT_S),
                   "ttl_s": await get(tenant, Limit.SANDBOX_SESSION_TTL_S)}
         return BrowserTools(self._sandbox, self._browser, tenant, limits, await get(tenant, Limit.SANDBOX_CONCURRENCY),
-                            tuple(domains), await get(tenant, Limit.BROWSER_RESULT_CHARS),
-                            await get(tenant, Limit.BROWSER_STEPS_PER_RUN), write=write)
+                            tuple(domains), await get(tenant, Limit.BROWSER_RESULT_CHARS), write=write)
 
     def saver(self, ctx: RunContext, assistant: AssistantDefinition):
         """Çıktı teslimi: sahibi bilinen çağrıya (portal kullanıcısı, API anahtarı, gömme ziyaretçisi / oturumu);

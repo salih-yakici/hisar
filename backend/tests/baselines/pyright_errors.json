@@ -378,7 +378,7 @@
     "context_summary [reportArgumentType]": 1
   },
   "modules/harness/services/engine.py": {
-    "AgentEngine.run [reportArgumentType]": 7,
+    "AgentEngine.run [reportArgumentType]": 6,
     "AgentEngine.run [reportAttributeAccessIssue]": 4,
     "AgentEngine.run [reportOptionalMemberAccess]": 1,
     "AgentEngine.run [reportOptionalSubscript]": 3,

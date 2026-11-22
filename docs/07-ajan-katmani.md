@@ -12,6 +12,13 @@
   ve yedek model, kullanım. Bağlam bütçesi `ContextEditingMiddleware` (`BudgetEdit`). Araç çağrısının kesişen
   kaygıları `services/tool_middleware.py`'de `wrap_tool_call` katmanları (iz, kurum kuralı, yazma kipi / onay, adım,
   kayıtlı yanıt); yürütme ToolNode'da. Çerçeve talimat eklemez, özetleme yapmaz (ADR-059).
+  **İstek durumu grafiğin durumunda (§6.1 Ç3, DZ3 A4):** `HisarMiddleware.state_schema` (`HisarState`) tur sayısını
+  (`hisar_rounds`), yedek model kararını (`hisar_fallback`) ve `search_tools`'la açılan araçları (`hisar_opened`)
+  taşır; model katmanı durumu çağrının girdisinden okur, güncellemeyi `ExtendedModelResponse(…, Command(update=…))`
+  ile döner, `search_tools` aracı `Command` döner. Tarayıcı adım sayacı `run_layers.BrowserStepLimit`'in durumunda
+  (`hisar_browser_steps`, `after_model`). Checkpoint'li koşu onayda durup sürünce alanlar korunur (açılan araçlar
+  araç kutusuna geri konur); yeni koşunun girdisi onları sıfırlar (thread'in önceki koşusundan taşınmaz). Koşu
+  kaydının `fallback_used`'ı son durumdan okunur; ara katman ve araç nesnelerinde istek alanı yoktur.
 - `domain/run_context.py` — `RunContext`: isteğin tipli, değişmez bağlamı (çağıran, kanal, ortam, koşu, sahip,
   çalışma alanı, değerlendirme kaydı); ajana `runtime.context` olarak gider (§6.1 Ç3, H20).
 - `services/agent_runner.py` — giriş noktası: bağlam, asistan çözme, izin katmanı, eşzamanlılık kapısı, akış ve koşu
@@ -273,7 +280,8 @@ yok. Tarayıcı kurumun alanındaki tarayıcılı sandbox pod'unda (`services/br
 açılır; ağ kurumun kuralıyla (IE, ADR-081): izin listesi kipinde yalnızca listedeki alanlar (liste boşsa araç
 verilmez), Bütün internet kipinde engel listesi dışında her genel site; her kipte yalnızca HTTPS, iç ağ kapalı. Onayda duran koşuda tarayıcı
 açık kalır (claim `b-<thread anahtarı>`, MCP oturumu claim üst verisinde): karar gelince aynı sayfa, doldurulmuş form
-sürer; koşu bitince pod silinir. Sınırlar `browser_steps_per_run`, `browser_result_chars`, `browser_history_tokens`.
+sürer; koşu bitince pod silinir. Sınırlar `browser_steps_per_run` (grafiğin durumunda sayılır; aşan çağrı yürütülmez,
+modele hata; alt görev kendi grafiğinde kendi sayacıyla), `browser_result_chars`, `browser_history_tokens`.
 **Ses kanalı (SES S6, ADR-089):** sesli görüşmede koşu `voice` kanalında — yazma kararı bu kanalda `deny` (araç modele
 hiç verilmez), tarayıcı yok; ortam bölümüne `VOICE_HINT` (kısa, konuşma dilinde, markdown'sız; işlem yapılamayacağını
 ve insana aktarmayı söyle). Kanalı yalnızca portal sohbet anahtarı işaretleyebilir.
@@ -358,8 +366,8 @@ agent-service bağlı sistem araçlarını **canlı listelemez**: portal-api'nin
 yalnızca onaylı bağlantı ve kurumca açılmış araç). Araç sayısı `tools_selected_per_run`'ı aşarsa son ileti müşterinin
 anahtarıyla gömülür (`ModelGateway.embed`, `embedding` rolü) ve `McpDirectory.rank` (pgvector kosinüs, eşik
 `tool_select_min_score`) en yakınları verir; gömmesi olmayan yeni araçlar kalan yere. Kalanlar çerçeveye kayıtlı ama
-izin listesinde değil; model `search_tools(sorgu)` ile arar, bulunanlar `HisarMiddleware.allow` ile aynı çalıştırmada
-açılır. Çağrı sunucu başına uçtan (`/<sunucu>/mcp`). Ölçüm: `make eval-tools` (evals/tools, Recall@8 0,97).
+izin listesinde değil; model `search_tools(sorgu)` ile arar, bulunanlar grafiğin durumuna yazılır (`hisar_opened`) ve
+aynı çalıştırmada açılır. Çağrı sunucu başına uçtan (`/<sunucu>/mcp`). Ölçüm: `make eval-tools` (evals/tools, Recall@8 0,97).
 
 ## Kurum araç kuralları (H9, ADR-049)
 

@@ -48,16 +48,16 @@ class ScopedBrowser:
 
 class BrowserTools:
     def __init__(self, sandbox: Sandbox, mcp: BrowserMcp, tenant_id: UUID, limits: dict[str, int],
-                 concurrency: int, domains: tuple[str, ...], result_chars: int, steps_max: int,
+                 concurrency: int, domains: tuple[str, ...], result_chars: int,
                  write: bool = True) -> None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
-        """`write`: bu çalıştırmada yazma mümkün mü (kanal / kademe); değilse yazan araçlar verilmez."""
+        """`write`: bu çalıştırmada yazma mümkün mü (kanal / kademe); değilse yazan araçlar verilmez. Koşu başına adım
+        sınırı oturumda değil, grafiğin durumunda (`run_layers.BrowserStepLimit`, DZ3 A4)."""
         self._sandbox, self._mcp, self._tenant = sandbox, mcp, tenant_id
         self._limits, self._concurrency, self._domains = limits, concurrency, domains
-        self._chars, self._steps_max = result_chars, steps_max
+        self._chars = result_chars
         self._tools = {n: s for n, s in SCHEMAS.items() if write or n not in WRITE}
         self._session: str | None = None
         self._endpoint: tuple[str, dict[str, str]] | None = None
-        self.steps = 0
         self._serial = asyncio.Lock()    # paralel alt görevler tek sayfayı bozmasın (AM3)
         self.key: str | None = None      # konuşmaya bağlı tarayıcı (koşunun thread'i); yoksa koşu başına
 
@@ -72,9 +72,6 @@ class BrowserTools:
     async def run(self, name: str, args: dict) -> str:
         if name not in self._tools:
             raise BrowserToolError(f"Bilinmeyen tarayıcı aracı: {name}")
-        if self.steps >= self._steps_max:
-            raise BrowserToolError(f"Bu koşuda tarayıcı adım sınırı doldu ({self._steps_max}); bulduklarınla cevap ver")
-        self.steps += 1
         async with self._serial:
             url, headers = await self._ensure()
             try:
@@ -121,5 +118,5 @@ class BrowserTools:
         bağlı tarayıcı süresi (sandbox oturum ömrü) dolana kadar açık kalır, karar gelince aynı sayfadan sürer."""
         if self._session is not None and not (keep and self.key):
             await self._sandbox.close(self._tenant, self._session)
-            log.info("agent.browser_closed", extra={"steps": self.steps})
+            log.info("agent.browser_closed")
         self._session, self._endpoint = None, None

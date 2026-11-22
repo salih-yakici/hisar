@@ -7,8 +7,12 @@ import logging
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
+from typing import Any
 
+from langchain_core.messages import ToolMessage
+from langchain_core.tools import BaseTool
 from langgraph.errors import GraphInterrupt
+from langgraph.types import Command
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
@@ -17,10 +21,11 @@ from modules.harness.domain.agent import AgentResult, Step
 from modules.harness.domain.run_context import RunContext
 from modules.harness.ports import TenantLimits
 from modules.harness.services.assistant_resolver import AssistantResolver
+from modules.harness.services.harness import search_tool
 from modules.harness.services.run_result import delegate_output
 from modules.harness.services.tool_middleware import ApprovalScope, ToolRun, step_detail
 from modules.harness.services.tool_setup import SEARCH_TOOLS, ToolSetup
-from modules.harness.services.toolbox import McpBinding
+from modules.harness.services.toolbox import McpBinding, Toolbox
 
 log = logging.getLogger("hisar.agent")
 
@@ -28,26 +33,43 @@ log = logging.getLogger("hisar.agent")
 @dataclass
 class SearchTool:
     """`search_tools`: elde olmayan aracı asistanın bağlantıları içinde arar, bulduklarını bu çalıştırmada kullanılır
-    yapar (bir sonraki turda modele şemasıyla gider)."""
+    yapar (bir sonraki turda modele şemasıyla gider). Açılanlar grafiğin durumuna yazılır (`HisarState.hisar_opened`,
+    Ç3): izin listesi oradan okunur, onaydan sonra sürünce `reopen` araç kutusuna geri koyar."""
     ctx: RunContext
     run: ToolRun
     setup: ToolSetup
     spare: dict[str, McpBinding]
-    allow: Callable[[list[str]], None]          # izin listesini genişlet (HisarMiddleware.allow)
 
-    async def __call__(self, args: dict) -> str:
+    def as_tool(self, schema: dict) -> BaseTool:
+        return search_tool(schema, self)
+
+    async def __call__(self, args: dict, call_id: str = "") -> str | Command:
         query = " ".join(str(args.get("query", "")).split())[:500]
         found = await self.setup.search_reserve(self.ctx.caller, self.run.assistant, self.spare, query) \
             if query else []
         if found:
             self.run.toolbox.add_mcp({k: self.spare.pop(k) for k in found})
-            self.allow(found)
         await self.run.add_step(Step(SEARCH_TOOLS, {"query": query}, True, None, count=len(found), empty=not found))
         log.info("agent.tool", extra={"tool": SEARCH_TOOLS, "ok": True, "count": len(found)})
         if not found:
             return "Uygun araç bulunamadı. Elindeki araçlarla devam et ya da yapılamadığını söyle."
         listing = "\n".join(f"- {k}: {(self.run.toolbox.binding(k).description or '')[:200]}" for k in found)
-        return f"Şu araçlar artık kullanılabilir (bir sonraki adımda çağırabilirsin):\n{listing}"
+        text = f"Şu araçlar artık kullanılabilir (bir sonraki adımda çağırabilirsin):\n{listing}"
+        return Command(update={"hisar_opened": list(found), "messages": [
+            ToolMessage(content=text, tool_call_id=call_id, name=SEARCH_TOOLS)]})
+
+
+async def reopened(agent: Any, config: dict, toolbox: Toolbox, spare: dict[str, McpBinding], *,
+                   resumed: bool) -> Any:
+    """Onaydan devam / kurtarma (`resumed`, checkpoint'li grafik): son durum; durumdaki açılmış araçlar
+    (`hisar_opened`, DZ3 A4) bu koşunun araç kutusuna geri konur. Yeni ya da checkpoint'siz koşuda None."""
+    if not resumed or agent.checkpointer is None:
+        return None
+    snapshot = await agent.aget_state(config)
+    opened = {k: spare.pop(k) for k in snapshot.values.get("hisar_opened") or () if k in spare}
+    if opened:
+        toolbox.add_mcp(opened)
+    return snapshot
 
 
 SubRun = Callable[..., Awaitable[AgentResult]]

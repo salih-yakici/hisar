@@ -104,7 +104,6 @@ class Toolbox:
         self._web = {n: McpBinding("", web.CONNECTION, n, s["description"], s["parameters"], web.CONNECTION_SLUG,
                                    write=n in web.WRITE, catalog_slug=web.CONNECTION_SLUG)
                      for n, s in browser.tools().items()} if browser else {}
-        self.last_exec = None             # son kod çalıştırmasının sonucu (adım çıktısı, yalnızca portal)
         self._skills = {k.slug: k for k in skills}
         self._search, self._library = search, library
         self._mcp, self._mcp_client = mcp or {}, mcp_client
@@ -165,7 +164,7 @@ class Toolbox:
             return self._read_skill(args)
         if name in CODE_TOOLS and self._code is not None:
             try:
-                text, self.last_exec = await self._code.run(name, args)
+                text, _ = await self._code.run(name, args)
             except CodeToolError as exc:
                 raise ToolError(str(exc)) from None
             return text
