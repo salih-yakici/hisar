@@ -1,11 +1,6 @@
 # DZ2 — Düzenli denetim düzeltmeleri, 2. dalga: koruma testleri ve kod standardı kuralları
 
-**Durum: sürüm 5 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911 UYGUN DEĞİL, sürüm 2 @ d71a1af0 ŞARTLI UYGUN:
-`docs/denetim/2026-11-22-dz2-tasarim.md`, `-dz2-v2-tasarim.md`).
-TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ." TL kararları
-(2026-11-22): (1) pyright `tools/pyright/` (kendi `package.json` + `package-lock.json`; CLAUDE.md dizin düzeni
-güncellenir), (2) kod eylemi yapanın rol adına göre karar vermez; hedef kaydın rol değeri veri olarak yalnızca
-`features/users/roles.ts`'te (§7.18'e yazılır), (3) veri girişi formu kuralı eklenir (§C2). TL kararları (2026-11-23): pyright hata veren dosyalar tam eşitlikli tabanda (B3); S11 / S6 / S12 daraltılır ve S2 / S5 izin girdileri (C3); sahipsiz ruff tabanları DZ4 adım 10'a. Sürüm 3 @ e85e17c7 UYGUN (`-dz2-v3-tasarim.md`); sürüm 4 @ 3e2b635c ŞARTLI UYGUN (`docs/denetim/2026-11-23-dz2-v4-tasarim.md`: C3 gerekçeleri, pyright anahtarı ve tek kapı, B1 ekleri); adım 2–4 ve 6–7 bu sürüme göre uygulandı, değişiklik yalnızca B3 ve C3. Denetmen tasarım kapısı bekliyor.**
+**Durum: tamamlandı (2026-11-23) — teslim kapısı UYGUN: `docs/denetim/2026-11-23-dz2-teslim-2.md` (ilk tur `-dz2-teslim.md`). Tasarım kapısı sürüm 5 @ eb95ddf1 UYGUN; anayasa incelemeleri UYGUN (adım 1, 4b, 5a0cb3d2). Sapmalar teslim kayıtlarında.**
 
 Kaynak: `docs/denetim/2026-11-22-duzenli-{backend,onyuz,yigin-altyapi}.md`,
 `docs/denetim/2026-11-22-duzenli-kod-standardi-{backend,onyuz}.md`; dalga eşlemesi `docs/planlar/DZ1.md` §E.
