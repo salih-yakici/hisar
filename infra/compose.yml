@@ -524,6 +524,7 @@ services:
       # Sırlar kasadan (SG F1, ADR-091): infra/openbao/services.toml › portal-api; compose sır vermez
       BAO_ADDR: http://bao:8200
       BAO_SERVICE: portal-api
+      HISAR_ENV: ${HISAR_ENV:-local}
       BAO_APPROLE_FILE: /run/secrets/approle
       LITELLM_BASE_URL: http://litellm:4000
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)
@@ -601,6 +602,7 @@ services:
       # Sırlar kasadan (SG F1, ADR-091): infra/openbao/services.toml › ops-api; compose sır vermez
       BAO_ADDR: http://bao:8200
       BAO_SERVICE: ops-api
+      HISAR_ENV: ${HISAR_ENV:-local}
       BAO_APPROLE_FILE: /run/secrets/approle
       LITELLM_BASE_URL: http://litellm:4000
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}
@@ -658,6 +660,7 @@ services:
       # Sırlar kasadan (SG F1, ADR-091): infra/openbao/services.toml › agent-service; compose sır vermez
       BAO_ADDR: http://bao:8200
       BAO_SERVICE: agent-service
+      HISAR_ENV: ${HISAR_ENV:-local}
       BAO_APPROLE_FILE: /run/secrets/approle
       CHAT_STREAMING: ${CHAT_STREAMING:-true}            # platform anahtarı; portal-api ile aynı değer
       SANDBOX_ENABLED: ${SANDBOX_ENABLED:-true}          # kod çalıştırma (DP K1 b: sunucuda gVisor doğrulanana kadar false)
@@ -709,6 +712,7 @@ services:
       # Sırlar kasadan (SG F1, ADR-091): infra/openbao/services.toml › runs-worker; compose sır vermez
       BAO_ADDR: http://bao:8200
       BAO_SERVICE: runs-worker
+      HISAR_ENV: ${HISAR_ENV:-local}
       BAO_APPROLE_FILE: /run/secrets/approle
       CHAT_STREAMING: ${CHAT_STREAMING:-true}
       SANDBOX_ENABLED: ${SANDBOX_ENABLED:-true}          # kod çalıştırma (DP K1 b: sunucuda gVisor doğrulanana kadar false)
@@ -754,6 +758,7 @@ services:
       # Sırlar kasadan (SG F1, ADR-091): infra/openbao/services.toml › webhook-worker; compose sır vermez
       BAO_ADDR: http://bao:8200
       BAO_SERVICE: webhook-worker
+      HISAR_ENV: ${HISAR_ENV:-local}
       BAO_APPROLE_FILE: /run/secrets/approle
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}
       LANGSMITH_TRACING: "false"
@@ -792,6 +797,7 @@ services:
       # Sırlar kasadan (SG F1, ADR-091): infra/openbao/services.toml › api-bridge; compose sır vermez
       BAO_ADDR: http://bao:8200
       BAO_SERVICE: api-bridge
+      HISAR_ENV: ${HISAR_ENV:-local}
       BAO_APPROLE_FILE: /run/secrets/approle
       EGRESS_PROXY: http://mcp-egress:3128
       MCP_DEV_HOSTS: ${MCP_DEV_HOSTS:-}
@@ -838,6 +844,7 @@ services:
       # Sırlar kasadan (SG F1, ADR-091): infra/openbao/services.toml › rag-service; compose sır vermez
       BAO_ADDR: http://bao:8200
       BAO_SERVICE: rag-service
+      HISAR_ENV: ${HISAR_ENV:-local}
       BAO_APPROLE_FILE: /run/secrets/approle
       LITELLM_BASE_URL: http://litellm:4000
       KEYCLOAK_PUBLIC_URL: ${KC_HOSTNAME}                 # kurum belirtecinin iss tabanı (SG F2)
@@ -880,6 +887,7 @@ services:
       # Sırlar kasadan (SG F1, ADR-091): infra/openbao/services.toml › litellm-admin; compose sır vermez
       BAO_ADDR: http://bao:8200
       BAO_SERVICE: litellm-admin
+      HISAR_ENV: ${HISAR_ENV:-local}
       BAO_APPROLE_FILE: /run/secrets/approle
       LITELLM_BASE_URL: http://litellm:4000
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}            # model kaydı denetimi models.toml'dan (dağıtımla birebir)
@@ -910,6 +918,7 @@ services:
       # Sırlar kasadan (SG F1, ADR-091): infra/openbao/services.toml › voice-service; compose sır vermez
       BAO_ADDR: http://bao:8200
       BAO_SERVICE: voice-service
+      HISAR_ENV: ${HISAR_ENV:-local}
       BAO_APPROLE_FILE: /run/secrets/approle
       LITELLM_BASE_URL: http://litellm:4000
       KEYCLOAK_PUBLIC_URL: ${KC_HOSTNAME}                 # kurum belirtecinin iss tabanı (SG F2)
@@ -951,6 +960,7 @@ services:
       # Sırlar kasadan (SG F1, ADR-091): infra/openbao/services.toml › voice-worker; compose sır vermez
       BAO_ADDR: http://bao:8200
       BAO_SERVICE: voice-worker
+      HISAR_ENV: ${HISAR_ENV:-local}
       BAO_APPROLE_FILE: /run/secrets/approle
       LITELLM_BASE_URL: http://litellm:4000
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}
@@ -1042,6 +1052,7 @@ services:
     environment:
       BAO_ADDR: http://bao:8200
       BAO_SERVICE: voice-agent
+      HISAR_ENV: ${HISAR_ENV:-local}
       BAO_APPROLE_FILE: /run/secrets/approle
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     volumes: ["voiceagentsecrets:/run/hisar-secrets"]
@@ -1064,6 +1075,7 @@ services:
     environment:
       BAO_ADDR: http://bao:8200
       BAO_SERVICE: watermark
+      HISAR_ENV: ${HISAR_ENV:-local}
       BAO_APPROLE_FILE: /run/secrets/approle
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     volumes: ["watermarksecrets:/run/hisar-secrets"]
@@ -1155,6 +1167,7 @@ services:
       # Sırlar kasadan (SG F1, ADR-091): infra/openbao/services.toml › ingest-worker; compose sır vermez
       BAO_ADDR: http://bao:8200
       BAO_SERVICE: ingest-worker
+      HISAR_ENV: ${HISAR_ENV:-local}
       BAO_APPROLE_FILE: /run/secrets/approle
       LITELLM_BASE_URL: http://litellm:4000
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)

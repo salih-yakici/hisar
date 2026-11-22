@@ -1,4 +1,5 @@
 """Konteyner yapılandırması (compose.yml) güvenlik denetimleri."""
+
 import pytest
 import yaml
 
@@ -15,8 +16,20 @@ def test_api_docs_closed_in_containers(name):
     assert SERVICES[name]["environment"]["EXPOSE_API_DOCS"] == "false"
 
 
-HARDENED = ["traefik", "portal", "portal-api", "agent-service", "rag-service", "ingest-worker", "voice-service",
-            "watermark", "voice-worker", "voice-agent", "secrets-voice-agent", "secrets-watermark"]
+HARDENED = [
+    "traefik",
+    "portal",
+    "portal-api",
+    "agent-service",
+    "rag-service",
+    "ingest-worker",
+    "voice-service",
+    "watermark",
+    "voice-worker",
+    "voice-agent",
+    "secrets-voice-agent",
+    "secrets-watermark",
+]
 
 
 @pytest.mark.parametrize("name", HARDENED)
@@ -48,7 +61,7 @@ def test_only_proxy_touches_docker_socket(file, services):
             assert name == "docker-api", f"{file}:{name} soketi doğrudan bağlıyor"
     proxy = services["docker-api"]
     assert proxy["networks"] == ["dockerapi"] and "ports" not in proxy
-    assert proxy.get("user") in (None, "") and proxy["cap_drop"] == ["ALL"]      # imajın yetkisiz kullanıcısı
+    assert proxy.get("user") in (None, "") and proxy["cap_drop"] == ["ALL"]  # imajın yetkisiz kullanıcısı
 
 
 def test_sandbox_runs_only_in_the_cluster():
@@ -58,7 +71,9 @@ def test_sandbox_runs_only_in_the_cluster():
     assert not {"sandbox-docker-api", "sandbox-service", "sandbox-egress"} & set(services)
     assert not {"sandbox", "sandboxdocker", "sandboxnet"} & set(networks)
     for name in ("agent-service", "runs-worker"):
-        assert services[name]["environment"]["SANDBOX_SERVICE_URL"] == "${SANDBOX_SERVICE_URL:-http://sandbox-k8s:30840}"
+        assert (
+            services[name]["environment"]["SANDBOX_SERVICE_URL"] == "${SANDBOX_SERVICE_URL:-http://sandbox-k8s:30840}"
+        )
 
 
 @pytest.mark.parametrize("services", [SERVICES, GPU])
@@ -79,7 +94,9 @@ def test_proxy_allows_only_reads_and_strips_secrets():
         body = block.split("}", 1)[0] + "}"
         assert "limit_except GET" in block or "return 403" in body or "internal;" in body, block[:80]
     for forbidden in ("exec", "create", "archive", "images", "secrets", "build", "attach", "events"):
-        assert all(forbidden not in line for line in conf.splitlines() if line.strip().startswith("location")), forbidden
+        assert all(forbidden not in line for line in conf.splitlines() if line.strip().startswith("location")), (
+            forbidden
+        )
     js = (PROXY_DIR / "filter.js").read_text(encoding="utf-8")
     for field in ("'Env'", "'Cmd'", "'Args'", "'Entrypoint'", "'Command'", "'Mounts'"):
         assert field not in js.split("function list")[0], f"inspect beyaz listesinde {field}"
@@ -92,7 +109,9 @@ def test_grafana_reaches_keycloak_only_over_idp_network():
     services, networks = COMPOSE["services"], COMPOSE["networks"]
     assert services["grafana"]["networks"] == ["monitoring", "idp"]
     assert "monitoring" not in services["keycloak"].get("networks", ["default"])
-    assert "idp" in services["keycloak"]["networks"] and "iam" in services["keycloak"]["networks"]   # P1: uygulama iam'dan
+    assert (
+        "idp" in services["keycloak"]["networks"] and "iam" in services["keycloak"]["networks"]
+    )  # P1: uygulama iam'dan
     assert networks["idp"] == {"internal": True}
     members = {n for n, s in services.items() if "idp" in (s.get("networks") or [])}
     assert members == {"keycloak", "grafana"}
@@ -128,6 +147,7 @@ def test_bucket_listing_policies_allow_bucket_location():
     """S3 istemcileri listelemeden önce kovanın bölgesini sorabilir: ListBucket veren her politika GetBucketLocation da
     verir (yoksa AccessDenied; H8'de sandbox süpürücüsünde bulundu)."""
     import json
+
     for path in sorted((INFRA_DIR / "objectstore").glob("*-policy.json")):
         for statement in json.loads(path.read_text())["Statement"]:
             actions = set(statement["Action"])
@@ -137,11 +157,20 @@ def test_bucket_listing_policies_allow_bucket_location():
 
 # ANAYASA §13 Altyapı: uzun ömürlü her servis healthcheck taşır. İstisnalar gerekçesiyle (büyümemeli).
 GPU_MODELS = yaml.safe_load((INFRA_DIR / "compose.gpu.models.yml").read_text(encoding="utf-8"))["services"]
-ONE_SHOT = {"objectstore-init", "openbao-seal-init", "backup-objectstore", "restore-test-db", "sandbox-image", "sandbox-browser-image", "sandboxd-image", "gpu-test",
-            "model-tools"}                       # tek seferlik / derleme / araç: çalışıp çıkar
-NO_SHELL_SCRAPED = {"loki", "redis-exporter", "dcgm-exporter"}   # kabuk ve HTTP aracı yok; Prometheus `up`
-                                                                 # + ServiceDown alarmı izler (P0 T3). Alloy (iki
-                                                                 # sunucuda) bash /dev/tcp ile denetlenir (DZ1 B6)
+ONE_SHOT = {
+    "objectstore-init",
+    "openbao-seal-init",
+    "backup-objectstore",
+    "restore-test-db",
+    "sandbox-image",
+    "sandbox-browser-image",
+    "sandboxd-image",
+    "gpu-test",
+    "model-tools",
+}  # tek seferlik / derleme / araç: çalışıp çıkar
+NO_SHELL_SCRAPED = {"loki", "redis-exporter", "dcgm-exporter"}  # kabuk ve HTTP aracı yok; Prometheus `up`
+# + ServiceDown alarmı izler (P0 T3). Alloy (iki
+# sunucuda) bash /dev/tcp ile denetlenir (DZ1 B6)
 
 
 @pytest.mark.parametrize("name", sorted({**SERVICES, **GPU, **GPU_MODELS}))
@@ -157,7 +186,7 @@ def test_no_shell_services_are_scraped_by_prometheus():
     for name, port in {"loki": 3100, "alloy": 12345, "redis-exporter": 9121}.items():
         assert f"{name}:{port}" in prom, f"{name} Prometheus'ta taranmıyor; healthcheck istisnası geçersiz"
     gpu = (INFRA_DIR / "observability/prometheus/targets/gpu.yml").read_text(encoding="utf-8")
-    assert ":9400" in gpu and "dcgm" in gpu          # GPU kurulumunda hedef doldurulur (docs/15)
+    assert ":9400" in gpu and "dcgm" in gpu  # GPU kurulumunda hedef doldurulur (docs/15)
 
 
 def test_every_metrics_port_service_is_scraped():
@@ -166,8 +195,11 @@ def test_every_metrics_port_service_is_scraped():
     alarmları) hiç tetiklenmez ve servis düşünce ServiceDown çalışmaz."""
     targets = yaml.safe_load((INFRA_DIR / "observability/prometheus/targets/app.yml").read_text(encoding="utf-8"))
     scraped = {t: group["labels"]["service"] for group in targets for t in group["targets"]}
-    with_port = {n: s["environment"]["METRICS_PORT"] for n, s in SERVICES.items()
-                 if "METRICS_PORT" in (s.get("environment") or {})}
+    with_port = {
+        n: s["environment"]["METRICS_PORT"]
+        for n, s in SERVICES.items()
+        if "METRICS_PORT" in (s.get("environment") or {})
+    }
     assert {"runs-worker", "voice-worker", "litellm-admin"} <= set(with_port)
     for name, port in with_port.items():
         assert scraped.get(f"{name}:{port}") == name, f"{name}:{port} app.yml'de yok"
@@ -179,7 +211,9 @@ def test_app_server_node_exporter_matches_gpu_and_stays_internal():
     salt okunur ve sunucu biçiminde rslave, yalnızca monitoring ağı, host'a port yok; Prometheus `node` işi kazır."""
     node = SERVICES["node-exporter"]
     assert node["image"] == GPU["node-exporter"]["image"] and node["profiles"] == ["monitoring"]
-    assert node["command"] == ["--path.rootfs=/host"] and node["volumes"] == ["/:/host:${NODE_EXPORTER_MOUNT_OPTS:-ro,rslave}"]
+    assert node["command"] == ["--path.rootfs=/host"] and node["volumes"] == [
+        "/:/host:${NODE_EXPORTER_MOUNT_OPTS:-ro,rslave}"
+    ]
     assert node["networks"] == ["monitoring"] and "ports" not in node and "healthcheck" in node
     assert node["read_only"] is True and node["cap_drop"] == ["ALL"]
     prom = yaml.safe_load((INFRA_DIR / "observability/prometheus/prometheus.yml").read_text(encoding="utf-8"))
@@ -205,23 +239,29 @@ def test_clickhouse_logs_to_stdout_as_json_without_query_text():
     """DZ1 B4: günlük Docker çıktısına (Alloy okur) JSON; seviye warning (debug / trace executeQuery sorgu metni taşır,
     §7.7); dosya günlüğü kapalı (aynı içerik Loki'de)."""
     xml = (INFRA_DIR / "clickhouse" / "logging.xml").read_text(encoding="utf-8")
-    for part in ("<level>warning</level>", "<console>1</console>", "<log></log>", "<errorlog></errorlog>",
-                 "<type>json</type>"):
+    for part in (
+        "<level>warning</level>",
+        "<console>1</console>",
+        "<log></log>",
+        "<errorlog></errorlog>",
+        "<type>json</type>",
+    ):
         assert part in xml, part
-    assert ("./clickhouse/logging.xml:/etc/clickhouse-server/config.d/logging.xml:ro"
-            in SERVICES["clickhouse"]["volumes"])
+    assert (
+        "./clickhouse/logging.xml:/etc/clickhouse-server/config.d/logging.xml:ro" in SERVICES["clickhouse"]["volumes"]
+    )
 
 
 def test_langfuse_v4_write_mode_is_explicit():
     env = COMPOSE["x-langfuse-env"]
     assert env["LANGFUSE_MIGRATION_V4_WRITE_MODE"] == "events_only"
-    assert env["TELEMETRY_ENABLED"] == "false"                      # veri dışarı çıkmaz (ADR-005)
+    assert env["TELEMETRY_ENABLED"] == "false"  # veri dışarı çıkmaz (ADR-005)
 
 
 # --- M1: sandbox kümesi (k3s + agent-sandbox) ---------------------------------------------------------------
 K8S_DIR = INFRA_DIR / "sandbox/k8s"
-AGENT_SANDBOX_SHA256 = "e6fa909d82392b201ef80003dd91390450266ba356caa9be04a1c89c3caa65dc"   # v1.0.6 yayını
-SANDBOXD_COMMIT = "cd0761d5001baaf293460cd382ee318744d6b249"                                 # v1.0.6 etiketi
+AGENT_SANDBOX_SHA256 = "e6fa909d82392b201ef80003dd91390450266ba356caa9be04a1c89c3caa65dc"  # v1.0.6 yayını
+SANDBOXD_COMMIT = "cd0761d5001baaf293460cd382ee318744d6b249"  # v1.0.6 etiketi
 
 
 def test_cluster_sandbox_service_reachable_only_from_harness():
@@ -229,7 +269,7 @@ def test_cluster_sandbox_service_reachable_only_from_harness():
     NodePort'u yalnızca o alt ağda açar (k3s'in outbound arayüzünde değil)."""
     services, networks = COMPOSE["services"], COMPOSE["networks"]
     members = {k for k, s in services.items() if "sandboxk8s" in (s.get("networks") or [])}
-    assert members == {"agent-service", "runs-worker", "sandbox-k8s", "prometheus"}       # prometheus: kazıma (adım 6)
+    assert members == {"agent-service", "runs-worker", "sandbox-k8s", "prometheus"}  # prometheus: kazıma (adım 6)
     assert networks["sandboxk8s"]["internal"] is True
     subnet = networks["sandboxk8s"]["ipam"]["config"][0]["subnet"]
     assert f"--kube-proxy-arg=nodeport-addresses={subnet}" in services["sandbox-k8s"]["command"]
@@ -247,6 +287,7 @@ def test_only_the_sandbox_cluster_is_privileged():
 
 def test_sandbox_cluster_components_are_pinned():
     import hashlib
+
     manifest = (K8S_DIR / "agent-sandbox-v1.0.6.yaml").read_bytes()
     assert hashlib.sha256(manifest).hexdigest() == AGENT_SANDBOX_SHA256
     assert b"agent-sandbox-controller:v1.0.6" in manifest
@@ -256,8 +297,10 @@ def test_sandbox_cluster_components_are_pinned():
 
 def test_sandbox_service_is_confined_to_tenant_namespaces():
     """M1: RBAC etiketle daraltamaz; ValidatingAdmissionPolicy kurum-* + hisar.io/tenant + Pod Security restricted."""
-    docs = {(d["kind"], d["metadata"]["name"]): d
-            for d in yaml.safe_load_all((K8S_DIR / "hisar-base.yaml").read_text(encoding="utf-8"))}
+    docs = {
+        (d["kind"], d["metadata"]["name"]): d
+        for d in yaml.safe_load_all((K8S_DIR / "hisar-base.yaml").read_text(encoding="utf-8"))
+    }
     for name in ("hisar-sandbox-tenant-objects", "hisar-sandbox-tenant-namespaces"):
         policy = docs[("ValidatingAdmissionPolicy", name)]["spec"]
         assert policy["failurePolicy"] == "Fail"
@@ -266,7 +309,7 @@ def test_sandbox_service_is_confined_to_tenant_namespaces():
     assert 'startsWith("kurum-")' in rules["expression"] and '"restricted"' in rules["expression"]
     role = docs[("ClusterRole", "hisar-sandbox-service")]["rules"]
     pods = next(r for r in role if r["resources"] == ["pods"])
-    assert set(pods["verbs"]) == {"get", "list", "watch"}           # pod oluşturamaz; sandbox'ı denetleyici açar
+    assert set(pods["verbs"]) == {"get", "list", "watch"}  # pod oluşturamaz; sandbox'ı denetleyici açar
     assert not any("*" in r["verbs"] or "secrets" in r["resources"] for r in role)
     for ns in ("hisar-sandbox", "sandbox-egress"):
         assert docs[("Namespace", ns)]["metadata"]["labels"]["pod-security.kubernetes.io/enforce"] == "restricted"
@@ -274,18 +317,24 @@ def test_sandbox_service_is_confined_to_tenant_namespaces():
 
 def test_sandbox_workload_cannot_outrank_its_managers():
     """M1 adım 4: bellek baskısında önce sandbox (kullanıcı kodu) çıkar; denetleyici, servis ve vekil korunur."""
-    docs = {(d["kind"], d["metadata"]["name"]): d
-            for d in yaml.safe_load_all((K8S_DIR / "hisar-base.yaml").read_text(encoding="utf-8"))}
-    system, workload = docs[("PriorityClass", "hisar-sandbox-system")], docs[("PriorityClass", "hisar-sandbox-workload")]
+    docs = {
+        (d["kind"], d["metadata"]["name"]): d
+        for d in yaml.safe_load_all((K8S_DIR / "hisar-base.yaml").read_text(encoding="utf-8"))
+    }
+    system, workload = (
+        docs[("PriorityClass", "hisar-sandbox-system")],
+        docs[("PriorityClass", "hisar-sandbox-workload")],
+    )
     assert system["value"] > workload["value"] and workload["preemptionPolicy"] == "Never"
     rules = docs[("ValidatingAdmissionPolicy", "hisar-sandbox-tenant-objects")]["spec"]["validations"]
     assert any('"hisar-sandbox-workload"' in r["expression"] for r in rules)
     for f in ("sandbox-service.yaml", "sandbox-egress.yaml"):
         dep = next(yaml.safe_load_all((K8S_DIR / f).read_text(encoding="utf-8")))
         assert dep["spec"]["template"]["spec"]["priorityClassName"] == "hisar-sandbox-system", f
-    assert "hisar-sandbox-system" in (INFRA_DIR / "Makefile").read_text(encoding="utf-8")   # denetleyici patch'i
+    assert "hisar-sandbox-system" in (INFRA_DIR / "Makefile").read_text(encoding="utf-8")  # denetleyici patch'i
     from modules.sandbox.domain import k8s
     from modules.sandbox.domain.spec import Limits
+
     t = k8s.template("t", Limits(1000, 256, 64, 64, 8, 300), k8s.Images("a", "b"))
     assert t["spec"]["podTemplate"]["spec"]["priorityClassName"] == "hisar-sandbox-workload"
 
@@ -293,10 +342,17 @@ def test_sandbox_workload_cannot_outrank_its_managers():
 def test_prometheus_reads_the_cluster_with_least_privilege():
     """M1 adım 6: Prometheus'un servis hesabı yalnızca okur; kubelet'e `nodes/proxy` değil `nodes/metrics`, pod
     vekili yalnızca yönetici namespace'lerinde (kurum namespace'lerindeki sandboxd'ye erişemez)."""
-    docs = {(d["kind"], d["metadata"]["name"], d["metadata"].get("namespace")): d
-            for d in yaml.safe_load_all((K8S_DIR / "hisar-base.yaml").read_text(encoding="utf-8")) if d}
-    rules = [r for kind, name, _ in docs if kind == "ClusterRole" and name.startswith("hisar-prometheus")
-             for r in docs[(kind, name, None)]["rules"]]
+    docs = {
+        (d["kind"], d["metadata"]["name"], d["metadata"].get("namespace")): d
+        for d in yaml.safe_load_all((K8S_DIR / "hisar-base.yaml").read_text(encoding="utf-8"))
+        if d
+    }
+    rules = [
+        r
+        for kind, name, _ in docs
+        if kind == "ClusterRole" and name.startswith("hisar-prometheus")
+        for r in docs[(kind, name, None)]["rules"]
+    ]
     assert {v for r in rules for v in r["verbs"]} <= {"get", "list", "watch"}
     assert "nodes/proxy" not in {res for r in rules for res in r["resources"]}
     pod_bindings = {ns for kind, name, ns in docs if kind == "RoleBinding" and name == "hisar-prometheus-pods"}
@@ -304,3 +360,15 @@ def test_prometheus_reads_the_cluster_with_least_privilege():
     assert not [n for kind, n, _ in docs if kind == "ClusterRoleBinding" and n == "hisar-prometheus-pods"]
     scrape = (INFRA_DIR / "observability/prometheus/prometheus.yml").read_text(encoding="utf-8")
     assert "names: [hisar-sandbox, agent-sandbox-system]" in scrape
+
+
+def test_backend_vault_services_know_their_environment():
+    """Kasa kullanan backend süreçleri HISAR_ENV alır: gevşek olmayan ortamda kasasız açılış durur (DZ3 A5, §7.16)."""
+    missing = sorted(
+        name
+        for name, svc in SERVICES.items()
+        if svc.get("image") == "hisar-backend:local"
+        and "BAO_SERVICE" in (svc.get("environment") or {})
+        and "HISAR_ENV" not in svc["environment"]
+    )
+    assert not missing, f"HISAR_ENV eksik: {missing}"
