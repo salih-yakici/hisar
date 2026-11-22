@@ -1,6 +1,6 @@
 # DZ5 — Düzenli denetim düzeltmeleri, 5. dalga: ön yüz kod düzeni (token, paylaşılan bileşen, tip, tekrar)
 
-**Durum: sürüm 10 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN;
+**Durum: sürüm 11 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN;
 `docs/denetim/2026-11-22-dz5-tasarim.md`, `docs/denetim/2026-11-22-dz5-v2-tasarim.md`; sürüm 3 @ acad9a07 ve sürüm 4 @
 e590580a ŞARTLI UYGUN: `-dz5-v3-tasarim.md`, `-dz5-v4-tasarim.md`; sürüm 5 @ 8f308a37 UYGUN, ardından DZ4 sürüm 5
 kaydına göre Traefik gerekçesi düzeltildi ve boşaltmanın pencereyi açtığı yazıldı; sürüm 6 @ d0907573 ŞARTLI UYGUN:
@@ -17,7 +17,7 @@ DZ2'ye eklendi. TL kararı (2026-11-22, üçüncü tur): `cn` için yol (b), her
 giriş; **12a bakım penceresi**: sunucu güncellemesinde göçten önce uygulama servisleri durdurulur, sonra göç ve yeni
 kod; geçiş kodu yok. Sürüm 9 @ d105c835 UYGUN (`-dz5-v9-tasarim.md`); sürüm 10: DZ2 adım 4b anayasa incelemesi
 (`docs/denetim/2026-11-23-dz2-4b-anayasa-incelemesi.md`, bulgu 2) gereği adım 11'e DZ2 izin listesi girdilerinin
-kaldırılması eklendi (TL 2026-11-23 "İzin listesine al"). Denetmen tasarım kapısı bekliyor.**
+kaldırılması eklendi (TL 2026-11-23 "İzin listesine al"). Sürüm 10 @ 546ee33d ŞARTLI UYGUN (`docs/denetim/2026-11-23-dz5-v10-tasarim.md`): yol, izin kaydı adı, ön koşul. Denetmen tasarım kapısı bekliyor.**
 
 Kaynak: `docs/denetim/2026-11-22-duzenli-kod-standardi-onyuz.md` (2–15) ve `-duzenli-onyuz.md` (1–3, 5–16, 18, 19,
 düşük notlar); bulgu → dalga eşlemesi DZ1 §E. TL (2026-11-22): "Tüm hepsini düzelt". Görsel değişen her adım
@@ -346,8 +346,12 @@ Yeni bağımlılık: yalnızca `@tanstack/react-table` **9.3.1** (TL 2026-11-22 
     - **Belge:** docs/10 › Yığın "Tablo: `@tanstack/react-table` 9 (`useTable`)" (§8 satırı DZ2'de).
 
 11. **Düzen ve artıklar (kod standardı 12–14; ön yüz 5, 15, 16, düşük notlar; denetmen 6, 7, 9).**
-    - **DZ2 izin listesi girdilerinin kaldırılması (§15.34, `docs/denetim/2026-11-23-yama-izni-dz2-izin-listesi.md`;
-      tarih en geç 2027-01-31):** `features/voice/components/voice-charts.tsx` ve
+    - **DZ2 izin listesi girdilerinin kaldırılması (§15.34 ve izin kaydı — DZ2 4b inceleme bulgusu 5 gereği yeniden
+      adlandırıldıktan sonraki adıyla `docs/denetim/2026-11-23-yama-izni-dz2-izin-listesi.md`; kodda silinecek
+      `YAMA(TL izni: …)` işareti o andaki adla aranır; tarih en geç 2027-01-31).** Ön koşul: §15.34'ten S5
+      playground girdisinin çıkarıldığı ve kaldırma koşulunun bu maddeye ("DZ5 adım 11, sürüm 10+") atıf verdiği DZ2
+      4b düzeltme commit'i (inceleme bulgusu 1-a, 2; ADR-094 ek 2 "Kaynağa dönüş") yapılmış olmalı.
+      `features/analytics/components/voice-charts.tsx` ve
       `features/landing/components/sections/*.tsx` kaynak ad kalıbına (`*-parts` / `*-sections` / `*-fields`) ya da
       dosya başına tek bileşene bölünür; S12 izin girdileri ve `YAMA(TL izni: …)` işaretleri silinir, §15.34 maddesi
       kalkar (ayrı anayasa commit'i). Test: S12 izin listesi bu girdiler olmadan yeşil.
