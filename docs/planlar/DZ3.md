@@ -1,9 +1,10 @@
 # DZ3 — Düzenli denetim düzeltmeleri, 3. dalga: güvenlik ve sağlamlık
 
-**Durum: sürüm 2 — denetmen şartları işlendi (`docs/denetim/2026-11-22-dz3-tasarim.md`, sürüm 1 @ 7e1bc911
-ŞARTLI UYGUN). TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı
+**Durum: sürüm 3 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ beb26070, ikisi ŞARTLI UYGUN:
+`docs/denetim/2026-11-22-dz3-tasarim.md`, `-dz3-v2-tasarim.md`). TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı
 uygula ." TL kararları (2026-11-22): A3 saga ve A5 saat dilimi kapsama girer ("İkisi de girsin"); C8 kasa erişim yolu
-başlatma konteyneri. Denetmen tasarım kapısı bekliyor.** Kaynak:
+başlatma konteyneri ailesi — tmpfs birimi başlatma konteyneri çıkınca boşaldığı için (denetmen kaynakta
+doğruladı) yan konteyner biçimi (c1); TL'ye raporda bildirilir. Denetmen tasarım kapısı bekliyor.** Kaynak:
 `docs/denetim/2026-11-22-duzenli-{backend,onyuz,yigin-altyapi}.md`. DZ2'nin koruma testleri yerindeyken yapılır.
 
 ## A. Backend (adım 1–5)
@@ -13,6 +14,11 @@ başlatma konteyneri. Denetmen tasarım kapısı bekliyor.** Kaynak:
    - Her sözleşme için **sağlayıcı tarafı** (sahte ve gerçek uygulama aynı testle, `params=["sahte", "<gerçek>"]`;
      gerçek Postgres deposu, HTTP istemcisi ya da geçit — testcontainers / yerel yığın) ve **kullanıcı tarafı**
      (sözleşmeyi kullanan modülün sahteyle davranışı; emsal `tests/contracts/sandbox/test_sandbox_domains.py`).
+   - CI kapsaması: HTTP istemcili sözleşmelerde gerçek taraf servisin kendi uygulamasına süreç içi
+     `httpx.ASGITransport` ile bağlanır (CI'da koşar); yalnızca dış bileşene giden sözleşmeler canlı işaretli kalır:
+     ChatGateway, EmbeddingGateway, RerankGateway, AudioGateway, ModelGateway, AssistantGateway (LiteLLM / model
+     geçidi), SpeechStreamer, SpeakerRegistry (ses motoru), Sandboxes, SandboxFiles (k3s kümesi). Liste uygulama
+     sırasında ölçülerek kesinleşir; canlıya kalan her sözleşme teslim kaydında gerekçesiyle yazılır.
    - Sahteler `tests/contracts/<modül>/fakes.py`'de, tek kaynak. Portal API'nin 70 sahte sınıfı
      (`tests/portal_api/fakes.py`, 2770 satır) modül sırasıyla bunlarla değiştirilir: platform → studio →
      knowledge → connections → harness → conversations → evaluation → voice → marketplace → sandbox / inference.
@@ -34,8 +40,10 @@ başlatma konteyneri. Denetmen tasarım kapısı bekliyor.** Kaynak:
    - (i) Önce DB satırı: `mcp_connections` / `api_connections`'a `status` (`provisioning → ready | failed`),
      tekillik ve kurum sınırı aynı işlemde. MCP kurum kimliği sırrı `Crypto` portuyla (`api-secrets` transit)
      satıra şifreli yazılır. İş akışı girdisi yalnızca kiracı + bağlantı kimliği (§8 DBOS, `test_dbos_ids_only`).
-   - (ii) Dış yaratım idempotent: LiteLLM `NewMCPServerRequest.server_id` = bağlantı kimliği; var olan kimlikte 400
-     "zaten var" olarak başarı sayılır — davranış sabitlenen LiteLLM imaj sürümünde doğrulanıp plana alıntılanır.
+   - (ii) Dış yaratım idempotent: LiteLLM `NewMCPServerRequest.server_id` = bağlantı kimliği; karma kipteki
+     (`mode == "mixed"`) kullanıcı sunucusu için ikinci deterministik kimlik (bağlantı kimliğinden UUIDv5). Sabitlenen
+     LiteLLM v1.103.4 `add_mcp_server` var olan `server_id`'de 400 dönüyor (denetmen doğruladı); 400'den sonra
+     `GET /v1/mcp/server/{id}` ile varlık doğrulanır, ileti metnine bakılmaz; sunucu yoksa 400 hata olarak işlenir.
    - (iii) Zaman aşımı / `failed`: telafi adımı LiteLLM sunucusunu siler (404 kabul), `audit_log` kaydı.
    - (iv) `Idempotency-Key` platformun var olan `idempotency_keys` altyapısıyla.
    - (v) Yanıt sözleşmesi: uç iş akışını başlatır ve sonucu bekler (bugünkü eşzamanlı davranış ve `_probe` sonucu
@@ -58,8 +66,11 @@ başlatma konteyneri. Denetmen tasarım kapısı bekliyor.** Kaynak:
      `apps/portal_api/api/harness/schemas.py:49`, `api/views/schemas.py:115,233`,
      `frontend/src/features/tasks/schedule.ts:2`.
    - Saklama: `tenants.timezone` (metin, boş olabilir; göç, docs/02); kurulum varsayılanı `Settings.default_timezone`
-     (`services.toml` / ayar, "Europe/Istanbul"). Okuma platform sözleşmesinde `TenantAccount.timezone(tenant)`.
-   - Değiştirme: `PUT /tenants/me/timezone` (owner/admin; izin kataloğuna yeni izin, `access_map`, docs/03);
+     (varsayılan "Europe/Istanbul", compose ortamından değiştirilebilir; `services.toml` sır dosyası olduğu için
+     değil). Okuma platform sözleşmesinde `TenantAccount.timezone(tenant)`.
+   - Değiştirme: `PUT /tenants/me/timezone`; izin, var olan kurum ayarı izni yeterliyse o (uygulamada katalogdan
+     seçilir, §1 hedef 4), değilse katalogda varsayılan rolleriyle (`PermInfo.roles`) yeni izin — kod rol adıyla karar
+     vermez (§7.18); yeni izinde sunucuda `make kc-sync-realms`; `access_map`, docs/03;
      doğrulama IANA adı (`zoneinfo.available_timezones()`); portal Ayarlar'da seçici.
    - Değişince: kurumun DBOS cron kayıtları yeni dilimle yeniden kurulur; günlük kota ve aylık bütçe sınırları
      değerlendirme anında geçerli dilimle hesaplanır (değişiklik bir sonraki sınırdan itibaren etkili, docs/11'e
@@ -73,8 +84,9 @@ başlatma konteyneri. Denetmen tasarım kapısı bekliyor.** Kaynak:
      gevşek); `HISAR_ENV` uygulama servislerine verilir, `Settings` alanı; denetim tek yerde (`make_crypto`): gevşek
      olmayan ortamda kasa yoksa açılış hatası; `production_problems` (`make check-env`) aynı koşulu denetler. Test:
      üretim ortamı + kasa yok → açılış hatası.
-   - **Günlükte değer sızıntısı:** Postgres `DETAIL` / `STATEMENT` satırları (benzersizlik ihlalinde değer taşır)
-     için `log_error_verbosity = terse` ya da Alloy'da düşürme — yerelde örnekle seçilir (§7.7); RustFS günlüğündeki
+   - **Günlükte değer sızıntısı:** Postgres'te `log_error_verbosity = terse` (DETAIL, HINT, QUERY, CONTEXT gider) ve
+     `log_min_error_statement = panic` (hatalı ifade yazılmaz); compose'daki postgres `command:` `-c` bayraklarıyla
+     (§7.7, PostgreSQL 16 belgesi); RustFS günlüğündeki
      maskeli gizli anahtar parçası Alloy `stage.replace` ile tamamen maskelenir.
 
 ## B. Ön yüz (adım 6–7)
@@ -98,10 +110,14 @@ başlatma konteyneri. Denetmen tasarım kapısı bekliyor.** Kaynak:
    - Kapsam: voice-agent `PORTAL_TOKEN_VOICE_AGENT`, `REDIS_VOICE_AGENT_PASSWORD`; watermark
      `WATERMARK_TOKEN_PORTAL/VOICE`.
    - Erişim yolu seçenekleri (hazır çözüm notu):
-     - **(c) seçilen — kasa okuyucu başlatma konteyneri:** mevcut backend imajı (`hisar_core.OpenBaoSecrets`, hvac
-       zaten içinde) servis başına tek seferlik `secrets-init` olarak koşar, AppRole ile okur, sırrı `tmpfs`
-       paylaşımlı birime dosya olarak yazar; voice-agent / watermark `*_FILE` değişkeninden okur. Yeni bağımlılık
-       ve kopya kasa kodu yok; döndürmede servis yeniden başlatılır.
+     - **(c1) seçilen — kasa okuyucu yan konteyner:** mevcut backend imajı (`hisar_core.OpenBaoSecrets`, hvac zaten
+       içinde) servis başına `secrets-<servis>` yan konteyneri olarak koşar: AppRole ile okur, sırrı paylaşımlı
+       `tmpfs` birimine dosya olarak yazar ve **ayakta kalır** (birimi tutar; tek seferlik konteyner çıkınca yerel
+       sürücü tmpfs'i ayırıyor — moby `local.go`, denetmen doğruladı). Sağlık denetimi dosyanın varlığı; servis
+       `depends_on: service_healthy`, ikisi de `restart` politikalı; döndürmede yan konteyner yeniden okur.
+       voice-agent / watermark `*_FILE` değişkeninden okur. Yeni bağımlılık ve kopya kasa kodu yok; diskte sır yok.
+       Doğrulama (yerel, `make up-app` sonrası): servis tek başına `restart` → sır okunuyor; `docker compose restart`
+       → sır okunuyor.
      - (a) OpenBao Agent process supervisor (`env_template` + `exec`) — belgeye göre "public beta".
      - (b) İki kilide `hvac` + kasa istemci kodunun kopyası (§7.14 yeni bağımlılık, §4.2.7 kopya).
    - Seçilen yol için `infra/openbao/services.toml` AppRole girişleri, `vault` ağı üyeliği (watermark yalnızca
@@ -134,7 +150,7 @@ başlatma konteyneri. Denetmen tasarım kapısı bekliyor.** Kaynak:
 |---|---|
 | Saat dilimi kaynağı | **karar verildi:** kurum ayarı, varsayılanı kurulum ayarı (TL, 2026-11-22) |
 | CI güvenlik taraması | **karar verildi:** pip-audit + npm audit CI'da, Trivy gecelik; Semgrep yok (TL, 2026-11-22) |
-| voice-agent / watermark kasa erişim yolu | **karar verildi:** (c) başlatma konteyneri (TL, 2026-11-22) |
+| voice-agent / watermark kasa erişim yolu | **karar verildi:** başlatma konteyneri (TL, 2026-11-22); denetmen bulgusuyla yan konteyner biçimi (c1) |
 | A3 saga ve A5 saat dilimi kapsamı | **karar verildi:** ikisi de girer (TL, 2026-11-22) |
 
 ## F. Belge ve doğrulama
