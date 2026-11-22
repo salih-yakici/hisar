@@ -42,10 +42,15 @@ function exportedNames(source: Source): string[] {
   })
 }
 
-/** S12: `.tsx` dosyasının dışa aktardığı bileşenler arasında dosya adının PascalCase'i bulunur (rotalar, ui hariç). */
+/**
+ * S12: `.tsx` dosyasının dışa aktardığı bileşenler arasında dosya adının PascalCase'i bulunur (rotalar, ui hariç).
+ * Çok bileşenli dosyalar için kaynak ad kalıpları kural içidir: `*-parts.tsx`, `*-sections.tsx`, `*-fields.tsx`
+ * (ADR-094 ek 2).
+ */
 export function fileComponentNames(root: string): Hit[] {
   return sources(root)
     .filter((s) => s.rel.endsWith(".tsx") && !/^(routes|components\/ui)\//.test(s.rel))
+    .filter((s) => !/-(parts|sections|fields)\.tsx$/.test(s.rel))
     .flatMap((s) => {
       const components = exportedNames(s).filter((n) => /^[A-Z]/.test(n))
       const expected = pascal(s.rel.replace(/^.*\//, "").replace(/\.tsx$/, ""))

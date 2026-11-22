@@ -1,28 +1,13 @@
 {
-  "app/settings-index.ts": {
-    "fold toLocaleLowerCase": 1
-  },
-  "components/shared/assistant-health.tsx": {
-    "sortValue toLocaleLowerCase": 1
-  },
-  "components/shared/chat/answer-summary.tsx": {
-    "normal toLocaleLowerCase": 1
-  },
-  "components/shared/grid-toolbar.tsx": {
-    "matches toLocaleLowerCase": 1,
-    "q toLocaleLowerCase": 1
-  },
   "components/shared/voice-call/voice-call-view.tsx": {
     "VoiceCallView \"tr-TR\"": 1,
     "VoiceCallView toLocaleString": 1
   },
   "features/access/schemas.ts": {
-    "suggestRoleKey \"tr-TR\"": 1,
-    "suggestRoleKey toLocaleLowerCase": 1
+    "suggestRoleKey \"tr-TR\"": 1
   },
   "features/analytics/calls.ts": {
-    "voiceInsights \"tr-TR\"": 1,
-    "voiceInsights toLocaleLowerCase": 1
+    "voiceInsights \"tr-TR\"": 1
   },
   "features/analytics/components/format.ts": {
     "url createObjectURL": 1
@@ -38,38 +23,11 @@
   "features/assistants/components/lifecycle/export-template.tsx": {
     "url createObjectURL": 1
   },
-  "features/assistants/components/wizard/connections.tsx": {
-    "q toLocaleLowerCase": 1,
-    "shown toLocaleLowerCase": 1
-  },
   "features/auth/slug.ts": {
-    "ascii \"tr-TR\"": 1,
-    "ascii toLocaleLowerCase": 1
-  },
-  "features/collections/highlight.ts": {
-    "lower toLocaleLowerCase": 1,
-    "words toLocaleLowerCase": 1
+    "ascii \"tr-TR\"": 1
   },
   "features/evaluations/components/case-editor.tsx": {
     "url createObjectURL": 1
-  },
-  "features/evaluations/report.ts": {
-    "key toLocaleLowerCase": 1
-  },
-  "features/guardrails/form.ts": {
-    "dup toLocaleLowerCase": 2
-  },
-  "features/ops/components/central-lexicon-panel.tsx": {
-    "q toLocaleLowerCase": 1,
-    "rows toLocaleLowerCase": 2
-  },
-  "features/ops/components/tenant-limits.tsx": {
-    "matches toLocaleLowerCase": 1,
-    "term toLocaleLowerCase": 1
-  },
-  "features/ops/components/tenants-panel.tsx": {
-    "needle toLocaleLowerCase": 1,
-    "rows toLocaleLowerCase": 1
   },
   "features/tasks/components/task-limits.tsx": {
     "LimitRow \"tr-TR\"": 1,
@@ -99,8 +57,5 @@
   },
   "lib/i18n.ts": {
     "INTL_LOCALE \"tr-TR\"": 1
-  },
-  "lib/text-search.ts": {
-    "fold toLocaleLowerCase": 1
   }
 }

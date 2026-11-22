@@ -38,9 +38,6 @@
   "features/analytics/components/overview/charts.tsx": {
     "<module> Charts": 1
   },
-  "features/analytics/components/voice-charts.tsx": {
-    "<module> VoiceCharts": 1
-  },
   "features/api-keys/components/delete-key-dialog.tsx": {
     "<module> DeleteKeyDialog": 1
   },
@@ -107,24 +104,6 @@
   "features/guardrails/components/guardrails-panel/preview.tsx": {
     "<module> Preview": 1
   },
-  "features/landing/components/sections/catalog-developers.tsx": {
-    "<module> CatalogDevelopers": 1
-  },
-  "features/landing/components/sections/kit.tsx": {
-    "<module> Kit": 1
-  },
-  "features/landing/components/sections/models-agents.tsx": {
-    "<module> ModelsAgents": 1
-  },
-  "features/landing/components/sections/services.tsx": {
-    "<module> Services": 1
-  },
-  "features/landing/components/sections/trust.tsx": {
-    "<module> Trust": 1
-  },
-  "features/landing/components/sections/vision-platform.tsx": {
-    "<module> VisionPlatform": 1
-  },
   "features/mcp/components/api-connection.tsx": {
     "<module> ApiConnection": 1
   },
@@ -139,9 +118,6 @@
   },
   "features/mcp/components/mcp-panel/connection-access.tsx": {
     "<module> ConnectionAccess": 1
-  },
-  "features/mcp/components/mcp-panel/identity-fields.tsx": {
-    "<module> IdentityFields": 1
   },
   "features/mcp/components/tool-rules.tsx": {
     "<module> ToolRules": 1
@@ -169,9 +145,6 @@
   },
   "features/tasks/components/task-memory.tsx": {
     "<module> TaskMemory": 1
-  },
-  "features/tasks/components/task-parts.tsx": {
-    "<module> TaskParts": 1
   },
   "features/tasks/components/task-trigger.tsx": {
     "<module> TaskTrigger": 1

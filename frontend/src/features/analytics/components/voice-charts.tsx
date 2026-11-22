@@ -1,3 +1,5 @@
+// YAMA(TL izni: docs/denetim/2026-11-23-yama-izni-dz2-izin-listesi.md): S12 izin listesi (ADR-094 ek 2, §15.34) — dosya
+// birden çok bileşen dışa aktarır; DZ5 adım 11 kaynak ad kalıbına böler, en geç 2027-01-31.
 /** Sesli görüşme grafikleri (yeniden tasarım): görüşme hunisi, gecikme bütçesi (aşama payları, hedef çizgisi), günlük
  * sonuç (yığılı çubuk), haftalık ton (yüzde çubukları). Renk tek başına anlam taşımaz: ad ve sayı yanında. */
 import { useTranslation } from "react-i18next"

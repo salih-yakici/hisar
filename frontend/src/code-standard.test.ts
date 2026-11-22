@@ -7,7 +7,7 @@
  * gerekçeli, tavanı ADR-094 ekinde (ekleme ADR eki + TL onayıyla). Her kural geçici dizinde ihlalli örnekle
  * kırmızıyı da ölçer. S11'in anlamsal kısmı (sayının kısıt kaynaklı olması) inceleme kapısındadır (docs/10).
  */
-import { existsSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
@@ -19,10 +19,35 @@ import * as style from "@/test/rules/style"
 const SRC = import.meta.dirname
 
 /**
- * S5 izin listesi (ADR-094 eki, tavan 1): kaydedilmemiş değişiklik uyarısı gezinmeyi engelleyen bir onay değil,
- * yönlendirme sırasında açılan özel akış; `confirm-dialog` iskeletine (istek süren onay) uymaz (DZ5 adım 3).
+ * S2 izin listesi (kaynak tanım "izinli logo dosyaları"; ADR-094 ek 2, kaynağa dönüş): marka logosunun renkleri
+ * logonun kendisidir, tema tokeni değildir.
  */
-const DIALOG_ALLOWLIST = ["components/shared/unsaved-guard.tsx"]
+const COLOR_ALLOWLIST = ["components/shared/fabreon-mark.tsx"]
+
+/**
+ * S5 izin listesi (ADR-094 eki ve ek 3, tavan 3):
+ * - `unsaved-guard`: kaydedilmemiş değişiklik uyarısı yönlendirme sırasında açılan özel akış; `confirm-dialog`
+ *   iskeletine (istek süren onay) uymaz (DZ5 adım 3).
+ * - playground `layout` / `run-details` (kaynak tanım "izinli playground"): tetikleyicili sağ panel (`SheetTrigger`);
+ *   `SidePanel` denetimli form paneli iskeletidir, bu kipi karşılamaz.
+ */
+const DIALOG_ALLOWLIST = [
+  "components/shared/unsaved-guard.tsx",
+  "components/shared/playground/layout.tsx",
+  "components/shared/playground/run-details.tsx",
+]
+
+/**
+ * S12 §1.1 yazılı izinli girdiler (ADR-094 ek 2, §15.34, izin kaydı
+ * docs/denetim/2026-11-23-yama-izni-dz2-izin-listesi.md): `*-charts.tsx` tavan 1, karşılama bölümleri tavan 6.
+ * Yeni dosya giremez; her dosyada yerinde YAMA işareti. Kaldırma DZ5 adım 11, en geç 2027-01-31.
+ */
+const YAMA_MARK = "YAMA(TL izni: docs/denetim/2026-11-23-yama-izni-dz2-izin-listesi.md)"
+const S12_CHARTS = ["features/analytics/components/voice-charts.tsx"]
+const S12_SECTIONS = ["catalog-developers", "kit", "models-agents", "services", "trust", "vision-platform"].map(
+  (n) => `features/landing/components/sections/${n}.tsx`
+)
+const S12_PERMIT = [...S12_CHARTS, ...S12_SECTIONS]
 
 /**
  * Veri girişi formu izin listesi (ADR-094 eki, tavan: 3 dosya + `ActionNote`; DZ5 adım 8). Ölçüt: tek alanlı
@@ -61,10 +86,13 @@ const CASES: Record<string, Case> = {
     },
     redCount: 1,
   },
-  "S2 renk değişmezi yalnızca CSS'te": {
-    rule: style.colorLiterals,
+  "S2 renk değişmezi yalnızca CSS'te ve izinli logoda": {
+    rule: (root) => style.colorLiterals(root).filter((h) => !COLOR_ALLOWLIST.includes(h.file)),
     baseline: "s2-color-literals",
-    red: { "features/x/a.tsx": 'const c = "#1a2b3c"\nconst d = "rgb(0 0 0)"\nconst link = "#abc-def"\n' },
+    red: {
+      "features/x/a.tsx": 'const c = "#1a2b3c"\nconst d = "rgb(0 0 0)"\nconst link = "#abc-def"\n',
+      "components/shared/fabreon-mark.tsx": 'const fill = "#105BFF"\n',
+    },
     redCount: 2,
   },
   "S3 ham Tailwind paleti yok": {
@@ -86,6 +114,7 @@ const CASES: Record<string, Case> = {
       "features/x/a.tsx": 'import { Sheet } from "@/components/ui/sheet"\n',
       "components/shared/side-panel.tsx": 'import { Sheet } from "@/components/ui/sheet"\n',
       "components/shared/unsaved-guard.tsx": 'import { AlertDialog } from "@/components/ui/alert-dialog"\n',
+      "components/shared/playground/layout.tsx": 'import { Sheet } from "@/components/ui/sheet"\n',
     },
     redCount: 1,
   },
@@ -96,8 +125,9 @@ const CASES: Record<string, Case> = {
       "features/x/a.ts":
         'export const f = (n: number) => new Intl.NumberFormat("tr-TR").format(n) + n.toLocaleString()\n',
       "lib/format.ts": "export const g = (n: number) => n.toLocaleString()\n",
+      "features/x/search.ts": 'export const fold = (q: string) => q.toLocaleLowerCase("tr-TR").toLocaleUpperCase()\n',
     },
-    redCount: 3,
+    redCount: 4,
   },
   "S7 zamanlayıcı süresi adlı sabitten": {
     rule: style.timingLiterals,
@@ -148,20 +178,27 @@ const CASES: Record<string, Case> = {
     baseline: "s11-limit-numbers",
     red: {
       "features/x/schemas.ts":
-        'export const s = z.string().max(80, k("En fazla 80 karakter.")).min(n, k("{{max}} sınır"))\n',
-      "features/x/a.ts":
-        'const a = t("En fazla 5 araç.")\nconst b = t("En fazla {{max}} araç.")\nconst c = z.string().max(5)\n',
+        'export const s = z.string().max(80, k("En fazla 80 karakter.")).min(1, k("Boş olamaz"))\n',
+      "features/x/a.ts": [
+        'const a = t("En fazla 5 araç.")',
+        'const b = t("En fazla {{max}} araç.")',
+        'const c = t("Son 30 gün")',
+        "const d = z.string().max(5)",
+      ].join("\n"),
     },
     redCount: 3,
   },
   "S12 dosya adı = ana bileşen": {
-    rule: structure.fileComponentNames,
+    rule: (root) => structure.fileComponentNames(root).filter((h) => !S12_PERMIT.includes(h.file)),
     baseline: "s12-file-components",
     red: {
       "features/x/components/delete-key-dialog.tsx": "export function DeleteKeyButton() { return null }\n",
       "features/x/components/key-list.tsx": "export function KeyList() { return null }\nexport function KeyRow() {}\n",
+      "features/x/components/step-parts.tsx": "export function StepA() {}\nexport function StepB() {}\n",
+      "features/x/components/usage-charts.tsx": "export function Bars() {}\nexport function Pie() {}\n",
+      "features/landing/components/sections/new-band.tsx": "export function BandA() {}\n",
     },
-    redCount: 1,
+    redCount: 3,
   },
   "S13 features/<x>/ kök adları": {
     rule: structure.featureLayout,
@@ -237,11 +274,18 @@ describe("ön yüz kod standardı ve taban listeleri (DZ2 C2, ADR-094)", () => {
     })
   }
 
-  it("izin listeleri tavanı aşmaz (ADR-094 eki) ve girdilerin dosyası var", () => {
-    expect(DIALOG_ALLOWLIST.length).toBeLessThanOrEqual(1)
+  it("izin listeleri tavanı aşmaz (ADR-094 eki, ek 2, ek 3) ve girdilerin dosyası var", () => {
+    expect(COLOR_ALLOWLIST.length).toBeLessThanOrEqual(1)
+    expect(DIALOG_ALLOWLIST.length).toBeLessThanOrEqual(3)
+    expect(S12_CHARTS.length).toBeLessThanOrEqual(1)
+    expect(S12_SECTIONS.length).toBeLessThanOrEqual(6)
     expect(FORM_ALLOWLIST.filter((a) => !a.component).length).toBeLessThanOrEqual(3)
     expect(FORM_ALLOWLIST.filter((a) => a.component).map((a) => a.component)).toEqual(["ActionNote"])
-    const files = [...DIALOG_ALLOWLIST, ...FORM_ALLOWLIST.map((a) => a.file)]
+    const files = [...COLOR_ALLOWLIST, ...DIALOG_ALLOWLIST, ...S12_PERMIT, ...FORM_ALLOWLIST.map((a) => a.file)]
     expect(files.filter((f) => !existsSync(join(SRC, f)))).toEqual([])
+  })
+
+  it("§1.1 izinli S12 girdilerinin her dosyasında yerinde YAMA işareti var (§15.34)", () => {
+    expect(S12_PERMIT.filter((f) => !readFileSync(join(SRC, f), "utf8").includes(YAMA_MARK))).toEqual([])
   })
 })

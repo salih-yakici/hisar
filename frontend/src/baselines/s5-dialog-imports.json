@@ -3,12 +3,6 @@
     "<module> @/components/ui/alert-dialog": 1,
     "<module> @/components/ui/sheet": 1
   },
-  "components/shared/playground/layout.tsx": {
-    "<module> @/components/ui/sheet": 1
-  },
-  "components/shared/playground/run-details.tsx": {
-    "<module> @/components/ui/sheet": 1
-  },
   "features/access/components/delete-role-dialog.tsx": {
     "<module> @/components/ui/alert-dialog": 1
   },

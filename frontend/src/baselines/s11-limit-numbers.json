@@ -1,121 +1,42 @@
 {
-  "app/settings-index.ts": {
-    "SETTINGS k(\"…\") rakam": 1
-  },
-  "components/shared/assistant-health.tsx": {
-    "AssistantCards t(\"…\") rakam": 1,
-    "COLUMNS k(\"…\") rakam": 1
-  },
-  "components/shared/chat/answer-feedback.tsx": {
-    "AnswerFeedback t(\"…\") rakam": 1
-  },
   "components/shared/wait-phrases/wait-phrase-row.tsx": {
     "WaitPhraseRow t(\"…\") rakam": 2
   },
-  "features/access/components/delete-role-dialog.tsx": {
-    "DeleteRoleDialog t(\"…\") rakam": 1
-  },
-  "features/access/components/group-dialogs.tsx": {
-    "DeleteGroupDialog t(\"…\") rakam": 1
-  },
-  "features/access/components/group-sso.tsx": {
-    "block t(\"…\") rakam": 1
-  },
-  "features/access/components/role-name.tsx": {
-    "AccessChangeNote t(\"…\") rakam": 1
-  },
-  "features/access/components/role-sheet.tsx": {
-    "done t(\"…\") rakam": 1
-  },
   "features/access/schemas.ts": {
-    "groupSchema .min(1)": 1,
     "groupSchema k(\"…\") rakam": 1,
-    "roleSchema .min(1)": 3,
     "roleSchema k(\"…\") rakam": 3
-  },
-  "features/analytics/calls.ts": {
-    "voiceInsights t(\"…\") rakam": 1
-  },
-  "features/analytics/components/call-metrics.tsx": {
-    "CallMetrics t(\"…\") rakam": 2,
-    "PercentileTip t(\"…\") rakam": 4
-  },
-  "features/analytics/components/overview/charts.tsx": {
-    "ActivityGrid t(\"…\") rakam": 1
-  },
-  "features/analytics/components/tenant-view.tsx": {
-    "TenantView t(\"…\") rakam": 2
-  },
-  "features/analytics/components/user-budget.tsx": {
-    "LABELS k(\"…\") rakam": 1
-  },
-  "features/analytics/components/voice-charts.tsx": {
-    "LatencyBudget t(\"…\") rakam": 2,
-    "rows t(\"…\") rakam": 2
-  },
-  "features/analytics/overview.ts": {
-    "assistantInsights t(\"…\") rakam": 2,
-    "overviewInsights t(\"…\") rakam": 1
-  },
-  "features/analytics/range.ts": {
-    "RANGES k(\"…\") rakam": 4
-  },
-  "features/api-keys/quickstart.ts": {
-    "MODEL_USES k(\"…\") rakam": 1,
-    "quickstartExamples t(\"…\") rakam": 1
   },
   "features/api-keys/schemas.ts": {
     "createKeySchema .max(100000)": 1,
     "createKeySchema .max(1000000)": 1,
     "createKeySchema .max(60)": 1,
-    "createKeySchema .min(0)": 1,
-    "createKeySchema .min(1)": 2,
     "createKeySchema k(\"…\") rakam": 4
-  },
-  "features/approvals/components/approvals-panel.tsx": {
-    "KINDS k(\"…\") rakam": 1
-  },
-  "features/assistants/components/archive-controls.tsx": {
-    "notes t(\"…\") rakam": 1
   },
   "features/assistants/components/avatar-picker.tsx": {
     "AVATAR_RULES k(\"…\") rakam": 1,
     "checkAvatarFile k(\"…\") rakam": 2
   },
   "features/assistants/components/embed-panel.tsx": {
-    "EmbedForm t(\"…\") rakam": 4,
-    "EmbedPanel t(\"…\") rakam": 1
-  },
-  "features/assistants/components/playground.tsx": {
-    "AssistantPlayground t(\"…\") rakam": 1
+    "EmbedForm t(\"…\") rakam": 1
   },
   "features/assistants/components/wizard/delegates.tsx": {
     "DelegatesCard t(\"…\") rakam": 1
   },
   "features/assistants/components/wizard/step-behavior.tsx": {
-    "StepBehavior t(\"…\") rakam": 2
-  },
-  "features/assistants/components/wizard/step-try.tsx": {
-    "StepTry t(\"…\") rakam": 1
+    "StepBehavior t(\"…\") rakam": 1
   },
   "features/assistants/components/wizard/voice-channel.tsx": {
     "VoiceChannelCard t(\"…\") rakam": 1
-  },
-  "features/assistants/embed-snippets.ts": {
-    "embedSnippets t(\"…\") rakam": 2
   },
   "features/assistants/schemas.ts": {
     "editorSchema .max(20)": 1,
     "editorSchema .max(500)": 1,
     "editorSchema .max(6)": 1,
     "editorSchema .max(80)": 1,
-    "editorSchema .min(1)": 2,
     "editorSchema k(\"…\") rakam": 4,
     "forkSchema .max(20)": 1,
     "forkSchema .max(80)": 1,
-    "forkSchema .min(1)": 1,
     "forkSchema k(\"…\") rakam": 2,
-    "promptField .min(1)": 1,
     "wizardSchema .max(1)": 1,
     "wizardSchema .max(10)": 1,
     "wizardSchema .max(100)": 2,
@@ -129,120 +50,40 @@
     "wizardSchema .max(6)": 1,
     "wizardSchema .max(64)": 1,
     "wizardSchema .max(80)": 1,
-    "wizardSchema .min(0)": 2,
-    "wizardSchema .min(1)": 6,
-    "wizardSchema .min(5)": 1,
-    "wizardSchema k(\"…\") rakam": 28
+    "wizardSchema k(\"…\") rakam": 12
   },
   "features/auth/schemas.ts": {
     "loginEmailSchema .max(254)": 1,
-    "loginEmailSchema .min(1)": 1,
     "loginEmailSchema k(\"…\") rakam": 1,
     "signupSchema .max(120)": 1,
-    "signupSchema .min(2)": 1,
-    "signupSchema k(\"…\") rakam": 3
+    "signupSchema k(\"…\") rakam": 2
   },
   "features/collections/schemas.ts": {
     "collectionSchemaFor .max(500)": 1,
     "collectionSchemaFor .max(80)": 1,
-    "collectionSchemaFor .min(1)": 1,
     "collectionSchemaFor k(\"…\") rakam": 2
   },
-  "features/conversations/components/chat-home.tsx": {
-    "TargetChat t(\"…\") rakam": 1
-  },
-  "features/conversations/grouping.ts": {
-    "GROUP_LABELS k(\"…\") rakam": 1
-  },
-  "features/evaluations/components/agent-expectations.tsx": {
-    "AgentExpectations t(\"…\") rakam": 1
-  },
-  "features/evaluations/components/candidate-list.tsx": {
-    "AcceptDialog t(\"…\") rakam": 1
-  },
-  "features/evaluations/components/case-editor.tsx": {
-    "csv t(\"…\") rakam": 1
-  },
-  "features/evaluations/components/run-bar.tsx": {
-    "RunBar t(\"…\") rakam": 1
-  },
-  "features/guardrails/components/guardrails-panel.tsx": {
-    "SAMPLE k(\"…\") rakam": 1
-  },
-  "features/guardrails/form.ts": {
-    "checkRule k(\"…\") rakam": 3
-  },
-  "features/landing/components/sections/catalog-developers.tsx": {
-    "DevelopersSection t(\"…\") rakam": 2
-  },
-  "features/landing/components/sections/services.tsx": {
-    "InferenceViz t(\"…\") rakam": 1
-  },
   "features/mcp/components/api-connection.tsx": {
-    "ApiConnectForm t(\"…\") rakam": 2,
     "readFile t(\"…\") rakam": 1
   },
   "features/mcp/components/api-connection/manual-operations.tsx": {
     "ManualOperations t(\"…\") rakam": 1
   },
   "features/mcp/components/tool-rules.tsx": {
-    "ToolRulesPanel t(\"…\") rakam": 2
-  },
-  "features/mcp/components/tool-rules/rule-editor.tsx": {
-    "RuleEditor t(\"…\") rakam": 2
-  },
-  "features/mcp/components/tool-rules/try-rule.tsx": {
-    "TryRule t(\"…\") rakam": 1
-  },
-  "features/ops/components/assistant-health-overview.tsx": {
-    "AssistantHealthOverview t(\"…\") rakam": 3,
-    "HEALTH_PERIODS k(\"…\") rakam": 3
-  },
-  "features/ops/components/billing-form.tsx": {
-    "BillingForm t(\"…\") rakam": 1
-  },
-  "features/ops/components/capacity-panel.tsx": {
-    "CapacityPanel t(\"…\") rakam": 1
-  },
-  "features/ops/components/cockpit.tsx": {
-    "Summary t(\"…\") rakam": 4
-  },
-  "features/ops/components/limit-dialog.tsx": {
-    "LimitDialog t(\"…\") rakam": 1
-  },
-  "features/ops/components/limit-labels.ts": {
-    "LABELS k(\"…\") rakam": 25
-  },
-  "features/ops/components/prices-panel.tsx": {
-    "AUDIO_UNIT k(\"…\") rakam": 2,
-    "PriceCard t(\"…\") rakam": 2,
-    "PriceDialog t(\"…\") rakam": 4
+    "ToolRulesPanel t(\"…\") rakam": 1
   },
   "features/ops/components/reason-dialog.tsx": {
     "ReasonDialog t(\"…\") rakam": 1
   },
-  "features/ops/components/tenant-detail.tsx": {
-    "TenantLogsLink t(\"…\") rakam": 1
-  },
-  "features/ops/components/tenants-panel.tsx": {
-    "TenantCards t(\"…\") rakam": 1,
-    "TenantTable t(\"…\") rakam": 2
-  },
   "features/ops/schemas.ts": {
-    "billingSchema .min(1)": 1,
-    "billingSchema k(\"…\") rakam": 4,
+    "billingSchema k(\"…\") rakam": 1,
     "centralLexiconSchema .max(200)": 1,
     "centralLexiconSchema .max(80)": 1,
-    "centralLexiconSchema .min(1)": 2,
     "centralLexiconSchema k(\"…\") rakam": 2,
-    "price .min(1)": 1,
-    "price k(\"…\") rakam": 2,
     "priceSchema .max(300)": 1,
-    "priceSchema .min(3)": 1,
     "priceSchema k(\"…\") rakam": 2,
     "templateFormSchema .max(40)": 1,
-    "templateFormSchema .min(1)": 3,
-    "templateFormSchema k(\"…\") rakam": 2
+    "templateFormSchema k(\"…\") rakam": 1
   },
   "features/skills/components/skill-editor/fields.tsx": {
     "options t(\"…\") rakam": 1
@@ -250,104 +91,37 @@
   "features/skills/schema.ts": {
     "skillSchema k(\"…\") rakam": 5
   },
-  "features/tasks/components/task-autonomy.tsx": {
-    "LABELS k(\"…\") rakam": 1,
-    "TaskAutonomySection t(\"…\") rakam": 3
-  },
-  "features/tasks/components/task-form.tsx": {
-    "TaskForm t(\"…\") rakam": 1
-  },
-  "features/tasks/components/task-limits.tsx": {
-    "GROUPS k(\"…\") rakam": 2,
-    "LABELS k(\"…\") rakam": 8
-  },
-  "features/tasks/components/task-org.tsx": {
-    "TaskOrg t(\"…\") rakam": 1
-  },
   "features/tasks/components/task-trigger.tsx": {
     "TaskTriggerSection t(\"…\") rakam": 1
-  },
-  "features/tenant/components/publish-rules-settings.tsx": {
-    "PublishRulesForm t(\"…\") rakam": 1
   },
   "features/tenant/sso-schema.ts": {
     "ssoSchema k(\"…\") rakam": 5
   },
-  "features/users/components/user-access.tsx": {
-    "UserAccess t(\"…\") rakam": 1
-  },
   "features/users/schemas.ts": {
-    "inviteSchema .max(254)": 1,
-    "inviteSchema .min(1)": 1
-  },
-  "features/voice/components/batch-detail.tsx": {
-    "Uploader t(\"…\") rakam": 1
+    "inviteSchema .max(254)": 1
   },
   "features/voice/components/batch-form.tsx": {
     "BatchFormView t(\"…\") rakam": 1
   },
   "features/voice/components/detect-panel.tsx": {
-    "DetectPanel t(\"…\") rakam": 1,
-    "ORIGIN k(\"…\") rakam": 1
-  },
-  "features/voice/components/tts-panel.tsx": {
-    "TtsPanel t(\"…\") rakam": 1
+    "DetectPanel t(\"…\") rakam": 1
   },
   "features/voice/components/voice-design-panel.tsx": {
     "nameError t(\"…\") rakam": 1
   },
   "features/voice/schemas.ts": {
     "batchSchema .max(80)": 1,
-    "batchSchema .min(1)": 1,
     "batchSchema k(\"…\") rakam": 3,
     "lexiconSchema .max(200)": 2,
     "lexiconSchema .max(80)": 1,
-    "lexiconSchema .min(1)": 1,
     "lexiconSchema k(\"…\") rakam": 3,
     "voiceProfileSchema .max(20)": 1,
     "voiceProfileSchema .max(200)": 1,
     "voiceProfileSchema .max(60)": 1,
     "voiceProfileSchema .max(80)": 1,
-    "voiceProfileSchema .min(1)": 2,
     "voiceProfileSchema k(\"…\") rakam": 4
   },
-  "features/webhooks/components/webhooks-panel.tsx": {
-    "WebhooksPanel t(\"…\") rakam": 2
-  },
-  "lib/errors-voice.ts": {
-    "VOICE_ERRORS k(\"…\") rakam": 1
-  },
   "lib/errors.ts": {
-    "ERROR_MESSAGES k(\"…\") rakam": 7,
-    "errorMessage translate(\"…\") rakam": 1
-  },
-  "lib/playground-snippets.ts": {
-    "pySources translate(\"…\") rakam": 1,
-    "tsSources translate(\"…\") rakam": 1
-  },
-  "lib/rag-examples.ts": {
-    "ragExamples t(\"…\") rakam": 1
-  },
-  "routes/_app/-analytics/assistant-view.tsx": {
-    "AssistantView t(\"…\") rakam": 3
-  },
-  "routes/_app/analytics_.calls.index.tsx": {
-    "CallsPage t(\"…\") rakam": 4
-  },
-  "routes/_app/analytics_.outcome.$kind.tsx": {
-    "OutcomePage t(\"…\") rakam": 1
-  },
-  "routes/_app/index.tsx": {
-    "summary t(\"…\") rakam": 2,
-    "today t(\"…\") rakam": 3
-  },
-  "routes/ops/overview.tsx": {
-    "OverviewPage t(\"…\") rakam": 1
-  },
-  "routes/ops/tenants/$slug.tsx": {
-    "TenantUsage t(\"…\") rakam": 1
-  },
-  "routes/ops/tenants/index.tsx": {
-    "TenantsPage t(\"…\") rakam": 1
+    "ERROR_MESSAGES k(\"…\") rakam": 3
   }
 }

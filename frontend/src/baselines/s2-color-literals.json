@@ -9,13 +9,6 @@
     "TONES #64748b": 1,
     "TONES #a855f7": 1
   },
-  "components/shared/fabreon-mark.tsx": {
-    "FabreonMark #105BFF": 1,
-    "FabreonMark #3B7BFF": 1,
-    "FabreonMark #5EEAD4": 1,
-    "FabreonMark #8B5CF6": 1,
-    "FabreonMark #fff": 2
-  },
   "features/analytics/components/value-export.ts": {
     "printValue #111": 1,
     "printValue #555": 1,

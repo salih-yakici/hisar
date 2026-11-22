@@ -26,7 +26,7 @@ export function arbitraryTextSizes(root: string): Hit[] {
   return outside(root, /^(components\/ui|features\/landing)\//).flatMap((s) => textHits(s, /\btext-\[\d[^\]\s]*\]/g))
 }
 
-/** S2: renk değişmezi (`#hex`, `rgb(`, `hsl(`, `oklch(` …) yalnızca `index.css` / `landing.css`'te (TS / TSX'te yok). */
+/** S2: renk değişmezi (`#hex`, `rgb(`, `hsl(`, `oklch(` …) yalnızca `index.css` / `landing.css` ve izinli logolarda (testte). */
 export function colorLiterals(root: string): Hit[] {
   return outside(root, /^components\/ui\//).flatMap((s) =>
     textHits(
@@ -78,7 +78,11 @@ export function dialogImports(root: string): Hit[] {
   )
 }
 
-/** S6: `Intl`, `toLocale…`, `"tr-TR"`, `createObjectURL` yalnızca `lib/format.ts`, `lib/dates.ts`, `lib/download.ts`. */
+/**
+ * S6: `Intl`, `toLocale…`, `"tr-TR"`, `createObjectURL` yalnızca `lib/format.ts`, `lib/dates.ts`, `lib/download.ts`.
+ * Harf katlama (`toLocaleLowerCase` / `toLocaleUpperCase`, arama) tarih / sayı biçimi değildir, sayılmaz; sabit
+ * `"tr-TR"` ayrıca sayılır (ADR-094 ek 2).
+ */
 export function formatOutsideHelpers(root: string): Hit[] {
   return outside(root, /^lib\/(format|dates|download)\.ts$/).flatMap((s) => {
     const hits: Hit[] = []
@@ -86,7 +90,8 @@ export function formatOutsideHelpers(root: string): Hit[] {
       if (ts.isPropertyAccessExpression(node)) {
         const name = node.name.text
         if (node.expression.getText() === "Intl") hits.push(nodeHit(s, node, `Intl.${name}`))
-        else if (/^toLocale/.test(name) || name === "createObjectURL") hits.push(nodeHit(s, node, name))
+        else if ((/^toLocale/.test(name) && !/^toLocale(Lower|Upper)Case$/.test(name)) || name === "createObjectURL")
+          hits.push(nodeHit(s, node, name))
       } else if (isStringLike(node) && node.text === "tr-TR") hits.push(nodeHit(s, node, '"tr-TR"'))
     })
     return hits
@@ -183,26 +188,39 @@ export function bareStringStatusFields(root: string): Hit[] {
   })
 }
 
+/** Kısıt sınırı gömülü metin: "en fazla / en çok / en az <sayı>" (kaynak tanım, ADR-094 ek 2). */
+const LIMIT_TEXT = /\ben (fazla|çok|az) \d/i
+
 /**
- * S11 otomatik kısmı: kısıt mesajında sayı gömülmez — çeviri çağrısı (`t`, `k`, `translate`) metninde ve `schemas.ts` zod mesajında
- * rakam yok (yer tutucu `{{max}}`); `schemas.ts`'te `.max(<sayı>)` / `.min(<sayı>)` değişmezi taban listeli.
- * Sayının kısıt kaynaklı olup olmadığı inceleme kapısında (docs/10 kontrol listesi).
+ * S11 otomatik kısmı: kısıt mesajında sayı gömülmez — çeviri çağrısı (`t`, `k`, `translate`) metninde ve
+ * `schemas.ts` zod mesajında "en fazla / en çok / en az <sayı>" yok (yer tutucu `{{max}}`); `schemas.ts`'te
+ * `.max(<sayı>)` değişmezi taban listeli. `.min(0)` / `.min(1)` ve kısıtla ilgisiz rakamlı metin ("Son 30 gün")
+ * sayılmaz (ADR-094 ek 2). Sayının kısıt kaynaklı olup olmadığı inceleme kapısında (docs/10 kontrol listesi).
  */
 export function embeddedLimitNumbers(root: string): Hit[] {
   return sources(root).flatMap((s) => {
     const hits: Hit[] = []
     const schema = /(^|\/)schemas\.ts$/.test(s.rel)
     visit(s.ast, (node) => {
-      if (!ts.isCallExpression(node)) return
-      const name = calleeName(node)
-      const first = node.arguments[0]
-      if (/^(t|k|translate)$/.test(name) && ts.isIdentifier(node.expression) && first && isStringLike(first)) {
-        if (/\d/.test(first.text.replace(/\{\{\w+\}\}/g, ""))) hits.push(nodeHit(s, node, `${name}("…") rakam`))
-      } else if (schema && /^(max|min)$/.test(name) && first && ts.isNumericLiteral(first)) {
-        hits.push(nodeHit(s, node, `.${name}(${first.text})`))
-        const message = node.arguments[1]
-        if (message && isStringLike(message) && /\d/.test(message.text)) hits.push(nodeHit(s, node, "zod mesajı rakam"))
-      }
+      if (ts.isCallExpression(node)) {
+        const name = calleeName(node)
+        const first = node.arguments[0]
+        if (/^(t|k|translate)$/.test(name) && ts.isIdentifier(node.expression) && first && isStringLike(first)) {
+          if (LIMIT_TEXT.test(first.text)) hits.push(nodeHit(s, node, `${name}("…") rakam`))
+        } else if (schema && /^(max|min)$/.test(name) && first) {
+          if (name === "max" && ts.isNumericLiteral(first)) hits.push(nodeHit(s, node, `.max(${first.text})`))
+          const message = node.arguments[1]
+          if (message && isStringLike(message) && LIMIT_TEXT.test(message.text))
+            hits.push(nodeHit(s, node, "zod mesajı rakam"))
+        }
+      } else if (
+        schema &&
+        ts.isPropertyAssignment(node) &&
+        node.name.getText() === "message" &&
+        isStringLike(node.initializer) &&
+        LIMIT_TEXT.test(node.initializer.text)
+      )
+        hits.push(nodeHit(s, node, "zod mesajı rakam"))
     })
     return hits
   })
