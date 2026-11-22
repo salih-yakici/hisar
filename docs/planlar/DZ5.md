@@ -1,7 +1,8 @@
 # DZ5 — Düzenli denetim düzeltmeleri, 5. dalga: ön yüz kod düzeni (token, paylaşılan bileşen, tip, tekrar)
 
-**Durum: sürüm 4 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN;
-`docs/denetim/2026-11-22-dz5-tasarim.md`, `docs/denetim/2026-11-22-dz5-v2-tasarim.md`). TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ." TL kararları
+**Durum: sürüm 5 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN;
+`docs/denetim/2026-11-22-dz5-tasarim.md`, `docs/denetim/2026-11-22-dz5-v2-tasarim.md`; sürüm 3 @ acad9a07 ve sürüm 4 @
+e590580a ŞARTLI UYGUN: `-dz5-v3-tasarim.md`, `-dz5-v4-tasarim.md`). TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ." TL kararları
 (2026-11-22): Türkçe depolama anahtarları ve URL değerleri için geçiş kodu yazılmaz, bir kez sıfırlanır (tema / dil
 tercihi bir kez varsayılana döner, eski URL varsayılan sekmeye düşer; §15 kaydı gerekmez, docs/10'a not);
 `@tanstack/react-table` eklenir. TL kararları (2026-11-22, ikinci tur): K1 `cn` için Vite
@@ -387,15 +388,22 @@ Yeni bağımlılık: yalnızca `@tanstack/react-table` **9.3.1** (TL 2026-11-22 
         aralığında bu dosya değiştiyse `PLAN_MAINTENANCE=1` verir (`drain-required` → `PLAN_DRAIN` ile aynı yol).
         `update.sh --maintenance` aynı adımı elle zorlar; `--clean`'de atlanır (veri zaten sıfırdan). 12a-2'nin
         commit'i bu dosyayı değiştirir.
-      - `update.sh` sırası, `PLAN_MAINTENANCE=1` iken:
-        1. Yeni uygulama imajları eski kod çalışırken derlenir (`dc --profile app build`), böylece pencere
-           derleme süresi kadar uzamaz.
+      - `update.sh` içindeki yer (denetmen sürüm 4 kaydı): Plan → Yedek (pencere dışı, ek güvence olarak kalır) →
+        Traefik üretim ayarı → Çekirdek (`make up`; Traefik profilsiz çekirdek servisi olduğu için pencere bundan
+        **sonra** açılır, yoksa `make up` Traefik'i göçten önce yeniden başlatırdı) → (DZ4 boşaltması, varsa) →
+        **Bakım penceresi** → `db-service-roles` + `migrate` → `bao-bootstrap` → `make up-app` → Traefik açılır →
+        (boşaltma varsa) zamanlamalar sürdürülür. Normal "Uygulama" adımı bakım yolunda ayrıca çalışmaz.
+      - Adımlar, `PLAN_MAINTENANCE=1` iken:
+        1. Yeni uygulama imajları ve sandbox imajı eski kod çalışırken derlenir (`dc --profile app build`,
+           `make sandbox-image`), böylece pencere derleme süresi kadar uzamaz.
         2. `PLAN_DRAIN=1` de varsa önce DZ4'ün "Kuyruk boşaltma" adımı çalışır (işçiler açıkken). Boşaltma
            Traefik'i zaten kapatır.
         3. "Bakım penceresi" adımı: Traefik kapalı değilse `dc stop traefik`; ardından `dc --profile app stop`
            (portal-api, ops-api, işçiler, voice-agent …; Postgres, Redis, Keycloak, OpenBao açık kalır).
            "Uygulama servisleri durdu; göç eski kod çalışmadan uygulanacak" yazılır.
-        4. Yedek → `make migrate` → `make up-app` (1. maddedeki imajlar önbellekten gelir, pencereyi uzatmaz;
+        4. Pencere içinde yedek (durdurmadan sonraki yazımsız an) → `db-service-roles` + `make migrate` →
+           `bao-bootstrap` → `make up-app` (1. maddedeki uygulama imajları önbellekten gelir; sandbox imajı da 1.
+           maddede pencere dışında `make sandbox-image` ile kurulur;
            `up-app` sandbox imajını ve küme adımlarını da içerir — `up-app-nobuild` bunları atlardı) → Traefik
            açılır; boşaltma da yapıldıysa zamanlamalar DZ4'teki gibi sürdürülür. Bakım yolunda normal "Uygulama"
            adımı ayrıca çalışmaz (açılış bu maddedir).
@@ -412,6 +420,8 @@ Yeni bağımlılık: yalnızca `@tanstack/react-table` **9.3.1** (TL 2026-11-22 
              kurulmaz); 4. madde başarıyla bitince kaldırılır.
       - Süren DBOS iş akışları durdurmada kesilir, açılışta yeni kodla kurtarılır. DZ5 sınıf / iş akışı adı
         değiştirmez; adı değiştiren bir iş varsa boşaltma (DZ4) zaten aynı güncellemede önce çalışır.
+      - **Test (sıra):** sahte `dc` / `make` çağrı günlüğüyle: `dc stop traefik` ile `make up-app` arasında
+        `dc start traefik` ya da `make up` yok; `bao-bootstrap` `up-app`'ten önce; pencere `make up`'tan sonra.
       - **Test:** `backend/tests/test_update_plan.py`: işaret dosyası değişince `PLAN_MAINTENANCE=1`, değişmeyince 0;
         `--clean`'de atlandığı; sahte `dc` / `make` / `docker` ile yedek hatası verdirildiğinde `dc start traefik` ve
         `resume-schedules` çağrılmaz, `docker tag <eski kimlik>` çağrılır, çıkış ≠ 0; durdurmadan önceki hatada
