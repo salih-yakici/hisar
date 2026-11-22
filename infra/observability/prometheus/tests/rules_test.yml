@@ -295,13 +295,13 @@ tests:
               description: "Son 10 dakikada asistan cevaplarının en yavaş %5'i 30 saniyeyi aşıyor (GPU kuyruğu, uzun bağlam ya da yavaş bağlı sistem). Hangi asistan: operatör konsolu › Asistan sağlığı; GPU: Grafana vLLM panosu."
               runbook: docs/08-dagitim.md#izleme-adr-016
 
-
+  # Görev göstergeleri runs-worker'da üretilir (DZ1 B2): seriler onun kazıma etiketleriyle (job=app, service=runs-worker)
   # --- TaskFailureRateHigh: dakikada 1 koşu, %60'ı başarısız → alarm
   - interval: 1m
     input_series:
-      - series: 'hisar_task_runs_total{outcome="failed"}'
+      - series: 'hisar_task_runs_total{job="app", service="runs-worker", outcome="failed"}'
         values: "0+0.6x100"
-      - series: 'hisar_task_runs_total{outcome="completed"}'
+      - series: 'hisar_task_runs_total{job="app", service="runs-worker", outcome="completed"}'
         values: "0+0.4x100"
     alert_rule_test:
       - eval_time: 90m
@@ -316,11 +316,11 @@ tests:
   # --- TaskFailureRateHigh: %20 başarısız ya da çok az koşu → alarm yok
   - interval: 1m
     input_series:
-      - series: 'hisar_task_runs_total{outcome="failed"}'
+      - series: 'hisar_task_runs_total{job="app", service="runs-worker", outcome="failed"}'
         values: "0+0.2x100"
-      - series: 'hisar_task_runs_total{outcome="completed"}'
+      - series: 'hisar_task_runs_total{job="app", service="runs-worker", outcome="completed"}'
         values: "0+0.8x100"
-      - series: 'hisar_task_runs_total{outcome="awaiting"}'
+      - series: 'hisar_task_runs_total{job="app", service="runs-worker", outcome="awaiting"}'
         values: "0x100"
     alert_rule_test:
       - eval_time: 90m
@@ -328,7 +328,7 @@ tests:
         exp_alerts: []
   - interval: 1h
     input_series:
-      - series: 'hisar_task_runs_total{outcome="failed"}'
+      - series: 'hisar_task_runs_total{job="app", service="runs-worker", outcome="failed"}'
         values: "0+3x3"
     alert_rule_test:
       - eval_time: 3h
@@ -338,9 +338,9 @@ tests:
   # --- TaskAutoWriteFailureRateHigh: dakikada 1 onaysız yazma, %40'ı başarısız → alarm; %10 → yok
   - interval: 1m
     input_series:
-      - series: 'hisar_task_auto_writes_total{outcome="failed"}'
+      - series: 'hisar_task_auto_writes_total{job="app", service="runs-worker", outcome="failed"}'
         values: "0+0.4x100"
-      - series: 'hisar_task_auto_writes_total{outcome="ok"}'
+      - series: 'hisar_task_auto_writes_total{job="app", service="runs-worker", outcome="ok"}'
         values: "0+0.6x100"
     alert_rule_test:
       - eval_time: 90m
@@ -353,9 +353,9 @@ tests:
               runbook: docs/08-dagitim.md#izleme-adr-016
   - interval: 1m
     input_series:
-      - series: 'hisar_task_auto_writes_total{outcome="failed"}'
+      - series: 'hisar_task_auto_writes_total{job="app", service="runs-worker", outcome="failed"}'
         values: "0+0.1x100"
-      - series: 'hisar_task_auto_writes_total{outcome="ok"}'
+      - series: 'hisar_task_auto_writes_total{job="app", service="runs-worker", outcome="ok"}'
         values: "0+0.9x100"
     alert_rule_test:
       - eval_time: 90m
@@ -365,9 +365,9 @@ tests:
   # --- TaskAutoBudgetExceeded: denemelerin %50'si bütçeye takılıyor → alarm
   - interval: 1m
     input_series:
-      - series: 'hisar_task_auto_writes_total{outcome="over_run"}'
+      - series: 'hisar_task_auto_writes_total{job="app", service="runs-worker", outcome="over_run"}'
         values: "0+0.5x100"
-      - series: 'hisar_task_auto_writes_total{outcome="ok"}'
+      - series: 'hisar_task_auto_writes_total{job="app", service="runs-worker", outcome="ok"}'
         values: "0+0.5x100"
     alert_rule_test:
       - eval_time: 90m
@@ -382,11 +382,11 @@ tests:
   # --- TaskFullAutonomyFailures: kademe 4'te %10 başarısız → alarm; kademe 3'teki hatalar sayılmaz
   - interval: 1m
     input_series:
-      - series: 'hisar_task_auto_writes_total{outcome="failed", level="4"}'
+      - series: 'hisar_task_auto_writes_total{job="app", service="runs-worker", outcome="failed", level="4"}'
         values: "0+0.1x100"
-      - series: 'hisar_task_auto_writes_total{outcome="ok", level="4"}'
+      - series: 'hisar_task_auto_writes_total{job="app", service="runs-worker", outcome="ok", level="4"}'
         values: "0+0.9x100"
-      - series: 'hisar_task_auto_writes_total{outcome="failed", level="3"}'
+      - series: 'hisar_task_auto_writes_total{job="app", service="runs-worker", outcome="failed", level="3"}'
         values: "0+5x100"
     alert_rule_test:
       - eval_time: 90m

@@ -18,7 +18,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from apps.litellm_admin.config import get_admin_gate_settings
-from hisar_core import errors
+from hisar_core import errors, metrics
 from hisar_core.config import docs_urls
 from hisar_core.log import configure_logging
 from hisar_core.service_token import match_service_token
@@ -51,7 +51,8 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         async with httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=httpx.Timeout(60, connect=5),
                                      transport=transport) as client:
             app.state.client = client
-            yield
+            with metrics.serve(settings.metrics_port):   # METRICS_PORT: ayrı iç port (DZ1 B2; diğer süreçlerle aynı)
+                yield
 
     app = FastAPI(title="Hisar litellm-admin", lifespan=lifespan, **docs_urls(False))
 

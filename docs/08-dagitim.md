@@ -582,7 +582,8 @@ denetler), içerik `turn_off_message_logging` ile gizli. Okuma API'si v4'te Obse
 
 | Kaynak | Metrik | Log | Nerede |
 |---|---|---|---|
-| portal-api (iş kuyruğu göstergeleri dahil), agent-service, rag-service, voice-service, ingest-worker, webhook-worker | İstek sayısı, 5xx, p95 gecikme (`/metrics`) | JSON satır, `request_id`, `tenant_id` | Sanal sunucu |
+| portal-api (iş kuyruğu göstergeleri dahil), agent-service, rag-service, voice-service, ingest-worker, webhook-worker, runs-worker (görev göstergeleri), voice-worker, litellm-admin | İstek sayısı, 5xx, p95 gecikme (`/metrics`, iç `METRICS_PORT`; her biri `targets/app.yml`'de, `tests/test_compose_hardening.py` denetler) | JSON satır, `request_id`, `tenant_id` | Sanal sunucu |
+| voice-agent, watermark | — (metrik ucu yok; konteyner healthcheck'i ve cAdvisor) | Konteyner çıktısı | Sanal sunucu |
 | LiteLLM | İstek, hata, harcama (Prometheus çıktısı lisans gerektirirse harcama tablosundan) | Konteyner çıktısı, içerik kapalı | Sanal sunucu |
 | Keycloak | — | Kullanıcı ve yönetim olayları (`jboss-logging` dinleyicisi) | Sanal sunucu |
 | Postgres, Redis | Bağlantı, bellek, ayakta mı (exporter) | Konteyner çıktısı | Sanal sunucu |

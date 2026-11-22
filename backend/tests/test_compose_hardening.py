@@ -159,6 +159,20 @@ def test_no_shell_services_are_scraped_by_prometheus():
     assert ":9400" in gpu and "dcgm" in gpu          # GPU kurulumunda hedef doldurulur (docs/15)
 
 
+def test_every_metrics_port_service_is_scraped():
+    """DZ1 B2 (yığın 1): `METRICS_PORT` taşıyan her uygulama servisi Prometheus app hedeflerinde, aynı portla ve
+    `service` etiketi adıyla; Prometheus'un kazıma ağına (metrics) bağlı. Yoksa göstergesi (ör. runs-worker'ın görev
+    alarmları) hiç tetiklenmez ve servis düşünce ServiceDown çalışmaz."""
+    targets = yaml.safe_load((INFRA_DIR / "observability/prometheus/targets/app.yml").read_text(encoding="utf-8"))
+    scraped = {t: group["labels"]["service"] for group in targets for t in group["targets"]}
+    with_port = {n: s["environment"]["METRICS_PORT"] for n, s in SERVICES.items()
+                 if "METRICS_PORT" in (s.get("environment") or {})}
+    assert {"runs-worker", "voice-worker", "litellm-admin"} <= set(with_port)
+    for name, port in with_port.items():
+        assert scraped.get(f"{name}:{port}") == name, f"{name}:{port} app.yml'de yok"
+        assert "metrics" in SERVICES[name]["networks"], f"{name}: Prometheus'un kazıma ağında değil"
+
+
 def test_no_minio_left_in_infra():
     """H15 (ADR-028 eki): MinIO hiçbir biçimde kullanılmaz (§8); ad compose ve örnek ortamda geçmez."""
     for name in ("compose.yml", "compose.gpu.yml", ".env.example", "Makefile"):

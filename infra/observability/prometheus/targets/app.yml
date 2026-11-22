@@ -12,10 +12,19 @@
   labels: {service: rag-service}
 - targets: ["voice-service:9464"]
   labels: {service: voice-service}
+# LiteLLM yönetim geçidi (SG F1.8): ana anahtarı taşıyan süreç; düşerse portal model / anahtar yönetemez
+- targets: ["litellm-admin:9464"]
+  labels: {service: litellm-admin}
 # DBOS işçileri (H17): süreç göstergeleri; ölürse ServiceDown. İş kuyruğu göstergeleri portal-api'den.
 - targets: ["ingest-worker:9464"]
   labels: {service: ingest-worker}
 - targets: ["webhook-worker:9464"]
   labels: {service: webhook-worker}
+# Görev koşuları (H17, /v1/runs): hisar_task_* ve arka plan asistan koşusu göstergeleri burada üretilir (DZ1 B2)
+- targets: ["runs-worker:9464"]
+  labels: {service: runs-worker}
+# Toplu transkripsiyon (SES S5)
+- targets: ["voice-worker:9464"]
+  labels: {service: voice-worker}
 - targets: ["traefik:8082"]
   labels: {service: traefik}

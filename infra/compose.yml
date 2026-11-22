@@ -726,7 +726,7 @@ services:
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog:/etc/hisar/catalog:ro
     secrets: [{source: approle-runs-worker, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
-    networks: [vault, db, cache, objects, llm, app, sandboxk8s]
+    networks: [vault, db, cache, objects, llm, app, sandboxk8s, metrics]   # metrics: Prometheus kazıması (DZ1 B2)
     depends_on:
       openbao: {condition: service_healthy}
       portal-api: {condition: service_started}           # imajı portal-api derler
@@ -884,7 +884,7 @@ services:
     volumes:
       - ./models.toml:/etc/hisar/models.toml:ro
     secrets: [{source: approle-litellm-admin, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
-    networks: [vault, llm, app]
+    networks: [vault, llm, app, metrics]                 # metrics: Prometheus kazıması (DZ1 B2)
     depends_on:
       openbao: {condition: service_healthy}
       portal-api: {condition: service_started}           # imajı portal-api derler

@@ -82,6 +82,21 @@ async def test_gateway_swaps_in_master_key_and_rejects_others(monkeypatch, tmp_p
     config.get_admin_gate_settings.cache_clear()
 
 
+async def test_gateway_serves_metrics_on_its_own_port(monkeypatch, unused_tcp_port):
+    """DZ1 B2: METRICS_PORT verilince /metrics ayrı iç portta (Prometheus app işi kazır); ana uygulamada rota yok."""
+    monkeypatch.setenv("LITELLM_MASTER_KEY", "sk-master")
+    monkeypatch.setenv("LITELLM_ADMIN_TOKEN_PORTAL", "p" * 40)
+    monkeypatch.setenv("METRICS_PORT", str(unused_tcp_port))
+    from apps.litellm_admin import config, main
+    config.get_admin_gate_settings.cache_clear()
+    monkeypatch.setattr(main, "build_rules", lambda *a: RULES)
+    app = main.create_app(httpx.MockTransport(lambda r: httpx.Response(404)))
+    async with app.router.lifespan_context(app), httpx.AsyncClient() as c:
+        scraped = await c.get(f"http://127.0.0.1:{unused_tcp_port}/metrics")
+    assert scraped.status_code == 200 and b"python_info" in scraped.content
+    config.get_admin_gate_settings.cache_clear()
+
+
 def test_every_path_the_portal_adapters_use_is_known():
     """Bağdaştırıcılara yeni bir LiteLLM yönetim yolu eklenirse geçit kuralı da eklenmeli (yoksa canlıda 403)."""
     import re as _re
