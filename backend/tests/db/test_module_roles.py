@@ -1,5 +1,5 @@
 """SG F1.5: modül rolleri (`hisar_m_<modül>`) yalnızca kendi tablolarında `hisar_app`'in yetkisini taşır; birleşimleri
-`hisar_app`'in bütün tablo yetkisini karşılar (geçici kullanıcıya geçişte eksik yetki kalmaz). Uzlaştırma yeniden
+`hisar_app`'in bütün tablo yetkisini karşılar (süreç kullanıcısında eksik yetki kalmaz). Uzlaştırma yeniden
 uygulanabilir."""
 import psycopg
 import pytest
@@ -70,42 +70,8 @@ def test_core_role_runs_app_functions_and_dbos(superuser):
     assert superuser.execute("SELECT has_schema_privilege(%s, 'dbos', 'USAGE')", (role(CORE),)).fetchone()[0]
 
 
-def test_vault_role_issues_and_revokes_process_users(superuser, migrated):
-    """F1.6: kasanın yönetim rolü (hisar_vault) bir sürecin geçici kullanıcısını şablonla kurar; kullanıcı yalnızca
-    o sürecin modül tablolarına erişir, RLS'e tabidir; iptal ifadesi kullanıcıyı düşürür. Yönetim rolü verinin
-    kendisini okuyamaz."""
-    import importlib.util
-
-    from hisar_core.config import INFRA_DIR
-    spec = importlib.util.spec_from_file_location("bao_admin", INFRA_DIR / "openbao" / "bao_admin.py")
-    bao_admin = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(bao_admin)
-
-    superuser.execute("ALTER ROLE hisar_vault PASSWORD 'kasa-deneme'")
-    from sqlalchemy import make_url
-
-    def as_user(user: str, password: str) -> str:
-        url = make_url(_url(migrated, "hisar")).set(drivername="postgresql", username=user, password=password)
-        return url.render_as_string(hide_password=False)
-
-    vault_url = as_user("hisar_vault", "kasa-deneme")
-    processes = bao_admin.load_db_roles()
-    stmt = (bao_admin.render_db_role(processes["rag-service"]).replace("{{name}}", "v-test-rag")
-            .replace("{{password}}", "gecici").replace("{{expiration}}", "2099-01-01 00:00:00+00"))
-    with psycopg.connect(vault_url, autocommit=True) as vault:
-        with pytest.raises(psycopg.errors.InsufficientPrivilege):
-            vault.execute("SELECT count(*) FROM collections")
-        vault.execute(stmt)
-        with psycopg.connect(as_user("v-test-rag", "gecici"), autocommit=True) as user:
-            assert user.execute("SELECT count(*) FROM collections").fetchone()[0] == 0     # RLS: kurum bağlamı yok
-            with pytest.raises(psycopg.errors.InsufficientPrivilege):
-                user.execute("SELECT count(*) FROM conversations")
-        vault.execute(bao_admin.DB_REVOKE.replace("{{name}}", "v-test-rag"))
-    assert superuser.execute("SELECT count(*) FROM pg_roles WHERE rolname = 'v-test-rag'").fetchone()[0] == 0
-
-
 def test_tenants_guard_applies_to_temporary_users(superuser, migrated):
-    """Göç 0097: geçici (modül rollü) kullanıcı da tenants korumasına tabi — onaysız kurum açamaz."""
+    """Göç 0097: modül rollü giriş kullanıcısı da tenants korumasına tabi — onaysız kurum açamaz."""
     from sqlalchemy import make_url
     superuser.execute('DROP ROLE IF EXISTS "v-test-guard"')
     superuser.execute('CREATE ROLE "v-test-guard" LOGIN PASSWORD \'g\' IN ROLE hisar_m_core, hisar_m_platform')

@@ -25,7 +25,7 @@ def test_each_service_reads_only_its_own_secret():
         transit = {f"transit/{op}/{k}" for k in spec_.get("transit", []) for op in ("encrypt", "decrypt", "rewrap")}
         transit |= {f"transit/{op}/{k}" for k in spec_.get("transit_sign", []) for op in ("sign", "keys")}
         transit |= {f"transit/keys/{k}" for k in spec_.get("transit_public", [])}
-        assert paths <= {f'{settings["mount"]}/data/{name}', f"database/creds/{name}", "sys/leases/renew"} | transit
+        assert paths <= {f'{settings["mount"]}/data/{name}', f"database/static-creds/{name}"} | transit
 
 
 def test_transit_keys_only_where_used():
@@ -39,19 +39,19 @@ def test_transit_keys_only_where_used():
 
 
 def test_database_roles_follow_db_roles_toml():
-    """SG F1.6: geçici kullanıcı yalnızca sürecin modül rolleri + ortak taban; RLS'i atlayamaz; uygulama adresinde
-    statik kullanıcı yok."""
-    _, services = bao_admin.load_services()
+    """SR: veritabanı kullanan her servisin db-roles.toml'da kalıcı kullanıcısı var (üyelikler orada, make
+    db-module-roles); kasa yalnızca parolasını döndürür; uygulama adresinde kullanıcı yok."""
+    from scripts.db_roles import service_role
+    settings, services = bao_admin.load_services()
     processes = bao_admin.load_db_roles()
+    assert settings["db_rotation_period"]
     for name, spec_ in services.items():
         env = spec_["env"]
         if "DATABASE_URL" not in env:                    # litellm-admin: veritabanı yok
             continue
         assert env["DATABASE_ROLE"] == name and "@" not in env["DATABASE_URL"]
-        stmt = bao_admin.render_db_role(processes[name])
-        granted = set(re.search(r"GRANT (.+) TO", stmt).group(1).split(", "))
-        assert granted == {f"hisar_m_{m}" for m in ["core", *processes[name]]}
-        assert "NOBYPASSRLS" in stmt and "VALID UNTIL" in stmt
+        assert name in processes and bao_admin.db_user(name) == service_role(name)
+        assert 'static-creds/' + name in bao_admin.render_policy(name, settings, spec_)
 
 
 def test_service_identity_is_bound_to_the_vault_network():
@@ -212,11 +212,11 @@ def test_callee_settings_have_previous_fields_for_every_rotatable_token():
 
 def test_live_tests_identity_is_local_only_and_reads_one_path():
     """Canlı testler (make test-live): yalnızca `.env`'de açıkça HISAR_ENV=local ise kurulur; tek yetkisi portal-api'nin
-    geçici veritabanı kullanıcısı (RLS'e tabi) ve kendi belirtecini iptal etmek; belirteç en çok 1 saat."""
+    veritabanı kullanıcısının parolası (RLS'e tabi) ve kendi belirtecini iptal etmek; belirteç en çok 1 saat."""
     assert bao_admin.wants_live_tests({"HISAR_ENV": "local"})
     assert not any(bao_admin.wants_live_tests(env) for env in ({}, {"HISAR_ENV": "prod"}, {"HISAR_ENV": "staging"}))
     paths = re.findall(r'^path "([^"]+)"', bao_admin.LIVE_TESTS_POLICY, re.M)
-    assert paths == ["database/creds/portal-api", "auth/token/revoke-self"]
+    assert paths == ["database/static-creds/portal-api", "auth/token/revoke-self"]
     assert bao_admin.LIVE_TESTS_POLICY.count('"read"') == 1 and bao_admin.LIVE_TESTS_TTL == "1h"
     assert bao_admin.LIVE_TESTS in bao_admin.LOCAL_ROLES      # sunucuda varsa bootstrap silmeye kalkmaz
 

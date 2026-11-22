@@ -25,7 +25,7 @@ BACKEND = Path(__file__).resolve().parents[1]
 ROLES_FILE = BACKEND.parent / "infra" / "openbao" / "db-roles.toml"
 FIRST_PARTY = ("apps", "modules", "hisar_core")
 APP_ROLE = "hisar_app"
-VAULT_ROLE = "hisar_vault"     # kasanın veritabanı motoru (F1.6): geçici kullanıcı kurar / düşürür, veri okuyamaz
+VAULT_ROLE = "hisar_vault"     # kasanın veritabanı motoru: süreç kullanıcılarının parolasını döndürür, veri okuyamaz
 CORE = "core"
 # Veritabanına bağlanan süreçler (compose servisi → giriş modülü). sandbox-service ve sandbox-egress DB kullanmaz.
 ENTRIES = {
@@ -105,8 +105,8 @@ def derive() -> dict[str, list[str]]:
 
 def render_toml(processes: dict[str, list[str]]) -> str:
     lines = ["# Üretildi: python -m scripts.db_roles toml (elle düzenleme; CI koddan türetilenle karşılaştırır).",
-             "# Süreç → kullandığı modüller (SG F1.5). Geçici veritabanı kullanıcısı (F1.6) bu modül rollerini alır:",
-             f"# hisar_m_<modül> + hisar_m_{CORE} (ortak taban).", "", "[processes]"]
+             "# Süreç → kullandığı modüller (SG F1.5). Sürecin kalıcı kullanıcısı hisar_svc_<süreç> (SR) bu modül",
+             f"# rollerinin üyesidir: hisar_m_<modül> + hisar_m_{CORE} (ortak taban); parolasını kasa döndürür.", "", "[processes]"]
     lines += [f'{proc} = [{", ".join(f"{chr(34)}{m}{chr(34)}" for m in mods)}]' for proc, mods in processes.items()]
     return "\n".join(lines) + "\n"
 
@@ -183,7 +183,7 @@ def render_sql(owners: dict[str, str], processes: dict[str, list[str]] | None = 
            f"  FOREACH r IN ARRAY ARRAY[{', '.join(repr(x) for x in roles)}] LOOP",
            f"    EXECUTE format('GRANT %I TO {VAULT_ROLE} WITH ADMIN TRUE, INHERIT FALSE, SET FALSE', r);",
            "  END LOOP;",
-           "  -- Veritabanına bağlanma (PUBLIC'ten alınmış, 02-service-roles.sh): yönetim rolü ve geçici kullanıcılar",
+           "  -- Veritabanına bağlanma (PUBLIC'ten alınmış, 02-service-roles.sh): yönetim rolü ve süreç kullanıcıları",
            f"  EXECUTE format('GRANT CONNECT ON DATABASE %I TO {VAULT_ROLE}, {role(CORE)}', current_database());",
            "END $$;", "",
            "-- Tablo → modül rolü: hisar_app'in tablo ve sütun yetkileri aynen",

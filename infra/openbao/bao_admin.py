@@ -79,8 +79,8 @@ def sign_key_types(path: Path = SERVICES) -> dict[str, str]:
 
 
 def render_policy(service: str, settings: dict, spec: dict) -> str:
-    """Servisin politikası: yalnızca kendi KV sırrını okur; veritabanı kullanıyorsa kendi geçici kullanıcısını alır
-    ve kirasını yeniler (F1.6)."""
+    """Servisin politikası: yalnızca kendi KV sırrını okur; veritabanı kullanıyorsa kendi kalıcı kullanıcısının
+    güncel parolasını okur (SR)."""
     mount = settings["mount"]
     policy = (f"# Üretildi: infra/openbao/services.toml › {service} (elle düzenleme; bao_admin.py bootstrap)\n"
               f'path "{mount}/data/{service}" {{\n  capabilities = ["read"]\n}}\n')
@@ -94,8 +94,7 @@ def render_policy(service: str, settings: dict, spec: dict) -> str:
     for key in spec.get("transit_public", []):
         policy += f'path "{TRANSIT_MOUNT}/keys/{key}" {{\n  capabilities = ["read"]\n}}\n'
     if spec.get("env", {}).get("DATABASE_ROLE"):
-        policy += (f'path "{DB_MOUNT}/creds/{service}" {{\n  capabilities = ["read"]\n}}\n'
-                   'path "sys/leases/renew" {\n  capabilities = ["update"]\n}\n')
+        policy += f'path "{DB_MOUNT}/static-creds/{service}" {{\n  capabilities = ["read"]\n}}\n'
     return policy
 
 
@@ -107,14 +106,9 @@ def load_db_roles(path: Path = DB_ROLES) -> dict[str, list[str]]:
     return tomllib.loads(path.read_text(encoding="utf-8"))["processes"]
 
 
-def render_db_role(modules: list[str]) -> str:
-    """Geçici kullanıcının kuruluşu: modül rolleri + ortak taban; RLS'i atlayamaz, kira bitince düşer."""
-    roles = ", ".join(f"hisar_m_{m}" for m in ["core", *modules])
-    return ('CREATE ROLE "{{name}}" WITH LOGIN PASSWORD \'{{password}}\' VALID UNTIL \'{{expiration}}\' '
-            f"NOBYPASSRLS NOCREATEDB NOCREATEROLE; GRANT {roles} TO \"{{{{name}}}}\";")
-
-
-DB_REVOKE = 'DROP ROLE IF EXISTS "{{name}}";'
+def db_user(service: str) -> str:
+    """Sürecin kalıcı Postgres kullanıcısı (SR; make db-module-roles kurar, backend/scripts/db_roles.py)."""
+    return "hisar_svc_" + service.replace("-", "_")
 
 
 def _psql(sql: str) -> None:
@@ -125,10 +119,11 @@ def _psql(sql: str) -> None:
                    input=sql.encode(), check=True, cwd=INFRA, stdout=subprocess.DEVNULL)
 
 
-def _database(bao: Bao, services: dict) -> list[str]:
+def _database(bao: Bao, settings: dict, services: dict) -> list[str]:
     """Veritabanı motoru (F1.6): yönetim rolü hisar_vault (make db-module-roles kurar); parolası bir kez üretilip
-    kasaya verilir ve kasa hemen döndürür (rotate-root) — parolayı yalnızca kasa bilir. Servis başına rol şablonu
-    db-roles.toml'daki modül rolleriyle; tablodan çıkan servisin rolü silinir."""
+    kasaya verilir ve kasa hemen döndürür (rotate-root) — parolayı yalnızca kasa bilir. SR: servis başına sabit rol
+    (kalıcı `hisar_svc_<servis>`, üyelikleri db-roles.toml'dan); kasa parolayı `db_rotation_period`'da bir döndürür,
+    kullanıcıyı silmez. Tablodan çıkan servisin sabit rolü silinir."""
     env = read_env()
     if not bao.run("read", f"{DB_MOUNT}/config/{DB_CONFIG}", check=False).strip():
         password = secrets.token_urlsafe(32)
@@ -143,14 +138,17 @@ def _database(bao: Bao, services: dict) -> list[str]:
     missing = [s for s in wanted if s not in processes]
     if missing:
         raise SystemExit(f"HATA: db-roles.toml'da yok: {', '.join(missing)} (python -m scripts.db_roles toml)")
-    for service in wanted:
-        bao.run("write", f"{DB_MOUNT}/roles/{service}", f"db_name={DB_CONFIG}",
-                f"creation_statements={render_db_role(processes[service])}", f"revocation_statements={DB_REVOKE}",
-                "default_ttl=1h", "max_ttl=24h")
-    listed = bao.run("list", "-format=json", f"{DB_MOUNT}/roles", check=False)
+    period = settings["db_rotation_period"]
+    for service in wanted:                       # SR: kalıcı kullanıcı, parolasını kasa döndürür (yazınca hemen)
+        bao.run("write", f"{DB_MOUNT}/static-roles/{service}", f"db_name={DB_CONFIG}",
+                f"username={db_user(service)}", f"rotation_period={period}")
+    listed = bao.run("list", "-format=json", f"{DB_MOUNT}/static-roles", check=False)
     for role in (json.loads(listed) if listed.strip() else []):
         if role not in wanted:
-            bao.run("delete", f"{DB_MOUNT}/roles/{role}")
+            bao.run("delete", f"{DB_MOUNT}/static-roles/{role}")
+    listed = bao.run("list", "-format=json", f"{DB_MOUNT}/roles", check=False)
+    for role in (json.loads(listed) if listed.strip() else []):    # eski geçici kullanıcı şablonları (F1.6)
+        bao.run("delete", f"{DB_MOUNT}/roles/{role}")
     return wanted
 
 
@@ -277,7 +275,7 @@ def bootstrap() -> None:
     for role in (json.loads(roles) if roles.strip() else []):
         if role not in services and role not in LOCAL_ROLES:
             bao.run("delete", f"auth/approle/role/{role}")
-    db_roles = _database(bao, services)
+    db_roles = _database(bao, settings, services)
     for key in transit_keys(services):                                  # F1.7: anahtar kasadan çıkmaz, türetilmiş
         if not bao.run("read", f"{TRANSIT_MOUNT}/keys/{key}", check=False).strip():   # (bağlam = kayıt kimliği)
             bao.run("write", f"{TRANSIT_MOUNT}/keys/{key}", "type=aes256-gcm96", "derived=true")
@@ -296,7 +294,7 @@ def bootstrap() -> None:
         local["live_tests"] = _local_identity(bao, LIVE_TESTS, ttl=LIVE_TESTS_TTL, max_ttl=LIVE_TESTS_TTL)
     _write_local(local)
     print(f">> Kasa hazır: {len(services)} servis politikası ve AppRole; KV `{settings['mount']}/`, transit "
-          f"({len(transit_keys(services))} anahtar), veritabanı motoru ({len(db_roles)} geçici kullanıcı rolü), "
+          f"({len(transit_keys(services))} anahtar), veritabanı motoru ({len(db_roles)} sabit rol), "
           f"denetim kaydı. Yeni kimlik dosyası: {', '.join(written) or 'yok'}.")
 
 
@@ -336,15 +334,15 @@ path "sys/internal/ui/mounts/@MOUNT@" {
   capabilities = ["read"]
 }
 """
-# Canlı testler (yalnızca yerel, HISAR_ENV=local): portal-api'nin geçici veritabanı kullanıcısını alır (RLS'e tabi,
-# süper kullanıcı değil); başka hiçbir yol yok. Belirteç en çok 1 saat yaşar; kasa, belirteç düşünce onun aldığı
-# kullanıcıyı da düşürür. revoke-self: iş bitince belirteç ve kullanıcı hemen iptal edilir (varsayılan politika yok).
+# Canlı testler (yalnızca yerel, HISAR_ENV=local): portal-api'nin veritabanı kullanıcısının güncel parolasını okur
+# (RLS'e tabi, süper kullanıcı değil); başka hiçbir yol yok. Belirteç en çok 1 saat yaşar; revoke-self: iş bitince
+# belirteç hemen iptal edilir (varsayılan politika yok).
 # Sunucuda kurulmaz; LOCAL_ROLES'ta olması yalnızca bootstrap'ın var olan rolü silmeye kalkmaması içindir.
 LIVE_TESTS = "live-tests"
 LIVE_TESTS_TTL = "1h"
 LIVE_TESTS_DB_ROLE = "portal-api"
-LIVE_TESTS_POLICY = f"""# Üretildi: bao_admin.py (canlı testler, yalnızca yerel: tek geçici veritabanı kullanıcısı)
-path "{DB_MOUNT}/creds/{LIVE_TESTS_DB_ROLE}" {{
+LIVE_TESTS_POLICY = f"""# Üretildi: bao_admin.py (canlı testler, yalnızca yerel: portal-api'nin veritabanı kullanıcısı)
+path "{DB_MOUNT}/static-creds/{LIVE_TESTS_DB_ROLE}" {{
   capabilities = ["read"]
 }}
 path "auth/token/revoke-self" {{

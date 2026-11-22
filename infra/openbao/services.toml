@@ -5,8 +5,8 @@
 # İç belirteçler çağıran-çağrılan çifti başına (F1.4): çağıranın alanı aynı adla kalır (`RAG_SERVICE_TOKEN` …), değeri
 # çiftin `.env` sırrı (`RAG_TOKEN_PORTAL` …); çağrılan her çağıranın belirtecini ayrı alanda tutar.
 # Üçüncü taraf bileşenler (postgres, redis, keycloak, litellm …) değerleri hâlâ `.env`'den okur (SG-F1 §5).
-# Veritabanı (F1.6): DATABASE_URL'de kullanıcı yok; servis `database/creds/<servis>`'ten geçici kullanıcı alır
-# (modül rolleri db-roles.toml'dan).
+# Veritabanı (SR): DATABASE_URL'de kullanıcı yok; servisin kalıcı kullanıcısı `hisar_svc_<servis>` (modül rolleri
+# db-roles.toml'dan, make db-module-roles), güncel parolası `database/static-creds/<servis>`'te; kasa döndürür.
 
 # Uygulamanın kendi sırları (TL 2026-11-17: kasa asıl kaynak): yalnızca kasada `hisar/shared`, `.env`'de YOK.
 # `make bao-import` eksik olanı bir kez üretir (ilk geçişte `.env`'deki değeri alır), var olanı ASLA yeniden üretmez;
@@ -24,6 +24,7 @@ mount = "hisar"                  # KV v2
 network = "172.30.246.0/24"      # compose `vault` ağı: AppRole kimliği ve belirteç yalnızca buradan geçerli
 token_ttl = "1h"
 token_max_ttl = "24h"
+db_rotation_period = "24h"       # SR: servis veritabanı parolasının döndürme aralığı (açık bağlantılar düşmez)
 
 # Şifreleme anahtarları (F1.7, transit): servis → kullanabildiği anahtarlar (şifrele / çöz); anahtar kasadan çıkmaz.
 # `api-secrets`: müşteri REST API sırrı, OAuth istemci sırrı, görev tetikleyici sırrı; `runs-key`: kuyruktaki koşunun
