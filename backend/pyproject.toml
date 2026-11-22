@@ -35,6 +35,12 @@ dependencies = [
     "k8s-agent-sandbox[async,grpc]==1.0.6",
     "dnspython>=2.9,<3",
     "hvac==2.4.0",                 # kasa istemcisi (SG F1, ADR-091; Apache-2.0, yalnızca requests)
+    # Doğrudan import edilen geçişli paketler açık bağımlılık (DZ3 C8, yığın; sürüm kilitteki, yeni paket yok)
+    "mcp==1.30.0",                 # langchain-mcp-adapters getiriyor; MCP istemci tipleri
+    "langchain-core==1.6.9",       # langchain getiriyor; harness çekirdek tipleri (§6.1)
+    "psycopg-pool==3.3.3",         # langgraph-checkpoint-postgres getiriyor; checkpoint havuzu
+    "botocore==1.43.106",          # aiobotocore getiriyor; nesne deposu hata ve yapılandırma tipleri
+    "kubernetes-asyncio==33.3.0",  # k8s-agent-sandbox getiriyor; sandbox küme istemcisi
     "anyio==4.15.1",               # kira bırakma iptale dayanıklı (CancelScope shield, DZ3 A2); kilitteki sürüm
 ]
 
