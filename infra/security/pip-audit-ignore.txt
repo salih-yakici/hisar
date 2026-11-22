@@ -1,0 +1,5 @@
+# pip-audit istisnaları (DZ3 C9, ADR-079): pip-audit önem süzgeci tanımaz, her bulgu CI'ı kırar. Düzeltme yoksa ya da
+# henüz kurulamıyorsa (ör. düzeltilmiş sürüm iki haftalık değil, §7.14) bulgu buraya gerekçe ve bitiş tarihiyle yazılır.
+# Biçim (satır başına bir): <kimlik> <bitiş YYYY-AA-GG> <gerekçe>
+# Bitiş tarihi geçen satır testi kırar (backend/tests/test_pip_audit_ignore.py): istisna yenilenmez, bulgu kapatılır;
+# uzatmak TL kararıdır. Kimlik pip-audit çıktısındaki ID (PYSEC-…, GHSA-…, CVE-…).

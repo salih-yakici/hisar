@@ -1,0 +1,41 @@
+"""DZ3 C9: pip-audit istisnaları depoda gerekçe ve bitiş tarihiyle; bitiş tarihi geçmiş, gerekçesiz ya da biçimsiz
+satır kırmızı. CI işi betiği (infra/security/pip-audit.sh) üç kilitle çağırır."""
+import datetime as dt
+import importlib.util
+import sys
+
+import pytest
+import yaml
+
+from hisar_core.config import INFRA_DIR
+
+spec = importlib.util.spec_from_file_location("pip_audit_ignore", INFRA_DIR / "security" / "pip_audit_ignore.py")
+ignore = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = ignore              # dataclass modülünü sys.modules'ta arar
+spec.loader.exec_module(ignore)
+
+
+def test_no_exemption_is_past_its_end_date():
+    exemptions = ignore.parse(ignore.IGNORE_FILE.read_text(encoding="utf-8"))
+    assert ignore.expired(exemptions, dt.date.today()) == [], "istisnayı kapat (bulguyu düzelt) ya da TL uzatsın"
+
+
+def test_expired_and_malformed_lines_are_caught():
+    text = "# yorum\nGHSA-aaaa-bbbb-cccc 2026-01-31 düzeltme yok, kod yolu kullanılmıyor\n"
+    parsed = ignore.parse(text)
+    assert parsed[0].vuln_id == "GHSA-aaaa-bbbb-cccc" and parsed[0].reason.startswith("düzeltme")
+    assert ignore.expired(parsed, dt.date(2026, 2, 1)) == ["GHSA-aaaa-bbbb-cccc (2026-01-31)"]
+    assert ignore.expired(parsed, dt.date(2026, 1, 31)) == []
+    for bad in ("GHSA-aaaa-bbbb-cccc 2026-01-31", "GHSA-x 31.01.2026 gerekçe", "bilinmeyen-1 2026-01-31 gerekçe"):
+        with pytest.raises(ValueError, match="biçiminde değil"):
+            ignore.parse(bad)
+    with pytest.raises(ValueError, match="iki kez"):
+        ignore.parse("CVE-2026-1 2026-01-31 a\nCVE-2026-1 2026-02-28 b\n")
+
+
+def test_ci_audits_three_locks_with_the_shared_script():
+    script = (INFRA_DIR / "security" / "pip-audit.sh").read_text(encoding="utf-8")
+    assert "for project in backend infra/voice-agent infra/watermark" in script and "pip_audit_ignore.py" in script
+    ci = yaml.safe_load((INFRA_DIR.parent / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+    steps = " ".join(str(s.get("run", "")) for s in ci["jobs"]["security"]["steps"])
+    assert "infra/security/pip-audit.sh" in steps
