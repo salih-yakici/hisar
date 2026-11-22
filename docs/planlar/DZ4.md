@@ -1,6 +1,7 @@
 # DZ4 — Düzenli denetim düzeltmeleri, 4. dalga: backend kod düzeni (sabitler, tekrar, soyutlama)
 
-**Durum: sürüm 2 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911 ŞARTLI UYGUN, `docs/denetim/2026-11-22-dz4-tasarim.md`).
+**Durum: sürüm 3 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN:
+`docs/denetim/2026-11-22-dz4-tasarim.md`, `docs/denetim/2026-11-22-dz4-v2-tasarim.md`).
 TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ." TL kararları
 (2026-11-22; §H'deki önerilerin hepsi): K1 hata kodu tablosu ve 502/503/504 kuralı önerildiği gibi (browser_disabled
 503 ayrılır, sandbox_unavailable 502, speech_disabled 503 / speech_unavailable 502, sso_url_not_public ayrı,
@@ -25,8 +26,9 @@ satırlar yeniden okunup doğrulandı).
 **DZ2 / DZ3 / DZ5 ile sınır.**
 - DZ2 kuralları (S1–S12, ruff kuralları, pyright, domain açık listesi, `services → adapters` yasağı) yerindeyken
   başlanır. Taban, DZ2'nin biçimindedir: ruff kuralları için `ruff --add-noqa` ile eklenen satır içi `noqa`, özel AST
-  testleri için taban listesi. "Taban boşalır" = o kuralın `noqa` satırları ve liste öğeleri silinir, kural tam
-  yasaktır. ADR-094 (taban listeli kod standardı) DZ2'nindir; DZ4 kural eklemez, yalnızca tabanı boşaltır.
+  testleri için taban listesi. DZ2 sürüm 3'te ruff tabanı bütün bastırma biçimlerini sayar (satır içi `noqa`,
+  dosya düzeyi `ruff: noqa`, `per-file-ignores`); "boşalır" hedefleri buna göre ölçülür: o kuralın hiçbir biçimde
+  bastırması ve liste öğesi kalmaz, kural tam yasaktır. Bastırmayı bir biçimden ötekine taşımak boşaltma sayılmaz. ADR-094 (taban listeli kod standardı) DZ2'nindir; DZ4 kural eklemez, yalnızca tabanı boşaltır.
 - DZ3 önce gelir. DZ4'ün değiştirdiği sözleşmeler (adım 4 enum'ları, `approved_slugs`, `SearchGateway.org_token`)
   DZ3'ün `tests/contracts/<modül>/fakes.py` sahtelerinde ve sözleşme testlerinde aynı commit'te güncellenir. DZ3 A3'ün
   bağlantı `status` alanı (`provisioning | ready | failed`) adım 5'te enum'a girer. DZ3 A2'nin `LEASE_S` /
@@ -34,8 +36,21 @@ satırlar yeniden okunup doğrulandı).
 - DZ5 sonra gelir. DZ4'ün `frontend/src/lib/errors.ts`'e eklediği kodları DZ5 adım 11'in kayıt defterine taşıması
   beklenir. Adım 5'in ürettiği tip daralmaları için ön yüzde yalnızca `tsc -b`'yi geçirecek en küçük değişiklik
   yapılır; tip düzeni DZ5 adım 5'in işidir.
-- ADR numaraları: ADR-095 (hata kodu kuralı ve değişiklik notu), ADR-096 (iş akışı örnekleri ve boşaltarak dağıtım).
-  ADR-093 DZ1'in, ADR-094 DZ2'nindir.
+- ADR numaraları: ADR-095 (hata kodu kuralı, değişiklik notu ve dış API duyurusu boşluğu), ADR-096 (iş akışı
+  örnekleri ve boşaltarak dağıtım), ADR-097 (modül iç düzeni ve logger adı). ADR-093 DZ1'in (kullanıldı), ADR-094
+  DZ2'nindir. Anayasa metin değişiklikleri §0.1'de.
+
+### 0.1 Anayasa değişiklikleri (v2 bulgu 3; §10, §12)
+
+Dört metin değişikliği tek commit'te, **bütün kod adımlarından önce** yapılır (adım 0). Commit'ten sonra denetmenin
+"anayasa değişikliği incelemesi" ayrıca çağrılır (§12). Adım 1, ancak bu inceleme UYGUN dönerse başlar.
+
+| madde | ADR | metin taslağı |
+|---|---|---|
+| §4 modül iç yapısı (`repositories/`, K5) | ADR-097 | Dizin ağacındaki `repositories/` satırı kalkar. Katman tablosundaki "`adapters/`, `repositories/`" satırı "`adapters/` (Postgres depoları dahil: `pg_*.py`, modül başına Unit of Work)" olur. `workflows/` satırındaki "repositories" ibaresi "adapters (yalnızca bağlamadan enjekte edilen)" olur. Gerekçe: 76 depo dosyası `adapters/` altında; taşımak değer katmaz. |
+| §4.3 sistem logları (logger adı, adım 10) | ADR-097 | "Logger adı `hisar.<alan>` biçimindedir (ör. `hisar.agent`, `hisar.jobs`); `getLogger(__name__)` kullanılmaz. AST testi denetler." |
+| §8 teknoloji yığını, DBOS satırı (adım 9) | ADR-096 | Mevcut "iş akışı değişikliği `DBOS.patch_async`" cümlesinin ardına: "Kuyruktaki satırın çözümlenmesini değiştiren değişiklik (sınıf / örnek adı, kuyruk ya da iş akışı adı) `patch_async` ile yapılamaz; kuyruk boşaltılarak dağıtılır (`update.sh` boşaltma adımı, `infra/host/drain-required`)." |
+| §17 açık anayasa boşlukları (K8) | ADR-095 | Yeni satır: "Dış HTTP API'de (genel ses / RAG API'si, `/v1/runs`, API anahtarlı istemciler) hata kodu ya da durum değişikliğinin duyurusu ve sürümlenmesi tanımlı değil. Geçici uygulama: docs/03 `### Hata kodu değişiklikleri` bölümü sürüm notu sayılır; eski kod için eşanlamlı dönüş tutulmaz." |
 
 **Yeni teknoloji yok (§6).** Kullanılan her mekanizma kilitteki paketin kendi API'si: pydantic 2.13.5
 `ConfigDict(from_attributes=True)`; langchain-core 1.6.9 `count_tokens_approximately`, `trim_messages`; dbos 3.2.0
@@ -51,7 +66,7 @@ sözleşmesindedir.
 
 ## Adımlar (adım başı commit)
 
-**Uygulama sırası:** 1 → 2 → 3 → **5 → 4** → 6 → 7 → 8 → 9 → 10 → 11. Adım 5 (enum) adım 4'ten (`from_attributes`)
+**Uygulama sırası:** 0 (anayasa commit'i + denetmen anayasa incelemesi, §0.1) → 1 → 2 → 3 → **5 → 4** → 6 → 7 → 8 → 9 → 10 → 11. Adım 5 (enum) adım 4'ten (`from_attributes`)
 önce yapılır. Böylece `model_validate(view)` alan dışı değerle karşılaştığında şema zaten sözleşmenin enum'unu kullanır,
 500 riski oluşmaz (bulgu 4). Adım numaraları DZ1 §E eşlemesini korumak için değişmedi.
 
@@ -170,7 +185,9 @@ sözleşmesindedir.
   (`components.schemas.<Enum>`, `enum: [...]`) gelir. Adımın commit'i, beklenen farkı uç ve alan listesiyle birlikte
   taşır (`scripts/openapi_diff` çıktısı commit iletisinde). Başka fark kırmızıdır.
   - İstek gövdesinde değer kümesi dışı değer artık FastAPI doğrulamasıyla 422 `validation_error` döner. Kod ve durum
-    bugünkü domain doğrulamasıyla aynıdır, yalnızca `details` biçimi değişir. docs/03'te ilgili alanların "değerler"
+    bugünkü domain doğrulamasıyla aynıdır, yalnızca `details` biçimi değişir. Bu iddia her alan için uygulamada
+    doğrulanır (örneklemede tuttu: `connections/domain/oauth.py:69`, `evaluation_service.py:119-120`,
+    `studio/contract/embeds.py:46-47`). Tutmayan alan beklenen OpenAPI listesine durum farkıyla yazılır. docs/03'te ilgili alanların "değerler"
     sütunu enum adını yazar.
   - Ön yüz tipleri yeniden üretilir, `tsc -b`.
 - Taban: S6 **boşalır**.
@@ -202,7 +219,9 @@ sözleşmesindedir.
   - Test: her kovada kısıt adının soneki (`*_per_minute` …) pencereyle eşleşir.
 - **Diğerleri:**
   - `operator_identity()` tek işlev: `apps/ops_api/cli.py:72`, biçim `operator:<kullanıcı>@<makine>`.
-    `commands/limits.py:55 _operator` kalkar. Eski `audit_log` satırları yeniden yazılmaz (geçmiş kayıt); docs/18'e
+    `commands/limits.py:55 _operator` kalkar. `HISAR_OPERATOR` (Makefile `OPS_EXEC` verir) ops-api'nin
+    pydantic-settings ayar sınıfında bir alan olur (yeni `apps/ops_api/config.py`, `CoreSettings`'ten türer:
+    `hisar_operator: str = ""`). `operator_identity()` onu okur; `os.environ` okuması kalkar (v2 bulgu 2). Eski `audit_log` satırları yeniden yazılmaz (geçmiş kayıt); docs/18'e
     not düşülür.
   - İşçi eşzamanlılığı ayara ya da `_GLOBAL` kısıta iner (§D).
   - rag / voice LiteLLM zaman aşımı `CoreSettings`'e bağlanır (§D).
@@ -212,7 +231,8 @@ sözleşmesindedir.
     sözleşmesini import ediyor (`studio/ports.py`, `harness/ports/core.py:17`, `harness/adapters/context_config.py:18`).
     Scratchpad tablosundaki "B7 nedeniyle çekirdekte" önerisi buna göre düzeltildi; çekirdekte yeni katalog açılmaz
     (B6).
-- Taban: S5, S8, S9 (`LOG_LEVEL`, `HISAR_OPERATOR` dışı okumalar), S12 ve PLR2004 **boşalır** (§E).
+- Taban: S5, S8, S9, S12 ve PLR2004 **boşalır** (§E). S9 istisnasızdır: `LOG_LEVEL` `CoreSettings`'e,
+  `HISAR_OPERATOR` ops-api ayarına, LangSmith yazımları Compose'a (adım 11) gider.
 
 ### 7. Token tahmini (kod standardı 7; bulgu 2)
 
@@ -302,26 +322,41 @@ parametresine geçer; `limits()` bağlam yöneticisi kalkar.
   1. `infra/host/affected.py (DZ1 A7 adı)`, `PREV..HEAD` aralığında `infra/host/drain-required` işaret dosyası (tek satır
      gerekçe) değiştiyse `PLAN_DRAIN=1` verir. `update.sh --drain` aynı adımı elle zorlar; `--clean`'de atlanır
      (veri silinir). Adım 9'un commit'i bu dosyayı değiştirir.
-  2. `update.sh` "Plan"dan sonra ve "Yedek"ten önce, hiçbir uygulama konteyneri değişmeden "Kuyruk boşaltma"
-     adımını çalıştırır:
-     - `dc stop traefik` ile dış giriş kapanır: kullanıcı isteği, gelen tetik ve genel API yeni iş açamaz.
-     - `make jobs-drain` → ops-api `jobs drain` komutu (`DBOSClient`, public API) çalışır:
+  2. `update.sh` "Plan"dan sonra ve "Yedek"ten önce, hiçbir **çalışan** uygulama konteyneri değişmeden "Kuyruk
+     boşaltma" adımını çalıştırır.
+     - **Komut yeni imajdan koşar (v2 bulgu 1-a, tek sunucu güncellemesi):** çalışan ops-api eski koddur ve
+       `jobs drain`'i tanımaz. Bu yüzden önce yalnızca backend imajı kurulur (`dc build ops-api` →
+       `hisar-backend:local`). Çalışan konteynerler yeniden yaratılmadığı için eski imaj kimliğiyle çalışmayı
+       sürdürür; yeniden başlama politikası da konteyneri yeniden yaratmaz. Komut tek seferlik konteynerde koşar:
+       `make jobs-drain` → `$(COMPOSE) run --rm --no-deps -e HISAR_OPERATOR=… ops-api python -m apps.ops_api.cli
+       jobs drain`. Konteyner ops-api'nin ağını, AppRole'ünü ve kasa kimliğini kullanır. İki aşamalı dağıtım
+       (önce komut, sonra dönüşüm) seçilmedi; TL'ye teslim raporunda bildirilir.
+     - **Hata dalı (v2 bulgu 1-b):** adım bir `trap` içinde koşar:
+       `trap 'drain_restore' ERR EXIT` (adım bitince kaldırılır). `drain_restore` her koşulda çalışır: süre dolması,
+       bilinmeyen alt komut, bağlantı hatası, `set -e` çıkışı, Ctrl-C. Durum dosyası varsa zamanlamaları
+       `jobs resume-schedules` ile (yine `compose run --rm`) sürdürür, `dc start traefik` ile dış girişi açar ve
+       sıfırdan farklı çıkışı korur. Başarılı boşaltmada `trap` kaldırılır; Traefik ve zamanlamalar 4. maddede
+       güncelleme sonunda açılır. Güncellemenin sonraki adımları başarısız olursa da aynı geri yükleme çalışır:
+       ikinci `trap`, `make up-app` ve sonrasını kapsar.
+     - Önce `dc stop traefik` ile dış giriş kapanır: kullanıcı isteği, gelen tetik ve genel API yeni iş açamaz.
+     - Sonra `jobs drain` komutu (`DBOSClient`, public API) çalışır:
        - `list_schedules` ile zamanlamaları okur, `pause_schedule` ile her birini duraklatır; listeyi
          `secrets/` dışındaki bir durum dosyasına (`infra/.drain-state.json`, `.gitignore`) yazar.
        - Çalışan işçiler bekleyen ve süren işleri bitirir. Bu sırada içeriden doğan alt işler ve outbox olayları da
          kuyruğa girer ve biter.
   3. **Doğrulama:** `list_workflows_async(status=["ENQUEUED", "PENDING", "DELAYED"], load_input=False,
      load_output=False)` 5 sn arayla okunur. Boş dönünce "kuyruk boş" yazılır ve güncelleme sürer.
-     - Süre (`JOBS_DRAIN_TIMEOUT_S`, K7) dolarsa kalan işler listelenir: iş akışı adı, kuyruk, durum, kimlik öneki;
-       girdi yok (§2). Zamanlamalar sürdürülür, Traefik açılır, betik `exit 1` ile durur ve "hiçbir uygulama servisi
+     - Süre (`JOBS_DRAIN_TIMEOUT_S`, K7) dolarsa kalan işler listelenir: iş akışı adı, kuyruk, durum, kimlik öneki,
+       `DELAYED` işlerde başlama zamanı (operatör pencereyi buna göre seçer); girdi yok (§2). Zamanlamalar sürdürülür, Traefik açılır, betik `exit 1` ile durur ve "hiçbir uygulama servisi
        değişmedi" yazar.
   4. Güncelleme sonunda (`make up-app` sonrası) duraklatılan zamanlamalar `resume_schedule` ile sürdürülür, Traefik
-     açılır. Denetim adımı `list_schedules` ile hepsinin etkin olduğunu doğrular.
+     açılır. Denetim adımı `list_schedules` ile hepsinin etkin olduğunu doğrular. Duraklatılmış zamanlama yeniden
+     açılışta duraklı kalır (`apply_schedules` upsert'i durumu korur, `_sys_db.py:6695`); sürdürme bu yüzden açık
+     bir adımdır.
   - **Gecikmeli ve uzun bekleyen işler:** gece penceresini bekleyen toplu ses işi (`DELAYED`,
     `batch_service.py:114-115`) ve dayanıklı uykudaki webhook yeniden denemesi (`webhook.py:48`) boşaltmayı uzatır.
     Süre içinde bitmezlerse 3. maddedeki ret yolu işler. Operatör pencere dışında yeniden dener (K7).
-  - docs/16 "Sürüm yükseltme" ve docs/08'e boşaltma adımı; ANAYASA §8 DBOS satırına "sınıf / örnek adı değişikliği
-    boşaltarak dağıtılır (ADR-096)" cümlesi eklenir.
+  - docs/16 "Sürüm yükseltme" ve docs/08'e boşaltma adımı. ANAYASA §8 DBOS satırı §0.1'de (ADR-096).
 - **(c) Üretici tarafı: port değişmez (B5).** `Job` / `Jobs` / `Subscription` imzası aynı kalır.
   - Sahibin sözleşmesi `WORKFLOW_CLASSES: Mapping[str, str]` (iş akışı adı → DBOS sınıf adı) yayımlar.
   - `durable.make_client(url=None, *, instances=...)` bu eşlemeyi tutan ince bir istemci döner. Bugün 9 çağrı yeri
@@ -329,11 +364,17 @@ parametresine geçer; `limits()` bağlam yöneticisi kalkar.
   - `DbosJobs.enqueue` eşlemeden `class_name` ve `instance_name=INSTANCE_NAME` ekler
     (`dbos/_enqueue_options.py:60-61,180-183`). Eşlemede olmayan iş akışı adında `LookupError` verir; iş sessizce
     yanlış biçimde kuyruğa girmez (`JobEvents`'in "abonesi yok" ilkesiyle aynı).
+  - Eksik eşleme dağıtımdan önce yakalanır: `tests/test_workflow_wiring.py` her süreç için bağlamanın kuyruğa
+    koyabileceği bütün iş akışı adlarını (`Job` üreten yardımcılar, `*_SUBSCRIPTIONS`) toplar. Hepsinin o sürecin
+    `make_client(instances=)` eşlemesinde olduğunu ve her eşleme girdisinin bir `@DBOS.dbos_class` sınıfının iş
+    akışına karşılık geldiğini doğrular. `LookupError` yalnızca son savunmadır.
   - Zamanlanmış işler (`durable._register`) modül işlevi olarak kalır, `DbosJobs`'tan geçmez.
 - **(d) Launch öncesi örnek kurulumu:** `durable.launch(app, engine, queues, schedules, instances=(...))`. Örnekler
-  bağlamada, servis fabrikasıyla `launch` çağrısından önce kurulur ve `launch`'a verilir. `_start`, `DBOS.launch()`'tan
-  önce her örneğin kayıtlı olduğunu (`instance_info_map`) doğrular. Bu, DBOS'un uyarısının karşılığıdır:
-  "All configured instances should be instantiated before DBOS is launched" (`dbos/_dbos.py:314`). "Bağlanmadı"
+  bağlamada, servis fabrikasıyla `launch` çağrısından önce kurulur ve `launch`'a verilir. Kurulum sırası tek başına
+  güvencedir: örnek `DBOSConfiguredInstance.__init__` içinde kaydolur (`dbos/_dbos.py:309-320`). Bu, DBOS'un
+  uyarısının karşılığıdır: "All configured instances should be instantiated before DBOS is launched"
+  (`dbos/_dbos.py:314`). Üretim kodu DBOS'un iç kayıt defterine (`_registry.instance_info_map`) dayanmaz;
+  kayıt yalnızca testte doğrulanır. "Bağlanmadı"
   denetimleri kalkar: örnek, kurucuda bağımlılığını alır.
 - **Testler** (`tests/db/test_recovery.py`, gerçek Postgres):
   - Örnek iş akışı `DbosJobs` ile (eşlemeli) kuyruğa girer, işçi adımın ortasında "ölür", aynı executor kimliğiyle
@@ -343,7 +384,12 @@ parametresine geçer; `limits()` bağlam yöneticisi kalkar.
     dolunca sıfırdan farklı çıkış verir.
   - Eşlemesiz iş akışı adında `DbosJobs.enqueue` → `LookupError`.
   - `tests/test_update_plan.py`: işaret dosyası değişince `PLAN_DRAIN=1`, değişmeyince 0.
-  - `jobs drain` birim testi: zamanlamalar duraklatılır ve süre dolunca sürdürülür.
+  - `tests/test_update_plan.py` (v2 bulgu 1-c): boşaltma adımı sahte `dc` / `make` ile koşar ve komut başlarken
+    hata verir (bilinmeyen alt komut). Beklenen: `dc start traefik` çağrıldı, `resume-schedules` çağrıldı, çıkış ≠ 0.
+    Aynı test süre dolması ve `up-app` hatası dallarında da Traefik'in açıldığını ölçer.
+  - `jobs drain` birim testi: zamanlamalar duraklatılır ve süre dolunca sürdürülür; `DELAYED` işin başlama zamanı
+    raporda.
+  - Örneğin `launch`'tan önce kayıtlı olduğu testte doğrulanır (`instance_info_map`, yalnızca test).
 - **Aynı boşaltmalı dağıtıma bağlanan ad değişiklikleri** (satır kalmadığı için güvenli):
   - kuyruk adlarının birleştirilmesi (kod standardı 11, K6);
   - `EVAL_WORKFLOW = "studio.eval"` → `"evaluation.eval"` (`evaluation/contract/core.py:20`).
@@ -384,7 +430,7 @@ parametresine geçer; `limits()` bağlam yöneticisi kalkar.
   - Logger adı `"hisar.<alan>"` olur (82 yerde böyle, `__name__` 8 yerde). 8 `getLogger(__name__)`
     (`apps/portal_api/api/platform/security.py:19`, `hisar_core/vault.py:25`, `harness/services/agent_sources.py:23`,
     `platform/adapters/keycloak_realm_admin.py:18`, `keycloak_realms.py:29`, `platform/services/provisioning.py:13`,
-    `signup.py:14`, `users.py:19`) geçer. Bu, §4.3'e bir cümle olarak yazılır ve testle (AST) sabitlenir.
+    `signup.py:14`, `users.py:19`) geçer. Kural §4.3'e yazılır (§0.1, ADR-097) ve testle (AST) sabitlenir.
   - `Repository` / `Store` soneki: Protocol ve adaptör aynı soneki taşır (dosya içi tutarlılık). Yeniden adlandırma
     yalnızca aynı rolde iki sonekin karıştığı modülde yapılır.
   - `repositories/` dizini: K5.
@@ -464,7 +510,8 @@ Tek eşleme tablosu, sırasıyla:
 | kalan 4xx | `gateway_rejected` 400 (ham mesaj yok) |
 
 Değişen davranış (değişiklik notuna):
-- Harness'ta 401 / 403 artık `chat_model_not_allowed` 403 olur.
+- Harness'ta 401 / 403 artık `chat_model_not_allowed` 403 olur. Değişiklik notunda belirtilir: LiteLLM 401'i iptal
+  edilmiş ya da engellenmiş müşteri anahtarı anlamına da gelebilir; inference bugün de aynı eşlemeyi yapıyor.
 - Kalan 4xx sabit 400 olur.
 - 400 ile gelen bütçe aşımı 429 olur.
 - Akış ortası hata `gateway_unavailable` olur.
@@ -518,7 +565,7 @@ Yeni kısıt kapsamı: öneri kurum kapsamı, çünkü bağlam bütçesi kurumun
 | S6 değer kümesi | dataclass 67, şema 22 (DZ2 ölçümü) | boşalır | 5 |
 | S7 kopya blok | ≈4 grup / 9 dosya (DZ2 eşiği: 6 satır, 3+ yer; kayıttaki 13 grup 2+ yer eşiğiyle) | boşalır; tek istisna: tablo adı taşıyan SQL metinleri (`pg_group_refs` / `pg_tables` ×5) pencereye girerse gerekçeli, en çok 5 dosya | 8 |
 | S8 zaman aşımı / pencere | 25 çağrı + 4 varsayılan + 7 dekoratör | boşalır | 6 |
-| S9 ortam okuma | 10 (DZ2 ölçümü) | boşalır (izinli dosyalar dışında) | 6, 11 |
+| S9 ortam okuma | 10 (DZ2 ölçümü) | boşalır, istisnasız (DZ2'nin izin listesi dışında okuma kalmaz; `HISAR_OPERATOR` ayar alanı) | 6, 11 |
 | S10 şema eşlemesi | 720 alan / 49 dosya | boşalır | 4 |
 | S11 adaptör adı | 8 `Db*` + `DbApiStore` | boşalır | 10 |
 | S12 hız sınırı | 14 çağrı | boşalır | 6 |
@@ -542,7 +589,7 @@ Yeni kısıt kapsamı: öneri kurum kapsamı, çünkü bağlam bütçesi kurumun
 | Keycloak istemci kimliği `"hisar-portal"` | `hisar_core/org_token.py REQUESTER` | DBOS adıyla birleştirilmez. |
 | LiteLLM eşleme | `hisar_core/gateway_errors.py` | B2 ve B5. |
 | Paylaşılan hata kodları, `relay` | `hisar_core/errors.py` | İzin tabloları modülde. |
-| group-refs yüklem ve parametre | `hisar_core/resource_access.py` yanında (B6 kaynak kademe sözlüğü istisnasının kapsamında, veritabanına dokunmaz) | Tablo adlı SQL her modülün `adapters`'ında kalır (§4: tablo adı f-string'le kurulamaz). |
+| group-refs yüklem ve parametre | ayrı dosya `hisar_core/group_refs_sql.py` (yalnızca SQL parçası ve parametre kurucu; `resource_access.py` katalog istisnasının yazılı kapsamı genişlemez) | Tablo adlı SQL her modülün `adapters`'ında kalır (§4: tablo adı f-string'le kurulamaz). |
 | rag istemcisi | knowledge `adapters/rag_client.py` tek HTTP istemcisi. harness, knowledge sözleşmesindeki `SearchGateway`'e bağlanır; bağlama `apps/agent_service/dependencies.py` (B3). | `org_token` farkı: sözleşmeye isteğe bağlı `org_token: str \| None = None` (B8: ekle). Verilirse açık başlık (harness arka plan koşusu, `rag_search.py:24`), yoksa bağlam değişkeni (`rag_client.py:22`). Harness'ın `SearchHit`'i knowledge tipine geçer. Davranış farkı: harness'ta rag 422'si artık `validation_error` (bugün `search_unavailable` 502); değişiklik notuna. |
 | kanonik özet | `hisar_core/digest.py`: `canonical_json(obj, *, default=None) -> bytes`, `canonical_digest(...) -> str` | `default=str` (2 kopya) parametre; `[:32]` kesme (`platform/contract/core.py:244`) çağıranda. Her çağıranın bugünkü çıktısı bayt bayt aynı (kayıtlı özetler: idempotency, tanım, model listesi); testle. |
 | metin temizleme | `hisar_core/text.py clean_text(raw, max_len, label)` | Hata kodu ve mesajı çağıranın etiketiyle korunur. |
@@ -574,7 +621,7 @@ Yeni kısıt kapsamı: öneri kurum kapsamı, çünkü bağlam bütçesi kurumun
 | Şema eşlemesi | pydantic 2.13.5 `from_attributes` | **Seçilen** (adım 4). |
 | İş akışı örnekleri ve boşaltma | dbos 3.2.0 `DBOSConfiguredInstance`, `dbos_class(class_name=)`, `EnqueueOptions.class_name` / `instance_name`, `list_workflows_async`, `pause_schedule` / `resume_schedule` | **Seçilen** (adım 9). `DBOS.patch_async` `config_name` sorununu çözmediği için kullanılmaz. |
 
-## H. TL kararı bekleyen maddeler (öneriyle)
+## H. TL kararları (verildi 2026-11-22: aşağıdaki önerilerin hepsi kabul)
 
 - **K1 — Hata kodu karar tablosu (§A) ve 502 / 503 / 504 kuralı (ADR-095).** Seçenekli satırlar:
   - (a) Görüşme kaydı kapalılığı: öneri ayrı `call_records_disabled`.
@@ -592,7 +639,7 @@ Yeni kısıt kapsamı: öneri kurum kapsamı, çünkü bağlam bütçesi kurumun
 - **K3 — DBOS süreç adlarının yeri.** Öneri `hisar_core/processes.py` (altyapı adı, B6 istisnası gerekmez).
 - **K4 — `RateBucket`.** Öneri: tip `hisar_core`'da, üyeler sahibin sözleşmesinde. B6 katalog istisnası açılmaz.
 - **K5 — `repositories/` dizini.** Öneri: anayasa §4 metni koda uysun. Depolar `adapters/pg_*.py` olarak kalır;
-  `repositories/` satırı "adaptörler içinde `pg_*`" diye düzeltilir (anayasa değişikliği, ADR-096'ya ek). 76 dosyanın
+  `repositories/` satırı "adaptörler içinde `pg_*`" diye düzeltilir (anayasa değişikliği, ADR-097, §0.1). 76 dosyanın
   taşınması değer katmaz.
 - **K6 — Kuyruk adlarının birleştirilmesi.** Bugün tireli (`agent-runs`, `voice-batch`, `voice-call`) ve düz
   (`notify`, `tasks`, `connections`, `eval`, `events`, `ingest`, `webhook`) karışık. Öneri: hepsi iş akışı adlarıyla
@@ -605,7 +652,7 @@ Yeni kısıt kapsamı: öneri kurum kapsamı, çünkü bağlam bütçesi kurumun
   durum satırı modülde).
 - **K8 — Dış API hata değişikliği duyurusu (anayasa boşluğu).** B8 yalnızca modül sözleşmelerini düzenliyor. Dış
   HTTP API'de (genel ses / RAG API'si, `/v1/runs`, API anahtarlı istemciler) kod / durum değişikliğinin duyurusu ve
-  sürümlenmesi yazılı değil. Öneri: ANAYASA §17'ye boşluk kaydı. Bu dalga için docs/03 "Hata kodu değişiklikleri"
+  sürümlenmesi yazılı değil. Öneri: ANAYASA §17'ye boşluk kaydı (ADR-095, §0.1). Bu dalga için docs/03 "Hata kodu değişiklikleri"
   bölümü sürüm notu sayılır; dış API'de eski kod için eşanlamlı dönüş tutulmaz.
 
 ## Doğrulama
@@ -623,7 +670,9 @@ Yeni kısıt kapsamı: öneri kurum kapsamı, çünkü bağlam bütçesi kurumun
 - **Adım 6:** yeni kısıt anahtarı → `make up-app`, docs/11, panel kataloğu; gömme boyutu testi.
 - **Adım 9:**
   - `tests/db/test_recovery.py` ve `test_update_plan.py`;
-  - yerelde `make jobs-drain` provası: bekleyen işle süre dolar ve sıfırdan farklı çıkar, boş kuyrukta 0 çıkar,
+  - yerelde `make jobs-drain` provası `compose run --rm` ile yeni imajdan (çalışan ops-api eski imajda): bekleyen
+    işle süre dolar ve sıfırdan farklı çıkar, boş kuyrukta 0 çıkar; komut başlarken hata verdirilince Traefik açık,
+    zamanlamalar etkin, çıkış ≠ 0;
     zamanlamalar sürdürülür;
   - sunucu dağıtımı TL üzerinden.
 - **Adım 11:** pyright strict modül listesi büyür; `type: ignore` sayısı 0.
@@ -631,7 +680,7 @@ Yeni kısıt kapsamı: öneri kurum kapsamı, çünkü bağlam bütçesi kurumun
 
 ## İzleme: denetmen bulgusu → plan maddesi
 
-| bulgu (`2026-11-22-dz4-tasarim.md`) | karşılayan madde |
+| bulgu (v1: `2026-11-22-dz4-tasarim.md`; v2-: `2026-11-22-dz4-v2-tasarim.md`) | karşılayan madde |
 |---|---|
 | 1 (a) açık `name=` | Adım 9 (a) |
 | 1 (b) eski satırlar | Adım 9 (b): TL kararı "kuyruğu boşaltıp dağıt"; `update.sh` boşaltma adımı, doğrulama `list_workflows_async`, ret yolu; K7 |
@@ -681,3 +730,14 @@ Yeni kısıt kapsamı: öneri kurum kapsamı, çünkü bağlam bütçesi kurumun
 | Öneri: dış API duyurusu (anayasa boşluğu) | K8 |
 | Öneri: saf ayrıştırıcılar domain'de | Adım 10 "Domain açık listesi" |
 | Öneri: `DbApiStore` → `Pg` | Adım 10 "Adaptör adları" |
+| v2-1 (a) boşaltma komutu yeni imajda yok | Adım 9 (b) 2: `dc build ops-api` + `compose run --rm` tek seferlik konteyner (iki aşamalı dağıtım yerine; TL'ye raporda) |
+| v2-1 (b) hata dalında Traefik / zamanlamalar | Adım 9 (b) 2 "Hata dalı" (`trap`, `drain_restore`, `up-app` sonrası ikinci `trap`) |
+| v2-1 (c) başlangıç hatası testi | Adım 9 testleri (`test_update_plan.py`), Doğrulama (yerel prova) |
+| v2-2 `HISAR_OPERATOR` / S9 çelişkisi | Adım 6 (`apps/ops_api/config.py` ayar alanı), §E S9 istisnasız |
+| v2-3 anayasa değişiklikleri listesi | §0.1 (madde, ADR, taslak; adım 0 commit'i ve denetmen anayasa incelemesi kod adımlarından önce) |
+| v2 öneri: `instance_info_map` iç API | Adım 9 (d): yalnızca testte |
+| v2 öneri: eksik eşleme | Adım 9 (c): `tests/test_workflow_wiring.py` |
+| v2 öneri: DELAYED başlama zamanı | Adım 9 (b) 3: raporda başlama zamanı |
+| v2 öneri: 401 notu | §C değişiklik notu |
+| v2 öneri: group-refs ayrı dosya | §F (`hisar_core/group_refs_sql.py`) |
+| v2 öneri: adım 5 422 iddiası alan başına | Adım 5 "OpenAPI beklentisi" |
