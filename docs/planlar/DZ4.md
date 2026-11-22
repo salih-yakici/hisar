@@ -1,7 +1,8 @@
 # DZ4 — Düzenli denetim düzeltmeleri, 4. dalga: backend kod düzeni (sabitler, tekrar, soyutlama)
 
-**Durum: sürüm 3 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN:
-`docs/denetim/2026-11-22-dz4-tasarim.md`, `docs/denetim/2026-11-22-dz4-v2-tasarim.md`).
+**Durum: sürüm 4 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN:
+`docs/denetim/2026-11-22-dz4-tasarim.md`, `docs/denetim/2026-11-22-dz4-v2-tasarim.md`; sürüm 3 @ dce8a99a ŞARTLI UYGUN:
+`docs/denetim/2026-11-22-dz4-v3-tasarim.md`).
 TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ." TL kararları
 (2026-11-22; §H'deki önerilerin hepsi): K1 hata kodu tablosu ve 502/503/504 kuralı önerildiği gibi (browser_disabled
 503 ayrılır, sandbox_unavailable 502, speech_disabled 503 / speech_unavailable 502, sso_url_not_public ayrı,
@@ -330,7 +331,13 @@ parametresine geçer; `limits()` bağlam yöneticisi kalkar.
        sürdürür; yeniden başlama politikası da konteyneri yeniden yaratmaz. Komut tek seferlik konteynerde koşar:
        `make jobs-drain` → `$(COMPOSE) run --rm --no-deps -e HISAR_OPERATOR=… ops-api python -m apps.ops_api.cli
        jobs drain`. Konteyner ops-api'nin ağını, AppRole'ünü ve kasa kimliğini kullanır. İki aşamalı dağıtım
-       (önce komut, sonra dönüşüm) seçilmedi; TL'ye teslim raporunda bildirilir.
+       (önce komut, sonra dönüşüm) seçilmedi (uygulayanın seçimi, plan onayında TL'ye gösterilir).
+     - **Paylaşılan etiket geri alınır (v3 bulgu 1, yol b):** dokuz backend servisi `hisar-backend:local`
+       etiketini paylaşır; `dc build ops-api` bu etiketi yeni imaja taşır. Build'den önce eski imaj kimliği
+       (`docker image inspect --format '{{.Id}}' hisar-backend:local`) durum dosyasına yazılır; `drain_restore`
+       başarısız yolda `docker tag <eski kimlik> hisar-backend:local` ile etiketi geri alır. Böylece sonraki
+       `compose up` (`make up-app-nobuild`, elle yeniden yaratma, `sandbox-image` içindeki `docker save`) boşaltma
+       olmadan yeni kodu devreye almaz. Etiket yalnızca boşaltma başarılı olunca `make up-app` ile yeni kodda kalır.
      - **Hata dalı (v2 bulgu 1-b):** adım bir `trap` içinde koşar:
        `trap 'drain_restore' ERR EXIT` (adım bitince kaldırılır). `drain_restore` her koşulda çalışır: süre dolması,
        bilinmeyen alt komut, bağlantı hatası, `set -e` çıkışı, Ctrl-C. Durum dosyası varsa zamanlamaları
@@ -384,6 +391,8 @@ parametresine geçer; `limits()` bağlam yöneticisi kalkar.
     dolunca sıfırdan farklı çıkış verir.
   - Eşlemesiz iş akışı adında `DbosJobs.enqueue` → `LookupError`.
   - `tests/test_update_plan.py`: işaret dosyası değişince `PLAN_DRAIN=1`, değişmeyince 0.
+  - `tests/test_update_plan.py` (v3 bulgu 1): başarısız dalda `hisar-backend:local` etiketinin eski imaj kimliğine
+    geri alındığı (sahte `docker tag` çağrısı) ölçülür.
   - `tests/test_update_plan.py` (v2 bulgu 1-c): boşaltma adımı sahte `dc` / `make` ile koşar ve komut başlarken
     hata verir (bilinmeyen alt komut). Beklenen: `dc start traefik` çağrıldı, `resume-schedules` çağrıldı, çıkış ≠ 0.
     Aynı test süre dolması ve `up-app` hatası dallarında da Traefik'in açıldığını ölçer.
@@ -672,8 +681,7 @@ Yeni kısıt kapsamı: öneri kurum kapsamı, çünkü bağlam bütçesi kurumun
   - `tests/db/test_recovery.py` ve `test_update_plan.py`;
   - yerelde `make jobs-drain` provası `compose run --rm` ile yeni imajdan (çalışan ops-api eski imajda): bekleyen
     işle süre dolar ve sıfırdan farklı çıkar, boş kuyrukta 0 çıkar; komut başlarken hata verdirilince Traefik açık,
-    zamanlamalar etkin, çıkış ≠ 0;
-    zamanlamalar sürdürülür;
+    zamanlamalar etkin, `hisar-backend:local` eski imaj kimliğini gösteriyor, çıkış ≠ 0;
   - sunucu dağıtımı TL üzerinden.
 - **Adım 11:** pyright strict modül listesi büyür; `type: ignore` sayısı 0.
 - **Teslim:** denetmen teslim kapısı. E2E yalnızca TL isterse.
@@ -732,6 +740,7 @@ Yeni kısıt kapsamı: öneri kurum kapsamı, çünkü bağlam bütçesi kurumun
 | Öneri: `DbApiStore` → `Pg` | Adım 10 "Adaptör adları" |
 | v2-1 (a) boşaltma komutu yeni imajda yok | Adım 9 (b) 2: `dc build ops-api` + `compose run --rm` tek seferlik konteyner (iki aşamalı dağıtım yerine; TL'ye raporda) |
 | v2-1 (b) hata dalında Traefik / zamanlamalar | Adım 9 (b) 2 "Hata dalı" (`trap`, `drain_restore`, `up-app` sonrası ikinci `trap`) |
+| v3-1 başarısız boşaltmada paylaşılan imaj etiketi | Adım 9 (b) 2 "Paylaşılan etiket geri alınır" (eski imaj kimliği, `docker tag`, test) |
 | v2-1 (c) başlangıç hatası testi | Adım 9 testleri (`test_update_plan.py`), Doğrulama (yerel prova) |
 | v2-2 `HISAR_OPERATOR` / S9 çelişkisi | Adım 6 (`apps/ops_api/config.py` ayar alanı), §E S9 istisnasız |
 | v2-3 anayasa değişiklikleri listesi | §0.1 (madde, ADR, taslak; adım 0 commit'i ve denetmen anayasa incelemesi kod adımlarından önce) |
