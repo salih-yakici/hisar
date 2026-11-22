@@ -564,7 +564,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Dağıtım / orkestrasyon | Docker Compose | yürürlükte | Kubernetes ikinci sunucuyla (yol haritası tetikleyicisi) |
 | | Sürekli tümleştirme (CI) | GitHub Actions (`.github/workflows/`) | yürürlükte | — |
 | **Test ve kalite** | Arka uç | pytest, pytest-asyncio, testcontainers, ruff | yürürlükte | — |
-| | Tür denetleyicisi (geliştirme / CI) | pyright 1.1.414 (Microsoft, MIT; npm paketi, kilitli: `tools/pyright/package.json` + `package-lock.json`; PyPI sarmalayıcısı kullanılmaz) | karar (DZ2 adım 5'te kurulur; ADR-094) | yapılandırma `backend/pyproject.toml` `[tool.pyright]` ve tek CI adımı; araç değişirse ikisi değişir |
+| | Tür denetleyicisi (geliştirme / CI) | pyright 1.1.414 (Microsoft, MIT; npm paketi, kilitli: `tools/pyright/package.json` + `package-lock.json`; PyPI sarmalayıcısı kullanılmaz) | yürürlükte (DZ2 adım 5, `a7590d7d`; ADR-094) | yapılandırma `backend/pyproject.toml` `[tool.pyright]` ve tek CI kapısı `tests/test_type_checking.py`; araç değişirse ikisi değişir |
 | | Ölçüm (`evals/`) | Langfuse Python SDK 4.15 (yalnızca geliştirme grubu; veri seti + `run_experiment`, H19) | yürürlükte | — |
 | | Ön yüz | vitest, Testing Library, eslint, tsc, Prettier; E2E Playwright | yürürlükte | — |
 | | Güvenlik taraması | pip-audit 2.10.1 (PyPA, Apache-2.0; geliştirme grubu), npm audit, Trivy 0.75.0 (Apache-2.0), Semgrep CE 1.180.0 (LGPL-2.1, yalnızca açık kurallar, telemetri kapalı), OWASP ZAP 2.17.0 (Apache-2.0; yalnızca yerel yığın) — imajlar özetle sabit, yalnızca geliştirme / CI | yürürlükte (GT, ADR-079) | `make security-scan` |

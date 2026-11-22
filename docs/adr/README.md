@@ -4274,3 +4274,9 @@ UYGUN).** TL kararları (2026-11-23):
 - **İzin kaydının adı (bulgu 5).** `docs/denetim/README.md` biçimine göre `docs/denetim/2026-11-23-yama-izni-dz2-izin-listesi.md`; ek 2'deki atıflar güncellendi.
 - **§4.2 pyright satırı (öneri).** Tek CI kapısı `tests/test_type_checking.py`; pyright çıkış kodu 2–4'te (ölümcül
   hata, yapılandırma, parametre) tabana bakmadan kırmızı.
+
+**Ek 4 (2026-11-23, DZ2 adım 8 — plan D "sayılar §15 maddesiyle çelişiyorsa TL onaylı ayrı commit").** pyright DZ2
+adım 5'te (`a7590d7d`) kuruldu: §8 satırının durumu *karar* → *yürürlükte*; değişim yolu sütunundaki "tek CI adımı"
+"tek CI kapısı `tests/test_type_checking.py`" oldu (CI'da ayrı pyright adımı yok; ek 2). §15.32'deki sayılar
+(`evals/` 18, `infra/` DZ2 kuralları 43, `infra/` E501 16 / E741 1) depodaki `noqa` sayımıyla tutarlı; değişmedi.
+Karar değişikliği yok.
