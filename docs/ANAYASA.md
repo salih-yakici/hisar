@@ -467,8 +467,8 @@ ve Agent Protocol biçimindedir (Ç6).
     yapılandırmadandır. Böylece aynı yığın kurum içinde, ayrılmış kapasitede ya da başka bölgede kurulabilir.
 16. **Şifreleme anahtarı uygulamaya girmez.** Müşteri sırları ve kuyruktaki anahtarlar kasanın şifreleme hizmetiyle
     (transit, `Crypto` portu) şifrelenir; anahtar kasadan çıkmaz, döndürme kasada (ADR-091). Geçiş §15.28 kapandı;
-    `LocalCrypto` portun kalıcı test / CI bağdaştırıcısıdır; üretimde kasasız açılış DZ3 A5 ile engellenecek (o zamana
-    kadar güvence, compose'da servis başına sabit `BAO_ADDR` / `BAO_SERVICE` ayarıdır; ADR-093 eki).
+    `LocalCrypto` portun kalıcı test / CI bağdaştırıcısıdır; gevşek olmayan ortamda (`HISAR_ENV` `local` /
+    `test` dışı) kasasız açılış durur — `make_crypto` ve `make check-env` (DZ3 A5; ADR-093 eki, ADR-094 ek 5).
 17. **Kurum ve kullanıcı kanıttan okunur (ADR-092).** İç uçlar kurumu, kullanıcıyı ve yetkiyi yalnızca kurum
     belirtecinden (Keycloak'ın kurum realm'inde imzaladığı, hedef kitleli, kısa ömürlü) ya da müşteri anahtarından
     (LiteLLM'de doğrulanan) okur; istek gövdesindeki kurum / grup / rol alanına güvenilmez. Arka plan işinde kanıt iş
@@ -534,7 +534,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Ses filigranı | AudioSeal 0.2.0 (Meta, MIT — kod ve ağırlık; 16 bit ileti), ayrı CPU konteyneri `infra/watermark` (torch CPU, scipy, soundfile yalnızca bu imajda; kilit `uv.lock`, ağırlık commit + SHA-256) | yürürlükte (SES S4b, ADR-088 eki) | voice `Watermarker` portu; başka filigran modeli bağdaştırıcıyla |
 | | Kimlik sağlayıcı, yetki kaynağı | Keycloak; kurum başına realm (`t-<kısa ad>`, şablondan), standart belirteç değişimi (RFC 8693) ile kurum belirteci, roller / gruplar / izinler Keycloak'ta (ADR-092) | yürürlükte (SG F2, YT; eski yol kaldırıldı, §15.29) | OIDC (standart), `org_token` doğrulaması, izin kataloğu |
 | | Sır kasası, şifreleme hizmeti | **OpenBao** (Linux Foundation, MPL-2.0; Vault API'si; imaj özetle sabit): KV v2, transit, veritabanı motoru (sabit rol: süreç kullanıcısının parolası döndürülür, ADR-091 eki), AppRole; tek düğüm gömülü depolama; kilit **static seal** ile otomatik (anahtar dosyası sunucuda, sınırı ADR-091) | karar (SG F1, ADR-091) | `Secrets` / `Crypto` portları (`hisar_core`); başka Vault API'li kasa ya da kurumun kasası (CyberArk / Conjur, F4) adaptörle |
-| | E-posta, sır kutusu | SMTP, AES-GCM (`cryptography`) | yürürlükte; şifreleme kasada (transit; geçiş §15.28 kapandı); `LocalCrypto` (yerel AES-GCM) `Crypto` portunun kalıcı test / CI bağdaştırıcısı, üretimde kasasız açılış DZ3 A5 ile engellenecek (o zamana kadar güvence, compose'da servis başına sabit `BAO_ADDR` / `BAO_SERVICE` ayarıdır; ADR-093 eki) | `Notifier`, `SecretBox` → `Crypto` |
+| | E-posta, sır kutusu | SMTP, AES-GCM (`cryptography`) | yürürlükte; şifreleme kasada (transit; geçiş §15.28 kapandı); `LocalCrypto` (yerel AES-GCM) `Crypto` portunun kalıcı test / CI bağdaştırıcısı, gevşek olmayan ortamda kasasız açılış durur (`make_crypto`, `make check-env`; DZ3 A5, ADR-094 ek 5) | `Notifier`, `SecretBox` → `Crypto` |
 | | Asimetrik mühür (pazaryeri paketi) | X25519 + HKDF-SHA256 + AES-GCM (`cryptography`); gizli anahtar yalnızca harness süreçlerinde, kurulum kanaryası aynı sırla HMAC | yürürlükte (MP, ADR-062) | `SealedBox` / `SealedBoxOpener` (`hisar_core/sealedbox.py`) |
 | **Kütüphane** (sürüm sabit; gerekirse port arkasına alınır) | HTTP istemcisi | httpx | yürürlükte | — |
 | | Belge ayrıştırma | pdfplumber, python-docx, openpyxl, python-pptx, Pillow | yürürlükte | ayrıştırıcı kayıt defteri |

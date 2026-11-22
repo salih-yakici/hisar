@@ -4280,3 +4280,11 @@ adım 5'te (`a7590d7d`) kuruldu: §8 satırının durumu *karar* → *yürürlü
 "tek CI kapısı `tests/test_type_checking.py`" oldu (CI'da ayrı pyright adımı yok; ek 2). §15.32'deki sayılar
 (`evals/` 18, `infra/` DZ2 kuralları 43, `infra/` E501 16 / E741 1) depodaki `noqa` sayımıyla tutarlı; değişmedi.
 Karar değişikliği yok.
+
+**ADR-094 ek 5 (2026-11-23, DZ3 A5):** §7.16 ve §8 sır kutusu satırındaki "DZ3 A5 ile engellenecek" ifadesi, mekanizma
+yerine geldiği için şimdiki zamana çevrildi: `hisar_core/crypto.py` `make_crypto` gevşek olmayan ortamda
+(`infra/env_secrets.py` `RELAXED_ENVS` dışı: `staging`, `prod`) kasa yapılandırması yoksa açılışta hata verir;
+`make check-env` aynı koşulu (kasa kimlik dosyaları) denetler; kasa kullanan her backend süreci compose'da
+`HISAR_ENV` alır (`test_compose_hardening`). Karar değişikliği yok (ADR-093 eki 2. tur bunu DZ3 teslim kapısına
+bırakmıştı).
+
