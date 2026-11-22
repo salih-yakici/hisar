@@ -1,9 +1,12 @@
 /**
- * Sohbetin koşu durumu: turlar, canlı adım ve metin, hata, durdurma, onay kararı. `runKey` verilirse durum sekme
- * belleğinde (modül) tutulur: başka sayfaya gidip dönünce süren koşu kaldığı yerden görünür, bittiyse sonucu gelir.
- * Kayıtlı konuşmada biten koşudan sonra sunucunun turları geçerlidir; `keepTurns` (taslak denemesi) turları da korur.
+ * Sohbetin koşu durumu: turlar, canlı adım ve metin, hata, durdurma, onay kararı. `runKey` verilirse durum sekmede,
+ * uygulama kökündeki `ChatRunProvider`'ın deposunda tutulur: başka sayfaya gidip dönünce süren koşu kaldığı yerden
+ * görünür, bittiyse sonucu gelir. Kayıtlı konuşmada biten koşudan sonra sunucunun turları geçerlidir; `keepTurns`
+ * (taslak denemesi) turları da korur. Depo React bağlamında (DZ3 B6): modül globali yok, `QueryClient` sunucu durumuna
+ * ayrılmış kalır; her test kendi sağlayıcısıyla yalıtılır.
  */
-import { useEffect, useState, useSyncExternalStore } from "react"
+import { createContext, createElement, useContext, useEffect, useState, useSyncExternalStore } from "react"
+import type { ReactNode } from "react"
 import type { ChatTurn } from "@/lib/chat/api"
 import type { ChatDecision, ChatProgress, ChatReply, ChatStepRef } from "@/lib/chat/types"
 
@@ -94,25 +97,40 @@ class RunStore {
 }
 
 const KEEP = 20 // sekmede tutulan en çok sohbet durumu
-const stores = new Map<string, RunStore>()
 
-function resolve(key: string | undefined, initialTurns: Turn[], keepTurns: boolean): RunStore {
-  if (!key) return new RunStore(initialTurns)
-  // Aynı anahtar hep aynı nesne (StrictMode ilk değeri iki kez kurar): boştaysa sunucunun turlarıyla tazelenir
-  const found = stores.get(key)
-  if (found) {
-    if (!found.state.pending && !found.unclaimed && !keepTurns) found.reset(initialTurns)
-    return found
+/** Anahtarlı koşu durumları; sahibi `ChatRunProvider`. */
+class ChatRuns {
+  private stores = new Map<string, RunStore>()
+
+  resolve(key: string, initialTurns: Turn[], keepTurns: boolean): RunStore {
+    // Aynı anahtar hep aynı nesne (StrictMode ilk değeri iki kez kurar): boştaysa sunucunun turlarıyla tazelenir
+    const found = this.stores.get(key)
+    if (found) {
+      if (!found.state.pending && !found.unclaimed && !keepTurns) found.reset(initialTurns)
+      return found
+    }
+    const fresh = new RunStore(initialTurns)
+    this.stores.set(key, fresh)
+    while (this.stores.size > KEEP) this.stores.delete(this.stores.keys().next().value as string)
+    return fresh
   }
-  const fresh = new RunStore(initialTurns)
-  stores.set(key, fresh)
-  while (stores.size > KEEP) stores.delete(stores.keys().next().value as string)
-  return fresh
 }
 
-/** Testler için: sekmedeki sohbet durumlarını temizler. */
-export function clearChatRuns() {
-  stores.clear()
+const ChatRunsContext = createContext<ChatRuns | null>(null)
+
+/** Uygulama kökünde bir kez: sekmedeki sohbet koşularının deposu. */
+export function ChatRunProvider({ children }: { children: ReactNode }) {
+  const [runs] = useState(() => new ChatRuns())
+  return createElement(ChatRunsContext.Provider, { value: runs }, children)
+}
+
+function useRunStore(key: string | undefined, initialTurns: Turn[], keepTurns: boolean): RunStore {
+  const runs = useContext(ChatRunsContext)
+  if (key && !runs) throw new Error("useChatRun with runKey needs ChatRunProvider at the app root")
+  const [store] = useState(() =>
+    key && runs ? runs.resolve(key, initialTurns, keepTurns) : new RunStore(initialTurns)
+  )
+  return store
 }
 
 export function useChatRun({
@@ -127,7 +145,7 @@ export function useChatRun({
   /** Kimse bakmazken biten koşu yeni konuşma açtıysa, dönünce kimliği (çağıran adrese yazar) */
   onConversation?: (id: string) => void
 }) {
-  const [store] = useState(() => resolve(runKey, initialTurns, keepTurns))
+  const store = useRunStore(runKey, initialTurns, keepTurns)
   const state = useSyncExternalStore(store.subscribe, store.get)
 
   useEffect(() => {

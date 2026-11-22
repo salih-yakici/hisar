@@ -13,7 +13,6 @@
     "<module> ChatFeedback": 1
   },
   "components/shared/chat/use-chat-run.ts": {
-    "<module> clearChatRuns": 1,
     "<module> Live": 1,
     "<module> RunState": 1
   },

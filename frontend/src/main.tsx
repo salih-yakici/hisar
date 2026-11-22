@@ -8,6 +8,7 @@ import "@/lib/i18n"
 import { LanguageRoot } from "@/app/language-root"
 import { createQueryClient } from "@/app/query-client"
 import { ThemeProvider } from "@/app/theme-provider"
+import { ChatRunProvider } from "@/components/shared/chat/use-chat-run"
 import { routeTree } from "./routeTree.gen"
 
 const queryClient = createQueryClient()
@@ -24,7 +25,9 @@ createRoot(document.getElementById("root")!).render(
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
         <LanguageRoot>
-          <RouterProvider router={router} />
+          <ChatRunProvider>
+            <RouterProvider router={router} />
+          </ChatRunProvider>
         </LanguageRoot>
       </QueryClientProvider>
     </ThemeProvider>

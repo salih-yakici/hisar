@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { cleanup, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { ReactNode } from "react"
 import { describe, expect, it, vi } from "vitest"
@@ -6,10 +6,17 @@ import { describe, expect, it, vi } from "vitest"
 import type { ChatTurn } from "@/lib/chat/api"
 import { SessionOwnerProvider } from "@/lib/session-state"
 import { ChatConversation } from "./chat-conversation"
+import { ChatRunProvider } from "./use-chat-run"
 
-/** Oturumlu kabuktaki gibi: taslak sahibi bilinir (lib/session-state). */
-function signedIn({ children }: { children: ReactNode }) {
-  return <SessionOwnerProvider owner="t1/ayse@example.com">{children}</SessionOwnerProvider>
+/** Uygulama kökü gibi: koşu deposu ve taslak sahibi kalır, ekran gidip gelir (başka sayfaya gidip dönme). */
+function renderInApp(ui: ReactNode) {
+  const app = (page: ReactNode) => (
+    <ChatRunProvider>
+      <SessionOwnerProvider owner="t1/ayse@example.com">{page}</SessionOwnerProvider>
+    </ChatRunProvider>
+  )
+  const view = render(app(ui))
+  return { leave: () => view.rerender(app(null)), back: (page: ReactNode) => view.rerender(app(page)) }
 }
 
 const SAVED: ChatTurn[] = [
@@ -267,10 +274,10 @@ describe("ChatConversation › sayfadan çıkıp dönme", () => {
           finish = resolve
         })
     )
-    const first = render(<ChatConversation send={send as never} intro="giriş" runKey="test:kopmaz" />)
+    const app = renderInApp(<ChatConversation send={send as never} intro="giriş" runKey="test:kopmaz" />)
     await userEvent.type(screen.getByRole("textbox"), "Uzun iş{Enter}")
-    first.unmount() // başka sayfaya gidildi
-    render(<ChatConversation send={send as never} intro="giriş" runKey="test:kopmaz" />)
+    app.leave() // başka sayfaya gidildi
+    app.back(<ChatConversation send={send as never} intro="giriş" runKey="test:kopmaz" />)
     expect(screen.getByText("Uzun iş")).toBeInTheDocument()
     expect(screen.getByText("Yazıyor")).toBeInTheDocument()
     finish({ answer: "Bitti.", sources: [], steps: [] })
@@ -281,23 +288,33 @@ describe("ChatConversation › sayfadan çıkıp dönme", () => {
   it("kimse bakmazken biten koşu yeni konuşma açtıysa dönünce kimliği çağırana verir", async () => {
     let finish: (r: unknown) => void = () => undefined
     const send = vi.fn(() => new Promise((resolve) => (finish = resolve)))
-    const first = render(<ChatConversation send={send as never} intro="giriş" runKey="test:sahipsiz" />)
+    const app = renderInApp(<ChatConversation send={send as never} intro="giriş" runKey="test:sahipsiz" />)
     await userEvent.type(screen.getByRole("textbox"), "Soru{Enter}")
-    first.unmount()
+    app.leave()
     finish({ answer: "Cevap.", sources: [], steps: [], conversation_id: "k-1" })
     await new Promise((r) => setTimeout(r, 0))
     const onConversation = vi.fn()
-    render(
+    app.back(
       <ChatConversation send={send as never} intro="giriş" runKey="test:sahipsiz" onConversation={onConversation} />
     )
     expect(onConversation).toHaveBeenCalledWith("k-1")
   })
 
+  it("koşu deposu sağlayıcıya aittir: yeni uygulama kökünde önceki koşu görünmez", async () => {
+    const send = vi.fn(() => new Promise(() => undefined))
+    const first = renderInApp(<ChatConversation send={send as never} intro="giriş" runKey="test:yalitim" />)
+    await userEvent.type(screen.getByRole("textbox"), "Eski soru{Enter}")
+    first.leave()
+    cleanup()
+    renderInApp(<ChatConversation send={send as never} intro="giriş" runKey="test:yalitim" />)
+    expect(screen.queryByText("Eski soru")).not.toBeInTheDocument()
+  })
+
   it("gönderilmemiş mesaj sekmede kalır", async () => {
-    const first = render(<ChatConversation send={vi.fn()} intro="giriş" runKey="test:taslak" />, { wrapper: signedIn })
+    const app = renderInApp(<ChatConversation send={vi.fn()} intro="giriş" runKey="test:taslak" />)
     await userEvent.type(screen.getByRole("textbox"), "yarım kalan soru")
-    first.unmount()
-    render(<ChatConversation send={vi.fn()} intro="giriş" runKey="test:taslak" />, { wrapper: signedIn })
+    app.leave()
+    app.back(<ChatConversation send={vi.fn()} intro="giriş" runKey="test:taslak" />)
     expect(screen.getByRole("textbox")).toHaveValue("yarım kalan soru")
   })
 })
