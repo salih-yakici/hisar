@@ -7,9 +7,12 @@ Tespit yöntemi: SQL büyük harfle yazılır (§4); `FROM|JOIN|INTO|UPDATE <tab
 (dinamik SQL) yalnızca `DYNAMIC_SQL`'de bildirilmiş dosyada olabilir ve oradaki tablolar erişim sayılır.
 """
 import re
+from collections import Counter
 from pathlib import Path
 
-from tests.arch_rules import FRAMEWORKS
+from tests import arch_rules
+from tests.arch_rules import processes
+from tests.baseline import assert_baseline
 
 BACKEND = Path(__file__).resolve().parents[1]
 ROOT = BACKEND.parent
@@ -17,8 +20,9 @@ ANAYASA = ROOT / "docs" / "ANAYASA.md"
 MODULES_DIR = BACKEND / "modules"     # hedef yapı (§4); modüller taşındıkça dolar
 APPS_DIR = BACKEND / "apps"
 
-# Süreç (dağıtım birimi) → barındırdığı modüller (anayasa §2 "Süreçler"). Alt dizin anahtarı (H17): sürecin
-# `workflows/<modül>/` dizini yalnızca o modülün tablolarına dokunur; dosya en özel önekle eşlenir.
+# Süreç (dağıtım birimi) → barındırdığı modüller (anayasa §2 "Süreçler"). Süreç listesi `apps/*/main.py`'den türer;
+# karşılığı olmayan süreç testi kırar. Alt dizin anahtarı (H17): sürecin `workflows/<modül>/` dizini yalnızca o
+# modülün tablolarına dokunur; dosya en özel önekle eşlenir.
 PROCESS_MODULES = {
     "apps/portal_api": {"platform", "studio", "conversations", "connections", "knowledge", "inference", "evaluation",
                         "marketplace", "voice"},    # M6: bileşime taşındı; platform çıkarıldıkça SQL kalmaz (K2)
@@ -26,13 +30,14 @@ PROCESS_MODULES = {
     "apps/agent_service": {"harness"},
     "apps/voice_service": {"voice"},
     "apps/ingest_worker": {"knowledge"},
-    "api_bridge": {"connections"},
+    "apps/rag_service": {"knowledge"},
+    "apps/api_bridge": {"connections"},
+    "apps/litellm_admin": {"inference"},
+    "apps/sandbox_service": {"sandbox"},
+    "apps/sandbox_egress": {"sandbox"},
 }
-PROCESSES = [p for p in PROCESS_MODULES if "/" not in p]
-# Tablo erişimi denetlenen süreçler: kök süreçler + `apps/` bileşimleri (M6: SQL çıkarılana kadar)
-TABLE_PROCESSES = [p for p in PROCESS_MODULES if (BACKEND / p / "main.py").is_file()]
-# Süreç kökündeki bağlama ve giriş noktaları (ANAYASA §4): modül uygulamalarını kurar, katmanlara enjekte eder
-WIRING = {"dependencies", "ops_dependencies", "main", "ops_main", "runs_worker", "webhook_worker", "cli"}
+# Tablo erişimi denetlenen süreçler: `apps/*/main.py` (ANAYASA §2)
+TABLE_PROCESSES = processes(BACKEND)
 # Tablo adı değişkenle kurulan sorgular: dosya → dokunduğu tablolar
 DYNAMIC_SQL = {
     "modules/harness/workflows/retention.py": {"checkpoint_writes", "checkpoint_blobs", "checkpoints"},
@@ -59,7 +64,8 @@ MAX_LINES = 400
 # dizinleri (portal_api, agent_service) süreci sınar (api/ HTTP, unit/ apps.*); core hisar_core'u; db, live, conformance
 # katman testleri
 TESTS_DIR = BACKEND / "tests"
-TEST_DIRS = {"modules", "contracts", "portal_api", "agent_service", "core", "db", "live", "conformance", "fixtures"}
+TEST_DIRS = {"modules", "contracts", "portal_api", "agent_service", "core", "db", "live", "conformance", "fixtures",
+             "baselines"}      # baselines: kural dosyası değil, taban veri dizini (ADR-094)
 PROCESS_TEST_DIRS = {"portal_api", "agent_service", "core"}
 
 SQL = re.compile(r"\b(?:FROM|JOIN|INTO|UPDATE)\s+([a-z_]+)")
@@ -124,8 +130,15 @@ def module_dirs() -> list[Path]:
 
 
 def code_roots() -> list[Path]:
-    roots = [*(BACKEND / p for p in PROCESSES), BACKEND / "hisar_core", *module_dirs()]
-    return roots + ([APPS_DIR] if APPS_DIR.exists() else [])
+    return [BACKEND / "hisar_core", *module_dirs(), APPS_DIR]
+
+
+def test_every_process_maps_to_its_modules():
+    """Her `apps/*/main.py` §2'deki modülleriyle eşlenir; ölü anahtar yok (alt dizin anahtarı bir sürecin altında)."""
+    procs = set(TABLE_PROCESSES)
+    assert procs - set(PROCESS_MODULES) == set(), "PROCESS_MODULES'e ekle (anayasa §2 süreç listesi)"
+    dead = {k for k in PROCESS_MODULES if not any(k == p or k.startswith(p + "/") for p in procs)}
+    assert dead == set(), f"Ölü süreç anahtarı: {sorted(dead)}"
 
 
 def test_every_table_has_exactly_one_owner_module():
@@ -162,21 +175,36 @@ def test_modules_touch_only_their_own_tables():
 
 
 def test_modules_import_each_other_only_through_contract():
-    """B2: `modules.<başka>` yalnızca `modules.<başka>.contract` olarak import edilir; süreçler ve çekirdek de.
-    Tek istisna bağlama (ANAYASA §4 katman tablosu: `dependencies.py` / `apps/` hepsini import eder): sürecin kökündeki
-    bağlama ve giriş noktası dosyaları modülün uygulamasını kurar ve enjekte eder."""
+    """B2: `modules.<başka>` yalnızca `modules.<başka>.contract` olarak import edilir; çekirdek de. Süreçler (`apps/`)
+    ANAYASA §4 alt katman tablosuyla (`arch_rules.APPS_LAYERS`): bağlama (kökteki bağlama ve giriş noktaları,
+    `wiring/`) hepsini, `api/` sözleşme / servis / domain / API şemasını, `views/` sözleşme / portu, `adapters/`
+    sözleşme / port / domain'i, öteki dosyalar yalnızca sözleşmeyi import eder; bugünkü ihlaller tabanda."""
     bad = []
     for root in code_roots():
         own = root.name if root.parent == MODULES_DIR else None
-        if root == APPS_DIR:                 # `apps/` yalnızca bileşim: modüllerin uygulamasını kurar (§4)
+        if root == APPS_DIR:
             continue
         for f in root.rglob("*.py"):
-            if root.name in PROCESSES and f.parent == root and f.stem in WIRING:
-                continue
             for target, rest in IMPORT_MODULE.findall(f.read_text(encoding="utf-8")):
                 if target != own and not rest.startswith(".contract"):
                     bad.append(f"{_rel(f)} → modules.{target}{rest}")
     assert not bad, f"Modül iç paketine import (B2): {bad}"
+    assert_baseline("apps_layers", arch_rules.apps_layer_violations(BACKEND))
+
+
+def test_apps_layer_rule_catches_an_example(tmp_path):
+    for rel, body in {"apps/p/main.py": "import modules.m.adapters.x\n",          # bağlama: hepsi
+                      "apps/p/wiring/m.py": "import modules.m.repositories.x\n",  # bağlama: hepsi
+                      "apps/p/api/r.py": "import modules.m.services.s\nimport modules.m.adapters.x\n",
+                      "apps/p/views/v.py": "import modules.m.ports\nimport modules.m.domain.d\n",
+                      "apps/p/commands/c.py": "def run():\n    import modules.m.services.s\n"}.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(body)
+    assert arch_rules.apps_layer_violations(tmp_path) == Counter({
+        ("apps/p/api/r.py", "<module> → modules.m.adapters.x"): 1,
+        ("apps/p/views/v.py", "<module> → modules.m.domain.d"): 1,
+        ("apps/p/commands/c.py", "run → modules.m.services.s"): 1,
+    })
 
 
 def test_files_stay_under_size_limit():
@@ -223,7 +251,8 @@ def test_sql_is_detectable():
 
 
 def test_module_layers_and_no_relative_escape():
-    """§4 katman yönü `modules/<m>/` için; modül dışına göreli import yok (B2 delinmesin)."""
+    """§4 katman yönü `modules/<m>/` için; modül dışına göreli import yok (B2 delinmesin). Domain ve services açık
+    listesi (`arch_rules.DOMAIN_CORE`, `SERVICES_DENIED_CORE`, `SERVICES_EXTRA`; ADR-094) tabanla."""
     bad = []
     for module in module_dirs():
         for f in module.rglob("*.py"):
@@ -232,12 +261,50 @@ def test_module_layers_and_no_relative_escape():
                 bad.append(f"{_rel(f)}: modül dışına göreli import (`from ..`) yasak")
             layer = f.relative_to(module).parts[0]
             imports = set(re.findall(r"^\s*(?:from|import)\s+([\w.]+)", text, re.MULTILINE))
-            if layer in ("domain", "services"):
-                bad += [f"{_rel(f)} → {i}" for i in imports if i.split(".")[0] in FRAMEWORKS]
             if layer == "api":
                 bad += [f"{_rel(f)} → {i}" for i in imports
                         if i.startswith((f"modules.{module.name}.adapters", f"modules.{module.name}.repositories"))]
     assert not bad, f"Modül katman ihlali (§4): {bad}"
+    assert_baseline("domain_imports", arch_rules.layer_violations(BACKEND, "domain"))
+    assert_baseline("services_imports", arch_rules.layer_violations(BACKEND, "services"))
+
+
+def _write(root: Path, files: dict[str, str]) -> Path:
+    for rel, body in files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(body)
+    return root
+
+
+def test_domain_open_list_catches_an_example(tmp_path):
+    root = _write(tmp_path, {
+        "hisar_core/limits/__init__.py": "", "hisar_core/db.py": "",
+        "modules/m/domain/ok.py": ("import re\nfrom hisar_core.errors import AppError\nfrom hisar_core.limits import Limit\n"
+                                   "from modules.o.contract import X\nfrom modules.m.domain.y import Y\n"),
+        "modules/m/domain/bad.py": ("from hisar_core import db\nfrom hisar_core.limits import load_defaults\n"
+                                    "class P:\n    def parse(self):\n        import docx\n"),
+    })
+    assert arch_rules.layer_violations(root, "domain") == Counter({
+        ("modules/m/domain/bad.py", "<module> → hisar_core.db"): 1,
+        ("modules/m/domain/bad.py", "<module> → hisar_core.limits"): 1,
+        ("modules/m/domain/bad.py", "P.parse → docx"): 1,
+    })
+
+
+def test_services_open_list_catches_an_example(tmp_path):
+    root = _write(tmp_path, {
+        "modules/m/services/ok.py": ("from hisar_core.text import x\nfrom modules.m.ports import P\n"
+                                     "from modules.m.services.s import S\n"),
+        "modules/m/services/bad.py": ("from hisar_core.db import tenant_session\nimport httpx\n"
+                                      "from ..adapters.pg import Repo\nimport pydantic\n"),
+        "modules/harness/services/h.py": "import langgraph\nimport pydantic\nimport langchain_core.tools\n",
+    })
+    assert arch_rules.layer_violations(root, "services") == Counter({
+        ("modules/m/services/bad.py", "<module> → hisar_core.db"): 1,
+        ("modules/m/services/bad.py", "<module> → httpx"): 1,
+        ("modules/m/services/bad.py", "<module> → modules.m.adapters.pg"): 1,
+        ("modules/m/services/bad.py", "<module> → pydantic"): 1,
+    })
 
 
 
@@ -274,10 +341,23 @@ def test_module_units_type_foreign_data_with_contracts():
     sözleşmelerini görür; `Any` alan yok (tek dev UoW tipi kalktı)."""
     import ast
     bad = []
-    for ports in sorted(MODULES_DIR.glob("*/ports.py")):
+    for ports in sorted([*MODULES_DIR.glob("*/ports.py"), *MODULES_DIR.glob("*/ports/*.py")]):   # paket (harness, platform)
         for node in ast.parse(ports.read_text(encoding="utf-8")).body:
             if isinstance(node, ast.ClassDef) and node.name.endswith("Unit"):
                 bad += [f"{_rel(ports)}:{node.name}.{a.target.id}" for a in node.body
                         if isinstance(a, ast.AnnAssign) and isinstance(a.annotation, ast.Name)
                         and a.annotation.id == "Any"]
     assert not bad, f"Birimde Any alan (K3): {bad}"
+
+
+def test_baseline_is_exact_equality(tmp_path):
+    """Cırcır (§15): yeni ihlal de, giderilip tabandan silinmemiş ihlal de kırmızı; sayı öğe başına."""
+    import pytest
+
+    from tests.baseline import dumps
+    (tmp_path / "rule.json").write_text(dumps(Counter({("a.py", "f → x"): 2})))
+    assert_baseline("rule", Counter({("a.py", "f → x"): 2}), tmp_path)
+    with pytest.raises(AssertionError, match="Yeni ihlal"):
+        assert_baseline("rule", Counter({("a.py", "f → x"): 2, ("a.py", "g → x"): 1}), tmp_path)
+    with pytest.raises(AssertionError, match="tabandan silinmeli"):
+        assert_baseline("rule", Counter({("a.py", "f → x"): 1}), tmp_path)

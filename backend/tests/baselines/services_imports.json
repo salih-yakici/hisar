@@ -1,0 +1,14 @@
+{
+  "modules/connections/services/api_connections_service.py": {
+    "<module> → modules.connections.adapters.openapi_reader": 1
+  },
+  "modules/platform/services/login.py": {
+    "<module> → hisar_core.org_token": 1
+  },
+  "modules/platform/services/org_tokens.py": {
+    "<module> → jwt": 1
+  },
+  "modules/platform/services/provisioning.py": {
+    "<module> → hisar_core.org_token": 1
+  }
+}

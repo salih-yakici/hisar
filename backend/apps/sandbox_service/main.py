@@ -7,8 +7,8 @@ from contextlib import asynccontextmanager
 import httpx
 from fastapi import FastAPI
 
-from apps.sandbox_service.backends import agent_sandbox
 from apps.sandbox_service.config import get_sandbox_settings
+from apps.sandbox_service.dependencies import agent_sandbox
 from hisar_core import errors, metrics
 from hisar_core.config import docs_urls
 from hisar_core.job_token import JobTokenVerifier

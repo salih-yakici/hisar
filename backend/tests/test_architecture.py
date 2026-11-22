@@ -1,29 +1,25 @@
 """Mimari kurallar (docs/ANAYASA.md §3, §4, §15) — otomatik denetim.
 
-Her servis paketinde:
-- domain/ ve services/ framework/IO kütüphanesi import edemez
+Her süreç paketinde (`apps/*/main.py`'den türer):
+- domain/ ve services/ yalnızca açık listeyi import eder (`tests/arch_rules.py`, ADR-094)
 - api/ adaptör veya repository'yi doğrudan import edemez (bağlama dependencies.py'de)
-- bir servis başka bir servisin paketini import edemez
+- bir süreç başka bir sürecin paketini import edemez (taban `baselines/cross_service.json`, §15.9)
 - çöplük modül (utils/helpers/common) yok
 """
 import ast
 import sys
+from collections import Counter
 from pathlib import Path
 
 import pytest
 
-from tests.arch_rules import FRAMEWORKS
+from tests import arch_rules
+from tests.arch_rules import ROOT_FILES, processes
+from tests.baseline import assert_baseline
 
 BACKEND = Path(__file__).resolve().parents[1]
-# Servis = kendi main.py'si olan paket (agent_service, portal_api, ...)
-# Portal ve operatör süreçleri M6'da `apps/`'e taşındı; aynı katman kuralları onlarda da (öteki `apps/` bileşimleri
-# modül kodu taşımaz)
-SERVICES = sorted([*(p.name for p in BACKEND.iterdir() if (p / "main.py").is_file()), "apps/portal_api", "apps/ops_api",
-                   "apps/ingest_worker", "apps/agent_service"])
-# Kalan (M6 sonrası): operatör süreci portal bileşiminin ortak parçalarını kullanıyor — ayar sınıfları
-# (`config`), kiracı işlemi (`wiring.transaction`), asistan sağlığı görünümü, güvenlik yardımcıları. Ortak bileşim
-# paketine ayırmak ayrı iş (ADR-069 › Kalan)
-BASELINE_CROSS_SERVICE = {("apps/ops_api", "apps/portal_api")}
+# Süreç = `apps/*/main.py` (ANAYASA §2 süreç listesi); el ile liste yok, yeni süreç kendiliğinden denetime girer
+SERVICES = processes(BACKEND)
 
 
 def _dotted(service: str) -> str:
@@ -56,13 +52,18 @@ def _violations(files: list[Path], forbidden) -> list[str]:
 
 
 def test_services_exist():
-    assert {"apps/agent_service", "apps/portal_api", "apps/ops_api", "apps/ingest_worker"} <= set(SERVICES)
+    assert {"apps/agent_service", "apps/portal_api", "apps/ops_api", "apps/ingest_worker", "apps/rag_service",
+            "apps/api_bridge", "apps/litellm_admin", "apps/sandbox_service", "apps/sandbox_egress",
+            "apps/voice_service"} <= set(SERVICES)
 
 
 @pytest.mark.parametrize("service", SERVICES)
 @pytest.mark.parametrize("layer", ["domain", "services"])
-def test_inner_layers_are_framework_free(service, layer):
-    bad = _violations(_files(service, layer), lambda n: n.split(".")[0] in FRAMEWORKS)
+def test_inner_layers_use_only_the_open_list(service, layer):
+    """Süreçte iç katman bulunursa modüldeki açık liste ona da uygulanır (kendi modülü yok: yalnızca ortak kısım)."""
+    allows = {"domain": arch_rules.domain_allows, "services": arch_rules.services_allows}[layer]
+    bad = [f"{f.relative_to(BACKEND)} → {i.module}" for f in _files(service, layer)
+           for i in arch_rules.imports(BACKEND, f) if not allows(i, "")]
     assert bad == []
 
 
@@ -75,11 +76,17 @@ def test_api_does_not_reach_adapters(service):
     assert bad == []
 
 
-@pytest.mark.parametrize("service", SERVICES)
-def test_no_cross_service_imports(service):
-    others = [s for s in SERVICES if s != service and (service, s) not in BASELINE_CROSS_SERVICE]
-    bad = _violations(_files(service), lambda n: any(_in_service(n, o) for o in others))
-    assert bad == []
+def test_no_cross_service_imports():
+    """Taban (dosya, import) düzeyinde: bugün yalnızca `apps/ops_api → apps/portal_api` (§15.9, kaldırma BS)."""
+    assert_baseline("cross_service", arch_rules.cross_service_imports(BACKEND))
+
+
+def test_cross_service_rule_catches_an_example(tmp_path):
+    for proc in ("a", "b"):
+        (tmp_path / "apps" / proc).mkdir(parents=True)
+        (tmp_path / "apps" / proc / "main.py").write_text("")
+    (tmp_path / "apps" / "a" / "api.py").write_text("def f():\n    from apps.b import main\n")
+    assert arch_rules.cross_service_imports(tmp_path) == Counter({("apps/a/api.py", "f → apps.b.main"): 1})
 
 
 def test_core_does_not_depend_on_services():
@@ -161,8 +168,6 @@ def test_rag_settings_have_no_foreign_secrets():
 
 # --- Süreç kökü (ANAYASA §4): kökte yalnızca bağlama ve giriş noktası dosyaları ---------------------------------
 
-ROOT_FILES = {"__init__", "main", "config", "dependencies", "ports",
-              "cli", "ops_main", "ops_dependencies", "runs_worker", "webhook_worker", "egress"}   # son satır: giriş noktaları
 _STDLIB = set(sys.stdlib_module_names) | {"__future__"}
 
 
