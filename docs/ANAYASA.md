@@ -416,7 +416,7 @@ ve Agent Protocol biçimindedir (Ç6).
 16. **Şifreleme anahtarı uygulamaya girmez.** Müşteri sırları ve kuyruktaki anahtarlar kasanın şifreleme hizmetiyle
     (transit, `Crypto` portu) şifrelenir; anahtar kasadan çıkmaz, döndürme kasada (ADR-091). Geçiş §15.28 kapandı;
     `LocalCrypto` portun kalıcı test / CI bağdaştırıcısıdır; üretimde kasasız açılış DZ3 A5 ile engellenecek (o zamana
-    kadar üretimde kasa yapılandırması `make check-env` ve dağıtımla güvencede; ADR-093 eki).
+    kadar güvence, compose'da servis başına sabit `BAO_ADDR` / `BAO_SERVICE` ayarıdır; ADR-093 eki).
 17. **Kurum ve kullanıcı kanıttan okunur (ADR-092).** İç uçlar kurumu, kullanıcıyı ve yetkiyi yalnızca kurum
     belirtecinden (Keycloak'ın kurum realm'inde imzaladığı, hedef kitleli, kısa ömürlü) ya da müşteri anahtarından
     (LiteLLM'de doğrulanan) okur; istek gövdesindeki kurum / grup / rol alanına güvenilmez. Arka plan işinde kanıt iş
@@ -475,7 +475,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Ses filigranı | AudioSeal 0.2.0 (Meta, MIT — kod ve ağırlık; 16 bit ileti), ayrı CPU konteyneri `infra/watermark` (torch CPU, scipy, soundfile yalnızca bu imajda; kilit `uv.lock`, ağırlık commit + SHA-256) | yürürlükte (SES S4b, ADR-088 eki) | voice `Watermarker` portu; başka filigran modeli bağdaştırıcıyla |
 | | Kimlik sağlayıcı, yetki kaynağı | Keycloak; kurum başına realm (`t-<kısa ad>`, şablondan), standart belirteç değişimi (RFC 8693) ile kurum belirteci, roller / gruplar / izinler Keycloak'ta (ADR-092) | yürürlükte (SG F2, YT; eski yol kaldırıldı, §15.29) | OIDC (standart), `org_token` doğrulaması, izin kataloğu |
 | | Sır kasası, şifreleme hizmeti | **OpenBao** (Linux Foundation, MPL-2.0; Vault API'si; imaj özetle sabit): KV v2, transit, veritabanı motoru (sabit rol: süreç kullanıcısının parolası döndürülür, ADR-091 eki), AppRole; tek düğüm gömülü depolama; kilit **static seal** ile otomatik (anahtar dosyası sunucuda, sınırı ADR-091) | karar (SG F1, ADR-091) | `Secrets` / `Crypto` portları (`hisar_core`); başka Vault API'li kasa ya da kurumun kasası (CyberArk / Conjur, F4) adaptörle |
-| | E-posta, sır kutusu | SMTP, AES-GCM (`cryptography`) | yürürlükte; şifreleme kasada (transit; geçiş §15.28 kapandı); `LocalCrypto` (yerel AES-GCM) `Crypto` portunun kalıcı test / CI bağdaştırıcısı, üretimde kasasız açılış DZ3 A5 ile engellenecek (o zamana kadar üretimde kasa yapılandırması `make check-env` ve dağıtımla güvencede; ADR-093 eki) | `Notifier`, `SecretBox` → `Crypto` |
+| | E-posta, sır kutusu | SMTP, AES-GCM (`cryptography`) | yürürlükte; şifreleme kasada (transit; geçiş §15.28 kapandı); `LocalCrypto` (yerel AES-GCM) `Crypto` portunun kalıcı test / CI bağdaştırıcısı, üretimde kasasız açılış DZ3 A5 ile engellenecek (o zamana kadar güvence, compose'da servis başına sabit `BAO_ADDR` / `BAO_SERVICE` ayarıdır; ADR-093 eki) | `Notifier`, `SecretBox` → `Crypto` |
 | | Asimetrik mühür (pazaryeri paketi) | X25519 + HKDF-SHA256 + AES-GCM (`cryptography`); gizli anahtar yalnızca harness süreçlerinde, kurulum kanaryası aynı sırla HMAC | yürürlükte (MP, ADR-062) | `SealedBox` / `SealedBoxOpener` (`hisar_core/sealedbox.py`) |
 | **Kütüphane** (sürüm sabit; gerekirse port arkasına alınır) | HTTP istemcisi | httpx | yürürlükte | — |
 | | Belge ayrıştırma | pdfplumber, python-docx, openpyxl, python-pptx, Pillow | yürürlükte | ayrıştırıcı kayıt defteri |
@@ -622,6 +622,9 @@ Sıra değişmez:
   küçük düzeltme yapılır; commit iletisinde TL onay satırı ve `Acil: <neden>` satırı bulunur. Plan ve kapılar 24
   saat içinde sonradan tamamlanır; düzeltme o planın kapsamına girer, plan başka çözüm seçerse düzeltme geri alınır.
   Kesinti dışındaki "acele" işler acil değildir, tam sıra geçerlidir (ADR-077).
+  Acil düzeltme `origin/main` üzerinden ayrı bir dalda yapılır ve yalnızca o commit push edilir; yerel `main` ardından
+  onunla birleştirilir (geçmiş yeniden yazılmaz). Acil düzeltme "aynı anda tek aşama kodu" sayımına girmez (TL
+  2026-11-22, ADR-093 3. tur eki).
 - **Otomatik denetim (CI › Kapı kaydı, `.github/scripts/tl_approval.py`):** itilen her commit'in (birleştirmeler
   hariç) iletisinde `TL onayı:` satırı aranır; yoksa CI kırılır. Yazım muafiyeti `Kapı muafı: yazım` satırıyla ve
   yalnızca `docs/` altındaki Markdown düzeltmesinde geçer (anayasa, ADR, plan ve kayıtlar hariç). **Denetmen kaydı (ADR-093):**

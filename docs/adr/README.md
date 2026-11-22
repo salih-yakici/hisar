@@ -4015,7 +4015,7 @@ TL kararları (2026-11-22):
   kasayla (transit) koşabilir hâle gelirse bağdaştırıcı kaldırılabilir; bu ayrı bir plandır.
 - **Adım commit'leri ve teslim kapısı (bugünkü uygulama yazıldı):** aşama içindeki adım commit'leri tasarım kaydıyla
   (`Denetim:` satırı) yerel `main`'e girer; teslim kapısı aşama sonunda, push'tan önce; push TL isteyince. §10 sıra
-  5, 8 ve 9 ile §12 › Teslim kapısı buna göre. (Teslim kapısı sonucunun ele alınışı 2. tur ekiyle yeniden yazıldı.) Gerekçe: CI adım commit'lerini tasarım kaydıyla zaten kabul ediyordu; yazılı sıra ile CI ayrışıyordu.
+  5, 8 ve 9 ile §12 › Teslim kapısı buna göre. Teslim kapısı UYGUN değilse push edilmez, düzeltme yeni adım commit'iyle (2. tur ekiyle geçersiz kılındı). Gerekçe: CI adım commit'lerini tasarım kaydıyla zaten kabul ediyordu; yazılı sıra ile CI ayrışıyordu.
   **Geri dönüş:** adım commit'lerinin main'de birikmesi sorun olursa aşama dalına geçilir (TL kararı).
 - **Kayıt bütünlüğü:** yazım muafiyeti ADR ve kayıtlarda da geçmez (anayasa, ADR, plan ve kayıtlar hariç); betik
   kaydın eklendiği commit'ten beri değişmediğini denetler (değiştiyse karar düşer) ve `PLAN SÜRÜMÜ` satırındaki
@@ -4036,7 +4036,19 @@ TL kararı (2026-11-22):
   yeni plan sürümü, TL onayı ve tasarım kapısı gerekir; geri alma revert commit'iyle, geçmiş yeniden yazılmaz. Önceki
   ekteki "UYGUN değilse … düzeltme yeni adım commit'iyle" cümlesi bununla geçersizdir.
 - **§7.16 ve §8:** kasasız üretim açılışının reddi henüz kodda yok; ifade "DZ3 A5 ile engellenecek (o zamana kadar
-  üretimde kasa yapılandırması `make check-env` ve dağıtımla güvencede)" oldu. DZ3 teslim kapısında ifadenin kodla
+  üretimde kasa yapılandırması `make check-env` ve dağıtımla güvencede)" oldu (3. tur ekiyle düzeltildi). DZ3 teslim kapısında ifadenin kodla
   tuttuğu denetlenir.
 - §10 sıra 8: push öncesi yerelde `python3 .github/scripts/tl_approval.py origin/main HEAD` yeşil olmalı.
   `docs/denetim/README.md`: kayıtlar yeniden adlandırılmaz (betik kaydın değişmediğini yol geçmişiyle denetler).
+
+**Ek 3 (2026-11-22, anayasa incelemesi üçüncü tur — `docs/denetim/2026-11-22-dz1-anayasa-incelemesi-3.md`):**
+- **Acil düzeltme yolu (TL: "Ayrı daldan"):** "push edilen aralıktaki her adım commit'inin aşaması teslim kapısından
+  UYGUN almış olmalı" kuralı, bir aşama sürerken acil düzeltmeyi ya engelliyor ya da kapıdan geçmemiş adımlarla
+  birlikte gönderiyordu. Acil düzeltme `origin/main` üzerinden ayrı bir dalda yapılır, yalnızca o commit push edilir,
+  yerel `main` onunla birleştirilir (geçmiş yeniden yazılmaz); "tek aşama kodu" sayımına girmez. Reddedilen: önce
+  süren aşamanın teslim kapısını bitirmek (kesintiyi uzatır). Geri dönüş: aşama dalı modeline geçilirse acil dal
+  kuralı oradaki birleştirme kuralına bağlanır.
+- **§7.16 ve §8 gerekçesi:** `make check-env` kasa yapılandırmasını denetlemez; kasasız üretim açılışı DZ3 A5'e kadar
+  compose'da servis başına sabit `BAO_ADDR` / `BAO_SERVICE` ayarıyla güvencededir; metin buna göre düzeltildi.
+- **Ek 1'deki cümle:** silinen "Teslim kapısı UYGUN değilse push edilmez, düzeltme yeni adım commit'iyle." cümlesi
+  ADR dosyasının kuralı gereği geri kondu ve "(2. tur ekiyle geçersiz kılındı)" diye işaretlendi.
