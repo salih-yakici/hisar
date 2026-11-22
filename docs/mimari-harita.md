@@ -153,6 +153,13 @@ flowchart LR
   CON["contract (dışa tek yüzey)"] -. başka modüller yalnızca bunu görür .- SRV
 ```
 
+**Koruma katmanı (makineyle; ADR-094, DZ2):** katman yönü açık listeyle (domain: stdlib + IO'suz çekirdek + sözleşmeler;
+services: IO adaptörü olmayan çekirdek + sözleşmeler, harness'a LangChain / LangGraph / pydantic istisnası; `apps/`
+alt katman tablosu) `tests/test_architecture.py` / `test_modules.py` (`tests/arch_rules.py`); kod standardı ruff +
+`tests/test_code_standard.py` (S2–S12); tür denetimi pyright, tek kapı `tests/test_type_checking.py`; ön yüz
+`architecture.test.ts` + `code-standard.test.ts`. Bugünkü ihlaller taban listelerinde (`backend/tests/baselines/`,
+`frontend/src/baselines/`, ruff `noqa`), tam eşitlikle; DZ4 / DZ5 boşaltır (ANAYASA §15.32).
+
 ---
 
 ## 5. Modüller arası ilişkiler
@@ -341,6 +348,7 @@ Ayrıntı `docs/planlar/SG.md`, `SG-F1.md`, `SG-F2.md`, `YT.md`; etkileşimli ha
 
 | Commit | Ne | Nereye dokundu |
 |---|---|---|
+| DZ2 (2026-11-23) | **Koruma testleri ve kod standardı** (ADR-094): domain / services açık listesi, `apps/` alt katmanları, süreç listesi `apps/*/main.py`'den; ruff kod standardı kuralları (kapsam `evals/`, `infra/`), backend S2–S12, pyright (`tools/pyright/`, tek kapı `test_type_checking.py`), ön yüz katman ve S1–S17 kuralları; taban listeleri tam eşitlikle, izin listeleri ADR-094 eklerinde | backend `tests/` (mimari, kod standardı, tür), `pyproject.toml`, `tools/pyright`, CI, ön yüz `architecture.test.ts` / `code-standard.test.ts` / `src/baselines/`, ANAYASA §4 / §4.2 / §15 |
 | EG (2026-11-22) | **Erişim geçmişi**: izdüşüm yazımında etkin izin / grup farkı `user.access_changed` (rol / grup işlemleri, giriş, SSO, eşitleme); Ayarlar › Erişim geçmişi, kişinin Geçmiş sekmesi | platform (access_history, record_access, PgAuditLog.history, ports/audit), portal `/settings/access-history`, ön yüz `lib/access-history`, traefik |
 | SR (2026-11-22) | **Veritabanı kimliği sabit rol** (ADR-091 eki): servis başına kalıcı `hisar_svc_*`, kasa parolayı döndürür (24 sa); geçici kullanıcının saatlik silinmesi ve `permission denied for schema dbos` döngüsü kalktı | platform (hisar_core), infra |
 | RS (2026-11-21) | **Hazır roller**: yedi kurum rolü her kurumda bir kez (onay, `kc-sync-realms`), realm işaretiyle; kurum değiştirir / siler | platform (default_roles, KeycloakRealms.seed_roles, provisioning, realms-sync) |

@@ -785,6 +785,83 @@ Pazaryeri kurulu ajanının erişimi yalnızca API'de (`PUT /marketplace/install
 - Portalda kendi anahtar tablosu tutmak (tek kaynak LiteLLM)
 - Görsel ajan akış tasarımcısı
 
+## Kod standardı (ANAYASA §4.1, §4.2 › Kod standardı, ADR-094; DZ2)
+
+Ön yüz kuralları makineyle denetlenir: katman kuralları `src/architecture.test.ts` (kural işlevleri
+`src/test/rules/layers.ts`), kod standardı `src/code-standard.test.ts` (`src/test/rules/style.ts`, `structure.ts`).
+Tespit `typescript` derleyici API'siyle (`ts.createSourceFile`); dize ve şablon içi sayılmaz. `npx vitest run` ile
+koşar (iki dosya yerelde ~2–3 sn).
+
+**Taban listesi (ANAYASA §15).** Bugünkü ihlaller `src/baselines/<kural>.json`'da (`{"dosya": {"öğe": sayı}}`,
+anahtarlar sıralı; karşılaştırıcı `src/baselines/check.ts`). Bulunan küme tabanla **tam eşit** olmalı:
+- `yeni: …` satırı yeni ihlaldir — kodu düzelt; tabana satır eklemek kuralı görünmez kılmaktır (§1.1 madde 5).
+- `eskimiş, tabandan sil: …` satırı giderilmiş ihlaldir — JSON'dan sil (taban yalnızca küçülür; boşalan dosya
+  silinir, kural tam yasak olur).
+- Her kural ayrıca geçici dizinde ihlalli bir örnekle kırmızıyı ölçer (`src/test/rules/sample.ts`).
+- Tabanı boşaltan adımlar ANAYASA §15.32'de (DZ5 adımları).
+
+**İzin listesi** kuralın parçasıdır, taban değildir: girdi gerekçesiyle test dosyasında, kural başına tavanı ADR-094
+ekinde; tavanı test denetler. Ekleme ya da tavan büyütme ADR eki + TL onayıyla (§4.2 › İzin listesi).
+
+### Katman kuralları (`architecture.test.ts`)
+
+| Kural | Gerekçe | Taban |
+|---|---|---|
+| `components/shared` → `@/features`, `@/routes` yasak | §4.1 madde 1: paylaşılan katman özelliğe bağımlı olmaz | yok (tam yasak) |
+| İnce rota: `routes/**` (`-<ad>/` bölümleri hariç) en çok `ROUTE_MAX_LINES = 120` satır ve `ROUTE_MAX_HOOKS = 8` hook çağrısı; dosya anahtarlı | §4.1: rota yalnızca özellik bileşenlerini birleştirir | `thick-routes` |
+| Ham `fetch` yalnızca `lib/api-client.ts` (dize içindeki kod örneği sayılmaz) | §4.1 madde 4 | yok |
+| Tek tuş kısayolu yok: `keydown` dinleyicisinde değiştirici denetimsiz tek karakter (`components/ui` hariç) | §4.1 madde 6, WCAG 2.1.4 | `single-key-shortcuts` |
+| Satır içi `queryKey: [` yok (S14); anahtar `<alan>Keys` fabrikasından | sorgu anahtarı tek yerde, geçersiz kılma tutarlı | `inline-query-keys` |
+| İzin denetimi yalnızca `can()` / `hasPerm` (ham `includes("platform.…")` yok) | ANAYASA §7.18: izin tek yoldan | `raw-permission-checks` |
+| Elle yazılmış API tipi yok: `api.<fiil><{…}>` satır içi tip ya da yerel `interface` / `type T = {` | §4.1 madde 4: tipler `npm run gen:api` ile üretilir | `handwritten-api-types` |
+| `react-hooks/exhaustive-deps` bastırması `--` açıklamalı; eslint `linterOptions.reportUnusedDisableDirectives: "error"` | gerekçesiz bastırma kuralı görünmez kılar | `exhaustive-deps` |
+| `cn` yalnızca `"cn"` adından içe aktarılır (Vite takma adı yapılandırılmış `createCn`'e yönlendirir) | tek içe aktarma yolu | `cn-imports` |
+| Rol adı değişmezine (`"owner"`, `"admin"`, `"member"`) karşılaştırma yalnızca `features/users/roles.ts`'te | ANAYASA §7.18: kod aktörün rol adıyla karar vermez; hedef kaydın rolü veri olarak tek yerde | yok; izin listesi 1 dosya |
+
+### Kod standardı (`code-standard.test.ts`)
+
+| Kural | Gerekçe | Taban |
+|---|---|---|
+| **S1** keyfi yazı boyutu (`text-[\d`) yok; `components/ui`, `features/landing` hariç | design-dna › Tipografi: boyut tema tokeninden | `s1-text-sizes` |
+| **S2** renk değişmezi (`#hex`, `rgb(`, `oklch(`, `hsl(`) yalnızca `index.css`, `landing.css` ve izinli logo (`components/ui` hariç) | renk tema tokeninden; açık / koyu tema tek yerde | `s2-color-literals`; izin listesi `components/shared/fabreon-mark.tsx` (tavan 1) |
+| **S3** ham Tailwind paleti (`bg-slate-900`, `text-white` …) yok; `components/ui`, `features/landing` hariç | anlamsal renk tokenleri | `s3-raw-palette` |
+| **S4** `role="alert"` yalnızca `components/shared` (satır içi hata `InlineError`) | tek erişilebilir hata bileşeni | `s4-alert-roles` |
+| **S5** `@/components/ui/alert-dialog` yalnızca `confirm-dialog`, `@/components/ui/sheet` yalnızca `side-panel` | onay ve panel davranışı tek iskelette | `s5-dialog-imports`; izin listesi (tavan 3): `unsaved-guard`, `components/shared/playground/layout.tsx`, `run-details.tsx` |
+| **S6** `Intl`, `toLocaleString` / `toLocaleDateString` …, `"tr-TR"`, `createObjectURL` yalnızca `lib/format|dates|download` | Tasarım kuralı 7: tarih / sayı seçili dile göre, elle `Intl` yazılmaz. Harf katlama (`toLocaleLowerCase` / `toLocaleUpperCase`) kural dışı; sabit `"tr-TR"` sayılır | `s6-format-helpers` |
+| **S7** `refetchInterval` / `staleTime` / `setTimeout` / `setInterval` sayı değişmezi almaz (0 hariç) | süreler adlı sabitten | `s7-timing-literals` |
+| **S8** `localStorage` / `sessionStorage` yalnızca `lib/storage.ts`, `lib/session-state.ts`; anahtar `STORAGE_KEYS`'ten | anahtar adı tek yerde, çakışmaz | `s8-storage` |
+| **S9** durum / etiket / ton haritası `Record<string,` olamaz | anahtar üretilmiş union ya da `as const` kaynağından; eksik durum derleyicide yakalanır | `s9-status-maps` |
+| **S10** `status` / `state` / `kind` / `tone` / `role` alanı çıplak `string` olamaz | değer kümesi tipli | `s10-status-fields` |
+| **S11** kısıt mesajında sayı gömülmez (otomatik kısım): `t("…")` / zod mesajında "en fazla / en çok / en az <sayı>" yasak, yer tutucu `{{max}}`; `schemas.ts`'te `.max(<sayı>)` taban listeli. `.min(0)` / `.min(1)` ve kısıtla ilgisiz rakamlı metin ("Son 30 gün") kural dışı | ANAYASA §7.10: kısıt yapılandırmadan; anlamsal kısım aşağıdaki inceleme listesinde | `s11-limit-numbers` |
+| **S12** tek bileşenli `.tsx` dosyasının ana dışa aktarımı = dosya adının PascalCase'i; çok bileşenli dosya `*-parts.tsx`, `*-sections.tsx`, `*-fields.tsx` | dosya adından bileşen bulunur | `s12-file-components`; §1.1 izinli girdiler (aşağıda) |
+| **S13** `features/<x>/` kök adları: `api.ts`, `hooks.ts` ya da `hooks/use-*.ts` (ikisi birden değil), `schemas.ts`, `types.ts`, `components/`; `schema.ts`, `*-schema.ts`, `form.ts` yasak; `components/` altında bileşen olmayan `.ts` yasak (`use-*.ts` hook dosyası hariç) | §4.1 özellik düzeni tek kalıp | `s13-feature-layout` |
+| **S15** JSON / katalogdan gelen anahtarlı haritalar `Record<(typeof x)[number], …>` | eksik ya da fazla anahtar `tsc` (strict) ile yakalanır | belge kuralı (test yok; `tsc -b`) |
+| **S16** `lib/` ve `components/shared` dışa aktarımı üretim kodunda başka dosyada içe aktarılır (yalnızca testte kullanılan sayılmaz) | ölü kod yok (§4.2.8) | `s16-unused-exports` |
+| **S17** kopya blok: normalleştirilmiş 8 satırlık pencere 3 ya da daha çok yerde | üçlü kuralı (§4.2.7); TSX'te öznitelik satırları kısa olduğu için backend'in 6 satırının üstünde | `s17-duplicate-blocks` |
+| Veri girişi formu: `<form` öğesi olup `useForm` import etmeyen dosya (alt bileşene `onSubmit=` geçiren sayılmaz) | Yığın › Form: react-hook-form + zod (TL 2026-11-22) | `forms`; izin listesi (tavan 3 dosya + `ActionNote`): `search-panel` (tek alanlı arama), `record-panel` (tek soru alanı), `chat-conversation` (sohbet girişi), `action-edit.tsx` › `ActionNote` (tek alanlı not) |
+| Saat dilimi değişmezi (`Europe/Istanbul`) ön yüzde yok | saat dilimi kurum / kurulum ayarından | yok (tam yasak) |
+| Elle sıralanan tablo: `<table>` / `<Table` + `.sort(` + başlıkta tıklama olup `@tanstack/react-table` import etmeyen dosya | Yığın › Tablo: TanStack Table | `sorted-tables` |
+
+S14 (satır içi `queryKey`) katman tablosunda. S1–S16 numaraları kaynak tanımdan
+(`docs/denetim/2026-11-22-duzenli-kod-standardi-onyuz.md`); S2 logo, S5 playground, S6 harf katlama, S11 ve S12 kalıpları
+kaynak tanıma dönüştür (ADR-094 ek 2, ek 3).
+
+**§1.1 izinli S12 girdileri** (TL yazılı izni `docs/denetim/2026-11-23-yama-izni-dz2-izin-listesi.md`, ADR-094 ek 2,
+ANAYASA §15.34): `features/analytics/components/voice-charts.tsx` (`*-charts.tsx`, tavan 1) ve
+`features/landing/components/sections/*.tsx` (tavan 6). Her dosyada yerinde
+`YAMA(TL izni: docs/denetim/2026-11-23-yama-izni-dz2-izin-listesi.md)` işareti (test denetler); kalıba yeni dosya
+giremez. Kaldırma DZ5 adım 11, en geç 2027-01-31.
+
+### S11 inceleme listesi (reviewer ve denetmen teslim kapısı)
+
+Bir sayının kısıt kaynaklı olup olmadığı anlamsaldır; testle değil incelemede bakılır:
+1. Sayı kurumdan kuruma değişebiliyor ya da operatör ayarlıyorsa kısıttır (ANAYASA §7.10 ölçütü): değer
+   `useTenantLimits()`'ten gelir, şema fabrikasına (`<ad>SchemaFor(limits)`) parametreyle girer.
+2. Doğrulama ve yardım metni sayıyı gömmez: `{{max}}` yer tutucusu, değer çeviri parametresiyle.
+3. Kısıt yüklenmeden form gönderilmez ya da sunucu sınırı (422 → `applyServerError`) alanın altında gösterilir.
+4. Güvenlik ve ürün sabiti (dosya biçimi sınırı gibi) kısıt değildir: adlandırılmış sabittir ve belgelenir.
+5. Arka uçta aynı sınır `limits.toml` anahtarıyla uygulanıyor; ön yüz değeri o anahtarın kopyası değil, ondan okunur.
+
 ## Kullanıcı başına hesap (ADR-072, KK2–KK3)
 
 - **Bağlantı formu:** "Kimin hesabıyla çalışsın" (Kurum hesabı / Her kullanıcı kendi hesabı / Karma). Kullanıcı

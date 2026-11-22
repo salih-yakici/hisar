@@ -576,6 +576,35 @@ Faz 1'de dağıtım elle tetiklenir. Aşamalı yayın Faz 2 işi.
 Veritabanı göçü dağıtımdan ÖNCE çalışır ve geriye uyumlu olmalı (önce sütun ekle,
 sonra kod dağıt, sonra eski sütunu kaldır).
 
+## Sürekli tümleştirme (CI)
+
+`.github/workflows/ci.yml`, her push ve PR'da:
+
+| İş | Ne yapar |
+|---|---|
+| Kapı kaydı | `.github/scripts/tl_approval.py`: her commit'te `TL onayı:` satırı, kod / alan belgesi değiştirende `Denetim:` kaydı (ANAYASA §10, ADR-093) |
+| Backend testleri | `uv sync --frozen`; Node 24 + `npm ci --prefix ../tools/pyright` (kilitli pyright 1.1.414, ADR-094); ruff; `pytest -q` (canlı testler hariç) |
+| Ayrı servisler | `infra/voice-agent` kendi ruff + pytest'i; `infra/watermark` ruff (backend yapılandırmasıyla) |
+| Ön yüz denetimleri | `npm ci`; API tipleri `openapi.json` ile aynı; `tsc -b --noEmit`; eslint; `prettier --check src e2e`; `vitest run` |
+| Altyapı yapılandırması | compose dosyaları örnek ortamla; sunucu betikleri (shellcheck); alarm kuralları (promtool) |
+
+**Ruff kapsamı (DZ2, yığın 19):** `ruff check .` (backend) ve `ruff check --config pyproject.toml ../evals ../infra`.
+`--config` verilince ruff iç içe yapılandırmayı okumadığı için `infra/voice-agent` `extend-exclude` ile açıkça
+dışarıda (kendi adımı var). Kod standardı kuralları (PLR2004, FBT001 / FBT002, PLW0603, `N`, BLE001, C901 ≤ 12,
+PLR0915 ≤ 60, RUF100) ruff'ın kendisinde; bugünkü ihlaller satırdaki `noqa` yorumunda (`DZ2 taban (ADR-094)`), izin
+listesi girdileri `izin (ADR-094): <gerekçe>` etiketiyle. `tests/test_ruff_baseline.py` ikisini ayrı sayar, tabanla
+tam eşitlik ve izin tavanı denetler.
+
+**pyright: tek kapı `tests/test_type_checking.py` (ADR-094 ek 2).** CI'da pyright yalnızca kurulur; ayrı bir
+`pyright` adımı yoktur. Test pyright'ı `--outputjson` ile koşturur, çıkış koduna değil tabana bakar (çıkış 2–4,
+araç ya da yapılandırma hatası: kırmızı). Tabanlar `backend/tests/baselines/`: `pyright_errors.json` (dosya →
+kapsayan ad [kural] → sayı), `pyright_standard.json` (standart kipteki eski dosyalar; yeni dosya `[tool.pyright]`
+`strict` listesinde olmalı), `type_ignore.json`. Yapılandırma `backend/pyproject.toml` `[tool.pyright]`.
+
+**Süre (yerel ölçüm, 2026-11-23):** `test_type_checking.py` ~10 sn (pyright tam tarama); backend mimari ve kod
+standardı testleri (`test_architecture`, `test_modules`, `test_code_standard`, `test_ruff_baseline`) ~17 sn; ön yüz
+`architecture.test.ts` + `code-standard.test.ts` ~3 sn. Backend işinin zaman aşımı 20 dk.
+
 ## İzleme (ADR-016)
 
 Prometheus (metrik) + Loki (log) + Alloy (toplayıcı) + Alertmanager (alarm) +

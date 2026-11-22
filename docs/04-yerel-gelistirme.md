@@ -161,6 +161,27 @@ cd infra && make test        # birim + RLS (geçici Postgres konteyneri, canlı 
 cd infra && make test-live   # canlı yığına karşı uçtan uca (make up + make up-app + Ollama gerekir)
 ```
 
+**Kod standardı ve tür denetimi (ADR-094).** Push öncesi CI'daki komutlar:
+
+```bash
+npm ci --prefix tools/pyright                 # bir kez (kilitli pyright 1.1.414); depo kökünden
+cd backend
+uv run ruff check . && uv run ruff check --config pyproject.toml ../evals ../infra
+API_SECRETS_KEY= uv run pytest -q tests/test_type_checking.py   # pyright: tek kapı, tabanla tam eşitlik (~10 sn)
+../tools/pyright/node_modules/.bin/pyright hisar_core/x.py      # tek dosyanın hatalarını görmek için (kapı değil)
+```
+
+- **Yeni `.py` dosyası** (`hisar_core`, `modules`, `apps`, `scripts` altında) `pyright_standard.json` tabanına
+  giremez: `backend/pyproject.toml` `[tool.pyright]` `strict` listesindeki bir yolun altında olmalı; değilse yolu
+  (dosya ya da modül dizini) `strict`'e ekle. Test bunu denetler.
+- Tabandaki bir dosyanın hatasını düzelttiysen test "eskimiş" der: `backend/tests/baselines/pyright_errors.json`'dan o
+  öğeyi sil (sayı yalnızca düşer). Yeni hata tabana yazılmaz, düzeltilir; `# type: ignore`, `# pyright: ignore` ve
+  `# pyright: basic` yazılmaz.
+- Ruff kod standardı ihlali yeni kodda düzeltilir; `noqa` eklemek `test_ruff_baseline.py`'yi kırar (taban tam
+  eşitlik, izin girdisi yalnızca ADR eki ile).
+- Ön yüzde aynı düzen: `npx vitest run src/architecture.test.ts src/code-standard.test.ts`; taban
+  `frontend/src/baselines/*.json` (docs/10 › Kod standardı).
+
 `test-live` gerçek bir kiracı anahtarı üretir, agent-service üzerinden çağırır ve
 harcamanın o anahtara yazıldığını LiteLLM kayıtlarından doğrular (ADR-009).
 
