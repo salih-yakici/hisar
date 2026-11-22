@@ -48,7 +48,7 @@ class EgressProxy:
         except Exception:
             log.warning("egress.error", exc_info=True)
         finally:
-            with contextlib.suppress(Exception):
+            with contextlib.suppress(OSError):
                 writer.close()
 
     async def _handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
@@ -87,7 +87,7 @@ class EgressProxy:
         except TimeoutError:
             pass
         finally:
-            with contextlib.suppress(Exception):
+            with contextlib.suppress(OSError):
                 up_writer.close()
 
     async def _deny(self, writer: asyncio.StreamWriter, status: int, reason: str, tenant_hint: str | None,
@@ -97,7 +97,7 @@ class EgressProxy:
         body = f"sandbox-egress: {reason}\n".encode()
         writer.write(f"HTTP/1.1 {status} {text}\r\n".encode() + extra
                      + f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode() + body)
-        with contextlib.suppress(Exception):
+        with contextlib.suppress(OSError):
             await writer.drain()
 
 
@@ -112,5 +112,5 @@ async def _pipe(src: asyncio.StreamReader, dst: asyncio.StreamWriter) -> None:
     except (OSError, TimeoutError, asyncio.IncompleteReadError):
         pass
     finally:
-        with contextlib.suppress(Exception):
+        with contextlib.suppress(OSError):
             dst.close()

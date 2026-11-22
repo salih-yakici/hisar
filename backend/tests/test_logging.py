@@ -1,7 +1,8 @@
 """Sistem logları standardı (ANAYASA §4.3) — AST ile denetim. Kapsam: backend/ ve evals/.
 
 1. Olay adı sabit bir dizedir: `alan.olay` (küçük harf, nokta ayrımlı). Değişken değerler `extra=` alanında.
-5. Hata ele alınır: `except Exception` / `BaseException` bloğu ya yeniden yükseltir ya da `exc_info` ile loglar.
+5. Hata ele alınır: `except Exception` / `BaseException` bloğu ya yeniden yükseltir ya da `exc_info` ile loglar;
+   `contextlib.suppress(Exception | BaseException)` sessiz yutmadır, yazılmaz (dar tür: ör. `OSError`; DZ3 A5).
 6. İçerik loglanmaz: `extra=` anahtarları içerik taşıyan adlardan olamaz (§7.7).
 9. `print` yalnızca CLI dosyalarında.
 """
@@ -74,6 +75,32 @@ def test_broad_except_reraises_or_logs_with_exc_info():
             if not any(isinstance(n, ast.Raise) or id(n) in calls for n in inner):
                 bad.append(f"{path}:{h.lineno}")
     assert bad == [], "hata ya yeniden yükseltilir ya da exc_info ile loglanır (ANAYASA §4.3 m5)"
+
+
+def _broad_suppressions(tree: ast.Module) -> list[int]:
+    """`suppress(Exception)` / `contextlib.suppress(BaseException, …)`: satır numaraları."""
+    lines = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", None)
+        if name == "suppress" and any(isinstance(a, ast.Name) and a.id in {"Exception", "BaseException"}
+                                      for a in node.args):
+            lines.append(node.lineno)
+    return lines
+
+
+def test_no_broad_suppress():
+    bad = [f"{path}:{line}" for path, tree in SOURCES for line in _broad_suppressions(tree)]
+    assert bad == [], "suppress(Exception) hatayı sessizce yutar; dar tür yakala (ANAYASA §4.2.6, §4.3 m5)"
+
+
+def test_broad_suppress_is_caught():
+    tree = ast.parse("import contextlib\nfrom contextlib import suppress\n"
+                     "with contextlib.suppress(Exception):\n    x()\n"
+                     "with suppress(OSError, BaseException):\n    y()\n"
+                     "with suppress(OSError):\n    z()\n")
+    assert _broad_suppressions(tree) == [3, 5]
 
 
 def test_event_names_are_constant_dotted():
