@@ -1,9 +1,6 @@
 # DZ1 — Düzenli denetim düzeltmeleri, 1. dalga: avatar hatası, anayasa / belge, izleme kör noktaları
 
-**Durum: sürüm 3 — denetmen şartları işlendi (sürüm 1 @ 10a14aad ve sürüm 2 @ 7e1bc911, ikisi ŞARTLI UYGUN:
-`docs/denetim/2026-11-22-dz1-tasarim.md`, `-dz1-v2-tasarim.md`). TL onayı: 2026-11-22 — "Hepsini yap sonra
-denetmene kontrol ettir . Bitene kadar tüm planı uygula ." (yeni teknoloji / kapsam eklemeyen denetmen şartları
-dahil). Denetmen tasarım kapısı bekliyor.** Sürüm 1 TL onayı: 2026-11-22 — "Tüm hepsini düzelt ya baya kod kalitesinde
+**Durum: tamamlandı (2026-11-22) — teslim kapısı UYGUN: `docs/denetim/2026-11-22-dz1-teslim.md`. Tasarım kapısı sürüm 4 @ 79058e88 UYGUN (`docs/denetim/2026-11-22-dz1-v4-tasarim.md`); anayasa incelemesi UYGUN (`-dz1-anayasa-incelemesi-4.md`). Sapmalar ve yedek yol seçimleri teslim kaydında.** Sürüm 1 TL onayı: 2026-11-22 — "Tüm hepsini düzelt ya baya kod kalitesinde
 problem oluşmuş". Kaynak: `docs/denetim/2026-11-22-duzenli-{backend,onyuz,yigin-altyapi}.md` ve
 `-kod-standardi-{backend,onyuz}.md`. Dalgalar: **DZ1** (bu) → DZ2 koruma testleri ve kod standardı kuralları →
 DZ3 güvenlik / sağlamlık → DZ4 backend düzeni → DZ5 ön yüz düzeni. Her bulgunun dalgası §E tablosunda.
