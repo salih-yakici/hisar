@@ -1,21 +1,24 @@
 # DZ5 — Düzenli denetim düzeltmeleri, 5. dalga: ön yüz kod düzeni (token, paylaşılan bileşen, tip, tekrar)
 
-**Durum: sürüm 2 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911 ŞARTLI UYGUN, `docs/denetim/2026-11-22-dz5-tasarim.md`).
-TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ." TL kararları
+**Durum: sürüm 3 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN;
+`docs/denetim/2026-11-22-dz5-tasarim.md`, `docs/denetim/2026-11-22-dz5-v2-tasarim.md`). TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ." TL kararları
 (2026-11-22): Türkçe depolama anahtarları ve URL değerleri için geçiş kodu yazılmaz, bir kez sıfırlanır (tema / dil
 tercihi bir kez varsayılana döner, eski URL varsayılan sekmeye düşer; §15 kaydı gerekmez, docs/10'a not);
 `@tanstack/react-table` eklenir. TL kararları (2026-11-22, ikinci tur): K1 `cn` için Vite
 `resolve.alias` + tsconfig `paths` (A) · K2 sağlık eşikleri ürün sabiti (docs/10; bütçe uyarısı 0.8, kapasite 0.7 /
 0.9) · K3 §4.1 `lib/` listesi örnek sayılır, ADR yok · K4 dış API'ye değen Türkçe değerler (12b) ayrı plan DZ6'da,
 bu dalgada ertelendiği kayıtlı · K5 yalnızca `embed.spec.ts` ve `four-eyes.spec.ts` koşulur · K6 form cırcır kuralı
-DZ2'ye eklendi. Denetmen tasarım kapısı bekliyor.**
+DZ2'ye eklendi. TL kararı (2026-11-22, üçüncü tur): `cn` için yol (b), her yer `from "cn"`, K1-A takma adı tek
+giriş; **12a bakım penceresi**: sunucu güncellemesinde göçten önce uygulama servisleri durdurulur, sonra göç ve yeni
+kod; geçiş kodu yok. Denetmen tasarım kapısı bekliyor.**
 
 Kaynak: `docs/denetim/2026-11-22-duzenli-kod-standardi-onyuz.md` (2–15) ve `-duzenli-onyuz.md` (1–3, 5–16, 18, 19,
 düşük notlar); bulgu → dalga eşlemesi DZ1 §E. TL (2026-11-22): "Tüm hepsini düzelt". Görsel değişen her adım
 tarayıcıda ekran görüntüsüyle (1440×900, 390×844; açık / koyu) doğrulanır, portal-screen akışı.
 
 **Sıra ve çakışma.** DZ1 → DZ2 → DZ3 → DZ4 → **DZ5**. DZ5 şunların üstüne kurulur, onları yeniden yapmaz:
-- DZ2 C / C2: S1–S17 kuralları, taban listeleri, `cn` tek yol kuralı, "elle sıralanan `<table>` yasak" kuralı,
+- DZ2 C / C2: S1–S17 kuralları, taban listeleri, `cn` tek yol kuralı ("`cn` yalnızca `"cn"` paketinden"; tabanı
+  bugün `@/lib/utils`'ten içe aktaran 4 dosya), form kuralı (yalnızca `<form` öğesini sayar), "elle sıralanan `<table>` yasak" kuralı,
   ANAYASA §8 "TanStack Table kurulu" satırı. DZ5 her adımda ilgili taban listesini boşaltır ya da küçültür; listeye
   satır eklemez (§1.1 madde 5).
 - DZ3 adım 6: `lib/session-state.ts` anahtarlarına kullanıcı öneki, `lib/csv.ts`, onaylayıcı seçicinin hata durumu,
@@ -23,6 +26,8 @@ tarayıcıda ekran görüntüsüyle (1440×900, 390×844; açık / koyu) doğrul
   DZ5 adım 3'te yoktur.
 - DZ4 adım 2 (hata kataloğu ve ön yüz eşlemesi), adım 5 (`StrEnum` / `Literal` durum alanları). DZ5 adım 5 ve 11
   bunların sonucunu kullanır; `TaskTranscriptOut.status` DZ4 5'te `Literal` olduysa DZ5 yalnızca listeleri tipler.
+  DZ4 adım 9'un `infra/host/drain-required` işaret dosyası + `affected.py` + `update.sh` "Kuyruk boşaltma" adımı ve
+  adım 10'un `update.sh` değişken adları (İngilizce) DZ5 adım 12a-1'in temelidir; 12a-1 aynı mekanizmayı kullanır.
 - DZ1 §E'deki "`cn` → DZ5 11" eşlemesi bu sürümde **adım 0**'a geçti (bulgu 1).
 
 Yeni bağımlılık: yalnızca `@tanstack/react-table` **9.3.1** (TL 2026-11-22 "Ekle ve taşı"; ayrıntı adım 10).
@@ -31,7 +36,7 @@ Yeni bağımlılık: yalnızca `@tanstack/react-table` **9.3.1** (TL 2026-11-22 
 
 | İhtiyaç | Bakılan seçenekler | Karar ve gerekçe |
 |---|---|---|
-| Yeni yazı tokeninin `cn` birleştirmesi | `cn/config` `createCn({ extend })` (README "Custom themes"); `cn build` / `cn/vite` (`@theme` ölçeğini kendisi okur, `cn/engine` `createCn(tables)`); Tailwind `text-(length:--text-label)` sözdizimi (varsayılan `cn` font-size sayar, ölçtüm) | `createCn({ extend })`. `cn build` reddedildi: üretilmiş tablo modülü tsc / eslint / vitest'ten önce var olmalı ve kaynak taramasıyla alt küme kurar (dinamik sınıf için safelist, README "Gotchas"). Değişken sözdizimi K1 seçeneği C |
+| Yeni yazı tokeninin `cn` birleştirmesi | `cn/config` `createCn({ extend })` (README "Custom themes"); `cn build` / `cn/vite` (`@theme` ölçeğini kendisi okur, `cn/engine` `createCn(tables)`); Tailwind `text-(length:--text-label)` sözdizimi (varsayılan `cn` font-size sayar, ölçtüm) | `createCn({ extend })`; tek giriş K1-A: Vite `resolve.alias` + tsconfig `paths` ile `"cn"` → `src/lib/utils.ts` (paketleyicinin modül eşleme mekanizması). `cn build` reddedildi: üretilmiş tablo modülü tsc / eslint / vitest'ten önce var olmalı ve kaynak taramasıyla alt küme kurar (dinamik sınıf için safelist, README "Gotchas"). Değişken sözdizimi K1 seçeneği C |
 | Kurum kısıtından doğrulama | zod şema fabrikası + `zodResolver`; react-hook-form 7.89.0 her çizimde seçenekleri yeniden okur (`index.esm.mjs:3699`); i18next yerleşik `{{max}}` interpolasyonu (bugün `assistants/schemas.ts:13` kullanıyor) | Hepsi kurulu; ek kod yok |
 | Onay diyaloğu | shadcn kaydı: `npx shadcn search @shadcn -q confirm` → "No items found" (2026-11-22); Radix `AlertDialog` (kurulu) | `components/shared/confirm-dialog.tsx`: Radix `AlertDialog` bileşimi, davranış Radix'te; kendi kodu yalnızca ortak iskelet |
 | Satır içi hata | yığında karşılığı yok; `ErrorState` sayfa düzeyi | `components/shared/inline-error.tsx` (5 satır) |
@@ -49,24 +54,36 @@ Yeni bağımlılık: yalnızca `@tanstack/react-table` **9.3.1** (TL 2026-11-22 
    - (a) `lib/utils.ts` `createCn` (`cn/config`) ile kurulur; adım 2'deki her yeni `--text-*` tokeni `font-size` sınıf
      grubuna eklenir: `{ extend: { classGroups: { "font-size": [{ text: ["label", "card-title", "display", "2xs"] }] } } }`.
      (`text-2xs` varsayılan `cn`'de de font-size sayılıyor, ölçtüm; listede açıkça durur.)
-   - (b) `components/ui` dışındaki 60 dosya `from "cn"` → `@/lib/utils` (4 dosya zaten öyle). `components/ui`'deki 18
-     dosya: shadcn'ın `aliases.utils` mekanizması bunu çözmüyor. Ölçüm: `components.json` `aliases.utils =
-     "@/lib/utils"` iken `npx shadcn add button --diff` çıktısında içe aktarma satırı değişmiyor, yani kayıt
-     `from "cn"` yazıyor. Aynı fark DNA uyarlamalarını geri alıyor (`transition-all`, 36px buton), bu yüzden
-     `--overwrite` de seçenek değil. `components/ui` elle düzenlenmez (§4.1). Çözüm **K1**'de TL kararı. Risk:
-     çağıranın `className="text-label"` değeri ui bileşenindeki düz `cn` ile birleşince boyut sınıfı düşer ya da
-     çakışma çözülmez (tek satırlık taramada 9 yer, çok satırlılar dahil daha fazla).
-   - (c) Birim testi `lib/utils.test.ts`: `cn("text-label","text-muted-foreground")` → ikisi kalır;
-     `cn("text-sm","text-label")` → `text-label`. Ayrıca `index.css @theme`'deki her `--text-*` adı yapılandırmada var
+   - (b) **Tek giriş: `"cn"` takma adı (TL kararı, yol b; K1-A).** Her yer `import { cn } from "cn"` olarak kalır;
+     `"cn"` yapılandırılmış `src/lib/utils.ts`'e çözülür:
+     - `vite.config.ts` `resolve.alias` dizi biçimine geçer: `[{ find: /^cn$/, replacement: <src/lib/utils.ts> },
+       { find: "@", … }]`. Nesne biçimi kullanılmaz: dize anahtarı `"cn/…"` önekini de eşler ve `cn/config`'i
+       bozardı. Düzenli ifade yalnızca tam `"cn"`'i eşler. Vitest aynı `resolve`'u kullanır.
+     - `tsconfig.app.json` ve `tsconfig.json` `paths`'e `"cn": ["./src/lib/utils.ts"]` (joker yok, yalnızca tam ad).
+     - `lib/utils.ts` yalnızca `cn/config`'i içe aktarır. Döngü yok: `cn/dist/config.js` ve `index.js` yalnızca göreli
+       dosyaları içe aktarıyor (denetmen ölçtü); `node_modules`'ta `"cn"` içe aktaran başka bağımlılık yok.
+     - Bugün `@/lib/utils`'ten içe aktaran 4 dosya `"cn"`e döner: `voice-design-panel.tsx`, `detect-panel.tsx`,
+       `voice-orb.tsx`, `answer-summary.tsx`. DZ2 C "`cn` yalnızca `"cn"` paketinden" tabanı boşalır.
+     - `components/ui`'deki 18 dosya shadcn çıktısı olarak kalır ve takma adla yapılandırılmış `cn`'i kullanır.
+       Ölçüm: `aliases.utils = "@/lib/utils"` iken `npx shadcn add button --diff` içe aktarma satırını değiştirmiyor,
+       yani kayıt `from "cn"` yazıyor (kayıt çıktısı: `ui.shadcn.com/r/styles/radix-nova/button.json`). İleride
+       `shadcn add` ile gelen bileşen de kendiliğinden doğru birleştirir.
+     - Yama değildir, çünkü paketin kendi uzantı noktası (`createCn`) ve paketleyicinin modül eşleme mekanizması
+       kullanılır; kod yazılmaz, shadcn çıktısı değişmez. Dolaylılık `lib/utils.ts` başında ve docs/10'da yazılı.
+     - Bu olmadan risk: çağıranın `className="text-label"` değeri ui bileşenindeki düz `cn` ile birleşince boyut sınıfı
+       düşer ya da çakışma çözülmez (tek satırlık taramada 9 yer).
+   - (c) Birim testi `lib/utils.test.ts` (`import { cn } from "cn"`, yani takma ad üzerinden):
+     `cn("text-label","text-muted-foreground")` → ikisi kalır; `cn("text-sm","text-label")` → `text-label`. Bir
+     `components/ui` bileşeni (`Button size="sm" className="text-label"`) çizildiğinde `text-[13px]` düşer. Ayrıca `index.css @theme`'deki her `--text-*` adı yapılandırmada var
      (dosya okunur; yeni token eklenip gruba yazılmazsa kırmızı).
    - (d) Satır yüksekliği eşi (`--text-label--line-height`) eklenmez. Çıktı `text-[13px]` ile birebir aynı kalır
      (tailwindcss 4.3.3 `compile` ile denetmen ölçtü). Eklenmesi gerekirse görsel fark TL'ye gösterilir.
    - `components/ui/button.tsx:26` (`sm` boyutu `text-[13px]`) olduğu gibi kalır: S1 `components/ui`'yi kapsam dışı
      bırakır, dosya elle düzenlenmez. Keyfi değer `cn`'de font-size sayıldığı için çağıranın `text-label`'ı ile
      çakışma K1 çözümüyle doğru birleşir.
-   - DZ2 C "`cn` tek içe aktarma yolu" taban listesi `components/ui` dışı için boşalır.
-   - **Test:** yukarıdaki birim testi; `tsc -b`, vitest. **Belge:** docs/10 › Yığın: "`cn` yalnızca `@/lib/utils`'ten
-     (`createCn`, font-size grubu index.css tokenleriyle aynı)"; K1 kararı.
+   - **Test:** yukarıdaki birim testi; `tsc -b`, `vite build`, vitest. **Belge:** docs/10 › Yığın: "`cn` yalnızca
+     `"cn"`'den; `"cn"` Vite / tsconfig takma adıyla `src/lib/utils.ts`'e (`createCn`, font-size grubu index.css
+     tokenleriyle aynı) çözülür, shadcn bileşenleri dahil".
 
 1. **Kısıtlar yapılandırmadan (kod standardı 2; denetmen 4).**
    - **Backend (platform portal şeması):** `TenantLimitsOut` (`apps/portal_api/api/platform/schemas.py:50`) şu alanları
@@ -149,14 +166,21 @@ Yeni bağımlılık: yalnızca `@tanstack/react-table` **9.3.1** (TL 2026-11-22 
 5. **Tipler (kod standardı 6; ön yüz 1, 7, 19; denetmen 4).**
    - **Backend (harness portal şeması):** `TaskTranscriptOut` (`apps/portal_api/api/harness/schemas.py:92`) tiplenir:
      - `status` görev koşusu durum tipiyle (DZ4 5 sonrası `Literal` / enum).
-     - `steps: list[TaskStepOut]`; `TaskStepOut(ChatStepOut)`, `running: bool = False` ekler ve iç içe `steps`'i
-       kendi tipiyle taşır.
+     - `steps: list[TaskStepOut]`; `TaskStepOut(ChatStepOut)` iki alan ekler ve iç içe `steps`'i kendi tipiyle taşır:
+       - `running: bool = False`: süren alt görev (`task_transcript.py:52-56`).
+       - `auto: bool = False`: görevin kendisi yaptığı, kurala uyan onaysız yazma (OT O3, kademe 3). Kaynak:
+         `harness/services/run_result.py:44` `step_out()` `auto` anahtarı üretiyor, `ChatStepOut`'ta yok; alan
+         eklenmezse Pydantic varsayılanı bunu sessizce düşürür.
+     - Sohbet tarafı: `ChatStepOut`'ta `auto` düşmüyor, çünkü hiç yok. Sohbet adımı `conversations/contract/chat.py:34`
+       `ChatStep`'ten gelir; bu tipte `auto` alanı yok ve `api/conversations/chat_io.py:68` `step_out` alanları tek
+       tek eşler (ek alan taşımaz). `auto` yalnızca görev koşusunda doğar. Bu yüzden `ChatStepOut` değişmez;
+       değerlendirme şemaları (`api/evaluation/schemas.py:77,124`) da aynı `ChatStepOut`'u kullanır.
      - `files: list[ChatFileOut]`, `sources: list[ChatSourceOut]` (`api/conversations/schemas.py`'dekiler).
    - `running` / `pending` eşlemesi: eşleme yapılmaz, çünkü anlamları farklı. `running` = alt görev sürüyor
      (`harness/services/task_transcript.py:52`), `pending` = yazma önerildi, onay bekliyor (ADR-040). Döküm adımı
      ikisini ayrı alan olarak taşır.
-   - `gen:api`; API testi: süren koşuda iç içe ve `running` adımlı döküm şemaya uyar; adım sözlüğünün her anahtarı
-     şemada var (düşen alan testi kırar).
+   - `gen:api`; API testi: süren koşuda iç içe ve `running` adımlı, biten koşuda `auto` adımlı döküm şemaya uyar;
+     `step_out()`'un üretebildiği her anahtar `TaskStepOut`'ta var (düşen alan testi kırar).
    - **Ön yüz:**
      - `lib/chat/types.ts` → `components["schemas"][…]` takma adları (`ChatSourceOut`, `ChatStepOut`, `ChatFileOut`,
        `ChatPendingActionOut`, `TaskStepOut`).
@@ -232,7 +256,8 @@ Yeni bağımlılık: yalnızca `@tanstack/react-table` **9.3.1** (TL 2026-11-22 
      - Oturum anahtarları: `katalog:*`, `asistanlar:ara`, `mcp:*`, `sohbet:gecmis-ara`, `koleksiyonlar:ara`,
        `koleksiyon:<id>:…` → `STORAGE_KEYS`.
      - Koşu anahtarları: `sohbet:…:genel:…:yeni`, `playground:…:deneme`, `koleksiyon:…:yeni` → `chat.general.new`,
-       `playground.<id>.trial`, `collection.<id>.<id|new>`.
+       `playground.<id>.trial`, `collection.<id>.<id|new>`; `lib/chat/hooks.ts:65` `setChatKey(\`yeni-${Date.now()}\`)`
+       → `new-${Date.now()}` (aynı dosyadaki `c-${id}` ile tutarlı).
      - DOM özniteliği `data-vurgu` → `data-highlight` (`settings.tsx`, `index.css:273`).
      - `analytics/metrics.ts:19` `"_diger"` → `"_other"`; React key `"varsayilan"` (4 dosya) → `"default"`.
      - Hesap bağlama dönüşü: backend zaten `account=connected` / `account=error&code=…` yazıyor
@@ -249,7 +274,9 @@ Yeni bağımlılık: yalnızca `@tanstack/react-table` **9.3.1** (TL 2026-11-22 
 
 8. **Formlar (ön yüz 3; denetmen 7).** `useForm` + `zodResolver` + `schemas.ts` + `applyServerError`; izole yeniden
    çizim için `watch()` yerine `useWatch` (öneri 1: `watch` lint kuralında "knownIncompatible"; `eslint src` uyarısız
-   kalır). `<form>` taşıyıp `useForm` kullanmayan 14 dosya taranarak ayrıldı:
+   kalır). Ölçüm (2026-11-22): `<form` öğesi taşıyıp `useForm` kullanmayan 14 dosya (DZ2 form kuralının saydığı
+   küme); `<form|onSubmit=` ile 18. Aradaki 4 dosya `<form>` öğesi taşımıyor, alt bileşene `onSubmit=` prop'u
+   geçiriyor; onlar aşağıda ayrıca. 14 dosyanın ayrımı:
    - **Forma geçen (11):**
      - `mcp/components/mcp-panel/connect-form.tsx`, `mcp/components/api-connection.tsx`;
      - `mcp/components/tool-rules/rule-editor.tsx`, `tasks/components/task-form.tsx`;
@@ -264,9 +291,22 @@ Yeni bağımlılık: yalnızca `@tanstack/react-table` **9.3.1** (TL 2026-11-22 
      - `collections/components/search-panel.tsx`: tek alanlı arama, `role="search"`;
      - `evaluations/components/record-panel.tsx`: tek soru alanı, çalıştır denetimi;
      - `components/shared/chat/chat-conversation.tsx`: sohbet giriş kutusu, akış ve ek dosya; form değil.
+   - **`onSubmit=` prop'u geçiren 4 dosya:** alt form bileşeni doğrulanır (kullanmıyorsa forma geçer):
+     - `features/voice/components/batches-panel.tsx` → `batch-form.tsx` `BatchFormView`: `useForm` + `<form>` var.
+       Değişmez.
+     - `features/voice/components/lexicon-panel.tsx` → `lexicon-entry-form.tsx` `LexiconEntryForm`: `useForm` +
+       `<form>` var. Değişmez.
+     - `features/voice/components/voice-library-panel.tsx` → `voice-profile-form.tsx` `VoiceProfileFormView`:
+       `useForm` + `<form>` var. Değişmez.
+     - `components/shared/chat/action-approval.tsx` → `action-edit.tsx`: `useForm` yok, `<form>` öğesi de yok
+       (4 `useState`, elle doğrulama).
+       - `ActionEdit` **forma geçer**: araç argümanlarından türeyen alanlar; zod şeması argüman tiplerinden kurulur,
+         `<form>` + `useForm`.
+       - `ActionNote` **kapsam dışı**: tek alanlı not ve tek düğme; ölçüt search-panel ile aynı.
+   - Sonuç: forma geçen 12 dosya; `<form` sayan kuralın tabanı 14 → 3.
    - **Test:** her geçen form için istemci doğrulaması (zorunlu alan, sınır) ve `applyServerError` alan eşlemesi
      (sahte 422 → alanın altında mesaj). MCP / webhook / sandbox ekranlarının DZ3 adım 7 testleri yeşil kalır.
-   - **Belge:** docs/10 › Yığın "Form": kapsam dışı üçlü ve ölçütü (tek alanlı denetim, sohbet girişi).
+   - **Belge:** docs/10 › Yığın "Form": kapsam dışı üçlü + `ActionNote` ve ölçütü (tek alanlı denetim, sohbet girişi).
 
 9. **Analitik ve grafik (kod standardı 10, 11).**
    - `tenant-view` / `assistant-view` ortak gövdesi `features/analytics/components/kit/`'e alınır; iki görünüm
@@ -339,47 +379,75 @@ Yeni bağımlılık: yalnızca `@tanstack/react-table` **9.3.1** (TL 2026-11-22 
     - **Belge:** docs/10 › Ayarlar "`/` ile odak" → "Ctrl/⌘+K"; kural 3 "eşleme `lib/errors.ts` kayıt defterinde, alan
       mesajları `lib/errors-*.ts`".
 
-12. **Backend sözleşmesi kaynaklı Türkçe değerler (kod standardı 13, ön yüz 13'ün backend kısmı; denetmen 7).** §4.2.1
-    (JSON değeri, katalog kısa adı İngilizce). Şema değişikliği §7.9'a göre: ekle → dağıt → kaldır.
-    - **12a — yalnızca portal / ops API (bu planda):**
-      - Koruma kuralı türü `"kelime" | "kalip"` → `"keyword" | "pattern"`. Yerleri: `platform/contract/guardrails.py`
-        `RuleKind`, `portal_api/api/platform/schemas.py:156`, `tenant_guardrails.settings` JSONB, ön yüz
-        `custom-rules.tsx`, `evals/guardrails/run_eval.py:117`.
+12. **Backend sözleşmesi kaynaklı Türkçe değerler (kod standardı 13, ön yüz 13'ün backend kısmı; denetmen 7; v2
+    bulgu 3).** §4.2.1 (JSON değeri, katalog kısa adı, betik bayrağı İngilizce).
+    - **12a-1 — Bakım penceresi mekanizması (TL kararı 2026-11-22; 12a-2'den önce, ayrı commit).** DZ4 adım 9'un
+      boşaltma mekanizmasıyla aynı kalıp; değişken adları DZ4 adım 10 sonrası İngilizce hâliyle:
+      - İşaret dosyası `infra/host/maintenance-required` (tek satır gerekçe). `infra/host/affected.py`, `PREV..HEAD`
+        aralığında bu dosya değiştiyse `PLAN_MAINTENANCE=1` verir (`drain-required` → `PLAN_DRAIN` ile aynı yol).
+        `update.sh --maintenance` aynı adımı elle zorlar; `--clean`'de atlanır (veri zaten sıfırdan). 12a-2'nin
+        commit'i bu dosyayı değiştirir.
+      - `update.sh` sırası, `PLAN_MAINTENANCE=1` iken:
+        1. Yeni uygulama imajları eski kod çalışırken derlenir (`dc --profile app build`), böylece pencere
+           derleme süresi kadar uzamaz.
+        2. `PLAN_DRAIN=1` de varsa önce DZ4'ün "Kuyruk boşaltma" adımı çalışır (işçiler açıkken). Boşaltma
+           Traefik'i zaten kapatır.
+        3. "Bakım penceresi" adımı: Traefik kapalı değilse `dc stop traefik`; ardından `dc --profile app stop`
+           (portal-api, ops-api, işçiler, voice-agent …; Postgres, Redis, Keycloak, OpenBao açık kalır).
+           "Uygulama servisleri durdu; göç eski kod çalışmadan uygulanacak" yazılır.
+        4. Yedek → `make migrate` → `make up-app-nobuild` (1. maddede derlenen yeni kod) → Traefik açılır;
+           boşaltma da yapıldıysa zamanlamalar DZ4'teki gibi sürdürülür.
+        5. Göç hata verirse betik durur, servisler kapalı kalır ve "geri alma: docs/08 › Geri alma" yazılır
+           (downgrade + önceki imaj, yine pencere içinde).
+      - Süren DBOS iş akışları durdurmada kesilir, açılışta yeni kodla kurtarılır. DZ5 sınıf / iş akışı adı
+        değiştirmez; adı değiştiren bir iş varsa boşaltma (DZ4) zaten aynı güncellemede önce çalışır.
+      - **Test:** `backend/tests/test_update_plan.py`: işaret dosyası değişince `PLAN_MAINTENANCE=1`, değişmeyince 0;
+        `--clean`'de atlandığı. `bash -n update.sh`; yerelde `update.sh` kuru akışıyla adım sırası.
+      - **Belge:** docs/08 › Dağıtım akışı ve › Geri alma: bakım penceresi adımı, ne zaman açıldığı (işaret dosyası),
+        süre (derleme hariç: durdurma + yedek + göç + açılış), kullanıcıya etkisi (portal ve ops erişilemez);
+        docs/16 "Sürüm yükseltme".
+    - **12a-2 — yalnızca portal / ops API değerleri (bu planda):**
+      - Koruma kuralı türü `"kelime" | "kalip"` → `"keyword" | "pattern"`. Yerleri:
+        - `platform/contract/guardrails.py` `RuleKind`, `portal_api/api/platform/schemas.py:156`;
+        - `tenant_guardrails.settings` JSONB; ön yüz `custom-rules.tsx`;
+        - `evals/guardrails/run_eval.py:117` (`CustomRule("kelime", …)`);
+        - aynı dosyanın `:315,320` sınıflandırıcı adı `kelime` → `keyword`, `infra/Makefile:200` `eval-guard`
+          yardım metni ve `evals/guardrails/README.md` (satır 4, 9, 14). Not: Langfuse deney adı
+          (`experiments.run_name(classifier)`) değişir; eski koşularla karşılaştırmada ad farkı rapora yazılır.
       - Merkezi sözlük alanı `kisaltma, kurum, finans, hukuk, birim, teknoloji, kelime` → `abbreviation, organization,
         finance, law, unit, technology, word`. Yerleri: `voice/contract/core.py:150`, `ops_api/api/voice_lexicon.py:20`,
         `voice_central_lexicon.domain` CHECK, ön yüz `ops/schemas.ts:106`, `central-lexicon-panel.tsx`.
-      - **Göç N (ekle):**
-        - `voice_central_lexicon.domain` CHECK eski + yeni kümeyi kabul eder;
-        - veri `UPDATE … SET domain = CASE …` ile yeni değerlere çevrilir;
-        - `tenant_guardrails.settings` içinde `custom[].kind` `jsonb` güncellemesiyle çevrilir;
-        - downgrade ters eşlemeyi yapar.
-      - Kod yalnızca yeni değeri yazar ve okur. Pydantic `Literal` yalnızca yeni küme; ön yüz aynı commit'te.
-      - **Göç N+1 (kaldır):** CHECK yalnızca yeni kümeyi kabul eder. Ayrı commit, sunucuda N uygulandıktan sonra
-        (adım 13).
-      - Yama / geçiş kodu değildir, çünkü kodda eski değeri okuyan dal yok. Geçiş yalnızca şemada, §7.9'un kendi
-        mekanizması; kaldırma adımı bu planda.
-      - **Test:** göç testi (eski değerli satır → yeni değer, downgrade geri); API testi (yeni değer 200, eski değer
-        422); `test_skills` benzeri sözleşme testleri; ön yüz `central-lexicon-panel.test.tsx` ve koruma kuralı paneli
-        yeni değerlerle; `evals` ruff.
-      - **Belge:** docs/02 (CHECK ve JSONB biçimi), docs/03 (`custom.kind`, merkezi sözlük `domain`), değişiklik notu.
-    - **12b — dış `/v1` API'ye ya da model çıktısına değenler (K4; TL kararına bağlı):**
+      - **Göçler, ikisi aynı commit'te ve aynı bakım penceresinde:**
+        - **N (genişlet + dönüştür):** `voice_central_lexicon.domain` CHECK eski + yeni kümeyi kabul eder; veri
+          `UPDATE … SET domain = CASE …` ile çevrilir; `tenant_guardrails.settings` içinde `custom[].kind` `jsonb`
+          güncellemesiyle çevrilir. Downgrade ters eşler.
+        - **N+1 (daralt):** CHECK yalnızca yeni kümeyi kabul eder. Downgrade genişletir.
+      - **§7.9 gerekçesi:** "ekle → dağıt → kaldır" sırasının amacı, göç sırasında ve sonrasında çalışan hiçbir kodun
+        anlamadığı şemayı görmemesi. `update.sh`'nin bugünkü "önce göç, sonra uygulama" düzeninde eski kod göç
+        sırasında çalıştığı için bu sıra gerekiyordu (v2 bulgu 3). Bakım penceresinde eski kod göçten önce durur ve
+        yeni kod göçten sonra başlar; hiçbir an iki sürüm ve iki değer kümesi birlikte yaşamaz. Bu yüzden genişletme,
+        dönüştürme ve daraltma aynı pencerede yapılabilir.
+      - N ile N+1'in ayrı kalması downgrade'i adım adım geri alınabilir yapar. Pencere dışında eski kodun JSONB'ye
+        `"kelime"` yazacağı bir aralık yoktur; bu yüzden JSONB için ayrıca CHECK gerekmez.
+      - Kod yalnızca yeni değeri yazar ve okur; Pydantic `Literal` yalnızca yeni küme; ön yüz aynı commit'te.
+      - Geçiş kodu değildir, çünkü kodda eski değeri okuyan dal yok; §15 kaydı gerekmez.
+      - **Test:** göç testi (eski değerli satır → yeni değer; N+1 sonrası eski değer eklenemez; downgrade iki adımda
+        geri); API testi (yeni değer 200, eski değer 422); ön yüz `central-lexicon-panel.test.tsx` ve koruma kuralı
+        paneli yeni değerlerle; `evals` ruff ve `run_eval.py keyword -n 1` kuru koşu.
+      - **Belge:** docs/02 (CHECK ve JSONB biçimi), docs/03 (`custom.kind`, merkezi sözlük `domain`) ve değişiklik
+        notu.
+    - **12b — dış `/v1` API'ye ya da model çıktısına değenler: DZ6'ya ertelendi (K4, TL kararı).** Envanter DZ6
+      planının girdisidir:
       - Ses kimliği `"varsayilan"`: `voice/contract/core.py:20` `DEFAULT_VOICE`, `catalog/voices/varsayilan.yaml`,
         `studio/contract/definition.py:56,103`, `infra/voice-agent/agent/session.py:73`. Dış API'de
-        `POST /v1/audio/speech` `voice` varsayılanı. Değişmez yayın sürümlerinin tanım JSON'unda da duruyor;
-        `assistant_versions_immutable` tetikleyicisi güncellemeyi reddeder (`0036_assistant_versions.py:58`).
-      - Duygu `olumlu / notr / olumsuz`: `voice_batches` ve `voice_calls` CHECK; dış API `/v1/audio/batches`
-        `BatchItem.sentiment`; portal `weekly` alan adları ve `?sentiment=`. Model çıktısının JSON şema enum'u
-        (`voice/domain/call_analysis.py:61`, `batches.py:79`).
-      - Kontrol sonucu `uydu / uymadi / gecersiz`: `voice/contract/calls.py:17`, `voice_calls.checklist` JSONB,
+        `POST /v1/audio/speech` `voice` varsayılanı. Değişmez sürümlerin tanım JSON'unda da duruyor ve
+        `assistant_versions_immutable` tetikleyicisi güncellemeyi reddeder.
+      - Duygu `olumlu / notr / olumsuz`: `voice_batches` / `voice_calls` CHECK, `/v1/audio/batches`
+        `BatchItem.sentiment`, portal `weekly` alanları ve `?sentiment=`. Model çıktısı enum'u
+        (`call_analysis.py:61`, `batches.py:79`).
+      - Kontrol sonucu `uydu / uymadi / gecersiz`: `voice/contract/calls.py:17`, `voice_calls.checklist`,
         `?check_result=`; model çıktısı enum'u.
-      - TL "DZ5'te" derse aynı §7.9 deseni uygulanır, ek olarak üç iş gerekir: dış API için kullanımdan kaldırma
-        süresi (anayasada dış API değer değişikliği politikası yok, §17 adayı); değişmez sürümlerde tanım değeri
-        (tetikleyici); enum değişiminin analiz kalitesine etkisinin ölçümü (ai-quality, sunucuda güçlü modelle).
-        **Öneri: ayrı plan + TL onaylı erteleme kaydı** (`docs/denetim/`).
-
-13. **Kaldırma göçü (12a, N+1).** Sunucu güncellemesinde göç N uygulanıp portal ve ops yeni değerlerle çalıştıktan
-    sonra yazılır. CHECK daraltma, downgrade genişletme. **Test:** göç testi; eski değer eklenemez. Bu adım bitene
-    kadar plan açık kalır; plan sonu raporunda izlenir.
+      - DZ5'teki `lib/voice.ts` `DEFAULT_VOICE` bugünkü değeriyle kalır.
 
 ## Doğrulama
 
@@ -387,20 +455,23 @@ Yeni bağımlılık: yalnızca `@tanstack/react-table` **9.3.1** (TL 2026-11-22 
   `npx tsc -b --noEmit`, `npx eslint src` (**`--quiet` olmadan**, sıfır uyarı), `npx vitest run`
   (`architecture.test.ts` ve DZ2 taban listeleri dahil; liste yalnızca kısalır).
 - Görsel adımlarda (0, 2, 3, 7, 9, 10, 11) tarayıcıda ekran görüntüsü ve temiz konsol.
-- Backend dokunan adımlarda (1, 5, 12, 13): `uv run ruff check . ../evals`, `API_SECRETS_KEY= uv run pytest -q`
-  (pipefail), `npm run gen:api` + `test_openapi_contract`.
+- Backend dokunan adımlarda (1, 5, 12): `uv run ruff check . ../evals`, `API_SECRETS_KEY= uv run pytest -q`
+  (pipefail), `npm run gen:api` + `test_openapi_contract`. 12a-1'de ayrıca `bash -n infra/host/update.sh` ve
+  `test_update_plan.py`.
+- Sunucu: 12a-2'yi içeren güncelleme bakım penceresiyle çalışır (işaret dosyası); TL'nin sunucu güncellemesi.
 - Teslimde denetmen teslim kapısı. E2E yalnızca TL isterse (K5).
 
-## K. TL kararı bekleyen (öneriyle)
+## K. TL kararları (2026-11-22; sürüm 2'de öneriyle sunuldu, Durum satırında karar)
 
-| No | Konu | Seçenekler | Öneri |
-|---|---|---|---|
-| K1 | `components/ui`'deki 18 dosyanın `from "cn"` içe aktarması (shadcn kaydının çıktısı, ölçüldü) yapılandırılmış `cn`'i görmüyor | **A** Vite `resolve.alias` `{ find: /^cn$/, replacement: "src/lib/utils.ts" }` + tsconfig `paths` `cn`. `lib/utils.ts` `cn/config`'i içe aktarır (eşleşmez, döngü yok). ui dosyaları shadcn çıktısı olarak kalır, ileride `shadcn add` de doğru birleştirir. Yama değildir, çünkü paketin uzantı noktası (`createCn`) ve paketleyicinin modül eşleme mekanizması kullanılır; kod yazılmaz. **B** ui bileşenine font-size tokeni `className` ile geçmez, varyant kullanılır; mimari testle. **C** tokenler `text-(length:--text-label)` sözdizimiyle yazılır: varsayılan `cn` font-size sayar (ölçtüm), `createCn` gerekmez | **A** (B denetlenmesi zor; C 329 yerde okunurluğu düşürür) |
-| K2 | Sağlık eşiklerinin sınıfı (§7.10) ve çelişen değerler | ürün sabiti (`lib/health-thresholds.ts`, docs/10'da tablo) ya da kısıt (`limits.toml` + `/tenants/me`, backend kapsamı büyür) | **Ürün sabiti.** Kurumdan kuruma değişmesi istenmedi; renk eşiği. Tek değerler: bütçe uyarısı 0,8; kapasite uyarı 0,7, kritik 0,9 (kokpit) ve panel kartı da bunu kullanır |
-| K3 | ANAYASA §4.1 `lib/` satırı (yeni `storage`, `dates`, `download`, `query-timing`, `health-thresholds`, `utils`, ortak veri klasörleri) | satır örnek liste sayılır, anayasa değişmez, docs/10 › Yığın'da listelenir; ya da satır güncellenir (anayasa değişikliği → ADR, DZ2'nin ADR-094'üyle birlikte) | **Örnek liste, ADR yok.** Satır kuralı değil düzeni tarif ediyor; kural maddeleri (1–8) değişmiyor |
-| K4 | 12b: ses kimliği `varsayilan`, duygu ve kontrol sonucu değerleri | DZ5'te §7.9 deseniyle; ya da ayrı plan + TL onaylı erteleme kaydı | **Ayrı plan + erteleme kaydı.** Dış API sözleşmesi, değişmez sürümler ve model çıktısı ölçümü DZ5'in ön yüz düzeni amacından büyük |
-| K5 | Adım 11'de değişen e2e dosyaları (`embed.spec.ts`, `support.ts` › `signInInvited`) | koşulmaz; ya da `embed.spec.ts` + `four-eyes.spec.ts` (`signInInvited` kullanan) koşulur | **İki spec koşulsun** (yalnızca bunlar; tam takım değil) |
-| K6 | DZ2 C'ye form cırcır kuralı (denetmen önerisi 2): "`<form>` taşıyan dosya `useForm` kullanır; izin listesi = adım 8'in kapsam dışı üçlüsü" | DZ2'ye eklenir; ya da eklenmez | **Eklensin.** DZ2 planına not; adım 8 sonrası taban listesi yalnızca üçlü |
+| No | Konu | Karar |
+|---|---|---|
+| K1 | `"cn"` içe aktarmasının yapılandırılmış `cn`'e gitmesi | **A + yol (b):** Vite `resolve.alias` (`/^cn$/`) + tsconfig `paths` `"cn"` → `src/lib/utils.ts`; her yer `from "cn"`; `@/lib/utils`'ten içe aktaran 4 dosya `"cn"`e döner (adım 0). Reddedilenler: B (ui bileşenine `className` ile token geçmeme; denetlenmesi zor), C (`text-(length:--text-label)`; 329 yerde okunurluk) |
+| K2 | Sağlık eşiklerinin sınıfı ve değerleri | Ürün sabiti, `lib/health-thresholds.ts`, docs/10'da tablo. Bütçe uyarısı 0,8; kapasite uyarı 0,7, kritik 0,9 |
+| K3 | ANAYASA §4.1 `lib/` satırı | Örnek liste; anayasa değişmez, ADR yok; yeni dosyalar docs/10 › Yığın'da |
+| K4 | Dış API'ye ya da model çıktısına değen Türkçe değerler (12b) | DZ6 ayrı plan; bu dalgada ertelendiği kayıtlı |
+| K5 | Değişen e2e dosyaları | Yalnızca `embed.spec.ts` ve `four-eyes.spec.ts` koşulur |
+| K6 | DZ2 C form cırcır kuralı | Eklendi. Kural yalnızca `<form` öğesini sayar ("`<form` taşıyan dosya `useForm` kullanır"). Ölçüm (2026-11-22): bugün 14 dosya; adım 8 sonrası taban **3**: `search-panel.tsx`, `record-panel.tsx`, `chat-conversation.tsx`. `onSubmit=` prop'u geçiren 4 dosya `<form` taşımadığı için kural dışı. Üçünün alt formu zaten `useForm`'lu, `action-edit.tsx`'teki `ActionEdit` adım 8'de forma geçer |
+| 12a | Göç sırası | Bakım penceresi (adım 12a-1); geçiş kodu yok; N ve N+1 aynı pencerede |
 
 ## Bulgu → plan maddesi izleme tablosu
 
@@ -418,6 +489,16 @@ Yeni bağımlılık: yalnızca `@tanstack/react-table` **9.3.1** (TL 2026-11-22 
 | Öneri: `useWatch` | Adım 8 |
 | Öneri: DZ2 form cırcır kuralı | K6 |
 | Öneri: Ctrl/⌘+K tarayıcı denemesi | Adım 11 kısayol maddesi |
+
+| Denetmen kaydı (2026-11-22-dz5-v2-tasarim) | Plan maddesi |
+|---|---|
+| 1 DZ5 adım 0 ile DZ2 C1 `cn` yönü zıt | TL kararı yol (b): adım 0 (b) her yer `from "cn"`, takma ad tek giriş, 4 dosya `"cn"`e döner; "Sıra ve çakışma" DZ2 kuralı; K1. DZ2 metni ve §15.12 atfı koordinatörce DZ2'de düzeltilir |
+| 2 Form tabanında sınıflanmamış 4 dosya; K6 sayısı | Adım 8 "`onSubmit=` prop'u geçiren 4 dosya" (3'ü alt formda `useForm`'lu; `ActionEdit` forma geçer, `ActionNote` kapsam dışı); K6 gerçek sayıyla (14 → 3, kural `<form` öğesini sayar) |
+| 3 12a göç sırası §7.9'u karşılamıyor | TL kararı bakım penceresi: adım 12a-1 (`maintenance-required` işareti, `affected.py` `PLAN_MAINTENANCE`, `update.sh` sırası, DZ4 boşaltmasıyla birlikte, docs/08 / docs/16), 12a-2 §7.9 gerekçesi; eski adım 13 (ayrı sürümde N+1) kalktı |
+| 4 `TaskStepOut` `auto` alanı | Adım 5: `auto: bool = False`; sohbet tarafında `ChatStep` / `chat_io.step_out` `auto` taşımıyor, `ChatStepOut` değişmez; test `step_out()` anahtarlarını ölçer |
+| 5 `lib/chat/hooks.ts:65` `yeni-` | Adım 7 koşu anahtarları → `new-${Date.now()}` |
+| Öneri: "K. TL kararları" başlığı | K bölümü başlığı ve içeriği karar olarak |
+| Öneri: `run_eval.py:320` ve README | Adım 12a-2 (sınıflandırıcı adı `keyword`, `infra/Makefile:200`, `evals/guardrails/README.md`) |
 
 Ek bulgu (bu sürümde ölçüldü): `lib/account-link/api.ts:5` `RESULT_KEYS = ["hesap","kod"]` backend'in yazdığı
 `account` / `code` ile uyuşmuyor; dönüş sorgusu temizlenmiyor. Adım 7'de düzelir, backend değişmez.
