@@ -3,7 +3,8 @@ import asyncio
 import json
 import uuid
 from dataclasses import replace
-from datetime import datetime
+from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -14,14 +15,17 @@ from modules.harness.domain import assistant as assistants
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import Completion, Stream
 from modules.harness.ports import DocumentInfo, DocumentText, SearchHit, StoredAssistant
-from modules.harness.services.agent_runner import ISTANBUL, AgentRunner, ConcurrencyGate
+from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.harness.services.tool_middleware import STEP_RESULT_PREVIEW
 from modules.studio.contract import Definition
+from tests.contracts.platform.fakes import FakeTenantTimezones
 
 TENANT = uuid.uuid4()
 CALLER = CallerKey(key="sk-acme", tenant_id=TENANT, alias="acme", team_id="t", user_groups=("ik",))
 COL = uuid.uuid4()
 DOC = uuid.uuid4()
+
+ISTANBUL = ZoneInfo("Europe/Istanbul")                 # kurulum varsayılanı (DZ3 A5: kurumun dilimi)
 
 
 @pytest.fixture(autouse=True)
@@ -755,6 +759,13 @@ async def test_run_record_carries_portal_member_and_monthly_budget_blocks_new_ru
     await runner(1000).handle(member, body())
     assert log.records[-1][1].user_subject == "u-ayse" and tokens.calls[-1][0] == "u-ayse"
     assert tokens.calls[-1][1] == datetime(2026, 11, 1, tzinfo=ISTANBUL)               # ay başı, İstanbul
+    tokyo = AgentRunner(ScriptedModel(answer("Tamam.")), Limits(user_monthly_tokens=1000), Search(), Library(),
+                        ConcurrencyGate(), Store(), run_log=log, user_tokens=tokens, zones=FakeTenantTimezones(
+                            {CALLER.tenant_id: "Asia/Tokyo"}),
+                        now=lambda: datetime(2026, 10, 31, 20, 0, tzinfo=UTC), model_context=lambda role: 16384)
+    await tokyo.handle(member, body())                       # DZ3 A5: Tokyo'da 1 Kasım 05:00 → kasım dönemi
+    assert tokens.calls[-1][1] == datetime(2026, 11, 1, tzinfo=ZoneInfo("Asia/Tokyo"))
+    tokens.calls.pop()
     await runner(1000).handle(CALLER, body())                                          # API: kişi yok, denetim yok
     assert log.records[-1][1].user_subject is None and len(tokens.calls) == 1
     with pytest.raises(AppError) as e:

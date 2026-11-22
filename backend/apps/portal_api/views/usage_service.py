@@ -27,13 +27,12 @@ from modules.platform.contract import (
 )
 from modules.platform.ports import ApiKeyGateway, UsageSource
 
-ISTANBUL = ZoneInfo("Europe/Istanbul")
 USERS_MAX = 500                  # kişi kırılımında en çok satır (en çok kullananlar)
 
 
-def month_start(today: date) -> datetime:
-    """Kişi bütçesinin dönemi: Europe/Istanbul takvim ayı (harness'ın denetimiyle aynı)."""
-    return datetime.combine(today.replace(day=1), time.min, ISTANBUL)
+def month_start(today: date, timezone: str) -> datetime:
+    """Kişi bütçesinin dönemi: kurumun saat dilimindeki takvim ayı (harness'ın denetimiyle aynı; DZ3 A5)."""
+    return datetime.combine(today.replace(day=1), time.min, ZoneInfo(timezone))
 
 
 def assistant_tag(tenant_id, slug: str) -> str:
@@ -90,7 +89,7 @@ class UsageService:
         start, end = clean_range(start, end, today)
         async with self._scope(actor.tenant_id) as uow:
             rows = await uow.runs.users(start, end, USERS_MAX)
-            month = await uow.runs.tokens_since(month_start(today))
+            month = await uow.runs.tokens_since(month_start(today, await uow.tenants.timezone()))
             members = {u.subject: u for u in await uow.users.list()}
             limits = await uow.effective_limits()
             team = await uow.tenants.litellm_team()
@@ -116,6 +115,6 @@ class UsageService:
         async with self._scope(actor.tenant_id) as uow:
             limits = await uow.effective_limits()
             limit = limits[Limit.USER_MONTHLY_TOKENS]
-            used = (await uow.runs.tokens_since(month_start(today), actor.subject)).get(actor.subject, 0) \
-                if limit > 0 else 0
+            used = (await uow.runs.tokens_since(month_start(today, await uow.tenants.timezone()),
+                                                actor.subject)).get(actor.subject, 0) if limit > 0 else 0
         return {"month_tokens": used, "monthly_tokens": limit, "warn_pct": limits[Limit.USER_BUDGET_WARN_PCT]}

@@ -112,7 +112,7 @@ class UserUsageOut(BaseModel):
     errors: int
     assistants: int
     last_at: datetime | None = None
-    month_tokens: int               # bu takvim ayı (Europe/Istanbul): bütçe çubuğu
+    month_tokens: int               # bu takvim ayı (kurumun saat dilimi): bütçe çubuğu
 
 
 class UsersUsageOut(BaseModel):
@@ -230,7 +230,7 @@ class RunDetailOut(RunSummaryOut):
 
 
 class ActivityCellOut(BaseModel):
-    dow: int                        # 1 Pazartesi – 7 Pazar (Europe/Istanbul)
+    dow: int                        # 1 Pazartesi – 7 Pazar (kurumun saat dilimi)
     hour: int                       # 0–23
     runs: int
 

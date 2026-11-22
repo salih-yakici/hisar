@@ -62,6 +62,16 @@ class TenantMeOut(TenantOut):
     limits: TenantLimitsOut
     question_insights: bool = False   # soru konuları açık (ADR-033): sohbette çalışana bilgi notu
     general_assistant: bool = True    # genel asistan açık (ADR-037): Sohbet ekranında seçilebilir
+    timezone: str = Field(description="Kurumun saat dilimi (IANA); ayarlanmamışsa kurulum varsayılanı (DZ3 A5)")
+
+
+class TimezoneIn(BaseModel):
+    timezone: str | None = Field(default=None, max_length=64,
+                                 description="IANA adı (Bölge/Şehir); boş → kurulum varsayılanı")
+
+
+class TimezoneOut(BaseModel):
+    timezone: str
 
 
 class UserOut(BaseModel):

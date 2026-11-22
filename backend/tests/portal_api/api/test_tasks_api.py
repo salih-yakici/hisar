@@ -8,6 +8,7 @@ import pytest
 from prometheus_client import REGISTRY
 
 from apps.portal_api import dependencies as deps
+from hisar_core.config import get_settings
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.permissions import permissions_for_role
@@ -43,7 +44,8 @@ async def test_create_schedules_and_audits(client, idp, world, scheduler):
     t, _, task = await _task(client, world, idp, scheduler)
     tid = uuid.UUID(task["id"])
     assert task["enabled"] and task["owner_subject"] == "u-acme" and task["notify"] == "failure" and task["mine"]
-    assert scheduler.schedules[tid] == {"tenant": t.id, "cron": "30 8 * * 1-5", "status": "ACTIVE"}
+    assert scheduler.schedules[tid] == {"tenant": t.id, "cron": "30 8 * * 1-5", "status": "ACTIVE",
+                                        "timezone": get_settings().default_timezone}     # kurumun dilimi (DZ3 A5)
     assert any(a == "task.created" for tid_, a, _, _ in world.audit if tid_ == t.id)
 
 

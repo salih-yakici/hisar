@@ -45,6 +45,16 @@ class TaskFire:
                  runs: TaskRunStarter) -> None:
         self._scope, self._scheduler, self._task_key, self._runs = scope, scheduler, task_key, runs
 
+    async def reschedule(self, tenant_id: UUID) -> int:
+        """Kurumun saat dilimi değişti (DZ3 A5, `platform.tenant_timezone_changed`): bütün görevlerin cron kaydı yeni
+        dilimle yeniden kurulur, durdurulmuş görev durdurulmuş kalır. İdempotent (her seferinde güncel dilim)."""
+        async with self._scope(tenant_id) as uow:
+            timezone = await uow.tenants.timezone()
+            tasks = await uow.tasks.all()
+        for task in tasks:
+            await self._scheduler.replace(tenant_id, task.id, task.cron, task.enabled, timezone)
+        return len(tasks)
+
     async def fire(self, tenant_id: UUID, task_id: UUID, level: int | None = None,  # noqa: C901 DZ2 taban (ADR-094)
                    event_id: UUID | None = None) -> str:
         """Sonuç: started | paused | skipped | missing (iş akışı adımının dönüşü; içerik yok). `level`: tek seferlik
@@ -59,7 +69,7 @@ class TaskFire:
             limits = await uow.effective_limits()
             if limits[Limit.TASKS_PER_TENANT] == 0:
                 return await self._pause(uow, task, "Otonom görevler bu kurumda kapalı", "disabled")
-            if await uow.tasks.runs_today() >= limits[Limit.TASK_RUNS_PER_DAY]:
+            if await uow.tasks.runs_today(await uow.tenants.timezone()) >= limits[Limit.TASK_RUNS_PER_DAY]:
                 log.warning("task.daily_limit")
                 return "skipped"                    # yarın yeniden; görev durmaz
             failures = limits[Limit.TASK_FAILURES_TO_PAUSE]     # kurum değeri; platform aralığı 1–5

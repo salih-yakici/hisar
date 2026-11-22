@@ -238,5 +238,6 @@
   "Üst üste {{count}} hata; {{left}} hata daha olursa görev durur._other": "{{count}} failures in a row; {{left}} more and the task stops.",
   "Görev kendiliğinden durdu: {{reason}}": "The task stopped on its own: {{reason}}",
   "Son hata: {{text}}": "Last error: {{text}}",
-  "Sorunu çözdüm, yeniden dene": "I fixed it, try again"
+  "Sorunu çözdüm, yeniden dene": "I fixed it, try again",
+  "Kurumun saat diliminde ({{zone}})": "In the organization's time zone ({{zone}})"
 }

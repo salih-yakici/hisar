@@ -76,7 +76,9 @@ venvPath = "."
 venv = ".venv"
 typeCheckingMode = "standard"
 strict = ["hisar_core/vault_files.py", "modules/harness/domain/gate.py", "modules/harness/services/gate_lease.py",
-          "modules/connections/services/provisioning.py", "modules/connections/workflows/provision.py"]
+          "modules/connections/services/provisioning.py", "modules/connections/workflows/provision.py",
+          "modules/platform/domain/timezones.py", "modules/platform/adapters/pg_tenant_timezones.py",
+          "modules/harness/services/tenant_clock.py"]
 reportUnnecessaryTypeIgnoreComment = "error"
 
 [tool.ruff]

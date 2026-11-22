@@ -4,6 +4,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from hisar_core.config import get_settings
 from hisar_core.errors import AppError
 from modules.platform.contract import Tenant, TenantStatus
 from modules.platform.domain.tenant import rejected_slug
@@ -59,6 +60,16 @@ class PgTenantRepository:
     async def set_litellm_team(self, team_id: str) -> None:
         await self._s.execute(text("UPDATE tenants SET litellm_team_id = :m WHERE id = :t"),
                               {"t": self._tenant_id, "m": team_id})
+
+    async def timezone(self) -> str:
+        """Kurumun dilimi; boşsa kurulum varsayılanı (`Settings.default_timezone`)."""
+        stored = (await self._s.execute(text("SELECT timezone FROM tenants WHERE id = :t"),
+                                        {"t": self._tenant_id})).scalar_one_or_none()
+        return stored or get_settings().default_timezone
+
+    async def set_timezone(self, name: str | None) -> None:
+        await self._s.execute(text("UPDATE tenants SET timezone = :z WHERE id = :t"),
+                              {"t": self._tenant_id, "z": name})
 
     async def litellm_team(self) -> str | None:
         return (await self._s.execute(

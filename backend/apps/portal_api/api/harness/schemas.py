@@ -46,7 +46,8 @@ class TaskIn(BaseModel):
     name: str = Field(min_length=2, max_length=80)
     assistant_id: UUID
     instructions: str = Field(min_length=1, max_length=4000)
-    cron: str = Field(min_length=9, max_length=100, description="5 alanlı cron, Europe/Istanbul; en sık saatte bir")
+    cron: str = Field(min_length=9, max_length=100,
+                      description="5 alanlı cron, kurumun saat diliminde (GET /tenants/me); en sık saatte bir")
     notify: Literal["none", "failure", "always"] = "failure"
     level: Literal[0, 1, 2, 3, 4] = 0  # 0 salt okunur · 1 taslak · 2 onaylı · 3–4 yalnızca mevcut kademeyi korumak için
     email_result: bool = False         # TB3: tamamlanan koşunun cevabı (maskeli) sahibine e-postayla; kurum açmalı

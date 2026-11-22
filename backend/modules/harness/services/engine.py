@@ -10,7 +10,6 @@ import json
 import logging
 import uuid
 from collections.abc import Awaitable, Callable
-from datetime import datetime
 from functools import partial
 from typing import Any
 
@@ -37,7 +36,7 @@ from modules.harness.domain.context import (
 )
 from modules.harness.domain.decision import Decision as ApprovalDecision
 from modules.harness.domain.policy import Decision
-from modules.harness.domain.prompt import VOICE_HINT, Connection, Environment, HarnessPrompt, compose
+from modules.harness.domain.prompt import VOICE_HINT, Connection, Environment, HarnessPrompt, TenantClock, compose
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.run_trail import RUN_KEY, SEALED_KEY, THREAD_KEY, seal_step
 from modules.harness.domain.subtask import SUB_TASK_STEP, SUB_TASK_TOOL, SharedSessions
@@ -102,7 +101,7 @@ class AgentEngine:
                  store: AssistantCatalog, resolver: AssistantResolver, setup: ToolSetup,
                  mcp_directory: ToolCatalog | None, mcp_tools: McpTools | None, pending: PendingActions | None,
                  checkpoints: Callable[[uuid.UUID], Awaitable[Any]] | None, harness: HarnessPrompt | None,
-                 now: Callable[[], datetime], model_name: Callable[[str], str], model_context: Callable[[str], int],
+                 clock: TenantClock, model_name: Callable[[str], str], model_context: Callable[[str], int],
                  model_fallback: Callable[[str], str | None], calculator: Calculator | None,
                  autonomy: TaskAutonomy | None = None,
                  stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None, members: Any = None,
@@ -113,7 +112,7 @@ class AgentEngine:
         self._models, self._limits, self._search, self._library = models, limits, search, library
         self._store, self._resolver, self._setup = store, resolver, setup
         self._mcp_directory, self._mcp_tools, self._pending = mcp_directory, mcp_tools, pending
-        self._checkpoints, self._harness, self._now = checkpoints, harness, now
+        self._checkpoints, self._harness, self._clock = checkpoints, harness, clock
         self._model_name, self._model_context, self._model_fallback = model_name, model_context, model_fallback
         self._wait_phrases = wait_phrases
         self._calculator, self._autonomy, self._stores = calculator, autonomy, stores
@@ -133,6 +132,7 @@ class AgentEngine:
         thread'inde, LangGraph ad alanlarıyla; kendi thread'i ve checkpointer'ı yoktur. `sink`: akış olayları.
         `shared`, `response_format`: alt görev kökün oturumlarını kullanır, tipli sonuç (AM3)."""
         caller, channel, tenant = ctx.caller, ctx.channel, ctx.caller.tenant_id
+        timezone, now = await self._clock(tenant)          # kurumun dilimi ve saati (DZ3 A5)
         # Tur sınırı: asistanın kendi değeri (sihirbaz › Davranış, TB1.3), kurum kısıtı tavan
         max_turns = min(assistant.max_tool_calls, await self._limits.get(tenant, Limit.AGENT_MAX_TURNS))
         timeout_s = await self._limits.get(tenant, Limit.TOOL_CALL_TIMEOUT_S)
@@ -171,7 +171,7 @@ class AgentEngine:
         plan_on = assistant.planning and depth == 0
         # Katmanlı talimat (docs/19 §3.1): platform kuralları > kurum talimatı > asistanın görevi > ortam
         env = Environment(
-            today=self._now().date(), channel=channel,
+            today=now().date(), channel=channel, timezone=timezone,
             connections=tuple(dict.fromkeys(Connection(b.connection, b.context) for b in mcp.values())),
             write_tools=tuple(b.tool for b in mcp.values() if b.write and write == "approve"),
             # Onaylı yazma açık ama bu kanalda yazma aracı yok: model nerede yapılabildiğini söylesin (ADR-040)
@@ -301,7 +301,7 @@ class AgentEngine:
                                      on_response=partial(add_usage, result),
                                      retries=await self._limits.get(tenant, Limit.AGENT_EMPTY_RETRIES),
                                      fallback=fallback, on_event=partial(trace_event, result),
-                                     proposed=lambda: result.pending_action is not None, now=self._now)
+                                     proposed=lambda: result.pending_action is not None, now=now)
 
         def execute(name: str, confirmed: bool = False):  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
             async def call(args: dict) -> str:

@@ -59,9 +59,6 @@
   "apps/portal_api/api/platform/sso.py": {
     "x=v.x": 13
   },
-  "apps/portal_api/api/platform/tenants.py": {
-    "x=v.x": 2
-  },
   "apps/portal_api/api/platform/users.py": {
     "x=v.x": 15
   },

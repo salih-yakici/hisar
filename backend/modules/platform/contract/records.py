@@ -106,3 +106,24 @@ class TenantAccount(Protocol):
     async def get(self) -> Tenant | None: ...
 
     async def litellm_team(self) -> str | None: ...
+
+    async def timezone(self) -> str:
+        """Kurumun saat dilimi (IANA adı); ayarlanmamışsa kurulum varsayılanı (DZ3 A5). Görev zamanlaması, günlük
+        kota, aylık bütçe, analitik gün / saat ve gece penceresi bununla hesaplanır."""
+        ...
+
+
+@dataclass(frozen=True)
+class TenantTimezoneChanged:
+    """Kurumun saat dilimi değişti (DZ3 A5). Tüketici: harness (görevlerin DBOS cron kayıtları yeni dilimle yeniden
+    kurulur). Yalnızca kimlik; anahtarda değişiklik kimliği (her değişiklik ayrı iş, hepsi o anki dilimi yazar)."""
+    NAME: ClassVar[str] = "platform.tenant_timezone_changed"
+    tenant_id: UUID
+    change_id: str
+
+    @property
+    def key(self) -> str:
+        return f"{self.tenant_id}:{self.change_id}"
+
+    def args(self) -> tuple[str, ...]:
+        return (str(self.tenant_id),)

@@ -30,6 +30,15 @@ class TenantLimits(Protocol):
     async def effective(self, tenant_id: UUID) -> Mapping[Limit, int]: ...
 
 
+class TenantTimezones(Protocol):
+    """Kurumun saat dilimi, kurum işlemi dışından (DZ3 A5): ajan koşusu (bugün, aylık bütçe), toplu işin gece
+    penceresi. İşlem içinde aynı değer `TenantAccount.timezone()`."""
+
+    async def timezone(self, tenant_id: UUID) -> str:
+        """IANA adı; kurum ayarlamamışsa kurulum varsayılanı."""
+        ...
+
+
 class TenantGuard(Protocol):
     async def binding(self, tenant_id: UUID) -> tuple[str, str | None] | None:
         """(durum, litellm_team_id) ya da kiracı yoksa None."""

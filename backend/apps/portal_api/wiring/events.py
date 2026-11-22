@@ -7,9 +7,10 @@ from modules.connections.contract import ON_USER_REMOVED as CONNECTIONS_ON_USER_
 from modules.conversations.contract import ON_ASSISTANT_DELETED as CONVERSATIONS_ON_ASSISTANT_DELETED
 from modules.conversations.contract import ON_COLLECTION_DELETED as CONVERSATIONS_ON_COLLECTION_DELETED
 from modules.evaluation.contract import ON_ASSISTANT_DELETED as EVALUATION_ON_ASSISTANT_DELETED
+from modules.harness.contract import ON_TENANT_TIMEZONE_CHANGED as HARNESS_ON_TENANT_TIMEZONE_CHANGED
 from modules.knowledge.contract import CollectionDeleted
 from modules.marketplace.contract import InstallationRemoved
-from modules.platform.contract import UserRemoved
+from modules.platform.contract import TenantTimezoneChanged, UserRemoved
 from modules.studio.contract import ON_COLLECTION_DELETED as STUDIO_ON_COLLECTION_DELETED
 from modules.studio.contract import AssistantDeleted, AssistantSlugRetired
 
@@ -25,4 +26,6 @@ EVENT_SUBSCRIPTIONS = (
     Subscription(AssistantSlugRetired.NAME, "hisar-runs", "harness-events", "harness.on_assistant_slug_retired"),
     # Kurulum kaldırma (MP adım 4b): tüketici harness, runs-worker'da (modules.harness.ports ile aynı adlar)
     Subscription(InstallationRemoved.NAME, "hisar-runs", "harness-events", "harness.on_installation_removed"),
+    # Kurumun saat dilimi (DZ3 A5): görevlerin cron kayıtları portal-api'de (görev zamanlayıcısı orada)
+    Subscription(TenantTimezoneChanged.NAME, PORTAL_APP, EVENTS_QUEUE, HARNESS_ON_TENANT_TIMEZONE_CHANGED),
 )

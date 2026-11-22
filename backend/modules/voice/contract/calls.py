@@ -19,7 +19,7 @@ CHECK_RESULTS = ("uydu", "uymadi", "gecersiz")
 
 @dataclass(frozen=True)
 class CallFilter:
-    start: date                                # gün sınırları Europe/Istanbul
+    start: date                                # gün sınırları kurumun saat diliminde (DZ3 A5)
     end: date
     assistant: str | None = None               # asistanın kısa adı
     end_reason: str | None = None
@@ -87,7 +87,7 @@ class CallDay:
 
 @dataclass(frozen=True)
 class CallWeek:
-    week: date                                 # haftanın pazartesisi (Europe/Istanbul)
+    week: date                                 # haftanın pazartesisi (kurumun saat diliminde)
     olumlu: int
     notr: int
     olumsuz: int
@@ -141,9 +141,13 @@ class CallStatsView:
 class CallInsights(Protocol):
     """Kurumun sesli görüşmeleri (RLS). Ayrıntıyı okumak denetim kaydı yazar (`voice.call_viewed`, kim)."""
 
-    async def list(self, tenant_id: UUID, f: CallFilter) -> tuple[list[CallRow], int]: ...
+    async def list(self, tenant_id: UUID, f: CallFilter, timezone: str) -> tuple[list[CallRow], int]:
+        """`timezone`: kurumun saat dilimi (IANA; platform `TenantAccount.timezone`) — gün sınırları onunla."""
+        ...
 
     async def get(self, tenant_id: UUID, call_id: UUID, viewer: str) -> CallDetail | None: ...
 
-    async def stats(self, tenant_id: UUID, start: date, end: date, assistant: str | None = None,
-                    check_item: str | None = None, check_result: str | None = None) -> CallStatsView: ...
+    async def stats(self, tenant_id: UUID, start: date, end: date, timezone: str, assistant: str | None = None,
+                    check_item: str | None = None, check_result: str | None = None) -> CallStatsView:
+        """Günler ve haftalar kurumun saat diliminde (`timezone`, DZ3 A5)."""
+        ...

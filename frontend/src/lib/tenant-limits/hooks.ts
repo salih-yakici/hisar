@@ -21,3 +21,8 @@ export function useGroupLimits(): GroupLimits {
   const tenant = useQuery(tenantQueryOptions)
   return groupLimitsOf(tenant.data?.limits)
 }
+
+/** Kurumun saat dilimi (DZ3 A5; IANA adı, /tenants/me): görev saatleri bu dilimle. Yüklenene kadar undefined. */
+export function useTenantTimezone(): string | undefined {
+  return useQuery(tenantQueryOptions).data?.timezone
+}

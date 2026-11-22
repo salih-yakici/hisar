@@ -23,7 +23,7 @@ async def test_task_history_and_counts(app_engine, tenants):
                                             now() + make_interval(secs => :i + 1))"""),
                             {"t": acme, "st": status, "task": task.id, "o": out, "i": i})
         assert sorted(await repo.recent_statuses(task.id, 3)) == ["error", "success"]      # açılıştan beri
-        assert await repo.runs_today() == 2
+        assert await repo.runs_today("Europe/Istanbul") == 2
         history = await repo.history(task.id, 10)
         done = next(r for r in history if r.status == "completed")
         assert done.answer == "3 açık kart" and done.steps == 2

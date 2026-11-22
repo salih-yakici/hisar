@@ -12,6 +12,7 @@ import {
   saveGeneralAssistant,
   savePublishRules,
   saveSso,
+  saveTimezone,
   setQuestionInsights,
   setSsoEnabled,
   ssoQueryOptions,
@@ -25,6 +26,15 @@ import type { Sso } from "../types"
 
 export function useTenant() {
   return useQuery(tenantQueryOptions)
+}
+
+/** Saat dilimi değişince kurum bilgisi tazelenir (görev formu dilimi oradan okur). */
+export function useSaveTimezone() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: saveTimezone,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: tenantQueryOptions.queryKey }),
+  })
 }
 
 export function useQuestionInsights(enabled = true) {

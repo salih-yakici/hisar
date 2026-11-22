@@ -411,7 +411,7 @@ class _FakeTasks:
         since = self._w.__dict__.get("task_reset_at", {}).get(task_id, 0)
         return [r["status"] for r in reversed(self._runs(task_id)[since:])][:n]
 
-    async def runs_today(self):
+    async def runs_today(self, timezone):
         return len(self._runs())
 
     async def set_trigger(self, task_id, secret_enc, url_hash):
@@ -520,13 +520,14 @@ class FakeTaskScheduler:
         self.triggered: list = []
         self.broken = False
 
-    async def create(self, tenant_id, task_id, cron):
+    async def create(self, tenant_id, task_id, cron, timezone):
         if self.broken:
             raise AppError("task_schedule_invalid", 422, "x")
-        self.schedules[task_id] = {"tenant": tenant_id, "cron": cron, "status": "ACTIVE"}
+        self.schedules[task_id] = {"tenant": tenant_id, "cron": cron, "status": "ACTIVE", "timezone": timezone}
 
-    async def replace(self, tenant_id, task_id, cron, enabled):
-        self.schedules[task_id] = {"tenant": tenant_id, "cron": cron, "status": "ACTIVE" if enabled else "PAUSED"}
+    async def replace(self, tenant_id, task_id, cron, enabled, timezone):
+        self.schedules[task_id] = {"tenant": tenant_id, "cron": cron, "status": "ACTIVE" if enabled else "PAUSED",
+                                   "timezone": timezone}
 
     async def pause(self, task_id):
         self.schedules[task_id]["status"] = "PAUSED"
@@ -598,7 +599,7 @@ class _FakeUoW:
                 Limit.INVITES_PER_DAY: 20, Limit.USERS_PER_TENANT: self._w.users_per_tenant,
                 Limit.TENANT_ROLES_MAX: getattr(self._w, "tenant_roles_max", 50),
                 Limit.TENANT_GROUPS_MAX: getattr(self._w, "tenant_groups_max", 200),
-                Limit.ROLE_PERMISSIONS_MAX: getattr(self._w, "role_permissions_max", 58),
+                Limit.ROLE_PERMISSIONS_MAX: getattr(self._w, "role_permissions_max", 59),
                 Limit.GROUP_SSO_VALUES_MAX: getattr(self._w, "group_sso_values_max", 20),
                 Limit.GROUP_SSO_RULES_MAX: getattr(self._w, "group_sso_rules_max", 5),
                 Limit.GROUP_DEPTH_MAX: getattr(self._w, "group_depth_max", 4),
@@ -1259,6 +1260,14 @@ class _FakeTenants:
     async def litellm_team(self) -> str | None:
         return self._w.team_ids.get(self._t)
 
+    # kurumun saat dilimi (DZ3 A5): boşsa kurulum varsayılanı
+    async def timezone(self) -> str:
+        from hisar_core.config import get_settings
+        return self._w.__dict__.get("timezones", {}).get(self._t) or get_settings().default_timezone
+
+    async def set_timezone(self, name: str | None) -> None:
+        self._w.__dict__.setdefault("timezones", {})[self._t] = name
+
 
 class _FakeIdempotency:
     def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
@@ -1359,7 +1368,7 @@ class _FakeRuns:
     async def daily(self, start, end, slug=None):
         return [r for r in self._rows.get("daily", []) if slug is None or r["assistant_slug"] == slug]
 
-    async def activity(self, start, end, slug=None):
+    async def activity(self, start, end, timezone, slug=None):
         return self._rows.get("activity", [])
 
     async def channels_daily(self, start, end, slug=None):

@@ -168,5 +168,10 @@
   "Ses:": "Voice:",
   "Asistan belgelerde ararken ya da bir sisteme bakarken sohbette durum satırı görünür, sesli görüşmede kısa bir ara cümle söylenir. Varsayılanları kendi ifadelerinle değiştirebilirsin.": "While the assistant searches documents or checks a system, a status line appears in chat and a short filler phrase is spoken in voice calls. You can replace the defaults with your own phrases.",
   "Sağlayıcının gruplarını Fabreon gruplarına grup başına eşlersin:": "You map the provider's groups to Fabreon groups per group:",
-  "Ayarlar › Gruplar": "Settings › Groups"
+  "Ayarlar › Gruplar": "Settings › Groups",
+  "Saat dilimi": "Time zone",
+  "Saat dilimi kaydedildi; görevler yeni dilimle yeniden kuruluyor.": "Time zone saved; tasks are being rescheduled in the new zone.",
+  "Görevlerin çalışma saati, günlük görev sınırı, aylık kullanım dönemi ve analitikteki gün ve saat bu dilimle hesaplanır. Değişiklik bir sonraki gün ya da ay başından geçerli olur.": "Task run times, the daily task limit, the monthly usage period and the days and hours in analytics use this zone. Changes take effect from the next day or month boundary.",
+  "Kurumun saat dilimi": "Organization time zone",
+  "Görev saatleri, günlük sınır, aylık kullanım dönemi ve analitik bu dilimle.": "Task times, daily limit, monthly usage period and analytics use this zone."
 }

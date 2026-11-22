@@ -54,12 +54,14 @@ class PgAssistantRunRepository:
              GROUP BY 1, 2 ORDER BY 1, 2"""), self._p(start, end, slug))
         return [dict(r._mapping) for r in rows]
 
-    async def activity(self, start: date, end: date, slug: str | None = None) -> list[dict]:
-        """Haftanın günü × saat (Analitik yoğunluk haritası): dow 1 (Pzt) – 7 (Paz), hour 0–23, Europe/Istanbul."""
+    async def activity(self, start: date, end: date, timezone: str, slug: str | None = None) -> list[dict]:
+        """Haftanın günü × saat (Analitik yoğunluk haritası): dow 1 (Pzt) – 7 (Paz), hour 0–23, kurumun saat
+        diliminde (DZ3 A5)."""
         rows = await self._s.execute(text(f"""
-            SELECT extract(isodow FROM started_at AT TIME ZONE 'Europe/Istanbul')::int AS dow,
-                   extract(hour FROM started_at AT TIME ZONE 'Europe/Istanbul')::int AS hour, count(*) AS runs
-              FROM runs WHERE {_RANGE} GROUP BY 1, 2 ORDER BY 1, 2"""), self._p(start, end, slug))
+            SELECT extract(isodow FROM started_at AT TIME ZONE :tz)::int AS dow,
+                   extract(hour FROM started_at AT TIME ZONE :tz)::int AS hour, count(*) AS runs
+              FROM runs WHERE {_RANGE} GROUP BY 1, 2 ORDER BY 1, 2"""),
+            {**self._p(start, end, slug), "tz": timezone})
         return [dict(r._mapping) for r in rows]
 
     async def channels_daily(self, start: date, end: date, slug: str | None = None) -> list[dict]:

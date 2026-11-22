@@ -232,6 +232,7 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "POST /tasks/{task_id}/trigger": (Perm.TASKS_CREATE,),
     # /tenants/me
     "GET /tenants/me": MEMBER,
+    "PUT /tenants/me/timezone": (Perm.SETTINGS_MANAGE,),
     "GET /tenants/me/agent-settings": (Perm.CHAT_USE,),
     "PUT /tenants/me/agent-settings": (Perm.ASSISTANTS_MANAGE,),
     "GET /tenants/me/general-assistant": (Perm.CHAT_USE,),

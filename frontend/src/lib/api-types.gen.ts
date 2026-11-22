@@ -3371,6 +3371,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenants/me/timezone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Timezone
+         * @description Kurumun saat dilimi (`platform.settings.manage`): görev zamanlaması, günlük görev kotası, aylık bütçe, analitik
+         *     gün / saat ve sesli toplu işin gece penceresi bu dilimle (DZ3 A5).
+         */
+        put: operations["set_timezone_tenants_me_timezone_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenants/me/wait-phrases": {
         parameters: {
             query?: never;
@@ -9238,7 +9259,7 @@ export interface components {
             assistant_id: string;
             /**
              * Cron
-             * @description 5 alanlı cron, Europe/Istanbul; en sık saatte bir
+             * @description 5 alanlı cron, kurumun saat diliminde (GET /tenants/me); en sık saatte bir
              */
             cron: string;
             /**
@@ -9621,6 +9642,11 @@ export interface components {
             /** Slug */
             slug: string;
             status: components["schemas"]["TenantStatus"];
+            /**
+             * Timezone
+             * @description Kurumun saat dilimi (IANA); ayarlanmamışsa kurulum varsayılanı (DZ3 A5)
+             */
+            timezone: string;
         };
         /** TenantOut */
         TenantOut: {
@@ -9685,6 +9711,19 @@ export interface components {
          * @enum {string}
          */
         TenantStatus: "pending_approval" | "provisioning" | "active" | "suspended" | "rejected";
+        /** TimezoneIn */
+        TimezoneIn: {
+            /**
+             * Timezone
+             * @description IANA adı (Bölge/Şehir); boş → kurulum varsayılanı
+             */
+            timezone?: string | null;
+        };
+        /** TimezoneOut */
+        TimezoneOut: {
+            /** Timezone */
+            timezone: string;
+        };
         /** ToolLabelOut */
         ToolLabelOut: {
             act: components["schemas"]["LabelTextOut"];
@@ -17198,6 +17237,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SsoOut"];
+                };
+            };
+        };
+    };
+    set_timezone_tenants_me_timezone_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimezoneIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimezoneOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

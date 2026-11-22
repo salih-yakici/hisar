@@ -83,3 +83,14 @@ class FakeApprovals:
 
     def _mine(self) -> dict[UUID, ChangeRequest]:
         return {i: r for i, (t, r) in self._state["requests"].items() if t == self._t}
+
+
+class FakeTenantTimezones:
+    """`TenantTimezones` (DZ3 A5): kurumun dilimi; ayarlanmamış kurumda kurulum varsayılanı."""
+
+    def __init__(self, zones: Mapping[UUID, str] | None = None) -> None:
+        self.zones = dict(zones or {})
+
+    async def timezone(self, tenant_id: UUID) -> str:
+        from hisar_core.config import get_settings
+        return self.zones.get(tenant_id) or get_settings().default_timezone

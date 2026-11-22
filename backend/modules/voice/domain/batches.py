@@ -9,7 +9,6 @@ from zoneinfo import ZoneInfo
 from hisar_core.errors import AppError
 from modules.voice.contract import BATCH_QUESTIONS_MAX, SENTIMENTS, BatchDraft
 
-ZONE = ZoneInfo("Europe/Istanbul")            # gece penceresinin saati (kurumlar Türkiye'de)
 NAME_MAX, QUESTION_MAX = 80, 200
 TOPICS_MAX, SUMMARY_MAX, ANSWER_MAX = 5, 1200, 400
 LANGUAGES = ("tr", "en")
@@ -32,10 +31,10 @@ def clean_draft(draft: BatchDraft) -> BatchDraft:
     return BatchDraft(name, draft.language, questions, draft.night)
 
 
-def window_start(now: datetime, start_h: int, end_h: int) -> datetime | None:
-    """Gece penceresi açıksa None (hemen başlar); değilse sonraki pencere başı (UTC'li). Pencere gece yarısını
-    geçebilir (22 → 6); başı ve sonu eşitse pencere bütün gün açık."""
-    local = now.astimezone(ZONE)
+def window_start(now: datetime, start_h: int, end_h: int, timezone: str) -> datetime | None:
+    """Gece penceresi açıksa None (hemen başlar); değilse sonraki pencere başı. Saatler kurumun saat diliminde
+    (`timezone`, IANA; DZ3 A5). Pencere gece yarısını geçebilir (22 → 6); başı ve sonu eşitse bütün gün açık."""
+    local = now.astimezone(ZoneInfo(timezone))
     hour = local.hour
     inside = (start_h == end_h or (start_h < end_h and start_h <= hour < end_h)
               or (start_h > end_h and (hour >= start_h or hour < end_h)))

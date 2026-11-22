@@ -14,11 +14,11 @@ CATALOG = Path(__file__).resolve().parents[4] / "catalog"
 
 def test_sections_in_fixed_order_with_precedence():
     env = Environment(date(2026, 10, 10), "portal", (Connection("Atlassian Cloud", "Site: x.atlassian.net"),),
-                      write_tools=("createJiraIssue",))
+                      write_tools=("createJiraIssue",), timezone="Europe/Berlin")
     text = compose(HarnessPrompt(1, "KURALLAR"), "Resmi dil.", "Sen Jira asistanısın.", env)
     order = [text.index(h) for h in ("# Platform kuralları", "# Kurum talimatı", "# Asistanın görevi", "# Ortam")]
     assert order == sorted(order)
-    assert "- Bugün: 10 Ekim 2026, Cumartesi (2026-10-10). Saat dilimi: Europe/Istanbul." in text and "- Kanal: kurum portalı sohbeti." in text
+    assert "- Bugün: 10 Ekim 2026, Cumartesi (2026-10-10). Saat dilimi: Europe/Berlin." in text   # kurumun (DZ3 A5) and "- Kanal: kurum portalı sohbeti." in text
     assert "- Atlassian Cloud bağlantı bilgisi: Site: x.atlassian.net" in text
     assert "- Onaylı yazma araçları: createJiraIssue" in text
     bare = compose(None, "  ", "Görev.", Environment(date(2026, 1, 1), "api"))

@@ -101,7 +101,8 @@ class TaskService:
             task = await uow.tasks.create(draft, actor.subject)
             await uow.audit.append("task.created", resource=str(task.id), actor_type="user",
                                    detail={"by": actor.subject, "cron": task.cron, "level": task.level})
-            await self._scheduler.create(actor.tenant_id, task.id, task.cron)   # kurulamazsa satır geri alınır
+            await self._scheduler.create(actor.tenant_id, task.id, task.cron,     # kurulamazsa satır geri alınır
+                                         await uow.tenants.timezone())
         return task
 
     async def update(self, actor: Principal, task_id: UUID, draft: TaskDraft) -> AgentTask:
@@ -123,7 +124,8 @@ class TaskService:
                 await uow.tasks.reset_thread(task_id)
                 await uow.tasks.forget(task_id)
             if task.cron != current.cron:
-                await self._scheduler.replace(actor.tenant_id, task_id, task.cron, task.enabled)
+                await self._scheduler.replace(actor.tenant_id, task_id, task.cron, task.enabled,
+                                              await uow.tenants.timezone())
         return task
 
     async def delete(self, actor: Principal, task_id: UUID) -> None:

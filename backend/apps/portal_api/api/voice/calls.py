@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.api.voice.detect import people
+from apps.portal_api.api.voice.detect import people, tenant_timezone
 from apps.portal_api.dependencies import get_scope
 from apps.portal_api.wiring.transaction import PgTenantScope
 from apps.portal_api.wiring.voice import get_call_insights, get_voice_limits
@@ -181,7 +181,8 @@ async def list_calls(start: date | None = None, end: date | None = None,
     principal.require(Perm.VOICE_CALLS_VIEW)
     s, e = _range(start, end)
     rows, total = await insights.list(principal.tenant_id, CallFilter(
-        s, e, assistant, end_reason, sentiment, errors, check, check_result, limit, offset))
+        s, e, assistant, end_reason, sentiment, errors, check, check_result, limit, offset),
+        await tenant_timezone(scope, principal))
     names = await people(scope, principal) if rows else {}
     return CallPageOut(items=[CallOut(**_out(r, names)) for r in rows], total=total,
                        retention_days=await limits.get(principal.tenant_id, Limit.VOICE_CALL_RETENTION_DAYS))
@@ -194,10 +195,11 @@ async def call_summary(start: date | None = None, end: date | None = None,
                        check_result: Literal["uydu", "uymadi", "gecersiz"] | None = None,
                        principal: Principal = Depends(current_principal),
                        insights: CallInsights = Depends(get_call_insights),
-                       limits: TenantLimits = Depends(get_voice_limits)):
+                       limits: TenantLimits = Depends(get_voice_limits), scope: PgTenantScope = Depends(get_scope)):
     principal.require(Perm.VOICE_CALLS_VIEW)
     s, e = _range(start, end)
-    v = await insights.stats(principal.tenant_id, s, e, assistant, check, check_result)
+    v = await insights.stats(principal.tenant_id, s, e, await tenant_timezone(scope, principal), assistant, check,
+                             check_result)
     return CallStatsOut(
         start=s, end=e, calls=v.calls, avg_duration_s=v.avg_duration_s, avg_turns=v.avg_turns,
         error_rate=v.error_rate, errors_by_stage=v.errors_by_stage, avg_stt_ms=v.avg_stt_ms,

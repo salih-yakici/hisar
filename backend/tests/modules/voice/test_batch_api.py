@@ -8,6 +8,7 @@ from hisar_core.secretbox import SecretBox
 from modules.platform.contract import ApiKeyIdentity
 from modules.voice.services.batch_service import BatchService
 from tests.contracts.voice.fakes import FakeBatchStore, FakeJobs, FakeObjects
+from tests.contracts.voice.test_batches import ZONES
 from tests.modules.voice.test_speech_api import AUTH, T, _client
 
 BOX = SecretBox("c" * 32)
@@ -25,7 +26,7 @@ def _wired():
     client, _ = _client()
     app = client._transport.app
     store, jobs = FakeBatchStore(FakeJobs()), None
-    app.state.batches = BatchService(store, FakeObjects(), Limits(), CRYPTO)
+    app.state.batches = BatchService(store, FakeObjects(), Limits(), CRYPTO, ZONES)
     keys = app.state.api_keys
 
     async def authenticate(key):

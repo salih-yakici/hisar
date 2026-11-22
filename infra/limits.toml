@@ -146,7 +146,7 @@ group_sso_rules_max = 5              # YT3: grubun SSO kuralında koşul (öznit
 group_depth_max = 4                  # YT3: grup ağacının derinliği (departman/finans/muhasebe = 3)
 resource_groups_max = 20             # YT3: kaynak başına kademe başına grup (kullanır / görür / düzenler / siler)
 deleted_retention_days = 30          # YT3: Silinenler'deki doküman bu kadar gün geri alınabilir, sonra kalıcı silinir
-role_permissions_max = 58            # YT2: kurum rolündeki en çok izin; önerilen katalog boyu (izin kataloğu)
+role_permissions_max = 59            # YT2: kurum rolündeki en çok izin; önerilen katalog boyu (izin kataloğu)
 eval_cases_per_assistant = 100       # altın set (ADR-024): yerelde soru başına ~40 sn → 100 soru ~1 saat
 eval_runs_per_day = 10               # kiracı başına günlük değerlendirme koşusu (token kiracının bütçesinden)
 eval_repeats_max = 5                 # DG: setin tekrarı (kararsızlık ölçümü); token tekrar sayısıyla çarpılır

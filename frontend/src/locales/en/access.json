@@ -279,5 +279,6 @@
   "{{actor}}, {{target}} kişisini kurumdan çıkardı": "{{actor}} removed {{target}} from the organization",
   "Eşitleme, {{target}} kişisinin sistem rolünü {{to}} yaptı": "Sync set {{target}}'s system role to {{to}}",
   "{{target}} kurumsal girişle ilk kez katıldı": "{{target}} joined for the first time via single sign-on",
-  "{{target}} kişisinin erişimi değişti ({{why}})": "{{target}}'s access changed ({{why}})"
+  "{{target}} kişisinin erişimi değişti ({{why}})": "{{target}}'s access changed ({{why}})",
+  "Kurum ayarlarını değiştir (saat dilimi)": "Change organization settings (time zone)"
 }

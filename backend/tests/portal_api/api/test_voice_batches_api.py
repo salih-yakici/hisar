@@ -7,7 +7,7 @@ from hisar_core.identity import Role
 from hisar_core.secretbox import SecretBox
 from modules.voice.services.batch_service import BatchService
 from tests.contracts.voice.fakes import FakeBatchStore, FakeJobs, FakeObjects
-from tests.contracts.voice.test_batches import Limits
+from tests.contracts.voice.test_batches import ZONES, Limits
 
 from ..fakes import claims
 from .conftest import CSRF, sign_in
@@ -20,7 +20,7 @@ CRYPTO = LocalCrypto(BOX)          # servisler asenkron Crypto portunu alır (SG
 def _wire(client):
     from apps.portal_api.wiring.voice import get_batches, get_voice_limits
     store = FakeBatchStore(FakeJobs())
-    client._transport.app.dependency_overrides[get_batches] = lambda: BatchService(store, FakeObjects(), Limits(), CRYPTO)
+    client._transport.app.dependency_overrides[get_batches] = lambda: BatchService(store, FakeObjects(), Limits(), CRYPTO, ZONES)
     client._transport.app.dependency_overrides[get_voice_limits] = lambda: Limits()     # dosya sınırı (DB'ye gitmez)
     return store
 

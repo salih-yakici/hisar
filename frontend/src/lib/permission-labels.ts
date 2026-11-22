@@ -23,6 +23,7 @@ export const PERMISSION_LABELS: Record<Perm, string> = {
   "platform.sso.view": k("SSO ayarını gör"),
   "platform.sso.manage": k("SSO kur, alan adı doğrula, aç / kapat"),
   "platform.sso.groups": k("SSO grup eşlemesini düzenle"),
+  "platform.settings.manage": k("Kurum ayarlarını değiştir (saat dilimi)"),
   "content.view_all": k("Grup kısıtlı asistan, koleksiyon ve bağlantıları da gör ve kullan"),
   "studio.assistants.view": k("Asistanları gör (erişebildiklerini)"),
   "studio.assistants.manage": k("Asistan oluştur, düzenle, erişim, görünüm, arşiv, ayarlar"),

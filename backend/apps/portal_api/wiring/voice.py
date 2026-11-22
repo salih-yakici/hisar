@@ -23,6 +23,7 @@ from modules.inference.adapters.omni_speakers import speaker_registry
 from modules.inference.adapters.toml_catalog import catalog
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_limits import PgTenantLimits
+from modules.platform.adapters.pg_tenant_timezones import PgTenantTimezones
 from modules.platform.contract import ApiKeyIdentity, CallKeys
 from modules.voice.adapters.engines import build_engines
 from modules.voice.adapters.http_watermark import HttpWatermarker
@@ -161,7 +162,7 @@ def get_batches(request: Request) -> Batches:
     if not s.voice_files_secret or crypto is None:
         raise AppError("queue_unavailable", 503, "Toplu iş bu kurulumda kapalı")
     store = PgBatchStore(state.sessions, PgAuditLog, lambda session: DbosJobs(session, state.jobs_client))
-    return BatchService(store, _objects(state), _limits(state), crypto)
+    return BatchService(store, _objects(state), _limits(state), crypto, PgTenantTimezones(state.sessions))
 
 
 async def batch_key(principal: Principal, scope: PgTenantScope, keys: CallKeys) -> str:

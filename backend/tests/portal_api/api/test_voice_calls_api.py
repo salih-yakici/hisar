@@ -18,10 +18,11 @@ CALL = CallRow(uuid.uuid4(), "destek", "u-acme", datetime(2026, 11, 10, 9, tzinf
 
 class Insights:
     def __init__(self):
-        self.viewed, self.filters = [], []
+        self.viewed, self.filters, self.timezones = [], [], []
 
-    async def list(self, tenant_id, f):
+    async def list(self, tenant_id, f, timezone):
         self.filters.append(f)
+        self.timezones.append(timezone)
         return [CALL], 1
 
     async def get(self, tenant_id, call_id, viewer):
@@ -34,8 +35,9 @@ class Insights:
                                         CallTurnView(1, "user", "Ali", 1500, False)),
                           latency_parts={"endpointing_wait": 300, "sentence_aggregation": 650})
 
-    async def stats(self, tenant_id, start, end, assistant=None, check_item=None, check_result=None):
+    async def stats(self, tenant_id, start, end, timezone, assistant=None, check_item=None, check_result=None):
         self.filters.append(("stats", check_item, check_result))
+        self.timezones.append(timezone)
         return CallStatsView(1, 42.0, 3.0, 1.0, {"stt": 1}, 200, 800, None, 1200, 1.0, 0.24, 0.48, 0.28, 0.5, 1,
                              {"silence": 1}, {"olumlu": 1}, (("izin", 1),), (), (CallDay(start, 1, 1, 0),),
                              CallFunnel(1, 1, 1, 0, 0), {"stt": (200, 300), "total": (1200, None)},

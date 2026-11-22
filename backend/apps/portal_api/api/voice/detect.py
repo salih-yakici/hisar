@@ -39,6 +39,12 @@ class DetectionOut(BaseModel):
     matches: list[SynthesisOut]
 
 
+async def tenant_timezone(scope: PgTenantScope, principal: Principal) -> str:
+    """Kurumun saat dilimi (platform sözleşmesi, DZ3 A5): görüşme günleri ve haftaları bu dilimle."""
+    async with scope(principal.tenant_id) as uow:
+        return await uow.tenants.timezone()
+
+
 async def people(scope: PgTenantScope, principal: Principal) -> dict[str, str]:
     """Portal kullanıcısının kimliği → e-posta (kayıtta yalnızca kimlik var)."""
     async with scope(principal.tenant_id) as uow:

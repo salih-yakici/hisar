@@ -1376,3 +1376,19 @@ ALTER TABLE mcp_connections                                                    -
   `provision_status = failed`, `audit_log` `mcp.provision_failed` (`detail.error_code`). Eşzamanlı yanıtta satır da
   silinir (aynı adla yeniden denenir); süre dolduktan sonra başarısız olan bağlantı listede `failed` görünür, silinir.
 - `status` (pending / approved / rejected, onay) ayrı sütun, anlamı aynen. Var olan kayıtlar `ready`.
+
+## Kurumun saat dilimi (göç 0107, DZ3 A5)
+
+```sql
+ALTER TABLE tenants ADD timezone text CHECK (length(timezone) BETWEEN 1 AND 64);   -- platform; boş = varsayılan
+GRANT UPDATE (timezone) ON tenants TO hisar_app;                                  -- yalnızca bu sütun
+```
+
+- IANA adı (uygulamada `zoneinfo.available_timezones()` ile doğrulanır); boşsa kurulum varsayılanı
+  (`CoreSettings.default_timezone`, ortam `DEFAULT_TIMEZONE`). Kodda saat dilimi değişmezi yalnızca orada.
+- Okuma platform sözleşmesinden: işlem içinde `TenantAccount.timezone()`, işlem dışından `TenantTimezones.timezone(
+  tenant_id)` (`PgTenantTimezones`). Kullananlar: harness (görev cron'u, `runs_today`, ajan koşusunun bugünü / saat
+  notu / aylık bütçe), voice (görüşme günleri, gece penceresi), portal görünümleri (kişi bütçesi ayı, yoğunluk haritası).
+- Değişiklik `tenant.timezone_changed` denetim kaydı ve `platform.tenant_timezone_changed` olayı; harness tüketicisi
+  (`harness.on_tenant_timezone_changed`, portal-api) kurumun bütün görevlerinin DBOS cron kaydını yeni dilimle kurar.
+

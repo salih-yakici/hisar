@@ -28,11 +28,19 @@ def test_clean_draft_trims_and_validates():
 ])
 def test_window_start(utc_hour, start, end, expected_utc_hour):
     now = datetime(2026, 11, 9, utc_hour, 30, tzinfo=UTC)
-    got = window_start(now, start, end)
+    got = window_start(now, start, end, "Europe/Istanbul")
     if expected_utc_hour is None:
         assert got is None
     else:
         assert got > now and got.astimezone(UTC).hour == expected_utc_hour and got.minute == 0
+
+
+def test_window_follows_the_tenant_timezone():
+    """DZ3 A5: pencere kurumun saatiyle; UTC 09:30 Londra'da 09:30 (pencere 22–06 dışı), Tokyo'da 18:30."""
+    now = datetime(2026, 11, 9, 9, 30, tzinfo=UTC)
+    assert window_start(now, 22, 6, "Europe/London").astimezone(UTC).hour == 22
+    assert window_start(now, 22, 6, "Asia/Tokyo").astimezone(UTC).hour == 13
+    assert window_start(now, 18, 6, "Asia/Tokyo") is None
 
 
 def test_schema_is_strict_and_prompt_marks_transcript_as_data():

@@ -12,9 +12,13 @@ import type {
   QuestionInsights,
   Sso,
   SsoInput,
+  TenantTimezone,
 } from "./types"
 
 export { tenantQueryOptions } from "@/lib/tenant-limits/api"
+
+/** Kurumun saat dilimi (DZ3 A5): görev zamanı, günlük kota, aylık bütçe, analitik gün / saat; null → varsayılan. */
+export const saveTimezone = (timezone: string | null) => api.put<TenantTimezone>("/tenants/me/timezone", { timezone })
 
 /** Soru konuları ayarı (ADR-033): owner/admin görür, yalnızca owner değiştirir. */
 export const questionInsightsQueryOptions = queryOptions({

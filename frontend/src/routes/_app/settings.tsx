@@ -33,6 +33,7 @@ import { WaitPhrasesSettings } from "@/features/tenant/components/wait-phrases-s
 import { GeneralAssistantSettings } from "@/features/tenant/components/general-assistant-settings"
 import { PublishRulesSettings } from "@/features/tenant/components/publish-rules-settings"
 import { SsoWizard } from "@/features/tenant/components/sso-wizard"
+import { TimezoneSettings } from "@/features/tenant/components/timezone-settings"
 
 const SECTION_IDS = SETTINGS_SECTIONS.map((s) => s.id) as [SettingsSection, ...SettingsSection[]]
 const searchSchema = z.object({
@@ -264,17 +265,26 @@ function Section({ section, perms, email }: { section: SettingsSection; perms: r
         <GroupsPanel actorPerms={perms} actorEmail={email} />
       </Anchor>
     )
-  else if (section === "org" && allowed("platform.sso.view"))
+  else if (section === "org")
     body = (
-      <Anchor id="enterprise-login" className="flex flex-col gap-4">
-        <div>
-          <h2 className="text-lg font-semibold">{t("Kurumsal giriş (SSO)")}</h2>
-          <p className="text-sm text-muted-foreground">
-            {t("Çalışanların Entra ID, AD FS, Google Workspace ya da Okta hesabıyla girsin.")}
-          </p>
-        </div>
-        <SsoWizard isOwner={allowed("platform.sso.manage")} />
-      </Anchor>
+      <>
+        {allowed("platform.settings.manage") && (
+          <Anchor id="tenant-timezone">
+            <TimezoneSettings />
+          </Anchor>
+        )}
+        {allowed("platform.sso.view") && (
+          <Anchor id="enterprise-login" className="flex flex-col gap-4">
+            <div>
+              <h2 className="text-lg font-semibold">{t("Kurumsal giriş (SSO)")}</h2>
+              <p className="text-sm text-muted-foreground">
+                {t("Çalışanların Entra ID, AD FS, Google Workspace ya da Okta hesabıyla girsin.")}
+              </p>
+            </div>
+            <SsoWizard isOwner={allowed("platform.sso.manage")} />
+          </Anchor>
+        )}
+      </>
     )
   return (
     <>

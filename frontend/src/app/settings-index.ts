@@ -110,6 +110,14 @@ export const SETTINGS: SettingEntry[] = [
     keywords: ["internet", "alan adı", "domain", "allowlist", "izin listesi", "engel", "block", "tarayıcı", "browser"],
   },
   {
+    id: "tenant-timezone",
+    perm: "platform.settings.manage",
+    section: "org",
+    title: k("Saat dilimi"),
+    description: k("Görev saatleri, günlük sınır, aylık kullanım dönemi ve analitik bu dilimle."),
+    keywords: ["saat dilimi", "timezone", "time zone", "zaman", "saat", "cron", "iana"],
+  },
+  {
     id: "enterprise-login",
     perm: "platform.sso.view",
     section: "org",

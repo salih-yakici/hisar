@@ -89,9 +89,18 @@ Doğrulama hataları dahil tüm hatalar standart biçimdedir (`validation_error`
 ### Kiracı, kullanıcı, anahtar
 
 ```
-GET    /tenants/me                      → {id, name, slug, status, limits}   (limits: etkin kısıtların tamamı;
-                                          adıyla: assistant_prompt_max_chars, resource_groups_max,
-                                          group_depth_max, group_sso_rules_max)
+GET    /tenants/me                      → {id, name, slug, status, limits, timezone}   (limits: etkin kısıtların
+                                          tamamı; adıyla: assistant_prompt_max_chars, resource_groups_max,
+                                          group_depth_max, group_sso_rules_max; timezone: kurumun saat dilimi)
+PUT    /tenants/me/timezone {timezone: IANA adı | null}   (platform.settings.manage) → {timezone}
+
+- **Saat dilimi (DZ3 A5):** `timezone` IANA adıdır (`zoneinfo.available_timezones()`; değilse `validation_error`
+  422); boş / `null` kurulum varsayılanına döner (`DEFAULT_TIMEZONE`, varsayılan `Europe/Istanbul`). İzin
+  `platform.settings.manage` (varsayılan owner, admin; yetersizse 403; uç kendi kurumundadır). Görev cron'u,
+  `task_runs_per_day` günü, `user_monthly_tokens` ayı, Analitik yoğunluk haritası ve kişi bütçesi ayı, sesli
+  görüşme günleri / haftaları ve toplu işin gece penceresi kurumun diliminde. Değişince `tenant.timezone_changed`
+  denetim kaydı ve olay (`platform.tenant_timezone_changed`): görevlerin cron kayıtları yeni dilimle yeniden kurulur;
+  sınırlar değerlendirme anındaki dilimle hesaplandığından değişiklik bir sonraki gün / ay sınırından etkili.
 
 GET    /users                           → kiracının kullanıcıları
 POST   /users      {email, role, groups}     (admin) → 201; yeni hesapsa Keycloak e-postası

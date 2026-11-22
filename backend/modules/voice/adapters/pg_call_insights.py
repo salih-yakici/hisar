@@ -1,5 +1,5 @@
 """Sesli görüşme analitiğinin Postgres uygulaması (göç 0091, 0092; SES S6b): liste, ayrıntı (turlar; okuma denetim
-kaydıyla aynı transaction'da), özet. RLS + açık tenant_id; günler Europe/Istanbul."""
+kaydıyla aynı transaction'da), özet. RLS + açık tenant_id; günler kurumun saat diliminde (`:tz`, DZ3 A5)."""
 from __future__ import annotations
 
 import json
@@ -23,7 +23,7 @@ from modules.voice.contract import (
     CallWeek,
 )
 
-_DAY = "(created_at AT TIME ZONE 'Europe/Istanbul')::date"
+_DAY = "(created_at AT TIME ZONE :tz)::date"
 _ROW = """id, assistant, actor, created_at, duration_s, turns, end_reason, errors, interruptions, latency_avg_ms,
           analysis_status, sentiment, quality_score"""
 STAGES = ("stt", "llm", "tts")
@@ -69,9 +69,9 @@ class PgCallInsights:
     def __init__(self, sessions: async_sessionmaker[AsyncSession], audit: AuditLogFor) -> None:
         self._sessions, self._audit = sessions, audit
 
-    async def list(self, tenant_id: UUID, f: CallFilter) -> tuple[list[CallRow], int]:
+    async def list(self, tenant_id: UUID, f: CallFilter, timezone: str) -> tuple[list[CallRow], int]:
         chk = _check(f.check_item, f.check_result)
-        params = {"t": tenant_id, "s": f.start, "e": f.end, "a": f.assistant, "reason": f.end_reason,
+        params = {"t": tenant_id, "tz": timezone, "s": f.start, "e": f.end, "a": f.assistant, "reason": f.end_reason,
                   "sentiment": f.sentiment, "limit": f.limit, "offset": f.offset, "chk": chk}
         async with tenant_session(self._sessions, tenant_id) as s:
             rows = (await s.execute(text(f"""
@@ -104,10 +104,10 @@ class PgCallInsights:
                           r.analysis_error, r.purged, tuple(CallTurnView(*t) for t in turns),
                           (r.stt_total_ms, r.llm_total_ms, r.tts_total_ms), r.latency_parts)
 
-    async def stats(self, tenant_id: UUID, start: date, end: date, assistant: str | None = None,
+    async def stats(self, tenant_id: UUID, start: date, end: date, timezone: str, assistant: str | None = None,
                     check_item: str | None = None, check_result: str | None = None) -> CallStatsView:
         chk = _check(check_item, check_result)
-        params = {"t": tenant_id, "s": start, "e": end, "a": assistant, "chk": chk}
+        params = {"t": tenant_id, "tz": timezone, "s": start, "e": end, "a": assistant, "chk": chk}
         base = f"FROM voice_calls WHERE {_where(assistant, check=chk)}"
         # Huni iç içe: asistan cevap verdiyse kullanıcı konuşmuştur (S6b öncesi görüşmelerde tur ve süre yok)
         spoke = ("(turns > 0 OR user_talk_s > 0 OR EXISTS (SELECT 1 FROM voice_call_turns t"
@@ -158,7 +158,7 @@ class PgCallInsights:
                        count(*) FILTER (WHERE cardinality(errors) = 0 AND end_reason = 'client_left') AS left_
                 {base} GROUP BY 1"""), params)).all()}
             weeks = (await s.execute(text(f"""
-                SELECT date_trunc('week', created_at AT TIME ZONE 'Europe/Istanbul')::date AS week,
+                SELECT date_trunc('week', created_at AT TIME ZONE :tz)::date AS week,
                        count(*) FILTER (WHERE sentiment = 'olumlu') AS olumlu,
                        count(*) FILTER (WHERE sentiment = 'notr') AS notr,
                        count(*) FILTER (WHERE sentiment = 'olumsuz') AS olumsuz

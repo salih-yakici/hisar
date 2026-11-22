@@ -17,7 +17,6 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from hisar_core import metrics
 from hisar_core.errors import AppError
@@ -60,11 +59,12 @@ from modules.harness.services.engine import AgentEngine
 from modules.harness.services.gate_lease import GateLease, run_limit_s
 from modules.harness.services.gate_queue import enter, new_ticket, turns
 from modules.harness.services.run_result import as_sse, completion, finish
+from modules.harness.services.tenant_clock import TenantClockSource
 from modules.harness.services.tool_setup import ToolSetup
+from modules.platform.contract import TenantTimezones
 from modules.studio.contract import DRAFT_SLUG, WaitPhraseSource
 
 log = logging.getLogger("hisar.agent")
-ISTANBUL = ZoneInfo("Europe/Istanbul")
 
 
 class ConcurrencyGate:
@@ -129,7 +129,7 @@ class AgentRunner:
                  pending: PendingActions | None = None, harness: HarnessPrompt | None = None,
                  checkpoints: Callable[[uuid.UUID], Awaitable[Any]] | None = None,
                  mcp_hints: dict[str, dict[str, str]] | None = None,
-                 now: Callable[[], datetime] = lambda: datetime.now(ISTANBUL),
+                 now: Callable[[], datetime] = lambda: datetime.now(UTC),
                  sandbox: Sandbox | None = None, files: FileStore | None = None,
                  sandbox_domains: SandboxPolicy | None = None,
                  model_fallback: Callable[[str], str | None] = lambda role: None,
@@ -137,7 +137,7 @@ class AgentRunner:
                  assistant_models: frozenset[str] | None = None, autonomy: TaskAutonomy | None = None,
                  stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None, members: Any = None,
                  browser: BrowserMcp | None = None, user_tokens: UserTokens | None = None,
-                 wait_phrases: WaitPhraseSource | None = None) -> None:
+                 wait_phrases: WaitPhraseSource | None = None, zones: TenantTimezones | None = None) -> None:
         """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi) — zorunlu:
         sessiz bir varsayılan bütçeyi küçültür (arka plan koşusunda 16384 hatası). `model_name`: asistan tanımındaki
         rol (strong, medium) → LiteLLM'deki model adı (models.toml, §7.5)."""
@@ -150,7 +150,7 @@ class AgentRunner:
         self._streaming = streaming          # platform anahtarı (CHAT_STREAMING)
         self._run_log = run_log              # koşu özeti (ADR-031); yoksa kaydedilmez
         self._user_tokens = user_tokens      # kişi başına aylık bütçe (KK); yoksa denetlenmez
-        self._now = now
+        self._clock = TenantClockSource(now, zones)   # kurumun saat dilimi (DZ3 A5)
         self._model_context = model_context
         self._pending = pending              # onaylı yazma (ADR-040); yoksa yazma araçları verilmez
         self._harness = harness              # platform kuralları (catalog/harness/system.md, ADR-041)
@@ -169,9 +169,9 @@ class AgentRunner:
         self._engine = AgentEngine(
             models=models, limits=limits, search=search, library=library, store=store,
             resolver=self._resolver, setup=setup, mcp_directory=mcp_directory, mcp_tools=mcp_tools, pending=pending,
-            checkpoints=checkpoints, harness=harness, now=now, model_name=model_name, model_context=model_context,
+            checkpoints=checkpoints, harness=harness, clock=self._clock, model_name=model_name,
             model_fallback=model_fallback, calculator=calculator, autonomy=autonomy, stores=stores, members=members,
-            wait_phrases=wait_phrases)
+            model_context=model_context, wait_phrases=wait_phrases)
 
     async def handle(self, caller: CallerKey, body: dict, *, run_id: uuid.UUID | None = None,
                      inline_files: dict[str, bytes] | None = None, protocol: str = "openai", durable: bool = False,
@@ -252,14 +252,14 @@ class AgentRunner:
         return Stream(single_parts(body_out) if protocol == "agent" else as_sse(body_out))
 
     async def _check_budget(self, caller: CallerKey, resuming: bool) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
-        """KK: kişinin aylık token sınırı (0 = sınırsız; ay Europe/Istanbul). Onay kararıyla devam engellenmez:
+        """KK: kişinin aylık token sınırı (0 = sınırsız; ay kurumun saat diliminde). Onay kararıyla devam engellenmez:
         başlamış iş biter. Yalnızca portal üyesini temsil eden anahtar (sohbet, önizleme, görev)."""
         if self._user_tokens is None or resuming or not caller.acts_as_user or not caller.user:
             return
         limit = await self._limits.get(caller.tenant_id, Limit.USER_MONTHLY_TOKENS)
         if limit <= 0:
             return
-        month = self._now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        month = (await self._clock.local(caller.tenant_id)).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         if await self._user_tokens.month_tokens(caller.tenant_id, caller.user, month) >= limit:
             raise AppError("user_budget_exceeded", 429,
                            "Bu ayki kullanım sınırın doldu; yeni ay başında açılır ya da kurum yöneticin artırır")

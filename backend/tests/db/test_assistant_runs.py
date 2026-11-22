@@ -312,7 +312,9 @@ async def test_activity_and_channels_are_grouped_per_tenant(app_engine, tenants)
     await log.record(globex, _run(slug="desen", channel="api", started=at))
     async with tenant_session(async_sessionmaker(app_engine), acme) as s:
         repo = PgAssistantRunRepository(s, acme)
-        activity = await repo.activity(TODAY, TODAY, "desen")
+        activity = await repo.activity(TODAY, TODAY, "Europe/Istanbul", "desen")
+        in_utc = await repo.activity(TODAY, TODAY, "UTC", "desen")          # kurumun dilimiyle (DZ3 A5)
         channels = await repo.channels_daily(TODAY, TODAY, "desen")
     assert activity == [{"dow": at.isoweekday(), "hour": 10, "runs": 3}]
+    assert in_utc == [{"dow": at.isoweekday(), "hour": 7, "runs": 3}]
     assert {(c["channel"], c["runs"]) for c in channels} == {("portal", 2), ("api", 1)}

@@ -13,6 +13,7 @@ from modules.inference.adapters.omni_speakers import speaker_registry
 from modules.inference.adapters.omni_stream import speech_streamer
 from modules.inference.adapters.toml_catalog import catalog
 from modules.platform.adapters.pg_audit import PgAuditLog
+from modules.platform.adapters.pg_tenant_timezones import PgTenantTimezones
 from modules.platform.contract import TenantLimits
 from modules.voice.adapters.engines import build_engines
 from modules.voice.adapters.http_watermark import HttpWatermarker
@@ -81,7 +82,7 @@ def build_batches(settings: VoiceSettings, sessions, limits: TenantLimits):
     async def close_client() -> None:
         client.destroy()
     store = PgBatchStore(sessions, PgAuditLog, lambda s: DbosJobs(s, client))
-    return BatchService(store, objects, limits, crypto), [bucket.aclose, close_client]
+    return BatchService(store, objects, limits, crypto, PgTenantTimezones(sessions)), [bucket.aclose, close_client]
 
 
 def build_calls(settings: VoiceSettings, sessions, limits: TenantLimits):

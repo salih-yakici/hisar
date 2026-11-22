@@ -101,6 +101,9 @@ class CoreSettings(BaseSettings):
     # Kurulum ortamı (HISAR_ENV, compose uygulama servislerine verir): gevşek olmayan ortamda kasasız açılış yok
     # (ANAYASA §7.16, DZ3 A5; `hisar_core.crypto.make_crypto`)
     hisar_env: str = "local"
+    # Kurulumun varsayılan saat dilimi (IANA; DEFAULT_TIMEZONE ile değişir): saat dilimi ayarlamamış kurumlar için
+    # (ANAYASA §7.15, DZ3 A5). Saat dilimi değişmezi kodda yalnızca burada (tests/test_code_standard.py).
+    default_timezone: str = "Europe/Istanbul"
 
     # Platform varsayılan kısıtları (docs/11-kisitlar.md)
     limits_file: Path = INFRA_DIR / "limits.toml"

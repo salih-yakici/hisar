@@ -14,7 +14,7 @@ from dbos import DBOS
 
 from hisar_core.errors import AppError
 from hisar_core.log import tenant_id_var
-from modules.harness.contract import TASK_ONCE_WORKFLOW, TASK_WORKFLOW
+from modules.harness.contract import ON_TENANT_TIMEZONE_CHANGED, TASK_ONCE_WORKFLOW, TASK_WORKFLOW
 from modules.harness.services.task_fire import TaskFire
 
 log = logging.getLogger("hisar.tasks")
@@ -53,3 +53,16 @@ async def run_task(scheduled_at: datetime, context: Any) -> str:
         return "invalid"
     return await _run(str(ctx["tenant_id"]), str(ctx["task_id"]), str(ctx.get("level") or ""),
                       str(ctx.get("event_id") or ""))
+
+
+@DBOS.step(retries_allowed=True, max_attempts=5, interval_seconds=5, backoff_rate=2)
+async def _reschedule(tenant_id: str) -> int:
+    if _fire is None:
+        raise RuntimeError("görev iş akışı bağlanmadı (apps.portal_api.main)")
+    return await _fire.reschedule(UUID(tenant_id))
+
+
+@DBOS.workflow(name=ON_TENANT_TIMEZONE_CHANGED)
+async def on_tenant_timezone_changed(tenant_id: str) -> int:
+    """Kurumun saat dilimi değişti (platform olayı, DZ3 A5): görevlerin cron kayıtları yeni dilimle."""
+    return await _reschedule(tenant_id)

@@ -11,8 +11,11 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+from uuid import UUID
+from zoneinfo import ZoneInfo
 
 PLATFORM = "Platform kuralları"
 TENANT = "Kurum talimatı"
@@ -67,6 +70,7 @@ class Environment:
     unreachable: bool = False                      # asistanın bağlı sistemleri var ama hiçbirine ulaşılamadı
     access_blocked: bool = False                   # bağlı sistemlerden en az biri bu kişiye erişim izniyle kapalı
     extra: tuple[str, ...] = field(default_factory=tuple)
+    timezone: str = ""                             # kurumun saat dilimi (IANA, DZ3 A5); boşsa metinde yazılmaz
 
 
 def _day_name(day: date) -> str:
@@ -80,6 +84,16 @@ def _upcoming(today: date) -> str:
     return ", ".join(days)
 
 
+# Kurum → (saat dilimi, o dilimdeki saat) (DZ3 A5): ajan çalıştırmasının bugünü ve saat notu
+TenantClock = Callable[[UUID], Awaitable[tuple[str, Callable[[], datetime]]]]
+
+
+def local_clock(now: Callable[[], datetime], timezone: str) -> Callable[[], datetime]:
+    """Saat kaynağını kurumun saat dilimine çevirir (DZ3 A5): bugün, saat notu ve aylık dönem kurumun saatiyle."""
+    zone = ZoneInfo(timezone)
+    return lambda: now().astimezone(zone)
+
+
 def time_note(now: datetime) -> str:
     """Her model çağrısının sonuna eklenen saat. Sistem talimatında değil: dakikada bir değişip önek önbelleğini
     bozardı."""
@@ -88,8 +102,9 @@ def time_note(now: datetime) -> str:
 
 
 def environment_text(env: Environment) -> str:
+    zone = f" Saat dilimi: {env.timezone}." if env.timezone else ""
     lines = [f"- Bugün: {env.today.day} {_MONTHS[env.today.month - 1]} {env.today.year}, {_DAYS[env.today.weekday()]} "
-             f"({env.today.isoformat()}). Saat dilimi: Europe/Istanbul.",
+             f"({env.today.isoformat()}).{zone}",
              f"- Önümüzdeki günler: {_upcoming(env.today)}.",
              f"- Kanal: {CHANNEL_NAMES.get(env.channel, env.channel)}."]
     if env.connections:

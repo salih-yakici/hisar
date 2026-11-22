@@ -143,12 +143,12 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `group_depth_max` | tenant | 4 | portal-api `POST /settings/groups` (`group_too_deep`): grup ağacının derinliği (yol segmenti, `departman/finans/muhasebe` = 3); tavan 8 yol biçiminde de | **YT3 — uygulanıyor** |
 | `resource_groups_max` | tenant | 20 | kaynak başına kademe başına grup (asistan, koleksiyon: dört kademe; kurulu ajan, bağlantı, ses: kullanır) — `validation_error`; aralık 0–200, 0 = kaynak gruba kısıtlanamaz. Kişinin grup sayısı kısıt değil, kodda sabit 20 (`MAX_GROUPS`) | **YT3 — uygulanıyor** |
 | `deleted_retention_days` | tenant | 30 | Silinenler'deki doküman bu kadar gün geri alınabilir, süre dolunca süpürücü kalıcı siler (YT3 K12 c); aralık 1–365; ingest-worker `knowledge.purge_deleted` (saatlik, DBOS zamanlayıcısı), `GET /collections/{id}/trash` `retention_days` | **YT3 — uygulanıyor** |
-| `role_permissions_max` | tenant | 58 | portal-api `POST`/`PUT /settings/roles` (`role_permission_limit`): kurum rolündeki izin sayısı; önerilen değer izin kataloğunun boyu, üst sınır katalog boyu | **YT2 — uygulanıyor** |
+| `role_permissions_max` | tenant | 59 | portal-api `POST`/`PUT /settings/roles` (`role_permission_limit`): kurum rolündeki izin sayısı; önerilen değer izin kataloğunun boyu, üst sınır katalog boyu | **YT2 — uygulanıyor** |
 | `eval_cases_per_assistant` | tenant | 100 | portal-api `PUT /assistants/{id}/eval/cases` (`eval_case_limit_reached`); yerelde soru başına ~1 dk | **ADR-024 — uygulanıyor** |
 | `eval_repeats_max` | tenant | 5 | portal-api `POST /assistants/{id}/eval/runs` `repeats` üst sınırı (platform tavanı 10); token tekrar sayısıyla çarpılır | **DG — uygulanıyor** |
 | `tasks_per_tenant` | tenant | 20 | portal-api `POST /tasks`; 0 = kurumda otonom görevler kapalı (tetikte de görev durur) | **OT O1 — uygulanıyor** |
-| `task_runs_per_day` | tenant | 200 | görev tetiği (portal-api): kurumun bugünkü (Europe/Istanbul) görev koşusu; dolunca tetik atlanır, görev durmaz | **OT O1 — uygulanıyor** |
-| `user_monthly_tokens` | tenant | 0 | agent-service koşu başında: kişinin bu takvim ayındaki (Europe/Istanbul) tokenı (`runs.user_subject`) sınıra ulaştıysa `user_budget_exceeded` 429; onay kararıyla devam engellenmez; yalnızca üyeyi temsil eden anahtar (sohbet, önizleme, görev). 0 = sınırsız; kurum sahibi Analitik › Kullanıcılar'dan (aralık 0–1 milyar) | **KK — uygulanıyor** |
+| `task_runs_per_day` | tenant | 200 | görev tetiği (portal-api): kurumun bugünkü (kurumun saat dilimi, DZ3 A5) görev koşusu; dolunca tetik atlanır, görev durmaz | **OT O1 — uygulanıyor** |
+| `user_monthly_tokens` | tenant | 0 | agent-service koşu başında: kişinin bu takvim ayındaki (kurumun saat dilimi) tokenı (`runs.user_subject`) sınıra ulaştıysa `user_budget_exceeded` 429; onay kararıyla devam engellenmez; yalnızca üyeyi temsil eden anahtar (sohbet, önizleme, görev). 0 = sınırsız; kurum sahibi Analitik › Kullanıcılar'dan (aralık 0–1 milyar) | **KK — uygulanıyor** |
 | `value_minutes_per_run` | tenant | 10 | portal-api değer raporu: asistanın "bir iş kaç dakika kazandırır" değeri yoksa önerilen varsayılan (tahmini süre = iş × dakika); asistan başına Analitik › Değer'den | **KK-C — uygulanıyor** |
 | `user_budget_warn_pct` | tenant | 80 | portal sohbeti: kişi bu orana gelince yazı kutusunun üstünde uyarı (`GET /usage/me`); aralık 50–100 | **KK — uygulanıyor** |
 | `stt_file_max_bytes` | tenant | 26214400 | voice-service `POST /v1/audio/transcriptions`: yüklenen ses dosyası (25 MB); aşan istek `audio_too_large` 413 (gövde okunmadan, Content-Length) | **SES S1 — uygulanıyor** |
@@ -199,6 +199,11 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `login_per_minute_per_ip` | global | 10 | portal-api ve ops-api `/auth/login` ile `/auth/callback` (ayrı kovalar); IPv6 /64 başına | 1.1 |
 | `signup_per_hour_per_ip` | global | 5 | portal-api `POST /signup` (ADR-014) | 1.1 |
 | `identity_outage_grace_s` | global | 900 | portal-api: izinler 5 dk'da bir Keycloak'tan tazelenir; Keycloak'a ulaşılamazsa (`identity_unavailable`) oturumdaki izinler bu kadar daha geçerli (0–3600, 0 = yok). Bitmiş Keycloak oturumu ek süre almaz; kurum belirteci (sohbet) Keycloak'sız basılamaz | **SG F2 — uygulanıyor** |
+
+**Saat dilimi değişiminde sınırlar (DZ3 A5):** günlük (`task_runs_per_day`) ve aylık (`user_monthly_tokens`) sınırlar
+kurumun saat dilimiyle, değerlendirme anında okunan dilimle hesaplanır. Dilim değişince o anki gün / ay penceresi yeni
+dilimin sınırına göre kayar; değişiklik pratikte bir sonraki gün / ay sınırından etkilidir (geçmiş sayım yeniden
+yazılmaz, telafi yok). Görevlerin cron kayıtları değişiklikte yeni dilimle yeniden kurulur.
 
 **Kurum değiştirir (OT O4 §10, ADR-076 eki):** kademe 3 (`task_autonomy_*`), kademe 4 (`task_full_*`, bayrak hariç) ve
 koruma (`task_failures_to_pause`, `task_auto_writes_per_run`, `task_auto_writes_per_day`, `task_auto_dedupe_h`,

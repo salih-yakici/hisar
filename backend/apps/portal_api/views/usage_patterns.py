@@ -56,7 +56,7 @@ class UsagePatternsService:
         end = max(end, start)
         async with self._scope(actor.tenant_id) as uow:
             assistants = await uow.assistants.list()
-            activity = await uow.runs.activity(start, end, slug)
+            activity = await uow.runs.activity(start, end, await uow.tenants.timezone(), slug)
             channels = await uow.runs.channels_daily(start, end, slug)
             enabled = await uow.questions.enabled()
             topics = await uow.questions.all_topics(TOPICS_MAX) if enabled else []

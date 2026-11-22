@@ -58,3 +58,9 @@ export const formatCompact = (n: number) =>
   Math.abs(n) < 10_000
     ? numberFormat().format(n)
     : numberFormat({ notation: "compact", maximumFractionDigits: 1 }).format(n)
+
+/** Tarayıcının bildiği IANA saat dilimi adları; `current` listede yoksa başa eklenir (kurumun saat dilimi seçicisi). */
+export function timeZoneNames(current: string): string[] {
+  const names = Intl.supportedValuesOf("timeZone")
+  return names.includes(current) ? names : [current, ...names]
+}

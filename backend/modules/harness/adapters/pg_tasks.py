@@ -9,7 +9,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from modules.harness.domain.tasks import TIMEZONE, AgentTask, TaskApproval, TaskDraft, TaskRun, TaskRunRecord
+from modules.harness.domain.tasks import AgentTask, TaskApproval, TaskDraft, TaskRun, TaskRunRecord
 
 _COLS = ("id, name, assistant_id, instructions, cron, owner_subject, notify, enabled, paused_reason, last_run_id, "
          "last_run_at, created_at, level, lowered_reason, email_result, "
@@ -111,11 +111,11 @@ class PgTaskRepository:
             {"t": self._t, "i": task_id, "n": n})
         return [r.status for r in rows]
 
-    async def runs_today(self) -> int:
+    async def runs_today(self, timezone: str) -> int:
         return (await self._s.execute(text("""
             SELECT count(*) FROM runs WHERE tenant_id = :t AND channel = 'task'
                AND created_at >= date_trunc('day', now() AT TIME ZONE :tz) AT TIME ZONE :tz"""),
-            {"t": self._t, "tz": TIMEZONE})).scalar_one()
+            {"t": self._t, "tz": timezone})).scalar_one()
 
     async def history(self, task_id: UUID, limit: int) -> list[TaskRun]:
         rows = await self._s.execute(text("""

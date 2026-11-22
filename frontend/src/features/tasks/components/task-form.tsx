@@ -13,6 +13,7 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { errorMessage } from "@/lib/errors"
 import { k } from "@/lib/i18n"
+import { useTenantTimezone } from "@/lib/tenant-limits/hooks"
 import type { Task, TaskInput } from "../api"
 import { useCreateTask, useTaskTemplates, useTaskAssistants, useTaskLimits, useUpdateTask } from "../hooks"
 import { DEFAULT_SCHEDULE, fromCron, toCron } from "../schedule"
@@ -32,6 +33,7 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
   const assistants = useTaskAssistants()
   const create = useCreateTask()
   const update = useUpdateTask()
+  const zone = useTenantTimezone()
   const [name, setName] = useState(task?.name ?? "")
   const [assistantId, setAssistantId] = useState(task?.assistant_id ?? "")
   const [instructions, setInstructions] = useState(task?.instructions ?? "")
@@ -182,7 +184,11 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
           </FormField>
         )}
         {(schedule.preset === "daily" || schedule.preset === "weekdays" || schedule.preset === "weekly") && (
-          <FormField id="task-hour" label={t("Saat")}>
+          <FormField
+            id="task-hour"
+            label={t("Saat")}
+            help={zone ? t("Kurumun saat diliminde ({{zone}})", { zone }) : undefined}
+          >
             {(aria) => (
               <Input
                 id="task-hour"

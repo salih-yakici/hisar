@@ -1,29 +1,9 @@
 {
-  "apps/portal_api/views/usage_service.py": {
-    "<module> ZoneInfo('Europe/Istanbul')": 1
-  },
   "modules/conversations/adapters/pg_feedback.py": {
     "PgFeedbackRepository.ratings_daily \"AT TIME ZONE 'UTC'\"": 1
   },
   "modules/harness/adapters/pg_run_stats.py": {
-    "PgAssistantRunRepository.activity \"AT TIME ZONE 'Europe/Istanbul'\"": 2,
     "PgAssistantRunRepository.channels_daily \"AT TIME ZONE 'UTC'\"": 1,
     "PgAssistantRunRepository.daily \"AT TIME ZONE 'UTC'\"": 1
-  },
-  "modules/harness/domain/prompt.py": {
-    "environment_text 'Europe/Istanbul'": 1
-  },
-  "modules/harness/domain/tasks.py": {
-    "<module> 'Europe/Istanbul'": 1
-  },
-  "modules/harness/services/agent_runner.py": {
-    "<module> ZoneInfo('Europe/Istanbul')": 1
-  },
-  "modules/voice/adapters/pg_call_insights.py": {
-    "<module> \"AT TIME ZONE 'Europe/Istanbul'\"": 1,
-    "PgCallInsights.stats \"AT TIME ZONE 'Europe/Istanbul'\"": 1
-  },
-  "modules/voice/domain/batches.py": {
-    "<module> ZoneInfo('Europe/Istanbul')": 1
   }
 }

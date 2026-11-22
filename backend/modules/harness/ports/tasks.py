@@ -67,8 +67,9 @@ class TaskRepository(Protocol):
         """Son `n` koşunun durumu (yeniden eskiye; pending | running | interrupted | success | error)."""
         ...
 
-    async def runs_today(self) -> int:
-        """Kurumun bugün (Europe/Istanbul) başlayan görev koşuları (`task_runs_per_day`)."""
+    async def runs_today(self, timezone: str) -> int:
+        """Kurumun bugün (kurumun saat diliminde, `timezone`) başlayan görev koşuları (`task_runs_per_day`). Dilim
+        değerlendirme anında okunur: değişiklik bir sonraki gün sınırından etkili (DZ3 A5)."""
         ...
 
     async def history(self, task_id: UUID, limit: int) -> list[TaskRun]: ...
@@ -87,11 +88,11 @@ class TaskRepository(Protocol):
 class TaskScheduler(Protocol):
     """DBOS'un kendi zamanlayıcısı (create / pause / resume / delete / trigger_schedule); bağlam yalnızca kimlikler."""
 
-    async def create(self, tenant_id: UUID, task_id: UUID, cron: str) -> None:
-        """Geçersiz cron → AppError(task_schedule_invalid)."""
+    async def create(self, tenant_id: UUID, task_id: UUID, cron: str, timezone: str) -> None:
+        """Cron kurumun saat diliminde (`timezone`, IANA; DZ3 A5). Geçersiz cron → AppError(task_schedule_invalid)."""
         ...
 
-    async def replace(self, tenant_id: UUID, task_id: UUID, cron: str, enabled: bool) -> None: ...  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def replace(self, tenant_id: UUID, task_id: UUID, cron: str, enabled: bool, timezone: str) -> None: ...  # noqa: FBT001 DZ2 taban (ADR-094)
     async def pause(self, task_id: UUID) -> None: ...
     async def resume(self, task_id: UUID) -> None: ...
     async def delete(self, task_id: UUID) -> None: ...

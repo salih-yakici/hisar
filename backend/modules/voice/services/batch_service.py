@@ -23,7 +23,7 @@ from hisar_core.errors import AppError
 from hisar_core.jobs import Job
 from hisar_core.limits import Limit
 from modules.inference.contract import ChatGateway
-from modules.platform.contract import ApiKeyIdentity, TenantLimits
+from modules.platform.contract import ApiKeyIdentity, TenantLimits, TenantTimezones
 from modules.voice.contract import (
     BATCH_APP,
     BATCH_QUEUE,
@@ -60,8 +60,10 @@ class TransientBatchError(Exception):
 
 class BatchService:
     def __init__(self, store: BatchStore, objects: AudioObjects, limits: TenantLimits, box: Crypto | None,
-                 clock=lambda: datetime.now(UTC)) -> None:
+                 zones: TenantTimezones, clock=lambda: datetime.now(UTC)) -> None:
+        """`zones`: kurumun saat dilimi (gece penceresi kurumun saatiyle, DZ3 A5)."""
         self._store, self._objects, self._limits, self._box, self._clock = store, objects, limits, box, clock
+        self._zones = zones
 
     async def create(self, tenant_id: UUID, draft: BatchDraft, channel: str, actor: str) -> Batch:
         limit = await self._limits.get(tenant_id, Limit.VOICE_BATCHES_PER_TENANT)
@@ -108,7 +110,7 @@ class BatchService:
         if batch.night:
             start_h = await self._limits.get(tenant_id, Limit.VOICE_BATCH_WINDOW_START)
             end_h = await self._limits.get(tenant_id, Limit.VOICE_BATCH_WINDOW_END)
-            not_before = window_start(self._clock(), start_h, end_h)
+            not_before = window_start(self._clock(), start_h, end_h, await self._zones.timezone(tenant_id))
             if not_before is not None:
                 status, delay = "waiting_window", (not_before - self._clock()).total_seconds()
         job = Job(BATCH_APP, BATCH_QUEUE, BATCH_WORKFLOW, job_id(batch_id), (tenant_id, batch_id),

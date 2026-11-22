@@ -1,5 +1,5 @@
 /**
- * Zamanlama kalıpları → cron (OT O1). Cron'u DBOS doğrular ve çalıştırır (Europe/Istanbul); burada yalnızca
+ * Zamanlama kalıpları → cron (OT O1). Cron'u DBOS doğrular ve çalıştırır (kurumun saat dilimi, /tenants/me); burada yalnızca
  * kullanıcının seçtiği kalıp ifadeye çevrilir ve geri okunur. En sık saatte bir (dakika tek sayı, backend kuralı).
  */
 export type Preset = "daily" | "weekdays" | "weekly" | "hourly" | "custom"

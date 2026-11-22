@@ -10,6 +10,7 @@ from hisar_core.db import tenant_session
 from modules.voice.adapters.pg_calls import PgCallLog
 from modules.voice.domain.calls import CallSummary, Turn
 
+TZ = "Europe/Istanbul"            # kurumun saat dilimi: günler bu dilimle (DZ3 A5)
 CALL = CallSummary("destek", 42.4, 3, (210, 400), (900, None), (None, None), "silence", ("budget_exceeded",))
 
 
@@ -154,13 +155,13 @@ async def test_insights_list_detail_and_stats(app_engine, tenants):
             await s.execute(text("UPDATE voice_calls SET analysis_status = 'done', sentiment = 'olumsuz', "
                                  "quality_score = 1.0, topics = '{izin}', checklist = CAST(:c AS jsonb) WHERE id = :id"),
                             {"id": second, "c": '[{"item": "Ad?", "result": "uymadi"}]'})
-        rows, total = await insights.list(a, CallFilter(today, today, "destek", limit=1))
+        rows, total = await insights.list(a, CallFilter(today, today, "destek", limit=1), TZ)
         assert total == 2 and len(rows) == 1 and rows[0].assistant == "destek"
-        rows, total = await insights.list(a, CallFilter(today, today, errors_only=True))
+        rows, total = await insights.list(a, CallFilter(today, today, errors_only=True), TZ)
         assert {r.assistant for r in rows if r.actor == "u-4"} == {"destek", "satis"}
-        rows, _ = await insights.list(a, CallFilter(today, today, sentiment="olumsuz"))
+        rows, _ = await insights.list(a, CallFilter(today, today, sentiment="olumsuz"), TZ)
         assert [r.id for r in rows if r.actor == "u-4"] == [second]
-        assert (await insights.list(b, CallFilter(today, today, "destek")))[1] == 0
+        assert (await insights.list(b, CallFilter(today, today, "destek"), TZ))[1] == 0
         assert await insights.get(b, first, "u-x") is None
         d = await insights.get(a, first, "denetci")
         assert [t.text for t in d.turns] == ["Soru", "Cevap"] and d.topics == ("İzin", "bordro") and not d.purged
@@ -169,7 +170,7 @@ async def test_insights_list_detail_and_stats(app_engine, tenants):
             audit = (await s.execute(text("SELECT detail->>'by' FROM audit_log WHERE action = 'voice.call_viewed' "
                                           "AND resource = :r"), {"r": str(first)})).scalar_one()
         assert audit == "denetci"
-        v = await insights.stats(a, today, today, "destek")
+        v = await insights.stats(a, today, today, TZ, "destek")
         assert (v.calls, v.avg_duration_s, v.avg_turns, v.error_rate) == (2, 50.0, 2.0, 0.5)
         assert v.errors_by_stage == {"stt": 1, "tts": 1} and v.avg_stt_ms == 200 and v.avg_latency_ms == 1200
         assert (v.talk_user_pct, v.talk_bot_pct, v.silence_pct) == (0.3, 0.5, 0.2)
@@ -181,14 +182,14 @@ async def test_insights_list_detail_and_stats(app_engine, tenants):
         assert (f.started, f.user_spoke, f.answered, f.clean, f.positive) == (2, 2, 2, 1, 0)
         assert v.latency_pct["stt"] == (200, 300) and v.latency_pct["total"][0] == 1200
         assert [(w.olumlu, w.olumsuz) for w in v.weekly] == [(1, 1)] or sum(w.olumlu for w in v.weekly) == 1
-        failed = await insights.stats(a, today, today, "destek", "Ad?", "uymadi")
+        failed = await insights.stats(a, today, today, TZ, "destek", "Ad?", "uymadi")
         assert failed.calls == 1 and failed.funnel.positive == 0
-        rows, total = await insights.list(a, CallFilter(today, today, check_item="Ad?", check_result="uydu"))
+        rows, total = await insights.list(a, CallFilter(today, today, check_item="Ad?", check_result="uydu"), TZ)
         assert total == 1 and rows[0].id == first
-        assert (await insights.list(a, CallFilter(today, today, check_item="Yok", check_result="uydu")))[1] == 0
-        other = await insights.stats(a, today, today, "satis")
+        assert (await insights.list(a, CallFilter(today, today, check_item="Yok", check_result="uydu"), TZ))[1] == 0
+        other = await insights.stats(a, today, today, TZ, "satis")
         assert other.errors_by_stage == {"other": 1} and other.talk_user_pct is None
-        assert len((await insights.stats(a, today.replace(day=1), today)).daily) == today.day
+        assert len((await insights.stats(a, today.replace(day=1), today, TZ)).daily) == today.day
         assert uuid.UUID(str(first))
     finally:
         async with tenant_session(sessions, a) as s:
@@ -207,7 +208,7 @@ async def test_funnel_is_nested_for_calls_without_turns(app_engine, tenants):
     try:
         await log.record(a, "u-5", CallSummary("huni", 9.0, 2, (None, None), (None, None), (None, None), "silence", ()))
         await log.record(a, "u-5", CallSummary("huni", 3.0, 0, (None, None), (None, None), (None, None), "silence", ()))
-        f = (await PgCallInsights(sessions, PgAuditLog).stats(a, date.today(), date.today(), "huni")).funnel
+        f = (await PgCallInsights(sessions, PgAuditLog).stats(a, date.today(), date.today(), TZ, "huni")).funnel
         assert (f.started, f.user_spoke, f.answered) == (2, 1, 1)
     finally:
         async with tenant_session(sessions, a) as s:
@@ -234,7 +235,7 @@ async def test_stage_totals_are_stored_shown_and_averaged(app_engine, tenants):
         assert d.latency_parts == {"endpointing_wait": 300, "pipeline": 40}          # bekleme kırılımı (göç 0095)
         old = await log.record(a, "u-6", base)
         assert (await insights.get(a, old, "denetci")).latency_parts is None
-        v = await insights.stats(a, date.today(), date.today(), "toplam")
+        v = await insights.stats(a, date.today(), date.today(), TZ, "toplam")
         assert v.avg_totals == {"stt": 800, "llm": 2000, "tts": 1200}
     finally:
         async with tenant_session(sessions, a) as s:

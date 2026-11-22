@@ -254,8 +254,8 @@ class RunStats(Protocol):
 
     async def daily(self, start: date, end: date, slug: str | None = None) -> list[dict]: ...
 
-    async def activity(self, start: date, end: date, slug: str | None = None) -> list[dict]:
-        """Haftanın günü × saat (Europe/Istanbul): dow 1–7, hour 0–23, runs."""
+    async def activity(self, start: date, end: date, timezone: str, slug: str | None = None) -> list[dict]:
+        """Haftanın günü × saat, kurumun saat diliminde (`timezone`, IANA; DZ3 A5): dow 1–7, hour 0–23, runs."""
         ...
 
     async def channels_daily(self, start: date, end: date, slug: str | None = None) -> list[dict]:
@@ -338,6 +338,7 @@ class HarnessTables(Protocol):
 
 # --- Otonom görevler (OT O1): zamanlanmış iş akışı portal-api'de (görev anahtarını yalnızca o basar) ---------
 TASK_APP, TASK_QUEUE, TASK_WORKFLOW = "hisar-portal", "tasks", "harness.run_task"
+ON_TENANT_TIMEZONE_CHANGED = "harness.on_tenant_timezone_changed"   # platform olayı: cron kayıtları (DZ3 A5)
 TASK_ONCE_WORKFLOW = "harness.run_task_once"     # tek seferlik tetik (Uygula, olay; OT O2): argümanlar yalnızca kimlik
 
 

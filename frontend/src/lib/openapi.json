@@ -12633,7 +12633,7 @@
             "type": "string"
           },
           "cron": {
-            "description": "5 alanlı cron, Europe/Istanbul; en sık saatte bir",
+            "description": "5 alanlı cron, kurumun saat diliminde (GET /tenants/me); en sık saatte bir",
             "maxLength": 100,
             "minLength": 9,
             "title": "Cron",
@@ -13529,6 +13529,11 @@
           },
           "status": {
             "$ref": "#/components/schemas/TenantStatus"
+          },
+          "timezone": {
+            "description": "Kurumun saat dilimi (IANA); ayarlanmamışsa kurulum varsayılanı (DZ3 A5)",
+            "title": "Timezone",
+            "type": "string"
           }
         },
         "required": [
@@ -13536,7 +13541,8 @@
           "name",
           "slug",
           "status",
-          "limits"
+          "limits",
+          "timezone"
         ],
         "title": "TenantMeOut",
         "type": "object"
@@ -13690,6 +13696,38 @@
         ],
         "title": "TenantStatus",
         "type": "string"
+      },
+      "TimezoneIn": {
+        "properties": {
+          "timezone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "IANA adı (Bölge/Şehir); boş → kurulum varsayılanı",
+            "title": "Timezone"
+          }
+        },
+        "title": "TimezoneIn",
+        "type": "object"
+      },
+      "TimezoneOut": {
+        "properties": {
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "timezone"
+        ],
+        "title": "TimezoneOut",
+        "type": "object"
       },
       "ToolLabelOut": {
         "properties": {
@@ -24755,6 +24793,45 @@
           }
         },
         "summary": "Verify Domain"
+      }
+    },
+    "/tenants/me/timezone": {
+      "put": {
+        "description": "Kurumun saat dilimi (`platform.settings.manage`): görev zamanlaması, günlük görev kotası, aylık bütçe, analitik\ngün / saat ve sesli toplu işin gece penceresi bu dilimle (DZ3 A5).",
+        "operationId": "set_timezone_tenants_me_timezone_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimezoneIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimezoneOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Timezone"
       }
     },
     "/tenants/me/wait-phrases": {

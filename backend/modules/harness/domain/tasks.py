@@ -1,5 +1,5 @@
-"""Otonom görev (OT O1, ADR-073): saf kurallar. Zamanlama DBOS'un kendi zamanlayıcısında (cron, saat dilimi, kalıcı,
-tek tetik); burada yalnızca görev kaydı ve kurum kuralı: en sık saatte bir (dakika alanı tek sayı).
+"""Otonom görev (OT O1, ADR-073): saf kurallar. Zamanlama DBOS'un kendi zamanlayıcısında (cron, kurumun saat dilimi,
+kalıcı, tek tetik); burada yalnızca görev kaydı ve kurum kuralı: en sık saatte bir (dakika alanı tek sayı).
 
 Görev, sahibinin kimliği ve erişimiyle çalışır (AY grup erişimi, KK kullanıcı belirteci onun); kademe 0: yazma yok.
 """
@@ -14,7 +14,6 @@ from uuid import UUID
 
 from hisar_core.errors import AppError
 
-TIMEZONE = "Europe/Istanbul"
 NOTIFY = ("none", "failure", "always")
 LEVELS = (0, 1, 2)          # formdan seçilen; kademe 3 yalnızca dört gözle (OT O3, `task_autonomy` isteği)
 AUTONOMOUS = 3              # kurala uyan yazma onaysız (OT O3)

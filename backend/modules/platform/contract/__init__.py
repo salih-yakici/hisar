@@ -34,6 +34,7 @@ from modules.platform.contract.core import (  # noqa: F401
     TenantDirectory,
     TenantGuard,
     TenantLimits,
+    TenantTimezones,
     change,
     decided_audit,
     digest,
@@ -78,6 +79,7 @@ from modules.platform.contract.records import (  # noqa: F401
     Tenant,
     TenantAccount,
     TenantStatus,
+    TenantTimezoneChanged,
     User,
     UserRemoved,
 )

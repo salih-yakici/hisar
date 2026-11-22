@@ -17,6 +17,7 @@ export const PERMISSIONS = [
   "platform.sso.view",
   "platform.sso.manage",
   "platform.sso.groups",
+  "platform.settings.manage",
   "content.view_all",
   "studio.assistants.view",
   "studio.assistants.manage",

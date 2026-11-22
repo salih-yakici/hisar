@@ -38,6 +38,7 @@ class Perm(StrEnum):
     SSO_VIEW = "platform.sso.view"
     SSO_MANAGE = "platform.sso.manage"
     SSO_GROUPS = "platform.sso.groups"
+    SETTINGS_MANAGE = "platform.settings.manage"
     # kurum içeriği (grup kısıtlı asistan / koleksiyon / bağlantı görünürlüğü)
     CONTENT_VIEW_ALL = "content.view_all"
     # studio
@@ -121,6 +122,7 @@ CATALOG: dict[Perm, PermInfo] = {
     Perm.SSO_VIEW: PermInfo("SSO ayarını gör", _A),
     Perm.SSO_MANAGE: PermInfo("SSO kur, alan adı doğrula, aç / kapat", _O),
     Perm.SSO_GROUPS: PermInfo("SSO grup eşlemesini düzenle", _A),
+    Perm.SETTINGS_MANAGE: PermInfo("Kurum ayarlarını değiştir (saat dilimi)", _A),
     Perm.CONTENT_VIEW_ALL: PermInfo("Grup kısıtlı asistan, koleksiyon ve bağlantıları da gör ve kullan", _A),
     Perm.ASSISTANTS_VIEW: PermInfo("Asistanları gör (erişebildiklerini)", _M),
     Perm.ASSISTANTS_MANAGE: PermInfo("Asistan oluştur, düzenle, erişim, görünüm, arşiv, ayarlar", _A),
