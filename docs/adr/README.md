@@ -4052,3 +4052,119 @@ TL kararı (2026-11-22):
   compose'da servis başına sabit `BAO_ADDR` / `BAO_SERVICE` ayarıyla güvencededir; metin buna göre düzeltildi.
 - **Ek 1'deki cümle:** silinen "Teslim kapısı UYGUN değilse push edilmez, düzeltme yeni adım commit'iyle." cümlesi
   ADR dosyasının kuralı gereği geri kondu ve "(2. tur ekiyle geçersiz kılındı)" diye işaretlendi.
+
+---
+
+## ADR-094 — Taban listeli kod standardı ve koruma kuralları; tür denetleyicisi pyright (DZ2, 2026-11-22)
+
+**Durum:** kabul (TL: "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ."; TL kararları
+2026-11-22: pyright ve yeri `tools/pyright/`, sahip rolü kuralı, veri girişi formu kuralı). Plan:
+`docs/planlar/DZ2.md` §0 (sürüm 3 @ `e85e17c7`, denetmen UYGUN: `docs/denetim/2026-11-22-dz2-v3-tasarim.md`).
+Kaynak: düzenli denetim `docs/denetim/2026-11-22-duzenli-{backend,onyuz,yigin-altyapi}.md`,
+`docs/denetim/2026-11-22-duzenli-kod-standardi-{backend,onyuz}.md`.
+
+**Bağlam.** Anayasanın temiz kod (§4.2) ve katman (§4) kurallarının çoğu yalnızca incelemeyle denetleniyordu; düzenli
+denetim bunlarda yüzlerce ihlal saydı. Katman tablosu domain ve services için kapalı liste (yasaklar) veriyordu,
+`hisar_core`'un IO taşıyan modüllerini ayırmıyordu; §4 süreç kökü cümlesi lafzen uygulanınca §2'deki "router
+modülün servisini çağırır" kalıbıyla çelişiyordu. Bu ADR kuralları önce yazar ve makineyle denetlenir kılar; bugünkü
+ihlaller taban listesine girer, temizlik DZ4 / DZ5'tedir. Davranış değişmez.
+
+**Karar.**
+1. **§8 satırı — pyright** (Microsoft, MIT; npm paketi `pyright` 1.1.414, 2026-09-09 yayımı, tek isteğe bağlı
+   bağımlılık `fsevents`): "Tür denetleyicisi (geliştirme / CI)", durum *karar* (DZ2 adım 5'te kurulur). Kurulum
+   `tools/pyright/package.json` + `package-lock.json` (yalnızca bu bağımlılık, tam sürüm, §7.14); yapılandırma
+   `backend/pyproject.toml` `[tool.pyright]`, standart kip + `strict` yol listesi.
+   - Gerekçe: §4.2.10 "tipler zorunlu" bugün denetlenmiyor; TL seçimi pyright. Ayrı `tools/` dizini Python aracını
+     ön yüzün yaşam döngüsünden ayırır (ön yüz `npm ci`'ı ve Docker derlemesi pyright indirmez, ön yüz yükseltmesi
+     backend CI'ını etkilemez).
+   - Reddedilenler: PyPI `pyright` sarmalayıcısı (npm paketini çalışma anında indirir, kilit dışı, §7.14);
+     `pyright[nodejs]` (nodeenv ile Node indirir; aynı sorun); basedpyright (taban özelliği var ama TL seçimi pyright,
+     §8'de yok); mypy (TL kararı); `frontend` devDependency (tek kilit, ama iki yığın birbirine bağlanır).
+   - Geri dönüş: denetim yalnızca `[tool.pyright]` ve tek CI adımında; araç değişirse yapılandırma ve o adım değişir.
+2. **§4 katman tablosu — domain açık listesi:** stdlib + `DOMAIN_CORE` (`hisar_core.errors`, `.permissions`,
+   `.resource_access`, `.identity`, `.text`, `.urls`, `.limits.catalog`, `.limits.service`; `hisar_core.limits`
+   paketinden yalnızca `Limit`, `Scope`) + `modules.*.contract` + modülün kendi `domain`'i. Liste
+   `tests/arch_rules.py`'de tek kaynak; §4 ona atıf verir.
+   - Gerekçe: bugünkü kullanımın tamamı (errors 40, permissions 4, resource_access 3, identity / limits / text 2,
+     limits.catalog / limits.service / urls 1) bu listede ve IO'suz (dosya başına üçüncü taraf import taraması,
+     DZ2 §0 tablosu). IO taşıyan çekirdek modüller (`db`, `durable`, `objectstore`, `vault`, `ratelimit`,
+     `org_token`, `metrics`, `crypto`, `secretbox`, `sealedbox`, `job_token`, `service_token`, `config`,
+     `frontmatter`, `limits.pg_store`, `limits.defaults`) ve paketin dosya okuyan `load_defaults` / `load_hints`'i
+     listede yok. `errors.py` FastAPI istisna işleyicisini de barındırır; anayasa domain'e `hisar_core.errors`'ı
+     açıkça verdiği için listede kalır (`AppError`'ın ayrı dosyaya alınması DZ4 adım 2'ye öneri).
+   - Reddedilen: kapalı liste (`FRAMEWORKS`; listede olmayan yeni çerçeve ve IO'lu çekirdek modülü sessizce geçer);
+     `hisar_core`'un tamamı (IO taşıyan modülleri domain'e açar).
+   - Geri dönüş: yeni IO'suz çekirdek modülü gerekirse listeye adıyla eklenir (bu ADR'ye ek); liste kapalıya dönmez.
+3. **§4 katman tablosu — services açık listesi:** stdlib + `hisar_core` (IO adaptörleri hariç: `SERVICES_DENIED_CORE`
+   = `db`, `durable`, `objectstore`, `vault`, `ratelimit`, `org_token`, `limits.pg_store`) + `modules.*.contract` +
+   kendi `domain` / `ports` / `services`; `services → adapters / repositories` bunun sonucu olarak yasak. **Harness
+   istisnası (§6.1):** yalnızca `modules/harness/services/` için `langchain`, `langchain_core`, `langgraph`,
+   `pydantic`.
+   - Gerekçe: pydantic — LangChain araç şeması `args_schema` Pydantic modeli ister (`gateway_model.py`,
+     `harness.py`); araç şeması çerçevenin kendi mekanizması (§6 madde 1). Platform'daki `jwt`
+     (`services/org_tokens.py`) istisna değil, taban listesinde (DZ4 adım 10).
+   - Reddedilen: kapalı liste (fastapi, httpx, sqlalchemy dışındaki IO kütüphaneleri geçiyordu); harness istisnasını
+     bütün modüllere açmak (çerçeve harness'ındır, §6.1).
+   - Geri dönüş: başka modülde çerçeve gereksinimi doğarsa istisna ADR ekiyle ve gerekçesiyle eklenir.
+4. **§4 süreç kökü ve `apps/` alt katman tablosu:** kökte yalnızca `__init__`, `main`, `config`, `dependencies`,
+   `ports` ve adıyla giriş noktaları (`cli`, `ops_main`, `ops_dependencies`, `runs_worker`, `webhook_worker`,
+   `worker`, `egress`); bağlama ("hepsi") yalnızca `dependencies`, `ops_dependencies`, giriş noktaları (`main`, `cli`,
+   `ops_main`, `runs_worker`, `webhook_worker`, `worker`) ve `wiring/`. Öteki alt paketler: `api/` → `contract`,
+   `services`, `domain`, `api`; `views/` → `contract`, `ports`; `adapters/` → `contract`, `ports`, `domain`; öteki
+   her dosya (ör. `ops_api/commands/`) → yalnızca `contract` (`tests/arch_rules.py` `APPS_LAYERS`).
+   - Gerekçe: §2 "router modülün servisini çağırır" ile §4 süreç kökü cümlesi çelişiyordu; lafzen uygulanınca meşru
+     router kalıbından ~200 import'luk anlamsız taban çıkıyordu. Bu tabloyla bugünkü ihlal 2
+     (`apps/portal_api/api/platform/security.py` → `modules.platform.ports`, `apps/ops_api/commands/realms.py` →
+     `modules.platform.adapters.pg_ops`; DZ4 adım 10). `worker`: `apps/voice_service/worker.py` bir giriş noktası
+     (`infra/compose.yml` `python -m apps.voice_service.worker`).
+   - Reddedilen: süreç kökü cümlesini lafzen uygulamak (router kalıbını yasaklar); `apps/`'i denetim dışında bırakmak
+     (bugünkü durum; B2 süreçte tanımsız kalıyordu).
+   - Geri dönüş: yeni bir `apps/` alt paketi türü gerekirse tabloya satır ADR ekiyle eklenir.
+5. **§4 dosya boyutu:** backend `tests/` 400 satır sınırının dışındadır; büyük sahte dosyalar sözleşme başına
+   bölünür (DZ3 A1). Ön yüz §4.1 madde 8 değişmez (testler dahil; bugün aşan yok).
+   - Gerekçe: anayasa testlere sınırın uygulanıp uygulanmadığını söylemiyordu (`docs/denetim/2026-11-22-dz2-tasarim.md` bulgu 14); karar
+     yazılır. Büyük olan sahte dosyaları sözleşme başına bölünür (DZ3 A1).
+   - Reddedilen: sınırı backend testlerine de uygulamak (DZ2 E tablosu: "hayır").
+   - Geri dönüş: anayasa değişikliğiyle sınır testlere de uygulanabilir.
+6. **§4.2 "Kod standardı" alt bölümü:** her kural, gerekçesi ve denetleyen test / araç (ruff kuralları, pyright,
+   `tests/test_code_standard.py` S2–S12, mimari testler, `frontend/src/architecture.test.ts`,
+   `frontend/src/code-standard.test.ts` S1–S17); ayrıntı docs/10 ve testlerde. §4.1 son cümlesi `code-standard.test.ts`'i
+   sayar. Ruff tabanı ruff'ın kendi mekanizmasıyla (`--add-noqa`, RUF100 cırcırı); yeni bastırma ekleyen bir ruff
+   kuralı olmadığı için `tests/test_ruff_baseline.py` seçili kodların bütün bastırma biçimlerini etiketten bağımsız
+   sayar.
+   - Gerekçe: kural yazılı ama denetlenmiyordu (§4.2.2, 3, 6, 7, 10); makine denetimi düzenli denetimde sayılan
+     ihlallerin yeniden birikmesini engeller.
+   - Reddedilen: ruff için kendi JSON karşılaştırıcısı (kurallar editörde görünmez, CI'daki `ruff check` dışında
+     kalır, seçili olmayan kuralın `noqa`'sı RUF100'le çakışır); `knip` / `jscpd` (yeni bağımlılık; kendi kısa
+     taramalarımız S16, S17, backend S7 yeter); eslint `eslint-comments` eklentisi (yeni bağımlılık; gerekçe kuralı
+     regex'le).
+   - Geri dönüş: bir kural yanlış alarm üretiyorsa tespit yöntemi düzeltilir (ADR eki); kural taban listesiyle
+     gevşetilmez (§1.1 madde 5).
+7. **§15 taban listeleri:** tabanlar `backend/tests/baselines/*.json`, `frontend/src/baselines/*.json`, ruff `noqa`
+   yorumları (`DZ2 taban (ADR-094)` gerekçeli) ve pyright standart kip listesi; hepsi tam eşitlikle (yeni ihlal ve
+   tabandan silinmemiş giderilmiş ihlal kırmızı), anahtar dosya → öğe (satır numarasından bağımsız). "Testle izlenen"e
+   madde 32: her taban ve onu boşaltacak adım (DZ4 / DZ5 / DZ3), boşalınca kural tam yasak. §15.9'a kaldırma aşaması:
+   `apps/ops_api → apps/portal_api` tabanı `(dosya, import)` düzeyinde (8 dosya, 26 import satırı), kaldırma
+   `docs/planlar/BS.md` ile ("ops-api ayrı imaja ya da ağ bölgesine alınırken"). Madde 33 açık konu: pyright `tests` ve
+   `migrations`'ı kapsamıyor.
+   - Gerekçe: tek sayılı ya da yalnızca küçülme denetimi, düzeltilenin yerine yeni ihlalin girmesine izin verir; tam
+     eşitlik ve öğe anahtarı bunu kapatır. Taban dosyası diff'te küçülmeyi gösterir.
+   - Reddedilen: satır numarası anahtarı (her düzenlemede kırılır); yalnızca sayı ya da yalnızca küçülme denetimi
+     (yukarıdaki gerekçe).
+   - Geri dönüş: yok; tabanlar boşaldıkça dosyalar silinir.
+8. **§7.18 — sahip rolü** (TL kararı 2026-11-22): kod eylemi yapanın rol adına göre karar vermez; hedef kaydın rol
+   değeri veri olarak yalnızca `features/users/roles.ts`'te karşılaştırılır (backend aynası
+   `modules/platform/domain/users.py`, `Role.OWNER`). CI regex'i rol adı değişmezine her karşılaştırmayı yakalar, izinli
+   tek dosya gerekçesiyle listede.
+   - Gerekçe: `features/users/roles.ts:24,28` hedef kaydın rolünü (`r.value !== "owner"`, `target !== "owner"`)
+     karşılaştırıyor; karar yine aktörün iznine (`platform.users.owner`) bağlı, rol değeri hedef kaydın verisi.
+     Bugünkü regex (`backend/tests/test_permissions.py`, yalnızca `role ===` biçimi) bunu yakalamıyordu; tek yere
+     bağlanmazsa rol adıyla karar yasağı denetlenemez.
+   - Reddedilen: hedef kaydın rol değerini her yerde serbest bırakmak (aktör / hedef ayrımı regex'le
+     denetlenemez, yasak aşınır).
+   - Geri dönüş: TL kararıyla; sahip kaydını ayıran başka bir veri gelirse karşılaştırma ona geçer ve izinli dosya
+     listeden çıkar.
+9. **CLAUDE.md dizin düzeni:** `tools/` satırı (TL kararı 2026-11-22: `tools/pyright/`).
+
+**Geri dönüş koşulu (genel).** Kalemlerin kendi geri dönüşleri yukarıda. Tabanlar yalnızca küçülür; bir kural
+kaldırılacaksa (ör. araç değişimi) bu ADR'ye ekle ve anayasa değişikliğiyle yapılır, taban büyütülerek değil.

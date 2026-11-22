@@ -36,6 +36,7 @@ frontend/     React + TypeScript + Vite portalı
 catalog/      Asistan şablonları, MCP kataloğu, skill'ler (YAML / markdown)
 evals/        Değerlendirme setleri ve ölçüm betikleri
 infra/        Compose, LiteLLM, models.toml, limits.toml, dağıtım betikleri
+tools/        Geliştirme / CI araçları, kendi kilidiyle (tools/pyright/: pyright, ADR-094)
 docs/         ANAYASA.md + alan belgeleri + ADR tarihçesi
 .claude/      Ajan rolleri (agents/) ve skill'ler (skills/)
 ```

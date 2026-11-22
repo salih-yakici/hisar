@@ -181,12 +181,22 @@ Katman yönü (modül içi):
 
 | Katman | Import edebilir | Import edemez |
 |---|---|---|
-| `domain/` | stdlib, `hisar_core.errors` | çerçeve, IO, adaptör |
-| `services/` | domain, ports, contract'lar, `hisar_core` | fastapi, httpx, sqlalchemy, adaptör |
+| `domain/` | **açık liste** (ADR-094): stdlib, `DOMAIN_CORE` (`hisar_core.errors`, `.permissions`, `.resource_access`, `.identity`, `.text`, `.urls`, `.limits.catalog`, `.limits.service`; `hisar_core.limits` paketinden yalnızca `Limit`, `Scope`), `modules.*.contract`, modülün kendi `domain`'i | listede olmayan her şey: çerçeve, IO taşıyan çekirdek modülü, adaptör |
+| `services/` | **açık liste** (ADR-094): stdlib, `hisar_core` (IO adaptörleri hariç: `SERVICES_DENIED_CORE`), `modules.*.contract`, kendi `domain` / `ports` / `services`; **harness istisnası:** yalnızca `modules/harness/services/` için `langchain`, `langchain_core`, `langgraph`, `pydantic` (§6.1) | listede olmayan her şey: fastapi, httpx, sqlalchemy, adaptör, repository |
 | `api/` | services, domain, şemalar | adaptör, repository |
 | `adapters/`, `repositories/` | ports, domain, dış kütüphaneler | api, services |
 | `workflows/` | services, domain, repositories, ports, DBOS | api; başka modülün iç paketi |
-| bağlama (`dependencies.py` / `apps/`) | hepsi | — |
+| bağlama (`dependencies.py`, süreç kökündeki bağlama dosyaları, `apps/<süreç>/wiring/`) | hepsi | — |
+
+Açık listeler `tests/arch_rules.py`'de tek kaynaktır (`DOMAIN_CORE`, `SERVICES_DENIED_CORE`, `SERVICES_EXTRA`,
+`APPS_LAYERS`); bu tablo onlara atıf verir. **Domain:** listedeki çekirdek modüller IO'suzdur; IO taşıyan çekirdek
+modülleri (`db`, `durable`, `objectstore`, `vault`, `ratelimit`, `org_token`, `metrics`, `crypto`, `secretbox`,
+`sealedbox`, `job_token`, `service_token`, `config`, `frontmatter`, `limits.pg_store`, `limits.defaults`) ve
+`hisar_core.limits` paketinin `load_defaults` / `load_hints`'i (dosya okur) domain'e giremez. **Services:**
+`SERVICES_DENIED_CORE` = `db`, `durable`, `objectstore`, `vault`, `ratelimit`, `org_token`, `limits.pg_store`;
+`services → adapters / repositories` bu listenin sonucu olarak yasaktır. Harness istisnasının gerekçesi §6 madde 1:
+LangChain araç şeması (`args_schema`) Pydantic modeli ister, araç şeması çerçevenin kendi mekanizmasıdır. Başka
+modülde çerçeve istisnası yoktur (ör. platform'daki `jwt` taban listesindedir, §15).
 
 Kurallar:
 - Router girdiyi alır, servise devreder, döner; iş kararı vermez.
@@ -196,19 +206,32 @@ Kurallar:
 - **Kiracı işlemi (M6 K3):** bileşim tek transaction oturumunu tutar; her modül yalnızca kendi `*Unit` protokolünü
   görür, başka modülün verisi sahibinin dar okuma sözleşmesiyle (`Any` alan yok, `tests/test_modules.py`).
 - Adaptör tek dış sistemi konuşur ve hatalarını `AppError`'a tek fonksiyonda çevirir.
-- **Dosya boyutu:** 300 satır bölünme sinyalidir, **400 satır sınırdır** (test). Fonksiyon tek iş yapar.
+- **Dosya boyutu:** 300 satır bölünme sinyalidir, **400 satır sınırdır** (test). Fonksiyon tek iş yapar. Test
+  dosyaları (backend `tests/`) 400 satır sınırının dışındadır; büyük sahte dosyalar sözleşme başına bölünür (DZ3 A1;
+  ADR-094). Ön yüzde sınır testleri de kapsar (§4.1 madde 8).
 - Çöplük modül (`utils.py`, `helpers.py`, `common.py`) yasak.
 - `modules/` altında modül dışına göreli import (`from ..`) yasak; başka modüle yalnızca `modules.<m>.contract` (B2).
 - **SQL anahtar sözcükleri büyük harfle yazılır; tablo adı f-string / değişkenle kurulmaz.** Kaçınılmazsa (ör. aynı
   sorgu birkaç tabloda) o dosya ve tablolar `tests/test_modules.py` içindeki dinamik SQL listesine yazılır; aksi halde
   tablo sahipliği denetlenemez.
 - Protocol yalnızca sınırda (ağ, veritabanı, dosya, başka modül ya da gerçekten ikinci uygulama).
-- **Süreç kökü:** bir süreç paketinin kökünde yalnızca `__init__`, `main`, `config`, `dependencies`, `ports` ve adıyla
-  listelenmiş giriş noktaları (`cli`, `ops_main`, `ops_dependencies`, `runs_worker`, `webhook_worker`, `egress`)
-  bulunur. **Bağlama** bu dosyalardan `dependencies`, `ops_dependencies` ve giriş noktalarıdır (`main`, `cli`,
-  `ops_main`, `runs_worker`, `webhook_worker`): modüllerin uygulamalarını kurup katmanlara enjekte ettikleri için
-  katman tablosundaki "hepsi" istisnası yalnızca onlara uygulanır (`tests/test_modules.py`); başka hiçbir dosya başka
-  bir modülün iç paketini import edemez. `ports.py` yalnızca stdlib, kendi `domain`'i, `hisar_core` ve sözleşmeleri; `config.py` yalnızca ayar
+- **Süreç kökü ve `apps/` alt katmanları (ADR-094):** süreç paketinin kökünde yalnızca `__init__`, `main`, `config`,
+  `dependencies`, `ports` ve adıyla listelenmiş giriş noktaları (`cli`, `ops_main`, `ops_dependencies`,
+  `runs_worker`, `webhook_worker`, `worker`, `egress`) bulunur. **Bağlama** (katman tablosundaki "hepsi") yalnızca
+  `dependencies`, `ops_dependencies`, giriş noktaları (`main`, `cli`, `ops_main`, `runs_worker`, `webhook_worker`,
+  `worker`) ve `wiring/` paketidir. Öteki alt paketler modül iç paketlerini şu tabloya göre import eder
+  (`tests/arch_rules.py` `APPS_LAYERS`):
+
+  | `apps/<süreç>/` altı | İzinli `modules.*` | Yasak |
+  |---|---|---|
+  | kök bağlama + giriş noktaları, `wiring/` | hepsi | — |
+  | `api/` | `contract`, `services`, `domain`, `api` (modülün API şemaları) | `adapters`, `repositories`, `workflows`, `ports` |
+  | `views/` (M6 K2) | `contract`, `ports` | geri kalanı |
+  | `adapters/` | `contract`, `ports`, `domain` | geri kalanı |
+  | öteki her dosya (ör. `ops_api/commands/`) | yalnızca `contract` | geri kalanı |
+
+  Gerekçe: §2 "router modülün servisini çağırır" der; `api/` satırı bunu yazar. Bugünkü ihlaller taban listesindedir
+  (§15). `ports.py` yalnızca stdlib, kendi `domain`'i, `hisar_core` ve sözleşmeleri; `config.py` yalnızca ayar
   kütüphanesini ve `hisar_core.config`'i import eder (`tests/test_architecture.py`).
 
 ### §4.1 Ön yüz
@@ -239,7 +262,8 @@ frontend/src/
 8. **400 satır sınırdır** (arka uçtaki gibi). Hariç: üretilmiş tipler (`*.gen.ts`) ve `components/ui/`. Aşan dosya
    yok (F1, §15.17 kapandı).
 
-`frontend/src/architecture.test.ts` ve `frontend/src/i18n-keys.test.ts` bunları denetler.
+`frontend/src/architecture.test.ts`, `frontend/src/i18n-keys.test.ts` ve `frontend/src/code-standard.test.ts`
+(§4.2 › Kod standardı, ADR-094) bunları denetler.
 
 ### §4.2 Temiz kod
 
@@ -262,6 +286,23 @@ frontend/src/
 9. **Yorum "neden"i anlatır,** "ne"yi kod anlatır; karar ve kural atfı (ADR, §) yorumda kalır.
 10. **Tipler zorunlu** (Python type hint, TypeScript strict); `Any` yalnızca dış sınırda.
 11. **Test davranışı ölçer,** uygulamayı taklit etmez; test adı beklenen davranışı söyler.
+
+#### Kod standardı (makineyle denetlenir; ADR-094)
+
+Yukarıdaki maddeler aşağıdaki kurallarla makineyle denetlenir. Her kural bugünkü ihlalleri bir taban listesine yazar
+ve tam eşitlikle denetlenir (§15); yeni ihlal ve tabandan silinmemiş giderilmiş ihlal testi kırar. Her kural testi
+geçici dizinde ihlalli bir örnekle kırmızıyı da ölçer. Ön yüz kurallarının ayrıntısı ve S11 inceleme listesi docs/10
+"Kod standardı"nda, eşikler ve tespit yöntemleri testlerde.
+
+| Alan | Kural | Gerekçe | Denetleyen |
+|---|---|---|---|
+| Backend | Bayrak parametresi yok (FBT001 / FBT002), sihirli değer yok (PLR2004), global durum yok (PLW0603), adlandırma (N), geniş yakalama (BLE001), karmaşıklık (C901, eşik 12) ve uzunluk (PLR0915, eşik 60); kullanılmayan bastırma yasak (RUF100) | §4.2.2, §4.2.3, §4.2.6 | ruff (`backend/pyproject.toml`; kapsam backend, `evals/`, `infra/`); taban `noqa` yorumları `tests/test_ruff_baseline.py` ile sayılır |
+| Backend | Tipler zorunlu: pyright standart kip, yeni dosya `strict`; gereksiz `type: ignore` yasak | §4.2.10 | pyright (`[tool.pyright]`, CI), `tests/test_type_checking.py` |
+| Backend | Süreçler arası adlar (DBOS uygulama / kuyruk / iş akışı adı, Keycloak istemcisi) ve `x-hisar-*` başlıkları tek yerde; hata kodu tek HTTP durumlu, docs/03 ile aynı, tek dosyada; aynı sabit tek dosyada; değer kümesi alanı çıplak `str` değil; üç ve daha çok yerde kopya blok yok; işletim sayıları adlı; ortam değişkeni yalnızca ayar katmanında; adaptör adı dosyasıyla aynı; hız sınırı `RateBucket` ile (S2–S12); saat dilimi değişmezi yalnızca ayar tanımında | §4.2.3, §4.2.5, §4.2.7, §7.10, §13 Uç nokta | `tests/test_code_standard.py` |
+| Backend | Domain ve services açık listesi, `apps/` alt katman tablosu, süreç listesinin `apps/*/main.py`'den türemesi | §4 | `tests/test_architecture.py`, `tests/test_modules.py` (`tests/arch_rules.py`) |
+| Ön yüz | Katman (`components/shared` → `features` / `routes` yasak), ince rota, ham `fetch` yalnızca `api-client`, tek tuş kısayolu yok, satır içi `queryKey` yok, izin denetimi `can()` ile, elle API tipi yok, gerekçesiz `exhaustive-deps` bastırması yok, `cn` tek yoldan | §4.1 | `frontend/src/architecture.test.ts`, eslint |
+| Ön yüz | Tasarım değişmezleri, renk ve palet, uyarı ve diyalog tek bileşende, biçim ve depolama tek yardımcıda, zamanlayıcı sayısı adlı, değer kümesi tipli, dosya adı = bileşen, kullanılmayan dışa aktarım yok, kopya blok, veri girişi formu react-hook-form ile, saat dilimi ayardan, sıralanan tablo TanStack Table ile (S1–S17) | §4.1, §4.2, docs/design-dna | `frontend/src/code-standard.test.ts` |
+| Ön yüz | Kısıt kaynaklı sayının `useTenantLimits()`'ten gelmesi (S11 anlamsal kısmı) | §7.10 | inceleme kapısı (reviewer, denetmen teslim kapısı; docs/10 kontrol listesi) |
 
 ### §4.3 Sistem logları
 
@@ -432,6 +473,10 @@ ve Agent Protocol biçimindedir (Ç6).
     **Yeni rol kod istemez** (TL 2026-11-18): rol Keycloak'ta izin kümesidir; kod yalnızca yeni işlevle değişir
     (katalogda izin + haritada uç). Bunun için üyenin işleri de izindir (`*.use`, `*.view`), yönetme okumayı kapsar
     (`IMPLIES`), kod ve arayüz rol adıyla karar vermez; sistem rolleri kurumca değiştirilmeyen şablondur.
+    **Sahip rolü (TL 2026-11-22, ADR-094):** kod, eylemi yapanın rol adına göre karar vermez; hedef kaydın rol değeri
+    veri olarak karşılaştırılabilir, ama yalnızca `features/users/roles.ts`'te (tek yer; backend aynası
+    `modules/platform/domain/users.py`, `Role.OWNER`). Rol adı değişmezine (`"owner"`, `"admin"`, `"member"`) her
+    karşılaştırmayı CI yakalar; izinli tek dosya gerekçesiyle listededir.
     `users.role` ve `users.permissions` Keycloak'ın izdüşümüdür (giriş, UsersService, `kc-sync-realms` yazar);
     oturumu olmayan karar (görev sahibi, onaylayıcı) `users.permissions`'a bakar.
 
@@ -505,6 +550,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Dağıtım / orkestrasyon | Docker Compose | yürürlükte | Kubernetes ikinci sunucuyla (yol haritası tetikleyicisi) |
 | | Sürekli tümleştirme (CI) | GitHub Actions (`.github/workflows/`) | yürürlükte | — |
 | **Test ve kalite** | Arka uç | pytest, pytest-asyncio, testcontainers, ruff | yürürlükte | — |
+| | Tür denetleyicisi (geliştirme / CI) | pyright 1.1.414 (Microsoft, MIT; npm paketi, kilitli: `tools/pyright/package.json` + `package-lock.json`; PyPI sarmalayıcısı kullanılmaz) | karar (DZ2 adım 5'te kurulur; ADR-094) | yapılandırma `backend/pyproject.toml` `[tool.pyright]` ve tek CI adımı; araç değişirse ikisi değişir |
 | | Ölçüm (`evals/`) | Langfuse Python SDK 4.15 (yalnızca geliştirme grubu; veri seti + `run_experiment`, H19) | yürürlükte | — |
 | | Ön yüz | vitest, Testing Library, eslint, tsc, Prettier; E2E Playwright | yürürlükte | — |
 | | Güvenlik taraması | pip-audit 2.10.1 (PyPA, Apache-2.0; geliştirme grubu), npm audit, Trivy 0.75.0 (Apache-2.0), Semgrep CE 1.180.0 (LGPL-2.1, yalnızca açık kurallar, telemetri kapalı), OWASP ZAP 2.17.0 (Apache-2.0; yalnızca yerel yığın) — imajlar özetle sabit, yalnızca geliştirme / CI | yürürlükte (GT, ADR-079) | `make security-scan` |
@@ -780,11 +826,13 @@ güncel, sır yok.
 
 ## §15 Geçiş durumu
 
-Mevcut kod bu anayasadan önce yazıldı. Bilinen ihlaller `backend/tests/test_modules.py` içinde **taban listesi**
-olarak durur ve yalnızca küçülebilir (cırcır kuralı): yeni ihlal testi kırar; giderilen ihlal listeden silinmezse test
-yine kırılır.
+Mevcut kod bu anayasadan önce yazıldı. Bilinen ihlaller **taban listesi** olarak durur: `backend/tests/baselines/*.json`,
+`frontend/src/baselines/*.json`, ruff `noqa` yorumları (`DZ2 taban (ADR-094)` gerekçeli) ve pyright standart kip
+listesi; hepsi tam eşitlikle denetlenir. Taban yalnızca küçülebilir (cırcır kuralı): yeni ihlal testi kırar; giderilen
+ihlal listeden silinmezse test yine kırılır. Anahtar dosya → öğedir (kapsayan tanımın adı + kural + gerekiyorsa
+değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya boyutu, rota inceliği) dosyadır.
 
-**Testle izlenen** (`tests/test_modules.py` taban listeleri):
+**Testle izlenen** (taban listeleri; yukarıdaki dosyalar):
 1. **Kapandı (HS, ADR-060):** harness başka modüllerin tablolarını sözleşmeler üzerinden okuyor
    (`AssistantCatalog`, `Library`, `ToolCatalog`, `SandboxPolicy`, platform sözleşmesi).
 2. **Kapandı (HS):** ingest-worker'ın denetim kaydı platform sözleşmesiyle (`AuditLogFor`).
@@ -806,6 +854,20 @@ yine kırılır.
    `langchain-mcp-adapters` oturumu). **`models` ve `embeddings` kapandı
    (H18):** `modules/inference/` (sözleşme `ModelCatalog`, `EmbeddingGateway`).
 
+32. **Kod standardı ve koruma kurallarının tabanları** (DZ2, ADR-094; 31 numarası ADR-093 ekiyle silindi, yeniden
+    kullanılmaz). Her taban, onu boşaltacak adımla aşağıdadır; **boşalınca kural tam yasaktır**. Taban dosyalarının
+    ilk hâli ve sayıları DZ2 teslim raporunda.
+    - **Backend mimari** (`tests/arch_rules.py`): domain açık listesi, services açık listesi, `apps/` alt katman
+      tablosu → DZ4 adım 10 (`docs/planlar/DZ4.md` §E); süreçler arası `apps/ops_api → apps/portal_api` → madde 9.
+    - **Backend kod standardı:** ruff `noqa` tabanı (PLR2004 → DZ4 adım 2, 6; PLW0603 → 9; FBT001 / FBT002, C901,
+      PLR0915 → 10), `tests/test_code_standard.py` S2–S12 (S2, S3 → DZ4 adım 1; S4 → 2; S5, S8, S9, S12 → 6; S6 → 5;
+      S7 → 8; S10 → 4; S11 → 10), pyright standart / basic kip listeleri ve `type: ignore` → DZ4 adım 11 (modül modül
+      `strict`; `type: ignore` 4, 5, 11), saat dilimi değişmezi → DZ3 adım 5.
+    - **Ön yüz** (`frontend/src/baselines/*.json`): ince rota ve satır içi `queryKey` → DZ5 adım 7; izin denetimi ve
+      elle API tipi → 5; tek tuş kısayolu ve `exhaustive-deps` bastırması → 11; `cn` tek yol → 0; sıralanan tablo →
+      10; kopya blok (S17) → 3, 9, 11; S1–S16 ve veri girişi formu → DZ5'in ilgili adımları (`docs/planlar/DZ5.md`;
+      tek alanlı arama ayrımı izin listesinde gerekçeli).
+
 **Elle izlenen** (henüz testi yok; denetmen düzenli denetimde bakar):
 6. **Kapandı (M2 adım 3, ADR-061):** parça arama ve yazımı `VectorIndex` portunda (`PgVectorIndex`); `chunks`'a
    yazan SQL yalnızca adaptörde (`tests/test_modules.py`).
@@ -819,6 +881,10 @@ yine kırılır.
 9. **Kapandı (M1–M7, ADR-069, ADR-070):** iş kodu `backend/modules/`'te; bütün süreçler bileşimde (`apps/`), kökte süreç
    paketi yok. M6'daki kapanış eksikti: harness'in iş kodu `agent_service`'te kalmıştı (M7'de `modules/harness`'a).
    Kalan taban: `ops-api` portal bileşiminin ortak parçalarını kullanıyor (ertelendi, `docs/planlar/BS.md`).
+   **Kaldırma aşaması (ADR-094):** `apps/ops_api → apps/portal_api` tabanı `(dosya, import)` düzeyindedir
+   (`backend/tests/baselines/cross_service.json`; DZ2 ölçümü 8 dosyada 26 import satırı). Kaldırma
+   `docs/planlar/BS.md` ile; tetikleyici "ops-api ayrı imaja ya da ağ bölgesine alınırken"; o planın her adımı tabanı
+   küçültür.
 10. **Dış (frontier) model ön koşulları** (§7.13). **Kapandı (H18, ADR-057):** a (sağlayıcı kayıt defteri),
     c (asistan model seçimi katalogdan, `available_models`), e (yerel modelin yedeği yalnızca yerel; dış tanım reddi),
     g (katalog dışı model uzlaştırıcıyla silinir, `model_reconcile_log`, alarm `ModelCatalogDrift`; kalan risk: iki tur
@@ -890,6 +956,11 @@ yine kırılır.
     `SsoRepository.legacy_group_map`). Yeni kullanım yasak. **Kaldırma koşulu:** sunucuda YT2 sürümüyle
     `kc-sync-realms` raporu (b) için "taşındı" / boş verdikten sonra — `group_map` sütunu göçle düşer, (b) kodu ve
     (a)'nın `users.groups → Keycloak` ekleme kısmı kalkar (izdüşüm uzlaştırması kalır).
+
+33. **Açık konu — pyright testleri kapsamıyor** (DZ2, ADR-094): `[tool.pyright]` `include` ürün kodudur (`hisar_core`,
+    `modules`, `apps`, `scripts`); `tests` ve `migrations` dışarıdadır. Gerekçe: §4.2.10 ürün kodunu hedefler,
+    testlerin sahte ve parametreli yapısı ilk turda gürültü. Testlerin tür denetimine alınması ayrı karardır (TL);
+    karar verilene kadar bu madde açık kalır.
 
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
 madde 5).
