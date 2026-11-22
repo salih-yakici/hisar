@@ -1,6 +1,5 @@
 """H14 (ADR-054): alt asistanın yazma önerisi üst çalıştırmanın onay kartı olur ve karar zinciri sürer; derinlik 2,
 döngü yok; aynı turda birden çok alt asistan (kurumun kapısından yer almaz, ADR-087)."""
-import asyncio
 import json
 
 from langgraph.checkpoint.memory import InMemorySaver
@@ -112,10 +111,10 @@ class OneSlotGate(ConcurrencyGate):
         super().__init__()
         self.entries = 0
 
-    async def try_enter(self, tenant_id, limit):
-        entered = await super().try_enter(tenant_id, 1)
-        self.entries += entered
-        return entered
+    async def join(self, tenant_id, limit, ticket):
+        position = await super().join(tenant_id, 1, ticket)
+        self.entries += position == 0
+        return position
 
 
 async def test_parallel_delegates_run_from_the_roots_share_not_the_tenant_gate():
@@ -134,6 +133,4 @@ async def test_parallel_delegates_run_from_the_roots_share_not_the_tenant_gate()
     steps = out.body["metadata"]["steps"]
     assert [s["tool"] for s in steps] == ["assistant:b", "assistant:b"] and all(s["ok"] for s in steps)
     assert gate.entries == 1                                              # yalnızca kök
-    for _ in range(5):                                                   # bırakma ayrı görevde (ADR-050)
-        await asyncio.sleep(0)
-    assert await gate.try_enter(PORTAL.tenant_id, 1)                    # her şey bırakıldı
+    assert await gate.enter(PORTAL.tenant_id, 1)                        # her şey bırakıldı

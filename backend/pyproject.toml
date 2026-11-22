@@ -35,6 +35,7 @@ dependencies = [
     "k8s-agent-sandbox[async,grpc]==1.0.6",
     "dnspython>=2.9,<3",
     "hvac==2.4.0",                 # kasa istemcisi (SG F1, ADR-091; Apache-2.0, yalnızca requests)
+    "anyio==4.15.1",               # kira bırakma iptale dayanıklı (CancelScope shield, DZ3 A2); kilitteki sürüm
 ]
 
 [dependency-groups]
@@ -68,7 +69,7 @@ pythonVersion = "3.12"
 venvPath = "."
 venv = ".venv"
 typeCheckingMode = "standard"
-strict = ["hisar_core/vault_files.py"]
+strict = ["hisar_core/vault_files.py", "modules/harness/domain/gate.py", "modules/harness/services/gate_lease.py"]
 reportUnnecessaryTypeIgnoreComment = "error"
 
 [tool.ruff]

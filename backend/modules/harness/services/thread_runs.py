@@ -23,11 +23,11 @@ from modules.harness.domain.run import ACTIVE, Run, key_ref, outcome_of
 from modules.harness.domain.run_stream import single_parts
 from modules.harness.domain.thread_run import AP_STATUS, parse_thread_run, run_out
 from modules.harness.ports import RunStore, TenantLimits, Webhooks
+from modules.harness.services.gate_lease import run_limit_s
 from modules.harness.services.run_service import RunService, run_chat_body
 from modules.harness.services.thread_service import ThreadService
 
 JOIN_POLL_S = 1.0
-JOIN_MAX_S = 1800                     # en uzun koşu (kiracı kapısının kira süresi)
 
 Handler = Callable[..., Awaitable[ChatOutcome]]
 
@@ -181,13 +181,13 @@ class ThreadRunService:
     async def _follow(self, caller: CallerKey, run: Run) -> AsyncIterator[bytes]:
         yield _event("metadata", {"run_id": str(run.id), "thread_id": str(run.thread_id)})
         sent: set[str] = set()
-        waited = 0.0
+        waited, join_max = 0.0, await run_limit_s(self._limits, caller.tenant_id)   # en uzun koşu (DZ3 A2)
         while True:
             for key, step in await self._threads.run_steps(caller, run.thread_id, run.id):
                 if key not in sent:
                     sent.add(key)
                     yield _event("custom", step)
-            if run.status not in ACTIVE or waited >= JOIN_MAX_S:
+            if run.status not in ACTIVE or waited >= join_max:
                 break
             await asyncio.sleep(JOIN_POLL_S)
             waited += JOIN_POLL_S
@@ -197,8 +197,8 @@ class ThreadRunService:
 
     async def _joined(self, caller: CallerKey, run: Run) -> dict:
         """Koşu bitene (ya da onaya düşene) kadar bekler; thread'in son durumu."""
-        waited = 0.0
-        while run.status in ACTIVE and waited < JOIN_MAX_S:
+        waited, join_max = 0.0, await run_limit_s(self._limits, caller.tenant_id)   # en uzun koşu (DZ3 A2)
+        while run.status in ACTIVE and waited < join_max:
             await asyncio.sleep(JOIN_POLL_S)
             waited += JOIN_POLL_S
             run = await self._store.get(caller.tenant_id, run.id, key_ref(caller.key)) or run

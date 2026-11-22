@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import secrets
 import time
 import uuid
 from collections import defaultdict
@@ -28,6 +29,7 @@ from modules.harness.domain.attachments import Attachment, read_attachments
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import ChatOutcome, Completion, Stream
 from modules.harness.domain.decision import Decision as ApprovalDecision
+from modules.harness.domain.gate import LEASE_S
 from modules.harness.domain.policy import Decision, write_mode
 from modules.harness.domain.prompt import HarnessPrompt
 from modules.harness.domain.run_context import RunContext, action, run_context
@@ -55,7 +57,8 @@ from modules.harness.ports import (
 from modules.harness.services.agent_sources import AgentSources, StudioAgentSource
 from modules.harness.services.assistant_resolver import AssistantResolver
 from modules.harness.services.engine import AgentEngine
-from modules.harness.services.gate_queue import enter, turns
+from modules.harness.services.gate_lease import GateLease, run_limit_s
+from modules.harness.services.gate_queue import enter, new_ticket, turns
 from modules.harness.services.run_result import as_sse, completion, finish
 from modules.harness.services.tool_setup import ToolSetup
 from modules.studio.contract import DRAFT_SLUG, WaitPhraseSource
@@ -66,24 +69,37 @@ ISTANBUL = ZoneInfo("Europe/Istanbul")
 
 class ConcurrencyGate:
     """Kiracı başına eşzamanlı ajan (agent_concurrency), süreç içi. Çok kopyada Redis karşılığı kullanılır
-    (adapters/redis_gate.py, ADR-048); arayüz aynı (ports.Gate)."""
+    (adapters/redis_gate.py, ADR-048); arayüz ve kira davranışı aynı (ports.Gate, DZ3 A2): kimlikli kira, tazelenmeyen
+    kira `LEASE_S` sonra düşer, çıkış yalnızca kendi kirasını siler."""
 
-    def __init__(self) -> None:
-        self._active: dict[uuid.UUID, int] = defaultdict(int)
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        self._clock = clock
+        self._leases: dict[uuid.UUID, dict[str, float]] = defaultdict(dict)   # kira → son tazeleme
         self._waiting: dict[uuid.UUID, list[str]] = defaultdict(list)    # sıra (ADR-087): ilk gelen ilk girer
 
-    async def try_enter(self, tenant_id: uuid.UUID, limit: int) -> bool:
-        if self._active[tenant_id] >= limit:
+    def _live(self, tenant_id: uuid.UUID) -> dict[str, float]:
+        leases, cutoff = self._leases[tenant_id], self._clock() - LEASE_S
+        for lease in [k for k, beat in leases.items() if beat <= cutoff]:
+            del leases[lease]
+        return leases
+
+    def _add(self, tenant_id: uuid.UUID, limit: int, lease: str) -> bool:
+        leases = self._live(tenant_id)
+        if len(leases) >= limit:
             return False
-        self._active[tenant_id] += 1
+        leases[lease] = self._clock()
         return True
+
+    async def enter(self, tenant_id: uuid.UUID, limit: int) -> str | None:
+        lease = secrets.token_hex(8)
+        return lease if self._add(tenant_id, limit, lease) else None
 
     async def join(self, tenant_id: uuid.UUID, limit: int, ticket: str) -> int:
         waiting = self._waiting[tenant_id]
         if ticket not in waiting:
             waiting.append(ticket)
-        rank, free = waiting.index(ticket), limit - self._active[tenant_id]
-        if rank < free and await self.try_enter(tenant_id, limit):
+        rank, free = waiting.index(ticket), limit - len(self._live(tenant_id))
+        if rank < free and self._add(tenant_id, limit, ticket):
             waiting.remove(ticket)
             return 0
         return rank - max(free, 0) + 1
@@ -92,32 +108,15 @@ class ConcurrencyGate:
         if ticket in self._waiting[tenant_id]:
             self._waiting[tenant_id].remove(ticket)
 
-    async def leave(self, tenant_id: uuid.UUID) -> None:
-        self._active[tenant_id] = max(0, self._active[tenant_id] - 1)
+    async def renew(self, tenant_id: uuid.UUID, lease: str) -> bool:
+        leases = self._live(tenant_id)
+        if lease not in leases:
+            return False
+        leases[lease] = self._clock()
+        return True
 
-
-_RELEASES: set[asyncio.Task] = set()     # bırakma görevleri: çöp toplayıcı yarıda kesmesin
-
-
-class GateLease:
-    """Eşzamanlılık kapısındaki tek giriş (ADR-050): bir kez bırakılır.
-
-    Bırakma **ayrı bir görevde** çalışır: istemci koptuğunda Starlette isteği anyio ile iptal eder ve iptal edilmiş
-    kapsamda `finally` içindeki her `await` yeniden iptal edilir — Redis kapısına giden `leave` hiç tamamlanmıyor,
-    slot sızıyordu (2026-10-12 e2e). Akışta kapıya akışın içinde girilir (ADR-087): akış hiç başlatılmazsa kapıya
-    da girilmez, süreyle bırakma gerekmez."""
-
-    def __init__(self, gate: Gate, tenant_id: uuid.UUID) -> None:
-        self._gate, self._tenant = gate, tenant_id
-        self._task: asyncio.Task | None = None
-
-    def release(self) -> asyncio.Task:
-        """İptalden etkilenmeyen bırakma; beklemek gerekmez (test için beklenebilir). İkinci çağrı aynı görevi döner."""
-        if self._task is None:
-            self._task = asyncio.get_running_loop().create_task(self._gate.leave(self._tenant))
-            _RELEASES.add(self._task)
-            self._task.add_done_callback(_RELEASES.discard)
-        return self._task
+    async def leave(self, tenant_id: uuid.UUID, lease: str) -> None:
+        self._leases[tenant_id].pop(lease, None)
 
 
 class AgentRunner:
@@ -220,20 +219,24 @@ class AgentRunner:
         limit = await self._limits.get(tenant, Limit.AGENT_CONCURRENCY)
         wait = await self._limits.get(tenant, Limit.AGENT_QUEUE_WAIT_BACKGROUND_S if ctx.durable
                                       else Limit.AGENT_QUEUE_WAIT_S)
+        max_run = await run_limit_s(self._limits, tenant)      # kiranın tazelenme tavanı (DZ3 A2)
         if body.get("stream") and self._streaming and assistant.stream:
             # Gerçek akış: sıra akışın içinde ("sırada" olayları), kapı akış bitince bırakılır (_stream_events
             # finally). Akış hiç başlatılmazsa kapıya da girilmez
             encoder = AgentProtocolParts() if protocol == "agent" else \
                 OpenAIChunks(agent_id(assistant.slug))
+            ticket = new_ticket()
             return Stream(self._stream_events(ctx, assistant, messages, collections, body.get("max_tokens"),
                                               started, attachments, write, decision,
-                                              turns(self._gate, tenant, limit, wait, background=ctx.durable),
-                                              encoder))
+                                              turns(self._gate, tenant, limit, wait, ticket, background=ctx.durable),
+                                              encoder, GateLease(self._gate, tenant, ticket, max_run)))
         try:
-            await enter(self._gate, tenant, limit, wait, background=ctx.durable)
+            lease = GateLease(self._gate, tenant, await enter(self._gate, tenant, limit, wait,
+                                                              background=ctx.durable), max_run)
         except AppError as exc:
             await self._record(ctx, assistant, started, None, exc)
             raise
+        lease.start()
         try:
             result = await self._engine.run(ctx, assistant, messages, collections, body.get("max_tokens"),
                                             attachments=attachments, write=write, action=decision)
@@ -241,7 +244,7 @@ class AgentRunner:
             await self._record(ctx, assistant, started, None, exc)
             raise
         finally:
-            GateLease(self._gate, tenant).release()     # istek iptal edilse de bırakılır (ADR-050)
+            await lease.release()                       # istek iptal edilse de bırakılır (ADR-050)
         await self._record(ctx, assistant, started, result, None)
         body_out = completion(agent_id(assistant.slug), result)
         if not body.get("stream"):
@@ -309,10 +312,11 @@ class AgentRunner:
                              attachments: list[Attachment] | None = None, write: Decision = "deny",
                              action: ApprovalDecision | None = None,
                              turn: AsyncIterator[int] | None = None,
-                             encoder: Encoder | None = None) -> AsyncIterator[bytes]:
+                             encoder: Encoder | None = None, lease: GateLease | None = None) -> AsyncIterator[bytes]:
         """Akış: kapı doluysa sıradaki yer ("queued" olayı), metin parçaları, araç adımları, sonda **yetkili cevap**
         (atıf onarımı / kaynak koruması sonrası) ve kaynaklar. Tel biçimi `encoder`'da (domain/run_stream.py).
-        `turn`: kurum kapısına sıra (ADR-087); verilmezse kapı çağıranda alınmıştır."""
+        `turn`, `lease`: kurum kapısına sıra (ADR-087) ve girilince tutulan kira (DZ3 A2); verilmezse kapı çağıranda
+        alınmıştır."""
         queue: asyncio.Queue = asyncio.Queue()
         model = agent_id(assistant.slug)
         out = encoder or OpenAIChunks(model)
@@ -343,6 +347,8 @@ class AgentRunner:
             await turn.aclose()
         try:
             if entered:
+                if lease is not None:
+                    lease.start()
                 task = asyncio.create_task(work())
             yield out.start()
             if not entered:
@@ -358,6 +364,8 @@ class AgentRunner:
                     yield out.end()
                     return
                 entered = True
+                if lease is not None:
+                    lease.start()
                 task = asyncio.create_task(work())
             while True:
                 item = await queue.get()
@@ -382,8 +390,8 @@ class AgentRunner:
         finally:
             if task is not None and not task.done():
                 task.cancel()                            # istemci koptu: model turu yarıda bırakılır
-            if entered:
-                GateLease(self._gate, ctx.caller.tenant_id).release()   # iptalde de bırakılır (ADR-050)
+            if entered and lease is not None:
+                await lease.release()                    # iptalde de bırakılır (ADR-050)
 
 
 def _wall(started: float) -> datetime:

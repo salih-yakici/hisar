@@ -91,44 +91,65 @@ async def test_stream_that_never_starts_takes_no_gate_slot():
 
     gate = ConcurrencyGate()
     out = await plain(ScriptedModel(answer("x")), gate=gate).handle(CALLER, body(stream=True))
-    assert gate._active[TENANT] == 0                                      # akış başlamadı: yer yok
+    assert gate._leases[TENANT] == {}                                     # akış başlamadı: yer yok
     async for _ in out.chunks:
         pass
-    for _ in range(5):                                                     # bırakma ayrı görevde (ADR-050)
-        await asyncio.sleep(0)
-    assert gate._active[TENANT] == 0
+    assert gate._leases[TENANT] == {}
 
 
-async def test_release_survives_cancellation_of_the_request():
-    """ADR-050: istek iptal edilip `finally` içindeki await'ler de iptal edilse bırakma tamamlanır."""
-    import asyncio
-
-    from modules.harness.services.agent_runner import GateLease
+async def test_release_leaves_once_stops_the_heartbeat_and_survives_a_failing_gate():
+    """ADR-050, DZ3 A2: bırakma bir kez ve yalnızca kendi kirası; yaşam sinyali durur. Kapıya ulaşılamazsa hata
+    cevabı bozmaz (kira LEASE_S sonra kendiliğinden düşer). İptale dayanıklılık `Gate.leave`'in sözleşmesi
+    (tests/contracts/harness/test_gate.py)."""
+    from modules.harness.services.gate_lease import GateLease
     from tests.modules.harness.test_agent_runner import TENANT
 
-    class SlowGate:
-        def __init__(self):
-            self.left = 0
+    class Gate:
+        def __init__(self, down=False):
+            self.left, self.down = [], down
 
-        async def leave(self, tenant_id):
-            await asyncio.sleep(0.02)                    # Redis gidiş-dönüşü
-            self.left += 1
+        async def leave(self, tenant_id, lease):
+            if self.down:
+                raise ConnectionError("redis yok")
+            self.left.append(lease)
 
-    gate = SlowGate()
+    gate = Gate()
+    lease = GateLease(gate, TENANT, "kira-1", 60)
+    lease.start()
+    await lease.release()
+    await lease.release()                                # ikinci bırakma etkisiz
+    await asyncio.sleep(0)
+    assert gate.left == ["kira-1"] and lease._beat.cancelled()
+    await GateLease(Gate(down=True), TENANT, "kira-2", 60).release()
 
-    async def request():
-        try:
-            await asyncio.sleep(10)
-        finally:
-            GateLease(gate, TENANT).release()
-            await asyncio.sleep(10)                      # iptal edilmiş kapsamda kalan await'ler de kesilir
-    task = asyncio.create_task(request())
-    await asyncio.sleep(0.01)
-    task.cancel()
+
+async def test_heartbeat_renews_the_lease_until_the_longest_run(monkeypatch):
+    """DZ3 A2: kira koşu sürdükçe tazelenir; en uzun koşu süresinde tazeleme durur (takılı koşu kapıyı süresiz
+    tutmaz), kira düşmüşse de durur."""
+    from modules.harness.services import gate_lease
+    from modules.harness.services.agent_runner import ConcurrencyGate
+    from tests.modules.harness.test_agent_runner import TENANT
+
+    monkeypatch.setattr(gate_lease, "HEARTBEAT_S", 0.01)
+    gate, renewed = ConcurrencyGate(), []
+    held = await gate.enter(TENANT, 1)
+    real = gate.renew
+
+    async def renew(tenant_id, lease):
+        renewed.append(lease)
+        return await real(tenant_id, lease)
+    gate.renew = renew
+    lease = gate_lease.GateLease(gate, TENANT, held, max_run_s=0.05)
+    lease.start()
+    await asyncio.sleep(0.15)
+    assert 1 <= len(renewed) <= 5 and set(renewed) == {held} and lease._beat.done()
+    await lease.release()
+    assert gate._leases[TENANT] == {}
+
+    lost = gate_lease.GateLease(gate, TENANT, "yok", max_run_s=10)          # bırakılmış / düşmüş kira
+    lost.start()
     await asyncio.sleep(0.05)
-    task.cancel()
-    await asyncio.sleep(0.05)
-    assert gate.left == 1
+    assert lost._beat.done()
 
 
 FAKE_LINK = "Excel dosyasını hazırladım: [İndir](output/buyume_orani.xlsx)"

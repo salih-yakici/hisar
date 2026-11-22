@@ -258,20 +258,21 @@ async def test_full_gate_queues_first_come_first_served_and_times_out():
     """ADR-087: kapı doluysa reddetmek yerine sırada beklenir; akışta sıradaki yer "queued" olayı, yer açılınca
     koşu başlar; süre dolarsa agent_busy (akışta hata parçası)."""
     gate = ConcurrencyGate()
-    assert await gate.try_enter(TENANT, 1)
+    held = await gate.enter(TENANT, 1)
+    assert held
     limits = Limits(agent_concurrency=1, agent_queue_wait_s=5)
     out = await runner(ScriptedModel(answer("Sıra geldi.")), limits, gate=gate).handle(CALLER, body(stream=True))
     chunks = out.chunks
     await anext(chunks)                                                           # akış başladı
     queued = json.loads((await anext(chunks)).decode()[6:])
     assert queued["hisar"] == {"type": "queued", "position": 1}
-    asyncio.get_running_loop().call_later(0.2, lambda: asyncio.ensure_future(gate.leave(TENANT)))
+    asyncio.get_running_loop().call_later(0.2, lambda: asyncio.ensure_future(gate.leave(TENANT, held)))
     events = _events(b"".join([c async for c in chunks]))
     assert events[-1]["metadata"]["answer"].strip() == "Sıra geldi."
     await asyncio.sleep(0)
-    assert gate._active[TENANT] == 0 and gate._waiting[TENANT] == []              # bırakıldı, sıra boş
+    assert gate._leases[TENANT] == {} and gate._waiting[TENANT] == []             # bırakıldı, sıra boş
 
-    assert await gate.try_enter(TENANT, 1)
+    assert await gate.enter(TENANT, 1)
     out = await runner(ScriptedModel(answer("x")), Limits(agent_concurrency=1, agent_queue_wait_s=1),
                        gate=gate).handle(CALLER, body(stream=True))
     events = _events(b"".join([c async for c in out.chunks]))
@@ -282,9 +283,10 @@ async def test_full_gate_queues_first_come_first_served_and_times_out():
 
 async def test_queue_order_is_first_come_first_served():
     gate = ConcurrencyGate()
-    assert await gate.try_enter(TENANT, 1)
+    held = await gate.enter(TENANT, 1)
+    assert held
     assert await gate.join(TENANT, 1, "a") == 1 and await gate.join(TENANT, 1, "b") == 2
-    await gate.leave(TENANT)
+    await gate.leave(TENANT, held)
     assert await gate.join(TENANT, 1, "b") == 1                                   # b, a'nın önüne geçemez
     assert await gate.join(TENANT, 1, "a") == 0 and await gate.join(TENANT, 1, "b") == 1
     await gate.cancel(TENANT, "b")
@@ -293,15 +295,15 @@ async def test_queue_order_is_first_come_first_served():
 
 async def test_concurrency_gate_rejects_when_full():
     gate = ConcurrencyGate()
-    assert await gate.try_enter(TENANT, 1)
+    held = await gate.enter(TENANT, 1)
+    assert held
     with pytest.raises(AppError) as e:
         await runner(ScriptedModel(answer("x")), Limits(agent_concurrency=1), gate=gate).handle(CALLER, body())
     assert e.value.code == "agent_busy"
     await asyncio.sleep(0)                          # süresi dolan bilet sıradan çıktı (ayrı görevde)
-    await gate.leave(TENANT)
+    await gate.leave(TENANT, held)
     await runner(ScriptedModel(answer("x")), Limits(agent_concurrency=1), gate=gate).handle(CALLER, body())
-    await asyncio.sleep(0)                          # bırakma ayrı görevde (iptale dayanıklı, ADR-050)
-    assert await gate.try_enter(TENANT, 1)                                        # çalıştırma sonrası yer boşaldı
+    assert await gate.enter(TENANT, 1)                                            # çalıştırma sonrası yer boşaldı
 
 
 @pytest.mark.parametrize("bad", [{"model": "assistant:yok"}, {"messages": [{"role": "assistant", "content": "x"}]}])
@@ -322,7 +324,7 @@ async def test_stream_sends_tokens_steps_and_authoritative_answer():
     out = await r.handle(CALLER, body(stream=True))
     assert isinstance(out, Stream)
     first = await anext(out.chunks)
-    assert not await gate.try_enter(TENANT, 1)          # akış başladı: kapı tutulur (ADR-087: girişi akışın içinde)
+    assert not await gate.enter(TENANT, 1)          # akış başladı: kapı tutulur (ADR-087: girişi akışın içinde)
     raw = first + b"".join([c async for c in out.chunks])
     events = _events(raw)
     assert events[0]["choices"][0]["delta"] == {"role": "assistant"}
@@ -335,7 +337,7 @@ async def test_stream_sends_tokens_steps_and_authoritative_answer():
     assert final["choices"][0]["finish_reason"] == "stop" and final["metadata"]["answer"].startswith("Yıllık izin")
     assert final["metadata"]["sources"][0]["filename"] == "izin.md" and final["usage"]["total_tokens"] == 30
     await asyncio.sleep(0)
-    assert raw.endswith(b"data: [DONE]\n\n") and await gate.try_enter(TENANT, 1)   # bitti: kapı bırakıldı
+    assert raw.endswith(b"data: [DONE]\n\n") and await gate.enter(TENANT, 1)   # bitti: kapı bırakıldı
 
 
 async def test_stream_announces_tool_start_with_wait_phrase_without_tool_name():
@@ -423,7 +425,7 @@ async def test_stream_error_becomes_error_chunk_and_releases_gate():
     events = _events(b"".join([c async for c in out.chunks]))
     assert events[-1] == {"error": {"code": "gateway_unavailable", "message": "kapalı", "request_id": ""}}
     await asyncio.sleep(0)
-    assert await gate.try_enter(TENANT, 1)
+    assert await gate.enter(TENANT, 1)
 
 
 def test_calculator_dates_and_safety():
@@ -841,7 +843,7 @@ async def test_stopped_stream_cancels_the_run_and_records_it_as_cancelled(monkey
         await asyncio.sleep(0.01)
     run = log.records[-1][1]
     assert (run.outcome, run.finish, run.error_code, run.error_category) == ("cancelled", "cancelled", None, None)
-    assert await gate.try_enter(TENANT, 1)
+    assert await gate.enter(TENANT, 1)
 
 
 async def test_mcp_failures_carry_reason_not_content():

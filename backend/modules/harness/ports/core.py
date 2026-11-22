@@ -47,15 +47,27 @@ class ModelGateway(Protocol):
 class Gate(Protocol):
     """Kiracı başına eşzamanlı ajan kapısı (agent_concurrency). Süreç içi ya da Redis (çok kopya, ADR-048).
     Sıra (ADR-087): `join` bilet ile sıraya girer ya da yer açıksa girer — 0 girdi, n > 0 sıradaki yeri (ilk gelen
-    ilk girer); bekleyen düzenli `join` çağırır (yaşam sinyali), vazgeçen `cancel`."""
+    ilk girer); bekleyen düzenli `join` çağırır (yaşam sinyali), vazgeçen `cancel`.
+    Kira (DZ3 A2, `domain/gate.py`): her giriş kimlikli bir kiradır; tutan `renew` ile tazeler, tazelenmeyen kira
+    `LEASE_S` sonra düşer. `leave` yalnızca verilen kirayı siler (başka girişin kirası etkilenmez)."""
 
-    async def try_enter(self, tenant_id: UUID, limit: int) -> bool: ...
+    async def enter(self, tenant_id: UUID, limit: int) -> str | None:
+        """Yer varsa girer ve kira kimliğini döner; doluysa None."""
+        ...
 
-    async def join(self, tenant_id: UUID, limit: int, ticket: str) -> int: ...
+    async def join(self, tenant_id: UUID, limit: int, ticket: str) -> int:
+        """0: girdi, kira kimliği biletin kendisi."""
+        ...
 
     async def cancel(self, tenant_id: UUID, ticket: str) -> None: ...
 
-    async def leave(self, tenant_id: UUID) -> None: ...
+    async def renew(self, tenant_id: UUID, lease: str) -> bool:
+        """Kira duruyorsa süresini baştan başlatır; düşmüşse (süresi doldu, bırakıldı) False."""
+        ...
+
+    async def leave(self, tenant_id: UUID, lease: str) -> None:
+        """İptale dayanıklı: çağıranın kapsamı iptal edilmiş olsa da (istemci koptu) tamamlanır."""
+        ...
 
 
 class Calculator(Protocol):

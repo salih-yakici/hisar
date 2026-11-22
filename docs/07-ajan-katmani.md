@@ -56,7 +56,13 @@ sıraya girer (ilk gelen ilk girer; Redis'te bekleyen kümesi + yaşam sinyali, 
 `queued` olayı, sohbet `agent_queue_wait_s`, arka plan / görev `agent_queue_wait_background_s` bekler, sonra
 `agent_busy`. Akışta kapıya akışın içinde girilir (akış başlamazsa yer tutulmaz). Alt görev ve alt asistan kapıdan
 yer almaz: kökün payından, koşu başına `delegate_parallel_max`. Metrik `hisar_agent_queue_total`,
-`hisar_agent_queue_wait_seconds`.
+`hisar_agent_queue_wait_seconds`. **Kira (DZ3 A2, ANAYASA §5):** her giriş kimlikli kısa bir kiradır
+(`domain/gate.py`: `LEASE_S` 60 sn, yaşam sinyali `HEARTBEAT_S` 15 sn); koşu sürdükçe `GateLease`
+(`services/gate_lease.py`) kirayı tazeler, en çok kısıtlardan hesaplanan en uzun koşu kadar
+(`agent_max_turns × tool_call_timeout_s + delegate_timeout_s`; thread'e bağlanan bekleyişin tavanı da bu). Çıkış
+yalnızca kendi kirasını siler ve `anyio.CancelScope(shield=True)` içinde tamamlanır (Redis adaptörü; istemci
+koptuğunda da); çalışmazsa (süreç çöktü) tazelenmeyen kira `LEASE_S` sonra düşer. Kokpitteki yük okuma aynı süreyle
+sayar.
 LangSmith izleme **zorla kapalı** (`LANGSMITH_TRACING=false`): veri yurt dışına çıkmaz.
 
 **Ön arama (`prefetch_search`).** Yerel 14B model talimata rağmen aramadan cevap uydurdu

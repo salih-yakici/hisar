@@ -1,6 +1,7 @@
 """Kurum kapısında sıra (ADR-087): kapı doluysa reddetmek yerine ilk gelen ilk girer. Bekleyen sıradaki yeri
 değiştikçe öğrenir (akışta "sırada" olayı); süre dolarsa `agent_busy`. Vazgeçen (istemci koptu, iptal) sıradan
-çıkar; çıkış ayrı görevde, iptal edilmiş kapsamda da tamamlanır (GateLease ile aynı neden, ADR-050)."""
+çıkar; çıkış ayrı görevde, iptal edilmiş kapsamda da tamamlanır (ADR-050). Giren kişinin kira kimliği bileti
+(DZ3 A2): kirayı `gate_lease.GateLease` tutar."""
 from __future__ import annotations
 
 import asyncio
@@ -22,10 +23,14 @@ def busy() -> AppError:
                     "biraz sonra tekrar dene")
 
 
-async def turns(gate: Gate, tenant: UUID, limit: int, wait_s: float, *,
+def new_ticket() -> str:
+    return secrets.token_hex(8)
+
+
+async def turns(gate: Gate, tenant: UUID, limit: int, wait_s: float, ticket: str, *,
                 background: bool = False) -> AsyncIterator[int]:
-    """Sıradaki yer değiştikçe yer (n > 0), girince 0 ve biter. Süre dolarsa `agent_busy` (AppError)."""
-    ticket, started, last, entered = secrets.token_hex(8), time.monotonic(), None, False
+    """Sıradaki yer değiştikçe yer (n > 0), girince 0 ve biter (kira kimliği `ticket`). Süre dolarsa `agent_busy`."""
+    started, last, entered = time.monotonic(), None, False
     try:
         while True:
             position = await gate.join(tenant, limit, ticket)
@@ -49,7 +54,10 @@ async def turns(gate: Gate, tenant: UUID, limit: int, wait_s: float, *,
             task.add_done_callback(_CANCELS.discard)
 
 
-async def enter(gate: Gate, tenant: UUID, limit: int, wait_s: float, *, background: bool = False) -> None:
-    """Akışsız çağıran (API, arka plan koşusu): sırada sessizce bekler; süre dolarsa `agent_busy`."""
-    async for _ in turns(gate, tenant, limit, wait_s, background=background):
+async def enter(gate: Gate, tenant: UUID, limit: int, wait_s: float, *, background: bool = False) -> str:
+    """Akışsız çağıran (API, arka plan koşusu): sırada sessizce bekler, kira kimliğini döner; süre dolarsa
+    `agent_busy`."""
+    ticket = new_ticket()
+    async for _ in turns(gate, tenant, limit, wait_s, ticket, background=background):
         pass
+    return ticket

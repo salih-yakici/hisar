@@ -1,26 +1,29 @@
 """Gate'in Redis uygulaması (ADR-048, ADR-050): agent-service ve runs-worker kopyaları arasında ortak kiracı kapısı.
 
-Kapı `gate:l:<kiracı>` sıralı kümesi: her giriş bir **kira** (üye = rastgele kimlik, skor = giriş zamanı). Giriş atomik
-(Lua): süresi (`LEASE_S`) dolmuş kiralar silinir, kalan sayı sınırdaysa reddedilir, değilse kira eklenir. Çıkış en
-eski kirayı siler (sayı doğru kalır). Bir kopya çökerse ya da akış hiç başlatılmadığı için çıkış çağrılmazsa sızan
-kira en geç `LEASE_S` sonra kendiliğinden düşer — eski sayaç her girişte süresini yenilediği için sızıntı trafik
-sürdükçe hiç düşmüyordu (2026-10-12 e2e: kiracı 3/3'te takıldı, her istek `agent_busy`).
+Kapı `gate:l:<kiracı>` sıralı kümesi: her giriş bir **kira** (üye = kira kimliği, skor = son tazeleme). Giriş atomik
+(Lua): süresi (`LEASE_S`) dolmuş kiralar silinir, kalan sayı sınırdaysa reddedilir, değilse kira eklenir. Tutan koşu
+kirayı `HEARTBEAT_S` aralıkla tazeler (DZ3 A2); çıkış yalnızca kendi kirasını siler. Bir kopya çökerse ya da çıkış hiç
+çalışmazsa tazelenmeyen kira en geç `LEASE_S` sonra kendiliğinden düşer. Sayım kurum başına tek `ZCOUNT`: sıralı küme
+(alan başına süre aşımlı karma `HEXPIRE` yerine) bu yüzden.
 
 Sıra (ADR-087): `gate:w:<kiracı>` bekleyenler (skor = sıraya giriş, ilk gelen ilk girer), `gate:b:<kiracı>` yaşam
 sinyali (skor = son `join`). Bekleyen her `join`'de sinyalini tazeler; sinyali `BEAT_S`'den eski bekleyen (istemci
-koptu, süreç çöktü) sıradan düşer, arkasındakileri tutmaz. Giriş, kişinin sıradaki yeri boş yer sayısından küçükse.
+koptu, süreç çöktü) sıradan düşer, arkasındakileri tutmaz. Giriş, kişinin sıradaki yeri boş yer sayısından küçükse;
+girenin kira kimliği bileti.
 """
 from __future__ import annotations
 
 import secrets
 import time
+from collections.abc import Callable
 from uuid import UUID
 
+import anyio
 from redis.asyncio import Redis
 
 from modules.harness.contract import GateLoad
+from modules.harness.domain.gate import LEASE_S
 
-LEASE_S = 1800          # en uzun asistan koşusundan uzun (araç zaman aşımı × tur + alt asistan)
 BEAT_S = 10             # bekleyenin yaşam sinyali: bu kadar `join` gelmezse sıradan düşer
 _JOIN = """
 local now, limit = tonumber(ARGV[2]), tonumber(ARGV[1])
@@ -36,7 +39,7 @@ local rank = redis.call('ZRANK', KEYS[2], ARGV[4])
 if rank < free then
   redis.call('ZREM', KEYS[2], ARGV[4])
   redis.call('ZREM', KEYS[3], ARGV[4])
-  redis.call('ZADD', KEYS[1], now, ARGV[6])
+  redis.call('ZADD', KEYS[1], now, ARGV[4])
   redis.call('EXPIRE', KEYS[1], ARGV[3])
   return 0
 end
@@ -56,34 +59,50 @@ redis.call('ZADD', KEYS[1], ARGV[2], ARGV[4])
 redis.call('EXPIRE', KEYS[1], ARGV[3])
 return 1
 """
+_RENEW = """
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', tonumber(ARGV[2]) - tonumber(ARGV[3]))
+if not redis.call('ZRANK', KEYS[1], ARGV[1]) then return 0 end
+redis.call('ZADD', KEYS[1], 'XX', ARGV[2], ARGV[1])
+redis.call('EXPIRE', KEYS[1], ARGV[3])
+return 1
+"""
 _LEAVE = """
-redis.call('ZPOPMIN', KEYS[1])
+redis.call('ZREM', KEYS[1], ARGV[1])
 if redis.call('ZCARD', KEYS[1]) == 0 then redis.call('DEL', KEYS[1]) end
 return 1
 """
 
 
 class RedisGate:
-    def __init__(self, redis: Redis) -> None:
-        self._r = redis
+    def __init__(self, redis: Redis, clock: Callable[[], float] = time.time) -> None:
+        """`clock`: kira skorlarının saati (duvar saati; kopyalar arasında ortak)."""
+        self._r, self._clock = redis, clock
         self._enter = redis.register_script(_ENTER)
+        self._renew = redis.register_script(_RENEW)
         self._leave = redis.register_script(_LEAVE)
         self._join = redis.register_script(_JOIN)
         self._cancel = redis.register_script(_CANCEL)
 
-    async def try_enter(self, tenant_id: UUID, limit: int) -> bool:
-        return bool(await self._enter(keys=[_key(tenant_id)],
-                                      args=[limit, time.time(), LEASE_S, secrets.token_hex(8)]))
+    async def enter(self, tenant_id: UUID, limit: int) -> str | None:
+        lease = secrets.token_hex(8)
+        entered = await self._enter(keys=[_key(tenant_id)], args=[limit, self._clock(), LEASE_S, lease])
+        return lease if entered else None
 
     async def join(self, tenant_id: UUID, limit: int, ticket: str) -> int:
         return int(await self._join(keys=[_key(tenant_id), _wait(tenant_id), _beat(tenant_id)],
-                                    args=[limit, time.time(), LEASE_S, ticket, BEAT_S, secrets.token_hex(8)]))
+                                    args=[limit, self._clock(), LEASE_S, ticket, BEAT_S]))
 
     async def cancel(self, tenant_id: UUID, ticket: str) -> None:
         await self._cancel(keys=[_wait(tenant_id), _beat(tenant_id)], args=[ticket])
 
-    async def leave(self, tenant_id: UUID) -> None:
-        await self._leave(keys=[_key(tenant_id)])
+    async def renew(self, tenant_id: UUID, lease: str) -> bool:
+        return bool(await self._renew(keys=[_key(tenant_id)], args=[lease, self._clock(), LEASE_S]))
+
+    async def leave(self, tenant_id: UUID, lease: str) -> None:
+        """İptal edilmiş kapsamda da tamamlanır (`CancelScope(shield=True)`, ADR-050): istemci koptuğunda Starlette
+        isteği anyio ile iptal eder, korumasız Redis çağrısı yarıda kalırdı."""
+        with anyio.CancelScope(shield=True):
+            await self._leave(keys=[_key(tenant_id)], args=[lease])
 
 
 def _key(tenant_id: UUID) -> str:
