@@ -1,5 +1,5 @@
 """DZ3 C9: pip-audit istisnaları depoda gerekçe ve bitiş tarihiyle; bitiş tarihi geçmiş, gerekçesiz ya da biçimsiz
-satır kırmızı. CI işi betiği (infra/security/pip-audit.sh) üç kilitle çağırır."""
+satır kırmızı. CI işi betiği (infra/security/pip-audit.sh) üç kilitle çağırır; npm audit aynı işte."""
 import datetime as dt
 import importlib.util
 import sys
@@ -33,9 +33,9 @@ def test_expired_and_malformed_lines_are_caught():
         ignore.parse("CVE-2026-1 2026-01-31 a\nCVE-2026-1 2026-02-28 b\n")
 
 
-def test_ci_audits_three_locks_with_the_shared_script():
+def test_ci_audits_three_locks_and_npm_with_the_shared_script():
     script = (INFRA_DIR / "security" / "pip-audit.sh").read_text(encoding="utf-8")
     assert "for project in backend infra/voice-agent infra/watermark" in script and "pip_audit_ignore.py" in script
     ci = yaml.safe_load((INFRA_DIR.parent / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
     steps = " ".join(str(s.get("run", "")) for s in ci["jobs"]["security"]["steps"])
-    assert "infra/security/pip-audit.sh" in steps
+    assert "infra/security/pip-audit.sh" in steps and "npm audit --omit=dev --audit-level=high" in steps
