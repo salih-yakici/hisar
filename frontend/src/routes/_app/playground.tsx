@@ -9,9 +9,11 @@ import { Button } from "@/components/ui/button"
 import { AssistantMode } from "@/features/assistants/components/playground"
 import { rememberPlayground, restorePlayground } from "@/features/assistants/playground-memory"
 import { useMe } from "@/features/auth/hooks/use-me"
+import { loadSessionOwner } from "@/features/auth/session-owner"
 import { useTenant } from "@/features/tenant/hooks/use-tenant"
 import { QUESTION_NOTICE } from "@/features/tenant/question-notice"
 import { can } from "@/lib/permissions"
+import { useSessionOwner } from "@/lib/session-state"
 
 // Eski `?mod=` bağlantıları (düz model kipi UX1'de kalktı) şemada olmadığı için yok sayılır
 const searchSchema = z.object({
@@ -23,8 +25,8 @@ const searchSchema = z.object({
 export const Route = createFileRoute("/_app/playground")({
   validateSearch: searchSchema,
   // Menüden dönünce (adreste seçim yok) son seçilen asistan ve konuşma açılır
-  beforeLoad: ({ search }) => {
-    const last = restorePlayground(search)
+  beforeLoad: async ({ search, context }) => {
+    const last = restorePlayground(search, await loadSessionOwner(context.queryClient))
     if (last) throw redirect({ to: "/playground", search: last, replace: true })
   },
   component: PlaygroundPage,
@@ -38,7 +40,11 @@ function PlaygroundPage() {
   const me = useMe()
   const canManage = can(me, "studio.assistants.manage")
   const tenant = useTenant()
-  useEffect(() => rememberPlayground({ assistant, conversation }), [assistant, conversation])
+  const sessionOwner = useSessionOwner()
+  useEffect(
+    () => rememberPlayground({ assistant, conversation }, sessionOwner),
+    [assistant, conversation, sessionOwner]
+  )
   if (!canManage) {
     // Playground yöneticinin test aracı (ADR-037); çalışanın sohbeti Sohbet ekranında
     return (

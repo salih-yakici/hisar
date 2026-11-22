@@ -386,7 +386,9 @@ Tek kaydetmeyle olur, asistan yeniden oluşturulmaz.
 ### Ekran durumu (sayfa değişince kaybolmaz)
 Sunucuda kaydı olan durum adreste: Playground ve Sohbet'te açık konuşma (`?conversation=`). Kaydedilmemiş taslak sekme
 belleğinde (`lib/session-state`, sessionStorage; sekme kapanınca gider): gönderilmemiş mesaj, Playground deneme ayarları,
-yeni asistan sihirbazı formu, liste arama kutuları (asistanlar, katalog, koleksiyonlar); koleksiyon sohbetinde açık konuşma. Süren koşu sekmede tutulur (`use-chat-run`): başka sayfaya gidip dönünce canlı
+yeni asistan sihirbazı formu, liste arama kutuları (asistanlar, katalog, koleksiyonlar); koleksiyon sohbetinde açık konuşma.
+Taslak anahtarı oturum sahibiyle (kurum + e-posta) önek alır: aynı sekmede başka kullanıcı girerse (çıkış yapılmadan süresi
+dolan oturum dahil) öncekinin taslağını görmez, öncekinin taslakları silinir; çıkışta bütün taslaklar silinir (DZ3 B6). Süren koşu sekmede tutulur (`use-chat-run`): başka sayfaya gidip dönünce canlı
 adımlar ve metin kaldığı yerden; kimse bakmazken bittiyse konuşma açılır. Asistan düzenlerken kaydedilmemiş değişiklikle
 başka sayfaya geçmek ya da sekmeyi kapatmak sorar (`UnsavedGuard`). Taslak denemesinin turları sekmede kalır, yenilemede gider.
 

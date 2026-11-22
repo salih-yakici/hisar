@@ -8,6 +8,7 @@ import { useApprovals } from "@/features/approvals/hooks"
 import { UserMenu } from "@/features/auth/components/user-menu"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { requireSession } from "@/features/auth/guard"
+import { sessionOwnerOf } from "@/features/auth/session-owner"
 import type { Task, TaskApproval } from "@/features/tasks/api"
 import { useTaskApprovals, useTasks } from "@/features/tasks/hooks"
 import { useBrowserNotifications } from "@/lib/browser-notifications"
@@ -17,6 +18,7 @@ import { useAccountLinkResult } from "@/lib/account-link/hooks"
 import { CurrencyProvider } from "@/lib/currency"
 import { can } from "@/lib/permissions"
 import { useToolLabels } from "@/lib/chat/hooks"
+import { SessionOwnerProvider } from "@/lib/session-state"
 
 /** Panel: oturum + etkin kiracı şart; değilse /onboarding (docs/10 › Kayıt ve başvuru). */
 export const Route = createFileRoute("/_app")({
@@ -51,7 +53,9 @@ function AppLayout() {
       badges={{ "/approvals": requests?.length ?? 0, "/tasks": taskApprovals.data?.length ?? 0 }}
     >
       <CurrencyProvider currency={me.currency}>
-        <Outlet />
+        <SessionOwnerProvider owner={sessionOwnerOf(me)}>
+          <Outlet />
+        </SessionOwnerProvider>
       </CurrencyProvider>
     </AppShell>
   )

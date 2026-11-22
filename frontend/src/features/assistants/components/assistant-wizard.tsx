@@ -13,7 +13,7 @@ import { Stepper } from "@/components/shared/stepper"
 import { UnsavedGuard } from "@/components/shared/unsaved-guard"
 import { Button } from "@/components/ui/button"
 import { applyServerError } from "@/lib/form-errors"
-import { clearSession, readSession, writeSession } from "@/lib/session-state"
+import { clearSession, readSession, useSessionOwner, writeSession } from "@/lib/session-state"
 import {
   useCatalog,
   useCreateAssistant,
@@ -103,6 +103,7 @@ function WizardBody({
   const avatarBusy = setAvatar.isPending || uploadAvatar.isPending || resetAvatar.isPending
   const avatarError = setAvatar.error ?? uploadAvatar.error ?? resetAvatar.error
   const [reached, setReached] = useState(editing ? WIZARD_STEPS.length - 1 : step)
+  const sessionOwner = useSessionOwner()
 
   const template = templates.find((x) => x.slug === initialTemplate)
   // Yeni asistan taslağı sekmede kalır: başka sayfaya gidip dönünce form kaldığı yerden (düzenlemede sayfa uyarır)
@@ -140,7 +141,9 @@ function WizardBody({
         system_prompt: "",
         ...(template ? fromTemplate(template) : BLANK),
       }
-  const defaults: WizardValues = draftKey ? { ...base, ...readSession<Partial<WizardValues>>(draftKey, {}) } : base
+  const defaults: WizardValues = draftKey
+    ? { ...base, ...readSession<Partial<WizardValues>>(draftKey, {}, sessionOwner) }
+    : base
   const resolver = useMemo(() => zodResolver(wizardSchemaFor(promptMax)), [promptMax])
   const form = useForm<WizardValues>({
     resolver,
@@ -152,8 +155,8 @@ function WizardBody({
   const { isDirty } = form.formState
   const pending = create.isPending || update.isPending
   useEffect(() => {
-    if (draftKey && isDirty) writeSession(draftKey, values)
-  }, [draftKey, isDirty, values])
+    if (draftKey && isDirty) writeSession(draftKey, values, sessionOwner)
+  }, [draftKey, isDirty, values, sessionOwner])
 
   async function go(index: number) {
     if (index > step) {
@@ -190,7 +193,7 @@ function WizardBody({
           })
           if (pendingAvatar?.preset) await setAvatar.mutateAsync({ id: created.id, preset: pendingAvatar.preset })
           else if (pendingAvatar?.file) await uploadAvatar.mutateAsync({ id: created.id, file: pendingAvatar.file })
-          if (draftKey) clearSession(draftKey)
+          if (draftKey) clearSession(draftKey, sessionOwner)
           toast.success(t("“{{name}}” taslak olarak oluşturuldu; dene ve yayınla.", { name: created.name }))
           await navigate({
             to: "/assistants/$assistantId",

@@ -1,9 +1,16 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import type { ReactNode } from "react"
 import { describe, expect, it, vi } from "vitest"
 
 import type { ChatTurn } from "@/lib/chat/api"
+import { SessionOwnerProvider } from "@/lib/session-state"
 import { ChatConversation } from "./chat-conversation"
+
+/** Oturumlu kabuktaki gibi: taslak sahibi bilinir (lib/session-state). */
+function signedIn({ children }: { children: ReactNode }) {
+  return <SessionOwnerProvider owner="t1/ayse@example.com">{children}</SessionOwnerProvider>
+}
 
 const SAVED: ChatTurn[] = [
   { role: "user", content: "Yıllık izin kaç gün?" },
@@ -287,10 +294,10 @@ describe("ChatConversation › sayfadan çıkıp dönme", () => {
   })
 
   it("gönderilmemiş mesaj sekmede kalır", async () => {
-    const first = render(<ChatConversation send={vi.fn()} intro="giriş" runKey="test:taslak" />)
+    const first = render(<ChatConversation send={vi.fn()} intro="giriş" runKey="test:taslak" />, { wrapper: signedIn })
     await userEvent.type(screen.getByRole("textbox"), "yarım kalan soru")
     first.unmount()
-    render(<ChatConversation send={vi.fn()} intro="giriş" runKey="test:taslak" />)
+    render(<ChatConversation send={vi.fn()} intro="giriş" runKey="test:taslak" />, { wrapper: signedIn })
     expect(screen.getByRole("textbox")).toHaveValue("yarım kalan soru")
   })
 })
