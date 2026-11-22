@@ -154,6 +154,29 @@ tests:
               summary: "gpu-1 /data 90% dolu"
               description: "Disk dolarsa Postgres ve Loki yazamaz. Önce eski log ve yedekleri temizle; model ağırlıkları yeniden indirilebilir."
 
+  # --- DiskAlmostFull, uygulama sunucusu (DZ1 B3): node işi; /host altındaki kök %88 → alarm, %50 → yok
+  - interval: 1m
+    input_series:
+      - series: 'node_filesystem_avail_bytes{job="node", service="node", host="app-1", instance="node-exporter:9100", mountpoint="/", fstype="ext4"}'
+        values: "12x15"
+      - series: 'node_filesystem_size_bytes{job="node", service="node", host="app-1", instance="node-exporter:9100", mountpoint="/", fstype="ext4"}'
+        values: "100x15"
+      - series: 'node_filesystem_avail_bytes{job="node", service="node", host="app-1", instance="node-exporter:9100", mountpoint="/backup", fstype="xfs"}'
+        values: "50x15"
+      - series: 'node_filesystem_size_bytes{job="node", service="node", host="app-1", instance="node-exporter:9100", mountpoint="/backup", fstype="xfs"}'
+        values: "100x15"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: DiskAlmostFull
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: DiskAlmostFull
+        exp_alerts:
+          - exp_labels: {severity: critical, job: node, service: node, host: app-1, instance: "node-exporter:9100", mountpoint: /, fstype: ext4}
+            exp_annotations:
+              summary: "node-exporter:9100 / 88% dolu"
+              description: "Disk dolarsa Postgres ve Loki yazamaz. Önce eski log ve yedekleri temizle; model ağırlıkları yeniden indirilebilir."
+
   # --- GPU: darboğaz senaryosu (kuyruk + KV cache + sıcaklık + doygunluk)
   - interval: 1m
     input_series:

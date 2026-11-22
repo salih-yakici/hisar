@@ -593,6 +593,12 @@ denetler), içerik `turn_off_message_logging` ile gizli. Okuma API'si v4'te Obse
 | Makine | Disk, bellek, CPU (node-exporter) | — | Her sunucu |
 | Ollama (yalnızca yerel) | — | `~/.ollama/logs/server.log` | Geliştirici makinesi |
 
+**Uygulama sunucusunun makinesi (DZ1 B3):** monitoring profilinde `node-exporter` (GPU'dakiyle aynı imaj + özet; host
+kökü `/host`'a `ro,rslave`, yalnızca `monitoring` ağı, host'ta port yok), Prometheus `node` işi (`host: app-1`).
+`DiskAlmostFull` Postgres, Loki, nesne deposu ve yedeklerin diskini de görür. Docker Desktop kökü paylaşımlı bağlamadığı
+için `rslave`'i reddeder: Makefile macOS'ta `NODE_EXPORTER_MOUNT_OPTS=ro` verir (yerelde ölçülen Docker'ın sanal
+makinesidir); sunucu biçimi değişmez.
+
 **GPU hedefleri:** Prometheus GPU sunucusunu `targets/gpu*.yml`'den kazır. `make gpu-targets` (`make up-mon` de
 çağırır) `.env`'deki `GPU_HOST_IP` ve `models.toml`'daki vLLM portlarından `gpu.local.yml`'i üretir (git'te
 izlenmez; GPU yoksa boş liste). GPU sunucusunun güvenlik duvarı bu portları yalnızca uygulama sunucusuna açar.

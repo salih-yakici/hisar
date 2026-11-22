@@ -173,6 +173,19 @@ def test_every_metrics_port_service_is_scraped():
         assert "metrics" in SERVICES[name]["networks"], f"{name}: Prometheus'un kazıma ağında değil"
 
 
+def test_app_server_node_exporter_matches_gpu_and_stays_internal():
+    """DZ1 B3: uygulama sunucusunun diski (DiskAlmostFull) node-exporter'la; GPU'dakiyle aynı imaj + özet, host kökü
+    salt okunur ve sunucu biçiminde rslave, yalnızca monitoring ağı, host'a port yok; Prometheus `node` işi kazır."""
+    node = SERVICES["node-exporter"]
+    assert node["image"] == GPU["node-exporter"]["image"] and node["profiles"] == ["monitoring"]
+    assert node["command"] == ["--path.rootfs=/host"] and node["volumes"] == ["/:/host:${NODE_EXPORTER_MOUNT_OPTS:-ro,rslave}"]
+    assert node["networks"] == ["monitoring"] and "ports" not in node and "healthcheck" in node
+    assert node["read_only"] is True and node["cap_drop"] == ["ALL"]
+    prom = yaml.safe_load((INFRA_DIR / "observability/prometheus/prometheus.yml").read_text(encoding="utf-8"))
+    job = next(j for j in prom["scrape_configs"] if j["job_name"] == "node")
+    assert job["static_configs"][0]["targets"] == ["node-exporter:9100"]
+
+
 def test_no_minio_left_in_infra():
     """H15 (ADR-028 eki): MinIO hiçbir biçimde kullanılmaz (§8); ad compose ve örnek ortamda geçmez."""
     for name in ("compose.yml", "compose.gpu.yml", ".env.example", "Makefile"):

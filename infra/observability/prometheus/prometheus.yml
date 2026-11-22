@@ -40,6 +40,10 @@ scrape_configs:
   - job_name: redis
     static_configs: [{targets: ["redis-exporter:9121"], labels: {service: redis}}]
 
+  # Uygulama sunucusunun makine göstergeleri (DZ1 B3): disk (DiskAlmostFull), bellek, CPU
+  - job_name: node
+    static_configs: [{targets: ["node-exporter:9100"], labels: {service: node, host: app-1}}]
+
   # Sandbox kümesi (M1 adım 6): Kubernetes API'si üzerinden, salt okunur servis hesabıyla (infra/sandbox/k8s/
   # hisar-base.yaml). Pod'lar: yalnızca yönetici namespace'lerinde, `prometheus.io/scrape` duyurulanlar
   # (sandbox-service, agent-sandbox denetleyicisi); API sunucusunun pod vekilinden (pod IP'si Compose'dan görünmez).

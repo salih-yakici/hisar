@@ -1336,6 +1336,27 @@ services:
       REDIS_PASSWORD: ${REDIS_MONITOR_PASSWORD}
     # İmajda kabuk yok: Prometheus kazıması + ServiceDown alarmı
 
+  # Uygulama sunucusunun diski, belleği, CPU'su (DZ1 B3): DiskAlmostFull Postgres, Loki, nesne deposu ve yedeklerin
+  # durduğu diski de görsün. GPU sunucusundakiyle aynı imaj + özet (§8). Host kökü salt okunur; yalnızca monitoring
+  # ağında (Prometheus kazır), host'a port yok. Reddedilen: Alloy prometheus.exporter.unix (Alloy'a host kökü
+  # bağlamak gerekirdi; log toplayıcının yetkisi büyümesin).
+  node-exporter:
+    <<: *restart
+    profiles: [monitoring]
+    image: prom/node-exporter:v1.10.2@sha256:3ac34ce007accad95afed72149e0d2b927b7e42fd1c866149b945b84737c62c3
+    command: ["--path.rootfs=/host"]
+    # Sunucu biçimi ro,rslave (sonradan bağlanan diskler de görünür). Docker Desktop kökü paylaşımlı bağlamadığı için
+    # rslave'i reddeder; yerelde Makefile NODE_EXPORTER_MOUNT_OPTS=ro verir (VM'in diski, yalnızca deneme için)
+    volumes: ["/:/host:${NODE_EXPORTER_MOUNT_OPTS:-ro,rslave}"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    mem_limit: 64m
+    networks: [monitoring]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9100/metrics"]
+      interval: 30s
+
   # ---------- profil: demo ----------
 # edge: yalnızca traefik ve arkasındaki servisler. Sabit alt ağ: portal-api X-Forwarded-For'a
 # yalnızca traefik'in adresinden güvenir.

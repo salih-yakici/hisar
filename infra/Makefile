@@ -4,6 +4,10 @@ SANDBOX_RUNTIME_CLASS ?= $(shell sed -n 's/^SANDBOX_RUNTIME_CLASS=\([^ \#]*\).*/
 COMPOSE := docker compose --env-file .env -f compose.yml$(if $(filter gvisor,$(SANDBOX_RUNTIME_CLASS)), -f compose.gvisor.yml,)
 # Operatör komutları ops-api kapsayıcısında (SG F1, TL 2026-11-17): veritabanına kasanın geçici kullanıcısıyla, LiteLLM
 # ve Keycloak sırları kasadan; makinede uygulama sırrı yok. Denetim kaydına makinedeki kullanıcı yazılır.
+# node-exporter (DZ1 B3): Docker Desktop host kökünü rslave ile bağlamaz; yerelde yalnızca salt okunur (sunucu: ro,rslave)
+ifeq ($(shell uname -s),Darwin)
+export NODE_EXPORTER_MOUNT_OPTS := ro
+endif
 OPS_EXEC = $(COMPOSE) exec -T -e HISAR_OPERATOR="operator:$$(id -un)@$$(hostname -s)" ops-api python -m
 OPS_CLI = $(OPS_EXEC) apps.ops_api.cli
 OPS_LIMITS = $(OPS_EXEC) apps.ops_api.commands.limits
