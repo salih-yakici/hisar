@@ -1,12 +1,13 @@
 # DZ4 — Düzenli denetim düzeltmeleri, 4. dalga: backend kod düzeni (sabitler, tekrar, soyutlama)
 
-**Durum: sürüm 11 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN:
+**Durum: sürüm 12 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN:
 `docs/denetim/2026-11-22-dz4-tasarim.md`, `docs/denetim/2026-11-22-dz4-v2-tasarim.md`; sürüm 3 @ dce8a99a ŞARTLI UYGUN:
 `docs/denetim/2026-11-22-dz4-v3-tasarim.md`; sürüm 4 @ 4d9ad785 UYGUN, `-dz4-v4-tasarim.md`, sürüm 5 @ 8f308a37
 ŞARTLI UYGUN ve sürüm 4 kararını düşürdü: `-dz4-v5-tasarim.md`; sürüm 6 @ d0907573 ve sürüm 7 @ 2c1057ce ŞARTLI UYGUN:
 `-dz4-v6-tasarim.md`, `-dz4-v7-tasarim.md`; sürüm 8 @ 658805a1 ŞARTLI UYGUN: `-dz4-v8-tasarim.md`, bakım penceresi
 mekanizmasının tamamı adım 9'a taşındı, yol a; sürüm 9 @ d105c835 ŞARTLI UYGUN: `-dz4-v9-tasarim.md`, CI'da tam geçmiş; sürüm 10 @ 57e7844b UYGUN: `-dz4-v10-tasarim.md`. Sürüm 11: TL kararlarıyla (2026-11-23) adım 10'a
-sahipsiz ruff tabanları ve services tabanı girdileri, adım 11'e pyright taban boşaltma).
+sahipsiz ruff tabanları ve services tabanı girdileri, adım 11'e pyright taban boşaltma; sürüm 11 @ 3e2b635c ŞARTLI UYGUN: `docs/denetim/2026-11-23-dz4-v11-tasarim.md`, N818 sözleşme tipleri B8
+yoluyla, taban dökümü düzeltildi).
 TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ." TL kararları
 (2026-11-22; §H'deki önerilerin hepsi): K1 hata kodu tablosu ve 502/503/504 kuralı önerildiği gibi (browser_disabled
 503 ayrılır, sandbox_unavailable 502, speech_disabled 503 / speech_unavailable 502, sso_url_not_public ayrı,
@@ -567,14 +568,25 @@ parametresine geçer; `limits()` bağlam yöneticisi kalkar.
 - **FBT (kod standardı 12):** konumsal bool parametreleri anahtar-sözcüğe (`*,`) çevrilir. Bu, veri taşıyan bool'ları
   da kapsar; anahtar-sözcük biçimi FBT001 / FBT002'yi karşılar. FastAPI uçlarında da `*` kullanılır.
 - **C901 / PLR0915** hedefi §E'de.
-- **Sahipsiz ruff tabanları (TL kararı 2026-11-23, "DZ4 adım 10'a ekle"; DZ2 adım 3 ölçümü):** adlandırma `N`
-  (backend N818 10 — istisna sınıfı adları `…Error` sonekine; tests N801 2; infra N806 6 + N803 1), geniş yakalama
-  `BLE001` (backend 6, tests 3, infra 1 — belirli istisnaya daraltılır ya da `exc_info` ile loglanıp yeniden
-  yükseltilir), `evals/` 18 ve `infra/` 43 işaretli satır (PLR2004 → adlı sabit, FBT → anahtar sözcük, E501 / E741 /
-  B006 / B904 düzeltilir), `tests/` altındaki C901 2 / PLR0915 1 (test yardımcısı bölünür). Hepsi ruff tabanından
-  düşer; davranış değişmez, ilgili testler yeşil kalır. Ayrıca DZ2 adım 2'nin services tabanındaki
-  `platform/services/{login,provisioning}.py` → `hisar_core.org_token` ve `org_tokens.py` → `jwt` girdileri:
-  doğrulama çağrısı bir porta alınır, adaptör bağlamada enjekte edilir.
+- **Sahipsiz ruff tabanları (TL kararı 2026-11-23, "DZ4 adım 10'a ekle"; DZ2 adım 3 ölçümü,
+  `backend/tests/baselines/ruff_noqa.json`):**
+  - Adlandırma `N`: backend N818 10 — istisna sınıfı adları `…Error` sonekine. Dördü sözleşme tipi
+    (`inference/contract.py` `EmbeddingUnavailable`, `RerankUnavailable`; `knowledge/contract/core.py`
+    `DocumentUnreadable`; `platform/contract/core.py` `PendingApproval`) ve **B8 yoluyla** değişir: (1) yeni `…Error`
+    adı eklenir, eski ad takma ad kalır; (2) kullanan modüller ve sözleşme testleri (DZ3 `tests/contracts/<modül>/`
+    sahteleri dahil) yeni ada taşınır; (3) takma ad silinir, N818 tabanı boşalır — adım 10 içinde ardışık commit'ler.
+    Sözleşme dışı altı ad (`hisar_core/archive.py`, `body_limit.py`, `objectstore.py`, `harness/services/run_result.py`,
+    `platform/domain/litellm_gate.py`, `platform/services/notification.py`) tek adımda. tests N801 2; infra N806 6 +
+    N803 1.
+  - Geniş yakalama `BLE001`: backend 6, tests 3, infra 1 — belirli istisnaya daraltılır ya da `exc_info` ile loglanıp
+    yeniden yükseltilir.
+  - `evals/` 18: FBT001 8, FBT002 4 (anahtar sözcük), PLR2004 5 (adlı sabit), PLW0603 1 (`run_long.py`, adım 9'un
+    `global` kaldırmasıyla birlikte).
+  - `infra/` 43: PLR2004 23, FBT001 5, FBT002 3, N806 6, N803 1, BLE001 1, C901 2, PLR0915 2 (C901 / PLR0915 öğeleri §E
+    hedefi gereği bölünür; dört izinli dosya arasında değiller).
+  - `tests/` altındaki C901 2 / PLR0915 1 (test yardımcısı bölünür). Hepsi ruff tabanından
+  düşer; davranış değişmez, ilgili testler yeşil kalır. Services tabanının dört girdisi yukarıdaki "DZ2 services açık listesinin kalan tabanı" paragrafındaki işle
+  aynıdır (tek kez yapılır ve sayılır).
 
 ### 11. Tür denetimi ve LangSmith (backend 8, kod standardı 13)
 
