@@ -3930,3 +3930,77 @@ kendisinin ele geçmesini değil (yönetimi ayırmak F3 / F4; SG-F2 §6).
 
 **Geri dönüş.** Doğrulama `org_token` modülünde ve izin kararı `require(izin)` tek kapısında; kimlik sağlayıcı
 değişirse yalnızca doğrulama ve yönetim bağdaştırıcısı değişir.
+
+**Ek (2026-11-22, DZ1 A4 — YT2 / YT3'ün anayasa kalemleri).** TL: "Hepsini yap sonra denetmene kontrol ettir . Bitene
+kadar tüm planı uygula ." (`docs/planlar/DZ1.md` A4). Düzenli denetim (`docs/denetim/2026-11-22-duzenli-yigin-altyapi.md`,
+bulgu 12) iki anayasa değişikliğinin ADR'siz girdiğini buldu; bu ek onları kayda alır.
+- **B6 katalog istisnasına kaynak kademe sözlüğü** (`hisar_core/resource_access.py`; `fe4aa8e8`, YT3 K6, TL
+  2026-11-20): kademe adları (kullanır < görür < düzenler < siler), saf kademe kuralı, etkin grup açma (grup yolu üst
+  gruplarıyla) ve kaynak kayıt defteri `RESOURCES` (hangi modülün hangi tablosunun hangi sütunu hangi kademe).
+  **Gerekçe:** kademe kuralı izin kataloğu gibi her süreçte çalışır (portal oturumu, harness anahtarı, gömme); bir
+  modülde dursa çekirdek ve öteki modüller o modüle bağımlı olurdu. Sözlük veritabanına dokunmaz, her tabloyu sahibi
+  modül yazar (B1); kaynağın kendisi, kademeyi isteyen uç ve kararın sonucu sahibi modülde kalır. **Geri dönüş
+  koşulu:** sözlük davranış ya da veritabanı erişimi kazanmaya başlarsa (modüle özgü kural, SQL, ağ çağrısı) ya da
+  kayıt defterini yalnızca tek modül kullanır hâle gelirse istisna kalkar ve sözlük sahibi modülün sözleşmesine
+  taşınır.
+- **§15.30 YT2 taşıma kodu** (`41d548a4`, `docs/planlar/YT2.md` §5.4, §5.7): `kc-sync-realms`'in `users.groups` →
+  Keycloak grubu ve `tenant_sso.group_map` → Keycloak IdP eşleyicisi taşımaları (`GroupProjection` ekleme kısmı,
+  `SsoGroupMigration`, `KeycloakRealmSso.migrate_group_map`, `SsoRepository.legacy_group_map`). **Gerekçe:** var olan
+  kurumların grup ve SSO eşlemesi yeni yetki kaynağına (Keycloak) bir kez taşınmalı; §1.1'e göre geçiş kodu §15'te
+  aşaması ve kaldırma koşuluyla yazıldığı, yeni kullanımı yasak olduğu için yama değildir. **Kaldırma (geri dönüş)
+  koşulu:** sunucuda YT2 sürümüyle `kc-sync-realms` raporu (b) için "taşındı" / boş verdikten sonra `group_map`
+  sütunu göçle düşer, (b) kodu ve (a)'nın ekleme kısmı kalkar (izdüşüm uzlaştırması kalır); §15.30 silinir.
+
+## ADR-093 — Dönüşüm dönemi kapandı: denetmen kapıları yeniden zorunlu, kayıt CI'da denetlenir; anayasa belge düzeltmeleri (DZ1, 2026-11-22)
+
+**Durum:** kabul (TL: "Hepsi uygun" — §10 dönüşüm notunun kalkması; "Hepsini yap sonra denetmene kontrol ettir . Bitene
+kadar tüm planı uygula ."). Plan: `docs/planlar/DZ1.md` §A (sürüm 4 @ `79058e88`, denetmen UYGUN:
+`docs/denetim/2026-11-22-dz1-v4-tasarim.md`). Kaynak: düzenli denetim
+`docs/denetim/2026-11-22-duzenli-yigin-altyapi.md` (bulgu 5, 9, 16, 17, 20).
+
+**Bağlam.** ANAYASA §10'daki dönüşüm notu (2026-10-12) denetmeni `docs/20-donusum-plani.md` bitene kadar pasif
+bırakıyordu. docs/20'nin aşamaları 2026-10-16'da kapandı (`3aee8691`; M1–M7, F1), ama belge "taslak" kaldığı için not
+ölçülebilir bir bitiş olmadan sürdü: docs/20'de olmayan yeni yapı taşlarını (SES, OT, YT, SG F1 / F2, SR, TA, AM …) da
+kapsadı; son 30 günde 64 plana karşılık 2 denetmen kaydı. ADR-077 kayıt ve plan SHA'sı denetimini "denetmen kapısı
+açılınca" eklemeyi ertelemişti. Aynı denetim §8 ve §2'de gerçeği yansıtmayan satırlar buldu.
+
+**Karar.**
+1. **§10 dönüşüm notu kalkar;** tasarım ve teslim kapıları, `docs/denetim/` kaydı ve reviewer turu yeniden zorunlu.
+   docs/20 "tamamlandı"; açık maddeleri §15.9, §15.30, §15.31 ve §17.10'da izlenir. CLAUDE.md'deki "Dönüşüm dönemi"
+   satırı kalkar.
+2. **CI › Kapı kaydı genişler** (`.github/scripts/tl_approval.py`, yalnızca standart kütüphane, yeni bağımlılık yok):
+   - Kapsam: `backend/`, `frontend/`, `infra/`, `catalog/`, `evals/`, `.github/` ya da alan belgelerinden (`docs/`
+     altında; `docs/ANAYASA.md`, `docs/adr/`, `docs/planlar/`, `docs/denetim/` dışı) birini değiştiren commit
+     iletisinde `Denetim: docs/denetim/<kayıt>.md @ <plan-sha>` satırı.
+   - Muaf: (i) yalnızca anayasa / ADR / `CLAUDE.md` / `.claude/` / plan / kayıt değiştiren commit (§10: TL onaylı
+     commit'le yürürlük, inceleme sonra), (ii) `Acil:` satırlı commit (kapılar 24 saatte sonradan), (iii) `Kapı
+     muafı: yazım`.
+   - Kayıtta `^KARAR: \**UYGUN(?!\**\s*DEĞİL)\b` (`re.M`): ŞARTLI UYGUN ve UYGUN DEĞİL reddedilir.
+   - Atıf yapılan SHA kaydın `PLAN SÜRÜMÜ` satırında geçer (en az 7 hex önek ya da tam SHA), commit'in atasıdır ve
+     kayıttaki plan yolu için `git diff <sha> <commit> -- <plan>` boştur (plan değişirse karar düşer).
+   - Yalnızca denetimin eklendiği commit'ten sonrası denetlenir; geçmiş yeniden yazılmaz.
+3. **Belge düzeltmeleri (anayasa gerçeği yazar):**
+   - §7.2: "kasanın verdiği geçici kullanıcı" → süreç başına kalıcı kullanıcı (`hisar_svc_<süreç>`), parolası
+     kasada döndürülür (ADR-091 eki SR). Gerekçe: SR sonrası §8 ve §15.28 güncellenmiş, §7.2 kalmıştı; anayasa kendi
+     içinde çelişiyordu.
+   - §8 Keycloak satırı: "kurum başına realm ve belirteç geçişte" → yürürlükte. Gerekçe: §15.29'a göre bütün
+     kurumlar kurum realm'inde, eski yol koddan çıktı.
+   - §8 sır kutusu satırı: `SecretBox` "geçişte" yerine şifreleme kasada (transit); `LocalCrypto` yalnızca kasasız
+     test / CI'da, kaldırma koşulu yeni §15.31. Gerekçe: §15.28 kod kapandı; yerel yedek yol §1.1'e göre geçiş kodu
+     olarak §15'te yazılı olmalıydı.
+   - §8 sürümler kilit dosyasına göre: dnspython 2.9.0, `langgraph-checkpoint-postgres` 3.1.3 (`backend/uv.lock`).
+   - §8 Gözlem satırı: node-exporter uygulama ve GPU sunucusunda (DZ1 B3 uygulama sunucusunun diskini izlemeye alır;
+     yeni teknoloji değil, GPU sunucusundaki imajın aynısı).
+   - §2 süreç listesine `litellm-admin` (ADR-091) ve `watermark` (ADR-088 eki) eklenir.
+   - §15.20 modül sayısı: on bir (`backend/modules/` altında 11 modül; `tests/modules/` aynı).
+   - CLAUDE.md modül listesine evaluation, voice, marketplace; docs/08 alarm tablosuna kural dosyalarında olup
+     tabloda olmayan 8 alarm.
+
+**Reddedilenler.** Dönüşüm notuna yeni bitiş tarihi yazmak (kapsamı belirsiz muafiyeti uzatır; aşamalar zaten
+bitti). Denetimi geçmiş commit'lere uygulamak (geçmiş yeniden yazılmaz; eski commit'lerde kayıt yok). Git kancası
+(yerelde atlanabilir; CI bağlayıcı, ADR-077).
+
+**Geri dönüş koşulu.** Kayıt denetimi gerçek işi engelliyorsa (ör. kapsam dışı kalması gereken otomatik commit'ler,
+kayıt biçimini okuyamayan yeni bir plan türü) muafiyet ya da okuma kuralı TL onayıyla daraltılır; denetim
+kaldırılmaz, denetmen kapıları pasife dönmez. Belge düzeltmelerinde geri dönüş yok: gerçekle çelişirse yeniden
+düzeltilir. `LocalCrypto` §15.31'deki koşulla kalkar.

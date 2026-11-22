@@ -12,8 +12,9 @@ rol dosyaları, skill'ler ve diğer belgeler anayasayla çelişirse anayasa geç
 söyle.
 
 Özet (ayrıntı ve gerekçe anayasada):
-- **Modüler monolit:** platform · inference · knowledge · studio · harness · connections · sandbox · conversations. Her tablo tek
-  modülün; modüller yalnızca birbirinin `contract`'ını kullanır; durum değişikliği outbox olaylarıyla.
+- **Modüler monolit:** platform · inference · knowledge · studio · evaluation · harness · connections · sandbox ·
+  conversations · voice · marketplace. Her tablo tek modülün; modüller yalnızca birbirinin `contract`'ını kullanır;
+  durum değişikliği outbox olaylarıyla.
 - **Altyapı port arkasında:** vektör indeksi, nesne deposu, kuyruk, kira, model geçidi (LiteLLM).
 - **Az kod, doğru mimari; önce hazır çözüm (§6):** önce kullandığımız yığının yeteneği, sonra olgun ve lisansı
   uygun kütüphane, ancak ikisi de yoksa kendi kodumuz. Ajan katmanı LangGraph + LangChain v1 (§6.1). Yama yok.
@@ -21,8 +22,7 @@ söyle.
 - **Değişmezler:** kiracı süzgeci + RLS, `hisar_app` rolü, sır kodda değil, model rolü (ad değil), müşteri anahtarı
   aşağıya geçer, içerik loglanmaz, yazma araçları onaylı, göçsüz şema yok, kısıtlar yapılandırmadan.
 - **Yama yasak (§1.1).** Yalnızca TL yazılı izin verirse. Seçilen bileşen kendi mekanizmasıyla kullanılır.
-- **Dönüşüm dönemi (§10 notu):** denetmen pasif, tek onaycı TL; plan → TL onayı → kod → yalnızca yapılan kısmın testi/E2E'si.
-- **Kapısız kod yok (§10, dönüşüm sonrası).** Sıra her işte, bir satır dahil: **plan → TL onayı → denetmen UYGUN → kod** →
+- **Kapısız kod yok (§10).** Sıra her işte, bir satır dahil: **plan → TL onayı → denetmen UYGUN → kod** →
   teslim kapısı → TL onayıyla commit. ŞARTLI UYGUN kod izni değildir; plan değişirse karar düşer; "başla" kapı
   atlatmaz. Kararlar `docs/denetim/`'de.
 - **Teknoloji yığını bağlayıcı (§8):** tabloda olmayan teknoloji kullanılmaz; "geçişte" olanın yeni kullanımı yasak.

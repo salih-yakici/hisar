@@ -625,7 +625,14 @@ Eşik değiştirmek = kural dosyası + test PR'ı.
 | `AssistantErrorRateHigh` | Asistan koşularında bizim tarafımızdaki hata (model, zaman aşımı, iç, arama) > %5; eval hariç (ADR-032) | 10 dk | uyarı |
 | `AssistantLatencyHigh` | Asistan koşusu p95 > 30 sn; eval hariç (ADR-032) | 10 dk | uyarı |
 | `AssistantEmptyAnswerRateHigh` | Yeniden deneme ve yedek modele rağmen boş kalan koşu > %5 (ADR-050); ayrıntı Analitik › Koşular | 15 dk | uyarı |
+| `TaskFailureRateHigh` | Son 1 saatte otonom görev koşularının > %50'si başarısız (en az 4 koşu; OT); kendiliğinden duranlar `hisar_task_auto_paused_total` | 15 dk | uyarı |
+| `TaskAutoWriteFailureRateHigh` | Görevlerin kurala uyan onaysız yazmalarının > %20'si bağlı sistemde başarısız (1 sa, en az 5; OT O3): kural geniş, sistem değişti ya da kimlik düştü | 15 dk | uyarı |
+| `TaskAutoBudgetExceeded` | Onaysız yazma denemelerinin > %30'u koşu ya da gün bütçesine takılıp onaya düştü (1 sa, en az 5; OT O3) | 15 dk | uyarı |
+| `TaskFullAutonomyFailures` | Kademe 4 görevlerin onaysız yazmalarının > %5'i başarısız (1 sa, en az 5; OT O4); Görevler › Tam otonomiyi durdur hepsini kademe 3'e indirir | 15 dk | uyarı |
+| `TaskFullAutonomyEnabled` | Bir kurum sahibi "Tam otonomiye izin ver"i açtı (son 15 dk; OT O4, operatörün bilgisi için); kurum denetim kaydında `task.full_autonomy_enabled` | — | uyarı |
 | `GuardrailsNotLoaded` | Koruması açık kurumun koruyucusu model geçidinde yüklü değil (koruma uzlaştırıcısı, 10 dk; KR): istekleri korumasız geçer. `LITELLM_MAX_CALLBACKS`'i yükselt, litellm'i yeniden başlat, `make guardrails-sync` | — | kritik |
+| `ModelCatalogDrift` | LiteLLM'e `models.toml` dışında model eklenmiş, uzlaştırıcı sildi (son 15 dk; H18, `model_reconcile_log`); dış model açmak §7.13 kararı ister | — | uyarı |
+| `DanglingReferences` | Başka modüldeki silinmiş kayda işaret eden yetim bağ var (`hisar_dangling_references`, ANAYASA §2 K2); olay tüketicisinin işlerine bak, kök neden bulunmadan elle silme | 30 dk | uyarı |
 | `PostgresConnectionsHigh` | Bağlantı > azami değerin %80'i | 5 dk | uyarı |
 | `ContainerRestarting` | Konteyner 15 dk'da 3+ kez yeniden başladı | — | uyarı |
 | `ContainerMemoryHigh` | Konteyner bellek sınırının > %90'ı | 10 dk | uyarı |
@@ -636,6 +643,7 @@ Eşik değiştirmek = kural dosyası + test PR'ı.
 | `GpuSaturated` | GPU kullanımı > %95 | 15 dk | uyarı (darboğaz) |
 | `ErrorLogBurst` | Bir serviste 5 dk'da 20+ `error` satırı | — | uyarı |
 | `LoginFailureSpike` | Keycloak `LOGIN_ERROR` 5 dk'da 20+ | — | uyarı |
+| `OperatorLoginFailure` | Operatör realm'inde (`hisar-ops`) 10 dk'da 3+ başarısız giriş (`LOGIN_ERROR`, `CODE_TO_TOKEN_ERROR`); konsol internete açık (ADR-035) | — | kritik |
 | `KeycloakAdminEventOutsideFlow` | Yapı değişikliği (realm, istemci, akış, rol, grup üyeliği, anonim istemci kaydı, kaba kuvvet kilidi kaldırma, impersonation, parola sıfırlama, kullanıcı silme; Z11/Y9, 3. tur Y3) | anında | kritik |
 | `LiteLLMAuthFailureSpike` | Model geçidinde 5 dk'da 100+ geçersiz anahtarlı istek (anahtar tahmini); tek tük 401 `ErrorLogBurst`'e girmez (Alloy `warn`) | 5 dk | uyarı |
 | `GuardModelUnavailable` | Anlamsal koruma modeli 10 dk'da 5+ kez yanıt vermedi: istekler anlamsal korumasız geçiyor (desen katmanı sürer; AK K2) | 10 dk | uyarı |

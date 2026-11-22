@@ -109,9 +109,9 @@ tabidir.
 
 **Süreçler (dağıtım birimleri) modül değildir.** Bugünkü süreçler: `portal-api` (`apps/portal_api`, M6: platform, studio,
 conversations, evaluation; connections, knowledge ve inference yönetim uçları), `ops-api` (`apps/ops_api`, M6: operatör
-konsolu ve CLI — platform ve inference, fiyat, kiracı onayı), `litellm` (inference veri düzlemi), `agent-service` + `runs-worker` + `webhook-worker` (`apps/agent_service`, M7: harness), `rag-service` + `ingest-worker` (`apps/ingest_worker`, M7)
+konsolu ve CLI — platform ve inference, fiyat, kiracı onayı), `litellm` (inference veri düzlemi), `litellm-admin` (`apps/litellm_admin`; inference: LiteLLM ana anahtarını tutan iç yönetim geçidi, ADR-091), `agent-service` + `runs-worker` + `webhook-worker` (`apps/agent_service`, M7: harness), `rag-service` + `ingest-worker` (`apps/ingest_worker`, M7)
 (knowledge; rag-service genel RAG API'sini de sunar, M2; ingest-worker conversations'ın soru konusu gömmesini ve
-saklamasını, connections'ın araç kataloğu gömmesini de bağlar — kodları modüllerde), `api-bridge` (connections; `apps/api_bridge`, M3), `voice-service` + `voice-worker` (voice; `apps/voice_service`, ADR-088: genel ses API'si, toplu transkripsiyon işçisi), `voice-agent` (ses görüşmesinin medya geçidi; ayrı imaj `infra/voice-agent`, iş kuralı yok — voice-service ve agent-service'i HTTP ile çağırır, ADR-089 eki), `sandbox-service` + `sandbox-egress` (sandbox; sandbox kümesinde, M1). Bir süreç birden çok modülü
+saklamasını, connections'ın araç kataloğu gömmesini de bağlar — kodları modüllerde), `api-bridge` (connections; `apps/api_bridge`, M3), `voice-service` + `voice-worker` (voice; `apps/voice_service`, ADR-088: genel ses API'si, toplu transkripsiyon işçisi), `voice-agent` (ses görüşmesinin medya geçidi; ayrı imaj `infra/voice-agent`, iş kuralı yok — voice-service ve agent-service'i HTTP ile çağırır, ADR-089 eki), `watermark` (voice: ses filigranı, ayrı CPU imajı `infra/watermark`, iş kuralı yok — portal-api ve voice-service HTTP ile çağırır, ADR-088 eki), `sandbox-service` + `sandbox-egress` (sandbox; sandbox kümesinde, M1). Bir süreç birden çok modülü
 barındırabilir; bir modülün kodu birden çok süreçte koşabilir. **Bileşim (M6):** portalın router'ları ve şemaları
 `apps/portal_api/api/<modül>/`'de modül başına, bağlaması `apps/portal_api/wiring/<modül>.py`'de; SQL ve kural sahip
 modülde, router modülün servisini çağırır.
@@ -371,9 +371,9 @@ ve Agent Protocol biçimindedir (Ç6).
 
 1. **Her sorgu kiracı süzgeçli.** `tenant_id` olmadan SELECT yazılmaz; RLS açık olsa da uygulama süzgeci ayrıca.
 2. **Uygulama tablo sahibi olmayan, RLS'e tabi rolle bağlanır**; her kiracı tablosunda RLS + FORCE (ADR-010).
-   İstisna yalnızca §2'deki altyapı tablolarıdır. Her süreç kasanın verdiği **geçici** kullanıcıyla, yalnızca
-   kullandığı modüllerin tablolarına yetkili (`hisar_m_<modül>` rolleri, ADR-091); `hisar_app` girişsiz yetki
-   şablonudur. Kural tetikleyicileri rol adına değil "sahip ve süper kullanıcı dışındaki herkes"e bakar.
+   İstisna yalnızca §2'deki altyapı tablolarıdır. Her süreç kendi **kalıcı** kullanıcısıyla (`hisar_svc_<süreç>`;
+   parolası kasada döndürülür, ADR-091 eki SR), yalnızca kullandığı modüllerin tablolarına yetkili (`hisar_m_<modül>`
+   rolleri, ADR-091); `hisar_app` girişsiz yetki şablonudur. Kural tetikleyicileri rol adına değil "sahip ve süper kullanıcı dışındaki herkes"e bakar.
 3. **Başka kiracının ya da görme yetkisi olmayan kaynak 404** döner (403 varlığı sızdırır); kendi kiracısında izni
    yetersiz işlem 403.
 4. **Sır kodda durmaz.** Uygulama sırrının kaynağı kasadır (OpenBao, ADR-091); her servis yalnızca kendi kasa
@@ -471,27 +471,27 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Ses ajanı oturumu | Pipecat 1.14.0 (BSD-2, kütüphane; ayrı `voice-agent` imajı, kendi kilidi — ADR-089 eki) + Silero VAD (MIT, ONNX); tarayıcıda `@pipecat-ai/client-js` 1.15.0 (BSD-2) + kendi WebSocket taşıyıcımız (`@protobuf-ts/runtime` 2.11.1, Apache-2.0; Daily SDK'lı `websocket-transport` kullanılmaz — ADR-089 ek 2) | yürürlükte (SES S6, ADR-089) | LLM adımı harness (Pipecat'in model döngüsü kullanılmaz); STT / TTS voice `Speech` sözleşmesi |
 | | Gürültü bastırma | DPDFNet (Ceva, Apache-2.0; ağırlık sabit + SHA-256) + sherpa-onnx 2.0.0 (Apache-2.0, ONNX, CPU) | yürürlükte (SES S6, ADR-089) | Pipecat ses filtresi (`BaseAudioFilter`) bağdaştırıcısı; varsayılan kapalı |
 | | Ses filigranı | AudioSeal 0.2.0 (Meta, MIT — kod ve ağırlık; 16 bit ileti), ayrı CPU konteyneri `infra/watermark` (torch CPU, scipy, soundfile yalnızca bu imajda; kilit `uv.lock`, ağırlık commit + SHA-256) | yürürlükte (SES S4b, ADR-088 eki) | voice `Watermarker` portu; başka filigran modeli bağdaştırıcıyla |
-| | Kimlik sağlayıcı, yetki kaynağı | Keycloak; kurum başına realm (`t-<kısa ad>`, şablondan), standart belirteç değişimi (RFC 8693) ile kurum belirteci, roller / gruplar / izinler Keycloak'ta (ADR-092) | yürürlükte; kurum başına realm ve belirteç geçişte (SG F2, YT) | OIDC (standart), `org_token` doğrulaması, izin kataloğu |
+| | Kimlik sağlayıcı, yetki kaynağı | Keycloak; kurum başına realm (`t-<kısa ad>`, şablondan), standart belirteç değişimi (RFC 8693) ile kurum belirteci, roller / gruplar / izinler Keycloak'ta (ADR-092) | yürürlükte (SG F2, YT; eski yol kaldırıldı, §15.29) | OIDC (standart), `org_token` doğrulaması, izin kataloğu |
 | | Sır kasası, şifreleme hizmeti | **OpenBao** (Linux Foundation, MPL-2.0; Vault API'si; imaj özetle sabit): KV v2, transit, veritabanı motoru (sabit rol: süreç kullanıcısının parolası döndürülür, ADR-091 eki), AppRole; tek düğüm gömülü depolama; kilit **static seal** ile otomatik (anahtar dosyası sunucuda, sınırı ADR-091) | karar (SG F1, ADR-091) | `Secrets` / `Crypto` portları (`hisar_core`); başka Vault API'li kasa ya da kurumun kasası (CyberArk / Conjur, F4) adaptörle |
-| | E-posta, sır kutusu | SMTP, AES-GCM (`cryptography`) | yürürlükte; `SecretBox` geçişte (transit'e, §15.28) | `Notifier`, `SecretBox` → `Crypto` |
+| | E-posta, sır kutusu | SMTP, AES-GCM (`cryptography`) | yürürlükte; şifreleme kasada (transit, §15.28); `LocalCrypto` (yerel AES-GCM) yalnızca kasasız test / CI'da, kaldırma koşulu §15.31 | `Notifier`, `SecretBox` → `Crypto` |
 | | Asimetrik mühür (pazaryeri paketi) | X25519 + HKDF-SHA256 + AES-GCM (`cryptography`); gizli anahtar yalnızca harness süreçlerinde, kurulum kanaryası aynı sırla HMAC | yürürlükte (MP, ADR-062) | `SealedBox` / `SealedBoxOpener` (`hisar_core/sealedbox.py`) |
 | **Kütüphane** (sürüm sabit; gerekirse port arkasına alınır) | HTTP istemcisi | httpx | yürürlükte | — |
 | | Belge ayrıştırma | pdfplumber, python-docx, openpyxl, python-pptx, Pillow | yürürlükte | ayrıştırıcı kayıt defteri |
 | | JWT, YAML | pyjwt, PyYAML | yürürlükte | — |
 | | Kasa istemcisi | hvac (Apache-2.0; Vault / OpenBao HTTP API'si; eşzamanlı, açılışta ve arka plan yenilemesinde iş parçacığında) | karar (SG F1, ADR-091) | `Secrets` / `Crypto` adaptörü |
-| | DNS sorgusu (SSO alan adı kanıtı) | dnspython (ISC, 2.8) | yürürlükte (M6, ADR-069) | `TxtResolver` |
+| | DNS sorgusu (SSO alan adı kanıtı) | dnspython (ISC, 2.9.0) | yürürlükte (M6, ADR-069) | `TxtResolver` |
 | | Metrik dışa aktarımı | prometheus-client | yürürlükte | `hisar_core/metrics.py` |
 | | Çok parçalı form ayrıştırma | python-multipart (FastAPI / Starlette form bağımlılığı) | yürürlükte | `apps/portal_api/api/uploads.py` |
 | | Hesap aracı | `simpleeval` (güvenliğe duyarlı, §15.12) | yürürlükte | gerekirse kısıtlı kendi değerlendiricimiz |
 | **Çerçeve** (sürüm sabit, yükseltme testle; sarmalanmaz) | Dayanıklı iş akışı, iş yürütme, zamanlanmış iş, outbox | **DBOS Transact** (MIT, ≥ 3.x): sistem tabloları `hisar` veritabanında `dbos` şemasında (§2 altyapı tabloları); veritabanı işi DBOS async transaction'ıyla (`AsyncSQLAlchemyDatasource`, kendi engine'imiz, `hisar_app`, kiracı bağlamı oturum kurulumunda); düz adım yalnızca veritabanı dışı idempotent çağrı için. DBOS sürücüsü **psycopg 3**'tür (sistem veritabanı ve serileştirme yeniden denemesi yalnızca psycopg ile çalışır); uygulama sürücüsü de psycopg 3 (H17). Uygulama sürümü uygulama başına sabit ad (`hisar-ingest`, `hisar-portal`, …), iş akışı değişikliği `DBOS.patch_async`; biten iş kayıtları `dbos_retention_days` sonra silinir | yürürlükte (H17) | başka dayanıklı iş akışı çatısı (Temporal vb.) — ADR + `workflows/` katmanının yeniden yazılması |
 | | Ajan çalışma zamanı | LangGraph + LangChain v1 | yürürlükte | §6.1 |
-| | ↳ checkpointer | `langgraph-checkpoint-postgres` (MIT, 3.1.2; bağımlılığı `psycopg-pool`): `AsyncPostgresSaver`, şema bizim göçümüzle (`setup()` çağrılmaz), kiracı ayrımı üstünde (kiracı başına havuz, `tenant_id` varsayılanı + RLS) | yürürlükte (ADR-064) | `BaseCheckpointSaver` |
+| | ↳ checkpointer | `langgraph-checkpoint-postgres` (MIT, 3.1.3; bağımlılığı `psycopg-pool`): `AsyncPostgresSaver`, şema bizim göçümüzle (`setup()` çağrılmaz), kiracı ayrımı üstünde (kiracı başına havuz, `tenant_id` varsayılanı + RLS) | yürürlükte (ADR-064) | `BaseCheckpointSaver` |
 | | ↳ Agent Protocol istemci ve tipleri | `langgraph-sdk` (MIT) | yürürlükte (ADR-060) | sözleşmede yalnızca `langgraph_sdk.schema` |
 | | ↳ MCP istemcisi | `langchain-mcp-adapters` (MIT, 0.3.2; resmî `mcp` SDK'sı): oturum ve taşıma (`create_session`, Streamable HTTP); araç tanımı katalogdan (ADR-048) | yürürlükte (H20 adım 6) | M3'teki sunucu tarafıyla aynı `mcp` yığını |
 | | ↳ MCP sunucusu (api-bridge) | resmî `mcp` SDK'sı (1.30): `Server` + `StreamableHTTPSessionManager`, durumsuz JSON, DNS rebinding koruması | yürürlükte (M3, ADR-066) | istemciyle aynı `mcp` yığını |
 | | Ön yüz kitaplıkları | TanStack (Router, Query, Table), shadcn/ui + Radix, react-hook-form + zod, i18next, Recharts | yürürlükte | §4.1 |
 | | Karşılama sayfası hareketi | Motion 14.6.0 (`motion`, eski Framer Motion; MIT) — yalnızca `features/landing` (mimari testi); sürekli döngüler CSS | yürürlükte (ADR-090) | — |
-| | Gözlem | Langfuse v4 (self-hosted; ClickHouse 26.4 ve ayrı Redis `redis-langfuse`; LiteLLM izleri `langfuse_otel` ile, içeriksiz), Prometheus (+ postgres-exporter, redis-exporter; GPU sunucusunda node-exporter, dcgm-exporter), Loki, Alloy, Alertmanager, Grafana; **yeni** izleme kodu OpenTelemetry ile | yürürlükte | §7.11 |
+| | Gözlem | Langfuse v4 (self-hosted; ClickHouse 26.4 ve ayrı Redis `redis-langfuse`; LiteLLM izleri `langfuse_otel` ile, içeriksiz), Prometheus (+ postgres-exporter, redis-exporter; uygulama ve GPU sunucusunda node-exporter, GPU sunucusunda dcgm-exporter), Loki, Alloy, Alertmanager, Grafana; **yeni** izleme kodu OpenTelemetry ile | yürürlükte | §7.11 |
 | **Platform / altyapı** (çalışan servisler ve araçlar; değişimi ADR) | Giriş vekili | Traefik | yürürlükte | — |
 | | Docker API süzgeci | nginx-unprivileged (`docker-api`, salt okuma; güvenliğe duyarlı) | yürürlükte; `sandbox-docker-api` M1 adım 6'da kalktı (sandbox kümede) | — |
 | | Sandbox orkestrasyonu | k3s (tek düğüm, Compose servisi) + agent-sandbox (kubernetes-sigs; denetleyici, `k8s-agent-sandbox` SDK, `sandboxd`; sürüm sabit) | yürürlükte (M1, ADR-065) | `Sandboxes` sözleşmesi, `SandboxCluster` portu; çok düğüm / Kata §16 |
@@ -569,12 +569,6 @@ aranır.
 
 ## §10 Çalışma süreci
 
-> **Dönüşüm dönemi (TL kararı, 2026-10-12; `docs/20-donusum-plani.md` bitene kadar geçerli).** Denetmen katmanı
-> pasiftir; tasarım ve teslim kapıları, `docs/denetim/` kaydı ve reviewer turu uygulanmaz. **Tek onaycı TL'dir.**
-> Sıra: plan → TL'ye sunulur → TL onayı → kod → yalnızca yapılan kısmın testleri ve E2E'si → TL onayıyla commit.
-> Anayasanın diğer bütün kuralları (yama yasağı §1.1, sınırlar, katmanlar, değişmezler, §8 yığını) aynen geçerlidir.
-> Dönüşüm bitince kapsamlı test, review ve denetmen sapma denetimi yapılır; ardından bu not kalkar.
-
 **Kapısız kod yok.** Kod, test, yapılandırma, göç, altyapı ve bağımlılık değişikliği — boyutu ne olursa olsun, bir
 satırlık düzeltme dahil — **TL'nin onayladığı plan** ve o planın **denetmen kararı UYGUN** kaydı olmadan yazılmaz.
 Sıra değişmez:
@@ -616,10 +610,18 @@ Sıra değişmez:
   küçük düzeltme yapılır; commit iletisinde TL onay satırı ve `Acil: <neden>` satırı bulunur. Plan ve kapılar 24
   saat içinde sonradan tamamlanır; düzeltme o planın kapsamına girer, plan başka çözüm seçerse düzeltme geri alınır.
   Kesinti dışındaki "acele" işler acil değildir, tam sıra geçerlidir (ADR-077).
-- **Otomatik denetim (CI › Kapı kaydı):** itilen her commit'in iletisinde `TL onayı:` satırı aranır
-  (`.github/scripts/tl_approval.py`); yoksa CI kırılır. Yazım muafiyeti `Kapı muafı: yazım` satırıyla ve yalnızca
-  `docs/` altındaki Markdown düzeltmesinde geçer (anayasa ve planlar hariç). Denetmen kaydına atıf ve plan SHA'sı
-  denetimi, denetmen kapısı yeniden açıldığında (dönüşüm sonrası) bu işe eklenir.
+- **Otomatik denetim (CI › Kapı kaydı, `.github/scripts/tl_approval.py`):** itilen her commit'in (birleştirmeler
+  hariç) iletisinde `TL onayı:` satırı aranır; yoksa CI kırılır. Yazım muafiyeti `Kapı muafı: yazım` satırıyla ve
+  yalnızca `docs/` altındaki Markdown düzeltmesinde geçer (anayasa ve planlar hariç). **Denetmen kaydı (ADR-093):**
+  `backend/`, `frontend/`, `infra/`, `catalog/`, `evals/`, `.github/` ya da alan belgelerinden (`docs/` altında;
+  `docs/ANAYASA.md`, `docs/adr/`, `docs/planlar/`, `docs/denetim/` dışı) birini değiştiren commit iletisinde ayrıca
+  `Denetim: docs/denetim/<kayıt>.md @ <plan-sha>` satırı taşır. Betik kaydın `KARAR:` satırında yalnızca UYGUN'u kabul
+  eder (ŞARTLI UYGUN ve UYGUN DEĞİL reddedilir), atıf yapılan SHA'nın (en az 7 hex önek ya da tam SHA) kaydın `PLAN
+  SÜRÜMÜ` satırında geçtiğini, commit'in atası olduğunu ve kayıttaki plan dosyasının o SHA'dan bu commit'e
+  değişmediğini (`git diff <sha> <commit> -- <plan>` boş) denetler. Muaf: yalnızca anayasa / ADR / `CLAUDE.md` /
+  `.claude/` / plan / kayıt değiştiren commit (yürürlük TL onaylı commit'le, inceleme sonra), `Acil:` satırlı commit
+  (kapılar 24 saatte sonradan) ve `Kapı muafı: yazım`. Denetim, eklendiği commit'ten sonrasına uygulanır; geçmiş
+  yeniden yazılmaz.
 - **Anayasa ve rol dosyası değişikliğinin yürürlüğü:** TL onaylı commit'le yürürlüğe girer. Denetmen sonradan UYGUN
   DEĞİL derse TL karar verir; değişiklik kalkacaksa TL onaylı geri alma commit'i yapılır ve karar `docs/denetim/`'e
   yazılır. Aradaki sürede yazılan kod, geri alınan kurala göre yeniden denetlenir.
@@ -829,7 +831,7 @@ yine kırılır.
     import edilerek denetlenir (`tests/test_evals_import.py`).
 19. **Kapandı (M1 adım 3):** sandbox çıkış vekilinin girişi `apps/sandbox_egress/main.py`, vekil
     `modules/sandbox/adapters/egress_proxy.py`; M1 adım 4'te kümeye taşındı (K2: kendi vekilimiz, ADR-065).
-20. **Kapandı (TB5.2):** testler modül başına — `tests/modules/<modül>/` (on modülün hepsi), sözleşme testleri
+20. **Kapandı (TB5.2):** testler modül başına — `tests/modules/<modül>/` (on bir modülün hepsi), sözleşme testleri
     `tests/contracts/<modül>/`; süreç dizinlerinde (`tests/portal_api`, `tests/agent_service`) yalnızca süreç testleri
     (HTTP `api/`, `apps.*` birimleri). Mimari test düzeni zorunlu kılar (`test_tests_are_laid_out_per_module`).
 21. **Kapandı (M6):** onay sözleşmesinin kalıntıları — `four_eyes_*` sütunları (AP, göç 0049) ve onay iş akışı servisi
@@ -871,6 +873,10 @@ yine kırılır.
     `SsoRepository.legacy_group_map`). Yeni kullanım yasak. **Kaldırma koşulu:** sunucuda YT2 sürümüyle
     `kc-sync-realms` raporu (b) için "taşındı" / boş verdikten sonra — `group_map` sütunu göçle düşer, (b) kodu ve
     (a)'nın `users.groups → Keycloak` ekleme kısmı kalkar (izdüşüm uzlaştırması kalır).
+31. **Yerel şifreleme yedeği** (geçiş kodu, ADR-093): `LocalCrypto` (`hisar_core/crypto.py`, `SecretBox` ile yerel
+    AES-GCM) yalnızca kasası yapılandırılmamış yerel test ve CI içindir; üretimde şifreleme kasada (transit, §7.16).
+    Yeni kullanım yasak. **Kaldırma koşulu:** testler ve CI kasayla (transit) koşabildiğinde `LocalCrypto` ve
+    `SecretBox`'ın şifreleme yolu kalkar; §8 sır kutusu satırı `Crypto` olarak güncellenir.
 
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
 madde 5).

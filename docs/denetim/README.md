@@ -9,4 +9,10 @@ uygulama commit'i kayda atıf verir.
   yazar; denetmen dosya yazmaz.
 - ŞARTLI UYGUN'dan sonraki yeniden denetim yeni dosyadır (`-2`, `-3`); önceki dosya değiştirilmez.
 - TL onayı plan commit'inin iletisinde durur: `TL onayı: <tarih> — "<TL'nin sözü>"`.
+- Uygulama commit'i kayda atıf satırı taşır (§10 › Otomatik denetim, ADR-093):
+  `Denetim: docs/denetim/<kayıt>.md @ <plan-sha>`. `<plan-sha>` kaydın `PLAN SÜRÜMÜ` satırındaki SHA'dır (tam ya da
+  en az 7 hex önek); kaydın `KARAR:` satırı UYGUN olmalı, SHA commit'in atası olmalı ve kayıttaki plan dosyası o
+  SHA'dan beri değişmemiş olmalı. CI (`.github/scripts/tl_approval.py`) bunu kod alanlarını ya da alan belgelerini
+  değiştiren her commit'te denetler. `PLAN SÜRÜMÜ` satırı plan SHA'sını ve plan yolunu (`docs/planlar/<ad>.md`)
+  taşır, ör. ``PLAN SÜRÜMÜ: `<sha>` — `docs/planlar/<ad>.md` ``.
 - TL yama izni (§1.1) ADR + burada kayıt olur: `<tarih>-yama-izni-<konu>.md` (kapsam, gerekçe, kaldırma koşulu ve tarihi).
