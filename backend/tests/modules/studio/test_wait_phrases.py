@@ -11,6 +11,7 @@ from modules.studio.adapters.pg_wait_phrases import CachedWaitPhrases
 from modules.studio.contract import WAIT_KINDS, CentralWaitPhrase, WaitPhrase
 from modules.studio.domain.wait_phrases import clean_phrases, clean_status, merge
 from modules.studio.services.wait_phrases import CentralWaitPhrasesService, TenantWaitPhrasesService
+from tests.contracts.studio.fakes import FakeTenantWaitPhraseStore
 
 T = uuid.uuid4()
 CENTRAL = {k: WaitPhrase(k, None if k in ("waiting", "silence", "farewell") else f"{k} durum", (f"{k} cümle",))
@@ -41,34 +42,15 @@ def test_tenant_phrase_overrides_field_by_field():
     assert out["silence"].phrases == ("Hâlâ orada mısınız?",) and out["system"] == CENTRAL["system"]
 
 
-class Store:
-    def __init__(self):
-        self.rows: dict = {}
-        self.reads = 0
-
-    async def central(self):
-        return CENTRAL
-
-    async def own(self, tenant_id):
-        self.reads += 1
-        return {k: (*v, datetime.now(UTC)) for k, v in self.rows.items()}
-
-    async def save(self, tenant_id, kind, status, phrases, actor):
-        self.rows[kind] = (status, phrases)
-
-    async def reset(self, tenant_id, kind, actor):
-        self.rows.pop(kind, None)
-
-
 async def test_tenant_service_saves_resets_and_requires_admin():
-    store = Store()
+    store = FakeTenantWaitPhraseStore(CENTRAL)
     svc = TenantWaitPhrasesService(store)
     p = await svc.save(_principal(Role.ADMIN), "documents", "", [" Dosyalara bakıyorum. "])
     assert (p.status, p.phrases, p.default_status) == (None, ("Dosyalara bakıyorum.",), "documents durum")
     p = await svc.save(_principal(Role.ADMIN), "documents", None, None)          # ikisi de boş: sıfırlanır
-    assert p.phrases is None and "documents" not in store.rows
+    assert p.phrases is None and "documents" not in store.rows.get(T, {})
     await svc.save(_principal(Role.ADMIN), "farewell", "yok sayılır", ["Hoşça kalın."])
-    assert store.rows["farewell"] == (None, ("Hoşça kalın.",))
+    assert store.rows[T]["farewell"][:2] == (None, ("Hoşça kalın.",))
     assert (await svc.reset(_principal(Role.OWNER), "farewell")).phrases is None
     assert [x.kind for x in await svc.list(_principal(Role.MEMBER))] == list(WAIT_KINDS)
     with pytest.raises(AppError):
@@ -101,10 +83,10 @@ async def test_central_service_requires_status_for_tool_kinds_and_orders_rows():
 
 
 async def test_cache_reads_once_per_ttl():
-    store, now = Store(), [0.0]
+    store, now = FakeTenantWaitPhraseStore(CENTRAL), [0.0]
     cache = CachedWaitPhrases(store, ttl_s=60, clock=lambda: now[0])
     assert (await cache.effective(T))["documents"] == CENTRAL["documents"]
-    store.rows["documents"] = (None, ("Yeni.",))
+    store.rows[T] = {"documents": (None, ("Yeni.",), datetime.now(UTC))}
     assert (await cache.effective(T))["documents"].phrases == ("documents cümle",)
     now[0] = 61
     assert (await cache.effective(T))["documents"].phrases == ("Yeni.",) and store.reads == 2

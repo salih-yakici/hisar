@@ -34,6 +34,16 @@ from tests.contracts.platform.fakes import (
     FakeTenants,
     FakeUsers,
 )
+from tests.contracts.studio.fakes import (
+    FakeAgentSettings,
+    FakeAssistantGroupRefs,
+    FakeAssistants,
+    FakeCatalogTemplates,
+    FakeEmbeds,
+    FakeGeneralAssistant,
+    FakePublishRules,
+    FakeSkills,
+)
 
 PLATFORM_LIMITS = {Limit.LOGIN_PER_MINUTE_PER_IP: 10, Limit.REQUEST_OUTPUT_TOKENS: 8000,
                    Limit.ARCHIVE_MAX_UNPACKED_BYTES: 1 << 20, Limit.ARCHIVE_MAX_MEMBERS: 100,
@@ -439,13 +449,13 @@ class _FakeUoW:
         self.idempotency = FakeIdempotency(world, tenant_id)
         self.collections = _FakeCollections(world, tenant_id)
         self.documents = _FakeDocuments(world, tenant_id)
-        self.assistants = _FakeAssistants(world, tenant_id)
-        self.group_references = (_FakeAssistantGroupRefs(world, tenant_id), _FakeCollectionGroupRefs(world, tenant_id),
+        self.assistants = FakeAssistants(world, tenant_id)
+        self.group_references = (FakeAssistantGroupRefs(world, tenant_id), _FakeCollectionGroupRefs(world, tenant_id),
                                  _FakeConnectionGroupRefs(world, tenant_id))
         self.voices = _FakeVoiceAccess(world, tenant_id)
         self.guardrails = FakeGuardrails(world, tenant_id)
-        self.embeds = _FakeEmbeds(world, tenant_id)
-        self.catalog_templates = _FakeCatalogTemplates(world, tenant_id)
+        self.embeds = FakeEmbeds(world, tenant_id)
+        self.catalog_templates = FakeCatalogTemplates(world, tenant_id)
         self.mcp = _FakeMcp(world, tenant_id)
         self.evals = FakeEvalStore(world, tenant_id)
         self.billing = FakeBilling(world, tenant_id)
@@ -458,10 +468,10 @@ class _FakeUoW:
         self.questions = _FakeQuestions(world, tenant_id)
         self.sso = FakeSso(world, tenant_id)
         self.feedback = _FakeFeedback(world, tenant_id)
-        self.general_assistant = _FakeGeneralAssistant(world, tenant_id)
-        self.agent_settings = _FakeAgentSettings(world, tenant_id)
-        self.publish_rules = _FakePublishRules(world, tenant_id)
-        self.skills = _FakeSkills(world, tenant_id)
+        self.general_assistant = FakeGeneralAssistant(world, tenant_id)
+        self.agent_settings = FakeAgentSettings(world, tenant_id)
+        self.publish_rules = FakePublishRules(world, tenant_id)
+        self.skills = FakeSkills(world, tenant_id)
         self.generated_files = _FakeGeneratedFiles(world, tenant_id)
         self.attachments = _FakeAttachments(world, tenant_id)
         self.webhooks = _FakeWebhooks(world, tenant_id)
@@ -536,30 +546,6 @@ class _FakeUoW:
                 Limit.API_OPERATIONS_PER_CONNECTION: getattr(self._w, "api_ops_max", 200),
                 Limit.API_RESPONSE_MAX_BYTES: 262144, Limit.API_CALL_TIMEOUT_S: 20,
                 **getattr(self._w, "limit_overrides", {}).get(self._tenant_id, {})}
-
-
-class _FakeCatalogTemplates:
-    def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
-        self._w, self._t = world, tenant_id
-
-    async def published(self):
-        return [(d, v, at) for d, v, at, audience in self._w.catalog_templates if audience is None or self._t in audience]
-
-
-class _FakeEmbeds:
-    """EmbedRepository: bileşik FK gibi yalnızca kiracının asistanına yazar."""
-
-    def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
-        self._w, self._t = world, tenant_id
-
-    async def get(self, assistant_id):
-        from modules.studio.contract import EmbedSettings
-        return self._w.embeds.get((self._t, assistant_id), EmbedSettings())
-
-    async def save(self, assistant_id, settings):
-        owner = self._w.assistants.get(assistant_id)
-        assert owner and owner[0] == self._t, "bileşik FK: başka kiracının asistanı"
-        self._w.embeds[(self._t, assistant_id)] = settings
 
 
 class _FakeMcp:
@@ -764,16 +750,6 @@ class FakeEmbedSessionStore:
         return hit[0] if hit else None
 
 
-class _FakeAssistantGroupRefs(FakeGroupRefs):
-    kind = "assistant"
-
-    def _records(self):
-        return {i: a for i, (t, a) in self._w.assistants.items() if t == self._t}
-
-    def _store(self, changed):
-        self._w.assistants.update({i: (self._t, a) for i, a in changed.items()})
-
-
 class _FakeCollectionGroupRefs(FakeGroupRefs):
     kind = "collection"
 
@@ -802,131 +778,6 @@ class _FakeVoiceAccess:
 
     async def groups(self):
         return dict(self._w.__dict__.get("voice_groups", {}).get(self._t, {}))
-
-
-class _FakeAssistants:
-    """AssistantRepository: kiracı süzgeci RLS gibi; koleksiyon bağı yalnızca aynı kiracı (bileşik FK gibi)."""
-
-    def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
-        self._w, self._t = world, tenant_id
-
-    def _mine(self):
-        return {i: a for i, (t, a) in self._w.assistants.items() if t == self._t}
-
-    async def list(self):
-        return sorted(self._mine().values(), key=lambda a: a.created_at)
-
-    async def get(self, assistant_id):
-        return self._mine().get(assistant_id)
-
-    async def count(self):
-        return len(self._mine())
-
-    async def slugs(self):
-        return {a.slug for a in self._mine().values()}
-
-    async def slugs_like(self, base):
-        return {a.slug for a in self._mine().values() if a.slug == base or a.slug.startswith(base + "-")}
-
-    async def create(self, slug, name, description, template_slug, template_version, definition, created_by):
-        from modules.studio.contract import Assistant
-
-        aid = uuid4()
-        self._w.assistants[aid] = (self._t, Assistant(aid, slug, name, description, template_slug, template_version,
-                                                      definition, (), now(), now()))
-        return aid
-
-    async def update(self, assistant_id, name, description, definition):
-        t, a = self._w.assistants[assistant_id]
-        self._w.assistants[assistant_id] = (t, replace(a, name=name, description=description, definition=definition,
-                                                       updated_at=now()))
-
-    async def apply_template(self, assistant_id, version, definition):
-        t, a = self._w.assistants[assistant_id]
-        self._w.assistants[assistant_id] = (t, replace(a, definition=definition, template_version=version,
-                                                       updated_at=now()))
-
-    async def dismiss_template(self, assistant_id, version):
-        t, a = self._w.assistants[assistant_id]
-        self._w.assistants[assistant_id] = (t, replace(a, template_dismissed_version=version))
-
-    async def set_collections(self, assistant_id, collection_ids):
-        for cid in collection_ids:
-            c = self._w.collections.get(cid)
-            assert c is not None and c.tenant_id == self._t, "bileşik FK ihlali"
-        t, a = self._w.assistants[assistant_id]
-        self._w.assistants[assistant_id] = (t, replace(a, collection_ids=tuple(collection_ids)))
-
-    async def delete(self, assistant_id):
-        self._w.assistants.pop(assistant_id, None)
-        getattr(self._w, "avatars", {}).pop(assistant_id, None)
-
-    async def set_access(self, assistant_id, grants):
-        t, a = self._w.assistants[assistant_id]
-        self._w.assistants[assistant_id] = (t, replace(a, allowed_groups=grants.allowed, view_groups=grants.view,
-                                                       edit_groups=grants.edit, delete_groups=grants.delete))
-
-    async def set_archived(self, assistant_id, by):
-        t, a = self._w.assistants[assistant_id]
-        self._w.assistants[assistant_id] = (t, replace(a, archived_at=now() if by else None))
-
-    async def delegated_by(self, slug):
-        return sorted(a.name for a in self._mine().values()
-                      if a.archived_at is None and a.slug != slug
-                      and any(d.assistant == slug for d in a.definition.delegates))
-
-    async def value_minutes(self):
-        return dict(self._w.__dict__.setdefault("value_minutes", {}))
-
-    async def set_value_minutes(self, assistant_id, minutes):
-        self._w.__dict__.setdefault("value_minutes", {})[assistant_id] = minutes
-
-    async def set_avatar(self, assistant_id, avatar):
-        images = self._w.__dict__.setdefault("avatars", {})
-        if avatar != "upload":
-            images.pop(assistant_id, None)
-        value = f"upload:{images[assistant_id][1][:12]}" if avatar == "upload" else avatar
-        t, a = self._w.assistants[assistant_id]
-        self._w.assistants[assistant_id] = (t, replace(a, avatar=value))
-
-    async def save_avatar_image(self, assistant_id, image, sha256):
-        self._w.__dict__.setdefault("avatars", {})[assistant_id] = (image, sha256)
-
-    async def avatar_image(self, assistant_id):
-        return self._w.__dict__.get("avatars", {}).get(assistant_id) if assistant_id in self._mine() else None
-
-    # --- sürümler (ADR-043): değişmez, yalnızca eklenir ---
-    def _versions(self, assistant_id):
-        return self._w.__dict__.setdefault("assistant_versions", {}).setdefault(assistant_id, [])
-
-    async def add_version(self, assistant_id, definition, collection_ids, skills_snapshot, fingerprint, note, actor,
-                          target="all"):
-        from modules.studio.contract import AssistantVersion
-        versions = self._versions(assistant_id)
-        v = AssistantVersion(len(versions) + 1, definition, tuple(collection_ids), fingerprint, note, actor, now(),
-                             dict(skills_snapshot))
-        versions.append(v)
-        self._w.__dict__.setdefault("skill_snapshots", {})[(assistant_id, v.version)] = dict(skills_snapshot)
-        await self.point(assistant_id, v.version, test=True, production=target == "all")
-        return v.version
-
-    async def point(self, assistant_id, version, *, test, production):
-        t, a = self._w.assistants[assistant_id]
-        v = next(x for x in self._versions(assistant_id) if x.version == version)
-        if production:
-            a = replace(a, published_version=version, published_fingerprint=v.fingerprint, published_at=v.published_at,
-                        published_voice=v.definition.voice is not None, published_code_exec=v.definition.code_exec)
-        if test:
-            a = replace(a, test_version=version)
-        self._w.assistants[assistant_id] = (t, a)
-
-    async def versions(self, assistant_id):
-        return list(reversed(self._versions(assistant_id))) if assistant_id in self._mine() else []
-
-    async def version(self, assistant_id, version):
-        if assistant_id not in self._mine():
-            return None
-        return next((v for v in self._versions(assistant_id) if v.version == version), None)
 
 
 class _FakeConversations:
@@ -1619,133 +1470,6 @@ class FakeServiceProbe:
 
     async def check(self):
         return dict(self.state)
-
-
-class _FakeGeneralAssistant:
-    """Genel asistan ayarı (ADR-037): satır yoksa varsayılan."""
-
-    def __init__(self, world, tenant_id) -> None:
-        self._w, self._t = world, tenant_id
-        if not hasattr(world, "general_assistant"):
-            world.general_assistant = {}
-
-    async def get(self):
-        from modules.studio.contract import GeneralAssistantSettings
-        return self._w.general_assistant.get(self._t, GeneralAssistantSettings())
-
-    async def save(self, enabled, instructions, actor):
-        from modules.studio.contract import GeneralAssistantSettings
-        self._w.general_assistant[self._t] = GeneralAssistantSettings(enabled, instructions, actor, now())
-
-
-class _FakePublishRules:
-    """Kurumun yayın kuralları (ADR-043): satır yoksa kural yok."""
-
-    def __init__(self, world, tenant_id) -> None:
-        self._w, self._t = world, tenant_id
-
-    async def get(self):
-        from modules.studio.contract import PublishRules
-        return self._w.__dict__.setdefault("publish_rules", {}).get(self._t, PublishRules())
-
-    async def save(self, min_eval_score, require_eval, actor):
-        from modules.studio.contract import PublishRules
-        self._w.__dict__.setdefault("publish_rules", {})[self._t] = PublishRules(min_eval_score, require_eval, actor,
-                                                                                now())
-
-
-class _FakeSkills:
-    """Kurum skill'leri (ADR-045): kiracıya süzülü; sürümler değişmez, yalnızca eklenir."""
-
-    def __init__(self, world, tenant_id) -> None:
-        self._w, self._t = world, tenant_id
-        self._rows = world.__dict__.setdefault("tenant_skills", {})          # (tenant, slug) → dict
-        self._vers = world.__dict__.setdefault("tenant_skill_versions", {})  # (tenant, slug) → [SkillVersion]
-
-    def _skill(self, slug):
-        from modules.studio.contract import TenantSkill
-        row = self._rows.get((self._t, slug))
-        if row is None:
-            return None
-        published = next((v for v in self._vers.get((self._t, slug), []) if v.version == row["published"]), None)
-        return TenantSkill(slug, row["content"], row["published"], published.content_hash if published else None,
-                           row["by"], row["at"], row["changed_by"], row["changed_at"])
-
-    async def list(self):
-        return sorted((self._skill(slug) for t, slug in self._rows if t == self._t), key=lambda s: s.content.title)
-
-    async def get(self, slug):
-        return self._skill(slug)
-
-    async def count(self):
-        return sum(1 for t, _ in self._rows if t == self._t)
-
-    async def create(self, slug, content, actor):
-        from hisar_core.errors import AppError
-        if (self._t, slug) in self._rows:
-            raise AppError("skill_slug_taken", 409, "Bu kısa adla bir skill zaten var")
-        self._rows[(self._t, slug)] = {"content": content, "published": None, "by": actor, "at": now(),
-                                       "changed_by": actor, "changed_at": now()}
-
-    async def update(self, slug, content, actor):
-        row = self._rows[(self._t, slug)]
-        row.update(content=content, changed_by=actor, changed_at=now())
-
-    async def delete(self, slug):
-        self._rows.pop((self._t, slug), None)
-        self._vers.pop((self._t, slug), None)
-
-    async def add_version(self, slug, content, note, warnings, actor):
-        from modules.studio.contract import SkillVersion
-        versions = self._vers.setdefault((self._t, slug), [])
-        v = SkillVersion(len(versions) + 1, content, content.content_hash(), note, warnings, actor, now())
-        versions.append(v)
-        self._rows[(self._t, slug)]["published"] = v.version
-        return v.version
-
-    async def versions(self, slug):
-        return list(reversed(self._vers.get((self._t, slug), [])))
-
-    async def version(self, slug, version):
-        return next((v for v in self._vers.get((self._t, slug), []) if v.version == version), None)
-
-    async def published(self):
-        out = {}
-        for (t, slug), row in self._rows.items():
-            if t == self._t and row["published"] is not None:
-                v = next(v for v in self._vers[(t, slug)] if v.version == row["published"])
-                out[slug] = (v.version, v.content)
-        return out
-
-    async def usage(self, slug):
-        from modules.studio.contract import SkillUsage
-        out = []
-        for aid, (t, a) in self._w.assistants.items():
-            if t != self._t:
-                continue
-            snap = self._w.__dict__.get("skill_snapshots", {}).get((aid, a.published_version)) or {}
-            entry = snap.get(slug)
-            if slug in a.definition.skills or entry is not None:
-                out.append(SkillUsage(str(aid), a.name, slug in a.definition.skills,
-                                      entry.get("version") if isinstance(entry, dict) else None))
-        return out
-
-
-class _FakeAgentSettings:
-    """Kurum talimatı (göç 0034): satır yoksa boş."""
-
-    def __init__(self, world, tenant_id) -> None:
-        self._w, self._t = world, tenant_id
-        if not hasattr(world, "agent_settings"):
-            world.agent_settings = {}
-
-    async def get(self):
-        from modules.studio.contract import AgentSettings
-        return self._w.agent_settings.get(self._t, AgentSettings())
-
-    async def save(self, instructions, actor):
-        from modules.studio.contract import AgentSettings
-        self._w.agent_settings[self._t] = AgentSettings(instructions, actor, now())
 
 
 class _FakeAttachments:

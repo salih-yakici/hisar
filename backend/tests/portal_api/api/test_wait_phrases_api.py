@@ -4,7 +4,7 @@ from apps.portal_api.wiring.studio import get_wait_phrases_service
 from hisar_core.identity import Role
 from modules.studio.services.wait_phrases import TenantWaitPhrasesService
 from tests.contracts.platform.fakes import claims
-from tests.modules.studio.test_wait_phrases import Store
+from tests.contracts.studio.fakes import FakeTenantWaitPhraseStore
 
 from .conftest import CSRF, sign_in
 from .test_chat_api import _setup
@@ -12,7 +12,7 @@ from .test_chat_api import _setup
 
 async def test_tenant_reads_overrides_and_resets_wait_phrases(client, idp, world):
     t = await _setup(client, idp, world)
-    store = Store()
+    store = FakeTenantWaitPhraseStore()
     client._transport.app.dependency_overrides[get_wait_phrases_service] = lambda: TenantWaitPhrasesService(store)
     rows = (await client.get("/tenants/me/wait-phrases")).json()
     assert rows[0] == {"kind": "documents", "default_status": "documents durum", "default_phrases": ["documents cümle"],

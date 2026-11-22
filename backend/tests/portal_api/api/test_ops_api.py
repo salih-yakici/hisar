@@ -151,8 +151,9 @@ async def client(parts, monkeypatch):
                                      deps.get_pricing: lambda: pricing, deps.get_ops_health: lambda: health,
                                      deps.get_ops_limits: lambda: limits})
     from modules.studio.services.template_catalog import TemplateCatalogService
-    from tests.modules.studio.test_template_catalog import BUILTIN, Store
-    app.state.test_catalog_store = catalog_store = Store()
+    from tests.contracts.studio.fakes import FakeTemplateCatalogStore
+    from tests.modules.studio.test_template_catalog import BUILTIN
+    app.state.test_catalog_store = catalog_store = FakeTemplateCatalogStore()
     app.dependency_overrides[deps.get_template_catalog] = \
         lambda: TemplateCatalogService(catalog_store, BUILTIN, frozenset(), 6, catalog_store.tenant_map)
     from modules.voice.contract import CentralInput
@@ -160,8 +161,8 @@ async def client(parts, monkeypatch):
     from tests.modules.voice.test_central_lexicon import FakeCentralStore
     app.state.test_central = central = FakeCentralStore([CentralInput("POS", "pos")])
     from modules.studio.services.wait_phrases import CentralWaitPhrasesService
-    from tests.portal_api.api.test_ops_api import FakeWaitPhrases
-    app.state.test_wait = wait = FakeWaitPhrases()
+    from tests.contracts.studio.fakes import FakeCentralWaitPhrases
+    app.state.test_wait = wait = FakeCentralWaitPhrases()
     app.dependency_overrides[deps.get_central_wait_phrases] = lambda: CentralWaitPhrasesService(wait)
     app.dependency_overrides[deps.get_central_lexicon] = lambda: CentralLexiconService(central)
     async with app.router.lifespan_context(app), \
@@ -279,25 +280,6 @@ async def test_catalog_editor_manages_the_central_lexicon(client, parts):
     assert (await client.delete(f"/ops/voice/lexicon/{created['id']}", headers=CSRF)).status_code == 204
     events = client._transport.app.state.test_central.events
     assert [(a, t) for a, t, _ in events] == [("added", "rica"), ("updated", "rica"), ("removed", "rica")]
-
-
-class FakeWaitPhrases:
-    def __init__(self):
-        from modules.studio.contract import WAIT_KINDS
-        self.rows = {k: (None if k in ("waiting", "silence", "farewell") else "durum", ("cümle",)) for k in WAIT_KINDS}
-
-    def _row(self, kind, by="göç"):
-        from datetime import UTC, datetime
-
-        from modules.studio.contract import CentralWaitPhrase
-        return CentralWaitPhrase(kind, *self.rows[kind], by, datetime.now(UTC))
-
-    async def list(self):
-        return [self._row(k) for k in self.rows]
-
-    async def update(self, kind, status, phrases, actor):
-        self.rows[kind] = (status, phrases)
-        return self._row(kind, actor)
 
 
 async def test_catalog_editor_updates_central_wait_phrases(client, parts):

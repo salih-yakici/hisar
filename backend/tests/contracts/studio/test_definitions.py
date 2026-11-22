@@ -1,0 +1,143 @@
+"""studio sözleşmesi: asistan tanımı `AssistantDefinitions` (docs/03 › Asistanlar, YT3, SK; ANAYASA §9 sözleşme
+testi; DZ3 A1). Gerçek servis (`AssistantDefinitionsService`) sahte kapsamla (`FakeAssistants`,
+`FakeCatalogTemplates`; portal testlerinin dünyası) ve Postgres kapsamıyla (`PgAssistantRepository`,
+`PgCatalogTemplateReader`) aynı testten geçer.
+
+Kullanıcı tarafı — portal (asistan ekranları), değerlendirme kurulumu ve dört göz uygulayıcısı şuna dayanır:
+- katalog: yerleşik şablonlar (+ kuruma yayımlanmış operatör şablonları); şablondan oluşturulan asistan şablonun
+  kısa adını, sürümünü ve açıklamasını taşır; kısa ad addan türetilir ve kurumda tekildir;
+- oluşturma ve erişim yalnızca `studio.assistants.manage` (403); bilinmeyen şablon `template_not_found` (404),
+  şablonsuz ve tanımsız `validation_error` (422), kurumun olmayan koleksiyonu `collection_not_found` (404);
+- liste: `görür` ve üstü taslağı da görür, yalnızca kullanan yayındakini; başka kurumun asistanı 404 (varlık
+  sızmaz); düzenleme `düzenler` kademesi (kullanana 403);
+- erişim (kademe grupları) hemen geçerli: kullanır grubu dışındaki üye için asistan yok (404);
+- şablon güncellemesi: yeni sürüm yoksa `template_update_none` (404), eski sürüm numarasıyla
+  `template_update_stale` (409); uygulanınca taslak ve şablon sürümü değişir, "şimdilik değil" o sürümü kapatır.
+"""
+from uuid import uuid4
+
+import pytest
+
+from hisar_core.errors import AppError
+from hisar_core.identity import Role
+from modules.studio.contract import AssistantDefinitions, AssistantLevels, Definition
+from modules.studio.domain.template_rules import parse_template
+from modules.studio.services.definitions import AssistantDefinitionsService
+from tests.contracts.studio.support import made
+
+RAW = {"slug": "soz-satis", "name": "Satış asistanı", "description": "Teklif hazırlar", "model": "strong",
+       "tools": ["search_documents"], "system_prompt": "Teklifleri kısa yaz.", "category": "Satış"}
+V1 = {"soz-satis": parse_template({**RAW, "version": 1}, max_tools=6, known_skills=set())}
+V2 = {"soz-satis": parse_template({**RAW, "version": 2, "system_prompt": "Teklifleri tabloyla yaz."}, max_tools=6,
+                                  known_skills=set())}
+
+
+def _code(e: pytest.ExceptionInfo) -> tuple[str, int]:
+    return e.value.code, e.value.status
+
+
+async def test_catalog_create_get_list_update(scope):
+    svc: AssistantDefinitions = AssistantDefinitionsService(scope.scope, V1)
+    owner, member, other = scope.actor(), scope.actor(role=Role.MEMBER, subject="kc-uye"), scope.actor(scope.globex)
+    assert "soz-satis" in {t.slug for t in await svc.catalog(owner)}
+    assert (await svc.templates(owner))["soz-satis"].version == 1
+    async with made(scope) as m:
+        name = f"Satış {uuid4().hex[:6]}"
+        a = await svc.create(owner, "soz-satis", name, [scope.collection], None, None)
+        m.track(scope.acme, a.id)
+        assert (a.name, a.template_slug, a.template_version, a.description) == (name, "soz-satis", 1,
+                                                                                "Teklif hazırlar")
+        assert a.definition.system_prompt == "Teklifleri kısa yaz." and a.collection_ids == (scope.collection,)
+        assert a.published_version is None and a.slug.startswith("satis-")
+        b = await svc.create(owner, None, name, [], "Boş", None, Definition("medium", "Kendi talimatım", ()))
+        m.track(scope.acme, b.id)
+        assert b.slug != a.slug and b.template_slug is None and b.definition.model == "medium"
+
+        for call, code in ((svc.create(owner, "olmayan", "X", [], None, None), ("template_not_found", 404)),
+                           (svc.create(owner, None, "X", [], None, None), ("validation_error", 422)),
+                           (svc.create(owner, "soz-satis", "X", [uuid4()], None, None), ("collection_not_found", 404)),
+                           (svc.create(member, "soz-satis", "X", [], None, None), ("forbidden", 403))):
+            with pytest.raises(AppError) as e:
+                await call
+            assert _code(e) == code
+
+        assert (await svc.get(owner, a.id)).id == a.id
+        assert (await svc.get(member, a.id)).id == a.id                     # kullanır yeter
+        with pytest.raises(AppError) as e:
+            await svc.get(other, a.id)                                       # başka kurum: varlık sızmaz
+        assert _code(e) == ("not_found", 404)
+        assert {a.id, b.id} <= {x.id for x in await svc.list(owner)}
+        assert a.id not in {x.id for x in await svc.list(member)}           # yayınlanmamış: kullanan görmez
+        assert a.id not in {x.id for x in await svc.list(other)}
+
+        new = Definition("strong", "Teklifleri maddeyle yaz.", ("search_documents",))
+        u = await svc.update(owner, a.id, f"{name} 2", "Yeni açıklama", new, [])
+        assert (u.name, u.description, u.definition, u.collection_ids) == (f"{name} 2", "Yeni açıklama", new, ())
+        assert u.slug == a.slug                                              # kısa ad değişmez
+        with pytest.raises(AppError) as e:
+            await svc.update(member, a.id, name, None, new, [])
+        assert _code(e) == ("forbidden", 403)
+        with pytest.raises(AppError) as e:
+            await svc.update(other, a.id, name, None, new, [])
+        assert _code(e) == ("not_found", 404)
+
+
+async def test_set_access_levels(scope):
+    svc: AssistantDefinitions = AssistantDefinitionsService(scope.scope, V1)
+    owner = scope.actor()
+    outsider = scope.actor(role=Role.MEMBER, subject="kc-uye", groups=("muhasebe",))
+    insider = scope.actor(role=Role.MEMBER, subject="kc-uye2", groups=("satis",))
+    async with made(scope) as m:
+        a = await m.new(publish=True)
+        assert a.id in {x.id for x in await svc.list(outsider)}             # yayında, kullanır boş = herkes
+        got = await svc.set_access(owner, a.id, AssistantLevels(["satis", "satis"], edit=["satis/yonetici"]))
+        assert (got.allowed_groups, got.view_groups, got.edit_groups) == (("satis",), (), ("satis/yonetici",))
+        with pytest.raises(AppError) as e:
+            await svc.get(outsider, a.id)
+        assert _code(e) == ("not_found", 404)
+        assert (await svc.get(insider, a.id)).id == a.id
+        got = await svc.set_access(owner, a.id, AssistantLevels([]))       # verilmeyen kademe değişmez
+        assert (got.allowed_groups, got.edit_groups) == ((), ("satis/yonetici",))
+        for actor, levels, code in ((insider, AssistantLevels([]), ("forbidden", 403)),
+                                    (owner, AssistantLevels(["Geçersiz Grup!"]), ("validation_error", 422))):
+            with pytest.raises(AppError) as e:
+                await svc.set_access(actor, a.id, levels)
+            assert _code(e) == code
+        with pytest.raises(AppError) as e:
+            await svc.set_access(scope.actor(scope.globex), a.id, AssistantLevels([]))
+        assert _code(e) == ("not_found", 404)
+
+
+async def test_template_update_apply_and_dismiss(scope):
+    old, new = AssistantDefinitionsService(scope.scope, V1), AssistantDefinitionsService(scope.scope, V2)
+    owner, member = scope.actor(), scope.actor(role=Role.MEMBER, subject="kc-uye")
+    async with made(scope) as m:
+        a = await old.create(owner, "soz-satis", f"Satış {uuid4().hex[:6]}", [], None, None)
+        b = await old.create(owner, "soz-satis", f"Satış {uuid4().hex[:6]}", [], None, None)
+        m.track(scope.acme, a.id)
+        m.track(scope.acme, b.id)
+        with pytest.raises(AppError) as e:
+            await old.template_update(owner, a.id)
+        assert _code(e) == ("template_update_none", 404)
+        upd = await new.template_update(owner, a.id)
+        assert (upd.template_slug, upd.from_version, upd.to_version) == ("soz-satis", 1, 2)
+        assert upd.current == a.definition and upd.proposed.system_prompt == "Teklifleri tabloyla yaz."
+        for call in (new.apply_template_update(owner, a.id, 3), new.dismiss_template_update(owner, a.id, 1)):
+            with pytest.raises(AppError) as e:
+                await call
+            assert _code(e) == ("template_update_stale", 409)
+        with pytest.raises(AppError) as e:
+            await new.apply_template_update(member, a.id, 2)
+        assert _code(e) == ("forbidden", 403)
+        applied = await new.apply_template_update(owner, a.id, 2)
+        assert (applied.template_version, applied.definition) == (2, upd.proposed)
+        with pytest.raises(AppError) as e:
+            await new.template_update(owner, a.id)
+        assert _code(e) == ("template_update_none", 404)
+
+        await new.dismiss_template_update(owner, b.id, 2)
+        with pytest.raises(AppError) as e:
+            await new.template_update(owner, b.id)                          # o sürüm kapandı
+        assert _code(e) == ("template_update_none", 404)
+        current = await new.get(owner, b.id)
+        assert (current.template_version, current.template_dismissed_version) == (1, 2)
