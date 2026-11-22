@@ -825,8 +825,9 @@ POST /mcp/api/preview {kind: openapi|manual, spec_text?, spec_url?, operations?[
                                                 → {title, version, servers[], warnings[], operations[{name, method,
                                                    path, description, kind: read|write|destructive, params[], has_body}]}
 POST /mcp/api/connections {name, base_url, auth: none|bearer|api_key_header|api_key_query|basic, auth_name?, secret?,
-                           source{…}, selected?[], kinds?{ad: sınıf}, context?}
+                           source{…}, selected?[], kinds?{ad: sınıf}, context?}   [Idempotency-Key]
                                                 → 201 McpConnection {kind: "api", status: pending}  (operatör onayı)
+                                                  | 202 {provision_status: provisioning} (MCP ile aynı saga)
 GET  /mcp/api/connections/{id}                  → {connection, auth, auth_name, source, spec_title, spec_version,
                                                    operations[]}   (sır yok)
 PUT  /mcp/api/connections/{id}/credentials {auth, auth_name?, secret?}  → McpConnection
@@ -846,10 +847,12 @@ POST /mcp/api/connections/{id}/try {name, arguments}  → {text, is_error}   yal
 GET    /mcp/catalog                       → [{slug, name, vendor, category, hosting, data_leaves, connectable, auth, description, url, skills}]
 GET    /mcp/tool-labels                   → {fields, technical, cards: {<katalog kartı | browser>: {tools: {<araç>: {done, act, arg?}}, fields}}}
                                              metinler {tr, en?} (ADR-023 eki); sohbet adımı ve onay kartındaki `catalog` anahtarı
-GET    /mcp/connections                   → [{id, slug, name, catalog_slug, url, hosting, status, review_note, enabled_tools, ...}]
+GET    /mcp/connections                   → [{id, slug, name, catalog_slug, url, hosting, status, review_note, enabled_tools,
+                                              provision_status, ...}]
 POST   /mcp/connections {name, catalog_slug?, url?, auth: none|bearer|api_key|basic, secret?, context?,
                          identity_mode?: tenant|user|mixed, oauth_client?: {client_id, client_secret?,
-                         authorization_endpoint?, token_endpoint?, scopes[]}}  → 201 (ADR-072)
+                         authorization_endpoint?, token_endpoint?, scopes[]}}  [Idempotency-Key]
+                                          → 201 McpConnection | 202 McpConnection {provision_status: provisioning}
 GET    /mcp/connections/{id}/tools        → {connection, tools: [{name, title, description, read_only, enabled}]}
 PUT    /mcp/connections/{id}/tools {tools[], write_tools[]?}   → tools: yalnızca read_only (`mcp_write_tool_blocked`);
        write_tools (ADR-040): salt okunur olmayan, yıkıcı olmayan (`mcp_destructive_tool_blocked`); yoksa değişmez
@@ -876,6 +879,16 @@ POST   /mcp/connections/{id}/oauth/revoke-all → {count} herkesin bağlı hesab
   bekler (araç listesi onun hesabıyla). `GET /mcp/connections` kullanıcı / karma kipte `linked_users` (sayı) döner.
   Sohbet adımında `error: auth_required` + `link` (bağlantının kısa adı): kullanıcı hesabını bağlamadı.
 
+- **Açılış saga'sı (DZ3 A3, ANAYASA §5):** bağlantı önce `provision_status: provisioning` ile yazılır, LiteLLM
+  sunucusunu iş akışı kurar ve dener; istek sonucu 20 sn bekler. Bittiyse 201 ve bugünkü sonuç (`ready`; onay
+  durumu ve deneme notu aşağıdaki gibi). Sürüyorsa **202**, gövde aynı biçim, `provision_status: provisioning`: ön
+  yüz `GET /mcp/connections`'ı `ready` ya da `failed` olana kadar yoklar. Eşzamanlı başarısızlıkta bağlantı yazılmaz
+  ve hata döner: `mcp_auth_failed` (kimlik reddedildi), `mcp_server_rejected` (geçit kaydı reddetti),
+  `gateway_unavailable`; sonradan başarısız olan bağlantı listede `failed` kalır, silinir. Kurum kimliği sırrı
+  saklanamıyorsa (kasa ya da yerel anahtar yok) `secret_store_unavailable` (503).
+- **`Idempotency-Key`** (8–200 karakter, MCP ve REST API bağlantısı): aynı anahtar ve aynı istek (sır özetlenmez) yeni
+  bağlantı açmaz, ilkinin güncel hâlini döner (201 / 202); farklı istek `idempotency_key_reused` (422), ilk istek
+  sürüyorsa `idempotency_in_progress` (409). Başarısız istek anahtarı boşaltır. 24 saat.
 - Hepsi owner/admin. Adres https ve genel olmalı (`mcp_url_not_public`, `mcp_url_unresolvable`); karttaki
   sabit adres ve kimlik türü kullanılır. Belirteç yanıtta ve denetim kaydında yok.
 - Katalogdaki kurum içi kart ulaşılabilirse yanıt hemen `status: approved` (ADR-021 eki). Özel adres, bulut kartı
@@ -1330,6 +1343,8 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `mcp_connection_limit_reached` | 409 | Kurumun MCP bağlantı sınırı dolu |
 | `mcp_write_tool_blocked` | 422 | Salt okunur olmayan araç okuma listesinde açılmak istendi (ANAYASA §7.8) |
 | `mcp_auth_failed` | 502 | Bağlı sistem kimlik bilgisini reddetti (401/403); kimlik bilgisini güncelle |
+| `mcp_server_rejected` | 502 | Model geçidi MCP sunucu kaydını reddetti (bağlantı açılmadı; DZ3 A3) |
+| `secret_store_unavailable` | 503 | Bağlantı sırrı bu kurulumda saklanamıyor (kasa ya da yerel anahtar yok; DZ3 A3) |
 | `mcp_user_auth_required` | 409 | Kullanıcı kipindeki bağlantı (ADR-072): kullanıcı kendi hesabını henüz bağlamadı ya da bağlantısı iptal edildi |
 | `mcp_oauth_unsupported` | 422 | Bağlı sistem kullanıcı başına girişi (OAuth) duyurmuyor; istemci bilgisini elle gir ya da kurum hesabıyla bağla |
 | `mcp_oauth_registration_failed` | 422 | Sistem otomatik istemci kaydını (DCR) kabul etmedi; OAuth istemci kimliğini ve sırrını elle gir |

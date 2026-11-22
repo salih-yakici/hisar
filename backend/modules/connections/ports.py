@@ -11,10 +11,10 @@ from uuid import UUID
 
 from hisar_core.jobs import Jobs
 from hisar_core.limits import Limit
-from modules.connections.contract import McpConnection, McpTool
+from modules.connections.contract import McpConnection, McpTool, ProvisionStatus
 from modules.connections.domain.api_tools import Operation, Request
 from modules.connections.domain.oauth import AuthServer, FlowState, OAuthClient, Tokens
-from modules.platform.contract import Approvals, AuditLog, TenantAccount
+from modules.platform.contract import Approvals, AuditLog, Idempotency, TenantAccount
 from modules.studio.contract import AssistantSlugs
 
 
@@ -23,10 +23,21 @@ class McpRepository(Protocol):
     async def get(self, connection_id: UUID) -> McpConnection | None: ...
 
     async def create(self, slug: str, name: str, catalog_slug: str | None, url: str, hosting: str,
-                     server_name: str, server_id: str, created_by: UUID | None, context: str | None = None,
-                     kind: str = "mcp", identity_mode: str = "tenant",
-                     user_server: tuple[str, str] | None = None) -> UUID:
-        """Aynı kısa ad → AppError(mcp_connection_exists)."""
+                     server_name: str, created_by: UUID | None, context: str | None = None,
+                     kind: str = "mcp", identity_mode: str = "tenant", user_server_name: str | None = None,
+                     auth: str | None = None) -> UUID:
+        """Açılış durumunda (`provisioning`) satır; LiteLLM kimlikleri açılış iş akışında yazılır (DZ3 A3). Aynı kısa
+        ad → AppError(mcp_connection_exists)."""
+        ...
+
+    # --- açılış saga'sı (DZ3 A3): kurum kimliğinin sırrı yalnızca açılış süresince şifreli satırda ---
+    async def set_provision_secret(self, connection_id: UUID, secret_enc: str) -> None: ...
+    async def provision_secret(self, connection_id: UUID) -> tuple[str | None, str | None]:
+        """(kimlik türü, şifreli sır)."""
+        ...
+    async def set_servers(self, connection_id: UUID, server_id: str, user_server_id: str | None) -> None: ...
+    async def set_provision_status(self, connection_id: UUID, status: ProvisionStatus) -> None:
+        """`ready` / `failed`: şifreli sır da silinir."""
         ...
 
     async def set_catalog_subject(self, connection_id: UUID, subject: str) -> None: ...
@@ -44,6 +55,7 @@ class McpRepository(Protocol):
     async def set_tools(self, connection_id: UUID, tools: tuple[str, ...],
                         write_tools: tuple[str, ...] = ()) -> None: ...
     async def set_context(self, connection_id: UUID, context: str | None) -> None: ...
+    async def save_catalog(self, connection_id: UUID, tools: list[McpTool]) -> int: ...
     async def set_note(self, connection_id: UUID, note: str | None) -> None: ...
     async def set_allowed_groups(self, connection_id: UUID, groups: tuple[str, ...]) -> None: ...
     async def delete(self, connection_id: UUID) -> None: ...
@@ -88,6 +100,7 @@ class ConnectionsUnit(Protocol):
     tool_rules: ToolRuleRepository
     audit: AuditLog
     approvals: Approvals
+    idempotency: Idempotency
     jobs: Jobs
     tenants: TenantAccount
     assistants: AssistantSlugs
@@ -115,18 +128,22 @@ class ApiBridge(Protocol):
 class McpGateway(Protocol):
     """LiteLLM MCP geçidi (ADR-021), master key ile. Sunucu etkisiz kurulur: izni takım nesnesi verir."""
 
-    async def create_server(self, server_name: str, url: str, auth: str, secret: str | None,
-                            description: str) -> str:
-        """LiteLLM sunucu kimliği. Kimlik bilgisi yalnızca LiteLLM'de saklanır."""
+    async def create_server(self, server_id: str, server_name: str, url: str, auth: str, secret: str | None,
+                            description: str) -> None:
+        """Sunucu çağıranın verdiği kimlikle kurulur; aynı kimlik zaten varsa başarı (idempotent, DZ3 A3). Geçit
+        kaydı reddederse AppError(mcp_server_rejected). Kimlik bilgisi LiteLLM'de saklanır."""
         ...
 
     async def update_credentials(self, server_id: str, server_name: str, url: str, auth: str, secret: str | None,
                                  description: str) -> None: ...
-    async def delete_server(self, server_id: str) -> None: ...
+    async def delete_server(self, server_id: str) -> None:
+        """Sunucu yoksa da başarı (404 kabul)."""
+        ...
 
-    async def create_oauth_server(self, server_name: str, url: str, client: OAuthClient, secret: str | None,
-                                  description: str) -> str:
-        """Kullanıcı başına OAuth sunucusu (ADR-072); belirteci geçit saklar ve yeniler."""
+    async def create_oauth_server(self, server_id: str, server_name: str, url: str, client: OAuthClient,
+                                  secret: str | None, description: str) -> None:
+        """Kullanıcı başına OAuth sunucusu (ADR-072); belirteci geçit saklar ve yeniler. Kimlik ve tekrar
+        `create_server` ile aynı kural."""
         ...
 
     async def store_user_token(self, server_id: str, subject: str, tokens: Tokens) -> None: ...

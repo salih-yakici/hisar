@@ -24,6 +24,8 @@ READ = {
     "/team/list", "/team/info", "/key/list", "/key/info", "/v2/model/info", "/team/daily/activity",
     "/tag/daily/activity", "/policies/list", "/policies/attachments/list", "/v2/guardrails/list",
 }
+# Bağlantı açma saga'sı (DZ3 A3): kayıt 400 dönerse sunucunun varlığı sorulur (yalnızca kimlikle okuma)
+READ_PATTERNS = [re.compile(r"^/v1/mcp/server/[^/]+$")]
 # Gövdesi serbest yazma işlemleri (MCP sunucu kaydı, koruma kuralı): içerik portalın işi, yetki yükseltmez
 FREE_WRITES = [
     ("POST", re.compile(r"^/v1/mcp/server$")), ("PUT", re.compile(r"^/v1/mcp/server$")),
@@ -110,7 +112,7 @@ def check(method: str, path: str, body: Any, rules: GateRules) -> None:  # noqa:
             raise Denied("izinsiz MCP isteği")
         return
     if method == "GET":
-        if path in READ:
+        if path in READ or any(p.match(path) for p in READ_PATTERNS):
             return
         raise Denied("izinsiz okuma")
     if any(m == method and p.match(path) for m, p in FREE_WRITES):

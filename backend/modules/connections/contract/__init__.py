@@ -117,6 +117,7 @@ Hosting = Literal["on-prem", "cloud"]
 # api_key: X-API-Key başlığı; basic: sır "kullanıcı:anahtar", LiteLLM base64'ler (Atlassian Cloud, ADR-040)
 Auth = Literal["none", "bearer", "api_key", "basic", "oauth"]
 Status = Literal["pending", "approved", "rejected"]
+ProvisionStatus = Literal["provisioning", "ready", "failed"]   # açılış saga'sı (DZ3 A3); onay durumundan ayrı
 
 
 @dataclass(frozen=True)
@@ -163,6 +164,7 @@ class McpConnection:
     user_server_name: str | None = None
     catalog_subject: str | None = None     # araç listesini kendi hesabıyla okuyan yönetici (kullanıcı / karma kip)
     allowed_groups: tuple[str, ...] = ()   # kullanabilen gruplar (YT3 K9); yönetim connections.manage'de
+    provision_status: ProvisionStatus = "ready"   # LiteLLM sunucusu kuruluyor | hazır | kurulamadı (DZ3 A3)
 
 
 @dataclass(frozen=True)
@@ -211,12 +213,24 @@ class SavedRule:
 # kurumun güncel onaylı bağlantılarından izni yazar (idempotent; kurum başına sıralı, yanıt yoksa yeniden dener).
 TEAM_SYNC_APP, TEAM_SYNC_QUEUE, TEAM_SYNC_WORKFLOW = "hisar-portal", "connections", "connections.sync_team"
 ON_USER_REMOVED = "connections.on_user_removed"       # platform.user_removed tüketicisi (ADR-072)
+# Bağlantı açma saga'sı (DZ3 A3, ANAYASA §5): satırla aynı transaction'da kuyruğa; iş kimliği bağlantı kimliğinden
+# (aynı bağlantı iki kez açılmaz), kurum başına sıralı (takım izniyle aynı kuyruk).
+PROVISION_WORKFLOW = "connections.provision"
 
 
 def team_sync_job(tenant_id: UUID, change_id: str) -> Job:
     """`change_id`: değişikliğin kimliği (her değişiklik ayrı iş; hepsi o anki güncel durumu yazar)."""
     return Job(TEAM_SYNC_APP, TEAM_SYNC_QUEUE, TEAM_SYNC_WORKFLOW, f"team-sync:{tenant_id}:{change_id}", (tenant_id,),
                partition=str(tenant_id))
+
+
+def provision_job(tenant_id: UUID, connection_id: UUID) -> Job:
+    return Job(TEAM_SYNC_APP, TEAM_SYNC_QUEUE, PROVISION_WORKFLOW, provision_job_id(connection_id),
+               (str(tenant_id), str(connection_id)), partition=str(tenant_id))
+
+
+def provision_job_id(connection_id: UUID) -> str:
+    return f"provision:{connection_id}"
 
 
 # (açık transaction, kiracı) → ConnectionsTables (.mcp, .api_connections, .tool_rules). SQL modülün adaptörlerinde.
@@ -232,7 +246,11 @@ class McpConnections(Protocol):
 
     async def connect(self, actor: Any, *, name: str, catalog_slug: str | None, url: str | None, auth: str,
                       secret: str | None, user_id: UUID | None, context: str | None = None,
-                      identity_mode: str = "tenant", oauth_client: dict | None = None) -> McpConnection: ...
+                      identity_mode: str = "tenant", oauth_client: dict | None = None,
+                      idempotency_key: str | None = None) -> McpConnection:
+        """Açılış iş akışını başlatır ve sonucunu bekler; süre dolarsa `provision_status="provisioning"` döner
+        (DZ3 A3). `idempotency_key`: aynı anahtar ve istek → aynı bağlantı."""
+        ...
 
     async def tools(self, actor: Any, connection_id: UUID) -> tuple[McpConnection, list[McpTool]]: ...
 
@@ -293,7 +311,8 @@ class ApiConnections(Protocol):
 
     async def connect(self, actor: Any, *, name: str, base_url: str, auth: str, auth_name: str | None,
                       secret: str | None, source: ApiSource, selected: list[str] | None, kinds: dict[str, str],
-                      context: str | None, user_id: UUID | None) -> McpConnection: ...
+                      context: str | None, user_id: UUID | None,
+                      idempotency_key: str | None = None) -> McpConnection: ...
 
     async def detail(self, actor: Any, connection_id: UUID) -> ApiDetail: ...
 

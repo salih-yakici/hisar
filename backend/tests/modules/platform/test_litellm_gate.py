@@ -55,6 +55,14 @@ def test_unknown_routes_and_mcp_tool_calls_are_denied():
         check("POST", "/srv/mcp", {"jsonrpc": "2.0", "id": 2, "method": "tools/call"}, RULES)
 
 
+def test_mcp_server_can_be_read_by_id_only():
+    """Bağlantı açma saga'sı (DZ3 A3): 400'den sonra sunucunun varlığı kimlikle sorulur; liste ve alt yollar kapalı."""
+    check("GET", "/v1/mcp/server/0b5c-id", None, RULES)
+    for path in ("/v1/mcp/server", "/v1/mcp/server/x/oauth-user-credential", "/v1/mcp/server/x/y"):
+        with pytest.raises(Denied):
+            check("GET", path, None, RULES)
+
+
 async def test_gateway_swaps_in_master_key_and_rejects_others(monkeypatch, tmp_path):
     monkeypatch.setenv("LITELLM_MASTER_KEY", "sk-master")
     monkeypatch.setenv("LITELLM_ADMIN_TOKEN_PORTAL", "p" * 40)

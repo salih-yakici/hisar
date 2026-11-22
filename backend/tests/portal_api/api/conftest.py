@@ -20,6 +20,7 @@ from ..fakes import (
     FakeIdentityUsers,
     FakeIdP,
     FakeIngestQueue,
+    FakeJobResults,
     FakeLoginStateStore,
     FakeMcpGateway,
     FakeModelGateway,
@@ -37,6 +38,7 @@ from ..fakes import (
 )
 
 CSRF = {"X-Hisar-CSRF": "1"}
+SECRET_BOX = LocalCrypto(SecretBox("t" * 40))      # api-secrets yerine (REST API, OAuth ve MCP kurum sırrı)
 
 
 @pytest.fixture
@@ -131,6 +133,17 @@ def api_bridge():
 
 
 @pytest.fixture
+def job_results(world, mcp_gw, api_bridge, request):
+    """Bağlantı açma saga'sı (DZ3 A3): bekleme anında iş akışının adımları süreç içinde koşar."""
+    from modules.connections.services.provisioning import ConnectionProvisioning
+    holder: dict = {}
+    results = FakeJobResults(world, lambda: ConnectionProvisioning(world, mcp_gw, holder["catalog"], SECRET_BOX,
+                                                                   api_bridge))
+    results.holder = holder                               # client fikstürü katalog yüklenince doldurur
+    return results
+
+
+@pytest.fixture
 def resolver():
     return FakeResolver()
 
@@ -185,7 +198,7 @@ def sandbox_domains(sandbox_store, world):
 @pytest.fixture
 async def client(world, idp, sessions, identities, gateway, store, queue, search, limiter, assistants, chat_keys, usage,
                  guardrail_gw, embed_sessions, mcp_gw, resolver, eval_queue, notifier, txt, sandbox_files,
-                 webhook_queue, api_bridge, marketplace, sandbox_domains):
+                 webhook_queue, api_bridge, marketplace, sandbox_domains, job_results):
     app = create_app()
     login_states = FakeLoginStateStore()
     app.dependency_overrides.update({
@@ -214,7 +227,9 @@ async def client(world, idp, sessions, identities, gateway, store, queue, search
         deps.get_txt_resolver: lambda: txt,
         deps.get_sandbox_files: lambda: sandbox_files,
         deps.get_api_bridge: lambda: api_bridge,
-        deps.get_api_secret_box: lambda: LocalCrypto(SecretBox("t" * 40)),
+        deps.get_api_secret_box: lambda: SECRET_BOX,
+        deps.get_oauth_secret_box: lambda: SECRET_BOX,
+        deps.get_job_results: lambda: job_results,
         deps.get_marketplace: lambda: marketplace,
         deps.get_sandbox_domains: lambda: sandbox_domains,
     })
@@ -222,6 +237,7 @@ async def client(world, idp, sessions, identities, gateway, store, queue, search
         app.router.lifespan_context(app),
         httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://api.test") as c,
     ):
+        job_results.holder["catalog"] = app.state.mcp_catalog
         yield c
 
 

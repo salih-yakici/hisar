@@ -33,11 +33,45 @@ async def test_create_server_is_inert_and_stores_secret_in_litellm():
         seen.update(path=r.url.path, body=json.loads(r.content), auth=r.headers["authorization"])
         return httpx.Response(201, json={"server_id": "srv-9"})
 
-    sid = await _gw(handler).create_server("hx_ik", "https://mcp.firma.com/", "bearer", "gizli", "İK (on-prem)")
-    assert sid == "srv-9" and seen["path"] == "/v1/mcp/server" and seen["auth"] == "Bearer mk"
+    await _gw(handler).create_server("srv-9", "hx_ik", "https://mcp.firma.com/", "bearer", "gizli", "İK (on-prem)")
+    assert seen["body"]["server_id"] == "srv-9" and seen["path"] == "/v1/mcp/server" and seen["auth"] == "Bearer mk"
     assert seen["body"]["allow_all_keys"] is False and seen["body"]["transport"] == "http"
     assert seen["body"]["auth_type"] == "bearer_token" and seen["body"]["credentials"] == {"auth_value": "gizli"}
     assert "command" not in seen["body"] and "args" not in seen["body"]          # stdio asla
+
+
+@pytest.mark.parametrize(("exists", "raised"), [(200, None), (404, "mcp_server_rejected")])
+async def test_create_server_400_is_success_only_if_the_server_exists(exists, raised):
+    """DZ3 A3: LiteLLM v1.103.4 var olan kimlikte 400 döner ama 400 başka doğrulama hatasında da döner; ileti
+    okunmaz, varlık `GET /v1/mcp/server/{id}` ile sorulur (yeniden deneme güvenli)."""
+    calls = []
+
+    def handler(r):
+        calls.append((r.method, r.url.path))
+        if r.method == "POST":
+            return httpx.Response(400, json={"detail": {"error": "her ileti"}})
+        return httpx.Response(exists, json={"server_id": "c-1"})
+
+    create = _gw(handler).create_server("c-1", "hx_ik", "https://mcp/", "none", None, "İK")
+    if raised is None:
+        await create
+    else:
+        with pytest.raises(AppError) as err:
+            await create
+        assert err.value.code == raised
+    assert calls == [("POST", "/v1/mcp/server"), ("GET", "/v1/mcp/server/c-1")]
+
+
+async def test_create_server_gateway_error_is_unavailable_without_lookup():
+    calls = []
+
+    def handler(r):
+        calls.append(r.method)
+        return httpx.Response(500)
+
+    with pytest.raises(AppError) as err:
+        await _gw(handler).create_server("c-1", "hx_ik", "https://mcp/", "none", None, "İK")
+    assert err.value.code == "gateway_unavailable" and calls == ["POST"]
 
 
 async def test_list_tools_reads_annotations_over_sse_and_strips_prefix():
@@ -128,8 +162,9 @@ async def test_oauth_server_is_inert_authorization_code():
         return httpx.Response(201, json={"server_id": "srv-o"})
 
     client = OAuthClient("https://as", "https://as/authorize", "https://as/token", "dcr", "cid", None, ("read",))
-    assert await _gw(handler).create_oauth_server("hx_jira_k", "https://mcp/", client, "sec", "Jira") == "srv-o"
+    await _gw(handler).create_oauth_server("srv-o", "hx_jira_k", "https://mcp/", client, "sec", "Jira")
     body = seen["body"]
+    assert body["server_id"] == "srv-o"
     assert body["allow_all_keys"] is False and body["auth_type"] == "oauth2"
     assert body["oauth2_flow"] == "authorization_code" and body["token_url"] == "https://as/token"
     assert body["credentials"] == {"client_id": "cid", "client_secret": "sec", "scopes": ["read"]}

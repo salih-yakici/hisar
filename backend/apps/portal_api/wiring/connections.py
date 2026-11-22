@@ -6,9 +6,11 @@ from fastapi import Depends, Request
 
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import (
+    api_bridge,
     get_api_bridge,
     get_api_secret_box,
     get_host_resolver,
+    get_job_results,
     get_mcp_gateway,
     get_mcp_oauth_flows,
     get_mcp_oauth_server,
@@ -19,12 +21,14 @@ from apps.portal_api.dependencies import (
 from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core.crypto import Crypto
 from hisar_core.errors import AppError
+from hisar_core.jobs import JobResults
 from modules.connections.adapters.litellm_mcp import LiteLLMMcp
 from modules.connections.ports import ApiBridge, McpGateway, OAuthFlows, OAuthServer
 from modules.connections.services.api_connections_service import ApiConnectionsService
 from modules.connections.services.connection_access import ConnectionAccessService
 from modules.connections.services.mcp_service import McpService
 from modules.connections.services.oauth_flow import McpOAuthFlow
+from modules.connections.services.provisioning import ConnectionProvisioning
 from modules.connections.services.tool_rules_service import ToolRulesService
 from modules.connections.services.user_links import McpLinks
 from modules.platform.adapters.dns_resolver import SystemResolver
@@ -41,6 +45,13 @@ def build_team_sync(state) -> McpService:
     s = get_portal_settings()
     return McpService(tenant_scope(state), LiteLLMMcp(state.http, **s.litellm_admin_kwargs()),
                       SystemResolver(), state.mcp_catalog, s.mcp_dev_host_set)
+
+
+def build_provisioning(state) -> ConnectionProvisioning:
+    """Bağlantı açma saga'sının adımları (DZ3 A3): LiteLLM sunucusu, deneme, telafi; sırlar `api-secrets` ile."""
+    s = get_portal_settings()
+    return ConnectionProvisioning(tenant_scope(state), LiteLLMMcp(state.http, **s.litellm_admin_kwargs()),
+                                  state.mcp_catalog, get_oauth_secret_box(), api_bridge(state))
 
 
 def get_tool_rules_service(scope: PgTenantScope = Depends(get_scope)) -> ToolRulesService:
@@ -67,24 +78,23 @@ def _catalog_refresher(state):
     return refresh
 
 
-def get_api_connections_service(request: Request, scope: PgTenantScope = Depends(get_scope),
-                                gateway: McpGateway = Depends(get_mcp_gateway),
+def get_api_connections_service(scope: PgTenantScope = Depends(get_scope),
                                 bridge: ApiBridge = Depends(get_api_bridge),
                                 resolver: HostResolver = Depends(get_host_resolver),
-                                box: Crypto = Depends(get_api_secret_box)) -> ApiConnectionsService:
-    s = get_portal_settings()
-    service = McpService(scope, gateway, resolver, request.app.state.mcp_catalog, s.mcp_dev_host_set)
-    return ApiConnectionsService(scope, gateway, bridge, resolver, box, service.probe, s.mcp_dev_host_set)
+                                box: Crypto = Depends(get_api_secret_box),
+                                results: JobResults = Depends(get_job_results)) -> ApiConnectionsService:
+    return ApiConnectionsService(scope, bridge, resolver, box, results, get_portal_settings().mcp_dev_host_set)
 
 
 def get_mcp_service(request: Request, scope: PgTenantScope = Depends(get_scope),
                     gateway: McpGateway = Depends(get_mcp_gateway),
                     resolver: HostResolver = Depends(get_host_resolver),
                     oauth: OAuthServer | None = Depends(get_mcp_oauth_server),
-                    box: Crypto | None = Depends(get_oauth_secret_box)) -> McpService:
+                    box: Crypto | None = Depends(get_oauth_secret_box),
+                    results: JobResults = Depends(get_job_results)) -> McpService:
     s = get_portal_settings()
     return McpService(scope, gateway, resolver, request.app.state.mcp_catalog, s.mcp_dev_host_set,
-                      oauth, box, s.mcp_oauth_redirect_uri)
+                      oauth, box, s.mcp_oauth_redirect_uri, results)
 
 
 def get_connection_access(scope: PgTenantScope = Depends(get_scope)) -> ConnectionAccessService:

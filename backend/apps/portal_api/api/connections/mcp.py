@@ -1,6 +1,7 @@
+from http import HTTPStatus
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Header, Request, Response
 from fastapi.responses import RedirectResponse
 
 from apps.portal_api.api.connections.schemas import (
@@ -61,13 +62,16 @@ router = APIRouter(prefix="/mcp")
 
 
 def _out(c: McpConnection, linked: int | None = None) -> McpConnectionOut:
-    return McpConnectionOut(id=c.id, slug=c.slug, name=c.name, catalog_slug=c.catalog_slug, url=c.url,
-                            hosting=c.hosting, status=c.status, review_note=c.review_note,
-                            enabled_tools=list(c.enabled_tools), write_tools=list(c.write_tools),
-                            context=c.context, created_at=c.created_at, reviewed_at=c.reviewed_at,
-                            kind=c.kind, identity_mode=c.identity_mode,  # type: ignore[arg-type]
-                            linked_users=linked if c.identity_mode != "tenant" else None,
-                            allowed_groups=list(c.allowed_groups))
+    """Sözleşmenin alanları adlarıyla (S10); bağlı kişi sayısı yalnızca kullanıcı / karma kipte."""
+    out = McpConnectionOut.model_validate(c, from_attributes=True)
+    return out.model_copy(update={"linked_users": linked if c.identity_mode != "tenant" else None})
+
+
+def _created(response: Response, c: McpConnection) -> McpConnectionOut:
+    """Açılış süre içinde bittiyse 201; sürüyorsa 202 + `provision_status=provisioning` (ön yüz yoklar, DZ3 A3)."""
+    if c.provision_status == "provisioning":
+        response.status_code = HTTPStatus.ACCEPTED
+    return _out(c)
 
 
 @router.get("/catalog", response_model=list[McpCatalogOut])
@@ -94,13 +98,16 @@ async def connections(principal: Principal = Depends(current_principal),
     return [_out(c, counts.get(c.id, 0)) for c in listed]
 
 
-@router.post("/connections", response_model=McpConnectionOut, status_code=201)
-async def connect(body: McpConnectIn, principal: Principal = Depends(current_principal),
-                  svc: McpConnections = Depends(get_mcp_service)):
-    return _out(await svc.connect(principal, name=body.name, catalog_slug=body.catalog_slug, url=body.url,
-                                  auth=body.auth, secret=body.secret, user_id=None, context=body.context,
-                                  identity_mode=body.identity_mode,
-                                  oauth_client=body.oauth_client.model_dump() if body.oauth_client else None))
+@router.post("/connections", response_model=McpConnectionOut, status_code=201,
+             responses={202: {"model": McpConnectionOut, "description": "LiteLLM sunucusu hâlâ kuruluyor"}})
+async def connect(body: McpConnectIn, response: Response, principal: Principal = Depends(current_principal),
+                  svc: McpConnections = Depends(get_mcp_service),
+                  idempotency_key: str | None = Header(default=None, min_length=8, max_length=200)):
+    """`Idempotency-Key`: aynı anahtar ve istekle gelen tekrar yeni bağlantı açmaz, ilkinin güncel hâlini döner."""
+    return _created(response, await svc.connect(
+        principal, name=body.name, catalog_slug=body.catalog_slug, url=body.url, auth=body.auth, secret=body.secret,
+        user_id=None, context=body.context, identity_mode=body.identity_mode,
+        oauth_client=body.oauth_client.model_dump() if body.oauth_client else None, idempotency_key=idempotency_key))
 
 
 # --- kullanıcı başına OAuth (ADR-072) -------------------------------------------------------------------------
@@ -276,13 +283,15 @@ async def api_preview(body: ApiSourceIn, principal: Principal = Depends(current_
                          operations=[_op_out(o) for o in r.operations])
 
 
-@router.post("/api/connections", response_model=McpConnectionOut, status_code=201)
-async def api_connect(body: ApiConnectIn, principal: Principal = Depends(current_principal),
-                      svc: ApiConnections = Depends(get_api_connections_service)):
-    return _out(await svc.connect(principal, name=body.name, base_url=body.base_url, auth=body.auth,
-                                  auth_name=body.auth_name, secret=body.secret, source=_source(body.source),
-                                  selected=body.selected, kinds=dict(body.kinds), context=body.context,
-                                  user_id=None))
+@router.post("/api/connections", response_model=McpConnectionOut, status_code=201,
+             responses={202: {"model": McpConnectionOut, "description": "LiteLLM sunucusu hâlâ kuruluyor"}})
+async def api_connect(body: ApiConnectIn, response: Response, principal: Principal = Depends(current_principal),
+                      svc: ApiConnections = Depends(get_api_connections_service),
+                      idempotency_key: str | None = Header(default=None, min_length=8, max_length=200)):
+    return _created(response, await svc.connect(
+        principal, name=body.name, base_url=body.base_url, auth=body.auth, auth_name=body.auth_name,
+        secret=body.secret, source=_source(body.source), selected=body.selected, kinds=dict(body.kinds),
+        context=body.context, user_id=None, idempotency_key=idempotency_key))
 
 
 @router.get("/api/connections/{connection_id}", response_model=ApiDetailOut)

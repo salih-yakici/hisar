@@ -169,6 +169,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   mcp_connection_limit_reached: k("MCP bağlantı sınırına ulaştın. Kullanmadığın bir bağlantıyı sil."),
   mcp_write_tool_blocked: k("Yazma yapan araçlar okuma listesinde açılamaz; onaylı yazma olarak aç."),
   mcp_auth_failed: k("Bağlı sistem kimlik bilgisini reddetti. Bağlantıda “Kimlik bilgisi”ni güncelle."),
+  mcp_server_rejected: k("Model geçidi bağlantı kaydını kabul etmedi. Adresi kontrol edip yeniden dene."),
+  secret_store_unavailable: k("Bağlantı sırrı bu kurulumda saklanamıyor. Sistem yöneticisine bildir."),
   mcp_user_auth_required: k("Bu bağlantı için önce kendi hesabını bağla."),
   mcp_oauth_unsupported: k(
     "Bu sistem kullanıcı başına girişi desteklemiyor. OAuth istemci bilgisini elle gir ya da kurum hesabıyla bağla."

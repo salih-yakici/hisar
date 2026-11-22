@@ -705,16 +705,38 @@ class _FakeMcp:
     async def get(self, connection_id):
         return self._mine().get(connection_id)
 
-    async def create(self, slug, name, catalog_slug, url, hosting, server_name, server_id, created_by, context=None,
-                     kind="mcp", identity_mode="tenant", user_server=None):
+    async def create(self, slug, name, catalog_slug, url, hosting, server_name, created_by, context=None,
+                     kind="mcp", identity_mode="tenant", user_server_name=None, auth=None):
         from modules.connections.contract import McpConnection
         if any(c.slug == slug for c in self._mine().values()):
             raise AppError("mcp_connection_exists", 409, "x")
-        c = McpConnection(uuid4(), slug, name, catalog_slug, url, hosting, "pending", None, server_id, server_name,
-                          (), _now(), None, (), context, kind, identity_mode,
-                          user_server[1] if user_server else None, user_server[0] if user_server else None)
+        c = McpConnection(uuid4(), slug, name, catalog_slug, url, hosting, "pending", None, None, server_name,
+                          (), _now(), None, (), context, kind, identity_mode, None, user_server_name,
+                          provision_status="provisioning")
         self._w.mcp[c.id] = (self._t, c)
+        self._w.__dict__.setdefault("mcp_provision", {})[c.id] = (auth, None)
         return c.id
+
+    # açılış saga'sı (DZ3 A3): kimlik türü ve şifreli sır yalnızca açılış süresince
+    async def set_provision_secret(self, connection_id, secret_enc):
+        auth, _ = self._w.mcp_provision[connection_id]
+        self._w.mcp_provision[connection_id] = (auth, secret_enc)
+
+    async def provision_secret(self, connection_id):
+        return self._w.__dict__.get("mcp_provision", {}).get(connection_id, (None, None)) \
+            if connection_id in self._mine() else (None, None)
+
+    async def set_servers(self, connection_id, server_id, user_server_id):
+        from dataclasses import replace
+        t, c = self._w.mcp[connection_id]
+        self._w.mcp[connection_id] = (t, replace(c, server_id=server_id, user_server_id=user_server_id))
+
+    async def set_provision_status(self, connection_id, status):
+        from dataclasses import replace
+        t, c = self._w.mcp[connection_id]
+        self._w.mcp[connection_id] = (t, replace(c, provision_status=status))
+        auth, _ = self._w.mcp_provision.get(connection_id, (None, None))
+        self._w.mcp_provision[connection_id] = (auth, None)
 
     async def set_catalog_subject(self, connection_id, subject):
         from dataclasses import replace
@@ -763,11 +785,6 @@ class _FakeMcp:
         t, c = self._w.mcp[connection_id]
         self._w.mcp[connection_id] = (t, replace(c, allowed_groups=tuple(groups)))
 
-    async def set_server_id(self, connection_id, server_id):
-        from dataclasses import replace
-        t, c = self._w.mcp[connection_id]
-        self._w.mcp[connection_id] = (t, replace(c, server_id=server_id))
-
     async def set_note(self, connection_id, note):
         from dataclasses import replace
         t, c = self._w.mcp[connection_id]
@@ -813,10 +830,11 @@ class FakeMcpGateway:
                       McpTool("izin_talebi_olustur", "İzin talebi", "Talep oluşturur", False)]
         self.unreachable = False
 
-    async def create_server(self, server_name, url, auth, secret, description):
-        sid = f"srv-{len(self.servers) + 1}"
-        self.servers[sid] = {"name": server_name, "url": url, "auth": auth, "secret": secret}
-        return sid
+    async def create_server(self, server_id, server_name, url, auth, secret, description):
+        """LiteLLM gibi: çağıranın kimliğiyle; aynı kimlik yeniden gelirse kayıt değişmez (idempotent, DZ3 A3)."""
+        if getattr(self, "down", False):
+            raise AppError("gateway_unavailable", 502, "x")
+        self.servers.setdefault(server_id, {"name": server_name, "url": url, "auth": auth, "secret": secret})
 
     async def update_credentials(self, server_id, server_name, url, auth, secret, description):
         self.servers[server_id] |= {"auth": auth, "secret": secret}
@@ -835,10 +853,11 @@ class FakeMcpGateway:
         self.team_permissions[team_id] = dict(permissions)
 
     # ADR-072: kullanıcı başına OAuth sunucusu ve belirteçler (server_id, kimlik) → belirteç
-    async def create_oauth_server(self, server_name, url, client, secret, description):
-        sid = f"srv-{len(self.servers) + 1}"
-        self.servers[sid] = {"name": server_name, "url": url, "auth": "oauth2", "client": client, "secret": secret}
-        return sid
+    async def create_oauth_server(self, server_id, server_name, url, client, secret, description):
+        if getattr(self, "down", False):
+            raise AppError("gateway_unavailable", 502, "x")
+        self.servers.setdefault(server_id, {"name": server_name, "url": url, "auth": "oauth2", "client": client,
+                                            "secret": secret})
 
     async def store_user_token(self, server_id, subject, tokens):
         self.__dict__.setdefault("user_tokens", {})[(server_id, subject)] = tokens
@@ -851,6 +870,39 @@ class FakeMcpGateway:
         if (server_id, subject) not in self.__dict__.get("user_tokens", {}):
             raise AppError("mcp_user_auth_required", 409, "x")
         return await self.list_tools(server_name)
+
+
+class FakeJobResults:
+    """`JobResults` yerine: bekleme anında kuyruktaki açılış işini (DZ3 A3) iş akışının sırasıyla koşar —
+    `workflows/provision.py` ile aynı adımlar. `pending` açıkken iş sürüyor sayılır (202, iş kuyrukta kalır)."""
+
+    def __init__(self, world, provisioning) -> None:
+        self._w, self._provisioning = world, provisioning       # provisioning: () -> ConnectionProvisioning
+        self.pending = False
+
+    async def wait(self, job_id, timeout_s):
+        from modules.connections.contract import PROVISION_WORKFLOW
+        if self.pending:
+            return None
+        (job,) = [j for j in self._w.jobs if j.job_id == job_id]
+        self._w.jobs.remove(job)
+        assert job.workflow == PROVISION_WORKFLOW and job.partition == job.args[0]
+        return await run_provision(self._provisioning(), *job.args)
+
+
+async def run_provision(svc, tenant_id, connection_id):
+    """`workflows/provision.py`'nin adımları, DBOS'suz (yeniden deneme yok)."""
+    from uuid import UUID
+
+    from modules.connections.services.provisioning import PROVISIONED
+    tenant, connection = UUID(str(tenant_id)), UUID(str(connection_id))
+    try:
+        await svc.create_servers(tenant, connection)
+        await svc.check(tenant, connection)
+    except AppError as exc:
+        await svc.fail(tenant, connection, exc.code)
+        return exc.code
+    return PROVISIONED
 
 
 class FakeResolver:

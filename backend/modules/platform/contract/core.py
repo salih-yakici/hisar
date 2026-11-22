@@ -104,12 +104,12 @@ class Idempotency(Protocol):
     """`Idempotency-Key` (ANAYASA §5; docs/02 › Idempotency): önce ayır, işi yap, sonra yanıtı yaz. Yanıtta gizli
     değer ve müşteri içeriği yok. Kayıt 24 saat; çağıranın açık transaction'ında."""
 
-    async def reserve(self, scope: str, key: str, request_hash: str) -> dict | None:
+    async def reserve(self, scope: str, key: str, request_hash: str) -> dict[str, Any] | None:
         """Yeni ise None (ayrıldı). Tamamlanmışsa saklı yanıt. Gövde farklıysa
         AppError(idempotency_key_reused); ilk istek sürüyorsa AppError(idempotency_in_progress)."""
         ...
 
-    async def complete(self, scope: str, key: str, response: dict) -> None: ...
+    async def complete(self, scope: str, key: str, response: dict[str, Any]) -> None: ...
 
     async def release(self, scope: str, key: str) -> None: ...
 

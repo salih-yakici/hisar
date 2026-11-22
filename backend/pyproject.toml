@@ -69,7 +69,8 @@ pythonVersion = "3.12"
 venvPath = "."
 venv = ".venv"
 typeCheckingMode = "standard"
-strict = ["hisar_core/vault_files.py", "modules/harness/domain/gate.py", "modules/harness/services/gate_lease.py"]
+strict = ["hisar_core/vault_files.py", "modules/harness/domain/gate.py", "modules/harness/services/gate_lease.py",
+          "modules/connections/services/provisioning.py", "modules/connections/workflows/provision.py"]
 reportUnnecessaryTypeIgnoreComment = "error"
 
 [tool.ruff]

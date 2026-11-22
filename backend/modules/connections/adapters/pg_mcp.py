@@ -9,19 +9,19 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hisar_core.errors import AppError
-from modules.connections.contract import McpConnection, McpTool
+from modules.connections.contract import McpConnection, McpTool, ProvisionStatus
 from modules.connections.domain.oauth import OAuthClient
 
 _COLS = ("id, slug, name, catalog_slug, url, hosting, status, review_note, server_id, server_name, enabled_tools, "
          "created_at, reviewed_at, write_tools, context, kind, identity_mode, user_server_id, user_server_name, "
-         "catalog_subject, allowed_groups")
+         "catalog_subject, allowed_groups, provision_status")
 
 
 def _row(r) -> McpConnection:
     return McpConnection(r.id, r.slug, r.name, r.catalog_slug, r.url, r.hosting, r.status, r.review_note,
                          r.server_id, r.server_name, tuple(r.enabled_tools), r.created_at, r.reviewed_at,
                          tuple(r.write_tools), r.context, r.kind, r.identity_mode, r.user_server_id,
-                         r.user_server_name, r.catalog_subject, tuple(r.allowed_groups))
+                         r.user_server_name, r.catalog_subject, tuple(r.allowed_groups), r.provision_status)
 
 
 class PgMcpRepository:
@@ -41,23 +41,46 @@ class PgMcpRepository:
         return _row(row) if row else None
 
     async def create(self, slug: str, name: str, catalog_slug: str | None, url: str, hosting: str,
-                     server_name: str, server_id: str | None, created_by: UUID | None, context: str | None = None,
-                     kind: str = "mcp", identity_mode: str = "tenant", user_server: tuple[str, str] | None = None,
-                     ) -> UUID:
-        """`user_server`: karma kipte kullanıcı kimlikli ikinci sunucu (ad, LiteLLM kimliği)."""
+                     server_name: str, created_by: UUID | None, context: str | None = None,
+                     kind: str = "mcp", identity_mode: str = "tenant", user_server_name: str | None = None,
+                     auth: str | None = None) -> UUID:
+        """Açılış durumunda satır (DZ3 A3); `user_server_name`: karma kipte kullanıcı kimlikli ikinci sunucunun adı."""
         try:
             async with self._s.begin_nested():
                 return (await self._s.execute(text("""
                     INSERT INTO mcp_connections (tenant_id, slug, name, catalog_slug, url, hosting, server_name,
-                                                 server_id, created_by, context, kind, identity_mode,
-                                                 user_server_name, user_server_id)
-                    VALUES (:t, :slug, :n, :c, :u, :h, :sn, :sid, :by, :ctx, :k, :im, :usn, :usid) RETURNING id"""),
+                                                 created_by, context, kind, identity_mode, user_server_name, auth,
+                                                 provision_status)
+                    VALUES (:t, :slug, :n, :c, :u, :h, :sn, :by, :ctx, :k, :im, :usn, :a, 'provisioning')
+                    RETURNING id"""),
                     {"t": self._t, "slug": slug, "n": name, "c": catalog_slug, "u": url, "h": hosting,
-                     "sn": server_name, "sid": server_id, "by": created_by, "ctx": context, "k": kind,
-                     "im": identity_mode, "usn": user_server[0] if user_server else None,
-                     "usid": user_server[1] if user_server else None})).scalar_one()
+                     "sn": server_name, "by": created_by, "ctx": context, "k": kind, "im": identity_mode,
+                     "usn": user_server_name, "a": auth})).scalar_one()
         except IntegrityError:
             raise AppError("mcp_connection_exists", 409, "Bu adla bir bağlantı zaten var") from None
+
+    async def set_provision_secret(self, connection_id: UUID, secret_enc: str) -> None:
+        await self._s.execute(text("""
+            UPDATE mcp_connections SET secret_enc = :s, updated_at = now() WHERE tenant_id = :t AND id = :i"""),
+            {"t": self._t, "i": connection_id, "s": secret_enc})
+
+    async def provision_secret(self, connection_id: UUID) -> tuple[str | None, str | None]:
+        row = (await self._s.execute(text("""
+            SELECT auth, secret_enc FROM mcp_connections WHERE tenant_id = :t AND id = :i"""),
+            {"t": self._t, "i": connection_id})).first()
+        return (row.auth, row.secret_enc) if row else (None, None)
+
+    async def set_servers(self, connection_id: UUID, server_id: str, user_server_id: str | None) -> None:
+        await self._s.execute(text("""
+            UPDATE mcp_connections SET server_id = :sid, user_server_id = :usid, updated_at = now()
+             WHERE tenant_id = :t AND id = :i"""),
+            {"t": self._t, "i": connection_id, "sid": server_id, "usid": user_server_id})
+
+    async def set_provision_status(self, connection_id: UUID, status: ProvisionStatus) -> None:
+        """Açılış bitti (hazır ya da başarısız): şifreli sır satırda kalmaz."""
+        await self._s.execute(text("""
+            UPDATE mcp_connections SET provision_status = :s, secret_enc = NULL, updated_at = now()
+             WHERE tenant_id = :t AND id = :i"""), {"t": self._t, "i": connection_id, "s": status})
 
     async def set_status(self, connection_id: UUID, status: str, note: str | None) -> None:
         await self._s.execute(text("""
@@ -74,11 +97,6 @@ class PgMcpRepository:
         await self._s.execute(text("""
             UPDATE mcp_connections SET allowed_groups = :g, updated_at = now() WHERE tenant_id = :t AND id = :i"""),
             {"t": self._t, "i": connection_id, "g": list(groups)})
-
-    async def set_server_id(self, connection_id: UUID, server_id: str) -> None:
-        await self._s.execute(text("""
-            UPDATE mcp_connections SET server_id = :sid, updated_at = now() WHERE tenant_id = :t AND id = :i"""),
-            {"t": self._t, "i": connection_id, "sid": server_id})
 
     async def set_catalog_subject(self, connection_id: UUID, subject: str) -> None:
         await self._s.execute(text("""

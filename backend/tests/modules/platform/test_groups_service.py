@@ -277,7 +277,7 @@ async def test_sso_attribute_rules_and_values_keep_each_other(svc, world, kc, ac
 
 async def _connection(world, acme, groups):
     async with world(acme.id) as uow:
-        cid = await uow.mcp.create("crm", "CRM", None, "https://crm.example.com", "cloud", "h_crm", None, None)
+        cid = await uow.mcp.create("crm", "CRM", None, "https://crm.example.com", "cloud", "h_crm", None)
         await uow.mcp.set_allowed_groups(cid, groups)
     return cid
 

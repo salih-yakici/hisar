@@ -1,6 +1,6 @@
 {
   "apps/portal_api/api/connections/mcp.py": {
-    "x=v.x": 75
+    "x=v.x": 62
   },
   "apps/portal_api/api/conversations/chat_io.py": {
     "x=v.x": 34

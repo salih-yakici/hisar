@@ -525,7 +525,8 @@ Yalnızca varsayılandan farklı olan kiracı değerleri tutulur; satır yoksa
 CREATE TABLE idempotency_keys (
   tenant_id     uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
   key           text NOT NULL,
-  scope         text NOT NULL,            -- 'api_keys.create', 'runs.create:<anahtar izi>' (H20 adım 7c)
+  scope         text NOT NULL,            -- 'api_keys.create', 'runs.create:<anahtar izi>' (H20 adım 7c),
+                                          -- 'connections.connect' (MCP ve REST API bağlantısı, DZ3 A3)
   request_hash  text NOT NULL,            -- gövdenin sha256'sı
   response      jsonb,                    -- GİZLİ DEĞER İÇERMEZ (docs/03); NULL = sürüyor
   created_at    timestamptz NOT NULL DEFAULT now(),
@@ -1350,3 +1351,28 @@ change_requests.kind += 'resource_delete'                                      -
 - **Dört göz:** kurumda dört göz açıkken `siler` kademesiyle (modül izni olmadan) istenen kalıcı silme
   `resource_delete` isteği olur; onaylanınca aynı servis çağrısı.
 - Göç yalnızca sütun ekler; var olan kayıtlar etkin ve bugünkü erişimiyle kalır. RLS politikaları aynen.
+
+## Bağlantı açma saga'sı (göç 0106, DZ3 A3)
+
+```sql
+ALTER TABLE mcp_connections                                                    -- connections
+  ADD provision_status text NOT NULL DEFAULT 'ready'
+      CHECK (provision_status IN ('provisioning', 'ready', 'failed')),
+  ADD auth text CHECK (auth IN ('none', 'bearer', 'api_key', 'basic')),        -- kurum kimliğinin türü
+  ADD secret_enc text CHECK (length(secret_enc) <= 8000);                      -- yalnızca açılış süresince
+```
+
+- **Sıra (ANAYASA §5 Saga):** istek önce satırı `provisioning` yazar; kısa ad tekilliği ve kurum sınırı aynı işlemde.
+  LiteLLM sunucusunu DBOS iş akışı `connections.provision` kurar (portal-api, `connections` kuyruğu, kurum başına
+  sıralı; iş kimliği `provision:<bağlantı>`). İş akışı girdisi yalnızca kiracı + bağlantı kimliği.
+- **Sır:** kurum kimlikli MCP bağlantısının belirteci `Crypto` portuyla (`api-secrets` transit, bağlam
+  `mcp:<bağlantı>`) `secret_enc`'e yazılır; açılış bitince (hazır ya da başarısız) silinir. Kalıcı kimlik bilgisi
+  yine LiteLLM'de. REST API sırrı (`api_connections.secret_enc`) ve OAuth istemci sırrı değişmedi. `make
+  crypto-rewrap` üçünü de çevirir.
+- **LiteLLM kimliği:** `server_id` = bağlantı kimliği; karma kipte `user_server_id` = UUIDv5(bağlantı, "user-server").
+  Yeniden denemede aynı kimlik: LiteLLM v1.103.4 var olan kimlikte 400 döner, adaptör `GET /v1/mcp/server/{id}` ile
+  varlığı doğrular (ileti okunmaz).
+- **Telafi:** kimlik reddi ya da geçidin uzun süre yanıt vermemesi → sunucular silinir (404 kabul),
+  `provision_status = failed`, `audit_log` `mcp.provision_failed` (`detail.error_code`). Eşzamanlı yanıtta satır da
+  silinir (aynı adla yeniden denenir); süre dolduktan sonra başarısız olan bağlantı listede `failed` görünür, silinir.
+- `status` (pending / approved / rejected, onay) ayrı sütun, anlamı aynen. Var olan kayıtlar `ready`.

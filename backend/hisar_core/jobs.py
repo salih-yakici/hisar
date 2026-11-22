@@ -35,6 +35,15 @@ class Jobs(Protocol):
         ...
 
 
+class JobResults(Protocol):
+    """Kuyruğa girmiş işin sonucunu bekleme (saga'nın eşzamanlı yanıtı, DZ3 A3): iş akışı arka planda sürer,
+    çağıran yalnızca bir süre bekler."""
+
+    async def wait(self, job_id: str, timeout_s: float) -> str | None:
+        """İşin sonucu (iş akışının döndürdüğü metin); süre dolarsa None (iş sürmeye devam eder)."""
+        ...
+
+
 @dataclass(frozen=True)
 class Queue:
     name: str

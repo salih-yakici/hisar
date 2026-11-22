@@ -8,10 +8,11 @@ from uuid import UUID, uuid4
 from hisar_core.crypto import Crypto
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
+from hisar_core.jobs import JobResults
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
 from hisar_core.urls import check_resolved, clean_url
-from modules.connections.contract import CatalogServer, McpConnection, McpTool, team_sync_job
+from modules.connections.contract import CatalogServer, McpConnection, McpTool, provision_job, team_sync_job
 from modules.connections.domain.mcp import (
     auto_approvable,
     check_tools,
@@ -23,6 +24,13 @@ from modules.connections.domain.mcp import (
 from modules.connections.domain.oauth import check_mode, user_server_name
 from modules.connections.ports import ConnectionsScope, HostResolver, McpGateway, OAuthServer
 from modules.connections.services.mcp_identity import resolve_client, sealed
+from modules.connections.services.provisioning import (
+    await_provisioning,
+    release,
+    request_hash,
+    reserve,
+    secret_context,
+)
 from modules.platform.contract import ChangeRequest, Proposal, change, decided_audit, digest
 
 log = logging.getLogger("hisar.mcp")
@@ -40,12 +48,14 @@ class McpService:
 
     def __init__(self, scope: ConnectionsScope, gateway: McpGateway, resolver: HostResolver,
                  catalog: dict[str, CatalogServer], dev_hosts: frozenset[str] = frozenset(),
-                 oauth: OAuthServer | None = None, box: Crypto | None = None, redirect_uri: str = "") -> None:
-        """`oauth`, `box`, `redirect_uri`: kullanıcı / karma kip (ADR-072) — yetki sunucusu, istemci sırrının
-        şifrelenmesi, portalın geri dönüş adresi."""
+                 oauth: OAuthServer | None = None, box: Crypto | None = None, redirect_uri: str = "",
+                 results: JobResults | None = None) -> None:
+        """`oauth`, `redirect_uri`: kullanıcı / karma kip (ADR-072) — yetki sunucusu, portalın geri dönüş adresi.
+        `box`: bağlantı sırlarının şifrelenmesi (kurum kimliği, OAuth istemci sırrı; DZ3 A3). `results`: açılış
+        iş akışının sonucunu bekleyen (yalnızca `connect`)."""
         self._scope, self._gateway, self._resolver = scope, gateway, resolver
         self._catalog, self._dev_hosts = catalog, dev_hosts
-        self._oauth, self._box, self._redirect_uri = oauth, box, redirect_uri
+        self._oauth, self._box, self._redirect_uri, self._results = oauth, box, redirect_uri, results
 
     def catalog(self) -> list[CatalogServer]:
         """Geliştirmeye özel kartlar yalnızca geliştirme ana makinesi tanımlıysa görünür."""
@@ -57,10 +67,10 @@ class McpService:
         async with self._scope(actor.tenant_id) as uow:
             return await uow.mcp.list()
 
-    async def connect(self, actor: Principal, *, name: str, catalog_slug: str | None, url: str | None,  # noqa: C901, PLR0915 DZ2 taban (ADR-094)
+    async def connect(self, actor: Principal, *, name: str, catalog_slug: str | None, url: str | None,  # noqa: C901 DZ2 taban (ADR-094)
                       auth: str, secret: str | None, user_id: UUID | None,
                       context: str | None = None, identity_mode: str = "tenant",
-                      oauth_client: dict | None = None) -> McpConnection:
+                      oauth_client: dict | None = None, idempotency_key: str | None = None) -> McpConnection:
         """`identity_mode` (ADR-072): tenant (kurumun tek kimliği) | user (her kullanıcı kendi hesabı, OAuth) |
         mixed (okuma kurum, yazma kullanıcı). Kullanıcı / karma kipte OAuth istemcisi keşif + DCR ile ya da
         `oauth_client` ile (yönetici girer: client_id, client_secret, gerekirse yetki ve belirteç adresleri)."""
@@ -95,6 +105,32 @@ class McpService:
         if len(name) < 2 or len(slug) < 3:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError("validation_error", 422, "Ad en az 3 harf ya da rakam içermeli")
         hosting = card.hosting if card else "on-prem"
+        if secret and self._box is None:
+            raise AppError("secret_store_unavailable", 503, "Bağlantı sırrı bu kurulumda saklanamıyor")
+        digest = request_hash({"kind": "mcp", "name": name, "catalog": catalog_slug, "url": clean, "auth": auth,
+                               "identity_mode": mode, "context": context})
+        replayed = await reserve(self._scope, actor.tenant_id, idempotency_key, digest)
+        if replayed is not None:
+            return replayed
+        try:
+            connection_id = await self._request(actor, slug=slug, name=name, card=card, url=clean, host=host,
+                                                hosting=hosting, auth=auth, secret=secret, user_id=user_id,
+                                                context=context, mode=mode, oauth_client=oauth_client or {})
+        except BaseException:
+            await release(self._scope, actor.tenant_id, idempotency_key)
+            raise
+        return await await_provisioning(self._scope, self._need_results(), actor.tenant_id, connection_id,
+                                        idempotency_key)
+
+    async def _request(self, actor: Principal, *, slug: str, name: str, card: CatalogServer | None, url: str,
+                       host: str, hosting: str, auth: str, secret: str | None, user_id: UUID | None,
+                       context: str | None, mode: str, oauth_client: dict) -> UUID:
+        """Saga'nın ilk adımı (DZ3 A3): satır (tekillik ve sınır aynı işlemde), şifreli sır ve açılış işi tek
+        transaction'da. LiteLLM'e burada gidilmez."""
+        client, client_secret = (await resolve_client(self._oauth, self._box is not None, self._redirect_uri,
+                                                      self._resolver, self._dev_hosts, url, name, oauth_client)
+                                 if mode != "tenant" else (None, None))
+        sname = server_name(actor.tenant_id, slug)
         async with self._scope(actor.tenant_id) as uow:
             existing = await uow.mcp.list()
             limit = (await uow.effective_limits())[Limit.MCP_CONNECTIONS_PER_TENANT]
@@ -102,79 +138,28 @@ class McpService:
                 raise AppError("mcp_connection_limit_reached", 409, f"En fazla {limit} MCP bağlantısı")
             if any(c.slug == slug for c in existing):
                 raise AppError("mcp_connection_exists", 409, "Bu adla bir bağlantı zaten var")
-        client, client_secret = (await resolve_client(self._oauth, self._box is not None, self._redirect_uri,
-                                                      self._resolver, self._dev_hosts, clean, name, oauth_client or {})
-                                 if mode != "tenant" else (None, None))
-        sname, description = server_name(actor.tenant_id, slug), f"{name} ({hosting})"
-        made: list[str] = []
-        try:
-            if mode == "user":
-                assert client is not None
-                made.append(await self._gateway.create_oauth_server(sname, clean, client, client_secret, description))
-            else:
-                made.append(await self._gateway.create_server(sname, clean, auth, secret, description))
-                if mode == "mixed":
-                    assert client is not None
-                    made.append(await self._gateway.create_oauth_server(user_server_name(sname), clean, client,
-                                                                        client_secret, description))
-            async with self._scope(actor.tenant_id) as uow:
-                connection_id = await uow.mcp.create(
-                    slug, name, card.slug if card else None, clean, hosting, sname, made[0], user_id, context,
-                    identity_mode=mode, user_server=(user_server_name(sname), made[1]) if mode == "mixed" else None)
-                if client is not None:
-                    await uow.mcp.save_oauth_client(connection_id, await sealed(client, client_secret, connection_id,
-                                                                          self._box))
-                # Adres denetim kaydında (operatör ve kurum görsün); belirteç asla
-                await uow.audit.append("mcp.requested", resource=str(connection_id), actor_type="user",
-                                       detail={"by": actor.subject, "catalog": card.slug if card else None,
-                                               "host": host, "hosting": hosting, "identity_mode": mode,
-                                               **({"oauth": client.registration} if client else {})})
-                created = await uow.mcp.get(connection_id)
-        except BaseException:
-            for server_id in made:                     # DB yazılamadıysa LiteLLM'de artık kalmasın
-                await self._gateway.delete_server(server_id)
-            raise
-        assert created is not None
-        if mode == "user":                     # araç listesi bağlayan yöneticinin kendi hesabıyla (OAuth sonrası)
-            async with self._scope(actor.tenant_id) as uow:
-                await uow.mcp.set_note(created.id, "Araçları okumak için bağlantıda “Hesabımı bağla”ya bas.")
-                noted = await uow.mcp.get(created.id)
-            return noted or created
-        return await self._probe(actor, created, auto_approvable(card))
+            connection_id = await uow.mcp.create(
+                slug, name, card.slug if card else None, url, hosting, sname, user_id, context, identity_mode=mode,
+                user_server_name=user_server_name(sname) if mode == "mixed" else None,
+                auth=auth if mode != "user" else None)
+            if secret and self._box is not None:
+                await uow.mcp.set_provision_secret(connection_id,
+                                                   await self._box.seal(secret, secret_context(connection_id)))
+            if client is not None:
+                await uow.mcp.save_oauth_client(connection_id, await sealed(client, client_secret, connection_id,
+                                                                      self._box))
+            # Adres denetim kaydında (operatör ve kurum görsün); belirteç asla
+            await uow.audit.append("mcp.requested", resource=str(connection_id), actor_type="user",
+                                   detail={"by": actor.subject, "catalog": card.slug if card else None,
+                                           "host": host, "hosting": hosting, "identity_mode": mode,
+                                           **({"oauth": client.registration} if client else {})})
+            await uow.jobs.enqueue(provision_job(actor.tenant_id, connection_id))
+        return connection_id
 
-    async def probe(self, actor: Principal, connection: McpConnection, auto: bool) -> McpConnection:  # noqa: FBT001 DZ2 taban (ADR-094)
-        """API bağlantısı da aynı denemeden geçer (ADR-051)."""
-        return await self._probe(actor, connection, auto)
-
-    async def _probe(self, actor: Principal, connection: McpConnection, auto: bool) -> McpConnection:  # noqa: FBT001 DZ2 taban (ADR-094)
-        """Bağlanırken sunucu hemen denenir (yalnızca araç listesi; kurum verisi gitmez):
-        - kimlik reddedildi → bağlantı oluşturulmaz, hata kullanıcıya döner (yanlış anahtar sessizce kalmasın)
-        - ulaşılamadı → bekliyor kalır, nedeni not olarak bağlantıda görünür
-        - ulaşıldı → katalogdaki kurum içi kartsa hemen onaylı (ADR-021 eki), değilse operatör onayı."""
-        try:
-            listed = await self._gateway.list_tools(connection.server_name)
-        except AppError as exc:
-            if exc.code == "mcp_auth_failed":
-                async with self._scope(actor.tenant_id) as uow:
-                    await uow.mcp.delete(connection.id)
-                if connection.server_id:
-                    await self._gateway.delete_server(connection.server_id)
-                raise
-            async with self._scope(actor.tenant_id) as uow:
-                await uow.mcp.set_note(connection.id, "Bağlantı denemesi: sunucuya ulaşılamadı ya da araçları "
-                                                      "okunamadı. Adresi ve sunucunun erişimini kontrol et.")
-                noted = await uow.mcp.get(connection.id)
-            return noted or connection
-        if not auto:
-            return connection
-        async with self._scope(actor.tenant_id) as uow:
-            await uow.mcp.save_catalog(connection.id, listed)
-            await uow.mcp.set_status(connection.id, "approved", "otomatik: katalog, kurum içi")
-            await uow.audit.append("mcp.auto_approved", resource=str(connection.id), actor_type="system",
-                                   detail={"by": "otomatik", "catalog": connection.catalog_slug})
-            approved = await uow.mcp.get(connection.id)
-        assert approved is not None
-        return approved
+    def _need_results(self) -> JobResults:
+        if self._results is None:
+            raise RuntimeError("McpService: iş sonucu bekleyicisi bağlanmadı (bağlantı açma)")
+        return self._results
 
     async def tools(self, actor: Principal, connection_id: UUID) -> tuple[McpConnection, list[McpTool]]:
         actor.require(Perm.CONNECTIONS_VIEW)

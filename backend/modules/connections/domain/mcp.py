@@ -6,7 +6,7 @@ ayrı listede, yalnızca kullanıcı onayıyla çalışır (ANAYASA §7.8, ADR-0
 """
 from __future__ import annotations
 
-from uuid import UUID
+from uuid import UUID, uuid5
 
 from hisar_core.errors import AppError
 from hisar_core.text import slugify
@@ -35,6 +35,12 @@ def clean_context(raw: str | None) -> str | None:
 def server_name(tenant_id: UUID, slug: str) -> str:
     """LiteLLM'de benzersiz ad; araçlar `<ad>-<araç>` önekini alır. LiteLLM adda `-` kabul etmez (ayraç)."""
     return f"h{tenant_id.hex[:10]}_{slug.replace('-', '_')}"
+
+
+def user_server_id(connection_id: UUID) -> str:
+    """Karma kipte kullanıcı kimlikli ikinci LiteLLM sunucusunun kimliği: bağlantı kimliğinden deterministik (UUIDv5).
+    Birinci sunucunun kimliği bağlantı kimliğinin kendisi; yeniden denemede aynı kimlikler (DZ3 A3)."""
+    return str(uuid5(connection_id, "user-server"))
 
 
 def check_tools(selected: list[str], available: list[McpTool],

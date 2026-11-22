@@ -16,15 +16,17 @@ from uuid import UUID
 from hisar_core.crypto import Crypto
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
+from hisar_core.jobs import JobResults
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
 from hisar_core.urls import check_resolved, clean_url
 from modules.connections.adapters.openapi_reader import parse_spec_text
-from modules.connections.contract import ApiDetail, ApiSource, McpConnection
+from modules.connections.contract import ApiDetail, ApiSource, McpConnection, provision_job
 from modules.connections.domain import api_tools
 from modules.connections.domain.api_tools import Operation, ParseResult
 from modules.connections.domain.mcp import clean_context, connection_slug, server_name
-from modules.connections.ports import ApiBridge, ConnectionsScope, HostResolver, McpGateway
+from modules.connections.ports import ApiBridge, ConnectionsScope, HostResolver
+from modules.connections.services.provisioning import await_provisioning, release, request_hash, reserve
 
 AUTHS = ("none", "bearer", "api_key_header", "api_key_query", "basic")
 MANUAL_MAX = 200
@@ -33,11 +35,11 @@ MANUAL_MAX = 200
 
 
 class ApiConnectionsService:
-    def __init__(self, scope: ConnectionsScope, gateway: McpGateway, bridge: ApiBridge, resolver: HostResolver,
-                 box: Crypto, probe, dev_hosts: frozenset[str] = frozenset()) -> None:
-        """`probe`: McpService.probe — bağlanınca araç listesi köprüden denenir (ADR-021 akışı)."""
-        self._scope, self._gateway, self._bridge, self._resolver = scope, gateway, bridge, resolver
-        self._box, self._probe, self._dev = box, probe, dev_hosts
+    def __init__(self, scope: ConnectionsScope, bridge: ApiBridge, resolver: HostResolver, box: Crypto,
+                 results: JobResults, dev_hosts: frozenset[str] = frozenset()) -> None:
+        """`results`: açılış iş akışının sonucunu bekleyen (DZ3 A3); köprüden deneme iş akışının adımı."""
+        self._scope, self._bridge, self._resolver = scope, bridge, resolver
+        self._box, self._results, self._dev = box, results, dev_hosts
 
     async def _parse(self, source: ApiSource) -> ParseResult:
         if source.kind == "manual":
@@ -67,7 +69,10 @@ class ApiConnectionsService:
 
     async def connect(self, actor: Principal, *, name: str, base_url: str, auth: str, auth_name: str | None,
                       secret: str | None, source: ApiSource, selected: list[str] | None,
-                      kinds: dict[str, str], context: str | None, user_id: UUID | None) -> McpConnection:
+                      kinds: dict[str, str], context: str | None, user_id: UUID | None,
+                      idempotency_key: str | None = None) -> McpConnection:
+        """Bağlantı açma saga'sı MCP ile aynı (DZ3 A3): satır, şifreli sır ve açılış işi tek işlemde; köprü sunucusu
+        iş akışında kurulur (belirteç bağlantı kimliğinden türer). Özel bağlantı: operatör onayı (ADR-021)."""
         actor.require(Perm.CONNECTIONS_MANAGE)
         parsed = await self._parse(source)
         ops = parsed.operations
@@ -89,38 +94,35 @@ class ApiConnectionsService:
         if len(name) < 2 or len(slug) < 3:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError("validation_error", 422, "Ad en az 3 harf ya da rakam içermeli")
         context = clean_context(context)
-        async with self._scope(actor.tenant_id) as uow:
-            limits = await uow.effective_limits()
-            if len(ops) > limits[Limit.API_OPERATIONS_PER_CONNECTION]:
-                raise AppError("api_operation_limit_reached", 409,
-                               f"Bağlantı başına en çok {limits[Limit.API_OPERATIONS_PER_CONNECTION]} işlem")
-            existing = await uow.mcp.list()
-            if len(existing) >= limits[Limit.MCP_CONNECTIONS_PER_TENANT]:
-                raise AppError("mcp_connection_limit_reached", 409, "Bağlantı sınırı doldu")
-            if any(c.slug == slug for c in existing):
-                raise AppError("mcp_connection_exists", 409, "Bu adla bir bağlantı zaten var")
-            sname = server_name(actor.tenant_id, slug)
-            connection_id = await uow.mcp.create(slug, name, None, clean, "on-prem", sname, None, user_id,
-                                                 context, kind="api")
-            sealed = await self._box.seal(secret, str(connection_id)) if secret else None
-            await uow.api_connections.create(connection_id, auth, auth_name, sealed, source.kind, parsed.title,
-                                             parsed.version, ops)
-            await uow.audit.append("mcp.requested", resource=str(connection_id), actor_type="user",
-                                   detail={"by": actor.subject, "kind": "api", "host": host, "source": source.kind,
-                                           "operations": len(ops)})
+        digest = request_hash({"kind": "api", "name": name, "url": clean, "auth": auth, "auth_name": auth_name,
+                               "operations": sorted(o.name for o in ops), "context": context})
+        replayed = await reserve(self._scope, actor.tenant_id, idempotency_key, digest)
+        if replayed is not None:
+            return replayed
         try:
-            server_id = await self._gateway.create_server(
-                sname, self._bridge.connection_url(actor.tenant_id, connection_id), "bearer",
-                self._bridge.connection_token(actor.tenant_id, connection_id), f"{name} (REST API)")
+            async with self._scope(actor.tenant_id) as uow:
+                limits = await uow.effective_limits()
+                if len(ops) > limits[Limit.API_OPERATIONS_PER_CONNECTION]:
+                    raise AppError("api_operation_limit_reached", 409,
+                                   f"Bağlantı başına en çok {limits[Limit.API_OPERATIONS_PER_CONNECTION]} işlem")
+                existing = await uow.mcp.list()
+                if len(existing) >= limits[Limit.MCP_CONNECTIONS_PER_TENANT]:
+                    raise AppError("mcp_connection_limit_reached", 409, "Bağlantı sınırı doldu")
+                if any(c.slug == slug for c in existing):
+                    raise AppError("mcp_connection_exists", 409, "Bu adla bir bağlantı zaten var")
+                connection_id = await uow.mcp.create(slug, name, None, clean, "on-prem",
+                                                     server_name(actor.tenant_id, slug), user_id, context, kind="api")
+                sealed = await self._box.seal(secret, str(connection_id)) if secret else None
+                await uow.api_connections.create(connection_id, auth, auth_name, sealed, source.kind, parsed.title,
+                                                 parsed.version, ops)
+                await uow.audit.append("mcp.requested", resource=str(connection_id), actor_type="user",
+                                       detail={"by": actor.subject, "kind": "api", "host": host,
+                                               "source": source.kind, "operations": len(ops)})
+                await uow.jobs.enqueue(provision_job(actor.tenant_id, connection_id))
         except BaseException:
-            async with self._scope(actor.tenant_id) as uow:      # LiteLLM'e yazılamadıysa satır kalmasın
-                await uow.mcp.delete(connection_id)
+            await release(self._scope, actor.tenant_id, idempotency_key)
             raise
-        async with self._scope(actor.tenant_id) as uow:
-            await uow.mcp.set_server_id(connection_id, server_id)
-            created = await uow.mcp.get(connection_id)
-        assert created is not None
-        return await self._probe(actor, created, False)          # özel bağlantı: operatör onayı (ADR-021)
+        return await await_provisioning(self._scope, self._results, actor.tenant_id, connection_id, idempotency_key)
 
     async def detail(self, actor: Principal, connection_id: UUID) -> ApiDetail:
         actor.require(Perm.CONNECTIONS_VIEW)

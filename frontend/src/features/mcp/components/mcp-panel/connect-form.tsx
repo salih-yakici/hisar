@@ -31,6 +31,7 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
   const shared = mode !== "user" // kurum kimliği var mı (kurum / karma kip)
   const sentAuth = shared ? auth : "none"
   const connect = useConnect()
+  const [requestKey] = useState(() => crypto.randomUUID()) // aynı formun tekrarı tek bağlantı (Idempotency-Key)
   const { t } = useTranslation()
   const needsAck = card?.data_leaves ?? false
 
@@ -39,6 +40,7 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
     let created
     try {
       created = await connect.mutateAsync({
+        idempotencyKey: requestKey,
         name,
         catalog_slug: card?.slug ?? null,
         url: card?.url ? null : url,
@@ -52,11 +54,13 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
       return
     }
     toast.success(
-      mode === "user"
-        ? t("Bağlantı oluşturuldu. Araçları okumak için listede “Hesabımı bağla”ya bas.")
-        : created.status === "approved"
-          ? t("Bağlandı. Şimdi asistanın kullanacağı araçları seçebilirsin.")
-          : t("Başvuru alındı. Operatör onayından sonra araçları seçebilirsin.")
+      created.provision_status === "provisioning"
+        ? t("Bağlantı kuruluyor; hazır olunca listede durumu güncellenir.")
+        : mode === "user"
+          ? t("Bağlantı oluşturuldu. Araçları okumak için listede “Hesabımı bağla”ya bas.")
+          : created.status === "approved"
+            ? t("Bağlandı. Şimdi asistanın kullanacağı araçları seçebilirsin.")
+            : t("Başvuru alındı. Operatör onayından sonra araçları seçebilirsin.")
     )
     onDone()
   }

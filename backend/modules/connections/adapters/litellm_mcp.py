@@ -11,6 +11,7 @@ import json
 import logging
 import secrets
 from contextlib import asynccontextmanager
+from http import HTTPStatus
 from typing import Any
 
 import httpx
@@ -26,6 +27,7 @@ _UNAVAILABLE = ("gateway_unavailable", 502, "Model geçidine ulaşılamıyor")
 _UNREACHABLE = ("mcp_unreachable", 502, "MCP sunucusuna ulaşılamadı ya da araçları okunamadı")
 _AUTH_FAILED = ("mcp_auth_failed", 502,
                 "Bağlı sistem kimlik bilgisini reddetti; kullanıcı adı / anahtarı kontrol edip güncelle")
+_REJECTED = ("mcp_server_rejected", 502, "Model geçidi MCP sunucu kaydını reddetti")
 _USER_AUTH = ("mcp_user_auth_required", 409, "Bu bağlantı için önce kendi hesabını bağla")
 _AUTH = {"none": "none", "bearer": "bearer_token", "api_key": "api_key", "basic": "basic"}
 
@@ -37,17 +39,26 @@ class LiteLLMMcp:
         self._client, self._base, self._factory = client, base_url, mcp_client_factory
         self._headers = {"Authorization": f"Bearer {master_key}"}
 
-    async def create_server(self, server_name: str, url: str, auth: str, secret: str | None,
-                            description: str) -> str:
-        body: dict = {"server_name": server_name, "alias": server_name, "description": description[:200],
-                      "transport": "http", "url": url, "auth_type": _AUTH[auth],
+    async def create_server(self, server_id: str, server_name: str, url: str, auth: str, secret: str | None,
+                            description: str) -> None:
+        body: dict = {"server_id": server_id, "server_name": server_name, "alias": server_name,
+                      "description": description[:200], "transport": "http", "url": url, "auth_type": _AUTH[auth],
                       "allow_all_keys": False, "timeout": 30}          # hiçbir anahtara açık değil
         if auth != "none":
             body["credentials"] = {"auth_value": secret or ""}
+        await self._create(server_id, body)
+
+    async def _create(self, server_id: str, body: dict) -> None:
+        """Çağıranın kimliğiyle kayıt (DZ3 A3). LiteLLM v1.103.4 var olan kimlikte 400 döner (ölçüldü); 400 başka
+        doğrulama hatasında da döndüğü için ileti okunmaz, sunucunun varlığı ayrıca sorulur."""
         r = await self._call("POST", "/v1/mcp/server", json=body)
-        if r.status_code not in (200, 201):
-            raise AppError(*_UNAVAILABLE)
-        return str(r.json()["server_id"])
+        if r.status_code in (200, 201):
+            return
+        if r.status_code == HTTPStatus.BAD_REQUEST:
+            if (await self._call("GET", f"/v1/mcp/server/{server_id}")).status_code == HTTPStatus.OK:
+                return
+            raise AppError(*_REJECTED)
+        raise AppError(*_UNAVAILABLE)
 
     async def update_credentials(self, server_id: str, server_name: str, url: str, auth: str, secret: str | None,
                                  description: str) -> None:
@@ -61,21 +72,18 @@ class LiteLLMMcp:
         if r.status_code not in (200, 201, 202):                    # LiteLLM güncellemede 202 döner (ölçüldü)
             raise AppError(*_UNAVAILABLE)
 
-    async def create_oauth_server(self, server_name: str, url: str, client: OAuthClient, secret: str | None,
-                                  description: str) -> str:
+    async def create_oauth_server(self, server_id: str, server_name: str, url: str, client: OAuthClient,
+                                  secret: str | None, description: str) -> None:
         """Kullanıcı başına OAuth sunucusu (ADR-072): belirteci geçit kullanıcının `user_id`'sine bağlı saklar ve
         süresi dolunca bu istemciyle yeniler (KK0 ölçümü). Sunucu yine hiçbir anahtara açık değil."""
         credentials: dict = {"client_id": client.client_id, "scopes": list(client.scopes)}
         if secret:
             credentials["client_secret"] = secret
-        r = await self._call("POST", "/v1/mcp/server", json={
-            "server_name": server_name, "alias": server_name, "description": description[:200], "transport": "http",
-            "url": url, "auth_type": "oauth2", "oauth2_flow": "authorization_code",
-            "authorization_url": client.authorization_endpoint, "token_url": client.token_endpoint,
-            "credentials": credentials, "allow_all_keys": False, "timeout": 30})
-        if r.status_code not in (200, 201):
-            raise AppError(*_UNAVAILABLE)
-        return str(r.json()["server_id"])
+        await self._create(server_id, {
+            "server_id": server_id, "server_name": server_name, "alias": server_name,
+            "description": description[:200], "transport": "http", "url": url, "auth_type": "oauth2",
+            "oauth2_flow": "authorization_code", "authorization_url": client.authorization_endpoint,
+            "token_url": client.token_endpoint, "credentials": credentials, "allow_all_keys": False, "timeout": 30})
 
     async def store_user_token(self, server_id: str, subject: str, tokens: Tokens) -> None:
         """Belirteç kullanıcının adına geçide (uç yalnızca çağıranın kendi kimliğine yazar: kısa ömürlü anahtar)."""

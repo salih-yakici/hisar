@@ -1,5 +1,6 @@
-"""connections'ın kalıcı şifreli kayıtları (SG F1.7, `make crypto-rewrap`): REST API sırrı ve OAuth istemci sırrı,
-anahtar `api-secrets`. Kurum bağlamında (RLS); değer dönmez, yalnızca sayılar."""
+"""connections'ın şifreli kayıtları (SG F1.7, `make crypto-rewrap`): REST API sırrı, OAuth istemci sırrı ve açılış
+süresince MCP kurum kimliği sırrı (DZ3 A3), anahtar `api-secrets`. Kurum bağlamında (RLS); değer dönmez, yalnızca
+sayılar."""
 from __future__ import annotations
 
 from uuid import UUID
@@ -16,13 +17,16 @@ _API_SET = text("UPDATE api_connections SET secret_enc = :v WHERE tenant_id = :t
 _OAUTH = text("SELECT connection_id AS id, client_secret_enc AS v FROM mcp_oauth_clients "
               "WHERE tenant_id = :t AND client_secret_enc IS NOT NULL")
 _OAUTH_SET = text("UPDATE mcp_oauth_clients SET client_secret_enc = :v WHERE tenant_id = :t AND connection_id = :i")
+_MCP = text("SELECT id, secret_enc AS v FROM mcp_connections WHERE tenant_id = :t AND secret_enc IS NOT NULL")
+_MCP_SET = text("UPDATE mcp_connections SET secret_enc = :v WHERE tenant_id = :t AND id = :i")
 
 
 async def rewrap(sessions: async_sessionmaker[AsyncSession], tenant_id: UUID, crypto: TransitCrypto,
                  check: bool) -> tuple[int, int]:  # noqa: FBT001 DZ2 taban (ADR-094)
     """(güncel biçimde olmayan, çevrilen)."""
     left = done = 0
-    for select, update, context in ((_API, _API_SET, "{id}"), (_OAUTH, _OAUTH_SET, "oauth:{id}")):
+    for select, update, context in ((_API, _API_SET, "{id}"), (_OAUTH, _OAUTH_SET, "oauth:{id}"),
+                                    (_MCP, _MCP_SET, "mcp:{id}")):
         async with tenant_session(sessions, tenant_id) as s:
             rows = (await s.execute(select, {"t": tenant_id})).all()
         left += sum(not is_current(r.v) for r in rows)

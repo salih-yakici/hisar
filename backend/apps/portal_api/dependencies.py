@@ -10,9 +10,9 @@ from apps.portal_api.views.ports import EmbedSessionStore, ServiceProbe
 from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS
 from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core.crypto import Crypto, make_crypto, make_signer
-from hisar_core.durable import DbosJobs
+from hisar_core.durable import DbosJobResults, DbosJobs
 from hisar_core.errors import AppError
-from hisar_core.jobs import JobEvents
+from hisar_core.jobs import JobEvents, JobResults
 from hisar_core.limits.catalog import Limit
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.ratelimit import RedisRateLimiter
@@ -301,12 +301,25 @@ def get_host_resolver() -> HostResolver:
     return SystemResolver()
 
 
-def get_api_bridge(request: Request) -> ApiBridge:
+def api_bridge(state) -> ApiBridge | None:
+    """api-bridge istemcisi; köprü sırları yoksa None (REST API bağlantısı kapalı)."""
     s = get_portal_settings()
     if not (s.api_bridge_secret and s.api_bridge_token):
+        return None
+    return HttpApiBridge(state.http, s.api_bridge_url, s.api_bridge_secret, s.api_bridge_token)
+
+
+def get_api_bridge(request: Request) -> ApiBridge:
+    bridge = api_bridge(request.app.state)
+    if bridge is None:
         raise AppError("api_bridge_unavailable", 503,
                        "REST API bağlantısı bu kurulumda kapalı (API_BRIDGE_SECRET, API_BRIDGE_TOKEN)")
-    return HttpApiBridge(request.app.state.http, s.api_bridge_url, s.api_bridge_secret, s.api_bridge_token)
+    return bridge
+
+
+def get_job_results(request: Request) -> JobResults:
+    """Kuyruktaki işin sonucunu bekleyen (bağlantı açma saga'sı, DZ3 A3)."""
+    return DbosJobResults(request.app.state.jobs_client)
 
 
 def get_api_secret_box() -> Crypto:

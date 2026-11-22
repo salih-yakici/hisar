@@ -160,11 +160,8 @@
     "resolve_client [FBT001]": 1
   },
   "backend/modules/connections/services/mcp_service.py": {
-    "McpService._probe [FBT001]": 1,
     "McpService.connect [C901]": 1,
-    "McpService.connect [PLR0915]": 1,
     "McpService.connect [PLR2004]": 1,
-    "McpService.probe [FBT001]": 1,
     "McpService.review [FBT001]": 1
   },
   "backend/modules/connections/services/tool_rules_service.py": {

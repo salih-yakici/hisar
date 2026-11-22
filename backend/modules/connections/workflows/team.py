@@ -12,21 +12,30 @@ from dbos._error import DBOSMaxStepRetriesExceeded
 from hisar_core.errors import AppError
 from modules.connections.contract import TEAM_SYNC_WORKFLOW
 from modules.connections.services.mcp_service import McpService
+from modules.connections.services.provisioning import ConnectionProvisioning
 
 log = logging.getLogger("hisar.connections")
 _service: McpService | None = None
+_provisioning: ConnectionProvisioning | None = None
 
 
-def bind(service: McpService) -> None:
-    """Süreç açılışında bağlanır (apps.portal_api.main)."""
-    global _service  # noqa: PLW0603 DZ2 taban (ADR-094)
+def bind(service: McpService, provisioning: ConnectionProvisioning) -> None:
+    """Süreç açılışında bağlanır (apps.portal_api.main): takım izni / olay tüketicisi ve bağlantı açma saga'sı."""
+    global _service, _provisioning  # noqa: PLW0603 DZ2 taban (ADR-094)
     _service = service
+    _provisioning = provisioning
 
 
 def bound() -> McpService:
     if _service is None:
         raise RuntimeError("connections iş akışı bağlanmadı (apps.portal_api.main)")
     return _service
+
+
+def provisioning() -> ConnectionProvisioning:
+    if _provisioning is None:
+        raise RuntimeError("connections iş akışı bağlanmadı (apps.portal_api.main)")
+    return _provisioning
 
 
 @DBOS.step(retries_allowed=True, max_attempts=6, interval_seconds=10, backoff_rate=2,

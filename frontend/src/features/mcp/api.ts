@@ -42,7 +42,10 @@ export const revokeAllLinks = (id: string) =>
 
 // --- REST API bağlantısı (ADR-051) ---
 export const previewApi = (body: ApiSourceInput) => api.post<ApiPreview>("/mcp/api/preview", body)
-export const connectApi = (body: ApiConnectInput) => api.post<McpConnection>("/mcp/api/connections", body)
+/** Aynı formun tekrarı (çift tıklama, ağ hatası sonrası yeniden gönderme) ikinci bağlantı açmaz (DZ3 A3). */
+const idempotent = (key: string) => ({ headers: { "Idempotency-Key": key } })
+export const connectApi = ({ idempotencyKey, ...body }: ApiConnectInput & { idempotencyKey: string }) =>
+  api.post<McpConnection>("/mcp/api/connections", body, idempotent(idempotencyKey))
 export const apiDetailQueryOptions = (id: string) =>
   queryOptions({
     queryKey: mcpKeys.api(id),
@@ -66,9 +69,15 @@ export const catalogQueryOptions = queryOptions({
   staleTime: 5 * 60_000,
 })
 
+/** LiteLLM sunucusu kurulurken (202, `provisioning`) liste bu aralıkla yoklanır (DZ3 A3). */
+export const PROVISION_POLL_MS = 3000
+
 export const connectionsQueryOptions = queryOptions({
   queryKey: mcpKeys.connections,
   queryFn: ({ signal }) => api.get<McpConnection[]>("/mcp/connections", { signal }),
+  refetchInterval: (query) =>
+    query.state.data?.some((c) => c.provision_status === "provisioning") ? PROVISION_POLL_MS : false,
+  refetchIntervalInBackground: false,
 })
 
 export const toolsQueryOptions = (id: string) =>
@@ -77,7 +86,8 @@ export const toolsQueryOptions = (id: string) =>
     queryFn: ({ signal }) => api.get<McpTools>(`/mcp/connections/${encodeURIComponent(id)}/tools`, { signal }),
   })
 
-export const connect = (body: McpConnectInput) => api.post<McpConnection>("/mcp/connections", body)
+export const connect = ({ idempotencyKey, ...body }: McpConnectInput & { idempotencyKey: string }) =>
+  api.post<McpConnection>("/mcp/connections", body, idempotent(idempotencyKey))
 
 export const saveTools = ({ id, tools, write_tools }: { id: string; tools: string[]; write_tools?: string[] }) =>
   api.put<McpConnection>(`/mcp/connections/${encodeURIComponent(id)}/tools`, { tools, write_tools })

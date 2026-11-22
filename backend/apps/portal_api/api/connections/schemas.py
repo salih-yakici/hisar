@@ -137,6 +137,8 @@ class McpConnectionOut(BaseModel):
     identity_mode: Literal["tenant", "user", "mixed"] = "tenant"   # ADR-072
     linked_users: int | None = None                                # kullanıcı / karma kipte bağlı kişi sayısı
     allowed_groups: list[str] = Field(default_factory=list)        # kullanabilen gruplar (YT3 K9); boş = herkes
+    # LiteLLM sunucusu kuruluyor | hazır | kurulamadı (DZ3 A3); `provisioning`te ön yüz listeyi yoklar
+    provision_status: Literal["provisioning", "ready", "failed"] = "ready"
 
 
 class ApiParamIn(BaseModel):

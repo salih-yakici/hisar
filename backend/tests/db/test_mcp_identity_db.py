@@ -18,8 +18,10 @@ async def test_identity_mode_oauth_client_and_isolation(app_engine, tenants):
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     async with tenant_session(sessions, acme) as s:
         repo = PgMcpRepository(s, acme)
-        cid = await repo.create("jira", "Jira", None, "https://mcp.example.com/v1/mcp", "cloud", "hacme_jira", "s1",
-                                None, None, identity_mode="mixed", user_server=("hacme_jira_k", "s2"))
+        cid = await repo.create("jira", "Jira", None, "https://mcp.example.com/v1/mcp", "cloud", "hacme_jira",
+                                None, None, identity_mode="mixed", user_server_name="hacme_jira_k")
+        assert (await repo.get(cid)).provision_status == "provisioning"                # açılış saga'sı (DZ3 A3)
+        await repo.set_servers(cid, "s1", "s2")
         got = await repo.get(cid)
         assert (got.identity_mode, got.user_server_name, got.user_server_id) == ("mixed", "hacme_jira_k", "s2")
         client = OAuthClient("https://mcp.example.com", "https://mcp.example.com/authorize",
@@ -52,7 +54,8 @@ async def test_user_links_registry(app_engine, tenants):
     async with tenant_session(sessions, acme) as s:
         repo = PgMcpRepository(s, acme)
         cid = await repo.create("kisisel", "Kişisel", None, "https://mcp.example.com/mcp", "cloud", "hacme_kisisel",
-                                "s9", None, None, identity_mode="user")
+                                None, None, identity_mode="user")
+        await repo.set_servers(cid, "s9", None)
         await repo.link_user(cid, "ayse")
         await repo.link_user(cid, "ali")
         await repo.link_user(cid, "ayse")                                 # yeniden bağlama: tek satır

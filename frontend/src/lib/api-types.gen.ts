@@ -1921,7 +1921,10 @@ export interface paths {
         /** Connections */
         get: operations["connections_mcp_connections_get"];
         put?: never;
-        /** Connect */
+        /**
+         * Connect
+         * @description `Idempotency-Key`: aynı anahtar ve istekle gelen tekrar yeni bağlantı açmaz, ilkinin güncel hâlini döner.
+         */
         post: operations["connect_mcp_connections_post"];
         delete?: never;
         options?: never;
@@ -7558,6 +7561,12 @@ export interface components {
             linked_users?: number | null;
             /** Name */
             name: string;
+            /**
+             * Provision Status
+             * @default ready
+             * @enum {string}
+             */
+            provision_status: "provisioning" | "ready" | "failed";
             /** Review Note */
             review_note: string | null;
             /** Reviewed At */
@@ -13957,7 +13966,9 @@ export interface operations {
     api_connect_mcp_api_connections_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -13969,6 +13980,15 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpConnectionOut"];
+                };
+            };
+            /** @description LiteLLM sunucusu hâlâ kuruluyor */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14164,7 +14184,9 @@ export interface operations {
     connect_mcp_connections_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -14176,6 +14198,15 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpConnectionOut"];
+                };
+            };
+            /** @description LiteLLM sunucusu hâlâ kuruluyor */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };

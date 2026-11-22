@@ -245,5 +245,7 @@
   "Görüşme analiz edilirken beklenmeyen bir hata oluştu. Yeni görüşmeler etkilenmez.": "An unexpected error occurred while analyzing the call. New calls aren't affected.",
   "Model denemelere rağmen yanıt vermediği için analiz yapılamadı. Yeni görüşmeler etkilenmez.": "The call couldn't be analyzed because the model didn't respond after retries. New calls aren't affected.",
   "Akışlı seslendirme bu kurulumda kapalı. İsteği akış olmadan gönder.": "Streaming speech is off in this installation. Send the request without streaming.",
-  "Bu yazılış merkezi sözlükte zaten var. Var olan kaydı düzenle.": "This spelling is already in the central lexicon. Edit the existing entry."
+  "Bu yazılış merkezi sözlükte zaten var. Var olan kaydı düzenle.": "This spelling is already in the central lexicon. Edit the existing entry.",
+  "Model geçidi bağlantı kaydını kabul etmedi. Adresi kontrol edip yeniden dene.": "The model gateway did not accept the connection record. Check the address and try again.",
+  "Bağlantı sırrı bu kurulumda saklanamıyor. Sistem yöneticisine bildir.": "This installation cannot store the connection secret. Tell your system administrator."
 }

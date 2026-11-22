@@ -123,8 +123,9 @@
   },
   "apps/portal_api/wiring/connections.py": {
     "_catalog_refresher [reportArgumentType]": 1,
+    "build_provisioning [reportArgumentType]": 1,
     "build_team_sync [reportArgumentType]": 1,
-    "get_api_connections_service [reportArgumentType]": 2,
+    "get_api_connections_service [reportArgumentType]": 1,
     "get_connection_access [reportArgumentType]": 1,
     "get_mcp_links [reportArgumentType]": 1,
     "get_mcp_oauth [reportArgumentType]": 1,
@@ -230,19 +231,10 @@
     "parse_tool_labels [reportOptionalMemberAccess]": 3,
     "parse_tool_labels [reportOptionalSubscript]": 1
   },
-  "modules/connections/services/api_connections_service.py": {
-    "ApiConnectionsService.connect [reportArgumentType]": 1,
-    "ApiConnectionsService.connect [reportAttributeAccessIssue]": 1
-  },
   "modules/connections/services/mcp_service.py": {
-    "McpService._probe [reportAttributeAccessIssue]": 1,
-    "McpService.after_link [reportAttributeAccessIssue]": 1,
-    "McpService.refresh_catalog [reportAttributeAccessIssue]": 2,
-    "McpService.review [reportAttributeAccessIssue]": 1,
+    "McpService.refresh_catalog [reportAttributeAccessIssue]": 1,
     "McpService.set_context [reportAttributeAccessIssue]": 1,
-    "McpService.set_tools [reportArgumentType]": 1,
-    "McpService.set_tools [reportAttributeAccessIssue]": 1,
-    "McpService.tools [reportAttributeAccessIssue]": 1
+    "McpService.set_tools [reportArgumentType]": 1
   },
   "modules/connections/services/tool_rules_service.py": {
     "ToolRulesService.create [reportPossiblyUnboundVariable]": 1,

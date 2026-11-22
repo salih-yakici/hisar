@@ -22,6 +22,7 @@ export function ApiConnectForm({ onDone }: { onDone: () => void }) {
   const uid = useId()
   const preview = usePreviewApi()
   const connect = useConnectApi()
+  const [requestKey] = useState(() => crypto.randomUUID()) // aynı formun tekrarı tek bağlantı (Idempotency-Key)
   const [name, setName] = useState("")
   const [baseUrl, setBaseUrl] = useState("")
   const [auth, setAuth] = useState<{ auth: ApiAuth; name: string; secret: string }>({
@@ -60,8 +61,10 @@ export function ApiConnectForm({ onDone }: { onDone: () => void }) {
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!result) return
+    let created
     try {
-      await connect.mutateAsync({
+      created = await connect.mutateAsync({
+        idempotencyKey: requestKey,
         name: name.trim(),
         base_url: baseUrl.trim(),
         auth: auth.auth,
@@ -75,7 +78,11 @@ export function ApiConnectForm({ onDone }: { onDone: () => void }) {
     } catch {
       return
     }
-    toast.success(t("REST API bağlandı; operatör onayından sonra araçlarını açabilirsin."))
+    toast.success(
+      created.provision_status === "provisioning"
+        ? t("Bağlantı kuruluyor; hazır olunca listede durumu güncellenir.")
+        : t("REST API bağlandı; operatör onayından sonra araçlarını açabilirsin.")
+    )
     onDone()
   }
 

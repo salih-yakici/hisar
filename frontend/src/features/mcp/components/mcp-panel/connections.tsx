@@ -28,7 +28,7 @@ import { AffectedAssistants } from "../affected-assistants"
 import { ApiCredentialsForm, ApiTryForm } from "../api-connection/credentials"
 import { ConnectionAccessButton } from "./connection-access"
 import { CredentialsForm } from "./credentials-form"
-import { STATUS } from "./status"
+import { PROVISION, STATUS } from "./status"
 import { ToolsForm } from "./tools-form"
 
 export function Connections({ onAdd }: { onAdd: () => void }) {
@@ -61,7 +61,13 @@ export function Connections({ onAdd }: { onAdd: () => void }) {
             <div className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
               <span className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{c.name}</span>
-                <StatusBadge tone={STATUS[c.status].tone}>{t(STATUS[c.status].label)}</StatusBadge>
+                {c.provision_status === "ready" ? (
+                  <StatusBadge tone={STATUS[c.status].tone}>{t(STATUS[c.status].label)}</StatusBadge>
+                ) : (
+                  <StatusBadge tone={PROVISION[c.provision_status].tone}>
+                    {t(PROVISION[c.provision_status].label)}
+                  </StatusBadge>
+                )}
                 {c.hosting === "cloud" && <StatusBadge tone="warning">{t("Bulut")}</StatusBadge>}
                 {c.kind === "api" && <StatusBadge tone="neutral">{t("REST API")}</StatusBadge>}
                 {c.identity_mode === "user" && <StatusBadge tone="neutral">{t("Kişisel hesap")}</StatusBadge>}

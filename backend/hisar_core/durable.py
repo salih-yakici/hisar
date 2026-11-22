@@ -34,6 +34,7 @@ from hisar_core.jobs import Job, Queue, Schedule
 SCHEMA = "dbos"
 APP_ROLE = "hisar_app"
 SERIALIZER = DBOSPortableJSONSerializer()
+RESULT_POLLING_S = 0.5               # iş sonucunu bekleyen istek kaydı bu aralıkla yoklar (DbosJobResults)
 
 log = logging.getLogger("hisar.jobs")
 _SET_TENANT = text("SELECT set_config('app.tenant_id', :t, true)")
@@ -59,6 +60,21 @@ class DbosJobs:
             options["delay_seconds"] = job.delay_s
         conn = await self._session.connection()
         await conn.run_sync(lambda sync_conn: self._client.enqueue_in_transaction(sync_conn, options, *job.args))
+
+
+class DbosJobResults:
+    """`JobResults` → DBOS: iş akışının kaydını yoklar (DBOS istemcisinin kendi bekleme yolu)."""
+
+    def __init__(self, client: DBOSClient, polling_s: float = RESULT_POLLING_S) -> None:
+        self._client, self._polling_s = client, polling_s
+
+    async def wait(self, job_id: str, timeout_s: float) -> str | None:
+        handle = await self._client.retrieve_workflow_async(job_id)
+        try:
+            result = await asyncio.wait_for(handle.get_result(polling_interval_sec=self._polling_s), timeout_s)
+        except TimeoutError:
+            return None
+        return str(result)
 
 
 def make_client(database_url: str | None = None) -> DBOSClient:

@@ -3,7 +3,6 @@
     "_corpus [type]": 1
   },
   "apps/portal_api/api/connections/mcp.py": {
-    "_out [type]": 1,
     "_rule_out [type]": 3,
     "api_detail [type]": 2,
     "my_links [type]": 1,
