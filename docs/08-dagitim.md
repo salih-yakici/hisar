@@ -369,9 +369,15 @@ olan bir dosyadan okur.
 Realm'de kullanıcı ve yönetim olayları açık (`eventsEnabled`, `adminEventsEnabled`,
 ayrıntılı, 90 gün). 1.9'da izleme kurulurken alarm:
 
-- Başvuru realm'inde toplu kullanıcı güncellemesi (davet ve rol işleri kurum realm'lerinde, YT1)
+- Toplu kullanıcı güncellemesi, realm başına (kurum realm'leri `t-*` ve başvuru realm'i `hisar`; DZ1 B5)
 - **Kimlik sağlayıcı (IdP) oluşturma/değiştirme** ve IdP mapper'ları (security Y9)
 - client scope, protocol mapper, kimlik doğrulama akışı, realm ayarı değişiklikleri
+
+Olay satırındaki `realmName` işlemi yapan kimliğin oturum realm'idir (master'daki önyükleme yöneticisi başka realm'i
+değiştirse de `master`), `clientId` istemcinin realm başına değişen iç kimliğidir (UUID; ad değil, yerelde
+doğrulandı). Bu yüzden kurum realm'lerinde portalın olağan işlemleri (rol eşleme, grup üyeliği, kurum rolü) istemci
+adıyla değil realm (`t-*`) + işlem türüyle ayrılır; karşılığında realm başına `KeycloakTenantRoleMappingBurst` eşiği
+var (DZ1 B5). Kurallar `make log-alarm-test` ile denenir.
 
 **Arka kanal çıkışı sunucuda (security Y8).** Keycloak portal-api'ye iç ağdan
 ulaşır: `KC_PORTAL_BACKCHANNEL_URI=http://portal-api:8100/auth/backchannel-logout`
@@ -652,7 +658,7 @@ indirir: debug | info | warn | error (panic → error; log, information, notice 
 | `JobsFailing` | Bir iş akışında son bir saatte 3'ten fazla iş denemelere rağmen hatayla bitti (`hisar_jobs_failed_recent`); ayrıntı yalnızca logda (Loki'de `level=error` ve `job_id`) | 5 dk | uyarı |
 | `GuardrailsNotLoaded` | Koruması açık kurumun koruyucusu model geçidinde yüklü değil (koruma uzlaştırıcısı, 10 dk; KR): istekleri korumasız geçer. `LITELLM_MAX_CALLBACKS`'i yükselt, litellm'i yeniden başlat, `make guardrails-sync` | — | kritik |
 | `OpenBaoDown` | Sır kasasına ulaşılamıyor (`up{job="openbao"} == 0`): servisler eldeki parolayla sürer, döndürme durur; `make bao-status`, Loki'de openbao logları | 2 dk | kritik |
-| `OpenBaoSealed` | Sır kasası kilitli (`vault_core_unsealed{job="openbao"} == 0`): kilit kendiliğinden açılmadı; baoseal volume'unda anahtar ve `current_key_id` (docs/08 › Sır kasası) | 2 dk | kritik |
+| `OpenBaoSealed` | Sır kasası kilitli (`vault_core_unsealed{job="openbao"} == 0`): kilit kendiliğinden açılmadı; baoseal volume'unda anahtar ve `current_key_id` (docs/08 › Sır kasası). Kilitliyken metrik ucu 200 döner ve seri kazınır (DZ1 B5 tatbikatı, `bao operator seal`; yeniden başlatmada static seal açar) | 2 dk | kritik |
 | `ModelCatalogDrift` | LiteLLM'e `models.toml` dışında model eklenmiş, uzlaştırıcı sildi (son 15 dk; H18, `model_reconcile_log`); dış model açmak §7.13 kararı ister | — | uyarı |
 | `DanglingReferences` | Başka modüldeki silinmiş kayda işaret eden yetim bağ var (`hisar_dangling_references`, ANAYASA §2 K2); olay tüketicisinin işlerine bak, kök neden bulunmadan elle silme | 30 dk | uyarı |
 | `PostgresConnectionsHigh` | Bağlantı > azami değerin %80'i | 5 dk | uyarı |
@@ -667,11 +673,12 @@ indirir: debug | info | warn | error (panic → error; log, information, notice 
 | `PostgresErrorBurst` | Postgres'te 5 dk'da 50+ `error` satırı (`ERROR`, `FATAL`, `PANIC`): parola reddi dalgası (kasa döndürmesi), yetki reddi (rol / göç), kısıt ihlali yağmuru. Eşik olağan hatanın (yerel ölçüm 2026-11-22: 5 dk'da en çok 25) iki katı (DZ1 B4) | — | uyarı |
 | `LoginFailureSpike` | Keycloak `LOGIN_ERROR` 5 dk'da 20+ | — | uyarı |
 | `OperatorLoginFailure` | Operatör realm'inde (`hisar-ops`) 10 dk'da 3+ başarısız giriş (`LOGIN_ERROR`, `CODE_TO_TOKEN_ERROR`); konsol internete açık (ADR-035) | — | kritik |
-| `KeycloakAdminEventOutsideFlow` | Yapı değişikliği (realm, istemci, akış, rol, grup üyeliği, anonim istemci kaydı, kaba kuvvet kilidi kaldırma, impersonation, parola sıfırlama, kullanıcı silme; Z11/Y9, 3. tur Y3) | anında | kritik |
+| `KeycloakAdminEventOutsideFlow` | Yapı değişikliği (realm, istemci, akış, rol, grup üyeliği, anonim istemci kaydı, kaba kuvvet kilidi kaldırma, impersonation, parola sıfırlama, kullanıcı silme; Z11/Y9, 3. tur Y3). Kurum realm'lerinde (`t-*`) portalın olağan işlemleri (rol eşleme, grup üyeliği, kurum rolü) hariç (DZ1 B5) | anında | kritik |
+| `KeycloakTenantRoleMappingBurst` | Bir kurum realm'inde 10 dk'da 30'dan fazla rol eşleme / grup üyeliği / kurum rolü olayı (yukarıdaki muafiyetin karşılığı: portal-client anahtarı çalınırsa sessiz kalmasın; yerel ölçümde realm başına en çok 8) | 10 dk | uyarı |
 | `LiteLLMAuthFailureSpike` | Model geçidinde 5 dk'da 100+ geçersiz anahtarlı istek (anahtar tahmini); tek tük 401 `ErrorLogBurst`'e girmez (Alloy `warn`) | 5 dk | uyarı |
 | `GuardModelUnavailable` | Anlamsal koruma modeli 10 dk'da 5+ kez yanıt vermedi: istekler anlamsal korumasız geçiyor (desen katmanı sürer; AK K2) | 10 dk | uyarı |
 | `KeycloakMasterAdminActivity` | Önyükleme yöneticisinden (master realm) diğer her yönetim işlemi — operatör hesabı açma dahil; portalın akış istisnaları yalnızca `hisar` realm'indeki servis hesaplarına tanınır | 10 dk | uyarı |
-| `KeycloakUserUpdateBurst` | Portal servis hesabıyla 10 dk'da 5'ten fazla kullanıcı güncellemesi (e-posta değiştirip parola sıfırlatma girişimi) | 10 dk | uyarı |
+| `KeycloakUserUpdateBurst` | Bir realm'de (kurum realm'leri `t-*` ve `hisar`, realm başına) 10 dk'da 5'ten fazla kullanıcı güncellemesi (e-posta değiştirip parola sıfırlatma girişimi) | 10 dk | uyarı |
 
 Grafana ve operatör konsolu erişimi: `hisar-ops` realm'inde `platform-operator` rolü (`make kc-operator
 email=…`; geçici parola bir kez gösterilir, ilk girişte parola değişimi + TOTP kurulumu). Yalnızca şablon kataloğu

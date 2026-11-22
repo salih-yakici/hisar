@@ -71,6 +71,45 @@ tests:
               description: "Model çağrısı dışındaki isteklerin %5'i 1 saniyeden uzun sürüyor."
               runbook: docs/08-dagitim.md#izleme-adr-016
 
+  # --- OpenBaoSealed (DZ1 B5): kilitli kasa kazınmaya devam eder (tatbikatta ölçüldü), 2 dk sürünce alarm; açılınca yok
+  - interval: 1m
+    input_series:
+      - series: 'vault_core_unsealed{job="openbao", service="openbao", instance="openbao:8200"}'
+        values: "1 0 0 0 0 1 1 1 1"
+      - series: 'up{job="openbao", service="openbao", instance="openbao:8200"}'
+        values: "1x8"
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: OpenBaoSealed
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: OpenBaoSealed
+        exp_alerts:
+          - exp_labels: {severity: critical, job: openbao, service: openbao, instance: "openbao:8200"}
+            exp_annotations:
+              summary: "Sır kasası kilitli"
+              description: "Kilit kendiliğinden açılmadı: baoseal volume'unda anahtar var mı, current_key_id değişti mi (docs/08 › Sır kasası)."
+      - eval_time: 8m
+        alertname: OpenBaoSealed
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: OpenBaoDown
+        exp_alerts: []
+
+  # --- OpenBaoDown: kazınamıyor, 2 dk
+  - interval: 1m
+    input_series:
+      - series: 'up{job="openbao", service="openbao", instance="openbao:8200"}'
+        values: "1 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: OpenBaoDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: openbao, service: openbao, instance: "openbao:8200"}
+            exp_annotations:
+              summary: "Sır kasasına (OpenBao) ulaşılamıyor"
+              description: "Servisler yeni sır / veritabanı kirası alamaz; açık bağlantılar kira süresince çalışır. make bao-status, Loki'de openbao logları."
+
   # --- PostgresConnectionsHigh
   - interval: 1m
     input_series:

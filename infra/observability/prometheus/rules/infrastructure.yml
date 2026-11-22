@@ -9,6 +9,8 @@ groups:
           summary: "Sır kasasına (OpenBao) ulaşılamıyor"
           description: "Servisler yeni sır / veritabanı kirası alamaz; açık bağlantılar kira süresince çalışır. make bao-status, Loki'de openbao logları."
 
+      # DZ1 B5 tatbikatı (2026-11-22, bao operator seal): kilitliyken /v1/sys/metrics 200 döner, up == 1 ve
+      # vault_core_unsealed 0 olarak kazınır; static seal yeniden başlatmada kendiliğinden açar. Kural bu yüzden yeterli.
       - alert: OpenBaoSealed
         expr: vault_core_unsealed{job="openbao"} == 0
         for: 2m

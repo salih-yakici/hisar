@@ -19,6 +19,20 @@ import urllib.request
 
 LOKI = os.environ.get("LOKI_URL", "http://127.0.0.1:3100")
 WAIT_SECONDS = 240
+RUN = time.strftime("%H%M%S")
+TENANT, BURST = f"t-alarm-{RUN}", f"t-alarm-burst-{RUN}"      # kurum realm'i biçimi (t-*), koşuya özgü
+KEYCLOAK = {"service": "keycloak", "level": "info"}
+
+
+def keycloak(op: str, realm: str, rtype: str, rpath: str) -> str:
+    """Keycloak jboss-logging yönetim olayı (JSON konsol; ileti canlıdaki biçimde, clientId istemcinin iç kimliği)."""
+    message = (f'operationType="{op}", realmId="00000000-0000-0000-0000-000000000000", realmName="{realm}", '
+               f'clientId="11111111-1111-1111-1111-111111111111", userId="22222222-2222-2222-2222-222222222222", '
+               f'ipAddress="172.30.240.5", resourceType="{rtype}", resourcePath="{rpath}"')
+    return json.dumps({"loggerName": "org.keycloak.events", "level": "INFO", "message": message})
+
+
+ROLE_PATH = f"users/{RUN}/role-mappings/clients/portal"
 
 
 def postgres(i: int) -> str:
@@ -28,14 +42,36 @@ def postgres(i: int) -> str:
 # Her durum: (ad, akış etiketleri, satırlar, beklenen alarmlar, olmaması gereken alarmlar). Alarm: etiket alt kümesi.
 CASES: list[tuple[str, dict, list[str], list[dict], list[dict]]] = [
     ("ErrorLogBurst: bir serviste 25 hata satırı",
-     {"service": "alarm-test", "level": "error"},
+     {"service": f"alarm-test-{RUN}", "level": "error"},
      [json.dumps({"level": "error", "event": f"alarm.test {i}"}) for i in range(25)],
-     [{"alertname": "ErrorLogBurst", "service": "alarm-test"}], []),
+     [{"alertname": "ErrorLogBurst", "service": f"alarm-test-{RUN}"}], []),
     ("PostgresErrorBurst: 60 Postgres hatası; ErrorLogBurst'e girmez",
      {"service": "postgres", "level": "error"},
      [postgres(i) for i in range(60)],
      [{"alertname": "PostgresErrorBurst"}],
      [{"alertname": "ErrorLogBurst", "service": "postgres"}]),
+    # DZ1 B5: Keycloak yönetim olayları
+    ("KeycloakAdminEventOutsideFlow: kurum realm'inde yapı değişikliği alarm üretir",
+     KEYCLOAK, [keycloak("CREATE", TENANT, "CLIENT", f"clients/{RUN}")],
+     [{"alertname": "KeycloakAdminEventOutsideFlow", "realm": TENANT, "rtype": "CLIENT"}], []),
+    ("KeycloakAdminEventOutsideFlow: kurum realm'inde portalın olağan işlemleri alarm üretmez",
+     KEYCLOAK, [keycloak("CREATE", TENANT, "CLIENT_ROLE_MAPPING", ROLE_PATH),
+                keycloak("CREATE", TENANT, "GROUP_MEMBERSHIP", f"users/{RUN}/groups/g1"),
+                keycloak("UPDATE", TENANT, "CLIENT_ROLE", f"clients/portal/roles/kurum-rolu-{RUN}")],
+     [], [{"alertname": "KeycloakAdminEventOutsideFlow", "realm": TENANT, "rtype": rtype}
+          for rtype in ("CLIENT_ROLE_MAPPING", "GROUP_MEMBERSHIP", "CLIENT_ROLE")]),
+    ("KeycloakAdminEventOutsideFlow: kurum realm'i dışında rol eşleme yine alarm üretir",
+     KEYCLOAK, [keycloak("CREATE", "hisar", "CLIENT_ROLE_MAPPING", ROLE_PATH)],
+     [{"alertname": "KeycloakAdminEventOutsideFlow", "realm": "hisar", "rtype": "CLIENT_ROLE_MAPPING",
+       "rpath": ROLE_PATH}], []),
+    ("KeycloakTenantRoleMappingBurst: kurum realm'inde 10 dakikada 31 rol eşlemesi",
+     KEYCLOAK, [keycloak("CREATE", BURST, "CLIENT_ROLE_MAPPING", f"users/{RUN}-{i}/role-mappings/clients/portal")
+                for i in range(31)],
+     [{"alertname": "KeycloakTenantRoleMappingBurst", "realm": BURST}],
+     [{"alertname": "KeycloakAdminEventOutsideFlow", "realm": BURST}]),
+    ("KeycloakUserUpdateBurst: kurum realm'inde 10 dakikada 6 kullanıcı güncellemesi",
+     KEYCLOAK, [keycloak("UPDATE", TENANT, "USER", f"users/{RUN}-{i}") for i in range(6)],
+     [{"alertname": "KeycloakUserUpdateBurst", "realm": TENANT}], []),
 ]
 
 
