@@ -6,7 +6,8 @@
 Süreç → modül kümesi elle yazılmaz: sürecin giriş noktasından birinci taraf import grafiği (apps, modules, hisar_core)
 yürünür; ulaşılan dosyalar içinde bir modülün veritabanı kullanan veri katmanı (`modules/<m>/adapters|workflows`,
 sqlalchemy / psycopg / LangGraph Postgres) ya da o modülün tablosuna yazılmış SQL varsa süreç o modülü kullanır. Tablo
-sahipliği ANAYASA §2'den (tests/test_modules.py ile aynı kaynak). Modül rolü `hisar_m_<modül>` (NOLOGIN, NOBYPASSRLS)
+sahipliği ANAYASA §2'den (tests/test_modules.py ile aynı kaynak). Her sürecin kalıcı giriş rolü `hisar_svc_<süreç>` (SR)
+yalnızca bu modül rollerinin üyesidir; parolasını kasa döndürür. Modül rolü `hisar_m_<modül>` (NOLOGIN, NOBYPASSRLS)
 kendi tablolarında `hisar_app`'in bugünkü yetkilerinin aynısını alır (sütun düzeyindeki dahil); `hisar_m_core` her
 sürecin ortak tabanıdır: paylaşılan çekirdeğin bildirilmiş tabloları (kısıt okuyucusu), `hisar_app`'in yürütebildiği
 işlevler ve DBOS şeması. RLS ve `app.tenant_id` aynen.
@@ -114,7 +115,48 @@ def role(module: str) -> str:
     return f"hisar_m_{module}"
 
 
-def render_sql(owners: dict[str, str]) -> str:
+SERVICE_PREFIX = "hisar_svc_"
+
+
+def service_role(process: str) -> str:
+    """Sürecin kalıcı giriş rolü (SR): parolasını kasa döndürür (`database/static-roles/<süreç>`)."""
+    return SERVICE_PREFIX + process.replace("-", "_")
+
+
+def load_processes(path: Path = ROLES_FILE) -> dict[str, list[str]]:
+    import tomllib
+    return tomllib.loads(path.read_text(encoding="utf-8"))["processes"]
+
+
+def render_service_sql(processes: dict[str, list[str]]) -> list[str]:
+    """Süreç başına giriş rolü: yalnızca ortak taban + kendi modül rolleri, RLS'i atlayamaz; kasanın yönetim rolü
+    parolasını değiştirebilir (ADMIN), yetkilerini kullanamaz. Tablodan çıkan sürecin rolü düşer. Parolasız açılır:
+    kasa sabit rolü yazınca hemen döndürür."""
+    out = ["DO $$", "DECLARE m text; BEGIN"]
+    for process, modules in processes.items():
+        name = service_role(process)
+        wanted = [role(x) for x in [CORE, *modules]]
+        out += [f"  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{name}') THEN",
+                f"    CREATE ROLE {name} LOGIN NOBYPASSRLS;",
+                "  END IF;",
+                f"  ALTER ROLE {name} LOGIN INHERIT NOBYPASSRLS NOSUPERUSER NOCREATEDB NOCREATEROLE;",
+                "  FOR m IN SELECT g.rolname FROM pg_auth_members a JOIN pg_roles g ON g.oid = a.roleid",
+                f"           JOIN pg_roles u ON u.oid = a.member WHERE u.rolname = '{name}'",
+                f"             AND g.rolname <> ALL (ARRAY[{', '.join(repr(x) for x in wanted)}]) LOOP",
+                f"    EXECUTE format('REVOKE %I FROM {name}', m);",
+                "  END LOOP;",
+                f"  GRANT {', '.join(wanted)} TO {name};",
+                f"  GRANT {name} TO {VAULT_ROLE} WITH ADMIN TRUE, INHERIT FALSE, SET FALSE;"]
+    names = ", ".join(repr(service_role(p)) for p in processes)
+    out += ["  FOR m IN SELECT rolname FROM pg_roles",
+            f"           WHERE starts_with(rolname, '{SERVICE_PREFIX}') AND rolname <> ALL (ARRAY[{names}]) LOOP",
+            "    EXECUTE format('DROP ROLE %I', m);",
+            "  END LOOP;",
+            "END $$;"]
+    return out
+
+
+def render_sql(owners: dict[str, str], processes: dict[str, list[str]] | None = None) -> str:
     """Yeniden uygulanabilir: rol yoksa kurar, modül rolünün yetkilerini sıfırlayıp hisar_app'ten yeniden kopyalar."""
     modules = sorted(set(owners.values()))
     core_tables = sorted({t for _, t in CORE_TABLE_ACCESS})
@@ -183,6 +225,8 @@ def render_sql(owners: dict[str, str]) -> str:
            f"    EXECUTE 'GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA dbos TO {role(CORE)}';",
            "  END IF;",
            "END $$;",
+           "-- Süreçlerin kalıcı giriş rolleri (SR)",
+           *render_service_sql(load_processes() if processes is None else processes),
            "COMMIT;"]
     return "\n".join(out) + "\n"
 

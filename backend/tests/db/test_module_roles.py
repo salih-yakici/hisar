@@ -120,3 +120,47 @@ def test_tenants_guard_applies_to_temporary_users(superuser, migrated):
     finally:
         superuser.execute("DELETE FROM tenants WHERE id = %s", (tid,))
         superuser.execute('DROP ROLE IF EXISTS "v-test-guard"')
+
+
+def test_service_roles_follow_db_roles_toml(superuser, migrated):
+    """SR: süreç başına kalıcı giriş rolü yalnızca ortak taban + kendi modül rollerinin üyesi, RLS'e tabi; kasanın
+    yönetim rolü parolasını değiştirebilir ama verisini okuyamaz. Tablodan çıkan sürecin rolü düşer, fazla üyelik
+    geri alınır."""
+    from sqlalchemy import make_url
+
+    from scripts.db_roles import load_processes, service_role
+
+    processes = load_processes()
+    for process, modules in processes.items():
+        name = service_role(process)
+        login, bypass = superuser.execute("SELECT rolcanlogin, rolbypassrls FROM pg_roles WHERE rolname = %s",
+                                          (name,)).fetchone()
+        assert (login, bypass) == (True, False), process
+        member_of = {r for (r,) in superuser.execute(
+            "SELECT g.rolname FROM pg_auth_members a JOIN pg_roles g ON g.oid = a.roleid "
+            "JOIN pg_roles u ON u.oid = a.member WHERE u.rolname = %s", (name,)).fetchall()}
+        assert member_of == {role(m) for m in [CORE, *modules]}, process
+
+    def as_user(user: str, password: str) -> str:
+        url = make_url(_url(migrated, "hisar")).set(drivername="postgresql", username=user, password=password)
+        return url.render_as_string(hide_password=False)
+
+    rag = service_role("rag-service")
+    superuser.execute("ALTER ROLE hisar_vault PASSWORD 'kasa-deneme'")
+    with psycopg.connect(as_user("hisar_vault", "kasa-deneme"), autocommit=True) as vault:
+        vault.execute(f"ALTER ROLE {rag} WITH PASSWORD 'donen-1'")              # kasanın döndürme ifadesi
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            vault.execute(f"SET ROLE {rag}")
+    with psycopg.connect(as_user(rag, "donen-1"), autocommit=True) as user:
+        assert user.execute("SELECT count(*) FROM collections").fetchone()[0] == 0     # RLS: kurum bağlamı yok
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            user.execute("SELECT count(*) FROM conversations")
+        with psycopg.connect(as_user("hisar_vault", "kasa-deneme"), autocommit=True) as vault:
+            vault.execute(f"ALTER ROLE {rag} WITH PASSWORD 'donen-2'")
+        assert user.execute("SELECT 1").fetchone()[0] == 1                 # döndürme açık bağlantıyı düşürmez
+
+    superuser.execute("CREATE ROLE hisar_svc_eski LOGIN")
+    superuser.execute(f"GRANT hisar_m_conversations TO {rag}")
+    superuser.execute(render_sql(table_owners(), processes))
+    assert superuser.execute("SELECT count(*) FROM pg_roles WHERE rolname = 'hisar_svc_eski'").fetchone()[0] == 0
+    assert not superuser.execute("SELECT pg_has_role(%s, 'hisar_m_conversations', 'MEMBER')", (rag,)).fetchone()[0]
