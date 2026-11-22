@@ -1,5 +1,9 @@
-"""Kapı kaydı denetimi (.github/scripts/tl_approval.py, ANAYASA §10, TB5.5): onay satırı biçimi ve yazım muafiyeti."""
+"""Kapı kaydı denetimi (.github/scripts/tl_approval.py, ANAYASA §10, TB5.5, ADR-093): onay satırı biçimi, yazım
+muafiyeti ve denetmen kaydı (kayıt, karar, plan SHA'sı; gerçek git deposu tmp_path'te)."""
 import importlib.util
+import subprocess
+
+import pytest
 
 from hisar_core.config import INFRA_DIR
 
@@ -26,3 +30,132 @@ def test_typo_exemption_only_for_domain_docs():
     assert tl_approval.problem(typo, ["docs/ANAYASA.md"])
     assert tl_approval.problem(typo, ["docs/planlar/TB.md"])
     assert tl_approval.problem(typo, [])
+
+
+# --- Denetmen kaydı (ADR-093): gerçek git deposu tmp_path'te --------------------------------------------------------
+PLAN = "docs/planlar/X.md"
+REC = "docs/denetim/2026-11-22-x-tasarim.md"
+APPROVAL_LINE = 'TL onayı: 2026-11-22 — "uygundur"'
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def commit(repo, files: dict[str, str], message: str) -> str:
+    for path, text in files.items():
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text(text)
+    git("add", "-A")
+    git("commit", "-q", "--allow-empty", "-m", message)
+    return git("rev-parse", "HEAD")
+
+
+def record(plan_sha: str, decision: str = "**UYGUN**", style: str = "dash") -> str:
+    version = (f"PLAN SÜRÜMÜ: `{plan_sha}` — `{PLAN}`. Planı okudum." if style == "dash"
+               else f"PLAN SÜRÜMÜ: `{PLAN}` @ {plan_sha}. Commit iletisinde onay var.")
+    return f"# Tasarım kapısı\n\n{version}\n\nKARAR: {decision}\n\nÖZET: …\n"
+
+
+def code_message(ref: str) -> str:
+    return f"X adım 1: kod\n\n{APPROVAL_LINE}\nDenetim: {ref}\n"
+
+
+@pytest.fixture
+def repo(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    git("init", "-q", "-b", "main")
+    git("config", "user.email", "t@example.com")
+    git("config", "user.name", "t")
+    git("config", "commit.gpgsign", "false")
+    base = commit(tmp_path, {"README.md": "x\n"}, "taban")
+    plan = commit(tmp_path, {PLAN: "plan\n"}, f"X planı\n\n{APPROVAL_LINE}")
+    return tmp_path, base, plan
+
+
+def code_commit(path, plan_sha: str, rec: str, ref: str | None = None) -> tuple[str, str]:
+    message = code_message(ref or f"{REC} @ {plan_sha}")
+    sha = commit(path, {REC: rec, "backend/a.py": "x = 1\n"}, message)
+    return message, sha
+
+
+def test_record_scope_covers_code_and_domain_docs_only():
+    for path in ["backend/a.py", "frontend/src/a.ts", "infra/compose.yml", "catalog/t.yaml", "evals/x.py",
+                 ".github/workflows/ci.yml", "docs/08-dagitim.md"]:
+        assert tl_approval.needs_record([path]), path
+    for path in ["docs/ANAYASA.md", "docs/adr/README.md", "docs/planlar/X.md", "docs/denetim/r.md", "CLAUDE.md",
+                 ".claude/agents/backend.md"]:
+        assert not tl_approval.needs_record([path]), path
+
+
+def test_record_accepted_for_approved_unchanged_plan(repo):
+    path, _, plan = repo
+    for style in ("dash", "at"):                                        # iki PLAN SÜRÜMÜ biçimi
+        message, sha = code_commit(path, plan, record(plan, style=style))
+        assert tl_approval.problem(message, ["backend/a.py"], sha) is None
+        message, sha = code_commit(path, plan, record(plan, style=style), ref=f"{REC} @ {plan[:7]}")   # 7 hex önek
+        assert tl_approval.problem(message, ["backend/a.py"], sha) is None
+
+
+def test_record_decision_must_be_plain_uygun(repo):
+    path, _, plan = repo
+    for decision in ("UYGUN", "**UYGUN.** Şart yok.", "UYGUN — gerekçe"):
+        message, sha = code_commit(path, plan, record(plan, decision))
+        assert tl_approval.problem(message, ["backend/a.py"], sha) is None, decision
+    for decision in ("**ŞARTLI UYGUN.**", "ŞARTLI UYGUN", "UYGUN DEĞİL", "**UYGUN DEĞİL**"):
+        message, sha = code_commit(path, plan, record(plan, decision))
+        assert "KARAR" in tl_approval.problem(message, ["backend/a.py"], sha), decision
+
+
+def test_record_line_required_unless_exempt(repo):
+    path, _, plan = repo
+    no_record = f"X: kod\n\n{APPROVAL_LINE}\n"
+    sha = commit(path, {"backend/a.py": "y = 1\n"}, no_record)
+    assert "Denetim:" in tl_approval.problem(no_record, ["backend/a.py"], sha)
+    assert tl_approval.problem(no_record, ["backend/a.py"], None) is None                  # başlangıçtan önceki commit
+    assert tl_approval.problem(no_record, ["docs/ANAYASA.md", "docs/adr/README.md", "CLAUDE.md", ".claude/x.md",
+                                           PLAN, REC], sha) is None                       # (i) yönetişim belgeleri
+    urgent = no_record + "Acil: portal yanıt vermiyor\n"
+    assert tl_approval.problem(urgent, ["backend/a.py"], sha) is None                      # (ii) acil
+    typo = "docs: yazım\n\nKapı muafı: yazım"
+    assert tl_approval.problem(typo, ["docs/08-dagitim.md"], sha) is None                  # (iii) yazım
+    assert tl_approval.problem(typo + f"\n{APPROVAL_LINE}", ["docs/08-dagitim.md"], sha) is None
+
+
+def test_record_sha_must_be_in_record_and_long_enough(repo):
+    path, base, plan = repo
+    message, sha = code_commit(path, plan, record(plan), ref=f"{REC} @ {base}")           # kayıtta başka SHA
+    assert "PLAN SÜRÜMÜ satırında yok" in tl_approval.problem(message, ["backend/a.py"], sha)
+    message, sha = code_commit(path, plan, record(plan), ref=f"{REC} @ {plan[:6]}")       # 6 hex
+    assert "en az 7 hex" in tl_approval.problem(message, ["backend/a.py"], sha)
+    message, sha = code_commit(path, plan, record(plan), ref=f"docs/denetim/yok.md @ {plan}")
+    assert "kayıt bu commit'te yok" in tl_approval.problem(message, ["backend/a.py"], sha)
+
+
+def test_record_sha_must_be_ancestor(repo):
+    path, _, plan = repo
+    git("checkout", "-q", "-b", "side")
+    side = commit(path, {PLAN: "yan dal planı\n"}, f"yan plan\n\n{APPROVAL_LINE}")
+    git("checkout", "-q", "main")
+    message, sha = code_commit(path, side, record(side))
+    assert "atası değil" in tl_approval.problem(message, ["backend/a.py"], sha)
+
+
+def test_record_falls_when_plan_changed(repo):
+    path, _, plan = repo
+    commit(path, {PLAN: "plan, değişti\n"}, f"plan sürüm 2\n\n{APPROVAL_LINE}")
+    message, sha = code_commit(path, plan, record(plan))
+    assert "karar düştü" in tl_approval.problem(message, ["backend/a.py"], sha)
+
+
+def test_main_checks_records_only_after_start(repo, capsys):
+    path, base, plan = repo
+    old = commit(path, {"backend/a.py": "eski = 1\n"}, f"eski kod\n\n{APPROVAL_LINE}")      # kayıtsız, başlangıçta
+    commit(path, {"backend/a.py": "yeni = 1\n"}, f"yeni kod\n\n{APPROVAL_LINE}")          # kayıtsız, sonra
+    assert tl_approval.main(base, "HEAD", start=old) == 1
+    assert "1 sorunlu" in capsys.readouterr().out
+    git("reset", "-q", "--hard", old)
+    code_commit(path, plan, record(plan))
+    assert tl_approval.main(base, "HEAD", start=old) == 0
+    with pytest.raises(subprocess.CalledProcessError):                                   # başlangıç yoksa sessiz geçmez
+        tl_approval.main(base, "HEAD", start="0" * 40)
