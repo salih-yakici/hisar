@@ -13,18 +13,16 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { ChartCard } from "@/features/analytics/components/kit/chart-card"
-import { Donut } from "@/features/analytics/components/kit/donut"
 import { InsightCards, type Insight } from "@/features/analytics/components/kit/insight-cards"
 import { KpiTile } from "@/features/analytics/components/kit/kpi-tile"
 import { TopicBlocks } from "@/features/analytics/components/kit/topic-blocks"
-import { ActivityGrid, ChannelChart, peakOf } from "@/features/analytics/components/overview/charts"
+import { ActivityGrid, peakOf } from "@/features/analytics/components/overview/charts"
 import { QualityRing } from "@/features/analytics/components/quality-ring"
 import { QualityVsFeedbackChart } from "@/features/analytics/components/quality-vs-feedback-chart"
 import { QuestionTopics } from "@/features/analytics/components/question-topics"
 import { HealthHeatmap } from "@/features/analytics/components/health-heatmap"
-import type { OutcomeKind } from "@/features/analytics/components/tenant-view"
 import { usePatterns } from "@/features/analytics/hooks/use-patterns"
-import { CHANNEL_COLORS, assistantInsights, channelRows, channelTakeaway } from "@/features/analytics/overview"
+import { assistantInsights, channelRows, channelTakeaway } from "@/features/analytics/overview"
 import { rangeFor } from "@/features/analytics/range"
 import type { RangeKey } from "@/features/analytics/range"
 import { CHANNELS } from "@/features/analytics/runs"
@@ -35,16 +33,10 @@ import { useQuestionInsights } from "@/features/tenant/hooks/use-tenant"
 import { formatNumber, formatPercent } from "@/lib/format"
 import { formatSeconds } from "@/lib/format"
 import { GENERAL_ASSISTANT } from "@/lib/builtin-assistants"
+import { type OutcomeKind, UsageOutcomeRow } from "@/features/analytics/components/kit/usage-outcome-row"
+import { daysBetween } from "@/lib/dates"
 
 const percent = (v: number | null) => (v == null ? "—" : formatPercent(v))
-
-function days(start: string, end: string): string[] {
-  const out: string[] = []
-  for (let d = new Date(`${start}T00:00:00`); d <= new Date(`${end}T00:00:00`); d.setDate(d.getDate() + 1)) {
-    out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)
-  }
-  return out
-}
 
 export function AssistantView({
   slug,
@@ -75,7 +67,7 @@ export function AssistantView({
   const runs = h?.runs ?? 0
   const chatTarget = d.builtin ? (slug === GENERAL_ASSISTANT ? "general" : undefined) : (assistantId ?? undefined)
   const channelLabel = (k: string) => t(CHANNELS[k] ?? k)
-  const channel = p ? channelRows(p, days(start, end)) : null
+  const channel = p ? channelRows(p, daysBetween(start, end)) : null
   const channelTake = channel ? channelTakeaway(channel.keys, channel.rows, channelLabel, t) : null
   const items: Insight[] = assistantInsights(
     {
@@ -159,70 +151,16 @@ export function AssistantView({
         />
       </section>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
-        <ChartCard
-          id="as-channels"
-          title={t("Kullanım nereden geliyor?")}
-          takeaway={channelTake}
-          legend={channel?.keys.map((k) => ({
-            label: channelLabel(k),
-            color: CHANNEL_COLORS[k] ?? "var(--muted-foreground)",
-          }))}
-          footnote={t("Asistan çağrıları; kesik çizgi asistan yayını.")}
-        >
-          {channel && channel.keys.length > 0 ? (
-            <ChannelChart rows={channel.rows} keys={channel.keys} label={channelLabel} events={p?.events ?? []} />
-          ) : (
-            <EmptyState description={t("Bu dönemde asistan çağrısı yok.")} />
-          )}
-        </ChartCard>
-        <ChartCard
-          id="as-outcome"
-          title={t("Sorular nasıl sonuçlandı?")}
-          takeaway={
-            runs
-              ? t("Her 100 sorudan {{n}} tanesi kaynaklı cevap aldı.", {
-                  n: Math.round(((h?.answered ?? 0) / runs) * 100),
-                })
-              : undefined
-          }
-          footnote={t("Bir satıra tıkla: o sonuçtaki çağrılar açılır.")}
-        >
-          {h && runs ? (
-            <Donut
-              label={t("Soru sonuçları")}
-              center={percent(h.answered / runs)}
-              centerLabel={t("cevaplandı")}
-              highlight={h.not_found / runs >= 0.1 ? "not_found" : undefined}
-              slices={[
-                {
-                  key: "answered",
-                  label: t("Cevaplandı"),
-                  value: h.answered,
-                  color: "var(--success)",
-                  onSelect: () => onOutcome("answered"),
-                },
-                {
-                  key: "not_found",
-                  label: t("Kaynak bulunamadı"),
-                  value: h.not_found,
-                  color: "var(--warning)",
-                  onSelect: () => onOutcome("not_found"),
-                },
-                {
-                  key: "error",
-                  label: t("Hata"),
-                  value: h.errors,
-                  color: "var(--destructive)",
-                  onSelect: () => onOutcome("error"),
-                },
-              ]}
-            />
-          ) : (
-            <EmptyState description={t("Bu dönemde asistan çağrısı yok.")} />
-          )}
-        </ChartCard>
-      </div>
+      <UsageOutcomeRow
+        idPrefix="as"
+        channel={channel}
+        channelTake={channelTake}
+        channelLabel={channelLabel}
+        events={p?.events ?? []}
+        outcome={h ? { runs, answered: h.answered, notFound: h.not_found, errors: h.errors } : null}
+        outcomeFootnote={t("Bir satıra tıkla: o sonuçtaki çağrılar açılır.")}
+        onOutcome={onOutcome}
+      />
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <QualityRing

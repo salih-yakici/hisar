@@ -137,7 +137,9 @@ yanında tek cümle ve tek eylem; arama sonucu boşken görsel yok.
 **Boş durumlar** üç parçalı: tek cümle açıklama, birincil eylem, isteğe bağlı ikincil bağlantı.
 **Formlar** tek sütun; etiket üstte, yardım altta, hata hemen altta. Çok alanlı akış modala konmaz.
 **Kod ve anahtarlar** mono, ikincil yüzeyde, kopyala düğmesiyle. **Grafikler** recharts; renkler
-yalnızca `--chart-*`, eksenler `muted-foreground`, ızgara `border`.
+yalnızca `--chart-*`, eksenler `muted-foreground`, ızgara `border`. Tek tema dosyası
+`features/analytics/chart-theme.ts` (`AXIS_TICK`, `GRID`, `TOOLTIP_STYLE`, `CHART_PALETTE`); grafik bileşenleri değeri
+yeniden yazmaz.
 
 ## Yapılmayacaklar
 

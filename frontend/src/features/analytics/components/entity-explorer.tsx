@@ -11,6 +11,7 @@ import { dateFormat, formatPercent } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { formatCompact } from "../metrics"
 import type { NamedUsage, UsageDay } from "../types"
+import { TOOLTIP_STYLE } from "@/features/analytics/chart-theme"
 
 export type ExplorerTab = "assistants" | "keys" | "models"
 
@@ -218,12 +219,7 @@ function EntityDetail({
             <Tooltip
               labelFormatter={(d) => short.format(new Date(`${String(d)}T00:00:00`))}
               formatter={(v) => [formatCompact(Number(v)), t("İstek")]}
-              contentStyle={{
-                background: "var(--popover)",
-                border: "1px solid var(--border)",
-                borderRadius: 8,
-                fontSize: 12,
-              }}
+              contentStyle={TOOLTIP_STYLE}
             />
             <Area
               type="monotone"

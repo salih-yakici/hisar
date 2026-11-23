@@ -16,19 +16,18 @@ import { useMonthUsage, usePatterns } from "../hooks/use-patterns"
 import { useUsage } from "../hooks/use-usage"
 import { useUsersUsage } from "../hooks/use-user-usage"
 import { CHANNELS } from "../runs"
-import { CHANNEL_COLORS, channelRows, channelTakeaway, monthBurn, outcomes, overviewInsights } from "../overview"
+import { channelRows, channelTakeaway, monthBurn, outcomes, overviewInsights } from "../overview"
 import { rangeFor, type RangeKey } from "../range"
 import { ChartCard } from "./kit/chart-card"
-import { Donut } from "./kit/donut"
 import { InsightCards, type Insight } from "./kit/insight-cards"
 import { KpiTile } from "./kit/kpi-tile"
 import { RankBars } from "./kit/rank-bars"
 import { TopicBlocks } from "./kit/topic-blocks"
-import { ActivityGrid, BurnChart, ChannelChart, peakOf } from "./overview/charts"
+import { ActivityGrid, BurnChart, peakOf } from "./overview/charts"
 import { daysBetween } from "@/lib/dates"
 import { BUDGET_WARN } from "@/lib/health-thresholds"
+import { type OutcomeKind, UsageOutcomeRow } from "./kit/usage-outcome-row"
 
-export type OutcomeKind = "answered" | "not_found" | "error"
 type Metric = "use" | "answered" | "satisfaction"
 
 const percent = (v: number | null) => (v == null ? "—" : formatPercent(v))
@@ -165,69 +164,16 @@ export function TenantView({
         />
       </section>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
-        <ChartCard
-          id="ov-channels"
-          title={t("Kullanım nereden geliyor?")}
-          takeaway={channelTake}
-          legend={channel?.keys.map((k) => ({
-            label: channelLabel(k),
-            color: CHANNEL_COLORS[k] ?? "var(--muted-foreground)",
-          }))}
-          footnote={t("Asistan çağrıları; kesik çizgi asistan yayını.")}
-        >
-          {channel && channel.keys.length > 0 ? (
-            <ChannelChart rows={channel.rows} keys={channel.keys} label={channelLabel} events={p?.events ?? []} />
-          ) : (
-            <EmptyState description={t("Bu dönemde asistan çağrısı yok.")} />
-          )}
-        </ChartCard>
-
-        <ChartCard
-          id="ov-outcome"
-          title={t("Sorular nasıl sonuçlandı?")}
-          takeaway={
-            o.runs
-              ? t("Her 100 sorudan {{n}} tanesi kaynaklı cevap aldı.", { n: Math.round((o.answered / o.runs) * 100) })
-              : undefined
-          }
-          footnote={t("Bir satıra tıkla: o sonuçtaki soruların konuları ve asistanları açılır.")}
-        >
-          {o.runs ? (
-            <Donut
-              label={t("Soru sonuçları")}
-              center={percent(o.answered / o.runs)}
-              centerLabel={t("cevaplandı")}
-              highlight={o.notFound / o.runs >= 0.1 ? "not_found" : undefined}
-              slices={[
-                {
-                  key: "answered",
-                  label: t("Cevaplandı"),
-                  value: o.answered,
-                  color: "var(--success)",
-                  onSelect: () => onOutcome("answered"),
-                },
-                {
-                  key: "not_found",
-                  label: t("Kaynak bulunamadı"),
-                  value: o.notFound,
-                  color: "var(--warning)",
-                  onSelect: () => onOutcome("not_found"),
-                },
-                {
-                  key: "error",
-                  label: t("Hata"),
-                  value: o.errors,
-                  color: "var(--destructive)",
-                  onSelect: () => onOutcome("error"),
-                },
-              ]}
-            />
-          ) : (
-            <EmptyState description={t("Bu dönemde asistan çağrısı yok.")} />
-          )}
-        </ChartCard>
-      </div>
+      <UsageOutcomeRow
+        idPrefix="ov"
+        channel={channel}
+        channelTake={channelTake}
+        channelLabel={channelLabel}
+        events={p?.events ?? []}
+        outcome={o}
+        outcomeFootnote={t("Bir satıra tıkla: o sonuçtaki soruların konuları ve asistanları açılır.")}
+        onOutcome={onOutcome}
+      />
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <ChartCard

@@ -16,6 +16,7 @@ import { dateFormat, formatPercent } from "@/lib/format"
 import { daysBetween } from "@/lib/dates"
 import { bucketKey } from "@/lib/series"
 import type { AssistantInsights } from "../api"
+import { AXIS_TICK, GRID, TOOLTIP_STYLE } from "@/features/analytics/chart-theme"
 
 const pct = (v: number) => formatPercent(v)
 
@@ -115,39 +116,28 @@ export function QualityVsFeedbackChart({ insights }: { insights: AssistantInsigh
         >
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={data} margin={{ top: 4, right: 0, left: -12, bottom: 0 }}>
-              <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+              <CartesianGrid {...GRID} />
               <XAxis
                 dataKey="day"
                 tickFormatter={(d: string) => short.format(new Date(`${d}T00:00:00`))}
-                tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+                tick={AXIS_TICK}
                 axisLine={false}
                 tickLine={false}
                 minTickGap={16}
               />
-              <YAxis
-                yAxisId="count"
-                allowDecimals={false}
-                tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
-                axisLine={false}
-                tickLine={false}
-              />
+              <YAxis yAxisId="count" allowDecimals={false} tick={AXIS_TICK} axisLine={false} tickLine={false} />
               <YAxis
                 yAxisId="pct"
                 orientation="right"
                 domain={[0, 100]}
                 tickFormatter={(v: number) => `%${v}`}
-                tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+                tick={AXIS_TICK}
                 axisLine={false}
                 tickLine={false}
               />
               <Tooltip
                 labelFormatter={(d) => t("{{day}} haftası", { day: short.format(new Date(`${String(d)}T00:00:00`)) })}
-                contentStyle={{
-                  background: "var(--popover)",
-                  border: "1px solid var(--border)",
-                  borderRadius: 8,
-                  fontSize: 12,
-                }}
+                contentStyle={TOOLTIP_STYLE}
               />
               <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
               <Bar

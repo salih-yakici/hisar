@@ -19,8 +19,7 @@ import { formatCompact } from "../../metrics"
 import { CHANNEL_COLORS } from "../../overview"
 import type { UsagePatterns } from "../../types"
 import { ChartTooltip } from "../chart-tooltip"
-
-const AXIS = { fill: "var(--muted-foreground)", fontSize: 12 }
+import { AXIS_TICK, GRID } from "@/features/analytics/chart-theme"
 
 export function ChannelChart({
   rows,
@@ -41,16 +40,16 @@ export function ChannelChart({
       <div className="h-64" role="img" aria-label={t("Günlük asistan çağrısı, kanala göre yığılı alan grafiği")}>
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={rows} margin={{ top: 20, right: 8, left: -16, bottom: 0 }}>
-            <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+            <CartesianGrid {...GRID} />
             <XAxis
               dataKey="day"
               tickFormatter={(d: string) => short.format(new Date(`${d}T00:00:00`))}
-              tick={AXIS}
+              tick={AXIS_TICK}
               axisLine={false}
               tickLine={false}
               minTickGap={28}
             />
-            <YAxis tickFormatter={(v: number) => formatCompact(v)} tick={AXIS} axisLine={false} tickLine={false} />
+            <YAxis tickFormatter={(v: number) => formatCompact(v)} tick={AXIS_TICK} axisLine={false} tickLine={false} />
             <Tooltip content={(p) => <ChartTooltip {...p} />} cursor={{ stroke: "var(--border-strong)" }} />
             {keys.map((k) => (
               <Area
@@ -149,9 +148,15 @@ export function BurnChart({
     >
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 16, right: 12, left: 4, bottom: 0 }}>
-          <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-          <XAxis dataKey="day" tick={AXIS} axisLine={false} tickLine={false} minTickGap={24} />
-          <YAxis tickFormatter={(v: number) => format(v)} tick={AXIS} axisLine={false} tickLine={false} width={64} />
+          <CartesianGrid {...GRID} />
+          <XAxis dataKey="day" tick={AXIS_TICK} axisLine={false} tickLine={false} minTickGap={24} />
+          <YAxis
+            tickFormatter={(v: number) => format(v)}
+            tick={AXIS_TICK}
+            axisLine={false}
+            tickLine={false}
+            width={64}
+          />
           <Tooltip content={(p) => <ChartTooltip {...p} />} />
           {budget != null && budget > 0 && (
             <ReferenceLine

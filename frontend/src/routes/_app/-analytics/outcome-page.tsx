@@ -19,6 +19,7 @@ import { dateFormat, formatNumber, formatPercent } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { can } from "@/lib/permissions"
 import { getRouteApi } from "@tanstack/react-router"
+import { AXIS_TICK, GRID } from "@/features/analytics/chart-theme"
 
 const route = getRouteApi("/_app/analytics_/outcome/$kind")
 
@@ -231,21 +232,16 @@ export function OutcomePage() {
             <div className="h-48" role="img" aria-label={t("Günlük oran grafiği")}>
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={trend} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                  <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+                  <CartesianGrid {...GRID} />
                   <XAxis
                     dataKey="day"
                     tickFormatter={(d: string) => short.format(new Date(`${d}T00:00:00`))}
-                    tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+                    tick={AXIS_TICK}
                     axisLine={false}
                     tickLine={false}
                     minTickGap={24}
                   />
-                  <YAxis
-                    tickFormatter={(v: number) => `%${v}`}
-                    tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
+                  <YAxis tickFormatter={(v: number) => `%${v}`} tick={AXIS_TICK} axisLine={false} tickLine={false} />
                   <Tooltip content={(p) => <ChartTooltip {...p} unit="%" />} />
                   <Line
                     type="monotone"

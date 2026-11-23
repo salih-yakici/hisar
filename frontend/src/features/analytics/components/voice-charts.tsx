@@ -11,6 +11,7 @@ import { LATENCY_TARGET_MS } from "../calls"
 import type { VoiceCallStats } from "../types"
 import { PercentileTip } from "./call-metrics"
 import { ChartTooltip } from "./chart-tooltip"
+import { AXIS_TICK, GRID } from "@/features/analytics/chart-theme"
 
 const pct = (v: number) => formatPercent(v)
 const sec = (ms: number) => numberFormat({ maximumFractionDigits: 2 }).format(ms / 1000)
@@ -132,21 +133,16 @@ export function DailyOutcome({ daily }: { daily: VoiceCallStats["daily"] }) {
     <div className="h-56" role="img" aria-label={t("Günlük çağrı, sonuca göre yığılı çubuklar")}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 4, right: 4, left: -16, bottom: 0 }}>
-          <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+          <CartesianGrid {...GRID} />
           <XAxis
             dataKey="day"
             tickFormatter={(d: string) => short.format(new Date(`${d}T00:00:00`))}
-            tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+            tick={AXIS_TICK}
             axisLine={false}
             tickLine={false}
             minTickGap={24}
           />
-          <YAxis
-            tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
-            axisLine={false}
-            tickLine={false}
-            allowDecimals={false}
-          />
+          <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} allowDecimals={false} />
           <Tooltip content={(p) => <ChartTooltip {...p} />} cursor={{ fill: "var(--muted)", opacity: 0.4 }} />
           <Bar
             dataKey="done"

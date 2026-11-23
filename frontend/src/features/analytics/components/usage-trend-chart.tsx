@@ -7,6 +7,7 @@ import { dateFormat } from "@/lib/format"
 import { formatCompact } from "../metrics"
 import type { UsageDay } from "../types"
 import { ChartTooltip } from "./chart-tooltip"
+import { AXIS_TICK, GRID } from "@/features/analytics/chart-theme"
 
 /** Günlük istek / token eğrisi (DNA › Grafikler: yalnızca --chart-*, eksen muted, ızgara border). */
 export function UsageTrendChart({ daily, title }: { daily: UsageDay[]; title?: string }) {
@@ -48,18 +49,18 @@ export function UsageTrendChart({ daily, title }: { daily: UsageDay[]; title?: s
                 <stop offset="100%" stopColor="var(--chart-1)" stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+            <CartesianGrid {...GRID} />
             <XAxis
               dataKey="day"
               tickFormatter={(d: string) => shortDate.format(new Date(`${d}T00:00:00`))}
-              tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+              tick={AXIS_TICK}
               axisLine={false}
               tickLine={false}
               minTickGap={24}
             />
             <YAxis
               tickFormatter={(v: number) => formatCompact(v)}
-              tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+              tick={AXIS_TICK}
               axisLine={false}
               tickLine={false}
               allowDecimals={false}

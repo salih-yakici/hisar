@@ -3,6 +3,7 @@
  * gerisi "Diğer". */
 import { useTranslation } from "react-i18next"
 import { cn } from "cn"
+import { CHART_PALETTE } from "@/features/analytics/chart-theme"
 
 export type TopicBlock = {
   key: string
@@ -13,7 +14,6 @@ export type TopicBlock = {
   onSelect?: () => void
 }
 
-const PALETTE = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"]
 const DARK_TEXT = new Set([2, 3]) // açık renkli kutularda koyu yazı (kontrast)
 
 export function TopicBlocks({ blocks, label }: { blocks: TopicBlock[]; label: string }) {
@@ -37,7 +37,7 @@ export function TopicBlocks({ blocks, label }: { blocks: TopicBlock[]; label: st
         const other = b.key === "_other"
         const style = {
           flex: `${Math.max(b.count, max * 0.12)} 1 ${Math.max(7, (b.count / max) * 16)}rem`,
-          background: other ? "var(--muted-foreground)" : PALETTE[i % PALETTE.length],
+          background: other ? "var(--muted-foreground)" : CHART_PALETTE[i % CHART_PALETTE.length],
         }
         const inner = (
           <>
