@@ -1,0 +1,67 @@
+import { screen, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+import type { TaskApproval } from "@/features/tasks/api"
+import { PENDING, apiError, me, renderRoute, stubApi } from "@/test/app-router"
+
+/** Kabuk: kenar çubuğu, zil ve kullanıcı menüsü. İçerik olarak en hafif sayfa (yetkisiz ayarlar, veri istemez). */
+const PAGE = "/settings"
+const REVIEWER = me(["harness.tasks.create", "platform.approvals.review"])
+
+const APPROVAL: TaskApproval = {
+  action_id: "act1",
+  arguments: {},
+  connection: "CRM",
+  expires_at: null,
+  four_eyes: false,
+  run_id: "run1",
+  since: "2026-11-23T09:00:00Z",
+  task_id: "task1",
+  task_name: "Haftalık rapor",
+  tool: "crm_update",
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe("Uygulama kabuğu", () => {
+  it("yükleniyor: kurum adı ve sayfa çizilir, bildirim sayısı yok", async () => {
+    stubApi({ "/tasks/approvals": PENDING, "/tasks": PENDING, "/change-requests": PENDING })
+    await renderRoute(PAGE, REVIEWER)
+    expect(await screen.findByRole("heading", { level: 1, name: "Ayarlar" })).toBeInTheDocument()
+    expect(screen.getByText("Örnek A.Ş.")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Bildirimler" })).toBeInTheDocument()
+    expect(screen.queryByLabelText(/bekleyen$/)).toBeNull()
+  })
+
+  it("boş: bekleyen yoksa zil bunu söyler, kenar çubuğunda sayaç yok", async () => {
+    const user = userEvent.setup()
+    stubApi({ "/tasks/approvals": [], "/tasks": [], "/change-requests": [] })
+    await renderRoute(PAGE, REVIEWER)
+    await user.click(await screen.findByRole("button", { name: "Bildirimler" }))
+    expect(await screen.findByText(/Bekleyen bir şey yok/)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/\d+ bekleyen$/)).toBeNull()
+  })
+
+  it("hata: bildirim verisi okunamasa da kabuk ve sayfa çalışır", async () => {
+    stubApi({
+      "/tasks/approvals": apiError(403, "forbidden"),
+      "/tasks": apiError(403, "forbidden"),
+      "/change-requests": apiError(403, "forbidden"),
+    })
+    await renderRoute(PAGE, REVIEWER)
+    expect(await screen.findByRole("heading", { level: 1, name: "Ayarlar" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Bildirimler" })).toBeInTheDocument()
+  })
+
+  it("dolu: onay bekleyen görev zilde ve Görevler sayacında", async () => {
+    const user = userEvent.setup()
+    stubApi({ "/tasks/approvals": [APPROVAL], "/tasks": [], "/change-requests": [] })
+    await renderRoute(PAGE, REVIEWER)
+    const bell = await screen.findByRole("button", { name: "Bildirimler: 1 bekleyen" })
+    const badge = screen.getByLabelText("1 bekleyen")
+    expect(within(badge.closest("li")!).getByRole("link", { name: "Görevler" })).toHaveAttribute("href", "/tasks")
+    await user.click(bell)
+    expect(await screen.findByText("Haftalık rapor")).toBeInTheDocument()
+  })
+})
